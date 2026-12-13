@@ -74,7 +74,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
             e = n * j.energy,
             qty = n * (i === 2 && level(s) >= 10 ? 4 : j.count),
             secs = n * duration(s, j.seconds)
-          const price = quoteLot(s, i + 9, qty, j.price / j.count)
+          const price = i < 2 ? quoteLot(s, i + 9, qty, j.price / j.count) : 0
           const enough = s.stock[a] >= amount
           return (
             '<hr><b>' +
