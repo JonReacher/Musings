@@ -11,7 +11,7 @@ export function canvasTex(width,height,draw){
  t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4
  return t
 }
-// Periodic value noise shared by the plaster, quarried stone, metal and sawn oak.
+// Periodic value noise for stone relief and metal roughness.
 export function surfaces(){
  const r=seeded(321)
  const field=Float32Array.from({length:65536},()=>r()-.5)
@@ -21,31 +21,25 @@ export function surfaces(){
  x-=a;y-=b;x=x*x*(3-2*x);y=y*y*(3-2*y)
  return (field[i+u]*(1-x)+field[j+u]*x)*(1-y)+(field[i+v]*(1-x)+field[j+v]*x)*y
  }
- const surface=(oak:boolean)=>canvasTex(512,512,c=>{
+ const stone=canvasTex(512,512,c=>{
  const img=c.createImageData(512,512)
  for(let k=0;k<512*512;k++){
  const x=k%512/512,y=(k>>9)/512
  const large=noise(x,y,4)*.4+noise(x,y,8)*.3+noise(x,y,16)*.19
  const mid=noise(x,y,32)*.2+noise(x,y,64)*.16+noise(x,y,128)*.22
- let h=.68+large+mid+noise(x,y,256)*.27+(r()-.5)*.27
- if(oak){
- const v=y+.058*large+.004*mid
- const grain=noise(x/16,v,128)*.45+noise(x/32,v,256)*.26
- h=.64+grain+.17*Math.sin(v*490+grain*9)+.38*mid+large*.63+(r()-.5)*.16
- }
+ const h=.68+large+mid+noise(x,y,256)*.27+(r()-.5)*.27
  const q=h*255;img.data.set([q,q,q,255],k*4)
  }
  c.putImageData(img,0,0)
  for(let i=0;i<3300;i++){
  c.strokeStyle=r()<.5?'#140d0744':'#fff5dc27';c.lineWidth=r()*1.4
  let x=r()*512,y=r()*512;c.beginPath();c.moveTo(x,y)
- c.lineTo(x+(oak?80:4)*r(),y+(r()-.5)*3);c.stroke()
+ c.lineTo(x+4*r(),y+(r()-.5)*3);c.stroke()
  }
  })
- const stone=surface(false),wood=surface(true)
- const timber=new T.MeshLambertMaterial({map:wood,vertexColors:true})
- const brick=new T.MeshLambertMaterial({map:stone,vertexColors:true})
- const metal=new T.MeshPhongMaterial({map:stone,vertexColors:true,specular:0x999088,shininess:27})
+ const timber=new T.MeshStandardMaterial({roughness:.84,vertexColors:true})
+ const brick=new T.MeshStandardMaterial({map:stone,bumpMap:stone,bumpScale:.004,roughness:.92,vertexColors:true})
+ const metal=new T.MeshStandardMaterial({bumpMap:stone,bumpScale:.0015,roughnessMap:stone,roughness:.69,metalness:.74,vertexColors:true})
  const flat=new T.MeshLambertMaterial({vertexColors:true})
  const lit=new T.MeshBasicMaterial({vertexColors:true})
  const shade=canvasTex(128,128,c=>{

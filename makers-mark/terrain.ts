@@ -23,10 +23,15 @@ export function buildTerrain({
   }
   timber.map = map('rough_woodDiffuse')
 
-  const rubble = new T.MeshLambertMaterial({
+  timber.bumpMap = timber.map
+  timber.bumpScale = .003
+  const rubble = new T.MeshStandardMaterial({
+    roughness: .94,
     map: map('old_stone_wallDiffuse'),
     vertexColors: true,
   })
+  rubble.bumpMap = rubble.map
+  rubble.bumpScale = .009
   const yard = village(scene, map, glow)
   const mud = map('brown_mud_02Diffuse'),
     grass = map('sparse_grassDiffuse')
@@ -72,13 +77,15 @@ export function buildTerrain({
   soil.computeVertexNormals()
   soil.setAttribute('color', new T.Float32BufferAttribute(soilColors, 3))
   const ground = new T.MeshBasicMaterial({ vertexColors: true, map: earth })
+  const hearthLight = { value: 1 }
   ground.onBeforeCompile = (shader) => {
+    shader.uniforms.hearthLight = hearthLight
     shader.uniforms.grain = { value: relief }
     shader.uniforms.sod = { value: grass }
     shader.uniforms.mud = { value: mud }
     shader.uniforms.ao = { value: yard.shade }
     shader.fragmentShader =
-      'uniform sampler2D grain,mud,sod,ao;\n' +
+      'uniform float hearthLight; uniform sampler2D grain,mud,sod,ao;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -99,6 +106,8 @@ export function buildTerrain({
  outdoor*=.82+.18*sin(26.*wet.g+1.14*w.x+1.02*w.y);
  diffuseColor.rgb=mix(diffuseColor.rgb,outdoor,smoothstep(-.84,1.71,lane));
  diffuseColor.rgb*=mix(vec3(1.),marks,smoothstep(-.64,.9,lane));
+ vec2 hearth=w-vec2(0.,-2.74);
+ diffuseColor.rgb*=1.+(hearthLight-1.)*exp(-.38*dot(hearth,hearth))*vec3(1.,.73,.42);
  vec3 grainN=texture2D(grain,vMapUv).rgb*2.-1.;
  diffuseColor.rgb*=clamp(1.+1.52*grainN.x+1.74*grainN.y,.17,1.96);
  `,
@@ -138,5 +147,5 @@ export function buildTerrain({
       )
     }
   }
-  return { yard, rubble }
+  return { yard, rubble, hearthLight }
 }

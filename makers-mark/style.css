@@ -248,3 +248,4 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 #shop.first:has(.testing) #purse{display:block;bottom:0;top:auto}
 #shop:has(.testing) #purse .milestone{display:none}
 @media(max-height:540px){#trial footer{bottom:31px}#trial div{font-size:13px;padding:3px}#trial output{font-size:13px}}
+#graphics{background:#211b16;color:var(--gold);font:inherit;border:1px solid var(--line);padding:4px 8px}

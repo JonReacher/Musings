@@ -47,13 +47,14 @@ export function lightWorkshop({
   }
   lamp(-2.33, 2.34, -2.96)
   lamp(-1.87, 2.54, 3.26)
-  scene.add(new T.HemisphereLight(0xc4cedb, 0xad927a, 0.345))
-  light(3.59, 2.2, -4.75, 0xf0f4ff, 6.8, 6)
-  light(5.46, 2.51, -1.18, 0xd9ebff, 6.21, 6)
-  light(0, 2.24, 5.43, 0xffdda4, 10.6, 6)
+  scene.add(new T.HemisphereLight(0xb9d7ff, 0xd89562, 0.46))
+  light(3.59, 2.2, -4.75, 0xc4e1ff, 10.8, 7)
+  light(5.46, 2.51, -1.18, 0xc4e1ff, 9.8, 7)
+  light(0, 2.24, 5.43, 0xffedcf, 17, 7)
   light(-1.4, 2.7, 0.7, 0xffb574, 1.32, 4.8)
   // Software renderers can bake static diffuse lights into the scenery once.
   const lights = scene.children.filter((o) => o.isPointLight)
+  const pulse = { value: 0 }
   for (const [m, geos] of batches) {
     const geometry = mergeGeometries(geos)
     if (m === streetStone || m === streetWood) {
@@ -77,9 +78,9 @@ export function lightWorkshop({
       for (let i = 0; i < position.count; i++) {
         point.fromBufferAttribute(position, i)
         N.fromBufferAttribute(normal, i)
-        let r = 0.06 + 0.009 * N.y,
-          g = 0.052 + 0.018 * N.y,
-          b = 0.048 + 0.031 * N.y
+        let r = 0.078 + 0.004 * N.y,
+          g = 0.073 + 0.035 * N.y,
+          b = 0.079 + 0.057 * N.y
         for (const bulb of lights) {
           L.subVectors(bulb.position, point)
           const d = L.length()
@@ -97,6 +98,17 @@ export function lightWorkshop({
       if (m.map) m.map.anisotropy = 1
       material = new T.MeshBasicMaterial({ map: m.map, vertexColors: true })
     }
+    if (software && !m.isMeshBasicMaterial) {
+      material.onBeforeCompile = shader => {
+        shader.uniforms.pulse = pulse
+        shader.vertexShader = 'uniform float pulse;\n' + shader.vertexShader.replace(
+          '#include <color_vertex>', `
+          #include <color_vertex>
+          vec3 hearth = position - vec3(0.,1.26,-2.78);
+          vColor.rgb *= 1. + pulse * exp(-.32*dot(hearth,hearth));`)
+      }
+    }
     scene.add(new T.Mesh(geometry, material))
   }
+  return pulse
 }

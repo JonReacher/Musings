@@ -48,3 +48,15 @@ Run `npm ci` once, then `npm run dev`. Open http://127.0.0.1:3100 and refresh af
 The world entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. first.ts owns movement, collision and station routes. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
 
 Run `node tools.test.cjs` and `node training.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
+
+### River Gate graphics
+
+Open the **?** guide, select Workshop graphics, then reload. Automatic uses baked lighting on recognized software renderers, Balanced on touch-first devices, and High on capable desktops. Performance caps resolution and bakes diffuse lighting with animated hearth highlights. Balanced uses physical materials with bump maps and a fixed reflection probe where supported. High adds a higher pixel budget and a depth-aware HDR pass for contact shadows, bloom and highlight compression. Without floating-point render targets High falls back to Balanced. The setting is local to this browser and separate from career progress.
+
+With the built game running on port 3000, run `node graphics.test.cjs` to check the high-quality path and preference control in Chromium. The test writes a reference capture to `/tmp/river-gate-high.png`.
+
+These captures use the same interior camera in Chromium with software WebGL. The previous build selected its baked path automatically. The second capture forces High to show the new lighting and materials. Flame animation varies between frames.
+
+| Previous automatic rendering | Pass 1 on High |
+| --- | --- |
+| ![Previous River Gate workshop](docs/river-gate-before.jpg) | ![River Gate with HDR lighting](docs/river-gate-high.jpg) |

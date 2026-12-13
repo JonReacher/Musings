@@ -43,7 +43,7 @@ export function interior(scene:T.Scene,software=false){
  o.position.set(x,y,z);o.scale.setScalar(size);scene.add(o);return o}
  function light(x,y,z,c,power,range){
  const l=new T.PointLight(c,power,range,1.65);l.position.set(x,y,z);scene.add(l);return l}
- const {yard,rubble}=buildTerrain({scene,software,timber,glow,rand,box,flat,lump,brick})
+ const {yard,rubble,hearthLight}=buildTerrain({scene,software,timber,glow,rand,box,flat,lump,brick})
  // Boards with open joints, mismatched ends, and a low sloping roof
  const boards=[0x985d34,0x996944,0x835437,0x735137,0xa37956]
  const plank=()=>boards[Math.floor(rand()*boards.length)]
@@ -59,6 +59,8 @@ export function interior(scene:T.Scene,software=false){
  box(s*(5.14+rand()*.036),1.76,z,.29,3.65,.088,timber,plank(),0,pi/2)}
  for(const x of [-5,-1.74,1.74,5]){
  box(x,1.79,s*4.29,.222,3.65,.24,timber,beam,.009)
+ shadow(x,s*4.29,1.05,1.17)
+ if(s>0)shadow(x-.24,3.46,.76,3.4,.013,.48)
  box(x,.145,s*4.29,.285,.31,.295,brick,rock,.025)}
  for(const z of [-4.25,-.07,4.25]){
  box(s*5,1.8,z,.235,3.65,.24,timber,beam,.014)
@@ -96,6 +98,7 @@ export function interior(scene:T.Scene,software=false){
  // Forging station
  const ax=-1.72,az=.46
  shadow(ax,az,2.2,1.8)
+ shadow(ax-.36,az-.24,1.86,1.23,.013,.62)
  cyl(ax,.325,az,.38,.444,.65,timber,beam,0,0,13)
  for(let y of [.095,.58])cyl(ax,y,az,y<.4?.46:.404,y<.4?.46:.404,.054)
  box(ax,.69,az,.68,.126,.361,metal,iron,.024)
@@ -124,7 +127,7 @@ export function interior(scene:T.Scene,software=false){
  // Crooked plaster houses on both faces of the lane
  const streetWood=new T.MeshBasicMaterial({map:timber.map,vertexColors:true})
  const streetStone=new T.MeshBasicMaterial({map:rubble.map,vertexColors:true})
- scene.background=new T.Color(0xada99c);scene.fog=new T.FogExp2(0xaca391,.018)
+ scene.background=new T.Color(0xada99c);scene.fog=new T.FogExp2(0x928473,.017)
  // A cooper's deliveries wait across the lane.
  for(const [x,z,r] of [[6.8,-7.73,.46],[7.72,-7.86,.38],[9.35,-.87,.49],[9.11,.04,.4],[1.48,-8.45,.46]]){
  shadow(x,z,1.83,1.68,.023,.7)
@@ -178,7 +181,7 @@ export function interior(scene:T.Scene,software=false){
  const x=2.61+s*.27
  cyl(x,1.21,-3.65,.144,.083,.056,metal,brass)
  for(let k of [-1,1])box(x+.053*k,1.4,-3.65,.008,.361,.008,metal,brass,0,0,k*.32)}
- lightWorkshop({scene,software,piece,metal,iron,cyl,lit,box,halo,light,batches,streetStone,streetWood})
+ const pulse=lightWorkshop({scene,software,piece,metal,iron,cyl,lit,box,halo,light,batches,streetStone,streetWood})
  const dust=new T.BufferGeometry(),pts=[],colors=[]
  for(let i=0;i<300;i++){
  pts.push(rand()*8-4,rand()*3.5,rand()*7-3.5)
@@ -195,7 +198,10 @@ export function interior(scene:T.Scene,software=false){
  const a=(t*(.5+.24*Math.cos(i))+i*.3351)%1
  sparksPos.setXYZ(i,Math.cos(i*74)*.79+.065*Math.sin(t*3+i),.86+a*(1+working*.6),-2.78-.14*Math.sin(i))}
  sparksPos.needsUpdate=true
- fire.intensity=7.8+working*(4+3*Math.sin(t*10))+.64*Math.sin(12*t)+.42*Math.sin(18.4*t)
+ fire.intensity=10.8+working*(4+3*Math.sin(t*10))+.64*Math.sin(12*t)+.42*Math.sin(18.4*t)
+ fire.intensity+=.88*Math.sin(6.3*t+Math.sin(4.9*t))
+ pulse.value=fire.intensity/8-1
+ hearthLight.value=fire.intensity/9
  blaze.material.opacity=.56+.055*Math.sin(12*t)
  }
 }

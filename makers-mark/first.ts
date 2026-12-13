@@ -1,3 +1,4 @@
+import {optics,quality,workshopProbe} from './optics'
 import {strawKnight,knightMark} from './trial'
 import {furnishings,showcase} from './exhibits'
 import {ambience} from './ambience'
@@ -51,7 +52,10 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  let scene,camera,renderer,animate,steam,display,trial
  const gl=document.getElementById('scene').getContext('webgl2')
  const ext=gl?.getExtension('WEBGL_debug_renderer_info')
- const software=ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+ const mode=quality()
+ let enhanced=false, draw
+ const emulated=ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+ const software=mode==='low'||(mode==='auto'&&emulated)
  const pos=new T.Vector3(-1.48,1.59,10.43),point=new T.Vector3()
  let lastRender=0,yaw=-.202,pitch=-.058,previous=0,raf=0,steps=0,nearest=-1
  let path=[],destination=-1,joyX=0,joyZ=0,drag=null,running=false,dirty=true
@@ -65,12 +69,19 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(!renderer||!canvas.clientWidth)return
  const w=canvas.clientWidth,h=canvas.clientHeight
  camera.aspect=w/h;camera.fov=clamp(89-17*w/h,56,82);camera.updateProjectionMatrix()
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.55,Math.sqrt((software?610000:3300000)/(w*h))))
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.55,Math.sqrt((software?610000:enhanced?3300000:1650000)/(w*h))))
  renderer.setSize(w,h,false);dirty=true}
  function init(){
  scene=new T.Scene();scene.background=new T.Color(0x241911);scene.fog=new T.FogExp2(0x30211c,.037)
  camera=new T.PerspectiveCamera(64,1,.038,78)
  renderer=new T.WebGLRenderer({canvas,antialias:!software,powerPreference:'high-performance'})
+ const hdr=renderer.extensions.has('EXT_color_buffer_float')
+ enhanced=!!(hdr&&!software&&(mode==='high'||mode==='auto'&&!matchMedia('(pointer: coarse)').matches))
+ if(hdr&&!software){
+ scene.environment=workshopProbe(renderer)
+ scene.environmentIntensity=.22
+ }
+ draw=enhanced?optics(renderer,camera):s=>renderer.render(s,camera)
  animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,tone)
  new ResizeObserver(resize).observe(canvas)
  resize()}
@@ -160,7 +171,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
  if(moving||dirty||finish>=0){hud();dirty=false}
  if(finish>=0){enter(finish);dirty=true}
- audio.update(Math.hypot(pos.x,pos.z+3.2),travelled);animate(ms*.001);steam(ms*.001);trial.update(ms);renderer.render(scene,camera)}
+ audio.update(Math.hypot(pos.x,pos.z+3.2),travelled);animate(ms*.001);steam(ms*.001);trial.update(ms);draw(scene)}
  document.addEventListener('keydown',e=>{
  if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
