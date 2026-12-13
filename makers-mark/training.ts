@@ -6,7 +6,7 @@ export function training(career:Career){
  let active=false,backup:Career,stage=0,offered=false
  const shop=career.shop
  function swap(next:Career){
- Object.assign(shop,next.shop)
+ Reflect.deleteProperty(shop,"shift");Object.assign(shop,next.shop)
  Object.assign(career,next,{shop})}
  function read(){
  try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}}
@@ -27,14 +27,14 @@ export function training(career:Career){
  try{sessionStorage.removeItem(key);if(stage===8)localStorage.removeItem(key)}catch{}}
  try{offered=!!localStorage.getItem(seen);if(sessionStorage.getItem(key)&&read())start(true)}catch{}
  const tasks=[
- [0,'ref0','Make charcoal','Select the hardwood recipe. Each batch spends stamina, adds charcoal to your supplies and earns Smithing XP.'],
+ [0,'ref0','Make charcoal','Select the hardwood recipe. Watch the clock as you work. Each batch spends stamina, adds charcoal to your supplies and earns Smithing XP.'],
  [1,'smelt0','Recover metal','Select the river watch relic. It leaves your inventory and gives you metal, experience and a new design.'],
- [3,'nails','Earn your first silver','Make one batch of nails. The sale earns 3 silver and brings you to Smithing 5, unlocking the design menu.'],
+ [3,'nails','Earn your first silver','Make one batch of nails. In career, Journal → Production stocks batches or assigns Mira to orders. The sale earns 3 silver and brings you to Smithing 5, unlocking the design menu.'],
  [3,'stamp','Choose your signature','Select Choose your mark. Pick a symbol and trace the numbered points once. Future work will carry your signature.'],
  [3,'craft','Finish your first piece','Keep the plain design and select Forge Sword. Your skill is below difficulty 10, so expect a rough finish.'],
  [5,'inspect0','Inspect and deliver','Select Inspect to return to the finished piece. Choose a finish, then deliver it to Captain Mara.'],
  [2,'buy0','Buy supplies','Buy four hardwood for 3 silver. Compare your stock and remaining balance before you buy.'],
- [4,'sleep','End your shift','Rest until morning. This restores stamina and refreshes the free salvage at Trade.']
+ [4,'sleep','End your shift','In career the bed also saves games. Rest advances wages and deadlines. This restores stamina and refreshes the free salvage at Trade.']
  ] as const
  function sync(){
  if(!active)return

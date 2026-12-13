@@ -32,7 +32,7 @@ export function commission(count:number,skill:number,royal=false){
 }
 export type Signature={m:number,initials:string}
 export type Piece=Signature & {f:number,title?:string,client?:string,paid?:number,gain?:number}
-export type Career={shop?:import("./smithy").Shop,signature:Signature|null,skill:number,silver:number,count:number,royal:boolean,archive:Piece[],finish:number}
+export type Career={version?:number,shop?:import("./smithy").Shop,signature:Signature|null,skill:number,silver:number,count:number,royal:boolean,archive:Piece[],finish:number}
 export function deliver(state:Career,trial:boolean){
  const job=commission(state.count,state.skill,state.royal)
  if(!state.signature)throw Error('Choose a signature first')

@@ -1,5 +1,5 @@
 # The Maker’s Mark
-*Game design guide · v0.8 · The forge gallery*
+*Game design guide · v0.9 · The working day*
 
 > Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
 
@@ -174,7 +174,7 @@ Smithing records practice. Each ten XP earns a level up to a learning limit of 2
 | 100 | Thamaskene steel |
 | 125 | Half stamina costs for both refining and smelting |
 
-The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iron, steel, fine steel and Thamaskene steel. The counter sells basic inventory and has free daily salvage to prevent dead ends. Mira costs 30 silver to hire. Select her at Refine or Smelt. She spends her own stamina and develops her own skill and perks. The player directs each task individually.
+The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iron, steel, fine steel and Thamaskene steel. The counter sells basic inventory and has free daily salvage to prevent dead ends. Mira costs 30 silver to hire. Assign batches through Production in the journal. See chapter 17 for wages and reservations.
 
 ### Designs and outcomes
 
@@ -223,3 +223,23 @@ In career play, visit the Forge to preview any design. Complete the apprenticesh
 Choose a family, then a part. Each part offers ten styles, two per tier. The gallery remembers each family’s selection while you compare designs. Drag to turn the model and use the light slider to compare reflections. The material strip shows the current count and the deduction for the proposed piece. The action bar explains any shortfall.
 
 Forging places a numbered piece in Stock. Thumbnails show its saved appearance. Select an item to review its parts, quality, ratings and sale price. Sell removes that piece and credits silver immediately. A career sword can also enter the patron commission screen. Open inventory to review stock away from the forge or sell at Trade.
+
+## 17. The working day · v0.9 preview
+
+Open the journal with J. Osric wants 100 nails. Ten batches cost ten ore and 120 stamina. Sell them individually for 30 silver or deliver the complete order for 35 and earn a referral. With five ore on hand, a new smith can start immediately. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
+
+### Time and pay
+
+Begin at 07:00. Each active production second advances the shared clock by 15 minutes. Simultaneous work shares that time. Purchases take another 15 minutes. Quiet planning is free when the queue is empty. Midnight settles wages and resolves deadlines. Rest skips to 07:00, runs the queue and restores stamina. Background assignments resume from saved remaining time when the page reopens. Closing the browser during personal work abandons the unfinished action without awarding its output.
+
+Hire Mira at Trade for 30 silver and pay four silver per day. Production reserves ingredients and stamina at assignment. Mira can gather wood, make charcoal, nails and horseshoes. At skill 10 her charcoal yield rises. Unpaid wages block new assignments. A 45 silver bench improvement shortens work by ten percent. The owner always controls the first-person view.
+
+### Visitors
+
+Osric and Edwin buy routine stock. Reach Smithing 10 and reputation 2 to draw Matthias. His trust and reputation 5 bring Agnes to the shop. Requests arrive at the day boundary with up to three outstanding. Read the listed serial numbers before delivery. The journal offers the least expensive qualifying pieces first. Each late delivery costs one reputation and one point of trust. Repeat customers pay extra for trust.
+
+### Storage and testing
+
+The recovery key remains makers-career-v2. Version 9 adds shop.shift and clears legacy worker selection while retaining Mira’s experience and stamina. Named snapshots live in makers-slots-09. The bed can save, overwrite, restore or delete them. Storage is local to the browser and origin. Training and Free Forge keep their original keys.
+
+Run the economy.test.ts bundle in Node for reservation, wage, deadline and duplicate delivery checks. With the build served on port 3000, run shift.test.cjs for the mobile journal and bed, delegation.test.cjs for migration and queue recovery, training.test.cjs for the guided shift and fp.test.cjs for the career route.

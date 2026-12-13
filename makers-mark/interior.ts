@@ -325,12 +325,12 @@ export function interior(scene:T.Scene,software=false){
  sparks.setAttribute('position',sparksPos)
  scene.add(new T.Points(sparks,new T.PointsMaterial({size:.016,color:0xffad47})))
  return t=>{
- yard.update(t);clock.value=t;motes.position.y=.13*Math.sin(t*.47)
+ yard.update(t);clock.value=t;const working=document.getElementById('working')?1:0;motes.position.y=.13*Math.sin(t*.47)
  for(let i=0;i<45;i++){
  const a=(t*(.5+.24*Math.cos(i))+i*.3351)%1
- sparksPos.setXYZ(i,Math.cos(i*74)*.79+.065*Math.sin(t*3+i),.86+a,-2.78-.14*Math.sin(i))}
+ sparksPos.setXYZ(i,Math.cos(i*74)*.79+.065*Math.sin(t*3+i),.86+a*(1+working*.6),-2.78-.14*Math.sin(i))}
  sparksPos.needsUpdate=true
- fire.intensity=7.8+.64*Math.sin(12*t)+.42*Math.sin(18.4*t)
+ fire.intensity=7.8+working*(4+3*Math.sin(t*10))+.64*Math.sin(12*t)+.42*Math.sin(18.4*t)
  blaze.material.opacity=.56+.055*Math.sin(12*t)
  }
 }

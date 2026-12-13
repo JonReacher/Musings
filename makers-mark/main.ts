@@ -87,10 +87,14 @@ let state:Career={signature:null,skill:0,silver:0,count:0,archive:[],finish:0,ro
 let stored=true
 try{
  const current=localStorage.getItem(key)
- if(current)state=JSON.parse(current)
+ if(current){
+ state=JSON.parse(current)
+ if(!state.version&&!localStorage.getItem('makers-before-09'))localStorage.setItem('makers-before-09',current)
+}
  else state.archive=JSON.parse(localStorage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
 }catch{stored=false}
 function save(){
+ state.version=9
  if(lesson.active){stored=lesson.save();return}
  try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
 }

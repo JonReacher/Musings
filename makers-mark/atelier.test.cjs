@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  const errors=[];p.on('pageerror',e=>{console.log(e);errors.push(e)})
  p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
  const shot=name=>p.screenshot({path:'/tmp/'+name+'.png'})
- const click=sel=>p.locator(sel).click()
+ const click=async sel=>{await p.locator(sel).click();await p.waitForSelector('#working',{state:'detached'})}
  await p.goto('http://localhost:3000')
  await click('#trialForge');await shot('forgeA')
  for(let i=0;i<5;i++){

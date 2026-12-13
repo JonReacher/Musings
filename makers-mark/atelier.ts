@@ -1,3 +1,4 @@
+import {work,duration,busy} from './shift'
 import {types,slots,materials,forge,design,fresh,motifs,grade,level,ready,take,migrate} from './smithy'
 import './atelier.css'
 const $=id=>document.getElementById(id) as any
@@ -71,7 +72,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset){
  '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Rough finish':l>=50?'15% fine chance':'5% fine chance')+'</span></div><div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>':'')
  list.scrollTop=old
  $('purchase').innerHTML='<div role="status">'+(msg||(!stock?(reason||'2 '+materials[d.mat]+' · 1 charcoal · 30 stamina'):item?'After sale · '+(user.silver+(item.value||5))+' silver':'Choose Design to begin'))+'</div>'+
- (stock?item?'<div class="sale">'+(item.id&&item.type===0&&!demo?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+'</button>')+
+ (stock?item?'<div class="sale">'+(item.id&&item.type===0&&!demo?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+duration(s,5+(d.tier-1)*1.25)+'s</button>')+
  (demo?'<button id="refill">Replenish practice supplies & stamina</button>':'')
  stage.style.visibility=piece?'visible':'hidden'
  preview(piece||sample(t))
@@ -91,9 +92,11 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset){
  if(a.tier!=null)filter=+a.tier
  if(a.stock!=null)idx=+a.stock
  if(b.id==='makeA'){
+ const seconds=duration(s,5+(design(t,plans[t]).tier-1)*1.25)
+ work(s,types[t],seconds,tone,()=>{
  const gain=forge(s,t,plans[t],player().signature)
  if(!gain)return
- stock=true;idx=0;msg='Added to stock · '+gain;tone(620);persist()}
+ stock=true;idx=0;msg=s.items[0].name+' · Added to stock · '+gain;tone(620);persist();reset();render()});return}
  if(b.id==='sellA'&&s.items[idx]){
  const item=take(s,idx);player().silver+=item.value||5
  msg='Sold '+item.name+' · +'+(item.value||5)+' silver';idx=Math.max(0,Math.min(idx,s.items.length-1));tone(800);persist()}
@@ -102,6 +105,6 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset){
  if(stock&&['makeA','stock'].includes(b.id)&&window.innerWidth<=800)window.scrollTo(0,0)
  if(a.family!=null||a.stock!=null||['stock','makeA','sellA','blueprint','newA'].includes(b.id))reset()
  render()})
- document.addEventListener('keydown',e=>{if(!root.hidden&&e.key==='Escape'&&!document.querySelector('dialog').open)home()})
- return {open,close,image}
+ document.addEventListener('keydown',e=>{if(!busy&&!root.hidden&&e.key==='Escape'&&!document.querySelector('dialog').open)home()})
+ return {open,close,image,refresh(){if(!root.hidden&&!demo)render()}}
 }

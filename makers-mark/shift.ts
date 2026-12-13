@@ -1,0 +1,286 @@
+import { level, materials } from './smithy'
+export const wage = 4,
+  minutesPerSecond = 15
+export const jobs = [
+  {
+    name: 'Nails',
+    count: 10,
+    ore: 1,
+    energy: 12,
+    seconds: 3,
+    price: 3,
+    xp: 18,
+  },
+  {
+    name: 'Horseshoes',
+    count: 4,
+    ore: 2,
+    energy: 16,
+    seconds: 4,
+    price: 7,
+    xp: 22,
+  },
+  {
+    name: 'Charcoal',
+    count: 3,
+    ore: 2,
+    energy: 10,
+    seconds: 2.5,
+    price: 0,
+    xp: 10,
+  },
+  {
+    name: 'Gather hardwood',
+    count: 2,
+    ore: 0,
+    energy: 18,
+    seconds: 6,
+    price: 0,
+    xp: 6,
+  },
+]
+export const payments = [35, 51, 96, 120]
+export const visitors = [
+  [
+    'Osric',
+    'Village carpenter',
+    'The millwright finally laid the sill. Can you keep my lads in nails until the roof goes on?',
+    100,
+    3,
+    2,
+  ],
+  [
+    'Edwin',
+    'Stablemaster',
+    'Six horses still stand barefoot. The south road is all flint.',
+    24,
+    2,
+    3,
+  ],
+  [
+    'Matthias',
+    'Travelling merchant',
+    'Three marked daggers for the river fair. My buyers know good work.',
+    3,
+    2,
+    4,
+  ],
+  [
+    'Agnes',
+    'Household steward',
+    'His lordship wants a ceremonial sword with a Reed guard for the oath taking.',
+    1,
+    4,
+    8,
+  ],
+] as const
+export function init(s) {
+  s.assistant = false
+  return (s.shift ??= {
+    minute: 420,
+    rep: 0,
+    relations: [0, 0, 0, 0],
+    goods: [0, 0],
+    queue: [],
+    orders: [{ id: 0 }],
+    message: 'Check the journal for local requests.',
+    tools: false,
+    debt: 0,
+  })
+}
+export function clock(s) {
+  const m = Math.floor(init(s).minute),
+    h = Math.floor(m / 60)
+  return (
+    [h, m % 60].map((x) => String(x).padStart(2, '0')).join(':') +
+    ' · ' +
+    (h < 6
+      ? 'Night'
+      : h < 12
+        ? 'Morning'
+        : h < 17
+          ? 'Afternoon'
+          : h < 21
+            ? 'Evening'
+            : 'Night')
+  )
+}
+export function rest(state) {
+  const s = state.shop,
+    x = init(s)
+  const minutes = x.minute < 420 ? 420 - x.minute : 1860 - x.minute
+  advance(state, minutes / minutesPerSecond)
+  x.minute = 420
+  s.energy = s.stamina = 100
+}
+export function duration(s, n, helper = false) {
+  return (
+    Math.round(
+      n *
+        10 *
+        (s.shift?.tools ? 0.9 : 1) *
+        (1 - Math.min(0.2, (helper ? s.helperXP / 10 : level(s)) * 0.002)),
+    ) / 10
+  )
+}
+export function advance(state, seconds) {
+  const s = state.shop,
+    x = init(s)
+  x.minute += seconds * minutesPerSecond
+  while (x.minute >= 1440) {
+    x.minute -= 1440
+    s.day++
+    if (s.helper) {
+      x.debt += wage
+      const paid = Math.min(x.debt, state.silver)
+      state.silver -= paid
+      x.debt -= paid
+      x.message = 'Mira received ' + paid + ' silver. Balance due ' + x.debt
+    }
+    const expired = new Set()
+    x.orders = x.orders.filter((o) => {
+      if (o.due && o.due <= s.day) {
+        expired.add(o.id)
+        x.rep = Math.max(0, x.rep - 1)
+        x.relations[o.id]--
+        x.message = visitors[o.id][0] + ' left disappointed. −1 reputation'
+        return false
+      }
+      return true
+    })
+    const id = [3, 2, 1, 0].find(
+      (i) =>
+        !expired.has(i) &&
+        !x.orders.some((o) => o.id === i) &&
+        (i === 3
+          ? x.rep >= 5 && x.relations[2] > 0
+          : i === 2
+            ? level(s) >= 10 && x.rep >= 2
+            : true),
+    )
+    if (id != null && x.orders.length < 3) x.orders.push({ id })
+  }
+  while (seconds > 0 && x.queue.length) {
+    const q = x.queue[0],
+      dt = Math.min(q.left, seconds)
+    seconds -= dt
+    q.left -= dt
+    if (q.left > 0) break
+    const j = jobs[q.id]
+    if (q.id === 3) s.stock[0] += q.output
+    else if (q.id === 2) s.stock[1] += q.output
+    else x.goods[q.id] += q.output
+    s.helperXP += j.xp
+    x.queue.shift()
+    x.message =
+      'Mira finished ' + q.output + ' ' + j.name + ' · +' + j.xp + ' XP'
+  }
+}
+export function delegate(s, id, n) {
+  const x = init(s),
+    j = jobs[id],
+    a = id === 2 ? 0 : 2
+  if (
+    !j ||
+    !s.helper ||
+    x.debt ||
+    !Number.isInteger(n) ||
+    n < 1 ||
+    n > 10 ||
+    s.energy < n * j.energy ||
+    s.stock[a] < n * j.ore
+  )
+    return false
+  s.energy -= n * j.energy
+  s.stock[a] -= n * j.ore
+  for (let i = 0; i < n; i++)
+    x.queue.push({
+      id,
+      left: duration(s, j.seconds, true),
+      output: id === 2 && s.helperXP >= 100 ? 4 : j.count,
+    })
+  return true
+}
+export function matching(s, id) {
+  return s.items
+    .filter(
+      (a) =>
+        a.id &&
+        a.quality &&
+        a.quality !== 'Rough' &&
+        (id === 2 ? a.type === 3 : a.type === 0 && a.parts?.[1] === 2),
+    )
+    .sort((a, b) => a.value - b.value)
+}
+export function deliver(state, o) {
+  const s = state.shop,
+    x = init(s),
+    i = o.id,
+    [name, , , n, , rep] = visitors[i]
+  if (!x.orders.includes(o) || !(o.due > s.day)) return ''
+  if (i < 2) {
+    if (x.goods[i] < n) return ''
+    x.goods[i] -= n
+  } else {
+    const pieces = matching(s, i).slice(0, n)
+    if (pieces.length < n) return ''
+    s.items = s.items.filter((a) => !pieces.includes(a))
+    if (pieces.some((a) => a.id === s.equipped)) s.equipped = null
+  }
+  state.silver += o.pay
+  x.rep += rep
+  x.relations[i]++
+  x.orders.splice(x.orders.indexOf(o), 1)
+  return name + ' paid ' + o.pay + ' silver · +' + rep + ' reputation'
+}
+export let busy: any = null
+export function work(s, label, seconds, tone, finish) {
+  if (busy) return
+  busy = s
+  const d = document.createElement('dialog')
+  d.id = 'working'
+  d.oncancel = (e) => e.preventDefault()
+  d.innerHTML =
+    '<small>RIVER GATE · AT WORK</small><h2></h2><progress max="1"></progress><p></p>'
+  d.querySelector('h2').textContent = label
+  document.body.append(d)
+  d.showModal()
+  const start = performance.now()
+  let beat = -1
+  const timer = setInterval(() => {
+    const elapsed = (performance.now() - start) / 1000
+    if (Math.floor(elapsed * 1.6) !== beat) {
+      beat = Math.floor(elapsed * 1.6)
+      tone(beat % 2 ? 260 : 190)
+    }
+    d.querySelector('progress').value = elapsed / seconds
+    d.querySelector('p').textContent =
+      Math.max(0, seconds - elapsed).toFixed(1) + ' seconds remaining'
+    if (elapsed < seconds) return
+    clearInterval(timer)
+    d.close()
+    d.remove()
+    busy = null
+    const before = [...s.stock],
+      xp = s.xp,
+      serial = s.serial
+    finish()
+    const delta = s.stock
+      .map((v, i) =>
+        v === before[i]
+          ? ''
+          : (v > before[i] ? '+' : '') + (v - before[i]) + ' ' + materials[i],
+      )
+      .filter(Boolean)
+    const toast = document.createElement('div')
+    toast.className = 'receipt'
+    toast.textContent = [
+      s.serial !== serial ? s.items[0].name : label,
+      ...delta,
+      '+' + (s.xp - xp) + ' XP',
+    ].join(' · ')
+    document.body.append(toast)
+    setTimeout(() => toast.remove(), 3200)
+    tone(730)
+  }, 80)
+}

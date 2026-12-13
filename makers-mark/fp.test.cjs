@@ -9,7 +9,7 @@ const assert=require('node:assert/strict')
  const start=Date.now()
  await p.goto('http://localhost:3000')
  console.log('startup',Date.now()-start)
- const click=async id=>p.locator('#'+id).evaluate(b=>b.click())
+ const click=async id=>{await p.locator('#'+id).evaluate(b=>b.click());await p.waitForSelector('#working',{state:'detached'})}
  await click('skip')
  await p.waitForSelector('#shop')
  console.log('ready',Date.now()-start)

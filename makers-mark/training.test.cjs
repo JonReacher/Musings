@@ -9,7 +9,7 @@ const errors=[]
 p.on('pageerror',e=>{errors.push(e);console.log(e)})
 p.on('console',e=>{if(e.type()==='error')console.error(e.text())})
 const shot=name=>p.screenshot({path:'/tmp/'+name+'.png'})
-const click=sel=>p.locator(sel).click()
+const click=async sel=>{await p.locator(sel).click();await p.waitForSelector('#working',{state:'detached'})}
 const career=()=>p.evaluate(()=>localStorage.getItem('makers-career-v2'))
 await p.goto('http://localhost:3000')
 await p.evaluate(()=>{localStorage.setItem('smith-view','overhead');localStorage.setItem('makers-career-v2',JSON.stringify({signature:null,count:4,silver:117,skill:6,archive:[],finish:0,royal:false}))})

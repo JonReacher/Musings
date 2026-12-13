@@ -153,7 +153,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  if(finish>=0){enter(finish);dirty=true}
  audio.update(Math.hypot(pos.x,pos.z+3.2),travelled);animate(ms*.001);renderer.render(scene,camera)}
  document.addEventListener('keydown',e=>{
- if(!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
+ if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
  if(k==='h'&&!e.repeat&&!opened()){root.classList.toggle('quiet');return}
  if(k==='j'&&!opened()&&!e.repeat){enter(-1);return}
