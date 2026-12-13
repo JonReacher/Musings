@@ -1,5 +1,5 @@
 import { nightSky } from './dawn'
-import { emblem, roll, ranks, gradeBar, record, lots } from './craft'
+import { emblem, roll, ranks, record, lots } from './craft'
 import { level, materials } from './smithy'
 export const wage = 4,
   minutesPerSecond = 15
@@ -312,7 +312,7 @@ export function deliver(state, o) {
   return name + ' paid ' + o.pay + ' silver · +' + rep + ' renown'
 }
 export let busy: any = null
-export function work(s, label, seconds, tone, finish, results: any[] = []) {
+export function work(s, label, seconds, tone, finish, interactive = false) {
   if (busy) return
   const sleep = label === 'Until morning'
   busy = s
@@ -327,11 +327,6 @@ export function work(s, label, seconds, tone, finish, results: any[] = []) {
     'afterend',
     (sleep ? nightSky : emblem(label)) + '<div id="temper"></div>',
   )
-  let tick = -1
-  const line = document.querySelector<HTMLElement>('#drawing .assay em')
-  if (results.length && !line)
-    d.insertAdjacentHTML('beforeend', gradeBar(results[0].target))
-  const marker = line || d.querySelector<HTMLElement>('em')
   document.body.append(d)
   d.showModal()
   const start = performance.now()
@@ -340,31 +335,6 @@ export function work(s, label, seconds, tone, finish, results: any[] = []) {
   let beat = -1
   const timer = setInterval(() => {
     const elapsed = (performance.now() - start) / 1000
-    if (results.length) {
-      const span = seconds / results.length,
-        index = Math.min(results.length - 1, Math.floor(elapsed / span))
-      const r = results[index],
-        local = elapsed - index * span
-      const next = index * 100 + Math.floor(local)
-      if (next !== tick) {
-        tick = next
-        const final = local >= span - 1
-        const drift = final
-          ? (r.q - r.normal) * 12
-          : local < 1
-            ? 0
-            : Math.round((Math.random() - 0.5) * 10)
-        marker.style.bottom =
-          Math.max(1, Math.min(99, (r.target + drift) / 1.8)) + '%'
-        d.querySelector('#temper').textContent =
-          index +
-          1 +
-          ' / ' +
-          results.length +
-          ' · ' +
-          (final ? ranks[r.q] : 'Nominal ' + ranks[r.normal])
-      }
-    }
     if (!sleep && Math.floor(elapsed * 1.6) !== beat) {
       beat = Math.floor(elapsed * 1.6)
       tone(
@@ -382,6 +352,10 @@ export function work(s, label, seconds, tone, finish, results: any[] = []) {
     clearInterval(timer)
     d.close()
     d.remove()
+    if (interactive) {
+      finish(() => { busy = null })
+      return
+    }
     busy = null
     const before = [...s.stock],
       xp = s.xp,

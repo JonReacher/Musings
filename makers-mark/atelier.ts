@@ -1,6 +1,7 @@
+import {treatment} from './heat'
 import {produce,sellGoods,toolView,goodsIcon,toolQuote} from './toolGoods'
 import {partName} from './partNames'
-import {roll,nominal,ranks,value,time,gradeBar,tally} from './craft'
+import {nominal,ranks,value,time,gradeBar} from './craft'
 import {work,busy} from './shift'
 import {types,slots,materials,forgeEnergy,forge,design,fresh,grade,level,ready,take,migrate} from './smithy'
 import './atelier.css'
@@ -95,7 +96,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,lesson)
  const learnt=s.parts[t][j].includes(grade(v))
  return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':' · Locked')+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?
- '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div><div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>':'')
+ '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div><div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>':'')
  if(demo&&!stock)list.insertAdjacentHTML('beforeend','<div class="eyebrow">Practice skill · '+l+'</div><div class="tierbar">'+[0,25,50].map(n=>'<button data-bonus="'+n+'" class="'+(n===practiceBonus?'lit':'')+'">'+(n?'+'+n:'Required')+'</button>').join('')+'</div>')
  list.scrollTop=old
  $('purchase').innerHTML='<div role="status">'+(msg||(!stock?(reason||2*count+' '+materials[d.mat]+' · '+count+' charcoal · '+forgeEnergy*count+' stamina · ~'+count*value(t,d.tier,normal)+' silver'):item?'After sale · '+(user.silver+(item.value||5))+' silver':'Choose Design to begin'))+'</div>'+
@@ -136,12 +137,24 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,lesson)
  if(b.id==='makeA'){
  if(b.disabled)return
  const d=design(t,plans[t]),seconds=time(t,d.tier)
- const results=Array.from({length:count},()=>roll(demo?d.d+practiceBonus:level(s),d.d))
- work(s,types[t],seconds*count,tone,()=>{
- const xp=s.xp
- for(const r of results)forge(s,t,plans[t],player().signature,r.q)
- stock=true;idx=0;msg=tally(results.map(r=>r.q))+' · +'+(s.xp-xp)+' XP'
- plans.forEach(p=>p.fill(0));j=filter=0;count=1;tone(620);persist();reset();render();window.scrollTo(0,0)},results);return}
+ const ceiling=nominal(demo?d.d+practiceBonus:level(s),d.d)
+ work(s,types[t],seconds*count,tone,release=>{
+   reset()
+   treatment(stage,count+' × '+types[t],ceiling,tone,result=>{
+     const xp=s.xp
+     for(let i=0;i<count;i++)forge(s,t,plans[t],player().signature,result.grade,result.factor)
+     stock=!!result.factor
+     idx=0
+     msg=(stock?count+' × '+s.items[0].name+' · '+count*s.items[0].value+' silver':'Materials spent')+' · +'+(s.xp-xp)+' XP'
+     persist()
+     return msg
+   },()=>{
+     release()
+     if(stock){plans.forEach(p=>p.fill(0));j=filter=0;count=1}
+     reset();render();window.scrollTo(0,0)
+   })
+   preview({...sample(t,plans[t]),...player().signature,wear:.65})
+ },true);return}
  if(b.id==='sellA'&&s.items[idx]){
  const item=take(s,idx);player().silver+=item.value||5
  msg='Sold '+item.name+' · +'+(item.value||5)+' silver';idx=Math.max(0,Math.min(idx,s.items.length-1));tone(800);persist()}
@@ -151,5 +164,5 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,lesson)
  if(a.family!=null||a.stock!=null||['stock','makeA','sellA','blueprint','newA'].includes(b.id))reset()
  render()})
  document.addEventListener('keydown',e=>{if(!busy&&!root.hidden&&e.key==='Escape'&&!document.querySelector('dialog').open)home()})
- return {open,close,image,refresh(){if(!root.hidden&&!demo)render()}}
+ return {open,close,image,refresh(){if(!root.hidden&&!demo&&!$('heat'))render()}}
 }

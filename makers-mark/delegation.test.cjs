@@ -46,7 +46,7 @@ const { chromium } = require('playwright'),
     )
     assert.equal((await read()).shop.helperXP, 30)
     for(let i=0;i<4;i++)await p.locator('[data-pattern="1"]').evaluate(el=>el.click())
-    await click('makeA')
+    await click('makeA');await require('./quench.cjs')(p)
     await p.waitForSelector('#working', { state: 'detached' })
     assert.equal((await read()).shop.serial, 0)
     assert.equal(

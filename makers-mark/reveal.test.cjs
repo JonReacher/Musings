@@ -26,6 +26,7 @@ const { chromium } = require('playwright'),
     await shot('planned')
     await click('#makeA')
     await shot('active')
+    await require('./quench.cjs')(p)
     await p.waitForSelector('#working', { state: 'detached' })
     await shot('finished')
     await click('#blueprint')
@@ -36,7 +37,7 @@ const { chromium } = require('playwright'),
     await click('[data-count="2"]')
     assert.match(await p.innerText('#makeA'), /24s/)
     await shot('phoneplan')
-    await click('#makeA')
+    await click('#makeA');await require('./quench.cjs')(p)
     await p.waitForSelector('#working', { state: 'detached', timeout: 60000 })
     const shop = await p.evaluate(
       () => JSON.parse(localStorage.getItem('makers-free-forge-1')).shop,

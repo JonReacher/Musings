@@ -1,0 +1,19 @@
+#heat{width:min(680px,95vw);padding:clamp(14px,3vh,28px);text-align:center;background:radial-gradient(ellipse at top,#303633,#111719 70%)}
+#heat h2{margin:6px 0;font-size:clamp(18px,4vw,26px)}
+#heat .metalView{position:relative;isolation:isolate;height:clamp(110px,min(43dvh,100dvh - 340px),390px);background:radial-gradient(ellipse,#304548,#101619 75%);border-block:1px solid #a4895655;overflow:hidden}
+#heat section{height:100%;min-height:0}
+#heat #controls,#heat #fire,#heat #caption{display:none}
+#heat #scene{filter:sepia(calc(var(--heat,0)*1.6)) saturate(calc(1 + var(--heat,0)*6)) hue-rotate(-22deg) brightness(calc(1 + var(--heat,0))) drop-shadow(0 0 calc(var(--heat,0)*23px) #ff6418)}
+#heat .cooled #scene{filter:none;transition:filter .48s}
+#heat .cooled:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,#dafaffcc,transparent 68%);animation:vapour .8s ease-out forwards}
+@keyframes vapour{from{transform:translateY(32%) scale(.6)}to{transform:translateY(-35%) scale(1.5);opacity:0}}
+#heat .scale,#heat .track{position:relative;margin-inline:4%}
+#heat .scale{display:flex;justify-content:space-between;margin-top:14px;font:13px Cinzel,serif}
+#heat .scale b,#heat .track i{position:absolute;left:var(--ideal);width:var(--span);color:#ffe298}
+#heat .track{margin-top:5px;height:14px;background:repeating-linear-gradient(90deg,#ffffff30 0 1px,transparent 1px 5%),linear-gradient(90deg,#426370,#84422e);box-shadow:0 0 0 1px #a58858}
+#heat .track i{height:100%;background:#ffda79;box-shadow:0 0 14px #ffbc5266}
+#heat strong{position:absolute;top:100%;left:0;transform:translateX(-50%);color:white;line-height:1}
+#heat strong:before{content:'';position:absolute;height:18px;width:3px;background:white;bottom:100%;left:calc(50% - 1.5px);box-shadow:0 0 4px black}
+#heat p{margin:21px auto 10px;min-height:3.6em;line-height:1.2}
+#heat button.primary{width:100%;margin:0;touch-action:manipulation}
+@media(prefers-reduced-motion:reduce){#heat .cooled:after{animation:none;opacity:0}}

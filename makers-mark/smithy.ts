@@ -78,13 +78,14 @@ export function design(t:number,p:number[]){
  return {tier,d,mat:tier+3,stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
 }
 export const forgeEnergy=20
-export function forge(s:Shop,t:number,p:number[],stamp:any,outcome?:number){
+export function forge(s:Shop,t:number,p:number[],stamp:any,outcome?:number, factor=1){
  const {tier,d,mat,stats}=design(t,p),l=level(s)
  if(l<d||!ready(s)||!s.stock[1]||s.stock[mat]<2||p.length!==slots[t].length||!p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))||!stamp)return ''
  const result=spend(s,forgeEnergy,28+tier*7,true,d+50)
  if(!result)return ''
  s.stock[1]--;s.stock[mat]-=2
- const q=outcome??roll(l,d).q,quality=ranks[q],wear=[.88,.43,.14,.03][q]
- const price=value(t,tier,q)
+ if(!factor)return result
+ const q=outcome??roll(l,d).q,quality=ranks[q],wear=Math.min(1,[.88,.43,.14,.03][q]+(1-factor)*.25)
+ const price=Math.round(value(t,tier,q)*factor)
  s.items.unshift({id:++s.serial,type:t,tier,name:quality+' '+types[t],quality,wear,value:price,stats,parts:[...p],...stamp})
  return result}

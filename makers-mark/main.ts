@@ -28,7 +28,7 @@ function reset(){sun.value=0;$('light').value=0;focusPart(0,1)}
 function resize(){
 if(!canvas.clientWidth)return
 w=canvas.clientWidth;h=canvas.clientHeight
-const gallery=!$('atelier').hidden
+const gallery=!$('atelier').hidden&&!$('heat')
 const wide=gallery&&[1,2,4].includes(previewFamily)
 const rise=gallery?Math.max(0,h-(wide?185:155))*(wide?.43:.72):h*.59
 const span=wide?Math.min(w*.78,Math.max(h-110,80)*2.35):w*.83

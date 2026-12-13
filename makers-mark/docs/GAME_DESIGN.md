@@ -222,7 +222,7 @@ In career play, visit the Forge to preview any design. Complete the apprenticesh
 
 Choose a family, then a part. Each part offers ten styles, two per tier. The gallery remembers each family’s selection while you compare designs. After completion, drag to turn the finished model and use the light slider to compare reflections. The material strip shows the current count and the deduction for the proposed piece. The action bar explains any shortfall.
 
-Forging places a numbered piece in Stock. Thumbnails show its saved appearance. Select an item to review its parts, quality, ratings and sale price. Sell removes that piece and credits silver immediately. A career sword can also enter the patron commission screen. Open inventory to review stock away from the forge or sell at Trade.
+When the timer ends, drag the unfinished model to inspect it. Select Heat Treat to start the accelerating arrow, then Quench while it crosses the gold band. One attempt decides the whole batch. Each successful piece enters Stock with a number. Thumbnails show its saved appearance. Select an item to review its parts, quality, ratings and sale price. Sell removes that piece and credits silver immediately. A career sword can also enter the patron commission screen. Open inventory to review stock away from the forge or sell at Trade.
 
 ## 17. The working day · v0.9 preview
 
@@ -258,9 +258,9 @@ Read Ye Smith’s Calling on the west wall with E, or follow the route in the jo
 
 Each tier adds 15 required skill and one quarter of the family’s base duration. Raise Endurance under Perks to pass the starting learning cap of 75. The improved bench speeds routine work. Forging keeps the listed time at every skill. A batch of three takes three times the single duration.
 
-The gauge shows required skill. Its line starts level with the fill, wanders each second and settles on the result of the piece’s single roll. At the requirement, nominal quality is Common. A surplus of 25 gives Fine and 50 gives Masterwork. Work below its nominal target, where allowed for routine jobs, starts Rough. The four sale multipliers are 0.65, 1, 1.4 and 2. A roll moves one grade down 10% of the time and up 10%. At a boundary, a blocked move stays at the boundary.
+The design gauge shows required skill. The quality ceiling starts at Common, reaches Fine with 25 extra skill and Masterwork with 50. Excellent timing earns the full grade and value. Good keeps the grade at 92% value. Fair drops one grade at 85% of that grade’s value. Poor drops two grades at 60%. Grades stop at Rough. A critical miss or timeout costs the entire batch. Materials and stamina are spent and practice XP still applies. The fictional gauge uses elapsed time over a 4.4 second sweep.
 
-Each completed piece or routine production run rolls independently. Stack grades are kept in receipt order, including Mira’s output. Existing ungraded units enter as Common. Materials keep their grades for stock review, while the smith’s skill sets the odds for each new job. Routine sales consume oldest stock first. Village contracts quote a fixed price. Patron commissions add the piece’s value to the fee in career play.
+Routine production retains independent rolls. Stack grades are kept in receipt order, including Mira’s output. Existing ungraded units enter as Common. Materials keep their grades for stock review, while the smith’s skill sets the odds for each new job. Routine sales consume oldest stock first. Village contracts quote a fixed price. Patron commissions add the piece’s value to the fee in career play.
 
 ## 19. Visitors at the smithy · v0.11
 
