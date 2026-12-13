@@ -50,3 +50,5 @@ header .sp{flex:1}#wal{font:800 18px Orbitron,sans-serif;color:#ffe14d;text-shad
 #krn{font-size:12px;color:#4d7c62}
 
 .card.new{animation:nw 1s 3;box-shadow:0 0 22px currentColor}@keyframes nw{50%{transform:scale(1.04)}}
+
+#sv{font-size:12px;color:#4d7c62;transition:.3s}#sv.fl{color:#35ff8a;text-shadow:0 0 8px #35ff8a}
