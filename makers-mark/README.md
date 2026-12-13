@@ -1,0 +1,42 @@
+# The Maker’s Mark
+
+[Play in your browser](https://jonragland.com/makers-mark/) · WebGL 2 required. Choose Start training for the guided shift or Free Forge to try every design.
+
+The static build is checked in alongside its source for GitHub Pages. Run `npm ci` and `bash publish.sh` to refresh the browser files before committing.
+
+Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
+
+[Design guide](docs/GAME_DESIGN.md)
+
+The opening scene is the River Gate workshop. Click stations or use WASD and E. Start at Refine, visit Smelt, then make nails at Forge. See chapter 11 of the guide for the playable rules. The save stays under makers-career-v2 on the current origin.
+
+Run the simulation checks with `node_modules/.bin/esbuild mechanics.test.ts --bundle --platform=node --outfile=dist/mechanics.cjs && node dist/mechanics.cjs`. The browser test uses a fresh profile.
+
+### Forge gallery
+
+Choose Free Forge in the header to test all five families with a separate local save under `makers-free-forge-1`. Select a part and style, then forge, inspect Stock and sell. Use Replenish to continue testing. In career play, go to the Forge station and select Open 3D forge. See chapter 16 of the guide.
+
+Run `node atelier.test.cjs` for the gallery checks. The combined browser suite includes career, training and gallery tests.
+
+### First-person controls
+
+Use WASD to move, Shift to hurry, drag or press the arrow keys to look, and E to interact. Double-click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with accessible routes to all five stations. H hides labels. On touch devices, use the left stick and swipe to look.
+
+### First shift
+
+Choose Start training at launch or Training in the header. The eight-step lesson has its own browser save under `makers-practice-v1`. End training to return to your career. Select Training again to resume an unfinished lesson or repeat a completed one.
+
+Run `node fp.test.cjs` for the career test and `node training.test.cjs` for the practice shift.
+
+
+### River Gate shed
+
+The room is a timber lean-to with a view across the lane.
+
+The locally bundled [Poly Haven CC0](https://polyhaven.com/license) textures are [Dirt Floor](https://polyhaven.com/a/dirt_floor) (diffuse and OpenGL normal), [Rough Wood](https://polyhaven.com/a/rough_wood), [Clay Plaster](https://polyhaven.com/a/clay_plaster) and [Old Stone Wall](https://polyhaven.com/a/old_stone_wall). The build copies them to dist/textures for local use.
+
+### Village yard
+
+First-person play begins outside the opening in the wattle fence. Hold W to enter, or select a station in the scene or journal. The yard is explorable up to its outer fence.
+
+The additional CC0 surface textures come from Poly Haven [Brown Mud 02](https://polyhaven.com/a/brown_mud_02), [Reed Roof 04](https://polyhaven.com/a/reed_roof_04), [Sparse Grass](https://polyhaven.com/a/sparse_grass) and [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03). The distant valley panorama and oak cutout are original generated scenery. Run the yard tests with esbuild and Node in the same way as mechanics.test.ts.

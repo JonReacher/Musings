@@ -1,0 +1,100 @@
+body.designing header{height:62px}
+body.designing #learn,body.designing #library{display:none}
+#atelier{height:calc(100dvh - 62px);background:#110e0b;display:grid;grid-template-columns:1fr clamp(395px,35vw,565px);grid-template-rows:54px 76px minmax(0,1fr) 105px;grid-template-areas:"head head" "family side" "body side" "supplies side";color:#eddfc2}
+#aTop,#aTop>div,#families,#stores,.eyebrow,.tierbar,.sale{display:flex;align-items:center}
+#aTop{grid-area:head;justify-content:space-between;padding:0 2%;border-bottom:1px solid var(--line);background:#1e1913}
+#aTop>div{gap:22px;height:100%}
+#aTop strong{color:#ffd691;font-weight:400}
+#aTop small,.eyebrow,#captionA small{font:600 12px Cinzel;letter-spacing:1.6px;color:#e5c387}
+#aTop button{padding:0 16px;height:100%}
+#atelier .lit,#atelier button:hover{color:#ffe0a2;background:linear-gradient(120deg,#55412888,#97612e44);box-shadow:inset 0 0 0 1px #d6aa62}
+#families{grid-area:family;border-bottom:1px solid var(--line)}
+#families button{width:20%;height:100%;display:grid;place-items:center;align-content:center;font-size:13px}
+#families img{height:51px}
+#display{grid-area:body;position:relative;isolation:isolate;overflow:hidden}
+#display section{position:absolute;inset:0;height:100%;min-height:0}
+#display #fire{filter:brightness(.64) blur(4px)}
+#captionA{position:absolute;top:5%;left:5%;pointer-events:none;text-shadow:0 2px 6px black}
+#captionA h2{font:600 clamp(19px,2vw,35px) Cinzel;margin:3px 0}
+#gallery{grid-area:side;background:radial-gradient(ellipse at 50% 0,#30271d,#17120f 76%);border-left:1px solid #876841;display:flex;flex-direction:column;min-height:0}
+#catalog{padding:18px 20px;overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#956d43 transparent}
+.eyebrow{justify-content:space-between;margin-bottom:13px}
+.eyebrow span{letter-spacing:0;color:#c8b99f;font:17px 'EB Garamond'}
+.slotbar,.motifs,.ratings{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:7px}
+.slotbar button,.motifs button,.stockRow{border:1px solid var(--line);background:radial-gradient(ellipse at 50% 36%,#3d352a,#15120e);border-radius:3px;padding:9px 0;font-size:12px}
+.slotbar span,.stockRow span{display:block;font:17px 'EB Garamond';color:#d0b795}
+.tierbar{margin:14px 0;background:#0c09066e}
+.tierbar button{flex:1;padding:6px;font-size:13px}
+.motifs,.ratings{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);margin-bottom:15px}
+.motifs button{position:relative;padding:4px 0 6px}
+.motifs img{display:block;width:100%;height:clamp(43px,6.5vh,80px);object-fit:contain;filter:drop-shadow(0 4px 4px black)}
+.motifs i{position:absolute;left:6px;top:5px;font:12px Cinzel;color:var(--gold)}
+.ratings{grid-template-columns:1fr 1fr;gap:10px 20px;font-size:17px}
+.ratings b{float:right;color:#eed2a0;font-weight:400}
+.ratings>div>div{background:#0d0b08;height:4px;margin-top:3px}
+.ratings>div>div>div{height:100%;background:linear-gradient(90deg,#865522,#f2cb83)}
+#purchase{padding:11px 18px;border-top:1px solid var(--line);text-align:center;background:#14100c}
+#purchase [role]{font-size:18px;margin-bottom:8px}
+#purchase button:not(#refill){width:100%;padding:12px;color:#281a0c;background:linear-gradient(120deg,#d6a055,#f0d59b,#c79246);font-size:16px}
+#purchase button:disabled{opacity:.48}
+#purchase #refill{margin-top:10px;font-size:11px}
+.sale{gap:8px}
+.stockRow{display:flex;width:100%;align-items:center;text-align:left;margin-bottom:8px;padding:7px;gap:8px}
+.stockRow img{width:28%}
+.stockRow b{margin-left:auto;white-space:nowrap;color:var(--gold)}
+#stores{grid-area:supplies;border-top:1px solid var(--line);background:#191510}
+#stores>div{flex:1;text-align:center;display:grid;place-items:center;align-content:center;height:100%;font-size:18px}
+#stores span{font-size:clamp(12px,1.1vw,17px);line-height:1.05;min-height:2.1em}
+#stores em{color:#fac071;font-style:normal}
+#stores .used{background:#d5973119;box-shadow:inset 0 2px #daaa60}
+#stores .short{background:#e539211c;box-shadow:inset 0 2px #ce634a}
+@media(min-width:901px) and (max-width:1160px){.brand{font-size:0}nav{gap:14px;left:43%}}
+@media(min-width:1250px){.motifs{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:940px){
+ #aTop>div{gap:8px}#aTop button{padding:0 8px}
+ #display #hint{display:none}
+ #families img{height:36px}
+}
+@media(max-width:800px){
+ #atelier{height:auto;grid-template-columns:100%;grid-template-rows:50px 64px 44dvh auto auto;grid-template-areas:"head" "family" "body" "supplies" "side"}
+ #gallery{border:0}#catalog{overflow:visible;padding:14px}
+ #stores{display:grid;grid-template-columns:repeat(3,1fr)}
+ #stores>div{display:flex;gap:3px;font-size:15px;padding:4px}
+ #stores svg{width:23px}#stores span{min-height:0;font-size:12px}
+ #aTop{position:sticky;top:0;z-index:3;font-size:16px}
+ #aTop small{display:none}#aTop button,#families button{font-size:11px;padding:0 3px}
+ #captionA h2{font-size:16px}#captionA small{font-size:10px}
+ .motifs{grid-template-columns:repeat(4,1fr)}
+ .motifs button{font-size:10px}
+ #purchase{position:sticky;bottom:0}
+}
+@media(max-width:560px){
+ header{padding:0 6px}nav{gap:6px}nav button{font-size:10px;letter-spacing:0}
+ #tools{gap:3px}#tools #learn{font-size:9px}
+ .brand{display:none}
+ #families img{width:100%;object-fit:contain}
+}
+.stockLine{display:flex;align-items:center;gap:10px}
+.stockLine img{width:28%;border:1px solid var(--line);background:#0c0a08}
+@media(max-height:740px){
+ #captionA{top:8px}
+ #captionA h2{font-size:17px}
+ #captionA small{display:none}
+ #display #controls{bottom:8px}
+}
+@media(max-width:800px){
+ #display{position:sticky;top:50px;z-index:2;background:black}
+ #purchase{z-index:3;padding:6px}
+ #purchase #refill{margin:5px}
+ #purchase button:not(#refill){padding:8px}
+ #atelier{grid-template-rows:50px 64px min(36dvh,340px) auto auto}
+ #captionA{top:8px}#captionA small{display:none}
+ #display #controls{bottom:6px}
+ #catalog button{scroll-margin-top:calc(36dvh + 60px);scroll-margin-bottom:125px}
+ #stores em{white-space:nowrap}
+}
+@media(max-height:520px) and (max-width:800px){
+ #display{position:relative;top:0}
+ #atelier{grid-template-rows:50px 64px 270px auto auto}
+ #catalog button{scroll-margin-top:55px}
+}

@@ -1,0 +1,225 @@
+# The Maker’s Mark
+*Game design guide · v0.8 · The forge gallery*
+
+> Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
+
+A single-player blacksmithing and shopkeeping simulator set in a fictional medieval river kingdom. Begin at a rented bench. Become the master whose work a king can recognize across a hall. Keep playing as a hands-on artist, a supplier to allied armies, or the founder of a house of smiths.
+
+## 1. What must feel true
+
+- **Your hands leave evidence.** Every minute at the bench changes something you can see, hear or feel. A beautiful plain commission can be a masterpiece.
+- **Time is the scarce resource.** A morning spent on a personal flourish is a morning you cannot spend at market. Time advances by choice. Reading a letter or admiring a finished piece is free.
+- **People remember particular things.** A quartermaster remembers who made the ferry. A king remembers who understood the gift. Keep those memories attached to named objects.
+- **Success buys freedom.** Hire away errands and routine work. Always let the player personally finish the commissions they care about.
+
+## 2. Opening scene and first week
+
+Rain on the shutters. A charcoal sketch of a swallow is pinned above a rented workbench. Captain Mara has six silver to spare as a deposit. Her brother is retiring from the river guard. She wants a presentation sword for his last crossing, due at dusk on day two.
+
+> “He hates ceremony. If you could put the river somewhere only he’d think to look, that would be enough.”
+
+The player chooses a subdued finish and places a tiny winding line on the reverse. At handover Mara turns the sword over. Let her pause before she smiles. Save the exact object and her letter together in the ledger. If the player chose a conspicuous design, she still honors a valid contract but says her brother will blush. Show the reason for her response.
+
+**First ten minutes.** Read the letter, compare two sketches under moving light, reserve supplies, try the bench interaction, inspect both faces, sign and deliver. End with money in hand and two things worth spending it on.
+
+**By the end of the first week**, the player should have used the open market, experienced a scheduling conflict and received a personal follow-up. Mara can recommend the shop to the quartermaster. A merchant offers immediate cash for an original piece. Both avenues remain available if the first commission goes poorly.
+
+## 3. A day at the shop
+
+| Place | Player decision | Visible result |
+| --- | --- | --- |
+| Letter desk | Accept, decline or negotiate scope and date | A calendar shows occupied blocks and slack |
+| Market | Buy local stock or wait for a cheaper shipment | Reserved inventory and cash forecast |
+| Sketchbook | Choose a silhouette, surface treatment, palette and motif | Rotatable preview and quoted cost |
+| Bench | Work personally, assign prepared tasks or spend time revising | The same object evolves in place |
+| Window | Compare with the brief, name it and add your mark | A portrait saved with its history |
+| Counter | Deliver, display for sale or keep | Payment, reaction and a possible introduction |
+
+Four blocks per day. Work, travel and errands occupy blocks. Staff can act concurrently if supplies and workspace are available. Show conflicts before commitment. Skip directly to the next event. No offline decay.
+
+### Hands-on craft
+
+Prototype a tactile, fictional simulation. The player guides a cursor across a stylized work surface to the cadence of the workshop. Each gesture changes a local patch of the rendered object. A clean passage leaves a continuous reflection. An uneven one leaves a visible interruption. Let players inspect the result under a movable light and decide whether to spend another block refining it. Preserve intentional texture.
+
+Use distinct sound layers for contact, room resonance and the quiet after the final gesture. Offer untimed tracing, keyboard controls, visual rhythm cues and reduced motion with equal scoring potential. Keep the simulation focused on artistic judgment and labor. Physical manufacturing procedures are outside scope.
+
+Track craftsmanship, fit to the brief and punctuality separately. A late masterpiece stays beautiful. The client can admire it while losing confidence in the shop. Show one concrete reason for each outcome. Never hide a mandatory requirement in flavor text.
+
+## 4. Make every sword worth looking at
+
+Start with one exceptionally well-lit 3D object. Use a dark oak background, soft cool window light and a narrow warm reflection. Turning the piece should reveal a second read, such as a faint pattern or a private dedication. Keep the full silhouette visible before inviting a close-up. Hide the interface in portrait mode.
+
+| Visual study | Defining impression | Buyer |
+| --- | --- | --- |
+| Last Crossing | Slate gray, a quiet sheen and a silver river on the reverse | Mara |
+| Orchard in Winter | Pale satin, bare branches and a single red accent | A guild patron |
+| The King’s Swallows | Midnight blue, restrained gold and paired birds visible as the light moves | The court |
+
+Store a versioned design record containing a unique ID, visual choices, gesture marks, owner history and maker. The preview, handover, gallery and later appearances must render from that record. Keep an image of the original sale in case the art changes. The player can repeat a design or retire it as a unique work.
+
+**Art acceptance test.** With names, prices and interface hidden, a player should recognize their own work among three similar pieces and point to a decision they made. If they cannot, improve the art and interaction before adding more designs.
+
+## 5. A career measured in commissions
+
+These are playtest targets for a full campaign. Advancement uses accomplishments. Hours indicate intended pacing only.
+
+| Standing | Target time | Proof of growth | New opportunity |
+| --- | --- | --- | --- |
+| Apprentice | 0–2 hours | Complete a brief and sell an original | Rent a permanent bench |
+| Journeyman | 2–8 hours | Satisfy three different tastes and earn a repeat buyer | Hire a runner and enter guild shows |
+| Shop owner | 8–20 hours | Complete an overlapping order book and cover payroll | Train assistants and bid for army work |
+| Renowned smith | 20–40 hours | Earn two independent patrons and exhibit a signature collection | Meet rulers and open a second shop |
+| Master swordsmith | 40+ hours | Present three works, earn a patron’s testimony and complete a personal masterpiece | Establish a school or continue private commissions |
+
+Build skill through varied practice. Skill unlocks more expressive options, clearer previews and faster routine work. Repeated identical sales still earn money but contribute little public renown. Allow a small studio to meet business milestones through temporary help and exhibitions. Owning a chain is optional.
+
+## 6. Patrons, armies and kings
+
+Track public renown for discovery, personal trust for referrals and faction standing for access to institutional contracts. Store memories as events with a date, a piece and a reason. Surface them in correspondence.
+
+1. **Mara** values discretion. A thoughtful gift earns a personal introduction.
+2. **Quartermaster Iven** values consistency and reliable dates. He offers a paid sample, then a recurring ceremonial order. His contract includes an advance and a reserved delivery window.
+3. **King Edric** sees the work at a veterans’ procession. He asks for a diplomatic gift for an allied king. The ally may become a separate client with different tastes.
+4. **The choice** comes when the court asks for exclusive rights to the swallow motif. Accept for a retainer and reserve that motif for court work for one season, or keep it available to the public. Show affected orders before signing.
+
+A guild exhibition offers another path to court. Early notice of delay can preserve trust at the cost of a smaller fee. A missed date creates a recovery opportunity. Represent campaigns through letters, prices, travel delays and demand. No battle simulation is needed.
+
+## 7. Money, labor and expansion
+
+Illustrative tuning for the opening order, in silver. Start with 20. Receive 6 of the agreed 30 in advance. Spend 9 on stock, 2 on shop supplies and 4 on two days of rent. Collect the remaining 24. End with **35**, a profit of **15**. One supply errand, one setup block, two personal work blocks and a delivery use five of eight available blocks.
+
+The player can buy a 22-silver inspection lamp for better previews, book a runner for 3 per errand or retain cash for the next order. Show the balance after committed expenses. Deposits count toward the agreed price exactly once.
+
+| Investment | Work it changes | Cost or constraint |
+| --- | --- | --- |
+| Better tools and lighting | Reveal finer visual detail and reduce time spent revising | Upfront cash |
+| Runner | Gathers supplies and makes deliveries | One route at a time |
+| Assistant smith | Handles setup and routine shop work from saved designs | Wages, training and bench space |
+| Showroom | Displays originals to buyers with different tastes | Rent and unsold stock |
+| Branch shop | Reaches a new town and its patrons | Manager, payroll and shared inventory decisions |
+
+Give every hire a name, schedule and visible learning history. Let the player set purchasing limits and approve substitutions. Preview completion time before assignment. A trusted assistant can eventually sign their own work.
+
+Open-market offers reflect local taste, recent supply and renown. Quote a firm price before sale. Keep a standing guild job with supplied materials and immediate payment available to a broke player. Test that recovery works with zero cash, zero stock and overdue rent.
+
+## 8. Build plan for a small team
+
+Proposed default is a desktop browser game with TypeScript, Vite, Three.js and standard HTML controls. Use a fixed workshop camera and spend the rendering budget on the featured object. Test the artistic premise before deciding on a native desktop release.
+
+| Build | Deliverable | Gate before expanding |
+| --- | --- | --- |
+| A · Art and touch | One 3D sword, two finishes, movable light, a personal motif and one tactile interaction | A player recognizes their piece and can explain what their gesture changed |
+| B · First sale | Mara’s two-day order, a market buyer, calendar, ledger, lamp, runner and local save | Finish in about ten minutes, reload and see the same object, balance and consequences |
+| C · First week | Three clients, a referral, overlapping deadlines, setup assistant and repeat orders | Delegation frees real calendar time and paying wages remains a choice |
+| D · First season | Guild exhibition, army contract, royal introduction and exclusivity offer | Two viable routes to court, with understandable tradeoffs |
+| E · Career | Additional art, towns, shops, mentorship and mastery review | Playtests support the long campaign without repetitive filler |
+
+**What Codex can build and verify here.** Implement the simulation, UI, procedural visuals, initial sound cues, dialogue, save handling and automated tests. Capture renders, compare visual states, simulate many shop days and revise in small commits. Keep a playable build after each milestone.
+
+**Where human judgment matters.** Play the first interaction for feel, choose the visual direction and judge whether a commission feels personal. Use original or appropriately licensed specialist art and audio if procedural assets fall short. Verify performance on the intended machines. A long campaign needs real playtesting before we can claim the pacing works.
+
+### Engineering notes
+
+- Keep calendar, money, job reservations and relationships independent of rendering. Process each player action once and record the resulting events.
+- Store authored clients, motifs and contracts in validated data files. Use stable IDs and seeded offers. Save locally in IndexedDB with a schema version, backup and JSON export.
+- Test deposits, cancellation, deadline boundaries, double booking, duplicate payment, referral recovery and mid-order reloads. Compare screenshots under identical lighting. Check keyboard-only completion.
+- Target smooth turning at 60 fps on a reference laptop to be selected. Provide a lower-detail mode. Measure before promising hardware support.
+- Defer multiplayer, an explorable kingdom, real-time armies, voice acting and a full physical simulation. Revisit scope after Build B.
+
+## 9. First development issue
+
+**Can I pick my own sword out of a lineup?** Build a single inspection screen. Let the player rotate the object, move the light, choose a finish, place the river motif and make one visible gesture. Save it, reload, then show it beside two close variations in shuffled order. Record what the player recognizes. If the only clue is color, revisit reflections and personal marks.
+
+Suggested repository layout uses docs/GAME_DESIGN.md for this guide, src/sim for rules, src/view for rendering and controls, content for authored data and tests for automated checks. Record major design changes alongside the build that tests them.
+
+## 10. Playable signature progression
+
+The smith chooses a workshop signature once. Updating it requires an explicit choice and a new trace. Promotions unlock options without changing the active signature. A delivered piece retains its own symbol, lettering, finish, client and payment. Earlier prototype pieces remain viewable.
+
+| Rank | Guild points | Symbols available | Maximum initials |
+| --- | ---: | ---: | ---: |
+| Apprentice | 0 | 3 | 0 |
+| Journeyman | 3 | 8 | 1 |
+| Artisan | 8 | 14 | 2 |
+| Master | 15 | 19 | 3 |
+
+This prototype compresses the campaign to test progression. A delivery earns one guild point, with one extra for passing the optional recognition trial. Matching the requested finish earns five extra silver. After the steward’s order, a master receives the royal commission. Seven rotating patron letters cover additional practice and continued play. Silver is tracked for future shop purchases.
+
+## 11. The playable workshop
+
+This chapter describes the current build and takes precedence over the proposed opening, balances and milestone order above. The first screen is the River Gate smithy. Use the 3D viewer throughout design, stock appraisal, signature selection and commission review.
+
+### First shift
+
+Walk by clicking the floor, tapping a station or using WASD and E. The five stations give the player a physical route through the room. Leaving a station closes its controls. The player begins with 100 stamina, Endurance 2, no silver, eight hardwood, five iron ore and two pieces of salvage.
+
+1. At Refine, spend 10 stamina to make the first batch of charcoal.
+2. At Smelt, recover stock and a type-specific design from the river watch relic. The spare axe can teach an axe design.
+3. At Forge, make a batch of nails for the town. Practice earns 3 silver. One batch and Smithing 5 unlock new designs. A player can also reach the skill requirement through refining.
+4. Choose a persistent signature. Compare designs and check difficulty before committing supplies. The first sword should show a gray surface, broken reflections and chips. These remain on the piece after promotion.
+5. Inspect the finished sword and decide whether to keep it, sell it, smelt it or deliver it to a patron. The trial is optional. Delivery consumes the item exactly once and archives its appearance.
+6. Rest at the cot. The next morning restores worker stamina and refreshes free salvage at Trade.
+
+### Two kinds of progress
+
+Smithing records practice. Each ten XP earns a level up to a learning limit of 25 plus 25 per Endurance point. Every Endurance point adds 10% to base XP. Each 15 levels grants a point to spend on Endurance. Guild points instead record deliveries and trial success, governing signatures and patron introductions. Earlier careers keep guild standing, silver and collections when they start the workshop.
+
+| Smithing | Automatic benefit |
+| --- | --- |
+| 10 | More charcoal and access to steel |
+| 25 | Alternate conversion with a crude iron by-product |
+| 40 | Fine steel |
+| 50 | Eligible fine rolls rise from 5% to 15% |
+| 75 | Extra discovery chance rises from 20% to 40% |
+| 100 | Thamaskene steel |
+| 125 | Half stamina costs for both refining and smelting |
+
+The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iron, steel, fine steel and Thamaskene steel. The counter sells basic inventory and has free daily salvage to prevent dead ends. Mira costs 30 silver to hire. Select her at Refine or Smelt. She spends her own stamina and develops her own skill and perks. The player directs each task individually.
+
+### Designs and outcomes
+
+The starting catalog includes Plain and Ash designs. Smelting at tier II or above always teaches a missing design of that type until the catalog is exhausted. Higher tiers broaden the random pool. A second discovery can occur. Only weapons enter the smelter. The forge accepts swords, axes, polearms, daggers and maces. Armor and ranged items are outside this build.
+
+The highest selected tier sets difficulty from 10 through 50. The six displayed ratings are fictional game values. Below difficulty, the result is rough. Skill, difficulty and the fine roll determine surface wear and resale value. Parts, signature and wear are saved at creation. Later changes to the smith do not restyle old commissions.
+
+### Current boundaries
+
+All five families have live 3D previews. Only swords have patron commissions and guild trials. Equipping an item records the loadout. There is no combat. Daily salvage stands in for field loot. A day ends at rest, with no calendar deadlines yet. The longer career, regional travel, independent staff queues and multiple properties remain future work.
+
+## 12. First-person workshop
+
+Start at eye level facing the hearth. Sound and visual landmarks guide the player through the shop. The first-person scene uses code-generated geometry, a mixture of scanned and procedural textures, animated fire and synthesized sound. Camera movement stays on the walkable floor. Station labels and the journal offer automatic walking around obstacles. The HUD can hide station labels to leave the room unobstructed.
+
+A station opens its existing work panel on approach by automatic route, or when a player chooses to interact during free movement. Inspection remains a separate 3D close-up.
+
+## 13. A working farrier’s shed
+
+The player has earned a living making nails and horseshoes. The story starts when the smith seeks more ambitious commissions. Reserve polished floors, decorative banners and expensive fittings for a later, prosperous shop. At River Gate, loose straw and grit collect around the edges of packed earth. The hood is blackened and a narrow rail separates the cot from the lane. The trade counter opens onto the street. The alley is scenery in this build.
+
+Use the hearth as the brightest point inside. Leave enough light from the lane to distinguish the work surfaces. Footfalls use actual distance traveled, with subtle variation across ten soft boot sounds. Standing still or pressing into an obstacle produces no new footsteps.
+
+## 14. Arrival at River Gate
+
+In first person the smith starts in a muddy yard, facing the warm hearth across a gap in a woven hazel fence. The entrance stays open. A horseshoe sign marks the trade and cart ruts lead through the opening. Beyond the yard, thatched cottages, rough plaster, autumn trees and chimney smoke establish a small farming settlement. The distant animal calls fade near the fire.
+
+The yard and shed share continuous movement and collision. Automatic station routes pass through the same opening. The surrounding village is scenery. Preserve the contrast between a modest working yard and the better premises a successful smith might eventually buy.
+
+## 15. First shift
+
+Offer a skippable practice shift on first arrival. Introduce movement, looking around, interaction and the journal before the player enters the yard. Teach one decision at a time. A player can walk freely or select a route to the next station. Highlight the current action and explain its effect.
+
+The player visits Refine and Smelt, earns silver making nails, chooses a mark, completes a first piece, inspects and delivers it, buys supplies and rests. Training saves separately. Players can leave at any point and resume from Training. Finishing returns them to their original career.
+
+Keep silver and the active worker’s stamina visible as station lists scroll. Each resource offer shows stock and the balance after purchase or the amount still needed.
+
+Fire crackle carries across the workshop. The low sound fades out within a few paces of the hearth. Footsteps stay just audible under the village ambience.
+
+## 16. The forge gallery
+
+Open Free Forge from the header to experiment. Every style is available. A practice smith starts at Smithing 65 with 24 of each material. Replenish supplies and stamina at any time. Stock and sale proceeds persist in a separate local save. These designs cannot be transferred into a career.
+
+In career play, visit the Forge to preview any design. Complete the apprenticeship and sign a mark to start production. Each new tier learned for a part opens a pair of styles. A locked style can be examined before it can be made. The highest tier selected sets the material and difficulty.
+
+Choose a family, then a part. Each part offers ten styles, two per tier. The gallery remembers each family’s selection while you compare designs. Drag to turn the model and use the light slider to compare reflections. The material strip shows the current count and the deduction for the proposed piece. The action bar explains any shortfall.
+
+Forging places a numbered piece in Stock. Thumbnails show its saved appearance. Select an item to review its parts, quality, ratings and sale price. Sell removes that piece and credits silver immediately. A career sword can also enter the patron commission screen. Open inventory to review stock away from the forge or sell at Trade.

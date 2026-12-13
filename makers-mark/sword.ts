@@ -1,0 +1,296 @@
+import * as T from 'three'
+export const emblems=[
+[[10,22],[38,32],[50,49],[62,32],[90,22],[64,55],[50,81],[36,55],[10,22]],
+[[50,9],[60,40],[88,50],[60,60],[50,91],[40,60],[12,50],[40,40],[50,9]],
+[[19,77],[19,41],[35,55],[50,17],[65,55],[81,41],[81,77],[19,77]],
+[[12,70],[34,31],[45,50],[58,19],[88,70],[12,70]]]
+export const sun={value:0}
+export const names=['Swallow','North Star','Crown','Peaks','Oak','Lightning','Crescent','Fox','Hourglass','Sun','Sail','Kite','Heart','Fir','Rune','Lotus']
+emblems.push(...[
+'50,90 50,61 20,45 12,23 40,34 50,9 60,34 88,23 80,45 50,61 50,90',
+'61,9 17,56 44,56 34,91 83,39 55,39 61,9',
+'68,11 39,14 18,34 16,62 35,84 60,88 82,72 56,73 38,53 44,29 68,11',
+'10,14 43,33 57,33 90,14 79,61 50,89 21,61 10,14',
+'19,15 81,15 19,85 81,85 19,15',
+'50,8 62,27 84,25 74,47 91,65 64,67 50,91 36,67 9,65 26,47 16,25 38,27 50,8',
+'47,11 47,63 13,65 26,83 73,83 88,65 60,63 47,11',
+'50,8 84,39 50,90 16,39 50,8 50,90',
+'50,87 11,45 18,21 37,17 50,32 63,17 82,21 89,45 50,87',
+'50,9 23,45 36,45 13,76 44,76 50,92 56,76 87,76 64,45 77,45 50,9',
+'23,86 23,16 79,50 23,86 79,16 79,86',
+'50,83 18,66 10,32 36,48 50,12 64,48 90,32 82,66 50,83'
+].map(s=>s.split(' ').map(a=>a.split(',').map(Number))))
+// Tile of scuffs, pits and fine directional grain, fixed to the object.
+function wearMap(){
+const canvas=document.createElement('canvas');canvas.width=canvas.height=1024
+const ctx=canvas.getContext('2d'),d=ctx.createImageData(1024,1024)
+let seed=77
+function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+for(let i=0;i<d.data.length;i+=4){
+const a=80+rand()*96;d.data.set([a,a,a,255],i)}
+ctx.putImageData(d,0,0)
+for(let i=0;i<22000;i++){
+let x=rand()*1024,y=rand()*1024
+ctx.strokeStyle=rand()>.5?'#0005':'#fff6';ctx.lineWidth=.3+rand()*.9
+ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()**4*160,y+(rand()-.5)*(i<20000?3:68));ctx.stroke()}
+let t=new T.CanvasTexture(canvas);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
+const wear={value:wearMap()}
+const age={value:0}
+function alloy(hex,mode=0){
+return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{age,tint:{value:new T.Color(hex)},sun,mode:{value:mode},wear},
+vertexShader:`varying vec3 n,p;void main(){
+n=normalMatrix*normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:`varying vec3 n,p;uniform vec3 tint;uniform float sun,mode,age;uniform sampler2D wear;
+float band(float x,float w){return exp(-x*x*w);}
+void main(){
+vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
+vec2 uv=(p.xy+p.z*vec2(.23,.71));
+float a=texture2D(wear,uv*.54).r-.5;
+float b=texture2D(wear,uv*.145).r-.5;
+float c=texture2D(wear,uv*.046).r-.5;
+float scuff=a+.52*b+.28*c;
+vec3 R=reflect(vec3(0.,0.,-1.),N);
+float x=R.y+.28*R.x+sun*.62+p.x*.114+p.y*.18+.12*scuff+.007*sin(p.x*18.);
+float v=.024+.047*(1.+N.y)+.18*band(x+.1,8.)+1.08*band(x-.54,29.)+.8*band(x+.87,33.)+.74*band(x-.87,95.)+.9*band(x+.43,280.);
+v+=1.1*band(x-.31,890.)+.55*band(x+1.28,47.);
+float fire=band(x+.65,280.)*.88+band(x-1.07,95.)*.56+.32*pow(abs(R.x),6.);
+if(mode==2.)v*=.82+.14*sin(p.y*380.+sin(p.x*21.));
+if(mode==3.)v*=.86+.21*sin(p.y*185.+sin(p.x*6.+sin(p.y*39.))*4.);
+vec3 col=tint*v*max(.12,1.+scuff*1.25)+vec3(1.,.31,.07)*fire;
+if(mode==1.)col=tint*(.32+.82*max(.0,N.y+.4))*(1.+scuff*2.9)+vec3(.11,.12,.13)*band(x-.45,13.)*(.45+scuff*2.)+vec3(.11,.033,.008)*fire;
+float tarnish=clamp(.45+2.2*c+1.2*b+.14*sin(p.x*27.+sin(p.y*44.)),0.,1.);
+vec3 patina=mix(vec3(.103,.095,.085),vec3(.042,.021,.012),tarnish);
+if(mode!=1.)col=mix(col,(patina+.22*col)*(1.+scuff*1.9),age);
+gl_FragColor=vec4(max(col,vec3(0.)),1.);
+#include <colorspace_fragment>
+}`})}
+const silver=alloy(0xbab9b6),bright=alloy(0xf4f1e9),dark=alloy(0x434044),leather=alloy(0x282627,1),steel=alloy(0xc1c7ce),edge=alloy(0xf5f5f4),channel=alloy(0x565454)
+export const sword=new T.Group()
+function add(g,m,x=0,y=0,z=0){let o=new T.Mesh(g,m);o.position.set(x,y,z);sword.add(o);return o}
+function wire(points,r,m){
+add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a))),points.length*5,r,7,false),m)}
+function disc(x,y,z,r,d,m){
+add(new T.CylinderGeometry(r,r,d,48),m,x,y,z).rotation.x=Math.PI/2}
+function ring(x,y,z,r,w,m){add(new T.TorusGeometry(r,w,9,52),m,x,y,z)}
+function oval(x,y,z,w,h,d,m){add(new T.SphereGeometry(1,32,16),m,x,y,z).scale.set(w,h,d)}
+const slices=[[-2.39,1],[-1.55,.97],[3.58,.62],[4.34,.43],[5,0]]
+const cross=[[-.32,0],[-.254,.056],[-.084,.091],[-.062,.068],[.062,.068],[.084,.091],[.254,.056],[.32,0]]
+const bladeSurfaces=[]
+for(let face of [-1,1])for(let j=0;j<7;j++){
+let pts=[]
+for(let i=0;i<4;i++){
+for(let [k,l] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]){
+let [x,s]=slices[i+k],[y,z]=cross[j+l]
+pts.push(x,y*s,z*face*s)
+}}
+let g=new T.BufferGeometry()
+g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
+bladeSurfaces.push(add(g,[edge,steel,edge,channel,edge,steel,edge][j]))}
+edge.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace("vec3 N=", `float ridge=p.x< -1.55?1.-.03*(p.x+2.39)/.84:p.x<3.58?.97-.35*(p.x+1.55)/5.13:p.x<4.34?.62-.19*(p.x-3.58)/.76:.43*(5.-p.x)/.66;
+ float notch=max(0.,1.-abs(fract(p.x*1.51+sign(p.y)*.29)-.5)*13.);
+ if(.32*ridge-abs(p.y)<age*notch*(.038+.017*sin(12.*p.x)+.008*sin(p.x*620.)))discard;
+ vec3 N=`)
+}
+const bladeEnd=sword.children.length
+// Rounded, swept silverwork
+function spun(profile,m,x=0,z=0,face=false){
+const g=new T.LatheGeometry(profile.map(([y,r])=>new T.Vector2(r,y)),80)
+const mesh=add(g,m,x,0,z)
+if(face)mesh.rotation.x=Math.PI/2
+else mesh.rotation.z=-Math.PI/2
+}
+spun([[-4.55,0],[-4.52,.17],[-4.27,.157],[-3.5,.177],[-2.55,.195]],leather)
+const strip=[]
+for(let i=0;i<=880;i++){
+let t=i/880,x=-4.4+t*1.87,theta=t*Math.PI*28
+for(let j=0;j<=10;j++){
+let u=j/10,r=.156+.038*t+.015*Math.sin(u*Math.PI)+.003*Math.sin(theta*3.7)
+strip.push(x+u*.135,r*Math.cos(theta),r*Math.sin(theta))}}
+function grid(verts,n,m){
+let g=new T.BufferGeometry(),idx=[]
+for(let i=n;i<verts.length/3;i++)if(i%n)idx.push(i-n-1,i-1,i,i-n-1,i,i-n)
+g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();add(g,m)}
+grid(strip,11,leather)
+for(let x of [-4.395,-2.536]){
+spun([[-.12,0],[-.12,.213],[-.09,.23],[-.074,.228],[-.068,.211],[.064,.205],[.079,.22],[.09,.22],[.105,.196],[.105,0]],silver,x)}
+const guardStart=sword.children.length
+const arc=y=>-2.37+.205*y*y
+const width=y=>.096+.134*Math.exp(-y*y*3.1)+.038*Math.pow(y/1.58,12)
+let guard=[]
+for(let j=-90;j<=90;j++){
+let y=j*1.58/90,r=width(y),cap=Math.min(1,(90-Math.abs(j))*.46)
+for(let i=0;i<=48;i++){
+let t=i*Math.PI/24,curve=x=>Math.sign(x)*Math.pow(Math.abs(x),.52)
+guard.push(arc(y)+r*curve(Math.cos(t))*cap,y,(r*.62+.048)*curve(Math.sin(t))*cap)}}
+grid(guard,49,silver)
+for(let f of [-1,1]){
+for(let side of [-1,1]){
+for(let i=0;i<14;i++){
+let y=(.41+i*.078)*side
+let pts=[[0,-.028],[.041,0],[0,.028],[-.041,0],[0,-.028]].map(([dx,dy])=>[arc(y+dy)+dx,y+dy,f*(width(y+dy)*.62+.048)])
+wire(pts,.005,dark)}
+}
+}
+const sealStart=sword.children.length
+spun([[-.23,0],[-.225,.21],[-.203,.255],[-.13,.308],[0,.331],[.13,.308],[.203,.255],[.225,.21],[.23,0]],silver,-4.7,0,true)
+const seal=document.createElement('canvas');seal.width=seal.height=512
+const tex=new T.CanvasTexture(seal);tex.colorSpace=T.SRGBColorSpace
+for(let f of [-1,1]){
+ring(-4.7,0,.22*f,.219,.013,bright)
+const face=add(new T.CircleGeometry(.209,64),new T.MeshBasicMaterial({map:tex}),-4.7,0,.232*f)
+face.rotation.y=f===1?0:Math.PI;face.rotation.z=.53*f
+}
+
+const originals=sword.children.slice()
+const accents=alloy(0xe2aa58),cloth=alloy(0x72241e,1)
+const hues=[0x49312b,0x783520,0x245451,0x674624,0x272343,0x98917b,0x343d20,0x171620,0x861e0e,0x224372]
+const trim=[0xbab9b6,0xb9ac99,0x859497,0xb39564,0xd7c294,0x988b77,0xbb7445,0x505a75,0xce7643,0xffd776]
+const faces=[0xc1c7ce,0x829595,0xa1b2bc,0xd6bf97,0xe6d5aa,0x989fa7,0xb8a388,0x565877,0xce9478,0xdadced]
+const guardBase=originals[guardStart].geometry.attributes.position.array.slice()
+const pointBase=bladeSurfaces.map(o=>o.geometry.attributes.position.array.slice())
+export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=0){
+age.value=wearAmount
+const [b,g,h,a=1]=parts,short=type===3,classic=!type||short
+while(sword.children.length>originals.length){
+ const obj=sword.children.at(-1);sword.remove(obj);obj.geometry.dispose()}
+for(const [i,o] of originals.entries()){
+ o.visible=classic
+ o.userData.slot=i<bladeEnd?0:i<guardStart?2:i<sealStart?1:3
+}
+leather.uniforms.tint.value.set(hues[(classic?h:g)-1])
+silver.uniforms.tint.value.set(trim[g-1])
+accents.uniforms.tint.value.set(trim[(classic?a:h)-1])
+cloth.uniforms.tint.value.set(hues[h-1])
+if(classic){
+ const cut=short?-1.36:0
+ bladeSurfaces.forEach((o,i)=>{
+ const pos=o.geometry.attributes.position,src=pointBase[i]
+ for(let k=0;k<pos.count;k++){
+ const x=src[k*3],t=(x+2.39)/7.39
+ const broad=[1,.72,1.16,1.32,.93,1,.87,1.13,1.25,1.07][b-1]
+ const curve=[0,0,0,0,-.23,.5,1.19,-.54,.89,1.57][b-1]
+ const flare=[0,-.08,.25,-.4,.73,.06,.4,.02,-.18,.6][b-1]
+ pos.setXYZ(k,x,src[k*3+1]*(broad+flare*t*t)+curve*t*t,src[k*3+2])}
+ pos.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere()
+ o.scale.set(short?.81:1,short?1.36:1,1);o.position.x=short?.93:0
+ })
+ const sweep=[1,.35,-.6,1.2,.75,0,-1,.55,1.43,-.4][g-1]
+ const guard=originals[guardStart],pos=guard.geometry.attributes.position
+ for(let k=0;k<pos.count;k++){
+ let y=guardBase[k*3+1]
+ pos.setX(k,guardBase[k*3]+.205*y*y*(sweep-1))}
+ pos.needsUpdate=true;guard.geometry.computeVertexNormals();guard.geometry.computeBoundingSphere()
+ for(const o of originals.slice(guardStart,sealStart)){
+ o.visible=o===guard||g===1
+ o.position.x=-cut;o.scale.y=(short?.67:1)*[1,.88,1.1,.85,1.12,.78,.91,1.13,.93,1.03][g-1]}
+ for(const o of originals.slice(bladeEnd,guardStart)){
+ const long=o===originals[bladeEnd]||o===originals[bladeEnd+1]
+ if(long){o.scale.x=short?1.21:1;o.position.x=short?1.9:0}
+ else {o.userData.home??=o.position.x;o.position.x=o.userData.home+(short?(o.userData.home< -3?1:1.36):0)}
+ }
+ for(const o of originals.slice(sealStart)){
+ o.position.x=short?-3.7:-4.7
+ o.scale.y=.94+a*.06;o.material=o===originals[sealStart]?accents:o.material}
+ for(let i=1;i<=h%4;i++){
+ const x=(short?-2.3:-3.43)+(i-(h%4+1)/2)*.28
+ ring(x,0,0,.2,.018,bright);sword.children.at(-1).rotation.y=1.57;sword.children.at(-1).userData.slot=2}
+ if(g>1)for(const side of [-1,1]){
+ oval(-2.37+.51*sweep-cut,side*guard.scale.y*1.56,0,.15,.13,.14,accents);sword.children.at(-1).userData.slot=1}
+}else buildRelic(type,b,g,h)
+steel.uniforms.tint.value.set([faces[b-1],0x647589,0xb6aa94][finish])
+steel.uniforms.mode.value=[0,2,3][finish]
+const ctx=seal.getContext('2d')
+ctx.drawImage(wear.value.image,0,0,512,512)
+let gradient=ctx.createLinearGradient(0,0,300,510)
+gradient.addColorStop(0,'#09090bed');gradient.addColorStop(.47,'#413c36e0');gradient.addColorStop(1,'#100f0ef2')
+ctx.fillStyle=gradient;ctx.fillRect(0,0,512,512)
+ctx.save();ctx.beginPath();ctx.arc(256,256,235,0,7);ctx.strokeStyle='#a39680';ctx.lineWidth=3;ctx.stroke()
+for(let k=1;k<parts[3];k++){ctx.beginPath();ctx.arc(256,256,235-k*6,0,7);ctx.stroke()}
+ctx.translate(256,initials?193:256);let s=initials?3.24:4.48;ctx.scale(s,s)
+ctx.beginPath();emblems[mark].forEach(([x,y])=>ctx.lineTo(x-50,y-50))
+ctx.shadowColor='#000';ctx.shadowOffsetY=5;ctx.shadowBlur=4;ctx.lineJoin='round'
+ctx.strokeStyle='#e4d6bf';ctx.lineWidth=4;ctx.stroke()
+ctx.fillStyle='#eee2cc';ctx.font='bold 31px Georgia,serif';ctx.textAlign='center';ctx.fillText(initials,0,61,87)
+ctx.restore();tex.needsUpdate=true}
+
+// Keep prior symbol indices stable for pieces saved before the career update.
+names.push('Delta','Lozenge','Gate')
+emblems.push([[50,15],[86,79],[14,79],[50,15]],[[50,9],[81,50],[50,91],[19,50],[50,9]],[[18,80],[18,25],[82,25],[82,80],[18,80]])
+
+// Miniature fantasy props. Each mesh carries its gallery slot for isolated renders.
+function buildRelic(type,b,g,h){
+ const staff=type===2
+ const stem=staff?2.24:3.94
+ function mesh(geo,m,x,y,slot,z=0){
+ const o=add(geo,m,x,y,z);o.userData.slot=slot;return o}
+ function band(x,r,w,m,slot=1){
+ const o=mesh(new T.CylinderGeometry(r,r,w,32),m,x,0,slot)
+ o.rotation.z=1.571;return o}
+ function gem(x,y,r,m,slot=0,z=0){
+ return mesh(new T.IcosahedronGeometry(r,1),m,x,y,slot,z)}
+ function relief(path,m,slot,z=0){
+ const shape=new T.Shape(path.map(([x,y])=>new T.Vector2(x,y)))
+ return mesh(new T.ExtrudeGeometry(shape,{depth:.14,bevelThickness:.07,bevelSize:.062,bevelSegments:3}),m,0,0,slot,z-.07)}
+ const r=(staff?.117:.17)+.012*(g%4)
+ band((stem-4.82)/2,r,stem+4.82,leather)
+ band(-4.79,r+.055,.27,silver)
+ for(let i=0;i<g+1;i++)band(-4.38+i*.29,r+.018,.056,silver)
+ for(const x of [-1.76,stem-.18])band(x,r+.065,.21,silver)
+ if(staff){
+ const v=.35+(b%5)*.08
+ relief([[2,0],[2.69,v],[3.42,v*.81],[4.89,0],[3.42,-v*.81],[2.69,-v]],steel,0)
+ relief([[2.2,0],[2.87,v*.28],[4.37,0],[2.87,-v*.28]],silver,0,.126)
+ if(b>5)for(const side of [-1,1])relief([[2.26,0],[2.08,side*.91],[2.7,side*.59]],steel,0)
+ const len=.86+.13*h
+ relief([[1.95,-.1],[1.19,-.1],[1.13,-len],[1.51,-len+.34],[1.94,-len-.06]],cloth,2)
+ gem(1.56,-.57,.18,accents,2,.144)
+ }else{
+ for(let i=0;i<7+h;i++){
+ const wrap=band(-1.39+i*.165,r+.035,.149,cloth,2);wrap.rotation.z+=.07}
+ for(const x of [-1.52,-1.39+(7+h)*.165])band(x,r+.07,.1,accents,2)
+ if(type===1){
+ const v=1.1+.14*((b-1)%5)
+ for(const side of b>5?[1,-1]:[1]){
+ const path=[[3.07,0],[4.13,0],[4.35,v*.62],[4.86,v],[4.3,v+.19],[3.52,v+.28],[2.59,v],[2.19,v-.23],[3.04,v-.48],[3.32,.49]]
+ relief(path.map(([x,y])=>[x,y*side]),steel,0)
+ relief([[4.58,v],[3.52,v+.15],[2.61,v-.11],[3.55,v-.04]].map(([x,y])=>[x,y*side]),bright,0,.133)}
+ band(3.63,.325,1.13,silver,0);gem(3.62,0,.24,accents,0,.29)
+ }else{
+ gem(3.46,0,.83,steel).scale.x=1.35
+ for(let i=0;i<b+4;i++){
+ const o=relief([[2.44,.18],[2.72,.95],[3.57,b>5?1.35:.99],[4.16,.92],[4.48,.2]],i%2?steel:silver,0)
+ o.rotation.x=i*Math.PI*2/(b+4)}
+ gem(4.59,0,.32,accents)}
+ }
+}
+const cache=new Map<string,string>()
+export function portrait(renderer,scene,item,slot=-1){
+ const key=JSON.stringify([item.type,item.parts,item.wear,item.m,item.initials,item.f,slot])
+ if(cache.has(key))return cache.get(key)
+ style(item.f||0,item.m??16,item.initials,item.wear||0,item.parts,item.type)
+ sword.position.set(0,0,0);sword.scale.setScalar(1)
+ sword.rotation.set(.18,0,slot<0?-.48:slot===1&&[0,3].includes(item.type)?1.28:-.28,'ZYX')
+ sword.updateMatrixWorld(true)
+ const bounds=new T.Box3()
+ for(const o of sword.children){
+ if(slot>=0&&o.userData.slot!==slot)o.visible=false
+ if(o.visible)bounds.expandByObject(o)}
+ const c=bounds.getCenter(new T.Vector3()),v=bounds.getSize(new T.Vector3())
+ const w=224,h=128,k=Math.max(v.x/w,v.y/h)*.59
+ const cam=new T.OrthographicCamera(-w*k,w*k,h*k,-h*k,.1,120)
+ cam.position.set(c.x,c.y,50)
+ const target=new T.WebGLRenderTarget(w,h,{samples:2})
+ target.texture.colorSpace=T.SRGBColorSpace
+ const pixels=new Uint8Array(w*h*4)
+ renderer.setRenderTarget(target);renderer.render(scene,cam)
+ renderer.readRenderTargetPixels(target,0,0,w,h,pixels)
+ renderer.setRenderTarget(null);target.dispose()
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h
+ const ctx=cv.getContext('2d'),data=ctx.createImageData(w,h)
+ for(let i=0;i<h;i++)data.data.set(pixels.subarray(i*w*4,(i+1)*w*4),(h-i-1)*w*4)
+ ctx.putImageData(data,0,0)
+ const url=cv.toDataURL()
+ if(cache.size>260)cache.clear()
+ cache.set(key,url);return url
+}
