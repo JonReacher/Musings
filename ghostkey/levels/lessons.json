@@ -1,0 +1,148 @@
+{
+ "levels": [
+  {
+   "t": "PRINT()",
+   "host": "gate.motorpool.kremlin.ru",
+   "l": "NODE 01 — gate.motorpool.kremlin.ru\n\nEvery program starts by talking. In Python, print() makes the machine speak.\n\nText inside quotes is called a string:\n\n    print(\"hello, world\")\n\nEach print() writes one new line. Quotes and parentheses must match, or the machine refuses you.\n\nTEST LAB: pass 3 drills to unlock your terminal.",
+   "d": [
+    {
+     "p": "Print exactly: HELLO WORLD",
+     "x": "HELLO WORLD",
+     "m": [
+      "print\\("
+     ]
+    },
+    {
+     "p": "Print exactly: ACCESS GRANTED",
+     "x": "ACCESS GRANTED",
+     "m": [
+      "print\\("
+     ]
+    },
+    {
+     "p": "Use two print() calls to output two lines: LOADING then DONE",
+     "x": "LOADING\nDONE",
+     "m": [
+      "print[\\s\\S]*print"
+     ]
+    }
+   ],
+   "b": {
+    "p": "Print the banner: GHOSTKEY v1.0 ONLINE",
+    "x": "GHOSTKEY v1.0 ONLINE",
+    "m": [
+     "print\\("
+    ]
+   },
+   "exam": {
+    "w": "The gate guard shouts two lines into the intercom: first the word BREACH, then, on a new line, the word DETECTED. Make your program shout exactly that.",
+    "x": "BREACH\nDETECTED",
+    "m": [
+     "print[\\s\\S]*print"
+    ],
+    "s": "print(\"GHOSTKEY v1.0 ONLINE\")"
+   }
+  },
+  {
+   "t": "VARIABLES",
+   "host": "vault.cayman-ledger.ky",
+   "l": "NODE 02 — vault.cayman-ledger.ky\n\nA variable is a labeled box that stores a value:\n\n    agent = \"ghost\"\n    power = 6 * 7\n\nPrint the box by its name (no quotes):\n\n    print(agent)\n\nAn f-string drops variables into text. Put an f before the quote and wrap names in curly braces:\n\n    print(f\"Welcome, {agent}\")",
+   "d": [
+    {
+     "p": "Make a variable agent holding \"ghost\", then print the variable.",
+     "x": "ghost",
+     "m": [
+      "agent\\s*=",
+      "print\\(agent\\)"
+     ]
+    },
+    {
+     "p": "Make target = \"CIA\", then use an f-string to print: Hacking CIA",
+     "x": "Hacking CIA",
+     "m": [
+      "target\\s*=",
+      "f[\"'].*\\{target\\}"
+     ]
+    },
+    {
+     "p": "Set power = 6 * 7 and print power.",
+     "x": "42",
+     "m": [
+      "power\\s*=\\s*6\\s*\\*\\s*7",
+      "print\\(power\\)"
+     ]
+    }
+   ],
+   "b": {
+    "p": "Store handle = \"ghost\", then print an f-string that says: Welcome, ghost (use {handle}).",
+    "x": "GHOSTKEY v1.0 ONLINE\nWelcome, ghost",
+    "m": [
+     "handle\\s*=",
+     "f[\"'].*\\{handle\\}"
+    ]
+   },
+   "exam": {
+    "w": "Agent viper starts with 9 credits and buys a tool for 4. Store the agent’s name and the credits remaining, then announce exactly: viper has 5 credits left. The name and the remaining credits must come from your stored values, not be typed into the announcement.",
+    "x": "viper has 5 credits left",
+    "m": [
+     "=\\s*\"viper\"",
+     "-"
+    ],
+    "n": [
+     "5 credits"
+    ],
+    "s": "handle = \"ghost\"\nprint(f\"Welcome, {handle}\")"
+   }
+  },
+  {
+   "t": "IF / ELSE",
+   "host": "mainframe.langley.gov",
+   "l": "NODE 03 — mainframe.langley.gov\n\nPrograms make decisions. \"if\" runs code only when a condition is true. The code under it is indented 4 spaces, and the header ends with a colon:\n\n    if hp > 5:\n        print(\"STRONG\")\n    elif hp > 0:\n        print(\"ALIVE\")\n    else:\n        print(\"DEAD\")\n\nOne = stores a value. Two == asks \"are these equal?\"",
+   "d": [
+    {
+     "p": "Set x = 10. If x > 5, print BIG.",
+     "x": "BIG",
+     "m": [
+      "x\\s*=\\s*10",
+      "if\\s+x\\s*>\\s*5\\s*:"
+     ]
+    },
+    {
+     "p": "Set code = \"1337\". If code == \"1337\" print OPEN, else print LOCKED.",
+     "x": "OPEN",
+     "m": [
+      "if[\\s\\S]*==[\\s\\S]*else\\s*:"
+     ]
+    },
+    {
+     "p": "Set hp = 3. If hp > 5 print STRONG, elif hp > 0 print ALIVE, else print DEAD.",
+     "x": "ALIVE",
+     "m": [
+      "hp\\s*=\\s*3",
+      "elif",
+      "else\\s*:"
+     ]
+    }
+   ],
+   "b": {
+    "p": "Create password = \"ghost\". If password == \"ghost\" print ACCESS GRANTED, else print ACCESS DENIED.",
+    "x": "GHOSTKEY v1.0 ONLINE\nWelcome, ghost\nACCESS GRANTED",
+    "m": [
+     "password\\s*=",
+     "if\\s+password\\s*==",
+     "else\\s*:"
+    ]
+   },
+   "exam": {
+    "w": "A firewall reports a threat level of 7. Above 5 means LOCKDOWN. Above 0 but not above 5 means WATCHING. Anything else means CLEAR. Store the level and have the program print the right word.",
+    "x": "LOCKDOWN",
+    "m": [
+     "=\\s*7",
+     "elif",
+     "else\\s*:"
+    ],
+    "s": "password = \"ghost\"\nif password == \"ghost\":\n    print(\"ACCESS GRANTED\")\nelse:\n    print(\"ACCESS DENIED\")"
+   }
+  }
+ ]
+}

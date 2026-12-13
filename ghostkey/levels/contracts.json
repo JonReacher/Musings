@@ -1,0 +1,139 @@
+{
+ "contracts": [
+  {
+   "r": "E",
+   "c": "#35ff8a",
+   "t": "Oligarch’s Yacht Wi-Fi",
+   "tg": "MY Leviathan, Monaco",
+   "p": 500,
+   "k": "variables & f-strings",
+   "lesson": "A variable stores a value under a name. An f-string drops variables into text:\n\n    port = \"Marseille\"\n    docks = 4\n    print(f\"{port} has {docks} docks\")\n\nThe curly braces are filled in when the line runs.",
+   "story": "The oligarch’s superyacht beams its guest list to a rented satellite, and you are inside the router. Store the yacht’s name, Leviathan, and the guest count, 12, as variables, then have your payload report exactly: Leviathan hosting 12 guests",
+   "x": "Leviathan hosting 12 guests",
+   "m": [
+    "=\\s*\"Leviathan\"",
+    "=\\s*12"
+   ]
+  },
+  {
+   "r": "D",
+   "c": "#27e6ff",
+   "t": "Kremlin Motor Pool Gate",
+   "tg": "Moscow, RU",
+   "p": 900,
+   "k": "if / else",
+   "lesson": "if runs a block only when its condition is true. else catches everything otherwise. Compare with > < == :\n\n    temp = 31\n    if temp > 30:\n        print(\"HOT\")\n    else:\n        print(\"MILD\")",
+   "story": "A badge reader guards the motor pool. Badge 4471 was just scanned. Badges numbered above 4000 are cleared; everything else trips the alarm. Print what the reader should say for badge 4471: GATE OPEN or ALARM.",
+   "x": "GATE OPEN",
+   "m": [
+    "4471",
+    "if",
+    "else"
+   ]
+  },
+  {
+   "r": "C",
+   "c": "#ffe14d",
+   "t": "Offshore Ledger Heist",
+   "tg": "Kozlov Holdings, Cayman Islands",
+   "p": 1800,
+   "k": "for loops",
+   "lesson": "A for loop repeats its block once per value in a sequence. range(a, b) counts from a up to, but not including, b:\n\n    for n in range(1, 4):\n        print(n)\n\nThat prints 1, 2, 3. The loop variable (n) changes by itself on every pass.",
+   "story": "The ledger prints one account number per line, 1 through 5. Reproduce the printout exactly.",
+   "x": "1\n2\n3\n4\n5",
+   "m": [
+    "for\\s"
+   ]
+  },
+  {
+   "r": "B",
+   "c": "#ff9b2b",
+   "t": "Zurich Keypad",
+   "tg": "Kozlov’s safe-deposit vault, Zurich",
+   "p": 3500,
+   "k": "while loops",
+   "lesson": "A while loop repeats its block for as long as its condition stays true. Use it when you don’t know how many passes you need:\n\n    energy = 3\n    while energy > 0:\n        print(\"charging\")\n        energy = energy - 1\n\nSomething inside the loop must change, or it never ends. Your payload is killed after 5 seconds if it never ends.\n\nnot flips True and False, so  while not done:  means keep going until done is True.",
+   "story": "A keypad guards Kozlov’s bearer bonds. The code is four digits, 1000 to 9999, and it changes every time your payload runs, so guessing one number will not work. The object lock is already loaded: lock.try_code(n) returns True if n is correct and False if it is wrong. Crack the keypad. The system confirms when the lock disengages.",
+   "pre": "import random as _r\nclass _Lock:\n    def __init__(self):\n        self._code=_r.randint(1000,9999)\n        self.tries=0\n        self.open=False\n    def try_code(self,n):\n        self.tries+=1\n        if n==self._code:\n            self.open=True\n        return n==self._code\nlock=_Lock()\n",
+   "post": "\nif lock.open:\n    print(\">> LOCK DISENGAGED after\", lock.tries, \"attempts\")\nelse:\n    print(\">> LOCK STILL SEALED\")",
+   "has": ">> LOCK DISENGAGED",
+   "m": [
+    "while\\s"
+   ],
+   "n": [
+    "_code"
+   ],
+   "start": "# lock is already loaded. Crack it below.\n"
+  },
+  {
+   "r": "A",
+   "c": "#ff2bd6",
+   "t": "Langley After Dark",
+   "tg": "CIA night-shift mainframe, Virginia",
+   "p": 6000,
+   "k": "accumulators",
+   "lesson": "An accumulator is a variable that grows inside a loop. Start it before the loop, update it every pass, read it after:\n\n    total = 0\n    for n in range(1, 4):\n        total = total + n\n    print(total)\n\nThat prints 6. Printing inside the loop would print every running total instead.",
+   "story": "The night shift logged ten sensor pings, numbered 1 through 10. Auditing wants one number: their sum. Print only that total.",
+   "x": "55",
+   "m": [
+    "for\\s|while\\s",
+    "\\+"
+   ],
+   "n": [
+    "print\\(\\s*55"
+   ]
+  },
+  {
+   "r": "S",
+   "c": "#ff4d5e",
+   "t": "The Lunar Vault",
+   "tg": "Selene Colony server farm",
+   "p": 25000,
+   "k": "everything",
+   "demo": 1
+  }
+ ],
+ "fixers": [
+  {
+   "id": "NULLBYTE",
+   "av": "N0",
+   "p": 600,
+   "c": 2,
+   "q": "Kozlov keeps his books like a man who expects to be robbed. Wire me, and I will send you the door."
+  },
+  {
+   "id": "DELILAH",
+   "av": "DD",
+   "p": 1500,
+   "c": 3,
+   "q": "A Zurich private bank, a keypad nobody has changed since 2009, and a four-digit code. Patience pays, and so do I."
+  },
+  {
+   "id": "SAINT_NEON",
+   "av": "SN",
+   "p": 3000,
+   "c": 4,
+   "q": "Langley’s night shift runs on cold coffee and legacy code. I know which door they forgot to lock."
+  }
+ ],
+ "tools": [
+  {
+   "id": "sniff",
+   "n": "SNIFFER.py",
+   "p": 400,
+   "d": "Intercepts the target’s success signal and shows it in every contract briefing."
+  },
+  {
+   "id": "tor",
+   "n": "TORCHAIN",
+   "p": 1000,
+   "d": "Routes every job through a 7-hop relay chain. +25% payout on all contracts."
+  },
+  {
+   "id": "amb",
+   "n": "AMBER CRT SKIN",
+   "p": 700,
+   "d": "Warm phosphor display mod. Adds an AMBER switch to your HUD."
+  }
+ ]
+}
