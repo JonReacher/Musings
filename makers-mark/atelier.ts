@@ -1,3 +1,4 @@
+import {testLabel} from './assessment'
 import {treatment} from './heat'
 import {produce,sellGoods,toolView,goodsIcon,toolQuote} from './toolGoods'
 import {partName} from './partNames'
@@ -88,7 +89,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,lesson)
  const row=slots[t]
  list.innerHTML=stock?
  '<div class="eyebrow">Workshop inventory <span>'+s.items.length+' pieces</span></div>'+
- (s.items.map((a,i)=>'<button class="stockRow '+(i===idx?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id:' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')||'<p>Your rack is empty. Forge a piece to put it up for sale.</p>'):
+ (s.items.map((a,i)=>'<button class="stockRow '+(i===idx?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id+(!demo&&a.parts?' · '+testLabel(a):''):' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')||'<p>Your rack is empty. Forge a piece to put it up for sale.</p>'):
  '<div class="eyebrow">Choose a part <span>'+row.length+' parts</span></div><div class="slotbar">'+row.map((n,i)=>'<button data-slot="'+i+'" class="'+(j===i?'lit':'')+'">'+n+'<span>'+(partName(t,i,p[i])||'Choose')+'</span></button>').join('')+'</div>'+
  '<div class="tierbar">'+['All',...roman].map((label,i)=>'<button data-tier="'+i+'" class="'+(filter===i?'lit':'')+'">'+label+'</button>').join('')+'</div>'+
  '<div class="motifs">'+[1,6,2,7,3,8,4,9,5,10].filter(v=>!filter||grade(v)===filter).map(v=>{

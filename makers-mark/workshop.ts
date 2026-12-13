@@ -1,3 +1,4 @@
+import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
 import {goal,offers,nextVisitor,refreshment,snacks} from './shift'
@@ -15,7 +16,7 @@ const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
 let tab=-1,notice=''
 let expanded=false
 const available=()=>!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
-const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>lesson.active?null:s)
+const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>lesson.active?null:s,save)
 function go(i){fp.go(i)}
 function closeDesk(){expanded=false;shop.classList.remove('reading');fp.pause()}
 $('log').onclick=()=>expanded?closeDesk():open()
@@ -196,7 +197,8 @@ function rest(){
  if(!lesson.active)return book.bed()
  return '<p>Sleep until morning. Restore both workers to 100 stamina and refresh salvage.</p>'+action('Rest until day '+(s.day+1),()=>run('Until morning',3,()=>{s.day++;s.shift.minute=420;s.stamina=s.energy=100;commit('A new day · Stamina restored')}),true,'sleep','primary')+bag()}
 function pack(){
- return (lesson.active?'':action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7)))+ (lesson.active?'':action('Browse stock in 3D →',()=>studio.open(false,true),true,'stockStudio','primary'))+(s.items.map((a,i)=>'<p class="stockLine">'+(lesson.active?'':studio.image(a))+a.name+' · Tier '+a.tier+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ return (lesson.active?'':action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7)))+ (lesson.active?'':action('Browse stock in 3D →',()=>studio.open(false,true),true,'stockStudio','primary'))+(s.items.map((a,i)=>'<p class="stockLine">'+(lesson.active?'':studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts&&!lesson.active?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ (a.id&&a.parts&&!lesson.active?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (a.id&&!a.type?link('Inspect',()=>inspect(a),'inspect'+i):'')+
  (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
  link('Sell · '+(a.value||5),()=>{take(s,i);state.silver+=a.value||5;commit('Sold '+a.name)},'sell'+i)+link('Smelt →',()=>go(1))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')+bag()}

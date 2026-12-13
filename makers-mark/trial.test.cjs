@@ -2,10 +2,19 @@ const { chromium } = require('playwright'),
   assert = require('node:assert/strict')
 ;(async () => {
   const b = await chromium.launch({
-    executablePath: '/usr/bin/chromium',
+    executablePath:
+      process.env.CHROMIUM_PATH ||
+      (require('node:fs').existsSync('/usr/bin/chromium')
+        ? '/usr/bin/chromium'
+        : undefined),
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
+  const server = await require('esbuild').context({ write: false })
   try {
+    const { port } = await server.serve({
+      host: '127.0.0.1',
+      servedir: __dirname + '/dist',
+    })
     const p = await b.newPage({ viewport: { width: 1280, height: 800 } })
     const errors = []
     p.on('pageerror', (e) => {
@@ -25,7 +34,7 @@ const { chromium } = require('playwright'),
     const shot = (name) => p.screenshot({ path: '/tmp/' + name + '.png' })
     const key = 'makers-career-v2',
       read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
-    await p.goto('http://localhost:3000')
+    await p.goto(`http://127.0.0.1:${port}/`)
     await click('skip')
     await click('log')
     assert.match(await p.innerText('#desk'), /Smithing 30/)
@@ -83,23 +92,44 @@ const { chromium } = require('playwright'),
     assert.match(await p.innerText('#trial strong'), /Sword/)
     const percent = () => p.innerText('#trial b')
     assert.equal(await percent(), '0%')
+    const contact = async (input, expected, label) => {
+      await input()
+      await p.waitForFunction(
+        (value) => document.querySelector('#testingProgress').value === value,
+        expected,
+      )
+      assert.equal(await percent(), Math.round((expected * 100) / 3) + '%')
+      assert.match(await p.innerText('#trial output'), label)
+      await p.waitForSelector('#trial[aria-busy="false"]')
+    }
+    const keypress = (key) => () => p.keyboard.press(key)
+    const mouse = (button) => () => p.locator('#walkCanvas').click({ button })
+    await p.keyboard.down('s')
+    await p.waitForFunction(() =>
+      document.querySelector('#trial .range').classList.contains('far'),
+    )
     await p.keyboard.press('Space')
     await p.waitForFunction(() =>
-      document.querySelector('#trial output').textContent.includes('strike'),
+      document
+        .querySelector('#trial output')
+        .textContent.includes('Out of range'),
     )
-    assert.equal(await percent(), '33%')
-    await p.waitForTimeout(1100)
-    await p.keyboard.press('r')
+    await p.keyboard.up('s')
+    await p.waitForSelector('#trial[aria-busy="false"]')
+    assert.equal(await percent(), '0%')
+    await p.keyboard.down('w')
     await p.waitForFunction(
-      () => document.querySelector('#trial b').textContent === '67%',
+      () => !document.querySelector('#trial .range').classList.contains('far'),
     )
-    await p.waitForTimeout(1100)
-    await p.mouse.click(640, 400, { button: 'middle' })
-    await p.waitForFunction(
-      () => document.querySelector('#trial b').textContent === '100%',
-    )
-    assert.match(await p.innerText('#trial output'), /Assessment complete/)
-    await p.waitForTimeout(1100)
+    await contact(keypress('Space'), 1, /Sweep strike/)
+    await p.keyboard.up('w')
+    assert.match(await p.innerText('#trial .range'), /1.4 m/)
+    await contact(keypress('r'), 2, /Rise strike/)
+    await contact(mouse('middle'), 3, /Assessment complete.*Common/)
+    console.log('Assessment complete, retesting the same item')
+    await contact(mouse('right'), 3, /Assessment complete/)
+    await contact(keypress('f'), 3, /Assessment complete/)
+    await contact(mouse('left'), 3, /Assessment complete/)
     await p.evaluate(() => {
       document.querySelector('#drop').click()
       document.querySelector('#cycle').click()
@@ -111,17 +141,36 @@ const { chromium } = require('playwright'),
     await shot('knightMobile')
     assert.ok((await p.locator('#trial div').boundingBox()).height < 170)
     assert.equal(await percent(), '0%')
-    await p.locator('#swing').click()
-    await p.waitForFunction(() =>
-      document.querySelector('#trial output').textContent.includes('strike'),
-    )
+    await contact(() => p.locator('#swing').click(), 1, /Sweep strike/)
+    await contact(() => p.locator('#rise').click(), 2, /Rise strike/)
+    await contact(() => p.locator('#drop').click(), 3, /Assessment complete/)
     await p.keyboard.press('Escape')
     assert.equal(await p.isVisible('#trial'), false)
-    assert.deepEqual((await read()).shop.items, before.shop.items)
+    const saved = (await read()).shop.items
+    assert.deepEqual(
+      saved.map(({ trialHits, ...item }) => item),
+      before.shop.items,
+    )
+    assert.deepEqual(
+      saved.slice(0, 2).map((a) => a.trialHits),
+      [3, 3],
+    )
+    await p.reload()
+    await click('log')
+    await p.locator('.deskNav').getByText('Inventory', { exact: true }).click()
+    await p.waitForSelector('#testPiece1')
+    assert.equal(await p.innerText('#testPiece1'), 'Practice')
+    assert.equal(await p.innerText('#testPiece3'), 'Test')
+    await click('testPiece2')
+    await wait('#swing')
+    assert.match(await p.innerText('#trial strong'), /Axe/)
+    assert.equal(await percent(), '100%')
+    assert.match(await p.innerText('#trial output'), /Assessment complete/)
     assert.equal((await read()).shop.xp, before.shop.xp)
     assert.deepEqual(errors, [])
     console.log('Knight passed')
   } finally {
+    await server.dispose()
     await b.close()
   }
 })()

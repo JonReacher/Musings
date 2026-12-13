@@ -12,6 +12,12 @@ The opening scene is the River Gate workshop. Click stations or use WASD and E. 
 
 Run the simulation checks with `node_modules/.bin/esbuild mechanics.test.ts --bundle --platform=node --outfile=dist/mechanics.cjs && node dist/mechanics.cjs`. The browser test uses a fresh profile.
 
+### Straw knight browser test
+
+After `npm ci`, run `npm run test:trial`. The test builds the game, starts a temporary local server and runs Playwright in headless Chromium. It uses `CHROMIUM_PATH`, system Chromium at `/usr/bin/chromium`, or Playwright’s Chromium (install with `npx playwright install chromium`).
+
+The test exercises all three keyboard, mouse and toolbar actions, checks movement and missed actions, and verifies that completed assessments survive practice and reloading. It also opens a specific piece from Inventory and checks that testing preserves the other item details and XP. It saves desktop and phone screenshots to `/tmp/trial.png` and `/tmp/knightMobile.png`.
+
 ### Forge gallery
 
 Choose Free Forge in the header to test all five families with a separate local save under `makers-free-forge-1`. Select a part and style, then forge, inspect Stock and sell. Use Replenish to continue testing. In career play, go to the Forge station and select Open 3D forge. See chapter 16 of the guide.

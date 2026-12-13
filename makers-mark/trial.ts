@@ -1,14 +1,53 @@
+import { contacts } from './assessment'
 import * as T from 'three'
 import { copyPiece } from './exhibits'
 import { effigy, gauntlet } from './trialModels'
 
 export const knightMark = [-3.7, 1.45, 6.5, -3.7, 8.12]
+// Poses use camera-space hand positions followed by wrist angles in radians.
+// Each clip travels through its own contact orientation and follow-through.
 const actions = [
-  { name: 'Sweep', duration: 760, side: 1, lift: 0 },
-  { name: 'Rise', duration: 850, side: -1, lift: -1 },
-  { name: 'Drop', duration: 940, side: 0, lift: 1 },
+  {
+    name: 'Sweep',
+    duration: 670,
+    side: 1,
+    lift: 0,
+    impact: 0.39,
+    ready: [0.46, -0.04, -0.64, 0.8, 0.35, 0.48],
+    touch: [0.92, 2.05, 0.04],
+    finish: [-0.29, -0.1, -0.69, 1.4, 2.8, 0.18],
+  },
+  {
+    name: 'Rise',
+    duration: 790,
+    side: -1,
+    lift: -1,
+    impact: 0.43,
+    ready: [-0.16, -0.35, -0.7, -0.65, 2.35, -0.45],
+    touch: [-0.55, 1.31, 0.43],
+    finish: [0.28, 0.19, -0.64, -0.44, 0.86, 1.18],
+  },
+  {
+    name: 'Drop',
+    duration: 930,
+    side: 0,
+    lift: 1,
+    impact: 0.52,
+    ready: [0.12, 0.26, -0.57, 0.08, 0.48, 1.79],
+    touch: [0.13, 1.53, -0.39],
+    finish: [-0.045, -0.32, -0.68, 0.25, 1.85, -1.04],
+  },
 ]
-export function strawKnight(scene, camera, root, sword, style, player, sound) {
+export function strawKnight(
+  scene,
+  camera,
+  root,
+  sword,
+  style,
+  player,
+  sound,
+  save,
+) {
   const stand = new T.Group(),
     rig = new T.Group(),
     pivot = new T.Group(),
@@ -39,12 +78,17 @@ export function strawKnight(scene, camera, root, sword, style, player, sound) {
   hud.innerHTML = `<div><small>Item testing</small><strong></strong>
  <span class="assessment"><label for="testingProgress">Testing progress</label><b></b>
  <progress id="testingProgress" max="3"></progress></span>
- <output aria-live="polite"></output></div>
+ <output aria-live="polite"></output><span class="range"></span></div>
  <footer><button id="cycle">Next item</button><button class="primary" id="swing">Sweep · Space</button><button id="rise">Rise · R</button><button id="drop">Drop · F</button><button id="leaveTrial">Leave</button></footer>`
   root.append(hud)
   const button = (id) => hud.querySelector<HTMLButtonElement>('#' + id)!
   const note = hud.querySelector('output')!,
     bar = hud.querySelector('progress')!
+  const range = hud.querySelector('.range')!
+  const completed = () =>
+    'Assessment complete · ' + items[idx].quality + ' · Practice freely'
+  let resolved = false,
+    queued: number | null = null
   const controls = ['swing', 'rise', 'drop'].map(button)
   let items = [],
     idx = 0,
@@ -64,19 +108,29 @@ export function strawKnight(scene, camera, root, sword, style, player, sound) {
       }
     })
     socket.clear()
+    queued = null
+    resolved = false
+    body.position.y = 0
+    body.scale.y = 1
     body.rotation.set(0, 0, 0)
     chips.visible = rig.visible = false
     start = null
+    controls.forEach((b) => b.classList.remove('acting'))
+    hud.ariaBusy = 'false'
     hit = false
   }
   function progress() {
     bar.value = count
+    hud.querySelector('.assessment')!.classList.toggle('complete', count === 3)
+    hud.querySelector('label')!.textContent =
+      count === 3 ? '✓ Tested' : 'Testing progress'
     hud.querySelector('b')!.textContent = Math.round((count / 3) * 100) + '%'
   }
   function show() {
     reset()
     const item = items[idx]
-    count = 0
+    count = contacts(item)
+    range.textContent = ''
     progress()
     button('cycle').hidden = items.length < 2
     controls.forEach((b) => (b.hidden = !item))
@@ -85,7 +139,11 @@ export function strawKnight(scene, camera, root, sword, style, player, sound) {
       ? item.name + ' · Tier ' + item.tier + ' · #' + item.id
       : 'The straw knight'
     note.textContent = item
-      ? 'Choose an action or tap the scene.'
+      ? count === 3
+        ? completed()
+        : count
+          ? 'Assessment in progress…'
+          : 'Choose an action or tap the scene.'
       : 'Forge a piece and bring it here to test.'
     if (!item) return
     const { frame, size } = copyPiece(item, sword, style)
@@ -104,15 +162,18 @@ export function strawKnight(scene, camera, root, sword, style, player, sound) {
     items = []
   }
   function swing(index = 0) {
-    if (start !== null || !items.length) return
-    if (count === 3) {
-      count = 0
-      progress()
+    if (!items.length) return
+    if (start !== null) {
+      if (resolved) queued = index
+      return
     }
+    queued = null
     action = actions[index]
     start = performance.now()
+    controls.forEach((b, i) => b.classList.toggle('acting', i === index))
+    hud.ariaBusy = 'true'
     hit = false
-    note.textContent = action.name + '…'
+    if (count < 3) note.textContent = action.name + '…'
     sound(false, index)
   }
   button('leaveTrial').onclick = leave
@@ -124,6 +185,10 @@ export function strawKnight(scene, camera, root, sword, style, player, sound) {
     }
   }
   const smooth = (v) => T.MathUtils.smoothstep(v, 0, 1)
+  const hand = new T.Vector3(),
+    offset = new T.Vector3(),
+    target = new T.Vector3(),
+    atContact = new T.Quaternion()
   const pose = new T.Quaternion(),
     rotation = new T.Euler()
   return {
@@ -132,13 +197,13 @@ export function strawKnight(scene, camera, root, sword, style, player, sound) {
     },
     leave,
     swing,
-    enter() {
+    enter(itemId) {
       const s = player()
       if (!s) return
       items = s.items.filter((a) => a.id && a.parts)
       idx = Math.max(
         0,
-        items.findIndex((a) => a.id === s.equipped),
+        items.findIndex((a) => a.id === (itemId ?? s.equipped)),
       )
       hud.hidden = false
       root.classList.add('testing')
@@ -146,63 +211,109 @@ export function strawKnight(scene, camera, root, sword, style, player, sound) {
     },
     update(ms) {
       if (hud.hidden || !items.length) return
-      const { duration, side, lift, name } = action
-      const t = start === null ? 0 : Math.max(0, (ms - start) / duration)
-      const wind = smooth(t / 0.22) * (1 - smooth((t - 0.22) / 0.2))
-      const contact = smooth((t - 0.22) / 0.2) * (1 - smooth((t - 0.45) / 0.55))
-      const follow = Math.sin(Math.PI * smooth((t - 0.42) / 0.53))
+      const { duration, side, lift, name, impact, ready, touch, finish } =
+        action
+      const distance = Math.hypot(
+        camera.position.x - knightMark[0],
+        camera.position.z - knightMark[2],
+      )
+      const inRange = distance <= 1.74 + reach * 0.32
+      const hint =
+        (inRange ? 'In range' : 'Move closer') +
+        ' · ' +
+        distance.toFixed(1) +
+        ' m · ' +
+        (matchMedia('(pointer:coarse)').matches ? 'Drag stick' : 'WASD') +
+        ' to move'
+      if (range.textContent !== hint) range.textContent = hint
+      range.classList.toggle('far', !inRange)
+
+      // Briefly hold the contact pose, including on slower frames.
+      let t =
+        start === null ? 0 : Math.min(1, Math.max(0, (ms - start) / duration))
+      if (!resolved && t >= impact) {
+        resolved = true
+        start = ms - impact * duration
+        t = impact
+        hit = inRange
+        if (hit) {
+          const completing = count === 2
+          if (count < 3) {
+            items[idx].trialHits = ++count
+            save()
+            progress()
+          }
+          note.textContent =
+            count === 3
+              ? completed()
+              : name + ' strike · Assessment in progress…'
+          sound(true, actions.indexOf(action), completing)
+        } else
+          note.textContent =
+            count === 3 ? completed() : 'Out of range · Move closer'
+      }
       const idle = ms * 0.0023,
         showHand = smooth((ms - entered) / 360)
       const x = Math.min(0.31, 0.31 * camera.aspect)
       pivot.position.set(
-        x + 0.006 * Math.sin(idle) + side * 0.14 * wind,
-        -0.162 + 0.009 * Math.cos(idle) + lift * 0.21 * wind,
-        -0.72 + 0.07 * wind,
+        x + 0.006 * Math.sin(idle),
+        -0.162 + 0.009 * Math.cos(idle),
+        -0.72,
       )
-      pivot.position.lerp(new T.Vector3(0.035, -0.086, reach - 1.34), contact)
-      pivot.position.x -= follow * 0.14 * side
-      pivot.position.y -= follow * 0.12 * lift + 0.32 * (1 - showHand)
       pivot.rotation.set(
         0.04,
         0.32 + 0.02 * Math.cos(idle),
-        1.54 + 0.025 * Math.sin(idle) + wind * (lift * 0.65 - side * 0.46),
+        1.54 + 0.025 * Math.sin(idle),
         'YXZ',
       )
-      pose.setFromEuler(
-        rotation.set(
-          0,
-          1.62 + follow * side * 0.32,
-          -lift * follow * 0.31,
-          'YXZ',
-        ),
-      )
-      pivot.quaternion.slerp(pose, contact)
-      flex(0.3 + 0.65 * (wind + contact) + 0.05 * Math.sin(idle))
-      if (t >= 0.42 && !hit) {
-        hit = true
-        count++
-        progress()
-        note.textContent =
-          count === 3
-            ? 'Assessment complete · ' +
-              items[idx].quality +
-              ' · Test again anytime'
-            : name + ' strike · Assessment in progress…'
-        sound(true, actions.indexOf(action))
-      }
-      if (hit) {
-        const f = Math.min(1, (t - 0.42) / 0.58),
-          bounce = Math.sin(f * 10) * (1 - f) ** 2
-        body.rotation.set(
-          -0.105 * bounce,
-          -side * 0.16 * bounce,
-          side * 0.042 * bounce,
+      const wind = smooth(t / (impact - 0.18))
+      const drive = smooth((t - impact + 0.18) / 0.18)
+      const sweep = smooth((t - impact - 0.045) / 0.205)
+      const recovery = smooth((t - impact - 0.25) / (0.75 - impact))
+      const weight = wind * (1 - recovery)
+      if (weight > 0) {
+        const width = Math.min(1, camera.aspect + 0.18)
+        hand.set(ready[0] * width, ready[1], ready[2])
+        pose.setFromEuler(rotation.set(ready[3], ready[4], ready[5], 'YXZ'))
+        atContact.setFromEuler(
+          rotation.set(touch[0], touch[1], touch[2], 'YXZ'),
         )
+        // Keep the animated tip attached to the cloth as the camera circles.
+        target.set(knightMark[0], 1.28, knightMark[2] + 0.31)
+        camera.worldToLocal(target)
+        target.z = Math.max(target.z, -(1.43 + reach * 0.32))
+        offset.set(-reach, 0, 0).applyQuaternion(atContact)
+        hand.lerp(target.add(offset), drive)
+        pose.slerp(atContact, drive)
+        target.set(finish[0] * width, finish[1], finish[2])
+        hand.lerp(target, sweep)
+        pose.slerp(
+          atContact.setFromEuler(
+            rotation.set(finish[3], finish[4], finish[5], 'YXZ'),
+          ),
+          sweep,
+        )
+        pivot.position.lerp(hand, weight)
+        pivot.quaternion.slerp(pose, weight)
+      }
+      pivot.position.y -= 0.32 * (1 - showHand) * (1 - weight)
+      flex(0.3 + 0.65 * weight + 0.05 * Math.sin(idle))
+      if (hit) {
+        const f = Math.min(1, (t - impact) / (1 - impact))
+        const bounce = Math.sin(f * 10) * (1 - f) ** 2
+        body.rotation.set(
+          -(0.1 + 0.06 * lift) * bounce,
+          -side * 0.26 * bounce,
+          side * 0.085 * bounce,
+        )
+        body.position.y = -lift * 0.12 * bounce
+        body.scale.y = 1 - Math.max(lift, 0) * 0.045 * bounce
+        pivot.position.z += 0.08 * bounce
         chips.visible = f < 1
         chips.children.forEach((o, i) => {
           o.position.set(
-            f * (0.55 * Math.sin(i * 7) - side * 0.22),
-            1.28 + f * (0.98 + Math.cos(i * 7) - lift * 0.26) - 1.64 * f * f,
+            f * (0.55 * Math.sin(i * 7) - side * 0.47),
+            1.28 + f * (0.98 + Math.cos(i * 7) - lift * 0.68) - 1.64 * f * f,
             0.32 + f * (i % 7) * 0.093,
           )
           o.rotation.set(f * 11, i, i + f * 9)
@@ -211,7 +322,10 @@ export function strawKnight(scene, camera, root, sword, style, player, sound) {
       }
       if (t >= 1) {
         start = null
-        hit = false
+        controls.forEach((b) => b.classList.remove('acting'))
+        hud.ariaBusy = 'false'
+        hit = resolved = false
+        if (queued !== null) swing(queued)
       }
     },
   }

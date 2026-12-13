@@ -263,3 +263,11 @@ div#trial div{width:min(365px,94%);border-radius:4px;background:linear-gradient(
 #trial .assessment[hidden]{display:none}
 @media(min-aspect-ratio:6/5){div#trial div{left:2%;width:min(330px,31%);transform:none}}
 @media(max-width:540px){#trial footer{display:grid;grid-template-columns:repeat(6,1fr);width:96%}#trial button{grid-column:span 2}#trial #cycle,#trial #leaveTrial{grid-column:span 3}#trial #cycle[hidden]~#leaveTrial{grid-column:1/-1}}
+.testStatus{display:inline-block;color:#ffdc93;border:1px solid #99764a;padding:1px 6px;border-radius:4px}
+#trial .complete{color:#bfe3ab}
+#trial .complete progress::-webkit-progress-value{background:#9ac788}
+#trial .range{display:block;font:14px Georgia;color:#ecd7b8;margin-top:5px}
+#trial .range.far{color:#ffac76}
+@media(pointer:coarse),(max-width:760px){.testing #stick{display:block;bottom:135px;left:12px;right:auto;z-index:2}}
+@media(max-height:520px){.testing #stick{bottom:72px;transform:scale(.8);transform-origin:bottom left}#trial .range{font-size:12px}}
+#trial button.acting{box-shadow:inset 0 0 0 2px #ffdd92,0 0 12px #eaa13f77;transform:translateY(-2px)}

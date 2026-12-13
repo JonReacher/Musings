@@ -42,7 +42,7 @@ export function route(x,z,tx,tz){
  }
  return []
 }
-export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player){
+export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player,save){
  root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Drag to look &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas'),use=$('use'),stick=$('stick')
@@ -82,13 +82,14 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  scene.environmentIntensity=.22
  }
  draw=enhanced?optics(renderer,camera):s=>renderer.render(s,camera)
- animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,audio.trial)
+ animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,audio.trial,save)
  new ResizeObserver(resize).observe(canvas)
  resize()}
  function clear(){keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
- function go(i){
+ let selectedPiece
+ function go(i,itemId=undefined){
  if(!running)return
- close();clear();destination=i
+ close();clear();destination=i;selectedPiece=itemId
  const [,, ,x,z]=marks[i]
  path=route(pos.x,pos.z,x,z)
  if(!path.length){destination=-1;dirty=true}}
@@ -98,7 +99,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(i===9){
  if(!player())return
  pos.set(knightMark[3],1.59,knightMark[4]);yaw=0;pitch=-.18;dirty=true
- trial.enter();return}
+ trial.enter(selectedPiece);selectedPiece=undefined;return}
  arrive(i>=5?i+4:i)}
  function turn(dx,dy){
  if(!running||opened())return
@@ -145,7 +146,18 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  let moving=false,finish=-1
  if(software&&!trial.active&&!dirty&&!path.length&&!keys.size&&!joyX&&!joyZ&&ms-lastRender<(opened()?800:160))return
  lastRender=ms
- if(!opened()){
+ if(trial.active){
+ // Keep the dummy framed while circling and changing distance.
+ x+=held('arrowright')-held('arrowleft')
+ z+=held('arrowdown')-held('arrowup')
+ const step=dt*(keys.has('shift')?2.15:1.35)/Math.max(1,Math.hypot(x,z))
+ const radius=clamp(Math.hypot(pos.x-knightMark[0],pos.z-knightMark[2])+z*step,1.41,3.25)
+ yaw=clamp(yaw+x*step/radius,-.78,.78)
+ pos.x=knightMark[0]+radius*Math.sin(yaw)
+ pos.z=knightMark[2]+radius*Math.cos(yaw)
+ pitch=-Math.atan2(.29,radius)
+ moving=!!(x||z)
+ }else if(!opened()){
  const dx=held('arrowright')-held('arrowleft'),dy=held('arrowdown')-held('arrowup')
  if(dx||dy)turn(dx*dt*500,dy*dt*400)
  if(path.length){
@@ -176,7 +188,9 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
  if(trial.active){
- if(k==='escape')trial.leave()
+ if(k==='escape'){clear();trial.leave();dirty=true}
+ if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(k)){
+ e.preventDefault();keys.add(k)}
  const action=[' ','r','f'].indexOf(k)
  if(action>=0){e.preventDefault();if(!e.repeat)trial.swing(action)}
  return}

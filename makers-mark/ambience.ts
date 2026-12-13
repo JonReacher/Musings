@@ -230,7 +230,7 @@ export function ambience(enabled: () => boolean) {
     f.start()
     next = ctx.currentTime + 0.18
   }
-  function trial(impact:boolean,index:number){
+  function trial(impact:boolean,index:number,completed=false){
     start()
     if(!ctx||!enabled())return
     const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.35),ctx.sampleRate)
@@ -247,6 +247,20 @@ export function ambience(enabled: () => boolean) {
     source.playbackRate.value=1.1-index*.1
     source.connect(ctx.destination)
     source.start()
+    if(completed){
+      // A single resolving chord on the transition to Tested.
+      for(const [i,hz] of [392,493.88,587.33].entries()){
+        const note=ctx.createOscillator(),gain=ctx.createGain()
+        const at=ctx.currentTime+.09+i*.08
+        note.frequency.value=hz
+        gain.gain.setValueAtTime(0,at)
+        gain.gain.linearRampToValueAtTime(.042,at+.012)
+        gain.gain.exponentialRampToValueAtTime(.0001,at+.7)
+        note.connect(gain).connect(ctx.destination)
+        note.start(at)
+        note.stop(at+.71)
+      }
+    }
   }
   return { start, volume, update, trial }
 }

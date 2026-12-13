@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "bash build.sh --watch --servedir=dist --serve=127.0.0.1:3100",
-    "build": "bash build.sh"
+    "build": "bash build.sh",
+    "test:trial": "npm run build && node trial.test.cjs"
   }
 }
