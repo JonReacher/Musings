@@ -1,6 +1,6 @@
-import { offers } from './shift'
-import { record, roll, tally, quoteLot, lots } from './craft'
-import { level, spend } from './smithy'
+import { offers, eligible, nextVisitor } from './shift'
+import { tally, quoteLot, lots } from './craft'
+import { level } from './smithy'
 import {
   payments,
   rest,
@@ -26,7 +26,7 @@ const portrait = (
 <path stroke="#40251a" stroke-width="2" d="M21 31l7 1m7 0l6-2M29 42h7"/>
 <path fill="${i === 1 ? '#aaa092' : '#56321f'}" d="${i < 3 ? 'M18 32L26 41L34 39L43 37L39 55L30 59L20 50Z' : 'M16 18L22 22L17 54L9 57Z'}"/>
 <path fill="${['#66372b', '#362b22', '#915326', '#c9b897', '#997143'][i]}" d="M12 28L16 ${12 + i * 2}L36 7L49 17L53 26L32 23Z"/><path stroke="#c5a26a" fill="none" d="M11 28L32 23L54 26M18 51L32 65L46 51"/></g></svg>`
-export function ledger(state, action, commit, open, run) {
+export function ledger(state, action, commit, open, run, visitForge) {
   const s = state.shop
   let n = 1,
     mode = ''
@@ -93,37 +93,14 @@ export function ledger(state, action, commit, open, run) {
             ' stamina' +
             (j.price ? ' · Base sale ' + n * j.price + ' silver' : '') +
             '</p>' +
-            (i === 2
-              ? ''
-              : action(
-                  'Make ' + qty + ' · ' + secs.toFixed(1) + 's',
-                  () =>
-                    run(qty + ' ' + j.name, secs, () => {
-                      const grades = Array.from(
-                        { length: n },
-                        () => roll(level(s), i * 5).q,
-                      )
-                      const msg = spend(s, e, n * j.xp, true)
-                      if (!msg) return
-                      s.stock[a] -= amount
-                      for (const q of grades) {
-                        x.goods[i] += j.count
-                        record(s, i + 9, j.count, q)
-                      }
-                      if (!i) s.practice += n
-                      commit(
-                        msg +
-                          ' · ' +
-                          tally(grades) +
-                          ' · Added ' +
-                          qty +
-                          ' ' +
-                          j.name,
-                      )
-                    }),
-                  enough && s.stamina >= e,
-                  'produce' + i,
-                )) +
+            (i < 2
+              ? action(
+                  'Walk to Forge → Tools',
+                  visitForge,
+                  true,
+                  'walkTools' + i,
+                )
+              : '') +
             (s.helper
               ? action(
                   'Mira · ' +
@@ -198,14 +175,19 @@ export function ledger(state, action, commit, open, run) {
         '<p>' +
         (level(s) < 30
           ? 'Customers begin visiting at Smithing 30.'
-          : 'No open requests. Check back tomorrow.') +
+          : 'Renown ' +
+            x.rep +
+            ' · ' +
+            nextVisitor(s) +
+            '. Check back tomorrow.') +
         '</p>' +
         action('Plan production →', () => open(7))
       )
     return (
-      '<small>RIVER GATE · REPUTATION ' +
+      '<small>RIVER GATE · RENOWN ' +
       x.rep +
       '</small><p>' +
+      (visitor ? '' : nextVisitor(s) + '<br>') +
       x.message +
       '</p>' +
       (visitor ? [visitor] : offers(s))
@@ -235,17 +217,22 @@ export function ledger(state, action, commit, open, run) {
               'nails',
               'horseshoes',
               'marked daggers · Common or better',
-              'Reed guard sword · Common or better',
+              'Swept guard sword · Common or better',
             ][i] +
             '</b><p>' +
             pay +
             ' silver · +' +
             rep +
-            ' reputation · +1 trust<br>' +
+            ' renown · +1 trust<br>' +
             (o.due
               ? 'Deliver by end of day ' + (o.due - 1)
               : days + ' days including today') +
             ' · Late −1 trust & renown</p>' +
+            (i < 2
+              ? '<p class="by">Forge → Tools → ' +
+                jobs[i].name +
+                ' · Keep the batch in stock.</p>'
+              : '') +
             (o.due
               ? button(
                   'Deliver from stock' +
@@ -263,6 +250,8 @@ export function ledger(state, action, commit, open, run) {
               : button(
                   'Accept order',
                   () => {
+                    if (!eligible(s, i) || !x.orders.includes(o) || o.due)
+                      return
                     o.due = s.day + days
                     o.pay = pay
                     commit(name + ' expects delivery')
@@ -284,7 +273,10 @@ export function ledger(state, action, commit, open, run) {
           )
         })
         .join('') +
-      (visitor ? '' : action('Plan production →', () => open(7)))
+      (visitor
+        ? ''
+        : action('Walk to Forge → Tools', visitForge) +
+          action('Production & staff →', () => open(7)))
     )
   }
   function bed() {
@@ -308,7 +300,7 @@ export function ledger(state, action, commit, open, run) {
       return {
         name,
         date: Date.now(),
-        data: { ...structuredClone(state), version: 11 },
+        data: { ...structuredClone(state), version: 12 },
       }
     }
     return (
@@ -317,10 +309,11 @@ export function ledger(state, action, commit, open, run) {
       '</p>' +
       action(
         'Rest until morning',
-        () => {
-          rest(state)
-          commit('Day ' + s.day + ' · ' + x.message)
-        },
+        () =>
+          run('Until morning', 3, () => {
+            rest(state)
+            commit('Day ' + s.day + ' · ' + x.message)
+          }),
         true,
         'sleep',
         'primary',
@@ -379,7 +372,7 @@ export function ledger(state, action, commit, open, run) {
                 level(a) +
                 ' · ' +
                 r.data.silver +
-                ' silver · Reputation ' +
+                ' silver · Renown ' +
                 a.shift.rep +
                 '<br>' +
                 (a.shift.tools ? 'Improved' : 'Rented') +

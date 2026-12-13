@@ -25,16 +25,20 @@ const letters=[
  ['The Eclipse','Lady Enid',1,'A gift for the astronomer who taught me the names of the stars. Something deep as the night between them.','She sent me a chart of the heavens with a little sketch of your seal in the margin.'],
  ['Snowfall','Guildmaster Roan',0,'The apprentices are studying reflections this winter. Show them how bright a piece can be.','One young smith stayed until closing time to sketch it. I remember you doing the same.']
 ] as const
-export function commission(count:number,skill:number,royal=false){
+const thresholds=[0,1,2,3,5,7,10,14,20,2,0,8,12,0,10,7]
+export function commission(count:number,skill:number,royal=false,renown=0){
  const index=count<8?count:skill>=15&&!royal?8:9+(count-8-Number(royal))%7
+ const required=thresholds[index]
+ if(renown<required)return {locked:true,required,title:'Patron introduction',client:'',finish:0,brief:'',reply:'',fee:0}
  const [title,client,finish,brief,reply]=letters[index]
- return {title,client,finish,brief,reply,fee:15+rankAt(skill)*10}
+ return {locked:false,required,title,client,finish,brief,reply,fee:15+rankAt(skill)*10}
 }
 export type Signature={m:number,initials:string}
 export type Piece=Signature & {f:number,title?:string,client?:string,paid?:number,gain?:number}
 export type Career={version?:number,shop?:import("./smithy").Shop,signature:Signature|null,skill:number,silver:number,count:number,royal:boolean,archive:Piece[],finish:number}
 export function deliver(state:Career,trial:boolean){
- const job=commission(state.count,state.skill,state.royal)
+ const job=commission(state.count,state.skill,state.royal,(state.shop as any)?.shift?.rep??0)
+ if(job.locked)throw Error('Insufficient renown')
  if(!state.signature)throw Error('Choose a signature first')
  const paid=job.fee+(job.finish===state.finish?5:0)
  const gain=trial?2:1

@@ -1,14 +1,14 @@
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
-import {goal,offers,refreshment,snacks} from './shift'
+import {goal,offers,nextVisitor,refreshment,snacks} from './shift'
 import {resource} from './atelier'
 import {paper} from './broadside'
-import {roll,record,lots,tally,priceFactor,ranks} from './craft'
+import {roll,record,lots,tally} from './craft'
 import {ledger,queue} from './ledger'
 import {busy,work,advance,clock,init,duration} from './shift'
 import {firstPerson} from './first'
 import {stations} from './training'
-import {materials as mat,types,perks,level,points,limit,ready,skill,stamina,cost,recipes,refine,smelt,spend,take} from './smithy'
+import {materials as mat,types,perks,level,points,limit,ready,skill,stamina,cost,recipes,refine,smelt,take} from './smithy'
 export function workshop(state,s,save,tone,inspect,edit,job,stored,enabled,lesson,endLesson,studio){
 const $=id=>document.getElementById(id)
 const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
@@ -70,7 +70,7 @@ function next(){
  if(s.stamina<10)return [4,'Rest at the cot to recover stamina.']
  if(!s.stock[1])return s.stock[0]>=2?[0,'Refine hardwood into charcoal.']:[2,'Collect hardwood from the trading counter.']
  if(!s.practice&&!s.stock[2])return [2,'Collect ore at the counter for your practice batch.']
- if(!s.practice)return [3,'Make a batch of nails at the anvil.']
+ if(!s.practice)return [3,'Choose Forge → Tools and make a batch of nails.']
  if(!ready(s)||s.stock[4]<2){
  if(s.items.length)return [1,'Smelt a spare weapon for metal and designs.']
  if(!s.stock[2]&&s.stock[3]<2)return [2,'Collect iron ore at the counter.']
@@ -82,16 +82,16 @@ function guide(){
  return '<p>'+text+'</p>'+action('Walk to '+stations[i]+' →',()=>go(i),true,'next')}
 function landing(){
  const j=job()
- return (lesson.active?'':'<div class="milestone">'+goal(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff'))+(lesson.active?'':'<div class="two">'+action('Guild poster',()=>go(5),true,'visitPoster')+action('Market rates',()=>go(6),true,'visitMarket')+action('Coffee & food',()=>go(7),true,'visitFood')+action('Display',()=>go(8),true,'visitDisplay')+'</div>')+'<small>RIVER GATE · DAY '+s.day+'</small><h1>The smithy</h1>'+
- (ready(s)?'<p>Commission · '+j.title+'</p><div class="by">'+j.client+' awaits a sword · Smithing 100.</div>':'<p>Earn your place at the anvil before taking a commission.</p><div class="by">'+(s.practice?'✓':'◇')+' Make nails &nbsp; · &nbsp; '+Math.min(5,level(s))+' / 5 Smithing</div>')+
+ return (lesson.active?'':'<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff'))+(lesson.active?'':'<div class="two">'+action('Guild poster',()=>go(5),true,'visitPoster')+action('Market rates',()=>go(6),true,'visitMarket')+action('Coffee & food',()=>go(7),true,'visitFood')+action('Display',()=>go(8),true,'visitDisplay')+'</div>')+'<small>RIVER GATE · DAY '+s.day+'</small><h1>The smithy</h1>'+
+ (j.locked?'<p>Next patron at '+j.required+' renown</p>':ready(s)?'<p>Commission · '+j.title+'</p><div class="by">'+j.client+' awaits a sword · Smithing 100.</div>':'<p>Earn your place at the anvil before taking a commission.</p><div class="by">'+(s.practice?'✓':'◇')+' Make nails &nbsp; · &nbsp; '+Math.min(5,level(s))+' / 5 Smithing</div>')+
  '<hr><small>NEXT STEP</small>'+guide()+('<hr><small>WALK TO</small><div class="two">'+stations.map((n,i)=>action(n,()=>go(i),true,'visit'+i)).join('')+'</div>')+bag()}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
-const book=ledger(state,action,commit,open,run)
+const book=ledger(state,action,commit,open,run,()=>go(3))
 function welcomeVisitor(){
  if(!available()||busy||lesson.active||level(s)<30||document.hidden)return
  const x=s.shift
- const person=x.orders.find(o=>!o.due&&!o.seen)
+ const person=offers(s).find(o=>!o.due&&!o.seen)
  if(!person||x.visitDay===s.day)return
  fp.pause()
  const dialog=document.createElement('dialog')
@@ -130,7 +130,7 @@ setInterval(()=>{
  const now=performance.now(),dt=(now-last)/1000;last=now
  const x=init(s)
  if(!state.loading)welcomeVisitor()
- if(state.loading||document.hidden||((busy!==s)&&!x.queue.length))return
+ if(state.loading||document.querySelector('#working .dawn')||document.hidden||((busy!==s)&&!x.queue.length))return
  const count=x.queue.length,day=s.day
  advance(state,dt)
  if(day!==s.day||count!==x.queue.length||now-checkpoint>1000){
@@ -189,15 +189,12 @@ function trade(){
 function forgePanel(){
  if(lesson.active&&state.signature)return action('Open the forge · choose four parts',()=>studio.open(false),true,'craft','primary')
  const gallery=lesson.active?'':action('Open forge →',()=>studio.open(false),true,'forgeStudio','primary')
- const practice=(lesson.active?'':action('Batch production & staff',()=>open(7)))+action('Make & sell nails · 1 ore · 12 stamina',()=>run('Nails',duration(s,3),()=>{
- const q=roll(level(s),0).q,price=lesson.active?3:Math.round(3*priceFactor[q])
- const msg=spend(s,12,18,true);if(!msg)return
- s.practice++;s.stock[2]--;state.silver+=price;commit(msg+' · Sold '+ranks[q]+' nails for '+price+' silver')}),s.stock[2]>0&&s.stamina>=12,'nails')
+ const practice=action('Tools · Nails & horseshoes',()=>studio.open(false,false,0),true,'openTools')+(lesson.active?'':action('Production & staff',()=>open(7)))
  if(!ready(s))return gallery+practice+'<p>Make nails and reach Smithing 5 to sign your mark. First dagger at 10.</p>'+bag()
  return (!state.signature?action('Choose your mark',edit,true,'stamp','primary'):'')+gallery+practice+bag()}
 function rest(){
  if(!lesson.active)return book.bed()
- return '<p>Sleep until morning. Restore both workers to 100 stamina and refresh salvage.</p>'+action('Rest until day '+(s.day+1),()=>{s.day++;s.stamina=s.energy=100;commit('A new day · Stamina restored')},true,'sleep','primary')+bag()}
+ return '<p>Sleep until morning. Restore both workers to 100 stamina and refresh salvage.</p>'+action('Rest until day '+(s.day+1),()=>run('Until morning',3,()=>{s.day++;s.shift.minute=420;s.stamina=s.energy=100;commit('A new day · Stamina restored')}),true,'sleep','primary')+bag()}
 function pack(){
  return (lesson.active?'':action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7)))+ (lesson.active?'':action('Browse stock in 3D →',()=>studio.open(false,true),true,'stockStudio','primary'))+(s.items.map((a,i)=>'<p class="stockLine">'+(lesson.active?'':studio.image(a))+a.name+' · Tier '+a.tier+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&!a.type?link('Inspect',()=>inspect(a),'inspect'+i):'')+

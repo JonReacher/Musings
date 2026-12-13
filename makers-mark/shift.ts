@@ -1,3 +1,4 @@
+import { nightSky } from './dawn'
 import { emblem, roll, ranks, gradeBar, record, lots } from './craft'
 import { level, materials } from './smithy'
 export const wage = 4,
@@ -69,7 +70,7 @@ export const visitors = [
   [
     'Agnes',
     'Household steward',
-    'His lordship wants a ceremonial sword with a Reed guard for the oath taking.',
+    'His lordship wants a ceremonial sword with a Swept guard for the oath taking.',
     1,
     4,
     8,
@@ -91,12 +92,32 @@ export function init(s) {
   })
   if (!x.visitsStarted && level(s) >= 30) {
     x.visitsStarted = true
-    if (!x.orders.length) x.orders.push({ id: 0 })
+    if (!offers(s).length) x.orders.push({ id: 0 })
   }
   return x
 }
+export const renownNeeded = [0, 2, 5, 10]
+export function eligible(s, id) {
+  return (
+    level(s) >= 30 &&
+    s.shift.rep >= renownNeeded[id] &&
+    (id !== 3 || s.shift.relations[2] > 0)
+  )
+}
 export const offers = (s) =>
-  s.shift.orders.filter((o) => o.due || level(s) >= 30)
+  s.shift.orders.filter((o) => o.due || eligible(s, o.id))
+export function nextVisitor(s) {
+  if (level(s) < 30) return 'First visitors at Smithing 30'
+  const id = renownNeeded.findIndex((n, i) => i > 0 && !eligible(s, i))
+  if (id < 0) return 'All visitor ranks unlocked'
+  return (
+    visitors[id][1] +
+    ' · ' +
+    renownNeeded[id] +
+    ' renown' +
+    (id === 3 && s.shift.relations[2] <= 0 ? ' and merchant trust' : '')
+  )
+}
 export const snacks = [
   { name: 'Black coffee', gain: 8, price: 1 },
   { name: 'Bread & cheese', gain: 15, price: 2 },
@@ -136,7 +157,7 @@ export function goal(s) {
   if (l >= 25 + s.end * 25) return 'Raise Endurance in Perks to keep learning'
   return next
     ? next[1] + ' at Smithing ' + next[0]
-    : 'Next goal · Earn ' + (s.shift.rep + 1) + ' reputation'
+    : 'Next goal · Earn ' + (s.shift.rep + 1) + ' renown'
 }
 export function clock(s) {
   const m = Math.floor(init(s).minute),
@@ -193,22 +214,16 @@ export function advance(state, seconds) {
         expired.add(o.id)
         x.rep = Math.max(0, x.rep - 1)
         x.relations[o.id]--
-        x.message = visitors[o.id][0] + ' left disappointed. −1 reputation'
+        x.message = visitors[o.id][0] + ' left disappointed. −1 renown'
         return false
       }
       return true
     })
     const id = [3, 2, 1, 0].find(
       (i) =>
-        !expired.has(i) &&
-        !x.orders.some((o) => o.id === i) &&
-        (i === 3
-          ? x.rep >= 5 && x.relations[2] > 0
-          : i === 2
-            ? level(s) >= 10 && x.rep >= 2
-            : true),
+        !expired.has(i) && !x.orders.some((o) => o.id === i) && eligible(s, i),
     )
-    if (level(s) >= 30 && id != null && x.orders.length < 3)
+    if (level(s) >= 30 && id != null && offers(s).length < 3)
       x.orders.push({ id })
   }
   while (seconds > 0 && x.queue.length) {
@@ -292,21 +307,23 @@ export function deliver(state, o) {
   x.rep += rep
   x.relations[i]++
   x.orders.splice(x.orders.indexOf(o), 1)
-  return name + ' paid ' + o.pay + ' silver · +' + rep + ' reputation'
+  return name + ' paid ' + o.pay + ' silver · +' + rep + ' renown'
 }
 export let busy: any = null
 export function work(s, label, seconds, tone, finish, results: any[] = []) {
   if (busy) return
+  const sleep = label === 'Until morning'
   busy = s
   const d = document.createElement('dialog')
   d.id = 'working'
   d.oncancel = (e) => e.preventDefault()
   d.innerHTML =
     '<small>RIVER GATE · AT WORK</small><h2></h2><progress max="1"></progress><p></p>'
+  if (sleep) d.querySelector('small').textContent = 'RIVER GATE · REST'
   d.querySelector('h2').textContent = label
   d.querySelector('h2').insertAdjacentHTML(
     'afterend',
-    emblem(label) + '<div id="temper"></div>',
+    (sleep ? nightSky : emblem(label)) + '<div id="temper"></div>',
   )
   let tick = -1
   const line = document.querySelector<HTMLElement>('#drawing .assay em')
@@ -346,7 +363,7 @@ export function work(s, label, seconds, tone, finish, results: any[] = []) {
           (final ? ranks[r.q] : 'Nominal ' + ranks[r.normal])
       }
     }
-    if (Math.floor(elapsed * 1.6) !== beat) {
+    if (!sleep && Math.floor(elapsed * 1.6) !== beat) {
       beat = Math.floor(elapsed * 1.6)
       tone(
         /Refining|Salvage/i.test(label)
@@ -368,6 +385,10 @@ export function work(s, label, seconds, tone, finish, results: any[] = []) {
       xp = s.xp,
       serial = s.serial
     finish()
+    if (sleep) {
+      tone(530)
+      return
+    }
     const delta = s.stock
       .map((v, i) =>
         v === before[i]

@@ -1,10 +1,10 @@
+import {partName} from './partNames'
 import {need,ranks,roll,value} from './craft'
 // Fictional game economy. All values are abstract inventory units.
 export const materials=['Hardwood','Charcoal','Iron ore','Crude iron','Wrought iron','Iron','Steel','Fine steel','Thamaskene steel']
 export const types=['Sword','Axe','Polearm','Dagger','Mace']
 export const slots=[['Blade','Guard','Grip','Pommel'],['Head','Shaft','Binding'],['Head','Shaft','Banner'],['Blade','Guard','Grip','Pommel'],['Crown','Shaft','Binding']]
-export const patterns=['Plain','Reed','Hart','Gilded','Royal']
-export const motifs=[...patterns,'Ash','Willow','Raven','Ember','Regent']
+const patterns=[1,2,3,4,5]
 export const grade=(v:number)=>(v-1)%5+1
 export function migrate(s:Shop){
  while(s.parts.length<slots.length)s.parts.push(slots[s.parts.length].map(()=>[1]))
@@ -69,7 +69,7 @@ export function smelt(s:Shop,i:number){
  const options=candidates.filter(a=>a[1]<=Math.max(low,item.tier))
  const [j,v]=options[Math.floor(Math.random()*options.length)]
  pool[j].push(v);pool[j].sort()
- return ' · Learned '+patterns[v-1]+' '+types[item.type]+' '+slots[item.type][j]}
+ return ' · Learned '+partName(item.type,j,v)+' '+types[item.type]+' '+slots[item.type][j]}
  if(item.tier>1)result+=learn()
  if(Math.random()<(skill(s)>=75?.4:.2))result+=learn()
  return result}
@@ -79,7 +79,7 @@ export function design(t:number,p:number[]){
 }
 export function forge(s:Shop,t:number,p:number[],stamp:any,outcome?:number){
  const {tier,d,mat,stats}=design(t,p),l=level(s)
- if(l<d||!ready(s)||!s.stock[1]||s.stock[mat]<2||p.length!==slots[t].length||!p.every((x,i)=>motifs[x-1]&&s.parts[t][i].includes(grade(x)))||!stamp)return ''
+ if(l<d||!ready(s)||!s.stock[1]||s.stock[mat]<2||p.length!==slots[t].length||!p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))||!stamp)return ''
  const result=spend(s,30,28+tier*7,true)
  if(!result)return ''
  s.stock[1]--;s.stock[mat]-=2

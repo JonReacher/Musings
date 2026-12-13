@@ -16,7 +16,9 @@ const { chromium } = require('playwright'),
     await click('skip')
     await click('log')
     await click('staff')
-    await click('produce0')
+    await click('walkTools0')
+    await click('openTools')
+    await click('makeTools')
     await p.waitForSelector('#working',{state:'detached'})
     await p.evaluate(() => {
       const key = 'makers-career-v2',

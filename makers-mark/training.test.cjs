@@ -22,7 +22,7 @@ const route=async (i)=>{await click('.route:visible');await p.waitForSelector('#
 await route(0);await shot('refine');await click('#ref0')
 await route(1);await click('#smelt0')
 await p.reload()
-await route(3);await click('#nails')
+await route(3);await click('#openTools');await click('#makeTools');await click('#sellTools');await click('#leave')
 await click('#stamp');await click('#sign')
 while(await p.locator('#step').isVisible())await click('#step')
 await click('#craft');for(let i=0;i<4;i++)await click('[data-pattern="1"]');await click('#makeA');await click('#commission');await click('[title="River mist"]');await click('#deliver')

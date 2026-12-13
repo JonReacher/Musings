@@ -5,5 +5,9 @@
     "esbuild": "^0.28.2",
     "playwright": "^1.66.0",
     "three": "^0.175.0"
+  },
+  "scripts": {
+    "dev": "bash build.sh --watch --servedir=dist --serve=127.0.0.1:3100",
+    "build": "bash build.sh"
   }
 }

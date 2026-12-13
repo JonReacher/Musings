@@ -8,7 +8,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 [Design guide](docs/GAME_DESIGN.md)
 
-The opening scene is the River Gate workshop. Click stations or use WASD and E. Start at Refine, visit Smelt, then make nails at Forge. See chapter 11 of the guide for the playable rules. The save stays under makers-career-v2 on the current origin.
+The opening scene is the River Gate workshop. Click stations or use WASD and E. Start at Refine, visit Smelt, then choose Forge → Tools → Nails. Keep batches for orders or sell them separately. See chapter 11 of the guide for the playable rules. The save stays under makers-career-v2 on the current origin.
 
 Run the simulation checks with `node_modules/.bin/esbuild mechanics.test.ts --bundle --platform=node --outfile=dist/mechanics.cjs && node dist/mechanics.cjs`. The browser test uses a fresh profile.
 
@@ -40,3 +40,11 @@ The locally bundled [Poly Haven CC0](https://polyhaven.com/license) textures are
 First-person play begins outside the opening in the wattle fence. Hold W to enter, or select a station in the scene or journal. The yard is explorable up to its outer fence.
 
 The additional CC0 surface textures come from Poly Haven [Brown Mud 02](https://polyhaven.com/a/brown_mud_02), [Reed Roof 04](https://polyhaven.com/a/reed_roof_04), [Sparse Grass](https://polyhaven.com/a/sparse_grass) and [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03). The distant valley panorama and oak cutout are original generated scenery. Run the yard tests with esbuild and Node in the same way as mechanics.test.ts.
+
+### Development loop
+
+Run `npm ci` once, then `npm run dev`. Open http://127.0.0.1:3100 and refresh after an edit. esbuild watches the TypeScript and CSS dependency graph. Restart the command after changing the HTML shell or external textures so the updated static files are copied. `npm run build` produces the one-off static build in dist. Neither command deploys to GitHub Pages.
+
+The world entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. first.ts owns movement, collision and station routes. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
+
+Run `node tools.test.cjs` and `node training.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.

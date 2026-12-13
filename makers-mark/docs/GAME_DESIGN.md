@@ -1,5 +1,5 @@
 # The Maker’s Mark
-*Game design guide · v0.11 · Visitors at the smithy*
+*Game design guide · v0.12 · The tools trade*
 
 > Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
 
@@ -155,7 +155,7 @@ Walk by clicking the floor, tapping a station or using WASD and E. The five stat
 
 1. At Refine, spend 10 stamina to make the first batch of charcoal.
 2. At Smelt, recover stock and a type-specific design from the river watch relic. The spare axe can teach an axe design.
-3. At Forge, make a batch of nails for the town. Practice earns 3 silver. One batch and Smithing 5 unlock new designs. A player can also reach the skill requirement through refining.
+3. At Forge, open Tools. Make ten nails, then sell that batch for 3 silver during training. One batch and Smithing 5 unlock new designs. A player can also reach the skill requirement through refining.
 4. Choose a persistent signature. Select every component and meet the required skill before committing supplies. Training temporarily lends the player Smithing 100.
 5. Inspect the finished sword and decide whether to keep it, sell it, smelt it or deliver it to a patron. The trial is optional. Delivery consumes the item exactly once and archives its appearance.
 6. Rest at the cot. The next morning restores worker stamina and refreshes free salvage at Trade.
@@ -178,7 +178,7 @@ The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iro
 
 ### Designs and outcomes
 
-The starting catalog includes Plain and Ash designs. Smelting at tier II or above always teaches a missing design of that type until the catalog is exhausted. Higher tiers broaden the random pool. A second discovery can occur. Only weapons enter the smelter. The forge accepts swords, axes, polearms, daggers and maces. Armor and ranged items are outside this build.
+Every slot starts with two designs named for that particular component. Smelting at tier II or above always teaches a missing design of that type until the catalog is exhausted. Higher tiers broaden the random pool. A second discovery can occur. Only weapons enter the smelter. The forge accepts swords, axes, polearms, daggers and maces. Armor and ranged items are outside this build.
 
 The highest selected tier sets the design requirement in chapter 18. The six displayed ratings are fictional game values.
 
@@ -226,7 +226,7 @@ Forging places a numbered piece in Stock. Thumbnails show its saved appearance. 
 
 ## 17. The working day · v0.9 preview
 
-Open the journal with J. From Smithing 30, Osric wants 100 nails. Ten batches cost ten ore and 120 stamina. Sell them individually for 30 silver or deliver the complete order for 35 and earn a referral. Five ore will cover the first half of the order. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
+Open the journal with J. From Smithing 30, Osric wants 100 nails. Ten batches cost ten ore and 120 stamina. Sell ten Common batches for 30 silver or deliver the complete order for 35 and earn a referral. Five ore will cover the first half of the order. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
 
 ### Time and pay
 
@@ -236,7 +236,7 @@ Hire Mira at Trade for 30 silver and pay four silver per day. Production reserve
 
 ### Visitors
 
-Osric and Edwin buy routine stock. Reach Smithing 30 and reputation 2 to draw Matthias. His trust and reputation 5 bring Agnes to the shop. Requests arrive at the day boundary with up to three outstanding. Read the listed serial numbers before delivery. The journal offers the least expensive qualifying pieces first. Each late delivery costs one reputation and one point of trust. Repeat customers pay extra for trust.
+Osric and Edwin buy routine stock. Smithing 30 starts visits. Edwin requires 2 renown, Matthias 5, and Agnes 10 plus positive trust with Matthias. Requests arrive at the day boundary with up to three outstanding. Read the listed serial numbers before delivery. The journal offers the least expensive qualifying pieces first. Each late delivery costs one reputation and one point of trust. Repeat customers pay extra for trust.
 
 ### Storage and testing
 
@@ -271,3 +271,11 @@ The coffee and food counter stands beside the guild poster. Black coffee restore
 The rack holds the five highest valued non-daggers in stock. The table holds the five highest valued daggers. Ties favour the newest serial number. Each display uses a copy of the item's 3D model. Selling, delivering or smelting a piece frees its place immediately. Unworked salvage is excluded. Use the journal’s Display route to see values and open Stock.
 
 The forge header shows current skill alongside silver and stamina. Free Forge labels the simulated skill as practice. Save version 11 retains previous career keys and stores daily servings and visitor history in the shift.
+
+## 20. The tools trade · v0.12
+
+Forge → Tools opens the same catalog from the anvil and the family bar. Select a good and one to ten batches. Each batch yields ten nails or four horseshoes. The action panel quotes ore, stamina, duration and expected silver. Making a batch leaves the entire quantity in stock. An accepted order shows the stock count and deadline. Deliver it in Village orders. Production & staff retains delegation, inventory and sales. Free Forge has its own tool inventory.
+
+Renown uses the existing reputation field. The journal checks each new offer against current renown, including offers that were waiting in an older save. Accepted orders retain their deadlines and payment. Above Smithing 29, the carpenter visits at zero renown. The stablemaster needs 2, the merchant 5 and the steward 10 plus merchant trust. Patron introductions have separate minimums, from 0 for the first commission to 20 for King Edric, who still requires the guild progression. Each completed career patron commission grants one renown in addition to guild points.
+
+Sleep plays a three-second night sky, then applies the remaining hours to 07:00 once. There is no extra clock charge for the animation. Saved designs retain numeric IDs even when labels change.

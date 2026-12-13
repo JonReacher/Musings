@@ -1,11 +1,12 @@
-import {village} from './village'
+import {buildFurnishings} from './furnishings'
+import {buildTerrain} from './terrain'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import {lightWorkshop} from './lighting'
 import {canvasTex,flames,seeded,surfaces} from './surfaces'
 
 export function interior(scene:T.Scene,software=false){
- const rand=seeded(587),pi=Math.PI,V=T.Vector3
+ const rand=seeded(587),pi=Math.PI
  const {timber,brick,metal,flat,lit,shade,glow}=surfaces()
  const oak=0xdba57c,beam=0x9c7352,rock=0x878179,iron=0x484748,brass=0xa4794d
  const batches=new Map()
@@ -42,64 +43,7 @@ export function interior(scene:T.Scene,software=false){
  o.position.set(x,y,z);o.scale.setScalar(size);scene.add(o);return o}
  function light(x,y,z,c,power,range){
  const l=new T.PointLight(c,power,range,1.65);l.position.set(x,y,z);scene.add(l);return l}
- // Packed earth across the threshold and the lane. Bake patches of soot and
- // softer daylight into the ground, including contact shadows under the eaves.
- const loader=new T.TextureLoader()
- function map(name:string){
- const tex=loader.load('textures/'+name+'.jpg')
- tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=software?1:6;return tex}
- timber.map=map('rough_woodDiffuse')
- 
- const rubble=new T.MeshLambertMaterial({map:map('old_stone_wallDiffuse'),vertexColors:true})
- const yard=village(scene,map,glow)
- const mud=map('brown_mud_02Diffuse'),grass=map('sparse_grassDiffuse')
- mud.colorSpace=grass.colorSpace=T.SRGBColorSpace
- const earth=map('dirt_floorDiffuse'), relief=map('dirt_floornor_gl')
- earth.colorSpace=T.SRGBColorSpace;earth.repeat.set(13,13);relief.repeat.copy(earth.repeat)
- const soil=new T.PlaneGeometry(64,64,144,144)
- soil.rotateX(-pi/2)
- const attr=soil.attributes.position,soilColors=[]
- for(let i=0;i<attr.count;i++){
- const x=attr.getX(i),z=attr.getZ(i)
- const lane=Math.max(Math.min((x-1.75)*2,(-z-3.6)*1.1),Math.min((x-4)*1.2,(-z+.42)*2))
- const outside=T.MathUtils.smoothstep(Math.max(lane,z-3.9,Math.abs(x)-5,-z-4),-1.25,1.25)
- const soot=Math.exp(-.83*x*x-.52*(z+2.48)**2)
- const l=.64+.16*Math.sin(3*x+z)*Math.cos(2*z)+rand()*.16-soot*.42
- const fire=Math.exp(-.44*x*x-.46*(z+2.74)**2)
- soilColors.push(l*(.169+outside*.59)+fire*.74,l*(.146+outside*.66)+fire*.22,l*(.133+outside*.71)+fire*.06)
- attr.setY(i,-.006+rand()*.009+outside*.004*Math.sin(4*z+x))}
- soil.computeVertexNormals();soil.setAttribute('color',new T.Float32BufferAttribute(soilColors,3))
- const ground=new T.MeshBasicMaterial({vertexColors:true,map:earth})
- ground.onBeforeCompile=shader=>{
- shader.uniforms.grain={value:relief}
- shader.uniforms.sod={value:grass};shader.uniforms.mud={value:mud};shader.uniforms.ao={value:yard.shade}
- shader.fragmentShader='uniform sampler2D grain,mud,sod,ao;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
- #include <map_fragment>
- vec2 uv=vMapUv/13.;
- vec2 w=(uv-.5)*vec2(64.,-64.);
- vec3 wet=texture2D(mud,vMapUv*.84).rgb;
- vec3 lawn=texture2D(sod,vMapUv*1.4).rgb;
- float path=abs(w.x+sin(w.y*.47)*.55);
- float verge=max(smoothstep(1.5,5.8,path+wet.r*9.)*smoothstep(4.,5.,w.y),smoothstep(7.,10.,max(abs(w.x),abs(w.y))));
- float lane=max(w.y-3.,max(-w.y-4.,abs(w.x)-5.));
- vec3 marks=texture2D(ao,uv).rgb;
- float rut=1.-smoothstep(.03,.19,abs(path-.76)+.12*wet.r);
- vec3 outdoor=mix(wet*2.24+vec3(.058,.046,.037),lawn*1.85+vec3(.041,.026,.012),verge);
- outdoor*=1.-.32*rut;
- float pool=smoothstep(.04,.085,wet.g)*smoothstep(.3,.76,rut);
- outdoor+=vec3(.19,.2,.22)*pool;
- outdoor*=.82+.18*sin(26.*wet.g+1.14*w.x+1.02*w.y);
- diffuseColor.rgb=mix(diffuseColor.rgb,outdoor,smoothstep(-.84,1.71,lane));
- diffuseColor.rgb*=mix(vec3(1.),marks,smoothstep(-.64,.9,lane));
- vec3 grainN=texture2D(grain,vMapUv).rgb*2.-1.;
- diffuseColor.rgb*=clamp(1.+1.52*grainN.x+1.74*grainN.y,.17,1.96);
- `)}
- const terrain=new T.Mesh(soil,ground);terrain.renderOrder=4;scene.add(terrain)
- for(let i=0;i<780;i++){
- const x=rand()*10-5,z=rand()*8.7-4.35
- if(Math.abs(x)<2.8&&Math.abs(z)<2.8&&rand()<.88)continue
- if(rand()<.48)box(x,.006,z,.005+rand()*.008,.004,.06+rand()*.18,flat,rand()<.5?0xb18b4a:0x816637,0,rand()*pi)
- else{const r=.009+rand()**3*.055;lump(x,.003,z,r,r*.45,r*.71,brick,rand()<.65?0x685340:0x302925)}}
+ const {yard,rubble}=buildTerrain({scene,software,timber,glow,rand,box,flat,lump,brick})
  // Boards with open joints, mismatched ends, and a low sloping roof
  const boards=[0x985d34,0x996944,0x835437,0x735137,0xa37956]
  const plank=()=>boards[Math.floor(rand()*boards.length)]
@@ -148,49 +92,7 @@ export function interior(scene:T.Scene,software=false){
  const fire=light(0,1.26,-2.78,0xff7826,8,6)
  const blaze=halo(0,1.18,-2.7,3.6,0xff6515,.58)
  shadow(0,-3.04,5,2.4)
- // Sawn oak tables with pegs and bracing
- function table(x,z){
- shadow(x,z,3.6,1.95)
- for(let s of [-1,1]){
- for(let k of [-1,1]){
- box(x+.96*s,.43,z+k*.31,.125,.86,.125,timber,beam,.01)
- shadow(x+.96*s,z+k*.31,.51,.51)}
- box(x,.73,z+s*.32,2.16,.17,.09,timber,beam)
- box(x+.96*s,.28,z,.1,.12,.81)}
- box(x,.22,z,2.11,.1,.11)
- for(let i=-2;i<=2;i++)box(x,.87,z+i*.193,2.32,.125,.19,timber,oak,.009)
- for(let s of [-1,1])cyl(x+.96*s,.74,z+.38,.025,.025,.04,metal,iron,pi/2)}
- function barrel(x,z,s=1){
- shadow(x,z,1.46*s,1.46*s)
- cyl(x,.23*s,z,.434*s,.369*s,.46*s,timber,beam,0,0,14)
- cyl(x,.69*s,z,.37*s,.434*s,.46*s,timber,oak,0,0,14)
- for(const y of [.09,.36,.57,.84]){
- const r=(y>.2&&y<.7?.438:.398)*s
- cyl(x,y*s,z,r,r,.062*s,metal,iron,0,0,14)}
- cyl(x,.923*s,z,.357*s,.357*s,.02,timber,beam)
- }
- table(-3.25,-3.65);table(3.25,-3.65)
- barrel(-4.45,-2.74);barrel(-4.34,-1.78,.84);table(3.73,2.9)
- box(3.73,.942,2.9,2.21,.014,.85,brick,0x5d251c)
- for(const z of [2.5,3.3])box(3.73,.952,z,2.2,.006,.014,metal,brass)
- for(const y of [1.52,2.12])box(4.99,y,1.63,.1,.125,2.95,timber,beam)
- box(-4.57,.87,.54,.78,.125,1.24,timber,oak)
- for(const x of [-4.83,-4.31])for(const z of [.04,1.05])box(x,.42,z,.09,.85,.09,timber,beam)
- box(-4.57,.65,.54,.75,.15,1.13,timber,beam)
- for(let y=0;y<4;y++)for(let j=0;j<5-y;j++){
- let x=-4.1+j*.19+y*.09,z=-3.53+rand()*.15
- cyl(x,1.02+y*.16,z,.097,.094,.67,timber,beam,pi/2,0,9)
- cyl(x,1.02+y*.16,z+.338,.082,.082,.01,timber,0xcba173,pi/2,0,9)}
- for(let k of [-1,1]){
- box(-2.76+k*.38,1.06,-3.61,.049,.26,.74)
- box(-2.76,1.06,-3.61+k*.36,.8,.26,.045)}
- for(let i=0;i<35;i++)lump(-3.03+rand()*.54,1.19+rand()*.1,-3.87+rand()*.51,.104,.113,.098,brick,rand()<.5?0x323333:0x686361)
- for(let z of [-3.98,-3.74])for(let i=0;i<3;i++)box(-3.05,1.92+i*.33,-4.17,2.12,.137,.081,timber,beam)
- for(let i=0;i<7;i++){
- let x=-3.96+i*.282,y=1.95+rand()*.25
- cyl(x,y,-4.03,.022,.025,.7,timber,oak)
- box(x,y+.31,-4.03,.216,.131,.12,metal,iron,.015)
- cyl(x,2.25,-4.07,.015,.015,.19,metal,brass,pi/2)}
+ buildFurnishings({shadow,box,cyl,timber,beam,oak,metal,iron,brick,brass,lump,rand})
  // Forging station
  const ax=-1.72,az=.46
  shadow(ax,az,2.2,1.8)
@@ -276,50 +178,7 @@ export function interior(scene:T.Scene,software=false){
  const x=2.61+s*.27
  cyl(x,1.21,-3.65,.144,.083,.056,metal,brass)
  for(let k of [-1,1])box(x+.053*k,1.4,-3.65,.008,.361,.008,metal,brass,0,0,k*.32)}
- function lamp(x,y,z){
- for(let j=y+.23;j<3.42;j+=.114)piece(new T.TorusGeometry(.047,.009,5,10).scale(.73,1.6,1),metal,iron,x,j,z,0,j%.228<.114?0:pi/2)
- cyl(x,y,z,.106,.106,.298,lit,0xffca6a)
- for(let j=0;j<6;j++)box(x+.112*Math.sin(j*pi/3),y,z+.112*Math.cos(j*pi/3),.018,.341,.018,metal)
- cyl(x,y+.205,z,.052,.175,.131);cyl(x,y-.167,z,.142,.119,.058)
- halo(x,y,z,.99,0xffaa4d,.53)
- light(x,y,z,0xffa250,1.64,4)}
- lamp(-2.33,2.34,-2.96);lamp(-1.87,2.54,3.26)
- scene.add(new T.HemisphereLight(0xc4cedb,0xad927a,.345))
- light(3.59,2.2,-4.75,0xf0f4ff,6.8,6)
- light(5.46,2.51,-1.18,0xd9ebff,6.21,6)
- light(0,2.24,5.43,0xffdda4,10.6,6)
- light(-1.4,2.7,.7,0xffb574,1.32,4.8)
- // Software renderers can bake static diffuse lights into the scenery once.
- const lights=scene.children.filter(o=>o.isPointLight)
- for(const [m,geos] of batches){
- const geometry=mergeGeometries(geos)
- if(m===streetStone||m===streetWood){
- const {position,normal,color}=geometry.attributes
- for(let k=0;k<position.count;k++){
- const l=.46+.35*Math.min(1,position.getY(k)*.52)+.16*normal.getZ(k)+.19*normal.getY(k)
- color.setXYZ(k,l*color.getX(k),l*color.getY(k),l*color.getZ(k))}
- }
- geos.forEach(g=>g.dispose())
- let material=m
- if(software&&!m.isMeshBasicMaterial){
- const {position,normal,color}=geometry.attributes
- const point=new V(),N=new V(),L=new V()
- for(let i=0;i<position.count;i++){
- point.fromBufferAttribute(position,i);N.fromBufferAttribute(normal,i)
- let r=.060+.009*N.y,g=.052+.018*N.y,b=.048+.031*N.y
- for(const bulb of lights){
- L.subVectors(bulb.position,point)
- const d=L.length()
- if(d>=bulb.distance)continue
- const diffuse=Math.max(0,N.dot(L)/d)
- const energy=bulb.intensity*diffuse*(1-(d/bulb.distance)**4)**2/(pi*Math.max(.05,d**1.65))
- r+=bulb.color.r*energy;g+=bulb.color.g*energy;b+=bulb.color.b*energy}
- color.setXYZ(i,r*color.getX(i),g*color.getY(i),b*color.getZ(i))}
- if(m.map)m.map.anisotropy=1
- material=new T.MeshBasicMaterial({map:m.map,vertexColors:true})
- }
- scene.add(new T.Mesh(geometry,material))
- }
+ lightWorkshop({scene,software,piece,metal,iron,cyl,lit,box,halo,light,batches,streetStone,streetWood})
  const dust=new T.BufferGeometry(),pts=[],colors=[]
  for(let i=0;i<300;i++){
  pts.push(rand()*8-4,rand()*3.5,rand()*7-3.5)
@@ -331,7 +190,7 @@ export function interior(scene:T.Scene,software=false){
  sparks.setAttribute('position',sparksPos)
  scene.add(new T.Points(sparks,new T.PointsMaterial({size:.016,color:0xffad47})))
  return t=>{
- yard.update(t);clock.value=t;const working=document.getElementById('working')?1:0;motes.position.y=.13*Math.sin(t*.47)
+ yard.update(t);clock.value=t;const working=document.querySelector('#working:not(:has(.dawn))')?1:0;motes.position.y=.13*Math.sin(t*.47)
  for(let i=0;i<45;i++){
  const a=(t*(.5+.24*Math.cos(i))+i*.3351)%1
  sparksPos.setXYZ(i,Math.cos(i*74)*.79+.065*Math.sin(t*3+i),.86+a*(1+working*.6),-2.78-.14*Math.sin(i))}
