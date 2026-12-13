@@ -2,7 +2,7 @@ import {produce,sellGoods,toolView,goodsIcon,toolQuote} from './toolGoods'
 import {partName} from './partNames'
 import {roll,nominal,ranks,value,time,gradeBar,tally} from './craft'
 import {work,busy} from './shift'
-import {types,slots,materials,forge,design,fresh,grade,level,ready,take,migrate} from './smithy'
+import {types,slots,materials,forgeEnergy,forge,design,fresh,grade,level,ready,take,migrate} from './smithy'
 import './atelier.css'
 const $=id=>document.getElementById(id) as any
 const roman=['I','II','III','IV','V']
@@ -54,7 +54,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,lesson)
  const item=s.items[idx],piece=stock?item:{...sample(t,p),...user.signature}
  const locked=p.some((v,i)=>v&&!s.parts[t][i].includes(grade(v)))
  const normal=nominal(l,d.d),seconds=time(t,d.tier)*count
- const reason=p.includes(0)?'Select '+slots[t].filter((_,i)=>!p[i]).join(', '):!demo&&$('shop').dataset.station!=='3'?'Visit Forge to craft':!ready(s)?'Make nails and reach Smithing 5':!user.signature?'Choose a mark at the Forge':l<d.d?'Requires Smithing '+d.d:locked?'Learn this tier at Smelt':s.stamina<30*count?'Rest to recover stamina':s.stock[1]<count?'Need charcoal':s.stock[d.mat]<2*count?'Need '+2*count+' '+materials[d.mat]:''
+ const reason=p.includes(0)?'Select '+slots[t].filter((_,i)=>!p[i]).join(', '):!demo&&$('shop').dataset.station!=='3'?'Visit Forge to craft':!ready(s)?'Make nails and reach Smithing 5':!user.signature?'Choose a mark at the Forge':l<d.d?'Requires Smithing '+d.d:locked?'Learn this tier at Smelt':s.stamina<forgeEnergy*count?'Rest to recover stamina':s.stock[1]<count?'Need charcoal':s.stock[d.mat]<2*count?'Need '+2*count+' '+materials[d.mat]:''
  $('aTop').innerHTML='<div><small>'+(demo?'Free Forge · Separate save':'River Gate · Career')+'</small><b id="forgeSkill">' + (demo?'Smithing '+l+' · Practice':'Smithing '+l) +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina</span></div><div><button id="blueprint" class="'+(!stock?'lit':'')+'">Design</button><button id="stock" class="'+(stock?'lit':'')+'">Stock · '+s.items.length+'</button><button id="leave">Exit ×</button></div>'
  $('families').innerHTML=types.map((n,i)=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+image(sample(i))+'<span>'+n+'</span></button>').join('')
  $('families').innerHTML+='<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+goodsIcon(1)+'<span>Tools</span></button>'
@@ -98,8 +98,8 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,lesson)
  '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div><div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>':'')
  if(demo&&!stock)list.insertAdjacentHTML('beforeend','<div class="eyebrow">Practice skill · '+l+'</div><div class="tierbar">'+[0,25,50].map(n=>'<button data-bonus="'+n+'" class="'+(n===practiceBonus?'lit':'')+'">'+(n?'+'+n:'Required')+'</button>').join('')+'</div>')
  list.scrollTop=old
- $('purchase').innerHTML='<div role="status">'+(msg||(!stock?(reason||2*count+' '+materials[d.mat]+' · '+count+' charcoal · '+30*count+' stamina · ~'+count*value(t,d.tier,normal)+' silver'):item?'After sale · '+(user.silver+(item.value||5))+' silver':'Choose Design to begin'))+'</div>'+
- (stock?item?'<div class="sale">'+(item.id&&item.type===0&&!demo?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<div class="quantity">'+[1,2,3].map(n=>'<button data-count="'+n+'" class="'+(n===count?'lit':'')+'">×'+n+'</button>').join('')+'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+seconds+'s</button></div>')+
+ $('purchase').innerHTML='<div role="status">'+(msg||(!stock?(reason||2*count+' '+materials[d.mat]+' · '+count+' charcoal · '+forgeEnergy*count+' stamina · ~'+count*value(t,d.tier,normal)+' silver'):item?'After sale · '+(user.silver+(item.value||5))+' silver':'Choose Design to begin'))+'</div>'+
+ (stock?item?'<div class="sale">'+(item.id&&item.type===0&&!demo?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<div class="quantity">'+[1,2,3,4,5].map(n=>'<button data-count="'+n+'" class="'+(n===count?'lit':'')+'">×'+n+'</button>').join('')+'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+seconds+'s</button></div>')+
  (demo?'<button id="refill">Replenish practice supplies & stamina</button>':'')
  stage.style.visibility=stock&&piece?'visible':'hidden'
  $('drawing')?.remove()

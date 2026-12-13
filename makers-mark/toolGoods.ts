@@ -44,7 +44,7 @@ export function produce(s, i, n, training = false) {
   const grades = Array.from({ length: n }, () =>
     training ? 1 : roll(level(s), i * 5).q,
   )
-  const msg = spend(s, energy, n * j.xp, true)
+  const msg = spend(s, energy, n * j.xp, true, j.mastery)
   if (!msg) return ''
   s.stock[2] -= ore
   for (const q of grades) {
@@ -89,7 +89,7 @@ export function toolView(s, i, n, canWork, lesson, msg) {
       )
       .join('')}</div>
  <p>${order || hint}</p><div class="eyebrow">Batches <span>${j.count} per batch</span></div><div class="toolBatch">${Array.from({ length: 10 }, (_, k) => `<button data-batches="${k + 1}" class="${n === k + 1 ? 'lit' : ''}" ${lesson && k ? 'disabled' : ''}>${k + 1}</button>`).join('')}</div>
- <p>${qty} ${j.name.toLowerCase()} · ${ore} iron ore · ${energy} stamina<br>Common sale · ${j.price * n} silver</p>
+ <p>${qty} ${j.name.toLowerCase()} · ${ore} iron ore · ${energy} stamina<br>Trains to Smithing ${j.mastery} · Common sale · ${j.price * n} silver</p>
  <div class="eyebrow">Stock · ${stock}</div><p>${tally(lots(s)[9 + i]) || 'None yet'}</p>
  <div class="sale"><button id="sellTools" ${sale ? '' : 'disabled'}>Sell ${qty}${sale ? ' · ' + sale + ' silver' : ''}</button></div>`,
     purchase: `<div role="status">${msg || (lesson || !canWork || !make ? hint : ore + ' iron ore · ' + energy + ' stamina · ~' + j.price * n + ' silver')}</div><button id="makeTools" ${canWork && make && allowed ? '' : 'disabled'}>Make ${qty} ${j.name} · ${seconds.toFixed(1)}s</button>`,

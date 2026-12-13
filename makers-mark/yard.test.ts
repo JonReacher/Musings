@@ -20,3 +20,8 @@ for(let sign of [1,-1]){
  }
  assert(sign===1?z<3:z>10)}
 console.log('Yard entry, collision, exit and 54 routes passed')
+assert(!free(-3.7,6.5))
+for(const start of [[0,-1.62],[-1.48,10.43],[6,10]]){
+ const path=route(...start,-3.7,8.64)
+ assert(path.length&&path.every(p=>free(p.x,p.z)))
+}

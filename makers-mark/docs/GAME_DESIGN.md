@@ -1,5 +1,5 @@
 # The Maker’s Mark
-*Game design guide · v0.12 · The tools trade*
+*Game design guide · v0.13 · The straw knight*
 
 > Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
 
@@ -226,7 +226,7 @@ Forging places a numbered piece in Stock. Thumbnails show its saved appearance. 
 
 ## 17. The working day · v0.9 preview
 
-Open the journal with J. From Smithing 30, Osric wants 100 nails. Ten batches cost ten ore and 120 stamina. Sell ten Common batches for 30 silver or deliver the complete order for 35 and earn a referral. Five ore will cover the first half of the order. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
+Open the journal with J. From Smithing 30, Osric wants 100 nails. Ten batches cost ten ore and 80 stamina. Sell ten Common batches for 30 silver or deliver the complete order for 35 and earn a referral. Five ore will cover the first half of the order. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
 
 ### Time and pay
 
@@ -279,3 +279,9 @@ Forge → Tools opens the same catalog from the anvil and the family bar. Select
 Renown uses the existing reputation field. The journal checks each new offer against current renown, including offers that were waiting in an older save. Accepted orders retain their deadlines and payment. Above Smithing 29, the carpenter visits at zero renown. The stablemaster needs 2, the merchant 5 and the steward 10 plus merchant trust. Patron introductions have separate minimums, from 0 for the first commission to 20 for King Edric, who still requires the guild progression. Each completed career patron commission grants one renown in addition to guild points.
 
 Sleep plays a three-second night sky, then applies the remaining hours to 07:00 once. There is no extra clock charge for the animation. Saved designs retain numeric IDs even when labels change.
+
+## 21. The straw knight · v0.13
+
+Visit the straw knight in the yard using the journal or walk up and press E. The trial starts with the equipped piece or the first forged piece in career stock. Next item cycles through that stock without changing equipment. Tap the scene, click Swing or press Space as the gold ring meets the ivory circle. Each swing scores a glancing, solid or perfect strike. Tier and quality set the base score and timing can double it. Leave or Escape returns to walking. The trial awards no XP, silver or renown and costs no stamina or stock.
+
+Personal work grants half the former base XP, rounded after Endurance. Existing levels are preserved. Nails cost 8 stamina per batch and teach up to Smithing 10. Horseshoes cost 11 and teach up to 25. Refining teaches up to 30 levels above the recipe requirement. Salvage teaches up to 20 plus 10 per tier. Each custom piece costs 20 stamina and teaches up to 50 levels above the design requirement. A full stamina bar covers five pieces. Mastered work still produces saleable goods. The separate introduction lends Smithing 5 for signing and 100 for its commission.

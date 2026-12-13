@@ -136,42 +136,7 @@ export function showcase(scene, sword, style) {
     })
     rack.clear()
     function display(item, i, small) {
-      style(
-        item.f || 0,
-        item.m ?? 16,
-        item.initials || '',
-        item.wear || 0,
-        item.parts,
-        item.type,
-      )
-      const model = new T.Group(),
-        materials = new Map()
-      for (const o of sword.children) {
-        if (!o.visible) continue
-        const mesh = o.clone()
-        mesh.geometry = o.geometry.clone()
-        if (!materials.has(o.material)) {
-          mesh.material = o.material.clone()
-          if (mesh.material.uniforms?.wear)
-            mesh.material.uniforms.wear.value = o.material.uniforms.wear.value
-          if (o.material.map?.image instanceof HTMLCanvasElement) {
-            const src = o.material.map.image,
-              c = document.createElement('canvas')
-            c.width = src.width
-            c.height = src.height
-            c.getContext('2d').drawImage(src, 0, 0)
-            mesh.material.map = new T.CanvasTexture(c)
-            mesh.material.map.colorSpace = T.SRGBColorSpace
-          }
-          materials.set(o.material, mesh.material)
-        } else mesh.material = materials.get(o.material)
-        model.add(mesh)
-      }
-      const bounds = new T.Box3().setFromObject(model),
-        size = bounds.getSize(new T.Vector3())
-      model.position.copy(bounds.getCenter(new T.Vector3())).negate()
-      const frame = new T.Group()
-      frame.add(model)
+      const { frame, size } = copyPiece(item, sword, style)
       frame.scale.setScalar(
         Math.min(
           (small ? 0.65 : 1.48) / size.x,
@@ -194,4 +159,44 @@ export function showcase(scene, sword, style) {
     wall.forEach((a, i) => display(a, i, false))
     table.forEach((a, i) => display(a, i, true))
   }
+}
+
+export function copyPiece(item, sword, style) {
+  style(
+    item.f || 0,
+    item.m ?? 16,
+    item.initials || '',
+    item.wear || 0,
+    item.parts,
+    item.type,
+  )
+  const model = new T.Group(),
+    materials = new Map()
+  for (const o of sword.children) {
+    if (!o.visible) continue
+    const mesh = o.clone()
+    mesh.geometry = o.geometry.clone()
+    if (!materials.has(o.material)) {
+      mesh.material = o.material.clone()
+      if (mesh.material.uniforms?.wear)
+        mesh.material.uniforms.wear.value = o.material.uniforms.wear.value
+      if (o.material.map?.image instanceof HTMLCanvasElement) {
+        const src = o.material.map.image,
+          c = document.createElement('canvas')
+        c.width = src.width
+        c.height = src.height
+        c.getContext('2d').drawImage(src, 0, 0)
+        mesh.material.map = new T.CanvasTexture(c)
+        mesh.material.map.colorSpace = T.SRGBColorSpace
+      }
+      materials.set(o.material, mesh.material)
+    } else mesh.material = materials.get(o.material)
+    model.add(mesh)
+  }
+  const bounds = new T.Box3().setFromObject(model),
+    size = bounds.getSize(new T.Vector3())
+  model.position.copy(bounds.getCenter(new T.Vector3())).negate()
+  const frame = new T.Group()
+  frame.add(model)
+  return { frame, size }
 }

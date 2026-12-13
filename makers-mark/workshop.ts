@@ -8,14 +8,14 @@ import {ledger,queue} from './ledger'
 import {busy,work,advance,clock,init,duration} from './shift'
 import {firstPerson} from './first'
 import {stations} from './training'
-import {materials as mat,types,perks,level,points,limit,ready,skill,stamina,cost,recipes,refine,smelt,take} from './smithy'
+import {materials as mat,forgeEnergy,types,perks,level,points,limit,ready,skill,stamina,cost,recipes,refine,smelt,take} from './smithy'
 export function workshop(state,s,save,tone,inspect,edit,job,stored,enabled,lesson,endLesson,studio){
 const $=id=>document.getElementById(id)
 const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
 let tab=-1,notice=''
 let expanded=false
 const available=()=>!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
-const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style)
+const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>lesson.active?null:s,tone)
 function go(i){fp.go(i)}
 function closeDesk(){expanded=false;shop.classList.remove('reading');fp.pause()}
 $('log').onclick=()=>expanded?closeDesk():open()
@@ -76,13 +76,13 @@ function next(){
  if(!s.stock[2]&&s.stock[3]<2)return [2,'Collect iron ore at the counter.']
  return [0,'Refine ore and crude iron for more practice.']}
  if(level(s)<10)return [0,'Refine supplies to reach Smithing 10 for your first dagger.']
- return s.stamina<30?[4,'Rest before starting a new piece.']:[3,'Visit the forge. Your highest available family depends on Smithing.']}
+ return s.stamina<forgeEnergy?[4,'Rest before starting a new piece.']:[3,'Visit the forge. Your highest available family depends on Smithing.']}
 function guide(){
  const [i,text]=next()
  return '<p>'+text+'</p>'+action('Walk to '+stations[i]+' →',()=>go(i),true,'next')}
 function landing(){
  const j=job()
- return (lesson.active?'':'<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff'))+(lesson.active?'':'<div class="two">'+action('Guild poster',()=>go(5),true,'visitPoster')+action('Market rates',()=>go(6),true,'visitMarket')+action('Coffee & food',()=>go(7),true,'visitFood')+action('Display',()=>go(8),true,'visitDisplay')+'</div>')+'<small>RIVER GATE · DAY '+s.day+'</small><h1>The smithy</h1>'+
+ return (lesson.active?'':'<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff'))+(lesson.active?'':'<div class="two">'+action('Guild poster',()=>go(5),true,'visitPoster')+action('Market rates',()=>go(6),true,'visitMarket')+action('Coffee & food',()=>go(7),true,'visitFood')+action('Display',()=>go(8),true,'visitDisplay')+'</div>'+action('Yard · Straw knight',()=>go(9),true,'visitKnight'))+'<small>RIVER GATE · DAY '+s.day+'</small><h1>The smithy</h1>'+
  (j.locked?'<p>Next patron at '+j.required+' renown</p>':ready(s)?'<p>Commission · '+j.title+'</p><div class="by">'+j.client+' awaits a sword · Smithing 100.</div>':'<p>Earn your place at the anvil before taking a commission.</p><div class="by">'+(s.practice?'✓':'◇')+' Make nails &nbsp; · &nbsp; '+Math.min(5,level(s))+' / 5 Smithing</div>')+
  '<hr><small>NEXT STEP</small>'+guide()+('<hr><small>WALK TO</small><div class="two">'+stations.map((n,i)=>action(n,()=>go(i),true,'visit'+i)).join('')+'</div>')+bag()}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
@@ -203,7 +203,7 @@ function pack(){
 function training(){
  return '<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+
- '<div class="by">Earn a point every 15 levels. Perks unlock automatically.</div>'+
+ '<div class="by">Earn a point every 15 levels. Nails train to 10, horseshoes to 25. Forged designs train 50 levels past their requirement.</div>'+
  perks.map(([v,n,d])=>'<p>'+(level(s)>=v?'✓ ':'')+v+' · '+n+'</p><div class="by">'+d+'</div>').join('')+
  (s.helper?'<p>Mira · Smithing '+Math.floor(s.helperXP/10)+' · '+s.energy+' stamina</p>':'')}
 function render(){
@@ -219,7 +219,7 @@ function render(){
  shop.insertAdjacentHTML('beforeend','<div id="purse"><div class="milestone">'+(level(s)<30?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'+strip+'</div>')
  desk.innerHTML=header+strip+'<div class="scrollDesk"><div class="row deskNav">'+link('Overview',()=>open())+link('Inventory',()=>open(5))+link('Perks',()=>open(6))+(state.signature&&!lesson.active?link('Mark',edit):'')+'</div><hr>'+top+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'<div id="advice"></div>'+
- (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<30?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'
+ (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'
  document.querySelectorAll('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
  teach()
 }

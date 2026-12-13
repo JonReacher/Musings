@@ -122,3 +122,17 @@ assert(sellGoods(user, 0, 1))
 assert(!sellGoods(user, 0, 1))
 assert.deepEqual(user.shop.shift.goods, [0, 8])
 console.log('Renown, labels and tool stock passed')
+
+const apprentice = fresh()
+for (const [i, max] of [[0, 10], [1, 25]]) {
+  for (let day = 0; day < 8; day++) {
+    apprentice.stamina = 100
+    apprentice.stock[2] = 20
+    assert(produce(apprentice, i, 8))
+    assert.equal(apprentice.stamina, i ? 12 : 36)
+  }
+  assert.equal(apprentice.xp, max * 10)
+}
+apprentice.xp = 1060
+assert(produce(apprentice, 0, 1))
+assert.equal(apprentice.xp, 1060)

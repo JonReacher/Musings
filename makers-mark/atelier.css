@@ -105,7 +105,7 @@ body.designing #learn,body.designing #library{display:none}
 .assay div{width:17px;flex:1;border:1px solid #a48a59;position:relative;background:repeating-linear-gradient(0deg,#211a11 0 5%,#776043 5% 5.6%)}
 .assay i,.assay em{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(#f1bd5a,#a94c1b)}
 .assay em{width:33px;height:3px;left:-9px;background:#fff7d4;box-shadow:0 0 9px #ffb854;transition:bottom .45s}
-.quantity{display:grid;grid-template-columns:repeat(3,1fr) 5fr;gap:4px}
+.quantity{display:grid;grid-template-columns:repeat(5,1fr) 6fr;gap:4px}
 #purchase .quantity [data-count]:not(.lit){background:#30271e;color:#c9a86c}
 #purchase .quantity button{padding:8px 2px;font-size:14px}
 .labour{width:145px;display:block;margin:auto}

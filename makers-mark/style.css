@@ -238,3 +238,13 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 #visitor hr{margin:9px auto}
 #visitor p:empty{display:none}
 @media(max-width:800px){#purse .milestone{font-size:13px;padding:3px}}
+.testing :is(#places,#aim,#use,#stick,#tips),.first:has(.testing) :is(#meters,#log){display:none}
+#trial{position:absolute;inset:0;pointer-events:none;text-align:center;color:#ffe9b5}
+#trial div,#trial footer{position:absolute;left:50%;transform:translateX(-50%);background:#150f09eb;border:1px solid #aa843e;padding:8px 14px;width:max-content;max-width:96%}
+#trial div{top:2%;font:600 17px Cinzel}
+#trial output{display:block;font:16px Georgia;margin-top:4px}
+#trial footer{bottom:50px;pointer-events:auto;display:flex;gap:6px;padding:5px}
+#trial button{padding:9px;font-size:clamp(11px,3.45vw,14px);margin:0;width:auto;height:auto;white-space:nowrap}
+#shop.first:has(.testing) #purse{display:block;bottom:0;top:auto}
+#shop:has(.testing) #purse .milestone{display:none}
+@media(max-height:540px){#trial footer{bottom:31px}#trial div{font-size:13px;padding:3px}#trial output{font-size:13px}}

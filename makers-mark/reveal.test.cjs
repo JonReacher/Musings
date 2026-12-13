@@ -43,7 +43,7 @@ const { chromium } = require('playwright'),
     )
     assert.equal(shop.serial, 3)
     assert.equal(shop.stock[8], 20)
-    assert.equal(shop.stamina, 10)
+    assert.equal(shop.stamina, 40)
     assert.deepEqual(errors, [])
     console.log('Reveal passed')
   } finally {

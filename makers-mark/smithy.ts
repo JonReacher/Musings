@@ -22,15 +22,15 @@ export const ready=(s:Shop)=>s.practice>0&&level(s)>=5
 export const skill=(s:Shop)=>s.assistant?Math.floor(s.helperXP/10):level(s)
 export const stamina=(s:Shop)=>s.assistant?s.energy:s.stamina
 export const cost=(s:Shop,n:number)=>skill(s)>=125?n/2:n
-export function spend(s:Shop,n:number,base:number,main=false){
+export function spend(s:Shop,n:number,base:number,main=false,ceiling=Infinity){
  if(s.assistant&&!main){
  if(s.energy<n)return ''
  s.energy-=n;s.helperXP+=base
  return 'Mira +'+base+' XP'}
  if(s.stamina<n)return ''
- const gain=Math.min(limit(s)*10-s.xp,Math.round(base*(1+s.end*.1)))
+ const gain=Math.max(0,Math.min(Math.min(limit(s),ceiling)*10-s.xp,Math.round(base*.5*(1+s.end*.1))))
  s.stamina-=n;s.xp+=gain
- return '+'+gain+' Smithing XP'}
+ return gain?'+'+gain+' Smithing XP':level(s)>=ceiling?'Mastered · No XP':'Raise Endurance for more XP'}
 export function recipes(s:Shop){
  const l=skill(s)
  return [
@@ -45,7 +45,7 @@ export function recipes(s:Shop){
 export function refine(s:Shop,i:number){
  const [[a,n],[b,k],min]=recipes(s)[i]
  if(skill(s)<min||s.stock[a]<n||(i&&!s.stock[1]))return ''
- const result=spend(s,cost(s,10),10+i*2)
+ const result=spend(s,cost(s,10),10+i*2,false,30+min)
  if(!result)return ''
  s.stock[a]-=n;s.stock[b]+=k;if(i)s.stock[1]--;if(i===7)s.stock[3]++
  return result+' · +'+k+' '+materials[b]+(i===7?' · +1 Crude iron':'')}
@@ -56,7 +56,7 @@ export function take(s:Shop,i:number){
 export function smelt(s:Shop,i:number){
  const item=s.items[i]
  if(!item||!s.stock[1])return ''
- let result=spend(s,cost(s,16),14+item.tier*4)
+ let result=spend(s,cost(s,16),14+item.tier*4,false,20+10*item.tier)
  if(!result)return ''
  take(s,i);s.stock[1]--
  const mat=item.id?item.tier+3:Math.max(4,item.tier+2)
@@ -77,10 +77,11 @@ export function design(t:number,p:number[]){
  const tier=Math.max(...p.map(grade)),d=need(t,tier),[b,g,h,a=1]=p.map(v=>grade(v)+(v>5?.5:0))
  return {tier,d,mat:tier+3,stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
 }
+export const forgeEnergy=20
 export function forge(s:Shop,t:number,p:number[],stamp:any,outcome?:number){
  const {tier,d,mat,stats}=design(t,p),l=level(s)
  if(l<d||!ready(s)||!s.stock[1]||s.stock[mat]<2||p.length!==slots[t].length||!p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))||!stamp)return ''
- const result=spend(s,30,28+tier*7,true)
+ const result=spend(s,forgeEnergy,28+tier*7,true,d+50)
  if(!result)return ''
  s.stock[1]--;s.stock[mat]-=2
  const q=outcome??roll(l,d).q,quality=ranks[q],wear=[.88,.43,.14,.03][q]

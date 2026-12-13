@@ -62,7 +62,7 @@ slots.forEach((row,t)=>row.forEach((_,i)=>{
  assert(forge(a,t,plan,seal))
  assert.equal(a.stock[d.mat],8)
  assert.equal(a.stock[1],9)
- assert.equal(a.stamina,70)
+ assert.equal(a.stamina,80)
  assert.deepEqual(take(a,0).parts,plan)
  assert.equal(a.items.length,2)
  count++
@@ -93,3 +93,16 @@ assert.equal(quoteLot(test,9,10,.3),6)
 test.shift.goods[0]=0
 assert.equal(lots(test)[9].length,0)
 console.log('Grade distribution, caps, prices and times passed')
+
+const student=fresh()
+student.stock.fill(100)
+student.practice=1
+student.xp=590
+for(let n=0;n<5;n++) assert(forge(student,3,[1,1,1,1],seal))
+assert.equal(student.stamina,0)
+assert.equal(student.xp,600)
+student.stamina=100
+assert(refine(student,0))
+assert.equal(student.xp,600)
+assert(forge(student,1,[1,1,1],seal))
+assert.equal(student.xp,621)
