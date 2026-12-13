@@ -75,23 +75,65 @@ function ring(x,y,z,r,w,m){add(new T.TorusGeometry(r,w,9,52),m,x,y,z)}
 function oval(x,y,z,w,h,d,m){add(new T.SphereGeometry(1,32,16),m,x,y,z).scale.set(w,h,d)}
 const slices=[[-2.39,1],[-1.55,.97],[3.58,.62],[4.34,.43],[5,0]]
 const cross=[[-.32,0],[-.254,.056],[-.084,.091],[-.062,.068],[.062,.068],[.084,.091],[.254,.056],[.32,0]]
-const bladeSurfaces=[]
-for(let face of [-1,1])for(let j=0;j<7;j++){
-let pts=[]
-for(let i=0;i<4;i++){
-for(let [k,l] of [[0,0],[1,0],[0,1],[0,1],[1,0],[1,1]]){
-let [x,s]=slices[i+k],[y,z]=cross[j+l]
-pts.push(x,y*s,z*face*s)
-}}
-let g=new T.BufferGeometry()
-g.setAttribute('position',new T.Float32BufferAttribute(pts,3));g.computeVertexNormals()
-bladeSurfaces.push(add(g,[edge,steel,edge,channel,edge,steel,edge][j]))}
-edge.onBeforeCompile=shader=>{
- shader.fragmentShader=shader.fragmentShader.replace("vec3 N=", `float ridge=p.x< -1.55?1.-.03*(p.x+2.39)/.84:p.x<3.58?.97-.35*(p.x+1.55)/5.13:p.x<4.34?.62-.19*(p.x-3.58)/.76:.43*(5.-p.x)/.66;
- float notch=max(0.,1.-abs(fract(p.x*1.51+sign(p.y)*.29)-.5)*13.);
- if(.32*ridge-abs(p.y)<age*notch*(.038+.017*sin(12.*p.x)+.008*sin(p.x*620.)))discard;
- vec3 N=`)
+// Each strip shares vertices along its length, keeping the transverse creases crisp.
+function ribbon(rows:number[][]){
+ const geometry=new T.BufferGeometry(),indices=[]
+ for(let i=2;i<rows.length;i+=2)indices.push(i-2,i,i-1,i-1,i,i+1)
+ geometry.setAttribute('position',new T.Float32BufferAttribute(rows.flat(),3))
+ geometry.setIndex(indices)
+ geometry.computeVertexNormals()
+ return geometry
 }
+
+const bladeSurfaces=[]
+for(const face of [-1,1])for(let j=0;j<7;j++){
+ bladeSurfaces.push(add(new T.BufferGeometry(),[edge,steel,edge,channel,edge,steel,edge][j]))
+}
+let lastProfile=0
+function profile(id:number,short=false){
+ const key=short?-id:id
+ if(key===lastProfile)return
+ const broad=[1,.72,1.16,1.32,.93,1,.87,1.13,1.25,1.07][id-1]
+ const curve=[0,0,0,0,-.23,.5,1.19,-.54,.89,1.57][id-1]
+ const flare=[0,-.08,.25,-.4,.73,.06,.4,.02,-.18,.6][id-1]
+ // Retain the original four straight designs, including their faceted tips.
+ const samples=curve ? Array.from({length:97},(_,i)=>{
+   const t=i/96
+   return [-2.39+7.39*t,(1-.34*t-.18*t*t-.48*t**10)]
+ }) : short ? [slices[0],[-2.02,1-.03*.37/.84],...slices.slice(1)] : slices
+ bladeSurfaces.forEach((o,i)=>{
+   const j=i%7,face=i<7?-1:1,points=[],uv=[]
+   for(const [x,s] of samples){
+     const t=(x+2.39)/7.39
+     const center=curve*(id===8?t*t*(4*t-3):t*t)
+     // Hide the root inside compact guards, meeting the original outline just beyond them.
+     const width=s*(broad+flare*t*t)
+     const scale=short?T.MathUtils.lerp(Math.min(.48,width),width,T.MathUtils.smoothstep(x,-2.39,-2.02)):width
+     for(const [y,z] of [cross[j],cross[j+1]]){
+       points.push([x,center+y*scale,z*face*s])
+       uv.push((.32-Math.abs(y))*scale,0)
+     }
+   }
+   o.geometry.dispose()
+   if(curve)o.geometry=ribbon(points)
+   else {
+     const g=ribbon(points)
+     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+     o.geometry=g.toNonIndexed()
+     o.geometry.computeVertexNormals()
+     g.dispose()
+   }
+   if(curve)o.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ })
+ lastProfile=key
+}
+// Measure cosmetic wear from the actual outline, including flares and bends.
+edge.vertexShader='varying float margin;\n'+edge.vertexShader.replace('n=normalMatrix','margin=uv.x;n=normalMatrix')
+edge.fragmentShader='varying float margin;\n'+edge.fragmentShader.replace('vec3 N=',`
+ float notch=max(0.,1.-abs(fract(p.x*1.51+sign(p.y)*.29)-.5)*13.);
+ if(age>0. && margin<age*notch*(.038+.017*sin(12.*p.x)+.008*sin(p.x*620.)))discard;
+ vec3 N=`)
+profile(1)
 const bladeEnd=sword.children.length
 // Rounded, swept silverwork
 function spun(profile,m,x=0,z=0,face=false){
@@ -148,7 +190,7 @@ const hues=[0x49312b,0x783520,0x245451,0x674624,0x272343,0x98917b,0x343d20,0x171
 const trim=[0xbab9b6,0xb9ac99,0x859497,0xb39564,0xd7c294,0x988b77,0xbb7445,0x505a75,0xce7643,0xffd776]
 const faces=[0xc1c7ce,0x829595,0xa1b2bc,0xd6bf97,0xe6d5aa,0x989fa7,0xb8a388,0x565877,0xce9478,0xdadced]
 const guardBase=originals[guardStart].geometry.attributes.position.array.slice()
-const pointBase=bladeSurfaces.map(o=>o.geometry.attributes.position.array.slice())
+
 export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=0){
 age.value=wearAmount
 const [b,g,h,a=1]=parts,short=type===3,classic=!type||short
@@ -164,17 +206,11 @@ accents.uniforms.tint.value.set(trim[(classic?a:h)-1])
 cloth.uniforms.tint.value.set(hues[h-1])
 if(classic){
  const cut=short?-1.36:0
- bladeSurfaces.forEach((o,i)=>{
- const pos=o.geometry.attributes.position,src=pointBase[i]
- for(let k=0;k<pos.count;k++){
- const x=src[k*3],t=(x+2.39)/7.39
- const broad=[1,.72,1.16,1.32,.93,1,.87,1.13,1.25,1.07][b-1]
- const curve=[0,0,0,0,-.23,.5,1.19,-.54,.89,1.57][b-1]
- const flare=[0,-.08,.25,-.4,.73,.06,.4,.02,-.18,.6][b-1]
- pos.setXYZ(k,x,src[k*3+1]*(broad+flare*t*t)+curve*t*t,src[k*3+2])}
- pos.needsUpdate=true;o.geometry.computeVertexNormals();o.geometry.computeBoundingSphere()
- o.scale.set(short?.81:1,short?1.36:1,1);o.position.x=short?.93:0
- })
+ profile(b,short)
+ for(const o of bladeSurfaces){
+   o.scale.set(short?.81:1,short?1.36:1,1)
+   o.position.x=short?.93:0
+ }
  const sweep=[1,.35,-.6,1.2,.75,0,-1,.55,1.43,-.4][g-1]
  const guard=originals[guardStart],pos=guard.geometry.attributes.position
  for(let k=0;k<pos.count;k++){
@@ -184,16 +220,21 @@ if(classic){
  for(const o of originals.slice(guardStart,sealStart)){
  o.visible=o===guard||g===1
  o.position.x=-cut;o.scale.y=(short?.67:1)*[1,.88,1.1,.85,1.12,.78,.91,1.13,.93,1.03][g-1]}
- for(const o of originals.slice(bladeEnd,guardStart)){
- const long=o===originals[bladeEnd]||o===originals[bladeEnd+1]
- if(long){o.scale.x=short?1.21:1;o.position.x=short?1.9:0}
- else {o.userData.home??=o.position.x;o.position.x=o.userData.home+(short?(o.userData.home< -3?1:1.36):0)}
- }
+ // Map both local axes between the same two end points. The lathe
+ // is rotated, so its longitudinal axis is local Y, not local X.
+ const rear=-4.395+(short?1:0),front=-2.665-cut
+ const stretch=(front-rear)/(-2.395+4.395)
+ const [core,wrap,backBand,frontBand]=originals.slice(bladeEnd,guardStart)
+ core.scale.y=stretch
+ wrap.scale.x=stretch
+ core.position.x=wrap.position.x=rear+4.395*stretch
+ backBand.position.x=rear
+ frontBand.position.x=front
  for(const o of originals.slice(sealStart)){
  o.position.x=short?-3.7:-4.7
  o.scale.y=.94+a*.06;o.material=o===originals[sealStart]?accents:o.material}
  for(let i=1;i<=h%4;i++){
- const x=(short?-2.3:-3.43)+(i-(h%4+1)/2)*.28
+ const x=(front+rear)/2+(i-(h%4+1)/2)*.28
  ring(x,0,0,.2,.018,bright);sword.children.at(-1).rotation.y=1.57;sword.children.at(-1).userData.slot=2}
  if(g>1)for(const side of [-1,1]){
  oval(-2.37+.51*sweep-cut,side*guard.scale.y*1.56,0,.15,.13,.14,accents);sword.children.at(-1).userData.slot=1}
@@ -231,37 +272,77 @@ function buildRelic(type,b,g,h){
  return mesh(new T.IcosahedronGeometry(r,1),m,x,y,slot,z)}
  function relief(path,m,slot,z=0){
  const shape=new T.Shape(path.map(([x,y])=>new T.Vector2(x,y)))
- return mesh(new T.ExtrudeGeometry(shape,{depth:.14,bevelThickness:.07,bevelSize:.062,bevelSegments:3}),m,0,0,slot,z-.07)}
+ return mesh(new T.ExtrudeGeometry(shape,{depth:.024,bevelThickness:.008,bevelSize:.008,bevelSegments:3}),m,0,0,slot,z-.012)}
  const r=(staff?.117:.17)+.012*(g%4)
  band((stem-4.82)/2,r,stem+4.82,leather)
  band(-4.79,r+.055,.27,silver)
  for(let i=0;i<g+1;i++)band(-4.38+i*.29,r+.018,.056,silver)
  for(const x of [-1.76,stem-.18])band(x,r+.065,.21,silver)
+ // Loft paired faces between two outlines, with a separate highlight band.
+ // All bands share exact boundary samples so they stay joined when rotated.
+ function panel(sample,sections,materials,angle=0){
+   const rows=Array.from({length:65},(_,i)=>sample(i/64))
+   for(const face of [-1,1])for(let j=0;j<materials.length;j++){
+     const points=[]
+     for(const [x,y,X,Y,z] of rows){
+       for(const [t,height] of [sections[j],sections[j+1]]){
+         points.push([x+(X-x)*t,y+(Y-y)*t,face*z*height])
+       }
+     }
+     mesh(ribbon(points),materials[j],0,0,0).rotation.x=angle
+   }
+ }
+ function cubic(a,b,c,d,t){
+   const u=1-t
+   return a*u**3+3*b*u*u*t+3*c*u*t*t+d*t**3
+ }
  if(staff){
- const v=.35+(b%5)*.08
- relief([[2,0],[2.69,v],[3.42,v*.81],[4.89,0],[3.42,-v*.81],[2.69,-v]],steel,0)
- relief([[2.2,0],[2.87,v*.28],[4.37,0],[2.87,-v*.28]],silver,0,.126)
- if(b>5)for(const side of [-1,1])relief([[2.26,0],[2.08,side*.91],[2.7,side*.59]],steel,0)
- const len=.86+.13*h
- relief([[1.95,-.1],[1.19,-.1],[1.13,-len],[1.51,-len+.34],[1.94,-len-.06]],cloth,2)
- gem(1.56,-.57,.18,accents,2,.144)
+   const v=.35+(b%5)*.08
+   for(const side of [-1,1]){
+     panel(t=>{
+       const x=2.08+2.81*t
+       const f=Math.sin(Math.PI*t**.72)
+       return [x,0,x,side*v*f,.15*(1-t**2)]
+     },[[0,1],[.15,.73],[.8,.36],[1,0]],[silver,steel,bright])
+     if(b>5)panel(t=>{
+       const x=2.08+.69*t
+       return [x,0,x-.24*(1-t),side*(.94-.71*t**.55),.084*Math.sin(Math.PI*t)]
+     },[[0,0],[.45,1],[.87,.43],[1,0]],[steel,steel,bright])
+   }
+   band(2.13,r+.086,.19,silver,0)
+   const len=.86+.13*h
+   relief([[1.95,-.1],[1.19,-.1],[1.13,-len],[1.51,-len+.34],[1.94,-len-.06]],cloth,2)
+   gem(1.56,-.57,.18,accents,2,.02)
  }else{
- for(let i=0;i<7+h;i++){
- const wrap=band(-1.39+i*.165,r+.035,.149,cloth,2);wrap.rotation.z+=.07}
- for(const x of [-1.52,-1.39+(7+h)*.165])band(x,r+.07,.1,accents,2)
- if(type===1){
- const v=1.1+.14*((b-1)%5)
- for(const side of b>5?[1,-1]:[1]){
- const path=[[3.07,0],[4.13,0],[4.35,v*.62],[4.86,v],[4.3,v+.19],[3.52,v+.28],[2.59,v],[2.19,v-.23],[3.04,v-.48],[3.32,.49]]
- relief(path.map(([x,y])=>[x,y*side]),steel,0)
- relief([[4.58,v],[3.52,v+.15],[2.61,v-.11],[3.55,v-.04]].map(([x,y])=>[x,y*side]),bright,0,.133)}
- band(3.63,.325,1.13,silver,0);gem(3.62,0,.24,accents,0,.29)
- }else{
- gem(3.46,0,.83,steel).scale.x=1.35
- for(let i=0;i<b+4;i++){
- const o=relief([[2.44,.18],[2.72,.95],[3.57,b>5?1.35:.99],[4.16,.92],[4.48,.2]],i%2?steel:silver,0)
- o.rotation.x=i*Math.PI*2/(b+4)}
- gem(4.59,0,.32,accents)}
+   for(let i=0;i<7+h;i++){
+     const wrap=band(-1.39+i*.165,r+.035,.149,cloth,2);wrap.rotation.z+=.07}
+   for(const x of [-1.52,-1.39+(7+h)*.165])band(x,r+.07,.1,accents,2)
+   if(type===1){
+     const v=1.1+.14*((b-1)%5)
+     for(const side of b>5?[1,-1]:[1]){
+       panel(t=>{
+         const u=Math.abs(2*t-1)
+         const span=t<.5?1.54:1.34
+         const reach=t<.5?v-.35:v-.09
+         const x=3.61+Math.sign(t-.5)*cubic(0,.89,.21,span,u)
+         const y=.05+(reach-.05)*u*u*(3-2*u)
+         const X=cubic(2.07,2.81,4.24,4.95,t)
+         const Y=cubic(v-.35,v+.46,v+.48,v-.09,t)
+         return [x,y*side,X,Y*side,.135*Math.sin(Math.PI*t)]
+       },[[0,0],[.08,1],[.78,.44],[.81,.47],[1,0]],[steel,steel,silver,bright])
+     }
+     band(3.61,r+.057,1.12,silver,0)
+     for(const face of [-1,1])gem(3.61,0,.128,accents,0,face*(r+.037)).scale.z=.53
+   }else{
+     gem(3.46,0,.7,steel).scale.x=1.53
+     for(let i=0;i<b+4;i++){
+       panel(t=>{
+         const x=2.38+2.16*t,f=Math.sin(Math.PI*t)
+         return [x,.12,x,.12+(b>5?1.17:.92)*f**.58,.1*f]
+       },[[0,0],[.43,1],[.89,.66],[1,0]],[steel,i%2?steel:silver,bright],i*Math.PI*2/(b+4))
+     }
+     gem(4.59,0,.32,accents)
+   }
  }
 }
 const cache=new Map<string,string>()

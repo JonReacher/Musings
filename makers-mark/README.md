@@ -91,3 +91,13 @@ done
 ```
 
 Run `node assets.test.cjs` to verify the GLB structure, mesh names, texture files and bounds. The extra runtime assets total 1,824,308 bytes and the GLB has 15,300 indexed triangles. The minified bundle grew by roughly 70 KiB, including Three's glTF loader. The captures on two virtual CPUs with Chromium SwiftShader measured 2.35 s/frame at the threshold, 3.80 s/frame near the fire and 3.11 s/frame outside on High. Other browser tests shared the CPU. These measurements document the limits of forced High in software and cannot establish native GPU or mobile frame rates. Leave Automatic enabled on software renderers.
+
+### Gallery geometry review
+
+| Original gallery | Updated gallery |
+| --- | --- |
+| ![Before, including the overlapping wrap and clipped edges](docs/geometry-before.jpg) | ![After, with the same styles and views](docs/geometry-after.jpg) |
+
+[Additional close and oblique views](docs/geometry-detail.jpg) show the short grips, single and twin axe silhouettes, polearm and mace. These are WebGL renders of the game meshes with a fixed camera. The first panel is a straight sword for comparison.
+
+Run `node geometry.cjs /tmp/gallery.jpg` or `node geometry.cjs /tmp/detail.jpg --detail` with Chromium installed after `npm ci`. Each run checks all ten design IDs per family for finite vertices and normals, occupied part slots and grip clearance on swords and daggers. Each ID uses one matching set of accessories. The image sheet shows eight representative views per run.
