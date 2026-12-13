@@ -87,15 +87,19 @@ let state:Career={signature:null,skill:0,silver:0,count:0,archive:[],finish:0,ro
 let stored=true
 try{
  const current=localStorage.getItem(key)
- if(current)state=JSON.parse(current)
+ if(current){
+ state=JSON.parse(current)
+ if(!state.version&&!localStorage.getItem('makers-before-09'))localStorage.setItem('makers-before-09',current)
+}
  else state.archive=JSON.parse(localStorage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
 }catch{stored=false}
 function save(){
+ state.version=12
  if(lesson.active){stored=lesson.save();return}
  try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
 }
 const rank=()=>rankAt(state.skill)
-const job=()=>commission(state.count,state.skill,state.royal)
+const job=()=>commission(state.count,state.skill,state.royal,shopState.shift?.rep??0)
 const label=(d:Signature)=>names[d.m]+(d.initials?' · '+d.initials:'')
 function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts);paint()}
 function modal(html){article.innerHTML=html;D.showModal()}
@@ -123,12 +127,15 @@ function work(){
  if(!current)return home()
  if(!state.signature)return edit()
  const j=job()
+ if(j.locked){
+ panel.innerHTML=status()+'<h1>'+current.name+'</h1><p>Renown '+shopState.shift.rep+' / '+j.required+' · Complete village orders to unlock the next patron.</p><button class="primary" id="keepPiece">Keep in stock</button>'
+ $('keepPiece').onclick=home;connect();show(current);return}
  panel.innerHTML=status()+(lesson.active?'<div class="coach"><small>FIRST SHIFT · 6 / 8</small><p>Drag to rotate and scroll or pinch to zoom. Choose River mist for the 5 silver bonus, then select Deliver.</p></div>':'')+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
  <p>“${j.brief}”</p><div class="by">— ${j.client}</div>
  <div class="label">Finish<span>${finishes[state.finish]}</span></div><div class="row">${gradients.map((g,i)=>`<button title="${finishes[i]}" aria-pressed="${i===state.finish}" class="metal choice ${i===state.finish?'selected':''}" style="background:linear-gradient(130deg,${g})"></button>`).join('')}</div>
  <div class="by bonus">+5 silver for ${finishes[j.finish]}${j.finish===state.finish?' ✓':''}</div>
  <button id="edit">${icon(current.m)}<span>${label(current)}</span><span>Keep in stock ›</span></button>
- <button class="primary" id="deliver">Deliver · ${j.fee+(j.finish===state.finish?5:0)} silver</button>
+ <button class="primary" id="deliver">Deliver · ${j.fee+(lesson.active?0:current.value||0)+(j.finish===state.finish?5:0)} silver</button>
  <button id="trial" class="sub">Guild trial · +1 bonus guild point</button>`
  connect()
  panel.querySelectorAll('.metal').forEach((b,i)=>b.onclick=()=>{state.finish=i;current.f=i;save();tone();work();panel.querySelectorAll('.metal')[i].focus()})
@@ -176,9 +183,10 @@ $('library').onclick=()=>{
 }
 function complete(trial:boolean){
  const old=rank(),j=job()
- if(!current||!shopState.items.includes(current))return
+ if(j.locked||!current||!shopState.items.includes(current))return
  take(shopState,shopState.items.indexOf(current))
- const next=deliver(state,trial)
+ const premium=lesson.active?0:(current.value||0)
+ const next=deliver(state,trial);if(!lesson.active)shopState.shift.rep++;next.silver+=premium;next.archive[0].paid+=premium
  next.archive[0]={...current,...next.archive[0],m:current.m,initials:current.initials}
  Object.assign(state,next);current=null;save();tone(780)
  const d=state.archive[0]
@@ -239,7 +247,7 @@ const studio=atelier(state,save,d=>{
  previewFamily=d.type
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type)
  resize()
-},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset)
+},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,lesson)
 $('free').onclick=()=>{current=null;studio.open()}
 
 const room=workshop(state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,lesson,endLesson,studio)
@@ -266,7 +274,7 @@ function welcome(){
  <button class="sub" id="trialForge">Free Forge · Try every design</button><button class="sub" id="skip">Go to my workshop</button>`)
  $('beginLesson').onclick=()=>changeLesson(true,true)
  $('trialForge').onclick=()=>{D.close();$('free').click()}
- $('skip').onclick=()=>D.close()
+ $('skip').onclick=()=>{lesson.dismiss();D.close()}
 }
 $('learn').onclick=welcome
 $('learn').textContent=lesson.active?'End training':'Training'

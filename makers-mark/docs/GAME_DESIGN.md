@@ -1,5 +1,5 @@
 # The Maker’s Mark
-*Game design guide · v0.8 · The forge gallery*
+*Game design guide · v0.13 · The straw knight*
 
 > Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
 
@@ -155,8 +155,8 @@ Walk by clicking the floor, tapping a station or using WASD and E. The five stat
 
 1. At Refine, spend 10 stamina to make the first batch of charcoal.
 2. At Smelt, recover stock and a type-specific design from the river watch relic. The spare axe can teach an axe design.
-3. At Forge, make a batch of nails for the town. Practice earns 3 silver. One batch and Smithing 5 unlock new designs. A player can also reach the skill requirement through refining.
-4. Choose a persistent signature. Compare designs and check difficulty before committing supplies. The first sword should show a gray surface, broken reflections and chips. These remain on the piece after promotion.
+3. At Forge, open Tools. Make ten nails, then sell that batch for 3 silver during training. One batch and Smithing 5 unlock new designs. A player can also reach the skill requirement through refining.
+4. Choose a persistent signature. Select every component and meet the required skill before committing supplies. Training temporarily lends the player Smithing 100.
 5. Inspect the finished sword and decide whether to keep it, sell it, smelt it or deliver it to a patron. The trial is optional. Delivery consumes the item exactly once and archives its appearance.
 6. Rest at the cot. The next morning restores worker stamina and refreshes free salvage at Trade.
 
@@ -169,22 +169,22 @@ Smithing records practice. Each ten XP earns a level up to a learning limit of 2
 | 10 | More charcoal and access to steel |
 | 25 | Alternate conversion with a crude iron by-product |
 | 40 | Fine steel |
-| 50 | Eligible fine rolls rise from 5% to 15% |
+| 50 | First mace designs |
 | 75 | Extra discovery chance rises from 20% to 40% |
 | 100 | Thamaskene steel |
 | 125 | Half stamina costs for both refining and smelting |
 
-The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iron, steel, fine steel and Thamaskene steel. The counter sells basic inventory and has free daily salvage to prevent dead ends. Mira costs 30 silver to hire. Select her at Refine or Smelt. She spends her own stamina and develops her own skill and perks. The player directs each task individually.
+The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iron, steel, fine steel and Thamaskene steel. The counter sells basic inventory and has free daily salvage to prevent dead ends. Mira costs 30 silver to hire. Assign batches through Production in the journal. See chapter 17 for wages and reservations.
 
 ### Designs and outcomes
 
-The starting catalog includes Plain and Ash designs. Smelting at tier II or above always teaches a missing design of that type until the catalog is exhausted. Higher tiers broaden the random pool. A second discovery can occur. Only weapons enter the smelter. The forge accepts swords, axes, polearms, daggers and maces. Armor and ranged items are outside this build.
+Every slot starts with two designs named for that particular component. Smelting at tier II or above always teaches a missing design of that type until the catalog is exhausted. Higher tiers broaden the random pool. A second discovery can occur. Only weapons enter the smelter. The forge accepts swords, axes, polearms, daggers and maces. Armor and ranged items are outside this build.
 
-The highest selected tier sets difficulty from 10 through 50. The six displayed ratings are fictional game values. Below difficulty, the result is rough. Skill, difficulty and the fine roll determine surface wear and resale value. Parts, signature and wear are saved at creation. Later changes to the smith do not restyle old commissions.
+The highest selected tier sets the design requirement in chapter 18. The six displayed ratings are fictional game values.
 
 ### Current boundaries
 
-All five families have live 3D previews. Only swords have patron commissions and guild trials. Equipping an item records the loadout. There is no combat. Daily salvage stands in for field loot. A day ends at rest, with no calendar deadlines yet. The longer career, regional travel, independent staff queues and multiple properties remain future work.
+All five families have silhouette previews and finished 3D models. Only swords have patron commissions and guild trials. Equipping an item records the loadout. There is no combat. Daily salvage stands in for field loot. A day ends at rest, with no calendar deadlines yet. The longer career, regional travel, independent staff queues and multiple properties remain future work.
 
 ## 12. First-person workshop
 
@@ -216,10 +216,72 @@ Fire crackle carries across the workshop. The low sound fades out within a few p
 
 ## 16. The forge gallery
 
-Open Free Forge from the header to experiment. Every style is available. A practice smith starts at Smithing 65 with 24 of each material. Replenish supplies and stamina at any time. Stock and sale proceeds persist in a separate local save. These designs cannot be transferred into a career.
+Open Free Forge from the header to experiment. Every style is available. A practice smith starts at the selected design’s requirement with 24 of each material. Choose +25 or +50 in the catalog to test a more experienced smith. Replenish supplies and stamina at any time. Stock and sale proceeds persist in a separate local save. These designs cannot be transferred into a career.
 
 In career play, visit the Forge to preview any design. Complete the apprenticeship and sign a mark to start production. Each new tier learned for a part opens a pair of styles. A locked style can be examined before it can be made. The highest tier selected sets the material and difficulty.
 
-Choose a family, then a part. Each part offers ten styles, two per tier. The gallery remembers each family’s selection while you compare designs. Drag to turn the model and use the light slider to compare reflections. The material strip shows the current count and the deduction for the proposed piece. The action bar explains any shortfall.
+Choose a family, then a part. Each part offers ten styles, two per tier. The gallery remembers each family’s selection while you compare designs. After completion, drag to turn the finished model and use the light slider to compare reflections. The material strip shows the current count and the deduction for the proposed piece. The action bar explains any shortfall.
 
 Forging places a numbered piece in Stock. Thumbnails show its saved appearance. Select an item to review its parts, quality, ratings and sale price. Sell removes that piece and credits silver immediately. A career sword can also enter the patron commission screen. Open inventory to review stock away from the forge or sell at Trade.
+
+## 17. The working day · v0.9 preview
+
+Open the journal with J. From Smithing 30, Osric wants 100 nails. Ten batches cost ten ore and 80 stamina. Sell ten Common batches for 30 silver or deliver the complete order for 35 and earn a referral. Five ore will cover the first half of the order. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
+
+### Time and pay
+
+Begin at 07:00. Each active production second advances the shared clock by 15 minutes. Simultaneous work shares that time. Purchases take another 15 minutes. Quiet planning is free when the queue is empty. Midnight settles wages and resolves deadlines. Rest skips to 07:00, runs the queue and restores stamina. Background assignments resume from saved remaining time when the page reopens. Closing the browser during personal work abandons the unfinished action without awarding its output.
+
+Hire Mira at Trade for 30 silver and pay four silver per day. Production reserves ingredients and stamina at assignment. Mira can gather wood, make charcoal, nails and horseshoes. At skill 10 her charcoal yield rises. Unpaid wages block new assignments. A 45 silver bench improvement shortens work by ten percent. The owner always controls the first-person view.
+
+### Visitors
+
+Osric and Edwin buy routine stock. Smithing 30 starts visits. Edwin requires 2 renown, Matthias 5, and Agnes 10 plus positive trust with Matthias. Requests arrive at the day boundary with up to three outstanding. Read the listed serial numbers before delivery. The journal offers the least expensive qualifying pieces first. Each late delivery costs one reputation and one point of trust. Repeat customers pay extra for trust.
+
+### Storage and testing
+
+The recovery key remains makers-career-v2. Version 9 adds shop.shift and clears legacy worker selection while retaining Mira’s experience and stamina. Named snapshots live in makers-slots-09. The bed can save, overwrite, restore or delete them. Storage is local to the browser and origin. Training and Free Forge keep their original keys.
+
+Run the economy.test.ts bundle in Node for reservation, wage, deadline and duplicate delivery checks. With the build served on port 3000, run shift.test.cjs for the mobile journal and bed, delegation.test.cjs for migration and queue recovery, training.test.cjs for the guided shift and fp.test.cjs for the career route.
+
+## 18. The first reveal · v0.10
+
+Read Ye Smith’s Calling on the west wall with E, or follow the route in the journal. A new design starts empty. Each selection adds its own projected geometry to the drawing and advances to the next empty slot. Revisit any slot before committing. A batch uses the same plan for each piece and clears the drawing after completion.
+
+| Family | Skill I–V | Seconds I–V | Common sale I–V, silver |
+| --- | --- | --- | --- |
+| Dagger | 10–70 | 6–12 | 19–68 |
+| Axe | 30–90 | 7–14 | 31–112 |
+| Mace | 50–110 | 8–16 | 47–169 |
+| Polearm | 70–130 | 9–18 | 65–234 |
+| Sword | 100–160 | 10–20 | 85–306 |
+
+Each tier adds 15 required skill and one quarter of the family’s base duration. Raise Endurance under Perks to pass the starting learning cap of 75. The improved bench speeds routine work. Forging keeps the listed time at every skill. A batch of three takes three times the single duration.
+
+The gauge shows required skill. Its line starts level with the fill, wanders each second and settles on the result of the piece’s single roll. At the requirement, nominal quality is Common. A surplus of 25 gives Fine and 50 gives Masterwork. Work below its nominal target, where allowed for routine jobs, starts Rough. The four sale multipliers are 0.65, 1, 1.4 and 2. A roll moves one grade down 10% of the time and up 10%. At a boundary, a blocked move stays at the boundary.
+
+Each completed piece or routine production run rolls independently. Stack grades are kept in receipt order, including Mira’s output. Existing ungraded units enter as Common. Materials keep their grades for stock review, while the smith’s skill sets the odds for each new job. Routine sales consume oldest stock first. Village contracts quote a fixed price. Patron commissions add the piece’s value to the fee in career play.
+
+## 19. Visitors at the smithy · v0.11
+
+Track progress towards the first visitor below the workshop view and in the journal. Reach Smithing 30 to meet Osric. A visitor presents a request when the player is in the workshop and free to respond. Choose to accept, decline or leave the request in the journal. At most one visitor interrupts each day. An accepted order from an older save can still be completed below level 30. Training and Free Forge never trigger career visits. Later goals include new families, perks, better materials and reputation.
+
+The coffee and food counter stands beside the guild poster. Black coffee restores eight stamina for one silver. Bread and cheese restore fifteen for two silver. Buy each once a day. Neither can raise stamina above 100. The second poster lists standing prices in silver by quality for ten nails, four horseshoes and single Tier I pieces. Higher tiers and mixed batches have individual quotes at sale.
+
+The rack holds the five highest valued non-daggers in stock. The table holds the five highest valued daggers. Ties favour the newest serial number. Each display uses a copy of the item's 3D model. Selling, delivering or smelting a piece frees its place immediately. Unworked salvage is excluded. Use the journal’s Display route to see values and open Stock.
+
+The forge header shows current skill alongside silver and stamina. Free Forge labels the simulated skill as practice. Save version 11 retains previous career keys and stores daily servings and visitor history in the shift.
+
+## 20. The tools trade · v0.12
+
+Forge → Tools opens the same catalog from the anvil and the family bar. Select a good and one to ten batches. Each batch yields ten nails or four horseshoes. The action panel quotes ore, stamina, duration and expected silver. Making a batch leaves the entire quantity in stock. An accepted order shows the stock count and deadline. Deliver it in Village orders. Production & staff retains delegation, inventory and sales. Free Forge has its own tool inventory.
+
+Renown uses the existing reputation field. The journal checks each new offer against current renown, including offers that were waiting in an older save. Accepted orders retain their deadlines and payment. Above Smithing 29, the carpenter visits at zero renown. The stablemaster needs 2, the merchant 5 and the steward 10 plus merchant trust. Patron introductions have separate minimums, from 0 for the first commission to 20 for King Edric, who still requires the guild progression. Each completed career patron commission grants one renown in addition to guild points.
+
+Sleep plays a three-second night sky, then applies the remaining hours to 07:00 once. There is no extra clock charge for the animation. Saved designs retain numeric IDs even when labels change.
+
+## 21. The straw knight · v0.13
+
+Visit the straw knight in the yard using the journal or walk up and press E. The trial starts with the equipped piece or the first forged piece in career stock. Next item cycles through that stock without changing equipment. Tap the scene, click Swing or press Space as the gold ring meets the ivory circle. Each swing scores a glancing, solid or perfect strike. Tier and quality set the base score and timing can double it. Leave or Escape returns to walking. The trial awards no XP, silver or renown and costs no stamina or stock.
+
+Personal work grants half the former base XP, rounded after Endurance. Existing levels are preserved. Nails cost 8 stamina per batch and teach up to Smithing 10. Horseshoes cost 11 and teach up to 25. Refining teaches up to 30 levels above the recipe requirement. Salvage teaches up to 20 plus 10 per tier. Each custom piece costs 20 stamina and teaches up to 50 levels above the design requirement. A full stamina bar covers five pieces. Mastered work still produces saleable goods. The separate introduction lends Smithing 5 for signing and 100 for its commission.

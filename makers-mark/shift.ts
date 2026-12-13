@@ -1,0 +1,412 @@
+import { nightSky } from './dawn'
+import { emblem, roll, ranks, gradeBar, record, lots } from './craft'
+import { level, materials } from './smithy'
+export const wage = 4,
+  minutesPerSecond = 15
+export const jobs = [
+  {
+    name: 'Nails',
+    count: 10,
+    ore: 1,
+    energy: 8,
+    mastery: 10,
+    seconds: 3,
+    price: 3,
+    xp: 18,
+  },
+  {
+    name: 'Horseshoes',
+    count: 4,
+    ore: 2,
+    energy: 11,
+    mastery: 25,
+    seconds: 4,
+    price: 7,
+    xp: 22,
+  },
+  {
+    name: 'Charcoal',
+    count: 3,
+    ore: 2,
+    energy: 10,
+    seconds: 2.5,
+    price: 0,
+    xp: 10,
+  },
+  {
+    name: 'Gather hardwood',
+    count: 2,
+    ore: 0,
+    energy: 18,
+    seconds: 6,
+    price: 0,
+    xp: 6,
+  },
+]
+export const payments = [35, 51, 96, 210]
+export const visitors = [
+  [
+    'Osric',
+    'Village carpenter',
+    'The millwright finally laid the sill. Can you keep my lads in nails until the roof goes on?',
+    100,
+    3,
+    2,
+  ],
+  [
+    'Edwin',
+    'Stablemaster',
+    'Six horses still stand barefoot. The south road is all flint.',
+    24,
+    2,
+    3,
+  ],
+  [
+    'Matthias',
+    'Travelling merchant',
+    'Three marked daggers for the river fair. My buyers know good work.',
+    3,
+    2,
+    4,
+  ],
+  [
+    'Agnes',
+    'Household steward',
+    'His lordship wants a ceremonial sword with a Swept guard for the oath taking.',
+    1,
+    4,
+    8,
+  ],
+] as const
+export function init(s) {
+  s.assistant = false
+  lots(s)
+  const x = (s.shift ??= {
+    minute: 420,
+    rep: 0,
+    relations: [0, 0, 0, 0],
+    goods: [0, 0],
+    queue: [],
+    orders: [],
+    message: '',
+    tools: false,
+    debt: 0,
+  })
+  if (!x.visitsStarted && level(s) >= 30) {
+    x.visitsStarted = true
+    if (!offers(s).length) x.orders.push({ id: 0 })
+  }
+  return x
+}
+export const renownNeeded = [0, 2, 5, 10]
+export function eligible(s, id) {
+  return (
+    level(s) >= 30 &&
+    s.shift.rep >= renownNeeded[id] &&
+    (id !== 3 || s.shift.relations[2] > 0)
+  )
+}
+export const offers = (s) =>
+  s.shift.orders.filter((o) => o.due || eligible(s, o.id))
+export function nextVisitor(s) {
+  if (level(s) < 30) return 'First visitors at Smithing 30'
+  const id = renownNeeded.findIndex((n, i) => i > 0 && !eligible(s, i))
+  if (id < 0) return 'All visitor ranks unlocked'
+  return (
+    visitors[id][1] +
+    ' · ' +
+    renownNeeded[id] +
+    ' renown' +
+    (id === 3 && s.shift.relations[2] <= 0 ? ' and merchant trust' : '')
+  )
+}
+export const snacks = [
+  { name: 'Black coffee', gain: 8, price: 1 },
+  { name: 'Bread & cheese', gain: 15, price: 2 },
+]
+export function refreshment(state, i) {
+  const s = state.shop,
+    x = init(s),
+    food = snacks[i]
+  if (
+    !food ||
+    s.stamina >= 100 ||
+    state.silver < food.price ||
+    x.meals?.[i] === s.day
+  )
+    return ''
+  const gain = Math.min(food.gain, 100 - s.stamina)
+  state.silver -= food.price
+  s.stamina += gain
+  ;(x.meals ??= [])[i] = s.day
+  return food.name + ' · +' + gain + ' stamina'
+}
+export function goal(s) {
+  const l = level(s)
+  const next = [
+    [5, 'Choose your mark'],
+    [10, 'First dagger'],
+    [30, 'Visiting customers and axes'],
+    [40, 'Fine steel'],
+    [50, 'First mace'],
+    [70, 'First polearm'],
+    [75, 'More discoveries'],
+    [100, 'First sword'],
+    [125, 'Lower refining costs'],
+    [160, 'Tier V swords'],
+    [210, 'Masterwork Tier V swords'],
+  ].find(([n]) => l < n)
+  if (l >= 25 + s.end * 25) return 'Raise Endurance in Perks to keep learning'
+  return next
+    ? next[1] + ' at Smithing ' + next[0]
+    : 'Next goal · Earn ' + (s.shift.rep + 1) + ' renown'
+}
+export function clock(s) {
+  const m = Math.floor(init(s).minute),
+    h = Math.floor(m / 60)
+  return (
+    [h, m % 60].map((x) => String(x).padStart(2, '0')).join(':') +
+    ' · ' +
+    (h < 6
+      ? 'Night'
+      : h < 12
+        ? 'Morning'
+        : h < 17
+          ? 'Afternoon'
+          : h < 21
+            ? 'Evening'
+            : 'Night')
+  )
+}
+export function rest(state) {
+  const s = state.shop,
+    x = init(s)
+  const minutes = x.minute < 420 ? 420 - x.minute : 1860 - x.minute
+  advance(state, minutes / minutesPerSecond)
+  x.minute = 420
+  s.energy = s.stamina = 100
+}
+export function duration(s, n, helper = false) {
+  return (
+    Math.round(
+      n *
+        10 *
+        (s.shift?.tools ? 0.9 : 1) *
+        (1 - Math.min(0.2, (helper ? s.helperXP / 10 : level(s)) * 0.002)),
+    ) / 10
+  )
+}
+export function advance(state, seconds) {
+  const s = state.shop,
+    x = init(s)
+  x.minute += seconds * minutesPerSecond
+  while (x.minute >= 1440) {
+    x.minute -= 1440
+    s.day++
+    if (s.helper) {
+      x.debt += wage
+      const paid = Math.min(x.debt, state.silver)
+      state.silver -= paid
+      x.debt -= paid
+      x.message = 'Mira received ' + paid + ' silver. Balance due ' + x.debt
+    }
+    const expired = new Set()
+    x.orders = x.orders.filter((o) => {
+      if (o.due && o.due <= s.day) {
+        expired.add(o.id)
+        x.rep = Math.max(0, x.rep - 1)
+        x.relations[o.id]--
+        x.message = visitors[o.id][0] + ' left disappointed. −1 renown'
+        return false
+      }
+      return true
+    })
+    const id = [3, 2, 1, 0].find(
+      (i) =>
+        !expired.has(i) && !x.orders.some((o) => o.id === i) && eligible(s, i),
+    )
+    if (level(s) >= 30 && id != null && offers(s).length < 3)
+      x.orders.push({ id })
+  }
+  while (seconds > 0 && x.queue.length) {
+    const q = x.queue[0],
+      dt = Math.min(q.left, seconds)
+    seconds -= dt
+    q.left -= dt
+    if (q.left > 0) break
+    const j = jobs[q.id]
+    if (q.id === 3) s.stock[0] += q.output
+    else if (q.id === 2) s.stock[1] += q.output
+    else x.goods[q.id] += q.output
+    const quality = roll(Math.floor(s.helperXP / 10), [0, 5, 0, 0][q.id]).q
+    record(s, [9, 10, 1, 0][q.id], q.output, quality)
+    s.helperXP += j.xp
+    x.queue.shift()
+    x.message =
+      'Mira finished ' +
+      ranks[quality] +
+      ' · ' +
+      q.output +
+      ' ' +
+      j.name +
+      ' · +' +
+      j.xp +
+      ' XP'
+  }
+}
+export function delegate(s, id, n) {
+  const x = init(s),
+    j = jobs[id],
+    a = id === 2 ? 0 : 2
+  if (
+    !j ||
+    !s.helper ||
+    x.debt ||
+    !Number.isInteger(n) ||
+    n < 1 ||
+    n > 10 ||
+    s.energy < n * j.energy ||
+    s.stock[a] < n * j.ore
+  )
+    return false
+  s.energy -= n * j.energy
+  s.stock[a] -= n * j.ore
+  for (let i = 0; i < n; i++)
+    x.queue.push({
+      id,
+      left: duration(s, j.seconds, true),
+      output: id === 2 && s.helperXP >= 100 ? 4 : j.count,
+    })
+  return true
+}
+export function matching(s, id) {
+  return s.items
+    .filter(
+      (a) =>
+        a.id &&
+        a.quality &&
+        a.quality !== 'Rough' &&
+        (id === 2 ? a.type === 3 : a.type === 0 && a.parts?.[1] === 2),
+    )
+    .sort((a, b) => a.value - b.value)
+}
+export function deliver(state, o) {
+  const s = state.shop,
+    x = init(s),
+    i = o.id,
+    [name, , , n, , rep] = visitors[i]
+  if (!x.orders.includes(o) || !(o.due > s.day)) return ''
+  if (i < 2) {
+    if (x.goods[i] < n) return ''
+    x.goods[i] -= n
+  } else {
+    const pieces = matching(s, i).slice(0, n)
+    if (pieces.length < n) return ''
+    s.items = s.items.filter((a) => !pieces.includes(a))
+    if (pieces.some((a) => a.id === s.equipped)) s.equipped = null
+  }
+  state.silver += o.pay
+  x.rep += rep
+  x.relations[i]++
+  x.orders.splice(x.orders.indexOf(o), 1)
+  return name + ' paid ' + o.pay + ' silver · +' + rep + ' renown'
+}
+export let busy: any = null
+export function work(s, label, seconds, tone, finish, results: any[] = []) {
+  if (busy) return
+  const sleep = label === 'Until morning'
+  busy = s
+  const d = document.createElement('dialog')
+  d.id = 'working'
+  d.oncancel = (e) => e.preventDefault()
+  d.innerHTML =
+    '<small>RIVER GATE · AT WORK</small><h2></h2><progress max="1"></progress><p></p>'
+  if (sleep) d.querySelector('small').textContent = 'RIVER GATE · REST'
+  d.querySelector('h2').textContent = label
+  d.querySelector('h2').insertAdjacentHTML(
+    'afterend',
+    (sleep ? nightSky : emblem(label)) + '<div id="temper"></div>',
+  )
+  let tick = -1
+  const line = document.querySelector<HTMLElement>('#drawing .assay em')
+  if (results.length && !line)
+    d.insertAdjacentHTML('beforeend', gradeBar(results[0].target))
+  const marker = line || d.querySelector<HTMLElement>('em')
+  document.body.append(d)
+  d.showModal()
+  const start = performance.now()
+  d.querySelector('p').textContent = seconds.toFixed(1) + ' seconds remaining'
+  d.querySelector('progress').value = 0
+  let beat = -1
+  const timer = setInterval(() => {
+    const elapsed = (performance.now() - start) / 1000
+    if (results.length) {
+      const span = seconds / results.length,
+        index = Math.min(results.length - 1, Math.floor(elapsed / span))
+      const r = results[index],
+        local = elapsed - index * span
+      const next = index * 100 + Math.floor(local)
+      if (next !== tick) {
+        tick = next
+        const final = local >= span - 1
+        const drift = final
+          ? (r.q - r.normal) * 12
+          : local < 1
+            ? 0
+            : Math.round((Math.random() - 0.5) * 10)
+        marker.style.bottom =
+          Math.max(1, Math.min(99, (r.target + drift) / 1.8)) + '%'
+        d.querySelector('#temper').textContent =
+          index +
+          1 +
+          ' / ' +
+          results.length +
+          ' · ' +
+          (final ? ranks[r.q] : 'Nominal ' + ranks[r.normal])
+      }
+    }
+    if (!sleep && Math.floor(elapsed * 1.6) !== beat) {
+      beat = Math.floor(elapsed * 1.6)
+      tone(
+        /Refining|Salvage/i.test(label)
+          ? 85 + Math.random() * 45
+          : beat % 2
+            ? 460
+            : 290,
+      )
+    }
+    d.querySelector('progress').value = elapsed / seconds
+    d.querySelector('p').textContent =
+      Math.max(0, seconds - elapsed).toFixed(1) + ' seconds remaining'
+    if (elapsed < seconds) return
+    clearInterval(timer)
+    d.close()
+    d.remove()
+    busy = null
+    const before = [...s.stock],
+      xp = s.xp,
+      serial = s.serial
+    finish()
+    if (sleep) {
+      tone(530)
+      return
+    }
+    const delta = s.stock
+      .map((v, i) =>
+        v === before[i]
+          ? ''
+          : (v > before[i] ? '+' : '') + (v - before[i]) + ' ' + materials[i],
+      )
+      .filter(Boolean)
+    const toast = document.createElement('div')
+    toast.className = 'receipt'
+    toast.textContent = [
+      s.serial !== serial ? s.items[0].name : label,
+      ...delta,
+      '+' + (s.xp - xp) + ' XP',
+    ].join(' · ')
+    document.body.append(toast)
+    setTimeout(() => toast.remove(), 3200)
+    tone(730)
+  }, 80)
+}

@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import { fresh } from './smithy'
+import {
+  offers,
+  refreshment,
+  init,
+  advance,
+  delegate,
+  deliver,
+  rest,
+} from './shift'
+const state = {
+  shop: { ...fresh(), helper: true, assistant: true },
+  silver: 10,
+}
+const s = state.shop,
+  x = init(s)
+assert.equal(offers(s).length, 0)
+s.xp = 300
+init(s)
+assert.equal(offers(s)[0].id, 0)
+assert.equal(s.assistant, false)
+assert(delegate(s, 2, 4))
+assert.equal(s.stock[0], 0)
+assert(!delegate(s, 2, 1))
+advance(state, 3)
+assert.equal(s.stock[1], 3)
+const resumed = JSON.parse(JSON.stringify(state))
+advance(resumed, 7)
+assert.equal(resumed.shop.stock[1], 12)
+assert.equal(resumed.shop.helperXP, 40)
+assert.equal(resumed.shop.shift.queue.length, 0)
+assert(delegate(s, 0, 5))
+advance(state, 68)
+assert.equal(s.day, 2)
+assert.equal(state.silver, 6)
+assert.equal(x.goods[0], 50)
+const order = x.orders[0]
+order.due = 4
+order.pay = 35
+assert(!deliver(state, order))
+x.goods[0] += 50
+assert(deliver(state, order))
+assert(!deliver(state, order))
+assert.equal(state.silver, 41)
+assert.equal(x.goods[0], 0)
+assert.equal(x.orders.length, 0)
+advance(state, 96)
+assert.equal(x.orders[0].id, 1)
+x.orders[0].due = 4
+advance(state, 96)
+assert.equal(s.day, 4)
+assert.equal(x.rep, 1)
+assert.equal(x.relations[1], -1)
+assert.equal(state.silver, 33)
+console.log('Reservations, resume, daily wages, deadlines and delivery passed')
+
+rest(state)
+assert.equal(s.day, 4)
+assert.equal(x.minute, 420)
+rest(state)
+assert.equal(s.day, 5)
+assert.equal(state.silver, 29)
+
+const cafe = { silver: 4, shop: fresh() }
+assert(!refreshment(cafe, 0))
+cafe.shop.stamina = 90
+assert(refreshment(cafe, 0))
+assert(!refreshment(cafe, 0))
+assert(refreshment(cafe, 1))
+assert.equal(cafe.silver, 1)
+assert.equal(cafe.shop.stamina, 100)
+rest(cafe)
+cafe.shop.stamina = 50
+assert(refreshment(cafe, 0))
+assert(!refreshment(cafe, 1))
+assert.equal(cafe.silver, 0)
+assert.equal(cafe.shop.stamina, 58)
+const novice = { shop: fresh(), silver: 0 }
+const early = init(novice.shop)
+rest(novice)
+assert.equal(early.orders.length, 0)
+early.orders.push({ id: 0, due: 5 }, { id: 1 })
+assert.equal(offers(novice.shop).length, 1)
+novice.shop.xp = 300
+init(novice.shop)
+assert.equal(offers(novice.shop).length, 1)
+early.rep = 2
+assert.equal(offers(novice.shop).length, 2)
+console.log('Refreshments, visitor gate and legacy orders passed')
+import { eligible } from './shift'
+import { commission } from './career'
+import { partName } from './partNames'
+import { slots } from './smithy'
+import { produce, sellGoods } from './toolGoods'
+for (const [id, threshold] of [0, 2, 5, 10].entries()) {
+  early.rep = threshold
+  assert.equal(eligible(novice.shop, id), id !== 3)
+  if (id === 3) {
+    early.relations[2] = 1
+    assert(eligible(novice.shop, id))
+  }
+  early.rep = threshold - 1
+  assert(!eligible(novice.shop, id))
+}
+assert(commission(8, 15, false, 19).locked)
+assert.equal(commission(8, 15, false, 20).client, 'King Edric')
+for (const [i, row] of slots.entries())
+  row.forEach((_, j) => {
+    const labels = Array.from({ length: 10 }, (_, k) => partName(i, j, k + 1))
+    assert.equal(new Set(labels).size, 10)
+    assert(labels.every(Boolean))
+  })
+assert.equal(partName(3, 0, 6), 'Curved')
+const user = { shop: fresh(), silver: 0 }
+assert(produce(user.shop, 1, 2))
+assert(!produce(user.shop, 1, 1))
+assert(produce(user.shop, 0, 1))
+assert.deepEqual(user.shop.shift.goods, [10, 8])
+assert.equal(user.silver, 0)
+assert(sellGoods(user, 0, 1))
+assert(!sellGoods(user, 0, 1))
+assert.deepEqual(user.shop.shift.goods, [0, 8])
+console.log('Renown, labels and tool stock passed')
+
+const apprentice = fresh()
+for (const [i, max] of [[0, 10], [1, 25]]) {
+  for (let day = 0; day < 8; day++) {
+    apprentice.stamina = 100
+    apprentice.stock[2] = 20
+    assert(produce(apprentice, i, 8))
+    assert.equal(apprentice.stamina, i ? 12 : 36)
+  }
+  assert.equal(apprentice.xp, max * 10)
+}
+apprentice.xp = 1060
+assert(produce(apprentice, 0, 1))
+assert.equal(apprentice.xp, 1060)

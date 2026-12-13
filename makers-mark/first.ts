@@ -1,21 +1,25 @@
+import {strawKnight,knightMark} from './trial'
+import {furnishings,showcase} from './exhibits'
 import {ambience} from './ambience'
 import * as T from 'three'
 import {interior} from './interior'
-import {stations} from './training'
+import {stations as original} from './training'
+import {hang} from './broadside'
+const stations=[...original,'Guild poster','Market rates','Coffee & food','Display','Straw knight']
 
 const marks=[
  [-3.23,1.45,-3.52,-3.22,-2.13],
  [0,1.85,-3.1,0,-1.62],
  [3.28,1.55,-3.62,3.28,-2.18],
  [-1.74,1.32,.46,-1.72,1.85],
- [4.33,1.04,1.2,2.68,1.19]
+ [4.33,1.04,1.2,2.68,1.19],[-5.03,1.77,1.85,-3.42,1.85],[-5.02,1.95,-1.98,-3.16,-1.88],[-4.55,1.12,.53,-3.23,.55],[3.77,1.13,2.86,1.02,2.12],knightMark
 ]
-const blocks=[
+const blocks=[[-4.33,-3.07,6,7],
  [3.08,5.8,5.78,8.17],[2.96,4.93,8.1,9.32],
  [-5.2,-1.88,-4.5,-3.09],[-5.2,-3.82,-3.45,-1.18],
  [-1.58,1.58,-4.5,-2.7],[1.9,4.6,-4.5,-3.1],
  [-2.64,-1.12,.02,.9],[-1.86,-1.21,-.85,-.33],[3.53,5.2,-.15,2.42],
- [-5,-2.48,3.07,4.5],[2.97,5,3.15,4.5]]
+ [-5,-2.48,3.07,4.5],[2.54,5,2.41,3.4],[-5,-4.16,-.09,1.17]]
 export function free(x,z){
  const indoors=Math.abs(x)<4.56&&z> -3.78&&z<3.95
  const opening=Math.abs(x)<1.2&&z>=3.9&&z<4.85
@@ -37,14 +41,14 @@ export function route(x,z,tx,tz){
  }
  return []
 }
-export function firstPerson(root,arrive,active,opened,close,enabled){
+export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player,tone){
  root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Drag to look &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas'),use=$('use'),stick=$('stick')
  const pins=stations.map((name,i)=>{
  const el=document.createElement('button');el.className='pin';el.id='walk'+i;el.textContent=name
  el.onclick=()=>go(i);$('places').append(el);return el})
- let scene,camera,renderer,animate
+ let scene,camera,renderer,animate,steam,display,trial
  const gl=document.getElementById('scene').getContext('webgl2')
  const ext=gl?.getExtension('WEBGL_debug_renderer_info')
  const software=ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
@@ -67,7 +71,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  scene=new T.Scene();scene.background=new T.Color(0x241911);scene.fog=new T.FogExp2(0x30211c,.037)
  camera=new T.PerspectiveCamera(64,1,.038,78)
  renderer=new T.WebGLRenderer({canvas,antialias:!software,powerPreference:'high-performance'})
- animate=interior(scene,software)
+ animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,tone)
  new ResizeObserver(resize).observe(canvas)
  resize()}
  function clear(){keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
@@ -80,7 +84,11 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  function enter(i){
  clear()
  if(document.pointerLockElement===canvas)document.exitPointerLock()
- arrive(i)}
+ if(i===9){
+ if(!player())return
+ pos.set(knightMark[3],1.59,knightMark[4]);yaw=0;pitch=-.115;dirty=true
+ trial.enter();return}
+ arrive(i>=5?i+4:i)}
  function turn(dx,dy){
  if(!running||opened())return
  path=[];destination=-1;yaw-=dx*.0036;pitch=clamp(pitch-dy*.0036,-1.24,1.27);dirty=true}
@@ -97,9 +105,10 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  point.set(x,y,z).project(camera)
  const near=d<2.18
  const score=Math.abs(point.x)+d*.13
+ if(i===9&&!player()){pins[i].hidden=true;continue}
  if(near&&point.z<1&&Math.abs(point.x)<1.18&&score<best){nearest=i;best=score}
  const b=pins[i]
- b.hidden=(pos.z>5&&i!==0&&i!==1)||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||destination>=0
+ b.hidden=(pos.z>5&&i!==0&&i!==1&&i!==9)||(i===9&&(pos.z<4.6||!player()))||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||destination>=0
  if(!b.hidden){
  b.style.left=clamp((point.x+1)*w/2,48,w-48)+'px'
  b.style.top=clamp((1-point.y)*h/2,70,h-96)+'px'}}
@@ -123,7 +132,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  let x=held('d')-held('a')+joyX,z=held('s')-held('w')+joyZ
  const oldX=pos.x,oldZ=pos.z
  let moving=false,finish=-1
- if(software&&!dirty&&!path.length&&!keys.size&&!joyX&&!joyZ&&ms-lastRender<(opened()?800:160))return
+ if(software&&!trial.active&&!dirty&&!path.length&&!keys.size&&!joyX&&!joyZ&&ms-lastRender<(opened()?800:160))return
  lastRender=ms
  if(!opened()){
  const dx=held('arrowright')-held('arrowleft'),dy=held('arrowdown')-held('arrowup')
@@ -138,7 +147,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  const offset=Math.atan2(pos.x-a,pos.z-c)-yaw
  yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*7)
  pitch+=(-.21-pitch)*Math.min(1,dt*6);moving=true
- if(!path.length){finish=destination;yaw=Math.atan2(pos.x-a,pos.z-c);pitch=-.26}
+ if(!path.length){finish=destination;yaw=Math.atan2(pos.x-a,pos.z-c);pitch=[5,6].includes(finish) ? .1 : finish===7 ? -.4 : finish===8 ? -.04 : -.26}
  }else if(x||z){
  const speed=dt*(keys.has('shift')?3.8:2.35)/Math.max(1,Math.hypot(x,z))
  const nx=pos.x+(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,nz=pos.z+(z*Math.cos(yaw)-x*Math.sin(yaw))*speed
@@ -151,10 +160,14 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
  if(moving||dirty||finish>=0){hud();dirty=false}
  if(finish>=0){enter(finish);dirty=true}
- audio.update(Math.hypot(pos.x,pos.z+3.2),travelled);animate(ms*.001);renderer.render(scene,camera)}
+ audio.update(Math.hypot(pos.x,pos.z+3.2),travelled);animate(ms*.001);steam(ms*.001);trial.update(ms);renderer.render(scene,camera)}
  document.addEventListener('keydown',e=>{
- if(!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
+ if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
+ if(trial.active){
+ if(k==='escape')trial.leave()
+ if(k===' '){e.preventDefault();if(!e.repeat)trial.swing()}
+ return}
  if(k==='h'&&!e.repeat&&!opened()){root.classList.toggle('quiet');return}
  if(k==='j'&&!opened()&&!e.repeat){enter(-1);return}
  if(k==='escape'){clear();close();return}
@@ -165,13 +178,14 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
  window.addEventListener('blur',clear)
  canvas.onpointerdown=e=>{
+ if(trial.active){trial.swing();return}
  if(opened()){close();return}
  canvas.focus();canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}}
  canvas.onpointermove=e=>{
  if(drag?.id!==e.pointerId||document.pointerLockElement===canvas)return
  turn(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}
  canvas.onlostpointercapture=()=>drag=null
- canvas.ondblclick=()=>{if(!opened())canvas.requestPointerLock?.()?.catch?.(()=>{})}
+ canvas.ondblclick=()=>{if(!trial.active&&!opened())canvas.requestPointerLock?.()?.catch?.(()=>{})}
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)turn(e.movementX,e.movementY)})
  stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);path=[];destination=-1;stick.onpointermove(e)}
  stick.onpointermove=e=>{
@@ -180,9 +194,9 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  const d=Math.max(28,Math.hypot(dx,dz))
  joyX=dx/d;joyZ=dz/d;stick.firstElementChild.style.transform='translate('+joyX*27+'px,'+joyZ*27+'px)'}
  stick.onlostpointercapture=()=>{joyX=joyZ=0;stick.firstElementChild.style.transform=''}
- return {go,set(on){
+ return {go,exhibit(items){display?.(items)},set(on){trial?.leave()
  clear();audio.volume();cancelAnimationFrame(raf);running=on
  if(on){if(!renderer)init();resize();dirty=true;previous=performance.now();raf=requestAnimationFrame(tick)}
  else if(document.pointerLockElement===canvas)document.exitPointerLock()
- },pause(){if(document.pointerLockElement===canvas)document.exitPointerLock();clear();dirty=true}}
+ },pause(){trial?.leave();if(document.pointerLockElement===canvas)document.exitPointerLock();clear();dirty=true}}
 }

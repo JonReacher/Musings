@@ -211,3 +211,40 @@ dialog #close{background:#1a1814}
  main{min-height:0;grid-template-rows:minmax(0,1fr)}
  #panel{max-height:calc(100dvh - 106px);overflow:auto;scrollbar-width:thin;scrollbar-color:#916f42 transparent}
 }
+#working{overflow:hidden;width:min(370px,88vw);text-align:center;background:radial-gradient(ellipse at bottom,#6a301d,#161817 76%);pointer-events:auto}
+#working::backdrop{background:#11090042;backdrop-filter:none}
+#working progress{width:100%;height:9px;accent-color:#f4a04c}
+#working:before,#working:after{content:"";position:absolute;bottom:-10px;left:10%;width:3px;height:6px;background:#ffb757;box-shadow:26px 20px #fa5,100px 38px #fb4,244px 27px #fc7,205px 6px #fd7;animation:coal 1.4s infinite;pointer-events:none}
+#working:after{left:20%;animation-delay:-.7s}
+@keyframes coal{to{transform:translate(30px,-170px);opacity:0}}
+.receipt{position:fixed;z-index:999;left:50%;transform:translateX(-50%);top:12%;background:#191914f5;color:#f8dca4;border:1px solid #a8824e;padding:10px 16px;width:max-content;max-width:88vw;pointer-events:none;text-align:center}
+#world{transition:filter 2s}
+body:has(#working) #world{animation:glow .65s infinite alternate}
+@keyframes glow{to{filter:brightness(1.23) sepia(.24)}}
+#deskTime{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
+@media(max-width:390px){#shop #funds{font-size:14px;flex-wrap:wrap}#shop #funds button{padding:5px;font-size:11px}#deskTime{font-size:12px}}
+.resources{display:grid;grid-template-columns:repeat(9,1fr);flex:none;background:#1d1812e8;border-bottom:1px solid #73593a;padding:5px 0}
+.resources span{display:grid;justify-items:center;color:#ebcd94;font:15px Georgia,serif}
+.resources svg{width:29px;max-width:95%;height:18px}
+#purse{position:absolute;left:50%;bottom:65px;width:min(390px,90%);transform:translateX(-50%);pointer-events:none}
+.reading #purse,.quiet #purse,#shop:has(#lesson:not([hidden])) #purse{display:none}
+@media(max-width:800px){#purse{bottom:auto;top:56px;width:min(330px,92%)}}
+@media(max-height:540px){.resources span{display:flex;justify-content:center;font-size:12px}.resources svg{width:17px}}
+.milestone{padding:7px 10px;background:#24190fe6;color:#e8cb90;text-align:center;font-size:16px;border-top:1px solid #78572f}
+#visitor{max-width:415px;background:radial-gradient(ellipse at top,#3a2c1e,#181512 72%);border:1px solid #ac8754}
+#visitor p{font-size:19px}
+#visitor svg{width:82px;height:88px}
+#visitor .sub{display:block;width:100%;margin-top:5px}
+#visitor hr{margin:9px auto}
+#visitor p:empty{display:none}
+@media(max-width:800px){#purse .milestone{font-size:13px;padding:3px}}
+.testing :is(#places,#aim,#use,#stick,#tips),.first:has(.testing) :is(#meters,#log){display:none}
+#trial{position:absolute;inset:0;pointer-events:none;text-align:center;color:#ffe9b5}
+#trial div,#trial footer{position:absolute;left:50%;transform:translateX(-50%);background:#150f09eb;border:1px solid #aa843e;padding:8px 14px;width:max-content;max-width:96%}
+#trial div{top:2%;font:600 17px Cinzel}
+#trial output{display:block;font:16px Georgia;margin-top:4px}
+#trial footer{bottom:50px;pointer-events:auto;display:flex;gap:6px;padding:5px}
+#trial button{padding:9px;font-size:clamp(11px,3.45vw,14px);margin:0;width:auto;height:auto;white-space:nowrap}
+#shop.first:has(.testing) #purse{display:block;bottom:0;top:auto}
+#shop:has(.testing) #purse .milestone{display:none}
+@media(max-height:540px){#trial footer{bottom:31px}#trial div{font-size:13px;padding:3px}#trial output{font-size:13px}}

@@ -98,3 +98,61 @@ body.designing #learn,body.designing #library{display:none}
  #atelier{grid-template-rows:50px 64px 270px auto auto}
  #catalog button{scroll-margin-top:55px}
 }
+#drawing{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,#352b1e,#100f0c 80%);pointer-events:none}
+#drawing img{position:absolute;inset:10% 4% 2% 10%;width:86%;height:88%;object-fit:contain;filter:drop-shadow(0 5px 10px #000a)}
+.assay{position:absolute;left:10px;top:14%;height:76%;display:flex;flex-direction:column;align-items:center;gap:6px;color:#edd398;font-size:15px}
+.assay small{font-size:9px;letter-spacing:1px}
+.assay div{width:17px;flex:1;border:1px solid #a48a59;position:relative;background:repeating-linear-gradient(0deg,#211a11 0 5%,#776043 5% 5.6%)}
+.assay i,.assay em{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(#f1bd5a,#a94c1b)}
+.assay em{width:33px;height:3px;left:-9px;background:#fff7d4;box-shadow:0 0 9px #ffb854;transition:bottom .45s}
+.quantity{display:grid;grid-template-columns:repeat(5,1fr) 6fr;gap:4px}
+#purchase .quantity [data-count]:not(.lit){background:#30271e;color:#c9a86c}
+#purchase .quantity button{padding:8px 2px;font-size:14px}
+.labour{width:145px;display:block;margin:auto}
+.mallet{transform-origin:148px 42px;animation:strike .65s infinite}
+.flash{animation:flash .65s infinite}
+.flame{transform-origin:80px 85px;animation:flicker .42s ease-in-out infinite alternate}
+.flame+.flame{animation-delay:-.23s}
+@keyframes strike{0%,100%,83%{transform:rotate(0)}60%{transform:rotate(32deg)}}
+@keyframes flash{0%,70%,100%{opacity:0}84%{opacity:1}}
+@keyframes flicker{to{transform:scale(.88,.74) skewX(6deg)}}
+#working{max-height:94dvh;overflow:hidden;overflow:clip;padding:clamp(12px,4dvh,30px) 18px;font-variant-numeric:tabular-nums}
+#working .labour{height:min(94px,25dvh);overflow:hidden}
+#working #temper{height:22px;line-height:22px}
+#working h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#working progress{display:block;margin:6px 0}
+#forgeSkill{font-weight:400;color:#f1d299;white-space:nowrap}
+@media(max-width:1120px){#aTop small{display:none}}
+@media(max-width:600px){#aTop>div:first-child{display:grid;grid-template-columns:auto auto;gap:0 10px;align-content:center;font-size:14px;line-height:19px}#forgeSkill{grid-column:1/-1}#aTop>div{gap:3px}}
+@media(max-height:360px){#working h2,#working p{margin:1px}#working .labour{height:18dvh}}
+#working h2{margin:8px 0;font-size:22px}
+#working p{margin:6px}
+#temper{color:#ffc776;font-size:16px}
+#working::backdrop{background:#08050155}
+@media(max-width:800px){#working:has(#temper:not(:empty)){margin:auto auto 5dvh}#drawing img{left:14%;width:82%}}
+@media(max-width:800px) and (min-height:600px){
+ #stores{position:sticky;top:calc(50px + min(36dvh,340px));z-index:2;grid-template-columns:repeat(9,minmax(0,1fr))}
+ #stores>div{display:grid;justify-items:center;padding:2px 0;gap:0;font-size:13px}
+ #stores span{display:none}
+ #stores svg{width:25px}
+ #catalog button{scroll-margin-top:calc(36dvh + 120px)}
+}
+#families button{width:16.666%;min-width:0}
+#families img,#families svg{max-width:100%;height:clamp(30px,5vw,49px);object-fit:contain}
+#drawing.toolArt{display:grid;place-items:center}
+.toolArt svg{width:68%;height:68%;filter:drop-shadow(0 10px 8px #0009)}
+.toolKinds,.toolBatch{display:grid;gap:6px;grid-template-columns:repeat(2,1fr)}
+.toolKinds svg{height:68px;width:100%;display:block}
+.toolBatch{grid-template-columns:repeat(5,1fr)}
+.toolKinds button,.toolBatch button{border:1px solid #725631;background:#17130f;padding:8px 3px}
+#working .dawn{width:100%;border-radius:4px}
+.dawn .moon{animation:moonset 3s linear both}
+.dawn .sun{animation:sunup 3s ease-out both}
+.dawn .daylight{animation:daybreak 3s linear both}
+@keyframes moonset{to{transform:translate(-65px,150px)}}
+@keyframes sunup{0%,34%{transform:translate(35px,95px)}100%{transform:translate(0,0)}}
+@keyframes daybreak{0%,21%{opacity:0}94%,100%{opacity:1}}
+#working:has(.dawn){background:#191b21}
+#working:has(.dawn):before,#working:has(.dawn):after{display:none}
+@media(max-width:520px){#families button{font-size:9px;letter-spacing:0;padding:0}}
+@media(max-width:800px){body.designing .receipt{top:25%;font-size:15px}}
