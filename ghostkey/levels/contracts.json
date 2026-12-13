@@ -6,13 +6,13 @@
    "t": "Oligarch’s Yacht Wi-Fi",
    "tg": "MY Leviathan, Monaco",
    "p": 500,
-   "k": "variables & f-strings",
-   "lesson": "A variable stores a value under a name. An f-string drops variables into text:\n\n    port = \"Marseille\"\n    docks = 4\n    print(f\"{port} has {docks} docks\")\n\nThe curly braces are filled in when the line runs.",
-   "story": "The oligarch’s superyacht beams its guest list to a rented satellite, and you are inside the router. Store the yacht’s name, Leviathan, and the guest count, 12, as variables, then have your payload report exactly: Leviathan hosting 12 guests",
-   "x": "Leviathan hosting 12 guests",
+   "k": "string methods",
+   "lesson": "Strings come with built-in methods. .upper() and .lower() change case, .strip() trims stray spaces, and len() counts characters:\n\n    tag = \"  ghost  \"\n    print(tag.strip().upper())   # GHOST\n    print(len(\"ghost\"))          # 5",
+   "story": "The yacht’s transponder callsign is leviathan-7. Store it in a variable, print it in uppercase on one line, then print how many characters it contains on the next line.",
+   "x": "LEVIATHAN-7\n11",
    "m": [
-    "=\\s*\"Leviathan\"",
-    "=\\s*12"
+    "\\.upper\\(\\)",
+    "len\\("
    ]
   },
   {
@@ -21,15 +21,17 @@
    "t": "Kremlin Motor Pool Gate",
    "tg": "Moscow, RU",
    "p": 900,
-   "k": "if / else",
-   "lesson": "if runs a block only when its condition is true. else catches everything otherwise. Compare with > < == :\n\n    temp = 31\n    if temp > 30:\n        print(\"HOT\")\n    else:\n        print(\"MILD\")",
-   "story": "A badge reader guards the motor pool. Badge 4471 was just scanned. Badges numbered above 4000 are cleared; everything else trips the alarm. Print what the reader should say for badge 4471: GATE OPEN or ALARM.",
-   "x": "GATE OPEN",
+   "k": "functions",
+   "py": 1,
+   "lesson": "A function is a named, reusable block. def defines it, parameters receive inputs, and return hands back a result:\n\n    def double(n):\n        return n * 2\n\n    print(double(21))    # 42\n\nCode inside a function only runs when the function is called.",
+   "story": "The badge reader runs a function. Write a function named cleared that takes one badge number and returns True if the badge is above 4000, otherwise False. Other systems will test it with badges you have not seen.",
+   "post": "\ntry:\n    ok = cleared(4471) is True and cleared(3999) is False and cleared(4001) is True and cleared(4000) is False and cleared(0) is False\nexcept Exception:\n    ok = False\nprint(\">> TESTS PASSED\" if ok else \">> TESTS FAILED\")",
+   "has": ">> TESTS PASSED",
    "m": [
-    "4471",
-    "if",
-    "else"
-   ]
+    "def\\s+cleared\\s*\\(",
+    "return"
+   ],
+   "start": "# define your function below\n"
   },
   {
    "r": "C",
@@ -37,13 +39,20 @@
    "t": "Offshore Ledger Heist",
    "tg": "Kozlov Holdings, Cayman Islands",
    "p": 1800,
-   "k": "for loops",
-   "lesson": "A for loop repeats its block once per value in a sequence. range(a, b) counts from a up to, but not including, b:\n\n    for n in range(1, 4):\n        print(n)\n\nThat prints 1, 2, 3. The loop variable (n) changes by itself on every pass.",
-   "story": "The ledger prints one account number per line, 1 through 5. Reproduce the printout exactly.",
-   "x": "1\n2\n3\n4\n5",
+   "k": "totals & maximums in loops",
+   "via": "DARKNET @NULLBYTE",
+   "lesson": "Loops can build answers as they go. An accumulator collects a running total, and a \"best so far\" variable remembers the largest value seen:\n\n    scores = [4, 9, 2]\n    total = 0\n    best = scores[0]\n    for s in scores:\n        total = total + s\n        if s > best:\n            best = s\n\nAfter the loop, total is 15 and best is 9.",
+   "story": "Kozlov’s ledger is a list called balances: eight account balances. Work out two things with a loop and store them in variables named total (all balances added together) and biggest (the largest single balance). The auditors’ system checks them silently.",
+   "pre": "import random as _r\n_sum=sum;_max=max\nbalances=[_r.randint(100,9999) for _ in range(8)]\n",
+   "post": "\ntry:\n    ok = total==_sum(balances) and biggest==_max(balances)\nexcept Exception:\n    ok = False\nprint(\">> LEDGER BALANCED\" if ok else \">> LEDGER DOES NOT BALANCE\")",
+   "has": ">> LEDGER BALANCED",
    "m": [
-    "for\\s"
-   ]
+    "for\\s|while\\s"
+   ],
+   "n": [
+    "sum\\(|max\\("
+   ],
+   "nm": "The built-in shortcuts are disabled for this job. Compute it with a loop."
   },
   {
    "r": "B",
@@ -51,8 +60,9 @@
    "t": "Zurich Keypad",
    "tg": "Kozlov’s safe-deposit vault, Zurich",
    "p": 3500,
-   "k": "while loops",
-   "lesson": "A while loop repeats its block for as long as its condition stays true. Use it when you don’t know how many passes you need:\n\n    energy = 3\n    while energy > 0:\n        print(\"charging\")\n        energy = energy - 1\n\nSomething inside the loop must change, or it never ends. Your payload is killed after 5 seconds if it never ends.\n\nnot flips True and False, so  while not done:  means keep going until done is True.",
+   "k": "while loops vs. an unknown lock",
+   "via": "DARKNET @DELILAH",
+   "lesson": "When you can’t know how many passes you need, while is the tool. This job adds one new idea: objects. An object bundles data with methods you call using a dot. Your lock object has a method, lock.try_code(n), that answers True or False.\n\nnot flips True and False, so  while not done:  means keep going until done becomes True.\n\nA loop that never ends gets your payload killed after 5 seconds.",
    "story": "A keypad guards Kozlov’s bearer bonds. The code is four digits, 1000 to 9999, and it changes every time your payload runs, so guessing one number will not work. The object lock is already loaded: lock.try_code(n) returns True if n is correct and False if it is wrong. Crack the keypad. The system confirms when the lock disengages.",
    "pre": "import random as _r\nclass _Lock:\n    def __init__(self):\n        self._code=_r.randint(1000,9999)\n        self.tries=0\n        self.open=False\n    def try_code(self,n):\n        self.tries+=1\n        if n==self._code:\n            self.open=True\n        return n==self._code\nlock=_Lock()\n",
    "post": "\nif lock.open:\n    print(\">> LOCK DISENGAGED after\", lock.tries, \"attempts\")\nelse:\n    print(\">> LOCK STILL SEALED\")",
@@ -71,16 +81,93 @@
    "t": "Langley After Dark",
    "tg": "CIA night-shift mainframe, Virginia",
    "p": 6000,
-   "k": "accumulators",
-   "lesson": "An accumulator is a variable that grows inside a loop. Start it before the loop, update it every pass, read it after:\n\n    total = 0\n    for n in range(1, 4):\n        total = total + n\n    print(total)\n\nThat prints 6. Printing inside the loop would print every running total instead.",
-   "story": "The night shift logged ten sensor pings, numbered 1 through 10. Auditing wants one number: their sum. Print only that total.",
-   "x": "55",
+   "k": "dictionaries",
+   "via": "DARKNET @SAINT_NEON",
+   "py": 1,
+   "lesson": "A dictionary maps keys to values, like a labeled address book. Look values up by key, add entries by assigning, and count them with len():\n\n    crew = {\"ada\": 30, \"linus\": 25}\n    print(crew[\"ada\"])      # 30\n    crew[\"grace\"] = 41      # adds a new entry\n    print(len(crew))        # 3",
+   "story": "Build a dictionary named badges mapping mallory to 4471, trent to 1029 and eve to 7733. Print eve’s badge by looking her up by name. Then add oscar with badge 5150 and print how many entries the dictionary now holds.",
+   "x": "7733\n4",
    "m": [
-    "for\\s|while\\s",
-    "\\+"
-   ],
-   "n": [
-    "print\\(\\s*55"
+    "badges\\s*=\\s*\\{",
+    "\\[[\"\\']eve[\"\\']\\]",
+    "len\\("
+   ]
+  },
+  {
+   "r": "C",
+   "c": "#ffe14d",
+   "t": "Dead Drop Dumpster",
+   "tg": "Compromised telemetry server, Riga",
+   "p": 2400,
+   "k": "try / except",
+   "hid": "scan",
+   "via": "TOOL PORTSCAN",
+   "lesson": "Real data is messy. Code that fails raises an error and stops, unless you catch the error with try / except:\n\n    try:\n        n = int(\"abc\")\n    except ValueError:\n        print(\"not a number\")\n\nint() raises a ValueError when text isn’t a number. The except block runs only if the try block failed, and then the program carries on.",
+   "story": "A compromised server dumped a list called readings: text values, most of them numbers and a few corrupted. Add up every valid number into a variable named total. The corrupted entries must be skipped without crashing your payload.",
+   "pre": "import random as _r\n_sum=sum\n_good=[_r.randint(1,99) for _ in range(5)]\nreadings=[str(g) for g in _good]+[\"oops\",\"##\",\"N/A\"]\n_r.shuffle(readings)\n",
+   "post": "\ntry:\n    ok = total==_sum(_good)\nexcept Exception:\n    ok = False\nprint(\">> DUMP PARSED\" if ok else \">> DUMP CORRUPTED\")",
+   "has": ">> DUMP PARSED",
+   "m": [
+    "try\\s*:",
+    "except"
+   ]
+  },
+  {
+   "r": "A",
+   "c": "#ff2bd6",
+   "t": "Satellite Uplink Hijack",
+   "tg": "Orbital relay SAT-7",
+   "p": 9000,
+   "k": "modules & hashing",
+   "hid": "scan",
+   "via": "TOOL PORTSCAN",
+   "lesson": "Modules add ready-made tools. import brings one in. hashlib turns text into a fixed-length fingerprint called a hash. The same input always gives the same hash and you can’t run it backwards, but you can guess inputs and compare:\n\n    import hashlib\n    h = hashlib.md5(\"abc\".encode()).hexdigest()\n\n.encode() turns text into bytes, which hashlib needs. str(7).zfill(4) pads a number with leading zeros: \"0007\".",
+   "story": "The satellite relay stores only the MD5 hash of its 4-digit PIN. That hash is in the variable target. Try every PIN from \"0000\" to \"9999\", hash each one, and when a hash matches target store that PIN (as text) in a variable named pin.",
+   "pre": "import hashlib as _h, random as _r\n_pin=str(_r.randint(0,9999)).zfill(4)\ntarget=_h.md5(_pin.encode()).hexdigest()\n",
+   "post": "\ntry:\n    ok = pin==_pin\nexcept Exception:\n    ok = False\nprint(\">> UPLINK CRACKED\" if ok else \">> UPLINK SEALED\")",
+   "has": ">> UPLINK CRACKED",
+   "m": [
+    "import\\s+hashlib",
+    "for\\s|while\\s"
+   ]
+  },
+  {
+   "r": "D",
+   "c": "#27e6ff",
+   "t": "The Oligarch’s Call",
+   "tg": "Intercepted line, St. Petersburg",
+   "p": 1500,
+   "k": "splitting & searching text",
+   "hid": "tap",
+   "via": "TOOL WIRETAP",
+   "lesson": ".split() breaks text into a list of words. .startswith() tests how a word begins, and .lower() changes case:\n\n    line = \"call Mallory at noon\"\n    words = line.split()          # [\"call\", \"Mallory\", \"at\", \"noon\"]\n    for w in words:\n        if w.startswith(\"Mal\"):\n            print(w.lower())      # mallory",
+   "story": "You tapped a call. The recording is in the variable call. Somewhere in it is an account code starting with ZX. Find it and store it in lowercase in a variable named account.",
+   "pre": "import random as _r\n_acct=\"ZX-%d-%s%s\"%(_r.randint(1000,9999),_r.choice(\"ABCDEFG\"),_r.choice(\"ABCDEFG\"))\ncall=\"okay listen closely, wire the funds to account \"+_acct+\" before friday, understood?\"\n",
+   "post": "\ntry:\n    ok = account==_acct.lower()\nexcept Exception:\n    ok = False\nprint(\">> CALL DECODED\" if ok else \">> CALL UNREADABLE\")",
+   "has": ">> CALL DECODED",
+   "m": [
+    "\\.split\\(",
+    "\\.lower\\("
+   ]
+  },
+  {
+   "r": "B",
+   "c": "#ff9b2b",
+   "t": "Embassy Cipher",
+   "tg": "Embassy cable room, Vienna",
+   "p": 4500,
+   "k": "ord, chr & text transforms",
+   "hid": "tap",
+   "via": "TOOL WIRETAP",
+   "lesson": "Characters are numbers underneath. ord(\"a\") gives 97 and chr(97) gives \"a\". A Caesar cipher shifts every letter along the alphabet, and the remainder operator % wraps the end back to the start:\n\n    print(chr((ord(\"y\") - 97 + 3) % 26 + 97))   # b",
+   "story": "The embassy hides its plans with a Caesar cipher. The variable cipher holds the message and shift holds how far every letter was moved forward. Undo it: shift each lowercase letter back (wrapping around), leave spaces alone, and store the readable message in a variable named plain.",
+   "pre": "import random as _r\n_m=_r.choice([\"meet at the old harbor at midnight\",\"bring the documents to the embassy\",\"the package is under the bridge\"])\nshift=_r.randint(1,25)\ncipher=\"\".join(c if c==\" \" else chr((ord(c)-97+shift)%26+97) for c in _m)\n",
+   "post": "\ntry:\n    ok = plain==_m\nexcept Exception:\n    ok = False\nprint(\">> CIPHER BROKEN\" if ok else \">> CIPHER INTACT\")",
+   "has": ">> CIPHER BROKEN",
+   "m": [
+    "ord\\(",
+    "chr\\(",
+    "for\\s"
    ]
   },
   {
@@ -121,7 +208,7 @@
    "id": "sniff",
    "n": "SNIFFER.py",
    "p": 400,
-   "d": "Intercepts the target’s success signal and shows it in every contract briefing."
+   "d": "Intercepts a contract’s success signal and shows it in the briefing."
   },
   {
    "id": "tor",
@@ -134,6 +221,62 @@
    "n": "AMBER CRT SKIN",
    "p": 700,
    "d": "Warm phosphor display mod. Adds an AMBER switch to your HUD."
+  },
+  {
+   "id": "scan",
+   "n": "PORTSCAN",
+   "p": 800,
+   "d": "Sweeps a target network for hidden services. Every successful sweep reveals a hidden contract on your board. You write the scanner.",
+   "use": {
+    "manual": "PORTSCAN FIELD MANUAL\n\nnet.probe(port) asks one port on the target whether a service is listening. It answers True or False. You have to ask each port yourself.",
+    "story": "The target hides one listening service somewhere on ports 1 to 200, and it moves every time you scan. Find it and store its port number in a variable named found.",
+    "pre": "import random as _r\n_open=_r.randint(1,200)\nclass _Net:\n    def probe(self,port):\n        return port==_open\nnet=_Net()\n",
+    "post": "\ntry:\n    ok = found==_open\nexcept Exception:\n    ok = False\nprint(\">> HOST FOUND\" if ok else \">> NO HOST FOUND\")",
+    "has": ">> HOST FOUND",
+    "m": [
+     "for\\s|while\\s",
+     "net\\.probe\\("
+    ],
+    "pool": "scan",
+    "start": "# net is loaded. Sweep the ports below.\n"
+   }
+  },
+  {
+   "id": "tap",
+   "n": "WIRETAP",
+   "p": 1500,
+   "d": "Taps phone lines and listens for deals in progress. Every traced call reveals a new contract on your board. You write the listener.",
+   "use": {
+    "manual": "WIRETAP FIELD MANUAL\n\ncalls is a list of intercepted call transcripts (plain text), reshuffled every time. Useful text tools: x.split() gives a list of words, \"word\" in x tells you whether a word appears, and a_list.index(item) gives an item’s position.",
+    "story": "Exactly one call mentions a shipment, and it names the city where they will meet, right after the words \"meet me at\". Find that call and store the city in a variable named where.",
+    "pre": "import random as _r\n_p=_r.choice([\"Rotterdam\",\"Odessa\",\"Valletta\",\"Tallinn\",\"Marseille\"])\ncalls=[\"mama says the weather is awful again\",\"did you feed the cat\",\"the shipment moves friday, meet me at \"+_p+\" dock nine\",\"call me back about the invoice\",\"lunch at noon?\"]\n_r.shuffle(calls)\n",
+    "post": "\ntry:\n    ok = where==_p\nexcept Exception:\n    ok = False\nprint(\">> CALL TRACED\" if ok else \">> CALL LOST\")",
+    "has": ">> CALL TRACED",
+    "m": [
+     "for\\s",
+     "shipment"
+    ],
+    "pool": "tap",
+    "start": "# calls is loaded. Listen below.\n"
+   }
+  },
+  {
+   "id": "drop",
+   "n": "DEAD-DROP DECODER",
+   "p": 1200,
+   "d": "Intercepts base64 dead drops and pays you for the intel inside. Pays less on repeat jobs as the market saturates.",
+   "use": {
+    "manual": "DECODER FIELD MANUAL\n\nimport base64 gives you base64.b64decode(text). It turns base64 text into bytes, and bytes have a .decode() method that turns them into normal text.",
+    "story": "A dead drop holds a base64 message in the variable drop. Decode it and store the readable text in a variable named message.",
+    "pre": "import base64 as _b, random as _r\n_t=_r.choice([\"the eagle lands at dawn\",\"burn the ledger tonight\",\"trust no one in zurich\"])\ndrop=_b.b64encode(_t.encode()).decode()\n",
+    "post": "\ntry:\n    ok = message==_t\nexcept Exception:\n    ok = False\nprint(\">> DROP DECODED\" if ok else \">> DROP CORRUPTED\")",
+    "has": ">> DROP DECODED",
+    "m": [
+     "base64"
+    ],
+    "pay": 600,
+    "start": "# drop is loaded. Decode it below.\n"
+   }
   }
  ]
 }

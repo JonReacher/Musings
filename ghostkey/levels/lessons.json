@@ -143,6 +143,160 @@
     ],
     "s": "password = \"ghost\"\nif password == \"ghost\":\n    print(\"ACCESS GRANTED\")\nelse:\n    print(\"ACCESS DENIED\")"
    }
+  },
+  {
+   "t": "FOR LOOPS",
+   "host": "scanner.fsb-relay.ru",
+   "l": "NODE 04 — scanner.fsb-relay.ru\n\nLoops repeat work so you don’t have to. A for loop runs its block once for every value in a sequence. range(a, b) produces the numbers from a up to, but not including, b:\n\n    for n in range(1, 4):\n        print(n)\n\nThat prints 1, 2 and 3. The variable n changes by itself on every pass, and everything indented under the for line is repeated. range(3) starts at 0 and gives 0, 1, 2.",
+   "d": [
+    {
+     "p": "Use a for loop with range to print the numbers 1 to 5, one per line.",
+     "x": "1\n2\n3\n4\n5",
+     "m": [
+      "for\\s",
+      "range\\("
+     ]
+    },
+    {
+     "p": "Use a for loop to print the text HACK exactly 3 times, one per line.",
+     "x": "HACK\nHACK\nHACK",
+     "m": [
+      "for\\s"
+     ]
+    },
+    {
+     "p": "Print the squares of 1 to 4 (1, 4, 9, 16), one per line, doing the math inside a for loop.",
+     "x": "1\n4\n9\n16",
+     "m": [
+      "for\\s",
+      "\\*"
+     ]
+    }
+   ],
+   "b": {
+    "p": "Add a loop: for each port from 1 to 3, print scanning port N (use an f-string).",
+    "x": "GHOSTKEY v1.0 ONLINE\nWelcome, ghost\nACCESS GRANTED\nscanning port 1\nscanning port 2\nscanning port 3",
+    "m": [
+     "for\\s",
+     "range\\(",
+     "f[\"\\'].*\\{"
+    ]
+   },
+   "exam": {
+    "w": "A radar sweeps sectors 1 through 4. For each sector it prints one line: sector N clear, where N is the sector number. Produce the complete report.",
+    "x": "sector 1 clear\nsector 2 clear\nsector 3 clear\nsector 4 clear",
+    "m": [
+     "for\\s"
+    ],
+    "n": [
+     "sector 2 clear"
+    ],
+    "s": "for port in range(1, 4):\n    print(f\"scanning port {port}\")"
+   }
+  },
+  {
+   "t": "WHILE LOOPS",
+   "host": "door.gru-annex.ru",
+   "l": "NODE 05 — door.gru-annex.ru\n\nA while loop repeats for as long as its condition stays true. Use it when you don’t know in advance how many passes you need:\n\n    tries = 0\n    while tries < 3:\n        tries = tries + 1\n        print(tries)\n\nSomething inside the loop must change the condition, or it never ends. (Your kernel pulls the plug after 5 seconds.) Python checks the condition, runs the block, then checks again.",
+   "d": [
+    {
+     "p": "Set count = 3. While count > 0, print count and then reduce it by 1. Output: 3, 2, 1 (one per line).",
+     "x": "3\n2\n1",
+     "m": [
+      "while\\s"
+     ]
+    },
+    {
+     "p": "Start power = 1. While power < 100, double it. After the loop, print power.",
+     "x": "128",
+     "m": [
+      "while\\s",
+      "\\*"
+     ]
+    },
+    {
+     "p": "Set total = 0 and n = 1. While n <= 4, add n to total, then add 1 to n. After the loop, print total.",
+     "x": "10",
+     "m": [
+      "while\\s"
+     ]
+    }
+   ],
+   "b": {
+    "p": "Add a retry loop: tries = 0, then while tries < 3, add 1 to tries and print retry N (use an f-string).",
+    "x": "GHOSTKEY v1.0 ONLINE\nWelcome, ghost\nACCESS GRANTED\nscanning port 1\nscanning port 2\nscanning port 3\nretry 1\nretry 2\nretry 3",
+    "m": [
+     "while\\s",
+     "f[\"\\'].*\\{"
+    ]
+   },
+   "exam": {
+    "w": "A door lets you try codes, and you start with 5 attempts. Each failed attempt uses one up and prints a line: attempts left: N (N is how many remain after using it). Keep going until none remain. Produce the full output.",
+    "x": "attempts left: 4\nattempts left: 3\nattempts left: 2\nattempts left: 1\nattempts left: 0",
+    "m": [
+     "while\\s"
+    ],
+    "n": [
+     "attempts left: 3"
+    ],
+    "s": "tries = 0\nwhile tries < 3:\n    tries = tries + 1\n    print(f\"retry {tries}\")"
+   }
+  },
+  {
+   "t": "LISTS",
+   "host": "registry.interpol-shadow.eu",
+   "l": "NODE 06 — registry.interpol-shadow.eu\n\nA list holds many values in order, inside square brackets. Positions (indexes) start at 0, and negative indexes count from the end:\n\n    crew = [\"ada\", \"linus\", \"grace\"]\n    print(crew[0])        # ada\n    print(crew[-1])       # grace\n    print(len(crew))      # 3\n    crew.append(\"alan\")   # adds to the end\n\nLoop over a list directly:\n\n    for name in crew:\n        print(name)",
+   "d": [
+    {
+     "p": "Make a list called ports containing 22, 80 and 443. Print the first item.",
+     "x": "22",
+     "m": [
+      "ports\\s*=\\s*\\[",
+      "\\[0\\]"
+     ],
+     "py": 1
+    },
+    {
+     "p": "Make a list called codes with \"a1\" and \"b2\". Append \"c3\" to it, then print how many items it holds.",
+     "x": "3",
+     "m": [
+      "\\.append\\(",
+      "len\\("
+     ],
+     "py": 1
+    },
+    {
+     "p": "Make a list called hosts with \"alpha\", \"beta\" and \"gamma\". Loop over it and print each as: host: NAME",
+     "x": "host: alpha\nhost: beta\nhost: gamma",
+     "m": [
+      "for\\s",
+      "f[\"\\']"
+     ],
+     "py": 1
+    }
+   ],
+   "b": {
+    "p": "Create targets = [\"gate\", \"vault\", \"mainframe\"], loop over it, and print TARGET: gate, TARGET: vault, TARGET: mainframe (one per line).",
+    "x": "GHOSTKEY v1.0 ONLINE\nWelcome, ghost\nACCESS GRANTED\nscanning port 1\nscanning port 2\nscanning port 3\nretry 1\nretry 2\nretry 3\nTARGET: gate\nTARGET: vault\nTARGET: mainframe",
+    "m": [
+     "targets\\s*=\\s*\\[",
+     "for\\s+\\w+\\s+in\\s+targets"
+    ],
+    "py": 1
+   },
+   "exam": {
+    "w": "Servers alpha, beta and delta sit in a list. Print only the name of the last server in the list.",
+    "x": "delta",
+    "m": [
+     "\\[",
+     "\\[-1\\]|\\[2\\]|len\\("
+    ],
+    "n": [
+     "print\\(\\s*[\"\\']delta"
+    ],
+    "py": 1,
+    "s": "targets = [\"gate\", \"vault\", \"mainframe\"]\nfor t in targets:\n    print(f\"TARGET: {t}\")"
+   }
   }
  ]
 }
