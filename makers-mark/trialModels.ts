@@ -238,59 +238,265 @@ export function effigy(stand) {
   return body
 }
 
+// Swept glove panels. Each station specifies the centre and two radii in mm.
+// Rounded rectangular cross sections flatten where adjacent fingers meet.
+const panelSides = 24
+function panel(parent, material, sections: number[][], folds: number[] = []) {
+  const curve = new T.CatmullRomCurve3(
+    sections.map(([x, y, z]) => new T.Vector3(x, y, z)),
+    false,
+    'catmullrom',
+    0.43,
+  )
+  const vertices = [],
+    indices = [],
+    uv = [],
+    colors = []
+  const sides = panelSides,
+    rows = (sections.length - 1) * 6
+  const across = new T.Vector3(1, 0, 0),
+    rim = new T.Vector3(),
+    normal = new T.Vector3()
+  const rounded = (n) => Math.sign(n) * Math.abs(n) ** 0.76
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows,
+      p = curve.getPoint(t),
+      tangent = curve.getTangent(Math.min(t, 1 - 12 / rows))
+    normal.crossVectors(tangent, across).normalize()
+    rim.crossVectors(normal, tangent).normalize()
+    const k = Math.min(Math.floor(i / 6), sections.length - 2)
+    const radius = (d) =>
+      T.MathUtils.lerp(sections[k][d], sections[k + 1][d], i / 6 - k)
+    let crease = 0
+    for (const f of folds) crease += Math.exp(-((((t - f) * rows) / 1.15) ** 2))
+    for (let j = 0; j < sides; j++) {
+      const angle = (j * 2 * Math.PI) / sides,
+        x = rounded(Math.cos(angle)),
+        y = rounded(Math.sin(angle))
+      const v = p
+        .clone()
+        .addScaledVector(rim, x * radius(3) * (1 - 0.06 * crease))
+        .addScaledVector(normal, y * radius(4) * (1 - 0.11 * crease))
+      vertices.push(v.x / 1000, v.y / 1000, v.z / 1000)
+      // Darken the gussets and compression folds in the hide.
+      const shade =
+        (1 - 0.49 * Math.abs(x) ** 6) *
+        (1 - 0.42 * crease) *
+        (0.65 + 0.35 * Math.min(1, t * 5))
+      colors.push(shade, shade, shade)
+      uv.push(j / sides, t * 1.8)
+      if (i < rows) {
+        const a = i * sides + j,
+          b = i * sides + ((j + 1) % sides)
+        indices.push(a, b, a + sides, b, b + sides, a + sides)
+      }
+    }
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  return part(parent, geo, material)
+}
+
+function hideGrain() {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 256
+  const ctx = canvas.getContext('2d')!
+  const pixels = ctx.createImageData(256, 256)
+  let seed = 913
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const grain = 135 + (seed >>> 25) * 0.9
+    pixels.data.set([grain, grain, grain, 255], i)
+  }
+  ctx.putImageData(pixels, 0, 0)
+  const map = new T.CanvasTexture(canvas)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.anisotropy = 4
+  return map
+}
+
 export function gauntlet(pivot) {
-  const hide = leather(0x6f3822),
-    seam = leather(0x351d14),
-    tan = leather(0xa45d31),
-    brass = leather(0xd69b50)
-  // The local X axis runs along the item's grip.
-  pad(pivot, hide, 0, -0.035, 0, 0.072, 0.045, 0.062)
+  const grain = hideGrain()
+  const hide = (color, vertexColors = false) =>
+    new T.MeshStandardMaterial({
+      color,
+      vertexColors,
+      map: grain,
+      bumpMap: grain,
+      bumpScale: 0.00055,
+      roughness: 0.69,
+    })
+  const glove = hide(0x76452d, true),
+    palm = hide(0x58311f, true)
+  const strap = hide(0x905233),
+    edge = hide(0x351c15),
+    sleeve = hide(0x48271c)
+  const brass = new T.MeshStandardMaterial({
+    color: 0xc69752,
+    metalness: 0.6,
+    roughness: 0.42,
+  })
+  const thread = leather(0xd1a36a)
+  // The wrist narrows into the heel of the palm, behind the knuckles.
+  panel(
+    pivot,
+    palm,
+    [
+      [-31, -85, 44, 1, 1],
+      [-24, -72, 36, 40, 34],
+      [-15, -58, 28, 48, 37],
+      [-5, -45, 18, 55, 39],
+      [0, -33, 10, 59, 36],
+      [0, -25, 3, 55, 24],
+      [0, -21, 0, 1, 1],
+    ],
+    [0.34, 0.41],
+  )
   const joints = []
   for (let i = 0; i < 4; i++) {
     const joint = new T.Group()
     pivot.add(joint)
     joints.push(joint)
-    joint.position.set(0.048 - i * 0.032, -0.029, 0.034)
-    const r = 0.018 - i * 0.0008
-    pad(joint, hide, 0, 0.021, 0, r, 0.039, 0.022)
-    pad(joint, tan, 0, 0.049, -0.018, r, 0.021, 0.035).rotation.x = 0.27
-    pad(joint, hide, 0, 0.033, -0.044, r, 0.028, 0.017).rotation.x = -0.45
+    joint.position.set([0.043, 0.013, -0.016, -0.043][i], -0.029, 0.026)
+    const r = [15.2, 15.6, 14.6, 12.8][i]
+    const length = [1, 1.04, 0.985, 0.9][i]
+    joint.scale.set(1, length, length)
+    const finger = panel(
+      joint,
+      glove,
+      [
+        [0, -22, -9, 1, 1],
+        [0, -12, 2, r, 19],
+        [0, 4, 10, r, 18],
+        [0, 22, 12, r, 16],
+        [0, 42, 10, r, 16],
+        [0, 56, 3, r, 15],
+        [0, 63, -12, r * 0.97, 14],
+        [0, 65, -29, r * 0.94, 14],
+        [0, 59, -47, r * 0.93, 13],
+        [0, 45, -58, r * 0.89, 13],
+        [0, 32, -61, r * 0.78, 11],
+        [0, 25, -61, r * 0.52, 7],
+        [0, 22, -61, r * 0.3, 4],
+        [0, 21, -61, 0, 0],
+      ],
+      [0.27, 0.32, 0.51, 0.555, 0.72],
+    )
+    // Waxed thread follows the raised outer seam of each finger.
+    const stitches = new T.Group()
+    joint.add(stitches)
+    const surface = finger.geometry.attributes.position
+    const point = (row) =>
+      new T.Vector3().fromBufferAttribute(surface, row * panelSides + 20)
+    for (let row = 12; row < 47; row += 3) {
+      const mid = point(row),
+        along = point(row + 1).sub(point(row - 1))
+      const stitch = pad(
+        stitches,
+        thread,
+        mid.x,
+        mid.y,
+        mid.z,
+        0.00075,
+        along.length() * 0.44,
+        0.00075,
+      )
+      stitch.quaternion.setFromUnitVectors(
+        new T.Vector3(0, 1, 0),
+        along.normalize(),
+      )
+    }
+    batch(stitches)
   }
-  pad(pivot, hide, 0.051, -0.005, -0.038, 0.031, 0.055, 0.032).rotation.z = -0.5
-  pad(pivot, tan, 0.035, 0.038, -0.049, 0.037, 0.021, 0.02).rotation.z = 0.25
+  const thumb = new T.Group()
+  pivot.add(thumb)
+  thumb.position.set(0.025, -0.04, -0.016)
+  panel(
+    thumb,
+    glove,
+    [
+      [-16, -8, 12, 0, 0],
+      [1, 0, 2, 27, 25],
+      [17, 14, -9, 24, 22],
+      [25, 34, -16, 20, 20],
+      [25, 54, -24, 19, 18],
+      [17, 72, -31, 18, 17],
+      [5, 82, -31, 17, 16],
+      [-6, 85, -28, 16, 15],
+      [-14, 86, -23, 13, 13],
+      [-18, 86, -20, 9, 9],
+      [-20, 86, -18.5, 5, 5],
+      [-21, 86, -17.75, 0, 0],
+    ],
+    [0.27, 0.38, 0.43],
+  )
   const arm = new T.Group()
   pivot.parent.add(arm)
-  band(arm, hide, -0.31, 0.058, 0.59, 0.101)
+  band(arm, sleeve, -0.67, 0.045, 1.32, 0.113)
+  // Rolled cuff, inset tooling, twin rows of saddle stitch and flush studs.
   for (const [y, r, h, m] of [
-    [-0.077, 0.075, 0.072, tan],
-    [-0.045, 0.077, 0.012, seam],
-    [-0.112, 0.078, 0.015, seam],
-    [-0.222, 0.085, 0.056, seam],
-    [-0.198, 0.087, 0.008, tan],
+    [-0.083, 0.063, 0.112, strap],
+    [-0.03, 0.065, 0.012, edge],
+    [-0.137, 0.069, 0.014, edge],
+    [-0.047, 0.064, 0.003, edge],
+    [-0.118, 0.064, 0.003, edge],
+    [-0.08, 0.065, 0.042, sleeve],
+    [-0.082, 0.066, 0.026, strap],
+    [-0.181, 0.063, 0.066, sleeve],
+    [-0.214, 0.067, 0.01, edge],
+    [-0.239, 0.065, 0.04, strap],
+    [-0.26, 0.067, 0.008, edge],
   ] as const)
     band(arm, m, y, r, h)
-  for (const y of [-0.08, -0.22])
-    for (let i = 0; i < 10; i++)
+  for (let i = 0; i < 48; i++) {
+    const a = (i * Math.PI) / 24
+    for (const y of [-0.041, -0.125]) {
       pad(
         arm,
-        brass,
-        0.08 * Math.sin(i * 0.628),
+        thread,
+        0.063 * Math.sin(a),
         y,
-        0.08 * Math.cos(i * 0.628),
-        0.007,
-        0.007,
-        0.007,
-      )
+        0.063 * Math.cos(a),
+        0.0027,
+        0.00085,
+        0.0011,
+      ).rotation.y = a
+    }
+    if (i % 6 === 0) {
+      for (const [r, w, m] of [
+        [0.066, 0.0075, edge],
+        [0.067, 0.0056, brass],
+      ] as const)
+        pad(
+          arm,
+          m,
+          r * Math.sin(a),
+          -0.082,
+          r * Math.cos(a),
+          w,
+          w,
+          0.0026,
+        ).rotation.y = a
+    }
+  }
   batch(arm)
   const axis = new T.Vector3(0, -1, 0),
-    dir = new T.Vector3()
+    dir = new T.Vector3(),
+    wrist = new T.Vector3(-0.022, -0.053, 0.031)
   return (tension) => {
-    arm.position.copy(pivot.position)
+    arm.position
+      .copy(wrist)
+      .applyQuaternion(pivot.quaternion)
+      .add(pivot.position)
     dir.set(0.47, -0.52, -0.17).sub(arm.position)
-    arm.scale.y = dir.length() / 0.58
     arm.quaternion.setFromUnitVectors(axis, dir.normalize())
     joints.forEach(
-      (j, i) => (j.rotation.x = (1 - tension) * (0.09 + i * 0.038)),
+      (j, i) => (j.rotation.x = (1 - tension) * (0.055 + i * 0.025)),
     )
+    thumb.rotation.x = 0.09 * (1 - tension)
   }
 }
