@@ -268,16 +268,18 @@ const cache=new Map<string,string>()
 export function portrait(renderer,scene,item,slot=-1){
  const key=JSON.stringify([item.type,item.parts,item.wear,item.m,item.initials,item.f,slot])
  if(cache.has(key))return cache.get(key)
- style(item.f||0,item.m??16,item.initials,item.wear||0,item.parts,item.type)
+ const plan=slot===-2
+ style(item.f||0,item.m??16,item.initials,item.wear||0,plan?item.parts.map(v=>v||1):item.parts,item.type)
  sword.position.set(0,0,0);sword.scale.setScalar(1)
- sword.rotation.set(.18,0,slot<0?-.48:slot===1&&[0,3].includes(item.type)?1.28:-.28,'ZYX')
+ sword.rotation.set(plan?0:.18,0,slot<0?-.48:slot===1&&[0,3].includes(item.type)?1.28:-.28,'ZYX')
  sword.updateMatrixWorld(true)
  const bounds=new T.Box3()
  for(const o of sword.children){
  if(slot>=0&&o.userData.slot!==slot)o.visible=false
- if(o.visible)bounds.expandByObject(o)}
+ if(o.visible)bounds.expandByObject(o)
+ if(plan&&!item.parts[o.userData.slot])o.visible=false}
  const c=bounds.getCenter(new T.Vector3()),v=bounds.getSize(new T.Vector3())
- const w=224,h=128,k=Math.max(v.x/w,v.y/h)*.59
+ const w=plan?1280:224,h=plan?720:128,k=Math.max(v.x/w,v.y/h)*.59
  const cam=new T.OrthographicCamera(-w*k,w*k,h*k,-h*k,.1,120)
  cam.position.set(c.x,c.y,50)
  const target=new T.WebGLRenderTarget(w,h,{samples:2})
@@ -289,6 +291,8 @@ export function portrait(renderer,scene,item,slot=-1){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h
  const ctx=cv.getContext('2d'),data=ctx.createImageData(w,h)
  for(let i=0;i<h;i++)data.data.set(pixels.subarray(i*w*4,(i+1)*w*4),(h-i-1)*w*4)
+ if(plan)for(let i=0;i<data.data.length;i+=4){
+ data.data[i]=228;data.data[i+1]=201;data.data[i+2]=148}
  ctx.putImageData(data,0,0)
  const url=cv.toDataURL()
  if(cache.size>260)cache.clear()

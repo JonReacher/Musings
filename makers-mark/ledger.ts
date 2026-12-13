@@ -1,3 +1,4 @@
+import { record, roll, tally, quoteLot, lots } from './craft'
 import { level, spend } from './smithy'
 import {
   payments,
@@ -72,13 +73,16 @@ export function ledger(state, action, commit, open, run) {
             e = n * j.energy,
             qty = n * (i === 2 && level(s) >= 10 ? 4 : j.count),
             secs = n * duration(s, j.seconds)
+          const price = quoteLot(s, i + 9, qty, j.price / j.count)
           const enough = s.stock[a] >= amount
           return (
             '<hr><b>' +
             j.name +
             ' · ' +
             (i === 2 ? s.stock[1] : x.goods[i]) +
-            ' in stock</b><p>' +
+            ' in stock</b><div class="by">' +
+            tally(lots(s)[i === 2 ? 1 : i + 9]) +
+            '</div><p>' +
             amount +
             (a ? ' ore' : ' hardwood') +
             ' of ' +
@@ -86,7 +90,7 @@ export function ledger(state, action, commit, open, run) {
             ' · ' +
             e +
             ' stamina' +
-            (j.price ? ' · Sale ' + n * j.price + ' silver' : '') +
+            (j.price ? ' · Base sale ' + n * j.price + ' silver' : '') +
             '</p>' +
             (i === 2
               ? ''
@@ -94,12 +98,27 @@ export function ledger(state, action, commit, open, run) {
                   'Make ' + qty + ' · ' + secs.toFixed(1) + 's',
                   () =>
                     run(qty + ' ' + j.name, secs, () => {
+                      const grades = Array.from(
+                        { length: n },
+                        () => roll(level(s), i * 5).q,
+                      )
                       const msg = spend(s, e, n * j.xp, true)
                       if (!msg) return
                       s.stock[a] -= amount
-                      x.goods[i] += qty
+                      for (const q of grades) {
+                        x.goods[i] += j.count
+                        record(s, i + 9, j.count, q)
+                      }
                       if (!i) s.practice += n
-                      commit(msg + ' · Added ' + qty + ' ' + j.name)
+                      commit(
+                        msg +
+                          ' · ' +
+                          tally(grades) +
+                          ' · Added ' +
+                          qty +
+                          ' ' +
+                          j.name,
+                      )
                     }),
                   enough && s.stamina >= e,
                   'produce' + i,
@@ -121,10 +140,10 @@ export function ledger(state, action, commit, open, run) {
               : '') +
             (i < 2
               ? action(
-                  'Sell ' + qty + ' · ' + n * j.price + ' silver',
+                  'Sell ' + qty + ' · ' + price + ' silver',
                   () => {
                     x.goods[i] -= qty
-                    state.silver += n * j.price
+                    state.silver += price
                     commit('Stock sold')
                   },
                   x.goods[i] >= qty,
@@ -279,7 +298,7 @@ export function ledger(state, action, commit, open, run) {
       return {
         name,
         date: Date.now(),
-        data: { ...structuredClone(state), version: 9 },
+        data: { ...structuredClone(state), version: 10 },
       }
     }
     return (

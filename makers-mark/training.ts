@@ -6,7 +6,7 @@ export function training(career:Career){
  let active=false,backup:Career,stage=0,offered=false
  const shop=career.shop
  function swap(next:Career){
- Reflect.deleteProperty(shop,"shift");Object.assign(shop,next.shop)
+ Reflect.deleteProperty(shop,"lots");Reflect.deleteProperty(shop,"shift");Object.assign(shop,next.shop)
  Object.assign(career,next,{shop})}
  function read(){
  try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}}
@@ -31,7 +31,7 @@ export function training(career:Career){
  [1,'smelt0','Recover metal','Select the river watch relic. It leaves your inventory and gives you metal, experience and a new design.'],
  [3,'nails','Earn your first silver','Make one batch of nails. In career, Journal → Production stocks batches or assigns Mira to orders. The sale earns 3 silver and brings you to Smithing 5, unlocking the design menu.'],
  [3,'stamp','Choose your signature','Select Choose your mark. Pick a symbol and trace the numbered points once. Future work will carry your signature.'],
- [3,'craft','Finish your first piece','Keep the plain design and select Forge Sword. Your skill is below difficulty 10, so expect a rough finish.'],
+ [3,'craft','Finish your first piece','For this lesson only, borrow Smithing 100. Open the forge, choose all four parts and forge a sword. Choose Commission to inspect it.'],
  [5,'inspect0','Inspect and deliver','Select Inspect to return to the finished piece. Choose a finish, then deliver it to Captain Mara.'],
  [2,'buy0','Buy supplies','Buy four hardwood for 3 silver. Compare your stock and remaining balance before you buy.'],
  [4,'sleep','End your shift','In career the bed also saves games. Rest advances wages and deadlines. This restores stamina and refreshes the free salvage at Trade.']
@@ -42,6 +42,7 @@ export function training(career:Career){
  if(stage===1&&shop.stock[4]>=2)stage++
  if(stage===2&&shop.practice&&level(shop)>=5)stage++
  if(stage===3&&career.signature)stage++
+ if(stage===4){shop.end=Math.max(4,shop.end);shop.xp=Math.max(1000,shop.xp)}
  if(stage===4&&shop.items.some(a=>a.id&&a.type===0))stage++
  if(stage===5&&career.count)stage++
  if(stage===6&&shop.stock[0]>=10)stage++

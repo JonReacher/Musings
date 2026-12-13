@@ -223,3 +223,10 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 @keyframes glow{to{filter:brightness(1.23) sepia(.24)}}
 #deskTime{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
 @media(max-width:390px){#shop #funds{font-size:14px;flex-wrap:wrap}#shop #funds button{padding:5px;font-size:11px}#deskTime{font-size:12px}}
+.resources{display:grid;grid-template-columns:repeat(9,1fr);flex:none;background:#1d1812e8;border-bottom:1px solid #73593a;padding:5px 0}
+.resources span{display:grid;justify-items:center;color:#ebcd94;font:15px Georgia,serif}
+.resources svg{width:29px;max-width:95%;height:18px}
+#purse{position:absolute;left:50%;bottom:65px;width:min(390px,90%);transform:translateX(-50%);pointer-events:none}
+.reading #purse,.quiet #purse,#shop:has(#lesson:not([hidden])) #purse{display:none}
+@media(max-width:800px){#purse{bottom:auto;top:56px;width:min(330px,92%)}}
+@media(max-height:540px){.resources span{display:flex;justify-content:center;font-size:12px}.resources svg{width:17px}}

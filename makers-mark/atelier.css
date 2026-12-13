@@ -98,3 +98,34 @@ body.designing #learn,body.designing #library{display:none}
  #atelier{grid-template-rows:50px 64px 270px auto auto}
  #catalog button{scroll-margin-top:55px}
 }
+#drawing{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at center,#352b1e,#100f0c 80%);pointer-events:none}
+#drawing img{position:absolute;inset:10% 4% 2% 10%;width:86%;height:88%;object-fit:contain;filter:drop-shadow(0 5px 10px #000a)}
+.assay{position:absolute;left:10px;top:14%;height:76%;display:flex;flex-direction:column;align-items:center;gap:6px;color:#edd398;font-size:15px}
+.assay small{font-size:9px;letter-spacing:1px}
+.assay div{width:17px;flex:1;border:1px solid #a48a59;position:relative;background:repeating-linear-gradient(0deg,#211a11 0 5%,#776043 5% 5.6%)}
+.assay i,.assay em{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(#f1bd5a,#a94c1b)}
+.assay em{width:33px;height:3px;left:-9px;background:#fff7d4;box-shadow:0 0 9px #ffb854;transition:bottom .45s}
+.quantity{display:grid;grid-template-columns:repeat(3,1fr) 5fr;gap:4px}
+#purchase .quantity [data-count]:not(.lit){background:#30271e;color:#c9a86c}
+#purchase .quantity button{padding:8px 2px;font-size:14px}
+.labour{width:145px;display:block;margin:auto}
+.mallet{transform-origin:148px 42px;animation:strike .65s infinite}
+.flash{animation:flash .65s infinite}
+.flame{transform-origin:80px 85px;animation:flicker .42s ease-in-out infinite alternate}
+.flame+.flame{animation-delay:-.23s}
+@keyframes strike{0%,100%,83%{transform:rotate(0)}60%{transform:rotate(32deg)}}
+@keyframes flash{0%,70%,100%{opacity:0}84%{opacity:1}}
+@keyframes flicker{to{transform:scale(.88,.74) skewX(6deg)}}
+#working{max-height:90dvh;overflow:auto}
+#working h2{margin:8px 0;font-size:22px}
+#working p{margin:6px}
+#temper{color:#ffc776;font-size:16px}
+#working::backdrop{background:#08050155}
+@media(max-width:800px){#working:has(#temper:not(:empty)){margin:auto auto 5dvh}#drawing img{left:14%;width:82%}}
+@media(max-width:800px) and (min-height:600px){
+ #stores{position:sticky;top:calc(50px + min(36dvh,340px));z-index:2;grid-template-columns:repeat(9,minmax(0,1fr))}
+ #stores>div{display:grid;justify-items:center;padding:2px 0;gap:0;font-size:13px}
+ #stores span{display:none}
+ #stores svg{width:25px}
+ #catalog button{scroll-margin-top:calc(36dvh + 120px)}
+}

@@ -94,7 +94,7 @@ try{
  else state.archive=JSON.parse(localStorage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
 }catch{stored=false}
 function save(){
- state.version=9
+ state.version=10
  if(lesson.active){stored=lesson.save();return}
  try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
 }
@@ -132,7 +132,7 @@ function work(){
  <div class="label">Finish<span>${finishes[state.finish]}</span></div><div class="row">${gradients.map((g,i)=>`<button title="${finishes[i]}" aria-pressed="${i===state.finish}" class="metal choice ${i===state.finish?'selected':''}" style="background:linear-gradient(130deg,${g})"></button>`).join('')}</div>
  <div class="by bonus">+5 silver for ${finishes[j.finish]}${j.finish===state.finish?' ✓':''}</div>
  <button id="edit">${icon(current.m)}<span>${label(current)}</span><span>Keep in stock ›</span></button>
- <button class="primary" id="deliver">Deliver · ${j.fee+(j.finish===state.finish?5:0)} silver</button>
+ <button class="primary" id="deliver">Deliver · ${j.fee+(lesson.active?0:current.value||0)+(j.finish===state.finish?5:0)} silver</button>
  <button id="trial" class="sub">Guild trial · +1 bonus guild point</button>`
  connect()
  panel.querySelectorAll('.metal').forEach((b,i)=>b.onclick=()=>{state.finish=i;current.f=i;save();tone();work();panel.querySelectorAll('.metal')[i].focus()})
@@ -182,7 +182,8 @@ function complete(trial:boolean){
  const old=rank(),j=job()
  if(!current||!shopState.items.includes(current))return
  take(shopState,shopState.items.indexOf(current))
- const next=deliver(state,trial)
+ const premium=lesson.active?0:(current.value||0)
+ const next=deliver(state,trial);next.silver+=premium;next.archive[0].paid+=premium
  next.archive[0]={...current,...next.archive[0],m:current.m,initials:current.initials}
  Object.assign(state,next);current=null;save();tone(780)
  const d=state.archive[0]

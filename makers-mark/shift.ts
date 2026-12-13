@@ -1,3 +1,4 @@
+import { emblem, roll, ranks, gradeBar, record, lots } from './craft'
 import { level, materials } from './smithy'
 export const wage = 4,
   minutesPerSecond = 15
@@ -39,7 +40,7 @@ export const jobs = [
     xp: 6,
   },
 ]
-export const payments = [35, 51, 96, 120]
+export const payments = [35, 51, 96, 210]
 export const visitors = [
   [
     'Osric',
@@ -76,6 +77,7 @@ export const visitors = [
 ] as const
 export function init(s) {
   s.assistant = false
+  lots(s)
   return (s.shift ??= {
     minute: 420,
     rep: 0,
@@ -170,10 +172,20 @@ export function advance(state, seconds) {
     if (q.id === 3) s.stock[0] += q.output
     else if (q.id === 2) s.stock[1] += q.output
     else x.goods[q.id] += q.output
+    const quality = roll(Math.floor(s.helperXP / 10), [0, 5, 0, 0][q.id]).q
+    record(s, [9, 10, 1, 0][q.id], q.output, quality)
     s.helperXP += j.xp
     x.queue.shift()
     x.message =
-      'Mira finished ' + q.output + ' ' + j.name + ' · +' + j.xp + ' XP'
+      'Mira finished ' +
+      ranks[quality] +
+      ' · ' +
+      q.output +
+      ' ' +
+      j.name +
+      ' · +' +
+      j.xp +
+      ' XP'
   }
 }
 export function delegate(s, id, n) {
@@ -234,7 +246,7 @@ export function deliver(state, o) {
   return name + ' paid ' + o.pay + ' silver · +' + rep + ' reputation'
 }
 export let busy: any = null
-export function work(s, label, seconds, tone, finish) {
+export function work(s, label, seconds, tone, finish, results: any[] = []) {
   if (busy) return
   busy = s
   const d = document.createElement('dialog')
@@ -243,15 +255,57 @@ export function work(s, label, seconds, tone, finish) {
   d.innerHTML =
     '<small>RIVER GATE · AT WORK</small><h2></h2><progress max="1"></progress><p></p>'
   d.querySelector('h2').textContent = label
+  d.querySelector('h2').insertAdjacentHTML(
+    'afterend',
+    emblem(label) + '<div id="temper"></div>',
+  )
+  let tick = -1
+  const line = document.querySelector<HTMLElement>('#drawing .assay em')
+  if (results.length && !line)
+    d.insertAdjacentHTML('beforeend', gradeBar(results[0].target))
+  const marker = line || d.querySelector<HTMLElement>('em')
   document.body.append(d)
   d.showModal()
   const start = performance.now()
+  d.querySelector('p').textContent = seconds.toFixed(1) + ' seconds remaining'
+  d.querySelector('progress').value = 0
   let beat = -1
   const timer = setInterval(() => {
     const elapsed = (performance.now() - start) / 1000
+    if (results.length) {
+      const span = seconds / results.length,
+        index = Math.min(results.length - 1, Math.floor(elapsed / span))
+      const r = results[index],
+        local = elapsed - index * span
+      const next = index * 100 + Math.floor(local)
+      if (next !== tick) {
+        tick = next
+        const final = local >= span - 1
+        const drift = final
+          ? (r.q - r.normal) * 12
+          : local < 1
+            ? 0
+            : Math.round((Math.random() - 0.5) * 10)
+        marker.style.bottom =
+          Math.max(1, Math.min(99, (r.target + drift) / 1.8)) + '%'
+        d.querySelector('#temper').textContent =
+          index +
+          1 +
+          ' / ' +
+          results.length +
+          ' · ' +
+          (final ? ranks[r.q] : 'Nominal ' + ranks[r.normal])
+      }
+    }
     if (Math.floor(elapsed * 1.6) !== beat) {
       beat = Math.floor(elapsed * 1.6)
-      tone(beat % 2 ? 260 : 190)
+      tone(
+        /Refining|Salvage/i.test(label)
+          ? 85 + Math.random() * 45
+          : beat % 2
+            ? 460
+            : 290,
+      )
     }
     d.querySelector('progress').value = elapsed / seconds
     d.querySelector('p').textContent =

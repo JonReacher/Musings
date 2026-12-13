@@ -1,14 +1,16 @@
 import {ambience} from './ambience'
 import * as T from 'three'
 import {interior} from './interior'
-import {stations} from './training'
+import {stations as original} from './training'
+import {hang} from './broadside'
+const stations=[...original,'Guild poster']
 
 const marks=[
  [-3.23,1.45,-3.52,-3.22,-2.13],
  [0,1.85,-3.1,0,-1.62],
  [3.28,1.55,-3.62,3.28,-2.18],
  [-1.74,1.32,.46,-1.72,1.85],
- [4.33,1.04,1.2,2.68,1.19]
+ [4.33,1.04,1.2,2.68,1.19],[-5.03,1.77,1.85,-3.42,1.85]
 ]
 const blocks=[
  [3.08,5.8,5.78,8.17],[2.96,4.93,8.1,9.32],
@@ -67,7 +69,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  scene=new T.Scene();scene.background=new T.Color(0x241911);scene.fog=new T.FogExp2(0x30211c,.037)
  camera=new T.PerspectiveCamera(64,1,.038,78)
  renderer=new T.WebGLRenderer({canvas,antialias:!software,powerPreference:'high-performance'})
- animate=interior(scene,software)
+ animate=interior(scene,software);hang(scene)
  new ResizeObserver(resize).observe(canvas)
  resize()}
  function clear(){keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
@@ -80,7 +82,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  function enter(i){
  clear()
  if(document.pointerLockElement===canvas)document.exitPointerLock()
- arrive(i)}
+ arrive(i===5?9:i)}
  function turn(dx,dy){
  if(!running||opened())return
  path=[];destination=-1;yaw-=dx*.0036;pitch=clamp(pitch-dy*.0036,-1.24,1.27);dirty=true}
@@ -138,7 +140,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled){
  const offset=Math.atan2(pos.x-a,pos.z-c)-yaw
  yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*7)
  pitch+=(-.21-pitch)*Math.min(1,dt*6);moving=true
- if(!path.length){finish=destination;yaw=Math.atan2(pos.x-a,pos.z-c);pitch=-.26}
+ if(!path.length){finish=destination;yaw=Math.atan2(pos.x-a,pos.z-c);pitch=finish===5?.1:-.26}
  }else if(x||z){
  const speed=dt*(keys.has('shift')?3.8:2.35)/Math.max(1,Math.hypot(x,z))
  const nx=pos.x+(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,nz=pos.z+(z*Math.cos(yaw)-x*Math.sin(yaw))*speed
