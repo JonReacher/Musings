@@ -1,5 +1,5 @@
 # The Maker’s Mark
-*Game design guide · v0.10 · The first reveal*
+*Game design guide · v0.11 · Visitors at the smithy*
 
 > Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
 
@@ -226,7 +226,7 @@ Forging places a numbered piece in Stock. Thumbnails show its saved appearance. 
 
 ## 17. The working day · v0.9 preview
 
-Open the journal with J. Osric wants 100 nails. Ten batches cost ten ore and 120 stamina. Sell them individually for 30 silver or deliver the complete order for 35 and earn a referral. With five ore on hand, a new smith can start immediately. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
+Open the journal with J. From Smithing 30, Osric wants 100 nails. Ten batches cost ten ore and 120 stamina. Sell them individually for 30 silver or deliver the complete order for 35 and earn a referral. Five ore will cover the first half of the order. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
 
 ### Time and pay
 
@@ -236,7 +236,7 @@ Hire Mira at Trade for 30 silver and pay four silver per day. Production reserve
 
 ### Visitors
 
-Osric and Edwin buy routine stock. Reach Smithing 10 and reputation 2 to draw Matthias. His trust and reputation 5 bring Agnes to the shop. Requests arrive at the day boundary with up to three outstanding. Read the listed serial numbers before delivery. The journal offers the least expensive qualifying pieces first. Each late delivery costs one reputation and one point of trust. Repeat customers pay extra for trust.
+Osric and Edwin buy routine stock. Reach Smithing 30 and reputation 2 to draw Matthias. His trust and reputation 5 bring Agnes to the shop. Requests arrive at the day boundary with up to three outstanding. Read the listed serial numbers before delivery. The journal offers the least expensive qualifying pieces first. Each late delivery costs one reputation and one point of trust. Repeat customers pay extra for trust.
 
 ### Storage and testing
 
@@ -261,3 +261,13 @@ Each tier adds 15 required skill and one quarter of the family’s base duration
 The gauge shows required skill. Its line starts level with the fill, wanders each second and settles on the result of the piece’s single roll. At the requirement, nominal quality is Common. A surplus of 25 gives Fine and 50 gives Masterwork. Work below its nominal target, where allowed for routine jobs, starts Rough. The four sale multipliers are 0.65, 1, 1.4 and 2. A roll moves one grade down 10% of the time and up 10%. At a boundary, a blocked move stays at the boundary.
 
 Each completed piece or routine production run rolls independently. Stack grades are kept in receipt order, including Mira’s output. Existing ungraded units enter as Common. Materials keep their grades for stock review, while the smith’s skill sets the odds for each new job. Routine sales consume oldest stock first. Village contracts quote a fixed price. Patron commissions add the piece’s value to the fee in career play.
+
+## 19. Visitors at the smithy · v0.11
+
+Track progress towards the first visitor below the workshop view and in the journal. Reach Smithing 30 to meet Osric. A visitor presents a request when the player is in the workshop and free to respond. Choose to accept, decline or leave the request in the journal. At most one visitor interrupts each day. An accepted order from an older save can still be completed below level 30. Training and Free Forge never trigger career visits. Later goals include new families, perks, better materials and reputation.
+
+The coffee and food counter stands beside the guild poster. Black coffee restores eight stamina for one silver. Bread and cheese restore fifteen for two silver. Buy each once a day. Neither can raise stamina above 100. The second poster lists standing prices in silver by quality for ten nails, four horseshoes and single Tier I pieces. Higher tiers and mixed batches have individual quotes at sale.
+
+The rack holds the five highest valued non-daggers in stock. The table holds the five highest valued daggers. Ties favour the newest serial number. Each display uses a copy of the item's 3D model. Selling, delivering or smelting a piece frees its place immediately. Unworked salvage is excluded. Use the journal’s Display route to see values and open Stock.
+
+The forge header shows current skill alongside silver and stamina. Free Forge labels the simulated skill as practice. Save version 11 retains previous career keys and stores daily servings and visitor history in the shift.

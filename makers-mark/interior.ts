@@ -170,7 +170,13 @@ export function interior(scene:T.Scene,software=false){
  cyl(x,.923*s,z,.357*s,.357*s,.02,timber,beam)
  }
  table(-3.25,-3.65);table(3.25,-3.65)
- barrel(-4.45,-2.74);barrel(-4.34,-1.78,.84);barrel(4.48,3.7);barrel(3.53,3.74,.8)
+ barrel(-4.45,-2.74);barrel(-4.34,-1.78,.84);table(3.73,2.9)
+ box(3.73,.942,2.9,2.21,.014,.85,brick,0x5d251c)
+ for(const z of [2.5,3.3])box(3.73,.952,z,2.2,.006,.014,metal,brass)
+ for(const y of [1.52,2.12])box(4.99,y,1.63,.1,.125,2.95,timber,beam)
+ box(-4.57,.87,.54,.78,.125,1.24,timber,oak)
+ for(const x of [-4.83,-4.31])for(const z of [.04,1.05])box(x,.42,z,.09,.85,.09,timber,beam)
+ box(-4.57,.65,.54,.75,.15,1.13,timber,beam)
  for(let y=0;y<4;y++)for(let j=0;j<5-y;j++){
  let x=-4.1+j*.19+y*.09,z=-3.53+rand()*.15
  cyl(x,1.02+y*.16,z,.097,.094,.67,timber,beam,pi/2,0,9)

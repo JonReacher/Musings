@@ -94,7 +94,7 @@ try{
  else state.archive=JSON.parse(localStorage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
 }catch{stored=false}
 function save(){
- state.version=10
+ state.version=11
  if(lesson.active){stored=lesson.save();return}
  try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
 }
@@ -271,7 +271,7 @@ function welcome(){
  <button class="sub" id="trialForge">Free Forge · Try every design</button><button class="sub" id="skip">Go to my workshop</button>`)
  $('beginLesson').onclick=()=>changeLesson(true,true)
  $('trialForge').onclick=()=>{D.close();$('free').click()}
- $('skip').onclick=()=>D.close()
+ $('skip').onclick=()=>{lesson.dismiss();D.close()}
 }
 $('learn').onclick=welcome
 $('learn').textContent=lesson.active?'End training':'Training'

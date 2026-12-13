@@ -1,3 +1,6 @@
+import {sword,style} from './sword'
+import {best,market} from './exhibits'
+import {goal,offers,refreshment,snacks} from './shift'
 import {resource} from './atelier'
 import {paper} from './broadside'
 import {roll,record,lots,tally,priceFactor,ranks} from './craft'
@@ -11,8 +14,8 @@ const $=id=>document.getElementById(id)
 const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
 let tab=-1,notice=''
 let expanded=false
-const available=()=>!shop.hidden&&!document.querySelector('dialog').open
-const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled)
+const available=()=>!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
+const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style)
 function go(i){fp.go(i)}
 function closeDesk(){expanded=false;shop.classList.remove('reading');fp.pause()}
 $('log').onclick=()=>expanded?closeDesk():open()
@@ -79,12 +82,43 @@ function guide(){
  return '<p>'+text+'</p>'+action('Walk to '+stations[i]+' →',()=>go(i),true,'next')}
 function landing(){
  const j=job()
- return (lesson.active?'':action('Village orders · '+s.shift.orders.length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff'))+(lesson.active?'':action('Walk to the guild poster',()=>go(5),true,'visitPoster'))+'<small>RIVER GATE · DAY '+s.day+'</small><h1>The smithy</h1>'+
+ return (lesson.active?'':'<div class="milestone">'+goal(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff'))+(lesson.active?'':'<div class="two">'+action('Guild poster',()=>go(5),true,'visitPoster')+action('Market rates',()=>go(6),true,'visitMarket')+action('Coffee & food',()=>go(7),true,'visitFood')+action('Display',()=>go(8),true,'visitDisplay')+'</div>')+'<small>RIVER GATE · DAY '+s.day+'</small><h1>The smithy</h1>'+
  (ready(s)?'<p>Commission · '+j.title+'</p><div class="by">'+j.client+' awaits a sword · Smithing 100.</div>':'<p>Earn your place at the anvil before taking a commission.</p><div class="by">'+(s.practice?'✓':'◇')+' Make nails &nbsp; · &nbsp; '+Math.min(5,level(s))+' / 5 Smithing</div>')+
  '<hr><small>NEXT STEP</small>'+guide()+('<hr><small>WALK TO</small><div class="two">'+stations.map((n,i)=>action(n,()=>go(i),true,'visit'+i)).join('')+'</div>')+bag()}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
 const book=ledger(state,action,commit,open,run)
+function welcomeVisitor(){
+ if(!available()||busy||lesson.active||level(s)<30||document.hidden)return
+ const x=s.shift
+ const person=x.orders.find(o=>!o.due&&!o.seen)
+ if(!person||x.visitDay===s.day)return
+ fp.pause()
+ const dialog=document.createElement('dialog')
+ dialog.id='visitor'
+ const handlers={}
+ const choice=(label,fn,ok,id)=>{handlers[id]=fn;return '<button id="'+id+'" class="'+(id.startsWith('accept')?'primary':'sub')+'">'+label+'</button>'}
+ dialog.innerHTML='<small>A VISITOR AT THE SMITHY</small><br>'+book.orders(person,choice)+'<button id="later" class="sub">Review later in the journal</button>'
+ document.body.append(dialog)
+ dialog.onclose=()=>dialog.remove()
+ dialog.onclick=e=>{
+ const id=e.target.id
+ if(id==='later'||handlers[id]){
+ dialog.close();dialog.remove()
+ if(handlers[id]){open(8);handlers[id]()}
+ }}
+ dialog.showModal()
+ person.seen=true;x.visitDay=s.day;save();tone(580)
+}
+function refreshments(){
+ return '<p>One serving of each per day. Stamina stops at 100.</p>'+snacks.map((f,i)=>{
+ const taken=s.shift.meals?.[i]===s.day
+ return action(f.name+' · '+f.price+' silver<div class="by">'+(taken?'Back tomorrow':'+'+f.gain+' stamina')+'</div>',()=>commit(refreshment(state,i)),!taken&&s.stamina<100&&state.silver>=f.price,'meal'+i)
+ }).join('')+action('Return to work',closeDesk)
+}
+function exhibit(){
+ return [false,true].map(small=>'<small>'+(small?'Dagger table':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.open(false,true))
+}
 let last=performance.now(),checkpoint=0
 function hud(){
  $('log').textContent='Day '+s.day+' · '+clock(s)+' · Journal'
@@ -95,6 +129,7 @@ function hud(){
 setInterval(()=>{
  const now=performance.now(),dt=(now-last)/1000;last=now
  const x=init(s)
+ if(!state.loading)welcomeVisitor()
  if(state.loading||document.hidden||((busy!==s)&&!x.queue.length))return
  const count=x.queue.length,day=s.day
  advance(state,dt)
@@ -169,22 +204,22 @@ function pack(){
  (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
  link('Sell · '+(a.value||5),()=>{take(s,i);state.silver+=a.value||5;commit('Sold '+a.name)},'sell'+i)+link('Smelt →',()=>go(1))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')+bag()}
 function training(){
- return '<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
+ return '<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+
  '<div class="by">Earn a point every 15 levels. Perks unlock automatically.</div>'+
  perks.map(([v,n,d])=>'<p>'+(level(s)>=v?'✓ ':'')+v+' · '+n+'</p><div class="by">'+d+'</div>').join('')+
  (s.helper?'<p>Mira · Smithing '+Math.floor(s.helperXP/10)+' · '+s.energy+' stamina</p>':'')}
 function render(){
  buttons.clear()
- init(s);hud()
+ init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
  shop.dataset.station=String(tab)
  $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span>Stamina <span class="bar"><div style="width:'+s.stamina+'%"></div></span>'+s.stamina+'</span><span>'+state.silver+' silver</span>'+link('Inventory ('+s.items.length+')',()=>open(5),'bag')
  const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span>'+s.stamina+' stamina</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
- const top=tab<0?'':('<small>DAY '+s.day+' · SMITHING '+level(s)+' · '+s.xp+' XP</small><h1>'+[...stations,'Inventory','Perks','Production','Village orders','Guild poster'][tab]+'</h1>')
- const content=tab<0?landing():[refinery,smelter,trade,forgePanel,rest,pack,training,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">'][tab]()
+ const top=tab<0?'':('<small>DAY '+s.day+' · SMITHING '+level(s)+' · '+s.xp+' XP</small><h1>'+[...stations,'Inventory','Perks','Production','Village orders','Guild poster','Market rates','Coffee & food','Finest stock'][tab]+'</h1>')
+ const content=tab<0?landing():[refinery,smelter,trade,forgePanel,rest,pack,training,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+resource(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
- shop.insertAdjacentHTML('beforeend','<div id="purse">'+strip+'</div>')
+ shop.insertAdjacentHTML('beforeend','<div id="purse"><div class="milestone">'+(level(s)<30?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'+strip+'</div>')
  desk.innerHTML=header+strip+'<div class="scrollDesk"><div class="row deskNav">'+link('Overview',()=>open())+link('Inventory',()=>open(5))+link('Perks',()=>open(6))+(state.signature&&!lesson.active?link('Mark',edit):'')+'</div><hr>'+top+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'<div id="advice"></div>'+
  (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<30?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'

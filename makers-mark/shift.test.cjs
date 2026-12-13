@@ -26,7 +26,7 @@ const { chromium } = require('playwright'),
     await click('skip')
     await click('log')
     await click('orders')
-    await click('accept0')
+    assert.equal(await p.locator('#accept0').count(),0)
     await p.screenshot({ path: '/tmp/orders.png' })
     await p.getByText('Overview', { exact: true }).click()
     await click('staff')

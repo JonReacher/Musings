@@ -78,17 +78,65 @@ export const visitors = [
 export function init(s) {
   s.assistant = false
   lots(s)
-  return (s.shift ??= {
+  const x = (s.shift ??= {
     minute: 420,
     rep: 0,
     relations: [0, 0, 0, 0],
     goods: [0, 0],
     queue: [],
-    orders: [{ id: 0 }],
-    message: 'Check the journal for local requests.',
+    orders: [],
+    message: '',
     tools: false,
     debt: 0,
   })
+  if (!x.visitsStarted && level(s) >= 30) {
+    x.visitsStarted = true
+    if (!x.orders.length) x.orders.push({ id: 0 })
+  }
+  return x
+}
+export const offers = (s) =>
+  s.shift.orders.filter((o) => o.due || level(s) >= 30)
+export const snacks = [
+  { name: 'Black coffee', gain: 8, price: 1 },
+  { name: 'Bread & cheese', gain: 15, price: 2 },
+]
+export function refreshment(state, i) {
+  const s = state.shop,
+    x = init(s),
+    food = snacks[i]
+  if (
+    !food ||
+    s.stamina >= 100 ||
+    state.silver < food.price ||
+    x.meals?.[i] === s.day
+  )
+    return ''
+  const gain = Math.min(food.gain, 100 - s.stamina)
+  state.silver -= food.price
+  s.stamina += gain
+  ;(x.meals ??= [])[i] = s.day
+  return food.name + ' · +' + gain + ' stamina'
+}
+export function goal(s) {
+  const l = level(s)
+  const next = [
+    [5, 'Choose your mark'],
+    [10, 'First dagger'],
+    [30, 'Visiting customers and axes'],
+    [40, 'Fine steel'],
+    [50, 'First mace'],
+    [70, 'First polearm'],
+    [75, 'More discoveries'],
+    [100, 'First sword'],
+    [125, 'Lower refining costs'],
+    [160, 'Tier V swords'],
+    [210, 'Masterwork Tier V swords'],
+  ].find(([n]) => l < n)
+  if (l >= 25 + s.end * 25) return 'Raise Endurance in Perks to keep learning'
+  return next
+    ? next[1] + ' at Smithing ' + next[0]
+    : 'Next goal · Earn ' + (s.shift.rep + 1) + ' reputation'
 }
 export function clock(s) {
   const m = Math.floor(init(s).minute),
@@ -160,7 +208,8 @@ export function advance(state, seconds) {
             ? level(s) >= 10 && x.rep >= 2
             : true),
     )
-    if (id != null && x.orders.length < 3) x.orders.push({ id })
+    if (level(s) >= 30 && id != null && x.orders.length < 3)
+      x.orders.push({ id })
   }
   while (seconds > 0 && x.queue.length) {
     const q = x.queue[0],

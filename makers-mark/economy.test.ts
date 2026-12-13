@@ -1,12 +1,24 @@
 import assert from 'node:assert/strict'
 import { fresh } from './smithy'
-import { init, advance, delegate, deliver, rest } from './shift'
+import {
+  offers,
+  refreshment,
+  init,
+  advance,
+  delegate,
+  deliver,
+  rest,
+} from './shift'
 const state = {
   shop: { ...fresh(), helper: true, assistant: true },
   silver: 10,
 }
 const s = state.shop,
   x = init(s)
+assert.equal(offers(s).length, 0)
+s.xp = 300
+init(s)
+assert.equal(offers(s)[0].id, 0)
 assert.equal(s.assistant, false)
 assert(delegate(s, 2, 4))
 assert.equal(s.stock[0], 0)
@@ -46,3 +58,28 @@ assert.equal(x.minute, 420)
 rest(state)
 assert.equal(s.day, 4)
 assert.equal(state.silver, 33)
+
+const cafe = { silver: 4, shop: fresh() }
+assert(!refreshment(cafe, 0))
+cafe.shop.stamina = 90
+assert(refreshment(cafe, 0))
+assert(!refreshment(cafe, 0))
+assert(refreshment(cafe, 1))
+assert.equal(cafe.silver, 1)
+assert.equal(cafe.shop.stamina, 100)
+rest(cafe)
+cafe.shop.stamina = 50
+assert(refreshment(cafe, 0))
+assert(!refreshment(cafe, 1))
+assert.equal(cafe.silver, 0)
+assert.equal(cafe.shop.stamina, 58)
+const novice = { shop: fresh(), silver: 0 }
+const early = init(novice.shop)
+rest(novice)
+assert.equal(early.orders.length, 0)
+early.orders.push({ id: 0, due: 5 }, { id: 1 })
+assert.equal(offers(novice.shop).length, 1)
+novice.shop.xp = 300
+init(novice.shop)
+assert.equal(offers(novice.shop).length, 2)
+console.log('Refreshments, visitor gate and legacy orders passed')

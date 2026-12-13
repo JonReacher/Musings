@@ -116,7 +116,15 @@ body.designing #learn,body.designing #library{display:none}
 @keyframes strike{0%,100%,83%{transform:rotate(0)}60%{transform:rotate(32deg)}}
 @keyframes flash{0%,70%,100%{opacity:0}84%{opacity:1}}
 @keyframes flicker{to{transform:scale(.88,.74) skewX(6deg)}}
-#working{max-height:90dvh;overflow:auto}
+#working{max-height:94dvh;overflow:hidden;overflow:clip;padding:clamp(12px,4dvh,30px) 18px;font-variant-numeric:tabular-nums}
+#working .labour{height:min(94px,25dvh);overflow:hidden}
+#working #temper{height:22px;line-height:22px}
+#working h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#working progress{display:block;margin:6px 0}
+#forgeSkill{font-weight:400;color:#f1d299;white-space:nowrap}
+@media(max-width:1120px){#aTop small{display:none}}
+@media(max-width:600px){#aTop>div:first-child{display:grid;grid-template-columns:auto auto;gap:0 10px;align-content:center;font-size:14px;line-height:19px}#forgeSkill{grid-column:1/-1}#aTop>div{gap:3px}}
+@media(max-height:360px){#working h2,#working p{margin:1px}#working .labour{height:18dvh}}
 #working h2{margin:8px 0;font-size:22px}
 #working p{margin:6px}
 #temper{color:#ffc776;font-size:16px}

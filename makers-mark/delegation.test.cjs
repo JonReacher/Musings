@@ -15,8 +15,9 @@ const { chromium } = require('playwright'),
     const click = (id) => p.locator('#' + id).evaluate((e) => e.click())
     await click('skip')
     await click('log')
-    await click('orders')
-    await click('accept0')
+    await click('staff')
+    await click('produce0')
+    await p.waitForSelector('#working',{state:'detached'})
     await p.evaluate(() => {
       const key = 'makers-career-v2',
         data = JSON.parse(localStorage.getItem(key))

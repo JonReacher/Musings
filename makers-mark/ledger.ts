@@ -1,3 +1,4 @@
+import { offers } from './shift'
 import { record, roll, tally, quoteLot, lots } from './craft'
 import { level, spend } from './smithy'
 import {
@@ -190,15 +191,24 @@ export function ledger(state, action, commit, open, run) {
       production()
     )
   }
-  function orders() {
+  function orders(visitor = null, button = action) {
     const x = init(s)
+    if (!visitor && !offers(s).length)
+      return (
+        '<p>' +
+        (level(s) < 30
+          ? 'Customers begin visiting at Smithing 30.'
+          : 'No open requests. Check back tomorrow.') +
+        '</p>' +
+        action('Plan production →', () => open(7))
+      )
     return (
       '<small>RIVER GATE · REPUTATION ' +
       x.rep +
       '</small><p>' +
       x.message +
       '</p>' +
-      x.orders
+      (visitor ? [visitor] : offers(s))
         .map((o) => {
           const i = o.id,
             [name, title, line, num, days, rep] = visitors[i],
@@ -237,7 +247,7 @@ export function ledger(state, action, commit, open, run) {
               : days + ' days including today') +
             ' · Late −1 trust & renown</p>' +
             (o.due
-              ? action(
+              ? button(
                   'Deliver from stock' +
                     (i >= 2
                       ? ' · ' +
@@ -250,7 +260,7 @@ export function ledger(state, action, commit, open, run) {
                   have >= num,
                   'deliver' + i,
                 )
-              : action(
+              : button(
                   'Accept order',
                   () => {
                     o.due = s.day + days
@@ -260,7 +270,7 @@ export function ledger(state, action, commit, open, run) {
                   true,
                   'accept' + i,
                 ) +
-                action(
+                button(
                   'Decline',
                   () => {
                     x.orders.splice(x.orders.indexOf(o), 1)
@@ -274,7 +284,7 @@ export function ledger(state, action, commit, open, run) {
           )
         })
         .join('') +
-      action('Plan production →', () => open(7))
+      (visitor ? '' : action('Plan production →', () => open(7)))
     )
   }
   function bed() {
@@ -298,7 +308,7 @@ export function ledger(state, action, commit, open, run) {
       return {
         name,
         date: Date.now(),
-        data: { ...structuredClone(state), version: 10 },
+        data: { ...structuredClone(state), version: 11 },
       }
     }
     return (

@@ -230,3 +230,11 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 .reading #purse,.quiet #purse,#shop:has(#lesson:not([hidden])) #purse{display:none}
 @media(max-width:800px){#purse{bottom:auto;top:56px;width:min(330px,92%)}}
 @media(max-height:540px){.resources span{display:flex;justify-content:center;font-size:12px}.resources svg{width:17px}}
+.milestone{padding:7px 10px;background:#24190fe6;color:#e8cb90;text-align:center;font-size:16px;border-top:1px solid #78572f}
+#visitor{max-width:415px;background:radial-gradient(ellipse at top,#3a2c1e,#181512 72%);border:1px solid #ac8754}
+#visitor p{font-size:19px}
+#visitor svg{width:82px;height:88px}
+#visitor .sub{display:block;width:100%;margin-top:5px}
+#visitor hr{margin:9px auto}
+#visitor p:empty{display:none}
+@media(max-width:800px){#purse .milestone{font-size:13px;padding:3px}}
