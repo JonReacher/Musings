@@ -1,5 +1,8 @@
+import * as T from 'three'
 export function buildFurnishings({
   shadow,
+  piece,
+  software,
   box,
   cyl,
   timber,
@@ -34,6 +37,35 @@ export function buildFurnishings({
       box(x, 0.73, z + s * 0.32, 2.16, 0.17, 0.09, timber, beam)
       box(x + 0.96 * s, 0.28, z, 0.1, 0.12, 0.81)
     }
+    for (const side of [-1, 1]) {
+      box(
+        x + 0.731 * side,
+        0.52,
+        z,
+        0.082,
+        0.76,
+        0.094,
+        timber,
+        beam,
+        0.009,
+        0,
+        side * 0.72,
+      )
+      for (let i = -2; i <= 2; i++)
+        cyl(
+          x + 0.96 * side,
+          0.932,
+          z + i * 0.193,
+          0.013,
+          0.014,
+          0.005,
+          metal,
+          iron,
+          0,
+          0,
+          8,
+        )
+    }
     box(x, 0.22, z, 2.11, 0.1, 0.11)
     for (let i = -2; i <= 2; i++)
       box(x, 0.87, z + i * 0.193, 2.32, 0.125, 0.19, timber, oak, 0.009)
@@ -42,6 +74,74 @@ export function buildFurnishings({
   }
   function barrel(x, z, s = 1) {
     shadow(x, z, 1.46 * s, 1.46 * s)
+    if (!software) {
+      // Closed radial staves follow a cooper's bulge, separated by narrow seams.
+      for (let i = 0; i < 20; i++) {
+        const shape = new T.Shape()
+        shape.moveTo(0.36, 0)
+        shape.bezierCurveTo(0.45, 0.28, 0.45, 0.64, 0.36, 0.92)
+        shape.lineTo(0.336, 0.92)
+        shape.bezierCurveTo(0.426, 0.64, 0.426, 0.28, 0.336, 0)
+        shape.closePath()
+        const profile = shape.getPoints(5).map((p) => p.multiplyScalar(s))
+        const stave = new T.LatheGeometry(
+          profile,
+          2,
+          (i * pi) / 10,
+          pi / 10 - 0.006,
+        )
+        piece(
+          stave,
+          timber,
+          [0xa47249, 0xb98659, 0x96643d, 0x8a5734, 0xb17c54][i % 5],
+          x,
+          0,
+          z,
+        )
+      }
+      for (const [y, r] of [
+        [0.09, 0.386],
+        [0.36, 0.428],
+        [0.57, 0.428],
+        [0.83, 0.386],
+      ]) {
+        cyl(
+          x,
+          y * s,
+          z,
+          (r + 0.011) * s,
+          (r + 0.011) * s,
+          0.048 * s,
+          metal,
+          iron,
+          0,
+          0,
+          40,
+        )
+        for (let i = 0; i < 10; i++)
+          piece(
+            new T.IcosahedronGeometry(0.014 * s),
+            metal,
+            0x847667,
+            x + s * (r + 0.01) * Math.cos(0.628 * i),
+            y * s,
+            z + s * (r + 0.01) * Math.sin(0.628 * i),
+          )
+      }
+      for (let i = -3; i <= 3; i++)
+        box(
+          x + i * 0.095 * s,
+          0.91 * s,
+          z,
+          0.093 * s,
+          0.029 * s,
+          2 * s * Math.sqrt(0.335 ** 2 - (i * 0.095) ** 2),
+          timber,
+          beam,
+          0.004,
+        )
+      return
+    }
     cyl(x, 0.23 * s, z, 0.434 * s, 0.369 * s, 0.46 * s, timber, beam, 0, 0, 14)
     cyl(x, 0.69 * s, z, 0.37 * s, 0.434 * s, 0.46 * s, timber, oak, 0, 0, 14)
     for (const y of [0.09, 0.36, 0.57, 0.84]) {
@@ -99,9 +199,9 @@ export function buildFurnishings({
       brick,
       rand() < 0.5 ? 0x323333 : 0x686361,
     )
-  for (let z of [-3.98, -3.74])
-    for (let i = 0; i < 3; i++)
-      box(-3.05, 1.92 + i * 0.33, -4.17, 2.12, 0.137, 0.081, timber, beam)
+
+  for (let i = 0; i < 3; i++)
+    box(-3.05, 1.92 + i * 0.33, -4.17, 2.12, 0.137, 0.081, timber, beam)
   for (let i = 0; i < 7; i++) {
     let x = -3.96 + i * 0.282,
       y = 1.95 + rand() * 0.25

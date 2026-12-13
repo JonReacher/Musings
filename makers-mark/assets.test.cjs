@@ -1,0 +1,31 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const root = path.join(__dirname,'textures')
+const bytes = fs.readFileSync(path.join(root,'workshop.glb'))
+assert.equal(bytes.toString('ascii',0,4),'glTF')
+assert.equal(bytes.readUInt32LE(4),2)
+assert.equal(bytes.readUInt32LE(8),bytes.length)
+const json = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
+assert.deepEqual(json.nodes.map(n=>n.name).sort(),['Clay','Gritstone','Linen'])
+let triangles = 0
+for(const mesh of json.meshes){
+  assert.equal(mesh.primitives.length,1)
+  const {attributes,indices}=mesh.primitives[0]
+  const position=json.accessors[attributes.POSITION]
+  for(const a of ['NORMAL','TEXCOORD_0','COLOR_0']){
+    assert.equal(json.accessors[attributes[a]].count,position.count)
+  }
+  if(mesh.name==='Gritstone'){
+    assert(position.min[1]>-.1 && position.max[1]>4.8)
+    assert(position.max[2]<4.65 && position.min[2]>-4.6)
+  }
+  triangles+=json.accessors[indices].count/3
+}
+let size=bytes.length
+for(const name of ['rock_diff','rock_nor_gl','rock_rough','rock_ao','wood_normal','wood_rough']){
+  const jpeg=fs.readFileSync(path.join(root,name+'.jpg'))
+  assert.equal(jpeg.readUInt16BE(),0xffd8)
+  size+=jpeg.length
+}
+console.log('Workshop assets:',triangles,'triangles,',size,'bytes')

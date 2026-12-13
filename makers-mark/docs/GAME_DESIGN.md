@@ -194,7 +194,7 @@ A station opens its existing work panel on approach by automatic route, or when 
 
 ## 13. A working farrier’s shed
 
-The player has earned a living making nails and horseshoes. The story starts when the smith seeks more ambitious commissions. Reserve polished floors, decorative banners and expensive fittings for a later, prosperous shop. At River Gate, loose straw and grit collect around the edges of packed earth. The hood is blackened and a narrow rail separates the cot from the lane. The trade counter opens onto the street. The alley is scenery in this build.
+The player has earned a living making nails and horseshoes. The story starts when the smith seeks more ambitious commissions. Reserve polished floors, decorative banners and expensive fittings for a later, prosperous shop. At River Gate, loose straw and grit collect around the edges of packed earth. A soot-darkened stone arch encloses the firebox on Balanced and High. Performance retains the blackened iron hood. A narrow rail separates the cot from the lane. The trade counter opens onto the street. The alley is scenery in this build.
 
 Use the hearth as the brightest point inside. Leave enough light from the lane to distinguish the work surfaces. Footfalls use actual distance traveled, with subtle variation across ten soft boot sounds. Standing still or pressing into an obstacle produces no new footsteps.
 

@@ -2,6 +2,8 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 export function lightWorkshop({
   scene,
+  fallback,
+  hoodIron,
   software,
   piece,
   metal,
@@ -99,16 +101,21 @@ export function lightWorkshop({
       material = new T.MeshBasicMaterial({ map: m.map, vertexColors: true })
     }
     if (software && !m.isMeshBasicMaterial) {
-      material.onBeforeCompile = shader => {
+      material.onBeforeCompile = (shader) => {
         shader.uniforms.pulse = pulse
-        shader.vertexShader = 'uniform float pulse;\n' + shader.vertexShader.replace(
-          '#include <color_vertex>', `
+        shader.vertexShader =
+          'uniform float pulse;\n' +
+          shader.vertexShader.replace(
+            '#include <color_vertex>',
+            `
           #include <color_vertex>
           vec3 hearth = position - vec3(0.,1.26,-2.78);
-          vColor.rgb *= 1. + pulse * exp(-.32*dot(hearth,hearth));`)
+          vColor.rgb *= 1. + pulse * exp(-.32*dot(hearth,hearth));`,
+          )
       }
     }
-    scene.add(new T.Mesh(geometry, material))
+    const parent = m === hoodIron ? fallback : scene
+    parent.add(new T.Mesh(geometry, material))
   }
   return pulse
 }

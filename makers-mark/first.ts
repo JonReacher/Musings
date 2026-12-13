@@ -171,7 +171,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
  if(moving||dirty||finish>=0){hud();dirty=false}
  if(finish>=0){enter(finish);dirty=true}
- audio.update(Math.hypot(pos.x,pos.z+3.2),travelled);animate(ms*.001);steam(ms*.001);trial.update(ms);draw(scene)}
+ audio.update(Math.hypot(pos.x,pos.z+3.2),travelled,pos.x,pos.z,yaw);animate(ms*.001);steam(ms*.001);trial.update(ms);draw(scene)}
  document.addEventListener('keydown',e=>{
  if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()

@@ -1,3 +1,4 @@
+import {air,framing,masonry} from './reconstruction'
 import {buildFurnishings} from './furnishings'
 import {buildTerrain} from './terrain'
 import * as T from 'three'
@@ -18,9 +19,11 @@ export function interior(scene:T.Scene,software=false){
  for(let i=0;i<a.count;i++){
  const X=a.getX(i),Y=a.getY(i),Z=a.getZ(i)
  const up=Math.abs(n.getY(i))>.65,side=Math.abs(n.getX(i))>.65
- const vertical=wood&&geometry.parameters?.height>geometry.parameters?.width
+ const dims=geometry.parameters
+ const alongZ=wood&&dims?.depth>Math.max(dims.width,dims.height)
+ const vertical=wood&&dims?.height>dims?.width
  const A=side?Z:X,B=up?Z:Y
- uv.setXY(i,u+(wood?(vertical?A:B)*.69:A*.41),v+(wood?(vertical?B:A)*.37:B*.41))
+ uv.setXY(i,u+(wood?(alongZ?(side?Y:X):vertical?A:B)*.69:A*.41),v+(wood?(alongZ?Z:vertical?B:A)*.37:B*.41))
  colors.push(color.r,color.g,color.b)}
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  g.rotateZ(rz);g.rotateX(rx);g.rotateY(ry);g.translate(x,y,z)
@@ -75,26 +78,41 @@ export function interior(scene:T.Scene,software=false){
  box(0,3.375+.044*z,z,10.4,.216,.22,timber,beam,.01)}
  for(let i=-5;i<=5;i++)box(i,3.58,0,.13,.167,10.18,timber,beam,0,0,0,-.044)
  // Small soot-blackened hood and irregular fieldstone base
- box(0,.37,-3.63,2.35,.76,1.51,rubble,0xab8870)
- box(0,1.44,-4.075,2.35,1.59,.56,rubble,0x504643)
- box(0,.745,-3.53,2.43,.138,1.56,brick,0x493e35,.024)
+ box(0,.37,-3.63,2.35,.76,1.51,rubble,0x675445)
+ box(0,1.44,-4.075,2.35,1.59,.42,rubble,0x231c18)
+ box(0,.745,-3.53,2.68,.138,1.67,brick,0x493e35,.024)
  for(let x of [-1.066,1.066]){
  box(x,1.375,-3.635,.208,1.192,1.275,rubble,0x755743)
  box(x,1.475,-3.03,.074,1.38,.074,metal,iron)}
+ const fallback=new T.Group()
+ const hoodIron=metal.clone()
+ scene.add(fallback)
+ if(!software)masonry(scene,fallback,timber)
+ framing({box,cyl,piece,timber,metal,iron,beam,oak,brick,rand,software,lit,halo})
  const hood=new T.CylinderGeometry(.39,1,1.08,4,1,false,pi/4)
  hood.scale(1.92,1,1.21)
- piece(hood,metal,0x362d28,0,2.63,-3.62)
- box(0,2.073,-3.62,2.77,.149,1.763,metal,iron,.019)
- box(0,3.418,-3.62,1.06,.77,.685,metal,0x292324)
- for(let x=-1.27;x<1.34;x+=.19)cyl(x,2.072,-2.73,.018,.018,.034,metal,0x87817a,pi/2,0,8)
+ piece(hood,hoodIron,0x362d28,0,2.63,-3.62)
+ box(0,2.073,-3.62,2.77,.149,1.763,hoodIron,iron,.019)
+ box(0,3.418,-3.62,1.06,.77,.685,hoodIron,0x292324)
+ for(let x=-1.27;x<1.34;x+=.19)cyl(x,2.072,-2.73,.018,.018,.034,hoodIron,0x87817a,pi/2,0,8)
  for(let i=0;i<110;i++){
  let x=rand()*1.86-.93,z=-2.88-rand()*.47
  lump(x,.82+rand()*.07,z,.1,.069,.081,rand()<.32?lit:brick,rand()<.5?0xe43f08:0x482016)}
+ for(let i=0;i<90;i++){
+ const x=rand()*1.65-.825,z=-3.42+rand()*.48
+ lump(x,.865+rand()*.035,z,.057,.024,.044,lit,rand()<.28?0xffba47:0xc92c04)}
+// Charcoal fines, spent clinker and pale ash at the work edge.
+ if(!software)for(let j=0;j<150;j++){
+ const x=(rand()-.5)*2.83,z=-2.69+rand()**2*1.38
+ const y=Math.abs(x)<1.47&&z< -1.84?.037:.005
+ const r=.009+rand()**4*.044
+ lump(x,y,z,r,.45*r,.74*r,brick,rand()<.28?0xaaa49a:0x2a2622)}
+ const drift=software?null:air(scene,glow)
  const clock=flames(scene,0,.81,-3.26)
  const fire=light(0,1.26,-2.78,0xff7826,8,6)
  const blaze=halo(0,1.18,-2.7,3.6,0xff6515,.58)
  shadow(0,-3.04,5,2.4)
- buildFurnishings({shadow,box,cyl,timber,beam,oak,metal,iron,brick,brass,lump,rand})
+ buildFurnishings({piece,software,shadow,box,cyl,timber,beam,oak,metal,iron,brick,brass,lump,rand})
  // Forging station
  const ax=-1.72,az=.46
  shadow(ax,az,2.2,1.8)
@@ -123,7 +141,7 @@ export function interior(scene:T.Scene,software=false){
  box(4.29,.552,1.12,1.21,.231,2.17,brick,0xe1c5a1,.087)
  box(4.29,.696,.421,.94,.222,.491,brick,0xe6d1aa,.1,.062)
  box(4.29,.652,1.52,1.237,.125,1.374,brick,0x664534,.04)
- for(let z of [1.01,1.07,1.98,2.04])box(4.29,.715,z,1.212,.013,.032,brick,0x876542)
+
  // Crooked plaster houses on both faces of the lane
  const streetWood=new T.MeshBasicMaterial({map:timber.map,vertexColors:true})
  const streetStone=new T.MeshBasicMaterial({map:rubble.map,vertexColors:true})
@@ -181,7 +199,7 @@ export function interior(scene:T.Scene,software=false){
  const x=2.61+s*.27
  cyl(x,1.21,-3.65,.144,.083,.056,metal,brass)
  for(let k of [-1,1])box(x+.053*k,1.4,-3.65,.008,.361,.008,metal,brass,0,0,k*.32)}
- const pulse=lightWorkshop({scene,software,piece,metal,iron,cyl,lit,box,halo,light,batches,streetStone,streetWood})
+ const pulse=lightWorkshop({fallback,hoodIron,scene,software,piece,metal,iron,cyl,lit,box,halo,light,batches,streetStone,streetWood})
  const dust=new T.BufferGeometry(),pts=[],colors=[]
  for(let i=0;i<300;i++){
  pts.push(rand()*8-4,rand()*3.5,rand()*7-3.5)
@@ -193,7 +211,7 @@ export function interior(scene:T.Scene,software=false){
  sparks.setAttribute('position',sparksPos)
  scene.add(new T.Points(sparks,new T.PointsMaterial({size:.016,color:0xffad47})))
  return t=>{
- yard.update(t);clock.value=t;const working=document.querySelector('#working:not(:has(.dawn))')?1:0;motes.position.y=.13*Math.sin(t*.47)
+ drift?.(t);yard.update(t);clock.value=t;const working=document.querySelector('#working:not(:has(.dawn))')?1:0;motes.position.y=.13*Math.sin(t*.47)
  for(let i=0;i<45;i++){
  const a=(t*(.5+.24*Math.cos(i))+i*.3351)%1
  sparksPos.setXYZ(i,Math.cos(i*74)*.79+.065*Math.sin(t*3+i),.86+a*(1+working*.6),-2.78-.14*Math.sin(i))}

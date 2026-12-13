@@ -60,3 +60,34 @@ These captures use the same interior camera in Chromium with software WebGL. The
 | Previous automatic rendering | Pass 1 on High |
 | --- | --- |
 | ![Previous River Gate workshop](docs/river-gate-before.jpg) | ![River Gate with HDR lighting](docs/river-gate-high.jpg) |
+
+### Pass 2 · River Gate reconstruction
+
+| View | Pass 1 | Pass 2 |
+| --- | --- | --- |
+| Entrance | ![Original gate](docs/pass1-gate.jpg) | ![Open doors and braced bays](docs/pass2-gate.jpg) |
+| Workshop | ![Original workshop](docs/pass1-hall.jpg) | ![Workshop from the threshold](docs/pass2-hall.jpg) |
+| Hearth | ![Original iron hood](docs/pass1-fire.jpg) | ![Stone firebox and arch](docs/pass2-fire.jpg) |
+
+The workshop still occupies the original footprint. Balanced and High load a three-mesh GLB containing the stonework, earthenware and tied sacks. The iron hood stays in place while it loads and on a failed model request. Performance keeps the iron hood, simpler barrels and baked diffuse lighting, skipping the GLB, the six extra maps and the haze. Timber framing, doors, the coverlet and animated coals are shared. The daylight shafts are translucent geometry. Smoke and sparks are particles. Web Audio uses camera-relative stereo panning and distance attenuation.
+
+#### Build and capture
+
+From this directory, run `npm ci` and `bash publish.sh`. The repository includes all runtime assets. To regenerate the original model, run `blender -b -P workshop.py` with Blender 4.3.2 before publishing. The generator uses metres, a fixed seed, bevels and per-face texture projection. It writes `textures/workshop.glb` without Draco. Keep the three mesh names in sync with `reconstruction.ts`.
+
+Serve `dist` on port 3000. With Chromium at /usr/bin/chromium, run `node views.cjs pass1` and `node views.cjs pass2`. The baseline needs commit `90fa80f` in local history. The script overrides initial camera values in the browser response only. Both runs use 960 × 620, High, a clean profile and hidden station labels. Animated effects vary. The console reports the mean interval in milliseconds across five animation frames per view. This short software-rendered sample is sensitive to concurrent jobs and shader compilation.
+
+#### Asset credits
+
+The extra maps are [Poly Haven CC0](https://polyhaven.com/license). [Rock Face 03](https://polyhaven.com/a/rock_face_03) supplies diffuse, OpenGL normal, roughness and ambient occlusion. [Rough Wood](https://polyhaven.com/a/rough_wood) supplies OpenGL normal and roughness alongside the existing wood image. To reproduce the resized maps with curl and ImageMagick, run the following from this directory.
+
+```bash
+for spec in rock_face_03:diff:rock_diff rock_face_03:nor_gl:rock_nor_gl rock_face_03:rough:rock_rough rock_face_03:ao:rock_ao rough_wood:nor_gl:wood_normal rough_wood:rough:wood_rough
+do
+  IFS=: read -r asset kind output <<< "$spec"
+  curl -fsSL "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$asset/${asset}_${kind}_1k.jpg" |
+    convert - -resize 768x768 -strip -quality 87 "textures/$output.jpg"
+done
+```
+
+Run `node assets.test.cjs` to verify the GLB structure, mesh names, texture files and bounds. The extra runtime assets total 1,824,308 bytes and the GLB has 15,300 indexed triangles. The minified bundle grew by roughly 70 KiB, including Three's glTF loader. The captures on two virtual CPUs with Chromium SwiftShader measured 2.35 s/frame at the threshold, 3.80 s/frame near the fire and 3.11 s/frame outside on High. Other browser tests shared the CPU. These measurements document the limits of forced High in software and cannot establish native GPU or mobile frame rates. Leave Automatic enabled on software renderers.

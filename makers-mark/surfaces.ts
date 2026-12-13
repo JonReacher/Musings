@@ -62,11 +62,13 @@ export function flames(scene,x,y,z){
  float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
  vec2 p=q*vec2(9.,3.);p.y-=time*2.7;
- p.x+=q.y*(n(p*.8)-.5)*3.;
+ p.x+=q.y*(n(p*.8)-.5)*3.+.22*sin(time*3.+q.y*6.);
+ p+=.23*vec2(n(p*2.3+time),n(p*3.1-time));
+ p.y+=.18*sin(3.*p.x+time);
  float f=n(p)*.54+.29*n(p*2.8)+.12*n(p*6.)+.05*n(p*15.);
  float d=(f-q.y*.74-.07-.35*pow(abs(q.x-.5)*2.,4.))*2.;
  vec3 col=vec3(smoothstep(-.09,.24,d),smoothstep(.1,.77,d),smoothstep(.44,.94,d)*.73);
- gl_FragColor=vec4(col,smoothstep(.0,.04,q.y)*smoothstep(.51,.39,abs(q.x-.5)));}
+ gl_FragColor=vec4(col,smoothstep(.0,.04,q.y)*(1.-smoothstep(.39,.51,abs(q.x-.5))));}
  `})
  for(let i=0;i<3;i++){
  const m=new T.Mesh(new T.PlaneGeometry(1.65-i*.22,1.1-i*.23),fire)
