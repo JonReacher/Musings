@@ -42,7 +42,7 @@ export function route(x,z,tx,tz){
  }
  return []
 }
-export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player,tone){
+export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player){
  root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Drag to look &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas'),use=$('use'),stick=$('stick')
@@ -82,7 +82,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  scene.environmentIntensity=.22
  }
  draw=enhanced?optics(renderer,camera):s=>renderer.render(s,camera)
- animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,tone)
+ animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,audio.trial)
  new ResizeObserver(resize).observe(canvas)
  resize()}
  function clear(){keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
@@ -97,7 +97,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(document.pointerLockElement===canvas)document.exitPointerLock()
  if(i===9){
  if(!player())return
- pos.set(knightMark[3],1.59,knightMark[4]);yaw=0;pitch=-.115;dirty=true
+ pos.set(knightMark[3],1.59,knightMark[4]);yaw=0;pitch=-.18;dirty=true
  trial.enter();return}
  arrive(i>=5?i+4:i)}
  function turn(dx,dy){
@@ -177,7 +177,8 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  const k=e.key.toLowerCase()
  if(trial.active){
  if(k==='escape')trial.leave()
- if(k===' '){e.preventDefault();if(!e.repeat)trial.swing()}
+ const action=[' ','r','f'].indexOf(k)
+ if(action>=0){e.preventDefault();if(!e.repeat)trial.swing(action)}
  return}
  if(k==='h'&&!e.repeat&&!opened()){root.classList.toggle('quiet');return}
  if(k==='j'&&!opened()&&!e.repeat){enter(-1);return}
@@ -188,8 +189,9 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  e.preventDefault();keys.add(k);destination=-1;path=[];dirty=true}})
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()))
  window.addEventListener('blur',clear)
+ canvas.oncontextmenu=e=>{if(trial.active)e.preventDefault()}
  canvas.onpointerdown=e=>{
- if(trial.active){trial.swing();return}
+ if(trial.active){trial.swing(e.button===2?1:e.button===1?2:0);return}
  if(opened()){close();return}
  canvas.focus();canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}}
  canvas.onpointermove=e=>{

@@ -81,16 +81,36 @@ const { chromium } = require('playwright'),
     await p.waitForTimeout(1400)
     await shot('trial')
     assert.match(await p.innerText('#trial strong'), /Sword/)
+    const percent = () => p.innerText('#trial b')
+    assert.equal(await percent(), '0%')
     await p.keyboard.press('Space')
     await p.waitForFunction(() =>
       document.querySelector('#trial output').textContent.includes('strike'),
     )
+    assert.equal(await percent(), '33%')
     await p.waitForTimeout(1100)
-    await click('cycle')
+    await p.keyboard.press('r')
+    await p.waitForFunction(
+      () => document.querySelector('#trial b').textContent === '67%',
+    )
+    await p.waitForTimeout(1100)
+    await p.mouse.click(640, 400, { button: 'middle' })
+    await p.waitForFunction(
+      () => document.querySelector('#trial b').textContent === '100%',
+    )
+    assert.match(await p.innerText('#trial output'), /Assessment complete/)
+    await p.waitForTimeout(1100)
+    await p.evaluate(() => {
+      document.querySelector('#drop').click()
+      document.querySelector('#cycle').click()
+    })
+    assert.equal(await percent(), '0%')
     assert.match(await p.innerText('#trial strong'), /Axe/)
     await p.setViewportSize({ width: 390, height: 780 })
     await p.waitForTimeout(1100)
     await shot('knightMobile')
+    assert.ok((await p.locator('#trial div').boundingBox()).height < 170)
+    assert.equal(await percent(), '0%')
     await p.locator('#swing').click()
     await p.waitForFunction(() =>
       document.querySelector('#trial output').textContent.includes('strike'),

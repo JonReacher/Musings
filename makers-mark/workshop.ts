@@ -15,7 +15,7 @@ const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
 let tab=-1,notice=''
 let expanded=false
 const available=()=>!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
-const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>lesson.active?null:s,tone)
+const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>lesson.active?null:s)
 function go(i){fp.go(i)}
 function closeDesk(){expanded=false;shop.classList.remove('reading');fp.pause()}
 $('log').onclick=()=>expanded?closeDesk():open()

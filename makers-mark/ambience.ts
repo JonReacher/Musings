@@ -230,5 +230,23 @@ export function ambience(enabled: () => boolean) {
     f.start()
     next = ctx.currentTime + 0.18
   }
-  return { start, volume, update }
+  function trial(impact:boolean,index:number){
+    start()
+    if(!ctx||!enabled())return
+    const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.35),ctx.sampleRate)
+    const samples=buffer.getChannelData(0)
+    let noise=0
+    for(let i=0;i<samples.length;i++){
+      const t=i/ctx.sampleRate
+      noise+=.23*(Math.random()*2-1-noise)
+      const thump=Math.sin((104-index*11)*6.28*t+3*(1-Math.exp(-80*t)))
+      samples[i]=impact?(thump*.22+noise*.45)*Math.exp(-21*t):noise*.18*Math.sin(t*9)**2
+    }
+    const source=ctx.createBufferSource()
+    source.buffer=buffer
+    source.playbackRate.value=1.1-index*.1
+    source.connect(ctx.destination)
+    source.start()
+  }
+  return { start, volume, update, trial }
 }
