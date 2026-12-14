@@ -1,0 +1,146 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const { career, seed, openForge } = require('./career-fixture.cjs')
+
+;(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
+  })
+  try {
+    const p = await browser.newPage({ viewport: { width: 960, height: 680 } })
+    p.setDefaultTimeout(60000)
+    const errors = []
+    p.on('pageerror', (e) => {
+      errors.push(e)
+      console.error(e)
+    })
+    const read = () => p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
+    const click = (selector) => p.locator(selector).evaluate((b) => b.click())
+    await p.addInitScript(() => {
+      localStorage.setItem('makers-workshop-graphics', 'low')
+      localStorage.setItem('makers-free-forge-1', 'dormant')
+      localStorage.setItem('makers-practice-v1', 'dormant')
+      sessionStorage.setItem('makers-practice-v1', 'playing')
+    })
+    await p.goto('http://localhost:3000/?mode=training#free')
+    await p.waitForSelector('#shop.reading #advice')
+    assert.match(await p.innerText('#advice'), /Captain Mara · Last Crossing/)
+    assert.match(await p.innerText('#advice'), /hardwood/)
+    assert.equal(await p.locator('#free,#learn,#trialForge,#beginLesson,dialog[open]').count(), 0)
+    await click('#help')
+    assert.doesNotMatch(await p.innerText('article'), /training|free forge/i)
+    await click('#close')
+    await click('#next')
+    await click('#ref0')
+    await p.waitForSelector('#working', { state: 'detached' })
+    const early = await read()
+    assert.deepEqual(early.shop.stock, [6, 3, 5, 0, 0, 0, 0, 0, 0])
+    assert.equal(early.shop.xp, 6)
+    assert.deepEqual(
+      await p.evaluate(() =>
+        ['makers-free-forge-1', 'makers-practice-v1'].map((key) => localStorage.getItem(key)),
+      ),
+      ['dormant', 'dormant'],
+    )
+    await p.reload()
+    assert.match(await p.innerText('#advice'), /Smelt/)
+    assert.deepEqual(await read(), early)
+    console.log('Fresh career and early progress passed')
+
+    const old = career()
+    Object.assign(old, {
+      count: 1,
+      skill: 3,
+      silver: 75,
+      archive: [{ m: 16, initials: '', f: 2, paid: 25, title: 'Last Crossing' }],
+    })
+    old.shop.serial = 7
+    old.shop.items = [
+      {
+        id: 7,
+        type: 0,
+        name: 'Common Sword',
+        quality: 'Common',
+        tier: 1,
+        parts: [1, 1, 1, 1],
+        value: 85,
+        m: 16,
+        initials: '',
+      },
+    ]
+    Object.assign(old.shop.shift, {
+      rep: 3,
+      relations: [2, 1, 0, 0],
+      orders: [{ id: 0, due: 4, pay: 35 }],
+    })
+    await seed(p, old)
+    await openForge(p)
+    await click('#stock')
+    await click('#sellA')
+    const migrated = await read()
+    assert.equal(migrated.silver, 160)
+    for (const k of ['count', 'skill', 'royal', 'archive', 'signature'])
+      assert.deepEqual(migrated[k], old[k])
+    assert.deepEqual(migrated.shop.stock, old.shop.stock)
+    assert.deepEqual(migrated.shop.shift.relations, old.shop.shift.relations)
+    const [order] = migrated.shop.shift.orders
+    assert.equal(order.due, 4)
+    assert.equal(order.pay, 35)
+    assert.ok(order.orderId)
+    console.log('Legacy stock sale, rank, archive and active order passed')
+
+    await click('#blueprint')
+    for (let i = 0; i < 4; i++) await click('[data-pattern="1"]')
+    await click('#makeA')
+    const paid = old.shop.stock.slice()
+    paid[1]--
+    paid[4] -= 2
+    async function resume(stage, stamina, completed) {
+      await p.reload()
+      await p.waitForSelector('#resume')
+      assert.match(await p.innerText('#resume'), new RegExp(stage, 'i'))
+      const { shop } = await read()
+      assert.deepEqual(shop.stock, paid)
+      assert.equal(shop.stamina, stamina)
+      assert.equal(shop.pending[0].id, 8)
+      assert.equal(shop.pending[0].stage, stage)
+      assert.deepEqual(Object.keys(shop.pending[0].results), completed)
+      assert.equal(shop.items.length, 0)
+      await click('#resume')
+    }
+    await resume('hammer', 100, [])
+    await click('#heat button.primary')
+    await resume('quench', 92, ['hammer'])
+    assert.equal(await p.innerText('#heat button.primary'), 'Heat Treat')
+    await p.evaluate(() => {
+      const b = document.querySelector('#heat button.primary')
+      b.click()
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          b.click()
+          resolve()
+        }, 3200),
+      )
+    })
+    await p.waitForSelector('#heat .cooled')
+    await click('#heat button.primary')
+    await resume('grind', 86, ['hammer', 'quench'])
+    await p.waitForSelector('#commission')
+    await p.reload()
+    const { shop } = await read()
+    assert.equal(shop.items.length, 1)
+    assert.equal(shop.items[0].id, 8)
+    assert.equal(shop.items[0].commission.patronId, 'nera')
+    assert.deepEqual(Object.keys(shop.items[0].results), ['hammer', 'quench', 'grind'])
+    assert.deepEqual(shop.pending, [])
+    assert.deepEqual(shop.stock, paid)
+    assert.equal(shop.shift.orders[0].orderId, order.orderId)
+    assert.equal(shop.shift.minute, 570)
+    assert.equal(shop.stamina, 80)
+    assert.deepEqual(errors, [])
+    console.log('Reload at each unresolved stage, one charge and one finished piece passed')
+  } finally {
+    await browser.close()
+  }
+})()

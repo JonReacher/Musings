@@ -1,3 +1,11 @@
+import {river,advanceShipments,transferItem,changeReputation} from './transactions'
+function identifyOrders(x) {
+  for(const o of x.orders) {
+    o.patronId ??= ['osric','edwin','matthias','agnes'][o.id]
+    o.regionId ??= river
+    o.orderId ??= 'village-'+(x.orderSerial=(x.orderSerial??0)+1)
+  }
+}
 import { nightSky } from './dawn'
 import { emblem, roll, ranks, record, lots } from './craft'
 import { level, materials } from './smithy'
@@ -96,6 +104,7 @@ export function init(s) {
     x.visitsStarted = true
     if (!offers(s).length) x.orders.push({ id: 0 })
   }
+  identifyOrders(x)
   return x
 }
 export const renownNeeded = [0, 2, 5, 10]
@@ -228,6 +237,8 @@ export function advance(state, seconds) {
     if (level(s) >= 30 && id != null && offers(s).length < 3)
       x.orders.push({ id })
   }
+  identifyOrders(x)
+  advanceShipments(state)
   while (seconds > 0 && x.queue.length) {
     const q = x.queue[0],
       dt = Math.min(q.left, seconds)
@@ -296,17 +307,19 @@ export function deliver(state, o) {
     i = o.id,
     [name, , , n, , rep] = visitors[i]
   if (!x.orders.includes(o) || !(o.due > s.day)) return ''
+  const items = []
   if (i < 2) {
     if (x.goods[i] < n) return ''
     x.goods[i] -= n
   } else {
     const pieces = matching(s, i).slice(0, n)
     if (pieces.length < n) return ''
-    s.items = s.items.filter((a) => !pieces.includes(a))
-    if (pieces.some((a) => a.id === s.equipped)) s.equipped = null
+    for(const piece of pieces) transferItem(s,piece.id,items)
   }
   state.silver += o.pay
-  x.rep += rep
+  x.deliveries ??= []
+  x.deliveries.push({...o,items,day:s.day})
+  changeReputation(state,o.regionId,rep)
   x.relations[i]++
   x.orders.splice(x.orders.indexOf(o), 1)
   return name + ' paid ' + o.pay + ' silver · +' + rep + ' renown'

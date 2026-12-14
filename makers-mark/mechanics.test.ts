@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {fresh,refine,smelt,forge,level,limit,ready,design,points} from './smithy'
+import {fresh,refine,smelt,level,limit,ready,design,points} from './smithy'
 const seal={m:16,initials:''}
 const s=fresh()
 assert.equal(forge(s,0,[1,1,1,1],seal),'')
@@ -106,3 +106,14 @@ assert(refine(student,0))
 assert.equal(student.xp,600)
 assert(forge(student,1,[1,1,1],seal))
 assert.equal(student.xp,621)
+
+// Run the actual pipeline without waiting for the browser interactions.
+import {beginWork,resolveStage,timed} from './workpiece'
+function forge(shop,type,parts,stamp,gradeCap=1){
+ const save=()=>{}
+ if(!beginWork(shop,type,parts,stamp,1,save))return ''
+ const {id}=shop.pending[0]
+ for(const key of ['hammer','quench','grind'] as const)
+   assert(resolveStage({shop},id,key,()=>({...timed(shop.pending[0],shop.pending[0].challenges[key],undefined),gradeCap}),undefined,save))
+ return 'finished'
+}

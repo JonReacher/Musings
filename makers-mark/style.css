@@ -121,7 +121,6 @@ aside .label{margin:14px 0 9px}
 .primary:hover{color:#251708;filter:brightness(1.08)}
 #desk .primary:disabled{background:#786344;color:#201811;opacity:1}
 @media(prefers-reduced-motion:reduce){.moving div,.glow{animation:none}}
-#tools #learn{font:600 13px Cinzel;width:auto;padding:0 13px;border-radius:3px}
 #world,#log{display:none}
 body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#171514,#0d0b0a)}
 #shop.first{display:block;position:relative;padding:0;height:calc(100dvh - 62px);min-height:245px}
@@ -147,7 +146,6 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
 #stick div{margin:26px;width:36px;height:36px;border-radius:100%;background:#f5daad83}
 @media(pointer:coarse),(max-width:760px){#stick{display:block}#tips{display:none}#use{bottom:12px;left:60%}}
 @media(max-width:760px){
- #tools #learn{font-size:11px;padding:0 5px}
  .first #meters{left:8px;right:8px;top:7px;min-height:32px;padding:4px 7px;font-size:13px;gap:4px}
  .first #log{top:auto;bottom:8px;left:auto;right:8px;font-size:11px;padding:6px;min-height:28px}
  .first #meters button{font-size:11px}
@@ -167,18 +165,10 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
 .scrollDesk{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#916f42 transparent;padding:14px 16px 18px}
 .scrollDesk summary{cursor:pointer;color:var(--gold);margin:8px 0}
 .scrollDesk button{scroll-margin-block:10px}
-.basics{border-block:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:9px 22px;font-size:18px;line-height:1.23;padding:16px 0;margin:20px 0}
-.basics b{font:600 14px Cinzel;color:var(--gold)}
-#lesson{position:absolute;left:2%;bottom:6%;width:min(303px,38vw);padding:14px 19px;border:1px solid #a48252;box-shadow:0 4px 25px #0006;background:#130f0bee}
-#lesson strong{display:block;margin:3px 0 10px;font-weight:400;font-size:24px}
-#lesson .primary{margin-top:5px}
-.reading #lesson,#advice:empty,#shop:has(#lesson:not([hidden])) #tips{display:none}
+#advice:empty{display:none}
 #world:has(+ #log) #use{bottom:12%}
-#desk #advice,.coach{padding:10px 13px;margin:12px 0;background:#41332188;border-left:2px solid var(--gold)}
-#desk #advice p,.coach p{margin:3px 0 5px;color:#f5e9d8;font-size:18px}
-.route,#desk button.route{color:#f5ce8b;font:600 14px Cinzel;padding:7px 0;border-bottom:1px solid #987344}
-#desk button.target,.target{outline:1px solid #ffd27f;outline-offset:2px}
-#desk button.target:not(.primary){background:#594020}
+#desk #advice{padding:10px 13px;margin:12px 0;background:#41332188;border-left:2px solid var(--gold)}
+#desk #advice p{margin:3px 0 5px;color:#f5e9d8;font-size:18px}
 #desk button.primary{color:#21180e}
 #desk .by{line-height:1.22}
 #desk .action .by{margin-top:4px;font:17px 'EB Garamond';color:#cdbca3}
@@ -187,24 +177,16 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
 dialog{max-height:calc(100dvh - 34px);overflow:auto}
 dialog #close{background:#1a1814}
 @media(max-width:900px){
- #lesson{width:calc(100% - 28px);left:14px;bottom:141px;padding:10px 14px}
- #lesson strong{font-size:20px;margin:0}
- #lesson small{font-size:10px}
- #lesson .route{padding:3px 0}
- #shop:has(#lesson:not([hidden])) #use{bottom:36px}
  #shop.first.reading #log{display:none}
 }
 @media(max-width:500px){
- #tools #learn{font-size:10px;padding:0 4px}
  #funds{font-size:16px;padding:9px 6px;gap:3px}
  #desk #shut{font-size:11px}
  .scrollDesk{padding:14px 11px}
- .basics{font-size:17px;gap:9px 14px}
  dialog{padding:24px}
  #desk button:not(.primary){font-size:12px}
 }
 @media(max-height:540px){
- #lesson{width:240px;left:12px;bottom:8px}
  #stick{left:auto;right:12px;bottom:46px}
 }
 @media(min-width:761px){
@@ -227,7 +209,7 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 .resources span{display:grid;justify-items:center;color:#ebcd94;font:15px Georgia,serif}
 .resources svg{width:29px;max-width:95%;height:18px}
 #purse{position:absolute;left:50%;bottom:65px;width:min(390px,90%);transform:translateX(-50%);pointer-events:none}
-.reading #purse,.quiet #purse,#shop:has(#lesson:not([hidden])) #purse{display:none}
+.reading #purse,.quiet #purse{display:none}
 @media(max-width:800px){#purse{bottom:auto;top:56px;width:min(330px,92%)}}
 @media(max-height:540px){.resources span{display:flex;justify-content:center;font-size:12px}.resources svg{width:17px}}
 .milestone{padding:7px 10px;background:#24190fe6;color:#e8cb90;text-align:center;font-size:16px;border-top:1px solid #78572f}

@@ -1,5 +1,5 @@
 import {partName} from './partNames'
-import {need,ranks,roll,value} from './craft'
+import {need,ranks,value} from './craft'
 // Fictional game economy. All values are abstract inventory units.
 export const materials=['Hardwood','Charcoal','Iron ore','Crude iron','Wrought iron','Iron','Steel','Fine steel','Thamaskene steel']
 export const types=['Sword','Axe','Polearm','Dagger','Mace']
@@ -8,10 +8,12 @@ const patterns=[1,2,3,4,5]
 export const grade=(v:number)=>(v-1)%5+1
 export function migrate(s:Shop){
  while(s.parts.length<slots.length)s.parts.push(slots[s.parts.length].map(()=>[1]))
+ s.serial=Math.max(s.serial??0,...s.items.map(a=>a.id||0))
+ s.pending??=[]
  return s}
 export const perks=[[10,'Charcoal Burner','Extra charcoal each batch'],[25,'Steel Maker','Direct steel recipe with crude iron returned'],[50,'Journeyman','First mace designs available'],[75,'Curious Smith','Double discovery chance'],[100,'Thamaskene','Refine the highest grade'],[125,'Practical Refiner & Smelter','Half stamina for both tasks']]
 export function fresh(){
- return {day:1,stamina:100,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,lootDay:0,helper:false,assistant:false,energy:100,helperXP:0,
+ return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:100,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,lootDay:0,helper:false,assistant:false,energy:100,helperXP:0,
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh>
@@ -78,14 +80,13 @@ export function design(t:number,p:number[]){
  return {tier,d,mat:tier+3,stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
 }
 export const forgeEnergy=20
-export function forge(s:Shop,t:number,p:number[],stamp:any,outcome?:number, factor=1){
- const {tier,d,mat,stats}=design(t,p),l=level(s)
- if(l<d||!ready(s)||!s.stock[1]||s.stock[mat]<2||p.length!==slots[t].length||!p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))||!stamp)return ''
- const result=spend(s,forgeEnergy,28+tier*7,true,d+50)
- if(!result)return ''
- s.stock[1]--;s.stock[mat]-=2
- if(!factor)return result
- const q=outcome??roll(l,d).q,quality=ranks[q],wear=Math.min(1,[.88,.43,.14,.03][q]+(1-factor)*.25)
+export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number){
+ if(!slots[t]||!Number.isInteger(count)||count<1||count>5||s.pending.length)return false
+ const {d,mat}=design(t,p)
+ return !!stamp&&ready(s)&&level(s)>=d&&s.stamina>=forgeEnergy*count&&s.stock[1]>=count&&s.stock[mat]>=2*count&&
+ p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))}
+export function finishedItem(t:number,p:number[],stamp:any,q:number,factor:number){
+ const {tier,stats}=design(t,p)
+ const quality=ranks[q],wear=Math.min(1,[.88,.43,.14,.03][q]+(1-factor)*.25)
  const price=Math.round(value(t,tier,q)*factor)
- s.items.unshift({id:++s.serial,type:t,tier,name:quality+' '+types[t],quality,wear,value:price,stats,parts:[...p],...stamp})
- return result}
+ return {type:t,tier,name:quality+' '+types[t],quality,wear,value:price,stats,parts:[...p],...stamp}}

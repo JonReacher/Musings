@@ -6,7 +6,7 @@ const {chromium}=require('playwright')
  p.on('pageerror',console.error)
  p.on('console',m=>{if(m.type()==='error')console.log(m.text())})
  await p.goto('http://localhost:3000')
- await p.click("#skip")
+ await p.click("#shut")
  await p.waitForTimeout(1900)
  const shot=async name=>{await p.waitForTimeout(380);await p.screenshot({path:'/tmp/'+name+'.png'})}
  await shot('front')

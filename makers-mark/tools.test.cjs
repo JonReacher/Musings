@@ -21,8 +21,6 @@ const { chromium } = require('playwright'),
     const read = () =>
       p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
     await p.goto('http://localhost:3000')
-    await click('#skip')
-    await click('#log')
     await click('#visit3')
     await click('#forgeStudio')
     await click('[data-family="3"]')

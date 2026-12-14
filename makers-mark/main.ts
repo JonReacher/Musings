@@ -82,7 +82,7 @@ $('sound').innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" stroke="cu
 volume();$('sound').onclick=()=>{enabled=!enabled;volume();tone()}
 let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
 function icon(i){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
-import {commission,deliver,rankAt,ranks,type Career,type Signature} from './career'
+import {saveVersion,commission,deliver,rankAt,ranks,type Career,type Signature} from './career'
 const key='makers-career-v2'
 let state:Career={signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 let stored=true
@@ -95,8 +95,7 @@ try{
  else state.archive=JSON.parse(localStorage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
 }catch{stored=false}
 function save(){
- state.version=12
- if(lesson.active){stored=lesson.save();return}
+ state.version=saveVersion
  try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
 }
 const rank=()=>rankAt(state.skill)
@@ -107,11 +106,11 @@ function modal(html){article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
 $('help').onclick=()=>{modal(`<small>WORKSHOP GUIDE</small>
-<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD, drag to look and press E near a station. Double-click for mouse look and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Select Training for a guided practice shift. Refine charcoal, smelt the spare weapons, then make nails at Forge. Reach Smithing 5 to create a weapon. Rest at the cot. Visit Trade for free salvage each day.</p>
+<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD, drag to look and press E near a station. Double-click for mouse look and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Read your patron’s brief in the journal. Rest at the cot and visit Trade for daily salvage.</p>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark in the workshop to update it. Earlier pieces keep their original signatures.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
 <p>Drag to rotate, scroll or pinch to zoom, then drag to pan. Shift-drag or use the arrow keys on the sword to rotate a close-up.</p>
-<p>Free Forge opens all five families in a separate save. Pick a part, compare styles and choose Forge. Stock lets you inspect or sell your pieces. In career play, visit Forge for the design gallery and Trade to sell. Progress is stored in this browser.</p>`)
+<p>At Forge, choose parts and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>`)
  const select=$('graphics') as HTMLSelectElement
  select.value=quality()
  select.onchange=()=>{
@@ -139,27 +138,25 @@ function work(){
  if(j.locked){
  panel.innerHTML=status()+'<h1>'+current.name+'</h1><p>Renown '+shopState.shift.rep+' / '+j.required+' · Complete village orders to unlock the next patron.</p><button class="primary" id="keepPiece">Keep in stock</button>'
  $('keepPiece').onclick=home;connect();show(current);return}
- panel.innerHTML=status()+(lesson.active?'<div class="coach"><small>FIRST SHIFT · 6 / 8</small><p>Drag to rotate and scroll or pinch to zoom. Choose River mist for the 5 silver bonus, then select Deliver.</p></div>':'')+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
+ panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
  <p>“${j.brief}”</p><div class="by">— ${j.client}</div>
  <div class="label">Finish<span>${finishes[state.finish]}</span></div><div class="row">${gradients.map((g,i)=>`<button title="${finishes[i]}" aria-pressed="${i===state.finish}" class="metal choice ${i===state.finish?'selected':''}" style="background:linear-gradient(130deg,${g})"></button>`).join('')}</div>
  <div class="by bonus">+5 silver for ${finishes[j.finish]}${j.finish===state.finish?' ✓':''}</div>
  <button id="edit">${icon(current.m)}<span>${label(current)}</span><span>Keep in stock ›</span></button>
- <button class="primary" id="deliver">Deliver · ${j.fee+(lesson.active?0:current.value||0)+(j.finish===state.finish?5:0)} silver</button>
+ <button class="primary" id="deliver">Deliver · ${j.fee+(current.value||0)+(j.finish===state.finish?5:0)} silver</button>
  <button id="trial" class="sub">Guild trial · +1 bonus guild point</button>`
  connect()
  panel.querySelectorAll('.metal').forEach((b,i)=>b.onclick=()=>{state.finish=i;current.f=i;save();tone();work();panel.querySelectorAll('.metal')[i].focus()})
  $('edit').onclick=home
  $('deliver').onclick=()=>complete(false)
- $('trial').hidden=lesson.active
  $('trial').onclick=start
- if(lesson.active)(state.finish===j.finish?$("deliver"):panel.querySelectorAll(".metal")[j.finish]).classList.add("target")
  show({...current,f:state.finish})
 }
 function edit(){
  current=null;view();reset()
  let draft={...(state.signature||{m:16,initials:''})}
  const r=rank(),allowed=ranks.slice(0,r+1).flatMap(t=>t.marks)
- panel.innerHTML=status()+(lesson.active?'<div class="coach"><small>FIRST SHIFT · 4 / 8</small><p>Choose a symbol below. Select Set maker’s mark, then trace the points or use the step button.</p></div>':'')+`<small>SMITH’S SIGNATURE</small><h1>${state.signature?'Change your mark':'Choose your mark'}</h1>
+ panel.innerHTML=status()+`<small>SMITH’S SIGNATURE</small><h1>${state.signature?'Change your mark':'Choose your mark'}</h1>
  <p>${state.signature?'Your new mark will appear on future pieces. Your collection keeps its original seals.':'Every piece you deliver will carry this mark. You can change it as your skill grows.'}</p>
  <div class="label">Symbol<span id="symbol"></span></div>
  <div class="marks ${r===0?'starter':''}">${allowed.map(m=>`<button title="${names[m]}" class="choice">${icon(m)}</button>`).join('')}</div>
@@ -193,10 +190,7 @@ $('library').onclick=()=>{
 function complete(trial:boolean){
  const old=rank(),j=job()
  if(j.locked||!current||!shopState.items.includes(current))return
- take(shopState,shopState.items.indexOf(current))
- const premium=lesson.active?0:(current.value||0)
- const next=deliver(state,trial);if(!lesson.active)shopState.shift.rep++;next.silver+=premium;next.archive[0].paid+=premium
- next.archive[0]={...current,...next.archive[0],m:current.m,initials:current.initials}
+ const next=deliver(state,trial,current)
  Object.assign(state,next);current=null;save();tone(780)
  const d=state.archive[0]
  reset();show(d)
@@ -236,7 +230,7 @@ if(trial[chosen]!==draft){tone(170);$('note').textContent='Look again. The '+(tr
 complete(true)}}
 import {atelier} from './atelier'
 import {portrait} from './sword'
-import {fresh,level,take,migrate} from './smithy'
+import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
 const shopState=state.shop??=fresh()
 let current=null
@@ -248,45 +242,12 @@ function view(){
 function inspect(piece){
  current=piece;state.finish=piece.f||0;view();reset();work()
 }
-import {training} from './training'
-migrate(shopState)
-const lesson=training(state)
 migrate(shopState)
 const studio=atelier(state,save,d=>{
  previewFamily=d.type
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type)
  resize()
-},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,lesson)
-$('free').onclick=()=>{current=null;studio.open()}
-
-const room=workshop(state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,lesson,endLesson,studio)
+},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job)
+const room=workshop(state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 function home(){studio.close();current=null;room()}
-function changeLesson(begin:boolean,resume=false){
- studio.close();D.close();current=null
- if(begin)lesson.start(resume)
- else lesson.leave()
- $('learn').textContent=lesson.active?'End training':'Training'
- migrate(shopState);room(true)
-}
-function endLesson(){changeLesson(false)}
-function welcome(){
- document.exitPointerLock?.()
- if(lesson.active){
- modal('<small>FIRST SHIFT</small><h2>Leave training?</h2><p>Your career is unchanged. You can resume this practice shift from Training.</p><button class="primary" id="stay">Keep learning</button><button id="exitLesson" class="sub">Return to career</button>')
- $('stay').onclick=()=>D.close();$('exitLesson').onclick=endLesson
- return}
- modal(`<small>RIVER GATE · TRAINING</small><h2>Your first shift</h2>
- <p>Captain Mara needs a retirement gift. Learn the shop, earn your first silver and deliver her order in eight guided steps.</p>
- <div class="basics"><b>Move</b><span>WASD or the touch stick</span><b>Look</b><span>Drag or swipe across the yard</span><b>Work</b><span>Press E nearby, or select a station to walk there.</span><b>Journal</b><span>Press J for routes to all five stations.</span></div>
- <p class="by">Practice has its own save. Your career and silver stay untouched.</p>
- <button class="primary" id="beginLesson">${lesson.resumable?'Resume training':'Start training'} →</button>
- <button class="sub" id="trialForge">Free Forge · Try every design</button><button class="sub" id="skip">Go to my workshop</button>`)
- $('beginLesson').onclick=()=>changeLesson(true,true)
- $('trialForge').onclick=()=>{D.close();$('free').click()}
- $('skip').onclick=()=>{lesson.dismiss();D.close()}
-}
-$('learn').onclick=welcome
-$('learn').textContent=lesson.active?'End training':'Training'
-D.addEventListener('close',()=>lesson.dismiss())
-home()
-if(lesson.intro)welcome()
+room(!!shopState.pending?.length || (!state.count && level(shopState)<30))

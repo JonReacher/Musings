@@ -1,0 +1,161 @@
+import { canForge, design, finishedItem, level, spend, type Shop } from './smithy'
+import { lots, nominal, time } from './craft'
+import { advance, minutesPerSecond } from './shift'
+import type { OrderRef } from './transactions'
+import type { Signature } from './career'
+
+export const stages = ['hammer', 'quench', 'grind'] as const
+export type Stage = (typeof stages)[number]
+export type StageResult = {
+  score: number
+  reasons: string[]
+  disposition: 'continue' | 'scrap'
+  gradeCap?: number
+  valueFactor?: number
+}
+export type Challenge = { difficulty: number; ceiling: number; minutes: number; stamina: number }
+export type Workpiece = {
+  id: number
+  type: number
+  parts: number[]
+  material: number
+  stamp: Signature
+  commission?: OrderRef
+  stage: Stage
+  results: Partial<Record<Stage, StageResult>>
+  challenges: Record<Stage, Challenge>
+}
+export type Scorer<Trace> = (
+  piece: Readonly<Workpiece>,
+  settings: Readonly<Challenge>,
+  trace: Trace,
+) => StageResult
+// Neutral adapters until B and D replace the timed actions.
+export const timed: Scorer<void> = () => ({
+  score: 100,
+  reasons: ['automatic'],
+  disposition: 'continue',
+})
+
+export function beginWork(
+  s: Shop,
+  type: number,
+  parts: number[],
+  stamp: Signature,
+  count: number,
+  save: () => void,
+  order?: OrderRef,
+) {
+  if (!canForge(s, type, parts, stamp, count)) return false
+  const { d, tier, mat } = design(type, parts)
+  const minutes = time(type, tier) * minutesPerSecond
+  const settings = { difficulty: d, ceiling: nominal(level(s), d) }
+  const commission = order && {
+    patronId: order.patronId,
+    orderId: order.orderId,
+    regionId: order.regionId,
+  }
+  // Retain the existing quantity control until E. Each piece owns its ID and results.
+  s.pending = Array.from({ length: count }, () => ({
+    id: ++s.serial,
+    type,
+    parts: [...parts],
+    material: mat,
+    stamp: { ...stamp },
+    commission,
+    stage: 'hammer',
+    results: {},
+    challenges: {
+      hammer: { ...settings, minutes: minutes * 0.7, stamina: 8 },
+      quench: { ...settings, minutes: minutes * 0.1, stamina: 6 },
+      grind: { ...settings, minutes: minutes * 0.2, stamina: 6 },
+    },
+  }))
+  s.stock[1] -= count
+  s.stock[mat] -= 2 * count
+  lots(s)
+  save()
+  return true
+}
+export function remainingEnergy(s: Shop) {
+  return s.pending.reduce(
+    (sum, p) =>
+      sum +
+      stages.slice(stages.indexOf(p.stage)).reduce((n, key) => n + p.challenges[key].stamina, 0),
+    0,
+  )
+}
+export function abandon(s: Shop, id: number, save: () => void) {
+  if (!s.pending.length || s.pending[0].id !== id) return false
+  s.pending = []
+  save()
+  return true
+}
+function finish(p: Workpiece) {
+  const results = stages.map((key) => p.results[key]!)
+  const grade = Math.min(p.challenges.hammer.ceiling, ...results.map((r) => r.gradeCap ?? 3))
+  const factor = Math.min(...results.map((r) => r.valueFactor ?? 1))
+  return {
+    ...finishedItem(p.type, p.parts, p.stamp, grade, factor),
+    id: p.id,
+    material: p.material,
+    commission: p.commission,
+    results: p.results,
+  }
+}
+
+// Callbacks carry the original ID and stage, never the current selection.
+export function resolveStage<T>(
+  state,
+  id: number,
+  stage: Stage,
+  score: Scorer<T>,
+  trace: T,
+  save: () => void,
+) {
+  const s: Shop = state.shop,
+    group = s.pending
+  if (
+    !group.length ||
+    group[0].id !== id ||
+    group.some((p) => p.stage !== stage || p.results[stage])
+  )
+    return false
+  const cost = group.reduce((n, p) => n + p.challenges[stage].stamina, 0)
+  if (s.stamina < cost) return false
+  const results = group.map((p) => score(p, p.challenges[stage], trace))
+  for (const r of results) {
+    const cap = r.gradeCap ?? 3,
+      factor = r.valueFactor ?? 1
+    if (
+      !Array.isArray(r.reasons) ||
+      !r.reasons.every((reason) => typeof reason === 'string') ||
+      !Number.isFinite(r.score) ||
+      r.score < 0 ||
+      r.score > 100 ||
+      !Number.isInteger(cap) ||
+      cap < 0 ||
+      cap > 3 ||
+      !Number.isFinite(factor) ||
+      factor < 0 ||
+      factor > 1 ||
+      !['continue', 'scrap'].includes(r.disposition)
+    )
+      throw Error('Invalid stage result')
+  }
+  const next = stages[stages.indexOf(stage) + 1]
+  s.pending = []
+  group.forEach((p, i) => {
+    const r = (p.results[stage] = results[i])
+    const { tier, d } = design(p.type, p.parts)
+    spend(s, p.challenges[stage].stamina, next ? 0 : 28 + tier * 7, true, d + 50)
+    if (r.disposition === 'scrap') return
+    if (next) {
+      p.stage = next
+      s.pending.push(p)
+    } else s.items.unshift(finish(p))
+  })
+  advance(state, group.reduce((n, p) => n + p.challenges[stage].minutes, 0) / minutesPerSecond)
+  save()
+  return true
+}

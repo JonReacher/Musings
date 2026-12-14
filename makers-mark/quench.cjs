@@ -7,4 +7,5 @@ module.exports = async function quench(page) {
     return new Promise(resolve => setTimeout(() => { b.click(); resolve() }, 3200))
   })
   await action.click()
+  await page.waitForSelector('#working',{state:'detached'})
 }

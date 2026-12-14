@@ -1,7 +1,8 @@
+import {beginWork,resolveStage,timed} from "./workpiece"
 import assert from 'node:assert/strict'
-import {progress,score,durationMs} from './heat'
+import {progress,score,durationMs,quench} from './heat'
 import {nominal,value,ranks} from './craft'
-import {fresh,forge} from './smithy'
+import {fresh} from './smithy'
 
 assert.equal(progress(-1),0)
 assert.equal(score(progress(0),3).factor,0)
@@ -20,14 +21,19 @@ for(const [offset,label] of ['Excellent','Good','Fair','Poor','Critical failure'
       assert.equal(outcome.label,label)
       assert(outcome.grade<=cap)
       if(!offset)assert.equal(outcome.grade,cap)
-      forge(s,0,[1,1,1,1],{m:16},outcome.grade,outcome.factor)
+      const save=()=>{},state={shop:s}
+      assert(beginWork(s,0,[1,1,1,1],{m:16,initials:""},1,save))
+      assert(resolveStage(state,1,"hammer",timed,undefined,save))
+      assert(resolveStage(state,1,"quench",quench,position,save))
+      assert.equal(resolveStage(state,1,"grind",timed,undefined,save),offset!==4)
       if(offset!==4){
         const item=s.items[0]
         assert.equal(item.value,Math.round(value(0,1,outcome.grade)*[1,.92,.85,.6][offset]))
         assert.equal(item.quality,ranks[Math.max(0,cap-[0,0,1,2][offset])])
       }
       assert.equal(s.stock[1],9)
-      assert.equal(s.serial,offset===4?0:1)
+      assert.equal(s.items.length,offset===4?2:3)
+      assert.equal(s.serial,1)
     }
   }
 }

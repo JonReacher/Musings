@@ -1,8 +1,8 @@
 # The Maker’s Mark
 
-[Play in your browser](https://jonragland.com/makers-mark/) · WebGL 2 required. Choose Start training for the guided shift or Free Forge to try every design.
+[Play in your browser](https://jonragland.com/makers-mark/) · WebGL 2 required. The development build opens directly in your career.
 
-The static build is checked in alongside its source for GitHub Pages. Run `npm ci` and `bash publish.sh` to refresh the browser files before committing.
+The static build is checked in alongside its source for GitHub Pages. During the career update, serve `dist/` from a local build. The checked-in bundle stays at the published version until Package H.
 
 Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
 
@@ -20,9 +20,9 @@ The test exercises all three keyboard, mouse and toolbar actions, checks movemen
 
 ### Forge gallery
 
-Choose Free Forge in the header to test all five families with a separate local save under `makers-free-forge-1`. Select a part and style, then forge, inspect Stock and sell. Use Replenish to continue testing. In career play, go to the Forge station and select Open 3D forge. See chapter 16 of the guide.
+At Forge, select Open forge. Choose a part and style for each slot. After work starts, reload and use the journal to resume or scrap unfinished work. Inspect or sell completed pieces from Stock.
 
-Run `node atelier.test.cjs` for the gallery checks. The combined browser suite includes career, training and gallery tests.
+Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
 ### First-person controls
 
@@ -30,10 +30,9 @@ Use WASD to move, Shift to hurry, drag or press the arrow keys to look, and E to
 
 ### First shift
 
-Choose Start training at launch or Training in the header. The eight-step lesson has its own browser save under `makers-practice-v1`. End training to return to your career. Select Training again to resume an unfinished lesson or repeat a completed one.
+Read Captain Mara’s brief in the journal. Press J to reopen it. Station hints respond to your current supplies, skill and commission.
 
-Run `node fp.test.cjs` for the career test and `node training.test.cjs` for the practice shift.
-
+[Career update guide](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
 
 ### River Gate shed
 
@@ -53,7 +52,7 @@ Run `npm ci` once, then `npm run dev`. Open http://127.0.0.1:3100 and refresh af
 
 The world entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. first.ts owns movement, collision and station routes. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
 
-Run `node tools.test.cjs` and `node training.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
+Run `node tools.test.cjs` and `node career.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
 
 ### River Gate graphics
 

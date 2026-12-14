@@ -15,14 +15,14 @@ const { chromium } = require('playwright'),
     const click = (sel) => p.locator(sel).evaluate((el) => el.click())
     const shot = (name) => p.screenshot({ path: '/tmp/' + name + '.png' })
     await p.goto('http://localhost:3000')
-    await click('#trialForge')
+    const fixtures=require('./career-fixture.cjs');await fixtures.seed(p);await fixtures.openForge(p)
     assert.equal(await p.locator('#drawing img').count(), 0)
     assert(await p.locator('#makeA').isDisabled())
     for (let i = 0; i < 4; i++) {
       await click('[data-pattern="1"]')
       assert.equal(await p.locator('#makeA').isDisabled(), i !== 3)
     }
-    assert.match(await p.innerText('#catalog'), /Smithing 100/)
+    assert.match(await p.innerText('#catalog'), /Difficulty 100/)
     await shot('planned')
     await click('#makeA')
     await shot('active')
@@ -40,7 +40,7 @@ const { chromium } = require('playwright'),
     await click('#makeA');await require('./quench.cjs')(p)
     await p.waitForSelector('#working', { state: 'detached', timeout: 60000 })
     const shop = await p.evaluate(
-      () => JSON.parse(localStorage.getItem('makers-free-forge-1')).shop,
+      () => JSON.parse(localStorage.getItem('makers-career-v2')).shop,
     )
     assert.equal(shop.serial, 3)
     assert.equal(shop.stock[8], 20)

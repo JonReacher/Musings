@@ -35,8 +35,6 @@ const { chromium } = require('playwright'),
     const key = 'makers-career-v2',
       read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
     await p.goto(`http://127.0.0.1:${port}/`)
-    await click('skip')
-    await click('log')
     assert.match(await p.innerText('#desk'), /Smithing 30/)
     await click('orders')
     assert.equal(await p.locator('#accept0').count(), 0)
@@ -84,7 +82,7 @@ const { chromium } = require('playwright'),
     await p.reload()
     assert.equal(await p.locator('dialog[open]').count(), 0)
     const before = await read()
-    await click('log')
+    if(!await p.locator('#shop.reading').count())await click('log')
     await click('visitKnight')
     await wait('#swing')
     await p.waitForTimeout(1400)
@@ -156,7 +154,7 @@ const { chromium } = require('playwright'),
       [3, 3],
     )
     await p.reload()
-    await click('log')
+    if(!await p.locator('#shop.reading').count())await click('log')
     await p.locator('.deskNav').getByText('Inventory', { exact: true }).click()
     await p.waitForSelector('#testPiece1')
     assert.equal(await p.innerText('#testPiece1'), 'Practice')

@@ -23,8 +23,6 @@ const { chromium } = require('playwright'),
     }
     const read = () =>
       p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
-    await click('skip')
-    await click('log')
     await click('orders')
     assert.equal(await p.locator('#accept0').count(),0)
     await p.screenshot({ path: '/tmp/orders.png' })

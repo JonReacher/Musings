@@ -1,3 +1,9 @@
+export const saveVersion=13
+import {claimItem,changeReputation,river,type OrderRef,type Shipment} from './transactions'
+const patrons=['mara','nera','iven','iven','sella','roan','enid','steward','edric','fen','mara','merel','orren','asa','enid','roan']
+export function evaluatePatron(job,item){
+ return {accepted:!job.locked&&item.type===0&&!!item.id,bonus:job.finish===item.f?5:0}
+}
 export const ranks=[
  {name:'Apprentice',skill:0,marks:[16,17,18]},
  {name:'Journeyman',skill:3,marks:[3,5,8,10,11]},
@@ -29,19 +35,24 @@ const thresholds=[0,1,2,3,5,7,10,14,20,2,0,8,12,0,10,7]
 export function commission(count:number,skill:number,royal=false,renown=0){
  const index=count<8?count:skill>=15&&!royal?8:9+(count-8-Number(royal))%7
  const required=thresholds[index]
- if(renown<required)return {locked:true,required,title:'Patron introduction',client:'',finish:0,brief:'',reply:'',fee:0}
+ const ref:OrderRef={patronId:patrons[index],orderId:'letter-'+count,regionId:river}
+ if(renown<required)return {...ref,locked:true,required,title:'Patron introduction',client:'',finish:0,brief:'',reply:'',fee:0}
  const [title,client,finish,brief,reply]=letters[index]
- return {locked:false,required,title,client,finish,brief,reply,fee:15+rankAt(skill)*10}
+ return {...ref,locked:false,required,title,client,finish,brief,reply,fee:15+rankAt(skill)*10}
 }
 export type Signature={m:number,initials:string}
-export type Piece=Signature & {f:number,title?:string,client?:string,paid?:number,gain?:number}
-export type Career={version?:number,shop?:import("./smithy").Shop,signature:Signature|null,skill:number,silver:number,count:number,royal:boolean,archive:Piece[],finish:number}
-export function deliver(state:Career,trial:boolean){
+export type Piece=Signature & Partial<OrderRef> & {f:number,title?:string,client?:string,paid?:number,gain?:number}
+export type Career={regions?:Record<string,number>,shipments?:Shipment[],version?:number,shop?:import("./smithy").Shop,signature:Signature|null,skill:number,silver:number,count:number,royal:boolean,archive:Piece[],finish:number}
+export function deliver(state:Career,trial:boolean,item:any){
  const job=commission(state.count,state.skill,state.royal,(state.shop as any)?.shift?.rep??0)
  if(job.locked)throw Error('Insufficient renown')
  if(!state.signature)throw Error('Choose a signature first')
- const paid=job.fee+(job.finish===state.finish?5:0)
+ const verdict=evaluatePatron(job,{...item,f:state.finish})
+ if(!verdict.accepted)throw Error('Ineligible piece')
+ if(!state.shop?.items.includes(item)||!claimItem(state.shop,item.id))throw Error('Piece is no longer in stock')
+ changeReputation(state,job.regionId,1)
+ const paid=job.fee+verdict.bonus+(item.value||0)
  const gain=trial?2:1
- const piece={...state.signature,f:state.finish,title:job.title,client:job.client,paid,gain}
+ const piece={...state.signature,...structuredClone(item),orderId:job.orderId,patronId:job.patronId,regionId:job.regionId,f:state.finish,title:job.title,client:job.client,paid,gain}
  return {...state,royal:state.royal||job.client==="King Edric",skill:state.skill+gain,silver:state.silver+paid,count:state.count+1,finish:0,archive:[piece,...state.archive]}
 }

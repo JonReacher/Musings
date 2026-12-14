@@ -56,11 +56,11 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     const early = position < low
     heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Batch lost')
     note.textContent = (position >= 100 ? 'Time ran out' : position < low || position > high ?
-      (early ? 'Too early' : 'Too late') : 'Right on target') + ' · ' + commit(result)
+      (early ? 'Too early' : 'Too late') : 'Right on target') + ' · ' + commit(position)
     view.classList.add('cooled')
     tone(result.pitch)
     setTimeout(()=>tone(result.pitch * (result.factor ? 1.5 : .75)),130)
-    button.textContent = result.factor ? 'View Stock' : 'Return to Design'
+    button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
     button.onclick = () => {
       parent.prepend(stage)
       dialog.close()
@@ -82,5 +82,15 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     start = performance.now()
     button.onclick = () => finish(progress(performance.now()-start))
     tick()
+  }
+}
+
+export const quench:import('./workpiece').Scorer<number> = (_,settings,position) => {
+  const result=score(position,settings.ceiling)
+  return {
+    score:Math.round(result.factor*100),
+    reasons:[position>=100?'timeout':position<low?'early':position>high?'late':'ideal'],
+    disposition:result.factor?'continue':'scrap',
+    gradeCap:result.grade,valueFactor:result.factor
   }
 }

@@ -1,3 +1,4 @@
+import {saveVersion} from './career'
 import { offers, eligible, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
 import { level } from './smithy'
@@ -300,7 +301,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
       return {
         name,
         date: Date.now(),
-        data: { ...structuredClone(state), version: 12 },
+        data: { ...structuredClone(state), version: saveVersion },
       }
     }
     return (

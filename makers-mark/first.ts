@@ -4,7 +4,7 @@ import {furnishings,showcase} from './exhibits'
 import {ambience} from './ambience'
 import * as T from 'three'
 import {interior} from './interior'
-import {stations as original} from './training'
+import {stations as original} from './stations'
 import {hang} from './broadside'
 const stations=[...original,'Guild poster','Market rates','Coffee & food','Display','Straw knight']
 

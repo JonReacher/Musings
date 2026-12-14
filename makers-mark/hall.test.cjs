@@ -26,8 +26,6 @@ const { chromium } = require('playwright'),
     const key = 'makers-career-v2',
       read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
     await p.goto('http://localhost:3000')
-    await click('skip')
-    await click('log')
     assert.match(await p.innerText('#desk'), /Smithing 30/)
     await click('orders')
     assert.equal(await p.locator('#accept0').count(), 0)
@@ -76,7 +74,7 @@ const { chromium } = require('playwright'),
     assert.equal(await p.locator('dialog[open]').count(), 0)
     const route = async (id, t) => {
       console.log(id)
-      await click('log')
+      if(!await p.locator('#shop.reading').count())await click('log')
       await click(id)
       await wait('#shop.reading[data-station="' + t + '"]')
     }
@@ -114,7 +112,7 @@ const { chromium } = require('playwright'),
     await click('shut')
     await shot('rack')
     await p.setViewportSize({ width: 375, height: 780 })
-    await click('free')
+    await require('./career-fixture.cjs').openForge(p)
     await wait('#forgeSkill')
     await shot('skill11')
     assert.equal(
