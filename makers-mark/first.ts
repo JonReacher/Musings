@@ -43,7 +43,7 @@ export function route(x,z,tx,tz){
  return []
 }
 export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player,save){
- root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Drag to look &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
+ root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Mouse to look &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas'),use=$('use'),stick=$('stick')
  const pins=stations.map((name,i)=>{
@@ -57,7 +57,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  const emulated=ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
  const software=mode==='low'||(mode==='auto'&&emulated)
  const pos=new T.Vector3(-1.48,1.59,10.43),point=new T.Vector3()
- let lastRender=0,yaw=-.202,pitch=-.058,previous=0,raf=0,steps=0,nearest=-1
+ let lastRender=0,yaw=-.202,pitch=-.058,previous=0,raf=0,stride=.5,sway=0,walkSpeed=0,nearest=-1
  let path=[],destination=-1,joyX=0,joyZ=0,drag=null,running=false,dirty=true
  const keys=new Set<string>(),clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
  const audio=ambience(enabled)
@@ -85,7 +85,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,audio.trial,save)
  new ResizeObserver(resize).observe(canvas)
  resize()}
- function clear(){keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
+ function clear(){walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
  let selectedPiece
  function go(i,itemId=undefined){
  if(!running)return
@@ -102,7 +102,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  trial.enter(selectedPiece);selectedPiece=undefined;return}
  arrive(i>=5?i+4:i)}
  function turn(dx,dy){
- if(!running||opened())return
+ if(!running||!active()||opened()||trial.active)return
  path=[];destination=-1;yaw-=dx*.0036;pitch=clamp(pitch-dy*.0036,-1.24,1.27);dirty=true}
  function target(){
  if(nearest!==-1)enter(nearest)
@@ -161,16 +161,28 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  const dx=held('arrowright')-held('arrowleft'),dy=held('arrowdown')-held('arrowup')
  if(dx||dy)turn(dx*dt*500,dy*dt*400)
  if(path.length){
- let left=dt*3.55
+ // Ease into the walk and slow for the last half metre.
+ const [a,,c,tx,tz]=marks[destination]
+ const remaining=Math.hypot(pos.x-tx,pos.z-tz)
+ walkSpeed=Math.min(1.9,walkSpeed+dt*6,.55+remaining*2.6)
+ let left=dt*walkSpeed
  while(path.length&&left>0){
  const next=path[0],d=Math.hypot(next.x-pos.x,next.z-pos.z)
  if(d<=left){pos.x=next.x;pos.z=next.z;left-=d;path.shift()}
  else{pos.x+=(next.x-pos.x)*left/d;pos.z+=(next.z-pos.z)*left/d;left=0}}
- const [a,b,c]=marks[destination]
- const offset=Math.atan2(pos.x-a,pos.z-c)-yaw
- yaw+=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.min(1,dt*7)
- pitch+=(-.21-pitch)*Math.min(1,dt*6);moving=true
- if(!path.length){finish=destination;yaw=Math.atan2(pos.x-a,pos.z-c);pitch=[5,6].includes(finish) ? .1 : finish===7 ? -.4 : finish===8 ? -.04 : -.26}
+ // Look ahead along the route, then turn toward the work surface on approach.
+ const ahead=path[Math.min(path.length-1,7)]
+ const approach=clamp(1-remaining/1.8,0,1)
+ const face=Math.atan2(pos.x-a,pos.z-c)
+ const heading=ahead?Math.atan2(pos.x-ahead.x,pos.z-ahead.z):face
+ const angle=v=>Math.atan2(Math.sin(v),Math.cos(v))
+ const target=heading+angle(face-heading)*approach
+ const tilt=[5,6].includes(destination)?.1:destination===7?-.4:destination===8?-.04:-.26
+ const blend=1-Math.exp(-dt*6)
+ yaw+=angle(target-yaw)*blend
+ pitch+=(-.12+(tilt+.12)*approach-pitch)*blend
+ moving=true
+ if(!path.length)finish=destination
  }else if(x||z){
  const speed=dt*(keys.has('shift')?3.8:2.35)/Math.max(1,Math.hypot(x,z))
  const nx=pos.x+(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,nz=pos.z+(z*Math.cos(yaw)-x*Math.sin(yaw))*speed
@@ -178,12 +190,20 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(free(pos.x,nz))pos.z=nz
  moving=true}}
  const travelled=Math.hypot(pos.x-oldX,pos.z-oldZ)
- if(moving)steps+=travelled*7.8
- camera.position.copy(pos);camera.position.y+=travelled?.012*Math.sin(steps):0
+ // One phase drives both head motion and foot contact, including manual walks.
+ const before=Math.floor(stride)
+ stride+=travelled/(keys.has('shift')&&destination<0?1.04:.84)
+ const contact=Math.floor(stride)>before
+ sway+=((travelled>0?1:0)-sway)*(1-Math.exp(-dt*12))
+ const side=.018*Math.sin(stride*Math.PI)*sway
+ camera.position.copy(pos)
+ camera.position.x+=side*Math.cos(yaw)
+ camera.position.z-=side*Math.sin(yaw)
+ camera.position.y-=.024*Math.cos(stride*2*Math.PI)*sway
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
  if(moving||dirty||finish>=0){hud();dirty=false}
  if(finish>=0){enter(finish);dirty=true}
- audio.update(Math.hypot(pos.x,pos.z+3.2),travelled,pos.x,pos.z,yaw);animate(ms*.001);steam(ms*.001);trial.update(ms);draw(scene)}
+ audio.update(Math.hypot(pos.x,pos.z+3.2),contact,pos.x,pos.z,yaw);animate(ms*.001);steam(ms*.001);trial.update(ms);draw(scene)}
  document.addEventListener('keydown',e=>{
  if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
@@ -209,11 +229,16 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(opened()){close();return}
  canvas.focus();canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}}
  canvas.onpointermove=e=>{
- if(drag?.id!==e.pointerId||document.pointerLockElement===canvas)return
+ if(document.pointerLockElement===canvas)return
+ if(e.pointerType==='mouse'){
+   if(!e.altKey&&destination<0)turn(e.movementX,e.movementY)
+   return
+ }
+ if(drag?.id!==e.pointerId)return
  turn(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}
  canvas.onlostpointercapture=()=>drag=null
- canvas.ondblclick=()=>{if(!trial.active&&!opened())canvas.requestPointerLock?.()?.catch?.(()=>{})}
- document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas)turn(e.movementX,e.movementY)})
+ canvas.ondblclick=()=>{if(!trial.active&&!opened()&&destination<0)canvas.requestPointerLock?.()?.catch?.(()=>{})}
+ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas&&destination<0&&!e.altKey)turn(e.movementX,e.movementY)})
  stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);path=[];destination=-1;stick.onpointermove(e)}
  stick.onpointermove=e=>{
  if(!stick.hasPointerCapture(e.pointerId))return

@@ -14,7 +14,7 @@ export const rankAt=(skill:number)=>ranks.filter(r=>skill>=r.skill).length-1
 
 // Each customer remembers the previous introduction.
 const letters=[
- ['Last Crossing','Captain Mara',2,'My brother retires from the river guard at dusk. Give him something to remember the water by.','He turned it over twice to find your mark. I told him whose it was.'],
+ ['Last Crossing','Captain Mara',2,'My brother is retiring from the river guard. I’d like to give him something that reminds him of the water.','He turned it over twice to find your mark. I told him whose it was.'],
  ['The Watch Bell','Warden Nera',1,'Mara sent me. Our bell keeper has stood the night watch for forty winters. I want a piece as dark as his sky.','He wants your sign sketched into the watch book. A little immortality for you both.'],
  ['First Light','Quartermaster Iven',0,'The river guard speaks well of you. Give our standard bearer something as bright as the first frost.','I have written your name in the garrison ledger. The next order is yours.'],
  ['Tide Line','Quartermaster Iven',2,'Another favor. The fleet is coming home. Can you capture the color of mist on the estuary?','The admiral asked where she might find you. Expect a letter under blue wax.'],

@@ -17,7 +17,7 @@ export function resource(i){
  '<path d="M2 20L36 4l19 4v12L20 34 2 31Z"/><path fill="#0006" d="M20 21L55 8v12L20 34Z"/><path stroke="#ffe2b265" d="M10 21L43 6M16 22L51 8"/>':
  i<3?'<path d="M4 26L9 13 24 5 34 9 43 7 57 23 49 31 24 33Z"/><path fill="#fff4" d="M9 13L24 5 34 9 21 21Z"/><path fill="#0007" d="M21 21L34 9 38 24 57 23 49 31 24 33Z"/>':
  '<path d="M4 18L37 5 54 9 58 20 23 33 2 29Z"/><path fill="#0006" d="M4 18L23 22 54 9 58 20 23 33 2 29Z"/><path fill="#fff4" d="M4 18L23 22 23 33 2 29Z"/><path fill="none" stroke="#fff9" d="M4 18L23 22 54 9"/>')+'</g></svg>'}
-export function atelier(state,save,preview,photo,home,inspect,tone,reset,job){
+export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,follow){
  let running=false
  const root=$('atelier'),stage=document.querySelector('section'),main=document.querySelector('main')
  let tools=false,good=0,batches=1
@@ -100,7 +100,8 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job){
  const q=toolQuote(s,good,batches)
  if(!q.make||($('shop').dataset.station!=='3'))return
  work(s,q.qty+' '+q.j.name,q.seconds,tone,()=>{
- msg=produce(s,good,batches);save();render()
+ msg=produce(s,good,batches);save()
+ if(good!==0||!msg||!follow('nails',msg))render()
  });return}
  if(b.id==='sellTools'){msg=sellGoods(state,good,batches);save();tone(740)}
  if(b.id==='blueprint'||b.id==='newA')stock=false

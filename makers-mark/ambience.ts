@@ -1,4 +1,4 @@
-// Soft boot impacts and short, brushed-soil tails. No looping footstep sample.
+// Soft heel contact followed by a quieter sole settling. No looping footstep sample.
 function footfall(ctx: AudioContext) {
   const buf = ctx.createBuffer(
     1,
@@ -6,22 +6,24 @@ function footfall(ctx: AudioContext) {
     ctx.sampleRate,
   )
   const data = buf.getChannelData(0)
-  const toe = 0.065 + Math.random() * 0.055
+  const toe = 0.075 + Math.random() * 0.035
   let warm = 0,
     deep = 0,
-    grain = 0,
+    mid = 0,
+    leather = 0,
     peak = 0
   const filter = (hz: number) =>
     1 - Math.exp((-Math.PI * 2 * hz) / ctx.sampleRate)
   const sole = filter(174 + Math.random() * 68),
     body = filter(126),
-    soil = filter(1250)
+    upper = filter(470 + Math.random() * 100)
   for (let i = 0; i < data.length; i++) {
     const t = i / ctx.sampleRate,
       noise = Math.random() * 2 - 1
     warm += (noise - warm) * sole
     deep += (warm - deep) * body
-    grain += (noise - grain) * soil
+    mid += (noise - mid) * upper
+    leather += (mid - leather) * upper
     const press = (1 - Math.exp(-t * 74)) * Math.exp(-t * 17)
     const slide = Math.exp(-(((t - toe) / 0.054) ** 2))
     const gate = Math.min(
@@ -31,11 +33,11 @@ function footfall(ctx: AudioContext) {
     )
     data[i] =
       gate *
-      (deep * (press * 2.5 + 0.53 * slide) +
-        (grain - warm) * (0.028 * slide + 0.012 * press))
+      (deep * (press * 2.5 + 0.48 * slide) +
+        (leather - warm) * (0.19 * slide + 0.34 * press))
     peak = Math.max(peak, Math.abs(data[i]))
   }
-  const gain = (0.0015 + Math.random() * 0.0005) / peak
+  const gain = (0.057 + Math.random() * 0.012) / peak
   for (let i = 0; i < data.length; i++) data[i] *= gain
   return buf
 }
@@ -44,7 +46,6 @@ export function ambience(enabled: () => boolean) {
     bed: GainNode,
     rumble: GainNode,
     next = 0,
-    progress = 0.28,
     index = 0
   let hearth: StereoPannerNode,
     street: StereoPannerNode,
@@ -147,7 +148,7 @@ export function ambience(enabled: () => boolean) {
       )
   }
   document.addEventListener('visibilitychange', () => volume())
-  function update(distance, travelled, x, z, yaw) {
+  function update(distance, contact, x, z, yaw) {
     if (!ctx) return
     // Crackle carries across the shed. Low frequencies fade just beyond the hearth.
     volume(
@@ -218,17 +219,15 @@ export function ambience(enabled: () => boolean) {
       call.start()
       nextCall = ctx.currentTime + 23 + Math.random() * 26
     }
-    if (!travelled) return
-    progress += travelled
-    if (progress < 0.81) return
-    progress %= 0.81
-    if (ctx.currentTime < next) return
+    if (!contact || now < next) return
     const f = ctx.createBufferSource()
+    const panStep = ctx.createStereoPanner()
+    panStep.pan.value = index % 2 ? 0.11 : -0.11
     f.buffer = steps[index++ % steps.length]
-    f.playbackRate.value = 0.96 + 0.08 * Math.random()
-    f.connect(ctx.destination)
+    f.playbackRate.value = 0.94 + 0.1 * Math.random()
+    f.connect(panStep).connect(ctx.destination)
     f.start()
-    next = ctx.currentTime + 0.18
+    next = now + 0.2
   }
   function trial(impact:boolean,index:number,completed=false){
     start()

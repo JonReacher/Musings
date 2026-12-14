@@ -136,6 +136,8 @@ export function ledger(state, action, commit, open, run, visitForge) {
   }
   function staff() {
     const x = init(s)
+    if (!s.helper)
+      return '<p>Hire a charcoal burner at Trade for 30 silver and ' + wage + ' silver per day.</p>' + production()
     return (
       portrait(4) +
       '<b>Mira · Charcoal burner</b><p>Smithing ' +
@@ -147,22 +149,18 @@ export function ledger(state, action, commit, open, run, visitForge) {
       ' stamina · ' +
       wage +
       ' silver/day</p><div class="by">At Smithing 10 Mira produces four charcoal per batch.</div>' +
-      (!s.helper
-        ? '<p>Hire at Trade for 30 silver.</p>'
-        : (x.debt
-            ? action(
-                'Pay arrears · ' + x.debt,
-                () => {
-                  state.silver -= x.debt
-                  x.debt = 0
-                  commit('Wages settled')
-                },
-                state.silver >= x.debt,
-              )
-            : '') +
-          '<p id="queue">' +
-          queue(s) +
-          '</p>') +
+      (x.debt
+        ? action(
+            'Pay arrears · ' + x.debt,
+            () => {
+              state.silver -= x.debt
+              x.debt = 0
+              commit('Wages settled')
+            },
+            state.silver >= x.debt,
+          )
+        : '') +
+      '<p id="queue">' + queue(s) + '</p>' +
       '<div class="by">' +
       x.message +
       '</div>' +
@@ -305,15 +303,15 @@ export function ledger(state, action, commit, open, run, visitForge) {
       }
     }
     return (
-      '<p>Morning at 07:00 · Stamina restored. Mira works during the hours you skip.' +
-      (s.helper ? ' Wages ' + wage + ' silver.' : '') +
+      '<p>Morning at 07:00 · Stamina restored.' +
+      (s.helper ? ' Mira works during the hours you skip. Wages ' + wage + ' silver.' : '') +
       '</p>' +
       action(
         'Rest until morning',
         () =>
           run('Until morning', 3, () => {
             rest(state)
-            commit('Day ' + s.day + ' · ' + x.message)
+            commit('Day ' + s.day + ' · Stamina restored' + (x.message ? ' · ' + x.message : ''), 'rest')
           }),
         true,
         'sleep',
@@ -378,7 +376,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
                 '<br>' +
                 (a.shift.tools ? 'Improved' : 'Rented') +
                 ' bench · ' +
-                (a.helper ? 'Mira employed' : 'Solo') +
+                (a.helper ? 'Staff employed' : 'Solo') +
                 '</p>' +
                 action(
                   mode === 'save' ? 'Overwrite' : 'Load',

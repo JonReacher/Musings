@@ -106,7 +106,7 @@ function modal(html){article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
 $('help').onclick=()=>{modal(`<small>WORKSHOP GUIDE</small>
-<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD, drag to look and press E near a station. Double-click for mouse look and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Read your patron’s brief in the journal. Rest at the cot and visit Trade for daily salvage.</p>
+<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD to walk, move the mouse to look and press E near a station. Hold Alt to point at a label. Double-click for continuous mouse capture and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Read your patron’s brief in the journal. Rest at the cot and visit Trade for daily salvage.</p>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark in the workshop to update it. Earlier pieces keep their original signatures.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
 <p>Drag to rotate, scroll or pinch to zoom, then drag to pan. Shift-drag or use the arrow keys on the sword to rotate a close-up.</p>
@@ -211,7 +211,8 @@ $('step').textContent='Trace point '+(step+1)+' of '+pts.length}
 function hit(){
 tone(350+step*45)
 if(++step<pts.length)return draw()
-state.signature={...draft};save();D.close();reset();work()}
+state.signature={...draft};save();D.close();reset()
+if(!room.follow('mark','Your mark is ready'))work()}
 $('step').onclick=hit
 svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);check(e)}
 svg.onpointermove=e=>{if(e.buttons)check(e)}
@@ -247,7 +248,7 @@ const studio=atelier(state,save,d=>{
  previewFamily=d.type
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type)
  resize()
-},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job)
+},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job,(step,msg)=>room.follow(step,msg))
 const room=workshop(state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 function home(){studio.close();current=null;room()}
 room(!!shopState.pending?.length || (!state.count && level(shopState)<30))

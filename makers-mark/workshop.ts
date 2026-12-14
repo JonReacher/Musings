@@ -14,7 +14,7 @@ export function workshop(state,s,save,tone,inspect,edit,job,stored,enabled,studi
 const $=id=>document.getElementById(id)
 const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
 let tab=-1,notice=''
-let expanded=false
+let expanded=false, openingStep=''
 const available=()=>!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
 const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>s,save)
 function go(i){fp.go(i)}
@@ -27,35 +27,46 @@ function action(text,fn,ok=true,id='',cls='action'){
  return `<button data-act="${key}" ${id?'id="'+id+'"':''} class="${cls}" ${ok?'':'disabled'}>${text}</button>`}
 const link=(text,fn,id='')=>action(text,fn,true,id,'link')
 let batch=1
-function open(i=-1){
+function open(i=-1,message=''){
  batch=1
  fp.pause();expanded=true;shop.classList.add('reading')
- tab=i;notice='';render();desk.scrollTop=0}
-function commit(msg){
+ tab=i;notice=message;render();desk.scrollTop=0}
+// Match the prompt shown before the action, even when its result changes the next route.
+function follow(step:string,msg:string){
+ if(!step || openingStep!==step)return false
+ studio.close()
+ home(true,msg)
+ return true
+}
+function commit(msg,step=''){
  if(!msg)return
- notice=msg;save();tone(330+level(s)*2);render();desk.scrollTop=0}
+ save();tone(330+level(s)*2)
+ if(!follow(step,msg)){notice=msg;render();desk.scrollTop=0}}
 function bag(){
  return '<hr><small>SUPPLIES</small><div class="bag">'+mat.map((m,i)=>`<span><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></span>`).join('')+'</div>'}
-function next(): [number,string] {
+function next(): [number,string,string?] {
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
  if(!job().locked&&s.items.some(a=>a.id&&a.type===0))return [5,'Choose Inspect beside your sword. Match the requested finish for 5 extra silver.']
- if(s.stamina<10)return [4,'Sleep at the cot to recover stamina and refresh daily salvage.']
- if(!s.stock[1]&&s.stock[0]<2&&s.lootDay===s.day)return [4,'Rest to refresh daily salvage.']
- if(!s.stock[1])return s.stock[0]>=2?[0,'Turn two hardwood into charcoal at Refine.']:[2,'Collect daily salvage for more hardwood.']
- if(!s.stock[4]&&s.items.some(a=>!a.id))return s.stamina<16?[4,'Rest before smelting.']:[1,'Smelt a spare relic for metal and a design.']
- if(!s.practice&&!s.stock[2])return s.lootDay===s.day?[4,'Rest to refresh daily salvage.']:[2,'Collect ore with your daily salvage.']
- if(!s.practice||(level(s)<5&&s.stock[2]))return [3,'Choose Tools and make nails. Sell a batch for silver or keep it for orders. Reach Smithing 5 to sign your work.']
- if(ready(s)&&!state.signature)return [3,'Choose your mark, then trace the points or use the step button.']
+ if(s.stamina<10)return [4,'Sleep at the cot to recover stamina and refresh daily salvage.','rest']
+ if(!s.stock[1]&&s.stock[0]<2&&s.lootDay===s.day)return [4,'Rest to refresh daily salvage.','rest']
+ if(!s.stock[1])return s.stock[0]>=2?[0,'Turn two hardwood into charcoal at Refine.','ref0']:[2,'Collect daily salvage for more hardwood.','loot']
+ if(!s.stock[4]&&s.items.some(a=>!a.id))return s.stamina<16?[4,'Rest before smelting.','rest']:[1,'Smelt a spare relic for metal and a design.','smelt']
+ if(!s.practice&&!s.stock[2])return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect ore with your daily salvage.','loot']
+ if(!s.practice||(level(s)<5&&s.stock[2]))return [3,'Choose Forge → Tools and make nails. Reach Smithing 5 to choose your mark. You can sell nails later in Production.','nails']
+ if(ready(s)&&!state.signature)return [3,'Choose your mark, then trace the points or use the step button.','mark']
  if(points(s)>0&&level(s)>=limit(s))return [6,'Raise Endurance to keep gaining Smithing XP.']
  if(level(s)<10||s.stock[4]<2){
- if(ready(s)&&level(s)<10&&s.stock[2])return [3,'Make nails at Tools to reach Smithing 10 for your first dagger.']
- if(s.stock[3]>=2||s.stock[2])return [0,'Refine ore into crude iron, then wrought iron. Daggers unlock at Smithing 10.']
- return s.lootDay===s.day?[4,'Rest to refresh daily salvage.']:[2,'Collect daily salvage for ore and spare metal.']}
- if(s.stamina<forgeEnergy)return [4,'Rest before starting a piece.']
+ if(ready(s)&&level(s)<10&&s.stock[2])return [3,'Make nails at Tools to reach Smithing 10 for your first dagger.','nails']
+ if(s.stock[3]>=2)return [0,'Refine two crude iron into wrought iron.','ref2']
+ if(s.stock[2])return [0,'Refine one iron ore into crude iron.','ref1']
+ return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect daily salvage for ore and spare metal.','loot']}
+ if(s.stamina<forgeEnergy)return [4,'Rest before starting a piece.','rest']
  return [3,level(s)<100?'Start with a dagger. Choose a style for each part. Work up to harder designs and raise Endurance in Perks.':'Choose four sword parts. After hammering, quench in the gold band and finish grinding.']
 }
 function guidance(){
- const j=job(),[i,text]=next()
+ const j=job(),[i,text,step]=next()
+ const opening=state.count===0&&(!state.signature||level(s)<10)
+ openingStep=opening?(step??''):''
  const route=i>=5?()=>open(i):()=>go(i)
  const brief=j.locked?'<p>Complete village orders to reach '+j.required+' renown.</p>':
  '<small>'+j.client+' · '+j.title+'</small><p>“'+j.brief+'”</p><div class="by">Signed sword · Smithing 100 · '+['Moonsteel','Midnight','River mist'][j.finish]+' earns 5 extra silver</div>'
@@ -63,7 +74,12 @@ function guidance(){
  const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),studio.canResume(), 'resume','primary')+
  action('Scrap unfinished work · no material refund',()=>{if(confirm('Discard unfinished work? All committed materials will be lost.')){studio.scrap();commit('Work scrapped · no materials returned')}},true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
- return (tab<0?brief:'')+(tab<0||tab===i?'<p>'+text+'</p>'+(pending?resume:tab===i?'':action((i>=5?'Open ':'Walk to ')+([...stations,'Inventory','Perks'][i])+' →',route,true,'next')):'')
+ if(tab>=0&&tab!==i)return ''
+ const button=action((i>=5?'Open ':'Walk to ')+[...stations,'Inventory','Perks'][i]+' →',route,true,'next')
+ const hint='<p>'+text+'</p>'+(pending?resume:tab===i?'':button)
+ if(tab>=0)return hint
+ const stepCard='<small>Next step</small>'+hint
+ return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
 }
 function landing(){
  return '<small>WALK TO</small><div class="two">'+stations.map((n,i)=>action(n,()=>go(i),true,'visit'+i)).join('')+'</div>'+
@@ -140,7 +156,7 @@ function refinery(){
  const q=roll(level(s),min).q
  if(!refine(s,i))break
  record(s,b,k,q);if(i===7)record(s,3,1,q);results.push(q)}
- commit(tally(results)+' · +'+(s.xp-xp)+' XP · '+k*results.length+' '+mat[b])
+ commit(tally(results)+' · +'+(s.xp-xp)+' XP · '+k*results.length+' '+mat[b], 'ref'+i)
  }),ok,'ref'+i)
  }).join('')+bag()}
 function smelter(){
@@ -153,7 +169,7 @@ function smelter(){
  const q=roll(level(s),item.tier*5).q
  const msg=smelt(s,i);if(!msg)break
  grades.push(q);notes.push(msg);record(s,item.id?3+item.tier:Math.max(4,item.tier+2),2,q)}
- commit(tally(grades)+' · '+notes.join(' / '))
+ commit(tally(grades)+' · '+notes.join(' / '),'smelt')
  }),list.length===batch&&s.stock[1]>=batch&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')+bag()}
 function quote(cost){
  const n=state.silver-cost
@@ -162,13 +178,13 @@ function trade(){
  return (!s.shift.tools?action('Improve bench · 45 silver · 10% faster routine work',()=>{state.silver-=45;s.shift.tools=true;commit('Bench improved')},state.silver>=45):'')+(action('Sell from stock →',()=>studio.open(true),true,'tradeStudio'))+action('Collect salvage · Free daily',()=>{
  const type=(s.day-1)%types.length,tier=Math.min(5,2+Math.floor(level(s)/20))
  s.items.push({type,tier,name:'Salvaged '+types[type]});s.stock[0]+=4;s.stock[2]+=2;s.lootDay=s.day
- commit('+4 hardwood · +2 ore · '+types[type])},s.lootDay!==s.day,'loot')+
+ commit('+4 hardwood · +2 ore · '+types[type],'loot')},s.lootDay!==s.day,'loot')+
  [0,2,1].map(i=>{
  const price=[3,5,4][i]
  return action('Buy 4 '+mat[i]+' · '+price+' silver<div class="by">'+s.stock[i]+' in stock · '+quote(price)+'</div>',()=>{
  state.silver-=price;advance(state,1);s.stock[i]+=4;commit('Bought 4 '+mat[i]+' · −'+price+' silver')},state.silver>=price,'buy'+i)
  }).join('')+
- (!s.helper?action('Hire Mira · 30 silver<div class="by">'+quote(30)+'</div>',()=>{state.silver-=30;s.helper=true;commit('Mira hired · Open Production to assign work')},state.silver>=30,'hire'):'<p>Mira · '+s.energy+' stamina</p>')+bag()}
+ (!s.helper?action('Hire a charcoal burner · 30 silver<div class="by">'+quote(30)+'</div>',()=>{state.silver-=30;s.helper=true;commit('Mira hired · Open Production to assign work')},state.silver>=30,'hire'):'<p>Mira · '+s.energy+' stamina</p>')+bag()}
 function forgePanel(){
  const gallery=action('Open forge →',()=>studio.open(false),true,'forgeStudio','primary')
  const tools=action('Tools · Nails & horseshoes',()=>studio.open(false,0),true,'openTools')+(action('Production & staff',()=>open(7)))
@@ -203,13 +219,13 @@ function render(){
  (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'
  document.querySelectorAll('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }
-function home(reset=false){
+function home(reset=false,message=''){
  const wasHidden=shop.hidden
  shop.hidden=false;main.hidden=true;notice=''
  closeDesk();fp.set(true)
- if(reset)return open()
+ if(reset)return open(-1,message)
  if(wasHidden&&tab>=0)open(tab)
  else render()
 }
-return home
+return Object.assign(home,{follow})
 }

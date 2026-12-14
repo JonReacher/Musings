@@ -1,6 +1,6 @@
 # Package A handoff
 
-Read [the career update guide](MAKERS_MARK_CAREER_UPDATE.md) for package boundaries. Build from `makers-mark/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. The checked-in JS and CSS are the old release until H. Do not preview this branch by serving the source directory.
+Read [the career update guide](MAKERS_MARK_CAREER_UPDATE.md) for package boundaries. Build from `makers-mark/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. Use `bash publish.sh` to refresh the checked-in JS and CSS when merging a release.
 
 ## Save ownership
 

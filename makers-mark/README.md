@@ -2,7 +2,7 @@
 
 [Play in your browser](https://jonragland.com/makers-mark/) · WebGL 2 required. The development build opens directly in your career.
 
-The static build is checked in alongside its source for GitHub Pages. During the career update, serve `dist/` from a local build. The checked-in bundle stays at the published version until Package H.
+The static build is checked in alongside its source for GitHub Pages. Serve `dist/` from a local build and run `bash publish.sh` to refresh the checked-in bundle for a release.
 
 Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
 
@@ -26,7 +26,7 @@ Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
 ### First-person controls
 
-Use WASD to move, Shift to hurry, drag or press the arrow keys to look, and E to interact. Double-click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with accessible routes to all five stations. H hides labels. On touch devices, use the left stick and swipe to look.
+Use WASD to move, Shift to hurry, move the mouse or press the arrow keys to look, and E to interact. Hold Alt to point at a label without turning. Double-click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with accessible routes to all five stations. H hides labels. On touch devices, use the left stick and swipe to look.
 
 ### First shift
 
