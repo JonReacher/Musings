@@ -63,27 +63,42 @@ export function village(scene,load,glow){
  const p=off(i),q=off(i+1)
  quad(0,c,a.clone().add(p),a.clone().add(q),b.clone().add(q),b.clone().add(p),r*2.5,a.distanceTo(b)*.86)}
  }
- function fence(x,z,length,angle,height=1){
+ // At the yard corners adjacent panels share one upright. In the shed
+ // the existing posts take the ends of the weave instead of extra stakes.
+ const corners=new Set<string>()
+ function fence(x,z,length,angle,height=1,framed=false,abut=false){
  center.set(x,0,z);yaw=angle
  const count=Math.round(length/.51),gap=length/count
  for(let j=0;j<=count;j++){
  const end=j===0||j===count
- const h=height+.065+rng()*.17
- const a=at(j*gap,-.08,0),b=at(j*gap+rng()*.13-.065,h,rng()*.04)
- stick(a,b,end?.085:.043,0x967457)
- 
- stick(b,b.clone().add(new V(.008,.05,0)),end?.066:.031,0xbaa384)}
+ const a=at(j*gap,-.08,0)
+ if(end){
+ const id=a.x.toFixed(2)+','+a.z.toFixed(2)
+ if(framed||(abut&&j===0)||corners.has(id))continue
+ corners.add(id)}
+ const b=at(j*gap,height+.11+rng()*.09,0)
+ stick(a,b,end?.084:.04,0x967457,8)
+ stick(b,b.clone().add(new V(0,.04,0)),end?.064:.03,0xbaa384,8)}
+ const trim=framed?0:.084
  for(let k=0;k<Math.floor(height/.065);k++){
- let a
- for(let j=0;j<=count*2;j++){
- const b=at(j*gap/2,.044+k*.065+.021*Math.sin(j*.7+k*.26)+rng()*.012,.069*Math.cos(j*pi/2+k*pi)+rng()*.015)
- if(a)stick(a,b,.026+rng()*.012,[0xab8a66,0x947155,0x755e4a,0x9e866e][k%4],4)
+ const y=.049+k*.065
+ let a=at(abut?0:trim,y,0)
+ for(let j=1;j<=count*4;j++){
+ const t=j/4
+ const end=j===count*4
+ // Turn around each stake, with a straight return into the end post.
+ const offset=end?0:.082*Math.cos((t+k)*pi)
+ const b=at(end?length-trim:t*gap,y+.018*Math.sin(t*1.42+k*.27),offset)
+ stick(a,b,.027,[0xab8a66,0x947155,0x755e4a,0x9e866e][k%4],4)
  a=b}}
  }
- fence(-5,4.29,3.52,0,1.13);fence(1.48,4.29,3.52,0,1.13)
- fence(-7.6,4.31,2.6,0);fence(5,4.31,2.6,0)
- fence(7.6,4.3,7.26,-pi/2,.86);fence(-7.6,4.3,7.26,-pi/2,.86)
- fence(-7.6,11.56,15.2,0,.89);fence(5.08,-4.22,4.27,-pi/2,.86)
+ for(const side of [-1,1]){
+ const angle=side===1?0:pi
+ fence(side*1.89,4.29,2.96,angle,1.13,true)
+ fence(side*5.15,4.29,2.45,angle,1,false,true)
+ fence(side*7.6,4.29,7.27,-pi/2,.86)}
+ fence(-7.6,11.56,15.2,0,.89)
+ fence(5,-4.14,3.95,-pi/2,.86,true)
  fence(-1,-7.2,9,0,.83)
  // Thick hipped thatch over low limewashed walls.
  const stacks=[]

@@ -1,3 +1,4 @@
+import { rack, slots, posters, paperX } from './layout'
 import * as T from 'three'
 export function buildFurnishings({
   shadow,
@@ -154,12 +155,125 @@ export function buildFurnishings({
   table(3.25, -3.65)
   barrel(-4.45, -2.74)
   barrel(-4.34, -1.78, 0.84)
-  table(3.73, 2.9)
-  box(3.73, 0.942, 2.9, 2.21, 0.014, 0.85, brick, 0x5d251c)
-  for (const z of [2.5, 3.3])
-    box(3.73, 0.952, z, 2.2, 0.006, 0.014, metal, brass)
-  for (const y of [1.52, 2.12])
-    box(4.99, y, 1.63, 0.1, 0.125, 2.95, timber, beam)
+  // One display bay. The lower ledge takes the weight, the rail sits
+  // behind the pieces and pairs of short pins divide the five positions.
+  const { tableX: x, z, base } = rack
+  shadow(x, z, 2.05, 3.52)
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      box(x + side * 0.35, 0.425, z + end, 0.12, 0.85, 0.12, timber, beam, 0.01)
+      cyl(
+        x + side * 0.35,
+        0.06,
+        z + end,
+        0.093,
+        0.093,
+        0.12,
+        metal,
+        iron,
+        0,
+        0,
+        8,
+      )
+    }
+    box(x + side * 0.35, 0.75, z, 0.09, 0.18, 2.1, timber, beam, 0.008)
+    box(x, 0.25, z + side, 0.72, 0.1, 0.095, timber, beam)
+    box(4.94, 1.84, z + side * 1.15, 0.27, 1.76, 0.095, timber, beam, 0.009)
+    for (const h of [base - 0.05, 1.66, 2.66])
+      cyl(
+        4.79,
+        h,
+        z + side * 1.15,
+        0.024,
+        0.027,
+        0.042,
+        metal,
+        brass,
+        0,
+        pi / 2,
+        8,
+      )
+  }
+  box(x, 0.25, z, 0.11, 0.1, 2, timber, beam)
+  box(x, 0.88, z, 0.97, 0.11, 2.32, timber, oak, 0.013)
+  box(x, 0.942, z, 0.85, 0.014, 2.21, brick, 0x5d251c)
+  for (const edge of [-0.4, 0.4])
+    box(x + edge, 0.952, z, 0.014, 0.006, 2.2, metal, brass)
+  box(4.79, base - 0.05, z, 0.5, 0.1, 2.41, timber, oak, 0.012)
+  box(4.89, 1.66, z, 0.15, 0.11, 2.3, timber, oak, 0.008)
+  box(4.92, 2.66, z, 0.18, 0.09, 2.34, timber, beam, 0.008)
+  for (const at of slots) {
+    box(rack.x, base + 0.005, at, 0.18, 0.01, 0.29, brick, 0x54211d)
+    for (const offset of [-0.085, 0.085]) {
+      cyl(
+        4.715,
+        1.66,
+        at + offset,
+        0.013,
+        0.013,
+        0.21,
+        metal,
+        iron,
+        0,
+        pi / 2,
+        10,
+      )
+      cyl(
+        4.61,
+        1.66,
+        at + offset,
+        0.018,
+        0.018,
+        0.026,
+        metal,
+        brass,
+        0,
+        pi / 2,
+        10,
+      )
+    }
+  }
+  // Pinboards sit against the plank wall, clear of the structural posts.
+  for (const { y, z, width, height } of posters) {
+    box(
+      paperX - 0.064,
+      y,
+      z,
+      0.12,
+      height + 0.13,
+      width + 0.13,
+      timber,
+      beam,
+      0.014,
+    )
+    for (const side of [-1, 1]) {
+      box(
+        paperX - 0.006,
+        y + side * (height / 2 + 0.035),
+        z,
+        0.05,
+        0.06,
+        width + 0.15,
+        timber,
+        oak,
+        0.008,
+      )
+      for (const end of [-1, 1])
+        cyl(
+          paperX + 0.008,
+          y + side * (height / 2 - 0.034),
+          z + end * (width / 2 - 0.034),
+          0.014,
+          0.014,
+          0.016,
+          metal,
+          brass,
+          0,
+          pi / 2,
+          10,
+        )
+    }
+  }
   box(-4.57, 0.87, 0.54, 0.78, 0.125, 1.24, timber, oak)
   for (const x of [-4.83, -4.31])
     for (const z of [0.04, 1.05])

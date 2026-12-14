@@ -107,7 +107,7 @@ function modal(html){article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
 $('help').onclick=()=>{modal(`<small>WORKSHOP GUIDE</small>
-<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD, drag to look and press E near a station. Double-click for mouse look and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Select Training for a guided practice shift. Refine charcoal, smelt the spare weapons, then make nails at Forge. Reach Smithing 5 to create a weapon. Rest at the cot. Visit Trade for free salvage each day.</p>
+<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD, drag to look and press E near a station. Double-click for mouse look and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. Press I for Inventory to sell nails and horseshoes. H hides labels. Select Training for a guided practice shift. Refine charcoal, smelt a spare relic and make nails at Forge. Once you’ve made nails and reached Smithing 5, choose your mark. Daggers unlock at 10 and swords at 100. Rest at the cot. Visit Trade for free salvage each day.</p>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark in the workshop to update it. Earlier pieces keep their original signatures.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
 <p>Drag to rotate, scroll or pinch to zoom, then drag to pan. Shift-drag or use the arrow keys on the sword to rotate a close-up.</p>
@@ -256,11 +256,12 @@ const studio=atelier(state,save,d=>{
  previewFamily=d.type
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type)
  resize()
-},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,lesson)
+},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,lesson,inventory)
 $('free').onclick=()=>{current=null;studio.open()}
 
 const room=workshop(state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,lesson,endLesson,studio)
 function home(){studio.close();current=null;room()}
+function inventory(){studio.close();current=null;room(false,true)}
 function changeLesson(begin:boolean,resume=false){
  studio.close();D.close();current=null
  if(begin)lesson.start(resume)
@@ -277,7 +278,7 @@ function welcome(){
  return}
  modal(`<small>RIVER GATE · TRAINING</small><h2>Your first shift</h2>
  <p>Captain Mara needs a retirement gift. Learn the shop, earn your first silver and deliver her order in eight guided steps.</p>
- <div class="basics"><b>Move</b><span>WASD or the touch stick</span><b>Look</b><span>Drag or swipe across the yard</span><b>Work</b><span>Press E nearby, or select a station to walk there.</span><b>Journal</b><span>Press J for routes to all five stations.</span></div>
+ <div class="basics"><b>Move</b><span>WASD or the touch stick</span><b>Look</b><span>Drag or swipe across the yard</span><b>Work</b><span>Press E nearby, or select a station to walk there.</span><b>Journal</b><span>Press J to choose a station.</span><b>Inventory</b><span>Press I to see and sell your work.</span></div>
  <p class="by">Practice has its own save. Your career and silver stay untouched.</p>
  <button class="primary" id="beginLesson">${lesson.resumable?'Resume training':'Start training'} →</button>
  <button class="sub" id="trialForge">Free Forge · Try every design</button><button class="sub" id="skip">Go to my workshop</button>`)

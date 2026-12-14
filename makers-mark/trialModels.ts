@@ -320,6 +320,12 @@ function hideGrain() {
 }
 
 export function gauntlet(pivot) {
+  // Rotate the glove around the grip, showing the thumb and the padded
+  // heel of the hand in the resting pose. The cuff follows the same wrist.
+  const hand = new T.Group()
+  hand.rotation.x = 1.30
+  hand.scale.set(0.86, 0.87, 0.87)
+  pivot.add(hand)
   const grain = hideGrain()
   const hide = (color, vertexColors = false) =>
     new T.MeshStandardMaterial({
@@ -330,11 +336,11 @@ export function gauntlet(pivot) {
       bumpScale: 0.00055,
       roughness: 0.69,
     })
-  const glove = hide(0x76452d, true),
+  const glove = hide(0x653c28, true),
     palm = hide(0x58311f, true)
-  const strap = hide(0x905233),
+  const strap = hide(0x67402a),
     edge = hide(0x351c15),
-    sleeve = hide(0x48271c)
+    sleeve = hide(0x343436)
   const brass = new T.MeshStandardMaterial({
     color: 0xc69752,
     metalness: 0.6,
@@ -343,7 +349,7 @@ export function gauntlet(pivot) {
   const thread = leather(0xd1a36a)
   // The wrist narrows into the heel of the palm, behind the knuckles.
   panel(
-    pivot,
+    hand,
     palm,
     [
       [-31, -85, 44, 1, 1],
@@ -359,7 +365,7 @@ export function gauntlet(pivot) {
   const joints = []
   for (let i = 0; i < 4; i++) {
     const joint = new T.Group()
-    pivot.add(joint)
+    hand.add(joint)
     joints.push(joint)
     joint.position.set([0.043, 0.013, -0.016, -0.043][i], -0.029, 0.026)
     const r = [15.2, 15.6, 14.6, 12.8][i]
@@ -413,8 +419,9 @@ export function gauntlet(pivot) {
     batch(stitches)
   }
   const thumb = new T.Group()
-  pivot.add(thumb)
+  hand.add(thumb)
   thumb.position.set(0.025, -0.04, -0.016)
+  thumb.scale.set(0.92, 0.96, 0.9)
   panel(
     thumb,
     glove,
@@ -436,63 +443,53 @@ export function gauntlet(pivot) {
   )
   const arm = new T.Group()
   pivot.parent.add(arm)
-  band(arm, sleeve, -0.67, 0.045, 1.32, 0.113)
-  // Rolled cuff, inset tooling, twin rows of saddle stitch and flush studs.
+  band(arm, sleeve, -0.636, 0.043, 1.23, 0.092)
+  // A short leather cuff over a tapered wool sleeve.
   for (const [y, r, h, m] of [
-    [-0.083, 0.063, 0.112, strap],
-    [-0.03, 0.065, 0.012, edge],
-    [-0.137, 0.069, 0.014, edge],
-    [-0.047, 0.064, 0.003, edge],
-    [-0.118, 0.064, 0.003, edge],
-    [-0.08, 0.065, 0.042, sleeve],
-    [-0.082, 0.066, 0.026, strap],
-    [-0.181, 0.063, 0.066, sleeve],
-    [-0.214, 0.067, 0.01, edge],
-    [-0.239, 0.065, 0.04, strap],
-    [-0.26, 0.067, 0.008, edge],
+    [-0.066, 0.045, 0.105, strap],
+    [-0.016, 0.047, 0.009, edge],
+    [-0.117, 0.05, 0.012, edge],
+    [-0.079, 0.049, 0.022, edge],
+    [-0.15, 0.053, 0.058, sleeve],
   ] as const)
-    band(arm, m, y, r, h)
-  for (let i = 0; i < 48; i++) {
-    const a = (i * Math.PI) / 24
-    for (const y of [-0.041, -0.125]) {
+    band(arm, m, y, r, h, r + 0.003)
+  for (let i = 0; i < 36; i++) {
+    const a = (i * Math.PI) / 18
+    for (const y of [-0.027, -0.103]) {
+      const r = y > -0.05 ? 0.0458 : 0.048
       pad(
         arm,
         thread,
-        0.063 * Math.sin(a),
+        r * Math.sin(a),
         y,
-        0.063 * Math.cos(a),
-        0.0027,
-        0.00085,
-        0.0011,
+        r * Math.cos(a),
+        0.002,
+        0.00065,
+        0.0009,
       ).rotation.y = a
     }
-    if (i % 6 === 0) {
-      for (const [r, w, m] of [
-        [0.066, 0.0075, edge],
-        [0.067, 0.0056, brass],
-      ] as const)
-        pad(
-          arm,
-          m,
-          r * Math.sin(a),
-          -0.082,
-          r * Math.cos(a),
-          w,
-          w,
-          0.0026,
-        ).rotation.y = a
-    }
+    if (i % 12 === 0)
+      pad(
+        arm,
+        brass,
+        0.051 * Math.sin(a),
+        -0.079,
+        0.051 * Math.cos(a),
+        0.003,
+        0.003,
+        0.0015,
+      ).rotation.y = a
   }
   batch(arm)
   const axis = new T.Vector3(0, -1, 0),
     dir = new T.Vector3(),
-    wrist = new T.Vector3(-0.022, -0.053, 0.031)
+    wrist = new T.Vector3(-0.018, -0.044, 0.03).applyQuaternion(hand.quaternion)
   return (tension) => {
     arm.position
       .copy(wrist)
       .applyQuaternion(pivot.quaternion)
       .add(pivot.position)
-    dir.set(0.47, -0.52, -0.17).sub(arm.position)
+    dir.set(0.51, -0.54, -0.19).sub(arm.position)
     arm.quaternion.setFromUnitVectors(axis, dir.normalize())
     joints.forEach(
       (j, i) => (j.rotation.x = (1 - tension) * (0.055 + i * 0.025)),

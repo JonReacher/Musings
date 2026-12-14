@@ -1,3 +1,4 @@
+import { paperX, posters } from './layout'
 import * as T from 'three'
 import { resource } from './atelier'
 const text = [
@@ -45,14 +46,18 @@ const svg =
   '</g></svg>'
 export const paper =
   'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
-export function hang(scene) {
-  const map = new T.TextureLoader().load(paper)
+export function hang(
+  scene,
+  source = paper,
+  { width, height, y, z } = posters[0],
+) {
+  const map = new T.TextureLoader().load(source)
   map.colorSpace = T.SRGBColorSpace
   const sheet = new T.Mesh(
-    new T.PlaneGeometry(1.12, 1.63),
+    new T.PlaneGeometry(width, height),
     new T.MeshBasicMaterial({ map, color: 0xd9c7a5 }),
   )
   sheet.rotation.y = Math.PI / 2
-  sheet.position.set(-5.03, 1.77, 1.85)
+  sheet.position.set(paperX, y, z)
   scene.add(sheet)
 }

@@ -19,7 +19,7 @@ export function score(position:number, ceiling:number) {
   }
 }
 
-export function treatment(stage:HTMLElement, title:string, ceiling:number, tone, commit, leave) {
+export function treatment(stage:HTMLElement, title:string, ceiling:number, tone, commit, leave, practice=false) {
   const dialog = document.createElement('dialog')
   dialog.id = 'heat'
   dialog.onkeydown = e => { if(e.repeat && e.key === 'Enter') e.preventDefault() }
@@ -30,7 +30,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     <div class="metalView"></div>
     <div class="scale"><span>Low</span><b>Ideal</b><span>High</span></div>
     <div class="track"><i></i><strong>▲</strong></div>
-    <p role="status">Drag to inspect · Max ${ranks[ceiling]}<br>Quench in the gold band. A wide miss loses the batch.</p>
+    <p role="status">Drag to inspect · Max ${ranks[ceiling]}<br>Select Heat Treat, then Quench in the gold band. ${practice?'You can retry for free.':'A wide miss loses the batch.'}</p>
     <button class="primary" autofocus>Heat Treat</button>`
   const view = dialog.querySelector<HTMLElement>('.metalView')
   const marker = dialog.querySelector('strong')
@@ -49,11 +49,27 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     marker.style.left = position+'%'
     view.style.setProperty('--heat',String(position/100))
   }
+  function begin() {
+    heading.textContent = title+' · Heating'
+    note.innerHTML = 'The arrow speeds up.<br>Quench inside the gold band.'
+    button.textContent = 'Quench'
+    tone(196)
+    start = performance.now()
+    button.onclick = () => finish(progress(performance.now()-start))
+    tick()
+  }
   function finish(position:number) {
     cancelAnimationFrame(frame)
     draw(position)
     const result = score(position, ceiling)
     const early = position < low
+    if (practice && !result.factor) {
+      heading.textContent = position >= 100 ? 'Time ran out' : early ? 'Too early' : 'Too late'
+      note.textContent = 'Your practice materials are safe. Try again and select Quench when the arrow reaches gold.'
+      button.textContent = 'Try again'
+      button.onclick = begin
+      return
+    }
     heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Batch lost')
     note.textContent = (position >= 100 ? 'Time ran out' : position < low || position > high ?
       (early ? 'Too early' : 'Too late') : 'Right on target') + ' · ' + commit(result)
@@ -74,13 +90,5 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     draw(p)
     frame = requestAnimationFrame(tick)
   }
-  button.onclick = () => {
-    heading.textContent = title+' · Heating'
-    note.innerHTML = 'The arrow speeds up.<br>Quench inside the gold band.'
-    button.textContent = 'Quench'
-    tone(196)
-    start = performance.now()
-    button.onclick = () => finish(progress(performance.now()-start))
-    tick()
-  }
+  button.onclick = begin
 }

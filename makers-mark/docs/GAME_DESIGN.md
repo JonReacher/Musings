@@ -194,7 +194,7 @@ A station opens its existing work panel on approach by automatic route, or when 
 
 ## 13. A working farrier’s shed
 
-The player has earned a living making nails and horseshoes. The story starts when the smith seeks more ambitious commissions. Reserve polished floors, decorative banners and expensive fittings for a later, prosperous shop. At River Gate, loose straw and grit collect around the edges of packed earth. A soot-darkened stone arch encloses the firebox on Balanced and High. Performance retains the blackened iron hood. A narrow rail separates the cot from the lane. The trade counter opens onto the street. The alley is scenery in this build.
+The player has earned a living making nails and horseshoes. The story starts when the smith seeks more ambitious commissions. Reserve polished floors, decorative banners and expensive fittings for a later, prosperous shop. At River Gate, loose straw and grit collect around the edges of packed earth. A soot-darkened stone arch encloses the firebox on Balanced and High. Performance retains the blackened iron hood. The cot sits by the folded doors, away from the display table. The trade counter opens onto the street. The alley is scenery in this build.
 
 Use the hearth as the brightest point inside. Leave enough light from the lane to distinguish the work surfaces. Footfalls use actual distance traveled, with subtle variation across ten soft boot sounds. Standing still or pressing into an obstacle produces no new footsteps.
 
@@ -208,7 +208,7 @@ The yard and shed share continuous movement and collision. Automatic station rou
 
 Offer a skippable practice shift on first arrival. Introduce movement, looking around, interaction and the journal before the player enters the yard. Teach one decision at a time. A player can walk freely or select a route to the next station. Highlight the current action and explain its effect.
 
-The player visits Refine and Smelt, earns silver making nails, chooses a mark, completes a first piece, inspects and delivers it, buys supplies and rests. Training saves separately. Players can leave at any point and resume from Training. Finishing returns them to their original career.
+The player visits Refine and Smelt, earns silver making nails, chooses a mark, completes a first piece, inspects and delivers it, buys supplies and rests. During training, the nail sale is available in Tools and Inventory. The route changes to Inventory as soon as the batch is ready. A missed quench lets the player try again without losing the lesson materials. Training saves separately. Players can leave at any point and resume from Training. Finishing returns them to their original career.
 
 Keep silver and the active worker’s stamina visible as station lists scroll. Each resource offer shows stock and the balance after purchase or the amount still needed.
 
@@ -222,7 +222,7 @@ In career play, visit the Forge to preview any design. Complete the apprenticesh
 
 Choose a family, then a part. Each part offers ten styles, two per tier. The gallery remembers each family’s selection while you compare designs. After completion, drag to turn the finished model and use the light slider to compare reflections. The material strip shows the current count and the deduction for the proposed piece. The action bar explains any shortfall.
 
-When the timer ends, drag the unfinished model to inspect it. Select Heat Treat to start the accelerating arrow, then Quench while it crosses the gold band. One attempt decides the whole batch. Each successful piece enters Stock with a number. Thumbnails show its saved appearance. Select an item to review its parts, quality, ratings and sale price. Sell removes that piece and credits silver immediately. A career sword can also enter the patron commission screen. Open inventory to review stock away from the forge or sell at Trade.
+When the timer ends, drag the unfinished model to inspect it. Select Heat Treat to start the accelerating arrow, then Quench while it crosses the gold band. In career and Free Forge, one attempt decides the whole batch. Each successful piece enters Stock with a number. Thumbnails show its saved appearance. Select an item to review its parts, quality, ratings and sale price. Sell removes that piece and credits silver immediately. A career sword can also enter the patron commission screen. Open inventory to review stock away from the forge or sell at Trade.
 
 ## 17. The working day · v0.9 preview
 

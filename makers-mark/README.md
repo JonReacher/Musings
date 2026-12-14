@@ -8,7 +8,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 [Design guide](docs/GAME_DESIGN.md)
 
-The opening scene is the River Gate workshop. Click stations or use WASD and E. Start at Refine, visit Smelt, then choose Forge → Tools → Nails. Keep batches for orders or sell them separately. See chapter 11 of the guide for the playable rules. The save stays under makers-career-v2 on the current origin.
+The opening scene is the River Gate workshop. Click stations or use WASD and E. Start at Refine, visit Smelt, then choose Forge → Tools → Nails. Keep batches for orders or sell them in Tools or Inventory. Press I to open Inventory from the yard, a station or the career forge. See chapter 11 of the guide for the playable rules. The save stays under makers-career-v2 on the current origin.
 
 Run the simulation checks with `node_modules/.bin/esbuild mechanics.test.ts --bundle --platform=node --outfile=dist/mechanics.cjs && node dist/mechanics.cjs`. The browser test uses a fresh profile.
 
@@ -30,7 +30,7 @@ Use WASD to move, Shift to hurry, drag or press the arrow keys to look, and E to
 
 ### First shift
 
-Choose Start training at launch or Training in the header. The eight-step lesson has its own browser save under `makers-practice-v1`. End training to return to your career. Select Training again to resume an unfinished lesson or repeat a completed one.
+Choose Start training at launch or Training in the header. The eight-step lesson highlights the next action. After making ten nails, sell them on the same screen or open Inventory and select **Sell 10 nails**. Resuming with a finished batch takes you straight to the sale prompt. Missed heat treatment can be retried for free during training. The lesson has its own browser save under `makers-practice-v1`. End training to return to your career. Select Training again to resume an unfinished lesson or repeat a completed one.
 
 Run `node fp.test.cjs` for the career test and `node training.test.cjs` for the practice shift.
 
@@ -51,9 +51,9 @@ The additional CC0 surface textures come from Poly Haven [Brown Mud 02](https://
 
 Run `npm ci` once, then `npm run dev`. Open http://127.0.0.1:3100 and refresh after an edit. esbuild watches the TypeScript and CSS dependency graph. Restart the command after changing the HTML shell or external textures so the updated static files are copied. `npm run build` produces the one-off static build in dist. Neither command deploys to GitHub Pages.
 
-The world entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. first.ts owns movement, collision and station routes. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
+The world entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. layout.ts shares furniture positions between the room, displays and station routes. first.ts owns movement, collision and station routes. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
 
-Run `node tools.test.cjs` and `node training.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
+Run `node tools.test.cjs` and `node training.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts, heat.test.ts, practice.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
 
 ### River Gate graphics
 

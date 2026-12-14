@@ -156,3 +156,19 @@ body.designing #learn,body.designing #library{display:none}
 #working:has(.dawn):before,#working:has(.dawn):after{display:none}
 @media(max-width:520px){#families button{font-size:9px;letter-spacing:0;padding:0}}
 @media(max-width:800px){body.designing .receipt{top:25%;font-size:15px}}
+.guided #families{flex-direction:column;justify-content:center;gap:4px;background:#211912}
+.guided #families strong{font-size:21px;font-weight:400}
+.guided #catalog h2{font-size:24px}
+.guided #catalog .motifs{grid-template-columns:1fr 1fr;margin-top:16px}
+.guided #catalog .motifs img{height:clamp(62px,11vh,120px)}
+.guided #catalog .eyebrow:has(+ .ratings){display:none}
+.guided .batchStock{font-size:20px}
+.guided #catalog p{margin-top:5px}
+@media(max-width:800px){
+ #atelier.guided{grid-template-rows:50px 60px min(26dvh,230px) auto auto}
+ .guided #display,.guided #stores{position:relative;top:0}
+ .guided #stores{display:none}
+ .guided #catalog{padding:12px}
+ .guided .motifs button{font-size:12px}
+ .guided #purchase{position:sticky;bottom:0}
+}

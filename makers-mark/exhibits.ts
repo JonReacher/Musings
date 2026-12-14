@@ -1,3 +1,5 @@
+import { hang } from './broadside'
+import { posters, rack as displayBay, slots } from './layout'
 import * as T from 'three'
 import { jobs } from './shift'
 import { priceFactor, ranks, value } from './craft'
@@ -24,18 +26,10 @@ export const market =
 <text x="370" y="94" font-size="54" font-weight="bold">Ye Market Rates</text><text x="370" y="139" font-size="31">Ever in demand at River Gate</text>
 ${[['Goods', 'Rough', 'Common', 'Fine', 'Master'], ...rows].map((r, i) => r.map((v, j) => `<text x="${[54, 320, 440, 551, 642][j]}" text-anchor="${j ? 'middle' : 'start'}" y="${211 + i * 71}" font-size="${i ? 33 : 27}" fill="${i ? '#462514' : '#782f18'}">${v}</text>`).join('')).join('')}
 <text x="370" y="793" font-size="30">Prices in silver · Tier I · Masterwork at right</text>
-<text x="370" y="846" font-size="29">Sell batches at Production, pieces from Stock.</text></g></svg>`)
+<text x="370" y="846" font-size="29">Sell batches and pieces in Inventory.</text></g></svg>`)
 
 export function furnishings(scene) {
-  const board = new T.TextureLoader().load(market)
-  board.colorSpace = T.SRGBColorSpace
-  const sheet = new T.Mesh(
-    new T.PlaneGeometry(1.23, 1.53),
-    new T.MeshBasicMaterial({ map: board, color: 0xe8d2b0 }),
-  )
-  sheet.rotation.y = Math.PI / 2
-  sheet.position.set(-5.02, 1.95, -1.98)
-  scene.add(sheet)
+  hang(scene, market, posters[1])
   const solid = (geometry, color, x, y, z) => {
     const mesh = new T.Mesh(geometry, new T.MeshLambertMaterial({ color }))
     mesh.position.set(x, y, z)
@@ -45,18 +39,6 @@ export function furnishings(scene) {
   const lamp = new T.PointLight(0xffce87, 1.9, 2.25)
   lamp.position.set(-3.83, 1.81, 0.34)
   scene.add(lamp)
-  const brass = 0xb28945
-  for (let i = 0; i < 5; i++) {
-    const z = 0.49 + i * 0.57
-    for (const y of [1.52, 2.12])
-      solid(
-        new T.CylinderGeometry(0.024, 0.024, 0.21, 10),
-        brass,
-        4.88,
-        y,
-        z,
-      ).rotation.z = Math.PI / 2
-  }
   // A clay cup and handle, a trencher, bread and cheese.
   const cup = (r, b, h, color, y) =>
     solid(new T.CylinderGeometry(r, b, h, 24), color, -4.55, y, 0.23)
@@ -139,20 +121,24 @@ export function showcase(scene, sword, style) {
       const { frame, size } = copyPiece(item, sword, style)
       frame.scale.setScalar(
         Math.min(
-          (small ? 0.65 : 1.48) / size.x,
-          (small ? 0.36 : 0.49) / size.y,
+          (small ? 0.65 : displayBay.height) / size.x,
+          (small ? 0.36 : displayBay.spacing - 0.04) / size.y,
         ),
       )
       if (small) {
-        frame.rotation.set(-Math.PI / 2, 0, Math.PI / 2)
+        frame.rotation.set(-Math.PI / 2, 0, 0)
         frame.position.set(
-          2.95 + i * 0.39,
+          displayBay.tableX,
           0.96 + (size.z * frame.scale.x) / 2,
-          2.9,
+          displayBay.z + (i - 2) * 0.39,
         )
       } else {
-        frame.rotation.set(0, -Math.PI / 2, -Math.PI / 2, 'YXZ')
-        frame.position.set(4.78, 1.84, 0.49 + i * 0.57)
+        frame.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'YXZ')
+        frame.position.set(
+          displayBay.x,
+          displayBay.base + 0.01 + (size.x * frame.scale.x) / 2,
+          slots[i],
+        )
       }
       rack.add(frame)
     }
@@ -180,7 +166,7 @@ export function copyPiece(item, sword, style) {
       mesh.material = o.material.clone()
       if (mesh.material.uniforms?.wear)
         mesh.material.uniforms.wear.value = o.material.uniforms.wear.value
-      if (o.material.map?.image instanceof HTMLCanvasElement) {
+      if (o.material.map && o.material.map.image instanceof HTMLCanvasElement) {
         const src = o.material.map.image,
           c = document.createElement('canvas')
         c.width = src.width

@@ -1,3 +1,4 @@
+import {cot,bayPost} from './layout'
 import {air,framing,masonry} from './reconstruction'
 import {buildFurnishings} from './furnishings'
 import {buildTerrain} from './terrain'
@@ -58,23 +59,23 @@ export function interior(scene:T.Scene,software=false){
  box(x,h/2-.04,s*(4.46+rand()*.034),.289,h,.089,timber,plank(),0,0,(rand()-.5)*.002)}
  for(let i=0;i<31;i++){
  const z=(i-15)*.29
- if(s===1&&z<.04)continue
+ if(s===1&&z<0)continue
  box(s*(5.14+rand()*.036),1.76,z,.29,3.65,.088,timber,plank(),0,pi/2)}
  for(const x of [-5,-1.74,1.74,5]){
  box(x,1.79,s*4.29,.222,3.65,.24,timber,beam,.009)
  shadow(x,s*4.29,1.05,1.17)
  if(s>0)shadow(x-.24,3.46,.76,3.4,.013,.48)
  box(x,.145,s*4.29,.285,.31,.295,brick,rock,.025)}
- for(const z of [-4.25,-.07,4.25]){
- box(s*5,1.8,z,.235,3.65,.24,timber,beam,.014)
- box(s*4.52,2.92,z,.147,1.67,.169,timber,beam,.008,0,s*.79)}
- box(0,3.38,s*4.25,10.4,.26,.25,timber,beam)
+ box(s*5,1.8,-.07,.235,3.65,.24,timber,beam,.014)
+ for(const z of [-4.25,-.07,4.25])
+ box(s*4.52,2.92,z,.147,1.67,.169,timber,beam,.008,0,s*.79)
+
  box(s*5,3.38,0,.25,.26,9,timber,beam)
- box(-1.67,.24,-4.32,6.56,.14,.12,timber,beam)
+ if(s<0)box(-1.67,.24,-4.32,6.56,.14,.12,timber,beam)
  if(s<0)shadow(0,s*4.34,17,2.45);shadow(4.8*s,0,2,12)
  }
  for(let j=-12;j<=12;j++)box(j*.46,3.74,0,.455,.1,10.32,timber,plank(),0,0,0,-.044)
- for(let z of [-4.25,-2,0,2,4.25]){
+ for(let z of [-4.25,-2,0,bayPost,4.25]){
  box(0,3.375+.044*z,z,10.4,.216,.22,timber,beam,.01)}
  for(let i=-5;i<=5;i++)box(i,3.58,0,.13,.167,10.18,timber,beam,0,0,0,-.044)
  // Small soot-blackened hood and irregular fieldstone base
@@ -135,12 +136,12 @@ export function interior(scene:T.Scene,software=false){
  for(let y of [2.67,3.05])cyl(x,y,4.55,.024,.022,.04,metal,0x958574,pi/2)}
  shoe(0,2.875,4.553,.19,0)
  // Cot
- shadow(4.21,1.12,2.52,3.6)
- box(4.29,.392,1.12,1.32,.19,2.31,timber,beam,.027)
- for(let a of [-1,1])for(let b of [-1,1])box(4.29+a*.598,.34,1.12+b*1.08,.126,.681,.126,timber,oak,.019)
- box(4.29,.552,1.12,1.21,.231,2.17,brick,0xe1c5a1,.087)
- box(4.29,.696,.421,.94,.222,.491,brick,0xe6d1aa,.1,.062)
- box(4.29,.652,1.52,1.237,.125,1.374,brick,0x664534,.04)
+ shadow(cot.x,cot.z,3.6,2.52)
+ box(cot.x,.392,cot.z,2.31,.19,1.32,timber,beam,.027)
+ for(let a of [-1,1])for(let b of [-1,1])box(cot.x+a*1.08,.34,cot.z+b*.598,.126,.681,.126,timber,oak,.019)
+ box(cot.x,.552,cot.z,2.17,.231,1.21,brick,0xe1c5a1,.087)
+ box(cot.x+.7,.696,cot.z,.491,.222,.94,brick,0xe6d1aa,.1,.062)
+ box(cot.x-.4,.652,cot.z,1.374,.125,1.237,brick,0x664534,.04)
 
  // Crooked plaster houses on both faces of the lane
  const streetWood=new T.MeshBasicMaterial({map:timber.map,vertexColors:true})

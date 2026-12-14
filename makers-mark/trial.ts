@@ -254,16 +254,16 @@ export function strawKnight(
       }
       const idle = ms * 0.0023,
         showHand = smooth((ms - entered) / 360)
-      const x = Math.min(0.31, 0.31 * camera.aspect)
+      const x = Math.min(0.355, 0.365 * camera.aspect)
       pivot.position.set(
         x + 0.006 * Math.sin(idle),
-        -0.162 + 0.009 * Math.cos(idle),
+        -0.266 + 0.005 * Math.cos(idle),
         -0.72,
       )
       pivot.rotation.set(
-        0.04,
-        0.32 + 0.02 * Math.cos(idle),
-        1.54 + 0.025 * Math.sin(idle),
+        -0.33,
+        0.36 + 0.014 * Math.cos(idle),
+        1.56 + 0.012 * Math.sin(idle),
         'YXZ',
       )
       const wind = smooth(t / (impact - 0.18))

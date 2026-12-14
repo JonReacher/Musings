@@ -49,6 +49,7 @@ export function lightWorkshop({
   }
   lamp(-2.33, 2.34, -2.96)
   lamp(-1.87, 2.54, 3.26)
+  lamp(3.57, 2.58, 2.75)
   scene.add(new T.HemisphereLight(0xb9d7ff, 0xd89562, 0.46))
   light(3.59, 2.2, -4.75, 0xc4e1ff, 10.8, 7)
   light(5.46, 2.51, -1.18, 0xc4e1ff, 9.8, 7)

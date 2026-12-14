@@ -1,3 +1,4 @@
+import { cot, bayPost } from './layout'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
@@ -93,10 +94,21 @@ export function framing({
           cyl(x, y, z, 0.027, 0.027, 0.29, timber, oak, pi / 2, 0, 9)
       }
     }
-    for (const z of [2]) {
-      box(s * 4.94, 1.69, z, 0.185, 3.39, 0.17, timber, beam, 0.012)
-      box(s * 4.51, 2.82, z, 0.16, 1.36, 0.14, timber, beam, 0.012, 0, s * 0.78)
-    }
+    // Keep the brace in line with the roof support, outside both display bays.
+    box(s * 4.94, 1.69, bayPost, 0.185, 3.39, 0.17, timber, beam, 0.012)
+    box(
+      s * 4.51,
+      2.82,
+      bayPost,
+      0.16,
+      1.36,
+      0.14,
+      timber,
+      beam,
+      0.012,
+      0,
+      s * 0.78,
+    )
     // Planked half doors folded back against the front bays.
     for (let j = 0; j < 8; j++)
       box(
@@ -167,11 +179,6 @@ export function framing({
     )
   }
   box(3.35, 2.46, -4.29, 3.28, 0.067, 0.13, timber, beam)
-  for (const y of [1.52, 2.12]) {
-    box(4.78, y, 1.64, 0.42, 0.118, 2.91, timber, oak, 0.012)
-    for (const z of [0.44, 2.78])
-      box(4.81, y - 0.18, z, 0.067, 0.41, 0.088, timber, beam, 0.007, 0, -0.81)
-  }
   // Wool coverlet falling away around the mattress edges.
   const quilt = new T.PlaneGeometry(1.74, 1.38, 36, 26)
   const p = quilt.attributes.position
@@ -191,7 +198,7 @@ export function framing({
     )
   }
   quilt.computeVertexNormals()
-  piece(quilt, brick, 0x375052, 4.29, 0, 1.56)
+  piece(quilt, brick, 0x375052, cot.x - 0.44, 0, cot.z, 0, -pi / 2)
   if (software) return
   // A pair of suspended trammels on the smoke-blackened beam.
   for (const side of [-1, 1]) {
