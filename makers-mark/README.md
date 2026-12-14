@@ -6,7 +6,7 @@ The static build is checked in alongside its source for GitHub Pages. Run `npm c
 
 Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
 
-[Design guide](docs/GAME_DESIGN.md)
+[Design guide](docs/GAME_DESIGN.md) · [First shift and workshop review](docs/first-shift-review.md)
 
 The opening scene is the River Gate workshop. Click stations or use WASD and E. Start at Refine, visit Smelt, then choose Forge → Tools → Nails. Keep batches for orders or sell them in Tools or Inventory. Press I to open Inventory from the yard, a station or the career forge. See chapter 11 of the guide for the playable rules. The save stays under makers-career-v2 on the current origin.
 
