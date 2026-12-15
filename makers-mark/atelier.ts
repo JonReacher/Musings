@@ -1,3 +1,5 @@
+import {anvil} from './hammer-ui'
+import {hammer} from './hammer'
 import {testLabel} from './assessment'
 import {beginWork,resolveStage,remainingEnergy,abandon,timed} from './workpiece'
 import {treatment,quench} from './heat'
@@ -146,6 +148,15 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
      if(stock)plans.forEach(plan=>plan.fill(0))
      reset();render();window.scrollTo(0,0)
    }
+   if(key==='hammer'){
+     anvil(p,title,trace=>{
+       if(!resolveStage(state,id,key,hammer,trace,save))return done()
+       if(s.pending.length)return runStage()
+       msg='Materials spent'
+       done()
+     })
+     return
+   }
    if(key==='quench'){
      reset()
      treatment(stage,title,p.challenges.quench.ceiling,tone,position=>{
@@ -157,7 +168,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
      return
    }
    const seconds=p.challenges[key].minutes*count/minutesPerSecond
-   work(s,(key==='hammer'?'Hammer':'Grind')+' · '+title,seconds,tone,release=>{
+   work(s,'Grind · '+title,seconds,tone,release=>{
      release()
      const xp=s.xp
      if(!resolveStage(state,id,key,timed,undefined,save))return done()

@@ -1,0 +1,21 @@
+#anvil { text-align:center; width:min(94vw,540px); padding:clamp(18px,5vw,34px) }
+#anvil small, #anvil b { color:#f6d499 }
+#anvil h2 { margin:6px 0 }
+#anvil p { font:18px/1.25 'EB Garamond',serif; margin:14px auto }
+#anvil .blank {
+  height:44px; margin:20px 0 6px;
+  background:linear-gradient(90deg, transparent 33%, #32231a 33% 33.6%, transparent 33.6% 66%, #32231a 66% 66.6%, transparent 66.6%),
+    linear-gradient(#ffcf7b,#b0542d 48%,#ffe7ac 50%,#e58d43 56%,#8f4125);
+  clip-path:polygon(0 0,82% 10%,100% 50%,82% 90%,0 100%);
+}
+#anvil .zones { display:grid; grid-template-columns:repeat(3,1fr); gap:4px }
+#anvil button { min-height:46px; padding:8px 3px; touch-action:manipulation; border:1px solid #92774c }
+#anvil .zones button { font:clamp(13px,3.6vw,16px) Georgia,serif; letter-spacing:0; color:#fff1d8 }
+#anvil span { display:block; margin-top:6px }
+#anvil [aria-pressed=true]:enabled { background:#563822; box-shadow:inset 0 -4px #ffcd76 }
+#anvil .beat { position:relative; margin:24px 2px 16px; height:22px; background:#110f0e; border:1px solid #887456 }
+#anvil i { position:absolute; inset:0; margin:auto; background:#ae7532; border-inline:3px solid #ffda84 }
+#anvil strong { position:absolute; top:-6px; bottom:-6px; width:4px; background:white; box-shadow:0 0 0 1px black; transform:translateX(-50%) }
+#anvil > button { width:100%; margin:4px 0; color:#fff1d8 }
+#anvil .accept, #anvil .primary { background:#e8c888; color:#25180c }
+#anvil [hidden] { display:none }
