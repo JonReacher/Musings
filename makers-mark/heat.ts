@@ -2,16 +2,31 @@ import { ranks } from './craft'
 import './heat.css'
 
 export const durationMs = 4400
-const low = 52, high = 68
+const k = 3.3
+const extent = Math.expm1(k)
 export function progress(ms:number) {
   const t = Math.min(1, Math.max(0, ms / durationMs))
-  return 100 * t * (.3 + .7 * t)
+  return 100 * (Math.expm1(k * t) / extent)
+}
+
+function timeAt(position:number) {
+  return durationMs * Math.log1p(position / 100 * extent) / k
+}
+
+// The saved ceiling is shared by the dialog and the workpiece scorer.
+function bands(ceiling:number) {
+  const step = Math.max(0, ceiling - 1)
+  const half = 8 - 2 * step
+  return { low:60-half, high:60+half, tolerance:25-2*step }
 }
 
 export function score(position:number, ceiling:number) {
+  const {low, high, tolerance} = bands(ceiling)
   const miss = Math.max(low - position, position - high)
-  const band = miss <= 0 ? 0 : miss <= 7 ? 1 : miss <= 15 ? 2 : miss <= 25 ? 3 : 4
+  const reason = position >= 100 ? 'timeout' : position < low ? 'early' : position > high ? 'late' : 'ideal'
+  const band = miss <= 0 ? 0 : miss <= 7 ? 1 : miss <= 15 ? 2 : miss <= tolerance ? 3 : 4
   return {
+    reason,
     label: ['Excellent','Good','Fair','Poor','Critical failure'][band],
     grade: Math.max(0, ceiling - [0,0,1,2,3][band]),
     factor: [1,.92,.85,.6,0][band],
@@ -20,17 +35,20 @@ export function score(position:number, ceiling:number) {
 }
 
 export function treatment(stage:HTMLElement, title:string, ceiling:number, tone, commit, leave) {
+  const {low, high, tolerance} = bands(ceiling)
   const dialog = document.createElement('dialog')
   dialog.id = 'heat'
-  dialog.onkeydown = e => { if(e.repeat && e.key === 'Enter') e.preventDefault() }
+  dialog.onkeydown = e => {
+    if(e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+  }
   dialog.oncancel = e => e.preventDefault()
   dialog.innerHTML = `
     <small>HEAT TREATMENT</small>
     <h2>${title} · Unfinished</h2>
     <div class="metalView"></div>
     <div class="scale"><span>Low</span><b>Ideal</b><span>High</span></div>
-    <div class="track"><i></i><strong>▲</strong></div>
-    <p role="status">Drag to inspect · Max ${ranks[ceiling]}<br>Quench in the gold band. A wide miss loses the batch.</p>
+    <div class="track"><em></em><i></i><strong>▲</strong></div>
+    <p role="status">Drag to inspect · Max ${ranks[ceiling]}<br>Aim for gold. Outside the bronze band, the batch is lost.</p>
     <button class="primary" autofocus>Heat Treat</button>`
   const view = dialog.querySelector<HTMLElement>('.metalView')
   const marker = dialog.querySelector('strong')
@@ -42,26 +60,36 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   stage.style.visibility = 'visible'
   dialog.style.setProperty('--ideal',low+'%')
   dialog.style.setProperty('--span',high-low+'%')
+  dialog.style.setProperty('--margin',tolerance+'%')
   document.body.append(dialog)
   dialog.showModal()
-  let start:number, frame:number
+  let start:number, pausedAt:number | undefined, frame:number
+  let resolved = false
   function draw(position:number) {
     marker.style.left = position+'%'
     view.style.setProperty('--heat',String(position/100))
+    dialog.classList.toggle('approaching', !resolved && position >= low-tolerance && position < low)
   }
   function finish(position:number) {
+    if(resolved) return
+    resolved = true
     cancelAnimationFrame(frame)
+    document.removeEventListener('visibilitychange', visibility)
     draw(position)
     const result = score(position, ceiling)
-    const early = position < low
+    const early = result.reason === 'early'
+    const distance = Math.abs(timeAt(position) - timeAt(early ? low : high))
+    const feedback = result.reason === 'timeout' ? 'Time ran out' :
+      result.reason === 'ideal' ? 'Right on target' :
+      (early ? 'Early' : 'Late') + ' by ' + Math.ceil(distance) + ' ms'
     heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Batch lost')
-    note.textContent = (position >= 100 ? 'Time ran out' : position < low || position > high ?
-      (early ? 'Too early' : 'Too late') : 'Right on target') + ' · ' + commit(position)
+    note.textContent = feedback + ' · ' + commit(position)
     view.classList.add('cooled')
     tone(result.pitch)
     setTimeout(()=>tone(result.pitch * (result.factor ? 1.5 : .75)),130)
     button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
-    button.onclick = () => {
+    button.onclick = event => {
+      if(event.detail > 1) return
       parent.prepend(stage)
       dialog.close()
       dialog.remove()
@@ -69,18 +97,34 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     }
   }
   function tick() {
-    const p = progress(performance.now()-start)
-    if (p >= 100) return finish(100)
-    draw(p)
+    if(resolved || pausedAt !== undefined) return
+    const position = progress(performance.now()-start)
+    if (position >= 100) return finish(100)
+    draw(position)
     frame = requestAnimationFrame(tick)
   }
-  button.onclick = () => {
+  function visibility() {
+    if(document.hidden && pausedAt === undefined) {
+      pausedAt = performance.now()
+      cancelAnimationFrame(frame)
+    } else if(!document.hidden && pausedAt !== undefined) {
+      start += performance.now() - pausedAt
+      pausedAt = undefined
+      tick()
+    }
+  }
+  button.onclick = event => {
+    start = event.timeStamp
     heading.textContent = title+' · Heating'
-    note.innerHTML = 'The arrow speeds up.<br>Quench inside the gold band.'
+    note.innerHTML = 'The arrow speeds up. Watch for the glow.<br>Quench inside the gold band.'
     button.textContent = 'Quench'
     tone(196)
-    start = performance.now()
-    button.onclick = () => finish(progress(performance.now()-start))
+    // DOM timestamps share the performance clock, even when rendering delays dispatch.
+    button.onclick = input => {
+      if(pausedAt === undefined && input.detail < 2) finish(progress(input.timeStamp-start))
+    }
+    document.addEventListener('visibilitychange', visibility)
+    visibility()
     tick()
   }
 }
@@ -89,7 +133,7 @@ export const quench:import('./workpiece').Scorer<number> = (_,settings,position)
   const result=score(position,settings.ceiling)
   return {
     score:Math.round(result.factor*100),
-    reasons:[position>=100?'timeout':position<low?'early':position>high?'late':'ideal'],
+    reasons:[result.reason],
     disposition:result.factor?'continue':'scrap',
     gradeCap:result.grade,valueFactor:result.factor
   }

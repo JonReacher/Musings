@@ -5,34 +5,53 @@ import {nominal,value,ranks} from './craft'
 import {fresh} from './smithy'
 
 assert.equal(progress(-1),0)
-assert.equal(score(progress(0),3).factor,0)
-assert.equal(score(progress(3200),1).label,'Excellent')
-assert.equal(score(progress(durationMs),3).factor,0)
+assert.equal(progress(0),0)
+assert.equal(progress(durationMs),100)
 assert.equal(progress(durationMs+1),100)
-assert(progress(2200)<50)
-for(const [offset,label] of ['Excellent','Good','Fair','Poor','Critical failure'].entries()){
-  const delta=[0,7,15,25,26][offset]
-  for(const position of [52-delta,68+delta]){
-    for(const skill of [100,125,150]){
-      const s=fresh()
-      s.practice=1;s.xp=skill*10;s.end=8;s.stock.fill(10)
-      const cap=nominal(skill,100)
+assert(Math.abs(progress(2200)-16.11)<.02)
+assert.equal(score(progress(3760),3).label,'Excellent')
+assert.equal(score(progress(durationMs-1),3).reason,'late')
+assert.equal(score(progress(durationMs),3).reason,'timeout')
+for(let ms=100;ms<durationMs;ms+=100){
+  assert(progress(ms+100)-progress(ms)>progress(ms)-progress(ms-100))
+}
+
+for(const [skill,low,high,margin] of [[100,52,68,25],[125,54,66,23],[150,56,64,21]]){
+  const cap=nominal(skill,100)
+  for(const sign of [-1,1]){
+    const edge=sign<0?low:high
+    for(const [delta,label,penalty,factor] of [
+      [0,'Excellent',0,1],[.01,'Good',0,.92],[7,'Good',0,.92],
+      [7.01,'Fair',1,.85],[15,'Fair',1,.85],[15.01,'Poor',2,.6],
+      [margin,'Poor',2,.6],[margin+.01,'Critical failure',3,0]
+    ] as const){
+      const position=edge+sign*delta
       const outcome=score(position,cap)
       assert.equal(outcome.label,label)
-      assert(outcome.grade<=cap)
-      if(!offset)assert.equal(outcome.grade,cap)
-      const save=()=>{},state={shop:s}
+      const grade=Math.max(0,cap-penalty)
+      assert.equal(outcome.grade,grade)
+      const s=fresh()
+      s.practice=1;s.xp=skill*10;s.end=8;s.stock.fill(10)
+      let saves=0
+      const save=()=>{saves++},state={shop:s}
       assert(beginWork(s,0,[1,1,1,1],{m:16,initials:""},1,save))
       assert(resolveStage(state,1,"hammer",timed,undefined,save))
+      const piece=s.pending[0]
+      assert.deepEqual(quench(piece,piece.challenges.quench,100),{
+        score:0,reasons:['timeout'],disposition:'scrap',gradeCap:0,valueFactor:0
+      })
       assert(resolveStage(state,1,"quench",quench,position,save))
-      assert.equal(resolveStage(state,1,"grind",timed,undefined,save),offset!==4)
-      if(offset!==4){
+      assert.deepEqual(piece.results.quench?.reasons,[delta===0?'ideal':sign<0?'early':'late'])
+      assert(!resolveStage(state,1,"quench",quench,position,save))
+      assert.equal(saves,3)
+      assert.equal(resolveStage(state,1,"grind",timed,undefined,save),factor>0)
+      if(factor){
         const item=s.items[0]
-        assert.equal(item.value,Math.round(value(0,1,outcome.grade)*[1,.92,.85,.6][offset]))
-        assert.equal(item.quality,ranks[Math.max(0,cap-[0,0,1,2][offset])])
+        assert.equal(item.value,Math.round(value(0,1,grade)*factor))
+        assert.equal(item.quality,ranks[grade])
       }
       assert.equal(s.stock[1],9)
-      assert.equal(s.items.length,offset===4?2:3)
+      assert.equal(s.items.length,factor?3:2)
       assert.equal(s.serial,1)
     }
   }
