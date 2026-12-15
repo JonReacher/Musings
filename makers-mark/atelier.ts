@@ -1,12 +1,14 @@
+import {wheel,edgeAppraisal} from './grind-ui'
+import {resolveGrind} from './grind'
 import {anvil} from './hammer-ui'
 import {hammer} from './hammer'
 import {testLabel} from './assessment'
-import {beginWork,resolveStage,remainingEnergy,abandon,timed} from './workpiece'
+import {beginWork,resolveStage,remainingEnergy,abandon} from './workpiece'
 import {treatment,quench} from './heat'
 import {produce,sellGoods,toolView,goodsIcon,toolQuote} from './toolGoods'
 import {partName} from './partNames'
 import {nominal,ranks,value,time,gradeBar} from './craft'
-import {work,busy,minutesPerSecond} from './shift'
+import {work,busy} from './shift'
 import {types,slots,materials,forgeEnergy,design,grade,level,ready,take,migrate} from './smithy'
 import './atelier.css'
 const $=id=>document.getElementById(id) as any
@@ -80,6 +82,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':' · Locked')+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?
  '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div><div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>':'')
+ if(stock&&item)list.insertAdjacentHTML('beforeend',edgeAppraisal(item.results?.grind))
  list.scrollTop=old
  $('purchase').innerHTML='<div role="status">'+(msg||(!stock?(reason||2*count+' '+materials[d.mat]+' · '+count+' charcoal · '+forgeEnergy*count+' stamina · ~'+count*value(t,d.tier,normal)+' silver'):item?'After sale · '+(user.silver+(item.value||5))+' silver':'Choose Design to begin'))+'</div>'+
  (stock?item?'<div class="sale">'+(item.id&&item.type===0?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<div class="quantity">'+[1,2,3,4,5].map(n=>'<button data-count="'+n+'" class="'+(n===count?'lit':'')+'">×'+n+'</button>').join('')+'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+seconds+'s</button></div>')
@@ -167,16 +170,14 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
      preview({...sample(t,p.parts),...p.stamp,wear:.65})
      return
    }
-   const seconds=p.challenges[key].minutes*count/minutesPerSecond
-   work(s,'Grind · '+title,seconds,tone,release=>{
-     release()
+   wheel(s,title,trace=>{
      const xp=s.xp
-     if(!resolveStage(state,id,key,timed,undefined,save))return done()
+     if(!resolveGrind(state,id,trace,save))return done()
      if(s.pending.length)return runStage()
      stock=true
      msg=title+' · '+s.items[0].name+' · +'+(s.xp-xp)+' XP'
      done()
-   },true)
+   })
  }
  function scrap(){abandon(state.shop,state.shop.pending[0]?.id,save)}
  return {open,close,image,resume,scrap,canResume,running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()}}

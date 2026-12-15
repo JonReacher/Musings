@@ -1,0 +1,132 @@
+import { advance, minutesPerSecond } from './shift'
+import { spend, type Shop } from './smithy'
+import { resolveStage, type Challenge, type Scorer } from './workpiece'
+
+export const sections = ['Base', 'Center', 'Tip']
+export const step = 5
+export const improvementLimit = 12
+export type Pass = {
+  angle: number
+  turns: { at: number; delta: number }[]
+  lift: number
+}
+export type Trace = { passes: Pass[]; rework?: Pass }
+
+export function sweepMs(settings: Readonly<Challenge>) {
+  return 3600 - 200 * Math.max(0, settings.ceiling - 1)
+}
+export const timing = (ms: number, sweep: number) => Math.min(100, ms * 100 / sweep)
+export const drift = (section: number) => section === 1 ? -1 : 1
+export const alignment = (angle: number, section: number, position: number) =>
+  angle + drift(section) * position * .24
+// Include both endpoints despite floating-point timestamp conversions.
+const halfBand = 5 + 1e-9
+export const onTarget = (value: number) => Math.abs(value - 50) <= halfBand
+
+// Integrate the squared error over each linear stretch between inputs. A
+// last-moment adjustment cannot erase time spent out of alignment.
+export function inspectPass(pass: Pass, section: number, sweep: number) {
+  const position = timing(pass.lift, sweep)
+  let angle = pass.angle, previous = 0, area = 0, low = 100, high = 0
+  if (!Number.isFinite(pass.lift) || pass.lift < 0 ||
+      !Number.isInteger(angle / step) || angle < 0 || angle > 100)
+    throw Error('Invalid contact')
+  function measure(at: number) {
+    if (!Number.isFinite(at) || at < previous || at > pass.lift)
+      throw Error('Invalid contact time')
+    const a = alignment(angle, section, timing(previous, sweep)) - 50
+    const b = alignment(angle, section, timing(at, sweep)) - 50
+    if (at > previous || pass.lift === 0) {
+      low = Math.min(low, a, b)
+      high = Math.max(high, a, b)
+      area += (at - previous) * (a * a + a * b + b * b) / 3
+    }
+    previous = at
+  }
+  for (const turn of pass.turns) {
+    if (turn.at >= sweep) throw Error('Turn after sweep')
+    measure(turn.at)
+    angle += turn.delta
+    if (Math.abs(turn.delta) !== step || angle < 0 || angle > 100)
+      throw Error('Invalid turn')
+  }
+  if (previous < sweep && pass.lift > sweep) measure(sweep)
+  measure(pass.lift)
+
+  const faults: string[] = []
+  if (low < -halfBand) faults.push('angle-low')
+  if (high > halfBand) faults.push('angle-high')
+  if (!onTarget(position)) faults.push(position < 50 ? 'early' : 'late')
+  const error = Math.sqrt(area / (pass.lift || 1))
+  const fit = Math.max(0, 1 - Math.max(0, error - 4) / 30)
+  const release = Math.max(0, 1 - Math.max(0, Math.abs(position - 50) - 5) / 40)
+  const points = (55 * fit + 45 * release) * Math.min(1, position / 20)
+  const name = sections[section].toLowerCase()
+  return {
+    score: faults.length ? Math.min(99, Math.round(points)) : 100,
+    reasons: (faults.length ? faults : ['steady']).map(f => name + '-' + f),
+  }
+}
+
+function assess(passes: Pass[], sweep: number) {
+  const parts = passes.map((pass, i) => inspectPass(pass, i, sweep))
+  const scores = parts.map(p => p.score)
+  const spread = Math.max(...scores) - Math.min(...scores)
+  const reasons = parts.flatMap(p => p.reasons)
+  if (spread >= 20) reasons.push('uneven')
+  const mean = scores.reduce((a, b) => a + b) / sections.length
+  // Reserve 90+ for three steady, well-timed passes. Scale misses instead of
+  // flattening distinct errors against the same upper limit.
+  const score = mean === 100 ? 100 : Math.round(.89 * (mean - spread * .15))
+  return { score, reasons, weakest: scores.indexOf(Math.min(...scores)) }
+}
+
+export const grind: Scorer<Trace> = (_, settings, trace) => {
+  if (trace.passes.length !== sections.length) throw Error('Expected three passes')
+  const sweep = sweepMs(settings)
+  const first = assess(trace.passes, sweep)
+  let { score, reasons } = first
+  if (trace.rework) {
+    if (first.score >= 90) throw Error('Edge already excellent')
+    const passes = [...trace.passes]
+    passes[first.weakest] = trace.rework
+    const next = assess(passes, sweep)
+    score = Math.min(next.score, first.score + improvementLimit)
+    const section = sections[first.weakest].toLowerCase()
+    reasons = [...next.reasons, 'reworked-' + section,
+      ...first.reasons.filter(r => r.startsWith(section + '-')).map(r => 'first-' + r)]
+    if (score < next.score) reasons.push('limited')
+  }
+  return {
+    score, reasons, disposition: 'continue',
+    gradeCap: score >= 90 ? 3 : score >= 75 ? 2 : score >= 50 ? 1 : 0,
+    valueFactor: .5 + score / 200,
+  }
+}
+
+export function reworkOffer(shop: Shop, passes: Pass[]) {
+  const group = shop.pending
+  const first = assess(passes, sweepMs(group[0].challenges.grind))
+  const stamina = group.reduce((n, p) => n + p.challenges.grind.stamina, 0)
+  const minutes = group.reduce((n, p) => n + p.challenges.grind.minutes, 0)
+  const extra = Math.ceil(stamina / 2)
+  return {
+    section: first.weakest, stamina: extra, minutes: Math.ceil(minutes / 2),
+    eligible: first.score < 90 && shop.stamina >= stamina + extra,
+  }
+}
+
+export function resolveGrind(state, id: number, trace: Trace, save: () => void) {
+  const shop: Shop = state.shop
+  if (shop.pending[0]?.id !== id || shop.pending[0].stage !== 'grind') return false
+  const extra = trace.rework && reworkOffer(shop, trace.passes)
+  if (extra && !extra.eligible) return false
+  // Book the optional pass only on success, inside the single stage save.
+  return resolveStage(state, id, 'grind', grind, trace, () => {
+    if (extra) {
+      spend(shop, extra.stamina, 0, true)
+      advance(state, extra.minutes / minutesPerSecond)
+    }
+    save()
+  })
+}

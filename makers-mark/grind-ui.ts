@@ -1,0 +1,229 @@
+import {
+  alignment, drift, grind, improvementLimit, inspectPass, onTarget, reworkOffer,
+  sections, step, sweepMs, timing, type Pass, type Trace,
+} from './grind'
+import type { Shop } from './smithy'
+import type { StageResult } from './workpiece'
+import './grind.css'
+
+function diagnosis(reasons: string[], section: string) {
+  const has = (code: string) => reasons.includes(section.toLowerCase() + '-' + code)
+  return [
+    has('angle-low') && has('angle-high') ? 'angle unsteady' :
+      has('angle-low') ? 'angle low' : has('angle-high') ? 'angle high' : '',
+    has('early') ? 'ended early' : has('late') ? 'ended late' : '',
+  ].filter(Boolean).join(', ') || 'steady'
+}
+
+function summary(result: StageResult, includeSections = true) {
+  const { score, reasons } = result
+  const grade = score >= 90 ? 'Excellent' : score >= 75 ? 'Good' : score >= 50 ? 'Fair' : 'Rough'
+  const lines = ['Edge ' + score + '/100', grade]
+  if (includeSections) lines.push(...sections.map(name => name + ' ' + diagnosis(reasons, name)))
+  if (reasons.includes('uneven')) lines.push('Uneven edge')
+  const redo = sections.find(name => reasons.includes('reworked-' + name.toLowerCase()))
+  if (redo) {
+    const original = reasons.filter(r => r.startsWith('first-')).map(r => r.slice(6))
+    lines.push(redo + ' reworked (was ' + diagnosis(original, redo) + ')')
+    if (reasons.includes('limited')) lines.push('Gain capped at +' + improvementLimit)
+  }
+  return lines.join(' · ')
+}
+
+export function edgeAppraisal(result?: StageResult) {
+  return result && !result.reasons.includes('automatic') ?
+    '<p class="edge-report">' + summary(result) + '</p>' : ''
+}
+
+export function edgeReply(result?: StageResult) {
+  if (!result || result.reasons.includes('automatic')) return ''
+  if (result.score >= 90) return ' The edge is even from base to tip.'
+  const name = sections.find(s => diagnosis(result.reasons, s) !== 'steady')
+  if (!name) return ' I can still see where the edge was reworked.'
+  const has = (fault: string) => result.reasons.includes(name.toLowerCase() + '-' + fault)
+  const where = ' at the ' + name.toLowerCase()
+  return has('early') ? ' The edge looks rushed' + where + '.' :
+    has('late') ? ' You lingered too long' + where + '.' :
+    ' The angle wanders' + where + '.'
+}
+
+// Round away from the band outside it so the readout never says “55 · Late”.
+const readout = (n: number) => onTarget(n) ? Math.round(n) : n < 45 ? Math.floor(n) : Math.ceil(n)
+
+const gauge = (key: string, label: string) => `
+  <div class="readout">${label}<span class="${key}-text"></span></div>
+  <div class="gauge"><b class="${key}"></b></div>`
+
+export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void) {
+  const piece = shop.pending[0], settings = piece.challenges.grind
+  const sweep = sweepMs(settings)
+  const trace: Trace = { passes: [] }
+  const dialog = document.createElement('dialog')
+  dialog.id = 'grind'
+  dialog.setAttribute('aria-labelledby', 'wheel-title')
+  dialog.innerHTML = `
+    <small>Grinding wheel · 3 of 3</small>
+    <h2 id="wheel-title"></h2>
+    <div class="passes">${sections.map(s => '<div>' + s + '<span></span></div>').join('')}</div>
+    <div class="scene" aria-hidden="true">
+      <div class="stone"></div><div class="blank"><b></b></div><div class="glint">✦</div>
+    </div>
+    <div class="play">
+      ${gauge('angle', 'Angle')}${gauge('time', 'Lift')}
+      <p>Use ← / → to keep the angle in the bracket. Hold Space or Contact, then release in the lift bracket. Aim for 45–55 on both.</p>
+      <div class="keys">
+        <button aria-label="Lower angle">←</button>
+        <button class="primary" autofocus>Contact</button>
+        <button aria-label="Raise angle">→</button>
+      </div>
+    </div>
+    <p role="status"></p>
+    <button class="redo" hidden></button>
+    <button class="accept primary" hidden>Finish &amp; stock</button>`
+  const find = (selector: string) => dialog.querySelector<HTMLElement>(selector)!
+  find('h2').textContent = title
+  const rows = [...dialog.querySelectorAll<HTMLElement>('.passes div')]
+  const play = find('.play'), note = find('[role=status]')
+  const angleBar = find('.angle'), timer = find('.time'), blank = find('.blank')
+  const angleText = find('.angle-text'), timeText = find('.time-text')
+  const [left, contact, right, redo, accept] = dialog.querySelectorAll('button')
+  let section = 0, angle = 0, start = 0, frame = 0
+  let holding: number | 'space' | undefined
+  let pass: Pass
+
+  function draw(elapsed: number) {
+    const position = timing(elapsed, sweep)
+    const value = Math.max(0, Math.min(100, alignment(angle, section, position)))
+    angleBar.style.left = value + '%'
+    timer.style.left = position + '%'
+    blank.style.transform = 'rotate(' + (value - 50) / 5 + 'deg)'
+    angleText.textContent = readout(value) + ' · ' +
+      (onTarget(value) ? 'Aligned' : value < 45 ? 'Raise →' : '← Lower')
+    timeText.textContent = readout(position) + ' · ' +
+      (holding === undefined ? 'Ready' : onTarget(position) ? 'Lift now' : position < 45 ? 'Hold' : 'Late')
+  }
+
+  function prepare(index: number) {
+    section = index
+    angle = [30, 70, 25][section]
+    play.hidden = false
+    redo.hidden = accept.hidden = true
+    dialog.style.setProperty('--section', String(index))
+    rows.forEach((row, i) => row.classList.toggle('current', i === section))
+    rows[section].querySelector('span')!.textContent = drift(section) > 0 ? 'Drifts →' : '← Drifts'
+    note.textContent = (trace.passes.length === sections.length ? 'Rework · ' : '') +
+      sections[section] + ' pass · Adjust even while holding.'
+    contact.focus()
+    draw(0)
+  }
+
+  function review() {
+    play.hidden = true
+    rows[section].classList.remove('current')
+    const result = grind(piece, settings, trace)
+    note.textContent = summary(result, false)
+    accept.hidden = false
+    accept.focus()
+    if (trace.rework || result.score >= 90) return
+    const offer = reworkOffer(shop, trace.passes)
+    redo.hidden = false
+    redo.disabled = !offer.eligible
+    redo.textContent = 'Rework ' + sections[offer.section] + ' · +' + offer.minutes +
+      ' min · ' + offer.stamina + ' stamina'
+    note.textContent += offer.eligible ?
+      '. One retry replaces this pass, even if worse. Gain up to ' + improvementLimit + ' points.' :
+      '. Too little stamina for rework.'
+    redo.onclick = () => {
+      if (!redo.hidden && !redo.disabled && !trace.rework) prepare(offer.section)
+    }
+  }
+
+  function tick() {
+    const elapsed = Math.max(0, performance.now() - start)
+    draw(elapsed)
+    if (elapsed < sweep) frame = requestAnimationFrame(tick)
+  }
+  function begin(source: number | 'space', stamp: number) {
+    if (play.hidden || holding !== undefined || document.hidden) return
+    holding = source
+    start = stamp
+    pass = { angle, turns: [], lift: 0 }
+    dialog.classList.add('holding')
+    tick()
+  }
+  function turn(delta: number, stamp: number) {
+    if (play.hidden || document.hidden || angle + delta < 0 || angle + delta > 100) return
+    const at = holding === undefined ? 0 : Math.max(0, stamp - start)
+    if (at >= sweep) return
+    angle += delta
+    if (holding !== undefined) pass.turns.push({ at, delta })
+    draw(at)
+  }
+  function stop() {
+    holding = undefined
+    cancelAnimationFrame(frame)
+    dialog.classList.remove('holding')
+  }
+  function interrupt() {
+    if (holding === undefined) return
+    stop()
+    draw(0)
+    note.textContent = 'Contact interrupted. Hold again to restart this pass.'
+  }
+  function lift(source: number | 'space', stamp: number) {
+    if (holding !== source) return
+    if (document.hidden) return interrupt()
+    stop()
+    pass.lift = Math.max(0, stamp - start)
+    const result = inspectPass(pass, section, sweep)
+    rows[section].querySelector('span')!.textContent = diagnosis(result.reasons, sections[section])
+    if (trace.passes.length === sections.length) trace.rework = pass
+    else trace.passes.push(pass)
+    if (trace.passes.length < sections.length) prepare(trace.passes.length)
+    else review()
+  }
+
+  // Pointer capture keeps a lift outside the button, and a second finger can steer.
+  contact.onpointerdown = e => {
+    if (e.button !== 0 || holding !== undefined) return
+    contact.setPointerCapture(e.pointerId)
+    begin(e.pointerId, e.timeStamp)
+  }
+  contact.oncontextmenu = e => e.preventDefault()
+  contact.onpointerup = e => lift(e.pointerId, e.timeStamp)
+  contact.onlostpointercapture = e => { if (holding === e.pointerId) interrupt() }
+  for (const button of [left, right]) {
+    const delta = button === left ? -step : step
+    button.onpointerdown = e => { if (e.button === 0) turn(delta, e.timeStamp) }
+    button.onclick = e => { if (!e.detail) turn(delta, e.timeStamp) }
+  }
+  dialog.oncancel = e => e.preventDefault()
+  dialog.onkeydown = e => {
+    e.stopPropagation()
+    if (e.repeat && (e.key === ' ' || e.key === 'Enter')) return e.preventDefault()
+    if (play.hidden || e.altKey || e.ctrlKey || e.metaKey) return
+    if (!['ArrowLeft', 'ArrowRight', ' '].includes(e.key)) return
+    e.preventDefault()
+    if (e.key === ' ') begin('space', e.timeStamp)
+    else turn(e.key === 'ArrowLeft' ? -step : step, e.timeStamp)
+  }
+  dialog.onkeyup = e => {
+    if (e.key === ' ' && holding === 'space') {
+      e.preventDefault()
+      lift('space', e.timeStamp)
+    }
+  }
+  window.addEventListener('blur', interrupt)
+  document.addEventListener('visibilitychange', interrupt)
+  accept.onclick = () => {
+    if (!dialog.open || accept.hidden) return
+    window.removeEventListener('blur', interrupt)
+    document.removeEventListener('visibilitychange', interrupt)
+    dialog.close()
+    dialog.remove()
+    commit(trace)
+  }
+  document.body.append(dialog)
+  dialog.showModal()
+  prepare(0)
+}

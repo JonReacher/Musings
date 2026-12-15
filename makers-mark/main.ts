@@ -1,3 +1,4 @@
+import {edgeReply} from './grind-ui'
 import {graphicsKey,quality} from './optics'
 import '@fontsource/cinzel/latin-600.css'
 import '@fontsource/eb-garamond/latin-400.css'
@@ -192,9 +193,9 @@ function complete(trial:boolean){
  if(j.locked||!current||!shopState.items.includes(current))return
  const next=deliver(state,trial,current)
  Object.assign(state,next);current=null;save();tone(780)
- const d=state.archive[0]
+ const d=next.archive[0]
  reset();show(d)
- panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${j.reply}”</p><div class="by">— ${j.client}</div>
+ panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${j.reply}${edgeReply(d.results?.grind)}”</p><div class="by">— ${j.client}</div>
  <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
