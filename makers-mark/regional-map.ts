@@ -1,0 +1,177 @@
+import './regional-map.css'
+import { countyMap } from './county-map'
+import {
+  destinations,
+  fit,
+  known,
+  letters,
+  nextCourier,
+  place,
+  sendGift,
+  settleGifts,
+  stock,
+} from './gifts'
+import { calendarMinute, reputation } from './transactions'
+import { types } from './smithy'
+import { visitors } from './shift'
+
+const escape = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+const date = (minutes: number) =>
+  'Day ' +
+  (1 + Math.floor(minutes / 1440)) +
+  ' · ' +
+  [Math.floor(minutes / 60) % 24, Math.floor(minutes % 60)]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
+const label = (item) => '#' + item.id + ' ' + escape(item.name)
+
+function deliveries(state, region: string) {
+  const local = (state.shop.shift.deliveries ?? [])
+    .filter((o) => o.regionId === region)
+    .slice(-3)
+    .reverse()
+  const commissions = state.archive.filter((p) => p.regionId === region).slice(0, 3)
+  return (
+    local
+      .map((o) => {
+        const visitor = visitors[o.id]
+        return visitor
+          ? `<p>Day ${o.day} · ${visitor[0]} received ${o.items?.length ? o.items.map(label).join(', ') : visitor[3] + (o.id === 0 ? ' nails' : ' horseshoes')}.
+      +${visitor[5]} standing · +1 trust (now ${state.shop.shift.relations[o.id]})</p>`
+          : ''
+      })
+      .join('') +
+    commissions
+      .map(
+        (p) => `<p>${escape(p.client || p.patronId)} ·
+    ${escape(p.title || p.orderId)} delivered here</p>`,
+      )
+      .join('')
+  )
+}
+
+// Journal landing action. Refresh the desk after a stock change.
+export function mapEntry(state, action, save: () => void, refresh: () => void) {
+  return action('Regional map & gifts', () => openMap(state, save, refresh), true, 'regionalMap')
+}
+
+export function openMap(state, save: () => void, refresh: () => void) {
+  const dialog = document.createElement('dialog')
+  dialog.className = 'county'
+  dialog.setAttribute('aria-label', 'Regional map and gifts')
+  document.body.append(dialog)
+  let selected = destinations[0],
+    itemId = 0
+  dialog.onclose = () => {
+    dialog.remove()
+    refresh()
+  }
+  function render(message = '') {
+    if (settleGifts(state)) save()
+    const d = selected,
+      now = calendarMinute(state.shop),
+      mail = letters(state).slice().reverse()
+    const items = stock(state),
+      item = items.find((a) => a.id === itemId)
+    const available = known(state, d),
+      next = nextCourier(state, d)
+    const blocked =
+      next > now
+        ? 'Next courier accepted ' + date(next)
+        : state.silver < d.fee
+          ? 'Insufficient silver for this courier.'
+          : ''
+    const addressed = mail.filter((g) => g.regionId === d.id)
+    const history = addressed
+      .map(
+        (
+          g,
+        ) => `<p><b>${label(g.item)} → ${escape(g.patronId === d.patron ? d.contact : g.patronId)}</b>
+      · ${g.fee} silver<br>${
+        g.status === 'answered'
+          ? date(g.arrival) +
+            ' · “' +
+            escape(g.reply) +
+            '”' +
+            (g.recognition != null ? ' +' + g.recognition + ' standing here.' : '') +
+            (g.introduction ? ' +1 standing in ' + place(g.introduction)?.name + '.' : '')
+          : 'En route · Due ' + date(g.arrival)
+      }</p>`,
+      )
+      .join('')
+    const referrals = mail
+      .filter((g) => g.introduction === d.id)
+      .map(
+        (g) =>
+          `<p>${date(g.arrival)} · +1 standing from ${place(g.regionId)?.contact}’s recommendation
+      after receiving ${label(g.item)}.</p>`,
+      )
+      .join('')
+    const verdict = item && fit(item, d)
+    dialog.innerHTML = `<div class="countyHead"><h2>Regional map</h2><button data-close>Back to journal</button></div>
+      <div class="countyGrid"><div class="plate">${countyMap(d.id)}</div>
+      <div role="group" aria-label="Destinations">${destinations
+        .map((stop, i) => {
+          const post = mail.filter((g) => g.regionId === stop.id)
+          const pending = post.filter((g) => g.status !== 'answered').length
+          return `<button data-region="${stop.id}" aria-pressed="${stop === d}">${i + 1}. ${stop.name}
+          · ${reputation(state, stop.id)} standing${pending ? ' · ' + pending + ' en route' : post.length ? ' · ' + post.length + ' answered' : ''}</button>`
+        })
+        .join('')}</div></div>
+      <div role="status">${message}</div>
+      <h3>${d.name} · ${d.kind} · ${reputation(state, d.id)} standing</h3>
+      ${
+        available
+          ? `<p><b>${d.contact}</b> seeks a ${types[d.type].toLowerCase()} with ${d.taste}
+        (${d.stage} 70+ when recorded). ${addressed.some((g) => g.recognition) ? 'Recognises your mark.' : ''}</p>
+        <p>${date(now)} · ${state.silver} silver in hand · Courier ${d.fee} silver · Due ${date(now + d.minutes)}</p>
+        ${
+          items.length
+            ? `<label>Send from stock <select><option value="">Choose a piece</option>
+          ${items.map((a) => `<option value="${a.id}" ${a === item ? 'selected' : ''}>${label(a)} · ${a.value || 5} silver</option>`).join('')}</select></label>
+          ${
+            item
+              ? `<p>${verdict.good ? 'Likely welcome' : 'Poor fit'} · “${verdict.reason}”
+            <br>Give up ${item.value || 5} silver in sale value${state.shop.equipped === item.id ? ' and unequip this piece' : ''}.
+            Gifts leave stock permanently. No order is promised.</p>
+            <button data-send ${blocked ? 'disabled' : ''}>Confirm gift #${item.id} to ${d.contact} · Pay ${d.fee} silver</button>`
+              : ''
+          }`
+            : '<p>No uncommitted finished pieces in stock.</p>'
+        }
+        <p>${blocked}</p>`
+          : `<p>Seek an introduction from ${place(d.via!)?.contact} in ${place(d.via!)?.name}.</p>`
+      }
+      <h3>Correspondence & deliveries</h3>
+      ${referrals + history + deliveries(state, d.id) || '<p>No letters or deliveries here yet.</p>'}`
+    dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close()
+    dialog.querySelectorAll<HTMLElement>('[data-region],[data-stop]').forEach((button) => {
+      button.onclick = () => {
+        selected = place(button.dataset.region || button.dataset.stop!)!
+        render()
+        dialog.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()
+      }
+    })
+    const select = dialog.querySelector('select')
+    if (select)
+      select.onchange = () => {
+        itemId = Number(select.value)
+        render()
+        dialog.querySelector('select')?.focus()
+      }
+    const send = dialog.querySelector<HTMLButtonElement>('[data-send]')
+    if (send)
+      send.onclick = () => {
+        const sent = sendGift(state, item.id, d.id, save)
+        itemId = 0
+        render(
+          sent
+            ? 'Dispatched to ' + d.contact + ' · Due ' + date(sent.arrival)
+            : 'Dispatch unavailable. Check stock and funds.',
+        )
+        dialog.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()
+      }
+  }
+  render()
+  dialog.showModal()
+}
