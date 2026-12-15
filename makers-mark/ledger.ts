@@ -278,8 +278,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
           action('Production & staff →', () => open(7)))
     )
   }
-  function bed() {
-    const x = init(s)
+  function bed(shortcut = false) {
     const key = 'makers-slots-09'
     let slots = []
     try {
@@ -310,7 +309,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
       }
     }
     function loadSmith() {
-      if (!confirm('Save a backup of your current career and load the Smithing 100 workshop?')) return
+      if (!confirm('Load Smithing 100 with 10,000 silver and 500 of each material? Your current career will be backed up under Rest → Load game.')) return
       const shop = fresh()
       shop.xp = 1000
       shop.end = 4
@@ -330,6 +329,9 @@ export function ledger(state, action, commit, open, run, visitForge) {
         data: { ...structuredClone(state), version: saveVersion },
       }
     }
+    const smithButton = () => action('Load Smithing 100', loadSmith, true, 'loadSmith', 'primary')
+    if (shortcut) return smithButton()
+    const x = init(s)
     return (
       '<p>Morning at 07:00 · Stamina restored.' +
       (s.helper ? ' Mira works during the hours you skip. Wages ' + wage + ' silver.' : '') +
@@ -384,7 +386,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
         : '') +
       (mode === 'load'
         ? '<hr><small>BUILT-IN SAVE</small><p>10,000 silver · 500 of each material · All patterns learned. Your current career will be backed up below.</p>' +
-          action('Load Smithing 100', loadSmith, true, 'loadSmith', 'primary')
+          smithButton()
         : '') +
       (mode
         ? slots

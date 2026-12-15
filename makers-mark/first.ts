@@ -43,7 +43,7 @@ export function route(x,z,tx,tz){
  return []
 }
 export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player,save){
- root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Mouse to look &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
+ root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Mouse to look · Hold Alt for cursor &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas'),use=$('use'),stick=$('stick')
  const pins=stations.map((name,i)=>{
@@ -85,7 +85,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,audio.trial,save)
  new ResizeObserver(resize).observe(canvas)
  resize()}
- function clear(){canvas.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
+ function clear(){root.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
  let selectedPiece
  function go(i,itemId=undefined){
  if(!running)return
@@ -205,7 +205,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(finish>=0){enter(finish);dirty=true}
  audio.update(Math.hypot(pos.x,pos.z+3.2),contact,pos.x,pos.z,yaw);animate(ms*.001);steam(ms*.001);trial.update(ms);draw(scene)}
  document.addEventListener('keydown',e=>{
- if(e.key==='Alt')canvas.classList.remove('steering')
+ if(e.key==='Alt')root.classList.remove('steering')
  if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
  if(trial.active){
@@ -229,17 +229,17 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(trial.active){trial.swing(e.button===2?1:e.button===1?2:0);return}
  if(opened()){close();return}
  canvas.focus();canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}}
- canvas.onpointermove=e=>{
+ root.onpointermove=e=>{
  if(document.pointerLockElement===canvas)return
  if(e.pointerType==='mouse'){
    const steering=!e.altKey&&destination<0&&running&&active()&&!opened()&&!trial.active
-   canvas.classList.toggle('steering',steering)
+   root.classList.toggle('steering',steering)
    if(steering)turn(e.movementX,e.movementY)
    return
  }
  if(drag?.id!==e.pointerId)return
  turn(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}
- canvas.onpointerleave=()=>canvas.classList.remove('steering')
+ root.onpointerleave=()=>root.classList.remove('steering')
  canvas.onlostpointercapture=()=>drag=null
  canvas.ondblclick=()=>{if(!trial.active&&!opened()&&destination<0)canvas.requestPointerLock?.()?.catch?.(()=>{})}
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas&&destination<0&&!e.altKey)turn(e.movementX,e.movementY)})

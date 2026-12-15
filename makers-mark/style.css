@@ -128,7 +128,8 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
 .first #room,.first #walkHelp,.first:not(.reading) #desk{display:none}
 .first #world{display:block;position:absolute;inset:0;overflow:hidden;background:#100f0c}
 #walkCanvas{outline:0;cursor:crosshair}
-#walkCanvas.steering{cursor:none}
+#world.steering,#world.steering *{cursor:none}
+#world.steering #aim{display:none}
 .edges{position:absolute;inset:0;background:radial-gradient(ellipse,#0000 46%,#0c07022c 75%,#0603048c),linear-gradient(#0604038a,transparent 18%,transparent 82%,#080502ac);pointer-events:none}
 .first #desk{position:absolute;z-index:5;right:16px;top:16px;max-height:calc(100% - 32px);width:min(410px,calc(100% - 32px));box-shadow:0 0 65px #000b}
 #desk #shut{display:block;margin:0 0 12px auto}
