@@ -85,7 +85,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,audio.trial,save)
  new ResizeObserver(resize).observe(canvas)
  resize()}
- function clear(){walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
+ function clear(){canvas.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
  let selectedPiece
  function go(i,itemId=undefined){
  if(!running)return
@@ -205,6 +205,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(finish>=0){enter(finish);dirty=true}
  audio.update(Math.hypot(pos.x,pos.z+3.2),contact,pos.x,pos.z,yaw);animate(ms*.001);steam(ms*.001);trial.update(ms);draw(scene)}
  document.addEventListener('keydown',e=>{
+ if(e.key==='Alt')canvas.classList.remove('steering')
  if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
  if(trial.active){
@@ -231,11 +232,14 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  canvas.onpointermove=e=>{
  if(document.pointerLockElement===canvas)return
  if(e.pointerType==='mouse'){
-   if(!e.altKey&&destination<0)turn(e.movementX,e.movementY)
+   const steering=!e.altKey&&destination<0&&running&&active()&&!opened()&&!trial.active
+   canvas.classList.toggle('steering',steering)
+   if(steering)turn(e.movementX,e.movementY)
    return
  }
  if(drag?.id!==e.pointerId)return
  turn(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}
+ canvas.onpointerleave=()=>canvas.classList.remove('steering')
  canvas.onlostpointercapture=()=>drag=null
  canvas.ondblclick=()=>{if(!trial.active&&!opened()&&destination<0)canvas.requestPointerLock?.()?.catch?.(()=>{})}
  document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas&&destination<0&&!e.altKey)turn(e.movementX,e.movementY)})

@@ -1,7 +1,7 @@
 import {saveVersion} from './career'
 import { offers, eligible, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
-import { level } from './smithy'
+import { fresh, level } from './smithy'
 import {
   payments,
   rest,
@@ -295,6 +295,34 @@ export function ledger(state, action, commit, open, run, visitForge) {
         commit('Storage full · save failed')
       }
     }
+    function load(data, backup = false) {
+      try {
+        if (backup) {
+          const previous = record('Before Smithing 100 · ' + new Date().toLocaleString())
+          localStorage.setItem(key, JSON.stringify([...slots, previous]))
+          slots.push(previous)
+        }
+        localStorage.setItem('makers-career-v2', JSON.stringify(data))
+        state.loading = true
+        location.reload()
+      } catch {
+        commit('Load failed · check browser storage')
+      }
+    }
+    function loadSmith() {
+      if (!confirm('Save a backup of your current career and load the Smithing 100 workshop?')) return
+      const shop = fresh()
+      shop.xp = 1000
+      shop.end = 4
+      shop.practice = 1
+      shop.stock.fill(500)
+      shop.parts = shop.parts.map(row => row.map(() => [1, 2, 3, 4, 5]))
+      init(shop)
+      load({
+        version: saveVersion, shop, signature: { m: 16, initials: '' },
+        silver: 10000, skill: 0, count: 0, archive: [], finish: 0, royal: false,
+      }, true)
+    }
     function record(name) {
       return {
         name,
@@ -354,6 +382,10 @@ export function ledger(state, action, commit, open, run, visitForge) {
             'newSave',
           )
         : '') +
+      (mode === 'load'
+        ? '<hr><small>BUILT-IN SAVE</small><p>10,000 silver · 500 of each material · All patterns learned. Your current career will be backed up below.</p>' +
+          action('Load Smithing 100', loadSmith, true, 'loadSmith', 'primary')
+        : '') +
       (mode
         ? slots
             .map((r, k) => {
@@ -395,16 +427,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
                       slots[k] = record(r.name)
                       write('Overwritten')
                     } else {
-                      try {
-                        localStorage.setItem(
-                          'makers-career-v2',
-                          JSON.stringify(r.data),
-                        )
-                        state.loading = true
-                        location.reload()
-                      } catch {
-                        commit('Load failed')
-                      }
+                      load(r.data)
                     }
                   },
                   true,
