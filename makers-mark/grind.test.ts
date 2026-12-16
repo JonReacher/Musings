@@ -75,7 +75,7 @@ assert(capped.reasons.includes('tip-steady') && capped.score < 90)
 assert.equal(score({ ...tip(low), rework: rushed }).score, early.score)
 assert(early.score < tilted.score)
 const offer = reworkOffer(state.shop, repair.passes)
-assert.deepEqual(offer, { section: 2, stamina: 3, minutes: 15, eligible: true })
+assert.deepEqual(offer, { section: 2, stamina: 6, minutes: 45, eligible: true })
 const tired = prepare()
 tired.shop.stamina = settings.stamina
 const before = structuredClone(tired)
@@ -88,8 +88,8 @@ let saves = 0
 const stock = [...state.shop.stock]
 const save = () => {
   saves++
-  assert.equal(calendarMinute(state.shop), 585)
-  assert.equal(state.shop.stamina, 77)
+  assert.equal(calendarMinute(state.shop), 735)
+  assert.equal(state.shop.stamina, 74)
   assert.equal(state.shop.pending.length, 0)
   assert.deepEqual(state.shop.items[0].results.grind, capped)
 }
@@ -106,7 +106,7 @@ assert(resolveGrind(weak, 1, ideal, () => {}))
 assert.equal(weak.shop.items[0].quality, 'Common')
 const batch = prepare(2)
 assert(resolveGrind(batch, 1, repair, () => {}))
-assert.equal(batch.shop.stamina, 54)
-assert.equal(calendarMinute(batch.shop), 750)
+assert.equal(batch.shop.stamina, 28)
+assert.equal(calendarMinute(batch.shop), 1050)
 assert.deepEqual(batch.shop.items.map(item => item.results.grind), [capped, capped])
 console.log('Grind angle, timing, steadiness, rework, costs, caps and delivery passed')

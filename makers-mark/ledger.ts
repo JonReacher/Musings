@@ -1,8 +1,9 @@
 import {saveVersion} from './career'
 import { offers, eligible, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
-import { fresh, level } from './smithy'
+import { fresh, level, materials } from './smithy'
 import {
+  assignments, assign, cancelAssignment, forecast, minutesPerSecond,
   payments,
   rest,
   jobs,
@@ -34,7 +35,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
   function production() {
     const x = init(s)
     return (
-      '<hr><small>BATCH SIZE</small><div class="row">' +
+      (s.helper ? '<hr><small>Mira · repeated jobs</small><div class="row">' +
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         .map((k) =>
           action(
@@ -49,7 +50,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
           ),
         )
         .join('') +
-      '</div>' +
+      '</div>' : '') +
       jobs
         .map((j, i) => {
           if (i === 3)
@@ -60,8 +61,8 @@ export function ledger(state, action, commit, open, run, visitForge) {
                     ' hardwood · ' +
                     n * j.energy +
                     ' stamina · ' +
-                    (duration(s, j.seconds, true) * n).toFixed(1) +
-                    's · wage included',
+                    ([45,60,30,30][i] * n) +
+                    ' min · wage included',
                   () => {
                     if (delegate(s, i, n)) commit('Mira left for the woodlot')
                   },
@@ -107,8 +108,8 @@ export function ledger(state, action, commit, open, run, visitForge) {
                   'Mira · ' +
                     (i === 2 && s.helperXP >= 100 ? n * 4 : n * j.count) +
                     ' units · ' +
-                    (duration(s, j.seconds, true) * n).toFixed(1) +
-                    's + queue · wage included',
+                    ([45,60,30,30][i] * n) +
+                    ' min + queue · wage included',
                   () => {
                     if (delegate(s, i, n))
                       commit('Reserved supplies · ' + j.name + ' assigned')
@@ -161,6 +162,14 @@ export function ledger(state, action, commit, open, run, visitForge) {
           )
         : '') +
       '<p id="queue">' + queue(s) + '</p>' +
+      x.queue.map((q,i)=> i ? action('Cancel '+(q.name || jobs[q.id].name)+' · Return supplies',()=>{
+        if(cancelAssignment(s,i))commit('Unstarted job cancelled')
+      },true,'cancelJob'+i) : '').join('') +
+      assignments(s).map((task,i)=>action('Mira · '+task.name+' · '+
+        task.inputs.map(([a,n])=>n+' '+materials[a]).join(' + ')+' · '+task.energy+' stamina · '+task.minutes+' min'+
+        (task.min?' · Smithing '+task.min:''),
+        ()=>{if(assign(s,task))commit('Reserved supplies · '+task.name)},
+        !x.debt && s.helperXP>=task.min*10 && s.energy>=task.energy && task.inputs.every(([a,n])=>s.stock[a]>=n),'job'+i)).join('') +
       '<div class="by">' +
       x.message +
       '</div>' +
@@ -455,20 +464,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
   }
   return { staff, orders, bed }
 }
-export const queue = (s) =>
-  s.shift.queue.length
-    ? 'Finish in ' +
-      Math.ceil(s.shift.queue.reduce((total, q) => total + q.left, 0)) +
-      's · ' +
-      s.shift.queue
-        .map(
-          (q, i) =>
-            (i ? 'Next' : 'Working') +
-            ' · ' +
-            jobs[q.id].name +
-            ' ' +
-            Math.ceil(q.left) +
-            's',
-        )
-        .join(' / ')
-    : 'Available for work'
+export const queue = (s) => s.shift.queue.length
+  ? 'Finish · ' + forecast(s,Math.ceil(s.shift.queue.reduce((sum,q)=>sum+q.left,0)*minutesPerSecond)) +
+    ' · ' + s.shift.queue.map((q,i)=>(i?'Next':'Working')+' · '+(q.name || jobs[q.id].name)).join(' / ')
+  : 'Available for work'

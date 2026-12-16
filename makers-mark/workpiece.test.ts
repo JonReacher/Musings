@@ -20,7 +20,7 @@ const save = () => {
 const job = commission(0, 0)
 assert(beginWork(shop, 0, parts, stamp, 1, save, job))
 assert(!beginWork(shop, 0, parts, stamp, 1, save))
-assert.equal(remainingEnergy(shop), 20)
+assert.equal(remainingEnergy(shop), 40)
 assert(!resolveStage(state, 1, 'grind', timed, undefined, save))
 assert(
   resolveStage(
@@ -43,7 +43,7 @@ assert(resolveStage(state, 1, 'grind', timed, undefined, save))
 assert(!resolveStage(state, 1, 'grind', timed, undefined, save))
 assert.equal(writes, 4)
 assert.equal(s.stamina, 80)
-assert.equal(calendarMinute(s), 570)
+assert.equal(calendarMinute(s), 690)
 assert.equal(s.items[0].quality, 'Common')
 assert.equal(s.items[0].results.hammer.score, 44)
 assert.equal(s.items[0].commission.orderId, job.orderId)
@@ -59,10 +59,10 @@ assert.equal(s.pending.length, 0)
 console.log('Stage order, replay, caps, costs and abandonment passed')
 
 s.equipped = 1
-assert.equal(dispatchGift(state, 1, 'iven', 'guild', 11, 600), null)
-const gift = dispatchGift(state, 1, 'iven', 'guild', 4, 600)!
+assert.equal(dispatchGift(state, 1, 'iven', 'guild', 11, 720), null)
+const gift = dispatchGift(state, 1, 'iven', 'guild', 4, 720)!
 assert.equal(s.equipped, null)
-assert.equal(dispatchGift(state, 1, 'iven', 'guild', 4, 600), null)
+assert.equal(dispatchGift(state, 1, 'iven', 'guild', 4, 720), null)
 assert.equal(claimItem(s, 1), null)
 assert.equal(state.silver, 6)
 assert.equal(gift.item.results.hammer.score, 44)

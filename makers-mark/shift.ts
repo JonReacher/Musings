@@ -8,7 +8,7 @@ function identifyOrders(x) {
 }
 import { nightSky } from './dawn'
 import { emblem, roll, ranks, record, lots } from './craft'
-import { level, materials } from './smithy'
+import { level, materials, recipes } from './smithy'
 export const wage = 4,
   minutesPerSecond = 15
 export const jobs = [
@@ -139,12 +139,12 @@ export function refreshment(state, i) {
     food = snacks[i]
   if (
     !food ||
-    s.stamina >= 100 ||
+    s.stamina >= 120 ||
     state.silver < food.price ||
     x.meals?.[i] === s.day
   )
     return ''
-  const gain = Math.min(food.gain, 100 - s.stamina)
+  const gain = Math.min(food.gain, 120 - s.stamina)
   state.silver -= food.price
   s.stamina += gain
   ;(x.meals ??= [])[i] = s.day
@@ -191,9 +191,10 @@ export function rest(state) {
   const s = state.shop,
     x = init(s)
   const minutes = x.minute < 420 ? 420 - x.minute : 1860 - x.minute
-  advance(state, minutes / minutesPerSecond)
+  advanceMinutes(state, minutes)
   x.minute = 420
-  s.energy = s.stamina = 100
+  s.energy = 100
+  s.stamina = 120
 }
 export function duration(s, n, helper = false) {
   return (
@@ -205,13 +206,20 @@ export function duration(s, n, helper = false) {
     ) / 10
   )
 }
+// Compatibility for saved queues and callers using the original production units.
 export function advance(state, seconds) {
+  advanceMinutes(state, seconds * minutesPerSecond)
+}
+export function advanceMinutes(state, minutes) {
+  if (!Number.isFinite(minutes) || minutes <= 0) return
+  let seconds = minutes / minutesPerSecond
   const s = state.shop,
     x = init(s)
-  x.minute += seconds * minutesPerSecond
+  x.minute += minutes
   while (x.minute >= 1440) {
     x.minute -= 1440
     s.day++
+    s.energy = 100
     if (s.helper) {
       x.debt += wage
       const paid = Math.min(x.debt, state.silver)
@@ -245,6 +253,14 @@ export function advance(state, seconds) {
     seconds -= dt
     q.left -= dt
     if (q.left > 0) break
+    if (q.outputs) {
+      for (const [index, count] of q.outputs) s.stock[index] += count
+      lots(s)
+      s.helperXP += q.xp
+      x.message = 'Mira finished ' + q.name
+      x.queue.shift()
+      continue
+    }
     const j = jobs[q.id]
     if (q.id === 3) s.stock[0] += q.output
     else if (q.id === 2) s.stock[1] += q.output
@@ -285,9 +301,11 @@ export function delegate(s, id, n) {
   for (let i = 0; i < n; i++)
     x.queue.push({
       id,
-      left: duration(s, j.seconds, true),
+      left: [45, 60, 30, 30][id] / minutesPerSecond,
+      day: s.day,
       output: id === 2 && s.helperXP >= 100 ? 4 : j.count,
     })
+  lots(s)
   return true
 }
 export function matching(s, id) {
@@ -396,4 +414,58 @@ export function work(s, label, seconds, tone, finish, interactive = false) {
     setTimeout(() => toast.remove(), 3200)
     tone(730)
   }, 80)
+}
+
+// One action may cross closing. Skip the closed hours on the same calendar
+// as sleep, but only explicit rest replenishes the smith's stamina.
+function elapsedWork(start, minutes) {
+  if (start < 420) return 420 - start + minutes
+  if (start >= 1320) return 1860 - start + minutes
+  return minutes + (start + minutes > 1320 ? 540 : 0)
+}
+export function advanceWork(state, minutes) {
+  const start = init(state.shop).minute
+  advanceMinutes(state, elapsedWork(start, minutes))
+}
+export function forecast(s, minutes) {
+  const end = s.shift.minute + elapsedWork(s.shift.minute, Math.ceil(minutes))
+  const time = [Math.floor(end / 60) % 24, Math.floor(end % 60)]
+    .map(n => String(n).padStart(2, '0')).join(':')
+  return minutes + ' min → ' + (end >= 1440 ? 'D' + (s.day + Math.floor(end / 1440)) + ' ' : '') +
+    time
+}
+
+export function assignments(s) {
+  const options = recipes(s).slice(1).map(([[a,n],[b,k],min], i) => ({
+    name: 'Refine ' + materials[b], inputs: [[a,n],[1,1]], outputs: i === 6 ? [[b,k],[3,1]] : [[b,k]],
+    energy: 10, minutes: 30, min, xp: 12 + i*2, item: null,
+  }))
+  // Staff can process unmarked salvage only. Finished stock stays with the smith.
+  for (const item of s.items) if (!item.id)
+    options.push({name:'Smelt ' + item.name, inputs:[[1,1]], outputs:[[Math.max(4,item.tier+2),2]],
+      energy:16, minutes:45, min:0, xp:14 + item.tier*4, item})
+  return options
+}
+export function assign(s, task) {
+  const x = init(s)
+  if (!s.helper || x.debt || !task || s.helperXP < task.min*10 || s.energy < task.energy ||
+      task.inputs.some(([i,n]) => s.stock[i] < n) ||
+      (task.item && !s.items.includes(task.item))) return false
+  if (task.item) s.items.splice(s.items.indexOf(task.item),1)
+  for (const [i,n] of task.inputs) s.stock[i] -= n
+  s.energy -= task.energy
+  lots(s)
+  x.queue.push({...task, day:s.day, left:task.minutes/minutesPerSecond})
+  return true
+}
+export function cancelAssignment(s,index) {
+  const x = init(s)
+  if (!Number.isInteger(index) || index < 1 || index >= x.queue.length) return false
+  const [q] = x.queue.splice(index,1)
+  const j = jobs[q.id]
+  for (const [i,n] of q.inputs ?? [[q.id === 2 ? 0 : 2,j.ore]]) s.stock[i] += n
+  if (q.item) s.items.push(q.item)
+  if (q.day === s.day) s.energy = Math.min(100,s.energy + (q.energy ?? j.energy))
+  lots(s)
+  return true
 }

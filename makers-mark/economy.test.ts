@@ -69,7 +69,7 @@ assert(refreshment(cafe, 0))
 assert(!refreshment(cafe, 0))
 assert(refreshment(cafe, 1))
 assert.equal(cafe.silver, 1)
-assert.equal(cafe.shop.stamina, 100)
+assert.equal(cafe.shop.stamina, 113)
 rest(cafe)
 cafe.shop.stamina = 50
 assert(refreshment(cafe, 0))
@@ -136,3 +136,39 @@ for (const [i, max] of [[0, 10], [1, 25]]) {
 apprentice.xp = 1060
 assert(produce(apprentice, 0, 1))
 assert.equal(apprentice.xp, 1060)
+
+import { assign, assignments, cancelAssignment, advanceWork, forecast } from './shift'
+import { beginWork, resolveStage, timed } from './workpiece'
+const crew = { shop: {...fresh(), helper:true, practice:1, xp:1200, end:5}, silver:10 }
+const smith = crew.shop
+smith.stock.fill(10)
+const day = init(smith)
+assert(assign(smith,assignments(smith)[0]))
+assert(assign(smith,assignments(smith).find(t=>t.item)))
+assert.equal(smith.items.length,1)
+assert(!cancelAssignment(smith,0))
+assert(cancelAssignment(smith,1))
+assert.equal(smith.items.length,2)
+assert.equal(smith.stock[1],9)
+assert(!cancelAssignment(smith,1))
+assert(assign(smith,assignments(smith).find(t=>t.item)))
+const save = ()=>{}
+for(let n=1;n<=3;n++){
+  assert(beginWork(smith,0,[1,1,1,1],{m:16,initials:''},1,save))
+  for(const stage of ['hammer','quench','grind'] as const){
+    assert(resolveStage(crew,n,stage,timed,undefined,save))
+    if(n===1 && stage==='hammer'){
+      assert.equal(day.queue.length,0)
+      assert.equal(smith.stock[3],12)
+      assert.equal(smith.stock[4],10)
+    }
+  }
+  assert.equal(smith.stamina,120-n*40)
+  assert.equal(day.minute,420+n*270)
+}
+assert.match(forecast(smith,100),/D2 07:10/)
+advanceWork(crew,100)
+assert.equal(smith.day,2)
+assert.equal(day.minute,430)
+assert.equal(crew.silver,6)
+console.log('Staff salvage, reservations, three blades and overnight forecast passed')

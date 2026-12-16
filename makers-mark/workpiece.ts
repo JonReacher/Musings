@@ -1,6 +1,6 @@
 import { canForge, design, finishedItem, level, spend, type Shop } from './smithy'
-import { lots, nominal, time } from './craft'
-import { advance, minutesPerSecond } from './shift'
+import { lots, nominal } from './craft'
+import { advanceWork } from './shift'
 import type { OrderRef } from './transactions'
 import type { Signature } from './career'
 
@@ -37,6 +37,10 @@ export const timed: Scorer<void> = () => ({
   disposition: 'continue',
 })
 
+export function stageMinutes(tier: number) {
+  const extra = (tier - 1) * 15
+  return {hammer: 95 + extra, quench: 85 + extra, grind: 90 + extra}
+}
 export function beginWork(
   s: Shop,
   type: number,
@@ -48,14 +52,14 @@ export function beginWork(
 ) {
   if (!canForge(s, type, parts, stamp, count)) return false
   const { d, tier, mat } = design(type, parts)
-  const minutes = time(type, tier) * minutesPerSecond
+  const minutes = stageMinutes(tier)
   const settings = { difficulty: d, ceiling: nominal(level(s), d) }
   const commission = order && {
     patronId: order.patronId,
     orderId: order.orderId,
     regionId: order.regionId,
   }
-  // Retain the existing quantity control until E. Each piece owns its ID and results.
+  // Preserve group resolution for older saves.
   s.pending = Array.from({ length: count }, () => ({
     id: ++s.serial,
     type,
@@ -66,9 +70,9 @@ export function beginWork(
     stage: 'hammer',
     results: {},
     challenges: {
-      hammer: { ...settings, minutes: minutes * 0.7, stamina: 8 },
-      quench: { ...settings, minutes: minutes * 0.1, stamina: 6 },
-      grind: { ...settings, minutes: minutes * 0.2, stamina: 6 },
+      hammer: { ...settings, minutes: minutes.hammer, stamina: 16 },
+      quench: { ...settings, minutes: minutes.quench, stamina: 12 },
+      grind: { ...settings, minutes: minutes.grind, stamina: 12 },
     },
   }))
   s.stock[1] -= count
@@ -155,7 +159,7 @@ export function resolveStage<T>(
       s.pending.push(p)
     } else s.items.unshift(finish(p))
   })
-  advance(state, group.reduce((n, p) => n + p.challenges[stage].minutes, 0) / minutesPerSecond)
+  advanceWork(state, group.reduce((n, p) => n + p.challenges[stage].minutes, 0))
   save()
   return true
 }

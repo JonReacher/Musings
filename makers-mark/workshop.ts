@@ -6,7 +6,7 @@ import {resource} from './atelier'
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
 import {ledger,queue} from './ledger'
-import {busy,work,advance,clock,init,duration} from './shift'
+import {busy,work,advanceWork,forecast,clock,init,duration} from './shift'
 import {firstPerson} from './first'
 import {stations} from './stations'
 import {materials as mat,forgeEnergy,types,perks,level,points,limit,ready,skill,stamina,cost,recipes,refine,smelt,take} from './smithy'
@@ -26,9 +26,8 @@ function action(text,fn,ok=true,id='',cls='action'){
  const key='act'+buttons.size;buttons.set(key,fn)
  return `<button data-act="${key}" ${id?'id="'+id+'"':''} class="${cls}" ${ok?'':'disabled'}>${text}</button>`}
 const link=(text,fn,id='')=>action(text,fn,true,id,'link')
-let batch=1
+
 function open(i=-1,message=''){
- batch=1
  fp.pause();expanded=true;shop.classList.add('reading')
  tab=i;notice=message;render();desk.scrollTop=0}
 // Match the prompt shown before the action, even when its result changes the next route.
@@ -110,15 +109,14 @@ function welcomeVisitor(){
  person.seen=true;x.visitDay=s.day;save();tone(580)
 }
 function refreshments(){
- return '<p>One serving of each per day. Stamina stops at 100.</p>'+snacks.map((f,i)=>{
+ return '<p>One serving of each per day. Stamina stops at 120.</p>'+snacks.map((f,i)=>{
  const taken=s.shift.meals?.[i]===s.day
- return action(f.name+' · '+f.price+' silver<div class="by">'+(taken?'Back tomorrow':'+'+f.gain+' stamina')+'</div>',()=>commit(refreshment(state,i)),!taken&&s.stamina<100&&state.silver>=f.price,'meal'+i)
+ return action(f.name+' · '+f.price+' silver<div class="by">'+(taken?'Back tomorrow':'+'+f.gain+' stamina')+'</div>',()=>commit(refreshment(state,i)),!taken&&s.stamina<120&&state.silver>=f.price,'meal'+i)
  }).join('')+action('Return to work',closeDesk)
 }
 function exhibit(){
  return [false,true].map(small=>'<small>'+(small?'Dagger table':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.open(true))
 }
-let last=performance.now(),checkpoint=0
 function hud(){
  $('log').textContent='Day '+s.day+' · '+clock(s)+' · Journal'
  $('world').style.filter='brightness('+(s.shift.minute<360||s.shift.minute>=1260?.57:s.shift.minute>=1020?.8:1)+')'
@@ -126,51 +124,33 @@ function hud(){
  if($('queue'))$('queue').textContent=queue(s)
 }
 setInterval(()=>{
- const now=performance.now(),dt=(now-last)/1000;last=now
- const x=init(s)
  if(!state.loading)welcomeVisitor()
- if(state.loading||studio.running()||document.querySelector('#working .dawn')||document.hidden||((busy!==s)&&!x.queue.length))return
- const count=x.queue.length,day=s.day
- advance(state,dt)
- if(day!==s.day||count!==x.queue.length||now-checkpoint>1000){
- checkpoint=now;save()
- if(shop.hidden&&(day!==s.day||count!==x.queue.length))studio.refresh()
- if(!shop.hidden&&(day!==s.day||count!==x.queue.length)){
- const scroll=desk.querySelector('.scrollDesk')?.scrollTop||0
- render();desk.querySelector('.scrollDesk').scrollTop=scroll
- }
- }
  hud()
-},200)
-window.addEventListener('pagehide',()=>{if(!state.loading&&s.shift?.queue.length)save()})
-function batches(){
- return '<small>Batch size</small><div class="row">'+Array.from({length:10},(_,i)=>action((batch===i+1?'◆':'')+(i+1),()=>{batch=i+1;render()},true,'batch'+(i+1),'link')).join('')+'</div>'
-}
+},500)
 function refinery(){
- return worker()+batches()+recipes(s).map(([[a,n],[b,k],min],i)=>{
- const energy=cost(s,10)*batch,seconds=duration(s,!i?2.5:i<4?3.5:5)*batch
- const ok=skill(s)>=min&&s.stock[a]>=n*batch&&(!i||s.stock[1]>=batch)&&stamina(s)>=energy
- return action(n*batch+' '+mat[a]+' → '+k*batch+' '+mat[b]+(i===7?' + '+batch+' crude iron':'')+'<div class="by">'+(skill(s)<min?'Requires Smithing '+min:(i?batch+' charcoal · ':'')+energy+' stamina · '+seconds.toFixed(1)+'s')+'</div>',()=>run('Refining '+mat[b],seconds,()=>{
- const results=[],xp=s.xp
- for(let m=0;m<batch;m++){
+ return worker()+recipes(s).map(([[a,n],[b,k],min],i)=>{
+ const energy=cost(s,10),seconds=duration(s,!i?2.5:i<4?3.5:5)
+ const ok=skill(s)>=min&&s.stock[a]>=n&&(!i||s.stock[1]>=1)&&stamina(s)>=energy
+ return action(n+' '+mat[a]+' → '+k+' '+mat[b]+(i===7?' + 1 crude iron':'')+'<div class="by">'+(skill(s)<min?'Requires Smithing '+min:(i?'1 charcoal · ':'')+energy+' stamina · '+forecast(s,30))+'</div>',()=>run('Refining '+mat[b],seconds,()=>{
  const q=roll(level(s),min).q
- if(!refine(s,i))break
- record(s,b,k,q);if(i===7)record(s,3,1,q);results.push(q)}
- commit(tally(results)+' · +'+(s.xp-xp)+' XP · '+k*results.length+' '+mat[b], 'ref'+i)
+ const msg=refine(s,i)
+ if(!msg)return
+ record(s,b,k,q)
+ advanceWork(state,30)
+ commit(tally([q])+' · '+msg, 'ref'+i)
  }),ok,'ref'+i)
  }).join('')+bag()}
 function smelter(){
- return worker()+batches()+'<p>Choose the first piece. The batch consumes the listed pieces in order.</p>'+
- (s.items.map((a,i)=>{
- const list=s.items.slice(i,i+batch),seconds=list.reduce((v,item)=>v+duration(s,3+item.tier*.55),0),energy=cost(s,16)*batch
- return action(list.map(item=>item.name+(item.id?' #'+item.id:'')).join(' + ')+'<div class="by">'+batch+' charcoal · '+energy+' stamina · '+seconds.toFixed(1)+'s</div>',()=>run('Salvage · '+a.name,seconds,()=>{
- const grades=[],notes=[]
- for(const item of list){
- const q=roll(level(s),item.tier*5).q
- const msg=smelt(s,i);if(!msg)break
- grades.push(q);notes.push(msg);record(s,item.id?3+item.tier:Math.max(4,item.tier+2),2,q)}
- commit(tally(grades)+' · '+notes.join(' / '),'smelt')
- }),list.length===batch&&s.stock[1]>=batch&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')+bag()}
+ return worker()+'<p>One piece per firing.</p>'+
+ (s.items.map((item,i)=>{
+ const energy=cost(s,16)
+ return action(item.name+(item.id?' #'+item.id:'')+' · 1 charcoal · '+energy+' stamina · '+forecast(s,45),()=>run('Salvage · '+item.name,duration(s,3+item.tier*.55),()=>{
+ const msg=smelt(s,i)
+ if(!msg)return
+ record(s,item.id?3+item.tier:Math.max(4,item.tier+2),2,roll(level(s),item.tier*5).q)
+ advanceWork(state,45)
+ commit(msg,'smelt')
+ }),s.stock[1]>=1&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')+bag()}
 function quote(cost){
  const n=state.silver-cost
  return n<0?(-n)+' silver short':n+' silver left'}
@@ -181,8 +161,8 @@ function trade(){
  commit('+4 hardwood · +2 ore · '+types[type],'loot')},s.lootDay!==s.day,'loot')+
  [0,2,1].map(i=>{
  const price=[3,5,4][i]
- return action('Buy 4 '+mat[i]+' · '+price+' silver<div class="by">'+s.stock[i]+' in stock · '+quote(price)+'</div>',()=>{
- state.silver-=price;advance(state,1);s.stock[i]+=4;commit('Bought 4 '+mat[i]+' · −'+price+' silver')},state.silver>=price,'buy'+i)
+ return action('Buy 4 '+mat[i]+' · '+price+' silver<div class="by">'+s.stock[i]+' in stock · '+forecast(s,15)+' · '+quote(price)+'</div>',()=>{
+ state.silver-=price;advanceWork(state,15);s.stock[i]+=4;commit('Bought 4 '+mat[i]+' · −'+price+' silver')},state.silver>=price,'buy'+i)
  }).join('')+
  (!s.helper?action('Hire a charcoal burner · 30 silver<div class="by">'+quote(30)+'</div>',()=>{state.silver-=30;s.helper=true;commit('Mira hired · Open Production to assign work')},state.silver>=30,'hire'):'<p>Mira · '+s.energy+' stamina</p>')+bag()}
 function forgePanel(){

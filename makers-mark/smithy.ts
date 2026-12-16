@@ -13,7 +13,7 @@ export function migrate(s:Shop){
  return s}
 export const perks=[[10,'Charcoal Burner','Extra charcoal each batch'],[25,'Steel Maker','Direct steel recipe with crude iron returned'],[50,'Journeyman','First mace designs available'],[75,'Curious Smith','Double discovery chance'],[100,'Thamaskene','Refine the highest grade'],[125,'Practical Refiner & Smelter','Half stamina for both tasks']]
 export function fresh(){
- return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:100,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,lootDay:0,helper:false,assistant:false,energy:100,helperXP:0,
+ return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:120,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,lootDay:0,helper:false,assistant:false,energy:100,helperXP:0,
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh>
@@ -79,7 +79,7 @@ export function design(t:number,p:number[]){
  const tier=Math.max(...p.map(grade)),d=need(t,tier),[b,g,h,a=1]=p.map(v=>grade(v)+(v>5?.5:0))
  return {tier,d,mat:tier+3,stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
 }
-export const forgeEnergy=20
+export const forgeEnergy=40
 export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number){
  if(!slots[t]||!Number.isInteger(count)||count<1||count>5||s.pending.length)return false
  const {d,mat}=design(t,p)

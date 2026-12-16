@@ -8,7 +8,7 @@ assert.equal(s.stock[1],3)
 smelt(s,0)
 assert(s.parts[0].flat().length>=5)
 assert.equal(s.parts[1].flat().length,3)
-assert.equal(s.stamina,74)
+assert.equal(s.stamina,94)
 assert(!ready(s))
 s.practice=1;s.xp=50
 assert(ready(s))
@@ -98,7 +98,7 @@ const student=fresh()
 student.stock.fill(100)
 student.practice=1
 student.xp=590
-for(let n=0;n<5;n++) assert(forge(student,3,[1,1,1,1],seal))
+for(let n=0;n<3;n++) assert(forge(student,3,[1,1,1,1],seal))
 assert.equal(student.stamina,0)
 assert.equal(student.xp,600)
 student.stamina=100

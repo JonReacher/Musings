@@ -1,4 +1,4 @@
-import { advance, minutesPerSecond } from './shift'
+import { advanceWork } from './shift'
 import { spend, type Shop } from './smithy'
 import { resolveStage, type Challenge, type Scorer } from './workpiece'
 
@@ -125,7 +125,7 @@ export function resolveGrind(state, id: number, trace: Trace, save: () => void) 
   return resolveStage(state, id, 'grind', grind, trace, () => {
     if (extra) {
       spend(shop, extra.stamina, 0, true)
-      advance(state, extra.minutes / minutesPerSecond)
+      advanceWork(state, extra.minutes)
     }
     save()
   })
