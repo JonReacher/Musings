@@ -6,7 +6,7 @@ const { chromium } = require('playwright'),
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const p = await b.newPage({ viewport: { width: 1280, height: 800 } })
+    const p = await b.newPage({ deviceScaleFactor:0.35, viewport: { width: 1280, height: 800 } })
     const errors = []
     p.on('pageerror', (e) => {
       console.log(e)

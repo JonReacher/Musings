@@ -121,7 +121,7 @@ export function strawKnight(
   }
   function progress() {
     bar.value = count
-    hud.querySelector('.assessment')!.classList.toggle('complete', count === 3)
+    hud.querySelector<HTMLElement>('.assessment')!.classList.toggle('complete', count === 3)
     hud.querySelector('label')!.textContent =
       count === 3 ? '✓ Tested' : 'Testing progress'
     hud.querySelector('b')!.textContent = Math.round((count / 3) * 100) + '%'
@@ -134,7 +134,7 @@ export function strawKnight(
     progress()
     button('cycle').hidden = items.length < 2
     controls.forEach((b) => (b.hidden = !item))
-    hud.querySelector('.assessment')!.hidden = !item
+    hud.querySelector<HTMLElement>('.assessment')!.hidden = !item
     hud.querySelector('strong')!.textContent = item
       ? item.name + ' · Tier ' + item.tier + ' · #' + item.id
       : 'The straw knight'

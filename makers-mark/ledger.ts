@@ -1,9 +1,9 @@
 import {saveVersion} from './career'
 import { offers, eligible, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
-import { fresh, level, materials } from './smithy'
+import { level, materials } from './smithy'
 import {
-  assignments, assign, cancelAssignment, forecast, minutesPerSecond,
+  assignments, assign, cancelAssignment, forecast,
   payments,
   rest,
   jobs,
@@ -11,7 +11,6 @@ import {
   init,
   delegate,
   deliver,
-  duration,
   visitors,
   matching,
   wage,
@@ -74,8 +73,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
           const a = i === 2 ? 0 : 2,
             amount = n * j.ore,
             e = n * j.energy,
-            qty = n * (i === 2 && level(s) >= 10 ? 4 : j.count),
-            secs = n * duration(s, j.seconds)
+            qty = n * (i === 2 && level(s) >= 10 ? 4 : j.count)
           const price = i < 2 ? quoteLot(s, i + 9, qty, j.price / j.count) : 0
           const enough = s.stock[a] >= amount
           return (
@@ -287,7 +285,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
           action('Production & staff →', () => open(7)))
     )
   }
-  function bed(shortcut = false) {
+  function bed() {
     const key = 'makers-slots-09'
     let slots = []
     try {
@@ -303,33 +301,14 @@ export function ledger(state, action, commit, open, run, visitForge) {
         commit('Storage full · save failed')
       }
     }
-    function load(data, backup = false) {
+    function load(data) {
       try {
-        if (backup) {
-          const previous = record('Before Smithing 100 · ' + new Date().toLocaleString())
-          localStorage.setItem(key, JSON.stringify([...slots, previous]))
-          slots.push(previous)
-        }
         localStorage.setItem('makers-career-v2', JSON.stringify(data))
         state.loading = true
         location.reload()
       } catch {
         commit('Load failed · check browser storage')
       }
-    }
-    function loadSmith() {
-      if (!confirm('Load Smithing 100 with 10,000 silver and 500 of each material? Your current career will be backed up under Rest → Load game.')) return
-      const shop = fresh()
-      shop.xp = 1000
-      shop.end = 4
-      shop.practice = 1
-      shop.stock.fill(500)
-      shop.parts = shop.parts.map(row => row.map(() => [1, 2, 3, 4, 5]))
-      init(shop)
-      load({
-        version: saveVersion, shop, signature: { m: 16, initials: '' },
-        silver: 10000, skill: 0, count: 0, archive: [], finish: 0, royal: false,
-      }, true)
     }
     function record(name) {
       return {
@@ -338,8 +317,6 @@ export function ledger(state, action, commit, open, run, visitForge) {
         data: { ...structuredClone(state), version: saveVersion },
       }
     }
-    const smithButton = () => action('Load Smithing 100', loadSmith, true, 'loadSmith', 'primary')
-    if (shortcut) return smithButton()
     const x = init(s)
     return (
       '<p>Morning at 07:00 · Stamina restored.' +
@@ -392,10 +369,6 @@ export function ledger(state, action, commit, open, run, visitForge) {
             true,
             'newSave',
           )
-        : '') +
-      (mode === 'load'
-        ? '<hr><small>BUILT-IN SAVE</small><p>10,000 silver · 500 of each material · All patterns learned. Your current career will be backed up below.</p>' +
-          smithButton()
         : '') +
       (mode
         ? slots
@@ -465,6 +438,6 @@ export function ledger(state, action, commit, open, run, visitForge) {
   return { staff, orders, bed }
 }
 export const queue = (s) => s.shift.queue.length
-  ? 'Finish · ' + forecast(s,Math.ceil(s.shift.queue.reduce((sum,q)=>sum+q.left,0)*minutesPerSecond)) +
+  ? 'Finish · ' + forecast(s,Math.ceil(s.shift.queue.reduce((sum,q)=>sum+q.left,0)),true) +
     ' · ' + s.shift.queue.map((q,i)=>(i?'Next':'Working')+' · '+(q.name || jobs[q.id].name)).join(' / ')
   : 'Available for work'

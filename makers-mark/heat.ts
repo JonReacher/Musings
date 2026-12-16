@@ -48,7 +48,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     <div class="metalView"></div>
     <div class="scale"><span>Low</span><b>Ideal</b><span>High</span></div>
     <div class="track"><em></em><i></i><strong>▲</strong></div>
-    <p role="status">Drag to inspect · Max ${ranks[ceiling]}<br>Aim for gold. Outside the bronze band, the batch is lost.</p>
+    <p role="status">Drag to inspect · Max ${ranks[ceiling]}<br>Aim for gold. Outside the bronze band, the piece is lost.</p>
     <button class="primary" autofocus>Heat Treat</button>`
   const view = dialog.querySelector<HTMLElement>('.metalView')
   const marker = dialog.querySelector('strong')
@@ -82,7 +82,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     const feedback = result.reason === 'timeout' ? 'Time ran out' :
       result.reason === 'ideal' ? 'Right on target' :
       (early ? 'Early' : 'Late') + ' by ' + Math.ceil(distance) + ' ms'
-    heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Batch lost')
+    heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Piece lost')
     note.textContent = feedback + ' · ' + commit(position)
     view.classList.add('cooled')
     tone(result.pitch)

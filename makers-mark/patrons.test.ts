@@ -93,3 +93,43 @@ regional.royal = true
 assert(offers(regional).some((j) => j.index === 8))
 assert(offers(regional).some((j) => j.index === 2))
 console.log('Paid knife, replacement, first sword, individual verdicts and court proof passed')
+
+// Earn a court invitation through each regional route using claimed stock.
+// A perfect repeat cannot replace a missing third distinct brief.
+for (const index of [4, 5]) {
+  const player: any = {
+    shop: fresh(),
+    silver: 0,
+    signature: state.signature,
+    finish: 0,
+    count: 4,
+    skill: 9,
+    royal: false,
+    archive: [{ patronId: 'iven', referral: true, title: 'Introduction', regionId: 'river-gate' }],
+  }
+  init(player.shop)
+  function handOver(brief: number) {
+    assert(acceptCommission(player, brief))
+    const item = {
+      ...sword,
+      type: player.active.type,
+      tier: 2,
+      material: 5,
+      quality: 'Masterwork',
+      id: ++player.shop.serial,
+    }
+    player.shop.items.push(item)
+    Object.assign(player, deliver(player, false, item))
+  }
+  handOver(2)
+  for (let n = 0; n < 4; n++) handOver(index)
+  assert(!courtProof(player).ready)
+  handOver(3)
+  assert(courtProof(player).ready)
+  assert.match(commission(player).brief, index === 4 ? /Nell/ : /Roan/)
+  handOver(8)
+  assert(player.royal)
+  handOver(8)
+  assert.equal(player.archive[0].patronId, 'edric')
+}
+console.log('Two regional referrals, varied proof and repeat royal sales passed')

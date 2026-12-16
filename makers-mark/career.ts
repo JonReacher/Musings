@@ -16,8 +16,11 @@ export const ranks = [
 export const rankAt = (skill: number) => ranks.filter((r) => skill >= r.skill).length - 1
 export type Signature = { m: number; initials: string }
 export type Piece = Signature &
-  Partial<OrderRef> & { f: number; title?: string; client?: string; paid?: number; gain?: number }
+  Partial<OrderRef> & { f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string; trustGain?: number; standing?: number }
 export type Career = {
+  playMs?:number
+  firstSwordMs?:number
+  firstSwordDeliveryMs?:number
   active?: Brief
   trust?: Record<string, number>
   legacyCourt?: boolean
@@ -180,7 +183,7 @@ export function commission(state) {
 }
 
 export function acceptCommission(state, index = commission(state).index) {
-  if (state.active) return false
+  if (state.active || state.shop.pending?.length) return false
   const job = offers(state).find((j) => j.index === index)
   if (!job) return false
   state.active = { ...job, due: state.shop.day + job.days - 1 }
@@ -238,16 +241,23 @@ export function evaluatePatron(job, item, day = 1) {
   const bonus = accepted && !late && job.finish === item.f ? 5 : 0
   const paid = accepted ? job.fee - job.deposit + bonus + (item.value || 0) : 0
   const excellent = accepted && !late && lowest >= 90 && item.quality === 'Masterwork'
+  const referral = [
+    'I’ll tell Mara who made my knife.',
+    'I’ll write to Iven on your behalf.',
+    'I’ll show this to the guild and market buyers.',
+    'The guild should see your mark.',
+    'I’ll vouch for you at the estate.',
+    'I’ll send my recommendation to court.',
+    'I’ll tell the king about your work.',
+    'I’ll put your name before the king.',
+    'I’ll ask for your mark again.',
+  ][job.index]
   const verdict =
     reason ||
     (late
       ? 'I’ll take it, but it arrived late. The finish premium is lost.'
       : strong
-        ? 'I’ll recommend you. I gave the ' +
-          weakest.key +
-          ' work ' +
-          weakest.score +
-          ' out of 100.'
+        ? referral + ' Even the ' + weakest.key + ' work scored ' + weakest.score + '/100.'
         : 'I’ll take it. Next time improve the ' + weakest.key + ' (' + weakest.score + '/100).')
   return { accepted, checks, late, strong, excellent, bonus, paid, verdict }
 }

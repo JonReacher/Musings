@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict'
 import { fresh } from './smithy'
-import {
-  offers,
-  refreshment,
-  init,
-  advance,
-  delegate,
-  deliver,
-  rest,
-} from './shift'
+import { offers, refreshment, init, advance, delegate, deliver, rest } from './shift'
 const state = {
   shop: { ...fresh(), helper: true, assistant: true },
   silver: 10,
@@ -121,7 +113,10 @@ assert.deepEqual(user.shop.shift.goods, [0, 8])
 console.log('Renown, labels and tool stock passed')
 
 const apprentice = fresh()
-for (const [i, max] of [[0, 10], [1, 25]]) {
+for (const [i, max] of [
+  [0, 10],
+  [1, 25],
+]) {
   for (let day = 0; day < 8; day++) {
     apprentice.stamina = 100
     apprentice.stock[2] = 20
@@ -136,36 +131,64 @@ assert.equal(apprentice.xp, 1060)
 
 import { assign, assignments, cancelAssignment, advanceWork, forecast } from './shift'
 import { beginWork, resolveStage, timed } from './workpiece'
-const crew = { shop: {...fresh(), helper:true, practice:1, xp:1200, end:5}, silver:10 }
+const crew = { shop: { ...fresh(), helper: true, practice: 1, xp: 1200, end: 5 }, silver: 10 }
 const smith = crew.shop
 smith.stock.fill(10)
 const day = init(smith)
-assert(assign(smith,assignments(smith)[0]))
-assert(assign(smith,assignments(smith).find(t=>t.item)))
-assert.equal(smith.items.length,1)
-assert(!cancelAssignment(smith,0))
-assert(cancelAssignment(smith,1))
-assert.equal(smith.items.length,2)
-assert.equal(smith.stock[1],9)
-assert(!cancelAssignment(smith,1))
-assert(assign(smith,assignments(smith).find(t=>t.item)))
-const save = ()=>{}
-for(let n=1;n<=3;n++){
-  assert(beginWork(smith,0,[1,1,1,1],{m:16,initials:''},1,save))
-  for(const stage of ['hammer','quench','grind'] as const){
-    assert(resolveStage(crew,n,stage,timed,undefined,save))
-    if(n===1 && stage==='hammer'){
-      assert.equal(day.queue.length,0)
-      assert.equal(smith.stock[3],12)
-      assert.equal(smith.stock[4],10)
+assert(assign(smith, assignments(smith)[0]))
+assert(
+  assign(
+    smith,
+    assignments(smith).find((t) => t.item),
+  ),
+)
+assert.equal(smith.items.length, 1)
+assert(!cancelAssignment(smith, 0))
+assert(cancelAssignment(smith, 1))
+assert.equal(smith.items.length, 2)
+assert.equal(smith.stock[1], 9)
+assert(!cancelAssignment(smith, 1))
+assert(
+  assign(
+    smith,
+    assignments(smith).find((t) => t.item),
+  ),
+)
+const save = () => {}
+for (let n = 1; n <= 3; n++) {
+  assert(beginWork(smith, 0, [1, 1, 1, 1], { m: 16, initials: '' }, 1, save))
+  for (const stage of ['hammer', 'quench', 'grind'] as const) {
+    assert(resolveStage(crew, n, stage, timed, undefined, save))
+    if (n === 1 && stage === 'hammer') {
+      assert.equal(day.queue.length, 0)
+      assert.equal(smith.stock[3], 12)
+      assert.equal(smith.stock[4], 10)
     }
   }
-  assert.equal(smith.stamina,120-n*40)
-  assert.equal(day.minute,420+n*270)
+  assert.equal(smith.stamina, 120 - n * 40)
+  assert.equal(day.minute, 420 + n * 270)
 }
-assert.match(forecast(smith,100),/D2 07:10/)
-advanceWork(crew,100)
-assert.equal(smith.day,2)
-assert.equal(day.minute,430)
-assert.equal(crew.silver,6)
+assert.match(forecast(smith, 100), /D2 07:10/)
+advanceWork(crew, 100)
+assert.equal(smith.day, 2)
+assert.equal(day.minute, 430)
+assert.equal(crew.silver, 6)
 console.log('Staff salvage, reservations, three blades and overnight forecast passed')
+
+const oldQueue = { shop: { ...fresh(), helper: true }, silver: 5 }
+const oldShift = init(oldQueue.shop)
+delete oldShift.queueUnit
+oldShift.queue = [
+  { id: 2, left: 1, output: 3 },
+  { id: 3, left: 2, output: 2 },
+]
+assert.equal(init(oldQueue.shop).queue[0].left, 15)
+advanceWork(oldQueue, 10)
+const migrated = JSON.parse(JSON.stringify(oldQueue))
+assert.equal(init(migrated.shop).queue[0].left, 5)
+rest(migrated)
+assert.equal(migrated.shop.stock[1], 3)
+assert.equal(migrated.shop.stock[0], 10)
+assert.equal(migrated.silver, 1)
+assert.equal(migrated.shop.shift.queue.length, 0)
+console.log('Partial legacy queue migrated once, completed during sleep and paid one wage')

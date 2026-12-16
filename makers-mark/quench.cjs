@@ -1,11 +1,61 @@
-module.exports = async function quench(page) {
-  const action = page.locator('#heat button.primary')
-  await action.waitFor({timeout:65000})
-  await page.evaluate(() => {
-    const b = document.querySelector('#heat button.primary')
-    b.click()
-    return new Promise(resolve => setTimeout(() => { b.click(); resolve() }, 3760))
+// Real stage controls with deterministic input times on software WebGL.
+async function hammer(page) {
+  await page.locator('#anvil').evaluate((dialog) => {
+    const original = performance.now.bind(performance)
+    let now = original()
+    performance.now = () => now
+    try {
+      for (const zone of dialog.querySelectorAll('.zones button')) {
+        zone.click()
+        const target = Number(zone.querySelector('span').textContent.match(/\/(\d+)/)[1])
+        for (let n = 0; n < target; n++) {
+          now += 600
+          dialog.querySelector('.primary').click()
+        }
+      }
+      dialog.querySelector('.accept').click()
+    } finally {
+      performance.now = original
+    }
   })
-  await action.click()
-  await page.waitForSelector('#working',{state:'detached'})
 }
+async function heat(page) {
+  await page.locator('#heat .primary').evaluate((button) => {
+    const now = performance.now()
+    for (const timeStamp of [now, now + 3760]) {
+      const event = new MouseEvent('click')
+      Object.defineProperty(event, 'timeStamp', { value: timeStamp })
+      button.dispatchEvent(event)
+    }
+    button.click()
+  })
+}
+async function grind(page) {
+  await page.locator('#grind').evaluate((dialog) => {
+    const settings = JSON.parse(localStorage.getItem('makers-career-v2')).shop.pending[0].challenges
+      .grind
+    const half = 1800 - 100 * Math.max(0, settings.ceiling - 1)
+    for (let i = 0; i < 3; i++) {
+      const now = performance.now()
+      function key(type, key, ms) {
+        const e = new KeyboardEvent(type, { key, bubbles: true, cancelable: true })
+        Object.defineProperty(e, 'timeStamp', { value: now + ms })
+        dialog.dispatchEvent(e)
+      }
+      for (let k = 0; k < (i === 2 ? 4 : 3); k++)
+        key('keydown', i === 1 ? 'ArrowLeft' : 'ArrowRight', 0)
+      key('keydown', ' ', 0)
+      key('keydown', i === 1 ? 'ArrowRight' : 'ArrowLeft', half / 2)
+      key('keyup', ' ', half)
+    }
+    dialog.querySelector('.accept').click()
+  })
+}
+module.exports = Object.assign(
+  async (page) => {
+    await hammer(page)
+    await heat(page)
+    await grind(page)
+  },
+  { hammer, heat, grind },
+)

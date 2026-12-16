@@ -1,3 +1,5 @@
+import {acceptCommission,offers as briefs,courtProof,evaluatePatron} from './career'
+import {mapEntry} from './regional-map'
 import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
@@ -45,33 +47,36 @@ function bag(){
  return '<hr><small>SUPPLIES</small><div class="bag">'+mat.map((m,i)=>`<span><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></span>`).join('')+'</div>'}
 function next(): [number,string,string?] {
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
- if(!job().locked&&s.items.some(a=>a.id&&a.type===0))return [5,'Choose Inspect beside your sword. Match the requested finish for 5 extra silver.']
+ if(state.active&&s.items.some(a=>evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
  if(s.stamina<10)return [4,'Sleep at the cot to recover stamina and refresh daily salvage.','rest']
  if(!s.stock[1]&&s.stock[0]<2&&s.lootDay===s.day)return [4,'Rest to refresh daily salvage.','rest']
  if(!s.stock[1])return s.stock[0]>=2?[0,'Turn two hardwood into charcoal at Refine.','ref0']:[2,'Collect daily salvage for more hardwood.','loot']
  if(!s.stock[4]&&s.items.some(a=>!a.id))return s.stamina<16?[4,'Rest before smelting.','rest']:[1,'Smelt a spare relic for metal and a design.','smelt']
- if(!s.practice&&!s.stock[2])return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect ore with your daily salvage.','loot']
+ if(level(s)<10&&!s.stock[2])return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect ore with your daily salvage.','loot']
  if(!s.practice||(level(s)<5&&s.stock[2]))return [3,'Choose Forge → Tools and make nails. Reach Smithing 5 to choose your mark. You can sell nails later in Production.','nails']
  if(ready(s)&&!state.signature)return [3,'Choose your mark, then trace the points or use the step button.','mark']
  if(points(s)>0&&level(s)>=limit(s))return [6,'Raise Endurance to keep gaining Smithing XP.']
+ if(state.active?.type===0&&level(s)<12){
+   if(s.stock[2]<2)return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect daily salvage for horseshoe ore.','loot']
+   return s.stamina<11?[4,'Rest for horseshoe work.','rest']:[3,'Make horseshoes in Tools to reach Smithing 12.']
+ }
  if(level(s)<10||s.stock[4]<2){
  if(ready(s)&&level(s)<10&&s.stock[2])return [3,'Make nails at Tools to reach Smithing 10 for your first dagger.','nails']
  if(s.stock[3]>=2)return [0,'Refine two crude iron into wrought iron.','ref2']
  if(s.stock[2])return [0,'Refine one iron ore into crude iron.','ref1']
  return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect daily salvage for ore and spare metal.','loot']}
  if(s.stamina<forgeEnergy)return [4,'Rest before starting a piece.','rest']
- return [3,level(s)<100?'Start with a dagger. Choose a style for each part. Work up to harder designs and raise Endurance in Perks.':'Choose four sword parts. After hammering, quench in the gold band and finish grinding.']
+ return [3,job().type===3?'Choose Dagger for the working knife. Choose a style for each part.':'Choose four sword parts. After hammering, quench in the gold band and finish grinding.']
 }
 function guidance(){
- const j=job(),[i,text,step]=next()
+ const [i,text,step]=next()
  const opening=state.count===0&&(!state.signature||level(s)<10)
  openingStep=opening?(step??''):''
  const route=i>=5?()=>open(i):()=>go(i)
- const brief=j.locked?'<p>Complete village orders to reach '+j.required+' renown.</p>':
- '<small>'+j.client+' · '+j.title+'</small><p>“'+j.brief+'”</p><div class="by">Signed sword · Smithing 100 · '+['Moonsteel','Midnight','River mist'][j.finish]+' earns 5 extra silver</div>'
+ const brief=tab<0?patrons():''
  const pending=s.pending?.[0]
  const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),studio.canResume(), 'resume','primary')+
- action('Scrap unfinished work · no material refund',()=>{if(confirm('Discard unfinished work? All committed materials will be lost.')){studio.scrap();commit('Work scrapped · no materials returned')}},true,'scrap')+
+ action('Scrap unfinished work · materials spent',()=>{if(confirm('Discard unfinished work? All committed materials will be lost.')){studio.scrap();commit('Work scrapped')}},true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
  if(tab>=0&&tab!==i)return ''
  const button=action((i>=5?'Open ':'Walk to ')+[...stations,'Inventory','Perks'][i]+' →',route,true,'next')
@@ -80,8 +85,25 @@ function guidance(){
  const stepCard='<small>Next step</small>'+hint
  return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
 }
+function patrons(){
+ const proof=courtProof(state)
+ const progress=state.count>=4&&!state.royal?'<p>Court · '+proof.excellent+'/3 distinct Masterwork briefs · '+state.skill+'/15 guild points · '+(proof.referral?'Regional referral earned':'Earn a recommendation with 4 personal trust and 6 standing in that region.')+'</p>':''
+ const last=state.archive[0]
+ return (last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':'')+progress+briefs(state).map(j=>{
+ const active=state.active
+ const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
+ const due=active?'Due day '+j.due:j.days+' days including today'
+ const pay=j.fee+' silver including '+j.deposit+' deposit, plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
+ const button=active?(j.replacement?'<p>Replacement supplies issued.</p>':'')+(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
+ (j.index>=2&&!s.pending.length?action('Release brief',()=>{
+   for(const a of s.items)if(a.commission?.orderId===j.orderId)delete a.commission
+   delete state.active;commit('Brief released. Your stock is unchanged.')
+ },true,'releaseBrief','link'):''):action('Accept · '+j.client,()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)},!s.pending.length,'brief'+j.index)
+ return '<small>'+j.client+' · '+j.title+'</small><p>“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
+ }).join('<hr>')
+}
 function landing(){
- return '<small>WALK TO</small><div class="two">'+stations.map((n,i)=>action(n,()=>go(i),true,'visit'+i)).join('')+'</div>'+
+ return mapEntry(state,action,save,render)+'<small>WALK TO</small><div class="two">'+stations.map((n,i)=>action(n,()=>go(i),true,'visit'+i)).join('')+'</div>'+
  '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff')+'<div class="two">'+action('Guild poster',()=>go(5),true,'visitPoster')+action('Market rates',()=>go(6),true,'visitMarket')+action('Coffee & food',()=>go(7),true,'visitFood')+action('Display',()=>go(8),true,'visitDisplay')+ '</div>'+action('Yard · Straw knight',()=>go(9),true,'visitKnight')+bag()}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
@@ -100,7 +122,7 @@ function welcomeVisitor(){
  document.body.append(dialog)
  dialog.onclose=()=>dialog.remove()
  dialog.onclick=e=>{
- const id=e.target.id
+ const id=(e.target as HTMLElement).id
  if(id==='later'||handlers[id]){
  dialog.close();dialog.remove()
  if(handlers[id]){open(8);handlers[id]()}
@@ -174,7 +196,7 @@ function rest(){return book.bed()}
 function pack(){
  return (action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7)))+ (action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
- (a.id&&!a.type?link('Inspect',()=>inspect(a),'inspect'+i):'')+
+ (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
  (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
  link('Sell · '+(a.value||5),()=>{take(s,i);state.silver+=a.value||5;commit('Sold '+a.name)},'sell'+i)+link('Smelt →',()=>go(1))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')+bag()}
 function perksPanel(){
@@ -195,9 +217,9 @@ function render(){
  $('purse')?.remove()
  shop.insertAdjacentHTML('beforeend','<div id="purse"><div class="milestone">'+(level(s)<30?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'+strip+'</div>')
  desk.innerHTML=header+strip+'<div class="scrollDesk"><div class="row deskNav">'+link('Overview',()=>open())+link('Inventory',()=>open(5))+link('Perks',()=>open(6))+(state.signature?link('Mark',edit):'')+'</div><hr>'+top+
- (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+(tab<0?book.bed(true):'')+'<div id="advice">'+guidance()+'</div>'+
+ (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'<div id="advice">'+guidance()+'</div>'+
  (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'
- document.querySelectorAll('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
+ document.querySelectorAll<HTMLButtonElement>('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }
 function home(reset=false,message=''){
  const wasHidden=shop.hidden

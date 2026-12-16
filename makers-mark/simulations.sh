@@ -1,0 +1,6 @@
+set -eu
+cd "$(dirname "$0")"
+for suite in mechanics economy workpiece hammer heat grind yard patrons gifts; do
+  node_modules/.bin/esbuild "$suite.test.ts" --bundle --platform=node --outfile="dist/$suite.cjs" --log-level=error
+  node "dist/$suite.cjs"
+done

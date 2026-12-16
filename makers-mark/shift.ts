@@ -100,6 +100,10 @@ export function init(s) {
     tools: false,
     debt: 0,
   })
+  if (x.queueUnit !== 'minutes') {
+    for (const job of x.queue) job.left *= minutesPerSecond
+    x.queueUnit = 'minutes'
+  }
   if (!x.visitsStarted && level(s) >= 30) {
     x.visitsStarted = true
     if (!offers(s).length) x.orders.push({ id: 0 })
@@ -152,7 +156,7 @@ export function refreshment(state, i) {
 }
 export function goal(s) {
   const l = level(s)
-  const next = [
+  const milestones: [number,string][] = [
     [5, 'Choose your mark'],
     [10, 'First dagger'],
     [12, 'First sword'],
@@ -160,11 +164,12 @@ export function goal(s) {
     [40, 'Fine steel'],
     [50, 'First mace'],
     [70, 'First polearm'],
-    [75, 'More discoveries'],
-    [125, 'Lower refining costs'],
     [72, 'Tier V swords'],
+    [75, 'More discoveries'],
     [122, 'Masterwork Tier V swords'],
-  ].find(([n]) => l < n)
+    [125, 'Lower refining costs'],
+  ]
+  const next = milestones.find(([n]) => l < n)
   if (l >= 25 + s.end * 25) return 'Raise Endurance in Perks to keep learning'
   return next
     ? next[1] + ' at Smithing ' + next[0]
@@ -212,7 +217,7 @@ export function advance(state, seconds) {
 }
 export function advanceMinutes(state, minutes) {
   if (!Number.isFinite(minutes) || minutes <= 0) return
-  let seconds = minutes / minutesPerSecond
+  let remaining = minutes
   const s = state.shop,
     x = init(s)
   x.minute += minutes
@@ -247,10 +252,10 @@ export function advanceMinutes(state, minutes) {
   }
   identifyOrders(x)
   advanceShipments(state)
-  while (seconds > 0 && x.queue.length) {
+  while (remaining > 0 && x.queue.length) {
     const q = x.queue[0],
-      dt = Math.min(q.left, seconds)
-    seconds -= dt
+      dt = Math.min(q.left, remaining)
+    remaining -= dt
     q.left -= dt
     if (q.left > 0) break
     if (q.outputs) {
@@ -301,7 +306,7 @@ export function delegate(s, id, n) {
   for (let i = 0; i < n; i++)
     x.queue.push({
       id,
-      left: [45, 60, 30, 30][id] / minutesPerSecond,
+      left: [45, 60, 30, 30][id],
       day: s.day,
       output: id === 2 && s.helperXP >= 100 ? 4 : j.count,
     })
@@ -312,7 +317,7 @@ export function matching(s, id) {
   return s.items
     .filter(
       (a) =>
-        a.id &&
+        a.id && !a.commission &&
         a.quality &&
         a.quality !== 'Rough' &&
         (id === 2 ? a.type === 3 : a.type === 0 && a.parts?.[1] === 2),
@@ -427,8 +432,8 @@ export function advanceWork(state, minutes) {
   const start = init(state.shop).minute
   advanceMinutes(state, elapsedWork(start, minutes))
 }
-export function forecast(s, minutes) {
-  const end = s.shift.minute + elapsedWork(s.shift.minute, Math.ceil(minutes))
+export function forecast(s, minutes, staff=false) {
+  const end = s.shift.minute + (staff ? minutes : elapsedWork(s.shift.minute, Math.ceil(minutes)))
   const time = [Math.floor(end / 60) % 24, Math.floor(end % 60)]
     .map(n => String(n).padStart(2, '0')).join(':')
   return minutes + ' min → ' + (end >= 1440 ? 'D' + (s.day + Math.floor(end / 1440)) + ' ' : '') +
@@ -455,7 +460,7 @@ export function assign(s, task) {
   for (const [i,n] of task.inputs) s.stock[i] -= n
   s.energy -= task.energy
   lots(s)
-  x.queue.push({...task, day:s.day, left:task.minutes/minutesPerSecond})
+  x.queue.push({...task, day:s.day, left:task.minutes})
   return true
 }
 export function cancelAssignment(s,index) {

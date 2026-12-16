@@ -1,5 +1,5 @@
 # The Maker’s Mark
-*Game design guide · v0.13 · The straw knight*
+*Game design guide · v0.14 · The River Gate career*
 
 > Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
 
@@ -12,7 +12,7 @@ A single-player blacksmithing and shopkeeping simulator set in a fictional medie
 - **People remember particular things.** A quartermaster remembers who made the ferry. A king remembers who understood the gift. Keep those memories attached to named objects.
 - **Success buys freedom.** Hire away errands and routine work. Always let the player personally finish the commissions they care about.
 
-## 2. Opening scene and first week
+## 2. Original opening concept and first week
 
 Rain on the shutters. A charcoal sketch of a swallow is pinned above a rented workbench. Captain Mara has six silver to spare as a deposit. Her brother is retiring from the river guard. She wants a presentation sword for his last crossing, due at dusk on day two.
 
@@ -143,7 +143,48 @@ The smith chooses a workshop signature once. Updating it requires an explicit ch
 | Artisan | 8 | 14 | 2 |
 | Master | 15 | 19 | 3 |
 
-This prototype compresses the campaign to test progression. A delivery earns one guild point, with one extra for passing the optional recognition trial. Matching the requested finish earns five extra silver. After the steward’s order, a master receives the royal commission. Seven rotating patron letters cover additional practice and continued play. Silver is tracked for future shop purchases.
+New briefs earn one guild point, or two after the optional recognition trial. After two deliveries of the same brief, only excellent work earns more points. Personal trust, local standing, Smithing and guild points are tracked separately.
+
+## Current career · v0.14
+
+The rules below supersede the earlier prototypes described in chapters 11–21.
+
+### From knife to sword
+
+Open the journal with J. Accept Osric’s working knife to collect five silver of the twenty-silver fee, six ore, two wrought iron and one charcoal. Use Forge → Tools for ten nails at a time. Sign at Smithing 5, continue to 10, then choose Dagger for the knife. Hammer, quench and grind one piece at a time. A lost first piece earns one replacement set of metal and charcoal. Free daily salvage at Trade supplies wood, ore and an item for smelting even when the purse is empty.
+
+Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. Mara supplies a plain sword at Smithing 12 with a six-silver deposit. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
+
+### The working day
+
+Start at 07:00 with 120 stamina. The clock pauses while inspecting, planning and reading. Work that runs past 22:00 continues from 07:00. Rest restores stamina. The forecast shows the finishing day and time before you start.
+
+| Action | Game minutes | Stamina before perks |
+| --- | ---: | ---: |
+| Refine one recipe | 30 | 10 |
+| Smelt one item | 45 | 16 |
+| Ten nails / four horseshoes | 45 / 60 | 8 / 11 |
+| Hammer / quench / grind | 95 / 85 / 90 | 16 / 12 / 12 |
+| One extra grind pass, tier I | 45 | 6 |
+| Buy supplies | 15 | 0 |
+
+Each higher tier adds 15 minutes per stage. Two plain blades leave 360 working minutes and 40 stamina. Three take 810 minutes and all 120 stamina. Coffee and food have a 120 cap. Hire Mira for 30 silver. Midnight charges four silver and settles deadlines even while asleep. Queue gathering, charcoal, tools, refining or salvage. Inputs are reserved immediately. Cancel a waiting assignment to recover its supplies. The first job is already under way. Work and sleep advance her queue.
+
+### County and court
+
+Regional map & gifts in the journal lists all five destinations. Choose uncommitted finished stock, compare the sale value with the courier fee and confirm. The item travels with its saved record. Replies arrive on the shop calendar. A first welcome gift adds two standing, later ones add one. Wait one day after arrival between gifts to the same recipient. Nell can introduce Lady Enid and Roan can introduce the Royal Steward. Gifts confer no personal trust, guild points or mastery.
+
+After Iven’s second brief, repeat his commissions or take up regional work through a recommendation or local standing. On-time deliveries add one trust, or two for a strong result. The first royal invitation needs a regional recommendation with at least four trust and six local standing, 15 guild points and three distinct on-time Masterwork briefs with all stage scores at least 90. A new Masterwork also requires Smithing 50 above the design requirement and suitable stage grades. The king requires a tier II or higher Masterwork. Earned royal access persists. Further orders remain available after the sale.
+
+### Controls, saves and playtest gates
+
+Walk with WASD, turn with the mouse or arrow keys and use E at stations. Click the workshop to capture the mouse. Tap Alt to toggle the cursor. Escape releases capture. On touch, use the stick and swipe. Chapter 21 describes the optional yard assessment.
+
+The career uses browser storage under `makers-career-v2`. Named saves live at Rest. Stage costs are saved on resolution and previously committed supplies stay spent across reloads. A reload restarts the unresolved interaction. Older finished items, queue progress and earned access carry forward.
+
+For a fresh-player test, record `firstSwordMs` and `firstSwordDeliveryMs` separately from the save. They measure visible session time through saved actions. Ask the player to explain the next brief and costs, then compare an ordinary day with a focused day. Repeat with two routes to court, good and poor gifts, interruptions and reloads. The twenty-minute opening and campaign duration remain hypotheses until measured with players.
+
+## Earlier versions
 
 ## 11. The playable workshop
 

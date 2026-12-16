@@ -8,7 +8,7 @@ const { seed, openForge } = require('./career-fixture.cjs')
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const p = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+    const p = await browser.newPage({ deviceScaleFactor:0.35, viewport: { width: 390, height: 844 }, hasTouch: true })
     const errors = []
     p.on('pageerror', e => errors.push(e))
     await p.goto('http://localhost:3000')
@@ -50,7 +50,7 @@ const { seed, openForge } = require('./career-fixture.cjs')
     const shop = await p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')).shop)
     assert.equal(shop.pending[0].stage, 'quench')
     assert.equal(shop.pending[0].results.hammer.score, 100)
-    assert.equal(shop.stamina, 92)
+    assert.equal(shop.stamina, 84)
     assert.deepEqual(errors, [])
     console.log('Hammer keyboard, touch, mouse, correction and reload passed')
   } finally { await browser.close() }

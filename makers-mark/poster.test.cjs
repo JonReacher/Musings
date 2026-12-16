@@ -6,7 +6,7 @@ const { chromium } = require('playwright'),
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const p = await b.newPage({ viewport: { width: 1280, height: 800 } })
+    const p = await b.newPage({ deviceScaleFactor:0.35, viewport: { width: 1280, height: 800 } })
     p.setDefaultTimeout(60000)
     p.on('pageerror', (e) => console.log(e))
     const click = (id) => p.locator('#' + id).evaluate((el) => el.click())
@@ -22,15 +22,15 @@ const { chromium } = require('playwright'),
     await click('log')
     await click('visit0')
     await p.waitForSelector('#shop.reading[data-station="0"]')
-    await click('batch3')
+    assert.equal(await p.locator('#batch3').count(),0)
     await click('ref0')
     await p.waitForSelector('#working', { state: 'detached' })
     const shop = await p.evaluate(
       () => JSON.parse(localStorage.getItem('makers-career-v2')).shop,
     )
-    assert.equal(shop.stock[1], 9)
-    assert.equal(shop.lots[1].length, 9)
-    console.log('Poster and batch passed')
+    assert.equal(shop.stock[1], 3)
+    assert.equal(shop.lots[1].length, 3)
+    console.log('Poster and single action passed')
   } finally {
     await b.close()
   }

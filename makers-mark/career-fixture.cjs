@@ -47,3 +47,10 @@ exports.openForge = async (page) => {
   await page.locator('#visit3').evaluate((b) => b.click())
   await page.locator('#forgeStudio').evaluate((b) => b.click())
 }
+
+// A migrated sword commission for stage-only regressions.
+exports.mara = () => ({
+  index:1, type:0, tier:1, material:4, orderId:'letter-1', patronId:'mara',
+  client:'Captain Mara', title:'Last Crossing', brief:'A plain sword.', regionId:'river-gate',
+  due:4, focus:['hammer','quench'], minimum:0, fee:30, deposit:6, finish:2,
+})

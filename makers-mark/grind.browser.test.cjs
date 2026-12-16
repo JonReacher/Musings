@@ -8,18 +8,19 @@ const { career, seed } = require('./career-fixture.cjs')
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true })
+    const page = await browser.newPage({ deviceScaleFactor:0.35, viewport: { width: 390, height: 844 }, hasTouch: true })
     const errors = []
     page.on('pageerror', e => { console.error(e); errors.push(e) })
     await page.addInitScript(() => localStorage.setItem('makers-workshop-graphics', 'low'))
     await page.goto('http://localhost:3000')
     const saved = career()
+    Object.assign(saved,{version:14,count:1,active:require('./career-fixture.cjs').mara()})
     const settings = { difficulty: 100, ceiling: 1 }
     Object.assign(saved.shop, {
       serial: 1, stamina: 92,
       pending: [{
         id: 1, type: 0, parts: [1,1,1,1], material: 4, stamp: saved.signature,
-        commission: { patronId: 'mara', orderId: 'letter-0', regionId: 'river-gate' },
+        commission: { patronId: 'mara', orderId: 'letter-1', regionId: 'river-gate' },
         stage: 'quench', results: { hammer: { score: 100, reasons: ['even'], disposition: 'continue' } },
         challenges: {
           hammer: { ...settings, minutes: 105, stamina: 8 },

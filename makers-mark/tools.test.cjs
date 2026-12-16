@@ -6,7 +6,7 @@ const { chromium } = require('playwright'),
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const p = await b.newPage({ viewport: { width: 1100, height: 760 } })
+    const p = await b.newPage({ deviceScaleFactor:0.35, viewport: { width: 1100, height: 760 } })
     const errors = []
     p.on('pageerror', (e) => {
       console.log(e)
@@ -27,12 +27,12 @@ const { chromium } = require('playwright'),
     assert(!/Ash/.test(await p.innerText('#catalog')))
     await click('#toolsFamily')
     await click('[data-good="1"]')
-    await click('[data-batches="2"]')
+    assert.equal(await p.locator('[data-batches]').count(),0)
     await shot('horseshoes')
     await click('#makeTools')
     await p.waitForSelector('#working', { state: 'detached' })
-    assert.equal((await read()).shop.shift.goods[1], 8)
-    assert.equal((await read()).shop.stock[2], 1)
+    assert.equal((await read()).shop.shift.goods[1], 4)
+    assert.equal((await read()).shop.stock[2], 3)
     assert.equal((await read()).silver, 0)
     await p.setViewportSize({ width: 390, height: 844 })
     await click('[data-good="0"]')
@@ -50,7 +50,7 @@ const { chromium } = require('playwright'),
     await shot('dawn')
     await p.waitForSelector('#working', { state: 'detached' })
     assert.equal((await read()).shop.day, 2)
-    assert.equal((await read()).shop.stamina, 100)
+    assert.equal((await read()).shop.stamina, 120)
     assert.deepEqual(errors, [])
     console.log('Tools and dawn passed')
   } finally {

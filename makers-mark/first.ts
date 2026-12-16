@@ -43,14 +43,14 @@ export function route(x,z,tx,tz){
  return []
 }
 export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player,save){
- root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Mouse to look · Hold Alt for cursor &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
+ root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Mouse to look · Tap Alt to toggle cursor &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
  const $=id=>document.getElementById(id)
- const canvas=$('walkCanvas'),use=$('use'),stick=$('stick')
+ const canvas=$('walkCanvas') as HTMLCanvasElement,use=$('use') as HTMLButtonElement,stick=$('stick')
  const pins=stations.map((name,i)=>{
  const el=document.createElement('button');el.className='pin';el.id='walk'+i;el.textContent=name
  el.onclick=()=>go(i);$('places').append(el);return el})
  let scene,camera,renderer,animate,steam,display,trial
- const gl=document.getElementById('scene').getContext('webgl2')
+ const gl=document.querySelector<HTMLCanvasElement>('#scene').getContext('webgl2')
  const ext=gl?.getExtension('WEBGL_debug_renderer_info')
  const mode=quality()
  let enhanced=false, draw
@@ -69,7 +69,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(!renderer||!canvas.clientWidth)return
  const w=canvas.clientWidth,h=canvas.clientHeight
  camera.aspect=w/h;camera.fov=clamp(89-17*w/h,56,82);camera.updateProjectionMatrix()
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.55,Math.sqrt((software?610000:enhanced?3300000:1650000)/(w*h))))
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.55,Math.sqrt((software?(emulated?240000:610000):enhanced?3300000:1650000)/(w*h))))
  renderer.setSize(w,h,false);dirty=true}
  function init(){
  scene=new T.Scene();scene.background=new T.Color(0x241911);scene.fog=new T.FogExp2(0x30211c,.037)
@@ -85,7 +85,12 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  animate=interior(scene,software);hang(scene);steam=furnishings(scene);display=showcase(scene,sword,style);trial=strawKnight(scene,camera,root,sword,style,player,audio.trial,save)
  new ResizeObserver(resize).observe(canvas)
  resize()}
- function clear(){root.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;stick.firstElementChild.style.transform=''}
+ function clear(){edge=0;root.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
+ let cursor=false, edge=0
+ function capture(){
+   if (!cursor && !opened() && !trial.active && destination<0 && !document.pointerLockElement)
+     canvas.requestPointerLock?.()?.catch?.(()=>{})
+ }
  let selectedPiece
  function go(i,itemId=undefined){
  if(!running)return
@@ -144,7 +149,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  let x=held('d')-held('a')+joyX,z=held('s')-held('w')+joyZ
  const oldX=pos.x,oldZ=pos.z
  let moving=false,finish=-1
- if(software&&!trial.active&&!dirty&&!path.length&&!keys.size&&!joyX&&!joyZ&&ms-lastRender<(opened()?800:160))return
+ if(software&&!edge&&!trial.active&&!dirty&&!path.length&&!keys.size&&!joyX&&!joyZ&&ms-lastRender<(opened()?1500:160))return
  lastRender=ms
  if(trial.active){
  // Keep the dummy framed while circling and changing distance.
@@ -159,7 +164,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  moving=!!(x||z)
  }else if(!opened()){
  const dx=held('arrowright')-held('arrowleft'),dy=held('arrowdown')-held('arrowup')
- if(dx||dy)turn(dx*dt*500,dy*dt*400)
+ if(dx||dy||edge)turn((dx+edge)*dt*500,dy*dt*400)
  if(path.length){
  // Ease into the walk and slow for the last half metre.
  const [a,,c,tx,tz]=marks[destination]
@@ -205,7 +210,16 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(finish>=0){enter(finish);dirty=true}
  audio.update(Math.hypot(pos.x,pos.z+3.2),contact,pos.x,pos.z,yaw);animate(ms*.001);steam(ms*.001);trial.update(ms);draw(scene)}
  document.addEventListener('keydown',e=>{
- if(e.key==='Alt')root.classList.remove('steering')
+ if(e.key==='Alt' && running && active() && !opened() && !trial.active){
+   e.preventDefault()
+   if(e.repeat)return
+   cursor=!cursor
+   edge=0
+   root.classList.toggle('steering',!cursor)
+   if(cursor){if(document.pointerLockElement===canvas)document.exitPointerLock()}
+   else capture()
+   return
+ }
  if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
  if(trial.active){
@@ -218,7 +232,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(k==='h'&&!e.repeat&&!opened()){root.classList.toggle('quiet');return}
  if(k==='j'&&!opened()&&!e.repeat){enter(-1);return}
  if(k==='escape'){clear();close();return}
- if(opened()||['INPUT','SELECT'].includes(e.target.tagName))return
+ if(opened()||['INPUT','SELECT'].includes((e.target as HTMLElement).tagName))return
  if(k==='e'&&!e.repeat&&destination<0&&nearest>=0)target()
  if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(k)){
  e.preventDefault();keys.add(k);destination=-1;path=[];dirty=true}})
@@ -228,28 +242,34 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  canvas.onpointerdown=e=>{
  if(trial.active){trial.swing(e.button===2?1:e.button===1?2:0);return}
  if(opened()){close();return}
+ if(e.pointerType==='mouse')capture()
  canvas.focus();canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}}
  root.onpointermove=e=>{
  if(document.pointerLockElement===canvas)return
  if(e.pointerType==='mouse'){
-   const steering=!e.altKey&&destination<0&&running&&active()&&!opened()&&!trial.active
+   const steering=!cursor&&!e.altKey&&destination<0&&running&&active()&&!opened()&&!trial.active
    root.classList.toggle('steering',steering)
+   edge=steering?(e.clientX<=4?-1:e.clientX>=innerWidth-5?1:0):0
    if(steering)turn(e.movementX,e.movementY)
    return
  }
  if(drag?.id!==e.pointerId)return
  turn(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}
- root.onpointerleave=()=>root.classList.remove('steering')
+ root.onpointerleave=()=>{edge=0;root.classList.remove('steering')}
  canvas.onlostpointercapture=()=>drag=null
- canvas.ondblclick=()=>{if(!trial.active&&!opened()&&destination<0)canvas.requestPointerLock?.()?.catch?.(()=>{})}
- document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas&&destination<0&&!e.altKey)turn(e.movementX,e.movementY)})
+ canvas.ondblclick=capture
+ document.addEventListener('pointerlockchange',()=>{
+   edge=0
+   if(document.pointerLockElement===canvas && (cursor||opened()||!active()||!running))document.exitPointerLock()
+ })
+ document.addEventListener('mousemove',e=>{if(!cursor&&document.pointerLockElement===canvas&&destination<0&&!e.altKey)turn(e.movementX,e.movementY)})
  stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);path=[];destination=-1;stick.onpointermove(e)}
  stick.onpointermove=e=>{
  if(!stick.hasPointerCapture(e.pointerId))return
  const b=stick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dz=e.clientY-b.top-b.height/2
  const d=Math.max(28,Math.hypot(dx,dz))
- joyX=dx/d;joyZ=dz/d;stick.firstElementChild.style.transform='translate('+joyX*27+'px,'+joyZ*27+'px)'}
- stick.onlostpointercapture=()=>{joyX=joyZ=0;stick.firstElementChild.style.transform=''}
+ joyX=dx/d;joyZ=dz/d;(stick.firstElementChild as HTMLElement).style.transform='translate('+joyX*27+'px,'+joyZ*27+'px)'}
+ stick.onlostpointercapture=()=>{joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
  return {go,exhibit(items){display?.(items)},set(on){trial?.leave()
  clear();audio.volume();cancelAnimationFrame(raf);running=on
  if(on){if(!renderer)init();resize();dirty=true;previous=performance.now();raf=requestAnimationFrame(tick)}

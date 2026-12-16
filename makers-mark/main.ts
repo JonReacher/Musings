@@ -83,7 +83,8 @@ $('sound').innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" stroke="cu
 volume();$('sound').onclick=()=>{enabled=!enabled;volume();tone()}
 let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
 function icon(i){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
-import {saveVersion,commission,deliver,rankAt,ranks,type Career,type Signature} from './career'
+import {settleGifts} from './gifts'
+import {saveVersion,commission,deliver,recordCommissionWork,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 const key='makers-career-v2'
 let state:Career={signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 let stored=true
@@ -95,19 +96,32 @@ try{
 }
  else state.archive=JSON.parse(localStorage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
 }catch{stored=false}
+let visibleSince=document.hidden?null:performance.now()
+function measure(){
+ const now=performance.now()
+ if(visibleSince!=null)state.playMs=(state.playMs??0)+now-visibleSince
+ visibleSince=document.hidden?null:now
+}
+document.addEventListener('visibilitychange',measure)
 function save(){
+ measure()
+ if(state.shop?.shift){
+   settleGifts(state)
+   recordCommissionWork(state)
+   if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
+ }
  state.version=saveVersion
  try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
 }
 const rank=()=>rankAt(state.skill)
-const job=()=>commission(state.count,state.skill,state.royal,shopState.shift?.rep??0)
+const job=()=>commission(state)
 const label=(d:Signature)=>names[d.m]+(d.initials?' · '+d.initials:'')
-function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts);paint()}
+function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts,d.type??current?.type??0);paint()}
 function modal(html){article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
 $('help').onclick=()=>{modal(`<small>WORKSHOP GUIDE</small>
-<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD to walk, move the mouse to look and press E near a station. Hold Alt to point at a label. Double-click for continuous mouse capture and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Read your patron’s brief in the journal. Rest at the cot and visit Trade for daily salvage.</p>
+<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD to walk, move the mouse to look and press E near a station. Tap Alt to toggle the cursor. Click the workshop for continuous mouse capture and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Accept Osric’s working knife in the journal. Make nails at Forge → Tools to train and choose your mark. Rest at the cot and visit Trade for daily salvage.</p>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark in the workshop to update it. Earlier pieces keep their original signatures.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
 <p>Drag to rotate, scroll or pinch to zoom, then drag to pan. Shift-drag or use the arrow keys on the sword to rotate a close-up.</p>
@@ -129,22 +143,23 @@ function status(){
 function roadmap(){
  modal('<small>GUILD REGISTER</small><h2>Mark progression</h2><p>'+state.skill+' guild points · '+state.count+' delivered · '+state.silver+' silver</p>'+ranks.map((r,i)=>`
  <div class="tier ${i>rank()?'locked':''}"><div class="label">${r.name}<span>${r.skill} guild points · ${i?i+' letter'+(i>1?'s':''):'No letters'}</span></div>
- <div class="row">${r.marks.map(m=>icon(m)).join('')}</div></div>`).join('')+'<p>Deliver for 1 guild point or complete the guild trial for 2. The king’s commission opens at Master after the royal steward’s order.</p>')
+ <div class="row">${r.marks.map(m=>icon(m)).join('')}</div></div>`).join('')+'<p>New briefs earn one point or two with the trial. Repeated work needs excellence after two deliveries. Read court requirements in the journal.</p>')
 }
 function connect(){ $('career').onclick=roadmap }
 function work(){
  if(!current)return home()
  if(!state.signature)return edit()
  const j=job()
- if(j.locked){
- panel.innerHTML=status()+'<h1>'+current.name+'</h1><p>Renown '+shopState.shift.rep+' / '+j.required+' · Complete village orders to unlock the next patron.</p><button class="primary" id="keepPiece">Keep in stock</button>'
+ const result=evaluatePatron(j,{...current,f:state.finish},shopState.day)
+ if(!state.active||!result.accepted){
+ panel.innerHTML=status()+'<h1>'+current.name+'</h1><p>'+(!state.active?'Accept a brief in the journal first.':result.verdict)+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
  $('keepPiece').onclick=home;connect();show(current);return}
  panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
  <p>“${j.brief}”</p><div class="by">— ${j.client}</div>
  <div class="label">Finish<span>${finishes[state.finish]}</span></div><div class="row">${gradients.map((g,i)=>`<button title="${finishes[i]}" aria-pressed="${i===state.finish}" class="metal choice ${i===state.finish?'selected':''}" style="background:linear-gradient(130deg,${g})"></button>`).join('')}</div>
- <div class="by bonus">+5 silver for ${finishes[j.finish]}${j.finish===state.finish?' ✓':''}</div>
+ <div class="by">${result.checks.map(c=>c.key+' '+c.score).join(' · ')} · ${result.late?'Late · no premium':'+5 silver for '+finishes[j.finish]}</div>
  <button id="edit">${icon(current.m)}<span>${label(current)}</span><span>Keep in stock ›</span></button>
- <button class="primary" id="deliver">Deliver · ${j.fee+(current.value||0)+(j.finish===state.finish?5:0)} silver</button>
+ <button class="primary" id="deliver">Deliver · ${result.paid} silver</button>
  <button id="trial" class="sub">Guild trial · +1 bonus guild point</button>`
  connect()
  panel.querySelectorAll('.metal').forEach((b,i)=>b.onclick=()=>{state.finish=i;current.f=i;save();tone();work();panel.querySelectorAll('.metal')[i].focus()})
@@ -180,23 +195,23 @@ function edit(){
 $('library').onclick=()=>{
  const items=state.archive
  modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.title||'Prototype'} · #${items.length-i}<div class="by">${finishes[d.f]} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'))
- article.querySelectorAll('.entry').forEach((b,i)=>b.onclick=()=>{
+ article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
  panel.innerHTML=`<small>COLLECTION · #${items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>
- <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points</p>`:''}
+ <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
  $('back').onclick=$('bench').onclick})
 }
 function complete(trial:boolean){
  const old=rank(),j=job()
- if(j.locked||!current||!shopState.items.includes(current))return
+ if(!state.active||!current||!shopState.items.includes(current))return
  const next=deliver(state,trial,current)
- Object.assign(state,next);current=null;save();tone(780)
+ Object.assign(state,next);measure();if(current.type===0)state.firstSwordDeliveryMs??=state.playMs;current=null;save();tone(780)
  const d=next.archive[0]
  reset();show(d)
- panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${j.reply}${edgeReply(d.results?.grind)}”</p><div class="by">— ${j.client}</div>
- <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points</p>
+ panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${d.verdict}${edgeReply(d.results?.grind)}”</p><div class="by">— ${j.client}</div>
+ <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
  connect();if($('upgrade'))$('upgrade').onclick=edit
@@ -234,7 +249,7 @@ import {atelier} from './atelier'
 import {portrait} from './sword'
 import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
-const shopState=state.shop??=fresh()
+const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){
  studio.close()
@@ -245,6 +260,11 @@ function inspect(piece){
  current=piece;state.finish=piece.f||0;view();reset();work()
 }
 migrate(shopState)
+if((state.version??0)<14){
+ if(state.count>=8&&state.skill>=15&&(shopState.shift?.rep??0)>=20)state.legacyCourt=true
+ // Older builds attached the current letter automatically, without acceptance.
+ for(const piece of [...shopState.pending,...shopState.items])if(piece.commission?.orderId?.startsWith('letter-'))delete piece.commission
+}
 const studio=atelier(state,save,d=>{
  previewFamily=d.type
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type)

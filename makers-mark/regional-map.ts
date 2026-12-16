@@ -44,7 +44,8 @@ function deliveries(state, region: string) {
     commissions
       .map(
         (p) => `<p>${escape(p.client || p.patronId)} ·
-    ${escape(p.title || p.orderId)} delivered here</p>`,
+    ${escape(p.title || p.orderId)} delivered here${p.standing != null ?
+      ' · +' + p.standing + ' standing · +' + p.trustGain + ' personal trust' : ''}</p>`,
       )
       .join('')
   )
@@ -122,7 +123,7 @@ export function openMap(state, save: () => void, refresh: () => void) {
       <h3>${d.name} · ${d.kind} · ${reputation(state, d.id)} standing</h3>
       ${
         available
-          ? `<p><b>${d.contact}</b> seeks a ${types[d.type].toLowerCase()} with ${d.taste}
+          ? `<p><b>${d.contact}</b> · Trust ${state.trust?.[d.patron]??0} · Seeks a ${types[d.type].toLowerCase()} with ${d.taste}
         (${d.stage} 70+ when recorded). ${addressed.some((g) => g.recognition) ? 'Recognises your mark.' : ''}</p>
         <p>${date(now)} · ${state.silver} silver in hand · Courier ${d.fee} silver · Due ${date(now + d.minutes)}</p>
         ${

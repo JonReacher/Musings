@@ -6,7 +6,7 @@ const { chromium } = require('playwright'),
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const p = await b.newPage({ viewport: { width: 1280, height: 800 } })
+    const p = await b.newPage({ deviceScaleFactor:0.35, viewport: { width: 1280, height: 800 } })
     const errors = []
     p.on('pageerror', (e) => {
       errors.push(e)
@@ -22,7 +22,7 @@ const { chromium } = require('playwright'),
       await click('[data-pattern="1"]')
       assert.equal(await p.locator('#makeA').isDisabled(), i !== 3)
     }
-    assert.match(await p.innerText('#catalog'), /Difficulty 100/)
+    assert.match(await p.innerText('#catalog'), /Difficulty 12/)
     await shot('planned')
     await click('#makeA')
     await shot('active')
@@ -34,17 +34,17 @@ const { chromium } = require('playwright'),
     await p.setViewportSize({ width: 390, height: 844 })
     await click('[data-family="3"]')
     for (let i = 0; i < 4; i++) await click('[data-pattern="5"]')
-    await click('[data-count="2"]')
-    assert.match(await p.innerText('#makeA'), /24s/)
+    assert.equal(await p.locator("[data-count]").count(),0)
+    assert.match(await p.innerText('#makeA'), /450 min/)
     await shot('phoneplan')
     await click('#makeA');await require('./quench.cjs')(p)
     await p.waitForSelector('#working', { state: 'detached', timeout: 60000 })
     const shop = await p.evaluate(
       () => JSON.parse(localStorage.getItem('makers-career-v2')).shop,
     )
-    assert.equal(shop.serial, 3)
-    assert.equal(shop.stock[8], 20)
-    assert.equal(shop.stamina, 40)
+    assert.equal(shop.serial, 2)
+    assert.equal(shop.stock[8], 22)
+    assert.equal(shop.stamina, 20)
     assert.deepEqual(errors, [])
     console.log('Reveal passed')
   } finally {

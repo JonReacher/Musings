@@ -6,7 +6,7 @@ const { chromium } = require('playwright'),
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const p = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+    const p = await browser.newPage({ deviceScaleFactor:0.35, viewport: { width: 1280, height: 720 } })
     const failures = []
     p.on('pageerror', (e) => failures.push(e))
     await p.goto('http://localhost:3000')
@@ -36,6 +36,11 @@ const { chromium } = require('playwright'),
     assert.equal(queued.shop.stock[0], 2)
     assert.equal(queued.shop.shift.queue.length, 3)
     await p.reload()
+    assert.equal((await read()).shop.stock[1],0)
+    await click('visit4')
+    await click('sleep')
+    await p.waitForSelector('#working',{state:'detached'})
+    await p.locator('.deskNav').getByText('Overview').evaluate(b=>b.click())
     await require('./career-fixture.cjs').openForge(p)
     await p.waitForFunction(
       () =>

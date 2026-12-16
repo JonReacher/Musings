@@ -2,13 +2,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
 ;(async()=>{
  const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--enable-unsafe-swiftshader','--no-sandbox']})
  try{
- const p=await b.newPage({viewport:{width:1440,height:900}})
+ const p=await b.newPage({deviceScaleFactor:0.35,viewport:{width:1440,height:900}})
  const errors=[];p.on('pageerror',e=>{console.log(e);errors.push(e)})
  p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
  const shot=name=>p.screenshot({path:'/tmp/'+name+'.png'})
  const click=async sel=>{await p.locator(sel).click();await p.waitForSelector('#working',{state:'detached'})}
  await p.goto('http://localhost:3000')
- const fixtures=require('./career-fixture.cjs');await fixtures.seed(p);await fixtures.openForge(p);await shot('forgeA')
+ const fixtures=require('./career-fixture.cjs');const plan=fixtures.career();plan.shop.stamina=200;await fixtures.seed(p,plan);await fixtures.openForge(p);await shot('forgeA')
  for(let i=0;i<5;i++){
  console.log(i)
  await click('[data-family="'+i+'"]')
