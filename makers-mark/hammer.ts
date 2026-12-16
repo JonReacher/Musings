@@ -7,7 +7,7 @@ export type Trace = { strikes: Strike[]; replace?: number }
 export const recoveryMs = 200
 
 export function pattern({ difficulty }: Readonly<Challenge>, type: number) {
-  // The opening sword already has difficulty 100. Measure added complexity
+  // Measure added complexity
   // relative to each family's first design.
   const extra = difficulty - need(type, 1)
   const tier = extra >= 45 ? 2 : extra >= 15 ? 1 : 0

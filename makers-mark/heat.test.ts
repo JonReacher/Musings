@@ -16,8 +16,8 @@ for(let ms=100;ms<durationMs;ms+=100){
   assert(progress(ms+100)-progress(ms)>progress(ms)-progress(ms-100))
 }
 
-for(const [skill,low,high,margin] of [[100,52,68,25],[125,54,66,23],[150,56,64,21]]){
-  const cap=nominal(skill,100)
+for(const [skill,low,high,margin] of [[12,52,68,25],[37,54,66,23],[62,56,64,21]]){
+  const cap=nominal(skill,12)
   for(const sign of [-1,1]){
     const edge=sign<0?low:high
     for(const [delta,label,penalty,factor] of [

@@ -155,15 +155,15 @@ export function goal(s) {
   const next = [
     [5, 'Choose your mark'],
     [10, 'First dagger'],
+    [12, 'First sword'],
     [30, 'Visiting customers and axes'],
     [40, 'Fine steel'],
     [50, 'First mace'],
     [70, 'First polearm'],
     [75, 'More discoveries'],
-    [100, 'First sword'],
     [125, 'Lower refining costs'],
-    [160, 'Tier V swords'],
-    [210, 'Masterwork Tier V swords'],
+    [72, 'Tier V swords'],
+    [122, 'Masterwork Tier V swords'],
   ].find(([n]) => l < n)
   if (l >= 25 + s.end * 25) return 'Raise Endurance in Perks to keep learning'
   return next

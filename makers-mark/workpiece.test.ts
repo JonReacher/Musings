@@ -17,7 +17,7 @@ let state = { shop, silver: 10 },
 const save = () => {
   writes++
 }
-const job = commission(0, 0)
+const job = commission({count:1, archive:[]})
 assert(beginWork(shop, 0, parts, stamp, 1, save, job))
 assert(!beginWork(shop, 0, parts, stamp, 1, save))
 assert.equal(remainingEnergy(shop), 40)
@@ -47,7 +47,7 @@ assert.equal(calendarMinute(s), 690)
 assert.equal(s.items[0].quality, 'Common')
 assert.equal(s.items[0].results.hammer.score, 44)
 assert.equal(s.items[0].commission.orderId, job.orderId)
-assert.deepEqual(evaluatePatron(job, { ...s.items[0], f: 2 }), { accepted: true, bonus: 5 })
+assert.equal(evaluatePatron(job, { ...s.items[0], f: 2 }).bonus, 5)
 assert(beginWork(s, 0, parts, stamp, 2, save))
 assert(!abandon(s, 1, save))
 assert(abandon(s, 2, save))

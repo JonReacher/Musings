@@ -1,6 +1,6 @@
 export const ranks = ['Rough', 'Common', 'Fine', 'Masterwork']
 export const priceFactor = [0.65, 1, 1.4, 2]
-const base = [100, 30, 70, 10, 50]
+const base = [12, 30, 70, 10, 50]
 export const need = (t, k) => base[t] + (k - 1) * 15
 export const time = (t, k) => [10, 7, 9, 6, 8][t] * (1 + (k - 1) / 4)
 export const value = (t, k, q) =>

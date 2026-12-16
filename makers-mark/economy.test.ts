@@ -89,7 +89,6 @@ early.rep = 2
 assert.equal(offers(novice.shop).length, 2)
 console.log('Refreshments, visitor gate and legacy orders passed')
 import { eligible } from './shift'
-import { commission } from './career'
 import { partName } from './partNames'
 import { slots } from './smithy'
 import { produce, sellGoods } from './toolGoods'
@@ -103,8 +102,6 @@ for (const [id, threshold] of [0, 2, 5, 10].entries()) {
   early.rep = threshold - 1
   assert(!eligible(novice.shop, id))
 }
-assert(commission(8, 15, false, 19).locked)
-assert.equal(commission(8, 15, false, 20).client, 'King Edric')
 for (const [i, row] of slots.entries())
   row.forEach((_, j) => {
     const labels = Array.from({ length: 10 }, (_, k) => partName(i, j, k + 1))

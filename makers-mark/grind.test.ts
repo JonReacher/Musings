@@ -5,7 +5,7 @@ import { beginWork, resolveStage } from './workpiece'
 import { init } from './shift'
 import { fresh } from './smithy'
 import { calendarMinute } from './transactions'
-import { commission, deliver } from './career'
+import { commission, deliver, acceptCommission } from './career'
 import { quench } from './heat'
 import { hammer } from './hammer'
 
@@ -15,9 +15,10 @@ function prepare(count = 1, weak = false) {
   Object.assign(shop, { xp: 2200, end: 8, practice: 1, items: [] })
   shop.stock.fill(8)
   init(shop)
-  const state = { shop, silver: 0, signature, count: 0, archive: [], skill: 0, royal: false, finish: 2 }
+  const state = { shop, silver: 0, signature, count: 1, archive: [], skill: 0, royal: false, finish: 2 }
+  acceptCommission(state)
   const save = () => {}
-  assert(beginWork(shop, 0, [1,1,1,1], signature, count, save, commission(0, 0)))
+  assert(beginWork(shop, 0, [1,1,1,1], signature, count, save, commission(state)))
   const strikes = (weak ? [0,0,0,1,1,2] : [0,0,1,1,2,2]).map(zone => ({ zone, elapsed: 600 }))
   assert(resolveStage(state, 1, 'hammer', hammer, { strikes }, save))
   assert(resolveStage(state, 1, 'quench', quench, 60, save))

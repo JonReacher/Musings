@@ -9,13 +9,13 @@ const text = [
     5,
     'V   Choose each part',
     'Dagger 10 · Axe 30 · Mace 50',
-    'Polearm 70 · Sword 100 · Each tier adds 15.',
+    'Polearm 70 · Sword 12 · Each tier adds 15.',
   ],
   [
     6,
     'VI   Watch the line',
     'Above, a finer piece. Below, a lesser one.',
-    'Each batch taketh the full measure of time.',
+    'Each piece taketh the full measure of time.',
   ],
   [
     7,

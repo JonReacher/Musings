@@ -81,7 +81,7 @@ for(const t of [0,1,2,3,4]){
  for(let q=1;q<=3;q++)assert(value(t,k,q)>value(t,k,q-1))
  }}
 assert.deepEqual([time(0,1),time(0,5),time(3,1),time(3,5)],[10,20,6,12])
-assert.deepEqual([need(0,1),need(3,1)],[100,10])
+assert.deepEqual([need(0,1),need(3,1)],[12,10])
 const counts=[0,0,0,0]
 for(let i=0;i<10000;i++)counts[roll(100,100,i/10000).q]++
 assert.deepEqual(counts,[1000,8000,1000,0])
