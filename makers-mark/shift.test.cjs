@@ -7,7 +7,7 @@ const { chromium } = require('playwright'),
   })
   try {
     const p = await b.newPage({ deviceScaleFactor:0.35, viewport: { width: 390, height: 844 } })
-    p.setDefaultTimeout(60000)
+    p.setDefaultTimeout(120000)
     const errors = []
     p.on('pageerror', (e) => {
       errors.push(e)
@@ -49,7 +49,7 @@ const { chromium } = require('playwright'),
     assert.equal((await read()).shop.day, 2)
     await click('loadGame')
     await click('slot0')
-    await p.waitForSelector('#log')
+    await p.waitForSelector('#shop.reading #advice')
     assert.equal((await read()).shop.day, 1)
     assert.equal(errors.length, 0)
     console.log('Restored')

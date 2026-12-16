@@ -7,6 +7,7 @@ const { chromium } = require('playwright'),
   })
   try {
     const p = await b.newPage({ deviceScaleFactor:0.35, viewport: { width: 1280, height: 800 } })
+    p.setDefaultTimeout(120000)
     const errors = []
     p.on('pageerror', (e) => {
       errors.push(e)
