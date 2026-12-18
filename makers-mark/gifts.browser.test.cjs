@@ -57,9 +57,16 @@ const { outputFiles } = buildSync({
         <script>${outputFiles.find((f) => f.path.endsWith('.js')).text}</script>`,
       }),
     )
+    await page.route('http://journal.test/textures/kingdoms/*', (route) => {
+      const file = require('node:path').basename(route.request().url())
+      return route.fulfill({
+        path: require('node:path').join(__dirname, 'textures/kingdoms', file),
+      })
+    })
     await page.goto('http://journal.test/')
     const open = async () => {
       await page.click('#journal')
+      await page.click('#openGifts')
       await page.focus('[data-region=woolford]')
       await page.keyboard.press('Enter')
     }
@@ -71,6 +78,7 @@ const { outputFiles } = buildSync({
     await open()
     assert.match(await page.innerText('.county'), /En route/)
     await page.keyboard.press('Escape')
+    await page.click('#leaveMap')
     await page.click('#rest')
     await page.reload()
     await open()

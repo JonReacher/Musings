@@ -10,7 +10,13 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the current career section of the design guide for the rules. The save stays under makers-career-v2 on the current origin.
 
-Run all nine simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check gifts across sleep and reload. The browser test uses a fresh profile.
+Run all nine simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+
+### The Twelve Kingdoms
+
+Open **Regional map & gifts** from the workshop journal. Select a settlement to send the wagon along the shortest route, or open the satchel to choose from all twelve. Drag to pan and pinch or scroll to zoom. The book shows your journeys. Use **Gifts** or a town’s envelope for the original courier contacts. **Esc** closes the active panel, then returns to the workshop journal.
+
+The map files live in `atlas/`. The build bundles the interface with the game and copies its illustrations, fonts and licenses from `textures/kingdoms/`. The map loads those assets when opened.
 
 ### Straw knight browser test
 

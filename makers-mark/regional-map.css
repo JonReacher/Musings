@@ -1,83 +1,115 @@
+/* Cover the workshop, including the header, on both desktop and mobile. */
 dialog.county {
-  width: min(970px, 96vw);
-  padding: clamp(16px, 3vw, 30px);
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  border: none;
+  outline: none;
+  background: #173e3b;
+}
+body:has(.county[open]) {
+  overflow: hidden;
+}
+dialog.couriers {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  width: min(490px, 100%);
+  max-width: 100%;
+  height: 100%;
+  max-height: none;
+  padding: 0 clamp(16px, 3vw, 26px) max(24px, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
   font:
-    18px/1.35 'EB Garamond',
+    18px/1.32 'EB Garamond',
     Georgia,
     serif;
-  overflow-wrap: anywhere;
+  background: linear-gradient(135deg, #263733, #101815 80%);
+  border: 1px solid #d2ac66;
 }
-.county .countyHead {
+.couriers::backdrop {
+  background: #101a1670;
+  backdrop-filter: none;
+}
+.couriers .countyHead {
+  position: sticky;
+  top: 0;
+  padding: 18px 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1em;
+  gap: 8px;
+  background: #20312d;
+  border-bottom: 1px solid var(--line);
 }
-.county h2,
-.county h3,
-.county p {
-  margin: 0.6em 0;
+.couriers h2 {
+  margin: 0;
+  font:
+    400 clamp(25px, 6vw, 35px) Pirata,
+    Georgia,
+    serif;
+  color: #ffdf9c;
 }
-.county h3,
-.county [role='status'] {
+.couriers h3,
+.couriers [role='status'] {
+  margin: 0.85em 0 0.45em;
   color: var(--gold);
 }
-.county .countyGrid {
+.couriers [role='group'] {
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 5px;
+  margin: 12px 0;
 }
-.county [role='group'] {
-  display: grid;
-  gap: 4px;
-}
-.county .plate {
-  align-self: center;
-  background: radial-gradient(ellipse, #f8eac0, #ebd299 70%, #b89055);
-  box-shadow: inset 0 0 18px #6f471e99;
-}
-.county svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-.county [data-stop] {
-  cursor: pointer;
-}
-.county button,
-.county select {
+.couriers button,
+.couriers select {
   max-width: 100%;
   min-height: 44px;
-  padding: 6px 10px;
-  border: 1px solid #a68b5b;
+  padding: 7px 10px;
+  border: 1px solid #ac8b56;
   color: #faeacb;
-  background: #18201e;
+  background: #15221f;
   font:
     16px Georgia,
     serif;
+  letter-spacing: 0;
   text-align: left;
 }
-.county button[aria-pressed='true'],
-.county [data-send] {
-  background: #793426;
+.couriers [data-region] {
+  display: block;
+  width: 100%;
 }
-.county button:disabled {
+.couriers [data-region] span {
+  display: block;
+  font:
+    italic 16px 'EB Garamond',
+    Georgia,
+    serif;
+  color: #f3d699;
+}
+.couriers [data-back] {
+  flex-shrink: 0;
+}
+.couriers select {
+  width: 100%;
+  margin-top: 6px;
+}
+.couriers button[aria-pressed='true'],
+.couriers [data-send] {
+  background: #763024;
+}
+.couriers button:disabled {
   opacity: 0.6;
   cursor: default;
 }
-.county :focus-visible {
+.couriers :focus-visible {
   outline: 3px solid #ffd478;
   outline-offset: 1px;
-}
-@media (max-width: 760px) {
-  .county .countyGrid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .county [role='group'] {
-    grid-template-columns: 1fr 1fr;
-  }
-  .county h2 {
-    font-size: 21px;
-  }
 }

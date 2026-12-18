@@ -1,0 +1,186 @@
+<svg aria-hidden="true" class="defs" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="book" viewBox="0 0 24 24">
+      <path
+        d="M12 6.4C9 4.5 5.8 4.3 2 5v14c3.7-.9 7-.7 10 1 3-1.7 6.3-1.9 10-1V5c-3.8-.7-7-.5-10 1.4V20M5 9q2-.5 4 .5M5 12q2-.5 4 .5M15 9.5q2-.95 4-.5M15 12.5q2-.95 4-.5"
+      />
+    </symbol>
+    <symbol id="muted" viewBox="0 0 24 24">
+      <path d="M11.5 4 6 9H2v6h4l5.5 5zM16.5 9.5l5 5m0-5-5 5" />
+    </symbol>
+    <symbol id="sound" viewBox="0 0 24 24">
+      <path d="M11.5 4 6 9H2v6h4l5.5 5zM15.5 8q4 4 0 8M18.5 5q7 7 0 14" />
+    </symbol>
+    <symbol id="mail" viewBox="0 0 24 24">
+      <rect x="2" y="5" width="20" height="14" rx="2" />
+      <path d="m3 6 9 7 9-7M3 18l6-6m12 6-6-6" />
+    </symbol>
+    <symbol id="add" viewBox="0 0 24 24"><path d="M4.5 12h15M12 4.5v15" /></symbol>
+    <symbol id="subtract" viewBox="0 0 24 24"><path d="M4.5 12h15" /></symbol>
+    <symbol id="focus" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="7.3" />
+      <path d="M12 1v4M12 19v4M1 12h4M19 12h4" />
+      <circle cx="12" cy="12" r="2.3" fill="currentColor" stroke="none" />
+    </symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19" /></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z" fill="currentColor" /></symbol>
+    <symbol id="skip" viewBox="0 0 24 24">
+      <path d="m4 5 11 7-11 7z" fill="currentColor" />
+      <path d="M19 5v14" stroke-width="2.8" />
+    </symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m8.5 5 7 7-7 7" /></symbol>
+    <symbol id="pin" viewBox="0 0 24 24">
+      <path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="3" />
+    </symbol>
+    <symbol id="corner" viewBox="0 0 66 66">
+      <path
+        d="M1 64V1H64M5 57V5H57M8 33Q8 8 33 8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.2"
+      />
+      <path
+        d="M8 8L20 13 13 20ZM10 28Q13 18 22 18 18 22 22 25 14 22 10 28M28 10Q18 13 18 22 22 18 25 22 22 14 28 10M5 37l3 5-3 6-3-6ZM37 5l5 3 6-3-6-3Z"
+        fill="currentColor"
+      />
+    </symbol>
+  </defs>
+</svg>
+<div id="game" aria-label="Makers Mark, interactive travel map">
+  <div
+    id="viewport"
+    tabindex="0"
+    autofocus
+    aria-label="Map of the Twelve Kingdoms. Select a town to travel. Drag or use the arrow keys to pan, and plus or minus to zoom."
+  >
+    <div id="world">
+      <img
+        src="textures/kingdoms/england.webp"
+        class="terrain"
+        width="1586"
+        height="992"
+        alt=""
+        draggable="false"
+        fetchpriority="high"
+      />
+      <svg class="domains" viewBox="0 0 1586 992" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <clipPath id="shore">
+            <path
+              d="M420 0L450 18 440 35 472 24 484 53 451 90 449 117 478 108 505 132 477 141 450 112 372 131 349 116 320 144 261 205 207 234 191 265 255 234 272 244 301 233 277 262 305 301 277 338 214 352 175 381 126 369 64 412 26 416 39 434 84 425 62 443 102 435 131 454 95 464 83 500 98 500 30 550 95 529 139 501 160 513 194 492 202 468 242 498 198 511 230 539 188 587 242 567 250 590 296 586 324 600 327 618 375 628 414 594 447 595 462 547 508 513 482 542 461 585 419 610 386 668 347 690 272 665 234 670 211 717 183 711 173 745 116 747 100 788 55 811 49 857 0 913V992H79L115 958 174 942 219 918 243 951 277 935 303 870 380 837 471 862 497 900 540 848 600 866 634 845 689 853 723 831 754 834 775 812 811 815 857 854 879 886 910 843 999 819 1028 831 1092 845 1155 856 1171 820 1230 822 1254 789 1302 754 1366 742 1387 659 1358 642 1255 665 1189 655 1142 667 1172 631 1216 639 1186 615 1122 613 1108 639 1059 631 1114 624 1156 599 1252 618 1222 571 1269 565 1290 580 1336 554 1364 504 1393 474 1422 413 1423 371 1399 336 1362 298 1338 291 1297 259 1250 247 1198 242 1168 260 1151 300 1126 315 1094 305 1072 259 1102 242 1118 212 1105 168 1061 147 1110 163 1092 119 1065 78 1046 26 1070 13 1062 0Z M710 893L747 862 779 848 828 883 773 925 759 901Z M255 138L288 93 304 73 340 85 332 115 294 140Z"
+            />
+          </clipPath>
+        </defs>
+        <g id="realms" clip-path="url(#shore)"></g>
+      </svg>
+      <span class="beast leviathan" aria-hidden="true"></span>
+      <span class="beast serpent" aria-hidden="true"></span>
+      <svg class="geography" viewBox="0 0 1586 992" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <path id="northSea" d="M1128 213 Q1248 122 1395 152" />
+          <path id="channel" d="M800 964 Q1010 956 1210 893" />
+        </defs>
+        <g class="seas">
+          <text><textPath href="#northSea" startOffset="50%">North Sea</textPath></text>
+          <text><textPath href="#channel" startOffset="50%">English Channel</textPath></text>
+        </g>
+        <g id="roads"></g>
+        <g id="highlight"></g>
+      </svg>
+      <div id="towns"></div>
+      <div id="traveler" role="img" aria-label="Your horse and wagon in Acworth">
+        <div class="wagon"></div>
+      </div>
+    </div>
+  </div>
+  <div class="vignette"></div>
+  <div class="page-border" aria-hidden="true"></div>
+  <header class="mast">
+    <div class="treasure shield"></div>
+    <div class="wordmark">
+      <h1>Makers Mark</h1>
+      <div class="subtitle"><i></i>The Twelve Kingdoms<i></i></div>
+    </div>
+  </header>
+  <div class="utilities" aria-label="Game controls">
+    <button class="medal" id="openGifts" aria-label="Gifts and correspondence">
+      <svg><use href="#mail" /></svg><span>Gifts</span>
+    </button>
+    <button class="medal" id="journalOpen" aria-label="Travel journal">
+      <svg><use href="#book" /></svg>
+    </button>
+    <button class="medal" id="audio" aria-label="Play map music" aria-pressed="false">
+      <svg><use href="#muted" /></svg>
+    </button>
+    <button class="medal" id="leaveMap" data-close aria-label="Back to workshop journal">
+      <svg><use href="#close" /></svg>
+    </button>
+  </div>
+  <div class="compass-wrap" aria-hidden="true">
+    <div class="treasure compass"></div>
+    <span>N</span><span>E</span><span>S</span><span>W</span>
+  </div>
+  <div class="map-tools" aria-label="Map controls">
+    <button class="medal" id="out" aria-label="Zoom out">
+      <svg><use href="#subtract" /></svg>
+    </button>
+    <button class="medal" id="center" aria-label="Find traveler">
+      <svg><use href="#focus" /></svg>
+    </button>
+    <button class="medal" id="in" aria-label="Zoom in">
+      <svg><use href="#add" /></svg>
+    </button>
+  </div>
+  <section class="location-panel framed" aria-label="Your journey">
+    <button id="atRest" aria-label="Choose a destination">
+      <span class="treasure satchel"></span>
+      <span class="location-text">
+        <span class="eyebrow" id="restLabel">Current location</span>
+        <span class="city" id="current">Acworth</span>
+        <span class="flourish"></span>
+        <span class="instruction" id="instruction">Select a town to travel</span>
+      </span>
+      <svg class="chevron"><use href="#next" /></svg>
+    </button>
+    <div id="onRoad" hidden>
+      <div class="road-details">
+        <div class="eyebrow" id="via"></div>
+        <div class="city" id="target"></div>
+        <div
+          id="progress"
+          role="progressbar"
+          aria-label="Travel progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <i></i>
+        </div>
+        <div class="instruction" id="miles"></div>
+      </div>
+      <div class="journey-tools">
+        <button class="medal" id="pauseJourney" aria-label="Pause">
+          <svg><use href="#pause" /></svg>
+        </button>
+        <button class="medal" id="skipJourney" aria-label="Skip to arrival">
+          <svg><use href="#skip" /></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+  <span id="announce" class="visually-hidden" role="status" aria-live="polite"></span>
+</div>
+<dialog id="journal" aria-labelledby="journalHeading" class="framed">
+  <button class="medal" id="journalClose" aria-label="Close journal">
+    <svg><use href="#close" /></svg>
+  </button>
+  <h2 id="journalHeading">Travel Journal</h2>
+  <div class="flourish"></div>
+  <nav aria-label="Travel journal pages">
+    <button id="townIndex" aria-pressed="true">Kingdoms</button>
+    <button id="logIndex" aria-pressed="false">Journeys</button>
+  </nav>
+  <div id="journalPage"></div>
+  <div id="summary"></div>
+</dialog>

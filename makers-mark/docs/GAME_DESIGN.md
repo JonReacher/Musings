@@ -172,7 +172,11 @@ Each higher tier adds 15 minutes per stage. Two plain blades leave 360 working m
 
 ### County and court
 
-Regional map & gifts in the journal lists all five destinations. Choose uncommitted finished stock, compare the sale value with the courier fee and confirm. The item travels with its saved record. Replies arrive on the shop calendar. A first welcome gift adds two standing, later ones add one. Wait one day after arrival between gifts to the same recipient. Nell can introduce Lady Enid and Roan can introduce the Royal Steward. Gifts confer no personal trust, guild points or mastery.
+Regional map & gifts opens the full-screen Twelve Kingdoms map. The wagon starts at Acworth. Nineteen roads connect twelve settlements, including the rebel territory of Bastards Haven. The wagon follows the shortest route by miles and the travel journal records each stop. Closing the map preserves an unfinished journey. Map travel leaves the workshop clock, silver and stamina unchanged.
+
+Five courier addresses appear as envelopes. River Gate is in Acworth, Woolford in Wulfhamstead, Bellminster in Thornburh, Ashwick in Ashwold Keep and Highcourt in Eorlstan. The existing region and patron IDs continue to own standing and correspondence.
+
+Select an envelope or open Gifts. Choose uncommitted finished stock, compare the sale value with the courier fee and confirm. The item travels with its saved record. Replies arrive on the shop calendar. A first welcome gift adds two standing, later ones add one. Wait one day after arrival between gifts to the same recipient. Nell can introduce Lady Enid and Roan can introduce the Royal Steward. Gifts confer no personal trust, guild points or mastery.
 
 After Iven’s second brief, repeat his commissions or take up regional work through a recommendation or local standing. On-time deliveries add one trust, or two for a strong result. The first royal invitation needs a regional recommendation with at least four trust and six local standing, 15 guild points and three distinct on-time Masterwork briefs with all stage scores at least 90. A new Masterwork also requires Smithing 50 above the design requirement and suitable stage grades. The king requires a tier II or higher Masterwork. Earned royal access persists. Further orders remain available after the sale.
 

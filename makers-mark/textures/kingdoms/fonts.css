@@ -1,0 +1,16 @@
+@font-face {
+  font-family: Fell;
+  src: url(fell.woff2) format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Fell;
+  font-style: italic;
+  src: url(fell-italic.woff2) format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Pirata;
+  src: url(pirata.woff2) format('woff2');
+  font-display: swap;
+}
