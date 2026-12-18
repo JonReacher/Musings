@@ -1,5 +1,5 @@
 import './regional-map.css'
-import { countyMap } from './county-map'
+import { mountAtlas } from './atlas/map'
 import {
   destinations,
   fit,
@@ -44,8 +44,11 @@ function deliveries(state, region: string) {
     commissions
       .map(
         (p) => `<p>${escape(p.client || p.patronId)} ·
-    ${escape(p.title || p.orderId)} delivered here${p.standing != null ?
-      ' · +' + p.standing + ' standing · +' + p.trustGain + ' personal trust' : ''}</p>`,
+    ${escape(p.title || p.orderId)} delivered here${
+      p.standing != null
+        ? ' · +' + p.standing + ' standing · +' + p.trustGain + ' personal trust'
+        : ''
+    }</p>`,
       )
       .join('')
   )
@@ -60,12 +63,38 @@ export function openMap(state, save: () => void, refresh: () => void) {
   const dialog = document.createElement('dialog')
   dialog.className = 'county'
   dialog.setAttribute('aria-label', 'Regional map and gifts')
+  // The top layer suspends first-person controls and isolates the whole viewport.
+  const host = document.createElement('div')
+  const post = document.createElement('dialog')
+  post.className = 'couriers'
+  post.setAttribute('aria-label', 'Gifts and correspondence')
+  const fonts = document.createElement('link')
+  fonts.rel = 'stylesheet'
+  fonts.href = 'textures/kingdoms/fonts.css'
+  dialog.append(fonts, host, post)
   document.body.append(dialog)
+  if (settleGifts(state)) save()
+  dialog.showModal()
   let selected = destinations[0],
     itemId = 0
+  const unmount = mountAtlas(host, {
+    state,
+    save,
+    close: () => dialog.close(),
+    post,
+    openPost(stop) {
+      selected = stop
+      itemId = 0
+      render()
+      post.showModal()
+      post.scrollTop = 0
+    },
+  })
   dialog.onclose = () => {
+    unmount()
     dialog.remove()
     refresh()
+    document.getElementById('regionalMap')?.focus({ preventScroll: true })
   }
   function render(message = '') {
     if (settleGifts(state)) save()
@@ -109,21 +138,20 @@ export function openMap(state, save: () => void, refresh: () => void) {
       )
       .join('')
     const verdict = item && fit(item, d)
-    dialog.innerHTML = `<div class="countyHead"><h2>Regional map</h2><button data-close>Back to journal</button></div>
-      <div class="countyGrid"><div class="plate">${countyMap(d.id)}</div>
+    post.innerHTML = `<div class="countyHead"><h2>Gifts &amp; letters</h2><button data-back>Back to map</button></div>
       <div role="group" aria-label="Destinations">${destinations
-        .map((stop, i) => {
-          const post = mail.filter((g) => g.regionId === stop.id)
-          const pending = post.filter((g) => g.status !== 'answered').length
-          return `<button data-region="${stop.id}" aria-pressed="${stop === d}">${i + 1}. ${stop.name}
-          · ${reputation(state, stop.id)} standing${pending ? ' · ' + pending + ' en route' : post.length ? ' · ' + post.length + ' answered' : ''}</button>`
+        .map((stop) => {
+          const sentHere = mail.filter((g) => g.regionId === stop.id)
+          const pending = sentHere.filter((g) => g.status !== 'answered').length
+          return `<button data-region="${stop.id}" aria-pressed="${stop === d}"><b>${stop.name}</b> · ${stop.kingdom}
+          <span>${reputation(state, stop.id)} standing${pending ? ' · ' + pending + ' en route' : sentHere.length ? ' · ' + sentHere.length + ' answered' : ''}</span></button>`
         })
-        .join('')}</div></div>
+        .join('')}</div>
       <div role="status">${message}</div>
-      <h3>${d.name} · ${d.kind} · ${reputation(state, d.id)} standing</h3>
+      <h3>${d.name}, ${d.kingdom}</h3><p>${d.kind} · ${reputation(state, d.id)} standing</p>
       ${
         available
-          ? `<p><b>${d.contact}</b> · Trust ${state.trust?.[d.patron]??0} · Seeks a ${types[d.type].toLowerCase()} with ${d.taste}
+          ? `<p><b>${d.contact}</b> · Trust ${state.trust?.[d.patron] ?? 0} · Seeks a ${types[d.type].toLowerCase()} with ${d.taste}
         (${d.stage} 70+ when recorded). ${addressed.some((g) => g.recognition) ? 'Recognises your mark.' : ''}</p>
         <p>${date(now)} · ${state.silver} silver in hand · Courier ${d.fee} silver · Due ${date(now + d.minutes)}</p>
         ${
@@ -145,22 +173,22 @@ export function openMap(state, save: () => void, refresh: () => void) {
       }
       <h3>Correspondence & deliveries</h3>
       ${referrals + history + deliveries(state, d.id) || '<p>No letters or deliveries here yet.</p>'}`
-    dialog.querySelector<HTMLButtonElement>('[data-close]')!.onclick = () => dialog.close()
-    dialog.querySelectorAll<HTMLElement>('[data-region],[data-stop]').forEach((button) => {
+    post.querySelector<HTMLButtonElement>('[data-back]')!.onclick = () => post.close()
+    post.querySelectorAll<HTMLElement>('[data-region]').forEach((button) => {
       button.onclick = () => {
-        selected = place(button.dataset.region || button.dataset.stop!)!
+        selected = place(button.dataset.region!)!
         render()
-        dialog.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()
+        post.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()
       }
     })
-    const select = dialog.querySelector('select')
+    const select = post.querySelector('select')
     if (select)
       select.onchange = () => {
         itemId = Number(select.value)
         render()
-        dialog.querySelector('select')?.focus()
+        post.querySelector('select')?.focus()
       }
-    const send = dialog.querySelector<HTMLButtonElement>('[data-send]')
+    const send = post.querySelector<HTMLButtonElement>('[data-send]')
     if (send)
       send.onclick = () => {
         const sent = sendGift(state, item.id, d.id, save)
@@ -170,9 +198,7 @@ export function openMap(state, save: () => void, refresh: () => void) {
             ? 'Dispatched to ' + d.contact + ' · Due ' + date(sent.arrival)
             : 'Dispatch unavailable. Check stock and funds.',
         )
-        dialog.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()
+        post.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()
       }
   }
-  render()
-  dialog.showModal()
 }

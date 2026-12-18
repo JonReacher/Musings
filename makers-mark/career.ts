@@ -26,6 +26,7 @@ export type Career = {
   legacyCourt?: boolean
   regions?: Record<string, number>
   shipments?: Shipment[]
+  travel?: import('./atlas/roads').JourneyLog
   version?: number
   shop?: import('./smithy').Shop
   signature: Signature | null

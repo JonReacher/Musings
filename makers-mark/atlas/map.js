@@ -1,0 +1,655 @@
+import template from './atlas.html' with { type: 'text' }
+import styles from './atlas.css' with { type: 'text' }
+import { names, rebelSeat, towns, roads, routeBetween } from './roads'
+import { provinces, drawTerritories, parchment } from './illustration'
+import { mapMusic } from './music'
+import { destinations, letters } from '../gifts'
+
+// Keep the workshop's global controls and styles out of the illustrated sheet.
+export function mountAtlas(host, { state, save, close, post, openPost }) {
+  const root = host.attachShadow({ mode: 'open' })
+  root.innerHTML = '<style>' + styles + '</style>' + template
+  const $ = (id) => root.getElementById(id)
+  const lifetime = new AbortController()
+  const listen = (event, handler) =>
+    window.addEventListener(event, handler, { signal: lifetime.signal })
+  const NS = 'http://www.w3.org/2000/svg'
+  const W = 1586,
+    H = 992
+  const clamp = (v, a, b) => Math.min(b, Math.max(v, a))
+  const ease = (r) => r * r * (3 - 2 * r)
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const world = $('world'),
+    viewport = $('viewport'),
+    traveler = $('traveler'),
+    journal = $('journal')
+  const icon = (name) => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>'
+  const label = (button, name, symbol) => {
+    button.setAttribute('aria-label', name)
+    button.querySelector('use').setAttribute('href', '#' + symbol)
+  }
+  root.querySelectorAll('.page-border,.framed').forEach((p) => {
+    p.insertAdjacentHTML(
+      'beforeend',
+      '<svg class="ornament" aria-hidden="true"><use href="#corner"/></svg>'.repeat(4),
+    )
+  })
+
+  const music = mapMusic($('audio'), label)
+  drawTerritories($('realms'))
+  const nodes = {}
+  const trips = []
+  const visited = new Set(['Acworth'])
+  let current = 'Acworth',
+    journey = null,
+    hover = null
+  const routeTo = (name) => routeBetween(current, name)
+  function record(name, route) {
+    trips.push({ from: current, stops: route.legs.map((leg) => leg.to), miles: route.miles })
+    for (const leg of route.legs) visited.add(leg.to)
+    current = name
+  }
+  // Only trusted place names enter journal markup, even for hand-edited saves.
+  const history = state.travel?.destinations
+  const completed = Array.isArray(history) ? history.filter((name) => names.includes(name)) : []
+  for (const name of completed) record(name, routeTo(name))
+  $('current').textContent = current
+  $('restLabel').textContent = current === rebelSeat ? 'Rebel territory' : 'Current location'
+  traveler.setAttribute('aria-label', 'Your horse and wagon in ' + current)
+  function persist() {
+    state.travel = { destinations: completed }
+    if (journey)
+      state.travel.underway = {
+        target: journey.dest,
+        progress: journey.elapsed / journey.duration,
+        paused: journey.paused && !pausedByDialog,
+      }
+    save()
+  }
+  let stopHover = false,
+    ignoreClickUntil = 0
+  const position = (el, x, y) => {
+    el.style.left = (x / W) * 100 + '%'
+    el.style.top = (y / H) * 100 + '%'
+  }
+  const spriteStyle = (n) =>
+    '--pos:' + ((towns[n][4] % 4) / 3) * 100 + '% ' + Math.floor(towns[n][4] / 4) * 50 + '%'
+  const chooseBanner = (n, active) => {
+    const town = nodes[n]
+    town.classList.toggle('here', active)
+    town.querySelector('.ribbon').innerHTML = parchment(n, active) + '<b>' + n + '</b>'
+    town.setAttribute(
+      'aria-label',
+      active ? n + ', current location. Open travel journal' : 'Travel to ' + n,
+    )
+  }
+  for (const n of names) {
+    const [x, y, w, h] = towns[n]
+    const town = (nodes[n] = document.createElement('button'))
+    town.className = 'town'
+    town.style.cssText = '--tw:' + w + 'em;--th:' + h + 'em;' + spriteStyle(n)
+    position(town, x, y)
+    town.innerHTML =
+      '<span class="town-inner"><span class="sprite"></span><span class="ribbon"></span></span>'
+    if (n === rebelSeat) {
+      town.classList.add('rebel')
+      town.title = 'Bastards Haven · Rebel territory'
+      town.querySelector('.town-inner').insertAdjacentHTML(
+        'beforeend',
+        `<svg class="rebel-flag" viewBox="0 0 54 47" aria-hidden="true">
+   <path d="M4 45V4" stroke="#422714" stroke-width="3"/>
+   <circle cx="4" cy="4" r="3" fill="#f4cc70" stroke="#492913"/>
+   <path d="M5 6C20 0 31 16 52 7L41 18L50 25Q38 23 32 29C22 29 16 21 5 26Z" fill="#191617" stroke="#d9ae68" stroke-width="1.3"/>
+   <path d="M13 10L29 24M14 23L28 11" stroke="#fbe3a8" stroke-width="3"/>
+  </svg>`,
+      )
+    }
+    chooseBanner(n, n === current)
+    $('towns').append(town)
+    town.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse' && !pointers.size && !stopHover) peek(n)
+    })
+    town.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' && !pointers.size && !stopHover && hover !== n) peek(n)
+    })
+    town.addEventListener('pointerleave', () => {
+      if (hover === n) peek(null)
+    })
+    town.addEventListener('focus', () => {
+      if (town.matches(':focus-visible') && !journey) {
+        lookAt(n)
+        peek(n)
+      }
+    })
+    town.addEventListener('blur', () => {
+      if (hover === n) peek(null)
+    })
+    town.addEventListener('click', (e) => {
+      if (journey || performance.now() < ignoreClickUntil || e.detail > 1) return
+      if (n === current) openJournal(false)
+      else travel(n)
+    })
+  }
+  function drawRoad(group, d) {
+    let line
+    for (const cls of ['dirt', 'track']) {
+      line = document.createElementNS(NS, 'path')
+      line.setAttribute('d', d)
+      line.setAttribute('class', cls)
+      group.append(line)
+    }
+    return line
+  }
+
+  const strokes = roads.map(([a, b, , curve]) => {
+    const [x, y] = towns[a]
+    const d = 'M' + x + ' ' + y + curve
+    const line = drawRoad($('roads'), d)
+    return { a, b, d, line, length: line.getTotalLength() }
+  })
+  function highlight(route) {
+    $('highlight').replaceChildren()
+    for (const leg of route?.legs || []) drawRoad($('highlight'), strokes[leg.index].d)
+  }
+  function peek(n) {
+    if (journey) return
+    if (hover) nodes[hover].classList.remove('over')
+    hover = n === current ? null : n
+    if (hover) nodes[hover].classList.add('over')
+    const route = hover ? routeTo(hover) : null
+    highlight(route)
+    $('instruction').textContent = route
+      ? (hover === rebelSeat ? 'Rebel territory' : hover) + ' · ' + route.miles + ' miles'
+      : 'Select a town to travel'
+  }
+
+  // Camera. The frame adapts to the aspect ratio before applying user zoom.
+  // A single transform moves the land, town controls, and road network together.
+  let width,
+    height,
+    baseW,
+    baseH,
+    topInset = 0,
+    u,
+    zoom = 1,
+    tx = 0,
+    ty = 0,
+    camFrame,
+    token = { x: 0, y: 0 },
+    follow = true
+  const pointers = new Map()
+  let beforeDrag, pinching, moved
+  const wide = () => width >= height * 1.17
+  function camera(x, y, z) {
+    zoom = clamp(z, 1, 3.5)
+    tx = clamp(x, width - baseW * zoom, 0)
+    ty = clamp(y, height - (baseH + topInset) * zoom, 0)
+    world.style.transform =
+      'translate3d(' + tx + 'px,' + (ty + topInset * zoom) + 'px,0) scale(' + zoom + ')'
+    $('out').disabled = zoom <= 1.001
+    $('in').disabled = zoom >= 3.499
+  }
+  function fly(x, y, z, time = 300) {
+    cancelAnimationFrame(camFrame)
+    const start = performance.now(),
+      x0 = tx,
+      y0 = ty,
+      z0 = zoom
+    x = clamp(x, width - baseW * z, 0)
+    y = clamp(y, height - (baseH + topInset) * z, 0)
+    function step(now) {
+      const v = time && !reducedMotion.matches ? ease(clamp((now - start) / time, 0, 1)) : 1
+      camera(x0 + (x - x0) * v, y0 + (y - y0) * v, z0 + (z - z0) * v)
+      if (v < 1) camFrame = requestAnimationFrame(step)
+    }
+    step(start)
+  }
+  function toPoint(x, y, z = zoom, time = 300) {
+    fly(width / 2 - ((x * baseW) / W) * z, height / 2 - (topInset + (y * baseH) / H) * z, z, time)
+  }
+  function lookAt(n, z = zoom, time = 300) {
+    const [x, y] = towns[n]
+    toPoint(x + (n === 'Eorlstan' || n === 'Bastards Haven' ? 25 : 0), y - 50, z, time)
+  }
+  function resting(n) {
+    const [x, y, , h] = towns[n]
+    const dx = (u * W) / baseW,
+      dy = (u * H) / baseH
+    if (y < (h * 0.8 + 118) * dy || n === 'Eorlstan' || n === 'Bastards Haven') {
+      return { x: x + 123 * dx, y: y - 6 * dy }
+    }
+    if (n === 'Thornburh' || n === 'Wulfhamstead') return { x: x - 22 * dx, y: y - h * 0.8 * dy }
+    return { x, y: y - h * 0.9 * dy }
+  }
+  function tokenAt(x, y) {
+    token = { x, y }
+    position(traveler, x, y)
+  }
+  function placeAtRest() {
+    const p = resting(current)
+    tokenAt(p.x, p.y)
+  }
+  function measure(first = false) {
+    const oldFocus = width
+      ? [
+          ((width / 2 - tx) * W) / (baseW * zoom),
+          ((height / 2 - ty - topInset * zoom) * H) / (baseH * zoom),
+        ]
+      : null
+    width = viewport.clientWidth
+    height = viewport.clientHeight
+    const aspect = width / height
+    const phone = aspect < 0.7
+    const compact = aspect < 1.2
+    topInset = compact ? Math.min(61, Math.max(38, height * 0.063)) : 0
+    const fitWidth = phone
+      ? Math.min(height * 1.5, width * 2.98)
+      : Math.min(height * 1.26, width * 1.53)
+    baseW = Math.max(width, fitWidth, Math.min(860, width * 1.81))
+    baseH = Math.max(height, baseW / 2.01, 530) - topInset
+    world.style.setProperty('--topInset', topInset + 'px')
+    u = Math.min((baseH / H) * 1.09, (baseW / W) * 1.13, (baseH / H + baseW / W) / 2)
+    world.style.width = baseW + 'px'
+    world.style.height = baseH + 'px'
+    world.style.fontSize = u + 'px'
+    world.style.setProperty('--minLabel', Math.min(17, 31 * u) + 'px')
+    positionOffices()
+    if (!journey) placeAtRest()
+    else if (journey.paused) advance(journey.elapsed / journey.duration)
+    if (first && current !== 'Acworth') lookAt(current, 1, 0)
+    else if (first || !oldFocus || (zoom === 1 && current === 'Acworth' && !journey)) {
+      toPoint(wide() ? W / 2 : phone ? 873 : 852, 480, 1, 0)
+    } else toPoint(...oldFocus, zoom, 0)
+  }
+  function zoomAround(x, y, newZoom, ms = 220) {
+    peek(null)
+    const z = clamp(newZoom, 1, 3.5)
+    fly(x - ((x - tx) * z) / zoom, y - ((y - ty) * z) / zoom, z, ms)
+  }
+  function findTraveler() {
+    follow = true
+    if (journey) toPoint(token.x, token.y - 50)
+    else lookAt(current)
+  }
+  $('in').onclick = () => zoomAround(width / 2, height / 2, zoom * 1.33)
+  $('out').onclick = () => zoomAround(width / 2, height / 2, zoom / 1.33)
+  $('center').onclick = findTraveler
+  viewport.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || e.deltaY) {
+        e.preventDefault()
+        const delta = e.deltaY * (e.deltaMode ? 18 : 1)
+        zoomAround(e.clientX, e.clientY, zoom * Math.exp(-delta * 0.002), 0)
+        if (journey) follow = false
+      }
+    },
+    { passive: false },
+  )
+  viewport.addEventListener('dblclick', (e) => {
+    if (!e.target.closest('button')) zoomAround(e.clientX, e.clientY, zoom > 1.5 ? 1 : 2)
+  })
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+  function pinchData() {
+    const [a, b] = pointers.values()
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, distance(a, b)) }
+  }
+  viewport.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
+    cancelAnimationFrame(camFrame)
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointers.size === 1) {
+      moved = false
+      beforeDrag = { x: e.clientX, y: e.clientY, tx, ty }
+    } else if (pointers.size === 2) {
+      pinching = { ...pinchData(), tx, ty, zoom }
+      moved = true
+    }
+  })
+  listen('pointermove', (e) => {
+    if (e.pointerType === 'mouse') stopHover = false
+    if (!pointers.has(e.pointerId)) return
+    const p = { x: e.clientX, y: e.clientY }
+    pointers.set(e.pointerId, p)
+    if (!moved && distance(p, beforeDrag) < 5) return
+    moved = true
+    follow = false
+    peek(null)
+    viewport.classList.add('dragging')
+    if (pointers.size >= 2) {
+      const { d, x, y } = pinchData(),
+        s = pinching,
+        z = clamp((s.zoom * d) / s.d, 1, 3.5)
+      camera(x - ((s.x - s.tx) * z) / s.zoom, y - ((s.y - s.ty) * z) / s.zoom, z)
+    } else camera(beforeDrag.tx + p.x - beforeDrag.x, beforeDrag.ty + p.y - beforeDrag.y, zoom)
+  })
+  function release(e) {
+    if (!pointers.delete(e.pointerId)) return
+    if (pointers.size === 1) beforeDrag = { ...[...pointers.values()][0], tx, ty }
+    if (pointers.size === 0) viewport.classList.remove('dragging')
+    if (moved) ignoreClickUntil = performance.now() + 120
+  }
+  listen('pointerup', release)
+  listen('pointercancel', release)
+  listen('resize', () => measure())
+  root.addEventListener('keydown', (e) => {
+    if (journal.open || e.ctrlKey || e.altKey || e.metaKey) return
+    const shifts = {
+      ArrowLeft: [95, 0],
+      ArrowUp: [0, 95],
+      ArrowRight: [-95, 0],
+      ArrowDown: [0, -95],
+    }
+    if (e.key in shifts) {
+      e.preventDefault()
+      follow = false
+      const [x, y] = shifts[e.key]
+      fly(tx + x, ty + y, zoom, 110)
+    }
+    if (e.key === '+' || e.key === '=') $('in').click()
+    if (e.key === '-') $('out').click()
+    if (e.key === '0' || e.key === 'Home') {
+      e.preventDefault()
+      lookAt(current, 1)
+    }
+
+    if (e.key === ' ' && journey && !e.target.closest('button')) {
+      e.preventDefault()
+      togglePause()
+    }
+  })
+
+  // Scale each leg by game miles. getPointAtLength keeps the token on the exact
+  // same Bezier curve as the painted road, in either direction.
+  let arrivalTimer
+  function travel(dest, resume) {
+    if (journey || dest === current) return
+    const route = routeTo(dest)
+    clearTimeout(arrivalTimer)
+    peek(null)
+    highlight(route)
+    ;[...$('highlight').querySelectorAll('.track')].forEach((path, i) => {
+      if (route.legs[i].reverse) path.style.animationDirection = 'reverse'
+    })
+    $('highlight').classList.add('tracing')
+    const duration = reducedMotion.matches ? 950 : Math.min(14500, 2200 + route.miles * 36)
+    const progress = Number.isFinite(resume?.progress) ? clamp(resume.progress, 0, 1) : 0
+    journey = { ...route, dest, duration, elapsed: progress * duration, paused: false, last: 0 }
+    follow = true
+    stopHover = true
+    chooseBanner(current, false)
+    for (const node of Object.values(nodes)) node.disabled = true
+    world.classList.add('moving')
+    $('atRest').hidden = true
+    $('onRoad').hidden = false
+    $('target').textContent = dest
+    $('via').textContent = 'Traveling to'
+    $('announce').textContent =
+      'Traveling from ' + current + ' to ' + dest + ', ' + route.miles + ' miles.'
+    traveler.setAttribute('aria-label', 'Traveling to ' + dest)
+    label($('pauseJourney'), 'Pause', 'pause')
+    const [x, y] = towns[current]
+    if (
+      (x / W) * baseW * zoom + tx < 40 ||
+      (x / W) * baseW * zoom + tx > width - 40 ||
+      (topInset + (y / H) * baseH) * zoom + ty < 60 ||
+      (topInset + (y / H) * baseH) * zoom + ty > height - 65
+    )
+      lookAt(current, 1, 0)
+    viewport.focus({ preventScroll: true })
+    if (!resume) music.playDeparture()
+    advance(progress)
+    if (resume?.paused) togglePause()
+    else journey.frame = requestAnimationFrame(tick)
+  }
+  function tick(now) {
+    if (!journey || journey.paused) return
+    if (journey.last) journey.elapsed += Math.min(80, now - journey.last)
+    journey.last = now
+    const r = Math.min(1, journey.elapsed / journey.duration)
+    advance(r)
+    if (r >= 1) arrive()
+    else journey.frame = requestAnimationFrame(tick)
+  }
+  function advance(r) {
+    const j = journey
+    const edge = clamp(460 / j.duration, 0.035, 0.12)
+    const progress = clamp((r - edge) / (1 - 2 * edge), 0, 1)
+    const miles = progress * j.miles
+    let remaining = miles,
+      leg
+    for (leg of j.legs) {
+      if (remaining <= leg.miles || leg.to === j.dest) break
+      remaining -= leg.miles
+    }
+    const portion = clamp(remaining / leg.miles, 0, 1)
+    const stroke = strokes[leg.index]
+    traveler.classList.toggle(
+      'west',
+      towns[leg.to][0] < towns[leg.reverse ? stroke.b : stroke.a][0],
+    )
+    let { x, y } = stroke.line.getPointAtLength(
+      (leg.reverse ? 1 - portion : portion) * stroke.length,
+    )
+    if (r < edge || r > 1 - edge) {
+      const rest = resting(r < edge ? current : j.dest)
+      const mix = ease(clamp(Math.min(r, 1 - r) / edge, 0, 1))
+      x = rest.x + (x - rest.x) * mix
+      y = rest.y + (y - rest.y) * mix
+    }
+    tokenAt(x, y)
+    if (follow) {
+      const px = ((x * baseW) / W) * zoom + tx,
+        py = (topInset + (y * baseH) / H) * zoom + ty
+      const margin = Math.min(140 * zoom, width * 0.32)
+      const pad = Math.min(118 * u * zoom + 40, height * 0.36)
+      const padBottom = Math.min(170, height * 0.32)
+      const offX = px - clamp(px, margin, width - margin),
+        offY = py - clamp(py, pad, height - padBottom)
+      if (offX || offY) {
+        cancelAnimationFrame(camFrame)
+        camera(tx - offX, ty - offY, zoom)
+      }
+    }
+    $('progress').firstElementChild.style.transform = 'scaleX(' + progress + ')'
+    $('progress').setAttribute('aria-valuenow', Math.round(progress * 100))
+    const remainingMiles = Math.max(0, Math.ceil(j.miles - miles))
+    const message = remainingMiles + (remainingMiles === 1 ? ' mile left' : ' miles left')
+    if ($('miles').textContent !== message) $('miles').textContent = message
+  }
+  function togglePause() {
+    if (!journey) return
+    journey.paused = !journey.paused
+    traveler.firstElementChild.style.animationPlayState = journey.paused ? 'paused' : 'running'
+    const paused = journey.paused
+    label($('pauseJourney'), paused ? 'Resume' : 'Pause', paused ? 'play' : 'pause')
+    $('via').textContent = paused ? 'Paused en route to' : 'Traveling to'
+    $('highlight').classList.toggle('tracing', !paused)
+    if (paused) cancelAnimationFrame(journey.frame)
+    else {
+      journey.last = 0
+      journey.frame = requestAnimationFrame(tick)
+    }
+  }
+  function arrive() {
+    if (!journey) return
+    cancelAnimationFrame(journey.frame)
+    record(journey.dest, journey)
+    completed.push(current)
+    journey = null
+    persist()
+    $('highlight').classList.remove('tracing')
+    highlight(null)
+    chooseBanner(current, true)
+    world.classList.remove('moving')
+    traveler.firstElementChild.style.animationPlayState = 'running'
+    placeAtRest()
+    for (const node of Object.values(nodes)) node.disabled = false
+    $('atRest').hidden = false
+    $('onRoad').hidden = true
+    $('current').textContent = current
+    $('restLabel').textContent = 'Arrived in'
+    $('announce').textContent = 'You have arrived in ' + current
+    traveler.setAttribute('aria-label', 'Your horse and wagon in ' + current)
+    arrivalTimer = setTimeout(
+      () =>
+        ($('restLabel').textContent =
+          current === rebelSeat ? 'Rebel territory' : 'Current location'),
+      3000,
+    )
+    if (!wide() || zoom > 1 || baseH + topInset > height) lookAt(current, zoom, 380)
+    music.playArrival()
+  }
+  $('pauseJourney').onclick = togglePause
+  $('skipJourney').onclick = arrive
+
+  function renderJournal(log) {
+    $('townIndex').setAttribute('aria-pressed', String(!log))
+    $('logIndex').setAttribute('aria-pressed', String(log))
+    $('summary').textContent =
+      visited.size +
+      ' of ' +
+      names.length +
+      ' kingdoms visited   ·   ' +
+      trips.reduce((m, t) => m + t.miles, 0) +
+      ' miles traveled'
+    const page = $('journalPage')
+    page.replaceChildren()
+    if (log) {
+      if (!trips.length) {
+        page.innerHTML =
+          '<div class="empty">Your journey begins in ' +
+          current +
+          '.<br>Choose a town to take to the road.</div>'
+      }
+      for (const t of trips.slice().reverse()) {
+        const row = document.createElement('div')
+        row.className = 'journal-row log'
+        row.innerHTML =
+          icon('pin') +
+          '<span class="name">' +
+          [t.from, ...t.stops].join(' → ') +
+          '</span><small>' +
+          t.miles +
+          ' mi</small>'
+        page.append(row)
+      }
+    } else {
+      const choices = names
+        .map((n) => ({ name: n, miles: routeTo(n).miles }))
+        .sort((a, b) => a.miles - b.miles)
+      for (const { name, miles } of choices) {
+        const row = document.createElement('button')
+        row.className = 'journal-row'
+        row.style.borderLeft = '4px solid ' + provinces[name][0]
+        row.innerHTML =
+          '<span class="sprite" style="' +
+          spriteStyle(name) +
+          '"></span><span class="name">' +
+          name +
+          (name === rebelSeat ? '<small class="rebel-note">Rebel territory</small>' : '') +
+          '</span><small>' +
+          (miles ? miles + ' mi' : 'You are here') +
+          '</small>' +
+          icon(miles ? 'next' : 'pin')
+        if (journey) row.disabled = true
+        row.setAttribute(
+          'aria-label',
+          miles ? 'Travel to ' + name + ', ' + miles + ' miles' : 'Find ' + name,
+        )
+        row.onclick = () => {
+          journal.close()
+          if (miles) travel(name)
+          else findTraveler()
+        }
+        page.append(row)
+      }
+    }
+    page.scrollTop = 0
+  }
+  let pausedByDialog = false
+  function pauseForPanel() {
+    peek(null)
+    pausedByDialog = journey && !journey.paused
+    if (pausedByDialog) togglePause()
+  }
+  function openJournal(log) {
+    pauseForPanel()
+    renderJournal(log)
+    journal.showModal()
+  }
+  function resumePanel() {
+    if (pausedByDialog && journey?.paused) togglePause()
+    pausedByDialog = false
+  }
+  journal.addEventListener('close', resumePanel)
+  journal.addEventListener('click', (e) => {
+    const b = journal.getBoundingClientRect()
+    if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+      journal.close()
+  })
+  $('journalClose').onclick = () => journal.close()
+  $('journalOpen').onclick = () => openJournal(true)
+  $('atRest').onclick = () => openJournal(false)
+  $('townIndex').onclick = () => renderJournal(false)
+  $('logIndex').onclick = () => renderJournal(true)
+
+  // The original courier addresses remain valid inside their host kingdoms.
+  const offices = destinations.map((stop) => {
+    const button = document.createElement('button')
+    button.className = 'post-office'
+    button.dataset.stop = stop.id
+    button.innerHTML = icon('mail')
+    button.title = stop.name + ' · ' + stop.contact + ' · Gifts and letters'
+    button.setAttribute('aria-label', button.title)
+    button.onclick = () => {
+      if (performance.now() >= ignoreClickUntil) showPost(stop)
+    }
+    button.onfocus = () => {
+      if (button.matches(':focus-visible')) lookAt(stop.kingdom)
+    }
+    $('towns').append(button)
+    return { stop, button }
+  })
+  function positionOffices() {
+    for (const { stop, button } of offices) {
+      const [x, y, w, h] = towns[stop.kingdom]
+      position(button, x + (w * 0.39 * u * W) / baseW, y - (h * 0.56 * u * H) / baseH)
+    }
+  }
+  function updatePost() {
+    for (const { stop, button } of offices) {
+      const pending = letters(state).some((g) => g.regionId === stop.id && g.status !== 'answered')
+      button.classList.toggle('pending', pending)
+    }
+  }
+  function showPost(stop) {
+    pauseForPanel()
+    openPost(stop)
+  }
+  post.addEventListener('close', () => {
+    updatePost()
+    resumePanel()
+  })
+  $('openGifts').onclick = () =>
+    showPost(destinations.find((stop) => stop.kingdom === current) ?? destinations[0])
+  $('leaveMap').onclick = close
+  updatePost()
+  measure(true)
+  viewport.focus({ preventScroll: true })
+  const resume = state.travel?.underway
+  if (names.includes(resume?.target)) travel(resume.target, resume)
+  listen('pagehide', () => {
+    if (journey) persist()
+  })
+  return () => {
+    lifetime.abort()
+    clearTimeout(arrivalTimer)
+    cancelAnimationFrame(camFrame)
+    music.close()
+    if (journey) {
+      cancelAnimationFrame(journey.frame)
+      persist()
+    }
+  }
+}

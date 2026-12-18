@@ -14,6 +14,7 @@ export const destinations = [
   {
     id: river,
     name: 'River Gate',
+    kingdom: 'Acworth',
     kind: 'Home',
     patron: 'mara',
     contact: 'Captain Mara',
@@ -26,6 +27,7 @@ export const destinations = [
   {
     id: 'woolford',
     name: 'Woolford',
+    kingdom: 'Wulfhamstead',
     kind: 'Market',
     patron: 'nell',
     contact: 'Nell the factor',
@@ -39,6 +41,7 @@ export const destinations = [
   {
     id: 'bellminster',
     name: 'Bellminster',
+    kingdom: 'Thornburh',
     kind: 'Guild',
     patron: 'roan',
     contact: 'Guildmaster Roan',
@@ -52,6 +55,7 @@ export const destinations = [
   {
     id: 'ashwick',
     name: 'Ashwick',
+    kingdom: 'Ashwold Keep',
     kind: 'Estate',
     patron: 'enid',
     contact: 'Lady Enid',
@@ -65,6 +69,7 @@ export const destinations = [
   {
     id: 'highcourt',
     name: 'Highcourt',
+    kingdom: 'Eorlstan',
     kind: 'Royal seat',
     patron: 'steward',
     contact: 'Royal Steward',
