@@ -127,13 +127,13 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  const b=pins[i]
  b.hidden=(pos.z>5&&i!==0&&i!==1&&i!==9)||(i===9&&(pos.z<4.6||!player()))||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||destination>=0
  if(!b.hidden){
- b.style.left=clamp((point.x+1)*w/2,48,w-48)+'px'
+ b.style.left=clamp((point.x+1)*w/2,76,w-76)+'px'
  b.style.top=clamp((1-point.y)*h/2,70,h-96)+'px'}}
  if(nearest>=0)pins[nearest].hidden=true
  const visible=pins.filter(b=>!b.hidden)
  for(let i=0;i<visible.length;i++)for(let j=0;j<i;j++){
  const a=visible[i],b=visible[j]
- if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<106&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
+ if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<146&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
  a.style.top=(parseFloat(b.style.top)+46)+'px'
  }
  use.hidden=destination<0&&nearest<0

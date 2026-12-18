@@ -1,0 +1,197 @@
+/* Brass edges, oiled timber and vellum shared by the workshop surfaces. */
+:root {
+  --timber: linear-gradient(100deg,#170d08ee,#372014da 47%,#150c08ef),
+    url('./textures/rough_woodDiffuse.jpg') center/480px;
+  --brass: linear-gradient(110deg,#9c5620,#f2b957 16%,#ffe4a0 47%,#ecab48 85%,#99541a);
+  --rim: inset 0 0 0 2px #170b04, inset 0 0 0 3px #aa733e, inset 0 0 10px #000a, 0 4px 10px #08030080;
+  --paper: linear-gradient(90deg,#99521e55,transparent 12% 88%,#99521e55),
+    url('./textures/vellum.png') center top/310px repeat #ffdfa9;
+  --type: #311909;
+  --umber: #673916;
+}
+body:has(.first:not([hidden])) header, header, #aTop, #families, #stores, #purchase {
+  background:var(--timber);
+  box-shadow:inset 0 -1px #ce9147,inset 0 -4px #110904,inset 0 -5px #805125;
+}
+.brand, nav button, #tools button {color:#ffd88c;text-shadow:0 2px 2px black}
+.brand svg {filter:drop-shadow(0 2px 2px #080401)}
+nav .active {background:radial-gradient(ellipse at bottom,#bb641955,transparent 74%);box-shadow:inset 0 -3px #ffc460}
+nav .active:after {bottom:-2px;box-shadow:0 0 0 2px #633615}
+#tools button,#controls,#parts,.first #log,.first #meters,#purse,.pin,#use,
+.receipt,div#trial div,div#trial footer {
+  background:var(--timber);
+  border:1px solid #dfa657;
+  box-shadow:var(--rim);
+  color:#ffe6b6;
+}
+.first #log:before,.pin:before,#use:before {
+  content:'';display:inline-block;width:.52em;height:.52em;
+  background:var(--brass);transform:rotate(45deg);outline:1px solid #d99c47;outline-offset:2px;
+}
+.first #log {gap:12px;padding-inline:15px}
+.pin {padding:8px 12px;font-size:13px;letter-spacing:.35px}
+.pin:before,#use:before {margin:0 10px 1px 2px}
+.pin:after {background:var(--brass);box-shadow:0 0 0 1px #eab15e}
+.pin:hover,#use:enabled,.first #log:hover {background:var(--brass);color:#241004;filter:none}
+#tips {font-size:16px;padding:3px 16px;background:linear-gradient(90deg,transparent,#100803db 10% 90%,transparent)}
+#meters .bar {background:#100903;outline:1px solid #86613b;overflow:hidden}
+#meters .bar div {background:linear-gradient(#f7d278,#d4822a)}
+#purse {padding:4px}
+#purse .milestone,.resources {background:#10090588;color:#ffdc92}
+.resources span+span {border-left:1px solid #dba45136}
+.resources svg {filter:drop-shadow(0 2px 2px #000)}
+@media(max-width:760px) {
+  .pin {font-size:11px;padding:7px 9px}
+  .first #log {padding:7px 10px}
+}
+
+/* Fixed accounts and tabs above the scrolling journal leaf. */
+#shop.first #desk, #panel, body>dialog:not([id]):not(.county),
+dialog:is(#heat,#grind,#anvil,#working) {
+  background:var(--timber);
+  border:1px solid #f2b863;
+  outline:1px solid #623815;outline-offset:2px;
+  box-shadow:var(--rim),0 15px 38px #090300bd;
+}
+#shop.first.reading #desk {padding:9px}
+#shop.first #desk:after,dialog:is(#anvil,#heat,#grind):after {
+  display:block;content:'';position:absolute;inset:-2px;pointer-events:none;
+  border:30px solid transparent;border-image:url('./ui/frame.svg') 44;
+}
+dialog:is(#anvil,#heat,#grind):after {
+  inset:0;border-width:24px;
+}
+#funds {background:#10080577;padding:8px 10px}
+#balance:before,#funds span:before {
+  content:'';display:inline-block;vertical-align:-1px;margin-right:6px;
+  width:13px;height:13px;background:var(--brass);
+}
+#balance:before {border-radius:50%;box-shadow:inset 0 0 0 1px #ffe9a0,inset 0 0 0 3px #b26d24}
+#funds span:before {clip-path:polygon(46% 0,96% 0,60% 40%,93% 40%,12% 100%,37% 55%,8% 55%)}
+#funds #deskTime:before {clip-path:none;border-radius:50%;background:conic-gradient(#ffc961 12deg,transparent 12deg 115deg,#ffc961 115deg 130deg,transparent 130deg);box-shadow:inset 0 0 0 1px #ffcd72}
+#desk .deskNav {flex:none;flex-wrap:nowrap;gap:0}
+#desk .deskNav button {
+  flex:1;padding:8px 2px;background:#160c07a6;border:1px solid #916030;color:#ffda91;
+}
+#desk .deskNav .current,#desk .deskNav button:hover {
+  background:var(--brass);color:var(--type);box-shadow:inset 0 0 0 2px #8c4f20;
+}
+.scrollDesk,#catalog {
+  background:var(--paper);background-blend-mode:normal,multiply;
+  color:var(--type);color-scheme:light;
+  box-shadow:inset 0 0 18px #793509ba,inset 0 0 0 3px #85411766;
+}
+#desk .scrollDesk :is(p,b),#desk #advice p,#catalog .ratings b {color:var(--type)}
+#desk .scrollDesk :is(small,.by,.bag,summary,.link,.label span),#catalog :is(.eyebrow,.eyebrow span) {color:var(--umber)}
+#desk small {letter-spacing:1.4px;font-size:12px}
+#desk h1 {font-size:25px}
+#desk hr {border-color:#86451288;margin:10px 0}
+#desk #advice {background:none;border:0;margin:0 0 10px;padding:0}
+#desk .commission {display:flow-root}
+#desk .commission:before {
+  content:'';float:left;width:22%;aspect-ratio:3/5;margin:-5px 12px 5px -4px;
+  background:url('./ui/standard.svg') center top/contain no-repeat;
+  filter:drop-shadow(1px 3px 2px #3b1d0a88);
+}
+#desk .commission small {font-size:15px;letter-spacing:0;color:var(--type)}
+#desk #advice .commission p {font-style:italic;line-height:1.12}
+#desk .commission .by {font-size:16px;color:#421f0a}
+#desk .nextStep {text-align:center}
+#desk .nextStep small:before,#desk .nextStep small:after {content:' ◆ ';font-size:9px}
+#desk .scrollDesk .action,#desk select,#desk .milestone,#desk .testStatus {
+  background:#a2571715;color:var(--type);border:1px solid #85441596;
+  box-shadow:inset 0 1px #fff1be9c;
+}
+#desk .action .by {color:#542706}
+#desk .scrollDesk .action:enabled:hover {background:#fff1bd60;filter:none}
+#desk .scrollDesk .action:disabled {opacity:1;color:#63462c;background:#57371520;border-style:dashed}
+#desk .scrollDesk .action:disabled .by {color:#604329}
+#desk .commission .action,#desk #next {
+  background:var(--timber);color:#ffda91;box-shadow:var(--rim);
+  text-align:center;padding:9px;clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);
+}
+#desk .commission .action:enabled:hover,#desk #next:hover {background:var(--timber);filter:brightness(1.25)}
+#desk .bag span {border-bottom:1px dotted #89481b80;padding:5px 0}
+#desk .scrollDesk .link:hover {color:#250f04;text-decoration:underline}
+@media(max-width:480px) {
+  #funds {padding:5px;gap:2px;font-size:14px}
+  #desk .deskNav button {font-size:11px;letter-spacing:0}
+  #desk .commission:before {width:19%;margin-right:8px}
+}
+@media(max-width:370px),(max-height:520px) {
+  #funds span:before,#balance:before {display:none}
+  #desk .deskNav button {padding-block:5px}
+}
+
+/* Forge catalogue and the illuminated bench around the 3D preview. */
+#catalog p {color:var(--type)}
+#catalog .eyebrow {border-bottom:1px solid #76431f80;padding-bottom:5px}
+#catalog button,#catalog .tierbar {background:#26170f;color:#f6d89f;border-color:#926030}
+#catalog button:hover,#catalog button.lit,#families button.lit,#aTop button.lit {
+  background:linear-gradient(#623915,#27160c);color:#fff1bf;
+  box-shadow:inset 0 0 0 2px #eab152,inset 0 0 0 4px #412307;
+}
+#catalog button.lit span {color:#ffe6b7}
+#catalog #sellTools {padding:10px 16px}
+#catalog button:disabled {opacity:.65;cursor:default}
+#catalog .ratings>div>div {height:6px;background:#603b24}
+#gallery {border-left:3px double #bf8c48}
+#panel h1,body>dialog article h2 {color:#ffdf9c}
+#panel .choice:not(.metal) {background:#120905;border-color:#a3703b}
+#panel .choice.selected {outline-color:#ffc768;box-shadow:0 0 10px #ffa83155}
+#purchase button:not(#refill),#panel .primary,#desk .primary:enabled,
+body>dialog:not(.county):not(#visitor) button.primary,#anvil button.accept {
+  color:#281204;background:var(--brass);border:1px solid #613112;
+  outline:1px solid #7f431e;outline-offset:-5px;
+  box-shadow:inset 0 0 0 2px #ffda84,0 2px 4px #13090170;
+}
+#purchase button:enabled:hover,#panel .primary:hover,#desk .primary:enabled:hover {filter:brightness(1.12)}
+
+/* Keep the timing bands, workpiece and moving indicators unobstructed. */
+dialog:is(#heat,#grind,#anvil,#working) h2 {
+  color:#ffde95;text-shadow:0 2px 2px #100703;
+}
+dialog:is(#heat,#grind,#anvil,#working) p {
+  background:var(--paper);background-blend-mode:normal,multiply;
+  box-shadow:inset 0 0 9px #86411e99;
+  color:var(--type);padding:6px 10px;
+}
+#anvil p b,#grind p[role=status] {color:var(--type)}
+#grind .scene,#heat .metalView {
+  background:radial-gradient(ellipse at bottom,#764329,#241712 65%,#0c0705);
+  border-block:1px solid #e3ae68;
+}
+#anvil .zones button,#anvil .redo,#grind .keys button:not(.primary),#grind .redo,
+div#trial footer button:not(.primary) {
+  background:#190e08;color:#ffda94;border:1px solid #956134;
+}
+#anvil .zones button[aria-pressed=true]:enabled,#grind .passes .current {
+  background:linear-gradient(#532b10,#321a0a);box-shadow:inset 0 -3px #ffc469;
+}
+#working progress {appearance:none;border:1px solid #c28740;background:#170b04}
+#working progress::-webkit-progress-bar {background:#170b04}
+#working progress::-webkit-progress-value {background:var(--brass)}
+#working progress::-moz-progress-bar {background:var(--brass)}
+@media(max-height:620px) {
+  dialog:is(#heat,#grind,#anvil,#working) p {padding:2px 5px}
+}
+
+/* Match the in-world sign to its destination in the journal. */
+:is(#walk0,#visit0) {--station:0%}
+:is(#walk1,#visit1) {--station:25%}
+:is(#walk2,#visit2) {--station:50%}
+:is(#walk3,#visit3) {--station:75%}
+:is(#walk4,#visit4) {--station:100%}
+:is(#walk0,#walk1,#walk2,#walk3,#walk4,#visit0,#visit1,#visit2,#visit3,#visit4):before {
+  content:'';display:inline-block;width:17px;height:17px;
+  margin:0 7px 0 0;vertical-align:-3px;transform:none;outline:none;
+  background:currentColor;mask:url('./ui/stations.svg') var(--station) center/500% 100% no-repeat;
+}
+@media(min-width:761px) and (max-width:960px) {
+  .first #meters,.first #log {font-size:13px;gap:9px;padding-inline:10px}
+  #meters .bar {width:45px}
+}
+@media(max-width:380px) {
+  #meters .bar {display:none}
+  .first #meters {padding-inline:10px}
+}

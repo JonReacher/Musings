@@ -249,6 +249,7 @@ import {atelier} from './atelier'
 import {portrait} from './sword'
 import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
+import './guild.css'
 const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){

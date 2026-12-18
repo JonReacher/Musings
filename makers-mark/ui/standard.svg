@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 150">
+ <defs>
+  <linearGradient id="cloth">
+   <stop stop-color="#140e0a"/><stop offset=".14" stop-color="#463629"/><stop offset=".32" stop-color="#221915"/><stop offset=".7" stop-color="#3a2a1f"/><stop offset="1" stop-color="#150e0b"/>
+  </linearGradient>
+  <linearGradient id="brass" x2=".3" y2="1">
+   <stop stop-color="#a96524"/><stop offset=".28" stop-color="#fff0af"/><stop offset=".55" stop-color="#ce8532"/><stop offset=".85" stop-color="#ffdc85"/><stop offset="1" stop-color="#945324"/>
+  </linearGradient>
+  <g id="sprig" fill="url(#brass)">
+   <path fill="none" stroke="#d99a49" d="M51 111Q7 92 18 60"/>
+   <path id="leaf" d="M17 73Q10 66 15 56Q19 62 17 73M17 74Q17 63 23 62Q23 68 17 74"/>
+   <use href="#leaf" transform="translate(-10 16) rotate(-11)"/>
+   <use href="#leaf" transform="translate(-23 33) rotate(-27)"/>
+   <use href="#leaf" transform="translate(-26 51) rotate(-40)"/>
+   <use href="#leaf" transform="translate(-23 70) rotate(-54)"/>
+  </g>
+ </defs>
+ <path fill="url(#cloth)" stroke="#5f3517" d="M3 2H87V116L45 146 3 116Z"/>
+ <path stroke="url(#brass)" fill="none" stroke-width="2" d="M6 3H84V114L45 142 6 114Z"/>
+ <path stroke="#cd9654" stroke-dasharray="3 2" fill="none" d="M10 4H80V111L45 136 10 111Z"/>
+ <use href="#sprig"/><use href="#sprig" transform="translate(90) scale(-1 1)"/>
+ <g fill="url(#brass)">
+  <path d="M19 45H40V41H72L69 51H62Q49 59 60 68L64 69V74H33V69Q46 66 37 55Q25 54 19 45M45 18L48 29 45 35 42 29ZM25 27L37 35 33 36ZM65 27L55 36 52 35Z"/>
+  <path d="M45 113L49 120 45 127 41 120ZM42 85L45 80 48 85 45 90Z"/>
+ </g>
+ <path stroke="#5a2e12" d="M39 49H69M34 70H63"/>
+ <path stroke="#ffdc94" d="M41 42H71M38 50H68"/>
+</svg>

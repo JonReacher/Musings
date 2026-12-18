@@ -82,7 +82,7 @@ function guidance(){
  const button=action((i>=5?'Open ':'Walk to ')+[...stations,'Inventory','Perks'][i]+' →',route,true,'next')
  const hint='<p>'+text+'</p>'+(pending?resume:tab===i?'':button)
  if(tab>=0)return hint
- const stepCard='<small>Next step</small>'+hint
+ const stepCard='<div class="nextStep"><small>Next step</small>'+hint+'</div>'
  return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
 }
 function patrons(){
@@ -99,7 +99,7 @@ function patrons(){
    for(const a of s.items)if(a.commission?.orderId===j.orderId)delete a.commission
    delete state.active;commit('Brief released. Your stock is unchanged.')
  },true,'releaseBrief','link'):''):action('Accept · '+j.client,()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)},!s.pending.length,'brief'+j.index)
- return '<small>'+j.client+' · '+j.title+'</small><p>“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
+ return '<div class="commission"><small>'+j.client+' · '+j.title+'</small><p>“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button+'</div>'
  }).join('<hr>')
 }
 function landing(){
@@ -216,9 +216,12 @@ function render(){
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+resource(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
  shop.insertAdjacentHTML('beforeend','<div id="purse"><div class="milestone">'+(level(s)<30?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'+strip+'</div>')
- desk.innerHTML=header+strip+'<div class="scrollDesk"><div class="row deskNav">'+link('Overview',()=>open())+link('Inventory',()=>open(5))+link('Perks',()=>open(6))+(state.signature?link('Mark',edit):'')+'</div><hr>'+top+
+ const tabs=[['Overview',-1],['Inventory',5],['Perks',6]] as const
+ const navigation=tabs.map(([name,index])=>action(name,()=>open(index),true,'',tab===index?'link current':'link')).join('')
+ desk.innerHTML=header+strip+'<div class="row deskNav">'+navigation+(state.signature?link('Mark',edit):'')+'</div><div class="scrollDesk">'+top+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'<div id="advice">'+guidance()+'</div>'+
  (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'
+ desk.querySelector('.deskNav .current')?.setAttribute('aria-current','page')
  document.querySelectorAll<HTMLButtonElement>('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }
 function home(reset=false,message=''){

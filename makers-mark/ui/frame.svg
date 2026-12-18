@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+ <defs>
+  <linearGradient id="g" x2=".5" y2="1">
+   <stop stop-color="#ffe39c"/><stop offset=".3" stop-color="#94521a"/><stop offset=".57" stop-color="#ffcf70"/><stop offset="1" stop-color="#7c4012"/>
+  </linearGradient>
+  <g id="corner" stroke="url(#g)" fill="#241309">
+   <path d="M1 42V13L13 1H42L25 7Q9 9 7 25Z"/>
+   <path d="M3 28Q0 3 28 3Q10 8 8 15Z"/>
+   <path fill="url(#g)" d="M2 2L10 4 14 14 4 10ZM9 27Q10 10 27 9L18 14Z"/>
+   <path d="M4 4L8 6 10 10 6 8Z"/>
+  </g>
+ </defs>
+ <use href="#corner"/><use href="#corner" transform="translate(100) scale(-1 1)"/>
+ <use href="#corner" transform="translate(0 100) scale(1 -1)"/><use href="#corner" transform="translate(100 100) scale(-1 -1)"/>
+</svg>

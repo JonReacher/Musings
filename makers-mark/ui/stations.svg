@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 24">
+ <!-- Refine, smelt, trade, forge and rest, each on a 24-unit grid. -->
+ <path d="M2 20L20 12 22 16 4 24ZM2 16L9 19 13 16 4 12ZM14 20L20 23 22 20 18 18ZM8 12Q3 9 9 4Q8 9 11 7Q13 4 11 0Q21 7 15 12L12 14Z"/>
+ <path transform="translate(24)" d="M2 10H22L18 20H6ZM5 22H19V24H5ZM8 8Q6 4 10 1Q8 5 11 8ZM14 8Q11 3 16 0Q14 4 17 8Z"/>
+ <g transform="translate(48)" fill="none" stroke="black" stroke-width="1.7">
+  <path d="M12 1V21M7 22H17M1 6L23 4M5 6L1 15H9ZM19 5L15 14H23Z"/>
+  <path fill="black" d="M1 15Q5 21 9 15M15 14Q19 20 23 14"/>
+ </g>
+ <path transform="translate(72)" d="M1 6H10V4H23L22 9H18Q14 13 19 17V20H6V17Q12 13 8 10Q3 10 1 6Z"/>
+ <path transform="translate(96)" d="M15 1A11 11 0 1 0 23 16A11 11 0 0 1 15 1M18 3L19 7 23 8 19 9 18 13 17 9 13 8 17 7Z"/>
+</svg>
