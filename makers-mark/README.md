@@ -6,7 +6,7 @@ The static build is checked in alongside its source for GitHub Pages. Serve `dis
 
 Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
 
-[Design guide](docs/GAME_DESIGN.md)
+[Design guide](docs/GAME_DESIGN.md) · [Skill and timing baseline](docs/SKILL_AND_TIMING_BASELINE.md)
 
 The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the current career section of the design guide for the rules. The save stays under makers-career-v2 on the current origin.
 
