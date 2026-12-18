@@ -22,6 +22,24 @@ For example, test an embargo with one delayed shipment, two available materials 
 
 See [a worked prompt and verification plan](#9-a-prompt-for-the-first-change).
 
+### Where the player goes
+
+**Only workshops are playable 3D areas.** Plan for three and cap the career at five. Start with River Gate. Bastards Reach’s cave forge and a castle armoury are the next candidates, not commitments to build both immediately. A private or manor forge should reuse or upgrade a workshop where it can; add a separate room only if it changes how the player works. Towns, mines, castles outside their workshop, taverns, tournaments and roads are never walkable levels.
+
+| Surface | What the player does | What makes it feel lived in |
+| --- | --- | --- |
+| 3D workshop | Move between workstations, make and inspect pieces, and see improvements to the shop. | A distinct silhouette, a few props that change with the career, and ambient sound: rain on River Gate’s shutters or water dripping in the cave. |
+| Illustrated character popup | Read dialogue and a brief, see the terms, and choose a reply. Reopen the result in the journal. | A reusable character portrait and location illustration, recognizable voices, and reactions that refer to the player’s own work. Use the same popup for an in-person visitor, a letter or a messenger. |
+| Illustrated kingdom map | Choose a route and watch a player marker follow it. See progress, estimated arrival and any change to the contract. | Reuse the Twelve Kingdoms atlas and its roads. Let a closure, encounter or delivery surface as a map event or character popup, not a new scene. |
+
+Use the existing atlas journey, route IDs and gift behavior as the starting point. A travel animation presents progress; it does not own time or rewards. Reopening the atlas or reloading must restore the same journey state, and an arrival must not run twice. A settlement without a workshop opens its illustrated destination panel. A settlement with a workshop can load that room after arrival, never before. Decide how a future trip advances the shop calendar before changing it; do not let both the journey and the workshop charge time for the same action.
+
+### A modest laptop is the baseline
+
+Keep one live 3D workshop at a time. Reuse station interactions and materials, bake most lighting, keep optional shadows and effects cheap, and fetch the next room and its art only when needed. Use responsive, compressed illustrations with real text and buttons over them. Pause the workshop render loop while an opaque map or popup covers it, without letting that presentation change alter career time. Make the low preset readable and feature-complete: offer reduced motion, show route progress as text as well as motion, and test the forge cues without sound.
+
+Before expanding beyond River Gate, record a baseline on an integrated-graphics laptop with WebGL 2, at 1280 × 720 on the low preset (record the hardware and browser). Proposed first gate: 95% of frames finish within 33.3 ms during a repeatable pass through the busiest River Gate stations and one forge task. Separately record first interaction, cold/warm map and portrait open times, and memory behavior over repeated map/room switches. Confirm other rooms are not fetched on a new career. Use the baseline to set loading and asset budgets; cut optional visual effects before sacrificing input clarity or adding a stronger GPU requirement. These are targets to test, not performance the current build claims.
+
 ## 2. A commission worth remembering
 
 Start with paid work. Osric supplies the first knife job. A clumsy but serviceable knife earns money and one useful observation. Mara’s plain sword follows. Iven asks for consistency, then a finer edge. Each customer should teach something the player can try on the next piece.
@@ -80,6 +98,8 @@ These are **playtest windows**. Unlock work through accomplishments and relation
 | 5–20 | Regional name | Fit a knight’s blade, enter tournaments, answer wartime demand and try rare stock or a new technique. |
 | 20–100 | Court smith | Weigh rival crowns, royal and guild demands, a growing workshop and the name an heir will inherit. |
 
+An apprenticeship, a falling-out at River Gate and a move to Bastards Reach can all use these same surfaces: accept paid instruction from the first patrons, deliver the warning through a portrait or letter, show the departure on the atlas, then open the cave forge on arrival. Test the move with a single authored reason before building alternate backstories. Keep branching and a mandatory exile as design decisions for that playtest, not changes to today’s career. A rival, a guild hearing or a court invitation does not require its own room.
+
 Advance along five paths. A player can be rich, respected and still have much to learn at the wheel.
 
 - **Hands.** Reward control through practice. Repeating an easy sale still pays. When the next sword feels identical, change the constraint, buyer or material before raising the experience requirement.
@@ -107,7 +127,7 @@ Give every consequential choice a durable cause. Link the dated decision to the 
 3. **A later decision.** A relative writes, “My brother carried your sword at Marl Ford. Will you make mine to match?” Add a **Because of** link from the new brief to the report and original sale in the chronicle. The owner’s enemies may react differently.
 4. **A return.** The heirloom comes back for reforging or appears at auction. Preserve its identity through repairs, append the new work and keep the old appearance. Its history can change both the price and what the owner asks the smith to preserve.
 
-Vary delays and let news spread through letters, messengers, conversations and tavern talk. A proud duke holds a grudge. A forgiving cleric may speak up for a friend in a hostile guild. Label rumors as rumors and keep them separate from verified deeds. Opening a message again must never award standing twice.
+Vary delays and let news spread through illustrated letters, messengers, conversations and overheard tavern talk. Deliver these through the same popup and journal; do not build a tavern to deliver a rumor. A proud duke holds a grudge. A forgiving cleric may speak up for a friend in a hostile guild. Label rumors as rumors and keep them separate from verified deeds. Opening a message again must never award standing twice.
 
 Let choices collide. The mercenaries you armed return in autumn to threaten a village you once supplied at cost. A rival you helped can defend you before the guild. A neglected apprentice might sell a secret. A private order for a coup forces a choice about whom to warn. Show kindness repaid. A village that remembers fair prices during a famine might send supplies when the shop is struggling.
 
@@ -133,15 +153,18 @@ Start with gathering and refining. Train one skill at a time, with a visible exp
 
 When the team covers every bladesmithing skill, enable **Designate as master** on a weapon the player made. Apprentices can reproduce that pattern in low volume. Each copy uses real staff time, stock and equipment, gets its own identity and reflects the workers’ skill. Saving more patterns cannot increase throughput. Keep the player free to make a unique piece personally.
 
-A wealthy smith might build a manor forge, exhibit famous pieces and their stories in a legacy hall, open a school or send an heir abroad to study. A successor, including a former apprentice, inherits allies and enemies along with the tools. Their first letter should explain which past deed earned that welcome or grudge.
+A wealthy smith might upgrade a forge into a manor workshop, exhibit famous pieces and their stories in an illustrated gallery, open a school or send an heir abroad to study. The gallery and school need no separate 3D space. A successor, including a former apprentice, inherits allies and enemies along with the tools. Their first letter should explain which past deed earned that welcome or grudge.
 
 ## 8. Build order
 
-Build on the first-person game in `makers-mark/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) describe the v0.14 work. For the next change, try the referral first because the archive already holds the evidence. Then choose a row whose inputs are ready. Use a fixture to try a missing input before committing to a whole new system.
+Build on the first-person game in `makers-mark/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) describe the v0.14 work. For the next change, try the referral first because the archive already holds the evidence. Then prove the illustrated conversation and map arrival in River Gate before making a second room. Beyond that groundwork, choose a row whose inputs are ready. Use a fixture to try a missing input before committing to a whole new system.
 
 | Change | Needs | First playable check before expanding |
 | --- | --- | --- |
 | Referral | Existing delivery archive and patron briefs | Iven mentions Mara’s sword only if she recommended the smith. He offers the job either way. |
+| Portrait conversation | Verified referral logic and existing journal | Show one existing Iven brief in a reusable popup with portrait, readable terms and a journal way back. Accept or dismiss by keyboard or touch; reload without changing terms or awarding anything twice. |
+| Map arrival | Existing Twelve Kingdoms atlas and one eligible destination | Follow the player marker on an existing route, pause and reload midway, then open exactly one arrival panel for a town without a workshop. Verify existing gifts and timing behavior still work. |
+| Second workshop | Portrait conversation, map arrival and the measured River Gate baseline | First use a labeled River Gate stand-in for the cave. Complete one commission after arrival, with the same save, shared stations and only one active room. Author the cave after that loop works and check it against the same low-preset baseline. |
 | Blade fit | Saved stage results and patron evaluation | Use the grind result to explain one edge preference. Two buyers judge the same piece differently. A bounded regrind costs time and can miss the deadline. |
 | Delayed report | Verified referral logic, item and order IDs, shop calendar | Follow one sold blade through a duel report to a new brief. Reload before and after the report. The same cause, one standing change and one brief survive. |
 | Apprentices | Blade fit, Mira’s queue and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |
