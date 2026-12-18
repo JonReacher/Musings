@@ -1,3 +1,4 @@
+import {stageHeading} from './guild'
 import { cue, hammer, inspect, pattern, recoveryMs, zones, type Trace } from './hammer'
 import { ranks } from './craft'
 import type { Workpiece } from './workpiece'
@@ -11,7 +12,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   dialog.id = 'anvil'
   dialog.setAttribute('aria-labelledby', 'anvil-title')
   dialog.innerHTML = `
-    <small>THE ANVIL · 1 OF 3</small>
+    ${stageHeading('Hammer')}
     <h2 id="anvil-title"></h2>
     <p>Select a zone (1–3). Strike (Space) as the line crosses the bracket. Fill each zone to its target.</p>
     <div class="blank" aria-hidden="true"></div>
@@ -55,6 +56,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     const review = timing.length === plan.count
     buttons.forEach((b,i) => {
       const n = counts[i], goal = plan.targets[i]
+      b.dataset.target = n < goal ? 'low' : n > goal ? 'over' : 'met'
       b.querySelector('span')!.textContent = n + '/' + goal + ' · ' +
         (n < goal ? 'Low' : n > goal ? 'High' : 'On target')
       b.disabled = review

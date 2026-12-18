@@ -1,3 +1,4 @@
+import {resource,glyph} from './guild'
 import {wheel,edgeAppraisal} from './grind-ui'
 import {resolveGrind} from './grind'
 import {anvil} from './hammer-ui'
@@ -16,12 +17,6 @@ const $=id=>document.getElementById(id) as any
 const roman=['I','II','III','IV','V']
 const simple=t=>slots[t].map(()=>1)
 const sample=(type,parts=simple(type))=>({type,parts,m:16})
-export function resource(i){
- const color=['#a8794b','#424140','#8c6350','#6c6053','#948478','#aaa9a4','#b6c2cb','#fce4b6','#d7ccf5'][i]
- return '<svg viewBox="0 0 60 36" width="47"><g fill="'+color+'">'+(i===0?
- '<path d="M2 20L36 4l19 4v12L20 34 2 31Z"/><path fill="#0006" d="M20 21L55 8v12L20 34Z"/><path stroke="#ffe2b265" d="M10 21L43 6M16 22L51 8"/>':
- i<3?'<path d="M4 26L9 13 24 5 34 9 43 7 57 23 49 31 24 33Z"/><path fill="#fff4" d="M9 13L24 5 34 9 21 21Z"/><path fill="#0007" d="M21 21L34 9 38 24 57 23 49 31 24 33Z"/>':
- '<path d="M4 18L37 5 54 9 58 20 23 33 2 29Z"/><path fill="#0006" d="M4 18L23 22 54 9 58 20 23 33 2 29Z"/><path fill="#fff4" d="M4 18L23 22 23 33 2 29Z"/><path fill="none" stroke="#fff9" d="M4 18L23 22 54 9"/>')+'</g></svg>'}
 export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,follow){
  let running=false
  const root=$('atelier'),stage=document.querySelector('section'),main=document.querySelector('main')
@@ -51,7 +46,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  const locked=p.some((v,i)=>v&&!s.parts[t][i].includes(grade(v)))
  const normal=nominal(l,d.d),minutes=Object.values(stageMinutes(d.tier)).reduce((sum,n)=>sum+n,0)
  const reason=s.pending.length?'Resume or scrap unfinished work in the journal':p.includes(0)?'Select '+slots[t].filter((_,i)=>!p[i]).join(', '):$('shop').dataset.station!=='3'?'Visit Forge to craft':!ready(s)?'Make nails and reach Smithing 5':!user.signature?'Choose a mark at the Forge':l<d.d?'Requires Smithing '+d.d:locked?'Learn this tier at Smelt':s.stamina<forgeEnergy?'Rest to recover stamina':s.stock[1]<1?'Need charcoal':s.stock[d.mat]<2?'Need '+2+' '+materials[d.mat]:''
- $('aTop').innerHTML='<div><small>River Gate · Career</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" class="'+(!stock?'lit':'')+'">Design</button><button id="stock" class="'+(stock?'lit':'')+'">Stock · '+s.items.length+'</button><button id="leave">Exit ×</button></div>'
+ $('aTop').innerHTML='<div><small>River Gate · Career</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+glyph('silver')+user.silver+' silver</strong><span>'+glyph('stamina')+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" class="'+(!stock?'lit':'')+'">Design</button><button id="stock" class="'+(stock?'lit':'')+'">Stock · '+s.items.length+'</button><button id="leave">Exit ×</button></div>'
  $('families').innerHTML=types.map((n,i)=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+image(sample(i))+'<span>'+n+'</span></button>').join('')
  $('families').innerHTML+='<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+goodsIcon(1)+'<span>Tools</span></button>'
  if(tools){
@@ -73,14 +68,14 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  const list=$('catalog'),old=list.scrollTop
  const row=slots[t]
  list.innerHTML=stock?
- '<div class="eyebrow">Workshop inventory <span>'+s.items.length+' pieces</span></div>'+
+ '<div class="eyebrow">Workshop inventory <span>'+s.items.length+(s.items.length===1?' piece':' pieces')+'</span></div>'+
  (s.items.map((a,i)=>'<button class="stockRow '+(i===idx?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id+(a.parts?' · '+testLabel(a):''):' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')||'<p>Your rack is empty. Forge a piece to put it up for sale.</p>'):
  '<div class="eyebrow">Choose a part <span>'+row.length+' parts</span></div><div class="slotbar">'+row.map((n,i)=>'<button data-slot="'+i+'" class="'+(j===i?'lit':'')+'">'+n+'<span>'+(partName(t,i,p[i])||'Choose')+'</span></button>').join('')+'</div>'+
  '<div class="tierbar">'+['All',...roman].map((label,i)=>'<button data-tier="'+i+'" class="'+(filter===i?'lit':'')+'">'+label+'</button>').join('')+'</div>'+
  '<div class="motifs">'+[1,6,2,7,3,8,4,9,5,10].filter(v=>!filter||grade(v)===filter).map(v=>{
  const q=simple(t);q[j]=v
  const learnt=s.parts[t][j].includes(grade(v))
- return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':' · Locked')+'</span></button>'}).join('')+'</div>'
+ return '<button class="'+(p[j]===v?'lit':learnt?'':'unlearned')+'" data-pattern="'+v+'" aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+'</span>'+(learnt?'':glyph('lock'))+'</button>'}).join('')+'</div>'
  list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?
  '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div><div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>':'')
  if(stock&&item)list.insertAdjacentHTML('beforeend',edgeAppraisal(item.results?.grind))
@@ -90,7 +85,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  stage.style.visibility=stock&&piece?'visible':'hidden'
  $('drawing')?.remove()
  if(stock)preview(piece||sample(t))
- else $('display').insertAdjacentHTML('beforeend','<div id="drawing">'+gradeBar(p.some(Boolean)?d.d:0)+(p.some(Boolean)?image(sample(t,p),-2):'')+'</div>')
+ else $('display').insertAdjacentHTML('beforeend','<div id="drawing">'+(p.some(Boolean)?gradeBar(d.d)+image(sample(t,p),-2):'<div class="designPrompt">'+image(sample(t),-2)+'<span>Choose a '+row[j].toLowerCase()+' to begin</span></div>')+'</div>')
  }
  root.addEventListener('click',e=>{
  const b=(e.target as HTMLElement).closest('button')

@@ -1,0 +1,223 @@
+/* Design table and stockroom */
+#aTop,#families,#stores,#purchase {background:var(--walnut);border-color:var(--rim)}
+#aTop button,#families button {color:#ffdc9d}
+#families button+button,#stores>div+div {border-left:1px solid #f4c57930}
+#families img,#families svg {filter:drop-shadow(0 3px 3px #0a0302)}
+#atelier :is(#families,#aTop,.tierbar) .lit {
+  color:#301405; background:var(--gilt);box-shadow:inset 0 0 14px #854211,inset 0 0 0 2px #824810;
+}
+#gallery {--corner:76px;padding:8px;min-width:0}
+#catalog {padding:28px 15px 18px}
+#catalog .eyebrow {font-size:14px;letter-spacing:.7px;gap:10px;color:#381602;border-bottom:1px solid #81471d99;padding:0 4px 8px}
+#catalog .eyebrow span {color:#562309;text-align:right}
+#catalog .eyebrow:first-child {margin-inline:12px}
+#catalog p,.ratings {color:#341506;font-size:18px}
+.ratings b {color:#54250b;font-weight:600}
+.ratings>div>div {height:6px;border-radius:1px;background:#421e0aa1}
+.ratings>div>div>div {background:linear-gradient(90deg,#8c4214,#ffbd41);box-shadow:0 0 0 1px #773a0f}
+#catalog button {
+  color:#f7d392;border:1px solid #744116;border-radius:1px;
+  box-shadow:var(--bevel);background:var(--walnut);
+}
+#catalog button.lit {
+  color:#ffeaaa; background:var(--carving);border-color:#fff8b1;
+  box-shadow:inset 0 0 0 2px #d69031,inset 0 0 16px #ff9e2c77,0 0 0 2px #753306,0 2px 6px #672a09;
+}
+#catalog button:hover {filter:brightness(1.22)}
+#catalog .slotbar span,#catalog .stockRow span {color:#ebd4ac}
+#catalog .motifs span {display:block;padding:0 4px;font-size:11px;letter-spacing:.25px}
+#catalog .motifs button {padding:7px 0 10px}
+#catalog .motifs i {border:0}
+#catalog .motifs .glyph {position:absolute;top:5px;right:5px;margin:0;width:14px;height:14px}
+#catalog .motifs .unlearned img {opacity:.6;filter:grayscale(.9)}
+#catalog .motifs .unlearned span {color:#dac7b0}
+#catalog .tierbar {padding:2px;background:var(--walnut)}
+#catalog .tierbar button:not(.lit) {background:none;box-shadow:none;border-color:transparent}
+#catalog .sale button {width:100%;padding:11px}
+#catalog button:disabled {opacity:.62;cursor:default}
+#purchase {color:#ffe7b4;box-shadow:var(--bevel)}
+#purchase button:disabled {filter:grayscale(.5);opacity:.67}
+#stores .materialIcon {width:min(50px,5vw);height:min(39px,3.6vw)}
+#stores .used {background:#e2a04a2b;box-shadow:inset 0 3px #fac265}
+#stores .short {background:#8c311244;box-shadow:inset 0 3px #dc734a}
+#stores .short em {color:#ffa287}
+#display,#heat .metalView,#grind .scene {
+  background:radial-gradient(ellipse,#ae652327,#190b05b8 82%),var(--walnut);
+  box-shadow:inset 0 0 36px #0b0403a3;
+}
+#display::after {
+  content:"";position:absolute;inset:8px;pointer-events:none;
+  border:1px solid #e3ac5340;outline:1px solid #e3ac5329;outline-offset:3px;
+}
+#captionA {left:4%;color:#fff3ce;max-width:92%}
+#drawing {background:radial-gradient(ellipse,#20100966,#170b07ec),url(./forge.png) center/cover}
+#drawing img {inset:12% 5% 6% 12%;width:83%;height:82%;filter:drop-shadow(0 8px 12px #0f0404)}
+#drawing .designPrompt img {opacity:.84;filter:sepia(.25) drop-shadow(0 3px 4px black);inset:12% 8% 18%;width:84%;height:70%}
+.designPrompt span {
+  position:absolute;bottom:9%;left:50%;transform:translateX(-50%);
+  width:max-content;max-width:90%;font:600 clamp(12px,1.3vw,17px) Cinzel,serif;
+  background:var(--walnut);box-shadow:var(--bevel);border:1px solid var(--rim);color:#ffe5ad;padding:10px 19px;
+}
+#drawing .assay {left:19px;top:22%;height:68%}
+#drawing .assay div {border-color:var(--rim);background-color:#120a06}
+@media(min-width:801px) and (max-height:900px) {
+  #catalog {padding-top:24px}
+  #catalog .eyebrow {font-size:13px;padding-bottom:5px;margin-bottom:8px}
+  #catalog .eyebrow span {font-size:16px}
+  #catalog .tierbar {margin:9px 0}
+  #catalog .motifs button {padding:4px 0 6px}
+  #catalog .motifs img {height:clamp(34px,5vh,45px)}
+  #catalog .motifs {margin-bottom:10px}
+  .ratings {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}
+}
+@media(max-width:940px) {
+  #aTop .glyph {width:17px;height:17px;margin-right:3px}
+  #gallery {--corner:62px;padding:6px}
+  #stores span:not(.materialIcon){overflow-wrap:anywhere}
+  #catalog {padding:22px 11px 15px}
+}
+@media(max-width:800px){
+  #purchase {margin:0 -6px -6px}
+  #stores .materialIcon {width:33px;height:24px}
+  #catalog .motifs span {font-size:10px;letter-spacing:0}
+  #catalog .slotbar button {font-size:11px;letter-spacing:0;overflow-wrap:anywhere}
+  #catalog .slotbar span {font-size:15px}
+  #display #captionA {top:12px}
+  #drawing .assay {left:12px}
+  #purchase button:not(#refill){font-size:13px;padding-block:8px}
+}
+@media(max-width:600px){
+  #aTop>div:first-child{column-gap:6px;font-size:13px}
+  #aTop button {letter-spacing:0}
+  #aTop .glyph{width:13px;height:13px}
+  #purchase .sale button:not(#refill) {padding-inline:20px}
+  #catalog .eyebrow {font-size:12px}
+  .motifs {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #stores .materialIcon {width:28px;height:21px}
+  #stores b {font-size:12px}
+  #stores>div {min-width:0}
+}
+@media(max-width:380px) {
+  #aTop .glyph {display:none}
+  #aTop button {font-size:10px}
+  #catalog .motifs {grid-template-columns:repeat(2,1fr)}
+  #catalog .eyebrow {margin-inline:0}
+  #stores>div{flex-wrap:wrap}
+  #purchase .sale {display:grid}
+}
+
+/* Seal editor, guild register, collection, guide and delivery */
+#panel,.folio {--corner:75px;padding:37px 30px;scrollbar-color:#784018 transparent;scrollbar-width:thin}
+#panel:before,#panel:after {display:none}
+#panel {margin-inline:auto;width:95%}
+#panel .label,#panel .label span,.folio .label,.folio .label span,
+#panel :is(#career,.sub,#edit,.promotion,.promotion span,#edit span:first-of-type),
+.folio .entry,.folio .tier svg,.folio .entry svg {color:#59290e}
+#panel .track {background:#73340e7a;height:6px}
+#panel .track div {background:#974414}
+#panel .choice:not(.metal),#letters {background:var(--walnut);color:#ffe4aa;border-color:#714619}
+#panel .choice.selected {outline:2px solid #793508;box-shadow:inset 0 0 0 2px #ffcd73,0 0 10px #88310a99}
+#panel .choice.selected:after {color:#682c05;text-shadow:0 0 2px #ffcd73}
+#panel :is(#edit,.divider),.folio :is(.entry,.tier) {border-color:#793a1577}
+#panel .sub {min-height:35px;font-size:14px}
+#panel #edit svg {color:#6d380c}
+.folio .entry:hover {background:#702b0c21}
+.folio article>small {display:block;padding-right:29px}
+.folio .entry svg {flex:none}
+.folio #close {top:20px;right:23px;background:var(--walnut)}
+.folio #trace {margin-block:18px;filter:drop-shadow(0 3px 4px #5e2a1177)}
+.folio #step {margin-top:0}
+@media(max-width:600px){
+  #panel,.folio {--corner:58px;padding:31px 23px}
+  .folio p {font-size:18px}
+}
+
+/* Keep the focus on the moving markers and isolate the controls from the workbench. */
+:is(#working,#heat,#grind,#anvil) {
+  color:#ffeac1; background:radial-gradient(ellipse at 50% 30%,#a24f182e,transparent 75%),var(--walnut);
+  border:2px solid var(--rim);outline:1px solid #c6873f;outline-offset:-7px;
+  box-shadow:var(--bevel),0 12px 55px #0c0604e0,inset 0 0 34px #100501;
+}
+:is(#working,#anvil,#grind,#heat,.folio)::backdrop {background:#100704b8;backdrop-filter:blur(4px)}
+:is(#working,#heat,#grind,#anvil) h2 {
+  font:600 clamp(15px,3vw,20px)/1.3 Cinzel,serif;color:#ffdf9c;
+  margin:13px 0; text-shadow:0 1px 3px #140901;
+}
+:is(#working,#heat,#grind,#anvil) p {color:#ffebce;text-wrap:pretty}
+#working {padding:28px;width:min(420px,94vw);background:radial-gradient(ellipse at bottom,#91340d88,transparent 70%),var(--walnut)}
+#working h2 {white-space:normal;font-size:21px}
+#working .labour {filter:drop-shadow(0 0 12px #ff801c61)}
+#working #temper:empty {display:none}
+#working progress {appearance:none;height:13px;border:1px solid #d49149;background:#1c0b04;margin:13px 0}
+#working progress::-webkit-progress-bar {background:#1c0b04}
+#working progress::-webkit-progress-value {background:var(--gilt);box-shadow:0 0 10px #ff891d}
+#working progress::-moz-progress-bar {background:var(--gilt)}
+#working p {font-size:18px}
+#working:has(.dawn) {background:radial-gradient(ellipse at bottom,#272841d6,transparent 77%),var(--walnut)}
+/* Corner leaves sit outside the tap targets. */
+:is(#anvil,#grind,#heat)::before,:is(#anvil,#grind,#heat)::after {
+  content:"";position:absolute;top:0;left:0;pointer-events:none;
+  background:url(./textures/guild/leaf.svg) center/contain no-repeat;
+  width:clamp(35px,9vw,65px);aspect-ratio:1;
+}
+:is(#anvil,#grind,#heat)::after {right:0;left:auto;transform:scaleX(-1)}
+.workStages {
+  display:flex;justify-content:center;align-items:center;gap:7px;
+  list-style:none;padding:0;margin:0 0 14px;color:#d4b184;font:600 14px Cinzel,serif;
+}
+.workStages li {padding:6px 10px;white-space:nowrap;border-bottom:1px solid #905424}
+.workStages [aria-current] {background:var(--gilt);box-shadow:inset 0 0 7px #994e15;color:#321608}
+#anvil .blank {
+  height:46px;background:linear-gradient(90deg,transparent 33%,#712a0a 33% 33.65%,transparent 33.65% 66%,#712a0a 66% 66.65%,transparent 66.65%),
+    linear-gradient(165deg,#6a1907aa,transparent 40%,#fff0a399 67%,#fa6811a6),
+    linear-gradient(#ffb241,#e55015 42%,#ffec8a 49%,#ffb030 57%,#9a2008);
+}
+#anvil .zones button,#anvil .redo,#grind .redo,#grind .keys button:not(.primary) {background:var(--carving);box-shadow:var(--bevel)}
+#anvil .zones button[aria-pressed=true]:enabled,#grind .passes .current {
+  background:linear-gradient(#bb6c2266,#bb6c2222);box-shadow:inset 0 -3px #ffcb6f,inset 0 0 13px #fc993c66;
+}
+#anvil .zones button[data-target=met] span {color:#c6e7a0}
+#anvil .zones button[data-target=over] span {color:#ffa686}
+#anvil .beat,#grind .gauge {
+  border:1px solid var(--rim);outline:1px solid #6f411b;outline-offset:2px;
+  background:repeating-linear-gradient(90deg,#fffbde40 0 1px,transparent 1px 5%),#100805;
+}
+#anvil i,#grind .gauge::before {background:linear-gradient(#ffe095,#d9821b);box-shadow:0 0 13px #ed9b3455}
+#anvil strong,#grind .gauge b {box-shadow:0 0 0 1px #271002,0 0 7px #fffeca}
+#anvil .beat {height:24px}
+#grind .passes {font:600 15px Cinzel,serif}
+#grind .passes div {padding-top:7px}
+#grind .passes span {font:17px 'EB Garamond',serif}
+#grind .scene,#heat .metalView {border:1px solid var(--rim);background:radial-gradient(ellipse at bottom,#bd5e2466,#130904bd),url(./forge.png) center 60% / cover}
+#grind .redo {margin-bottom:9px}
+#heat .primary,#grind .primary,#anvil .primary,#anvil .accept {min-height:50px}
+#heat h2 {min-height:2.5em;align-content:center}
+#heat .track {border-block:1px solid #341909}
+#heat .scale {color:#fae6bd}
+#heat p {font-size:19px}
+@media(max-width:540px),(max-height:670px){
+  #anvil,#heat,#grind {padding:19px 16px}
+  .workStages{font-size:12px;gap:4px;margin-bottom:9px}
+  .workStages li{padding:6px}
+  :is(#anvil,#heat,#grind) h2{font-size:16px;margin:9px 0}
+  #anvil .zones button{font-size:13px}
+  #anvil .blank{height:34px}
+  #grind .passes {font-size:13px}
+  #grind .passes span {font-size:15px}
+  #grind p,#anvil p,#heat p{font-size:17px}
+}
+@media(max-height:600px){
+  #working {padding:14px}
+  #working .labour {height:18dvh}
+  #working h2,#working progress {margin-block:6px}
+  .workStages li{padding-block:3px}
+  #anvil p,#grind p{margin-block:6px;font-size:16px}
+  #anvil .blank{height:24px;margin-block:8px}
+  #grind .scene{height:50px}
+  #heat .metalView{height:100px}
+  #heat h2{min-height:0}
+  #heat p{min-height:0}
+}
+@media(prefers-reduced-motion:reduce) {
+  #working::before,#working::after,body:has(#working) #world,.mallet,.flame,.flash {animation:none}
+}

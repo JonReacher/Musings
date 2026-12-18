@@ -372,8 +372,6 @@ export function portrait(renderer,scene,item,slot=-1){
  const cv=document.createElement('canvas');cv.width=w;cv.height=h
  const ctx=cv.getContext('2d'),data=ctx.createImageData(w,h)
  for(let i=0;i<h;i++)data.data.set(pixels.subarray(i*w*4,(i+1)*w*4),(h-i-1)*w*4)
- if(plan)for(let i=0;i<data.data.length;i+=4){
- data.data[i]=228;data.data[i+1]=201;data.data[i+2]=148}
  ctx.putImageData(data,0,0)
  const url=cv.toDataURL()
  if(cache.size>260)cache.clear()

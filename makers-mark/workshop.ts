@@ -4,7 +4,7 @@ import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
 import {goal,offers,nextVisitor,refreshment,snacks} from './shift'
-import {resource} from './atelier'
+import {glyph,resource,stationIcon} from './guild'
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
 import {ledger,queue} from './ledger'
@@ -44,7 +44,11 @@ function commit(msg,step=''){
  save();tone(330+level(s)*2)
  if(!follow(step,msg)){notice=msg;render();desk.scrollTop=0}}
 function bag(){
- return '<hr><small>SUPPLIES</small><div class="bag">'+mat.map((m,i)=>`<span><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></span>`).join('')+'</div>'}
+ const stock=lots(s)
+ return '<hr><small>Supplies</small><div class="bag">'+mat.map((m,i)=>
+   '<div>'+resource(i)+'<div><b>'+s.stock[i]+'</b> '+m+'<div class="by">'+tally(stock[i])+'</div></div></div>'
+ ).join('')+'</div>'
+}
 function next(): [number,string,string?] {
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
  if(state.active&&s.items.some(a=>evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
@@ -82,30 +86,40 @@ function guidance(){
  const button=action((i>=5?'Open ':'Walk to ')+[...stations,'Inventory','Perks'][i]+' →',route,true,'next')
  const hint='<p>'+text+'</p>'+(pending?resume:tab===i?'':button)
  if(tab>=0)return hint
- const stepCard='<small>Next step</small>'+hint
- return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
+ const stepCard='<div class="nextStep"><small>Next step</small>'+hint+'</div>'
+ return notice||pending||(!state.count&&s.xp>0)?stepCard+brief:brief+stepCard
 }
 function patrons(){
  const proof=courtProof(state)
  const progress=state.count>=4&&!state.royal?'<p>Court · '+proof.excellent+'/3 distinct Masterwork briefs · '+state.skill+'/15 guild points · '+(proof.referral?'Regional referral earned':'Earn a recommendation with 4 personal trust and 6 standing in that region.')+'</p>':''
  const last=state.archive[0]
- return (last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':'')+progress+briefs(state).map(j=>{
+ return (last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':'')+progress+briefs(state).map((j,index)=>{
  const active=state.active
- const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
+ const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+<br>'+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
  const due=active?'Due day '+j.due:j.days+' days including today'
- const pay=j.fee+' silver including '+j.deposit+' deposit, plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
+ const pay=j.fee+' silver including '+j.deposit+' deposit<br>Plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
  const button=active?(j.replacement?'<p>Replacement supplies issued.</p>':'')+(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
  (j.index>=2&&!s.pending.length?action('Release brief',()=>{
    for(const a of s.items)if(a.commission?.orderId===j.orderId)delete a.commission
    delete state.active;commit('Brief released. Your stock is unchanged.')
  },true,'releaseBrief','link'):''):action('Accept · '+j.client,()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)},!s.pending.length,'brief'+j.index)
- return '<small>'+j.client+' · '+j.title+'</small><p>“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
+ return '<div class="brief">'+(!index?'<img class="standard" src="textures/guild/banner.webp" alt="">':'')+
+   '<div class="letter"><h2>'+j.client+' · '+j.title+'</h2><p>“'+j.brief+'”</p>'+
+   '<div class="terms">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+
+   (j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button+'</div></div>'
  }).join('<hr>')
 }
 function landing(){
- return mapEntry(state,action,save,render)+'<small>WALK TO</small><div class="two">'+stations.map((n,i)=>action(n,()=>go(i),true,'visit'+i)).join('')+'</div>'+
- '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff')+'<div class="two">'+action('Guild poster',()=>go(5),true,'visitPoster')+action('Market rates',()=>go(6),true,'visitMarket')+action('Coffee & food',()=>go(7),true,'visitFood')+action('Display',()=>go(8),true,'visitDisplay')+ '</div>'+action('Yard · Straw knight',()=>go(9),true,'visitKnight')+bag()}
-function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
+ const variants=['Guild poster','Market rates','Coffee & food','Display','Yard · Straw knight']
+ const ids=['Poster','Market','Food','Display','Knight']
+ return '<div id="routes"><small>Walk to</small><div class="stationList">'+
+  stations.map((name,i)=>action(stationIcon(i)+name,()=>go(i),true,'visit'+i)).join('')+'</div>'+
+  '<div class="two">'+variants.map((name,i)=>action(stationIcon(i+5)+name,()=>go(i+5),true,'visit'+ids[i])).join('')+
+  mapEntry(state,action,save,render)+'</div><hr><small>Workshop business</small>'+
+  '<p>'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</p>'+
+  '<div class="two">'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+
+  action('Production & staff',()=>open(7),true,'staff')+'</div>'+bag()+'</div>'
+}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
 const book=ledger(state,action,commit,open,run,()=>go(3))
 function welcomeVisitor(){
@@ -140,9 +154,11 @@ function exhibit(){
  return [false,true].map(small=>'<small>'+(small?'Dagger table':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.open(true))
 }
 function hud(){
- $('log').textContent='Day '+s.day+' · '+clock(s)+' · Journal'
+ const time=clock(s)
+ $('logTime').textContent='Day '+s.day+' · '+time.slice(0,5)
+ $('period').textContent=time.slice(5)
  $('world').style.filter='brightness('+(s.shift.minute<360||s.shift.minute>=1260?.57:s.shift.minute>=1020?.8:1)+')'
- if($('deskTime'))$('deskTime').textContent='D'+s.day+' · '+clock(s).slice(0,5)
+ if($('deskTime'))$('deskTime').textContent='D'+s.day+' · '+time.slice(0,5)
  if($('queue'))$('queue').textContent=queue(s)
 }
 setInterval(()=>{
@@ -150,10 +166,10 @@ setInterval(()=>{
  hud()
 },500)
 function refinery(){
- return worker()+recipes(s).map(([[a,n],[b,k],min],i)=>{
+ return '<div class="recipes">'+recipes(s).map(([[a,n],[b,k],min],i)=>{
  const energy=cost(s,10),seconds=duration(s,!i?2.5:i<4?3.5:5)
  const ok=skill(s)>=min&&s.stock[a]>=n&&(!i||s.stock[1]>=1)&&stamina(s)>=energy
- return action(n+' '+mat[a]+' → '+k+' '+mat[b]+(i===7?' + 1 crude iron':'')+'<div class="by">'+(skill(s)<min?'Requires Smithing '+min:(i?'1 charcoal · ':'')+energy+' stamina · '+forecast(s,30))+'</div>',()=>run('Refining '+mat[b],seconds,()=>{
+ return action(resource(b)+'<span>'+n+' '+mat[a]+' → '+k+' '+mat[b]+(i===7?' + 1 crude iron':'')+'<div class="by">'+(skill(s)<min?'Requires Smithing '+min:(i?'1 charcoal · ':'')+energy+' stamina · '+forecast(s,30))+'</div></span>',()=>run('Refining '+mat[b],seconds,()=>{
  const q=roll(level(s),min).q
  const msg=refine(s,i)
  if(!msg)return
@@ -161,9 +177,9 @@ function refinery(){
  advanceWork(state,30)
  commit(tally([q])+' · '+msg, 'ref'+i)
  }),ok,'ref'+i)
- }).join('')+bag()}
+ }).join('')+'</div>'+bag()}
 function smelter(){
- return worker()+'<p>One piece per firing.</p>'+
+ return '<p>One piece per firing.</p>'+
  (s.items.map((item,i)=>{
  const energy=cost(s,16)
  return action(item.name+(item.id?' #'+item.id:'')+' · 1 charcoal · '+energy+' stamina · '+forecast(s,45),()=>run('Salvage · '+item.name,duration(s,3+item.tier*.55),()=>{
@@ -183,7 +199,7 @@ function trade(){
  commit('+4 hardwood · +2 ore · '+types[type],'loot')},s.lootDay!==s.day,'loot')+
  [0,2,1].map(i=>{
  const price=[3,5,4][i]
- return action('Buy 4 '+mat[i]+' · '+price+' silver<div class="by">'+s.stock[i]+' in stock · '+forecast(s,15)+' · '+quote(price)+'</div>',()=>{
+ return action(resource(i)+'Buy 4 '+mat[i]+' · '+price+' silver<div class="by">'+s.stock[i]+' in stock · '+forecast(s,15)+' · '+quote(price)+'</div>',()=>{
  state.silver-=price;advanceWork(state,15);s.stock[i]+=4;commit('Bought 4 '+mat[i]+' · −'+price+' silver')},state.silver>=price,'buy'+i)
  }).join('')+
  (!s.helper?action('Hire a charcoal burner · 30 silver<div class="by">'+quote(30)+'</div>',()=>{state.silver-=30;s.helper=true;commit('Mira hired · Open Production to assign work')},state.silver>=30,'hire'):'<p>Mira · '+s.energy+' stamina</p>')+bag()}
@@ -203,22 +219,51 @@ function perksPanel(){
  return '<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+
  '<div class="by">Earn a point every 15 levels. Nails train to 10, horseshoes to 25. Forged designs train 50 levels past their requirement.</div>'+
- perks.map(([v,n,d])=>'<p>'+(level(s)>=v?'✓ ':'')+v+' · '+n+'</p><div class="by">'+d+'</div>').join('')+
+ '<div class="perkList">'+perks.map(([v,n,d])=>'<div class="'+(level(s)>=v?'earned':'')+'"><b>'+v+'</b><div>'+(level(s)>=v?'✓ ':'')+n+'<div class="by">'+d+'</div></div></div>').join('')+'</div>'+
  (s.helper?'<p>Mira · Smithing '+Math.floor(s.helperXP/10)+' · '+s.energy+' stamina</p>':'')}
+function showRoutes(){
+ if(tab!==-1)open()
+ $('routes').scrollIntoView({block:'start'})
+}
+function deskNav(){
+ const pages:[string,()=>void][]=[['Overview',()=>open()],['Stations',showRoutes],['Inventory',()=>open(5)],['Perks',()=>open(6)]]
+ if(state.signature)pages.push(['Mark',edit])
+ return '<div class="deskNav" role="navigation" aria-label="Journal pages">'+pages.map(([label,fn],i)=>link(label,fn,'page'+i)).join('')+'</div>'
+}
+$('log').innerHTML=glyph('journal')+'Journal <span id="logTime"></span><span id="period"></span>'
 function render(){
  buttons.clear()
  init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
  shop.dataset.station=String(tab)
- $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span>Stamina <span class="bar"><div style="width:'+s.stamina+'%"></div></span>'+s.stamina+'</span><span>'+state.silver+' silver</span>'+link('Inventory ('+s.items.length+')',()=>open(5),'bag')
- const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span>'+s.stamina+' stamina</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
- const top=tab<0?'':('<small>DAY '+s.day+' · SMITHING '+level(s)+' · '+s.xp+' XP</small><h1>'+[...stations,'Inventory','Perks','Production','Village orders','Guild poster','Market rates','Coffee & food','Finest stock'][tab]+'</h1>')
+ $('meters').innerHTML=link(glyph('hammer')+'Smithing '+level(s),()=>open(6),'skills')+
+  '<span>'+glyph('stamina')+'<span class="srOnly">Stamina </span><span class="bar"><span style="width:'+Math.min(100,100*s.stamina/120)+'%"></span></span>'+s.stamina+'</span>'+
+  '<span>'+glyph('silver')+state.silver+' silver</span>'+link(glyph('bag')+'Inventory ('+s.items.length+')',()=>open(5),'bag')
+ const header='<div class="bookTitle"><span>Workshop Journal</span></div><div id="funds">'+
+  '<span>'+glyph('silver')+'<b id="balance">'+state.silver+' silver</b></span>'+
+  '<span>'+glyph('stamina')+s.stamina+' stamina</span>'+
+  '<span>'+glyph('time')+'<span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span></span>'+
+  action('× Close',closeDesk,true,'shut','link')+'</div>'
+ const heading=[...stations,'Inventory','Perks','Production','Village orders','Guild poster','Market rates','Coffee & food','Finest stock'][tab]
+ const top=tab<0?'':'<div class="deskHeading"><h1>'+(tab<5?stationIcon(tab):'')+heading+'</h1><small>Smithing '+level(s)+' · '+s.xp+' XP</small></div>'
  const content=tab<0?landing():[refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
- const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+resource(i)+s.stock[i]+'</span>').join('')+'</div>'
+ const stock=lots(s)
+ const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(stock[i])+'">'+
+   resource(i)+'<span class="srOnly">'+name+' </span>'+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
  shop.insertAdjacentHTML('beforeend','<div id="purse"><div class="milestone">'+(level(s)<30?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'+strip+'</div>')
- desk.innerHTML=header+strip+'<div class="scrollDesk"><div class="row deskNav">'+link('Overview',()=>open())+link('Inventory',()=>open(5))+link('Perks',()=>open(6))+(state.signature?link('Mark',edit):'')+'</div><hr>'+top+
- (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'<div id="advice">'+guidance()+'</div>'+
- (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'
+ desk.innerHTML=header+strip+deskNav()+'<div class="scrollDesk">'+top+
+  (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'<div id="advice">'+guidance()+'</div>'+
+  (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'
+ const pages=desk.querySelectorAll('.deskNav button')
+ const scroll=desk.querySelector<HTMLElement>('.scrollDesk')
+ function highlight(){
+   const routes=scroll.querySelector<HTMLElement>('#routes')
+   const inOverview=routes && routes.offsetTop > scroll.scrollTop+scroll.clientHeight/2
+   const current=inOverview?0:tab===5?2:tab===6?3:1
+   pages.forEach((button,i)=>button.setAttribute('aria-current',i===current?'page':'false'))
+ }
+ scroll.onscroll=highlight
+ highlight()
  document.querySelectorAll<HTMLButtonElement>('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }
 function home(reset=false,message=''){

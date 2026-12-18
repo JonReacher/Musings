@@ -1,3 +1,4 @@
+import {stageHeading} from './guild'
 import {
   alignment, drift, grind, improvementLimit, inspectPass, onTarget, reworkOffer,
   sections, step, sweepMs, timing, type Pass, type Trace,
@@ -62,7 +63,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void)
   dialog.id = 'grind'
   dialog.setAttribute('aria-labelledby', 'wheel-title')
   dialog.innerHTML = `
-    <small>Grinding wheel · 3 of 3</small>
+    ${stageHeading('Grind')}
     <h2 id="wheel-title"></h2>
     <div class="passes">${sections.map(s => '<div>' + s + '<span></span></div>').join('')}</div>
     <div class="scene" aria-hidden="true">

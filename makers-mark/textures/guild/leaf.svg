@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="brass" x2=".92" y2=".65">
+      <stop stop-color="#fff2a9"/><stop offset=".2" stop-color="#bc732e"/><stop offset=".36" stop-color="#ffdd7c"/><stop offset=".58" stop-color="#794116"/><stop offset=".77" stop-color="#eda547"/><stop offset="1" stop-color="#ffed9b"/>
+    </linearGradient>
+    <g id="curl">
+      <path d="M2 94V2H94M7 80V8H77M10 53Q10 22 41 22C66 19 65 3 78 4M14 15Q30 27 46 13Q55 7 65 9" fill="none" stroke="url(#brass)" stroke-width="1.6"/>
+      <path d="M18 18c10-2 10-13 25-7-9-1-13 11-25 7m13 7c18-2 18 15 3 12 9-3 3-10-3-8-11 2-9 16-20 17 6-3 6-19 20-21m11-2c6-1 15 5 24-9-2 8-10 18-24 9M77 5l5-4 5 4-5 4Z" fill="url(#brass)" stroke="#8f501e" stroke-width=".55"/>
+    </g>
+  </defs>
+  <use href="#curl"/><use href="#curl" transform="matrix(0 1 1 0 0 0)"/>
+  <path d="M1 1 20 8 27 27 8 20Z" fill="url(#brass)" stroke="#4d2b0f"/>
+  <path d="M5 5 18 11 23 23 11 18Z" fill="#462610" stroke="#ffdd77"/>
+  <path d="M9 9 16 12 19 19 12 16Z" fill="url(#brass)"/>
+</svg>

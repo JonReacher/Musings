@@ -14,7 +14,7 @@ Run all nine simulation suites with `npm run test:sim`. Use `node regional-map.b
 
 ### The Twelve Kingdoms
 
-Open **Regional map & gifts** from the workshop journal. Select a settlement to send the wagon along the shortest route, or open the satchel to choose from all twelve. Drag to pan and pinch or scroll to zoom. The book shows your journeys. Use **Gifts** or a town’s envelope for the original courier contacts. **Esc** closes the active panel, then returns to the workshop journal.
+Open **Stations → Regional map & gifts** from the workshop journal. Select a settlement to send the wagon along the shortest route, or open the satchel to choose from all twelve. Drag to pan and pinch or scroll to zoom. The book shows your journeys. Use **Gifts** or a town’s envelope for the original courier contacts. **Esc** closes the active panel, then returns to the workshop journal.
 
 The map files live in `atlas/`. The build bundles the interface with the game and copies its illustrations, fonts and licenses from `textures/kingdoms/`. The map loads those assets when opened.
 
@@ -36,7 +36,9 @@ Use WASD to move, Shift to hurry, move the mouse or press the arrow keys to look
 
 ### First shift
 
-Read Osric’s brief in the journal. Press J to reopen it. Station hints respond to your current supplies, skill and commission.
+Read Osric’s brief in the journal. Press J to reopen it. **Overview** shows your commissions and next step. **Stations** jumps to workshop routes, village orders and production. **Inventory** lists weapons and supplies by quality. **Perks** shows training limits and unlocks. Station hints respond to your current supplies, skill and commission.
+
+Run `node journal.browser.test.cjs` with the local server running to check journal navigation at five viewport sizes, station label placement and accepting the first brief. The banner, parchment frame, corner ornament and material icons live in `textures/guild/`.
 
 [Career update guide](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
 

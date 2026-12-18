@@ -95,98 +95,22 @@ aside .label{margin:14px 0 9px}
 @media(max-height:760px) and (min-width:761px){aside{padding:20px}aside p{line-height:1.15}aside h1{font-size:25px}.stats{margin-bottom:9px}}
 [hidden]{display:none!important}
 
-#meters,#walkHelp{display:flex;justify-content:space-between;align-items:center;color:#dbc59c;font-size:18px;gap:8px}
-#meters{margin-bottom:18px;flex-wrap:wrap}
-#walkHelp{justify-content:center;margin-top:18px;color:#bfb09a}
-#desk{width:100%;padding:24px;max-height:calc(100dvh - 122px);overflow:auto;scrollbar-width:thin;margin:0}
-#desk:before,#desk:after{display:none}
-#desk h1{margin-top:6px}
-#desk button:not(.primary),#meters button{font-size:13px;color:var(--gold)}
-#desk .action,#desk select{width:100%;padding:10px 9px;text-align:left;background:#120f0bb8;border:1px solid var(--line);margin:4px 0;color:var(--ink)}
-#desk button:disabled{opacity:.57;cursor:default;filter:none}
-#desk .primary{margin-top:12px}
-#desk .row{justify-content:space-between;flex-wrap:wrap}
-#desk p{font-size:18px}
-#desk .label{margin:11px 0 6px}
-#desk hr{border:none;border-top:1px solid var(--line);margin:13px 0}
-#desk .bag{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;font-size:16px;color:#cab99e}
-#desk b{color:#f4d08b;font-weight:400}
-#desk select{font:16px Georgia}
-#desk .two{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
-#notice{background:#2d301f;padding:9px 12px;color:#e3dda9;font-size:17px;margin:8px 0}
-#meters .bar{width:90px;display:inline-block;vertical-align:middle;height:6px;background:#493e35;margin:0 6px}
-.bar div{height:100%;background:#b4b980}
-@media(max-width:900px){#shop{display:block;padding:14px}#hall,#desk{max-width:680px;margin:auto}#desk{max-height:none}#room button{font-size:12px;padding:5px 8px}#walkHelp,#meters{font-size:15px;margin:10px 0 16px}#room button:before{display:none}}
-@media(max-width:500px){#room button{font-size:11px;padding:6px}#meters .bar{width:42px}#meters{gap:5px}#walkHelp{font-size:14px}#desk{padding:19px}}
 .primary:hover{color:#251708;filter:brightness(1.08)}
-#desk .primary:disabled{background:#786344;color:#201811;opacity:1}
 @media(prefers-reduced-motion:reduce){.moving div,.glow{animation:none}}
-#world,#log{display:none}
 body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#171514,#0d0b0a)}
 #shop.first{display:block;position:relative;padding:0;height:calc(100dvh - 62px);min-height:245px}
-.first #hall{display:contents}
 .first #room,.first #walkHelp,.first:not(.reading) #desk{display:none}
 .first #world{display:block;position:absolute;inset:0;overflow:hidden;background:#100f0c}
 #walkCanvas{outline:0;cursor:crosshair}
 #world.steering,#world.steering *{cursor:none}
 #world.steering #aim{display:none}
 .edges{position:absolute;inset:0;background:radial-gradient(ellipse,#0000 46%,#0c07022c 75%,#0603048c),linear-gradient(#0604038a,transparent 18%,transparent 82%,#080502ac);pointer-events:none}
-.first #desk{position:absolute;z-index:5;right:16px;top:16px;max-height:calc(100% - 32px);width:min(410px,calc(100% - 32px));box-shadow:0 0 65px #000b}
-#desk #shut{display:block;margin:0 0 12px auto}
-.first #meters,.first #log{position:absolute;top:18px;display:flex;align-items:center;gap:23px;background:#110d09ba;padding:9px 17px;border:1px solid #bb97545c;border-radius:3px;margin:0;font-size:16px;min-height:43px}
-.first #meters{right:2%}
-.first #log{left:2%;font-size:14px;color:var(--gold)}
-.pin,#use{position:absolute;transform:translate(-50%,-50%);font:600 14px Cinzel;color:#ffe5ae;background:#170e07db;box-shadow:0 4px 12px #0007;border:1px solid #cba974b5;padding:6px 14px;border-radius:2px;white-space:nowrap}
-.pin:after{content:'';position:absolute;width:6px;height:6px;left:calc(50% - 4px);bottom:-5px;background:#ebbf74;transform:rotate(45deg);border:1px solid #543821}
 #aim{position:absolute;pointer-events:none;top:50%;left:50%;width:5px;height:5px;box-shadow:0 0 4px black;background:#fff9df;border-radius:50%}
-#tips,#use{bottom:20px;left:50%;text-align:center}
-#use{bottom:48px;padding:10px 23px}
-#tips{position:absolute;transform:translateX(-50%);pointer-events:none;color:#fff0d5;text-shadow:1px 2px 4px #000;white-space:nowrap;font-size:17px}
-.reading #places,.reading #use,.reading #aim,.reading #stick,.reading #tips{display:none}
 #stick{display:none;touch-action:none;position:absolute;bottom:25px;left:25px;width:90px;height:90px;background:#100c0960;border:1px solid #fff7;border-radius:50%}
 #stick div{margin:26px;width:36px;height:36px;border-radius:100%;background:#f5daad83}
-@media(pointer:coarse),(max-width:760px){#stick{display:block}#tips{display:none}#use{bottom:12px;left:60%}}
-@media(max-width:760px){
- .first #meters{left:8px;right:8px;top:7px;min-height:32px;padding:4px 7px;font-size:13px;gap:4px}
- .first #log{top:auto;bottom:8px;left:auto;right:8px;font-size:11px;padding:6px;min-height:28px}
- .first #meters button{font-size:11px}
- #use{bottom:42px;font-size:12px}
- .pin{font-size:12px;padding:6px 10px}
- #shop.first #desk{max-height:calc(100% - 32px)}
-}
 @media(max-width:460px){.brand{display:none}nav{gap:9px}nav button{font-size:11px}}
-.quiet #places,.quiet #tips,.quiet #aim,.first.reading #meters{display:none}
-.first.reading #log{z-index:0}
-.first #desk{background:linear-gradient(125deg,#221f1bf9,#110f0dfc)}
-/* Only the action list scrolls. The purse and labor budget stay in the panel. */
-#shop.first.reading #desk{display:flex;flex-direction:column;padding:7px;overflow:hidden;width:min(422px,calc(100% - 24px));right:12px;top:12px;max-height:calc(100% - 24px)}
-#funds{display:flex;flex:none;align-items:center;justify-content:space-between;gap:8px;padding:12px;background:#30271e;border-bottom:1px solid var(--line);font-size:18px;white-space:nowrap}
-#desk #shut{margin:0;padding:5px}
-#desk #balance{color:#f2cd85;font-weight:600}
-.scrollDesk{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#916f42 transparent;padding:14px 16px 18px}
-.scrollDesk summary{cursor:pointer;color:var(--gold);margin:8px 0}
-.scrollDesk button{scroll-margin-block:10px}
-#advice:empty{display:none}
-#world:has(+ #log) #use{bottom:12%}
-#desk #advice{padding:10px 13px;margin:12px 0;background:#41332188;border-left:2px solid var(--gold)}
-#desk #advice p{margin:3px 0 5px;color:#f5e9d8;font-size:18px}
-#desk button.primary{color:#21180e}
-#desk .by{line-height:1.22}
-#desk .action .by{margin-top:4px;font:17px 'EB Garamond';color:#cdbca3}
-#desk button.action:disabled{opacity:.69}
-#desk .deskNav{gap:7px}
 dialog{max-height:calc(100dvh - 34px);overflow:auto}
 dialog #close{background:#1a1814}
-@media(max-width:900px){
- #shop.first.reading #log{display:none}
-}
-@media(max-width:500px){
- #funds{font-size:16px;padding:9px 6px;gap:3px}
- #desk #shut{font-size:11px}
- .scrollDesk{padding:14px 11px}
- dialog{padding:24px}
- #desk button:not(.primary){font-size:12px}
-}
 @media(max-height:540px){
  #stick{left:auto;right:12px;bottom:46px}
 }
@@ -204,15 +128,9 @@ dialog #close{background:#1a1814}
 #world{transition:filter 2s}
 body:has(#working) #world{animation:glow .65s infinite alternate}
 @keyframes glow{to{filter:brightness(1.23) sepia(.24)}}
-#deskTime{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
-@media(max-width:390px){#shop #funds{font-size:14px;flex-wrap:wrap}#shop #funds button{padding:5px;font-size:11px}#deskTime{font-size:12px}}
-.resources{display:grid;grid-template-columns:repeat(9,1fr);flex:none;background:#1d1812e8;border-bottom:1px solid #73593a;padding:5px 0}
-.resources span{display:grid;justify-items:center;color:#ebcd94;font:15px Georgia,serif}
-.resources svg{width:29px;max-width:95%;height:18px}
 #purse{position:absolute;left:50%;bottom:65px;width:min(390px,90%);transform:translateX(-50%);pointer-events:none}
 .reading #purse,.quiet #purse{display:none}
 @media(max-width:800px){#purse{bottom:auto;top:56px;width:min(330px,92%)}}
-@media(max-height:540px){.resources span{display:flex;justify-content:center;font-size:12px}.resources svg{width:17px}}
 .milestone{padding:7px 10px;background:#24190fe6;color:#e8cb90;text-align:center;font-size:16px;border-top:1px solid #78572f}
 #visitor{max-width:415px;background:radial-gradient(ellipse at top,#3a2c1e,#181512 72%);border:1px solid #ac8754}
 #visitor p{font-size:19px}

@@ -1,0 +1,157 @@
+/* Materials shared by the workshop surfaces. The map and couriers have their own theme. */
+:root {
+  --brass: #edc272;
+  --rim: #ad7537;
+  --walnut: linear-gradient(110deg,#1d0e07ed,#25140ade 43%,#100905e8),
+    url(./textures/rough_woodDiffuse.jpg) center / 520px;
+  --carving: linear-gradient(#482817cf,#241207e0 50%,#170a04db),
+    url(./textures/rough_woodDiffuse.jpg) center / 370px;
+  --gilt: linear-gradient(105deg,#b47028,#ffdd8e 22%,#f8c16c 55%,#ffda8d 75%,#ae621c);
+  --bevel: inset 0 0 0 2px #190f07, inset 0 0 0 3px #b07a3a88,
+    inset 0 1px 9px 3px #0c0501b3, 0 2px 5px #1b09096b;
+  --paper: #f2cb8a;
+  --sepia: #2b1307;
+  --umber: #613616;
+  --pointed: polygon(0 50%, 13px 0, calc(100% - 13px) 0,100% 50%,calc(100% - 13px) 100%,13px 100%);
+}
+.srOnly { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+.glyph {
+  width:1.25em; height:1.25em; margin-right:.36em; vertical-align:-.24em;
+  color:var(--brass); filter:drop-shadow(0 1px 1px #120701);
+}
+.materialIcon {
+  display:inline-block; flex:none; width:46px; height:34px;
+  background:url(./textures/guild/supplies.webp) no-repeat; background-size:300% 300%;
+  filter:drop-shadow(0 2px 2px #1707059c);
+}
+body > header,body:has(.first:not([hidden])) > header {
+  background:linear-gradient(#11070124,#0005),var(--walnut);
+  border-bottom:1px solid #c78e44; box-shadow:inset 0 -3px #180b04,inset 0 -4px #a7733480,0 2px 12px #0e040394;
+}
+.brand { color:#ffdfa3; letter-spacing:.04em; text-shadow:0 2px 3px #100601 }
+.brand svg { color:var(--brass); filter:drop-shadow(0 2px 3px #130700) }
+header nav { gap:12px }
+header nav button { color:#d8c5a6; padding:0 20px; letter-spacing:1.2px }
+header nav .active {color:#ffdc8b; background:linear-gradient(transparent,#a36b252b 75%,#db9c3644)}
+header nav .active:after {border:1px solid #562906;box-shadow:0 0 8px #ffb747}
+#tools button,#close {background:var(--carving);box-shadow:var(--bevel);border-color:var(--rim)}
+:is(header,#shop,#atelier,main,.folio,#heat,#grind,#anvil) button:focus-visible {
+  outline:2px solid #fff1ac;outline-offset:-4px;box-shadow:0 0 0 2px #753a0e;
+}
+@media(max-width:760px) {
+  header nav button{padding:0 7px;letter-spacing:.25px}
+  header nav {gap:4px}
+  #tools button{width:34px;height:34px}
+}
+@media(max-width:360px) {header nav button{padding:0 3px}}
+@media(min-width:350px) and (max-width:560px) {
+  header .brand {display:flex}
+  header .brand svg {width:30px}
+  header nav button {font-size:11px}
+}
+/* Embossed actions with a bright edge and two inset studs. */
+:is(#desk,.folio,#panel,#heat,#grind,#anvil,#purchase) :is(.primary,.accept),
+#desk :is(#next,.brief .action), #purchase button:not(#refill) {
+  position:relative; isolation:isolate; clip-path:var(--pointed); height:auto;
+  min-height:44px; padding:10px 26px; background:var(--gilt); color:#ffe09b;
+  border:none; outline:0; font:600 15px/1.24 Cinzel,serif; letter-spacing:1px;
+  text-align:center; text-shadow:0 1px 2px black;
+}
+:is(#desk,.folio,#panel,#heat,#grind,#anvil,#purchase) :is(.primary,.accept)::before,
+#desk :is(#next,.brief .action)::before, #purchase button:not(#refill)::before {
+  content:""; position:absolute; z-index:-1; inset:1.5px; clip-path:var(--pointed);
+  background:radial-gradient(circle at 17px 50%,#ffdb89 1px,#89541b 2px,transparent 3px),
+    radial-gradient(circle at calc(100% - 17px) 50%,#ffdb89 1px,#89541b 2px,transparent 3px),var(--carving);
+  box-shadow:var(--bevel);
+}
+:is(#desk,.folio,#panel,#heat,#grind,#anvil,#purchase) button:enabled:hover {filter:brightness(1.24)}
+:is(#desk,.folio,#panel,#heat,#grind,#anvil,#purchase) button:enabled:active {filter:brightness(.85)}
+:is(#desk,#anvil,#heat,#grind,#panel,#purchase,.folio) button:focus-visible {outline:2px solid white;outline-offset:-5px}
+/* Walking, station signs and supplies */
+#shop.reading #world::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse,#240f0444,#15090699); backdrop-filter:blur(2px) sepia(.22);
+}
+#shop.reading :is(#log,#meters,#places,#use,#aim,#stick,#tips),
+.quiet :is(#places,#tips,#aim) {display:none}
+#meters,#log,.pin,#use,#purse,.receipt,div#trial div,#trial footer,#parts,#controls {
+  background:var(--walnut);border:1px solid var(--rim);box-shadow:var(--bevel),0 4px 10px #16080578;
+  color:#f8e5bd; border-radius:2px;
+}
+#meters,#log {
+  position:absolute; top:18px; display:flex; justify-content:space-between;
+  align-items:center; min-height:48px; gap:19px; padding:6px 17px; font-size:17px;
+}
+#log {left:2%;gap:5px;color:#ffda91;font-size:15px}
+#logTime {margin-left:7px; padding-left:12px; border-left:1px solid var(--rim); font:18px 'EB Garamond',serif; color:#ffeaca}
+#meters {right:2%}
+#meters .bar {width:78px;display:inline-block;vertical-align:middle;height:8px;background:#120903;margin-right:7px;outline:1px solid #936133}
+.bar span {display:block;height:100%;background:linear-gradient(#ffe995,#d58523)}
+#meters button {color:var(--brass);font-size:13px}
+.pin,#use {
+  position:absolute;transform:translate(-50%,-50%);white-space:nowrap;
+  padding:8px 15px; font:600 14px Cinzel,serif; color:#ffdf9c; text-shadow:0 2px 2px #000;
+}
+.pin::after {
+  content:"";position:absolute;width:9px;height:9px;left:50%;bottom:-7px;
+  transform:translateX(-50%) rotate(45deg);border:1px solid #492004;
+  background:var(--gilt);box-shadow:0 0 0 1px #ffc46d,0 0 9px #300a01;
+}
+.pin .glyph {width:20px;height:20px;vertical-align:-5px}
+.pin:hover,#use:hover {border-color:#ffd785;box-shadow:var(--bevel),0 0 18px #ffbb5477}
+#tips,#use {left:50%;text-align:center}
+#use {bottom:165px;padding:10px 25px}
+#tips {
+  position:absolute;bottom:15px;transform:translateX(-50%);pointer-events:none;
+  text-shadow:1px 2px 3px black;white-space:nowrap;color:#fff0d5;font-size:16px;
+  background:linear-gradient(90deg,transparent,#190c06ce 8% 92%,transparent);
+  padding:8px 48px;
+}
+#tips kbd {font:12px Georgia,serif;letter-spacing:.05em;color:#ffe6a7;border:1px solid #a16d38;background:#201108;border-radius:3px;padding:3px 6px;margin:0 3px 0 12px}
+.resources {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));flex:none;padding:5px 1%;color:#ffecc8;text-shadow:0 1px 2px #000}
+.resources>span {display:grid;justify-items:center;font:17px Georgia,serif}
+.resources>span+span {border-left:1px solid #d29c532c}
+#purse .materialIcon {width:35px;height:26px}
+#purse .milestone {border-top:0;border-bottom:1px solid var(--line);background:none}
+#purse {width:min(446px,92%)}
+#trial footer button:not(.primary) {color:#ffe4ab}
+@media(pointer:coarse),(max-width:860px){
+  #stick{display:block}#tips{display:none}#use{bottom:42px}
+  #purse{bottom:auto;top:60px;width:min(370px,92%)}
+  #meters{left:8px;right:8px;top:8px;min-height:43px;padding:4px 10px;font-size:15px;gap:4px}
+  #meters button{font-size:12px}
+  #log{top:auto;bottom:15px;left:auto;right:12px;font-size:13px;padding:8px 12px;min-height:40px}
+  #logTime{font-size:15px}
+  .pin{font-size:12px;padding:7px 11px}
+  .pin .glyph{width:16px;height:16px;vertical-align:-4px}
+}
+@media(max-width:540px) {
+  #meters button{font-size:11px;letter-spacing:0}
+  #meters .bar {display:none}
+  #use {bottom:72px;font-size:12px}
+  #purse .materialIcon{width:29px;height:22px}
+}
+@media(max-height:540px){
+  #tips {display:none}
+  #purse {bottom:7px;top:auto;width:min(360px,48vw)}
+  #purse .milestone {display:none}
+  #purse .resources>span{display:flex;justify-content:center;font-size:13px}
+  #purse .materialIcon{width:21px;height:16px}
+  #use{bottom:41px}
+  #stick{left:8px;right:auto;bottom:8px}
+  #logTime {display:none}
+}
+@media(min-width:861px) and (max-width:1020px) {
+  #meters{gap:10px}
+  #meters .bar{width:42px}
+  #logTime{font-size:15px}
+}
+@media(max-width:540px) {
+  #logTime {font-size:14px}
+  #period {display:none}
+  #log {gap:2px;padding:8px;font-size:12px}
+}
+body:not(.designing) .receipt{top:4px;max-width:74%;font-size:17px}
+@media(max-width:760px){
+  body:not(.designing) .receipt{top:auto;bottom:8px;max-width:95%}
+}

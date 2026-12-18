@@ -1,3 +1,4 @@
+import {stageHeading} from './guild'
 import { ranks } from './craft'
 import './heat.css'
 
@@ -43,7 +44,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   }
   dialog.oncancel = e => e.preventDefault()
   dialog.innerHTML = `
-    <small>HEAT TREATMENT</small>
+    ${stageHeading('Quench')}
     <h2>${title} · Unfinished</h2>
     <div class="metalView"></div>
     <div class="scale"><span>Low</span><b>Ideal</b><span>High</span></div>

@@ -1,0 +1,204 @@
+/* Nine-slice parchment keeps the chased metalwork at the same scale on a long page. */
+#desk,.folio,#panel,#gallery {
+  background:var(--paper);
+  border:0 solid transparent;
+  border-image:url(./textures/guild/ledger.webp) 22% fill / var(--corner,90px);
+  color:var(--sepia); outline:none;
+}
+#desk {
+  --corner:clamp(64px,15vw,126px);
+  --edge:calc(var(--corner) / 10);
+  position:absolute; z-index:2; top:calc(50% + 10px); left:50%; transform:translate(-50%,-50%);
+  width:min(780px,calc(100% - 40px)); height:min(650px,calc(100% - 68px)); margin:0;
+  padding:var(--edge); display:flex;flex-direction:column;
+  box-shadow:0 14px 50px 10px #0a0302bb,0 0 0 2px #271304;
+}
+#desk::before,#desk::after {
+  content:"";position:absolute;top:0;left:0;z-index:2;
+  width:calc(var(--corner) * .76);aspect-ratio:1;pointer-events:none;
+  background:url(./textures/guild/leaf.svg) center/contain no-repeat;
+  filter:drop-shadow(0 2px 2px #140801);
+}
+#desk::after{left:auto;right:0;transform:scaleX(-1)}
+.bookTitle {
+  position:absolute;top:0;left:50%;transform:translate(-50%,-50%);z-index:1;
+  text-align:center;white-space:nowrap;min-width:45%;padding:6px 40px;
+  color:#ffdb87;letter-spacing:1.2px;text-shadow:0 2px 3px #100805;
+  background:var(--gilt);clip-path:var(--pointed);font:600 23px/1.24 Cinzel,serif;
+}
+.bookTitle::before {
+  content:"";position:absolute;inset:2px;z-index:-1;clip-path:var(--pointed);
+  background:var(--walnut);box-shadow:var(--bevel);
+}
+.bookTitle::after,.bookTitle span::after {
+  content:"✦";font-size:15px;color:var(--brass);position:absolute;
+  top:50%;left:20px;transform:translateY(-50%);
+}
+.bookTitle span::after {left:auto;right:20px}
+#funds,#desk .resources,.deskNav {
+  flex:none; background:var(--walnut);border-bottom:1px solid var(--rim);
+}
+#funds {
+  display:flex; align-items:center;justify-content:space-between;
+  padding:10px 8% 5px; font-size:21px; color:#fff1d6;
+  white-space:nowrap; text-shadow:0 1px 2px black;
+}
+#balance {font-weight:400}
+#deskTime {font-variant-numeric:tabular-nums; color:#ffda90}
+#shut {font-size:14px;color:var(--brass);min-height:37px}
+#desk .resources {background-position:center,center 72%;box-shadow:inset 0 3px 12px #08040199}
+#desk .resources .materialIcon {width:min(52px,8vw);height:min(38px,6vw)}
+.deskNav {display:flex;box-shadow:0 3px 8px #57260577;position:relative;z-index:1}
+.deskNav button {
+  color:#f7d390;font-size:15px;letter-spacing:1px;flex:1;
+  padding:10px 4px;background:var(--carving);box-shadow:var(--bevel);
+  border:1px solid #845523;min-height:44px;
+}
+.deskNav button[aria-current=page] {
+  color:#301405;background:var(--gilt);border-color:#f5be62;
+  text-shadow:0 1px 1px #fff4b1;box-shadow:inset 0 0 10px #984910,inset 0 0 0 2px #9d581b,0 0 12px #ffc04f99;
+}
+.scrollDesk {
+  position:relative; flex:1; overflow:auto; overscroll-behavior:contain;
+  margin-bottom:var(--edge);padding:18px 7% 20px; scrollbar-width:thin; scrollbar-color:#804518ac transparent;
+  background:radial-gradient(ellipse at 50% 43%,#fff4d42b,transparent 78%); font-size:20px;line-height:1.18;
+}
+.scrollDesk button {scroll-margin-block:10px}
+.scrollDesk p,.folio p,#panel p {color:inherit}
+.scrollDesk .by,.folio .by,#panel .by {color:var(--umber);font-size:17px;line-height:1.24}
+.scrollDesk small,.folio small,#panel small {color:var(--umber);font-size:14px;letter-spacing:1.5px}
+.scrollDesk hr {border:0;border-top:1px solid #66340e88;margin:17px 0}
+.scrollDesk .row {justify-content:space-between;flex-wrap:wrap}
+.scrollDesk .two,.recipes,.perkList {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+.scrollDesk .link {color:#61230a; border-bottom:1px solid currentColor;min-height:33px}
+.scrollDesk .action,.scrollDesk .primary {width:100%;margin:4px 0}
+.scrollDesk .action {
+  background:var(--carving);padding:12px 14px;
+  border:1px solid #643008;box-shadow:var(--bevel);font-size:14px;color:#ffdc91;
+}
+.scrollDesk .action .by {color:#f9dfb8;font:17px/1.15 'EB Garamond',serif;letter-spacing:0;margin-top:4px}
+#desk button:disabled {cursor:default;filter:none;color:#593115;background:#c69a6085;border:1px solid #996435;box-shadow:inset 0 0 6px #8c542768}
+#desk button:disabled .by {color:#613614}
+#desk button:disabled::before {display:none}
+#notice {border-block:1px solid #7c401e88;margin:0 0 12px;padding:7px 12px;background:#fff4b94a;text-align:center;color:#4a230a}
+.deskHeading {display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:14px;border-bottom:1px solid #713610aa;padding-bottom:8px}
+.deskHeading h1 {margin:0;font-size:26px}
+.deskHeading small {text-align:right}
+.deskHeading .glyph {color:#71360f;filter:none}
+#advice:empty {display:none}
+#shop:not([data-station="-1"]) #advice:not(:empty) {padding:0 0 8px;border-bottom:1px solid #71361055;margin-bottom:10px}
+#advice p {margin:3px 0 8px}
+#shop[data-station="-1"] #advice {min-height:100%;display:flex;flex-direction:column;gap:15px}
+.brief {display:flex;align-items:flex-start;gap:22px;margin-inline:-4%;position:relative}
+.standard {width:25%;max-height:287px;object-fit:contain;margin-top:-20px;filter:drop-shadow(0 5px 4px #2c0f069c)}
+.letter {flex:1;padding-right:3%;min-width:0}
+.letter h2 {margin:0 0 6px;font:600 22px/1.18 Cinzel,serif}
+.letter h2::after {content:" ✦";color:#79360e;font-size:.78em}
+.letter p {font:italic 23px/1.16 'EB Garamond',serif}
+.terms {font-size:19px;line-height:1.22;border-top:1px solid #65310f61;padding:8px 0}
+#desk .letter .action {display:block;width:min(100%,318px);margin:5px auto 0}
+.nextStep {
+  border-block:1px solid #743e1e;position:relative;
+  display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:12px;
+  margin-block:auto 0; padding:12px 15px; background:linear-gradient(90deg,transparent,#fff4c538,transparent);
+}
+.nextStep:first-child {margin:0 0 14px}
+.nextStep::before,.nextStep::after {content:"✥";font-size:21px;color:#692f0c;position:absolute;top:-13px}
+.nextStep::before{left:-10px}.nextStep::after{right:-10px}
+.nextStep small {font-size:14px;letter-spacing:1.6px}
+#advice .nextStep p {margin:0;grid-column:1}
+#desk #next {width:auto;min-width:205px;grid-column:2;grid-row:1/3;font-size:14px;margin:0}
+.nextStep button:not(#next) {grid-column:1/-1}
+#routes {padding-top:20px}
+.stationList {display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:6px 0}
+.stationList .action {padding:10px 2px}
+#regionalMap::before {content:"✥";margin-right:5px;font:19px Georgia,serif;vertical-align:-1px}
+.stationList .glyph {display:block;margin:0 auto 5px;width:25px;height:25px}
+.bag {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 14px;font-size:18px;margin-top:8px}
+.bag>div,.perkList>div {border-top:1px solid #773e1255;display:flex;align-items:center;gap:10px;padding:10px 0}
+.bag .by {font-size:15px}
+.perkList {margin-top:16px}
+.perkList b {display:grid;place-items:center;width:42px;height:42px;flex:none;border:3px double #8c5325;border-radius:50%}
+.earned b {background:var(--walnut);color:var(--brass)}
+.recipes .action {display:flex;gap:9px;text-align:left;align-items:center;letter-spacing:.2px}
+.scrollDesk [id^="buy"] .materialIcon {float:left}
+.stockLine img {background:var(--walnut);border:2px solid #76461a;box-shadow:var(--bevel);max-height:120px;object-fit:contain}
+.stockLine .testStatus {background:var(--walnut);color:var(--brass)}
+@media(max-height:740px) {
+  #desk{height:calc(100% - 45px);top:calc(50% + 9px)}
+  .bookTitle{font-size:19px;padding-block:4px}
+  #funds{padding-block:5px 2px;font-size:19px}
+  #desk .resources{padding-block:3px}
+  #desk .resources .materialIcon{width:min(40px,8vw);height:min(30px,6vw)}
+  .deskNav button{min-height:37px;padding-block:6px}
+  .scrollDesk{padding-block:12px 19px;font-size:18px}
+  .standard{margin-top:-14px;width:23%}
+  .terms{font-size:18px;padding:5px 0}
+  .letter p{font-size:21px}
+  .nextStep{padding-block:9px}
+}
+@media(max-width:700px){
+  #desk{width:calc(100% - 18px);height:min(775px,100% - 43px);--corner:75px}
+  .bookTitle {font-size:18px;padding:5px 35px}
+  #funds{padding:10px 6% 3px; font-size:18px}
+  .deskNav button{font-size:13px;letter-spacing:.25px;padding-inline:0}
+  .scrollDesk{padding:15px 6% 26px;font-size:18px}
+  .letter h2{font-size:19px}
+  .letter p{font-size:20px}
+  .terms{font-size:18px}
+  .brief{gap:8px}
+  .standard{margin-top:-17px}
+  .nextStep{display:block;padding:10px 6px;text-align:center}
+  #desk #next{margin:8px auto 0;width:min(100%,300px)}
+  .stationList .action{font-size:11px;letter-spacing:0}
+  .recipes{grid-template-columns:1fr}
+  .bag{grid-template-columns:repeat(2,minmax(0,1fr));font-size:16px}
+  .deskHeading h1{font-size:22px}
+  .deskHeading small{font-size:12px}
+}
+@media(max-width:510px){
+  #desk{--corner:65px}
+  .bookTitle{font-size:16px}
+  .bookTitle span::after{right:14px}
+  .bookTitle::after{left:14px}
+  #funds{padding:12px 3% 0;font-size:16px;flex-wrap:wrap;column-gap:3px}
+  #shut{font-size:11px;letter-spacing:0}
+  #funds .glyph{width:1em;vertical-align:-.32em;margin-right:3px}
+  .resources>span{font-size:15px}
+  .deskNav button{font-size:11px;letter-spacing:0;min-height:40px}
+  .brief{display:block;margin:0}
+  .standard{width:27%;float:left;margin:-17px 9px 6px -10px}
+  .letter{padding:0}
+  .terms{clear:both;font-size:17px;text-wrap:pretty}
+  .perkList{grid-template-columns:1fr}
+  .stationList{grid-template-columns:repeat(6,1fr);gap:0 6px}
+  .stationList .action{grid-column:span 2;font-size:13px}
+  .stationList .action:nth-child(n+4){grid-column:span 3}
+  .two .action{font-size:12px;padding-inline:5px}
+  .bag .materialIcon{width:34px;height:26px}
+  .stockLine{flex-wrap:wrap}
+}
+@media(max-width:360px){
+  #funds{font-size:14px}
+  .deskNav button{font-size:10px}
+  .bag{grid-template-columns:1fr}
+}
+@media(max-height:540px){
+  #desk {height:calc(100% - 14px);top:50%;--corner:55px}
+  .bookTitle{display:none}
+  #funds{padding:0 6%;font-size:16px}
+  #desk .resources>span{display:flex;justify-content:center;font-size:14px}
+  #desk .resources .materialIcon{width:24px;height:18px}
+  .deskNav button{min-height:33px}
+}
+#shop[data-station="-1"] #notice + #advice {min-height:calc(100% - 54px)}
+#notice + #advice .standard,.nextStep ~ .brief .standard {margin-top:0;max-width:134px}
+@media(max-height:670px){
+  #desk{--corner:min(18vw,84px)}
+  .nextStep{padding-block:6px}
+  .letter h2{font-size:20px}
+  .letter p{font-size:20px}
+  .terms{font-size:17px}
+  .scrollDesk{padding-block:10px 12px}
+  #shop[data-station="-1"] #advice{gap:12px}
+}

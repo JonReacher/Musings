@@ -1,3 +1,4 @@
+import {stationIcon} from './guild'
 import {optics,quality,workshopProbe} from './optics'
 import {strawKnight,knightMark} from './trial'
 import {furnishings,showcase} from './exhibits'
@@ -43,11 +44,11 @@ export function route(x,z,tx,tz){
  return []
 }
 export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,player,save){
- root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Mouse to look · Tap Alt to toggle cursor &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
+ root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips"><kbd>WASD</kbd> Walk <kbd>Mouse</kbd> Look <kbd>Alt</kbd> Cursor <kbd>E</kbd> Interact <kbd>J</kbd> Journal <kbd>H</kbd> Labels</div>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas') as HTMLCanvasElement,use=$('use') as HTMLButtonElement,stick=$('stick')
  const pins=stations.map((name,i)=>{
- const el=document.createElement('button');el.className='pin';el.id='walk'+i;el.textContent=name
+ const el=document.createElement('button');el.className='pin';el.id='walk'+i;el.innerHTML=stationIcon(i)+name
  el.onclick=()=>go(i);$('places').append(el);return el})
  let scene,camera,renderer,animate,steam,display,trial
  const gl=document.querySelector<HTMLCanvasElement>('#scene').getContext('webgl2')
@@ -117,6 +118,7 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  function hud(){
  nearest=-1;let best=Infinity
  const w=canvas.clientWidth,h=canvas.clientHeight
+ const visible=[]
  for(let i=0;i<marks.length;i++){
  const [x,y,z]=marks[i],d=Math.hypot(x-pos.x,z-pos.z)
  point.set(x,y,z).project(camera)
@@ -126,15 +128,22 @@ export function firstPerson(root,arrive,active,opened,close,enabled,sword,style,
  if(near&&point.z<1&&Math.abs(point.x)<1.18&&score<best){nearest=i;best=score}
  const b=pins[i]
  b.hidden=(pos.z>5&&i!==0&&i!==1&&i!==9)||(i===9&&(pos.z<4.6||!player()))||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||destination>=0
- if(!b.hidden){
- b.style.left=clamp((point.x+1)*w/2,48,w-48)+'px'
- b.style.top=clamp((1-point.y)*h/2,70,h-96)+'px'}}
+ if(!b.hidden)visible.push({b,x:(point.x+1)*w/2,y:(1-point.y)*h/2})}
  if(nearest>=0)pins[nearest].hidden=true
- const visible=pins.filter(b=>!b.hidden)
- for(let i=0;i<visible.length;i++)for(let j=0;j<i;j++){
- const a=visible[i],b=visible[j]
- if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<106&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
- a.style.top=(parseFloat(b.style.top)+46)+'px'
+ // Pictograms and long names change the plaque widths. Measure before placing them.
+ const placed=[]
+ const compact=w<=860||matchMedia('(pointer:coarse)').matches
+ const top=compact&&innerHeight>540?171:92,bottom=Math.max(top,h-(compact||innerHeight<=540?90:172))
+ const labels=visible.filter(({b})=>!b.hidden).map(label=>({...label,half:label.b.offsetWidth/2+5}))
+ for(const {b,x,y,half} of labels){
+   const left=clamp(x,half,w-half),start=clamp(y,top,bottom)
+   const offsets=[0,49,-49,98,-98,147,-147,196,-196]
+   const row=offsets.map(d=>start+d).find(row=>row>=top&&row<=bottom&&
+     placed.every(other=>Math.abs(other.left-left)>=other.half+half||Math.abs(other.row-row)>=48))
+   if(row===undefined){b.hidden=true;continue}
+   placed.push({left,row,half})
+   b.style.left=left+'px'
+   b.style.top=row+'px'
  }
  use.hidden=destination<0&&nearest<0
  if(!use.hidden)use.textContent=destination>=0?'Walking to '+stations[destination]+'…':'E  ·  '+stations[nearest]
