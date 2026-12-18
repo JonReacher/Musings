@@ -1,49 +1,57 @@
 # The Maker’s Mark
-*Game design guide · v0.14 · The River Gate career*
+
+*Game design and development guide · River Gate*
 
 > Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
 
-A single-player blacksmithing and shopkeeping simulator set in a fictional medieval river kingdom. Begin at a rented bench. Become the master whose work a king can recognize across a hall. Keep playing as a hands-on artist, a supplier to allied armies, or the founder of a house of smiths.
+Build a single-player smithing career that can hold someone’s interest for **100 hours**. The player starts with a village forge in a fictional early England. By the time rival crowns compete for their work, they should still want to pick up the hammer. A war changes which metal they can get. A fortune buys them time to work it. An old promise decides who gets the blade.
 
-## 1. What must feel true
+Chapters 1–9 adapt the *By The Sword* design for future development. For what players can do today, see [the v0.14 career](#current-career--v014) and [save and stage interfaces](CAREER_INTERFACES.md). Chapters 11–21 record earlier builds.
 
-- **Your hands leave evidence.** Every minute at the bench changes something you can see, hear or feel. A beautiful plain commission can be a masterpiece.
-- **Time is the scarce resource.** A morning spent on a personal flourish is a morning you cannot spend at market. Time advances by choice. Reading a letter or admiring a finished piece is free.
-- **People remember particular things.** A quartermaster remembers who made the ferry. A king remembers who understood the gift. Keep those memories attached to named objects.
-- **Success buys freedom.** Hire away errands and routine work. Always let the player personally finish the commissions they care about.
+## 1. Smart and efficient development
 
-## 2. Original opening concept and first week
+**Every system must earn its place at the anvil.** Ask what the player will do differently on the next commission. Build the smallest playable change that lets us test that decision, using the systems we already have. If a cheaper experiment answers the same question, run it first. If the answer is more bookkeeping with the same sword at the end, cut or redesign the feature.
 
-Rain on the shutters. A charcoal sketch of a swallow is pinned above a rented workbench. Captain Mara has six silver to spare as a deposit. Her brother is retiring from the river guard. She wants a presentation sword for his last crossing, due at dusk on day two.
+For example, test an embargo with one delayed shipment, two available materials and a deadline. Watch whether the player changes the design, renegotiates or takes another job. Build the politics that can cause an embargo once that choice is interesting.
+
+- **Scope the prompt.** Pick one row in the [build order](#8-build-order). Name the decision, prerequisite, files in scope, behavior to preserve, acceptance check and stopping point. Split work where a dependency can be tested on its own.
+- **Budget the context window.** Read the relevant design section, the interface it uses and the nearest test. Search for callers before expanding scope. Leave generated bundles, old chapters, full logs and unrelated art out of the prompt. Keep room for the diff, a failing case and verification.
+- **Control usage.** For a dialogue change, use a short prompt, one saved example and a focused check. Reserve longer reasoning and wider context for changes that cross systems, such as advancing wages, shipments and deadlines in one action. If a retry produces the same failure, isolate it and revise the hypothesis. Run shared checks together after integration.
+- **Layer the work.** Settle ownership of saved data and prove the rule with a repeatable test. Connect one real commission to it, show the reason on screen and reload. Only then extend it to other consumers. Keep one owner for shared files. Overlap independent work only after its inputs and outputs are stable.
+- **Hand off at a tested boundary.** Before context fills, record the revision, changed files, agreed behavior, checks and results, open question and next unblocked step. Start the next session from that short note and the relevant code. Keep durable decisions here and interface changes in [Career interfaces](CAREER_INTERFACES.md).
+
+See [a worked prompt and verification plan](#9-a-prompt-for-the-first-change).
+
+## 2. A commission worth remembering
+
+Start with paid work. Osric supplies the first knife job. A clumsy but serviceable knife earns money and one useful observation. Mara’s plain sword follows. Iven asks for consistency, then a finer edge. Each customer should teach something the player can try on the next piece.
+
+Consider a later version of Mara’s **Last Crossing**. Her brother is retiring from the river guard.
 
 > “He hates ceremony. If you could put the river somewhere only he’d think to look, that would be enough.”
 
-The player chooses a subdued finish and places a tiny winding line on the reverse. At handover Mara turns the sword over. Let her pause before she smiles. Save the exact object and her letter together in the ledger. If the player chose a conspicuous design, she still honors a valid contract but says her brother will blush. Show the reason for her response.
+A silver line on the reverse makes Mara turn the sword over and smile. A showy design still earns the agreed price if it meets the brief. Save the piece and her response together. Months later her brother brings it back for repair. The player must decide whether to preserve that line or take a lucrative rush job. Let them inspect the original and see what a delay would cost.
 
-**First ten minutes.** Read the letter, compare two sketches under moving light, reserve supplies, try the bench interaction, inspect both faces, sign and deliver. End with money in hand and two things worth spending it on.
+**Read the brief → source metal → forge and test → sign, sell or deliver → learn what happened → choose the next job.** Show requirements separately from preferences, the deposit against the total fee, the due date and the cost of rework. Reading, planning and inspecting are free. Advance one shop calendar through work and rest. Forecast conflicts before commitment and avoid offline decay.
 
-**By the end of the first week**, the player should have used the open market, experienced a scheduling conflict and received a personal follow-up. Mara can recommend the shop to the quartermaster. A merchant offers immediate cash for an original piece. Both avenues remain available if the first commission goes poorly.
+Mix a quick lot of nails or horseshoes, a sword for one sitting and a masterwork that needs decisions across several game days. Vary one meaningful constraint at a time. Match an heirloom, use an unfamiliar billet, keep a commission secret or finish before a tournament. Alongside authored patrons, generate recurring customers with distinct priorities. A boastful squire wants ornament. A mercenary would trade it for delivery a day sooner.
 
-## 3. A day at the shop
+## 3. Hands-on smithing
 
-| Place | Player decision | Visible result |
-| --- | --- | --- |
-| Letter desk | Accept, decline or negotiate scope and date | A calendar shows occupied blocks and slack |
-| Market | Buy local stock or wait for a cheaper shipment | Reserved inventory and cash forecast |
-| Sketchbook | Choose a silhouette, surface treatment, palette and motif | Rotatable preview and quoted cost |
-| Bench | Work personally, assign prepared tasks or spend time revising | The same object evolves in place |
-| Window | Compare with the brief, name it and add your mark | A portrait saved with its history |
-| Counter | Deliver, display for sale or keep | Payment, reaction and a possible introduction |
+Start with the playable **Hammer → Quench → Grind** sequence. Give each new choice a visible effect and a way to improve through practice. The full process below describes where to deepen those interactions. Several decisions can share one screen.
 
-Four blocks per day. Work, travel and errands occupy blocks. Staff can act concurrently if supplies and workspace are available. Show conflicts before commitment. Skip directly to the next event. No offline decay.
+| Work at the forge | Decision and evidence |
+| --- | --- |
+| Select ore or billet and smelt | Compare mine, cost, availability and expected yield. Show how the chosen stock limits the piece. |
+| Draw out and forge the bevels | Fit the length to the buyer’s reach and style. Let the player see uneven sections and feel the trade between weight and balance. |
+| Heat treat and quench | Read the timing cue. Show hardness, flex and any warp or crack, with a reason linked to the attempt. |
+| Grind and polish | Work the edge in sections. Inspect geometry and reflections under moving light before risking another pass or adding ornament. |
 
-### Hands-on craft
+Keep **balance point, weight, flex, edge geometry, hardness and aesthetics** on the piece. A grade can summarize it. The brief decides which traits count. A knight wants a hand-and-a-half sword fitted to their height and style. A militia captain needs fifty consistent spearheads by Friday. Judge craft, fit and punctuality separately. A late masterpiece keeps its quality.
 
-Prototype a tactile, fictional simulation. The player guides a cursor across a stylized work surface to the cadence of the workshop. Each gesture changes a local patch of the rendered object. A clean passage leaves a continuous reflection. An uneven one leaves a visible interruption. Let players inspect the result under a movable light and decide whether to spend another block refining it. Preserve intentional texture.
+**Make failure playable.** Show the flaw, its effect and the cost of each remedy. A warped blade may merit reforging. A decarburized edge might survive a regrind. A cold shut or quench crack can force a restart. Offer a discounted sale for sound lower-grade work and salvage where possible. Preserve earlier limits during rework. Keep a route back from zero cash and stock.
 
-Use distinct sound layers for contact, room resonance and the quiet after the final gesture. Offer untimed tracing, keyboard controls, visual rhythm cues and reduced motion with equal scoring potential. Keep the simulation focused on artistic judgment and labor. Physical manufacturing procedures are outside scope.
-
-Track craftsmanship, fit to the brief and punctuality separately. A late masterpiece stays beautiful. The client can admire it while losing confidence in the shop. Show one concrete reason for each outcome. Never hide a mandatory requirement in flavor text.
+Use sound, shape and text together. Keep keyboard, pointer and touch viable, offer reduced motion and untimed alternatives with equal scoring potential, and test without audio or color cues. Cutting and bend tests, the straw knight, tournaments and a guild masterpiece exam should expose different strengths. Let a player explain which action to change next.
 
 ## 4. Make every sword worth looking at
 
@@ -59,78 +67,112 @@ Store a versioned design record containing a unique ID, visual choices, gesture 
 
 **Art acceptance test.** With names, prices and interface hidden, a player should recognize their own work among three similar pieces and point to a decision they made. If they cannot, improve the art and interaction before adding more designs.
 
+Use original or appropriately licensed art and audio. Compare the same piece under the same light on the target hardware. Keep the lower-detail mode readable and measure the cost of a new effect before applying it across the workshop.
+
 ## 5. A career measured in commissions
 
-These are playtest targets for a full campaign. Advancement uses accomplishments. Hours indicate intended pacing only.
+These are **playtest windows**. Unlock work through accomplishments and relationships. Aim for a plain sword attempt around twenty minutes and measure successful delivery separately. Reaching a court opens another set of choices. A small independent shop should remain viable throughout.
 
-| Standing | Target time | Proof of growth | New opportunity |
-| --- | --- | --- | --- |
-| Apprentice | 0–2 hours | Complete a brief and sell an original | Rent a permanent bench |
-| Journeyman | 2–8 hours | Satisfy three different tastes and earn a repeat buyer | Hire a runner and enter guild shows |
-| Shop owner | 8–20 hours | Complete an overlapping order book and cover payroll | Train assistants and bid for army work |
-| Renowned smith | 20–40 hours | Earn two independent patrons and exhibit a signature collection | Meet rulers and open a second shop |
-| Master swordsmith | 40+ hours | Present three works, earn a patron’s testimony and complete a personal masterpiece | Establish a school or continue private commissions |
-
-Build skill through varied practice. Skill unlocks more expressive options, clearer previews and faster routine work. Repeated identical sales still earn money but contribute little public renown. Allow a small studio to meet business milestones through temporary help and exhibitions. Owning a chain is optional.
-
-## 6. Patrons, armies and kings
-
-Track public renown for discovery, personal trust for referrals and faction standing for access to institutional contracts. Store memories as events with a date, a piece and a reason. Surface them in correspondence.
-
-1. **Mara** values discretion. A thoughtful gift earns a personal introduction.
-2. **Quartermaster Iven** values consistency and reliable dates. He offers a paid sample, then a recurring ceremonial order. His contract includes an advance and a reserved delivery window.
-3. **King Edric** sees the work at a veterans’ procession. He asks for a diplomatic gift for an allied king. The ally may become a separate client with different tastes.
-4. **The choice** comes when the court asks for exclusive rights to the swallow motif. Accept for a retainer and reserve that motif for court work for one season, or keep it available to the public. Show affected orders before signing.
-
-A guild exhibition offers another path to court. Early notice of delay can preserve trust at the cost of a smaller fee. A missed date creates a recovery opportunity. Represent campaigns through letters, prices, travel delays and demand. No battle simulation is needed.
-
-## 7. Money, labor and expansion
-
-Illustrative tuning for the opening order, in silver. Start with 20. Receive 6 of the agreed 30 in advance. Spend 9 on stock, 2 on shop supplies and 4 on two days of rent. Collect the remaining 24. End with **35**, a profit of **15**. One supply errand, one setup block, two personal work blocks and a delivery use five of eight available blocks.
-
-The player can buy a 22-silver inspection lamp for better previews, book a runner for 3 per errand or retain cash for the next order. Show the balance after committed expenses. Deposits count toward the agreed price exactly once.
-
-| Investment | Work it changes | Cost or constraint |
+| Hours | Career | What gives the player a new reason to forge |
 | --- | --- | --- |
-| Better tools and lighting | Reveal finer visual detail and reduce time spent revising | Upfront cash |
-| Runner | Gathers supplies and makes deliveries | One route at a time |
-| Assistant smith | Handles setup and routine shop work from saved designs | Wages, training and bench space |
-| Showroom | Displays originals to buyers with different tastes | Rent and unsold stock |
-| Branch shop | Reaches a new town and its patrons | Manager, payroll and shared inventory decisions |
+| 0–3 | Village smith | Sell tools, nails and knives to villagers. Try a simple sword and recover from a poor first attempt. |
+| 3–5 | Town reputation | Win guard, mercenary and minor noble orders. Train the first apprentice and compete with a rival for the same client. |
+| 5–20 | Regional name | Fit a knight’s blade, enter tournaments, answer wartime demand and try rare stock or a new technique. |
+| 20–100 | Court smith | Weigh rival crowns, royal and guild demands, a growing workshop and the name an heir will inherit. |
 
-Give every hire a name, schedule and visible learning history. Let the player set purchasing limits and approve substitutions. Preview completion time before assignment. A trusted assistant can eventually sign their own work.
+Advance along five paths. A player can be rich, respected and still have much to learn at the wheel.
 
-Open-market offers reflect local taste, recent supply and renown. Quote a firm price before sale. Keep a standing guild job with supplied materials and immediate payment available to a broke player. Test that recovery works with zero cash, zero stock and overdue rent.
+- **Hands.** Reward control through practice. Repeating an easy sale still pays. When the next sword feels identical, change the constraint, buyer or material before raising the experience requirement.
+- **Knowledge.** Learn from traveling masters, books, rivals, foreign merchants or studying old blades. Gate some lessons behind a particular commission or trust. Teach why pattern welding, differential hardening, crucible steel, inlay or etching matters, then let the player compare results.
+- **Materials.** Vary ore quality by mine and region. Trade routes, collapses and embargoes can make local stock preferable to a long wait for meteoric iron or imported wootz.
+- **Workshop.** Better bellows and a water-powered trip hammer free time. A larger quench tank unlocks longer swords. A grinding wheel helps with finish. A second forge adds capacity only when someone can work it.
+- **Reputation.** Grow from peasant customers to guards, knights, lords and royalty. A guild exhibition and a patron’s introduction offer different routes to court. Track trust in a person separately from local standing and the opinions of guilds, the church, Bastards Reach and each crown.
 
-## 8. Build plan for a small team
+## 6. Kingdoms and consequences
 
-Proposed default is a desktop browser game with TypeScript, Vite, Three.js and standard HTML controls. Use a fixed workshop camera and spend the rendering budget on the featured object. Test the artistic premise before deciding on a native desktop release.
+### A realm without a single king
 
-| Build | Deliverable | Gate before expanding |
+Keep early England fictional and free of fantasy. Each castle rules an independent region with its own flag and no allies at the start. Seasons bring alliances, wars and consolidation. Allies retain their flags until kingdoms unite under one banner. Save the campaign’s seed and outcomes so careers can differ and a reload preserves the same history.
+
+**Bastards Reach** is the permanent outlaw kingdom in the northwest. It can neither annex territory nor be annexed. The current atlas calls its seat **Bastards Haven** and uses that name in saved routes. When implementing the new name, preserve that key or migrate it explicitly. Keep roads, contacts, standing and old journeys intact as flags change.
+
+Show political change at the shop. War raises demand, a closed route delays ore and a new alliance puts two clients at odds. A crown may demand exclusive use of a motif for a season or tolerate sales to an enemy to keep a renowned smith. Show affected contracts before the player signs. King Edric is one possible patron among several crowns.
+
+### How the player learns what changed
+
+Give every consequential choice a durable cause. Link the dated decision to the person, faction, order and piece where relevant. Record who heard about it, what they believe, when they act and what actually changed. Keep a handful of important memories for each of a few dozen recurring people. Preserve the underlying history of notable blades even when someone forgets a slight.
+
+1. **A sale.** A knight takes a signed sword to a tournament. Keep the exact item, its owner and the terms of sale. Record whether it arrived in time.
+2. **A report.** Resolve the duel off screen. A short popup names the piece, the outcome and the actual reputation change. A win might bring household orders. A break might prompt a repair demand. Battles, ballads and even a murder can bring the same blade back into the story.
+3. **A later decision.** A relative writes, “My brother carried your sword at Marl Ford. Will you make mine to match?” Add a **Because of** link from the new brief to the report and original sale in the chronicle. The owner’s enemies may react differently.
+4. **A return.** The heirloom comes back for reforging or appears at auction. Preserve its identity through repairs, append the new work and keep the old appearance. Its history can change both the price and what the owner asks the smith to preserve.
+
+Vary delays and let news spread through letters, messengers, conversations and tavern talk. A proud duke holds a grudge. A forgiving cleric may speak up for a friend in a hostile guild. Label rumors as rumors and keep them separate from verified deeds. Opening a message again must never award standing twice.
+
+Let choices collide. The mercenaries you armed return in autumn to threaten a village you once supplied at cost. A rival you helped can defend you before the guild. A neglected apprentice might sell a secret. A private order for a coup forces a choice about whom to warn. Show kindness repaid. A village that remembers fair prices during a famine might send supplies when the shop is struggling.
+
+## 7. Money, labor and legacy
+
+**Silver** pays for goods, wages and time. **Favors** are promises owed by specific people, redeemable for access such as a mine concession or a borrowed engraver. **Reputation** shapes invitations and bargaining power with each group. Show what each transaction costs, who owes whom and which doors it opens. Personal trust, guarded techniques and a ruler’s confidence can still demand a deed. Wealth cannot buy the player’s skill.
+
+Quote the price before a sale. Show what buyer fit, provenance and luxury work such as a jeweled pommel add. Let rival bidders drive up the price of a famous blade. Record large sales, committed expenses, assets, debts and net worth in the ledger. Count each deposit once. As income grows, offer investments that change the next order.
+
+| Investment | What it lets the player do | What can go wrong |
 | --- | --- | --- |
-| A · Art and touch | One 3D sword, two finishes, movable light, a personal motif and one tactile interaction | A player recognizes their piece and can explain what their gesture changed |
-| B · First sale | Mara’s two-day order, a market buyer, calendar, ledger, lamp, runner and local save | Finish in about ten minutes, reload and see the same object, balance and consequences |
-| C · First week | Three clients, a referral, overlapping deadlines, setup assistant and repeat orders | Delegation frees real calendar time and paying wages remains a choice |
-| D · First season | Guild exhibition, army contract, royal introduction and exclusivity offer | Two viable routes to court, with understandable tradeoffs |
-| E · Career | Additional art, towns, shops, mentorship and mastery review | Playtests support the long campaign without repetitive filler |
+| Lease a mine, own charcoal woods or control a mill stream | Secure supplies or power a larger shop | A vein runs dry, a tunnel floods or a collapse cuts output |
+| Fund a ship or caravan | Bid for rare material and accept unusual briefs | A shipment comes late or never arrives |
+| Hire a scabbard maker, jeweler, engraver or leatherworker | Sell complete work at a premium | Payroll and specialist availability constrain delivery |
+| Buy back old work, study foreign blades or commission fine tools | Recover an heirloom, learn a technique or pass a master’s hammer to an heir | Studying a unique piece may sacrifice the collectible |
+| Lend to a baron, seek a guild seat or fund a bridge, hospital or church | Gain influence, a title or a bishop’s reliquary order | Default, taxes, rival claims and conflicting loyalties |
 
-**What Codex can build and verify here.** Implement the simulation, UI, procedural visuals, initial sound cues, dialogue, save handling and automated tests. Capture renders, compare visual states, simulate many shop days and revise in small commits. Keep a playable build after each milestone.
+Offer guards for dangerous routes and valuable stock. Theft or sabotage can cost inventory. Keep the workshop itself safe from destruction. Some debts can be paid in silver. A wronged family may need a personal remedy.
 
-**Where human judgment matters.** Play the first interaction for feel, choose the visual direction and judge whether a commission feels personal. Use original or appropriately licensed specialist art and audio if procedural assets fall short. Verify performance on the intended machines. A long campaign needs real playtesting before we can claim the pacing works.
+### Apprentices and succession
 
-### Engineering notes
+Start with gathering and refining. Train one skill at a time, with a visible experience rating, early mistakes and room to specialize. Show who is assigned, reserved materials, wages, bench time and projected completion. Let the player cancel waiting work and recover its inputs.
 
-- Keep calendar, money, job reservations and relationships independent of rendering. Process each player action once and record the resulting events.
-- Store authored clients, motifs and contracts in validated data files. Use stable IDs and seeded offers. Save locally in IndexedDB with a schema version, backup and JSON export.
-- Test deposits, cancellation, deadline boundaries, double booking, duplicate payment, referral recovery and mid-order reloads. Compare screenshots under identical lighting. Check keyboard-only completion.
-- Target smooth turning at 60 fps on a reference laptop to be selected. Provide a lower-detail mode. Measure before promising hardware support.
-- Defer multiplayer, an explorable kingdom, real-time armies, voice acting and a full physical simulation. Revisit scope after Build B.
+When the team covers every bladesmithing skill, enable **Designate as master** on a weapon the player made. Apprentices can reproduce that pattern in low volume. Each copy uses real staff time, stock and equipment, gets its own identity and reflects the workers’ skill. Saving more patterns cannot increase throughput. Keep the player free to make a unique piece personally.
 
-## 9. First development issue
+A wealthy smith might build a manor forge, exhibit famous pieces and their stories in a legacy hall, open a school or send an heir abroad to study. A successor, including a former apprentice, inherits allies and enemies along with the tools. Their first letter should explain which past deed earned that welcome or grudge.
 
-**Can I pick my own sword out of a lineup?** Build a single inspection screen. Let the player rotate the object, move the light, choose a finish, place the river motif and make one visible gesture. Save it, reload, then show it beside two close variations in shuffled order. Record what the player recognizes. If the only clue is color, revisit reflections and personal marks.
+## 8. Build order
 
-Suggested repository layout uses docs/GAME_DESIGN.md for this guide, src/sim for rules, src/view for rendering and controls, content for authored data and tests for automated checks. Record major design changes alongside the build that tests them.
+Build on the first-person game in `makers-mark/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) describe the v0.14 work. For the next change, try the referral first because the archive already holds the evidence. Then choose a row whose inputs are ready. Use a fixture to try a missing input before committing to a whole new system.
+
+| Change | Needs | First playable check before expanding |
+| --- | --- | --- |
+| Referral | Existing delivery archive and patron briefs | Iven mentions Mara’s sword only if she recommended the smith. He offers the job either way. |
+| Blade fit | Saved stage results and patron evaluation | Use the grind result to explain one edge preference. Two buyers judge the same piece differently. A bounded regrind costs time and can miss the deadline. |
+| Delayed report | Verified referral logic, item and order IDs, shop calendar | Follow one sold blade through a duel report to a new brief. Reload before and after the report. The same cause, one standing change and one brief survive. |
+| Apprentices | Blade fit, Mira’s queue and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |
+| Kingdoms | Delayed reports, regional standing, atlas and trade offers | Run one seasonal embargo and one union. Show the changed material choice and shared flag. Test Bastards Reach as both attacker and target. Its borders must never change. |
+| Investments | Kingdom supply changes, sale history and ledger | Compare buying local stock with financing a shipment. Test profit, total loss, a favor spent once and recovery with an empty purse. |
+| Succession | Apprentices, reports and persistent assets | Let an heir receive one tool, one famous blade and one old debt. Trace the creditor’s response to the original decision. |
+
+**Keep one owner for each fact.** Extend the [existing interfaces](CAREER_INTERFACES.md) before introducing new stores. Keep scoring independent of the renderer. Use `workpiece.ts` for stage resolution, `career.ts` for patron verdicts and archived deliveries, `transactions.ts` for ownership and standing, and `shift.ts` for elapsed time. Use the stored piece ID across transfers and the order ID for the particular deal. A repair of the same blade is a new deal. Never infer an earlier choice from today’s reputation.
+
+Keep the browser save key. Migrate new fields with safe defaults and preserve old stock, pending work, earned access and archive entries without inventing history. Commit costs, outcomes and any scheduled follow-up together. A retry, repeated click or reload must neither duplicate a reward nor consume a second item.
+
+**Check the long game.** Sample careers at the windows in chapter 5. Ask what changed the player’s last design, why a particular buyer returned and what their next big sale could unlock. Compare different seeds and routes to court. If the answers stop changing, fix the choice before adding orders. Simulations can check solvency, capacity and duplicate effects. Only sustained play can establish whether the hundred hours feel worthwhile.
+
+## 9. A prompt for the first change
+
+Use this structure for a new session. Replace the decision, evidence, boundaries and checks as a unit.
+
+> In `makers-mark/`, let the player hear that Mara kept her promise to recommend them. When Iven first offers **First Light**, have him mention **Last Crossing** only when Mara’s archived delivery records a referral. Keep the standard brief for late or weaker work and for old saves with no evidence. Both paths still unlock Iven.
+>
+> Read the patron section of `docs/CAREER_INTERFACES.md`, then `offer` and `deliver` in `career.ts` and the Mara fixture in `patrons.test.ts`. Reuse the existing brief display. Limit changes to the offer text logic and focused tests. Leave payment, standing, access, saves and generated files alone.
+>
+> Compare strong, rough and late deliveries and an older record without a referral field. Reload each. Confirm the journal shows the right reason and the same terms for all four. Stop after this callback. Report changed files, checks run and results, and what the delayed report still needs.
+
+**Verification.** From `makers-mark/`, run `npm ci` on a fresh checkout. While iterating, run just the patrons suite from [simulations.sh](../simulations.sh).
+
+```sh
+node_modules/.bin/esbuild patrons.test.ts --bundle --platform=node --outfile=dist/patrons.cjs
+node dist/patrons.cjs
+```
+
+Then run `npm run test:sim` for shared career behavior. For the journal check, run `npm run build`, serve `dist/` on port 3000 and compare the cases in a browser. Run `node career.test.cjs` against that server for existing career regressions. Follow the [project README](../README.md) for setup and release steps. Design edits alone do not require a new bundle.
 
 ## 10. Playable signature progression
 
@@ -192,7 +234,7 @@ For a fresh-player test, record `firstSwordMs` and `firstSwordDeliveryMs` separa
 
 ## 11. The playable workshop
 
-This chapter describes the current build and takes precedence over the proposed opening, balances and milestone order above. The first screen is the River Gate smithy. Use the 3D viewer throughout design, stock appraisal, signature selection and commission review.
+This chapter records the workshop prototype. For the playable opening, use [the v0.14 career](#current-career--v014). The first screen is the River Gate smithy. Use the 3D viewer throughout design, stock appraisal, signature selection and commission review.
 
 ### First shift
 

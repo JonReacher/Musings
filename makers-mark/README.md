@@ -6,9 +6,9 @@ The static build is checked in alongside its source for GitHub Pages. Serve `dis
 
 Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
 
-[Design guide](docs/GAME_DESIGN.md) · [Skill and timing baseline](docs/SKILL_AND_TIMING_BASELINE.md)
+[Game design and development guide](docs/GAME_DESIGN.md) · [Build order](docs/GAME_DESIGN.md#8-build-order) · [Skill and timing baseline](docs/SKILL_AND_TIMING_BASELINE.md)
 
-The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the current career section of the design guide for the rules. The save stays under makers-career-v2 on the current origin.
+The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
 Run all nine simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
@@ -38,7 +38,7 @@ Use WASD to move, Shift to hurry, move the mouse or press the arrow keys to look
 
 Read Osric’s brief in the journal. Press J to reopen it. Station hints respond to your current supplies, skill and commission.
 
-[Career update guide](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
+[Original v0.14 career plan](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
 
 ### River Gate shed
 
