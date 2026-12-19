@@ -1,21 +1,13 @@
 import * as T from 'three'
+import {cartRoads, wheelWear} from './cart-roads'
+import {cottage, shakes} from './cottages'
+import {meadow,castMeadow,hamlet} from './meadow'
 import {canvasTex,seeded} from './surfaces'
 
 // The village uses its own daylight pass. Colour variation and ambient
 // occlusion are stored directly on the static geometry.
-export function village(scene,load,glow){
+export function village(scene,load,glow,software){
  const rng=seeded(117),tau=Math.PI*2,pi=Math.PI
- const sky=new T.TextureLoader().load('textures/vale.png')
- sky.colorSpace=T.SRGBColorSpace;sky.wrapS=T.MirroredRepeatWrapping;sky.repeat.x=4
- const horizon=new T.Mesh(new T.CylinderGeometry(48,48,25,96,1,true),new T.MeshBasicMaterial({map:sky,side:T.BackSide,fog:false}))
- horizon.renderOrder=12;horizon.position.y=2.1;scene.add(horizon)
- const overhead=new T.Mesh(new T.SphereGeometry(63,32,24),new T.MeshBasicMaterial({color:0xa9b1b4,side:T.BackSide,fog:false}))
- overhead.renderOrder=13;scene.add(overhead)
- const tree=new T.TextureLoader().load('textures/oak.png')
- tree.colorSpace=T.SRGBColorSpace
- for(const [x,z,h] of [[-9,9,10],[10.5,13,12],[15,4,14],[-7,-13,14],[8,-14,11],[-12,-4,9],[-17,16,15],[5,21,16],[-5,19,11],[16,-11,14],[-19,6,15]]){
- const o=new T.Mesh(new T.PlaneGeometry(h,h),new T.MeshBasicMaterial({map:tree,transparent:false,alphaTest:.44,side:T.DoubleSide,color:0xdad4bf}))
- o.renderOrder=9;o.position.set(x,h*.47,z);o.rotation.y=Math.atan2(-x,4-z);scene.add(o)}
  const shade=canvasTex(1024,1024,c=>{
  c.fillStyle='#fff';c.fillRect(0,0,1024,1024)
  c.translate(512,512);c.scale(16,16)
@@ -31,16 +23,20 @@ export function village(scene,load,glow){
  cast(s*4.92,0,.68,9,.62,4)}
  cast(4.04,7.58,2.34,2.62,.65,4,-.38);cast(4.38,7.1,2.2,1.22,.83,4,-.36)
  cast(0,11.8,16,.81,.76,3)
- for(const [x,z] of [[-11,5],[12,7],[12,-4],[-3,16],[5,16],[-2,-12],[6,-12]]){
- cast(x-.8,z+1.37,8.6,7,.74,7);cast(x,z,8.4,5.6,.52,4)}
+ castMeadow(c,cast)
  for(let i=0;i<550;i++){
  const x=rng()*26-13,z=rng()*27-13
  if(Math.abs(x)<5||Math.abs(x)<7&&z>6)continue
  c.fillStyle='rgba(0,0,0,.12)';c.beginPath();c.ellipse(x,z,rng()*.88,rng()*.4,0,0,tau);c.fill()}
+ cartRoads(c)
  })
+ const wear=wheelWear(shade.image)
+ meadow(scene,wear)
  // Shared triangle streams keep the woven fences and roof fringes inexpensive.
- const groups=[0,1,2,3,4].map(()=>({p:[],uv:[],c:[]}))
- const tex=[load('rough_woodDiffuse'),load('plastered_wall_03Diffuse'),load('reed_roof_04Diffuse'),load('old_stone_wallDiffuse'),null]
+ const tiles=shakes()
+ if(software)shade.anisotropy=tiles.anisotropy=1
+ const tex=[load('rough_woodDiffuse'),load('plastered_wall_03Diffuse'),load('reed_roof_04Diffuse'),load('old_stone_wallDiffuse'),null,tiles]
+ const groups=tex.map(()=>({p:[],uv:[],c:[]}))
  const V=T.Vector3,dir=new V(.56,.79,.24).normalize()
  let center=new V(),yaw=0
  function at(x,y,z){return new V(x*Math.cos(yaw)+z*Math.sin(yaw)+center.x,y,-x*Math.sin(yaw)+z*Math.cos(yaw)+center.z)}
@@ -49,12 +45,12 @@ export function village(scene,load,glow){
  const light=.24+.92*Math.max(0,normal.dot(dir))+.1*normal.y
  const tint=new T.Color(c).multiplyScalar(light*(id===2?1:.81+rng()*.32))
  const start=rng()*.8
- for(const i of [0,1,2,0,2,3]){
+ for(const i of d===e?[0,1,2]:[0,1,2,0,2,3]){
  const pt=[a,b,d,e][i],l=(i>1?ao:1)*(.6+.4*Math.min(1,Math.max(0,pt.y*3)))
  g.p.push(pt.x,pt.y,pt.z);g.uv.push(start+(i===1||i===2?w:0),i>1?h:0)
  g.c.push(tint.r*l,tint.g*l,tint.b*l)}
  }
- function stick(a,b,r,c,faces=5){
+ function stick(a,b,r,c,faces=5,cap=false){
  const v=b.clone().sub(a).normalize()
  const u=new V().crossVectors(v,Math.abs(v.y)>.92?new V(0,0,1):new V(0,1,0)).normalize()
  const t=new V().crossVectors(v,u)
@@ -62,6 +58,16 @@ export function village(scene,load,glow){
  for(let i=0;i<faces;i++){
  const p=off(i),q=off(i+1)
  quad(0,c,a.clone().add(p),a.clone().add(q),b.clone().add(q),b.clone().add(p),r*2.5,a.distanceTo(b)*.86)}
+ // The player looks down on the cut stakes. Close the exposed ends with
+ // one continuous piece of end grain, using the same rim as the sides.
+ if(!cap)return
+ const g=groups[0],top=new T.Color(c).multiplyScalar(.92)
+ for(let i=1;i<faces-1;i++){
+ for(const j of [0,i,i+1]){
+ const d=off(j)
+ g.p.push(b.x+d.x,b.y+d.y,b.z+d.z)
+ g.uv.push(.5+d.dot(u),.5+d.dot(t))
+ g.c.push(top.r,top.g,top.b)}}
  }
  function fence(x,z,length,angle,height=1){
  center.set(x,0,z);yaw=angle
@@ -70,9 +76,8 @@ export function village(scene,load,glow){
  const end=j===0||j===count
  const h=height+.065+rng()*.17
  const a=at(j*gap,-.08,0),b=at(j*gap+rng()*.13-.065,h,rng()*.04)
- stick(a,b,end?.085:.043,0x967457)
- 
- stick(b,b.clone().add(new V(.008,.05,0)),end?.066:.031,0xbaa384)}
+ stick(a,b,end?.085:.043,0x967457,5,true)
+ stick(b,b.clone().add(new V(.008,.05,0)),end?.066:.031,0xbaa384,5,true)}
  for(let k=0;k<Math.floor(height/.065);k++){
  let a
  for(let j=0;j<=count*2;j++){
@@ -83,74 +88,22 @@ export function village(scene,load,glow){
  fence(-5,4.29,3.52,0,1.13);fence(1.48,4.29,3.52,0,1.13)
  fence(-7.6,4.31,2.6,0);fence(5,4.31,2.6,0)
  fence(7.6,4.3,7.26,-pi/2,.86);fence(-7.6,4.3,7.26,-pi/2,.86)
- fence(-7.6,11.56,15.2,0,.89);fence(5.08,-4.22,4.27,-pi/2,.86)
+ // The lane continues under a shut, braced hurdle across the wheel marks.
+ fence(-7.6,11.56,6.86,0,.89);fence(2.26,11.56,5.34,0,.89)
+ center.set(.76,0,11.56);yaw=0
+ for(const sign of [-1,1]){
+ const x=1.48*sign
+ stick(at(x,-.06,0),at(x,1.18,0),.116,0x755339,6)
+ stick(at(x,1.16,0),at(x,1.23,0),.127,0x534942,6,true)
+ stick(at(0,.15,.04),at(x,.88,.04),.057,0x95724c,4)
+ for(const y of [.19,.54,.87]){
+ stick(at(-.02*sign,y,0),at(x,y,0),.087,0x997955,4)
+ stick(at(x*.82,y,-.048),at(x,y,-.048),.064,0x4a443a,4)}
+ }
+ stick(at(0,.08,0),at(0,.99,0),.073,0x865d40,5,true)
+ fence(5.08,-4.22,4.27,-pi/2,.86)
  fence(-1,-7.2,9,0,.83)
- // Thick hipped thatch over low limewashed walls.
- const stacks=[]
- function cottage(x,z,angle,w,high){
- center.set(x,0,z);yaw=angle
- const beam=0x635041,top=2.25+high
- const plank=(x,y,z,X,Y,Z,r=.074)=>stick(at(x,y,z),at(X,Y,Z),r,beam,6)
- for(let k=0;k<4;k++){
- yaw=angle+k*pi/2
- const a=k%2?2.09:w,b=k%2?w:2.09
- const face=(x1,x2,y1,y2,z,id,c,shade=1)=>quad(id,c,at(x1,y1,z),at(x2,y1,z),at(x2,y2,z),at(x1,y2,z),(x2-x1)*.48,(y2-y1)*.48,shade)
- face(-a,a,0,.46,b,3,0x85796a)
- face(-a,a,.46,top,b,1,0xd1c4a5,.32)
- for(let i of [-a,-a*.46,a*.46,a])plank(i,.15,b+.01,i+.03,top,b)
- for(let y of [.42,top-.19])plank(-a,y,b+.01,a,y,b+.01)
- for(let sign of [-1,1])plank(a*sign,.54,b+.015,(a-.77)*sign,top-.3,b+.015,.05)
- if(k%2===0){
- const ox=k===0?-.62:.66
- for(let j=0;j<7;j++)face(ox-.53+j*.154,ox-.374+j*.154,.02,1.9,b+.079,0,0x6e5238)
- for(let y of [.32,1.57,1.93])plank(ox-.56,y,b+.115,ox+.56,y,b+.115,.044)
- for(let i of [-1,1])plank(ox+i*.56,.02,b+.105,ox+i*.56,1.96,b+.105)
- const wx=ox<0?1.1:-1.1
- face(wx-.43,wx+.43,.94,1.73,b+.104,4,0x1e1912)
- for(let j=-2;j<=2;j++)plank(wx+j*.15,.94,b+.149,wx+j*.15,1.73,b+.149,.021)
- for(let y of [.91,1.75])plank(wx-.51,y,b+.158,wx+.51,y,b+.158,.058)}
- }
- yaw=angle
- const roof=(x,z,s)=>at(x,top-.12+s*2.67+.054*Math.cos(x*1.6)+.03*Math.sin(z*4),z)
- for(let side of [-1,1]){
- const left=roof(-(w+.51),2.72*side,0),right=roof(w+.51,2.72*side,0)
- const lt=roof(1.41-w,0,1),rt=roof(w-1.41,0,1)
- for(const [a,b,c,d] of side===1?[[left,right,rt,lt],[right,roof(w+.51,-2.72,0),rt,rt]]:[[right,left,lt,rt],[left,roof(-w-.51,2.72,0),lt,lt]]){
- const length=a.distanceTo(b),n=Math.ceil(length*3)
- // Interpolate every course from the same corner points to seal the hips.
- function roofPoint(u,v){
- const q=a.clone().lerp(b,u).lerp(d.clone().lerp(c,u),v)
- q.y+=.24-.117*Math.sin(pi*v)+.035*Math.sin(q.x*4+q.z*2)*(1-v)
- return q}
- for(let i=0;i<n;i++){
- const f=i/n,t=(i+1)/n,P=roofPoint(f,0),Q=roofPoint(t,0)
- for(let j=0;j<5;j++){
- const v=j/5,u=(j+1)/5
- const A=roofPoint(f,v),B=roofPoint(t,v),C=roofPoint(t,u),D=roofPoint(f,u)
- const id=groups[2];let k=id.uv.length
- quad(2,j===4?0xafa07c:0xada48e,A,B,C,D)
- for(const h of [A,B,C,A,C,D]){
- id.uv[k++]=((h.x-a.x)*(b.x-a.x)+(h.z-a.z)*(b.z-a.z))/length*.46
- id.uv[k++]=.08+.73*(h===A||h===B?v:u)
- }}
- const low=P.clone(),low2=Q.clone()
- low.y-=.29;low2.y-=.29
- quad(2,0x6c5034,low,low2,Q,P,.16,.15)
- for(let j=0;j<13;j++){
- const h=rng(),base=P.clone().lerp(Q,h),tip=base.clone()
- tip.y-=.19+rng()*.21;tip.x+=rng()*.09-.045;tip.z+=rng()*.09-.045
- quad(4,0xa88d60,tip,tip,base.clone().lerp(Q,.143),base)}
- }
- stick(a.clone().add(new V(0,.26,0)),d.clone().add(new V(0,.26,0)),.046,0x775535)
- }}
- stick(roof(1.41-w,0,1).add(new V(0,.23,0)),roof(w-1.41,0,1).add(new V(0,.23,0)),.158,0xa1906e,8)
- const flue=at(w*.35,top+3.02,.48)
- stick(at(w*.35,top+1.24,.48),flue,.18,0x70503b,8)
- stacks.push(flue)
- }
- cottage(-3,16,pi+.07,3.52,.12);cottage(5.4,16.1,pi-.11,3.08,0)
- cottage(-11.85,6,1.45,3.3,.32);cottage(12.4,6,-1.46,3.66,.16)
- cottage(12.75,-4,-1.62,3.69,.02);cottage(4.1,-12,.09,4,.17);cottage(-5.22,-12.6,-.19,3.51,.04)
+ const stacks=hamlet.map(home=>cottage(home,quad,stick)).filter(p=>p!==undefined)
  // Frayed reed bundles over the low front eave.
  center.set(0,0,0);yaw=0
  for(let i=0;i<42;i++){
@@ -182,8 +135,9 @@ export function village(scene,load,glow){
  // Seed individual tufts along wattle, away from the worn route.
  for(let i=0;i<5900;i++){
  const x=rng()*28-14,z=rng()*26-13
- if(Math.abs(x)<5.28&&z<4.21&&z>-4.83)continue
+ if(Math.abs(x)>8.8||z< -8||z>12.8||Math.abs(x)<5.28&&z<4.21&&z>-4.83)continue
  if(Math.abs(z-4.48)<.63&&Math.abs(x)>1.58||Math.abs(Math.abs(x)-7.6)<.57||Math.abs(z-11.56)<.81||Math.abs(x)>8||z<-6.8||z>11.2||z>5&&Math.abs(x)>3.4&&rng()<.24){
+ if(wear(x+.08,z+.08)>.13)continue
  const h=.06+rng()**2*.32
  for(let j=0;j<8;j++){
  const a=new V(x+rng()*.16,-.01,z+rng()*.17),b=a.clone().add(new V(.016+rng()*.017,0,.014))
@@ -195,7 +149,7 @@ export function village(scene,load,glow){
  const geo=new T.BufferGeometry()
  for(const [attr,src,size] of [['position',g.p,3],['color',g.c,3],['uv',g.uv,2]] as const)geo.setAttribute(attr,new T.Float32BufferAttribute(src,size))
  const mat=new T.MeshBasicMaterial({vertexColors:true,map:tex[i],side:T.DoubleSide})
- if(i<4){
+ if(tex[i]){
  mat.customProgramCacheKey=()=> 'weather'+i
  mat.onBeforeCompile=shader=>{
  shader.uniforms.grit={value:grit}
@@ -207,17 +161,19 @@ export function village(scene,load,glow){
  float speck=texture2D(grit,p*1.47).r;
  float foot=smoothstep(0.,.8,wPos.y+stain*.68);
  diffuseColor.rgb*=clamp(.54+1.35*stain+.75*speck,.53,1.66)*mix(.38,1.,foot);
+ ${i===5?`diffuseColor.rgb*=gl_FrontFacing ? clamp(.39+stain*1.8+speck,.58,1.4) : .16;`:''}
+ ${i===3?'diffuseColor.rgb*=clamp(.24+2.6*stain+1.65*speck,.52,1.74);':''}
  ${i===2?'diffuseColor.rgb*=clamp(.04+1.74*stain+1.49*speck,.4,1.42);':''}
  ${i===1?'diffuseColor.rgb*=.67+.44*smoothstep(.02,.83,sin(wPos.y*1.64+stain*1.13));':''}
  `)}}
  scene.add(new T.Mesh(geo,mat))})
- const smoke=stacks.flatMap((p,k)=>Array.from({length:12},(_,i)=>{
+ const smoke=stacks.flatMap((p,k)=>Array.from({length:6},(_,i)=>{
  const o=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,color:0xc1b7a5}))
  scene.add(o);return {p,k,i,o}}))
  return {shade,update(t){
  for(const {p,k,i,o} of smoke){
- const f=(i/12+t*.14+k*.13)%1
- o.position.copy(p).add(new V(f*f*2+Math.sin(i+t)*.09,f*3.1,.11*Math.cos(i*t)))
- o.scale.setScalar(.86+3.61*f);o.material.opacity=.56*(1-f)}
+ const f=(i/6+t*.095+k*.13)%1
+ o.position.set(p.x-f*f*1.75+Math.sin(i+t)*.09,p.y+f*3.1,p.z+.11*Math.cos(i*t))
+ o.scale.setScalar(.86+3.61*f);o.material.opacity=.65*(1-f)}
  }}
 }

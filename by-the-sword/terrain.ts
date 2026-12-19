@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { elevation } from './meadow'
 import { village } from './village'
 export function buildTerrain({
   scene,
@@ -32,7 +33,7 @@ export function buildTerrain({
   })
   rubble.bumpMap = rubble.map
   rubble.bumpScale = .009
-  const yard = village(scene, map, glow)
+  const yard = village(scene, map, glow, software)
   const mud = map('brown_mud_02Diffuse'),
     grass = map('sparse_grassDiffuse')
   mud.colorSpace = grass.colorSpace = T.SRGBColorSpace
@@ -41,41 +42,7 @@ export function buildTerrain({
   earth.colorSpace = T.SRGBColorSpace
   earth.repeat.set(13, 13)
   relief.repeat.copy(earth.repeat)
-  const soil = new T.PlaneGeometry(64, 64, 144, 144)
-  soil.rotateX(-pi / 2)
-  const attr = soil.attributes.position,
-    soilColors = []
-  for (let i = 0; i < attr.count; i++) {
-    const x = attr.getX(i),
-      z = attr.getZ(i)
-    const lane = Math.max(
-      Math.min((x - 1.75) * 2, (-z - 3.6) * 1.1),
-      Math.min((x - 4) * 1.2, (-z + 0.42) * 2),
-    )
-    const outside = T.MathUtils.smoothstep(
-      Math.max(lane, z - 3.9, Math.abs(x) - 5, -z - 4),
-      -1.25,
-      1.25,
-    )
-    const soot = Math.exp(-0.83 * x * x - 0.52 * (z + 2.48) ** 2)
-    const l =
-      0.64 +
-      0.16 * Math.sin(3 * x + z) * Math.cos(2 * z) +
-      rand() * 0.16 -
-      soot * 0.42
-    const fire = Math.exp(-0.44 * x * x - 0.46 * (z + 2.74) ** 2)
-    soilColors.push(
-      l * (0.169 + outside * 0.59) + fire * 0.74,
-      l * (0.146 + outside * 0.66) + fire * 0.22,
-      l * (0.133 + outside * 0.71) + fire * 0.06,
-    )
-    attr.setY(
-      i,
-      -0.006 + rand() * 0.009 + outside * 0.004 * Math.sin(4 * z + x),
-    )
-  }
-  soil.computeVertexNormals()
-  soil.setAttribute('color', new T.Float32BufferAttribute(soilColors, 3))
+  const soil = soilGeometry(rand)
   const ground = new T.MeshBasicMaterial({ vertexColors: true, map: earth })
   const hearthLight = { value: 1 }
   ground.onBeforeCompile = (shader) => {
@@ -94,18 +61,28 @@ export function buildTerrain({
  vec2 w=(uv-.5)*vec2(64.,-64.);
  vec3 wet=texture2D(mud,vMapUv*.84).rgb;
  vec3 lawn=texture2D(sod,vMapUv*1.4).rgb;
- float path=abs(w.x+sin(w.y*.47)*.55);
- float verge=max(smoothstep(1.5,5.8,path+wet.r*9.)*smoothstep(4.,5.,w.y),smoothstep(7.,10.,max(abs(w.x),abs(w.y))));
  float lane=max(w.y-3.,max(-w.y-4.,abs(w.x)-5.));
- vec3 marks=texture2D(ao,uv).rgb;
- float rut=1.-smoothstep(.03,.19,abs(path-.76)+.12*wet.r);
- vec3 outdoor=mix(wet*2.24+vec3(.058,.046,.037),lawn*1.85+vec3(.041,.026,.012),verge);
- outdoor*=1.-.32*rut;
- float pool=smoothstep(.04,.085,wet.g)*smoothstep(.3,.76,rut);
- outdoor+=vec3(.19,.2,.22)*pool;
- outdoor*=.82+.18*sin(26.*wet.g+1.14*w.x+1.02*w.y);
+ float field=smoothstep(6.,13.,max(abs(w.x),abs(w.y-3.)));
+ float edge=smoothstep(27.,31.8,max(abs(w.x),abs(w.y)));
+ // One lookup keeps shadows and tracks on the ground. Vary the
+ // wear thresholds with two scales of soil to break up the edges.
+ vec3 masks=texture2D(ao,uv).rgb;
+ float light=mix(masks.r,1.,edge);
+ vec2 road=masks.gb*(1.-edge);
+ float meadowNoise=texture2D(sod,vMapUv*.23).g;
+ float noise=clamp((wet.g-.054)*3.4+(meadowNoise-.095)*2.7,-.33,.36);
+ float rut=smoothstep(.12,.78,road.y+noise*.38);
+ float wear=smoothstep(.32,.89,road.x+noise);
+ float yard=(1.-smoothstep(2.9,6.7,abs(w.x)))*(1.-smoothstep(6.,12.,w.y))*(1.-smoothstep(4.,7.,-w.y));
+ vec3 pasture=(lawn*vec3(2.,2.8,1.56)+vec3(.077,.092,.04))*(.72+2.15*meadowNoise);
+ vec3 dirt=wet*1.91+vec3(.122,.088,.055);
+ dirt*=.89+noise*.46;
+ vec3 track=mix(dirt,wet*1.25+vec3(.032,.023,.014),rut);
+ track+=vec3(.048,.053,.058)*smoothstep(.56,.92,road.y)*smoothstep(.05,.1,wet.g);
+ vec3 outdoor=mix(pasture,track,max(max(wear,rut),yard*(1.-field*.42)));
  diffuseColor.rgb=mix(diffuseColor.rgb,outdoor,smoothstep(-.84,1.71,lane));
- diffuseColor.rgb*=mix(vec3(1.),marks,smoothstep(-.64,.9,lane));
+ diffuseColor.rgb*=mix(1.,light,smoothstep(-.64,.9,lane));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.208,.184,.096),smoothstep(29.,47.,length(w))*.7);
  vec2 hearth=w-vec2(0.,-2.74);
  diffuseColor.rgb*=1.+(hearthLight-1.)*exp(-.38*dot(hearth,hearth))*vec3(1.,.73,.42);
  vec3 grainN=texture2D(grain,vMapUv).rgb*2.-1.;
@@ -134,7 +111,7 @@ export function buildTerrain({
         rand() * pi,
       )
     else {
-      const r = 0.009 + rand() ** 3 * 0.055
+      const r = .009 + rand() ** 3 * 0.055
       lump(
         x,
         0.003,
@@ -148,4 +125,53 @@ export function buildTerrain({
     }
   }
   return { yard, rubble, hearthLight }
+}
+
+export function soilGeometry(rand: () => number) {
+  const soil = new T.PlaneGeometry(64, 64, 144, 144)
+  soil.rotateX(-Math.PI / 2)
+  const attr = soil.attributes.position,
+    soilColors = []
+  // Preserve the yard grid and its random sequence. Stretch just the outer
+  // rows across the remaining distance to the painted landscape.
+  const extend = (n: number) =>
+    n + Math.sign(n) * (Math.max(0, Math.abs(n) - 16) / 16) ** 2 * 18
+  for (let i = 0; i < attr.count; i++) {
+    const x = extend(attr.getX(i)),
+      z = extend(attr.getZ(i))
+    attr.setX(i, x)
+    attr.setZ(i, z)
+    soil.attributes.uv.setXY(i, 0.5 + x / 64, 0.5 - z / 64)
+    const lane = Math.max(
+      Math.min((x - 1.75) * 2, (-z - 3.6) * 1.1),
+      Math.min((x - 4) * 1.2, (-z + 0.42) * 2),
+    )
+    const outside = T.MathUtils.smoothstep(
+      Math.max(lane, z - 3.9, Math.abs(x) - 5, -z - 4),
+      -1.25,
+      1.25,
+    )
+    const soot = Math.exp(-0.83 * x * x - 0.52 * (z + 2.48) ** 2)
+    const l =
+      0.64 +
+      0.16 * Math.sin(3 * x + z) * Math.cos(2 * z) +
+      rand() * 0.16 -
+      soot * 0.42
+    const fire = Math.exp(-0.44 * x * x - 0.46 * (z + 2.74) ** 2)
+    soilColors.push(
+      l * (0.169 + outside * 0.59) + fire * 0.74,
+      l * (0.146 + outside * 0.66) + fire * 0.22,
+      l * (0.133 + outside * 0.71) + fire * 0.06,
+    )
+    attr.setY(
+      i,
+      elevation(x, z) -
+        0.006 +
+        rand() * 0.009 +
+        outside * 0.004 * Math.sin(4 * z + x),
+    )
+  }
+  soil.computeVertexNormals()
+  soil.setAttribute('color', new T.Float32BufferAttribute(soilColors, 3))
+  return soil
 }
