@@ -1,4 +1,4 @@
-import {controller} from './controller'
+import {controller, type PadView} from './controller'
 import {edgeReply} from './grind-ui'
 import {startMenu, setupStart} from './start-menu'
 import '@fontsource/cinzel/latin-600.css'
@@ -32,9 +32,10 @@ sword.position.set(offset.x+panX,offset.y+panY+h*.015,0)
 renderer.render(scene,camera)
 $('zoom').textContent=Math.round(zoom*100)+'%'
 }
-function padView({rx,ry,lx,ly,rt,lt,xHeld,dt}, heat:boolean){
- if(!heat&&(lt||rt))magnify(Math.exp((rt-lt)*dt*1.4))
- const [x,y]=heat?[0,0]:[lx,ly]
+const padView:PadView=({rx,ry,lx,ly,rt,lt,xHeld,dt},context)=>{
+ const heat=context==='heat'
+ if(!heat&&(context==='viewer'||xHeld)&&(lt||rt))magnify(Math.exp((rt-lt)*dt*1.4))
+ const [x,y]=!heat&&xHeld&&zoom>1?[lx,ly]:[0,0]
  if(!rx&&!ry&&!x&&!y)return
  if(heat&&xHeld&&zoom>1){panX+=rx*dt*360;panY-=ry*dt*360}
  else{roll+=ry*dt*2.4;yaw+=rx*dt*2.4}
@@ -138,7 +139,7 @@ function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||cu
 function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
-$('hint').textContent='Rotating'
+$('hint').textContent='RS · Rotate'
 $('bench').parentElement.append($('help'))
 $('help').textContent='Menu'
 $('help').removeAttribute('aria-label')

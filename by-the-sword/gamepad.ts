@@ -3,8 +3,7 @@ const bindings = ['a','b','x','y','lb','rb','lt','rt','view','menu',null,'rs','u
 type Button = typeof bindings[number]
 export type PadFrame = {
   press: Button
-  direction: number // -1/+1 horizontal, -2/+2 vertical. Only navigation repeats.
-  menuDirection: number
+  direction: number // D-pad or left stick. -1/+1 horizontal, -2/+2 vertical.
   lx: number, ly: number, rx: number, ry: number
   lt: number, rt: number, lift: boolean, xHeld: boolean
   dt: number
@@ -20,8 +19,7 @@ function stick(x = 0, y = 0) {
   return [x * scale, y * scale]
 }
 
-// Use separate repeat clocks. Looking at a station or turning a workpiece
-// must never feed a repeat into the hammer or grind controls.
+// The right stick always supplies continuous motion, never navigation repeats.
 function repeater() {
   let held = 0, repeatAt = 0
   return (now: number, dpad: number, x: number, y: number) => {
@@ -40,7 +38,7 @@ function repeater() {
 export function pollGamepad(consume: (frame: PadFrame | null) => void) {
   if (!navigator.getGamepads) return
   let frame = 0, last = 0, device = ''
-  const repeat = repeater(), menuRepeat = repeater()
+  const repeat = repeater()
   let down: boolean[] = [], active = false, focused = document.hasFocus()
   function reset() {
     if (active) consume(null)
@@ -48,7 +46,6 @@ export function pollGamepad(consume: (frame: PadFrame | null) => void) {
     device = ''
     last = 0
     repeat(0,0,0,0)
-    menuRepeat(0,0,0,0)
     down = []
   }
   function poll(now: number) {
@@ -89,9 +86,8 @@ export function pollGamepad(consume: (frame: PadFrame | null) => void) {
     const x = Number(buttons[15]) - Number(buttons[14])
     const y = Number(buttons[13]) - Number(buttons[12])
     const direction = repeat(now,x || y*2,lx,ly)
-    const menuDirection = menuRepeat(now,x || y*2,rx,ry)
     if (press || lx || ly || rx || ry || direction) active = true
-    if (active) consume({press, direction, menuDirection, lx, ly, rx, ry, dt, lift,
+    if (active) consume({press, direction, lx, ly, rx, ry, dt, lift,
       lt: buttons[6] ? pad.buttons[6].value : 0, rt: buttons[7] ? pad.buttons[7].value : 0, xHeld: buttons[2]})
   }
   frame = requestAnimationFrame(poll)

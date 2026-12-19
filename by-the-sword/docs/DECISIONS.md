@@ -35,7 +35,7 @@ Browsers own their native prompts, so controller users get [in-page text entry a
 
 Use one layout for pointer, keyboard and controller. [Journal pages](../journal.ts) and [Forge categories](../atelier.ts) expose the same buttons on every device. Bumpers and Q/E select a category. Triggers and Z/C move between the related pages, parts, products or stock. Only include actions that can be safely browsed without accepting work, starting a journey or spending supplies. Keep the station available until the player leaves its desk.
 
-Use the D-pad or right stick for [spatial movement](../pad-focus.ts) and the left stick to read long pages. A visible row can change length when the window resizes or lose a disabled action. Use control positions and remember the column through a wide button. Hold X for model inspection so rotating and zooming cannot change a stock selection. The atlas surface, workshop and timed challenges still own their analog controls. Verify the device changes in the [menu check](../menus.browser.test.cjs). The [desktop-only decision](#2026-12-19--design-for-desktop-only) supersedes the phone-width requirement.
+See the [updated stick bindings](#2026-12-19--turn-weapons-while-browsing) for [spatial movement](../pad-focus.ts) and reading long pages. A visible row can change length when the window resizes or lose a disabled action. Use control positions and remember the column through a wide button. The atlas surface, workshop and timed challenges still own their analog controls. Verify the device changes in the [menu check](../menus.browser.test.cjs). The [desktop-only decision](#2026-12-19--design-for-desktop-only) supersedes the phone-width requirement.
 
 ## 2026-12-19 · Stop the secondary row at each end
 
@@ -45,7 +45,7 @@ The two pages are spatial destinations. LT and Z go left, RT and C go right. At 
 
 Keep the [bindings table](../start-menu.ts) one bumper press from Settings so the yard, work stages and map can use the full height of the screen. Keep the navigation cues on the rows they operate. Request fullscreen on the document root so the same canvas and dialog remain available across screen changes. Show a retry message if the browser requires a click or key.
 
-In Stock and inspection, the right stick normally moves focus. A stick click gives the weapon viewer the axes until a second click or B. Keep hold-X for a quick look. Discard the rotation state on a device or screen change to avoid turning the next item accidentally. The dark Forge board keeps the pale design legible and preserves the finished metal reveal.
+The [direct rotation decision](#2026-12-19--turn-weapons-while-browsing) supersedes the stick-click toggle in Stock and inspection. The dark Forge board keeps the pale design legible and preserves the finished metal reveal.
 
 ## 2026-12-19 · Confirm header choices and Forge parts explicitly
 
@@ -60,3 +60,9 @@ In this setting, only men serve as captains. [Lady Mara](GAME_DESIGN.md#2-a-comm
 ## 2026-12-19 · Design for desktop only
 
 Use the [desktop layout](GAME_DESIGN.md#desktop-only) to keep the workpiece, terms and actions legible together on a modest laptop. Test with keyboard and mouse, then with an Xbox controller. Existing touch controls and phone-sized test cases can stay, but phone playability is outside the [release checks](CAMPAIGN_ROADMAP.md#release-checks).
+
+## 2026-12-19 · Turn weapons while browsing
+
+Use the left stick or D-pad for menu focus. The right stick rotates a visible weapon immediately, so the smith can study the finish while browsing choices. B leaves the viewer in one press. Outside weapon views, the right stick scrolls long menus. Keep walking, map and timed controls in their own contexts.
+
+In Stock, LT/RT still switch items. Hold X to zoom with the triggers or pan a close-up with the left stick. In the full viewer the triggers zoom directly. Wait for the left stick to center after panning so a release cannot move focus onto another item. See the [menu checks](../menus.browser.test.cjs) and [commission check](../gamepad.browser.test.cjs).

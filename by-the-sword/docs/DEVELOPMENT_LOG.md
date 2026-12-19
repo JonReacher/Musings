@@ -119,3 +119,10 @@ Connected walking, trials, panels, settings, the model viewer and slots in `firs
 - Set the [desktop-only scope](GAME_DESIGN.md#desktop-only) in the guide, campaign roadmap, decisions and handoff. Replaced the phone-width conversation check with the 1280 × 720 laptop baseline. Retained keyboard, mouse and Xbox controller coverage.
 - Reviewed the current design and release criteria for mobile requirements. Checked local links, headings, table columns and `git diff --check`. No code, tests or release assets changed. No build or gameplay tests ran.
 - Session 04 still needs the [physical controller check](INPUT_ACTIONS.md#physical-controller-check). Start on desktop by closing the journal and cycling the yard header. Laptop performance remains unmeasured.
+
+## 2026-12-19 · Session 04 · Direct weapon rotation · 535a559
+
+- Changed `gamepad.ts`, `controller.ts` and `main.ts` so the left stick or D-pad moves focus while the right stick turns the weapon in Stock and inspection. The right stick scrolls other menus. Held X preserves close-up panning and Stock zoom. Updated the hint and controls in `workshop-ui.css` and `start-menu.ts`, the README, input inventory, career interfaces, roadmap, decisions and handoff.
+- Expanded `gamepad.test.cjs`, `menus.browser.test.cjs` and `gamepad.browser.test.cjs`. All passed. Compared rendered weapons before and after rotation, moved both sticks together, checked zoom, pan, focus after release and one-press exit. The simulated career completed smithing, knight practice, inspection, delivery, named saves and travel.
+- The build, assets, nine simulation suites, workshop and input browser checks passed. Verified local links, table widths and served files against the build. A separate screenshot timed out during concurrent Chromium runs. The retry confirmed the hint and controls fit at 1280 × 720.
+- No physical pad was attached. Keep 04 open for the [hardware check](INPUT_ACTIONS.md#physical-controller-check), starting at the yard header. Check rotation and focus together in Stock. Save data and checked-in release assets are unchanged.

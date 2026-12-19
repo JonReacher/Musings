@@ -58,22 +58,23 @@ device.buttons[0].pressed = true
 assert.equal(at(1840).press,'a')
 device.buttons[0].pressed = false
 device.axes = [0,0,.86,.40]
-assert.equal(at(1900).menuDirection,1)
-device.axes = [0,0,.7,.72]
-assert.equal(at(1950).menuDirection,0,'small diagonal wobble keeps the same axis')
-assert.equal(at(2280).menuDirection,1)
-device.axes = [0,0,.1,.88]
-assert.equal(at(2300).menuDirection,2)
-assert.equal(at(2320).direction,0,'right stick never adjusts grind angle')
+assert.equal(at(1880).direction,0,'right stick alone never moves focus or adjusts a work stage')
+device.axes = [.86,.40,0,-1]
+assert.equal(at(1900).direction,1,'left stick navigates while the right stick turns')
+device.axes = [.7,.72,0,-1]
+assert.equal(at(1950).direction,0,'small diagonal wobble keeps the same axis')
+assert.equal(at(2280).direction,1)
+device.axes = [.1,.88,0,0]
+assert.equal(at(2300).direction,2)
 device.buttons[14].pressed = true
-assert.equal(at(2340).menuDirection,-1,'D-pad takes priority')
+assert.equal(at(2340).direction,-1,'D-pad takes priority')
 device.buttons[14].pressed = false
-device.axes = [0,0,.53,0]
-assert.equal(at(2360).menuDirection,1,'keep a held direction above release threshold')
-device.axes = [0,0,.4,0]
-assert.equal(at(2380).menuDirection,0)
-device.axes = [0,0,.53,0]
-assert.equal(at(2400).menuDirection,0,'start threshold is higher')
+device.axes = [.53,0,0,0]
+assert.equal(at(2360).direction,1,'keep a held direction above release threshold')
+device.axes = [.4,0,0,0]
+assert.equal(at(2380).direction,0)
+device.axes = [.53,0,0,0]
+assert.equal(at(2400).direction,0,'start threshold is higher')
 window.dispatchEvent(new Event('pagehide'))
 assert.equal(next,null)
 console.log('Pad discovery, dead zone, stick scaling, repeat delay, focus and teardown passed')
