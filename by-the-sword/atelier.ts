@@ -134,7 +134,12 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  if(stock&&['makeA','stock'].includes(b.id)&&window.innerWidth<=800)window.scrollTo(0,0)
  if(a.family!=null||a.stock!=null||['stock','makeA','sellA','blueprint','newA'].includes(b.id))reset()
  render()})
- document.addEventListener('keydown',e=>{if(!running&&!busy&&!root.hidden&&e.key==='Escape'&&!document.querySelector('dialog').open)home()})
+ document.addEventListener('keydown',e=>{
+   if(e.key!=='Escape'||running||busy||root.hidden||document.querySelector('dialog[open]'))return
+   // Returning to the desk reactivates its listener during this same event.
+   e.preventDefault()
+   home()
+ })
  function canResume(){
    return !!state.shop.pending.length && state.shop.stamina>=remainingEnergy(state.shop)
  }

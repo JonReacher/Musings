@@ -34,3 +34,17 @@ Started from `main` after PR #34. Added `room.ts` and `riverGate.ts`. The statio
 - The Chromium first-person, career and gallery checks passed, including two opening deliveries and reload during each unfinished stage. `shift.test.cjs`, `poster.test.cjs`, `regional-map.browser.test.cjs`, `trial.test.cjs` and `graphics.test.cjs` passed. A separate High-mode check delayed the GLB callback until after disposal and the scene stayed empty.
 
 Session 02 verified. Software WebGL does not establish laptop performance. A second workshop and recovery after a failed room transition remain future work. Start 03 by tracing Forge access into the gallery and recording the actions in `docs/INPUT_ACTIONS.md`.
+
+## 2026-12-19 · Session 03 · Action inventory · 3dfd44a
+
+Started from `main` after PR #35. Added [INPUT_ACTIONS.md](INPUT_ACTIONS.md) and updated the README, interfaces, decisions and handoff. Removed Shift from walking, trial movement and stride in `first.ts`. Kept Shift-drag in the viewer. No changes to saves, timing rules, release bundles or deployment.
+
+On the starting build, holding Enter on Help or Gifts immediately activated the new close button. Enter on a travel journal tab also counted as a click outside the panel. Updated `main.ts` to intercept repeated Enter, Space and Escape before activation, `atlas/map.js` to distinguish backdrop clicks and `atelier.ts` and `first.ts` to consume gallery Escape once.
+
+- `npm run build`, all nine `npm run test:sim` suites and `node assets.test.cjs` passed. Checked local documentation links and anchors.
+- The first-person, career, gallery and expanded `workshop.browser.test.cjs` suites passed via `node test.cjs`. Verified two opening deliveries, legacy stock, reload at every stage, the moved Forge via E, pin and journal, Shift during a route and Escape back to the desk.
+- Added `input.browser.test.cjs` to `test.cjs` and ran it separately. Held Enter left Help, Gifts and the travel journal open. Keyboard tabs stayed in the journal. Held Space paused one trip once. Repeated initials, single-step tracing, H, J, nested Escape, saved signature and paused trip passed through the relevant checks and reload.
+- Extended `hammer.browser.test.cjs`. Holding Enter on Commit left Heat Treat ready. A new press started heating. Reload restored the same pending stage and stamina. Hammer, heat, grind, regional map, named saves, poster, tools, delegation, mouse steering, graphics and `npm run test:trial` passed in Chromium 156.
+- A separate browser probe ran `firstPerson` on the River Gate floor with a minimal scene and ten 100 ms steps. Forward walking covered 2.35 m and backing away from the knight covered 1.35 m. All camera samples including head movement matched with and without Shift.
+
+Session 03 verified. The inventory marks actions checked only in source or simulation. Playwright answered native prompts and emulated touch. Physical input feel and laptop performance remain unmeasured. Start 04 with one Gamepad API path and a simulated A press at Forge that cannot activate the newly opened desk.

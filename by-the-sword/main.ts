@@ -6,6 +6,15 @@ import './style.css'
 import * as T from 'three'
 import {sword,sun,names,emblems,style} from './sword'
 const $=(id)=>document.getElementById(id) as any
+// Focus can move to another button (even in the atlas shadow root) before
+// keyup. Stop repeat before either a shortcut or native activation can fire.
+document.addEventListener('keydown', e => {
+  if (!e.repeat || !['Enter', ' ', 'Escape'].includes(e.key)) return
+  const target = e.composedPath()[0]
+  if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'))) return
+  e.preventDefault()
+  e.stopPropagation()
+}, {capture: true})
 const canvas=$('scene'), panel=$('panel'),D=document.querySelector('dialog'),article=document.querySelector('article')
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-6,6,4,-4,.1,10000)
 camera.position.z=5000;scene.add(sword)

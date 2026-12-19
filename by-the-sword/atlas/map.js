@@ -584,6 +584,8 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
   }
   journal.addEventListener('close', resumePanel)
   journal.addEventListener('click', (e) => {
+    // Keyboard clicks on tab buttons have (0, 0) coordinates.
+    if (e.target !== journal) return
     const b = journal.getBoundingClientRect()
     if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
       journal.close()

@@ -36,7 +36,9 @@ Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
 ### First-person controls
 
-Use WASD to move, Shift to hurry in v0.14, move the mouse or press the arrow keys to look, and E to interact. Tap Alt to toggle the cursor. Click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with accessible routes to all five stations. H hides labels. On touch devices, use the left stick and swipe to look.
+Use WASD to walk, move the mouse or press the arrow keys to look, and press E to interact. Tap Alt to toggle the cursor. Click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with routes to all ten stations. H hides labels. On touch devices, use the stick and swipe to look.
+
+See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inputs and test coverage. In the model viewer, Shift-drag rotates a zoomed piece.
 
 ### First shift
 

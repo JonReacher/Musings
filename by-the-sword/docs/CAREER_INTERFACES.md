@@ -48,7 +48,7 @@ type StageResult = {
 - `navigation(room)` uses the union of the floor rectangles and excludes fixed and equipment obstacles with player clearance. Coordinates are in metres. Rectangles give the minimum and maximum X, then minimum and maximum Z.
 - `firstPerson` owns one camera, renderer, animation loop, resize observer and set of input and audio bindings. The definition's `mount` builds the room and returns its frame update, exhibit, optional trial and disposal hooks. Hiding the workshop for the viewer suspends the loop. A permanent exit calls `dispose()`, releases the scene and bindings and signals late model loads to discard their results. The shared object viewer keeps its own resources.
 
-See [yard checks](../yard.test.ts) and the [moved Forge browser check](../workshop.browser.test.cjs). Switching between workshops remains planned.
+See the [action inventory](INPUT_ACTIONS.md) for bindings, focus and confirmation behavior, the [yard checks](../yard.test.ts) for routes and the [moved Forge browser check](../workshop.browser.test.cjs) for station access. Switching between workshops remains planned.
 
 ## Planned campaign interfaces
 

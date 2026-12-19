@@ -77,15 +77,29 @@ const fixture = buildSync({
     const paid = await read()
     assert.deepEqual(paid.travel, state.travel)
 
+    await page.reload()
+    await click('shut')
+    await page.locator('#walk3').press('Enter')
+    await forge.waitFor()
+    assert.deepEqual(await page.evaluate(() => window.view.player().stock), paid.shop.stock)
+
     // Start at the gate again. The journal must walk to the moved stand,
     // even if the original Forge panel would have offered the same actions.
     await page.reload()
     await click('visit3')
+    await page.keyboard.press('Shift')
     await forge.waitFor()
     const [x, , z] = await position()
     assert(Math.hypot(x + .53, z - 7.29) < .03, 'journal missed the moved forge')
     assert.deepEqual((await read()).shop, paid.shop)
     assert.deepEqual(await page.evaluate(() => window.view.player().stock), paid.shop.stock)
+
+    // Escape belongs to the gallery until it returns to the Forge desk.
+    await click('openTools')
+    await page.keyboard.down('Escape')
+    await page.keyboard.down('Escape')
+    await page.keyboard.up('Escape')
+    assert(await forge.isVisible())
 
     // The viewer covers a single room. Returning must not bind another E.
     for (let i = 0; i < 10; i++) {
@@ -109,7 +123,7 @@ const fixture = buildSync({
       return [window.view.signal.aborted, window.view.scene.children.length, !!document.querySelector('#walkCanvas')]
     }), [true, 0, false])
     assert.deepEqual(errors, [])
-    console.log('Moved Forge, manual and journal access, reload, viewer returns and room teardown passed')
+    console.log('Moved Forge, manual, pin and journal access, reload, viewer returns and room teardown passed')
   } finally {
     await browser.close()
   }
