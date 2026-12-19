@@ -54,7 +54,7 @@ Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
 ### First-person controls
 
-Use WASD to walk, move the mouse or press the arrow keys to look, and press E to interact. Tap Alt to toggle the cursor. Click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with routes to all ten stations. H hides labels. On touch devices, use the stick and swipe to look.
+Use WASD to walk, move the mouse or press the arrow keys to look, and press E to interact. Tap Alt to toggle the cursor. Click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with routes to all ten stations. To take over a walk, move with WASD or turn with the arrow keys. Escape stops the walk. On a controller, use either stick to take over or B to stop. H hides labels. On touch devices, use the stick and swipe to look.
 
 See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inputs and test coverage. In the model viewer, Shift-drag rotates a zoomed piece.
 
@@ -84,7 +84,7 @@ The locally bundled [Poly Haven CC0](https://polyhaven.com/license) textures are
 
 First-person play begins outside the opening in the wattle fence. Hold W to enter, or select a station in the scene or journal. The yard is explorable up to its outer fence.
 
-The additional CC0 surface textures come from Poly Haven [Brown Mud 02](https://polyhaven.com/a/brown_mud_02), [Reed Roof 04](https://polyhaven.com/a/reed_roof_04), [Sparse Grass](https://polyhaven.com/a/sparse_grass) and [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03). The distant valley panorama and oak cutout are original generated scenery. Run the yard tests with esbuild and Node in the same way as mechanics.test.ts.
+The additional CC0 surface textures come from Poly Haven [Brown Mud 02](https://polyhaven.com/a/brown_mud_02), [Reed Roof 04](https://polyhaven.com/a/reed_roof_04), [Sparse Grass](https://polyhaven.com/a/sparse_grass) and [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03). The distant valley panorama and oak cutout are original generated scenery. Run `npm run test:sim` for [yard checks](yard.test.ts) covering all ten stations, both directions through the doorway and slow frames.
 
 ### Development loop
 
@@ -92,7 +92,7 @@ Run `npm ci` once, then `npm run dev`. Open http://127.0.0.1:3100 and refresh af
 
 The [River Gate definition](riverGate.ts) supplies the spawn, walkable areas, obstacles, equipment and sound positions. See [workshop interfaces](docs/CAREER_INTERFACES.md#workshop-definition) for how stations reach the shared career. Run `node workshop.browser.test.cjs` with the built game served on port 3000 to check a relocated Forge in an isolated browser. This check also runs in `node test.cjs`.
 
-The River Gate scene entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. first.ts owns movement, collision and station routes. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
+The River Gate scene entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. [first.ts](first.ts) handles input, footsteps, the camera and station arrivals. [walking.ts](walking.ts) checks collision, plans routes and measures movement along them. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
 
 Run `node tools.test.cjs` and `node career.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
 

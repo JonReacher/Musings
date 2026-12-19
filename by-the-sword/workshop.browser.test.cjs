@@ -97,9 +97,44 @@ const fixture = buildSync({
     await page.keyboard.press('h')
     assert(!await page.locator('body.usingPad').count())
     assert(!await page.locator('#world.quiet').count())
+    // Interrupt a real journal walk after it has begun. A released key or
+    // centred stick must not resume it, open Trade or leave Walking visible.
+    const axes = values => page.evaluate(v => window.sample('axes',v),values)
+    const still = [0,0,0,0]
+    for (const action of ['d','ArrowLeft','Escape','left stick','right stick','B']) {
+      await click('log')
+      await click('visit2')
+      await page.waitForSelector('#use:disabled:visible')
+      assert.match(await page.innerText('#use'),/Walking to Trade/)
+      if (action === 'B') await tap('b')
+      else if (action.endsWith('stick')) {
+        await axes(action === 'left stick' ? [.8,0,0,0] : [0,0,.8,0])
+        await axes(still)
+      } else {
+        await page.keyboard.down(action)
+        await page.waitForSelector('#use:disabled:visible',{state:'detached'})
+        await page.keyboard.up(action)
+      }
+      await page.waitForSelector('#use:disabled:visible',{state:'detached'})
+      const [x,,z] = await position()
+      await page.evaluate(async () => {
+        for (let i=0; i<5; i++) await new Promise(requestAnimationFrame)
+      })
+      const [afterX,,afterZ] = await position()
+      assert(Math.hypot(afterX-x,afterZ-z)<.04,action+' resumed a route')
+      assert.equal(await page.locator('#shop.reading').count(),0)
+    }
+    // Reload during a walk returns to the gate with the career intact.
+    await click('log')
+    await click('visit2')
+    await page.waitForSelector('#use:disabled:visible')
+    const beforeWalkReload = await read()
     await page.reload()
     await click('shut')
     await page.waitForSelector('#walk3')
+    assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
+    assert.deepEqual(await read(),beforeWalkReload)
+    assert(await page.isHidden('#use'))
 
     // Walk straight from the gate. The original anvil is inside the shed.
     await page.keyboard.down('w')
@@ -174,7 +209,7 @@ const fixture = buildSync({
       return [window.view.signal.aborted, window.view.scene.children.length, !!document.querySelector('#walkCanvas')]
     }), [true, 0, false])
     assert.deepEqual(errors, [])
-    console.log('Header cycling, moved Forge, manual, pin and journal access, reload, viewer returns and room teardown passed')
+    console.log('Header cycling, keyboard and pad route takeover, moved Forge, manual, pin and journal access, reload, viewer returns and room teardown passed')
   } finally {
     await browser.close()
   }
