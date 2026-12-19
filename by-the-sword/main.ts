@@ -33,11 +33,13 @@ renderer.render(scene,camera)
 $('zoom').textContent=Math.round(zoom*100)+'%'
 $('hint').textContent=zoom>1?'Drag to pan':'Drag to rotate'
 }
-function padView({rx,ry,rt,lt,xHeld,dt}, heat:boolean){
+function padView({rx,ry,lx,ly,rt,lt,xHeld,dt}, heat:boolean){
  if(!heat&&(lt||rt))magnify(Math.exp((rt-lt)*dt*1.4))
- if(!rx&&!ry)return
- if(xHeld&&zoom>1){panX+=rx*dt*360;panY-=ry*dt*360}
+ const [x,y]=heat?[0,0]:[lx,ly]
+ if(!rx&&!ry&&!x&&!y)return
+ if(heat&&xHeld&&zoom>1){panX+=rx*dt*360;panY-=ry*dt*360}
  else{roll+=ry*dt*2.4;yaw+=rx*dt*2.4}
+ if(zoom>1){panX+=x*dt*360;panY-=y*dt*360}
  paint()
 }
 function focusPart(x,z){
@@ -141,9 +143,10 @@ $('help').onclick=()=>{modal(`<small>WORKSHOP GUIDE</small>
 <p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><p><label>Controller look speed <select id="lookSpeed"><option value="0.6">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label></p>
 <button class="sub" id="guideSound"></button>
 <h2>Xbox controller</h2>
-<p>Connect a standard controller, press a button and release it. Use the D-pad or left stick to move through choices, A to select and B to go back. Change values with left and right. Scroll with the right stick. Menu opens this guide.</p>
+<p>Connect a standard controller, press a button and release it. Use LB and RB for categories, LT and RT for pages, parts or stock. Move with the D-pad or right stick. A selects, B returns. Scroll long lists with the left stick. Menu opens this guide.</p>
+<p>On a keyboard use Q and E for categories, Z and C for the next layer and the arrow keys or WASD to move. Enter selects and Escape goes back. You can also click any heading or item.</p>
 <p>Walk with the left stick and look with the right. Hold LT for precision or click the right stick to level the view. Cycle stations with LB and RB. A or RT uses the displayed station. D-pad up toggles labels. D-pad down opens your collection. X opens Inventory, Y the journal and View the map.</p>
-<p>In Stock and inspection rotate with the right stick, zoom with the triggers and hold X to pan a close-up. During work follow the controls below the bench. At the knight use X, Y or RT to swing.</p>
+<p>In Stock and inspection hold X to inspect. Rotate with the right stick, zoom with the triggers and pan a close-up with the left stick. During work follow the controls below the bench. At the knight use X, Y or RT to swing.</p>
 <h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD to walk, move the mouse to look and press E near a station. Tap Alt to toggle the cursor. Click the workshop for continuous mouse capture and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Accept Osric’s working knife in the journal. Make nails at Forge → Tools to train and choose your mark. Rest at the cot and visit Trade for daily salvage.</p>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark in the workshop to update it. Earlier pieces keep their original signatures.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
@@ -280,6 +283,7 @@ import {portrait} from './sword'
 import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
 import {riverGate} from './riverGate'
+import './menus.css'
 const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){

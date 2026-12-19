@@ -67,3 +67,19 @@ Connected walking, trials, panels, settings, the model viewer and slots in `firs
 `npm run build`, all nine `npm run test:sim` suites, `node assets.test.cjs`, `node test.cjs` and `npm run test:trial` passed. The first-person, career and gallery checks passed, including both opening deliveries and reload at each pending stage. Held keyboard input, hammer, heat, grinding, regional map and gifts, named saves, delegation and graphics passed in software Chromium 156. Local documentation targets and anchors resolved. The [action table](INPUT_ACTIONS.md) marks controls with source review only.
 
 **Physical controller** remains untested. No physical input device was available in this environment. Keep 04 open. Test RT feel, drift, mixed input and prompt legibility using the [hardware check](INPUT_ACTIONS.md#physical-controller-check) before advancing to 05. These runs do not establish laptop frame rates.
+
+## 2026-12-19 · Session 04 · Controller and keyboard menus · e00a4e6
+
+### Shared layout
+
+- Reworked `workshop.ts`, `ledger.ts`, `atelier.ts`, `journal.ts` and `menus.css`. The journal shows the commission beside a two-column station grid. Other spreads pair stock with supplies, endurance with unlocks, recovery with named saves and staff with production. A station reached on foot remains a category while browsing the journal. The Forge groups all five families with Tools and Stock. The empty drawing board can preview a highlighted part without adding it to the plan.
+- Updated `controller.ts`, `gamepad.ts`, `pad-focus.ts` and `main.ts`. Bumpers change categories, triggers switch the next row, and D-pad or right stick follows the visible rows and columns. The left stick scrolls. Holding X gives model inspection its own controls. Q/E, Z/C and arrows or WASD use the same layout. Route keys before the walking handler so E cannot open a station and immediately change tabs. Pointer input hides device prompts.
+- Updated the README, roadmap checklist, action inventory, career interfaces, decisions and handoff. No save format, economy, challenge scoring, checked-in release bundle or deployment changes.
+
+### Checks and corrections
+
+- Updated `pad-fixture.cjs`, `gamepad.test.cjs`, `gamepad.browser.test.cjs`, `input.browser.test.cjs`, `test.cjs` and added `menus.browser.test.cjs`. The fixture steers toward visible targets using controller samples. The focused menu check exercises row edges, device changes, a station return, stock inspection and the different style columns at 1280 × 720 and 390 × 844.
+- The legacy career check caught a missing visitor import. Restored it and reran the check. The keyboard test could see both the atlas and workshop worlds during map teardown. Wait for the county dialog to detach before checking focus and query the workshop explicitly. The first pointer move can have zero movement deltas, so it also clears key prompts. A fresh career can have no stored data. The browsing test compares the full saved value before and after.
+- `npm run build`, the asset check and all nine simulation suites passed. All components of `test.cjs` passed across the initial run and focused reruns after fixes. The final first-person check completed Osric and Mara. The simulated pad delivered Osric’s knife after three knight hits, restored a named save and completed the Wulfhamstead trip through reload. The reveal, shift, delegation, Tools, poster, trial and regional map browser checks passed. Reviewed desktop and phone layouts in software Chromium. The local preview served the built JavaScript and CSS. Documentation targets, anchors and input table columns passed validation.
+
+**Still open**. No physical Xbox controller was attached. Follow the [hardware check](INPUT_ACTIONS.md#physical-controller-check) on this branch, starting with RT and the two columns of workshop destinations. Record repeat feel, diagonals and prompt legibility before advancing past 04.

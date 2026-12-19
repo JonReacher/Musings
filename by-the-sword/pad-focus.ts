@@ -11,7 +11,7 @@ export function choices(scope: Scope, selector = 'button,select,input') {
   return Array.from(scope.querySelectorAll<Control>(selector)).filter(enabled)
 }
 
-function active(scope: Scope) {
+export function active(scope: Scope) {
   const root = scope.getRootNode() as Document | ShadowRoot
   const el = root.activeElement
   if (el instanceof HTMLElement && scope.contains(el) && el.matches('button,select,input') && enabled(el))
@@ -27,7 +27,16 @@ export function focus(el?: HTMLElement) {
 
 // Many panels replace all their controls after one transaction. Restore by
 // identity where possible. Avoid restoring destructive or indexed actions.
-const remembered = new WeakMap<Scope, string>()
+const remembered = new WeakMap<Scope, Map<string,string>>()
+function page(scope: Scope) {
+  const selected = scope.querySelector('.categoryBar .lit')
+  return selected?.id || selected?.textContent || ''
+}
+export function remember(scope: Scope, el: Control) {
+  if (el.closest('.categoryBar,.slotbar,.toolKinds') || el.matches('.leafTitle,#shut,#leave')) return
+  if (!remembered.has(scope)) remembered.set(scope,new Map())
+  remembered.get(scope)!.set(page(scope),identity(el))
+}
 function identity(el: Control) {
   if (/^(sell|smelt|delete|slot|decline|scrap|releaseBrief)/.test(el.id)) return ''
   if (el.id) return '#' + CSS.escape(el.id)
@@ -40,13 +49,15 @@ function identity(el: Control) {
 export function ensureFocus(scope: Scope) {
   const current = active(scope)
   if (current) return current
-  const saved = remembered.get(scope)
+  const saved = remembered.get(scope)?.get(page(scope))
   const previous = saved ? scope.querySelector<Control>(saved) : null
   const preferred = scope instanceof ShadowRoot ? '#pauseJourney,#atRest' :
-    scope.id === 'desk' ? '#brief0,#next,#resume,#stamp,#forgeStudio,#saveGame,#stockStudio,#regionalMap' :
+    scope.id === 'desk' ? '#brief0,#next,#resume,#stamp,#forgeStudio,#saveGame,#stockStudio,#raise,#ref0,#loot,#advice button' :
     scope.id === 'atelier' ? '#makeTools,[data-pattern],[data-stock].lit,#newA' :
     scope.matches('main') ? '#panel .choice,#back,#keepPiece' : '#step,[autofocus]'
-  const target = previous && enabled(previous) ? previous : choices(scope, preferred)[0] ?? choices(scope)[0]
+  const first = choices(scope,preferred)[0]
+  const fallback = choices(scope,'.scrollDesk button:not(.leafTitle),[data-good].lit')[0] ?? choices(scope,'.categoryBar .lit')[0]
+  const target = previous && enabled(previous) ? previous : first ?? fallback ?? choices(scope)[0]
   focus(target)
   return target
 }
@@ -75,6 +86,54 @@ function adjust(el: Control, step: number) {
   return false
 }
 
+// Measure the unscrolled layout. Otherwise items below a clipped list can
+// appear behind the footer, and pressing down would skip them entirely.
+function bounds(el: Control) {
+  const rect = el.getBoundingClientRect()
+  let y = rect.top
+  for (let node = el.parentElement; node && node !== document.body; node = node.parentElement)
+    y += node.scrollTop
+  if (el.closest('#purchase')) {
+    const list = document.getElementById('catalog')!
+    y += list.scrollHeight - list.clientHeight
+  }
+  return {el, x:rect.left + rect.width/2, y:y+rect.height/2, w:rect.width, h:rect.height,
+    group:el.closest('.leaf,#panel,section')}
+}
+
+// Keep the preferred column through short rows and full-width buttons.
+let column = 0, verticalTarget: Control | undefined
+function neighbor(scope: Scope, current: Control, direction: number) {
+  const from = bounds(current), horizontal = Math.abs(direction) === 1
+  const sign = Math.sign(direction)
+  if (horizontal || current !== verticalTarget) column = from.x
+  const list = choices(scope)
+  let best: Control | undefined, score = Infinity
+  for (const el of list) {
+    if (el === current) continue
+    const to = bounds(el)
+    const dx = (to.x-from.x)*sign, dy = (to.y-from.y)*sign
+    const sameRow = Math.abs(dy) < (from.h+to.h)/2 - 1
+    let cost: number
+    if (horizontal) {
+      if (dx < (from.w+to.w)/2-1) continue
+      // Never spill over the edge of a grid into the next row.
+      if (!sameRow && (!from.group || !to.group || from.group === to.group)) continue
+      cost = dx + Math.abs(dy)*2 + (sameRow ? 0 : 1000)
+    } else {
+      if (sameRow || dy <= 0) continue
+      if (from.group && to.group && from.group !== to.group) {
+        const a = from.group.getBoundingClientRect(), b = to.group.getBoundingClientRect()
+        if (a.left >= b.right || b.left >= a.right) continue
+      }
+      cost = dy*3 + Math.abs(to.x-column)
+    }
+    if (cost < score) { score = cost; best = el }
+  }
+  if (best) verticalTarget = horizontal ? undefined : best
+  return best
+}
+
 export function navigate(scope: Scope, direction: number, select: boolean) {
   // Let a player see the selection before a first A can spend anything.
   if (select && !active(scope)) {
@@ -84,7 +143,8 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
   const el = ensureFocus(scope)
   if (!el) return
   if (select) {
-    remembered.set(scope,identity(el))
+    if (el.matches('[id^=visit],#next')) remembered.get(scope)?.delete(page(scope))
+    else remember(scope,el)
     if (el instanceof HTMLInputElement && el.id === 'letters') {
       typeText(el, value => {
         el.value = value
@@ -103,14 +163,13 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
   }
   const step = Math.sign(direction)
   if (Math.abs(direction) === 1 && adjust(el,step)) return
-  const list = choices(scope)
-  let next = cycle(list,el,step)
-  if (el.hasAttribute('data-letter') && Math.abs(direction) === 2) {
-    const i = list.indexOf(el) + 6*step
-    next = list[i] ?? (step < 0 ? list.at(-1)! : scope.querySelector<Control>('#eraseKey')!)
+  // The atlas itself is a free-panning painting. Its town list still has
+  // a defined reading order, while the book and courier windows use the grid.
+  const next = scope instanceof ShadowRoot ? cycle(choices(scope),el,step) : neighbor(scope,el,direction)
+  if (next) {
+    focus(next)
+    remember(scope,next)
   }
-  focus(next)
-  remembered.set(scope,identity(next))
 }
 
 export function scrollPanel(scope: HTMLElement, pixels: number) {

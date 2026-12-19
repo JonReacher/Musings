@@ -7,6 +7,7 @@ import {advanceWork,forecast,clock} from './shift'
 import {stageMinutes,beginWork,resolveStage,remainingEnergy,abandon} from './workpiece'
 import {treatment,quench} from './heat'
 import {produce,sellGoods,toolView,goodsIcon,toolQuote} from './toolGoods'
+import {emblem} from './journal'
 import {partName} from './partNames'
 import {nominal,ranks,value,gradeBar} from './craft'
 import {work,busy} from './shift'
@@ -25,6 +26,9 @@ export function resource(i){
 export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,follow){
  let running=false
  const root=$('atelier'),stage=document.querySelector('section'),main=document.querySelector('main')
+ $('families').className='categoryBar'
+ $('families').setAttribute('role','group')
+ $('families').setAttribute('aria-label','Forge categories')
  let tools=false,good=0
  let stock=false,t=0,j=0,idx=0,filter=0,msg='',plans=types.map((_,i)=>simple(i).fill(0))
  function close(){
@@ -51,9 +55,11 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  const locked=p.some((v,i)=>v&&!s.parts[t][i].includes(grade(v)))
  const normal=nominal(l,d.d),minutes=Object.values(stageMinutes(d.tier)).reduce((sum,n)=>sum+n,0)
  const reason=s.pending.length?'Resume or scrap unfinished work in the journal':p.includes(0)?'Select '+slots[t].filter((_,i)=>!p[i]).join(', '):$('shop').dataset.station!=='3'?'Visit Forge to craft':!ready(s)?'Make nails and reach Smithing 5':!user.signature?'Choose a mark at the Forge':l<d.d?'Requires Smithing '+d.d:locked?'Learn this tier at Smelt':s.stamina<forgeEnergy?'Rest to recover stamina':s.stock[1]<1?'Need charcoal':s.stock[d.mat]<2?'Need '+2+' '+materials[d.mat]:''
- $('aTop').innerHTML='<div><small>River Gate · Career</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" class="'+(!stock?'lit':'')+'">Design</button><button id="stock" class="'+(stock?'lit':'')+'">Stock · '+s.items.length+'</button><button id="leave">Exit ×</button></div>'
- $('families').innerHTML=types.map((n,i)=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+image(sample(i))+'<span>'+n+'</span></button>').join('')
- $('families').innerHTML+='<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+goodsIcon(1)+'<span>Tools</span></button>'
+ $('aTop').innerHTML='<div><small>River Gate · Career</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" '+(stock||tools?'':'hidden')+'>Design</button><button id="leave">Exit ×</button></div>'
+ $('families').innerHTML=types.map((n,i)=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+image(sample(i))+'<span>'+n+'</span></button>').join('')+
+ '<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+goodsIcon(1)+'<span>Tools</span></button>'+
+ '<button id="stock" class="'+(stock?'lit':'')+'">'+emblem('display')+'<span>Stock · '+s.items.length+'</span></button>'
+ root.querySelectorAll('#families button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
  if(tools){
  const view=toolView(s,good,1,$('shop').dataset.station==='3',msg)
  stage.style.visibility='hidden';$('drawing')?.remove()
@@ -73,14 +79,14 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  const list=$('catalog'),old=list.scrollTop
  const row=slots[t]
  list.innerHTML=stock?
- '<div class="eyebrow">Workshop inventory <span>'+s.items.length+' pieces</span></div>'+
+ '<div class="eyebrow '+(s.items.length>1?'stockIndex':'')+'">Workshop inventory <span>'+s.items.length+' pieces</span></div>'+
  (s.items.map((a,i)=>'<button class="stockRow '+(i===idx?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id+(a.parts?' · '+testLabel(a):''):' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')||'<p>Your rack is empty. Forge a piece to put it up for sale.</p>'):
- '<div class="eyebrow">Choose a part <span>'+row.length+' parts</span></div><div class="slotbar">'+row.map((n,i)=>'<button data-slot="'+i+'" class="'+(j===i?'lit':'')+'">'+n+'<span>'+(partName(t,i,p[i])||'Choose')+'</span></button>').join('')+'</div>'+
+ '<div class="slotbar">'+row.map((n,i)=>'<button data-slot="'+i+'" aria-pressed="'+(j===i)+'" class="'+(j===i?'lit':'')+'">'+n+'<span>'+(partName(t,i,p[i])||'Choose')+'</span></button>').join('')+'</div>'+
  '<div class="tierbar">'+['All',...roman].map((label,i)=>'<button data-tier="'+i+'" class="'+(filter===i?'lit':'')+'">'+label+'</button>').join('')+'</div>'+
  '<div class="motifs">'+[1,6,2,7,3,8,4,9,5,10].filter(v=>!filter||grade(v)===filter).map(v=>{
  const q=simple(t);q[j]=v
  const learnt=s.parts[t][j].includes(grade(v))
- return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':' · Locked')+'</span></button>'}).join('')+'</div>'
+ return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':'<small class="lock">Locked</small>')+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?
  '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div><div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>':'')
  if(stock&&item)list.insertAdjacentHTML('beforeend',edgeAppraisal(item.results?.grind))
@@ -90,8 +96,20 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  stage.style.visibility=stock&&piece?'visible':'hidden'
  $('drawing')?.remove()
  if(stock)preview(piece||sample(t))
- else $('display').insertAdjacentHTML('beforeend','<div id="drawing">'+gradeBar(p.some(Boolean)?d.d:0)+(p.some(Boolean)?image(sample(t,p),-2):'')+'</div>')
+ else $('display').insertAdjacentHTML('beforeend','<div id="drawing">'+gradeBar(p.some(Boolean)?d.d:0)+(p.some(Boolean)?image(sample(t,p),-2):
+ '<div class="study">'+emblem('forge')+'<div>Choose a '+row[j].toLowerCase()+' style</div></div>')+'</div>')
  }
+ // Reuse the gallery thumbnail on the empty drawing board. Only a chosen
+ // part goes into the actual plan, so browsing never alters a design.
+ function study(event:Event){
+   const button=(event.target as HTMLElement).closest<HTMLButtonElement>('[data-pattern]')
+   const board=root.querySelector<HTMLElement>('.study')
+   if(!button||!board)return
+   board.replaceChildren(button.querySelector('img')!.cloneNode(),document.createElement('div'))
+   board.lastElementChild!.textContent=partName(t,j,+button.dataset.pattern!)+' · '+slots[t][j]
+ }
+ root.addEventListener('focusin',study)
+ root.addEventListener('pointerover',study)
  root.addEventListener('click',e=>{
  const b=(e.target as HTMLElement).closest('button')
  if(!b||b.disabled||running||busy||b.closest('section'))return

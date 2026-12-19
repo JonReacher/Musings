@@ -4,6 +4,7 @@ type Button = typeof bindings[number]
 export type PadFrame = {
   press: Button
   direction: number // -1/+1 horizontal, -2/+2 vertical. Only navigation repeats.
+  menuDirection: number
   lx: number, ly: number, rx: number, ry: number
   lt: number, rt: number, lift: boolean, xHeld: boolean
   dt: number
@@ -19,15 +20,35 @@ function stick(x = 0, y = 0) {
   return [x * scale, y * scale]
 }
 
+// Use separate repeat clocks. Looking at a station or turning a workpiece
+// must never feed a repeat into the hammer or grind controls.
+function repeater() {
+  let held = 0, repeatAt = 0
+  return (now: number, dpad: number, x: number, y: number) => {
+    const ax = Math.abs(x), ay = Math.abs(y)
+    // Keep the dominant axis on a diagonal until the other axis wins clearly.
+    const horizontal = ax > ay + (Math.abs(held) === 1 ? -.12 : held ? .12 : 0)
+    const axis = horizontal ? Math.sign(x) : 2*Math.sign(y)
+    const dir = dpad || (Math.max(ax,ay) >= (held ? .32 : .45) ? axis : 0)
+    const move = dir !== held || now >= repeatAt ? dir : 0
+    if (move) repeatAt = now + (dir === held ? 115 : 380)
+    held = dir
+    return move
+  }
+}
+
 export function pollGamepad(consume: (frame: PadFrame | null) => void) {
   if (!navigator.getGamepads) return
-  let frame = 0, last = 0, device = '', repeatAt = 0, held = 0
+  let frame = 0, last = 0, device = ''
+  const repeat = repeater(), menuRepeat = repeater()
   let down: boolean[] = [], active = false, focused = document.hasFocus()
   function reset() {
     if (active) consume(null)
     active = false
     device = ''
-    held = last = 0
+    last = 0
+    repeat(0,0,0,0)
+    menuRepeat(0,0,0,0)
     down = []
   }
   function poll(now: number) {
@@ -67,13 +88,10 @@ export function pollGamepad(consume: (frame: PadFrame | null) => void) {
     down = buttons
     const x = Number(buttons[15]) - Number(buttons[14])
     const y = Number(buttons[13]) - Number(buttons[12])
-    const axis = Math.abs(lx) > Math.abs(ly) ? Math.sign(lx) : Math.sign(ly) * 2
-    const dir = x || y * 2 || (Math.max(Math.abs(lx), Math.abs(ly)) >= .45 ? axis : 0)
-    const direction = dir !== held || now >= repeatAt ? dir : 0
-    if (direction) repeatAt = now + (dir === held ? 115 : 380)
-    held = dir
+    const direction = repeat(now,x || y*2,lx,ly)
+    const menuDirection = menuRepeat(now,x || y*2,rx,ry)
     if (press || lx || ly || rx || ry || direction) active = true
-    if (active) consume({press, direction, lx, ly, rx, ry, dt, lift,
+    if (active) consume({press, direction, menuDirection, lx, ly, rx, ry, dt, lift,
       lt: buttons[6] ? pad.buttons[6].value : 0, rt: buttons[7] ? pad.buttons[7].value : 0, xHeld: buttons[2]})
   }
   frame = requestAnimationFrame(poll)
@@ -89,9 +107,7 @@ export function pollGamepad(consume: (frame: PadFrame | null) => void) {
   window.addEventListener('keydown', otherInput, options)
   window.addEventListener('pointerdown', otherInput, options)
   window.addEventListener('wheel', otherInput, options)
-  window.addEventListener('pointermove', e => {
-    if (e.movementX || e.movementY) otherInput()
-  }, options)
+  window.addEventListener('pointermove', otherInput, options)
   window.addEventListener('blur', () => { focused = false; reset() }, {signal:events.signal})
   window.addEventListener('focus', () => { focused = true }, {signal:events.signal})
   document.addEventListener('visibilitychange', reset, options)

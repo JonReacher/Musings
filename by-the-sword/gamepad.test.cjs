@@ -56,6 +56,24 @@ device.buttons[0].pressed = false
 at(1830)
 device.buttons[0].pressed = true
 assert.equal(at(1840).press,'a')
+device.buttons[0].pressed = false
+device.axes = [0,0,.86,.40]
+assert.equal(at(1900).menuDirection,1)
+device.axes = [0,0,.7,.72]
+assert.equal(at(1950).menuDirection,0,'small diagonal wobble keeps the same axis')
+assert.equal(at(2280).menuDirection,1)
+device.axes = [0,0,.1,.88]
+assert.equal(at(2300).menuDirection,2)
+assert.equal(at(2320).direction,0,'right stick never adjusts grind angle')
+device.buttons[14].pressed = true
+assert.equal(at(2340).menuDirection,-1,'D-pad takes priority')
+device.buttons[14].pressed = false
+device.axes = [0,0,.53,0]
+assert.equal(at(2360).menuDirection,1,'keep a held direction above release threshold')
+device.axes = [0,0,.4,0]
+assert.equal(at(2380).menuDirection,0)
+device.axes = [0,0,.53,0]
+assert.equal(at(2400).menuDirection,0,'start threshold is higher')
 window.dispatchEvent(new Event('pagehide'))
 assert.equal(next,null)
 console.log('Pad discovery, dead zone, stick scaling, repeat delay, focus and teardown passed')

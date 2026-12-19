@@ -24,15 +24,28 @@ function installPad() {
     resolve = () => { clearTimeout(timeout); done() }
   })
   window.seek = async selector => {
+    // Steer toward the visible target, one real pad press at a time. A change
+    // of journal leaf uses a trigger. Atlas pins keep their reading order.
     const seen = []
-    for (let i=0; i<70; i++) {
+    for (let i=0; i<50; i++) {
       const el = document.activeElement.shadowRoot?.activeElement ?? document.activeElement
       if (el.matches(selector)) return
-      if (seen.includes(el)) break
+      const target = Array.from(el.getRootNode().querySelectorAll(selector)).find(b=>b.checkVisibility())
+      if (!target || seen.includes(el)) break
       seen.push(el)
-      await window.tap('down')
+      const from = el.getBoundingClientRect(), to = target.getBoundingClientRect()
+      if (el.closest('.leaf') && target.closest('.leaf') && el.closest('.leaf') !== target.closest('.leaf'))
+        await window.tap(target.closest('.leaf').previousElementSibling ? 'rt' : 'lt')
+      else if (el.getRootNode() instanceof ShadowRoot && !el.closest('dialog'))
+        await window.tap('down')
+      else if (el.closest('#catalog') && target.closest('#purchase'))
+        await window.tap('down')
+      else if (to.bottom <= from.top+1) await window.tap('up')
+      else if (to.top >= from.bottom-1) await window.tap('down')
+      else await window.tap(to.left < from.left ? 'left' : 'right')
     }
-    throw Error('Unreachable ' + selector + ' via ' + seen.map(el=>el.id || el.textContent.slice(0,24)).join(', '))
+    const name = el=>el.id || el.getAttribute('aria-label') || el.textContent.slice(0,24)
+    throw Error('Unreachable ' + selector + ' via ' + seen.map(name).join(', ')+' to '+name(document.activeElement))
   }
   window.tap = async key => {
     await window.sample(key)

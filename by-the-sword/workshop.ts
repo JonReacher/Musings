@@ -11,6 +11,7 @@ import {roll,record,lots,tally} from './craft'
 import {ledger,queue} from './ledger'
 import {busy,work,advanceWork,forecast,clock,init,duration} from './shift'
 import {firstPerson} from './first'
+import {emblem,spread} from './journal'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
 import {materials as mat,forgeEnergy,types,perks,level,points,limit,ready,skill,stamina,cost,recipes,refine,smelt,take} from './smithy'
@@ -23,7 +24,7 @@ for(const station of stations){
 export function workshop(room:WorkshopDefinition,state,s,save,tone,inspect,edit,job,stored,enabled,studio){
 const $=id=>document.getElementById(id)
 const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
-let tab=-1,notice=''
+let tab=-1,station=-1,notice=''
 let expanded=false, openingStep=''
 const available=()=>!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
 const fp=firstPerson(room,$('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>s,save)
@@ -32,7 +33,7 @@ function go(i){
  if(equipped(i))fp.go(i)
  else open(-1,stations[i].name+' is unavailable in this workshop.')
 }
-function closeDesk(){expanded=false;shop.classList.remove('reading');fp.pause()}
+function closeDesk(){station=-1;expanded=false;shop.classList.remove('reading');fp.pause()}
 $('log').onclick=()=>expanded?closeDesk():open()
 const visibility=new MutationObserver(()=>{if(shop.hidden)fp.set(false)})
 visibility.observe(shop,{attributes:true,attributeFilter:['hidden']})
@@ -44,6 +45,7 @@ const link=(text,fn,id='')=>action(text,fn,true,id,'link')
 
 function open(i=-1,message=''){
  fp.pause();expanded=true;shop.classList.add('reading')
+ if(stations.some(place=>place.panel===i))station=i
  tab=i;notice=message;render();desk.scrollTop=0}
 // Match the prompt shown before the action, even when its result changes the next route.
 function follow(step:string,msg:string){
@@ -57,7 +59,7 @@ function commit(msg,step=''){
  save();tone(330+level(s)*2)
  if(!follow(step,msg)){notice=msg;render();desk.scrollTop=0}}
 function bag(){
- return '<hr><small>SUPPLIES</small><div class="bag">'+mat.map((m,i)=>`<span><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></span>`).join('')+'</div>'}
+ return '<div class="bag">'+mat.map((m,i)=>`<div>${resource(i)}<div><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></div></div>`).join('')+'</div>'}
 function next(): [number,string,string?] {
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
  if(state.active&&s.items.some(a=>evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
@@ -118,10 +120,10 @@ function patrons(){
 function landing(){
  const visits=stations.map(({id,name,visit},i)=>{
    if(!equipped(i))return ''
-   return action((id==='knight'?'Yard · ':'')+name,()=>go(i),true,visit)
+   return action(emblem(id)+(id==='knight'?'Yard · ':'')+name,()=>go(i),true,visit)
  })
- return mapEntry(state,action,save,render)+'<small>WALK TO</small><div class="two">'+visits.slice(0,5).join('')+'</div>'+
- '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff')+'<div class="two">'+visits.slice(5,9).join('')+'</div>'+visits[9]+bag()}
+ return '<div class="waypoints">'+visits.join('')+'</div>'+mapEntry(state,action,save,render)+
+ '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+(level(s)<30?'Visitors at Smithing 30':nextVisitor(s))+'</div>'}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
 const book=ledger(state,action,commit,open,run,()=>go(3))
@@ -178,7 +180,7 @@ function refinery(){
  advanceWork(state,30)
  commit(tally([q])+' · '+msg, 'ref'+i)
  }),ok,'ref'+i)
- }).join('')+bag()}
+ }).join('')}
 function smelter(){
  return worker()+'<p>One piece per firing.</p>'+
  (s.items.map((item,i)=>{
@@ -189,7 +191,7 @@ function smelter(){
  record(s,item.id?3+item.tier:Math.max(4,item.tier+2),2,roll(level(s),item.tier*5).q)
  advanceWork(state,45)
  commit(msg,'smelt')
- }),s.stock[1]>=1&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')+bag()}
+ }),s.stock[1]>=1&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')}
 function quote(cost){
  const n=state.silver-cost
  return n<0?(-n)+' silver short':n+' silver left'}
@@ -203,41 +205,63 @@ function trade(){
  return action('Buy 4 '+mat[i]+' · '+price+' silver<div class="by">'+s.stock[i]+' in stock · '+forecast(s,15)+' · '+quote(price)+'</div>',()=>{
  state.silver-=price;advanceWork(state,15);s.stock[i]+=4;commit('Bought 4 '+mat[i]+' · −'+price+' silver')},state.silver>=price,'buy'+i)
  }).join('')+
- (!s.helper?action('Hire a charcoal burner · 30 silver<div class="by">'+quote(30)+'</div>',()=>{state.silver-=30;s.helper=true;commit('Mira hired · Open Production to assign work')},state.silver>=30,'hire'):'<p>Mira · '+s.energy+' stamina</p>')+bag()}
+ (!s.helper?action('Hire a charcoal burner · 30 silver<div class="by">'+quote(30)+'</div>',()=>{state.silver-=30;s.helper=true;commit('Mira hired · Open Production to assign work')},state.silver>=30,'hire'):'<p>Mira · '+s.energy+' stamina</p>')}
 function forgePanel(){
  const gallery=action('Open forge →',()=>studio.open(false),true,'forgeStudio','primary')
  const tools=action('Tools · Nails & horseshoes',()=>studio.open(false,0),true,'openTools')+(action('Production & staff',()=>open(7)))
- if(!ready(s))return gallery+tools+'<p>Make nails and reach Smithing 5 to sign your mark. First dagger at 10.</p>'+bag()
- return (!state.signature?action('Choose your mark',edit,true,'stamp','primary'):'')+gallery+tools+bag()}
+ if(!ready(s))return gallery+tools+'<p>Make nails and reach Smithing 5 to sign your mark. First dagger at 10.</p>'
+ return (!state.signature?action('Choose your mark',edit,true,'stamp','primary'):'')+gallery+tools}
 function rest(){return book.bed()}
 function pack(){
- return (action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7)))+ (action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ return spread(['Stock',action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7))+ (action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
  (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
- link('Sell · '+(a.value||5),()=>{take(s,i);state.silver+=a.value||5;commit('Sold '+a.name)},'sell'+i)+link('Smelt →',()=>go(1))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')+bag()}
+ link('Sell · '+(a.value||5),()=>{take(s,i);state.silver+=a.value||5;commit('Sold '+a.name)},'sell'+i)+link('Smelt →',()=>go(1))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()])}
 function perksPanel(){
- return '<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
+ return spread(['Endurance','<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+
- '<div class="by">Earn a point every 15 levels. Nails train to 10, horseshoes to 25. Forged designs train 50 levels past their requirement.</div>'+
+ '<div class="by">Earn a point every 15 levels. Nails train to 10, horseshoes to 25. Forged designs train 50 levels past their requirement.</div>'],['Unlocks',
  perks.map(([v,n,d])=>'<p>'+(level(s)>=v?'✓ ':'')+v+' · '+n+'</p><div class="by">'+d+'</div>').join('')+
- (s.helper?'<p>Mira · Smithing '+Math.floor(s.helperXP/10)+' · '+s.energy+' stamina</p>':'')}
+ (s.helper?'<p>Mira · Smithing '+Math.floor(s.helperXP/10)+' · '+s.energy+' stamina</p>':'')])}
 function render(){
  buttons.clear()
  init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
  shop.dataset.station=String(tab)
  $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span>Stamina <span class="bar"><div style="width:'+s.stamina+'%"></div></span>'+s.stamina+'</span><span>'+state.silver+' silver</span>'+link('Inventory ('+s.items.length+')',()=>open(5),'bag')
- const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span>'+s.stamina+' stamina</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
- const top=tab<0?'':('<small>DAY '+s.day+' · SMITHING '+level(s)+' · '+s.xp+' XP</small><h1>'+panelNames[tab]+'</h1>')
- const content=tab<0?landing():[refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
+ const header='<div id="funds"><strong>'+emblem('forge')+'Smith’s Journal</strong><span class="deskSkill">Smithing '+level(s)+' · '+s.xp+' XP</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span><b id="balance">'+state.silver+' silver</b><span>'+s.stamina+' stamina</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
+ const categories = new Map([[-1,'Overview'],[5,'Inventory'],[6,'Perks'],[8,offers(s).length?'Orders · '+offers(s).length:'Orders'],[7,'Staff']])
+ if(station>=0)categories.set(station,panelNames[station])
+ const nav='<div class="deskNav"><div class="categoryBar" role="group" aria-label="Journal categories">'+
+   Array.from(categories,([id,label])=>action(label,()=>open(id),true,id===8?'orders':id===7?'staff':'',id===tab?'lit':'')).join('')+
+   '</div>'+(state.signature?link('Mark',edit,'editMark'):'')+'</div>'
+ const top='<h1>'+panelNames[tab]+'</h1>'
+ const advice='<div id="advice">'+guidance()+'</div>'
+ const page=tab<0?spread(['Commission',advice],['Walk to',landing()]):
+   advice+(tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
+   [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
+ const content=tab<0?page:tab<=3?spread([panelNames[tab],page],['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+resource(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
  shop.insertAdjacentHTML('beforeend','<div id="purse"><div class="milestone">'+(level(s)<30?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'+strip+'</div>')
- desk.innerHTML=header+strip+'<div class="scrollDesk"><div class="row deskNav">'+link('Overview',()=>open())+link('Inventory',()=>open(5))+link('Perks',()=>open(6))+(state.signature?link('Mark',edit):'')+'</div><hr>'+top+
- (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'<div id="advice">'+guidance()+'</div>'+
- (tab>=0&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+content+'</div>'
+ desk.innerHTML=header+nav+'<div class="scrollDesk">'+
+ (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'+strip
+ desk.querySelectorAll('.categoryBar button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
  document.querySelectorAll<HTMLButtonElement>('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }
+desk.addEventListener('focusin',e=>{
+ const leaf=(e.target as HTMLElement).closest('.leaf')
+ if(leaf)desk.querySelectorAll('.leafTitle').forEach(b=>b.setAttribute('aria-pressed',String(leaf.contains(b))))
+})
+desk.addEventListener('click',e=>{
+ const title=(e.target as HTMLElement).closest('.leafTitle')
+ if(!title)return
+ const page=title.nextElementSibling!
+ const item=page.querySelector<HTMLElement>('button:enabled') ?? (title as HTMLElement)
+ title.scrollIntoView({block:'start'})
+ item.focus({preventScroll:true})
+ item.scrollIntoView({block:'nearest'})
+})
 function home(reset=false,message=''){
  const wasHidden=shop.hidden
  shop.hidden=false;main.hidden=true;notice=''
