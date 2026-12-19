@@ -2,7 +2,8 @@
 
 For By The Sword, The Maker’s Mark, or work in `makers-mark/`, read
 [the session handoff](makers-mark/docs/SESSION_HANDOFF.md) before planning or editing.
-If the user says “continue”, use the requested topic or the handoff's default next step.
+For “continue”, resume the first unfinished numbered campaign session. Topic labels never advance the sequence.
+If the game directory moves, locate the handoff with `git ls-files '*/docs/SESSION_HANDOFF.md'` and update these links.
 Check the current checkout and recent commits first. If the handoff is behind the code,
 reconcile the two before proceeding. Never assume another chat's edits have merged.
 

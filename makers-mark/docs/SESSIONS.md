@@ -1,7 +1,8 @@
 # By The Sword sessions
 
 Start a new cloud task in Musings on the branch containing the last handoff.
-Use a title below if naming is available. Paste the matching starter as the first message.
+Send **“Continue By The Sword.”** Use the current number and title for the chat, for example **By The Sword — 01 · Identity**.
+The optional topic starters below organize discussions. They preserve the same numbered progress.
 For a specific change, add the goal to the end. A title alone doesn't transfer chat history.
 
 | Suggested title | Starter |
@@ -16,12 +17,13 @@ For a specific change, add the goal to the end. A title alone doesn't transfer c
 ## Resume
 
 1. Read [the handoff](SESSION_HANDOFF.md), then check the latest relevant [log entry](DEVELOPMENT_LOG.md), [decisions](DECISIONS.md) and Git history. From the repository root run `git status -sb` and `git log -5 --oneline -- makers-mark`.
-2. State what is complete, what is uncertain and the next check. Follow the user's current request. For a topic with no open task, inspect the listed starting point and ask for the intended change before inventing a feature.
+2. State what is complete, what is uncertain and the next check. Follow the user's current request. For a continuation, work only on the earliest unfinished row. If the user requests a separate task, keep the numbered position intact.
 3. Use the [campaign roadmap](CAMPAIGN_ROADMAP.md) for prerequisites and stopping points. See the [game README](../README.md) for builds and tests. Keep release bundles and deployment separate from development.
 
 ## Finish a session
 
-- Update the affected row in [the handoff](SESSION_HANDOFF.md). Keep one current summary per topic. Update the default next step when the priority changes. Preserve unrelated rows and unresolved issues.
+- Refresh the heading, progress table and scope in [the handoff](SESSION_HANDOFF.md). Record the last verified number, current number and title, what changed, checks passed or outstanding, blockers and the exact first action for the next chat. Update affected topic notes.
+- If a prerequisite or required check is missing, keep the same number and state how to resume. Only after the row passes, mark it verified, point to the immediately following row and stop. After the final row, record completion. Never infer completion from a chat title or an earlier setup test.
 - Append a dated [development log](DEVELOPMENT_LOG.md) entry with topic, starting revision, changes and files, checks and outcomes, remaining risks and the next action. Label untested work. Record durable choices and their rationale in [decisions](DECISIONS.md).
 - Include the notes with the work in the same change. Report the branch and commit if available, plus any uncommitted work. Never describe changes as merged without checking.
 - A new cloud task sees the files on its starting revision. Continue on the same branch or merge the work before starting from main. If sessions overlap, reconcile both log entries and handoff rows when combining changes. Keep work on shared saves and UI sequential.

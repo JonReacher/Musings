@@ -17,13 +17,13 @@ Ask the player which sword Iven meant, why they traveled and what they intend to
 
 ## How to start a session
 
-Use the branch containing this guide and the preceding tested work. Copy the following prompt into a new session and change the number to any row below. The number identifies a bounded task, with the prerequisite and stopping point in the same row. If a row is too large, split it at a testable rule and keep its remaining work in the handoff.
+Use the branch containing this guide and the preceding tested work. Read the [current handoff](SESSION_HANDOFF.md) and use the following prompt. The number identifies a bounded task, with the prerequisite and stopping point in the same row. If a row is too large, split it at a testable rule and keep its remaining work in the handoff.
 
 ```text
-In JonReacher/Musings, locate the By The Sword game by docs/CAMPAIGN_ROADMAP.md. Implement only session 02 from that file. Read its section, the relevant GAME_DESIGN.md and CAREER_INTERFACES.md sections, and the nearest test. Check the prerequisite in the integrated code and reuse existing behavior. Keep one active workshop, portrait conversations and player-icon travel. Preserve automatic and named saves, existing inputs and Performance mode. Prove the row's check, including reload, then stop. Update only affected interfaces and action coverage. Leave release bundles and deployment alone. Report revision, changed files, behavior, tests and results, remaining risks and the next unblocked session.
+In JonReacher/Musings, locate the By The Sword game by docs/CAMPAIGN_ROADMAP.md. Implement only the earliest unfinished numbered session in docs/SESSION_HANDOFF.md, starting with 01. Read its section, the relevant GAME_DESIGN.md and CAREER_INTERFACES.md sections, and the nearest test. Check the prerequisite in the integrated code and reuse existing behavior. Keep one active workshop, portrait conversations and player-icon travel. Preserve automatic and named saves, existing inputs and Performance mode. Prove the row's check, including reload, then stop. Update only affected interfaces and action coverage. Leave release bundles and deployment alone. Report revision, changed files, behavior, tests and results, remaining risks and the exact resume point. Update the handoff and development log.
 ```
 
-Run in number order by default. Treat the portrait and travel checks as separate tasks within 10 if they have not already been prototyped. The smallest referral experiment above can precede 01. Isolated tests for other rows can start when their inputs are ready. Integrate changes to the same save, calendar, station or UI code one at a time. Start the next session from the tested revision, especially after a schema or path change.
+Start with 01 · Identity and run in numerical order. Finish each row before advancing. Treat the portrait and travel checks as separate tasks within 10 if they have not already been prototyped. Include the Mara referral check in 10. Integrate changes to the same save, calendar, station or UI code one at a time. Start the next session from the tested revision, especially after a schema or path change.
 
 ### 01–05 · Shared workshop and controls
 

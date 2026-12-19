@@ -9,3 +9,7 @@ These constraints summarize the [campaign guide](GAME_DESIGN.md) and [roadmap](C
 | Preserve automatic and named saves, existing inputs and Performance mode. | Players need to keep their careers and controls as the game evolves. Verify migration before changing paths or origins. |
 
 For a new decision, append the date, choice, reason and affected files or tests. Mark any superseded decision and link its replacement. Keep proposals in the handoff until decided.
+
+## 2026-12-19 · Follow the numbered roadmap
+
+Start with 01 · Identity. Track one shared position across all topics so a new chat resumes unfinished checks without skipping a row. The optional Mara experiment moves to the first integrated pass in 10. See [session instructions](SESSIONS.md).
