@@ -1,3 +1,5 @@
+import { confirmAction } from './pad-dialog'
+import { padHandlers } from './gamepad'
 import {
   alignment, drift, grind, improvementLimit, inspectPass, onTarget, reworkOffer,
   sections, step, sweepMs, timing, type Pass, type Trace,
@@ -54,7 +56,7 @@ const gauge = (key: string, label: string) => `
   <div class="readout">${label}<span class="${key}-text"></span></div>
   <div class="gauge"><b class="${key}"></b></div>`
 
-export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void) {
+export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void, setAside: () => void) {
   const piece = shop.pending[0], settings = piece.challenges.grind
   const sweep = sweepMs(settings)
   const trace: Trace = { passes: [] }
@@ -88,7 +90,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void)
   const angleText = find('.angle-text'), timeText = find('.time-text')
   const [left, contact, right, redo, accept] = dialog.querySelectorAll('button')
   let section = 0, angle = 0, start = 0, frame = 0
-  let holding: number | 'space' | undefined
+  let holding: number | 'space' | 'pad' | undefined
   let pass: Pass
 
   function draw(elapsed: number) {
@@ -143,7 +145,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void)
     draw(elapsed)
     if (elapsed < sweep) frame = requestAnimationFrame(tick)
   }
-  function begin(source: number | 'space', stamp: number) {
+  function begin(source: number | 'space' | 'pad', stamp: number) {
     if (play.hidden || holding !== undefined || document.hidden) return
     holding = source
     start = stamp
@@ -170,7 +172,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void)
     draw(0)
     note.textContent = 'Contact interrupted. Hold again to restart this pass.'
   }
-  function lift(source: number | 'space', stamp: number) {
+  function lift(source: number | 'space' | 'pad', stamp: number) {
     if (holding !== source) return
     if (document.hidden) return interrupt()
     stop()
@@ -182,6 +184,31 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void)
     if (trace.passes.length < sections.length) prepare(trace.passes.length)
     else review()
   }
+
+  padHandlers.set(dialog, input => {
+    if (!input) {
+      if (holding === 'pad') interrupt()
+      return
+    }
+    const {press, direction, lift: released} = input
+    if (press === 'b') {
+      interrupt()
+      confirmAction('Set the piece aside? Your next attempt starts at the first grinding pass.', () => {
+        close()
+        setAside()
+      })
+      return
+    }
+    if (play.hidden) {
+      if (press === 'x' && !redo.hidden) redo.click()
+      if (press === 'a') accept.click()
+      return
+    }
+    const now = performance.now()
+    if (released) return lift('pad', now)
+    if (Math.abs(direction) === 1) turn(direction * step, now)
+    if (press === 'rt') begin('pad', now)
+  })
 
   // Pointer capture keeps a lift outside the button, and a second finger can steer.
   contact.onpointerdown = e => {
@@ -215,12 +242,16 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void)
   }
   window.addEventListener('blur', interrupt)
   document.addEventListener('visibilitychange', interrupt)
-  accept.onclick = () => {
-    if (!dialog.open || accept.hidden) return
+  function close() {
+    stop()
     window.removeEventListener('blur', interrupt)
     document.removeEventListener('visibilitychange', interrupt)
     dialog.close()
     dialog.remove()
+  }
+  accept.onclick = () => {
+    if (!dialog.open || accept.hidden) return
+    close()
     commit(trace)
   }
   document.body.append(dialog)

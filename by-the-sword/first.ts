@@ -1,6 +1,7 @@
 import {optics,quality,workshopProbe} from './optics'
 import {ambience} from './ambience'
 import * as T from 'three'
+import type {PadFrame} from './gamepad'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
 
@@ -47,13 +48,19 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const lifetime=new AbortController()
  const {signal}=lifetime
  const observer=new ResizeObserver(resize)
- root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Mouse to look · Tap Alt to toggle cursor &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
+ root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas') as HTMLCanvasElement,use=$('use') as HTMLButtonElement,stick=$('stick')
+ // Account for the width of the painted labels without measuring layout on every turn.
+ const widths=new Map<Element,number>()
+ const labels=new ResizeObserver(entries=>{
+   for(const entry of entries)if(entry.borderBoxSize[0]?.inlineSize)widths.set(entry.target,entry.borderBoxSize[0].inlineSize)
+   dirty=true
+ })
  const pins=stations.map(({name},i)=>{
  if(!marks[i])return null
  const el=document.createElement('button');el.className='pin';el.id='walk'+i;el.textContent=name
- el.onclick=()=>go(i);$('places').append(el);return el})
+ el.onclick=()=>go(i);$('places').append(el);labels.observe(el);return el})
  let scene,camera,renderer,probe
  let mounted:ReturnType<WorkshopDefinition['mount']>,trial:typeof mounted.trial
  const gl=document.querySelector<HTMLCanvasElement>('#scene').getContext('webgl2')
@@ -65,6 +72,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const pos=new T.Vector3(...spawn.position),point=new T.Vector3()
  let lastRender=0,yaw=spawn.yaw,pitch=spawn.pitch,previous=0,raf=0,stride=.5,sway=0,walkSpeed=0,nearest=-1
  let path=[],destination=-1,joyX=0,joyZ=0,drag=null,running=false,dirty=true
+ let padX=0,padZ=0,usingPad=false
  const keys=new Set<string>(),clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
  const audio=ambience(enabled,room.sounds,signal)
  function unlock(){if(running&&active())audio.start()}
@@ -93,7 +101,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  trial=mounted.trial
  observer.observe(canvas)
  resize()}
- function clear(){edge=0;root.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
+ function clear(){padX=padZ=0;edge=0;root.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
  let cursor=false, edge=0
  function capture(){
    if (!cursor && !opened() && !trial?.active && destination<0 && !document.pointerLockElement)
@@ -121,10 +129,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  function turn(dx,dy){
  if(!running||!active()||opened()||trial?.active)return
  path=[];destination=-1;yaw-=dx*.0036;pitch=clamp(pitch-dy*.0036,-1.24,1.27);dirty=true}
- function target(){
- if(nearest!==-1)enter(nearest)
- else if(use.dataset.station)go(+use.dataset.station)
- }
+ function target(){if(nearest!==-1)enter(nearest)}
  use.onclick=target
  function hud(){
  nearest=-1;let best=Infinity
@@ -140,18 +145,48 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(near&&point.z<1&&Math.abs(point.x)<1.18&&score<best){nearest=i;best=score}
  b.hidden=pos.z>(mark.maxZ??Infinity)||pos.z<(mark.minZ??-Infinity)||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||destination>=0
  if(!b.hidden){
- b.style.left=clamp((point.x+1)*w/2,48,w-48)+'px'
+ const inset=(widths.get(b)??84)/2+6
+ b.style.left=clamp((point.x+1)*w/2,inset,w-inset)+'px'
  b.style.top=clamp((1-point.y)*h/2,70,h-96)+'px'}}
  if(nearest>=0)pins[nearest]!.hidden=true
  const visible=pins.filter((b):b is HTMLButtonElement=>!!b&&!b.hidden)
  for(let i=0;i<visible.length;i++)for(let j=0;j<i;j++){
  const a=visible[i],b=visible[j]
- if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<106&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
+ const gap=((widths.get(a)??100)+(widths.get(b)??100))/2+6
+ if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<gap&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
  a.style.top=(parseFloat(b.style.top)+46)+'px'
  }
  use.hidden=destination<0&&nearest<0
- if(!use.hidden)use.textContent=destination>=0?'Walking to '+stations[destination].name+'…':'E  ·  '+stations[nearest].name
+ if(!use.hidden)use.textContent=destination>=0?'Walking to '+stations[destination].name+'…':
+   (usingPad?'A  ·  ':'E  ·  ')+stations[nearest].name
  use.disabled=destination>=0
+ }
+ function pad(input:PadFrame|null,sensitivity=1){
+   if(!input){
+     if(usingPad){padX=padZ=0;usingPad=false;dirty=true}
+     return
+   }
+   if(!running||!active()||opened())return
+   const {press,lx,ly,rx,ry,dt,lt}=input
+   if(!usingPad){usingPad=true;edge=0;dirty=true;unlock()}
+   padX=lx;padZ=ly
+   if(trial?.active){
+     if(press==='b'){clear();trial.leave();dirty=true}
+     if(press==='x'||press==='y'||press==='rt')trial.swing(press==='x'?0:press==='y'?1:2)
+     if(press==='rb'||press==='lb')root.querySelector<HTMLButtonElement>('#cycle:not([hidden])')?.click()
+     return
+   }
+   if(lx||ly||rx||ry){
+     destination=-1;path=[];dirty=true
+     const gain=dt*sensitivity*(lt? .35:1)
+     if(rx||ry)turn(rx*gain*580,ry*gain*420)
+   }
+   if(press==='rs'){pitch=spawn.pitch;dirty=true}
+   if(press==='up')root.classList.toggle('quiet')
+   if(press==='b'){clear();dirty=true}
+   if(press==='y')enter(-1)
+   if(press==='x'){pause();arrive(5)}
+   if(destination<0&&(press==='a'||press==='rt'))target()
  }
  function tick(ms){
  if(!running)return
@@ -159,10 +194,10 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(!active()){clear();audio.volume();dirty=true;previous=ms;return}
  const dt=Math.max(0,Math.min(path.length?.42:.12,(ms-previous)/1000));previous=ms
  const held=k=>Number(keys.has(k))
- let x=held('d')-held('a')+joyX,z=held('s')-held('w')+joyZ
+ let x=held('d')-held('a')+joyX+padX,z=held('s')-held('w')+joyZ+padZ
  const oldX=pos.x,oldZ=pos.z
  let moving=false,finish=-1
- if(software&&!edge&&!trial?.active&&!dirty&&!path.length&&!keys.size&&!joyX&&!joyZ&&ms-lastRender<(opened()?1500:160))return
+ if(software&&!edge&&!trial?.active&&!dirty&&!path.length&&!keys.size&&!joyX&&!joyZ&&!padX&&!padZ&&ms-lastRender<(opened()?1500:160))return
  lastRender=ms
  if(trial?.active && equipment.knight){
  // Keep the dummy framed while circling and changing distance.
@@ -302,6 +337,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    set(false)
    lifetime.abort()
    observer.disconnect()
+   labels.disconnect()
    mounted?.dispose()
    draw?.dispose?.()
    probe?.dispose()
@@ -309,5 +345,5 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    root.onpointermove=root.onpointerleave=null
    root.replaceChildren()
  }
- return {go,exhibit(items){mounted?.exhibit(items)},set,pause,dispose}
+ return {go,pad,exhibit(items){mounted?.exhibit(items)},set,pause,dispose}
 }

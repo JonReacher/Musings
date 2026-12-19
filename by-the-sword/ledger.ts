@@ -1,3 +1,5 @@
+import {spread} from './journal'
+import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
 import { offers, eligible, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
@@ -137,7 +139,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
     const x = init(s)
     if (!s.helper)
       return '<p>Hire a charcoal burner at Trade for 30 silver and ' + wage + ' silver per day.</p>' + production()
-    return (
+    return spread(['Staff',
       portrait(4) +
       '<b>Mira · Charcoal burner</b><p>Smithing ' +
       Math.floor(s.helperXP / 10) +
@@ -170,8 +172,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
         !x.debt && s.helperXP>=task.min*10 && s.energy>=task.energy && task.inputs.every(([a,n])=>s.stock[a]>=n),'job'+i)).join('') +
       '<div class="by">' +
       x.message +
-      '</div>' +
-      production()
+      '</div>'], ['Production',production()]
     )
   }
   function orders(visitor = null, button = action) {
@@ -318,7 +319,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
       }
     }
     const x = init(s)
-    return (
+    return spread(['Recovery',
       '<p>Morning at 07:00 · Stamina restored.' +
       (s.helper ? ' Mira works during the hours you skip. Wages ' + wage + ' silver.' : '') +
       '</p>' +
@@ -332,7 +333,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
         true,
         'sleep',
         'primary',
-      ) +
+      )], ['Save & load',
       action(
         'Save game',
         () => {
@@ -358,14 +359,15 @@ export function ledger(state, action, commit, open, run, visitForge) {
       (mode === 'save'
         ? action(
             'Name a new save…',
-            () => {
-              const name = prompt('Save name')?.trim().slice(0, 48)
-              if (!name) return
+            () => nameSave(name => {
               const k = slots.findIndex((r) => r.name === name)
-              if (k >= 0 && !confirm('Overwrite ' + name + '?')) return
-              slots[k < 0 ? slots.length : k] = record(name)
-              write('Game saved')
-            },
+              const store = () => {
+                slots[k < 0 ? slots.length : k] = record(name)
+                write('Game saved')
+              }
+              if (k < 0) store()
+              else confirmAction('Overwrite ' + name + '?', store)
+            }),
             true,
             'newSave',
           )
@@ -396,35 +398,24 @@ export function ledger(state, action, commit, open, run, visitForge) {
                 '</p>' +
                 action(
                   mode === 'save' ? 'Overwrite' : 'Load',
-                  () => {
-                    if (
-                      !confirm(
-                        (mode === 'save'
-                          ? 'Overwrite '
-                          : 'Restore and replace current progress with ') +
-                          r.name +
-                          '?',
-                      )
-                    )
-                      return
-                    if (mode === 'save') {
-                      slots[k] = record(r.name)
-                      write('Overwritten')
-                    } else {
-                      load(r.data)
-                    }
-                  },
+                  () => confirmAction(
+                    (mode === 'save' ? 'Overwrite ' : 'Restore and replace current progress with ') + r.name + '?',
+                    () => {
+                      if (mode === 'save') {
+                        slots[k] = record(r.name)
+                        write('Overwritten')
+                      } else load(r.data)
+                    },
+                  ),
                   true,
                   'slot' + k,
                 ) +
                 action(
                   'Delete',
-                  () => {
-                    if (confirm('Delete ' + r.name + '?')) {
-                      slots.splice(k, 1)
-                      write('Deleted')
-                    }
-                  },
+                  () => confirmAction('Delete ' + r.name + '?', () => {
+                    slots.splice(k, 1)
+                    write('Deleted')
+                  }),
                   true,
                   'delete' + k,
                   'link',
@@ -432,7 +423,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
               )
             })
             .join('') || '<p>No named saves yet.</p>'
-        : '')
+        : '')]
     )
   }
   return { staff, orders, bed }

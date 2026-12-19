@@ -1,0 +1,266 @@
+/* The two scans share one sheet. Metalwork contains the guild standard,
+   two corner pieces and the dark and illuminated versions of a plaque. */
+:root {
+  --hide:url(./textures/guild/binding.webp) center bottom / 100% 203% no-repeat;
+  --vellum:url(./textures/guild/binding.webp) center top / 100% 203% no-repeat;
+  --metalwork:url(./textures/guild/metalwork.webp);
+  --standard:var(--metalwork) left top / 307.2% 100% no-repeat;
+  --standard-edge:polygon(0 0,100% 0,100% 15%,91% 15%,91% 100%,0 100%);
+  --treasury:url(./textures/guild/stores.webp);
+  --plaque:var(--metalwork) 96.7% 68.2% / 147.7% 487.62% no-repeat;
+  --lit-plaque:var(--metalwork) 96.7% 97.65% / 147.7% 487.62% no-repeat;
+  --gold-rule:inset 0 0 0 1px #462606,inset 0 0 0 2px #c98f45,inset 0 0 0 4px #231205,inset 0 0 0 5px #875321;
+}
+#shop.first.reading #desk {
+  width:min(1140px,95vw);padding:10px;
+  height:min(750px,86dvh);
+  border:1px solid #d99f53;
+  background:var(--hide);
+  outline:0;
+  box-shadow:var(--gold-rule),0 0 0 2px #2a160a,0 18px 60px #000c,0 0 0 100vmax #0d05024d;
+}
+.bindings {position:absolute;inset:0;pointer-events:none;z-index:3}
+.bindings i {
+  position:absolute;top:-1px;left:-1px;width:clamp(52px,7vw,92px);height:auto;
+  aspect-ratio:1;border:0;filter:drop-shadow(1px 2px 1px #100600);
+  background:var(--metalwork) 50.4% 0 / 284.44% 189.63% no-repeat;
+}
+.bindings i:nth-child(even) {left:auto;right:-1px;scale:-1 1}
+.bindings i:nth-child(n+3) {top:auto;bottom:-1px;transform:scaleY(-1)}
+#desk #funds {
+  position:relative;justify-content:space-evenly;gap:12px;
+  background:linear-gradient(#170c04ab,#13090370);
+  padding:5px 6%;font-size:18px;
+  color:#faedd1;text-shadow:0 2px 3px black;
+  border-bottom:1px solid #b97f42;
+}
+#funds strong {
+  order:0;margin:0 auto;
+  background:var(--plaque);color:#ffe09e;
+  padding:7px 38px;letter-spacing:1px;
+}
+#funds :is(#balance,.energy,#deskTime) {display:flex;align-items:center;gap:6px;font-size:17px;color:#fff0cc}
+#funds :is(#balance,.energy,#deskTime)::before,
+#shop.first #log::before,#meters :is(.energy,.coins)::before,
+.supplyIcon,#stores .supplyIcon,#desk .resources .supplyIcon {
+  content:"";display:inline-block;
+  width:var(--size,27px);height:var(--size,27px);min-height:0;flex:none;
+  background:var(--treasury) 0 0 / 400% 300% no-repeat;
+  filter:drop-shadow(0 2px 1px #0a0402b0);
+}
+#desk #funds .energy::before,#meters .energy::before {background-position:33.333% 0}
+#funds #deskTime::before,#shop.first #log::before {background-position:66.667% 0}
+#desk #shut {padding-left:12px;letter-spacing:1px}
+#desk .resources {
+  --size:37px;
+  padding:2px 4%;background:linear-gradient(#170b0370,#0b0503c9);
+  border-top:1px solid #341e0a;border-bottom:1px solid #c59554;
+}
+#desk .resources>span {font:19px 'EB Garamond';color:#ffe4b3;text-shadow:0 1px 2px #000}
+#desk .resources>span+span {border-color:#d0984e57}
+#desk .bag {--size:42px}
+#stores {--size:34px}
+#desk .deskNav,:is(#desk,#startMenu,#atelier) .categoryBar {
+  background:linear-gradient(#1107028a,#210e0370),var(--hide);
+}
+:is(#desk,#startMenu,#atelier) .categoryBar {padding-block:2px;gap:1px;border-bottom:2px solid #885521}
+:is(#desk,#startMenu,#atelier) .categoryBar button {
+  background:linear-gradient(180deg,#703c181f,#180a0280),var(--hide);
+  color:#f8cc83;text-shadow:0 2px 2px #0e0700;
+  min-height:40px;
+  box-shadow:inset 0 0 0 1px #805328,inset 0 0 0 3px #210e04,inset 0 0 12px #160501;
+}
+:is(#desk,#startMenu,#atelier) .categoryBar button.lit,
+#atelier .slotbar button.lit,#atelier .tierbar button.lit {
+  color:#2b1001;text-shadow:0 1px 1px #ffe4a2;
+  background:linear-gradient(#c2771b44,#ffe6a980,#f7b24a40),var(--vellum);
+  box-shadow:inset 0 0 0 1px #e8b262,inset 0 0 0 3px #844611,inset 0 0 10px 4px #af6014;
+}
+:is(#desk,#startMenu,#atelier) .categoryBar button::before,
+:is(#desk,#startMenu,#atelier) .categoryBar button::after {
+  content:"";position:absolute;inset:0 auto auto 0;
+  background:var(--metalwork) 100% 7.3% / 323.4% 215.57% no-repeat;
+  width:22px;height:22px;transform:none;opacity:.72;
+}
+:is(#desk,#startMenu,#atelier) .categoryBar button::after {inset:auto 0 0 auto;transform:rotate(180deg)}
+:is(#desk,#startMenu,#atelier) .categoryBar button.lit::before,
+:is(#desk,#startMenu,#atelier) .categoryBar button.lit::after {opacity:1;filter:drop-shadow(0 1px 1px #471e00)}
+#shop.first.reading .scrollDesk {
+  background:linear-gradient(90deg,#0c0604bd,#2516086e,#0c0604bd),var(--hide);
+  border:1px solid #926333;
+}
+#desk .spread {background:none}
+#desk .leaf {
+  padding:0 clamp(15px,2vw,28px) 17px;
+  background:linear-gradient(105deg,#13080080,#31130466 55%,#1308018f),var(--hide);
+  box-shadow:inset 0 0 20px 3px #0e0503ac;
+}
+#desk .leaf+.leaf {border-left:3px double #905922}
+#desk button.leafTitle {margin:1px 0 7px;min-height:40px;color:#e1b879;border-color:#bd804b}
+#desk button.leafTitle[aria-pressed=true] {color:#ffe0a3;border-color:#f2bc5b}
+#desk .action,#atelier .stockRow,.padSheet button,#atelier .slotbar button,#atelier .toolKinds button {
+  border:1px solid #956636;
+  background:linear-gradient(#180a0277,#0f0501aa),var(--hide);
+  box-shadow:inset 0 0 0 2px #1a0b03,inset 0 0 0 3px #76502388;
+}
+#desk .waypoints {margin:7px 0;gap:6px}
+#desk .waypoints button.action {
+  border-color:#ac753a;
+  background:linear-gradient(90deg,#0e0601b0,#3e1c0666,#10070199),var(--hide);
+  color:#ffdb9b;
+  min-height:clamp(39px,6vh,57px);
+  padding:6px 12px;text-shadow:1px 1px 2px #130a02;
+}
+.waypoints svg {color:#fdc570;filter:drop-shadow(0 1px 1px #000)}
+#desk .waypoints button.action:is(:focus-visible,:hover:where(body:not(.usingPad) *)),
+:is(.usingKeys,.usingPad) #desk .waypoints button.action:focus {
+  color:#321701;text-shadow:none;
+  background:linear-gradient(#d98a2f55,#ffe7a650),var(--vellum);
+}
+#desk .waypoints button.action:is(:focus-visible,:hover:where(body:not(.usingPad) *)) svg,
+:is(.usingKeys,.usingPad) #desk .waypoints button.action:focus svg {color:#5c2a06;filter:none}
+#desk #regionalMap,#desk button.primary,#atelier #purchase button:not(#refill),.padSheet #doneKey {
+  background:var(--lit-plaque);
+  color:#2b1102;
+  box-shadow:none;border:0;
+  text-align:center;outline:0;
+  padding-inline:12%;font-weight:600;
+}
+#desk .milestone {padding-block:4px;color:#e7c89d}
+#shop[data-station="-1"] #desk .leaf:first-child {
+  background:linear-gradient(90deg,#4c1b0038,transparent 8%,#fff0d232 46%,transparent 95%,#4c1b0040),var(--vellum);
+  box-shadow:inset 0 0 22px 5px #6c300685;
+}
+#shop[data-station="-1"] #desk .leaf:first-child button.leafTitle {color:#5f2b09;border-color:#884516}
+#shop[data-station="-1"] #desk #advice {display:flow-root;color:#291302}
+#shop[data-station="-1"] #desk #advice::before {
+  content:"";float:left;width:clamp(88px,9vw,134px);aspect-ratio:500/1024;
+  margin:-8px 16px 6px -14px;
+  background:var(--standard);clip-path:var(--standard-edge);
+  filter:drop-shadow(3px 5px 4px #2e110375);
+}
+#shop[data-station="-1"] #advice small {color:#522100;letter-spacing:1px;font-size:14px}
+#shop[data-station="-1"] #advice .briefTitle {font-size:clamp(15px,1.3vw,19px);color:#291303;letter-spacing:.4px}
+#shop[data-station="-1"] #desk #advice .request {
+  font:italic 600 17px/1.25 Georgia,serif;
+  color:#3a1a03;margin:6px 0;
+}
+#shop[data-station="-1"] #advice .by {color:#2d1606;font-size:17px;line-height:1.16}
+#shop[data-station="-1"] #advice hr {clear:both;border-color:#744110;margin:12px 0 6px}
+#shop[data-station="-1"] #desk #advice :is(.action,#next) {
+  display:block;width:min(72%,345px);min-height:42px;margin:7px auto 0;
+  padding:8px 25px;border:0;box-shadow:none;background:var(--plaque);
+  color:#ffda8b;text-shadow:1px 1px 2px #110803;
+  filter:drop-shadow(0 2px 1px #44200788);
+}
+
+#shop[data-station="-1"] #desk #advice :is(.action,#next):is(:focus-visible,:hover:where(body:not(.usingPad) *)),
+:is(.usingKeys,.usingPad) #shop[data-station="-1"] #desk #advice :is(.action,#next):focus {
+  background:var(--lit-plaque);
+  outline:0 !important;filter:drop-shadow(0 0 2px #521b01) drop-shadow(0 0 4px #ffd25c);
+  color:#351500;text-shadow:0 1px 1px #ffe7ac;
+}
+@media(min-width:920px) {
+  #shop[data-station="-1"] .spread {grid-template-columns:56% 44%}
+}
+@media(max-width:1000px) {
+  #funds .deskSkill {display:none}
+  #desk .waypoints button.action {padding:5px 8px;gap:6px}
+  #desk .waypoints svg {width:22px}
+  #desk .bag {--size:30px}
+}
+@media(max-width:800px) {
+  #shop.first.reading #desk {width:calc(100% - 12px);padding:6px}
+  #funds strong {display:none}
+  #desk #funds {gap:4px;padding-inline:5%;--size:19px}
+  #funds :is(#balance,.energy,#deskTime) {font-size:15px;gap:2px}
+  #desk .resources {--size:26px;padding:2px 1%}
+  #desk .resources>span {font-size:14px}
+  :is(#desk,#startMenu) .categoryBar button::before,:is(#desk,#startMenu) .categoryBar button::after {width:15px;height:15px}
+  #atelier .categoryBar button::before,#atelier .categoryBar button::after {display:none}
+  #stores {--size:21px}
+}
+@media(max-width:740px) {
+  :is(#desk,#startMenu) .categoryBar button {min-height:33px}
+  #shop[data-station="-1"] #desk #advice::before {width:64px;margin:0 9px 3px -6px}
+  #shop[data-station="-1"] #desk #advice .request {font-size:15px}
+  #shop[data-station="-1"] #advice .by {font-size:16px}
+  #shop[data-station="-1"] #desk #advice :is(.action,#next) {width:min(100%,300px)}
+  #desk .resources {--size:23px}
+  #desk .resources>span {gap:0}
+  #desk #funds {padding:4px 5%}
+  #desk #shut {padding:3px}
+  .bindings i {width:42px}
+  #desk .leaf {padding-inline:14px}
+}
+@media(max-width:385px) {
+  #funds :is(#balance,.energy,#deskTime) {font-size:13px}
+  #desk #funds {--size:15px}
+}
+@media(max-height:540px) {
+  :is(#desk,#startMenu) .categoryBar button {min-height:29px}
+  #funds strong {display:none}
+}
+
+
+/* Keep the design silhouette on a dark ground. Tools use the illustrated sheet. */
+#atelier #aTop,#atelier #stores,#atelier #purchase {
+  background:linear-gradient(#120a04b5,#100704c9),var(--hide);
+  border-color:#93622d;
+}
+body header {box-shadow:inset 0 -3px #110600,inset 0 -4px #9f6c34}
+body .brand {color:#f7d9a1;text-shadow:0 2px 2px black}
+#atelier #gallery {
+  background:linear-gradient(100deg,#170a03a3,#0b0502bb),var(--hide);
+  border-color:#a67946;
+}
+#atelier #drawing {
+  background:radial-gradient(ellipse,#33261b80,#0d0806e8 85%),var(--hide);
+  box-shadow:var(--gold-rule),inset 0 0 50px #070403;
+}
+#atelier #drawing.toolArt {
+  background:radial-gradient(ellipse,#ffecc28c,transparent 65%,#7c380b77),var(--vellum);
+  box-shadow:var(--gold-rule),inset 0 0 40px 7px #5221029e;
+}
+#atelier #drawing::before,#atelier #drawing::after {
+  content:"";position:absolute;top:6px;right:6px;
+  width:clamp(48px,7vw,116px);aspect-ratio:1;
+  background:var(--metalwork) 100% 7.3% / 323.4% 215.57% no-repeat;
+  filter:drop-shadow(1px 2px 1px #603004);transform:scaleX(-1);
+}
+#atelier #drawing::after {inset:auto 6px 6px auto;transform:rotate(180deg)}
+#display:has(.toolArt) #captionA,#display:has(.toolArt) #captionA small {
+  color:#341400;text-shadow:0 1px #ffe5ac;font-weight:600;
+}
+#drawing .study,#drawing .assay,#drawing .assay small {
+  color:#f2d192;text-shadow:0 1px 3px #000;
+}
+#drawing .study svg {color:#edbc6c}
+#atelier .slotbar .lit span {color:#602700}
+#atelier .motifs button {
+  background:radial-gradient(ellipse at 45% 25%,#7c5b3f70,#120a04ce),var(--hide);
+  border-color:#9e713f;
+  box-shadow:inset 0 0 0 2px #261002;
+  color:#f3dec1;
+}
+#atelier .motifs button.lit,#atelier .stockRow.lit,#atelier .toolKinds button.lit {
+  box-shadow:inset 0 0 0 2px #e9b15a,inset 0 0 14px #cf762e99;
+  background:linear-gradient(#99602466,#3719096e),var(--hide);
+  color:#ffdf91;
+}
+:is(.usingPad,.usingKeys) #atelier .motifs button:focus {
+  background:linear-gradient(#fff2c53b,#ffcf661a),var(--vellum);
+  color:#251000;
+}
+:is(.usingPad,.usingKeys) #atelier .motifs button:focus :is(i,.lock) {color:#632b03}
+#atelier #purchase button:not(#refill):disabled {opacity:.7}
+#atelier #purchase button:not(#refill) {padding-inline:9%;font-size:clamp(12px,1.12vw,16px)}
+#atelier #purchase .sale button:not(#refill) {padding-inline:6%}
+#atelier .categoryBar #stock.lit svg {color:#502506}
+@media(max-width:800px),(max-height:740px){
+  #display:has(#drawing) #captionA {top:13px}
+}
+@media(max-width:800px){
+  #atelier #purchase button:not(#refill) {font-size:12px}
+  #drawing .assay {height:64%;top:24%}
+}

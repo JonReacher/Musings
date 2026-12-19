@@ -1,0 +1,266 @@
+/* Shared workshop fittings. Use the ledger sheets for the smaller surfaces too. */
+:root {
+  --case:linear-gradient(#16090179,#100702bc),var(--hide);
+  --page:linear-gradient(100deg,#6b2f001a,#fff1cd47 55%,#6930001a),var(--vellum);
+  --corner:var(--metalwork) 100% 7.3% / 323.4% 215.57% no-repeat;
+}
+body:has(.first:not([hidden])) header,body header {
+  background:linear-gradient(#2310005e,#0e0501b0),var(--hide);
+  border-top:1px solid #805225;
+}
+header::before,header::after,body>dialog:not(.county,.couriers,#working):not(:has(#startMenu))::before,
+#panel::before,#panel::after,#purse::before,#purse::after {
+  content:"";position:absolute;top:0;left:0;width:34px;aspect-ratio:1;
+  background:var(--corner);pointer-events:none;z-index:1;
+}
+header::after,#purse::after,#panel::after {left:auto;right:0;transform:scaleX(-1)}
+header nav {gap:6px;height:auto}
+header nav button {
+  font:600 14px Cinzel,serif;color:#ebc789;
+  height:40px;padding:0 28px;text-shadow:0 1px 2px #000;
+}
+header nav .active {background:var(--plaque);color:#ffe2a1;border:0;box-shadow:none}
+header nav .active::after {display:none}
+header nav.choosing .active:focus {
+  background:var(--lit-plaque);color:#351400;text-shadow:none;
+  box-shadow:none;outline:0 !important;filter:drop-shadow(0 0 4px #ffbc4f99);
+}
+body:has(header nav.choosing) #world #use {visibility:hidden}
+/* These hints belong only to free movement. Each open menu owns its bumpers. */
+@media(min-width:540px) {
+  body.usingPad:has(#shop:not([hidden],.reading) #world:not(.testing)):not(:has(dialog[open])) header nav {
+    --left-bumper:"LB";--right-bumper:"RB";
+  }
+  header nav::before,header nav::after {
+    content:var(--left-bumper,none);
+    margin-inline:4px;padding:2px 5px;border:1px solid #c8a670;border-bottom-width:2px;
+    background:#261e17;color:#f7dba6;border-radius:10px 3px 3px 3px;
+    font:700 11px/16px system-ui,sans-serif;
+  }
+  header nav::after {content:var(--right-bumper,none);border-radius:3px 10px 3px 3px}
+}
+#tools #sound,dialog #close {
+  background:radial-gradient(#4c2d14,#130902);border-color:#c58d42;
+  box-shadow:inset 0 0 0 2px #140900,inset 0 0 0 3px #70421e;color:#ffda93;
+}
+dialog #close {z-index:4}
+body>dialog:not(.county),body #panel {
+  outline:0;border-color:#bf8a46;background:var(--case);
+  box-shadow:var(--gold-rule),0 14px 48px #0b0401b8;
+  scrollbar-width:thin;scrollbar-color:#a67842 #1b0b03;
+}
+body>dialog:not(.county,#working,.couriers)::backdrop {background:#0d0703b8;backdrop-filter:blur(3px)}
+body>dialog:not(.county) :is(h1,h2),#panel h1 {color:#ffe2a6;text-shadow:0 2px 4px #0d0401}
+body>dialog:not(.county) p,#panel p {color:#f4dfbf}
+body>dialog:not(.county) .primary,#anvil .accept,#panel .primary,.padSheet #confirmAction {
+  border:0;background:var(--lit-plaque);color:#291004;
+  padding-inline:11%;outline:0;text-shadow:0 1px 1px #ffdf8e;
+}
+body>dialog:not(.county) :is(.primary,.accept):focus-visible,#panel .primary:focus-visible {outline:2px solid #ffe7ab}
+body>dialog article .entry,#panel :is(.choice:not(.metal),.promotion),.couriers :is(button,select),
+#anvil .zones button,#grind .keys button:not(.primary) {
+  color:#f9ddb0;background:var(--case);border:1px solid #885526;
+  box-shadow:inset 0 0 0 2px #1e0d05,inset 0 0 0 3px #71471f77;
+}
+body>dialog article .entry {margin-block:6px}
+body>dialog article .entry .by,#panel .by {color:#ebc790}
+body>dialog article>small,#panel>small {color:#f2c377}
+#panel .choice.selected:not(.metal),#anvil .zones button[aria-pressed=true],.couriers button:is([aria-pressed=true],[data-send]) {
+  background:linear-gradient(#f8a13240,#5f2f0a61),var(--hide);
+  border-color:#e4ac61;box-shadow:inset 0 0 13px #cd791f94;
+}
+.couriers .countyHead {background:var(--case);z-index:1}
+.couriers select option {background:#251107}
+#panel .track div {background:linear-gradient(90deg,#b27829,#ffd67f)}
+#panel .divider {border-color:#935b26}
+#panel .divider::after {background:#deaa54}
+#panel::before,#panel::after {height:34px}
+body #parts,body #controls,#trial footer,div#trial div,.receipt {
+  background:var(--case);box-shadow:var(--gold-rule),0 4px 14px #0008;
+  border:1px solid #a77031;color:#ffe6b7;
+}
+#parts button {color:#f3cf8d}
+#controls {padding-inline:18px}
+#controls #hint {display:none}
+.rotating #controls {border-color:#ffcf72;box-shadow:var(--gold-rule),0 0 12px #e6912fad}
+.rotating #controls #hint {display:block;color:#ffdb93}
+#trial footer {bottom:12px;padding:7px 10px}
+#trial button {color:#ffdc99}
+#trial button.primary {color:#2c1002;background:var(--vellum)}
+#shop.first:has(.testing) #purse {display:none}
+
+/* Paper for records, leather for the adjoining action lists. */
+#shop #desk .leaf:has(.bag),#shop[data-station="6"] #desk .leaf+.leaf,
+#shop[data-station="4"] #desk .leaf:first-child,
+body>dialog:has(>article>.tier),body>dialog:has(>article.archive) {
+  background:var(--page);color:#351804;
+  box-shadow:var(--gold-rule),inset 0 0 32px 6px #6c2a0085;
+}
+#shop #desk .leaf:has(.bag) :is(.bag,.by,b,.leafTitle),
+#shop[data-station="6"] #desk .leaf+.leaf :is(.leafTitle,p,.by),
+#shop[data-station="4"] #desk .leaf:first-child :is(.leafTitle,p),
+body>dialog:has(>article>.tier,>article.archive) article :is(small,h2,p,.label span,.tier svg) {
+  color:#421d05;border-color:#8e4e19;text-shadow:none;
+}
+#desk .leaf .bag>div,body>dialog .tier {border-color:#71340052}
+#desk .leaf .bag b {font-weight:bold}
+#desk .stockLine img {background:var(--case);border-color:#b5824e}
+#desk .scrollDesk>h1 {
+  color:#ffd99b;font-size:clamp(19px,2vw,26px);
+  text-align:center;border-bottom:3px double #a87036;padding-bottom:8px;
+}
+#shop:not([data-station="-1"]) #desk #advice:not(:empty) {
+  background:var(--page);border:1px solid #a36732;box-shadow:inset 0 0 12px #6b2f0078;
+}
+#shop:not([data-station="-1"]) #desk #advice p {color:#351804}
+body>dialog article.archive>h2,body>dialog article:has(>.tier)>h2 {
+  border-bottom:3px double #93551c;padding-bottom:8px;
+}
+body>dialog article.archive>small,body>dialog article:has(>.tier)>small {display:block;padding-right:32px}
+body>dialog article.archive:not(:has(.entry))::before {
+  content:"";float:left;width:16%;aspect-ratio:500/1024;
+  margin:-16px 6% 15px 0;background:var(--standard);
+  clip-path:var(--standard-edge);
+}
+
+/* Start keeps its title and categories visible while the page scrolls. */
+body>dialog:has(#startMenu) {
+  width:min(810px,96vw);height:min(556px,92dvh);padding:10px;overflow:hidden;
+}
+dialog:has(#startMenu) #close {top:17px;right:7%}
+dialog:has(#startMenu) article {margin:0;height:100%}
+#startMenu {display:flex;flex-direction:column;height:100%}
+#startMenu h1 {
+  background:var(--plaque);margin:0 auto 6px;padding:9px 50px;
+  font-size:clamp(18px,2vw,24px);color:#ffda91;
+}
+#startMenu .categoryBar {flex:none}
+#startMenu .startPage {
+  flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;
+  scrollbar-color:#80501e #dfb778;
+  color:#321804;background:var(--page);
+  box-shadow:inset 0 0 32px 5px #6929008a;
+}
+#startMenu :is(#startGuide,#startSettings) {padding:24px 7% 40px}
+#startMenu h2 {color:#482006;text-shadow:0 1px #ffe8ae;font-size:22px;border-bottom:1px solid #8b5220;padding-bottom:7px}
+#startGuide h2:not(:first-child) {margin-top:24px}
+#startMenu p {color:#2b1405}
+#startSettings::before,#startGuide::before {
+  content:"";float:left;width:23%;aspect-ratio:500/1024;
+  background:var(--standard);clip-path:var(--standard-edge);
+  margin:-10px 4% 10px -2%;
+}
+#startGuide::before {width:15%}
+.settingsPage {display:flow-root}
+.settingsPage label {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  font-size:21px;line-height:1.05;
+  padding:13px 0;border-bottom:1px solid #80451569;
+}
+.settingsPage :is(#graphics,#lookSpeed,button) {
+  flex:none;width:46%;height:42px;text-align:center;letter-spacing:0;
+  background:var(--case);color:#ffe0a6;border:1px solid #6a3808;
+  font:600 14px Cinzel,serif;
+}
+.settingsPage select option {background:#221006}
+#startMenu .settingsPage button {border:0;background:var(--plaque)}
+#startMenu .settingsPage #fullscreen {background:var(--lit-plaque);color:#291004}
+#startMenu .settingsPage #fullscreen:disabled {opacity:.65}
+.settingsPage [role=status] {font-size:17px;font-weight:bold}
+#startMenu table {width:91%;margin:0 auto 38px;border-spacing:0;table-layout:fixed;font-size:18px;line-height:1.12}
+#startMenu :is(th,td) {text-align:left;font-weight:400;padding:7px 6px;border-bottom:1px solid #74380757}
+#startMenu thead th {
+  position:sticky;top:0;color:#ffdf9b;background:var(--case);font:600 14px Cinzel;
+}
+#startMenu th[colspan] {text-align:center;color:#552708;background:#a354101f;font:600 16px Cinzel;letter-spacing:1.2px}
+#startMenu th[scope] {font-weight:600}
+
+/* Keep station labels compact so adjacent targets remain distinct. */
+#shop.first #log,#shop.first #meters {
+  background:var(--case);box-shadow:var(--gold-rule),0 4px 14px #0006;
+  color:#f9e2b6;min-height:48px;gap:15px;
+}
+#shop.first #log {gap:6px}
+#meters :is(.energy,.coins) {display:flex;align-items:center;gap:4px;color:#ffe8c2}
+#meters .bar {width:clamp(44px,6vw,90px);height:8px;background:#100803;outline:1px solid #784b21}
+#meters .bar div {background:linear-gradient(#ffdf7f,#b36511)}
+#world .pin,#shop.first #world #use {
+  width:max-content;background:var(--plaque);border:none;box-shadow:none;
+  padding:9px 20px;color:#ffe1a7;filter:drop-shadow(0 3px 4px #080200bb);
+}
+.usingPad #world #stick {display:none}
+#world .pin:hover:where(body:not(.usingPad) *) {filter:brightness(1.35)}
+#shop.first #world #use {
+  bottom:116px;transform:translateX(-50%);padding:13px 36px;
+  background:var(--lit-plaque);color:#2a1103;font-size:15px;
+}
+#purse {
+  bottom:12px;width:min(476px,92%);border:1px solid #a97835;
+  padding:5px 12px;background:var(--case);box-shadow:var(--gold-rule),0 5px 20px #0a020197;
+}
+#purse .milestone {
+  color:#ffdc9a;background:none;border:0;border-bottom:1px solid #ac733b85;
+  font-size:17px;padding:4px 10px;
+}
+#purse .resources {background:none;border:0;padding:3px 0;--size:31px}
+#purse .resources>span {border-right:1px solid #bd824e4a;color:#fff2d4;font-size:14px}
+#purse .resources>span:last-child {border:0}
+@media(max-width:1000px) {
+  #shop.first #meters {gap:9px;font-size:15px}
+  #shop.first #log,#shop.first #meters {--size:20px;padding-inline:12px}
+  #meters .bar {display:none}
+  #shop.first #log {font-size:12px}
+  header nav button {font-size:13px;padding-inline:19px}
+}
+@media(max-width:800px) {
+  #shop.first #log,#shop.first #meters {min-height:36px;font-size:12px;gap:4px;--size:18px;padding:7px 10px}
+  #purse {top:65px;bottom:auto;max-width:380px;padding-inline:6px}
+  #purse .resources {--size:23px}
+  #shop.first #world #use {bottom:64px;font-size:13px;padding:11px 24px}
+  .usingPad #shop.first #world #use {left:50%}
+  #world .pin {padding:7px 13px}
+  #startMenu .categoryBar {padding-inline:24px}
+  header::before,header::after {display:none}
+}
+@media(max-width:600px) {
+  header nav {gap:0}
+  header nav button {font-size:11px;padding-inline:13px;height:35px;letter-spacing:0}
+  #tools #sound {height:30px;width:30px}
+  #purse {top:57px}
+  #shop.first #meters button {font-size:11px;letter-spacing:0}
+  #shop.first #meters .energy::before {display:none}
+  #shop.first #log {bottom:8px}
+  #controls {gap:6px;padding:7px 10px}
+  #controls #hint {font-size:13px}
+  #startSettings::before {display:none}
+  #startMenu .settingsPage #fullscreen {font-size:clamp(9px,2.6vw,11px)}
+  #startGuide::before {width:23%}
+  #startMenu h1 {font-size:16px;padding:10px 25px}
+  #startMenu .categoryBar {padding-inline:0}
+  :is(.usingPad,.usingKeys) #startMenu .categoryBar {padding-inline:22px}
+  #startMenu .categoryBar button {font-size:clamp(10px,3vw,14px);letter-spacing:0}
+  #startMenu h2 {font-size:18px}
+  #startMenu :is(#startGuide,#startSettings) {padding:12px 5% 34px}
+  .settingsPage label {font-size:18px}
+  .settingsPage :is(#graphics,#lookSpeed,button) {font-size:11px;padding-inline:3px;width:50%}
+  #startMenu table {width:96%;font-size:16px;overflow-wrap:anywhere}
+  #startMenu table :is(th,td) {padding:7px 4px}
+  #startMenu thead th {font-size:11px}
+  #startMenu th[colspan] {font-size:13px}
+  #startMenu .bindings i {width:41px}
+  dialog:has(#startMenu) #close {right:5%;width:31px;height:31px}
+}
+@media(max-height:540px) {
+  #purse .milestone {display:none}
+  #purse .resources {--size:20px}
+  #shop.first #world #use {bottom:57px}
+  #startMenu h1 {font-size:15px;padding:8px 34px;margin-bottom:1px}
+  dialog:has(#startMenu) #close {top:10px}
+  #startMenu .categoryBar button {min-height:32px}
+}
+@media(max-width:355px) {
+  header nav button {padding-inline:9px}
+  #shop.first #meters .coins::before {display:none}
+  #shop.first #meters button {font-size:10px}
+  #shop.first #meters {gap:2px;padding-inline:6px}
+}

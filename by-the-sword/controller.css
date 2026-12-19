@@ -1,0 +1,42 @@
+.usingPad :is(button,input,select):focus {
+  outline:3px solid #ffde82 !important;
+  outline-offset:-2px;
+  box-shadow:0 0 0 2px #211308,0 0 14px #ffcc5b99;
+  filter:brightness(1.18);
+}
+.usingPad :is(button,input,select) {scroll-margin-block:12px}
+.usingPad dialog.couriers {scroll-padding-top:85px}
+.padSheet {width:min(440px,94vw);padding:24px;text-align:center;overflow-wrap:anywhere}
+.padSheet .row {margin-top:16px;gap:6px}
+.padSheet button {
+  flex:1;
+  min-height:40px;
+  background:#14120f;
+  border:1px solid #ab8b575e;
+  color:#ffe5af;
+  font:600 16px system-ui,sans-serif;
+}
+.padSheet output {
+  margin:10px 0;
+  display:block;
+  min-height:42px;
+  padding:7px;
+  background:#0a0c0b;
+  border-bottom:1px solid #c3995a;
+  color:#fff0cc;
+  font:19px/1.35 monospace;
+  white-space:pre-wrap;
+}
+.padKeys {display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.padSheet #doneKey {background:#dbb36c;color:#23170d}
+.padSheet #doneKey:disabled {opacity:.45}
+@media(max-width:800px) {
+  .padSheet {padding:14px}
+  .padSheet button {font-size:14px}
+}
+
+html:has(body.usingPad),body.usingPad,body.usingPad *,
+body.usingPad *::before,body.usingPad *::after,body.usingPad dialog::backdrop {
+  cursor:none !important;
+}
+body.usingPad #world #aim {display:none}

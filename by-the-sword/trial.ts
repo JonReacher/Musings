@@ -79,7 +79,7 @@ export function strawKnight(
  <span class="assessment"><label for="testingProgress">Testing progress</label><b></b>
  <progress id="testingProgress" max="3"></progress></span>
  <output aria-live="polite"></output><span class="range"></span></div>
- <footer><button id="cycle">Next item</button><button class="primary" id="swing">Sweep · Space</button><button id="rise">Rise · R</button><button id="drop">Drop · F</button><button id="leaveTrial">Leave</button></footer>`
+ <footer><button id="cycle">Next item</button><button class="primary" id="swing">Sweep</button><button id="rise">Rise</button><button id="drop">Drop</button><button id="leaveTrial">Leave</button></footer>`
   root.append(hud)
   const button = (id) => hud.querySelector<HTMLButtonElement>('#' + id)!
   const note = hud.querySelector('output')!,
@@ -218,13 +218,7 @@ export function strawKnight(
         camera.position.z - knightMark[2],
       )
       const inRange = distance <= 1.74 + reach * 0.32
-      const hint =
-        (inRange ? 'In range' : 'Move closer') +
-        ' · ' +
-        distance.toFixed(1) +
-        ' m · ' +
-        (matchMedia('(pointer:coarse)').matches ? 'Drag stick' : 'WASD') +
-        ' to move'
+      const hint = (inRange ? 'In range' : 'Move closer') + ' · ' + distance.toFixed(1) + ' m'
       if (range.textContent !== hint) range.textContent = hint
       range.classList.toggle('far', !inRange)
 

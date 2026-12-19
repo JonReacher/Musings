@@ -1,3 +1,4 @@
+import { padHandlers } from './gamepad'
 import { ranks } from './craft'
 import './heat.css'
 
@@ -34,7 +35,7 @@ export function score(position:number, ceiling:number) {
   }
 }
 
-export function treatment(stage:HTMLElement, title:string, ceiling:number, tone, commit, leave) {
+export function treatment(stage:HTMLElement, title:string, ceiling:number, tone, commit, leave, setAside) {
   const {low, high, tolerance} = bands(ceiling)
   const dialog = document.createElement('dialog')
   dialog.id = 'heat'
@@ -65,6 +66,18 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   dialog.showModal()
   let start:number, pausedAt:number | undefined, frame:number
   let resolved = false
+  function close() {
+    parent.prepend(stage)
+    dialog.close()
+    dialog.remove()
+  }
+  padHandlers.set(dialog, input => {
+    if (input?.press === 'b' && start === undefined) {
+      close()
+      return setAside()
+    }
+    if (input?.press === (start !== undefined && !resolved ? 'rt' : 'a')) button.click()
+  })
   function draw(position:number) {
     marker.style.left = position+'%'
     view.style.setProperty('--heat',String(position/100))
@@ -90,9 +103,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
     button.onclick = event => {
       if(event.detail > 1) return
-      parent.prepend(stage)
-      dialog.close()
-      dialog.remove()
+      close()
       leave()
     }
   }

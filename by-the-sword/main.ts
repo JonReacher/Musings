@@ -1,5 +1,6 @@
+import {controller} from './controller'
 import {edgeReply} from './grind-ui'
-import {graphicsKey,quality} from './optics'
+import {startMenu, setupStart} from './start-menu'
 import '@fontsource/cinzel/latin-600.css'
 import '@fontsource/eb-garamond/latin-400.css'
 import './style.css'
@@ -30,7 +31,15 @@ const offset=new T.Vector3(anchor,0,0).applyQuaternion(sword.quaternion).multipl
 sword.position.set(offset.x+panX,offset.y+panY+h*.015,0)
 renderer.render(scene,camera)
 $('zoom').textContent=Math.round(zoom*100)+'%'
-$('hint').textContent=zoom>1?'Drag to pan':'Drag to rotate'
+}
+function padView({rx,ry,lx,ly,rt,lt,xHeld,dt}, heat:boolean){
+ if(!heat&&(lt||rt))magnify(Math.exp((rt-lt)*dt*1.4))
+ const [x,y]=heat?[0,0]:[lx,ly]
+ if(!rx&&!ry&&!x&&!y)return
+ if(heat&&xHeld&&zoom>1){panX+=rx*dt*360;panY-=ry*dt*360}
+ else{roll+=ry*dt*2.4;yaw+=rx*dt*2.4}
+ if(zoom>1){panX+=x*dt*360;panY-=y*dt*360}
+ paint()
 }
 function focusPart(x,z){
 zoom=z;anchor=x;panX=panY=yaw=0;roll=.095;paint()}
@@ -126,21 +135,18 @@ const rank=()=>rankAt(state.skill)
 const job=()=>commission(state)
 const label=(d:Signature)=>names[d.m]+(d.initials?' · '+d.initials:'')
 function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts,d.type??current?.type??0);paint()}
-function modal(html){article.innerHTML=html;D.showModal()}
+function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
-$('help').onclick=()=>{modal(`<small>WORKSHOP GUIDE</small>
-<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD to walk, move the mouse to look and press E near a station. Tap Alt to toggle the cursor. Click the workshop for continuous mouse capture and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Accept Osric’s working knife in the journal. Make nails at Forge → Tools to train and choose your mark. Rest at the cot and visit Trade for daily salvage.</p>
-<p>Trace your mark once. Each new commission bears it automatically. Choose Mark in the workshop to update it. Earlier pieces keep their original signatures.</p>
-<p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
-<p>Drag to rotate, scroll or pinch to zoom, then drag to pan. Shift-drag or use the arrow keys on the sword to rotate a close-up.</p>
-<p>At Forge, choose parts and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>`)
- const select=$('graphics') as HTMLSelectElement
- select.value=quality()
- select.onchange=()=>{
- try{localStorage.setItem(graphicsKey,select.value);$('graphicsStatus').textContent='Applies on reload.'}
- catch{$('graphicsStatus').textContent='Storage unavailable.'}
- }
+$('hint').textContent='Rotating'
+$('bench').parentElement.append($('help'))
+$('help').textContent='Menu'
+$('help').removeAttribute('aria-label')
+$('help').title='Menu (P)'
+$('help').onclick=()=>{
+ if(document.pointerLockElement)document.exitPointerLock()
+ modal(startMenu)
+ setupStart(D,lookSpeed,value=>lookSpeed=value,()=>enabled)
 }
 function status(){
  const r=rank(),next=ranks[r+1]
@@ -203,7 +209,7 @@ function edit(){
 }
 $('library').onclick=()=>{
  const items=state.archive
- modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.title||'Prototype'} · #${items.length-i}<div class="by">${finishes[d.f]} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'))
+ modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.title||'Prototype'} · #${items.length-i}<div class="by">${finishes[d.f]} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
@@ -259,6 +265,9 @@ import {portrait} from './sword'
 import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
 import {riverGate} from './riverGate'
+import './menus.css'
+import './guild.css'
+import './workshop-ui.css'
 const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){
@@ -282,5 +291,7 @@ const studio=atelier(state,save,d=>{
 },(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job,(step,msg)=>room.follow(step,msg))
 const room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
-function home(){studio.close();current=null;room()}
+function home(){studio.close();current=null;room(!!shopState.pending.length)}
 room(!!shopState.pending?.length || (!state.count && level(shopState)<30))
+let lookSpeed=1
+controller(room,padView,()=>lookSpeed)

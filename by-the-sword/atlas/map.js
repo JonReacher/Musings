@@ -1,3 +1,4 @@
+import { padHandlers } from '../gamepad'
 import template from './atlas.html' with { type: 'text' }
 import styles from './atlas.css' with { type: 'text' }
 import { names, rebelSeat, towns, roads, routeBetween } from './roads'
@@ -116,7 +117,7 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
       if (hover === n) peek(null)
     })
     town.addEventListener('focus', () => {
-      if (town.matches(':focus-visible') && !journey) {
+      if ((town.matches(':focus-visible') || document.body.classList.contains('usingPad')) && !journey) {
         lookAt(n)
         peek(n)
       }
@@ -274,6 +275,15 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
   $('in').onclick = () => zoomAround(width / 2, height / 2, zoom * 1.33)
   $('out').onclick = () => zoomAround(width / 2, height / 2, zoom / 1.33)
   $('center').onclick = findTraveler
+  padHandlers.set(root, input => {
+    if (!input) return
+    const { rx, ry, lt, rt, dt } = input
+    if (!rx && !ry && !lt && !rt) return
+    if (journey) follow = false
+    cancelAnimationFrame(camFrame)
+    if (lt || rt) zoomAround(width / 2, height / 2, zoom * Math.exp((rt - lt) * dt), 0)
+    if (rx || ry) camera(tx - rx * 560 * dt, ty - ry * 560 * dt, zoom)
+  })
   viewport.addEventListener(
     'wheel',
     (e) => {
@@ -608,7 +618,7 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
       if (performance.now() >= ignoreClickUntil) showPost(stop)
     }
     button.onfocus = () => {
-      if (button.matches(':focus-visible')) lookAt(stop.kingdom)
+      if (button.matches(':focus-visible') || document.body.classList.contains('usingPad')) lookAt(stop.kingdom)
     }
     $('towns').append(button)
     return { stop, button }

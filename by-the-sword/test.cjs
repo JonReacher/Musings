@@ -1,2 +1,2 @@
 const {execFileSync}=require('node:child_process')
-for(const script of ['fp.test.cjs','career.test.cjs','atelier.test.cjs','workshop.browser.test.cjs','input.browser.test.cjs'])execFileSync(process.execPath,[script],{stdio:'inherit'})
+for(const script of ['fp.test.cjs','career.test.cjs','atelier.test.cjs','workshop.browser.test.cjs','input.browser.test.cjs','gamepad.test.cjs','menus.browser.test.cjs','gamepad.browser.test.cjs'])execFileSync(process.execPath,[script],{stdio:'inherit'})

@@ -1365,3 +1365,11 @@ dialog nav button[aria-pressed='true'] {
     font-size: 1.05em;
   }
 }
+:host-context(.usingPad) button:focus {
+  outline: 3px solid #fff3ae;
+  outline-offset: -3px;
+}
+:host-context(.usingPad) *, :host-context(.usingPad) *::before,
+:host-context(.usingPad) *::after, :host-context(.usingPad) dialog::backdrop {
+  cursor:none !important;
+}

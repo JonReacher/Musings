@@ -25,3 +25,30 @@ Put station identities and desk tabs in [stations.ts](../stations.ts). Put their
 ## 2026-12-19 · Require a fresh press after a screen change
 
 A dialog can focus its first button while the key that opened it is still down. [main.ts](../main.ts) blocks repeated confirmation and dismissal keys before they reach a new page control. Leave text editing, movement, angle adjustments and the release that lifts a blade intact. Keep the [action inventory](INPUT_ACTIONS.md) current as controls change. See the [focus and reload checks](../input.browser.test.cjs) and [hammer to heat transition](../hammer.browser.test.cjs).
+## 2026-12-19 · Keep input edges across screens
+
+Use one [Gamepad API poller](../gamepad.ts) for the entire page. Route presses to the current control or stage, preserving held state when a dialog takes focus. Require a neutral sample on reconnect so picking up the controller cannot confirm a save or start grinding. Interruption discards an incomplete contact. Keep the current challenge and save rules when returning from a bench.
+
+Browsers own their native prompts, so controller users get [in-page text entry and confirmation](../pad-dialog.ts) with Cancel selected first for destructive actions. Both paths use the existing save functions. [The opening run](../gamepad.browser.test.cjs) verifies dispatch with simulated samples. Physical trigger feel requires hardware.
+
+## 2026-12-19 · Match navigation to the visible menu
+
+Use one layout for pointer, keyboard and controller. [Journal pages](../journal.ts) and [Forge categories](../atelier.ts) expose the same buttons on every device. Bumpers and Q/E select a category. Triggers and Z/C move between the related pages, parts, products or stock. Only include actions that can be safely browsed without accepting work, starting a journey or spending supplies. Keep the station available until the player leaves its desk.
+
+Use the D-pad or right stick for [spatial movement](../pad-focus.ts) and the left stick to read long pages. A visible row can change length on a phone or lose a disabled action. Use control positions and remember the column through a wide button. Hold X for model inspection so rotating and zooming cannot change a stock selection. The atlas surface, workshop and timed challenges still own their analog controls. Verify the device changes and both viewport sizes in the [menu check](../menus.browser.test.cjs).
+
+## 2026-12-19 · Stop the secondary row at each end
+
+The two pages are spatial destinations. LT and Z go left, RT and C go right. At an edge leave the section, focus and scroll position alone. Keep bumper cycling and continuous zoom in their own contexts. Hide the pointer and aim dot when controller input takes over. Use [painted assets](../textures/guild/) behind native controls so labels, keyboard access and grid geometry remain independent of the artwork.
+
+## 2026-12-19 · Keep controls in Start and reserve the right stick for one task at a time
+
+Keep the [bindings table](../start-menu.ts) one bumper press from Settings so the yard, work stages and map can use the full height of the screen. Keep the navigation cues on the rows they operate. Request fullscreen on the document root so the same canvas and dialog remain available across screen changes. Show a retry message if the browser requires a click or key.
+
+In Stock and inspection, the right stick normally moves focus. A stick click gives the weapon viewer the axes until a second click or B. Keep hold-X for a quick look. Discard the rotation state on a device or screen change to avoid turning the next item accidentally. The dark Forge board keeps the pale design legible and preserves the finished metal reveal.
+
+## 2026-12-19 · Confirm header choices and Forge parts explicitly
+
+In the yard, bumpers move the highlight across Workshop, Collection and Menu. Wait for A so a player can pass over Collection to reach Menu without entering a dialog. Inside a menu the bumpers still switch its categories. A nearby station uses A or RT and longer routes remain available from the journal or station pins.
+
+A focused style is a browsing position. Only the chosen parts belong on the Forge drawing. This keeps an untouched plan empty when focus first lands on a blade or the pointer crosses a thumbnail.

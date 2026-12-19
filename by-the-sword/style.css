@@ -7,7 +7,7 @@ header{height:82px;border-bottom:1px solid var(--line);padding:0 3.5%;justify-co
 .brand{font-size:clamp(16px,1.65vw,26px);gap:14px}
 svg,small,.active,#controls,.label span{color:var(--gold)}
 button{background:none;color:#c9c1b1;border:0;cursor:pointer;font-size:14px;letter-spacing:.6px;padding:0}
-button:hover{color:#fff5da;filter:brightness(1.25)}
+button:hover:where(body:not(.usingPad) *){color:#fff5da;filter:brightness(1.25)}
 nav{position:absolute;left:50%;transform:translateX(-50%);height:100%;gap:34px}
 nav button{height:100%;position:relative}
 .active{box-shadow:0 1px var(--gold);background:linear-gradient(transparent 60%,#bd8f3517)}
@@ -118,7 +118,7 @@ aside .label{margin:14px 0 9px}
 .bar div{height:100%;background:#b4b980}
 @media(max-width:900px){#shop{display:block;padding:14px}#hall,#desk{max-width:680px;margin:auto}#desk{max-height:none}#room button{font-size:12px;padding:5px 8px}#walkHelp,#meters{font-size:15px;margin:10px 0 16px}#room button:before{display:none}}
 @media(max-width:500px){#room button{font-size:11px;padding:6px}#meters .bar{width:42px}#meters{gap:5px}#walkHelp{font-size:14px}#desk{padding:19px}}
-.primary:hover{color:#251708;filter:brightness(1.08)}
+.primary:hover:where(body:not(.usingPad) *){color:#251708;filter:brightness(1.08)}
 #desk .primary:disabled{background:#786344;color:#201811;opacity:1}
 @media(prefers-reduced-motion:reduce){.moving div,.glow{animation:none}}
 #world,#log{display:none}
@@ -139,13 +139,11 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
 .pin,#use{position:absolute;transform:translate(-50%,-50%);font:600 14px Cinzel;color:#ffe5ae;background:#170e07db;box-shadow:0 4px 12px #0007;border:1px solid #cba974b5;padding:6px 14px;border-radius:2px;white-space:nowrap}
 .pin:after{content:'';position:absolute;width:6px;height:6px;left:calc(50% - 4px);bottom:-5px;background:#ebbf74;transform:rotate(45deg);border:1px solid #543821}
 #aim{position:absolute;pointer-events:none;top:50%;left:50%;width:5px;height:5px;box-shadow:0 0 4px black;background:#fff9df;border-radius:50%}
-#tips,#use{bottom:20px;left:50%;text-align:center}
-#use{bottom:48px;padding:10px 23px}
-#tips{position:absolute;transform:translateX(-50%);pointer-events:none;color:#fff0d5;text-shadow:1px 2px 4px #000;white-space:nowrap;font-size:17px}
-.reading #places,.reading #use,.reading #aim,.reading #stick,.reading #tips{display:none}
+#use{bottom:48px;left:50%;text-align:center;padding:10px 23px}
+.reading #places,.reading #use,.reading #aim,.reading #stick{display:none}
 #stick{display:none;touch-action:none;position:absolute;bottom:25px;left:25px;width:90px;height:90px;background:#100c0960;border:1px solid #fff7;border-radius:50%}
 #stick div{margin:26px;width:36px;height:36px;border-radius:100%;background:#f5daad83}
-@media(pointer:coarse),(max-width:760px){#stick{display:block}#tips{display:none}#use{bottom:12px;left:60%}}
+@media(pointer:coarse),(max-width:760px){#stick{display:block}#use{bottom:12px;left:60%}}
 @media(max-width:760px){
  .first #meters{left:8px;right:8px;top:7px;min-height:32px;padding:4px 7px;font-size:13px;gap:4px}
  .first #log{top:auto;bottom:8px;left:auto;right:8px;font-size:11px;padding:6px;min-height:28px}
@@ -155,7 +153,7 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
  #shop.first #desk{max-height:calc(100% - 32px)}
 }
 @media(max-width:460px){.brand{display:none}nav{gap:9px}nav button{font-size:11px}}
-.quiet #places,.quiet #tips,.quiet #aim,.first.reading #meters{display:none}
+.quiet #places,.quiet #aim,.first.reading #meters{display:none}
 .first.reading #log{z-index:0}
 .first #desk{background:linear-gradient(125deg,#221f1bf9,#110f0dfc)}
 /* Only the action list scrolls. The purse and labor budget stay in the panel. */
@@ -221,7 +219,7 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 #visitor hr{margin:9px auto}
 #visitor p:empty{display:none}
 @media(max-width:800px){#purse .milestone{font-size:13px;padding:3px}}
-.testing :is(#places,#aim,#use,#stick,#tips),.first:has(.testing) :is(#meters,#log){display:none}
+.testing :is(#places,#aim,#use,#stick),.first:has(.testing) :is(#meters,#log){display:none}
 #trial{position:absolute;inset:0;pointer-events:none;text-align:center;color:#ffe9b5}
 #trial div,#trial footer{position:absolute;left:50%;transform:translateX(-50%);background:#150f09eb;border:1px solid #aa843e;padding:8px 14px;width:max-content;max-width:96%}
 #trial div{top:2%;font:600 17px Cinzel}
@@ -231,7 +229,7 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 #shop.first:has(.testing) #purse{display:block;bottom:0;top:auto}
 #shop:has(.testing) #purse .milestone{display:none}
 @media(max-height:540px){#trial footer{bottom:31px}#trial div{font-size:13px;padding:3px}#trial output{font-size:13px}}
-#graphics{background:#211b16;color:var(--gold);font:inherit;border:1px solid var(--line);padding:4px 8px}
+#graphics,#lookSpeed{background:#211b16;color:var(--gold);font:inherit;border:1px solid var(--line);padding:4px 8px}
 
 div#trial div{width:min(365px,94%);border-radius:4px;background:linear-gradient(110deg,#251a10f7,#100c09e8);box-shadow:0 5px 22px #170d0744}
 #trial small{display:block;letter-spacing:.26em;color:#e1ae66;font-size:12px}
