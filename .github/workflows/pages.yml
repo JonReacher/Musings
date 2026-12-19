@@ -1,4 +1,4 @@
-name: Publish jonragland.com
+name: Publish By The Sword
 
 on:
   push:
@@ -6,16 +6,18 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pages: write
 
 concurrency:
-  group: github-pages
+  group: publish-by-the-sword
   cancel-in-progress: false
 
 jobs:
-  build:
+  release:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,34 +25,41 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Test By The Sword
+      - name: Test and build By The Sword
         working-directory: by-the-sword
         run: |
           npm ci
           npm run test:sim
           node assets.test.cjs
           node gamepad.test.cjs
-      - name: Assemble the full site with the new game build
+          bash publish.sh
+
+      - name: Update the release on main and publish GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: by-the-sword
         shell: bash
         run: |
-          mkdir "$RUNNER_TEMP/site"
-          git archive HEAD -- . ':(exclude).github' | tar -x -C "$RUNNER_TEMP/site"
-          bash by-the-sword/publish.sh "$RUNNER_TEMP/site/by-the-sword"
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: ${{ runner.temp }}/site
-          include-hidden-files: true
+          # Stage only the files copied by publish.sh, including new hashed assets.
+          git add -- app.js app.css index.html
+          for asset in dist/*.woff dist/*.woff2 dist/*.png; do
+            git add -- "${asset##*/}"
+          done
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+          if ! git diff --cached --quiet; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$latest" != "$GITHUB_SHA" ]]; then
+              echo "A newer push to main will publish the latest build."
+              exit 0
+            fi
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Publish By The Sword from ${GITHUB_SHA:0:12}"
+            git -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
+          elif [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            echo "The game is current. Pages handles this push directly."
+            exit 0
+          fi
+
+          # A push with GITHUB_TOKEN does not itself trigger a Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
