@@ -21,4 +21,6 @@ Each project's folder has its own README with more detail.
 
 This repo is published with GitHub Pages at [jonragland.com](https://jonragland.com). The `index.html` at the root is the home page that links to each project, and every project folder is served at `jonragland.com/<folder-name>/`.
 
+GitHub Pages serves the root of `main`. On each push to `main`, [Publish By The Sword](.github/workflows/pages.yml) tests and rebuilds the game. When the output changes, the workflow commits just the generated files and checks the Pages build. See [publishing and recovery](by-the-sword/README.md#publishing).
+
 To add a project, put its folder in the repo with an `index.html` inside, then copy one of the cards in `apps.html`.

@@ -4,7 +4,7 @@
 
 [Play in your browser](https://jonragland.com/by-the-sword/) · WebGL 2 required. The development build opens on the [title screen](#starting-a-career).
 
-The static build is checked in alongside its source for GitHub Pages. Serve `dist/` from a local build and run `bash publish.sh` to refresh the checked-in bundle for a release.
+The [release workflow](#publishing) tests and publishes the game on every push to `main`. Develop and test in `dist/`.
 
 Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
 
@@ -114,6 +114,12 @@ The River Gate scene entry point is interior.ts. It calls terrain.ts for the gro
 
 Run `node tools.test.cjs` and `node career.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
 
+### Publishing
+
+Merge the source changes into `main`. [Publish By The Sword](https://github.com/JonReacher/Musings/actions/workflows/pages.yml) runs the simulations, workshop asset check and gamepad unit tests, then runs [publish.sh](publish.sh). It updates the JavaScript and CSS URLs in `index.html` using their content hashes and commits changed release files to `main` as `github-actions[bot]`. Pull the latest `main` before starting another branch.
+
+GitHub Pages serves the repository root on `main`, including the other projects. The workflow checks the Pages build for the release commit and requests one if it hasn’t started after 30 seconds. If a run fails, check the failing step. Fix build or test failures in source. To retry a failed Pages build, select **Run workflow** on **main**. After deployment, check [the game](https://jonragland.com/by-the-sword/) in a fresh tab.
+
 ### River Gate graphics
 
 Open **Menu → Settings**, change Workshop graphics, then reload. Automatic uses baked lighting on recognized software renderers, Balanced on touch-first devices, and High on capable desktops. Performance caps resolution and bakes diffuse lighting with animated hearth highlights. Balanced uses physical materials with bump maps and a fixed reflection probe where supported. High adds a higher pixel budget and a depth-aware HDR pass for contact shadows, bloom and highlight compression. Without floating-point render targets High falls back to Balanced. The setting is local to this browser and separate from career progress.
@@ -138,7 +144,7 @@ The workshop still occupies the original footprint. Balanced and High load a thr
 
 #### Build and capture
 
-From this directory, run `npm ci` and `bash publish.sh`. The repository includes all runtime assets. To regenerate the original model, run `blender -b -P workshop.py` with Blender 4.3.2 before publishing. The generator uses metres, a fixed seed, bevels and per-face texture projection. It writes `textures/workshop.glb` without Draco. Keep the three mesh names in sync with `reconstruction.ts`.
+To reproduce the [release](#publishing) locally, run `npm ci` and `bash publish.sh` from this directory. This refreshes the checked-in files on disk. The repository includes all runtime assets. To regenerate the original model, run `blender -b -P workshop.py` with Blender 4.3.2 before publishing. The generator uses metres, a fixed seed, bevels and per-face texture projection. It writes `textures/workshop.glb` without Draco. Keep the three mesh names in sync with `reconstruction.ts`.
 
 Serve `dist` on port 3000. With Chromium at /usr/bin/chromium, run `node views.cjs pass1` and `node views.cjs pass2`. The baseline needs commit `90fa80f` in local history. The script overrides initial camera values in the browser response only. Both runs use 960 × 620, High, a clean profile and hidden station labels. Animated effects vary. The console reports the mean interval in milliseconds across five animation frames per view. This short software-rendered sample is sensitive to concurrent jobs and shader compilation.
 

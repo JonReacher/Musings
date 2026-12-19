@@ -1,0 +1,93 @@
+name: Publish By The Sword
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: publish-by-the-sword
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Test and build By The Sword
+        working-directory: by-the-sword
+        run: |
+          npm ci
+          npm run test:sim
+          node assets.test.cjs
+          node gamepad.test.cjs
+          bash publish.sh
+
+      - name: Update the checked-in release when files change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: by-the-sword
+        shell: bash
+        run: |
+          # Stage only the files copied by publish.sh, including new hashed assets.
+          git add -- app.js app.css index.html
+          for asset in dist/*.woff dist/*.woff2 dist/*.png; do
+            git add -- "${asset##*/}"
+          done
+
+          if ! git diff --cached --quiet; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$latest" != "$GITHUB_SHA" ]]; then
+              echo "A newer push to main will publish the latest build."
+              exit 0
+            fi
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Publish By The Sword from ${GITHUB_SHA:0:12}"
+            git -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
+          fi
+
+      - name: Confirm GitHub Pages published this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          target=$(git rev-parse HEAD)
+          builds="repos/$GITHUB_REPOSITORY/pages/builds"
+          for attempt in {1..60}; do
+            state=$(gh api "$builds/latest" --jq "select(.commit == \"$target\") | .status")
+            if [[ "$state" == built ]]; then
+              echo "Pages published $target"
+              exit 0
+            fi
+
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$latest" != "$target" ]]; then
+              echo "A newer push superseded this release."
+              exit 0
+            fi
+            # Give Pages 30 seconds to start its own build. Some bot pushes skip it.
+            if [[ -z "$state" && "$attempt" == 7 ]]; then
+              gh api --method POST "$builds"
+            elif [[ "$state" == errored ]]; then
+              if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$attempt" != 1 ]]; then
+                echo "::error::Pages failed to publish $target"
+                exit 1
+              fi
+              gh api --method POST "$builds"
+            fi
+            sleep 5
+          done
+          echo "::error::Timed out waiting for Pages to publish $target"
+          exit 1

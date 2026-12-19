@@ -133,6 +133,10 @@ The original recordings ended with several seconds of near silence. Overlap the 
 
 GitHub Pages served an older checked-in build after source changes. [publish.sh](../publish.sh) now rebuilds both files and updates their URLs in the release HTML using the first twelve characters of each file’s SHA-256 digest. Each URL changes only when its file changes. Keep the public path and storage keys stable so existing bookmarks and careers continue to work.
 
+## 2026-12-19 · Publish from the existing Pages branch
+
+Keep GitHub Pages on `main` at the repository root to preserve the domain, HTTPS and every project path. The [release workflow](../../.github/workflows/pages.yml) checks the game on each push. It stages only release outputs, skips an unchanged build and uses a fast-forward push. A newer merge takes priority. Check the Pages build for the target commit before requesting another build, since this repository can start one automatically even on a bot push.
+
 ## 2026-12-19 · Reveal River Gate after the first loaded frame
 
 Keep the [title painting](../textures/title.webp) separate from the [live menu buttons](../title-screen.ts). Wait for the button fade before constructing the scene so a slow device can finish the animation. The [first-person view](../first.ts) waits for Three's loader, the journal sheets and fonts, draws the spawn view, then yields a frame before revealing it. Reduced motion removes the animation time while keeping the loading checks.

@@ -235,6 +235,12 @@ Verified through **08 · Cart roads**. Resume **09 · Proficiency** with the [re
 
 Refreshed the checked-in game, styles and HTML. [publish.sh](../publish.sh) updates the cache versions and can write into a staged copy of the site. A clean build matched the release. All eleven simulation suites, the workshop asset check and gamepad unit tests passed. Chromium checked music levels, both song transitions and recovery after pausing. Check the public files after deployment. Resume **09 · Proficiency** with the Tier I control trace. No gameplay or save rules changed in this release step.
 
+## 2026-12-19 · Automatic publishing from `239cf19`
+
+The [release run](https://github.com/JonReacher/Musings/actions/runs/50544883468) tested and rebuilt the game, committed the versioned URLs in `2f3c18f` and triggered a [successful Pages deployment](https://github.com/JonReacher/Musings/actions/runs/50544909590). The live script, styles and HTML matched the local build. Chromium opened Commissions and played the score on the public domain. The local audio, commission board and workshop browser checks passed.
+
+The initial request duplicated a build that Pages had already started. Added a check for an existing build and a timeout, plus [retry instructions](../README.md#publishing). The workflow now runs the release script directly in the checkout. Verify the next push with unchanged game files skips the bot commit. **09 · Proficiency** remains next with the Tier I trace.
+
 ## 2026-12-19 · By The Sword title screen · 239cf19
 
 - Added the [forge painting](../textures/title.webp), [title menu](../title-screen.ts) and [button styles](../title-screen.css). The original chat PNG was unavailable as a workspace file. The WebP is a close reproduction made with the approved picture as the reference. Checked the layout in Chromium at 1280 × 720, 960 × 620, 1200 × 510 and 820 × 820.
