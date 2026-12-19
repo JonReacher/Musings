@@ -52,3 +52,9 @@ In Stock and inspection, the right stick normally moves focus. A stick click giv
 In the yard, bumpers move the highlight across Workshop, Collection and Menu. Wait for A so a player can pass over Collection to reach Menu without entering a dialog. Inside a menu the bumpers still switch its categories. A nearby station uses A or RT and longer routes remain available from the journal or station pins.
 
 A focused style is a browsing position. Only the chosen parts belong on the Forge drawing. This keeps an untouched plan empty when focus first lands on a blade or the pointer crosses a thumbnail.
+
+## 2026-12-19 · Keep commission rewards independent of playback
+
+[Delivery](../career.ts) grants standing and records the customer’s recommendation. Use those same results for the spoken promise. A fighter can lose with an excellent sword. A player who skips or replays the scene must receive the same outcome and payment.
+
+[Commission fights](../commission-fights.ts) read the inspection geometry and existing archive details. Keep the experimental four measurements and alternate commissions in the [demo](../encounters/README.md) until the Forge can persist them through all work stages. This avoids treating the current abstract ratings as measured quantities or changing older saves. Check both routes in [Chromium](../encounters.browser.test.cjs).

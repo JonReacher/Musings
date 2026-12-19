@@ -1,3 +1,4 @@
+import {offerReplay} from './commission-fights'
 import {controller} from './controller'
 import {edgeReply} from './grind-ui'
 import {startMenu, setupStart} from './start-menu'
@@ -214,8 +215,9 @@ $('library').onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
  panel.innerHTML=`<small>COLLECTION · #${items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>
- <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}`}</p>`:''}
+ <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
+ offerReplay(panel, d, D, article, ()=>enabled)
  $('back').onclick=$('bench').onclick})
 }
 function complete(trial:boolean){
@@ -226,9 +228,10 @@ function complete(trial:boolean){
  const d=next.archive[0]
  reset();show(d)
  panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${d.verdict}${edgeReply(d.results?.grind)}”</p><div class="by">— ${j.client}</div>
- <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}</p>
+ <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
+ offerReplay(panel, d, D, article, ()=>enabled)
  connect();if($('upgrade'))$('upgrade').onclick=edit
  $('back').onclick=work
 }
@@ -268,6 +271,7 @@ import {riverGate} from './riverGate'
 import './menus.css'
 import './guild.css'
 import './workshop-ui.css'
+import './commission-fights.css'
 const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){

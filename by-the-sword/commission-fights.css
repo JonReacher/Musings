@@ -1,0 +1,97 @@
+#panel #watchEncounter,
+.encounter .playback button {
+  padding: 9px 13px;
+  color: #ffe2a6;
+  background: #20160ed9;
+  border: 1px solid #ae8555;
+  border-radius: 4px;
+  font:
+    600 13px/1.3 Cinzel,
+    serif;
+}
+#panel #watchEncounter {
+  display: block;
+  width: 100%;
+  margin: 15px auto 8px;
+}
+body > dialog:has(article.encounter) {
+  width: min(960px, 96vw);
+  padding: clamp(14px, 2.2vw, 26px);
+}
+.encounter {
+  margin: 0;
+}
+.encounter > small {
+  display: block;
+  padding: 5px 46px 10px 0;
+}
+.encounter .sides {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 9px 0;
+  font-size: 18px;
+}
+.encounter .sides strong {
+  color: #b1e1aa;
+}
+.encounter .sides span {
+  color: #ffad94;
+  text-align: right;
+}
+.encounter canvas {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16/9;
+}
+.encounter [hidden] {
+  display: none;
+}
+.encounter .playback {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+}
+.encounter .playback input {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+  accent-color: #eec781;
+}
+.encounter .boutResult {
+  margin-top: 16px;
+  height: auto;
+  color: #eec781;
+  text-align: left;
+}
+.encounter .boutResult p {
+  font:
+    20px/1.25 'EB Garamond',
+    Georgia,
+    serif;
+  margin: 5px 0;
+}
+@media (max-width: 590px) {
+  .encounter .sides {
+    font-size: 16px;
+  }
+  .encounter .playback {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .encounter .playback input {
+    grid-row: 1;
+    grid-column: 1/-1;
+    width: 100%;
+    height: 30px;
+  }
+  .encounter .playback button {
+    font-size: 12px;
+    min-height: 44px;
+    padding: 6px 3px;
+  }
+}

@@ -133,3 +133,21 @@ for (const index of [4, 5]) {
   assert.equal(player.archive[0].patronId, 'edric')
 }
 console.log('Two regional referrals, varied proof and repeat royal sales passed')
+
+// Quotes reflect earned standing and the same introduction saved on the receipt.
+const sample = { ...sword, type: 0, tier: 2, material: 5, quality: 'Masterwork' }
+const maraBrief = { ...commission(state), index:1, type:0, tier:1, material:4, minimum:0, focus:['hammer','quench'], due:4 }
+for (const [day, score, expected] of [[4,75,2],[4,74,1],[5,100,1]]) {
+  const results = {...sample.results, quench:{score}}
+  const r = evaluatePatron(maraBrief,{...sample,results},day)
+  assert.equal(r.standing, expected)
+  assert.equal(r.strong,expected===2)
+  assert.match(r.verdict,/tell my company what fine work you do/)
+  assert.equal(r.verdict.includes('recommend you to Quartermaster Iven'),r.strong)
+}
+const rejected = evaluatePatron(maraBrief,{...sample,type:3},1)
+assert.equal(rejected.standing,0)
+assert.doesNotMatch(rejected.verdict,/fine work|recommend|send/i)
+assert.match(state.archive[1].verdict,/send Captain Mara/)
+assert.match(state.archive[0].verdict,/recommend you to Quartermaster Iven/)
+console.log('Referral, standing only, late delivery and rejection dialogue passed')

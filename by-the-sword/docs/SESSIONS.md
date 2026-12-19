@@ -12,6 +12,7 @@ For a specific change, add the goal to the end. A title alone doesn't transfer c
 | By The Sword — Graphics | Continue By The Sword — Graphics from the handoff. |
 | By The Sword — Economy | Continue By The Sword — Economy from the handoff. |
 | By The Sword — World Map | Continue By The Sword — World Map from the handoff. |
+| By The Sword — Forge tuning | Use the [commission fight follow-up prompt](FORGE_TUNING_PROMPT.md) for this separate task. |
 | By The Sword — Bug Fixes | Continue By The Sword — Bug Fixes from the handoff. |
 
 ## Resume
