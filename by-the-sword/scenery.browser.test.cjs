@@ -191,7 +191,7 @@ async function capture(page, name) {
         }
       })
     })
-    await page.goto(process.env.MAKERS_URL || 'http://localhost:3000')
+    await page.goto(require('./career-fixture.cjs').workshopUrl())
     await enter(page)
     await checkGround(page)
     await checkSky(page)

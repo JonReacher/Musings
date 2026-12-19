@@ -55,7 +55,7 @@ const fixture = buildSync({
     const forge = page.locator('#shop.reading[data-station="3"] #openTools')
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
     const position = () => page.evaluate(() => window.view.camera.position.toArray())
-    await page.goto(process.env.MAKERS_URL || 'http://127.0.0.1:3000')
+    await page.goto(require('./career-fixture.cjs').workshopUrl())
     await page.waitForSelector('#visit3')
     assert.equal(await page.locator('#visitKnight, #walk9, #trial').count(), 0)
     await click('shut')

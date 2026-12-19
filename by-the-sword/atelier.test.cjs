@@ -8,7 +8,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
  const shot=name=>p.screenshot({path:'/tmp/'+name+'.png'})
  const click=async sel=>{await p.locator(sel).click();await p.waitForSelector('#working',{state:'detached'})}
- await p.goto('http://localhost:3000')
+ await p.goto(require('./career-fixture.cjs').workshopUrl())
  const fixtures=require('./career-fixture.cjs');const plan=fixtures.career();plan.shop.stamina=200;plan.shop.shift.visitDay=3;await fixtures.seed(p,plan);await fixtures.openForge(p);await shot('forgeA')
  for(let i=0;i<5;i++){
  console.log(i)

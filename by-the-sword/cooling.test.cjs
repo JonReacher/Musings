@@ -6,7 +6,7 @@ const assert = require('node:assert/strict')
   const p=await browser.newPage({deviceScaleFactor:0.35,viewport:{width:390,height:844}})
   const errors=[]
   p.on('pageerror',e=>errors.push(e))
-  await p.goto('http://localhost:3000')
+  await p.goto(require('./career-fixture.cjs').workshopUrl())
   const click=sel=>p.locator(sel).evaluate(b=>b.click())
   const fixtures=require('./career-fixture.cjs');await fixtures.seed(p);await fixtures.openForge(p)
   for(let i=0;i<4;i++)await click('[data-pattern="1"]')

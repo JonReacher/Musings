@@ -48,7 +48,7 @@ const { installPad } = require('./pad-fixture.cjs')
       const volume = await page.evaluate(() => score.volume)
       assert(Math.abs(volume - previous * .6) < 1e-6, 'Expected 60% of ' + previous + ', got ' + volume)
     }
-    await page.goto(process.env.MAKERS_URL || 'http://127.0.0.1:3000')
+    await page.goto(require('./career-fixture.cjs').workshopUrl())
     await page.waitForSelector('#visit3')
     assert.deepEqual(requests, [])
     await click('sound')

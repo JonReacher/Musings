@@ -35,7 +35,7 @@ const { chromium } = require('playwright'),
         localStorage.setItem('makers-career-v2', JSON.stringify(s))
       localStorage.setItem('makers-workshop-graphics', 'low')
     }, state)
-    await p.goto(process.env.MAKERS_URL || 'http://127.0.0.1:3000')
+    await p.goto(require('./career-fixture.cjs').workshopUrl())
     const read = () => p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
     const checkScreen = async () => {
       assert.deepEqual(await p.locator('#viewport').boundingBox(), {

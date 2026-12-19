@@ -38,7 +38,7 @@ const { chromium } = require('playwright')
             .replace('yaw:-.202,pitch:-.058', 'yaw:' + yaw + ',pitch:' + pitch),
         })
       })
-      await p.goto('http://localhost:3000')
+      await p.goto(require('./career-fixture.cjs').workshopUrl())
       await p.locator('#shut').evaluate((el) => el.click())
       await p.waitForSelector('#walkCanvas')
       await p.keyboard.press('h')

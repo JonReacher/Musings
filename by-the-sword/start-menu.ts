@@ -2,6 +2,20 @@ import {storage} from './storage'
 import {musicLevel, setMusicLevel} from './soundtrack'
 import {graphicsKey, quality} from './optics'
 
+const displayKey = 'makers-start-display'
+let startDisplay = 'fullscreen'
+try {
+  if (storage.getItem(displayKey) === 'windowed') startDisplay = 'windowed'
+} catch { /* Use the default for this visit. */ }
+
+export async function requestStartFullscreen() {
+  if (startDisplay !== 'fullscreen' || !document.fullscreenEnabled || document.fullscreenElement) return
+  if (navigator.userActivation?.isActive === false) return
+  try {
+    await document.documentElement.requestFullscreen()
+  } catch { /* Embedded views and controller input can be restricted. Keep playing in the window. */ }
+}
+
 const bindings = [
   ['Menus'],
   ['Open menu', 'Menu', 'P or Menu'],
@@ -66,8 +80,9 @@ const guide = `<h2>Your first shift</h2>
 
 const settings = `<div class="settingsPage">
   <h2>Workshop settings</h2>
-  <label>Display <button id="fullscreen"></button></label>
+  <label>Current display <button id="fullscreen"></button></label>
   <div id="screenStatus" role="status"></div>
+  <label>Start game in <select id="startDisplay"><option value="fullscreen">Fullscreen</option><option value="windowed">Windowed</option></select></label>
   <label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label>
   <div id="graphicsStatus" role="status"></div>
   <label>Controller look speed <select id="lookSpeed"><option value="0.6">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label>
@@ -104,8 +119,16 @@ export function setupStart(dialog: HTMLDialogElement, speed: number, changeSpeed
 
   const screen = get('fullscreen') as HTMLButtonElement
   const status = get('screenStatus')
+  const display = get('startDisplay') as HTMLSelectElement
+  display.value = startDisplay
+  display.disabled = !document.fullscreenEnabled
+  display.onchange = () => {
+    startDisplay = display.value
+    try { storage.setItem(displayKey, startDisplay) }
+    catch { status.textContent = 'Display preference applies to this visit only.' }
+  }
   const update = () => {
-    screen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'
+    screen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen'
     screen.setAttribute('aria-label',screen.textContent)
     screen.disabled = !document.fullscreenEnabled
     status.textContent = screen.disabled ? 'Fullscreen is unavailable in this browser or embedded view.' : ''
@@ -138,7 +161,7 @@ export function setupStart(dialog: HTMLDialogElement, speed: number, changeSpeed
   const select = get('graphics') as HTMLSelectElement
   select.value = quality()
   select.onchange = () => {
-    try {storage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent='Applies on reload.'}
+    try {storage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent=get('titleScreen')?'Applies when you start the game.':'Applies on reload.'}
     catch {get('graphicsStatus').textContent='Storage unavailable.'}
   }
 }

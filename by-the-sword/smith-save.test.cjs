@@ -13,7 +13,7 @@ const assert = require('node:assert/strict')
     page.on('pageerror', error => errors.push(error))
     const click = selector => page.locator(selector).evaluate(b => b.click())
     const cursor = () => page.locator('#walkCanvas').evaluate(c => getComputedStyle(c).cursor)
-    await page.goto(process.env.GAME_URL || 'http://localhost:3000')
+    await page.goto(require('./career-fixture.cjs').workshopUrl(process.env.GAME_URL || 'http://localhost:3000'))
     await click('#shut')
 
     await page.mouse.move(400, 300)

@@ -34,7 +34,7 @@ const stages = require('./quench.cjs')
       return nav.left >= 0 && nav.right <= document.querySelector('#tools').getBoundingClientRect().left + 1 &&
         document.documentElement.scrollWidth <= innerWidth && board.scrollWidth <= board.clientWidth + 1
     }))
-    await page.goto(process.env.MAKERS_URL || 'http://localhost:3000')
+    await page.goto(require('./career-fixture.cjs').workshopUrl())
     assert.deepEqual(await page.locator('header nav button').allTextContents(), ['Workshop','Commissions','Collection','Menu'])
     await click('#commissions')
     await choose(2)

@@ -34,7 +34,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await wait('#shop.reading[data-station="'+i+'"]')
   }
   try {
-    await p.goto(process.env.MAKERS_URL || 'http://127.0.0.1:3000')
+    await p.goto(require('./career-fixture.cjs').workshopUrl())
     await wait('#brief0')
     await sample()
     await tap('menu')

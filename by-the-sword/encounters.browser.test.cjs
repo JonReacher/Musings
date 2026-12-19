@@ -76,7 +76,7 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     await page.setViewportSize({ width: 1180, height: 900 })
     await page.addInitScript(() => localStorage.setItem('makers-workshop-graphics', 'low'))
     requests.length = 0
-    await page.goto(url)
+    await page.goto(require('./career-fixture.cjs').workshopUrl(url))
     const data = career()
     Object.assign(data, { version: 14, count: 1, active: mara() })
     const result = { score: 95, reasons: ['automatic'], disposition: 'continue' }

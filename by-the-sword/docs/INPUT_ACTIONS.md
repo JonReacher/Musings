@@ -24,6 +24,12 @@ This inventory covers the development build through Session 08 and the [River Ga
 
 See [controller dispatch](../controller.ts), [focus and values](../pad-focus.ts) and [text and confirmation dialogs](../pad-dialog.ts). The active screen owns each sample, including the atlas shadow root and its nested journal. Start leaves timed work and atlas input with their own dialogs.
 
+## Title screen
+
+[New Game, Load Game and Settings](../title-screen.ts) use the same grid controls as the journal. New Game starts selected. Move with up and down, W/S or the left stick or D-pad. Enter, Space, A or a click selects. Escape or B closes a save picker, confirmation or Settings. Confirmations start on Cancel. P and Menu open Settings from the title. Changing graphics before entering the workshop applies on entry.
+
+Starting or restoring a career requests fullscreen on the final activation. Choosing a menu or cancelling a confirmation keeps the current display. While the painting covers the loading workshop, the game ignores input and the browser can still exit fullscreen. The [title check](../title.browser.test.cjs) delays a landscape texture, tries menu shortcuts and checks the order of the first workshop draw and audio activation.
+
 ## Three ways to reach Forge
 
 [stations.ts](../stations.ts) maps `forge` to index 3 and desk panel 3. [River Gate](../riverGate.ts) supplies its position and standing point. [first.ts](../first.ts) uses the same `enter` on arrival and manual interaction. [workshop.ts](../workshop.ts) opens the desk on that panel.
@@ -151,7 +157,8 @@ See [controller dispatch](../controller.ts), [focus and values](../pad-focus.ts)
 | Settings · music volume | Tab to Music volume and use the native picker | Off, Faint, Soft (default) or Full. Off keeps birds and effects. Muting Workshop sound disables this picker and preserves the selection. | audio | Left/right changes the value · [simulated](../audio.browser.test.cjs) |
 | Yard · header | Workshop, Commissions, Collection or Menu button | Use a heading directly or Tab and Enter. | menu, room | LB/RB wrap through the four headings. A selects, B cancels. No station routing · room, menu |
 | Header · Menu | Menu button or P. Close receives keyboard focus. Q/E or click Settings, Controls or Guide | Scroll the bindings and guide with up/down or wheel. P closes Menu. | menu, input | Menu opens or closes, LB/RB change tabs · menu |
-| Settings · fullscreen | Fullscreen button, click or Enter | Exit fullscreen returns to the window. Browser restrictions show a message. | menu (enter, exit and blocked) | A subject to browser activation policy · read |
+| Settings · fullscreen | Enter fullscreen button, click or Enter | Exit fullscreen returns to the window. Browser restrictions show a message. | menu (enter, exit and blocked) | A subject to browser activation policy · read |
+| Settings · Start game in | Choose Fullscreen or Windowed | The browser remembers this preference across careers. If a fullscreen request fails, launch continues in the window. | title (mouse, Enter, windowed and blocked) | Left/right to change · read |
 | Settings · change graphics | Tab to Workshop graphics select | Choose Automatic, Performance, Balanced or High with arrows or native picker. Change saves a local preference for reload, or reports storage failure. | input, graphics (High to Performance), failure read | Menu, left/right changes value · run (look speed) |
 | Menu, register, trace, collection | Close button or Escape | Close once, normally returning focus to opener. Closing an incomplete trace discards its progress. | input (Menu), other close paths read | B · run (Menu) |
 | Header · browse archive | Collection button → entry buttons | Hidden in gallery. Empty until delivery. Entry closes dialog and opens read-only piece. Return to workshop button exits. | Read | D-pad down when walking, A for entry · read |

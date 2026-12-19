@@ -28,7 +28,7 @@ const $=id=>document.getElementById(id)
 const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
 let tab=-1,station=-1,notice=''
 let expanded=false, openingStep=''
-const available=()=>!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
+const available=()=>!shop.inert&&!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
 const fp=firstPerson(room,$('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>s,save)
 const equipped=(i:number)=>!!room.equipment[stations[i].id]
 function go(i){
@@ -322,5 +322,5 @@ function map(){
  if(!expanded||tab!==-1)open()
  $('regionalMap').click()
 }
-return Object.assign(home,{follow,dispose,map,pad:fp.pad,inventory:()=>open(5)})
+return Object.assign(home,{follow,dispose,map,pad:fp.pad,ready:fp.ready,listen:fp.listen,inventory:()=>open(5)})
 }

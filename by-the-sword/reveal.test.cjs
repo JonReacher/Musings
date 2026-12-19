@@ -15,7 +15,7 @@ const { chromium } = require('playwright'),
     })
     const click = (sel) => p.locator(sel).evaluate((el) => el.click())
     const shot = (name) => p.screenshot({ path: '/tmp/' + name + '.png' })
-    await p.goto('http://localhost:3000')
+    await p.goto(require('./career-fixture.cjs').workshopUrl())
     const fixtures=require('./career-fixture.cjs');await fixtures.seed(p);await fixtures.openForge(p)
     assert.equal(await p.locator('#drawing img').count(), 0)
     assert(await p.locator('#makeA').isDisabled())
