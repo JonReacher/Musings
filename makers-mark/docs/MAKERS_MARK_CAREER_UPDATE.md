@@ -1,7 +1,10 @@
 # The Maker’s Mark — Career Update Guide
 
-**Implementation handoff for Codex**  
+**Original v0.14 implementation plan**
+
 Repository `JonReacher/Musings` · Project `makers-mark/` · Reviewed at `d522f90`
+
+For new work, start with [Smart and efficient development](GAME_DESIGN.md#1-smart-and-efficient-development) and the [build order](GAME_DESIGN.md#8-build-order). The pacing estimates and A–H packages below record the original River Gate plan. Use the [current career](GAME_DESIGN.md#current-career--v014) for playable rules and the [campaign targets](GAME_DESIGN.md#5-a-career-measured-in-commissions) for future pacing.
 
 ## The game this update should deliver
 
@@ -22,7 +25,7 @@ These are observation windows for balance. The game should unlock opportunities 
 
 ## Running this across Codex sessions
 
-Give each session this guide and one work package. Start with **A**, then hand the three forge stages and the economy work to separate sessions once A’s interfaces are on the shared base. The map session can work against the patron and reputation interfaces with fixture data. Do the campaign integration and balance pass once those pieces are available.
+Use the table to find the original package that owns a behavior. Read just that package and the relevant [interfaces](CAREER_INTERFACES.md). For a scoped follow-up, adapt the [worked prompt](GAME_DESIGN.md#9-a-prompt-for-the-first-change).
 
 | Package | Work | Depends on | Main editing area |
 | --- | --- | --- | --- |

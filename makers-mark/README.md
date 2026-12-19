@@ -6,9 +6,11 @@ The static build is checked in alongside its source for GitHub Pages. Serve `dis
 
 Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
 
-[Design guide](docs/GAME_DESIGN.md) · [Skill and timing baseline](docs/SKILL_AND_TIMING_BASELINE.md)
+[Game design and development guide](docs/GAME_DESIGN.md) · [Campaign sessions](docs/CAMPAIGN_ROADMAP.md) · [Skill and timing baseline](docs/SKILL_AND_TIMING_BASELINE.md)
 
-The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the current career section of the design guide for the rules. The save stays under makers-career-v2 on the current origin.
+**In development · By The Sword.** The [campaign design](docs/GAME_DESIGN.md#where-the-player-goes) concentrates first-person play in three workshops, with five as the limit. Illustrated conversations and the player's icon on the Twelve Kingdoms map carry the wider story. Start with the [River Gate test](docs/CAMPAIGN_ROADMAP.md#first-playable-check) before adding another room. These are plans for future builds.
+
+**Playable today · v0.14.** The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
 Run all nine simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
@@ -32,13 +34,13 @@ Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
 ### First-person controls
 
-Use WASD to move, Shift to hurry, move the mouse or press the arrow keys to look, and E to interact. Hold Alt to point at a label without turning. Double-click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with accessible routes to all five stations. H hides labels. On touch devices, use the left stick and swipe to look.
+Use WASD to move, Shift to hurry in v0.14, move the mouse or press the arrow keys to look, and E to interact. Tap Alt to toggle the cursor. Click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with accessible routes to all five stations. H hides labels. On touch devices, use the left stick and swipe to look.
 
 ### First shift
 
 Read Osric’s brief in the journal. Press J to reopen it. Station hints respond to your current supplies, skill and commission.
 
-[Career update guide](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
+[Original v0.14 career plan](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
 
 ### River Gate shed
 
