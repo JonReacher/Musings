@@ -1,0 +1,11 @@
+# By The Sword · Decisions
+
+These constraints summarize the [campaign guide](GAME_DESIGN.md) and [roadmap](CAMPAIGN_ROADMAP.md) at `0e2212c`. They guide future development and do not imply every feature has shipped.
+
+| Choice | Reason |
+| --- | --- |
+| Prove the first interactions at River Gate. Aim for three workshops, with five as the ceiling. | Test whether players remember their work before investing in more rooms. |
+| Keep one active workshop, illustrated conversations and player-icon travel on the Twelve Kingdoms map. | Keep first-person detail focused on smithing and reuse the atlas for travel. |
+| Preserve automatic and named saves, existing inputs and Performance mode. | Players need to keep their careers and controls as the game evolves. Verify migration before changing paths or origins. |
+
+For a new decision, append the date, choice, reason and affected files or tests. Mark any superseded decision and link its replacement. Keep proposals in the handoff until decided.

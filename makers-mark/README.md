@@ -1,5 +1,7 @@
 # The Maker’s Mark
 
+[Resume By The Sword](docs/SESSION_HANDOFF.md) · [Start a topic session](docs/SESSIONS.md)
+
 [Play in your browser](https://jonragland.com/makers-mark/) · WebGL 2 required. The development build opens directly in your career.
 
 The static build is checked in alongside its source for GitHub Pages. Serve `dist/` from a local build and run `bash publish.sh` to refresh the checked-in bundle for a release.
