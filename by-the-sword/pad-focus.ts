@@ -79,7 +79,7 @@ function adjust(el: Control, step: number) {
     return true
   }
   if (el instanceof HTMLInputElement && el.type === 'range') {
-    el.stepUp(step * 5)
+    el.stepUp(step * (el.closest('#specSheet') ? 1 : 5))
     el.dispatchEvent(new Event('input',{bubbles:true}))
     return true
   }

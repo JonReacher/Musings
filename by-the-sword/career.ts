@@ -1,3 +1,4 @@
+import { groups, setBench, unlink } from './commission-work'
 export const saveVersion = 14
 import {
   claimItem,
@@ -16,12 +17,18 @@ export const ranks = [
 export const rankAt = (skill: number) => ranks.filter((r) => skill >= r.skill).length - 1
 export type Signature = { m: number; initials: string }
 export type Piece = Signature &
-  Partial<OrderRef> & { f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string; trustGain?: number; standing?: number }
+  Partial<OrderRef> & {
+    f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string
+    trustGain?: number; standing?: number; referral?: boolean; verdict?: string; promise?: string
+    request?: Request; plan?: Plan; finished?: Finished
+  }
 export type Career = {
   playMs?:number
   firstSwordMs?:number
   firstSwordDeliveryMs?:number
   active?: Brief
+  otherBriefs?: Brief[]
+  letterSerial?: number
   trust?: Record<string, number>
   legacyCourt?: boolean
   regions?: Record<string, number>
@@ -39,6 +46,8 @@ export type Career = {
 }
 import { destinations, known } from './gifts'
 import { stages } from './workpiece'
+import { requestFor, suitability, type Finished, type Plan, type Request } from './forge-specs'
+import { wordOfMouth } from './encounters/feedback'
 
 const briefs = [
   {
@@ -54,14 +63,14 @@ const briefs = [
     client: 'Captain Mara',
     title: 'Last Crossing',
     finish: 2,
-    brief: 'A plain sword for my brother. I value an even shape and a sound quench.',
+    brief: 'My brother fights at Marl Ford. Give him a straight blade, plain guard, chestnut grip and plain pommel. He needs to strike back the instant he blocks.',
   },
   {
     patronId: 'iven',
     client: 'Quartermaster Iven',
     title: 'First Light',
     finish: 0,
-    brief: 'Bring me a sample sword. I’ll look at all three stages.',
+    brief: 'For my patrol in Blackthorn Wood, fit a straight blade with a short guard, flax grip and stepped pommel. I want to keep a mace at arm’s length.',
   },
   {
     patronId: 'iven',
@@ -106,7 +115,17 @@ const briefs = [
     brief: 'Bring a sword worthy of the oath hall.',
   },
 ]
-type Brief = ReturnType<typeof offer> & { due: number; attempt?: number; replacement?: boolean }
+type Brief = ReturnType<typeof offer> & {
+  due: number
+  attempt?: number
+  replacement?: boolean
+  draft?: { parts: number[]; plan?: Plan }
+}
+// Older v14 saves may already have letter-<count> on the bench.
+function nextLetter(state) {
+  return Math.max(state.letterSerial ?? 0, state.count + Number(!!state.active))
+}
+
 function offer(state, index: number) {
   const base = briefs[index]
   const place = destinations.find((d) => d.patron === base.patronId)
@@ -131,6 +150,7 @@ function offer(state, index: number) {
       : base.brief
   return {
     ...base,
+    request: requestFor(index),
     brief,
     index,
     regionId,
@@ -140,7 +160,7 @@ function offer(state, index: number) {
     tier,
     fee,
     deposit,
-    orderId: 'letter-' + state.count,
+    orderId: 'letter-' + nextLetter(state),
     days: index === 0 ? 5 : 3,
     material: index === 8 ? 5 : 4,
   }
@@ -162,8 +182,11 @@ export function courtProof(state) {
   }
 }
 
-export function offers(state) {
-  if (state.active) return [state.active]
+export function acceptedBriefs(state): Brief[] {
+  return state.active ? [state.active, ...(state.otherBriefs ?? [])] : []
+}
+
+function unlocked(state) {
   if (state.count < 4) return [offer(state, state.count)]
   const indices = [2, 3]
   for (const i of [4, 5, 6, 7]) {
@@ -179,15 +202,58 @@ export function offers(state) {
   if (state.royal || courtProof(state).ready) indices.unshift(8)
   return indices.map((i) => offer(state, i))
 }
+export function offers(state) {
+  const accepted = acceptedBriefs(state)
+  return [...accepted, ...unlocked(state).filter(j => !accepted.some(a => a.index === j.index))]
+}
+
+export function jobById(state, id?: string) {
+  if (!id) return
+  return acceptedBriefs(state).find(j => j.orderId === id) ??
+    state.shop.shift?.orders.find(o => o.due && o.orderId === id)
+}
+
+export function forgeJob(state) {
+  const id = state.shop.forgeOrder
+  if (id === undefined) return state.active
+  return jobById(state, id)
+}
+
+// An explicit null means ordinary stock. A missing choice keeps older
+// careers working against their existing accepted brief.
+export function selectJob(state, job, pieceId?: number) {
+  if (job?.index != null && state.active !== job) {
+    const accepted = acceptedBriefs(state)
+    if (!accepted.includes(job)) throw Error('Unknown commission')
+    state.otherBriefs = accepted.filter(j => j !== job)
+    state.active = job
+  }
+  state.shop.forgeOrder = job?.orderId ?? null
+  setBench(state.shop, job?.orderId, pieceId)
+}
+
+export function releaseBrief(state, job) {
+  if (job.index < 2 || !acceptedBriefs(state).includes(job) ||
+      groups(state.shop).some(g => g[0].commission?.orderId === job.orderId)) return false
+  unlink(state.shop, job.orderId)
+  const [next, ...others] = acceptedBriefs(state).filter(j => j !== job)
+  state.active = next
+  state.otherBriefs = others
+  return true
+}
+
 export function commission(state) {
   return state.active ?? offers(state)[0]
 }
 
 export function acceptCommission(state, index = commission(state).index) {
-  if (state.active || state.shop.pending?.length) return false
-  const job = offers(state).find((j) => j.index === index)
+  if (acceptedBriefs(state).some(j => j.index === index)) return false
+  const job = unlocked(state).find((j) => j.index === index)
   if (!job) return false
+  state.letterSerial = nextLetter(state) + 1
+  state.otherBriefs = acceptedBriefs(state)
   state.active = { ...job, due: state.shop.day + job.days - 1 }
+  selectJob(state, state.active)
   state.silver += job.deposit
   if (!index) state.shop.stock[2] += 6
   if (index < 2) {
@@ -200,18 +266,18 @@ export function acceptCommission(state, index = commission(state).index) {
 // Called in the save boundary, including on scrap. A lost opening piece
 // receives one replacement. Selling or giving away finished work never does.
 export function recordCommissionWork(state) {
-  const job = state.active,
-    s = state.shop
-  if (!job) return
-  const pending = s.pending.find((p) => p.commission?.orderId === job.orderId)
-  if (pending) job.attempt = pending.id
-  else if (job.attempt) {
-    if (job.index < 2 && !job.replacement && !s.items.some((a) => a.id === job.attempt)) {
-      s.stock[1]++
-      s.stock[4] += 2
-      job.replacement = true
+  const s = state.shop
+  for (const job of acceptedBriefs(state)) {
+    const pending = groups(s).find(g => g[0].commission?.orderId === job.orderId)
+    if (pending) job.attempt = pending[0].id
+    else if (job.attempt) {
+      if (job.index < 2 && !job.replacement && !s.items.some(a => a.id === job.attempt)) {
+        s.stock[1]++
+        s.stock[4] += 2
+        job.replacement = true
+      }
+      delete job.attempt
     }
-    delete job.attempt
   }
 }
 
@@ -222,7 +288,9 @@ export function evaluatePatron(job, item, day = 1) {
   const weakest = checks.reduce((a, b) => (a.score <= b.score ? a : b))
   const late = day > job.due
   const reason =
-    !item.id || item.type !== job.type
+    item.commission && item.commission.orderId !== job.orderId
+      ? 'This piece belongs to another commission.'
+      : !item.id || item.type !== job.type
       ? 'Bring a signed ' + (job.type ? 'working knife' : 'sword') + '.'
       : item.tier < job.tier || (item.material ?? item.tier + 3) < job.material
         ? 'I need tier ' + job.tier + ' or better.'
@@ -242,25 +310,43 @@ export function evaluatePatron(job, item, day = 1) {
   const bonus = accepted && !late && job.finish === item.f ? 5 : 0
   const paid = accepted ? job.fee - job.deposit + bonus + (item.value || 0) : 0
   const excellent = accepted && !late && lowest >= 90 && item.quality === 'Masterwork'
-  const referral = [
-    'I’ll tell Mara who made my knife.',
-    'I’ll write to Iven on your behalf.',
-    'I’ll show this to the guild and market buyers.',
-    'The guild should see your mark.',
-    'I’ll vouch for you at the estate.',
+
+  // Use the same standing and referral flag for the promise and the transaction.
+  const standing = accepted ? (strong ? 2 : 1) : 0
+  const introduction = [
+    'I’ll send Captain Mara to your forge.',
+    'I’ll recommend you to Quartermaster Iven.',
+    'I’ll recommend you to Guildmaster Roan and Nell the factor.',
+    'I’ll vouch for you before the guild.',
+    'I’ll recommend your forge to the estate steward.',
     'I’ll send my recommendation to court.',
-    'I’ll tell the king about your work.',
+    'I’ll recommend you to the king.',
     'I’ll put your name before the king.',
-    'I’ll ask for your mark again.',
+    'I’ll recommend your forge to the royal household.',
   ][job.index]
-  const verdict =
-    reason ||
-    (late
-      ? 'I’ll take it, but it arrived late. The finish premium is lost.'
-      : strong
-        ? referral + ' Even the ' + weakest.key + ' work scored ' + weakest.score + '/100.'
-        : 'I’ll take it. Next time improve the ' + weakest.key + ' (' + weakest.score + '/100).')
-  return { accepted, checks, late, strong, excellent, bonus, paid, verdict }
+  const audience = [
+    'the millers', 'my company', 'the watch', 'the other officers', 'the traders',
+    'the guild', 'my household', 'the other stewards', 'my knights',
+  ][job.index]
+  // Fit affects the introduction only. Never withhold the agreed fee,
+  // standing or trust, or impose new terms on older stock.
+  const match = suitability(job.request, item)
+  const mismatch = match && (!match.parts ? 'Those aren’t the parts I asked for.' :
+    !match.style ? (job.request.intent === 0 ? 'It’s slow to come back after a block.' :
+      'The blade falls short of the reach I asked for.') : '')
+  const referral = strong && !mismatch
+  const praise = wordOfMouth(standing, referral ? introduction : '', audience)
+  const detail = late
+    ? 'You kept me waiting. I’ll take it, but the extra silver stays in my purse.'
+    : strong
+      ? { hammer: 'The shape is true.', quench: 'The steel took the quench well.', grind: 'That’s a clean finish.' }[weakest.key]
+      : 'I’ll take it. Next time, ' + {
+          hammer: 'keep the shape more even.',
+          quench: 'take more care with the quench.',
+          grind: 'give the edge a steadier finish.',
+        }[weakest.key]
+  const verdict = reason || (mismatch || detail) + ' ' + praise
+  return { accepted, checks, late, strong, excellent, bonus, paid, standing, verdict, referral, praise, mismatch }
 }
 
 export function deliver(state: Career, trial: boolean, item: any) {
@@ -269,11 +355,10 @@ export function deliver(state: Career, trial: boolean, item: any) {
     throw Error('No active delivery')
   const result = evaluatePatron(job, { ...item, f: state.finish }, state.shop.day)
   if (!result.accepted || !claimItem(state.shop, item.id)) throw Error(result.verdict)
-  const { paid, excellent, strong, verdict } = result
+  const { paid, excellent, strong, verdict, standing } = result
   const { orderId, patronId, regionId, title, client } = job
   const trustGain = result.late ? 0 : strong ? 2 : 1
   const trust = { ...state.trust, [patronId]: (state.trust?.[patronId] ?? 0) + trustGain }
-  const standing = strong ? 2 : 1
   changeReputation(state, regionId, standing)
   const repeated = state.archive.filter((p) => p.title === title).length
   const gain = repeated >= 2 && !excellent ? 0 : trial ? 2 : 1
@@ -291,13 +376,16 @@ export function deliver(state: Career, trial: boolean, item: any) {
     standing,
     verdict,
     excellent,
-    referral: strong,
+    referral: result.referral,
+    ...(job.request && { request: structuredClone(job.request), promise: result.praise }),
     day: state.shop.day,
   }
-  for (const a of state.shop.items) if (a.commission?.orderId === orderId) delete a.commission
+  unlink(state.shop, orderId)
+  const [active, ...otherBriefs] = state.otherBriefs ?? []
   return {
     ...state,
-    active: undefined,
+    active,
+    otherBriefs,
     trust,
     royal: state.royal || job.index === 8,
     skill: state.skill + gain,

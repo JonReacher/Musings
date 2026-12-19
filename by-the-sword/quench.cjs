@@ -30,10 +30,10 @@ async function heat(page) {
     button.click()
   })
 }
-async function grind(page) {
-  await page.locator('#grind').evaluate((dialog) => {
-    const settings = JSON.parse(localStorage.getItem('makers-career-v2')).shop.pending[0].challenges
-      .grind
+async function grind(page, demo = '') {
+  await page.locator('#grind').evaluate((dialog, demo) => {
+    const save = demo ? sessionStorage.getItem(demo + '/makers-career-v2') : localStorage.getItem('makers-career-v2')
+    const settings = JSON.parse(save).shop.pending[0].challenges.grind
     const half = 1800 - 100 * Math.max(0, settings.ceiling - 1)
     for (let i = 0; i < 3; i++) {
       const now = performance.now()
@@ -49,7 +49,7 @@ async function grind(page) {
       key('keyup', ' ', half)
     }
     dialog.querySelector('.accept').click()
-  })
+  }, demo)
 }
 module.exports = Object.assign(
   async (page) => {

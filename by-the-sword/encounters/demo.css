@@ -1,0 +1,609 @@
+#blackthorn3d {
+  container-type: inline-size;
+  --wood: light-dark(#25231e, #1d1e1b);
+  --ink: #312b23;
+  --dim: #6c5a43;
+  --leaf: #145039;
+  --brass: #ebc37a;
+  --cream: light-dark(#f5eedc, #eee2cb);
+  --rule: #d2bf9c;
+  --oat: #fff8ea;
+  --gold: #875726;
+  --text: #fff4d9;
+}
+#blackthorn3d * {
+  box-sizing: border-box;
+}
+#blackthorn3d .shop {
+  color: var(--ink);
+  background: var(--cream);
+  font:
+    14px/1.42 system-ui,
+    sans-serif;
+  box-shadow: 0 0 0 1px #744a2244;
+  border-radius: 9px;
+  overflow: hidden;
+  isolation: isolate;
+  font-variant-numeric: tabular-nums;
+}
+#blackthorn3d [hidden] {
+  display: none !important;
+}
+#blackthorn3d :is(h2, h3, p, blockquote) {
+  margin: 0;
+}
+#blackthorn3d :is(.brand, h2, h3, blockquote, .serif) {
+  font:
+    normal 24px/1.2 Georgia,
+    serif;
+  color: inherit;
+}
+#blackthorn3d blockquote {
+  font-size: 20px;
+  line-height: 1.34;
+  text-wrap: pretty;
+}
+#blackthorn3d .line,
+#blackthorn3d .cluster,
+#blackthorn3d .bar,
+#blackthorn3d .brand,
+#blackthorn3d .ledger {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+#blackthorn3d .line,
+#blackthorn3d .bar {
+  justify-content: space-between;
+}
+#blackthorn3d header {
+  background: var(--wood);
+  color: var(--text);
+  padding: 13px 4%;
+  border-bottom: 1px solid #b5864f;
+}
+#blackthorn3d .brand {
+  font-size: 23px;
+}
+#blackthorn3d .ledger {
+  gap: 6px;
+  font-size: 13px;
+}
+#blackthorn3d .ledger b {
+  font-size: 16px;
+  font-weight: 650;
+}
+#blackthorn3d header svg,
+#blackthorn3d .ledger b {
+  color: var(--brass);
+}
+#blackthorn3d .note {
+  font:
+    400 13px/1.4 system-ui,
+    sans-serif;
+  color: var(--dim);
+}
+#blackthorn3d .cap {
+  font:
+    650 11px/1.4 system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+#blackthorn3d .dark {
+  background: var(--wood);
+  color: var(--text);
+}
+#blackthorn3d .dark .cap {
+  color: var(--brass);
+}
+#blackthorn3d .dark .note {
+  color: #e5d5bf;
+}
+#blackthorn3d .pad {
+  padding: 17px 4%;
+}
+#blackthorn3d .bar {
+  padding: 12px 4%;
+  border-top: 1px solid var(--rule);
+}
+#blackthorn3d .pale {
+  background: var(--oat);
+}
+#blackthorn3d :is(select, input, button) {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+}
+#blackthorn3d button,
+#blackthorn3d select {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  background: var(--oat);
+  border: 1px solid #b89f79;
+  min-height: 40px;
+  border-radius: 5px;
+  line-height: 1.2;
+  padding: 9px 14px;
+  font-size: 14px;
+  font-weight: 570;
+  transition: background 0.12s;
+}
+#blackthorn3d button:hover:enabled {
+  filter: brightness(0.951);
+  box-shadow: inset 0 0 0 1px #b99457;
+}
+#blackthorn3d button:active:enabled {
+  transform: translateY(1px);
+}
+#blackthorn3d button:disabled {
+  opacity: 0.56;
+}
+#blackthorn3d .major,
+#blackthorn3d button[aria-pressed='true'] {
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: var(--text);
+}
+#blackthorn3d button.clear {
+  background: none;
+  border-color: transparent;
+  color: var(--leaf);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#blackthorn3d .dark button {
+  background: #ffffff0b;
+  border-color: #7e6c4e;
+  color: var(--text);
+}
+#blackthorn3d .dark button.major {
+  background: var(--brass);
+  color: #2b2419;
+  border-color: #f4d18c;
+}
+#blackthorn3d :focus-visible {
+  outline: 3px solid #b57529;
+  outline-offset: 2px;
+}
+#blackthorn3d .chooser {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4%;
+}
+#blackthorn3d .chooser label {
+  flex: 1;
+  min-width: 0;
+}
+#blackthorn3d .chooser select {
+  padding: 0 4px 1px 0;
+  background: transparent;
+  max-width: 100%;
+  font:
+    normal 21px Georgia,
+    serif;
+  min-height: 32px;
+  border: none;
+  border-bottom: 1px dotted #ad905c;
+  border-radius: 0;
+}
+#blackthorn3d .chooser button {
+  min-width: 39px;
+  padding: 5px;
+  color: #694726;
+  font-size: 20px;
+}
+#blackthorn3d .chooser option {
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 16px;
+}
+#blackthorn3d #fieldbox {
+  position: relative;
+  isolation: isolate;
+  background: #24231c;
+}
+#blackthorn3d #fieldbox:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 51% 46%, transparent 57%, #24160432 94%, #160e077d 127%);
+  box-shadow:
+    inset 0 1px 0 #f6d9a33c,
+    inset 0 -1px 0 #15100b7d;
+}
+#blackthorn3d canvas {
+  display: block;
+  width: 100%;
+}
+#blackthorn3d #h-field {
+  aspect-ratio: 16/9;
+  height: auto;
+}
+#blackthorn3d #busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text);
+  font:
+    normal 18px Georgia,
+    serif;
+}
+#blackthorn3d .duo {
+  padding: 11px 4%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  background: linear-gradient(106deg, #133e2b, #24241e 44%, #24241e 55%, #571f1a);
+}
+#blackthorn3d .duo > div:last-child {
+  text-align: right;
+}
+#blackthorn3d .duo .name {
+  font:
+    normal 21px/1.3 Georgia,
+    serif;
+}
+#blackthorn3d .duo .name:before {
+  content: '';
+  display: inline-block;
+  background: #83d49a;
+  margin: 0 7px 1px 0;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+}
+#blackthorn3d .duo > div:last-child .name:before {
+  background: #f57f68;
+}
+#blackthorn3d .duo .place {
+  text-align: center;
+}
+#blackthorn3d .duo .cap {
+  color: var(--brass);
+}
+#blackthorn3d .duo .note {
+  color: #ebddc5;
+  font-size: 12px;
+}
+#blackthorn3d .ordertext .cap {
+  margin: 0 0 5px;
+  color: var(--leaf);
+}
+#blackthorn3d .custom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 6%;
+  row-gap: 14px;
+}
+#blackthorn3d .custom label {
+  min-width: 0;
+}
+#blackthorn3d .custom output {
+  font-weight: 660;
+  color: var(--leaf);
+  font-size: 16px;
+}
+#blackthorn3d input[type='range'] {
+  display: block;
+  accent-color: var(--leaf);
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  margin: 1px 0;
+  height: 27px;
+}
+#blackthorn3d .dark input {
+  accent-color: var(--brass);
+}
+#blackthorn3d .intent {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-block: 7px 14px;
+}
+#blackthorn3d .intent button {
+  padding: 8px 5px;
+  font-size: 13px;
+}
+#blackthorn3d .intent button[aria-pressed='true'] {
+  box-shadow: inset 0 -3px #d6ad63;
+}
+#blackthorn3d .measure {
+  height: clamp(120px, 19cqw, 177px);
+  background: #251d15;
+}
+#blackthorn3d #iron {
+  height: clamp(170px, 28cqw, 240px);
+}
+#blackthorn3d .station {
+  text-align: center;
+  padding: 20px 3% 12px;
+}
+#blackthorn3d .station h2 {
+  margin: 4px 0 6px;
+}
+#blackthorn3d .tools {
+  justify-content: center;
+  padding: 8px 4% 20px;
+}
+#blackthorn3d .tools .major {
+  min-width: 130px;
+}
+#blackthorn3d .manual {
+  max-width: 440px;
+}
+#blackthorn3d .transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4%;
+  border-top: 1px solid #96805d;
+}
+#blackthorn3d .transport input {
+  flex: 1;
+}
+#blackthorn3d .transport button {
+  min-height: 36px;
+  font-size: 13px;
+  padding: 7px 10px;
+}
+#blackthorn3d .transport .major {
+  min-width: 86px;
+}
+#blackthorn3d #cue {
+  font:
+    normal 18px/1.28 Georgia,
+    serif;
+  margin-top: 5px;
+}
+#blackthorn3d .fame {
+  background: linear-gradient(110deg, #193b2a, #133727, #1a3123);
+  color: #f1cf90;
+  padding: 13px 4%;
+}
+#blackthorn3d .fame .award {
+  font:
+    normal 25px/1.18 Georgia,
+    serif;
+}
+#blackthorn3d .fame .note {
+  color: #ffefce;
+}
+#blackthorn3d .stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  border-block: 1px solid var(--rule);
+  padding: 14px 4%;
+  background: var(--oat);
+}
+#blackthorn3d .stats > div + div {
+  border-left: 1px solid var(--rule);
+  padding-left: 12px;
+}
+#blackthorn3d .stats .statname {
+  color: var(--dim);
+  font-size: 12px;
+}
+#blackthorn3d .stats strong {
+  display: block;
+  margin-top: 4px;
+  font:
+    normal 19px/1.2 Georgia,
+    serif;
+}
+#blackthorn3d .yes {
+  color: var(--leaf);
+}
+#blackthorn3d .no {
+  color: #9a401f;
+}
+#blackthorn3d details {
+  padding: 12px 4%;
+  border-top: 1px solid var(--rule);
+}
+#blackthorn3d summary {
+  color: var(--leaf);
+  font-weight: 550;
+}
+#blackthorn3d table {
+  width: 100%;
+  border-collapse: collapse;
+}
+#blackthorn3d :is(td, th) {
+  padding: 5px 4px;
+  text-align: right;
+}
+#blackthorn3d th {
+  font-weight: 500;
+  color: var(--dim);
+  font-size: 12px;
+}
+#blackthorn3d :is(td, th):first-child {
+  text-align: left;
+}
+#blackthorn3d td {
+  border-top: 1px solid #8d71412c;
+}
+#blackthorn3d .score {
+  color: var(--leaf);
+  font-weight: 630;
+}
+@media (pointer: coarse) {
+  #blackthorn3d :is(.intent, .transport, .shop, .bar, .chooser) button,
+  #blackthorn3d .chooser select {
+    min-height: 44px;
+  }
+  #blackthorn3d input[type='range'] {
+    height: 39px;
+  }
+}
+@container (max-width:610px) {
+  #blackthorn3d blockquote {
+    font-size: 17px;
+  }
+  #blackthorn3d .pad {
+    padding-block: 13px;
+  }
+  #blackthorn3d .brand {
+    font-size: 20px;
+    gap: 5px;
+  }
+  #blackthorn3d .brand svg {
+    width: 24px;
+  }
+  #blackthorn3d .cap {
+    font-size: 10px;
+    letter-spacing: 0.08em;
+  }
+  #blackthorn3d .duo .name {
+    font-size: 17px;
+  }
+  #blackthorn3d .duo .note {
+    font-size: 11px;
+  }
+  #blackthorn3d .custom .line {
+    display: grid;
+    gap: 0;
+  }
+  #blackthorn3d .custom output {
+    font-size: 15px;
+  }
+  #blackthorn3d .custom {
+    row-gap: 7px;
+  }
+  #blackthorn3d .cluster {
+    gap: 6px;
+  }
+  #blackthorn3d .bar button {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+  #blackthorn3d .stats strong {
+    font-size: 16px;
+  }
+  #blackthorn3d .stats > div + div {
+    padding-left: 6px;
+  }
+  #blackthorn3d .stats {
+    gap: 6px;
+  }
+  #blackthorn3d .chooser select {
+    font-size: 18px;
+  }
+  #blackthorn3d .intent {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  #blackthorn3d .fame .award {
+    font-size: 21px;
+  }
+  #blackthorn3d .transport {
+    gap: 6px;
+  }
+  #blackthorn3d .transport .major {
+    min-width: 66px;
+  }
+  #blackthorn3d .transport button {
+    padding-inline: 7px;
+  }
+  #blackthorn3d .bar .note {
+    font-size: 12px;
+  }
+}
+@container (max-width:490px) {
+  #blackthorn3d .duo {
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+    padding-block: 8px;
+  }
+  #blackthorn3d .duo .place {
+    grid-row: 1;
+    grid-column: 1/-1;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+  }
+  #blackthorn3d .duo .place .note {
+    font-size: 11px;
+  }
+  #blackthorn3d .chooser .cap {
+    display: none;
+  }
+  #blackthorn3d .chooser button {
+    min-width: 32px;
+  }
+  #blackthorn3d .bar .cluster {
+    width: 100%;
+  }
+  #blackthorn3d .bar .cluster button {
+    flex: 1;
+  }
+  #blackthorn3d .ledger {
+    font-size: 12px;
+    gap: 4px;
+  }
+  #blackthorn3d .stats .statname {
+    font-size: 11px;
+  }
+  #blackthorn3d .stats strong {
+    font-size: 15px;
+  }
+  #blackthorn3d .shop {
+    font-size: 13px;
+  }
+  #blackthorn3d .chooser {
+    gap: 4px;
+  }
+  #blackthorn3d .chooser select {
+    font-size: 16px;
+  }
+  #blackthorn3d table {
+    font-size: 12px;
+  }
+  #blackthorn3d .transport button {
+    font-size: 12px;
+  }
+}
+@container (max-width:490px) {
+  #blackthorn3d .pad .cluster:has([data-a='watch']) {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 6px;
+  }
+  #blackthorn3d .pad .cluster:has([data-a='watch']) button {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+}
+
+body {
+  margin: 0;
+  background: #171714;
+  color-scheme: light;
+  padding: clamp(0px, 2.4vw, 26px);
+}
+#blackthorn3d {
+  max-width: 980px;
+  margin: auto;
+}
+#blackthorn3d :is(button, summary, select):enabled,
+#blackthorn3d summary {
+  cursor: pointer;
+}
+@media (max-width: 540px) {
+  body {
+    padding: 0;
+  }
+}

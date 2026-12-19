@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Commission fights · By The Sword</title>
+    <link rel="stylesheet" href="demo.css" />
+  </head>
+  <body>
+    <div id="blackthorn3d">
+      <section class="shop" aria-label="By the Sword">
+        <header class="line">
+          <div class="brand">
+            <svg width="31" height="28" viewBox="0 0 64 54" aria-hidden="true">
+              <path
+                d="M2 14H20V11H61L57 22H49C37 26 38 37 51 39V44H15V39C31 35 30 22 14 22Z M30 0L33 8 30 7 27 8ZM17 4L24 9 21 10ZM40 4L33 9 36 10Z"
+                fill="currentColor"
+              /></svg
+            >By the Sword
+          </div>
+          <div class="ledger">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18">
+              <path fill="currentColor" d="M12 1L15 8 23 9 17 14 19 22 12 18 5 22 7 14 1 9 9 8Z" /></svg
+            ><span>Reputation</span> <b id="standing">0</b>
+          </div>
+        </header>
+        <div id="h-top"></div>
+        <div id="arena">
+          <div id="fieldbox">
+            <canvas
+              id="h-field"
+              role="img"
+              aria-label="Green customer and red opponent"
+              width="896"
+              height="504"
+            ></canvas>
+            <div id="busy" role="status">Preparing the encounter…</div>
+          </div>
+          <div id="controls"></div>
+        </div>
+        <div id="h-bottom"></div>
+      </section>
+    </div>
+    <script type="module" src="./demo.js"></script>
+  </body>
+</html>

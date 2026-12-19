@@ -1,3 +1,4 @@
+import {storage} from './storage'
 import {graphicsKey, quality} from './optics'
 
 const bindings = [
@@ -6,6 +7,7 @@ const bindings = [
   ['Categories', 'LB / RB', 'Q / E'],
   ['Pages, parts & stock', 'LT / RT', 'Z / C'],
   ['Move selection', 'Left stick or D-pad', 'Arrows or WASD'],
+  ['Keep selected Forge preset', 'B', 'Use plan'],
   ['Select / go back', 'A / B', 'Enter / Esc'],
   ['Scroll lists', 'Right stick', 'Mouse wheel'],
   ['Type / erase', 'A / X', 'Letters / Backspace'],
@@ -14,7 +16,7 @@ const bindings = [
   ['Walk / look', 'Left / right stick', 'WASD / mouse'],
   ['Fine aim / level view', 'Hold LT / click right stick', ''],
   ['Cursor / release mouse', '', 'Alt / Esc'],
-  ['Workshop, Collection, Menu', 'LB / RB then A', 'Click a heading'],
+  ['Workshop, Commissions, Collection, Menu', 'LB / RB then A', 'Click a heading'],
   ['Walk to a station', 'Y → Walk to', 'Click a label'],
   ['Use station / stop', 'A or RT / B', 'E / Esc'],
   ['Journal / inventory', 'Y / X', 'J / Inventory'],
@@ -130,7 +132,7 @@ export function setupStart(dialog: HTMLDialogElement, speed: number, changeSpeed
   const select = get('graphics') as HTMLSelectElement
   select.value = quality()
   select.onchange = () => {
-    try {localStorage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent='Applies on reload.'}
+    try {storage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent='Applies on reload.'}
     catch {get('graphicsStatus').textContent='Storage unavailable.'}
   }
 }

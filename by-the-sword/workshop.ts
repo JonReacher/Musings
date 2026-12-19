@@ -1,4 +1,6 @@
-import {acceptCommission,offers as briefs,courtProof,evaluatePatron} from './career'
+import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron} from './career'
+import {commissionBoard, title, client} from './commission-board'
+import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
 import {mapEntry} from './regional-map'
 import {contacts,testLabel} from './assessment'
@@ -33,7 +35,7 @@ function go(i){
  if(equipped(i))fp.go(i)
  else open(-1,stations[i].name+' is unavailable in this workshop.')
 }
-function closeDesk(){station=-1;expanded=false;shop.classList.remove('reading');fp.pause()}
+function closeDesk(){station=tab=-1;expanded=false;shop.classList.remove('reading');fp.pause()}
 $('log').onclick=()=>expanded?closeDesk():open()
 const visibility=new MutationObserver(()=>{if(shop.hidden)fp.set(false)})
 visibility.observe(shop,{attributes:true,attributeFilter:['hidden']})
@@ -44,7 +46,7 @@ function action(text,fn,ok=true,id='',cls='action'){
 const link=(text,fn,id='')=>action(text,fn,true,id,'link')
 
 function open(i=-1,message=''){
- fp.pause();expanded=true;shop.classList.add('reading')
+ $('orderCue')?.remove();fp.pause();expanded=true;shop.classList.add('reading')
  if(stations.some(place=>place.panel===i))station=i
  tab=i;notice=message;render();desk.scrollTop=0}
 // Match the prompt shown before the action, even when its result changes the next route.
@@ -94,8 +96,8 @@ function guidance(){
  action('Scrap unfinished work · materials spent',()=>confirmAction('Discard unfinished work? All committed materials will be lost.',()=>{studio.scrap();commit('Work scrapped')}),true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
  if(tab>=0&&tab!==i)return ''
- const button=action((i>=5?'Open ':'Walk to ')+panelNames[i]+' →',route,i>=5||equipped(i),'next')
- const hint='<p>'+text+'</p>'+(pending?resume:tab===i?'':button)
+ const button=i===3?'':action((i>=5?'Open ':'Walk to ')+panelNames[i]+' →',route,i>=5||equipped(i),'next')
+ const hint='<p>'+text+(i===3&&tab<0&&!pending?' Walk to the Forge to begin.':'')+'</p>'+(pending?resume:tab===i?'':button)
  if(tab>=0)return hint
  const stepCard='<small>Next step</small>'+hint
  return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
@@ -105,15 +107,14 @@ function patrons(){
  const progress=state.count>=4&&!state.royal?'<p>Court · '+proof.excellent+'/3 distinct Masterwork briefs · '+state.skill+'/15 guild points · '+(proof.referral?'Regional referral earned':'Earn a recommendation with 4 personal trust and 6 standing in that region.')+'</p>':''
  const last=state.archive[0]
  return (last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':'')+progress+briefs(state).map(j=>{
- const active=state.active
+ const active=!!j.due
  const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
  const due=active?'Due day '+j.due:j.days+' days including today'
  const pay=j.fee+' silver including '+j.deposit+' deposit, plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
  const button=active?(j.replacement?'<p>Replacement supplies issued.</p>':'')+(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
- (j.index>=2&&!s.pending.length?action('Release brief',()=>{
-   for(const a of s.items)if(a.commission?.orderId===j.orderId)delete a.commission
-   delete state.active;commit('Brief released. Your stock is unchanged.')
- },true,'releaseBrief','link'):''):action('Accept · '+j.client,()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)},!s.pending.length,'brief'+j.index)
+ (j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
+   if(releaseBrief(state,j))commit('Brief released. Your stock is unchanged.')
+ },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)},true,'brief'+j.index)
  return '<small class="briefTitle">'+j.client+' · '+j.title+'</small><p class="request">“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
  }).join('<hr>')
 }
@@ -206,8 +207,45 @@ function trade(){
  state.silver-=price;advanceWork(state,15);s.stock[i]+=4;commit('Bought 4 '+mat[i]+' · −'+price+' silver')},state.silver>=price,'buy'+i)
  }).join('')+
  (!s.helper?action('Hire a charcoal burner · 30 silver<div class="by">'+quote(30)+'</div>',()=>{state.silver-=30;s.helper=true;commit('Mira hired · Open Production to assign work')},state.silver>=30,'hire'):'<p>Mira · '+s.energy+' stamina</p>')}
+function commissions(){
+ if(busy||studio.running()||document.querySelector('dialog[open]'))return
+ const atForge=station===3||fp.nearby(3)
+ fp.pause()
+ commissionBoard(state,{
+   atForge,
+   changed(){
+     save()
+     if(!main.hidden)home()
+     else {render();studio.refresh()}
+   },
+   inspect,
+   test:equipped(9)?id=>{studio.close();home();fp.go(9,id)}:null,
+   start(job,resume){
+     if(atForge){
+       station=tab=3
+       render()
+       if(resume)studio.resume()
+       else studio.open(false,job?.id<2?job.id:-1)
+       return
+     }
+     studio.close()
+     home()
+     closeDesk()
+     const cue=document.createElement('div')
+     cue.id='orderCue'
+     cue.setAttribute('role','status')
+     cue.textContent=(job?title(job):'Workshop stock')+' · Walk to the Forge to '+(resume?'resume':'begin')
+     $('orderCue')?.remove()
+     shop.append(cue)
+     setTimeout(()=>cue.remove(),6500)
+   }
+ })
+}
+$('commissions').onclick=commissions
 function forgePanel(){
- const gallery=action('Open forge →',()=>studio.open(false),true,'forgeStudio','primary')
+ const selected=forgeJob(state)
+ const gallery=action('Open forge →',()=>studio.open(false,selected?.id<2?selected.id:-1),true,'forgeStudio','primary')+
+ action('Commissions'+(selected?' · '+title(selected)+' · '+client(selected):' · Select work'),commissions,true,'forgeOrders')
  const tools=action('Tools · Nails & horseshoes',()=>studio.open(false,0),true,'openTools')+(action('Production & staff',()=>open(7)))
  if(!ready(s))return gallery+tools+'<p>Make nails and reach Smithing 5 to sign your mark. First dagger at 10.</p>'
  return (!state.signature?action('Choose your mark',edit,true,'stamp','primary'):'')+gallery+tools}
@@ -264,11 +302,11 @@ desk.addEventListener('click',e=>{
  item.scrollIntoView({block:'nearest'})
 })
 function home(reset=false,message=''){
- const wasHidden=shop.hidden
+ const wasHidden=shop.hidden,previousTab=tab
  shop.hidden=false;main.hidden=true;notice=''
  closeDesk();fp.set(true)
  if(reset)return open(-1,message)
- if(wasHidden&&tab>=0)open(tab)
+ if(wasHidden&&previousTab>=0)open(previousTab)
  else render()
 }
 function dispose(){

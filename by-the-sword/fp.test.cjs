@@ -43,7 +43,8 @@ const assert=require('node:assert/strict')
  await p.waitForFunction(i=>document.querySelector('#shop.reading')?.dataset.station===String(i),i,{timeout:120000})}
  const overview=async pattern=>{
    assert.equal(await p.getAttribute('#shop','data-station'),'-1')
-   assert(await p.locator('#shop.reading #next').isVisible())
+   if(pattern.source==='Smelt')assert(await p.locator('#shop.reading #next').isVisible())
+   else assert.equal(await p.locator('#advice #next').count(),0)
    assert.match(await p.innerText('#advice'),pattern)
  }
  await station(0)

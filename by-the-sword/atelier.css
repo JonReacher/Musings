@@ -1,5 +1,4 @@
 body.designing header{height:62px}
-body.designing #library{display:none}
 #atelier{height:calc(100dvh - 62px);background:#110e0b;display:grid;grid-template-columns:1fr clamp(395px,35vw,565px);grid-template-rows:54px 76px minmax(0,1fr) 105px;grid-template-areas:"head head" "family side" "body side" "supplies side";color:#eddfc2}
 #aTop,#aTop>div,#families,#stores,.eyebrow,.tierbar,.sale{display:flex;align-items:center}
 #aTop{grid-area:head;justify-content:space-between;padding:0 2%;border-bottom:1px solid var(--line);background:#1e1913}

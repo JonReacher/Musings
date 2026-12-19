@@ -53,6 +53,40 @@ In the yard, bumpers move the highlight across Workshop, Collection and Menu. Wa
 
 A focused style is a browsing position. Only the chosen parts belong on the Forge drawing. This keeps an untouched plan empty when focus first lands on a blade or the pointer crosses a thumbnail.
 
+## 2026-12-19 · Keep commission rewards independent of playback
+
+[Delivery](../career.ts) grants standing and records the customer’s recommendation. Use those same results for the spoken promise. A fighter can lose with an excellent sword. A player who skips or replays the scene must receive the same outcome and payment.
+
+[Commission fights](../commission-fights.ts) read the inspection geometry and existing archive details. Keep the experimental four measurements and alternate commissions in the [demo](../encounters/README.md) until the Forge can persist them through all work stages. This avoids treating the current abstract ratings as measured quantities or changing older saves. Check both routes in [Chromium](../encounters.browser.test.cjs).
+
+## 2026-12-19 · Save the brief, the plan and the finished dimensions separately
+
+This supersedes the estimate for new work in [the original playback decision](#2026-12-19--keep-commission-rewards-independent-of-playback). The rule that delivery owns all rewards stands. Keep the customer's parts and tactical request with the accepted brief. [Reserve](../workpiece.ts) an independent plan alongside the metal and challenges. Carry it and the finished values through Stock, delivery and Collection. Earlier work has no recorded plan, so its viewer keeps the rating conversion and its delivery keeps the original terms. These additions are optional within save version 14.
+
+The existing stages tell the smith where the steel went. The anvil redistributes a fixed mass. The wheel changes mass, balance and inertia together, using only the final pass on each section. Temper determines how the edge holds up. Keep the original timing, retry cost and grading rules. Use the same dimensions for the blade in inspection and the fight. [Calibration](FORGE_TUNING.md) records the game approximations, limits and reproducible inputs.
+
+## 2026-12-19 · Judge a commission independently of its owner’s victory
+
+For a new measured fight order, keep the fee, trust and standing rules. Require the requested parts and the ability to carry out the requested move for a strong delivery to earn an introduction. Show a mismatch before the player spends the sword. A precise guard breaker still earns its price when Mara needed a fast return. A quick sword can earn her recommendation even when Beran wins.
+
+Use a single capped adjustment to the fighters’ skill difference for the requested move. Extra points for choosing a preset or repeating stage penalties would obscure the difference between fit and execution. Preserve the tempo, models, venues and sound. The replay reads the recorded promise and award. A surviving scout reports a patrol death. See the [example fights](../forge-specs.test.ts) and [browser checks](../specs.browser.test.cjs).
+
+## 2026-12-19 · Show the fighter’s response on delivery in Mara’s demo
+
+A player testing `/last-crossing.html` wants to see the sword in use immediately. Open the [final](../commission-fights.ts) once the delivery is saved, through either delivery button. Give the fighter a line based on the [bout](../sword-bout.ts) and quote Mara’s archived verdict separately. She hired the smith and makes any recommendation. Her brother fought Beran. Keep Collection and regular career playback optional so revisiting a sword leaves the player in control.
+
+Generate both [practice pages](../commission-demos.cjs) with the same game bundle. Use separate [session storage](../storage.ts) keys so refreshing preserves work in progress and a practice run cannot overwrite the regular career or named saves.
+
+## 2026-12-19 · Keep the commission attached to the work
+
+The [Commissions screen](../commission-board.ts) lists accepted work and unlocked offers separately. Keep the story gates for Osric, Mara and Iven. A player may take several different briefs once the career offers a choice. The customer and weapon family alone cannot identify a job, especially when Iven requests two swords. Assign a permanent letter ID on acceptance and check that ID before delivery or release. Give a village order first claim on its own eligible items. Selling one pays its stock price and keeps the request open.
+
+Preserve complete [reserved groups](../commission-work.ts) while switching jobs. Restore the original stage, results, serial and spending. Checking every saved group prevents a switch from issuing free replacement metal. Store an unreserved draft on its own brief so the player can return to an unfinished design. In the yard, selecting work leaves the player in place. At the Forge, open the selected design or resume the stage. Keep ordinary station navigation separate from the customer’s instructions.
+
+## 2026-12-19 · Derive planned inertia and keep a controller preset on Back
+
+Length, mass and balance now determine a game estimate of rotational inertia. The [calibration](FORGE_TUNING.md) uses a family-specific mass distribution and distance to the hand. The wheel still removes metal at a specific radius. Keep that information and earlier saved measurements in the finished weapon. On the design sheet, pressing B after choosing a preset applies it. Explicit Cancel and Escape still restore the previous plan.
+
 ## 2026-12-19 · Match patrons to their place in early England
 
 In this setting, only men serve as captains. [Lady Mara](GAME_DESIGN.md#2-a-commission-worth-remembering) pays for her brother’s retirement gift. He commands the river guard. Their family connection explains her introduction to Iven and keeps the buyer’s wishes distinct from the wearer’s duties. Apply the [role rule](GAME_DESIGN.md#roles-in-early-england) to authored and generated characters in the [campaign](CAMPAIGN_ROADMAP.md#first-playable-check).
@@ -66,3 +100,7 @@ Use the [desktop layout](GAME_DESIGN.md#desktop-only) to keep the workpiece, ter
 Use the left stick or D-pad for menu focus. The right stick rotates a visible weapon immediately, so the smith can study the finish while browsing choices. B leaves the viewer in one press. Outside weapon views, the right stick scrolls long menus. Keep walking, map and timed controls in their own contexts.
 
 In Stock, LT/RT still switch items. Hold X to zoom with the triggers or pan a close-up with the left stick. In the full viewer the triggers zoom directly. Wait for the left stick to center after panning so a release cannot move focus onto another item. See the [menu checks](../menus.browser.test.cjs) and [commission check](../gamepad.browser.test.cjs).
+
+## 2026-12-19 · Keep B specific to the open dialog
+
+Handle B for the [commission board](../commission-board.ts) and [Design specs](../specs-ui.ts) only when their own dialog is active. This lets the smith step back to the orders list or keep a selected preset in one press. The weapon viewer retains its immediate exit and both sticks remain available for simultaneous rotation and navigation.

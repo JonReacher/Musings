@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {hasMeasurements} from './forge-specs'
 export const emblems=[
 [[10,22],[38,32],[50,49],[62,32],[90,22],[64,55],[50,81],[36,55],[10,22]],
 [[50,9],[60,40],[88,50],[60,60],[50,91],[40,60],[12,50],[40,40],[50,9]],
@@ -191,7 +192,9 @@ const trim=[0xbab9b6,0xb9ac99,0x859497,0xb39564,0xd7c294,0x988b77,0xbb7445,0x505
 const faces=[0xc1c7ce,0x829595,0xa1b2bc,0xd6bf97,0xe6d5aa,0x989fa7,0xb8a388,0x565877,0xce9478,0xdadced]
 const guardBase=originals[guardStart].geometry.attributes.position.array.slice()
 
-export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=0){
+// Model coordinates at the guard and metres per unit of the reference blade.
+export const guardX = -2.39, metresPerUnit = .82 / (5 - guardX)
+export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=0,values?: number[]){
 age.value=wearAmount
 const [b,g,h,a=1]=parts,short=type===3,classic=!type||short
 while(sword.children.length>originals.length){
@@ -207,9 +210,13 @@ cloth.uniforms.tint.value.set(hues[h-1])
 if(classic){
  const cut=short?-1.36:0
  profile(b,short)
+ // Keep the root at the guard while drawing. At fixed mass a longer
+ // blade has a slimmer section. Keep the existing profile and fittings.
+ const draw=!short&&values?values[0]/82:1
+ const section=!short&&values?T.MathUtils.clamp(Math.sqrt(values[1]/1.2/draw),.84,1.16):1
  for(const o of bladeSurfaces){
-   o.scale.set(short?.81:1,short?1.36:1,1)
-   o.position.x=short?.93:0
+   o.scale.set(short?.81:draw,short?1.36:section,section)
+   o.position.x=short?.93:guardX*(1-draw)
  }
  const sweep=[1,.35,-.6,1.2,.75,0,-1,.55,1.43,-.4][g-1]
  const guard=originals[guardStart],pos=guard.geometry.attributes.position
@@ -347,10 +354,11 @@ function buildRelic(type,b,g,h){
 }
 const cache=new Map<string,string>()
 export function portrait(renderer,scene,item,slot=-1){
- const key=JSON.stringify([item.type,item.parts,item.wear,item.m,item.initials,item.f,slot])
- if(cache.has(key))return cache.get(key)
  const plan=slot===-2
- style(item.f||0,item.m??16,item.initials,item.wear||0,plan?item.parts.map(v=>v||1):item.parts,item.type)
+ const values=plan?item.plan?.values:hasMeasurements(item)?item.finished.values:undefined
+ const key=JSON.stringify([item.type,item.parts,item.wear,item.m,item.initials,item.f,slot,values])
+ if(cache.has(key))return cache.get(key)
+ style(item.f||0,item.m??16,item.initials,item.wear||0,plan?item.parts.map(v=>v||1):item.parts,item.type,values)
  sword.position.set(0,0,0);sword.scale.setScalar(1)
  sword.rotation.set(plan?0:.18,0,slot<0?-.48:slot===1&&[0,3].includes(item.type)?1.28:-.28,'ZYX')
  sword.updateMatrixWorld(true)

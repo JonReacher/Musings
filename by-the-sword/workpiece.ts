@@ -1,3 +1,4 @@
+import { fitPlan, measure, measuredFamily, preset, type Plan, type Request } from './forge-specs'
 import { canForge, design, finishedItem, level, spend, type Shop } from './smithy'
 import { lots, nominal } from './craft'
 import { advanceWork } from './shift'
@@ -7,6 +8,7 @@ import type { Signature } from './career'
 export const stages = ['hammer', 'quench', 'grind'] as const
 export type Stage = (typeof stages)[number]
 export type StageResult = {
+  stockLeft?: number[]
   score: number
   reasons: string[]
   disposition: 'continue' | 'scrap'
@@ -20,6 +22,7 @@ export type Workpiece = {
   parts: number[]
   material: number
   stamp: Signature
+  plan?: Plan
   commission?: OrderRef
   stage: Stage
   results: Partial<Record<Stage, StageResult>>
@@ -48,7 +51,8 @@ export function beginWork(
   stamp: Signature,
   count: number,
   save: () => void,
-  order?: OrderRef,
+  order?: OrderRef & { request?: Request },
+  draft?: Plan,
 ) {
   if (!canForge(s, type, parts, stamp, count)) return false
   const { d, tier, mat } = design(type, parts)
@@ -65,6 +69,9 @@ export function beginWork(
     type,
     parts: [...parts],
     material: mat,
+    ...(measuredFamily(type) && {
+      plan: fitPlan(type, parts, draft ?? preset(type, order?.request?.intent ?? (type === 4 ? 2 : 0))),
+    }),
     stamp: { ...stamp },
     commission,
     stage: 'hammer',
@@ -103,6 +110,10 @@ function finish(p: Workpiece) {
     ...finishedItem(p.type, p.parts, p.stamp, grade, factor),
     id: p.id,
     material: p.material,
+    ...(p.plan && {
+      plan: p.plan,
+      finished: measure(p.type, p.parts, p.material, p.plan, p.results as Record<Stage, StageResult>),
+    }),
     commission: p.commission,
     results: p.results,
   }

@@ -1,7 +1,8 @@
+import {storage} from './storage'
 import {spread} from './journal'
 import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
-import { offers, eligible, nextVisitor } from './shift'
+import { offers, acceptOrder, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
 import { level, materials } from './smithy'
 import {
@@ -257,11 +258,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
               : button(
                   'Accept order',
                   () => {
-                    if (!eligible(s, i) || !x.orders.includes(o) || o.due)
-                      return
-                    o.due = s.day + days
-                    o.pay = pay
-                    commit(name + ' expects delivery')
+                    if (acceptOrder(s, o)) commit(name + ' expects delivery')
                   },
                   true,
                   'accept' + i,
@@ -282,21 +279,20 @@ export function ledger(state, action, commit, open, run, visitForge) {
         .join('') +
       (visitor
         ? ''
-        : action('Walk to Forge → Tools', visitForge) +
-          action('Production & staff →', () => open(7)))
+        : action('Production & staff →', () => open(7)))
     )
   }
   function bed() {
     const key = 'makers-slots-09'
     let slots = []
     try {
-      slots = JSON.parse(localStorage.getItem(key) || '[]')
+      slots = JSON.parse(storage.getItem(key) || '[]')
     } catch {
       return '<p>Save library unavailable</p>'
     }
     function write(msg) {
       try {
-        localStorage.setItem(key, JSON.stringify(slots))
+        storage.setItem(key, JSON.stringify(slots))
         commit(msg)
       } catch {
         commit('Storage full · save failed')
@@ -304,7 +300,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
     }
     function load(data) {
       try {
-        localStorage.setItem('makers-career-v2', JSON.stringify(data))
+        storage.setItem('makers-career-v2', JSON.stringify(data))
         state.loading = true
         location.reload()
       } catch {

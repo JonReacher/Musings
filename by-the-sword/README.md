@@ -14,7 +14,25 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Playable today · v0.14.** The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all nine simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all eleven simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+
+### Managing commissions
+
+Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Choose a patron or village order to see its requirements and available actions. The first four patron requests unlock in sequence. Once multiple briefs are available, you can accept several and switch between them. Selecting work in the yard leaves you there. Walk to the Forge and press E or A to use it.
+
+The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Resume at the start of the unfinished stage. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Opening replacement supplies remain limited to one lost unfinished piece.
+
+Run `node commission-board.browser.test.cjs` on the development build for two of Iven’s orders, switch and resume, trial selection, sale, scrap and delivery.
+
+### Commission fights in the development build
+
+For Captain Mara’s demo, open `/last-crossing.html` on the development server. Accept **Last Crossing**, forge the sword and press **Deliver**. The final starts immediately. Mara’s brother fights with your sword and tells you how it handled, then Mara gives her verdict. **Report** skips to the feedback. Close the scene to see your receipt. Both this demo and Iven’s `/first-light.html` save separately in the current tab. Run `node mara-demo.browser.test.cjs` to check both delivery buttons and automatic feedback.
+
+In a regular career, accept Captain Mara’s **Last Crossing** after Osric’s knife, or Quartermaster Iven’s **First Light**. In the Forge, ◆ marks a requested part. Open **Design specs** to choose a preset or adjust length, mass and balance. Inertia updates automatically. On a controller choose a preset with A, then press B to keep it. Cancel or Escape discards the draft. The three stages determine the finished sword. Compare it with the saved plan at inspection. For an introduction, match the parts and handling and meet the usual on-time stage targets. A defeat still allows a referral. See the [playtest and calibration](docs/FORGE_TUNING.md).
+
+Deliver Captain Mara’s Last Crossing or Quartermaster Iven’s First Light. Use **Watch final** or **Watch fight** on the receipt, or open the sword in Collection. The original delivery awards standing and a qualifying recommendation once. Watch again or skip directly to the customer’s report without changing the reward.
+
+The [encounter demo](encounters/README.md) also has eight experimental commissions, a mace, editable measurements and a practice forge. Serve the built `/encounters/` path to try them. These experiments use separate tab storage. Run `node specs.browser.test.cjs` and `node encounters.browser.test.cjs` against the local build to check new and old pieces.
 
 ### The Twelve Kingdoms
 
@@ -42,7 +60,7 @@ See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inpu
 
 ### Xbox controls in the development build
 
-Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. In the yard, LB/RB highlight Workshop, Collection and Menu. Press A to choose, or B to resume walking. Inside a menu, LB/RB switch its own categories. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the left stick or D-pad. A selects and B backs out. Use the right stick to scroll long menus. Press the controller Menu button, press P or click Menu to open Settings. Choose Fullscreen there. A browser may require a click or Enter. One RB opens Controls with the Xbox and keyboard bindings for each activity. In the yard use the sticks to walk and look, A or RT at a nearby station, X for Inventory, Y for the journal and View for the map. For a name, A types, X erases, Y accepts and B cancels.
+Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. In the yard, LB/RB highlight Workshop, Commissions, Collection and Menu. Press A to choose, or B to resume walking. Inside a menu, LB/RB switch its own categories. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the left stick or D-pad. A selects and B backs out. Use the right stick to scroll long menus. Press the controller Menu button, press P or click Menu to open Settings. Choose Fullscreen there. A browser may require a click or Enter. One RB opens Controls with the Xbox and keyboard bindings for each activity. In the yard use the sticks to walk and look, A or RT at a nearby station, X for Inventory, Y for the journal and View for the map. For a name, A types, X erases, Y accepts and B cancels.
 
 The same menus support Q/E for categories, Z/C for the second row, arrows or WASD to move, Enter to choose and Escape to return. Click or tap a heading to jump to its page. Mouse or touch input clears the key hints.
 

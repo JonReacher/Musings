@@ -1,3 +1,4 @@
+import { drawLength } from './forge-specs'
 import { padHandlers } from './gamepad'
 import { confirmAction } from './pad-dialog'
 import { cue, hammer, inspect, pattern, recoveryMs, zones, type Trace } from './hammer'
@@ -23,7 +24,8 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     <p role="status"></p>
     <button class="primary" autofocus>Strike</button>
     <button class="redo" hidden></button>
-    <button class="accept" hidden></button>`
+    <button class="accept" hidden></button>
+    <button class="setAside">Set aside</button>`
   dialog.querySelector('h2')!.textContent = title
   const buttons = [...dialog.querySelectorAll<HTMLButtonElement>('.zones button')]
   const marker = dialog.querySelector('strong')!
@@ -81,6 +83,10 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
       if (reason === 'even') return 'Even and on beat'
       return reason[0].toUpperCase() + reason.slice(1).replace('-', ' ')
     })
+    if (piece.plan && result.disposition !== 'scrap') {
+      const length = drawLength(piece.type, piece.parts, piece.plan, result)
+      feedback.push('Drawn to ' + length + ' cm of ' + piece.plan.values[0] + ' cm planned')
+    }
     note.textContent = [result.score + '/100', verdict, ...feedback].join(' · ')
     accept.textContent = result.disposition === 'scrap' ? 'Scrap · materials lost' : 'Commit & continue to Quench'
     // Prefer the worst-timed surplus strike. If already even, fix rhythm.
@@ -112,16 +118,15 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     start = now
     render()
   }
+  const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
+  aside.onclick = () => confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
+    close()
+    setAside()
+  })
   padHandlers.set(dialog, input => {
     if (!input) return
     const {press, direction} = input
-    if (press === 'b') {
-      confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
-        close()
-        setAside()
-      })
-      return
-    }
+    if (press === 'b') return aside.click()
     if (strike.hidden) {
       if (press === 'x' && !redo.hidden) redo.click()
       if (press === 'a') {

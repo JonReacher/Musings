@@ -1,3 +1,7 @@
+import {commissionDemo, storage} from './storage'
+import {comparison} from './specs-ui'
+import {hasMeasurements} from './forge-specs'
+import {offerReplay} from './commission-fights'
 import {controller, type PadView} from './controller'
 import {edgeReply} from './grind-ui'
 import {startMenu, setupStart} from './start-menu'
@@ -103,17 +107,17 @@ volume();$('sound').onclick=()=>{enabled=!enabled;volume();tone()}
 let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
 function icon(i){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
 import {settleGifts} from './gifts'
-import {saveVersion,commission,deliver,recordCommissionWork,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
+import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 const key='makers-career-v2'
 let state:Career={signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 let stored=true
 try{
- const current=localStorage.getItem(key)
+ const current=storage.getItem(key)
  if(current){
  state=JSON.parse(current)
- if(!state.version&&!localStorage.getItem('makers-before-09'))localStorage.setItem('makers-before-09',current)
+ if(!state.version&&!storage.getItem('makers-before-09'))storage.setItem('makers-before-09',current)
 }
- else state.archive=JSON.parse(localStorage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
+ else state.archive=JSON.parse(storage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
 }catch{stored=false}
 let visibleSince=document.hidden?null:performance.now()
 function measure(){
@@ -130,15 +134,16 @@ function save(){
    if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
  }
  state.version=saveVersion
- try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
+ try{storage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
 }
 const rank=()=>rankAt(state.skill)
 const job=()=>commission(state)
 const label=(d:Signature)=>names[d.m]+(d.initials?' · '+d.initials:'')
-function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts,d.type??current?.type??0);paint()}
+function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts,d.type??current?.type??0,hasMeasurements(d)?d.finished.values:undefined);paint()}
 function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
+$('bench').insertAdjacentHTML('afterend','<button id="commissions" aria-haspopup="dialog">Commissions</button>')
 $('hint').textContent='RS · Rotate'
 $('bench').parentElement.append($('help'))
 $('help').textContent='Menu'
@@ -168,20 +173,22 @@ function work(){
  const j=job()
  const result=evaluatePatron(j,{...current,f:state.finish},shopState.day)
  if(!state.active||!result.accepted){
- panel.innerHTML=status()+'<h1>'+current.name+'</h1><p>'+(!state.active?'Accept a brief in the journal first.':result.verdict)+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
+ panel.innerHTML=status()+'<h1>'+current.name+'</h1>'+comparison(current)+'<p>'+(!state.active?'Accept a brief in the journal first.':result.verdict)+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
  $('keepPiece').onclick=home;connect();show(current);return}
  panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
  <p>“${j.brief}”</p><div class="by">— ${j.client}</div>
+ ${comparison(current)}
+ ${result.mismatch?'<div class="by">'+result.mismatch+' No referral.</div>':''}
  <div class="label">Finish<span>${finishes[state.finish]}</span></div><div class="row">${gradients.map((g,i)=>`<button title="${finishes[i]}" aria-pressed="${i===state.finish}" class="metal choice ${i===state.finish?'selected':''}" style="background:linear-gradient(130deg,${g})"></button>`).join('')}</div>
  <div class="by">${result.checks.map(c=>c.key+' '+c.score).join(' · ')} · ${result.late?'Late · no premium':'+5 silver for '+finishes[j.finish]}</div>
  <button id="edit">${icon(current.m)}<span>${label(current)}</span><span>Keep in stock ›</span></button>
  <button class="primary" id="deliver">Deliver · ${result.paid} silver</button>
- <button id="trial" class="sub">Guild trial · +1 bonus guild point</button>`
+ <button id="guildTrial" class="sub">Guild trial · +1 bonus guild point</button>`
  connect()
  panel.querySelectorAll('.metal').forEach((b,i)=>b.onclick=()=>{state.finish=i;current.f=i;save();tone();work();panel.querySelectorAll('.metal')[i].focus()})
  $('edit').onclick=home
  $('deliver').onclick=()=>complete(false)
- $('trial').onclick=start
+ $('guildTrial').onclick=start
  show({...current,f:state.finish})
 }
 function edit(){
@@ -214,24 +221,26 @@ $('library').onclick=()=>{
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
- panel.innerHTML=`<small>COLLECTION · #${items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>
- <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}`}</p>`:''}
+ panel.innerHTML=`<small>COLLECTION · #${items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${comparison(d)}
+ <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
+ offerReplay(panel, d, D, article, ()=>enabled)
  $('back').onclick=$('bench').onclick})
 }
 function complete(trial:boolean){
  const old=rank(),j=job()
- if(!state.active||!current||!shopState.items.includes(current))return
+ if(!state.active||!current||!shopState.items.includes(current)||!evaluatePatron(state.active,current,shopState.day).accepted)return
  const next=deliver(state,trial,current)
  Object.assign(state,next);measure();if(current.type===0)state.firstSwordDeliveryMs??=state.playMs;current=null;save();tone(780)
  const d=next.archive[0]
  reset();show(d)
  panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${d.verdict}${edgeReply(d.results?.grind)}”</p><div class="by">— ${j.client}</div>
- <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}</p>
+ <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
  connect();if($('upgrade'))$('upgrade').onclick=edit
  $('back').onclick=work
+ offerReplay(panel, d, D, article, ()=>enabled, 'delivery')
 }
 function inscribe(draft:Signature){
 let pts=emblems[draft.m],step=0
@@ -269,6 +278,7 @@ import {riverGate} from './riverGate'
 import './menus.css'
 import './guild.css'
 import './workshop-ui.css'
+import './commission-fights.css'
 const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){
@@ -277,6 +287,8 @@ function view(){
  resize()
 }
 function inspect(piece){
+ const job=jobById(state,piece.commission?.orderId)
+ if(job?.index!=null&&job!==state.active){selectJob(state,job);save()}
  current=piece;state.finish=piece.f||0;view();reset();work()
 }
 migrate(shopState)
@@ -287,12 +299,12 @@ if((state.version??0)<14){
 }
 const studio=atelier(state,save,d=>{
  previewFamily=d.type
- style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type)
+ style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type,hasMeasurements(d)?d.finished.values:d.drawn)
  resize()
-},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job,(step,msg)=>room.follow(step,msg))
+},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg))
 const room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
 function home(){studio.close();current=null;room(!!shopState.pending.length)}
-room(!!shopState.pending?.length || (!state.count && level(shopState)<30))
+room(!!commissionDemo || !!shopState.pending?.length || (!state.count && level(shopState)<30))
 let lookSpeed=1
 controller(room,padView,()=>lookSpeed)
