@@ -168,7 +168,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  // Keep the dummy framed while circling and changing distance.
  x+=held('arrowright')-held('arrowleft')
  z+=held('arrowdown')-held('arrowup')
- const step=dt*(keys.has('shift')?2.15:1.35)/Math.max(1,Math.hypot(x,z))
+ const step=dt*1.35/Math.max(1,Math.hypot(x,z))
  const [kx,,kz]=equipment.knight.at
  const radius=clamp(Math.hypot(pos.x-kx,pos.z-kz)+z*step,1.41,3.25)
  yaw=clamp(yaw+x*step/radius,-.78,.78)
@@ -202,7 +202,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  moving=true
  if(!path.length)finish=destination
  }else if(x||z){
- const speed=dt*(keys.has('shift')?3.8:2.35)/Math.max(1,Math.hypot(x,z))
+ const speed=dt*2.35/Math.max(1,Math.hypot(x,z))
  const nx=pos.x+(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,nz=pos.z+(z*Math.cos(yaw)-x*Math.sin(yaw))*speed
  if(free(nx,pos.z))pos.x=nx
  if(free(pos.x,nz))pos.z=nz
@@ -210,7 +210,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const travelled=Math.hypot(pos.x-oldX,pos.z-oldZ)
  // One phase drives both head motion and foot contact, including manual walks.
  const before=Math.floor(stride)
- stride+=travelled/(keys.has('shift')&&destination<0?1.04:.84)
+ stride+=travelled/.84
  const contact=Math.floor(stride)>before
  sway+=((travelled>0?1:0)-sway)*(1-Math.exp(-dt*12))
  const side=.018*Math.sin(stride*Math.PI)*sway
@@ -233,12 +233,12 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    else capture()
    return
  }
- if(document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.defaultPrevented||document.getElementById('working')||!running||!active()||e.altKey||e.ctrlKey||e.metaKey)return
  const k=e.key.toLowerCase()
+ const movement=['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown'].includes(k)
  if(trial?.active){
  if(k==='escape'){clear();trial.leave();dirty=true}
- if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(k)){
- e.preventDefault();keys.add(k)}
+ if(movement){e.preventDefault();keys.add(k)}
  const action=[' ','r','f'].indexOf(k)
  if(action>=0){e.preventDefault();if(!e.repeat)trial.swing(action)}
  return}
@@ -247,7 +247,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(k==='escape'){clear();close();return}
  if(opened()||['INPUT','SELECT'].includes((e.target as HTMLElement).tagName))return
  if(k==='e'&&!e.repeat&&destination<0&&nearest>=0)target()
- if(['w','a','s','d','arrowleft','arrowright','arrowup','arrowdown','shift'].includes(k)){
+ if(movement){
  e.preventDefault();keys.add(k);destination=-1;path=[];dirty=true}},{signal})
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal})
  window.addEventListener('blur',clear,{signal})

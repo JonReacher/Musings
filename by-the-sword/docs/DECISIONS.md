@@ -21,3 +21,7 @@ Use `by-the-sword/` for the game and keep `makers-mark/index.html` as a forwardi
 ## 2026-12-19 · Keep the workshop separate from the career
 
 Put station identities and desk tabs in [stations.ts](../stations.ts). Put their locations and available equipment in the [room definition](../riverGate.ts). Walking and journal routes can now follow a relocated bench without changing work rules or storing a second inventory. Suspend the room during inspection and release it on exit so a return to the bench keeps the same camera and controls. See the [moved Forge check](../workshop.browser.test.cjs).
+
+## 2026-12-19 · Require a fresh press after a screen change
+
+A dialog can focus its first button while the key that opened it is still down. [main.ts](../main.ts) blocks repeated confirmation and dismissal keys before they reach a new page control. Leave text editing, movement, angle adjustments and the release that lifts a blade intact. Keep the [action inventory](INPUT_ACTIONS.md) current as controls change. See the [focus and reload checks](../input.browser.test.cjs) and [hammer to heat transition](../hammer.browser.test.cjs).
