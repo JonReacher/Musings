@@ -127,6 +127,14 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     await capture('collection')
     await click('#close')
     const archived = before.archive[0]
+    assert.equal(archived.finished, undefined)
+    const fallen = {
+      ...archived, patronId: 'iven', client: 'Quartermaster Iven', title: 'First Light',
+      plan: {intent: 0, values: [77, 1.1, 8, .086]},
+      finished: {values: [77, 1.1, 8, .086], temper: 100},
+      referral: false, promise: 'I’ll tell the watch what fine work you do.',
+      verdict: 'The blade falls short. I’ll tell the watch what fine work you do.',
+    }
     await seed(page, {
       ...before,
       archive: [
@@ -137,6 +145,7 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
           title: 'First Light',
           verdict: 'I’ll recommend your forge to the guild.',
         },
+        fallen,
       ],
     })
     await click('#library')
@@ -146,6 +155,17 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     await click('#showResult')
     assert.match(await get('.encounter'), /Blackthorn Wood/i)
     assert.match(await get('.boutResult'), /patrolman/i)
+    await click('#close')
+    await click('#back')
+    await click('#library')
+    await page.locator('.archive .entry').last().click()
+    await click('#watchEncounter')
+    await page.waitForSelector('#runFilm:enabled')
+    await click('#showResult')
+    assert.match(await get('.boutResult p'), /fell.*surviving scout/i)
+    assert.match(await get('.boutResult .standing'), /Quartermaster Iven.*tell the watch/)
+    assert.doesNotMatch(await get('.boutResult'), /referral|recommend/i)
+    assert.deepEqual((await saved()).archive[1], fallen)
     await click('#close')
     assert.deepEqual(errors, [])
     console.log(

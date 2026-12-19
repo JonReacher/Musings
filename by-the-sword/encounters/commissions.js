@@ -201,17 +201,9 @@ function forgeResult(j, plan, flags) {
 function profile(role, mace, p) {
   return { role, mace, p, arm: mace ? p[0] / 100 - 0.11 : p[0] / 100 + 0.074 }
 }
-function simulate(orderId, plan, finished) {
-  const j = jobs[orderId],
-    m = j.mace,
-    made = finished || { p: plan, quality: 100, temper: 100 },
-    p = made.p,
-    [l, w, b, I] = p
-  const miss = (arr) =>
-    p.reduce((sum, x, k) => sum + min(1.0, (abs(x - arr[k]) / tolerance[m][k]) * 0.5), 0) / 4
-  const fit = 1 - miss(presets[m][j.request]),
-    craft = made.quality,
-    req = j.request
+// Career measurements already include the effects of the smith's work.
+// Only the five-action demo adds an abstract craftsmanship modifier.
+function handling(m, [l, w, b, I], craft = 100) {
   const recovery = round(
     174 +
       162 * sqrt(I / (m ? 0.116 : 0.086)) +
@@ -225,6 +217,19 @@ function simulate(orderId, plan, finished) {
     heavy = force >= (m ? 1.23 : 1.36),
     long = reach >= 0,
     quick = recovery <= (m ? 349 : 339)
+  return { recovery, force, reach, nimble, heavy, long, quick }
+}
+function simulate(orderId, plan, finished) {
+  const j = jobs[orderId],
+    m = j.mace,
+    made = finished || { p: plan, quality: 100, temper: 100 },
+    p = made.p
+  const miss = (arr) =>
+    p.reduce((sum, x, k) => sum + min(1.0, (abs(x - arr[k]) / tolerance[m][k]) * 0.5), 0) / 4
+  const fit = 1 - miss(presets[m][j.request]),
+    craft = made.quality,
+    req = j.request
+  const { recovery, force, reach, nimble, heavy, long, quick } = handling(m, p, craft)
   const primary = [nimble, long, heavy, quick][req]
   const advantage = j.skill - j.rival + 15 * (fit - 0.62) + 0.28 * (craft - 74) + (primary ? 8 : -9)
   const win = advantage >= 0
@@ -347,6 +352,7 @@ export {
   clean,
   forgeResult,
   profile,
+  handling,
   simulate,
   describe,
 }

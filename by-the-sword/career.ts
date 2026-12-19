@@ -16,7 +16,11 @@ export const ranks = [
 export const rankAt = (skill: number) => ranks.filter((r) => skill >= r.skill).length - 1
 export type Signature = { m: number; initials: string }
 export type Piece = Signature &
-  Partial<OrderRef> & { f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string; trustGain?: number; standing?: number; referral?: boolean; verdict?: string }
+  Partial<OrderRef> & {
+    f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string
+    trustGain?: number; standing?: number; referral?: boolean; verdict?: string; promise?: string
+    request?: Request; plan?: Plan; finished?: Finished
+  }
 export type Career = {
   playMs?:number
   firstSwordMs?:number
@@ -39,6 +43,7 @@ export type Career = {
 }
 import { destinations, known } from './gifts'
 import { stages } from './workpiece'
+import { requestFor, suitability, type Finished, type Plan, type Request } from './forge-specs'
 import { wordOfMouth } from './encounters/feedback'
 
 const briefs = [
@@ -55,14 +60,14 @@ const briefs = [
     client: 'Captain Mara',
     title: 'Last Crossing',
     finish: 2,
-    brief: 'A plain sword for my brother’s bout at Marl Ford. Give him an even blade and a sound quench.',
+    brief: 'My brother fights at Marl Ford. Give him a straight blade, plain guard, chestnut grip and plain pommel. He needs to strike back the instant he blocks.',
   },
   {
     patronId: 'iven',
     client: 'Quartermaster Iven',
     title: 'First Light',
     finish: 0,
-    brief: 'Bring me a sample sword for the Blackthorn patrol. I’ll look at all three stages.',
+    brief: 'For my patrol in Blackthorn Wood, fit a straight blade with a short guard, flax grip and stepped pommel. I want to keep a mace at arm’s length.',
   },
   {
     patronId: 'iven',
@@ -132,6 +137,7 @@ function offer(state, index: number) {
       : base.brief
   return {
     ...base,
+    request: requestFor(index),
     brief,
     index,
     regionId,
@@ -249,7 +255,7 @@ export function evaluatePatron(job, item, day = 1) {
   const introduction = [
     'I’ll send Captain Mara to your forge.',
     'I’ll recommend you to Quartermaster Iven.',
-    'I’ll recommend your forge to the guild and the market buyers.',
+    'I’ll recommend you to Guildmaster Roan and Nell the factor.',
     'I’ll vouch for you before the guild.',
     'I’ll recommend your forge to the estate steward.',
     'I’ll send my recommendation to court.',
@@ -261,7 +267,14 @@ export function evaluatePatron(job, item, day = 1) {
     'the millers', 'my company', 'the watch', 'the other officers', 'the traders',
     'the guild', 'my household', 'the other stewards', 'my knights',
   ][job.index]
-  const praise = wordOfMouth(standing, strong ? introduction : '', audience)
+  // Fit affects the introduction only. Never withhold the agreed fee,
+  // standing or trust, or impose new terms on older stock.
+  const match = suitability(job.request, item)
+  const mismatch = match && (!match.parts ? 'Those aren’t the parts I asked for.' :
+    !match.style ? (job.request.intent === 0 ? 'It’s slow to come back after a block.' :
+      'The blade falls short of the reach I asked for.') : '')
+  const referral = strong && !mismatch
+  const praise = wordOfMouth(standing, referral ? introduction : '', audience)
   const detail = late
     ? 'You kept me waiting. I’ll take it, but the extra silver stays in my purse.'
     : strong
@@ -271,8 +284,8 @@ export function evaluatePatron(job, item, day = 1) {
           quench: 'take more care with the quench.',
           grind: 'give the edge a steadier finish.',
         }[weakest.key]
-  const verdict = reason || detail + ' ' + praise
-  return { accepted, checks, late, strong, excellent, bonus, paid, standing, verdict }
+  const verdict = reason || (mismatch || detail) + ' ' + praise
+  return { accepted, checks, late, strong, excellent, bonus, paid, standing, verdict, referral, praise, mismatch }
 }
 
 export function deliver(state: Career, trial: boolean, item: any) {
@@ -302,7 +315,8 @@ export function deliver(state: Career, trial: boolean, item: any) {
     standing,
     verdict,
     excellent,
-    referral: strong,
+    referral: result.referral,
+    ...(job.request && { request: structuredClone(job.request), promise: result.praise }),
     day: state.shop.day,
   }
   for (const a of state.shop.items) if (a.commission?.orderId === orderId) delete a.commission

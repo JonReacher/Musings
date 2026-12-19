@@ -1,6 +1,8 @@
 import { Matrix3, Vector3, type Mesh, type ShaderMaterial } from 'three'
-import { sword } from './sword'
+import { guardX, metresPerUnit, sword } from './sword'
 import { design } from './smithy'
+import { hasMeasurements } from './forge-specs'
+import { swordBout } from './sword-bout'
 import { createPlayer, duration } from './encounters/player'
 
 // Only the two swords explicitly used in combat have an encounter. The
@@ -11,13 +13,41 @@ function encounter(piece) {
   const sport = piece.patronId === 'mara' && piece.title === 'Last Crossing'
   if (!sport && !(piece.patronId === 'iven' && piece.title === 'First Light')) return
 
+  const measured = hasMeasurements(piece)
+  const bout = measured ? swordBout(sport, piece.finished) : legacyBout(sport, piece)
+  const { film, action, observations } = bout
+  const { win } = film
+  const intent = measured ? piece.plan.intent : 0
+  const need = sport ? 0 : 1
+  const notes = measured ? [need, intent === need ? 1 - need : intent, 4].map(i => observations[i]) : observations
+  const result = sport
+    ? win
+      ? 'Won the final 2–1'
+      : 'Lost the final 1–2'
+    : win
+      ? 'The patrolman survived'
+      : 'The patrolman fell'
+  return {
+    film,
+    result,
+    action,
+    notes,
+    witness: !sport && !win,
+    measured,
+    label: sport ? 'Watch final' : 'Watch fight',
+    title: sport ? 'Marl Ford · Tournament final' : 'Blackthorn Wood · Ambush',
+    fighters: sport ? ['Mara’s brother', 'Sir Beran'] : ['Iven’s patrolman', 'Will Fen'],
+  }
+}
+
+// Keep the outcome of a pre-measurement replay, including old stock
+// delivered after upgrading. No fabricated plan is written to its save.
+function legacyBout(sport: boolean, piece) {
   const [, speed, handling, length, mass, balance] =
-    piece.stats?.length === 6 ? piece.stats : design(0, piece.parts).stats
+    Array.isArray(piece.stats) && piece.stats.length === 6 && piece.stats.every(v => Number.isFinite(+v))
+      ? piece.stats : design(0, piece.parts).stats
   const { hammer, quench, grind } = piece.results
   const craft = (hammer.score + quench.score + grind.score) / 3
-  // The shop's ratings are abstract. Keep this adaptation in the viewer
-  // until the Forge stores measurements. A fighter's skill is independent
-  // of the patron's verdict, so a recommendation can follow a narrow loss.
   const arm = Math.min(1, 0.82 + (Number(length) - 50) * 0.004)
   const recovery = Math.round(
     385 + (+mass - 1.3) * 42 - (speed - 50) * 4 - (handling - 41) * 2 + (100 - craft) * 0.95,
@@ -41,13 +71,6 @@ function encounter(piece) {
     tech: win ? style : sport ? 'feint' : 'break',
   }
 
-  const result = sport
-    ? win
-      ? 'Won the final 2–1'
-      : 'Lost the final 1–2'
-    : win
-      ? 'The patrolman survived'
-      : 'The patrolman fell'
   const action = win
     ? {
         reach: 'He kept his distance and landed the point as the other man stepped in.',
@@ -57,32 +80,22 @@ function encounter(piece) {
     : sport
       ? 'My brother took the bait. He raised his shield and left his leg open.'
       : 'The rebel knocked his guard aside. He never got it back up.'
-  return {
-    film,
-    result,
-    action,
-    label: sport ? 'Watch final' : 'Watch fight',
-    title: sport ? 'Marl Ford · Tournament final' : 'Blackthorn Wood · Ambush',
-    fighters: sport ? ['Mara’s brother', 'Sir Beran'] : ['Iven’s patrolman', 'Will Fen'],
-    measures: [
-      ['Shape', hammer.score],
-      ['Quench', quench.score],
-      ['Edge', grind.score],
-    ],
-  }
+  return { film, action, observations: [
+    'Shape ' + hammer.score, 'Quench ' + quench.score, 'Edge ' + grind.score,
+  ] }
 }
 
 // The inspection model lies along X. Copy child transforms only, never
 // the viewer's current pan, zoom or spin. The grip becomes the rig origin.
 // Preserve the blade outline, swept guard, dye, pommel and finish. Tiny
 // engraved wires and the spiral grip stitching are below a pixel in combat.
-function weaponMesh(arm: number) {
+function weaponMesh(arm: number, measured: boolean) {
   const v: number[] = [],
     ix: number[] = []
   const p = new Vector3(),
     n = new Vector3(),
     normal = new Matrix3()
-  const scale = arm / 8.15
+  const scale = measured ? metresPerUnit : arm / 8.15
   for (const part of sword.children as Mesh[]) {
     if (!part.visible || part.geometry.type === 'TubeGeometry') continue
     const geo = part.geometry,
@@ -100,7 +113,7 @@ function weaponMesh(arm: number) {
       v.push(
         p.y * scale,
         p.z * scale,
-        (p.x + 3.15) * scale,
+        measured ? (p.x - guardX) * scale + .074 : (p.x + 3.15) * scale,
         n.y,
         n.z,
         n.x,
@@ -132,7 +145,7 @@ export function offerReplay(
   launch.textContent = match.label + ' · ' + match.title.split(' · ')[0]
   panel.querySelector('#back')!.before(launch)
   launch.onclick = () => {
-    const { film, title, fighters, result, action, measures } = match
+    const { film, title, fighters, result, action, notes, witness } = match
     article.className = 'encounter'
     article.innerHTML = `<small>${title}</small>
     <div class="sides"><strong>◆ ${fighters[0]} · Your sword</strong><span>${fighters[1]} ◆</span></div>
@@ -141,7 +154,7 @@ export function offerReplay(
     <input aria-label="Fight timeline" type="range" min="0" max="${duration * 1000}" step="1" disabled>
     <button id="filmSound" aria-label="Fight sound"></button><button id="showResult">Report</button></div>
     <section class="boutResult" hidden aria-live="polite"><small>${result}</small>
-    <p></p><div class="by"></div></section>`
+    <p></p><div class="by"></div><div class="standing"></div></section>`
     const run = article.querySelector<HTMLButtonElement>('#runFilm')!
     const audio = article.querySelector<HTMLButtonElement>('#filmSound')!
     const seek = article.querySelector<HTMLInputElement>('input')!
@@ -150,8 +163,13 @@ export function offerReplay(
     const details = article.querySelector<HTMLElement>('.boutResult .by')!
     const button = article.querySelector<HTMLButtonElement>('#showResult')!
     const quote = report.querySelector('p')!
-    quote.textContent = '“' + action + ' ' + piece.verdict + '”'
-    details.textContent = '— ' + piece.client + ' · ' + measures.map(([k, v]) => k + ' ' + v).join(' · ')
+    const promise = piece.promise || piece.verdict
+    quote.textContent = '“' + action + (witness ? '' : ' ' + promise) + '” — ' +
+      (witness ? 'A surviving scout' : piece.client)
+    details.textContent = notes.join('  ·  ')
+    const award = [piece.standing > 0 && '+' + piece.standing + ' standing in ' + piece.regionId,
+      piece.referral && 'Referral', witness && piece.client + ' · “' + promise + '”']
+    report.querySelector('.standing')!.textContent = award.filter(Boolean).join(' · ')
     let on = sound(),
       disposed = false
     function showSound() {
@@ -166,7 +184,7 @@ export function offerReplay(
     const player = createPlayer(article.querySelector('canvas')!, {
       base: 'encounters/assets/',
       sets: [film.set],
-      weapon: weaponMesh(film.men[0].arm),
+      weapon: weaponMesh(film.men[0].arm, match.measured),
       sound: on,
       onFrame(t, playing) {
         seek.value = String(Math.round(t * 1000))

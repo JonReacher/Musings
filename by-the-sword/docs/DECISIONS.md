@@ -58,3 +58,15 @@ A focused style is a browsing position. Only the chosen parts belong on the Forg
 [Delivery](../career.ts) grants standing and records the customer’s recommendation. Use those same results for the spoken promise. A fighter can lose with an excellent sword. A player who skips or replays the scene must receive the same outcome and payment.
 
 [Commission fights](../commission-fights.ts) read the inspection geometry and existing archive details. Keep the experimental four measurements and alternate commissions in the [demo](../encounters/README.md) until the Forge can persist them through all work stages. This avoids treating the current abstract ratings as measured quantities or changing older saves. Check both routes in [Chromium](../encounters.browser.test.cjs).
+
+## 2026-12-19 · Save the brief, the plan and the finished dimensions separately
+
+This supersedes the estimate for new work in [the original playback decision](#2026-12-19--keep-commission-rewards-independent-of-playback). The rule that delivery owns all rewards stands. Keep the customer's parts and tactical request with the accepted brief. [Reserve](../workpiece.ts) an independent plan alongside the metal and challenges. Carry it and the finished values through Stock, delivery and Collection. Earlier work has no recorded plan, so its viewer keeps the rating conversion and its delivery keeps the original terms. These additions are optional within save version 14.
+
+The existing stages tell the smith where the steel went. The anvil redistributes a fixed mass. The wheel changes mass, balance and inertia together, using only the final pass on each section. Temper determines how the edge holds up. Keep the original timing, retry cost and grading rules. Use the same dimensions for the blade in inspection and the fight. [Calibration](FORGE_TUNING.md) records the game approximations, limits and reproducible inputs.
+
+## 2026-12-19 · Judge a commission independently of its owner’s victory
+
+For a new measured fight order, keep the fee, trust and standing rules. Require the requested parts and the ability to carry out the requested move for a strong delivery to earn an introduction. Show a mismatch before the player spends the sword. A precise guard breaker still earns its price when Mara needed a fast return. A quick sword can earn her recommendation even when Beran wins.
+
+Use a single capped adjustment to the fighters’ skill difference for the requested move. Extra points for choosing a preset or repeating stage penalties would obscure the difference between fit and execution. Preserve the tempo, models, venues and sound. The replay reads the recorded promise and award. A surviving scout reports a patrol death. See the [example fights](../forge-specs.test.ts) and [browser checks](../specs.browser.test.cjs).

@@ -1,3 +1,4 @@
+import { measure } from './forge-specs'
 import { confirmAction } from './pad-dialog'
 import { padHandlers } from './gamepad'
 import {
@@ -124,6 +125,12 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     rows[section].classList.remove('current')
     const result = grind(piece, settings, trace)
     note.textContent = summary(result, false)
+    if (piece.plan) {
+      const {values} = measure(piece.type, piece.parts, piece.material, piece.plan,
+        {hammer: piece.results.hammer!, quench: piece.results.quench!, grind: result})
+      note.textContent += ' · ' + values[1].toFixed(2) + ' kg · Balance ' + values[2] +
+        ' cm from the ' + (piece.type === 4 ? 'hand' : 'guard')
+    }
     accept.hidden = false
     accept.focus()
     if (trace.rework || result.score >= 90) return

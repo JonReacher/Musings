@@ -14,13 +14,15 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Playable today · v0.14.** The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all ten simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all eleven simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Commission fights in the development build
 
+Accept Captain Mara’s **Last Crossing** after Osric’s knife, or Quartermaster Iven’s **First Light**. In the Forge, ◆ marks a requested part. Open **Design specs** to choose a preset or adjust length, mass, balance and inertia. The three stages determine the finished sword. Compare it with the saved plan at inspection. For an introduction, match the parts and handling and meet the usual on-time stage targets. A defeat still allows a referral. See the [playtest and calibration](docs/FORGE_TUNING.md).
+
 Deliver Captain Mara’s Last Crossing or Quartermaster Iven’s First Light. Use **Watch final** or **Watch fight** on the receipt, or open the sword in Collection. The original delivery awards standing and a qualifying recommendation once. Watch again or skip directly to the customer’s report without changing the reward.
 
-The [encounter demo](encounters/README.md) also has eight experimental commissions, a mace, editable measurements and a practice forge. Serve the built `/encounters/` path to try them. These experiments use separate tab storage. See the [Forge tuning prompt](docs/FORGE_TUNING_PROMPT.md) for the next pass.
+The [encounter demo](encounters/README.md) also has eight experimental commissions, a mace, editable measurements and a practice forge. Serve the built `/encounters/` path to try them. These experiments use separate tab storage. Run `node specs.browser.test.cjs` and `node encounters.browser.test.cjs` against the local build to check new and old pieces.
 
 ### The Twelve Kingdoms
 

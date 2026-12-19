@@ -1,5 +1,7 @@
 # By The Sword · Forge tuning
 
+This is the original handoff from `6595b7f`. See the [implemented controls and calibration](FORGE_TUNING.md) for the current development build.
+
 Start the new session in `JonReacher/Musings` on `by-the-sword/commission-fights`, or on a branch that already contains these changes. Copy the text below.
 
 ---

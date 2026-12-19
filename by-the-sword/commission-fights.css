@@ -16,6 +16,7 @@
 }
 body > dialog:has(article.encounter) {
   width: min(960px, 96vw);
+  max-width: 96vw;
   padding: clamp(14px, 2.2vw, 26px);
 }
 .encounter {
@@ -57,12 +58,14 @@ body > dialog:has(article.encounter) {
 }
 .encounter .playback input {
   flex: 1;
+  margin: 0;
   min-width: 0;
   cursor: pointer;
   accent-color: #eec781;
 }
 .encounter .boutResult {
   margin-top: 16px;
+  min-height: 0;
   height: auto;
   color: #eec781;
   text-align: left;
@@ -94,4 +97,9 @@ body > dialog:has(article.encounter) {
     min-height: 44px;
     padding: 6px 3px;
   }
+}
+.encounter .boutResult .standing {
+  color: #b8dfa0;
+  font-size: 17px;
+  margin-top: 6px;
 }

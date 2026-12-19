@@ -1,3 +1,4 @@
+import { drawLength } from './forge-specs'
 import { padHandlers } from './gamepad'
 import { confirmAction } from './pad-dialog'
 import { cue, hammer, inspect, pattern, recoveryMs, zones, type Trace } from './hammer'
@@ -81,6 +82,10 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
       if (reason === 'even') return 'Even and on beat'
       return reason[0].toUpperCase() + reason.slice(1).replace('-', ' ')
     })
+    if (piece.plan && result.disposition !== 'scrap') {
+      const length = drawLength(piece.type, piece.parts, piece.plan, result)
+      feedback.push('Drawn to ' + length + ' cm of ' + piece.plan.values[0] + ' cm planned')
+    }
     note.textContent = [result.score + '/100', verdict, ...feedback].join(' · ')
     accept.textContent = result.disposition === 'scrap' ? 'Scrap · materials lost' : 'Commit & continue to Quench'
     // Prefer the worst-timed surplus strike. If already even, fix rhythm.

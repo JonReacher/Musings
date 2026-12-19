@@ -15,7 +15,8 @@ Run `npm run test:sim` for the scoring and pose checks. With the server running,
 | --- | --- |
 | [commissions.js](commissions.js) | Eight demo briefs, presets, constraints, errors, skill gaps, results and short reports |
 | [feedback.js](feedback.js) | Spoken recommendations and word of mouth shared with [career.ts](../career.ts) |
-| [commission-fights.ts](../commission-fights.ts) | Two career hooks, inspection mesh conversion, performance estimate, dialog and cleanup |
+| [commission-fights.ts](../commission-fights.ts) | Two career hooks, inspection mesh conversion, legacy estimates, dialog and cleanup |
+| [forge-specs.ts](../forge-specs.ts) and [sword-bout.ts](../sword-bout.ts) | Career plans, finished measurements and fighting style |
 | [player.js](player.js) | One canvas per viewer, sound clock, seek, pause, contact frames and cleanup |
 | [tracks.js](tracks.js) and [poses.js](poses.js) | Foot plants, hand and shield poses, joint solving, camera, fighting styles and fall |
 | [models.js](models.js), [webgl.js](webgl.js), [software.js](software.js) and [effects.js](effects.js) | Mesh decoding, hardware and CPU drawing, dust, sparks and swing blur |
@@ -23,7 +24,7 @@ Run `npm run test:sim` for the scoring and pose checks. With the server running,
 
 The green fighter always carries the player’s weapon. Red carries the opposing weapon. Each can be a knight, rebel or townsman. The two motion tracks swap roles with the winner. The final exchange varies with reach, a counter, a guard break or a feint. Public bouts end with a point. Lethal encounters include a weapon drop and fall. A witness speaks for a dead customer.
 
-The career viewer copies the selected sword’s mesh in local coordinates, with the grip at the hand. It omits tiny decorative wires, stitching and the seal texture. Its physical scale and recovery time are estimates until the Forge records real dimensions. The demo already passes finished measurements to the rig. Its payouts stay separate from career standing and trust. See the [next-session prompt](../docs/FORGE_TUNING_PROMPT.md).
+The career viewer copies the finished inspection mesh with the grip at the hand. It omits small wires, stitching and the seal texture. The camera and effects use the same measured reach as the weapon. Old pieces without measurements use the previous estimate. The [calibration notes](../docs/FORGE_TUNING.md) explain recovery, skill and fit. The demo keeps its own separate payments and five-action practice forge.
 
 ## Assets and timing
 

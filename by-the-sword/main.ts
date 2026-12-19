@@ -1,3 +1,5 @@
+import {comparison} from './specs-ui'
+import {hasMeasurements} from './forge-specs'
 import {offerReplay} from './commission-fights'
 import {controller} from './controller'
 import {edgeReply} from './grind-ui'
@@ -135,7 +137,7 @@ function save(){
 const rank=()=>rankAt(state.skill)
 const job=()=>commission(state)
 const label=(d:Signature)=>names[d.m]+(d.initials?' · '+d.initials:'')
-function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts,d.type??current?.type??0);paint()}
+function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts,d.type??current?.type??0,hasMeasurements(d)?d.finished.values:undefined);paint()}
 function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
@@ -168,20 +170,22 @@ function work(){
  const j=job()
  const result=evaluatePatron(j,{...current,f:state.finish},shopState.day)
  if(!state.active||!result.accepted){
- panel.innerHTML=status()+'<h1>'+current.name+'</h1><p>'+(!state.active?'Accept a brief in the journal first.':result.verdict)+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
+ panel.innerHTML=status()+'<h1>'+current.name+'</h1>'+comparison(current)+'<p>'+(!state.active?'Accept a brief in the journal first.':result.verdict)+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
  $('keepPiece').onclick=home;connect();show(current);return}
  panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
  <p>“${j.brief}”</p><div class="by">— ${j.client}</div>
+ ${comparison(current)}
+ ${result.mismatch?'<div class="by">'+result.mismatch+' No referral.</div>':''}
  <div class="label">Finish<span>${finishes[state.finish]}</span></div><div class="row">${gradients.map((g,i)=>`<button title="${finishes[i]}" aria-pressed="${i===state.finish}" class="metal choice ${i===state.finish?'selected':''}" style="background:linear-gradient(130deg,${g})"></button>`).join('')}</div>
  <div class="by">${result.checks.map(c=>c.key+' '+c.score).join(' · ')} · ${result.late?'Late · no premium':'+5 silver for '+finishes[j.finish]}</div>
  <button id="edit">${icon(current.m)}<span>${label(current)}</span><span>Keep in stock ›</span></button>
  <button class="primary" id="deliver">Deliver · ${result.paid} silver</button>
- <button id="trial" class="sub">Guild trial · +1 bonus guild point</button>`
+ <button id="guildTrial" class="sub">Guild trial · +1 bonus guild point</button>`
  connect()
  panel.querySelectorAll('.metal').forEach((b,i)=>b.onclick=()=>{state.finish=i;current.f=i;save();tone();work();panel.querySelectorAll('.metal')[i].focus()})
  $('edit').onclick=home
  $('deliver').onclick=()=>complete(false)
- $('trial').onclick=start
+ $('guildTrial').onclick=start
  show({...current,f:state.finish})
 }
 function edit(){
@@ -214,7 +218,7 @@ $('library').onclick=()=>{
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
- panel.innerHTML=`<small>COLLECTION · #${items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>
+ panel.innerHTML=`<small>COLLECTION · #${items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${comparison(d)}
  <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
  offerReplay(panel, d, D, article, ()=>enabled)
@@ -290,7 +294,7 @@ if((state.version??0)<14){
 }
 const studio=atelier(state,save,d=>{
  previewFamily=d.type
- style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type)
+ style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type,hasMeasurements(d)?d.finished.values:d.drawn)
  resize()
 },(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job,(step,msg)=>room.follow(step,msg))
 const room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)

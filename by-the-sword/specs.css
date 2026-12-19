@@ -1,0 +1,79 @@
+#catalog #designSpecs {
+  display:grid;
+  width:100%;
+  grid-template-columns:auto 1fr;
+  align-items:center;
+  gap:3px 8px;
+  padding:10px 12px;
+  text-align:left;
+  margin-bottom:10px;
+  border:1px solid #b9894d;
+  background:linear-gradient(105deg,#51341899,#1c1109cc);
+  color:#ffdb94;
+  font-size:13px;
+}
+#designSpecs b {text-align:right;font-size:12px;letter-spacing:.2px}
+#designSpecs span:last-child {grid-column:1/-1;color:#ffeacc;font:18px 'EB Garamond',serif}
+#catalog .preferred {margin:0 0 10px;font-size:17px;color:#ebc88e}
+#catalog [data-requested]::after {
+  content:'◆';color:#f5cf82;position:absolute;right:6px;top:3px;text-shadow:0 1px 3px #170d03;
+}
+body>dialog#specSheet {
+  width:min(550px,96vw);
+  padding:clamp(18px,3vw,32px);
+  color:#ffecc9;
+  font-size:18px;
+  scrollbar-width:thin;
+}
+#specSheet h2 {margin:3px 0 10px}
+.specNeed {padding:8px 12px;border-left:2px solid #efb860;background:#140a05a3;font-size:17px}
+.specNeed strong,.measurements strong,.specHeading strong {color:#ffda8d}
+.specNeed div {margin:1px 0 4px}
+.specPresets {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:15px 0}
+#specSheet button {min-height:40px;border:1px solid #9e7847;border-radius:3px;font-size:13px;color:#f9dfaf}
+#specSheet button[aria-pressed=true],#specSheet .primary {
+  background:linear-gradient(110deg,#d49748,#ffe2a3,#d8a858);
+  color:#331b06;
+}
+#specSheet .specHeading,#specSheet label {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  column-gap:9px;
+}
+#specSheet:has(.specNeed) :is(.specHeading,label) {grid-template-columns:minmax(0,1fr) 23% 23%}
+#specSheet .specHeading {font-size:16px;padding-bottom:5px;border-bottom:1px solid #c19a604d;color:#e5c28a}
+#specSheet label {margin-top:7px}
+#specSheet :is(label,.specHeading)>:not(:first-child) {text-align:right}
+#specSheet label span:nth-child(3) {color:#cba979}
+#specSheet input {grid-column:1/-1;margin:0;width:100%;height:26px;accent-color:#ecc075}
+#specSheet .row {justify-content:flex-end;margin-top:14px}
+#specSheet .row button {width:50%;height:43px;margin:0}
+.specFoot,#specHint {font-size:16px;line-height:1.2}
+.specFoot {color:#e4bb7d;margin:5px 0}
+.measurements {font:17px/1.2 'EB Garamond',serif;color:#f6e4c5;margin:14px 0}
+.measurements table {width:100%;border-collapse:collapse;margin:5px 0 6px}
+.measurements :is(th,td) {font-weight:400;text-align:right;padding:3px 0}
+.measurements th:first-child {text-align:left}
+.measurements tr {border-bottom:1px solid #b68f5350}
+.measurements thead,.measurements .changed {color:#f7c66f}
+.measurements td {white-space:nowrap}
+#panel:has(.measurements) {padding-block:20px}
+#panel:has(.measurements) .label {margin-top:12px}
+#panel:has(.measurements) p {font-size:18px;margin-block:6px}
+@media(max-width:420px) {
+  #catalog #designSpecs {grid-template-columns:1fr}
+  #designSpecs b {text-align:left}
+  body>dialog#specSheet {font-size:16px}
+  #specSheet .specHeading,#specSheet .specNeed,#specSheet .specFoot,#specHint {font-size:15px}
+  #specSheet button {font-size:11px;letter-spacing:0}
+  #specSheet:has(.specNeed) :is(.specHeading,label) {grid-template-columns:minmax(0,1fr) 30% 30%;column-gap:4px}
+  .measurements {font-size:15px}
+}
+@media(min-width:761px) {
+  main:has(.measurements) {grid-template-columns:1fr clamp(370px,33vw,485px)}
+  #panel:has(.measurements) {margin-right:5%}
+  #panel:has(.measurements) .stats {margin-bottom:8px}
+  #panel:has(.measurements) .measurements {margin:9px 0}
+  #panel:has(.measurements) #edit {margin:9px 0;padding:2px 0}
+}

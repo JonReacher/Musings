@@ -1,6 +1,6 @@
 # Career interfaces · save version 14
 
-See [the original career plan](MAKERS_MARK_CAREER_UPDATE.md) for v14 package boundaries and [planned campaign interfaces](#planned-campaign-interfaces) for future work. Build from `makers-mark/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. Use `bash publish.sh` to refresh the checked-in JS and CSS when merging a release.
+See [the original career plan](MAKERS_MARK_CAREER_UPDATE.md) for v14 package boundaries and [planned campaign interfaces](#planned-campaign-interfaces) for future work. Build from `by-the-sword/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. Use `bash publish.sh` to refresh the checked-in JS and CSS when merging a release.
 
 ## Save ownership
 
@@ -18,15 +18,21 @@ type Challenge = { difficulty: number, ceiling: number, minutes: number, stamina
 type Scorer<T> = (piece: Readonly<Workpiece>, settings: Readonly<Challenge>, trace: T) => StageResult
 type StageResult = {
   score: number, reasons: string[], disposition: 'continue' | 'scrap',
-  gradeCap?: number, valueFactor?: number
+  gradeCap?: number, valueFactor?: number, stockLeft?: number[]
 }
 ```
 
-- `beginWork(shop, type, parts, stamp, count, save, order?: OrderRef): boolean` validates the entire request, reserves a serial ID per piece, deducts one charcoal and two units of the design material per piece, and saves before starting the timer. The UI submits one piece. Older pending groups retain their original challenges. Each entry in `shop.pending` has its own design, signature, stage, challenges and results. The group shares the interaction trace.
+- `beginWork(shop, type, parts, stamp, count, save, order?: OrderRef & { request?: Request }, draft?: Plan): boolean` validates the entire request, reserves a serial ID per piece, deducts one charcoal and two units of the design material per piece, and saves before starting the timer. The UI submits one piece. Older pending groups retain their original challenges. Each entry in `shop.pending` has its own design, signature, stage, challenges and results. The group shares the interaction trace.
 - `resolveStage(state, id, stage, score, trace, save): boolean` takes the **original** lead ID and stage captured when the interaction opened. Stale callbacks, wrong stages and insufficient stamina return false. Success applies costs, advances the calendar, records each result, moves survivors to the next stage or stock, then saves. Scrap consumes committed materials. Final stock retains the ID, design, material index, signature, results and optional commission reference.
 - Return a score from 0 through 100 and diagnostic codes. Use `gradeCap` (0 Rough through 3 Masterwork) and `valueFactor` (0 through 1) to constrain quality and value. Each minimum survives subsequent stages. The existing skill ceiling also applies. The score alone does not change the grade.
 - The live interactions use hammer, quench and grind scorers. The timed scorer is a test fixture.
 - Resume from `shop.pending[0].stage` without calling `beginWork`. No partial input trace is restored. `remainingEnergy(shop)` returns total unresolved stamina. `abandon(shop, id, save): boolean` discards the active group without a refund.
+
+### Measured work
+
+[Forge specs](../forge-specs.ts) stores the patron’s optional `request` on the brief. A request includes the four requested part IDs, an intent and target values. At reservation, a new sword or mace gets a separate `plan` with its own intent and values. The four values are length (cm), mass (kg), balance (cm) and inertia about the hand (kg·m²). See [measurement conventions and tests](FORGE_TUNING.md).
+
+The grind result’s optional `stockLeft` records the signed error for each final pass in base, centre and tip order. Completion writes `finished.values` and `finished.temper`. These fields are optional on version 14. Resume old work as saved. Avoid reconstructing a plan for earlier pieces. Delivery copies the request, measurements, actual promise and referral flag into the archive. On a new measured order, `strong` still sets trust and standing. Use `referral` for the introduction because fit matters too. Playback reads the archive without changing the career.
 
 ## Time and inventory
 

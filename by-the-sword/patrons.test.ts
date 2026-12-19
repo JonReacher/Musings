@@ -136,7 +136,7 @@ console.log('Two regional referrals, varied proof and repeat royal sales passed'
 
 // Quotes reflect earned standing and the same introduction saved on the receipt.
 const sample = { ...sword, type: 0, tier: 2, material: 5, quality: 'Masterwork' }
-const maraBrief = { ...commission(state), index:1, type:0, tier:1, material:4, minimum:0, focus:['hammer','quench'], due:4 }
+const maraBrief = { ...commission({count:1, archive:[]}), due:4 }
 for (const [day, score, expected] of [[4,75,2],[4,74,1],[5,100,1]]) {
   const results = {...sample.results, quench:{score}}
   const r = evaluatePatron(maraBrief,{...sample,results},day)

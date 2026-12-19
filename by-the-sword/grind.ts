@@ -78,19 +78,28 @@ function assess(passes: Pass[], sweep: number) {
   // Reserve 90+ for three steady, well-timed passes. Scale misses instead of
   // flattening distinct errors against the same upper limit.
   const score = mean === 100 ? 100 : Math.round(.89 * (mean - spread * .15))
-  return { score, reasons, weakest: scores.indexOf(Math.min(...scores)) }
+  // Keep the sign of each pass for the balance calculation. An early
+  // release leaves metal, a late one removes it. Use the final passes only.
+  const stockLeft = parts.map(({score, reasons}, i) => {
+    if (score === 100) return 0
+    const early = timing(passes[i].lift, sweep) < 45
+    const left = early || (onTarget(timing(passes[i].lift, sweep)) && reasons.some(r => r.endsWith('-low')))
+    return (left ? 1 : -1) * (100 - score) / 100
+  })
+  return { score, reasons, stockLeft, weakest: scores.indexOf(Math.min(...scores)) }
 }
 
 export const grind: Scorer<Trace> = (_, settings, trace) => {
   if (trace.passes.length !== sections.length) throw Error('Expected three passes')
   const sweep = sweepMs(settings)
   const first = assess(trace.passes, sweep)
-  let { score, reasons } = first
+  let { score, reasons, stockLeft } = first
   if (trace.rework) {
     if (first.score >= 90) throw Error('Edge already excellent')
     const passes = [...trace.passes]
     passes[first.weakest] = trace.rework
     const next = assess(passes, sweep)
+    stockLeft = next.stockLeft
     score = Math.min(next.score, first.score + improvementLimit)
     const section = sections[first.weakest].toLowerCase()
     reasons = [...next.reasons, 'reworked-' + section,
@@ -98,7 +107,7 @@ export const grind: Scorer<Trace> = (_, settings, trace) => {
     if (score < next.score) reasons.push('limited')
   }
   return {
-    score, reasons, disposition: 'continue',
+    score, reasons, stockLeft, disposition: 'continue',
     gradeCap: score >= 90 ? 3 : score >= 75 ? 2 : score >= 50 ? 1 : 0,
     valueFactor: .5 + score / 200,
   }
