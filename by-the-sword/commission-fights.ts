@@ -1,4 +1,5 @@
 import { commissionDemo } from './storage'
+import { pauseMusicFor } from './soundtrack'
 import { Matrix3, Vector3, type Mesh, type ShaderMaterial } from 'three'
 import { guardX, metresPerUnit, sword } from './sword'
 import { design } from './smithy'
@@ -222,6 +223,7 @@ export function offerReplay(
     document.addEventListener('visibilitychange', background)
     dialog.addEventListener('close', cleanup, { once: true })
     dialog.showModal()
+    pauseMusicFor(dialog)
     player.ready
       .then(() => {
         if (disposed || !dialog.open || !article.contains(run)) return

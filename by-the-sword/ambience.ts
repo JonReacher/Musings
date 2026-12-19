@@ -54,6 +54,7 @@ export function ambience(
   let hearth: StereoPannerNode,
     street: StereoPannerNode,
     wind: GainNode,
+    birds: GainNode | undefined,
     nextBell = 18,
     nextCreak = 9
   const steps: AudioBuffer[] = []
@@ -98,6 +99,17 @@ export function ambience(
     }
     bed = play(loop)
     rumble = play(bass)
+    // Keep the stereo field recording separate from the distant market.
+    // A slow or missing file must never hold up the other workshop sounds.
+    async function loadBirds() {
+      try {
+        const response = await fetch('audio/birds.mp3', { signal })
+        if (!response.ok) return
+        const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+        if (!signal.aborted) birds = play(buffer, ctx.destination)
+      } catch { /* The room may have closed or the decoder may be unavailable. */ }
+    }
+    void loadBirds()
     const breeze = ctx.createBiquadFilter()
     breeze.type = 'lowpass'
     breeze.frequency.value = 510
@@ -133,7 +145,11 @@ export function ambience(
         (nasal * (0.36 + 0.64 * Math.max(0, Math.sin(phase))) + breath * 0.34)
     }
   }
-  function volume(value = 0, low = 0) {
+  function volume(value = 0, low = 0, birdsong = 0) {
+    if (birds) {
+      const level = enabled() && !document.hidden ? birdsong : 0
+      birds.gain.setTargetAtTime(level, ctx.currentTime, level ? .35 : .04)
+    }
     if (ctx && (!value || !enabled() || document.hidden))
       wind.gain.setTargetAtTime(0, ctx.currentTime, 0.08)
     if (ctx)
@@ -161,6 +177,8 @@ export function ambience(
     volume(
       0.045 + 0.38 / (1 + distance),
       0.064 * Math.max(0, Math.min(1, (3.4 - distance) / 1.8)) ** 2,
+      // The open yard carries more birdsong than the sheltered benches.
+      .042 + .078 * Math.max(0, Math.min(1, (distance - 3) / 7)),
     )
     if (!enabled() || document.hidden) return
     const now = ctx.currentTime

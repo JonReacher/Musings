@@ -1,5 +1,6 @@
 import {optics,quality,workshopProbe} from './optics'
 import {ambience} from './ambience'
+import {playMusic,stopMusic} from './soundtrack'
 import * as T from 'three'
 import type {PadFrame} from './gamepad'
 import {stations} from './stations'
@@ -43,10 +44,15 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  let padX=0,padZ=0,usingPad=false
  const keys=new Set<string>(),clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
  const audio=ambience(enabled,room.sounds,signal)
- function unlock(){if(running&&active())audio.start()}
+ function unlock(event?:Event){
+   // A first click on Mute shouldn't start loading either recording.
+   if(event?.target instanceof Element && event.target.closest('#sound,#guideSound'))return
+   playMusic()
+   if(running&&active())audio.start()
+ }
  document.addEventListener('pointerdown',unlock,{signal})
  document.addEventListener('keydown',unlock,{signal})
- $('sound').addEventListener('click',()=>{unlock();audio.volume()},{signal})
+ $('sound').addEventListener('click',()=>{if(running)audio.start();audio.volume()},{signal})
  function resize(){
  if(!renderer||!canvas.clientWidth)return
  const w=canvas.clientWidth,h=canvas.clientHeight
@@ -298,6 +304,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    if(signal.aborted)return
    set(false)
    lifetime.abort()
+   stopMusic()
    observer.disconnect()
    labels.disconnect()
    mounted?.dispose()

@@ -1,0 +1,154 @@
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+const { installPad } = require('./pad-fixture.cjs')
+
+;(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=user-gesture-required'],
+  })
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: .35 })
+    const errors = [], requests = []
+    page.setDefaultTimeout(45000)
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('request', r => {
+      if (r.url().includes('/audio/')) requests.push(r.url().split('/').pop())
+    })
+    await page.addInitScript(installPad)
+    await page.addInitScript(() => {
+      localStorage.setItem('makers-workshop-graphics', 'low')
+      // Observe real MP3 playback and the decoded loop's output bus.
+      window.players = new Set()
+      window.songs = []
+      window.birds = []
+      const play = HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play = function (...args) {
+        if (!players.has(this)) {
+          players.add(this)
+          window.score = this
+          this.addEventListener('loadedmetadata', () => songs.push(this.src.split('/').pop()))
+        }
+        return play.apply(this, args)
+      }
+      const connect = AudioBufferSourceNode.prototype.connect
+      AudioBufferSourceNode.prototype.connect = function (out, ...args) {
+        if (this.loop && this.buffer.duration > 30) birds.push(out)
+        return connect.call(this, out, ...args)
+      }
+    })
+    const click = id => page.locator('#' + id).click()
+    const playing = () => page.waitForFunction(() => window.score && !score.paused && score.currentTime > 0)
+    const quiet = async () => {
+      await page.waitForFunction(() => score.paused && birds[0].gain.value < .001)
+      await page.waitForTimeout(500)
+      assert(await page.evaluate(() => score.paused))
+    }
+    const checkLevel = async previous => {
+      const volume = await page.evaluate(() => score.volume)
+      assert(Math.abs(volume - previous * .6) < 1e-6, 'Expected 60% of ' + previous + ', got ' + volume)
+    }
+    await page.goto(process.env.MAKERS_URL || 'http://127.0.0.1:3000')
+    await page.waitForSelector('#visit3')
+    assert.deepEqual(requests, [])
+    await click('sound')
+    await page.reload()
+    await page.keyboard.press('Shift')
+    assert.equal(await page.getAttribute('#sound', 'aria-pressed'), 'false')
+    assert.deepEqual(requests, [])
+    await click('sound')
+    await playing()
+    await page.waitForFunction(() => birds[0]?.gain.value > .1)
+    await checkLevel(.24)
+
+    await click('help')
+    await page.evaluate(async () => {
+      await window.sample()
+      await window.tap('down')
+      await window.seek('#musicVolume')
+      await window.tap('left')
+    })
+    assert.equal(await page.inputValue('#musicVolume'), 'faint')
+    await checkLevel(.11)
+    await page.selectOption('#musicVolume', 'full')
+    await checkLevel(.47)
+    await playing()
+    await page.selectOption('#musicVolume', 'off')
+    await quiet()
+    await click('close')
+    await page.waitForFunction(() => birds[0].gain.value > .1 && score.paused)
+    await page.reload()
+    await page.keyboard.press('Shift')
+    await page.waitForFunction(() => birds[0]?.gain.value > .1)
+    assert.equal(await page.evaluate(() => players.size), 0)
+    await click('help')
+    assert.equal(await page.inputValue('#musicVolume'), 'off')
+    await page.selectOption('#musicVolume', 'soft')
+    await playing()
+    await click('guideSound')
+    await quiet()
+    assert(await page.isDisabled('#musicVolume'))
+    await click('guideSound')
+    await click('close')
+    await playing()
+    await checkLevel(.24)
+    console.log('Gesture start, mute, music-only volume, saved preferences and simulated Xbox adjustment passed')
+
+    await click('regionalMap')
+    await quiet()
+    await click('leaveMap')
+    await playing()
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await quiet()
+    await page.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await playing()
+
+    await click('visit3')
+    await page.waitForSelector('#forgeStudio')
+    await page.waitForFunction(() => birds[0].gain.value > .03 && birds[0].gain.value < .08)
+    await click('forgeStudio')
+    await page.waitForFunction(() => birds[0].gain.value < .001 && !score.paused)
+    await click('leave')
+    await playing()
+    await page.evaluate(() => {
+      window.atPause = score.currentTime
+      score.pause()
+    })
+    await page.waitForFunction(() => !score.paused && score.currentTime > atPause + .25, undefined, { timeout: 5000 })
+    console.log('Unexpected pause recovered in the workshop with no menu or input')
+
+    // Cross the second song and the loop point with no gesture or source swap.
+    await page.evaluate(() => { score.defaultPlaybackRate = score.playbackRate = 16 })
+    await page.waitForFunction(() => score.currentTime > 153)
+    await page.waitForFunction(() => score.currentTime > 350)
+    await page.waitForFunction(() => score.currentTime > 1 && score.currentTime < 60 && !score.paused)
+    assert.deepEqual(await page.evaluate(() => songs), ['river-gate.mp3'])
+    assert.deepEqual(await page.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pagehide'))
+      return [players.size, score.paused, birds.length, birds[0].context.state]
+    }), [1, true, 1, 'closed'])
+    console.log('Map, background tab, yard, Forge, continuous score loop and teardown passed')
+
+    await page.route('**/audio/birds.mp3', route => route.abort())
+    await page.reload()
+    await click('shut')
+    await playing()
+    await page.unroute('**/audio/birds.mp3')
+    await page.route('**/audio/river-gate.mp3', route => route.abort())
+    await page.reload()
+    await click('shut')
+    await page.waitForFunction(() => score.error && birds[0]?.gain.value > .1)
+    await click('log')
+    await page.waitForSelector('#visit3')
+    assert.deepEqual(errors, [])
+    console.log('Either recording can fail without interrupting the other or blocking the journal')
+  } finally {
+    await browser.close()
+  }
+})()

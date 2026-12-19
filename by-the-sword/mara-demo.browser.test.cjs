@@ -14,6 +14,13 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     const errors = []
     page.setDefaultTimeout(60000)
     page.on('pageerror', e => { console.error(e); errors.push(e.message) })
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play = function (...args) {
+        window.music = this
+        return play.apply(this, args)
+      }
+    })
     const read = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('last-crossing/makers-career-v2')))
     const click = selector => page.locator(selector).click()
     const fits = async () => {
@@ -48,14 +55,19 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     await click('[data-brief="1"]')
     await page.locator('.orderDetail').getByRole('button',{name:/Deliver/}).click()
     const ready = await read()
+    const beforeFilm = await page.evaluate(() => music.currentTime)
+    assert(beforeFilm > 0)
     await click('#deliver')
     // No Watch, Play or Report clicks between delivery and the two replies.
     await page.waitForSelector('dialog[open] .encounter #runFilm:enabled')
+    const pausedAt = await page.evaluate(() => music.currentTime)
+    assert(await page.evaluate(() => music.paused))
     const paid = await read()
     assert.equal(paid.archive.length, 1)
     assert.equal(paid.silver, ready.silver + paid.archive[0].paid)
     assert.match(await page.innerText('.sides'), /Mara’s brother.*Your sword/)
     await page.waitForSelector('.boutResult')
+    assert.equal(await page.evaluate(() => music.currentTime), pausedAt)
     assert.equal(await page.innerText('#runFilm'), 'Replay')
     const report = await page.innerText('.boutResult')
     assert.match(report, /Won the final.*I caught Beran.*— Mara’s brother/s)
@@ -64,6 +76,7 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     await shot('mara-final')
     await page.keyboard.press('Escape')
     await page.waitForSelector('#watchEncounter:focus')
+    await page.waitForFunction(time => !music.paused && music.currentTime > time, pausedAt)
     await click('#back')
     await click('#library')
     await click('.archive .entry')

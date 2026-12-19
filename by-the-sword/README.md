@@ -16,6 +16,14 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 Run all eleven simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
+### River Gate audio
+
+Click or press a key to start the music and birdsong in the development build. Walk from the yard toward the hearth to hear the birds recede. The music continues while you forge and inspect weapons. It pauses for the regional map, commission fights and background tabs.
+
+Use **Menu → Settings → Music volume** to choose Off, Faint, Soft (default) or Full. Off leaves the birds and workshop effects on. The speaker button and **Workshop sound** mute both music and effects. The browser remembers these settings separately from career progress.
+
+RandomMind’s *The Bard’s Tale* and *Exploration* play in a continuous loop over isaiah658’s field recording *Ambient Bird Sounds*. The [three CC0 recordings](audio/README.md) ship with the game. Run `node audio.browser.test.cjs` on the served build to check volume, both transitions, recovery from an unexpected pause and missing files.
+
 ### Managing commissions
 
 Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Choose a patron or village order to see its requirements and available actions. The first four patron requests unlock in sequence. Once multiple briefs are available, you can accept several and switch between them. Selecting work in the yard leaves you there. Walk to the Forge and press E or A to use it.

@@ -1,4 +1,5 @@
 import {storage} from './storage'
+import {musicLevel, setMusicLevel} from './soundtrack'
 import {graphicsKey, quality} from './optics'
 
 const bindings = [
@@ -71,6 +72,7 @@ const settings = `<div class="settingsPage">
   <div id="graphicsStatus" role="status"></div>
   <label>Controller look speed <select id="lookSpeed"><option value="0.6">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label>
   <label>Workshop sound <button id="guideSound"></button></label>
+  <label>Music volume <select id="musicVolume"><option value="off">Off</option><option value="faint">Faint</option><option value="soft">Soft</option><option value="full">Full</option></select></label>
 </div>`
 
 const pages = ['Settings','Controls','Guide']
@@ -120,7 +122,11 @@ export function setupStart(dialog: HTMLDialogElement, speed: number, changeSpeed
     }
   }
   const sound = get('guideSound')
+  const music = get('musicVolume') as HTMLSelectElement
+  music.value = musicLevel
+  music.onchange = () => setMusicLevel(music.value as typeof musicLevel)
   const soundLabel = () => {
+    music.disabled = !soundOn()
     sound.textContent = soundOn() ? 'On' : 'Off'
     sound.setAttribute('aria-pressed',String(soundOn()))
   }

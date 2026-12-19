@@ -1,6 +1,6 @@
 # By The Sword · Input actions
 
-This inventory covers the development build through the Session 05 walking changes. Start at [Forge](#three-ways-to-reach-forge) or jump to [walking](#walking-and-the-yard), [desk](#journal-and-stations), [orders and staff](#orders-and-staff), [saves](#rest-and-named-saves), [gallery](#design-tools-and-stock), [timed work](#timed-work), [inspection](#model-viewer-mark-and-delivery) or [travel](#map-and-correspondence).
+This inventory covers the development build through Session 08 and the [River Gate audio settings](../README.md#river-gate-audio). Start at [Forge](#three-ways-to-reach-forge) or jump to [walking](#walking-and-the-yard), [desk](#journal-and-stations), [orders and staff](#orders-and-staff), [saves](#rest-and-named-saves), [gallery](#design-tools-and-stock), [timed work](#timed-work), [inspection](#model-viewer-mark-and-delivery) or [travel](#map-and-correspondence).
 
 ## Reading the tables
 
@@ -147,7 +147,8 @@ See [controller dispatch](../controller.ts), [focus and values](../pad-focus.ts)
 | Context and action | Binding and focus | Press, hold, release and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
 | Header · Workshop | Workshop button | Returns to the room and leaves the viewer or gallery. | Read | B from gallery or viewer · run |
-| Header · toggle sound | Sound button | One toggle for workshop sound and tones. First key or pointer down can unlock audio. Map music has its own toggle. | Read | Menu → Workshop sound → A · read |
+| Header · toggle sound | Speaker button or Menu → Settings → Workshop sound | Toggles music, birds, workshop effects and tones. The browser remembers the choice. A click or key may be required to start audio. Map music has its own toggle. | [audio](../audio.browser.test.cjs) | Menu → Workshop sound → A · read |
+| Settings · music volume | Tab to Music volume and use the native picker | Off, Faint, Soft (default) or Full. Off keeps birds and effects. Muting Workshop sound disables this picker and preserves the selection. | audio | Left/right changes the value · [simulated](../audio.browser.test.cjs) |
 | Yard · header | Workshop, Commissions, Collection or Menu button | Use a heading directly or Tab and Enter. | menu, room | LB/RB wrap through the four headings. A selects, B cancels. No station routing · room, menu |
 | Header · Menu | Menu button or P. Close receives keyboard focus. Q/E or click Settings, Controls or Guide | Scroll the bindings and guide with up/down or wheel. P closes Menu. | menu, input | Menu opens or closes, LB/RB change tabs · menu |
 | Settings · fullscreen | Fullscreen button, click or Enter | Exit fullscreen returns to the window. Browser restrictions show a message. | menu (enter, exit and blocked) | A subject to browser activation policy · read |
