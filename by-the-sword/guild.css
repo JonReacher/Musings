@@ -236,10 +236,6 @@ body .brand {color:#f7d9a1;text-shadow:0 2px 2px black}
   color:#f2d192;text-shadow:0 1px 3px #000;
 }
 #drawing .study svg {color:#edbc6c}
-#drawing .study img {
-  /* Reuse the focused thumbnail's alpha until the first part is chosen. */
-  filter:brightness(0) invert(76%) sepia(49%) saturate(330%) hue-rotate(352deg) drop-shadow(1px 4px 5px #000b);
-}
 #atelier .slotbar .lit span {color:#602700}
 #atelier .motifs button {
   background:radial-gradient(ellipse at 45% 25%,#7c5b3f70,#120a04ce),var(--hide);

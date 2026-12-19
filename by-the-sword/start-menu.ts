@@ -2,7 +2,7 @@ import {graphicsKey, quality} from './optics'
 
 const bindings = [
   ['Menus'],
-  ['Start menu', 'Menu', 'P or Start'],
+  ['Open menu', 'Menu', 'P or Menu'],
   ['Categories', 'LB / RB', 'Q / E'],
   ['Pages, parts & stock', 'LT / RT', 'Z / C'],
   ['Move selection', 'D-pad or right stick', 'Arrows or WASD'],
@@ -14,7 +14,8 @@ const bindings = [
   ['Walk / look', 'Left / right stick', 'WASD / mouse'],
   ['Fine aim / level view', 'Hold LT / click right stick', ''],
   ['Cursor / release mouse', '', 'Alt / Esc'],
-  ['Choose a station', 'LB / RB', 'Click a label'],
+  ['Workshop, Collection, Menu', 'LB / RB then A', 'Click a heading'],
+  ['Walk to a station', 'Y → Walk to', 'Click a label'],
   ['Use station / stop', 'A or RT / B', 'E / Esc'],
   ['Journal / inventory', 'Y / X', 'J / Inventory'],
   ['Labels / collection', 'D-pad up / down', 'H / Collection'],
@@ -73,7 +74,7 @@ const pages = ['Settings','Controls','Guide']
 export const startMenu = `<div id="startMenu">
   <div class="bindings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <h1>By The Sword</h1>
-  <div class="categoryBar" role="group" aria-label="Start menu">
+  <div class="categoryBar" role="group" aria-label="Menu categories">
     ${pages.map(name => `<button aria-controls="start${name}">${name}</button>`).join('')}
   </div>
   <div class="startPage">

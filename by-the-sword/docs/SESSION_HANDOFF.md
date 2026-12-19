@@ -1,12 +1,12 @@
 # By The Sword · Current handoff
 
-## Resume Session 04 · Xbox controls · playtest Start and weapon inspection
+## Resume Session 04 · Xbox controls · playtest the header and Forge
 
 | Progress | Current state |
 | --- | --- |
 | Last verified numbered session | **03 · Action inventory**. The [inventory](INPUT_ACTIONS.md#xbox-controls) now also records the pad paths and separates simulated checks from source review. |
-| Current session | **04 · Xbox controls**. [Start](../start-menu.ts) has Settings, Controls and Guide. The menus and HUD reuse the Guild Ledger artwork. The Forge shows silhouettes on dark leather. Right-stick click toggles rotation in Stock and the viewer. Automated checks cover menu navigation, fullscreen, the opening delivery, named restore and travel. |
-| First action | On this branch, serve a fresh [development build](../README.md#xbox-controls-in-the-development-build) on localhost or HTTPS. With a physical Xbox pad press Menu, try Fullscreen, press RB for Controls and scroll the list. Follow the [hardware check](INPUT_ACTIONS.md#physical-controller-check) including repeated triggers, pointer handoff and weapon rotation. |
+| Current session | **04 · Xbox controls**. In the yard LB/RB highlight Workshop, Collection and [Menu](../start-menu.ts). A selects and B cancels. Walk up to use a station. The Forge draws only selected parts on the dark board. Right-stick click still toggles weapon rotation. Simulated checks cover the header, menus, Forge, delivery, named restore and travel. |
+| First action | Serve a fresh [development build](../README.md#xbox-controls-in-the-development-build) on this branch over localhost or HTTPS. With a physical Xbox controller close the journal, press RB twice and A to open Menu, then RB for Controls. Follow the [hardware check](INPUT_ACTIONS.md#physical-controller-check), including walking to Forge and confirming the drawing stays empty until selection. |
 | Outstanding checks | The cloud machine had no physical pad. Check stick drift, repeat timing, diagonals, trigger feel and prompt legibility from playing distance and record device, browser and results separately from the [automated results](DEVELOPMENT_LOG.md). Laptop performance also remains unmeasured. |
 | Next after verification | **05 · Walking**. Once the controller check passes, update this table and stop. Start 05 by tracing the grid route and look-ahead in `first.ts` and the segment checks in `yard.test.ts`. |
 
@@ -19,10 +19,10 @@ Follow all numbered [roadmap](CAMPAIGN_ROADMAP.md) rows in order. Resume incompl
 | Topic | Last known state | Where to resume |
 | --- | --- | --- |
 | Campaign | Follow the progress table above. | Revisit the [Mara referral](GAME_DESIGN.md#9-a-prompt-for-the-first-change) with the first playable checks in Session 10. |
-| Combat | The knight keeps its action buttons. The bindings moved to Start → Controls. The simulated opening knife landed X, Y and RT hits. The keyboard, mouse, toolbar, practice and inventory checks also passed. | Review `trial.ts` and run `npm run test:trial` for trial changes. |
-| Graphics | The [workshop UI](../workshop-ui.css) shares three painted sheets with the journal. Start requests fullscreen for the entire document. Browser policy can require mouse or keyboard activation. | See `graphics.test.cjs` and the roadmap performance check before adding a room. |
+| Combat | The knight keeps its action buttons. The bindings moved to Menu → Controls. The simulated opening knife landed X, Y and RT hits. The keyboard, mouse, toolbar, practice and inventory checks also passed. | Review `trial.ts` and run `npm run test:trial` for trial changes. |
+| Graphics | The [workshop UI](../workshop-ui.css) shares three painted sheets with the journal. Menu requests fullscreen for the entire document. Browser policy can require mouse or keyboard activation. | See `graphics.test.cjs` and the roadmap performance check before adding a room. |
 | Economy | Economy simulations passed in 03. No balance change assigned. | Review `economy.test.ts` and `transactions.ts`. Run `npm run test:sim`. |
 | World Map | Pad controls reach all twelve stops, the book and post. The simulated trip to Wulfhamstead survived pause, reload, resume and skip. | Check `atlas/map.js`, `regional-map.ts` and `regional-map.browser.test.cjs` before extending travel. |
-| Bug Fixes | Check the hard stops and mouse-to-controller cursor change in the [menu suite](../menus.browser.test.cjs). E opens a nearby station once. The grid follows the current layout, including after a resize. Held A stays on the new screen. Disconnect or blur during grinding discards contact. A held RT on reconnect waits for neutral. | Keep the [menu](../menus.browser.test.cjs), input and workshop regressions when adding controller actions. |
+| Bug Fixes | The [menu suite](../menus.browser.test.cjs) covers header focus, trigger limits, cursor changes and selected-only Forge silhouettes. E opens a nearby station once. The grid follows the current layout, including after a resize. Held A stays on the new screen. Disconnect or blur during grinding discards contact. A held RT on reconnect waits for neutral. | Keep the [menu](../menus.browser.test.cjs), input and workshop regressions when adding controller actions. |
 
 [Session starters and closeout](SESSIONS.md) · [History](DEVELOPMENT_LOG.md) · [Decisions](DECISIONS.md) · [Roadmap](CAMPAIGN_ROADMAP.md)

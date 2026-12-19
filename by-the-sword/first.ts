@@ -72,7 +72,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const pos=new T.Vector3(...spawn.position),point=new T.Vector3()
  let lastRender=0,yaw=spawn.yaw,pitch=spawn.pitch,previous=0,raf=0,stride=.5,sway=0,walkSpeed=0,nearest=-1
  let path=[],destination=-1,joyX=0,joyZ=0,drag=null,running=false,dirty=true
- let padX=0,padZ=0,selected=-1,usingPad=false
+ let padX=0,padZ=0,usingPad=false
  const keys=new Set<string>(),clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
  const audio=ambience(enabled,room.sounds,signal)
  function unlock(){if(running&&active())audio.start()}
@@ -101,7 +101,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  trial=mounted.trial
  observer.observe(canvas)
  resize()}
- function clear(){padX=padZ=0;selected=-1;edge=0;root.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
+ function clear(){padX=padZ=0;edge=0;root.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
  let cursor=false, edge=0
  function capture(){
    if (!cursor && !opened() && !trial?.active && destination<0 && !document.pointerLockElement)
@@ -129,10 +129,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  function turn(dx,dy){
  if(!running||!active()||opened()||trial?.active)return
  path=[];destination=-1;yaw-=dx*.0036;pitch=clamp(pitch-dy*.0036,-1.24,1.27);dirty=true}
- function target(){
- if(nearest!==-1)enter(nearest)
- else if(use.dataset.station)go(+use.dataset.station)
- }
+ function target(){if(nearest!==-1)enter(nearest)}
  use.onclick=target
  function hud(){
  nearest=-1;let best=Infinity
@@ -159,15 +156,14 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<gap&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
  a.style.top=(parseFloat(b.style.top)+46)+'px'
  }
- const focus=selected<0?nearest:selected
- use.hidden=destination<0&&focus<0
+ use.hidden=destination<0&&nearest<0
  if(!use.hidden)use.textContent=destination>=0?'Walking to '+stations[destination].name+'…':
-   (usingPad?'A  ·  '+(selected>=0&&selected!==nearest?'Walk to ':''):'E  ·  ')+stations[focus].name
+   (usingPad?'A  ·  ':'E  ·  ')+stations[nearest].name
  use.disabled=destination>=0
  }
  function pad(input:PadFrame|null,sensitivity=1){
    if(!input){
-     if(usingPad){padX=padZ=0;selected=-1;usingPad=false;dirty=true}
+     if(usingPad){padX=padZ=0;usingPad=false;dirty=true}
      return
    }
    if(!running||!active()||opened())return
@@ -181,7 +177,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
      return
    }
    if(lx||ly||rx||ry){
-     destination=selected=-1;path=[];dirty=true
+     destination=-1;path=[];dirty=true
      const gain=dt*sensitivity*(lt? .35:1)
      if(rx||ry)turn(rx*gain*580,ry*gain*420)
    }
@@ -190,19 +186,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    if(press==='b'){clear();dirty=true}
    if(press==='y')enter(-1)
    if(press==='x'){pause();arrive(5)}
-   if(destination>=0)return
-   if(press==='lb'||press==='rb'){
-     const step=press==='lb'?-1:1
-     let i=selected>=0?selected:nearest>=0?nearest:step>0?-1:0
-     for(let n=0;n<marks.length;n++){
-       i=(i+step+marks.length)%marks.length
-       if(marks[i]){selected=i;dirty=true;break}
-     }
-   }
-   if(press==='a'||press==='rt'){
-     if(selected>=0&&selected!==nearest)go(selected)
-     else if(nearest>=0)target()
-   }
+   if(destination<0&&(press==='a'||press==='rt'))target()
  }
  function tick(ms){
  if(!running)return

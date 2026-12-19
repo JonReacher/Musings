@@ -62,7 +62,7 @@ export function ensureFocus(scope: Scope) {
   return target
 }
 
-export function cycle(list: Control[], selected: Control | undefined, step: number) {
+export function cycle<T extends Control>(list: T[], selected: T | undefined, step: number) {
   const i = selected ? list.indexOf(selected) : -1
   return list[(i < 0 ? (step > 0 ? 0 : list.length-1) : i + step + list.length) % list.length]
 }

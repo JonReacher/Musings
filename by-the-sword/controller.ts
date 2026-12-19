@@ -134,6 +134,20 @@ function keyboardMenus() {
 
 export function controller(room: ReturnType<typeof workshop>,
   view: (frame: PadFrame, heat: boolean) => void, sensitivity: () => number) {
+  // The yard's bumpers move focus only. Opening on every step would trap
+  // the second bumper press inside the first dialog.
+  const header = byId('bench').parentElement!
+  const categories = Array.from(header.querySelectorAll('button'))
+  let picked: HTMLButtonElement | undefined
+  function highlight(button?: HTMLButtonElement) {
+    if (picked === button) return
+    picked?.blur()
+    picked = button
+    header.classList.toggle('choosing', !!button)
+    for (const item of categories) item.classList.toggle('active',item === (button ?? categories[0]))
+    button?.focus({preventScroll:true})
+  }
+
   let previous: Scope | undefined
   let blockTriggers = false, rotating = false, centerStick = false
   function rotate(value: boolean) {
@@ -148,7 +162,10 @@ export function controller(room: ReturnType<typeof workshop>,
       if (rotating) rotate(false)
       centerStick = false
       padHandlers.get(previous)?.(null)
-      if (previous === byId('world')) room.pad(null)
+      if (previous === byId('world')) {
+        highlight()
+        room.pad(null)
+      }
       blockTriggers = !!(input?.lt || input?.rt) && input.press !== 'rt' && input.press !== 'lt'
     }
     previous = scope
@@ -190,7 +207,20 @@ export function controller(room: ReturnType<typeof workshop>,
       if (press === 'menu') return byId('help').click()
       if ((id === 'world' || id === 'desk') && !scope.classList.contains('testing') && press === 'view') return room.map()
       if (id === 'world') {
-        if (press === 'down' && !scope.classList.contains('testing')) return byId('library').click()
+        if (scope.classList.contains('testing')) {
+          highlight()
+          return room.pad(input,sensitivity())
+        } else if (press === 'lb' || press === 'rb') {
+          highlight(cycle(categories,picked ?? categories[0],press === 'lb' ? -1 : 1))
+        } else if (picked && (press === 'a' || press === 'b')) {
+          const button = picked
+          highlight()
+          if (press === 'a') button.click()
+          return
+        } else if (picked && (press || input.lx || ly || input.rx || input.ry)) {
+          highlight()
+        }
+        if (press === 'down') return byId('library').click()
         return room.pad(input,sensitivity())
       }
       const model = scope.matches('main') || (id === 'atelier' && !!scope.querySelector('#stock.lit') &&

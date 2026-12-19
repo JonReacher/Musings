@@ -46,3 +46,9 @@ The two pages are spatial destinations. LT and Z go left, RT and C go right. At 
 Keep the [bindings table](../start-menu.ts) one bumper press from Settings so the yard, work stages and map can use the full height of the screen. Keep the navigation cues on the rows they operate. Request fullscreen on the document root so the same canvas and dialog remain available across screen changes. Show a retry message if the browser requires a click or key.
 
 In Stock and inspection, the right stick normally moves focus. A stick click gives the weapon viewer the axes until a second click or B. Keep hold-X for a quick look. Discard the rotation state on a device or screen change to avoid turning the next item accidentally. The dark Forge board keeps the pale design legible and preserves the finished metal reveal.
+
+## 2026-12-19 · Confirm header choices and Forge parts explicitly
+
+In the yard, bumpers move the highlight across Workshop, Collection and Menu. Wait for A so a player can pass over Collection to reach Menu without entering a dialog. Inside a menu the bumpers still switch its categories. A nearby station uses A or RT and longer routes remain available from the journal or station pins.
+
+A focused style is a browsing position. Only the chosen parts belong on the Forge drawing. This keeps an untouched plan empty when focus first lands on a blade or the pointer crosses a thumbnail.

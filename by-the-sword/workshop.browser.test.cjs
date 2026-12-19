@@ -62,23 +62,35 @@ const fixture = buildSync({
     await page.waitForSelector('#walk3')
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
 
-    // Cycle only the available stations. The pad takes over a route without
-    // changing the career, and keyboard input restores the ordinary HUD.
+    // Header navigation never sets a walking destination, even in a different room.
+    assert.deepEqual(await page.locator('header nav button').allTextContents(),['Workshop','Collection','Menu'])
     await page.evaluate(async () => {
       await window.sample()
       await window.sample('axes',[.12,0,-.13,.1])
       await window.sample('axes',[0,0,0,0])
     })
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
-    await page.evaluate(() => window.tap('lb'))
-    await page.waitForFunction(() => document.querySelector('#use').textContent.includes('Display'))
-    await page.evaluate(() => window.tap('rt'))
-    await page.waitForFunction(() => document.querySelector('#use').disabled)
+    const tap = k => page.evaluate(key => window.tap(key),k)
+    for (const [key,id] of [['lb','help'],['rb','bench'],['rb','library'],['rb','help'],['rb','bench'],['lb','help']]) {
+      await tap(key)
+      assert.equal(await page.locator('header nav .active:focus').getAttribute('id'),id)
+      assert(await page.isHidden('#use'))
+    }
+    await tap('b')
+    assert.equal(await page.locator('header nav .active').getAttribute('id'),'bench')
+    await tap('rb')
+    await tap('lb')
+    await tap('a')
+    assert.equal(await page.locator('header nav.choosing, dialog[open], #shop.reading').count(),0)
+    await tap('rt')
+    assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
+    assert(await page.isHidden('#use'))
+    await tap('rb')
     await page.evaluate(async () => {
       await window.sample('axes',[0,0,.7,-.5])
       await window.sample('axes',[0,0,0,0])
     })
-    await page.waitForFunction(() => !document.querySelector('#use').disabled)
+    assert.equal(await page.locator('header nav .active').getAttribute('id'),'bench')
     await page.evaluate(() => window.tap('up'))
     assert(await page.locator('body.usingPad').count())
     assert.equal(await page.locator('#tips,#padHint').count(),0)
@@ -162,7 +174,7 @@ const fixture = buildSync({
       return [window.view.signal.aborted, window.view.scene.children.length, !!document.querySelector('#walkCanvas')]
     }), [true, 0, false])
     assert.deepEqual(errors, [])
-    console.log('Moved Forge, manual, pin and journal access, reload, viewer returns and room teardown passed')
+    console.log('Header cycling, moved Forge, manual, pin and journal access, reload, viewer returns and room teardown passed')
   } finally {
     await browser.close()
   }

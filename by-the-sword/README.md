@@ -30,7 +30,7 @@ The test exercises all three keyboard, mouse and toolbar actions, checks movemen
 
 ### Forge gallery
 
-At Forge, select Open forge. Choose a part and style for each slot. After work starts, reload and use the journal to resume or scrap unfinished work. Inspect or sell completed pieces from Stock.
+At Forge, select Open forge. Choose a part and style for each slot. The design board only draws parts you select. After work starts, reload and use the journal to resume or scrap unfinished work. Inspect or sell completed pieces from Stock.
 
 Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
@@ -42,7 +42,7 @@ See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inpu
 
 ### Xbox controls in the development build
 
-Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. LB/RB switch categories in Start, the journal and Forge. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the D-pad or right stick. A selects, B backs out and the left stick scrolls. Press Menu, P or the Start button to open Settings. Choose Fullscreen there. A browser may require a click or Enter. One RB opens Controls with the Xbox and keyboard bindings for each activity. In the yard use the sticks to walk and look, A to interact, LB/RB to choose a station, X for Inventory, Y for the journal and View for the map. For a name, A types, X erases, Y accepts and B cancels.
+Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. In the yard, LB/RB highlight Workshop, Collection and Menu. Press A to choose, or B to resume walking. Inside a menu, LB/RB switch its own categories. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the D-pad or right stick. A selects, B backs out and the left stick scrolls. Press the controller Menu button, press P or click Menu to open Settings. Choose Fullscreen there. A browser may require a click or Enter. One RB opens Controls with the Xbox and keyboard bindings for each activity. In the yard use the sticks to walk and look, A or RT at a nearby station, X for Inventory, Y for the journal and View for the map. For a name, A types, X erases, Y accepts and B cancels.
 
 The same menus support Q/E for categories, Z/C for the second row, arrows or WASD to move, Enter to choose and Escape to return. Click or tap a heading to jump to its page. Mouse or touch input clears the key hints. In Stock or the weapon viewer, click the right stick and move it to rotate. Use the triggers to zoom and the left stick to pan. Click again or press B to return to the grid. Holding X also works for a quick look.
 
@@ -78,7 +78,7 @@ Run `node tools.test.cjs` and `node career.test.cjs` with the built game served 
 
 ### River Gate graphics
 
-Open **Start → Settings**, change Workshop graphics, then reload. Automatic uses baked lighting on recognized software renderers, Balanced on touch-first devices, and High on capable desktops. Performance caps resolution and bakes diffuse lighting with animated hearth highlights. Balanced uses physical materials with bump maps and a fixed reflection probe where supported. High adds a higher pixel budget and a depth-aware HDR pass for contact shadows, bloom and highlight compression. Without floating-point render targets High falls back to Balanced. The setting is local to this browser and separate from career progress.
+Open **Menu → Settings**, change Workshop graphics, then reload. Automatic uses baked lighting on recognized software renderers, Balanced on touch-first devices, and High on capable desktops. Performance caps resolution and bakes diffuse lighting with animated hearth highlights. Balanced uses physical materials with bump maps and a fixed reflection probe where supported. High adds a higher pixel budget and a depth-aware HDR pass for contact shadows, bloom and highlight compression. Without floating-point render targets High falls back to Balanced. The setting is local to this browser and separate from career progress.
 
 With the built game running on port 3000, run `node graphics.test.cjs` to check the high-quality path and preference control in Chromium. The test writes a reference capture to `/tmp/river-gate-high.png`.
 

@@ -325,5 +325,4 @@
   mask-image:radial-gradient(ellipse,#000 62%,transparent);
 }
 #drawing .study svg {width:15%;max-height:36%;opacity:.64}
-#drawing .study img {inset:12% 12% 16%;width:76%;height:72%;object-fit:contain}
 #drawing .study div {position:absolute;bottom:5%;font:600 clamp(11px,1.2vw,17px) Cinzel;letter-spacing:1.4px}

@@ -139,9 +139,10 @@ function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.sho
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
 $('hint').textContent='Rotating'
-$('help').textContent='Start'
-$('help').setAttribute('aria-label','Start menu')
-$('help').title='Start menu (P)'
+$('bench').parentElement.append($('help'))
+$('help').textContent='Menu'
+$('help').removeAttribute('aria-label')
+$('help').title='Menu (P)'
 $('help').onclick=()=>{
  if(document.pointerLockElement)document.exitPointerLock()
  modal(startMenu)

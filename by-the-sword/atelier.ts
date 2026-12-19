@@ -103,18 +103,6 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  else $('display').insertAdjacentHTML('beforeend','<div id="drawing">'+gradeBar(p.some(Boolean)?d.d:0)+(p.some(Boolean)?image(sample(t,p),-2):
  '<div class="study">'+emblem('forge')+'<div>Choose a '+row[j].toLowerCase()+' style</div></div>')+'</div>')
  }
- // Reuse the gallery thumbnail on the empty drawing board. Only a chosen
- // part goes into the actual plan, so browsing never alters a design.
- function study(event:Event){
-   if(event.type==='pointerover'&&document.body.classList.contains('usingPad'))return
-   const button=(event.target as HTMLElement).closest<HTMLButtonElement>('[data-pattern]')
-   const board=root.querySelector<HTMLElement>('.study')
-   if(!button||!board)return
-   board.replaceChildren(button.querySelector('img')!.cloneNode(),document.createElement('div'))
-   board.lastElementChild!.textContent=partName(t,j,+button.dataset.pattern!)+' · '+slots[t][j]
- }
- root.addEventListener('focusin',study)
- root.addEventListener('pointerover',study)
  root.addEventListener('click',e=>{
  const b=(e.target as HTMLElement).closest('button')
  if(!b||b.disabled||running||busy||b.closest('section'))return
