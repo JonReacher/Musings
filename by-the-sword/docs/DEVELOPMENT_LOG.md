@@ -113,3 +113,9 @@ Connected walking, trials, panels, settings, the model viewer and slots in `firs
 - Added [roles in early England](GAME_DESIGN.md#roles-in-early-england) and revised the commission, fitting, art and referral examples. Lady Mara orders her brother’s retirement sword. A thief asks for a dagger with a shorter guard. Updated the campaign roadmap, decisions and handoff.
 - Checked the examples against the patron, visitor and part definitions. Verified local links, heading anchors, table columns and `git diff --check`. This was a documentation change. No game build or gameplay tests ran.
 - The playable commission, gift contact and test fixture still use Mara’s old title. Check those together with restored orders when changing game text. Session 04 remains open. Resume the [physical controller check](INPUT_ACTIONS.md#physical-controller-check) by closing the journal and cycling the yard header.
+
+## 2026-12-19 · Campaign design · Desktop only · 97e30f4
+
+- Set the [desktop-only scope](GAME_DESIGN.md#desktop-only) in the guide, campaign roadmap, decisions and handoff. Replaced the phone-width conversation check with the 1280 × 720 laptop baseline. Retained keyboard, mouse and Xbox controller coverage.
+- Reviewed the current design and release criteria for mobile requirements. Checked local links, headings, table columns and `git diff --check`. No code, tests or release assets changed. No build or gameplay tests ran.
+- Session 04 still needs the [physical controller check](INPUT_ACTIONS.md#physical-controller-check). Start on desktop by closing the journal and cycling the yard header. Laptop performance remains unmeasured.

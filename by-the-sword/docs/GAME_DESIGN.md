@@ -22,6 +22,12 @@ For example, test an embargo with one delayed shipment, two available materials 
 
 See [a worked prompt and verification plan](#9-a-prompt-for-the-first-change).
 
+### Desktop only
+
+**By The Sword is a desktop-only game. It does not need to be playable on a phone.** Design for desktop and laptop browsers. Use the [1280 × 720 laptop baseline](#a-modest-laptop-is-the-baseline) for layout and performance checks. The full career must be playable with keyboard and mouse or with an Xbox controller.
+
+Existing touch controls can stay. Phone layouts, touch-only controls and mobile playtests fall outside the design and release requirements.
+
 ### Where the player goes
 
 **Plan for three playable 3D workshops. Five is the ceiling for the entire game.** The player walks, works and tests weapons within a workshop and its immediate yard. Inspection uses the existing object viewer. Everything beyond the boundary happens through portraits, the journal and the illustrated map. Spend the art budget where the player spends time.
@@ -42,12 +48,12 @@ Before approving a brief, ask who pays, who will carry the weapon and what gives
 
 ### Meeting someone
 
-Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue on desktop. In portrait orientation, put a cropped bust above the speaker’s name and leave the replies easy to reach. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
+Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue. Keep the speaker’s name, terms and replies in view together. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
 
 1. **Recognize.** Show the portrait, name, role, place and a short line in the speaker's voice. A letter or report can use the same frame with a different heading. Put important visual information into the text too.
 2. **Understand.** Show the particular piece, set or prior promise being discussed. Keep requirements, preferences, deposit, balance, date and known consequences readable beside the words. A “Because of” link opens the original evidence.
 3. **Choose.** Use explicit actions such as “Show the pair”, “Ask about the steel” and “Decide later”. Show the cost before confirming. Dismissing a conversation leaves it in the journal. Reopening a resolved choice shows the result. It never pays again.
-4. **Return.** Restore the previous station, map stop or journal entry and its focus. Queue interruptions until a safe break. A visitor must never steal a timed swing. On narrow screens, reduce the portrait before cutting off terms or actions. Keep actual text and controls usable if the art fails.
+4. **Return.** Restore the previous station, map stop or journal entry and its focus. Queue interruptions until a safe break. A visitor must never steal a timed swing. When resizing the desktop window, shrink the portrait first to keep terms and actions visible. Keep actual text and controls usable if the art fails.
 
 ### Getting there
 
@@ -108,7 +114,7 @@ Keep **balance point, weight, flex, edge geometry, hardness and aesthetics** on 
 
 **Make failure playable.** Show the flaw, its effect and the cost of each remedy. A warped blade may merit reforging. A decarburized edge might survive a regrind. A cold shut or quench crack can force a restart. Offer a discounted sale for sound lower-grade work and salvage where possible. Preserve earlier limits during rework. Keep a route back from zero cash and stock.
 
-Use sound, shape and text together. Support keyboard, pointer, touch and [Xbox controls](CAMPAIGN_ROADMAP.md#controller-checklist) throughout. Offer reduced motion and untimed alternatives with equal scoring potential. Test without audio or color cues. Cutting and bend tests, the straw knight, tournaments and a guild masterpiece exam should expose different strengths. Let a player explain which action to change next.
+Use sound, shape and text together. Support keyboard and mouse as well as [Xbox controls](CAMPAIGN_ROADMAP.md#controller-checklist) throughout. Offer reduced motion and untimed alternatives with equal scoring potential. Test without audio or color cues. Cutting and bend tests, the straw knight, tournaments and a guild masterpiece exam should expose different strengths. Let a player explain which action to change next.
 
 ### Learning the rhythm
 
@@ -118,7 +124,7 @@ For the first experiment use 55%, 65%, 78%, 90% and 100% of the mastered window 
 
 ## 4. Make every sword worth looking at
 
-Start with one exceptionally well-lit 3D object. Use a dark oak background, soft cool window light and a narrow warm reflection. Turning the piece should reveal a second read, such as a faint pattern or a private dedication. Keep the full silhouette visible before inviting a close-up. Hide the interface in portrait mode.
+Start with one exceptionally well-lit 3D object. Use a dark oak background, soft cool window light and a narrow warm reflection. Turning the piece should reveal a second read, such as a faint pattern or a private dedication. Keep the full silhouette visible before inviting a close-up. Hide the interface for a portrait of the finished piece.
 
 | Visual study | Defining impression | Buyer |
 | --- | --- | --- |
@@ -222,7 +228,7 @@ Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and 
 | Change | Needs | First playable check before expanding |
 | --- | --- | --- |
 | Referral | Existing delivery archive and patron briefs | Iven mentions the sword for Lady Mara’s brother only if she recommended the smith. He offers the job either way. |
-| Portrait conversation | Verified referral logic and existing journal | Show one existing Iven brief in a reusable popup with portrait, readable terms and a journal way back. Accept or dismiss by keyboard, touch, pointer and Xbox controller. Reload without changing terms or awarding anything twice. |
+| Portrait conversation | Verified referral logic and existing journal | Show one existing Iven brief in a reusable popup with portrait, readable terms and a journal way back. Accept or dismiss by keyboard, mouse and Xbox controller. Reload without changing terms or awarding anything twice. |
 | Map arrival | Existing Twelve Kingdoms atlas and one eligible destination | Follow the player marker on an existing route, pause and reload midway, then open exactly one arrival panel for a town without a workshop. Verify existing gifts and timing behavior still work. |
 | Second workshop | Portrait conversation, map arrival and the measured River Gate baseline | First use a labeled River Gate stand-in for the cave. Complete one commission after arrival, with the same save, shared stations and only one active room. Author the cave after that loop works and check it against the same Performance-mode baseline. |
 | Blade fit | Saved stage results and patron evaluation | Use the grind result to explain one edge preference. Two buyers judge the same piece differently. A bounded regrind costs time and can miss the deadline. |
@@ -311,13 +317,15 @@ After Iven’s second brief, repeat his commissions or take up regional work thr
 
 ### Controls, saves and playtest gates
 
-Walk with WASD, turn with the mouse or arrow keys and use E at stations. Click the workshop to capture the mouse. Tap Alt to toggle the cursor. Escape releases capture. On touch, use the stick and swipe. Chapter 21 describes the optional yard assessment.
+Walk with WASD, turn with the mouse or arrow keys and use E at stations. Click the workshop to capture the mouse. Tap Alt to toggle the cursor. Escape releases capture. Chapter 21 describes the optional yard assessment.
 
 The career uses browser storage under `makers-career-v2`. Named saves live at Rest. Stage costs are saved on resolution and previously committed supplies stay spent across reloads. A reload restarts the unresolved interaction. Older finished items, queue progress and earned access carry forward.
 
 For a fresh-player test, record `firstSwordMs` and `firstSwordDeliveryMs` separately from the save. They measure visible session time through saved actions. Ask the player to explain the next brief and costs, then compare an ordinary day with a focused day. Repeat with two routes to court, good and poor gifts, interruptions and reloads. The twenty-minute opening and campaign duration remain hypotheses until measured with players.
 
 ## Earlier versions
+
+These chapters record past builds. The [desktop-only design](#desktop-only) supersedes their mobile playtest requirements.
 
 ## 11. The playable workshop
 

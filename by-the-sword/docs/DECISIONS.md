@@ -35,7 +35,7 @@ Browsers own their native prompts, so controller users get [in-page text entry a
 
 Use one layout for pointer, keyboard and controller. [Journal pages](../journal.ts) and [Forge categories](../atelier.ts) expose the same buttons on every device. Bumpers and Q/E select a category. Triggers and Z/C move between the related pages, parts, products or stock. Only include actions that can be safely browsed without accepting work, starting a journey or spending supplies. Keep the station available until the player leaves its desk.
 
-Use the D-pad or right stick for [spatial movement](../pad-focus.ts) and the left stick to read long pages. A visible row can change length on a phone or lose a disabled action. Use control positions and remember the column through a wide button. Hold X for model inspection so rotating and zooming cannot change a stock selection. The atlas surface, workshop and timed challenges still own their analog controls. Verify the device changes and both viewport sizes in the [menu check](../menus.browser.test.cjs).
+Use the D-pad or right stick for [spatial movement](../pad-focus.ts) and the left stick to read long pages. A visible row can change length when the window resizes or lose a disabled action. Use control positions and remember the column through a wide button. Hold X for model inspection so rotating and zooming cannot change a stock selection. The atlas surface, workshop and timed challenges still own their analog controls. Verify the device changes in the [menu check](../menus.browser.test.cjs). The [desktop-only decision](#2026-12-19--design-for-desktop-only) supersedes the phone-width requirement.
 
 ## 2026-12-19 · Stop the secondary row at each end
 
@@ -56,3 +56,7 @@ A focused style is a browsing position. Only the chosen parts belong on the Forg
 ## 2026-12-19 · Match patrons to their place in early England
 
 In this setting, only men serve as captains. [Lady Mara](GAME_DESIGN.md#2-a-commission-worth-remembering) pays for her brother’s retirement gift. He commands the river guard. Their family connection explains her introduction to Iven and keeps the buyer’s wishes distinct from the wearer’s duties. Apply the [role rule](GAME_DESIGN.md#roles-in-early-england) to authored and generated characters in the [campaign](CAMPAIGN_ROADMAP.md#first-playable-check).
+
+## 2026-12-19 · Design for desktop only
+
+Use the [desktop layout](GAME_DESIGN.md#desktop-only) to keep the workpiece, terms and actions legible together on a modest laptop. Test with keyboard and mouse, then with an Xbox controller. Existing touch controls and phone-sized test cases can stay, but phone playability is outside the [release checks](CAMPAIGN_ROADMAP.md#release-checks).

@@ -2,14 +2,14 @@
 
 **Build depth through work that people remember.** Walk inside a workshop, talk through illustrated popups and travel as one icon on the Twelve Kingdoms map. Aim for three playable workshops and cap the entire career at five. The first useful test needs only River Gate.
 
-This plan covers future work. See [what ships today](GAME_DESIGN.md#current-career--v014), the [design decisions](GAME_DESIGN.md#where-the-player-goes) and the [proposed integration rules](CAREER_INTERFACES.md#planned-campaign-interfaces). Room four and room five are spare capacity. An independent business, a new ruler or a workshop upgrade can change the same room.
+This plan covers future work on the [desktop-only game](GAME_DESIGN.md#desktop-only). See [what ships today](GAME_DESIGN.md#current-career--v014), the [design decisions](GAME_DESIGN.md#where-the-player-goes) and the [proposed integration rules](CAREER_INTERFACES.md#planned-campaign-interfaces). Room four and room five are spare capacity. An independent business, a new ruler or a workshop upgrade can change the same room.
 
 ## First playable check
 
 Try these separately, in order, before investing in another workshop. Use fixtures for later prerequisites. Keep the successful checks as regressions in sessions 10, 16 and 21.
 
 1. **One remembered sale.** Start with the [Lady Mara referral prompt](GAME_DESIGN.md#9-a-prompt-for-the-first-change). Iven mentions the sword she commissioned for her brother only if she recommended the smith. Verify that he offers the same job on the same terms either way, even after a reload.
-2. **One illustrated conversation.** Open First Light from the journal with Iven's portrait, name, one line about the actual sale, terms and two actions. Choose “Review later”, reopen and accept. Leave one active brief with the same terms. Repeat with the portrait unavailable, at phone width and with sound off.
+2. **One illustrated conversation.** Open First Light from the journal with Iven's portrait, name, one line about the actual sale, terms and two actions. Choose “Review later”, reopen and accept. Leave one active brief with the same terms. Repeat at 1280 × 720 with the portrait unavailable and sound off.
 3. **One trip.** Send the player's icon from Acworth to Wulfhamstead. Pause, close and reload, then resume or skip. Open Nell's destination panel once. Return to the journal with the same stock, clock, stamina and silver. A second visit can reopen her shop without repeating a reward.
 4. **One more bench.** After the [performance check](#performance-check), route to Bastards Reach. Use a test-only copy of the River Gate layout labeled “Cave forge”. Enter, finish an order and return. Fail the destination load deliberately and recover the last usable bench. Build the cave only once these checks pass.
 
@@ -20,7 +20,7 @@ Ask the player which sword Iven meant, why they traveled and what they intend to
 Use the branch containing this guide and the preceding tested work. Read the [current handoff](SESSION_HANDOFF.md) and use the following prompt. The number identifies a bounded task, with the prerequisite and stopping point in the same row. If a row is too large, split it at a testable rule and keep its remaining work in the handoff.
 
 ```text
-In JonReacher/Musings, locate the By The Sword game by docs/CAMPAIGN_ROADMAP.md. Implement only the earliest unfinished numbered session in docs/SESSION_HANDOFF.md, starting with 01. Read its section, the relevant GAME_DESIGN.md and CAREER_INTERFACES.md sections, and the nearest test. Check the prerequisite in the integrated code and reuse existing behavior. Keep one active workshop, portrait conversations and player-icon travel. Preserve automatic and named saves, existing inputs and Performance mode. Prove the row's check, including reload, then stop. Update only affected interfaces and action coverage. Leave release bundles and deployment alone. Report revision, changed files, behavior, tests and results, remaining risks and the exact resume point. Update the handoff and development log.
+In JonReacher/Musings, locate the By The Sword game by docs/CAMPAIGN_ROADMAP.md. Implement only the earliest unfinished numbered session in docs/SESSION_HANDOFF.md, starting with 01. Read its section, the relevant GAME_DESIGN.md and CAREER_INTERFACES.md sections, and the nearest test. Check the prerequisite in the integrated code and reuse existing behavior. Keep one active workshop, portrait conversations and player-icon travel. Preserve automatic and named saves, desktop controls and Performance mode. Prove the row's check, including reload, then stop. Update only affected interfaces and action coverage. Leave release bundles and deployment alone. Report revision, changed files, behavior, tests and results, remaining risks and the exact resume point. Update the handoff and development log.
 ```
 
 Start with 01 · Identity and run in numerical order. Finish each row before advancing. Treat the portrait and travel checks as separate tasks within 10 if they have not already been prototyped. Include the Mara referral check in 10. Integrate changes to the same save, calendar, station or UI code one at a time. Start the next session from the tested revision, especially after a schema or path change.
@@ -31,7 +31,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 | --- | --- | --- |
 | 01 · Identity | Current release | Prepare the By The Sword title, game folder, links and assets. The parent Musings repository hosts other projects. Scope any dedicated repository move separately. Check old URLs and restores before changing paths. Keep the existing save keys on the same origin. A new origin needs explicit save transfer. Keep compatibility reads until migration is proven. |
 | 02 · Workshop definition | River Gate | Extract the spawn, station anchors, walkable bounds, obstacles, equipment and room lifecycle from `first.ts`, `interior.ts` and `workshop.ts`. Keep shared rules and one career. Move a station in a test fixture and verify both walking and journal access without changing the live layout. |
-| 03 · Action inventory | Known station actions | Trace keyboard, touch, pointer, dialogs and text entry. Record context, binding, focus, press/hold/release and test status for every action in `docs/INPUT_ACTIONS.md`. Remove sprint from walking, trial movement, stride and hints. Prove one held press cannot confirm two screens. |
+| 03 · Action inventory | Known station actions | Trace keyboard and mouse actions, dialogs and text entry. Note existing touch shortcuts where present. Record context, binding, focus, press/hold/release and test status for every action in `docs/INPUT_ACTIONS.md`. Remove sprint from walking, trial movement, stride and hints. Prove one held press cannot confirm two screens. |
 | 04 · Xbox controls | 03 | Implement the [controller checklist](#controller-checklist) using one Gamepad API input path. Complete an opening sale, save, restore, trial and map trip without mouse or keyboard. Separate simulated and physical results. |
 | 05 · Walking | 02–04 | Keep the grid as fallback. Simplify visible segments, smooth corners within collision bounds and aim by distance along the route. Test doorways, all stations, manual takeover and low frame rates. Sample entire segments in `yard.test.ts` so longer steps cannot cut through walls. |
 
@@ -43,7 +43,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 | 07 · Houses | 06 and the supplied image | Match the reference's silhouettes, rooflines and materials with a few reusable distant shapes. Check them at playing distance in Performance mode. If the image is missing, keep placeholders and continue independent work. |
 | 08 · Cart roads | 06 and fixed settlement positions | Curve paired wagon ruts through worn soil, broken grassy centers and irregular edges. Blend into the distant scene. Check for texture repetition, flicker and obstructions. Roads outside the yard remain scenery. |
 | 09 · Proficiency | 03–04 and [existing timing tests](SKILL_AND_TIMING_BASELINE.md) | Test the [proficiency curve](GAME_DESIGN.md#learning-the-rhythm) using saved stage settings in `workpiece.ts` and the same traces across levels. Compare novice through master, late misses and old pending work. Keep the cost of practice and route to recovery intact. |
-| 10 · First integrated pass | 02–09 as available | Complete the first three [playable checks](#first-playable-check) with the shared controls. Measure the existing and changed River Gate on the same device. Test old saves, all input methods and a failed first sword. Record missing art or hardware checks before approving a second room. |
+| 10 · First integrated pass | 02–09 as available | Complete the first three [playable checks](#first-playable-check) with the shared controls. Measure the existing and changed River Gate on the same device. Test old saves and a failed first sword with keyboard and mouse, then with an Xbox controller. Record missing art or hardware checks before approving a second room. |
 
 ### 11–15 · Weapons worth collecting
 
@@ -96,7 +96,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 
 ## Controller checklist
 
-These are proposed Xbox defaults. The action inventory in 03 is the source for implementation and coverage. For every reachable action record the active screen, pointer, keyboard, touch and pad paths, focus target, press/hold/release behavior, disabled state and test result. Audit the actual listeners and dialogs, including rarely used recovery paths. Add a row whenever a new interaction ships.
+These are proposed Xbox defaults. The action inventory in 03 is the source for implementation and coverage. For every reachable action record the active screen, mouse, keyboard and controller paths, focus target, press/hold/release behavior, disabled state and test result. Audit the actual listeners and dialogs, including rarely used recovery paths. Add a row whenever a new interaction ships.
 
 | Context | Suggested controls | Easy to miss |
 | --- | --- | --- |
@@ -115,11 +115,13 @@ Use the same browser, machine, viewport, graphics preset, seed and save for each
 
 1. Start cold at the yard gate with a stocked display and a sword-ready save. Inspect network requests. No cave, castle, unused portrait library or atlas imagery should be fetched for the opening walk. Record time to first controllable frame.
 2. Walk gate → Trade → Forge → Display, turning toward the fire. Complete a fixed Tier I attempt using the [control trace](SKILL_AND_TIMING_BASELINE.md#repeatable-playtest). Repeat three times warm. Report the 95th percentile frame interval and stalls separately for walking and each timed stage. Target at most 33.3 ms at the 95th percentile. Exclude intentional idle throttling and hidden tabs. Compare scores at different rendering speeds using identical input timestamps.
-3. Time opening the portrait and atlas separately, cold and warm, until the first usable choice. Test missing artwork, muted sound, reduced motion, a narrow viewport and long text. Confirm the covered workshop stops drawing and no extra clock charge appears on return.
+3. Time opening the portrait and atlas separately, cold and warm, until the first usable choice. Test missing artwork, muted sound, reduced motion, a resized desktop window and long text. Confirm the covered workshop stops drawing and no extra clock charge appears on return.
 4. Cycle map → contact → workshop ten times. Once a second room exists, repeat across rooms. Record transferred bytes, retained textures, active listeners, render loops and memory where measurable. Investigate sustained growth after warmup, a stale scene after a late load or a doubled button press. Compare first and last runs.
 5. Record results and device limits in the session handoff. Set loading and memory budgets from those measurements. If the frame target fails, reduce background draw calls, texture size and optional effects first. Preserve portrait text, distinct station silhouettes, workshop sounds and every interaction.
 
 ## Release checks
+
+Verify the full career on desktop using both control schemes. Test with keyboard and mouse, then with an Xbox controller. Existing tests may also exercise touch input or phone widths. Phone playability is outside the release criteria.
 
 Follow the [project setup](../README.md) and [focused test example](GAME_DESIGN.md#9-a-prompt-for-the-first-change). Run `npm run test:sim` and `npm run build`. Serve `dist/` on port 3000. Run `node test.cjs` plus affected browser suites for [map travel](../regional-map.browser.test.cjs), [staff](../delegation.test.cjs), [named saves](../shift.test.cjs), [graphics](../graphics.test.cjs), [hammer](../hammer.browser.test.cjs), [quench](../heat.browser.test.cjs) and [grind](../grind.browser.test.cjs). Add regressions for new rules to the routine checks.
 
