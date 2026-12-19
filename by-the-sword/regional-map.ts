@@ -1,5 +1,6 @@
 import './regional-map.css'
 import { mountAtlas } from './atlas/map'
+import { pauseMusicFor } from './soundtrack'
 import {
   destinations,
   fit,
@@ -75,6 +76,7 @@ export function openMap(state, save: () => void, refresh: () => void) {
   document.body.append(dialog)
   if (settleGifts(state)) save()
   dialog.showModal()
+  pauseMusicFor(dialog)
   let selected = destinations[0],
     itemId = 0
   const unmount = mountAtlas(host, {

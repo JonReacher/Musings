@@ -118,3 +118,9 @@ The view out of the Forge needs an open strip of daylight. Keep the [six homes](
 Use a common ground height for the slopes, footings, tree roots and grass. Ease the slope under each house, extend the masonry underground and surround it with shadow and planting. The [three house forms](../cottages.ts) reuse the village's material batches. The porch cottage carries most of the detail in the view from the gate.
 
 Paint [wheel paths](../cart-roads.ts) into the existing ground texture alongside shadows. Red stores light, green stores wear and blue stores the wheel marks. Read the marks once when planting grass. Keep undistorted shadows anchored to the geometry while the [ground shader](../terrain.ts) varies the road edges. Drawing the marks on the soil avoids two surfaces competing at shallow angles. See the [matched views and check](river-gate/README.md).
+
+## 2026-12-19 · Keep River Gate music separate from the workshop sounds
+
+Use [two complete CC0 pieces and a stereo bird recording](../audio/README.md). One [music player](../soundtrack.ts) streams the current piece from the game after input. Opening the Forge or changing a design keeps the phrase going. Pause the player when the map or a commission film takes over sound, then resume from the same position. A hidden tab also pauses playback.
+
+Run the birds through the existing [workshop audio context](../ambience.ts). Their level follows distance from the hearth, so the yard carries more birdsong and the benches leave room for the fire. A player can turn off music and still hear the birds, footsteps and trial cues. Store sound and music preferences through [the same storage adapter as graphics](../storage.ts) so changing careers keeps those choices and practice tabs stay isolated.

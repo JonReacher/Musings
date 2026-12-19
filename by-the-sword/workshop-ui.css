@@ -154,14 +154,15 @@ dialog:has(#startMenu) article {margin:0;height:100%}
 .settingsPage label {
   display:flex;align-items:center;justify-content:space-between;gap:8px;
   font-size:21px;line-height:1.05;
-  padding:13px 0;border-bottom:1px solid #80451569;
+  padding:10px 0;border-bottom:1px solid #80451569;
 }
-.settingsPage :is(#graphics,#lookSpeed,button) {
+.settingsPage :is(#graphics,#lookSpeed,#musicVolume,button) {
   flex:none;width:46%;height:42px;text-align:center;letter-spacing:0;
   background:var(--case);color:#ffe0a6;border:1px solid #6a3808;
   font:600 14px Cinzel,serif;
 }
 .settingsPage select option {background:#221006}
+.settingsPage select:disabled {opacity:.6}
 #startMenu .settingsPage button {border:0;background:var(--plaque)}
 #startMenu .settingsPage #fullscreen {background:var(--lit-plaque);color:#291004}
 #startMenu .settingsPage #fullscreen:disabled {opacity:.65}
@@ -241,7 +242,7 @@ dialog:has(#startMenu) article {margin:0;height:100%}
   #startMenu h2 {font-size:18px}
   #startMenu :is(#startGuide,#startSettings) {padding:12px 5% 34px}
   .settingsPage label {font-size:18px}
-  .settingsPage :is(#graphics,#lookSpeed,button) {font-size:11px;padding-inline:3px;width:50%}
+  .settingsPage :is(#graphics,#lookSpeed,#musicVolume,button) {font-size:11px;padding-inline:3px;width:50%}
   #startMenu table {width:96%;font-size:16px;overflow-wrap:anywhere}
   #startMenu table :is(th,td) {padding:7px 4px}
   #startMenu thead th {font-size:11px}
