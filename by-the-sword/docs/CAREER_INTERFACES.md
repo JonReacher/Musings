@@ -40,6 +40,16 @@ type StageResult = {
 - In `transactions.ts`, `reputation(state, regionId)` and `changeReputation(state, regionId, delta)` use existing `shift.rep` for River Gate and `state.regions` elsewhere.
 - `dispatchGift(state, itemId, patronId, regionId, fee, arrival)` takes an absolute calendar minute. It returns a sent shipment or null, claiming stock and charging the fee together. `advanceShipments(state)` marks arrivals through the shared clock. `answerGift(state, id, reply, delta): boolean` stores one reply and applies standing once. Call `settleGifts(state)` and `recordCommissionWork(state)` before serializing the complete action. The journal uses `mapEntry(state,action,save,render)`.
 
+## Workshop definition
+
+`main.ts` passes [River Gate](../riverGate.ts) to `workshop` alongside the existing career and shop. The [definition](../room.ts) owns no save data. Tools earned through trade, stock, staff, the clock and pending work stay on the same shop. Loading an automatic or named save starts at the gate, including during a paused map journey.
+
+- [Stations](../stations.ts) have stable IDs, labels, journal buttons and desk tabs. The straw knight runs a trial. A room supplies an equipment entry for each available station. Its `at` point drives the label and proximity check, `stand` is the walking destination and `obstacle` is an optional footprint. Pins and journal buttons both call `go`. Manual interaction and walking arrivals use the same station handler.
+- `navigation(room)` uses the union of the floor rectangles and excludes fixed and equipment obstacles with player clearance. Coordinates are in metres. Rectangles give the minimum and maximum X, then minimum and maximum Z.
+- `firstPerson` owns one camera, renderer, animation loop, resize observer and set of input and audio bindings. The definition's `mount` builds the room and returns its frame update, exhibit, optional trial and disposal hooks. Hiding the workshop for the viewer suspends the loop. A permanent exit calls `dispose()`, releases the scene and bindings and signals late model loads to discard their results. The shared object viewer keeps its own resources.
+
+See [yard checks](../yard.test.ts) and the [moved Forge browser check](../workshop.browser.test.cjs). Switching between workshops remains planned.
+
 ## Planned campaign interfaces
 
 These are implementation constraints for [By The Sword](GAME_DESIGN.md#where-the-player-goes). The sections above describe v14. No new save fields or runtime APIs ship with this plan.
@@ -48,7 +58,7 @@ These are implementation constraints for [By The Sword](GAME_DESIGN.md#where-the
 
 | Fact | Reuse today | Extension and failure check |
 | --- | --- | --- |
-| Workshop in use | `workshop.ts`, `first.ts`, `interior.ts`, `stations.ts` | Default to River Gate. A room supplies spawn, safe routes, station positions, visual assets and equipment permissions. Keep inventory, staff and the calendar in the career. Reload a legacy career with a journey halfway to another seat. It still owns one shop inventory. |
+| Workshop in use | [Workshop definition](#workshop-definition) and River Gate | Keep a single career when adding a second room. Verify recovery at the last usable bench after a failed destination load. |
 | Journey | `atlas/roads.ts` defines towns, roads and `JourneyLog`. `atlas/map.js` restores stops, persists progress and handles arrival. | Preserve `travel.destinations` and `underway` (target, progress, paused). Distinguish a new visit from a resumed trip and from replaying history. Preserve the seat key `Bastards Haven` under the realm label Bastards Reach. A kingdom, settlement, courier region and active workshop can have different IDs. |
 | Contact | `workshop.ts` renders patron briefs and `welcomeVisitor`. `ledger.ts` supplies village orders. `regional-map.ts` owns the map dialog and courier panel. | Reuse a single portrait component with speaker, artwork reference, message, source, terms and valid actions. Keep each existing eligibility rule in its owner. The village visitor's Smithing 30 gate must not hide the apprentice's master or Iven’s earlier brief. |
 | Decision | `career.ts` owns offers and handovers. `shift.ts` owns village orders. `transactions.ts` transfers items and standing. | Revalidate the displayed terms and target on confirmation. Record an outcome with its cause in the same save. The journal can reopen an unresolved request or read a receipt. Rendering, focus and dismissing never accept a deal. |
@@ -58,7 +68,7 @@ These are implementation constraints for [By The Sword](GAME_DESIGN.md#where-the
 3. **Meet.** Give only the topmost dialog input. Pause travel for an encounter and retain a deliberate player pause. Return focus to the invoking control. Ignore stale or held confirmations. Defer incoming messages during timed work. A missing portrait leaves the text, terms and actions intact.
 4. **Enter.** Check access and safe work state before swapping environments. During a timed action, defer entry. For unresolved work, offer resume or explicit abandonment at its original bench. Never destroy pending work on travel. Keep the last usable workshop ID until the destination can start. On a failed load offer retry or restore that workshop, without replaying the arrival, charging twice or exposing two inventories. A confirmed story departure needs a recoverable snapshot and a usable destination first.
 
-`first.ts` currently binds listeners, a resize observer, audio and an animation loop for River Gate. Stopping movement alone does not release them. Keep a single owner for listeners and rendering, dispose room-specific resources on exit, and ignore late asset callbacks from the old room. Reuse the object viewer. After ten round trips, one press should still open exactly one station.
+When adding room entry, dispose the departing workshop and reuse the object viewer. After ten round trips between workshops, one press should still open exactly one station.
 
 ### Preserve the evidence
 

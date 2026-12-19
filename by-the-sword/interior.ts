@@ -5,8 +5,27 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {lightWorkshop} from './lighting'
 import {canvasTex,flames,seeded,surfaces} from './surfaces'
+import {disposeScene, type WorkshopDefinition} from './room'
+import {hang} from './broadside'
+import {furnishings,showcase} from './exhibits'
+import {strawKnight} from './trial'
 
-export function interior(scene:T.Scene,software=false){
+export const mountRiverGate: WorkshopDefinition['mount'] = context => {
+ const {scene,camera,root,software,equipment,signal,sword,style,player,sound,save}=context
+ const animate=interior(scene,software,equipment,signal)
+ if(equipment.poster)hang(scene,equipment.poster.at)
+ const steam=furnishings(scene,equipment.market?.at)
+ const display=equipment.display && showcase(scene,sword,style)
+ const trial=equipment.knight && strawKnight(scene,camera,root,sword,style,player,sound,save,equipment.knight.at)
+ return {
+   trial,
+   exhibit(items){display?.(items)},
+   update(ms){animate(ms*.001);steam(ms*.001);trial?.update(ms)},
+   dispose(){disposeScene(scene)}
+ }
+}
+
+function interior(scene:T.Scene,software:boolean,equipment:WorkshopDefinition['equipment'],signal:AbortSignal){
  const rand=seeded(587),pi=Math.PI
  const {timber,brick,metal,flat,lit,shade,glow}=surfaces()
  const oak=0xdba57c,beam=0x9c7352,rock=0x878179,iron=0x484748,brass=0xa4794d
@@ -87,7 +106,7 @@ export function interior(scene:T.Scene,software=false){
  const fallback=new T.Group()
  const hoodIron=metal.clone()
  scene.add(fallback)
- if(!software)masonry(scene,fallback,timber)
+ if(!software)masonry(scene,fallback,timber,signal)
  framing({box,cyl,piece,timber,metal,iron,beam,oak,brick,rand,software,lit,halo})
  const hood=new T.CylinderGeometry(.39,1,1.08,4,1,false,pi/4)
  hood.scale(1.92,1,1.21)
@@ -114,19 +133,22 @@ export function interior(scene:T.Scene,software=false){
  shadow(0,-3.04,5,2.4)
  buildFurnishings({piece,software,shadow,box,cyl,timber,beam,oak,metal,iron,brick,brass,lump,rand})
  // Forging station
- const ax=-1.72,az=.46
- shadow(ax,az,2.2,1.8)
- shadow(ax-.36,az-.24,1.86,1.23,.013,.62)
- cyl(ax,.325,az,.38,.444,.65,timber,beam,0,0,13)
- for(let y of [.095,.58])cyl(ax,y,az,y<.4?.46:.404,y<.4?.46:.404,.054)
- box(ax,.69,az,.68,.126,.361,metal,iron,.024)
- box(ax,.812,az,.378,.23,.29,metal,iron,.03)
- box(ax,.953,az,.832,.179,.338,metal,0x595859,.028)
- box(ax,1.055,az,.876,.065,.342,metal,0xaaa5a1,.012)
- cyl(ax-.62,.975,az,.017,.145,.473,metal,0x706c67,0,pi/2)
- box(ax+.45,.93,az,.25,.134,.282,metal,iron,.02)
- box(ax+.12,1.105,az+.12,.066,.056,.58,timber,oak,.012,-.53)
- box(ax+.22,1.158,az-.057,.32,.138,.136,metal,0x615c55,.016,-.53)
+ if(equipment.forge){
+   // The anvil face sits two centimetres to the right of its label.
+   const [x,,az]=equipment.forge.at,ax=x+.02
+   shadow(ax,az,2.2,1.8)
+   shadow(ax-.36,az-.24,1.86,1.23,.013,.62)
+   cyl(ax,.325,az,.38,.444,.65,timber,beam,0,0,13)
+   for(let y of [.095,.58])cyl(ax,y,az,y<.4?.46:.404,y<.4?.46:.404,.054)
+   box(ax,.69,az,.68,.126,.361,metal,iron,.024)
+   box(ax,.812,az,.378,.23,.29,metal,iron,.03)
+   box(ax,.953,az,.832,.179,.338,metal,0x595859,.028)
+   box(ax,1.055,az,.876,.065,.342,metal,0xaaa5a1,.012)
+   cyl(ax-.62,.975,az,.017,.145,.473,metal,0x706c67,0,pi/2)
+   box(ax+.45,.93,az,.25,.134,.282,metal,iron,.02)
+   box(ax+.12,1.105,az+.12,.066,.056,.58,timber,oak,.012,-.53)
+   box(ax+.22,1.158,az-.057,.32,.138,.136,metal,0x615c55,.016,-.53)
+ }
  for(let i=0;i<5;i++)for(let k=0;k<5-i;k++)cyl(-4.5+k*.38+i*.19,.19+i*.33,3.51,.19,.19,1+rand()*.21,timber,oak,pi/2,0,10)
  // Iron trade sign hanging below the crossbeam
  box(0,2.86,4.49,1.16,.57,.088,timber,0x935e38,.012)

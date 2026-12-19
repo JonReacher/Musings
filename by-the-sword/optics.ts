@@ -28,7 +28,7 @@ export function workshopProbe(renderer: T.WebGLRenderer) {
   const probe = filter.fromEquirectangular(map)
   filter.dispose()
   map.dispose()
-  return probe.texture
+  return probe
 }
 
 // One fullscreen pass for local contact shading, highlight diffusion and exposure.
@@ -81,7 +81,7 @@ export function optics(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
         #include <colorspace_fragment>
       }`
   }))
-  return (scene:T.Scene)=>{
+  function draw(scene:T.Scene){
     const {width,height}=renderer.domElement
     target.setSize(width,height)
     pixel.set(1/width,1/height)
@@ -90,4 +90,11 @@ export function optics(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
     renderer.setRenderTarget(null)
     quad.render(renderer)
   }
+  return Object.assign(draw, {
+    dispose() {
+      target.dispose()
+      quad.material.dispose()
+      quad.dispose()
+    },
+  })
 }

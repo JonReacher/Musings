@@ -60,7 +60,9 @@ The additional CC0 surface textures come from Poly Haven [Brown Mud 02](https://
 
 Run `npm ci` once, then `npm run dev`. Open http://127.0.0.1:3100 and refresh after an edit. esbuild watches the TypeScript and CSS dependency graph. Restart the command after changing the HTML shell or external textures so the updated static files are copied. `npm run build` produces the one-off static build in dist. Neither command deploys to GitHub Pages.
 
-The world entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. first.ts owns movement, collision and station routes. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
+The [River Gate definition](riverGate.ts) supplies the spawn, walkable areas, obstacles, equipment and sound positions. See [workshop interfaces](docs/CAREER_INTERFACES.md#workshop-definition) for how stations reach the shared career. Run `node workshop.browser.test.cjs` with the built game served on port 3000 to check a relocated Forge in an isolated browser. This check also runs in `node test.cjs`.
+
+The River Gate scene entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. first.ts owns movement, collision and station routes. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
 
 Run `node tools.test.cjs` and `node career.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
 
