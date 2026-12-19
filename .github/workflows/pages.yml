@@ -1,0 +1,56 @@
+name: Publish jonragland.com
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Test By The Sword
+        working-directory: by-the-sword
+        run: |
+          npm ci
+          npm run test:sim
+          node assets.test.cjs
+          node gamepad.test.cjs
+      - name: Assemble the full site with the new game build
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          git archive HEAD -- . ':(exclude).github' | tar -x -C "$RUNNER_TEMP/site"
+          bash by-the-sword/publish.sh "$RUNNER_TEMP/site/by-the-sword"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+          include-hidden-files: true
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
