@@ -17,3 +17,7 @@ Start with 01 · Identity. Track one shared position across all topics so a new 
 ## 2026-12-19 · Keep the game on the Musings origin
 
 Use `by-the-sword/` for the game and keep `makers-mark/index.html` as a forwarding page for bookmarks. Replace the history entry and carry the query and fragment through. The path shares browser storage with the old game, so retain `makers-career-v2`, `makers-slots-09` and legacy reads. A separate origin would require save transfer. See the [path check](../README.md#checking-a-path-change).
+
+## 2026-12-19 · Keep the workshop separate from the career
+
+Put station identities and desk tabs in [stations.ts](../stations.ts). Put their locations and available equipment in the [room definition](../riverGate.ts). Walking and journal routes can now follow a relocated bench without changing work rules or storing a second inventory. Suspend the room during inspection and release it on exit so a return to the bench keeps the same camera and controls. See the [moved Forge check](../workshop.browser.test.cjs).

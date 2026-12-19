@@ -1,0 +1,116 @@
+const assert = require('node:assert/strict')
+const { buildSync } = require('esbuild')
+const { chromium } = require('playwright')
+const { career } = require('./career-fixture.cjs')
+
+// Only this browser receives the alternate layout. Keep the real scene,
+// career, station actions and camera, including on a full page reload.
+const fixture = buildSync({
+  stdin: {
+    resolveDir: __dirname,
+    contents: `
+      const { riverGate } = require('./riverGate')
+      const mount = riverGate.mount
+      riverGate.equipment = {
+        ...riverGate.equipment,
+        forge: { at: [-.55, 1.32, 5.9], stand: [-.53, 7.29], obstacle: [-1.45, .07, 5.46, 6.34] },
+      }
+      delete riverGate.equipment.knight
+      window.mounts = 0
+      riverGate.mount = context => {
+        window.mounts++
+        window.view = context
+        return mount(context)
+      }
+      require('./main')
+    `,
+  },
+  loader: { '.css': 'empty' },
+  bundle: true,
+  minify: true,
+  write: false,
+}).outputFiles[0].text
+
+;(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
+  })
+  try {
+    const page = await browser.newPage({ deviceScaleFactor: .35, viewport: { width: 960, height: 620 } })
+    page.setDefaultTimeout(60000)
+    const errors = []
+    page.on('pageerror', error => { console.error(error); errors.push(error.message) })
+    await page.route('**/app.js*', route => route.fulfill({ body: fixture, contentType: 'text/javascript' }))
+    const state = career()
+    state.shop.xp = 150
+    state.travel = { destinations: [], underway: { target: 'Wulfhamstead', progress: .5, paused: true } }
+    await page.addInitScript(data => {
+      localStorage.setItem('makers-workshop-graphics', 'low')
+      if (!localStorage.getItem('makers-career-v2'))
+        localStorage.setItem('makers-career-v2', JSON.stringify(data))
+    }, state)
+    const click = id => page.locator('#' + id).evaluate(b => b.click())
+    const forge = page.locator('#shop.reading[data-station="3"] #openTools')
+    const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
+    const position = () => page.evaluate(() => window.view.camera.position.toArray())
+    await page.goto(process.env.MAKERS_URL || 'http://127.0.0.1:3000')
+    await page.waitForSelector('#visit3')
+    assert.equal(await page.locator('#visitKnight, #walk9, #trial').count(), 0)
+    await click('shut')
+    await page.waitForSelector('#walk3')
+    assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
+
+    // Walk straight from the gate. The original anvil is inside the shed.
+    await page.keyboard.down('w')
+    await page.waitForFunction(() => {
+      const use = document.querySelector('#use')
+      return !use.hidden && use.textContent.includes('Forge')
+    })
+    await page.keyboard.up('w')
+    assert((await position())[2] > 6.5)
+    await page.keyboard.press('e')
+    await forge.waitFor()
+    await click('openTools')
+    await click('makeTools')
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('makers-career-v2')).shop.shift.goods[0] === 10)
+    const paid = await read()
+    assert.deepEqual(paid.travel, state.travel)
+
+    // Start at the gate again. The journal must walk to the moved stand,
+    // even if the original Forge panel would have offered the same actions.
+    await page.reload()
+    await click('visit3')
+    await forge.waitFor()
+    const [x, , z] = await position()
+    assert(Math.hypot(x + .53, z - 7.29) < .03, 'journal missed the moved forge')
+    assert.deepEqual((await read()).shop, paid.shop)
+    assert.deepEqual(await page.evaluate(() => window.view.player().stock), paid.shop.stock)
+
+    // The viewer covers a single room. Returning must not bind another E.
+    for (let i = 0; i < 10; i++) {
+      await click('openTools')
+      await click('leave')
+      await forge.waitFor()
+    }
+    assert.equal(await page.evaluate(() => window.mounts), 1)
+    await click('shut')
+    await page.evaluate(() => {
+      window.opens = 0
+      new MutationObserver(records => window.opens += records.length)
+        .observe(document.querySelector('#shop'), { attributeFilter: ['data-station'] })
+    })
+    await page.keyboard.press('e')
+    await forge.waitFor()
+    assert.equal(await page.evaluate(() => window.opens), 1)
+    assert.deepEqual((await read()).travel, state.travel)
+    assert.deepEqual(await page.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pagehide'))
+      return [window.view.signal.aborted, window.view.scene.children.length, !!document.querySelector('#walkCanvas')]
+    }), [true, 0, false])
+    assert.deepEqual(errors, [])
+    console.log('Moved Forge, manual and journal access, reload, viewer returns and room teardown passed')
+  } finally {
+    await browser.close()
+  }
+})()

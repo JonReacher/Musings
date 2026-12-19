@@ -11,18 +11,30 @@ import {ledger,queue} from './ledger'
 import {busy,work,advanceWork,forecast,clock,init,duration} from './shift'
 import {firstPerson} from './first'
 import {stations} from './stations'
+import type {WorkshopDefinition} from './room'
 import {materials as mat,forgeEnergy,types,perks,level,points,limit,ready,skill,stamina,cost,recipes,refine,smelt,take} from './smithy'
-export function workshop(state,s,save,tone,inspect,edit,job,stored,enabled,studio){
+
+const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Village orders'}
+for(const station of stations){
+ if(station.panel!==null)panelNames[station.panel]=station.id==='display'?'Finest stock':station.name
+}
+
+export function workshop(room:WorkshopDefinition,state,s,save,tone,inspect,edit,job,stored,enabled,studio){
 const $=id=>document.getElementById(id)
 const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
 let tab=-1,notice=''
 let expanded=false, openingStep=''
 const available=()=>!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
-const fp=firstPerson($('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>s,save)
-function go(i){fp.go(i)}
+const fp=firstPerson(room,$('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>s,save)
+const equipped=(i:number)=>!!room.equipment[stations[i].id]
+function go(i){
+ if(equipped(i))fp.go(i)
+ else open(-1,stations[i].name+' is unavailable in this workshop.')
+}
 function closeDesk(){expanded=false;shop.classList.remove('reading');fp.pause()}
 $('log').onclick=()=>expanded?closeDesk():open()
-new MutationObserver(()=>{if(shop.hidden)fp.set(false)}).observe(shop,{attributes:true,attributeFilter:['hidden']})
+const visibility=new MutationObserver(()=>{if(shop.hidden)fp.set(false)})
+visibility.observe(shop,{attributes:true,attributeFilter:['hidden']})
 const buttons=new Map()
 function action(text,fn,ok=true,id='',cls='action'){
  const key='act'+buttons.size;buttons.set(key,fn)
@@ -75,11 +87,11 @@ function guidance(){
  const route=i>=5?()=>open(i):()=>go(i)
  const brief=tab<0?patrons():''
  const pending=s.pending?.[0]
- const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),studio.canResume(), 'resume','primary')+
+ const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),equipped(3)&&studio.canResume(), 'resume','primary')+
  action('Scrap unfinished work · materials spent',()=>{if(confirm('Discard unfinished work? All committed materials will be lost.')){studio.scrap();commit('Work scrapped')}},true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
  if(tab>=0&&tab!==i)return ''
- const button=action((i>=5?'Open ':'Walk to ')+[...stations,'Inventory','Perks'][i]+' →',route,true,'next')
+ const button=action((i>=5?'Open ':'Walk to ')+panelNames[i]+' →',route,i>=5||equipped(i),'next')
  const hint='<p>'+text+'</p>'+(pending?resume:tab===i?'':button)
  if(tab>=0)return hint
  const stepCard='<small>Next step</small>'+hint
@@ -103,8 +115,12 @@ function patrons(){
  }).join('<hr>')
 }
 function landing(){
- return mapEntry(state,action,save,render)+'<small>WALK TO</small><div class="two">'+stations.map((n,i)=>action(n,()=>go(i),true,'visit'+i)).join('')+'</div>'+
- '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff')+'<div class="two">'+action('Guild poster',()=>go(5),true,'visitPoster')+action('Market rates',()=>go(6),true,'visitMarket')+action('Coffee & food',()=>go(7),true,'visitFood')+action('Display',()=>go(8),true,'visitDisplay')+ '</div>'+action('Yard · Straw knight',()=>go(9),true,'visitKnight')+bag()}
+ const visits=stations.map(({id,name,visit},i)=>{
+   if(!equipped(i))return ''
+   return action((id==='knight'?'Yard · ':'')+name,()=>go(i),true,visit)
+ })
+ return mapEntry(state,action,save,render)+'<small>WALK TO</small><div class="two">'+visits.slice(0,5).join('')+'</div>'+
+ '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+nextVisitor(s)+'</div>'+action(level(s)<30&&!offers(s).length?'Visitors arrive at Smithing 30':'Village orders · '+offers(s).length,()=>open(8),true,'orders')+action('Production & staff',()=>open(7),true,'staff')+'<div class="two">'+visits.slice(5,9).join('')+'</div>'+visits[9]+bag()}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
 const book=ledger(state,action,commit,open,run,()=>go(3))
@@ -145,7 +161,7 @@ function hud(){
  if($('deskTime'))$('deskTime').textContent='D'+s.day+' · '+clock(s).slice(0,5)
  if($('queue'))$('queue').textContent=queue(s)
 }
-setInterval(()=>{
+const clockTimer=setInterval(()=>{
  if(!state.loading)welcomeVisitor()
  hud()
 },500)
@@ -195,7 +211,7 @@ function forgePanel(){
 function rest(){return book.bed()}
 function pack(){
  return (action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7)))+ (action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
- (a.id&&a.parts?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
+ (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
  (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
  link('Sell · '+(a.value||5),()=>{take(s,i);state.silver+=a.value||5;commit('Sold '+a.name)},'sell'+i)+link('Smelt →',()=>go(1))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')+bag()}
@@ -211,7 +227,7 @@ function render(){
  shop.dataset.station=String(tab)
  $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span>Stamina <span class="bar"><div style="width:'+s.stamina+'%"></div></span>'+s.stamina+'</span><span>'+state.silver+' silver</span>'+link('Inventory ('+s.items.length+')',()=>open(5),'bag')
  const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span>'+s.stamina+' stamina</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
- const top=tab<0?'':('<small>DAY '+s.day+' · SMITHING '+level(s)+' · '+s.xp+' XP</small><h1>'+[...stations,'Inventory','Perks','Production','Village orders','Guild poster','Market rates','Coffee & food','Finest stock'][tab]+'</h1>')
+ const top=tab<0?'':('<small>DAY '+s.day+' · SMITHING '+level(s)+' · '+s.xp+' XP</small><h1>'+panelNames[tab]+'</h1>')
  const content=tab<0?landing():[refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+resource(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
@@ -229,5 +245,13 @@ function home(reset=false,message=''){
  if(wasHidden&&tab>=0)open(tab)
  else render()
 }
-return Object.assign(home,{follow})
+function dispose(){
+ clearInterval(clockTimer)
+ visibility.disconnect()
+ $('log').onclick=null
+ shop.querySelectorAll('button[data-act]').forEach(button=>button.onclick=null)
+ buttons.clear()
+ fp.dispose()
+}
+return Object.assign(home,{follow,dispose})
 }

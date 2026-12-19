@@ -41,7 +41,11 @@ function footfall(ctx: AudioContext) {
   for (let i = 0; i < data.length; i++) data[i] *= gain
   return buf
 }
-export function ambience(enabled: () => boolean) {
+export function ambience(
+  enabled: () => boolean,
+  sounds: import('./room').WorkshopDefinition['sounds'],
+  signal: AbortSignal,
+) {
   let ctx: AudioContext,
     bed: GainNode,
     rumble: GainNode,
@@ -147,9 +151,12 @@ export function ambience(enabled: () => boolean) {
         0.065,
       )
   }
-  document.addEventListener('visibilitychange', () => volume())
-  function update(distance, contact, x, z, yaw) {
+  document.addEventListener('visibilitychange', () => volume(), { signal })
+  signal.addEventListener('abort', () => { void ctx?.close() }, { once: true })
+  function update(contact, x, z, yaw) {
     if (!ctx) return
+    const [hx, hz] = sounds.hearth, [sx, sz] = sounds.street
+    const distance = Math.hypot(hx - x, hz - z)
     // Crackle carries across the shed. Low frequencies fade just beyond the hearth.
     volume(
       0.045 + 0.38 / (1 + distance),
@@ -165,11 +172,11 @@ export function ambience(enabled: () => boolean) {
         0.12,
       )
     }
-    pan(hearth, -x, -3.2 - z)
-    pan(street, 5 - x, -2 - z)
+    pan(hearth, hx - x, hz - z)
+    pan(street, sx - x, sz - z)
     wind.gain.setTargetAtTime(
       (0.016 + 0.008 * Math.sin(now * 0.48) + 0.005 * Math.sin(now * 0.79)) /
-        (1 + 0.13 * Math.hypot(5 - x, -2 - z)),
+        (1 + 0.13 * Math.hypot(sx - x, sz - z)),
       now,
       0.32,
     )

@@ -1,10 +1,12 @@
 import * as T from 'three'
+import { disposeScene } from './room'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 
 export function masonry(
   scene: T.Scene,
   fallback: T.Group,
   timber: T.MeshStandardMaterial,
+  signal: AbortSignal,
 ) {
   const loader = new T.TextureLoader()
   function tile(name: string) {
@@ -41,6 +43,7 @@ export function masonry(
   new GLTFLoader().load(
     'textures/workshop.glb',
     ({ scene: model }) => {
+      if (signal.aborted) return disposeScene(model)
       model.traverse((o) => {
         if (o instanceof T.Mesh)
           o.material =
@@ -50,7 +53,7 @@ export function masonry(
       fallback.visible = false
     },
     undefined,
-    () => console.warn('Workshop masonry unavailable, retaining iron hood'),
+    () => { if (!signal.aborted) console.warn('Workshop masonry unavailable, retaining iron hood') },
   )
 }
 

@@ -249,6 +249,7 @@ import {atelier} from './atelier'
 import {portrait} from './sword'
 import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
+import {riverGate} from './riverGate'
 const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){
@@ -270,6 +271,7 @@ const studio=atelier(state,save,d=>{
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type)
  resize()
 },(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job,(step,msg)=>room.follow(step,msg))
-const room=workshop(state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
+const room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
+window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
 function home(){studio.close();current=null;room()}
 room(!!shopState.pending?.length || (!state.count && level(shopState)<30))

@@ -3,7 +3,6 @@ import * as T from 'three'
 import { copyPiece } from './exhibits'
 import { effigy, gauntlet } from './trialModels'
 
-export const knightMark = [-3.7, 1.45, 6.5, -3.7, 8.12]
 // Poses use camera-space hand positions followed by wrist angles in radians.
 // Each clip travels through its own contact orientation and follow-through.
 const actions = [
@@ -47,6 +46,7 @@ export function strawKnight(
   player,
   sound,
   save,
+  knightMark: readonly [number, number, number],
 ) {
   const stand = new T.Group(),
     rig = new T.Group(),

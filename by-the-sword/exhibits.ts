@@ -26,7 +26,7 @@ ${[['Goods', 'Rough', 'Common', 'Fine', 'Master'], ...rows].map((r, i) => r.map(
 <text x="370" y="793" font-size="30">Prices in silver · Tier I · Masterwork at right</text>
 <text x="370" y="846" font-size="29">Sell batches at Production, pieces from Stock.</text></g></svg>`)
 
-export function furnishings(scene) {
+function hangMarket(scene, at: readonly [number, number, number]) {
   const board = new T.TextureLoader().load(market)
   board.colorSpace = T.SRGBColorSpace
   const sheet = new T.Mesh(
@@ -34,8 +34,11 @@ export function furnishings(scene) {
     new T.MeshBasicMaterial({ map: board, color: 0xe8d2b0 }),
   )
   sheet.rotation.y = Math.PI / 2
-  sheet.position.set(-5.02, 1.95, -1.98)
+  sheet.position.set(...at)
   scene.add(sheet)
+}
+export function furnishings(scene, marketAt?: readonly [number, number, number]) {
+  if (marketAt) hangMarket(scene, marketAt)
   const solid = (geometry, color, x, y, z) => {
     const mesh = new T.Mesh(geometry, new T.MeshLambertMaterial({ color }))
     mesh.position.set(x, y, z)

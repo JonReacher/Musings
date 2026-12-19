@@ -34,7 +34,8 @@ const { chromium } = require('playwright')
           body: code
             .replace('-1.48,1.59,10.43', pos)
             .replace('=-.202,', '=' + yaw + ',')
-            .replace('=-.058,', '=' + pitch + ','),
+            .replace('=-.058,', '=' + pitch + ',')
+            .replace('yaw:-.202,pitch:-.058', 'yaw:' + yaw + ',pitch:' + pitch),
         })
       })
       await p.goto('http://localhost:3000')
