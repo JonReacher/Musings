@@ -1,4 +1,4 @@
-# The Maker’s Mark
+# By The Sword
 
 *Game design and development guide · River Gate*
 
@@ -6,7 +6,7 @@
 
 Build a single-player smithing career that can hold someone’s interest for **100 hours**. The player starts with a village forge in a fictional early England. By the time rival crowns compete for their work, they should still want to pick up the hammer. A war changes which metal they can get. A fortune buys them time to work it. An old promise decides who gets the blade.
 
-Chapters 1–9 adapt the *By The Sword* design for future development. For what players can do today, see [the v0.14 career](#current-career--v014) and [save and stage interfaces](CAREER_INTERFACES.md). Chapters 11–21 record earlier builds.
+Chapters 1–9 describe the proposed campaign. Use the [34 development sessions](CAMPAIGN_ROADMAP.md) to implement it in small steps. For what players can do today, see [the v0.14 career](#current-career--v014) and [save and stage interfaces](CAREER_INTERFACES.md). Chapters 11–21 record earlier builds.
 
 ## 1. Smart and efficient development
 
@@ -24,31 +24,56 @@ See [a worked prompt and verification plan](#9-a-prompt-for-the-first-change).
 
 ### Where the player goes
 
-**Only workshops are playable 3D areas.** Plan for three and cap the career at five. Start with River Gate. Bastards Reach’s cave forge and a castle armoury are the next candidates, not commitments to build both immediately. A private or manor forge should reuse or upgrade a workshop where it can; add a separate room only if it changes how the player works. Towns, mines, castles outside their workshop, taverns, tournaments and roads are never walkable levels.
+**Plan for three playable 3D workshops. Five is the ceiling for the entire game.** The player walks, works and tests weapons within a workshop and its immediate yard. Inspection uses the existing object viewer. Everything beyond the boundary happens through portraits, the journal and the illustrated map. Spend the art budget where the player spends time.
 
-| Surface | What the player does | What makes it feel lived in |
+| Workshop | What changes at the bench | How the player recognizes the place |
 | --- | --- | --- |
-| 3D workshop | Move between workstations, make and inspect pieces, and see improvements to the shop. | A distinct silhouette, a few props that change with the career, and ambient sound: rain on River Gate’s shutters or water dripping in the cave. |
-| Illustrated character popup | Read dialogue and a brief, see the terms, and choose a reply. Reopen the result in the journal. | A reusable character portrait and location illustration, recognizable voices, and reactions that refer to the player’s own work. Use the same popup for an in-person visitor, a letter or a messenger. |
-| Illustrated kingdom map | Choose a route and watch a player marker follow it. See progress, estimated arrival and any change to the contract. | Reuse the Twelve Kingdoms atlas and its roads. Let a closure, encounter or delivery surface as a map event or character popup, not a new scene. |
+| River Gate | An apprentice learns on supplied work, makes a first good dagger and takes risks with borrowed tools. | Rain on shutters, a familiar hammer on its peg and cart ruts leading away into the painted valley. |
+| Cave forge in Bastards Reach | Salvage, scarce supplies and smuggler introductions reward improvisation. The cave can become a permanent independent shop. | A trickle beside the quench pool, cold daylight at the mouth and a once-empty rack filling with matched blades. |
+| Castle armoury | Military stores and better equipment come with deadlines, uniform sets and accountability for borrowed stock. | A high window, distant drill calls and an issue rack with gaps where the last order stood. |
 
-Use the existing atlas journey, route IDs and gift behavior as the starting point. A travel animation presents progress; it does not own time or rewards. Reopening the atlas or reloading must restore the same journey state, and an arrival must not run twice. A settlement without a workshop opens its illustrated destination panel. A settlement with a workshop can load that room after arrival, never before. Decide how a future trip advances the shop calendar before changing it; do not let both the journey and the workshop charge time for the same action.
+Represent independence, wealth and succession through changed equipment, a sign, stored work and access rights in these rooms. Consider a fourth or fifth workshop only when an upgrade cannot support a genuinely different way to work and the performance check passes. A school, mine, tavern, court, battlefield or settlement gets an illustration or report. The exterior view of a castle or village stays scenery.
+
+### Meeting someone
+
+Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue on desktop. In portrait orientation, put a cropped bust above the speaker’s name and leave the replies easy to reach. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
+
+1. **Recognize.** Show the portrait, name, role, place and a short line in the speaker's voice. A letter or report can use the same frame with a different heading. Put important visual information into the text too.
+2. **Understand.** Show the particular piece, set or prior promise being discussed. Keep requirements, preferences, deposit, balance, date and known consequences readable beside the words. A “Because of” link opens the original evidence.
+3. **Choose.** Use explicit actions such as “Show the pair”, “Ask about the steel” and “Decide later”. Show the cost before confirming. Dismissing a conversation leaves it in the journal. Reopening a resolved choice shows the result. It never pays again.
+4. **Return.** Restore the previous station, map stop or journal entry and its focus. Queue interruptions until a safe break. A visitor must never steal a timed swing. On narrow screens, reduce the portrait before cutting off terms or actions. Keep actual text and controls usable if the art fails.
+
+### Getting there
+
+The **player's icon on the Twelve Kingdoms atlas** makes the journey. Keep the existing horse and wagon as the player's marker. Choose a destination from the painting or list, see the route, miles and any known restriction, then follow the icon along the roads. Retain pause, resume and skip. Offer equivalent text progress and a still view for reduced motion. No playable road, loading corridor or 3D travel encounter.
+
+A stop without a workshop opens a destination panel with local goods and portraits. A stop with an accessible workshop also offers **Enter workshop**. Reaching a town and switching the active forge are separate decisions. Closing the map returns to the current bench. A road encounter uses the same conversation popup and resumes the same trip. Keep travel free of shop minutes, silver and stamina in the first release. Cargo and courier deadlines use shop time. See [arrival and save rules](CAREER_INTERFACES.md#planned-campaign-interfaces).
+
+### A complete encounter
+
+A smuggler buys the matched daggers from the cave rack. In the handover portrait, she points to the blade.
+
+> “See that pale line below the guard? I know the woman who sells that steel in Hrafnaburh. Tell her who sent you.”
+
+Ask for the introduction and the atlas gains a supplier pin. Follow the wagon, open her portrait and compare the imported stock with what is already on hand. Take the deal or leave it. Back at the cave, an empty space on the rack and a receipt in the journal explain which pair paid for the next order. The entire sequence needs one room, two portraits, the atlas and a few saved facts.
 
 ### A modest laptop is the baseline
 
-Keep one live 3D workshop at a time. Reuse station interactions and materials, bake most lighting, keep optional shadows and effects cheap, and fetch the next room and its art only when needed. Use responsive, compressed illustrations with real text and buttons over them. Pause the workshop render loop while an opaque map or popup covers it, without letting that presentation change alter career time. Keep the existing **Performance** preset readable and feature-complete: offer reduced motion, show route progress as text as well as motion, and test the forge cues without sound.
+**Performance mode carries the complete game.** Keep one live workshop. Load the next room only on entry. Share station logic and materials, bake lighting, use small looping sounds and spend detail on the work in hand. Load compressed portrait sizes on demand, provide a text fallback and evict unused art. Keep a simple silhouette or thumbnail for each piece of a large order and inspect one detailed model at a time. Save asset references, never a copy of the portrait in each message.
 
-Before expanding beyond River Gate, record a baseline on an integrated-graphics laptop with WebGL 2, at a 1280 × 720 browser viewport in Performance mode (record the hardware and browser). Proposed first gate: 95% of frames finish within 33.3 ms during a repeatable pass through the busiest River Gate stations and one forge task. Separately record first interaction, cold/warm map and portrait open times, and memory behavior over repeated map/room switches. Confirm other rooms are not fetched on a new career. Use the baseline to set loading and asset budgets; cut optional visual effects before sacrificing input clarity or adding a stronger GPU requirement. These are targets to test, not performance the current build claims.
+Suspend covered workshop rendering and movement while an opaque map or conversation is open. Keep the active interface responsive. Resume once with a fresh frame timestamp. A slower renderer must never shorten a timing window, miss an input or advance the shop clock. Cut optional effects before reducing legibility, input precision or access to a feature.
+
+**Proposed hardware check.** Before investing in a second room, measure the [repeatable River Gate pass](CAMPAIGN_ROADMAP.md#performance-check) on a WebGL 2 integrated-graphics laptop at 1280 × 720 in Performance mode. Aim for 95% of active frame intervals within 33.3 ms. Measure cold and warm opens, memory and responsiveness separately. Set asset budgets from those measurements. This is a target awaiting hardware evidence.
 
 ## 2. A commission worth remembering
 
-Start with paid work. Osric supplies the first knife job. A clumsy but serviceable knife earns money and one useful observation. Mara’s plain sword follows. Iven asks for consistency, then a finer edge. Each customer should teach something the player can try on the next piece.
+Keep the existing paid work available as a teaching sequence. Osric supplies the first knife job. A clumsy but serviceable knife earns money and one useful observation. Mara’s plain sword follows. Iven asks for consistency, then a finer edge. Each customer should teach something the player can try on the next piece.
 
 Consider a later version of Mara’s **Last Crossing**. Her brother is retiring from the river guard.
 
 > “He hates ceremony. If you could put the river somewhere only he’d think to look, that would be enough.”
 
-A silver line on the reverse makes Mara turn the sword over and smile. A showy design still earns the agreed price if it meets the brief. Save the piece and her response together. Months later her brother brings it back for repair. The player must decide whether to preserve that line or take a lucrative rush job. Let them inspect the original and see what a delay would cost.
+Choose a silver line on the reverse and Mara's handover portrait shows her turning the sword over with a smile. A showy design still earns the agreed price if it meets the brief. Save the piece and her response together. Months later her brother brings it back for repair. The player must decide whether to preserve that line or take a lucrative rush job. Let them inspect the original and see what a delay would cost.
 
 **Read the brief → source metal → forge and test → sign, sell or deliver → learn what happened → choose the next job.** Show requirements separately from preferences, the deposit against the total fee, the due date and the cost of rework. Reading, planning and inspecting are free. Advance one shop calendar through work and rest. Forecast conflicts before commitment and avoid offline decay.
 
@@ -69,7 +94,13 @@ Keep **balance point, weight, flex, edge geometry, hardness and aesthetics** on 
 
 **Make failure playable.** Show the flaw, its effect and the cost of each remedy. A warped blade may merit reforging. A decarburized edge might survive a regrind. A cold shut or quench crack can force a restart. Offer a discounted sale for sound lower-grade work and salvage where possible. Preserve earlier limits during rework. Keep a route back from zero cash and stock.
 
-Use sound, shape and text together. Keep keyboard, pointer and touch viable, offer reduced motion and untimed alternatives with equal scoring potential, and test without audio or color cues. Cutting and bend tests, the straw knight, tournaments and a guild masterpiece exam should expose different strengths. Let a player explain which action to change next.
+Use sound, shape and text together. Support keyboard, pointer, touch and [Xbox controls](CAMPAIGN_ROADMAP.md#controller-checklist) throughout. Offer reduced motion and untimed alternatives with equal scoring potential. Test without audio or color cues. Cutting and bend tests, the straw knight, tournaments and a guild masterpiece exam should expose different strengths. Let a player explain which action to change next.
+
+### Learning the rhythm
+
+Make early swords difficult to execute while keeping a serviceable knife saleable. A practiced player may succeed early. At a fixed design, increasing proficiency should widen the full-credit window smoothly. Keep design complexity and the quality ceiling separate. The [recorded timings](SKILL_AND_TIMING_BASELINE.md) remain a historical control.
+
+For the first experiment use 55%, 65%, 78%, 90% and 100% of the mastered window at 0, 10, 25, 40 and 50 Smithing levels above the requirement. Interpolate between points. Try today's 360/231/144 ms hammer windows by tier group, 167 ms quench and 320 ms grind release at mastery. Check the shortest novice windows on controller and slower hardware before accepting them. Keep a recoverable miss and a path out of empty stock. Do not also increase XP, stamina, time or material costs in this experiment.
 
 ## 4. Make every sword worth looking at
 
@@ -81,24 +112,33 @@ Start with one exceptionally well-lit 3D object. Use a dark oak background, soft
 | Orchard in Winter | Pale satin, bare branches and a single red accent | A guild patron |
 | The King’s Swallows | Midnight blue, restrained gold and paired birds visible as the light moves | The court |
 
-Store a versioned design record containing a unique ID, visual choices, gesture marks, owner history and maker. The preview, handover, gallery and later appearances must render from that record. Keep an image of the original sale in case the art changes. The player can repeat a design or retire it as a unique work.
+Store a versioned design record containing a unique ID, visual choices, gesture marks, owner history and maker. The preview, handover, gallery and later appearances must render from that record. Keep the original appearance reproducible from its versioned record. Budget any optional sale thumbnails separately from the career save. The player can repeat a design or retire it as a unique work.
 
 **Art acceptance test.** With names, prices and interface hidden, a player should recognize their own work among three similar pieces and point to a decision they made. If they cannot, improve the art and interaction before adding more designs.
 
 Use original or appropriately licensed art and audio. Compare the same piece under the same light on the target hardware. Keep the lower-detail mode readable and measure the cost of a new effect before applying it across the workshop.
 
+### Sets are a core product
+
+Let players name, assemble, inspect, display and dismantle sets starting with two daggers. A related guard or repeated motif can tie two pieces together while different grips identify their owners. Continue with a sword and parrying dagger, a knight’s equipment and a military issue. A customer may commission a set or recognize one the player offers unasked.
+
+Quote each piece separately, then explain what the **whole set adds for this buyer**. A collector might pay 100 silver for two 40-silver daggers because their inlay matches a family crest. A quartermaster might offer only 80 and want more consistent weights. Show missing requirements and the weakest member before commitment. Pay the premium only on a completed transfer. A generic bundle, relisting or dismantling earns nothing. Preserve each piece's history even if the pair is later split.
+
 ## 5. A career measured in commissions
 
-These are **playtest windows**. Unlock work through accomplishments and relationships. Aim for a plain sword attempt around twenty minutes and measure successful delivery separately. Reaching a court opens another set of choices. A small independent shop should remain viable throughout.
+The standard story gives the apprentice a reason to leave. The smith decides how to survive and whom to serve. Prototype the following sequence with one incident before adding variants. Preserve existing careers. Offer an open career without forced exile for players who want to stay at River Gate.
 
-| Hours | Career | What gives the player a new reason to forge |
+| Milestone | What makes it possible | Choice that follows |
 | --- | --- | --- |
-| 0–3 | Village smith | Sell tools, nails and knives to villagers. Try a simple sword and recover from a poor first attempt. |
-| 3–5 | Town reputation | Win guard, mercenary and minor noble orders. Train the first apprentice and compete with a rival for the same client. |
-| 5–20 | Regional name | Fit a knight’s blade, enter tournaments, answer wartime demand and try rare stock or a new technique. |
-| 20–100 | Court smith | Weigh rival crowns, royal and guild demands, a growing workshop and the name an heir will inherit. |
+| Apprentice | The master introduces paid work, refining, tools and knives. A good dagger attracts attention. | Risk an early sword, make a pair or take another buyer. |
+| Trouble at River Gate | A real customer, disputed sale or act of mercy brings a warning. Use a portrait and the actual item history. | Take a tool on credit, help an ally or leave with supplies. Preview losses, obligations and what can be recovered. |
+| Exile | When the cave is playable, show the flight to Bastards Reach on the atlas. | Salvage, repair and trade with outlaws. Improve the cave, make reliable swords and earn introductions. |
+| A name of your own | A captain values discretion, a merchant vouches for a pair, or a guard returns for more. | Supply the Outlaw King, seek work as an armourer for a king’s army, or build an independent clientele. |
+| Legacy | Notable work, obligations and apprentices survive changes of patron. | Keep forging, recover a lost collection or pass the shop to a successor. |
 
-An apprenticeship, a falling-out at River Gate and a move to Bastards Reach can all use these same surfaces: accept paid instruction from the first patrons, deliver the warning through a portrait or letter, show the departure on the atlas, then open the cave forge on arrival. Test the move with a single authored reason before building alternate backstories. Keep branching and a mandatory exile as design decisions for that playtest, not changes to today’s career. A rival, a guild hearing or a court invitation does not require its own room.
+Keep these routes open together. A military contract can conflict with a secret order only when someone credibly learns of it. Show the affected promise and give a way to decline or repair trust. A castle appointment can be refused without losing the cave. A player should be able to live on ordinary work in any accessible workshop.
+
+Use 0–3, 3–5, 5–20 and 20–100 hours as sampling windows for learning, independence, regional trade and long-term variety. Measure the first sword attempt around twenty minutes separately from successful delivery. Ask when players could first make a good dagger and why they next chose a customer. No incident, exile, promotion or invitation unlocks simply because time elapsed.
 
 Advance along five paths. A player can be rich, respected and still have much to learn at the wheel.
 
@@ -109,6 +149,12 @@ Advance along five paths. A player can be rich, respected and still have much to
 - **Reputation.** Grow from peasant customers to guards, knights, lords and royalty. A guild exhibition and a patron’s introduction offer different routes to court. Track trust in a person separately from local standing and the opinions of guilds, the church, Bastards Reach and each crown.
 
 ## 6. Kingdoms and consequences
+
+### Regional resources and introductions
+
+Give each region a reason to trade. Start with two sources that change one order. Wulfhamstead might supply dependable charcoal and Hrafnaburh imported steel. Bastards Reach can offer salvage and a discreet introduction. Validate the effect on price, lead time, finish or fit before filling out all twelve regions. Keep ordinary inputs and recovery available through more than one source.
+
+Distinguish a rumor, a known source, permission to buy and established terms. Repeated local trade can earn access. A successful conversation can reveal a supplier directly, with a named introduction and a journal link to the favor that earned it. Keep location knowledge separate from permission, price and current availability. A closed route delays access without erasing what the smith learned. Give a second way in if an individual refuses.
 
 ### A realm without a single king
 
@@ -157,19 +203,23 @@ A wealthy smith might upgrade a forge into a manor workshop, exhibit famous piec
 
 ## 8. Build order
 
-Build on the first-person game in `makers-mark/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) describe the v0.14 work. For the next change, try the referral first because the archive already holds the evidence. Then prove the illustrated conversation and map arrival in River Gate before making a second room. Beyond that groundwork, choose a row whose inputs are ready. Use a fixture to try a missing input before committing to a whole new system.
+Build on the first-person game in `makers-mark/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) describe the v0.14 work. Use the [session plan and prompts](CAMPAIGN_ROADMAP.md) for sequencing. The table below gives the playable checks for related changes. Try the referral first using the evidence already in the archive. Prove the portrait and map interaction in River Gate before investing in cave art.
 
 | Change | Needs | First playable check before expanding |
 | --- | --- | --- |
 | Referral | Existing delivery archive and patron briefs | Iven mentions Mara’s sword only if she recommended the smith. He offers the job either way. |
-| Portrait conversation | Verified referral logic and existing journal | Show one existing Iven brief in a reusable popup with portrait, readable terms and a journal way back. Accept or dismiss by keyboard or touch; reload without changing terms or awarding anything twice. |
+| Portrait conversation | Verified referral logic and existing journal | Show one existing Iven brief in a reusable popup with portrait, readable terms and a journal way back. Accept or dismiss by keyboard, touch, pointer and Xbox controller. Reload without changing terms or awarding anything twice. |
 | Map arrival | Existing Twelve Kingdoms atlas and one eligible destination | Follow the player marker on an existing route, pause and reload midway, then open exactly one arrival panel for a town without a workshop. Verify existing gifts and timing behavior still work. |
 | Second workshop | Portrait conversation, map arrival and the measured River Gate baseline | First use a labeled River Gate stand-in for the cave. Complete one commission after arrival, with the same save, shared stations and only one active room. Author the cave after that loop works and check it against the same Performance-mode baseline. |
 | Blade fit | Saved stage results and patron evaluation | Use the grind result to explain one edge preference. Two buyers judge the same piece differently. A bounded regrind costs time and can miss the deadline. |
+| Matched set | Item identity, material evidence and stock reservations | Offer a pair to two buyers, then fulfill a commission. One buyer pays a premium. A missing blade prevents the whole transaction. |
+| Supplier | Regional stock, relationships, portrait and atlas | Discover a source through a conversation or local trade. Only one supplier appears. Buy stock and use it on a real order. |
 | Delayed report | Verified referral logic, item and order IDs, shop calendar | Follow one sold blade through a duel report to a new brief. Reload before and after the report. The same cause, one standing change and one brief survive. |
+| Exile | Paid dagger, incident evidence and a working cave with recovery | Trace a warning to a real sale. Load before and after flight, finish an outlaw job and verify an existing career stays put. |
+| Career paths | Independent standing, introductions and shared workshop transitions | Pursue outlaw work, army work, both or neither. Decline service, return to the cave and retain personal stock. |
 | Apprentices | Blade fit, Mira’s queue and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |
 | Kingdoms | Delayed reports, regional standing, atlas and trade offers | Run one seasonal embargo and one union. Show the changed material choice and shared flag. Test Bastards Reach as both attacker and target. Its borders must never change. |
-| Investments | Kingdom supply changes, sale history and ledger | Compare buying local stock with financing a shipment. Test profit, total loss, a favor spent once and recovery with an empty purse. |
+| Investments | Regional sourcing, sale history and ledger. Retest after embargoes. | Compare buying local stock with financing a shipment. Test profit, total loss, a favor spent once and recovery with an empty purse. |
 | Succession | Apprentices, reports and persistent assets | Let an heir receive one tool, one famous blade and one old debt. Trace the creditor’s response to the original decision. |
 
 **Keep one owner for each fact.** Extend the [existing interfaces](CAREER_INTERFACES.md) before introducing new stores. Keep scoring independent of the renderer. Use `workpiece.ts` for stage resolution, `career.ts` for patron verdicts and archived deliveries, `transactions.ts` for ownership and standing, and `shift.ts` for elapsed time. Use the stored piece ID across transfers and the order ID for the particular deal. A repair of the same blade is a new deal. Never infer an earlier choice from today’s reputation.

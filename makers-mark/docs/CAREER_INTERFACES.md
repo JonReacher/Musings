@@ -1,6 +1,6 @@
 # Career interfaces · save version 14
 
-Read [the career update guide](MAKERS_MARK_CAREER_UPDATE.md) for package boundaries. Build from `makers-mark/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. Use `bash publish.sh` to refresh the checked-in JS and CSS when merging a release.
+See [the original career plan](MAKERS_MARK_CAREER_UPDATE.md) for v14 package boundaries and [planned campaign interfaces](#planned-campaign-interfaces) for future work. Build from `makers-mark/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. Use `bash publish.sh` to refresh the checked-in JS and CSS when merging a release.
 
 ## Save ownership
 
@@ -39,6 +39,34 @@ type StageResult = {
 - `career.evaluatePatron(job, item, day)` returns acceptance, stage checks, feedback and the balance due using the item's proposed finish `f`. `career.deliver(state, trial, item)` claims the stocked item, changes local standing and returns updated career fields. Apply with `Object.assign(state, next)` and save. The archive includes the item snapshot and actual order IDs. `shift.deliver(state, order)` keeps transferred pieces in `shop.shift.deliveries`.
 - In `transactions.ts`, `reputation(state, regionId)` and `changeReputation(state, regionId, delta)` use existing `shift.rep` for River Gate and `state.regions` elsewhere.
 - `dispatchGift(state, itemId, patronId, regionId, fee, arrival)` takes an absolute calendar minute. It returns a sent shipment or null, claiming stock and charging the fee together. `advanceShipments(state)` marks arrivals through the shared clock. `answerGift(state, id, reply, delta): boolean` stores one reply and applies standing once. Call `settleGifts(state)` and `recordCommissionWork(state)` before serializing the complete action. The journal uses `mapEntry(state,action,save,render)`.
+
+## Planned campaign interfaces
+
+These are implementation constraints for [By The Sword](GAME_DESIGN.md#where-the-player-goes). The sections above describe v14. No new save fields or runtime APIs ship with this plan.
+
+### Keep the journey, encounter and forge distinct
+
+| Fact | Reuse today | Extension and failure check |
+| --- | --- | --- |
+| Workshop in use | `workshop.ts`, `first.ts`, `interior.ts`, `stations.ts` | Default to River Gate. A room supplies spawn, safe routes, station positions, visual assets and equipment permissions. Keep inventory, staff and the calendar in the career. Reload a legacy career with a journey halfway to another seat. It still owns one shop inventory. |
+| Journey | `atlas/roads.ts` defines towns, roads and `JourneyLog`. `atlas/map.js` restores stops, persists progress and handles arrival. | Preserve `travel.destinations` and `underway` (target, progress, paused). Distinguish a new visit from a resumed trip and from replaying history. Preserve the seat key `Bastards Haven` under the realm label Bastards Reach. A kingdom, settlement, courier region and active workshop can have different IDs. |
+| Contact | `workshop.ts` renders patron briefs and `welcomeVisitor`. `ledger.ts` supplies village orders. `regional-map.ts` owns the map dialog and courier panel. | Reuse a single portrait component with speaker, artwork reference, message, source, terms and valid actions. Keep each existing eligibility rule in its owner. The village visitor's Smithing 30 gate must not hide the apprentice's master or Iven’s earlier brief. |
+| Decision | `career.ts` owns offers and handovers. `shift.ts` owns village orders. `transactions.ts` transfers items and standing. | Revalidate the displayed terms and target on confirmation. Record an outcome with its cause in the same save. The journal can reopen an unresolved request or read a receipt. Rendering, focus and dismissing never accept a deal. |
+
+1. **Depart.** Save the chosen destination and resumable progress. Use one player icon. Keep the current shop clock free of travel costs. Do not advance time for frame ticks, skipping, reopening or reading. Keep courier delivery and any future commercial shipment on the work/rest clock.
+2. **Arrive.** Natural completion, skip and reduced motion use the same guarded action. Commit one completed stop and any pending arrival encounter together. `record` also rebuilds old journeys on load, so keep rewards and new popups out of that replay. An intermediate road junction is not a visit. Reload before, during and after an arrival panel, then revisit the same town on a later trip.
+3. **Meet.** Give only the topmost dialog input. Pause travel for an encounter and retain a deliberate player pause. Return focus to the invoking control. Ignore stale or held confirmations. Defer incoming messages during timed work. A missing portrait leaves the text, terms and actions intact.
+4. **Enter.** Check access and safe work state before swapping environments. During a timed action, defer entry. For unresolved work, offer resume or explicit abandonment at its original bench. Never destroy pending work on travel. Keep the last usable workshop ID until the destination can start. On a failed load offer retry or restore that workshop, without replaying the arrival, charging twice or exposing two inventories. A confirmed story departure needs a recoverable snapshot and a usable destination first.
+
+`first.ts` currently binds listeners, a resize observer, audio and an animation loop for River Gate. Stopping movement alone does not release them. Keep a single owner for listeners and rendering, dispose room-specific resources on exit, and ignore late asset callbacks from the old room. Reuse the object viewer. After ten round trips, one press should still open exactly one station.
+
+### Preserve the evidence
+
+- **Deals.** Unaccepted patron offers can share `letter-<count>` and releasing a letter can reuse it. For historical callbacks use a completed deal and its item IDs. Give new encounters and later deals distinct durable identities. Never infer a referral from present trust or reconstruct missing memories from an old save.
+- **Sets.** Retain one physical ID per weapon. Reference member IDs and reserve them once. Check both direct sale paths (`atelier.ts` and `workshop.ts`), smelting, gifts, equipment, village matching and patron delivery. Validate every member, reservation and quote before the first mutation. Move all pieces, clear equipment, archive the member snapshots and post one payment in a single action. A stale member or repeated click must leave the remaining stock and balance alone.
+- **Trade.** Keep supplier knowledge, availability and regional standing distinct. `gifts.ts` reads `state.shipments` as gift letters. Keep commercial cargo separate, settling through the shared calendar. Preserve old introductions and free daily salvage.
+- **Craft.** Freeze the versioned timing settings in the pending challenge. Allow legacy challenges to finish under their stored costs and old timing rules. UI and scorer must use the same values. No new charge on resume.
+- **Restores.** Exercise automatic and named saves through the actual load path. Preserve earned access, prior stock, active orders, queues and journeys. Missing optional fields default safely. A storage failure must never be reported as a durable handover.
 
 ## Regression checks
 
