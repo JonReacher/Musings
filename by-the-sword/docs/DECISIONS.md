@@ -49,7 +49,7 @@ The [direct rotation decision](#2026-12-19--turn-weapons-while-browsing) superse
 
 ## 2026-12-19 · Confirm header choices and Forge parts explicitly
 
-In the yard, bumpers move the highlight across Workshop, Collection and Menu. Wait for A so a player can pass over Collection to reach Menu without entering a dialog. Inside a menu the bumpers still switch its categories. A nearby station uses A or RT and longer routes remain available from the journal or station pins.
+In the yard, LB/RB cycle through Workshop, Commissions, Collection and Menu. A opens the highlighted heading so players can pass over other headings without opening them. B cancels the selection. Inside a menu the bumpers still switch its categories. A nearby station uses A or RT and longer routes remain available from the journal or station pins.
 
 A focused style is a browsing position. Only the chosen parts belong on the Forge drawing. This keeps an untouched plan empty when focus first lands on a blade or the pointer crosses a thumbnail.
 
@@ -104,3 +104,7 @@ In Stock, LT/RT still switch items. Hold X to zoom with the triggers or pan a cl
 ## 2026-12-19 · Keep B specific to the open dialog
 
 Handle B for the [commission board](../commission-board.ts) and [Design specs](../specs-ui.ts) only when their own dialog is active. This lets the smith step back to the orders list or keep a selected preset in one press. The weapon viewer retains its immediate exit and both sticks remain available for simultaneous rotation and navigation.
+
+## 2026-12-19 · Confirm each brief release on Xbox
+
+A smith can hold both of Iven’s briefs at once. Every [Release brief button](../workshop.ts) must open the same [confirmation dialog](../pad-focus.ts) on Xbox, including buttons for other accepted letters. Start on Cancel so a stray press cannot release an order or detach its stock. The [menu test](../menus.browser.test.cjs) checks cancellation for both letters and confirms a release for the one outside the current selection.

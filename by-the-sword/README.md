@@ -22,6 +22,8 @@ Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Ch
 
 The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Resume at the start of the unfinished stage. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Opening replacement supplies remain limited to one lost unfinished piece.
 
+In Stock, choose **Commission** on a sword or dagger. A piece linked to a village order opens **Commissions** so you can deliver the whole order. The game takes eligible weapons made for that order first, then fills any gaps from unassigned stock. Weapons for other orders stay reserved. For a patron’s weapon or an unassigned piece, **Commission** opens inspection.
+
 Run `node commission-board.browser.test.cjs` on the development build for two of Iven’s orders, switch and resume, trial selection, sale, scrap and delivery.
 
 ### Commission fights in the development build
