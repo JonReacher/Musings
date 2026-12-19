@@ -1,8 +1,8 @@
-# The Maker’s Mark
+# By The Sword
 
 [Resume By The Sword](docs/SESSION_HANDOFF.md) · [Start a topic session](docs/SESSIONS.md)
 
-[Play in your browser](https://jonragland.com/makers-mark/) · WebGL 2 required. The development build opens directly in your career.
+[Play in your browser](https://jonragland.com/by-the-sword/) · WebGL 2 required. The development build opens directly in your career.
 
 The static build is checked in alongside its source for GitHub Pages. Serve `dist/` from a local build and run `bash publish.sh` to refresh the checked-in bundle for a release.
 
@@ -116,3 +116,9 @@ Run `node assets.test.cjs` to verify the GLB structure, mesh names, texture file
 [Additional close and oblique views](docs/geometry-detail.jpg) show the short grips, single and twin axe silhouettes, polearm and mace. These are WebGL renders of the game meshes with a fixed camera. The first panel is a straight sword for comparison.
 
 Run `node geometry.cjs /tmp/gallery.jpg` or `node geometry.cjs /tmp/detail.jpg --detail` with Chromium installed after `npm ci`. Each run checks all ten design IDs per family for finite vertices and normals, occupied part slots and grip clearance on swords and daggers. Each ID uses one matching set of accessories. The image sheet shows eight representative views per run.
+
+### Checking a path change
+
+Serve the Musings root on one local port. Before moving the game, open the old path in a fresh browser profile. At Rest, create a named save on day one and sleep. Reload and check for day two, then load the named save and check for day one. Sleep again and keep this profile for the move.
+
+After the move, open `/makers-mark/?career=1#forge` on the same server. Check that it lands at `/by-the-sword/?career=1#forge`. Reload, verify day two and load the day-one save again. Open the game from `apps.html` and check that day one persists. Keep the protocol, hostname and port unchanged throughout.

@@ -1,6 +1,6 @@
-# The Maker’s Mark · Skill and timing baseline
+# By The Sword · Skill and timing baseline
 
-**18 December 2026** · [Live game](https://jonragland.com/makers-mark/) · [Source at 5fdaf48](https://github.com/JonReacher/Musings/tree/5fdaf48eb63b426209b321370c7ef812816dd01f/makers-mark) · Career save version 14
+**18 December 2026** · [Live game](https://jonragland.com/by-the-sword/) · [Source at 5fdaf48](https://github.com/JonReacher/Musings/tree/5fdaf48eb63b426209b321370c7ef812816dd01f/makers-mark) · Career save version 14
 
 **Quench takes 4.4 seconds.** The arrow is only 16.1% across at the halfway point. It reaches the center of gold at **3.751 seconds**. The time inside gold drops from **336 ms** at Common to **167 ms** at Masterwork, even though the arrow follows exactly the same curve.
 
@@ -190,4 +190,4 @@ To isolate hammer difficulty, use Tier I, II and IV swords at Smithing 12, 27 an
 
 The live HTML, JavaScript and CSS matched a fresh build of [5fdaf48](https://github.com/JonReacher/Musings/commit/5fdaf48eb63b426209b321370c7ef812816dd01f). Bundle IDs were `f357de47dfa8` for JavaScript and `1e8b8b2e81a4` for CSS. The nine simulation suites, three forge browser tests and 125 scripted combinations of family, tier and Smithing passed. These are game-clock timings. Device latency and player reactions were not measured.
 
-From `makers-mark/`, run `npm ci`, `npm run build` and `npm run test:sim`. For browser checks, serve `dist/` on port 3000 and run `node heat.browser.test.cjs`, `node hammer.browser.test.cjs` and `node grind.browser.test.cjs`.
+From `by-the-sword/`, run `npm ci`, `npm run build` and `npm run test:sim`. For browser checks, serve `dist/` on port 3000 and run `node heat.browser.test.cjs`, `node hammer.browser.test.cjs` and `node grind.browser.test.cjs`.

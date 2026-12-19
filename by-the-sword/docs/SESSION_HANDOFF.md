@@ -1,16 +1,16 @@
 # By The Sword · Current handoff
 
-## Resume Session 01 · Identity — rename The Maker’s Mark to By The Sword
+## Resume Session 02 · Workshop definition
 
 | Progress | Current state |
 | --- | --- |
-| Last verified numbered session | None. The [design guide](GAME_DESIGN.md) and [roadmap](CAMPAIGN_ROADMAP.md) landed in PR #33 at `0e2212c`. |
-| Current session | **01 · Identity — not started.** The game still uses `makers-mark/`. Only the session documentation has changed. |
-| First action | Inventory the current title, folder references, incoming links and assets. Test the old game URL and automatic and named save restores before changing paths. |
-| Outstanding checks | All Session 01 checks remain open. No known blocker. |
-| Next after verification | **02 · Workshop definition**. Stop after 01 and update this table before handing off. |
+| Last verified numbered session | **01 · Identity**. The game, gallery and setup links now use `by-the-sword/`. The old entry forwards on the same origin. |
+| Current session | **02 · Workshop definition**. No implementation yet. |
+| First action | Trace the River Gate spawn, station positions, walkable bounds, obstacles, equipment and room lifecycle in `first.ts`, `interior.ts` and `workshop.ts`. Identify where walking and journal access resolve the same station. |
+| Outstanding checks | No Session 01 blockers. Local Chromium restored automatic and named saves before and after the move. Deployment is separate. |
+| Next after verification | **03 · Action inventory**. Stop after 02 and update this table. |
 
-Prepare the new title, game folder, links and assets within Musings. Keep existing save keys on the same origin and retain compatibility reads. Verify old and new links and restore pre-rename saves after reload. Update documentation and setup paths if the folder moves. A repository move is separate work. Changing origin would require explicit save transfer.
+Extract a River Gate workshop definition while keeping one career and the shared rules. Move a station in a test fixture and verify both walking and journal access. Leave the live layout unchanged.
 
 Follow all numbered [roadmap](CAMPAIGN_ROADMAP.md) rows in order. Resume incomplete work at the first outstanding check. Use the [closeout rules](SESSIONS.md#finish-a-session) to advance.
 

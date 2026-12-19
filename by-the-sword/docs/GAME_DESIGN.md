@@ -203,7 +203,7 @@ A wealthy smith might upgrade a forge into a manor workshop, exhibit famous piec
 
 ## 8. Build order
 
-Build on the first-person game in `makers-mark/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) describe the v0.14 work. Use the [session plan and prompts](CAMPAIGN_ROADMAP.md) for sequencing. The table below gives the playable checks for related changes. Try the referral first using the evidence already in the archive. Prove the portrait and map interaction in River Gate before investing in cave art.
+Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) describe the v0.14 work. Use the [session plan and prompts](CAMPAIGN_ROADMAP.md) for sequencing. The table below gives the playable checks for related changes. Try the referral first using the evidence already in the archive. Prove the portrait and map interaction in River Gate before investing in cave art.
 
 | Change | Needs | First playable check before expanding |
 | --- | --- | --- |
@@ -232,13 +232,13 @@ Keep the browser save key. Migrate new fields with safe defaults and preserve ol
 
 Use this structure for a new session. Replace the decision, evidence, boundaries and checks as a unit.
 
-> In `makers-mark/`, let the player hear that Mara kept her promise to recommend them. When Iven first offers **First Light**, have him mention **Last Crossing** only when Mara’s archived delivery records a referral. Keep the standard brief for late or weaker work and for old saves with no evidence. Both paths still unlock Iven.
+> In `by-the-sword/`, let the player hear that Mara kept her promise to recommend them. When Iven first offers **First Light**, have him mention **Last Crossing** only when Mara’s archived delivery records a referral. Keep the standard brief for late or weaker work and for old saves with no evidence. Both paths still unlock Iven.
 >
 > Read the patron section of `docs/CAREER_INTERFACES.md`, then `offer` and `deliver` in `career.ts` and the Mara fixture in `patrons.test.ts`. Reuse the existing brief display. Limit changes to the offer text logic and focused tests. Leave payment, standing, access, saves and generated files alone.
 >
 > Compare strong, rough and late deliveries and an older record without a referral field. Reload each. Confirm the journal shows the right reason and the same terms for all four. Stop after this callback. Report changed files, checks run and results, and what the delayed report still needs.
 
-**Verification.** From `makers-mark/`, run `npm ci` on a fresh checkout. While iterating, run just the patrons suite from [simulations.sh](../simulations.sh).
+**Verification.** From `by-the-sword/`, run `npm ci` on a fresh checkout. While iterating, run just the patrons suite from [simulations.sh](../simulations.sh).
 
 ```sh
 node_modules/.bin/esbuild patrons.test.ts --bundle --platform=node --outfile=dist/patrons.cjs
