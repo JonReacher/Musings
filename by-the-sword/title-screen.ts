@@ -1,5 +1,6 @@
 import type { Career } from './career'
 import { playMusic, stopMusic } from './soundtrack'
+import { requestStartFullscreen } from './start-menu'
 import { storage, slotsKey } from './storage'
 import { level } from './smithy'
 import './title-screen.css'
@@ -36,9 +37,13 @@ export function titleScreen(
   const start = document.getElementById('newGame')!
   start.focus({preventScroll:true})
 
-  // Try immediately, and retry during real user gestures on autoplay-restricted browsers.
   const lifetime = new AbortController()
   const options = {signal:lifetime.signal, capture:true}
+  let exitedFullscreen = false
+  document.addEventListener('fullscreenchange', () => {
+    exitedFullscreen = !document.fullscreenElement
+  }, options)
+  // Try immediately, and retry during real user gestures on autoplay-restricted browsers.
   playMusic()
   for (const event of ['pointerdown','keydown','click'])
     document.addEventListener(event, playMusic, options)
@@ -52,6 +57,8 @@ export function titleScreen(
     title.setAttribute('aria-busy','true')
     if (dialog.open) dialog.close()
     playMusic()
+    // Use the launch gesture before the first await. Respect an exit on the title screen.
+    if (!exitedFullscreen) void requestStartFullscreen()
     try {
       // Let the buttons finish fading before synchronous scene construction.
       await fade(actions, 320)

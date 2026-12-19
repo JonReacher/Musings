@@ -138,3 +138,7 @@ GitHub Pages served an older checked-in build after source changes. [publish.sh]
 Keep the [title painting](../textures/title.webp) separate from the [live menu buttons](../title-screen.ts). Wait for the button fade before constructing the scene so a slow device can finish the animation. The [first-person view](../first.ts) waits for Three's loader, the journal sheets and fonts, draws the spawn view, then yields a frame before revealing it. Reduced motion removes the animation time while keeping the loading checks.
 
 Use one [music player](../soundtrack.ts) across this transition. Keep the workshop inert until the painting clears so no footsteps, birds, menu tones, visitors or movement leak through. Start the play clock at entry. Preserve the existing autosave and named slot keys. Confirm replacement and wait for the new scene to render before writing the autosave. The existing Rest flow already asks for confirmation and selects a save. Let its own reload pass straight through to the chosen career.
+
+## 2026-12-19 · Request fullscreen at career launch
+
+Browsers generally require a recent user action to enter fullscreen. Make the request on the [final start or load action](../title-screen.ts) before the first fade. Opening the save picker or cancelling a dialog leaves the display alone. Let loading continue if the browser denies fullscreen or a controller supplies no activation. Respect manual exits and keep the [startup preference](../start-menu.ts) separate from the current display and the career.

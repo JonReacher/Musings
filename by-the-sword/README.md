@@ -20,6 +20,8 @@ Run all eleven simulation suites with `npm run test:sim`. Use `node regional-map
 
 On the [title screen](title-screen.ts), select **New Game** to start at River Gate or **Load Game** to open your autosave or a named save from Rest. Starting over or restoring a named save asks before replacing an existing autosave. Named saves stay in the library. **Settings** opens the workshop controls and preferences. Graphics changes here apply as soon as you start.
 
+The game requests fullscreen when you start a career or load a save from the title. Use **Settings → Start game in → Windowed** to remember a different preference. The **Enter fullscreen** and **Exit fullscreen** buttons change the current view. Esc also exits fullscreen. If your browser blocks the request, the game continues in its window. A controller alone may not activate fullscreen.
+
 The buttons fade first. The [painting](textures/title.webp) stays visible until the workshop and ledger assets finish loading and the workshop draws its first frame. The browser’s reduced motion setting skips both fades. The workshop controls and sound effects become active when the painting clears.
 
 Use the normal game URL for [title checks](title.browser.test.cjs). Add `?career=1` to open the current career directly for repeat workshop checks. The practice commission pages still open their isolated careers directly.

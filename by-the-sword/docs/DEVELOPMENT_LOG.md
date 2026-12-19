@@ -244,3 +244,10 @@ Refreshed the checked-in game, styles and HTML. [publish.sh](../publish.sh) upda
 - The existing browser suite passed across the change, including both opening deliveries, legacy progress, unresolved work, gallery, workshop teardown, keyboard controls, menus, simulated Xbox crafting, sale, named restore and travel through reload. Ran the new title test separately on the final build. Local documentation links and `git diff --check` passed. Physical audio and controller feel remain untested. No release bundles or deployment changed.
 
 Verified through **08 · Cart roads**. Resume **09 · Proficiency** with the [repeatable playtest](SKILL_AND_TIMING_BASELINE.md#repeatable-playtest). Inspect the saved challenges in [workpiece.ts](../workpiece.ts), run `npm run test:sim` and record the same Tier I trace at Smithing 12, 37 and 62 before tuning.
+
+## 2026-12-19 · Fullscreen on career launch · 424b367
+
+- The [title screen](../title-screen.ts) requests fullscreen when the player starts or loads a career. Added a persistent Fullscreen or Windowed choice to [Settings](../start-menu.ts) and adjusted [row spacing](../workshop-ui.css). Updated the README, input inventory, decisions and handoff.
+- The development build and [title](../title.browser.test.cjs) and [menu](../menus.browser.test.cjs) tests passed in Chromium. Verified click and Enter, exit while loading, a blocked request, persistent Windowed mode, audio and save transitions. A separate check verified that a manual exit on the title survives New Game and that Settings fits at 1280 × 720. Other browsers and physical controller activation remain untested. No release bundles or deployment changed.
+
+Verified through **08 · Cart roads**. Resume **09 · Proficiency** with the [repeatable playtest](SKILL_AND_TIMING_BASELINE.md#repeatable-playtest). Inspect the saved challenges in [workpiece.ts](../workpiece.ts), run `npm run test:sim` and record the same Tier I trace at Smithing 12, 37 and 62 before tuning.
