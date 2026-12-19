@@ -132,8 +132,10 @@ function keyboardMenus() {
     observer.observe(root,{childList:true,subtree:true})
 }
 
+export type PadView = (frame: PadFrame, context: 'heat' | 'stock' | 'viewer') => void
+
 export function controller(room: ReturnType<typeof workshop>,
-  view: (frame: PadFrame, heat: boolean) => void, sensitivity: () => number) {
+  view: PadView, sensitivity: () => number) {
   // The yard's bumpers move focus only. Opening on every step would trap
   // the second bumper press inside the first dialog.
   const header = byId('bench').parentElement!
@@ -149,18 +151,13 @@ export function controller(room: ReturnType<typeof workshop>,
   }
 
   let previous: Scope | undefined
-  let blockTriggers = false, rotating = false, centerStick = false
-  function rotate(value: boolean) {
-    rotating = value
-    document.body.classList.toggle('rotating',value)
-  }
+  let blockTriggers = false, waitForPanRelease = false
   keyboardMenus()
   pollGamepad(input => {
     const scope = input ? currentScope() : undefined
     const changed = scope !== previous
     if (changed && previous) {
-      if (rotating) rotate(false)
-      centerStick = false
+      waitForPanRelease = false
       padHandlers.get(previous)?.(null)
       if (previous === byId('world')) {
         highlight()
@@ -189,7 +186,7 @@ export function controller(room: ReturnType<typeof workshop>,
     const {press,ly,dt} = input
     const id = scope instanceof HTMLElement ? scope.id : ''
     if (id === 'working') return
-    if (id === 'heat') view(input,true)
+    if (id === 'heat') view(input,'heat')
     const handler = padHandlers.get(scope)
     if (handler) {
       handler(input)
@@ -225,31 +222,28 @@ export function controller(room: ReturnType<typeof workshop>,
         if (press === 'down') return byId('library').click()
         return room.pad(input,sensitivity())
       }
-      const model = scope.matches('main') || (id === 'atelier' && !!scope.querySelector('#stock.lit') &&
-        !!scope.querySelector('[data-stock]'))
-      if (model && (press === 'rs' || (rotating && press === 'b'))) {
-        rotate(!rotating)
-        return
-      }
-      if (model && (rotating || input.xHeld)) {
-        centerStick = !!(input.rx || input.ry)
-        return view(input,false)
-      }
-      // A stick still tilted when inspection ends should not move the selection.
-      if (centerStick) {
-        centerStick = !!(input.rx || input.ry)
-        input = {...input,menuDirection:0}
-      }
       if (press === 'b') return byId(id === 'desk' ? 'shut' : id === 'atelier' ? 'leave' : 'bench').click()
       if (id === 'desk') {
         if (press === 'y') return scope.querySelector<HTMLButtonElement>('.deskNav button')!.click()
         if (press === 'x') return room.inventory()
       }
     }
+    // Rotation and menu focus can move on the same frame. X temporarily
+    // borrows the left stick for panning and the Stock triggers for zoom.
+    const stock = id === 'atelier' && scope.querySelector('[data-stock].lit')
+    if (stock || (scope instanceof HTMLElement && scope.matches('main'))) {
+      view(input,stock ? 'stock' : 'viewer')
+      if (input.xHeld) {
+        waitForPanRelease = !!(input.lx || ly)
+        return
+      }
+    } else if (input.ry && scope instanceof HTMLElement) {
+      scrollPanel(scope,input.ry*dt*620)
+    }
     if (press === 'lb' || press === 'rb') return tabs(scope,press === 'lb' ? -1 : 1)
     if (!(scope instanceof ShadowRoot) && (press === 'lt' || press === 'rt')) return tabs(scope,press === 'lt' ? -1 : 1,true)
-    if (ly && scope instanceof HTMLElement) scrollPanel(scope, ly*dt*620)
-    const direction = scope instanceof ShadowRoot ? input.direction : input.menuDirection
+    if (!input.lx && !ly) waitForPanRelease = false
+    const direction = waitForPanRelease ? 0 : input.direction
     if (direction || press === 'a') move(scope, direction, press === 'a')
     else ensureFocus(scope)
   })

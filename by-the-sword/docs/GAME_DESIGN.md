@@ -22,6 +22,12 @@ For example, test an embargo with one delayed shipment, two available materials 
 
 See [a worked prompt and verification plan](#9-a-prompt-for-the-first-change).
 
+### Desktop only
+
+**By The Sword is a desktop-only game. It does not need to be playable on a phone.** Design for desktop and laptop browsers. Use the [1280 × 720 laptop baseline](#a-modest-laptop-is-the-baseline) for layout and performance checks. The full career must be playable with keyboard and mouse or with an Xbox controller.
+
+Existing touch controls can stay. Phone layouts, touch-only controls and mobile playtests fall outside the design and release requirements.
+
 ### Where the player goes
 
 **Plan for three playable 3D workshops. Five is the ceiling for the entire game.** The player walks, works and tests weapons within a workshop and its immediate yard. Inspection uses the existing object viewer. Everything beyond the boundary happens through portraits, the journal and the illustrated map. Spend the art budget where the player spends time.
@@ -34,14 +40,20 @@ See [a worked prompt and verification plan](#9-a-prompt-for-the-first-change).
 
 Represent independence, wealth and succession through changed equipment, a sign, stored work and access rights in these rooms. Consider a fourth or fifth workshop only when an upgrade cannot support a genuinely different way to work and the performance check passes. A school, mine, tavern, court, battlefield or settlement gets an illustration or report. The exterior view of a castle or village stays scenery.
 
+### Roles in early England
+
+**In By The Sword, captains are always men.** This holds for the river guard, a militia and an outlaw band alike. Choose occupations and titles that are historically plausible for a character’s sex and social standing in the game’s fictional early England. Apply this rule to both authored and generated characters. Choose the name, portrait and form of address together with the role.
+
+Before approving a brief, ask who pays, who will carry the weapon and what gives the buyer the right to speak for others. Agnes can order a ceremonial sword for her lord because she runs his household. Keep those relationships clear in dialogue, the journal, letters and later reports.
+
 ### Meeting someone
 
-Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue on desktop. In portrait orientation, put a cropped bust above the speaker’s name and leave the replies easy to reach. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
+Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue. Keep the speaker’s name, terms and replies in view together. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
 
 1. **Recognize.** Show the portrait, name, role, place and a short line in the speaker's voice. A letter or report can use the same frame with a different heading. Put important visual information into the text too.
 2. **Understand.** Show the particular piece, set or prior promise being discussed. Keep requirements, preferences, deposit, balance, date and known consequences readable beside the words. A “Because of” link opens the original evidence.
 3. **Choose.** Use explicit actions such as “Show the pair”, “Ask about the steel” and “Decide later”. Show the cost before confirming. Dismissing a conversation leaves it in the journal. Reopening a resolved choice shows the result. It never pays again.
-4. **Return.** Restore the previous station, map stop or journal entry and its focus. Queue interruptions until a safe break. A visitor must never steal a timed swing. On narrow screens, reduce the portrait before cutting off terms or actions. Keep actual text and controls usable if the art fails.
+4. **Return.** Restore the previous station, map stop or journal entry and its focus. Queue interruptions until a safe break. A visitor must never steal a timed swing. When resizing the desktop window, shrink the portrait first to keep terms and actions visible. Keep actual text and controls usable if the art fails.
 
 ### Getting there
 
@@ -67,9 +79,11 @@ Suspend covered workshop rendering and movement while an opaque map or conversat
 
 ## 2. A commission worth remembering
 
-Keep the existing paid work available as a teaching sequence. Osric supplies the first knife job. A clumsy but serviceable knife earns money and one useful observation. Mara’s plain sword follows. Iven asks for consistency, then a finer edge. Each customer should teach something the player can try on the next piece.
+Keep the existing paid work available as a teaching sequence. Osric supplies the first knife job. A clumsy but serviceable knife earns money and one useful observation. Lady Mara’s plain sword follows. Quartermaster Iven asks for consistency, then a finer edge. Each customer should teach something the player can try on the next piece.
 
-Consider a later version of Mara’s **Last Crossing**. Her brother is retiring from the river guard.
+Lady Mara commissions **Last Crossing** as a gift for her brother, a local lord retiring as captain of the river guard. She knows Iven through her brother and can write to him on the smith’s behalf. Use **Lady Mara** on the brief, the River Gate gift envelope and the delivery record.
+
+In a later version of the brief, give her one private request.
 
 > “He hates ceremony. If you could put the river somewhere only he’d think to look, that would be enough.”
 
@@ -79,6 +93,12 @@ Choose a silver line on the reverse and Mara's handover portrait shows her turni
 
 Mix a quick lot of nails or horseshoes, a sword for one sitting and a masterwork that needs decisions across several game days. Vary one meaningful constraint at a time. Match an heirloom, use an unfamiliar billet, keep a commission secret or finish before a tournament. Alongside authored patrons, generate recurring customers with distinct priorities. A boastful squire wants ornament. A mercenary would trade it for delivery a day sooner.
 
+A thief asks for a dagger she can draw in silence. She points to a tear in the lining of her cloak.
+
+> “A shorter guard this time. The last one caught here. Woke the dog.”
+
+If the smith fitted the **Short** guard, let her ask for the same one when she returns for a second blade.
+
 ## 3. Hands-on smithing
 
 Start with the playable **Hammer → Quench → Grind** sequence. Give each new choice a visible effect and a way to improve through practice. The full process below describes where to deepen those interactions. Several decisions can share one screen.
@@ -86,15 +106,15 @@ Start with the playable **Hammer → Quench → Grind** sequence. Give each new 
 | Work at the forge | Decision and evidence |
 | --- | --- |
 | Select ore or billet and smelt | Compare mine, cost, availability and expected yield. Show how the chosen stock limits the piece. |
-| Draw out and forge the bevels | Fit the length to the buyer’s reach and style. Let the player see uneven sections and feel the trade between weight and balance. |
+| Draw out and forge the bevels | Fit the length to the wielder’s reach and style. Let the player see uneven sections and feel the trade between weight and balance. |
 | Heat treat and quench | Read the timing cue. Show hardness, flex and any warp or crack, with a reason linked to the attempt. |
 | Grind and polish | Work the edge in sections. Inspect geometry and reflections under moving light before risking another pass or adding ornament. |
 
-Keep **balance point, weight, flex, edge geometry, hardness and aesthetics** on the piece. A grade can summarize it. The brief decides which traits count. A knight wants a hand-and-a-half sword fitted to their height and style. A militia captain needs fifty consistent spearheads by Friday. Judge craft, fit and punctuality separately. A late masterpiece keeps its quality.
+Keep **balance point, weight, flex, edge geometry, hardness and aesthetics** on the piece. A grade can summarize it. The brief decides which traits count. A knight wants a hand-and-a-half sword fitted to their height and style. A militia captain needs fifty matching spearheads before his men muster on Friday. Judge craft, fit and punctuality separately. A late masterpiece keeps its quality.
 
 **Make failure playable.** Show the flaw, its effect and the cost of each remedy. A warped blade may merit reforging. A decarburized edge might survive a regrind. A cold shut or quench crack can force a restart. Offer a discounted sale for sound lower-grade work and salvage where possible. Preserve earlier limits during rework. Keep a route back from zero cash and stock.
 
-Use sound, shape and text together. Support keyboard, pointer, touch and [Xbox controls](CAMPAIGN_ROADMAP.md#controller-checklist) throughout. Offer reduced motion and untimed alternatives with equal scoring potential. Test without audio or color cues. Cutting and bend tests, the straw knight, tournaments and a guild masterpiece exam should expose different strengths. Let a player explain which action to change next.
+Use sound, shape and text together. Support keyboard and mouse as well as [Xbox controls](CAMPAIGN_ROADMAP.md#controller-checklist) throughout. Offer reduced motion and untimed alternatives with equal scoring potential. Test without audio or color cues. Cutting and bend tests, the straw knight, tournaments and a guild masterpiece exam should expose different strengths. Let a player explain which action to change next.
 
 ### Learning the rhythm
 
@@ -104,11 +124,11 @@ For the first experiment use 55%, 65%, 78%, 90% and 100% of the mastered window 
 
 ## 4. Make every sword worth looking at
 
-Start with one exceptionally well-lit 3D object. Use a dark oak background, soft cool window light and a narrow warm reflection. Turning the piece should reveal a second read, such as a faint pattern or a private dedication. Keep the full silhouette visible before inviting a close-up. Hide the interface in portrait mode.
+Start with one exceptionally well-lit 3D object. Use a dark oak background, soft cool window light and a narrow warm reflection. Turning the piece should reveal a second read, such as a faint pattern or a private dedication. Keep the full silhouette visible before inviting a close-up. Hide the interface for a portrait of the finished piece.
 
 | Visual study | Defining impression | Buyer |
 | --- | --- | --- |
-| Last Crossing | Slate gray, a quiet sheen and a silver river on the reverse | Mara |
+| Last Crossing | Slate gray, a quiet sheen and a silver river on the reverse | Lady Mara, for her brother |
 | Orchard in Winter | Pale satin, bare branches and a single red accent | A guild patron |
 | The King’s Swallows | Midnight blue, restrained gold and paired birds visible as the light moves | The court |
 
@@ -133,7 +153,7 @@ The standard story gives the apprentice a reason to leave. The smith decides how
 | Apprentice | The master introduces paid work, refining, tools and knives. A good dagger attracts attention. | Risk an early sword, make a pair or take another buyer. |
 | Trouble at River Gate | A real customer, disputed sale or act of mercy brings a warning. Use a portrait and the actual item history. | Take a tool on credit, help an ally or leave with supplies. Preview losses, obligations and what can be recovered. |
 | Exile | When the cave is playable, show the flight to Bastards Reach on the atlas. | Salvage, repair and trade with outlaws. Improve the cave, make reliable swords and earn introductions. |
-| A name of your own | A captain values discretion, a merchant vouches for a pair, or a guard returns for more. | Supply the Outlaw King, seek work as an armourer for a king’s army, or build an independent clientele. |
+| A name of your own | An outlaw captain trusts you to keep his order secret, a merchant vouches for a pair, or a guard returns for more. | Supply the Outlaw King, seek work as an armourer for a king’s army, or build an independent clientele. |
 | Legacy | Notable work, obligations and apprentices survive changes of patron. | Keep forging, recover a lost collection or pass the shop to a successor. |
 
 Keep these routes open together. A military contract can conflict with a secret order only when someone credibly learns of it. Show the affected promise and give a way to decline or repair trust. A castle appointment can be refused without losing the cave. A player should be able to live on ordinary work in any accessible workshop.
@@ -207,8 +227,8 @@ Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and 
 
 | Change | Needs | First playable check before expanding |
 | --- | --- | --- |
-| Referral | Existing delivery archive and patron briefs | Iven mentions Mara’s sword only if she recommended the smith. He offers the job either way. |
-| Portrait conversation | Verified referral logic and existing journal | Show one existing Iven brief in a reusable popup with portrait, readable terms and a journal way back. Accept or dismiss by keyboard, touch, pointer and Xbox controller. Reload without changing terms or awarding anything twice. |
+| Referral | Existing delivery archive and patron briefs | Iven mentions the sword for Lady Mara’s brother only if she recommended the smith. He offers the job either way. |
+| Portrait conversation | Verified referral logic and existing journal | Show one existing Iven brief in a reusable popup with portrait, readable terms and a journal way back. Accept or dismiss by keyboard, mouse and Xbox controller. Reload without changing terms or awarding anything twice. |
 | Map arrival | Existing Twelve Kingdoms atlas and one eligible destination | Follow the player marker on an existing route, pause and reload midway, then open exactly one arrival panel for a town without a workshop. Verify existing gifts and timing behavior still work. |
 | Second workshop | Portrait conversation, map arrival and the measured River Gate baseline | First use a labeled River Gate stand-in for the cave. Complete one commission after arrival, with the same save, shared stations and only one active room. Author the cave after that loop works and check it against the same Performance-mode baseline. |
 | Blade fit | Saved stage results and patron evaluation | Use the grind result to explain one edge preference. Two buyers judge the same piece differently. A bounded regrind costs time and can miss the deadline. |
@@ -232,7 +252,7 @@ Keep the browser save key. Migrate new fields with safe defaults and preserve ol
 
 Use this structure for a new session. Replace the decision, evidence, boundaries and checks as a unit.
 
-> In `by-the-sword/`, let the player hear that Mara kept her promise to recommend them. When Iven first offers **First Light**, have him mention **Last Crossing** only when Mara’s archived delivery records a referral. Keep the standard brief for late or weaker work and for old saves with no evidence. Both paths still unlock Iven.
+> In `by-the-sword/`, let the player hear that Lady Mara kept her promise to recommend them. If Mara’s archived delivery records a referral, open Iven’s first offer of **First Light** with “Lady Mara wrote to me about **Last Crossing**, the sword you made for her brother.” Keep the standard brief for late or weaker work and for old saves with no evidence. Both paths still unlock Iven.
 >
 > Read the patron section of `docs/CAREER_INTERFACES.md`, then `offer` and `deliver` in `career.ts` and the Mara fixture in `patrons.test.ts`. Reuse the existing brief display. Limit changes to the offer text logic and focused tests. Leave payment, standing, access, saves and generated files alone.
 >
@@ -268,7 +288,7 @@ The rules below supersede the earlier prototypes described in chapters 11–21.
 
 Open the journal with J. Accept Osric’s working knife to collect five silver of the twenty-silver fee, six ore, two wrought iron and one charcoal. Use Forge → Tools for ten nails at a time. Sign at Smithing 5, continue to 10, then choose Dagger for the knife. Hammer, quench and grind one piece at a time. A lost first piece earns one replacement set of metal and charcoal. Free daily salvage at Trade supplies wood, ore and an item for smelting even when the purse is empty.
 
-Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. Mara supplies a plain sword at Smithing 12 with a six-silver deposit. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
+Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. At Smithing 12, Mara orders a plain sword for her brother and pays a six-silver deposit. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
 
 ### The working day
 
@@ -297,13 +317,15 @@ After Iven’s second brief, repeat his commissions or take up regional work thr
 
 ### Controls, saves and playtest gates
 
-Walk with WASD, turn with the mouse or arrow keys and use E at stations. Click the workshop to capture the mouse. Tap Alt to toggle the cursor. Escape releases capture. On touch, use the stick and swipe. Chapter 21 describes the optional yard assessment.
+Walk with WASD, turn with the mouse or arrow keys and use E at stations. Click the workshop to capture the mouse. Tap Alt to toggle the cursor. Escape releases capture. Chapter 21 describes the optional yard assessment.
 
 The career uses browser storage under `makers-career-v2`. Named saves live at Rest. Stage costs are saved on resolution and previously committed supplies stay spent across reloads. A reload restarts the unresolved interaction. Older finished items, queue progress and earned access carry forward.
 
 For a fresh-player test, record `firstSwordMs` and `firstSwordDeliveryMs` separately from the save. They measure visible session time through saved actions. Ask the player to explain the next brief and costs, then compare an ordinary day with a focused day. Repeat with two routes to court, good and poor gifts, interruptions and reloads. The twenty-minute opening and campaign duration remain hypotheses until measured with players.
 
 ## Earlier versions
+
+These chapters record past builds. The [desktop-only design](#desktop-only) supersedes their mobile playtest requirements.
 
 ## 11. The playable workshop
 

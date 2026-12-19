@@ -82,8 +82,7 @@ body #parts,body #controls,#trial footer,div#trial div,.receipt {
 #parts button {color:#f3cf8d}
 #controls {padding-inline:18px}
 #controls #hint {display:none}
-.rotating #controls {border-color:#ffcf72;box-shadow:var(--gold-rule),0 0 12px #e6912fad}
-.rotating #controls #hint {display:block;color:#ffdb93}
+.usingPad #controls #hint {display:block;color:#ffdb93}
 #trial footer {bottom:12px;padding:7px 10px}
 #trial button {color:#ffdc99}
 #trial button.primary {color:#2c1002;background:var(--vellum)}

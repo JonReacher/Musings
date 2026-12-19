@@ -148,3 +148,29 @@ Started on `by-the-sword/commission-fights` from the open PR #37. Played Aldred�
 - [Mara’s browser check](../mara-demo.browser.test.cjs) passed with acceptance and delivery through the new board, both automatic replies, Guild trial, a single award, mobile sizing and isolated saves. The separate encounter demo showed three controls and recalculated Aldred’s planned inertia from 0.223 to 0.226 kg·m² when length changed. Preview responses matched the built HTML pages, bundle, CSS and both encounter scripts.
 - The fresh-career fp.test.cjs walkthrough passed from charcoal and nails through the mark, Osric’s knife, Mara’s sword, payment and reload. Verified that commission guidance has no Forge travel button and the general navigation grid still works. The updated controller check confirmed that selecting a preset and pressing B writes the commission draft. Documentation links and tables passed. No release files or deployment changed.
 - Session 04 remains on the physical Xbox check. Close the journal, press RB once and A for Commissions. Check B, then LB and A for Menu. Walk to Forge and try choosing a job, keeping a preset with B and moving one slider by one step. Record trigger feel, legibility, drift and repeat timing on hardware.
+
+## 2026-12-19 · Campaign design · Character roles · 369f07e
+
+- Added [roles in early England](GAME_DESIGN.md#roles-in-early-england) and revised the commission, fitting, art and referral examples. Lady Mara orders her brother’s retirement sword. A thief asks for a dagger with a shorter guard. Updated the campaign roadmap, decisions and handoff.
+- Checked the examples against the patron, visitor and part definitions. Verified local links, heading anchors, table columns and `git diff --check`. This was a documentation change. No game build or gameplay tests ran.
+- The playable commission, gift contact and test fixture still use Mara’s old title. Check those together with restored orders when changing game text. Session 04 remains open. Resume the [physical controller check](INPUT_ACTIONS.md#physical-controller-check) by closing the journal and cycling the yard header.
+
+## 2026-12-19 · Campaign design · Desktop only · 97e30f4
+
+- Set the [desktop-only scope](GAME_DESIGN.md#desktop-only) in the guide, campaign roadmap, decisions and handoff. Replaced the phone-width conversation check with the 1280 × 720 laptop baseline. Retained keyboard, mouse and Xbox controller coverage.
+- Reviewed the current design and release criteria for mobile requirements. Checked local links, headings, table columns and `git diff --check`. No code, tests or release assets changed. No build or gameplay tests ran.
+- Session 04 still needs the [physical controller check](INPUT_ACTIONS.md#physical-controller-check). Start on desktop by closing the journal and cycling the yard header. Laptop performance remains unmeasured.
+
+## 2026-12-19 · Session 04 · Direct weapon rotation · 535a559
+
+- Changed `gamepad.ts`, `controller.ts` and `main.ts` so the left stick or D-pad moves focus while the right stick turns the weapon in Stock and inspection. The right stick scrolls other menus. Held X preserves close-up panning and Stock zoom. Updated the hint and controls in `workshop-ui.css` and `start-menu.ts`, the README, input inventory, career interfaces, roadmap, decisions and handoff.
+- Expanded `gamepad.test.cjs`, `menus.browser.test.cjs` and `gamepad.browser.test.cjs`. All passed. Compared rendered weapons before and after rotation, moved both sticks together, checked zoom, pan, focus after release and one-press exit. The simulated career completed smithing, knight practice, inspection, delivery, named saves and travel.
+- The build, assets, nine simulation suites, workshop and input browser checks passed. Verified local links, table widths and served files against the build. A separate screenshot timed out during concurrent Chromium runs. The retry confirmed the hint and controls fit at 1280 × 720.
+- No physical pad was attached. Keep 04 open for the [hardware check](INPUT_ACTIONS.md#physical-controller-check), starting at the yard header. Check rotation and focus together in Stock. Save data and checked-in release assets are unchanged.
+
+## 2026-12-19 · Integrate commissions and Xbox viewing controls · f081268 and db445bc
+
+- Reconciled PR #37 with main in `main.ts`, `start-menu.ts` and the [controls guide](INPUT_ACTIONS.md#xbox-controls). Kept the four workshop headings, RS rotation hint, left stick or D-pad navigation and both sessions’ design notes. The weapon view code matches db445bc. The two extra B actions in `controller.ts` apply only inside the commission board and Design specs.
+- The development build, all eleven simulation suites, assets, gamepad unit checks and menu browser tests passed. Simulated Xbox input confirmed simultaneous rotation and navigation, zoom and X panning. A separate check backed out of commission details at widths of 1280 and 390 pixels without changing the save.
+- The [controller career](../gamepad.browser.test.cjs) passed inspection rotation and one-press B exit, delivery, restore and travel. The [Design specs check](../specs.browser.test.cjs) passed preset retention with B, reload, Mara’s referral and a single award across replays. Checked documentation links and tables and compared the served files to the build.
+- Session 04 remains open for a [physical Xbox check](INPUT_ACTIONS.md#physical-controller-check). Close the journal, press RB and A for Commissions, then check both sticks in Forge Stock and B in inspection. No physical controller was attached. The release files are unchanged.
