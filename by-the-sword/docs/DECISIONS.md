@@ -124,3 +124,7 @@ Paint [wheel paths](../cart-roads.ts) into the existing ground texture alongside
 Use [two complete CC0 pieces and a stereo bird recording](../audio/README.md). One [music player](../soundtrack.ts) streams the current piece from the game after input. Opening the Forge or changing a design keeps the phrase going. Pause the player when the map or a commission film takes over sound, then resume from the same position. A hidden tab also pauses playback.
 
 Run the birds through the existing [workshop audio context](../ambience.ts). Their level follows distance from the hearth, so the yard carries more birdsong and the benches leave room for the fire. A player can turn off music and still hear the birds, footsteps and trial cues. Store sound and music preferences through [the same storage adapter as graphics](../storage.ts) so changing careers keeps those choices and practice tabs stay isolated.
+
+## 2026-12-19 · Loop both songs in one stream
+
+The original recordings ended with several seconds of near silence. Overlap the ringing notes with the next piece and loop [one music file](../audio/README.md) so neither transition needs a new playback request. If playback pauses unexpectedly, [check again after 250 ms](../soundtrack.ts) and resume only while music is enabled, the tab is visible and no map or fight owns the sound. Scale each audible preset to 60% of its original gain so saved choices still work and the birds stay at their existing level.

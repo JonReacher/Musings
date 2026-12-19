@@ -22,7 +22,7 @@ Click or press a key to start the music and birdsong in the development build. W
 
 Use **Menu → Settings → Music volume** to choose Off, Faint, Soft (default) or Full. Off leaves the birds and workshop effects on. The speaker button and **Workshop sound** mute both music and effects. The browser remembers these settings separately from career progress.
 
-The game alternates RandomMind’s *The Bard’s Tale* and *Exploration* over isaiah658’s field recording *Ambient Bird Sounds*. The [three CC0 recordings](audio/README.md) ship with the game. Run `node audio.browser.test.cjs` on the served build to check playback, volume, transitions and missing files.
+RandomMind’s *The Bard’s Tale* and *Exploration* play in a continuous loop over isaiah658’s field recording *Ambient Bird Sounds*. The [three CC0 recordings](audio/README.md) ship with the game. Run `node audio.browser.test.cjs` on the served build to check volume, both transitions, recovery from an unexpected pause and missing files.
 
 ### Managing commissions
 

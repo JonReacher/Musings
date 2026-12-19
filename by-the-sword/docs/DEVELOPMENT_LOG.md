@@ -220,3 +220,13 @@ The initial checkout at `6e49a20` predated the last four sessions. Fetched `main
 - The first-person walkthrough passed footsteps, both opening deliveries, sleep and reload. Local documentation links, table widths and `git diff --check` passed. The mix has not been heard on physical speakers. No release bundle or deployment changed.
 
 Verified through **08 · Cart roads**. Resume **09 · Proficiency** by reading the [repeatable playtest](SKILL_AND_TIMING_BASELINE.md#repeatable-playtest), checking saved challenges in [workpiece.ts](../workpiece.ts) and recording the same Tier I trace at Smithing 12, 37 and 62 before tuning.
+
+## 2026-12-19 · Continuous workshop music and lower volume · 25f9ec0
+
+The player reported that music stopped and returned after leaving a menu. The exact trigger on that device is unknown. A forced pause in the old [player](../soundtrack.ts) could last until the next input. The originals also had about five and four seconds of near silence at their ends.
+
+- Replaced the separate music files with [one loop](../audio/README.md) containing both pieces, with short overlaps at 2:30 and 6:18.4. Added automatic recovery from an unexpected pause in `soundtrack.ts`. Reduced Faint, Soft and Full to 60% of their previous values. The bird recording and effects are unchanged. Updated the README, handoff and decisions.
+- FFmpeg measured −22.0 LUFS before playback gain and found no stretch at or below −42 dB lasting 200 ms through the repeat. The build and [audio browser test](../audio.browser.test.cjs) passed. Chromium crossed both transitions at accelerated playback and recovered from a forced pause without input. The test checked the three levels, mute, preferences, map, simulated hidden tab, Forge, teardown and missing audio. The [Mara demo](../mara-demo.browser.test.cjs) passed including pause and resume during the final, replay and the Guild trial.
+- Updated the existing private workshop preview in place with a new script version. Both MP3s matched the tested build. Deployment succeeded. Playback was tested on the local build only. The hosted preview and physical speakers remain listening checks. The public release is unchanged.
+
+Verified through **08 · Cart roads**. Resume **09 · Proficiency** with the [repeatable playtest](SKILL_AND_TIMING_BASELINE.md#repeatable-playtest) and saved challenges in [workpiece.ts](../workpiece.ts). Run `npm run test:sim` and record the same Tier I trace at Smithing 12, 37 and 62 before tuning.

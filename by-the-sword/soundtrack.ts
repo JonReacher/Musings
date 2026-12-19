@@ -1,7 +1,6 @@
 import { storage } from './storage'
 
-const tracks = ['audio/bards-tale.mp3', 'audio/exploration.mp3']
-const levels = { off: 0, faint: .11, soft: .24, full: .47 }
+const levels = { off: 0, faint: .066, soft: .144, full: .282 }
 type Level = keyof typeof levels
 
 export let soundEnabled = true
@@ -12,32 +11,35 @@ try {
   if (level && Object.hasOwn(levels, level)) musicLevel = level as Level
 } catch { /* Settings still work for this visit. */ }
 
-// Stream one recording at a time. The same player stays with the smith
-// through the journal, Forge, timed stages and weapon inspection.
+// Both pieces share one stream so the browser can loop without another
+// source change or play request at a song boundary.
 let player: HTMLAudioElement | undefined
 let pausedFor: HTMLDialogElement | undefined
+let retry: ReturnType<typeof setTimeout> | undefined
+
+function shouldPlay() {
+  return soundEnabled && levels[musicLevel] > 0 && !document.hidden && !pausedFor
+}
 
 function createPlayer() {
   const audio = new Audio()
-  let track = 0, failures = 0
-  function nextTrack() {
-    track = (track + 1) % tracks.length
-    audio.src = tracks[track]
-    playMusic()
-  }
-  audio.onended = nextTrack
-  audio.onplaying = () => { failures = 0 }
-  audio.onerror = () => {
-    // Skip a missing recording, but don't keep requesting a broken playlist.
-    if (++failures < tracks.length) nextTrack()
+  audio.loop = true
+  audio.onpause = () => {
+    // Recover an interruption without waiting for the next menu gesture.
+    // Recheck in case the smith muted or opened the map during the delay.
+    if (!audio.paused || audio.error || !shouldPlay() || retry !== undefined) return
+    retry = setTimeout(() => {
+      retry = undefined
+      if (player === audio && audio.paused && shouldPlay()) playMusic()
+    }, 250)
   }
   document.addEventListener('visibilitychange', playMusic)
-  audio.src = tracks[track]
+  audio.src = 'audio/river-gate.mp3'
   return audio
 }
 
 export function playMusic() {
-  if (!soundEnabled || !levels[musicLevel] || document.hidden || pausedFor) {
+  if (!shouldPlay()) {
     player?.pause()
     return
   }
@@ -74,7 +76,9 @@ export function setMusicLevel(level: Level) {
 export function stopMusic() {
   if (!player) return
   document.removeEventListener('visibilitychange', playMusic)
-  player.onerror = player.onended = player.onplaying = null
+  clearTimeout(retry)
+  retry = undefined
+  player.onpause = null
   player.pause()
   player.removeAttribute('src')
   player.load()
