@@ -132,3 +132,9 @@ The original recordings ended with several seconds of near silence. Overlap the 
 ## 2026-12-19 · Version the public game files by content
 
 GitHub Pages served an older checked-in build after source changes. [publish.sh](../publish.sh) now rebuilds both files and updates their URLs in the release HTML using the first twelve characters of each file’s SHA-256 digest. Each URL changes only when its file changes. Keep the public path and storage keys stable so existing bookmarks and careers continue to work.
+
+## 2026-12-19 · Reveal River Gate after the first loaded frame
+
+Keep the [title painting](../textures/title.webp) separate from the [live menu buttons](../title-screen.ts). Wait for the button fade before constructing the scene so a slow device can finish the animation. The [first-person view](../first.ts) waits for Three's loader, the journal sheets and fonts, draws the spawn view, then yields a frame before revealing it. Reduced motion removes the animation time while keeping the loading checks.
+
+Use one [music player](../soundtrack.ts) across this transition. Keep the workshop inert until the painting clears so no footsteps, birds, menu tones, visitors or movement leak through. Start the play clock at entry. Preserve the existing autosave and named slot keys. Confirm replacement and wait for the new scene to render before writing the autosave. The existing Rest flow already asks for confirmation and selects a save. Let its own reload pass straight through to the chosen career.

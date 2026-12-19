@@ -1,4 +1,5 @@
-import {commissionDemo, storage} from './storage'
+import {commissionDemo, storage, careerKey} from './storage'
+import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
 import {comparison} from './specs-ui'
 import {hasMeasurements} from './forge-specs'
@@ -24,8 +25,7 @@ document.addEventListener('keydown', e => {
 const canvas=$('scene'), panel=$('panel'),D=document.querySelector('dialog'),article=document.querySelector('article')
 const scene=new T.Scene(),camera=new T.OrthographicCamera(-6,6,4,-4,.1,10000)
 camera.position.z=5000;scene.add(sword)
-const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
-renderer.setPixelRatio(Math.min(devicePixelRatio,2))
+let renderer:T.WebGLRenderer
 let zoom=1,roll=.095,yaw=0,w,h,angle,scale,anchor=0,panX=0,panY=0
 let previewFamily=0
 const fingers=new Map()
@@ -96,7 +96,7 @@ paint()}
 canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();yaw+=e.key==='ArrowRight'?.15:e.key==='ArrowLeft'?-.15:0;roll+=e.key==='ArrowUp'?.15:e.key==='ArrowDown'?-.15:0;paint()}}
 let audio
 function tone(f=470){
-if(!enabled||!window.AudioContext)return
+if(!enabled||$('shop').inert||!window.AudioContext)return
 audio??=new AudioContext()
 let a=audio.createOscillator(),g=audio.createGain()
 a.frequency.value=f;a.connect(g);g.connect(audio.destination)
@@ -110,24 +110,29 @@ let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#
 function icon(i){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
 import {settleGifts} from './gifts'
 import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
-const key='makers-career-v2'
-let state:Career={signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
-let stored=true
-try{
- const current=storage.getItem(key)
- if(current){
- state=JSON.parse(current)
- if(!state.version&&!storage.getItem('makers-before-09'))storage.setItem('makers-before-09',current)
+function newCareer():Career {
+ return {signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 }
- else state.archive=JSON.parse(storage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
-}catch{stored=false}
-let visibleSince=document.hidden?null:performance.now()
+let state:Career
+let stored=true
+function readCareer():Career|undefined {
+ try {
+   const current=storage.getItem(careerKey)
+   if(current){
+     const data=JSON.parse(current)
+     if(!data.version&&!storage.getItem('makers-before-09'))storage.setItem('makers-before-09',current)
+     return data
+   }
+   const archive=JSON.parse(storage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
+   if(archive.length)return {...newCareer(),archive}
+ }catch{stored=false}
+}
+let visibleSince:number|null=null
 function measure(){
  const now=performance.now()
  if(visibleSince!=null)state.playMs=(state.playMs??0)+now-visibleSince
  visibleSince=document.hidden?null:now
 }
-document.addEventListener('visibilitychange',measure)
 function save(){
  measure()
  if(state.shop?.shift){
@@ -135,8 +140,11 @@ function save(){
    recordCommissionWork(state)
    if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
  }
+ persistCareer()
+}
+function persistCareer(){
  state.version=saveVersion
- try{storage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
+ try{storage.setItem(careerKey,JSON.stringify(state));stored=true}catch{stored=false}
 }
 const rank=()=>rankAt(state.skill)
 const job=()=>commission(state)
@@ -281,7 +289,8 @@ import './menus.css'
 import './guild.css'
 import './workshop-ui.css'
 import './commission-fights.css'
-const shopState:import("./smithy").Shop=state.shop??=fresh()
+let shopState:import("./smithy").Shop
+let studio:ReturnType<typeof atelier>,room:ReturnType<typeof workshop>
 let current=null
 function view(){
  studio.close()
@@ -293,20 +302,51 @@ function inspect(piece){
  if(job?.index!=null&&job!==state.active){selectJob(state,job);save()}
  current=piece;state.finish=piece.f||0;view();reset();work()
 }
+function home(){studio.close();current=null;room(!!shopState.pending.length)}
+function openCareer(career:Career=newCareer()){
+state=career
+shopState=state.shop??=fresh()
+renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 migrate(shopState)
 if((state.version??0)<14){
  if(state.count>=8&&state.skill>=15&&(shopState.shift?.rep??0)>=20)state.legacyCourt=true
  // Older builds attached the current letter automatically, without acceptance.
  for(const piece of [...shopState.pending,...shopState.items])if(piece.commission?.orderId?.startsWith('letter-'))delete piece.commission
 }
-const studio=atelier(state,save,d=>{
+studio=atelier(state,save,d=>{
  previewFamily=d.type
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type,hasMeasurements(d)?d.finished.values:d.drawn)
  resize()
 },(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg))
-const room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
+room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
-function home(){studio.close();current=null;room(!!shopState.pending.length)}
+document.body.classList.add('inGame')
 room(!!commissionDemo || !!shopState.pending?.length || (!state.count && level(shopState)<30))
+}
+function startClock(){
+ visibleSince=document.hidden?null:performance.now()
+ document.addEventListener('visibilitychange',measure)
+}
 let lookSpeed=1
-controller(room,padView,()=>lookSpeed)
+const resume=readCareer()
+const restoring=history.state?.restoreCareer
+if(restoring){
+ const {restoreCareer,...rest}=history.state
+ history.replaceState(rest,'')
+}
+if(commissionDemo||restoring||new URLSearchParams(location.search).get('career')==='1'){
+ openCareer(resume)
+ startClock()
+}else{
+ titleScreen(resume, async career=>{
+   openCareer(career)
+   await room.ready()
+   // Only replace the autosave after a new or named career rendered successfully.
+   if(!career||career!==resume)persistCareer()
+ },()=>{
+   startClock()
+   room.listen()
+ })
+}
+controller(()=>room,padView,()=>lookSpeed)

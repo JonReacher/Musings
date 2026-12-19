@@ -34,7 +34,7 @@ const { career } = require('./career-fixture.cjs')
       await key.up('Enter')
       assert(await page.isVisible(next + ':focus'), button + ' activated two screens')
     }
-    await page.goto(process.env.MAKERS_URL || 'http://127.0.0.1:3000')
+    await page.goto(require('./career-fixture.cjs').workshopUrl())
     await hold('#help', '#close')
     await key.press('Enter')
     assert(!await page.isVisible('#close'))

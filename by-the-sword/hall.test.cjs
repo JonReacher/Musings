@@ -25,7 +25,7 @@ const { chromium } = require('playwright'),
     const shot = (name) => p.screenshot({ path: '/tmp/' + name + '.png' })
     const key = 'makers-career-v2',
       read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
-    await p.goto('http://localhost:3000')
+    await p.goto(require('./career-fixture.cjs').workshopUrl())
     assert.match(await p.innerText('#desk'), /Smithing 30/)
     await click('orders')
     assert.equal(await p.locator('#accept0').count(), 0)

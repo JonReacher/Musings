@@ -10,7 +10,7 @@ const { chromium } = require('playwright'),
     p.setDefaultTimeout(60000)
     p.on('pageerror', (e) => console.log(e))
     const click = (id) => p.locator('#' + id).evaluate((el) => el.click())
-    await p.goto('http://localhost:3000')
+    await p.goto(require('./career-fixture.cjs').workshopUrl())
     await click('visitPoster')
     await p.waitForSelector('#shop.reading[data-station="9"]')
     await click('shut')

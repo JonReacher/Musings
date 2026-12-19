@@ -75,6 +75,33 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  trial=mounted.trial
  observer.observe(canvas)
  resize()}
+ // Called in the same turn as mount. All room textures and the optional GLB
+ // use Three's default manager. Failed requests still finish the batch.
+ async function ready(){
+   const manager=T.DefaultLoadingManager
+   const assets=new Promise<void>(resolve=>{
+     const previous=manager.onLoad
+     manager.onLoad=()=>{
+       manager.onLoad=previous
+       previous?.()
+       resolve()
+     }
+     // Also settle for a room made entirely from procedural geometry.
+     manager.itemStart(room.id)
+     manager.itemEnd(room.id)
+   })
+   const sheets=['binding','metalwork','stores'].map(name=>{
+     const image=new Image()
+     image.src='textures/guild/'+name+'.webp'
+     return image.decode().catch(()=>{}) // The controls also work without the painted sheets.
+   })
+   await Promise.all([assets,document.fonts.ready,...sheets])
+   // Gameplay is still inert. Present the loaded spawn view before uncovering it.
+   resize()
+   camera.position.copy(pos)
+   render(performance.now())
+   await new Promise(requestAnimationFrame)
+ }
  function stopWalk(){walk=undefined;dirty=true}
  function clear(){stopWalk();padX=padZ=0;edge=0;root.classList.remove('steering');keys.clear();drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
  let cursor=false, edge=0
@@ -221,6 +248,8 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  camera.position.x+=side*Math.cos(yaw)
  camera.position.z-=side*Math.sin(yaw)
  camera.position.y-=.024*Math.cos(stride*2*Math.PI)*sway
+ render(ms,moving,finish,contact)}
+ function render(ms:number,moving=false,finish=false,contact=false){
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
  if(moving||dirty){hud();dirty=false}
  if(finish&&walk)enter(walk.station,walk.itemId)
@@ -318,5 +347,5 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    const mark=marks[index]
    return !!mark && Math.hypot(mark.at[0]-pos.x,mark.at[2]-pos.z)<2.18
  }
- return {go,pad,nearby,exhibit(items){mounted?.exhibit(items)},set,pause,dispose}
+ return {go,pad,nearby,exhibit(items){mounted?.exhibit(items)},set,pause,dispose,ready,listen:unlock}
 }

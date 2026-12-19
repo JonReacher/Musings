@@ -31,7 +31,7 @@ const stages = require('./quench.cjs')
     const seek = sel => page.evaluate(s => window.seek(s), sel)
     const fits = async selector => assert(await page.locator(selector).evaluate(el =>
       el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth), selector)
-    await page.goto(process.env.MAKERS_URL || 'http://localhost:3000')
+    await page.goto(require('./career-fixture.cjs').workshopUrl())
     await click('#log')
     assert.match(await page.innerText('#advice'), /straight blade.*plain guard.*chestnut grip.*plain pommel/i)
     await click('#brief1')

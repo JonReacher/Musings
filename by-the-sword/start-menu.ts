@@ -138,7 +138,7 @@ export function setupStart(dialog: HTMLDialogElement, speed: number, changeSpeed
   const select = get('graphics') as HTMLSelectElement
   select.value = quality()
   select.onchange = () => {
-    try {storage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent='Applies on reload.'}
+    try {storage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent=get('titleScreen')?'Applies when you start the game.':'Applies on reload.'}
     catch {get('graphicsStatus').textContent='Storage unavailable.'}
   }
 }

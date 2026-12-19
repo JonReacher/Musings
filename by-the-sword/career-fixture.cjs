@@ -54,3 +54,11 @@ exports.mara = () => ({
   client:'Captain Mara', title:'Last Crossing', brief:'A plain sword.', regionId:'river-gate',
   due:4, focus:['hammer','quench'], minimum:0, fee:30, deposit:6, finish:2,
 })
+
+// Focused workshop checks enter the current career on navigation and reload.
+// The title screen itself is exercised through the normal URL in title.browser.test.cjs.
+exports.workshopUrl = (base = process.env.MAKERS_URL || 'http://localhost:3000') => {
+  const url = new URL(base)
+  url.searchParams.set('career', '1')
+  return url.href
+}

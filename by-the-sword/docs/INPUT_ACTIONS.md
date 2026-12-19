@@ -24,6 +24,12 @@ This inventory covers the development build through Session 08 and the [River Ga
 
 See [controller dispatch](../controller.ts), [focus and values](../pad-focus.ts) and [text and confirmation dialogs](../pad-dialog.ts). The active screen owns each sample, including the atlas shadow root and its nested journal. Start leaves timed work and atlas input with their own dialogs.
 
+## Title screen
+
+[New Game, Load Game and Settings](../title-screen.ts) use the same grid controls as the journal. New Game starts selected. Move with up and down, W/S or the left stick or D-pad. Enter, Space, A or a click selects. Escape or B closes a save picker, confirmation or Settings. Confirmations start on Cancel. P and Menu open Settings from the title. Changing graphics before entering the workshop applies on entry.
+
+While the painting covers the loading workshop, the game ignores input. The [title check](../title.browser.test.cjs) delays a landscape texture, tries menu shortcuts and checks the order of the first workshop draw and audio activation.
+
 ## Three ways to reach Forge
 
 [stations.ts](../stations.ts) maps `forge` to index 3 and desk panel 3. [River Gate](../riverGate.ts) supplies its position and standing point. [first.ts](../first.ts) uses the same `enter` on arrival and manual interaction. [workshop.ts](../workshop.ts) opens the desk on that panel.

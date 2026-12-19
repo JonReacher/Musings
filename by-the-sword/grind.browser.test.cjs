@@ -12,7 +12,7 @@ const { career, seed } = require('./career-fixture.cjs')
     const errors = []
     page.on('pageerror', e => { console.error(e); errors.push(e) })
     await page.addInitScript(() => localStorage.setItem('makers-workshop-graphics', 'low'))
-    await page.goto('http://localhost:3000')
+    await page.goto(require('./career-fixture.cjs').workshopUrl())
     const saved = career()
     Object.assign(saved,{version:14,count:1,active:require('./career-fixture.cjs').mara()})
     const settings = { difficulty: 100, ceiling: 1 }

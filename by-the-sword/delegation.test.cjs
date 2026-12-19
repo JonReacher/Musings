@@ -10,7 +10,7 @@ const { chromium } = require('playwright'),
     p.setDefaultTimeout(120000)
     const failures = []
     p.on('pageerror', (e) => failures.push(e))
-    await p.goto('http://localhost:3000')
+    await p.goto(require('./career-fixture.cjs').workshopUrl())
     const read = () =>
       p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
     const click = (id) => p.locator('#' + id).evaluate((e) => e.click())

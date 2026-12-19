@@ -11,6 +11,8 @@ function currentScope(): Scope {
     return atlas.querySelector<HTMLDialogElement>('dialog[open]') ?? atlas
   }
   if (modal) return modal
+  const title = document.getElementById('titleScreen')
+  if (title) return title
   if (!byId('shop').hidden) {
     if (byId('shop').classList.contains('reading')) return byId('desk')
     return byId('world')
@@ -72,6 +74,7 @@ function keyboardMenus() {
   document.addEventListener('keydown',e=>{
     if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return
     const scope = currentScope()
+    if (scope instanceof HTMLElement && scope.inert) return
     const target = e.composedPath()[0]
     if (scope instanceof ShadowRoot || scope.id === 'working' || padHandlers.has(scope)) return
     const key = e.key.toLowerCase()
@@ -134,7 +137,7 @@ function keyboardMenus() {
 
 export type PadView = (frame: PadFrame, context: 'heat' | 'stock' | 'viewer') => void
 
-export function controller(room: ReturnType<typeof workshop>,
+export function controller(getRoom: () => ReturnType<typeof workshop>,
   view: PadView, sensitivity: () => number) {
   // The yard's bumpers move focus only. Opening on every step would trap
   // the second bumper press inside the first dialog.
@@ -154,6 +157,7 @@ export function controller(room: ReturnType<typeof workshop>,
   let blockTriggers = false, waitForPanRelease = false
   keyboardMenus()
   pollGamepad(input => {
+    const room = getRoom()
     const scope = input ? currentScope() : undefined
     const changed = scope !== previous
     if (changed && previous) {
@@ -185,7 +189,7 @@ export function controller(room: ReturnType<typeof workshop>,
     }
     const {press,ly,dt} = input
     const id = scope instanceof HTMLElement ? scope.id : ''
-    if (id === 'working') return
+    if (id === 'working' || (scope instanceof HTMLElement && scope.inert)) return
     if (id === 'heat') view(input,'heat')
     const handler = padHandlers.get(scope)
     if (handler) {
@@ -222,7 +226,7 @@ export function controller(room: ReturnType<typeof workshop>,
         if (press === 'down') return byId('library').click()
         return room.pad(input,sensitivity())
       }
-      if (press === 'b') return byId(id === 'desk' ? 'shut' : id === 'atelier' ? 'leave' : 'bench').click()
+      if (press === 'b' && id !== 'titleScreen') return byId(id === 'desk' ? 'shut' : id === 'atelier' ? 'leave' : 'bench').click()
       if (id === 'desk') {
         if (press === 'y') return scope.querySelector<HTMLButtonElement>('.deskNav button')!.click()
         if (press === 'x') return room.inventory()

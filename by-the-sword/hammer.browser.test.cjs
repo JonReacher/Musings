@@ -11,7 +11,7 @@ const { seed, openForge } = require('./career-fixture.cjs')
     const p = await browser.newPage({ deviceScaleFactor:0.35, viewport: { width: 390, height: 844 }, hasTouch: true })
     const errors = []
     p.on('pageerror', e => errors.push(e))
-    await p.goto('http://localhost:3000')
+    await p.goto(require('./career-fixture.cjs').workshopUrl())
     await seed(p)
     await openForge(p)
     const click = sel => p.locator(sel).evaluate(b => b.click())

@@ -2,7 +2,7 @@
 
 [Resume By The Sword](docs/SESSION_HANDOFF.md) · [Start a topic session](docs/SESSIONS.md)
 
-[Play in your browser](https://jonragland.com/by-the-sword/) · WebGL 2 required. The development build opens directly in your career.
+[Play in your browser](https://jonragland.com/by-the-sword/) · WebGL 2 required. The development build opens on the [title screen](#starting-a-career).
 
 The static build is checked in alongside its source for GitHub Pages. Serve `dist/` from a local build and run `bash publish.sh` to refresh the checked-in bundle for a release.
 
@@ -16,9 +16,17 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 Run all eleven simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
+### Starting a career
+
+On the [title screen](title-screen.ts), select **New Game** to start at River Gate or **Load Game** to open your autosave or a named save from Rest. Starting over or restoring a named save asks before replacing an existing autosave. Named saves stay in the library. **Settings** opens the workshop controls and preferences. Graphics changes here apply as soon as you start.
+
+The buttons fade first. The [painting](textures/title.webp) stays visible until the workshop and ledger assets finish loading and the workshop draws its first frame. The browser’s reduced motion setting skips both fades. The workshop controls and sound effects become active when the painting clears.
+
+Use the normal game URL for [title checks](title.browser.test.cjs). Add `?career=1` to open the current career directly for repeat workshop checks. The practice commission pages still open their isolated careers directly.
+
 ### River Gate audio
 
-Click or press a key to start the music and birdsong in the development build. Walk from the yard toward the hearth to hear the birds recede. The music continues while you forge and inspect weapons. It pauses for the regional map, commission fights and background tabs.
+The score starts on the title screen. If your browser blocks autoplay, click or press a key. The same track continues into the workshop. Walk from the yard toward the hearth to hear the birds recede. The music continues while you forge and inspect weapons. It pauses for the regional map, commission fights and background tabs.
 
 Use **Menu → Settings → Music volume** to choose Off, Faint, Soft (default) or Full. Off leaves the birds and workshop effects on. The speaker button and **Workshop sound** mute both music and effects. The browser remembers these settings separately from career progress.
 

@@ -20,7 +20,7 @@ const { chromium } = require('playwright'),
     const shot = (name) => p.screenshot({ path: '/tmp/' + name + '.png' })
     const read = () =>
       p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
-    await p.goto('http://localhost:3000')
+    await p.goto(require('./career-fixture.cjs').workshopUrl())
     await click('#visit3')
     await click('#forgeStudio')
     await click('[data-family="3"]')
