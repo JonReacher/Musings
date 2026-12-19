@@ -3,6 +3,7 @@ import {navigation} from './first'
 import {follow} from './walking'
 import {riverGate} from './riverGate'
 import {stations} from './stations'
+import './scenery.test'
 
 const yard = navigation(riverGate)
 const {free,clear,route} = yard

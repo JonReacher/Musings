@@ -82,9 +82,9 @@ The locally bundled [Poly Haven CC0](https://polyhaven.com/license) textures are
 
 ### Village yard
 
-First-person play begins outside the opening in the wattle fence. Hold W to enter, or select a station in the scene or journal. The yard is explorable up to its outer fence.
+First-person play begins outside the opening in the wattle fence. Hold W to enter, or select a station in the scene or journal. The yard is explorable up to its outer fence. Turn around at the gate to see the valley. Cart tracks run past six houses built from three designs. The road beyond the closed gate is scenery. See the [matched gate, yard and Forge views](docs/river-gate/README.md) for a comparison and the camera check.
 
-The additional CC0 surface textures come from Poly Haven [Brown Mud 02](https://polyhaven.com/a/brown_mud_02), [Reed Roof 04](https://polyhaven.com/a/reed_roof_04), [Sparse Grass](https://polyhaven.com/a/sparse_grass) and [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03). The distant valley panorama and oak cutout are original generated scenery. Run `npm run test:sim` for [yard checks](yard.test.ts) covering all ten stations, both directions through the doorway and slow frames.
+The additional CC0 surface textures come from Poly Haven [Brown Mud 02](https://polyhaven.com/a/brown_mud_02), [Reed Roof 04](https://polyhaven.com/a/reed_roof_04), [Sparse Grass](https://polyhaven.com/a/sparse_grass) and [Plastered Wall 03](https://polyhaven.com/a/plastered_wall_03). The distant valley panorama, oak cutout and [meadow foliage](textures/meadow.webp) are original generated scenery. Run `npm run test:sim` for [yard checks](yard.test.ts) covering all ten stations, both directions through the doorway and slow frames.
 
 ### Development loop
 

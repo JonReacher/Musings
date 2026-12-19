@@ -110,3 +110,11 @@ Handle B for the [commission board](../commission-board.ts) and [Design specs](.
 Two reachable grid points can straddle a doorpost. [Walking](../walking.ts) checks the full line against the floor and padded obstacles for both manual steps and station routes. Walk directly when possible. Otherwise keep the 16 cm grid, skip visible intermediate stops and round bends only where each new segment fits. If a slow frame would cut across a corner, stop at the last safe point for that frame. Reduce sideways head motion near edges so the camera clears the same opening.
 
 The grid and the rounded turns have different point spacing. Measure [camera movement](../first.ts) and footsteps in metres along the route. Look 1.35 m ahead and turn toward the work surface over the last 1.8 m. A bench across a wall can be close in a straight line while still a long walk away. See the [yard checks](../yard.test.ts).
+
+## 2026-12-19 · Keep the River Gate valley beyond the playable fence
+
+The view out of the Forge needs an open strip of daylight. Keep the [six homes](../meadow.ts) off the routes and cluster trees at the two overlaps of the painted valley. Feather the painting across each overlap as well. A trunk can move clear of a join when the smith walks sideways. The closed gate explains where a cart would pass while [River Gate](../riverGate.ts) continues to define the walkable yard.
+
+Use a common ground height for the slopes, footings, tree roots and grass. Ease the slope under each house, extend the masonry underground and surround it with shadow and planting. The [three house forms](../cottages.ts) reuse the village's material batches. The porch cottage carries most of the detail in the view from the gate.
+
+Paint [wheel paths](../cart-roads.ts) into the existing ground texture alongside shadows. Red stores light, green stores wear and blue stores the wheel marks. Read the marks once when planting grass. Keep undistorted shadows anchored to the geometry while the [ground shader](../terrain.ts) varies the road edges. Drawing the marks on the soil avoids two surfaces competing at shallow angles. See the [matched views and check](river-gate/README.md).
