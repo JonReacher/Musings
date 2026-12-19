@@ -8,7 +8,7 @@ This plan covers future work. See [what ships today](GAME_DESIGN.md#current-care
 
 Try these separately, in order, before investing in another workshop. Use fixtures for later prerequisites. Keep the successful checks as regressions in sessions 10, 16 and 21.
 
-1. **One remembered sale.** Start with the [Mara referral prompt](GAME_DESIGN.md#9-a-prompt-for-the-first-change). A good delivery changes what Iven says. A weak one still gets a job. Verify identical terms and access after reload.
+1. **One remembered sale.** Start with the [Lady Mara referral prompt](GAME_DESIGN.md#9-a-prompt-for-the-first-change). Iven mentions the sword she commissioned for her brother only if she recommended the smith. Verify that he offers the same job on the same terms either way, even after a reload.
 2. **One illustrated conversation.** Open First Light from the journal with Iven's portrait, name, one line about the actual sale, terms and two actions. Choose “Review later”, reopen and accept. Leave one active brief with the same terms. Repeat with the portrait unavailable, at phone width and with sound off.
 3. **One trip.** Send the player's icon from Acworth to Wulfhamstead. Pause, close and reload, then resume or skip. Open Nell's destination panel once. Return to the journal with the same stock, clock, stamina and silver. A second visit can reopen her shop without repeating a reward.
 4. **One more bench.** After the [performance check](#performance-check), route to Bastards Reach. Use a test-only copy of the River Gate layout labeled “Cave forge”. Enter, finish an order and return. Fail the destination load deliberately and recover the last usable bench. Build the cave only once these checks pass.
@@ -59,7 +59,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 
 | Session | Needs | Implementation prompt and stopping point |
 | --- | --- | --- |
-| 16 · Conversations | 10 and 11 | Extend Iven's portrait component to the master, an outlaw and a merchant. Choose one short reply based on an actual object. Verify art fallback, “Later”, reopening, input focus and one recorded decision. Keep personal trust separate from public standing. |
+| 16 · Conversations | 10 and 11 | Extend Iven's portrait component to the master, an outlaw and a merchant. Check each portrait, title and request against the [character roles](GAME_DESIGN.md#roles-in-early-england). Choose one short reply based on an actual object. Verify art fallback, “Later”, reopening, input focus and one recorded decision. Keep personal trust separate from public standing. |
 | 17 · Suppliers | 12 and 16 | Let a buyer introduce a local supplier after a good set sale. Unlock the same contact through regional trade. Mark it once on the atlas, meet the supplier through a popup, buy material and use it. Preserve ordinary trade when the supplier refuses. |
 | 18 · Delayed news | 11 and 16 | Schedule one dated duel report on a completed First Light sale. Link it to an optional matching brief through “Because of”. Cross the due minute by work or rest. Reload at each boundary. Verify one standing effect and one follow-up. |
 | 19 · Apprentice | 09, 15–18 | Teach paid work at River Gate through the master's portrait. Let the player recover from a poor knife, make a good dagger, try a difficult early sword and choose the next buyer. Test a skilled early success. Preserve established saves. |
@@ -72,7 +72,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 | 21 · Cave forge | 02, 10 and 20 | Pass the stand-in workshop check. Build a compact cave with rock, reflected firelight, a pool, daylight at the mouth and reused stations. Enter via the atlas. Test the last usable bench after load failure and compare the same route and task against River Gate. |
 | 22 · Outlaw economy | 12–17 and 21 | Recover from minimal possessions through salvage, repairs, knives and matched sets. Establish a smuggler contact and a reliable sword order. Prove survival without one mandatory buyer. Enable the story transition only after a full save, flight, recovery and sale. Test Open Career separately. |
 | 23 · Loyalties | 18 and 22 | Introduce a legitimate merchant and a conflicting outlaw request. Compare a private deal with a witnessed one. Show who knows, which standing changed and how to repair it. Keep the cave viable. |
-| 24 · Patrons | 14 and 23 | Let a captain introduce the Outlaw King and a quartermaster introduce army service. Each invitation cites prior work. Try secrecy versus a consistent military set. Decline either or both and continue trading. Keep castle entry unavailable until 25. |
+| 24 · Patrons | 14 and 23 | An outlaw captain introduces the smith to the Outlaw King after a discreet delivery to his band. A quartermaster offers army service based on a consistent military set. Decline either or both and continue trading. Keep castle entry unavailable until 25. |
 | 25 · Castle armoury | 21 and 24 | Enter from the atlas after accepting a position. Distinguish issued stores from personal tools. Complete a military order and return to the cave without duplicating gear or resetting debts. Keep the courtyard a view through the window. |
 
 ### 26–31 · Staff, trade and politics

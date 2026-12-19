@@ -107,3 +107,9 @@ Connected walking, trials, panels, settings, the model viewer and slots in `firs
 - Expanded menus.browser.test.cjs and workshop.browser.test.cjs. Moved a controller hint assertion before the mouse hover because pointer input clears gamepad hints. Checked the header at nine viewport widths from 320 through 1280 pixels. The controls fit without overlap and Menu opened by click.
 - Passed npm run build, assets.test.cjs, gamepad.test.cjs, input.browser.test.cjs, reveal.test.cjs, workshop.browser.test.cjs and menus.browser.test.cjs. Verified header wrap, confirm and cancel, nearby interaction, both empty and partially selected designs, and unchanged menu navigation. Local links, input tables and preview HTML, CSS and JS matched the current build or documentation.
 - Session 04 remains open for the [physical controller check](INPUT_ACTIONS.md#physical-controller-check). No Xbox hardware was attached. Start by closing the journal and cycling the header. The release bundle and live site are unchanged.
+
+## 2026-12-19 · Campaign design · Character roles · 369f07e
+
+- Added [roles in early England](GAME_DESIGN.md#roles-in-early-england) and revised the commission, fitting, art and referral examples. Lady Mara orders her brother’s retirement sword. A thief asks for a dagger with a shorter guard. Updated the campaign roadmap, decisions and handoff.
+- Checked the examples against the patron, visitor and part definitions. Verified local links, heading anchors, table columns and `git diff --check`. This was a documentation change. No game build or gameplay tests ran.
+- The playable commission, gift contact and test fixture still use Mara’s old title. Check those together with restored orders when changing game text. Session 04 remains open. Resume the [physical controller check](INPUT_ACTIONS.md#physical-controller-check) by closing the journal and cycling the yard header.

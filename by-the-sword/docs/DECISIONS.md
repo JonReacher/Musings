@@ -52,3 +52,7 @@ In Stock and inspection, the right stick normally moves focus. A stick click giv
 In the yard, bumpers move the highlight across Workshop, Collection and Menu. Wait for A so a player can pass over Collection to reach Menu without entering a dialog. Inside a menu the bumpers still switch its categories. A nearby station uses A or RT and longer routes remain available from the journal or station pins.
 
 A focused style is a browsing position. Only the chosen parts belong on the Forge drawing. This keeps an untouched plan empty when focus first lands on a blade or the pointer crosses a thumbnail.
+
+## 2026-12-19 · Match patrons to their place in early England
+
+In this setting, only men serve as captains. [Lady Mara](GAME_DESIGN.md#2-a-commission-worth-remembering) pays for her brother’s retirement gift. He commands the river guard. Their family connection explains her introduction to Iven and keeps the buyer’s wishes distinct from the wearer’s duties. Apply the [role rule](GAME_DESIGN.md#roles-in-early-england) to authored and generated characters in the [campaign](CAMPAIGN_ROADMAP.md#first-playable-check).
