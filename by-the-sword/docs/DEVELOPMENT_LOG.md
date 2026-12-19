@@ -187,3 +187,11 @@ Started the requested walking work on `by-the-sword/05-walking` from the fetched
 - `node test.cjs` passed in Chromium 156, including both opening deliveries, reload at each paid stage, input and menu checks, the simulated Xbox career, named restore and travel through reload. The first-person and workshop checks ran again after the camera adjustment. Local documentation links, anchors and table widths passed.
 
 Keep 03 as the last verified row. Resume the [Session 04 hardware check](INPUT_ACTIONS.md#physical-controller-check) on this branch. With a physical Xbox controller at 1280 × 720 in Performance mode, close the journal, press RB then A for Commissions and check B to return. Record actual device results before closing 04 and verifying 05 in order.
+
+## 2026-12-19 · Sessions 04 and 05 closeout · e69bd59
+
+The owner confirmed the Xbox actions already on `main` are as intended. That closes Session 04 and supersedes the earlier instruction to wait for hardware. The controller career checks used simulated input. No physical controller test ran in Cloud.
+
+Rebuilt the game at `e69bd59` and compared the served JavaScript with the build. All eleven simulation suites, the gamepad unit checks and the Chromium workshop test passed again, including the gate-to-Forge turn, keyboard and stick takeover, cancellation and reload. Verified Session 05 and updated the [handoff](SESSION_HANDOFF.md) and this log. The closeout changes no controls, game code or release bundles.
+
+Next is **06 · Sightlines**. Capture the gate, yard and Forge before editing the scenery. Laptop performance remains unmeasured.
