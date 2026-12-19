@@ -50,7 +50,8 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     <div class="scale"><span>Low</span><b>Ideal</b><span>High</span></div>
     <div class="track"><em></em><i></i><strong>▲</strong></div>
     <p role="status">Drag to inspect · Max ${ranks[ceiling]}<br>Aim for gold. Outside the bronze band, the piece is lost.</p>
-    <button class="primary" autofocus>Heat Treat</button>`
+    <button class="primary" autofocus>Heat Treat</button>
+    <button class="setAside">Set aside</button>`
   const view = dialog.querySelector<HTMLElement>('.metalView')
   const marker = dialog.querySelector('strong')
   const button = dialog.querySelector('button')
@@ -71,11 +72,14 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     dialog.close()
     dialog.remove()
   }
+  const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
+  aside.onclick = () => {
+    if (start !== undefined) return
+    close()
+    setAside()
+  }
   padHandlers.set(dialog, input => {
-    if (input?.press === 'b' && start === undefined) {
-      close()
-      return setAside()
-    }
+    if (input?.press === 'b' && start === undefined) return aside.click()
     if (input?.press === (start !== undefined && !resolved ? 'rt' : 'a')) button.click()
   })
   function draw(position:number) {
@@ -125,6 +129,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     }
   }
   button.onclick = event => {
+    aside.hidden = true
     start = event.timeStamp
     heading.textContent = title+' · Heating'
     note.innerHTML = 'The arrow speeds up. Watch for the glow.<br>Quench inside the gold band.'

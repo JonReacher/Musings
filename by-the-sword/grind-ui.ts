@@ -82,7 +82,8 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     </div>
     <p role="status"></p>
     <button class="redo" hidden></button>
-    <button class="accept primary" hidden>Finish &amp; stock</button>`
+    <button class="accept primary" hidden>Finish &amp; stock</button>
+    <button class="setAside">Set aside</button>`
   const find = (selector: string) => dialog.querySelector<HTMLElement>(selector)!
   find('h2').textContent = title
   const rows = [...dialog.querySelectorAll<HTMLElement>('.passes div')]
@@ -192,20 +193,21 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     else review()
   }
 
+  const aside = find('.setAside')
+  aside.onclick = () => {
+    interrupt()
+    confirmAction('Set the piece aside? Your next attempt starts at the first grinding pass.', () => {
+      close()
+      setAside()
+    })
+  }
   padHandlers.set(dialog, input => {
     if (!input) {
       if (holding === 'pad') interrupt()
       return
     }
     const {press, direction, lift: released} = input
-    if (press === 'b') {
-      interrupt()
-      confirmAction('Set the piece aside? Your next attempt starts at the first grinding pass.', () => {
-        close()
-        setAside()
-      })
-      return
-    }
+    if (press === 'b') return aside.click()
     if (play.hidden) {
       if (press === 'x' && !redo.hidden) redo.click()
       if (press === 'a') accept.click()

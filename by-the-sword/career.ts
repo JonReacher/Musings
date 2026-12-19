@@ -1,3 +1,4 @@
+import { groups, setBench, unlink } from './commission-work'
 export const saveVersion = 14
 import {
   claimItem,
@@ -26,6 +27,8 @@ export type Career = {
   firstSwordMs?:number
   firstSwordDeliveryMs?:number
   active?: Brief
+  otherBriefs?: Brief[]
+  letterSerial?: number
   trust?: Record<string, number>
   legacyCourt?: boolean
   regions?: Record<string, number>
@@ -112,7 +115,17 @@ const briefs = [
     brief: 'Bring a sword worthy of the oath hall.',
   },
 ]
-type Brief = ReturnType<typeof offer> & { due: number; attempt?: number; replacement?: boolean }
+type Brief = ReturnType<typeof offer> & {
+  due: number
+  attempt?: number
+  replacement?: boolean
+  draft?: { parts: number[]; plan?: Plan }
+}
+// Older v14 saves may already have letter-<count> on the bench.
+function nextLetter(state) {
+  return Math.max(state.letterSerial ?? 0, state.count + Number(!!state.active))
+}
+
 function offer(state, index: number) {
   const base = briefs[index]
   const place = destinations.find((d) => d.patron === base.patronId)
@@ -147,7 +160,7 @@ function offer(state, index: number) {
     tier,
     fee,
     deposit,
-    orderId: 'letter-' + state.count,
+    orderId: 'letter-' + nextLetter(state),
     days: index === 0 ? 5 : 3,
     material: index === 8 ? 5 : 4,
   }
@@ -169,8 +182,11 @@ export function courtProof(state) {
   }
 }
 
-export function offers(state) {
-  if (state.active) return [state.active]
+export function acceptedBriefs(state): Brief[] {
+  return state.active ? [state.active, ...(state.otherBriefs ?? [])] : []
+}
+
+function unlocked(state) {
   if (state.count < 4) return [offer(state, state.count)]
   const indices = [2, 3]
   for (const i of [4, 5, 6, 7]) {
@@ -186,15 +202,58 @@ export function offers(state) {
   if (state.royal || courtProof(state).ready) indices.unshift(8)
   return indices.map((i) => offer(state, i))
 }
+export function offers(state) {
+  const accepted = acceptedBriefs(state)
+  return [...accepted, ...unlocked(state).filter(j => !accepted.some(a => a.index === j.index))]
+}
+
+export function jobById(state, id?: string) {
+  if (!id) return
+  return acceptedBriefs(state).find(j => j.orderId === id) ??
+    state.shop.shift?.orders.find(o => o.due && o.orderId === id)
+}
+
+export function forgeJob(state) {
+  const id = state.shop.forgeOrder
+  if (id === undefined) return state.active
+  return jobById(state, id)
+}
+
+// An explicit null means ordinary stock. A missing choice keeps older
+// careers working against their existing accepted brief.
+export function selectJob(state, job, pieceId?: number) {
+  if (job?.index != null && state.active !== job) {
+    const accepted = acceptedBriefs(state)
+    if (!accepted.includes(job)) throw Error('Unknown commission')
+    state.otherBriefs = accepted.filter(j => j !== job)
+    state.active = job
+  }
+  state.shop.forgeOrder = job?.orderId ?? null
+  setBench(state.shop, job?.orderId, pieceId)
+}
+
+export function releaseBrief(state, job) {
+  if (job.index < 2 || !acceptedBriefs(state).includes(job) ||
+      groups(state.shop).some(g => g[0].commission?.orderId === job.orderId)) return false
+  unlink(state.shop, job.orderId)
+  const [next, ...others] = acceptedBriefs(state).filter(j => j !== job)
+  state.active = next
+  state.otherBriefs = others
+  return true
+}
+
 export function commission(state) {
   return state.active ?? offers(state)[0]
 }
 
 export function acceptCommission(state, index = commission(state).index) {
-  if (state.active || state.shop.pending?.length) return false
-  const job = offers(state).find((j) => j.index === index)
+  if (acceptedBriefs(state).some(j => j.index === index)) return false
+  const job = unlocked(state).find((j) => j.index === index)
   if (!job) return false
+  state.letterSerial = nextLetter(state) + 1
+  state.otherBriefs = acceptedBriefs(state)
   state.active = { ...job, due: state.shop.day + job.days - 1 }
+  selectJob(state, state.active)
   state.silver += job.deposit
   if (!index) state.shop.stock[2] += 6
   if (index < 2) {
@@ -207,18 +266,18 @@ export function acceptCommission(state, index = commission(state).index) {
 // Called in the save boundary, including on scrap. A lost opening piece
 // receives one replacement. Selling or giving away finished work never does.
 export function recordCommissionWork(state) {
-  const job = state.active,
-    s = state.shop
-  if (!job) return
-  const pending = s.pending.find((p) => p.commission?.orderId === job.orderId)
-  if (pending) job.attempt = pending.id
-  else if (job.attempt) {
-    if (job.index < 2 && !job.replacement && !s.items.some((a) => a.id === job.attempt)) {
-      s.stock[1]++
-      s.stock[4] += 2
-      job.replacement = true
+  const s = state.shop
+  for (const job of acceptedBriefs(state)) {
+    const pending = groups(s).find(g => g[0].commission?.orderId === job.orderId)
+    if (pending) job.attempt = pending[0].id
+    else if (job.attempt) {
+      if (job.index < 2 && !job.replacement && !s.items.some(a => a.id === job.attempt)) {
+        s.stock[1]++
+        s.stock[4] += 2
+        job.replacement = true
+      }
+      delete job.attempt
     }
-    delete job.attempt
   }
 }
 
@@ -229,7 +288,9 @@ export function evaluatePatron(job, item, day = 1) {
   const weakest = checks.reduce((a, b) => (a.score <= b.score ? a : b))
   const late = day > job.due
   const reason =
-    !item.id || item.type !== job.type
+    item.commission && item.commission.orderId !== job.orderId
+      ? 'This piece belongs to another commission.'
+      : !item.id || item.type !== job.type
       ? 'Bring a signed ' + (job.type ? 'working knife' : 'sword') + '.'
       : item.tier < job.tier || (item.material ?? item.tier + 3) < job.material
         ? 'I need tier ' + job.tier + ' or better.'
@@ -319,10 +380,12 @@ export function deliver(state: Career, trial: boolean, item: any) {
     ...(job.request && { request: structuredClone(job.request), promise: result.praise }),
     day: state.shop.day,
   }
-  for (const a of state.shop.items) if (a.commission?.orderId === orderId) delete a.commission
+  unlink(state.shop, orderId)
+  const [active, ...otherBriefs] = state.otherBriefs ?? []
   return {
     ...state,
-    active: undefined,
+    active,
+    otherBriefs,
     trust,
     royal: state.royal || job.index === 8,
     skill: state.skill + gain,

@@ -18,7 +18,7 @@ export function specButton(type: number, plan: Plan, request?: Request) {
     (request ? `<div class="preferred">◆ Requested · ${fittings(request)}</div>` : '')
 }
 
-// A local draft keeps B, Escape and Cancel free of side effects.
+// Escape and Cancel discard the draft. Controller Back keeps a chosen preset.
 export function editSpecs(type: number, parts: number[], plan: Plan, request: Request | undefined,
   apply: (draft: Plan) => void) {
   let draft = fitPlan(type, parts, plan)
@@ -35,9 +35,11 @@ export function editSpecs(type: number, parts: number[], plan: Plan, request: Re
     <div class="specPresets">${titles.map((title, i) =>
       `<button data-preset="${i}">${title}</button>`).join('')}</div>
     <div class="specHeading"><strong id="draftName"></strong><span>My plan</span>${request ? '<span>Target</span>' : ''}</div>
-    ${names(type).map((name, i) => `<label for="spec${i}"><span>${name}</span><output for="spec${i}"></output>
+    ${names(type).slice(0, 3).map((name, i) => `<label for="spec${i}"><span>${name}</span><output for="spec${i}"></output>
       ${request ? `<span>${value(request.values[i], i)}</span>` : ''}
       <input id="spec${i}" type="range" step="${steps[i]}" aria-label="${name}"></label>`).join('')}
+    <div class="specHeading"><span>Inertia · calculated</span><output id="specInertia" for="spec0 spec1 spec2"></output>
+      ${request ? `<span>${value(request.values[3], 3)}</span>` : ''}</div>
     <div class="specFoot">Balance from the ${mace ? 'hand' : 'guard'} · Rotational inertia about the hand</div>
     <div id="specHint" role="status"></div>
     <div class="row"><button id="cancelSpecs">Cancel</button><button id="applySpecs" class="primary">Use plan</button></div>`
@@ -55,15 +57,17 @@ export function editSpecs(type: number, parts: number[], plan: Plan, request: Re
       input.setAttribute('aria-valuetext', value(draft.values[i], i))
       input.parentElement!.querySelector('output')!.textContent = value(draft.values[i], i)
     })
+    panel.querySelector('#specInertia')!.textContent = value(draft.values[3], 3)
     const h = handling(mace, draft.values)
     panel.querySelector('#specHint')!.textContent = [
-      h.nimble ? 'Quick return after a block.' : 'Slow to return. Reduce inertia to swing back sooner.',
+      h.nimble ? 'Quick return after a block.' : 'Slow to return. Shorten the weapon or bring the balance closer.',
       h.long ? 'Long enough to fight at a distance.' : 'Add length to keep an opponent farther away.',
       h.heavy ? 'Weight up front helps move a shield.' : 'More weight up front helps move a shield.',
       h.quick ? 'Light enough to turn mid-cut.' : 'A lighter tip makes a change of direction easier.',
-    ][draft.intent] + ' Inertia limits follow the other measurements.'
+    ][draft.intent]
   }
   buttons.forEach((button, i) => button.onclick = () => {
+    panel.dataset.presetChosen = 'true'
     draft = fitPlan(type, parts, preset(type, i))
     update()
   })

@@ -24,7 +24,8 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     <p role="status"></p>
     <button class="primary" autofocus>Strike</button>
     <button class="redo" hidden></button>
-    <button class="accept" hidden></button>`
+    <button class="accept" hidden></button>
+    <button class="setAside">Set aside</button>`
   dialog.querySelector('h2')!.textContent = title
   const buttons = [...dialog.querySelectorAll<HTMLButtonElement>('.zones button')]
   const marker = dialog.querySelector('strong')!
@@ -117,16 +118,15 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     start = now
     render()
   }
+  const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
+  aside.onclick = () => confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
+    close()
+    setAside()
+  })
   padHandlers.set(dialog, input => {
     if (!input) return
     const {press, direction} = input
-    if (press === 'b') {
-      confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
-        close()
-        setAside()
-      })
-      return
-    }
+    if (press === 'b') return aside.click()
     if (strike.hidden) {
       if (press === 'x' && !redo.hidden) redo.click()
       if (press === 'a') {

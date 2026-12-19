@@ -196,6 +196,8 @@ export function controller(room: ReturnType<typeof workshop>,
       if (!(scope instanceof ShadowRoot)) return
     }
     if (scope instanceof HTMLDialogElement) {
+      if (press === 'b' && id === 'commissionBoard' && choices(scope, '#allOrders').length) return byId('allOrders').click()
+      if (press === 'b' && scope.matches('#specSheet[data-preset-chosen]')) return byId('applySpecs').click()
       if (press === 'b' || (press === 'menu' && scope.querySelector('#startMenu'))) return scope.close()
       if (press === 'x' && scope.querySelector('#eraseKey')) return byId('eraseKey').click()
       if (press === 'y' && scope.querySelector('#doneKey')) return byId('doneKey').click()

@@ -76,7 +76,7 @@ function forge(index: number, draft = preset(0, requestFor(index)!.intent),
 const good = forge(1)
 const poor = forge(1, preset(0, 0), {poor:true})
 const wrong = forge(1, preset(0, 2))
-const outmatched = forge(1, {intent:0, values:[79,1.10,8,.111]}, {smith:62})
+const outmatched = forge(1, {intent:0, values:[79,1.10,11,.100]}, {smith:62})
 const patrol = forge(2)
 const short = forge(2, preset(0, 0))
 for (const [name, example] of Object.entries({good, poor, wrong, outmatched, patrol, short})) {
@@ -84,6 +84,17 @@ for (const [name, example] of Object.entries({good, poor, wrong, outmatched, pat
   assert.deepEqual(film.men[0].p, item.finished.values)
   assert.equal(film.men[0].arm, item.finished.values[0]/100 + .074)
   console.log(name, item.finished.values, 'temper', item.finished.temper, film.recovery + ' ms', film.win ? 'win' : 'loss', evaluation.referral ? 'referral' : 'no referral')
+}
+for (const type of [0, 4]) {
+  const {values} = preset(type, 0)
+  const derive = (p) => fitPlan(type, [1,1,1,1], {intent:0, values:p}).values[3]
+  assert.equal(derive([...values.slice(0,3), 1]), values[3])
+  assert.equal(derive(values.slice(0,3)), values[3])
+  for (const [i, delta] of [1, .05, 1].entries()) {
+    const change = [...values]
+    change[i] += delta
+    assert(derive(change) > values[3])
+  }
 }
 assert.deepEqual(good.item.plan, poor.item.plan)
 assert.deepEqual(good.item.finished.values, good.item.plan.values)

@@ -1,4 +1,5 @@
 import {river,advanceShipments,transferItem,changeReputation} from './transactions'
+import { unlink } from './commission-work'
 function identifyOrders(x) {
   for(const o of x.orders) {
     o.patronId ??= ['osric','edwin','matthias','agnes'][o.id]
@@ -121,6 +122,13 @@ export function eligible(s, id) {
 }
 export const offers = (s) =>
   s.shift.orders.filter((o) => o.due || eligible(s, o.id))
+export function acceptOrder(s, order) {
+  const x = init(s), i = order.id
+  if (!eligible(s, i) || !x.orders.includes(order) || order.due) return false
+  order.due = s.day + visitors[i][4]
+  order.pay = payments[i] + Math.max(0, x.relations[i]) * 2
+  return true
+}
 export function nextVisitor(s) {
   if (level(s) < 30) return 'First visitors at Smithing 30'
   const id = renownNeeded.findIndex((n, i) => i > 0 && !eligible(s, i))
@@ -235,6 +243,7 @@ export function advanceMinutes(state, minutes) {
     const expired = new Set()
     x.orders = x.orders.filter((o) => {
       if (o.due && o.due <= s.day) {
+        unlink(s, o.orderId)
         expired.add(o.id)
         x.rep = Math.max(0, x.rep - 1)
         x.relations[o.id]--
@@ -314,15 +323,16 @@ export function delegate(s, id, n) {
   return true
 }
 export function matching(s, id) {
+  const order = s.shift.orders.find(o => o.id === id && o.due)
   return s.items
     .filter(
       (a) =>
-        a.id && !a.commission &&
+        a.id && (!a.commission || a.commission.orderId === order?.orderId) &&
         a.quality &&
         a.quality !== 'Rough' &&
         (id === 2 ? a.type === 3 : a.type === 0 && a.parts?.[1] === 2),
     )
-    .sort((a, b) => a.value - b.value)
+    .sort((a, b) => Number(!!b.commission) - Number(!!a.commission) || a.value - b.value)
 }
 export function deliver(state, o) {
   const s = state.shop,
@@ -339,6 +349,7 @@ export function deliver(state, o) {
     if (pieces.length < n) return ''
     for(const piece of pieces) transferItem(s,piece.id,items)
   }
+  unlink(s, o.orderId)
   state.silver += o.pay
   x.deliveries ??= []
   x.deliveries.push({...o,items,day:s.day})

@@ -106,7 +106,7 @@ volume();$('sound').onclick=()=>{enabled=!enabled;volume();tone()}
 let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
 function icon(i){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
 import {settleGifts} from './gifts'
-import {saveVersion,commission,deliver,recordCommissionWork,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
+import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 const key='makers-career-v2'
 let state:Career={signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 let stored=true
@@ -142,6 +142,7 @@ function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||cu
 function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
+$('bench').insertAdjacentHTML('afterend','<button id="commissions" aria-haspopup="dialog">Commissions</button>')
 $('hint').textContent='Rotating'
 $('bench').parentElement.append($('help'))
 $('help').textContent='Menu'
@@ -227,7 +228,7 @@ $('library').onclick=()=>{
 }
 function complete(trial:boolean){
  const old=rank(),j=job()
- if(!state.active||!current||!shopState.items.includes(current))return
+ if(!state.active||!current||!shopState.items.includes(current)||!evaluatePatron(state.active,current,shopState.day).accepted)return
  const next=deliver(state,trial,current)
  Object.assign(state,next);measure();if(current.type===0)state.firstSwordDeliveryMs??=state.playMs;current=null;save();tone(780)
  const d=next.archive[0]
@@ -285,6 +286,8 @@ function view(){
  resize()
 }
 function inspect(piece){
+ const job=jobById(state,piece.commission?.orderId)
+ if(job?.index!=null&&job!==state.active){selectJob(state,job);save()}
  current=piece;state.finish=piece.f||0;view();reset();work()
 }
 migrate(shopState)
@@ -297,7 +300,7 @@ const studio=atelier(state,save,d=>{
  previewFamily=d.type
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type,hasMeasurements(d)?d.finished.values:d.drawn)
  resize()
-},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job,(step,msg)=>room.follow(step,msg))
+},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg))
 const room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
 function home(){studio.close();current=null;room(!!shopState.pending.length)}

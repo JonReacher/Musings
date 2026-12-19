@@ -76,3 +76,13 @@ Use a single capped adjustment to the fighters’ skill difference for the reque
 A player testing `/last-crossing.html` wants to see the sword in use immediately. Open the [final](../commission-fights.ts) once the delivery is saved, through either delivery button. Give the fighter a line based on the [bout](../sword-bout.ts) and quote Mara’s archived verdict separately. She hired the smith and makes any recommendation. Her brother fought Beran. Keep Collection and regular career playback optional so revisiting a sword leaves the player in control.
 
 Generate both [practice pages](../commission-demos.cjs) with the same game bundle. Use separate [session storage](../storage.ts) keys so refreshing preserves work in progress and a practice run cannot overwrite the regular career or named saves.
+
+## 2026-12-19 · Keep the commission attached to the work
+
+The [Commissions screen](../commission-board.ts) lists accepted work and unlocked offers separately. Keep the story gates for Osric, Mara and Iven. A player may take several different briefs once the career offers a choice. The customer and weapon family alone cannot identify a job, especially when Iven requests two swords. Assign a permanent letter ID on acceptance and check that ID before delivery or release. Give a village order first claim on its own eligible items. Selling one pays its stock price and keeps the request open.
+
+Preserve complete [reserved groups](../commission-work.ts) while switching jobs. Restore the original stage, results, serial and spending. Checking every saved group prevents a switch from issuing free replacement metal. Store an unreserved draft on its own brief so the player can return to an unfinished design. In the yard, selecting work leaves the player in place. At the Forge, open the selected design or resume the stage. Keep ordinary station navigation separate from the customer’s instructions.
+
+## 2026-12-19 · Derive planned inertia and keep a controller preset on Back
+
+Length, mass and balance now determine a game estimate of rotational inertia. The [calibration](FORGE_TUNING.md) uses a family-specific mass distribution and distance to the hand. The wheel still removes metal at a specific radius. Keep that information and earlier saved measurements in the finished weapon. On the design sheet, pressing B after choosing a preset applies it. Explicit Cancel and Escape still restore the previous plan.

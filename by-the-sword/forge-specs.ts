@@ -1,4 +1,4 @@
-import { clean, handling, limits, presets, roundN } from './encounters/commissions'
+import { clean, handling, inertia, limits, presets, roundN } from './encounters/commissions'
 import type { Stage, StageResult } from './workpiece'
 
 // Length and balance in cm, mass in kg, inertia about the hand in kg·m².
@@ -39,7 +39,7 @@ export function fitPlan(type: number, parts: number[], plan: Plan): Plan {
   const values = clean(type === 4, plan.values)
   const bounds = ranges(type, parts, values)
   for (let i = 0; i < 3; i++) values[i] = clamp(values[i], bounds[i])
-  values[3] = clamp(roundN(plan.values[3], 3), ranges(type, parts, values)[3])
+  values[3] = clamp(inertia(type === 4, values), ranges(type, parts, values)[3])
   return { intent: plan.intent, values }
 }
 
@@ -78,7 +78,11 @@ export function measure(type: number, parts: number[], material: number, plan: P
     rotational += delta * radius ** 2
   }
   const values = [actual, roundN(weight, 2), Math.round((moment / weight - hand) * 100), roundN(rotational, 3)]
-  return { values: fitPlan(type, parts, { ...plan, values }).values, temper: quench.score }
+  // The final pass changes mass at a known radius. Keep that contribution,
+  // even if two blades round to the same length, weight and balance.
+  const fitted = fitPlan(type, parts, { ...plan, values }).values
+  fitted[3] = clamp(values[3], ranges(type, parts, fitted)[3])
+  return { values: fitted, temper: quench.score }
 }
 
 // Partial saves and older stock must never supply a NaN to the rig.

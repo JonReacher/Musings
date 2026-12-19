@@ -5,6 +5,7 @@ import {
   titles,
   jobs,
   presets,
+  inertia,
   steps,
   roundN,
   value,
@@ -575,8 +576,8 @@ function design() {
   bottom.innerHTML = `<canvas id="blade" class="measure" role="img" aria-label="Planned ${weap(j.mace, j.set).toLowerCase()} in profile"></canvas>
  <div class="pad pale"><blockquote>“${j.quote}”</blockquote></div>
  <div class="pad"><div class="line"><span class="cap" id="di">Design intent</span><span class="note">Requested · ${titles[j.request]}</span></div><div class="intent">${titles.map((name, i) => button('choose', name, '', 'data-i="' + i + '"')).join('')}</div>
- <div class="custom">${plan.map((x, i) => `<label><div class="line"><span>${nameOf(j, i)}</span><output id="v${i}" for="input${i}"></output></div><input type="range" aria-label="${nameOf(j, i)}" data-slider="${i}" id="input${i}" step="${steps[i]}"></label>`).join('')}</div>
- <div class="note" style="margin-top:10px">Balance from the ${j.mace ? 'hand' : 'guard'} · Inertia about the hand</div></div>
+ <div class="custom">${plan.slice(0, 3).map((x, i) => `<label><div class="line"><span>${nameOf(j, i)}</span><output id="v${i}" for="input${i}"></output></div><input type="range" aria-label="${nameOf(j, i)}" data-slider="${i}" id="input${i}" step="${steps[i]}"></label>`).join('')}</div>
+ <div class="note" style="margin-top:10px">Balance from the ${j.mace ? 'hand' : 'guard'} · Calculated inertia <output id="v3"></output></div></div>
  <div class="bar">${button('cancel', 'Cancel', 'clear') + button('apply', 'Use these specs', 'major')}</div>`
   $$('[data-slider]').forEach(
     (el, k) =>
@@ -589,6 +590,8 @@ function design() {
   updateSpecs()
 }
 function updateSpecs() {
+  plan[3] = inertia(job().mace, plan)
+  $('#v3').textContent = value(plan[3], 3)
   const l = limits(job().mace, plan)
   $('#di').textContent = edited() ? 'Custom design' : 'Design intent'
   $$('[data-slider]').forEach((el, i) => {

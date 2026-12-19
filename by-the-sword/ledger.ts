@@ -2,7 +2,7 @@ import {storage} from './storage'
 import {spread} from './journal'
 import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
-import { offers, eligible, nextVisitor } from './shift'
+import { offers, acceptOrder, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
 import { level, materials } from './smithy'
 import {
@@ -258,11 +258,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
               : button(
                   'Accept order',
                   () => {
-                    if (!eligible(s, i) || !x.orders.includes(o) || o.due)
-                      return
-                    o.due = s.day + days
-                    o.pay = pay
-                    commit(name + ' expects delivery')
+                    if (acceptOrder(s, o)) commit(name + ' expects delivery')
                   },
                   true,
                   'accept' + i,
@@ -283,8 +279,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
         .join('') +
       (visitor
         ? ''
-        : action('Walk to Forge → Tools', visitForge) +
-          action('Production & staff →', () => open(7)))
+        : action('Production & staff →', () => open(7)))
     )
   }
   function bed() {

@@ -29,7 +29,10 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
       if (process.env.FIGHT_SHOTS) await page.screenshot({ path: process.env.FIGHT_SHOTS + '/' + name + '.jpg' })
     }
     await page.goto(url + '/last-crossing.html')
-    await click('#brief1')
+    await click('#commissions')
+    await click('[data-brief="1"]')
+    await click('#startOrder')
+    await page.waitForSelector('#orderCue')
     await openForge(page)
     for (let i = 0; i < 4; i++) await click('[data-requested]')
     await page.evaluate(() => {
@@ -41,7 +44,9 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     await stages.heat(page)
     await stages.grind(page, 'last-crossing')
     await page.evaluate(() => { delete performance.now })
-    await click('#commission')
+    await click('#selectCommission')
+    await click('[data-brief="1"]')
+    await page.locator('.orderDetail').getByRole('button',{name:/Deliver/}).click()
     const ready = await read()
     await click('#deliver')
     // No Watch, Play or Report clicks between delivery and the two replies.

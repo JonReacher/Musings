@@ -140,7 +140,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(stations[i].id==='knight'&&!player()){b.hidden=true;continue}
  const [x,y,z]=mark.at,d=Math.hypot(x-pos.x,z-pos.z)
  point.set(x,y,z).project(camera)
- const near=d<2.18
+ const near=nearby(i)
  const score=Math.abs(point.x)+d*.13
  if(near&&point.z<1&&Math.abs(point.x)<1.18&&score<best){nearest=i;best=score}
  b.hidden=pos.z>(mark.maxZ??Infinity)||pos.z<(mark.minZ??-Infinity)||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||destination>=0
@@ -345,5 +345,9 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    root.onpointermove=root.onpointerleave=null
    root.replaceChildren()
  }
- return {go,pad,exhibit(items){mounted?.exhibit(items)},set,pause,dispose}
+ function nearby(index:number){
+   const mark=marks[index]
+   return !!mark && Math.hypot(mark.at[0]-pos.x,mark.at[2]-pos.z)<2.18
+ }
+ return {go,pad,nearby,exhibit(items){mounted?.exhibit(items)},set,pause,dispose}
 }

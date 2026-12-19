@@ -16,7 +16,11 @@ export function fresh(){
  return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:120,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,lootDay:0,helper:false,assistant:false,energy:100,helperXP:0,
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
-export type Shop=ReturnType<typeof fresh> & {shift?: ReturnType<typeof import('./shift').init>}
+export type Shop=ReturnType<typeof fresh> & {
+ shift?: ReturnType<typeof import('./shift').init>
+ held?: import('./workpiece').Workpiece[][]
+ forgeOrder?: string | null
+}
 export const limit=(s:Shop)=>25+s.end*25
 export const level=(s:Shop)=>Math.min(limit(s),Math.floor(s.xp/10))
 export const points=(s:Shop)=>2+Math.floor(level(s)/15)-s.end

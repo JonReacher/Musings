@@ -140,20 +140,18 @@ const jobs = [
   witness,
   next,
 }))
+// Estimate the second moment at the centre of mass from the length and
+// family. Translate to the hand with the parallel-axis theorem. Gameplay
+// calibration uses a broader distribution for a mace's haft and crown.
+function inertia(mace, [length, mass, balance]) {
+  const radius = balance / 100 + (mace ? 0 : .074)
+  const span = (length - (mace ? 10 : 0)) / 100
+  return Number((mass * (radius ** 2 + (mace ? .17 : .092) * span ** 2)).toFixed(3))
+}
 const presets = [
-    [
-      [77, 1.1, 8, 0.086],
-      [91, 1.25, 11, 0.143],
-      [83, 1.44, 15, 0.181],
-      [76, 1.04, 7, 0.075],
-    ],
-    [
-      [60, 1.05, 24, 0.116],
-      [73, 1.21, 31, 0.224],
-      [67, 1.36, 33, 0.223],
-      [57, 0.97, 22, 0.092],
-    ],
-  ],
+    [[77, 1.1, 8], [91, 1.25, 11], [83, 1.44, 15], [76, 1.04, 7]],
+    [[60, 1.05, 24], [73, 1.21, 31], [67, 1.36, 33], [57, .97, 22]],
+  ].map((family, mace) => family.map(p => [...p, inertia(mace, p)])),
   fields = ['Blade length', 'Mass', 'Balance', 'Inertia'],
   units = ['cm', 'kg', 'cm', 'kg·m²'],
   digits = [0, 2, 0, 3],
@@ -343,6 +341,7 @@ export {
   titles,
   jobs,
   presets,
+  inertia,
   steps,
   roundN,
   value,

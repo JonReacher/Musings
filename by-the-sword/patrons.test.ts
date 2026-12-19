@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  acceptCommission,
+  acceptCommission, acceptedBriefs, forgeJob, selectJob, releaseBrief,
   commission,
   courtProof,
   deliver,
@@ -9,7 +9,7 @@ import {
   recordCommissionWork,
 } from './career'
 import { fresh, level } from './smithy'
-import { init, rest } from './shift'
+import { init, rest, acceptOrder, matching, deliver as sendOrder } from './shift'
 import { beginWork, resolveStage, timed, abandon } from './workpiece'
 import { produce } from './toolGoods'
 import { reputation } from './transactions'
@@ -112,6 +112,7 @@ for (const index of [4, 5]) {
     assert(acceptCommission(player, brief))
     const item = {
       ...sword,
+      commission: undefined,
       type: player.active.type,
       tier: 2,
       material: 5,
@@ -151,3 +152,63 @@ assert.doesNotMatch(rejected.verdict,/fine work|recommend|send/i)
 assert.match(state.archive[1].verdict,/send Captain Mara/)
 assert.match(state.archive[0].verdict,/recommend you to Quartermaster Iven/)
 console.log('Referral, standing only, late delivery and rejection dialogue passed')
+
+// Same customer and family, separate paid work and separate receipts.
+const multi: any = {shop:fresh(), signature:state.signature, silver:0, archive:[], count:4, skill:4, finish:0}
+const s = multi.shop
+Object.assign(s, {xp:500, stamina:120, practice:1, items:[], stock:Array(9).fill(8)})
+init(s)
+const persist = () => recordCommissionWork(multi)
+assert(acceptCommission(multi, 2))
+const sea = multi.active
+assert(beginWork(s,0,[1,6,6,6],multi.signature,1,persist,sea))
+assert(resolveStage(multi,1,'hammer',timed,undefined,persist))
+assert(acceptCommission(multi, 3))
+const parade = multi.active
+assert(!acceptCommission(multi, 2))
+assert.equal(acceptedBriefs(multi).length,2)
+assert.notEqual(parade.orderId,sea.orderId)
+assert.equal(s.pending.length,0)
+assert.equal(s.held[0][0].id,1)
+assert(beginWork(s,0,[1,1,1,1],multi.signature,1,persist,parade))
+const paidMaterials = [...s.stock]
+selectJob(multi,sea)
+assert.equal(forgeJob(multi),sea)
+assert.equal(s.pending[0].stage,'quench')
+assert(!releaseBrief(multi,parade))
+assert(!resolveStage(multi,2,'hammer',timed,undefined,persist))
+for (const stage of ['quench','grind'] as const) assert(resolveStage(multi,1,stage,timed,undefined,persist))
+selectJob(multi,parade)
+assert.throws(()=>deliver(multi,false,s.items[0]), /another commission/)
+assert.equal(s.items.length,1)
+for (const stage of ['hammer','quench','grind'] as const) assert(resolveStage(multi,2,stage,timed,undefined,persist))
+assert.deepEqual(s.stock,paidMaterials)
+Object.assign(multi,deliver(multi,false,s.items[0]))
+assert.equal(multi.active,sea)
+assert.equal(s.items[0].commission.orderId,sea.orderId)
+Object.assign(multi,deliver(multi,false,s.items[0]))
+assert.equal(acceptedBriefs(multi).length,0)
+assert.deepEqual(multi.archive.map(item=>item.id),[1,2])
+assert(acceptCommission(multi,3))
+assert(releaseBrief(multi,multi.active))
+assert(acceptCommission(multi,3))
+assert.notEqual(multi.active.orderId,parade.orderId)
+console.log('Independent briefs, two paid reservations, safe switching and correct receipts passed')
+
+s.shift.rep=10
+s.shift.relations[2]=1
+const order:any={id:3}
+s.shift.orders.push(order)
+assert(acceptOrder(s,order))
+assert(!acceptOrder(s,order))
+selectJob(multi,order)
+assert.equal(forgeJob(multi),order)
+const guard={...sword, type:0, parts:[1,2,1,1], quality:'Common', value:10}
+s.items.push({...guard,id:3,commission:multi.active}, {...guard,id:4,commission:undefined},
+  {...guard,id:5,commission:order,value:20})
+assert.deepEqual(matching(s,3).map(a=>a.id),[5,4])
+assert(sendOrder(multi,order))
+assert(!sendOrder(multi,order))
+assert.deepEqual(s.items.map(a=>a.id),[3,4])
+assert.equal(s.shift.deliveries[0].items[0].id,5)
+console.log('Village delivery prioritizes the linked sword and leaves other commissions alone')

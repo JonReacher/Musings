@@ -19,9 +19,9 @@ The four columns below are finished measurements. Length and balance are in cent
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
 | Mara, Counterattack | 77 | 1.10 | 8 | 0.086 | 336 | Won | Iven |
 | Mara, same plan, poor execution | 72 | 1.20 | 10 | 0.098 | 357 | Lost | None |
-| Mara, exact Break guard | 83 | 1.44 | 15 | 0.181 | 445 | Lost | None |
-| Mara, exact custom Counterattack at Smithing 62 | 79 | 1.10 | 8 | 0.111 | 358 | Lost | Iven |
-| Iven, Long reach | 91 | 1.25 | 11 | 0.143 | 398 | Survived | Roan and Nell |
+| Mara, exact Break guard | 83 | 1.44 | 15 | 0.164 | 433 | Lost | None |
+| Mara, exact custom Counterattack at Smithing 62 | 79 | 1.10 | 11 | 0.100 | 357 | Lost | Iven |
+| Iven, Long reach | 91 | 1.25 | 11 | 0.138 | 395 | Survived | Roan and Nell |
 | Iven, Counterattack | 77 | 1.10 | 8 | 0.086 | 336 | Fell | None |
 
 The fourth sword is a Masterwork. With the same sword and equal fighting skill, Mara’s brother wins. An eight-point disadvantage loses the final. A twenty-point disadvantage defeats even the best match. No result changes an existing award.
@@ -33,6 +33,7 @@ The fourth sword is a Masterwork. With the same sword and equal fighting skill, 
 These are bounded game approximations. There is no random measurement roll.
 
 - [Limits](../forge-specs.ts) start at the demo’s ranges. Swords span 68–94 cm, 0.94–1.58 kg and 6–18 cm forward of the guard. Maces span 53–76 cm overall, 0.88–1.60 kg and 18–38 cm from the hand. A curved profile caps straight reach at 91 cm. Broader blades start at 1.12 kg, a slender blade tops out at 1.31 kg, heavier pommels cap balance at 16 cm and large crowns start at 1.02 kg. The inertia window follows the demo’s length, mass and balance curve with a lower bound of mass times squared distance from hand to centre of mass. The sword hand sits 7.4 cm behind the guard.
+- [Planned inertia](../encounters/commissions.js) uses the parallel-axis theorem with a game estimate for the moment about the centre of mass. In metres, multiply mass by the sum of the squared hand-to-balance distance and a family factor times squared span. For swords use 0.092 and blade length. For maces use 0.17 and overall length less 10 cm. Round to 0.001 kg·m². A preset and the same three manual settings yield the same inertia.
 - Hammer score controls the fraction of a 9 cm draw error, 7 cm on curved blades and 3 cm on maces. Moving existing metal scales its balance distance by the length ratio and its inertia by the squared ratio. The blade mesh stretches from the guard and its cross-section follows mass per unit length.
 - The final pass on each section leaves or removes up to 50 g on swords or 60 g on maces. Each higher metal tier reduces this allowance by 5% of the starting amount. The sign comes from early or late lift, then low or high angle for an on-time lift. Deviation scales with lost points on the pass. Add each section’s signed mass times its hand distance to the first moment, and times squared distance to the inertia. Round once to the displayed steps and enforce the part limits. The first pass of a reworked section contributes no second error. The ordinary rework grade cap still applies.
 - [Handling](../encounters/commissions.js) uses the same recovery curve in both builds. The career omits the demo craft penalty because the final dimensions already reflect execution. Quench scores of 90+ hold the edge, 75–89 dull it and lower surviving scores leave a nick. Temper does not move the balance or penalize the fighter’s skill.
