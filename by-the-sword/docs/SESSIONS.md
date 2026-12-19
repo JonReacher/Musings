@@ -16,7 +16,7 @@ For a specific change, add the goal to the end. A title alone doesn't transfer c
 
 ## Resume
 
-1. Read [the handoff](SESSION_HANDOFF.md), then check the latest relevant [log entry](DEVELOPMENT_LOG.md), [decisions](DECISIONS.md) and Git history. From the repository root run `git status -sb` and `git log -5 --oneline -- makers-mark`.
+1. Read [the handoff](SESSION_HANDOFF.md), then check the latest relevant [log entry](DEVELOPMENT_LOG.md), [decisions](DECISIONS.md) and Git history. From the repository root run `git status -sb` and `git log -5 --oneline -- by-the-sword`.
 2. State what is complete, what is uncertain and the next check. Follow the user's current request. For a continuation, work only on the earliest unfinished row. If the user requests a separate task, keep the numbered position intact.
 3. Use the [campaign roadmap](CAMPAIGN_ROADMAP.md) for prerequisites and stopping points. See the [game README](../README.md) for builds and tests. Keep release bundles and deployment separate from development.
 

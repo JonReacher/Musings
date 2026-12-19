@@ -1,4 +1,4 @@
-"""Run with Blender 4.3 in background from makers-mark. Coordinates in game metres."""
+"""Run with Blender 4.3 in background from by-the-sword. Coordinates in game metres."""
 import bpy
 import random
 from math import cos, sin, pi

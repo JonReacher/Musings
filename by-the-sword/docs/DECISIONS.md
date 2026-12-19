@@ -13,3 +13,7 @@ For a new decision, append the date, choice, reason and affected files or tests.
 ## 2026-12-19 · Follow the numbered roadmap
 
 Start with 01 · Identity. Track one shared position across all topics so a new chat resumes unfinished checks without skipping a row. The optional Mara experiment moves to the first integrated pass in 10. See [session instructions](SESSIONS.md).
+
+## 2026-12-19 · Keep the game on the Musings origin
+
+Use `by-the-sword/` for the game and keep `makers-mark/index.html` as a forwarding page for bookmarks. Replace the history entry and carry the query and fragment through. The path shares browser storage with the old game, so retain `makers-career-v2`, `makers-slots-09` and legacy reads. A separate origin would require save transfer. See the [path check](../README.md#checking-a-path-change).
