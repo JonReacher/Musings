@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const {chromium} = require('playwright')
 const {installPad} = require('./pad-fixture.cjs')
+const {career,seed} = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -262,6 +263,35 @@ const {installPad} = require('./pad-fixture.cjs')
     assert.equal(await cursor('#viewport'),'none')
     await tap('b')
     await page.locator('dialog.county').waitFor({state:'detached'})
+
+    // Iven can have two accepted letters. Releasing either must be deliberate.
+    await seed(page,{...career(),version:14,count:4,skill:6})
+    await visible('#walkCanvas')
+    await page.evaluate(()=>window.sample())
+    await tap('y')
+    await page.locator('#brief2').click()
+    await page.locator('#brief3').click()
+    const accepted = await read()
+    assert.equal(accepted.active.title,'Tide Line')
+    assert.equal(accepted.otherBriefs[0].title,'First Light')
+    for (const id of ['#releaseBrief','#releaseBrief2']) {
+      await page.focus(id)
+      await tap('a')
+      await selected('#declineAction')
+      assert.match(await page.innerText('dialog[open]'),/Release this brief/)
+      await tap('b')
+      assert.deepEqual(await read(),accepted,'cancel must keep both commissions')
+    }
+    await selected('#releaseBrief2')
+    await tap('a')
+    await tap('right')
+    await selected('#confirmAction')
+    await tap('a')
+    const released = await read()
+    assert.deepEqual(released.active,accepted.active)
+    assert.deepEqual(released.otherBriefs,[])
+    assert.deepEqual(released.shop,accepted.shop)
+    console.log('Xbox confirmation on both briefs, cancel and release of only the second brief passed')
     assert.deepEqual(errors,[])
     console.log('Menu tiers, trigger limits, grid, keyboard, pointer visibility, stock rotation, phone layout, header navigation, Forge silhouettes, Menu and fullscreen passed')
   } finally {
