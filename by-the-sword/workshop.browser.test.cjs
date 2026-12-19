@@ -41,6 +41,7 @@ const fixture = buildSync({
     page.setDefaultTimeout(60000)
     const errors = []
     page.on('pageerror', error => { console.error(error); errors.push(error.message) })
+    await page.addInitScript(require('./pad-fixture.cjs').installPad)
     await page.route('**/app.js*', route => route.fulfill({ body: fixture, contentType: 'text/javascript' }))
     const state = career()
     state.shop.xp = 150
@@ -60,6 +61,32 @@ const fixture = buildSync({
     await click('shut')
     await page.waitForSelector('#walk3')
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
+
+    // Cycle only the available stations. The pad takes over a route without
+    // changing the career, and keyboard input restores the ordinary HUD.
+    await page.evaluate(async () => {
+      await window.sample()
+      await window.sample('axes',[.12,0,-.13,.1])
+      await window.sample('axes',[0,0,0,0])
+    })
+    assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
+    await page.evaluate(() => window.tap('lb'))
+    await page.waitForFunction(() => document.querySelector('#use').textContent.includes('Display'))
+    await page.evaluate(() => window.tap('rt'))
+    await page.waitForFunction(() => document.querySelector('#use').disabled)
+    await page.evaluate(async () => {
+      await window.sample('axes',[0,0,.7,-.5])
+      await window.sample('axes',[0,0,0,0])
+    })
+    await page.waitForFunction(() => !document.querySelector('#use').disabled)
+    await page.evaluate(() => window.tap('up'))
+    assert(await page.isVisible('#padHint'))
+    await page.keyboard.press('h')
+    assert(!await page.isVisible('#padHint'))
+    assert(!await page.locator('#world.quiet').count())
+    await page.reload()
+    await click('shut')
+    await page.waitForSelector('#walk3')
 
     // Walk straight from the gate. The original anvil is inside the shed.
     await page.keyboard.down('w')
@@ -117,6 +144,17 @@ const fixture = buildSync({
     await page.keyboard.press('e')
     await forge.waitFor()
     assert.equal(await page.evaluate(() => window.opens), 1)
+    // Switch devices at the relocated Forge. A held across arrival must
+    // leave Open forge waiting for a second, deliberate press.
+    await page.evaluate(async () => {
+      await window.tap('b')
+      await window.sample()
+      await window.sample('a')
+      for(let i=0;i<5;i++) await window.sample()
+    })
+    assert(await forge.isVisible())
+    assert.equal(await page.evaluate(() => window.opens), 2)
+    await page.evaluate(() => window.sample('a', 0))
     assert.deepEqual((await read()).travel, state.travel)
     assert.deepEqual(await page.evaluate(() => {
       dispatchEvent(new PageTransitionEvent('pagehide'))

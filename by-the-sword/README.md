@@ -40,6 +40,12 @@ Use WASD to walk, move the mouse or press the arrow keys to look, and press E to
 
 See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inputs and test coverage. In the model viewer, Shift-drag rotates a zoomed piece.
 
+### Xbox controls in the development build
+
+Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. Move through choices with the D-pad or left stick. A selects, B backs out and the right stick scrolls. Menu opens Help with look speed, graphics and sound. In the yard use the sticks to walk and look, A to interact, LB/RB to choose a station, X for Inventory, Y for the journal and View for the map. The bottom bar changes at each bench. For a name, A types, X erases, Y accepts and B cancels.
+
+See the [full controller bindings and coverage](docs/INPUT_ACTIONS.md#xbox-controls). Run `node gamepad.test.cjs` for input timing and `node gamepad.browser.test.cjs` with the local build served on port 3000 for the simulated controller-only career. Both run in `node test.cjs`. A physical controller check is still needed for trigger feel and reading prompts at playing distance.
+
 ### First shift
 
 Read Osric’s brief in the journal. Press J to reopen it. Station hints respond to your current supplies, skill and commission.

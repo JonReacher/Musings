@@ -231,7 +231,7 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 #shop.first:has(.testing) #purse{display:block;bottom:0;top:auto}
 #shop:has(.testing) #purse .milestone{display:none}
 @media(max-height:540px){#trial footer{bottom:31px}#trial div{font-size:13px;padding:3px}#trial output{font-size:13px}}
-#graphics{background:#211b16;color:var(--gold);font:inherit;border:1px solid var(--line);padding:4px 8px}
+#graphics,#lookSpeed{background:#211b16;color:var(--gold);font:inherit;border:1px solid var(--line);padding:4px 8px}
 
 div#trial div{width:min(365px,94%);border-radius:4px;background:linear-gradient(110deg,#251a10f7,#100c09e8);box-shadow:0 5px 22px #170d0744}
 #trial small{display:block;letter-spacing:.26em;color:#e1ae66;font-size:12px}

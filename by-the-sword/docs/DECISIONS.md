@@ -25,3 +25,8 @@ Put station identities and desk tabs in [stations.ts](../stations.ts). Put their
 ## 2026-12-19 · Require a fresh press after a screen change
 
 A dialog can focus its first button while the key that opened it is still down. [main.ts](../main.ts) blocks repeated confirmation and dismissal keys before they reach a new page control. Leave text editing, movement, angle adjustments and the release that lifts a blade intact. Keep the [action inventory](INPUT_ACTIONS.md) current as controls change. See the [focus and reload checks](../input.browser.test.cjs) and [hammer to heat transition](../hammer.browser.test.cjs).
+## 2026-12-19 · Keep input edges across screens
+
+Use one [Gamepad API poller](../gamepad.ts) for the entire page. Route presses to the current control or stage, preserving held state when a dialog takes focus. Require a neutral sample on reconnect so picking up the controller cannot confirm a save or start grinding. Interruption discards an incomplete contact. Keep the current challenge and save rules when returning from a bench.
+
+Browsers own their native prompts, so controller users get [in-page text entry and confirmation](../pad-dialog.ts) with Cancel selected first for destructive actions. Both paths use the existing save functions. [The opening run](../gamepad.browser.test.cjs) verifies dispatch with simulated samples. Physical trigger feel requires hardware.

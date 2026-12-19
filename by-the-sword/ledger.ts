@@ -1,3 +1,4 @@
+import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
 import { offers, eligible, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
@@ -358,14 +359,15 @@ export function ledger(state, action, commit, open, run, visitForge) {
       (mode === 'save'
         ? action(
             'Name a new save…',
-            () => {
-              const name = prompt('Save name')?.trim().slice(0, 48)
-              if (!name) return
+            () => nameSave(name => {
               const k = slots.findIndex((r) => r.name === name)
-              if (k >= 0 && !confirm('Overwrite ' + name + '?')) return
-              slots[k < 0 ? slots.length : k] = record(name)
-              write('Game saved')
-            },
+              const store = () => {
+                slots[k < 0 ? slots.length : k] = record(name)
+                write('Game saved')
+              }
+              if (k < 0) store()
+              else confirmAction('Overwrite ' + name + '?', store)
+            }),
             true,
             'newSave',
           )
@@ -396,35 +398,24 @@ export function ledger(state, action, commit, open, run, visitForge) {
                 '</p>' +
                 action(
                   mode === 'save' ? 'Overwrite' : 'Load',
-                  () => {
-                    if (
-                      !confirm(
-                        (mode === 'save'
-                          ? 'Overwrite '
-                          : 'Restore and replace current progress with ') +
-                          r.name +
-                          '?',
-                      )
-                    )
-                      return
-                    if (mode === 'save') {
-                      slots[k] = record(r.name)
-                      write('Overwritten')
-                    } else {
-                      load(r.data)
-                    }
-                  },
+                  () => confirmAction(
+                    (mode === 'save' ? 'Overwrite ' : 'Restore and replace current progress with ') + r.name + '?',
+                    () => {
+                      if (mode === 'save') {
+                        slots[k] = record(r.name)
+                        write('Overwritten')
+                      } else load(r.data)
+                    },
+                  ),
                   true,
                   'slot' + k,
                 ) +
                 action(
                   'Delete',
-                  () => {
-                    if (confirm('Delete ' + r.name + '?')) {
-                      slots.splice(k, 1)
-                      write('Deleted')
-                    }
-                  },
+                  () => confirmAction('Delete ' + r.name + '?', () => {
+                    slots.splice(k, 1)
+                    write('Deleted')
+                  }),
                   true,
                   'delete' + k,
                   'link',

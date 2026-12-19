@@ -48,3 +48,22 @@ On the starting build, holding Enter on Help or Gifts immediately activated the 
 - A separate browser probe ran `firstPerson` on the River Gate floor with a minimal scene and ten 100 ms steps. Forward walking covered 2.35 m and backing away from the knight covered 1.35 m. All camera samples including head movement matched with and without Shift.
 
 Session 03 verified. The inventory marks actions checked only in source or simulation. Playwright answered native prompts and emulated touch. Physical input feel and laptop performance remain unmeasured. Start 04 with one Gamepad API path and a simulated A press at Forge that cannot activate the newly opened desk.
+## 2026-12-19 · Session 04 · Xbox controls · 0e46c20
+
+Started from `main` after PR #36. Verified Session 03’s shared station paths, held-key guard and [inventory](INPUT_ACTIONS.md). Added `gamepad.ts`, `controller.ts`, `controller.css`, `pad-focus.ts` and `pad-dialog.ts`. Standard controller samples now reach the active screen, including the atlas shadow root. The focus ring and button guide follow input changes. Save names and initials have a text grid. Destructive pad dialogs start on Cancel.
+
+Connected walking, trials, panels, settings, the model viewer and slots in `first.ts`, `trial.ts`, `workshop.ts`, `main.ts`, `style.css` and `ledger.ts`. Updated `atelier.ts`, `hammer-ui.ts`, `heat.ts` and `grind-ui.ts` to use the same strikes, quench, passes and stage reservations. Updated `atlas/map.js` and its CSS for pan, zoom and focus. Updated the README, action coverage, interfaces, decisions and handoff. No save schema, scoring, release bundle or deployment changes.
+
+### Simulated controller
+
+- Added `pad-fixture.cjs`, `gamepad.test.cjs` and `gamepad.browser.test.cjs` and included the tests in `test.cjs`. The poller test checks the dead zone, scaled stick travel, delayed repeat, one press per hold, focus and teardown. The browser replaces `navigator.getGamepads` in a fresh Performance-mode profile. It advances the hammer and wheel clocks for repeatability. The first timing script charged a beat for changing zones. Counting only strikes corrected the test.
+- Extended `workshop.browser.test.cjs` with a controller at the moved Forge. Checked neutral drift, cycling past missing equipment, starting a route with RT, right-stick takeover, switching back to H and holding A across the desk opening.
+- The opening run accepted Osric, made charcoal, smelted a relic, trained on nails, traced a mark, slept, chose dagger parts and corrected a strike. Set the knife aside and resumed at each of the three stages with identical saved workshop state. Canceled a scrap prompt. Held A left heat ready. Quenching with RT held through Continue left the wheel idle. Disconnect and blur interrupted contact. Reconnect with RT held required release. X, Y and RT landed three knight hits before the paid delivery.
+- Named a save AB, canceled and accepted overwrite, slept, restored through reload, canceled and accepted delete. Opened post and the twelve-stop list. Paused on the way to Wulfhamstead, reloaded, resumed, skipped and reloaded with one arrival and the same workshop and archive.
+- A separate Chromium probe used a rank-unlocked fixture. Verified map pan and zoom, journal back, initials AB and lighting adjustment. Checked prompts at 1280 × 720 and 390 × 844. Moved the station prompt clear of the purse and raised the map controls above the button guide.
+
+### Other controls and outstanding checks
+
+`npm run build`, all nine `npm run test:sim` suites, `node assets.test.cjs`, `node test.cjs` and `npm run test:trial` passed. The first-person, career and gallery checks passed, including both opening deliveries and reload at each pending stage. Held keyboard input, hammer, heat, grinding, regional map and gifts, named saves, delegation and graphics passed in software Chromium 156. Local documentation targets and anchors resolved. The [action table](INPUT_ACTIONS.md) marks controls with source review only.
+
+**Physical controller** remains untested. No physical input device was available in this environment. Keep 04 open. Test RT feel, drift, mixed input and prompt legibility using the [hardware check](INPUT_ACTIONS.md#physical-controller-check) before advancing to 05. These runs do not establish laptop frame rates.

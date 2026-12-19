@@ -159,13 +159,17 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
      if(stock)plans.forEach(plan=>plan.fill(0))
      reset();render();window.scrollTo(0,0)
    }
+   function setAside(){
+     running=false
+     home()
+   }
    if(key==='hammer'){
      anvil(p,title,trace=>{
        if(!resolveStage(state,id,key,hammer,trace,save))return done()
        if(s.pending.length)return runStage()
        msg='Materials spent'
        done()
-     })
+     },setAside)
      return
    }
    if(key==='quench'){
@@ -174,7 +178,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
        resolveStage(state,id,key,quench,position,save)
        msg=s.pending.length?'Ready to grind':'Materials spent'
        return msg
-     },()=>s.pending.length?runStage():done())
+     },()=>s.pending.length?runStage():done(),setAside)
      preview({...sample(t,p.parts),...p.stamp,wear:.65})
      return
    }
@@ -185,7 +189,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
      stock=true
      msg=title+' · '+s.items[0].name+' · +'+(s.xp-xp)+' XP'
      done()
-   })
+   },setAside)
  }
  function scrap(){abandon(state.shop,state.shop.pending[0]?.id,save)}
  return {open,close,image,resume,scrap,canResume,running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()}}

@@ -1,3 +1,4 @@
+import {controller} from './controller'
 import {edgeReply} from './grind-ui'
 import {graphicsKey,quality} from './optics'
 import '@fontsource/cinzel/latin-600.css'
@@ -31,6 +32,13 @@ sword.position.set(offset.x+panX,offset.y+panY+h*.015,0)
 renderer.render(scene,camera)
 $('zoom').textContent=Math.round(zoom*100)+'%'
 $('hint').textContent=zoom>1?'Drag to pan':'Drag to rotate'
+}
+function padView({rx,ry,rt,lt,xHeld,dt}, heat:boolean){
+ if(!heat&&(lt||rt))magnify(Math.exp((rt-lt)*dt*1.4))
+ if(!rx&&!ry)return
+ if(xHeld&&zoom>1){panX+=rx*dt*360;panY-=ry*dt*360}
+ else{roll+=ry*dt*2.4;yaw+=rx*dt*2.4}
+ paint()
 }
 function focusPart(x,z){
 zoom=z;anchor=x;panX=panY=yaw=0;roll=.095;paint()}
@@ -130,11 +138,24 @@ function modal(html){article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
 $('help').onclick=()=>{modal(`<small>WORKSHOP GUIDE</small>
-<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD to walk, move the mouse to look and press E near a station. Tap Alt to toggle the cursor. Click the workshop for continuous mouse capture and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Accept Osric’s working knife in the journal. Make nails at Forge → Tools to train and choose your mark. Rest at the cot and visit Trade for daily salvage.</p>
+<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><p><label>Controller look speed <select id="lookSpeed"><option value="0.6">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label></p>
+<button class="sub" id="guideSound"></button>
+<h2>Xbox controller</h2>
+<p>Connect a standard controller, press a button and release it. Use the D-pad or left stick to move through choices, A to select and B to go back. Change values with left and right. Scroll with the right stick. Menu opens this guide.</p>
+<p>Walk with the left stick and look with the right. Hold LT for precision or click the right stick to level the view. Cycle stations with LB and RB. A or RT uses the displayed station. D-pad up toggles labels. D-pad down opens your collection. X opens Inventory, Y the journal and View the map.</p>
+<p>In Stock and inspection rotate with the right stick, zoom with the triggers and hold X to pan a close-up. During work follow the controls below the bench. At the knight use X, Y or RT to swing.</p>
+<h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD to walk, move the mouse to look and press E near a station. Tap Alt to toggle the cursor. Click the workshop for continuous mouse capture and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Accept Osric’s working knife in the journal. Make nails at Forge → Tools to train and choose your mark. Rest at the cot and visit Trade for daily salvage.</p>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark in the workshop to update it. Earlier pieces keep their original signatures.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
 <p>Drag to rotate, scroll or pinch to zoom, then drag to pan. Shift-drag or use the arrow keys on the sword to rotate a close-up.</p>
 <p>At Forge, choose parts and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>`)
+ const sound=$('guideSound')
+ const soundLabel=()=>sound.textContent='Workshop sound · '+(enabled?'On':'Off')
+ soundLabel()
+ sound.onclick=()=>{$('sound').click();soundLabel()}
+ const speed=$('lookSpeed')
+ speed.value=String(lookSpeed)
+ speed.onchange=()=>{lookSpeed=Number(speed.value)}
  const select=$('graphics') as HTMLSelectElement
  select.value=quality()
  select.onchange=()=>{
@@ -282,5 +303,7 @@ const studio=atelier(state,save,d=>{
 },(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,job,(step,msg)=>room.follow(step,msg))
 const room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
-function home(){studio.close();current=null;room()}
+function home(){studio.close();current=null;room(!!shopState.pending.length)}
 room(!!shopState.pending?.length || (!state.count && level(shopState)<30))
+let lookSpeed=1
+controller(room,padView,()=>lookSpeed)

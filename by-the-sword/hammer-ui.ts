@@ -1,9 +1,11 @@
+import { padHandlers } from './gamepad'
+import { confirmAction } from './pad-dialog'
 import { cue, hammer, inspect, pattern, recoveryMs, zones, type Trace } from './hammer'
 import { ranks } from './craft'
 import type { Workpiece } from './workpiece'
 import './hammer.css'
 
-export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) => void) {
+export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) => void, setAside: () => void) {
   const settings = piece.challenges.hammer
   const plan = pattern(settings, piece.type)
   const trace: Trace = { strikes: [] }
@@ -53,6 +55,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   function render() {
     const { counts, timing } = inspect(plan, trace)
     const review = timing.length === plan.count
+    dialog.dataset.padHint = review ? 'A  Accept result' : 'D-pad  Zone   ·   RT  Strike'
     buttons.forEach((b,i) => {
       const n = counts[i], goal = plan.targets[i]
       b.querySelector('span')!.textContent = n + '/' + goal + ' · ' +
@@ -69,6 +72,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
         (last === undefined ? '' : ' · ' + (last === 1 ? 'On beat' : last ? 'Near beat' : 'Off beat'))
       return
     }
+    accept.focus()
     cancelAnimationFrame(frame)
     const result = hammer(piece, settings, trace)
     const verdict = result.disposition === 'scrap' ? 'Scrap' :
@@ -90,6 +94,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     })
     if (surplus || timing[index] < 1) {
       const zone = trace.strikes[index].zone
+      dialog.dataset.padHint += '   ·   X  Redo'
       redo.hidden = false
       redo.textContent = 'Redo one ' + zones[zone] + ' strike'
       redo.onclick = () => {
@@ -109,6 +114,26 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     start = now
     render()
   }
+  padHandlers.set(dialog, input => {
+    if (!input) return
+    const {press, direction} = input
+    if (press === 'b') {
+      confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
+        close()
+        setAside()
+      })
+      return
+    }
+    if (strike.hidden) {
+      if (press === 'x' && !redo.hidden) redo.click()
+      if (press === 'a') {
+        if (hammer(piece, settings, trace).disposition === 'scrap')
+          confirmAction('Scrap this piece and lose the materials?', () => accept.click())
+        else accept.click()
+      }
+    } else if (press === 'rt') hit()
+    else if (direction) select((selected + Math.sign(direction) + buttons.length) % buttons.length)
+  })
   strike.onclick = hit
   dialog.oncancel = e => e.preventDefault()
   dialog.onkeydown = e => {
@@ -120,11 +145,15 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
       hit()
     } else if (/^[123]$/.test(e.key)) select(Number(e.key) - 1)
   }
-  accept.onclick = () => {
-    if (accept.hidden || !dialog.open) return
+  function close() {
+    cancelAnimationFrame(frame)
     document.removeEventListener('visibilitychange', visibility)
     dialog.close()
     dialog.remove()
+  }
+  accept.onclick = () => {
+    if (accept.hidden || !dialog.open) return
+    close()
     commit(trace)
   }
   document.addEventListener('visibilitychange', visibility)

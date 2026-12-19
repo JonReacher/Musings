@@ -1365,3 +1365,16 @@ dialog nav button[aria-pressed='true'] {
     font-size: 1.05em;
   }
 }
+/* The pad legend sits above the bottom edge of the map. */
+:host-context(.usingPad) :is(.location-panel,.map-tools) {
+  translate: 0 -26px;
+}
+:host-context(.usingPad) button:focus {
+  outline: 3px solid #fff3ae;
+  outline-offset: -3px;
+}
+@media (max-width: 800px) {
+  :host-context(.usingPad) :is(.location-panel,.map-tools) {
+    translate: 0 -48px;
+  }
+}

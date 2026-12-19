@@ -50,6 +50,12 @@ type StageResult = {
 
 See the [action inventory](INPUT_ACTIONS.md) for bindings, focus and confirmation behavior, the [yard checks](../yard.test.ts) for routes and the [moved Forge browser check](../workshop.browser.test.cjs) for station access. Switching between workshops remains planned.
 
+## Controller input
+
+[gamepad.ts](../gamepad.ts) samples one standard pad per animation frame. [controller.ts](../controller.ts) routes each frame to the foremost dialog, map, gallery, viewer, desk or first-person controls. The selected widget can register a handler keyed by its dialog or shadow root in `padHandlers`. A null sample releases control and interrupts active pad contact. A lift commits only a matching pad hold. Keep timing and scoring in the stage modules.
+
+[Focus navigation](../pad-focus.ts) operates on visible enabled controls. Reuse their actions and give a replacement button a stable ID when it should retain focus. In [pad-dialog.ts](../pad-dialog.ts), `confirmAction` and `nameSave` run their callbacks only after acceptance. The pad uses in-page dialogs. Existing native prompts and both storage keys remain available. Setting work aside closes the active stage and returns to the journal with the current reservation intact. See [Xbox controls](INPUT_ACTIONS.md#xbox-controls) and the [browser check](../gamepad.browser.test.cjs).
+
 ## Planned campaign interfaces
 
 These are implementation constraints for [By The Sword](GAME_DESIGN.md#where-the-player-goes). The sections above describe v14. No new save fields or runtime APIs ship with this plan.

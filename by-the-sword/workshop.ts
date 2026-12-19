@@ -1,4 +1,5 @@
 import {acceptCommission,offers as briefs,courtProof,evaluatePatron} from './career'
+import {confirmAction} from './pad-dialog'
 import {mapEntry} from './regional-map'
 import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
@@ -88,7 +89,7 @@ function guidance(){
  const brief=tab<0?patrons():''
  const pending=s.pending?.[0]
  const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),equipped(3)&&studio.canResume(), 'resume','primary')+
- action('Scrap unfinished work · materials spent',()=>{if(confirm('Discard unfinished work? All committed materials will be lost.')){studio.scrap();commit('Work scrapped')}},true,'scrap')+
+ action('Scrap unfinished work · materials spent',()=>confirmAction('Discard unfinished work? All committed materials will be lost.',()=>{studio.scrap();commit('Work scrapped')}),true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
  if(tab>=0&&tab!==i)return ''
  const button=action((i>=5?'Open ':'Walk to ')+panelNames[i]+' →',route,i>=5||equipped(i),'next')
@@ -253,5 +254,10 @@ function dispose(){
  buttons.clear()
  fp.dispose()
 }
-return Object.assign(home,{follow,dispose})
+function map(){
+ if(!available()||busy)return
+ if(!expanded||tab!==-1)open()
+ $('regionalMap').click()
+}
+return Object.assign(home,{follow,dispose,map,pad:fp.pad,inventory:()=>open(5)})
 }

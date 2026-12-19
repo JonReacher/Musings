@@ -90,6 +90,7 @@ export function strawKnight(
   let resolved = false,
     queued: number | null = null
   const controls = ['swing', 'rise', 'drop'].map(button)
+  let padLabels = false
   let items = [],
     idx = 0,
     count = 0,
@@ -218,12 +219,18 @@ export function strawKnight(
         camera.position.z - knightMark[2],
       )
       const inRange = distance <= 1.74 + reach * 0.32
+      const usingPad = document.body.classList.contains('usingPad')
+      if (usingPad !== padLabels) {
+        padLabels = usingPad
+        const keys = usingPad ? ['X', 'Y', 'RT'] : ['Space', 'R', 'F']
+        controls.forEach((button, i) => button.textContent = actions[i].name + ' · ' + keys[i])
+      }
       const hint =
         (inRange ? 'In range' : 'Move closer') +
         ' · ' +
         distance.toFixed(1) +
         ' m · ' +
-        (matchMedia('(pointer:coarse)').matches ? 'Drag stick' : 'WASD') +
+        (usingPad ? 'Left stick' : matchMedia('(pointer:coarse)').matches ? 'Drag stick' : 'WASD') +
         ' to move'
       if (range.textContent !== hint) range.textContent = hint
       range.classList.toggle('far', !inRange)
