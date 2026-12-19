@@ -1,6 +1,6 @@
 # Career interfaces · save version 14
 
-See [the original career plan](MAKERS_MARK_CAREER_UPDATE.md) for v14 package boundaries and [planned campaign interfaces](#planned-campaign-interfaces) for future work. Build from `by-the-sword/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. Use `bash publish.sh` to refresh the checked-in JS and CSS when merging a release.
+See [the original career plan](MAKERS_MARK_CAREER_UPDATE.md) for v14 package boundaries and [planned campaign interfaces](#planned-campaign-interfaces) for future work. Build from `by-the-sword/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. The [release workflow](../README.md#publishing) runs `bash publish.sh` on pushes to `main`.
 
 ## Save ownership
 

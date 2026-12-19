@@ -34,7 +34,7 @@ jobs:
           node gamepad.test.cjs
           bash publish.sh
 
-      - name: Update the release on main and publish GitHub Pages
+      - name: Update the checked-in release when files change
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: by-the-sword
@@ -56,10 +56,38 @@ jobs:
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git commit -m "Publish By The Sword from ${GITHUB_SHA:0:12}"
             git -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
-          elif [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
-            echo "The game is current. Pages handles this push directly."
-            exit 0
           fi
 
-          # A push with GITHUB_TOKEN does not itself trigger a Pages build.
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Confirm GitHub Pages published this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          target=$(git rev-parse HEAD)
+          builds="repos/$GITHUB_REPOSITORY/pages/builds"
+          for attempt in {1..60}; do
+            state=$(gh api "$builds/latest" --jq "select(.commit == \"$target\") | .status")
+            if [[ "$state" == built ]]; then
+              echo "Pages published $target"
+              exit 0
+            fi
+
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$latest" != "$target" ]]; then
+              echo "A newer push superseded this release."
+              exit 0
+            fi
+            # Give Pages 30 seconds to start its own build. Some bot pushes skip it.
+            if [[ -z "$state" && "$attempt" == 7 ]]; then
+              gh api --method POST "$builds"
+            elif [[ "$state" == errored ]]; then
+              if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch || "$attempt" != 1 ]]; then
+                echo "::error::Pages failed to publish $target"
+                exit 1
+              fi
+              gh api --method POST "$builds"
+            fi
+            sleep 5
+          done
+          echo "::error::Timed out waiting for Pages to publish $target"
+          exit 1

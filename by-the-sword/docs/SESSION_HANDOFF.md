@@ -14,7 +14,7 @@
 
 The development build uses Q/E and Z/C for the two menu rows and arrows or WASD for the grid. On Xbox use the left stick or D-pad for focus and the right stick for scrolling outside weapon views. LT/RT switch Stock items. Hold X to zoom with LT/RT in Stock or pan with the left stick. Full inspection uses LT/RT directly for zoom. B exits in one press. Sound preferences are stored separately from the career. The quieter loop changes only the music. Timed stages, Performance mode and the playable boundary are unchanged.
 
-The public release snapshot now includes the game through `02c1b28`, including walking, scenery, commissions, controller input and workshop audio. See [release instructions](../README.md#build-and-capture). No numbered session advanced.
+The [public game](https://jonragland.com/by-the-sword/) includes the updates through `02c1b28`. Chromium opened Commissions and played workshop music on the live site. [GitHub Actions](../README.md#publishing) now publishes on pushes to `main`. Pull the latest `main` after the release bot finishes. Session 09 remains next.
 
 The [character roles](GAME_DESIGN.md#roles-in-early-england) and [desktop-only scope](GAME_DESIGN.md#desktop-only) are design updates. Phone playability is outside the release checks.
 
