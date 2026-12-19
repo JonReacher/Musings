@@ -230,3 +230,7 @@ The player reported that music stopped and returned after leaving a menu. The ex
 - Updated the existing private workshop preview in place with a new script version. Both MP3s matched the tested build. Deployment succeeded. Playback was tested on the local build only. The hosted preview and physical speakers remain listening checks. The public release is unchanged.
 
 Verified through **08 · Cart roads**. Resume **09 · Proficiency** with the [repeatable playtest](SKILL_AND_TIMING_BASELINE.md#repeatable-playtest) and saved challenges in [workpiece.ts](../workpiece.ts). Run `npm run test:sim` and record the same Tier I trace at Smithing 12, 37 and 62 before tuning.
+
+## 2026-12-19 · Public release from `02c1b28`
+
+Refreshed the checked-in game, styles and HTML. [publish.sh](../publish.sh) updates the cache versions and can write into a staged copy of the site. A clean build matched the release. All eleven simulation suites, the workshop asset check and gamepad unit tests passed. Chromium checked music levels, both song transitions and recovery after pausing. Check the public files after deployment. Resume **09 · Proficiency** with the Tier I control trace. No gameplay or save rules changed in this release step.

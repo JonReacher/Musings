@@ -128,3 +128,7 @@ Run the birds through the existing [workshop audio context](../ambience.ts). The
 ## 2026-12-19 · Loop both songs in one stream
 
 The original recordings ended with several seconds of near silence. Overlap the ringing notes with the next piece and loop [one music file](../audio/README.md) so neither transition needs a new playback request. If playback pauses unexpectedly, [check again after 250 ms](../soundtrack.ts) and resume only while music is enabled, the tab is visible and no map or fight owns the sound. Scale each audible preset to 60% of its original gain so saved choices still work and the birds stay at their existing level.
+
+## 2026-12-19 · Version the public game files by content
+
+GitHub Pages served an older checked-in build after source changes. [publish.sh](../publish.sh) now rebuilds both files and updates their URLs in the release HTML using the first twelve characters of each file’s SHA-256 digest. Each URL changes only when its file changes. Keep the public path and storage keys stable so existing bookmarks and careers continue to work.
