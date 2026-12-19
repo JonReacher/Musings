@@ -1,6 +1,6 @@
 import {controller} from './controller'
 import {edgeReply} from './grind-ui'
-import {graphicsKey,quality} from './optics'
+import {startMenu, setupStart} from './start-menu'
 import '@fontsource/cinzel/latin-600.css'
 import '@fontsource/eb-garamond/latin-400.css'
 import './style.css'
@@ -31,7 +31,6 @@ const offset=new T.Vector3(anchor,0,0).applyQuaternion(sword.quaternion).multipl
 sword.position.set(offset.x+panX,offset.y+panY+h*.015,0)
 renderer.render(scene,camera)
 $('zoom').textContent=Math.round(zoom*100)+'%'
-$('hint').textContent=zoom>1?'Drag to pan':'Drag to rotate'
 }
 function padView({rx,ry,lx,ly,rt,lt,xHeld,dt}, heat:boolean){
  if(!heat&&(lt||rt))magnify(Math.exp((rt-lt)*dt*1.4))
@@ -136,35 +135,17 @@ const rank=()=>rankAt(state.skill)
 const job=()=>commission(state)
 const label=(d:Signature)=>names[d.m]+(d.initials?' · '+d.initials:'')
 function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts,d.type??current?.type??0);paint()}
-function modal(html){article.innerHTML=html;D.showModal()}
+function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
-$('help').onclick=()=>{modal(`<small>WORKSHOP GUIDE</small>
-<p><label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label> <span id="graphicsStatus"></span></p><p><label>Controller look speed <select id="lookSpeed"><option value="0.6">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label></p>
-<button class="sub" id="guideSound"></button>
-<h2>Xbox controller</h2>
-<p>Connect a standard controller, press a button and release it. Use LB and RB for categories, LT and RT for pages, parts or stock. Move with the D-pad or right stick. A selects, B returns. Scroll long lists with the left stick. Menu opens this guide.</p>
-<p>On a keyboard use Q and E for categories, Z and C for the next layer and the arrow keys or WASD to move. Enter selects and Escape goes back. You can also click any heading or item.</p>
-<p>Walk with the left stick and look with the right. Hold LT for precision or click the right stick to level the view. Cycle stations with LB and RB. A or RT uses the displayed station. D-pad up toggles labels. D-pad down opens your collection. X opens Inventory, Y the journal and View the map.</p>
-<p>In Stock and inspection hold X to inspect. Rotate with the right stick, zoom with the triggers and pan a close-up with the left stick. During work follow the controls below the bench. At the knight use X, Y or RT to swing.</p>
-<h2>Your first shift</h2><p>Walk in through the gap in the woven fence, or select a station to walk there. Use WASD to walk, move the mouse to look and press E near a station. Tap Alt to toggle the cursor. Click the workshop for continuous mouse capture and press Esc to release. On touchscreens use the left stick and swipe to look. J opens the journal with routes to every station. H hides labels. Accept Osric’s working knife in the journal. Make nails at Forge → Tools to train and choose your mark. Rest at the cot and visit Trade for daily salvage.</p>
-<p>Trace your mark once. Each new commission bears it automatically. Choose Mark in the workshop to update it. Earlier pieces keep their original signatures.</p>
-<p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
-<p>Drag to rotate, scroll or pinch to zoom, then drag to pan. Shift-drag or use the arrow keys on the sword to rotate a close-up.</p>
-<p>At Forge, choose parts and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>`)
- const sound=$('guideSound')
- const soundLabel=()=>sound.textContent='Workshop sound · '+(enabled?'On':'Off')
- soundLabel()
- sound.onclick=()=>{$('sound').click();soundLabel()}
- const speed=$('lookSpeed')
- speed.value=String(lookSpeed)
- speed.onchange=()=>{lookSpeed=Number(speed.value)}
- const select=$('graphics') as HTMLSelectElement
- select.value=quality()
- select.onchange=()=>{
- try{localStorage.setItem(graphicsKey,select.value);$('graphicsStatus').textContent='Applies on reload.'}
- catch{$('graphicsStatus').textContent='Storage unavailable.'}
- }
+$('hint').textContent='Rotating'
+$('help').textContent='Start'
+$('help').setAttribute('aria-label','Start menu')
+$('help').title='Start menu (P)'
+$('help').onclick=()=>{
+ if(document.pointerLockElement)document.exitPointerLock()
+ modal(startMenu)
+ setupStart(D,lookSpeed,value=>lookSpeed=value,()=>enabled)
 }
 function status(){
  const r=rank(),next=ranks[r+1]
@@ -227,7 +208,7 @@ function edit(){
 }
 $('library').onclick=()=>{
  const items=state.archive
- modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.title||'Prototype'} · #${items.length-i}<div class="by">${finishes[d.f]} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'))
+ modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.title||'Prototype'} · #${items.length-i}<div class="by">${finishes[d.f]} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
@@ -285,6 +266,7 @@ import {workshop} from './workshop'
 import {riverGate} from './riverGate'
 import './menus.css'
 import './guild.css'
+import './workshop-ui.css'
 const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){

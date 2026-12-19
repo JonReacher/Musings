@@ -173,7 +173,7 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
 }
 
 export function scrollPanel(scope: HTMLElement, pixels: number) {
-  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage') ?? scope
+  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage') ?? scope
   if (panel.scrollHeight > panel.clientHeight && /auto|scroll/.test(getComputedStyle(panel).overflowY))
     panel.scrollTop += pixels
   else window.scrollBy(0, pixels)

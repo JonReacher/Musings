@@ -4,6 +4,8 @@
   --hide:url(./textures/guild/binding.webp) center bottom / 100% 203% no-repeat;
   --vellum:url(./textures/guild/binding.webp) center top / 100% 203% no-repeat;
   --metalwork:url(./textures/guild/metalwork.webp);
+  --standard:var(--metalwork) left top / 307.2% 100% no-repeat;
+  --standard-edge:polygon(0 0,100% 0,100% 15%,91% 15%,91% 100%,0 100%);
   --treasury:url(./textures/guild/stores.webp);
   --plaque:var(--metalwork) 96.7% 68.2% / 147.7% 487.62% no-repeat;
   --lit-plaque:var(--metalwork) 96.7% 97.65% / 147.7% 487.62% no-repeat;
@@ -39,14 +41,15 @@
 }
 #funds :is(#balance,.energy,#deskTime) {display:flex;align-items:center;gap:6px;font-size:17px;color:#fff0cc}
 #funds :is(#balance,.energy,#deskTime)::before,
+#shop.first #log::before,#meters :is(.energy,.coins)::before,
 .supplyIcon,#stores .supplyIcon,#desk .resources .supplyIcon {
   content:"";display:inline-block;
   width:var(--size,27px);height:var(--size,27px);min-height:0;flex:none;
   background:var(--treasury) 0 0 / 400% 300% no-repeat;
   filter:drop-shadow(0 2px 1px #0a0402b0);
 }
-#desk #funds .energy::before {background-position:33.333% 0}
-#funds #deskTime::before {background-position:66.667% 0}
+#desk #funds .energy::before,#meters .energy::before {background-position:33.333% 0}
+#funds #deskTime::before,#shop.first #log::before {background-position:66.667% 0}
 #desk #shut {padding-left:12px;letter-spacing:1px}
 #desk .resources {
   --size:37px;
@@ -57,31 +60,31 @@
 #desk .resources>span+span {border-color:#d0984e57}
 #desk .bag {--size:42px}
 #stores {--size:34px}
-#desk .deskNav,#desk .categoryBar,#atelier .categoryBar {
+#desk .deskNav,:is(#desk,#startMenu,#atelier) .categoryBar {
   background:linear-gradient(#1107028a,#210e0370),var(--hide);
 }
-#desk .categoryBar,#atelier .categoryBar {padding-block:2px;gap:1px;border-bottom:2px solid #885521}
-#desk .categoryBar button,#atelier .categoryBar button {
+:is(#desk,#startMenu,#atelier) .categoryBar {padding-block:2px;gap:1px;border-bottom:2px solid #885521}
+:is(#desk,#startMenu,#atelier) .categoryBar button {
   background:linear-gradient(180deg,#703c181f,#180a0280),var(--hide);
   color:#f8cc83;text-shadow:0 2px 2px #0e0700;
   min-height:40px;
   box-shadow:inset 0 0 0 1px #805328,inset 0 0 0 3px #210e04,inset 0 0 12px #160501;
 }
-#desk .categoryBar button.lit,#atelier .categoryBar button.lit,
+:is(#desk,#startMenu,#atelier) .categoryBar button.lit,
 #atelier .slotbar button.lit,#atelier .tierbar button.lit {
   color:#2b1001;text-shadow:0 1px 1px #ffe4a2;
   background:linear-gradient(#c2771b44,#ffe6a980,#f7b24a40),var(--vellum);
   box-shadow:inset 0 0 0 1px #e8b262,inset 0 0 0 3px #844611,inset 0 0 10px 4px #af6014;
 }
-#desk .categoryBar button::before,#desk .categoryBar button::after,
-#atelier .categoryBar button::before,#atelier .categoryBar button::after {
+:is(#desk,#startMenu,#atelier) .categoryBar button::before,
+:is(#desk,#startMenu,#atelier) .categoryBar button::after {
   content:"";position:absolute;inset:0 auto auto 0;
   background:var(--metalwork) 100% 7.3% / 323.4% 215.57% no-repeat;
   width:22px;height:22px;transform:none;opacity:.72;
 }
-#desk .categoryBar button::after,#atelier .categoryBar button::after {inset:auto 0 0 auto;transform:rotate(180deg)}
-#desk .categoryBar button.lit::before,#desk .categoryBar button.lit::after,
-#atelier .categoryBar button.lit::before,#atelier .categoryBar button.lit::after {opacity:1;filter:drop-shadow(0 1px 1px #471e00)}
+:is(#desk,#startMenu,#atelier) .categoryBar button::after {inset:auto 0 0 auto;transform:rotate(180deg)}
+:is(#desk,#startMenu,#atelier) .categoryBar button.lit::before,
+:is(#desk,#startMenu,#atelier) .categoryBar button.lit::after {opacity:1;filter:drop-shadow(0 1px 1px #471e00)}
 #shop.first.reading .scrollDesk {
   background:linear-gradient(90deg,#0c0604bd,#2516086e,#0c0604bd),var(--hide);
   border:1px solid #926333;
@@ -133,8 +136,7 @@
 #shop[data-station="-1"] #desk #advice::before {
   content:"";float:left;width:clamp(88px,9vw,134px);aspect-ratio:500/1024;
   margin:-8px 16px 6px -14px;
-  background:var(--metalwork) left top / 307.2% 100% no-repeat;
-  clip-path:polygon(0 0,100% 0,100% 15%,91% 15%,91% 100%,0 100%);
+  background:var(--standard);clip-path:var(--standard-edge);
   filter:drop-shadow(3px 5px 4px #2e110375);
 }
 #shop[data-station="-1"] #advice small {color:#522100;letter-spacing:1px;font-size:14px}
@@ -174,12 +176,12 @@
   #funds :is(#balance,.energy,#deskTime) {font-size:15px;gap:2px}
   #desk .resources {--size:26px;padding:2px 1%}
   #desk .resources>span {font-size:14px}
-  #desk .categoryBar button::before,#desk .categoryBar button::after {width:15px;height:15px}
+  :is(#desk,#startMenu) .categoryBar button::before,:is(#desk,#startMenu) .categoryBar button::after {width:15px;height:15px}
   #atelier .categoryBar button::before,#atelier .categoryBar button::after {display:none}
   #stores {--size:21px}
 }
 @media(max-width:740px) {
-  #desk .categoryBar button {min-height:33px}
+  :is(#desk,#startMenu) .categoryBar button {min-height:33px}
   #shop[data-station="-1"] #desk #advice::before {width:64px;margin:0 9px 3px -6px}
   #shop[data-station="-1"] #desk #advice .request {font-size:15px}
   #shop[data-station="-1"] #advice .by {font-size:16px}
@@ -196,14 +198,13 @@
   #desk #funds {--size:15px}
 }
 @media(max-height:540px) {
-  #desk .categoryBar button {min-height:29px}
+  :is(#desk,#startMenu) .categoryBar button {min-height:29px}
   #funds strong {display:none}
 }
 
 
-/* The drawing board is vellum. The surrounding case, rack and tools are leather. */
-body header,#atelier #aTop,#atelier #stores,#atelier #purchase,#padHint,
-#shop.first :is(#log,#meters),#purse,#panel,body>dialog:not(.county) {
+/* Keep the design silhouette on a dark ground. Tools use the illustrated sheet. */
+#atelier #aTop,#atelier #stores,#atelier #purchase {
   background:linear-gradient(#120a04b5,#100704c9),var(--hide);
   border-color:#93622d;
 }
@@ -214,6 +215,10 @@ body .brand {color:#f7d9a1;text-shadow:0 2px 2px black}
   border-color:#a67946;
 }
 #atelier #drawing {
+  background:radial-gradient(ellipse,#33261b80,#0d0806e8 85%),var(--hide);
+  box-shadow:var(--gold-rule),inset 0 0 50px #070403;
+}
+#atelier #drawing.toolArt {
   background:radial-gradient(ellipse,#ffecc28c,transparent 65%,#7c380b77),var(--vellum);
   box-shadow:var(--gold-rule),inset 0 0 40px 7px #5221029e;
 }
@@ -224,16 +229,17 @@ body .brand {color:#f7d9a1;text-shadow:0 2px 2px black}
   filter:drop-shadow(1px 2px 1px #603004);transform:scaleX(-1);
 }
 #atelier #drawing::after {inset:auto 6px 6px auto;transform:rotate(180deg)}
-#display:has(#drawing) #captionA,#display:has(#drawing) #captionA small,
-#drawing .study,#drawing .assay,#drawing .assay small {
+#display:has(.toolArt) #captionA,#display:has(.toolArt) #captionA small {
   color:#341400;text-shadow:0 1px #ffe5ac;font-weight:600;
 }
-#atelier #drawing .study {
-  background:radial-gradient(circle closest-side,transparent 73%,#72380870 73.4%,transparent 74%,transparent 76%,#72380899 76.4%,transparent 77%),
-    linear-gradient(transparent 49.7%,#75360d35 50%,transparent 50.3%);
+#drawing .study,#drawing .assay,#drawing .assay small {
+  color:#f2d192;text-shadow:0 1px 3px #000;
 }
-#drawing .study svg {color:#68340d}
-#drawing .study img,#drawing>img {filter:drop-shadow(2px 5px 5px #542500a3)}
+#drawing .study svg {color:#edbc6c}
+#drawing .study img {
+  /* Reuse the focused thumbnail's alpha until the first part is chosen. */
+  filter:brightness(0) invert(76%) sepia(49%) saturate(330%) hue-rotate(352deg) drop-shadow(1px 4px 5px #000b);
+}
 #atelier .slotbar .lit span {color:#602700}
 #atelier .motifs button {
   background:radial-gradient(ellipse at 45% 25%,#7c5b3f70,#120a04ce),var(--hide);

@@ -40,3 +40,9 @@ Use the D-pad or right stick for [spatial movement](../pad-focus.ts) and the lef
 ## 2026-12-19 · Stop the secondary row at each end
 
 The two pages are spatial destinations. LT and Z go left, RT and C go right. At an edge leave the section, focus and scroll position alone. Keep bumper cycling and continuous zoom in their own contexts. Hide the pointer and aim dot when controller input takes over. Use [painted assets](../textures/guild/) behind native controls so labels, keyboard access and grid geometry remain independent of the artwork.
+
+## 2026-12-19 · Keep controls in Start and reserve the right stick for one task at a time
+
+Keep the [bindings table](../start-menu.ts) one bumper press from Settings so the yard, work stages and map can use the full height of the screen. Keep the navigation cues on the rows they operate. Request fullscreen on the document root so the same canvas and dialog remain available across screen changes. Show a retry message if the browser requires a click or key.
+
+In Stock and inspection, the right stick normally moves focus. A stick click gives the weapon viewer the axes until a second click or B. Keep hold-X for a quick look. Discard the rotation state on a device or screen change to avoid turning the next item accidentally. The dark Forge board keeps the pale design legible and preserves the finished metal reveal.

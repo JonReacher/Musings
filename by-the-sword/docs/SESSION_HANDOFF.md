@@ -1,16 +1,16 @@
 # By The Sword · Current handoff
 
-## Resume Session 04 · Xbox controls · playtest the Guild Ledger
+## Resume Session 04 · Xbox controls · playtest Start and weapon inspection
 
 | Progress | Current state |
 | --- | --- |
 | Last verified numbered session | **03 · Action inventory**. The [inventory](INPUT_ACTIONS.md#xbox-controls) now also records the pad paths and separates simulated checks from source review. |
-| Current session | **04 · Xbox controls**. The [journal](../journal.ts) and [Forge](../atelier.ts) now use bumpers for categories, triggers for the next level and D-pad or right stick for the grid. The Guild Ledger and Forge use painted materials and heraldry. Triggers stop at either end of the second row. Controller input hides the cursor and aim dot. The [controller-only run](../gamepad.browser.test.cjs) covers Osric, the knight, named restore and a trip through reload. |
-| First action | On the branch containing this change, serve a fresh [development build](../README.md#xbox-controls-in-the-development-build) on localhost or HTTPS. Hover over a station with a mouse, then use a physical Xbox controller. Press RT twice. Check that the cursor disappears and the second press stays on Walk to. Follow the [hardware check](INPUT_ACTIONS.md#physical-controller-check). |
+| Current session | **04 · Xbox controls**. [Start](../start-menu.ts) has Settings, Controls and Guide. The menus and HUD reuse the Guild Ledger artwork. The Forge shows silhouettes on dark leather. Right-stick click toggles rotation in Stock and the viewer. Automated checks cover menu navigation, fullscreen, the opening delivery, named restore and travel. |
+| First action | On this branch, serve a fresh [development build](../README.md#xbox-controls-in-the-development-build) on localhost or HTTPS. With a physical Xbox pad press Menu, try Fullscreen, press RB for Controls and scroll the list. Follow the [hardware check](INPUT_ACTIONS.md#physical-controller-check) including repeated triggers, pointer handoff and weapon rotation. |
 | Outstanding checks | The cloud machine had no physical pad. Check stick drift, repeat timing, diagonals, trigger feel and prompt legibility from playing distance and record device, browser and results separately from the [automated results](DEVELOPMENT_LOG.md). Laptop performance also remains unmeasured. |
 | Next after verification | **05 · Walking**. Once the controller check passes, update this table and stop. Start 05 by tracing the grid route and look-ahead in `first.ts` and the segment checks in `yard.test.ts`. |
 
-The development build uses Q/E and Z/C for the two menu rows, arrows or WASD for the grid, and the left stick for scrolling. Hold X to inspect models. The save keys, timed stage controls and Performance mode are unchanged. Release assets and the live site are unchanged. Use this branch or verify the change has merged before resuming from `main`.
+The development build uses Q/E and Z/C for the two menu rows, arrows or WASD for the grid, and the left stick for scrolling. Click the right stick to rotate, then click again or press B to return. Hold X for a temporary inspection. The save keys, timed stage controls and Performance mode are unchanged. Release assets and the live site are unchanged. Use this branch or verify the change has merged before resuming from `main`.
 
 Follow all numbered [roadmap](CAMPAIGN_ROADMAP.md) rows in order. Resume incomplete work at the first outstanding check. Use the [closeout rules](SESSIONS.md#finish-a-session) to advance.
 
@@ -19,8 +19,8 @@ Follow all numbered [roadmap](CAMPAIGN_ROADMAP.md) rows in order. Resume incompl
 | Topic | Last known state | Where to resume |
 | --- | --- | --- |
 | Campaign | Follow the progress table above. | Revisit the [Mara referral](GAME_DESIGN.md#9-a-prompt-for-the-first-change) with the first playable checks in Session 10. |
-| Combat | The knight uses one speed with either device. The simulated opening knife landed X, Y and RT hits. The keyboard, mouse, toolbar, practice and inventory checks also passed. | Review `trial.ts` and run `npm run test:trial` for trial changes. |
-| Graphics | Assets, High rendering and Performance mode passed in software Chromium in 03. | See `graphics.test.cjs` and the roadmap performance check before adding a room. |
+| Combat | The knight keeps its action buttons. The bindings moved to Start → Controls. The simulated opening knife landed X, Y and RT hits. The keyboard, mouse, toolbar, practice and inventory checks also passed. | Review `trial.ts` and run `npm run test:trial` for trial changes. |
+| Graphics | The [workshop UI](../workshop-ui.css) shares three painted sheets with the journal. Start requests fullscreen for the entire document. Browser policy can require mouse or keyboard activation. | See `graphics.test.cjs` and the roadmap performance check before adding a room. |
 | Economy | Economy simulations passed in 03. No balance change assigned. | Review `economy.test.ts` and `transactions.ts`. Run `npm run test:sim`. |
 | World Map | Pad controls reach all twelve stops, the book and post. The simulated trip to Wulfhamstead survived pause, reload, resume and skip. | Check `atlas/map.js`, `regional-map.ts` and `regional-map.browser.test.cjs` before extending travel. |
 | Bug Fixes | Check the hard stops and mouse-to-controller cursor change in the [menu suite](../menus.browser.test.cjs). E opens a nearby station once. The grid follows the current layout, including after a resize. Held A stays on the new screen. Disconnect or blur during grinding discards contact. A held RT on reconnect waits for neutral. | Keep the [menu](../menus.browser.test.cjs), input and workshop regressions when adding controller actions. |

@@ -139,13 +139,11 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
 .pin,#use{position:absolute;transform:translate(-50%,-50%);font:600 14px Cinzel;color:#ffe5ae;background:#170e07db;box-shadow:0 4px 12px #0007;border:1px solid #cba974b5;padding:6px 14px;border-radius:2px;white-space:nowrap}
 .pin:after{content:'';position:absolute;width:6px;height:6px;left:calc(50% - 4px);bottom:-5px;background:#ebbf74;transform:rotate(45deg);border:1px solid #543821}
 #aim{position:absolute;pointer-events:none;top:50%;left:50%;width:5px;height:5px;box-shadow:0 0 4px black;background:#fff9df;border-radius:50%}
-#tips,#use{bottom:20px;left:50%;text-align:center}
-#use{bottom:48px;padding:10px 23px}
-#tips{position:absolute;transform:translateX(-50%);pointer-events:none;color:#fff0d5;text-shadow:1px 2px 4px #000;white-space:nowrap;font-size:17px}
-.reading #places,.reading #use,.reading #aim,.reading #stick,.reading #tips{display:none}
+#use{bottom:48px;left:50%;text-align:center;padding:10px 23px}
+.reading #places,.reading #use,.reading #aim,.reading #stick{display:none}
 #stick{display:none;touch-action:none;position:absolute;bottom:25px;left:25px;width:90px;height:90px;background:#100c0960;border:1px solid #fff7;border-radius:50%}
 #stick div{margin:26px;width:36px;height:36px;border-radius:100%;background:#f5daad83}
-@media(pointer:coarse),(max-width:760px){#stick{display:block}#tips{display:none}#use{bottom:12px;left:60%}}
+@media(pointer:coarse),(max-width:760px){#stick{display:block}#use{bottom:12px;left:60%}}
 @media(max-width:760px){
  .first #meters{left:8px;right:8px;top:7px;min-height:32px;padding:4px 7px;font-size:13px;gap:4px}
  .first #log{top:auto;bottom:8px;left:auto;right:8px;font-size:11px;padding:6px;min-height:28px}
@@ -155,7 +153,7 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
  #shop.first #desk{max-height:calc(100% - 32px)}
 }
 @media(max-width:460px){.brand{display:none}nav{gap:9px}nav button{font-size:11px}}
-.quiet #places,.quiet #tips,.quiet #aim,.first.reading #meters{display:none}
+.quiet #places,.quiet #aim,.first.reading #meters{display:none}
 .first.reading #log{z-index:0}
 .first #desk{background:linear-gradient(125deg,#221f1bf9,#110f0dfc)}
 /* Only the action list scrolls. The purse and labor budget stay in the panel. */
@@ -221,7 +219,7 @@ body:has(#working) #world{animation:glow .65s infinite alternate}
 #visitor hr{margin:9px auto}
 #visitor p:empty{display:none}
 @media(max-width:800px){#purse .milestone{font-size:13px;padding:3px}}
-.testing :is(#places,#aim,#use,#stick,#tips),.first:has(.testing) :is(#meters,#log){display:none}
+.testing :is(#places,#aim,#use,#stick),.first:has(.testing) :is(#meters,#log){display:none}
 #trial{position:absolute;inset:0;pointer-events:none;text-align:center;color:#ffe9b5}
 #trial div,#trial footer{position:absolute;left:50%;transform:translateX(-50%);background:#150f09eb;border:1px solid #aa843e;padding:8px 14px;width:max-content;max-width:96%}
 #trial div{top:2%;font:600 17px Cinzel}

@@ -48,13 +48,19 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const lifetime=new AbortController()
  const {signal}=lifetime
  const observer=new ResizeObserver(resize)
- root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button><div id="tips">WASD to walk &nbsp; · &nbsp; Mouse to look · Tap Alt to toggle cursor &nbsp; · &nbsp; E to interact &nbsp; · &nbsp; H to hide labels</div>'
+ root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas') as HTMLCanvasElement,use=$('use') as HTMLButtonElement,stick=$('stick')
+ // Account for the width of the painted labels without measuring layout on every turn.
+ const widths=new Map<Element,number>()
+ const labels=new ResizeObserver(entries=>{
+   for(const entry of entries)if(entry.borderBoxSize[0]?.inlineSize)widths.set(entry.target,entry.borderBoxSize[0].inlineSize)
+   dirty=true
+ })
  const pins=stations.map(({name},i)=>{
  if(!marks[i])return null
  const el=document.createElement('button');el.className='pin';el.id='walk'+i;el.textContent=name
- el.onclick=()=>go(i);$('places').append(el);return el})
+ el.onclick=()=>go(i);$('places').append(el);labels.observe(el);return el})
  let scene,camera,renderer,probe
  let mounted:ReturnType<WorkshopDefinition['mount']>,trial:typeof mounted.trial
  const gl=document.querySelector<HTMLCanvasElement>('#scene').getContext('webgl2')
@@ -142,13 +148,15 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(near&&point.z<1&&Math.abs(point.x)<1.18&&score<best){nearest=i;best=score}
  b.hidden=pos.z>(mark.maxZ??Infinity)||pos.z<(mark.minZ??-Infinity)||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||destination>=0
  if(!b.hidden){
- b.style.left=clamp((point.x+1)*w/2,48,w-48)+'px'
+ const inset=(widths.get(b)??84)/2+6
+ b.style.left=clamp((point.x+1)*w/2,inset,w-inset)+'px'
  b.style.top=clamp((1-point.y)*h/2,70,h-96)+'px'}}
  if(nearest>=0)pins[nearest]!.hidden=true
  const visible=pins.filter((b):b is HTMLButtonElement=>!!b&&!b.hidden)
  for(let i=0;i<visible.length;i++)for(let j=0;j<i;j++){
  const a=visible[i],b=visible[j]
- if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<106&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
+ const gap=((widths.get(a)??100)+(widths.get(b)??100))/2+6
+ if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<gap&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
  a.style.top=(parseFloat(b.style.top)+46)+'px'
  }
  const focus=selected<0?nearest:selected
@@ -345,6 +353,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    set(false)
    lifetime.abort()
    observer.disconnect()
+   labels.disconnect()
    mounted?.dispose()
    draw?.dispose?.()
    probe?.dispose()

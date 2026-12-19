@@ -1,0 +1,134 @@
+import {graphicsKey, quality} from './optics'
+
+const bindings = [
+  ['Menus'],
+  ['Start menu', 'Menu', 'P or Start'],
+  ['Categories', 'LB / RB', 'Q / E'],
+  ['Pages, parts & stock', 'LT / RT', 'Z / C'],
+  ['Move selection', 'D-pad or right stick', 'Arrows or WASD'],
+  ['Select / go back', 'A / B', 'Enter / Esc'],
+  ['Scroll', 'Left stick', 'Mouse wheel'],
+  ['Type / erase', 'A / X', 'Letters / Backspace'],
+  ['Finish / cancel text', 'Y / B', 'Enter / Esc'],
+  ['Workshop'],
+  ['Walk / look', 'Left / right stick', 'WASD / mouse'],
+  ['Fine aim / level view', 'Hold LT / click right stick', ''],
+  ['Cursor / release mouse', '', 'Alt / Esc'],
+  ['Choose a station', 'LB / RB', 'Click a label'],
+  ['Use station / stop', 'A or RT / B', 'E / Esc'],
+  ['Journal / inventory', 'Y / X', 'J / Inventory'],
+  ['Labels / collection', 'D-pad up / down', 'H / Collection'],
+  ['Map', 'View', 'Journal → Regional map'],
+  ['Weapon inspection'],
+  ['Enter / leave rotation', 'Click right stick', 'Drag / release'],
+  ['Turn the weapon', 'Right stick', 'Drag or use arrows'],
+  ['Quick rotation', 'Hold X + right stick', 'Shift-drag when zoomed'],
+  ['Zoom / pan close-up', 'LT or RT / left stick', 'Wheel / drag'],
+  ['At the forge'],
+  ['Trace a mark', 'A', 'Trace with pointer'],
+  ['Zone / strike', 'D-pad / RT', '1, 2, 3 / Space'],
+  ['Rotate at the hearth', 'Right stick', 'Drag'],
+  ['Heat / quench', 'A / RT', 'Enter / Enter'],
+  ['Angle / grind', 'Left stick / hold RT', '← → / hold Space'],
+  ['Lift from wheel', 'Release RT', 'Release Space'],
+  ['Redo / accept result', 'X / A', 'Click Redo / Enter'],
+  ['Set work aside', 'B before heating, at anvil or wheel', ''],
+  ['Practice knight'],
+  ['Sweep / rise / drop', 'X / Y / RT', 'Space / R / F'],
+  ['Next item / leave', 'RB / B', 'Next item / Esc'],
+  ['Regional map'],
+  ['Choose / travel', 'D-pad / A', 'Tab / Enter'],
+  ['Pan / zoom', 'Right stick / LT or RT', 'Drag / wheel'],
+  ['Book / gifts', 'Y / X', 'Click book / gifts']
+]
+
+const controls = `<table aria-label="Controls">
+  <thead><tr><th>Action</th><th>Xbox</th><th>Keyboard &amp; mouse</th></tr></thead>
+  <tbody>${bindings.map(([action, pad, keys]) => pad == null ?
+    `<tr><th colspan="3">${action}</th></tr>` :
+    `<tr><th scope="row">${action}</th><td>${pad || '—'}</td><td>${keys || '—'}</td></tr>`).join('')}</tbody>
+</table>`
+
+const guide = `<h2>Your first shift</h2>
+<p>Walk through the gap in the woven fence or select a station to walk there. Open the journal for routes to every station and accept Osric’s working knife. Make nails at Forge → Tools to learn the trade and choose your mark. Rest at the cot and visit Trade for daily salvage.</p>
+<h2>The maker’s mark</h2>
+<p>Trace your mark once. Each new commission bears it automatically. Choose Mark to update it. Earlier pieces keep their original signatures.</p>
+<h2>From forge to patron</h2>
+<p>Choose parts at Forge and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>
+<p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
+<h2>Playing on your device</h2>
+<p>Press and release a controller button to begin. Click the workshop to capture the mouse for continuous turning. On touchscreens use the left stick and swipe to look. Pinch a weapon to zoom, then drag to pan.</p>`
+
+const settings = `<div class="settingsPage">
+  <h2>Workshop settings</h2>
+  <label>Display <button id="fullscreen"></button></label>
+  <div id="screenStatus" role="status"></div>
+  <label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label>
+  <div id="graphicsStatus" role="status"></div>
+  <label>Controller look speed <select id="lookSpeed"><option value="0.6">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label>
+  <label>Workshop sound <button id="guideSound"></button></label>
+</div>`
+
+const pages = ['Settings','Controls','Guide']
+export const startMenu = `<div id="startMenu">
+  <div class="bindings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <h1>By The Sword</h1>
+  <div class="categoryBar" role="group" aria-label="Start menu">
+    ${pages.map(name => `<button aria-controls="start${name}">${name}</button>`).join('')}
+  </div>
+  <div class="startPage">
+    ${[settings,controls,guide].map((html,i) => `<div id="start${pages[i]}" hidden>${html}</div>`).join('')}
+  </div>
+</div>`
+
+export function setupStart(dialog: HTMLDialogElement, speed: number, changeSpeed: (v:number)=>void, soundOn: ()=>boolean) {
+  const get = (id:string) => document.getElementById(id)!
+  const tabs = dialog.querySelectorAll<HTMLButtonElement>('.categoryBar button')
+  const page = dialog.querySelector<HTMLElement>('.startPage')!
+  function show(index:number) {
+    tabs.forEach((button,i)=>{
+      button.classList.toggle('lit', i === index)
+      button.setAttribute('aria-pressed',String(i === index))
+      get('start'+pages[i]).hidden = i !== index
+    })
+    page.scrollTop = 0
+  }
+  tabs.forEach((button,i)=>button.onclick=()=>show(i))
+  show(0)
+
+  const screen = get('fullscreen') as HTMLButtonElement
+  const status = get('screenStatus')
+  const update = () => {
+    screen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen'
+    screen.setAttribute('aria-label',screen.textContent)
+    screen.disabled = !document.fullscreenEnabled
+    status.textContent = screen.disabled ? 'Fullscreen is unavailable in this browser or embedded view.' : ''
+  }
+  update()
+  document.addEventListener('fullscreenchange',update)
+  dialog.addEventListener('close',()=>document.removeEventListener('fullscreenchange',update),{once:true})
+  screen.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      status.textContent = 'Browser blocked fullscreen. Click the button or press Enter to try again.'
+    }
+  }
+  const sound = get('guideSound')
+  const soundLabel = () => {
+    sound.textContent = soundOn() ? 'On' : 'Off'
+    sound.setAttribute('aria-pressed',String(soundOn()))
+  }
+  soundLabel()
+  sound.onclick = () => {get('sound').click();soundLabel()}
+  const look = get('lookSpeed') as HTMLSelectElement
+  look.value = String(speed)
+  look.onchange = () => changeSpeed(Number(look.value))
+  const select = get('graphics') as HTMLSelectElement
+  select.value = quality()
+  select.onchange = () => {
+    try {localStorage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent='Applies on reload.'}
+    catch {get('graphicsStatus').textContent='Storage unavailable.'}
+  }
+}

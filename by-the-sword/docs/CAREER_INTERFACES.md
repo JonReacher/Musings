@@ -56,6 +56,10 @@ See the [action inventory](INPUT_ACTIONS.md) for bindings, focus and confirmatio
 
 [Focus navigation](../pad-focus.ts) compares the unscrolled positions of visible enabled controls and keeps the intended column across uneven rows. The menu repeat uses the right stick. The atlas and timed work retain their own input. Give the current category in `.categoryBar` the `.lit` class. Use [a spread](../journal.ts) for two related pages and keep page jumps free of transactions. In the Forge the secondary row selects a part, product or stock entry. Keyboard and controller navigation share the same buttons. [Menu tests](../menus.browser.test.cjs) check device changes, focus and responsive layouts.
 
+[Start](../start-menu.ts) uses the shared dialog and the same category bar as the journal. Its Controls table lists device bindings in one place. Keep the sticky header outside the scrolling content. [Workshop styles](../workshop-ui.css) reuse the [ledger materials](../guild.css). The Fullscreen API targets the document root so the current game, dialogs and canvas stay together.
+
+In Stock and the full viewer, clicking the right stick captures rotation, zoom and pan until another click or B. Holding X temporarily routes the same axes. Changing screen or device clears rotation. Keep the yard's level-view action and heat's continuous turn in their own scopes.
+
 Reuse the existing actions and give a replacement button a stable ID when it should retain focus. In [pad-dialog.ts](../pad-dialog.ts), `confirmAction` and `nameSave` run their callbacks only after acceptance. The pad uses in-page dialogs. Existing native prompts and both storage keys remain available. Setting work aside closes the active stage and returns to the journal with the current reservation intact. See [Xbox controls](INPUT_ACTIONS.md#xbox-controls) and the [browser check](../gamepad.browser.test.cjs).
 
 ## Planned campaign interfaces

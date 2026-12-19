@@ -106,7 +106,6 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   }
 
   function prepare(index: number) {
-    dialog.dataset.padHint = 'LS / D-pad  Angle   ·   Hold RT  Grind   ·   Release RT  Lift'
     section = index
     angle = [30, 70, 25][section]
     play.hidden = false
@@ -121,7 +120,6 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   }
 
   function review() {
-    dialog.dataset.padHint = 'A  Finish & stock'
     play.hidden = true
     rows[section].classList.remove('current')
     const result = grind(piece, settings, trace)
@@ -132,7 +130,6 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     const offer = reworkOffer(shop, trace.passes)
     redo.hidden = false
     redo.disabled = !offer.eligible
-    if (offer.eligible) dialog.dataset.padHint += '   ·   X  Rework'
     redo.textContent = 'Rework ' + sections[offer.section] + ' · +' + offer.minutes +
       ' min · ' + offer.stamina + ' stamina'
     note.textContent += offer.eligible ?

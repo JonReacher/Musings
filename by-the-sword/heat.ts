@@ -66,7 +66,6 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   dialog.showModal()
   let start:number, pausedAt:number | undefined, frame:number
   let resolved = false
-  dialog.dataset.padHint = 'A  Heat treat   ·   RS  Rotate   ·   B  Set aside'
   function close() {
     parent.prepend(stage)
     dialog.close()
@@ -87,7 +86,6 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   function finish(position:number) {
     if(resolved) return
     resolved = true
-    dialog.dataset.padHint = 'A  Continue'
     cancelAnimationFrame(frame)
     document.removeEventListener('visibilitychange', visibility)
     draw(position)
@@ -128,7 +126,6 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   }
   button.onclick = event => {
     start = event.timeStamp
-    dialog.dataset.padHint = 'RT  Quench in the gold band'
     heading.textContent = title+' · Heating'
     note.innerHTML = 'The arrow speeds up. Watch for the glow.<br>Quench inside the gold band.'
     button.textContent = 'Quench'

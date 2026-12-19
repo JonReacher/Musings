@@ -55,7 +55,6 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   function render() {
     const { counts, timing } = inspect(plan, trace)
     const review = timing.length === plan.count
-    dialog.dataset.padHint = review ? 'A  Accept result' : 'D-pad  Zone   ·   RT  Strike'
     buttons.forEach((b,i) => {
       const n = counts[i], goal = plan.targets[i]
       b.querySelector('span')!.textContent = n + '/' + goal + ' · ' +
@@ -94,7 +93,6 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     })
     if (surplus || timing[index] < 1) {
       const zone = trace.strikes[index].zone
-      dialog.dataset.padHint += '   ·   X  Redo'
       redo.hidden = false
       redo.textContent = 'Redo one ' + zones[zone] + ' strike'
       redo.onclick = () => {

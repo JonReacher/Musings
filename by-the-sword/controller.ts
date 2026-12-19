@@ -18,36 +18,15 @@ function currentScope(): Scope {
   return byId('atelier').hidden ? document.querySelector('main')! : byId('atelier')
 }
 
-function promptFor(scope: Scope) {
-  if (scope instanceof ShadowRoot)
-    return 'D-pad  Choose   ·   A  Select   ·   RS  Pan   ·   LT / RT  Zoom   ·   Y  Book   ·   X  Gifts   ·   B  Back'
-  if (scope.dataset.padHint) return scope.dataset.padHint +
-    (scope.id === 'anvil' || scope.id === 'grind' ? '   ·   B  Set aside' : '')
-  if (scope.id === 'working') return ''
-  if (scope.id === 'world') return scope.classList.contains('testing') ?
-    'LS  Move   ·   X  Sweep   ·   Y  Rise   ·   RT  Drop   ·   RB  Next item   ·   B  Leave' :
-    'A  Use   ·   LB / RB  Stations   ·   X  Inventory   ·   Y  Journal   ·   View  Map   ·   Menu  Help   ·   B  Stop'
-  if (scope.id === 'desk')
-    return 'D-pad / RS  Move   ·   A  Select   ·   B  Close   ·   LS  Scroll   ·   View  Map   ·   Menu  Help'
-  if (scope.querySelector('.padKeys')) return 'D-pad  Move   ·   A  Type   ·   X  Erase   ·   Y  Done   ·   B  Cancel'
-  if (scope.matches('.padSheet')) return 'D-pad  Choose   ·   A  Select   ·   B  Cancel'
-  if (scope.id === 'journal' || scope.matches('.couriers'))
-    return 'LB / RB  Switch   ·   A  Select   ·   LS  Scroll   ·   B  Back'
-  if (scope.matches('main') || scope.querySelector('#stock.lit'))
-    return 'D-pad / RS  Move   ·   A  Select   ·   X  Hold to inspect   ·   B  Back'
-  if (scope.id === 'atelier')
-    return 'D-pad / RS  Move   ·   A  Select   ·   B  Back   ·   LS  Scroll'
-  if (scope.querySelector('#step')) return 'A  Select   ·   B  Cancel trace'
-  return 'D-pad  Choose   ·   A  Select   ·   LS  Scroll   ·   B  Back'
-}
-
 function tabs(scope: Scope, step: number, secondary = false) {
   if (scope instanceof ShadowRoot) {
     focus(choices(scope,step > 0 ? '#atRest,#pauseJourney' : '#openGifts')[0])
     return
   }
+  const start = scope.querySelector('#startMenu')
   let selector = '', selected = ''
-  if (scope.id === 'desk' || scope.id === 'atelier') {
+  if (scope.id === 'desk' || scope.id === 'atelier' || start) {
+    if (secondary && start) return
     selector = !secondary ? '.categoryBar button' : scope.id === 'desk' ?
       '.leafTitle' : '[data-slot],[data-good],[data-stock]'
     const list = choices(scope,selector)
@@ -57,7 +36,8 @@ function tabs(scope: Scope, step: number, secondary = false) {
     if (!next) return
     // Only non-transactional selectors participate in shoulder navigation.
     next.click()
-    if (secondary && scope.id === 'atelier') {
+    if (start) focus(next)
+    else if (secondary && scope.id === 'atelier') {
       const selected = choices(scope,'[data-pattern].lit,[data-stock].lit,#makeTools')[0]
       focus(selected ?? choices(scope,'[data-pattern],[data-good].lit')[0])
     } else ensureFocus(scope)
@@ -77,6 +57,12 @@ function tabs(scope: Scope, step: number, secondary = false) {
   if (scope.id === 'journal') focus(next)
 }
 
+function move(scope: Scope, direction: number, select: boolean) {
+  if (Math.abs(direction) === 2 && scope instanceof HTMLDialogElement && scope.querySelector('#startSettings[hidden]'))
+    scrollPanel(scope,direction*38)
+  else navigate(scope,direction,select)
+}
+
 function keyboardMenus() {
   const directions: Record<string,number> = {arrowleft:-1, arrowright:1, arrowup:-2, arrowdown:2, a:-1,d:1,w:-2,s:2}
   const mouse = () => document.body.classList.remove('usingKeys')
@@ -88,6 +74,17 @@ function keyboardMenus() {
     const scope = currentScope()
     const target = e.composedPath()[0]
     if (scope instanceof ShadowRoot || scope.id === 'working' || padHandlers.has(scope)) return
+    const key = e.key.toLowerCase()
+    const start = scope.querySelector('#startMenu')
+    if (key === 'p' && (start || !(scope instanceof HTMLDialogElement)) &&
+        !(target instanceof HTMLElement && target.matches('textarea,input,[contenteditable]'))) {
+      e.preventDefault()
+      if (e.repeat) return
+      document.body.classList.add('usingKeys')
+      if (scope instanceof HTMLDialogElement) scope.close()
+      else byId('help').click()
+      return
+    }
     if (scope.id === 'world') {
       if (['e','j'].includes(e.key.toLowerCase())) document.body.classList.add('usingKeys')
       return
@@ -97,8 +94,8 @@ function keyboardMenus() {
       byId('bench').click()
       return
     }
-    if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select,#scene'))) return
-    const key = e.key.toLowerCase()
+    if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select,#scene')) &&
+        !(start && (key === 'q' || key === 'e'))) return
     const direction = directions[key]
     const primary = key === 'q' || key === 'e'
     const secondary = key === 'z' || key === 'c'
@@ -115,7 +112,7 @@ function keyboardMenus() {
     if (!direction && !primary && !secondary) return
     document.body.classList.add('usingKeys')
     e.preventDefault()
-    if (direction) navigate(scope,direction,false)
+    if (direction) move(scope,direction,false)
     else if (!e.repeat) tabs(scope, key === 'q' || key === 'z' ? -1 : 1, secondary)
   },{capture:true}) // Route E before interacting with a station can open its desk.
   // Native Enter and Space fire a click. Restore focus after the view replaces
@@ -137,35 +134,19 @@ function keyboardMenus() {
 
 export function controller(room: ReturnType<typeof workshop>,
   view: (frame: PadFrame, heat: boolean) => void, sensitivity: () => number) {
-  const hint = document.createElement('div')
-  hint.id = 'padHint'
-  hint.popover = 'manual'
-  document.body.append(hint)
   let previous: Scope | undefined
-  let blockTriggers = false
-  let legend = ''
-  function showHint(scope: Scope, changed: boolean, inspect: boolean) {
-    const text = inspect ? 'RS  Rotate   ·   LT / RT  Zoom   ·   LS  Pan   ·   X  Release to return' : promptFor(scope)
-    if (text === legend && !changed) return
-    legend = text
-    hint.replaceChildren()
-    for (const part of text.split('   ·   ')) {
-      if (!part) continue
-      const [button, action] = part.split('  ')
-      const label = document.createElement('span'), key = document.createElement('kbd')
-      key.textContent = button
-      label.append(key,action)
-      hint.append(label)
-    }
-    // Keep the legend above the current modal, without taking focus.
-    if (hint.matches(':popover-open')) hint.hidePopover()
-    if (text) hint.showPopover()
+  let blockTriggers = false, rotating = false, centerStick = false
+  function rotate(value: boolean) {
+    rotating = value
+    document.body.classList.toggle('rotating',value)
   }
   keyboardMenus()
   pollGamepad(input => {
     const scope = input ? currentScope() : undefined
     const changed = scope !== previous
     if (changed && previous) {
+      if (rotating) rotate(false)
+      centerStick = false
       padHandlers.get(previous)?.(null)
       if (previous === byId('world')) room.pad(null)
       blockTriggers = !!(input?.lt || input?.rt) && input.press !== 'rt' && input.press !== 'lt'
@@ -173,20 +154,21 @@ export function controller(room: ReturnType<typeof workshop>,
     previous = scope
     if (!input || !scope) {
       document.body.classList.remove('usingPad')
-      hint.hidePopover()
       return
     }
     if (changed) {
       document.body.classList.remove('usingKeys')
       document.body.classList.add('usingPad')
-      if (scope instanceof HTMLDialogElement && scope.querySelector('#step')) focus(byId('step'))
+      if (scope instanceof HTMLDialogElement) {
+        if (scope.querySelector('#step')) focus(byId('step'))
+        else if (scope.querySelector('#startMenu') && active(scope)?.id === 'close')
+          focus(choices(scope,'#fullscreen,#graphics')[0])
+      }
     }
     if (blockTriggers) {
       if (!input.lt && !input.rt) blockTriggers = false
       else input = {...input, lt:0, rt:0, lift:false, press:input.press === 'rt' || input.press === 'lt' ? null : input.press}
     }
-    const inspect = input.xHeld && scope instanceof HTMLElement && (scope.matches('main') || !!scope.querySelector('#stock.lit'))
-    showHint(scope,changed,inspect)
     const {press,ly,dt} = input
     const id = scope instanceof HTMLElement ? scope.id : ''
     if (id === 'working') return
@@ -197,7 +179,7 @@ export function controller(room: ReturnType<typeof workshop>,
       if (!(scope instanceof ShadowRoot)) return
     }
     if (scope instanceof HTMLDialogElement) {
-      if (press === 'b') return scope.close()
+      if (press === 'b' || (press === 'menu' && scope.querySelector('#startMenu'))) return scope.close()
       if (press === 'x' && scope.querySelector('#eraseKey')) return byId('eraseKey').click()
       if (press === 'y' && scope.querySelector('#doneKey')) return byId('doneKey').click()
     } else if (scope instanceof ShadowRoot) {
@@ -211,18 +193,32 @@ export function controller(room: ReturnType<typeof workshop>,
         if (press === 'down' && !scope.classList.contains('testing')) return byId('library').click()
         return room.pad(input,sensitivity())
       }
+      const model = scope.matches('main') || (id === 'atelier' && !!scope.querySelector('#stock.lit') &&
+        !!scope.querySelector('[data-stock]'))
+      if (model && (press === 'rs' || (rotating && press === 'b'))) {
+        rotate(!rotating)
+        return
+      }
+      if (model && (rotating || input.xHeld)) {
+        centerStick = !!(input.rx || input.ry)
+        return view(input,false)
+      }
+      // A stick still tilted when inspection ends should not move the selection.
+      if (centerStick) {
+        centerStick = !!(input.rx || input.ry)
+        input = {...input,menuDirection:0}
+      }
       if (press === 'b') return byId(id === 'desk' ? 'shut' : id === 'atelier' ? 'leave' : 'bench').click()
       if (id === 'desk') {
         if (press === 'y') return scope.querySelector<HTMLButtonElement>('.deskNav button')!.click()
         if (press === 'x') return room.inventory()
       }
     }
-    if (inspect) return view(input,false)
     if (press === 'lb' || press === 'rb') return tabs(scope,press === 'lb' ? -1 : 1)
     if (!(scope instanceof ShadowRoot) && (press === 'lt' || press === 'rt')) return tabs(scope,press === 'lt' ? -1 : 1,true)
     if (ly && scope instanceof HTMLElement) scrollPanel(scope, ly*dt*620)
     const direction = scope instanceof ShadowRoot ? input.direction : input.menuDirection
-    if (direction || press === 'a') navigate(scope, direction, press === 'a')
+    if (direction || press === 'a') move(scope, direction, press === 'a')
     else ensureFocus(scope)
   })
 }
