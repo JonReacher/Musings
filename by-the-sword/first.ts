@@ -4,46 +4,13 @@ import * as T from 'three'
 import type {PadFrame} from './gamepad'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
+import {follow,navigation,walkLimits} from './walking'
 
-export function navigation({floor, obstacles, equipment}: WorkshopDefinition) {
-  const blocks = [...obstacles]
-  for (const station of Object.values(equipment)) {
-    if (station?.obstacle) blocks.push(station.obstacle)
-  }
-  function free(x: number, z: number) {
-    return floor.some(([a,b,c,d]) => x>a && x<b && z>c && z<d)
-      && !blocks.some(([a,b,c,d]) => x>a-.22 && x<b+.22 && z>c-.22 && z<d+.22)
-  }
-
-  // Flood fill on the workshop floor for accessible tap-to-walk navigation.
-  type Node = { x: number, z: number, prev: Node | null }
-  function route(x: number, z: number, tx: number, tz: number) {
-    if (!free(tx,tz)) return []
-    const step = .16, queue: Node[] = [{x,z,prev:null}], seen = new Set<number>()
-    for (let i=0; i<queue.length; i++) {
-      const u = queue[i]
-      if (Math.hypot(u.x-tx,u.z-tz)<.15) {
-        const result = [{x:tx,z:tz}]
-        for (let p=u; p.prev; p=p.prev) result.push(p)
-        return result.reverse()
-      }
-      for (let dx=-1; dx<=1; dx++) for (let dz=-1; dz<=1; dz++) {
-        const a=u.x+step*dx, b=u.z+step*dz
-        const id=Math.round(a/step)*100+Math.round(b/step)
-        if (!seen.has(id) && free(a,b)) {
-          seen.add(id)
-          queue.push({x:a,z:b,prev:u})
-        }
-      }
-    }
-    return []
-  }
-  return {free,route}
-}
+export {navigation}
 
 export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,close,enabled,sword,style,player,save){
  const {spawn,equipment}=room
- const {free,route}=navigation(room)
+ const {swayRadius,clear:walkable,route}=navigation(room)
  const marks=stations.map(station=>equipment[station.id])
  const lifetime=new AbortController()
  const {signal}=lifetime
@@ -70,8 +37,9 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const emulated=ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
  const software=mode==='low'||(mode==='auto'&&emulated)
  const pos=new T.Vector3(...spawn.position),point=new T.Vector3()
- let lastRender=0,yaw=spawn.yaw,pitch=spawn.pitch,previous=0,raf=0,stride=.5,sway=0,walkSpeed=0,nearest=-1
- let path=[],destination=-1,joyX=0,joyZ=0,drag=null,running=false,dirty=true
+ let lastRender=0,yaw=spawn.yaw,pitch=spawn.pitch,previous=0,raf=0,stride=.5,sway=0,nearest=-1
+ let walk:{station:number, itemId?:number, advance:ReturnType<typeof follow>} | undefined
+ let joyX=0,joyZ=0,drag=null,running=false,dirty=true
  let padX=0,padZ=0,usingPad=false
  const keys=new Set<string>(),clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
  const audio=ambience(enabled,room.sounds,signal)
@@ -101,21 +69,21 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  trial=mounted.trial
  observer.observe(canvas)
  resize()}
- function clear(){padX=padZ=0;edge=0;root.classList.remove('steering');walkSpeed=0;keys.clear();path=[];destination=-1;drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
+ function stopWalk(){walk=undefined;dirty=true}
+ function clear(){stopWalk();padX=padZ=0;edge=0;root.classList.remove('steering');keys.clear();drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
  let cursor=false, edge=0
  function capture(){
-   if (!cursor && !opened() && !trial?.active && destination<0 && !document.pointerLockElement)
+   if (!cursor && !opened() && !trial?.active && !walk && !document.pointerLockElement)
      canvas.requestPointerLock?.()?.catch?.(()=>{})
  }
- let selectedPiece
  function go(i:number,itemId?:number){
  const mark=marks[i]
  if(!running||!mark)return
- close();clear();destination=i;selectedPiece=itemId
+ close();clear()
  const [x,z]=mark.stand
- path=route(pos.x,pos.z,x,z)
- if(!path.length){destination=-1;dirty=true}}
- function enter(i){
+ const path=route(pos.x,pos.z,x,z)
+ if(path.length)walk={station:i,itemId,advance:follow(pos,path,walkable)}}
+ function enter(i:number,itemId?:number){
  clear()
  if(document.pointerLockElement===canvas)document.exitPointerLock()
  if(i===-1)return arrive(-1)
@@ -124,11 +92,11 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(stations[i].id==='knight'){
  if(!trial||!player())return
  pos.set(mark.stand[0],spawn.position[1],mark.stand[1]);yaw=0;pitch=-.18;dirty=true
- trial.enter(selectedPiece);selectedPiece=undefined;return}
+ trial.enter(itemId);return}
  arrive(stations[i].panel)}
  function turn(dx,dy){
  if(!running||!active()||opened()||trial?.active)return
- path=[];destination=-1;yaw-=dx*.0036;pitch=clamp(pitch-dy*.0036,-1.24,1.27);dirty=true}
+ stopWalk();yaw-=dx*.0036;pitch=clamp(pitch-dy*.0036,-1.24,1.27);dirty=true}
  function target(){if(nearest!==-1)enter(nearest)}
  use.onclick=target
  function hud(){
@@ -143,7 +111,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const near=nearby(i)
  const score=Math.abs(point.x)+d*.13
  if(near&&point.z<1&&Math.abs(point.x)<1.18&&score<best){nearest=i;best=score}
- b.hidden=pos.z>(mark.maxZ??Infinity)||pos.z<(mark.minZ??-Infinity)||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||destination>=0
+ b.hidden=pos.z>(mark.maxZ??Infinity)||pos.z<(mark.minZ??-Infinity)||point.z>1||point.z<0||Math.abs(point.x)>.94||point.y>.84||point.y<-.88||!!walk
  if(!b.hidden){
  const inset=(widths.get(b)??84)/2+6
  b.style.left=clamp((point.x+1)*w/2,inset,w-inset)+'px'
@@ -156,10 +124,10 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(Math.abs(parseFloat(a.style.left)-parseFloat(b.style.left))<gap&&Math.abs(parseFloat(a.style.top)-parseFloat(b.style.top))<43)
  a.style.top=(parseFloat(b.style.top)+46)+'px'
  }
- use.hidden=destination<0&&nearest<0
- if(!use.hidden)use.textContent=destination>=0?'Walking to '+stations[destination].name+'…':
+ use.hidden=!walk&&nearest<0
+ if(!use.hidden)use.textContent=walk?'Walking to '+stations[walk.station].name+'…':
    (usingPad?'A  ·  ':'E  ·  ')+stations[nearest].name
- use.disabled=destination>=0
+ use.disabled=!!walk
  }
  function pad(input:PadFrame|null,sensitivity=1){
    if(!input){
@@ -177,7 +145,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
      return
    }
    if(lx||ly||rx||ry){
-     destination=-1;path=[];dirty=true
+     stopWalk()
      const gain=dt*sensitivity*(lt? .35:1)
      if(rx||ry)turn(rx*gain*580,ry*gain*420)
    }
@@ -186,18 +154,18 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    if(press==='b'){clear();dirty=true}
    if(press==='y')enter(-1)
    if(press==='x'){pause();arrive(5)}
-   if(destination<0&&(press==='a'||press==='rt'))target()
+   if(!walk&&(press==='a'||press==='rt'))target()
  }
  function tick(ms){
  if(!running)return
  raf=requestAnimationFrame(tick)
  if(!active()){clear();audio.volume();dirty=true;previous=ms;return}
- const dt=Math.max(0,Math.min(path.length?.42:.12,(ms-previous)/1000));previous=ms
+ const dt=Math.max(0,Math.min(walk ? walkLimits.frame : .12,(ms-previous)/1000));previous=ms
  const held=k=>Number(keys.has(k))
  let x=held('d')-held('a')+joyX+padX,z=held('s')-held('w')+joyZ+padZ
  const oldX=pos.x,oldZ=pos.z
- let moving=false,finish=-1
- if(software&&!edge&&!trial?.active&&!dirty&&!path.length&&!keys.size&&!joyX&&!joyZ&&!padX&&!padZ&&ms-lastRender<(opened()?1500:160))return
+ let moving=false,finish=false,walked=0
+ if(software&&!edge&&!trial?.active&&!dirty&&!walk&&!keys.size&&!joyX&&!joyZ&&!padX&&!padZ&&ms-lastRender<(opened()?1500:160))return
  lastRender=ms
  if(trial?.active && equipment.knight){
  // Keep the dummy framed while circling and changing distance.
@@ -214,48 +182,42 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  }else if(!opened()){
  const dx=held('arrowright')-held('arrowleft'),dy=held('arrowdown')-held('arrowup')
  if(dx||dy||edge)turn((dx+edge)*dt*500,dy*dt*400)
- if(path.length){
- // Ease into the walk and slow for the last half metre.
- const {at:[a,,c],stand:[tx,tz],tilt=-.26}=marks[destination]!
- const remaining=Math.hypot(pos.x-tx,pos.z-tz)
- walkSpeed=Math.min(1.9,walkSpeed+dt*6,.55+remaining*2.6)
- let left=dt*walkSpeed
- while(path.length&&left>0){
- const next=path[0],d=Math.hypot(next.x-pos.x,next.z-pos.z)
- if(d<=left){pos.x=next.x;pos.z=next.z;left-=d;path.shift()}
- else{pos.x+=(next.x-pos.x)*left/d;pos.z+=(next.z-pos.z)*left/d;left=0}}
- // Look ahead along the route, then turn toward the work surface on approach.
- const ahead=path[Math.min(path.length-1,7)]
+ if(walk){
+ const {at:[a,,c],tilt=-.26}=marks[walk.station]!
+ const {position,travelled,ahead,remaining,arrived}=walk.advance(dt)
+ pos.x=position.x;pos.z=position.z;walked=travelled
+ // Turn toward the work surface over the final 1.8 metres of the route.
  const approach=clamp(1-remaining/1.8,0,1)
  const face=Math.atan2(pos.x-a,pos.z-c)
- const heading=ahead?Math.atan2(pos.x-ahead.x,pos.z-ahead.z):face
+ const heading=arrived?face:Math.atan2(pos.x-ahead.x,pos.z-ahead.z)
  const angle=v=>Math.atan2(Math.sin(v),Math.cos(v))
  const target=heading+angle(face-heading)*approach
  const blend=1-Math.exp(-dt*6)
  yaw+=angle(target-yaw)*blend
  pitch+=(-.12+(tilt+.12)*approach-pitch)*blend
  moving=true
- if(!path.length)finish=destination
+ finish=arrived
  }else if(x||z){
  const speed=dt*2.35/Math.max(1,Math.hypot(x,z))
  const nx=pos.x+(x*Math.cos(yaw)+z*Math.sin(yaw))*speed,nz=pos.z+(z*Math.cos(yaw)-x*Math.sin(yaw))*speed
- if(free(nx,pos.z))pos.x=nx
- if(free(pos.x,nz))pos.z=nz
+ if(walkable(pos,{x:nx,z:nz})){pos.x=nx;pos.z=nz}
+ else if(walkable(pos,{x:nx,z:pos.z}))pos.x=nx
+ else if(walkable(pos,{x:pos.x,z:nz}))pos.z=nz
  moving=true}}
- const travelled=Math.hypot(pos.x-oldX,pos.z-oldZ)
+ const travelled=walked||Math.hypot(pos.x-oldX,pos.z-oldZ)
  // One phase drives both head motion and foot contact, including manual walks.
  const before=Math.floor(stride)
  stride+=travelled/.84
  const contact=Math.floor(stride)>before
  sway+=((travelled>0?1:0)-sway)*(1-Math.exp(-dt*12))
- const side=.018*Math.sin(stride*Math.PI)*sway
+ const side=swayRadius(pos)*Math.sin(stride*Math.PI)*sway
  camera.position.copy(pos)
  camera.position.x+=side*Math.cos(yaw)
  camera.position.z-=side*Math.sin(yaw)
  camera.position.y-=.024*Math.cos(stride*2*Math.PI)*sway
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
- if(moving||dirty||finish>=0){hud();dirty=false}
- if(finish>=0){enter(finish);dirty=true}
+ if(moving||dirty){hud();dirty=false}
+ if(finish&&walk)enter(walk.station,walk.itemId)
  audio.update(contact,pos.x,pos.z,yaw);mounted.update(ms);draw(scene)}
  document.addEventListener('keydown',e=>{
  if(e.key==='Alt' && running && active() && !opened() && !trial?.active){
@@ -281,9 +243,9 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(k==='j'&&!opened()&&!e.repeat){enter(-1);return}
  if(k==='escape'){clear();close();return}
  if(opened()||['INPUT','SELECT'].includes((e.target as HTMLElement).tagName))return
- if(k==='e'&&!e.repeat&&destination<0&&nearest>=0)target()
+ if(k==='e'&&!e.repeat&&!walk&&nearest>=0)target()
  if(movement){
- e.preventDefault();keys.add(k);destination=-1;path=[];dirty=true}},{signal})
+ e.preventDefault();keys.add(k);stopWalk()}},{signal})
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal})
  window.addEventListener('blur',clear,{signal})
  canvas.oncontextmenu=e=>{if(trial?.active)e.preventDefault()}
@@ -295,7 +257,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  root.onpointermove=e=>{
  if(document.pointerLockElement===canvas)return
  if(e.pointerType==='mouse'){
-   const steering=!cursor&&!e.altKey&&destination<0&&running&&active()&&!opened()&&!trial?.active
+   const steering=!cursor&&!e.altKey&&!walk&&running&&active()&&!opened()&&!trial?.active
    root.classList.toggle('steering',steering)
    edge=steering?(e.clientX<=4?-1:e.clientX>=innerWidth-5?1:0):0
    if(steering)turn(e.movementX,e.movementY)
@@ -310,8 +272,8 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    edge=0
    if(document.pointerLockElement===canvas && (cursor||opened()||!active()||!running))document.exitPointerLock()
  },{signal})
- document.addEventListener('mousemove',e=>{if(!cursor&&document.pointerLockElement===canvas&&destination<0&&!e.altKey)turn(e.movementX,e.movementY)},{signal})
- stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);path=[];destination=-1;stick.onpointermove(e)}
+ document.addEventListener('mousemove',e=>{if(!cursor&&document.pointerLockElement===canvas&&!walk&&!e.altKey)turn(e.movementX,e.movementY)},{signal})
+ stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stopWalk();stick.onpointermove(e)}
  stick.onpointermove=e=>{
  if(!stick.hasPointerCapture(e.pointerId))return
  const b=stick.getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dz=e.clientY-b.top-b.height/2

@@ -104,3 +104,9 @@ In Stock, LT/RT still switch items. Hold X to zoom with the triggers or pan a cl
 ## 2026-12-19 · Keep B specific to the open dialog
 
 Handle B for the [commission board](../commission-board.ts) and [Design specs](../specs-ui.ts) only when their own dialog is active. This lets the smith step back to the orders list or keep a selected preset in one press. The weapon viewer retains its immediate exit and both sticks remain available for simultaneous rotation and navigation.
+
+## 2026-12-19 · Check the whole walk through the workshop
+
+Two reachable grid points can straddle a doorpost. [Walking](../walking.ts) checks the full line against the floor and padded obstacles for both manual steps and station routes. Walk directly when possible. Otherwise keep the 16 cm grid, skip visible intermediate stops and round bends only where each new segment fits. If a slow frame would cut across a corner, stop at the last safe point for that frame. Reduce sideways head motion near edges so the camera clears the same opening.
+
+The grid and the rounded turns have different point spacing. Measure [camera movement](../first.ts) and footsteps in metres along the route. Look 1.35 m ahead and turn toward the work surface over the last 1.8 m. A bench across a wall can be close in a straight line while still a long walk away. See the [yard checks](../yard.test.ts).
