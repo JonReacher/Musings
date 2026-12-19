@@ -1,3 +1,4 @@
+import {commissionDemo, storage} from './storage'
 import {comparison} from './specs-ui'
 import {hasMeasurements} from './forge-specs'
 import {offerReplay} from './commission-fights'
@@ -110,12 +111,12 @@ const key='makers-career-v2'
 let state:Career={signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 let stored=true
 try{
- const current=localStorage.getItem(key)
+ const current=storage.getItem(key)
  if(current){
  state=JSON.parse(current)
- if(!state.version&&!localStorage.getItem('makers-before-09'))localStorage.setItem('makers-before-09',current)
+ if(!state.version&&!storage.getItem('makers-before-09'))storage.setItem('makers-before-09',current)
 }
- else state.archive=JSON.parse(localStorage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
+ else state.archive=JSON.parse(storage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
 }catch{stored=false}
 let visibleSince=document.hidden?null:performance.now()
 function measure(){
@@ -132,7 +133,7 @@ function save(){
    if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
  }
  state.version=saveVersion
- try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
+ try{storage.setItem(key,JSON.stringify(state));stored=true}catch{stored=false}
 }
 const rank=()=>rankAt(state.skill)
 const job=()=>commission(state)
@@ -235,9 +236,9 @@ function complete(trial:boolean){
  <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
- offerReplay(panel, d, D, article, ()=>enabled)
  connect();if($('upgrade'))$('upgrade').onclick=edit
  $('back').onclick=work
+ offerReplay(panel, d, D, article, ()=>enabled, 'delivery')
 }
 function inscribe(draft:Signature){
 let pts=emblems[draft.m],step=0
@@ -300,6 +301,6 @@ const studio=atelier(state,save,d=>{
 const room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
 function home(){studio.close();current=null;room(!!shopState.pending.length)}
-room(!!shopState.pending?.length || (!state.count && level(shopState)<30))
+room(!!commissionDemo || !!shopState.pending?.length || (!state.count && level(shopState)<30))
 let lookSpeed=1
 controller(room,padView,()=>lookSpeed)

@@ -1,3 +1,4 @@
+import { commissionDemo } from './storage'
 import { Matrix3, Vector3, type Mesh, type ShaderMaterial } from 'three'
 import { guardX, metresPerUnit, sword } from './sword'
 import { design } from './smithy'
@@ -32,6 +33,8 @@ function encounter(piece) {
     result,
     action,
     notes,
+    maraDemo: sport && commissionDemo === 'last-crossing',
+    fighter: 'fighter' in bout ? bout.fighter : undefined,
     witness: !sport && !win,
     measured,
     label: sport ? 'Watch final' : 'Watch fight',
@@ -137,6 +140,7 @@ export function offerReplay(
   dialog: HTMLDialogElement,
   article: HTMLElement,
   sound: () => boolean,
+  source: 'delivery' | 'collection' = 'collection',
 ) {
   const match = encounter(piece)
   if (!match) return
@@ -144,9 +148,9 @@ export function offerReplay(
   launch.id = 'watchEncounter'
   launch.textContent = match.label + ' · ' + match.title.split(' · ')[0]
   panel.querySelector('#back')!.before(launch)
-  launch.onclick = () => {
+  const watch = () => {
     const { film, title, fighters, result, action, notes, witness } = match
-    article.className = 'encounter'
+    article.className = match.maraDemo ? 'encounter maraDemo' : 'encounter'
     article.innerHTML = `<small>${title}</small>
     <div class="sides"><strong>◆ ${fighters[0]} · Your sword</strong><span>${fighters[1]} ◆</span></div>
     <canvas role="img" aria-label="${fighters[0]} in green against ${fighters[1]} in red"></canvas>
@@ -164,8 +168,15 @@ export function offerReplay(
     const button = article.querySelector<HTMLButtonElement>('#showResult')!
     const quote = report.querySelector('p')!
     const promise = piece.promise || piece.verdict
-    quote.textContent = '“' + action + (witness ? '' : ' ' + promise) + '” — ' +
-      (witness ? 'A surviving scout' : piece.client)
+    if (match.maraDemo && match.fighter) {
+      quote.textContent = '“' + match.fighter + '” — ' + fighters[0]
+      const reply = document.createElement('p')
+      reply.textContent = '“' + piece.verdict + '” — ' + piece.client
+      quote.after(reply)
+    } else {
+      quote.textContent = '“' + action + (witness ? '' : ' ' + promise) + '” — ' +
+        (witness ? 'A surviving scout' : piece.client)
+    }
     details.textContent = notes.join('  ·  ')
     const award = [piece.standing > 0 && '+' + piece.standing + ' standing in ' + piece.regionId,
       piece.referral && 'Referral', witness && piece.client + ' · “' + promise + '”']
@@ -179,6 +190,7 @@ export function offerReplay(
     function finish() {
       report.hidden = false
       run.textContent = 'Replay'
+      if (match.maraDemo) report.scrollIntoView({ block: 'nearest' })
     }
     showSound()
     const player = createPlayer(article.querySelector('canvas')!, {
@@ -233,6 +245,7 @@ export function offerReplay(
       if (player.playing) player.seek(player.time)
       else {
         report.hidden = true
+        if (match.maraDemo) dialog.scrollTop = 0
         player.play()
       }
     }
@@ -246,4 +259,6 @@ export function offerReplay(
       showSound()
     }
   }
+  launch.onclick = watch
+  if (match.maraDemo && source === 'delivery') watch()
 }

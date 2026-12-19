@@ -18,7 +18,9 @@ Run all eleven simulation suites with `npm run test:sim`. Use `node regional-map
 
 ### Commission fights in the development build
 
-Accept Captain Mara’s **Last Crossing** after Osric’s knife, or Quartermaster Iven’s **First Light**. In the Forge, ◆ marks a requested part. Open **Design specs** to choose a preset or adjust length, mass, balance and inertia. The three stages determine the finished sword. Compare it with the saved plan at inspection. For an introduction, match the parts and handling and meet the usual on-time stage targets. A defeat still allows a referral. See the [playtest and calibration](docs/FORGE_TUNING.md).
+For Captain Mara’s demo, open `/last-crossing.html` on the development server. Accept **Last Crossing**, forge the sword and press **Deliver**. The final starts immediately. Mara’s brother fights with your sword and tells you how it handled, then Mara gives her verdict. **Report** skips to the feedback. Close the scene to see your receipt. Both this demo and Iven’s `/first-light.html` save separately in the current tab. Run `node mara-demo.browser.test.cjs` to check both delivery buttons and automatic feedback.
+
+In a regular career, accept Captain Mara’s **Last Crossing** after Osric’s knife, or Quartermaster Iven’s **First Light**. In the Forge, ◆ marks a requested part. Open **Design specs** to choose a preset or adjust length, mass, balance and inertia. The three stages determine the finished sword. Compare it with the saved plan at inspection. For an introduction, match the parts and handling and meet the usual on-time stage targets. A defeat still allows a referral. See the [playtest and calibration](docs/FORGE_TUNING.md).
 
 Deliver Captain Mara’s Last Crossing or Quartermaster Iven’s First Light. Use **Watch final** or **Watch fight** on the receipt, or open the sword in Collection. The original delivery awards standing and a qualifying recommendation once. Watch again or skip directly to the customer’s report without changing the reward.
 

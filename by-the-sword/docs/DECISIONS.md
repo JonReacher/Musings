@@ -70,3 +70,9 @@ The existing stages tell the smith where the steel went. The anvil redistributes
 For a new measured fight order, keep the fee, trust and standing rules. Require the requested parts and the ability to carry out the requested move for a strong delivery to earn an introduction. Show a mismatch before the player spends the sword. A precise guard breaker still earns its price when Mara needed a fast return. A quick sword can earn her recommendation even when Beran wins.
 
 Use a single capped adjustment to the fighters’ skill difference for the requested move. Extra points for choosing a preset or repeating stage penalties would obscure the difference between fit and execution. Preserve the tempo, models, venues and sound. The replay reads the recorded promise and award. A surviving scout reports a patrol death. See the [example fights](../forge-specs.test.ts) and [browser checks](../specs.browser.test.cjs).
+
+## 2026-12-19 · Show the fighter’s response on delivery in Mara’s demo
+
+A player testing `/last-crossing.html` wants to see the sword in use immediately. Open the [final](../commission-fights.ts) once the delivery is saved, through either delivery button. Give the fighter a line based on the [bout](../sword-bout.ts) and quote Mara’s archived verdict separately. She hired the smith and makes any recommendation. Her brother fought Beran. Keep Collection and regular career playback optional so revisiting a sword leaves the player in control.
+
+Generate both [practice pages](../commission-demos.cjs) with the same game bundle. Use separate [session storage](../storage.ts) keys so refreshing preserves work in progress and a practice run cannot overwrite the regular career or named saves.

@@ -103,3 +103,30 @@ body > dialog:has(article.encounter) {
   font-size: 17px;
   margin-top: 6px;
 }
+
+/* Keep the last frame and both speakers in view when the final ends. */
+.maraDemo .boutResult {
+  scroll-margin-block: 16px;
+}
+.maraDemo .boutResult p {
+  text-wrap: pretty;
+}
+.maraDemo .boutResult p:first-of-type {
+  color: #d4f2cb;
+  margin-bottom: 12px;
+}
+@media (min-width: 800px) {
+  .maraDemo:has(.boutResult:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    column-gap: 24px;
+  }
+  .maraDemo > small {
+    grid-column: 1 / -1;
+  }
+  .maraDemo .boutResult {
+    grid-column: 2;
+    grid-row: 2 / 5;
+    margin-top: 9px;
+  }
+}

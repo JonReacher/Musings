@@ -32,6 +32,10 @@ export function swordBout(sport: boolean, finished: Finished, skillMargin = spor
         feint: 'My patrolman slipped a low cut under the shield.',
       })[style]
       : 'I saw the rebel break our patrolman’s guard. He fell in the wood.'
+  const fighter = !sport ? undefined
+    : win ? 'Your blade came straight back after the block. I caught Beran before he could raise his shield.'
+      : nimble ? 'Your blade came back quickly. I fell for Beran’s feint and left my leg open.'
+        : 'I was still bringing the blade round when Beran scored. I need a quicker return after a block.'
   const observations = [
     (nimble ? 'Quick return' : 'Slow return') + ' · ' + (recovery / 1000).toFixed(2) + ' s',
     (long ? 'Kept distance' : 'Fought close') + ' · ' + p[0] + ' cm',
@@ -39,5 +43,5 @@ export function swordBout(sport: boolean, finished: Finished, skillMargin = spor
     quick ? 'Easy to change direction' : 'Slow to change direction',
     finished.temper >= 90 ? 'Edge held' : finished.temper >= 75 ? 'Edge dulled' : 'Edge nicked',
   ]
-  return { film, action, observations }
+  return { film, action, fighter, observations }
 }

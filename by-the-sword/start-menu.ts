@@ -1,3 +1,4 @@
+import {storage} from './storage'
 import {graphicsKey, quality} from './optics'
 
 const bindings = [
@@ -129,7 +130,7 @@ export function setupStart(dialog: HTMLDialogElement, speed: number, changeSpeed
   const select = get('graphics') as HTMLSelectElement
   select.value = quality()
   select.onchange = () => {
-    try {localStorage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent='Applies on reload.'}
+    try {storage.setItem(graphicsKey,select.value); get('graphicsStatus').textContent='Applies on reload.'}
     catch {get('graphicsStatus').textContent='Storage unavailable.'}
   }
 }

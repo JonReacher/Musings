@@ -165,6 +165,7 @@ See [controller dispatch](../controller.ts), [focus and values](../pad-focus.ts)
 | Guild trial · inspect candidates | I, II, III buttons | First selected for comparison. Each choice updates model without committing. | Read | A · read |
 | Guild trial · submit or leave | Identify & deliver or Return to workshop buttons | Wrong choice gives feedback and allows retry. Correct choice delivers once. Return leaves without delivery. | Read | A, B leaves · read |
 | Delivery receipt · return or update mark | Return to workshop or promotion button | Promotion only on rank gain. Opens mark editor. | fp (return), promotion read | A · run (return) |
+| Last Crossing demo · delivery | Deliver or a correct choice with Identify & deliver | Start the tournament final automatically. Read both replies after the fight, or select Report. Close to return to the receipt. | [Mara demo](../mara-demo.browser.test.cjs) | A · read |
 | Delivery receipt or Collection · watch | Watch final or Watch fight on eligible archived swords | Open the replay dialog for Last Crossing or First Light. On close, restore the opener. Delivery pays once. | [encounters](../encounters.browser.test.cjs), [specs](../specs.browser.test.cjs) | A · read |
 | Encounter · review | Pause, Resume or Replay, timeline, Sound on or Muted, Report and close | Move the timeline to pause on a frame. Report seeks to the end. Escape or close stops animation and audio. Hiding the page pauses play. | encounters (pointer and Escape), visibility read | A selects, adjust the slider with left/right, B closes · read |
 

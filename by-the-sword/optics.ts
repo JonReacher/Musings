@@ -1,9 +1,10 @@
+import {storage} from './storage'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 
 export const graphicsKey = 'makers-workshop-graphics'
 export function quality() {
-  try { return localStorage.getItem(graphicsKey) || 'auto' }
+  try { return storage.getItem(graphicsKey) || 'auto' }
   catch { return 'auto' }
 }
 
