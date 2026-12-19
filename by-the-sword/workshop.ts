@@ -5,7 +5,7 @@ import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
 import {goal,offers,nextVisitor,refreshment,snacks} from './shift'
-import {resource} from './atelier'
+import {supplyIcon} from './atelier'
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
 import {ledger,queue} from './ledger'
@@ -59,7 +59,7 @@ function commit(msg,step=''){
  save();tone(330+level(s)*2)
  if(!follow(step,msg)){notice=msg;render();desk.scrollTop=0}}
 function bag(){
- return '<div class="bag">'+mat.map((m,i)=>`<div>${resource(i)}<div><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></div></div>`).join('')+'</div>'}
+ return '<div class="bag">'+mat.map((m,i)=>`<div>${supplyIcon(i)}<div><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></div></div>`).join('')+'</div>'}
 function next(): [number,string,string?] {
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
  if(state.active&&s.items.some(a=>evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
@@ -114,7 +114,7 @@ function patrons(){
    for(const a of s.items)if(a.commission?.orderId===j.orderId)delete a.commission
    delete state.active;commit('Brief released. Your stock is unchanged.')
  },true,'releaseBrief','link'):''):action('Accept · '+j.client,()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)},!s.pending.length,'brief'+j.index)
- return '<small>'+j.client+' · '+j.title+'</small><p>“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
+ return '<small class="briefTitle">'+j.client+' · '+j.title+'</small><p class="request">“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
  }).join('<hr>')
 }
 function landing(){
@@ -229,7 +229,7 @@ function render(){
  init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
  shop.dataset.station=String(tab)
  $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span>Stamina <span class="bar"><div style="width:'+s.stamina+'%"></div></span>'+s.stamina+'</span><span>'+state.silver+' silver</span>'+link('Inventory ('+s.items.length+')',()=>open(5),'bag')
- const header='<div id="funds"><strong>'+emblem('forge')+'Smith’s Journal</strong><span class="deskSkill">Smithing '+level(s)+' · '+s.xp+' XP</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span><b id="balance">'+state.silver+' silver</b><span>'+s.stamina+' stamina</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
+ const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span class="energy">'+s.stamina+' stamina</span><strong>Guild Ledger</strong><span class="deskSkill">Smithing '+level(s)+' · '+s.xp+' XP</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
  const categories = new Map([[-1,'Overview'],[5,'Inventory'],[6,'Perks'],[8,offers(s).length?'Orders · '+offers(s).length:'Orders'],[7,'Staff']])
  if(station>=0)categories.set(station,panelNames[station])
  const nav='<div class="deskNav"><div class="categoryBar" role="group" aria-label="Journal categories">'+
@@ -241,11 +241,12 @@ function render(){
    advice+(tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
    [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],['Supplies',bag()]):top+page
- const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+resource(i)+s.stock[i]+'</span>').join('')+'</div>'
+ const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
  shop.insertAdjacentHTML('beforeend','<div id="purse"><div class="milestone">'+(level(s)<30?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'+strip+'</div>')
- desk.innerHTML=header+nav+'<div class="scrollDesk">'+
- (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'+strip
+ const corners='<div class="bindings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
+ desk.innerHTML=corners+header+strip+nav+'<div class="scrollDesk">'+
+ (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'
  desk.querySelectorAll('.categoryBar button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
  document.querySelectorAll<HTMLButtonElement>('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }

@@ -23,6 +23,10 @@ export function resource(i){
  '<path d="M2 20L36 4l19 4v12L20 34 2 31Z"/><path fill="#0006" d="M20 21L55 8v12L20 34Z"/><path stroke="#ffe2b265" d="M10 21L43 6M16 22L51 8"/>':
  i<3?'<path d="M4 26L9 13 24 5 34 9 43 7 57 23 49 31 24 33Z"/><path fill="#fff4" d="M9 13L24 5 34 9 21 21Z"/><path fill="#0007" d="M21 21L34 9 38 24 57 23 49 31 24 33Z"/>':
  '<path d="M4 18L37 5 54 9 58 20 23 33 2 29Z"/><path fill="#0006" d="M4 18L23 22 54 9 58 20 23 33 2 29Z"/><path fill="#fff4" d="M4 18L23 22 23 33 2 29Z"/><path fill="none" stroke="#fff9" d="M4 18L23 22 54 9"/>')+'</g></svg>'}
+export function supplyIcon(i:number){
+ const cell=i+3
+ return '<span aria-hidden="true" class="supplyIcon" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></span>'
+}
 export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,follow){
  let running=false
  const root=$('atelier'),stage=document.querySelector('section'),main=document.querySelector('main')
@@ -65,7 +69,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  stage.style.visibility='hidden';$('drawing')?.remove()
  $('display').insertAdjacentHTML('beforeend',view.drawing)
  $('captionA').innerHTML='<small>Tools · Batch production</small><h2>'+(good?'Horseshoes':'Nails')+'</h2>'
- $('stores').innerHTML=materials.map((n,i)=>'<div title="'+n+'" class="'+(i!==2?'':s.stock[i]<view.ore?'short':'used')+'">'+resource(i)+'<b>'+s.stock[i]+(i===2?' <em>−'+view.ore+'</em>':'')+'</b><span>'+n+'</span></div>').join('')
+ $('stores').innerHTML=materials.map((n,i)=>'<div title="'+n+'" class="'+(i!==2?'':s.stock[i]<view.ore?'short':'used')+'">'+supplyIcon(i)+'<b>'+s.stock[i]+(i===2?' <em>−'+view.ore+'</em>':'')+'</b><span>'+n+'</span></div>').join('')
  $('catalog').innerHTML=view.list
  $('purchase').innerHTML=view.purchase
  return
@@ -73,7 +77,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  $('captionA').innerHTML='<small>'+(stock?(item?'In stock · Tier '+roman[item.tier-1]:'Stockroom'):'Design · '+p.filter(Boolean).length+' / '+p.length+' parts')+'</small><h2>'+(stock?item?.name||'Empty rack':types[t]+(p[0]?' · '+partName(t,0,p[0]):''))+'</h2>'
  $('stores').innerHTML=materials.map((n,i)=>{
  const cost=stock?0:i===1?1:i===d.mat?2:0
- return '<div title="'+n+'" class="'+(cost?(s.stock[i]<cost?'short':'used'):'')+'">'+resource(i)+'<b>'+s.stock[i]+(cost?' <em>−'+cost+'</em>':'')+'</b><span>'+n+'</span></div>'}).join('')
+ return '<div title="'+n+'" class="'+(cost?(s.stock[i]<cost?'short':'used'):'')+'">'+supplyIcon(i)+'<b>'+s.stock[i]+(cost?' <em>−'+cost+'</em>':'')+'</b><span>'+n+'</span></div>'}).join('')
  const parts=piece?.parts||simple(piece?.type||0)
  const stats=stock?item?.stats:d.stats
  const list=$('catalog'),old=list.scrollTop
@@ -102,6 +106,7 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,job,fol
  // Reuse the gallery thumbnail on the empty drawing board. Only a chosen
  // part goes into the actual plan, so browsing never alters a design.
  function study(event:Event){
+   if(event.type==='pointerover'&&document.body.classList.contains('usingPad'))return
    const button=(event.target as HTMLElement).closest<HTMLButtonElement>('[data-pattern]')
    const board=root.querySelector<HTMLElement>('.study')
    if(!button||!board)return

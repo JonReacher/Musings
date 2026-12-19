@@ -36,3 +36,7 @@ Browsers own their native prompts, so controller users get [in-page text entry a
 Use one layout for pointer, keyboard and controller. [Journal pages](../journal.ts) and [Forge categories](../atelier.ts) expose the same buttons on every device. Bumpers and Q/E select a category. Triggers and Z/C move between the related pages, parts, products or stock. Only include actions that can be safely browsed without accepting work, starting a journey or spending supplies. Keep the station available until the player leaves its desk.
 
 Use the D-pad or right stick for [spatial movement](../pad-focus.ts) and the left stick to read long pages. A visible row can change length on a phone or lose a disabled action. Use control positions and remember the column through a wide button. Hold X for model inspection so rotating and zooming cannot change a stock selection. The atlas surface, workshop and timed challenges still own their analog controls. Verify the device changes and both viewport sizes in the [menu check](../menus.browser.test.cjs).
+
+## 2026-12-19 · Stop the secondary row at each end
+
+The two pages are spatial destinations. LT and Z go left, RT and C go right. At an edge leave the section, focus and scroll position alone. Keep bumper cycling and continuous zoom in their own contexts. Hide the pointer and aim dot when controller input takes over. Use [painted assets](../textures/guild/) behind native controls so labels, keyboard access and grid geometry remain independent of the artwork.

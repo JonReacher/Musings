@@ -157,7 +157,7 @@
   box-shadow:none;
 }
 #shop[data-station="-1"] #advice .link {color:#713114;text-decoration:underline;padding:8px 0}
-#desk .action:enabled:hover {border-color:#ddb771;background-color:#795126}
+#desk .action:enabled:hover:where(body:not(.usingPad) *) {border-color:#ddb771;background-color:#795126}
 #desk .scrollDesk>.action,#desk .scrollDesk>.primary {min-height:42px}
 #desk .row:has(#qty1) .link {min-width:30px;min-height:34px}
 #desk .leafBody .stockLine img {max-width:90px}

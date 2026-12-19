@@ -7,7 +7,7 @@ header{height:82px;border-bottom:1px solid var(--line);padding:0 3.5%;justify-co
 .brand{font-size:clamp(16px,1.65vw,26px);gap:14px}
 svg,small,.active,#controls,.label span{color:var(--gold)}
 button{background:none;color:#c9c1b1;border:0;cursor:pointer;font-size:14px;letter-spacing:.6px;padding:0}
-button:hover{color:#fff5da;filter:brightness(1.25)}
+button:hover:where(body:not(.usingPad) *){color:#fff5da;filter:brightness(1.25)}
 nav{position:absolute;left:50%;transform:translateX(-50%);height:100%;gap:34px}
 nav button{height:100%;position:relative}
 .active{box-shadow:0 1px var(--gold);background:linear-gradient(transparent 60%,#bd8f3517)}
@@ -118,7 +118,7 @@ aside .label{margin:14px 0 9px}
 .bar div{height:100%;background:#b4b980}
 @media(max-width:900px){#shop{display:block;padding:14px}#hall,#desk{max-width:680px;margin:auto}#desk{max-height:none}#room button{font-size:12px;padding:5px 8px}#walkHelp,#meters{font-size:15px;margin:10px 0 16px}#room button:before{display:none}}
 @media(max-width:500px){#room button{font-size:11px;padding:6px}#meters .bar{width:42px}#meters{gap:5px}#walkHelp{font-size:14px}#desk{padding:19px}}
-.primary:hover{color:#251708;filter:brightness(1.08)}
+.primary:hover:where(body:not(.usingPad) *){color:#251708;filter:brightness(1.08)}
 #desk .primary:disabled{background:#786344;color:#201811;opacity:1}
 @media(prefers-reduced-motion:reduce){.moving div,.glow{animation:none}}
 #world,#log{display:none}

@@ -1378,3 +1378,7 @@ dialog nav button[aria-pressed='true'] {
     translate: 0 -48px;
   }
 }
+:host-context(.usingPad) *, :host-context(.usingPad) *::before,
+:host-context(.usingPad) *::after, :host-context(.usingPad) dialog::backdrop {
+  cursor:none !important;
+}

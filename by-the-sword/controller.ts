@@ -52,7 +52,9 @@ function tabs(scope: Scope, step: number, secondary = false) {
       '.leafTitle' : '[data-slot],[data-good],[data-stock]'
     const list = choices(scope,selector)
     if (list.length < 2) return
-    const next = cycle(list,list.find(el => el.matches('.lit,[aria-pressed=true]')),step)!
+    const index = list.findIndex(el => el.matches('.lit,[aria-pressed=true]'))
+    const next = secondary ? list[index + step] : cycle(list,list[index],step)
+    if (!next) return
     // Only non-transactional selectors participate in shoulder navigation.
     next.click()
     if (secondary && scope.id === 'atelier') {

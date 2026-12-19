@@ -42,7 +42,7 @@ See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inpu
 
 ### Xbox controls in the development build
 
-Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. LB/RB switch categories in the journal and Forge. LT/RT switch pages, parts, products or stock. Move through the grid with the D-pad or right stick. A selects, B backs out and the left stick scrolls. Menu opens Help with look speed, graphics and sound. In the yard use the sticks to walk and look, A to interact, LB/RB to choose a station, X for Inventory, Y for the journal and View for the map. The bottom bar changes at each bench. For a name, A types, X erases, Y accepts and B cancels.
+Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. LB/RB switch categories in the journal and Forge. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the D-pad or right stick. A selects, B backs out and the left stick scrolls. Menu opens Help with look speed, graphics and sound. In the yard use the sticks to walk and look, A to interact, LB/RB to choose a station, X for Inventory, Y for the journal and View for the map. The bottom bar changes at each bench. For a name, A types, X erases, Y accepts and B cancels.
 
 The same menus support Q/E for categories, Z/C for the second row, arrows or WASD to move, Enter to choose and Escape to return. Click or tap a heading to jump to its page. Mouse or touch input clears the key hints. To inspect a model with the controller, hold X and use the right stick to rotate, triggers to zoom and left stick to pan.
 

@@ -284,6 +284,7 @@ import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
 import {riverGate} from './riverGate'
 import './menus.css'
+import './guild.css'
 const shopState:import("./smithy").Shop=state.shop??=fresh()
 let current=null
 function view(){

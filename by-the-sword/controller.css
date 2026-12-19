@@ -79,3 +79,9 @@
   .padSheet {padding:14px}
   .padSheet button {font-size:14px}
 }
+
+html:has(body.usingPad),body.usingPad,body.usingPad *,
+body.usingPad *::before,body.usingPad *::after,body.usingPad dialog::backdrop {
+  cursor:none !important;
+}
+body.usingPad #world #aim {display:none}
