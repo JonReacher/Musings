@@ -1,5 +1,6 @@
 import { padHandlers } from './gamepad'
 import { ranks } from './craft'
+import { forgiveness, type Challenge, type Scorer } from './workpiece'
 import './heat.css'
 
 export const durationMs = 4400
@@ -14,29 +15,36 @@ function timeAt(position:number) {
   return durationMs * Math.log1p(position / 100 * extent) / k
 }
 
-// The saved ceiling is shared by the dialog and the workpiece scorer.
-function bands(ceiling:number) {
+type HeatSettings = Pick<Challenge, 'ceiling' | 'timing'>
+
+function bands({ceiling, timing}: HeatSettings) {
+  if (timing) {
+    // The arrow accelerates. Centre the interval in time at the 60% mark.
+    const center = timeAt(60), half = 167 * timing.fraction / 2
+    // Keep the opening bronze band even when the smith earns a higher ceiling.
+    return { low:progress(center-half), high:progress(center+half), safeLow:27, safeHigh:93 }
+  }
   const step = Math.max(0, ceiling - 1)
-  const half = 8 - 2 * step
-  return { low:60-half, high:60+half, tolerance:25-2*step }
+  const half = 8 - 2 * step, tolerance = 25 - 2 * step
+  return { low:60-half, high:60+half, safeLow:60-half-tolerance, safeHigh:60+half+tolerance }
 }
 
-export function score(position:number, ceiling:number) {
-  const {low, high, tolerance} = bands(ceiling)
-  const miss = Math.max(low - position, position - high)
+export function score(position:number, settings:HeatSettings) {
+  const {low, high, safeLow, safeHigh} = bands(settings)
+  const miss = Math.max(low - position, position - high) / forgiveness(settings.timing)
   const reason = position >= 100 ? 'timeout' : position < low ? 'early' : position > high ? 'late' : 'ideal'
-  const band = miss <= 0 ? 0 : miss <= 7 ? 1 : miss <= 15 ? 2 : miss <= tolerance ? 3 : 4
+  const band = miss <= 0 ? 0 : miss <= 7 ? 1 : miss <= 15 ? 2 : position >= safeLow && position <= safeHigh ? 3 : 4
   return {
     reason,
     label: ['Excellent','Good','Fair','Poor','Critical failure'][band],
-    grade: Math.max(0, ceiling - [0,0,1,2,3][band]),
+    grade: Math.max(0, settings.ceiling - [0,0,1,2,3][band]),
     factor: [1,.92,.85,.6,0][band],
     pitch: [784,587,440,262,110][band],
   }
 }
 
-export function treatment(stage:HTMLElement, title:string, ceiling:number, tone, commit, leave, setAside) {
-  const {low, high, tolerance} = bands(ceiling)
+export function treatment(stage:HTMLElement, title:string, settings:HeatSettings, tone, commit, leave, setAside) {
+  const {low, high, safeLow, safeHigh} = bands(settings)
   const dialog = document.createElement('dialog')
   dialog.id = 'heat'
   dialog.onkeydown = e => {
@@ -49,9 +57,9 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     <div class="metalView"></div>
     <div class="scale"><span>Low</span><b>Ideal</b><span>High</span></div>
     <div class="track"><em></em><i></i><strong>▲</strong></div>
-    <p role="status">Drag to inspect · Max ${ranks[ceiling]}<br>Aim for gold. Outside the bronze band, the piece is lost.</p>
-    <button class="primary" autofocus>Heat Treat</button>
-    <button class="setAside">Set aside</button>`
+    <p role="status"><span class="forgeKeys">Drag</span><span class="forgePad" data-pad="RS">Turn</span> to inspect · Max ${ranks[settings.ceiling]}<br>Aim for gold. Outside the bronze band, the piece is lost.</p>
+    <button class="primary" data-pad="A" autofocus>Heat Treat</button>
+    <button class="setAside" data-pad="B">Set aside</button>`
   const view = dialog.querySelector<HTMLElement>('.metalView')
   const marker = dialog.querySelector('strong')
   const button = dialog.querySelector('button')
@@ -62,7 +70,8 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   stage.style.visibility = 'visible'
   dialog.style.setProperty('--ideal',low+'%')
   dialog.style.setProperty('--span',high-low+'%')
-  dialog.style.setProperty('--margin',tolerance+'%')
+  dialog.style.setProperty('--safe',safeLow+'%')
+  dialog.style.setProperty('--safe-span',safeHigh-safeLow+'%')
   document.body.append(dialog)
   dialog.showModal()
   let start:number, pausedAt:number | undefined, frame:number
@@ -85,7 +94,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   function draw(position:number) {
     marker.style.left = position+'%'
     view.style.setProperty('--heat',String(position/100))
-    dialog.classList.toggle('approaching', !resolved && position >= low-tolerance && position < low)
+    dialog.classList.toggle('approaching', !resolved && position >= safeLow && position < low)
   }
   function finish(position:number) {
     if(resolved) return
@@ -93,7 +102,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     cancelAnimationFrame(frame)
     document.removeEventListener('visibilitychange', visibility)
     draw(position)
-    const result = score(position, ceiling)
+    const result = score(position, settings)
     const early = result.reason === 'early'
     const distance = Math.abs(timeAt(position) - timeAt(early ? low : high))
     const feedback = result.reason === 'timeout' ? 'Time ran out' :
@@ -105,6 +114,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     tone(result.pitch)
     setTimeout(()=>tone(result.pitch * (result.factor ? 1.5 : .75)),130)
     button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
+    button.dataset.pad = 'A'
     button.onclick = event => {
       if(event.detail > 1) return
       close()
@@ -134,6 +144,7 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
     heading.textContent = title+' · Heating'
     note.innerHTML = 'The arrow speeds up. Watch for the glow.<br>Quench inside the gold band.'
     button.textContent = 'Quench'
+    button.dataset.pad = 'RT'
     tone(196)
     // DOM timestamps share the performance clock, even when rendering delays dispatch.
     button.onclick = input => {
@@ -145,8 +156,8 @@ export function treatment(stage:HTMLElement, title:string, ceiling:number, tone,
   }
 }
 
-export const quench:import('./workpiece').Scorer<number> = (_,settings,position) => {
-  const result=score(position,settings.ceiling)
+export const quench:Scorer<number> = (_,settings,position) => {
+  const result=score(position,settings)
   return {
     score:Math.round(result.factor*100),
     reasons:[result.reason],

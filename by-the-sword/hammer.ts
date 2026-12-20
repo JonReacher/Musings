@@ -1,21 +1,23 @@
 import { need } from './craft'
-import type { Challenge, Scorer } from './workpiece'
+import { forgiveness, type Challenge, type Scorer } from './workpiece'
 
 export const zones = ['Base', 'Middle', 'Tip']
 export type Strike = { zone: number; elapsed: number }
 export type Trace = { strikes: Strike[]; replace?: number }
 export const recoveryMs = 200
 
-export function pattern({ difficulty }: Readonly<Challenge>, type: number) {
+export function pattern({ difficulty, timing }: Readonly<Challenge>, type: number) {
   // Measure added complexity
   // relative to each family's first design.
   const extra = difficulty - need(type, 1)
   const tier = extra >= 45 ? 2 : extra >= 15 ? 1 : 0
   const targets = [[2, 2, 2], [2, 3, 1], [3, 2, 3]][tier]
+  const mastered = [.15, .11, .08][tier]
   return {
     targets, count: targets.reduce((a, b) => a + b),
     sweep: [1200, 1050, 900][tier],
-    tolerance: [.15, .11, .08][tier],
+    tolerance: mastered * (timing?.fraction ?? 1),
+    near: 2 * mastered * forgiveness(timing),
   }
 }
 
@@ -38,7 +40,7 @@ export function inspect(plan: ReturnType<typeof pattern>, trace: Trace) {
       throw Error('Invalid strike')
     counts[zone]++
     const error = Math.abs(cue(elapsed, plan.sweep) - .5)
-    return error <= plan.tolerance + 1e-9 ? 1 : error <= 2 * plan.tolerance ? .5 : 0
+    return error <= plan.tolerance + 1e-9 ? 1 : error <= plan.near ? .5 : 0
   })
   return { counts, timing }
 }

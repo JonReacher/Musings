@@ -20,6 +20,10 @@ const { installPad } = require('./pad-fixture.cjs')
   const sample = (key,value) => p.evaluate(([k,v]) => window.sample(k,v), [key,value])
   const read = () => p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
   const slots = () => p.evaluate(() => JSON.parse(localStorage.getItem('makers-slots-09')))
+  const icon = async (selector, key) => {
+    const glyph = await p.locator(selector).evaluate(b => getComputedStyle(b,'::before').content)
+    assert.equal(glyph, JSON.stringify(key))
+  }
   const wait = selector => p.locator(selector).first().waitFor()
   const seek = selector => p.evaluate(s => window.seek(s), selector)
   const choose = async selector => {
@@ -89,9 +93,11 @@ const { installPad } = require('./pad-fixture.cjs')
       window.beat = () => { now += 600 }
     })
     await choose('#resume')
+    await icon('#anvil .primary','RT')
+    await icon('#anvil .setAside','B')
     // Six hits with a deliberate surplus. Control the sweep clock, not the scorer.
     await p.evaluate(async () => {
-      for (const key of ['rt','rt','rt','right','rt','rt','right','rt','x','rt']) {
+      for (const key of ['rt','rt','left','rt','rt','rt','rt','x','rt']) {
         if (key === 'rt') window.beat()
         await window.tap(key)
       }
@@ -101,6 +107,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await sample('a',1)
     await sample()
     await sample()
+    await icon('#heat .primary','A')
     assert.equal(await p.innerText('#heat .primary'),'Heat Treat')
     await sample('a',0)
     const quench = (await read()).shop
@@ -108,6 +115,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await choose('#resume')
     assert.deepEqual((await read()).shop,quench)
     await tap('a')
+    await icon('#heat .primary','RT')
     await p.waitForFunction(() => parseFloat(document.querySelector('#heat strong').style.left) >= 53)
     await sample('rt',1)
     await wait('#heat .cooled')
@@ -116,6 +124,8 @@ const { installPad } = require('./pad-fixture.cjs')
     await sample()
     assert(await p.locator('#grind:not(.holding)').isVisible())
     await sample('rt',0)
+    await icon('#grind .keys .primary','RT')
+    await icon('#grind .keys button:first-child','LS')
     const wheel = (await read()).shop
     await tap('b')
     await choose('#confirmAction')
@@ -146,8 +156,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await p.evaluate(async () => {
       let now = performance.now()
       performance.now = () => now
-      const settings = JSON.parse(localStorage.getItem('makers-career-v2')).shop.pending[0].challenges.grind
-      const half = 1800 - 100*Math.max(0,settings.ceiling-1)
+      const half = 1600
       for (let i=0;i<3;i++) {
         for (let k=0;k<(i===2?4:3);k++) await window.tap(i===1?'left':'right')
         await window.sample('rt')

@@ -34,7 +34,7 @@ async function grind(page, demo = '') {
   await page.locator('#grind').evaluate((dialog, demo) => {
     const save = demo ? sessionStorage.getItem(demo + '/makers-career-v2') : localStorage.getItem('makers-career-v2')
     const settings = JSON.parse(save).shop.pending[0].challenges.grind
-    const half = 1800 - 100 * Math.max(0, settings.ceiling - 1)
+    const half = settings.timing ? 1600 : 1800 - 100 * Math.max(0, settings.ceiling - 1)
     for (let i = 0; i < 3; i++) {
       const now = performance.now()
       function key(type, key, ms) {

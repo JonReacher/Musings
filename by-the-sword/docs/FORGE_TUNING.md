@@ -11,14 +11,14 @@ Mara’s brother needs to strike back after a block. Try **Counterattack** first
 
 ## Repeatable controls
 
-Run `npm run test:sim` from the game folder. [The calibration suite](../forge-specs.test.ts) uses the real stage scorers. [The timing baseline](SKILL_AND_TIMING_BASELINE.md) still applies. Tier I uses two strikes per zone at 600 ms, a quench at 60%, and three centered lifts with one angle correction each. Use Smithing 12 unless indicated. For the poor run, strike Base three times, Middle twice and Tip once at 300 ms, quench at 32% and lift each pass at 10% without correcting.
+Run `npm run test:sim` from the game folder. [The calibration suite](../forge-specs.test.ts) uses the real stage scorers. New work uses the [Session 09 windows](SKILL_AND_TIMING_BASELINE.md#session-09-proficiency). The stricter novice penalties change the poor Counterattack control. The other five controls retain their measurements. Tier I uses two strikes per zone at 600 ms, a quench at 60%, and three centered lifts with one angle correction each. Use Smithing 12 unless indicated. For the poor run, strike Base twice, switch back to Base for a third hit, then strike Middle twice and Tip once at 300 ms intervals, quench at 32% and lift each pass at 10% without correcting.
 
 The four columns below are finished measurements. Length and balance are in centimetres, mass in kilograms and inertia in kg·m². Return time is a game estimate in milliseconds.
 
 | Order and plan | Length | Mass | Balance | Inertia | Return | Result | Referral |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
 | Mara, Counterattack | 77 | 1.10 | 8 | 0.086 | 336 | Won | Iven |
-| Mara, same plan, poor execution | 72 | 1.20 | 10 | 0.098 | 357 | Lost | None |
+| Mara, same plan, poor execution | 71 | 1.21 | 10 | 0.096 | 356 | Lost | None |
 | Mara, exact Break guard | 83 | 1.44 | 15 | 0.164 | 433 | Lost | None |
 | Mara, exact custom Counterattack at Smithing 62 | 79 | 1.10 | 11 | 0.100 | 357 | Lost | Iven |
 | Iven, Long reach | 91 | 1.25 | 11 | 0.138 | 395 | Survived | Roan and Nell |

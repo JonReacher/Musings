@@ -3,6 +3,7 @@ import { padHandlers } from './gamepad'
 import { confirmAction } from './pad-dialog'
 import { cue, hammer, inspect, pattern, recoveryMs, zones, type Trace } from './hammer'
 import { ranks } from './craft'
+import { soundEnabled } from './soundtrack'
 import type { Workpiece } from './workpiece'
 import './hammer.css'
 
@@ -16,16 +17,39 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   dialog.innerHTML = `
     <small>THE ANVIL · 1 OF 3</small>
     <h2 id="anvil-title"></h2>
-    <p>Select a zone (1–3). Strike (Space) as the line crosses the bracket. Fill each zone to its target.</p>
-    <div class="blank" aria-hidden="true"></div>
+    <p>Strike <span class="forgeKeys">with Space</span><span class="forgePad" data-pad="RT"></span> as the line crosses the bracket.<br>Zones advance automatically. <span class="forgeKeys">Use 1–3 to switch.</span><span class="forgePad" data-pad="LS">Change zone</span></p>
+    <div class="work" aria-hidden="true">
+      <div class="blank"></div>
+      <div class="impact"></div>
+      <svg class="smithHammer" viewBox="0 0 144 80">
+        <defs>
+          <linearGradient id="haft" x2="0" y2="1">
+            <stop stop-color="#573018"/><stop offset=".27" stop-color="#e3aa5c"/>
+            <stop offset=".48" stop-color="#a9612b"/><stop offset="1" stop-color="#341c13"/>
+          </linearGradient>
+          <linearGradient id="head" x2="1" y2=".15">
+            <stop stop-color="#3d4145"/><stop offset=".13" stop-color="#acb5b6"/>
+            <stop offset=".25" stop-color="#616164"/><stop offset=".7" stop-color="#42454a"/>
+            <stop offset=".82" stop-color="#27272b"/><stop offset="1" stop-color="#90979a"/>
+          </linearGradient>
+        </defs>
+        <path d="M2 32Q70 33 133 29Q143 29 141 47Q72 43 2 46Z" fill="url(#haft)" stroke="#341a12"/>
+        <path d="M40 34L136 32M34 39L130 36M32 43L128 42" stroke="#562e18" opacity=".48"/>
+        <path d="M100 32l4 13m4-13 4 13m4-13 4 13m4-13 4 13m4-13 4 13" stroke="#49291a" stroke-width="5"/>
+        <path d="M7 14L10 6H36L40 14L37 27L40 31V48L36 52L41 68L37 75H6L2 68L7 52L4 48V31L8 27Z" fill="url(#head)" stroke="#181717" stroke-width="2"/>
+        <path d="M7 14L10 6H36L40 14ZM4 31L8 27H37L40 31ZM7 52H36L40 48L4 48Z" fill="#adaca1" opacity=".7"/>
+        <path d="M3 68H41L37 75H6Z" fill="#e89652"/><path d="M6 74H37M10 7H35" stroke="#ffdfab" stroke-width="2"/>
+        <path d="M13 38l5-4 5 4-5 4Z" fill="#c89c55" stroke="#352f29"/>
+      </svg>
+    </div>
     <div class="zones">${zones.map((name,i)=>`
-      <button><b>${i+1} · ${name}</b><span></span></button>`).join('')}</div>
+      <button><b><em class="forgeKeys">${i+1} · </em>${name}</b><span></span></button>`).join('')}</div>
     <div class="beat"><i></i><strong></strong></div>
     <p role="status"></p>
-    <button class="primary" autofocus>Strike</button>
-    <button class="redo" hidden></button>
-    <button class="accept" hidden></button>
-    <button class="setAside">Set aside</button>`
+    <button class="primary" data-pad="RT" autofocus>Strike</button>
+    <button class="redo" data-pad="X" hidden></button>
+    <button class="accept" data-pad="A" hidden></button>
+    <button class="setAside" data-pad="B">Set aside</button>`
   dialog.querySelector('h2')!.textContent = title
   const buttons = [...dialog.querySelectorAll<HTMLButtonElement>('.zones button')]
   const marker = dialog.querySelector('strong')!
@@ -35,10 +59,37 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   const strike = dialog.querySelector<HTMLButtonElement>('.primary')!
   const redo = dialog.querySelector<HTMLButtonElement>('.redo')!
   const accept = dialog.querySelector<HTMLButtonElement>('.accept')!
+  const tool = dialog.querySelector<SVGElement>('.smithHammer')!
+  const flash = dialog.querySelector<HTMLElement>('.impact')!
+  const clank = new Audio('audio/hammer.wav')
+  clank.preload = 'auto'
+  clank.volume = .42
+  clank.preservesPitch = false
+  const position = (zone: number) => (zone + .5) * 100 / 3 + '%'
+  function swing(zone: number) {
+    const left = position(zone)
+    flash.style.left = left
+    flash.animate([{opacity:0},{opacity:1,offset:.27},{opacity:0}], 200)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      tool.getAnimations().forEach(a => a.cancel())
+      tool.animate([
+        {left, transform:'rotate(34deg)'},
+        {left, transform:'rotate(0deg)', offset:.24},
+        {left, transform:'rotate(8deg)', offset:.42},
+        {left:position(selected), transform:'rotate(34deg)'},
+      ], {duration:240, easing:'linear'})
+    }
+    if (soundEnabled) {
+      clank.currentTime = 0
+      clank.playbackRate = [.94,1,1.08][zone]
+      void clank.play().catch(() => {})
+    }
+  }
   let selected = 0, start = performance.now(), frame = 0
   let paused: number | undefined
   function select(index: number) {
     selected = index
+    tool.style.left = position(index)
     buttons.forEach((b,i) => b.setAttribute('aria-pressed', String(i === selected)))
     strike.textContent = 'Strike · ' + zones[selected]
   }
@@ -54,7 +105,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
       paused = undefined
     }
   }
-  function render() {
+  function render(advance = false) {
     const { counts, timing } = inspect(plan, trace)
     const review = timing.length === plan.count
     buttons.forEach((b,i) => {
@@ -67,6 +118,11 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     accept.hidden = !review
     redo.hidden = true
     if (!review) {
+      if (advance && counts[selected] >= plan.targets[selected]) {
+        const next = [1,2].map(n => (selected + n) % zones.length)
+          .find(i => counts[i] < plan.targets[i])
+        if (next !== undefined) select(next)
+      }
       const last = timing.at(-1)
       note.textContent = trace.replace !== undefined ? 'One replacement strike remaining.' :
         timing.length + ' / ' + plan.count + ' strikes' +
@@ -114,9 +170,11 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   function hit() {
     const now = performance.now(), elapsed = now - start
     if (paused !== undefined || strike.hidden || elapsed < recoveryMs) return
-    trace.strikes.push({ zone: selected, elapsed })
+    const zone = selected
+    trace.strikes.push({ zone, elapsed })
     start = now
-    render()
+    render(true)
+    swing(zone)
   }
   const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
   aside.onclick = () => confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {

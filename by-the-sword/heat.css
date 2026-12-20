@@ -11,7 +11,7 @@
 #heat .scale{display:flex;justify-content:space-between;margin-top:14px;font:13px Cinzel,serif}
 #heat .scale b{position:absolute;left:calc(var(--ideal) + var(--span) / 2);transform:translateX(-50%);color:#ffe298}
 #heat .track{margin-top:5px;height:14px;background:repeating-linear-gradient(90deg,#ffffff30 0 1px,transparent 1px 5%),linear-gradient(90deg,#426370,#84422e);box-shadow:0 0 0 1px #a58858}
-#heat .track em{position:absolute;inset:0 auto 0 calc(var(--ideal) - var(--margin));width:calc(var(--span) + 2 * var(--margin));background:#b67a49;box-shadow:inset 0 0 0 1px #edb682}
+#heat .track em{position:absolute;inset:0 auto 0 var(--safe);width:var(--safe-span);background:#b67a49;box-shadow:inset 0 0 0 1px #edb682}
 #heat.approaching .track i{background:#fff2af;box-shadow:0 0 22px 5px #ffbe45}
 #heat.approaching strong{color:#ffda79}
 #heat .track i{position:absolute;left:var(--ideal);width:var(--span);height:100%;background:#ffda79;box-shadow:0 0 14px #ffbc5266}

@@ -24,7 +24,7 @@ const { chromium } = require('playwright')
       const stage = document.createElement('section')
       document.body.append(stage)
       const commits = []
-      heatTest.treatment(stage, 'Test', 1, () => {}, position => {
+      heatTest.treatment(stage, 'Test', {ceiling:1, timing:{version:1, fraction:.55}}, () => {}, position => {
         commits.push(position)
         return 'Saved'
       }, () => {})

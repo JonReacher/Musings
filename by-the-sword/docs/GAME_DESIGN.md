@@ -122,6 +122,8 @@ Make early swords difficult to execute while keeping a serviceable knife saleabl
 
 For the first experiment use 55%, 65%, 78%, 90% and 100% of the mastered window at 0, 10, 25, 40 and 50 Smithing levels above the requirement. Interpolate between points. Try today's 360/231/144 ms hammer windows by tier group, 167 ms quench and 320 ms grind release at mastery. Check the shortest novice windows on controller and slower hardware before accepting them. Keep a recoverable miss and a path out of empty stock. Do not also increase XP, stamina, time or material costs in this experiment.
 
+The [second experiment](SKILL_AND_TIMING_BASELINE.md#harder-opening-for-longer-weapons) keeps that curve for daggers. Halve the initial windows and tighten partial credit on other weapons. Reach the former novice setting at Smithing 100 for a Tier I sword. Later, measure a fresh career against a target of one to two hours to reach that level. Leave XP and prices alone in this pass.
+
 ## 4. Make every sword worth looking at
 
 Start with one exceptionally well-lit 3D object. Use a dark oak background, soft cool window light and a narrow warm reflection. Turning the piece should reveal a second read, such as a faint pattern or a private dedication. Keep the full silhouette visible before inviting a close-up. Hide the interface for a portrait of the finished piece.
