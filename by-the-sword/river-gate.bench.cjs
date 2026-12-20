@@ -18,7 +18,7 @@ async function attempt() {
   let now = performance.now()
   function at(time, button) {
     performance.now = () => time
-    try { button.click() } finally { delete performance.now }
+    try { click(button,time) } finally { delete performance.now }
   }
   measure('hammer')
   at(now,get('#makeA'))

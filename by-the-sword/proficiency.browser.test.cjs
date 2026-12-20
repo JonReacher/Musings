@@ -59,7 +59,9 @@ const { installPad } = require('./pad-fixture.cjs')
           zone.click()
           for (let i = 0; i < 2; i++) {
             now += 720
-            document.querySelector('#anvil .primary').click()
+            const event = new MouseEvent('click')
+            Object.defineProperty(event, 'timeStamp', {value: now})
+            document.querySelector('#anvil .primary').dispatchEvent(event)
           }
         }
         delete performance.now

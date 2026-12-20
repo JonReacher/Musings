@@ -289,6 +289,18 @@ Continued on `by-the-sword/session-09-proficiency` after the owner’s first swo
 
 The release combines this audio change with the Session 09 forge and controller update from `c412250`, including its separate hammer recording. On the merged build, all twelve simulations, the asset and gamepad checks and the Chromium audio and proficiency tests passed. **Verified through 08. Keep 09 open.** Resume with the [hardware playtest](SKILL_AND_TIMING_BASELINE.md#hardware-playtest) on the slower laptop with an Xbox controller and a fresh sword at Smithing 12.
 
+## 2026-12-19 · River Gate performance review · e6452bb
+
+Separate task on `work`. Built and tested in `dist/`. Left the checked-in release bundles, public game and private preview untouched.
+
+- [Review and measurements](PERFORMANCE_REVIEW.md), [benchmark](../performance.cjs) and README describe the ten-weapon fixture, matched views, limits and next experiments. The stocked gate dropped from 961 to 267 draws and the workshop geometry arrays from 37.8 to 15.4 MiB.
+- Updated `interior.ts`, `lighting.ts`, `surfaces.ts`, `terrain.ts`, `village.ts`, `first.ts`, `trial.ts` and `trialModels.ts` for indexed batches, local shadow blur, texture ownership, resize and idle work. Updated `sword.ts`, `exhibits.ts` and `commission-fights.ts` to batch engravings and blade surfaces and share rack geometry. All 1,048,576 shadow mask pixels and the decoded control drawing matched. Checked nine River Gate views and fifteen thumbnails.
+- Moved weapon image generation into [portraits](../portraits.ts). Updated `atelier.ts`, `main.ts`, gallery styles, capture waits, menu and [portrait tests](../weapon-portraits.browser.test.cjs). The journal can now close without waiting for a full set of pictures. The [anvil](../hammer-ui.ts) uses keyboard and click timestamps. Changed the timing marker styles, `grind-ui.ts`, input notes, hammer and proficiency tests and `quench.cjs`. No progression, quality preset or save format changes.
+- The build, twelve simulation suites, workshop assets and gamepad checks passed. Chromium passed the main browser suite, all three stages, proficiency, specifications, commissions, Mara, encounters, audio, regional map, trial, scenery and High graphics. Reran gallery and portrait checks after prioritizing the visible design. Ten visits to Woolford left the listener and workshop renderer counts stable after warmup. Forced Balanced returned from a resize with missing artwork and the GLB blocked. Missing ledger sheets were requested more than once.
+- The [controlled runs](PERFORMANCE_REVIEW.md#controlled-timing) on SwiftShader reduced median warm entry from 7,848 to 5,405 ms and the longest warm walking interval from 1,830 to 326 ms. The worst return frame rose by 31 ms and warm hammer p95 rose by 4.5 ms. The target remains unmet on software. All eight attempts scored 100 at every stage with the same costs and zero covered workshop draws.
+
+**Verified through 08. Keep 09 open.** The cloud host has software WebGL and no physical Xbox controller. Build this branch and start a fresh sword in Performance at `/proficiency-12.html` on the slower laptop for the [hardware playtest](SKILL_AND_TIMING_BASELINE.md#hardware-playtest). Record missed trigger pulls and readability. The Session 10 hardware comparison remains outstanding.
+
 ## 2026-12-20 · Session 10 · First integrated pass · e6452bb
 
 The initial checkout was at `5ce987f`. Fetched `main`, confirmed the Session 09 timing and soundtrack merges, then started `by-the-sword/session-10-integrated-pass` from `e6452bb` at the owner’s request. The roadmap allows the integrated pass with the preceding work as available. The physical proficiency playtest is outstanding. Session 08 remains the last fully verified row.
@@ -339,3 +351,11 @@ The [integrated pass](../integrated.browser.test.cjs) and [menu checks](../menus
 - Started from main at `e6452bb`. Added the collector example to [the guide](GAME_DESIGN.md#negotiating-a-sale), recorded the [decision](DECISIONS.md#2026-12-20--earn-the-right-to-negotiate) and linked the [Economy starter](SESSIONS.md) and [handoff](SESSION_HANDOFF.md) to [Sessions 14–15](CAMPAIGN_ROADMAP.md).
 - Checked the example against the original pair quote and verified the numbered sequence. Design only. No gameplay tests run. Tune the standing threshold and price steps during Session 14.
 - Reconciled with `920e651`. Verified through 08. Stay on Session 10 and compare `/recommended.html` with `/first-light.html` before the outstanding Xbox and laptop checks.
+
+## 2026-12-20 · River Gate performance release · 4c314e2 and 3bc15ac
+
+Integrated the reviewed changes from `work` with the Session 10 public build and price negotiation plan on `main`. Preserved the existing [conversation portrait checks](../portraits.browser.test.cjs) and added [weapon images](../weapon-portraits.browser.test.cjs) alongside them in [the suite](../test.cjs). Passed exact event timestamps through the [Session 10 benchmark](../river-gate.bench.cjs) so the control works with both hammer clocks.
+
+The combined build, all twelve simulations, assets, gamepad checks and both portrait suites passed. A single stocked [control run](../performance.cjs) still drew the gate in 267 calls and scored 100 / 100 / 100 with the same clock and stamina costs. This was a functional check with other browser work running. The [original comparison](PERFORMANCE_REVIEW.md) predates Session 10.
+
+**Verified through 08. Stay on Session 10.** Check the release workflow and public build after the merge. On the development build compare `/recommended.html` and `/first-light.html` before testing the shortest timing windows on the slower laptop with a physical controller.

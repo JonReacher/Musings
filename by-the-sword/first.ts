@@ -40,7 +40,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const pos=new T.Vector3(...spawn.position),point=new T.Vector3()
  let lastRender=0,yaw=spawn.yaw,pitch=spawn.pitch,previous=0,raf=0,stride=.5,sway=0,nearest=-1
  let walk:{station:number, itemId?:number, advance:ReturnType<typeof follow>} | undefined
- let joyX=0,joyZ=0,drag=null,running=false,dirty=true
+ let joyX=0,joyZ=0,drag=null,running=false,dirty=true,covered=false
  let padX=0,padZ=0,usingPad=false
  const keys=new Set<string>(),clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
  const audio=ambience(enabled,room.sounds,signal)
@@ -53,12 +53,21 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  document.addEventListener('pointerdown',unlock,{signal})
  document.addEventListener('keydown',unlock,{signal})
  $('sound').addEventListener('click',()=>{if(running)audio.start();audio.volume()},{signal})
+ const size=new T.Vector2()
  function resize(){
- if(!renderer||!canvas.clientWidth)return
- const w=canvas.clientWidth,h=canvas.clientHeight
- camera.aspect=w/h;camera.fov=clamp(89-17*w/h,56,82);camera.updateProjectionMatrix()
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.55,Math.sqrt((software?(emulated?240000:610000):enhanced?3300000:1650000)/(w*h))))
- renderer.setSize(w,h,false);dirty=true}
+   if(!renderer)return
+   const w=canvas.clientWidth,h=canvas.clientHeight
+   if(!w||!h)return
+   const budget=software?(emulated?240000:610000):enhanced?3300000:1650000
+   const ratio=Math.min(devicePixelRatio,1.55,Math.sqrt(budget/(w*h)))
+   renderer.getSize(size)
+   if(size.x===w&&size.y===h&&renderer.getPixelRatio()===ratio&&camera.aspect===w/h)return
+   camera.aspect=w/h
+   camera.fov=clamp(89-17*w/h,56,82)
+   camera.updateProjectionMatrix()
+   renderer.setDrawingBufferSize(w,h,ratio)
+   dirty=true
+ }
  function init(){
  scene=new T.Scene()
  camera=new T.PerspectiveCamera(64,1,.038,78)
@@ -158,9 +167,12 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  a.style.top=(parseFloat(b.style.top)+46)+'px'
  }
  use.hidden=!walk&&nearest<0
- if(!use.hidden)use.textContent=walk?'Walking to '+stations[walk.station].name+'…':
-   (usingPad?'A  ·  ':'E  ·  ')+stations[nearest].name
- use.disabled=!!walk
+ if(!use.hidden){
+   const label=walk?'Walking to '+stations[walk.station].name+'…':
+     (usingPad?'A  ·  ':'E  ·  ')+stations[nearest].name
+   if(use.textContent!==label)use.textContent=label
+ }
+ if(use.disabled!==!!walk)use.disabled=!!walk
  }
  function pad(input:PadFrame|null,sensitivity=1){
    if(!input){
@@ -192,7 +204,12 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  function tick(ms){
  if(!running)return
  raf=requestAnimationFrame(tick)
- if(!active()){clear();audio.volume();dirty=true;previous=ms;return}
+ if(!active()){
+   if(!covered){clear();audio.volume();covered=true}
+   previous=ms
+   return
+ }
+ if(covered){covered=false;dirty=true;previous=ms}
  const dt=Math.max(0,Math.min(walk ? walkLimits.frame : .12,(ms-previous)/1000));previous=ms
  const held=k=>Number(keys.has(k))
  let x=held('d')-held('a')+joyX+padX,z=held('s')-held('w')+joyZ+padZ
@@ -323,7 +340,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  // The object viewer hides this room temporarily. Only a real exit releases it.
  function set(on:boolean){
    if(signal.aborted)return
-   pause();audio.volume();cancelAnimationFrame(raf);running=on
+   pause();audio.volume();cancelAnimationFrame(raf);running=on;covered=false
    if(on){
      if(!renderer)init()
      resize();previous=performance.now();raf=requestAnimationFrame(tick)

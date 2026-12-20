@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { disposeScene } from './room'
 import { jobs } from './shift'
 import { priceFactor, ranks, value } from './craft'
 import { types } from './smithy'
@@ -127,19 +128,14 @@ export function showcase(scene, sword, style) {
   return (items) => {
     const wall = best(items, false),
       table = best(items, true),
-      key = JSON.stringify([wall, table])
+      key = JSON.stringify([...wall, null, ...table].map(item => item &&
+        [item.type, item.parts, item.m, item.initials, item.wear, item.f]))
     if (last === key) return
     last = key
-    rack.traverse((o) => {
-      if (o.isMesh) {
-        o.geometry.dispose()
-        if (o.material.map) o.material.map.dispose()
-        o.material.dispose()
-      }
-    })
-    rack.clear()
+    disposeScene(rack)
+    const shapes = new Map<T.BufferGeometry, Shape>()
     function display(item, i, small) {
-      const { frame, size } = copyPiece(item, sword, style)
+      const { frame, size } = copyPiece(item, sword, style, shapes)
       frame.scale.setScalar(
         Math.min(
           (small ? 0.65 : 1.48) / size.x,
@@ -164,7 +160,9 @@ export function showcase(scene, sword, style) {
   }
 }
 
-export function copyPiece(item, sword, style) {
+type Shape = { version: number, geometry: T.BufferGeometry }
+
+export function copyPiece(item, sword, style, shapes = new Map<T.BufferGeometry, Shape>()) {
   style(
     item.f || 0,
     item.m ?? 16,
@@ -175,22 +173,34 @@ export function copyPiece(item, sword, style) {
   )
   const model = new T.Group(),
     materials = new Map()
+  let seal: T.CanvasTexture | undefined
   for (const o of sword.children) {
     if (!o.visible) continue
     const mesh = o.clone()
-    mesh.geometry = o.geometry.clone()
+    // Share immutable fittings within a rack. The viewer reshapes the guard
+    // in place, so snapshot it again when its position buffer changes.
+    const version = o.geometry.attributes.position.version
+    let shape = shapes.get(o.geometry)
+    if (!shape || shape.version !== version) {
+      shape = { version, geometry: o.geometry.clone() }
+      shapes.set(o.geometry, shape)
+    }
+    mesh.geometry = shape.geometry
     if (!materials.has(o.material)) {
       mesh.material = o.material.clone()
       if (mesh.material.uniforms?.wear)
         mesh.material.uniforms.wear.value = o.material.uniforms.wear.value
       if (o.material.map?.image instanceof HTMLCanvasElement) {
-        const src = o.material.map.image,
-          c = document.createElement('canvas')
-        c.width = src.width
-        c.height = src.height
-        c.getContext('2d').drawImage(src, 0, 0)
-        mesh.material.map = new T.CanvasTexture(c)
-        mesh.material.map.colorSpace = T.SRGBColorSpace
+        // The two faces of a pommel carry the same mark.
+        if (!seal) {
+          const src = o.material.map.image, c = document.createElement('canvas')
+          c.width = src.width
+          c.height = src.height
+          c.getContext('2d').drawImage(src, 0, 0)
+          seal = new T.CanvasTexture(c)
+          seal.colorSpace = T.SRGBColorSpace
+        }
+        mesh.material.map = seal
       }
       materials.set(o.material, mesh.material)
     } else mesh.material = materials.get(o.material)

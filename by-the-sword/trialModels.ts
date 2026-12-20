@@ -26,7 +26,7 @@ function batch(group) {
     o.updateMatrix()
     if (!batches.has(o.material)) batches.set(o.material, [])
     const geo = o.geometry.clone().applyMatrix4(o.matrix)
-    batches.get(o.material).push(geo.index ? geo.toNonIndexed() : geo)
+    batches.get(o.material).push(geo)
   }
   group.clear()
   for (const [m, list] of batches) part(group, mergeGeometries(list), m)

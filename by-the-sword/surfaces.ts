@@ -28,7 +28,9 @@ export function surfaces(){
  const large=noise(x,y,4)*.4+noise(x,y,8)*.3+noise(x,y,16)*.19
  const mid=noise(x,y,32)*.2+noise(x,y,64)*.16+noise(x,y,128)*.22
  const h=.68+large+mid+noise(x,y,256)*.27+(r()-.5)*.27
- const q=h*255;img.data.set([q,q,q,255],k*4)
+ const i=k*4
+ img.data[i]=img.data[i+1]=img.data[i+2]=h*255
+ img.data[i+3]=255
  }
  c.putImageData(img,0,0)
  for(let i=0;i<3300;i++){
