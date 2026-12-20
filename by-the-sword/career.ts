@@ -122,7 +122,7 @@ type Brief = ReturnType<typeof offer> & {
   due: number
   attempt?: number
   replacement?: boolean
-  draft?: { parts: number[]; plan?: Plan }
+  draft?: { parts: number[]; plan?: Plan; source?: string }
 }
 // Older v14 saves may already have letter-<count> on the bench.
 function nextLetter(state) {

@@ -26,6 +26,7 @@ export type Workpiece = {
   type: number
   parts: number[]
   material: number
+  source?: string
   stamp: Signature
   plan?: Plan
   commission?: OrderRef
@@ -89,8 +90,9 @@ export function beginWork(
   save: () => void,
   order?: OrderRef & { request?: Request },
   draft?: Plan,
+  source?: string,
 ) {
-  if (!canForge(s, type, parts, stamp, count)) return false
+  if (!canForge(s, type, parts, stamp, count, source)) return false
   const { d, tier, mat } = design(type, parts)
   const minutes = stageMinutes(tier)
   const smithing = level(s)
@@ -109,6 +111,7 @@ export function beginWork(
     type,
     parts: [...parts],
     material: mat,
+    source,
     ...(measuredFamily(type) && {
       plan: fitPlan(type, parts, draft ?? preset(type, order?.request?.intent ?? (type === 4 ? 2 : 0))),
     }),
@@ -123,7 +126,8 @@ export function beginWork(
     },
   }))
   s.stock[1] -= count
-  s.stock[mat] -= 2 * count
+  if (source) s.billets![source] -= count
+  else s.stock[mat] -= 2 * count
   lots(s)
   save()
   return true
@@ -153,6 +157,7 @@ function finish(p: Workpiece, day: number) {
     f: 0,
     origin: origin(day, p.commission),
     material: p.material,
+    source: p.source,
     ...(p.plan && {
       plan: p.plan,
       finished: measure(p.type, p.parts, p.material, p.plan, p.results as Record<Stage, StageResult>),

@@ -1,13 +1,14 @@
 # By The Sword · Current handoff
 
-## Resume Session 12 · Materials
+## Resume Session 13 · Build a set
 
 | Progress | Current state |
 | --- | --- |
-| Last verified numbered session | **11 · Provenance** in this run. Verified through 08 before the hardware checks. |
-| Current numbered session | **12 · Materials** |
-| First action | Compare two regional sources on one design without changing the original stock indices. |
+| Last verified numbered session | **12 · Materials** in this run. Verified through 08 before the hardware checks. |
+| Current numbered session | **13 · Build a set** |
+| First action | Reserve two stock daggers by ID and test removal and dismantling across reload. |
 | Session 11 · Provenance | [Provenance](../provenance.ts), workpiece, career and Collection retain the signed design, original order and dated handover. Eligible swords earn a [ranked name](../sword-names.ts). Build, 13 simulation suites and [fixed-size Chromium comparison](../collection.browser.test.cjs) passed. Enid paid for both blades. Only the 90/90/90 sword earned Blue Heron. Stock, routine work and daggers stayed unnamed. |
+| Session 12 · Materials | [Billets](../billets.ts) from Acworth and Wulfhamstead replace two Tier I bars at the Forge. Trade, drafts, stock and Collection keep the source. Build, 14 simulations, the gallery and [billet browser check](../billets.browser.test.cjs) passed. The same dagger costs 8 silver and 45 minutes to supply locally or 12 silver and 15 minutes by express delivery. |
 | Earlier checks | 09–10 shipped. Still run the hardware playtest in [Session 09](SKILL_AND_TIMING_BASELINE.md#hardware-playtest) and the [integrated pass](INTEGRATED_PASS.md) with a modest laptop, speakers and physical Xbox controller. Compare the invitations in /recommended.html and /first-light.html. No second room approved. |
 
 The development build uses Q/E and Z/C for the two menu rows and arrows or WASD for the grid. On Xbox use the left stick or D-pad for focus and the right stick for scrolling outside weapon views. LT/RT switch Stock items. Hold X to zoom with LT/RT in Stock or pan with the left stick. Full inspection uses LT/RT directly for zoom. B exits in one press. Xbox prompts follow the active device. The hammer moves to the next unfinished zone and the heat view isolates the steel. Keep the wheel bevel at 18–22° and aim for 50 on Lift. The new sweep is 3.2 seconds. Performance mode and the playable boundary are unchanged.

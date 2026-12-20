@@ -224,3 +224,7 @@ Use a fresh browser profile so testing cannot overwrite a real career. Note the 
 ## Recheck after an input change
 
 Build and serve `dist/` on port 3000 following the [README](../README.md). Run `node test.cjs`, `npm run test:sim` and the affected focused suites. [Input](../input.browser.test.cjs) checks focus changes, held Enter, Escape and Space, text entry and reload. [Workshop](../workshop.browser.test.cjs) checks Forge routes, Escape returning to the desk, manual takeover and reload during a walk. [Yard](../yard.test.ts) samples full route segments and movement between frames. [Specs](../specs.browser.test.cjs) exercises the measured sword and replay. [Hammer](../hammer.browser.test.cjs) holds Enter across the stage boundary. [Grind](../grind.browser.test.cjs) checks intentional holds, interruption and lift. [Menus](../menus.browser.test.cjs) checks keyboard, mouse and simulated controller navigation on desktop and narrow viewports. [Gamepad](../gamepad.browser.test.cjs) follows the opening career through named restore and travel using simulated controller samples. Keep a separate record for physical devices.
+
+## Session 12 · Materials
+
+At Trade activate an affordable billet with a Button or A. At Forge choose two bars or a named Tier I source in the catalogue with the same controls. Forge stays disabled for missing supplies. The catalogue redraws on selection. [Chromium](../billets.browser.test.cjs) covered pointer and reload. Pad path read.

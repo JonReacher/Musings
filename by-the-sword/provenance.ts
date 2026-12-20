@@ -1,3 +1,4 @@
+import { billet } from './billets'
 import { hasMeasurements } from './forge-specs'
 import { swordNames } from './sword-names'
 import { materials } from './smithy'
@@ -74,6 +75,7 @@ export function evidence(item) {
   const lines = []
   if (item.honor) lines.push(item.honor.name + ' · Rank ' + item.honor.rank)
   if (item.id) lines.push('#' + item.id + (materials[item.material] ? ' · ' + materials[item.material] : ''))
+  if (item.source) lines.push('Billet from ' + billet(item.source)?.name)
   if (item.origin) lines.push(item.origin.forge + ' · Forged day ' + item.origin.day)
   if (item.results) lines.push(['hammer','quench','grind'].map(stage =>
     stage + ' ' + (item.results[stage]?.score ?? '—')).join(' · '))

@@ -1,3 +1,4 @@
+import {billet,bundles} from './billets'
 import {partName} from './partNames'
 import {need,ranks,value} from './craft'
 // Fictional game economy. All values are abstract inventory units.
@@ -17,6 +18,7 @@ export function fresh(){
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh> & {
+ billets?: Record<string, number>
  shift?: ReturnType<typeof import('./shift').init>
  held?: import('./workpiece').Workpiece[][]
  forgeOrder?: string | null
@@ -84,10 +86,11 @@ export function design(t:number,p:number[]){
  return {tier,d,mat:tier+3,stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
 }
 export const forgeEnergy=40
-export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number){
+export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number,source?:string){
  if(!slots[t]||!Number.isInteger(count)||count<1||count>5||s.pending.length)return false
  const {d,mat}=design(t,p)
- return !!stamp&&ready(s)&&level(s)>=d&&s.stamina>=forgeEnergy*count&&s.stock[1]>=count&&s.stock[mat]>=2*count&&
+ return !!stamp&&ready(s)&&level(s)>=d&&s.stamina>=forgeEnergy*count&&s.stock[1]>=count&&
+ (source ? billet(source)?.material===mat&&bundles(s,source)>=count : s.stock[mat]>=2*count)&&
  p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))}
 export function finishedItem(t:number,p:number[],stamp:any,q:number,factor:number){
  const {tier,stats}=design(t,p)

@@ -397,3 +397,11 @@ The build, all twelve simulations, asset checks and gamepad unit tests passed. T
 Build, 13 simulation suites and [fixed-size Chromium comparison](../collection.browser.test.cjs) passed. Enid paid for both blades. Only the 90/90/90 sword earned Blue Heron. Stock, routine work and daggers stayed unnamed.
 
 Next · Compare two regional sources on one design without changing the original stock indices. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Session 12 · Materials · 37c3086
+
+[Billets](../billets.ts) from Acworth and Wulfhamstead replace two Tier I bars at the Forge. Trade, drafts, stock and Collection keep the source.
+
+Build, 14 simulations, the gallery and [billet browser check](../billets.browser.test.cjs) passed. The same dagger costs 8 silver and 45 minutes to supply locally or 12 silver and 15 minutes by express delivery.
+
+Next · Reserve two stock daggers by ID and test removal and dismantling across reload. Physical checks for 09–10 remain open.

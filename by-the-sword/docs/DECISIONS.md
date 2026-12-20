@@ -226,3 +226,7 @@ Start [G2](../audio/grindstone.wav) when the steel touches the wheel. Repeat the
 ## 2026-12-20 · Provenance
 
 Freeze the occasion on acceptance. Use the signed item as the versioned design and record its original commission separately from the releasable reservation. This keeps an old letter or a resale from rewriting the maker’s history. Retain the title for referrals. Use each rank once, within its group, leaving Excalibur unused.
+
+## 2026-12-20 · Materials
+
+Use a cheaper local billet and a faster delivery from Wulfhamstead. Both must work for the same Tier I recipe. Keep ordinary bars and free salvage available. Separate bundle counts preserve the lot indices for nails and horseshoes.

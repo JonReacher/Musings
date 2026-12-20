@@ -16,9 +16,9 @@ export function smith() {
 }
 
 export function forge(state, type: number, parts: number[], scores = [90,90,90], job?,
-  edge?: Scorer<void>) {
+  edge?: Scorer<void>, source?: string) {
   const s = state.shop
-  assert(beginWork(s, type, parts, state.signature, 1, () => {}, job))
+  assert(beginWork(s, type, parts, state.signature, 1, () => {}, job, undefined, source))
   stages.forEach((stage, i) => {
     const score = scores[i]
     const scorer: Scorer<void> = () => ({

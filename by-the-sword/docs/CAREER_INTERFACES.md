@@ -115,3 +115,7 @@ Run `npm run test:sim`. With the local server on port 3000, run `node test.cjs` 
 ## Session 11 · Provenance
 
 `appearanceVersion: 1` identifies the signed item’s render fields. `appearance` reads the same fields on legacy records. `origin` retains the original forge day and commissioning IDs. `naming` checks the saved occasion, grade, individual scores and previous use. Only an accepted handover writes `honor` or `unnamed`, `firstOwner`, `dealId` and a dated `history` entry. `restoreSerials` protects old IDs across stock, queues, gifts and archives.
+
+## Session 12 · Materials
+
+`shop.billets` maps source IDs to whole bundles and defaults to empty. The optional final `source` in `beginWork` reserves one matching bundle per piece in place of two bars. `material` remains the existing index. Smelting returns ordinary metal.
