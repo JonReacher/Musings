@@ -49,7 +49,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 
 | Session | Needs | Implementation prompt and stopping point |
 | --- | --- | --- |
-| 11 · Provenance | Saved stage results | Preserve one item ID and versioned appearance through stock, handover and archive. Use separate deal IDs for later work. Check the same piece under the same light and retain old records with missing data. |
+| 11 · Provenance | Saved stage results | Preserve one item ID and versioned appearance through stock, handover and archive. Use separate deal IDs for later work. Check the same piece under the same light and retain old records with missing data. Compare [Enid’s two deliveries](SPECIAL_SWORDS.md#two-swords-for-lady-enid) after reload. Both pay. Only the eligible Masterwork earns a name. Verify that a stock sword, a routine order and a dagger each stay unnamed even at Masterwork. |
 | 12 · Materials | 11 and current recipes | Extend material definitions without reindexing old stock. Compare two regional sources on one eligible design. Show one real difference in cost, fit or finish. Keep basic supplies obtainable. |
 | 13 · Build a set | 11–12 | Name and display matched daggers. Reference and reserve actual items, preview individual and combined values, then dismantle. Test every way to remove a reserved member. No duplicate items or earnings. |
 | 14 · Sell a set | 13 and patron verdicts | Try a commissioned pair and an unsolicited sword-and-dagger offer. Compare a collector's premium with a quartermaster's preference for consistency. Test [negotiation](GAME_DESIGN.md#negotiating-a-sale) below and at the reputation threshold. The same pair should pass at the original price and fall short at a higher one. Verify refusal leaves Stock and silver intact. Meet the higher standard, then quote, claim, archive and pay once. A missing member cancels the whole transaction. |
@@ -90,7 +90,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 
 | Session | Needs | Implementation prompt and stopping point |
 | --- | --- | --- |
-| 32 · Return | 11, 18 and 28 | Offer the reported sword or a lost half of a pair for buyback. Retain its ID and sale history. Test decline, purchase, a named debt, repayment and recombination without replaying the old premium. |
+| 32 · Return | 11, 18 and 28 | Offer the reported sword or a lost half of a pair for buyback. Retain its ID, sale history and any [earned name](GAME_DESIGN.md#when-a-sword-earns-a-name). Test decline, purchase, a named debt, repayment and recombination without replaying the old premium. |
 | 33 · Succession | 26–28 and 32 | Show the transfer and secure a recoverable snapshot first. Pass one tool, one famous blade and one liability to an heir. Check interrupted work, wages and old marks. Link the first letter to the original decision and accept another job. |
 | 34 · Integration | All integrated phases | Run the [release checks](#release-checks) below. Compare multiple seeds, patrons, solo and staffed work. Fix reproducible integration defects. Report what still needs human testing before expanding content. |
 

@@ -1,20 +1,43 @@
 # By The Sword · Special sword names
 
-Use these 60 names for exceptional swords in the [planned campaign](GAME_DESIGN.md#2-a-commission-worth-remembering). A sword gets its name at the forge. Its history begins there.
+These are the 60 names a sword can earn in the [planned campaign](GAME_DESIGN.md#when-a-sword-earns-a-name). Most swords leave the forge unnamed, including many that delight their buyers.
+
+## When to use the list
+
+**When writing the brief.** Mark the order as eligible only if a significant patron commissions the sword for a specific occasion. A ruler’s oath sword, a noble’s gift for a retiring captain or a guildmaster’s exhibition piece can qualify. Routine supplies for the same household, guard or guild do not. Save the decision, patron and occasion when the smith accepts the order. A large fee or high standing with a faction alone cannot qualify a brief.
+
+**At the forge.** Match the sword’s original commission and patron IDs to the accepted brief. A sword made for general stock can fill a brief but cannot earn a name that way. For a sword and dagger set, assess the sword alone. Daggers, axes, maces, polearms and tools never draw from this list.
+
+**At final inspection.** Use the [finished grade](../workpiece.ts) after any permitted rework. Require **Masterwork** and **90/100 or better in each of hammer, quench and grind**. Check all three even when the patron cares about only one. An average cannot cover a weak stage. A skill ceiling or stage cap that leaves the sword at Fine rules it out.
+
+**At handover.** Apply the [ordinary delivery terms](../career.ts) first. Award an available name only when the patron accepts a qualifying sword. Save it with the handover. An accepted sword that misses any condition earns the usual settlement and stays unnamed. Show the player which condition fell short. A refusal, preview, replay or resale never uses up a name.
+
+### Two swords for Lady Enid
+
+For *The Orchard*, Lady Enid wants a sword to present at court. Her current brief requires a Tier II sword or better and at least 75 in grinding. Assume both swords below meet her material requirements and the smith can earn Masterwork.
+
+| Hammer | Quench | Grind | Final grade | What happens at the forge |
+| ---: | ---: | ---: | --- | --- |
+| 100 | 89 | 100 | Fine | Enid accepts and pays. The sword stays unnamed because the quench fell one point short. |
+| 90 | 90 | 90 | Masterwork | Enid accepts and pays. The sword can earn *Blue Heron*. |
+
+In either case the journal still lists *The Orchard*. That title identifies the order. The name *Blue Heron* identifies a single blade.
 
 ## Choosing a name
 
-1. **Judge how precious the sword is.** Choose a group, then a name within it. Rank 1 goes to **Excalibur**, the most precious sword in the game. **Merlin** sits at 30. Even **Stonewall** at 60 is a rare piece of work.
-2. **Reserve Excalibur for a High King.** The [rival crowns](GAME_DESIGN.md#a-realm-without-a-single-king) begin the campaign independent of one another. While the realm has no High King, leave the name unused.
+1. **Judge how precious the commission is.** Use the patron and occasion to choose a group. A captain’s personal sword might be Distinguished, a great house’s presentation sword Noble and a coronation sword Royal. All six groups share the same quality minimum. Rank 1 goes to **Excalibur**, **Merlin** sits at 30 and even **Stonewall** at 60 is a rare piece of work.
+2. **Reserve Excalibur for a High King.** Only a qualifying sword intended for the High King’s own use may bear this name. The [rival crowns](GAME_DESIGN.md#a-realm-without-a-single-king) begin the campaign independent of one another. While the realm has no High King, leave the name unused.
 3. **Choose a name that works on the day of forging.** *Flint* might appeal for its sound. *Good Counsel* might be a private joke. *The Lord's Bastard* tells us nothing certain about the buyer’s family. Let the name stand without inventing a previous owner, a battle or a prophecy.
 
 The smith’s work determines how the blade handles, and the buyer’s brief sets the terms of the sale. Calling a sword *Quicksilver* gives it no extra speed.
 
 ## Following a sword through the campaign
 
-Suppose Lady Enid calls the sword made for [*The Orchard*](../career.ts) **Blue Heron**. The journal still lists *The Orchard* as the commission, and Enid still expects an immaculate finish. **Blue Heron** names the individual sword the smith hands over.
+Years later, a letter might ask, “Can you fit a new grip to Blue Heron? Leave the guard just as it is.” Open the [original piece and its history](GAME_DESIGN.md#how-the-player-learns-what-changed) from that request or from Collection.
 
-Years later, a letter might ask, “Can you fit a new grip to Blue Heron? Leave the guard just as it is.” Let the player open the [original piece and its history](GAME_DESIGN.md#how-the-player-learns-what-changed) from that request. Keep its name with the same sword through a repair, a sale or a change of owner. A second sword made to the same pattern has its own identity.
+- **Origin.** At handover, save the name and rank against the sword’s permanent item ID along with the maker and mark, forge and date, original design and materials, final grade and three scores. Record the commission ID and title, patron and first owner separately. A patron may give the blade to someone else.
+- **History.** Append dated transfers, gifts, reported deeds, repairs, reforging, buybacks and inheritance. Give each new deal its own ID. Preserve the original appearance, name and maker through every change.
+- **Continuity.** Use each name for one blade per career. Reloading, revisiting a report or inheriting the workshop keeps that same record. A copy gets a fresh ID and history. Preserve old records with missing evidence without assigning names retroactively.
 
 ## I. The Sovereign Swords
 

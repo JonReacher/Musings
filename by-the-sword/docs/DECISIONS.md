@@ -208,3 +208,7 @@ Use standing with the buyer’s group to unlock [price negotiation](GAME_DESIGN.
 ## 2026-12-20 · Name special swords at the forge
 
 Rank the [60 names](SPECIAL_SWORDS.md) by preciousness and reserve Excalibur for a High King. Give the name to the individual blade when it is made. This lets a player recognize their work after a change of owner while leaving its reputation to events in that career.
+
+## 2026-12-20 · A successful delivery can leave a sword unnamed
+
+Apply the [naming rules](GAME_DESIGN.md#when-a-sword-earns-a-name) at the first handover. A buyer may care most about the finish. To earn a name, the smith must make a Masterwork for a significant patron’s special commission and score at least 90 in every stage. That preserves the buyer’s terms while recognizing the whole blade. Use each name once per career so later letters, repairs and changes of owner point to the same sword.

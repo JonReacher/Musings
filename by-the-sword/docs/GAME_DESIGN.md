@@ -175,11 +175,21 @@ Start with one exceptionally well-lit 3D object. Use a dark oak background, soft
 
 Store a versioned design record containing a unique ID, visual choices, gesture marks, owner history and maker. The preview, handover, gallery and later appearances must render from that record. Keep the original appearance reproducible from its versioned record. Budget any optional sale thumbnails separately from the career save. The player can repeat a design or retire it as a unique work.
 
-For an exceptional sword, choose from the [60 special sword names](SPECIAL_SWORDS.md) at the forge. Reserve **Excalibur** for a High King. Keep the name with the individual blade so the player can recognize it in a letter years after the sale.
-
 **Art acceptance test.** With names, prices and interface hidden, a player should recognize their own work among three similar pieces and point to a decision they made. If they cannot, improve the art and interaction before adding more designs.
 
 Use original or appropriately licensed art and audio. Compare the same piece under the same light on the target hardware. Keep the lower-detail mode readable and measure the cost of a new effect before applying it across the workshop.
+
+### When a sword earns a name
+
+Check eligibility at the forge when the patron accepts the finished piece. Use the [60 special names](SPECIAL_SWORDS.md#when-to-use-the-list) only when **all three conditions** hold.
+
+1. **A commissioned sword.** The smith forged this sword for this order. A blade made for general stock, a matching dagger or a set as a whole cannot earn one of these names.
+2. **A significant patron.** Mark the brief as eligible when a ruler, noble, commander or other figure of consequence commissions a sword for a special occasion. Routine supply orders stay ineligible even if the same patron places them.
+3. **Masterwork quality.** The finished sword must earn the Masterwork grade with at least **90/100 each** in hammering, quenching and grinding. Apply the smith’s skill ceiling and all grade caps. One score of 89 rules out a name even if the other two are perfect.
+
+**A patron can pay in full for an unnamed sword.** Keep the agreed delivery, payment and reputation rules. If the piece falls short, show the reason at inspection, leave it unnamed and keep the name available. *Last Crossing* and *First Light* remain commission titles whatever the outcome. Reserve *Excalibur* for a qualifying sword intended for a High King’s own use.
+
+Keep the [sword’s provenance](SPECIAL_SWORDS.md#following-a-sword-through-the-campaign) in Collection under its original item ID. A new owner, a replacement grip or a later appearance in a portrait adds to the same history. A copy starts its own.
 
 ### Sets are a core product
 
@@ -278,7 +288,7 @@ Show political change at the shop. War raises demand, a closed route delays ore 
 Give every consequential choice a durable cause. Link the dated decision to the person, faction, order and piece where relevant. Record who heard about it, what they believe, when they act and what actually changed. Keep a handful of important memories for each of a few dozen recurring people. Preserve the underlying history of notable blades even when someone forgets a slight.
 
 1. **A sale.** A knight takes a signed sword to a tournament. Keep the exact item, its owner and the terms of sale. Record whether it arrived in time.
-2. **A report.** Resolve the duel off screen. A short popup names the piece, the outcome and the actual reputation change. A win might bring household orders. A break might prompt a repair demand. Battles, ballads and even a murder can bring the same blade back into the story.
+2. **A report.** Resolve the duel off screen. Identify the piece by its earned name or, for an unnamed blade, by its description and commission. Show the outcome and the actual reputation change. A win might bring household orders. A break might prompt a repair demand. Battles, ballads and even a murder can bring the same blade back into the story.
 3. **A later decision.** A relative writes, “My brother carried your sword at Marl Ford. Will you make mine to match?” Add a **Because of** link from the new brief to the report and original sale in the chronicle. The owner’s enemies may react differently.
 4. **A return.** The heirloom comes back for reforging or appears at auction. Preserve its identity through repairs, append the new work and keep the old appearance. Its history can change both the price and what the owner asks the smith to preserve.
 
