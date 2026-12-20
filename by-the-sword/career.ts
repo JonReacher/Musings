@@ -168,7 +168,7 @@ function offer(state, index: number) {
     brief = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. ' + brief
   return {
     ...base,
-    ...(occasions[base.patronId] && { occasion: { ...occasions[base.patronId] } }),
+    ...(occasions[base.title] && { occasion: { ...occasions[base.title] } }),
     request: requestFor(index),
     brief,
     index,
@@ -368,6 +368,15 @@ export function evaluatePatron(job, item, day = 1) {
   const endorsement = job.index === 2 || !referral ? '' : ' ' + praise
   const verdict = reason || (mismatch || detail) + endorsement
   return { accepted, checks, late, strong, excellent, bonus, paid, standing, verdict, referral, praise, mismatch }
+}
+
+export function fitReport(job, item, day: number) {
+  const { accepted, checks, late, verdict } = evaluatePatron(job,item,day)
+  const scores = checks.map(c => c.key+' '+c.score).join(' · ')
+  const standard = job.minimum ? 'minimum '+job.minimum+(checks.length>1?' each':'') : 'preferred, no minimum'
+  const result = accepted ? 'Meets the brief' : verdict
+  const timing = !job.due ? '' : late ? ' · Late, no premium or trust' : ' · On time'
+  return job.title+' · '+scores+' · '+standard+' · '+result+timing
 }
 
 export function deliver(state: Career, trial: boolean, item: any) {

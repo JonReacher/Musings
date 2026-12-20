@@ -8,6 +8,7 @@ for (const script of [
   'collection.browser.test.cjs',
   'billets.browser.test.cjs',
   'sets.browser.test.cjs',
+  'fit.browser.test.cjs',
   'workshop.browser.test.cjs',
   'input.browser.test.cjs',
   'gamepad.test.cjs',

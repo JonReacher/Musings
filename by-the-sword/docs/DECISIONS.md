@@ -237,4 +237,8 @@ Reserve existing signed stock by ID. Allow different grips with a shared guard o
 
 ## 2026-12-20 · Sell a set
 
-Use four local standing for a 10% increase and require Fine on both pieces. Aldith pays a quarter extra for matching guards on unasked offers. Iven pays the individual sum for consistency. A separate fixed 100 or 110 silver pair commission freezes terms without competing for the selected forge letter. Keep set receipts out of individual referrals and court progress.
+Use four local standing for a 10% increase and require Fine on both pieces. Aldith pays a quarter extra for matching guards on unsolicited offers. Iven pays the individual sum for consistency. A separate fixed 100 or 110 silver pair commission freezes terms without competing for the selected forge letter. Keep set receipts out of individual referrals and court progress.
+
+## 2026-12-20 · Fit and rework
+
+A deferred pass uses the same three recorded passes, timing settings and skill ceiling as an immediate retry. Apply the result on lift, even when worse. Either path consumes the one retry and caps improvement at 12. Omit the action on older stock without pass evidence. A late piece retains its scores and grade.

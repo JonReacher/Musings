@@ -146,22 +146,29 @@ export function abandon(s: Shop, id: number, save: () => void) {
   save()
   return true
 }
-function finish(p: Workpiece, day: number) {
+export function appraise(p: Pick<Workpiece,'type'|'parts'|'material'|'plan'|'results'>, ceiling: number) {
   const results = stages.map((key) => p.results[key]!)
-  const grade = Math.min(results.every(r => r.score >= 90) ? 3 : 2, p.challenges.hammer.ceiling, ...results.map((r) => r.gradeCap ?? 3))
+  const grade = Math.min(results.every(r => r.score >= 90) ? 3 : 2, ceiling, ...results.map((r) => r.gradeCap ?? 3))
   const factor = Math.min(...results.map((r) => r.valueFactor ?? 1))
   return {
-    ...finishedItem(p.type, p.parts, p.stamp, grade, factor),
+    ...finishedItem(p.type, p.parts, {}, grade, factor),
+    ...(p.plan && {
+      finished: measure(p.type, p.parts, p.material, p.plan, p.results as Record<Stage, StageResult>),
+    }),
+  }
+}
+
+function finish(p: Workpiece, day: number) {
+  return {
+    ...appraise(p, p.challenges.hammer.ceiling),
+    ...p.stamp,
     id: p.id,
     appearanceVersion: 1,
     f: 0,
     origin: origin(day, p.commission),
     material: p.material,
     source: p.source,
-    ...(p.plan && {
-      plan: p.plan,
-      finished: measure(p.type, p.parts, p.material, p.plan, p.results as Record<Stage, StageResult>),
-    }),
+    ...(p.plan && { plan: p.plan }),
     commission: p.commission,
     results: p.results,
   }

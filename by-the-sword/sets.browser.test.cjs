@@ -74,7 +74,20 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.locator('.entry').first().click()
     assert.match(await page.innerText('#panel'),/sold together · 100 silver total/)
     assert.equal((await read()).setSales.length,1)
+    await seed(page,s)
+    await page.click('#commissions')
+    await page.click('#pairCommission')
+    await page.evaluate(()=>{
+      const original = Storage.prototype.setItem
+      Storage.prototype.setItem = function(key,value) {
+        if (key === 'makers-career-v2') throw new DOMException('Full','QuotaExceededError')
+        return original.call(this,key,value)
+      }
+    })
+    await page.click('[data-contract="100"]')
+    assert.match(await page.innerText('#setBook [role=alert]'),/session only/)
+    assert.equal((await read()).pairOrder,undefined)
     assert.deepEqual(errors,[])
-    console.log('Named set, artwork, reserved Stock and dismantling across reload passed')
+    console.log('Named set, artwork, reserved Stock, dismantling, pad entry, sale and storage failure passed')
   } finally { await browser.close() }
 })().catch(e=>{console.error(e);process.exitCode=1})

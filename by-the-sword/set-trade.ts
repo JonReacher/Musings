@@ -54,7 +54,7 @@ export function quoteSet(state, id: number, buyer: Buyer, higher: boolean) {
     'Needs '+negotiatingStanding+' standing in '+buyers[buyer].town+'.' :
     buyer === 'collector' && match !== 'Matching guards' ? 'Aldith wants the same guard on both pieces.' :
     buyer === 'iven' && (a.tier !== b.tier || (pair &&
-      (!weights.every(Number.isFinite) || Math.abs(weights[0]-weights[1]) > .05))) ?
+      (!weights.every(Number.isFinite) || Math.abs(Math.round(weights[0]*100)-Math.round(weights[1]*100)) > 5))) ?
       'Iven needs the same tier and dagger weights within 0.05 kg.' :
     ranks.indexOf(weakest.quality) < ranks.indexOf(minimum) ?
       '#'+weakest.id+' is '+(weakest.quality || 'ungraded')+'. Both pieces must be '+minimum+' or better.' : ''
@@ -93,8 +93,11 @@ export function sellSet(state, quote?: Quote) {
 }
 
 export function collection(state) {
-  return [...(state.setSales ?? []).flatMap(sale=>sale.items.map(item=>({
+  const sets = (state.setSales ?? []).flatMap(sale=>sale.items.map(item=>({
     ...item, title:sale.quote.name, client:sale.client, setPrice:sale.quote.price,
     setMembers:sale.items.map(piece=>'#'+piece.id).join(' & '), orderId:sale.quote.orderId,
-  }))), ...state.archive]
+  })))
+  // Keep older entries stable when they predate deal numbers.
+  const sequence = item => Number(item.dealId?.split('-')[1]) || 0
+  return [...sets,...state.archive].sort((a,b)=>sequence(b)-sequence(a))
 }

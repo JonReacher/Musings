@@ -1,3 +1,5 @@
+import { stockPass, improvementLimit } from './grind'
+import { returnToWheel } from './grind-ui'
 import { acceptPair, buyers, negotiatingStanding, pairTerms, quoteSet, sellSet, terms } from './set-trade'
 import { assemble, availableMember, dismantle, members, pairing, setValue, type WeaponSet } from './sets'
 import { confirmAction, typeText } from './pad-dialog'
@@ -5,7 +7,7 @@ import { partName } from './partNames'
 import type { Shop } from './smithy'
 import './set-book.css'
 
-export function setBook(state, studio, changed: (message:string)=>void) {
+export function setBook(state, studio, changed: (message:string)=>void, stored: ()=>boolean) {
   const s: Shop = state.shop
   const book = document.createElement('dialog')
   book.id = 'setBook'
@@ -24,6 +26,7 @@ export function setBook(state, studio, changed: (message:string)=>void) {
       ' pommel'+(item.stats?' · '+item.stats[4]+' kg':'')+'</span><strong>'+(item.value||5)+' silver</strong>'
   }
   function describe(items) {
+    if (items.every(item=>item.type===0)) return '<p>Replace one sword with a dagger.</p>'
     return '<p>'+(pairing(items) || 'Choose a shared guard or pommel')+
       ' · Individual sales total '+setValue(items)+' silver</p>'
   }
@@ -80,13 +83,25 @@ export function setBook(state, studio, changed: (message:string)=>void) {
       }
     }),'data-release="'+set.id+'"')
     const weakest = items && quoteSet(state,set.id,'iven',false)?.weakest
+    const rework = items?.map(item=>{
+      const pass = stockPass(s,item)
+      if (!pass) return ''
+      return '<p>Edge '+item.results.grind.score+'/100 · One extra pass · Gain up to '+improvementLimit+
+        ' points. '+pass.warning+'</p>'+button(pass.text,()=>{
+          returnToWheel(state,item,message=>{
+            changed(message)
+            reviewing = set.id
+            render(message)
+          })
+        },'data-regrind="'+item.id+'" '+(pass.eligible?'':'disabled'))
+    }).join('') ?? ''
     const cards = items?.map(item=>button(card(item),()=>{
       book.close()
       studio.open(true,-1,item.id)
     },'class="setCard" aria-label="Inspect #'+item.id+'"')).join('')
     return '<section><h3>'+set.name+'</h3>'+(cards?'<div class="setGrid">'+cards+'</div>'+describe(items)+(weakest?'<p>Lowest grade · #'+weakest+' · '+items.find(item=>item.id===weakest).quality+'</p>':''):
       '<p>Missing member. Dismantle to release any remaining piece.</p>')+
-      (items ? button(reviewing===set.id?'Hide offers':'Review offers',()=>{
+      rework+(items ? button(reviewing===set.id?'Hide offers':'Review offers',()=>{
         reviewing = reviewing===set.id ? undefined : set.id
         render('', '[data-review="'+set.id+'"]')
       },'data-review="'+set.id+'"') : '')+release+
@@ -110,6 +125,7 @@ export function setBook(state, studio, changed: (message:string)=>void) {
     const available = s.items.filter(item=>availableMember(s,item))
     book.innerHTML = '<div class="setHeading"><h2 id="setTitle">Matched sets</h2>'+
       button('Close',()=>book.close(),'id="closeSets"')+'</div>'+
+      (stored()?'':'<p role="alert">Storage unavailable. Changes last for this session only.</p>')+
       (note?'<p role="status">'+note+'</p>':'')+
       (s.sets??[]).map(display).join('')+
       '<h3>Build a set</h3><p>Choose two daggers or a sword and dagger with the same guard or pommel. Use stock free of commissions. Reserving a piece unequips it.</p>'+

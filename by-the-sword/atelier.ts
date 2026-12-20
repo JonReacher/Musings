@@ -1,12 +1,12 @@
 import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
 import {evidence} from './provenance'
-import {forgeJob,jobById} from './career'
+import {fitReport,forgeJob,jobById} from './career'
 import {client,family,title as orderTitle} from './commission-board'
 import {specButton, editSpecs, comparison} from './specs-ui'
 import {drawLength, fitPlan, hasMeasurements, measuredFamily, preset, temperNote, type Plan} from './forge-specs'
-import {wheel,edgeAppraisal} from './grind-ui'
-import {resolveGrind} from './grind'
+import {wheel,edgeAppraisal,returnToWheel} from './grind-ui'
+import {resolveGrind,stockPass,improvementLimit} from './grind'
 import {anvil} from './hammer-ui'
 import {hammer} from './hammer'
 import {testLabel} from './assessment'
@@ -76,7 +76,9 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
  function rememberDesign(){
    const job=linked()
    if(job&&!stock&&!tools){
-     job.draft={parts:[...plans[t]],plan:specs.get(t),source:sources.get(t)}
+     const mat=design(t,plans[t].map(v=>v||1)).mat
+     const source=billet(sources.get(t))
+     job.draft={parts:[...plans[t]],plan:specs.get(t),source:source?.material===mat?source.id:undefined}
      save()
    }
  }
@@ -136,7 +138,13 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
     '<div class="billets"><button data-source="" aria-pressed="'+!source+'">2 bars · '+s.stock[d.mat]+' held</button>'+
     billets.map(b=>'<button data-source="'+b.id+'" aria-pressed="'+(source===b)+'">'+b.name+' · '+bundles(s,b.id)+' held<br>'+b.price+' silver · '+b.minutes+' min</button>').join('')+'</div>')
  }
- if(stock&&item)list.insertAdjacentHTML('beforeend',evidence(item)+comparison(item)+edgeAppraisal(item.results?.grind))
+ if(stock&&item){
+   const job=order??state.active
+   const fit=!set&&item.id&&job?.type===item.type?'<p>'+fitReport(job,item,s.day)+'</p>':''
+   const pass=stockPass(s,item)
+   const extra=pass?'<p>One extra pass · Gain up to '+improvementLimit+' points. '+pass.warning+'</p><button id="regrind" '+(pass.eligible?'':'disabled')+'>'+pass.text+'</button>':''
+   list.insertAdjacentHTML('beforeend',evidence(item)+comparison(item)+edgeAppraisal(item.results?.grind)+fit+extra)
+ }
  function assignmentButton(){
    const assigned=document.createElement('button')
    assigned.id='selectCommission'
@@ -171,6 +179,10 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
    return
  }
  if(b.id==='leave'){home();return}
+ if(b.id==='regrind'){
+   returnToWheel(state,s.items[idx],note=>{msg=note;save();render()})
+   return
+ }
  if(b.id==='viewSet'){home();$('bag').click();$('manageSets').click();return}
  if(b.id==='commission'){const item=s.items[idx];close();inspect(item);return}
  if(b.id==='toolsFamily'){tools=true;stock=false}

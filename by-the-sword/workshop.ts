@@ -1,6 +1,6 @@
 import {setBook} from './set-book'
 import {reserved} from './sets'
-import {billets,bundles,buyBillet} from './billets'
+import {billets,bundles} from './billets'
 import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron,introductionFor} from './career'
 import {commissionBoard, title, client} from './commission-board'
 import {groups} from './commission-work'
@@ -15,7 +15,7 @@ import {supplyIcon} from './atelier'
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
 import {ledger,queue} from './ledger'
-import {busy,work,advanceWork,forecast,clock,init,duration} from './shift'
+import {busy,work,buyBillet,advanceWork,forecast,clock,init,duration} from './shift'
 import {firstPerson} from './first'
 import {emblem,spread} from './journal'
 import {stations} from './stations'
@@ -299,7 +299,7 @@ function commissions(){
      studio.close()
      home()
      open(5)
-     setBook(state,studio,commit)
+     setBook(state,studio,commit,stored)
    },
    changed(){
      save()
@@ -339,7 +339,7 @@ function forgePanel(){
  return (!state.signature?action('Choose your mark',edit,true,'stamp','primary'):'')+gallery+tools}
 function rest(){return book.bed()}
 function setsButton(){
- return action('Matched sets · '+(s.sets?.length??0),()=>setBook(state,studio,commit),true,'manageSets')
+ return action('Matched sets · '+(s.sets?.length??0),()=>setBook(state,studio,commit,stored),true,'manageSets')
 }
 function pack(){
  return spread(['Stock',action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7))+ (action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+setsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+

@@ -63,7 +63,7 @@ export function refine(s:Shop,i:number){
 export function take(s:Shop,i:number){
  if(!s.items[i]||reserved(s,s.items[i].id))return null
  const [item]=s.items.splice(i,1)
- if(item===s.equipped||item.id&&item.id===s.equipped)s.equipped=null
+ if(item===s.equipped||item.id&&item.id===(s.equipped?.id??s.equipped))s.equipped=null
  return item}
 export function smelt(s:Shop,i:number){
  const item=s.items[i]

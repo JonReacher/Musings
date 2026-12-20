@@ -42,6 +42,8 @@ assert.deepEqual(missing,intact)
 const stale = reload(state)
 stale.shop.items[1].value++
 assert(!sellSet(stale,ordinary))
+stale.shop.items[1].stats[4] = String(Number(stale.shop.items[0].stats[4]) + .05)
+assert.equal(quoteSet(stale,id,'iven',false)!.reason,'')
 stale.shop.items[1].stats[4] = '1.42'
 assert.match(quoteSet(stale,id,'iven',false)!.reason,/weights/)
 stale.shop.sets.push({...stale.shop.sets[0],id:9})
@@ -75,6 +77,12 @@ assert.equal(again.silver,210)
 assert.deepEqual(again.setSales[0].items.map(i=>i.id),[1,2])
 assert.equal(collection(again)[0].history[0].dealId,again.setSales[0].dealId)
 assert.equal(collection(again)[1].history[0].dealId,again.setSales[0].dealId)
+const changed = reload(state)
+const issued = quoteSet(changed,id,'collector',false)!
+changed.shop.items[0].quality = 'Common'
+assert(!sellSet(changed,issued))
+assert.equal(changed.shop.items.length,2)
+assert.equal(changed.silver,100)
 const mixed = smith()
 const mixedId = makeSet(mixed,true)
 const unsolicited = quoteSet(mixed,mixedId,'iven',false)!

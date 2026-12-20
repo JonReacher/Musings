@@ -1,4 +1,3 @@
-import { advanceWork } from './shift'
 import type { Shop } from './smithy'
 
 // Each bundle substitutes for exactly two units at the named recipe index.
@@ -9,14 +8,3 @@ export const billets = [
 ] as const
 export const billet = (id?: string) => billets.find(b => b.id === id)
 export const bundles = (s: Shop, id: string) => s.billets?.[id] ?? 0
-
-export function buyBillet(state, id: string) {
-  const b = billet(id)
-  if (!b || !(state.silver >= b.price)) return false
-  state.silver -= b.price
-  const s = state.shop
-  s.billets ??= {}
-  s.billets[id] = bundles(s,id) + 1
-  advanceWork(state,b.minutes)
-  return true
-}

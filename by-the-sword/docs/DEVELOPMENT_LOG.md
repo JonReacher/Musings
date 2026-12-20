@@ -416,8 +416,18 @@ Next · Compare a collector’s commission with an unsolicited offer and test re
 
 ## 2026-12-20 · Session 14 · Sell a set · 980cb09
 
-[Set trade](../set-trade.ts) adds a commissioned pair, unasked offers, grade negotiation and one receipt with both items in Collection. Open Matched sets in Commissions or Inventory.
+[Set trade](../set-trade.ts) adds a commissioned pair, unsolicited offers, grade negotiation and one receipt with both items in Collection. Open Matched sets in Commissions or Inventory.
 
 Build, 16 simulations and the [set browser check](../sets.browser.test.cjs) passed. The same pair met 100 and missed 110. Checked the standing boundary, unchanged stock on refusal, one payment, missing and stale members, a mixed set and a simulated Xbox name.
 
 Next · Compare Mara and Tide Line at 80/80/55, then test an overnight grind and the weaker reserved dagger. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Session 15 · Fit and rework · 9e8e452
+
+[Inspections](../career.ts) explain the buyer’s stage requirements. The [wheel](../grind-ui.ts) forecasts both finishes. Eligible stock and reserved members can use the one remaining pass.
+
+The build and 17 simulation suites passed. At 80/80/55 Mara accepted and Tide Line missed by five. [Chromium](../fit.browser.test.cjs) compared 22:00 with 07:45 tomorrow, restored a named save, reworked the weaker tip and confirmed one payment of 110 silver after reload.
+
+The Chromium suite passed against the local development build. Also ran the commission board, regional map, Mara demo, grind and proficiency browser checks, assets and gamepad checks. Repeated the focused Collection, billet, set and fit checks during integration. Simulated full storage while accepting a set commission and verified that the old save survived. The [Guide](../start-menu.ts) and [play instructions](../README.md#collecting-and-selling-sets-in-the-development-build) explain the new actions. No release files changed.
+
+Next · Compare the existing master and Iven conversations in `workshop.ts` with [the voice examples](GAME_DESIGN.md#writing-a-characters-voice). Start the outlaw or merchant’s reply from an actual item record and check Later, focus and reopening. Physical checks for 09–10 remain open.

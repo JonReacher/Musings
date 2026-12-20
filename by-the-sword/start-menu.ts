@@ -75,6 +75,12 @@ const guide = `<h2>Your first shift</h2>
 <h2>From forge to patron</h2>
 <p>Choose parts at Forge and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
+<h2>Reading a brief</h2>
+<p>Take a sword with 80 hammer, 80 quench and 55 grind. Lady Mara values shaping and temper and sets no minimum for Last Crossing. Tide Line needs 60 grind. The same edge falls five points short. Lateness costs trust and the bonus. The blade keeps its grade.</p>
+<p>A special commission can earn its own sword name at delivery. Forge for that order and reach Masterwork with at least 90 in every stage. Find the original mark, scores and owner in Collection.</p>
+<h2>Making a pair</h2>
+<p>Trade sells Tier I billets. Choose one at the Forge in place of two wrought iron bars. Use Make for stock in Commissions to make two daggers or a sword and dagger. Give them matching guards or pommels, then open Matched sets in Inventory.</p>
+<p>Compare offers before selling. At four local standing, ask more for Fine work on both pieces. You can also agree a price with Aldith before you start. A weak edge gets one extra pass at the wheel or later from Stock. It replaces the weakest pass and can gain at most 12 points.</p>
 <h2>Playing on your device</h2>
 <p>Press and release a controller button to begin. Click the workshop to capture the mouse for continuous turning. On touchscreens use the left stick and swipe to look. Pinch a weapon to zoom, then drag to pan.</p>
 <h2>Music credits</h2>

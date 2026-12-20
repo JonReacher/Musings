@@ -1,4 +1,4 @@
-import { acceptCommission, evaluatePatron, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
+import { acceptCommission, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
 import { reserved } from './sets'
 import { groups } from './commission-work'
 import { patronPortrait } from './conversation'
@@ -82,7 +82,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
         if (claimItem(s, item.id)) restart(job)
       }))
     return `<div class="orderPiece"><strong>${item.name} · #${item.id}</strong> · ${testLabel(item)}
-      ${quote && !quote.accepted ? '<p>' + quote.verdict + '</p>' : ''}
+      ${quote ? '<p>' + fitReport(job,item,s.day) + '</p>' : ''}
       <div class="orderActions">${handOver + practice + sell + scrap}</div></div>`
   }
   function detail(job) {

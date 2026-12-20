@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { smith, forge, reload } from './campaign-fixture'
-import { buyBillet, bundles } from './billets'
+import { buyBillet } from './shift'
+import { bundles } from './billets'
 import { beginWork } from './workpiece'
 import { recipes } from './smithy'
 import { lots } from './craft'

@@ -14,7 +14,18 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Playable today · v0.14.** The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all twelve simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all seventeen simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+
+### Collecting and selling sets in the development build
+
+Open **Commissions → Matched sets** to take Aldith’s two-dagger order for 100 silver. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload. For an unsolicited offer, leave the order open for consideration and compare bids on your own stock.
+
+1. At Trade, compare an Acworth billet (8 silver, 45 minutes) with Wulfhamstead (12 silver, 15 minutes). At Forge either replaces two wrought iron bars on a Tier I design. Use the usual charcoal.
+2. Choose **Make for stock** at the Forge. Make two daggers or a sword and dagger with a shared guard or pommel. Under **Inventory → Matched sets**, select the two cards, name the set and review the offers. Aldith wants matching guards. Iven wants the same tier and consistent dagger weights.
+3. A Common piece falls short of Fine. Where an extra pass remains, check the stamina and finishing time. Lifting commits the pass, even if worse. You can also dismantle the set to free both pieces.
+4. Confirm a qualifying sale. Collection shows both members with the same deal and total price. A patron’s individual sword can earn a [special name](docs/SPECIAL_SWORDS.md) only when forged for an eligible order.
+
+Run `node collection.browser.test.cjs`, `node billets.browser.test.cjs`, `node sets.browser.test.cjs` and `node fit.browser.test.cjs` against the local build for the focused checks.
 
 ### Proficiency playtest
 

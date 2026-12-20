@@ -10,7 +10,7 @@ export function availableMember(s: Shop, item) {
 }
 
 export function members(s: Shop, ids: number[]) {
-  if (ids.length !== 2 || ids[0] === ids[1]) return
+  if (ids.length !== 2 || ids[0] === ids[1] || ids.some(id=>!Number.isSafeInteger(id)||id<=0)) return
   const pieces = ids.map(id => s.items.filter(item => item.id === id))
   if (pieces.every(matches => matches.length === 1)) return pieces.map(matches => matches[0])
 }

@@ -1,6 +1,6 @@
 # By The Sword · Input actions
 
-This inventory covers the development build through Session 08 and the [River Gate audio settings](../README.md#river-gate-audio). Start at [Forge](#three-ways-to-reach-forge) or jump to [walking](#walking-and-the-yard), [desk](#journal-and-stations), [orders and staff](#orders-and-staff), [saves](#rest-and-named-saves), [gallery](#design-tools-and-stock), [timed work](#timed-work), [inspection](#model-viewer-mark-and-delivery) or [travel](#map-and-correspondence).
+This inventory includes the [River Gate audio settings](../README.md#river-gate-audio), [materials](#session-12--materials), [set assembly](#session-13--build-a-set), [selling a set](#session-14--sell-a-set) and [rework](#session-15--fit-and-rework). Start at [Forge](#three-ways-to-reach-forge) or jump to [walking](#walking-and-the-yard), [desk](#journal-and-stations), [orders and staff](#orders-and-staff), [saves](#rest-and-named-saves), [gallery](#design-tools-and-stock), [timed work](#timed-work), [inspection](#model-viewer-mark-and-delivery) or [travel](#map-and-correspondence).
 
 ## Reading the tables
 
@@ -236,3 +236,7 @@ Choose Matched sets in Inventory or Display. Click two cards, use Button control
 ## Session 14 · Sell a set
 
 Open Matched sets from the board or Inventory. Use Button or A to accept terms, release a contract, review offers or select a qualifying price. Locked and refused quotes are disabled. Confirm to sell. [Set browser test](../sets.browser.test.cjs) covered commission acceptance, simulated pad naming, sale and Collection on reload.
+
+## Session 15 · Fit and rework
+
+Review the regular and extra finish times at the wheel. In Stock or Matched sets, choose Rework by item number with a Button or A. Missing pass evidence or a used retry hides the action. Low stamina disables it. The wheel focuses Contact. Use the same angle and lift controls as the original pass. Cancel rework or B before lift leaves the blade alone. Lifting commits the result and returns to the previous screen. [Chromium](../fit.browser.test.cjs) tested keyboard lift and pointer selection after a named restore. Physical controller feel remains open.

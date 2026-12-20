@@ -5,12 +5,13 @@ import { materials } from './smithy'
 import type { OrderRef } from './transactions'
 
 type Occasion = { purpose: string; firstRank: number; owner?: string }
+// Key by the brief, so a routine repeat customer never confers eligibility.
 export const occasions: Record<string, Occasion> = {
-  mara: { purpose: 'Retirement of the river captain', firstRank: 51, owner: 'Mara’s brother' },
-  roan: { purpose: 'Guild exhibition', firstRank: 41 },
-  enid: { purpose: 'Presentation at court', firstRank: 35 },
-  steward: { purpose: 'Hall ceremony', firstRank: 31 },
-  edric: { purpose: 'Oath hall', firstRank: 11 },
+  'Last Crossing': { purpose: 'Retirement of the river captain', firstRank: 51, owner: 'Mara’s brother' },
+  'The Winter Hall': { purpose: 'Guild exhibition', firstRank: 41 },
+  'The Orchard': { purpose: 'Presentation at court', firstRank: 35 },
+  'Vigil': { purpose: 'Hall ceremony', firstRank: 31 },
+  'The King’s Oath': { purpose: 'Oath hall', firstRank: 11 },
 }
 
 // In v1 the signed, measured item itself is the design record. Older items
@@ -54,11 +55,13 @@ export function naming(state, job, item) {
 }
 
 export function transferRecord(item, dealId: string, day: number, owner: string) {
+  const snapshot = structuredClone(item)
+  delete snapshot.edgePasses
   return {
-    ...structuredClone(item),
+    ...snapshot,
     dealId,
     firstOwner: item.firstOwner ?? owner,
-    history: [...(item.history ?? []), { day, owner, dealId }],
+    history: [...(snapshot.history ?? []), { day, owner, dealId }],
   }
 }
 
@@ -82,7 +85,9 @@ export function evidence(item) {
   if (item.results) lines.push(['hammer','quench','grind'].map(stage =>
     stage + ' ' + (item.results[stage]?.score ?? '—')).join(' · '))
   if (item.occasion) lines.push(item.occasion.purpose)
-  for (const event of item.history ?? [])
-    lines.push('Day ' + event.day + ' · ' + event.owner + ' · ' + event.dealId)
+  for (const event of item.history ?? []) {
+    if (event.kind === 'regrind') lines.push('Day '+event.day+' · Reground '+event.section+' · '+event.before+' → '+event.after)
+    else lines.push('Day ' + event.day + ' · ' + event.owner + ' · ' + event.dealId)
+  }
   return lines.length ? '<div class="by">' + lines.join('<br>') + '</div>' : ''
 }
