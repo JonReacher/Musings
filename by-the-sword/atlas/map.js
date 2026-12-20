@@ -5,9 +5,10 @@ import { names, rebelSeat, towns, roads, routeBetween } from './roads'
 import { provinces, drawTerritories, parchment } from './illustration'
 import { mapMusic } from './music'
 import { destinations, letters } from '../gifts'
+import { ironMerchant, wharf } from '../contacts'
 
 // Keep the workshop's global controls and styles out of the illustrated sheet.
-export function mountAtlas(host, { state, save, close, post, openPost, visitNell }) {
+export function mountAtlas(host, { state, save, close, post, openPost, visitNell, visitWulfric }) {
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = '<style>' + styles + '</style>' + template
   const $ = (id) => root.getElementById(id)
@@ -55,7 +56,8 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
   const completed = Array.isArray(history) ? history.filter((name) => names.includes(name)) : []
   for (const name of completed) record(name, routeTo(name))
   const market = destinations.find(stop => stop.patron === 'nell')
-  let pendingVisit = current === market.kingdom && state.travel?.pendingVisit === current
+  const contact = n => n === market.kingdom ? market.contact : n === wharf && state.supplier ? ironMerchant.name : ''
+  let pendingVisit = !!contact(current) && state.travel?.pendingVisit === current
   $('current').textContent = current
   $('restLabel').textContent = current === rebelSeat ? 'Rebel territory' : 'Current location'
   traveler.setAttribute('aria-label', 'Your horse and wagon in ' + current)
@@ -84,8 +86,8 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     town.querySelector('.ribbon').innerHTML = parchment(n, active) + '<b>' + n + '</b>'
     town.setAttribute(
       'aria-label',
-      !active ? 'Travel to ' + n : n === market.kingdom
-        ? n + ', current location. Visit ' + market.contact
+      !active ? 'Travel to ' + n : contact(n)
+        ? n + ', current location. Visit ' + contact(n)
         : n + ', current location. Open travel journal',
     )
   }
@@ -132,7 +134,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     })
     town.addEventListener('click', (e) => {
       if (journey || performance.now() < ignoreClickUntil || e.detail > 1) return
-      if (n === current && n === market.kingdom) meetNell()
+      if (n === current && contact(n)) meetContact()
       else if (n === current) openJournal(false)
       else travel(n)
     })
@@ -489,12 +491,33 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     }
     if (saveChange) persist()
   }
-  function meetNell() {
-    visitNell(market, nodes[current], () => {
-      if (!pendingVisit) return
+  function markSupplier() {
+    const town = nodes[wharf]
+    if (!state.supplier || town.querySelector('.supplier')) return
+    const pin = document.createElement('span')
+    pin.className = 'supplier'
+    pin.textContent = ironMerchant.name
+    town.title = ironMerchant.name + ' · Iron merchant'
+    town.setAttribute('aria-description', town.title)
+    town.querySelector('.town-inner').append(pin)
+  }
+  markSupplier()
+  function meetContact() {
+    function leave(changed = false) {
+      if (!pendingVisit && !changed) return
       pendingVisit = false
+      if (changed) {
+        markSupplier()
+        const message = current === wharf ? 'Bought two wrought iron' :
+          state.supplier?.by === 'nell' && state.supplier.minute === state.woolfordTrade.last
+            ? 'Charcoal bought · ' + ironMerchant.name + ' in ' + wharf : 'Bought two charcoal'
+        $('announce').textContent = message
+        $('instruction').textContent = message
+      }
       persist()
-    }, () => showPost(market))
+    }
+    if (current === wharf) visitWulfric(nodes[current], leave)
+    else visitNell(market, nodes[current], leave, () => showPost(market))
   }
   function arrive() {
     if (!journey) return
@@ -502,7 +525,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     record(journey.dest, journey)
     completed.push(current)
     journey = null
-    pendingVisit = current === market.kingdom
+    pendingVisit = !!contact(current)
     persist()
     $('highlight').classList.remove('tracing')
     highlight(null)
@@ -525,7 +548,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     )
     if (!wide() || zoom > 1 || baseH + topInset > height) lookAt(current, zoom, 380)
     music.playArrival()
-    if (pendingVisit) meetNell()
+    if (pendingVisit) meetContact()
   }
   $('pauseJourney').onclick = () => togglePause()
   $('skipJourney').onclick = arrive
@@ -575,6 +598,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
           '"></span><span class="name">' +
           name +
           (name === rebelSeat ? '<small class="rebel-note">Rebel territory</small>' : '') +
+          (name === wharf && state.supplier ? '<small>' + ironMerchant.name + ' · Iron merchant</small>' : '') +
           '</span><small>' +
           (miles ? miles + ' mi' : 'You are here') +
           '</small>' +
@@ -582,11 +606,13 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
         if (journey) row.disabled = true
         row.setAttribute(
           'aria-label',
-          miles ? 'Travel to ' + name + ', ' + miles + ' miles' : 'Find ' + name,
+          miles ? 'Travel to ' + name + ', ' + miles + ' miles' :
+            contact(name) ? 'Visit ' + contact(name) : 'Find ' + name,
         )
         row.onclick = () => {
           journal.close()
           if (miles) travel(name)
+          else if (contact(name)) meetContact()
           else findTraveler()
         }
         page.append(row)
@@ -667,7 +693,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
   measure(true)
   viewport.focus({ preventScroll: true })
   const resume = state.travel?.underway
-  if (pendingVisit) meetNell()
+  if (pendingVisit) meetContact()
   else if (names.includes(resume?.target)) travel(resume.target, resume)
   listen('pagehide', () => {
     if (journey) persist()

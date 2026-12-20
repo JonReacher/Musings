@@ -1,6 +1,9 @@
-import { acceptCommission, evaluatePatron, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
+import { acceptCommission, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
+import { reserved } from './sets'
 import { groups } from './commission-work'
 import { patronPortrait } from './conversation'
+import { matchTerms } from './patrol'
+import { causeLabel, readPatrol } from './patrol-ui'
 import { acceptOrder, deliver, matching, offers as orders, payments, visitors } from './shift'
 import { contacts, testLabel } from './assessment'
 import { claimItem } from './transactions'
@@ -16,7 +19,7 @@ export const family = job => job?.type ?? (job?.id === 2 ? 3 : job?.id === 3 ? 0
 export const title = job => job.title ?? villageTitles[job.id]
 export const client = job => job.client ?? visitors[job.id][0]
 
-export function commissionBoard(state, { atForge, start, test, inspect, changed, meetPatron }) {
+export function commissionBoard(state, { atForge, start, test, inspect, changed, meetPatron, showSets }) {
   const s = state.shop
   const board = document.createElement('dialog')
   board.id = 'commissionBoard'
@@ -32,7 +35,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
   function pending(job) {
     return groups(s).find(group => group[0].commission?.orderId === job.orderId)
   }
-  const pieces = job => s.items.filter(item => item.commission?.orderId === job.orderId)
+  const pieces = job => s.items.filter(item => !reserved(s,item.id) && item.commission?.orderId === job.orderId)
   function status(job) {
     if (!job.due) return 'Available'
     const work = pending(job)?.[0]
@@ -81,15 +84,16 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
         if (claimItem(s, item.id)) restart(job)
       }))
     return `<div class="orderPiece"><strong>${item.name} · #${item.id}</strong> · ${testLabel(item)}
-      ${quote && !quote.accepted ? '<p>' + quote.verdict + '</p>' : ''}
+      ${quote ? '<p>' + fitReport(job,item,s.day) + '</p>' : ''}
       <div class="orderActions">${handOver + practice + sell + scrap}</div></div>`
   }
   function detail(job) {
+    const cause = job.cause ? button(causeLabel, () => readPatrol(state,board.querySelector('#boardCause')!), 'boardCause') : ''
     if (patronPortrait(job.index) && !job.due) {
-      const id = job.index === 1 ? 'meetMara' : 'meetIven'
+      const id = job.cause ? 'meetWatch' : job.index === 1 ? 'meetMara' : 'meetIven'
       const referral = introductionFor(state, job.index)
       return '<small>' + client(job) + '</small><h2>' + title(job) + '</h2>' + (referral ? '<p>'+referral+'</p>' : '') +
-        button('Speak to ' + client(job), () => meetPatron(job, board.querySelector('#'+id),
+        cause + button('Speak to ' + client(job), () => meetPatron(job, board.querySelector('#'+id),
           () => begin(state.active), message => render(null, message)), id, true)
     }
     const village = job.id != null
@@ -100,7 +104,8 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       types[job.type] + ' · Tier ' + job.tier + '+ · ' + job.focus.join(', ') + (job.minimum ? ' ≥ ' + job.minimum : ' preferred') +
       (job.index === 8 ? ' · Masterwork' : '')
     let html = `<small>${client(job)} · ${due ? (due < s.day ? 'Late' : 'Due day ' + due) : days + ' days'}</small>
-      <h2>${title(job)}</h2><p>“${village ? visitors[job.id][2] : job.brief}”</p>
+      <h2>${title(job)}</h2>${cause}<p>“${village ? visitors[job.id][2] : job.brief}”</p>
+      ${job.matchParts ? '<p>' + matchTerms(job) + '</p>' : ''}
       <div class="orderTerms">${terms}<br>${fee} silver${village ? '' : ' + stock value' + (job.deposit ? ' · ' + job.deposit + ' deposit included' : '')}</div>`
     if (!job.due) {
       return html + button('Accept & start', () => {
@@ -163,7 +168,8 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     board.innerHTML = `<div class="boardHead"><h2 id="boardTitle">Commissions</h2>
       <span>Day ${s.day} · ${state.silver} silver</span><button id="closeBoard" aria-label="Close commissions">×</button></div>
       <div class="boardBody"><div class="orderList">${active ? '<small>Active</small>' + active : ''}
-      ${available ? '<small>Available</small>' + available : ''}${free}</div>
+      ${available ? '<small>Available</small>' + available : ''}${free}
+      ${button(state.pairOrder?'Aldith · Accepted pair':'Matched sets · Pair commission',()=>{board.close();showSets()},'pairCommission')}</div>
       ${selected ? '<button id="allOrders">‹ All commissions</button>' : ''}
       <div class="orderDetail">${message ? '<div role="status">' + message + '</div>' : ''}
       ${selected ? detail(selected) : '<div class="boardIntro">' + emblem('poster') + '<h2>Choose a commission</h2><p>Review the brief, work in progress and finished pieces.</p></div>'}

@@ -7,6 +7,7 @@ import {
   river,
   type Shipment,
 } from './transactions'
+import { reserved } from './sets'
 import { types } from './smithy'
 
 // The market and guild accept unsolicited parcels. A letter opens the next address.
@@ -94,7 +95,7 @@ export function stock(state) {
   const sent = new Set(letters(state).map((g) => g.item.id))
   return state.shop.items.filter(
     (item) =>
-      Number.isSafeInteger(item.id) && item.id > 0 && !item.commission && !sent.has(item.id),
+      Number.isSafeInteger(item.id) && item.id > 0 && !reserved(state.shop,item.id) && !item.commission && !sent.has(item.id),
   )
 }
 

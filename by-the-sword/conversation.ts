@@ -1,19 +1,21 @@
 import './conversation.css'
+import { secondWatch } from './patrol'
 
 export function patronPortrait(index: number) {
   if (index === 1) return 'mara'
-  if (index === 2) return 'iven'
+  if (index === 2 || index === secondWatch) return 'iven'
 }
 
 type Conversation = {
   speaker: string
-  portrait: 'iven' | 'nell' | 'mara' | 'master'
+  portrait: 'iven' | 'nell' | 'mara' | 'master' | 'wren' | 'wulfric'
   place: string
   heading: string
   message: string
   terms: string[]
   action: string
-  back: string
+  back?: string
+  option?: { label: string; choose: () => void }
   confirm: () => void
   dismiss?: () => void
 }
@@ -44,13 +46,21 @@ export function converse(talk: Conversation, returnTo: HTMLElement) {
   }
   const [accept, later] = dialog.querySelectorAll('button')
   accept.textContent = talk.action
-  later.textContent = talk.back
+  if (talk.back) later.textContent = talk.back
+  else later.remove()
+  if (talk.option) {
+    const option = document.createElement('button')
+    option.textContent = talk.option.label
+    option.onclick = () => { if (dialog.open) dialog.close('option') }
+    accept.after(option)
+  }
   accept.onclick = () => { if (dialog.open) dialog.close('confirm') }
   later.onclick = () => dialog.close()
   dialog.onclose = () => {
     dialog.remove()
     returnTo.focus({preventScroll:true})
     if (dialog.returnValue === 'confirm') talk.confirm()
+    else if (dialog.returnValue === 'option') talk.option?.choose()
     else talk.dismiss?.()
   }
   document.body.append(dialog)

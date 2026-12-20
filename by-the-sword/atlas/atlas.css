@@ -193,6 +193,18 @@ button svg {
   transition: transform 0.22s;
   transform-origin: 50% 90%;
 }
+.town .supplier {
+  position: absolute;
+  top: 0;
+  left: 72%;
+  padding: .22em .62em;
+  background: #293e35;
+  color: #ffedb2;
+  font: bold max(13px, 16em) Georgia, serif;
+  border: 1px solid #ffdb86;
+  box-shadow: 0 2px 5px #291303ad;
+  border-radius: 1em;
+}
 .town-inner:before {
   content: '';
   position: absolute;

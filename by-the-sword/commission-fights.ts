@@ -2,9 +2,8 @@ import { commissionDemo } from './storage'
 import { pauseMusicFor } from './soundtrack'
 import { Matrix3, Vector3, type Mesh, type ShaderMaterial } from 'three'
 import { guardX, metresPerUnit, sword } from './sword'
-import { design } from './smithy'
 import { hasMeasurements } from './forge-specs'
-import { swordBout } from './sword-bout'
+import { replayBout } from './sword-bout'
 import { createPlayer, duration } from './encounters/player'
 
 // Only the two swords explicitly used in combat have an encounter. The
@@ -16,7 +15,7 @@ function encounter(piece) {
   if (!sport && !(piece.patronId === 'iven' && piece.title === 'First Light')) return
 
   const measured = hasMeasurements(piece)
-  const bout = measured ? swordBout(sport, piece.finished) : legacyBout(sport, piece)
+  const bout = replayBout(sport, piece)
   const { film, action, observations } = bout
   const { win } = film
   const intent = measured ? piece.plan.intent : 0
@@ -42,51 +41,6 @@ function encounter(piece) {
     title: sport ? 'Marl Ford · Tournament final' : 'Blackthorn Wood · Ambush',
     fighters: sport ? ['Mara’s brother', 'Sir Beran'] : ['Iven’s patrolman', 'Will Fen'],
   }
-}
-
-// Keep the outcome of a pre-measurement replay, including old stock
-// delivered after upgrading. No fabricated plan is written to its save.
-function legacyBout(sport: boolean, piece) {
-  const [, speed, handling, length, mass, balance] =
-    Array.isArray(piece.stats) && piece.stats.length === 6 && piece.stats.every(v => Number.isFinite(+v))
-      ? piece.stats : design(0, piece.parts).stats
-  const { hammer, quench, grind } = piece.results
-  const craft = (hammer.score + quench.score + grind.score) / 3
-  const arm = Math.min(1, 0.82 + (Number(length) - 50) * 0.004)
-  const recovery = Math.round(
-    385 + (+mass - 1.3) * 42 - (speed - 50) * 4 - (handling - 41) * 2 + (100 - craft) * 0.95,
-  )
-  const skillMargin = sport ? -8 : 3
-  const win = skillMargin + (craft - 72) * 0.38 + (handling - 41) * 0.22 >= 0
-  const style = arm > 0.894 ? 'reach' : recovery < 364 ? 'feint' : 'counter'
-  const film = {
-    men: [
-      { role: 0, mace: false, custom: true, arm, p: [(arm - 0.074) * 100, +mass, balance] },
-      {
-        role: sport ? 0 : 1,
-        mace: !sport,
-        arm: sport ? 0.934 : 0.54,
-        p: sport ? [86, 1.24, 11] : [65, 1.23, 29],
-      },
-    ],
-    set: sport ? 0 : 1,
-    recovery,
-    win,
-    tech: win ? style : sport ? 'feint' : 'break',
-  }
-
-  const action = win
-    ? {
-        reach: 'He kept his distance and landed the point as the other man stepped in.',
-        counter: 'He turned the blow aside and struck before the guard came back up.',
-        feint: 'He drew the guard high and cut beneath it.',
-      }[style]
-    : sport
-      ? 'My brother took the bait. He raised his shield and left his leg open.'
-      : 'The rebel knocked his guard aside. He never got it back up.'
-  return { film, action, observations: [
-    'Shape ' + hammer.score, 'Quench ' + quench.score, 'Edge ' + grind.score,
-  ] }
 }
 
 // The inspection model lies along X. Copy child transforms only, never

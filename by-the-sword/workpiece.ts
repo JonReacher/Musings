@@ -1,3 +1,4 @@
+import { origin } from './provenance'
 import { fitPlan, measure, measuredFamily, preset, type Plan, type Request } from './forge-specs'
 import { canForge, design, finishedItem, level, spend, type Shop } from './smithy'
 import { lots, nominal } from './craft'
@@ -25,6 +26,7 @@ export type Workpiece = {
   type: number
   parts: number[]
   material: number
+  source?: string
   stamp: Signature
   plan?: Plan
   commission?: OrderRef
@@ -88,8 +90,9 @@ export function beginWork(
   save: () => void,
   order?: OrderRef & { request?: Request },
   draft?: Plan,
+  source?: string,
 ) {
-  if (!canForge(s, type, parts, stamp, count)) return false
+  if (!canForge(s, type, parts, stamp, count, source)) return false
   const { d, tier, mat } = design(type, parts)
   const minutes = stageMinutes(tier)
   const smithing = level(s)
@@ -108,6 +111,7 @@ export function beginWork(
     type,
     parts: [...parts],
     material: mat,
+    source,
     ...(measuredFamily(type) && {
       plan: fitPlan(type, parts, draft ?? preset(type, order?.request?.intent ?? (type === 4 ? 2 : 0))),
     }),
@@ -122,7 +126,8 @@ export function beginWork(
     },
   }))
   s.stock[1] -= count
-  s.stock[mat] -= 2 * count
+  if (source) s.billets![source] -= count
+  else s.stock[mat] -= 2 * count
   lots(s)
   save()
   return true
@@ -141,18 +146,29 @@ export function abandon(s: Shop, id: number, save: () => void) {
   save()
   return true
 }
-function finish(p: Workpiece) {
+export function appraise(p: Pick<Workpiece,'type'|'parts'|'material'|'plan'|'results'>, ceiling: number) {
   const results = stages.map((key) => p.results[key]!)
-  const grade = Math.min(results.every(r => r.score >= 90) ? 3 : 2, p.challenges.hammer.ceiling, ...results.map((r) => r.gradeCap ?? 3))
+  const grade = Math.min(results.every(r => r.score >= 90) ? 3 : 2, ceiling, ...results.map((r) => r.gradeCap ?? 3))
   const factor = Math.min(...results.map((r) => r.valueFactor ?? 1))
   return {
-    ...finishedItem(p.type, p.parts, p.stamp, grade, factor),
-    id: p.id,
-    material: p.material,
+    ...finishedItem(p.type, p.parts, {}, grade, factor),
     ...(p.plan && {
-      plan: p.plan,
       finished: measure(p.type, p.parts, p.material, p.plan, p.results as Record<Stage, StageResult>),
     }),
+  }
+}
+
+function finish(p: Workpiece, day: number) {
+  return {
+    ...appraise(p, p.challenges.hammer.ceiling),
+    ...p.stamp,
+    id: p.id,
+    appearanceVersion: 1,
+    f: 0,
+    origin: origin(day, p.commission),
+    material: p.material,
+    source: p.source,
+    ...(p.plan && { plan: p.plan }),
     commission: p.commission,
     results: p.results,
   }
@@ -199,6 +215,7 @@ export function resolveStage<T>(
   }
   const next = stages[stages.indexOf(stage) + 1]
   s.pending = []
+  const finished = []
   group.forEach((p, i) => {
     const r = (p.results[stage] = results[i])
     const { tier, d } = design(p.type, p.parts)
@@ -207,9 +224,10 @@ export function resolveStage<T>(
     if (next) {
       p.stage = next
       s.pending.push(p)
-    } else s.items.unshift(finish(p))
+    } else finished.push(p)
   })
   advanceWork(state, group.reduce((n, p) => n + p.challenges[stage].minutes, 0))
+  for (const p of finished) s.items.unshift(finish(p, s.day))
   save()
   return true
 }

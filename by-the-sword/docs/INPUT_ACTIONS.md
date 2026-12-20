@@ -1,6 +1,6 @@
 # By The Sword · Input actions
 
-This inventory covers the development build through Session 08 and the [River Gate audio settings](../README.md#river-gate-audio). Start at [Forge](#three-ways-to-reach-forge) or jump to [walking](#walking-and-the-yard), [desk](#journal-and-stations), [orders and staff](#orders-and-staff), [saves](#rest-and-named-saves), [gallery](#design-tools-and-stock), [timed work](#timed-work), [inspection](#model-viewer-mark-and-delivery) or [travel](#map-and-correspondence).
+This inventory includes the [River Gate audio settings](../README.md#river-gate-audio), [materials](#session-12--materials), [set assembly](#session-13--build-a-set), [selling a set](#session-14--sell-a-set), [rework](#session-15--fit-and-rework) and [Wren, Wulfric and Second Watch](../README.md#wren-wulfric-and-second-watch). Start at [Forge](#three-ways-to-reach-forge) or jump to [walking](#walking-and-the-yard), [desk](#journal-and-stations), [orders and staff](#orders-and-staff), [saves](#rest-and-named-saves), [gallery](#design-tools-and-stock), [timed work](#timed-work), [inspection](#model-viewer-mark-and-delivery) or [travel](#map-and-correspondence).
 
 ## Reading the tables
 
@@ -86,6 +86,9 @@ Starting or restoring a career requests fullscreen on the final activation. Choo
 | Context and action | Binding and focus | Effect and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
 | Overview · Ask the master | Follow his suggestion, choose Back to journal or press Escape. | Return focus to the link or go to the suggested station or conversation. The player must accept a brief separately. | [portraits](../portraits.browser.test.cjs) | A, B · read |
+| Overview · Wren | Speak to Wren with a free dagger. Choose the guard reply or Later. | One press records one private demonstration. Escape returns to Wren. A missing portrait keeps both buttons. | [contacts](../contacts.browser.test.cjs) | Held A, B, A after release · simulated |
+| Overview · Wren’s pair | Reopen Wren, review both IDs and the premium, choose Sell pair or Later. Ask for his name on the receipt. | Selling moves both pieces. The introduction can wait. Reopening keeps the receipt and returns focus to Wren. | contacts | A, B · read |
+| Journal, board and Collection · patrol | Patrol report or Because of opens the dated letter. Because of · First Light opens the receipt. Back to report returns to the letter. | Reading has no cost. Escape closes to the original button. Second Watch uses the standard patron controls and a prefilled draft. | [patrol](../patrol.browser.test.cjs), [wharf](../wharf.browser.test.cjs) | A to receipt, B to journal · simulated |
 | Overview · patron brief | Accept `briefN` or Release brief buttons. Last Crossing and First Light open conversations. | Accept each unlocked brief once. Review later keeps the invitation. Release appears from brief index 2 when that commission has no unfinished piece. It frees matching stock. | fp (Osric and Mara), release read | A, confirm release · run (accept Osric) |
 | Overview · First Light | Speak to Quartermaster Iven. Accept brief has focus. Review later or Escape returns to the speaker button. | A held press cannot accept. Acceptance returns to the Commission heading. Missing art keeps both choices. | [integrated](../integrated.browser.test.cjs) · click, Enter, arrows, Escape, muted fallback | A opens, release and press again to accept. B returns · simulated |
 | Journal · village business | Orders or Staff categories | Orders opens even when empty. Plan production opens staff. The Orders page links to Production. | shift, delegation. Order links read | LB/RB or A · read |
@@ -196,7 +199,9 @@ The [proficiency check](../proficiency.browser.test.cjs) compares the anvil, gol
 | Map · zoom | +, =, − keys, zoom buttons, wheel, pinch, double-click empty map | Keys repeat. Wheel and pinch zoom about pointer or midpoint. Double-click switches between 1× and 2×. Limits 1–3.5×. | Read | Hold LT/RT · probe |
 | Map · locate | Find traveler button, Home or 0 key | Button follows moving wagon or centers town. Home/0 return to current town at 1×. | Read | A · read |
 | Map · travel | Town button on painting or Kingdoms list | One choice starts route and focuses viewport. Towns and list rows disabled during travel. Arrival records once. | regional-map, input | A · run (list) |
-| Map · current location | Current town or satchel button → Kingdoms. The Wulfhamstead marker reopens Nell instead. Current row finds traveler. | Available at rest. Journal opens with Close focused. | input, regional-map (satchel), integrated (Wulfhamstead) | RB focuses satchel, A opens · read |
+| Map · current location | Current town or satchel → Kingdoms. Wulfhamstead reopens Nell. Hrafnaburh reopens Wulfric after introduction. Other current rows find the traveler. | Available at rest. Journal opens with Close focused. | input, regional-map (satchel), integrated (Wulfhamstead), contacts | RB focuses satchel, A opens · read |
+| Wulfhamstead · trade | Move right from Gifts & letters to Buy charcoal. | Available once per day with 2 silver. Second trading day adds Wulfric if unknown. Back to map remains available. | contacts | D-pad, A or B · read |
+| Hrafnaburh · iron | Arrive or select the marked town. Buy two or choose Later. | One lot daily for 6 silver. A refusal leaves Back to map focused. Closing returns focus to the town. | contacts, wharf | B, A to reopen, A to buy · simulated |
 | Wulfhamstead · Nell | Gifts & letters has focus and opens Woolford. Back to map or Escape returns to the town. | Finishing or skipping opens one visit. Reload during a visit restores it on map entry. Reading and reopening are free. | [integrated](../integrated.browser.test.cjs) · click, Escape, reload, reduced motion | A selects, B to town, B again to journal · simulated back |
 | Travel journal · history and pages | Book button opens Journeys. Kingdoms or Journeys tab buttons switch pages | History is read-only. Choosing another town closes journal and starts travel. | regional-map, input | Y for book, LB/RB tabs · run |
 | Travel journal · back | Close button, Escape or click/tap outside panel | One layer. Focus returns to opener if still present. Keyboard tab activation stays inside. | regional-map (Escape), input (tabs), backdrop read | B · probe |
@@ -224,3 +229,19 @@ Use a fresh browser profile so testing cannot overwrite a real career. Note the 
 ## Recheck after an input change
 
 Build and serve `dist/` on port 3000 following the [README](../README.md). Run `node test.cjs`, `npm run test:sim` and the affected focused suites. [Input](../input.browser.test.cjs) checks focus changes, held Enter, Escape and Space, text entry and reload. [Workshop](../workshop.browser.test.cjs) checks Forge routes, Escape returning to the desk, manual takeover and reload during a walk. [Yard](../yard.test.ts) samples full route segments and movement between frames. [Specs](../specs.browser.test.cjs) exercises the measured sword and replay. [Hammer](../hammer.browser.test.cjs) holds Enter across the stage boundary. [Grind](../grind.browser.test.cjs) checks intentional holds, interruption and lift. [Menus](../menus.browser.test.cjs) checks keyboard, mouse and simulated controller navigation on desktop and narrow viewports. [Gamepad](../gamepad.browser.test.cjs) follows the opening career through named restore and travel using simulated controller samples. Keep a separate record for physical devices.
+
+## Session 12 · Materials
+
+At Trade activate an affordable billet with a Button or A. At Forge choose two bars or a named Tier I source in the catalogue with the same controls. Forge stays disabled for missing supplies. The catalogue redraws on selection. [Chromium](../billets.browser.test.cjs) covered pointer and reload. Pad path read.
+
+## Session 13 · Build a set
+
+Choose Matched sets in Inventory or Display. Click two cards, use Button controls or move and press A. Name & reserve needs a shared guard or pommel. Type a name or use the pad text grid. Select a reserved card for 3D Stock and View set to return. Confirm Dismantle to release. Close, Escape or B returns to Inventory. [Browser check](../sets.browser.test.cjs) covered mouse and Enter. Pad grid traced.
+
+## Session 14 · Sell a set
+
+Open Matched sets from the board or Inventory. Use Button or A to accept terms, release a contract, review offers or select a qualifying price. Locked and refused quotes are disabled. Confirm to sell. [Set browser test](../sets.browser.test.cjs) covered commission acceptance, simulated pad naming, sale and Collection on reload.
+
+## Session 15 · Fit and rework
+
+Review the regular and extra finish times at the wheel. In Stock or Matched sets, choose Rework by item number with a Button or A. Missing pass evidence or a used retry hides the action. Low stamina disables it. The wheel focuses Contact. Use the same angle and lift controls as the original pass. Cancel rework or B before lift leaves the blade alone. Lifting commits the result and returns to the previous screen. [Chromium](../fit.browser.test.cjs) tested keyboard lift and pointer selection after a named restore. Physical controller feel remains open.

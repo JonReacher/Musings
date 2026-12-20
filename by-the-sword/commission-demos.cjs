@@ -24,6 +24,24 @@ for (const [name, count] of [['last-crossing', 1], ['first-light', 2]]) {
       verdict:'I’ll recommend you to Quartermaster Iven.',
     })
     writeDemo('recommended', data)
+
+    // Sessions 16–18. Start with enough stock to try either introduction
+    // and the actual handover. No decision, payment or report is pre-set.
+    const piece = (id, type, parts, value) => ({
+      id, type, parts, value, m:16, initials:'', f:0, material:4, tier:1,
+      name:type ? 'Common Dagger' : 'Common Sword', quality:'Common', wear:.43,
+      results:Object.fromEntries(['hammer','quench','grind'].map(key =>
+        [key, {score:90, disposition:'continue', reasons:[]}])),
+    })
+    const plan = [91,1.25,11,.138]
+    data.silver = 10
+    data.shop.serial = 5
+    data.shop.stock[4] = 0
+    data.shop.items = [
+      {...piece(3,0,[1,6,6,6],85), plan:{intent:1,values:plan}, finished:{values:plan,temper:90}},
+      piece(4,3,[1,6,1,1],19), piece(5,3,[1,6,6,1],19),
+    ]
+    writeDemo('wharf',data)
   }
 }
 

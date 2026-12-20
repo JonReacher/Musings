@@ -1,3 +1,5 @@
+import {reserved, type WeaponSet} from './sets'
+import {billet,bundles} from './billets'
 import {partName} from './partNames'
 import {need,ranks,value} from './craft'
 // Fictional game economy. All values are abstract inventory units.
@@ -17,6 +19,9 @@ export function fresh(){
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh> & {
+ sets?: WeaponSet[]
+ setSerial?: number
+ billets?: Record<string, number>
  shift?: ReturnType<typeof import('./shift').init>
  held?: import('./workpiece').Workpiece[][]
  forgeOrder?: string | null
@@ -56,12 +61,13 @@ export function refine(s:Shop,i:number){
  s.stock[a]-=n;s.stock[b]+=k;if(i)s.stock[1]--;if(i===7)s.stock[3]++
  return result+' · +'+k+' '+materials[b]+(i===7?' · +1 Crude iron':'')}
 export function take(s:Shop,i:number){
+ if(!s.items[i]||reserved(s,s.items[i].id))return null
  const [item]=s.items.splice(i,1)
- if(item===s.equipped||item.id&&item.id===s.equipped)s.equipped=null
+ if(item===s.equipped||item.id&&item.id===(s.equipped?.id??s.equipped))s.equipped=null
  return item}
 export function smelt(s:Shop,i:number){
  const item=s.items[i]
- if(!item||!s.stock[1])return ''
+ if(!item||reserved(s,item.id)||!s.stock[1])return ''
  let result=spend(s,cost(s,16),14+item.tier*4,false,20+10*item.tier)
  if(!result)return ''
  take(s,i);s.stock[1]--
@@ -84,10 +90,11 @@ export function design(t:number,p:number[]){
  return {tier,d,mat:tier+3,stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
 }
 export const forgeEnergy=40
-export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number){
+export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number,source?:string){
  if(!slots[t]||!Number.isInteger(count)||count<1||count>5||s.pending.length)return false
  const {d,mat}=design(t,p)
- return !!stamp&&ready(s)&&level(s)>=d&&s.stamina>=forgeEnergy*count&&s.stock[1]>=count&&s.stock[mat]>=2*count&&
+ return !!stamp&&ready(s)&&level(s)>=d&&s.stamina>=forgeEnergy*count&&s.stock[1]>=count&&
+ (source ? billet(source)?.material===mat&&bundles(s,source)>=count : s.stock[mat]>=2*count)&&
  p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))}
 export function finishedItem(t:number,p:number[],stamp:any,q:number,factor:number){
  const {tier,stats}=design(t,p)

@@ -1,9 +1,10 @@
+import { finishTime, forecast } from './shift'
 import { measure } from './forge-specs'
 import { prepareGrind, stopForgeSound } from './forge-audio'
 import { confirmAction } from './pad-dialog'
 import { padHandlers } from './gamepad'
 import {
-  alignment, drift, grind, improvementLimit, inspectPass, liftHalfWidth, onTarget, reworkOffer,
+  alignment, drift, grind, improvementLimit, inspectPass, liftHalfWidth, onTarget, reworkOffer, stockPass, reworkStock,
   sections, step, sweepMs, timing, type Pass, type Trace,
 } from './grind'
 import type { Shop } from './smithy'
@@ -36,12 +37,12 @@ function summary(result: StageResult, includeSections = true) {
 }
 
 export function edgeAppraisal(result?: StageResult) {
-  return result && !result.reasons.includes('automatic') ?
+  return result?.reasons && !result.reasons.includes('automatic') ?
     '<p class="edge-report">' + summary(result) + '</p>' : ''
 }
 
 export function edgeReply(result?: StageResult) {
-  if (!result || result.reasons.includes('automatic')) return ''
+  if (!result?.reasons || result.reasons.includes('automatic')) return ''
   if (result.score >= 90) return ' The edge is even from base to tip.'
   const name = sections.find(s => diagnosis(result.reasons, s) !== 'steady')
   if (!name) return ' I can still see where the edge was reworked.'
@@ -60,10 +61,20 @@ const gauge = (key: string, label: string) => `
   <div class="readout">${label}<span class="${key}-text"></span></div>
   <div class="gauge"><b class="${key}"></b></div>`
 
-export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void, setAside: () => void) {
-  const piece = shop.pending[0], settings = piece.challenges.grind
+export function returnToWheel(state, item, changed: (message:string)=>void) {
+  const offer = stockPass(state.shop,item)
+  if (!offer?.eligible) return
+  wheel(state.shop,offer.text,trace=>{
+    if (trace.rework && reworkStock(state,item,trace.rework))
+      changed('#'+item.id+' · '+item.quality+' · Edge '+item.results.grind.score+'/100 · Extra pass used')
+  },()=>{},offer)
+}
+
+export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void, setAside: () => void,
+  retry?: ReturnType<typeof stockPass>) {
+  const piece = shop.pending[0], settings = retry?.settings ?? piece.challenges.grind
   const sweep = sweepMs(settings), liftHalf = liftHalfWidth(settings)
-  const trace: Trace = { passes: [] }
+  const trace: Trace = { passes: retry?.passes ?? [] }
   const dialog = document.createElement('dialog')
   dialog.id = 'grind'
   dialog.setAttribute('aria-labelledby', 'wheel-title')
@@ -126,6 +137,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     rows[section].querySelector('span')!.textContent = drift(section) > 0 ? 'Drifts →' : '← Drifts'
     note.textContent = (trace.passes.length === sections.length ? 'Rework · ' : '') +
       sections[section] + ' pass · Adjust even while holding.'
+    if (retry) note.textContent += ' Lift commits this pass, even if worse.'
     contact.focus()
     draw(0)
   }
@@ -144,12 +156,14 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     }
     accept.hidden = false
     accept.focus()
+    const minutes = shop.pending.reduce((sum,p)=>sum+p.challenges.grind.minutes,0)
+    accept.textContent = 'Finish & stock · '+forecast(shop,minutes+(trace.rework ? Math.ceil(minutes/2) : 0))
     if (trace.rework || result.score >= 90) return
     const offer = reworkOffer(shop, trace.passes)
     redo.hidden = false
     redo.disabled = !offer.eligible
     redo.textContent = 'Rework ' + sections[offer.section] + ' · +' + offer.minutes +
-      ' min · ' + offer.stamina + ' stamina'
+      ' min · ' + offer.stamina + ' stamina · Finish ' + finishTime(shop,minutes+offer.minutes)
     note.textContent += offer.eligible ?
       '. One retry replaces this pass, even if worse. Gain up to ' + improvementLimit + ' points.' :
       '. Too little stamina for rework.'
@@ -199,6 +213,11 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     if (document.hidden) return interrupt()
     stop()
     pass.lift = Math.max(0, stamp - start)
+    if (retry) {
+      close()
+      commit({ passes:trace.passes, rework:pass })
+      return
+    }
     const result = inspectPass(pass, section, settings)
     rows[section].querySelector('span')!.textContent = diagnosis(result.reasons, sections[section])
     if (trace.passes.length === sections.length) trace.rework = pass
@@ -210,6 +229,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   const aside = find('.setAside')
   aside.onclick = () => {
     interrupt()
+    if (retry) return close()
     confirmAction('Set the piece aside? Your next attempt starts at the first grinding pass.', () => {
       close()
       setAside()
@@ -279,5 +299,10 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   }
   document.body.append(dialog)
   dialog.showModal()
-  prepare(0)
+  if (retry) {
+    find('small').textContent = 'Grinding wheel · One extra pass'
+    aside.textContent = 'Cancel rework'
+    rows.forEach((row,i)=>row.querySelector('span')!.textContent = 'Kept')
+  }
+  prepare(retry?.section ?? 0)
 }

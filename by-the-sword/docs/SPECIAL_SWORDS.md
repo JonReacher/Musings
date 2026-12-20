@@ -1,6 +1,6 @@
 # By The Sword · Special sword names
 
-These are the 60 names a sword can earn in the [planned campaign](GAME_DESIGN.md#when-a-sword-earns-a-name). Most swords leave the forge unnamed, including many that delight their buyers.
+These are the 60 names a sword can earn in the [development build](GAME_DESIGN.md#when-a-sword-earns-a-name). Most swords leave the forge unnamed, including many that delight their buyers.
 
 ## When to use the list
 

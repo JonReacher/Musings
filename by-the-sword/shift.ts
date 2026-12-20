@@ -1,4 +1,7 @@
-import {river,advanceShipments,transferItem,changeReputation} from './transactions'
+import { billet, bundles } from './billets'
+import { reserved } from './sets'
+import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
+import { settlePatrol } from './patrol'
 import { unlink } from './commission-work'
 function identifyOrders(x) {
   for(const o of x.orders) {
@@ -230,6 +233,8 @@ export function advanceMinutes(state, minutes) {
     x = init(s)
   x.minute += minutes
   while (x.minute >= 1440) {
+    // Resolve news through midnight before the next day's visitor eligibility.
+    settlePatrol(state, s.day * 1440)
     x.minute -= 1440
     s.day++
     s.energy = 100
@@ -261,6 +266,7 @@ export function advanceMinutes(state, minutes) {
   }
   identifyOrders(x)
   advanceShipments(state)
+  settlePatrol(state, calendarMinute(s))
   while (remaining > 0 && x.queue.length) {
     const q = x.queue[0],
       dt = Math.min(q.left, remaining)
@@ -327,7 +333,7 @@ export function matching(s, id) {
   return s.items
     .filter(
       (a) =>
-        a.id && (!a.commission || a.commission.orderId === order?.orderId) &&
+        a.id && !reserved(s,a.id) && (!a.commission || a.commission.orderId === order?.orderId) &&
         a.quality &&
         a.quality !== 'Rough' &&
         (id === 2 ? a.type === 3 : a.type === 0 && a.parts?.[1] === 2),
@@ -443,12 +449,25 @@ export function advanceWork(state, minutes) {
   const start = init(state.shop).minute
   advanceMinutes(state, elapsedWork(start, minutes))
 }
-export function forecast(s, minutes, staff=false) {
+export function finishTime(s, minutes, staff=false) {
   const end = s.shift.minute + (staff ? minutes : elapsedWork(s.shift.minute, Math.ceil(minutes)))
   const time = [Math.floor(end / 60) % 24, Math.floor(end % 60)]
     .map(n => String(n).padStart(2, '0')).join(':')
-  return minutes + ' min → ' + (end >= 1440 ? 'D' + (s.day + Math.floor(end / 1440)) + ' ' : '') +
-    time
+  return (end >= 1440 ? 'D' + (s.day + Math.floor(end / 1440)) + ' ' : '') + time
+}
+export function forecast(s, minutes, staff=false) {
+  return minutes + ' min → ' + finishTime(s,minutes,staff)
+}
+
+export function buyBillet(state, id: string) {
+  const b = billet(id)
+  if (!b || !(state.silver >= b.price)) return false
+  state.silver -= b.price
+  const s = state.shop
+  s.billets ??= {}
+  s.billets[id] = bundles(s,id) + 1
+  advanceWork(state,b.minutes)
+  return true
 }
 
 export function assignments(s) {
@@ -466,7 +485,7 @@ export function assign(s, task) {
   const x = init(s)
   if (!s.helper || x.debt || !task || s.helperXP < task.min*10 || s.energy < task.energy ||
       task.inputs.some(([i,n]) => s.stock[i] < n) ||
-      (task.item && !s.items.includes(task.item))) return false
+      (task.item && (task.item.id || !s.items.includes(task.item)))) return false
   if (task.item) s.items.splice(s.items.indexOf(task.item),1)
   for (const [i,n] of task.inputs) s.stock[i] -= n
   s.energy -= task.energy

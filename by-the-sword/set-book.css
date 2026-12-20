@@ -1,0 +1,20 @@
+#setBook {width:min(700px,92vw);max-height:88dvh;text-align:left;overflow:auto;padding:22px 30px}
+#setBook .setHeading {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#setBook :is(h2,h3,p) {margin:8px 0}
+#setBook h3 {font:600 20px Cinzel;color:#efcc8a}
+#setBook p {font-size:18px}
+#setBook section {border-bottom:1px solid #896939;padding:12px 0 18px;overflow:visible}
+#setBook button {border:1px solid #937144;padding:9px 14px;margin:3px 0}
+#setBook .setGrid {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#setBook .setCard {display:grid;justify-items:center;align-content:center;background:radial-gradient(ellipse at center,#41372d,#15110e);line-height:1.35}
+#setBook .setCard[aria-pressed=true] {border-color:#ffd78a;background:#50371f;box-shadow:inset 0 0 0 2px #e1b663}
+#setBook img {height:90px;width:160px;object-fit:contain}
+#setBook button span {font:16px 'EB Garamond';color:#e9d9bd}
+#setBook strong,#setBook [role=status] {color:#ffdb8e}
+#setBook button:disabled {opacity:.48}
+#setBook button:focus-visible {outline:2px solid #ffdf98;outline-offset:1px}
+#setBook .setGrid>div { display:grid;gap:4px;align-content:start }
+#setBook .setGrid>div span { color:#f2d1a4;font-size:17px }
+#setBook [data-review] { background:#553319;margin-right:12px }
+#setBook [data-buyer]:disabled,#setBook [data-contract]:disabled {opacity:.8;color:#d9c9bd;background:#251e18}
+#setBook h3 {margin-top:18px}
