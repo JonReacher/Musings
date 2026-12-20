@@ -257,3 +257,12 @@ Verified through **08 · Cart roads**. Resume **09 · Proficiency** with the [re
 - The development build and [title](../title.browser.test.cjs) and [menu](../menus.browser.test.cjs) tests passed in Chromium. Verified click and Enter, exit while loading, a blocked request, persistent Windowed mode, audio and save transitions. A separate check verified that a manual exit on the title survives New Game and that Settings fits at 1280 × 720. Other browsers and physical controller activation remain untested. No release bundles or deployment changed.
 
 Verified through **08 · Cart roads**. Resume **09 · Proficiency** with the [repeatable playtest](SKILL_AND_TIMING_BASELINE.md#repeatable-playtest). Inspect the saved challenges in [workpiece.ts](../workpiece.ts), run `npm run test:sim` and record the same Tier I trace at Smithing 12, 37 and 62 before tuning.
+
+## 2026-12-19 · River Gate soundtrack · 5ce987f
+
+- Replaced *Exploration* with Kevin MacLeod’s *The Britons* in [river-gate.mp3](../audio/river-gate.mp3). Used the separate recording of RandomMind’s *The Bard’s Tale* from `25f9ec0` to avoid carrying over any of the former second song. The new loop runs 7:34.7. The second song starts at 2:30. Versioned the URL in [soundtrack.ts](../soundtrack.ts) and kept existing sound levels and birdsong.
+- Added artist and license links and editing notes to [the Guide](../start-menu.ts), the MP3 metadata and [recording notes](../audio/README.md). Updated `workshop-ui.css`, the game README, decisions and handoff. The [audio test](../audio.browser.test.cjs) checks the credit, license and new duration and plays across both transitions.
+- FFmpeg measured the encoded sections at −21.9 and −22.0 LUFS. Listened to both joins, compared the decoded tracks with the sources and verified the served audio URL version. The build, all eleven simulation suites, asset checks and gamepad unit tests passed. Chromium passed audio playback, interruption recovery, missing files, title, menus and the Mara demo. The credits fit at 1280 × 720 and 850 × 545.
+- The player’s speakers remain untested. No deployment or generated release files changed. After release, listen at 2:30 and 7:35 on the player’s device.
+
+Verified through **08 · Cart roads**. Resume **09 · Proficiency** with the [repeatable playtest](SKILL_AND_TIMING_BASELINE.md#repeatable-playtest). Inspect the saved challenges in [workpiece.ts](../workpiece.ts), run `npm run test:sim` and record the same Tier I trace at Smithing 12, 37 and 62 before tuning.

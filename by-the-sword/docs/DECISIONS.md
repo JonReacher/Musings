@@ -121,7 +121,7 @@ Paint [wheel paths](../cart-roads.ts) into the existing ground texture alongside
 
 ## 2026-12-19 · Keep River Gate music separate from the workshop sounds
 
-Use [two complete CC0 pieces and a stereo bird recording](../audio/README.md). One [music player](../soundtrack.ts) streams the current piece from the game after input. Opening the Forge or changing a design keeps the phrase going. Pause the player when the map or a commission film takes over sound, then resume from the same position. A hidden tab also pauses playback.
+Use [two complete pieces and a stereo bird recording](../audio/README.md). One [music player](../soundtrack.ts) streams the current piece from the game after input. Opening the Forge or changing a design keeps the phrase going. Pause the player when the map or a commission film takes over sound, then resume from the same position. A hidden tab also pauses playback.
 
 Run the birds through the existing [workshop audio context](../ambience.ts). Their level follows distance from the hearth, so the yard carries more birdsong and the benches leave room for the fire. A player can turn off music and still hear the birds, footsteps and trial cues. Store sound and music preferences through [the same storage adapter as graphics](../storage.ts) so changing careers keeps those choices and practice tabs stay isolated.
 
@@ -146,3 +146,7 @@ Use one [music player](../soundtrack.ts) across this transition. Keep the worksh
 ## 2026-12-19 · Request fullscreen at career launch
 
 Browsers generally require a recent user action to enter fullscreen. Make the request on the [final start or load action](../title-screen.ts) before the first fade. Opening the save picker or cancelling a dialog leaves the display alone. Let loading continue if the browser denies fullscreen or a controller supplies no activation. Respect manual exits and keep the [startup preference](../start-menu.ts) separate from the current display and the career.
+
+## 2026-12-19 · River Gate music selection
+
+Keep *The Bard’s Tale* first and follow it with *The Britons*, the player’s choice for a longer second piece. Match the recordings before mixing so existing volume preferences keep their meaning. Version the [score URL](../soundtrack.ts) when the audio changes so returning players hear the new mix. *The Britons* requires attribution under CC BY 4.0. Keep the artist, source, license and edits in the [Guide](../start-menu.ts), the MP3 metadata and the [recording notes](../audio/README.md).

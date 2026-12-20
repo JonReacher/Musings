@@ -32,7 +32,7 @@ The score starts on the title screen. If your browser blocks autoplay, click or 
 
 Use **Menu → Settings → Music volume** to choose Off, Faint, Soft (default) or Full. Off leaves the birds and workshop effects on. The speaker button and **Workshop sound** mute both music and effects. The browser remembers these settings separately from career progress.
 
-RandomMind’s *The Bard’s Tale* and *Exploration* play in a continuous loop over isaiah658’s field recording *Ambient Bird Sounds*. The [three CC0 recordings](audio/README.md) ship with the game. Run `node audio.browser.test.cjs` on the served build to check volume, both transitions, recovery from an unexpected pause and missing files.
+RandomMind’s *The Bard’s Tale* opens the loop. Kevin MacLeod’s *The Britons* starts at 2:30 and the first song returns at 7:35. Both play over isaiah658’s field recording *Ambient Bird Sounds*. See **Menu → Guide → Music credits** in the game or the [recordings and licenses](audio/README.md). Run `node audio.browser.test.cjs` on the served build to check credits, volume, both transitions, recovery from an unexpected pause and missing files.
 
 ### Managing commissions
 
