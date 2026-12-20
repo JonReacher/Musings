@@ -1,3 +1,4 @@
+import { daggerWait, sellStock } from './apprenticeship'
 import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
 import {evidence} from './provenance'
@@ -18,7 +19,7 @@ import {emblem} from './journal'
 import {partName} from './partNames'
 import {nominal,ranks,value,gradeBar} from './craft'
 import {work,busy} from './shift'
-import {types,slots,materials,forgeEnergy,design,grade,level,ready,take,migrate} from './smithy'
+import {types,slots,materials,forgeEnergy,design,grade,level,ready,migrate} from './smithy'
 import './atelier.css'
 const $=id=>document.getElementById(id) as any
 const roman=['I','II','III','IV','V']
@@ -34,7 +35,7 @@ export function supplyIcon(i:number){
  const cell=i+3
  return '<span aria-hidden="true" class="supplyIcon" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></span>'
 }
-export function atelier(state,save,preview,image,home,inspect,tone,reset,follow){
+export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,afterWork){
  let running=false
  const root=$('atelier'),stage=document.querySelector('section'),main=document.querySelector('main')
  $('families').className='categoryBar'
@@ -93,7 +94,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
  if(billet(sources.get(t))?.material!==d.mat)sources.delete(t)
  const source=billet(sources.get(t))
  const normal=nominal(l,d.d),minutes=Object.values(stageMinutes(d.tier)).reduce((sum,n)=>sum+n,0)
- const reason=s.pending.length?'Resume or scrap unfinished work in Commissions':p.includes(0)?'Select '+slots[t].filter((_,i)=>!p[i]).join(', '):$('shop').dataset.station!=='3'?'Visit Forge to craft':!ready(s)?'Make nails and reach Smithing 5':!user.signature?'Choose a mark at the Forge':l<d.d?'Requires Smithing '+d.d:locked?'Learn this tier at Smelt':s.stamina<forgeEnergy?'Rest to recover stamina':s.stock[1]<1?'Need charcoal':source?(bundles(s,source.id)?'':'Buy a '+source.name+' billet at Trade'):s.stock[d.mat]<2?'Need '+2+' '+materials[d.mat]:''
+ const reason=s.pending.length?'Resume or scrap unfinished work in Commissions':p.includes(0)?'Select '+slots[t].filter((_,i)=>!p[i]).join(', '):$('shop').dataset.station!=='3'?'Visit Forge to craft':!ready(s)?'Make nails and reach Smithing 5':!user.signature?'Choose a mark at the Forge':l<d.d?'Requires Smithing '+d.d:t===3&&daggerWait(s)?daggerWait(s):locked?'Learn this tier at Smelt':s.stamina<forgeEnergy?'Rest to recover stamina':s.stock[1]<1?'Need charcoal':source?(bundles(s,source.id)?'':'Buy a '+source.name+' billet at Trade'):s.stock[d.mat]<2?'Need '+2+' '+materials[d.mat]:''
  $('aTop').innerHTML='<div><small>River Gate · Career</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" '+(stock||tools?'':'hidden')+'>Design</button><button id="leave">Exit ×</button></div>'
  $('families').innerHTML=types.map((n,i)=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+image(sample(i))+'<span>'+n+'</span></button>').join('')+
  '<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+goodsIcon(1)+'<span>Tools</span></button>'+
@@ -218,8 +219,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
    return
  }
  if(b.id==='sellA'&&s.items[idx]){
- const item=take(s,idx);if(!item)return;state.silver+=item.value||5
- msg='Sold '+item.name+' · +'+(item.value||5)+' silver';idx=Math.max(0,Math.min(idx,s.items.length-1));tone(800);save()}
+ msg=sellStock(state,idx);if(!msg)return
+ idx=Math.max(0,Math.min(idx,s.items.length-1));tone(800);save()}
  if(a.pattern==null&&a.tier==null&&a.source==null)$('catalog').scrollTop=0
  if(stock&&['makeA','stock'].includes(b.id)&&window.innerWidth<=800)window.scrollTo(0,0)
  if(a.family!=null||a.stock!=null||['stock','makeA','sellA','blueprint','newA'].includes(b.id))reset()
@@ -245,11 +246,14 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
    if(p.plan)specs.set(t,p.plan)
    const owner=jobById(state,p.commission?.orderId)
    const title=(owner?orderTitle(owner)+' · ':'')+types[t]+' · '+clock(s).slice(0,5)+' · '+p.challenges[key].minutes+' min · '+p.challenges[key].stamina+' stamina'
+   const loss = () => s.apprentice?.replacement===id ?
+     'The master set out another blank · 2 wrought iron and 1 charcoal' : 'Materials spent'
    function done(){
      running=false
      idx=j=filter=0
      if(stock){plans.forEach(plan=>plan.fill(0));specs.clear();sources.clear()}
      reset();render();window.scrollTo(0,0)
+     afterWork()
    }
    function setAside(){
      running=false
@@ -259,7 +263,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
      anvil(p,title,trace=>{
        if(!resolveStage(state,id,key,hammer,trace,save))return done()
        if(s.pending.length)return runStage()
-       msg='Materials spent'
+       msg=loss()
        done()
      },setAside)
      return
@@ -268,7 +272,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
      reset()
      treatment(stage,title,p.type,p.challenges.quench,tone,position=>{
        resolveStage(state,id,key,quench,position,save)
-       msg=s.pending.length?'Ready to grind':'Materials spent'
+       msg=s.pending.length?'Ready to grind':loss()
        return s.pending.length&&p.plan?temperNote(p.results.quench.score)+' · '+msg:msg
      },()=>s.pending.length?runStage():done(),setAside)
      const drawn=p.plan&&[drawLength(t,p.parts,p.plan,p.results.hammer),p.plan.values[1]]

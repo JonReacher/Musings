@@ -6,7 +6,7 @@ export const emblems=[
 [[19,77],[19,41],[35,55],[50,17],[65,55],[81,41],[81,77],[19,77]],
 [[12,70],[34,31],[45,50],[58,19],[88,70],[12,70]]]
 export const sun={value:0}
-export const names=['Swallow','North Star','Crown','Peaks','Oak','Lightning','Crescent','Fox','Hourglass','Sun','Sail','Kite','Heart','Fir','Rune','Lotus']
+export { names } from './marks'
 emblems.push(...[
 '50,90 50,61 20,45 12,23 40,34 50,9 60,34 88,23 80,45 50,61 50,90',
 '61,9 17,56 44,56 34,91 83,39 55,39 61,9',
@@ -277,7 +277,6 @@ ctx.fillStyle='#eee2cc';ctx.font='bold 31px Georgia,serif';ctx.textAlign='center
 ctx.restore();tex.needsUpdate=true}
 
 // Keep prior symbol indices stable for pieces saved before the career update.
-names.push('Delta','Lozenge','Gate')
 emblems.push([[50,15],[86,79],[14,79],[50,15]],[[50,9],[81,50],[50,91],[19,50],[50,9]],[[18,80],[18,25],[82,25],[82,80],[18,80]])
 
 // Miniature fantasy props. Each mesh carries its gallery slot for isolated renders.

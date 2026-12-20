@@ -1,3 +1,4 @@
+import { daggerWait, finishAttempt, recordAttempt, type Lesson } from './apprenticeship'
 import { origin } from './provenance'
 import { fitPlan, measure, measuredFamily, preset, type Plan, type Request } from './forge-specs'
 import { canForge, design, finishedItem, level, spend, type Shop } from './smithy'
@@ -69,10 +70,15 @@ export function proficiency(over: number) {
 
 // The old opening window is now 88 levels beyond a non-dagger design's
 // requirement (Smithing 100 on a plain sword). Continue the old curve from there.
-function reserveTiming(type: number, over: number): Challenge['timing'] {
+function reserveTiming(type: number, over: number): NonNullable<Challenge['timing']> {
   if (type === 3) return { version: 1, fraction: proficiency(over) }
   const fraction = over < 88 ? proficiency(0) * (.5 + over / 176) : proficiency(over - 88)
   return { version: 2, fraction }
+}
+
+// Move a taught stage five levels along its existing curve, never the grade ceiling.
+export function lessonTiming(type: number, over: number, learned: boolean) {
+  return reserveTiming(type, over + (learned ? 5 : 0))
 }
 
 // Scale near misses too. Otherwise a much smaller target still awards the
@@ -92,6 +98,7 @@ export function beginWork(
   draft?: Plan,
   source?: string,
 ) {
+  if (type === 3 && daggerWait(s)) return false
   if (!canForge(s, type, parts, stamp, count, source)) return false
   const { d, tier, mat } = design(type, parts)
   const minutes = stageMinutes(tier)
@@ -100,6 +107,7 @@ export function beginWork(
     difficulty: d, ceiling: nominal(smithing, d),
     timing: reserveTiming(type, smithing - d),
   }
+  const taught = (stage: Lesson) => lessonTiming(type, smithing - d, !!s.apprentice?.[stage])
   const commission = order && {
     patronId: order.patronId,
     orderId: order.orderId,
@@ -120,11 +128,12 @@ export function beginWork(
     stage: 'hammer',
     results: {},
     challenges: {
-      hammer: { ...settings, minutes: minutes.hammer, stamina: 16 },
+      hammer: { ...settings, timing:taught('hammer'), minutes: minutes.hammer, stamina: 16 },
       quench: { ...settings, minutes: minutes.quench, stamina: 12 },
-      grind: { ...settings, minutes: minutes.grind, stamina: 12 },
+      grind: { ...settings, timing:taught('grind'), minutes: minutes.grind, stamina: 12 },
     },
   }))
+  recordAttempt(s,s.pending[0])
   s.stock[1] -= count
   if (source) s.billets![source] -= count
   else s.stock[mat] -= 2 * count
@@ -142,6 +151,7 @@ export function remainingEnergy(s: Shop) {
 }
 export function abandon(s: Shop, id: number, save: () => void) {
   if (!s.pending.length || s.pending[0].id !== id) return false
+  for (const p of s.pending) finishAttempt(s,p,true)
   s.pending = []
   save()
   return true
@@ -228,6 +238,8 @@ export function resolveStage<T>(
   })
   advanceWork(state, group.reduce((n, p) => n + p.challenges[stage].minutes, 0))
   for (const p of finished) s.items.unshift(finish(p, s.day))
+  for (const p of group) if (!s.pending.includes(p))
+    finishAttempt(s,p,p.results[stage]!.disposition === 'scrap')
   save()
   return true
 }

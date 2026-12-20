@@ -18,12 +18,17 @@ type Conversation = {
   option?: { label: string; choose: () => void }
   confirm: () => void
   dismiss?: () => void
+  required?: boolean
 }
 
 // The caller owns the offer or visit. Closing a portrait never chooses its primary action.
 export function converse(talk: Conversation, returnTo: HTMLElement) {
   const dialog = document.createElement('dialog')
   dialog.className = 'conversation'
+  if (talk.required) {
+    dialog.dataset.required = ''
+    dialog.oncancel = event => event.preventDefault()
+  }
   dialog.setAttribute('aria-labelledby', 'speaker')
   dialog.innerHTML = `<div class="likeness"><img alt=""></div>
     <div class="speech">
@@ -65,4 +70,5 @@ export function converse(talk: Conversation, returnTo: HTMLElement) {
   }
   document.body.append(dialog)
   dialog.showModal()
+  return dialog
 }

@@ -30,6 +30,7 @@ const { career, seed, workshopUrl } = require('./career-fixture.cjs')
       await page.waitForSelector(selector+':focus')
     }
     await page.addInitScript(()=>localStorage.setItem('makers-workshop-graphics','low'))
+    await require('./career-fixture.cjs').legacyOpening(page)
     await page.goto(workshopUrl())
     await page.waitForSelector('#brief0')
     const fresh = await read()

@@ -1,3 +1,4 @@
+import { learning } from './apprenticeship'
 import { stockPass, improvementLimit } from './grind'
 import { returnToWheel } from './grind-ui'
 import { acceptPair, buyers, negotiatingStanding, pairTerms, quoteSet, sellSet, terms } from './set-trade'
@@ -32,6 +33,7 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
       ' · Individual sales total '+setValue(items)+' silver</p>'
   }
   function commission() {
+    if (learning(s)) return ''
     const order = state.pairOrder
     if (order) return '<h3>Aldith’s commission</h3><p>Two daggers with matching guards · '+order.price+
       ' silver · '+order.minimum+' or better on both. Review offers on a pair to deliver.</p>'+

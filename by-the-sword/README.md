@@ -12,13 +12,13 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **In development · By The Sword.** The [campaign design](docs/GAME_DESIGN.md#where-the-player-goes) concentrates first-person play in three workshops, with five as the limit. Illustrated conversations and the player's icon on the Twelve Kingdoms map carry the wider story. Start with the [River Gate test](docs/CAMPAIGN_ROADMAP.md#first-playable-check) before adding another room. These are plans for future builds.
 
-**Playable today · v0.14.** The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
+**Development build · v0.14.** New games start with [First Morning](#first-shift) in the River Gate workshop. Earn your first pay making nails with the master. Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all nineteen simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all twenty simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Collecting and selling sets in the development build
 
-Open **Commissions → Matched sets** to take Aldith’s two-dagger order for 100 silver. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload. For an unsolicited offer, leave the order open for consideration and compare bids on your own stock.
+After delivering First Light in a new career, open **Commissions → Matched sets** to take Aldith’s two-dagger order for 100 silver. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload. For an unsolicited offer, leave the order open for consideration and compare bids on your own stock.
 
 1. At Trade, compare an Acworth billet (8 silver, 45 minutes) with Wulfhamstead (12 silver, 15 minutes). At Forge either replaces two wrought iron bars on a Tier I design. Use the usual charcoal.
 2. Choose **Make for stock** at the Forge. Make two daggers or a sword and dagger with a shared guard or pommel. Under **Inventory → Matched sets**, select the two cards, name the set and review the offers. Aldith wants matching guards. Iven wants the same tier and consistent dagger weights.
@@ -134,7 +134,14 @@ See the [full controller bindings and coverage](docs/INPUT_ACTIONS.md#xbox-contr
 
 ### First shift
 
-Read Osric’s brief in the journal. Press J to reopen it. Station hints respond to your current supplies, skill and commission.
+**First Morning** starts every new game, including a fresh visit to `?career=1`. Take the hammer, make ten nails for the mill and sell the batch. Those three steps are required. An interrupted game resumes at the last saved step. Press **J** for the journal. **Ask the master** leads to the next task.
+
+- Work at **Forge → Tools** on three different days, including a batch of four horseshoes. The first morning counts. From day four Edwin can take four shoes for nine silver. Decline to keep working for stock. Trade offers free daily salvage. Turn hardwood into charcoal at Refine and smelt an old weapon for iron.
+- Choose a mark at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. Check the journal to compare edges. If the first blank is lost, the master puts back enough for another try. At Smithing 12 you can make a sword for stock.
+- Try the return stroke after the nails and the lift after the first dagger. Strike with Space or RT. Hold and release the same control to lift. Both lessons use scrap. Later leaves them in the journal for a quiet moment.
+- Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
+
+Run `node apprenticeship.browser.test.cjs` against the served development build for the opening, both lessons, the mill knife and the first sword. The [simulation](apprenticeship.test.ts) compares an early sword, a failed dagger, idle days and late work. The older controller-only run uses the prior release’s starting save.
 
 [Original v0.14 career plan](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
 

@@ -69,7 +69,7 @@ const controls = `<table aria-label="Controls">
 </table>`
 
 const guide = `<h2>Your first shift</h2>
-<p>Walk through the gap in the woven fence or select a station to walk there. Open the journal for routes to every station and accept Osric’s working knife. Make nails at Forge → Tools to learn the trade and choose your mark. Rest at the cot and visit Trade for daily salvage.</p>
+<p>Walk through the gap in the woven fence or select a station to walk there. Open the journal for routes to every station and advice from the master. At Forge → Tools make nails and horseshoes. Sign at Smithing 5. New apprentices work at Tools on three days, then practise daggers from day 8. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Rest at the cot and visit Trade for daily salvage.</p>
 <h2>The maker’s mark</h2>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark to update it. Earlier pieces keep their original signatures.</p>
 <h2>From forge to patron</h2>

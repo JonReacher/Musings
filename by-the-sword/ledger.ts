@@ -1,3 +1,4 @@
+import { learning } from './apprenticeship'
 import {storage, careerKey, slotsKey} from './storage'
 import {spread} from './journal'
 import {confirmAction, nameSave} from './pad-dialog'
@@ -178,6 +179,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
   }
   function orders(visitor = null, button = action) {
     const x = init(s)
+    if (!visitor && learning(s)) return '<p>Village orders follow First Light. Check Overview for work at the master’s bench.</p>'+action('Overview',()=>open(-1))
     if (!visitor && !offers(s).length)
       return (
         '<p>' +

@@ -8,6 +8,16 @@ The browser key remains `makers-career-v2`. Automatic and named saves use `caree
 
 All changes to a single work action belong in one save. Stage operations call the supplied synchronous `save(): void` themselves. Other operations below mutate in memory. The UI must save after the complete transaction, as in `main.ts` and `ledger.ts`. Browser storage failures leave a session-only game. There is no cross-tab locking.
 
+## Session 19 · First Morning and the apprenticeship
+
+Only a new game creates [`shop.apprentice`](../apprenticeship.ts). Leave it absent on existing automatic saves, named saves, prototype collections and isolated older careers. Keep version 14. The required `morning` steps are welcome, nails and pay. Each response commits the corresponding ore, batch or sale with its new step. Reload during the work timer repeats only the uncommitted batch. The counter `shop.practice` still controls signing.
+
+- `toolDays` contains the first three distinct days of personal tool work, and `shoes` records personal horseshoe production. Edwin uses four actual shoes from `shift.goods`. His visit does not touch the village order amounts, career count, trust or guild points.
+- `first` and `second` record the first two completed practice edges at the wheel. `sale` freezes the first qualifying public dagger’s ID, stamp and day. Stock, Inventory and a public set sale share this check. Wren’s private pair, gifts and smelting give no public credit. `replacement` records the lost practice dagger. Commission replacements still belong to their own letters.
+- `invite` runs in the save boundary after workshop changes. `invitation` can hold Edwin’s shoes or one of patron indices 0, 1 and 2. Zero is a valid invitation. Only acceptance makes an active letter. `commission(state)` may return undefined. After refusal or closure `nextDay` is the earliest possible approach. Late knives stay in the delivery count. Subtract `lateKnives` only when checking the story sequence and referrals. `firstLightDelivered` restores normal offers, village access and Aldith’s order.
+- The first sword reservation records its ID and day. `swordInvitation` and `swordDelivery` record separate days. Private remarks queue at acceptance and first sword resolution. Consume each once when shown. A quench failure funds the blank before either reply.
+- The `hammer` and `grind` flags add five levels to that stage’s timing calculation at reservation, capped by the existing curve. No XP, recipe, quality, quench or paid timing changes. The [simulation](../apprenticeship.test.ts) checks the same strike and lift on either side of the lesson. The [browser check](../apprenticeship.browser.test.cjs) exercises interruptions, deposits, deferred visits and replies.
+
 ## Forge stages for B, C and D
 
 Import from `workpiece.ts`. The UI in `atelier.ts` owns interactions. The scorer receives a saved piece, frozen-in-time challenge values, and an input trace. It should never read the clock, random numbers, DOM or live shop state.

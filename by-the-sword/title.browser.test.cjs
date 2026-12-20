@@ -110,7 +110,9 @@ async function check(policy) {
     assert(await page.evaluate(t => !score.paused && score.currentTime > t, before))
     release()
     await entered()
-    await page.waitForSelector('#brief0')
+    await page.waitForSelector('.conversation[data-required]')
+    assert.equal(await page.locator('#brief0').count(),0)
+    assert.match(await page.innerText('.conversation'),/good hammer/)
     assert.equal(await fullscreen(),false,'An exit during loading must stick')
     await page.waitForFunction(() => events.includes('sound'))
     assert.deepEqual(await page.evaluate(() => [events, music.size, score.volume, shop.inert]),
@@ -172,6 +174,10 @@ async function check(policy) {
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('makers-slots-09'))),slots)
     console.log('Cancelled reset, named restore, autosave, fresh start and reduced motion passed')
 
+    for (const label of ['Take the hammer','Make ten nails','Sell the ten nails','Later'])
+      await page.getByRole('button',{name:label,exact:true}).click()
+    await page.locator('.conversation').waitFor({state:'detached'})
+    assert((await read()).silver>0)
     // Rest already confirmed the save. Only its own reload may skip the menu.
     await click('#visit4')
     await click('#loadGame')

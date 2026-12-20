@@ -1,3 +1,4 @@
+import { learning } from './apprenticeship'
 import { acceptCommission, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
 import { reserved } from './sets'
 import { groups } from './commission-work'
@@ -106,6 +107,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     let html = `<small>${client(job)} · ${due ? (due < s.day ? 'Late' : 'Due day ' + due) : days + ' days'}</small>
       <h2>${title(job)}</h2>${cause}<p>“${village ? visitors[job.id][2] : job.brief}”</p>
       ${job.matchParts ? '<p>' + matchTerms(job) + '</p>' : ''}
+      ${job.witnessId ? '<p>Recognized your mark on dagger #'+job.witnessId+'</p>' : ''}
       <div class="orderTerms">${terms}<br>${fee} silver${village ? '' : ' + stock value' + (job.deposit ? ' · ' + job.deposit + ' deposit included' : '')}</div>`
     if (!job.due) {
       return html + button('Accept & start', () => {
@@ -169,10 +171,12 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       <span>Day ${s.day} · ${state.silver} silver</span><button id="closeBoard" aria-label="Close commissions">×</button></div>
       <div class="boardBody"><div class="orderList">${active ? '<small>Active</small>' + active : ''}
       ${available ? '<small>Available</small>' + available : ''}${free}
-      ${button(state.pairOrder?'Aldith · Accepted pair':'Matched sets · Pair commission',()=>{board.close();showSets()},'pairCommission')}</div>
+      ${button(learning(s)?'Matched sets':state.pairOrder?'Aldith · Accepted pair':'Matched sets · Pair commission',()=>{board.close();showSets()},'pairCommission')}</div>
       ${selected ? '<button id="allOrders">‹ All commissions</button>' : ''}
       <div class="orderDetail">${message ? '<div role="status">' + message + '</div>' : ''}
-      ${selected ? detail(selected) : '<div class="boardIntro">' + emblem('poster') + '<h2>Choose a commission</h2><p>Review the brief, work in progress and finished pieces.</p></div>'}
+      ${selected ? detail(selected) : learning(s)&&!all.length ?
+        '<div class="boardIntro">'+emblem('forge')+'<h2>No commissions</h2><p>Check the journal for the master’s work. You can make and sell stock between visits.</p></div>' :
+        '<div class="boardIntro">' + emblem('poster') + '<h2>Choose a commission</h2><p>Review the brief, work in progress and finished pieces.</p></div>'}
       ${selected && !atForge ? '<div class="orderHint">Select your work here, then walk to the Forge to make it.</div>' : ''}</div></div>`
     board.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = () => board.close()
     board.querySelectorAll<HTMLButtonElement>('[data-task]').forEach(b => b.onclick = actions.get(b.dataset.task!)!)

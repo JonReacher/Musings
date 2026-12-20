@@ -1,3 +1,4 @@
+import { apprentice, invite } from './apprenticeship'
 import {commissionDemo, storage, careerKey} from './storage'
 import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
@@ -134,8 +135,8 @@ import {settleGifts} from './gifts'
 import {dated} from './patrol'
 import {causeLabel,readPatrol} from './patrol-ui'
 import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
-function newCareer():Career {
- return {signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
+function newCareer(apprenticeship = true):Career {
+ return {...(apprenticeship && {shop:{...fresh(), apprentice:apprentice()}}),signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 }
 let state:Career
 let stored=true
@@ -148,7 +149,7 @@ function readCareer():Career|undefined {
      return data
    }
    const archive=JSON.parse(storage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
-   if(archive.length)return {...newCareer(),archive}
+   if(archive.length)return {...newCareer(false),archive}
  }catch{stored=false}
 }
 let visibleSince:number|null=null
@@ -162,6 +163,7 @@ function save(){
  if(state.shop?.shift){
    settleGifts(state)
    recordCommissionWork(state)
+   invite(state)
    if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
  }
  persistCareer()
@@ -210,9 +212,9 @@ function work(){
  if(!current)return home()
  if(!state.signature)return edit()
  const j=job()
- const result=evaluatePatron(j,{...current,f:state.finish},shopState.day)
- if(!state.active||!result.accepted){
- panel.innerHTML=status()+'<h1>'+current.name+'</h1>'+comparison(current)+'<p>'+(!state.active?'Accept a brief in the journal first.':fitReport(j,current,shopState.day))+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
+ const result=j && evaluatePatron(j,{...current,f:state.finish},shopState.day)
+ if(!state.active||!result?.accepted){
+ panel.innerHTML=status()+'<h1>'+current.name+'</h1>'+comparison(current)+'<p>'+(!state.active?'Keep this for a later commission or sell it from Stock.':fitReport(j,current,shopState.day))+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
  $('keepPiece').onclick=home;connect();show(current);return}
  panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
  <p>“${j.brief}”</p><div class="by">— ${j.client}</div>
@@ -377,7 +379,7 @@ studio=atelier(state,save,d=>{
    box.getCenter(heatCenter);box.getSize(heatSize)
  }
  resize()
-},portraits(renderer,scene),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg))
+},portraits(renderer,scene),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg),()=>room.aside())
 room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
 document.body.classList.add('inGame')
@@ -397,6 +399,7 @@ if(restoring){
 if(commissionDemo||restoring||new URLSearchParams(location.search).get('career')==='1'){
  openCareer(resume)
  startClock()
+ room.arrive()
 }else{
  titleScreen(resume, async career=>{
    openCareer(career)
@@ -406,6 +409,7 @@ if(commissionDemo||restoring||new URLSearchParams(location.search).get('career')
  },()=>{
    startClock()
    room.listen()
+   room.arrive()
  })
 }
 controller(()=>room,padView,()=>lookSpeed)

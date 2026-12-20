@@ -30,6 +30,17 @@ See [controller dispatch](../controller.ts), [focus and values](../pad-focus.ts)
 
 Starting or restoring a career requests fullscreen on the final activation. Choosing a menu or cancelling a confirmation keeps the current display. While the painting covers the loading workshop, the game ignores input and the browser can still exit fullscreen. The [title check](../title.browser.test.cjs) delays a landscape texture, tries menu shortcuts and checks the order of the first workshop draw and audio activation.
 
+## Session 19 · Apprentice
+
+| Context | Keyboard and mouse | Xbox | Effect and coverage |
+| --- | --- | --- | --- |
+| First Morning | Click or Enter on the focused response. Escape keeps the current step. | A once per response. B keeps the step. | The hammer, ten nails and sale are required. A held press cannot skip a response. Reload resumes unpaid steps. |
+| Master’s lessons | Choose Try or Later in the portrait. Strike with click or Space. Hold and release the primary button or Space at the wheel. Escape leaves. | A accepts, RT strikes, hold and release RT to lift. B leaves. | One attempt earns the corresponding benefit. A cancelled hold earns nothing. Choose the lesson again from Overview to resume or reread. |
+| Edwin and the letters | In Overview choose Take, Hand over, Accept or Decline. Close a portrait with Review later or Escape. | Move with the stick or D-pad and select with A. B closes a portrait. | Only acceptance sets a letter deadline. Returning later keeps the offer. Declining starts a quiet interval. |
+| Master’s private replies | Click a reply or choose with arrows and Enter. | D-pad and A. | After a lost quench either reply keeps the same replacement. No timed action is interrupted. |
+
+The [title check](../title.browser.test.cjs) starts fresh and restores older saves. The [apprenticeship check](../apprenticeship.browser.test.cjs) uses mouse and keyboard, with simulated Xbox for the required opening and hammer. The [controller-only regression](../gamepad.browser.test.cjs) starts from an earlier day-one save with the working knife available. Physical controller feel remains unverified.
+
 ## Three ways to reach Forge
 
 [stations.ts](../stations.ts) maps `forge` to index 3 and desk panel 3. [River Gate](../riverGate.ts) supplies its position and standing point. [first.ts](../first.ts) uses the same `enter` on arrival and manual interaction. [workshop.ts](../workshop.ts) opens the desk on that panel.

@@ -111,7 +111,7 @@ Suspend covered workshop rendering and movement while an opaque map or conversat
 
 ## 2. A commission worth remembering
 
-The [current career](#current-career--v014) goes directly from Osric’s knife to Lady Mara’s sword. For new apprentices, use the [proposed opening](#river-gate-apprenticeship) to give those introductions time to mean something. A clumsy but serviceable knife earns money and one useful observation. Each customer should teach something the player can try on the next piece.
+Earlier saves go directly from Osric’s knife to Lady Mara’s sword. The [River Gate apprenticeship](#river-gate-apprenticeship) gives those introductions time to mean something in new careers. A clumsy but serviceable knife earns money and one useful observation. Each customer should teach something the player can try on the next piece.
 
 Lady Mara commissions **Last Crossing** as a gift for her brother, a local lord retiring as captain of the river guard. She knows Iven through her brother and can write to him on the smith’s behalf. Use **Lady Mara** on the brief, the River Gate gift envelope and the delivery record.
 
@@ -207,7 +207,7 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 ### River Gate apprenticeship
 
-**Direction for Session 19.** Start with a week of nails and horseshoes, move on to a few daggers, then let word spread before a sword commission arrives. The days below are examples for a fresh career. Session 10 keeps the current unlocks. Ordinary sales pay the smith between visits.
+**Session 19 prototype.** Every new game opens with the master lending his good hammer. First Morning ends when the player sells the ten nails. The player can defer the two practical lessons and choose the rest of each shift. The days below illustrate the pacing. The [current rules](#from-knife-to-sword) give the exact conditions. Ordinary sales pay the smith between visits.
 
 | Game days | Work and choice | What the player hears or sees |
 | --- | --- | --- |
@@ -221,7 +221,7 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 #### The master blacksmith
 
-In Session 10, **Ask the master** in the journal offers advice about the current job. The player can follow his suggestion or go back. The assignments, one-time asides and [skill lessons](#the-first-skill-upgrades) below are planned for the apprenticeship.
+**Ask the master** stays in the journal throughout the apprenticeship. The [lessons](#the-first-skill-upgrades) use one practice swing and one lift. A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
 
 The old smith still does the fiddly jobs himself. With his back turned, he can tell which apprentice is at the anvil. He complains about lending out his good tools and quietly sharpens your chisels before you arrive. He wants to be able to leave the shop in your hands for a morning. He’s less sure what he’ll do with the time.
 
@@ -400,9 +400,15 @@ The rules below supersede the earlier prototypes described in chapters 11–21.
 
 ### From knife to sword
 
-Open the journal with J. Accept Osric’s working knife to collect five silver of the twenty-silver fee, six ore, two wrought iron and one charcoal. Use Forge → Tools for ten nails at a time. Sign at Smithing 5, continue to 10, then choose Dagger for the knife. Hammer, quench and grind one piece at a time. A lost first piece earns one replacement set of metal and charcoal. Free daily salvage at Trade supplies wood, ore and an item for smelting even when the purse is empty.
+Every new game starts with zero silver, zero renown and an empty order book. The required [First Morning](../apprentice-ui.ts) moves six ore from the old knife deposit to the master. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.
 
-Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. At Smithing 12, Mara orders a plain sword for her brother and pays a six-silver deposit. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
+Open the journal with J. Make nails or horseshoes yourself on three different days including First Morning. Edwin can ask for four horseshoes from day four after two workdays. Accept for nine silver on handover or decline. His small job stays outside the named letters. Sign at Smithing 5. From day eight, Smithing 10 and one personal horseshoe batch complete the requirements for dagger practice. Smithing 12 allows a stock sword even earlier. Free daily salvage at Trade supplies wood, ore and an item for smelting even when the purse is empty.
+
+Finish two practice daggers and sell a marked Common or better dagger publicly. The first qualifying sale earns one River Gate renown. The journal compares the first two edges. Osric recognizes the sold mark even if you change it. He can visit from day 12 and at least three days after the sale. Finish or decline Edwin’s job first. Only one invitation waits at a time through First Light. Leave three days after closing or declining a job. Neither viewing a letter nor choosing Review later starts its deadline.
+
+Osric advances five of twenty silver, two wrought iron and one charcoal. Late work still pays, and the next mill knife offers another chance to earn trust. Mara needs a sound dagger sale, an on-time mill knife, Smithing 12 and day 17. Each of these two orders funds one replacement. The first spoiled practice dagger and a first practice sword lost in the quench each have their own single retry. Village visitors and Aldith’s pair brief return after the First Light handover. Old careers retain their original access, terms and supplies.
+
+Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. Mara pays a six-silver deposit on a plain sword for her brother. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
 
 ### The working day
 

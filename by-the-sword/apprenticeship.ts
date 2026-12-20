@@ -1,0 +1,183 @@
+import type { Career } from './career'
+import { groups } from './commission-work'
+import { lots } from './craft'
+import { level, take, type Shop } from './smithy'
+import type { Workpiece } from './workpiece'
+
+type Invitation = 'shoes' | 0 | 1 | 2
+export type Lesson = 'hammer' | 'grind'
+export type Aside = 'deposit' | 'price' | 'even' | 'point' | 'shutter' | 'broken' | 'shape'
+type Edge = { id:number; grind:number }
+export type Apprenticeship = {
+  morning?: 'welcome' | 'nails' | 'pay'
+  toolDays: number[]
+  shoes?: boolean
+  edwin?: 'accepted' | 'delivered' | 'declined'
+  invitation?: Invitation
+  nextDay: number
+  hammer?: boolean
+  grind?: boolean
+  first?: Edge
+  second?: Edge
+  sale?: { id:number; day:number; m:number; initials:string }
+  replacement?: number
+  sword?: { id:number; day:number }
+  swordInvitation?: number
+  swordDelivery?: number
+  asides: Aside[]
+  accepted?: boolean
+  lateKnives: number
+  firstLightDelivered?: boolean
+}
+
+// Opt in only at New Game. A day-one save from the previous release can
+// already have a deposit, a signed piece or a paid reservation.
+export function apprentice(): Apprenticeship {
+  return {morning:'welcome', toolDays:[], nextDay:4, asides:[], lateKnives:0}
+}
+
+export function learning(s: Shop) {
+  return !!s?.apprentice && !s.apprentice.firstLightDelivered
+}
+
+export function daggerWait(s: Shop) {
+  const a = s.apprentice
+  if (!a || a.firstLightDelivered) return ''
+  if (!a.shoes || a.toolDays.length < 3)
+    return 'Work at Tools on three days, including one batch of horseshoes.'
+  return s.day < 8 ? 'Dagger practice starts on day 8.' : ''
+}
+
+export function toolDay(s: Shop, i: number) {
+  const a = s.apprentice
+  if (!a || a.firstLightDelivered) return
+  if (i === 1) a.shoes = true
+  if (a.toolDays.length < 3 && !a.toolDays.includes(s.day)) a.toolDays.push(s.day)
+}
+
+export function earliestVisit(a: Apprenticeship, trusted: boolean) {
+  if (!a.sale || a.swordDelivery) return a.nextDay
+  return Math.max(a.nextDay, trusted ? 17 : Math.max(12,a.sale.day+3))
+}
+
+// A waiting letter has no due date. Only acceptance creates a paid order.
+// Run inside the save boundary, after any workshop and clock mutations.
+export function invite(state: Career) {
+  const s = state.shop!, a = s.apprentice
+  const trusted = (state.trust?.osric ?? 0) > 0
+  if (!a || a.firstLightDelivered || a.morning || a.invitation != null || state.active ||
+      groups(s).length || s.day < earliestVisit(a,trusted)) return
+  const progress = state.count - a.lateKnives
+  if (!a.edwin && a.toolDays.length >= 2) a.invitation = 'shoes'
+  else if (a.edwin === 'accepted') return
+  else if (!progress && a.second && a.sale)
+    a.invitation = 0
+  else if (progress === 1 && a.sale && trusted && level(s) >= 12) {
+    a.invitation = 1
+    a.swordInvitation ??= s.day
+  } else if (progress === 2) a.invitation = 2
+}
+
+function quiet(s: Shop) {
+  const a = s.apprentice!
+  delete a.invitation
+  a.nextDay = s.day + 3
+}
+
+export function decline(s: Shop, index: Invitation) {
+  const a = s.apprentice
+  if (!a || a.invitation !== index) return false
+  if (index === 'shoes') a.edwin = 'declined'
+  quiet(s)
+  return true
+}
+
+export function stableWork(state: Career, deliver: boolean) {
+  const s = state.shop!, a = s.apprentice
+  if (!a) return false
+  if (!deliver) {
+    if (a.invitation !== 'shoes') return false
+    delete a.invitation
+    a.edwin = 'accepted'
+  } else {
+    if (a.edwin !== 'accepted' || s.shift.goods[1] < 4) return false
+    s.shift.goods[1] -= 4
+    lots(s)
+    state.silver += 9
+    a.edwin = 'delivered'
+    quiet(s)
+  }
+  return true
+}
+
+export function takeLetter(s: Shop, deposit: number, index: number) {
+  const a = s.apprentice
+  if (!a || a.firstLightDelivered) return
+  delete a.invitation
+  if (!a.accepted) a.asides.push(index === 0 && deposit > 0 ? 'deposit' : 'price')
+  a.accepted = true
+}
+
+export function closeLetter(s: Shop, index: number, late = false, released = false) {
+  const a = s.apprentice
+  if (!a || a.firstLightDelivered) return
+  quiet(s)
+  // A late knife still pays and stays in Collection. Earn trust on another
+  // mill knife before advancing to Mara, without skipping the next letter.
+  if (index === 0 && late) a.lateKnives++
+  if (index === 1 && !released) a.swordDelivery = s.day
+  if (index === 2 && !released) a.firstLightDelivered = true
+}
+
+export function recordAttempt(s: Shop, piece: Workpiece) {
+  if (s.apprentice && piece.type === 0)
+    s.apprentice.sword ??= {id:piece.id, day:s.day}
+}
+
+export function finishAttempt(s: Shop, p: Workpiece, lost: boolean) {
+  const a = s.apprentice
+  if (!a) return
+  if (p.type === 3 && !p.commission && !a.second) {
+    if (lost) {
+      if (!a.first && !a.replacement) {
+        s.stock[1]++
+        s.stock[4] += 2
+        a.replacement = p.id
+      }
+    } else {
+      const edge = { id:p.id, grind:p.results.grind!.score }
+      if (!a.first) a.first = edge
+      else a.second = edge
+    }
+  }
+  if (p.type !== 0 || p.id !== a.sword?.id) return
+  if (!p.commission && p.results.quench?.disposition === 'scrap') {
+    s.stock[1]++
+    s.stock[4] += 2
+  }
+  const reasons = p.results.hammer?.reasons ?? []
+  a.asides.push(lost ? (p.results.quench?.disposition === 'scrap' ? 'shutter' : 'broken') :
+    reasons.includes('tip-overworked') && reasons.includes('base-underworked') ? 'point' :
+    reasons.includes('even') ? 'even' : 'shape')
+}
+
+// Only public sales carry word to the mill. Keep the actual stamp, even
+// after the smith changes their mark or the piece leaves the rack.
+export function spreadWord(s: Shop, item) {
+  const a = s.apprentice
+  if (!a || a.sale || !item.id || item.m == null || item.type !== 3 || item.commission ||
+      !['Common','Fine','Masterwork'].includes(item.quality)) return false
+  a.sale = {id:item.id, day:s.day, m:item.m, initials:item.initials ?? ''}
+  s.shift.rep++
+  return true
+}
+
+export function sellStock(state: Career, index: number) {
+  const s = state.shop!
+  const item = take(s,index)
+  if (!item) return ''
+  const value = item.value || 5
+  state.silver += value
+  const news = spreadWord(s,item) ? ' · +1 renown at River Gate' : ''
+  return 'Sold ' + item.name + ' · +' + value + ' silver' + news
+}

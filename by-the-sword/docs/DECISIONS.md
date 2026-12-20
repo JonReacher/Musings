@@ -264,3 +264,11 @@ The owner chose a male iron merchant for Hrafnaburh, asked for direct eye contac
 Both routes still introduce the same supplier. The [saved introduction](CAREER_INTERFACES.md) records the source of the referral and the game stores the last purchase separately. Changing the merchant’s name and portrait leaves both records intact.
 
 The two bars at Wulfric’s stall go into ordinary stock. Reserve the word “billet” in the trading interface for the single regional bundle that replaces two bars at the Forge. The same Tier I design can use either supply.
+
+## 2026-12-20 · Session 19 · Earning the first commission
+
+Start new games with the master’s good hammer, an empty order book, zero silver and zero renown. Make the nail batch and its first payment part of [First Morning](../apprentice-ui.ts). The sale belongs to the shop. Give the apprentice room to spend the rest of the day. The first two lessons can wait for a quiet moment. Grant each improvement on trying it once, keep the earlier timing on paid work and leave skill, quality and costs alone.
+
+[Track the actual work](../apprenticeship.ts) alongside the shop calendar. Three days of personal tool work, including horseshoes, open dagger practice from day eight. The first public sale of a Common or better dagger earns one renown. Keep the sold mark and physical ID. Finish two practice daggers before Osric asks for one. His first on-time knife earns the trust Mara needs. An early stock sword still gets the master’s private reaction. Losing that sword in the quench funds the same replacement whichever reply the player chooses.
+
+Use one outstanding invitation through First Light. A refusal or handover leaves at least three game days before another approach. Keep Edwin’s four shoes separate from the large village orders. Hold those orders and Aldith’s commission until the First Light delivery so the board and journal agree. Keep ordinary stock sales, Wren’s private trade and salvage available. The dates, nine-silver stable payment and five-level timing step are [playtest values](../apprenticeship.test.ts). Preserve the existing rules on saves without the apprenticeship record.

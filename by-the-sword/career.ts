@@ -1,3 +1,5 @@
+import { names } from './marks'
+import { learning, takeLetter, closeLetter } from './apprenticeship'
 import { reserved } from './sets'
 import { naming, occasions, transferRecord } from './provenance'
 import { groups, setBench, unlink } from './commission-work'
@@ -146,15 +148,19 @@ function nextLetter(state) {
   return Math.max(state.letterSerial ?? 0, state.count + Number(!!state.active))
 }
 
+function storyCount(state) {
+  return state.count - (state.shop?.apprentice?.lateKnives ?? 0)
+}
+
 export function recommendedByMara(state: Career) {
-  return state.count === 2 && state.archive.some(
+  return storyCount(state) === 2 && state.archive.some(
     p => p.patronId === 'mara' && p.title === 'Last Crossing' && p.referral === true,
   )
 }
 
 export function introductionFor(state: Career, index: number) {
   if (index === 2 && recommendedByMara(state)) return 'Recommended by Lady Mara'
-  if (index === 1 && state.count === 1 && state.archive.some(
+  if (index === 1 && storyCount(state) === 1 && state.archive.some(
     p => p.patronId === 'osric' && p.title === 'The working knife' && p.referral === true,
   )) return 'Recommended by Osric'
   return ''
@@ -180,6 +186,13 @@ function offer(state, index: number) {
   const deposit = index === 0 ? 5 : index === 1 ? 6 : 0
   const proof = index === 8 ? courtProof(state).referral : undefined
   let brief = base.brief
+  const a = state.shop?.apprentice
+  if (index === 0 && a?.sale)
+    brief = a.lateKnives ? 'Another knife for the mill. Can I count on you to have this one ready in time?' :
+      'A neighbour lent me a knife with your ' + names[a.sale.m] + ' mark. Cut a wet rope in one pull. I’d like one of my own for the mill.'
+  if (index === 1 && a?.sale)
+    brief = (introductionFor(state,1) ? 'Osric sent me. He says you understand a working edge. ' :
+      'I saw your mark on the knife at the mill. ') + brief
   if (original && !state.patrol.win)
     brief = 'The scout carried that sword all the way home. When I offered him his pick of the rack, he asked for another like it.'
   if (proof) brief = 'I remember your work for ' + proof.client + ' on ' + proof.title + '. ' + brief
@@ -191,6 +204,7 @@ function offer(state, index: number) {
       matchParts:[...original.parts], originalId:original.id, cause:state.patrol.id, finish:original.f,
     }),
     ...(occasions[base.title] && { occasion: { ...occasions[base.title] } }),
+    ...(index === 0 && a?.sale && { witnessId:a.sale.id }),
     request: requestFor(index),
     brief,
     index,
@@ -229,7 +243,11 @@ export function acceptedBriefs(state): Brief[] {
 
 function unlocked(state) {
   // An optional delivery must not skip Tide Line in the opening sequence.
-  const progress = state.count - Number(!!state.patrol?.completed)
+  if (state.shop && learning(state.shop)) {
+    const invitation = state.shop.apprentice.invitation
+    return typeof invitation === 'number' ? [offer(state,invitation)] : []
+  }
+  const progress = storyCount(state) - Number(!!state.patrol?.completed)
   if (progress < 4) return [offer(state, progress)]
   const indices = [2, 3]
   for (const i of [4, 5, 6, 7]) {
@@ -285,6 +303,7 @@ export function selectJob(state, job, pieceId?: number) {
 export function releaseBrief(state, job) {
   if (job.index < 2 || !acceptedBriefs(state).includes(job) ||
       groups(state.shop).some(g => g[0].commission?.orderId === job.orderId)) return false
+  closeLetter(state.shop,job.index,false,true)
   unlink(state.shop, job.orderId)
   const [next, ...others] = acceptedBriefs(state).filter(j => j !== job)
   state.active = next
@@ -296,7 +315,7 @@ export function commission(state) {
   return state.active ?? offers(state)[0]
 }
 
-export function acceptCommission(state, index = commission(state).index) {
+export function acceptCommission(state, index = commission(state)?.index) {
   if (acceptedBriefs(state).some(j => j.index === index)) return false
   const job = available(state).find((j) => j.index === index)
   if (!job) return false
@@ -306,7 +325,8 @@ export function acceptCommission(state, index = commission(state).index) {
   if (job.matchParts) state.active.draft = {parts:[...job.matchParts]}
   selectJob(state, state.active)
   state.silver += job.deposit
-  if (!index) state.shop.stock[2] += 6
+  takeLetter(state.shop,job.deposit,index)
+  if (!index && !state.shop.apprentice) state.shop.stock[2] += 6
   if (index < 2) {
     state.shop.stock[1]++
     state.shop.stock[4] += 2
@@ -453,6 +473,7 @@ export function deliver(state: Career, trial: boolean, item: any) {
     ...((job.request || job.index === 2) && { promise: result.praise }),
     day: state.shop.day,
   }
+  closeLetter(state.shop,job.index,result.late)
   unlink(state.shop, orderId)
   const patrol = job.index === secondWatch && state.patrol
     ? {...state.patrol, completed:orderId}

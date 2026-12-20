@@ -1,3 +1,4 @@
+import { learning, spreadWord } from './apprenticeship'
 import { ranks } from './craft'
 import { dismantle, members, memberWeight, pairing, reserved, setValue } from './sets'
 import { changeReputation, claimItem, reputation, river } from './transactions'
@@ -21,7 +22,7 @@ export function pairTerms(state, higher: boolean) {
 
 export function acceptPair(state, higher: boolean) {
   const { price, minimum, unlocked } = pairTerms(state,higher)
-  if (!unlocked || state.pairOrder) return false
+  if (learning(state.shop) || !unlocked || state.pairOrder) return false
   const serial = state.pairSerial = (state.pairSerial ?? 0) + 1
   state.pairOrder = { orderId:'pair-'+serial, higher, minimum, price, buyer:'collector' }
   return true
@@ -88,6 +89,7 @@ export function sellSet(state, quote?: Quote) {
   state.dealSerial = serial
   ;(state.setSales ??= []).unshift(sale)
   state.silver += now.price
+  for (const piece of pieces) spreadWord(s,piece)
   changeReputation(state,buyer.region,1)
   return true
 }
