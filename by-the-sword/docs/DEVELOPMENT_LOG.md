@@ -288,3 +288,9 @@ Continued on `by-the-sword/session-09-proficiency` after the owner’s first swo
 - The player’s speakers remain untested. No deployment or generated release files changed. After release, listen at 2:30 and 7:35 on the player’s device.
 
 The release combines this audio change with the Session 09 forge and controller update from `c412250`, including its separate hammer recording. On the merged build, all twelve simulations, the asset and gamepad checks and the Chromium audio and proficiency tests passed. **Verified through 08. Keep 09 open.** Resume with the [hardware playtest](SKILL_AND_TIMING_BASELINE.md#hardware-playtest) on the slower laptop with an Xbox controller and a fresh sword at Smithing 12.
+
+## 2026-12-20 · Economy · Negotiating a sale
+
+- Started from main at `e6452bb`. Added the collector example to [the guide](GAME_DESIGN.md#negotiating-a-sale), recorded the [decision](DECISIONS.md#2026-12-20--earn-the-right-to-negotiate) and linked the [Economy starter](SESSIONS.md) and [handoff](SESSION_HANDOFF.md) to [Sessions 14–15](CAMPAIGN_ROADMAP.md).
+- Checked the example against the original pair quote and verified the numbered sequence. Design only. No gameplay tests run. Tune the standing threshold and price steps during Session 14.
+- Verified through 08. Resume 09 with a fresh sword at Smithing 12 on the slower laptop with an Xbox controller.

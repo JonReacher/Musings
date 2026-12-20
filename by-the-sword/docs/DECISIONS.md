@@ -164,3 +164,7 @@ Advance the hammer at each zone’s target and preserve manual selection for cor
 ## 2026-12-19 · River Gate music selection
 
 Keep *The Bard’s Tale* first and follow it with *The Britons*, the player’s choice for a longer second piece. Match the recordings before mixing so existing volume preferences keep their meaning. Version the [score URL](../soundtrack.ts) when the audio changes so returning players hear the new mix. *The Britons* requires attribution under CC BY 4.0. Keep the artist, source, license and edits in the [Guide](../start-menu.ts), the MP3 metadata and the [recording notes](../audio/README.md).
+
+## 2026-12-20 · Earn the right to negotiate
+
+Use standing with the buyer’s group to unlock [price negotiation](GAME_DESIGN.md#negotiating-a-sale). Raising the price raises the minimum acceptable quality. Keep the original offer available until agreement so the player can weigh a certain sale against the time and cost of better work.
