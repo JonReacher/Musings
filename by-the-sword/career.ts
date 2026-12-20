@@ -126,6 +126,12 @@ function nextLetter(state) {
   return Math.max(state.letterSerial ?? 0, state.count + Number(!!state.active))
 }
 
+export function recommendedByMara(state: Career) {
+  return state.count === 2 && state.archive.some(
+    p => p.patronId === 'mara' && p.title === 'Last Crossing' && p.referral === true,
+  )
+}
+
 function offer(state, index: number) {
   const base = briefs[index]
   const place = destinations.find((d) => d.patron === base.patronId)
@@ -146,9 +152,8 @@ function offer(state, index: number) {
   const proof = index === 8 ? courtProof(state).referral : undefined
   let brief = base.brief
   if (proof) brief = 'I remember your work for ' + proof.client + ' on ' + proof.title + '. ' + brief
-  if (index === 2 && state.count === 2 && state.archive.some(
-    p => p.patronId === 'mara' && p.title === 'Last Crossing' && p.referral === true,
-  )) brief = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. ' + brief
+  if (index === 2 && recommendedByMara(state))
+    brief = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. ' + brief
   return {
     ...base,
     request: requestFor(index),
@@ -346,7 +351,9 @@ export function evaluatePatron(job, item, day = 1) {
           quench: 'take more care with the quench.',
           grind: 'give the edge a steadier finish.',
         }[weakest.key]
-  const verdict = reason || (mismatch || detail) + ' ' + praise
+  // Iven can judge the blade now. His word to the watch depends on the patrol.
+  const endorsement = job.index === 2 || !referral ? '' : ' ' + praise
+  const verdict = reason || (mismatch || detail) + endorsement
   return { accepted, checks, late, strong, excellent, bonus, paid, standing, verdict, referral, praise, mismatch }
 }
 
@@ -378,7 +385,8 @@ export function deliver(state: Career, trial: boolean, item: any) {
     verdict,
     excellent,
     referral: result.referral,
-    ...(job.request && { request: structuredClone(job.request), promise: result.praise }),
+    ...(job.request && { request: structuredClone(job.request) }),
+    ...((job.request || job.index === 2) && { promise: result.praise }),
     day: state.shop.day,
   }
   unlink(state.shop, orderId)

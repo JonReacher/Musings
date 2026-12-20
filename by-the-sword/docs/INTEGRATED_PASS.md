@@ -10,6 +10,14 @@ The [first integrated pass](CAMPAIGN_ROADMAP.md#first-playable-check) starts fro
 
 Ask the player which sword Iven meant, why they traveled and what they would make next. Record their answers before explaining the referral. Try a first sword lost to an early quench on the old paid brief and check the replacement after reload. Run the [shortest windows](SKILL_AND_TIMING_BASELINE.md#hardware-playtest) on that same controller.
 
+## First playtest feedback
+
+The player saw Mara’s recommendation twice and could read the entire order before meeting Iven. Check the journal and Commissions board separately. Only the recommended save should show **Recommended by Lady Mara**. Both should withhold the request and price until **Speak to Quartermaster Iven**. Review later should return to the same invitation. Accepting makes the full brief available for reference.
+
+The player liked the report when the patrolman survived. At delivery, two criticisms and a promise to praise the smith sounded contradictory. Try an uneven but long enough blade. Expect one comment at the counter and praise only in the successful report. Try a short blade and listen to the surviving scout. Compare the receipt with Collection after replay.
+
+The player chose stylized 3D from four samples. Check both portraits in their windows. The requested slower introduction to commissions is [scoped for the apprentice](GAME_DESIGN.md#river-gate-apprenticeship). The timing figures below predate these changes.
+
 ## Matched workshop runs
 
 On 20 December 2026 the same Cloud machine ran both builds sequentially in Chromium 156.0.8078.79 on Debian 13. The AMD EPYC 9V74 host exposed five virtual CPUs with a four-CPU quota and a 16 GiB memory limit. WebGL 2 used ANGLE Vulkan SwiftShader. Both runs used Performance, 1280 × 720 CSS pixels, device pixel ratio 1, a 683 × 351 workshop buffer, seed 10 and the same Smithing 12 career with four pieces on display. The test uses scripted button and keyboard events. It cannot measure human response, physical trigger delay or integrated GPU speed.

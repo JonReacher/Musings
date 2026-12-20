@@ -1,4 +1,4 @@
-import { acceptCommission, evaluatePatron, forgeJob, offers as briefs, selectJob } from './career'
+import { acceptCommission, evaluatePatron, forgeJob, offers as briefs, recommendedByMara, selectJob } from './career'
 import { groups } from './commission-work'
 import { acceptOrder, deliver, matching, offers as orders, payments, visitors } from './shift'
 import { contacts, testLabel } from './assessment'
@@ -15,7 +15,7 @@ export const family = job => job?.type ?? (job?.id === 2 ? 3 : job?.id === 3 ? 0
 export const title = job => job.title ?? villageTitles[job.id]
 export const client = job => job.client ?? visitors[job.id][0]
 
-export function commissionBoard(state, { atForge, start, test, inspect, changed }) {
+export function commissionBoard(state, { atForge, start, test, inspect, changed, meetIven }) {
   const s = state.shop
   const board = document.createElement('dialog')
   board.id = 'commissionBoard'
@@ -84,6 +84,12 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed 
       <div class="orderActions">${handOver + practice + sell + scrap}</div></div>`
   }
   function detail(job) {
+    if (job.index === 2 && !job.due) {
+      const referral = recommendedByMara(state) ? '<p>Recommended by Lady Mara</p>' : ''
+      return '<small>' + client(job) + '</small><h2>' + title(job) + '</h2>' + referral +
+        button('Speak to ' + client(job), () => meetIven(job, board.querySelector('#meetIven'),
+          () => begin(state.active), message => render(null, message)), 'meetIven', true)
+    }
     const village = job.id != null
     const days = village ? visitors[job.id][4] : job.days
     const due = job.due ? job.due - Number(village) : null

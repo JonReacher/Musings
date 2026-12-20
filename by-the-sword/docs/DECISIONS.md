@@ -170,3 +170,9 @@ Keep *The Bard’s Tale* first and follow it with *The Britons*, the player’s 
 Use the archived referral for Iven’s first introduction. Trust, standing and even a winning fight can coexist with the wrong sword. They cannot tell us whether Mara wrote to him. Keep acceptance in the existing career transaction and use the [portrait](../conversation.ts) to present its terms. Both Iven and Nell can speak without an image or sound.
 
 Save a pending visit in the same write as the [wagon’s arrival](../atlas/map.js). Rebuilding the journey list only restores geography. Answering Nell clears the pending visit. A later conversation can reopen her existing Woolford counter without creating a second journey, a new reward or a workshop.
+
+## 2026-12-20 · Let the conversation reveal the work
+
+The player chose the sculpted 3D portrait sample for Iven and Nell. Use the same approach for later still portraits. The journal and board should introduce Iven, credit Lady Mara when the archive supports it and let him describe the job himself. An accepted letter keeps the details for reference.
+
+Let Iven inspect the sword once at handover. Save his praise for the successful patrol report. Reading or skipping the report cannot change the settlement. Keep the full technical diagnosis in inspection. For the [apprenticeship proposal](GAME_DESIGN.md#river-gate-apprenticeship), let an honest week of tool work and a few dagger sales establish the smith before offering a sword commission. Specific days and quantities need playtesting.

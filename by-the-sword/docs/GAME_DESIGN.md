@@ -48,6 +48,8 @@ Before approving a brief, ask who pays, who will carry the weapon and what gives
 
 ### Meeting someone
 
+Use the stylized 3D look of [Iven](../textures/portraits/iven.webp) and [Nell](../textures/portraits/nell.webp) for recurring characters. Sculpt the hair in distinct locks, simplify the planes of the face and light the silhouette against the setting. Keep the result as a small still illustration for the conversation.
+
 Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue. Keep the speaker’s name, terms and replies in view together. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
 
 1. **Recognize.** Show the portrait, name, role, place and a short line in the speaker's voice. A letter or report can use the same frame with a different heading. Put important visual information into the text too.
@@ -79,7 +81,7 @@ Suspend covered workshop rendering and movement while an opaque map or conversat
 
 ## 2. A commission worth remembering
 
-Keep the existing paid work available as a teaching sequence. Osric supplies the first knife job. A clumsy but serviceable knife earns money and one useful observation. Lady Mara’s plain sword follows. Quartermaster Iven asks for consistency, then a finer edge. Each customer should teach something the player can try on the next piece.
+The [current career](#current-career--v014) goes directly from Osric’s knife to Lady Mara’s sword. For new apprentices, use the [proposed opening](#river-gate-apprenticeship) to give those introductions time to mean something. A clumsy but serviceable knife earns money and one useful observation. Each customer should teach something the player can try on the next piece.
 
 Lady Mara commissions **Last Crossing** as a gift for her brother, a local lord retiring as captain of the river guard. She knows Iven through her brother and can write to him on the smith’s behalf. Use **Lady Mara** on the brief, the River Gate gift envelope and the delivery record.
 
@@ -147,6 +149,26 @@ Let players name, assemble, inspect, display and dismantle sets starting with tw
 Quote each piece separately, then explain what the **whole set adds for this buyer**. A collector might pay 100 silver for two 40-silver daggers because their inlay matches a family crest. A quartermaster might offer only 80 and want more consistent weights. Show missing requirements and the weakest member before commitment. Pay the premium only on a completed transfer. A generic bundle, relisting or dismantling earns nothing. Preserve each piece's history even if the pair is later split.
 
 ## 5. A career measured in commissions
+
+### River Gate apprenticeship
+
+**Proposal for Session 19.** These are example days in a fresh career. Session 10 keeps the current unlocks. Let ordinary sales pay the smith between visits. A customer should recognize something the player actually made.
+
+| Game days | Work and choice | What the player hears or sees |
+| --- | --- | --- |
+| 1–3 | The master supplies ore. Make ten nails for a mill repair, then decide whether to sell another batch or save the iron. | Osric tries one in a board. “That held. Leave the rest by the door.” A paid batch teaches the stock screen. |
+| 4–7 | Edwin needs four shoes for one horse. Take the order or keep working for stock. Learn to budget ore, charcoal and rest. | After delivery the shod horse passes the gate. Edwin mentions the road holding up under the new shoes. No new order pops up. |
+| 8–11 | Make two or three practice daggers. Compare the first edge with the next, choose a mark and sell a usable one. | The master points out one flaw. A later buyer recognizes the mark on a blade that actually sold. A spoiled first attempt has a funded retry. |
+| 12–16 | Offer one or two small named knife jobs a few days apart. Start with Osric’s working knife. A satisfied customer can bring a second buyer who cares about a different feature. | “Osric cuts rope with yours every morning. Can you make one that’ll hold an edge on hide?” Use a neutral introduction if the player earned attention another way. |
+| 17 onward | Lady Mara can ask for **Last Crossing** once a sound dagger has sold and a local job has earned trust. Leave room for other work before **First Light**. | Let the player ask why Mara chose them. Name the buyer or piece that led to her visit. Only a recorded recommendation lets Iven mention her letter. |
+
+**Pacing to try.** Allow one new invitation at a time. Leave at least three in-game days after a job closes or the player declines before approaching again. Review later leaves the same invitation in the journal without reminders, costs or a running deadline. New leads wait for a safe break. A quiet day still offers stock sales, salvage, practice and trade. Sleeping through a week cannot earn a customer. Practice swords can remain available to skilled players before a patron will entrust them with one.
+
+**First prototype.** Reuse the ten-nail and four-shoe batches. Move the ore currently bundled with Osric’s knife to the master’s first lesson and keep knife materials and replacement stock available when needed. Check that neither supply is issued twice. The existing Smithing 30 visitors ask for 100 nails and 24 shoes. Keep those larger lots for later. Keep routine batches separate from the career count that currently advances the named letters. Preserve established careers, deposits and accepted deadlines.
+
+**Playtest.** Compare a careful smith, a player who loses a dagger and a player who skips days. Record the first sale, first sword attempt, first sword invitation and first sword delivery separately. Test returning to a deferred offer after a reload. Ask which customer spread the word and what the player chose to do between visits. If the fastest path becomes sleeping repeatedly, adjust the mix of useful work before setting dates in stone.
+
+### Career stages
 
 The standard story gives the apprentice a reason to leave. The smith decides how to survive and whom to serve. Prototype the following sequence with one incident before adding variants. Preserve existing careers. Offer an open career without forced exile for players who want to stay at River Gate.
 

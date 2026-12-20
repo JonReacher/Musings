@@ -180,7 +180,7 @@ export function offerReplay(
     }
     details.textContent = notes.join('  ·  ')
     const award = [piece.standing > 0 && '+' + piece.standing + ' standing in ' + piece.regionId,
-      piece.referral && 'Referral', witness && piece.client + ' · “' + promise + '”']
+      piece.referral && 'Referral']
     report.querySelector('.standing')!.textContent = award.filter(Boolean).join(' · ')
     let on = sound(),
       disposed = false

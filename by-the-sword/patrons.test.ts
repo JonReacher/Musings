@@ -167,7 +167,7 @@ for (const [day, score, expected] of [[4,75,2],[4,74,1],[5,100,1]]) {
   const r = evaluatePatron(maraBrief,{...sample,results},day)
   assert.equal(r.standing, expected)
   assert.equal(r.strong,expected===2)
-  assert.match(r.verdict,/tell my household what fine work you do/)
+  assert.equal(r.verdict.includes('tell my household what fine work you do'),r.strong)
   assert.equal(r.verdict.includes('recommend you to Quartermaster Iven'),r.strong)
 }
 const rejected = evaluatePatron(maraBrief,{...sample,type:3},1)
@@ -175,7 +175,19 @@ assert.equal(rejected.standing,0)
 assert.doesNotMatch(rejected.verdict,/fine work|recommend|send/i)
 assert.match(state.archive[1].verdict,/send Lady Mara/)
 assert.match(state.archive[0].verdict,/recommend you to Quartermaster Iven/)
-console.log('Referral, standing only, late delivery and rejection dialogue passed')
+const patrol = {...ordinary, due:4}
+const patrolBlade = {...sample, commission:patrol, parts:patrol.request!.parts, plan:patrol.request,
+  finished:{values:patrol.request!.values,temper:82}}
+for (const [day, score] of [[4,40],[4,74],[4,75],[5,100]]) {
+  const results = {hammer:{score}, quench:{score:100}, grind:{score:82,reasons:['base-late']}}
+  const r = evaluatePatron(patrol,{...patrolBlade,results},day)
+  assert(r.accepted)
+  assert.equal(r.standing,day===4 && score>=75 ? 2 : 1)
+  assert.doesNotMatch(r.verdict,/fine work|tell the watch|recommend|lingered/)
+  assert.match(r.praise,/tell the watch what fine work you do/)
+  if (score<75) assert.equal(r.verdict,'I’ll take it. Next time, keep the shape more even.')
+}
+console.log('Referral, delivery feedback, separate patrol praise, late delivery and rejection passed')
 
 // Same customer and family, separate paid work and separate receipts.
 const multi: any = {shop:fresh(), signature:state.signature, silver:0, archive:[], count:4, skill:4, finish:0}

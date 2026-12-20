@@ -1,4 +1,4 @@
-import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron} from './career'
+import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron,recommendedByMara} from './career'
 import {commissionBoard, title, client} from './commission-board'
 import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
@@ -93,6 +93,7 @@ function guidance(){
  const route=i>=5?()=>open(i):()=>go(i)
  const brief=tab<0?patrons():''
  const pending=s.pending?.[0]
+ if(tab<0&&!pending&&!state.active&&job().index===2)return brief
  const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),equipped(3)&&studio.canResume(), 'resume','primary')+
  action('Scrap unfinished work · materials spent',()=>confirmAction('Discard unfinished work? All committed materials will be lost.',()=>{studio.scrap();commit('Work scrapped')}),true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
@@ -103,38 +104,51 @@ function guidance(){
  const stepCard='<small>Next step</small>'+hint
  return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
 }
+function briefTerms(j){
+ const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
+ const due=j.due?'Due day '+j.due:j.days+' days including today'
+ const pay=j.fee+' silver'+(j.deposit?' including '+j.deposit+' deposit':'')+' plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
+ return {terms,due,pay}
+}
+function meetIven(j,returnTo,accepted,stale){
+ const day=s.day
+ const {terms,due,pay}=briefTerms(j)
+ converse({
+   speaker:j.client, portrait:'iven', place:'River Gate · Commission', heading:j.title,
+   message:j.brief, terms:[terms,due+' · Due day '+(day+j.days-1),pay],
+   action:'Accept brief', back:'Review later',
+   confirm(){
+     const current=briefs(state).find(b=>b.index===j.index)
+     const unchanged=day===s.day&&current&&!current.due&&current.orderId===j.orderId&&current.brief===j.brief
+     if(unchanged&&acceptCommission(state,j.index))accepted()
+     else stale('The offer has changed. Review the current terms.')
+   },
+ },returnTo)
+ tone(580)
+}
 function patrons(){
  const proof=courtProof(state)
  const progress=state.count>=4&&!state.royal?'<p>Court · '+proof.excellent+'/3 distinct Masterwork briefs · '+state.skill+'/15 guild points · '+(proof.referral?'Regional referral earned':'Earn a recommendation with 4 personal trust and 6 standing in that region.')+'</p>':''
  const last=state.archive[0]
- return (last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':'')+progress+briefs(state).map(j=>{
+ const previous=state.count!==2&&last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':''
+ return previous+progress+briefs(state).map(j=>{
  const active=!!j.due
- const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
- const due=active?'Due day '+j.due:j.days+' days including today'
- const pay=j.fee+' silver'+(j.deposit?' including '+j.deposit+' deposit':'')+' plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
- const review=j.index===2
- const accept=()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)}
- const meet=()=>{
-   const day=s.day
-   converse({
-     speaker:j.client, portrait:'iven', place:'River Gate · Commission', heading:j.title,
-     message:j.brief, terms:[terms,due+' · Due day '+(day+j.days-1),pay],
-     action:'Accept brief', back:'Review later',
-     confirm(){
-       const current=briefs(state).find(b=>b.index===j.index)
-       if(day!==s.day||current?.due||current?.orderId!==j.orderId||current?.brief!==j.brief)
-         return open(-1,'The offer has changed. Review the current terms.')
-       accept()
-       desk.querySelector<HTMLButtonElement>('.leafTitle')?.focus()
-     },
-   },$('brief2'))
-   tone(580)
+ const heading='<small class="briefTitle">'+j.client+' · '+j.title+'</small>'
+ if(j.index===2&&!active){
+   const referral=recommendedByMara(state)?'<p class="request">Recommended by Lady Mara</p>':''
+   const meet=()=>meetIven(j,$('brief2'),()=>{
+     commit('Accepted · '+j.title)
+     desk.querySelector<HTMLButtonElement>('.leafTitle')?.focus()
+   },msg=>open(-1,msg))
+   return referral+heading+action('Speak to '+j.client,meet,true,'brief2')
  }
+ const {terms,due,pay}=briefTerms(j)
+ const accept=()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)}
  const button=active?(j.replacement?'<p>Replacement supplies issued.</p>':'')+(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
  (j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
    if(releaseBrief(state,j))commit('Brief released. Your stock is unchanged.')
- },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action((review?'Speak to ':'Accept · ')+j.client,review?meet:accept,true,'brief'+j.index)
- return '<small class="briefTitle">'+j.client+' · '+j.title+'</small><p class="request">“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
+ },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,accept,true,'brief'+j.index)
+ return heading+'<p class="request">“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
  }).join('<hr>')
 }
 function landing(){
@@ -232,6 +246,7 @@ function commissions(){
  fp.pause()
  commissionBoard(state,{
    atForge,
+   meetIven,
    changed(){
      save()
      if(!main.hidden)home()

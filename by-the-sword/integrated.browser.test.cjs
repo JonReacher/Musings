@@ -9,6 +9,7 @@ function afterMara(outcome) {
   const sale = {
     id: 2, type: 0, title: 'Last Crossing', client: 'Captain Mara', patronId: 'mara',
     orderId: 'letter-1', regionId: 'river-gate', paid: 70, day: outcome === 'late' ? 5 : 3,
+    verdict: 'I’ll recommend you to Quartermaster Iven.',
     results: { hammer: { score: outcome === 'rough' ? 25 : 100 }, quench: { score: 100 } },
   }
   if (outcome !== 'legacy') sale.referral = outcome === 'recommended'
@@ -41,16 +42,26 @@ function afterMara(outcome) {
       const state = afterMara(outcome)
       await seed(page, state)
       await journal()
-      const request = await page.innerText('#advice .request')
+      const invite = await page.innerText('#advice')
+      assert.equal(invite.includes('Recommended by Lady Mara'),outcome === 'recommended')
+      assert.doesNotMatch(invite,/recommend you|Last Crossing|Blackthorn Wood|flax grip|42 silver|Choose four sword parts/i)
+      assert.match(invite,/Quartermaster Iven.*First Light/i)
+      if (process.env.PASS_SHOTS && outcome === 'recommended')
+        await page.screenshot({path:process.env.PASS_SHOTS+'/invitation.png'})
+      await page.click('#brief2')
+      const request = await page.innerText('.conversation blockquote')
       assert.equal(request.includes('Lady Mara wrote to me about Last Crossing, the sword you made for her brother.'), outcome === 'recommended')
-      assert.match(request, /For my patrol in Blackthorn Wood/)
-      const current = await page.innerText('#advice .request + .by')
+      assert.match(request,/For my patrol in Blackthorn Wood/)
+      const current = await page.innerText('.conversation .conditions')
       terms ??= current
       assert.equal(current, terms)
       assert.match(terms, /42 silver/)
+      await page.getByRole('button',{name:'Review later'}).click()
+      await page.locator('.conversation').waitFor({state:'detached'})
+      assert.equal(await page.innerText('#advice'),invite)
       assert.deepEqual(await read(), state)
     }
-    console.log('First Light journal terms match after recommended, rough, late and pre-referral saves')
+    console.log('First Light invitation hides the request. Four histories have the same terms in conversation.')
     const tap = key => page.evaluate(key => window.tap(key),key)
     const choose = async selector => {
       await page.waitForSelector(selector)
@@ -123,6 +134,7 @@ function afterMara(outcome) {
     await journal()
     assert.equal(await page.locator('#releaseBrief').count(),1)
     assert.equal(await page.locator('#brief2').count(),0)
+    assert.match(await page.innerText('#advice'),/Blackthorn Wood.*flax grip.*42 silver/is)
     assert.deepEqual((await read()).active,accepted.active)
     await page.unroute('**/portraits/iven.webp')
     await seed(page,before)
