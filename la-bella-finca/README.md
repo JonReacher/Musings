@@ -8,6 +8,7 @@ Choose **Explore valley** on the title screen, or open `index.html#farm` or `ind
 
 - Press **F** for the farm or **T** for San Rafael. With **Look** selected, drag to pan and click the buildings to visit them. The striped awning marks the shop on Calle Real.
 - Use the wheel or **+** and **−** to zoom. **Space** starts or pauses time. **1–9** select the tools.
+- Walkers and water stay animated when the calendar is paused. Scroll out over the farm and back in to check the terrain. Nearby scenery is reused while you scroll and sharpens once you stop.
 - Open the menu in the upper right and choose **Save** to keep the test farm. This enables normal autosaving for that slot. Use **Games** to load a save or start a fresh game.
 
 ## What it does
