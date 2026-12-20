@@ -2,7 +2,7 @@ import { measure } from './forge-specs'
 import { confirmAction } from './pad-dialog'
 import { padHandlers } from './gamepad'
 import {
-  alignment, drift, grind, improvementLimit, inspectPass, onTarget, reworkOffer,
+  alignment, drift, grind, improvementLimit, inspectPass, liftHalfWidth, onTarget, reworkOffer,
   sections, step, sweepMs, timing, type Pass, type Trace,
 } from './grind'
 import type { Shop } from './smithy'
@@ -51,7 +51,8 @@ export function edgeReply(result?: StageResult) {
 }
 
 // Round away from the band outside it so the readout never says “55 · Late”.
-const readout = (n: number) => onTarget(n) ? Math.round(n) : n < 45 ? Math.floor(n) : Math.ceil(n)
+const readout = (n: number, half = 5) =>
+  onTarget(n, half) ? Math.round(n) : n < 50 ? Math.floor(n) : Math.ceil(n)
 
 const gauge = (key: string, label: string) => `
   <div class="readout">${label}<span class="${key}-text"></span></div>
@@ -59,7 +60,7 @@ const gauge = (key: string, label: string) => `
 
 export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void, setAside: () => void) {
   const piece = shop.pending[0], settings = piece.challenges.grind
-  const sweep = sweepMs(settings)
+  const sweep = sweepMs(settings), liftHalf = liftHalfWidth(settings)
   const trace: Trace = { passes: [] }
   const dialog = document.createElement('dialog')
   dialog.id = 'grind'
@@ -73,7 +74,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     </div>
     <div class="play">
       ${gauge('angle', 'Angle')}${gauge('time', 'Lift')}
-      <p>Use ← / → to keep the angle in the bracket. Hold Space or Contact, then release in the lift bracket. Aim for 45–55 on both.</p>
+      <p>Use ← / → to keep the angle at 45–55. Hold Space or Contact, then release inside the Lift bracket. Aim for 50.</p>
       <div class="keys">
         <button aria-label="Lower angle">←</button>
         <button class="primary" autofocus>Contact</button>
@@ -89,6 +90,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   const rows = [...dialog.querySelectorAll<HTMLElement>('.passes div')]
   const play = find('.play'), note = find('[role=status]')
   const angleBar = find('.angle'), timer = find('.time'), blank = find('.blank')
+  timer.parentElement!.style.setProperty('--inset', (50 - liftHalf) + '%')
   const angleText = find('.angle-text'), timeText = find('.time-text')
   const [left, contact, right, redo, accept] = dialog.querySelectorAll('button')
   let section = 0, angle = 0, start = 0, frame = 0
@@ -103,8 +105,8 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     blank.style.transform = 'rotate(' + (value - 50) / 5 + 'deg)'
     angleText.textContent = readout(value) + ' · ' +
       (onTarget(value) ? 'Aligned' : value < 45 ? 'Raise →' : '← Lower')
-    timeText.textContent = readout(position) + ' · ' +
-      (holding === undefined ? 'Ready' : onTarget(position) ? 'Lift now' : position < 45 ? 'Hold' : 'Late')
+    timeText.textContent = readout(position, liftHalf) + ' · ' +
+      (holding === undefined ? 'Ready' : onTarget(position, liftHalf) ? 'Lift now' : position < 50 ? 'Hold' : 'Late')
   }
 
   function prepare(index: number) {
@@ -185,7 +187,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     if (document.hidden) return interrupt()
     stop()
     pass.lift = Math.max(0, stamp - start)
-    const result = inspectPass(pass, section, sweep)
+    const result = inspectPass(pass, section, settings)
     rows[section].querySelector('span')!.textContent = diagnosis(result.reasons, sections[section])
     if (trace.passes.length === sections.length) trace.rework = pass
     else trace.passes.push(pass)

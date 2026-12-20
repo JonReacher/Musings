@@ -13,19 +13,25 @@ export type Pass = {
 export type Trace = { passes: Pass[]; rework?: Pass }
 
 export function sweepMs(settings: Readonly<Challenge>) {
+  if (settings.timing?.version === 1) return 3200
   return 3600 - 200 * Math.max(0, settings.ceiling - 1)
+}
+const masteredLiftHalf = 5
+export function liftHalfWidth({timing}: Readonly<Challenge>) {
+  return masteredLiftHalf * (timing?.version === 1 ? timing.fraction : 1)
 }
 export const timing = (ms: number, sweep: number) => Math.min(100, ms * 100 / sweep)
 export const drift = (section: number) => section === 1 ? -1 : 1
 export const alignment = (angle: number, section: number, position: number) =>
   angle + drift(section) * position * .24
 // Include both endpoints despite floating-point timestamp conversions.
-const halfBand = 5 + 1e-9
-export const onTarget = (value: number) => Math.abs(value - 50) <= halfBand
+const angleHalf = 5
+export const onTarget = (value: number, half = angleHalf) => Math.abs(value - 50) <= half + 1e-9
 
 // Integrate the squared error over each linear stretch between inputs. A
 // last-moment adjustment cannot erase time spent out of alignment.
-export function inspectPass(pass: Pass, section: number, sweep: number) {
+export function inspectPass(pass: Pass, section: number, settings: Readonly<Challenge>) {
+  const sweep = sweepMs(settings), liftHalf = liftHalfWidth(settings)
   const position = timing(pass.lift, sweep)
   let angle = pass.angle, previous = 0, area = 0, low = 100, high = 0
   if (!Number.isFinite(pass.lift) || pass.lift < 0 ||
@@ -54,12 +60,14 @@ export function inspectPass(pass: Pass, section: number, sweep: number) {
   measure(pass.lift)
 
   const faults: string[] = []
-  if (low < -halfBand) faults.push('angle-low')
-  if (high > halfBand) faults.push('angle-high')
-  if (!onTarget(position)) faults.push(position < 50 ? 'early' : 'late')
+  if (low < -angleHalf - 1e-9) faults.push('angle-low')
+  if (high > angleHalf + 1e-9) faults.push('angle-high')
+  if (!onTarget(position, liftHalf)) faults.push(position < 50 ? 'early' : 'late')
   const error = Math.sqrt(area / (pass.lift || 1))
   const fit = Math.max(0, 1 - Math.max(0, error - 4) / 30)
-  const release = Math.max(0, 1 - Math.max(0, Math.abs(position - 50) - 5) / 40)
+  // A missed bracket caps the pass at 99. Keep partial credit and metal removal
+  // for larger errors independent of proficiency.
+  const release = Math.max(0, 1 - Math.max(0, Math.abs(position - 50) - masteredLiftHalf) / 40)
   const points = (55 * fit + 45 * release) * Math.min(1, position / 20)
   const name = sections[section].toLowerCase()
   return {
@@ -68,8 +76,8 @@ export function inspectPass(pass: Pass, section: number, sweep: number) {
   }
 }
 
-function assess(passes: Pass[], sweep: number) {
-  const parts = passes.map((pass, i) => inspectPass(pass, i, sweep))
+function assess(passes: Pass[], settings: Readonly<Challenge>) {
+  const parts = passes.map((pass, i) => inspectPass(pass, i, settings))
   const scores = parts.map(p => p.score)
   const spread = Math.max(...scores) - Math.min(...scores)
   const reasons = parts.flatMap(p => p.reasons)
@@ -80,10 +88,10 @@ function assess(passes: Pass[], sweep: number) {
   const score = mean === 100 ? 100 : Math.round(.89 * (mean - spread * .15))
   // Keep the sign of each pass for the balance calculation. An early
   // release leaves metal, a late one removes it. Use the final passes only.
-  const stockLeft = parts.map(({score, reasons}, i) => {
+  const stockLeft = parts.map(({score, reasons}) => {
     if (score === 100) return 0
-    const early = timing(passes[i].lift, sweep) < 45
-    const left = early || (onTarget(timing(passes[i].lift, sweep)) && reasons.some(r => r.endsWith('-low')))
+    const left = reasons.some(r => r.endsWith('-early')) ||
+      (!reasons.some(r => r.endsWith('-late')) && reasons.some(r => r.endsWith('-low')))
     return (left ? 1 : -1) * (100 - score) / 100
   })
   return { score, reasons, stockLeft, weakest: scores.indexOf(Math.min(...scores)) }
@@ -91,14 +99,13 @@ function assess(passes: Pass[], sweep: number) {
 
 export const grind: Scorer<Trace> = (_, settings, trace) => {
   if (trace.passes.length !== sections.length) throw Error('Expected three passes')
-  const sweep = sweepMs(settings)
-  const first = assess(trace.passes, sweep)
+  const first = assess(trace.passes, settings)
   let { score, reasons, stockLeft } = first
   if (trace.rework) {
     if (first.score >= 90) throw Error('Edge already excellent')
     const passes = [...trace.passes]
     passes[first.weakest] = trace.rework
-    const next = assess(passes, sweep)
+    const next = assess(passes, settings)
     stockLeft = next.stockLeft
     score = Math.min(next.score, first.score + improvementLimit)
     const section = sections[first.weakest].toLowerCase()
@@ -115,7 +122,7 @@ export const grind: Scorer<Trace> = (_, settings, trace) => {
 
 export function reworkOffer(shop: Shop, passes: Pass[]) {
   const group = shop.pending
-  const first = assess(passes, sweepMs(group[0].challenges.grind))
+  const first = assess(passes, group[0].challenges.grind)
   const stamina = group.reduce((n, p) => n + p.challenges.grind.stamina, 0)
   const minutes = group.reduce((n, p) => n + p.challenges.grind.minutes, 0)
   const extra = Math.ceil(stamina / 2)

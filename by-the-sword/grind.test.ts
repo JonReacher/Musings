@@ -61,7 +61,7 @@ for (const miss of [tooSoon, tooLate, wandering, early, tilted]) {
 }
 const beginner = score({ passes: [good,center,good].map(p => ({ ...p, turns: [] })) })
 assert(beginner.score >= 50 && beginner.score < 90)
-assert.equal(inspectPass({ ...low, lift: 0 }, 0, sweep).score, 0)
+assert.equal(inspectPass({ ...low, lift: 0 }, 0, settings).score, 0)
 assert.throws(() => score({ passes: [good, good] }))
 assert.throws(() => score({ passes: [...ideal.passes, good] }))
 assert.throws(() => score(tip({ ...good, lift: NaN })))

@@ -191,3 +191,43 @@ To isolate hammer difficulty, use Tier I, II and IV swords at Smithing 12, 27 an
 The live HTML, JavaScript and CSS matched a fresh build of [5fdaf48](https://github.com/JonReacher/Musings/commit/5fdaf48eb63b426209b321370c7ef812816dd01f). Bundle IDs were `f357de47dfa8` for JavaScript and `1e8b8b2e81a4` for CSS. The nine simulation suites, three forge browser tests and 125 scripted combinations of family, tier and Smithing passed. These are game-clock timings. Device latency and player reactions were not measured.
 
 From `by-the-sword/`, run `npm ci`, `npm run build` and `npm run test:sim`. For browser checks, serve `dist/` on port 3000 and run `node heat.browser.test.cjs`, `node hammer.browser.test.cjs` and `node grind.browser.test.cjs`.
+
+## Session 09 proficiency
+
+**19 December 2026 · Development experiment.** The historical tables above still apply to reservations made before this change. The control build from `main` at `5ce987f` matched the public HTML, JavaScript and CSS. Recorded the [control run](#repeatable-playtest) before editing, then repeated it on timing version 1. Tests used scripted inputs on Linux in Node 24 and Chromium 156 with software WebGL. These are game-clock windows. Human reaction time and controller latency remain unmeasured.
+
+New work uses Smithing above the design requirement at the moment the smith pays for materials. Interpolate linearly between rows. The last row applies from +50 onward. All five timing columns show **milliseconds of full credit** per crossing.
+
+| Smithing over | Fraction | Hammer I | Hammer II–III | Hammer IV–V | Quench | Lift |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 55% | 198 | 127.05 | 79.2 | 91.85 | 176 |
+| 10 | 65% | 234 | 150.15 | 93.6 | 108.55 | 208 |
+| 25 | 78% | 280.8 | 180.18 | 112.32 | 130.26 | 249.6 |
+| 40 | 90% | 324 | 207.9 | 129.6 | 150.3 | 288 |
+| 50 | 100% | 360 | 231 | 144 | 167 | 320 |
+
+- The [hammer](../hammer.ts) keeps each tier's pattern, sweep, half-credit limit and one free correction.
+- [Heat](../heat.ts) keeps the 4.4 second sweep. Gold is centered in time at the 60% crossing, 3,751.29 ms. The accelerating arrow covers more distance in the second half. Good and Fair still extend 7 and 15 points from the gold edge. The original Common bronze band of 27–93% now applies at every level so raising the ceiling cannot turn a surviving miss into scrap.
+- The [wheel](../grind.ts) uses a 3,200 ms sweep. Aim for 50, turn against drift at 800 ms and lift at 1,600 ms. Only the Lift bracket narrows. Keep Angle within 45–55. A miss still caps the pass at 99. One Tier I rework costs 6 stamina and 45 minutes, with a maximum gain of 12.
+
+### Tier I results
+
+On both builds, every centered run scored **100 / 100 / 100**. All consumed one charcoal, two wrought iron, 40 stamina and 270 minutes. With Endurance 2 they earned 21 XP, except at Smithing 62 where the training cap stopped the gain. No retries were used.
+
+Each cell below gives hammer / quench / grind. Offset every strike, the quench and every lift by the same amount, leaving the angle correction at one quarter of the sweep. In both versions a +120 ms run finished at the grade indicated. The novice sword on version 1 lost 13 silver of value and remained saleable.
+
+| Smithing | Grade | Before −120 ms | Before +120 ms | Version 1 ±120 ms | Value at +120 ms, before → after |
+| ---: | --- | --- | --- | --- | ---: |
+| 12 | Common | 100 / 100 / 100 | 100 / 100 / 100 | 70 / 92 / 88 | 85 → 72 |
+| 22 | Common | 100 / 100 / 100 | 100 / 100 / 100 | 70 / 92 / 88 | 85 → 72 |
+| 37 | Fine | 100 / 100 / 100 | 100 / 92 / 100 | 100 / 92 / 100 | 109 → 109 |
+| 52 | Fine | 100 / 100 / 100 | 100 / 92 / 100 | 100 / 92 / 100 | 109 → 109 |
+| 62 | Masterwork | 100 / 92 / 100 | 100 / 92 / 100 | 100 / 92 / 100 | 156 → 156 |
+
+Run `npm run test:sim` for [125 combinations and the traces](../proficiency.test.ts). The [browser check](../proficiency.browser.test.cjs) also compares a fixed 720 ms strike, 3,880 ms quench and 1,720 ms lift on a saved novice sword with and without version 1. Raising live Smithing to 62 after reservation leaves both the bracket and grade unchanged. The old piece scores 100 / 100 / 100. The new one scores 70 / 92 / 88 and offers a rework.
+
+### Hardware playtest
+
+1. Serve the [development build](../README.md#proficiency-playtest) on the slower laptop. Use Performance mode at 1280 × 720. Record the browser, device, controller and connection. Each test page has its own tab-local career. To repeat the starting level, open the URL in a fresh tab.
+2. Start at `/proficiency-12.html`. Open Forge and choose the first style for each sword part. Try the [control](#repeatable-playtest) with the keyboard and then with the Xbox controller. Repeat on `/proficiency-22.html`, `/proficiency-37.html`, `/proficiency-52.html` and `/proficiency-62.html`. Check that gold is readable, a near miss gives useful feedback and releasing RT at the center counts as a lift.
+3. On `/proficiency-57.html` choose **Tier IV** for all four sword parts. Use three strikes at Base, two at Middle and three at Tip. Aim for the 450 ms beat. Repeat one strike just late and try the free replacement. Record missed or delayed inputs, scores, retries and whether the 79.2 ms bracket is playable before accepting the curve.

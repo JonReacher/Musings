@@ -133,6 +133,8 @@ Starting or restoring a career requests fullscreen on the final activation. Choo
 
 [Hammer](../hammer-ui.ts), [heat](../heat.ts) and [grind](../grind-ui.ts) open modal dialogs. Escape cannot dismiss them. Reload returns to the journal with the last committed stage saved. Partial traces restart. Background tabs pause hammer and heat. Grind interrupts contact.
 
+The [proficiency check](../proficiency.browser.test.cjs) compares the anvil, gold and Lift brackets after reload on both timing versions. Angle stays at 45–55. A simulated RT press tests the shortest anvil bracket. See the [hardware playtest](SKILL_AND_TIMING_BASELINE.md#session-09-proficiency) for timing on a physical controller.
+
 | Context and action | Binding and focus | Press, hold, release and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
 | Anvil · select zone | 1/2/3 on keydown or Base/Middle/Tip buttons | Selects only. Repeats reselect. Disabled at review. | hammer | LS or D-pad cycles · run |

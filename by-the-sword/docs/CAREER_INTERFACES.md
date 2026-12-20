@@ -14,7 +14,10 @@ Import from `workpiece.ts`. The UI in `atelier.ts` owns interactions. The scorer
 
 ```ts
 type Stage = 'hammer' | 'quench' | 'grind'
-type Challenge = { difficulty: number, ceiling: number, minutes: number, stamina: number }
+type Challenge = {
+  difficulty: number, ceiling: number, minutes: number, stamina: number,
+  timing?: { version: 1, fraction: number }
+}
 type Scorer<T> = (piece: Readonly<Workpiece>, settings: Readonly<Challenge>, trace: T) => StageResult
 type StageResult = {
   score: number, reasons: string[], disposition: 'continue' | 'scrap',
@@ -23,6 +26,7 @@ type StageResult = {
 ```
 
 - `beginWork(shop, type, parts, stamp, count, save, order?: OrderRef & { request?: Request }, draft?: Plan): boolean` validates the entire request, reserves a serial ID per piece, deducts one charcoal and two units of the design material per piece, and saves before starting the timer. The UI submits one piece. Older pending groups retain their original challenges. Each entry in `shop.pending` has its own design, signature, stage, challenges and results. The group shares the interaction trace.
+- New challenges save the [fraction of the mastered interval](SKILL_AND_TIMING_BASELINE.md#session-09-proficiency) at reservation. Version 1 uses the design's hammer pattern, a 4,400 ms heat sweep and a 3,200 ms wheel sweep. Both the dialog and scorer read the saved challenge. Missing `timing` keeps the original tier-only hammer and ceiling-based heat and wheel settings. Leave pending and held groups intact through migration, named restore and bench changes. Any future change to the interpretation of a stored fraction needs its own timing version.
 - `resolveStage(state, id, stage, score, trace, save): boolean` takes the **original** lead ID and stage captured when the interaction opened. Stale callbacks, wrong stages and insufficient stamina return false. Success applies costs, advances the calendar, records each result, moves survivors to the next stage or stock, then saves. Scrap consumes committed materials. Final stock retains the ID, design, material index, signature, results and optional commission reference.
 - Return a score from 0 through 100 and diagnostic codes. Use `gradeCap` (0 Rough through 3 Masterwork) and `valueFactor` (0 through 1) to constrain quality and value. Each minimum survives subsequent stages. The existing skill ceiling also applies. The score alone does not change the grade.
 - The live interactions use hammer, quench and grind scorers. The timed scorer is a test fixture.

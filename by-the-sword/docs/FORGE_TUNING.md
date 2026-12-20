@@ -11,7 +11,7 @@ Mara’s brother needs to strike back after a block. Try **Counterattack** first
 
 ## Repeatable controls
 
-Run `npm run test:sim` from the game folder. [The calibration suite](../forge-specs.test.ts) uses the real stage scorers. [The timing baseline](SKILL_AND_TIMING_BASELINE.md) still applies. Tier I uses two strikes per zone at 600 ms, a quench at 60%, and three centered lifts with one angle correction each. Use Smithing 12 unless indicated. For the poor run, strike Base three times, Middle twice and Tip once at 300 ms, quench at 32% and lift each pass at 10% without correcting.
+Run `npm run test:sim` from the game folder. [The calibration suite](../forge-specs.test.ts) uses the real stage scorers. New work uses the [Session 09 windows](SKILL_AND_TIMING_BASELINE.md#session-09-proficiency). The control measurements below still match. Tier I uses two strikes per zone at 600 ms, a quench at 60%, and three centered lifts with one angle correction each. Use Smithing 12 unless indicated. For the poor run, strike Base three times, Middle twice and Tip once at 300 ms, quench at 32% and lift each pass at 10% without correcting.
 
 The four columns below are finished measurements. Length and balance are in centimetres, mass in kilograms and inertia in kg·m². Return time is a game estimate in milliseconds.
 

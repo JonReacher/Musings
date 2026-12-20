@@ -15,7 +15,11 @@ export type StageResult = {
   gradeCap?: number
   valueFactor?: number
 }
-export type Challenge = { difficulty: number; ceiling: number; minutes: number; stamina: number }
+export type Challenge = {
+  difficulty: number; ceiling: number; minutes: number; stamina: number
+  // Absent on earlier reservations. Never infer a window from current XP on resume.
+  timing?: { version: 1; fraction: number }
+}
 export type Workpiece = {
   id: number
   type: number
@@ -44,6 +48,23 @@ export function stageMinutes(tier: number) {
   const extra = (tier - 1) * 15
   return {hammer: 95 + extra, quench: 85 + extra, grind: 90 + extra}
 }
+
+const windows = [[0, .55], [10, .65], [25, .78], [40, .90], [50, 1]]
+
+// Fraction of the full-credit interval in time, independent of the grade ceiling.
+export function proficiency(over: number) {
+  if (over <= 0) return windows[0][1]
+  for (let i = 1; i < windows.length; i++) {
+    const [end, high] = windows[i]
+    if (over === end) return high
+    if (over < end) {
+      const [start, low] = windows[i - 1]
+      return low + (high - low) * (over - start) / (end - start)
+    }
+  }
+  return 1
+}
+
 export function beginWork(
   s: Shop,
   type: number,
@@ -57,7 +78,11 @@ export function beginWork(
   if (!canForge(s, type, parts, stamp, count)) return false
   const { d, tier, mat } = design(type, parts)
   const minutes = stageMinutes(tier)
-  const settings = { difficulty: d, ceiling: nominal(level(s), d) }
+  const smithing = level(s)
+  const settings = {
+    difficulty: d, ceiling: nominal(smithing, d),
+    timing: { version: 1, fraction: proficiency(smithing - d) } as const,
+  }
   const commission = order && {
     patronId: order.patronId,
     orderId: order.orderId,

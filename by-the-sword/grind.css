@@ -37,7 +37,7 @@
   position:relative; height:16px; margin:6px 1px 13px; outline:1px solid #9b835c;
   background:repeating-linear-gradient(90deg,#ffffff33 0 1px,transparent 1px 5%),#100f0c;
 }
-#grind .gauge:before { content:''; position:absolute; inset:-3px 45%; background:#da9a44; border-inline:2px solid #ffdc91 }
+#grind .gauge:before { content:''; position:absolute; inset:-3px var(--inset,45%); background:#da9a44; border-inline:2px solid #ffdc91 }
 #grind .gauge b { position:absolute; top:-4px; bottom:-4px; width:4px; transform:translateX(-50%); background:white; box-shadow:0 0 0 1px black }
 #grind p, .edge-report { font-size:18px; line-height:1.2; margin:10px 0 }
 #grind button { min-height:50px; margin:0; touch-action:none; border:1px solid #92774c; -webkit-touch-callout:none }

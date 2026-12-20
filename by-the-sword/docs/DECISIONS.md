@@ -146,3 +146,9 @@ Use one [music player](../soundtrack.ts) across this transition. Keep the worksh
 ## 2026-12-19 · Request fullscreen at career launch
 
 Browsers generally require a recent user action to enter fullscreen. Make the request on the [final start or load action](../title-screen.ts) before the first fade. Opening the save picker or cancelling a dialog leaves the display alone. Let loading continue if the browser denies fullscreen or a controller supplies no activation. Respect manual exits and keep the [startup preference](../start-menu.ts) separate from the current display and the career.
+
+## 2026-12-19 · Save proficiency when materials are reserved
+
+Keep tier, possible grade and timing separate. [Reservation](../workpiece.ts) stores the current fraction of the mastered window on each challenge. Use that fraction and its version in the [anvil](../hammer.ts), [heat](../heat.ts) and [wheel](../grind.ts) dialogs and scorers. Missing timing means the original rules. A smith can set a commission aside, train on another job and return to the same paid challenge. The [save format](CAREER_INTERFACES.md#forge-stages-for-b-c-and-d) stays at version 14.
+
+For the [first experiment](SKILL_AND_TIMING_BASELINE.md#session-09-proficiency), scale full credit in milliseconds. Compute both ends of gold from the accelerating arrow. Keep the novice bronze limits so a grade promotion cannot scrap a formerly usable quench. A fixed wheel speed lets players practice one lift rhythm. Keep the existing half-credit hammer limit and partial lift scoring. Scaling those penalties as well changed the length and mass of the [poor Counterattack control](FORGE_TUNING.md#repeatable-controls). The shortest full-credit windows still need a hardware playtest.

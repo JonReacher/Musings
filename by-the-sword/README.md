@@ -14,7 +14,13 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Playable today · v0.14.** The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all eleven simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all twelve simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+
+### Proficiency playtest
+
+In the development build, practice widens the hammer, gold quench and Lift brackets for a given design. Aim for 50 on Lift and keep Angle between 45 and 55. A reserved piece keeps the windows it started with, even after a reload or a change of commission.
+
+On the local server, open `/proficiency-12.html` and make a Tier I sword. Compare the same parts at `/proficiency-62.html`. For the shortest hammer bracket, try four Tier IV parts at `/proficiency-57.html`. Each page saves separately in that tab. See the [five levels and hardware check](docs/SKILL_AND_TIMING_BASELINE.md#session-09-proficiency). Run `node proficiency.browser.test.cjs` for the recovery route, new and old saves and a simulated Xbox trigger.
 
 ### Starting a career
 

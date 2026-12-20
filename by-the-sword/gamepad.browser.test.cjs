@@ -146,8 +146,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await p.evaluate(async () => {
       let now = performance.now()
       performance.now = () => now
-      const settings = JSON.parse(localStorage.getItem('makers-career-v2')).shop.pending[0].challenges.grind
-      const half = 1800 - 100*Math.max(0,settings.ceiling-1)
+      const half = 1600
       for (let i=0;i<3;i++) {
         for (let k=0;k<(i===2?4:3);k++) await window.tap(i===1?'left':'right')
         await window.sample('rt')
