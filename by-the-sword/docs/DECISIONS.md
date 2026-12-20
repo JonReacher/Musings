@@ -222,3 +222,19 @@ Use the player’s two [forge recordings](../audio/README.md#hammer-and-footstep
 Use [Q1](../audio/quench-knife.wav) for daggers and spearheads. Both current polearm styles, leaf and winged, are spears. All other weapons use [Q4](../audio/quench-metal.wav). Keep the failure cue if the smith runs out of time without quenching.
 
 Start [G2](../audio/grindstone.wav) when the steel touches the wheel. Repeat the steady part of the recording so a long hold sounds like one pass. Lift, interruption or setting the piece aside ends contact immediately, even if the recording is still loading. Only an actual new contact should play the opening scrape again.
+
+## 2026-12-20 · Wren, Nell and the wharf
+
+Give [Wren](../contact-ui.ts) a reason to remember a guard before she buys anything. A private demonstration changes only her trust. The player can keep the dagger. Her one immediate pair offer uses two finished stock IDs and an explicit premium. It avoids leaving a reservation behind when the player chooses Later. Reconcile this sale with the general set work when Sessions 13–14 land.
+
+Either buyer can introduce the [iron merchant](../contacts.ts). Keep the first introduction, mark one town and check stock and funds separately on each visit. Two ordinary market days give players a path even when they keep the pair. Both sellers use the current material slots so an introduction never becomes a requirement for forging. The prices, premium and daily limits are playtest values.
+
+## 2026-12-20 · News follows the shop clock
+
+Resolve [the duel](../sword-bout.ts) once for the letter at handover and apply its public consequence six shop hours later. A saved outcome keeps the letter independent of when the player watches the film. The watch can gain or lose one point of River Gate standing. Keep the original delivery terms, trust and payment intact. The [matching order](../patrol.test.ts) uses the sold sword’s actual fittings, even when Iven originally requested something else. Preserve Tide Line for anyone who makes the matching sword first.
+
+## 2026-12-20 · Wulfric at the wharf
+
+The owner chose a male iron merchant for Hrafnaburh, asked for direct eye contact and approved the final portraits of Wren and Wulfric. [Wulfric](GAME_DESIGN.md#meeting-someone) holds up the two billets and looks straight at the player. Vary the gaze across the cast so the speakers have different poses. Keep Iven as the reference for the sculpted style.
+
+Both routes still introduce the same supplier. The [saved introduction](CAREER_INTERFACES.md) records the source of the referral and the game stores the last purchase separately. Changing the merchant’s name and portrait leaves both records intact.

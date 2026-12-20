@@ -11,5 +11,8 @@ for (const script of [
   'menus.browser.test.cjs',
   'gamepad.browser.test.cjs',
   'portraits.browser.test.cjs',
+  'contacts.browser.test.cjs',
+  'patrol.browser.test.cjs',
+  'wharf.browser.test.cjs',
   'integrated.browser.test.cjs',
 ]) execFileSync(process.execPath, [script], { stdio: 'inherit' })

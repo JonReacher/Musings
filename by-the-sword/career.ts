@@ -1,4 +1,6 @@
 import { groups, setBench, unlink } from './commission-work'
+import { grade } from './smithy'
+import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
 export const saveVersion = 14
 import {
   claimItem,
@@ -18,6 +20,7 @@ export const rankAt = (skill: number) => ranks.filter((r) => skill >= r.skill).l
 export type Signature = { m: number; initials: string }
 export type Piece = Signature &
   Partial<OrderRef> & {
+    id?: number; parts?: number[]; cause?: string
     f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string
     trustGain?: number; standing?: number; referral?: boolean; verdict?: string; promise?: string
     request?: Request; plan?: Plan; finished?: Finished
@@ -30,6 +33,12 @@ export type Career = {
   otherBriefs?: Brief[]
   letterSerial?: number
   trust?: Record<string, number>
+  demonstration?: import('./contacts').Demonstration
+  pairSale?: import('./contacts').PairSale
+  supplier?: import('./contacts').Introduction
+  woolfordTrade?: { first: number; last: number }
+  ironPurchase?: number
+  patrol?: Patrol
   legacyCourt?: boolean
   regions?: Record<string, number>
   shipments?: Shipment[]
@@ -114,6 +123,13 @@ const briefs = [
     finish: 0,
     brief: 'Bring a sword worthy of the oath hall.',
   },
+  {
+    patronId: 'iven',
+    client: 'Quartermaster Iven',
+    title: 'Second Watch',
+    finish: 0,
+    brief: 'His relief tried the sword before the lad had his boots off. Now I’ve two men reaching for the same hilt. Make me its twin.',
+  },
 ]
 type Brief = ReturnType<typeof offer> & {
   due: number
@@ -153,17 +169,23 @@ function offer(state, index: number) {
         : index === 3 || index === 4 || index === 6
           ? ['grind']
           : stages
-  const minimum = [0, 0, 40, 60, 55, 65, 75, 75, 90][index]
-  const tier = index >= 6 ? 2 : 1
-  const fee = [20, 30, 42, 48, 50, 65, 90, 100, 180][index]
+  const minimum = [0, 0, 40, 60, 55, 65, 75, 75, 90, 40][index]
+  const original = index === secondWatch ? patrolSale(state) : undefined
+  const tier = original?.parts ? Math.max(...original.parts.map(grade)) : index >= 6 ? 2 : 1
+  const fee = [20, 30, 42, 48, 50, 65, 90, 100, 180, 48][index]
   const deposit = index === 0 ? 5 : index === 1 ? 6 : 0
   const proof = index === 8 ? courtProof(state).referral : undefined
   let brief = base.brief
+  if (original && !state.patrol.win)
+    brief = 'The scout carried that sword all the way home. When I offered him his pick of the rack, he asked for another like it.'
   if (proof) brief = 'I remember your work for ' + proof.client + ' on ' + proof.title + '. ' + brief
   if (index === 2 && recommendedByMara(state))
     brief = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. ' + brief
   return {
     ...base,
+    ...(original?.parts && {
+      matchParts:[...original.parts], originalId:original.id, cause:state.patrol.id, finish:original.f,
+    }),
     request: requestFor(index),
     brief,
     index,
@@ -201,7 +223,9 @@ export function acceptedBriefs(state): Brief[] {
 }
 
 function unlocked(state) {
-  if (state.count < 4) return [offer(state, state.count)]
+  // An optional delivery must not skip Tide Line in the opening sequence.
+  const progress = state.count - Number(!!state.patrol?.completed)
+  if (progress < 4) return [offer(state, progress)]
   const indices = [2, 3]
   for (const i of [4, 5, 6, 7]) {
     const d = destinations.find((d) => d.patron === briefs[i].patronId)!
@@ -218,7 +242,14 @@ function unlocked(state) {
 }
 export function offers(state) {
   const accepted = acceptedBriefs(state)
-  return [...accepted, ...unlocked(state).filter(j => !accepted.some(a => a.index === j.index))]
+  return [...accepted, ...available(state).filter(j => !accepted.some(a => a.index === j.index))]
+}
+
+function available(state) {
+  const list = unlocked(state)
+  if (state.patrol?.standing != null && !state.patrol.completed && patrolSale(state)?.parts?.length === 4)
+    list.push(offer(state,secondWatch))
+  return list
 }
 
 export function jobById(state, id?: string) {
@@ -262,11 +293,12 @@ export function commission(state) {
 
 export function acceptCommission(state, index = commission(state).index) {
   if (acceptedBriefs(state).some(j => j.index === index)) return false
-  const job = unlocked(state).find((j) => j.index === index)
+  const job = available(state).find((j) => j.index === index)
   if (!job) return false
   state.letterSerial = nextLetter(state) + 1
   state.otherBriefs = acceptedBriefs(state)
   state.active = { ...job, due: state.shop.day + job.days - 1 }
+  if (job.matchParts) state.active.draft = {parts:[...job.matchParts]}
   selectJob(state, state.active)
   state.silver += job.deposit
   if (!index) state.shop.stock[2] += 6
@@ -306,6 +338,8 @@ export function evaluatePatron(job, item, day = 1) {
       ? 'This piece belongs to another commission.'
       : !item.id || item.type !== job.type
       ? 'Bring a signed ' + (job.type ? 'working knife' : 'sword') + '.'
+      : job.matchParts && !job.matchParts.every((p,i) => p === item.parts?.[i])
+        ? 'Match the original fittings. ' + fittings(job.matchParts)
       : item.tier < job.tier || (item.material ?? item.tier + 3) < job.material
         ? 'I need tier ' + job.tier + ' or better.'
         : weakest.score < job.minimum
@@ -337,10 +371,12 @@ export function evaluatePatron(job, item, day = 1) {
     'I’ll recommend you to the king.',
     'I’ll put your name before the king.',
     'I’ll recommend your forge to the royal household.',
+    'I’ll vouch for you before the watch.',
   ][job.index]
   const audience = [
     'the millers', 'my household', 'the watch', 'the other officers', 'the traders',
     'the guild', 'my household', 'the other stewards', 'my knights',
+    'the watch',
   ][job.index]
   // Fit affects the introduction only. Never withhold the agreed fee,
   // standing or trust, or impose new terms on older stock.
@@ -393,14 +429,19 @@ export function deliver(state: Career, trial: boolean, item: any) {
     verdict,
     excellent,
     referral: result.referral,
+    ...(job.cause && { cause:job.cause }),
     ...(job.request && { request: structuredClone(job.request) }),
     ...((job.request || job.index === 2) && { promise: result.praise }),
     day: state.shop.day,
   }
   unlink(state.shop, orderId)
+  const patrol = job.index === secondWatch && state.patrol
+    ? {...state.patrol, completed:orderId}
+    : dispatchPatrol(state,piece)
   const [active, ...otherBriefs] = state.otherBriefs ?? []
   return {
     ...state,
+    ...(patrol && { patrol }),
     active,
     otherBriefs,
     trust,

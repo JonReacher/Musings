@@ -75,6 +75,9 @@ const guide = `<h2>Your first shift</h2>
 <h2>From forge to patron</h2>
 <p>Choose parts at Forge and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
+<h2>Word of mouth</h2>
+<p>Keep a dagger for stock and look for Wren in the journal. She’ll pay extra for two with the same blade and guard. Ask her about the iron after the sale, or buy charcoal from Nell in Wulfhamstead on two different days.</p>
+<p>After First Light, work or rest until the patrol report arrives. Choose Because of under Second Watch to trace the request back to your sword.</p>
 <h2>Playing on your device</h2>
 <p>Press and release a controller button to begin. Click the workshop to capture the mouse for continuous turning. On touchscreens use the left stick and swipe to look. Pinch a weapon to zoom, then drag to pan.</p>
 <h2>Music credits</h2>

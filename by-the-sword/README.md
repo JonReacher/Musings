@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Playable today · v0.14.** The opening scene is the River Gate workshop. Click stations or use WASD and E. Accept Osric’s brief in the journal. Make nails at Forge → Tools, choose a mark at Smithing 5 and make his knife at 10. Mara’s plain sword opens at 12. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all twelve simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all fourteen simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Proficiency playtest
 
@@ -63,6 +63,17 @@ Try the tab-local saves at `/recommended.html` and `/first-light.html` on the de
 Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. Visiting costs nothing. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
 
 Run `node portraits.browser.test.cjs` for the master and Lady Mara. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
+
+### Wren, Wulfric and Second Watch
+
+Open `/wharf.html` on the development server to try Sessions 16–18 in a separate tab-local career. Your rack holds a sword and two daggers. You have charcoal but no wrought iron.
+
+1. In **Journal → Overview**, speak to Wren. Show her how to draw the dagger. She remembers the guard even if you sell the knife. Reopen her conversation to review a pair. Two free daggers of Common quality or better with matching blades and guards earn their stock values plus 10 silver. Check both numbers before selling. Ask for the iron merchant’s name on the receipt.
+2. Open **Regional map & gifts** and travel to **Hrafnaburh**. Wulfric sells two wrought iron for 6 silver once a day. The iron goes straight into Supplies. If you keep the pair, you can earn the same introduction by buying two charcoal for 2 silver from Nell in **Wulfhamstead** on two different days. Select the current town to visit again.
+3. Speak to Iven, accept **First Light** and inspect sword #3 in Inventory to deliver it. Work six hours or sleep at Rest. Open the **Patrol report** in the journal. The watch’s verdict changes River Gate standing by one point, up for survival or down for a loss, with a floor of zero. The film is available immediately. Watching or skipping it never settles the report.
+4. Open **Because of** under **Second Watch** to trace the duel to the original sale. Accept the optional brief and walk to the Forge. The draft starts with the four matching parts. Make the sword with Wulfric’s iron, finish each stage at 40 or better and deliver it. Tide Line remains available.
+
+Run `node contacts.browser.test.cjs`, `node patrol.browser.test.cjs` and `node wharf.browser.test.cjs` against `dist/` for both introductions, the named restore and the full route through Collection.
 
 ### Commission fights in the development build
 

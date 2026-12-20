@@ -389,3 +389,31 @@ The development build, twelve simulation suites, asset checks and gamepad unit t
 The build, all twelve simulations, asset checks and gamepad unit tests passed. The [forge audio test](../forge-audio.browser.test.cjs) checked all five families, muted play, delayed loading, a hold beyond the end of the recording, keyboard and pointer lifts and Xbox disconnect. A separate Chromium check measured output after the loop wrapped, silence after blur, visibility change and setting the piece aside, and recovery from a failed request. The heat, grind, hammer, audio, simulated Xbox and walking suites passed. The walking check recorded 16 steps and completed both deliveries.
 
 **Verified through 08. Stay on Session 10.** Compare Iven’s invitations on `/recommended.html` and `/first-light.html`. The laptop and physical Xbox checks remain open. Compare a dagger and sword in the trough, then hold RT past four seconds and listen as the blade lifts.
+
+## 2026-12-20 · Requested Sessions 16–18 · c12fcf7
+
+Started `by-the-sword/16-18-people-trade-news` at the verified tip of `main`. The handoff still had 10 open. The owner explicitly requested 16–18. No integrated 11–15 changes were present. Used the saved item and order IDs, existing iron and charcoal, one immediate stock offer and the shared clock. The sequential position remains **verified through 08, current 10**. No release files or deployment changes.
+
+### 16 · Conversations · c12fcf7 to fb33a97
+
+[Contacts](../contacts.ts) and the [journal](../workshop.ts) let Wren try a draw with a free dagger. The guard determines the player’s reply. Wren remembers it privately. The master comments on the edge and Nell on how the guard will catch the light. Added a new Wren portrait using Iven as the style reference. Checked the [conversation](../conversation.ts) at 1280 × 720, Later, a blocked image, focus, a held simulated A, B, reload, one trust point and unchanged public standing. The [browser test](../contacts.browser.test.cjs) also checks the updated receipt after Session 17. Compare the cloak and the guard line with the player.
+
+### 17 · Suppliers · fb33a97 to 9d8c27f
+
+[Wren’s offer](../contact-ui.ts) shows both stock IDs, values, a 10-silver premium and any equipped item. Confirmation rechecks the pair, pays once and leaves an introduction on the receipt. [Nell’s stall](../regional-map.ts) offers an independent route through two days of charcoal purchases. [The atlas](../atlas/map.js) marks Wulfric once and preserves his pending visit. Added the merchant portrait and the Hrafnaburh iron trade. [Simulations](../contacts.test.ts) rejected stale offers, removed both sold items, preserved another commission, refused repeat purchases and forged with the two billets. Chromium checked both routes, arrival reload, insufficient funds, sold-out stock and ordinary Trade. Try keeping both daggers on a fresh Wharf save, then visit Nell twice with a rest in between.
+
+### 18 · Delayed news · 9d8c27f to 7ec949d
+
+[Delivery](../career.ts) records a [patrol](../patrol.ts) for a new First Light sale using the [same outcome](../sword-bout.ts) as the film. [Work and rest](../shift.ts) settle the change in standing. The [letter](../patrol-ui.ts) links the [board](../commission-board.ts), journal and [Collection](../main.ts) to the original sale. Second Watch starts with the actual fittings. Added new item appearance versions and displayed physical IDs, tightened pair validation and included the [Wharf development save](../commission-demos.cjs). Updated the Guide, README, action inventory, interfaces, portrait comparison, decisions and handoff.
+
+The build, assets, gamepad unit check and all 14 simulation suites passed. [Patrol tests](../patrol.test.ts) covered both outcomes, a zero change, split and uninterrupted work, midnight, historical records, release and reacceptance, delivery and repeated commissions. [Named restore](../patrol.browser.test.cjs) preserved the pending report. Comparing two separate sleeps originally failed on real play time. Each read-only check now compares the same restored run, with independent comparisons of the report and workshop across both sleeps. [Wharf](../wharf.browser.test.cjs) sold #4 and #5, bought the iron, delivered First Light #3, forged and delivered #6, followed its link back to #3 and left the ordinary autosave alone.
+
+All 15 checks now listed in `test.cjs` passed. The runner started before the patrol and Wharf checks joined its list, so those two also ran directly on the final build. The separate commission board, encounter, regional map, shift and gift browser suites passed. Checked local links and anchors in all seven edited Markdown files. Release bundles and deployment remain unchanged.
+
+Chromium used software WebGL. The player approved Wren and Wulfric after the portrait revision below. The prices and delay still need playtesting. No laptop frame-rate or physical Xbox result is implied. Replay the focused checks when the missing prerequisites land. Next, follow the [Session 10 hardware playtest](INTEGRATED_PASS.md) starting with `/recommended.html` and `/first-light.html` on the same laptop. Keep Session 19 and any new room pending.
+
+## 2026-12-20 · Wulfric at Hrafnaburh · c9ef801
+
+The owner approved Wren and Wulfric after the iron merchant turned to face the player. [Wulfric’s portrait](../textures/portraits/wulfric.webp) retains the wharf, red tunic and two billets. The [journal](../contact-ui.ts), [map](../atlas/map.js) and [Nell’s stall](../regional-map.ts) share his name from [contacts](../contacts.ts). Updated the introduction, tests, guide and controls.
+
+The development build, assets and 14 simulations passed. Chromium passed [both introductions](../contacts.browser.test.cjs), [Wharf through Collection](../wharf.browser.test.cjs) and [regional travel](../regional-map.browser.test.cjs). Checked the portrait and map pin at 1280 × 720. A separate test bought iron in the previous build, reloaded in the new one and verified the same save data and daily limit. Keep Session 10’s laptop and controller checks open. Reconcile Sessions 11–15 before releasing the full group.

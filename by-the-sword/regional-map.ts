@@ -1,6 +1,8 @@
 import './regional-map.css'
 import { mountAtlas } from './atlas/map'
 import { converse } from './conversation'
+import { buyLot, daggers, guardOf, ironMerchant, lotOffer, wharf } from './contacts'
+import { meetWulfric } from './contact-ui'
 import { pauseMusicFor } from './soundtrack'
 import {
   destinations,
@@ -85,17 +87,31 @@ export function openMap(state, save: () => void, refresh: () => void) {
     save,
     close: () => dialog.close(),
     post,
+    visitWulfric:(returnTo,leave) => meetWulfric(state,returnTo,leave),
     visitNell(stop, returnTo, leave, showLetters) {
       const available = stock(state).length
+      const knife = daggers(state)[0]
+      const lot = lotOffer(state,'nell')!
+      const trade = lot.sold ? 'Charcoal sold out until tomorrow.' :
+        'Two charcoal · ' + lot.price + ' silver · ' + state.silver + ' in hand'
       converse({
         speaker: stop.contact, portrait: 'nell', place: stop.name + ' market · ' + stop.kingdom,
         heading: 'At the knife stall',
-        message: 'See how the light catches this edge? A clean finish sells a knife here. Send me a sample and I’ll show it to my customers.',
+        message: knife
+          ? 'That ' + guardOf(knife).toLowerCase() + ' guard on number ' + knife.id + '? I’d set it by the door. The sun hits it just as they come out of church.'
+          : 'See how the light catches this edge? A clean finish sells a knife here. Send me a sample and I’ll show it to my customers.',
         terms: [
           'Dagger · ' + stop.taste + ' · ' + stop.stage + ' 70+ when recorded',
           'Gift by courier · ' + stop.fee + ' silver · ' + stop.minutes / 60 + ' hours',
           reputation(state, stop.id) + ' local standing · ' + available + (available === 1 ? ' piece' : ' pieces') + ' available to send',
+          trade,
+          state.supplier ? 'Iron merchant · ' + ironMerchant.name + ' in ' + wharf :
+            'Buy charcoal on two days to meet my iron merchant · ' + (state.woolfordTrade ? '1/2' : '0/2'),
         ],
+        option: lot.available ? {
+          label:'Buy charcoal · ' + lot.price + ' silver',
+          choose:() => leave(buyLot(state,'nell',lot.minute)),
+        } : undefined,
         action: 'Gifts & letters', back: 'Back to map',
         confirm() { leave(); showLetters() },
         dismiss: leave,

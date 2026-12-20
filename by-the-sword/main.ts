@@ -129,6 +129,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stopForgeSo
 let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
 function icon(i){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
 import {settleGifts} from './gifts'
+import {dated} from './patrol'
+import {causeLabel,readPatrol} from './patrol-ui'
 import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 function newCareer():Career {
  return {signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
@@ -247,13 +249,19 @@ function edit(){
 }
 $('library').onclick=()=>{
  const items=state.archive
- modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.title||'Prototype'} · #${items.length-i}<div class="by">${finishes[d.f]} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
+ modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.title||'Prototype'} · #${d.id??items.length-i}<div class="by">${finishes[d.f]} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
- panel.innerHTML=`<small>COLLECTION · #${items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${comparison(d)}
+ panel.innerHTML=`<small>COLLECTION · #${d.id??items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${comparison(d)}
  <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
+ if(state.patrol?.standing!=null&&(d.cause===state.patrol.id||d.orderId===state.patrol.orderId)){
+   const source=document.createElement('button')
+   source.textContent=d.cause?causeLabel:'Read patrol report'
+   source.onclick=()=>readPatrol(state,source)
+   panel.insertBefore(source,$('back'))
+ }
  offerReplay(panel, d, D, article, ()=>enabled)
  $('back').onclick=$('bench').onclick})
 }
@@ -271,6 +279,9 @@ function complete(trial:boolean){
  <button class="primary" id="back">Return to workshop →</button>`
  connect();if($('upgrade'))$('upgrade').onclick=edit
  $('back').onclick=work
+ if(state.patrol && state.patrol.orderId===d.orderId){
+   $('back').insertAdjacentHTML('beforebegin','<p>Patrol report due in the journal · '+dated(state.patrol.due)+'</p>')
+ }
  offerReplay(panel, d, D, article, ()=>enabled, 'delivery')
 }
 function inscribe(draft:Signature){

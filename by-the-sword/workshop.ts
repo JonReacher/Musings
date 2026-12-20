@@ -4,6 +4,10 @@ import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
 import {mapEntry} from './regional-map'
 import {converse,patronPortrait} from './conversation'
+import {daggers,guardOf} from './contacts'
+import {wrenVisit,tradeNote} from './contact-ui'
+import {dated,matchTerms} from './patrol'
+import {causeLabel,readPatrol} from './patrol-ui'
 import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
@@ -92,6 +96,7 @@ function askMaster(){
  const invitation=!state.active&&!s.pending?.length&&patronPortrait(j.index)
  const last=state.archive[0]
  const hammer=last?.results?.hammer
+ const knife=daggers(state)[0]
  let message='Loosen those last two fingers. Feel the hammer come back up? I’ve had that anvil doing half my work for forty years.'
  if(s.pending?.length){
    const stage=s.pending[0].stage
@@ -109,6 +114,10 @@ function askMaster(){
    message='You’ve seen my first sword. It’s holding the shutter open. Come on, there’s another blank.'
  }else if(!state.count&&!state.active&&!s.practice){
    message='Osric wants a knife? Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.'
+ }else if(knife){
+   message=knife.results?.grind?.score>=75
+     ? 'See that line of light along the edge of number '+knife.id+'? All the way to the point. Your wrist’s learning.'
+     : 'Hold number '+knife.id+' by its '+guardOf(knife).toLowerCase()+' guard. Tip it to the light. That’s how I look for a wobble.'
  }
  const speak='Speak to '+j.client
  converse({
@@ -151,6 +160,7 @@ function meetPatron(j,returnTo,accepted,stale){
  const day=s.day
  const {terms,due,pay}=briefTerms(j)
  const conditions=[terms,due+' · Due day '+(day+j.days-1),pay]
+ if(j.matchParts)conditions.unshift(matchTerms(j))
  if(j.index===1)conditions.push('Metal and charcoal supplied')
  converse({
    speaker:j.client, portrait:patronPortrait(j.index)!, place:'River Gate · Commission', heading:j.title,
@@ -172,7 +182,8 @@ function patrons(){
  const previous=state.count>2&&last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':''
  return previous+progress+briefs(state).map(j=>{
  const active=!!j.due
- const heading='<small class="briefTitle">'+j.client+' · '+j.title+'</small>'
+ const heading='<small class="briefTitle">'+j.client+' · '+j.title+'</small>'+
+   (j.cause?link(causeLabel,()=>readPatrol(state,$('duelCause')),'duelCause'):'')
  if(patronPortrait(j.index)&&!active){
    const referral=introductionFor(state,j.index)
    const meet=()=>meetPatron(j,$('brief'+j.index),()=>{
@@ -187,15 +198,22 @@ function patrons(){
  (j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
    if(releaseBrief(state,j))commit('Brief released. Your stock is unchanged.')
  },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,accept,true,'brief'+j.index)
- return heading+'<p class="request">“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
+ return heading+'<p class="request">“'+j.brief+'”</p><div class="by">'+(j.matchParts?matchTerms(j)+'<br>':'')+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
  }).join('<hr>')
+}
+function patrolNote(){
+ const report=state.patrol
+ if(!report)return ''
+ const when=dated(report.due)
+ return report.standing==null?'<p>First Light · Patrol due '+when+'</p>':
+   action('Patrol report · '+when,()=>readPatrol(state,$('patrolReport')),true,'patrolReport')
 }
 function landing(){
  const visits=stations.map(({id,name,visit},i)=>{
    if(!equipped(i))return ''
    return action(emblem(id)+(id==='knight'?'Yard · ':'')+name,()=>go(i),true,visit)
  })
- return '<div class="waypoints">'+visits.join('')+'</div>'+mapEntry(state,action,save,render)+
+ return '<div class="waypoints">'+visits.join('')+'</div>'+mapEntry(state,action,save,render)+patrolNote()+tradeNote(state)+
  '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+(level(s)<30?'Visitors at Smithing 30':nextVisitor(s))+'</div>'}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
@@ -347,7 +365,7 @@ function render(){
    Array.from(categories,([id,label])=>action(label,()=>open(id),true,id===8?'orders':id===7?'staff':'',id===tab?'lit':'')).join('')+
    '</div>'+(state.signature?link('Mark',edit,'editMark'):'')+'</div>'
  const top='<h1>'+panelNames[tab]+'</h1>'
- const advice='<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster'):'')+'</div>'
+ const advice='<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+wrenVisit(state,action,commit):'')+'</div>'
  const page=tab<0?spread(['Commission',advice],['Walk to',landing()]):
    advice+(tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
    [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()

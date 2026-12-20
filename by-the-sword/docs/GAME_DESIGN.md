@@ -58,7 +58,13 @@ Before approving a brief, ask who pays, who will carry the weapon and what gives
 | --- | --- |
 | <img src="../textures/portraits/master.webp" alt="The old smith holding his hammer by the hearth" width="240"> | <img src="../textures/portraits/mara.webp" alt="Lady Mara in a blue cloak holding a sealed letter" width="240"> |
 
-Compare new portraits with Iven at dialogue size. Nell’s raised brow and brass scales tell us she’s weighing an offer. The master studies the apprentice with one eye half shut, hammer still in hand. Mara holds a sealed letter close to her chest. Keep the same degree of stylization across ages, occupations and social ranks.
+| Wren · approved portrait | Iven · approved reference | Wulfric · approved portrait |
+| --- | --- | --- |
+| <img src="../textures/portraits/wren.webp" alt="Wren showing a tear in her green cloak" width="240"> | <img src="../textures/portraits/iven.webp" alt="Iven in a mail collar" width="240"> | <img src="../textures/portraits/wulfric.webp" alt="Wulfric looking directly at the player with two cut iron billets in hand" width="240"> |
+
+Use these approved portraits in [the Wharf playtest](../README.md#wren-wulfric-and-second-watch). Wren’s torn cloak explains why the outlaw cares about the guard. Wulfric, the iron merchant, shows the two billets he offers at Hrafnaburh.
+
+Compare new portraits with Iven at dialogue size. Vary where each person looks. Wulfric meets the player’s eyes as he offers the iron. Save an upward glance for a moment when something draws the speaker’s attention. Nell’s raised brow and brass scales tell us she’s weighing an offer. The master studies the apprentice with one eye half shut, hammer still in hand. Mara holds a sealed letter close to her chest. Keep the same degree of stylization across ages, occupations and social ranks.
 
 Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue. Keep the speaker’s name, terms and replies in view together. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
 
@@ -91,9 +97,9 @@ A stop without a workshop opens a destination panel with local goods and portrai
 
 A smuggler buys the matched daggers from the cave rack. In the handover portrait, she points to the blade.
 
-> “See that pale line below the guard? I know the woman who sells that steel in Hrafnaburh. Tell her who sent you.”
+> “See that pale line below the guard? I know the man who sells that iron in Hrafnaburh. Tell him who sent you.”
 
-Ask for the introduction and the atlas gains a supplier pin. Follow the wagon, open her portrait and compare the imported stock with what is already on hand. Take the deal or leave it. Back at the cave, an empty space on the rack and a receipt in the journal explain which pair paid for the next order. The entire sequence needs one room, two portraits, the atlas and a few saved facts.
+Ask for the introduction and the atlas gains a supplier pin. Follow the wagon, open his portrait and compare the imported stock with what is already on hand. Take the deal or leave it. Back at the cave, an empty space on the rack and a receipt in the journal explain which pair paid for the next order. The entire sequence needs one room, two portraits, the atlas and a few saved facts.
 
 ### A modest laptop is the baseline
 

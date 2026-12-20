@@ -147,6 +147,7 @@ function finish(p: Workpiece) {
   const factor = Math.min(...results.map((r) => r.valueFactor ?? 1))
   return {
     ...finishedItem(p.type, p.parts, p.stamp, grade, factor),
+    appearanceVersion: 1,
     id: p.id,
     material: p.material,
     ...(p.plan && {

@@ -1,6 +1,8 @@
 import { acceptCommission, evaluatePatron, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
 import { groups } from './commission-work'
 import { patronPortrait } from './conversation'
+import { matchTerms } from './patrol'
+import { causeLabel, readPatrol } from './patrol-ui'
 import { acceptOrder, deliver, matching, offers as orders, payments, visitors } from './shift'
 import { contacts, testLabel } from './assessment'
 import { claimItem } from './transactions'
@@ -85,11 +87,12 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       <div class="orderActions">${handOver + practice + sell + scrap}</div></div>`
   }
   function detail(job) {
+    const cause = job.cause ? button(causeLabel, () => readPatrol(state,board.querySelector('#boardCause')!), 'boardCause') : ''
     if (patronPortrait(job.index) && !job.due) {
-      const id = job.index === 1 ? 'meetMara' : 'meetIven'
+      const id = job.cause ? 'meetWatch' : job.index === 1 ? 'meetMara' : 'meetIven'
       const referral = introductionFor(state, job.index)
       return '<small>' + client(job) + '</small><h2>' + title(job) + '</h2>' + (referral ? '<p>'+referral+'</p>' : '') +
-        button('Speak to ' + client(job), () => meetPatron(job, board.querySelector('#'+id),
+        cause + button('Speak to ' + client(job), () => meetPatron(job, board.querySelector('#'+id),
           () => begin(state.active), message => render(null, message)), id, true)
     }
     const village = job.id != null
@@ -100,7 +103,8 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       types[job.type] + ' · Tier ' + job.tier + '+ · ' + job.focus.join(', ') + (job.minimum ? ' ≥ ' + job.minimum : ' preferred') +
       (job.index === 8 ? ' · Masterwork' : '')
     let html = `<small>${client(job)} · ${due ? (due < s.day ? 'Late' : 'Due day ' + due) : days + ' days'}</small>
-      <h2>${title(job)}</h2><p>“${village ? visitors[job.id][2] : job.brief}”</p>
+      <h2>${title(job)}</h2>${cause}<p>“${village ? visitors[job.id][2] : job.brief}”</p>
+      ${job.matchParts ? '<p>' + matchTerms(job) + '</p>' : ''}
       <div class="orderTerms">${terms}<br>${fee} silver${village ? '' : ' + stock value' + (job.deposit ? ' · ' + job.deposit + ' deposit included' : '')}</div>`
     if (!job.due) {
       return html + button('Accept & start', () => {

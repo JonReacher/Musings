@@ -1,4 +1,5 @@
-import {river,advanceShipments,transferItem,changeReputation} from './transactions'
+import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
+import { settlePatrol } from './patrol'
 import { unlink } from './commission-work'
 function identifyOrders(x) {
   for(const o of x.orders) {
@@ -230,6 +231,8 @@ export function advanceMinutes(state, minutes) {
     x = init(s)
   x.minute += minutes
   while (x.minute >= 1440) {
+    // Resolve news through midnight before the next day's visitor eligibility.
+    settlePatrol(state, s.day * 1440)
     x.minute -= 1440
     s.day++
     s.energy = 100
@@ -261,6 +264,7 @@ export function advanceMinutes(state, minutes) {
   }
   identifyOrders(x)
   advanceShipments(state)
+  settlePatrol(state, calendarMinute(s))
   while (remaining > 0 && x.queue.length) {
     const q = x.queue[0],
       dt = Math.min(q.left, remaining)
