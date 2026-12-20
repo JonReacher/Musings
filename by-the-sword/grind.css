@@ -1,5 +1,6 @@
 #grind {
-  width:min(96vw,650px); padding:clamp(14px,2.5dvh,24px); text-align:center;
+  --station:650px; --gutter:clamp(14px,2.5dvh,24px);
+  width:min(96vw,var(--station)); padding:var(--gutter); text-align:center;
   background:radial-gradient(ellipse at top,#303633,#111719 70%);
   user-select:none;
 }
@@ -33,7 +34,7 @@
 #grind .redo:disabled { opacity:.65 }
 #grind [role=status] { color:#ffe1aa }
 @media (max-height:760px) {
-  #grind { padding:14px }
+  #grind { --gutter:14px }
   #grind .scene { height:min(23dvh,31vw); margin:6px 0 }
   #grind p { font-size:17px; margin:7px 0 }
   #grind h2 { margin:3px 0 6px; font-size:21px }

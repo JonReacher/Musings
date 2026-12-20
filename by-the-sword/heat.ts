@@ -1,6 +1,7 @@
 import { padHandlers } from './gamepad'
 import { ranks } from './craft'
 import { prepareQuench } from './forge-audio'
+import { coach, type QuenchPractice } from './station-lesson'
 import { forgiveness, type Challenge, type Scorer } from './workpiece'
 import './heat.css'
 
@@ -30,6 +31,11 @@ function bands({ceiling, timing}: HeatSettings) {
   return { low:60-half, high:60+half, safeLow:60-half-tolerance, safeHigh:60+half+tolerance }
 }
 
+export function quenchWindow(settings: HeatSettings) {
+  const { low, high } = bands(settings)
+  return Math.round(timeAt(high) - timeAt(low))
+}
+
 export function score(position:number, settings:HeatSettings) {
   const {low, high, safeLow, safeHigh} = bands(settings)
   const miss = Math.max(low - position, position - high) / forgiveness(settings.timing)
@@ -44,29 +50,44 @@ export function score(position:number, settings:HeatSettings) {
 }
 
 export function treatment(stage:HTMLElement, title:string, type:number, settings:HeatSettings, tone, commit, leave, setAside) {
+  openHeat(stage,title,type,settings,tone,{commit,leave,setAside})
+}
+
+export function practiseQuench(stage: HTMLElement, lesson: QuenchPractice, tone) {
+  openHeat(stage,lesson.title,3,lesson.settings,tone,{lesson})
+}
+
+type HeatJob = {commit:(position:number)=>string;leave:()=>void;setAside:()=>void} | {lesson:QuenchPractice}
+
+function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSettings, tone, job:HeatJob) {
+  const lesson = 'lesson' in job ? job.lesson : undefined
   const plunge = prepareQuench(type)
   const {low, high, safeLow, safeHigh} = bands(settings)
   const dialog = document.createElement('dialog')
   dialog.id = 'heat'
+  dialog.setAttribute('aria-labelledby','heat-title')
   dialog.onkeydown = e => {
     if(e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
   }
-  dialog.oncancel = e => e.preventDefault()
   dialog.innerHTML = `
     <small>HEAT TREATMENT</small>
-    <h2>${title} · Unfinished</h2>
+    <h2 id="heat-title"></h2>
     <div class="metalView"></div>
     <div class="scale"><span>Low</span><b>Ideal</b><span>High</span></div>
     <div class="track"><em></em><i></i><strong>▲</strong></div>
     <p role="status"><span class="forgeKeys">Drag</span><span class="forgePad" data-pad="RS">Turn</span> to inspect · Max ${ranks[settings.ceiling]}<br>Aim for gold. Outside the bronze band, the piece is lost.</p>
     <button class="primary" data-pad="A" autofocus>Heat Treat</button>
     <button class="setAside" data-pad="B">Set aside</button>`
-  const view = dialog.querySelector<HTMLElement>('.metalView')
-  const marker = dialog.querySelector('strong')
-  const button = dialog.querySelector('button')
-  const note = dialog.querySelector('p')
-  const heading = dialog.querySelector('h2')
-  const parent = stage.parentElement
+  const view = dialog.querySelector<HTMLElement>('.metalView')!
+  const marker = dialog.querySelector('strong')!
+  const button = dialog.querySelector('button')!
+  const note = dialog.querySelector('p')!
+  const heading = dialog.querySelector('h2')!
+  heading.textContent = title + (lesson ? '' : ' · Unfinished')
+  const say = lesson && coach(dialog,lesson,'quench')
+  say?.('Choose Heat Treat. The arrow picks up speed. Press Quench as it crosses gold. Bronze saves the blade. Gold hardens it just right.')
+  const parent = stage.parentElement!
+  const previousVisibility = stage.style.visibility
   view.append(stage)
   stage.style.visibility = 'visible'
   dialog.style.setProperty('--ideal',low+'%')
@@ -75,20 +96,35 @@ export function treatment(stage:HTMLElement, title:string, type:number, settings
   dialog.style.setProperty('--safe-span',safeHigh-safeLow+'%')
   document.body.append(dialog)
   dialog.showModal()
-  let start:number, pausedAt:number | undefined, frame:number
+  let start:number, pausedAt:number | undefined, frame = 0
   let resolved = false
   function close() {
+    cancelAnimationFrame(frame)
+    document.removeEventListener('visibilitychange', visibility)
     parent.prepend(stage)
+    stage.style.visibility = previousVisibility
     dialog.close()
     dialog.remove()
   }
   const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
+  function leavePractice() {
+    if (!lesson || !dialog.open) return
+    close()
+    lesson.leave()
+  }
+  dialog.oncancel = e => {
+    e.preventDefault()
+    leavePractice()
+  }
   aside.onclick = () => {
+    if ('lesson' in job) return leavePractice()
     if (start !== undefined) return
     close()
-    setAside()
+    job.setAside()
   }
   padHandlers.set(dialog, input => {
+    if (lesson && input?.press === 'b') return leavePractice()
+    if (lesson && resolved && input?.press === 'x') return aside.click()
     if (input?.press === 'b' && start === undefined) return aside.click()
     if (input?.press === (start !== undefined && !resolved ? 'rt' : 'a')) button.click()
   })
@@ -109,19 +145,41 @@ export function treatment(stage:HTMLElement, title:string, type:number, settings
     const feedback = result.reason === 'timeout' ? 'Time ran out' :
       result.reason === 'ideal' ? 'Right on target' :
       (early ? 'Early' : 'Late') + ' by ' + Math.ceil(distance) + ' ms'
-    heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Piece lost')
-    note.textContent = feedback + ' · ' + commit(position)
     view.classList.add('cooled')
     if (result.reason === 'timeout') {
       tone(110)
       setTimeout(() => tone(82.5), 130)
     } else void plunge()
-    button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
     button.dataset.pad = 'A'
+    if ('lesson' in job) {
+      const ideal = result.reason === 'ideal', timeout = result.reason === 'timeout'
+      const learned = !timeout && job.lesson.learn()
+      const reply = timeout ? 'There goes the heat. The arrow won’t come back. Give it another go and quench as it reaches gold.' :
+        ideal ? 'Hear that hiss? Just right. I’d trust you with a blade I’d paid for.' :
+        early ? 'Too soon. See where the arrow stopped? Give the steel a little longer to heat.' :
+        'A shade late. The arrow fairly runs at the end. Be ready as the gold lights up.'
+      say!(reply, ideal ? 'master-edge-proud' : 'master-edge-wry')
+      heading.textContent = feedback
+      note.textContent = timeout ? 'Try again · Quench before the arrow reaches High.' :
+        (learned ? 'Learned' : 'Practice') + ' · ' + (result.factor ? result.label + ' quench · Max ' + ranks[result.grade] : 'Outside bronze · A real blade would be lost')
+      button.textContent = timeout ? 'Later' : 'Back to work'
+      button.onclick = event => { if (event.detail < 2) leavePractice() }
+      aside.hidden = false
+      aside.textContent = 'Try again'
+      aside.dataset.pad = 'X'
+      aside.onclick = () => {
+        close()
+        job.lesson.retry()
+      }
+      return
+    }
+    heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Piece lost')
+    note.textContent = feedback + ' · ' + job.commit(position)
+    button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
     button.onclick = event => {
       if(event.detail > 1) return
       close()
-      leave()
+      job.leave()
     }
   }
   function tick() {
@@ -145,6 +203,7 @@ export function treatment(stage:HTMLElement, title:string, type:number, settings
     aside.hidden = true
     start = event.timeStamp
     heading.textContent = title+' · Heating'
+    say?.('Eyes on that line. One plunge as it crosses gold. There’s no second pass.')
     note.innerHTML = 'The arrow speeds up. Watch for the glow.<br>Quench inside the gold band.'
     button.textContent = 'Quench'
     button.dataset.pad = 'RT'

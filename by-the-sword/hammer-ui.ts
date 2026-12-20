@@ -4,12 +4,24 @@ import { confirmAction } from './pad-dialog'
 import { cue, hammer, inspect, pattern, recoveryMs, zones, type Trace } from './hammer'
 import { ranks } from './craft'
 import { soundEnabled } from './soundtrack'
+import { coach, type Practice } from './station-lesson'
 import type { Workpiece } from './workpiece'
 import './hammer.css'
 
 export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) => void, setAside: () => void) {
-  const settings = piece.challenges.hammer
-  const plan = pattern(settings, piece.type)
+  openAnvil({piece,commit}, title, setAside)
+}
+
+export function practiseHammer(lesson: Practice) {
+  openAnvil({lesson}, lesson.title, lesson.leave)
+}
+
+type AnvilJob = {piece: Workpiece; commit: (trace: Trace) => void} | {lesson: Practice}
+
+function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
+  const lesson = 'lesson' in job ? job.lesson : undefined
+  const settings = 'piece' in job ? job.piece.challenges.hammer : job.lesson.settings
+  const plan = pattern(settings, 'piece' in job ? job.piece.type : 3)
   const trace: Trace = { strikes: [] }
   const dialog = document.createElement('dialog')
   dialog.id = 'anvil'
@@ -17,7 +29,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   dialog.innerHTML = `
     <small>THE ANVIL · 1 OF 3</small>
     <h2 id="anvil-title"></h2>
-    <p>Strike <span class="forgeKeys">with Space</span><span class="forgePad" data-pad="RT"></span> as the line crosses the bracket.<br>Zones advance automatically. <span class="forgeKeys">Use 1–3 to switch.</span><span class="forgePad" data-pad="LS">Change zone</span></p>
+    <p>Strike <span class="forgeKeys">with Space</span><span class="forgePad" data-pad="RT"></span> as the line crosses the bracket.<br>${lesson?'':'Zones advance automatically. '}<span class="forgeKeys">Use 1–3 to switch zones.</span><span class="forgePad" data-pad="LS">Change zone</span></p>
     <div class="work" aria-hidden="true">
       <div class="blank"></div>
       <div class="impact"></div>
@@ -94,7 +106,9 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   }
   let selected = 0, start = performance.now(), frame = 0
   let paused: number | undefined
+  let finishing = false
   function select(index: number) {
+    if (finishing) return
     selected = index
     tool.style.left = position(index)
     buttons.forEach((b,i) => b.setAttribute('aria-pressed', String(i === selected)))
@@ -131,11 +145,19 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
         if (next !== undefined) select(next)
       }
       const last = timing.at(-1)
+      if (lesson) {
+        note.textContent = last === undefined ? 'Practice · One strike on the base' :
+          selected !== 0 ? 'Strike on the ' + zones[selected].toLowerCase() :
+          last === 1 ? 'On beat' : last ? 'Near beat' : 'Off beat'
+        return last
+      }
       note.textContent = trace.replace !== undefined ? 'One replacement strike remaining.' :
         timing.length + ' / ' + plan.count + ' strikes' +
         (last === undefined ? '' : ' · ' + (last === 1 ? 'On beat' : last ? 'Near beat' : 'Off beat'))
       return
     }
+    if (!('piece' in job)) return
+    const {piece} = job
     accept.focus()
     cancelAnimationFrame(frame)
     const result = hammer(piece, settings, trace)
@@ -178,15 +200,39 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   // rendering delayed dispatch. A pad press is timed at the poll itself.
   function hit(now = performance.now()) {
     const elapsed = now - start
-    if (paused !== undefined || strike.hidden || elapsed < recoveryMs) return
+    if (finishing || paused !== undefined || strike.hidden || elapsed < recoveryMs) return
     const zone = selected
     trace.strikes.push({ zone, elapsed })
     start = now
-    render(true)
+    const timing = render(true)
     swing(zone)
+    if (lesson) {
+      // Leave the impact and the actual position visible through the rebound.
+      finishing = true
+      cancelAnimationFrame(frame)
+      const position = cue(elapsed, plan.sweep)
+      marker.style.transform = 'translateX(' + position * 100 + '%)'
+      const onBeat = timing === 1
+      const feedback = zone !== 0 ? 'That’s the ' + zones[zone].toLowerCase() + '. Select the base, by the guard. That’s where we need the iron thinned.' :
+        onBeat ? 'There. Hear that ring? Next time, let it come back the same way.' :
+        position < .5 ? 'Left of the bracket. Give the head time to rise before you bring it down.' :
+        'Right of the bracket. You’re steering it all the way down. Let its weight do the work.'
+      window.setTimeout(() => {
+        close()
+        lesson.finish(zone === 0 && onBeat, feedback)
+      }, 250)
+    }
   }
   const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
-  aside.onclick = () => confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
+  if (lesson) {
+    const say = coach(dialog, lesson, 'hammer')
+    say('One blow on the base, by the guard. Let the hammer rise. Strike as the white line crosses the gold bracket.')
+    aside.onclick = () => {
+      if (finishing) return
+      close()
+      setAside()
+    }
+  } else aside.onclick = () => confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
     close()
     setAside()
   })
@@ -196,8 +242,8 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     if (press === 'b') return aside.click()
     if (strike.hidden) {
       if (press === 'x' && !redo.hidden) redo.click()
-      if (press === 'a') {
-        if (hammer(piece, settings, trace).disposition === 'scrap')
+      if (press === 'a' && 'piece' in job) {
+        if (hammer(job.piece, settings, trace).disposition === 'scrap')
           confirmAction('Scrap this piece and lose the materials?', () => accept.click())
         else accept.click()
       }
@@ -205,7 +251,10 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     else if (direction) select((selected + Math.sign(direction) + buttons.length) % buttons.length)
   })
   strike.onclick = e => hit(e.timeStamp)
-  dialog.oncancel = e => e.preventDefault()
+  dialog.oncancel = e => {
+    e.preventDefault()
+    if (lesson) aside.click()
+  }
   dialog.onkeydown = e => {
     e.stopPropagation()
     if (e.repeat && [' ', 'Enter'].includes(e.key)) return e.preventDefault()
@@ -222,9 +271,9 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     dialog.remove()
   }
   accept.onclick = () => {
-    if (accept.hidden || !dialog.open) return
+    if (accept.hidden || !dialog.open || !('piece' in job)) return
     close()
-    commit(trace)
+    job.commit(trace)
   }
   document.addEventListener('visibilitychange', visibility)
   document.body.append(dialog)

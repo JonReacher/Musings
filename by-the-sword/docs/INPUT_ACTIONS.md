@@ -30,6 +30,19 @@ See [controller dispatch](../controller.ts), [focus and values](../pad-focus.ts)
 
 Starting or restoring a career requests fullscreen on the final activation. Choosing a menu or cancelling a confirmation keeps the current display. While the painting covers the loading workshop, the game ignores input and the browser can still exit fullscreen. The [title check](../title.browser.test.cjs) delays a landscape texture, tries menu shortcuts and checks the order of the first workshop draw and audio activation.
 
+## Session 19 · Apprentice
+
+| Context | Keyboard and mouse | Xbox | Effect and coverage |
+| --- | --- | --- | --- |
+| First Morning | Click or Enter on the focused response. Escape keeps the current step. | A once per response. B keeps the step. | The hammer, ten nails and sale are required. A held press cannot skip a response. Reload resumes unpaid steps. |
+| Master’s lessons | Select Base with 1 or a click. Click Strike or press Space. At the wheel use ← / → to reach 18–22°, then hold Contact or Space, steer and release in gold. Escape leaves. | A accepts. LS selects the zone or steers the bevel. RT strikes or holds Contact. Release RT to lift. B leaves. | Try all three stations before the first dagger. A completed attempt earns the benefit once. A cancelled hold earns nothing. Try again immediately or return from Overview. |
+| Practice quench | Drag the bare blade to inspect. Click Heat Treat then Quench, or press Enter twice at the appropriate times. Escape leaves practice. | RS turns the blade. A starts heat. RT quenches. A returns after the result, X retries and B leaves. | The marker accelerates for 4.4 seconds. Aim for gold. An early or late plunge teaches the move. Timeout and cancellation cost nothing and leave it unearned. Paid heat treatment still commits the result. |
+| From ore to sale | Open from Overview. Click Next, Previous or Close. Escape returns to the journal. | Choose with LS or D-pad and A. B returns. | The master reviews the job in five pages using current supplies, skill and progress. No time passes. |
+| Edwin and the letters | In Overview choose Take, Hand over, Accept or Decline. Close a portrait with Review later or Escape. | Move with the stick or D-pad and select with A. B closes a portrait. | Only acceptance sets a letter deadline. Returning later keeps the offer. Declining starts a quiet interval. |
+| Master’s private replies | Click a reply or choose with arrows and Enter. | D-pad and A. | After a lost quench either reply keeps the same replacement. No timed action is interrupted. |
+
+The [title check](../title.browser.test.cjs) starts fresh and restores older saves. The [apprenticeship check](../apprenticeship.browser.test.cjs) uses mouse and keyboard, with simulated Xbox for the required opening and hammer. The [controller-only regression](../gamepad.browser.test.cjs) starts from an earlier day-one save with the working knife available. Physical controller feel remains unverified.
+
 ## Three ways to reach Forge
 
 [stations.ts](../stations.ts) maps `forge` to index 3 and desk panel 3. [River Gate](../riverGate.ts) supplies its position and standing point. [first.ts](../first.ts) uses the same `enter` on arrival and manual interaction. [workshop.ts](../workshop.ts) opens the desk on that panel.

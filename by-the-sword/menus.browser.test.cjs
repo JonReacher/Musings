@@ -27,6 +27,7 @@ const {installPad} = require('./pad-fixture.cjs')
   const visible = selector=>page.locator(selector).first().waitFor()
   const read = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   try {
+    await require('./career-fixture.cjs').legacyOpening(page)
     await page.goto(require('./career-fixture.cjs').workshopUrl())
     await visible('#brief0')
     await page.evaluate(()=>window.sample())

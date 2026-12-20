@@ -191,6 +191,7 @@ async function capture(page, name) {
         }
       })
     })
+    await require('./career-fixture.cjs').legacyOpening(page)
     await page.goto(require('./career-fixture.cjs').workshopUrl())
     await enter(page)
     await checkGround(page)

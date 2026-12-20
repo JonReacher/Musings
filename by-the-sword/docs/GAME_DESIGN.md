@@ -111,7 +111,7 @@ Suspend covered workshop rendering and movement while an opaque map or conversat
 
 ## 2. A commission worth remembering
 
-The [current career](#current-career--v014) goes directly from Osric’s knife to Lady Mara’s sword. For new apprentices, use the [proposed opening](#river-gate-apprenticeship) to give those introductions time to mean something. A clumsy but serviceable knife earns money and one useful observation. Each customer should teach something the player can try on the next piece.
+Earlier saves go directly from Osric’s knife to Lady Mara’s sword. The [River Gate apprenticeship](#river-gate-apprenticeship) gives those introductions time to mean something in new careers. A clumsy but serviceable knife earns money and one useful observation. Each customer should teach something the player can try on the next piece.
 
 Lady Mara commissions **Last Crossing** as a gift for her brother, a local lord retiring as captain of the river guard. She knows Iven through her brother and can write to him on the smith’s behalf. Use **Lady Mara** on the brief, the River Gate gift envelope and the delivery record.
 
@@ -162,10 +162,13 @@ In the [River Gate apprenticeship](#river-gate-apprenticeship), the master teach
 
 | Lesson | What he demonstrates | What the player earns |
 | --- | --- | --- |
-| Hammer rhythm | After the first nail work he lays two fingers on the apprentice’s clenched hand. “Loosen those two. Feel it come back up? I’ve had that anvil doing half my work for forty years.” Let the player try the return stroke. | The first permanent upgrade widens the full-credit hammer window. Show the old and new bands together for one practice swing. The player still has to strike the right section. |
-| Lifting clear | After the first dagger, he takes a scrap to the wheel. “Watch my wrist when the point comes round. See? I’m already lifting.” Let the player try the last pass. | The second upgrade gives a little more time to lift cleanly. Keeping the angle steady still takes practice. |
+| The return stroke | After the nail sale he lends the apprentice his hammer. The anvil shows the hot blank, all three zones and the moving line. Ask for one blow on the base as the line crosses the bracket. | Widen the full-credit hammer window. Show both widths in milliseconds. The master can tell a wrong zone from a mistimed blow. |
+| The quench | Before the first dagger, the master supplies a scrap blade. Turn the bare steel, start Heat Treat and quench as the accelerating arrow crosses gold. Bronze is the limit for saving a paid blade. | Widen the ideal interval. At Smithing 10 this gives a plain dagger 100 ms in gold, up from 92 ms. Keep the bronze limits. Leave the cooled blade and the exact timing feedback in sight while the master reacts. |
+| Lifting clear | As soon as the apprentice qualifies for a dagger, practise the base pass on scrap. Set the bevel to 18–22° with the stone still. Once aligned, hold Contact, steer against the drift and release as Lift reaches gold at 50. | Widen the lift window. The normal wheel judges both the angle throughout contact and the moment of release. A clean lift can still leave an uneven bevel. |
 
-Grant each lesson once on trying the technique, even if the attempt is rough. A player who gets it right immediately earns the same benefit. Let them come back to a deferred lesson and reread the tip without earning it twice. Pair the demonstration with a visible cue so it works muted.
+Use the career stations for practice. Show all three sections and use a single section for the first attempt. Keep the same controls, sights, sounds, timing and scoring as a new plain dagger with the lesson applied. Give the player visible cues that work muted. The master explains one action at a time.
+
+Before the first dagger, ask for a strike, a deliberate plunge and a lift. Grant each improvement on the first completed attempt, even a rough one. Later, a timeout without a plunge and interrupted contact leave that lesson unearned. Let the apprentice try again straight away or through the journal between jobs. Practice uses no stock, stamina or game time and awards no XP. If the player arrives at the Forge first, offer the missing lesson in place of the purchase. Keep their design and wait for a separate decision to spend materials.
 
 For the first test, apply a small step along the existing proficiency curve to the taught stage on newly started work. Keep the mastery cap, quality limits, recipe unlocks and costs. Paid pieces retain the timing they started with. Compare the same strike just outside the old band before and after the lesson. Tune the size of the step in playtesting and check that a first sword still feels harder than a dagger.
 
@@ -207,7 +210,7 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 ### River Gate apprenticeship
 
-**Direction for Session 19.** Start with a week of nails and horseshoes, move on to a few daggers, then let word spread before a sword commission arrives. The days below are examples for a fresh career. Session 10 keeps the current unlocks. Ordinary sales pay the smith between visits.
+**Session 19 prototype.** Every new game opens with the master lending his good hammer. First Morning ends when the player sells the ten nails. The player can defer practical lessons until the first dagger and choose the rest of each shift. The days below illustrate the pacing. The [current rules](#from-knife-to-sword) give the exact conditions. Ordinary sales pay the smith between visits.
 
 | Game days | Work and choice | What the player hears or sees |
 | --- | --- | --- |
@@ -221,7 +224,16 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 #### The master blacksmith
 
-In Session 10, **Ask the master** in the journal offers advice about the current job. The player can follow his suggestion or go back. The assignments, one-time asides and [skill lessons](#the-first-skill-upgrades) below are planned for the apprenticeship.
+**Ask the master** stays in the journal throughout the apprenticeship. He directs the player to the next task or missing [lesson](#the-first-skill-upgrades). A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
+
+**From ore to sale** is a repeatable conversation. The master reviews daily work, rest, salvage, charcoal, smelting, refining, the maker’s mark, design costs, the three forge stages, a public sale and delivery of a commission. Show the apprentice’s own progress and supplies as he speaks. Reading ahead costs nothing.
+
+Keep the master beside each station. He meets the apprentice’s eye when demonstrating a swing and studies the light on the dagger when explaining the quench and lift. Let his expression and the advice change together after the attempt. His fist covers the end of the short grip in all three dagger poses.
+
+| Demonstration | Clean timing | Missed timing |
+| --- | --- | --- |
+| <img src="../textures/portraits/master-teaching.webp" width="190" alt="The master demonstrates a swing"> | <img src="../textures/portraits/master-proud.webp" width="190" alt="He grins after a clean strike"> | <img src="../textures/portraits/master-wry.webp" width="190" alt="He raises a brow after a missed strike"> |
+| <img src="../textures/portraits/master-edge.webp" width="190" alt="The master studies the edge"> | <img src="../textures/portraits/master-edge-proud.webp" width="190" alt="He admires a clean lift"> | <img src="../textures/portraits/master-edge-wry.webp" width="190" alt="He looks up from the uneven edge"> |
 
 The old smith still does the fiddly jobs himself. With his back turned, he can tell which apprentice is at the anvil. He complains about lending out his good tools and quietly sharpens your chisels before you arrive. He wants to be able to leave the shop in your hands for a morning. He’s less sure what he’ll do with the time.
 
@@ -400,9 +412,15 @@ The rules below supersede the earlier prototypes described in chapters 11–21.
 
 ### From knife to sword
 
-Open the journal with J. Accept Osric’s working knife to collect five silver of the twenty-silver fee, six ore, two wrought iron and one charcoal. Use Forge → Tools for ten nails at a time. Sign at Smithing 5, continue to 10, then choose Dagger for the knife. Hammer, quench and grind one piece at a time. A lost first piece earns one replacement set of metal and charcoal. Free daily salvage at Trade supplies wood, ore and an item for smelting even when the purse is empty.
+Every new game starts with zero silver, zero renown and an empty order book. The required [First Morning](../apprentice-ui.ts) moves six ore from the old knife deposit to the master. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.
 
-Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. At Smithing 12, Mara orders a plain sword for her brother and pays a six-silver deposit. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
+Open the journal with J. Make nails or horseshoes yourself on three different days including First Morning. Edwin can ask for four horseshoes from day four after two workdays. Accept for nine silver on handover or decline. His small job stays outside the named letters. Sign at Smithing 5. From day eight, Smithing 10 and one personal horseshoe batch complete the requirements for dagger practice. Smithing 12 allows a stock sword even earlier. Free daily salvage at Trade supplies wood, ore and an item for smelting even when the purse is empty.
+
+Finish two practice daggers and sell a marked Common or better dagger publicly. The first qualifying sale earns one River Gate renown. The journal compares the first two edges. Osric recognizes the sold mark even if you change it. He can visit from day 12 and at least three days after the sale. Finish or decline Edwin’s job first. Only one invitation waits at a time through First Light. Leave three days after closing or declining a job. Neither viewing a letter nor choosing Review later starts its deadline.
+
+Osric advances five of twenty silver, two wrought iron and one charcoal. Late work still pays, and the next mill knife offers another chance to earn trust. Mara needs a sound dagger sale, an on-time mill knife, Smithing 12 and day 17. Each of these two orders funds one replacement. The first spoiled practice dagger and a first practice sword lost in the quench each have their own single retry. Village visitors and Aldith’s pair brief return after the First Light handover. Old careers retain their original access, terms and supplies.
+
+Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. Mara pays a six-silver deposit on a plain sword for her brother. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
 
 ### The working day
 

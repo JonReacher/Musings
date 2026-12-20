@@ -16,6 +16,7 @@ const { chromium } = require('playwright'),
     p.on('dialog', (d) =>
       d.accept(d.type() === 'prompt' ? 'Mill & <oak>' : undefined),
     )
+    await require('./career-fixture.cjs').legacyOpening(p)
     await p.goto(require('./career-fixture.cjs').workshopUrl())
     const click = async (id) => {
       await p.locator('#' + id).click()

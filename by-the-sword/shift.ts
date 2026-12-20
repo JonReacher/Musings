@@ -1,3 +1,4 @@
+import { learning } from './apprenticeship'
 import { billet, bundles } from './billets'
 import { reserved } from './sets'
 import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
@@ -108,7 +109,7 @@ export function init(s) {
     for (const job of x.queue) job.left *= minutesPerSecond
     x.queueUnit = 'minutes'
   }
-  if (!x.visitsStarted && level(s) >= 30) {
+  if (!learning(s) && !x.visitsStarted && level(s) >= 30) {
     x.visitsStarted = true
     if (!offers(s).length) x.orders.push({ id: 0 })
   }
@@ -118,7 +119,7 @@ export function init(s) {
 export const renownNeeded = [0, 2, 5, 10]
 export function eligible(s, id) {
   return (
-    level(s) >= 30 &&
+    !learning(s) && level(s) >= 30 &&
     s.shift.rep >= renownNeeded[id] &&
     (id !== 3 || s.shift.relations[2] > 0)
   )
@@ -133,6 +134,7 @@ export function acceptOrder(s, order) {
   return true
 }
 export function nextVisitor(s) {
+  if (learning(s)) return 'Village orders follow First Light.'
   if (level(s) < 30) return 'First visitors at Smithing 30'
   const id = renownNeeded.findIndex((n, i) => i > 0 && !eligible(s, i))
   if (id < 0) return 'All visitor ranks unlocked'

@@ -1,3 +1,4 @@
+import { toolDay } from './apprenticeship'
 import { level, spend } from './smithy'
 import { jobs, init, duration, visitors, forecast } from './shift'
 import { lots, quoteLot, record, roll, tally } from './craft'
@@ -51,6 +52,7 @@ export function produce(s, i, n) {
     s.shift.goods[i] += j.count
     record(s, i + 9, j.count, q)
   }
+  toolDay(s,i)
   if (!i) s.practice += n
   return msg + ' · ' + tally(grades) + ' · Added ' + qty + ' ' + j.name
 }

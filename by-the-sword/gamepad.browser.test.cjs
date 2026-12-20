@@ -2,8 +2,8 @@ const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 const { installPad } = require('./pad-fixture.cjs')
 
-// Start empty. Navigate by observing real focus and changing gamepad samples.
-// No injected clicks, keyboard events, DOM focus calls or career edits.
+// Start with a day-one save from before Session 19. Navigate by observing real focus and changing gamepad samples.
+// No injected clicks, keyboard events, DOM focus calls or mid-run career edits.
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
@@ -38,6 +38,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await wait('#shop.reading[data-station="'+i+'"]')
   }
   try {
+    await require('./career-fixture.cjs').legacyOpening(p)
     await p.goto(require('./career-fixture.cjs').workshopUrl())
     await wait('#brief0')
     await sample()

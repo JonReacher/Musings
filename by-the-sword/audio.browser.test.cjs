@@ -48,6 +48,7 @@ const { installPad } = require('./pad-fixture.cjs')
       const volume = await page.evaluate(() => score.volume)
       assert(Math.abs(volume - previous * .6) < 1e-6, 'Expected 60% of ' + previous + ', got ' + volume)
     }
+    await require('./career-fixture.cjs').legacyOpening(page)
     await page.goto(require('./career-fixture.cjs').workshopUrl())
     await page.waitForSelector('#visit3')
     assert.deepEqual(requests, [])

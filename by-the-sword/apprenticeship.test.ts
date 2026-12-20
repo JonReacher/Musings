@@ -1,0 +1,292 @@
+import assert from 'node:assert/strict'
+import { apprentice, invite, daggerWait, decline, nextLesson, sellStock, stableWork } from './apprenticeship'
+import { acceptCommission, commission, deliver, offers, recordCommissionWork, releaseBrief } from './career'
+import { acceptPair } from './set-trade'
+import { reload } from './campaign-fixture'
+import { fresh, level, refine, smelt } from './smithy'
+import { advanceWork, init, rest } from './shift'
+import { produce, sellGoods } from './toolGoods'
+import { beginWork, resolveStage, timed, lessonTiming } from './workpiece'
+import { hammer, inspect, pattern } from './hammer'
+import { progress, quench, quenchWindow, score } from './heat'
+import { grind, inspectPass } from './grind'
+
+const mark = {m:16,initials:''}
+const plain = [1,1,1,1]
+function start() {
+  const s = {...fresh(),apprentice:apprentice()}
+  init(s)
+  const state:any = {shop:s,count:0,skill:0,archive:[],silver:0,signature:null,finish:0,royal:false}
+  assert.equal(commission(state),undefined)
+  assert(!acceptCommission(state))
+  assert(!acceptPair(state,false))
+  s.stock[2] += 6
+  tools(state,0)
+  assert(sellGoods(state,0,1))
+  assert(!sellGoods(state,0,1))
+  delete s.apprentice.morning
+  assert.equal(state.shop.shift.rep,0)
+  assert.equal(state.count,0)
+  return reload(state)
+}
+function tools(state,i,n=1) {
+  assert(produce(state.shop,i,n))
+  advanceWork(state,n*(i?60:45))
+}
+function until(state,day) {
+  while (state.shop.day < day) {
+    rest(state)
+    invite(state)
+    Object.assign(state,reload(state))
+  }
+}
+function reserve(state,type) {
+  const s = state.shop
+  assert(beginWork(s,type,plain,state.signature,1,()=>recordCommissionWork(state),state.active))
+  return s.serial
+}
+function strike(state,id,point=false) {
+  const zones = point?[0,1,1,2,2,2]:[0,0,1,1,2,2]
+  assert(resolveStage(state,id,'hammer',hammer,{strikes:zones.map(zone=>({zone,elapsed:600}))},()=>{}))
+}
+function finish(state,id,lost=false) {
+  const save = ()=>{recordCommissionWork(state); invite(state)}
+  assert(resolveStage(state,id,'quench',quench,lost?0:60,save))
+  if (lost) return
+  const passes = [1,-1,1].map(d=>({lift:1600,angle:50-5*d,turns:[{at:800,delta:-5*d}]}))
+  assert(resolveStage(state,id,'grind',grind,{passes},save))
+  return state.shop.items[0]
+}
+function forge(state,type) {
+  const id = reserve(state,type)
+  strike(state,id)
+  return finish(state,id)
+}
+function handOver(state,item) {
+  Object.assign(state,deliver(state,false,item))
+  invite(state)
+  Object.assign(state,reload(state))
+}
+
+const idle = start()
+until(idle,20)
+assert.deepEqual(offers(idle),[])
+assert(!acceptCommission(idle,0))
+assert(daggerWait(idle.shop))
+assert.equal(idle.shop.apprentice.invitation,undefined)
+tools(idle,0)
+invite(idle)
+assert.equal(idle.shop.apprentice.invitation,'shoes')
+assert(decline(idle.shop,'shoes'))
+assert(!decline(idle.shop,'shoes'))
+until(idle,25)
+assert.deepEqual(offers(idle),[])
+assert.equal(idle.shop.shift.rep,0)
+assert.equal(idle.count,0)
+
+const run = start()
+assert(refine(run.shop,0))
+assert(smelt(run.shop,0))
+assert(smelt(run.shop,0))
+until(run,2)
+tools(run,0,3)
+assert(level(run.shop)>=5)
+run.signature = mark
+until(run,3)
+tools(run,0,2)
+until(run,4)
+assert(stableWork(run,false))
+assert(!stableWork(run,true))
+tools(run,1)
+const wage = run.silver
+assert(stableWork(run,true))
+assert.equal(run.silver,wage+9)
+assert(!stableWork(reload(run),true))
+assert.equal(run.count,0)
+assert.equal(run.shop.shift.rep,0)
+assert(daggerWait(run.shop))
+assert(!beginWork(run.shop,3,plain,mark,1,()=>{}))
+assert(refine(run.shop,0))
+const skilled = reload(run)
+tools(skilled,1)
+assert(level(skilled.shop)>=12)
+const early = forge(skilled,0)
+assert.equal(early.type,0)
+assert.deepEqual(skilled.shop.apprentice.asides,['even'])
+assert.equal(skilled.shop.apprentice.sword.day,4)
+skilled.shop.apprentice.asides.shift()
+until(skilled,24)
+assert.deepEqual(offers(skilled),[])
+assert(!skilled.shop.apprentice.swordInvitation)
+forge(skilled,0)
+assert.deepEqual(skilled.shop.apprentice.asides,[])
+console.log('Sleep cannot earn a knife or sword. A day-four stock sword gets one private remark.')
+
+until(run,8)
+assert(!daggerWait(run.shop))
+const untrained = reload(run)
+for (const stage of ['hammer','quench','grind']) {
+  assert.equal(nextLesson(run.shop),stage)
+  const previous = reload(run.shop)
+  assert(!beginWork(run.shop,3,plain,mark,1,()=>assert.fail('Charged before practice')))
+  assert.deepEqual(run.shop,previous)
+  run.shop.apprentice[stage] = true
+}
+assert.equal(nextLesson(reload(run).shop),undefined)
+const lost = reload(run)
+const metal = [...lost.shop.stock]
+for (const attempt of [1,2]) {
+  const id = reserve(lost,3)
+  strike(lost,id)
+  finish(lost,id,true)
+  Object.assign(lost,reload(lost))
+  assert.equal(lost.shop.apprentice.replacement,1)
+  assert.equal(lost.shop.stock[4],metal[4]-(attempt-1)*2)
+  assert.equal(lost.shop.stock[1],metal[1]-(attempt-1))
+  assert(!lost.shop.apprentice.first)
+}
+assert(!lost.shop.apprentice.sale)
+assert.equal(lost.count,0)
+const rough = reload(run)
+const roughId = reserve(rough,3)
+assert(resolveStage(rough,roughId,'hammer',()=>({...timed(),gradeCap:0}),undefined,()=>{}))
+finish(rough,roughId)
+assert(sellStock(rough,0))
+assert(!rough.shop.apprentice.sale)
+assert.equal(rough.shop.shift.rep,0)
+
+// An existing apprentice with a completed dagger can still start work.
+const paid = untrained
+paid.shop.apprentice.first = {id:1,grind:75}
+paid.shop.serial = 1
+reserve(paid,3)
+const before = reload(paid.shop.pending[0].challenges)
+paid.shop.apprentice.hammer = paid.shop.apprentice.quench = paid.shop.apprentice.grind = true
+assert.deepEqual(reload(paid).shop.pending[0].challenges,before)
+const trained = reload(run)
+reserve(trained,3)
+const after = trained.shop.pending[0].challenges
+assert.deepEqual(trained.shop.stock,paid.shop.stock)
+for (const stage of ['hammer','quench','grind']) {
+  assert.deepEqual({...after[stage],timing:null},{...before[stage],timing:null})
+  assert(after[stage].timing.fraction>before[stage].timing.fraction)
+}
+const swing = c=>inspect(pattern(c.hammer,3),{strikes:[{zone:0,elapsed:705}]}).timing[0]
+assert.equal(swing(before),.5)
+assert.equal(swing(after),1)
+assert(quenchWindow(after.quench)>quenchWindow(before.quench))
+const edge = Array.from({length:4400},(_,ms)=>progress(ms)).find(p=>score(p,before.quench).reason==='early'&&score(p,after.quench).reason==='ideal')
+assert(edge)
+assert.equal(score(0,after.quench).factor,0)
+assert.equal(score(100,after.quench).factor,0)
+const lift = c=>inspectPass({angle:45,turns:[{at:800,delta:-5}],lift:1694},0,c.grind)
+assert(lift(before).reasons.includes('base-late'))
+assert(!lift(after).reasons.includes('base-late'))
+assert.equal(lessonTiming(3,50,true).fraction,1)
+assert(lessonTiming(0,0,true).fraction<lessonTiming(3,0,false).fraction)
+console.log('One dagger retry, no renown for rough stock, one step per lesson and frozen reservations passed')
+
+const first = forge(run,3)
+assert.match(sellStock(run,0),/renown/)
+assert.equal(run.shop.shift.rep,1)
+assert.equal(run.shop.apprentice.sale.id,first.id)
+assert.equal(run.shop.apprentice.sale.day,8)
+const single = reload(run)
+until(single,19)
+assert(!commission(single))
+until(run,9)
+run.signature = {m:17,initials:''}
+const second = forge(run,3)
+assert.equal(run.shop.apprentice.second.id,second.id)
+assert.equal(run.shop.apprentice.sale.m,16)
+until(run,11)
+assert(!commission(run))
+const another = reload(run)
+assert(sellStock(another,0))
+assert.equal(another.shop.shift.rep,1)
+assert.equal(another.shop.apprentice.sale.id,first.id)
+// A rest crossing day twelve must not surface a customer in the middle
+// of a paid stage. Finish the stock piece to open a safe break.
+const busy = reload(run)
+assert(smelt(busy.shop,0))
+const busyId = reserve(busy,3)
+until(busy,12)
+assert(!commission(busy))
+strike(busy,busyId)
+assert(!commission(busy))
+finish(busy,busyId)
+assert.equal(commission(busy).index,0)
+until(run,12)
+assert.equal(offers(run).length,1)
+assert.match(commission(run).brief,/Delta mark/)
+assert.equal(commission(run).witnessId,1)
+assert(!commission(run).due)
+const deferred = reload(run)
+until(deferred,16)
+assert.deepEqual(commission(deferred),commission(run))
+assert(decline(deferred.shop,0))
+until(deferred,18)
+assert(!commission(deferred))
+until(deferred,19)
+assert.equal(commission(deferred).index,0)
+const purse = run.silver, ore = run.shop.stock[2]
+assert(acceptCommission(run))
+assert.equal(run.silver,purse+5)
+assert.equal(run.shop.stock[2],ore)
+assert(!acceptCommission(run))
+assert.deepEqual(run.shop.apprentice.asides,['deposit'])
+run.shop.apprentice.asides.shift()
+const late = reload(run)
+until(late,18)
+handOver(late,late.shop.items[0])
+assert.equal(late.trust.osric,0)
+until(late,21)
+assert.equal(commission(late).index,0)
+assert(acceptCommission(late))
+assert.deepEqual(late.shop.apprentice.asides,[])
+handOver(late,forge(late,3))
+until(late,24)
+assert.equal(commission(late).index,1)
+handOver(run,run.shop.items[0])
+until(run,16)
+assert(!commission(run))
+until(run,17)
+assert.equal(commission(run).title,'Last Crossing')
+assert.match(commission(run).brief,/Osric sent me/)
+assert(acceptCommission(run))
+const failure = reload(run)
+const id = reserve(failure,0)
+strike(failure,id)
+finish(failure,id,true)
+assert.deepEqual(failure.shop.apprentice.asides,['shutter'])
+assert(failure.active.replacement)
+failure.shop.apprentice.asides.shift()
+until(failure,18)
+forge(failure,0)
+assert.deepEqual(failure.shop.apprentice.asides,[])
+const shape = reload(run)
+const uneven = reserve(shape,0)
+strike(shape,uneven,true)
+finish(shape,uneven)
+assert.deepEqual(shape.shop.apprentice.asides,['point'])
+const sword = forge(run,0)
+assert.deepEqual(run.shop.apprentice.asides,['even'])
+until(run,18)
+handOver(run,run.shop.items.find(i=>i.id===sword.id))
+const a = run.shop.apprentice
+assert.deepEqual([a.sale.day,a.sword.day,a.swordInvitation,a.swordDelivery],[8,17,17,18])
+until(run,20)
+assert(!commission(run))
+until(run,21)
+assert.equal(commission(run).index,2)
+assert(acceptCommission(run))
+assert(releaseBrief(run,run.active))
+until(run,23)
+assert(!commission(run))
+until(run,24)
+assert(acceptCommission(run))
+handOver(run,forge(run,0))
+assert(run.shop.apprentice.firstLightDelivered)
+assert(acceptPair(run,false))
+assert.equal(commission(run).title,'Tide Line')
+console.log('Sold #1 on day 8. Osric day 12, sword invitation and attempt day 17, handover day 18, First Light day 21. Late recovery and all sword outcomes passed.')

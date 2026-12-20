@@ -62,3 +62,13 @@ exports.workshopUrl = (base = process.env.MAKERS_URL || 'http://localhost:3000')
   url.searchParams.set('career', '1')
   return url.href
 }
+
+// Restore the previous release's day-one career for regression tests of its
+// original controls and immediate brief. Fresh starts use the real title or
+// workshop URL without this fixture in title and apprenticeship tests.
+exports.legacyOpening = page => page.addInitScript(() => {
+  const key = 'makers-career-v2'
+  if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({
+    version:14, signature:null, skill:0, silver:0, count:0, archive:[], finish:0, royal:false,
+  }))
+})
