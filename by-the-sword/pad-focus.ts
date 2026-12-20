@@ -169,11 +169,14 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
   if (next) {
     focus(next)
     remember(scope,next)
+  } else if (scope instanceof HTMLElement && scope.id === 'assistantRoster' && Math.abs(direction) === 2) {
+    // A new smith has no silver. The disabled Hire buttons still need to be readable.
+    scrollPanel(scope,direction*38)
   }
 }
 
 export function scrollPanel(scope: HTMLElement, pixels: number) {
-  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage,.account') ?? scope
+  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul') ?? scope
   if (panel.scrollHeight > panel.clientHeight && /auto|scroll/.test(getComputedStyle(panel).overflowY))
     panel.scrollTop += pixels
   else window.scrollBy(0, pixels)

@@ -1,13 +1,14 @@
 # By The Sword · Current handoff
 
-## Resume Session 20 · Incident after the apprenticeship playtest update
+## Resume Session 20 · Incident after the Assistants update
 
-Session 19 shipped in #44 at `18c6a67` with generated files at `017c4c9`. The [guided opening](DECISIONS.md#guided-opening) follows at `7c57f44` on `by-the-sword/guided-opening`. The [release workflow](../README.md#publishing) publishes the merge on `main`. Pull the latest `main` before starting Session 20. Choose **New Game** to play the revised opening from the first morning.
+Session 19 shipped in #44. The [guided opening](DECISIONS.md#guided-opening) merged in #45 at `60ff0f6` with generated files at `02f4472`. The [Assistants update](GAME_DESIGN.md#workshop-assistants) started there on `work`. Continue from a revision containing the roster. This separate task leaves the campaign at Session 20. The [release workflow](../README.md#publishing) handles generated bundles on `main`.
 
 | Progress | Current state |
 | --- | --- |
 | Last verified numbered session | **19 · Apprentice**. Sessions 01–08 and 11–19 passed their scripted checks. Hardware checks for 09–10 remain open. |
 | Current numbered session | **20 · Incident**. One disputed dagger sale at River Gate. Keep departure in a fixture and live flight disabled until 21–22. |
+| Assistants · separate task | [Assistants](../assistant-roster.ts) lists Mira and five new hires. Hire, assign work, pay arrears or confirm firing. [Queues](../shift.ts) run together against shared stock. The build, 20 simulations, asset checks, [roster](../assistants.browser.test.cjs), [migration](../delegation.test.cjs), named saves, header navigation and simulated controller checks passed. No blocker. Check whether the six-person payroll feels sustainable in play. |
 | First action | Run `npm run build && npm run test:sim` and serve `dist/`. Read [Career stages](GAME_DESIGN.md#career-stages), then trace a paid Osric knife through [career](../career.ts) and [provenance](../provenance.ts). Use its item and deal IDs to test one warning, visible costs and a saved choice with creditor, ally and item evidence across reload. |
 | Earlier checks | 09–10 shipped. Still run the hardware playtest in [Session 09](SKILL_AND_TIMING_BASELINE.md#hardware-playtest) and the [integrated pass](INTEGRATED_PASS.md) with a modest laptop, speakers and physical Xbox controller. Compare the invitations in /recommended.html and /first-light.html. No second room approved. |
 | Xbox controls | **04 · Accepted**. The owner confirmed the Xbox actions on `main` are as intended. Simulated input passed the opening sale, trial, named save, restore and travel. The [physical controller checklist](INPUT_ACTIONS.md#physical-controller-check) remains available for playtesting. No controller changes are requested. |
@@ -37,12 +38,13 @@ Session 10 shipped at `920e651`. The performance release reached `main` at `9040
 
 The [character roles](GAME_DESIGN.md#roles-in-early-england) and [desktop-only scope](GAME_DESIGN.md#desktop-only) are design updates. Phone playability is outside the release checks.
 
-Session 20 stops after the first disputed sale and a fixture of departure. Leave the cave, actual flight and later incident variants for subsequent work. Follow the [roadmap](CAMPAIGN_ROADMAP.md) and [closeout rules](SESSIONS.md#finish-a-session). The earlier hardware checks are independent of the incident.
+Session 20 stops after the first disputed sale and a fixture of departure. Preserve the roster and its balances in the fixture. Leave the cave, actual flight and later incident variants for subsequent work. See the [staff roadmap](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) for the early work on 26–28 and the remaining training, reproduction and accounting checks. Follow the [closeout rules](SESSIONS.md#finish-a-session). The earlier hardware checks are independent of the incident.
 
 ## Topics
 
 | Topic | Last known state | Where to resume |
 | --- | --- | --- |
+| Assistants | [Six workers](../assistants.ts) can each earn XP and wages. A full team costs 180 silver to hire and 24 per day. [Production](../ledger.ts) uses the selected assistant. | Reuse [the saved IDs](CAREER_INTERFACES.md#assistant-records) for specialty training and a recoverable mistake on a live order in 26. Keep shared bench limits for 27, full accounts for 28 and inheritance for 33. |
 | Special swords | [Enid’s two deliveries](SPECIAL_SWORDS.md#two-swords-for-lady-enid) passed on reload. The earlier letter no longer shares Blue Heron’s displayed number. | Keep the original item ID, name and appearance through later transfers. Leave missing IDs unrecorded. |
 | Audio | The [title screen](../title-screen.ts) starts the [score](../soundtrack.ts). Ambience and effects start after the painting clears. Keep the [music and forge credits](../audio/README.md) in Menu → Guide. | Listen for quiet steps and alternating hammer strikes on the laptop. Compare the dagger and sword quenches. Hold RT at the wheel past four seconds, then lift and check for silence. Repeat with sound off. *The Britons* starts at 2:30 and *The Bard’s Tale* returns at 7:34.7. |
 | Campaign | New games start with 35 stamina for four batches, then a guided introduction to fuel and all three blade stations. An on-time mill knife builds trust. Only a saved recommendation lets a later buyer mention it. Old careers retain their prior rules. | Compare the [apprentice playthrough](../apprenticeship.browser.test.cjs) with [the isolated saves](../README.md#first-light-and-the-road-to-woolford). Preserve reservations, letters, deposits and deadlines. For the incident distinguish the publicly sold practice dagger from the subsequent commission in Collection. |

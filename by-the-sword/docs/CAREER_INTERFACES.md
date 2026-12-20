@@ -57,6 +57,14 @@ The grind result’s optional `stockLeft` records the signed error for each fina
 - `shift.advance(state, seconds)` advances staff, deadlines, wages and shipment arrivals. `transactions.calendarMinute(shop)` counts minutes from day 1 midnight. New actions call `advanceWork(state, minutes)` with explicit costs and closed hours. Rest calls `advanceMinutes`. The compatibility wrapper `advance` converts seconds at 15 minutes per second. Queue entries store minutes. `init` migrates unmarked queues once. Only work and rest advance the calendar.
 - `transactions.claimItem(shop, id)` removes a finished item and clears equipment, returning the item or null. `transferItem(shop, id, destination)` also appends it to a destination array. Never identify a finished item by the current row number across interactions.
 
+### Assistant records
+
+The [roster](../assistants.ts) uses stable IDs and keeps save version 14. Call `shift.init(shop)` before using `worker(shop, person)`. Mira reads and writes the existing `shop.helper`, `helperXP`, `energy`, `shift.debt` and `shift.queue` in place. Only the original queue needs the legacy seconds conversion. The obsolete `shop.assistant` player selector stays false.
+
+The first hire of `aldwin`, `hild`, `godric`, `edith` or `leofric` creates `shop.shift.staff[id]` with `hired`, `xp`, `energy`, `debt` and `queue`. Absent entries are available for hire. Portraits and the journal selection stay outside the save. Save once after a successful `hire`, `fire` or `payArrears`. Firing clears employment only when both the queue and debt are empty. Keep the record for rehiring.
+
+Pass the assistant as the last argument to `delegate`, `assign` and `cancelAssignment`. Existing callers default to Mira. All queues reserve from shared stock. [Shift](../shift.ts) advances them together, records graded lots in finish order and pays wages in roster order. Session 26 can add specialty progress per person. Session 28 should read wages and arrears from these same transactions. See [economy](../economy.test.ts) and [browser checks](../assistants.browser.test.cjs).
+
 ## Patrons and regions
 
 - First Light at count 2 uses the archived `mara` / Last Crossing sale with `referral === true`. The accepted brief freezes that line. Loading a saved Mara letter or receipt corrects her old title while keeping its identifiers and history.

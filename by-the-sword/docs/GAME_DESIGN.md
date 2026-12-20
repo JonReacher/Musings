@@ -340,6 +340,8 @@ Offer guards for dangerous routes and valuable stock. Theft or sabotage can cost
 
 ### Apprentices and succession
 
+The [current roster](#workshop-assistants) brings hiring, independent routine work and wages forward. Build the training and reproduction rules in [Sessions 26–27](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) on the same people and queues. Use their unpaid wages when reconciling accounts in Session 28 and transferring liabilities in Session 33.
+
 Start with gathering and refining. Train one skill at a time, with a visible experience rating, early mistakes and room to specialize. Show who is assigned, reserved materials, wages, bench time and projected completion. Let the player cancel waiting work and recover its inputs.
 
 When the team covers every bladesmithing skill, enable **Designate as master** on a weapon the player made. Apprentices can reproduce that pattern in low volume. Each copy uses real staff time, stock and equipment, gets its own identity and reflects the workers’ skill. Saving more patterns cannot increase throughput. Keep the player free to make a unique piece personally.
@@ -363,7 +365,7 @@ Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and 
 | River Gate apprenticeship | Conversations, saved stage results and proficiency | Try the [master’s first lesson](#the-first-skill-upgrades) on a scrap, reload and forge a dagger. Verify one lasting timing change. Compare his first commission and sword remarks on a clean run and a failed quench. Check that he leaves the player to choose the next job. |
 | Exile | Paid dagger, incident evidence and a working cave with recovery | Trace a warning to a real sale. Load before and after flight, finish an outlaw job and verify an existing career stays put. |
 | Career paths | Independent standing, introductions and shared workshop transitions | Pursue outlaw work, army work, both or neither. Decline service, return to the cave and retain personal stock. |
-| Apprentices | Blade fit, Mira’s queue and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |
+| Apprentices | Blade fit, the [six assistants](#workshop-assistants) and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |
 | Kingdoms | Delayed reports, regional standing, atlas and trade offers | Run one seasonal embargo and one union. Show the changed material choice and shared flag. Test Bastards Reach as both attacker and target. Its borders must never change. |
 | Investments | Regional sourcing, sale history and ledger. Retest after embargoes. | Compare buying local stock with financing a shipment. Test profit, total loss, a favor spent once and recovery with an empty purse. |
 | Succession | Apprentices, reports and persistent assets | Let an heir receive one tool, one famous blade and one old debt. Trace the creditor’s response to the original decision. |
@@ -435,7 +437,23 @@ A new apprentice starts at 07:00 with 35 stamina left after hauling ore. The thr
 | One extra grind pass, tier I | 45 | 6 |
 | Buy supplies | 15 | 0 |
 
-Each higher tier adds 15 minutes per stage. Two plain blades leave 360 working minutes and 40 stamina. Three take 810 minutes and all 120 stamina. Coffee and food have a 120 cap. Hire Mira for 30 silver. Midnight charges four silver and settles deadlines even while asleep. Queue gathering, charcoal, tools, refining or salvage. Inputs are reserved immediately. Cancel a waiting assignment to recover its supplies. The first job is already under way. Work and sleep advance her queue.
+Each higher tier adds 15 minutes per stage. Two plain blades leave 360 working minutes and 40 stamina. Three take 810 minutes and all 120 stamina. Coffee and food have a 120 cap. Midnight charges wages and settles deadlines even while asleep.
+
+### Workshop assistants
+
+**Assistants** opens a vertical roster between Commissions and Collection. Trade and Journal → Staff link to it. Each row shows a portrait, name, occupation, availability or current job, finish time and any waiting jobs. Use **Assign work** or **Manage work** to open that person’s production controls. Staff also lets you switch between hires.
+
+| Assistant | Trade | Assistant | Trade |
+| --- | --- | --- | --- |
+| [Mira](../textures/portraits/mira.webp) | Charcoal burner | [Godric](../textures/portraits/godric.webp) | Farrier |
+| [Aldwin](../textures/portraits/aldwin.webp) | Ironworker | [Edith](../textures/portraits/edith.webp) | Nail maker |
+| [Hild](../textures/portraits/hild.webp) | Woodcutter | [Leofric](../textures/portraits/leofric.webp) | Smelter |
+
+All six can gather hardwood, make charcoal, nails and horseshoes, refine metal and smelt unmarked salvage. Their trades describe their backgrounds. Each starts at Smithing 0 with 100 stamina and builds experience independently. At Smithing 10 a batch gives four charcoal. The player still handles every blade stage and earns personal apprenticeship credit through their own work.
+
+Assigning work reserves stock and stamina immediately. Each person starts the first job and takes the rest in order. Cancel a waiting job to return its materials, any salvage and same-day stamina. Working or sleeping advances every queue by the elapsed shop minutes. Reading the list costs no time.
+
+Hiring costs 30 silver each. Midnight pays 4 silver each in roster order, up to 24 for six. If the purse runs out, an unpaid balance blocks that person’s new assignments until paid. Queued work continues. Settle wages in Assistants or Staff. **Fire** asks for confirmation once the queue is empty and wages are settled. Future charges stop. Rehiring costs 30 silver and preserves experience and remaining stamina. See [save ownership](CAREER_INTERFACES.md#assistant-records) and the [playtest](../README.md#hiring-and-managing-assistants).
 
 ### County and court
 

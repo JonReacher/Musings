@@ -63,7 +63,7 @@ const fixture = buildSync({
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
 
     // Header navigation never sets a walking destination, even in a different room.
-    assert.deepEqual(await page.locator('header nav button').allTextContents(),['Workshop','Commissions','Collection','Menu'])
+    assert.deepEqual(await page.locator('header nav button').allTextContents(),['Workshop','Commissions','Assistants','Collection','Menu'])
     await page.evaluate(async () => {
       await window.sample()
       await window.sample('axes',[.12,0,-.13,.1])
@@ -71,7 +71,7 @@ const fixture = buildSync({
     })
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
     const tap = k => page.evaluate(key => window.tap(key),k)
-    for (const [key,id] of [['lb','help'],['rb','bench'],['rb','commissions'],['rb','library'],['rb','help'],['rb','bench'],['lb','help']]) {
+    for (const [key,id] of [['lb','help'],['rb','bench'],['rb','commissions'],['rb','assistants'],['rb','library'],['rb','help'],['rb','bench'],['lb','help']]) {
       await tap(key)
       assert.equal(await page.locator('header nav .active:focus').getAttribute('id'),id)
       assert(await page.isHidden('#use'))

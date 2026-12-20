@@ -20,7 +20,9 @@ import {goal,offers,nextVisitor,refreshment,snacks} from './shift'
 import {supplyIcon} from './atelier'
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
-import {ledger,queue} from './ledger'
+import {ledger} from './ledger'
+import {employed, worker as assistantState} from './assistants'
+import {assistantRoster} from './assistant-roster'
 import {busy,work,buyBillet,advanceWork,forecast,clock,init,duration} from './shift'
 import {firstPerson} from './first'
 import {emblem,spread} from './journal'
@@ -291,7 +293,7 @@ function landing(){
  '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+(learning(s)?'River Gate':level(s)<30?'Visitors at Smithing 30':nextVisitor(s))+'</div>'}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
-const book=ledger(state,action,commit,open,run,()=>go(3))
+const book=ledger(state,action,commit,open,run,()=>go(3),showAssistants)
 function welcomeVisitor(){
  if(!available()||busy||s.pending?.length||level(s)<30||document.hidden)return
  const x=s.shift
@@ -327,7 +329,6 @@ function hud(){
  $('log').textContent='Day '+s.day+' · '+clock(s)+' · Journal'
  $('world').style.filter='brightness('+(s.shift.minute<360||s.shift.minute>=1260?.57:s.shift.minute>=1020?.8:1)+')'
  if($('deskTime'))$('deskTime').textContent='D'+s.day+' · '+clock(s).slice(0,5)
- if($('queue'))$('queue').textContent=queue(s)
 }
 const clockTimer=setInterval(()=>{
  if(!state.loading)welcomeVisitor()
@@ -375,7 +376,23 @@ function trade(){
  billets.map(b=>action(b.name+' billet · '+b.price+' silver<div class="by">'+bundles(s,b.id)+' in stock · '+forecast(s,b.minutes)+' · '+quote(b.price)+'</div>',()=>{
    if(buyBillet(state,b.id))commit('Bought one '+b.name+' billet · −'+b.price+' silver')
  },state.silver>=b.price,'buy-'+b.id)).join('')+
- (!s.helper?action('Hire a charcoal burner · 30 silver<div class="by">'+quote(30)+'</div>',()=>{state.silver-=30;s.helper=true;commit('Mira hired · Open Production to assign work')},state.silver>=30,'hire'):'<p>Mira · '+s.energy+' stamina</p>')}
+ action('Manage assistants',showAssistants,true,'tradeAssistants')}
+function showAssistants(){
+ if(busy||studio.running()||document.querySelector('dialog[open]'))return
+ fp.pause()
+ assistantRoster(state,()=>{
+   save()
+   tone()
+   render()
+   studio.refresh()
+   return stored()
+ },person=>{
+   studio.close()
+   if(shop.hidden)home()
+   book.select(person)
+ })
+}
+$('assistants').onclick=showAssistants
 function commissions(){
  if(busy||studio.running()||document.querySelector('dialog[open]'))return
  const atForge=station===3||fp.nearby(3)
@@ -444,7 +461,10 @@ function perksPanel(){
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+
  '<div class="by">Earn a point every 15 levels. Nails train to 10, horseshoes to 25. Forged designs train 50 levels past their requirement.</div>'],['Unlocks',
  perks.map(([v,n,d])=>'<p>'+(level(s)>=v?'✓ ':'')+v+' · '+n+'</p><div class="by">'+d+'</div>').join('')+
- (s.helper?'<p>Mira · Smithing '+Math.floor(s.helperXP/10)+' · '+s.energy+' stamina</p>':'')])}
+ employed(s).map(person=>{
+   const w=assistantState(s,person)
+   return '<p>'+person.name+' · Smithing '+Math.floor(w.xp/10)+' · '+w.energy+' stamina</p>'
+ }).join('')])}
 function render(){
  buttons.clear()
  init(s);hud();if(!shop.hidden)fp.exhibit(s.items)

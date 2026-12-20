@@ -548,3 +548,15 @@ No deployment. Check the strict quench window and bevel instructions with a play
 ## 2026-12-20 · Guided opening release
 
 The owner requested publication of `7c57f44`, based on `main` at `017c4c9`. Rechecked the build, all 20 simulations, assets and gamepad tests. Only By The Sword changed. Updated the [handoff](SESSION_HANDOFF.md) with the release source. After the [release workflow](../README.md#publishing) finishes, start a fresh game on the public site and check the workshop cue after the nail sale. Physical controller testing remains open. Session 20 still begins by tracing a paid Osric knife through Collection.
+
+## 2026-12-20 · Assistants and workshop payroll
+
+Started at `02f4472` on `work`, the generated release of the guided opening from #45. The owner requested a top-level list with hiring and firing, five more assistants alongside Mira and a check against later campaign work.
+
+[Assistants](../assistant-roster.ts) sits before Collection. The [roster layout](../assistant-roster.css) uses six new 540 × 720 WebP portraits, names, occupations, current work or availability, individual actions and daily wages. [Trade](../workshop.ts) and [Staff](../ledger.ts) link to it. The [employment rules](../assistants.ts) preserve Mira’s existing fields. [Shift](../shift.ts) advances each queue over the same shop minutes, reserves actual stock and settles wages for each hire. Confirm firing after clearing work and debt. Rehiring keeps XP and remaining stamina.
+
+The [design](GAME_DESIGN.md#workshop-assistants), [interfaces](CAREER_INTERFACES.md#assistant-records), [roadmap](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics), [controls](INPUT_ACTIONS.md#orders-and-staff), skill baseline, decisions, handoff, README and in-game guide record the early work. Session 26 still needs specialty training on a live order and a recoverable mistake. A full roster alone grants no master patterns in 27. Reuse the wage records for accounts in 28 and succession in 33.
+
+The development build, 20 simulation suites, assets and gamepad unit checks passed. [Economy](../economy.test.ts) ran all six at once. [Chromium](../assistants.browser.test.cjs) hired all six and restored a named save with three queues in progress. Checked cancellation twice, overdue pay, confirmed and canceled firing, rehiring, missing artwork, Perks and returning to Trade. All six fit at 1280 × 720. Tested scrolling at 800 × 520. Header checks exposed overlap with the gamepad prompts, fixed by adjusting the tab spacing. The [legacy delegation test](../delegation.test.cjs) now starts with the pre-apprenticeship fixture. It passed along with Rest, first-person, workshop, input, menu, simulated Xbox and commission board browser tests.
+
+No deployment. The full unrelated browser suite and physical controller checks were not repeated. Playtest the cost of a six-person team and time saved on routine work. Resume [20 · Incident](SESSION_HANDOFF.md) with `npm run build && npm run test:sim`, serve `dist/` and trace a paid Osric knife’s item and deal IDs through Collection. Keep departure in a fixture.

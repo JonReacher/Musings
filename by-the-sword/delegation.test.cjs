@@ -10,6 +10,7 @@ const { chromium } = require('playwright'),
     p.setDefaultTimeout(120000)
     const failures = []
     p.on('pageerror', (e) => failures.push(e))
+    await require('./career-fixture.cjs').legacyOpening(p)
     await p.goto(require('./career-fixture.cjs').workshopUrl())
     const read = () =>
       p.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))

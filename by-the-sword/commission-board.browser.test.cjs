@@ -35,7 +35,7 @@ const stages = require('./quench.cjs')
         document.documentElement.scrollWidth <= innerWidth && board.scrollWidth <= board.clientWidth + 1
     }))
     await page.goto(require('./career-fixture.cjs').workshopUrl())
-    assert.deepEqual(await page.locator('header nav button').allTextContents(), ['Workshop','Commissions','Collection','Menu'])
+    assert.deepEqual(await page.locator('header nav button').allTextContents(), ['Workshop','Commissions','Assistants','Collection','Menu'])
     await click('#commissions')
     await choose(2)
     await shot('order-brief')
