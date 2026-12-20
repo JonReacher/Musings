@@ -164,3 +164,11 @@ Advance the hammer at each zone’s target and preserve manual selection for cor
 ## 2026-12-19 · River Gate music selection
 
 Keep *The Bard’s Tale* first and follow it with *The Britons*, the player’s choice for a longer second piece. Match the recordings before mixing so existing volume preferences keep their meaning. Version the [score URL](../soundtrack.ts) when the audio changes so returning players hear the new mix. *The Britons* requires attribution under CC BY 4.0. Keep the artist, source, license and edits in the [Guide](../start-menu.ts), the MP3 metadata and the [recording notes](../audio/README.md).
+
+## 2026-12-19 · River Gate rendering and input timing
+
+Compare fixed cameras and a stocked rack before changing quality settings. The [performance review](PERFORMANCE_REVIEW.md) found substantial submission and allocation costs at identical detail. Batch parts with matching transforms and materials, retain normals across creases and keep mutable guard geometry separate from displayed copies. Share textures only when color space and sampling match. Dispose shared resources within their owning scene.
+
+The weapon viewer, Stock and design drawings use the same model. Submit a stock image before restoring the live pose. Only the pixel transfer and encoding can continue after the pose changes. Drop superseded design requests and match late results by image identity. The journal limits outstanding reads so leaving Display does not queue an inventory's worth of work before the next walking frame.
+
+Use event time for keyboard and click strikes, as for quenching. A delayed frame should not change the measured interval between strikes. A gamepad press is still sampled at the poll. Keep timing windows and save versions unchanged. Verify physical trigger latency and the frame target on native hardware.

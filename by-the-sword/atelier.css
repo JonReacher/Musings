@@ -40,6 +40,8 @@ body.designing header{height:62px}
 .sale{gap:8px}
 .stockRow{display:flex;width:100%;align-items:center;text-align:left;margin-bottom:8px;padding:7px;gap:8px}
 .stockRow img{width:28%}
+img[data-portrait]{aspect-ratio:7/4;visibility:hidden}
+#drawing img[data-portrait]{aspect-ratio:16/9}
 .stockRow b{margin-left:auto;white-space:nowrap;color:var(--gold)}
 #stores{grid-area:supplies;border-top:1px solid var(--line);background:#191510}
 #stores>div{flex:1;text-align:center;display:grid;place-items:center;align-content:center;height:100%;font-size:18px}

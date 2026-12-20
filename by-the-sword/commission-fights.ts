@@ -101,7 +101,7 @@ function weaponMesh(arm: number, measured: boolean) {
     normal = new Matrix3()
   const scale = measured ? metresPerUnit : arm / 8.15
   for (const part of sword.children as Mesh[]) {
-    if (!part.visible || part.geometry.type === 'TubeGeometry') continue
+    if (!part.visible || part.userData.engraving) continue
     const geo = part.geometry,
       { position, normal: norm } = geo.attributes
     if (!position || !norm || (part.userData.slot === 2 && position.count > 2000)) continue

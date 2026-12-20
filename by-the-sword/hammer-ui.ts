@@ -95,7 +95,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   }
   buttons.forEach((b,i) => b.onclick = () => select(i))
   function draw() {
-    marker.style.left = cue(performance.now() - start, plan.sweep) * 100 + '%'
+    marker.style.transform = 'translateX(' + cue(performance.now() - start, plan.sweep) * 100 + '%)'
     frame = requestAnimationFrame(draw)
   }
   function visibility() {
@@ -167,8 +167,10 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
       }
     }
   }
-  function hit() {
-    const now = performance.now(), elapsed = now - start
+  // Keyboard and pointer events carry the time of the action, even when
+  // rendering delayed dispatch. A pad press is timed at the poll itself.
+  function hit(now = performance.now()) {
+    const elapsed = now - start
     if (paused !== undefined || strike.hidden || elapsed < recoveryMs) return
     const zone = selected
     trace.strikes.push({ zone, elapsed })
@@ -195,7 +197,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     } else if (press === 'rt') hit()
     else if (direction) select((selected + Math.sign(direction) + buttons.length) % buttons.length)
   })
-  strike.onclick = hit
+  strike.onclick = e => hit(e.timeStamp)
   dialog.oncancel = e => e.preventDefault()
   dialog.onkeydown = e => {
     e.stopPropagation()
@@ -203,7 +205,7 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
     if (strike.hidden || e.altKey || e.ctrlKey || e.metaKey) return
     if (e.key === ' ') {
       e.preventDefault()
-      hit()
+      hit(e.timeStamp)
     } else if (/^[123]$/.test(e.key)) select(Number(e.key) - 1)
   }
   function close() {

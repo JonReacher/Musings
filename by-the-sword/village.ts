@@ -10,10 +10,23 @@ export function village(scene,load,glow,software){
  const rng=seeded(117),tau=Math.PI*2,pi=Math.PI
  const shade=canvasTex(1024,1024,c=>{
  c.fillStyle='#fff';c.fillRect(0,0,1024,1024)
- c.translate(512,512);c.scale(16,16)
+ const pixelsPerMetre=16
+ c.translate(512,512);c.scale(pixelsPerMetre,pixelsPerMetre)
  function cast(x,z,w,d,alpha,blur,angle=0){
- c.save();c.translate(x,z);c.rotate(angle);c.filter='blur('+blur+'px)';c.fillStyle='rgba(0,0,0,'+alpha+')'
- c.fillRect(-w/2,-d/2,w,d);c.restore()}
+   c.save()
+   c.translate(x,z)
+   c.rotate(angle)
+   // Canvas blur is in pixels. Include four standard deviations around
+   // the shadow so each small cast avoids filtering the entire 1024² mask.
+   const pad=4*blur/pixelsPerMetre
+   c.beginPath()
+   c.rect(-w/2-pad,-d/2-pad,w+2*pad,d+2*pad)
+   c.clip()
+   c.filter='blur('+blur+'px)'
+   c.fillStyle='rgba(0,0,0,'+alpha+')'
+   c.fillRect(-w/2,-d/2,w,d)
+   c.restore()
+ }
  cast(0,1,10.7,10,.42,5)
  cast(-1.32,2.83,10.7,8.6,.38,2)
  for(let x of [-4.8,-1.68,1.68,4.8])cast(x-.51,5.52,.22,3.35,.52,1,.38)
@@ -36,7 +49,11 @@ export function village(scene,load,glow,software){
  const tiles=shakes()
  if(software)shade.anisotropy=tiles.anisotropy=1
  const tex=[load('rough_woodDiffuse'),load('plastered_wall_03Diffuse'),load('reed_roof_04Diffuse'),load('old_stone_wallDiffuse'),null,tiles]
- const groups=tex.map(()=>({p:[],uv:[],c:[]}))
+ const batch=()=>({p:[] as number[],uv:[] as number[],c:[] as number[],indices:[] as number[]})
+ const groups=tex.map(batch)
+ // Keep long runs of wattle out of the village-wide timber mesh. Each run
+ // can then be culled independently when looking away from the yard.
+ const fences:ReturnType<typeof batch>[]=[]
  const V=T.Vector3,dir=new V(.56,.79,.24).normalize()
  let center=new V(),yaw=0
  function at(x,y,z){return new V(x*Math.cos(yaw)+z*Math.sin(yaw)+center.x,y,-x*Math.sin(yaw)+z*Math.cos(yaw)+center.z)}
@@ -45,8 +62,11 @@ export function village(scene,load,glow,software){
  const light=.24+.92*Math.max(0,normal.dot(dir))+.1*normal.y
  const tint=new T.Color(c).multiplyScalar(light*(id===2?1:.81+rng()*.32))
  const start=rng()*.8
- for(const i of d===e?[0,1,2]:[0,1,2,0,2,3]){
- const pt=[a,b,d,e][i],l=(i>1?ao:1)*(.6+.4*Math.min(1,Math.max(0,pt.y*3)))
+ const points=[a,b,d,e],base=g.p.length/3
+ g.indices.push(base,base+1,base+2)
+ if(d!==e)g.indices.push(base,base+2,base+3)
+ for(let i=0;i<(d===e?3:4);i++){
+ const pt=points[i],l=(i>1?ao:1)*(.6+.4*Math.min(1,Math.max(0,pt.y*3)))
  g.p.push(pt.x,pt.y,pt.z);g.uv.push(start+(i===1||i===2?w:0),i>1?h:0)
  g.c.push(tint.r*l,tint.g*l,tint.b*l)}
  }
@@ -62,14 +82,17 @@ export function village(scene,load,glow,software){
  // one continuous piece of end grain, using the same rim as the sides.
  if(!cap)return
  const g=groups[0],top=new T.Color(c).multiplyScalar(.92)
- for(let i=1;i<faces-1;i++){
- for(const j of [0,i,i+1]){
+ const base=g.p.length/3
+ for(let j=0;j<faces;j++){
  const d=off(j)
  g.p.push(b.x+d.x,b.y+d.y,b.z+d.z)
  g.uv.push(.5+d.dot(u),.5+d.dot(t))
- g.c.push(top.r,top.g,top.b)}}
+ g.c.push(top.r,top.g,top.b)}
+ for(let i=1;i<faces-1;i++)g.indices.push(base,base+i,base+i+1)
  }
  function fence(x,z,length,angle,height=1){
+ const timber=groups[0]
+ groups[0]=batch()
  center.set(x,0,z);yaw=angle
  const count=Math.round(length/.51),gap=length/count
  for(let j=0;j<=count;j++){
@@ -84,6 +107,8 @@ export function village(scene,load,glow,software){
  const b=at(j*gap/2,.044+k*.065+.021*Math.sin(j*.7+k*.26)+rng()*.012,.069*Math.cos(j*pi/2+k*pi)+rng()*.015)
  if(a)stick(a,b,.026+rng()*.012,[0xab8a66,0x947155,0x755e4a,0x9e866e][k%4],4)
  a=b}}
+ fences.push(groups[0])
+ groups[0]=timber
  }
  fence(-5,4.29,3.52,0,1.13);fence(1.48,4.29,3.52,0,1.13)
  fence(-7.6,4.31,2.6,0);fence(5,4.31,2.6,0)
@@ -145,9 +170,15 @@ export function village(scene,load,glow,software){
  quad(4,[0x756835,0x746934,0x9f8541,0x60582d][j%4],a,b,tip,tip,1,1,2.05)}
  }}
  const grit=load('brown_mud_02Diffuse')
+ function mesh(g:ReturnType<typeof batch>,mat:T.MeshBasicMaterial){
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(g.p,3))
+   geo.setAttribute('color',new T.Float32BufferAttribute(g.c,3))
+   if(mat.map)geo.setAttribute('uv',new T.Float32BufferAttribute(g.uv,2))
+   geo.setIndex(g.indices)
+   scene.add(new T.Mesh(geo,mat))
+ }
  groups.forEach((g,i)=>{
- const geo=new T.BufferGeometry()
- for(const [attr,src,size] of [['position',g.p,3],['color',g.c,3],['uv',g.uv,2]] as const)geo.setAttribute(attr,new T.Float32BufferAttribute(src,size))
  const mat=new T.MeshBasicMaterial({vertexColors:true,map:tex[i],side:T.DoubleSide})
  if(tex[i]){
  mat.customProgramCacheKey=()=> 'weather'+i
@@ -166,11 +197,12 @@ export function village(scene,load,glow,software){
  ${i===2?'diffuseColor.rgb*=clamp(.04+1.74*stain+1.49*speck,.4,1.42);':''}
  ${i===1?'diffuseColor.rgb*=.67+.44*smoothstep(.02,.83,sin(wPos.y*1.64+stain*1.13));':''}
  `)}}
- scene.add(new T.Mesh(geo,mat))})
+ if(i===0)for(const fence of fences)mesh(fence,mat)
+ mesh(g,mat)})
  const smoke=stacks.flatMap((p,k)=>Array.from({length:6},(_,i)=>{
  const o=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,color:0xc1b7a5}))
  scene.add(o);return {p,k,i,o}}))
- return {shade,update(t){
+ return {shade,grit,update(t){
  for(const {p,k,i,o} of smoke){
  const f=(i/6+t*.095+k*.13)%1
  o.position.set(p.x-f*f*1.75+Math.sin(i+t)*.09,p.y+f*3.1,p.z+.11*Math.cos(i*t))

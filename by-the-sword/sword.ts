@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {hasMeasurements} from './forge-specs'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 export const emblems=[
 [[10,22],[38,32],[50,49],[62,32],[90,22],[64,55],[50,81],[36,55],[10,22]],
 [[50,9],[60,40],[88,50],[60,60],[50,91],[40,60],[12,50],[40,40],[50,9]],
@@ -28,7 +28,8 @@ const ctx=canvas.getContext('2d'),d=ctx.createImageData(1024,1024)
 let seed=77
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 for(let i=0;i<d.data.length;i+=4){
-const a=80+rand()*96;d.data.set([a,a,a,255],i)}
+d.data[i]=d.data[i+1]=d.data[i+2]=80+rand()*96
+d.data[i+3]=255}
 ctx.putImageData(d,0,0)
 for(let i=0;i<22000;i++){
 let x=rand()*1024,y=rand()*1024
@@ -68,8 +69,6 @@ gl_FragColor=vec4(max(col,vec3(0.)),1.);
 const silver=alloy(0xbab9b6),bright=alloy(0xf4f1e9),dark=alloy(0x434044),leather=alloy(0x282627,1),steel=alloy(0xc1c7ce),edge=alloy(0xf5f5f4),channel=alloy(0x565454)
 export const sword=new T.Group()
 function add(g,m,x=0,y=0,z=0){let o=new T.Mesh(g,m);o.position.set(x,y,z);sword.add(o);return o}
-function wire(points,r,m){
-add(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(a=>new T.Vector3(...a))),points.length*5,r,7,false),m)}
 function disc(x,y,z,r,d,m){
 add(new T.CylinderGeometry(r,r,d,48),m,x,y,z).rotation.x=Math.PI/2}
 function ring(x,y,z,r,w,m){add(new T.TorusGeometry(r,w,9,52),m,x,y,z)}
@@ -86,10 +85,10 @@ function ribbon(rows:number[][]){
  return geometry
 }
 
-const bladeSurfaces=[]
-for(const face of [-1,1])for(let j=0;j<7;j++){
- bladeSurfaces.push(add(new T.BufferGeometry(),[edge,steel,edge,channel,edge,steel,edge][j]))
-}
+// All strips on both faces share the same transform. Preserve their separate
+// normals at the creases, but submit just one mesh per finish.
+const bladeSurfaces=[edge,steel,channel].map(m=>add(new T.BufferGeometry(),m))
+const bands=[0,1,0,2,0,1,0]
 let lastProfile=0
 function profile(id:number,short=false){
  const key=short?-id:id
@@ -102,8 +101,9 @@ function profile(id:number,short=false){
    const t=i/96
    return [-2.39+7.39*t,(1-.34*t-.18*t*t-.48*t**10)]
  }) : short ? [slices[0],[-2.02,1-.03*.37/.84],...slices.slice(1)] : slices
- bladeSurfaces.forEach((o,i)=>{
-   const j=i%7,face=i<7?-1:1,points=[],uv=[]
+ const strips=bladeSurfaces.map(()=>[] as T.BufferGeometry[])
+ for(const face of [-1,1])for(let j=0;j<bands.length;j++){
+   const points=[],uv=[]
    for(const [x,s] of samples){
      const t=(x+2.39)/7.39
      const center=curve*(id===8?t*t*(4*t-3):t*t)
@@ -115,16 +115,15 @@ function profile(id:number,short=false){
        uv.push((.32-Math.abs(y))*scale,0)
      }
    }
+   const g=ribbon(points)
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   strips[bands[j]].push(g)
+ }
+ bladeSurfaces.forEach((o,i)=>{
    o.geometry.dispose()
-   if(curve)o.geometry=ribbon(points)
-   else {
-     const g=ribbon(points)
-     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-     o.geometry=g.toNonIndexed()
-     o.geometry.computeVertexNormals()
-     g.dispose()
-   }
-   if(curve)o.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+   const merged=mergeGeometries(strips[i])
+   o.geometry=curve?merged:merged.toNonIndexed()
+   if(!curve)o.geometry.computeVertexNormals()
  })
  lastProfile=key
 }
@@ -167,14 +166,18 @@ for(let i=0;i<=48;i++){
 let t=i*Math.PI/24,curve=x=>Math.sign(x)*Math.pow(Math.abs(x),.52)
 guard.push(arc(y)+r*curve(Math.cos(t))*cap,y,(r*.62+.048)*curve(Math.sin(t))*cap)}}
 grid(guard,49,silver)
+const wires:T.TubeGeometry[]=[]
 for(let f of [-1,1]){
 for(let side of [-1,1]){
 for(let i=0;i<14;i++){
 let y=(.41+i*.078)*side
 let pts=[[0,-.028],[.041,0],[0,.028],[-.041,0],[0,-.028]].map(([dx,dy])=>[arc(y+dy)+dx,y+dy,f*(width(y+dy)*.62+.048)])
-wire(pts,.005,dark)}
+const path=new T.CatmullRomCurve3(pts.map(a=>new T.Vector3(...a)))
+wires.push(new T.TubeGeometry(path,pts.length*5,.005,7,false))}
 }
 }
+const engraving=add(mergeGeometries(wires),dark)
+engraving.userData.engraving=true
 const sealStart=sword.children.length
 spun([[-.23,0],[-.225,.21],[-.203,.255],[-.13,.308],[0,.331],[.13,.308],[.203,.255],[.225,.21],[.23,0]],silver,-4.7,0,true)
 const seal=document.createElement('canvas');seal.width=seal.height=512
@@ -191,6 +194,7 @@ const hues=[0x49312b,0x783520,0x245451,0x674624,0x272343,0x98917b,0x343d20,0x171
 const trim=[0xbab9b6,0xb9ac99,0x859497,0xb39564,0xd7c294,0x988b77,0xbb7445,0x505a75,0xce7643,0xffd776]
 const faces=[0xc1c7ce,0x829595,0xa1b2bc,0xd6bf97,0xe6d5aa,0x989fa7,0xb8a388,0x565877,0xce9478,0xdadced]
 const guardBase=originals[guardStart].geometry.attributes.position.array.slice()
+let lastGuard=0, lastSeal=''
 
 // Model coordinates at the guard and metres per unit of the reference blade.
 export const guardX = -2.39, metresPerUnit = .82 / (5 - guardX)
@@ -220,10 +224,17 @@ if(classic){
  }
  const sweep=[1,.35,-.6,1.2,.75,0,-1,.55,1.43,-.4][g-1]
  const guard=originals[guardStart],pos=guard.geometry.attributes.position
- for(let k=0;k<pos.count;k++){
- let y=guardBase[k*3+1]
- pos.setX(k,guardBase[k*3]+.205*y*y*(sweep-1))}
- pos.needsUpdate=true;guard.geometry.computeVertexNormals();guard.geometry.computeBoundingSphere()
+ if(lastGuard!==g){
+   for(let k=0;k<pos.count;k++){
+     const y=guardBase[k*3+1]
+     pos.setX(k,guardBase[k*3]+.205*y*y*(sweep-1))
+   }
+   pos.needsUpdate=true
+   guard.geometry.computeVertexNormals()
+   guard.geometry.computeBoundingSphere()
+   guard.geometry.computeBoundingBox()
+   lastGuard=g
+ }
  for(const o of originals.slice(guardStart,sealStart)){
  o.visible=o===guard||g===1
  o.position.x=-cut;o.scale.y=(short?.67:1)*[1,.88,1.1,.85,1.12,.78,.91,1.13,.93,1.03][g-1]}
@@ -248,6 +259,9 @@ if(classic){
 }else buildRelic(type,b,g,h)
 steel.uniforms.tint.value.set([faces[b-1],0x647589,0xb6aa94][finish])
 steel.uniforms.mode.value=[0,2,3][finish]
+const sealKey=JSON.stringify([mark,initials,parts[3]])
+if(lastSeal===sealKey)return
+lastSeal=sealKey
 const ctx=seal.getContext('2d')
 ctx.drawImage(wear.value.image,0,0,512,512)
 let gradient=ctx.createLinearGradient(0,0,300,510)
@@ -351,39 +365,4 @@ function buildRelic(type,b,g,h){
      gem(4.59,0,.32,accents)
    }
  }
-}
-const cache=new Map<string,string>()
-export function portrait(renderer,scene,item,slot=-1){
- const plan=slot===-2
- const values=plan?item.plan?.values:hasMeasurements(item)?item.finished.values:undefined
- const key=JSON.stringify([item.type,item.parts,item.wear,item.m,item.initials,item.f,slot,values])
- if(cache.has(key))return cache.get(key)
- style(item.f||0,item.m??16,item.initials,item.wear||0,plan?item.parts.map(v=>v||1):item.parts,item.type,values)
- sword.position.set(0,0,0);sword.scale.setScalar(1)
- sword.rotation.set(plan?0:.18,0,slot<0?-.48:slot===1&&[0,3].includes(item.type)?1.28:-.28,'ZYX')
- sword.updateMatrixWorld(true)
- const bounds=new T.Box3()
- for(const o of sword.children){
- if(slot>=0&&o.userData.slot!==slot)o.visible=false
- if(o.visible)bounds.expandByObject(o)
- if(plan&&!item.parts[o.userData.slot])o.visible=false}
- const c=bounds.getCenter(new T.Vector3()),v=bounds.getSize(new T.Vector3())
- const w=plan?1280:224,h=plan?720:128,k=Math.max(v.x/w,v.y/h)*.59
- const cam=new T.OrthographicCamera(-w*k,w*k,h*k,-h*k,.1,120)
- cam.position.set(c.x,c.y,50)
- const target=new T.WebGLRenderTarget(w,h,{samples:2})
- target.texture.colorSpace=T.SRGBColorSpace
- const pixels=new Uint8Array(w*h*4)
- renderer.setRenderTarget(target);renderer.render(scene,cam)
- renderer.readRenderTargetPixels(target,0,0,w,h,pixels)
- renderer.setRenderTarget(null);target.dispose()
- const cv=document.createElement('canvas');cv.width=w;cv.height=h
- const ctx=cv.getContext('2d'),data=ctx.createImageData(w,h)
- for(let i=0;i<h;i++)data.data.set(pixels.subarray(i*w*4,(i+1)*w*4),(h-i-1)*w*4)
- if(plan)for(let i=0;i<data.data.length;i+=4){
- data.data[i]=228;data.data[i+1]=201;data.data[i+2]=148}
- ctx.putImageData(data,0,0)
- const url=cv.toDataURL()
- if(cache.size>260)cache.clear()
- cache.set(key,url);return url
 }

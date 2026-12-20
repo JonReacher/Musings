@@ -20,7 +20,20 @@ const { seed, openForge } = require('./career-fixture.cjs')
     await p.evaluate(() => {
       let now = performance.now()
       performance.now = () => now
-      window.beat = () => { now += 600 }
+      // Simulate alternating delays in the event queue while the actual
+      // strikes remain exactly 600 ms apart. Use real key and pointer input.
+      let stamp = now, delayed = false
+      window.beat = () => {
+        stamp += 600
+        delayed = !delayed
+        now = stamp + (delayed ? 240 : 0)
+      }
+      function mark(e) {
+        if (e.target.closest('#anvil') && (e.key === ' ' || e.target.closest('.primary')))
+          Object.defineProperty(e, 'timeStamp', {value: stamp})
+      }
+      document.addEventListener('keydown', mark, true)
+      document.addEventListener('click', mark, true)
       const play = HTMLMediaElement.prototype.play
       HTMLMediaElement.prototype.play = function () {
         if (this.src.endsWith('/audio/hammer.wav')) {

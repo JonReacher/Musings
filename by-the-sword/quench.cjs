@@ -1,22 +1,17 @@
 // Real stage controls with deterministic input times on software WebGL.
 async function hammer(page) {
   await page.locator('#anvil').evaluate((dialog) => {
-    const original = performance.now.bind(performance)
-    let now = original()
-    performance.now = () => now
-    try {
-      for (const zone of dialog.querySelectorAll('.zones button')) {
-        zone.click()
-        const target = Number(zone.querySelector('span').textContent.match(/\/(\d+)/)[1])
-        for (let n = 0; n < target; n++) {
-          now += 600
-          dialog.querySelector('.primary').click()
-        }
+    let now = performance.now()
+    for (const zone of dialog.querySelectorAll('.zones button')) {
+      zone.click()
+      const target = Number(zone.querySelector('span').textContent.match(/\/(\d+)/)[1])
+      for (let n = 0; n < target; n++) {
+        const event = new MouseEvent('click')
+        Object.defineProperty(event, 'timeStamp', {value: now += 600})
+        dialog.querySelector('.primary').dispatchEvent(event)
       }
-      dialog.querySelector('.accept').click()
-    } finally {
-      performance.now = original
     }
+    dialog.querySelector('.accept').click()
   })
 }
 async function heat(page) {

@@ -28,17 +28,28 @@ camera.position.z=5000;scene.add(sword)
 let renderer:T.WebGLRenderer
 let zoom=1,roll=.095,yaw=0,w,h,angle,scale,anchor=0,panX=0,panY=0
 let previewFamily=0
-const heatCenter=new T.Vector3(), heatSize=new T.Vector3()
+const heatCenter=new T.Vector3(), heatSize=new T.Vector3(), offset=new T.Vector3()
 const fingers=new Map()
+let queued=false
 function paint(){
-sword.rotation.set(roll,yaw,angle,'ZYX')
-sword.scale.setScalar(scale*zoom)
-const offset=new T.Vector3(anchor,0,0)
-if($('heat'))offset.add(heatCenter)
-offset.applyQuaternion(sword.quaternion).multiplyScalar(-scale*zoom)
-sword.position.set(offset.x+panX,offset.y+panY+h*.015,0)
-renderer.render(scene,camera)
-$('zoom').textContent=Math.round(zoom*100)+'%'
+ // Opening a view can reset, resize and style the same sword in one turn.
+ // Flush before the browser paints, including during a controller frame.
+ if(queued)return
+ queued=true
+ queueMicrotask(drawWeapon)
+}
+function drawWeapon(){
+ queued=false
+ const percent=Math.round(zoom*100)+'%'
+ if($('zoom').textContent!==percent)$('zoom').textContent=percent
+ if(!w||!h||canvas.checkVisibility?.({visibilityProperty:true})===false)return
+ sword.rotation.set(roll,yaw,angle,'ZYX')
+ sword.scale.setScalar(scale*zoom)
+ offset.set(anchor,0,0)
+ if($('heat'))offset.add(heatCenter)
+ offset.applyQuaternion(sword.quaternion).multiplyScalar(-scale*zoom)
+ sword.position.set(offset.x+panX,offset.y+panY+h*.015,0)
+ renderer.render(scene,camera)
 }
 const padView:PadView=({rx,ry,lx,ly,rt,lt,xHeld,dt},context)=>{
  const heat=context==='heat'
@@ -54,7 +65,8 @@ function focusPart(x,z){
 zoom=z;anchor=x;panX=panY=yaw=0;roll=.095;paint()}
 function reset(){sun.value=0;$('light').value=0;focusPart(0,1)}
 function resize(){
-if(!canvas.clientWidth)return
+if(!canvas.clientWidth||!canvas.clientHeight)return
+const changed=w!==canvas.clientWidth||h!==canvas.clientHeight
 w=canvas.clientWidth;h=canvas.clientHeight
 const gallery=!$('atelier').hidden&&!$('heat')
 const wide=gallery&&[1,2,4].includes(previewFamily)
@@ -66,7 +78,7 @@ if($('heat')){
  const {x,y}=heatSize, c=Math.cos(angle), s=Math.abs(Math.sin(angle))
  scale=.85*Math.min(w/(x*c+y*s),h/(x*s+y*c))
 }
-renderer.setSize(w,h,false)
+if(changed)renderer.setSize(w,h,false)
 Object.assign(camera,{left:-w/2,right:w/2,top:h/2,bottom:-h/2});camera.updateProjectionMatrix()
 paint()}
 new ResizeObserver(resize).observe(canvas)
@@ -96,7 +108,7 @@ const dx=e.clientX-last.clientX,dy=e.clientY-last.clientY
 if(fingers.size===2){
 const other=[...fingers.values()].find(a=>a!==e)
 const dist=a=>Math.max(1,Math.hypot(a.clientX-other.clientX,a.clientY-other.clientY))
-magnify(dist(e)/dist(last),(other.offsetX+e.offsetX)/2,(other.offsetY+e.offsetY)/2)
+return magnify(dist(e)/dist(last),(other.offsetX+e.offsetX)/2,(other.offsetY+e.offsetY)/2)
 }else if(zoom>1&&!e.shiftKey){panX+=dx;panY-=dy}
 else{roll+=dy*.014;yaw+=dx*.008}
 paint()}
@@ -288,7 +300,7 @@ $('pick').onclick=()=>{
 if(trial[chosen]!==draft){tone(170);$('note').textContent='Look again. The '+(trial[chosen].m===draft.m?'finish':'mark')+' is different.';return}
 complete(true)}}
 import {atelier} from './atelier'
-import {portrait} from './sword'
+import {portraits} from './portraits'
 import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
 import {riverGate} from './riverGate'
@@ -337,7 +349,7 @@ studio=atelier(state,save,d=>{
    box.getCenter(heatCenter);box.getSize(heatSize)
  }
  resize()
-},(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg))
+},portraits(renderer,scene),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg))
 room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
 document.body.classList.add('inGame')

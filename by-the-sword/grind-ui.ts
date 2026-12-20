@@ -102,15 +102,17 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   function draw(elapsed: number) {
     const position = timing(elapsed, sweep)
     const value = Math.max(0, Math.min(100, alignment(angle, section, position)))
-    angleBar.style.left = value + '%'
-    timer.style.left = position + '%'
+    angleBar.style.transform = 'translateX(' + value + '%)'
+    timer.style.transform = 'translateX(' + position + '%)'
     drawStone(section, value, holding !== undefined, elapsed)
     const degrees = bevelDegrees(value)
     const shown = onTarget(value) ? Math.round(degrees) : value < 45 ? Math.floor(degrees) : Math.ceil(degrees)
-    angleText.textContent = shown + '° · ' +
+    const bevel = shown + '° · ' +
       (onTarget(value) ? 'Aligned' : value < 45 ? 'Raise →' : '← Lower')
-    timeText.textContent = readout(position, liftHalf) + ' · ' +
+    const time = readout(position, liftHalf) + ' · ' +
       (holding === undefined ? 'Ready' : onTarget(position, liftHalf) ? 'Lift now' : position < 50 ? 'Hold' : 'Late')
+    if (angleText.textContent !== bevel) angleText.textContent = bevel
+    if (timeText.textContent !== time) timeText.textContent = time
   }
 
   function prepare(index: number) {

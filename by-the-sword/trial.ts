@@ -1,6 +1,7 @@
 import { contacts } from './assessment'
 import * as T from 'three'
 import { copyPiece } from './exhibits'
+import { disposeScene } from './room'
 import { effigy, gauntlet } from './trialModels'
 
 // Poses use camera-space hand positions followed by wrist angles in radians.
@@ -99,15 +100,7 @@ export function strawKnight(
     action = actions[0],
     entered = 0
   function reset() {
-    socket.traverse((o) => {
-      if (o.isMesh) {
-        o.geometry.dispose()
-        if (o.material.map?.image instanceof HTMLCanvasElement)
-          o.material.map.dispose()
-        o.material.dispose()
-      }
-    })
-    socket.clear()
+    disposeScene(socket)
     queued = null
     resolved = false
     body.position.y = 0

@@ -31,7 +31,7 @@ export function supplyIcon(i:number){
  const cell=i+3
  return '<span aria-hidden="true" class="supplyIcon" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></span>'
 }
-export function atelier(state,save,preview,photo,home,inspect,tone,reset,follow){
+export function atelier(state,save,preview,image,home,inspect,tone,reset,follow){
  let running=false
  const root=$('atelier'),stage=document.querySelector('section'),main=document.querySelector('main')
  $('families').className='categoryBar'
@@ -46,7 +46,6 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,follow)
  $('bench').classList.add('active')
  document.body.classList.remove('designing')
  }
- const image=(item,slot=-1)=>'<img alt="" src="'+photo(item,slot)+'">'
  function open(items=false,tool=-1){
  tools=tool>=0;good=tools?tool:0
  const selected=forgeJob(state)
@@ -259,5 +258,5 @@ export function atelier(state,save,preview,photo,home,inspect,tone,reset,follow)
    },setAside)
  }
  function scrap(){abandon(state.shop,state.shop.pending[0]?.id,save)}
- return {open,close,image,resume,scrap,canResume,running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()}}
+ return {open,close,image:item=>image(item,-1,true),resume,scrap,canResume,running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()}}
 }

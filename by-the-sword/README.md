@@ -132,6 +132,8 @@ Open **Menu → Settings**, change Workshop graphics, then reload. Automatic use
 
 With the built game running on port 3000, run `node graphics.test.cjs` to check the high-quality path and preference control in Chromium. The test writes a reference capture to `/tmp/river-gate-high.png`.
 
+Run `node performance.cjs` for a cold start and three warm runs with ten weapons on display. The [performance review](docs/PERFORMANCE_REVIEW.md) explains the frame intervals, stall counts, design timing and GPU counters. Use `HEADED=1` on the target laptop and check the GPU name in the output. Each run loads the same test career in an isolated browser profile.
+
 These captures use the same interior camera in Chromium with software WebGL. The previous build selected its baked path automatically. The second capture forces High to show the new lighting and materials. Flame animation varies between frames.
 
 | Previous automatic rendering | Pass 1 on High |

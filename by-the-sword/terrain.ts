@@ -16,10 +16,18 @@ export function buildTerrain({
   // Packed earth across the threshold and the lane. Bake patches of soot and
   // softer daylight into the ground, including contact shadows under the eaves.
   const loader = new T.TextureLoader()
-  function map(name: string) {
+  const maps = new Map<string, T.Texture>()
+  function map(name: string, srgb = false) {
+    // The ground and the weathering shader sample the mud in different
+    // colour spaces. Wood and stone can use the same texture throughout.
+    const key = name + (srgb ? '-srgb' : '')
+    const shared = maps.get(key)
+    if (shared) return shared
     const tex = loader.load('textures/' + name + '.jpg')
+    if (srgb) tex.colorSpace = T.SRGBColorSpace
     tex.wrapS = tex.wrapT = T.RepeatWrapping
     tex.anisotropy = software ? 1 : 6
+    maps.set(key, tex)
     return tex
   }
   timber.map = map('rough_woodDiffuse')
@@ -34,16 +42,18 @@ export function buildTerrain({
   rubble.bumpMap = rubble.map
   rubble.bumpScale = .009
   const yard = village(scene, map, glow, software)
-  const mud = map('brown_mud_02Diffuse'),
-    grass = map('sparse_grassDiffuse')
-  mud.colorSpace = grass.colorSpace = T.SRGBColorSpace
-  const earth = map('dirt_floorDiffuse'),
+  const mud = map('brown_mud_02Diffuse', true),
+    grass = map('sparse_grassDiffuse', true)
+  const earth = map('dirt_floorDiffuse', true),
     relief = map('dirt_floornor_gl')
-  earth.colorSpace = T.SRGBColorSpace
   earth.repeat.set(13, 13)
   relief.repeat.copy(earth.repeat)
   const soil = soilGeometry(rand)
   const ground = new T.MeshBasicMaterial({ vertexColors: true, map: earth })
+  // These texture uniforms are invisible to the material map traversal.
+  ground.addEventListener('dispose', () => {
+    for (const texture of [mud, grass, relief, yard.shade, yard.grit]) texture.dispose()
+  })
   const hearthLight = { value: 1 }
   ground.onBeforeCompile = (shader) => {
     shader.uniforms.hearthLight = hearthLight

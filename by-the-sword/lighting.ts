@@ -99,8 +99,6 @@ export function lightWorkshop({
       }
       if (m.map) m.map.anisotropy = 1
       material = new T.MeshBasicMaterial({ map: m.map, vertexColors: true })
-    }
-    if (software && !m.isMeshBasicMaterial) {
       material.onBeforeCompile = (shader) => {
         shader.uniforms.pulse = pulse
         shader.vertexShader =
@@ -113,6 +111,10 @@ export function lightWorkshop({
           vColor.rgb *= 1. + pulse * exp(-.32*dot(hearth,hearth));`,
           )
       }
+    }
+    if (material.isMeshBasicMaterial) {
+      geometry.deleteAttribute('normal')
+      if (!material.map) geometry.deleteAttribute('uv')
     }
     const parent = m === hoodIron ? fallback : scene
     parent.add(new T.Mesh(geometry, material))

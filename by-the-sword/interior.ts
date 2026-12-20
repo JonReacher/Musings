@@ -30,22 +30,27 @@ function interior(scene:T.Scene,software:boolean,equipment:WorkshopDefinition['e
  const {timber,brick,metal,flat,lit,shade,glow}=surfaces()
  const oak=0xdba57c,beam=0x9c7352,rock=0x878179,iron=0x484748,brass=0xa4794d
  const batches=new Map()
- function piece(geometry,m,c,x,y,z,rx=0,ry=0,rz=0){
- const g=geometry.index?geometry.toNonIndexed():geometry
+ function piece(g,m,c,x,y,z,rx=0,ry=0,rz=0){
  const {position:a,normal:n,uv}=g.attributes
- const color=new T.Color(c),colors=[],u=rand(),v=rand()
+ // Keep shared vertices through the lighting bake. Rounded boxes and stones
+ // already carry face normals, so give their triangles a sequential index.
+ if(!g.index)g.setIndex(Array.from({length:a.count},(_,i)=>i))
+ const color=new T.Color(c),colors=new Float32Array(a.count*3),u=rand(),v=rand()
  const wood=m===timber
+ const dims=g.parameters
+ const alongZ=wood&&dims?.depth>Math.max(dims.width,dims.height)
+ const vertical=wood&&dims?.height>dims?.width
  for(let i=0;i<a.count;i++){
  const X=a.getX(i),Y=a.getY(i),Z=a.getZ(i)
  const up=Math.abs(n.getY(i))>.65,side=Math.abs(n.getX(i))>.65
- const dims=geometry.parameters
- const alongZ=wood&&dims?.depth>Math.max(dims.width,dims.height)
- const vertical=wood&&dims?.height>dims?.width
  const A=side?Z:X,B=up?Z:Y
  uv.setXY(i,u+(wood?(alongZ?(side?Y:X):vertical?A:B)*.69:A*.41),v+(wood?(alongZ?Z:vertical?B:A)*.37:B*.41))
- colors.push(color.r,color.g,color.b)}
- g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- g.rotateZ(rz);g.rotateX(rx);g.rotateY(ry);g.translate(x,y,z)
+ color.toArray(colors,i*3)}
+ g.setAttribute('color',new T.BufferAttribute(colors,3))
+ if(rz)g.rotateZ(rz)
+ if(rx)g.rotateX(rx)
+ if(ry)g.rotateY(ry)
+ g.translate(x,y,z)
  if(!batches.has(m))batches.set(m,[])
  batches.get(m).push(g)
  }
@@ -56,7 +61,7 @@ function interior(scene:T.Scene,software:boolean,equipment:WorkshopDefinition['e
  function lump(x,y,z,w,h,d,m=brick,c=rock){
  piece(new T.DodecahedronGeometry(1,0).scale(w,h,d),m,c,x,y,z,0,rand()*6,rand()*.4)}
  function plane(tex,x,y,z,w,h,ry=0){
- const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,transparent:true,depthWrite:false}))
+ const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:false}))
  o.position.set(x,y,z);o.rotation.y=ry;scene.add(o);return o}
  function shadow(x,z,w,d,y=.012,opacity=.91){
  const o=plane(shade,x,y,z,w,d);o.rotation.x=-pi/2;o.material.opacity=opacity}
