@@ -46,9 +46,9 @@ export function workshopTask(s: Shop): [number,string] | undefined {
   const fuel = phase === 'charcoal'
   const {energy,ore} = jobs[fuel ? 2 : nextTool(s)]
   const missing = s.stock[fuel ? 0 : 2] < ore
-  if (s.stamina < energy || (missing && s.lootDay === s.day))
-    return [4,'Sleep at the bed (Rest) to recover stamina and refresh salvage.']
-  if (missing) return [2,'Collect free salvage at Trade for more ' + (fuel ? 'hardwood.' : 'iron ore.')]
+  if (s.stamina < energy)
+    return [4,'Sleep at the bed (Rest) to recover stamina.']
+  if (missing) return [2,'Visit Trade to buy more ' + (fuel ? 'hardwood.' : 'iron ore.')]
   return fuel ? [0,'Walk to Refine. Turn 2 hardwood into charcoal.'] :
     [3,'Walk to the Forge. Open Tools and make ' + toolTask(s) + '.']
 }
@@ -68,10 +68,10 @@ export function benchGuide(state, opener: HTMLElement) {
     },
     {
       heading:'Fuel and iron', portrait:'master',
-      message:'See that old axe? There’s a perfectly good dagger in there. We just have to get it out.',
+      message:'A worn dagger can give you two good bars. Save a piece of charcoal for the forge.',
       terms:[
-        'Collect free daily salvage at Trade. At Refine, turn two hardwood into charcoal.',
-        'Smelt a spare relic with one charcoal to recover two bars. Or refine ore into crude iron, then crude into wrought. Each firing takes one charcoal.',
+        'Buy supplies at Trade. Local stock covers two swords each week. For more, travel to Wulfhamstead.',
+        'Refine two hardwood into charcoal. Smelt a worn dagger with one charcoal for two wrought bars, or refine ore twice with a charcoal each time.',
         'On hand · '+s.stock[0]+' hardwood · '+s.stock[1]+' charcoal · '+s.stock[4]+' wrought iron',
       ],
     },
@@ -254,13 +254,13 @@ export function aside(s:Shop,save) {
   const heading = letter ? 'Your first commission' : 'Your first sword'
   const recovery = key === 'shutter'
   const terms = letter ? ['He slides the order book across to your side of the bench.'] :
-    recovery ? ['Your next blank is ready · '+forgeCost(0,1).bars+' wrought iron and 1 charcoal.'] : []
+    recovery ? ['The iron is spent. Buy supplies at Trade or use your own bars for the next attempt.'] : []
   const portrait = letter ? 'master' : key === 'even' ? 'master-proud' :
     key === 'shape' ? 'master-teaching' : 'master-wry'
-  converse({...master,portrait,heading,message:remarks[key],terms,action:recovery?'Fetch another blank':'Back to work',
+  converse({...master,portrait,heading,message:remarks[key],terms,action:'Back to work',
     confirm(){},
     option:recovery ? {label:'How did you lose yours?',choose(){
-      converse({...master,heading,terms,action:'Fetch another blank',confirm(){},
+      converse({...master,heading,terms,action:'Back to work',confirm(){},
         message:'I was watching my master to see if he was watching me. He was. Neither of us was watching the colour of the steel.',
       },journal())
     }} : undefined,
@@ -304,8 +304,6 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
     }
     if (a.second && !a.sale)
       text += '<div class="by">A public sale of a Common or better dagger will get your mark seen.</div>'
-    if (!a.first && a.replacement)
-      text += '<p>The master put back two wrought iron and a charcoal after you lost #'+a.replacement+'.</p>'
     if (a.sale && !a.accepted)
       text += '<p>Day '+a.sale.day+' · Your mark on #'+a.sale.id+' is making the rounds. +1 renown.</p>'
     if (a.sale && a.second && !s.pending.length) {

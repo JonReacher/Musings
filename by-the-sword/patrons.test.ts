@@ -26,9 +26,14 @@ const state: any = {
   royal: false,
 }
 const save = () => recordCommissionWork(state)
+shop.stock[2] = 10
+shop.stock[1] = 3
+shop.stock[4] = 8
+const beforeOffer = [...shop.stock]
 assert(acceptCommission(state))
 assert(!acceptCommission(state))
 assert.equal(state.silver, 5)
+assert.deepEqual(shop.stock,beforeOffer)
 while (level(shop) < 10) assert(produce(shop, 0, 1))
 state.signature = { m: 16, initials: '' }
 rest(state)
@@ -48,7 +53,8 @@ function submit(item) {
 }
 start()
 assert(abandon(shop, shop.serial, save))
-assert(state.active.replacement)
+assert(!state.active.replacement)
+assert.deepEqual([shop.stock[1],shop.stock[4]],[2,6])
 const knife = finish()
 assert.equal(level(shop), 12)
 submit(knife)
@@ -119,7 +125,7 @@ assert(!courtProof(regional).ready)
 regional.royal = true
 assert(offers(regional).some((j) => j.index === 8))
 assert(offers(regional).some((j) => j.index === 2))
-console.log('Paid knife, replacement, first sword, individual verdicts and court proof passed')
+console.log('Paid knife, consumed materials, first sword, individual verdicts and court proof passed')
 
 // Earn a court invitation through each regional route using claimed stock.
 // A perfect repeat cannot replace a missing third distinct brief.

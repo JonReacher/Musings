@@ -1,3 +1,4 @@
+import { supplies, supplyOffer, supplyQuantity, collect, pickupMinutes } from './supplies'
 import { learning } from './apprenticeship'
 import {storage, careerKey, slotsKey} from './storage'
 import {spread} from './journal'
@@ -54,25 +55,17 @@ export function ledger(state, action, commit, open, run, visitForge) {
         )
         .join('') +
       '</div>' : '') +
+      (s.helper ? '<small>Collect from Trade · weekly stock</small>' + supplies.map(good => {
+        const {price, energy, available, allowed} = supplyOffer(state,good,n,true)
+        return action('Mira · ' + supplyQuantity(good,n) + ' · ' + price + ' silver' +
+          '<div class="by">' + available + ' lots available · ' + energy + ' stamina · ' +
+          n * pickupMinutes + ' min + queue</div>', () => {
+            if (collect(state,good.id,n)) commit('Mira assigned · Paid ' + price + ' silver')
+          }, allowed, 'collect-' + good.id)
+      }).join('') : '') +
       jobs
         .map((j, i) => {
-          if (i === 3)
-            return s.helper
-              ? action(
-                  'Mira · Gather ' +
-                    n * 2 +
-                    ' hardwood · ' +
-                    n * j.energy +
-                    ' stamina · ' +
-                    ([45,60,30,30][i] * n) +
-                    ' min · wage included',
-                  () => {
-                    if (delegate(s, i, n)) commit('Mira left for the woodlot')
-                  },
-                  s.energy >= n * j.energy && !x.debt,
-                  'assign3',
-                )
-              : ''
+          if (i === 3) return ''
           if (i === 2 && !s.helper) return ''
           const a = i === 2 ? 0 : 2,
             amount = n * j.ore,
@@ -164,8 +157,8 @@ export function ledger(state, action, commit, open, run, visitForge) {
           )
         : '') +
       '<p id="queue">' + queue(s) + '</p>' +
-      x.queue.map((q,i)=> i ? action('Cancel '+(q.name || jobs[q.id].name)+' · Return supplies',()=>{
-        if(cancelAssignment(s,i))commit('Unstarted job cancelled')
+      x.queue.map((q,i)=> i ? action('Cancel · '+(q.name || jobs[q.id].name)+(q.purchase?' · Refund '+q.purchase.price+' silver':' · Return supplies'),()=>{
+        if(cancelAssignment(state,i))commit('Unstarted job cancelled')
       },true,'cancelJob'+i) : '').join('') +
       assignments(s).map((task,i)=>action('Mira · '+task.name+' · '+
         task.inputs.map(([a,n])=>n+' '+materials[a]).join(' + ')+' · '+task.energy+' stamina · '+task.minutes+' min'+

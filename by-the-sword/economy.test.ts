@@ -143,11 +143,11 @@ assert(
   ),
 )
 assert.equal(smith.items.length, 1)
-assert(!cancelAssignment(smith, 0))
-assert(cancelAssignment(smith, 1))
+assert(!cancelAssignment(crew, 0))
+assert(cancelAssignment(crew, 1))
 assert.equal(smith.items.length, 2)
 assert.equal(smith.stock[1], 9)
-assert(!cancelAssignment(smith, 1))
+assert(!cancelAssignment(crew, 1))
 assert(
   assign(
     smith,

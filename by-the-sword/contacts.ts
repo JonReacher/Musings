@@ -114,7 +114,7 @@ export function lotOffer(state: Career, seller: Seller) {
   const minute = calendarMinute(state.shop)
   const last = iron ? state.ironPurchase : state.woolfordTrade?.last
   const price = iron ? 6 : 2
-  const sold = last != null && day(last) >= day(minute)
+  const sold = state.supplierVisit === state.travel.destinations.length || (last != null && day(last) >= day(minute))
   return {
     minute, price, material:iron ? 4 : 1, sold,
     available:!sold && Number.isFinite(state.silver) && state.silver >= price,
@@ -124,15 +124,19 @@ export function lotOffer(state: Career, seller: Seller) {
 export function buyLot(state: Career, seller: Seller, minute: number) {
   const offer = lotOffer(state, seller)
   if (!offer?.available || offer.minute !== minute) return false
+  state.supplierVisit = state.travel!.destinations.length
   state.silver -= offer.price
   state.shop!.stock[offer.material] += 2
   lots(state.shop)
   if (seller === ironMerchant.id) state.ironPurchase = minute
-  else {
-    const first = state.woolfordTrade?.first ?? minute
-    state.woolfordTrade = {first, last:minute}
-    if (first !== minute && !state.supplier)
-      state.supplier = {by:'nell', minute, cause:'woolford-' + first + '-' + minute}
-  }
+  else recordCharcoal(state,minute)
   return true
+}
+
+// Charcoal bought in a mixed basket also counts towards Nell’s introduction.
+export function recordCharcoal(state: Career, minute: number) {
+  const first = state.woolfordTrade?.first ?? minute
+  state.woolfordTrade = {first, last:minute}
+  if (day(first) < day(minute) && !state.supplier)
+    state.supplier = {by:'nell', minute, cause:'woolford-' + first + '-' + minute}
 }

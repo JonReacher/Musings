@@ -3,7 +3,7 @@ import { learning, takeLetter, closeLetter } from './apprenticeship'
 import { reserved } from './sets'
 import { naming, occasions, transferRecord } from './provenance'
 import { groups, setBench, unlink } from './commission-work'
-import { grade, supplyBlank } from './smithy'
+import { grade } from './smithy'
 import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
 export const saveVersion = 14
 import {
@@ -44,6 +44,8 @@ export type Career = {
   supplier?: import('./contacts').Introduction
   woolfordTrade?: { first: number; last: number }
   ironPurchase?: number
+  marketVisit?: number
+  supplierVisit?: number
   patrol?: Patrol
   legacyCourt?: boolean
   regions?: Record<string, number>
@@ -71,7 +73,7 @@ const briefs = [
     title: 'The working knife',
     finish: 0,
     brief:
-      'A working knife for the mill. I’ll supply the ore for your nail work. Show me an even shape.',
+      'A working knife for the mill. Show me an even shape and a sound edge.',
   },
   {
     patronId: 'mara',
@@ -140,7 +142,6 @@ const briefs = [
 type Brief = ReturnType<typeof offer> & {
   due: number
   attempt?: number
-  replacement?: boolean
   draft?: { parts: number[]; plan?: Plan; source?: string }
 }
 // Older v14 saves may already have letter-<count> on the bench.
@@ -326,25 +327,15 @@ export function acceptCommission(state, index = commission(state)?.index) {
   selectJob(state, state.active)
   state.silver += job.deposit
   takeLetter(state.shop,job.deposit,index)
-  if (!index && !state.shop.apprentice) state.shop.stock[2] += 6
-  if (index < 2) supplyBlank(state.shop,job.type)
   return true
 }
 
-// Called in the save boundary, including on scrap. A lost opening piece
-// receives one replacement. Selling or giving away finished work never does.
+// The deposit covers part of the fee. All attempts consume the smith's stock.
 export function recordCommissionWork(state) {
-  const s = state.shop
   for (const job of acceptedBriefs(state)) {
-    const pending = groups(s).find(g => g[0].commission?.orderId === job.orderId)
+    const pending = groups(state.shop).find(g => g[0].commission?.orderId === job.orderId)
     if (pending) job.attempt = pending[0].id
-    else if (job.attempt) {
-      if (job.index < 2 && !job.replacement && !s.items.some(a => a.id === job.attempt)) {
-        supplyBlank(s,job.type)
-        job.replacement = true
-      }
-      delete job.attempt
-    }
+    else delete job.attempt
   }
 }
 

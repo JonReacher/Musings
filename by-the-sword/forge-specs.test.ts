@@ -23,7 +23,7 @@ function forge(index: number, draft = preset(0, requestFor(index)!.intent),
   const shop = fresh()
   const state: any = {shop, signature:{m:16, initials:''}, silver:0, count:index, skill:1, archive:[], finish:0}
   Object.assign(shop, {practice: 1, xp: (options.smith ?? 12) * 10, items: []})
-  if (index === 2) { shop.stock[1] = 1; shop.stock[4] = 4 }
+  shop.stock[1] = 1; shop.stock[4] = 4
   init(shop)
   const save = () => recordCommissionWork(state)
   assert(acceptCommission(state))

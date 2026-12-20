@@ -53,7 +53,7 @@ export function ensureFocus(scope: Scope) {
   const previous = saved ? scope.querySelector<Control>(saved) : null
   const preferred = scope instanceof ShadowRoot ? '#pauseJourney,#atRest' :
     scope.id === 'desk' && scope.querySelector('#recipeBook.lit') ? '.leafTitle' :
-    scope.id === 'desk' ? '#brief0,#next,#resume,#stamp,#forgeStudio,#saveGame,#stockStudio,#raise,#ref0,#loot,#advice button' :
+    scope.id === 'desk' ? '#brief0,#next,#resume,#stamp,#forgeStudio,#saveGame,#stockStudio,#raise,#ref0,#buy2,#forage,#advice button' :
     scope.id === 'atelier' ? '#makeTools,[data-pattern],[data-stock].lit,#newA' :
     scope.matches('main') ? '#panel .choice,#back,#keepPiece' : '#step,[autofocus]'
   const first = choices(scope,preferred)[0]

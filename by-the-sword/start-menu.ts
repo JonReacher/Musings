@@ -70,7 +70,8 @@ const controls = `<table aria-label="Controls">
 
 const guide = `<h2>Your first shift</h2>
 <p>Open the journal for routes to each station. After Osric pays, make two more batches of nails and four horseshoes at Forge → Tools. Sleep at Rest. In the morning, make charcoal at Refine and learn the return stroke. Sleep again before heat treatment and grinding. Try again on scrap until you pass each section.</p>
-<p>Work at Tools on three different days. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Visit Trade for free daily salvage.</p>
+<p>Work at Tools on three different days. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Buy supplies at Trade. Local stock covers two swords a week. For more, travel to Wulfhamstead and choose Buy supplies at Nell’s stall. Each journey takes time, even if you skip the animation. Bring your own materials for commissions and retries. If you can’t afford a dagger, go foraging at Trade.</p>
+<p>Hire Mira at Trade for 30 silver and pay her 4 silver each day. Open Journal → Staff to send her for supplies. She collects from the same weekly stock while you work or travel. Each pickup takes 30 minutes.</p>
 <h2>The maker’s mark</h2>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark to update it. Earlier pieces keep their original signatures.</p>
 <h2>From forge to patron</h2>
@@ -80,7 +81,7 @@ const guide = `<h2>Your first shift</h2>
 <p>Take a sword with 80 hammer, 80 quench and 55 grind. Lady Mara values shaping and temper and sets no minimum for Last Crossing. Tide Line needs 60 grind. The same edge falls five points short. Lateness costs trust and the bonus. The blade keeps its grade.</p>
 <p>A special commission can earn its own sword name at delivery. Forge for that order and reach Masterwork with at least 90 in every stage. Find the original mark, scores and owner in Collection.</p>
 <h2>Making a pair</h2>
-<p>Trade sells Tier I billets. Choose one at the Forge in place of two wrought iron bars. Use Make for stock in Commissions to make two daggers or a sword and dagger. Give them matching guards or pommels, then open Matched sets in Inventory.</p>
+<p>Acworth and Wulfhamstead sell Tier I billets. Choose one at the Forge in place of two wrought iron bars. Use Make for stock in Commissions to make two daggers or a sword and dagger. Give them matching guards or pommels, then open Matched sets in Inventory.</p>
 <p>Compare offers before selling. At four local standing, ask more for Fine work on both pieces. You can also agree a price with Aldith before you start. A weak edge gets one extra pass at the wheel or later from Stock. It replaces the weakest pass and can gain at most 12 points.</p>
 <h2>Word of mouth</h2>
 <p>Keep a dagger for stock and look for Wren in the journal. She’ll pay extra for two free daggers with the same blade and guard. Dismantle a named set first if you want to sell it to her. Ask her about Wulfric after the sale, or buy charcoal from Nell in Wulfhamstead on two different days. Wulfric sells two wrought iron bars at the wharf in Hrafnaburh.</p>

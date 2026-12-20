@@ -40,7 +40,7 @@ Starting or restoring a career requests fullscreen on the final activation. Choo
 | Recipe book | J, then choose Recipe book or use Q/E. Z/C selects Forging or Refining. Use ↑/↓ to scroll a focused page. | Y, LB/RB, then LT/RT. Scroll with the right stick. | [Browse costs](../recipe-book.browser.test.cjs) without committing supplies or leaving the current station. |
 | From ore to sale | Open from Overview. Click Next, Previous or Close. Escape returns to the journal. | Choose with LS or D-pad and A. B returns. | The master reviews the job in five pages using current supplies, skill and progress. No time passes. |
 | Edwin and the letters | In Overview choose Take, Hand over, Accept or Decline. Close a portrait with Review later or Escape. | Move with the stick or D-pad and select with A. B closes a portrait. | Only acceptance sets a letter deadline. Returning later keeps the offer. Declining starts a quiet interval. |
-| Master’s private replies | Click a reply or choose with arrows and Enter. | D-pad and A. | After a lost quench either reply keeps the same replacement. No timed action is interrupted. |
+| Master’s private replies | Click a reply or choose with arrows and Enter. | D-pad and A. | After a lost quench either reply keeps the materials spent. No timed action is interrupted. |
 
 The [title check](../title.browser.test.cjs) starts fresh and restores older saves. The [apprenticeship check](../apprenticeship.browser.test.cjs) uses mouse and keyboard, with simulated Xbox for the required opening and hammer. The [controller-only regression](../gamepad.browser.test.cjs) starts from an earlier day-one save with the working knife available. Physical controller feel remains unverified.
 
@@ -80,7 +80,8 @@ The [title check](../title.browser.test.cjs) starts fresh and restores older sav
 | Desk navigation | Overview, Inventory, Perks, Orders, Staff, current station and Mark buttons. Walking HUD has Inventory and Smithing buttons | Change panel. Mark needs a signature. Next step opens the suggested panel or walks to equipment. Low stamina can offer a Rest route. | fp, trial, input. Low stamina read | LB/RB tabs, LT/RT pages, X Inventory, Y Overview, A links · run, menu |
 | 0 Refine · `visit0` | Recipe buttons `ref0–7` | Make charcoal, crude iron, wrought iron, iron, steel, fine steel, Thamaskene or direct steel. Needs displayed skill, stamina and inputs including charcoal except for making charcoal. | fp, poster (charcoal), others read | A · run (charcoal) |
 | 1 Smelt · `visit1` | Piece button `smeltN` | One firing per choice. Consumes selected relic or finished item, charcoal and stamina. | fp (relic), finished read | A then confirm · run (relic) |
-| 2 Trade · `visit2` | Collect salvage, Buy hardwood/ore/charcoal, Improve bench, Hire a charcoal burner buttons | Salvage once per day. Purchases require silver. Improvement and hire disappear once bought. | fp (salvage), others read | A · read |
+| 2 Trade · `visit2` | Buy ore, worn dagger, hardwood, charcoal or Acworth billet. Hire Mira or improve the bench. | Price, time and weekly stock shown. A dagger or billet uses the same metal allowance as ore. | fp, integrated, billets | A · simulated |
+| Trade · recovery and travel | Go foraging (`forage`) or Travel for supplies (`tradeMap`) | When missing ingredients are unaffordable, forage six working hours for the shortfall. Travel opens the atlas. | proficiency, billets | A · read |
 | Trade · sell from stock | Sell from stock button | Opens Stock. Selecting Design here allows preview only. | Read | A · read |
 | 3 Forge · `visit3` | [Forge buttons](#three-ways-to-reach-forge), Choose your mark, Production & staff | First mark needs nail practice and Smithing 5. Staff opens Production. | fp (mark), staff shortcut read | A · run (Tools, mark, gallery) |
 | 4 Rest · `visit4` | [Rest and save buttons](#rest-and-named-saves) | Opens cot and named slots. | shift | A · run |
@@ -110,9 +111,10 @@ The [title check](../title.browser.test.cjs) starts fresh and restores older sav
 | Village orders | Accept order, Decline, Deliver from stock buttons | Offer depends on Smithing, renown and trust. Accept fixes deadline and pay. Decline costs trust. Delivery needs enough goods or qualifying uncommitted weapons. | Sim (delivery), UI read | A, confirm decline · read |
 | Production · repeats | Quantity buttons `qty1–10` with Mira | Selects count for routine assignments and goods sales. Default one. Special tasks stay single. | delegation (3) | A · read |
 | Production · goods | Walk to Forge → Tools, Sell nails or horseshoes buttons | Walk opens Forge desk. Sell needs enough batches in stock. | delegation (walk), sale read | A · read |
-| Mira · routine jobs | Assign nails, horseshoes, charcoal or gather hardwood buttons `assign0–3` | Requires hire, energy, no arrears and applicable ore or wood. Reserves on assignment. | delegation (charcoal), others read | A · read |
+| Mira · routine jobs | Assign nails, horseshoes or charcoal with `assign0–2` | Requires hire, energy, no arrears and applicable ore or wood. Reserves on assignment. | delegation (charcoal), others read | A · read |
+| Mira · collect | Staff → quantity → `collect-ore`, `collect-wood`, `collect-charcoal` or `collect-dagger` | Reserve payment and weekly stock immediately. Delivery takes 30 minutes per lot after previous jobs. | delegation, supplies | A · read |
 | Mira · refine or smelt | Task buttons `jobN` | Requires hire, no debt, skill, stamina, inputs and unmarked salvage for smelting. | Sim, UI read | A · read |
-| Mira · cancel or pay | Cancel `cancelJobN`, Pay arrears buttons | Cancel only waiting jobs, returns reserved supplies. Pay requires debt and enough silver. | Sim (cancellation), UI read | A · read |
+| Mira · cancel or pay | Cancel `cancelJobN`, Pay arrears buttons | Cancel waiting jobs to return inputs or refund the purchase. Return allowance in the same week only. Pay requires debt and enough silver. | Sim (cancellation), UI read | A · read |
 
 ## Rest and named saves
 
@@ -208,14 +210,15 @@ The [proficiency check](../proficiency.browser.test.cjs) compares the anvil, gol
 | Context and action | Binding and focus | Press, hold, release and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
 | Overview · enter map | Regional map & gifts button | Focuses viewport. Restores current town or saved journey including deliberate pause. | regional-map, input | View from yard or desk, or A · run (View) |
-| Map · preview route | Hover a town or Tab to it | Focus pans to town. Highlight and distance clear on leave or blur. Inactive en route. | Read | Focus town · read |
+| Map · preview route | Hover a town or Tab to it | Focus pans to town. Highlight, distance and arrival time clear on leave or blur. Inactive en route. | Read | Focus town · read |
 | Map · pan | Arrow keys in atlas or primary drag/swipe on viewport | Repeat arrows in 95 px steps. Drag after 5 px. Release or cancel ends movement. Drag suppresses accidental travel for 120 ms. | Read | Hold RS · probe |
 | Map · zoom | +, =, − keys, zoom buttons, wheel, pinch, double-click empty map | Keys repeat. Wheel and pinch zoom about pointer or midpoint. Double-click switches between 1× and 2×. Limits 1–3.5×. | Read | Hold LT/RT · probe |
 | Map · locate | Find traveler button, Home or 0 key | Button follows moving wagon or centers town. Home/0 return to current town at 1×. | Read | A · read |
-| Map · travel | Town button on painting or Kingdoms list | One choice starts route and focuses viewport. Towns and list rows disabled during travel. Arrival records once. | regional-map, input | A · run (list) |
+| Map · travel | Town button on painting or Kingdoms list | One choice starts route and focuses viewport. Towns and list rows disabled during travel. Arrival charges three minutes per road mile once, including Skip. | regional-map, input | A · run (list) |
 | Map · current location | Current town or satchel → Kingdoms. Wulfhamstead reopens Nell. Hrafnaburh reopens Wulfric after introduction. Other current rows find the traveler. | Available at rest. Journal opens with Close focused. | input, regional-map (satchel), integrated (Wulfhamstead), contacts | RB focuses satchel, A opens · read |
-| Wulfhamstead · trade | Move right from Gifts & letters to Buy charcoal. | Available once per day with 2 silver. Second trading day adds Wulfric if unknown. Back to map remains available. | contacts | D-pad, A or B · read |
-| Hrafnaburh · iron | Arrive or select the marked town. Buy two or choose Later. | One lot daily for 6 silver. A refusal leaves Back to map focused. Closing returns focus to the town. | contacts, wharf | B, A to reopen, A to buy · simulated |
+| Wulfhamstead · trade | Move right from Gifts & letters to Buy charcoal. | Available on a new visit for 2 silver, once per day. Second trading day adds Wulfric if unknown. Back to map remains available. | contacts | D-pad, A or B · read |
+| Wulfhamstead · supplies | Choose Buy supplies. Use the − and + buttons per good, then buy or return to the map. | One basket per arrival. Show unit prices, total cost and finish time. Charcoal counts toward the introduction. | billets, [supplies](../supplies.browser.test.cjs) | D-pad and A · simulated |
+| Hrafnaburh · iron | Arrive or select the marked town. Buy two or choose Later. | One lot per visit for 6 silver, at most once daily. A refusal leaves Back to map focused. Closing returns focus to the town. | contacts, wharf | B, A to reopen, A to buy · simulated |
 | Wulfhamstead · Nell | Gifts & letters has focus and opens Woolford. Back to map or Escape returns to the town. | Finishing or skipping opens one visit. Reload during a visit restores it on map entry. Reading and reopening are free. | [integrated](../integrated.browser.test.cjs) · click, Escape, reload, reduced motion | A selects, B to town, B again to journal · simulated back |
 | Travel journal · history and pages | Book button opens Journeys. Kingdoms or Journeys tab buttons switch pages | History is read-only. Choosing another town closes journal and starts travel. | regional-map, input | Y for book, LB/RB tabs · run |
 | Travel journal · back | Close button, Escape or click/tap outside panel | One layer. Focus returns to opener if still present. Keyboard tab activation stays inside. | regional-map (Escape), input (tabs), backdrop read | B · probe |
@@ -246,7 +249,7 @@ Build and serve `dist/` on port 3000 following the [README](../README.md). Run `
 
 ## Session 12 · Materials
 
-At Trade activate an affordable billet with a Button or A. At Forge choose ordinary bars or a named Tier I billet in the catalogue with the same controls. The billet covers two bars. Forge stays disabled for missing supplies. The catalogue redraws on selection. [Chromium](../billets.browser.test.cjs) covered pointer and reload. Pad path read.
+Choose an Acworth billet at Trade or a Wulfhamstead billet at Nell’s market with a click or A. At Forge choose ordinary bars or a named Tier I billet in the catalogue with the same controls. The billet covers two bars. Forge stays disabled for missing supplies. The catalogue redraws on selection. [Chromium](../billets.browser.test.cjs) covered pointer and reload. Pad path read.
 
 ## Session 13 · Build a set
 

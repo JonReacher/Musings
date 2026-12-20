@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { resource } from './atelier'
 const text = [
-  [0, 'I   Gather thy stores', 'Seek ore and wood at Trade each dawn.'],
+  [0, 'I   Gather thy stores', 'Buy ore and wood at Trade each week.'],
   [1, 'II   Tend the coals', 'Visit Refine. Two woods yield three coals.'],
   [4, 'III   Reclaim the old', 'At Smelt, salvage yieldeth metal and designs.'],
   [2, 'IV   Earn thy keep', 'Make nails. Set thy mark at skill five.'],

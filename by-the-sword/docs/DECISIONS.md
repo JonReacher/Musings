@@ -229,6 +229,8 @@ Freeze the occasion on acceptance. Use the signed item as the versioned design a
 
 ## 2026-12-20 · Materials
 
+The [supply update](#paid-supplies-and-travel) supersedes free salvage and remote delivery.
+
 Use a cheaper local billet and a faster delivery from Wulfhamstead. Both must work for the same Tier I recipe. Keep ordinary bars and free salvage available. Separate bundle counts preserve the lot indices for nails and horseshoes.
 
 ## 2026-12-20 · Build a set
@@ -271,7 +273,7 @@ The [guided opening](#guided-opening) supersedes the lesson schedule and complet
 
 Start new games with the master’s good hammer, an empty order book, zero silver and zero renown. Make the nail batch and its first payment part of [First Morning](../apprentice-ui.ts). The sale belongs to the shop. Give the apprentice room to spend the rest of the day. The first two lessons can wait for a quiet moment. Grant each improvement on trying it once, keep the earlier timing on paid work and leave skill, quality and costs alone.
 
-[Track the actual work](../apprenticeship.ts) alongside the shop calendar. Three days of personal tool work, including horseshoes, open dagger practice from day eight. The first public sale of a Common or better dagger earns one renown. Keep the sold mark and physical ID. Finish two practice daggers before Osric asks for one. His first on-time knife earns the trust Mara needs. An early stock sword still gets the master’s private reaction. Losing that sword in the quench funds the same replacement whichever reply the player chooses.
+[Track the actual work](../apprenticeship.ts) alongside the shop calendar. Three days of personal tool work, including horseshoes, open dagger practice from day eight. The first public sale of a Common or better dagger earns one renown. Keep the sold mark and physical ID. Finish two practice daggers before Osric asks for one. His first on-time knife earns the trust Mara needs. An early stock sword still gets the master’s private reaction. The [supply update](#paid-supplies-and-travel) retires the previous replacement on a lost quench.
 
 Use one outstanding invitation through First Light. A refusal or handover leaves at least three game days before another approach. Keep Edwin’s four shoes separate from the large village orders. Hold those orders and Aldith’s commission until the First Light delivery so the board and journal agree. Keep ordinary stock sales, Wren’s private trade and salvage available. The dates, nine-silver stable payment and five-level timing step are [playtest values](../apprenticeship.test.ts). Preserve the existing rules on saves without the apprenticeship record.
 
@@ -309,4 +311,12 @@ Keep the [master and feedback](../station-lesson.ts) beside the stopped result. 
 
 **2026-12-20.** The owner set the Tier I costs at two bars and 40 stamina for daggers and polearms, three and 60 for axes and maces, and four and 80 for swords. The highest part tier changes the metal and adds 10 stamina per tier above I. Keep one charcoal per piece and the original relative effort of the three stages. Charge 40% at the hammer and 30% each at the quench and wheel. This keeps failure and the optional half-price grind pass proportional. Keep saved stages intact.
 
-Read [costs](../smithy.ts) in the journal, the Forge and the reservation checks. Use the same refining quantities and perks in the [book](../recipe-book.ts) and at Refine. A regional billet still represents two bars, leaving a balance on heavier weapons. Keep the first commission and replacement grants sufficient for the designated Tier I piece. Wulfric still sells two bars a day.
+Read [costs](../smithy.ts) in the journal, the Forge and the reservation checks. Use the same refining quantities and perks in the [book](../recipe-book.ts) and at Refine. A regional billet still represents two bars, leaving a balance on heavier weapons. The [supply update](#paid-supplies-and-travel) supersedes the original commission and retry grants. Wulfric still sells two bars a day.
+
+## Paid supplies and travel
+
+**2026-12-20.** The owner wants silver to buy materials and save time. Keep the [forge costs](#forge-costs-and-recipe-book) from `e9b2db1`. Only the teaching ore and wood come with a new career. Preserve existing inventory and silver deposits. End daily salvage, free wood gathering and all commission and retry supplies. Replace the old recovery grant with a deliberate [foraging trip](../supplies.ts) for one dagger’s shortfall. The six-hour duration is a playtest value.
+
+Use the unmodified Tier I sword recipe twice to size weekly Acworth stock. Charge ore, scrap and regional metal against the same local allowance so changing form cannot increase the metal supply. Price two wrought bars at three silver including purchased fuel on either ordinary route. Quote the price at every purchase. Mira reserves the same stock and cash on assignment to prevent double spending. [Simulations](../supplies.test.ts) cover the two swords, day eight, an empty purse and a cancelled pickup.
+
+Charge every [journey](../atlas/map.js) once at arrival, including a skipped animation. Start with three minutes per road mile and one [market basket](../market.ts) per completed visit so buying beyond the allowance takes real game time. Retain the player’s independent travel. The [staff plan](GAME_DESIGN.md#paid-assistants-and-trade-routes) requires a horse for each traveling worker and a wagon above three weapons, with separate queues and transport reservations so hiring several people pays off.

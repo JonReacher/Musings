@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { smith, forge, reload } from './campaign-fixture'
+import { buyMarket } from './market'
 import { buyBillet } from './shift'
 import { bundles } from './billets'
 import { beginWork } from './workpiece'
@@ -16,7 +17,12 @@ for (const [source,price,minutes] of [['acworth',8,45],['wulfhamstead',12,15]] a
   state.shop.stock[4] = 0
   state.shop.shift.goods = [5,7]
   lots(state.shop)[10][0] = 2
-  assert(buyBillet(state,source))
+  if (source==='acworth') assert(buyBillet(state,source))
+  else {
+    assert(!buyBillet(state,source))
+    state.travel = {destinations:['Wulfhamstead']}
+    assert(buyMarket(state,{wulfhamstead:1},420))
+  }
   state = reload(state)
   assert.equal(state.silver,100-price)
   assert.equal(state.shop.shift.minute,420+minutes)

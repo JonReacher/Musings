@@ -17,7 +17,9 @@ import {
 } from './gifts'
 import { calendarMinute, reputation } from './transactions'
 import { types } from './smithy'
-import { visitors } from './shift'
+import { visitors, forecast } from './shift'
+import { marketGoods, marketQuote, buyMarket, type Basket } from './market'
+import { wroughtCost } from './supplies'
 
 const escape = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 const date = (minutes: number) =>
@@ -95,7 +97,8 @@ export function openMap(state, save: () => void, refresh: () => void) {
       const available = stock(state).length
       const knife = daggers(state)[0]
       const lot = lotOffer(state,'nell')!
-      const trade = lot.sold ? 'Charcoal sold out until tomorrow.' :
+      const checkedOut = state.marketVisit === state.travel.destinations.length
+      const trade = lot.sold ? 'Charcoal sold · Return on another day.' :
         'Two charcoal · ' + lot.price + ' silver · ' + state.silver + ' in hand'
       converse({
         speaker: stop.contact, portrait: 'nell', place: stop.name + ' market · ' + stop.kingdom,
@@ -108,6 +111,7 @@ export function openMap(state, save: () => void, refresh: () => void) {
           'Gift by courier · ' + stop.fee + ' silver · ' + stop.minutes / 60 + ' hours',
           reputation(state, stop.id) + ' local standing · ' + available + (available === 1 ? ' piece' : ' pieces') + ' available to send',
           trade,
+          ...(checkedOut ? ['Supplies collected. Make another trip to restock.'] : []),
           state.supplier ? 'Iron merchant · ' + ironMerchant.name + ' in ' + wharf :
             'Buy charcoal on two days to meet my iron merchant · ' + (state.woolfordTrade ? '1/2' : '0/2'),
         ],
@@ -115,6 +119,7 @@ export function openMap(state, save: () => void, refresh: () => void) {
           label:'Buy charcoal · ' + lot.price + ' silver',
           choose:() => leave(buyLot(state,'nell',lot.minute)),
         } : undefined,
+        extra: checkedOut ? undefined : { label:'Buy supplies', choose() { leave(); market(returnTo) } },
         action: 'Gifts & letters', back: 'Back to map',
         confirm() { leave(); showLetters() },
         dismiss: leave,
@@ -133,6 +138,48 @@ export function openMap(state, save: () => void, refresh: () => void) {
     dialog.remove()
     refresh()
     document.getElementById('regionalMap')?.focus({ preventScroll: true })
+  }
+  function market(returnTo: HTMLElement) {
+    const basket: Basket = {}
+    const panel = document.createElement('dialog')
+    panel.className = 'couriers market'
+    panel.setAttribute('aria-label','Wulfhamstead market')
+    panel.innerHTML = `<div class="countyHead"><h2>Wulfhamstead</h2><button data-back>Back to map</button></div>
+      <p>Supplies for River Gate · ${state.silver} silver in hand</p>
+      <p>Two wrought iron cost ${wroughtCost} silver. Refine ore with two charcoal or smelt a worn dagger with one. A billet replaces both bars at the Forge.</p>
+      ${marketGoods.map(g => `<div class="marketRow"><span>${g.display}<br>${g.price} silver</span>
+        <button data-remove="${g.id}" aria-label="Remove ${g.display}">−</button>
+        <b data-count="${g.id}">0</b>
+        <button data-add="${g.id}" aria-label="Add ${g.display}">+</button></div>`).join('')}
+      <p role="status"></p><button data-buy>Buy supplies</button>`
+    const buy = panel.querySelector<HTMLButtonElement>('[data-buy]')!
+    function update() {
+      const quote = marketQuote(state,basket)!
+      panel.querySelector('[role=status]')!.textContent = 'One purchase per visit · ' + forecast(state.shop,quote.minutes)
+      buy.textContent = 'Buy supplies · ' + quote.price + ' silver'
+      buy.disabled = !quote.allowed
+      buy.onclick = () => {
+        if (panel.open && buyMarket(state,basket,quote.minute)) {
+          save()
+          panel.close()
+        }
+      }
+      for (const {id,price} of marketGoods) {
+        const count = basket[id] ?? 0
+        panel.querySelector('[data-count="' + id + '"]')!.textContent = String(count)
+        const add = panel.querySelector<HTMLButtonElement>('[data-add="' + id + '"]')!
+        const remove = panel.querySelector<HTMLButtonElement>('[data-remove="' + id + '"]')!
+        add.disabled = quote.price + price > state.silver
+        remove.disabled = !count
+        add.onclick = () => { basket[id] = count + 1; update(); if (add.disabled) remove.focus() }
+        remove.onclick = () => { basket[id] = count - 1; update(); if (remove.disabled) add.focus() }
+      }
+    }
+    panel.querySelector<HTMLButtonElement>('[data-back]')!.onclick = () => panel.close()
+    panel.onclose = () => { panel.remove(); returnTo.focus({preventScroll:true}) }
+    dialog.append(panel)
+    update()
+    panel.showModal()
   }
   function render(message = '') {
     if (settleGifts(state)) save()

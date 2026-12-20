@@ -15,7 +15,7 @@ export function migrate(s:Shop){
  return s}
 export const perks: [number,string,string][]=[[10,'Charcoal Burner','Extra charcoal each batch'],[25,'Steel Maker','Direct steel recipe with crude iron returned'],[50,'Journeyman','First mace designs available'],[75,'Curious Smith','Double discovery chance'],[100,'Thamaskene','Refine the highest grade'],[125,'Practical Refiner & Smelter','Half stamina for both tasks']]
 export function fresh(){
- return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:120,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,lootDay:0,helper:false,assistant:false,energy:100,helperXP:0,
+ return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:120,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,helper:false,assistant:false,energy:100,helperXP:0,
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh> & {
@@ -23,6 +23,7 @@ export type Shop=ReturnType<typeof fresh> & {
  sets?: WeaponSet[]
  setSerial?: number
  billets?: Record<string, number>
+ market?: import('./supplies').WeeklyStock
  shift?: ReturnType<typeof import('./shift').init>
  held?: import('./workpiece').Workpiece[][]
  forgeOrder?: string | null
@@ -100,11 +101,6 @@ export function forgeCost(type:number,tier:number,useBillet=false){
    mat:tier+3, bars:bars-(useBillet && tier===1 ? barsPerBillet : 0),
    charcoal:1, energy:bars*20+(tier-1)*10,
  }
-}
-export function supplyBlank(s:Shop,type:number){
- const {mat,bars,charcoal}=forgeCost(type,1)
- s.stock[mat]+=bars
- s.stock[1]+=charcoal
 }
 export function design(t:number,p:number[],source?:string){
  const tier=Math.max(...p.map(grade)),d=need(t,tier),[b,g,h,a=1]=p.map(v=>grade(v)+(v>5?.5:0))

@@ -4,7 +4,7 @@ import { acceptCommission, commission, deliver, offers, recordCommissionWork, re
 import { acceptPair } from './set-trade'
 import { reload } from './campaign-fixture'
 import { fresh, level, refine, smelt } from './smithy'
-import { advanceWork, init, rest } from './shift'
+import { advanceWork, init, rest, buySupply } from './shift'
 import { produce, sellGoods } from './toolGoods'
 import { beginWork, resolveStage, timed, lessonTiming } from './workpiece'
 import { hammer, inspect, pattern } from './hammer'
@@ -13,8 +13,13 @@ import { grind, inspectPass } from './grind'
 
 const mark = {m:16,initials:''}
 const plain = [1,1,1,1]
-function start() {
+function start(legacy = false) {
   const s = {...fresh(),apprentice:apprentice()}
+  if (!legacy) {
+    s.stock = [2,0,0,0,0,0,0,0,0]
+    s.items = []
+    s.stamina = 35
+  }
   init(s)
   const state:any = {shop:s,count:0,skill:0,archive:[],silver:0,signature:null,finish:0,royal:false}
   assert.equal(commission(state),undefined)
@@ -72,7 +77,7 @@ function handOver(state,item) {
 // still use the flexible workshop and the same day/skill requirements.
 const opening = start()
 const shop = opening.shop
-shop.stamina = 27
+assert.equal(shop.stamina,27)
 shop.apprentice.training = 'tools'
 assert.equal(toolTask(shop),'2 batches of nails and 4 horseshoes')
 assert(!trainingStep(shop,'rest'))
@@ -113,6 +118,35 @@ assert(daggerWait(shop))
 assert.deepEqual(shop.apprentice.toolDays,[1])
 console.log('Flexible tool order, sale, sleep gates, saved sections and one award per lesson passed')
 
+// Reach the first invitation on lesson stock, paid supplies and actual sales.
+assert.deepEqual(shop.stock,[0,3,1,0,0,0,0,0,0])
+assert(level(shop)>=5)
+opening.signature = mark
+tools(opening,0)
+until(opening,4)
+assert(decline(opening.shop,'shoes'))
+assert(sellGoods(opening,0,3))
+for (let i=0;i<4;i++) assert(buySupply(opening,'ore'))
+tools(opening,0,4)
+assert(!buySupply(opening,'ore'))
+assert(level(opening.shop)>=10)
+until(opening,8)
+for (const id of ['ore','dagger','charcoal','charcoal']) assert(buySupply(opening,id))
+for (const step of [1,2]) {
+  assert(refine(opening.shop,step))
+  advanceWork(opening,30)
+}
+assert(smelt(opening.shop,0))
+advanceWork(opening,45)
+forge(opening,3)
+assert.match(sellStock(opening,0),/renown/)
+until(opening,9)
+forge(opening,3)
+assert.deepEqual(opening.shop.stock,Array(9).fill(0))
+until(opening,12)
+assert.equal(commission(opening).index,0)
+console.log('Lesson supplies, paid ore and scrap reached a public dagger sale on day eight and Osric on day twelve')
+
 const idle = start()
 until(idle,20)
 assert.deepEqual(offers(idle),[])
@@ -129,7 +163,8 @@ assert.deepEqual(offers(idle),[])
 assert.equal(idle.shop.shift.rep,0)
 assert.equal(idle.count,0)
 
-const run = start()
+// The old shop already owns two relics and extra ore and wood.
+const run = start(true)
 assert(refine(run.shop,0))
 assert(smelt(run.shop,0))
 assert(smelt(run.shop,0))
@@ -161,7 +196,7 @@ assert.deepEqual(skilled.shop.apprentice.asides,['even'])
 assert.equal(skilled.shop.apprentice.sword.day,4)
 skilled.shop.apprentice.asides.shift()
 until(skilled,5)
-skilled.shop.stock[2]+=2 // Daily salvage for another sword.
+assert(buySupply(skilled,'ore') && buySupply(skilled,'ore'))
 for (const i of [0,1,2,1,2]) assert(refine(skilled.shop,i))
 until(skilled,24)
 assert.deepEqual(offers(skilled),[])
@@ -188,9 +223,9 @@ for (const attempt of [1,2]) {
   strike(lost,id)
   finish(lost,id,true)
   Object.assign(lost,reload(lost))
-  assert.equal(lost.shop.apprentice.replacement,1)
-  assert.equal(lost.shop.stock[4],metal[4]-(attempt-1)*2)
-  assert.equal(lost.shop.stock[1],metal[1]-(attempt-1))
+  assert(!lost.shop.apprentice.replacement)
+  assert.equal(lost.shop.stock[4],metal[4]-attempt*2)
+  assert.equal(lost.shop.stock[1],metal[1]-attempt)
   assert(!lost.shop.apprentice.first)
 }
 assert(!lost.shop.apprentice.sale)
@@ -232,7 +267,7 @@ assert(lift(before).reasons.includes('base-late'))
 assert(!lift(after).reasons.includes('base-late'))
 assert.equal(lessonTiming(3,50,true).fraction,1)
 assert(lessonTiming(0,0,true).fraction<lessonTiming(3,0,false).fraction)
-console.log('One dagger retry, no renown for rough stock, one step per lesson and frozen reservations passed')
+console.log('Two paid dagger attempts, no renown for rough stock, one step per lesson and frozen reservations passed')
 
 const first = forge(run,3)
 assert.match(sellStock(run,0),/renown/)
@@ -292,6 +327,7 @@ until(late,21)
 assert.equal(commission(late).index,0)
 assert(acceptCommission(late))
 assert.deepEqual(late.shop.apprentice.asides,[])
+assert(buySupply(late,'dagger') && smelt(late.shop,0))
 handOver(late,forge(late,3))
 until(late,24)
 assert.equal(commission(late).index,1)
@@ -301,13 +337,25 @@ assert(!commission(run))
 until(run,17)
 assert.equal(commission(run).title,'Last Crossing')
 assert.match(commission(run).brief,/Osric sent me/)
+const beforeMara = [...run.shop.stock]
 assert(acceptCommission(run))
+assert.deepEqual(run.shop.stock,beforeMara)
+function supplySword(state) {
+  for (let i=0;i<2;i++) {
+    assert(buySupply(state,'dagger') && buySupply(state,'charcoal'))
+    assert(smelt(state.shop,0))
+  }
+  assert(buySupply(state,'charcoal'))
+}
+supplySword(run)
 const failure = reload(run)
 const id = reserve(failure,0)
 strike(failure,id)
 finish(failure,id,true)
 assert.deepEqual(failure.shop.apprentice.asides,['shutter'])
-assert(failure.active.replacement)
+assert(!failure.active.replacement)
+assert.equal(failure.shop.stock[4],run.shop.stock[4]-4)
+supplySword(failure)
 failure.shop.apprentice.asides.shift()
 until(failure,18)
 forge(failure,0)
