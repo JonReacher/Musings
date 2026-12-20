@@ -222,3 +222,7 @@ Use the player’s two [forge recordings](../audio/README.md#hammer-and-footstep
 Use [Q1](../audio/quench-knife.wav) for daggers and spearheads. Both current polearm styles, leaf and winged, are spears. All other weapons use [Q4](../audio/quench-metal.wav). Keep the failure cue if the smith runs out of time without quenching.
 
 Start [G2](../audio/grindstone.wav) when the steel touches the wheel. Repeat the steady part of the recording so a long hold sounds like one pass. Lift, interruption or setting the piece aside ends contact immediately, even if the recording is still loading. Only an actual new contact should play the opening scrape again.
+
+## 2026-12-20 · Provenance
+
+Freeze the occasion on acceptance. Use the signed item as the versioned design and record its original commission separately from the releasable reservation. This keeps an old letter or a resale from rewriting the maker’s history. Retain the title for referrals. Use each rank once, within its group, leaving Excalibur unused.

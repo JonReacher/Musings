@@ -389,3 +389,11 @@ The development build, twelve simulation suites, asset checks and gamepad unit t
 The build, all twelve simulations, asset checks and gamepad unit tests passed. The [forge audio test](../forge-audio.browser.test.cjs) checked all five families, muted play, delayed loading, a hold beyond the end of the recording, keyboard and pointer lifts and Xbox disconnect. A separate Chromium check measured output after the loop wrapped, silence after blur, visibility change and setting the piece aside, and recovery from a failed request. The heat, grind, hammer, audio, simulated Xbox and walking suites passed. The walking check recorded 16 steps and completed both deliveries.
 
 **Verified through 08. Stay on Session 10.** Compare Iven’s invitations on `/recommended.html` and `/first-light.html`. The laptop and physical Xbox checks remain open. Compare a dagger and sword in the trough, then hold RT past four seconds and listen as the blade lifts.
+
+## 2026-12-20 · Session 11 · Provenance · c12fcf7
+
+[Provenance](../provenance.ts), workpiece, career and Collection retain the signed design, original order and dated handover. Eligible swords earn a [ranked name](../sword-names.ts).
+
+Build, 13 simulation suites and [fixed-size Chromium comparison](../collection.browser.test.cjs) passed. Enid paid for both blades. Only the 90/90/90 sword earned Blue Heron. Stock, routine work and daggers stayed unnamed.
+
+Next · Compare two regional sources on one design without changing the original stock indices. Physical checks for 09–10 remain open.

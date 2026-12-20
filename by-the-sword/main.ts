@@ -3,7 +3,7 @@ import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
 import {effectContext, stopForgeSound} from './forge-audio'
 import {comparison} from './specs-ui'
-import {hasMeasurements} from './forge-specs'
+import {appearance,evidence,naming,restoreSerials} from './provenance'
 import {offerReplay} from './commission-fights'
 import {controller, type PadView} from './controller'
 import {edgeReply} from './grind-ui'
@@ -127,7 +127,7 @@ $('sound').innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" stroke="cu
 volume();$('sound').onclick=()=>{toggleSound();if(!enabled)stopForgeSound();volume();tone()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopForgeSound()})
 let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
-function icon(i){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
+function icon(i=16){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
 import {settleGifts} from './gifts'
 import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 function newCareer():Career {
@@ -168,8 +168,12 @@ function persistCareer(){
 }
 const rank=()=>rankAt(state.skill)
 const job=()=>commission(state)
-const label=(d:Signature)=>names[d.m]+(d.initials?' · '+d.initials:'')
-function show(d){style(d.f,d.m,d.initials,d.wear??(current?.wear||0),d.parts||current?.parts,d.type??current?.type??0,hasMeasurements(d)?d.finished.values:undefined);paint()}
+const label=(d:Signature)=>(names[d.m]??'Unrecorded mark')+(d.initials?' · '+d.initials:'')
+function dress(item){
+ const d=appearance(item)
+ style(d.f,d.m,d.initials,d.wear,d.parts,d.type,d.values)
+}
+function show(d){dress(d);paint()}
 function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
@@ -208,6 +212,7 @@ function work(){
  panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
  <p>“${j.brief}”</p><div class="by">— ${j.client}</div>
  ${comparison(current)}
+ ${current.type===0?'<div class="by">'+(naming(state,j,current).reason||'Eligible for a sword name on delivery.')+'</div>':''}
  ${result.mismatch?'<div class="by">'+result.mismatch+' No referral.</div>':''}
  <div class="label">Finish<span>${finishes[state.finish]}</span></div><div class="row">${gradients.map((g,i)=>`<button title="${finishes[i]}" aria-pressed="${i===state.finish}" class="metal choice ${i===state.finish?'selected':''}" style="background:linear-gradient(130deg,${g})"></button>`).join('')}</div>
  <div class="by">${result.checks.map(c=>c.key+' '+c.score).join(' · ')} · ${result.late?'Late · no premium':'+5 silver for '+finishes[j.finish]}</div>
@@ -247,12 +252,12 @@ function edit(){
 }
 $('library').onclick=()=>{
  const items=state.archive
- modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.title||'Prototype'} · #${items.length-i}<div class="by">${finishes[d.f]} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
+ modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.honor?d.honor.name+' · ':''}${d.title||'Prototype'} · #${d.id??items.length-i}<div class="by">${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
- panel.innerHTML=`<small>COLLECTION · #${items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${comparison(d)}
- <div class="divider"></div><p>${finishes[d.f]} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
+ panel.innerHTML=`<small>COLLECTION · #${d.id??items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
+ <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
  offerReplay(panel, d, D, article, ()=>enabled)
  $('back').onclick=$('bench').onclick})
@@ -266,6 +271,7 @@ function complete(trial:boolean){
  reset();show(d)
  const edge=j.index===2?'':edgeReply(d.results?.grind)
  panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${d.verdict}${edge}”</p><div class="by">— ${j.client}</div>
+ ${evidence(d)}${d.unnamed?'<div class="by">Unnamed · '+d.unnamed+'</div>':''}
  <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
@@ -330,6 +336,7 @@ shopState=state.shop??=fresh()
 renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 migrate(shopState)
+restoreSerials(state)
 // Correct the old title on saved letters and receipts without recreating their terms or promises.
 for(const record of [state.active,...(state.otherBriefs??[]),...state.archive]){
  if(record?.patronId==='mara'&&record.client==='Captain Mara')record.client='Lady Mara'
@@ -341,7 +348,7 @@ if((state.version??0)<14){
 }
 studio=atelier(state,save,d=>{
  previewFamily=d.type
- style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type,hasMeasurements(d)?d.finished.values:d.drawn)
+ dress(d)
  if($('heat')){
    // Slot zero is the bare blade or forged head. The next style() rebuilds
    // the assembled model for Stock. Rotate and zoom about the steel itself.

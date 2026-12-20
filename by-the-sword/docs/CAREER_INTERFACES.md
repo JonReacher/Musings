@@ -111,3 +111,7 @@ When adding room entry, dispose the departing workshop and reuse the object view
 ## Regression checks
 
 Run `npm run test:sim`. With the local server on port 3000, run `node test.cjs` and the focused browser suites including `node regional-map.browser.test.cjs`. Browser fixtures remain outside the game bundle.
+
+## Session 11 · Provenance
+
+`appearanceVersion: 1` identifies the signed item’s render fields. `appearance` reads the same fields on legacy records. `origin` retains the original forge day and commissioning IDs. `naming` checks the saved occasion, grade, individual scores and previous use. Only an accepted handover writes `honor` or `unnamed`, `firstOwner`, `dealId` and a dated `history` entry. `restoreSerials` protects old IDs across stock, queues, gifts and archives.

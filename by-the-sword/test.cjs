@@ -5,6 +5,7 @@ for (const script of [
   'career.test.cjs',
   'atelier.test.cjs',
   'weapon-portraits.browser.test.cjs',
+  'collection.browser.test.cjs',
   'workshop.browser.test.cjs',
   'input.browser.test.cjs',
   'gamepad.test.cjs',

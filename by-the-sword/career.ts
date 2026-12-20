@@ -1,3 +1,4 @@
+import { naming, occasions, transferRecord } from './provenance'
 import { groups, setBench, unlink } from './commission-work'
 export const saveVersion = 14
 import {
@@ -18,6 +19,7 @@ export const rankAt = (skill: number) => ranks.filter((r) => skill >= r.skill).l
 export type Signature = { m: number; initials: string }
 export type Piece = Signature &
   Partial<OrderRef> & {
+    id?: number; honor?: { name: string; rank: number }; unnamed?: string; dealId?: string
     f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string
     trustGain?: number; standing?: number; referral?: boolean; verdict?: string; promise?: string
     request?: Request; plan?: Plan; finished?: Finished
@@ -28,6 +30,7 @@ export type Career = {
   firstSwordDeliveryMs?:number
   active?: Brief
   otherBriefs?: Brief[]
+  dealSerial?: number
   letterSerial?: number
   trust?: Record<string, number>
   legacyCourt?: boolean
@@ -164,6 +167,7 @@ function offer(state, index: number) {
     brief = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. ' + brief
   return {
     ...base,
+    ...(occasions[base.patronId] && { occasion: { ...occasions[base.patronId] } }),
     request: requestFor(index),
     brief,
     index,
@@ -378,8 +382,13 @@ export function deliver(state: Career, trial: boolean, item: any) {
   changeReputation(state, regionId, standing)
   const repeated = state.archive.filter((p) => p.title === title).length
   const gain = repeated >= 2 && !excellent ? 0 : trial ? 2 : 1
+  const dealSerial = (state.dealSerial ?? 0) + 1
+  const { honor, reason } = naming(state, job, item)
   const piece = {
-    ...structuredClone(item),
+    ...transferRecord(item, 'deal-' + dealSerial, state.shop.day, job.occasion?.owner ?? client),
+    ...(job.occasion && { occasion: { ...job.occasion } }),
+    ...(honor && { honor }),
+    ...(reason && { unnamed: reason }),
     orderId,
     patronId,
     regionId,
@@ -401,6 +410,7 @@ export function deliver(state: Career, trial: boolean, item: any) {
   const [active, ...otherBriefs] = state.otherBriefs ?? []
   return {
     ...state,
+    dealSerial,
     active,
     otherBriefs,
     trust,

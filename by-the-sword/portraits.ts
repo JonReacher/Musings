@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { hasMeasurements } from './forge-specs'
+import { appearance } from './provenance'
 import { sword, style } from './sword'
 
 // Submit each view while the shared model still has this item's parts. Only
@@ -86,7 +86,7 @@ export function portraits(renderer: T.WebGLRenderer, scene: T.Scene) {
     if (scheduled) requestAnimationFrame(next)
   }
   return (item, slot = -1, journal = false) => {
-    const values = slot === -2 ? item.plan?.values : hasMeasurements(item) ? item.finished.values : undefined
+    const values = slot === -2 ? item.plan?.values : appearance(item).values
     const key = JSON.stringify([item.type, item.parts, item.wear, item.m, item.initials, item.f, slot, values])
     const cached = cache.get(key)
     if (cached) {

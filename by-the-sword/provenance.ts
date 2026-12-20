@@ -1,0 +1,84 @@
+import { hasMeasurements } from './forge-specs'
+import { swordNames } from './sword-names'
+import { materials } from './smithy'
+import type { OrderRef } from './transactions'
+
+type Occasion = { purpose: string; firstRank: number; owner?: string }
+export const occasions: Record<string, Occasion> = {
+  mara: { purpose: 'Retirement of the river captain', firstRank: 51, owner: 'Mara’s brother' },
+  roan: { purpose: 'Guild exhibition', firstRank: 41 },
+  enid: { purpose: 'Presentation at court', firstRank: 35 },
+  steward: { purpose: 'Hall ceremony', firstRank: 31 },
+  edric: { purpose: 'Oath hall', firstRank: 11 },
+}
+
+// In v1 the signed, measured item itself is the design record. Older items
+// have the same optional render fields but no evidence of their origin.
+export function appearance(item) {
+  return {
+    type: item.type ?? 0, parts: item.parts, f: item.f ?? 0, m: item.m ?? 16,
+    initials: item.initials ?? '', wear: item.wear ?? 0,
+    values: hasMeasurements(item) ? item.finished.values : item.drawn,
+  }
+}
+
+export function origin(day: number, commission?: OrderRef) {
+  return { forge: 'River Gate', day, commission: commission && { ...commission } }
+}
+
+export function naming(state, job, item) {
+  if (item.type !== 0) return { reason: '' }
+  if (item.history?.some(event => event.dealId) || item.honor)
+    return { reason: 'Already handed over.' }
+  const original = item.origin?.commission
+  if (!original || original.orderId !== job.orderId || original.patronId !== job.patronId)
+    return { reason: 'No record of forging this sword for this patron’s order.' }
+  if (!job.occasion) return { reason: 'No special occasion recorded for this order.' }
+  for (const stage of ['hammer', 'quench', 'grind']) {
+    const score = item.results?.[stage]?.score
+    if (!Number.isFinite(score) || score < 90)
+      return { reason: 'Needs 90 in every stage · ' + stage + ' ' + (score ?? 'unknown') + '.' }
+  }
+  if (item.quality !== 'Masterwork') return { reason: 'Needs Masterwork after skill and stage limits.' }
+  const used = new Set(state.archive.map(p => p.honor?.rank))
+  const start = job.occasion.firstRank - 1
+  const group = Math.floor(start / 10) * 10
+  for (let i = 0; i < 10; i++) {
+    const rank = group + (start + i) % 10 + 1
+    // No current patron is a High King.
+    if (rank !== 1 && swordNames[rank - 1] && !used.has(rank))
+      return { reason: '', honor: { rank, name: swordNames[rank - 1] } }
+  }
+  return { reason: 'Every available name of this rank has been given.' }
+}
+
+export function transferRecord(item, dealId: string, day: number, owner: string) {
+  return {
+    ...structuredClone(item),
+    dealId,
+    firstOwner: item.firstOwner ?? owner,
+    history: [...(item.history ?? []), { day, owner, dealId }],
+  }
+}
+
+export function restoreSerials(state) {
+  const s = state.shop
+  const records = [...s.items, ...s.pending, ...(s.held ?? []).flat(), ...state.archive,
+    ...(state.shipments ?? []).map(g => g.item), ...(s.shift?.deliveries ?? []).flatMap(d => d.items ?? [])]
+  for (const record of records) {
+    if (Number.isSafeInteger(record?.id)) s.serial = Math.max(s.serial, record.id)
+  }
+}
+
+export function evidence(item) {
+  const lines = []
+  if (item.honor) lines.push(item.honor.name + ' · Rank ' + item.honor.rank)
+  if (item.id) lines.push('#' + item.id + (materials[item.material] ? ' · ' + materials[item.material] : ''))
+  if (item.origin) lines.push(item.origin.forge + ' · Forged day ' + item.origin.day)
+  if (item.results) lines.push(['hammer','quench','grind'].map(stage =>
+    stage + ' ' + (item.results[stage]?.score ?? '—')).join(' · '))
+  if (item.occasion) lines.push(item.occasion.purpose)
+  for (const event of item.history ?? [])
+    lines.push('Day ' + event.day + ' · ' + event.owner + ' · ' + event.dealId)
+  return lines.length ? '<div class="by">' + lines.join('<br>') + '</div>' : ''
+}
