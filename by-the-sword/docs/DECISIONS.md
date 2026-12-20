@@ -204,3 +204,7 @@ Give Lady Mara the same chance to speak as Iven. The invitation can name a buyer
 ## 2026-12-20 · Earn the right to negotiate
 
 Use standing with the buyer’s group to unlock [price negotiation](GAME_DESIGN.md#negotiating-a-sale). Raising the price raises the minimum acceptable quality. Keep the original offer available until agreement so the player can weigh a certain sale against the time and cost of better work.
+
+## 2026-12-20 · Name special swords at the forge
+
+Rank the [60 names](SPECIAL_SWORDS.md) by preciousness and reserve Excalibur for a High King. Give the name to the individual blade when it is made. This lets a player recognize their work after a change of owner while leaving its reputation to events in that career.
