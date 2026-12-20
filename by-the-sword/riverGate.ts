@@ -1,6 +1,11 @@
 import type { WorkshopDefinition } from './room'
 import { mountRiverGate } from './interior'
 
+// Just inside the shed, facing the Forge but outside interaction range.
+export const apprenticeSpawn: WorkshopDefinition['spawn'] = {
+  position: [0, 1.59, 3.35], yaw: .35, pitch: -.13,
+}
+
 export const riverGate: WorkshopDefinition = {
   id: 'river-gate',
   spawn: { position: [-1.48, 1.59, 10.43], yaw: -.202, pitch: -.058 },

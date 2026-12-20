@@ -532,3 +532,19 @@ No public release. Resume [20 · Incident](CAMPAIGN_ROADMAP.md) with a build and
 ## 2026-12-20 · Session 19 release
 
 The owner requested publication of the apprenticeship through `7a20bb9` on `by-the-sword/session-19-apprentice`. The fetched `main` at `eaa2545` was the direct base. Only game files changed. Rechecked the build, all 20 simulations, assets and gamepad tests. The [release workflow](../README.md#publishing) builds and publishes the versioned bundles from the merge on `main`. Verify the public game on a fresh profile. Existing careers retain their opening state. Physical Xbox, laptop and speaker playtesting remain open. The next task is still Session 20, tracing a paid Osric knife through Collection.
+
+## 2026-12-20 · Apprentice playtest follow-up · First shifts and required lessons
+
+Started on `work` at `eaa2545`, then fast-forwarded to the published Session 19 checkout `017c4c9` before editing. This is a follow-up to the opening playtest. Session 20 remains next.
+
+[First Morning](../apprentice-ui.ts) introduces Osric as the miller. [New careers](../main.ts) start just inside [River Gate](../riverGate.ts) with enough stamina for three nail batches and four horseshoes. The [workshop](../workshop.ts) and [Tools](../toolGoods.ts) track what remains after the first sale. The [Forge](../atelier.ts) returns to the room for the first sleep. [Training](../apprenticeship.ts) resumes at charcoal, the forging invitation, the anvil, another sleep, heat treatment and grinding. Saves already past the first sale keep their progress.
+
+The [master’s panel](../station-lesson.ts) keeps feedback beside the stopped result. The [anvil](../hammer-ui.ts) waits for a Great blow at the base, middle and tip, with the grip advice after the first swing. [Heat treatment](../heat.ts) requires gold. The [wheel](../grind-ui.ts) checks drift and lift on all three passes. The player retries just the missed section. Successful sections and one-time timing improvements survive reload. Updated [layout](../apprentice.css), [in-game guide](../start-menu.ts), [first shift guide](../README.md#first-shift), design, interfaces, controls, decisions and handoff.
+
+The build, 20 simulation suites including [opening transitions](../apprenticeship.test.ts) and [station routes](../yard.test.ts), assets and gamepad unit checks passed. In Chromium a fresh [apprentice](../apprenticeship.browser.test.cjs) completed the guided shifts without editing the save. Simulated Xbox tested mandatory retries, missed and successful sections and both sleep gates. Later fixtures covered Edwin, Osric, the first sword and the failed quench recovery. [Station comparisons](../portraits.browser.test.cjs) passed at 1280 × 720 and 800 × 520, including missing artwork and restoring a design. The title and paid hammer, heat and wheel tests also passed. Checked the visible Forge, turning, walking via the journal, shoes before nails and the remaining task after leaving Tools.
+
+No deployment. Check the strict quench window and bevel instructions with a player on a physical controller. The full unrelated browser suite was not repeated. Resume [20 · Incident](SESSION_HANDOFF.md) by running the build and simulations, then trace a paid Osric knife’s item and deal IDs in Collection. Keep departure in a fixture.
+
+## 2026-12-20 · Guided opening release
+
+The owner requested publication of `7c57f44`, based on `main` at `017c4c9`. Rechecked the build, all 20 simulations, assets and gamepad tests. Only By The Sword changed. Updated the [handoff](SESSION_HANDOFF.md) with the release source. After the [release workflow](../README.md#publishing) finishes, start a fresh game on the public site and check the workshop cue after the nail sale. Physical controller testing remains open. Session 20 still begins by tracing a paid Osric knife through Collection.

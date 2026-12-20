@@ -1,12 +1,12 @@
-import { daggerWait, decline, earliestVisit, nextLesson, stableWork } from './apprenticeship'
+import { daggerWait, decline, earliestVisit, nextLesson, nextTool, passSection, stableWork, toolTask } from './apprenticeship'
 import { converse } from './conversation'
 import { need, nominal } from './craft'
 import { quenchWindow } from './heat'
-import type { QuenchPractice } from './station-lesson'
+import type { Practice } from './station-lesson'
 import { practiseHammer } from './hammer-ui'
 import { practiseWheel } from './grind-ui'
 import { forgeEnergy, level, type Shop } from './smithy'
-import { advanceWork, work } from './shift'
+import { advanceWork, jobs, work } from './shift'
 import { produce, sellGoods, toolQuote } from './toolGoods'
 import { lessonTiming, stages } from './workpiece'
 import { pattern } from './hammer'
@@ -17,10 +17,40 @@ const master = {speaker:'Master Blacksmith', portrait:'master' as const, place:'
 const journal = () => document.getElementById('log')!
 export const lessonName = {hammer:'The return stroke', quench:'The quench', grind:'Lifting clear'}
 const daggerDifficulty = need(3,1)
-const tip = {
-  hammer:'Loosen those last two fingers. Feel it come back up? I’ve had that anvil doing half my work for forty years.',
-  quench:'I’ve a bucket full of blades I left in the fire too long. Take one. You can hardly make it worse.',
-  grind:'See the light along this edge? Set the angle first. Then I’ll show you when to lift.',
+const instruction = {
+  hammer:{
+    name:'Forging · The return stroke',
+    message:'First, I’ll teach you to let the hammer bounce back off the anvil. Catch it on the rise and you’ll have half the strength of your next blow for free.',
+    goal:'Land a Great strike on the base, middle and tip, in that order. Strike as the white line crosses the gold bracket.',
+    action:'Take up the hammer',
+  },
+  quench:{
+    name:'Heat treatment · The quench',
+    message:'The blade has its shape. Now we’ll harden the edge. Plunge it too soon and it stays soft. Wait too long and you’ll spoil it.',
+    goal:'Choose Heat Treat to start heating the steel. Quench when the arrow reaches the gold band to earn Excellent.',
+    action:'Begin heat treatment',
+  },
+  grind:{
+    name:'Grinding · Lifting clear',
+    message:'Now for the edge. Hold the blade steady against the stone. Lift it clear at the right moment or you’ll grind away the work you’ve just done.',
+    goal:'Grind the base, center and tip. Keep the bevel in gold at 18–22° throughout each pass. Release in the gold band at 50.',
+    action:'Begin grinding',
+  },
+}
+
+export function workshopTask(s: Shop): [number,string] | undefined {
+  const phase = s.apprentice?.training
+  if (phase === 'sleepFuel' || phase === 'sleepHeat')
+    return [4,'Walk to the bed (Rest) and sleep until morning.']
+  if (phase !== 'tools' && phase !== 'charcoal') return
+  const fuel = phase === 'charcoal'
+  const {energy,ore} = jobs[fuel ? 2 : nextTool(s)]
+  const missing = s.stock[fuel ? 0 : 2] < ore
+  if (s.stamina < energy || (missing && s.lootDay === s.day))
+    return [4,'Sleep at the bed (Rest) to recover stamina and refresh salvage.']
+  if (missing) return [2,'Collect free salvage at Trade for more ' + (fuel ? 'hardwood.' : 'iron ore.')]
+  return fuel ? [0,'Walk to Refine. Turn 2 hardwood into charcoal.'] :
+    [3,'Walk to the Forge. Open Tools and make ' + toolTask(s) + '.']
 }
 
 // A player can ask about the whole job even when the next task is a single station.
@@ -60,7 +90,7 @@ export function benchGuide(state, opener: HTMLElement) {
       terms:[
         'Strike each zone twice on a plain dagger. Start Heat Treat, then Quench in gold. Outside bronze you lose the blade.',
         'Grind all three sections. Steer against the drift to hold 18–22° and lift at 50. Finish & stock puts the dagger on your rack.',
-        'Lessons tried · '+stages.filter(key=>a[key]).length+' of 3',
+        'Lessons passed · '+stages.filter(key=>a[key]).length+' of 3',
       ],
     },
     {
@@ -84,13 +114,13 @@ export function benchGuide(state, opener: HTMLElement) {
 }
 
 // Each step owns its transaction. Reload resumes at the first uncommitted step.
-export function firstMorning(state, save, refresh, tone, study: (stage: Lesson) => void) {
+export function firstMorning(state, save, refresh, tone, arrive: () => void) {
   const s: Shop = state.shop, a = s.apprentice!
   const opening = {...master, place:'River Gate · First Morning', required:true}
   function next() {
     save()
     refresh()
-    firstMorning(state,save,refresh,tone,study)
+    arrive()
   }
   if (a.morning === 'welcome') {
     converse({...opening, heading:'Your first day',
@@ -106,8 +136,8 @@ export function firstMorning(state, save, refresh, tone, study: (stage: Lesson) 
   } else if (a.morning === 'nails') {
     const q = toolQuote(s,0,1)
     converse({...opening, heading:'Ten nails for the mill',
-      message:'The mill door’s hanging by one hinge. Give me ten broad heads. Osric’s thumb’s only just come right.',
-      terms:['The master sets aside six iron ore for you.',
+      message:'Our first customer is Osric the miller. His door’s hanging by one hinge. He’ll need ten nails with broad heads to set it right.',
+      terms:['You’ve spent the morning hauling ore. The master sets aside six pieces for you.',
         'One batch at the anvil · 1 ore · 8 stamina · 45 minutes'],
       action:'Make ten nails',
       confirm:() => work(s,'Ten nails',q.seconds,tone,()=>{
@@ -120,16 +150,35 @@ export function firstMorning(state, save, refresh, tone, study: (stage: Lesson) 
   } else if (a.morning === 'pay') {
     const {sale} = toolQuote(s,0,1)
     converse({...opening, heading:'Your first pay',
-      message:'That’s the first time I’ve seen him try a nail without shutting his eyes.',
+      message:'See how the head sits flat against the hinge? That’s what Osric came for. Go on, take your pay.',
       terms:['Osric drives one into a board. “That held. Leave the rest by the door.”',
         'Stock · 10 nails · '+sale+' silver for the batch'],
       action:'Sell the ten nails',
       confirm() {
         if (!sellGoods(state,0,1)) return
         delete a.morning
-        save()
-        refresh()
-        study('hammer')
+        a.training = 'tools'
+        next()
+      },
+    },journal())
+  } else if (a.training === 'fuel') {
+    converse({...master, required:true, heading:'Refining · Making charcoal',
+      message:'Can’t forge a blade without fuel. Learn to burn your own charcoal and you’ll never be at a merchant’s mercy, paying good silver to keep your fire alight.',
+      terms:['At Refine, turn two pieces of hardwood into one batch of charcoal. Keep it for the forge.'],
+      action:'Back to the workshop',
+      confirm() {
+        a.training = 'charcoal'
+        next()
+      },
+    },journal())
+  } else if (a.training === 'begin') {
+    converse({...master, portrait:'master-teaching', required:true, heading:'Your first blade',
+      message:'So, you still mean to be a bladesmith? Now I’ll teach you how to forge. Learn your trade at my anvil and you’ll be one of the best.',
+      terms:['Today we’ll shape a blade with the hammer. After a night’s rest, we’ll harden it in the quench and grind the edge.','We’ll practise on scrap. Your iron and charcoal are safe.'],
+      action:'Begin Forging Lessons',
+      confirm() {
+        a.training = 'hammer'
+        next()
       },
     },journal())
   }
@@ -140,14 +189,14 @@ export function bladeLessonsReady(s: Shop) {
 }
 
 // Challenge settings match the next plain dagger. Rehearsals never grant a second step.
-export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: QuenchPractice)=>void, atForge: boolean) {
+export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Practice)=>void, atForge: boolean) {
   const a = s.apprentice!
-  if (!a || a.morning || s.pending.length || (stage !== 'hammer' && !bladeLessonsReady(s))) return
+  if (!a || a.morning || s.pending.length) return
+  if (a.training ? a.training !== stage : !a[stage] && stage !== 'hammer' && !bladeLessonsReady(s)) return
   const hammer = stage === 'hammer'
-  const portraits = hammer ?
-    {show:'master-teaching',hit:'master-proud',miss:'master-wry'} as const :
-    {show:'master-edge',hit:'master-edge-proud',miss:'master-edge-wry'} as const
-  const teacher = {...master, portrait:portraits.show, place:'River Gate · Practice on scrap'}
+  const portrait = hammer ? 'master-teaching' as const : 'master-edge' as const
+  const number = stages.indexOf(stage) + 1
+  const teacher = {...master, portrait, place:'Forging lesson ' + number + ' of 3 · Practice on scrap'}
   const target = () => document.getElementById(atForge?'makeA':'lesson-'+stage) ?? journal()
   const settings = (learned:boolean) => ({
     difficulty:daggerDifficulty, ceiling:Math.max(1,nominal(level(s),daggerDifficulty)), minutes:0, stamina:0,
@@ -161,44 +210,29 @@ export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Quen
     return Math.round(2 * plan.tolerance * plan.sweep)
   }
   const before = band(false), after = band(true)
-  const change = 'Plain dagger · '+before+' → '+after+' ms for full credit'
-  const heading = lessonName[stage]
-  converse({...teacher,heading,message:tip[stage],
-    terms:a[stage]?['Learned · '+change, 'Practise on scrap as often as you like.'] :
-      [change, 'Try it on scrap. Even a miss teaches the technique. You can come back from the journal.'],
-    action:a[stage]?'Practise again':hammer?'Try a swing':stage==='quench'?'Try the quench':'Try the wheel',
-    back:a[stage]?'Back to work':'Later',confirm:practice,
+  const page = instruction[stage]
+  const replay = !!a[stage]
+  converse({...teacher,heading:page.name,message:page.message,
+    terms:[page.goal, ...(replay ? ['Learned · Practise on scrap as often as you like.'] : [])],
+    action:replay?'Practise again':page.action,
+    required:!!a.training, back:a.training ? undefined : 'Back to work',
+    confirm() {
+      const demo: Practice = {
+        title:lessonName[stage], portrait, settings:settings(true), before, after,
+        replay, guided:!!a.training, start:a.sectionsDone?.[stage] ?? 0,
+        pass(index) {
+          if (passSection(a,stage,index)) save()
+        },
+        leave() {
+          refresh()
+          if (!document.querySelector('dialog[open]')) target().focus({preventScroll:true})
+        },
+      }
+      if (stage === 'quench') heat(demo)
+      else if (hammer) practiseHammer(demo)
+      else practiseWheel(demo)
+    },
   },target())
-
-  function learn() {
-    if (a[stage]) return false
-    a[stage] = true
-    save()
-    return true
-  }
-  function practice() {
-    const demo = {
-      title:heading, portrait:portraits.show, settings:settings(true), before, after,
-      leave() {
-        // The heat result stays on screen with the borrowed 3D blade until dismissed.
-        if (stage === 'quench') refresh()
-        target().focus({preventScroll:true})
-      },
-    }
-    if (stage === 'quench') return heat({...demo,learn,retry:practice})
-    const play = hammer ? practiseHammer : practiseWheel
-    play({
-      ...demo,
-      finish(success,message) {
-        const learned = learn()
-        if (learned) refresh()
-        converse({...teacher,portrait:success?portraits.hit:portraits.miss,
-          heading:heading+(learned?' · Learned':' · Practice'),message,
-          terms:[change, 'Applies to new work. Anything already on the bench keeps its timing.'],
-          action:'Back to work',confirm(){},option:{label:'Try again',choose:practice}},target())
-      },
-    })
-  }
 }
 
 const remarks:Record<Aside,string> = {
@@ -235,7 +269,7 @@ export function aside(s:Shop,save) {
 
 export function apprenticePage(state, action, commit, study: (stage: Lesson) => void) {
   const s: Shop = state.shop, a = s.apprentice
-  if (!a) return ''
+  if (!a || a.training) return ''
   const stable = a.invitation === 'shoes' || a.edwin === 'accepted'
   const deliver = a.edwin === 'accepted'
   let text = ''
@@ -261,7 +295,7 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
         ' / 3 workdays'+(a.shoes?' · Horseshoes made':' · Include four horseshoes')+'</p>'+
         '<div class="by">Dagger practice from day 8 · Smithing 10</div>'
     } else if (!a.first && nextLesson(s)) {
-      text += '<small>Before your first dagger</small><p>Try each station once on scrap. A miss counts.</p>'
+      text += '<small>Before your first dagger</small><p>Pass the three lessons on scrap. Retry any missed section for free.</p>'
     } else if (!a.first) {
       text += '<small>Your first blades</small><p>Finish two practice daggers. Sell one of Common quality or better from Stock.</p>'
     } else if (a.first && !a.swordDelivery) {
@@ -283,7 +317,7 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
   }
   if (!s.pending.length && !a.morning) {
     for (const stage of stages) {
-      if (stage !== 'hammer' && !bladeLessonsReady(s)) continue
+      if (!a[stage] && stage !== 'hammer' && !bladeLessonsReady(s)) continue
       if (!a[stage] && !nextLesson(s) && (state.active || a.invitation != null)) continue
       text += action((a[stage]?'Practise · ':'Lesson · ')+lessonName[stage],()=>study(stage),
         true,'lesson-'+stage,'link')

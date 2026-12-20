@@ -1,4 +1,4 @@
-import { toolDay } from './apprenticeship'
+import { toolDay, toolTask } from './apprenticeship'
 import { level, spend } from './smithy'
 import { jobs, init, duration, visitors, forecast } from './shift'
 import { lots, quoteLot, record, roll, tally } from './craft'
@@ -52,8 +52,8 @@ export function produce(s, i, n) {
     s.shift.goods[i] += j.count
     record(s, i + 9, j.count, q)
   }
-  toolDay(s,i)
   if (!i) s.practice += n
+  toolDay(s,i)
   return msg + ' · ' + tally(grades) + ' · Added ' + qty + ' ' + j.name
 }
 export function sellGoods(user, i, n) {
@@ -71,11 +71,12 @@ export function toolView(s, i, n, canWork, msg) {
     i,
     n,
   )
+  const task = s.apprentice?.training === 'tools' ? 'Make ' + toolTask(s) + '.' : ''
   const hint = !canWork
       ? 'Visit the Forge to make tools.'
       : !make
         ? 'Check your ore and stamina.'
-        : 'Finished goods stay in stock for orders.'
+        : task || 'Finished goods stay in stock for orders.'
   return {
     drawing: '<div id="drawing" class="toolArt">' + goodsIcon(i) + '</div>',
     list: `<div class="eyebrow">Tools <span>In stock</span></div><div class="toolKinds">${jobs

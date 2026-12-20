@@ -124,16 +124,20 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   let section = 0, angle = 0, start = 0, frame = 0
   let holding: number | 'space' | 'pad' | undefined
   let pass: Pass
-  const say = lesson && coach(dialog, lesson, 'grind')
+  const teacher = lesson && coach(dialog,lesson,'grind',close)
   function guide() {
-    if (!say) return
+    if (!teacher) return
     const aligned = onTarget(angle)
     contact.disabled = !aligned
-    say(aligned ?
-      'There. Hold Contact and keep the bevel in gold. Ease left as it drifts. Let go when Lift reaches 50.' :
-      angle < 45 ? 'Start with the angle. Raise the spine until the bevel sits in gold. Aim for 20°. The stone can wait.' :
-      'Lower the spine a touch. Bring the bevel back into gold before you touch the stone.')
-    note.textContent = aligned ? '2 of 2 · Grind and lift' : '1 of 2 · Set the bevel to 18–22°'
+    const direction = drift(section)
+    const aim = direction > 0 ? '18°' : '22°'
+    const steer = direction > 0 ? 'left' : 'right'
+    const start = 50 - direction * step
+    teacher.say(aligned ?
+      (angle === start ? 'Hold contact. Tap ' + steer + ' once at 25. Let go when Lift reaches 50.' :
+        'The bevel will drift. Start at ' + aim + ' for room to move, ease ' + steer + ' at 25 and let go when Lift reaches 50.') :
+      (angle < 45 ? 'Raise' : 'Lower') + ' the spine until the angle sits in gold. Aim for ' + aim + ' on this pass.')
+    note.textContent = sections[section] + (aligned ? ' · Grind and lift' : ' · Set the bevel to 18–22°')
   }
 
   function draw(elapsed: number) {
@@ -156,6 +160,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     section = index
     angle = [30, 70, 25][section]
     play.hidden = false
+    play.classList.remove('reviewing')
     redo.hidden = accept.hidden = true
     rows.forEach((row, i) => row.classList.toggle('current', i === section))
     rows[section].querySelector('span')!.textContent = drift(section) > 0 ? 'Drifts →' : '← Drifts'
@@ -163,7 +168,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
       sections[section] + ' pass · Adjust even while holding.'
     if (retry) note.textContent += ' Lift commits this pass, even if worse.'
     guide()
-    if (contact.disabled) right.focus()
+    if (contact.disabled) (angle < 45 ? right : left).focus()
     else contact.focus()
     draw(0)
   }
@@ -206,7 +211,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     frame = requestAnimationFrame(tick)
   }
   function begin(source: number | 'space' | 'pad', stamp: number) {
-    if (play.hidden || holding !== undefined || document.hidden || contact.disabled) return
+    if (play.hidden || teacher?.reviewing() || holding !== undefined || document.hidden || contact.disabled) return
     holding = source
     void grindSound()
     start = stamp
@@ -216,7 +221,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     tick()
   }
   function turn(delta: number, stamp: number) {
-    if (play.hidden || document.hidden || angle + delta < 0 || angle + delta > 100) return
+    if (play.hidden || teacher?.reviewing() || document.hidden || angle + delta < 0 || angle + delta > 100) return
     const at = holding === undefined ? 0 : Math.max(0, stamp - start)
     if (at >= sweep) return
     angle += delta
@@ -249,15 +254,24 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
       return
     }
     const result = inspectPass(pass, section, settings)
-    if (lesson) {
-      const fault = (name:string) => result.reasons.includes('base-' + name)
-      const feedback = fault('early') ? 'A little early. Feel that ridge by the guard? Give it another breath.' :
+    if (teacher) {
+      draw(pass.lift)
+      play.classList.add('reviewing')
+      const success = result.score === 100
+      const fault = (name:string) => result.reasons.includes(sections[section].toLowerCase() + '-' + name)
+      timeText.textContent = readout(timing(pass.lift,sweep),liftHalf) + ' · ' + (fault('early')?'Early':fault('late')?'Late':'On target')
+      const feedback = fault('early') ? 'A little early. Give it another breath. Wait for the lower line to reach gold.' :
         fault('late') ? 'Too late. You’ve taken too much off. Good thing it was my scrap.' :
-        fault('angle-high') ? 'Good lift. The spine rode high. Ease left as the bevel drifts right.' :
-        fault('angle-low') ? 'Good lift. Keep the spine up a touch. Watch the gold on the top gauge.' :
-        'Clean away. Run a nail along that edge and it won’t catch.'
-      close()
-      lesson.finish(result.score === 100, feedback)
+        fault('angle-high') ? 'Good lift. The spine rode high. Ease left to lower it. Watch the top line all the way.' :
+        fault('angle-low') ? 'Good lift. Keep the spine up a touch. Ease right if the top line slips left.' :
+        section === 0 ? 'Clean away. Mind the center now. The stone will pull the other way.' :
+        section === 1 ? 'A steady hand. One more pass, right at the tip.' :
+        'There’s the edge. One clean line from guard to point. You’ve earned your place at this bench.'
+      rows[section].classList.toggle('passed',success)
+      rows[section].querySelector('span')!.textContent = success ? 'Great' : diagnosis(result.reasons,sections[section])
+      const next = sections[section+1]
+      note.textContent = sections[section] + (success ? ' · Great' + (next ? ' · ' + (section+1) + ' of 3' : ' · Lesson complete') : ' · Keep both lines in gold')
+      teacher.review(section,success,feedback,()=>prepare(section+Number(success)),next && 'Next section · '+next)
       return
     }
     rows[section].querySelector('span')!.textContent = diagnosis(result.reasons, sections[section])
@@ -268,12 +282,8 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   }
 
   const aside = find('.setAside')
-  aside.onclick = () => {
+  if (!lesson) aside.onclick = () => {
     interrupt()
-    if (lesson) {
-      close()
-      return setAside()
-    }
     if (retry) return close()
     confirmAction('Set the piece aside? Your next attempt starts at the first grinding pass.', () => {
       close()
@@ -286,6 +296,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
       return
     }
     const {press, direction, lift: released} = input
+    if (teacher?.handle(press)) return
     if (press === 'b') return aside.click()
     if (play.hidden) {
       if (press === 'x' && !redo.hidden) redo.click()
@@ -319,7 +330,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   dialog.onkeydown = e => {
     e.stopPropagation()
     if (e.repeat && (e.key === ' ' || e.key === 'Enter')) return e.preventDefault()
-    if (play.hidden || e.altKey || e.ctrlKey || e.metaKey) return
+    if (play.hidden || teacher?.reviewing() || e.altKey || e.ctrlKey || e.metaKey) return
     if (!['ArrowLeft', 'ArrowRight', ' '].includes(e.key)) return
     e.preventDefault()
     if (e.key === ' ') begin('space', e.timeStamp)
@@ -352,5 +363,9 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     aside.textContent = 'Cancel rework'
     rows.forEach((row,i)=>row.querySelector('span')!.textContent = 'Kept')
   }
-  prepare(retry?.section ?? 0)
+  if (lesson) rows.slice(0,lesson.start).forEach(row=>{
+    row.classList.add('passed')
+    row.querySelector('span')!.textContent = 'Great'
+  })
+  prepare(lesson?.start ?? retry?.section ?? 0)
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { apprentice, invite, daggerWait, decline, nextLesson, sellStock, stableWork } from './apprenticeship'
+import { apprentice, invite, daggerWait, decline, nextLesson, passSection, sellStock, stableWork, toolTask, trainingStep } from './apprenticeship'
 import { acceptCommission, commission, deliver, offers, recordCommissionWork, releaseBrief } from './career'
 import { acceptPair } from './set-trade'
 import { reload } from './campaign-fixture'
@@ -67,6 +67,51 @@ function handOver(state,item) {
   invite(state)
   Object.assign(state,reload(state))
 }
+
+// A fresh sale starts the guided shifts. Existing careers further along
+// still use the flexible workshop and the same day/skill requirements.
+const opening = start()
+const shop = opening.shop
+shop.stamina = 27
+shop.apprentice.training = 'tools'
+assert.equal(toolTask(shop),'2 batches of nails and 4 horseshoes')
+assert(!trainingStep(shop,'rest'))
+assert(!trainingStep(shop,'ref0'))
+tools(opening,1)
+assert.equal(toolTask(shop),'2 batches of nails')
+assert(sellGoods(opening,1,1))
+tools(opening,0,2)
+assert.equal(shop.stamina,0)
+assert.equal(shop.apprentice.training,'sleepFuel')
+assert(!passSection(shop.apprentice,'hammer',0))
+rest(opening)
+assert(trainingStep(shop,'rest'))
+assert.equal(shop.apprentice.training,'fuel')
+shop.apprentice.training='charcoal'
+assert(!trainingStep(shop,'ref1'))
+assert(refine(shop,0))
+assert(trainingStep(shop,'ref0'))
+assert.equal(shop.apprentice.training,'begin')
+shop.apprentice.training='hammer'
+assert(!passSection(shop.apprentice,'hammer',2))
+assert(passSection(shop.apprentice,'hammer',0))
+shop.apprentice = reload(shop.apprentice)
+assert(!passSection(shop.apprentice,'hammer',0))
+assert(passSection(shop.apprentice,'hammer',1))
+assert(!shop.apprentice.hammer)
+assert(passSection(shop.apprentice,'hammer',2))
+assert(shop.apprentice.hammer)
+assert(!passSection(shop.apprentice,'quench',0))
+rest(opening)
+assert(trainingStep(shop,'rest'))
+assert(passSection(shop.apprentice,'quench',0))
+assert(!passSection(shop.apprentice,'quench',0))
+for (const i of [0,1,2]) assert(passSection(shop.apprentice,'grind',i))
+assert(!shop.apprentice.training && !shop.apprentice.sectionsDone)
+assert.equal(nextLesson(shop),undefined)
+assert(daggerWait(shop))
+assert.deepEqual(shop.apprentice.toolDays,[1])
+console.log('Flexible tool order, sale, sleep gates, saved sections and one award per lesson passed')
 
 const idle = start()
 until(idle,20)

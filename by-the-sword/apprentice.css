@@ -81,3 +81,37 @@
   .training .likeness img {object-position:50% 18%}
   :is(#anvil,#heat,#grind).training > * {flex-shrink:0}
 }
+
+/* Keep the task beside the stock readout and below the interaction prompt. */
+#shop.first #purse:has(#trainingCue) {
+  width:min(580px,94%);top:auto;bottom:12px;
+}
+#trainingCue {
+  font:20px/1.15 'EB Garamond',serif;color:#ffdf9c;text-align:center;
+  padding:5px 2px 8px;border-bottom:1px solid #ac733b85;text-wrap:balance;
+}
+#trainingCue .routeHint {
+  display:block;font:600 12px Cinzel,serif;color:#e7c697;letter-spacing:1px;margin-top:4px;
+}
+#shop.first:has(#trainingCue) #world #use {bottom:148px}
+@media(max-width:800px),(max-height:560px) {
+  #shop.first #purse:has(#trainingCue) {bottom:50px;width:min(480px,78%)}
+  #trainingCue {font-size:17px;border:0;padding:6px}
+  #trainingCue + .resources {display:none}
+}
+:is(#anvil,#grind,#heat).training .lessonAction {
+  background:#e8c888;color:#25180c;width:100%;min-height:42px;margin:4px 0;
+}
+.training .guidance {display:flex;flex-direction:column;min-height:250px}
+.training .bands {margin-top:auto}
+#anvil.training .zones button:disabled {opacity:1;cursor:default}
+#anvil.training .zones [aria-pressed=true] {background:#563822;box-shadow:inset 0 -4px #ffcd76}
+#anvil.training .zones .passed,#grind.training .passes .passed {color:#ffda85;background:#65481d59}
+#grind.training .play.reviewing .keys,#grind.training .play.reviewing p {display:none}
+@media(max-height:620px),(max-width:900px) {
+  .training .guidance {min-height:222px}
+  :is(#anvil,#grind,#heat).training .lessonAction {font-size:13px;min-height:36px;padding:6px}
+}
+@media(max-width:680px) {
+  .training .guidance {min-height:0}
+}

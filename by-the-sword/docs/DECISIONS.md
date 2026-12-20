@@ -267,6 +267,8 @@ The two bars at Wulfric’s stall go into ordinary stock. Reserve the word “bi
 
 ## 2026-12-20 · Session 19 · Earning the first commission
 
+The [guided opening](#guided-opening) supersedes the lesson schedule and completion rules below.
+
 Start new games with the master’s good hammer, an empty order book, zero silver and zero renown. Make the nail batch and its first payment part of [First Morning](../apprentice-ui.ts). The sale belongs to the shop. Give the apprentice room to spend the rest of the day. The first two lessons can wait for a quiet moment. Grant each improvement on trying it once, keep the earlier timing on paid work and leave skill, quality and costs alone.
 
 [Track the actual work](../apprenticeship.ts) alongside the shop calendar. Three days of personal tool work, including horseshoes, open dagger practice from day eight. The first public sale of a Common or better dagger earns one renown. Keep the sold mark and physical ID. Finish two practice daggers before Osric asks for one. His first on-time knife earns the trust Mara needs. An early stock sword still gets the master’s private reaction. Losing that sword in the quench funds the same replacement whichever reply the player chooses.
@@ -275,9 +277,13 @@ Use one outstanding invitation through First Light. A refusal or handover leaves
 
 ## 2026-12-20 · The master at the bench
 
+The [guided opening](#guided-opening) supersedes the lesson schedule and completion rules below.
+
 Keep the [master’s portrait](GAME_DESIGN.md#the-master-blacksmith) beside the timing bar so the apprentice can see who is giving the instruction. Choose the reply and the expression from the same attempt. A miss still teaches the move. Keep the same tool for the demonstration and both reactions. The end of the short dagger grip sits inside the master’s fist. Showing a second piece below it made the grip look broken. If a pose fails to load, try his original portrait and then keep the lesson playable with text alone.
 
 ## 2026-12-20 · Teach each move at its station
+
+The [guided opening](#guided-opening) supersedes the lesson schedule and completion rules below.
 
 Give the apprentice the career [anvil](../hammer-ui.ts) and [wheel](../grind-ui.ts) from the first attempt. A separate timing strip hid the choice of zone and let the player lift without learning to hold a bevel. The master asks for one base strike or one base pass. All sections stay visible so the next step on a paid blade looks familiar. Start with the angle on a still wheel and enable Contact once aligned. Use the normal drift, timing windows and scoring for a plain dagger at that skill with the lesson applied.
 
@@ -285,8 +291,16 @@ Offer the wheel as soon as dagger practice opens so a novice can try the whole m
 
 ## 2026-12-20 · A complete first dagger
 
+The [guided opening](#guided-opening) supersedes the lesson schedule and completion rules below.
+
 Require one attempt on scrap at each of the three career stations before an apprentice reserves the first dagger. A miss gives the master something to teach. A timeout without a plunge does not demonstrate the second action. Let the player defer a lesson, return to their selected parts and choose when to pay for the dagger. Keep the earlier rules for careers without an apprenticeship record and let smiths with a finished or lost first dagger opt into the new lesson.
 
 Use the same [heat treatment](../heat.ts) viewer, controls, timing, scoring and sound on scrap. The existing dagger poses let the master respond while the player can still see the stopped marker. The quench lesson gives the same five-level timing step as the other two lessons, only on future work. Keep the bronze limits and paid reservations unchanged.
 
 Let the apprentice ask about the entire job through [From ore to sale](../apprentice-ui.ts). Daily work, sourcing, design and selling already use their normal workshop controls. The master can explain those choices against live stock and skill without turning every sale into a tutorial.
+
+## Guided opening
+
+**2026-12-20.** The first playthrough jumped from Osric’s payment to a grip correction before the player had swung the hammer. Return to the workshop after that sale and name Osric as the miller when he places the order. Use the usual [Tools costs](../shift.ts) to set the starting stamina for three batches of nails and four shoes. Walk to Rest, learn to make charcoal with real supplies, then meet the master at the anvil. Sleep again before heat treatment and grinding. The [workshop task](../workshop.ts) and journal share one instruction so the player can walk or follow a route.
+
+Keep the [master and feedback](../station-lesson.ts) beside the stopped result. Require full credit in each of the three anvil zones, gold on the quench and a steady bevel with a gold lift in all three wheel sections. Save each success so a mistake costs only the current section. The [browser playthrough](../apprenticeship.browser.test.cjs) checks retries and both sleeps. Completed lessons remain available for voluntary practice. Retain previous awards and the original terms of paid work.

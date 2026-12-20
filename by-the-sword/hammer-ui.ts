@@ -29,7 +29,7 @@ function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
   dialog.innerHTML = `
     <small>THE ANVIL · 1 OF 3</small>
     <h2 id="anvil-title"></h2>
-    <p>Strike <span class="forgeKeys">with Space</span><span class="forgePad" data-pad="RT"></span> as the line crosses the bracket.<br>${lesson?'':'Zones advance automatically. '}<span class="forgeKeys">Use 1–3 to switch zones.</span><span class="forgePad" data-pad="LS">Change zone</span></p>
+    <p>Strike <span class="forgeKeys">with Space</span><span class="forgePad" data-pad="RT"></span> as the line crosses the bracket.<br>${lesson?'Land one Great strike in each zone.':'Zones advance automatically. <span class="forgeKeys">Use 1–3 to switch zones.</span><span class="forgePad" data-pad="LS">Change zone</span>'}</p>
     <div class="work" aria-hidden="true">
       <div class="blank"></div>
       <div class="impact"></div>
@@ -55,7 +55,7 @@ function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
       </svg>
     </div>
     <div class="zones">${zones.map((name,i)=>`
-      <button><b><em class="forgeKeys">${i+1} · </em>${name}</b><span></span></button>`).join('')}</div>
+      <button><b>${lesson?'':'<em class="forgeKeys">'+(i+1)+' · </em>'}${name}</b><span></span></button>`).join('')}</div>
     <div class="beat"><i></i><strong></strong></div>
     <p role="status"></p>
     <button class="primary" data-pad="RT" autofocus>Strike</button>
@@ -106,9 +106,29 @@ function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
   }
   let selected = 0, start = performance.now(), frame = 0
   let paused: number | undefined
-  let finishing = false
+  const teacher = lesson && coach(dialog,lesson,'hammer',close)
+  let firstSwing = true
+  function practise(index: number) {
+    selected = index
+    select(index)
+    buttons.forEach((b,i) => {
+      b.disabled = true
+      b.classList.toggle('passed',i < index)
+      b.querySelector('span')!.textContent = i < index ? 'Great' : i === index ? 'Strike here' : 'Waiting'
+    })
+    note.textContent = 'Zone ' + (index+1) + ' of 3 · ' + zones[index]
+    teacher!.say([
+      'Start at the base, by the guard. Strike as the white line crosses the gold bracket.',
+      'Now the middle. Let the head rise the same height and strike in gold again.',
+      'One last blow at the tip. Keep that rhythm and watch the bracket.',
+    ][index])
+    strike.hidden = false
+    strike.focus()
+    start = performance.now()
+    draw()
+  }
   function select(index: number) {
-    if (finishing) return
+    if (lesson && index !== selected) return
     selected = index
     tool.style.left = position(index)
     buttons.forEach((b,i) => b.setAttribute('aria-pressed', String(i === selected)))
@@ -145,12 +165,6 @@ function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
         if (next !== undefined) select(next)
       }
       const last = timing.at(-1)
-      if (lesson) {
-        note.textContent = last === undefined ? 'Practice · One strike on the base' :
-          selected !== 0 ? 'Strike on the ' + zones[selected].toLowerCase() :
-          last === 1 ? 'On beat' : last ? 'Near beat' : 'Off beat'
-        return last
-      }
       note.textContent = trace.replace !== undefined ? 'One replacement strike remaining.' :
         timing.length + ' / ' + plan.count + ' strikes' +
         (last === undefined ? '' : ' · ' + (last === 1 ? 'On beat' : last ? 'Near beat' : 'Off beat'))
@@ -200,45 +214,45 @@ function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
   // rendering delayed dispatch. A pad press is timed at the poll itself.
   function hit(now = performance.now()) {
     const elapsed = now - start
-    if (finishing || paused !== undefined || strike.hidden || elapsed < recoveryMs) return
+    if (paused !== undefined || strike.hidden || elapsed < recoveryMs) return
     const zone = selected
+    if (teacher) {
+      const success = inspect(plan,{strikes:[{zone,elapsed}]}).timing[0] === 1
+      const position = cue(elapsed,plan.sweep)
+      cancelAnimationFrame(frame)
+      marker.style.transform = 'translateX(' + position * 100 + '%)'
+      swing(zone)
+      strike.hidden = true
+      buttons[zone].querySelector('span')!.textContent = success ? 'Great' : 'Miss'
+      buttons[zone].classList.toggle('passed',success)
+      const next = zones[zone+1]
+      note.textContent = zones[zone] + (success ? ' · Great' + (next ? ' · ' + (zone+1) + ' of 3' : ' · Lesson complete') : ' · Miss')
+      const feedback = success ? [
+        'There. Hear that ring? Now carry the stroke down the blade.',
+        'That’s the way. Same ring in the middle as at the base.',
+        lesson?.guided ? 'Three true blows. Put the hammer down and get some sleep. Tomorrow we harden the steel.' :
+          'Three true blows. That’s the return stroke, from guard to point.',
+      ][zone] : position < .5 ? 'Left of the bracket. Give the head time to rise before you bring it down.' :
+        'Right of the bracket. You’re steering it all the way down. Let its weight do the work.'
+      const grip = firstSwing && zone === 0 ? ' Loosen those last two fingers. Feel it come back up? I’ve had that anvil doing half my work for forty years.' : ''
+      firstSwing = false
+      teacher.review(zone,success,feedback+grip,()=>practise(zone+Number(success)),next && 'Next zone · '+next)
+      return
+    }
     trace.strikes.push({ zone, elapsed })
     start = now
-    const timing = render(true)
+    render(true)
     swing(zone)
-    if (lesson) {
-      // Leave the impact and the actual position visible through the rebound.
-      finishing = true
-      cancelAnimationFrame(frame)
-      const position = cue(elapsed, plan.sweep)
-      marker.style.transform = 'translateX(' + position * 100 + '%)'
-      const onBeat = timing === 1
-      const feedback = zone !== 0 ? 'That’s the ' + zones[zone].toLowerCase() + '. Select the base, by the guard. That’s where we need the iron thinned.' :
-        onBeat ? 'There. Hear that ring? Next time, let it come back the same way.' :
-        position < .5 ? 'Left of the bracket. Give the head time to rise before you bring it down.' :
-        'Right of the bracket. You’re steering it all the way down. Let its weight do the work.'
-      window.setTimeout(() => {
-        close()
-        lesson.finish(zone === 0 && onBeat, feedback)
-      }, 250)
-    }
   }
   const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
-  if (lesson) {
-    const say = coach(dialog, lesson, 'hammer')
-    say('One blow on the base, by the guard. Let the hammer rise. Strike as the white line crosses the gold bracket.')
-    aside.onclick = () => {
-      if (finishing) return
-      close()
-      setAside()
-    }
-  } else aside.onclick = () => confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
+  if (!lesson) aside.onclick = () => confirmAction('Set the piece aside? Your next attempt starts at the first hammer strike.', () => {
     close()
     setAside()
   })
   padHandlers.set(dialog, input => {
     if (!input) return
     const {press, direction} = input
+    if (teacher?.handle(press)) return
     if (press === 'b') return aside.click()
     if (strike.hidden) {
       if (press === 'x' && !redo.hidden) redo.click()
@@ -277,8 +291,11 @@ function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
   }
   document.addEventListener('visibilitychange', visibility)
   document.body.append(dialog)
-  select(0)
-  render()
   dialog.showModal()
-  draw()
+  if (lesson) practise(lesson.start)
+  else {
+    select(0)
+    render()
+    draw()
+  }
 }
