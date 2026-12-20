@@ -192,3 +192,7 @@ The player approved [Nell’s revised portrait](../textures/portraits/nell.webp)
 Use the [approved portraits](GAME_DESIGN.md#meeting-someone) in the shared conversation window. Let the player ask the master for advice between tasks so he can react to the work without interrupting a timed strike. His first appearance leaves the career rules intact. The slower opening and skill lessons need a separate playtest.
 
 Give Lady Mara the same chance to speak as Iven. The invitation can name a buyer who actually recommended the smith. Leave the details and price for the conversation. Reviewing the offer leaves the deadline, deposit and supplies untouched.
+
+## 2026-12-20 · Earn the right to negotiate
+
+Use standing with the buyer’s group to unlock [price negotiation](GAME_DESIGN.md#negotiating-a-sale). Raising the price raises the minimum acceptable quality. Keep the original offer available until agreement so the player can weigh a certain sale against the time and cost of better work.

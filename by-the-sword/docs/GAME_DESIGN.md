@@ -288,6 +288,14 @@ Let choices collide. The mercenaries you armed return in autumn to threaten a vi
 
 **Silver** pays for goods, wages and time. **Favors** are promises owed by specific people, redeemable for access such as a mine concession or a borrowed engraver. **Reputation** shapes invitations and bargaining power with each group. Show what each transaction costs, who owes whom and which doors it opens. Personal trust, guarded techniques and a ruler’s confidence can still demand a deed. Wealth cannot buy the player’s skill.
 
+### Negotiating a sale
+
+Once the smith earns a good reputation with the buyer’s group, let the player take the usual offer or negotiate a higher price. Show the silver and the minimum quality side by side. Each increase in price raises the quality the customer will accept. Agree on a commission’s terms before taking the job and keep them through delivery.
+
+Take the [collector’s matched daggers](#sets-are-a-core-product). The collector offers 100 silver for the pair. Ask for 110 and she wants Fine work on both blades. If one is Common, point it out before the player commits. They can take 100 now or improve the weaker dagger and try for 110. A refused offer leaves both daggers in Stock and pays nothing.
+
+### Quotes and investments
+
 Quote the price before a sale. Show what buyer fit, provenance and luxury work such as a jeweled pommel add. Let rival bidders drive up the price of a famous blade. Record large sales, committed expenses, assets, debts and net worth in the ledger. Count each deposit once. As income grows, offer investments that change the next order.
 
 | Investment | What it lets the player do | What can go wrong |

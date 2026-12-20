@@ -10,7 +10,7 @@ For a specific change, add the goal to the end. A title alone doesn't transfer c
 | By The Sword — Campaign | Continue By The Sword — Campaign from the handoff. |
 | By The Sword — Combat | Continue By The Sword — Combat from the handoff. |
 | By The Sword — Graphics | Continue By The Sword — Graphics from the handoff. |
-| By The Sword — Economy | Continue By The Sword — Economy from the handoff. |
+| By The Sword — Economy | Continue By The Sword — Economy from the handoff. See [negotiating a sale](GAME_DESIGN.md#negotiating-a-sale) for [Sessions 14–15](CAMPAIGN_ROADMAP.md). |
 | By The Sword — World Map | Continue By The Sword — World Map from the handoff. |
 | By The Sword — Forge tuning | Use the [playtest and calibration notes](FORGE_TUNING.md) for this separate task. |
 | By The Sword — Bug Fixes | Continue By The Sword — Bug Fixes from the handoff. |

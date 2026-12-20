@@ -333,3 +333,9 @@ The build, twelve simulation suites including the [referral checks](../patrons.t
 The [integrated pass](../integrated.browser.test.cjs) and [menu checks](../menus.browser.test.cjs) passed on the final build. Four histories produced identical terms from Iven. Nell’s pending visit survived reload. Both keyboard and mouse and a simulated Xbox controller recovered from a failed first sword.
 
 **Stay on Session 10, verified through 08.** After the merge, check the automated release on `main` and the public game. For the next playtest serve the development build, compare `/recommended.html` with `/first-light.html` and repeat the physical controller, timing and performance checks on a modest laptop.
+
+## 2026-12-20 · Economy · Negotiating a sale
+
+- Started from main at `e6452bb`. Added the collector example to [the guide](GAME_DESIGN.md#negotiating-a-sale), recorded the [decision](DECISIONS.md#2026-12-20--earn-the-right-to-negotiate) and linked the [Economy starter](SESSIONS.md) and [handoff](SESSION_HANDOFF.md) to [Sessions 14–15](CAMPAIGN_ROADMAP.md).
+- Checked the example against the original pair quote and verified the numbered sequence. Design only. No gameplay tests run. Tune the standing threshold and price steps during Session 14.
+- Reconciled with `920e651`. Verified through 08. Stay on Session 10 and compare `/recommended.html` with `/first-light.html` before the outstanding Xbox and laptop checks.
