@@ -2,7 +2,7 @@
 
 ## Resume Session 20 · Incident
 
-Session 19 includes the master’s lessons on the career anvil, quench and wheel. It is on `by-the-sword/session-19-apprentice`, based on `main` at `eaa2545` after the release of Sessions 11–18 in `93a39d6` (#43). Start from the revision containing this handoff. The separate opening at `643aef6` was unavailable in the checkout and on GitHub. This branch implements First Morning from the owner’s description. Session 19 has not been published.
+Session 19 includes First Morning and the master’s lessons on the career anvil, quench and wheel. The release source is `7a20bb9` on `by-the-sword/session-19-apprentice`, based on `main` at `eaa2545` after Sessions 11–18 (#43). Use the latest `main` containing this handoff and the [automated release](../README.md#publishing) for Session 20. The opening follows the owner’s description because the separate commit `643aef6` was unavailable.
 
 | Progress | Current state |
 | --- | --- |

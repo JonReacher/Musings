@@ -528,3 +528,7 @@ A fresh Chromium playthrough with no edits to the save reached Smithing 10 on da
 The development build, all 20 simulation suites, all 20 [regression scripts](../test.cjs), assets, gamepad, focused heat, forge audio and proficiency checks passed. Verified keyboard, mouse, simulated Xbox, replay, interrupted heat, restoration of the shared viewer and the unchanged design after training. Checked the documentation links. Physical Xbox feel, laptop and speaker testing and observation of a new player remain open.
 
 No public release. Resume [20 · Incident](CAMPAIGN_ROADMAP.md) with a build and simulations, then trace a paid Osric knife in Collection. Use its item and deal IDs when checking a disputed sale and saved choice. Keep departure in a fixture.
+
+## 2026-12-20 · Session 19 release
+
+The owner requested publication of the apprenticeship through `7a20bb9` on `by-the-sword/session-19-apprentice`. The fetched `main` at `eaa2545` was the direct base. Only game files changed. Rechecked the build, all 20 simulations, assets and gamepad tests. The [release workflow](../README.md#publishing) builds and publishes the versioned bundles from the merge on `main`. Verify the public game on a fresh profile. Existing careers retain their opening state. Physical Xbox, laptop and speaker playtesting remain open. The next task is still Session 20, tracing a paid Osric knife through Collection.
