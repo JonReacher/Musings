@@ -13,3 +13,8 @@
 #setBook strong,#setBook [role=status] {color:#ffdb8e}
 #setBook button:disabled {opacity:.48}
 #setBook button:focus-visible {outline:2px solid #ffdf98;outline-offset:1px}
+#setBook .setGrid>div { display:grid;gap:4px;align-content:start }
+#setBook .setGrid>div span { color:#f2d1a4;font-size:17px }
+#setBook [data-review] { background:#553319;margin-right:12px }
+#setBook [data-buyer]:disabled,#setBook [data-contract]:disabled {opacity:.8;color:#d9c9bd;background:#251e18}
+#setBook h3 {margin-top:18px}

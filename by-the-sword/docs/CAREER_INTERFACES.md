@@ -123,3 +123,7 @@ Run `npm run test:sim`. With the local server on port 3000, run `node test.cjs` 
 ## Session 13 · Build a set
 
 `shop.sets` holds a serial, name and exactly two member IDs per entry. `reserved` derives membership from this list. `assemble` rejects duplicate or committed members and clears equipment. `dismantle` removes only the reservation. A missing member can still be released.
+
+## Session 14 · Sell a set
+
+`acceptPair` stores one optional `pairOrder`. `quoteSet` checks both unique members, current reservations, group standing or accepted terms and buyer fit. `sellSet` rechecks the quote before either claim. One action updates stock, silver, regional standing and `setSales`. `collection` exposes both item snapshots sharing one deal ID. Each receipt carries the price once.

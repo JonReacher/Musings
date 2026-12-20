@@ -3,6 +3,7 @@ import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
 import {effectContext, stopForgeSound} from './forge-audio'
 import {comparison} from './specs-ui'
+import {collection} from './set-trade'
 import {reserved} from './sets'
 import {appearance,evidence,naming,restoreSerials} from './provenance'
 import {offerReplay} from './commission-fights'
@@ -252,12 +253,12 @@ function edit(){
  preview()
 }
 $('library').onclick=()=>{
- const items=state.archive
+ const items=collection(state)
  modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.honor?d.honor.name+' · ':''}${d.title||'Prototype'} · #${d.id??items.length-i}<div class="by">${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
- panel.innerHTML=`<small>COLLECTION · #${d.id??items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
+ panel.innerHTML=`<small>COLLECTION · #${d.id??items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
  <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
  offerReplay(panel, d, D, article, ()=>enabled)
@@ -272,7 +273,7 @@ function complete(trial:boolean){
  reset();show(d)
  const edge=j.index===2?'':edgeReply(d.results?.grind)
  panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${d.verdict}${edge}”</p><div class="by">— ${j.client}</div>
- ${evidence(d)}${d.unnamed?'<div class="by">Unnamed · '+d.unnamed+'</div>':''}
+ ${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<div class="by">Unnamed · '+d.unnamed+'</div>':''}
  <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`

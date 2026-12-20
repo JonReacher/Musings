@@ -17,7 +17,7 @@ export const family = job => job?.type ?? (job?.id === 2 ? 3 : job?.id === 3 ? 0
 export const title = job => job.title ?? villageTitles[job.id]
 export const client = job => job.client ?? visitors[job.id][0]
 
-export function commissionBoard(state, { atForge, start, test, inspect, changed, meetPatron }) {
+export function commissionBoard(state, { atForge, start, test, inspect, changed, meetPatron, showSets }) {
   const s = state.shop
   const board = document.createElement('dialog')
   board.id = 'commissionBoard'
@@ -164,7 +164,8 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     board.innerHTML = `<div class="boardHead"><h2 id="boardTitle">Commissions</h2>
       <span>Day ${s.day} · ${state.silver} silver</span><button id="closeBoard" aria-label="Close commissions">×</button></div>
       <div class="boardBody"><div class="orderList">${active ? '<small>Active</small>' + active : ''}
-      ${available ? '<small>Available</small>' + available : ''}${free}</div>
+      ${available ? '<small>Available</small>' + available : ''}${free}
+      ${button(state.pairOrder?'Aldith · Accepted pair':'Matched sets · Pair commission',()=>{board.close();showSets()},'pairCommission')}</div>
       ${selected ? '<button id="allOrders">‹ All commissions</button>' : ''}
       <div class="orderDetail">${message ? '<div role="status">' + message + '</div>' : ''}
       ${selected ? detail(selected) : '<div class="boardIntro">' + emblem('poster') + '<h2>Choose a commission</h2><p>Review the brief, work in progress and finished pieces.</p></div>'}

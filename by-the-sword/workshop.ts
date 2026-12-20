@@ -295,6 +295,12 @@ function commissions(){
  commissionBoard(state,{
    atForge,
    meetPatron,
+   showSets(){
+     studio.close()
+     home()
+     open(5)
+     setBook(state,studio,commit)
+   },
    changed(){
      save()
      if(!main.hidden)home()

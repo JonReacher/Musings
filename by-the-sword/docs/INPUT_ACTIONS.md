@@ -232,3 +232,7 @@ At Trade activate an affordable billet with a Button or A. At Forge choose two b
 ## Session 13 · Build a set
 
 Choose Matched sets in Inventory or Display. Click two cards, use Button controls or move and press A. Name & reserve needs a shared guard or pommel. Type a name or use the pad text grid. Select a reserved card for 3D Stock and View set to return. Confirm Dismantle to release. Close, Escape or B returns to Inventory. [Browser check](../sets.browser.test.cjs) covered mouse and Enter. Pad grid traced.
+
+## Session 14 · Sell a set
+
+Open Matched sets from the board or Inventory. Use Button or A to accept terms, release a contract, review offers or select a qualifying price. Locked and refused quotes are disabled. Confirm to sell. [Set browser test](../sets.browser.test.cjs) covered commission acceptance, simulated pad naming, sale and Collection on reload.

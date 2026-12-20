@@ -413,3 +413,11 @@ Next · Reserve two stock daggers by ID and test removal and dismantling across 
 Build, 15 simulations and [Chromium](../sets.browser.test.cjs) passed. Checked sale, claim, smelt, gift, village, patron, equipment, double reservation, portraits and dismantling across reload.
 
 Next · Compare a collector’s commission with an unsolicited offer and test refusal before claiming both IDs. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Session 14 · Sell a set · 980cb09
+
+[Set trade](../set-trade.ts) adds a commissioned pair, unasked offers, grade negotiation and one receipt with both items in Collection. Open Matched sets in Commissions or Inventory.
+
+Build, 16 simulations and the [set browser check](../sets.browser.test.cjs) passed. The same pair met 100 and missed 110. Checked the standing boundary, unchanged stock on refusal, one payment, missing and stale members, a mixed set and a simulated Xbox name.
+
+Next · Compare Mara and Tide Line at 80/80/55, then test an overnight grind and the weaker reserved dagger. Physical checks for 09–10 remain open.

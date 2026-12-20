@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { smith, forge, reload } from './campaign-fixture'
+import { assemble } from './sets'
+import { acceptPair, collection, quoteSet, sellSet, negotiatingStanding } from './set-trade'
+
+function makeSet(state, sword = false, common = true) {
+  const a = forge(state,3,[1,1,1,1], [80,80,common ? 70 : 80])
+  const b = forge(state,sword?0:3,[1,1,6,1],[80,80,80])
+  a.value = b.value = 40
+  const set = assemble(state.shop,[a.id,b.id],'The Swallows')
+  assert(set)
+  return set.id
+}
+const state = smith()
+state.regions = {woolford:negotiatingStanding-1}
+const id = makeSet(state)
+const ordinary = quoteSet(state,id,'collector',false)!
+const locked = quoteSet(state,id,'collector',true)!
+assert.match(locked.reason,/standing/)
+assert(!acceptPair(state,true))
+assert(!sellSet(state,locked))
+assert.equal(ordinary.price,100)
+assert.equal(ordinary.reason,'')
+assert.equal(quoteSet(state,id,'iven',false)!.price,80)
+state.regions.woolford++
+const high = quoteSet(state,id,'collector',true)!
+assert.equal(high.price,110)
+assert.match(high.reason,/#1 is Common/)
+const before = reload(state)
+assert(!sellSet(state,high))
+assert.deepEqual(reload(state),before)
+const normalSale = reload(state)
+assert(sellSet(normalSale,ordinary))
+assert.equal(normalSale.silver,200)
+assert.equal(normalSale.shop.items.length,0)
+assert(!sellSet(normalSale,ordinary))
+const missing = reload(state)
+missing.shop.items.pop()
+const intact = reload(missing)
+assert(!sellSet(missing,ordinary))
+assert.deepEqual(missing,intact)
+const stale = reload(state)
+stale.shop.items[1].value++
+assert(!sellSet(stale,ordinary))
+stale.shop.items[1].stats[4] = '1.42'
+assert.match(quoteSet(stale,id,'iven',false)!.reason,/weights/)
+stale.shop.sets.push({...stale.shop.sets[0],id:9})
+assert(!quoteSet(stale,id,'collector',false))
+
+const contract = smith()
+contract.regions = {woolford:negotiatingStanding}
+assert(acceptPair(contract,true))
+assert(!acceptPair(contract,false))
+const agreed = reload(contract.pairOrder)
+contract.regions.woolford = 0
+const made = makeSet(contract,false,false)
+const restored = reload(contract)
+assert.deepEqual(restored.pairOrder,agreed)
+assert(!quoteSet(restored,made,'collector',false))
+const final = quoteSet(restored,made,'collector',true)!
+assert.equal(final.orderId,agreed.orderId)
+assert.equal(final.price,110)
+restored.shop.equipped = 1
+assert(sellSet(restored,final))
+assert(!restored.pairOrder)
+assert.equal(restored.shop.equipped,null)
+assert.equal(restored.shop.sets.length,0)
+assert.equal(restored.shop.items.length,0)
+assert.equal(restored.setSales.length,1)
+assert.equal(restored.silver,210)
+assert.equal(restored.regions.woolford,1)
+const again = reload(restored)
+assert(!sellSet(again,final))
+assert.equal(again.silver,210)
+assert.deepEqual(again.setSales[0].items.map(i=>i.id),[1,2])
+assert.equal(collection(again)[0].history[0].dealId,again.setSales[0].dealId)
+assert.equal(collection(again)[1].history[0].dealId,again.setSales[0].dealId)
+const mixed = smith()
+const mixedId = makeSet(mixed,true)
+const unsolicited = quoteSet(mixed,mixedId,'iven',false)!
+assert(!unsolicited.orderId)
+assert(sellSet(mixed,unsolicited))
+assert.equal(mixed.shop.shift.rep,1)
+assert.equal(mixed.silver,180)
+console.log('Two buyers, fixed commission, unsolicited set, stale quotes and single settlement passed')

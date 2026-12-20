@@ -32,6 +32,7 @@ function deliveries(state, region: string) {
     .filter((o) => o.regionId === region)
     .slice(-3)
     .reverse()
+  const pairs = (state.setSales ?? []).filter(sale=>sale.regionId===region).slice(0,3)
   const commissions = state.archive.filter((p) => p.regionId === region).slice(0, 3)
   return (
     local
@@ -43,6 +44,8 @@ function deliveries(state, region: string) {
           : ''
       })
       .join('') +
+    pairs.map(sale=>'<p>Day '+sale.day+' · '+sale.client+' · '+escape(sale.quote.name)+
+      ' · '+sale.quote.price+' silver · +1 standing</p>').join('')+
     commissions
       .map(
         (p) => `<p>${escape(p.client || p.patronId)} ·

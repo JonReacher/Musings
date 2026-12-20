@@ -6,6 +6,8 @@ for (const script of [
   'atelier.test.cjs',
   'weapon-portraits.browser.test.cjs',
   'collection.browser.test.cjs',
+  'billets.browser.test.cjs',
+  'sets.browser.test.cjs',
   'workshop.browser.test.cjs',
   'input.browser.test.cjs',
   'gamepad.test.cjs',

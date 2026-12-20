@@ -65,7 +65,9 @@ export function transferRecord(item, dealId: string, day: number, owner: string)
 export function restoreSerials(state) {
   const s = state.shop
   const records = [...s.items, ...s.pending, ...(s.held ?? []).flat(), ...state.archive,
+    ...(state.setSales ?? []).flatMap(sale=>sale.items),
     ...(state.shipments ?? []).map(g => g.item), ...(s.shift?.deliveries ?? []).flatMap(d => d.items ?? [])]
+  for (const set of s.sets ?? []) s.serial = Math.max(s.serial, ...set.members)
   for (const record of records) {
     if (Number.isSafeInteger(record?.id)) s.serial = Math.max(s.serial, record.id)
   }

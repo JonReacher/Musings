@@ -6,7 +6,7 @@ export const reserved = (shop: Shop, id: number) =>
 
 export function availableMember(s: Shop, item) {
   return Number.isSafeInteger(item.id) && item.id > 0 && item.parts?.length === 4 &&
-    item.type === 3 && !item.commission && !reserved(s,item.id)
+    [0,3].includes(item.type) && !item.commission && !reserved(s,item.id)
 }
 
 export function members(s: Shop, ids: number[]) {
@@ -16,7 +16,7 @@ export function members(s: Shop, ids: number[]) {
 }
 
 export function pairing(items) {
-  if (!items || items.some(item => item.type !== 3)) return
+  if (!items || !items.some(item => item.type === 3) || items.some(item => ![0,3].includes(item.type))) return
   if (items[0].parts[1] === items[1].parts[1]) return 'Matching guards'
   if (items[0].parts[3] === items[1].parts[3]) return 'Matching pommels'
 }

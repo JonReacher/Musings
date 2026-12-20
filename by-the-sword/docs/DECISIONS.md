@@ -234,3 +234,7 @@ Use a cheaper local billet and a faster delivery from Wulfhamstead. Both must wo
 ## 2026-12-20 · Build a set
 
 Reserve existing signed stock by ID. Allow different grips with a shared guard or pommel. Unlinking a commission and dismantling a set are independent. Block individual disposal at the claim boundary as well as in the menus.
+
+## 2026-12-20 · Sell a set
+
+Use four local standing for a 10% increase and require Fine on both pieces. Aldith pays a quarter extra for matching guards on unasked offers. Iven pays the individual sum for consistency. A separate fixed 100 or 110 silver pair commission freezes terms without competing for the selected forge letter. Keep set receipts out of individual referrals and court progress.
