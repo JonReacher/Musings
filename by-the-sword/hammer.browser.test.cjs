@@ -35,9 +35,13 @@ const { seed, openForge } = require('./career-fixture.cjs')
       document.addEventListener('keydown', mark, true)
       document.addEventListener('click', mark, true)
       const play = HTMLMediaElement.prototype.play
+      window.strikes = []
+      window.playingStrikes = new Set()
       HTMLMediaElement.prototype.play = function () {
-        if (this.src.endsWith('/audio/hammer.wav')) {
-          this.addEventListener('playing', () => window.struck = true, {once:true})
+        if (this.src.includes('/audio/hammer')) {
+          const file = new URL(this.src).pathname.split('/').pop()
+          window.strikes.push({file, rate:this.playbackRate, preservesPitch:this.preservesPitch})
+          this.addEventListener('playing', () => window.playingStrikes.add(file), {once:true})
         }
         return play.call(this)
       }
@@ -50,9 +54,10 @@ const { seed, openForge } = require('./career-fixture.cjs')
     await p.keyboard.down('Space')
     await p.keyboard.up('Space')
     assert.match(await status.innerText(), /^1 \/ 6/)
-    await p.waitForFunction(() => window.struck)
+    await p.waitForFunction(() => window.playingStrikes.size === 1)
     await beat()
     await p.keyboard.press('Space')
+    await p.waitForFunction(() => window.playingStrikes.size === 2)
     assert.match(await p.innerText('#anvil .primary'), /Middle/)
     for (const key of ['1', '2', '2']) {
       await p.keyboard.press(key)
@@ -68,6 +73,15 @@ const { seed, openForge } = require('./career-fixture.cjs')
     await p.click('#anvil .primary')
     assert.match(await status.innerText(), /100\/100/)
     assert.equal(await p.isVisible('#anvil .redo'), false)
+    const strikes = await p.evaluate(() => window.strikes)
+    const rates = [.94, .94, .94, 1, 1, 1.08, 1.08]
+    assert.equal(strikes.length, rates.length)
+    assert.deepEqual(strikes.slice(0, 2).map(s => s.file).sort(), ['hammer-molenbeek.wav', 'hammer.wav'])
+    strikes.forEach(({file, rate, preservesPitch}, i) => {
+      assert.equal(file, strikes[i % 2].file)
+      assert.equal(preservesPitch, false)
+      assert(Math.abs(rate - rates[i]) <= .02 * rates[i] + 1e-6)
+    })
     // The same Enter must not also start the next stage's timer.
     await p.focus('#anvil .accept')
     await p.keyboard.down('Enter')

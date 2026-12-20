@@ -61,10 +61,14 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
   const accept = dialog.querySelector<HTMLButtonElement>('.accept')!
   const tool = dialog.querySelector<SVGElement>('.smithHammer')!
   const flash = dialog.querySelector<HTMLElement>('.impact')!
-  const clank = new Audio('audio/hammer.wav')
-  clank.preload = 'auto'
-  clank.volume = .42
-  clank.preservesPitch = false
+  // Preload both takes so a swing never has to switch a player's source.
+  const strikes = ['audio/hammer.wav?v=c4fe1e530d97', 'audio/hammer-molenbeek.wav?v=4bbd86d16dda'].map(src => {
+    const audio = new Audio(src)
+    audio.preload = 'auto'
+    audio.preservesPitch = false
+    return audio
+  })
+  let nextStrike = Math.random() < .5 ? 0 : 1
   const position = (zone: number) => (zone + .5) * 100 / 3 + '%'
   function swing(zone: number) {
     const left = position(zone)
@@ -80,8 +84,11 @@ export function anvil(piece: Workpiece, title: string, commit: (trace: Trace) =>
       ], {duration:240, easing:'linear'})
     }
     if (soundEnabled) {
+      const take = strikes[nextStrike]
+      nextStrike = 1 - nextStrike
+      const clank = take.error ? strikes[nextStrike] : take
       clank.currentTime = 0
-      clank.playbackRate = [.94,1,1.08][zone]
+      clank.playbackRate = [.94, 1, 1.08][zone] * (.98 + Math.random() * .04)
       void clank.play().catch(() => {})
     }
   }

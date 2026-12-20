@@ -38,6 +38,8 @@ The score starts on the title screen. If your browser blocks autoplay, click or 
 
 Use **Menu → Settings → Music volume** to choose Off, Faint, Soft (default) or Full. Off leaves the birds and workshop effects on. The speaker button and **Workshop sound** mute both music and effects. The browser remembers these settings separately from career progress.
 
+The anvil alternates between [two recorded hammer blows](audio/README.md#hammer-and-footsteps), starting with either one at random. See **Menu → Guide → Forge recordings** for credits. Run `node hammer.browser.test.cjs` to check the strikes and `node fp.test.cjs` to check footstep levels and spacing.
+
 RandomMind’s *The Bard’s Tale* opens the loop. Kevin MacLeod’s *The Britons* starts at 2:30 and the first song returns at 7:35. Both play over isaiah658’s field recording *Ambient Bird Sounds*. See **Menu → Guide → Music credits** in the game or the [recordings and licenses](audio/README.md). Run `node audio.browser.test.cjs` on the served build to check credits, volume, both transitions, recovery from an unexpected pause and missing files.
 
 ### Managing commissions
