@@ -34,7 +34,7 @@ function createPlayer() {
     }, 250)
   }
   document.addEventListener('visibilitychange', playMusic)
-  audio.src = 'audio/river-gate.mp3'
+  audio.src = 'audio/river-gate.mp3?v=027c0d2cb354'
   return audio
 }
 

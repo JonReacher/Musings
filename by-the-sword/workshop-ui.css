@@ -144,6 +144,7 @@ dialog:has(#startMenu) article {margin:0;height:100%}
 #startMenu #startSettings {padding-bottom:20px}
 #startMenu h2 {color:#482006;text-shadow:0 1px #ffe8ae;font-size:22px;border-bottom:1px solid #8b5220;padding-bottom:7px}
 #startGuide h2:not(:first-child) {margin-top:24px}
+#startGuide a {color:inherit;text-underline-offset:3px}
 #startMenu p {color:#2b1405}
 #startSettings::before,#startGuide::before {
   content:"";float:left;width:23%;aspect-ratio:500/1024;

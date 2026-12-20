@@ -27,7 +27,7 @@ const { installPad } = require('./pad-fixture.cjs')
         if (!players.has(this)) {
           players.add(this)
           window.score = this
-          this.addEventListener('loadedmetadata', () => songs.push(this.src.split('/').pop()))
+          this.addEventListener('loadedmetadata', () => songs.push(new URL(this.src).pathname.split('/').pop()))
         }
         return play.apply(this, args)
       }
@@ -62,6 +62,11 @@ const { installPad } = require('./pad-fixture.cjs')
     await checkLevel(.24)
 
     await click('help')
+    await page.click('[aria-controls=startGuide]')
+    const credits = page.locator('#startGuide')
+    assert.match(await credits.innerText(), /The Britons by Kevin MacLeod/)
+    assert(await credits.locator('a[href="https://creativecommons.org/licenses/by/4.0/"]').isVisible())
+    await page.click('[aria-controls=startSettings]')
     await page.evaluate(async () => {
       await window.sample()
       await window.tap('down')
@@ -123,10 +128,11 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.waitForFunction(() => !score.paused && score.currentTime > atPause + .25, undefined, { timeout: 5000 })
     console.log('Unexpected pause recovered in the workshop with no menu or input')
 
-    // Cross the second song and the loop point with no gesture or source swap.
+    // The Britons starts at 2:30. Reject the shorter, previous mix even if it loops.
+    assert(Math.abs(await page.evaluate(() => score.duration) - 454.7) < .2)
     await page.evaluate(() => { score.defaultPlaybackRate = score.playbackRate = 16 })
     await page.waitForFunction(() => score.currentTime > 153)
-    await page.waitForFunction(() => score.currentTime > 350)
+    await page.waitForFunction(() => score.currentTime > score.duration - 20)
     await page.waitForFunction(() => score.currentTime > 1 && score.currentTime < 60 && !score.paused)
     assert.deepEqual(await page.evaluate(() => songs), ['river-gate.mp3'])
     assert.deepEqual(await page.evaluate(() => {
@@ -140,7 +146,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await click('shut')
     await playing()
     await page.unroute('**/audio/birds.mp3')
-    await page.route('**/audio/river-gate.mp3', route => route.abort())
+    await page.route(url => url.pathname.endsWith('/audio/river-gate.mp3'), route => route.abort())
     await page.reload()
     await click('shut')
     await page.waitForFunction(() => score.error && birds[0]?.gain.value > .1)

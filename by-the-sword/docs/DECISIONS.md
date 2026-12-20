@@ -121,7 +121,7 @@ Paint [wheel paths](../cart-roads.ts) into the existing ground texture alongside
 
 ## 2026-12-19 · Keep River Gate music separate from the workshop sounds
 
-Use [two complete CC0 pieces and a stereo bird recording](../audio/README.md). One [music player](../soundtrack.ts) streams the current piece from the game after input. Opening the Forge or changing a design keeps the phrase going. Pause the player when the map or a commission film takes over sound, then resume from the same position. A hidden tab also pauses playback.
+Use [two complete pieces and a stereo bird recording](../audio/README.md). One [music player](../soundtrack.ts) streams the current piece from the game after input. Opening the Forge or changing a design keeps the phrase going. Pause the player when the map or a commission film takes over sound, then resume from the same position. A hidden tab also pauses playback.
 
 Run the birds through the existing [workshop audio context](../ambience.ts). Their level follows distance from the hearth, so the yard carries more birdsong and the benches leave room for the fire. A player can turn off music and still hear the birds, footsteps and trial cues. Store sound and music preferences through [the same storage adapter as graphics](../storage.ts) so changing careers keeps those choices and practice tabs stay isolated.
 
@@ -160,3 +160,7 @@ The first playtest still produced a highly accurate novice longsword. Keep the f
 Measure training relative to the design requirement. Adding 88 levels puts the original novice timing at Smithing 100 on a Tier I sword and retains the extra challenge of later designs. Leave progression, XP and prices for a timed career playtest.
 
 Advance the hammer at each zone’s target and preserve manual selection for corrections. The heat view uses the existing forged part in isolation. The wheel shows a 0–40° bevel over the original 0–100 input range. The side view and the oblique blade use the same angle. Only the player’s recorded turns and lift time affect the score. Sound, sparks and hammer motion are feedback.
+
+## 2026-12-19 · River Gate music selection
+
+Keep *The Bard’s Tale* first and follow it with *The Britons*, the player’s choice for a longer second piece. Match the recordings before mixing so existing volume preferences keep their meaning. Version the [score URL](../soundtrack.ts) when the audio changes so returning players hear the new mix. *The Britons* requires attribution under CC BY 4.0. Keep the artist, source, license and edits in the [Guide](../start-menu.ts), the MP3 metadata and the [recording notes](../audio/README.md).
