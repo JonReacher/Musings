@@ -1,6 +1,6 @@
-import { advanceWork } from './shift'
+import { advanceWork, forecast } from './shift'
 import { spend, type Shop } from './smithy'
-import { forgiveness, resolveStage, type Challenge, type Scorer } from './workpiece'
+import { appraise, forgiveness, resolveStage, type Challenge, type Scorer } from './workpiece'
 
 export const sections = ['Base', 'Center', 'Tip']
 export const step = 5
@@ -134,6 +134,7 @@ export function reworkOffer(shop: Shop, passes: Pass[]) {
 export function resolveGrind(state, id: number, trace: Trace, save: () => void) {
   const shop: Shop = state.shop
   if (shop.pending[0]?.id !== id || shop.pending[0].stage !== 'grind') return false
+  const group = shop.pending
   const extra = trace.rework && reworkOffer(shop, trace.passes)
   if (extra && !extra.eligible) return false
   // Book the optional pass only on success, inside the single stage save.
@@ -142,6 +143,55 @@ export function resolveGrind(state, id: number, trace: Trace, save: () => void) 
       spend(shop, extra.stamina, 0, true)
       advanceWork(state, extra.minutes)
     }
+    for (const p of group) {
+      const item = shop.items.find(i => i.id === p.id)
+      if (!item) continue
+      item.origin.day = shop.day
+      if (!extra && item.results.grind.score < 90) {
+        item.edgePasses = structuredClone({
+          passes: trace.passes, settings: p.challenges.grind, ceiling: p.challenges.hammer.ceiling,
+        })
+      }
+    }
     save()
   })
+}
+
+// Both the original review and a return from Stock use the same saved
+// challenge, three passes and cap. Missing traces never grant another retry.
+export function stockPass(shop: Shop, item) {
+  const record = item?.edgePasses
+  if (!record || !shop.items.includes(item) || !item.results?.grind ||
+      item.results.grind.score >= 90 || record.passes?.length !== 3 ||
+      !record.settings || !Number.isInteger(record.ceiling)) return
+  const { settings, passes, ceiling } = record
+  const section = assess(passes,settings).weakest
+  const minutes = Math.ceil(settings.minutes / 2)
+  const stamina = Math.ceil(settings.stamina / 2)
+  const limit = Math.min(ceiling,item.results.hammer.gradeCap ?? 3,item.results.quench.gradeCap ?? 3)
+  const best = Math.min(100,item.results.grind.score + improvementLimit)
+  const text = 'Rework #'+item.id+' · '+sections[section]+' · '+forecast(shop,minutes)+' · '+stamina+' stamina'
+  const warning = limit < 2 ? 'Earlier work or skill caps this below Fine.' :
+    best < 75 ? 'Even a perfect pass cannot reach Fine.' : 'A worse pass lowers the score.'
+  return { settings, passes, section, minutes, stamina, ceiling, text, warning,
+    eligible: shop.stamina >= stamina }
+}
+
+export function reworkStock(state, item, pass: Pass) {
+  const shop: Shop = state.shop
+  const offer = stockPass(shop,item)
+  if (!offer?.eligible) return false
+  const { settings, passes, section, ceiling, stamina, minutes } = offer
+  const before = item.results.grind.score
+  const result = grind(item,settings,{ passes, rework:pass })
+  const results = { ...item.results, grind:result }
+  const revised = appraise({ ...item, results },ceiling)
+  spend(shop,stamina,0,true)
+  advanceWork(state,minutes)
+  Object.assign(item,revised,{ results })
+  delete item.edgePasses
+  ;(item.history ??= []).push({
+    kind:'regrind', day:shop.day, section:sections[section], before, after:result.score,
+  })
+  return true
 }

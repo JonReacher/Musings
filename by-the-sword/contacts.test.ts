@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { askWren, buyLot, daggers, lotOffer, pairQuote, sellPair, showDraw, wharf } from './contacts'
 import { fresh, finishedItem } from './smithy'
+import { assemble, dismantle } from './sets'
+import { acceptPair, collection } from './set-trade'
+import { restoreSerials } from './provenance'
 import { init, rest } from './shift'
 import { claimItem, reputation, river } from './transactions'
 import { beginWork, resolveStage, stages, timed } from './workpiece'
@@ -48,6 +51,27 @@ for (const invalidate of [
   assert(!sellPair(changed,quote))
   assert.deepEqual(changed,before)
 }
+// A new reservation invalidates Wren's quote without breaking Aldith's order.
+const shared = reload(remembered)
+assert(acceptPair(shared,false))
+const order = reload(shared.pairOrder)
+const set = assemble(shared.shop,[1,2],'Mill twins')!
+const reserved = reload(shared)
+assert(!pairQuote(shared))
+assert(!sellPair(shared,quote))
+assert.deepEqual(reload(shared),reserved)
+assert(dismantle(shared.shop,set.id))
+assert(sellPair(shared,pairQuote(shared)!))
+assert.deepEqual(shared.pairOrder,order)
+assert.equal(reputation(shared,river),3)
+const soldPair = reload(shared)
+soldPair.shop.serial = 0
+soldPair.shop.items = []
+restoreSerials(soldPair)
+assert.equal(soldPair.shop.serial,2)
+assert.deepEqual(collection(soldPair).map(item=>[item.id,item.firstOwner,item.history[0].dealId]),
+  [[1,'Wren','deal-1'],[2,'Wren','deal-1']])
+assert.equal(soldPair.dealSerial,1)
 assert(sellPair(remembered,quote))
 assert.equal(remembered.shop.equipped,null)
 assert.deepEqual(remembered.shop.items.map(a=>a.id),[3])

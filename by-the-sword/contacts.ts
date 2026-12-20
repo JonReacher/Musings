@@ -1,4 +1,6 @@
 import { stock } from './gifts'
+import { members } from './sets'
+import { transferRecord } from './provenance'
 import { partName } from './partNames'
 import { calendarMinute, claimItem } from './transactions'
 import { lots } from './craft'
@@ -79,11 +81,15 @@ export function sellPair(state: Career, quote: PairQuote) {
       current.premium !== quote.premium || current.paid !== quote.paid ||
       current.ids.some((id,i) => id !== quote.ids[i] || current.prices[i] !== quote.prices[i])) return false
   const shop = state.shop!
-  if (current.ids.some(id => shop.items.filter(a => a.id === id).length !== 1)) return false
-  const items = current.ids.map(id => claimItem(shop, id)!)
-  state.pairSale = {
-    ...current, dealId:'wren-' + current.ids.join('-'), minute:calendarMinute(shop), items,
-  }
+  // The offer uses free stock. A named set can reserve either piece before confirmation.
+  const pieces = members(shop, current.ids)
+  if (!pieces) return false
+  const serial = (state.dealSerial ?? 0) + 1
+  const dealId = 'deal-' + serial
+  const items = pieces.map(item => transferRecord(item, dealId, shop.day, 'Wren'))
+  for (const id of current.ids) claimItem(shop, id)
+  state.dealSerial = serial
+  state.pairSale = { ...current, dealId, minute:calendarMinute(shop), items }
   state.silver += current.paid
   return true
 }

@@ -60,9 +60,9 @@ Before approving a brief, ask who pays, who will carry the weapon and what gives
 
 | Wren · approved portrait | Iven · approved reference | Wulfric · approved portrait |
 | --- | --- | --- |
-| <img src="../textures/portraits/wren.webp" alt="Wren showing a tear in her green cloak" width="240"> | <img src="../textures/portraits/iven.webp" alt="Iven in a mail collar" width="240"> | <img src="../textures/portraits/wulfric.webp" alt="Wulfric looking directly at the player with two cut iron billets in hand" width="240"> |
+| <img src="../textures/portraits/wren.webp" alt="Wren showing a tear in her green cloak" width="240"> | <img src="../textures/portraits/iven.webp" alt="Iven in a mail collar" width="240"> | <img src="../textures/portraits/wulfric.webp" alt="Wulfric looking directly at the player with two cut iron bars in hand" width="240"> |
 
-Use these approved portraits in [the Wharf playtest](../README.md#wren-wulfric-and-second-watch). Wren’s torn cloak explains why the outlaw cares about the guard. Wulfric, the iron merchant, shows the two billets he offers at Hrafnaburh.
+Use these approved portraits in [the Wharf playtest](../README.md#wren-wulfric-and-second-watch). Wren’s torn cloak explains why the outlaw cares about the guard. Wulfric, the iron merchant, shows the two iron bars he offers at Hrafnaburh.
 
 Compare new portraits with Iven at dialogue size. Vary where each person looks. Wulfric meets the player’s eyes as he offers the iron. Save an upward glance for a moment when something draws the speaker’s attention. Nell’s raised brow and brass scales tell us she’s weighing an offer. The master studies the apprentice with one eye half shut, hammer still in hand. Mara holds a sealed letter close to her chest. Keep the same degree of stylization across ages, occupations and social ranks.
 

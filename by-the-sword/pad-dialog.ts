@@ -34,10 +34,10 @@ export function nameSave(accept: (value: string) => void) {
   if (name) accept(name)
 }
 
-export function typeText(initials: HTMLInputElement | null, accept: (value: string) => void) {
-  const limit = initials?.maxLength ?? 48
+export function typeText(initials: HTMLInputElement | null, accept: (value: string) => void, setName = false) {
+  const limit = initials?.maxLength ?? (setName ? 32 : 48)
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + (initials ? '' : '0123456789')
-  const dialog = sheet(initials ? 'Initials' : 'Save name', `
+  const dialog = sheet(initials ? 'Initials' : setName ? 'Name this set' : 'Save name', `
     <output></output>
     <div class="padKeys">${Array.from(characters, c => '<button data-letter>'+c+'</button>').join('')}</div>
     <div class="row">

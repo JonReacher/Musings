@@ -1,3 +1,5 @@
+import { reserved } from './sets'
+import { naming, occasions, transferRecord } from './provenance'
 import { groups, setBench, unlink } from './commission-work'
 import { grade } from './smithy'
 import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
@@ -21,6 +23,7 @@ export type Signature = { m: number; initials: string }
 export type Piece = Signature &
   Partial<OrderRef> & {
     id?: number; parts?: number[]; cause?: string
+    honor?: { name: string; rank: number }; unnamed?: string; dealId?: string
     f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string
     trustGain?: number; standing?: number; referral?: boolean; verdict?: string; promise?: string
     request?: Request; plan?: Plan; finished?: Finished
@@ -31,6 +34,7 @@ export type Career = {
   firstSwordDeliveryMs?:number
   active?: Brief
   otherBriefs?: Brief[]
+  dealSerial?: number
   letterSerial?: number
   trust?: Record<string, number>
   demonstration?: import('./contacts').Demonstration
@@ -135,7 +139,7 @@ type Brief = ReturnType<typeof offer> & {
   due: number
   attempt?: number
   replacement?: boolean
-  draft?: { parts: number[]; plan?: Plan }
+  draft?: { parts: number[]; plan?: Plan; source?: string }
 }
 // Older v14 saves may already have letter-<count> on the bench.
 function nextLetter(state) {
@@ -186,6 +190,7 @@ function offer(state, index: number) {
     ...(original?.parts && {
       matchParts:[...original.parts], originalId:original.id, cause:state.patrol.id, finish:original.f,
     }),
+    ...(occasions[base.title] && { occasion: { ...occasions[base.title] } }),
     request: requestFor(index),
     brief,
     index,
@@ -401,9 +406,18 @@ export function evaluatePatron(job, item, day = 1) {
   return { accepted, checks, late, strong, excellent, bonus, paid, standing, verdict, referral, praise, mismatch }
 }
 
+export function fitReport(job, item, day: number) {
+  const { accepted, checks, late, verdict } = evaluatePatron(job,item,day)
+  const scores = checks.map(c => c.key+' '+c.score).join(' · ')
+  const standard = job.minimum ? 'minimum '+job.minimum+(checks.length>1?' each':'') : 'preferred, no minimum'
+  const result = accepted ? 'Meets the brief' : verdict
+  const timing = !job.due ? '' : late ? ' · Late, no premium or trust' : ' · On time'
+  return job.title+' · '+scores+' · '+standard+' · '+result+timing
+}
+
 export function deliver(state: Career, trial: boolean, item: any) {
   const job = state.active
-  if (!job || !state.shop || !state.signature || !state.shop.items.includes(item))
+  if (!job || !state.shop || !state.signature || !state.shop.items.includes(item) || reserved(state.shop,item.id))
     throw Error('No active delivery')
   const result = evaluatePatron(job, { ...item, f: state.finish }, state.shop.day)
   if (!result.accepted || !claimItem(state.shop, item.id)) throw Error(result.verdict)
@@ -414,8 +428,13 @@ export function deliver(state: Career, trial: boolean, item: any) {
   changeReputation(state, regionId, standing)
   const repeated = state.archive.filter((p) => p.title === title).length
   const gain = repeated >= 2 && !excellent ? 0 : trial ? 2 : 1
+  const dealSerial = (state.dealSerial ?? 0) + 1
+  const { honor, reason } = naming(state, job, item)
   const piece = {
-    ...structuredClone(item),
+    ...transferRecord(item, 'deal-' + dealSerial, state.shop.day, job.occasion?.owner ?? client),
+    ...(job.occasion && { occasion: { ...job.occasion } }),
+    ...(honor && { honor }),
+    ...(reason && { unnamed: reason }),
     orderId,
     patronId,
     regionId,
@@ -442,6 +461,7 @@ export function deliver(state: Career, trial: boolean, item: any) {
   return {
     ...state,
     ...(patrol && { patrol }),
+    dealSerial,
     active,
     otherBriefs,
     trust,

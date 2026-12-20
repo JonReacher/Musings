@@ -25,7 +25,7 @@ type StageResult = {
 }
 ```
 
-- `beginWork(shop, type, parts, stamp, count, save, order?: OrderRef & { request?: Request }, draft?: Plan): boolean` validates the entire request, reserves a serial ID per piece, deducts one charcoal and two units of the design material per piece, and saves before starting the timer. The UI submits one piece. Older pending groups retain their original challenges. Each entry in `shop.pending` has its own design, signature, stage, challenges and results. The group shares the interaction trace.
+- `beginWork(shop, type, parts, stamp, count, save, order?: OrderRef & { request?: Request }, draft?: Plan, source?: string): boolean` validates the entire request, reserves a serial ID per piece, deducts one charcoal and either two units of the design material or one matching regional billet per piece, and saves before starting the timer. The UI submits one piece. Older pending groups retain their original challenges. Each entry in `shop.pending` has its own design, signature, stage, challenges and results. The group shares the interaction trace.
 - New challenges save the [fraction of the mastered interval](SKILL_AND_TIMING_BASELINE.md#session-09-proficiency) at reservation. Version 1 covers existing reservations and all new daggers. Version 2 covers new swords, axes, polearms and maces. It scales the near-hit limit, quench partial credit and lift penalties by the saved fraction up to 0.55. Both use the design’s hammer pattern, a 4,400 ms heat sweep and a 3,200 ms wheel sweep. Both the dialog and scorer read the saved challenge. Missing `timing` keeps the original tier-only hammer and ceiling-based heat and wheel settings. Leave pending and held groups intact through migration, named restore and bench changes. Any future change to the interpretation of a stored fraction needs its own timing version.
 - `resolveStage(state, id, stage, score, trace, save): boolean` takes the **original** lead ID and stage captured when the interaction opened. Stale callbacks, wrong stages and insufficient stamina return false. Success applies costs, advances the calendar, records each result, moves survivors to the next stage or stock, then saves. Scrap consumes committed materials. Final stock retains the ID, design, material index, signature, results and optional commission reference.
 - Return a score from 0 through 100 and diagnostic codes. Use `gradeCap` (0 Rough through 3 Masterwork) and `valueFactor` (0 through 1) to constrain quality and value. Each minimum survives subsequent stages. The existing skill ceiling also applies. The score alone does not change the grade.
@@ -61,7 +61,7 @@ The grind result’s optional `stockLeft` records the signed error for each fina
 
 These v14 fields are optional. Leave them absent on older saves. The [contact](../contacts.test.ts) and [patrol](../patrol.test.ts) checks round-trip the state between actions.
 
-- [Wren](../contacts.ts) takes an uncommitted dagger ID and the guard the player saw. `demonstration` records the reply and shop minute. Only the first reply adds to `trust.wren`. A quote holds no stock. At confirmation `sellPair` rechecks the matching IDs, parts, grades and values before claiming either piece. `pairSale` holds both actual pieces, the paid quote, time and deal ID separately from patron deliveries. It counts neither toward the court nor against an active brief.
+- [Wren](../contacts.ts) takes an uncommitted dagger ID and the guard the player saw. `demonstration` records the reply and shop minute. Only the first reply adds to `trust.wren`. Both the demonstration and the quote exclude reserved set members. A quote holds no stock. At confirmation `sellPair` rechecks the matching IDs, parts, grades and values before claiming either piece. `pairSale` holds both actual pieces, the paid quote, time and deal ID separately from patron deliveries. Its members share a deal number from the same sequence as commissioned and set sales. Collection reads both snapshots directly from the receipt. Restoring a save checks these physical IDs when recovering the serial counter. The sale leaves court progress and active briefs alone.
 - `supplier` records who introduced Wulfric, when and why. Wren checks the original deal ID. Nell checks the first and last purchases in `woolfordTrade`. The [atlas](../atlas/map.js) projects the single saved introduction onto Hrafnaburh. A purchase requires a completed stop with no trip underway, the current quote, funds and stock for the day. `ironPurchase` stores the last purchase minute. Closing the visit saves the transaction with the cleared arrival. Charcoal and wrought iron use existing stock indices 1 and 4. The player can spend these supplies normally. No courier entry is created.
 - The [handover](../career.ts) schedules one [patrol](../patrol.ts) for the first new First Light sale with identifiable fittings. It freezes both IDs, the sale minute, the due minute and the [same duel result as playback](../sword-bout.ts). The original sale retains its payment, trust and standing. The clock settles the report before each midnight visitor check and at the end of the advance. An absent `patrol.standing` means pending. A number, including zero, is the actual applied change.
 - Second Watch (index 9) is available while that report is settled and incomplete. The accepted letter freezes its cause, four matching part IDs and preferred finish. Delivery saves the report ID on the new receipt and the new order ID on `patrol.completed`. Count this delivery for the archive and serials but exclude it from the first four story steps. [Because of](../patrol-ui.ts) follows the report to the original order ID **and** item ID. Collection displays the physical ID when available. New pieces carry `appearanceVersion: 1` for the current part, finish, wear, measurement and mark conventions.
@@ -120,3 +120,25 @@ When adding room entry, dispose the departing workshop and reuse the object view
 ## Regression checks
 
 Run `npm run test:sim`. With the local server on port 3000, run `node test.cjs` and the focused browser suites including `node regional-map.browser.test.cjs`. Browser fixtures remain outside the game bundle.
+
+## Session 11 · Provenance
+
+`appearanceVersion: 1` identifies the signed item’s render fields. `appearance` reads the same fields on legacy records. `origin` retains the original forge day and commissioning IDs. `naming` checks the saved occasion, grade, individual scores and previous use. Only an accepted handover writes `honor` or `unnamed`, `firstOwner`, `dealId` and a dated `history` entry. `restoreSerials` protects old IDs across stock, queues, gifts and archives.
+
+## Session 12 · Materials
+
+`shop.billets` maps source IDs to whole bundles and defaults to empty. The optional final `source` in `beginWork` reserves one matching bundle per piece in place of two bars. `material` remains the existing index. Smelting returns ordinary metal.
+
+## Session 13 · Build a set
+
+`shop.sets` holds a serial, name and exactly two member IDs per entry. `reserved` derives membership from this list. `assemble` rejects duplicate or committed members and clears equipment. `dismantle` removes only the reservation. A missing member can still be released.
+
+## Session 14 · Sell a set
+
+`acceptPair` stores one optional `pairOrder`. `quoteSet` checks both unique members, current reservations, group standing or accepted terms and buyer fit. `sellSet` rechecks the quote before either claim. One action updates stock, silver, regional standing and `setSales`. `collection` exposes both item snapshots sharing one deal ID. Each receipt carries the price once.
+
+`memberWeight` returns kilograms for the card and quote. It reads `finished.values[1]` on a measured sword and falls back to `stats[4]` on daggers and legacy designs. A changed mass invalidates an outstanding quote.
+
+## Session 15 · Fit and rework
+
+`fitReport` reads `evaluatePatron` for the selected brief. `finishTime` and `forecast` use the same closed hours as `advanceWork`. `resolveGrind` retains optional `edgePasses` on stock with an unused pass. `stockPass` and `reworkStock` use the original challenge and `appraise` to update one piece in place. The player pays half the saved grind time and stamina rounded up. The extra pass gives no XP. The dated history records the section and both scores. A fresh quote is required after a change.

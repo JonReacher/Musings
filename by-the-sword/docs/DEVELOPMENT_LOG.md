@@ -390,6 +390,65 @@ The build, all twelve simulations, asset checks and gamepad unit tests passed. T
 
 **Verified through 08. Stay on Session 10.** Compare Iven’s invitations on `/recommended.html` and `/first-light.html`. The laptop and physical Xbox checks remain open. Compare a dagger and sword in the trough, then hold RT past four seconds and listen as the blade lifts.
 
+## 2026-12-20 · Session 11 · Provenance · c12fcf7
+
+[Provenance](../provenance.ts), workpiece, career and Collection retain the signed design, original order and dated handover. Eligible swords earn a [ranked name](../sword-names.ts).
+
+Build, 13 simulation suites and [fixed-size Chromium comparison](../collection.browser.test.cjs) passed. Enid paid for both blades. Only the 90/90/90 sword earned Blue Heron. Stock, routine work and daggers stayed unnamed.
+
+Next · Compare two regional sources on one design without changing the original stock indices. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Session 12 · Materials · 37c3086
+
+[Billets](../billets.ts) from Acworth and Wulfhamstead replace two Tier I bars at the Forge. Trade, drafts, stock and Collection keep the source.
+
+Build, 14 simulations, the gallery and [billet browser check](../billets.browser.test.cjs) passed. The same dagger costs 8 silver and 45 minutes to supply locally or 12 silver and 15 minutes by express delivery.
+
+Next · Reserve two stock daggers by ID and test removal and dismantling across reload. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Session 13 · Build a set · 0ca57ad
+
+[Matched sets](../set-book.ts) in Inventory and Display show each dagger, matching detail and total. [Reservations](../sets.ts) protect members until dismantled.
+
+Build, 15 simulations and [Chromium](../sets.browser.test.cjs) passed. Checked sale, claim, smelt, gift, village, patron, equipment, double reservation, portraits and dismantling across reload.
+
+Next · Compare a collector’s commission with an unsolicited offer and test refusal before claiming both IDs. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Session 14 · Sell a set · 980cb09
+
+[Set trade](../set-trade.ts) adds a commissioned pair, unsolicited offers, grade negotiation and one receipt with both items in Collection. Open Matched sets in Commissions or Inventory.
+
+Build, 16 simulations and the [set browser check](../sets.browser.test.cjs) passed. The same pair met 100 and missed 110. Checked the standing boundary, unchanged stock on refusal, one payment, missing and stale members, a mixed set and a simulated Xbox name.
+
+Next · Compare Mara and Tide Line at 80/80/55, then test an overnight grind and the weaker reserved dagger. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Session 15 · Fit and rework · 9e8e452
+
+[Inspections](../career.ts) explain the buyer’s stage requirements. The [wheel](../grind-ui.ts) forecasts both finishes. Eligible stock and reserved members can use the one remaining pass.
+
+The build and 17 simulation suites passed. At 80/80/55 Mara accepted and Tide Line missed by five. [Chromium](../fit.browser.test.cjs) compared 22:00 with 07:45 tomorrow, restored a named save, reworked the weaker tip and confirmed one payment of 110 silver after reload.
+
+The Chromium suite passed against the local development build. Also ran the commission board, regional map, Mara demo, grind and proficiency browser checks, assets and gamepad checks. Repeated the focused Collection, billet, set and fit checks during integration. Simulated full storage while accepting a set commission and verified that the old save survived. The [Guide](../start-menu.ts) and [play instructions](../README.md#collecting-and-selling-sets-in-the-development-build) explain the new actions. No release files changed.
+
+Next · Compare the existing master and Iven conversations in `workshop.ts` with [the voice examples](GAME_DESIGN.md#writing-a-characters-voice). Start the outlaw or merchant’s reply from an actual item record and check Later, focus and reopening. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Review of Sessions 11–15 · 713546e
+
+Compared the five commits from `c12fcf7` with the roadmap. Rebuilt the game and ran all 17 simulation suites, the asset and gamepad checks and the four focused browser scenarios. Two display errors survived those original tests.
+
+- [Collection](../main.ts) showed the old letter as #1 alongside Blue Heron #1. The letter had no ID. The list and detail now say “ID unrecorded” and the list omits the unknown mark. The [browser test](../collection.browser.test.cjs) opens both records after reload.
+- [Matched sets](../set-book.ts) and [quotes](../set-trade.ts) used a sword’s 1.30 kg pattern rating while Stock showed its measured 1.10 kg. They now share [memberWeight](../sets.ts). The [trade test](../set-trade.test.ts) failed on the original code and now covers the correct mass, a stale quote, an older item and the saved sale. The [set browser test](../sets.browser.test.cjs) checks the card.
+
+Strengthened [reservation tests](../sets.test.ts) with enough stamina to smelt and enough stock to fill a three-dagger order. Both actions failed while reserved and succeeded after dismantling. The [fit test](../fit.test.ts) uses the hammer, quench and grind scorers on both daggers. A rushed tip left the dagger Common with an edge score of 71. One pass raised the edge score to 83 and the grade to Fine. The 110-silver commission paid once. A separate comparison on Mara’s deadline kept the improved grade but lost the bonus and trust after closing.
+
+Additional review runs used temporary test scripts. The same dagger used standard bars or a regional billet. Acworth cost 8 silver and 45 minutes. Wulfhamstead cost 12 silver and 15 minutes. Across 432 unsolicited offers varying both grades, second weapon, guard, standing, buyer and requested price, 175 settled once and 257 left the career unchanged. Removing either member blocked all 350 attempts on otherwise eligible sales. All 72 finish forecasts matched the calendar.
+
+One simulated career covered all five sessions across reloads. Enid paid for an unnamed Fine sword. Two daggers made with the regional billets kept their sources and the weaker dagger’s rework history through a single set sale. Enid then paid for Blue Heron. Collection showed four weapon IDs across three deals and retained the older letter.
+
+The corrected build passed all 17 simulation suites, assets, simulated controller checks and focused Chromium runs for Collection, billets, sets and fit. The broader browser suite ran during the original implementation. This review used scripted careers and inputs. The price balance and a full human playthrough remain unverified.
+
+Next · Resume Session 16 with the master and Iven conversations in `workshop.ts`. The earlier 09–10 laptop, speaker and physical Xbox checks remain open.
+
 ## 2026-12-20 · Requested Sessions 16–18 · c12fcf7
 
 Started `by-the-sword/16-18-people-trade-news` at the verified tip of `main`. The handoff still had 10 open. The owner explicitly requested 16–18. No integrated 11–15 changes were present. Used the saved item and order IDs, existing iron and charcoal, one immediate stock offer and the shared clock. The sequential position remains **verified through 08, current 10**. No release files or deployment changes.
@@ -417,3 +476,11 @@ Chromium used software WebGL. The player approved Wren and Wulfric after the por
 The owner approved Wren and Wulfric after the iron merchant turned to face the player. [Wulfric’s portrait](../textures/portraits/wulfric.webp) retains the wharf, red tunic and two billets. The [journal](../contact-ui.ts), [map](../atlas/map.js) and [Nell’s stall](../regional-map.ts) share his name from [contacts](../contacts.ts). Updated the introduction, tests, guide and controls.
 
 The development build, assets and 14 simulations passed. Chromium passed [both introductions](../contacts.browser.test.cjs), [Wharf through Collection](../wharf.browser.test.cjs) and [regional travel](../regional-map.browser.test.cjs). Checked the portrait and map pin at 1280 × 720. A separate test bought iron in the previous build, reloaded in the new one and verified the same save data and daily limit. Keep Session 10’s laptop and controller checks open. Reconcile Sessions 11–15 before releasing the full group.
+
+## 2026-12-20 · Combined release of Sessions 11–18 · afa46f2 and f860b40
+
+Joined the six commits from `by-the-sword/sessions-11-15` with the consolidated conversations, trading, patrol reports and approved artwork on `by-the-sword/release-11-18`. Both started at `c12fcf7`. Kept the reviewed [Collection](../main.ts) labels and [workpiece](../workpiece.ts) appraisal alongside [patrol links](../patrol-ui.ts), the due-minute check in [shift](../shift.ts) and matching terms in [career](../career.ts).
+
+[Wren](../contacts.ts) checks both IDs against free stock at confirmation. Her receipt and the [Collection](../set-trade.ts) share the same two snapshots and one deal ID. [Recovery](../provenance.ts) counts those items when restoring a save. A regression reserved the two pieces after a quote, checked the refusal, dismantled the set, sold the pair once and retained Aldith’s order. Wulfric supplies two ordinary bars. The Trade menu’s regional billets remain separate.
+
+A clean release build passed all 19 simulations, the workshop asset check and the gamepad check. The [Wharf scenario](../wharf.browser.test.cjs) showed both daggers in Collection alongside two sword deals and traced Second Watch to First Light. Chromium also passed the fixed-size comparison, regional billets, set reservations and overnight rework. Checked local documentation links, active names and the compiled introduction. The next campaign task is [19 · Apprentice](CAMPAIGN_ROADMAP.md). The earlier laptop, speaker and physical Xbox checks remain open.

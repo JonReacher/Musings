@@ -82,7 +82,7 @@ export function meetWulfric(state: Career, returnTo: HTMLElement, leave: (change
   const name = state.supplier!.by === 'wren' ? 'Wren' : 'Nell'
   converse({
     speaker:ironMerchant.name, portrait:ironMerchant.id, place:wharf + ' · Iron merchant',
-    heading:'Wrought iron · Two billets',
+    heading:'Wrought iron · Two bars',
     message:sold ? 'The last two went into your wagon. Come back with the morning tide.' :
       !available ? 'I paid the boatman in silver. He wouldn’t take a promise, and neither will I.' :
       name + ' sent you? Look at the cut ends. Both off the same bar. I kept them dry all the way upriver.',

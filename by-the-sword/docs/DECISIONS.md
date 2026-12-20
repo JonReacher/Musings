@@ -223,9 +223,33 @@ Use [Q1](../audio/quench-knife.wav) for daggers and spearheads. Both current pol
 
 Start [G2](../audio/grindstone.wav) when the steel touches the wheel. Repeat the steady part of the recording so a long hold sounds like one pass. Lift, interruption or setting the piece aside ends contact immediately, even if the recording is still loading. Only an actual new contact should play the opening scrape again.
 
+## 2026-12-20 · Provenance
+
+Freeze the occasion on acceptance. Use the signed item as the versioned design and record its original commission separately from the releasable reservation. This keeps an old letter or a resale from rewriting the maker’s history. Retain the title for referrals. Use each rank once, within its group, leaving Excalibur unused.
+
+## 2026-12-20 · Materials
+
+Use a cheaper local billet and a faster delivery from Wulfhamstead. Both must work for the same Tier I recipe. Keep ordinary bars and free salvage available. Separate bundle counts preserve the lot indices for nails and horseshoes.
+
+## 2026-12-20 · Build a set
+
+Reserve existing signed stock by ID. Allow different grips with a shared guard or pommel. Unlinking a commission and dismantling a set are independent. Block individual disposal at the claim boundary as well as in the menus.
+
+## 2026-12-20 · Sell a set
+
+Use four local standing for a 10% increase and require Fine on both pieces. Aldith pays a quarter extra for matching guards on unsolicited offers. Iven pays the individual sum for consistency. A separate fixed 100 or 110 silver pair commission freezes terms without competing for the selected forge letter. Keep set receipts out of individual referrals and court progress.
+
+## 2026-12-20 · Fit and rework
+
+A deferred pass uses the same three recorded passes, timing settings and skill ceiling as an immediate retry. Apply the result on lift, even when worse. Either path consumes the one retry and caps improvement at 12. Omit the action on older stock without pass evidence. A late piece retains its scores and grade.
+
+## 2026-12-20 · Consistent item records
+
+List a weapon by its saved ID. An older receipt without an ID stays unnumbered because its position in Collection can coincide with another weapon’s ID. Use the same finished mass in Stock, Matched sets and sale quotes. The appraisal weight remains available for daggers and older items without measurements.
+
 ## 2026-12-20 · Wren, Nell and the wharf
 
-Give [Wren](../contact-ui.ts) a reason to remember a guard before she buys anything. A private demonstration changes only her trust. The player can keep the dagger. Her one immediate pair offer uses two finished stock IDs and an explicit premium. It avoids leaving a reservation behind when the player chooses Later. Reconcile this sale with the general set work when Sessions 13–14 land.
+Give [Wren](../contact-ui.ts) a reason to remember a guard before she buys anything. A private demonstration changes only her trust. The player can keep the dagger. Her one immediate pair offer uses two finished stock IDs and an explicit premium. It avoids leaving a reservation behind when the player chooses Later. Only free stock is eligible. A named set must be dismantled before Wren can buy its members. Her private sale now uses the same deal counter and Collection entries as other pairs while leaving public standing and Aldith’s terms alone.
 
 Either buyer can introduce the [iron merchant](../contacts.ts). Keep the first introduction, mark one town and check stock and funds separately on each visit. Two ordinary market days give players a path even when they keep the pair. Both sellers use the current material slots so an introduction never becomes a requirement for forging. The prices, premium and daily limits are playtest values.
 
@@ -235,6 +259,8 @@ Resolve [the duel](../sword-bout.ts) once for the letter at handover and apply i
 
 ## 2026-12-20 · Wulfric at the wharf
 
-The owner chose a male iron merchant for Hrafnaburh, asked for direct eye contact and approved the final portraits of Wren and Wulfric. [Wulfric](GAME_DESIGN.md#meeting-someone) holds up the two billets and looks straight at the player. Vary the gaze across the cast so the speakers have different poses. Keep Iven as the reference for the sculpted style.
+The owner chose a male iron merchant for Hrafnaburh, asked for direct eye contact and approved the final portraits of Wren and Wulfric. [Wulfric](GAME_DESIGN.md#meeting-someone) holds up the two iron bars and looks straight at the player. Vary the gaze across the cast so the speakers have different poses. Keep Iven as the reference for the sculpted style.
 
 Both routes still introduce the same supplier. The [saved introduction](CAREER_INTERFACES.md) records the source of the referral and the game stores the last purchase separately. Changing the merchant’s name and portrait leaves both records intact.
+
+The two bars at Wulfric’s stall go into ordinary stock. Reserve the word “billet” in the trading interface for the single regional bundle that replaces two bars at the Forge. The same Tier I design can use either supply.

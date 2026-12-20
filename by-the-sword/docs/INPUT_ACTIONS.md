@@ -1,6 +1,6 @@
 # By The Sword · Input actions
 
-This inventory covers the development build including [River Gate audio](../README.md#river-gate-audio) and [Wren, Wulfric and Second Watch](../README.md#wren-wulfric-and-second-watch). Start at [Forge](#three-ways-to-reach-forge) or jump to [walking](#walking-and-the-yard), [desk](#journal-and-stations), [orders and staff](#orders-and-staff), [saves](#rest-and-named-saves), [gallery](#design-tools-and-stock), [timed work](#timed-work), [inspection](#model-viewer-mark-and-delivery) or [travel](#map-and-correspondence).
+This inventory includes the [River Gate audio settings](../README.md#river-gate-audio), [materials](#session-12--materials), [set assembly](#session-13--build-a-set), [selling a set](#session-14--sell-a-set), [rework](#session-15--fit-and-rework) and [Wren, Wulfric and Second Watch](../README.md#wren-wulfric-and-second-watch). Start at [Forge](#three-ways-to-reach-forge) or jump to [walking](#walking-and-the-yard), [desk](#journal-and-stations), [orders and staff](#orders-and-staff), [saves](#rest-and-named-saves), [gallery](#design-tools-and-stock), [timed work](#timed-work), [inspection](#model-viewer-mark-and-delivery) or [travel](#map-and-correspondence).
 
 ## Reading the tables
 
@@ -229,3 +229,19 @@ Use a fresh browser profile so testing cannot overwrite a real career. Note the 
 ## Recheck after an input change
 
 Build and serve `dist/` on port 3000 following the [README](../README.md). Run `node test.cjs`, `npm run test:sim` and the affected focused suites. [Input](../input.browser.test.cjs) checks focus changes, held Enter, Escape and Space, text entry and reload. [Workshop](../workshop.browser.test.cjs) checks Forge routes, Escape returning to the desk, manual takeover and reload during a walk. [Yard](../yard.test.ts) samples full route segments and movement between frames. [Specs](../specs.browser.test.cjs) exercises the measured sword and replay. [Hammer](../hammer.browser.test.cjs) holds Enter across the stage boundary. [Grind](../grind.browser.test.cjs) checks intentional holds, interruption and lift. [Menus](../menus.browser.test.cjs) checks keyboard, mouse and simulated controller navigation on desktop and narrow viewports. [Gamepad](../gamepad.browser.test.cjs) follows the opening career through named restore and travel using simulated controller samples. Keep a separate record for physical devices.
+
+## Session 12 · Materials
+
+At Trade activate an affordable billet with a Button or A. At Forge choose two bars or a named Tier I source in the catalogue with the same controls. Forge stays disabled for missing supplies. The catalogue redraws on selection. [Chromium](../billets.browser.test.cjs) covered pointer and reload. Pad path read.
+
+## Session 13 · Build a set
+
+Choose Matched sets in Inventory or Display. Click two cards, use Button controls or move and press A. Name & reserve needs a shared guard or pommel. Type a name or use the pad text grid. Select a reserved card for 3D Stock and View set to return. Confirm Dismantle to release. Close, Escape or B returns to Inventory. [Browser check](../sets.browser.test.cjs) covered mouse and Enter. Pad grid traced.
+
+## Session 14 · Sell a set
+
+Open Matched sets from the board or Inventory. Use Button or A to accept terms, release a contract, review offers or select a qualifying price. Locked and refused quotes are disabled. Confirm to sell. [Set browser test](../sets.browser.test.cjs) covered commission acceptance, simulated pad naming, sale and Collection on reload.
+
+## Session 15 · Fit and rework
+
+Review the regular and extra finish times at the wheel. In Stock or Matched sets, choose Rework by item number with a Button or A. Missing pass evidence or a used retry hides the action. Low stamina disables it. The wheel focuses Contact. Use the same angle and lift controls as the original pass. Cancel rework or B before lift leaves the blade alone. Lifting commits the result and returns to the previous screen. [Chromium](../fit.browser.test.cjs) tested keyboard lift and pointer selection after a named restore. Physical controller feel remains open.
