@@ -1,3 +1,5 @@
+import {setBook} from './set-book'
+import {reserved} from './sets'
 import {billets,bundles,buyBillet} from './billets'
 import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron,introductionFor} from './career'
 import {commissionBoard, title, client} from './commission-board'
@@ -66,7 +68,7 @@ function bag(){
  return '<div class="bag">'+mat.map((m,i)=>`<div>${supplyIcon(i)}<div><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></div></div>`).join('')+'</div>'+billets.filter(b=>bundles(s,b.id)).map(b=>'<p>'+b.name+' billets · '+bundles(s,b.id)+'</p>').join('')}
 function next(): [number,string,string?] {
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
- if(state.active&&s.items.some(a=>evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
+ if(state.active&&s.items.some(a=>!reserved(s,a.id)&&evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
  if(s.stamina<10)return [4,'Sleep at the cot to recover stamina and refresh daily salvage.','rest']
  if(!s.stock[1]&&s.stock[0]<2&&s.lootDay===s.day)return [4,'Rest to refresh daily salvage.','rest']
  if(!s.stock[1])return s.stock[0]>=2?[0,'Turn two hardwood into charcoal at Refine.','ref0']:[2,'Collect daily salvage for more hardwood.','loot']
@@ -231,7 +233,7 @@ function refreshments(){
  }).join('')+action('Return to work',closeDesk)
 }
 function exhibit(){
- return [false,true].map(small=>'<small>'+(small?'Dagger table':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.open(true))
+ return setsButton()+[false,true].map(small=>'<small>'+(small?'Dagger table':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.open(true))
 }
 function hud(){
  $('log').textContent='Day '+s.day+' · '+clock(s)+' · Journal'
@@ -261,12 +263,13 @@ function smelter(){
  (s.items.map((item,i)=>{
  const energy=cost(s,16)
  return action(item.name+(item.id?' #'+item.id:'')+' · 1 charcoal · '+energy+' stamina · '+forecast(s,45),()=>run('Salvage · '+item.name,duration(s,3+item.tier*.55),()=>{
+ if(s.items[i]!==item)return
  const msg=smelt(s,i)
  if(!msg)return
  record(s,item.id?3+item.tier:Math.max(4,item.tier+2),2,roll(level(s),item.tier*5).q)
  advanceWork(state,45)
  commit(msg,'smelt')
- }),s.stock[1]>=1&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')}
+ }),!reserved(s,item.id)&&s.stock[1]>=1&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')}
 function quote(cost){
  const n=state.silver-cost
  return n<0?(-n)+' silver short':n+' silver left'}
@@ -329,12 +332,16 @@ function forgePanel(){
  if(!ready(s))return gallery+tools+'<p>Make nails and reach Smithing 5 to sign your mark. First dagger at 10.</p>'
  return (!state.signature?action('Choose your mark',edit,true,'stamp','primary'):'')+gallery+tools}
 function rest(){return book.bed()}
+function setsButton(){
+ return action('Matched sets · '+(s.sets?.length??0),()=>setBook(state,studio,commit),true,'manageSets')
+}
 function pack(){
- return spread(['Stock',action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7))+ (action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ return spread(['Stock',action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7))+ (action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+setsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
+ (reserved(s,a.id)?'<span>Reserved · '+reserved(s,a.id).name+'</span>':
  (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
- (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
- link('Sell · '+(a.value||5),()=>{take(s,i);state.silver+=a.value||5;commit('Sold '+a.name)},'sell'+i)+link('Smelt →',()=>go(1))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()])}
+ (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{if(reserved(s,a.id))return;s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
+ link('Sell · '+(a.value||5),()=>{if(s.items[i]!==a||!take(s,i))return;state.silver+=a.value||5;commit('Sold '+a.name)},'sell'+i)+link('Smelt →',()=>go(1)))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()])}
 function perksPanel(){
  return spread(['Endurance','<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+

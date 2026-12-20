@@ -1,3 +1,4 @@
+import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
 import {evidence} from './provenance'
 import {forgeJob,jobById} from './career'
@@ -49,7 +50,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
  $('bench').classList.add('active')
  document.body.classList.remove('designing')
  }
- function open(items=false,tool=-1){
+ function open(items=false,tool=-1,selectedId?:number){
  tools=tool>=0;good=tools?tool:0
  const selected=forgeJob(state)
  plans=types.map((_,i)=>simple(i).fill(0));t=family(selected)??0;j=0
@@ -60,7 +61,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
    if(selected.draft.source)sources.set(t,selected.draft.source)
    if(selected.draft.plan)specs.set(t,selected.draft.plan)
  }
- stock=items;idx=filter=0;msg=''
+ stock=items;filter=0;idx=selectedId?state.shop.items.findIndex(a=>a.id===selectedId):0;msg=''
  migrate(state.shop)
  document.exitPointerLock?.()
  $('shop').hidden=true;main.hidden=true;root.hidden=false
@@ -84,7 +85,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
  idx=Math.max(0,Math.min(idx,s.items.length-1))
  const item=s.items[idx],piece=stock?item:{...sample(t,p),...user.signature}
  const order=stock?jobById(state,item?.commission?.orderId):linked()
- const assignment=order?'◆ '+orderTitle(order)+' · '+client(order):'Workshop stock'
+ const set=stock&&reserved(s,item?.id)
+ const assignment=set?'Set · '+set.name:order?'◆ '+orderTitle(order)+' · '+client(order):'Workshop stock'
  const locked=p.some((v,i)=>v&&!s.parts[t][i].includes(grade(v)))
  if(billet(sources.get(t))?.material!==d.mat)sources.delete(t)
  const source=billet(sources.get(t))
@@ -150,8 +152,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
    })
  }
  list.scrollTop=old
- $('purchase').innerHTML='<div role="status">'+(msg||(!stock?(reason||(source?source.name+' billet':2+' '+materials[d.mat])+' · 1 charcoal · '+forgeEnergy+' stamina · ~'+value(t,d.tier,normal)+' silver'):item?'After sale · '+(user.silver+(item.value||5))+' silver':'Choose Design to begin'))+'</div>'+
- (stock?item?'<div class="sale">'+(item.id&&[0,3].includes(item.type)?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
+ $('purchase').innerHTML='<div role="status">'+(msg||(set?'Reserved · Manage this set in Inventory':!stock?(reason||(source?source.name+' billet':2+' '+materials[d.mat])+' · 1 charcoal · '+forgeEnergy+' stamina · ~'+value(t,d.tier,normal)+' silver'):item?'After sale · '+(user.silver+(item.value||5))+' silver':'Choose Design to begin'))+'</div>'+
+ (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?'<div class="sale">'+(item.id&&[0,3].includes(item.type)?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
  stage.style.visibility=stock&&piece?'visible':'hidden'
  $('drawing')?.remove()
  if(stock)preview(piece||sample(t))
@@ -169,6 +171,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
    return
  }
  if(b.id==='leave'){home();return}
+ if(b.id==='viewSet'){home();$('bag').click();$('manageSets').click();return}
  if(b.id==='commission'){const item=s.items[idx];close();inspect(item);return}
  if(b.id==='toolsFamily'){tools=true;stock=false}
  if(a.good!=null){good=+a.good}
@@ -203,7 +206,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
    return
  }
  if(b.id==='sellA'&&s.items[idx]){
- const item=take(s,idx);state.silver+=item.value||5
+ const item=take(s,idx);if(!item)return;state.silver+=item.value||5
  msg='Sold '+item.name+' · +'+(item.value||5)+' silver';idx=Math.max(0,Math.min(idx,s.items.length-1));tone(800);save()}
  if(a.pattern==null&&a.tier==null&&a.source==null)$('catalog').scrollTop=0
  if(stock&&['makeA','stock'].includes(b.id)&&window.innerWidth<=800)window.scrollTo(0,0)

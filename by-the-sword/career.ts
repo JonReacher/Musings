@@ -1,3 +1,4 @@
+import { reserved } from './sets'
 import { naming, occasions, transferRecord } from './provenance'
 import { groups, setBench, unlink } from './commission-work'
 export const saveVersion = 14
@@ -371,7 +372,7 @@ export function evaluatePatron(job, item, day = 1) {
 
 export function deliver(state: Career, trial: boolean, item: any) {
   const job = state.active
-  if (!job || !state.shop || !state.signature || !state.shop.items.includes(item))
+  if (!job || !state.shop || !state.signature || !state.shop.items.includes(item) || reserved(state.shop,item.id))
     throw Error('No active delivery')
   const result = evaluatePatron(job, { ...item, f: state.finish }, state.shop.day)
   if (!result.accepted || !claimItem(state.shop, item.id)) throw Error(result.verdict)

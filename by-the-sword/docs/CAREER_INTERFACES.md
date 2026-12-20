@@ -119,3 +119,7 @@ Run `npm run test:sim`. With the local server on port 3000, run `node test.cjs` 
 ## Session 12 · Materials
 
 `shop.billets` maps source IDs to whole bundles and defaults to empty. The optional final `source` in `beginWork` reserves one matching bundle per piece in place of two bars. `material` remains the existing index. Smelting returns ordinary metal.
+
+## Session 13 · Build a set
+
+`shop.sets` holds a serial, name and exactly two member IDs per entry. `reserved` derives membership from this list. `assemble` rejects duplicate or committed members and clears equipment. `dismantle` removes only the reservation. A missing member can still be released.

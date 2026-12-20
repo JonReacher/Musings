@@ -1,4 +1,5 @@
 import { acceptCommission, evaluatePatron, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
+import { reserved } from './sets'
 import { groups } from './commission-work'
 import { patronPortrait } from './conversation'
 import { acceptOrder, deliver, matching, offers as orders, payments, visitors } from './shift'
@@ -32,7 +33,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
   function pending(job) {
     return groups(s).find(group => group[0].commission?.orderId === job.orderId)
   }
-  const pieces = job => s.items.filter(item => item.commission?.orderId === job.orderId)
+  const pieces = job => s.items.filter(item => !reserved(s,item.id) && item.commission?.orderId === job.orderId)
   function status(job) {
     if (!job.due) return 'Available'
     const work = pending(job)?.[0]

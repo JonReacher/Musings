@@ -405,3 +405,11 @@ Next · Compare two regional sources on one design without changing the original
 Build, 14 simulations, the gallery and [billet browser check](../billets.browser.test.cjs) passed. The same dagger costs 8 silver and 45 minutes to supply locally or 12 silver and 15 minutes by express delivery.
 
 Next · Reserve two stock daggers by ID and test removal and dismantling across reload. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Session 13 · Build a set · 0ca57ad
+
+[Matched sets](../set-book.ts) in Inventory and Display show each dagger, matching detail and total. [Reservations](../sets.ts) protect members until dismantled.
+
+Build, 15 simulations and [Chromium](../sets.browser.test.cjs) passed. Checked sale, claim, smelt, gift, village, patron, equipment, double reservation, portraits and dismantling across reload.
+
+Next · Compare a collector’s commission with an unsolicited offer and test refusal before claiming both IDs. Physical checks for 09–10 remain open.

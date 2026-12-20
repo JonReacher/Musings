@@ -3,6 +3,7 @@ import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
 import {effectContext, stopForgeSound} from './forge-audio'
 import {comparison} from './specs-ui'
+import {reserved} from './sets'
 import {appearance,evidence,naming,restoreSerials} from './provenance'
 import {offerReplay} from './commission-fights'
 import {controller, type PadView} from './controller'
@@ -264,7 +265,7 @@ $('library').onclick=()=>{
 }
 function complete(trial:boolean){
  const old=rank(),j=job()
- if(!state.active||!current||!shopState.items.includes(current)||!evaluatePatron(state.active,current,shopState.day).accepted)return
+ if(!state.active||!current||reserved(shopState,current.id)||!shopState.items.includes(current)||!evaluatePatron(state.active,current,shopState.day).accepted)return
  const next=deliver(state,trial,current)
  Object.assign(state,next);measure();if(current.type===0)state.firstSwordDeliveryMs??=state.playMs;current=null;save();tone(780)
  const d=next.archive[0]
@@ -325,6 +326,7 @@ function view(){
  resize()
 }
 function inspect(piece){
+ if(reserved(shopState,piece.id))return home()
  const job=jobById(state,piece.commission?.orderId)
  if(job?.index!=null&&job!==state.active){selectJob(state,job);save()}
  current=piece;state.finish=piece.f||0;view();reset();work()

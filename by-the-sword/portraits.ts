@@ -72,7 +72,7 @@ export function portraits(renderer: T.WebGLRenderer, scene: T.Scene) {
     for (const [key, request] of requests) {
       if (!queue.delete(key)) continue
       const journal = request.slot === -1
-      const root = journal ? '#shop.reading:not([hidden])' : '#atelier:not([hidden])'
+      const root = journal ? ':is(#shop.reading:not([hidden]), #setBook[open])' : '#atelier:not([hidden])'
       const selector = root + ' img[data-portrait="' + pending.get(key) + '"]'
       if (!document.querySelector(selector) || document.querySelector('#anvil, #heat, #grind')) {
         pending.delete(key)

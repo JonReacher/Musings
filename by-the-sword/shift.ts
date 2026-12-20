@@ -1,3 +1,4 @@
+import { reserved } from './sets'
 import {river,advanceShipments,transferItem,changeReputation} from './transactions'
 import { unlink } from './commission-work'
 function identifyOrders(x) {
@@ -327,7 +328,7 @@ export function matching(s, id) {
   return s.items
     .filter(
       (a) =>
-        a.id && (!a.commission || a.commission.orderId === order?.orderId) &&
+        a.id && !reserved(s,a.id) && (!a.commission || a.commission.orderId === order?.orderId) &&
         a.quality &&
         a.quality !== 'Rough' &&
         (id === 2 ? a.type === 3 : a.type === 0 && a.parts?.[1] === 2),
@@ -466,7 +467,7 @@ export function assign(s, task) {
   const x = init(s)
   if (!s.helper || x.debt || !task || s.helperXP < task.min*10 || s.energy < task.energy ||
       task.inputs.some(([i,n]) => s.stock[i] < n) ||
-      (task.item && !s.items.includes(task.item))) return false
+      (task.item && (task.item.id || !s.items.includes(task.item)))) return false
   if (task.item) s.items.splice(s.items.indexOf(task.item),1)
   for (const [i,n] of task.inputs) s.stock[i] -= n
   s.energy -= task.energy

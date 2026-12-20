@@ -230,3 +230,7 @@ Freeze the occasion on acceptance. Use the signed item as the versioned design a
 ## 2026-12-20 · Materials
 
 Use a cheaper local billet and a faster delivery from Wulfhamstead. Both must work for the same Tier I recipe. Keep ordinary bars and free salvage available. Separate bundle counts preserve the lot indices for nails and horseshoes.
+
+## 2026-12-20 · Build a set
+
+Reserve existing signed stock by ID. Allow different grips with a shared guard or pommel. Unlinking a commission and dismantling a set are independent. Block individual disposal at the claim boundary as well as in the menus.

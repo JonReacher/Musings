@@ -228,3 +228,7 @@ Build and serve `dist/` on port 3000 following the [README](../README.md). Run `
 ## Session 12 · Materials
 
 At Trade activate an affordable billet with a Button or A. At Forge choose two bars or a named Tier I source in the catalogue with the same controls. Forge stays disabled for missing supplies. The catalogue redraws on selection. [Chromium](../billets.browser.test.cjs) covered pointer and reload. Pad path read.
+
+## Session 13 · Build a set
+
+Choose Matched sets in Inventory or Display. Click two cards, use Button controls or move and press A. Name & reserve needs a shared guard or pommel. Type a name or use the pad text grid. Select a reserved card for 3D Stock and View set to return. Confirm Dismantle to release. Close, Escape or B returns to Inventory. [Browser check](../sets.browser.test.cjs) covered mouse and Enter. Pad grid traced.

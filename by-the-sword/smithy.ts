@@ -1,3 +1,4 @@
+import {reserved, type WeaponSet} from './sets'
 import {billet,bundles} from './billets'
 import {partName} from './partNames'
 import {need,ranks,value} from './craft'
@@ -18,6 +19,8 @@ export function fresh(){
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh> & {
+ sets?: WeaponSet[]
+ setSerial?: number
  billets?: Record<string, number>
  shift?: ReturnType<typeof import('./shift').init>
  held?: import('./workpiece').Workpiece[][]
@@ -58,12 +61,13 @@ export function refine(s:Shop,i:number){
  s.stock[a]-=n;s.stock[b]+=k;if(i)s.stock[1]--;if(i===7)s.stock[3]++
  return result+' · +'+k+' '+materials[b]+(i===7?' · +1 Crude iron':'')}
 export function take(s:Shop,i:number){
+ if(!s.items[i]||reserved(s,s.items[i].id))return null
  const [item]=s.items.splice(i,1)
  if(item===s.equipped||item.id&&item.id===s.equipped)s.equipped=null
  return item}
 export function smelt(s:Shop,i:number){
  const item=s.items[i]
- if(!item||!s.stock[1])return ''
+ if(!item||reserved(s,item.id)||!s.stock[1])return ''
  let result=spend(s,cost(s,16),14+item.tier*4,false,20+10*item.tier)
  if(!result)return ''
  take(s,i);s.stock[1]--
