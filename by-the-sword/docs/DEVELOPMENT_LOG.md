@@ -314,6 +314,12 @@ The initial checkout was at `5ce987f`. Fetched `main`, confirmed the Session 09 
 
 ## 2026-12-20 · Campaign design · The master at River Gate · 5f17b84
 
-Updated the [game design guide](GAME_DESIGN.md#the-master-blacksmith) with the old smith’s occasional assignments, dry asides on the first commission and first sword, a failed quench conversation and a gradual handover of responsibility. Proposed the first hammer and wheel upgrades through practice with him. Added a voice exercise for Iven, Nell and Lady Mara and a [new AI-generated Nell study](nell-portrait-study.webp) beside the existing Iven reference. Linked the guidance from [Sessions 16 and 19](CAMPAIGN_ROADMAP.md#1620--people-trade-and-a-reason-to-leave) and updated the decisions and handoff.
+Updated the [game design guide](GAME_DESIGN.md#the-master-blacksmith) with the old smith’s occasional assignments, dry asides on the first commission and first sword, a failed quench conversation and a gradual handover of responsibility. Proposed the first hammer and wheel upgrades through practice with him. Added a voice exercise for Iven, Nell and Lady Mara and a [new AI-generated Nell study](../textures/portraits/nell.webp) beside the existing Iven reference. Linked the guidance from [Sessions 16 and 19](CAMPAIGN_ROADMAP.md#1620--people-trade-and-a-reason-to-leave) and updated the decisions and handoff.
 
 Checked the Markdown links, rendered the tables and reviewed both portraits side by side at 240 × 320. The lesson sizes, pace and dialogue await playtesting. No gameplay code, published art or preview changed. **Stay on Session 10, verified through 08.** Start with the invitation on `/recommended.html`, compare `/first-light.html` and continue the outstanding physical Xbox and laptop checks.
+
+## 2026-12-20 · Session 10 · Nell’s approved portrait · 5216a0c
+
+Moved the approved 540 × 720 study into [Nell’s conversation](../textures/portraits/nell.webp) and pointed the guide and earlier log at that asset. Updated the decisions and handoff. The master and Lady Mara were shown together for review only. Iven and gameplay are unchanged.
+
+The development build and workshop asset check passed. Chromium fetched the exact approved bytes on arrival in Wulfhamstead, showed Nell again after reload and opened Woolford’s gift counter. Only the Nell image changed in the owner-only preview. The public game is unchanged. **Stay on Session 10, verified through 08.** Begin with the two First Light invitations, then repeat the map visit and outstanding controller and performance checks on the player’s laptop.

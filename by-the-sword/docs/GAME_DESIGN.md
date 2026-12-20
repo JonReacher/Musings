@@ -50,11 +50,11 @@ Before approving a brief, ask who pays, who will carry the weapon and what gives
 
 **Quartermaster Iven sets the portrait style.** Give every character the look of a sculpted 3D game model. Build the brow, cheeks and jaw from broad planes of light and shade. Group hair into shaped locks. Let a raised eyebrow or the set of a mouth carry the expression. Keep pores, individual hairs, fine wrinkles and fabric grain subdued. Give the old smith his years through a heavy brow, a crooked finger and the way he studies an edge over the end of his nose.
 
-| Iven · approved reference | Nell the factor · proposed study |
+| Quartermaster Iven · approved reference | Nell the factor · approved portrait |
 | --- | --- |
-| <img src="../textures/portraits/iven.webp" alt="Quartermaster Iven with sculpted brown hair and a mail collar" width="240"> | <img src="nell-portrait-study.webp" alt="Nell with sculpted copper curls, a raised brow and brass scales" width="240"> |
+| <img src="../textures/portraits/iven.webp" alt="Quartermaster Iven with sculpted brown hair and a mail collar" width="240"> | <img src="../textures/portraits/nell.webp" alt="Nell with sculpted copper curls, a raised brow and brass scales" width="240"> |
 
-Compare new portraits with Iven at dialogue size. The [current Nell](../textures/portraits/nell.webp) has finer skin and hair detail than he does. The study above simplifies her cheeks and curls while keeping her knowing look and merchant’s scales. Give **Lady Mara** her own likeness in Iven’s style. A folded letter with her brother’s seal could distinguish her. Keep the same degree of stylization across ages, occupations and social ranks.
+Compare new portraits with Iven and Nell at dialogue size. Nell’s sculpted curls and broad cheek planes keep her expression clear. The raised brow and brass scales tell us she’s weighing an offer. Give **Lady Mara** her own likeness in Iven’s style. A folded letter with her brother’s seal could distinguish her. Keep the same degree of stylization across ages, occupations and social ranks.
 
 Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue. Keep the speaker’s name, terms and replies in view together. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
 

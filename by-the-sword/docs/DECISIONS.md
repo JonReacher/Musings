@@ -182,3 +182,7 @@ Let Iven inspect the sword once at handover. Save his praise for the successful 
 The player endorsed the slower opening. Have [the master blacksmith](GAME_DESIGN.md#the-master-blacksmith) assign occasional work, tease the apprentice in private and give them more say as customers learn their name. Make his demonstrations the source of the [first lasting improvements](GAME_DESIGN.md#the-first-skill-upgrades). The size of each timing change needs testing. A player should be able to explain who taught them and feel the difference on the next piece.
 
 Write each speaker around a private concern and something they can observe. Iven sets the [visual standard](GAME_DESIGN.md#meeting-someone) across the cast. The current merchant portrait drifted toward photographic detail. Keep Nell’s scales and Lady Mara’s family story distinct. The guide includes a proposed study for Nell. Her playable portrait awaits a separate art decision.
+
+## 2026-12-20 · Nell at the Woolford market
+
+The player approved [Nell’s revised portrait](../textures/portraits/nell.webp). Use that same image in the game and the guide. Her sculpted curls, simpler facial planes and knowing expression carry Iven’s style into a different role. Keep his portrait unchanged.
