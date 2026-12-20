@@ -1,6 +1,6 @@
 import { padHandlers } from './gamepad'
 import { ranks } from './craft'
-import type { Challenge, Scorer } from './workpiece'
+import { forgiveness, type Challenge, type Scorer } from './workpiece'
 import './heat.css'
 
 export const durationMs = 4400
@@ -18,7 +18,7 @@ function timeAt(position:number) {
 type HeatSettings = Pick<Challenge, 'ceiling' | 'timing'>
 
 function bands({ceiling, timing}: HeatSettings) {
-  if (timing?.version === 1) {
+  if (timing) {
     // The arrow accelerates. Centre the interval in time at the 60% mark.
     const center = timeAt(60), half = 167 * timing.fraction / 2
     // Keep the opening bronze band even when the smith earns a higher ceiling.
@@ -31,7 +31,7 @@ function bands({ceiling, timing}: HeatSettings) {
 
 export function score(position:number, settings:HeatSettings) {
   const {low, high, safeLow, safeHigh} = bands(settings)
-  const miss = Math.max(low - position, position - high)
+  const miss = Math.max(low - position, position - high) / forgiveness(settings.timing)
   const reason = position >= 100 ? 'timeout' : position < low ? 'early' : position > high ? 'late' : 'ideal'
   const band = miss <= 0 ? 0 : miss <= 7 ? 1 : miss <= 15 ? 2 : position >= safeLow && position <= safeHigh ? 3 : 4
   return {
@@ -57,9 +57,9 @@ export function treatment(stage:HTMLElement, title:string, settings:HeatSettings
     <div class="metalView"></div>
     <div class="scale"><span>Low</span><b>Ideal</b><span>High</span></div>
     <div class="track"><em></em><i></i><strong>▲</strong></div>
-    <p role="status">Drag to inspect · Max ${ranks[settings.ceiling]}<br>Aim for gold. Outside the bronze band, the piece is lost.</p>
-    <button class="primary" autofocus>Heat Treat</button>
-    <button class="setAside">Set aside</button>`
+    <p role="status"><span class="forgeKeys">Drag</span><span class="forgePad" data-pad="RS">Turn</span> to inspect · Max ${ranks[settings.ceiling]}<br>Aim for gold. Outside the bronze band, the piece is lost.</p>
+    <button class="primary" data-pad="A" autofocus>Heat Treat</button>
+    <button class="setAside" data-pad="B">Set aside</button>`
   const view = dialog.querySelector<HTMLElement>('.metalView')
   const marker = dialog.querySelector('strong')
   const button = dialog.querySelector('button')
@@ -114,6 +114,7 @@ export function treatment(stage:HTMLElement, title:string, settings:HeatSettings
     tone(result.pitch)
     setTimeout(()=>tone(result.pitch * (result.factor ? 1.5 : .75)),130)
     button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
+    button.dataset.pad = 'A'
     button.onclick = event => {
       if(event.detail > 1) return
       close()
@@ -143,6 +144,7 @@ export function treatment(stage:HTMLElement, title:string, settings:HeatSettings
     heading.textContent = title+' · Heating'
     note.innerHTML = 'The arrow speeds up. Watch for the glow.<br>Quench inside the gold band.'
     button.textContent = 'Quench'
+    button.dataset.pad = 'RT'
     tone(196)
     // DOM timestamps share the performance clock, even when rendering delays dispatch.
     button.onclick = input => {

@@ -1,5 +1,5 @@
 #grind {
-  width:min(96vw,540px); padding:clamp(16px,4vw,30px); text-align:center;
+  width:min(96vw,650px); padding:clamp(14px,2.5dvh,24px); text-align:center;
   background:radial-gradient(ellipse at top,#303633,#111719 70%);
   user-select:none;
 }
@@ -9,28 +9,12 @@
 #grind .passes span { display:block; font-size:16px; color:#efd29d; line-height:1.1 }
 #grind .passes .current { border-color:#ffd583; background:#ce9b4424 }
 #grind .scene {
-  position:relative; height:clamp(90px,18dvh,155px); overflow:hidden; margin:10px 0;
-  background:radial-gradient(ellipse at bottom,#705033,#191d1d 65%,#101618);
+  position:relative; height:min(24dvh,32vw,210px); overflow:hidden; margin:10px 0;
+  background:radial-gradient(ellipse at 49% 87%,#80502c,#32261e 42%,#121719 79%);
   border-block:1px solid #ab8c575c;
 }
-#grind .stone {
-  position:absolute; left:50%; top:44%; height:100%; aspect-ratio:1;
-  transform:translateX(-50%); border-radius:50%; border:4px double #c5b296;
-  background:radial-gradient(circle,#332417 6%,#cca578 7%,#655039 12%,#211d1a 13%,transparent 14% 59%,#d0bfa899 60%,#655e54 62%),
-    repeating-conic-gradient(#a49a86 0deg,#594f44 12deg,#968a78 25deg,#786d5e 32deg,#352e28 33deg,#a49a86 36deg);
-  animation:wheel-spin 4s linear infinite;
-}
-@keyframes wheel-spin { to { transform:translateX(-50%) rotate(360deg) } }
-#grind .blank {
-  position:absolute; width:57%; left:calc(50% - (var(--section) + .5) * 19%); height:18%; bottom:64%;
-  transform-origin:calc((var(--section) + .5) * 100% / 3) bottom;
-  background:linear-gradient(#d4e3e6,#78909c 46%,#e8f2f0 52%,#86999e 90%,#eeeee8);
-  clip-path:polygon(0 0,83% 6%,100% 50%,83% 94%,0 100%);
-}
-#grind .blank b { display:block; margin-left:calc(var(--section) * 100% / 3); width:33.333%; height:100%; border-inline:2px solid #3c2612; background:#ffc35fab }
-#grind.holding .blank { bottom:56% }
-#grind .glint { display:none; position:absolute; top:44%; left:50%; transform:translate(-50%,-50%); font:34px/1 Georgia; color:#fffbd0; text-shadow:0 0 12px #ffa515 }
-#grind.holding .glint { display:block }
+#grind .scene canvas {position:absolute; inset:0; width:100%; height:100%; object-fit:contain}
+#grind.holding .scene { background:radial-gradient(ellipse at 55% 58%,#b76a27,#37241a 48%,#131719 81%) }
 #grind .readout { display:flex; justify-content:space-between; font-size:18px }
 #grind .readout span { color:#ffe0a3; font-variant-numeric:tabular-nums }
 #grind .gauge {
@@ -46,9 +30,14 @@
 #grind .redo { width:100%; margin-bottom:8px; padding:6px; color:#f6d595 }
 #grind .redo:disabled { opacity:.65 }
 #grind [role=status] { color:#ffe1aa }
-@media (prefers-reduced-motion:reduce) { #grind .stone { animation:none } }
-@media (max-height:620px) {
+@media (max-height:760px) {
   #grind { padding:14px }
-  #grind .scene { height:65px; margin:5px 0 }
-  #grind p { font-size:16px; margin:6px 0 }
+  #grind .scene { height:min(23dvh,31vw); margin:6px 0 }
+  #grind p { font-size:17px; margin:7px 0 }
+  #grind h2 { margin:3px 0 6px; font-size:21px }
+  #grind button {min-height:43px; padding-block:6px}
+}
+@media (max-height:620px) {
+  #grind .scene { height:100px }
+  #grind p { font-size:16px; margin:5px 0 }
 }

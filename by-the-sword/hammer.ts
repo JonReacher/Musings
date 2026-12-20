@@ -1,5 +1,5 @@
 import { need } from './craft'
-import type { Challenge, Scorer } from './workpiece'
+import { forgiveness, type Challenge, type Scorer } from './workpiece'
 
 export const zones = ['Base', 'Middle', 'Tip']
 export type Strike = { zone: number; elapsed: number }
@@ -16,8 +16,8 @@ export function pattern({ difficulty, timing }: Readonly<Challenge>, type: numbe
   return {
     targets, count: targets.reduce((a, b) => a + b),
     sweep: [1200, 1050, 900][tier],
-    tolerance: mastered * (timing?.version === 1 ? timing.fraction : 1),
-    near: 2 * mastered,
+    tolerance: mastered * (timing?.fraction ?? 1),
+    near: 2 * mastered * forgiveness(timing),
   }
 }
 

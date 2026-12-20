@@ -15,10 +15,10 @@ for (const [name, count] of [['last-crossing', 1], ['first-light', 2]]) {
 }
 
 // One tab-local career per playtest. Smithing 57 unlocks the shortest
-// Tier IV window. Use identical Tier I parts on the five other pages.
-for (const level of [12, 22, 37, 52, 62, 57]) {
+// Tier IV window. Use identical Tier I parts on the six other pages.
+for (const level of [12, 22, 37, 52, 62, 57, 100]) {
   const data = career()
   Object.assign(data, {version:14, count:1, skill:1})
-  Object.assign(data.shop, {xp:level * 10, end:2, stamina:120})
+  Object.assign(data.shop, {xp:level * 10, end:level > 75 ? 3 : 2, stamina:120})
   writeDemo('proficiency-' + level, data)
 }

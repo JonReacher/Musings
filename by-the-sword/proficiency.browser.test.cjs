@@ -42,7 +42,7 @@ const { installPad } = require('./pad-fixture.cjs')
     const paid = await read()
     assert.equal(paid.silver, 0)
     assert.equal(paid.shop.xp, 129)
-    assert.deepEqual(paid.shop.pending[0].challenges.hammer.timing, {version:1, fraction:.55})
+    assert.deepEqual(paid.shop.pending[0].challenges.hammer.timing, {version:2, fraction:.275})
     console.log('Free salvage, charcoal and smelting from empty stock funded a novice sword')
 
     // Play the same late inputs against new and pre-change reservations. Raising
@@ -64,7 +64,7 @@ const { installPad } = require('./pad-fixture.cjs')
         }
         delete performance.now
       })
-      assert.equal(await page.locator('#anvil .beat i').evaluate(b => parseFloat(b.style.width)), legacy ? 30 : 16.5)
+      assert.equal(await page.locator('#anvil .beat i').evaluate(b => parseFloat(b.style.width)), legacy ? 30 : 8.25)
       await click('#anvil .accept')
       const gold = await page.locator('#heat').evaluate(d => {
         const span = parseFloat(d.style.getPropertyValue('--span'))
@@ -76,14 +76,14 @@ const { installPad } = require('./pad-fixture.cjs')
         }
         return span
       })
-      assert(legacy ? gold === 16 : gold > 4.3 && gold < 4.5)
-      assert.match(await page.innerText('#heat p'), legacy ? /Right on target/ : /Late by 83 ms/)
+      assert(legacy ? gold === 16 : gold > 2.1 && gold < 2.3)
+      assert.match(await page.innerText('#heat p'), legacy ? /Right on target/ : /Late by 106 ms/)
       await page.reload()
       await click('#resume')
       const widths = await page.locator('#grind .gauge').evaluateAll(gs => gs.map(g =>
         100 * parseFloat(getComputedStyle(g, '::before').left) / g.clientWidth))
       assert(Math.abs(widths[0] - 45) < .01)
-      assert(Math.abs(widths[1] - (legacy ? 45 : 47.25)) < .01)
+      assert(Math.abs(widths[1] - (legacy ? 45 : 48.625)) < .01)
       await page.locator('#grind').evaluate(d => {
         const start = performance.now()
         function key(type, key, at) {
@@ -105,14 +105,14 @@ const { installPad } = require('./pad-fixture.cjs')
       assert.deepEqual(shop.stock, paid.shop.stock)
       assert.equal(shop.stamina, paid.shop.stamina - 40)
       assert.equal(shop.shift.minute, paid.shop.shift.minute + 270)
-      assert.equal(shop.items[0].quality, 'Common')
+      assert.equal(shop.items[0].quality, legacy ? 'Common' : 'Rough')
       const results = shop.items[0].results
       assert.deepEqual([results.hammer.score, results.quench.score, results.grind.score],
-        legacy ? [100,100,100] : [70,92,88])
+        legacy ? [100,100,100] : [70,85,86])
     }
     console.log('New and legacy brackets, late feedback, saved grade, reload and charges passed')
 
-    // Shortest anvil bracket (79.2 ms). Sample RT at 40 ms late and on the
+    // Shortest anvil bracket (39.6 ms). Sample RT at 20 ms late and on the
     // centre beat using the normal controller poller and a controlled clock.
     const before = await read()
     await page.goto(new URL('proficiency-57.html', workshopUrl()).href)
@@ -123,7 +123,7 @@ const { installPad } = require('./pad-fixture.cjs')
       let now = performance.now()
       performance.now = () => now
       b.click()
-      now += 490
+      now += 470
       await window.tap('rt')
       const result = document.querySelector('#anvil [role=status]').textContent
       now += 450

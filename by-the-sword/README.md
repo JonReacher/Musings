@@ -18,9 +18,9 @@ Run all twelve simulation suites with `npm run test:sim`. Use `node regional-map
 
 ### Proficiency playtest
 
-In the development build, practice widens the hammer, gold quench and Lift brackets for a given design. Aim for 50 on Lift and keep Angle between 45 and 55. A reserved piece keeps the windows it started with, even after a reload or a change of commission.
+In the development build, practice widens the hammer, gold quench and Lift brackets for a given design. Daggers retain the first experiment’s timing. Other weapons start with half those full-credit windows at unlock. The anvil advances after the required strikes in each zone. Heat treatment shows only the forged steel. On the wheel, keep the bevel at 18–22° and aim for 50 on Lift. The side view shows how far the spine tilts. Xbox prompts appear when the pad is active. A reserved piece keeps the windows it started with, even after a reload or a change of commission.
 
-On the local server, open `/proficiency-12.html` and make a Tier I sword. Compare the same parts at `/proficiency-62.html`. For the shortest hammer bracket, try four Tier IV parts at `/proficiency-57.html`. Each page saves separately in that tab. See the [five levels and hardware check](docs/SKILL_AND_TIMING_BASELINE.md#session-09-proficiency). Run `node proficiency.browser.test.cjs` for the recovery route, new and old saves and a simulated Xbox trigger.
+On the local server, open `/proficiency-12.html` and make a Tier I sword. Compare the same parts at `/proficiency-100.html`, where the original novice sword timing returns. For the shortest hammer bracket, try four Tier IV parts at `/proficiency-57.html`. Each page saves separately in that tab. See the [timing table and hardware check](docs/SKILL_AND_TIMING_BASELINE.md#session-09-proficiency). Run `node proficiency.browser.test.cjs` for the recovery route, new and old saves and a simulated Xbox trigger.
 
 ### Starting a career
 

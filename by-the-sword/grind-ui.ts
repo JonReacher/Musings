@@ -7,6 +7,7 @@ import {
 } from './grind'
 import type { Shop } from './smithy'
 import type { StageResult } from './workpiece'
+import { bevelDegrees, grindScene } from './grind-scene'
 import './grind.css'
 
 function diagnosis(reasons: string[], section: string) {
@@ -70,26 +71,27 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     <h2 id="wheel-title"></h2>
     <div class="passes">${sections.map(s => '<div>' + s + '<span></span></div>').join('')}</div>
     <div class="scene" aria-hidden="true">
-      <div class="stone"></div><div class="blank"><b></b></div><div class="glint">✦</div>
+      <canvas></canvas>
     </div>
     <div class="play">
-      ${gauge('angle', 'Angle')}${gauge('time', 'Lift')}
-      <p>Use ← / → to keep the angle at 45–55. Hold Space or Contact, then release inside the Lift bracket. Aim for 50.</p>
+      ${gauge('angle', 'Bevel · 18–22°')}${gauge('time', 'Lift')}
+      <p><span class="forgeKeys">Use ← / →</span><span class="forgePad" data-pad="LS">Steer</span> to keep the angle in gold.<br>Hold <span class="forgeKeys">Space or Contact</span><span class="forgePad" data-pad="RT"></span> and release when Lift reaches gold.</p>
       <div class="keys">
-        <button aria-label="Lower angle">←</button>
-        <button class="primary" autofocus>Contact</button>
-        <button aria-label="Raise angle">→</button>
+        <button data-pad="LS" aria-label="Lower angle">←</button>
+        <button class="primary" data-pad="RT" autofocus>Contact</button>
+        <button data-pad="LS" aria-label="Raise angle">→</button>
       </div>
     </div>
     <p role="status"></p>
-    <button class="redo" hidden></button>
-    <button class="accept primary" hidden>Finish &amp; stock</button>
-    <button class="setAside">Set aside</button>`
+    <button class="redo" data-pad="X" hidden></button>
+    <button class="accept primary" data-pad="A" hidden>Finish &amp; stock</button>
+    <button class="setAside" data-pad="B">Set aside</button>`
   const find = (selector: string) => dialog.querySelector<HTMLElement>(selector)!
   find('h2').textContent = title
   const rows = [...dialog.querySelectorAll<HTMLElement>('.passes div')]
   const play = find('.play'), note = find('[role=status]')
-  const angleBar = find('.angle'), timer = find('.time'), blank = find('.blank')
+  const angleBar = find('.angle'), timer = find('.time')
+  const drawStone = grindScene(dialog.querySelector('canvas')!)
   timer.parentElement!.style.setProperty('--inset', (50 - liftHalf) + '%')
   const angleText = find('.angle-text'), timeText = find('.time-text')
   const [left, contact, right, redo, accept] = dialog.querySelectorAll('button')
@@ -102,8 +104,10 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     const value = Math.max(0, Math.min(100, alignment(angle, section, position)))
     angleBar.style.left = value + '%'
     timer.style.left = position + '%'
-    blank.style.transform = 'rotate(' + (value - 50) / 5 + 'deg)'
-    angleText.textContent = readout(value) + ' · ' +
+    drawStone(section, value, holding !== undefined, elapsed)
+    const degrees = bevelDegrees(value)
+    const shown = onTarget(value) ? Math.round(degrees) : value < 45 ? Math.floor(degrees) : Math.ceil(degrees)
+    angleText.textContent = shown + '° · ' +
       (onTarget(value) ? 'Aligned' : value < 45 ? 'Raise →' : '← Lower')
     timeText.textContent = readout(position, liftHalf) + ' · ' +
       (holding === undefined ? 'Ready' : onTarget(position, liftHalf) ? 'Lift now' : position < 50 ? 'Hold' : 'Late')
@@ -114,7 +118,6 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     angle = [30, 70, 25][section]
     play.hidden = false
     redo.hidden = accept.hidden = true
-    dialog.style.setProperty('--section', String(index))
     rows.forEach((row, i) => row.classList.toggle('current', i === section))
     rows[section].querySelector('span')!.textContent = drift(section) > 0 ? 'Drifts →' : '← Drifts'
     note.textContent = (trace.passes.length === sections.length ? 'Rework · ' : '') +
@@ -124,6 +127,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   }
 
   function review() {
+    draw(0)
     play.hidden = true
     rows[section].classList.remove('current')
     const result = grind(piece, settings, trace)
@@ -153,7 +157,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   function tick() {
     const elapsed = Math.max(0, performance.now() - start)
     draw(elapsed)
-    if (elapsed < sweep) frame = requestAnimationFrame(tick)
+    frame = requestAnimationFrame(tick)
   }
   function begin(source: number | 'space' | 'pad', stamp: number) {
     if (play.hidden || holding !== undefined || document.hidden) return
@@ -161,6 +165,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     start = stamp
     pass = { angle, turns: [], lift: 0 }
     dialog.classList.add('holding')
+    contact.textContent = 'Grinding'
     tick()
   }
   function turn(delta: number, stamp: number) {
@@ -175,6 +180,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     holding = undefined
     cancelAnimationFrame(frame)
     dialog.classList.remove('holding')
+    contact.textContent = 'Contact'
   }
   function interrupt() {
     if (holding === undefined) return

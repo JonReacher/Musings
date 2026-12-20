@@ -45,11 +45,13 @@ assert.equal(proficiency(-1), .55)
 assert.equal(proficiency(51), 1)
 for (const type of types.keys()) for (const tier of [1,2,3,4,5]) {
   for (const [i, over] of levels.entries()) {
-    const required = need(type, tier), fraction = fractions[i]
+    const required = need(type, tier)
     const piece = reserve(required + over, tier, type).pending[0]
+    const fraction = piece.challenges.hammer.timing!.fraction
+    close(fraction, type === 3 ? fractions[i] : [.275,.30625,.353125,.4,.43125][i])
     for (const stage of stages) {
       const c = piece.challenges[stage]
-      assert.deepEqual(c.timing, {version:1, fraction})
+      assert.deepEqual(c.timing, {version:type === 3 ? 1 : 2, fraction})
       assert.equal(c.difficulty, required)
       assert.equal(c.ceiling, [1,1,2,2,3][i])
     }
@@ -79,8 +81,11 @@ console.log('125 family, tier and proficiency combinations passed both edges and
 
 // Replay the baseline with each stage reloaded. The old wheel used the
 // ceiling for its sweep so the turn and lift stay at 1/4 and 1/2 respectively.
-function run(smithing: number, offset: number, legacy: boolean) {
+function run(smithing: number, offset: number, version: 0 | 1 | 2) {
+  const legacy = version === 0
   let shop = reserve(smithing)
+  if (version === 1) for (const key of stages)
+    shop.pending[0].challenges[key].timing = {version, fraction:proficiency(smithing-12)}
   if (legacy) for (const key of stages) delete shop.pending[0].challenges[key].timing
   for (const stage of stages) {
     shop = migrate(JSON.parse(JSON.stringify(shop)))
@@ -98,19 +103,27 @@ function run(smithing: number, offset: number, legacy: boolean) {
   assert.equal(shop.xp - smithing * 10, smithing === 62 ? 0 : 21)
   assert.equal(shop.items.length, 1)
   const item = shop.items[0]
-  assert.equal(item.quality, smithing < 37 ? 'Common' : smithing < 62 ? 'Fine' : 'Masterwork')
+  if (version === 2 && offset && smithing <= 62) {
+    assert.equal(item.quality, smithing < 37 ? 'Rough' : 'Common')
+    assert.equal(item.value, smithing < 37 ? 47 : 72)
+  } else assert.equal(item.quality, smithing < 37 ? 'Common' : smithing < 62 ? 'Fine' : 'Masterwork')
   return stages.map(stage => item.results[stage].score)
 }
 for (const over of levels) {
   const smithing = 12 + over
-  for (const legacy of [true, false]) {
-    assert.deepEqual(run(smithing, 0, legacy), [100,100,100])
+  for (const version of [0, 1, 2] as const) {
+    assert.deepEqual(run(smithing, 0, version), [100,100,100])
     for (const offset of [-120,120]) {
       const oldGold = over < 25 || (over < 50 && offset < 0)
-      const scores = legacy ? [100,oldGold ? 100 : 92,100] : over < 25 ? [70,92,88] : [100,92,100]
-      assert.deepEqual(run(smithing, offset, legacy), scores)
+      const scores = version === 0 ? [100,oldGold ? 100 : 92,100] :
+        version === 1 ? (over < 25 ? [70,92,88] : [100,92,100]) :
+        [70, over < 25 || (over === 25 && offset > 0) ? 85 : 92, over === 0 ? 86 : over === 10 ? 87 : 88]
+      assert.deepEqual(run(smithing, offset, version), scores)
     }
   }
+}
+for (const [i,over] of levels.entries()) {
+  close(reserve(100+over).pending[0].challenges.hammer.timing!.fraction, fractions[i])
 }
 console.log('Tier I controls, early and late traces, old saves, grades, XP, costs and reload passed')
 

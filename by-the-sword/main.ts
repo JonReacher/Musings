@@ -28,11 +28,14 @@ camera.position.z=5000;scene.add(sword)
 let renderer:T.WebGLRenderer
 let zoom=1,roll=.095,yaw=0,w,h,angle,scale,anchor=0,panX=0,panY=0
 let previewFamily=0
+const heatCenter=new T.Vector3(), heatSize=new T.Vector3()
 const fingers=new Map()
 function paint(){
 sword.rotation.set(roll,yaw,angle,'ZYX')
 sword.scale.setScalar(scale*zoom)
-const offset=new T.Vector3(anchor,0,0).applyQuaternion(sword.quaternion).multiplyScalar(-scale*zoom)
+const offset=new T.Vector3(anchor,0,0)
+if($('heat'))offset.add(heatCenter)
+offset.applyQuaternion(sword.quaternion).multiplyScalar(-scale*zoom)
 sword.position.set(offset.x+panX,offset.y+panY+h*.015,0)
 renderer.render(scene,camera)
 $('zoom').textContent=Math.round(zoom*100)+'%'
@@ -59,6 +62,10 @@ const rise=gallery?Math.max(0,h-(wide?185:155))*(wide?.43:.72):h*.59
 const span=wide?Math.min(w*.78,Math.max(h-110,80)*2.35):w*.83
 angle=-Math.atan2(rise,span)
 scale=Math.hypot(rise,span)/10
+if($('heat')){
+ const {x,y}=heatSize, c=Math.cos(angle), s=Math.abs(Math.sin(angle))
+ scale=.85*Math.min(w/(x*c+y*s),h/(x*s+y*c))
+}
 renderer.setSize(w,h,false)
 Object.assign(camera,{left:-w/2,right:w/2,top:h/2,bottom:-h/2});camera.updateProjectionMatrix()
 paint()}
@@ -317,6 +324,18 @@ if((state.version??0)<14){
 studio=atelier(state,save,d=>{
  previewFamily=d.type
  style(d.f||0,d.m??16,d.initials,d.wear||0,d.parts,d.type,hasMeasurements(d)?d.finished.values:d.drawn)
+ if($('heat')){
+   // Slot zero is the bare blade or forged head. The next style() rebuilds
+   // the assembled model for Stock. Rotate and zoom about the steel itself.
+   sword.position.set(0,0,0);sword.rotation.set(0,0,0);sword.scale.setScalar(1)
+   sword.updateMatrixWorld(true)
+   const box=new T.Box3()
+   for(const part of sword.children){
+     if(part.userData.slot!==0)part.visible=false
+     if(part.visible)box.expandByObject(part,true)
+   }
+   box.getCenter(heatCenter);box.getSize(heatSize)
+ }
  resize()
 },(d,i)=>portrait(renderer,scene,d,i),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg))
 room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)

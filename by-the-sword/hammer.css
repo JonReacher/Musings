@@ -1,17 +1,29 @@
-#anvil { text-align:center; width:min(94vw,540px); padding:clamp(18px,5vw,34px) }
+#anvil { text-align:center; width:min(94vw,610px); padding:clamp(16px,3dvh,30px) }
 #anvil small, #anvil b { color:#f6d499 }
 #anvil h2 { margin:6px 0 }
 #anvil p { font:18px/1.25 'EB Garamond',serif; margin:14px auto }
+#anvil .work {position:relative; height:146px; margin:0 0 8px}
+#anvil .forgeKeys {font-style:normal}
+#anvil .smithHammer {
+  --width:min(118px,21vw); width:var(--width); position:absolute; margin-left:calc(var(--width)*-.15);
+  bottom:23px; transform-origin:80% 50%; transform:rotate(34deg);
+  filter:drop-shadow(1px 4px 3px #130703b8);
+}
+#anvil .impact {
+  position:absolute; bottom:26px; transform:translate(-50%,50%); width:120px; height:64px;
+  background:radial-gradient(ellipse,#fffbe1 4%,#ffd845b5 18%,#fe681f52 40%,transparent 70%);
+  opacity:0; pointer-events:none;
+}
 #anvil .blank {
-  height:44px; margin:20px 0 6px;
+  position:absolute; inset:auto 0 0; height:27px;
   background:linear-gradient(90deg, transparent 33%, #32231a 33% 33.6%, transparent 33.6% 66%, #32231a 66% 66.6%, transparent 66.6%),
-    linear-gradient(#ffcf7b,#b0542d 48%,#ffe7ac 50%,#e58d43 56%,#8f4125);
-  clip-path:polygon(0 0,82% 10%,100% 50%,82% 90%,0 100%);
+    linear-gradient(#fff4b3,#ffae4e 9%,#be5023 45%,#ffe8a5 50%,#eb7426 59%,#7d2916);
+  clip-path:polygon(0 0,83% 0,100% 50%,83% 100%,0 100%);
 }
 #anvil .zones { display:grid; grid-template-columns:repeat(3,1fr); gap:4px }
 #anvil button { min-height:46px; padding:8px 3px; touch-action:manipulation; border:1px solid #92774c }
 #anvil .zones button { font:clamp(13px,3.6vw,16px) Georgia,serif; letter-spacing:0; color:#fff1d8 }
-#anvil span { display:block; margin-top:6px }
+#anvil .zones span { display:block; margin-top:6px }
 #anvil [aria-pressed=true]:enabled { background:#563822; box-shadow:inset 0 -4px #ffcd76 }
 #anvil .beat { position:relative; margin:24px 2px 16px; height:22px; background:#110f0e; border:1px solid #887456 }
 #anvil i { position:absolute; inset:0; margin:auto; background:#ae7532; border-inline:3px solid #ffda84 }
@@ -19,3 +31,15 @@
 #anvil > button { width:100%; margin:4px 0; color:#fff1d8 }
 #anvil .accept, #anvil .primary { background:#e8c888; color:#25180c }
 #anvil [hidden] { display:none }
+@media(max-height:760px) {
+  #anvil {padding:15px 22px}
+  #anvil h2 {font-size:21px}
+  #anvil p {margin:8px auto}
+  #anvil .beat {margin:15px 2px 9px}
+  #anvil > button {min-height:39px}
+}
+@media(max-height:620px) {
+  #anvil .work {height:105px}
+  #anvil .smithHammer {--width:82px}
+  #anvil p {font-size:16px}
+}

@@ -40,3 +40,24 @@ body.usingPad *::before,body.usingPad *::after,body.usingPad dialog::backdrop {
   cursor:none !important;
 }
 body.usingPad #world #aim {display:none}
+
+/* Keep action labels and focus intact when players switch input mid-pass. */
+.forgePad, .usingPad .forgeKeys {display:none}
+.usingPad .forgePad {display:inline}
+.usingPad :is(#anvil,#heat,#grind) [data-pad]::before {
+  content:attr(data-pad); display:inline-grid; place-items:center; vertical-align:middle;
+  width:22px; height:22px; margin:-2px 7px 0 0; border-radius:50%;
+  font:bold 14px/1 Arial,sans-serif; letter-spacing:0; color:#faf6e8;
+  background:radial-gradient(ellipse at 40% 0%,#555b5d,#111517 72%);
+  box-shadow:inset 0 0 0 1px #ffffff70, 0 1px 2px #000b;
+}
+.usingPad :is(#anvil,#heat,#grind) [data-pad="A"]::before {color:#97ed68}
+.usingPad :is(#anvil,#heat,#grind) [data-pad="B"]::before {color:#ff8271}
+.usingPad :is(#anvil,#heat,#grind) [data-pad="X"]::before {color:#73c7ff}
+.usingPad :is(#anvil,#heat,#grind) [data-pad="RT"]::before {
+  width:30px; height:23px; border-radius:13px 13px 4px 4px;
+  background:linear-gradient(#fff8e5,#c2bdaf); color:#191819; font-size:13px;
+}
+.usingPad :is(#anvil,#heat,#grind) :is([data-pad="LS"],[data-pad="RS"])::before {
+  width:23px; height:23px; font-size:12px; outline:1px solid #eed7b4; outline-offset:1px;
+}

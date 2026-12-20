@@ -21,6 +21,13 @@ const { seed, openForge } = require('./career-fixture.cjs')
       let now = performance.now()
       performance.now = () => now
       window.beat = () => { now += 600 }
+      const play = HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play = function () {
+        if (this.src.endsWith('/audio/hammer.wav')) {
+          this.addEventListener('playing', () => window.struck = true, {once:true})
+        }
+        return play.call(this)
+      }
     })
     await click('#makeA')
     const status = p.locator('#anvil [role=status]')
@@ -30,7 +37,11 @@ const { seed, openForge } = require('./career-fixture.cjs')
     await p.keyboard.down('Space')
     await p.keyboard.up('Space')
     assert.match(await status.innerText(), /^1 \/ 6/)
-    for (const key of ['1', '1', '2', '2']) {
+    await p.waitForFunction(() => window.struck)
+    await beat()
+    await p.keyboard.press('Space')
+    assert.match(await p.innerText('#anvil .primary'), /Middle/)
+    for (const key of ['1', '2', '2']) {
       await p.keyboard.press(key)
       await beat()
       await p.keyboard.press('Space')

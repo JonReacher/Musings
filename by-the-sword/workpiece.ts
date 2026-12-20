@@ -18,7 +18,7 @@ export type StageResult = {
 export type Challenge = {
   difficulty: number; ceiling: number; minutes: number; stamina: number
   // Absent on earlier reservations. Never infer a window from current XP on resume.
-  timing?: { version: 1; fraction: number }
+  timing?: { version: 1 | 2; fraction: number }
 }
 export type Workpiece = {
   id: number
@@ -65,6 +65,20 @@ export function proficiency(over: number) {
   return 1
 }
 
+// The old opening window is now 88 levels beyond a non-dagger design's
+// requirement (Smithing 100 on a plain sword). Continue the old curve from there.
+function reserveTiming(type: number, over: number): Challenge['timing'] {
+  if (type === 3) return { version: 1, fraction: proficiency(over) }
+  const fraction = over < 88 ? proficiency(0) * (.5 + over / 176) : proficiency(over - 88)
+  return { version: 2, fraction }
+}
+
+// Scale near misses too. Otherwise a much smaller target still awards the
+// same grade for nearly every early attempt. Bronze scrap limits stay fixed.
+export function forgiveness(timing: Challenge['timing']) {
+  return timing?.version === 2 ? Math.min(1, timing.fraction / .55) : 1
+}
+
 export function beginWork(
   s: Shop,
   type: number,
@@ -81,7 +95,7 @@ export function beginWork(
   const smithing = level(s)
   const settings = {
     difficulty: d, ceiling: nominal(smithing, d),
-    timing: { version: 1, fraction: proficiency(smithing - d) } as const,
+    timing: reserveTiming(type, smithing - d),
   }
   const commission = order && {
     patronId: order.patronId,

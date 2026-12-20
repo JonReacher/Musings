@@ -1,6 +1,6 @@
 import { advanceWork } from './shift'
 import { spend, type Shop } from './smithy'
-import { resolveStage, type Challenge, type Scorer } from './workpiece'
+import { forgiveness, resolveStage, type Challenge, type Scorer } from './workpiece'
 
 export const sections = ['Base', 'Center', 'Tip']
 export const step = 5
@@ -13,12 +13,12 @@ export type Pass = {
 export type Trace = { passes: Pass[]; rework?: Pass }
 
 export function sweepMs(settings: Readonly<Challenge>) {
-  if (settings.timing?.version === 1) return 3200
+  if (settings.timing) return 3200
   return 3600 - 200 * Math.max(0, settings.ceiling - 1)
 }
 const masteredLiftHalf = 5
 export function liftHalfWidth({timing}: Readonly<Challenge>) {
-  return masteredLiftHalf * (timing?.version === 1 ? timing.fraction : 1)
+  return masteredLiftHalf * (timing?.fraction ?? 1)
 }
 export const timing = (ms: number, sweep: number) => Math.min(100, ms * 100 / sweep)
 export const drift = (section: number) => section === 1 ? -1 : 1
@@ -65,9 +65,8 @@ export function inspectPass(pass: Pass, section: number, settings: Readonly<Chal
   if (!onTarget(position, liftHalf)) faults.push(position < 50 ? 'early' : 'late')
   const error = Math.sqrt(area / (pass.lift || 1))
   const fit = Math.max(0, 1 - Math.max(0, error - 4) / 30)
-  // A missed bracket caps the pass at 99. Keep partial credit and metal removal
-  // for larger errors independent of proficiency.
-  const release = Math.max(0, 1 - Math.max(0, Math.abs(position - 50) - masteredLiftHalf) / 40)
+  const miss = Math.abs(position - 50) / forgiveness(settings.timing)
+  const release = Math.max(0, 1 - Math.max(0, miss - masteredLiftHalf) / 40)
   const points = (55 * fit + 45 * release) * Math.min(1, position / 20)
   const name = sections[section].toLowerCase()
   return {

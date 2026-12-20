@@ -182,7 +182,7 @@ The lowest focused score counts. A strong delivery is on time with every focused
 
 Use a fresh Tier I sword at Smithing 12, 37 and 62. Record the device, input method, build and Smithing. Change one setting at a time. For each run, compare early and late misses, retries, final grade and how much time you felt you had to react.
 
-**Control run** · Strike twice per zone at 600 ms intervals. Quench at 3,760 ms. Before contact set the angles to 45, 55 and 45. A quarter of the way through each sweep, turn once against drift. Lift halfway through. All three scores should be 100 and the item should match the ceiling. With no rework the run costs 40 stamina and 270 game minutes.
+**Control run** · Strike twice per zone at 600 ms intervals. Quench at 3,760 ms. Before contact set the trace angles to 45, 55 and 45. The current wheel shows 18°, 22° and 18° for those positions. A quarter of the way through each sweep, turn once against drift. Lift halfway through. All three scores should be 100 and the item should match the ceiling. With no rework the run costs 40 stamina and 270 game minutes.
 
 To isolate hammer difficulty, use Tier I, II and IV swords at Smithing 12, 27 and 57 respectively. All three retain the Common quench and grind settings. To test a ceiling boundary, compare Tier I swords at 36 versus 37 or 61 versus 62.
 
@@ -196,7 +196,7 @@ From `by-the-sword/`, run `npm ci`, `npm run build` and `npm run test:sim`. For 
 
 **19 December 2026 · Development experiment.** The historical tables above still apply to reservations made before this change. The control build from `main` at `5ce987f` matched the public HTML, JavaScript and CSS. Recorded the [control run](#repeatable-playtest) before editing, then repeated it on timing version 1. Tests used scripted inputs on Linux in Node 24 and Chromium 156 with software WebGL. These are game-clock windows. Human reaction time and controller latency remain unmeasured.
 
-New work uses Smithing above the design requirement at the moment the smith pays for materials. Interpolate linearly between rows. The last row applies from +50 onward. All five timing columns show **milliseconds of full credit** per crossing.
+Version 1 uses Smithing above the design requirement at the moment the smith pays for materials. Interpolate linearly between rows. The last row applies from +50 onward. All five timing columns show **milliseconds of full credit** per crossing.
 
 | Smithing over | Fraction | Hammer I | Hammer II–III | Hammer IV–V | Quench | Lift |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -224,10 +224,30 @@ Each cell below gives hammer / quench / grind. Offset every strike, the quench a
 | 52 | Fine | 100 / 100 / 100 | 100 / 92 / 100 | 100 / 92 / 100 | 109 → 109 |
 | 62 | Masterwork | 100 / 92 / 100 | 100 / 92 / 100 | 100 / 92 / 100 | 156 → 156 |
 
-Run `npm run test:sim` for [125 combinations and the traces](../proficiency.test.ts). The [browser check](../proficiency.browser.test.cjs) also compares a fixed 720 ms strike, 3,880 ms quench and 1,720 ms lift on a saved novice sword with and without version 1. Raising live Smithing to 62 after reservation leaves both the bracket and grade unchanged. The old piece scores 100 / 100 / 100. The new one scores 70 / 92 / 88 and offers a rework.
+Run `npm run test:sim` for [125 combinations and the traces](../proficiency.test.ts). The first [browser check](../proficiency.browser.test.cjs) compared a fixed 720 ms strike, 3,880 ms quench and 1,720 ms lift on a saved novice sword with and without version 1. Raising live Smithing to 62 after reservation leaves both the bracket and grade unchanged. The old piece scores 100 / 100 / 100. The new one scores 70 / 92 / 88 and offers a rework.
+
+### Harder opening for longer weapons
+
+**19 December 2026 · Second experiment, following `f7bf569`.** Daggers keep version 1 at every tier. New swords, axes, polearms and maces use version 2. At unlock they have half the former full-credit interval. The fraction of the mastered interval grows linearly from 27.5% at unlock to 55% at +88 levels. Continue along the version 1 table from that point. Existing jobs keep the rules saved with the materials.
+
+These are **full-credit milliseconds** for one crossing on a Tier I sword.
+
+| Smithing | Hammer | Gold | Lift |
+| ---: | ---: | ---: | ---: |
+| 12 | 99 | 45.93 | 88 |
+| 22 | 110.25 | 51.14 | 98 |
+| 37 | 127.13 | 58.97 | 113 |
+| 52 | 144 | 66.80 | 128 |
+| 62 | 155.25 | 72.02 | 138 |
+| 100 | 198 | 91.85 | 176 |
+| 150 | 360 | 167 | 320 |
+
+The shortest Tier IV and V hammer window is 39.6 ms. Before the original novice width returns, the hammer’s half-credit distance, the quench’s Good and Fair distances and the wheel’s release tolerance also scale from half to full. Bronze remains at 27–93%. The wheel now shows a 20° target with 2° steps. Its 18–22° band still corresponds to 45–55 in the simulation, including drift. Finishing a zone moves the hammer to the next unfinished one.
+
+On the [scripted novice run](../proficiency.test.ts), adding 120 ms to every strike, quench and release yielded 70 / 85 / 86, Rough at 47 silver. The same version 1 trace made Common at 72 silver. Centered inputs remain 100 / 100 / 100. The [poor Counterattack](FORGE_TUNING.md#repeatable-controls) is 71 cm and 1.21 kg. Prices, costs, grade ceilings, XP and training caps are unchanged. Smithing 100 needs 1,000 XP and at least Endurance 3. A Tier I sword alone stops granting XP at 62. Measure real elapsed play from a fresh career in a later progression pass against the one to two hour goal.
 
 ### Hardware playtest
 
 1. Serve the [development build](../README.md#proficiency-playtest) on the slower laptop. Use Performance mode at 1280 × 720. Record the browser, device, controller and connection. Each test page has its own tab-local career. To repeat the starting level, open the URL in a fresh tab.
-2. Start at `/proficiency-12.html`. Open Forge and choose the first style for each sword part. Try the [control](#repeatable-playtest) with the keyboard and then with the Xbox controller. Repeat on `/proficiency-22.html`, `/proficiency-37.html`, `/proficiency-52.html` and `/proficiency-62.html`. Check that gold is readable, a near miss gives useful feedback and releasing RT at the center counts as a lift.
-3. On `/proficiency-57.html` choose **Tier IV** for all four sword parts. Use three strikes at Base, two at Middle and three at Tip. Aim for the 450 ms beat. Repeat one strike just late and try the free replacement. Record missed or delayed inputs, scores, retries and whether the 79.2 ms bracket is playable before accepting the curve.
+2. Start at `/proficiency-12.html`. Open Forge and choose the first style for each sword part. Try the [control](#repeatable-playtest) with the keyboard and then with the Xbox controller. Repeat on `/proficiency-22.html`, `/proficiency-37.html`, `/proficiency-52.html`, `/proficiency-62.html` and `/proficiency-100.html`. Compare with a dagger. Confirm that RT produces one swing and one metal strike, zones advance, the bare blade turns, and the bevel tilts while the edge stays on the stone. Check that gold is readable, a near miss gives useful feedback and releasing RT at the center counts as a lift.
+3. On `/proficiency-57.html` choose **Tier IV** for all four sword parts. Use three strikes at Base, two at Middle and three at Tip. Aim for the 450 ms beat. Repeat one strike just late and try the free replacement. Record missed or delayed inputs, scores, retries and whether the 39.6 ms bracket is playable before accepting the curve.
