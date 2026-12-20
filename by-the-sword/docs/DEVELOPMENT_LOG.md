@@ -323,3 +323,13 @@ Checked the Markdown links, rendered the tables and reviewed both portraits side
 Moved the approved 540 × 720 study into [Nell’s conversation](../textures/portraits/nell.webp) and pointed the guide and earlier log at that asset. Updated the decisions and handoff. The master and Lady Mara were shown together for review only. Iven and gameplay are unchanged.
 
 The development build and workshop asset check passed. Chromium fetched the exact approved bytes on arrival in Wulfhamstead, showed Nell again after reload and opened Woolford’s gift counter. Only the Nell image changed in the owner-only preview. The public game is unchanged. **Stay on Session 10, verified through 08.** Begin with the two First Light invitations, then repeat the map visit and outstanding controller and performance checks on the player’s laptop.
+
+## 2026-12-20 · Session 10 · The master and Lady Mara · 13fa29b
+
+The owner approved both portraits and requested the Session 10 release. Added the two [portrait assets](../textures/portraits/) to the game and [guide](GAME_DESIGN.md#meeting-someone). The [journal](../workshop.ts) now offers advice from the master. The journal and [board](../commission-board.ts) use the same [conversation](../conversation.ts) for Lady Mara and Iven. [Career history](../career.ts) supplies the name of a buyer who recommended the smith. Updated the README, interfaces, controls, playtest, decisions and handoff. The apprenticeship timetable and permanent skill lessons remain design work.
+
+The build, twelve simulation suites including the [referral checks](../patrons.test.ts), workshop assets and gamepad unit tests passed. Added the [portrait regression](../portraits.browser.test.cjs) to [the browser suite](../test.cjs). Chromium checked the master before and after Osric’s deposit, Mara’s letter, returning focus, missing art, one deposit and one set of supplies after reload. Updated and passed the [first-person](../fp.test.cjs), [career](../career.test.cjs), [specification](../specs.browser.test.cjs) and [tournament](../mara-demo.browser.test.cjs) checks.
+
+The [integrated pass](../integrated.browser.test.cjs) and [menu checks](../menus.browser.test.cjs) passed on the final build. Four histories produced identical terms from Iven. Nell’s pending visit survived reload. Both keyboard and mouse and a simulated Xbox controller recovered from a failed first sword.
+
+**Stay on Session 10, verified through 08.** After the merge, check the automated release on `main` and the public game. For the next playtest serve the development build, compare `/recommended.html` with `/first-light.html` and repeat the physical controller, timing and performance checks on a modest laptop.

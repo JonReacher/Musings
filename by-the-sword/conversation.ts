@@ -1,8 +1,13 @@
 import './conversation.css'
 
+export function patronPortrait(index: number) {
+  if (index === 1) return 'mara'
+  if (index === 2) return 'iven'
+}
+
 type Conversation = {
   speaker: string
-  portrait: 'iven' | 'nell'
+  portrait: 'iven' | 'nell' | 'mara' | 'master'
   place: string
   heading: string
   message: string

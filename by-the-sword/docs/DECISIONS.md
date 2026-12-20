@@ -186,3 +186,9 @@ Write each speaker around a private concern and something they can observe. Iven
 ## 2026-12-20 · Nell at the Woolford market
 
 The player approved [Nell’s revised portrait](../textures/portraits/nell.webp). Use that same image in the game and the guide. Her sculpted curls, simpler facial planes and knowing expression carry Iven’s style into a different role. Keep his portrait unchanged.
+
+## 2026-12-20 · The master’s hammer and Mara’s letter
+
+Use the [approved portraits](GAME_DESIGN.md#meeting-someone) in the shared conversation window. Let the player ask the master for advice between tasks so he can react to the work without interrupting a timed strike. His first appearance leaves the career rules intact. The slower opening and skill lessons need a separate playtest.
+
+Give Lady Mara the same chance to speak as Iven. The invitation can name a buyer who actually recommended the smith. Leave the details and price for the conversation. Reviewing the offer leaves the deadline, deposit and supplies untouched.

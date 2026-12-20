@@ -37,7 +37,7 @@ Starting or restoring a career requests fullscreen on the final activation. Choo
 | Context and action | Binding and focus | Press, hold, release and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
 | Walking · Forge pin | Button `#walk3` | One activation calls `go(3)`. The pin hides on approach, outside its view limits or when labels are hidden. Arrival opens Forge. | workshop | Walk up and use A or RT, or use the journal · room, run |
-| Journal · Walk to Forge | Station grid button `#visit3` only | Closes the desk, clears movement and routes to the same stand. Missing equipment removes the visit and blocks guidance. | workshop, fp | A · run |
+| Journal · Walk to Forge | Station grid button `#visit3` or the master’s suggestion when Forge is next | Closes the desk, clears movement and routes to the same stand. Missing equipment removes the visit and blocks guidance. | workshop, fp | A · run |
 | At the anvil · interact | E on the workshop document or button `#use` | E acts once on keydown while nearest and off route. The button is disabled in transit. No hold or release action. | workshop (E), button read | A or RT · room (held A) |
 | Forge desk · Open forge or Tools | Buttons `#forgeStudio` and `#openTools` | Opens [atelier.ts](../atelier.ts) in Design or Nails. The room pauses. The selected desk determines permission to make items. | fp, tools | A · run |
 
@@ -85,7 +85,8 @@ Starting or restoring a career requests fullscreen on the final activation. Choo
 
 | Context and action | Binding and focus | Effect and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
-| Overview · patron brief | Accept `briefN` or Release brief buttons. First Light opens a conversation. | Accept each unlocked brief once. Release appears from brief index 2 when that commission has no unfinished piece. It frees matching stock. | fp (Osric and Mara), release read | A, confirm release · run (accept Osric) |
+| Overview · Ask the master | Follow his suggestion, choose Back to journal or press Escape. | Return focus to the link or go to the suggested station or conversation. The player must accept a brief separately. | [portraits](../portraits.browser.test.cjs) | A, B · read |
+| Overview · patron brief | Accept `briefN` or Release brief buttons. Last Crossing and First Light open conversations. | Accept each unlocked brief once. Review later keeps the invitation. Release appears from brief index 2 when that commission has no unfinished piece. It frees matching stock. | fp (Osric and Mara), release read | A, confirm release · run (accept Osric) |
 | Overview · First Light | Speak to Quartermaster Iven. Accept brief has focus. Review later or Escape returns to the speaker button. | A held press cannot accept. Acceptance returns to the Commission heading. Missing art keeps both choices. | [integrated](../integrated.browser.test.cjs) · click, Enter, arrows, Escape, muted fallback | A opens, release and press again to accept. B returns · simulated |
 | Journal · village business | Orders or Staff categories | Orders opens even when empty. Plan production opens staff. The Orders page links to Production. | shift, delegation. Order links read | LB/RB or A · read |
 | Visitor popup | First focus on Accept order. Decline, Review later or Escape | At most one visit a day from Smithing 30, no busy or pending work. Accept or decline opens orders. Later or Escape leaves the offer available. | Sim (eligibility), UI read | A, confirm decline, B later · read |

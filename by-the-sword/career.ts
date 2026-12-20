@@ -132,6 +132,14 @@ export function recommendedByMara(state: Career) {
   )
 }
 
+export function introductionFor(state: Career, index: number) {
+  if (index === 2 && recommendedByMara(state)) return 'Recommended by Lady Mara'
+  if (index === 1 && state.count === 1 && state.archive.some(
+    p => p.patronId === 'osric' && p.title === 'The working knife' && p.referral === true,
+  )) return 'Recommended by Osric'
+  return ''
+}
+
 function offer(state, index: number) {
   const base = briefs[index]
   const place = destinations.find((d) => d.patron === base.patronId)

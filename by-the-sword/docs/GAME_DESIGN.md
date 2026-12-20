@@ -54,7 +54,11 @@ Before approving a brief, ask who pays, who will carry the weapon and what gives
 | --- | --- |
 | <img src="../textures/portraits/iven.webp" alt="Quartermaster Iven with sculpted brown hair and a mail collar" width="240"> | <img src="../textures/portraits/nell.webp" alt="Nell with sculpted copper curls, a raised brow and brass scales" width="240"> |
 
-Compare new portraits with Iven and Nell at dialogue size. Nell’s sculpted curls and broad cheek planes keep her expression clear. The raised brow and brass scales tell us she’s weighing an offer. Give **Lady Mara** her own likeness in Iven’s style. A folded letter with her brother’s seal could distinguish her. Keep the same degree of stylization across ages, occupations and social ranks.
+| Master blacksmith · approved portrait | Lady Mara · approved portrait |
+| --- | --- |
+| <img src="../textures/portraits/master.webp" alt="The old smith holding his hammer by the hearth" width="240"> | <img src="../textures/portraits/mara.webp" alt="Lady Mara in a blue cloak holding a sealed letter" width="240"> |
+
+Compare new portraits with Iven at dialogue size. Nell’s raised brow and brass scales tell us she’s weighing an offer. The master studies the apprentice with one eye half shut, hammer still in hand. Mara holds a sealed letter close to her chest. Keep the same degree of stylization across ages, occupations and social ranks.
 
 Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue. Keep the speaker’s name, terms and replies in view together. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
 
@@ -198,6 +202,8 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 **Pacing to try.** Allow one new invitation at a time. Leave at least three in-game days after a job closes or the player declines before approaching again. Review later leaves the same invitation in the journal without reminders, costs or a running deadline. New leads wait for a safe break. A quiet day still offers stock sales, salvage, practice and trade. Sleeping through a week cannot earn a customer. Practice swords can remain available to skilled players before a patron will entrust them with one.
 
 #### The master blacksmith
+
+In Session 10, **Ask the master** in the journal offers advice about the current job. The player can follow his suggestion or go back. The assignments, one-time asides and [skill lessons](#the-first-skill-upgrades) below are planned for the apprenticeship.
 
 The old smith still does the fiddly jobs himself. With his back turned, he can tell which apprentice is at the anvil. He complains about lending out his good tools and quietly sharpens your chisels before you arrive. He wants to be able to leave the shop in your hands for a morning. He’s less sure what he’ll do with the time.
 

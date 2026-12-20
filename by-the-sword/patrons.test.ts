@@ -4,7 +4,7 @@ import {
   commission,
   courtProof,
   deliver,
-  evaluatePatron,
+  evaluatePatron, introductionFor,
   offers,
   recordCommissionWork,
 } from './career'
@@ -54,6 +54,9 @@ assert.equal(level(shop), 12)
 submit(knife)
 assert.equal(state.silver, 25 + knife.value)
 assert.equal(state.trust.osric, 2)
+assert.equal(introductionFor(state,1),'Recommended by Osric')
+assert.equal(introductionFor({...state,archive:[{...state.archive[0],referral:false}]},1),'')
+assert.equal(introductionFor(state,2),'')
 assert(acceptCommission(state))
 const sword = finish()
 const rough = { ...sword, results: { ...sword.results, quench: { score: 25 } } }

@@ -16,7 +16,7 @@ The player saw Mara’s recommendation twice and could read the entire order bef
 
 The player liked the report when the patrolman survived. At delivery, two criticisms and a promise to praise the smith sounded contradictory. Try an uneven but long enough blade. Expect one comment at the counter and praise only in the successful report. Try a short blade and listen to the surviving scout. Compare the receipt with Collection after replay.
 
-The player chose stylized 3D from four samples. Check both portraits in their windows. The requested slower introduction to commissions is [scoped for the apprentice](GAME_DESIGN.md#river-gate-apprenticeship). The timing figures below predate these changes.
+The player chose stylized 3D from four samples and approved [all four portraits](GAME_DESIGN.md#meeting-someone). On a fresh career use **Ask the master** before and after accepting Osric’s knife. After delivery, speak to Lady Mara, review later and reopen her invitation on the board. Check the deposit and supplies once after accepting. The slower introduction to commissions is [scoped for the apprentice](GAME_DESIGN.md#river-gate-apprenticeship). The timing figures below predate these changes.
 
 ## Matched workshop runs
 

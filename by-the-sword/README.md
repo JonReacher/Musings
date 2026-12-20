@@ -44,6 +44,8 @@ RandomMind’s *The Bard’s Tale* opens the loop. Kevin MacLeod’s *The Briton
 
 Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Choose a patron or village order to see its requirements and available actions. The first four patron requests unlock in sequence. Once multiple briefs are available, you can accept several and switch between them. Selecting work in the yard leaves you there. Walk to the Forge and press E or A to use it.
 
+Press **J** and choose **Ask the master** on the journal’s Overview page. His advice changes with your work. Follow his suggestion or return to the journal. When Lady Mara visits, choose **Speak to Lady Mara** to hear why she wants Last Crossing. **Review later** keeps her invitation open. Only **Accept brief** starts the deadline and adds her deposit, metal and charcoal.
+
 The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Resume at the start of the unfinished stage. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Opening replacement supplies remain limited to one lost unfinished piece.
 
 Run `node commission-board.browser.test.cjs` on the development build for two of Iven’s orders, switch and resume, trial selection, sale, scrap and delivery.
@@ -56,7 +58,7 @@ Try the tab-local saves at `/recommended.html` and `/first-light.html` on the de
 
 Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. Visiting costs nothing. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
 
-Run `node integrated.browser.test.cjs` for the journal, both portraits, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
+Run `node portraits.browser.test.cjs` for the master and Lady Mara. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
 
 ### Commission fights in the development build
 
