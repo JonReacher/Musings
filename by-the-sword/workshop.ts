@@ -1,5 +1,5 @@
-import { learning, daggerWait, nextLesson, sellStock, type Lesson } from './apprenticeship'
-import {firstMorning,aside,apprenticePage,benchGuide,bladeLessonsReady,lessonName} from './apprentice-ui'
+import { learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
+import {firstMorning,aside,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
 import {setBook} from './set-book'
 import {reserved} from './sets'
 import {billets,bundles} from './billets'
@@ -69,13 +69,17 @@ function follow(step:string,msg:string){
 }
 function commit(msg,step=''){
  if(!msg)return
+ const lesson=trainingStep(s,step)
  save();tone(330+level(s)*2)
+ if(lesson){home();arrive();return}
  if(!follow(step,msg)){notice=msg;render();desk.scrollTop=0}
  aside(s,save)
 }
 function bag(){
  return '<div class="bag">'+mat.map((m,i)=>`<div>${supplyIcon(i)}<div><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></div></div>`).join('')+'</div>'+billets.filter(b=>bundles(s,b.id)).map(b=>'<p>'+b.name+' billets · '+bundles(s,b.id)+'</p>').join('')}
 function next(): [number,string,string?] {
+ const task=workshopTask(s)
+ if(task)return task
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
  if(state.active&&s.items.some(a=>!reserved(s,a.id)&&evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
  const a=s.apprentice
@@ -134,13 +138,14 @@ function askMaster(){
  const last=state.archive[0]
  const hammer=last?.results?.hammer
  const knife=daggers(state)[0]
- let message='Loosen those last two fingers. Feel the hammer come back up? I’ve had that anvil doing half my work for forty years.'
+ let message='Watch the hammer rise between blows. You’ll soon find the rhythm.'
  if(s.apprentice){
    message=s.pending.length?({
      hammer:'Work from the guard to the point. Watch the band and let the hammer rise between blows.',
      quench:'Watch the colour and quench in gold. Outside the bronze band you’ll lose the piece.',
      grind:'Let the wheel do the cutting. Hold the bevel steady, then lift at fifty.',
    })[s.pending[0].stage]:
+     i===3&&s.apprentice.training==='tools'?'The mill’s paid up. Fill the rack now. Ten nails to a batch, four shoes to a horse.':
      step==='mark'?'Put your mark on the pommel. When someone asks who made that blade, it’ll answer for you.':
      step==='ref1'?'Start with the ore and a charcoal. That gives you two lumps of crude iron. We’ll work them once more.':
      step==='ref2'?'One more charcoal and those two lumps will give you the two wrought bars for a dagger. Save a charcoal for the forge.':
@@ -207,10 +212,12 @@ function guidance(){
  action('Scrap unfinished work · materials spent',()=>confirmAction('Discard unfinished work? All committed materials will be lost.',()=>{studio.scrap();commit('Work scrapped')}),true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
  if(tab>=0&&tab!==i)return ''
- const button=i===3||i<0?'':action((i>=5?'Open ':'Walk to ')+panelNames[i]+' →',route,i>=5||equipped(i),'next')
- const hint='<p>'+text+(i===3&&tab<0&&!pending?' Walk to the Forge to begin.':'')+'</p>'+(pending?resume:tab===i?'':button)
+ const guided=!!s.apprentice?.training
+ const button=(!guided&&i===3)||i<0?'':action((i>=5?'Open ':'Walk to ')+panelNames[i]+' →',route,i>=5||equipped(i),'next')
+ const hint='<p>'+text+(!guided&&i===3&&tab<0&&!pending?' Walk to the Forge to begin.':'')+'</p>'+(pending?resume:tab===i?'':button)
  if(tab>=0)return hint
  const stepCard='<small>Next step</small>'+hint
+ if(guided)return stepCard
  if(learning(s)&&!pending)return brief+'<hr>'+stepCard
  return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
 }
@@ -414,6 +421,8 @@ function commissions(){
 $('commissions').onclick=commissions
 function forgePanel(){
  const selected=forgeJob(state)
+ if(s.apprentice?.training==='tools')
+   return action('Tools · Nails & horseshoes',()=>studio.open(false,nextTool(s)),true,'openTools','primary')
  const gallery=action('Open forge →',()=>studio.open(false,selected?.id<2?selected.id:-1),true,'forgeStudio','primary')+
  action('Commissions'+(selected?' · '+title(selected)+' · '+client(selected):' · Select work'),commissions,true,'forgeOrders')
  const tools=action('Tools · Nails & horseshoes',()=>studio.open(false,0),true,'openTools')+(action('Production & staff',()=>open(7)))
@@ -451,12 +460,16 @@ function render(){
  const guide=tab<0&&s.apprentice&&!s.apprentice.morning?link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide'):''
  const advice='<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
  const page=tab<0?spread([learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
-   advice+(tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
+   advice+(!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
    [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
- shop.insertAdjacentHTML('beforeend','<div id="purse"><div class="milestone">'+(level(s)<30&&!learning(s)?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'+strip+'</div>')
+ const task=workshopTask(s)
+ const milestone=task?'<div id="trainingCue" role="status">'+task[1]+
+   '<span class="routeHint">Journal routes · <span class="forgeKeys">J</span><span class="forgePad">Y</span></span></div>':
+   '<div class="milestone">'+(level(s)<30&&!learning(s)?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'
+ shop.insertAdjacentHTML('beforeend','<div id="purse">'+milestone+strip+'</div>')
  const corners='<div class="bindings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
  desk.innerHTML=corners+header+strip+nav+'<div class="scrollDesk">'+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'
@@ -480,6 +493,7 @@ function home(reset=false,message=''){
  const wasHidden=shop.hidden,previousTab=tab
  shop.hidden=false;main.hidden=true;notice=''
  closeDesk();fp.set(true)
+ if(s.apprentice?.training)return render()
  if(reset)return open(-1,message)
  if(wasHidden&&previousTab>=0)open(previousTab)
  else render()
@@ -498,8 +512,17 @@ function map(){
  $('regionalMap').click()
 }
 function arrive(){
- if(s.apprentice?.morning)firstMorning(state,save,render,tone,study)
- else aside(s,save)
+ const a=s.apprentice
+ if(!a?.morning&&!a?.training)return aside(s,save)
+ closeDesk()
+ const phase=a.training
+ if(phase==='hammer'||phase==='quench'||phase==='grind'){
+   studio.lesson(phase,()=>{
+     render()
+     if(a.training)arrive()
+     else open(-1,'Forging lessons complete · Your next job is at Forge → Tools.')
+   })
+ }else firstMorning(state,save,render,tone,arrive)
 }
 return Object.assign(home,{arrive,aside:()=>aside(s,save),follow,dispose,map,pad:fp.pad,ready:fp.ready,listen:fp.listen,inventory:()=>open(5)})
 }

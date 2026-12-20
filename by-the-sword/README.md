@@ -134,16 +134,19 @@ See the [full controller bindings and coverage](docs/INPUT_ACTIONS.md#xbox-contr
 
 ### First shift
 
-**First Morning** starts every new game, including a fresh visit to `?career=1`. Take the hammer, make ten nails for the mill and sell the batch. Those three steps are required. An interrupted game resumes at the last saved step. Press **J** for the journal. **Ask the master** leads to the next task.
+**First Morning** starts a new game. Take the master’s hammer, make ten broad-headed nails for Osric the miller and sell him the batch. Follow the task at the bottom of the workshop view. Open the journal with J or Y for walking routes.
 
-- Work at **Forge → Tools** on three different days, including a batch of four horseshoes. The first morning counts. From day four Edwin can take four shoes for nine silver. Decline to keep working for stock. Trade offers free daily salvage. Turn hardwood into charcoal at Refine and smelt an old weapon for iron.
-- Choose a mark at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. Check the journal to compare edges. If the first blank is lost, the master puts back enough for another try. At Smithing 12 you can make a sword for stock.
-- Try **The return stroke** after the nail sale. Select Base on the anvil and strike with Space or RT as the line crosses the gold bracket.
-- When you qualify for dagger practice, try **The quench**. Select Heat Treat, then press Quench when the accelerating arrow crosses gold. Use two separate activations with the mouse or Enter, or press A then RT on Xbox. Outside bronze a real blade is lost.
-- At **Lifting clear**, set the bevel to 18–22° with ← / → or the left stick. Hold Space or RT, steer against the drift and release when Lift reaches gold.
-- Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
+1. **Fill the rack.** At Forge → Tools make two more batches of ten nails and one batch of four horseshoes. These use your remaining 27 stamina. Walk to the bed at Rest and sleep until morning.
+2. **Make charcoal.** Turn two hardwood into charcoal at Refine. Choose **Begin Forging Lessons** when the master offers to teach you.
+3. **Forging · The return stroke.** Strike with Space or RT as the white line crosses the gold bracket. Land a Great strike at the base, middle and tip. Walk back to the bed and sleep.
+4. **Heat treatment · The quench.** Select Heat Treat and quench as the accelerating arrow crosses gold. Click or press Enter twice at the appropriate times, or use A then RT on Xbox. Aim for Excellent.
+5. **Grinding · Lifting clear.** Set the bevel to 18–22° with ← / → or the left stick. Hold Space or RT, steer against the drift and release in gold at 50. Work the base, center and tip.
 
-Try each station once before spending iron on the first dagger. A miss counts. A timeout without a plunge leaves the lesson open. **Later** defers practice. If you reach the Forge with lessons left, the master keeps your selected parts while you practise. Choose Forge Dagger yourself when ready. **From ore to sale** in the journal reviews the whole job with your current supplies. You can repeat the lessons for free.
+The master gives feedback beside the practice blade. After a miss, choose **Try again** for the same section. Your completed sections survive a reload. Scrap practice is free. After passing a lesson you can repeat it from the journal and leave the replay at any time. **From ore to sale** reviews the whole job with your current supplies.
+
+Work at Tools on three different days, including the first morning. From day four Edwin can pay nine silver for the four shoes. Trade offers free daily salvage. Sign at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. The master replaces the first lost blank. At Smithing 12 you can make a sword for stock.
+
+Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
 
 Run `node apprenticeship.browser.test.cjs` against the served development build for the opening, three lessons, the mill knife and the first sword. The [simulation](apprenticeship.test.ts) compares an early sword, a failed dagger, idle days and late work. The older controller-only run uses the prior release’s starting save.
 

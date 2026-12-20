@@ -1,7 +1,7 @@
 import { padHandlers } from './gamepad'
 import { ranks } from './craft'
 import { prepareQuench } from './forge-audio'
-import { coach, type QuenchPractice } from './station-lesson'
+import { coach, type Practice } from './station-lesson'
 import { forgiveness, type Challenge, type Scorer } from './workpiece'
 import './heat.css'
 
@@ -53,11 +53,11 @@ export function treatment(stage:HTMLElement, title:string, type:number, settings
   openHeat(stage,title,type,settings,tone,{commit,leave,setAside})
 }
 
-export function practiseQuench(stage: HTMLElement, lesson: QuenchPractice, tone) {
+export function practiseQuench(stage: HTMLElement, lesson: Practice, tone) {
   openHeat(stage,lesson.title,3,lesson.settings,tone,{lesson})
 }
 
-type HeatJob = {commit:(position:number)=>string;leave:()=>void;setAside:()=>void} | {lesson:QuenchPractice}
+type HeatJob = {commit:(position:number)=>string;leave:()=>void;setAside:()=>void} | {lesson:Practice}
 
 function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSettings, tone, job:HeatJob) {
   const lesson = 'lesson' in job ? job.lesson : undefined
@@ -84,8 +84,12 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
   const note = dialog.querySelector('p')!
   const heading = dialog.querySelector('h2')!
   heading.textContent = title + (lesson ? '' : ' · Unfinished')
-  const say = lesson && coach(dialog,lesson,'quench')
-  say?.('Choose Heat Treat. The arrow picks up speed. Press Quench as it crosses gold. Bronze saves the blade. Gold hardens it just right.')
+  const teacher = lesson && coach(dialog,lesson,'quench',close)
+  const guide = 'Choose Heat Treat. The arrow picks up speed. Press Quench as it crosses gold. Bronze saves the blade. Gold hardens it just right.'
+  if (teacher) {
+    teacher.say(guide)
+    note.textContent = 'Aim for an Excellent quench in gold. You can reheat this scrap for free.'
+  }
   const parent = stage.parentElement!
   const previousVisibility = stage.style.visibility
   view.append(stage)
@@ -97,7 +101,7 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
   document.body.append(dialog)
   dialog.showModal()
   let start:number, pausedAt:number | undefined, frame = 0
-  let resolved = false
+  let resolved = false, heating = false
   function close() {
     cancelAnimationFrame(frame)
     document.removeEventListener('visibilitychange', visibility)
@@ -107,26 +111,19 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
     dialog.remove()
   }
   const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
-  function leavePractice() {
-    if (!lesson || !dialog.open) return
-    close()
-    lesson.leave()
-  }
   dialog.oncancel = e => {
     e.preventDefault()
-    leavePractice()
+    if (lesson) aside.click()
   }
-  aside.onclick = () => {
-    if ('lesson' in job) return leavePractice()
+  if ('setAside' in job) aside.onclick = () => {
     if (start !== undefined) return
     close()
     job.setAside()
   }
   padHandlers.set(dialog, input => {
-    if (lesson && input?.press === 'b') return leavePractice()
-    if (lesson && resolved && input?.press === 'x') return aside.click()
+    if (teacher?.handle(input?.press)) return
     if (input?.press === 'b' && start === undefined) return aside.click()
-    if (input?.press === (start !== undefined && !resolved ? 'rt' : 'a')) button.click()
+    if (input?.press === (heating && !resolved ? 'rt' : 'a')) button.click()
   })
   function draw(position:number) {
     marker.style.left = position+'%'
@@ -151,28 +148,33 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
       setTimeout(() => tone(82.5), 130)
     } else void plunge()
     button.dataset.pad = 'A'
-    if ('lesson' in job) {
+    if (teacher) {
       const ideal = result.reason === 'ideal', timeout = result.reason === 'timeout'
-      const learned = !timeout && job.lesson.learn()
       const reply = timeout ? 'There goes the heat. The arrow won’t come back. Give it another go and quench as it reaches gold.' :
         ideal ? 'Hear that hiss? Just right. I’d trust you with a blade I’d paid for.' :
         early ? 'Too soon. See where the arrow stopped? Give the steel a little longer to heat.' :
         'A shade late. The arrow fairly runs at the end. Be ready as the gold lights up.'
-      say!(reply, ideal ? 'master-edge-proud' : 'master-edge-wry')
       heading.textContent = feedback
-      note.textContent = timeout ? 'Try again · Quench before the arrow reaches High.' :
-        (learned ? 'Learned' : 'Practice') + ' · ' + (result.factor ? result.label + ' quench · Max ' + ranks[result.grade] : 'Outside bronze · A real blade would be lost')
-      button.textContent = timeout ? 'Later' : 'Back to work'
-      button.onclick = event => { if (event.detail < 2) leavePractice() }
-      aside.hidden = false
-      aside.textContent = 'Try again'
-      aside.dataset.pad = 'X'
-      aside.onclick = () => {
-        close()
-        job.lesson.retry()
-      }
+      note.textContent = ideal ? 'Excellent quench · Lesson complete' :
+        timeout ? 'Quench before the arrow reaches High.' : 'Aim for gold · ' +
+        (result.factor ? result.label + ' quench' : 'Outside bronze · A real blade would be lost')
+      button.hidden = true
+      teacher.review(0,ideal,reply,()=>{
+        resolved = false
+        heating = false
+        view.classList.remove('cooled')
+        draw(0)
+        heading.textContent = title
+        note.textContent = 'Aim for an Excellent quench in gold.'
+        teacher.say(guide)
+        button.textContent = 'Heat Treat'
+        button.onclick = startHeat
+        button.hidden = false
+        button.focus()
+      })
       return
     }
+    if (!('commit' in job)) return
     heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Piece lost')
     note.textContent = feedback + ' · ' + job.commit(position)
     button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
@@ -199,11 +201,13 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
       tick()
     }
   }
-  button.onclick = event => {
-    aside.hidden = true
+  button.onclick = startHeat
+  function startHeat(event: MouseEvent) {
+    aside.hidden = !lesson?.replay
+    heating = true
     start = event.timeStamp
     heading.textContent = title+' · Heating'
-    say?.('Eyes on that line. One plunge as it crosses gold. There’s no second pass.')
+    teacher?.say('Eyes on that line. One plunge as it crosses gold. There’s no second pass.')
     note.innerHTML = 'The arrow speeds up. Watch for the glow.<br>Quench inside the gold band.'
     button.textContent = 'Quench'
     button.dataset.pad = 'RT'

@@ -1,4 +1,5 @@
-import { apprentice, invite } from './apprenticeship'
+import { apprentice, invite, openingNailBatches } from './apprenticeship'
+import { jobs } from './shift'
 import {commissionDemo, storage, careerKey} from './storage'
 import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
@@ -136,7 +137,10 @@ import {dated} from './patrol'
 import {causeLabel,readPatrol} from './patrol-ui'
 import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 function newCareer(apprenticeship = true):Career {
- return {...(apprenticeship && {shop:{...fresh(), apprentice:apprentice()}}),signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
+ // The apprentice has spent the early shift hauling ore. Budget the first
+ // day's four batches at their normal cost. Sleep restores the usual 120.
+ const stamina=openingNailBatches*jobs[0].energy + jobs[1].energy
+ return {...(apprenticeship && {shop:{...fresh(), stamina, apprentice:apprentice()}}),signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 }
 let state:Career
 let stored=true
@@ -327,7 +331,7 @@ import {atelier} from './atelier'
 import {portraits} from './portraits'
 import {fresh,level,migrate} from './smithy'
 import {workshop} from './workshop'
-import {riverGate} from './riverGate'
+import {apprenticeSpawn,riverGate} from './riverGate'
 import './menus.css'
 import './guild.css'
 import './workshop-ui.css'
@@ -380,7 +384,9 @@ studio=atelier(state,save,d=>{
  }
  resize()
 },portraits(renderer,scene),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg),()=>room.aside())
-room=workshop(riverGate,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
+const opening=shopState.apprentice?.morning||shopState.apprentice?.training
+const location=opening?{...riverGate,spawn:apprenticeSpawn}:riverGate
+room=workshop(location,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
 document.body.classList.add('inGame')
 room(!!commissionDemo || !!shopState.pending?.length || (!state.count && level(shopState)<30))

@@ -1,4 +1,4 @@
-import { daggerWait, nextLesson, sellStock, type Lesson } from './apprenticeship'
+import { daggerWait, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
 import { lessonName, teach } from './apprentice-ui'
 import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
@@ -206,8 +206,14 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  const q=toolQuote(s,good,1)
  if(!q.make||($('shop').dataset.station!=='3'))return
  work(s,q.qty+' '+q.j.name,q.seconds,tone,()=>{
- const before=level(s)
+ const before=level(s),assignment=s.apprentice?.training==='tools'
  msg=produce(s,good,1);if(msg)advanceWork(state,good?60:45);save()
+ if(assignment&&msg){
+   if(s.apprentice.training==='sleepFuel')return home()
+   good=nextTool(s)
+   render()
+   return
+ }
  const milestone=(before<5&&level(s)>=5)||(before<10&&level(s)>=10)
  if(good!==0||!milestone||!msg||!follow('nails',msg))render()
  });return}

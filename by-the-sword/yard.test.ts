@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {navigation} from './first'
 import {follow} from './walking'
-import {riverGate} from './riverGate'
+import {apprenticeSpawn,riverGate} from './riverGate'
 import {stations} from './stations'
 import './scenery.test'
 
@@ -15,6 +15,9 @@ assert.deepEqual(stands,[
   [-3.42,1.85],[-3.16,-1.88],[-3.23,.55],[1.02,2.12],[-3.7,8.12],
 ])
 const gate = [position[0],position[2]] as const
+const doorway = [apprenticeSpawn.position[0],apprenticeSpawn.position[2]] as const
+assert(free(...doorway))
+assert(doorway[1] < riverGate.floor[0][3] && doorway[1] > riverGate.floor[0][2])
 assert(free(...gate))
 for (let z=3.3; z<=5.1; z+=.025) assert(free(0,z))
 for (const x of [-6,-4,-2,2,4,6]) assert(!free(x,4.29))
@@ -80,9 +83,9 @@ function checkRoute(room: typeof yard, start: readonly [number,number], end: rea
   }
 }
 
-// All six yard starts and every station pair, including the return to the
-// knight through the doorway, and selecting the current station again.
-for (const start of [[-7,6],[7,7],gate,[0,11],[3,10],[6,10],...stands] as const) {
+// All six yard starts, the apprentice entrance and every station pair,
+// including the return to the knight and selecting the current station again.
+for (const start of [[-7,6],[7,7],gate,doorway,[0,11],[3,10],[6,10],...stands] as const) {
   for (const end of stands) checkRoute(yard,start,end)
 }
 for (const start of [stands[1],gate,[6,10]] as const) checkRoute(yard,start,[-3.7,8.64])
@@ -151,4 +154,4 @@ checkRoute(testRoom,[0,3],[0,-1])
 const gap = navigation({...riverGate,floor:[[-2,-.001,-1,1],[.001,2,-1,1]],obstacles:[],equipment:{}})
 assert.deepEqual(gap.route(-1,0,1,0),[])
 assert.deepEqual(gap.route(-.05,0,.05,0),[])
-console.log('160 station routes, doorway turns, frame motion at 60/5 fps and 420 ms, look-ahead and alternate floors passed')
+console.log('170 station routes, doorway turns, frame motion at 60/5 fps and 420 ms, look-ahead and alternate floors passed')

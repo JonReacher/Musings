@@ -6,10 +6,14 @@ import type { Stage, Workpiece } from './workpiece'
 
 type Invitation = 'shoes' | 0 | 1 | 2
 export type Lesson = Stage
+export const openingNailBatches = 3 // The mill order and two batches for stock.
+export const nextTool = (s: Shop) => s.practice < openingNailBatches ? 0 : 1
 export type Aside = 'deposit' | 'price' | 'even' | 'point' | 'shutter' | 'broken' | 'shape'
 type Edge = { id:number; grind:number }
 export type Apprenticeship = {
   morning?: 'welcome' | 'nails' | 'pay'
+  training?: 'tools' | 'sleepFuel' | 'fuel' | 'charcoal' | 'begin' | Lesson | 'sleepHeat'
+  sectionsDone?: Partial<Record<Lesson, number>>
   toolDays: number[]
   shoes?: boolean
   edwin?: 'accepted' | 'delivered' | 'declined'
@@ -44,12 +48,13 @@ export function learning(s: Shop) {
 export function daggerWait(s: Shop) {
   const a = s.apprentice
   if (!a || a.firstLightDelivered) return ''
+  if (a.training) return 'Finish the master’s lessons first.'
   if (!a.shoes || a.toolDays.length < 3)
     return 'Work at Tools on three days, including one batch of horseshoes.'
   return s.day < 8 ? 'Dagger practice starts on day 8.' : ''
 }
 
-// Keep the first paid blank safe until the apprentice has tried each station.
+// Keep the first paid blank safe until the apprentice has passed each station.
 // Existing careers that already made or lost a dagger can still take new lessons.
 export function nextLesson(s: Shop): Lesson | undefined {
   const a = s.apprentice
@@ -63,7 +68,45 @@ export function toolDay(s: Shop, i: number) {
   const a = s.apprentice
   if (!a || a.firstLightDelivered) return
   if (i === 1) a.shoes = true
+  if (a.training === 'tools' && a.shoes && s.practice >= openingNailBatches) a.training = 'sleepFuel'
   if (a.toolDays.length < 3 && !a.toolDays.includes(s.day)) a.toolDays.push(s.day)
+}
+
+// The first sale accounts for one personal batch. Selling stock and staff
+// production never change these counters.
+export function toolTask(s: Shop) {
+  const nails = Math.max(0, openingNailBatches - s.practice)
+  return [nails ? nails + (nails === 1 ? ' batch of nails' : ' batches of nails') : '',
+    s.apprentice?.shoes ? '' : '4 horseshoes'].filter(Boolean).join(' and ')
+}
+
+// Called only after a successful workshop transaction, before its autosave.
+export function trainingStep(s: Shop, action: string) {
+  const a = s.apprentice
+  if (!a?.training) return false
+  if (action === 'rest' && a.training === 'sleepFuel') a.training = 'fuel'
+  else if (action === 'ref0' && a.training === 'charcoal') a.training = 'begin'
+  else if (action === 'rest' && a.training === 'sleepHeat') a.training = 'quench'
+  else return false
+  return true
+}
+
+export function passSection(a: Apprenticeship, stage: Lesson, index: number) {
+  if (a[stage] || (a.training && a.training !== stage) || (a.sectionsDone?.[stage] ?? 0) !== index) return false
+  if (stage !== 'quench' && index < 2) {
+    a.sectionsDone ??= {}
+    a.sectionsDone[stage] = index + 1
+  } else {
+    delete a.sectionsDone?.[stage]
+    if (a.sectionsDone && !Object.keys(a.sectionsDone).length) delete a.sectionsDone
+    a[stage] = true
+    if (a.training) {
+      if (stage === 'hammer') a.training = 'sleepHeat'
+      else if (stage === 'quench') a.training = 'grind'
+      else delete a.training
+    }
+  }
+  return true
 }
 
 export function earliestVisit(a: Apprenticeship, trusted: boolean) {
@@ -76,7 +119,7 @@ export function earliestVisit(a: Apprenticeship, trusted: boolean) {
 export function invite(state: Career) {
   const s = state.shop!, a = s.apprentice
   const trusted = (state.trust?.osric ?? 0) > 0
-  if (!a || a.firstLightDelivered || a.morning || a.invitation != null || state.active ||
+  if (!a || a.firstLightDelivered || a.morning || a.training || a.invitation != null || state.active ||
       groups(s).length || s.day < earliestVisit(a,trusted)) return
   const progress = state.count - a.lateKnives
   if (!a.edwin && a.toolDays.length >= 2) a.invitation = 'shoes'
