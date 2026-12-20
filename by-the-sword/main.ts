@@ -316,6 +316,10 @@ shopState=state.shop??=fresh()
 renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 migrate(shopState)
+// Correct the old title on saved letters and receipts without recreating their terms or promises.
+for(const record of [state.active,...(state.otherBriefs??[]),...state.archive]){
+ if(record?.patronId==='mara'&&record.client==='Captain Mara')record.client='Lady Mara'
+}
 if((state.version??0)<14){
  if(state.count>=8&&state.skill>=15&&(shopState.shift?.rep??0)>=20)state.legacyCourt=true
  // Older builds attached the current letter automatically, without acceptance.

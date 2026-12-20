@@ -3,6 +3,7 @@ import {commissionBoard, title, client} from './commission-board'
 import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
 import {mapEntry} from './regional-map'
+import {converse} from './conversation'
 import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
@@ -110,11 +111,29 @@ function patrons(){
  const active=!!j.due
  const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
  const due=active?'Due day '+j.due:j.days+' days including today'
- const pay=j.fee+' silver including '+j.deposit+' deposit, plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
+ const pay=j.fee+' silver'+(j.deposit?' including '+j.deposit+' deposit':'')+' plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
+ const review=j.index===2
+ const accept=()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)}
+ const meet=()=>{
+   const day=s.day
+   converse({
+     speaker:j.client, portrait:'iven', place:'River Gate · Commission', heading:j.title,
+     message:j.brief, terms:[terms,due+' · Due day '+(day+j.days-1),pay],
+     action:'Accept brief', back:'Review later',
+     confirm(){
+       const current=briefs(state).find(b=>b.index===j.index)
+       if(day!==s.day||current?.due||current?.orderId!==j.orderId||current?.brief!==j.brief)
+         return open(-1,'The offer has changed. Review the current terms.')
+       accept()
+       desk.querySelector<HTMLButtonElement>('.leafTitle')?.focus()
+     },
+   },$('brief2'))
+   tone(580)
+ }
  const button=active?(j.replacement?'<p>Replacement supplies issued.</p>':'')+(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
  (j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
    if(releaseBrief(state,j))commit('Brief released. Your stock is unchanged.')
- },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)},true,'brief'+j.index)
+ },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action((review?'Speak to ':'Accept · ')+j.client,review?meet:accept,true,'brief'+j.index)
  return '<small class="briefTitle">'+j.client+' · '+j.title+'</small><p class="request">“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
  }).join('<hr>')
 }

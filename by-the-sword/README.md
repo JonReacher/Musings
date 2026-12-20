@@ -48,13 +48,23 @@ The Forge shows the customer and job on the selected design. **Make for stock** 
 
 Run `node commission-board.browser.test.cjs` on the development build for two of Iven’s orders, switch and resume, trial selection, sale, scrap and delivery.
 
+### First Light and the road to Woolford
+
+In the journal choose **Speak to Quartermaster Iven**. If Lady Mara recommended you after Last Crossing, Iven recalls the gift for her brother. His terms are the same either way. Choose **Review later** to return to the journal or **Accept brief** to start the deadline. The Commissions board still offers direct acceptance.
+
+Try the tab-local saves at `/recommended.html` and `/first-light.html` on the development server. The first includes Mara’s recommendation. The second has no recorded introduction. Neither changes your normal career.
+
+Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. Visiting costs nothing. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
+
+Run `node integrated.browser.test.cjs` for the journal, both portraits, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
+
 ### Commission fights in the development build
 
-For Captain Mara’s demo, open `/last-crossing.html` on the development server. Accept **Last Crossing**, forge the sword and press **Deliver**. The final starts immediately. Mara’s brother fights with your sword and tells you how it handled, then Mara gives her verdict. **Report** skips to the feedback. Close the scene to see your receipt. Both this demo and Iven’s `/first-light.html` save separately in the current tab. Run `node mara-demo.browser.test.cjs` to check both delivery buttons and automatic feedback.
+For Lady Mara’s demo, open `/last-crossing.html` on the development server. Accept **Last Crossing**, forge the sword and press **Deliver**. The final starts immediately. Mara’s brother fights with your sword and tells you how it handled, then Mara gives her verdict. **Report** skips to the feedback. Close the scene to see your receipt. Both this demo and Iven’s `/first-light.html` save separately in the current tab. Run `node mara-demo.browser.test.cjs` to check both delivery buttons and automatic feedback.
 
-In a regular career, accept Captain Mara’s **Last Crossing** after Osric’s knife, or Quartermaster Iven’s **First Light**. In the Forge, ◆ marks a requested part. Open **Design specs** to choose a preset or adjust length, mass and balance. Inertia updates automatically. On a controller choose a preset with A, then press B to keep it. Cancel or Escape discards the draft. The three stages determine the finished sword. Compare it with the saved plan at inspection. For an introduction, match the parts and handling and meet the usual on-time stage targets. A defeat still allows a referral. See the [playtest and calibration](docs/FORGE_TUNING.md).
+In a regular career, accept Lady Mara’s **Last Crossing** after Osric’s knife, or Quartermaster Iven’s **First Light**. In the Forge, ◆ marks a requested part. Open **Design specs** to choose a preset or adjust length, mass and balance. Inertia updates automatically. On a controller choose a preset with A, then press B to keep it. Cancel or Escape discards the draft. The three stages determine the finished sword. Compare it with the saved plan at inspection. For an introduction, match the parts and handling and meet the usual on-time stage targets. A defeat still allows a referral. See the [playtest and calibration](docs/FORGE_TUNING.md).
 
-Deliver Captain Mara’s Last Crossing or Quartermaster Iven’s First Light. Use **Watch final** or **Watch fight** on the receipt, or open the sword in Collection. The original delivery awards standing and a qualifying recommendation once. Watch again or skip directly to the customer’s report without changing the reward.
+Deliver Lady Mara’s Last Crossing or Quartermaster Iven’s First Light. Use **Watch final** or **Watch fight** on the receipt, or open the sword in Collection. The original delivery awards standing and a qualifying recommendation once. Watch again or skip directly to the customer’s report without changing the reward.
 
 The [encounter demo](encounters/README.md) also has eight experimental commissions, a mace, editable measurements and a practice forge. Serve the built `/encounters/` path to try them. These experiments use separate tab storage. Run `node specs.browser.test.cjs` and `node encounters.browser.test.cjs` against the local build to check new and old pieces.
 

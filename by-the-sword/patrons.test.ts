@@ -59,6 +59,30 @@ const sword = finish()
 const rough = { ...sword, results: { ...sword.results, quench: { score: 25 } } }
 assert(evaluatePatron(state.active, rough).accepted)
 assert(evaluatePatron(state.active, sword, state.active.due + 1).late)
+const introduction = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. '
+const ordinary = commission({count:2, archive:[]})
+for (const unrelated of [
+  {patronId:'osric', title:'Last Crossing', referral:true},
+  {patronId:'mara', title:'Another sword', referral:true},
+  {patronId:'mara', title:'Last Crossing', referral:false, standing:2, trustGain:2},
+]) assert.deepEqual(commission({count:2, archive:[unrelated], trust:{mara:9}}),ordinary)
+for (const outcome of ['recommended', 'rough', 'late', 'legacy']) {
+  const copy = structuredClone(state)
+  if (outcome === 'rough') copy.shop.items[0] = rough
+  if (outcome === 'late') copy.shop.day = copy.active.due + 1
+  const sold = deliver(copy, false, copy.shop.items[0])
+  assert.equal(sold.archive[0].client, 'Lady Mara')
+  if (outcome === 'legacy') delete sold.archive[0].referral
+  const reloaded = JSON.parse(JSON.stringify(sold))
+  const expected = {...ordinary, brief:(outcome === 'recommended' ? introduction : '') + ordinary.brief}
+  assert.deepEqual(commission(reloaded), expected)
+  assert(acceptCommission(reloaded, 2))
+  assert.deepEqual(commission(JSON.parse(JSON.stringify(reloaded))), {...expected, due:copy.shop.day + 2})
+  assert(!acceptCommission(reloaded, 2))
+  assert.equal(reloaded.silver, sold.silver)
+  assert.equal(offers({...sold, count:4})[0].brief, ordinary.brief)
+}
+console.log('First Light remembers only a recorded Last Crossing referral, with identical terms after reload')
 submit(sword)
 assert.equal(state.archive[0].referral, true)
 assert(acceptCommission(state))
@@ -143,13 +167,13 @@ for (const [day, score, expected] of [[4,75,2],[4,74,1],[5,100,1]]) {
   const r = evaluatePatron(maraBrief,{...sample,results},day)
   assert.equal(r.standing, expected)
   assert.equal(r.strong,expected===2)
-  assert.match(r.verdict,/tell my company what fine work you do/)
+  assert.match(r.verdict,/tell my household what fine work you do/)
   assert.equal(r.verdict.includes('recommend you to Quartermaster Iven'),r.strong)
 }
 const rejected = evaluatePatron(maraBrief,{...sample,type:3},1)
 assert.equal(rejected.standing,0)
 assert.doesNotMatch(rejected.verdict,/fine work|recommend|send/i)
-assert.match(state.archive[1].verdict,/send Captain Mara/)
+assert.match(state.archive[1].verdict,/send Lady Mara/)
 assert.match(state.archive[0].verdict,/recommend you to Quartermaster Iven/)
 console.log('Referral, standing only, late delivery and rejection dialogue passed')
 

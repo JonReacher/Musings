@@ -164,3 +164,9 @@ Advance the hammer at each zone’s target and preserve manual selection for cor
 ## 2026-12-19 · River Gate music selection
 
 Keep *The Bard’s Tale* first and follow it with *The Britons*, the player’s choice for a longer second piece. Match the recordings before mixing so existing volume preferences keep their meaning. Version the [score URL](../soundtrack.ts) when the audio changes so returning players hear the new mix. *The Britons* requires attribution under CC BY 4.0. Keep the artist, source, license and edits in the [Guide](../start-menu.ts), the MP3 metadata and the [recording notes](../audio/README.md).
+
+## 2026-12-20 · Remember a recommendation and an unfinished visit
+
+Use the archived referral for Iven’s first introduction. Trust, standing and even a winning fight can coexist with the wrong sword. They cannot tell us whether Mara wrote to him. Keep acceptance in the existing career transaction and use the [portrait](../conversation.ts) to present its terms. Both Iven and Nell can speak without an image or sound.
+
+Save a pending visit in the same write as the [wagon’s arrival](../atlas/map.js). Rebuilding the journey list only restores geography. Answering Nell clears the pending visit. A later conversation can reopen her existing Woolford counter without creating a second journey, a new reward or a workshop.

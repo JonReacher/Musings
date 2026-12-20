@@ -60,10 +60,10 @@ const briefs = [
   },
   {
     patronId: 'mara',
-    client: 'Captain Mara',
+    client: 'Lady Mara',
     title: 'Last Crossing',
     finish: 2,
-    brief: 'My brother fights at Marl Ford. Give him a straight blade, plain guard, chestnut grip and plain pommel. He needs to strike back the instant he blocks.',
+    brief: 'My brother retires as captain of the river guard after Marl Ford. My gift to him is a straight blade, plain guard, chestnut grip and plain pommel. He needs to strike back the instant he blocks.',
   },
   {
     patronId: 'iven',
@@ -144,10 +144,11 @@ function offer(state, index: number) {
   const fee = [20, 30, 42, 48, 50, 65, 90, 100, 180][index]
   const deposit = index === 0 ? 5 : index === 1 ? 6 : 0
   const proof = index === 8 ? courtProof(state).referral : undefined
-  const brief =
-    index === 8 && proof
-      ? 'I remember your work for ' + proof.client + ' on ' + proof.title + '. ' + base.brief
-      : base.brief
+  let brief = base.brief
+  if (proof) brief = 'I remember your work for ' + proof.client + ' on ' + proof.title + '. ' + brief
+  if (index === 2 && state.count === 2 && state.archive.some(
+    p => p.patronId === 'mara' && p.title === 'Last Crossing' && p.referral === true,
+  )) brief = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. ' + brief
   return {
     ...base,
     request: requestFor(index),
@@ -314,7 +315,7 @@ export function evaluatePatron(job, item, day = 1) {
   // Use the same standing and referral flag for the promise and the transaction.
   const standing = accepted ? (strong ? 2 : 1) : 0
   const introduction = [
-    'I’ll send Captain Mara to your forge.',
+    'I’ll send Lady Mara to your forge.',
     'I’ll recommend you to Quartermaster Iven.',
     'I’ll recommend you to Guildmaster Roan and Nell the factor.',
     'I’ll vouch for you before the guild.',
@@ -325,7 +326,7 @@ export function evaluatePatron(job, item, day = 1) {
     'I’ll recommend your forge to the royal household.',
   ][job.index]
   const audience = [
-    'the millers', 'my company', 'the watch', 'the other officers', 'the traders',
+    'the millers', 'my household', 'the watch', 'the other officers', 'the traders',
     'the guild', 'my household', 'the other stewards', 'my knights',
   ][job.index]
   // Fit affects the introduction only. Never withhold the agreed fee,
