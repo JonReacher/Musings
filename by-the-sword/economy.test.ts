@@ -156,7 +156,7 @@ assert(
 )
 const save = () => {}
 for (let n = 1; n <= 3; n++) {
-  assert(beginWork(smith, 0, [1, 1, 1, 1], { m: 16, initials: '' }, 1, save))
+  assert(beginWork(smith, 3, [1, 1, 1, 1], { m: 16, initials: '' }, 1, save))
   for (const stage of ['hammer', 'quench', 'grind'] as const) {
     assert(resolveStage(crew, n, stage, timed, undefined, save))
     if (n === 1 && stage === 'hammer') {

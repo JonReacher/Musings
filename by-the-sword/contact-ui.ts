@@ -88,7 +88,7 @@ export function meetWulfric(state: Career, returnTo: HTMLElement, leave: (change
       name + ' sent you? Look at the cut ends. Both off the same bar. I kept them dry all the way upriver.',
     terms:[
       price + ' silver · One lot per day · ' + state.silver + ' in hand',
-      state.shop!.stock[4] + ' wrought iron in stock · A Tier I weapon takes two and one charcoal.',
+      state.shop!.stock[4] + ' wrought iron in stock · Two bars make a dagger. A sword needs four.',
       available ? 'Ready for the Forge. No refining needed.' : 'River Gate still offers Trade, daily salvage and refining.',
     ],
     action:available ? 'Buy two · ' + price + ' silver' : 'Back to map',

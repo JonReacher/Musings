@@ -100,7 +100,9 @@ export function beginWork(
 ) {
   if (type === 3 && (daggerWait(s) || nextLesson(s))) return false
   if (!canForge(s, type, parts, stamp, count, source)) return false
-  const { d, tier, mat } = design(type, parts)
+  const { d, tier, mat, bars, charcoal, energy } = design(type,parts,source)
+  // All totals are multiples of ten. Freeze the 40/30/30 split in the save.
+  const unit = energy / 10
   const minutes = stageMinutes(tier)
   const smithing = level(s)
   const challenge = (stage: Stage, stamina: number) => ({
@@ -127,15 +129,15 @@ export function beginWork(
     stage: 'hammer',
     results: {},
     challenges: {
-      hammer: challenge('hammer',16),
-      quench: challenge('quench',12),
-      grind: challenge('grind',12),
+      hammer: challenge('hammer',4 * unit),
+      quench: challenge('quench',3 * unit),
+      grind: challenge('grind',3 * unit),
     },
   }))
   recordAttempt(s,s.pending[0])
-  s.stock[1] -= count
+  s.stock[1] -= charcoal * count
+  s.stock[mat] -= bars * count
   if (source) s.billets![source] -= count
-  else s.stock[mat] -= 2 * count
   lots(s)
   save()
   return true

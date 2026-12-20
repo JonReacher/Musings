@@ -220,6 +220,8 @@ for (const stage of ['quench','grind'] as const) assert(resolveStage(multi,1,sta
 selectJob(multi,parade)
 assert.throws(()=>deliver(multi,false,s.items[0]), /another commission/)
 assert.equal(s.items.length,1)
+assert.equal(s.stamina,40)
+rest(multi)
 for (const stage of ['hammer','quench','grind'] as const) assert(resolveStage(multi,2,stage,timed,undefined,persist))
 assert.deepEqual(s.stock,paidMaterials)
 Object.assign(multi,deliver(multi,false,s.items[0]))

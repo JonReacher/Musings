@@ -115,6 +115,8 @@ The highest part grade sets the design tier. Styles 6–10 repeat grades I–V. 
 
 ### Costs and final quality
 
+For current costs see [Recipe book](GAME_DESIGN.md#recipe-book). The figures below describe the original timing baseline.
+
 Starting a piece uses one charcoal and two units of metal. In tier order the metal is wrought iron, iron, steel, fine steel or Thamaskene steel. Each resolved stage charges the listed stamina and game time, including the stage that scraps a piece. Abandoning forfeits materials.
 
 | Stage | Stamina | Tier I minutes | Per tier above I |

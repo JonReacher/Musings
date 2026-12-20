@@ -74,7 +74,7 @@ const guide = `<h2>Your first shift</h2>
 <h2>The maker’s mark</h2>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark to update it. Earlier pieces keep their original signatures.</p>
 <h2>From forge to patron</h2>
-<p>Choose parts at Forge and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>
+<p>Open Journal → Recipe book to check forging and refining costs. The highest-tier part sets the metal and stamina cost. Choose parts at Forge and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock. Progress is stored in this browser.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
 <h2>Reading a brief</h2>
 <p>Take a sword with 80 hammer, 80 quench and 55 grind. Lady Mara values shaping and temper and sets no minimum for Last Crossing. Tide Line needs 60 grind. The same edge falls five points short. Lateness costs trust and the bonus. The blade keeps its grade.</p>

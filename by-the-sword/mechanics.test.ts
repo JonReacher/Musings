@@ -14,6 +14,10 @@ s.practice=1;s.xp=50
 assert(ready(s))
 assert(!forge(s,0,[1,1,1,1],seal))
 s.end=4;s.xp=1000
+assert(!forge(s,0,[1,1,1,1],seal)) // only two bars
+assert(smelt(s,0))
+assert.equal(s.stock[4],4)
+s.stamina=120
 assert(forge(s,0,[1,1,1,1],seal,0))
 s.end=2
 assert.equal(s.items[0].quality,'Rough')
@@ -60,9 +64,10 @@ slots.forEach((row,t)=>row.forEach((_,i)=>{
  if(grade(v)>1)assert.equal(forge(a,t,plan,seal),'')
  a.parts[t][i].push(grade(v))
  assert(forge(a,t,plan,seal))
- assert.equal(a.stock[d.mat],8)
+ const bars=[4,3,2,2,3][t]
+ assert.equal(a.stock[d.mat],10-bars)
  assert.equal(a.stock[1],9)
- assert.equal(a.stamina,80)
+ assert.equal(a.stamina,120-bars*20-(grade(v)-1)*10)
  assert.deepEqual(take(a,0).parts,plan)
  assert.equal(a.items.length,2)
  count++

@@ -1,7 +1,7 @@
 import type { Career } from './career'
 import { groups } from './commission-work'
 import { lots } from './craft'
-import { level, take, type Shop } from './smithy'
+import { level, supplyBlank, take, type Shop } from './smithy'
 import type { Stage, Workpiece } from './workpiece'
 
 type Invitation = 'shoes' | 0 | 1 | 2
@@ -194,8 +194,7 @@ export function finishAttempt(s: Shop, p: Workpiece, lost: boolean) {
   if (p.type === 3 && !p.commission && !a.second) {
     if (lost) {
       if (!a.first && !a.replacement) {
-        s.stock[1]++
-        s.stock[4] += 2
+        supplyBlank(s,p.type)
         a.replacement = p.id
       }
     } else {
@@ -206,8 +205,7 @@ export function finishAttempt(s: Shop, p: Workpiece, lost: boolean) {
   }
   if (p.type !== 0 || p.id !== a.sword?.id) return
   if (!p.commission && p.results.quench?.disposition === 'scrap') {
-    s.stock[1]++
-    s.stock[4] += 2
+    supplyBlank(s,p.type)
   }
   const reasons = p.results.hammer?.reasons ?? []
   a.asides.push(lost ? (p.results.quench?.disposition === 'scrap' ? 'shutter' : 'broken') :

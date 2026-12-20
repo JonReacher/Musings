@@ -5,7 +5,7 @@ import { quenchWindow } from './heat'
 import type { Practice } from './station-lesson'
 import { practiseHammer } from './hammer-ui'
 import { practiseWheel } from './grind-ui'
-import { forgeEnergy, level, type Shop } from './smithy'
+import { forgeCost, level, type Shop } from './smithy'
 import { advanceWork, jobs, work } from './shift'
 import { produce, sellGoods, toolQuote } from './toolGoods'
 import { lessonTiming, stages } from './workpiece'
@@ -80,7 +80,7 @@ export function benchGuide(state, opener: HTMLElement) {
       message:'My hammer, your mark. If the guard rattles, I’ll know who to send them to.',
       terms:[
         'At Smithing 5, choose your mark at the Forge. Trace it or use the step button.',
-        'Open Forge → Dagger. Choose a Tier I blade, guard, grip and pommel. Keep two wrought bars, one charcoal and '+forgeEnergy+' stamina for the job.',
+        'Open Forge → Dagger. Choose a Tier I blade, guard, grip and pommel. Keep two wrought bars, one charcoal and '+forgeCost(3,1).energy+' stamina for the job.',
         (state.signature?'Mark chosen':'Mark still needed')+' · '+s.stamina+' stamina available',
       ],
     },
@@ -254,7 +254,7 @@ export function aside(s:Shop,save) {
   const heading = letter ? 'Your first commission' : 'Your first sword'
   const recovery = key === 'shutter'
   const terms = letter ? ['He slides the order book across to your side of the bench.'] :
-    recovery ? ['Your next blank is ready · 2 wrought iron and 1 charcoal.'] : []
+    recovery ? ['Your next blank is ready · '+forgeCost(0,1).bars+' wrought iron and 1 charcoal.'] : []
   const portrait = letter ? 'master' : key === 'even' ? 'master-proud' :
     key === 'shape' ? 'master-teaching' : 'master-wry'
   converse({...master,portrait,heading,message:remarks[key],terms,action:recovery?'Fetch another blank':'Back to work',

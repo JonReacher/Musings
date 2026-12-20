@@ -20,7 +20,7 @@ const save = () => {
 const job = commission({count:1, archive:[]})
 assert(beginWork(shop, 0, parts, stamp, 1, save, job))
 assert(!beginWork(shop, 0, parts, stamp, 1, save))
-assert.equal(remainingEnergy(shop), 40)
+assert.equal(remainingEnergy(shop), 80)
 assert(!resolveStage(state, 1, 'grind', timed, undefined, save))
 assert(
   resolveStage(
@@ -42,18 +42,20 @@ assert(!resolveStage(state, 1, 'quench', quench, 0, save))
 assert(resolveStage(state, 1, 'grind', timed, undefined, save))
 assert(!resolveStage(state, 1, 'grind', timed, undefined, save))
 assert.equal(writes, 4)
-assert.equal(s.stamina, 80)
+assert.equal(s.stamina, 40)
 assert.equal(calendarMinute(s), 690)
 assert.equal(s.items[0].quality, 'Common')
 assert.equal(s.items[0].results.hammer.score, 44)
 assert.equal(s.items[0].commission.orderId, job.orderId)
 assert.equal(evaluatePatron(job, { ...s.items[0], f: 2 }).bonus, 5)
-assert(beginWork(s, 0, parts, stamp, 2, save))
+assert(!beginWork(s, 3, parts, stamp, 2, assert.fail))
+s.stamina = 80
+assert(beginWork(s, 3, parts, stamp, 2, save))
 assert(!abandon(s, 1, save))
 assert(abandon(s, 2, save))
 assert(!abandon(s, 2, save))
 assert.equal(s.stock[1], 5)
-assert.equal(s.stock[4], 2)
+assert.equal(s.stock[4], 0)
 assert.equal(s.items.length, 1)
 assert.equal(s.pending.length, 0)
 console.log('Stage order, replay, caps, costs and abandonment passed')
@@ -74,3 +76,59 @@ assert(!answerGift(state, gift.id, 'Again', 1))
 assert.equal(reputation(state, 'guild'), 1)
 assert.equal(reputation(state, 'river-gate'), 0)
 console.log('Transfer, shipment reload, arrival and one reply passed')
+
+// A single higher-tier fitting raises the entire bill. Exact stock and stamina
+// must cover all stages, while a one-unit shortfall leaves the save untouched.
+for (const [type,bars] of [4,3,2,2,3].entries()) {
+  for (let tier=1; tier<=5; tier++) {
+    const bench = fresh()
+    Object.assign(bench,{practice:1,xp:1800,end:8,items:[]})
+    init(bench)
+    const plan = bench.parts[type].map(() => 1)
+    plan[1] = tier + 5
+    bench.parts[type][1].push(tier)
+    const total = bars * 20 + (tier-1) * 10
+    const material = tier + 3
+    bench.stock.fill(0)
+    bench.stock[1] = 1
+    bench.stock[material] = bars
+    bench.stamina = total
+    for (const short of ['stamina',1,material] as const) {
+      const copy = structuredClone(bench)
+      if (short === 'stamina') copy.stamina--
+      else copy.stock[short]--
+      const before = structuredClone(copy)
+      assert(!beginWork(copy,type,plan,stamp,1,assert.fail))
+      assert.deepEqual(copy,before)
+    }
+    assert(beginWork(bench,type,plan,stamp,1,save))
+    assert.deepEqual(bench.stock,Array(9).fill(0))
+    assert.equal(remainingEnergy(bench),total)
+    assert.equal(bench.pending[0].material,material)
+    for (const stage of ['hammer','quench','grind'] as const) {
+      assert(resolveStage({shop:bench},1,stage,timed,undefined,save))
+      assert.equal(remainingEnergy(bench),bench.stamina)
+    }
+    assert.equal(bench.stamina,0)
+    assert.equal(bench.items[0].tier,tier)
+  }
+}
+
+// A saved sword that has already paid its old hammer cost still owes 12 + 12.
+const old = fresh()
+Object.assign(old, {practice:1, xp:120, items:[]})
+old.stock.fill(4)
+init(old)
+assert(beginWork(old,0,parts,stamp,1,save))
+const saved = old.pending[0]
+saved.challenges.hammer.stamina = 16
+saved.challenges.quench.stamina = saved.challenges.grind.stamina = 12
+old.stamina = 40
+assert(resolveStage({shop:old},1,'hammer',timed,undefined,save))
+const restored = migrate(JSON.parse(JSON.stringify(old)))
+assert.equal(remainingEnergy(restored),24)
+for (const stage of ['quench','grind'] as const)
+  assert(resolveStage({shop:restored},1,stage,timed,undefined,save))
+assert.equal(restored.stamina,0)
+assert.deepEqual(restored.stock,old.stock)
+console.log('All 25 forge costs, exact budgets, mixed tiers, shortfalls and legacy stamina passed')

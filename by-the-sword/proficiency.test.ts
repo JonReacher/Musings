@@ -99,7 +99,7 @@ function run(smithing: number, offset: number, version: 0 | 1 | 2) {
       assert(resolveGrind({shop}, 1, {passes:passes(sweep, offset)}, save))
     }
   }
-  assert.deepEqual([shop.stock[1], shop.stock[4], shop.stamina, calendarMinute(shop)], [7,6,80,690])
+  assert.deepEqual([shop.stock[1], shop.stock[4], shop.stamina, calendarMinute(shop)], [7,4,40,690])
   assert.equal(shop.xp - smithing * 10, smithing === 62 ? 0 : 21)
   assert.equal(shop.items.length, 1)
   const item = shop.items[0]
@@ -147,10 +147,10 @@ for (const sign of [-1,1]) {
   const trace = {passes: [steady[0], steady[1], passes(3200, sign * 100)[2]]}
   const result = grind(piece, c.grind, trace)
   assert.equal(Math.sign(result.stockLeft![2]), -sign)
-  assert.deepEqual(reworkOffer(shop, trace.passes), {section:2, stamina:6, minutes:45, eligible:true})
+  assert.deepEqual(reworkOffer(shop, trace.passes), {section:2, stamina:12, minutes:45, eligible:true})
   if (sign === 1) assert(resolveGrind({shop}, 1, {...trace, rework:steady[2]}, save))
 }
-assert.deepEqual([shop.stamina, calendarMinute(shop), shop.items[0].quality], [74,735,'Common'])
+assert.deepEqual([shop.stamina, calendarMinute(shop), shop.items[0].quality], [28,735,'Common'])
 assert.equal(shop.items[0].results.grind.score, 100)
 
 // Lose Osric's knife, use the one replacement and sell a serviceable late attempt.

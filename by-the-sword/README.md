@@ -82,7 +82,7 @@ Open `/wharf.html` on the development server to try Sessions 16–18 in a separa
 1. In **Journal → Overview**, speak to Wren. Show her how to draw the dagger. She remembers the guard even if you sell the knife. Reopen her conversation to review a pair. Two free daggers of Common quality or better with matching blades and guards earn their stock values plus 10 silver. Dismantle a named set to free its members first. Check both numbers before selling. Both daggers share a receipt in Collection. Ask for the iron merchant’s name on the receipt in the journal.
 2. Open **Regional map & gifts** and travel to **Hrafnaburh**. Wulfric sells two wrought iron bars for 6 silver once a day. They go straight into Supplies. Choose ordinary bars at the Forge to use them. If you keep the pair, you can earn the same introduction by buying two charcoal for 2 silver from Nell in **Wulfhamstead** on two different days. Select the current town to visit again.
 3. Speak to Iven, accept **First Light** and inspect sword #3 in Inventory to deliver it. Work six hours or sleep at Rest. Open the **Patrol report** in the journal. The watch’s verdict changes River Gate standing by one point, up for survival or down for a loss, with a floor of zero. The film is available immediately. Watching or skipping it never settles the report.
-4. Open **Because of** under **Second Watch** to trace the duel to the original sale. Accept the optional brief and walk to the Forge. The draft starts with the four matching parts. Make the sword with Wulfric’s iron, finish each stage at 40 or better and deliver it. Tide Line remains available.
+4. Visit Wulfric again the next morning for the other two bars. Open **Because of** under **Second Watch** to trace the duel to the original sale. Accept the optional brief and walk to the Forge. The draft starts with the four matching parts. Make the sword with Wulfric’s iron, finish each stage at 40 or better and deliver it. Tide Line remains available.
 
 Run `node contacts.browser.test.cjs`, `node patrol.browser.test.cjs` and `node wharf.browser.test.cjs` against `dist/` for both introductions, the named restore and the full route through Collection.
 
@@ -131,6 +131,12 @@ The same menus support Q/E for categories, Z/C for the second row, arrows or WAS
 In Stock and the full weapon viewer, tilt the right stick to rotate the weapon immediately. Move the left stick to browse choices while turning it. In Stock, LT/RT switch items and **X + LT/RT** zooms. In the full viewer, LT/RT zoom directly. Hold X and move the left stick to pan a close-up. Center the stick to resume browsing. B returns to the workshop.
 
 See the [full controller bindings and coverage](docs/INPUT_ACTIONS.md#xbox-controls). Run `node gamepad.test.cjs` for input timing and `node gamepad.browser.test.cjs` with the local build served on port 3000 for the simulated controller-only career. The [menu checks](menus.browser.test.cjs) cover both input devices and grid changes on phones. All three run in `node test.cjs`. A physical controller check is still needed for trigger feel and reading prompts at playing distance.
+
+### Recipe book
+
+Open **Journal → Recipe book** with J or Xbox Y. The left page lists the metal, charcoal and stamina for each weapon and tool batch. The right page shows all eight refining recipes, their minimum Smithing levels and the current effects of your perks. Use Z/C or LT/RT to switch pages. You can read both pages before unlocking a recipe.
+
+Every weapon takes one charcoal. The highest-tier part sets the metal. A Tier I dagger or polearm takes two wrought iron bars and 40 stamina, an axe or mace takes three and 60, and a sword takes four and 80. Each higher tier adds 10 stamina and keeps the bar count. See the [cost table](docs/GAME_DESIGN.md#recipe-book). Run `node recipe-book.browser.test.cjs` against the served build to verify the journal and the Forge.
 
 ### First shift
 

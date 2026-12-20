@@ -1,12 +1,12 @@
 import {reserved, type WeaponSet} from './sets'
-import {billet,bundles} from './billets'
+import {barsPerBillet,billet,bundles} from './billets'
 import {partName} from './partNames'
 import {need,ranks,value} from './craft'
 // Fictional game economy. All values are abstract inventory units.
 export const materials=['Hardwood','Charcoal','Iron ore','Crude iron','Wrought iron','Iron','Steel','Fine steel','Thamaskene steel']
 export const types=['Sword','Axe','Polearm','Dagger','Mace']
 export const slots=[['Blade','Guard','Grip','Pommel'],['Head','Shaft','Binding'],['Head','Shaft','Banner'],['Blade','Guard','Grip','Pommel'],['Crown','Shaft','Binding']]
-const patterns=[1,2,3,4,5]
+export const tiers=['I','II','III','IV','V']
 export const grade=(v:number)=>(v-1)%5+1
 export function migrate(s:Shop){
  while(s.parts.length<slots.length)s.parts.push(slots[s.parts.length].map(()=>[1]))
@@ -54,13 +54,18 @@ export function recipes(s:Shop){
  [[6,2],[7,2],40],
  [[7,2],[8,2],100],
  [[5,1],[6,1],25]] as [number[],number[],number][]}
+export function refiningCosts(s:Shop){
+ return recipes(s).map(([input,output,min],i)=>({
+   input,output,min,energy:cost(s,10),charcoal:i===0?0:1,crude:i===7?1:0,
+ }))
+}
 export function refine(s:Shop,i:number){
- const [[a,n],[b,k],min]=recipes(s)[i]
- if(skill(s)<min||s.stock[a]<n||(i&&!s.stock[1]))return ''
- const result=spend(s,cost(s,10),10+i*2,false,30+min)
+ const {input:[a,n],output:[b,k],min,energy,charcoal,crude}=refiningCosts(s)[i]
+ if(skill(s)<min||s.stock[a]<n||s.stock[1]<charcoal)return ''
+ const result=spend(s,energy,10+i*2,false,30+min)
  if(!result)return ''
- s.stock[a]-=n;s.stock[b]+=k;if(i)s.stock[1]--;if(i===7)s.stock[3]++
- return result+' · +'+k+' '+materials[b]+(i===7?' · +1 Crude iron':'')}
+ s.stock[a]-=n;s.stock[b]+=k;s.stock[1]-=charcoal;s.stock[3]+=crude
+ return result+' · +'+k+' '+materials[b]+(crude?' · +'+crude+' Crude iron':'')}
 export function take(s:Shop,i:number){
  if(!s.items[i]||reserved(s,s.items[i].id))return null
  const [item]=s.items.splice(i,1)
@@ -76,7 +81,7 @@ export function smelt(s:Shop,i:number){
  s.stock[mat]+=2;result+=' · +2 '+materials[mat]
  const pool=s.parts[item.type]
  function learn(){
- const candidates=pool.flatMap((row,j)=>patterns.map((_,k)=>[j,k+1]).filter(([,v])=>!row.includes(v)))
+ const candidates=pool.flatMap((row,j)=>tiers.map((_,k)=>[j,k+1]).filter(([,v])=>!row.includes(v)))
  if(!candidates.length)return ''
  const low=Math.min(...candidates.map(a=>a[1]))
  const options=candidates.filter(a=>a[1]<=Math.max(low,item.tier))
@@ -86,16 +91,31 @@ export function smelt(s:Shop,i:number){
  if(item.tier>1)result+=learn()
  if(Math.random()<(skill(s)>=75?.4:.2))result+=learn()
  return result}
-export function design(t:number,p:number[]){
- const tier=Math.max(...p.map(grade)),d=need(t,tier),[b,g,h,a=1]=p.map(v=>grade(v)+(v>5?.5:0))
- return {tier,d,mat:tier+3,stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
+// Indexed by weapon family, like types and slots. A named billet covers
+// two bars of a single Tier I piece. The rest comes from ordinary stock.
+const barsByFamily=[4,3,2,2,3]
+export function forgeCost(type:number,tier:number,useBillet=false){
+ const bars=barsByFamily[type]
+ return {
+   mat:tier+3, bars:bars-(useBillet && tier===1 ? barsPerBillet : 0),
+   charcoal:1, energy:bars*20+(tier-1)*10,
+ }
 }
-export const forgeEnergy=40
+export function supplyBlank(s:Shop,type:number){
+ const {mat,bars,charcoal}=forgeCost(type,1)
+ s.stock[mat]+=bars
+ s.stock[1]+=charcoal
+}
+export function design(t:number,p:number[],source?:string){
+ const tier=Math.max(...p.map(grade)),d=need(t,tier),[b,g,h,a=1]=p.map(v=>grade(v)+(v>5?.5:0))
+ return {tier,d,...forgeCost(t,tier,!!source),stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
+}
 export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number,source?:string){
  if(!slots[t]||!Number.isInteger(count)||count<1||count>5||s.pending.length)return false
- const {d,mat}=design(t,p)
- return !!stamp&&ready(s)&&level(s)>=d&&s.stamina>=forgeEnergy*count&&s.stock[1]>=count&&
- (source ? billet(source)?.material===mat&&bundles(s,source)>=count : s.stock[mat]>=2*count)&&
+ const {d,mat,bars,charcoal,energy}=design(t,p,source)
+ return !!stamp&&ready(s)&&level(s)>=d&&s.stamina>=energy*count&&
+ s.stock[1]>=charcoal*count&&s.stock[mat]>=bars*count&&
+ (!source || (billet(source)?.material===mat&&bundles(s,source)>=count))&&
  p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))}
 export function finishedItem(t:number,p:number[],stamp:any,q:number,factor:number){
  const {tier,stats}=design(t,p)

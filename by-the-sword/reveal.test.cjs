@@ -16,7 +16,7 @@ const { chromium } = require('playwright'),
     const click = (sel) => p.locator(sel).evaluate((el) => el.click())
     const shot = (name) => p.screenshot({ path: '/tmp/' + name + '.png' })
     await p.goto(require('./career-fixture.cjs').workshopUrl())
-    const fixtures=require('./career-fixture.cjs');await fixtures.seed(p);await fixtures.openForge(p)
+    const fixtures=require('./career-fixture.cjs');const plan=fixtures.career();plan.shop.stamina=160;await fixtures.seed(p,plan);await fixtures.openForge(p)
     assert.equal(await p.locator('#drawing img').count(), 0)
     assert(await p.locator('#makeA').isDisabled())
     for (let i = 0; i < 4; i++) {
@@ -45,7 +45,7 @@ const { chromium } = require('playwright'),
     )
     assert.equal(shop.serial, 2)
     assert.equal(shop.stock[8], 22)
-    assert.equal(shop.stamina, 20)
+    assert.equal(shop.stamina, 0)
     assert.deepEqual(errors, [])
     console.log('Reveal passed')
   } finally {

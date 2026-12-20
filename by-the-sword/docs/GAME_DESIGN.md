@@ -422,6 +422,22 @@ Osric advances five of twenty silver, two wrought iron and one charcoal. Late wo
 
 Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. Mara pays a six-silver deposit on a plain sword for her brother. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
 
+### Recipe book
+
+Open **Journal → Recipe book** anywhere in the workshop to compare costs before walking to the Forge or Refine. The [book](../recipe-book.ts) reads the same [weapon and refining costs](../smithy.ts) and [tool batches](../shift.ts) as the stations. Browsing spends no supplies, time or stamina.
+
+Each weapon takes one charcoal. The highest-tier part determines the metal for the whole piece. The numbers in the five tier columns are stamina for one finished weapon before optional rework.
+
+| Weapon | Bars | I · Wrought iron | II · Iron | III · Steel | IV · Fine steel | V · Thamaskene steel |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dagger or polearm | 2 | 40 | 50 | 60 | 70 | 80 |
+| Axe or mace | 3 | 60 | 70 | 80 | 90 | 100 |
+| Sword | 4 | 80 | 90 | 100 | 110 | 120 |
+
+A regional billet replaces two Tier I bars on one piece. Add one ordinary bar for an axe or mace and two for a sword. Osric supplies two bars for his knife and Lady Mara supplies four for her sword, each with one charcoal. The first replacement covers the same Tier I recipe. A failed quench spends 70% of the stamina, so you may have to rest before starting over.
+
+Ten nails use one iron ore and four horseshoes use two. Neither uses charcoal. Refining costs 10 stamina per batch, falling to 5 at Smithing 125. Two hardwood yield three charcoal, or four from Smithing 10. Every metal recipe uses one charcoal. The alternate steel recipe also returns one crude iron.
+
 ### The working day
 
 A new apprentice starts at 07:00 with 35 stamina left after hauling ore. The three nail batches and one horseshoe batch cost exactly 35. Each sleep restores the usual 120. The clock pauses while inspecting, planning and reading. Work that runs past 22:00 continues from 07:00. Rest restores stamina. The forecast shows the finishing day and time before you start.
@@ -431,11 +447,11 @@ A new apprentice starts at 07:00 with 35 stamina left after hauling ore. The thr
 | Refine one recipe | 30 | 10 |
 | Smelt one item | 45 | 16 |
 | Ten nails / four horseshoes | 45 / 60 | 8 / 11 |
-| Hammer / quench / grind | 95 / 85 / 90 | 16 / 12 / 12 |
-| One extra grind pass, tier I | 45 | 6 |
+| Hammer / quench / grind | 95 / 85 / 90 | 40% / 30% / 30% of the weapon total |
+| One extra grind pass, tier I | 45 | 6 for a dagger or polearm, 9 for an axe or mace, 12 for a sword |
 | Buy supplies | 15 | 0 |
 
-Each higher tier adds 15 minutes per stage. Two plain blades leave 360 working minutes and 40 stamina. Three take 810 minutes and all 120 stamina. Coffee and food have a 120 cap. Hire Mira for 30 silver. Midnight charges four silver and settles deadlines even while asleep. Queue gathering, charcoal, tools, refining or salvage. Inputs are reserved immediately. Cancel a waiting assignment to recover its supplies. The first job is already under way. Work and sleep advance her queue.
+Each higher tier adds 15 minutes per stage. Three Tier I daggers or a Tier I sword and dagger each use all 120 stamina. A Tier V sword takes 450 minutes and all 120 stamina. An extra pass costs half the grind time and stamina, rounded up. Coffee and food have a 120 cap. Hire Mira for 30 silver. Midnight charges four silver and settles deadlines even while asleep. Queue gathering, charcoal, tools, refining or salvage. Inputs are reserved immediately. Cancel a waiting assignment to recover its supplies. The first job is already under way. Work and sleep advance her queue.
 
 ### County and court
 

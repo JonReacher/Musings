@@ -25,7 +25,7 @@ On 20 December 2026 the same Cloud machine ran both builds sequentially in Chrom
 Build each revision in its own checkout. Serve the baseline `fbd3ec7` on port 3101 and the changed build on port 3000. From the Session 10 directory, run one command at a time with other browser tests stopped. On the laptop set `HEADED=1` and set `CHROMIUM_PATH` if Chromium is outside `/usr/bin/chromium`.
 
 ```sh
-MAKERS_URL=http://127.0.0.1:3101 node river-gate.bench.cjs
+LEGACY_FORGE=1 MAKERS_URL=http://127.0.0.1:3101 node river-gate.bench.cjs
 MAKERS_URL=http://127.0.0.1:3000 node river-gate.bench.cjs
 MAKERS_URL=http://127.0.0.1:3000 node contacts.bench.cjs
 ```

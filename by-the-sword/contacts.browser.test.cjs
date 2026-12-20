@@ -42,6 +42,10 @@ const { installPad } = require('./pad-fixture.cjs')
       await page.waitForSelector(selector+':focus')
     }
     await page.goto(workshopUrl())
+    // Finish the required first sale before opening the journal.
+    for (const prompt of ['good hammer','Osric the miller','first pay'])
+      await page.locator('.conversation[open]').filter({hasText:prompt}).locator('.primary').click()
+    await page.waitForSelector('#trainingCue')
     await journal()
     assert.equal(await page.locator('#meetWren').count(),0)
     const state = {...career(), version:14, count:3}

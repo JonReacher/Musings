@@ -13,7 +13,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  }
  const click=async sel=>{await p.locator(sel).click();await p.waitForSelector('#working',{state:'detached'})}
  await p.goto(require('./career-fixture.cjs').workshopUrl())
- const fixtures=require('./career-fixture.cjs');const plan=fixtures.career();plan.shop.stamina=200;plan.shop.shift.visitDay=3;await fixtures.seed(p,plan);await fixtures.openForge(p);await shot('forgeA')
+ const fixtures=require('./career-fixture.cjs');const plan=fixtures.career();plan.shop.stamina=430;plan.shop.shift.visitDay=3;await fixtures.seed(p,plan);await fixtures.openForge(p);await shot('forgeA')
  for(let i=0;i<5;i++){
  console.log(i)
  await click('[data-family="'+i+'"]')

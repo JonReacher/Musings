@@ -136,7 +136,7 @@ async function attempt() {
       for(let slot=0;slot<4;slot++) await p.locator('[data-pattern="1"]').evaluate(b=>b.click())
       const {frames,...result} = await p.evaluate(attempt)
       console.log(i,result,stats(frames))
-      assert.deepEqual(result,{scores:[100,100,100],stamina:60,minute:690})
+      assert.deepEqual(result,{scores:[100,100,100],stamina:process.env.LEGACY_FORGE === '1' ? 60 : 20,minute:690})
       runs.push(frames)
     }
     console.log('Warm',stats(Object.fromEntries(Object.keys(runs[0]).map(k=>[k,runs.slice(1).flatMap(r=>r[k])]))))

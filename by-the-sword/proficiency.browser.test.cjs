@@ -27,9 +27,9 @@ const { installPad } = require('./pad-fixture.cjs')
       await page.waitForSelector('#anvil')
     }
 
-    // Start broke, with no supplies or relics. The two routine jobs reach Smithing 12.
+    // Start broke, with no supplies or relics. Two days of salvage supply four bars.
     const empty = career()
-    Object.assign(empty.shop, {xp:110, end:2, stamina:120})
+    Object.assign(empty.shop, {xp:97, end:2, stamina:120})
     empty.shop.stock.fill(0)
     await seed(page, empty)
     for (const action of ['loot','ref0','smelt0']) {
@@ -38,6 +38,13 @@ const { installPad } = require('./pad-fixture.cjs')
       await page.locator('#working').waitFor({state:'detached'})
       await overview()
     }
+    for (const [station,action] of [[4,'sleep'],[2,'loot'],[1,'smelt0']]) {
+      await click('#visit' + station)
+      await click('#' + action)
+      await page.locator('#working').waitFor({state:'detached'})
+      await overview()
+    }
+    assert.equal((await read()).shop.stock[4],4)
     await reserve(1)
     const paid = await read()
     assert.equal(paid.silver, 0)
@@ -105,7 +112,7 @@ const { installPad } = require('./pad-fixture.cjs')
       await page.reload()
       const {shop} = await read()
       assert.deepEqual(shop.stock, paid.shop.stock)
-      assert.equal(shop.stamina, paid.shop.stamina - 40)
+      assert.equal(shop.stamina, paid.shop.stamina - 80)
       assert.equal(shop.shift.minute, paid.shop.shift.minute + 270)
       assert.equal(shop.items[0].quality, legacy ? 'Common' : 'Rough')
       const results = shop.items[0].results

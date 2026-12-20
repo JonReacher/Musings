@@ -60,9 +60,12 @@ function tabs(scope: Scope, step: number, secondary = false) {
 }
 
 function move(scope: Scope, direction: number, select: boolean) {
-  if (Math.abs(direction) === 2 && scope instanceof HTMLDialogElement && scope.querySelector('#startSettings[hidden]'))
-    scrollPanel(scope,direction*38)
-  else navigate(scope,direction,select)
+  if (Math.abs(direction) === 2 && scope instanceof HTMLElement) {
+    const reading = scope.id === 'desk' && scope.querySelector('#recipeBook.lit') && active(scope)?.matches('.leafTitle')
+    if (reading || scope instanceof HTMLDialogElement && scope.querySelector('#startSettings[hidden]'))
+      return scrollPanel(scope,direction*38)
+  }
+  navigate(scope,direction,select)
 }
 
 function keyboardMenus() {

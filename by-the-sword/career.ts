@@ -3,7 +3,7 @@ import { learning, takeLetter, closeLetter } from './apprenticeship'
 import { reserved } from './sets'
 import { naming, occasions, transferRecord } from './provenance'
 import { groups, setBench, unlink } from './commission-work'
-import { grade } from './smithy'
+import { grade, supplyBlank } from './smithy'
 import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
 export const saveVersion = 14
 import {
@@ -327,10 +327,7 @@ export function acceptCommission(state, index = commission(state)?.index) {
   state.silver += job.deposit
   takeLetter(state.shop,job.deposit,index)
   if (!index && !state.shop.apprentice) state.shop.stock[2] += 6
-  if (index < 2) {
-    state.shop.stock[1]++
-    state.shop.stock[4] += 2
-  }
+  if (index < 2) supplyBlank(state.shop,job.type)
   return true
 }
 
@@ -343,8 +340,7 @@ export function recordCommissionWork(state) {
     if (pending) job.attempt = pending[0].id
     else if (job.attempt) {
       if (job.index < 2 && !job.replacement && !s.items.some(a => a.id === job.attempt)) {
-        s.stock[1]++
-        s.stock[4] += 2
+        supplyBlank(s,job.type)
         job.replacement = true
       }
       delete job.attempt
