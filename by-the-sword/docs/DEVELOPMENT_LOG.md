@@ -365,3 +365,11 @@ The combined build, all twelve simulations, assets, gamepad checks and both port
 Added the [ranked list](SPECIAL_SWORDS.md) and linked it from the [design guide](GAME_DESIGN.md#4-make-every-sword-worth-looking-at). The Blue Heron example follows one blade from Lady Enid’s order to a later repair. Updated the [decisions](DECISIONS.md) and [handoff](SESSION_HANDOFF.md).
 
 Checked all 60 names and ranks against the approved list, rendered the six Markdown tables and verified the new links. Documentation only. No gameplay tests run. **Verified through 08. Stay on Session 10.** Compare Iven’s invitations on `/recommended.html` and `/first-light.html` before the outstanding Xbox and laptop checks.
+
+## 2026-12-20 · When a sword earns a name · 2933644
+
+Updated the [design guide](GAME_DESIGN.md#when-a-sword-earns-a-name), [special swords](SPECIAL_SWORDS.md), [roadmap](CAMPAIGN_ROADMAP.md), [decisions](DECISIONS.md) and [handoff](SESSION_HANDOFF.md). The accepted brief identifies the patron and occasion. The sword’s own grade and scores decide whether it can earn a name at handover. Its provenance follows the original item ID.
+
+All twelve simulation suites passed. In separate checks against the existing career, Enid accepted and paid for both 100/89/100 (Fine) and 90/90/90 (Masterwork). Both retained their scores and IDs on reload. Also checked her 74/75 grind boundary, skill and stage caps and a sword from stock. Verified the Markdown links and unchanged ranks. The naming rules are design only. Test them in Session 11.
+
+**Verified through 08. Stay on Session 10.** Compare `/recommended.html` with `/first-light.html` on the development build before the outstanding Xbox and laptop checks.
