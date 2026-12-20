@@ -431,3 +431,20 @@ The build and 17 simulation suites passed. At 80/80/55 Mara accepted and Tide Li
 The Chromium suite passed against the local development build. Also ran the commission board, regional map, Mara demo, grind and proficiency browser checks, assets and gamepad checks. Repeated the focused Collection, billet, set and fit checks during integration. Simulated full storage while accepting a set commission and verified that the old save survived. The [Guide](../start-menu.ts) and [play instructions](../README.md#collecting-and-selling-sets-in-the-development-build) explain the new actions. No release files changed.
 
 Next · Compare the existing master and Iven conversations in `workshop.ts` with [the voice examples](GAME_DESIGN.md#writing-a-characters-voice). Start the outlaw or merchant’s reply from an actual item record and check Later, focus and reopening. Physical checks for 09–10 remain open.
+
+## 2026-12-20 · Review of Sessions 11–15 · 713546e
+
+Compared the five commits from `c12fcf7` with the roadmap. Rebuilt the game and ran all 17 simulation suites, the asset and gamepad checks and the four focused browser scenarios. Two display errors survived those original tests.
+
+- [Collection](../main.ts) showed the old letter as #1 alongside Blue Heron #1. The letter had no ID. The list and detail now say “ID unrecorded” and the list omits the unknown mark. The [browser test](../collection.browser.test.cjs) opens both records after reload.
+- [Matched sets](../set-book.ts) and [quotes](../set-trade.ts) used a sword’s 1.30 kg pattern rating while Stock showed its measured 1.10 kg. They now share [memberWeight](../sets.ts). The [trade test](../set-trade.test.ts) failed on the original code and now covers the correct mass, a stale quote, an older item and the saved sale. The [set browser test](../sets.browser.test.cjs) checks the card.
+
+Strengthened [reservation tests](../sets.test.ts) with enough stamina to smelt and enough stock to fill a three-dagger order. Both actions failed while reserved and succeeded after dismantling. The [fit test](../fit.test.ts) uses the hammer, quench and grind scorers on both daggers. A rushed tip left the dagger Common with an edge score of 71. One pass raised the edge score to 83 and the grade to Fine. The 110-silver commission paid once. A separate comparison on Mara’s deadline kept the improved grade but lost the bonus and trust after closing.
+
+Additional review runs used temporary test scripts. The same dagger used standard bars or a regional billet. Acworth cost 8 silver and 45 minutes. Wulfhamstead cost 12 silver and 15 minutes. Across 432 unsolicited offers varying both grades, second weapon, guard, standing, buyer and requested price, 175 settled once and 257 left the career unchanged. Removing either member blocked all 350 attempts on otherwise eligible sales. All 72 finish forecasts matched the calendar.
+
+One simulated career covered all five sessions across reloads. Enid paid for an unnamed Fine sword. Two daggers made with the regional billets kept their sources and the weaker dagger’s rework history through a single set sale. Enid then paid for Blue Heron. Collection showed four weapon IDs across three deals and retained the older letter.
+
+The corrected build passed all 17 simulation suites, assets, simulated controller checks and focused Chromium runs for Collection, billets, sets and fit. The broader browser suite ran during the original implementation. This review used scripted careers and inputs. The price balance and a full human playthrough remain unverified.
+
+Next · Resume Session 16 with the master and Iven conversations in `workshop.ts`. The earlier 09–10 laptop, speaker and physical Xbox checks remain open.

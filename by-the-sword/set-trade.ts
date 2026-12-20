@@ -1,5 +1,5 @@
 import { ranks } from './craft'
-import { dismantle, members, pairing, reserved, setValue } from './sets'
+import { dismantle, members, memberWeight, pairing, reserved, setValue } from './sets'
 import { changeReputation, claimItem, reputation, river } from './transactions'
 import { transferRecord } from './provenance'
 
@@ -49,7 +49,7 @@ export function quoteSet(state, id: number, buyer: Buyer, higher: boolean) {
   const base = ordinary + premium
   const price = order?.price ?? (higher ? Math.round(base * 1.1) : base)
   if (!Number.isSafeInteger(price) || price <= 0) return
-  const weights = items.map(item => Number(item.stats?.[4]))
+  const weights = items.map(memberWeight)
   const reason = !order && !offer.unlocked ?
     'Needs '+negotiatingStanding+' standing in '+buyers[buyer].town+'.' :
     buyer === 'collector' && match !== 'Matching guards' ? 'Aldith wants the same guard on both pieces.' :
@@ -61,7 +61,7 @@ export function quoteSet(state, id: number, buyer: Buyer, higher: boolean) {
   return {
     id, buyer, higher, orderId: order?.orderId, name: set.name, minimum, price,
     ordinary, adjustment: price - ordinary, weakest: weakest.id, reason,
-    items: items.map(item => ({ id:item.id, quality:item.quality, value:item.value, weight:item.stats?.[4],
+    items: items.map((item,i) => ({ id:item.id, quality:item.quality, value:item.value, weight:weights[i],
       tier:item.tier, guard:item.parts[1], grind:item.results?.grind?.score })),
   }
 }

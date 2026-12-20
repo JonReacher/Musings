@@ -1,3 +1,4 @@
+import { hasMeasurements } from './forge-specs'
 import type { Shop } from './smithy'
 
 export type WeaponSet = { id: number; name: string; members: [number,number] }
@@ -23,6 +24,13 @@ export function pairing(items) {
 
 export function setValue(items) {
   return items.reduce((sum,item) => sum + (item.value || 5), 0)
+}
+
+// Stock shows the finished measurement for swords. Daggers and older
+// designs only have the original appraisal.
+export function memberWeight(item) {
+  const kg = hasMeasurements(item) ? item.finished.values[1] : Number(item.stats?.[4])
+  return Number.isFinite(kg) && kg > 0 ? kg : undefined
 }
 
 export function assemble(s: Shop, ids: [number,number], title: string) {

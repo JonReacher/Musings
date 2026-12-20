@@ -74,9 +74,15 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.locator('.entry').first().click()
     assert.match(await page.innerText('#panel'),/sold together · 100 silver total/)
     assert.equal((await read()).setSales.length,1)
+    // A finished sword can weigh less than its generic pattern rating.
+    Object.assign(s.shop.items[1],{
+      type:0,name:'Sword',stats:[17,51,41,50,'1.30',34],
+      plan:{intent:0,values:[77,1.10,8,.086]},finished:{values:[77,1.10,8,.086],temper:100},
+    })
     await seed(page,s)
     await page.click('#commissions')
     await page.click('#pairCommission')
+    assert.match(await page.innerText('[data-member="2"]'),/1\.10 kg/)
     await page.evaluate(()=>{
       const original = Storage.prototype.setItem
       Storage.prototype.setItem = function(key,value) {

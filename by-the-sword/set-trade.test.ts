@@ -87,7 +87,18 @@ const mixed = smith()
 const mixedId = makeSet(mixed,true)
 const unsolicited = quoteSet(mixed,mixedId,'iven',false)!
 assert(!unsolicited.orderId)
+const sword = mixed.shop.items.find(item=>item.type===0)
+const mass = sword.finished.values[1]
+assert.notEqual(mass,Number(sword.stats[4]))
+assert.equal(unsolicited.items[1].weight,mass)
+const changedMass = reload(mixed)
+changedMass.shop.items[0].finished.values[1] += .01
+assert(!sellSet(changedMass,unsolicited))
+const legacy = reload(mixed)
+delete legacy.shop.items[0].finished
+assert.equal(quoteSet(legacy,mixedId,'iven',false)!.items[1].weight,Number(sword.stats[4]))
 assert(sellSet(mixed,unsolicited))
+assert.equal(mixed.setSales[0].quote.items[1].weight,mass)
 assert.equal(mixed.shop.shift.rep,1)
 assert.equal(mixed.silver,180)
 console.log('Two buyers, fixed commission, unsolicited set, stale quotes and single settlement passed')

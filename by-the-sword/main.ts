@@ -129,7 +129,7 @@ $('sound').innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" stroke="cu
 volume();$('sound').onclick=()=>{toggleSound();if(!enabled)stopForgeSound();volume();tone()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopForgeSound()})
 let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
-function icon(i=16){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
+function icon(i){if(!emblems[i])return '';return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
 import {settleGifts} from './gifts'
 import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 function newCareer():Career {
@@ -170,6 +170,7 @@ function persistCareer(){
 }
 const rank=()=>rankAt(state.skill)
 const job=()=>commission(state)
+const itemLabel=(d)=>Number.isSafeInteger(d.id)&&d.id>0?'#'+d.id:'ID unrecorded'
 const label=(d:Signature)=>(names[d.m]??'Unrecorded mark')+(d.initials?' · '+d.initials:'')
 function dress(item){
  const d=appearance(item)
@@ -254,11 +255,11 @@ function edit(){
 }
 $('library').onclick=()=>{
  const items=collection(state)
- modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map((d,i)=>`<button class="entry">${icon(d.m)}<div>${d.honor?d.honor.name+' · ':''}${d.title||'Prototype'} · #${d.id??items.length-i}<div class="by">${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
+ modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map(d=>`<button class="entry">${icon(d.m)}<div>${d.honor?d.honor.name+' · ':''}${d.title||'Prototype'} · ${itemLabel(d)}<div class="by">${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
- panel.innerHTML=`<small>COLLECTION · #${d.id??items.length-i}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
+ panel.innerHTML=`<small>COLLECTION · ${itemLabel(d)}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
  <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
  offerReplay(panel, d, D, article, ()=>enabled)

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
-import { acceptCommission, evaluatePatron, fitReport } from './career'
+import { acceptCommission, deliver, evaluatePatron, fitReport } from './career'
 import { forge, reload, smith } from './campaign-fixture'
-import { beginWork, resolveStage, timed } from './workpiece'
+import { beginWork, resolveStage } from './workpiece'
+import { hammer } from './hammer'
+import { quench } from './heat'
 import { resolveGrind, reworkStock, stockPass } from './grind'
 import { forecast } from './shift'
 import { assemble } from './sets'
@@ -26,17 +28,41 @@ const poor = { angle:45, turns:[], lift:540 }
 const passes = [good, center, poor]
 function prepare(state, weak = false) {
   const s = state.shop
-  assert(beginWork(s,3,parts,state.signature,1,()=>{}))
-  assert(resolveStage(state,s.serial,'hammer',weak ? ()=>({score:65,reasons:[],disposition:'continue',gradeCap:1}) : timed,undefined,()=>{}))
-  assert(resolveStage(state,s.serial,'quench',timed,undefined,()=>{}))
-  s.shift.minute = 1230
+  assert(beginWork(s,state.active?.type ?? 3,parts,state.signature,1,()=>{},state.active))
+  const strikes = (weak ? [0,0,0,1,1,2] : [0,0,1,1,2,2]).map(zone=>({zone,elapsed:600}))
+  assert(resolveStage(state,s.serial,'hammer',hammer,{strikes},()=>{}))
+  assert(resolveStage(state,s.serial,'quench',quench,60,()=>{}))
 }
+
+// Finish on Mara's deadline, then compare immediate handover with a paid retry.
+const due = reload(mara)
+due.shop.day = due.active.due
+due.finish = due.active.finish
+prepare(due)
+due.shop.shift.minute = 1230
+assert(resolveGrind(due,due.shop.serial,{passes},()=>{}))
+const tomorrow = reload(due)
+assert(reworkStock(tomorrow,tomorrow.shop.items[0],good))
+for (const career of [due,tomorrow]) {
+  const sword = career.shop.items[0]
+  sword.f = career.finish
+  const quote = evaluatePatron(career.active,sword,career.shop.day)
+  const receipt = deliver(career,false,sword).archive[0]
+  assert.equal(quote.late,career===tomorrow)
+  assert.equal(quote.bonus,career===due ? 5 : 0)
+  assert.equal(receipt.trustGain,career===due ? 2 : 0)
+  assert.equal(receipt.quality,career===due ? 'Common' : 'Fine')
+}
+
 const state = smith()
 state.regions = {woolford:4}
 assert(acceptPair(state,true))
-const fine = forge(state,3,parts,[80,80,80])
-prepare(state)
 const s = state.shop
+prepare(state)
+assert(resolveGrind(state,s.serial,{passes:[good,center,good]},()=>{}))
+const stronger = s.items[0]
+prepare(state)
+s.shift.minute = 1230
 assert.equal(forecast(s,90),'90 min → 22:00')
 assert.equal(forecast(s,135),'135 min → D2 07:45')
 const immediate = reload(state)
@@ -49,7 +75,21 @@ assert.equal(s.shift.minute,1320)
 assert.equal(s.day,1)
 const weaker = s.items[0]
 assert.equal(weaker.quality,'Common')
-const pair = assemble(s,[fine.id,weaker.id],'Oak and Ash')!
+const pair = assemble(s,[stronger.id,weaker.id],'Oak and Ash')!
+// Compare the same two appraised pieces without the fixed commission.
+const openMarket = reload(state)
+delete openMarket.pairOrder
+const standard = quoteSet(openMarket,pair.id,'collector',false)!
+assert.equal(standard.reason,'')
+assert.equal(standard.price,Math.round((stronger.value+weaker.value)*1.25))
+assert.match(quoteSet(openMarket,pair.id,'collector',true)!.reason,/#2 is Common/)
+assert(reworkStock(openMarket,openMarket.shop.items[0],good))
+assert(!sellSet(openMarket,standard))
+const revised = quoteSet(openMarket,pair.id,'collector',true)!
+assert.equal(revised.reason,'')
+assert(revised.price > standard.price)
+assert(sellSet(openMarket,revised))
+assert(!sellSet(openMarket,revised))
 const refused = quoteSet(state,pair.id,'collector',true)!
 assert.match(refused.reason,/#2 is Common/)
 assert(!sellSet(state,refused))

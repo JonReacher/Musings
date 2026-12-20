@@ -242,3 +242,7 @@ Use four local standing for a 10% increase and require Fine on both pieces. Aldi
 ## 2026-12-20 · Fit and rework
 
 A deferred pass uses the same three recorded passes, timing settings and skill ceiling as an immediate retry. Apply the result on lift, even when worse. Either path consumes the one retry and caps improvement at 12. Omit the action on older stock without pass evidence. A late piece retains its scores and grade.
+
+## 2026-12-20 · Consistent item records
+
+List a weapon by its saved ID. An older receipt without an ID stays unnumbered because its position in Collection can coincide with another weapon’s ID. Use the same finished mass in Stock, Matched sets and sale quotes. The appraisal weight remains available for daggers and older items without measurements.

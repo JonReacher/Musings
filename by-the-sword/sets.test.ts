@@ -23,6 +23,7 @@ assert(pair)
 assert.equal(s.equipped,null)
 const saved = reload(state)
 const shop = saved.shop
+shop.stamina = 40 // Enough to smelt a member or forge a third free dagger.
 const order = {id:2,patronId:'matthias',regionId:'river-gate',orderId:'village-1',due:4,pay:80}
 shop.shift.orders = [order]
 const before = JSON.stringify(saved)
@@ -43,12 +44,22 @@ for (const id of pair.members) {
   assert.throws(()=>deliver(saved,false,shop.items[i]))
 }
 assert.equal(JSON.stringify(saved),before)
+// The village requires three free daggers. Only the reservation should block delivery.
+const town = reload(saved)
+forge(town,3,[1,1,1,1])
+const request = town.shop.shift.orders[0]
+assert.equal(matching(town.shop,2).length,1)
+assert(!village(town,request))
+assert(dismantle(town.shop,pair.id))
+assert(village(town,request))
+assert.deepEqual(town.shop.items.map(item=>item.id),[other.id])
 assert(dismantle(shop,pair.id))
 assert(!dismantle(shop,pair.id))
 assert.equal(stock(saved).length,2)
 assert.equal(matching(shop,2).length,2)
 assert.equal(saved.silver,state.silver)
 assert.equal(shop.items.length,3)
+for (const id of pair.members) assert(smelt(reload(shop),shop.items.findIndex(item=>item.id===id)))
 assert(claimItem(shop,a.id))
 assert(!claimItem(shop,a.id))
 console.log('Set identity, values, reservation, blocked transfers and dismantling passed')

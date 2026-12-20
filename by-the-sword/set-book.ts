@@ -1,7 +1,7 @@
 import { stockPass, improvementLimit } from './grind'
 import { returnToWheel } from './grind-ui'
 import { acceptPair, buyers, negotiatingStanding, pairTerms, quoteSet, sellSet, terms } from './set-trade'
-import { assemble, availableMember, dismantle, members, pairing, setValue, type WeaponSet } from './sets'
+import { assemble, availableMember, dismantle, members, memberWeight, pairing, setValue, type WeaponSet } from './sets'
 import { confirmAction, typeText } from './pad-dialog'
 import { partName } from './partNames'
 import type { Shop } from './smithy'
@@ -21,9 +21,10 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
     return '<button data-set-action="'+(tasks.push(run)-1)+'" '+attrs+'>'+text+'</button>'
   }
   function card(item) {
+    const weight = memberWeight(item)
     return studio.image(item)+'<b>#'+item.id+' · '+item.name+'</b><span>'+
       partName(item.type,1,item.parts[1])+' guard · '+partName(item.type,3,item.parts[3])+
-      ' pommel'+(item.stats?' · '+item.stats[4]+' kg':'')+'</span><strong>'+(item.value||5)+' silver</strong>'
+      ' pommel'+(weight?' · '+weight.toFixed(2)+' kg':'')+'</span><strong>'+(item.value||5)+' silver</strong>'
   }
   function describe(items) {
     if (items.every(item=>item.type===0)) return '<p>Replace one sword with a dagger.</p>'

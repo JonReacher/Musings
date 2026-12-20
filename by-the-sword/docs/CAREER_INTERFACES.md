@@ -128,6 +128,8 @@ Run `npm run test:sim`. With the local server on port 3000, run `node test.cjs` 
 
 `acceptPair` stores one optional `pairOrder`. `quoteSet` checks both unique members, current reservations, group standing or accepted terms and buyer fit. `sellSet` rechecks the quote before either claim. One action updates stock, silver, regional standing and `setSales`. `collection` exposes both item snapshots sharing one deal ID. Each receipt carries the price once.
 
+`memberWeight` returns kilograms for the card and quote. It reads `finished.values[1]` on a measured sword and falls back to `stats[4]` on daggers and legacy designs. A changed mass invalidates an outstanding quote.
+
 ## Session 15 · Fit and rework
 
 `fitReport` reads `evaluatePatron` for the selected brief. `finishTime` and `forecast` use the same closed hours as `advanceWork`. `resolveGrind` retains optional `edgePasses` on stock with an unused pass. `stockPass` and `reworkStock` use the original challenge and `appraise` to update one piece in place. The player pays half the saved grind time and stamina rounded up. The extra pass gives no XP. The dated history records the section and both scores. A fresh quote is required after a change.
