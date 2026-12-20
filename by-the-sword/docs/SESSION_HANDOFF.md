@@ -2,7 +2,7 @@
 
 ## Resume Session 20 · Incident after the apprenticeship playtest update
 
-Session 19 shipped in #44 at `18c6a67` with generated files at `017c4c9`. The [guided opening](DECISIONS.md#guided-opening) is a separate playtest follow-up on `work`. It leaves the numbered campaign at 20. Use the checkout containing these changes for further work. The public game still needs the [release workflow](../README.md#publishing) for this follow-up.
+Session 19 shipped in #44 at `18c6a67` with generated files at `017c4c9`. The [guided opening](DECISIONS.md#guided-opening) follows at `7c57f44` on `by-the-sword/guided-opening`. The [release workflow](../README.md#publishing) publishes the merge on `main`. Pull the latest `main` before starting Session 20. Choose **New Game** to play the revised opening from the first morning.
 
 | Progress | Current state |
 | --- | --- |
