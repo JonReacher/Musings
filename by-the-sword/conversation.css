@@ -1,0 +1,67 @@
+dialog.conversation {
+  width:min(945px,94vw);
+  padding:10px;
+  max-height:94dvh;
+  background:var(--hide);
+  box-shadow:var(--gold-rule),0 18px 65px #000b;
+  outline:0;
+}
+.conversation[open] {display:flex}
+.conversation::backdrop {background:#0f0906c9;backdrop-filter:none}
+.conversation .likeness {
+  position:relative;
+  flex:0 0 min(40%,54dvh);
+  min-height:min(492px,78dvh);
+  border:1px solid #b47a3c;
+  margin-right:5px;
+}
+.likeness img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 24%}
+.conversation .speech {
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  justify-content:center;
+  padding:clamp(18px,2.6vw,36px);
+  background:var(--vellum);
+  color:#2a190c;
+  box-shadow:inset 0 0 24px #4b270c55;
+}
+.conversation .account {
+  min-height:0;
+  overflow-y:auto;
+  overflow-wrap:anywhere;
+  scrollbar-color:#69492860 transparent;
+}
+.conversation small {color:#733917;font-size:13px;letter-spacing:1.8px}
+.conversation .speech h2 {color:#30190a;text-shadow:none;font-size:clamp(23px,2.3vw,32px);margin:5px 0 12px}
+.conversation blockquote {margin:0;font:italic clamp(20px,1.8vw,24px)/1.25 'EB Garamond',serif}
+.conversation h3 {
+  display:flex;align-items:center;gap:12px;
+  margin:20px 0 7px;
+  font:600 17px Cinzel,serif;
+  color:#682c0e;
+}
+.conversation h3::after {content:'';height:1px;flex:1;background:#8c5c2e91}
+.conversation .speech p {color:#35200f;font-size:18px;line-height:1.2;margin:4px 0}
+.conversation .answers {display:flex;gap:12px;margin-top:22px}
+.conversation .answers button {
+  flex:1;color:#45260c;min-height:46px;height:auto;margin:0;
+  padding:10px 6px;border:1px solid #70421c;letter-spacing:.2px;
+}
+.conversation .answers .primary {
+  background:linear-gradient(#5d311d,#30170f);color:#ffe2a6;
+  outline-color:#c69651;
+}
+.conversation .answers button:not(.primary):hover {background:#512d171c;filter:none}
+.conversation.textOnly {width:min(620px,94vw)}
+.conversation.textOnly .likeness {display:none}
+@media(max-height:620px),(max-width:900px) {
+  .conversation .speech {padding:18px}
+  .conversation .likeness {flex-basis:min(32%,46dvh);min-height:0}
+  .conversation h3,.conversation .answers {margin-top:12px}
+  .conversation blockquote {font-size:20px}
+}
+@media(max-width:700px),(max-height:450px) {
+  .conversation .likeness {display:none}
+}

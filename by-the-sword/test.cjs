@@ -4,10 +4,12 @@ for (const script of [
   'fp.test.cjs',
   'career.test.cjs',
   'atelier.test.cjs',
-  'portraits.browser.test.cjs',
+  'weapon-portraits.browser.test.cjs',
   'workshop.browser.test.cjs',
   'input.browser.test.cjs',
   'gamepad.test.cjs',
   'menus.browser.test.cjs',
   'gamepad.browser.test.cjs',
+  'portraits.browser.test.cjs',
+  'integrated.browser.test.cjs',
 ]) execFileSync(process.execPath, [script], { stdio: 'inherit' })

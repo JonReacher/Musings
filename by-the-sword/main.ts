@@ -263,7 +263,8 @@ function complete(trial:boolean){
  Object.assign(state,next);measure();if(current.type===0)state.firstSwordDeliveryMs??=state.playMs;current=null;save();tone(780)
  const d=next.archive[0]
  reset();show(d)
- panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${d.verdict}${edgeReply(d.results?.grind)}”</p><div class="by">— ${j.client}</div>
+ const edge=j.index===2?'':edgeReply(d.results?.grind)
+ panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${d.verdict}${edge}”</p><div class="by">— ${j.client}</div>
  <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
@@ -328,6 +329,10 @@ shopState=state.shop??=fresh()
 renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 migrate(shopState)
+// Correct the old title on saved letters and receipts without recreating their terms or promises.
+for(const record of [state.active,...(state.otherBriefs??[]),...state.archive]){
+ if(record?.patronId==='mara'&&record.client==='Captain Mara')record.client='Lady Mara'
+}
 if((state.version??0)<14){
  if(state.count>=8&&state.skill>=15&&(shopState.shift?.rep??0)>=20)state.legacyCourt=true
  // Older builds attached the current letter automatically, without acceptance.

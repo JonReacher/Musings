@@ -12,6 +12,19 @@ for (const [name, count] of [['last-crossing', 1], ['first-light', 2]]) {
   Object.assign(data.shop, { xp: 120, end: 2, stamina: 120, stock: [6, 2, 5, 0, 4, 0, 0, 0, 0] })
   data.shop.parts = data.shop.parts.map(row => row.map(() => [1]))
   writeDemo(name, data)
+  if (name === 'first-light') {
+    // The same offer with an archived sword for the player to identify.
+    data.shop.serial = 2
+    data.trust = {mara:2}
+    data.shop.shift.rep = 2
+    data.archive.push({
+      id:2, orderId:'letter-1', patronId:'mara', regionId:'river-gate',
+      client:'Lady Mara', title:'Last Crossing', type:0, parts:[1,1,1,1],
+      m:16, initials:'', f:2, quality:'Common', paid:101, gain:1, referral:true, trustGain:2, standing:2,
+      verdict:'I’ll recommend you to Quartermaster Iven.',
+    })
+    writeDemo('recommended', data)
+  }
 }
 
 // One tab-local career per playtest. Smithing 57 unlocks the shortest

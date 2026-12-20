@@ -7,7 +7,7 @@ import { mapMusic } from './music'
 import { destinations, letters } from '../gifts'
 
 // Keep the workshop's global controls and styles out of the illustrated sheet.
-export function mountAtlas(host, { state, save, close, post, openPost }) {
+export function mountAtlas(host, { state, save, close, post, openPost, visitNell }) {
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = '<style>' + styles + '</style>' + template
   const $ = (id) => root.getElementById(id)
@@ -54,11 +54,14 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
   const history = state.travel?.destinations
   const completed = Array.isArray(history) ? history.filter((name) => names.includes(name)) : []
   for (const name of completed) record(name, routeTo(name))
+  const market = destinations.find(stop => stop.patron === 'nell')
+  let pendingVisit = current === market.kingdom && state.travel?.pendingVisit === current
   $('current').textContent = current
   $('restLabel').textContent = current === rebelSeat ? 'Rebel territory' : 'Current location'
   traveler.setAttribute('aria-label', 'Your horse and wagon in ' + current)
   function persist() {
     state.travel = { destinations: completed }
+    if (pendingVisit) state.travel.pendingVisit = current
     if (journey)
       state.travel.underway = {
         target: journey.dest,
@@ -81,7 +84,9 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
     town.querySelector('.ribbon').innerHTML = parchment(n, active) + '<b>' + n + '</b>'
     town.setAttribute(
       'aria-label',
-      active ? n + ', current location. Open travel journal' : 'Travel to ' + n,
+      !active ? 'Travel to ' + n : n === market.kingdom
+        ? n + ', current location. Visit ' + market.contact
+        : n + ', current location. Open travel journal',
     )
   }
   for (const n of names) {
@@ -127,7 +132,8 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
     })
     town.addEventListener('click', (e) => {
       if (journey || performance.now() < ignoreClickUntil || e.detail > 1) return
-      if (n === current) openJournal(false)
+      if (n === current && n === market.kingdom) meetNell()
+      else if (n === current) openJournal(false)
       else travel(n)
     })
   }
@@ -409,8 +415,9 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
     viewport.focus({ preventScroll: true })
     if (!resume) music.playDeparture()
     advance(progress)
-    if (resume?.paused) togglePause()
+    if (resume?.paused) togglePause(false)
     else journey.frame = requestAnimationFrame(tick)
+    if (!resume) persist()
   }
   function tick(now) {
     if (!journey || journey.paused) return
@@ -447,8 +454,8 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
       x = rest.x + (x - rest.x) * mix
       y = rest.y + (y - rest.y) * mix
     }
-    tokenAt(x, y)
-    if (follow) {
+    if (!reducedMotion.matches) tokenAt(x, y)
+    if (follow && !reducedMotion.matches) {
       const px = ((x * baseW) / W) * zoom + tx,
         py = (topInset + (y * baseH) / H) * zoom + ty
       const margin = Math.min(140 * zoom, width * 0.32)
@@ -467,7 +474,7 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
     const message = remainingMiles + (remainingMiles === 1 ? ' mile left' : ' miles left')
     if ($('miles').textContent !== message) $('miles').textContent = message
   }
-  function togglePause() {
+  function togglePause(saveChange = true) {
     if (!journey) return
     journey.paused = !journey.paused
     traveler.firstElementChild.style.animationPlayState = journey.paused ? 'paused' : 'running'
@@ -480,6 +487,14 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
       journey.last = 0
       journey.frame = requestAnimationFrame(tick)
     }
+    if (saveChange) persist()
+  }
+  function meetNell() {
+    visitNell(market, nodes[current], () => {
+      if (!pendingVisit) return
+      pendingVisit = false
+      persist()
+    }, () => showPost(market))
   }
   function arrive() {
     if (!journey) return
@@ -487,6 +502,7 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
     record(journey.dest, journey)
     completed.push(current)
     journey = null
+    pendingVisit = current === market.kingdom
     persist()
     $('highlight').classList.remove('tracing')
     highlight(null)
@@ -509,8 +525,9 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
     )
     if (!wide() || zoom > 1 || baseH + topInset > height) lookAt(current, zoom, 380)
     music.playArrival()
+    if (pendingVisit) meetNell()
   }
-  $('pauseJourney').onclick = togglePause
+  $('pauseJourney').onclick = () => togglePause()
   $('skipJourney').onclick = arrive
 
   function renderJournal(log) {
@@ -581,7 +598,7 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
   function pauseForPanel() {
     peek(null)
     pausedByDialog = journey && !journey.paused
-    if (pausedByDialog) togglePause()
+    if (pausedByDialog) togglePause(false)
   }
   function openJournal(log) {
     pauseForPanel()
@@ -589,7 +606,7 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
     journal.showModal()
   }
   function resumePanel() {
-    if (pausedByDialog && journey?.paused) togglePause()
+    if (pausedByDialog && journey?.paused) togglePause(false)
     pausedByDialog = false
   }
   journal.addEventListener('close', resumePanel)
@@ -650,7 +667,8 @@ export function mountAtlas(host, { state, save, close, post, openPost }) {
   measure(true)
   viewport.focus({ preventScroll: true })
   const resume = state.travel?.underway
-  if (names.includes(resume?.target)) travel(resume.target, resume)
+  if (pendingVisit) meetNell()
+  else if (names.includes(resume?.target)) travel(resume.target, resume)
   listen('pagehide', () => {
     if (journey) persist()
   })

@@ -1,5 +1,6 @@
 import './regional-map.css'
 import { mountAtlas } from './atlas/map'
+import { converse } from './conversation'
 import { pauseMusicFor } from './soundtrack'
 import {
   destinations,
@@ -84,6 +85,22 @@ export function openMap(state, save: () => void, refresh: () => void) {
     save,
     close: () => dialog.close(),
     post,
+    visitNell(stop, returnTo, leave, showLetters) {
+      const available = stock(state).length
+      converse({
+        speaker: stop.contact, portrait: 'nell', place: stop.name + ' market · ' + stop.kingdom,
+        heading: 'At the knife stall',
+        message: 'See how the light catches this edge? A clean finish sells a knife here. Send me a sample and I’ll show it to my customers.',
+        terms: [
+          'Dagger · ' + stop.taste + ' · ' + stop.stage + ' 70+ when recorded',
+          'Gift by courier · ' + stop.fee + ' silver · ' + stop.minutes / 60 + ' hours',
+          reputation(state, stop.id) + ' local standing · ' + available + (available === 1 ? ' piece' : ' pieces') + ' available to send',
+        ],
+        action: 'Gifts & letters', back: 'Back to map',
+        confirm() { leave(); showLetters() },
+        dismiss: leave,
+      }, returnTo)
+    },
     openPost(stop) {
       selected = stop
       itemId = 0

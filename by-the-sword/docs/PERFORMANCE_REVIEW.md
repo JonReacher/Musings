@@ -29,7 +29,7 @@ These are fixed cameras in Performance mode. Three's object counters describe re
 ### Display, design and timed forging
 
 - The old thumbnail path waited for the GPU on every image. [Portraits](../portraits.ts) use asynchronous WebGL 2 readback, deduplicate pending images and retain the 260 most recently used results. The journal queues one image at a time. A new drawing takes priority over its part icons. Stock captures the current weapon before the live viewer changes pose. Late results can populate only matching images.
-- The menu can respond while the artwork is being prepared. An uncached thumbnail can briefly be blank. The [portrait regression](../portraits.browser.test.cjs) delays one read, changes selection, revisits Stock and skips three intermediate designs. The final drawing remains 1280 × 720 and thumbnails remain 224 × 128 with two samples.
+- The menu can respond while the artwork is being prepared. An uncached thumbnail can briefly be blank. The [portrait regression](../weapon-portraits.browser.test.cjs) delays one read, changes selection, revisits Stock and skips three intermediate designs. The final drawing remains 1280 × 720 and thumbnails remain 224 × 128 with two samples.
 - [Hammer strikes](../hammer-ui.ts) use the keyboard or click event timestamp. Alternating **240 ms** dispatch delays no longer change the spacing of on-time strikes. A controller still uses poll time. The hammer and [wheel](../grind-ui.ts) move the markers with transforms and avoid redundant UI updates. The scoring windows, costs, career format and progression are unchanged.
 
 ## Controlled timing

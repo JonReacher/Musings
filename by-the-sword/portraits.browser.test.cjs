@@ -1,86 +1,81 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, workshopUrl } = require('./career-fixture.cjs')
+const { career, seed, workshopUrl } = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
-    args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
+    args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: .5 })
-    page.setDefaultTimeout(60000)
+    const page = await browser.newPage({ viewport:{width:1280,height:720} })
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
-    const data = career()
-    data.shop.xp = 120
-    data.shop.serial = 3
-    data.shop.items = [1, 2, 1].map((guard, i) => ({
-      id: i + 1, type: 0, parts: [1, guard, 1, 1], tier: 1, m: 16, name: 'Sword', value: 50,
-    }))
-    await page.addInitScript(save => {
-      localStorage.setItem('makers-career-v2', JSON.stringify(save))
-      localStorage.setItem('makers-workshop-graphics', 'low')
-      localStorage.setItem('makers-sound', 'off')
-      window.__THREE_DEVTOOLS__ = new EventTarget()
-      window.transfers = 0
-      window.plans = 0
-      const hold = new Promise(resolve => { window.release = resolve })
-      __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: renderer }) => {
-        if (renderer.domElement?.id !== 'scene') return
-        const read = renderer.readRenderTargetPixelsAsync.bind(renderer)
-        renderer.readRenderTargetPixelsAsync = async (...args) => {
-          const first = ++window.transfers === 1
-          if (args[0].width === 1280) window.plans++
-          const pixels = await read(...args)
-          if (first) await hold
-          return pixels
-        }
-      })
-    }, data)
+    const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
+    const shot = async name => {
+      if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
+    }
+    const portrait = async name => {
+      const img = page.locator('.conversation[open] img')
+      assert.equal(await img.getAttribute('src'),'textures/portraits/'+name+'.webp')
+      assert.deepEqual(await img.evaluate(async el => {
+        await el.decode()
+        return [el.naturalWidth,el.naturalHeight]
+      }),[540,720])
+      await shot(name)
+      return page.innerText('.conversation[open]')
+    }
+    const returned = async selector => {
+      await page.locator('.conversation').waitFor({state:'detached'})
+      await page.waitForSelector(selector+':focus')
+    }
+    await page.addInitScript(()=>localStorage.setItem('makers-workshop-graphics','low'))
     await page.goto(workshopUrl())
-    const click = selector => page.locator(selector).evaluate(b => b.click())
-    // Leave before the first scheduled frame. No work for a closed desk.
-    await page.evaluate(() => {
-      document.querySelector('#bag').click()
-      document.querySelector('#shut').click()
-    })
-    await page.evaluate(() => new Promise(requestAnimationFrame))
-    assert.equal(await page.evaluate(() => window.transfers), 0)
-    await click('#bag')
-    await page.waitForFunction(() => window.transfers === 1)
-    await click('#stockStudio')
-    // The second guard should load even while the first one is held back.
-    await page.waitForSelector('[data-stock="1"] img[src]')
-    await click('[data-stock="1"]')
-    assert.equal(await page.locator('.stockRow img[data-portrait]').count(), 2)
-    await page.evaluate(() => window.release())
-    await page.waitForFunction(() => !document.querySelector('.stockRow img[data-portrait]'))
-    const urls = await page.locator('.stockRow img').evaluateAll(async images => {
-      await Promise.all(images.map(image => image.decode()))
-      return images.map(image => image.naturalWidth === 224 && image.naturalHeight === 128 && image.src)
-    })
-    assert(urls.every(Boolean))
-    assert.equal(urls[0], urls[2])
-    assert.notEqual(urls[0], urls[1])
-    assert.equal(await page.locator('[data-stock="1"].lit').count(), 1)
-    // Pick four parts between paints. Only the last design should be drawn.
-    await page.evaluate(() => {
-      document.querySelector('#blueprint').click()
-      for (let i = 0; i < 4; i++) document.querySelector('[data-pattern="1"]').click()
-    })
-    await page.waitForFunction(() => !document.querySelector('#atelier img[data-portrait]'))
-    const size = await page.locator('#drawing img').evaluate(async image => {
-      await image.decode()
-      return [image.naturalWidth, image.naturalHeight, window.plans]
-    })
-    assert.deepEqual(size, [1280, 720, 1])
-    const count = await page.evaluate(() => window.transfers)
-    await click('#leave')
-    await click('#bag')
-    assert.deepEqual(await page.locator('.stockLine img').evaluateAll(images => images.map(i => i.src)), urls)
-    assert.equal(await page.evaluate(() => window.transfers), count)
-    assert.deepEqual(errors, [])
-    console.log('Delayed portraits, skipped designs, shared images, stock selection and cache reuse passed')
+    await page.waitForSelector('#brief0')
+    const fresh = await read()
+    await shot('opening')
+    await page.click('#askMaster')
+    assert.match(await portrait('master'), /Master Blacksmith.*Get a deposit/is)
+    await page.keyboard.press('Escape')
+    await returned('#askMaster')
+    assert.deepEqual(await read(),fresh)
+    await page.click('#brief0')
+    await page.click('#askMaster')
+    assert.match(await page.innerText('.conversation'), /money out of Osric/)
+    await page.getByText('Back to journal',{exact:true}).click()
+    await returned('#askMaster')
+    assert.equal((await read()).silver,5)
+
+    const sale = {patronId:'osric',title:'The working knife',referral:true,client:'Osric'}
+    const state = {...career(),version:14,count:1,archive:[sale]}
+    state.shop.xp = 120
+    await seed(page,state)
+    await page.waitForSelector('#walkCanvas')
+    if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
+    assert.match(await page.innerText('#advice'),/Recommended by Osric/)
+    assert.doesNotMatch(await page.innerText('#advice'),/chestnut grip|30 silver/)
+    const before = await read()
+    await page.click('#askMaster')
+    await page.locator('.conversation[open]').getByRole('button',{name:'Speak to Lady Mara',exact:true}).click()
+    await page.waitForSelector('.conversation[open] img[src$="mara.webp"]')
+    assert.match(await portrait('mara'),/Lady Mara.*Marl Ford.*chestnut grip.*30 silver.*6 deposit/is)
+    await page.getByText('Review later',{exact:true}).click()
+    await returned('#brief1')
+    assert.deepEqual(await read(),before)
+    await page.route('**/portraits/mara.webp',route=>route.abort())
+    await page.click('#brief1')
+    await page.waitForSelector('.conversation.textOnly')
+    await page.click('.conversation .primary')
+    await page.waitForSelector('#brief1',{state:'detached'})
+    const accepted = await read()
+    assert.equal(accepted.active.title,'Last Crossing')
+    assert.equal(accepted.silver,before.silver+6)
+    assert.equal(accepted.shop.stock[1],before.shop.stock[1]+1)
+    assert.equal(accepted.shop.stock[4],before.shop.stock[4]+2)
+    await page.reload()
+    await page.waitForSelector('#walkCanvas')
+    assert.deepEqual((await read()).active,accepted.active)
+    assert.deepEqual(errors,[])
+    console.log('Master advice, Osric, Mara, review, art fallback, single deposit, supplies and reload passed')
   } finally { await browser.close() }
-})()
+})().catch(e=>{console.error(e);process.exitCode=1})
