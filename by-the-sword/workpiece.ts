@@ -1,4 +1,4 @@
-import { daggerWait, finishAttempt, recordAttempt, type Lesson } from './apprenticeship'
+import { daggerWait, finishAttempt, nextLesson, recordAttempt } from './apprenticeship'
 import { origin } from './provenance'
 import { fitPlan, measure, measuredFamily, preset, type Plan, type Request } from './forge-specs'
 import { canForge, design, finishedItem, level, spend, type Shop } from './smithy'
@@ -98,16 +98,15 @@ export function beginWork(
   draft?: Plan,
   source?: string,
 ) {
-  if (type === 3 && daggerWait(s)) return false
+  if (type === 3 && (daggerWait(s) || nextLesson(s))) return false
   if (!canForge(s, type, parts, stamp, count, source)) return false
   const { d, tier, mat } = design(type, parts)
   const minutes = stageMinutes(tier)
   const smithing = level(s)
-  const settings = {
-    difficulty: d, ceiling: nominal(smithing, d),
-    timing: reserveTiming(type, smithing - d),
-  }
-  const taught = (stage: Lesson) => lessonTiming(type, smithing - d, !!s.apprentice?.[stage])
+  const challenge = (stage: Stage, stamina: number) => ({
+    difficulty:d, ceiling:nominal(smithing,d), minutes:minutes[stage], stamina,
+    timing:lessonTiming(type, smithing-d, !!s.apprentice?.[stage]),
+  })
   const commission = order && {
     patronId: order.patronId,
     orderId: order.orderId,
@@ -128,9 +127,9 @@ export function beginWork(
     stage: 'hammer',
     results: {},
     challenges: {
-      hammer: { ...settings, timing:taught('hammer'), minutes: minutes.hammer, stamina: 16 },
-      quench: { ...settings, minutes: minutes.quench, stamina: 12 },
-      grind: { ...settings, timing:taught('grind'), minutes: minutes.grind, stamina: 12 },
+      hammer: challenge('hammer',16),
+      quench: challenge('quench',12),
+      grind: challenge('grind',12),
     },
   }))
   recordAttempt(s,s.pending[0])

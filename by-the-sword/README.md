@@ -73,7 +73,7 @@ Try the tab-local saves at `/recommended.html` and `/first-light.html` on the de
 
 Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. Visiting costs nothing. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
 
-Run `node portraits.browser.test.cjs` for the master and Lady Mara. It checks the [six lesson portraits](docs/GAME_DESIGN.md#the-master-blacksmith), replays both lessons and compares the controls and timing targets with a paid dagger at the same Smithing level. Set `PASS_SHOTS` to a local directory to save the comparisons. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
+Run `node portraits.browser.test.cjs` for the master and Lady Mara. It checks the [six lesson portraits](docs/GAME_DESIGN.md#the-master-blacksmith), walks through **From ore to sale**, replays all three lessons and compares the controls and timing targets with a paid dagger at the same Smithing level. Set `PASS_SHOTS` to a local directory to save the comparisons. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
 
 ### Wren, Wulfric and Second Watch
 
@@ -139,10 +139,13 @@ See the [full controller bindings and coverage](docs/INPUT_ACTIONS.md#xbox-contr
 - Work at **Forge → Tools** on three different days, including a batch of four horseshoes. The first morning counts. From day four Edwin can take four shoes for nine silver. Decline to keep working for stock. Trade offers free daily salvage. Turn hardwood into charcoal at Refine and smelt an old weapon for iron.
 - Choose a mark at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. Check the journal to compare edges. If the first blank is lost, the master puts back enough for another try. At Smithing 12 you can make a sword for stock.
 - Try **The return stroke** after the nail sale. Select Base on the anvil and strike with Space or RT as the line crosses the gold bracket.
-- **Lifting clear** opens when you qualify for your first dagger. Set the bevel to 18–22° with ← / → or the left stick. Hold Space or RT, steer against the drift and release when Lift reaches gold. Both lessons use scrap. Choose **Later** to defer or return through the journal for free practice.
+- When you qualify for dagger practice, try **The quench**. Select Heat Treat, then press Quench when the accelerating arrow crosses gold. Use two separate activations with the mouse or Enter, or press A then RT on Xbox. Outside bronze a real blade is lost.
+- At **Lifting clear**, set the bevel to 18–22° with ← / → or the left stick. Hold Space or RT, steer against the drift and release when Lift reaches gold.
 - Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
 
-Run `node apprenticeship.browser.test.cjs` against the served development build for the opening, both lessons, the mill knife and the first sword. The [simulation](apprenticeship.test.ts) compares an early sword, a failed dagger, idle days and late work. The older controller-only run uses the prior release’s starting save.
+Try each station once before spending iron on the first dagger. A miss counts. A timeout without a plunge leaves the lesson open. **Later** defers practice. If you reach the Forge with lessons left, the master keeps your selected parts while you practise. Choose Forge Dagger yourself when ready. **From ore to sale** in the journal reviews the whole job with your current supplies. You can repeat the lessons for free.
+
+Run `node apprenticeship.browser.test.cjs` against the served development build for the opening, three lessons, the mill knife and the first sword. The [simulation](apprenticeship.test.ts) compares an early sword, a failed dagger, idle days and late work. The older controller-only run uses the prior release’s starting save.
 
 [Original v0.14 career plan](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
 

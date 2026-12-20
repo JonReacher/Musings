@@ -1,4 +1,4 @@
-import type { Challenge } from './workpiece'
+import type { Challenge, Stage } from './workpiece'
 import { loadPortrait } from './conversation'
 import './apprentice.css'
 
@@ -13,9 +13,14 @@ export type Practice = {
   finish: (success: boolean, message: string) => void
 }
 
-export function coach(dialog: HTMLDialogElement, lesson: Practice, stage: 'hammer' | 'grind') {
-  const station = stage === 'hammer' ? 'The anvil' : 'Grinding wheel'
-  const action = stage === 'hammer' ? 'Strike' : 'Lift'
+export type QuenchPractice = Omit<Practice,'finish'> & {
+  learn: () => boolean
+  retry: () => void
+}
+
+export function coach(dialog: HTMLDialogElement, lesson: Practice | QuenchPractice, stage: Stage) {
+  const station = {hammer:'The anvil',quench:'Heat treatment',grind:'Grinding wheel'}[stage]
+  const action = {hammer:'Strike',quench:'Quench',grind:'Lift'}[stage]
   dialog.classList.add('training')
   dialog.querySelector('small')!.textContent = station + ' · Practice on scrap'
   dialog.querySelector('.setAside')!.textContent = 'Later'
@@ -29,7 +34,8 @@ export function coach(dialog: HTMLDialogElement, lesson: Practice, stage: 'hamme
   dialog.append(panel)
   dialog.setAttribute('aria-describedby','lessonTip')
   const quote = panel.querySelector('blockquote')!
-  return (message: string) => {
+  return (message: string, expression?: 'master-edge-proud' | 'master-edge-wry') => {
+    if (expression) loadPortrait(panel, expression)
     const next = '“' + message + '”'
     if (quote.textContent !== next) quote.textContent = next
   }

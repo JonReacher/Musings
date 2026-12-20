@@ -1,8 +1,8 @@
-#heat{width:min(680px,95vw);padding:clamp(14px,3vh,28px);text-align:center;background:radial-gradient(ellipse at top,#303633,#111719 70%)}
+#heat{--station:680px;--gutter:clamp(14px,3vh,28px);width:min(var(--station),95vw);padding:var(--gutter);text-align:center;background:radial-gradient(ellipse at top,#303633,#111719 70%)}
 #heat h2{margin:6px 0;font-size:clamp(18px,4vw,26px)}
 #heat .metalView{position:relative;isolation:isolate;height:clamp(110px,min(43dvh,100dvh - 340px),390px);background:radial-gradient(ellipse,#304548,#101619 75%);border-block:1px solid #a4895655;overflow:hidden}
 #heat section{height:100%;min-height:0}
-#heat #controls,#heat #fire,#heat #caption{display:none}
+#heat #controls,#heat #fire,#heat #caption,#heat #parts{display:none}
 #heat #scene{will-change:filter;filter:sepia(calc(var(--heat,0)*1.6)) saturate(calc(1 + var(--heat,0)*6)) hue-rotate(-22deg) brightness(calc(1 + var(--heat,0))) drop-shadow(0 0 calc(var(--heat,0)*23px) #ff6418)}
 #heat .cooled #scene{filter:none;transition:filter .48s}
 #heat .cooled:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse,#dafaffcc,transparent 68%);animation:vapour .8s ease-out forwards}

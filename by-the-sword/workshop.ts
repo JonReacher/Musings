@@ -1,5 +1,5 @@
-import { learning, daggerWait, sellStock } from './apprenticeship'
-import {firstMorning,aside,apprenticePage} from './apprentice-ui'
+import { learning, daggerWait, nextLesson, sellStock, type Lesson } from './apprenticeship'
+import {firstMorning,aside,apprenticePage,benchGuide,bladeLessonsReady,lessonName} from './apprentice-ui'
 import {setBook} from './set-book'
 import {reserved} from './sets'
 import {billets,bundles} from './billets'
@@ -54,6 +54,7 @@ function action(text,fn,ok=true,id='',cls='action'){
  const key='act'+buttons.size;buttons.set(key,fn)
  return `<button data-act="${key}" ${id?'id="'+id+'"':''} class="${cls}" ${ok?'':'disabled'}>${text}</button>`}
 const link=(text,fn,id='')=>action(text,fn,true,id,'link')
+const study=(key:Lesson)=>studio.lesson(key,render)
 
 function open(i=-1,message=''){
  $('orderCue')?.remove();fp.pause();expanded=true;shop.classList.add('reading')
@@ -95,6 +96,9 @@ function next(): [number,string,string?] {
    if(a.first&&!a.sale&&s.items.some(item=>item.type===3&&item.id&&!reserved(s,item.id)&&item.quality!=='Rough'))
      return [5,'Sell a marked dagger of Common quality or better from Inventory to get your work seen.']
    if(a.invitation===0)return [-1,'Read the terms above. Your five days start when you accept.']
+   const lesson=nextLesson(s)
+   if(lesson&&bladeLessonsReady(s))
+     return [-1,'Practise '+lessonName[lesson].toLowerCase()+' with the master before spending iron.','lesson']
    if(a.sale&&a.second&&level(s)>=12)return [3,'Make for stock, practise a sword or take the day for trade.']
  }
  if(s.stamina<10)return [4,'Sleep at the cot to recover stamina and refresh daily salvage.','rest']
@@ -118,12 +122,13 @@ function next(): [number,string,string?] {
  if(s.stamina<forgeEnergy)return [4,'Rest before starting a piece.','rest']
  if(learning(s)&&!state.active){
    if(daggerWait(s))return [3,'Use Tools for stock or rest at the cot. '+daggerWait(s)]
-   return [3,'Choose Dagger and fit four parts. Shape each section, quench in gold and lift at 50. Finish two daggers and sell one of Common quality or better.']
+   return [3,'Choose Dagger and fit a Tier I blade, guard, grip and pommel. Shape each section, quench in gold and lift at 50. Finish two daggers and sell one of Common quality or better.']
  }
  return [3,job()?.type===3?'Choose Dagger for the working knife. Choose a style for each part.':'Choose four sword parts. After hammering, quench in the gold band and finish grinding.']
 }
 function askMaster(){
- const [i,text]=next()
+ const [i,text,step]=next()
+ if(step==='lesson')return study(nextLesson(s)!)
  const j=job()
  const invitation=!state.active&&!s.pending?.length&&patronPortrait(j?.index)
  const last=state.archive[0]
@@ -136,9 +141,14 @@ function askMaster(){
      quench:'Watch the colour and quench in gold. Outside the bronze band you’ll lose the piece.',
      grind:'Let the wheel do the cutting. Hold the bevel steady, then lift at fifty.',
    })[s.pending[0].stage]:
-     i===0?'Two pieces of hardwood. Let them char slowly. You’ll want the heat when you smelt.':
-     i===1?'That old watch blade’s had its day. Smelt it down with charcoal. There’s enough good iron left for a dagger.':
+     step==='mark'?'Put your mark on the pommel. When someone asks who made that blade, it’ll answer for you.':
+     step==='ref1'?'Start with the ore and a charcoal. That gives you two lumps of crude iron. We’ll work them once more.':
+     step==='ref2'?'One more charcoal and those two lumps will give you the two wrought bars for a dagger. Save a charcoal for the forge.':
+     i===0?'Two pieces of hardwood. Let them char slowly. You’ll want fuel for the smelter and another charcoal for the forge.':
+     i===1?'Smelt an old weapon with one charcoal. You’ll get two bars back. Mind which one you pick. It won’t be a weapon again.':
+     i===2?'Collect the free salvage at Trade. It comes in each morning. Keep your silver for what you can’t find.':
      i===4?'Leave the fire to me. I’d rather have you back in the morning with all your fingers.':
+     i===5&&!state.active&&!s.apprentice.sale?'Sell a sound dagger from stock. Your mark goes with it, and so does your name.':
      s.apprentice.invitation===0?'Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.':
      s.apprentice.edwin==='accepted'?'One horse. Four shoes. He’ll count them, mind.':
      state.active?'You’ve got the order book. Read their words again before you spend the iron.':
@@ -147,7 +157,8 @@ function askMaster(){
        'Tip number '+knife.id+' to the light. Where the line breaks, ease off the wheel a little sooner.'):
      s.apprentice.accepted?'The book’s on your side now. I’ll be here if you need me.':
      s.apprentice.sale?'Word gets round. Quicker than you’d think, slower than you’d like.':
-     !daggerWait(s)?'Try a plain dagger. Work from the guard to the tip. Once the colour’s right, quench it and bring the edge to the wheel.':
+     step==='nails'?'Make nails at Tools. Each batch takes one ore. Sell the spares there and keep two ore for shoes.':
+     !daggerWait(s)?'Two wrought bars and one charcoal for a plain dagger. Work each zone twice. Quench in gold, then grind all three sections. Watch which way each one drifts.':
      'Keep some iron by for the shoes. The mill can wait for another batch of nails. The horse can’t.'
  }else if(s.pending?.length){
    const stage=s.pending[0].stage
@@ -189,7 +200,7 @@ function guidance(){
  const opening=state.count===0&&(!state.signature||level(s)<10)
  openingStep=opening?(step??''):''
  const route=i>=5?()=>open(i):()=>go(i)
- const brief=tab<0?patrons()+apprenticePage(state,action,commit,save,render):''
+ const brief=tab<0?patrons()+apprenticePage(state,action,commit,study):''
  const pending=s.pending?.[0]
  if(tab<0&&!pending&&!state.active&&patronPortrait(job()?.index))return brief
  const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),equipped(3)&&studio.canResume(), 'resume','primary')+
@@ -437,7 +448,8 @@ function render(){
    Array.from(categories,([id,label])=>action(label,()=>open(id),true,id===8?'orders':id===7?'staff':'',id===tab?'lit':'')).join('')+
    '</div>'+(state.signature?link('Mark',edit,'editMark'):'')+'</div>'
  const top='<h1>'+panelNames[tab]+'</h1>'
- const advice='<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+wrenVisit(state,action,commit):'')+'</div>'
+ const guide=tab<0&&s.apprentice&&!s.apprentice.morning?link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide'):''
+ const advice='<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
  const page=tab<0?spread([learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
    advice+(tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
    [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
@@ -486,7 +498,7 @@ function map(){
  $('regionalMap').click()
 }
 function arrive(){
- if(s.apprentice?.morning)firstMorning(state,save,render,tone)
+ if(s.apprentice?.morning)firstMorning(state,save,render,tone,study)
  else aside(s,save)
 }
 return Object.assign(home,{arrive,aside:()=>aside(s,save),follow,dispose,map,pad:fp.pad,ready:fp.ready,listen:fp.listen,inventory:()=>open(5)})

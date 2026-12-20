@@ -1,3 +1,5 @@
+#advice [id^="lesson-"] {display:block;width:fit-content}
+#advice #benchGuide {margin-inline:18px}
 @media(max-height:620px),(max-width:900px) {
   .conversation.masterLesson:not(.textOnly) .likeness {
     display:block;
@@ -18,7 +20,7 @@
 }
 
 /* Keep the station at its career width. The master stands to its left. */
-:is(#anvil,#grind).training {
+:is(#anvil,#heat,#grind).training {
   --panel:min(32vw,312px);
   --extra:calc(var(--panel) + 12px);
   width:min(96vw,calc(var(--station) + var(--extra)));
@@ -43,6 +45,11 @@
 .training blockquote {margin:7px 0 12px;font:italic 20px/1.17 'EB Garamond',serif}
 .training .bands {border-top:1px solid #8c592b90;padding-top:8px;font-size:17px;color:#552406}
 #grind.training .keys .primary:disabled {opacity:.5;cursor:default}
+@media(max-height:670px),(max-width:900px) {
+  #heat.training .metalView {height:clamp(105px,calc(100dvh - 383px),270px)}
+  #heat.training p {font-size:17px;min-height:2.5em}
+  #heat.training h2 {font-size:21px}
+}
 @media(max-height:620px),(max-width:900px) {
   .training .guidance {padding:12px}
   .training blockquote {font-size:18px}
@@ -56,20 +63,21 @@
   #grind.training .scene {height:80px}
   #anvil.training .work {height:88px}
   #anvil.training p {margin:4px 0}
-  :is(#grind,#anvil).training {padding-block:10px}
+  :is(#grind,#heat,#anvil).training {padding-block:10px}
 }
 @media(max-width:680px) {
-  :is(#anvil,#grind).training {padding:12px;min-height:0}
+  :is(#anvil,#heat,#grind).training {padding:12px;min-height:0}
   .training .coach {position:static;flex-direction:row;width:100%;margin-bottom:10px}
   .training .likeness {flex:0 0 22%;border:0}
   .training .guidance {flex:1;padding:8px 12px}
   .training blockquote {font-size:17px;margin:4px 0}
   .training .bands {font-size:15px;padding-top:3px}
-  :is(#anvil,#grind).training[open] {display:flex;flex-direction:column}
+  :is(#anvil,#heat,#grind).training[open] {display:flex;flex-direction:column}
   .training .coach {order:-1}
   #anvil.training .work {height:88px}
   #anvil.training .smithHammer {--width:78px}
+  #heat.training .metalView {height:clamp(100px,calc(100dvh - 525px),240px)}
   #anvil.training p {margin:4px 0}
   .training .likeness img {object-position:50% 18%}
-  :is(#anvil,#grind).training > * {flex-shrink:0}
+  :is(#anvil,#heat,#grind).training > * {flex-shrink:0}
 }

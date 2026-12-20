@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { apprentice, invite, daggerWait, decline, sellStock, stableWork } from './apprenticeship'
+import { apprentice, invite, daggerWait, decline, nextLesson, sellStock, stableWork } from './apprenticeship'
 import { acceptCommission, commission, deliver, offers, recordCommissionWork, releaseBrief } from './career'
 import { acceptPair } from './set-trade'
 import { reload } from './campaign-fixture'
@@ -8,7 +8,7 @@ import { advanceWork, init, rest } from './shift'
 import { produce, sellGoods } from './toolGoods'
 import { beginWork, resolveStage, timed, lessonTiming } from './workpiece'
 import { hammer, inspect, pattern } from './hammer'
-import { quench } from './heat'
+import { progress, quench, quenchWindow, score } from './heat'
 import { grind, inspectPass } from './grind'
 
 const mark = {m:16,initials:''}
@@ -124,6 +124,15 @@ console.log('Sleep cannot earn a knife or sword. A day-four stock sword gets one
 
 until(run,8)
 assert(!daggerWait(run.shop))
+const untrained = reload(run)
+for (const stage of ['hammer','quench','grind']) {
+  assert.equal(nextLesson(run.shop),stage)
+  const previous = reload(run.shop)
+  assert(!beginWork(run.shop,3,plain,mark,1,()=>assert.fail('Charged before practice')))
+  assert.deepEqual(run.shop,previous)
+  run.shop.apprentice[stage] = true
+}
+assert.equal(nextLesson(reload(run).shop),undefined)
 const lost = reload(run)
 const metal = [...lost.shop.stock]
 for (const attempt of [1,2]) {
@@ -146,25 +155,30 @@ assert(sellStock(rough,0))
 assert(!rough.shop.apprentice.sale)
 assert.equal(rough.shop.shift.rep,0)
 
-// Same inputs, same skill and costs. Only the two taught brackets change.
-const paid = reload(run)
+// An existing apprentice with a completed dagger can still start work.
+const paid = untrained
+paid.shop.apprentice.first = {id:1,grind:75}
+paid.shop.serial = 1
 reserve(paid,3)
 const before = reload(paid.shop.pending[0].challenges)
-paid.shop.apprentice.hammer = paid.shop.apprentice.grind = true
+paid.shop.apprentice.hammer = paid.shop.apprentice.quench = paid.shop.apprentice.grind = true
 assert.deepEqual(reload(paid).shop.pending[0].challenges,before)
 const trained = reload(run)
-trained.shop.apprentice.hammer = trained.shop.apprentice.grind = true
 reserve(trained,3)
 const after = trained.shop.pending[0].challenges
-assert.deepEqual(after.quench,before.quench)
 assert.deepEqual(trained.shop.stock,paid.shop.stock)
-for (const stage of ['hammer','grind']) {
+for (const stage of ['hammer','quench','grind']) {
   assert.deepEqual({...after[stage],timing:null},{...before[stage],timing:null})
   assert(after[stage].timing.fraction>before[stage].timing.fraction)
 }
 const swing = c=>inspect(pattern(c.hammer,3),{strikes:[{zone:0,elapsed:705}]}).timing[0]
 assert.equal(swing(before),.5)
 assert.equal(swing(after),1)
+assert(quenchWindow(after.quench)>quenchWindow(before.quench))
+const edge = Array.from({length:4400},(_,ms)=>progress(ms)).find(p=>score(p,before.quench).reason==='early'&&score(p,after.quench).reason==='ideal')
+assert(edge)
+assert.equal(score(0,after.quench).factor,0)
+assert.equal(score(100,after.quench).factor,0)
 const lift = c=>inspectPass({angle:45,turns:[{at:800,delta:-5}],lift:1694},0,c.grind)
 assert(lift(before).reasons.includes('base-late'))
 assert(!lift(after).reasons.includes('base-late'))
@@ -172,7 +186,6 @@ assert.equal(lessonTiming(3,50,true).fraction,1)
 assert(lessonTiming(0,0,true).fraction<lessonTiming(3,0,false).fraction)
 console.log('One dagger retry, no renown for rough stock, one step per lesson and frozen reservations passed')
 
-run.shop.apprentice.hammer = true
 const first = forge(run,3)
 assert.match(sellStock(run,0),/renown/)
 assert.equal(run.shop.shift.rep,1)
@@ -181,7 +194,6 @@ assert.equal(run.shop.apprentice.sale.day,8)
 const single = reload(run)
 until(single,19)
 assert(!commission(single))
-run.shop.apprentice.grind = true
 until(run,9)
 run.signature = {m:17,initials:''}
 const second = forge(run,3)

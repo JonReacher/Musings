@@ -1,4 +1,5 @@
-import { daggerWait, sellStock } from './apprenticeship'
+import { daggerWait, nextLesson, sellStock, type Lesson } from './apprenticeship'
+import { lessonName, teach } from './apprentice-ui'
 import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
 import {evidence} from './provenance'
@@ -13,7 +14,7 @@ import {hammer} from './hammer'
 import {testLabel} from './assessment'
 import {advanceWork,forecast,clock} from './shift'
 import {stageMinutes,beginWork,resolveStage,remainingEnergy,abandon} from './workpiece'
-import {treatment,quench} from './heat'
+import {treatment,quench,practiseQuench} from './heat'
 import {produce,sellGoods,toolView,goodsIcon,toolQuote} from './toolGoods'
 import {emblem} from './journal'
 import {partName} from './partNames'
@@ -73,6 +74,13 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  function linked(){
    const selected=forgeJob(state)
    return (tools?selected?.id===good:family(selected)===t)?selected:undefined
+ }
+ function lesson(key:Lesson,refresh?:()=>void) {
+   teach(state.shop,key,save,refresh??render,practice=>{
+     reset()
+     practiseQuench(stage,practice,tone)
+     preview({...sample(3),...state.signature,wear:.65})
+   },!refresh)
  }
  function rememberDesign(){
    const job=linked()
@@ -163,6 +171,11 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  list.scrollTop=old
  $('purchase').innerHTML='<div role="status">'+(msg||(set?'Reserved · Manage this set in Inventory':!stock?(reason||(source?source.name+' billet':2+' '+materials[d.mat])+' · 1 charcoal · '+forgeEnergy+' stamina · ~'+value(t,d.tier,normal)+' silver'):item?'After sale · '+(user.silver+(item.value||5))+' silver':'Choose Design to begin'))+'</div>'+
  (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?'<div class="sale">'+(item.id&&[0,3].includes(item.type)?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
+ const missing = !stock && t===3 && !reason && nextLesson(s)
+ if(missing){
+   $('purchase').querySelector('[role=status]').textContent='Before your first dagger · Free practice on scrap'
+   $('makeA').textContent='Learn · '+lessonName[missing]
+ }
  stage.style.visibility=stock&&piece?'visible':'hidden'
  $('drawing')?.remove()
  if(stock)preview(piece||sample(t))
@@ -211,6 +224,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  if(a.source!=null){sources.set(t,a.source);rememberDesign()}
  if(b.id==='makeA'){
    if($('shop').dataset.station!=='3')return
+   const missing=t===3 && nextLesson(s)
+   if(missing)return lesson(missing)
    const order=linked()
    if(beginWork(s,t,plans[t],state.signature,1,()=>{
      if(order)delete order.draft
@@ -289,5 +304,5 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    },setAside)
  }
  function scrap(){abandon(state.shop,state.shop.pending[0]?.id,save)}
- return {open,close,image:item=>image(item,-1,true),resume,scrap,canResume,running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()}}
+ return {open,close,lesson,image:item=>image(item,-1,true),resume,scrap,canResume,running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()}}
 }

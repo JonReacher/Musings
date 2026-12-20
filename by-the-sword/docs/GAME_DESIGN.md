@@ -163,11 +163,12 @@ In the [River Gate apprenticeship](#river-gate-apprenticeship), the master teach
 | Lesson | What he demonstrates | What the player earns |
 | --- | --- | --- |
 | The return stroke | After the nail sale he lends the apprentice his hammer. The anvil shows the hot blank, all three zones and the moving line. Ask for one blow on the base as the line crosses the bracket. | Widen the full-credit hammer window. Show both widths in milliseconds. The master can tell a wrong zone from a mistimed blow. |
+| The quench | Before the first dagger, the master supplies a scrap blade. Turn the bare steel, start Heat Treat and quench as the accelerating arrow crosses gold. Bronze is the limit for saving a paid blade. | Widen the ideal interval. At Smithing 10 this gives a plain dagger 100 ms in gold, up from 92 ms. Keep the bronze limits. Leave the cooled blade and the exact timing feedback in sight while the master reacts. |
 | Lifting clear | As soon as the apprentice qualifies for a dagger, practise the base pass on scrap. Set the bevel to 18–22° with the stone still. Once aligned, hold Contact, steer against the drift and release as Lift reaches gold at 50. | Widen the lift window. The normal wheel judges both the angle throughout contact and the moment of release. A clean lift can still leave an uneven bevel. |
 
 Use the career stations for practice. Show all three sections and use a single section for the first attempt. Keep the same controls, sights, sounds, timing and scoring as a new plain dagger with the lesson applied. Give the player visible cues that work muted. The master explains one action at a time.
 
-Grant each improvement on the first completed attempt, even a rough one. Later and interrupted contact leave the lesson unearned. Let the apprentice try again straight away or through the journal between jobs. Practice uses no stock, stamina or game time and awards no XP.
+Before the first dagger, ask for a strike, a deliberate plunge and a lift. Grant each improvement on the first completed attempt, even a rough one. Later, a timeout without a plunge and interrupted contact leave that lesson unearned. Let the apprentice try again straight away or through the journal between jobs. Practice uses no stock, stamina or game time and awards no XP. If the player arrives at the Forge first, offer the missing lesson in place of the purchase. Keep their design and wait for a separate decision to spend materials.
 
 For the first test, apply a small step along the existing proficiency curve to the taught stage on newly started work. Keep the mastery cap, quality limits, recipe unlocks and costs. Paid pieces retain the timing they started with. Compare the same strike just outside the old band before and after the lesson. Tune the size of the step in playtesting and check that a first sword still feels harder than a dagger.
 
@@ -209,7 +210,7 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 ### River Gate apprenticeship
 
-**Session 19 prototype.** Every new game opens with the master lending his good hammer. First Morning ends when the player sells the ten nails. The player can defer the two practical lessons and choose the rest of each shift. The days below illustrate the pacing. The [current rules](#from-knife-to-sword) give the exact conditions. Ordinary sales pay the smith between visits.
+**Session 19 prototype.** Every new game opens with the master lending his good hammer. First Morning ends when the player sells the ten nails. The player can defer practical lessons until the first dagger and choose the rest of each shift. The days below illustrate the pacing. The [current rules](#from-knife-to-sword) give the exact conditions. Ordinary sales pay the smith between visits.
 
 | Game days | Work and choice | What the player hears or sees |
 | --- | --- | --- |
@@ -223,9 +224,11 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 #### The master blacksmith
 
-**Ask the master** stays in the journal throughout the apprenticeship. The [lessons](#the-first-skill-upgrades) use one practice swing and one lift. A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
+**Ask the master** stays in the journal throughout the apprenticeship. He directs the player to the next task or missing [lesson](#the-first-skill-upgrades). A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
 
-Keep the master beside the anvil and wheel throughout both lessons. He meets the apprentice’s eye when demonstrating a swing and studies the light on the dagger when explaining the lift. Let his expression and the advice change together after the attempt. His fist covers the end of the short grip in all three dagger poses.
+**From ore to sale** is a repeatable conversation. The master reviews daily work, rest, salvage, charcoal, smelting, refining, the maker’s mark, design costs, the three forge stages, a public sale and delivery of a commission. Show the apprentice’s own progress and supplies as he speaks. Reading ahead costs nothing.
+
+Keep the master beside each station. He meets the apprentice’s eye when demonstrating a swing and studies the light on the dagger when explaining the quench and lift. Let his expression and the advice change together after the attempt. His fist covers the end of the short grip in all three dagger poses.
 
 | Demonstration | Clean timing | Missed timing |
 | --- | --- | --- |

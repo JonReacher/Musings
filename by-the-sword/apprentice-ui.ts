@@ -1,33 +1,96 @@
-import { daggerWait, decline, earliestVisit, stableWork } from './apprenticeship'
+import { daggerWait, decline, earliestVisit, nextLesson, stableWork } from './apprenticeship'
 import { converse } from './conversation'
-import { need } from './craft'
+import { need, nominal } from './craft'
+import { quenchWindow } from './heat'
+import type { QuenchPractice } from './station-lesson'
 import { practiseHammer } from './hammer-ui'
 import { practiseWheel } from './grind-ui'
-import { level, type Shop } from './smithy'
+import { forgeEnergy, level, type Shop } from './smithy'
 import { advanceWork, work } from './shift'
 import { produce, sellGoods, toolQuote } from './toolGoods'
-import { lessonTiming } from './workpiece'
+import { lessonTiming, stages } from './workpiece'
 import { pattern } from './hammer'
 import { liftHalfWidth, sweepMs } from './grind'
 import type { Aside, Lesson } from './apprenticeship'
 
 const master = {speaker:'Master Blacksmith', portrait:'master' as const, place:'River Gate · Smithy'}
 const journal = () => document.getElementById('log')!
-const lessonName = {hammer:'The return stroke', grind:'Lifting clear'}
+export const lessonName = {hammer:'The return stroke', quench:'The quench', grind:'Lifting clear'}
 const daggerDifficulty = need(3,1)
 const tip = {
   hammer:'Loosen those last two fingers. Feel it come back up? I’ve had that anvil doing half my work for forty years.',
+  quench:'I’ve a bucket full of blades I left in the fire too long. Take one. You can hardly make it worse.',
   grind:'See the light along this edge? Set the angle first. Then I’ll show you when to lift.',
 }
 
+// A player can ask about the whole job even when the next task is a single station.
+export function benchGuide(state, opener: HTMLElement) {
+  const s: Shop = state.shop, a = s.apprentice!
+  const pages = [
+    {
+      heading:'A day’s work', portrait:'master-teaching',
+      message:'The first thing a smith learns is how to eat tomorrow. A sack of nails will do it.',
+      terms:[
+        'At Forge → Tools, make nails and horseshoes. Sell spare batches there. Work on three different days and make at least one batch of shoes.',
+        'Dagger practice opens from day 8 at Smithing 10. Rest at the cot to recover stamina.',
+        'Day '+s.day+' · Smithing '+level(s)+' · '+a.toolDays.length+' of 3 tool days · '+(a.shoes?'Shoes made':'Shoes still needed'),
+      ],
+    },
+    {
+      heading:'Fuel and iron', portrait:'master',
+      message:'See that old axe? There’s a perfectly good dagger in there. We just have to get it out.',
+      terms:[
+        'Collect free daily salvage at Trade. At Refine, turn two hardwood into charcoal.',
+        'Smelt a spare relic with one charcoal to recover two bars. Or refine ore into crude iron, then crude into wrought. Each firing takes one charcoal.',
+        'On hand · '+s.stock[0]+' hardwood · '+s.stock[1]+' charcoal · '+s.stock[4]+' wrought iron',
+      ],
+    },
+    {
+      heading:'Your mark and design', portrait:'master-edge',
+      message:'My hammer, your mark. If the guard rattles, I’ll know who to send them to.',
+      terms:[
+        'At Smithing 5, choose your mark at the Forge. Trace it or use the step button.',
+        'Open Forge → Dagger. Choose a Tier I blade, guard, grip and pommel. Keep two wrought bars, one charcoal and '+forgeEnergy+' stamina for the job.',
+        (state.signature?'Mark chosen':'Mark still needed')+' · '+s.stamina+' stamina available',
+      ],
+    },
+    {
+      heading:'From anvil to wheel', portrait:'master-teaching',
+      message:'Try all three on my scrap first. The mistakes are cheaper that way.',
+      terms:[
+        'Strike each zone twice on a plain dagger. Start Heat Treat, then Quench in gold. Outside bronze you lose the blade.',
+        'Grind all three sections. Steer against the drift to hold 18–22° and lift at 50. Finish & stock puts the dagger on your rack.',
+        'Lessons tried · '+stages.filter(key=>a[key]).length+' of 3',
+      ],
+    },
+    {
+      heading:'Your first buyer', portrait:'master-edge-proud',
+      message:'A blade hanging in the shop tells one man your name. A blade out working tells the whole village.',
+      terms:[
+        'Finish two daggers. Sell a marked Common or better dagger from Stock or Inventory to earn your first renown.',
+        'When a letter arrives, check the request and time allowed. Accept to start the clock. Hand over a commission through Inventory → Inspect → Deliver.',
+        a.sale?'Your mark went out on dagger #'+a.sale.id+'.':'Your first marked sale is still ahead.',
+      ],
+    },
+  ] as const
+  function show(index: number) {
+    const page = pages[index], next = pages[index+1]
+    converse({...master,...page,terms:[...page.terms],place:'From ore to sale · '+(index+1)+' of '+pages.length,
+      action:next?'Next':'Back to work',confirm(){if(next)show(index+1)},
+      option:index?{label:'Previous',choose:()=>show(index-1)}:undefined,
+      back:next?'Close':undefined},opener)
+  }
+  show(0)
+}
+
 // Each step owns its transaction. Reload resumes at the first uncommitted step.
-export function firstMorning(state, save, refresh, tone) {
+export function firstMorning(state, save, refresh, tone, study: (stage: Lesson) => void) {
   const s: Shop = state.shop, a = s.apprentice!
   const opening = {...master, place:'River Gate · First Morning', required:true}
   function next() {
     save()
     refresh()
-    firstMorning(state,save,refresh,tone)
+    firstMorning(state,save,refresh,tone,study)
   }
   if (a.morning === 'welcome') {
     converse({...opening, heading:'Your first day',
@@ -66,32 +129,33 @@ export function firstMorning(state, save, refresh, tone) {
         delete a.morning
         save()
         refresh()
-        teach(s,'hammer',save,refresh)
+        study('hammer')
       },
     },journal())
   }
 }
 
-function wheelReady(s: Shop) {
+export function bladeLessonsReady(s: Shop) {
   return !!s.apprentice?.first || (!daggerWait(s) && level(s) >= daggerDifficulty)
 }
 
 // Challenge settings match the next plain dagger. Rehearsals never grant a second step.
-export function teach(s: Shop, stage: Lesson, save, refresh) {
+export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: QuenchPractice)=>void, atForge: boolean) {
   const a = s.apprentice!
-  if (stage === 'grind' && !wheelReady(s)) return
+  if (!a || a.morning || s.pending.length || (stage !== 'hammer' && !bladeLessonsReady(s))) return
   const hammer = stage === 'hammer'
   const portraits = hammer ?
     {show:'master-teaching',hit:'master-proud',miss:'master-wry'} as const :
     {show:'master-edge',hit:'master-edge-proud',miss:'master-edge-wry'} as const
   const teacher = {...master, portrait:portraits.show, place:'River Gate · Practice on scrap'}
-  const target = () => document.getElementById('lesson-'+stage) ?? journal()
+  const target = () => document.getElementById(atForge?'makeA':'lesson-'+stage) ?? journal()
   const settings = (learned:boolean) => ({
-    difficulty:daggerDifficulty, ceiling:1, minutes:0, stamina:0,
+    difficulty:daggerDifficulty, ceiling:Math.max(1,nominal(level(s),daggerDifficulty)), minutes:0, stamina:0,
     timing:lessonTiming(3,Math.max(0,level(s)-daggerDifficulty),learned),
   })
   const band = (learned:boolean) => {
     const challenge = settings(learned)
+    if (stage === 'quench') return quenchWindow(challenge)
     if (!hammer) return Math.round(liftHalfWidth(challenge) * sweepMs(challenge) / 50)
     const plan = pattern(challenge,3)
     return Math.round(2 * plan.tolerance * plan.sweep)
@@ -102,24 +166,34 @@ export function teach(s: Shop, stage: Lesson, save, refresh) {
   converse({...teacher,heading,message:tip[stage],
     terms:a[stage]?['Learned · '+change, 'Practise on scrap as often as you like.'] :
       [change, 'Try it on scrap. Even a miss teaches the technique. You can come back from the journal.'],
-    action:a[stage]?'Practise again':hammer?'Try a swing':'Try the wheel',
+    action:a[stage]?'Practise again':hammer?'Try a swing':stage==='quench'?'Try the quench':'Try the wheel',
     back:a[stage]?'Back to work':'Later',confirm:practice,
   },target())
 
+  function learn() {
+    if (a[stage]) return false
+    a[stage] = true
+    save()
+    return true
+  }
   function practice() {
+    const demo = {
+      title:heading, portrait:portraits.show, settings:settings(true), before, after,
+      leave() {
+        // The heat result stays on screen with the borrowed 3D blade until dismissed.
+        if (stage === 'quench') refresh()
+        target().focus({preventScroll:true})
+      },
+    }
+    if (stage === 'quench') return heat({...demo,learn,retry:practice})
     const play = hammer ? practiseHammer : practiseWheel
     play({
-      title:heading, portrait:portraits.show, settings:settings(true), before, after,
-      leave() { target().focus({preventScroll:true}) },
+      ...demo,
       finish(success,message) {
-        const learned = a[stage]
-        if (!learned) {
-          a[stage] = true
-          save()
-          refresh()
-        }
+        const learned = learn()
+        if (learned) refresh()
         converse({...teacher,portrait:success?portraits.hit:portraits.miss,
-          heading:heading+(learned?' · Practice':' · Learned'),message,
+          heading:heading+(learned?' · Learned':' · Practice'),message,
           terms:[change, 'Applies to new work. Anything already on the bench keeps its timing.'],
           action:'Back to work',confirm(){},option:{label:'Try again',choose:practice}},target())
       },
@@ -159,7 +233,7 @@ export function aside(s:Shop,save) {
   },journal())
 }
 
-export function apprenticePage(state, action, commit, save, refresh) {
+export function apprenticePage(state, action, commit, study: (stage: Lesson) => void) {
   const s: Shop = state.shop, a = s.apprentice
   if (!a) return ''
   const stable = a.invitation === 'shoes' || a.edwin === 'accepted'
@@ -182,10 +256,12 @@ export function apprenticePage(state, action, commit, save, refresh) {
   }
   if (typeof a.invitation === 'number') text += pass(a.invitation)
   if (!state.active && !a.firstLightDelivered && a.invitation == null && !deliver) {
-    if (!a.first && daggerWait(s)) {
+    if (!bladeLessonsReady(s)) {
       text += '<small>At the master’s bench</small><p>Nails and horseshoes · '+a.toolDays.length+
         ' / 3 workdays'+(a.shoes?' · Horseshoes made':' · Include four horseshoes')+'</p>'+
         '<div class="by">Dagger practice from day 8 · Smithing 10</div>'
+    } else if (!a.first && nextLesson(s)) {
+      text += '<small>Before your first dagger</small><p>Try each station once on scrap. A miss counts.</p>'
     } else if (!a.first) {
       text += '<small>Your first blades</small><p>Finish two practice daggers. Sell one of Common quality or better from Stock.</p>'
     } else if (a.first && !a.swordDelivery) {
@@ -206,10 +282,10 @@ export function apprenticePage(state, action, commit, save, refresh) {
     }
   }
   if (!s.pending.length && !a.morning) {
-    for (const stage of ['hammer','grind'] as const) {
-      if (stage === 'grind' && !wheelReady(s)) continue
-      if (!a[stage] && (state.active || a.invitation != null)) continue
-      text += action((a[stage]?'Practise · ':'Lesson · ')+lessonName[stage],()=>teach(s,stage,save,refresh),
+    for (const stage of stages) {
+      if (stage !== 'hammer' && !bladeLessonsReady(s)) continue
+      if (!a[stage] && !nextLesson(s) && (state.active || a.invitation != null)) continue
+      text += action((a[stage]?'Practise · ':'Lesson · ')+lessonName[stage],()=>study(stage),
         true,'lesson-'+stage,'link')
     }
   }

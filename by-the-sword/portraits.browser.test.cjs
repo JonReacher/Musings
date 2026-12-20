@@ -96,10 +96,11 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     const sizes = {}
     const geometry = id => page.locator(id).evaluate(d=>{
       const parts = d.id==='anvil' ? '.blank,.smithHammer,.zones button,.beat,.beat i,.primary' :
+        d.id==='heat' ? '.metalView,#scene,.track,.track em,.track i,.primary' :
         '.passes,.scene,.gauge,.keys button'
       return [...d.querySelectorAll(parts)].map(el=>{
         const style = getComputedStyle(el)
-        return [style.width,style.height,style.getPropertyValue('--inset')]
+        return [style.width,style.height,...['--inset','--safe','--safe-span','--ideal','--span'].map(k=>style.getPropertyValue(k))]
       })
     })
     async function lesson(stage,hit) {
@@ -201,8 +202,107 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
       await returned(entry)
       assert.deepEqual(await read(),earned)
     }
+    const heatClock = () => page.evaluate(()=>{
+      window.lessonNow = performance.now()
+      performance.now = () => window.lessonNow
+      window.heatPress = ms => {
+        const e = new MouseEvent('click')
+        Object.defineProperty(e,'timeStamp',{value:window.lessonNow+=ms})
+        document.querySelector('#heat .primary').dispatchEvent(e)
+      }
+    })
+    const plunge = ms=>page.evaluate(ms=>window.heatPress(ms),ms)
+    const restoreClock = () => page.evaluate(()=>{delete performance.now;delete window.heatPress})
+    async function heating() {
+      await plunge(0)
+      await page.evaluate(()=>{window.lessonNow+=3500})
+      await page.waitForSelector('#heat.approaching')
+      return page.locator('#heat').evaluate(d=>[
+        d.querySelector('strong').style.left,d.querySelector('.metalView').style.getPropertyValue('--heat'),
+        d.querySelector('.primary').dataset.pad,
+      ])
+    }
+    async function quenchLesson(fromForge=false) {
+      const entry = fromForge ? '#makeA' : '#lesson-quench'
+      const before = await read()
+      const design = () => page.locator('#catalog [data-slot] span').allTextContents()
+      const parts = await design()
+      const dialog = page.locator('#heat.training')
+      const width = page.viewportSize().width
+      const fits = () => dialog.evaluate(d=>d.scrollHeight<=d.clientHeight && d.scrollWidth<=d.clientWidth)
+      if(fromForge) assert.match(await page.innerText(entry),/Learn · The quench/)
+      await page.click(entry)
+      await portrait('master-edge','quench-intro-'+width)
+      await page.click('.conversation[open] .primary')
+      await page.waitForSelector('#heat.training .primary:focus')
+      assert.match(await dialog.innerText(),/92 ms.*100 ms/)
+      assert(await dialog.locator('#scene').isVisible())
+      assert(!await dialog.locator('#parts').isVisible())
+      assert(await fits())
+      await dialog.locator('img').evaluate(img=>img.decode())
+      sizes['#heat'] = await geometry('#heat')
+      await shot('quench-'+width)
+      await heatClock()
+      const again = async () => {
+        await dialog.getByRole('button',{name:'Try again',exact:true}).click()
+        await page.waitForSelector('#heat.training .primary:focus')
+      }
+      await plunge(0)
+      await page.evaluate(()=>{window.lessonNow+=4401})
+      await page.waitForSelector('#heat .cooled')
+      assert.match(await dialog.innerText(),/Time ran out/)
+      assert.deepEqual(resources(await read()),resources(before))
+      await again()
+      sizes.heating = await heating()
+      assert(await fits())
+      await shot('heating-'+width)
+      await plunge(260)
+      assert.match(await dialog.innerText(),/Right on target.*Learned.*Excellent/s)
+      await dialog.locator('img[src$="master-edge-proud.webp"]').evaluate(img=>img.decode())
+      before.shop.apprentice.quench = true
+      assert.deepEqual(resources(await read()),resources(before))
+      await shot('quench-hit-'+width)
+      for(const [ms,side] of [[3200,'Early'],[4100,'Late']]){
+        await again()
+        await plunge(0)
+        await plunge(ms)
+        assert.match(await dialog.innerText(),new RegExp(side+' by .*Practice','s'))
+        await dialog.locator('img[src$="master-edge-wry.webp"]').evaluate(img=>img.decode())
+        assert.deepEqual(resources(await read()),resources(before))
+        await shot('quench-'+side+'-'+width)
+      }
+      await restoreClock()
+      await dialog.locator('.primary').click()
+      await returned(entry)
+      assert.equal(await page.locator('#heat').count(),0)
+      assert.equal(await page.locator((fromForge?'#display':'main')+' > section #scene').count(),1)
+      if(fromForge) {
+        assert.match(await page.innerText(entry),/Forge Dagger/)
+        assert.equal(parts.length,4)
+        assert.deepEqual(await design(),parts)
+        assert(await page.isEnabled('#makeA'))
+      }
+      assert.deepEqual(resources(await read()),resources(before))
+    }
     await resetLessons()
+    const beforeGuide = await read()
+    await page.click('#benchGuide')
+    const guide = page.locator('.conversation[open]')
+    for (const [i,line] of [/Day 8 · Smithing 10/,/24 hardwood · 24 charcoal · 24 wrought iron/,/Mark chosen/,/Lessons tried · 0 of 3/,/Inspect → Deliver/].entries()) {
+      await page.waitForSelector('.conversation[open] small:has-text("'+(i+1)+' of 5")')
+      assert.match(await guide.innerText(),line)
+      await guide.locator('img').evaluate(img=>img.decode())
+      await shot('guide-'+i)
+      if(i<4)await guide.locator('.primary').click()
+    }
+    await guide.getByRole('button',{name:'Previous'}).click()
+    await page.waitForSelector('.conversation[open] h3:has-text("From anvil to wheel")')
+    await page.keyboard.press('Escape')
+    await returned('#benchGuide')
+    assert.deepEqual(await read(),beforeGuide)
+    console.log('The master reviewed supplies, tools, mark, design, lessons, sale and delivery without changing the save')
     await lesson('hammer',false)
+    await quenchLesson()
     await lesson('grind',true)
     // Compare against a paid plain dagger at the same skill, before any work XP.
     await openForge(page)
@@ -213,7 +313,16 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     assert.deepEqual(await geometry('#anvil'),sizes['#anvil'])
     await shot('paid-anvil')
     await stages.hammer(page)
-    await stages.heat(page)
+    await page.waitForSelector('#heat:not(.training) #scene')
+    assert.deepEqual(await geometry('#heat'),sizes['#heat'])
+    await shot('paid-heat')
+    await heatClock()
+    assert.deepEqual(await heating(),sizes.heating)
+    await shot('paid-heating')
+    await plunge(260)
+    await restoreClock()
+    assert.match(await page.innerText('#heat'),/Right on target/)
+    await page.click('#heat .primary')
     await page.waitForSelector('#grind:not(.training)')
     assert.deepEqual(await geometry('#grind'),sizes['#grind'])
     await shot('paid-wheel')
@@ -222,6 +331,11 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     await page.setViewportSize({width:800,height:520})
     await lesson('hammer',true)
     await lesson('grind',false)
+    await openForge(page)
+    await page.click('[data-family="3"]')
+    for(const style of [6,1,6,1])await page.locator('[data-pattern="'+style+'"]').evaluate(b=>b.click())
+    await quenchLesson(true)
+    console.log('Quench on scrap, timeout, both misses, ideal, design retention and stage restoration passed')
     await resetLessons()
     await page.route('**/portraits/master-teaching.webp',r=>r.abort())
     await page.click('#lesson-hammer')
@@ -239,7 +353,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     await page.getByRole('button',{name:'Later',exact:true}).click()
     await returned('#lesson-hammer')
     assert(!(await read()).shop.apprentice.hammer)
-    console.log('Both lessons, hit and miss expressions, compact layout, missing art and Later passed')
+    console.log('All three lessons, hit and miss expressions, compact layout, missing art and Later passed')
     assert.deepEqual(errors,[])
   } finally { await browser.close() }
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -2,10 +2,10 @@ import type { Career } from './career'
 import { groups } from './commission-work'
 import { lots } from './craft'
 import { level, take, type Shop } from './smithy'
-import type { Workpiece } from './workpiece'
+import type { Stage, Workpiece } from './workpiece'
 
 type Invitation = 'shoes' | 0 | 1 | 2
-export type Lesson = 'hammer' | 'grind'
+export type Lesson = Stage
 export type Aside = 'deposit' | 'price' | 'even' | 'point' | 'shutter' | 'broken' | 'shape'
 type Edge = { id:number; grind:number }
 export type Apprenticeship = {
@@ -16,6 +16,7 @@ export type Apprenticeship = {
   invitation?: Invitation
   nextDay: number
   hammer?: boolean
+  quench?: boolean
   grind?: boolean
   first?: Edge
   second?: Edge
@@ -46,6 +47,16 @@ export function daggerWait(s: Shop) {
   if (!a.shoes || a.toolDays.length < 3)
     return 'Work at Tools on three days, including one batch of horseshoes.'
   return s.day < 8 ? 'Dagger practice starts on day 8.' : ''
+}
+
+// Keep the first paid blank safe until the apprentice has tried each station.
+// Existing careers that already made or lost a dagger can still take new lessons.
+export function nextLesson(s: Shop): Lesson | undefined {
+  const a = s.apprentice
+  if (!a || a.firstLightDelivered || a.first || a.replacement) return
+  if (!a.hammer) return 'hammer'
+  if (!a.quench) return 'quench'
+  if (!a.grind) return 'grind'
 }
 
 export function toolDay(s: Shop, i: number) {
