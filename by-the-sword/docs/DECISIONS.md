@@ -176,3 +176,9 @@ Save a pending visit in the same write as the [wagon’s arrival](../atlas/map.j
 The player chose the sculpted 3D portrait sample for Iven and Nell. Use the same approach for later still portraits. The journal and board should introduce Iven, credit Lady Mara when the archive supports it and let him describe the job himself. An accepted letter keeps the details for reference.
 
 Let Iven inspect the sword once at handover. Save his praise for the successful patrol report. Reading or skipping the report cannot change the settlement. Keep the full technical diagnosis in inspection. For the [apprenticeship proposal](GAME_DESIGN.md#river-gate-apprenticeship), let an honest week of tool work and a few dagger sales establish the smith before offering a sword commission. Specific days and quantities need playtesting.
+
+## 2026-12-20 · Let the master teach the first improvements
+
+The player endorsed the slower opening. Have [the master blacksmith](GAME_DESIGN.md#the-master-blacksmith) assign occasional work, tease the apprentice in private and give them more say as customers learn their name. Make his demonstrations the source of the [first lasting improvements](GAME_DESIGN.md#the-first-skill-upgrades). The size of each timing change needs testing. A player should be able to explain who taught them and feel the difference on the next piece.
+
+Write each speaker around a private concern and something they can observe. Iven sets the [visual standard](GAME_DESIGN.md#meeting-someone) across the cast. The current merchant portrait drifted toward photographic detail. Keep Nell’s scales and Lady Mara’s family story distinct. The guide includes a proposed study for Nell. Her playable portrait awaits a separate art decision.
