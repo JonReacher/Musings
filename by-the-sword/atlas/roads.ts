@@ -73,6 +73,7 @@ export const names = Object.keys(towns) as Kingdom[]
 export type JourneyLog = {
   destinations: Kingdom[]
   underway?: { target: Kingdom; progress: number; paused: boolean }
+  pendingVisit?: Kingdom
 }
 
 const neighbors = new Map<Kingdom, Leg[]>(names.map((name) => [name, []]))

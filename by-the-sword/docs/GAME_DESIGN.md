@@ -48,12 +48,38 @@ Before approving a brief, ask who pays, who will carry the weapon and what gives
 
 ### Meeting someone
 
+**Quartermaster Iven sets the portrait style.** Give every character the look of a sculpted 3D game model. Build the brow, cheeks and jaw from broad planes of light and shade. Group hair into shaped locks. Let a raised eyebrow or the set of a mouth carry the expression. Keep pores, individual hairs, fine wrinkles and fabric grain subdued. Give the old smith his years through a heavy brow, a crooked finger and the way he studies an edge over the end of his nose.
+
+| Quartermaster Iven · approved reference | Nell the factor · approved portrait |
+| --- | --- |
+| <img src="../textures/portraits/iven.webp" alt="Quartermaster Iven with sculpted brown hair and a mail collar" width="240"> | <img src="../textures/portraits/nell.webp" alt="Nell with sculpted copper curls, a raised brow and brass scales" width="240"> |
+
+| Master blacksmith · approved portrait | Lady Mara · approved portrait |
+| --- | --- |
+| <img src="../textures/portraits/master.webp" alt="The old smith holding his hammer by the hearth" width="240"> | <img src="../textures/portraits/mara.webp" alt="Lady Mara in a blue cloak holding a sealed letter" width="240"> |
+
+Compare new portraits with Iven at dialogue size. Nell’s raised brow and brass scales tell us she’s weighing an offer. The master studies the apprentice with one eye half shut, hammer still in hand. Mara holds a sealed letter close to her chest. Keep the same degree of stylization across ages, occupations and social ranks.
+
 Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue. Keep the speaker’s name, terms and replies in view together. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
 
 1. **Recognize.** Show the portrait, name, role, place and a short line in the speaker's voice. A letter or report can use the same frame with a different heading. Put important visual information into the text too.
 2. **Understand.** Show the particular piece, set or prior promise being discussed. Keep requirements, preferences, deposit, balance, date and known consequences readable beside the words. A “Because of” link opens the original evidence.
 3. **Choose.** Use explicit actions such as “Show the pair”, “Ask about the steel” and “Decide later”. Show the cost before confirming. Dismissing a conversation leaves it in the journal. Reopening a resolved choice shows the result. It never pays again.
 4. **Return.** Restore the previous station, map stop or journal entry and its focus. Queue interruptions until a safe break. A visitor must never steal a timed swing. When resizing the desktop window, shrink the portrait first to keep terms and actions visible. Keep actual text and controls usable if the art fails.
+
+### Writing a character’s voice
+
+Before writing a line, decide what the speaker wants, what they noticed and what they would rather keep to themselves. Cover the speaker’s name and read it aloud. If anyone in the village could say it, put a detail from their life or the player’s work into it. Keep prices, controls and skill numbers in the accompanying text.
+
+Give three people the same well-polished blade. Each finds a different reason to turn it over.
+
+| Speaker | What matters to them | Sample line |
+| --- | --- | --- |
+| Iven | Getting his patrol home | “Looks well in the sun. What’s the grip like in the wet?” |
+| Nell | Catching a buyer’s eye | “Leave that one by the door. The sun hits it just as they come out of church.” |
+| Lady Mara | Knowing her brother | “He’ll say it’s too fine for him. Then he’ll spend all supper finding reasons to draw it.” |
+
+Let people remember what they witnessed. A smith can spot an uneven edge at the counter. Iven learns what that edge was worth when the patrol returns. Let a short silence, a second look or a useful favor do the work of praise. Cut greetings and congratulations that play the same way after every job.
 
 ### Getting there
 
@@ -79,7 +105,7 @@ Suspend covered workshop rendering and movement while an opaque map or conversat
 
 ## 2. A commission worth remembering
 
-Keep the existing paid work available as a teaching sequence. Osric supplies the first knife job. A clumsy but serviceable knife earns money and one useful observation. Lady Mara’s plain sword follows. Quartermaster Iven asks for consistency, then a finer edge. Each customer should teach something the player can try on the next piece.
+The [current career](#current-career--v014) goes directly from Osric’s knife to Lady Mara’s sword. For new apprentices, use the [proposed opening](#river-gate-apprenticeship) to give those introductions time to mean something. A clumsy but serviceable knife earns money and one useful observation. Each customer should teach something the player can try on the next piece.
 
 Lady Mara commissions **Last Crossing** as a gift for her brother, a local lord retiring as captain of the river guard. She knows Iven through her brother and can write to him on the smith’s behalf. Use **Lady Mara** on the brief, the River Gate gift envelope and the delivery record.
 
@@ -124,6 +150,19 @@ For the first experiment use 55%, 65%, 78%, 90% and 100% of the mastered window 
 
 The [second experiment](SKILL_AND_TIMING_BASELINE.md#harder-opening-for-longer-weapons) keeps that curve for daggers. Halve the initial windows and tighten partial credit on other weapons. Reach the former novice setting at Smithing 100 for a Tier I sword. Later, measure a fresh career against a target of one to two hours to reach that level. Leave XP and prices alone in this pass.
 
+### The first skill upgrades
+
+In the [River Gate apprenticeship](#river-gate-apprenticeship), the master teaches the first steps toward easier forging. Let the player feel the difference on the next blade. Show the change beside his words and let them try it on a scrap before spending metal.
+
+| Lesson | What he demonstrates | What the player earns |
+| --- | --- | --- |
+| Hammer rhythm | After the first nail work he lays two fingers on the apprentice’s clenched hand. “Loosen those two. Feel it come back up? I’ve had that anvil doing half my work for forty years.” Let the player try the return stroke. | The first permanent upgrade widens the full-credit hammer window. Show the old and new bands together for one practice swing. The player still has to strike the right section. |
+| Lifting clear | After the first dagger, he takes a scrap to the wheel. “Watch my wrist when the point comes round. See? I’m already lifting.” Let the player try the last pass. | The second upgrade gives a little more time to lift cleanly. Keeping the angle steady still takes practice. |
+
+Grant each lesson once on trying the technique, even if the attempt is rough. A player who gets it right immediately earns the same benefit. Let them come back to a deferred lesson and reread the tip without earning it twice. Pair the demonstration with a visible cue so it works muted.
+
+For the first test, apply a small step along the existing proficiency curve to the taught stage on newly started work. Keep the mastery cap, quality limits, recipe unlocks and costs. Paid pieces retain the timing they started with. Compare the same strike just outside the old band before and after the lesson. Tune the size of the step in playtesting and check that a first sword still feels harder than a dagger.
+
 ## 4. Make every sword worth looking at
 
 Start with one exceptionally well-lit 3D object. Use a dark oak background, soft cool window light and a narrow warm reflection. Turning the piece should reveal a second read, such as a faint pattern or a private dedication. Keep the full silhouette visible before inviting a close-up. Hide the interface for a portrait of the finished piece.
@@ -147,6 +186,52 @@ Let players name, assemble, inspect, display and dismantle sets starting with tw
 Quote each piece separately, then explain what the **whole set adds for this buyer**. A collector might pay 100 silver for two 40-silver daggers because their inlay matches a family crest. A quartermaster might offer only 80 and want more consistent weights. Show missing requirements and the weakest member before commitment. Pay the premium only on a completed transfer. A generic bundle, relisting or dismantling earns nothing. Preserve each piece's history even if the pair is later split.
 
 ## 5. A career measured in commissions
+
+### River Gate apprenticeship
+
+**Direction for Session 19.** Start with a week of nails and horseshoes, move on to a few daggers, then let word spread before a sword commission arrives. The days below are examples for a fresh career. Session 10 keeps the current unlocks. Ordinary sales pay the smith between visits.
+
+| Game days | Work and choice | What the player hears or sees |
+| --- | --- | --- |
+| 1–3 | The master supplies ore. Make ten nails for a mill repair, then decide whether to sell another batch or save the iron. | Osric tries one in a board. “That held. Leave the rest by the door.” A paid batch teaches the stock screen. |
+| 4–7 | Edwin needs four shoes for one horse. Take the order or keep working for stock. Learn to budget ore, charcoal and rest. | After delivery the shod horse passes the gate. Edwin mentions the road holding up under the new shoes. No new order pops up. |
+| 8–11 | Make two or three practice daggers. Compare the first edge with the next, choose a mark and sell a usable one. | The master picks one thing worth showing at the wheel. A later buyer recognizes the mark on a blade that actually sold. A spoiled first attempt has a funded retry. |
+| 12–16 | Offer one or two small named knife jobs a few days apart. Start with Osric’s working knife. A satisfied customer can bring a second buyer who cares about a different feature. | “Osric cuts rope with yours every morning. Can you make one that’ll hold an edge on hide?” Use a neutral introduction if the player earned attention another way. |
+| 17 onward | Lady Mara can ask for **Last Crossing** once a sound dagger has sold and a local job has earned trust. Leave room for other work before **First Light**. | Let the player ask why Mara chose them. Name the buyer or piece that led to her visit. Only a recorded recommendation lets Iven mention her letter. |
+
+**Pacing to try.** Allow one new invitation at a time. Leave at least three in-game days after a job closes or the player declines before approaching again. Review later leaves the same invitation in the journal without reminders, costs or a running deadline. New leads wait for a safe break. A quiet day still offers stock sales, salvage, practice and trade. Sleeping through a week cannot earn a customer. Practice swords can remain available to skilled players before a patron will entrust them with one.
+
+#### The master blacksmith
+
+In Session 10, **Ask the master** in the journal offers advice about the current job. The player can follow his suggestion or go back. The assignments, one-time asides and [skill lessons](#the-first-skill-upgrades) below are planned for the apprenticeship.
+
+The old smith still does the fiddly jobs himself. With his back turned, he can tell which apprentice is at the anvil. He complains about lending out his good tools and quietly sharpens your chisels before you arrive. He wants to be able to leave the shop in your hands for a morning. He’s less sure what he’ll do with the time.
+
+Early on, he sets an occasional job and explains who needs it. “Ten nails for Osric. Broad heads, mind. His thumb’s only just come right.” Then he gets on with his own work. Let the player choose how to spend the rest of the shift. By the second dagger he waits for the apprentice to bring him a piece or ask a question. Once buyers start asking for the apprentice by name, he leaves the order book on their side of the bench.
+
+Save two private asides for the first commission the apprentice accepts under their own mark and the first sword they attempt, even if it’s a practice piece. Wait for the buyer to leave or the work to end. Pick one line per occasion based on what actually happened. Never repeat it on a retry or reload.
+
+| Moment | Sample exchange |
+| --- | --- |
+| First commission in the apprentice’s own name | He shuts the door behind the buyer. “You did put a price on it, I hope. I made my first set of hinges for a very handsome thank-you.” |
+| If that first buyer was Osric and he paid a deposit | He counts the coins again. “You got money out of Osric **before** you started? Here, sit on my stool. I’ll stand and learn.” |
+| First sword, tip overworked and base neglected | “What did the point do to offend you?” He lays a finger on the thick spot by the guard. “Next heat, start here.” |
+| First sword, even from end to end | He sights down it twice. “Well, that’s a nuisance. I had a lovely long lecture ready.” He makes room for it beside his own. |
+| First sword lost in the quench | “You’ve seen my first sword.” He nods at the crooked bit of iron holding the shutter open. |
+
+Give the apprentice room to answer. After the broken sword, **Fetch another blank** gets straight back to work. **How did you lose yours?** gets the story.
+
+> “I was watching my master to see if he was watching me. He was. Neither of us was watching the colour of the steel.”
+
+Both replies offer the same recovery. Let his [practical lessons](#the-first-skill-upgrades) arrive between jobs. Never interrupt a timed action. If a buyer is already waiting, save the lesson for a quieter moment. Once the apprentice runs the bench, keep **Ask the master** available while he’s in the shop.
+
+#### Trying the opening
+
+**First prototype.** Reuse the ten-nail and four-shoe batches. Move the ore currently bundled with Osric’s knife to the master’s first lesson and keep knife materials and replacement stock available when needed. Check that neither supply is issued twice. The existing Smithing 30 visitors ask for 100 nails and 24 shoes. Keep those larger lots for later. Keep routine batches separate from the career count that currently advances the named letters. Preserve established careers, deposits and accepted deadlines.
+
+**Playtest.** Compare a careful smith, a player who loses a dagger and a player who skips days. Record the first sale, first sword attempt, first sword invitation and first sword delivery separately. Test returning to a deferred offer after a reload. Ask which customer spread the word and what the player chose to do between visits. If the fastest path becomes sleeping repeatedly, adjust the mix of useful work before setting dates in stone.
+
+### Career stages
 
 The standard story gives the apprentice a reason to leave. The smith decides how to survive and whom to serve. Prototype the following sequence with one incident before adding variants. Preserve existing careers. Offer an open career without forced exile for players who want to stay at River Gate.
 
@@ -237,6 +322,7 @@ Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and 
 | Matched set | Item identity, material evidence and stock reservations | Offer a pair to two buyers, then fulfill a commission. One buyer pays a premium. A missing blade prevents the whole transaction. |
 | Supplier | Regional stock, relationships, portrait and atlas | Discover a source through a conversation or local trade. Only one supplier appears. Buy stock and use it on a real order. |
 | Delayed report | Verified referral logic, item and order IDs, shop calendar | Follow one sold blade through a duel report to a new brief. Reload before and after the report. The same cause, one standing change and one brief survive. |
+| River Gate apprenticeship | Conversations, saved stage results and proficiency | Try the [master’s first lesson](#the-first-skill-upgrades) on a scrap, reload and forge a dagger. Verify one lasting timing change. Compare his first commission and sword remarks on a clean run and a failed quench. Check that he leaves the player to choose the next job. |
 | Exile | Paid dagger, incident evidence and a working cave with recovery | Trace a warning to a real sale. Load before and after flight, finish an outlaw job and verify an existing career stays put. |
 | Career paths | Independent standing, introductions and shared workshop transitions | Pursue outlaw work, army work, both or neither. Decline service, return to the cave and retain personal stock. |
 | Apprentices | Blade fit, Mira’s queue and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |

@@ -163,10 +163,45 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     await page.waitForSelector('#runFilm:enabled')
     await click('#showResult')
     assert.match(await get('.boutResult p'), /fell.*surviving scout/i)
-    assert.match(await get('.boutResult .standing'), /Quartermaster Iven.*tell the watch/)
-    assert.doesNotMatch(await get('.boutResult'), /referral|recommend/i)
+    assert.match(await get('.boutResult .standing'), /standing/)
+    assert.doesNotMatch(await get('.boutResult'), /fine work|tell the watch|referral|recommend/i)
     assert.deepEqual((await saved()).archive[1], fallen)
     await click('#close')
+
+    // The same imperfect blade can still keep a patrolman alive.
+    const patrol = {...career(),version:14,count:2}
+    const values = [86,1.24,11,.132]
+    Object.assign(patrol.shop, {serial:1,items:[{
+      ...item, parts:[1,6,6,6], plan:{intent:1,values}, finished:{values,temper:82},
+      results:{hammer:{...result,score:62},quench:{...result,score:82},
+        grind:{...result,score:70,reasons:['base-late']}},
+    }]})
+    await page.setViewportSize({width:1180,height:800})
+    await seed(page,patrol)
+    await page.waitForSelector('#walkCanvas')
+    if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
+    await click('#brief2')
+    await click('.conversation .primary')
+    await page.waitForSelector('#releaseBrief')
+    await openForge(page)
+    await click('#stock')
+    await click('#commission')
+    await click('#deliver')
+    const delivered = await saved()
+    assert.equal(delivered.archive[0].verdict,'I’ll take it. Next time, keep the shape more even.')
+    assert.doesNotMatch(await get('#panel'),/fine work|tell the watch|lingered/i)
+    assert.equal(delivered.archive[0].standing,1)
+    assert.equal(delivered.silver,42+5+item.value)
+    await capture('iven-delivery')
+    await click('#watchEncounter')
+    await page.waitForSelector('#runFilm:enabled')
+    await click('#showResult')
+    assert.match(await get('.boutResult'),/patrolman survived.*kept the rebel at the end of his blade.*tell the watch what fine work you do.*Edge dulled.*\+1 standing/is)
+    await capture('iven-survived')
+    await click('#close')
+    assert.deepEqual((await saved()).archive,delivered.archive)
+    assert.equal((await saved()).silver,delivered.silver)
+    assert.equal((await saved()).shop.shift.rep,delivered.shop.shift.rep)
     assert.deepEqual(errors, [])
     console.log(
       'Career delivery, lazy loading, replay, close, rewards, saved Collection, patrol and tournament passed',

@@ -164,3 +164,31 @@ Advance the hammer at each zone’s target and preserve manual selection for cor
 ## 2026-12-19 · River Gate music selection
 
 Keep *The Bard’s Tale* first and follow it with *The Britons*, the player’s choice for a longer second piece. Match the recordings before mixing so existing volume preferences keep their meaning. Version the [score URL](../soundtrack.ts) when the audio changes so returning players hear the new mix. *The Britons* requires attribution under CC BY 4.0. Keep the artist, source, license and edits in the [Guide](../start-menu.ts), the MP3 metadata and the [recording notes](../audio/README.md).
+
+## 2026-12-20 · Remember a recommendation and an unfinished visit
+
+Use the archived referral for Iven’s first introduction. Trust, standing and even a winning fight can coexist with the wrong sword. They cannot tell us whether Mara wrote to him. Keep acceptance in the existing career transaction and use the [portrait](../conversation.ts) to present its terms. Both Iven and Nell can speak without an image or sound.
+
+Save a pending visit in the same write as the [wagon’s arrival](../atlas/map.js). Rebuilding the journey list only restores geography. Answering Nell clears the pending visit. A later conversation can reopen her existing Woolford counter without creating a second journey, a new reward or a workshop.
+
+## 2026-12-20 · Let the conversation reveal the work
+
+The player chose the sculpted 3D portrait sample for Iven and Nell. Use the same approach for later still portraits. The journal and board should introduce Iven, credit Lady Mara when the archive supports it and let him describe the job himself. An accepted letter keeps the details for reference.
+
+Let Iven inspect the sword once at handover. Save his praise for the successful patrol report. Reading or skipping the report cannot change the settlement. Keep the full technical diagnosis in inspection. For the [apprenticeship proposal](GAME_DESIGN.md#river-gate-apprenticeship), let an honest week of tool work and a few dagger sales establish the smith before offering a sword commission. Specific days and quantities need playtesting.
+
+## 2026-12-20 · Let the master teach the first improvements
+
+The player endorsed the slower opening. Have [the master blacksmith](GAME_DESIGN.md#the-master-blacksmith) assign occasional work, tease the apprentice in private and give them more say as customers learn their name. Make his demonstrations the source of the [first lasting improvements](GAME_DESIGN.md#the-first-skill-upgrades). The size of each timing change needs testing. A player should be able to explain who taught them and feel the difference on the next piece.
+
+Write each speaker around a private concern and something they can observe. Iven sets the [visual standard](GAME_DESIGN.md#meeting-someone) across the cast. The current merchant portrait drifted toward photographic detail. Keep Nell’s scales and Lady Mara’s family story distinct. The guide includes a proposed study for Nell. Her playable portrait awaits a separate art decision.
+
+## 2026-12-20 · Nell at the Woolford market
+
+The player approved [Nell’s revised portrait](../textures/portraits/nell.webp). Use that same image in the game and the guide. Her sculpted curls, simpler facial planes and knowing expression carry Iven’s style into a different role. Keep his portrait unchanged.
+
+## 2026-12-20 · The master’s hammer and Mara’s letter
+
+Use the [approved portraits](GAME_DESIGN.md#meeting-someone) in the shared conversation window. Let the player ask the master for advice between tasks so he can react to the work without interrupting a timed strike. His first appearance leaves the career rules intact. The slower opening and skill lessons need a separate playtest.
+
+Give Lady Mara the same chance to speak as Iven. The invitation can name a buyer who actually recommended the smith. Leave the details and price for the conversation. Reviewing the offer leaves the deadline, deposit and supplies untouched.

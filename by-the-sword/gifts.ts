@@ -17,7 +17,7 @@ export const destinations = [
     kingdom: 'Acworth',
     kind: 'Home',
     patron: 'mara',
-    contact: 'Captain Mara',
+    contact: 'Lady Mara',
     type: 0,
     stage: 'hammer',
     taste: 'even shaping',

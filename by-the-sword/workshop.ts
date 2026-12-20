@@ -1,8 +1,9 @@
-import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron} from './career'
+import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron,introductionFor} from './career'
 import {commissionBoard, title, client} from './commission-board'
 import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
 import {mapEntry} from './regional-map'
+import {converse,patronPortrait} from './conversation'
 import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
@@ -85,6 +86,43 @@ function next(): [number,string,string?] {
  if(s.stamina<forgeEnergy)return [4,'Rest before starting a piece.','rest']
  return [3,job().type===3?'Choose Dagger for the working knife. Choose a style for each part.':'Choose four sword parts. After hammering, quench in the gold band and finish grinding.']
 }
+function askMaster(){
+ const [i,text]=next()
+ const j=job()
+ const invitation=!state.active&&!s.pending?.length&&patronPortrait(j.index)
+ const last=state.archive[0]
+ const hammer=last?.results?.hammer
+ let message='Loosen those last two fingers. Feel the hammer come back up? I’ve had that anvil doing half my work for forty years.'
+ if(s.pending?.length){
+   const stage=s.pending[0].stage
+   if(stage==='quench')message='I lost my first sword watching my master to see if he was watching me. He was. Neither of us was watching the colour of the steel.'
+   if(stage==='grind')message='Watch my wrist when the point comes round. See? I’m already lifting.'
+ }else if(state.active?.index===0&&state.active.deposit){
+   message='You got money out of Osric before you started? Here, sit on my stool. I’ll stand and learn.'
+ }else if(invitation==='mara'){
+   message='Lady Mara’s here. Wipe your hands before you take that letter. I’ve already put one thumbprint on it.'
+ }else if(invitation==='iven'){
+   message=last?.title==='Last Crossing'&&hammer?.reasons?.includes('even')
+     ?'Straight from end to end. Well, that’s a nuisance. I had a lovely long lecture ready.'
+     :'Let Iven finish. Last time I guessed what the watch wanted, I spent a week shortening spear shafts.'
+ }else if(state.active?.index===1&&state.active.replacement){
+   message='You’ve seen my first sword. It’s holding the shutter open. Come on, there’s another blank.'
+ }else if(!state.count&&!state.active&&!s.practice){
+   message='Osric wants a knife? Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.'
+ }
+ const speak='Speak to '+j.client
+ converse({
+   speaker:'Master Blacksmith',portrait:'master',place:'River Gate · Smithy',message,
+   heading:invitation?j.title:'Next step',
+   terms:[invitation?speak+' to hear the request.':text],
+   action:invitation?speak:(i>=5?'Open ':'Walk to ')+panelNames[i],back:'Back to journal',
+   confirm(){
+     if(invitation)$('brief'+j.index)?.click()
+     else if(i>=5)open(i)
+     else go(i)
+   },
+ },$('askMaster'))
+}
 function guidance(){
  const [i,text,step]=next()
  const opening=state.count===0&&(!state.signature||level(s)<10)
@@ -92,6 +130,7 @@ function guidance(){
  const route=i>=5?()=>open(i):()=>go(i)
  const brief=tab<0?patrons():''
  const pending=s.pending?.[0]
+ if(tab<0&&!pending&&!state.active&&patronPortrait(job().index))return brief
  const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),equipped(3)&&studio.canResume(), 'resume','primary')+
  action('Scrap unfinished work · materials spent',()=>confirmAction('Discard unfinished work? All committed materials will be lost.',()=>{studio.scrap();commit('Work scrapped')}),true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
@@ -102,20 +141,53 @@ function guidance(){
  const stepCard='<small>Next step</small>'+hint
  return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
 }
+function briefTerms(j){
+ const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
+ const due=j.due?'Due day '+j.due:j.days+' days including today'
+ const pay=j.fee+' silver'+(j.deposit?' including '+j.deposit+' deposit':'')+' plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
+ return {terms,due,pay}
+}
+function meetPatron(j,returnTo,accepted,stale){
+ const day=s.day
+ const {terms,due,pay}=briefTerms(j)
+ const conditions=[terms,due+' · Due day '+(day+j.days-1),pay]
+ if(j.index===1)conditions.push('Metal and charcoal supplied')
+ converse({
+   speaker:j.client, portrait:patronPortrait(j.index)!, place:'River Gate · Commission', heading:j.title,
+   message:j.brief, terms:conditions,
+   action:'Accept brief', back:'Review later',
+   confirm(){
+     const current=briefs(state).find(b=>b.index===j.index)
+     const unchanged=day===s.day&&current&&!current.due&&current.orderId===j.orderId&&current.brief===j.brief
+     if(unchanged&&acceptCommission(state,j.index))accepted()
+     else stale('The offer has changed. Review the current terms.')
+   },
+ },returnTo)
+ tone(580)
+}
 function patrons(){
  const proof=courtProof(state)
  const progress=state.count>=4&&!state.royal?'<p>Court · '+proof.excellent+'/3 distinct Masterwork briefs · '+state.skill+'/15 guild points · '+(proof.referral?'Regional referral earned':'Earn a recommendation with 4 personal trust and 6 standing in that region.')+'</p>':''
  const last=state.archive[0]
- return (last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':'')+progress+briefs(state).map(j=>{
+ const previous=state.count>2&&last?.verdict?'<p>'+last.client+' · '+last.verdict+'</p>':''
+ return previous+progress+briefs(state).map(j=>{
  const active=!!j.due
- const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
- const due=active?'Due day '+j.due:j.days+' days including today'
- const pay=j.fee+' silver including '+j.deposit+' deposit, plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
+ const heading='<small class="briefTitle">'+j.client+' · '+j.title+'</small>'
+ if(patronPortrait(j.index)&&!active){
+   const referral=introductionFor(state,j.index)
+   const meet=()=>meetPatron(j,$('brief'+j.index),()=>{
+     commit('Accepted · '+j.title)
+     desk.querySelector<HTMLButtonElement>('.leafTitle')?.focus()
+   },msg=>open(-1,msg))
+   return (referral?'<p class="request">'+referral+'</p>':'')+heading+action('Speak to '+j.client,meet,true,'brief'+j.index)
+ }
+ const {terms,due,pay}=briefTerms(j)
+ const accept=()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)}
  const button=active?(j.replacement?'<p>Replacement supplies issued.</p>':'')+(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
  (j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
    if(releaseBrief(state,j))commit('Brief released. Your stock is unchanged.')
- },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,()=>{if(acceptCommission(state,j.index))commit('Accepted · '+j.title)},true,'brief'+j.index)
- return '<small class="briefTitle">'+j.client+' · '+j.title+'</small><p class="request">“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
+ },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,accept,true,'brief'+j.index)
+ return heading+'<p class="request">“'+j.brief+'”</p><div class="by">'+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
  }).join('<hr>')
 }
 function landing(){
@@ -213,6 +285,7 @@ function commissions(){
  fp.pause()
  commissionBoard(state,{
    atForge,
+   meetPatron,
    changed(){
      save()
      if(!main.hidden)home()
@@ -274,7 +347,7 @@ function render(){
    Array.from(categories,([id,label])=>action(label,()=>open(id),true,id===8?'orders':id===7?'staff':'',id===tab?'lit':'')).join('')+
    '</div>'+(state.signature?link('Mark',edit,'editMark'):'')+'</div>'
  const top='<h1>'+panelNames[tab]+'</h1>'
- const advice='<div id="advice">'+guidance()+'</div>'
+ const advice='<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster'):'')+'</div>'
  const page=tab<0?spread(['Commission',advice],['Walk to',landing()]):
    advice+(tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
    [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()

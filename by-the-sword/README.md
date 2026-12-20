@@ -44,17 +44,31 @@ RandomMind’s *The Bard’s Tale* opens the loop. Kevin MacLeod’s *The Briton
 
 Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Choose a patron or village order to see its requirements and available actions. The first four patron requests unlock in sequence. Once multiple briefs are available, you can accept several and switch between them. Selecting work in the yard leaves you there. Walk to the Forge and press E or A to use it.
 
+Press **J** and choose **Ask the master** on the journal’s Overview page. His advice changes with your work. Follow his suggestion or return to the journal. When Lady Mara visits, choose **Speak to Lady Mara** to hear why she wants Last Crossing. **Review later** keeps her invitation open. Only **Accept brief** starts the deadline and adds her deposit, metal and charcoal.
+
 The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Resume at the start of the unfinished stage. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Opening replacement supplies remain limited to one lost unfinished piece.
 
 Run `node commission-board.browser.test.cjs` on the development build for two of Iven’s orders, switch and resume, trial selection, sale, scrap and delivery.
 
+### First Light and the road to Woolford
+
+In the journal or on the Commissions board choose **Speak to Quartermaster Iven**. A referral adds **Recommended by Lady Mara** to the invitation. Iven explains the request in person and recalls her brother’s gift only if she recommended you. His terms are the same either way. Choose **Review later** to return to the invitation or **Accept brief** to start the deadline and keep the details in the journal.
+
+Try the tab-local saves at `/recommended.html` and `/first-light.html` on the development server. The first includes Mara’s recommendation. The second has no recorded introduction. Neither changes your normal career.
+
+Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. Visiting costs nothing. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
+
+Run `node portraits.browser.test.cjs` for the master and Lady Mara. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
+
 ### Commission fights in the development build
 
-For Captain Mara’s demo, open `/last-crossing.html` on the development server. Accept **Last Crossing**, forge the sword and press **Deliver**. The final starts immediately. Mara’s brother fights with your sword and tells you how it handled, then Mara gives her verdict. **Report** skips to the feedback. Close the scene to see your receipt. Both this demo and Iven’s `/first-light.html` save separately in the current tab. Run `node mara-demo.browser.test.cjs` to check both delivery buttons and automatic feedback.
+For Lady Mara’s demo, open `/last-crossing.html` on the development server. Accept **Last Crossing**, forge the sword and press **Deliver**. The final starts immediately. Mara’s brother fights with your sword and tells you how it handled, then Mara gives her verdict. **Report** skips to the feedback. Close the scene to see your receipt. Both this demo and Iven’s `/first-light.html` save separately in the current tab. Run `node mara-demo.browser.test.cjs` to check both delivery buttons and automatic feedback.
 
-In a regular career, accept Captain Mara’s **Last Crossing** after Osric’s knife, or Quartermaster Iven’s **First Light**. In the Forge, ◆ marks a requested part. Open **Design specs** to choose a preset or adjust length, mass and balance. Inertia updates automatically. On a controller choose a preset with A, then press B to keep it. Cancel or Escape discards the draft. The three stages determine the finished sword. Compare it with the saved plan at inspection. For an introduction, match the parts and handling and meet the usual on-time stage targets. A defeat still allows a referral. See the [playtest and calibration](docs/FORGE_TUNING.md).
+In a regular career, accept Lady Mara’s **Last Crossing** after Osric’s knife, or Quartermaster Iven’s **First Light**. In the Forge, ◆ marks a requested part. Open **Design specs** to choose a preset or adjust length, mass and balance. Inertia updates automatically. On a controller choose a preset with A, then press B to keep it. Cancel or Escape discards the draft. The three stages determine the finished sword. Compare it with the saved plan at inspection. For an introduction, match the parts and handling and meet the usual on-time stage targets. A defeat still allows a referral. See the [playtest and calibration](docs/FORGE_TUNING.md).
 
-Deliver Captain Mara’s Last Crossing or Quartermaster Iven’s First Light. Use **Watch final** or **Watch fight** on the receipt, or open the sword in Collection. The original delivery awards standing and a qualifying recommendation once. Watch again or skip directly to the customer’s report without changing the reward.
+Deliver Lady Mara’s Last Crossing or Quartermaster Iven’s First Light. Use **Watch final** or **Watch fight** on the receipt, or open the sword in Collection. The original delivery awards standing and a qualifying recommendation once. Watch again or skip directly to the customer’s report without changing the reward.
+
+Iven gives one observation when he takes the sword. If his patrolman survives, Iven tells the watch about your work. If the patrolman falls, a surviving scout reports what happened.
 
 The [encounter demo](encounters/README.md) also has eight experimental commissions, a mace, editable measurements and a practice forge. Serve the built `/encounters/` path to try them. These experiments use separate tab storage. Run `node specs.browser.test.cjs` and `node encounters.browser.test.cjs` against the local build to check new and old pieces.
 
