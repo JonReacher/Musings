@@ -1,30 +1,31 @@
 {
  "levels": [
   {
-   "t": "PRINT()",
-   "host": "gate.motorpool.kremlin.ru",
-   "l": "NODE 01 — gate.motorpool.kremlin.ru\n\nEvery program starts by talking. In Python, print() makes the machine speak.\n\nText inside quotes is called a string:\n\n    print(\"hello, world\")\n\nEach print() writes one new line. Quotes and parentheses must match, or the machine refuses you.\n\nTEST LAB: pass 3 drills to unlock your terminal.",
    "d": [
     {
-     "p": "Print exactly: HELLO WORLD",
+     "p": "Send the exact message HELLO WORLD to wake the relay.",
      "x": "HELLO WORLD",
      "m": [
       "print\\("
-     ]
+     ],
+     "hint": "Type HELLO WORLD between the empty quotes. Keep the space and use all capitals.",
+     "start": "# Send your first transmission\nprint(\"\")"
     },
     {
-     "p": "Print exactly: ACCESS GRANTED",
+     "p": "The door asks for a response. Send ACCESS GRANTED.",
      "x": "ACCESS GRANTED",
      "m": [
       "print\\("
-     ]
+     ],
+     "hint": "Type the words in capitals, inside the quotes."
     },
     {
-     "p": "Use two print() calls to output two lines: LOADING then DONE",
+     "p": "Use two print() calls. Send LOADING, then DONE on the next line.",
      "x": "LOADING\nDONE",
      "m": [
       "print[\\s\\S]*print"
-     ]
+     ],
+     "hint": "Put each print() call on its own line."
     }
    ],
    "b": {
@@ -32,7 +33,8 @@
     "x": "GHOSTKEY v1.0 ONLINE",
     "m": [
      "print\\("
-    ]
+    ],
+    "hint": "Print the entire banner as one string, including the spaces and dots."
    },
    "exam": {
     "w": "The gate guard shouts two lines into the intercom: first the word BREACH, then, on a new line, the word DETECTED. Make your program shout exactly that.",
@@ -41,12 +43,15 @@
      "print[\\s\\S]*print"
     ],
     "s": "print(\"GHOSTKEY v1.0 ONLINE\")"
-   }
+   },
+   "title": "First Contact",
+   "skill": "Printing text",
+   "lead": "The city just went dark. I’m Nyx, on the last working radio. If you can hear me, wake the relay before we lose the signal.",
+   "intel": "The relay reads one line at a time. Use print() to send text. Put your message in matching quotes inside the parentheses. Lines starting with # are notes that Python ignores.",
+   "example": "print(\"SIGNAL FOUND\")\nprint(\"STAND BY\")",
+   "clear": "Your signal lights up the first antenna. A second voice cuts through the static. “Is anyone down there?”"
   },
   {
-   "t": "VARIABLES",
-   "host": "vault.cayman-ledger.ky",
-   "l": "NODE 02 — vault.cayman-ledger.ky\n\nA variable is a labeled box that stores a value:\n\n    agent = \"ghost\"\n    power = 6 * 7\n\nPrint the box by its name (no quotes):\n\n    print(agent)\n\nAn f-string drops variables into text. Put an f before the quote and wrap names in curly braces:\n\n    print(f\"Welcome, {agent}\")",
    "d": [
     {
      "p": "Make a variable agent holding \"ghost\", then print the variable.",
@@ -54,15 +59,17 @@
      "m": [
       "agent\\s*=",
       "print\\(agent\\)"
-     ]
+     ],
+     "hint": "Write the assignment first. Pass agent to print without quotes."
     },
     {
-     "p": "Make target = \"CIA\", then use an f-string to print: Hacking CIA",
-     "x": "Hacking CIA",
+     "p": "Set target to \"LUNA\". Print an f-string that reads Hailing LUNA.",
+     "x": "Hailing LUNA",
      "m": [
       "target\\s*=",
       "f[\"'].*\\{target\\}"
-     ]
+     ],
+     "hint": "Put f in front of the opening quote. Use {target} inside."
     },
     {
      "p": "Set power = 6 * 7 and print power.",
@@ -70,7 +77,8 @@
      "m": [
       "power\\s*=\\s*6\\s*\\*\\s*7",
       "print\\(power\\)"
-     ]
+     ],
+     "hint": "Multiply using * before printing the variable."
     }
    ],
    "b": {
@@ -79,25 +87,29 @@
     "m": [
      "handle\\s*=",
      "f[\"'].*\\{handle\\}"
-    ]
+    ],
+    "hint": "Use {handle} inside the greeting after the comma and space."
    },
    "exam": {
     "w": "Agent viper starts with 9 credits and buys a tool for 4. Store the agent’s name and the credits remaining, then announce exactly: viper has 5 credits left. The name and the remaining credits must come from your stored values, not be typed into the announcement.",
     "x": "viper has 5 credits left",
     "m": [
-     "=\\s*\"viper\"",
+     "=\\s*'viper'",
      "-"
     ],
     "n": [
      "5 credits"
     ],
     "s": "handle = \"ghost\"\nprint(f\"Welcome, {handle}\")"
-   }
+   },
+   "title": "Echo ID",
+   "skill": "Variables & f-strings",
+   "lead": "That voice belongs to a medic on Selene, our lunar colony. Her transmitter is dying. Give her a name to call back.",
+   "intel": "Store a value with =. Use a name without quotes to read it back. An f-string puts the value of each {name} straight into your message. * multiplies numbers.",
+   "example": "pilot = \"Nyx\"\npower = 3 * 4\nprint(f\"{pilot} has {power} units\")",
+   "clear": "Selene recognizes ghost. The medic sends a list of distress calls."
   },
   {
-   "t": "IF / ELSE",
-   "host": "mainframe.langley.gov",
-   "l": "NODE 03 — mainframe.langley.gov\n\nPrograms make decisions. \"if\" runs code only when a condition is true. The code under it is indented 4 spaces, and the header ends with a colon:\n\n    if hp > 5:\n        print(\"STRONG\")\n    elif hp > 0:\n        print(\"ALIVE\")\n    else:\n        print(\"DEAD\")\n\nOne = stores a value. Two == asks \"are these equal?\"",
    "d": [
     {
      "p": "Set x = 10. If x > 5, print BIG.",
@@ -105,14 +117,16 @@
      "m": [
       "x\\s*=\\s*10",
       "if\\s+x\\s*>\\s*5\\s*:"
-     ]
+     ],
+     "hint": "End the if line with a colon. Indent the print line."
     },
     {
      "p": "Set code = \"1337\". If code == \"1337\" print OPEN, else print LOCKED.",
      "x": "OPEN",
      "m": [
       "if[\\s\\S]*==[\\s\\S]*else\\s*:"
-     ]
+     ],
+     "hint": "Use two equals signs for the comparison."
     },
     {
      "p": "Set hp = 3. If hp > 5 print STRONG, elif hp > 0 print ALIVE, else print DEAD.",
@@ -121,7 +135,8 @@
       "hp\\s*=\\s*3",
       "elif",
       "else\\s*:"
-     ]
+     ],
+     "hint": "Line up if, elif and else at the same indentation."
     }
    ],
    "b": {
@@ -131,7 +146,8 @@
      "password\\s*=",
      "if\\s+password\\s*==",
      "else\\s*:"
-    ]
+    ],
+    "hint": "Compare password with the string \"ghost\". Print one message inside each branch."
    },
    "exam": {
     "w": "A firewall reports a threat level of 7. Above 5 means LOCKDOWN. Above 0 but not above 5 means WATCHING. Anything else means CLEAR. Store the level and have the program print the right word.",
@@ -142,12 +158,15 @@
      "else\\s*:"
     ],
     "s": "password = \"ghost\"\nif password == \"ghost\":\n    print(\"ACCESS GRANTED\")\nelse:\n    print(\"ACCESS DENIED\")"
-   }
+   },
+   "title": "Red Line",
+   "skill": "Decisions",
+   "lead": "The grid can power one district. Route emergency calls first or the clinic will go quiet.",
+   "intel": "Use if to make a decision. Python runs the first matching branch. elif tries another condition and else covers the rest. == compares two values. Indent each branch four spaces.",
+   "example": "level = 2\nif level > 3:\n    print(\"NOW\")\nelif level > 0:\n    print(\"NEXT\")\nelse:\n    print(\"WAIT\")",
+   "clear": "The clinic comes online. A pulse on the monitor turns into a steady rhythm."
   },
   {
-   "t": "FOR LOOPS",
-   "host": "scanner.fsb-relay.ru",
-   "l": "NODE 04 — scanner.fsb-relay.ru\n\nLoops repeat work so you don’t have to. A for loop runs its block once for every value in a sequence. range(a, b) produces the numbers from a up to, but not including, b:\n\n    for n in range(1, 4):\n        print(n)\n\nThat prints 1, 2 and 3. The variable n changes by itself on every pass, and everything indented under the for line is repeated. range(3) starts at 0 and gives 0, 1, 2.",
    "d": [
     {
      "p": "Use a for loop with range to print the numbers 1 to 5, one per line.",
@@ -155,14 +174,16 @@
      "m": [
       "for\\s",
       "range\\("
-     ]
+     ],
+     "hint": "Use range(1, 6) to include 5."
     },
     {
-     "p": "Use a for loop to print the text HACK exactly 3 times, one per line.",
-     "x": "HACK\nHACK\nHACK",
+     "p": "Use a for loop to print PING three times on separate lines.",
+     "x": "PING\nPING\nPING",
      "m": [
       "for\\s"
-     ]
+     ],
+     "hint": "range(3) gives you exactly three turns."
     },
     {
      "p": "Print the squares of 1 to 4 (1, 4, 9, 16), one per line, doing the math inside a for loop.",
@@ -170,7 +191,8 @@
      "m": [
       "for\\s",
       "\\*"
-     ]
+     ],
+     "hint": "Multiply the number by itself inside the loop."
     }
    ],
    "b": {
@@ -180,7 +202,8 @@
      "for\\s",
      "range\\(",
      "f[\"\\'].*\\{"
-    ]
+    ],
+    "hint": "Start at 1 and stop before 4. Use the loop variable in the f-string."
    },
    "exam": {
     "w": "A radar sweeps sectors 1 through 4. For each sector it prints one line: sector N clear, where N is the sector number. Produce the complete report.",
@@ -192,34 +215,40 @@
      "sector 2 clear"
     ],
     "s": "for port in range(1, 4):\n    print(f\"scanning port {port}\")"
-   }
+   },
+   "title": "Sweep",
+   "skill": "For loops",
+   "lead": "Three dead radio ports separate us from orbit. Sweep the relay so every port gets a chance to answer.",
+   "intel": "Use for to repeat an indented block. range(start, stop) excludes stop. With one number, the count starts at zero.",
+   "example": "for n in range(1, 4):\n    print(f\"sector {n}\")\n# sector 1, sector 2, sector 3",
+   "clear": "Port three answers. We have an uplink, but the signal keeps cutting out."
   },
   {
-   "t": "WHILE LOOPS",
-   "host": "door.gru-annex.ru",
-   "l": "NODE 05 — door.gru-annex.ru\n\nA while loop repeats for as long as its condition stays true. Use it when you don’t know in advance how many passes you need:\n\n    tries = 0\n    while tries < 3:\n        tries = tries + 1\n        print(tries)\n\nSomething inside the loop must change the condition, or it never ends. (Your kernel pulls the plug after 5 seconds.) Python checks the condition, runs the block, then checks again.",
    "d": [
     {
      "p": "Set count = 3. While count > 0, print count and then reduce it by 1. Output: 3, 2, 1 (one per line).",
      "x": "3\n2\n1",
      "m": [
       "while\\s"
-     ]
+     ],
+     "hint": "Print before subtracting. Keep both lines indented."
     },
     {
-     "p": "Start power = 1. While power < 100, double it. After the loop, print power.",
+     "p": "Start with power = 1. While power < 100, double it. After the loop, print power.",
      "x": "128",
      "m": [
       "while\\s",
       "\\*"
-     ]
+     ],
+     "hint": "Double power inside the loop. Print only after it stops."
     },
     {
      "p": "Set total = 0 and n = 1. While n <= 4, add n to total, then add 1 to n. After the loop, print total.",
      "x": "10",
      "m": [
       "while\\s"
-     ]
+     ],
+     "hint": "Update total first, then n. Move print back to the left edge."
     }
    ],
    "b": {
@@ -228,7 +257,8 @@
     "m": [
      "while\\s",
      "f[\"\\'].*\\{"
-    ]
+    ],
+    "hint": "Increase tries before each message so the first line ends in 1."
    },
    "exam": {
     "w": "A door lets you try codes, and you start with 5 attempts. Each failed attempt uses one up and prints a line: attempts left: N (N is how many remain after using it). Keep going until none remain. Produce the full output.",
@@ -240,12 +270,15 @@
      "attempts left: 3"
     ],
     "s": "tries = 0\nwhile tries < 3:\n    tries = tries + 1\n    print(f\"retry {tries}\")"
-   }
+   },
+   "title": "Second Wind",
+   "skill": "While loops",
+   "lead": "Our uplink needs a backup power cycle. Keep the signal alive until the battery takes over.",
+   "intel": "A while loop repeats while a condition is true. Change the value you test on every pass. A loop that runs longer than five seconds will be stopped.",
+   "example": "charge = 1\nwhile charge < 8:\n    charge = charge * 2\nprint(charge)",
+   "clear": "The backup battery holds. We can finally hear the evacuation channel."
   },
   {
-   "t": "LISTS",
-   "host": "registry.interpol-shadow.eu",
-   "l": "NODE 06 — registry.interpol-shadow.eu\n\nA list holds many values in order, inside square brackets. Positions (indexes) start at 0, and negative indexes count from the end:\n\n    crew = [\"ada\", \"linus\", \"grace\"]\n    print(crew[0])        # ada\n    print(crew[-1])       # grace\n    print(len(crew))      # 3\n    crew.append(\"alan\")   # adds to the end\n\nLoop over a list directly:\n\n    for name in crew:\n        print(name)",
    "d": [
     {
      "p": "Make a list called ports containing 22, 80 and 443. Print the first item.",
@@ -254,7 +287,7 @@
       "ports\\s*=\\s*\\[",
       "\\[0\\]"
      ],
-     "py": 1
+     "hint": "Read position 0 with square brackets."
     },
     {
      "p": "Make a list called codes with \"a1\" and \"b2\". Append \"c3\" to it, then print how many items it holds.",
@@ -263,7 +296,7 @@
       "\\.append\\(",
       "len\\("
      ],
-     "py": 1
+     "hint": "Call codes.append before using len."
     },
     {
      "p": "Make a list called hosts with \"alpha\", \"beta\" and \"gamma\". Loop over it and print each as: host: NAME",
@@ -272,7 +305,7 @@
       "for\\s",
       "f[\"\\']"
      ],
-     "py": 1
+     "hint": "Use the loop variable inside {braces}."
     }
    ],
    "b": {
@@ -282,7 +315,7 @@
      "targets\\s*=\\s*\\[",
      "for\\s+\\w+\\s+in\\s+targets"
     ],
-    "py": 1
+    "hint": "Use for name in targets and put the name in the message."
    },
    "exam": {
     "w": "Servers alpha, beta and delta sit in a list. Print only the name of the last server in the list.",
@@ -294,9 +327,14 @@
     "n": [
      "print\\(\\s*[\"\\']delta"
     ],
-    "py": 1,
     "s": "targets = [\"gate\", \"vault\", \"mainframe\"]\nfor t in targets:\n    print(f\"TARGET: {t}\")"
-   }
+   },
+   "title": "The Crew",
+   "skill": "Lists",
+   "lead": "The city is answering. Gather the volunteer crews, bring the backup stations online and open the contracts board.",
+   "intel": "Lists keep items in order. Positions start at 0. Use -1 for the last item. append() adds one item, and len() counts them.",
+   "example": "crew = [\"Nyx\", \"Bo\"]\ncrew.append(\"Kit\")\nprint(crew[0], len(crew))\nfor name in crew:\n    print(name)",
+   "clear": "The crews are listening. Side contracts are open. A cargo manifest arrives from the flooded docks."
   }
  ]
 }

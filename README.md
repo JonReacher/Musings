@@ -8,6 +8,7 @@ Things I build for fun. Every project in this repo runs in the browser, with not
 
 | Project | What it is | Live |
 |---|---|---|
+| [Ghostkey](ghostkey/) | Learn Python through 24 rescue missions, side contracts and a command-line project | [jonragland.com/ghostkey](https://jonragland.com/ghostkey/) |
 | [Backyard Planner](backyard-planner/) | A 3D designer for a real backyard: gardens, pools, fencing, lighting and more | [jonragland.com/backyard-planner](https://jonragland.com/backyard-planner/) |
 | [Brutal Tour](brutal-tour/) | Drive an EOD robot down a training lane and render an inert training aid safe | [jonragland.com/brutal-tour](https://jonragland.com/brutal-tour/) |
 | [Family Dinner Board](dinner-board/) | A weekly dinner planner with recipes and a grocery list | [jonragland.com/dinner-board](https://jonragland.com/dinner-board/) |

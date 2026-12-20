@@ -1,7 +1,20 @@
-// worker.js: runs player code in real Python. Killing this worker is how infinite loops get stopped.
-importScripts('https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js');
-let py,out=[];
-const ready=loadPyodide().then(p=>{py=p;py.setStdout({batched:s=>out.push(s)});py.setStderr({batched:s=>out.push(s)});postMessage({ready:1})});
-onmessage=async({data})=>{await ready;out=[];let e=null;const g=py.globals.get('dict')();
- try{await py.runPythonAsync(data.code,{globals:g})}catch(x){e=String(x.message||x).trim().split('\n').pop()}
- g.destroy();postMessage({id:data.id,o:out.join('\n'),e})};
+importScripts('vendor/pyodide/pyodide.js');
+
+async function start() {
+  const [py, response] = await Promise.all([
+    loadPyodide({ indexURL: new URL('vendor/pyodide/', self.location).href }),
+    fetch('runner.py'),
+  ]);
+  if (!response.ok) throw Error('Could not load runner.py');
+  py.runPython(await response.text());
+  const evaluate = py.globals.get('evaluate');
+  self.onmessage = ({ data }) => {
+    try {
+      postMessage(JSON.parse(evaluate(JSON.stringify(data))));
+    } catch (err) {
+      postMessage({ error: String(err).slice(-600) });
+    }
+  };
+  postMessage({ ready: py.runPython("'.'.join(map(str, sys.version_info[:2]))") });
+}
+start().catch((err) => postMessage({ failed: String(err) }));

@@ -1,116 +1,1162 @@
+import { radio } from './levels/radio.js';
+import { incoming } from './levels/calls.js';
+import { run } from './engine.js';
+import { acts, fieldwork } from './levels/campaign.js';
+import { key, fresh, restore, encode, decode } from './progress.js';
+import { icon, esc, pad, money, button, highlight, portrait, chime } from './ui.js';
+import { skyline } from './scene.js';
 
-// --- matrix rain
-const cv=document.getElementById('rain'),cx=cv.getContext('2d');let ys;
-function rs(){cv.width=innerWidth;cv.height=innerHeight;ys=Array(Math.ceil(cv.width/16)).fill(0).map(()=>Math.random()*60)}
-rs();addEventListener('resize',rs);const CH='01$#<>{}/\\;=+';
-setInterval(()=>{cx.fillStyle='rgba(5,8,7,.12)';cx.fillRect(0,0,cv.width,cv.height);cx.fillStyle='#35ff8a';cx.font='14px monospace';
-ys.forEach((y,i)=>{cx.fillText(CH[Math.random()*CH.length|0],i*16,y*16);ys[i]=y*16>cv.height&&Math.random()>.975?0:y+1})},60);
+const $ = (id) => document.getElementById(id);
+const modal = $('modal');
+const screen = $('screen');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const avatar = portrait();
+const download = (name, text) => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+};
+let nodes, contracts, vendors, market, s;
+let page = 'mission',
+  tab = 0,
+  side = null,
+  index = 0,
+  step = 0,
+  exam = false;
+let busy = false,
+  version = 0,
+  saveTimer,
+  toastTimer,
+  lastTick,
+  clockRunning = false;
+const current = () => nodes[index];
+const finale = () => index === nodes.length - 1;
+const last = () => current().steps.length - 1;
+const cleared = () => index < s.node;
+const task = () => side?.task ?? (exam && current().exam ? current().exam : current().steps[step]);
+const slot = () => side?.id ?? index + ':' + (exam && current().exam ? 'exam' : step);
+const rapid = () => side?.id === 'call';
+const timerKey = () => (rapid() ? 'call' : index);
+const duration = () =>
+  rapid() ? side.time : finale() ? 1200 : index < 6 ? 180 : index < 12 ? 300 : index < 18 ? 480 : 600;
+const base = () => (rapid() ? side.reward : finale() ? 25000 : 250 + Math.floor(index / 6) * 250);
+const bonus = () => Math.round(base() * 0.4) + (rapid() ? Math.min(5, s.streak) * 50 : 0);
+const active = () => rapid() || (page === 'mission' && !side && !cleared());
+const coins = (c) => Math.round(c.p * (s.O.tor ? 1.25 : 1));
+const visible = (c) => c.free || s.U.includes(c.id);
+const effect = (...notes) => {
+  if (s.sound) chime(notes);
+};
 
-// --- mini Python (a Python subset translated to JS; runs fully in the browser)
-const S=v=>v===true?'True':v===false?'False':v===null?'None':String(v);
-function T(e){return e.split(/(f?"(?:[^"\\]|\\.)*"|f?'(?:[^'\\]|\\.)*')/).map((p,i)=>{
- if(i%2){if(p[0]=='f')return'`'+p.slice(2,-1).replace(/`/g,'\\`').replace(/\{([^}]+)\}/g,(_,x)=>'${'+T(x)+'}')+'`';return p}
- return p.replace(/\bTrue\b/g,'true').replace(/\bFalse\b/g,'false').replace(/\bNone\b/g,'null').replace(/\band\b/g,'&&').replace(/\bor\b/g,'||').replace(/\bnot\b/g,'!').replace(/\bstr\(/g,'String(').replace(/\bint\(/g,'parseInt(').replace(/\bfloat\(/g,'parseFloat(').replace(/\.upper\(\)/g,'.toUpperCase()').replace(/\.lower\(\)/g,'.toLowerCase()').replace(/\blen\(([^()]*)\)/g,'($1).length').replace(/([\w.)\]]+)\s*\/\/\s*([\w.(]+)/g,'Math.floor($1/$2)')}).join('')}
-function compile(src){let o=[],st=[],hd=-1;const IE='IndentationError: expected an indented block';
- for(const r of src.split('\n')){const t=r.trim();if(!t||t[0]=='#')continue;const ind=r.length-r.trimStart().length;
-  if(hd>=0&&ind<=hd)throw Error(IE);hd=-1;
-  while(st.length&&ind<=st[st.length-1]){st.pop();o.push('}')}
-  const s=t.replace(/\s+#[^"']*$/,'');let m;
-  if(m=s.match(/^(if|elif|while) (.*):$/)){o.push((m[1]=='elif'?'else if':m[1])+'('+T(m[2])+'){'+(m[1]=='while'?'__g();':''));st.push(ind);hd=ind}
-  else if(s=='else:'){o.push('else{');st.push(ind);hd=ind}
-  else if(m=s.match(/^for (\w+) in range\((.*)\):$/)){const a=m[2].split(',').map(T);if(a.length<2)a.unshift('0');o.push(`for(var ${m[1]}=${a[0]};${m[1]}<${a[1]};${m[1]}++){`);st.push(ind);hd=ind}
-  else if(m=s.match(/^for (\w+) in (.*):$/)){o.push(`for(var ${m[1]} of ${T(m[2])}){`);st.push(ind);hd=ind}
-  else if(m=s.match(/^([A-Za-z_]\w*)\s*=(?!=)\s*(.*)$/))o.push('var '+m[1]+'='+T(m[2])+';');
-  else o.push(T(s)+';')}
- if(hd>=0)throw Error(IE);return o.concat(st.map(()=>'}')).join('\n')}
-function runMini(src){const o=[];let n=0;const SAFE={String,parseInt,parseFloat,Math,Number};
- const P=new Proxy({print:(...a)=>o.push(a.map(S).join(' '))},{has:(t,k)=>typeof k=='string'&&k!='__g'&&k!='P'&&k!='undefined',
-  get:(t,k)=>{if(typeof k=='symbol')return;if(k in t)return t[k];if(k in SAFE)return SAFE[k];throw new ReferenceError(k)},set:(t,k,v)=>(t[k]=v,true)});
- try{new Function('P','__g','with(P){'+compile(src)+'\n}')(P,()=>{if(++n>1e5)throw Error('RuntimeError: infinite loop')})}
- catch(e){return{o:o.join('\n'),e:e instanceof ReferenceError?`NameError: name '${e.message}' is not defined`:e instanceof SyntaxError?'SyntaxError: invalid syntax':/^\w+Error:/.test(e.message)?e.message:'RuntimeError: '+e.message}}
- return{o:o.join('\n'),e:null}}
-async function grade(code,s){const r=await runPy((s.pre?s.pre+'\n':'')+code+(s.post?'\n'+s.post:''),!!(s.pre||s.py));if(r.e)return[0,r.e];
- if(s.has?!r.o.includes(s.has):r.o.trim()!==s.x)return[0,s.has?'GOAL NOT MET: the lock is still sealed.\n--- your output ---\n'+r.o:'OUTPUT MISMATCH\n--- expected ---\n'+s.x+'\n--- got ---\n'+r.o];
- if(s.m&&!s.m.every(m=>m.test(code)))return[0,'Output is right, but the mission wants the technique from the briefing. Re-read it and try again.'];
- if(s.n&&s.n.some(n=>n.test(code)))return[0,s.nm||'Output is right, but you typed the answer instead of computing it.'];
- return[1,r.o]}
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 3000);
+}
 
-// --- levels
-let LV,K,C,FX,TL;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  try {
+    localStorage.setItem(key, JSON.stringify(s));
+    $('saved').textContent = 'Autosaved';
+  } catch {
+    $('saved').textContent = 'Save failed · export a key';
+  }
+}
+function edited() {
+  s.drafts[slot()] = $('editor').value;
+  $('saved').textContent = 'Saving…';
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 350);
+}
 
-// --- game state & UI
-const $=id=>document.getElementById(id);
-let L=0,D=0,ok=[0,0,0],labs=['','',''],tw;const PH='# write your code below\n';
-function typeIt(el,t){clearInterval(tw);let i=0;el.textContent='';el.classList.add('cur');tw=setInterval(()=>{el.textContent=t.slice(0,i+=3);if(i>=t.length){clearInterval(tw);el.classList.remove('cur')}},12)}
-function pips(){$('dp').innerHTML=[0,1,2].map(i=>`<button class="dp ${D==i?'on':''} ${ok[i]?'ok':''}" onclick="sel(${i})">${ok[i]?'✔':i+1}</button>`).join('');
- const n=ok.filter(x=>!x).length;$('lock').hidden=!n;$('lock').innerHTML='🔒 TERMINAL LOCKED<br>pass '+n+' more drill'+(n>1?'s':'')+' to unlock'}
-function sel(i){labs[D]=$('lab').value;D=i;$('lab').value=labs[i]||PH;$('lo').textContent='';$('lo').className='out';
- $('mis').innerHTML='<b>DRILL '+(i+1)+'/3:</b> '+LV[L].d[i].p;pips()}
-function load(){const v=LV[L];ok=[0,0,0];labs=['','',''];D=0;$('lab').value='';const t=$('term').value.replace(/\s*$/,'');
- $('term').value=t+'\n\n# --- LEVEL '+(L+1)+': '+v.t+' ---\n';$('ex').disabled=false;$('to').textContent='';$('to').className='out';
- $('obj').innerHTML='<b>BUILD:</b> '+v.b.p;typeIt($('les'),v.l);sel(0);
- $('pips').innerHTML=LV.map((_,i)=>`<i class="${i<L?'d':i==L?'a':''}"></i>`).join('');$('stat').textContent='NODE '+(L+1)+'/'+LV.length+' // '+v.host}
-$('rt').onclick=async()=>{const[p,t]=await grade($('lab').value,LV[L].d[D]);$('lo').className='out '+(p?'ok':'bad');$('lo').textContent=(p?'✔ PASS\n':'✘ FAIL\n')+t;
- if(p){ok[D]=1;pips();setTimeout(()=>{const n=ok.indexOf(0);if(n>=0)sel(n)},1300)}};
-$('ex').onclick=async()=>{const[p,t]=await grade($('term').value,LV[L].b);$('to').className='out '+(p?'ok':'bad');$('to').textContent=(p?'$ python ghostkey.py\n':'✘ BREACH FAILED\n')+t;if(p){$('ex').disabled=true;setW(W+250);toast('+◈ 250 // NODE BREACHED');setTimeout(()=>breach(L==LV.length-1),700)}};
-function breach(last){if(last===0&&L==LV.length-1)last=true;const o=$('ov'),ol=$('ol'),bg=$('big');o.hidden=false;ol.textContent='';bg.style.opacity=0;
- bg.textContent=last?'CONTRACTS UNLOCKED':'ACCESS GRANTED';
- ['> scanning ports ............ [OK]','> bypassing firewall ........ [OK]','> injecting ghostkey.py ..... [OK]',last?'> CONTRACT BOARD DECRYPTED':'> ROOT ACCESS: '+LV[L].host].forEach((l,i)=>setTimeout(()=>ol.textContent+=l+'\n',i*450));
- setTimeout(()=>bg.style.opacity=1,1900);setTimeout(()=>{o.hidden=true;if(last)vault();else{L++;load()}save()},3400)}
-document.addEventListener('keydown',e=>{const a=e.target;if(a.tagName!='TEXTAREA')return;
- if(e.key=='Tab'){e.preventDefault();a.setRangeText('    ',a.selectionStart,a.selectionEnd,'end')}
- if(e.key=='Enter'){const s=a.selectionStart,ln=a.value.slice(0,s).split('\n').pop(),ind=ln.match(/^ */)[0]+(ln.trimEnd().endsWith(':')?'    ':'');e.preventDefault();a.setRangeText('\n'+ind,s,a.selectionEnd,'end')}});
-// --- economy, exams, contracts (these override the old vault()/pick())
-let W=0,shown=0,wi,U={0:1,1:1},DN={},O={};
-function setW(v){W=v;clearInterval(wi);wi=setInterval(()=>{const d=W-shown;shown+=Math.abs(d)<5?d:Math.trunc(d/5);$('wal').textContent='◈ '+shown.toLocaleString();if(shown==W)clearInterval(wi)},40);$('wal').classList.add('fl');setTimeout(()=>$('wal').classList.remove('fl'),500)}
-function toast(t){const e=$('ts');e.textContent=t;e.hidden=false;clearTimeout(e._t);e._t=setTimeout(()=>e.hidden=true,3200)}
-function tx(el,ls,cb){el.style.display='block';el.textContent='';ls.forEach((l,i)=>setTimeout(()=>el.textContent+=l+'\n',i*500));setTimeout(cb,ls.length*500+300)}
-function tt(el,t){let i=0;const v=setInterval(()=>{el.textContent=t.slice(0,i+=2);if(i>=t.length)clearInterval(v)},18)}
-function modal(h,story,spec,onPass){$('mb').innerHTML=`<h3><span>${h}</span><button class="tb" onclick="$('md').hidden=true">✕ CLOSE</button></h3><div class="les" style="min-height:0">${story}</div>`+(spec?`<textarea id="mc" spellcheck="false" autocapitalize="off" autocomplete="off">${spec.start||PH}</textarea><button id="mr">▶ RUN</button><pre id="mo" class="out"></pre>`:'');$('md').hidden=false;
- if(spec)$('mr').onclick=async()=>{const[p,t]=await grade($('mc').value,spec);$('mo').className='out '+(p?'ok':'bad');$('mo').textContent=(p?'✔ PASS\n':'✘ FAIL\n')+t;if(p){$('mr').disabled=true;setTimeout(()=>{$('md').hidden=true;onPass()},1100)}}}
-$('sk').onclick=()=>{const k=K[L];modal('// SKIP EXAM // NODE '+(L+1),'<b style="color:var(--m)">NO HINTS.</b> Solve this and the lesson is cleared.<br><br>'+k.w,k,()=>{const t=$('term').value,i=t.lastIndexOf('# --- LEVEL');$('term').value=t.slice(0,t.indexOf('\n',i)+1)+k.s+'\n';breach(L==LV.length-1)})};
-function vault(){$('game').hidden=true;$('vault').hidden=false;$('stat').textContent='CONTRACTS // ONLINE';$('pips').innerHTML=LV.map(()=>'<i class="d"></i>').join('');tabs(0)}
-function tabs(i){[0,1,2].forEach(j=>$('t'+j).classList.toggle('on',j==i));[cont,mkt,dark][i]()}
-[0,1,2].forEach(i=>$('t'+i).onclick=()=>tabs(i));
-let NEW=-1,UU={};
-const vis=i=>U[i]||C[i].demo,pay=c=>Math.round(c.p*(O.tor?1.25:1));
-function cont(){const sealed=C.filter((c,i)=>!vis(i)&&!c.hid).length;
- $('vv').innerHTML='<div class="vg">'+C.map((c,i)=>{if(!vis(i))return'';return`<div class="p card ${DN[i]?'done':''} ${i==NEW?'new':''}" style="color:${c.c};border-color:${c.c}" onclick="job(${i})"><span class="rk">${c.r}</span><h4>${c.t}</h4><small>TARGET: ${c.tg}<br>TEACHES: ${c.k}</small><span class="tag" style="color:#ffe14d">PAYS ◈ ${pay(c).toLocaleString()}</span> <span class="tag">${DN[i]?'✔ COMPLETE':c.demo?'DEMO PLACEHOLDER':'READY'}</span> <span class="tag" style="color:var(--m)">${c.via||'BOARD'}</span>${i==NEW?' <span class="tag new">NEW</span>':''}</div>`}).join('')
- +(sealed?`<div class="p card" style="border-style:dashed;color:#8fbfa5" onclick="tabs(2)"><span class="rk">?</span><h4>${sealed} SEALED CONTRACT${sealed>1?'S':''}</h4><small>Fixers on the DARKNET sell access. Tools like PORTSCAN and WIRETAP can dig up more.</small></div>`:'')+'</div>'}
-function job(i){const c=C[i];if(c.demo)return modal('// '+c.t,'A placeholder in the demo. The full game loads a multi-stage mission here.');if(DN[i])return toast('Contract already completed.');const v=pay(c);
- modal('// '+c.t+' [RANK '+c.r+'] // PAYS ◈ '+v.toLocaleString(),'<span style="color:var(--m)">LESSON // '+c.k.toUpperCase()+'</span><div id="cl" class="les" style="min-height:0;margin:6px 0 14px"></div><span style="color:var(--m)">MISSION</span><br>'+c.story+(O.sniff?'<br><br><span style="color:var(--c)">SNIFFER intercept, success signal:\n'+(c.has||c.x)+'</span>':''),c,()=>{DN[i]=1;NEW=-1;setW(W+v);save();toast('+◈ '+v.toLocaleString()+' // '+c.t+' // EXFIL COMPLETE');cont()});
- tt($('cl'),c.lesson)}
-function mkt(){$('vv').innerHTML=TL.map((t,i)=>`<div class="p" style="margin-bottom:12px"><h3><span>${t.n}${t.use?' // TOOL':''}</span><span style="color:#ffe14d">◈ ${t.p}</span></h3>${t.d}<br>${O[t.id]?(t.use?`<button onclick="useTool(${i})">▶ OPERATE</button> <span style="color:#4d7c62">runs: ${UU[t.id]||0}</span>`:'<button disabled>✔ INSTALLED</button>'):`<button onclick="buy(${i})">⬇ ACQUIRE</button>`}<pre class="out" id="tx${i}" style="min-height:0;display:none"></pre></div>`).join('')}
-function buy(i){const t=TL[i];if(W<t.p)return toast('✘ INSUFFICIENT FUNDS // run more contracts');tx($('tx'+i),['> negotiating with vendor ..... [OK]','> mixing coins, 3 hops ....... [OK]','> downloading '+t.n+' ...... [OK]'],()=>{O[t.id]=1;setW(W-t.p);save();if(t.id=='amb')$('am').hidden=false;toast('⬇ '+t.n+' INSTALLED'+(t.use?' // press OPERATE to run it':''));mkt()})}
-function useTool(i){const t=TL[i],u=t.use;
- modal('// '+t.n+' // OPERATE','<span style="color:var(--m)">FIELD MANUAL</span><div id="cl" class="les" style="min-height:0;margin:6px 0 14px"></div><span style="color:var(--m)">OPERATION</span><br>'+u.story,u,()=>{const n=UU[t.id]||0;UU[t.id]=n+1;setTimeout(save,0);
-  if(u.pool){const k=C.findIndex((c,j)=>c.hid==u.pool&&!U[j]);if(k>=0){U[k]=1;NEW=k;toast('SIGNAL ACQUIRED: new contract on your board // '+C[k].t);setTimeout(()=>tabs(0),1500)}else{setW(W+250);toast('+◈ 250 // nothing new on the wire, sold the logs');mkt()}}
-  else{const v=Math.round(u.pay/(1+n*.5));setW(W+v);toast('+◈ '+v+' // '+t.n+' // INTEL SOLD');mkt()}});tt($('cl'),u.manual)}
-function dark(){$('vv').innerHTML=FX.map((f,i)=>`<div class="p fx" style="margin-bottom:12px"><div class="av">${f.av}</div><div style="flex:1"><h3><span>@${f.id}</span><span style="color:#ffe14d">◈ ${f.p.toLocaleString()}</span></h3><div class="les" id="fq${i}" style="min-height:46px"></div><small style="color:var(--c)">SELLS: RANK ${C[f.c].r} CONTRACT // TEACHES ${C[f.c].k.toUpperCase()}</small><br><button ${U[f.c]?'disabled':''} onclick="wire(${i})">${U[f.c]?'✔ ACCESS PURCHASED // check your board':'⚡ WIRE PAYMENT'}</button><pre class="out" id="fx${i}" style="min-height:0;display:none"></pre></div></div>`).join('');FX.forEach((f,i)=>tt($('fq'+i),'“'+f.q+'”'))}
-function wire(i){const f=FX[i];if(W<f.p)return toast('@'+f.id+': “Come back when you can pay.”');tx($('fx'+i),['> opening encrypted channel ... [OK]','> wiring ◈ '+f.p+' via mixers ..... [OK]','> @'+f.id+': “Received. Sending coordinates.”'],()=>{U[f.c]=1;NEW=f.c;setW(W-f.p);save();toast('NEW CONTRACT ON YOUR BOARD: '+C[f.c].t);setTimeout(()=>tabs(0),1400)})}
-// --- save / load (localStorage autosave + exportable key)
-const SK='ghostkey.save';
-const idsOf=o=>Object.keys(o).filter(k=>o[k]).map(k=>C[k].id);
-function snap(){return{v:1,t:Date.now(),mode:$('vault').hidden?'lessons':'contracts',L,ok:ok.slice(),term:$('term').value,W,U:idsOf(U),DN:idsOf(DN),O,UU,th:document.documentElement.className}}
-function save(){try{localStorage.setItem(SK,JSON.stringify(snap()));const e=$('sv');e.textContent='◉ AUTOSAVED '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});e.classList.add('fl');setTimeout(()=>e.classList.remove('fl'),700)}catch(x){$('sv').textContent='⚠ SAVE FAILED'}}
-function rd(){try{return JSON.parse(localStorage.getItem(SK))}catch(x){return null}}
-function apply(s){if(!s||s.v!=1)return toast('✘ invalid save');
- const ix=a=>{const o={};(a||[]).forEach(id=>{const j=C.findIndex(c=>c.id==id);if(j>=0)o[j]=1});return o};
- U=ix(s.U);C.forEach((c,i)=>c.free&&(U[i]=1));DN=ix(s.DN);O=s.O||{};UU=s.UU||{};NEW=-1;$('am').hidden=!O.amb;
- document.documentElement.className=s.th||'';shown=s.W;setW(s.W);$('md').hidden=true;L=Math.min(s.L,LV.length-1);
- if(s.mode=='contracts'){$('term').value=s.term;vault()}
- else{$('vault').hidden=true;$('game').hidden=false;load();$('term').value=s.term;ok=(s.ok||[0,0,0]).slice();const n=ok.indexOf(0);sel(n<0?0:n)}
- toast('◉ SAVE LOADED')}
-function where(s){return(s.mode=='contracts'?'CONTRACTS BOARD':'NODE '+(s.L+1)+' // '+LV[Math.min(s.L,LV.length-1)].t)+'  //  ◈ '+s.W.toLocaleString()+'  //  '+new Date(s.t).toLocaleString()}
-function askSave(){const s=rd();if(!s||s.v!=1)return;modal('// SAVE FOUND','<div>'+where(s)+'</div><br><button onclick="apply(rd())">▶ CONTINUE</button> <button onclick="$(\'md\').hidden=true">✚ NEW GAME</button>')}
-function menu(){const s=rd();modal('// SAVE / LOAD','<div>'+(s?'Autosave: '+where(s):'No autosave yet.')+'<br>Progress autosaves after every completed level, contract, purchase and tool run.</div><br><button onclick="save();menu()">💾 SAVE NOW</button> <button onclick="apply(rd())" '+(s?'':'disabled')+'>⏏ LOAD AUTOSAVE</button> <button onclick="xp()">📤 EXPORT KEY</button> <button onclick="im()">📥 IMPORT KEY</button> <button onclick="wipe(this)">🗑 WIPE</button><br><textarea id="sx" style="height:90px;margin-top:10px" placeholder="Export key appears here. To move your progress, paste a key here and press IMPORT KEY."></textarea>')}
-function xp(){const k=btoa(unescape(encodeURIComponent(JSON.stringify(snap()))));$('sx').value=k;try{navigator.clipboard.writeText(k);toast('Key copied to clipboard')}catch(e){toast('Key ready: copy it from the box')}}
-function im(){let s;try{s=JSON.parse(decodeURIComponent(escape(atob($('sx').value.trim()))))}catch(e){return toast('✘ invalid key')}apply(s);save()}
-function wipe(b){if(b.dataset.s){try{localStorage.removeItem(SK)}catch(e){}$('sv').textContent='';menu()}else{b.dataset.s=1;b.textContent='⚠ CLICK AGAIN TO WIPE'}}
-$('svb').onclick=menu;
-$('bw').onclick=()=>{const h=document.documentElement;h.classList.remove('amber');h.classList.toggle('bw')};
-$('am').onclick=()=>{const h=document.documentElement;h.classList.remove('bw');h.classList.toggle('amber')};
-const RX=a=>a&&a.map(s=>new RegExp(s)),fix=o=>{o.m=RX(o.m);o.n=RX(o.n);return o};
-Promise.all([fetch('levels/lessons.json').then(r=>r.json()),fetch('levels/contracts.json').then(r=>r.json())]).then(([a,b])=>{
- LV=a.levels;LV.forEach(l=>{l.d.forEach(fix);fix(l.b);fix(l.exam)});K=LV.map(l=>l.exam);C=b.contracts.map(fix);U={};C.forEach((c,i)=>{c.id=c.t.toLowerCase().replace(/[^a-z0-9]+/g,'-');if(c.free)U[i]=1});FX=b.fixers;FX.forEach(f=>f.c=C.findIndex(c=>c.t==f.ct));TL=b.tools;TL.forEach(t=>t.use&&fix(t.use));
- $('term').value='# ghostkey.py — your toolkit. It grows every level.';load();askSave()}).catch(e=>document.body.insertAdjacentHTML('afterbegin','<pre style="position:relative;z-index:5;color:#f55">Could not load game data: '+e+'\nServe the folder over http, e.g. python3 -m http.server</pre>'));
+function dialog(title, body, cls = '') {
+  modal.className = cls;
+  modal.innerHTML =
+    '<div class="dialogHead"><h2 id="dialog-title">' +
+    esc(title) +
+    '</h2>' +
+    button('close', icon('x') + '<span class="sr">Close</span>', 'icon') +
+    '</div>' +
+    body;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+}
+
+function hud() {
+  document.documentElement.className = s.th;
+  $('wallet').innerHTML = money(s.W);
+  $('sound').innerHTML = icon(s.sound ? 'sound' : 'mute');
+  $('sound').title = s.sound ? 'Mute sound' : 'Enable sound';
+  $('sound').setAttribute('aria-pressed', s.sound);
+  for (const item of document.querySelectorAll('nav button')) {
+    item.classList.toggle('selected', item.id === page);
+    if (item.id === page) item.setAttribute('aria-current', 'page');
+    else item.removeAttribute('aria-current');
+  }
+}
+
+function tick() {
+  const now = performance.now();
+  const delta = lastTick ? now - lastTick : 0;
+  lastTick = now;
+  if (
+    !s ||
+    !active() ||
+    s.relaxed ||
+    !clockRunning ||
+    document.hidden ||
+    modal.open ||
+    busy ||
+    $('kernel').dataset.state !== 'ready'
+  )
+    return;
+  const before = s.clocks[timerKey()] ?? duration();
+  s.clocks[timerKey()] = Math.max(0, before - delta / 1000);
+  if (Math.ceil(before) !== Math.ceil(s.clocks[timerKey()])) {
+    showClock();
+    if (Math.ceil(s.clocks[timerKey()]) % 5 === 0) save();
+    if (Math.ceil(s.clocks[timerKey()]) === 30) {
+      effect(440, 330);
+      toast('Nyx · 30 seconds before they trace us.');
+    }
+    if (!s.clocks[timerKey()]) {
+      effect(330, 220);
+      toast('Signal traced. Keep going for the full base reward.');
+    }
+  }
+}
+
+function showClock() {
+  const clock = $('clock');
+  const done = cleared() && !rapid();
+  clock.hidden = !rapid() && (page !== 'mission' || !!side);
+  if (clock.hidden) return;
+  const t = Math.ceil(s.clocks[timerKey()] ?? duration());
+  const time = pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+  clock.classList.toggle('warning', !done && !s.relaxed && t <= 30);
+  const label = done ? 'Node cleared' : s.relaxed ? 'Untimed' : t === 0 ? 'Traced' : 'Trace timer';
+  clock.innerHTML =
+    '<span class="micro">' +
+    icon(done ? 'check' : 'time') +
+    label +
+    '</span>' +
+    (done || s.relaxed || !t ? '' : '<b>' + time + '</b>') +
+    '<span class="reward">' +
+    money(done ? base() + (s.bonuses[index] || 0) : base()) +
+    (!done && !s.relaxed && t ? ' + ' + bonus().toLocaleString('en-US') + ' bonus' : ' credits') +
+    '</span>';
+  clock.title = 'Trace rules & pace settings';
+  const local = $('editorTime');
+  if (local) {
+    local.hidden = done || s.relaxed || !clockRunning;
+    local.classList.toggle('bad', t <= 30);
+    local.textContent = t ? time + ' left' : 'Traced';
+  }
+}
+
+function clockInfo() {
+  dialog(
+    'Beat the trace',
+    '<p>Finish a node before the signal is traced to earn 40% extra credits. The clock starts when you edit or run code. It pauses while Python runs, in menus and when you leave the campaign.</p><p>Time up? Keep your code, the base reward and every unlock. You can also play untimed without the bonus.</p>' +
+      button('relax', s.relaxed ? 'Enable trace timer' : 'Play untimed', 'primary')
+  );
+}
+
+function render() {
+  version++;
+  modal.close();
+  clockRunning = active() && s.clocks[timerKey()] != null;
+  document.body.classList.remove('expanded');
+  hud();
+  const act = Math.floor(index / 6);
+  $('name').textContent =
+    side?.title ?? (page === 'board' ? 'Contracts' : page === 'tools' ? 'Toolkit' : current().title);
+  $('district').innerHTML =
+    page === 'mission'
+      ? 'Act ' + pad(act + 1) + ' <em>//</em> ' + acts[act]
+      : page === 'tools'
+        ? 'Field archive'
+        : 'Independent operations';
+  $('map').innerHTML =
+    icon('map') +
+    'Node ' +
+    pad(index + 1) +
+    ' / ' +
+    nodes.length +
+    '<span></span>Mission map' +
+    icon('right');
+  $('banner').classList.toggle('small', page !== 'mission');
+  skyline(act, !reduce.matches);
+  if (side || page === 'mission') workspace();
+  else if (page === 'board') board();
+  else toolkit();
+  showClock();
+}
+
+function go(n = s.node) {
+  side = null;
+  page = 'mission';
+  exam = false;
+  index = Math.min(n, nodes.length - 1);
+  step = cleared() ? last() : s.step;
+  render();
+  window.scrollTo(0, 0);
+}
+
+function map() {
+  const rows = acts
+    .map(
+      (act, i) =>
+        '<h3 class="micro">Act ' +
+        pad(i + 1) +
+        ' // ' +
+        act +
+        '</h3><div class="routes">' +
+        nodes
+          .slice(i * 6, i * 6 + 6)
+          .map((n, j) => {
+            const id = i * 6 + j;
+            return (
+              '<button data-act="go" data-i="' +
+              id +
+              '" ' +
+              (id > s.node ? 'disabled' : '') +
+              ' class="route ' +
+              (id === s.node ? 'now' : '') +
+              '"><span>' +
+              pad(id + 1) +
+              '</span><div>' +
+              esc(n.title) +
+              '<small>' +
+              esc(n.skill) +
+              '</small></div>' +
+              icon(id < s.node ? 'check' : id > s.node ? 'lock' : 'right') +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div>'
+    )
+    .join('');
+  dialog('Mission map · ' + s.node + ' / ' + nodes.length, rows, 'wide');
+}
+
+function prefix() {
+  if (index === 0) return '# ghostkey.py\n';
+  const earlier =
+    s.archive[index - 1] ??
+    nodes
+      .slice(0, index)
+      .map((n) => n.exam.s)
+      .join('\n');
+  return earlier.trimEnd() + '\n\n# ' + current().title + '\n';
+}
+function starter() {
+  if (!side && !exam && step === last()) {
+    if (index < 6) return prefix();
+    if (finale())
+      return [
+        s.drafts[index + ':0'],
+        s.drafts[index + ':1'],
+        '# Connect the two functions to the command line.\n',
+      ].join('\n\n');
+  }
+  return task().start ?? '';
+}
+
+function pyLiteral(v) {
+  if (Array.isArray(v)) return '[' + v.map(pyLiteral).join(', ') + ']';
+  if (typeof v === 'object' && v !== null)
+    return (
+      '{' +
+      Object.entries(v)
+        .map(([k, w]) => JSON.stringify(k) + ': ' + pyLiteral(w))
+        .join(', ') +
+      '}'
+    );
+  return v === null ? 'None' : v === true ? 'True' : v === false ? 'False' : JSON.stringify(v);
+}
+function caseLabel(spec, test) {
+  const parts = [];
+  if (test.label) parts.push(test.label);
+  if (test.vars)
+    for (const [key, value] of Object.entries(test.vars)) parts.push(key + ' = ' + pyLiteral(value));
+  if (test.args) parts.push(spec.fn + '(' + test.args.map(pyLiteral).join(', ') + ')');
+  if (test.stdin) parts.push('Input\n' + test.stdin.replace(/\n$/, ''));
+  if (test.argv) parts.push('python ' + filename() + ' ' + test.argv.join(' '));
+  for (const [name, data] of Object.entries(test.files ?? {})) parts.push(name + '\n' + data);
+  return parts.join('\n');
+}
+function sample(spec) {
+  if (!spec.cases) return '';
+  const first = spec.cases[0];
+  const label = first.inject ? 'admit(n) is provided' : caseLabel(spec, first) || 'No input files';
+  const out =
+    'x' in first
+      ? '\n\n' +
+        (spec.file || first.argv?.[spec.outputArg] || 'Expected') +
+        '\n' +
+        (typeof first.x === 'string' ? first.x : pyLiteral(first.x))
+      : '';
+  return (
+    '<details class="sample" open><summary>Sample data · ' +
+    spec.cases.length +
+    ' checks</summary><pre>' +
+    esc(label + out) +
+    '</pre></details>'
+  );
+}
+function filename() {
+  if (side) return side.id === 'scratch' ? 'scratch.py' : 'contract.py';
+  if (exam) return 'challenge.py';
+  if (finale()) return 'dispatch.py';
+  return index < 6 && step === last() ? 'ghostkey.py' : 'main.py';
+}
+
+function brief() {
+  const n = current();
+  if (side)
+    return (
+      '<aside><article><h2>' +
+      icon('case') +
+      esc(side.skill) +
+      '</h2><p class="story">' +
+      esc(side.manual) +
+      '</p>' +
+      button('manual', 'Field guide ' + icon('book'), 'plain') +
+      '<br>' +
+      button('back', icon('next') + ' Back to ' + (page === 'board' ? 'contracts' : 'toolkit'), 'plain') +
+      '</article></aside>'
+    );
+  let actions = '';
+  if (!cleared() && !finale() && (exam || step !== last()))
+    actions = button(
+      'exam',
+      icon('skip') + (exam ? 'Return to guided steps' : 'Fast track this node'),
+      'plain'
+    );
+  if (cleared())
+    actions = button(
+      'mission',
+      icon('next') + (s.node === nodes.length ? 'Campaign complete' : 'Resume campaign'),
+      'plain'
+    );
+  if (finale() && cleared()) actions = button('project', icon('down') + 'Get your project', 'primary');
+  const wave = [4, 9, 16, 11, 21, 13, 6, 10, 14, 7, 4, 12, 6, 3]
+    .map((h) => '<i style="height:' + h + 'px"></i>')
+    .join('');
+  return (
+    '<aside><article class="transmission"><div class="feed">' +
+    avatar +
+    '<div><div class="sender"><strong>Nyx</strong><span class="micro">Operator</span><span class="wave">' +
+    wave +
+    '</span></div><p>' +
+    '<span id="voice">' +
+    esc(n.lead) +
+    '</span></p></div></div></article><article class="brief"><h2>' +
+    icon('book') +
+    'Field guide</h2>' +
+    (exam
+      ? '<p>Fast track is active. Clear this challenge to complete the node in one run.</p>'
+      : '<h3>' +
+        esc(n.skill) +
+        '</h3><p>' +
+        esc(n.intel) +
+        '</p><pre class="snippet">' +
+        highlight(n.example) +
+        '</pre>') +
+    '<div class="guides">' +
+    button('manual', 'All notes ' + icon('right'), 'plain') +
+    actions +
+    '</div></article></aside>'
+  );
+}
+
+function workspace() {
+  const t = task(),
+    n = current();
+  const number = exam
+    ? 'Fast track'
+    : side
+      ? side.label || 'Objective'
+      : step === last()
+        ? 'Final objective'
+        : 'Objective ' + pad(step + 1);
+  const paths =
+    side || exam
+      ? ''
+      : '<div class="steps" aria-label="Node objectives">' +
+        n.steps
+          .map((_, j) => {
+            const passed = s.passed[index + ':' + j];
+            const locked =
+              j === last() && !cleared() && n.steps.slice(0, -1).some((_, a) => !s.passed[index + ':' + a]);
+            return (
+              '<button data-act="step" data-i="' +
+              j +
+              '" ' +
+              (locked ? 'disabled' : '') +
+              ' aria-label="Objective ' +
+              (j + 1) +
+              (locked ? ' locked' : passed ? ' cleared' : '') +
+              '" class="' +
+              (step === j ? 'on' : passed ? 'passed' : '') +
+              '">' +
+              (locked ? icon('lock') : passed ? icon('check') : j + 1) +
+              '</button>'
+            );
+          })
+          .join('') +
+        '</div>';
+  const objective = t.signature ? '<code>' + esc(t.signature) + '</code> ' : '';
+  const description = esc(t.p || t.w || t.story).replace(
+    /\b(HELLO WORLD|ACCESS GRANTED|LOADING|DONE)\b/g,
+    '<code>$1</code>'
+  );
+  screen.innerHTML =
+    '<div class="workspace">' +
+    brief() +
+    '<article class="work"><div class="objective"><div class="heading"><h2>' +
+    icon('target') +
+    number +
+    '</h2>' +
+    paths +
+    '</div>' +
+    '<p>' +
+    objective +
+    description +
+    '</p>' +
+    (!side && step === last() && index > 0 && index < 6 && !exam
+      ? '<small>Add to ghostkey.py. Keep the previous output.</small>'
+      : '') +
+    sample(t) +
+    '<p class="hint" id="tip" hidden>' +
+    esc(t.hint || '') +
+    '</p></div>' +
+    '<div class="ide"><div class="filebar"><span class="filename">' +
+    icon('code') +
+    filename() +
+    '</span>' +
+    '<button data-act="reset" aria-label="Reset code" title="Reset code">' +
+    icon('reset') +
+    '</button>' +
+    '<button data-act="expand" aria-label="Expand or restore editor" title="Expand or restore editor">' +
+    icon('expand') +
+    '</button></div>' +
+    '<div class="source"><pre id="numbers" aria-hidden="true"></pre><pre id="paint" aria-hidden="true"></pre>' +
+    '<textarea id="editor" aria-label="Python editor" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" wrap="off"></textarea></div>' +
+    '<div class="actions">' +
+    (t.hint && !exam ? button('tip', icon('bulb') + 'Hint', 'light') : '') +
+    '<span id="editorTime" hidden></span><span class="shortcut">Ctrl + Enter</span><button id="run" class="primary" data-act="run">' +
+    icon('play') +
+    'Run code</button></div>' +
+    '<div class="console"><div class="outputHead">' +
+    icon('terminal') +
+    'Console<span id="result"></span></div>' +
+    '<pre id="log" role="status">Ready for input<span class="blink">_</span></pre></div></div></article></div>';
+  const editor = $('editor');
+  editor.value = s.drafts[slot()] ?? starter();
+  editor.oninput = () => {
+    clockRunning = true;
+    showClock();
+    edited();
+    paint();
+    if ($('run').dataset.act === 'next') {
+      $('run').dataset.act = 'run';
+      $('run').innerHTML = icon('play') + 'Run code';
+      $('result').textContent = '';
+      $('voice').textContent = current().lead;
+    }
+  };
+  editor.onscroll = sync;
+  editor.onkeydown = editKey;
+  paint();
+  const cursor = editor.value.endsWith('print("")') ? editor.value.length - 2 : editor.value.length;
+  editor.setSelectionRange(cursor, cursor);
+  if (editor.value.split('\n').length > 9) editor.scrollTop = editor.scrollHeight;
+  if (!side && !cleared() && !exam && step !== last() && s.passed[slot()]) nextButton();
+}
+function paint() {
+  const text = $('editor').value;
+  $('paint').innerHTML = highlight(text) + '\n';
+  $('numbers').textContent =
+    Array.from({ length: text.split('\n').length }, (_, i) => i + 1).join('\n') + '\n';
+  sync();
+}
+function sync() {
+  $('numbers').scrollTop = $('paint').scrollTop = $('editor').scrollTop;
+  $('paint').scrollLeft = $('editor').scrollLeft;
+}
+function editKey(e) {
+  const editor = e.target;
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+    e.preventDefault();
+    $('run').click();
+    return;
+  }
+  if (e.key === 'Tab' && e.shiftKey) return;
+  if (!['Enter', 'Tab'].includes(e.key) || e.isComposing) return;
+  e.preventDefault();
+  const line = editor.value.slice(0, editor.selectionStart).split('\n').pop();
+  const indent = line.match(/^ */)[0] + (line.trimEnd().endsWith(':') ? '    ' : '');
+  const insert = e.key === 'Enter' ? '\n' + indent : '    ';
+  if (!document.execCommand('insertText', false, insert)) {
+    editor.setRangeText(insert, editor.selectionStart, editor.selectionEnd, 'end');
+    editor.oninput();
+  }
+}
+function nextButton() {
+  $('run').dataset.act = 'next';
+  const next = current().steps.findIndex((_, i) => !s.passed[index + ':' + i]);
+  $('run').innerHTML = (next === last() ? 'Final objective' : 'Continue') + icon('next');
+  const dot = document.querySelector('.steps .on');
+  dot.innerHTML = icon('check');
+  dot.setAttribute('aria-label', 'Objective ' + (step + 1) + ' cleared');
+  $('voice').textContent = radio[index][step];
+  if (next === last()) {
+    const final = document.querySelector('.steps button:last-child');
+    final.disabled = false;
+    final.innerHTML = last() + 1;
+    final.setAttribute('aria-label', 'Final objective');
+  }
+}
+
+async function execute() {
+  if (busy) return;
+  busy = true;
+  clockRunning = true;
+  const startVersion = version,
+    t = task();
+  const code = $('editor').value;
+  $('editor').readOnly = true;
+  $('run').disabled = true;
+  $('log').textContent = $('kernel').dataset.state === 'loading' ? 'Starting Python…' : 'Running…';
+  $('result').textContent = '';
+  $('log').className = '';
+  const spec = { ...t, filename: filename() };
+  if (t.cases) spec.cases = t.cases.map((c) => ({ ...c, label: caseLabel(t, c) }));
+  const result = await run(code, spec);
+  busy = false;
+  if (startVersion !== version) return;
+  $('run').disabled = false;
+  $('editor').readOnly = false;
+  const log = $('log');
+  if (!result.ok) {
+    effect(277, 196);
+    log.className = 'bad';
+    log.textContent = [result.case, result.error, result.output && 'Output\n' + result.output]
+      .filter(Boolean)
+      .join('\n\n');
+    $('result').textContent = result.passed ? result.passed + ' passed · Try again' : 'Try again';
+    log.scrollTop = 0;
+    log.scrollIntoView({ block: 'nearest' });
+    if (result.line) $('editor').scrollTop = Math.max(0, (result.line - 3) * 24);
+    return;
+  }
+  effect(523, 659, 784);
+  log.className = 'good';
+  const example = result.returned ? 'Returned ' + result.returned : '';
+  log.textContent =
+    [result.output?.trimEnd(), result.signal, example].filter(Boolean).join('\n') ||
+    (t.cases ? 'All checks passed.' : 'Finished without errors.');
+  $('result').textContent = t.cases ? result.passed + '/' + t.cases.length + ' passed' : 'Success';
+  s.drafts[slot()] = code;
+  if (!side && !exam && step !== last()) log.scrollIntoView({ block: 'nearest' });
+  if (side) {
+    if (side.complete) side.complete();
+  } else if (step !== last() && !exam) {
+    s.passed[slot()] = 1;
+    nextButton();
+    const next = current().steps.findIndex((_, i) => !s.passed[index + ':' + i]);
+    if (!cleared()) s.step = next;
+    if ($('voice').getBoundingClientRect().bottom < 0) toast('Nyx · ' + radio[index][step]);
+  } else {
+    complete(code);
+  }
+  save();
+}
+
+function complete(code) {
+  if (cleared()) return;
+  const extra = !s.relaxed && (s.clocks[timerKey()] ?? duration()) > 0 ? bonus() : 0;
+  s.bonuses[index] = extra;
+  s.W += base() + extra;
+  s.passed[index + ':' + last()] = 1;
+  s.archive[index] = exam && current().exam ? prefix() + current().exam.s : code;
+  s.node++;
+  s.step = 0;
+  effect(523, 659, 784, 1047);
+  const final = finale(),
+    summary = current().clear,
+    earned = base() + extra;
+  go();
+  dialog(
+    final ? 'Selene restored' : 'Node ' + pad(s.node) + ' cleared',
+    '<div class="win"><div class="crest"><img src="ghost.svg" alt=""></div><p>' +
+      esc(summary) +
+      '</p><b>' +
+      money(earned) +
+      ' earned</b>' +
+      (extra ? ' · Trace bonus +' + extra.toLocaleString('en-US') : '') +
+      '</div>' +
+      (final
+        ? button('project', icon('down') + 'Get dispatch.py & data', 'primary')
+        : button('close', 'Next · ' + esc(current().title) + icon('next'), 'primary')) +
+      (s.node === 6 ? button('board', 'Contracts unlocked ' + icon('right'), 'light') : ''),
+    'success'
+  );
+}
+
+function answerCall() {
+  s.call ??= { level: s.node, seed: Math.floor(Math.random() * 2 ** 32) };
+  const call = incoming(s.call.level, s.callsDone, s.call.seed);
+  side = {
+    id: 'call',
+    title: call.title,
+    task: call.task,
+    time: call.time,
+    reward: call.reward,
+    label: 'Emergency ' + pad(s.callsDone + 1),
+    skill: 'Rapid response',
+    manual:
+      call.story +
+      '\n\nYour first edit starts the clock. Finish in time to extend your streak. A late response still earns the base reward.',
+    complete() {
+      const timed = !s.relaxed && (s.clocks.call ?? duration()) > 0;
+      const earned = base() + (timed ? bonus() : 0);
+      s.streak = timed ? s.streak + 1 : 0;
+      s.W += earned;
+      s.callsDone++;
+      delete s.clocks.call;
+      delete s.drafts.call;
+      s.call = null;
+      side = null;
+      render();
+      dialog(
+        'Call resolved',
+        '<p>' +
+          money(earned) +
+          ' earned · ' +
+          s.streak +
+          ' in a row on time.</p>' +
+          button('call', 'Answer next call', 'primary') +
+          button('close', 'Return to board', 'light')
+      );
+    },
+  };
+  render();
+  save();
+}
+
+function board() {
+  const tabs = ['Contracts', 'Black market', 'Darknet'];
+  let cards = '';
+  if (tab === 0) {
+    cards = contracts
+      .map((c, i) => {
+        if (!visible(c)) return '';
+        const done = s.DN.includes(c.id);
+        return (
+          '<article><h2><b class="rank">' +
+          c.r +
+          '</b>' +
+          esc(c.t) +
+          '</h2><p>' +
+          esc(c.tg) +
+          '</p><small>' +
+          esc(c.k) +
+          '</small><div class="deal">' +
+          money(coins(c)) +
+          button('job', done ? 'Replay' : 'Take job', 'light', i) +
+          '</div></article>'
+        );
+      })
+      .join('');
+    const sealed = contracts.filter((c) => !visible(c)).length;
+    if (sealed)
+      cards +=
+        '<article><h2>' +
+        icon('lock') +
+        sealed +
+        ' sealed jobs</h2><p>Buy leads on the Darknet or run Beacon and Wiretap from the black market to find more.</p>' +
+        button('tab', 'Visit market ' + icon('right'), 'plain', 1) +
+        '</article>';
+  } else if (tab === 1) {
+    cards = market
+      .map(
+        (t, i) =>
+          '<article><h2>' +
+          esc(t.n) +
+          '</h2><p>' +
+          esc(t.d) +
+          '</p><div class="deal">' +
+          (s.O[t.id]
+            ? '<small>Installed</small>' + (t.use ? button('operate', 'Operate', 'light', i) : icon('check'))
+            : money(t.p) + button('buy', 'Acquire', 'light', i)) +
+          '</div></article>'
+      )
+      .join('');
+  } else {
+    cards = vendors
+      .map((f, i) => {
+        const c = contracts.find((c) => c.t === f.ct);
+        return (
+          '<article><h2>@' +
+          esc(f.id) +
+          '</h2><p>' +
+          esc(f.q) +
+          '</p><small>Rank ' +
+          c.r +
+          ' · ' +
+          esc(c.k) +
+          '</small><div class="deal">' +
+          (visible(c) ? 'Purchased ' + icon('check') : money(f.p) + button('wire', 'Buy lead', 'light', i)) +
+          '</div></article>'
+        );
+      })
+      .join('');
+  }
+  const alert =
+    tab === 0
+      ? '<article class="incoming"><div><h2>' +
+        icon('radio') +
+        'Rapid response</h2><p>Changing rescue calls · ' +
+        s.callsDone +
+        ' resolved · ' +
+        s.streak +
+        ' on time in a row</p></div>' +
+        button('call', s.call ? 'Resume call' : 'Answer call', 'primary') +
+        '</article>'
+      : '';
+  screen.innerHTML =
+    alert +
+    '<div class="tabs">' +
+    tabs.map((name, i) => button('tab', name, tab === i ? 'primary' : 'light', i)).join('') +
+    '</div><div class="cards">' +
+    cards +
+    '</div>';
+}
+function purchase(item, contract) {
+  if (contract ? visible(contract) : s.O[item.id]) return;
+  if (s.W < item.p) return toast('Insufficient credits. Earn more on the campaign or take a job.');
+  s.W -= item.p;
+  if (contract) {
+    s.U.push(contract.id);
+    tab = 0;
+  } else s.O[item.id] = 1;
+  save();
+  render();
+  toast(contract ? 'Unlocked ' + contract.t : 'Installed ' + item.n);
+}
+function job(c) {
+  side = {
+    title: c.t,
+    id: 'job:' + c.id,
+    skill: c.k,
+    task: c,
+    label: 'Rank ' + c.r + ' · ' + coins(c) + ' credits',
+    manual: c.lesson + (s.O.sniff ? '\n\nSuccess signal\n' + (c.has || c.x) : ''),
+    complete() {
+      const first = !s.DN.includes(c.id);
+      if (first) {
+        s.DN.push(c.id);
+        s.W += coins(c);
+      }
+      side = null;
+      render();
+      toast(first ? 'Contract complete · +' + coins(c) + ' credits' : 'Replay complete');
+    },
+  };
+  render();
+}
+function operate(t) {
+  const u = t.use;
+  if (!u || !s.O[t.id]) return;
+  side = {
+    title: t.n,
+    id: 'tool:' + t.id,
+    skill: 'Field manual',
+    manual: u.manual,
+    task: u,
+    complete() {
+      const runs = s.UU[t.id] || 0;
+      s.UU[t.id] = runs + 1;
+      const found = u.pool && contracts.find((c) => c.hid === u.pool && !visible(c));
+      if (found) {
+        s.U.push(found.id);
+        toast('New contract · ' + found.t);
+        tab = 0;
+      } else {
+        const value = u.pool ? 250 : Math.round(u.pay / (1 + runs * 0.5));
+        s.W += value;
+        toast('Logs sold · +' + value + ' credits');
+      }
+      side = null;
+      render();
+    },
+  };
+  render();
+}
+
+function toolkit() {
+  const archive = nodes
+    .map((n, i) =>
+      Object.hasOwn(s.archive, i)
+        ? '<article><h2>' +
+          pad(i + 1) +
+          ' · ' +
+          esc(n.title) +
+          '</h2><small>' +
+          esc(n.skill) +
+          '</small>' +
+          '<div class="deal">' +
+          button('go', 'Replay', 'plain', i) +
+          button('download', icon('down') + 'Script', 'light', i) +
+          '</div></article>'
+        : ''
+    )
+    .join('');
+  screen.innerHTML =
+    '<div class="cards"><article><h2>' +
+    icon('terminal') +
+    'Scratchpad</h2><p>Experiment with Python in a clean workspace. Your draft stays here between runs.</p>' +
+    button('scratch', 'Open editor', 'primary') +
+    '</article><article><h2>' +
+    icon('book') +
+    'Field guide</h2><p>Look up examples from all four acts, including functions, files and command-line tools.</p>' +
+    button('manual', 'Browse notes', 'light') +
+    '</article>' +
+    (s.node === nodes.length
+      ? '<article><h2>Selene restored</h2><p>Your final program and a sample dispatch.</p>' +
+        button('project', 'Get project', 'primary') +
+        '</article>'
+      : '') +
+    '</div><h2 class="subtitle">Saved scripts</h2>' +
+    (archive
+      ? '<div class="cards">' + archive + '</div>'
+      : '<p>Complete your first node to archive your script here.</p>');
+}
+function manual() {
+  dialog(
+    'Field guide',
+    nodes
+      .map(
+        (n, i) =>
+          '<details><summary>' +
+          pad(i + 1) +
+          ' · ' +
+          esc(n.skill) +
+          '</summary><p>' +
+          esc(n.intel) +
+          '</p><pre class="snippet">' +
+          highlight(n.example) +
+          '</pre></details>'
+      )
+      .join('')
+  );
+}
+function project() {
+  dialog(
+    'Take your work with you',
+    '<p>Save these three files in one folder. From that folder, run this command in a terminal with Python 3 installed.</p>' +
+      '<pre class="snippet">python3 dispatch.py requests.csv stock.json plan.json</pre>' +
+      '<p>Open plan.json to check the result. Try changing a quantity or adding an outpost and rerun the command.</p>' +
+      '<div class="buttons">' +
+      button('download', icon('down') + 'dispatch.py', 'primary', nodes.length - 1) +
+      button('file', 'requests.csv', 'light', 0) +
+      button('file', 'stock.json', 'light', 1) +
+      '</div>'
+  );
+}
+function settings() {
+  dialog(
+    'Save & settings',
+    '<p>Node ' +
+      pad(Math.min(nodes.length, s.node + 1)) +
+      ' of ' +
+      nodes.length +
+      ' · ' +
+      s.W +
+      ' credits. Progress and drafts are saved in this browser.</p>' +
+      '<div class="buttons">' +
+      button('saveNow', 'Save now', 'primary') +
+      button('export', 'Export key', 'light') +
+      button('import', 'Import key', 'light') +
+      '</div>' +
+      '<textarea id="key" aria-label="Save key" placeholder="Export a key or paste one here to import" spellcheck="false"></textarea><p id="message" role="status"></p>' +
+      '<h3>Display & pace</h3><div class="buttons">' +
+      button('theme', s.th === 'bw' ? 'Full color' : 'Monochrome', 'light', 1) +
+      (s.O.amb ? button('theme', s.th === 'amber' ? 'Full color' : 'Amber', 'light', 2) : '') +
+      button('relax', s.relaxed ? 'Enable trace timer' : 'Play untimed', 'light') +
+      '</div>' +
+      button('wipe', 'Start over', 'plain danger')
+  );
+}
+function resume(state) {
+  s = state;
+  go();
+  save();
+}
+function bind(action, i, btn) {
+  if (busy) return;
+  switch (action) {
+    case 'mission':
+      go();
+      break;
+    case 'board':
+      if (s.node < 6)
+        return dialog(
+          'Contracts offline',
+          '<p>Clear node 06, The Crew, to unlock the contracts board, black market and Darknet. Your credits will carry over.</p>' +
+            button('map', 'Mission map', 'primary')
+        );
+      tab = 0;
+      side = null;
+      page = 'board';
+      render();
+      break;
+    case 'tools':
+      side = null;
+      page = 'tools';
+      render();
+      break;
+    case 'back':
+      side = null;
+      render();
+      break;
+    case 'map':
+      map();
+      break;
+    case 'go':
+      if (i <= s.node) go(i);
+      break;
+    case 'step':
+      if (!cleared()) s.step = i;
+      step = i;
+      exam = false;
+      render();
+      save();
+      break;
+    case 'exam':
+      if (exam) return go();
+      dialog(
+        'Fast track · ' + current().title,
+        '<p>Take one independent challenge to clear this node. Your guided drafts stay here if you want to return.</p>' +
+          button('challenge', 'Start challenge', 'primary')
+      );
+      break;
+    case 'challenge':
+      exam = true;
+      step = last();
+      render();
+      break;
+    case 'next': {
+      const next = cleared() ? step + 1 : current().steps.findIndex((_, j) => !s.passed[index + ':' + j]);
+      step = Math.min(last(), next < 0 ? last() : next);
+      if (!cleared()) s.step = step;
+      render();
+      save();
+      if (innerWidth < 800) document.querySelector('.work').scrollIntoView();
+      else $('editor').focus({ preventScroll: true });
+      break;
+    }
+    case 'tip':
+      $('tip').hidden = !$('tip').hidden;
+      btn.setAttribute('aria-expanded', !$('tip').hidden);
+      if (!$('tip').hidden) $('tip').scrollIntoView({ block: 'nearest' });
+      break;
+    case 'run':
+      execute();
+      break;
+    case 'expand':
+      document.body.classList.toggle('expanded');
+      $('editor').focus();
+      break;
+    case 'reset':
+      dialog(
+        'Reset this editor?',
+        '<p>Replace this draft with the starting code. Completed objectives stay cleared.</p>' +
+          button('resetNow', 'Reset code', 'primary')
+      );
+      break;
+    case 'resetNow':
+      delete s.drafts[slot()];
+      render();
+      save();
+      break;
+    case 'manual':
+      manual();
+      break;
+    case 'download':
+      download(i === nodes.length - 1 ? 'dispatch.py' : 'ghostkey-' + pad(i + 1) + '.py', s.archive[i]);
+      break;
+    case 'project':
+      project();
+      break;
+    case 'file': {
+      const [name, text] = Object.entries(nodes.at(-1).steps.at(-1).cases[0].files)[i];
+      download(name, text);
+      break;
+    }
+    case 'scratch':
+      side = {
+        id: 'scratch',
+        title: 'Scratchpad',
+        skill: 'Free play',
+        manual:
+          'Test your own scripts with Python 3.12. Each run starts with fresh files. There is no interactive input here. Use variables for sample data.',
+        task: { p: 'Try a new idea. Only run code you understand.', start: 'print("Hello, Selene!")\n' },
+      };
+      render();
+      break;
+    case 'call':
+      answerCall();
+      break;
+    case 'tab':
+      tab = i;
+      board();
+      break;
+    case 'job':
+      if (visible(contracts[i])) job(contracts[i]);
+      break;
+    case 'buy':
+      purchase(market[i]);
+      break;
+    case 'wire':
+      purchase(
+        vendors[i],
+        contracts.find((c) => c.t === vendors[i].ct)
+      );
+      break;
+    case 'operate':
+      operate(market[i]);
+      break;
+    case 'close':
+      modal.close();
+      break;
+    case 'clock':
+      clockInfo();
+      break;
+    case 'relax':
+      s.relaxed = !s.relaxed;
+      save();
+      showClock();
+      modal.close();
+      break;
+    case 'sound':
+      s.sound = !s.sound;
+      effect(523, 784);
+      save();
+      hud();
+      break;
+    case 'theme': {
+      const name = i === 1 ? 'bw' : 'amber';
+      s.th = s.th === name ? '' : name;
+      hud();
+      save();
+      settings();
+      break;
+    }
+    case 'save':
+      settings();
+      break;
+    case 'saveNow':
+      save();
+      $('message').textContent = $('saved').textContent;
+      break;
+    case 'export': {
+      const text = encode(s);
+      $('key').value = text;
+      $('key').select();
+      $('message').textContent = 'Copy this key to keep a backup.';
+      navigator.clipboard
+        ?.writeText(text)
+        .then(() => {
+          if ($('message')) $('message').textContent = 'Key copied.';
+        })
+        .catch(() => {});
+      break;
+    }
+    case 'import': {
+      try {
+        const incoming = decode($('key').value, nodes.length);
+        if (!btn.dataset.confirm) {
+          btn.dataset.confirm = $('key').value;
+          $('message').textContent =
+            'Import ' + incoming.node + ' cleared nodes and replace this save? Press Import key again.';
+        } else if (btn.dataset.confirm === $('key').value) resume(incoming);
+        else delete btn.dataset.confirm;
+      } catch {
+        $('message').textContent = 'Invalid key. Your current save is unchanged.';
+      }
+      break;
+    }
+    case 'wipe':
+      dialog(
+        'Start over?',
+        '<p>This replaces all saved progress, scripts and credits in this browser. Export your key first to keep a backup.</p>' +
+          button('wipeNow', 'Erase and restart', 'light danger')
+      );
+      break;
+    case 'wipeNow':
+      resume(fresh());
+      break;
+  }
+}
+
+async function start() {
+  document.querySelectorAll('[data-icon]').forEach((el) => (el.outerHTML = icon(el.dataset.icon)));
+  const [a, b] = await Promise.all(
+    ['lessons', 'contracts'].map((name) => fetch('levels/' + name + '.json').then((r) => r.json()))
+  );
+  nodes = [...a.levels.map((n) => ({ ...n, steps: [...n.d, n.b] })), ...fieldwork];
+  contracts = b.contracts;
+  vendors = b.fixers;
+  market = b.tools;
+  contracts.forEach((c) => {
+    c.id ??= c.t.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  });
+  s = fresh();
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      s = restore(JSON.parse(raw), nodes.length);
+      $('saved').textContent = 'Save loaded';
+    }
+  } catch {
+    toast('Could not read the previous save.');
+  }
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (btn) bind(btn.dataset.act, Number(btn.dataset.i), btn);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.open) document.body.classList.remove('expanded');
+  });
+  document.addEventListener('visibilitychange', () => {
+    lastTick = performance.now();
+    if (document.hidden && saveTimer) save();
+  });
+  window.addEventListener('pagehide', () => {
+    if (saveTimer) save();
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key !== key || !event.newValue) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    // A timer in an older tab must not overwrite the other tab's progress.
+    clockRunning = false;
+    toast('Progress changed in another tab. Reload to use that save.');
+  });
+  setInterval(tick, 250);
+  go();
+}
+start().catch((error) => {
+  console.error(error);
+  screen.textContent = 'Game data could not load. Serve the game over HTTP and refresh the page.';
+});

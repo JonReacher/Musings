@@ -1,29 +1,57 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>GHOSTKEY // Learn Python by Hacking</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css"></head><body>
-<canvas id="rain"></canvas>
-<div id="ov" hidden><pre id="ol"></pre><div id="big">ACCESS GRANTED</div></div>
-<div id="app">
-<header><div class="logo">GHOSTKEY<span>//</span></div><div id="pips"></div><div id="stat"></div><span id="krn">KERNEL: BOOTING…</span><span class="sp"></span><span id="wal">◈ 0</span><button class="tb" id="svb">SAVE/LOAD</button><span id="sv"></span><button class="tb" id="bw">B/W</button><button class="tb" id="am" hidden>AMBER</button></header>
-<main id="game" class="g">
- <section class="col">
-  <div class="p"><h3><span>// BRIEFING</span><button class="tb" id="sk">⏭ SKIP LESSON</button></h3><div id="les" class="les"></div></div>
-  <div class="p"><h3><span>// TEST LAB</span><span id="dp"></span></h3><div id="mis" class="mis"></div>
-   <textarea id="lab" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-   <button id="rt">▶ RUN TEST</button><pre id="lo" class="out"></pre></div>
- </section>
- <section class="p" id="tp"><h3>// root@ghostkey:~# nano ghostkey.py</h3><div id="obj" class="mis"></div>
-  <textarea id="term" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-  <button id="ex">⚡ EXECUTE &amp; BREACH</button><pre id="to" class="out"></pre>
-  <div id="lock"></div></section>
-</main>
-<section id="vault" hidden>
- <div class="p"><h3>// CONTRACTS BOARD</h3>
- <div style="color:#b9ffd6">Your ghostkey.py is live. Take any job, though rank E is the gentlest start. Cash buys tools, and fixers on the darknet sell access to sealed work.</div></div>
- <div class="tabs" style="margin:14px 0"><button id="t0">CONTRACTS</button><button id="t1">BLACK MARKET</button><button id="t2">DARKNET</button></div><div id="vv"></div>
-</section>
-<div class="mod" id="md" hidden><div class="p" id="mb"></div></div><div id="ts" hidden></div><footer>[demo tools] <a onclick="breach(0)">force-clear level</a><a onclick="vault()">jump to contracts</a></footer>
-</div>
-<script src="engine.js"></script>
-<script src="game.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ghostkey · Python operations</title>
+    <meta name="theme-color" content="#0a0c13" />
+    <link rel="icon" href="ghost.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <button class="logo" data-act="mission" aria-label="Ghostkey home">
+          <img src="ghost.svg" alt="" />GHOST<span>KEY</span>
+        </button>
+        <nav aria-label="Main">
+          <button id="mission" data-act="mission"><i data-icon="target"></i>Campaign</button>
+          <button id="board" data-act="board"><i data-icon="case"></i>Contracts</button>
+          <button id="tools" data-act="tools"><i data-icon="code"></i>Toolkit</button>
+        </nav>
+        <div class="account">
+          <span id="wallet" title="Credits"></span>
+          <button id="sound" class="icon" data-act="sound" aria-label="Toggle sound"></button>
+          <button
+            class="icon"
+            data-act="save"
+            title="Save, load & settings"
+            aria-label="Save, load & settings"
+          >
+            <i data-icon="settings"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <section id="banner">
+        <canvas id="city" aria-hidden="true"></canvas>
+        <div id="location">
+          <div id="district" class="micro"></div>
+          <h1 id="name"></h1>
+          <button id="map" data-act="map"><i data-icon="map"></i>Mission map<i data-icon="right"></i></button>
+        </div>
+        <button id="clock" data-act="clock"></button>
+      </section>
+      <div id="screen" aria-live="off">Connecting to the relay…</div>
+      <footer>
+        <button id="kernel" disabled>Starting Python…</button>
+        <span id="saved"></span>
+        <button data-act="save"><i data-icon="disk"></i>Save / Load</button>
+      </footer>
+    </main>
+    <dialog id="modal" aria-labelledby="dialog-title"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="game.js"></script>
+  </body>
+</html>

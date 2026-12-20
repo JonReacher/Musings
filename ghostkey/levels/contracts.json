@@ -2,7 +2,6 @@
  "contracts": [
   {
    "r": "E",
-   "c": "#35ff8a",
    "t": "Oligarch’s Yacht Wi-Fi",
    "tg": "MY Leviathan, Monaco",
    "p": 500,
@@ -18,26 +17,23 @@
   },
   {
    "r": "D",
-   "c": "#27e6ff",
    "t": "Kremlin Motor Pool Gate",
    "tg": "Moscow, RU",
    "p": 900,
    "k": "functions",
-   "py": 1,
    "lesson": "A function is a named, reusable block. def defines it, parameters receive inputs, and return hands back a result:\n\n    def double(n):\n        return n * 2\n\n    print(double(21))    # 42\n\nCode inside a function only runs when the function is called.",
    "story": "The badge reader runs a function. Write a function named cleared that takes one badge number and returns True if the badge is above 4000, otherwise False. Other systems will test it with badges you have not seen.",
-   "post": "\ntry:\n    ok = cleared(4471) is True and cleared(3999) is False and cleared(4001) is True and cleared(4000) is False and cleared(0) is False\nexcept Exception:\n    ok = False\nprint(\">> TESTS PASSED\" if ok else \">> TESTS FAILED\")",
    "has": ">> TESTS PASSED",
    "m": [
     "def\\s+cleared\\s*\\(",
     "return"
    ],
    "start": "# define your function below\n",
-   "free": 1
+   "free": 1,
+   "verify": "try:\n    ok = cleared(4471) is True and cleared(3999) is False and cleared(4001) is True and cleared(4000) is False and cleared(0) is False\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "D",
-   "c": "#27e6ff",
    "t": "The Oligarch’s Call",
    "tg": "Intercepted line, St. Petersburg",
    "p": 1500,
@@ -47,16 +43,15 @@
    "lesson": ".split() breaks text into a list of words. .startswith() tests how a word begins, and .lower() changes case:\n\n    line = \"call Mallory at noon\"\n    words = line.split()          # [\"call\", \"Mallory\", \"at\", \"noon\"]\n    for w in words:\n        if w.startswith(\"Mal\"):\n            print(w.lower())      # mallory",
    "story": "You tapped a call. The recording is in the variable call. Somewhere in it is an account code starting with ZX. Find it and store it in lowercase in a variable named account.",
    "pre": "import random as _r\n_acct=\"ZX-%d-%s%s\"%(_r.randint(1000,9999),_r.choice(\"ABCDEFG\"),_r.choice(\"ABCDEFG\"))\ncall=\"okay listen closely, wire the funds to account \"+_acct+\" before friday, understood?\"\n",
-   "post": "\ntry:\n    ok = account==_acct.lower()\nexcept Exception:\n    ok = False\nprint(\">> CALL DECODED\" if ok else \">> CALL UNREADABLE\")",
    "has": ">> CALL DECODED",
    "m": [
     "\\.split\\(",
     "\\.lower\\("
-   ]
+   ],
+   "verify": "try:\n    ok = account==_acct.lower()\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "D",
-   "c": "#27e6ff",
    "t": "Ranked Transfers",
    "tg": "Wire-transfer gateway, Frankfurt",
    "p": 1200,
@@ -65,34 +60,31 @@
    "lesson": "sorted() returns a new list in order; add reverse=True for biggest first. Slicing takes a section: items[a:b] runs from a up to, but not including, b. Leave a side blank for \"from the start\" or \"to the end\":\n\n    nums = [5, 2, 9, 7]\n    print(sorted(nums))                  # [2, 5, 7, 9]\n    print(sorted(nums, reverse=True))    # [9, 7, 5, 2]\n    print(nums[1:3])                     # [2, 9]\n    print(nums[:2])                      # [5, 2]",
    "story": "A sniffer on a Frankfurt wire-transfer gateway logged ten transfer amounts in a list called transfers. Your client wants only the three largest, biggest first. Store them in a list named top3.",
    "pre": "import random as _r\ntransfers=_r.sample(range(100,9999),10)\n_exp=sorted(transfers,reverse=True)[:3]\n",
-   "post": "\ntry:\n    ok = top3==_exp\nexcept Exception:\n    ok = False\nprint(\">> TRANSFERS LOGGED\" if ok else \">> TRANSFERS WRONG\")",
    "has": ">> TRANSFERS LOGGED",
    "m": [
     "sorted\\(|\\.sort\\(",
     "\\["
-   ]
+   ],
+   "verify": "try:\n    ok = top3==_exp\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "C",
-   "c": "#ffe14d",
    "t": "Langley After Dark",
    "tg": "CIA night-shift mainframe, Virginia",
    "p": 2000,
    "k": "dictionaries",
    "via": "DARKNET @SAINT_NEON",
-   "py": 1,
    "lesson": "A dictionary maps keys to values, like a labeled address book. Look values up by key, add entries by assigning, and count them with len():\n\n    crew = {\"ada\": 30, \"linus\": 25}\n    print(crew[\"ada\"])      # 30\n    crew[\"grace\"] = 41      # adds a new entry\n    print(len(crew))        # 3",
    "story": "Build a dictionary named badges mapping mallory to 4471, trent to 1029 and eve to 7733. Print eve’s badge by looking her up by name. Then add oscar with badge 5150 and print how many entries the dictionary now holds.",
    "x": "7733\n4",
    "m": [
     "badges\\s*=\\s*\\{",
-    "\\[[\"\\']eve[\"\\']\\]",
+    "\\['eve'\\]",
     "len\\("
    ]
   },
   {
    "r": "C",
-   "c": "#ffe14d",
    "t": "Offshore Ledger Heist",
    "tg": "Kozlov Holdings, Cayman Islands",
    "p": 1800,
@@ -101,7 +93,6 @@
    "lesson": "Loops can build answers as they go. An accumulator collects a running total, and a \"best so far\" variable remembers the largest value seen:\n\n    scores = [4, 9, 2]\n    total = 0\n    best = scores[0]\n    for s in scores:\n        total = total + s\n        if s > best:\n            best = s\n\nAfter the loop, total is 15 and best is 9.",
    "story": "Kozlov’s ledger is a list called balances: eight account balances. Work out two things with a loop and store them in variables named total (all balances added together) and biggest (the largest single balance). The auditors’ system checks them silently.",
    "pre": "import random as _r\n_sum=sum;_max=max\nbalances=[_r.randint(100,9999) for _ in range(8)]\n",
-   "post": "\ntry:\n    ok = total==_sum(balances) and biggest==_max(balances)\nexcept Exception:\n    ok = False\nprint(\">> LEDGER BALANCED\" if ok else \">> LEDGER DOES NOT BALANCE\")",
    "has": ">> LEDGER BALANCED",
    "m": [
     "for\\s|while\\s"
@@ -109,49 +100,46 @@
    "n": [
     "sum\\(|max\\("
    ],
-   "nm": "The built-in shortcuts are disabled for this job. Compute it with a loop."
+   "nm": "The built-in shortcuts are disabled for this job. Compute it with a loop.",
+   "verify": "try:\n    ok = total==_sum(balances) and biggest==_max(balances)\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "C",
-   "c": "#ffe14d",
    "t": "Dead Drop Dumpster",
    "tg": "Compromised telemetry server, Riga",
    "p": 2400,
    "k": "try / except",
    "hid": "scan",
-   "via": "TOOL PORTSCAN",
+   "via": "TOOL BEACON",
    "lesson": "Real data is messy. Code that fails raises an error and stops, unless you catch the error with try / except:\n\n    try:\n        n = int(\"abc\")\n    except ValueError:\n        print(\"not a number\")\n\nint() raises a ValueError when text isn’t a number. The except block runs only if the try block failed, and then the program carries on.",
    "story": "A compromised server dumped a list called readings: text values, most of them numbers and a few corrupted. Add up every valid number into a variable named total. The corrupted entries must be skipped without crashing your payload.",
    "pre": "import random as _r\n_sum=sum\n_good=[_r.randint(1,99) for _ in range(5)]\nreadings=[str(g) for g in _good]+[\"oops\",\"##\",\"N/A\"]\n_r.shuffle(readings)\n",
-   "post": "\ntry:\n    ok = total==_sum(_good)\nexcept Exception:\n    ok = False\nprint(\">> DUMP PARSED\" if ok else \">> DUMP CORRUPTED\")",
    "has": ">> DUMP PARSED",
    "m": [
     "try\\s*:",
     "except"
-   ]
+   ],
+   "verify": "try:\n    ok = total==_sum(_good)\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "C",
-   "c": "#ffe14d",
    "t": "Card Masker",
    "tg": "Stolen-card marketplace, Odessa",
    "p": 2000,
    "k": "default parameters",
    "via": "TOOL WIRETAP",
    "hid": "tap",
-   "py": 1,
    "lesson": "A parameter can have a default value, used when the caller leaves it out. Strings can be repeated with *, and negative slices count from the end:\n\n    def pad(text, width=6):\n        return \".\" * (width - len(text)) + text\n\n    print(pad(\"ab\"))       # ....ab\n    print(pad(\"ab\", 3))    # .ab\n    print(\"secret\"[-2:])   # et\n\nMultiplying a string by zero or a negative number gives an empty string.",
    "story": "A tapped call revealed a stolen-card marketplace. Their database prints card numbers raw, and your client needs a safe display format. Write a function named mask(card, show=4) that returns the card text with every character except the last show characters replaced by *. Other systems will test it with cards you have not seen.",
-   "post": "\ntry:\n    ok = mask(\"4111111111111111\")==\"*\"*12+\"1111\" and mask(\"12345678\",2)==\"******78\" and mask(\"9999\")==\"9999\" and mask(\"55\",1)==\"*5\"\nexcept Exception:\n    ok = False\nprint(\">> CARD MASKED\" if ok else \">> MASK FAILED\")",
    "has": ">> CARD MASKED",
    "m": [
     "def\\s+mask\\s*\\([^)]*show\\s*=\\s*4"
    ],
-   "start": "# define your function below\n"
+   "start": "# define your function below\n",
+   "verify": "try:\n    ok = mask(\"4111111111111111\")==\"*\"*12+\"1111\" and mask(\"12345678\",2)==\"******78\" and mask(\"9999\")==\"9999\" and mask(\"55\",1)==\"*5\"\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "B",
-   "c": "#ff9b2b",
    "t": "Frequency Trap",
    "tg": "Ransomware crew’s firewall",
    "p": 3200,
@@ -160,7 +148,6 @@
    "lesson": "A dictionary makes a perfect tally sheet. Start empty, then for each item either start its count or add to it:\n\n    votes = {}\n    for name in [\"ada\", \"bob\", \"ada\"]:\n        if name in votes:\n            votes[name] = votes[name] + 1\n        else:\n            votes[name] = 1\n    # {\"ada\": 2, \"bob\": 1}\n\nTo scan a dictionary, loop over it: for key in votes gives each key, and votes[key] gives its value.",
    "story": "A ransomware crew’s firewall logged connection attempts in a list called hits, one IP address (text) per entry. Build a dictionary named counts that maps each IP to how many times it appears, then store the most frequent IP in a variable named worst. Counter and .count() are disabled on this network.",
    "pre": "import random as _r\n_ips=[\"10.0.0.7\",\"172.16.4.9\",\"192.168.1.50\",\"203.0.113.5\"]\n_r.shuffle(_ips)\nhits=[_ips[0]]*6+[_r.choice(_ips[1:])]*3+_r.sample(_ips,2)\n_r.shuffle(hits)\n_exp={}\nfor _h in hits:\n    _exp[_h]=_exp.get(_h,0)+1\n_worst=max(_exp,key=_exp.get)\n",
-   "post": "\ntry:\n    ok = counts==_exp and worst==_worst\nexcept Exception:\n    ok = False\nprint(\">> TRAP SPRUNG\" if ok else \">> TALLY WRONG\")",
    "has": ">> TRAP SPRUNG",
    "m": [
     "for\\s",
@@ -169,133 +156,116 @@
    "n": [
     "Counter|\\.count\\("
    ],
-   "nm": "Counter and .count() are disabled here. Build the tally with a dictionary and a loop."
+   "nm": "Counter and .count() are disabled here. Build the tally with a dictionary and a loop.",
+   "verify": "try:\n    ok = counts==_exp and worst==_worst\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "B",
-   "c": "#ff9b2b",
-   "t": "Zurich Keypad",
-   "tg": "Kozlov’s safe-deposit vault, Zurich",
+   "t": "Zurich Night Line",
+   "tg": "Zurich rail exchange",
    "p": 3500,
-   "k": "while loops vs. an unknown lock",
+   "k": "queue processing",
    "via": "DARKNET @DELILAH",
-   "lesson": "When you can’t know how many passes you need, while is the tool. This job adds one new idea: objects. An object bundles data with methods you call using a dot. Your lock object has a method, lock.try_code(n), that answers True or False.\n\nnot flips True and False, so  while not done:  means keep going until done becomes True.\n\nA loop that never ends gets your payload killed after 5 seconds.",
-   "story": "A keypad guards Kozlov’s bearer bonds. The code is four digits, 1000 to 9999, and it changes every time your payload runs, so guessing one number will not work. The object lock is already loaded: lock.try_code(n) returns True if n is correct and False if it is wrong. Crack the keypad. The system confirms when the lock disengages.",
-   "pre": "import random as _r\nclass _Lock:\n    def __init__(self):\n        self._code=_r.randint(1000,9999)\n        self.tries=0\n        self.open=False\n    def try_code(self,n):\n        self.tries+=1\n        if n==self._code:\n            self.open=True\n        return n==self._code\nlock=_Lock()\n",
-   "post": "\nif lock.open:\n    print(\">> LOCK DISENGAGED after\", lock.tries, \"attempts\")\nelse:\n    print(\">> LOCK STILL SEALED\")",
-   "has": ">> LOCK DISENGAGED",
+   "lesson": "An empty list tests false. pop(0) removes and returns the first item. Use is not None to recognize a real entry.",
+   "story": "The night train is waiting. Requests in the list queue are either a rider’s name or None for a canceled ticket. Use a while loop to empty the queue and add only the names to boarded, in their original order.",
+   "pre": "import random\nqueue=random.sample([\"Kim\", \"Rio\", None, \"Al\", \"Avi\"],5)\n_names=[n for n in queue if n is not None]",
+   "has": ">> TRAIN AWAY",
    "m": [
-    "while\\s"
+    "while "
    ],
-   "n": [
-    "_code"
-   ],
-   "start": "# lock is already loaded. Crack it below.\n"
+   "start": "boarded = []\n",
+   "verify": "ok = not queue and boarded == _names",
+   "id": "zurich-keypad"
   },
   {
    "r": "B",
-   "c": "#ff9b2b",
-   "t": "Embassy Cipher",
-   "tg": "Embassy cable room, Vienna",
+   "t": "Embassy Post",
+   "tg": "Diplomatic mailroom, Vienna",
    "p": 4500,
-   "k": "ord, chr & text transforms",
+   "k": "Unicode text",
    "hid": "tap",
    "via": "TOOL WIRETAP",
-   "lesson": "Characters are numbers underneath. ord(\"a\") gives 97 and chr(97) gives \"a\". A Caesar cipher shifts every letter along the alphabet, and the remainder operator % wraps the end back to the start:\n\n    print(chr((ord(\"y\") - 97 + 3) % 26 + 97))   # b",
-   "story": "The embassy hides its plans with a Caesar cipher. The variable cipher holds the message and shift holds how far every letter was moved forward. Undo it: shift each lowercase letter back (wrapping around), leave spaces alone, and store the readable message in a variable named plain.",
-   "pre": "import random as _r\n_m=_r.choice([\"meet at the old harbor at midnight\",\"bring the documents to the embassy\",\"the package is under the bridge\"])\nshift=_r.randint(1,25)\ncipher=\"\".join(c if c==\" \" else chr((ord(c)-97+shift)%26+97) for c in _m)\n",
-   "post": "\ntry:\n    ok = plain==_m\nexcept Exception:\n    ok = False\nprint(\">> CIPHER BROKEN\" if ok else \">> CIPHER INTACT\")",
-   "has": ">> CIPHER BROKEN",
+   "lesson": "chr(65) returns \"A\". ord(\"A\") returns 65. Join a list of letters into a word with \"\".join(letters).",
+   "story": "Sort the mail. Turn the list of Unicode numbers named codes into a string named address. Keep the accented letters and spaces.",
+   "pre": "import random\n_destination=random.choice([\"São Paulo\", \"Bogotá\", \"Zürich\", \"İzmir\"])\ncodes=list(map(ord,_destination))",
+   "has": ">> MAIL DELIVERED",
    "m": [
-    "ord\\(",
-    "chr\\(",
-    "for\\s"
-   ]
+    "chr\\("
+   ],
+   "verify": "ok = address == _destination",
+   "id": "embassy-cipher",
+   "start": ""
   },
   {
    "r": "B",
-   "c": "#ff9b2b",
    "t": "Packet Filter",
    "tg": "Border-router traffic, Tallinn",
    "p": 3800,
    "k": "list comprehensions",
-   "via": "TOOL PORTSCAN",
+   "via": "TOOL BEACON",
    "hid": "scan",
    "lesson": "A list comprehension builds a new list in one line: an expression, a for, and an optional if filter:\n\n    nums = [3, 8, 12, 5]\n    doubled = [n * 2 for n in nums]    # [6, 16, 24, 10]\n    big = [n for n in nums if n > 4]   # [8, 12, 5]\n\nRead it as: \"give me n * 2 for each n in nums\".",
    "story": "The border router logged packet sizes in a list named packets. Anything over 50 is suspicious. Build a list named flagged holding the square of every packet size over 50, in the original order, using a list comprehension.",
    "pre": "import random as _r\npackets=[_r.randint(1,120) for _ in range(12)]\n_exp=[p*p for p in packets if p>50]\n",
-   "post": "\ntry:\n    ok = flagged==_exp\nexcept Exception:\n    ok = False\nprint(\">> PACKETS FLAGGED\" if ok else \">> FILTER WRONG\")",
    "has": ">> PACKETS FLAGGED",
    "m": [
     "\\[[^\\]]*\\bfor\\b[^\\]]*\\bin\\b[^\\]]*\\]"
-   ]
+   ],
+   "verify": "try:\n    ok = flagged==_exp\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "A",
-   "c": "#ff2bd6",
-   "t": "Satellite Uplink Hijack",
+   "t": "Satellite Uplink",
    "tg": "Orbital relay SAT-7",
    "p": 9000,
-   "k": "modules & hashing",
+   "k": "data integrity",
    "hid": "scan",
-   "via": "TOOL PORTSCAN",
-   "lesson": "Modules add ready-made tools. import brings one in. hashlib turns text into a fixed-length fingerprint called a hash. The same input always gives the same hash and you can’t run it backwards, but you can guess inputs and compare:\n\n    import hashlib\n    h = hashlib.md5(\"abc\".encode()).hexdigest()\n\n.encode() turns text into bytes, which hashlib needs. str(7).zfill(4) pads a number with leading zeros: \"0007\".",
-   "story": "The satellite relay stores only the MD5 hash of its 4-digit PIN. That hash is in the variable target. Try every PIN from \"0000\" to \"9999\", hash each one, and when a hash matches target store that PIN (as text) in a variable named pin.",
-   "pre": "import hashlib as _h, random as _r\n_pin=str(_r.randint(0,9999)).zfill(4)\ntarget=_h.md5(_pin.encode()).hexdigest()\n",
-   "post": "\ntry:\n    ok = pin==_pin\nexcept Exception:\n    ok = False\nprint(\">> UPLINK CRACKED\" if ok else \">> UPLINK SEALED\")",
-   "has": ">> UPLINK CRACKED",
+   "via": "TOOL BEACON",
+   "lesson": "Track earlier values in a dictionary. If a filename has been seen and its text changes, add it to a set of conflicts. sorted() converts a set to an ordered list.",
+   "story": "The supply relay duplicates some transmissions. Each item in packets is a pair of a filename and its text content. Store a sorted list of filenames whose text differs from the first copy of that file in conflicts. List each filename at most once.",
+   "pre": "import random\npackets=[(\"a\",\"1\"),(\"b\",\"2\"),(\"c\",\"3\"),(\"c\",\"3\"),(\"a\",\"1\"),(random.choice(\"abc\"),\"9\"),(random.choice(\"abc\"),\"7\")]\nrandom.shuffle(packets)\n_diff=sorted({k for k,v in packets if v in (\"9\",\"7\")})",
+   "has": ">> RELAY REPAIRED",
    "m": [
-    "import\\s+hashlib",
-    "for\\s|while\\s"
-   ]
+    "for "
+   ],
+   "verify": "ok = conflicts == _diff",
+   "id": "satellite-uplink-hijack",
+   "start": ""
   },
   {
    "r": "A",
-   "c": "#ff2bd6",
    "t": "Matryoshka Vault",
    "tg": "Nested archive, Reykjavik data bunker",
    "p": 8000,
    "k": "recursion",
-   "via": "TOOL PORTSCAN",
+   "via": "TOOL BEACON",
    "hid": "scan",
-   "py": 1,
    "lesson": "Recursion is a function that calls itself on a smaller piece of the problem. Every recursive function needs a base case that stops the chain:\n\n    def countdown(n):\n        if n == 0:\n            return \"liftoff\"\n        return countdown(n - 1)\n\nisinstance(x, list) tells you whether x is a list. A list can contain other lists, and each level is the same problem again.",
    "story": "The bunker’s archive is a list nested inside lists inside lists. Write a function named depth(x) that returns how deeply x is nested: a non-list has depth 0, an empty list has depth 1, and a list’s depth is one more than its deepest item.",
-   "post": "\ntry:\n    ok = depth(7)==0 and depth([])==1 and depth([1,2])==1 and depth([1,[2,[3]]])==3 and depth([[],[[]]])==3\nexcept Exception:\n    ok = False\nprint(\">> ARCHIVE OPENED\" if ok else \">> ARCHIVE SEALED\")",
    "has": ">> ARCHIVE OPENED",
    "m": [
     "def\\s+depth\\s*\\(",
     "depth\\([\\s\\S]*depth\\("
    ],
-   "start": "# define your function below\n"
+   "start": "# define your function below\n",
+   "verify": "try:\n    ok = depth(7)==0 and depth([])==1 and depth([1,2])==1 and depth([1,[2,[3]]])==3 and depth([[],[[]]])==3\nexcept Exception:\n    ok = False\n"
   },
   {
    "r": "A",
-   "c": "#ff2bd6",
    "t": "Drone Swarm",
    "tg": "Rooftop drone hangar, Dubai",
    "p": 7000,
    "k": "classes & objects",
    "via": "DARKNET @ZERO_DAY",
-   "py": 1,
    "lesson": "A class is a blueprint for objects that bundle data and behavior. __init__ runs when an object is created, and self is the object itself:\n\n    class Counter:\n        def __init__(self, start):\n            self.n = start\n        def bump(self):\n            self.n = self.n + 1\n\n    c = Counter(10)\n    c.bump()\n    print(c.n)    # 11\n\nEach object keeps its own data, so two Counters never interfere.",
    "story": "The drone hangar’s controller needs a Drone class. A drone is created with a name (Drone(\"alpha\")), starts at position x = 0, and has a move(dx) method that shifts its x by dx. Every drone tracks its own position. The hangar will test it with several drones.",
-   "post": "\ntry:\n    _a=Drone(\"alpha\")\n    _b=Drone(\"beta\")\n    _a.move(5)\n    _a.move(-2)\n    _b.move(10)\n    ok = _a.name==\"alpha\" and _a.x==3 and _b.x==10 and Drone(\"c\").x==0\nexcept Exception:\n    ok = False\nprint(\">> SWARM ONLINE\" if ok else \">> SWARM GROUNDED\")",
    "has": ">> SWARM ONLINE",
    "m": [
     "class\\s+Drone",
     "__init__"
    ],
-   "start": "# build your class below\n"
-  },
-  {
-   "r": "S",
-   "c": "#ff4d5e",
-   "t": "The Lunar Vault",
-   "tg": "Selene Colony server farm",
-   "p": 25000,
-   "k": "everything",
-   "demo": 1
+   "start": "# build your class below\n",
+   "verify": "try:\n    _a=Drone(\"alpha\")\n    _b=Drone(\"beta\")\n    _a.move(5)\n    _a.move(-2)\n    _b.move(10)\n    ok = _a.name==\"alpha\" and _a.x==3 and _b.x==10 and Drone(\"c\").x==0\nexcept Exception:\n    ok = False\n"
   }
  ],
  "fixers": [
@@ -331,8 +301,8 @@
    "id": "DELILAH",
    "av": "DD",
    "p": 1500,
-   "ct": "Zurich Keypad",
-   "q": "A Zurich private bank, a keypad nobody has changed since 2009, and a four-digit code. Patience pays, and so do I."
+   "ct": "Zurich Night Line",
+   "q": "The night train is the last ride out of Zurich. Get the passenger manifest straight before it departs."
   },
   {
    "id": "ZERO_DAY",
@@ -363,21 +333,20 @@
   },
   {
    "id": "scan",
-   "n": "PORTSCAN",
+   "n": "BEACON",
    "p": 800,
-   "d": "Sweeps a target network for hidden services. Every successful sweep reveals a hidden contract on your board. You write the scanner.",
+   "d": "Recover emergency beacons from noisy readings. Each run reveals a hidden job. After four jobs, sell the logs for 250 credits.",
    "use": {
-    "manual": "PORTSCAN FIELD MANUAL\n\nnet.probe(port) asks one port on the target whether a service is listening. It answers True or False. You have to ask each port yourself.",
-    "story": "The target hides one listening service somewhere on ports 1 to 200, and it moves every time you scan. Find it and store its port number in a variable named found.",
-    "pre": "import random as _r\n_open=_r.randint(1,200)\nclass _Net:\n    def probe(self,port):\n        return port==_open\nnet=_Net()\n",
-    "post": "\ntry:\n    ok = found==_open\nexcept Exception:\n    ok = False\nprint(\">> HOST FOUND\" if ok else \">> NO HOST FOUND\")",
-    "has": ">> HOST FOUND",
+    "manual": "Each pair in readings holds a station name and a signal strength. Unpack pairs with for name, power in readings. Keep track of the strongest signal so far.",
+    "story": "Find the strongest beacon in readings and store its station name in found.",
+    "pre": "import random\nreadings=list(zip([\"Ibis\",\"Ash\",\"Koi\",\"Rain\"], random.sample(range(100),4)))\n_best=max(readings,key=lambda pair: pair[1])[0]",
+    "verify": "ok = found == _best",
+    "has": ">> BEACON FOUND",
     "m": [
-     "for\\s|while\\s",
-     "net\\.probe\\("
+     "for |while "
     ],
     "pool": "scan",
-    "start": "# net is loaded. Sweep the ports below.\n"
+    "start": "best = -1\n"
    }
   },
   {
@@ -389,14 +358,14 @@
     "manual": "WIRETAP FIELD MANUAL\n\ncalls is a list of intercepted call transcripts (plain text), reshuffled every time. Useful text tools: x.split() gives a list of words, \"word\" in x tells you whether a word appears, and a_list.index(item) gives an item’s position.",
     "story": "Exactly one call mentions a shipment, and it names the city where they will meet, right after the words \"meet me at\". Find that call and store the city in a variable named where.",
     "pre": "import random as _r\n_p=_r.choice([\"Rotterdam\",\"Odessa\",\"Valletta\",\"Tallinn\",\"Marseille\"])\ncalls=[\"mama says the weather is awful again\",\"did you feed the cat\",\"the shipment moves friday, meet me at \"+_p+\" dock nine\",\"call me back about the invoice\",\"lunch at noon?\"]\n_r.shuffle(calls)\n",
-    "post": "\ntry:\n    ok = where==_p\nexcept Exception:\n    ok = False\nprint(\">> CALL TRACED\" if ok else \">> CALL LOST\")",
     "has": ">> CALL TRACED",
     "m": [
      "for\\s",
      "shipment"
     ],
     "pool": "tap",
-    "start": "# calls is loaded. Listen below.\n"
+    "start": "# calls is loaded. Listen below.\n",
+    "verify": "try:\n    ok = where==_p\nexcept Exception:\n    ok = False\n"
    }
   },
   {
@@ -408,13 +377,13 @@
     "manual": "DECODER FIELD MANUAL\n\nimport base64 gives you base64.b64decode(text). It turns base64 text into bytes, and bytes have a .decode() method that turns them into normal text.",
     "story": "A dead drop holds a base64 message in the variable drop. Decode it and store the readable text in a variable named message.",
     "pre": "import base64 as _b, random as _r\n_t=_r.choice([\"the eagle lands at dawn\",\"burn the ledger tonight\",\"trust no one in zurich\"])\ndrop=_b.b64encode(_t.encode()).decode()\n",
-    "post": "\ntry:\n    ok = message==_t\nexcept Exception:\n    ok = False\nprint(\">> DROP DECODED\" if ok else \">> DROP CORRUPTED\")",
     "has": ">> DROP DECODED",
     "m": [
      "base64"
     ],
     "pay": 600,
-    "start": "# drop is loaded. Decode it below.\n"
+    "start": "# drop is loaded. Decode it below.\n",
+    "verify": "try:\n    ok = message==_t\nexcept Exception:\n    ok = False\n"
    }
   }
  ]
