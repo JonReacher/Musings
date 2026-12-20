@@ -2,6 +2,14 @@
 
 A cigar business simulator, from one small tobacco field to a global brand. Open `index.html` in any browser. There is nothing to install.
 
+## Valley graphics test
+
+Choose **Explore valley** on the title screen, or open `index.html#farm` or `index.html#town`. The test starts paused with nine plots of Criollo at different stages, two plowed plots, and $5,640 left after fieldwork. **New game** starts with the original unplanted farm and $7,500.
+
+- Press **F** for the farm or **T** for San Rafael. With **Look** selected, drag to pan and click the buildings to visit them. The striped awning marks the shop on Calle Real.
+- Use the wheel or **+** and **−** to zoom. **Space** starts or pauses time. **1–9** select the tools.
+- Open the menu in the upper right and choose **Save** to keep the test farm. This enables normal autosaving for that slot. Use **Games** to load a save or start a fresh game.
+
 ## What it does
 
 The scenes, people and street views are painted in a stylized look: soft light, warm shadows, cyan skies and tropical color.
