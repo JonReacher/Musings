@@ -1,6 +1,7 @@
 import {commissionDemo, storage, careerKey} from './storage'
 import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
+import {effectContext, stopForgeSound} from './forge-audio'
 import {comparison} from './specs-ui'
 import {hasMeasurements} from './forge-specs'
 import {offerReplay} from './commission-fights'
@@ -113,10 +114,9 @@ return magnify(dist(e)/dist(last),(other.offsetX+e.offsetX)/2,(other.offsetY+e.o
 else{roll+=dy*.014;yaw+=dx*.008}
 paint()}
 canvas.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();yaw+=e.key==='ArrowRight'?.15:e.key==='ArrowLeft'?-.15:0;roll+=e.key==='ArrowUp'?.15:e.key==='ArrowDown'?-.15:0;paint()}}
-let audio
 function tone(f=470){
 if(!enabled||$('shop').inert||!window.AudioContext)return
-audio??=new AudioContext()
+const audio=effectContext()
 let a=audio.createOscillator(),g=audio.createGain()
 a.frequency.value=f;a.connect(g);g.connect(audio.destination)
 g.gain.value=.05;g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.7)
@@ -124,7 +124,8 @@ a.start();a.stop(audio.currentTime+.71)}
 function volume(){
 $('sound').setAttribute('aria-pressed',String(enabled))
 $('sound').innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M3 9H7L12 4V20L7 15H3Z '+(enabled?'M15 8Q19 12 15 16M18 4Q26 12 18 20':'M16 9L22 15M22 9L16 15')+'"/></svg>'}
-volume();$('sound').onclick=()=>{toggleSound();volume();tone()}
+volume();$('sound').onclick=()=>{toggleSound();if(!enabled)stopForgeSound();volume();tone()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopForgeSound()})
 let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
 function icon(i){return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
 import {settleGifts} from './gifts'

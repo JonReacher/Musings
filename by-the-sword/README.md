@@ -40,6 +40,8 @@ Use **Menu → Settings → Music volume** to choose Off, Faint, Soft (default) 
 
 The anvil alternates between [two recorded hammer blows](audio/README.md#hammer-and-footsteps), starting with either one at random. See **Menu → Guide → Forge recordings** for credits. Run `node hammer.browser.test.cjs` to check the strikes and `node fp.test.cjs` to check footstep levels and spacing.
 
+Daggers and spearheads give a short hiss in the trough. Swords, axes and maces hiss longer. The [wet grindstone](audio/README.md#quenching-and-grinding) sounds only while you hold the blade against it. Run `node forge-audio.browser.test.cjs` on the served build to check weapon selection, sustained contact, lift, interrupted passes and mute.
+
 RandomMind’s *The Bard’s Tale* opens the loop. Kevin MacLeod’s *The Britons* starts at 2:30 and the first song returns at 7:35. Both play over isaiah658’s field recording *Ambient Bird Sounds*. See **Menu → Guide → Music credits** in the game or the [recordings and licenses](audio/README.md). Run `node audio.browser.test.cjs` on the served build to check credits, volume, both transitions, recovery from an unexpected pause and missing files.
 
 ### Managing commissions

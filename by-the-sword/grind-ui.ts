@@ -1,4 +1,5 @@
 import { measure } from './forge-specs'
+import { prepareGrind, stopForgeSound } from './forge-audio'
 import { confirmAction } from './pad-dialog'
 import { padHandlers } from './gamepad'
 import {
@@ -92,6 +93,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   const play = find('.play'), note = find('[role=status]')
   const angleBar = find('.angle'), timer = find('.time')
   const drawStone = grindScene(dialog.querySelector('canvas')!)
+  const grindSound = prepareGrind()
   timer.parentElement!.style.setProperty('--inset', (50 - liftHalf) + '%')
   const angleText = find('.angle-text'), timeText = find('.time-text')
   const [left, contact, right, redo, accept] = dialog.querySelectorAll('button')
@@ -164,6 +166,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   function begin(source: number | 'space' | 'pad', stamp: number) {
     if (play.hidden || holding !== undefined || document.hidden) return
     holding = source
+    void grindSound()
     start = stamp
     pass = { angle, turns: [], lift: 0 }
     dialog.classList.add('holding')
@@ -179,6 +182,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     draw(at)
   }
   function stop() {
+    stopForgeSound()
     holding = undefined
     cancelAnimationFrame(frame)
     dialog.classList.remove('holding')

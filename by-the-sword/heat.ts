@@ -1,5 +1,6 @@
 import { padHandlers } from './gamepad'
 import { ranks } from './craft'
+import { prepareQuench } from './forge-audio'
 import { forgiveness, type Challenge, type Scorer } from './workpiece'
 import './heat.css'
 
@@ -39,11 +40,11 @@ export function score(position:number, settings:HeatSettings) {
     label: ['Excellent','Good','Fair','Poor','Critical failure'][band],
     grade: Math.max(0, settings.ceiling - [0,0,1,2,3][band]),
     factor: [1,.92,.85,.6,0][band],
-    pitch: [784,587,440,262,110][band],
   }
 }
 
-export function treatment(stage:HTMLElement, title:string, settings:HeatSettings, tone, commit, leave, setAside) {
+export function treatment(stage:HTMLElement, title:string, type:number, settings:HeatSettings, tone, commit, leave, setAside) {
+  const plunge = prepareQuench(type)
   const {low, high, safeLow, safeHigh} = bands(settings)
   const dialog = document.createElement('dialog')
   dialog.id = 'heat'
@@ -111,8 +112,10 @@ export function treatment(stage:HTMLElement, title:string, settings:HeatSettings
     heading.textContent = result.label + (result.factor ? ' · '+ranks[result.grade] : ' · Piece lost')
     note.textContent = feedback + ' · ' + commit(position)
     view.classList.add('cooled')
-    tone(result.pitch)
-    setTimeout(()=>tone(result.pitch * (result.factor ? 1.5 : .75)),130)
+    if (result.reason === 'timeout') {
+      tone(110)
+      setTimeout(() => tone(82.5), 130)
+    } else void plunge()
     button.textContent = result.factor ? 'Continue to Grind' : 'Return to Design'
     button.dataset.pad = 'A'
     button.onclick = event => {

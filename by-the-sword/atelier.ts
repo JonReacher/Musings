@@ -239,7 +239,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow)
    }
    if(key==='quench'){
      reset()
-     treatment(stage,title,p.challenges.quench,tone,position=>{
+     treatment(stage,title,p.type,p.challenges.quench,tone,position=>{
        resolveStage(state,id,key,quench,position,save)
        msg=s.pending.length?'Ready to grind':'Materials spent'
        return s.pending.length&&p.plan?temperNote(p.results.quench.score)+' · '+msg:msg

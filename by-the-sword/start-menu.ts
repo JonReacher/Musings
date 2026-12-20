@@ -84,7 +84,11 @@ const guide = `<h2>Your first shift</h2>
 <h2>Forge recordings</h2>
 <p><a href="https://freesound.org/people/ldezem/sounds/386122/" target="_blank" rel="noopener">White-hot steel on a Lokomo anvil</a> by ldezem (CC0)<br>
 <a href="https://commons.wikimedia.org/wiki/File:WWS_Blacksmith8217sanvil.ogg" target="_blank" rel="noopener">Blacksmith’s anvil</a> by Work With Sounds / La Fonderie, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
-<p>We trimmed both strikes, mixed them to mono, faded the edges and matched their volume. Pitch varies with each blow.</p>`
+<p>We trimmed both strikes, mixed them to mono, faded the edges and matched their volume. Pitch varies with each blow.</p>
+<p><a href="https://freesound.org/people/Clearwavsound/sounds/541035/" target="_blank" rel="noopener">Hot Knife Quenched in Water</a> by Clearwavsound, licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.<br>
+<a href="https://freesound.org/people/vibe_crc/sounds/50620/" target="_blank" rel="noopener">metal_hissing.wav</a> by vibe_crc (CC0)</p>
+<p><a href="https://commons.wikimedia.org/wiki/File:WWS_Sharpeningthewoodplanerlutherie.ogg" target="_blank" rel="noopener">Sharpening the wood planer</a> by Gaëlle Courtois, Work With Sounds / La Fonderie, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+<p>We trimmed the quenches and grindstone, mixed them to mono, faded the edges and matched their volume. We crossfaded the stone to loop during contact.</p>`
 
 const settings = `<div class="settingsPage">
   <h2>Workshop settings</h2>
