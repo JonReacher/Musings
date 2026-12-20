@@ -212,3 +212,7 @@ Rank the [60 names](SPECIAL_SWORDS.md) by preciousness and reserve Excalibur for
 ## 2026-12-20 · A successful delivery can leave a sword unnamed
 
 Apply the [naming rules](GAME_DESIGN.md#when-a-sword-earns-a-name) at the first handover. A buyer may care most about the finish. To earn a name, the smith must make a Masterwork for a significant patron’s special commission and score at least 90 in every stage. That preserves the buyer’s terms while recognizing the whole blade. Use each name once per career so later letters, repairs and changes of owner point to the same sword.
+
+## 2026-12-20 · Vary the hammer and soften the footsteps
+
+Use the player’s two [forge recordings](../audio/README.md#hammer-and-footsteps), A from the Lokomo anvil and F from Molenbeek. Choose the first sound at random for each sequence, then alternate so adjacent strikes differ. Small pitch changes keep repeated blows in the same zone varied. Keep sound selection independent of scoring and preserve the quieter walking mix by halving the gain of the ten boot sounds alone.

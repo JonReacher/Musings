@@ -11,7 +11,10 @@ const assert=require('node:assert/strict')
    const play=AudioBufferSourceNode.prototype.start
    window.contacts=[]
    AudioBufferSourceNode.prototype.start=function(...args){
-     if(Math.abs(this.buffer.duration-.32)<.001)window.contacts.push(this.context.currentTime)
+     if(Math.abs(this.buffer.duration-.32)<.001)window.contacts.push({
+       time:this.context.currentTime,
+       peak:this.buffer.getChannelData(0).reduce((max,v)=>Math.max(max,Math.abs(v)),0)
+     })
      return play.apply(this,args)
    }
  })
@@ -50,7 +53,8 @@ const assert=require('node:assert/strict')
  await station(0)
  const footsteps=await p.evaluate(()=>window.contacts)
  assert(footsteps.length>=4)
- assert(footsteps.slice(1).every((t,i)=>t-footsteps[i]>=.19))
+ assert(footsteps.slice(1).every(({time},i)=>time-footsteps[i].time>=.19))
+ assert(footsteps.every(({peak})=>peak>=.0285-1e-7 && peak<=.0345+1e-7))
  console.log('Foot contacts',footsteps.length)
  await click('ref0');await overview(/Smelt/)
  await shot('wood')

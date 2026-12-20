@@ -373,3 +373,11 @@ Updated the [design guide](GAME_DESIGN.md#when-a-sword-earns-a-name), [special s
 All twelve simulation suites passed. In separate checks against the existing career, Enid accepted and paid for both 100/89/100 (Fine) and 90/90/90 (Masterwork). Both retained their scores and IDs on reload. Also checked her 74/75 grind boundary, skill and stage caps and a sword from stock. Verified the Markdown links and unchanged ranks. The naming rules are design only. Test them in Session 11.
 
 **Verified through 08. Stay on Session 10.** Compare `/recommended.html` with `/first-light.html` on the development build before the outstanding Xbox and laptop checks.
+
+## 2026-12-20 · Forge strikes and quieter footsteps · 60ec208
+
+Replaced the single effect in [the anvil](../hammer-ui.ts) with the approved [Lokomo and Molenbeek recordings](../audio/README.md#hammer-and-footsteps). Matched the opening 400 ms of each hit to the previous playback level. Added file credits and updated the [Guide](../start-menu.ts), README, decisions and handoff. Halved only the [walking gain](../ambience.ts).
+
+The development build, twelve simulation suites, asset checks and gamepad unit tests passed. Chromium played both files during the [hammer test](../hammer.browser.test.cjs), including a correction. The [walking test](../fp.test.cjs) measured 16 footfalls within the new range and completed both deliveries. The [audio suite](../audio.browser.test.cjs) checked credits, mute, music transitions and recovery. Separate runs with each starting sound, mute and a missing Molenbeek file scored 100/100 on identical inputs. When Molenbeek was unavailable, all six hits used Lokomo.
+
+**Verified through 08. Stay on Session 10.** Compare Iven’s invitations on `/recommended.html` and `/first-light.html`. During the laptop and physical Xbox checks, listen to the walk to the anvil and a series of RT strikes on the player’s speakers.

@@ -65,7 +65,11 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.click('[aria-controls=startGuide]')
     const credits = page.locator('#startGuide')
     assert.match(await credits.innerText(), /The Britons by Kevin MacLeod/)
-    assert(await credits.locator('a[href="https://creativecommons.org/licenses/by/4.0/"]').isVisible())
+    assert.match(await credits.innerText(), /Blacksmith’s anvil by Work With Sounds \/ La Fonderie/)
+    for (const source of ['The Britons', 'Blacksmith’s anvil']) {
+      const credit = credits.locator('p').filter({ hasText: source })
+      assert(await credit.locator('a[href="https://creativecommons.org/licenses/by/4.0/"]').isVisible())
+    }
     await page.click('[aria-controls=startSettings]')
     await page.evaluate(async () => {
       await window.sample()

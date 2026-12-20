@@ -80,7 +80,11 @@ const guide = `<h2>Your first shift</h2>
 <h2>Music credits</h2>
 <p><a href="https://opengameart.org/content/medieval-the-bards-tale" target="_blank" rel="noopener">The Bard’s Tale</a> by RandomMind (CC0)<br>
 <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2600004" target="_blank" rel="noopener">The Britons</a> by Kevin MacLeod (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
-<p>Both recordings were trimmed, matched in volume and crossfaded for River Gate.</p>`
+<p>Both recordings were trimmed, matched in volume and crossfaded for River Gate.</p>
+<h2>Forge recordings</h2>
+<p><a href="https://freesound.org/people/ldezem/sounds/386122/" target="_blank" rel="noopener">White-hot steel on a Lokomo anvil</a> by ldezem (CC0)<br>
+<a href="https://commons.wikimedia.org/wiki/File:WWS_Blacksmith8217sanvil.ogg" target="_blank" rel="noopener">Blacksmith’s anvil</a> by Work With Sounds / La Fonderie, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+<p>We trimmed both strikes, mixed them to mono, faded the edges and matched their volume. Pitch varies with each blow.</p>`
 
 const settings = `<div class="settingsPage">
   <h2>Workshop settings</h2>

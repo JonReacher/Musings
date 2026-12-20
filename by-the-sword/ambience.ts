@@ -37,7 +37,7 @@ function footfall(ctx: AudioContext) {
         (leather - warm) * (0.19 * slide + 0.34 * press))
     peak = Math.max(peak, Math.abs(data[i]))
   }
-  const gain = (0.057 + Math.random() * 0.012) / peak
+  const gain = (0.0285 + Math.random() * 0.006) / peak
   for (let i = 0; i < data.length; i++) data[i] *= gain
   return buf
 }
