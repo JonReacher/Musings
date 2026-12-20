@@ -6,9 +6,19 @@ export function patronPortrait(index: number) {
   if (index === 2 || index === secondWatch) return 'iven'
 }
 
+type MasterPortrait = 'master-teaching' | 'master-edge' | 'master-proud' | 'master-wry' | 'master-edge-proud' | 'master-edge-wry'
+const masterExpressions: Partial<Record<Conversation['portrait'], string>> = {
+  'master-teaching': 'The master lifts his hammer.',
+  'master-edge': 'The master shows you the light on the edge of a dagger.',
+  'master-proud': 'The master breaks into a proud grin.',
+  'master-wry': 'The master raises an eyebrow.',
+  'master-edge-proud': 'The master holds up the dagger with a proud grin.',
+  'master-edge-wry': 'The master raises an eyebrow over the dagger.',
+}
+
 type Conversation = {
   speaker: string
-  portrait: 'iven' | 'nell' | 'mara' | 'master' | 'wren' | 'wulfric'
+  portrait: 'iven' | 'nell' | 'mara' | 'master' | 'wren' | 'wulfric' | MasterPortrait
   place: string
   heading: string
   message: string
@@ -21,29 +31,48 @@ type Conversation = {
   required?: boolean
 }
 
-// The caller owns the offer or visit. Closing a portrait never chooses its primary action.
-export function converse(talk: Conversation, returnTo: HTMLElement) {
+// A lesson and a conversation share the same frame, but own their controls separately.
+export function portraitDialog(talk: Pick<Conversation, 'speaker'|'portrait'|'place'|'message'|'heading'>) {
   const dialog = document.createElement('dialog')
   dialog.className = 'conversation'
-  if (talk.required) {
-    dialog.dataset.required = ''
-    dialog.oncancel = event => event.preventDefault()
-  }
-  dialog.setAttribute('aria-labelledby', 'speaker')
   dialog.innerHTML = `<div class="likeness"><img alt=""></div>
     <div class="speech">
-      <div class="account"><small></small><h2 id="speaker"></h2><blockquote></blockquote>
+      <div class="account"><small></small><h2></h2><blockquote></blockquote>
         <h3></h3><div class="conditions"></div>
       </div>
-      <div class="answers"><button class="primary" autofocus></button><button></button></div>
+      <div class="answers"></div>
     </div>`
   const img = dialog.querySelector('img')!
-  img.onerror = () => dialog.classList.add('textOnly')
+  const expression = masterExpressions[talk.portrait]
+  const missing = () => dialog.classList.add('textOnly')
+  img.onerror = missing
+  if (expression) {
+    dialog.classList.add('masterLesson')
+    img.alt = expression
+    img.onerror = () => {
+      img.onerror = missing
+      img.alt = ''
+      img.src = 'textures/portraits/master.webp'
+    }
+  }
   img.src = 'textures/portraits/' + talk.portrait + '.webp'
   dialog.querySelector('small')!.textContent = talk.place
   dialog.querySelector('h2')!.textContent = talk.speaker
   dialog.querySelector('blockquote')!.textContent = '“' + talk.message + '”'
   dialog.querySelector('h3')!.textContent = talk.heading
+  return dialog
+}
+
+// The caller owns the offer or visit. Closing a portrait never chooses its primary action.
+export function converse(talk: Conversation, returnTo: HTMLElement) {
+  const dialog = portraitDialog(talk)
+  dialog.querySelector('h2')!.id = 'speaker'
+  dialog.setAttribute('aria-labelledby', 'speaker')
+  if (talk.required) {
+    dialog.dataset.required = ''
+    dialog.oncancel = event => event.preventDefault()
+  }
+  dialog.querySelector('.answers')!.innerHTML = '<button class="primary" autofocus></button><button></button>'
   for (const line of talk.terms) {
     const p = document.createElement('p')
     p.textContent = line

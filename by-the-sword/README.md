@@ -73,7 +73,7 @@ Try the tab-local saves at `/recommended.html` and `/first-light.html` on the de
 
 Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. Visiting costs nothing. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
 
-Run `node portraits.browser.test.cjs` for the master and Lady Mara. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
+Run `node portraits.browser.test.cjs` for the master and Lady Mara. It checks the [six lesson portraits](docs/GAME_DESIGN.md#the-master-blacksmith) with clean and missed attempts at both stations. Set `PASS_SHOTS` to a local directory to save the comparisons. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
 
 ### Wren, Wulfric and Second Watch
 

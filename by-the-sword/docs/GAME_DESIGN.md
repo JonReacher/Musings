@@ -223,6 +223,13 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 **Ask the master** stays in the journal throughout the apprenticeship. The [lessons](#the-first-skill-upgrades) use one practice swing and one lift. A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
 
+Keep the master beside the timing bar throughout both lessons. He meets the apprentice’s eye when demonstrating a swing and studies the light on the dagger when explaining the lift. Let his expression and the advice change together after the attempt. His fist covers the end of the short grip in all three dagger poses.
+
+| Demonstration | Clean timing | Missed timing |
+| --- | --- | --- |
+| <img src="../textures/portraits/master-teaching.webp" width="190" alt="The master demonstrates a swing"> | <img src="../textures/portraits/master-proud.webp" width="190" alt="He grins after a clean strike"> | <img src="../textures/portraits/master-wry.webp" width="190" alt="He raises a brow after a missed strike"> |
+| <img src="../textures/portraits/master-edge.webp" width="190" alt="The master studies the edge"> | <img src="../textures/portraits/master-edge-proud.webp" width="190" alt="He admires a clean lift"> | <img src="../textures/portraits/master-edge-wry.webp" width="190" alt="He looks up from the uneven edge"> |
+
 The old smith still does the fiddly jobs himself. With his back turned, he can tell which apprentice is at the anvil. He complains about lending out his good tools and quietly sharpens your chisels before you arrive. He wants to be able to leave the shop in your hands for a morning. He’s less sure what he’ll do with the time.
 
 Early on, he sets an occasional job and explains who needs it. “Ten nails for Osric. Broad heads, mind. His thumb’s only just come right.” Then he gets on with his own work. Let the player choose how to spend the rest of the shift. By the second dagger he waits for the apprentice to bring him a piece or ask a question. Once buyers start asking for the apprentice by name, he leaves the order book on their side of the bench.

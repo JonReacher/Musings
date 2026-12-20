@@ -1,5 +1,5 @@
 import { daggerWait, decline, earliestVisit, stableWork } from './apprenticeship'
-import { converse } from './conversation'
+import { converse, portraitDialog } from './conversation'
 import { padHandlers } from './gamepad'
 import { level, type Shop } from './smithy'
 import { advanceWork, work } from './shift'
@@ -76,6 +76,10 @@ export function teach(s: Shop, stage: Lesson, save, refresh) {
   const a = s.apprentice!
   if (stage === 'grind' && !a.first) return
   const hammer = stage === 'hammer'
+  const portraits = hammer ?
+    {show:'master-teaching',hit:'master-proud',miss:'master-wry'} as const :
+    {show:'master-edge',hit:'master-edge-proud',miss:'master-edge-wry'} as const
+  const teacher = {...master, portrait:portraits.show, place:'River Gate · Practice on scrap'}
   const target = () => document.getElementById('lesson-'+stage) ?? journal()
   const settings = (learned:boolean) => ({
     difficulty:10, ceiling:1, minutes:0, stamina:0,
@@ -89,24 +93,29 @@ export function teach(s: Shop, stage: Lesson, save, refresh) {
   const heading = lessonName[stage]
   const message = tip[stage]
   if (a[stage]) {
-    converse({...master,heading,message,terms:['Learned · '+change],action:'Back to work',confirm(){}},target())
+    converse({...teacher,heading,message,terms:['Learned · '+change],action:'Back to work',confirm(){}},target())
     return
   }
-  converse({...master,heading,message,
+  converse({...teacher,heading,message,
     terms:[change, 'Try it on scrap. Even a miss teaches the technique. You can come back from the journal.'],
     action:hammer?'Try a swing':'Try the last pass',back:'Later',confirm:practice,
   },target())
 
   function practice() {
-    const d = document.createElement('dialog')
+    const d = portraitDialog({...teacher,heading, message:hammer ?
+      'Let the hammer rise. Strike as the white line crosses the gold.' :
+      'I’ll steady the blade. Hold it to the wheel, then lift as the white line crosses the gold.'})
     d.id = 'scrapLesson'
+    d.querySelector('h3')!.id = 'scrapHeading'
     d.setAttribute('aria-labelledby','scrapHeading')
-    d.innerHTML = `<small>River Gate · Practice on scrap</small><h2 id="scrapHeading">${heading}</h2>
-      <p>${hammer?'Strike as the marker crosses the gold.':'Hold to grind. Release in the gold. I’ll steady the angle.'}</p>
+    d.querySelector('blockquote')!.id = 'scrapTip'
+    d.setAttribute('aria-describedby','scrapTip')
+    d.querySelector('.conditions')!.innerHTML = `
       <div class="lessonTrack"><b style="width:${100*width(true)}%"></b><i style="width:${100*width(false)}%"></i><span></span></div>
-      <div class="bands"><span>Before · ${band(false)} ms</span><span>With lesson · ${band(true)} ms</span></div>
+      <div class="bands"><span>Before · ${band(false)} ms</span><span>With lesson · ${band(true)} ms</span></div>`
+    d.querySelector('.answers')!.innerHTML = `
       <button autofocus class="primary">${hammer?'Strike':'Hold and release'} · Space / RT</button>
-      <button class="sub">Later</button>`
+      <button>Later</button>`
     const [button,later] = d.querySelectorAll('button')
     const marker = d.querySelector<HTMLElement>('.lessonTrack span')!
     let start = performance.now(), frame = 0, held = ''
@@ -118,6 +127,7 @@ export function teach(s: Shop, stage: Lesson, save, refresh) {
       marker.style.left = position()*100+'%'
       frame = requestAnimationFrame(draw)
     }
+    let showResult: (() => void) | undefined
     function attempt() {
       if (!d.open || a[stage]) return
       const offset = position()-.5
@@ -131,11 +141,13 @@ export function teach(s: Shop, stage: Lesson, save, refresh) {
         'Too late. You’ve taken the point off. Good thing it was my scrap.'
       a[stage] = true
       save()
-      d.close('learned')
-      refresh()
-      converse({...master,heading:heading+' · Learned',message:feedback,
-        terms:[change,'Applies to new work. Anything already on the bench keeps its timing.'],
-        action:'Back to work',confirm(){}},target())
+      showResult = () => {
+        refresh()
+        converse({...teacher,portrait:hit?portraits.hit:portraits.miss,heading:heading+' · Learned',message:feedback,
+          terms:[change,'Applies to new work. Anything already on the bench keeps its timing.'],
+          action:'Back to work',confirm(){}},target())
+      }
+      d.close()
     }
     function begin(source:string) {
       if (held) return
@@ -173,7 +185,8 @@ export function teach(s: Shop, stage: Lesson, save, refresh) {
       cancelAnimationFrame(frame)
       window.removeEventListener('blur',cancel)
       d.remove()
-      if (d.returnValue !== 'learned') target().focus()
+      if (showResult) showResult()
+      else target().focus()
     }
     document.body.append(d)
     d.showModal()
@@ -201,7 +214,9 @@ export function aside(s:Shop,save) {
   const recovery = key === 'shutter'
   const terms = letter ? ['He slides the order book across to your side of the bench.'] :
     recovery ? ['Your next blank is ready · 2 wrought iron and 1 charcoal.'] : []
-  converse({...master,heading,message:remarks[key],terms,action:recovery?'Fetch another blank':'Back to work',
+  const portrait = letter ? 'master' : key === 'even' ? 'master-proud' :
+    key === 'shape' ? 'master-teaching' : 'master-wry'
+  converse({...master,portrait,heading,message:remarks[key],terms,action:recovery?'Fetch another blank':'Back to work',
     confirm(){},
     option:recovery ? {label:'How did you lose yours?',choose(){
       converse({...master,heading,terms,action:'Fetch another blank',confirm(){},
