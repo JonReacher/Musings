@@ -66,7 +66,11 @@ const { installPad } = require('./pad-fixture.cjs')
     const credits = page.locator('#startGuide')
     assert.match(await credits.innerText(), /The Britons by Kevin MacLeod/)
     assert.match(await credits.innerText(), /Blacksmith’s anvil by Work With Sounds \/ La Fonderie/)
-    for (const source of ['The Britons', 'Blacksmith’s anvil']) {
+    assert.match(await credits.innerText(), /Hot Knife Quenched in Water by Clearwavsound/)
+    assert.match(await credits.innerText(), /metal_hissing.wav by vibe_crc/)
+    assert.match(await credits.innerText(), /Sharpening the wood planer by Gaëlle Courtois/)
+    assert(await credits.locator('a[href="https://creativecommons.org/licenses/by/3.0/"]').isVisible())
+    for (const source of ['The Britons', 'Blacksmith’s anvil', 'Sharpening the wood planer']) {
       const credit = credits.locator('p').filter({ hasText: source })
       assert(await credit.locator('a[href="https://creativecommons.org/licenses/by/4.0/"]').isVisible())
     }

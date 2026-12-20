@@ -216,3 +216,9 @@ Apply the [naming rules](GAME_DESIGN.md#when-a-sword-earns-a-name) at the first 
 ## 2026-12-20 · Vary the hammer and soften the footsteps
 
 Use the player’s two [forge recordings](../audio/README.md#hammer-and-footsteps), A from the Lokomo anvil and F from Molenbeek. Choose the first sound at random for each sequence, then alternate so adjacent strikes differ. Small pitch changes keep repeated blows in the same zone varied. Keep sound selection independent of scoring and preserve the quieter walking mix by halving the gain of the ten boot sounds alone.
+
+## 2026-12-20 · Match the quench to the piece and the wheel to contact
+
+Use [Q1](../audio/quench-knife.wav) for daggers and spearheads. Both current polearm styles, leaf and winged, are spears. All other weapons use [Q4](../audio/quench-metal.wav). Keep the failure cue if the smith runs out of time without quenching.
+
+Start [G2](../audio/grindstone.wav) when the steel touches the wheel. Repeat the steady part of the recording so a long hold sounds like one pass. Lift, interruption or setting the piece aside ends contact immediately, even if the recording is still loading. Only an actual new contact should play the opening scrape again.

@@ -381,3 +381,11 @@ Replaced the single effect in [the anvil](../hammer-ui.ts) with the approved [Lo
 The development build, twelve simulation suites, asset checks and gamepad unit tests passed. Chromium played both files during the [hammer test](../hammer.browser.test.cjs), including a correction. The [walking test](../fp.test.cjs) measured 16 footfalls within the new range and completed both deliveries. The [audio suite](../audio.browser.test.cjs) checked credits, mute, music transitions and recovery. Separate runs with each starting sound, mute and a missing Molenbeek file scored 100/100 on identical inputs. When Molenbeek was unavailable, all six hits used Lokomo.
 
 **Verified through 08. Stay on Session 10.** Compare Iven’s invitations on `/recommended.html` and `/first-light.html`. During the laptop and physical Xbox checks, listen to the walk to the anvil and a series of RT strikes on the player’s speakers.
+
+## 2026-12-20 · Quenching and grinding · f6d9b74
+
+[Heat treatment](../heat.ts) now uses the workpiece type from [the forge](../atelier.ts) to pick Q1 for daggers and polearms and Q4 for other weapons. [Wheel contact](../grind-ui.ts) starts G2 once per pass and stops it on lift or interruption. [Forge audio](../forge-audio.ts) shares the effects context with [the game](../main.ts) and cancels pending playback when contact ends. Added the three recordings and their [editing notes](../audio/README.md#quenching-and-grinding), [Guide credits](../start-menu.ts), README, decisions and handoff.
+
+The build, all twelve simulations, asset checks and gamepad unit tests passed. The [forge audio test](../forge-audio.browser.test.cjs) checked all five families, muted play, delayed loading, a hold beyond the end of the recording, keyboard and pointer lifts and Xbox disconnect. A separate Chromium check measured output after the loop wrapped, silence after blur, visibility change and setting the piece aside, and recovery from a failed request. The heat, grind, hammer, audio, simulated Xbox and walking suites passed. The walking check recorded 16 steps and completed both deliveries.
+
+**Verified through 08. Stay on Session 10.** Compare Iven’s invitations on `/recommended.html` and `/first-light.html`. The laptop and physical Xbox checks remain open. Compare a dagger and sword in the trough, then hold RT past four seconds and listen as the blade lifts.
