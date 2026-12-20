@@ -359,3 +359,9 @@ Integrated the reviewed changes from `work` with the Session 10 public build and
 The combined build, all twelve simulations, assets, gamepad checks and both portrait suites passed. A single stocked [control run](../performance.cjs) still drew the gate in 267 calls and scored 100 / 100 / 100 with the same clock and stamina costs. This was a functional check with other browser work running. The [original comparison](PERFORMANCE_REVIEW.md) predates Session 10.
 
 **Verified through 08. Stay on Session 10.** Check the release workflow and public build after the merge. On the development build compare `/recommended.html` and `/first-light.html` before testing the shortest timing windows on the slower laptop with a physical controller.
+
+## 2026-12-20 · Special sword names · 9040a0f
+
+Added the [ranked list](SPECIAL_SWORDS.md) and linked it from the [design guide](GAME_DESIGN.md#4-make-every-sword-worth-looking-at). The Blue Heron example follows one blade from Lady Enid’s order to a later repair. Updated the [decisions](DECISIONS.md) and [handoff](SESSION_HANDOFF.md).
+
+Checked all 60 names and ranks against the approved list, rendered the six Markdown tables and verified the new links. Documentation only. No gameplay tests run. **Verified through 08. Stay on Session 10.** Compare Iven’s invitations on `/recommended.html` and `/first-light.html` before the outstanding Xbox and laptop checks.

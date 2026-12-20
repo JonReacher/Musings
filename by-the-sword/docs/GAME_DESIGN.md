@@ -175,6 +175,8 @@ Start with one exceptionally well-lit 3D object. Use a dark oak background, soft
 
 Store a versioned design record containing a unique ID, visual choices, gesture marks, owner history and maker. The preview, handover, gallery and later appearances must render from that record. Keep the original appearance reproducible from its versioned record. Budget any optional sale thumbnails separately from the career save. The player can repeat a design or retire it as a unique work.
 
+For an exceptional sword, choose from the [60 special sword names](SPECIAL_SWORDS.md) at the forge. Reserve **Excalibur** for a High King. Keep the name with the individual blade so the player can recognize it in a letter years after the sale.
+
 **Art acceptance test.** With names, prices and interface hidden, a player should recognize their own work among three similar pieces and point to a decision they made. If they cannot, improve the art and interaction before adding more designs.
 
 Use original or appropriately licensed art and audio. Compare the same piece under the same light on the target hardware. Keep the lower-detail mode readable and measure the cost of a new effect before applying it across the workshop.
