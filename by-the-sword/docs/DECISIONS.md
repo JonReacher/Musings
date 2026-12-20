@@ -276,3 +276,9 @@ Use one outstanding invitation through First Light. A refusal or handover leaves
 ## 2026-12-20 · The master at the bench
 
 Keep the [master’s portrait](GAME_DESIGN.md#the-master-blacksmith) beside the timing bar so the apprentice can see who is giving the instruction. Choose the reply and the expression from the same attempt. A miss still teaches the move. Keep the same tool for the demonstration and both reactions. The end of the short dagger grip sits inside the master’s fist. Showing a second piece below it made the grip look broken. If a pose fails to load, try his original portrait and then keep the lesson playable with text alone.
+
+## 2026-12-20 · Teach each move at its station
+
+Give the apprentice the career [anvil](../hammer-ui.ts) and [wheel](../grind-ui.ts) from the first attempt. A separate timing strip hid the choice of zone and let the player lift without learning to hold a bevel. The master asks for one base strike or one base pass. All sections stay visible so the next step on a paid blade looks familiar. Start with the angle on a still wheel and enable Contact once aligned. Use the normal drift, timing windows and scoring for a plain dagger at that skill with the lesson applied.
+
+Offer the wheel as soon as dagger practice opens so a novice can try the whole motion before spending iron. Allow free retries on scrap. Completing the first attempt still gives the one timing improvement even when the master corrects the player. Repeating the lesson never advances the calendar or the skill curve.

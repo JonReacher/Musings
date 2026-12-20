@@ -162,10 +162,12 @@ In the [River Gate apprenticeship](#river-gate-apprenticeship), the master teach
 
 | Lesson | What he demonstrates | What the player earns |
 | --- | --- | --- |
-| Hammer rhythm | After the first nail work he lays two fingers on the apprentice’s clenched hand. “Loosen those two. Feel it come back up? I’ve had that anvil doing half my work for forty years.” Let the player try the return stroke. | The first permanent upgrade widens the full-credit hammer window. Show the old and new bands together for one practice swing. The player still has to strike the right section. |
-| Lifting clear | After the first dagger, he takes a scrap to the wheel. “Watch my wrist when the point comes round. See? I’m already lifting.” Let the player try the last pass. | The second upgrade gives a little more time to lift cleanly. Keeping the angle steady still takes practice. |
+| The return stroke | After the nail sale he lends the apprentice his hammer. The anvil shows the hot blank, all three zones and the moving line. Ask for one blow on the base as the line crosses the bracket. | Widen the full-credit hammer window. Show both widths in milliseconds. The master can tell a wrong zone from a mistimed blow. |
+| Lifting clear | As soon as the apprentice qualifies for a dagger, practise the base pass on scrap. Set the bevel to 18–22° with the stone still. Once aligned, hold Contact, steer against the drift and release as Lift reaches gold at 50. | Widen the lift window. The normal wheel judges both the angle throughout contact and the moment of release. A clean lift can still leave an uneven bevel. |
 
-Grant each lesson once on trying the technique, even if the attempt is rough. A player who gets it right immediately earns the same benefit. Let them come back to a deferred lesson and reread the tip without earning it twice. Pair the demonstration with a visible cue so it works muted.
+Use the career stations for practice. Show all three sections and use a single section for the first attempt. Keep the same controls, sights, sounds, timing and scoring as a new plain dagger with the lesson applied. Give the player visible cues that work muted. The master explains one action at a time.
+
+Grant each improvement on the first completed attempt, even a rough one. Later and interrupted contact leave the lesson unearned. Let the apprentice try again straight away or through the journal between jobs. Practice uses no stock, stamina or game time and awards no XP.
 
 For the first test, apply a small step along the existing proficiency curve to the taught stage on newly started work. Keep the mastery cap, quality limits, recipe unlocks and costs. Paid pieces retain the timing they started with. Compare the same strike just outside the old band before and after the lesson. Tune the size of the step in playtesting and check that a first sword still feels harder than a dagger.
 
@@ -223,7 +225,7 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 **Ask the master** stays in the journal throughout the apprenticeship. The [lessons](#the-first-skill-upgrades) use one practice swing and one lift. A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
 
-Keep the master beside the timing bar throughout both lessons. He meets the apprentice’s eye when demonstrating a swing and studies the light on the dagger when explaining the lift. Let his expression and the advice change together after the attempt. His fist covers the end of the short grip in all three dagger poses.
+Keep the master beside the anvil and wheel throughout both lessons. He meets the apprentice’s eye when demonstrating a swing and studies the light on the dagger when explaining the lift. Let his expression and the advice change together after the attempt. His fist covers the end of the short grip in all three dagger poses.
 
 | Demonstration | Clean timing | Missed timing |
 | --- | --- | --- |

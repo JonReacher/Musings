@@ -1,21 +1,23 @@
 import { daggerWait, decline, earliestVisit, stableWork } from './apprenticeship'
-import { converse, portraitDialog } from './conversation'
-import { padHandlers } from './gamepad'
+import { converse } from './conversation'
+import { need } from './craft'
+import { practiseHammer } from './hammer-ui'
+import { practiseWheel } from './grind-ui'
 import { level, type Shop } from './smithy'
 import { advanceWork, work } from './shift'
 import { produce, sellGoods, toolQuote } from './toolGoods'
 import { lessonTiming } from './workpiece'
-import { cue, pattern } from './hammer'
+import { pattern } from './hammer'
 import { liftHalfWidth, sweepMs } from './grind'
 import type { Aside, Lesson } from './apprenticeship'
-import './apprentice.css'
 
 const master = {speaker:'Master Blacksmith', portrait:'master' as const, place:'River Gate · Smithy'}
 const journal = () => document.getElementById('log')!
 const lessonName = {hammer:'The return stroke', grind:'Lifting clear'}
+const daggerDifficulty = need(3,1)
 const tip = {
   hammer:'Loosen those last two fingers. Feel it come back up? I’ve had that anvil doing half my work for forty years.',
-  grind:'Watch my wrist when the point comes round. See? I’m already lifting.',
+  grind:'See the light along this edge? Set the angle first. Then I’ll show you when to lift.',
 }
 
 // Each step owns its transaction. Reload resumes at the first uncommitted step.
@@ -70,11 +72,14 @@ export function firstMorning(state, save, refresh, tone) {
   }
 }
 
-// A single free attempt uses the same sweep and full-credit widths as a new
-// plain dagger. The wheel lesson isolates the lift, with the master holding the angle.
+function wheelReady(s: Shop) {
+  return !!s.apprentice?.first || (!daggerWait(s) && level(s) >= daggerDifficulty)
+}
+
+// Challenge settings match the next plain dagger. Rehearsals never grant a second step.
 export function teach(s: Shop, stage: Lesson, save, refresh) {
   const a = s.apprentice!
-  if (stage === 'grind' && !a.first) return
+  if (stage === 'grind' && !wheelReady(s)) return
   const hammer = stage === 'hammer'
   const portraits = hammer ?
     {show:'master-teaching',hit:'master-proud',miss:'master-wry'} as const :
@@ -82,115 +87,43 @@ export function teach(s: Shop, stage: Lesson, save, refresh) {
   const teacher = {...master, portrait:portraits.show, place:'River Gate · Practice on scrap'}
   const target = () => document.getElementById('lesson-'+stage) ?? journal()
   const settings = (learned:boolean) => ({
-    difficulty:10, ceiling:1, minutes:0, stamina:0,
-    timing:lessonTiming(3,Math.max(0,level(s)-10),learned),
+    difficulty:daggerDifficulty, ceiling:1, minutes:0, stamina:0,
+    timing:lessonTiming(3,Math.max(0,level(s)-daggerDifficulty),learned),
   })
-  const plan = pattern(settings(true),3)
-  const sweep = hammer ? plan.sweep : sweepMs(settings(true))
-  const width = (learned:boolean) => hammer ? 2*pattern(settings(learned),3).tolerance : liftHalfWidth(settings(learned))/50
-  const band = (learned:boolean) => Math.round(width(learned)*sweep)
-  const change = 'Plain dagger · '+band(false)+' → '+band(true)+' ms for full credit'
-  const heading = lessonName[stage]
-  const message = tip[stage]
-  if (a[stage]) {
-    converse({...teacher,heading,message,terms:['Learned · '+change],action:'Back to work',confirm(){}},target())
-    return
+  const band = (learned:boolean) => {
+    const challenge = settings(learned)
+    if (!hammer) return Math.round(liftHalfWidth(challenge) * sweepMs(challenge) / 50)
+    const plan = pattern(challenge,3)
+    return Math.round(2 * plan.tolerance * plan.sweep)
   }
-  converse({...teacher,heading,message,
-    terms:[change, 'Try it on scrap. Even a miss teaches the technique. You can come back from the journal.'],
-    action:hammer?'Try a swing':'Try the last pass',back:'Later',confirm:practice,
+  const before = band(false), after = band(true)
+  const change = 'Plain dagger · '+before+' → '+after+' ms for full credit'
+  const heading = lessonName[stage]
+  converse({...teacher,heading,message:tip[stage],
+    terms:a[stage]?['Learned · '+change, 'Practise on scrap as often as you like.'] :
+      [change, 'Try it on scrap. Even a miss teaches the technique. You can come back from the journal.'],
+    action:a[stage]?'Practise again':hammer?'Try a swing':'Try the wheel',
+    back:a[stage]?'Back to work':'Later',confirm:practice,
   },target())
 
   function practice() {
-    const d = portraitDialog({...teacher,heading, message:hammer ?
-      'Let the hammer rise. Strike as the white line crosses the gold.' :
-      'I’ll steady the blade. Hold it to the wheel, then lift as the white line crosses the gold.'})
-    d.id = 'scrapLesson'
-    d.querySelector('h3')!.id = 'scrapHeading'
-    d.setAttribute('aria-labelledby','scrapHeading')
-    d.querySelector('blockquote')!.id = 'scrapTip'
-    d.setAttribute('aria-describedby','scrapTip')
-    d.querySelector('.conditions')!.innerHTML = `
-      <div class="lessonTrack"><b style="width:${100*width(true)}%"></b><i style="width:${100*width(false)}%"></i><span></span></div>
-      <div class="bands"><span>Before · ${band(false)} ms</span><span>With lesson · ${band(true)} ms</span></div>`
-    d.querySelector('.answers')!.innerHTML = `
-      <button autofocus class="primary">${hammer?'Strike':'Hold and release'} · Space / RT</button>
-      <button>Later</button>`
-    const [button,later] = d.querySelectorAll('button')
-    const marker = d.querySelector<HTMLElement>('.lessonTrack span')!
-    let start = performance.now(), frame = 0, held = ''
-    function position() {
-      const elapsed = performance.now()-start
-      return hammer ? cue(elapsed,sweep) : held ? Math.min(1,elapsed/sweep) : 0
-    }
-    function draw() {
-      marker.style.left = position()*100+'%'
-      frame = requestAnimationFrame(draw)
-    }
-    let showResult: (() => void) | undefined
-    function attempt() {
-      if (!d.open || a[stage]) return
-      const offset = position()-.5
-      const hit = Math.abs(offset) <= width(true)/2
-      const feedback = hammer ?
-        hit ? 'There. Hear that ring? Next time, let it come back the same way.' :
-        offset < 0 ? 'Left of the band. Give the head time to rise before you bring it down.' :
-        'Right of the band. You’re steering it all the way down. Let its weight do the work.' :
-        hit ? 'Clean away. Run a nail along that edge and it won’t catch.' :
-        offset < 0 ? 'A little early. Feel that ridge at the point? Give it another breath.' :
-        'Too late. You’ve taken the point off. Good thing it was my scrap.'
-      a[stage] = true
-      save()
-      showResult = () => {
-        refresh()
-        converse({...teacher,portrait:hit?portraits.hit:portraits.miss,heading:heading+' · Learned',message:feedback,
-          terms:[change,'Applies to new work. Anything already on the bench keeps its timing.'],
-          action:'Back to work',confirm(){}},target())
-      }
-      d.close()
-    }
-    function begin(source:string) {
-      if (held) return
-      if (hammer) return attempt()
-      held = source
-      start = performance.now()
-    }
-    function release(source:string) {
-      if (held === source) attempt()
-    }
-    const cancel = () => { held = '' }
-    button.onpointerdown = e => {
-      if (e.button || !e.isPrimary) return
-      button.setPointerCapture(e.pointerId)
-      begin('pointer')
-    }
-    button.onpointerup = () => release('pointer')
-    button.onpointercancel = cancel
-    button.onkeydown = e => {
-      if (e.key !== ' ' && e.key !== 'Enter') return
-      e.preventDefault()
-      if (!e.repeat) begin(e.key)
-    }
-    button.onkeyup = e => release(e.key)
-    button.onblur = cancel
-    later.onclick = () => d.close()
-    padHandlers.set(d, input => {
-      if (!input) { if (held === 'pad') cancel(); return }
-      if (input.press === 'b') d.close()
-      if (input.press === 'rt') begin('pad')
-      if (input.lift) release('pad')
+    const play = hammer ? practiseHammer : practiseWheel
+    play({
+      title:heading, portrait:portraits.show, settings:settings(true), before, after,
+      leave() { target().focus({preventScroll:true}) },
+      finish(success,message) {
+        const learned = a[stage]
+        if (!learned) {
+          a[stage] = true
+          save()
+          refresh()
+        }
+        converse({...teacher,portrait:success?portraits.hit:portraits.miss,
+          heading:heading+(learned?' · Practice':' · Learned'),message,
+          terms:[change, 'Applies to new work. Anything already on the bench keeps its timing.'],
+          action:'Back to work',confirm(){},option:{label:'Try again',choose:practice}},target())
+      },
     })
-    window.addEventListener('blur',cancel)
-    d.onclose = () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('blur',cancel)
-      d.remove()
-      if (showResult) showResult()
-      else target().focus()
-    }
-    document.body.append(d)
-    d.showModal()
-    draw()
   }
 }
 
@@ -274,9 +207,9 @@ export function apprenticePage(state, action, commit, save, refresh) {
   }
   if (!s.pending.length && !a.morning) {
     for (const stage of ['hammer','grind'] as const) {
-      if (stage === 'grind' && !a.first) continue
+      if (stage === 'grind' && !wheelReady(s)) continue
       if (!a[stage] && (state.active || a.invitation != null)) continue
-      text += action((a[stage]?'Reread · ':'Lesson · ')+lessonName[stage],()=>teach(s,stage,save,refresh),
+      text += action((a[stage]?'Practise · ':'Lesson · ')+lessonName[stage],()=>teach(s,stage,save,refresh),
         true,'lesson-'+stage,'link')
     }
   }

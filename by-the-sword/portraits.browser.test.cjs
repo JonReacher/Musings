@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, seed, workshopUrl } = require('./career-fixture.cjs')
+const stages = require('./quench.cjs')
+const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -80,9 +81,9 @@ const { career, seed, workshopUrl } = require('./career-fixture.cjs')
 
     const apprentice = {...career(),version:14}
     Object.assign(apprentice.shop,{
-      day:8,xp:100,serial:1,apprentice:{
+      day:8,xp:100,apprentice:{
         toolDays:[1,2,3],shoes:true,edwin:'declined',nextDay:7,lateKnives:0,
-        first:{id:1,grind:68},asides:[],
+        asides:[],
       },
     })
     const resetLessons = async () => {
@@ -90,43 +91,133 @@ const { career, seed, workshopUrl } = require('./career-fixture.cjs')
       await page.waitForSelector('#walkCanvas')
       if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
     }
+    const resources = ({silver,count,shop:s}) => [silver,count,s.stock,s.stamina,s.xp,
+      s.day,s.shift.minute,s.shift.rep,s.items,s.serial,s.apprentice]
+    const sizes = {}
+    const geometry = id => page.locator(id).evaluate(d=>{
+      const parts = d.id==='anvil' ? '.blank,.smithHammer,.zones button,.beat,.beat i,.primary' :
+        '.passes,.scene,.gauge,.keys button'
+      return [...d.querySelectorAll(parts)].map(el=>{
+        const style = getComputedStyle(el)
+        return [style.width,style.height,style.getPropertyValue('--inset')]
+      })
+    })
     async function lesson(stage,hit) {
       const hammer = stage === 'hammer'
       const art = hammer?'master-teaching':'master-edge'
-      await page.click('#lesson-'+stage)
+      const id = hammer?'#anvil':'#grind'
+      const entry = '#lesson-'+stage
+      const before = await read()
+      await page.click(entry)
       await portrait(art)
-      // Drive the original timing bar and controls with an exact elapsed time.
+      // Use the same event timestamps as paid work, even on a slow software renderer.
       await page.evaluate(()=>{
         window.lessonNow = performance.now()
         performance.now = () => window.lessonNow
+        window.markLesson = event => {
+          if (event.target.closest('dialog.training')) Object.defineProperty(event,'timeStamp',{value:window.lessonNow})
+        }
+        for(const key of ['keydown','keyup']) document.addEventListener(key,window.markLesson,true)
       })
+      const advance = ms => page.evaluate(ms=>{window.lessonNow+=ms},ms)
       await page.click('.conversation[open] .primary')
-      await page.waitForSelector('#scrapLesson[open] .primary:focus')
-      if (!hammer) await page.keyboard.down('Space')
-      await page.evaluate(()=>{window.lessonNow+=400})
-      assert.match(await portrait(art,art+'-'+page.viewportSize().width),hammer?/white line crosses the gold/i:/hold it to the wheel/i)
-      assert(await page.locator('#scrapLesson .likeness img').isVisible())
-      assert(await page.locator('#scrapLesson').evaluate(d=>{
-        const account = d.querySelector('.account')
-        return d.scrollHeight<=d.clientHeight && account.scrollHeight<=account.clientHeight &&
-          account.scrollWidth<=account.clientWidth
-      }))
-      await page.evaluate(delta=>{window.lessonNow+=delta},hit?(hammer?200:1200):0)
+      await page.waitForSelector(id+'.training[open]')
+      const practice = page.locator(id)
+      await practice.locator('img').evaluate(img=>img.decode())
+      assert.equal(await practice.locator('img').getAttribute('src'),'textures/portraits/'+art+'.webp')
+      assert(await practice.locator('.likeness img').isVisible())
+      assert(await practice.evaluate(d=>d.scrollHeight<=d.clientHeight && d.scrollWidth<=d.clientWidth))
+      assert.deepEqual(await read(),before)
+      sizes[id] = await geometry(id)
+      if (hammer) {
+        await page.waitForSelector('#anvil .primary:focus')
+        assert.match(await practice.innerText(),/white line crosses the gold/)
+        assert.equal(await practice.locator('.zones button').count(),3)
+        assert(await practice.locator('.work .smithHammer').isVisible())
+        await page.keyboard.press('2')
+        assert.match(await practice.locator('.primary').innerText(),/Middle/i)
+        await page.keyboard.press('1')
+        await advance(400)
+      } else {
+        const contact = practice.locator('.keys .primary')
+        assert(await contact.isDisabled())
+        await page.keyboard.press('Space')
+        assert.equal(await page.locator('#grind.holding').count(),0)
+        assert.match(await practice.locator('.angle-text').innerText(),/12°/)
+        assert(await practice.locator('.scene canvas').isVisible())
+        assert.equal(await practice.locator('.gauge').count(),2)
+        assert.match(await practice.locator('#lessonTip').innerText(),/angle/)
+        await shot('angle-'+page.viewportSize().width)
+        for(let i=0;i<3;i++) await page.keyboard.press('ArrowRight')
+        assert.match(await practice.locator('.angle-text').innerText(),/18° · Aligned/)
+        assert(await contact.isEnabled())
+        assert.match(await practice.locator('#lessonTip').innerText(),/Lift reaches 50/)
+        await page.keyboard.down('Space')
+        await page.waitForSelector('#grind.holding')
+        await advance(800)
+        await page.keyboard.press('ArrowLeft')
+      }
+      await shot(art+'-'+page.viewportSize().width)
+      if (hit) await advance(hammer?200:800)
       if (hammer) await page.keyboard.press('Space')
       else await page.keyboard.up('Space')
       await page.waitForSelector('.conversation[open]:has-text("Learned")')
       assert.equal(await page.locator('.conversation').count(),1)
-      await page.evaluate(()=>{delete performance.now})
+      assert.equal(await page.locator(id).count(),0)
       const expression = (hammer?'master':'master-edge')+(hit?'-proud':'-wry')
       const message = await portrait(expression,stage+(hit?'-hit':'-miss'))
-      assert.match(message,hammer?(hit?/Hear that ring/:/Left of the band/):(hit?/Clean away/:/A little early/))
-      assert.equal((await read()).shop.apprentice[stage],true)
+      assert.match(message,hammer?(hit?/Hear that ring/:/Left of the bracket/):(hit?/Clean away/:/A little early/))
+      before.shop.apprentice[stage] = true
+      const earned = await read()
+      assert.deepEqual(resources(earned),resources(before))
+      await page.getByRole('button',{name:'Try again',exact:true}).click()
+      await page.waitForSelector(id+'.training[open]')
+      // Perfect timing alone must not pass a wrong zone or drifting bevel.
+      if (hammer) {
+        await page.keyboard.press('2')
+        await advance(600)
+        await page.keyboard.press('Space')
+      } else {
+        for(let i=0;i<4;i++) await page.keyboard.press('ArrowRight')
+        await page.keyboard.down('Space')
+        await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+        await page.keyboard.up('Space')
+        assert.match(await practice.locator('[role=status]').innerText(),/Contact interrupted/)
+        await page.keyboard.down('Space')
+        await advance(1600)
+        await page.keyboard.up('Space')
+      }
+      await page.waitForSelector('.conversation[open] h3:has-text("Practice")')
+      const retry = await portrait(hammer?'master-wry':'master-edge-wry',stage+'-retry')
+      assert.match(retry,hammer?/That’s the middle/:/Good lift. The spine rode high/)
+      assert.deepEqual(await read(),earned)
+      await page.evaluate(()=>{
+        delete performance.now
+        for(const key of ['keydown','keyup']) document.removeEventListener(key,window.markLesson,true)
+      })
+      await page.getByRole('button',{name:'Try again',exact:true}).click()
+      await page.waitForSelector(id+'.training[open]')
       await page.keyboard.press('Escape')
-      await returned('#lesson-'+stage)
+      await returned(entry)
+      assert.deepEqual(await read(),earned)
     }
     await resetLessons()
     await lesson('hammer',false)
     await lesson('grind',true)
+    // Compare against a paid plain dagger at the same skill, before any work XP.
+    await openForge(page)
+    await page.click('[data-family="3"]')
+    for(let i=0;i<4;i++)await page.locator('[data-pattern="1"]').evaluate(b=>b.click())
+    await page.click('#makeA')
+    await page.waitForSelector('#anvil:not(.training)')
+    assert.deepEqual(await geometry('#anvil'),sizes['#anvil'])
+    await shot('paid-anvil')
+    await stages.hammer(page)
+    await stages.heat(page)
+    await page.waitForSelector('#grind:not(.training)')
+    assert.deepEqual(await geometry('#grind'),sizes['#grind'])
+    await shot('paid-wheel')
+    console.log('Practice and paid scenes, zones, brackets, gauges and buttons match at 1280 × 720')
     await resetLessons()
     await page.setViewportSize({width:800,height:520})
     await lesson('hammer',true)
@@ -142,8 +233,9 @@ const { career, seed, workshopUrl } = require('./career-fixture.cjs')
     await page.click('#lesson-hammer')
     await page.waitForSelector('.conversation[open].textOnly')
     await page.click('.conversation[open] .primary')
-    await page.waitForSelector('#scrapLesson.textOnly .primary:focus')
-    assert.match(await page.innerText('#scrapLesson'),/white line crosses the gold/)
+    await page.waitForSelector('#anvil .coach.textOnly')
+    await page.waitForSelector('#anvil .primary:focus')
+    assert.match(await page.innerText('#anvil'),/white line crosses the gold/)
     await page.getByRole('button',{name:'Later',exact:true}).click()
     await returned('#lesson-hammer')
     assert(!(await read()).shop.apprentice.hammer)

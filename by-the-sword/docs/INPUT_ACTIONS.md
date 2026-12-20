@@ -35,7 +35,7 @@ Starting or restoring a career requests fullscreen on the final activation. Choo
 | Context | Keyboard and mouse | Xbox | Effect and coverage |
 | --- | --- | --- | --- |
 | First Morning | Click or Enter on the focused response. Escape keeps the current step. | A once per response. B keeps the step. | The hammer, ten nails and sale are required. A held press cannot skip a response. Reload resumes unpaid steps. |
-| Master’s lessons | Choose Try or Later in the portrait. Strike with click or Space. Hold and release the primary button or Space at the wheel. Escape leaves. | A accepts, RT strikes, hold and release RT to lift. B leaves. | One attempt earns the corresponding benefit. A cancelled hold earns nothing. Choose the lesson again from Overview to resume or reread. |
+| Master’s lessons | Select Base with 1 or a click. Click Strike or press Space. At the wheel use ← / → to reach 18–22°, then hold Contact or Space, steer and release in gold. Escape leaves. | A accepts. LS selects the zone or steers the bevel. RT strikes or holds Contact. Release RT to lift. B leaves. | Practise one strike or one base pass with the career controls. The first completed attempt earns the benefit. A cancelled hold earns nothing. Try again immediately or return from Overview. |
 | Edwin and the letters | In Overview choose Take, Hand over, Accept or Decline. Close a portrait with Review later or Escape. | Move with the stick or D-pad and select with A. B closes a portrait. | Only acceptance sets a letter deadline. Returning later keeps the offer. Declining starts a quiet interval. |
 | Master’s private replies | Click a reply or choose with arrows and Enter. | D-pad and A. | After a lost quench either reply keeps the same replacement. No timed action is interrupted. |
 

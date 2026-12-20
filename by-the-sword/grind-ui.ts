@@ -7,6 +7,7 @@ import {
   alignment, drift, grind, improvementLimit, inspectPass, liftHalfWidth, onTarget, reworkOffer, stockPass, reworkStock,
   sections, step, sweepMs, timing, type Pass, type Trace,
 } from './grind'
+import { coach, type Practice } from './station-lesson'
 import type { Shop } from './smithy'
 import type { StageResult } from './workpiece'
 import { bevelDegrees, grindScene } from './grind-scene'
@@ -72,7 +73,19 @@ export function returnToWheel(state, item, changed: (message:string)=>void) {
 
 export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void, setAside: () => void,
   retry?: ReturnType<typeof stockPass>) {
-  const piece = shop.pending[0], settings = retry?.settings ?? piece.challenges.grind
+  openWheel({shop,commit,retry}, title, setAside)
+}
+
+export function practiseWheel(lesson: Practice) {
+  openWheel({lesson}, lesson.title, lesson.leave)
+}
+
+type WheelJob = {shop: Shop; commit: (trace: Trace) => void; retry?: ReturnType<typeof stockPass>} | {lesson: Practice}
+
+function openWheel(job: WheelJob, title: string, setAside: () => void) {
+  const lesson = 'lesson' in job ? job.lesson : undefined
+  const retry = 'shop' in job ? job.retry : undefined
+  const settings = 'shop' in job ? retry?.settings ?? job.shop.pending[0].challenges.grind : job.lesson.settings
   const sweep = sweepMs(settings), liftHalf = liftHalfWidth(settings)
   const trace: Trace = { passes: retry?.passes ?? [] }
   const dialog = document.createElement('dialog')
@@ -111,6 +124,17 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   let section = 0, angle = 0, start = 0, frame = 0
   let holding: number | 'space' | 'pad' | undefined
   let pass: Pass
+  const say = lesson && coach(dialog, lesson, 'grind')
+  function guide() {
+    if (!say) return
+    const aligned = onTarget(angle)
+    contact.disabled = !aligned
+    say(aligned ?
+      'There. Hold Contact and keep the bevel in gold. Ease left as it drifts. Let go when Lift reaches 50.' :
+      angle < 45 ? 'Start with the angle. Raise the spine until the bevel sits in gold. Aim for 20°. The stone can wait.' :
+      'Lower the spine a touch. Bring the bevel back into gold before you touch the stone.')
+    note.textContent = aligned ? '2 of 2 · Grind and lift' : '1 of 2 · Set the bevel to 18–22°'
+  }
 
   function draw(elapsed: number) {
     const position = timing(elapsed, sweep)
@@ -138,11 +162,15 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     note.textContent = (trace.passes.length === sections.length ? 'Rework · ' : '') +
       sections[section] + ' pass · Adjust even while holding.'
     if (retry) note.textContent += ' Lift commits this pass, even if worse.'
-    contact.focus()
+    guide()
+    if (contact.disabled) right.focus()
+    else contact.focus()
     draw(0)
   }
 
   function review() {
+    if (!('shop' in job)) return
+    const {shop} = job, piece = shop.pending[0]
     draw(0)
     play.hidden = true
     rows[section].classList.remove('current')
@@ -178,7 +206,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     frame = requestAnimationFrame(tick)
   }
   function begin(source: number | 'space' | 'pad', stamp: number) {
-    if (play.hidden || holding !== undefined || document.hidden) return
+    if (play.hidden || holding !== undefined || document.hidden || contact.disabled) return
     holding = source
     void grindSound()
     start = stamp
@@ -193,6 +221,7 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     if (at >= sweep) return
     angle += delta
     if (holding !== undefined) pass.turns.push({ at, delta })
+    else guide()
     draw(at)
   }
   function stop() {
@@ -206,19 +235,31 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     if (holding === undefined) return
     stop()
     draw(0)
-    note.textContent = 'Contact interrupted. Hold again to restart this pass.'
+    guide()
+    if (!contact.disabled) note.textContent = 'Contact interrupted. Hold again to restart this pass.'
   }
   function lift(source: number | 'space' | 'pad', stamp: number) {
     if (holding !== source) return
     if (document.hidden) return interrupt()
     stop()
     pass.lift = Math.max(0, stamp - start)
-    if (retry) {
+    if (retry && 'shop' in job) {
       close()
-      commit({ passes:trace.passes, rework:pass })
+      job.commit({ passes:trace.passes, rework:pass })
       return
     }
     const result = inspectPass(pass, section, settings)
+    if (lesson) {
+      const fault = (name:string) => result.reasons.includes('base-' + name)
+      const feedback = fault('early') ? 'A little early. Feel that ridge by the guard? Give it another breath.' :
+        fault('late') ? 'Too late. You’ve taken too much off. Good thing it was my scrap.' :
+        fault('angle-high') ? 'Good lift. The spine rode high. Ease left as the bevel drifts right.' :
+        fault('angle-low') ? 'Good lift. Keep the spine up a touch. Watch the gold on the top gauge.' :
+        'Clean away. Run a nail along that edge and it won’t catch.'
+      close()
+      lesson.finish(result.score === 100, feedback)
+      return
+    }
     rows[section].querySelector('span')!.textContent = diagnosis(result.reasons, sections[section])
     if (trace.passes.length === sections.length) trace.rework = pass
     else trace.passes.push(pass)
@@ -229,6 +270,10 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
   const aside = find('.setAside')
   aside.onclick = () => {
     interrupt()
+    if (lesson) {
+      close()
+      return setAside()
+    }
     if (retry) return close()
     confirmAction('Set the piece aside? Your next attempt starts at the first grinding pass.', () => {
       close()
@@ -267,7 +312,10 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     button.onpointerdown = e => { if (e.button === 0) turn(delta, e.timeStamp) }
     button.onclick = e => { if (!e.detail) turn(delta, e.timeStamp) }
   }
-  dialog.oncancel = e => e.preventDefault()
+  dialog.oncancel = e => {
+    e.preventDefault()
+    if (lesson) aside.click()
+  }
   dialog.onkeydown = e => {
     e.stopPropagation()
     if (e.repeat && (e.key === ' ' || e.key === 'Enter')) return e.preventDefault()
@@ -293,9 +341,9 @@ export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void,
     dialog.remove()
   }
   accept.onclick = () => {
-    if (!dialog.open || accept.hidden) return
+    if (!dialog.open || accept.hidden || !('shop' in job)) return
     close()
-    commit(trace)
+    job.commit(trace)
   }
   document.body.append(dialog)
   dialog.showModal()

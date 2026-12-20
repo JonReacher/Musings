@@ -1,39 +1,9 @@
-#scrapLesson .lessonTrack {
-  position:relative;
-  margin:23px 5px 12px;
-  height:32px;
-  background:#1d1009;
-  box-shadow:0 0 0 1px #8b5421,0 1px 0 1px #ffe3a2;
-}
-.lessonTrack b,.lessonTrack i,.lessonTrack span {
-  position:absolute;
-  top:0;bottom:0;left:50%;
-  transform:translateX(-50%);
-  background:#f3be58;
-}
-.lessonTrack i {background:#fff1bc;top:6px;bottom:6px}
-.lessonTrack span {
-  width:4px;
-  top:-7px;bottom:-7px;
-  background:white;
-  box-shadow:0 0 0 2px #251306;
-}
-#scrapLesson .bands {
-  display:flex;
-  justify-content:space-between;
-  gap:12px;
-  font-size:18px;
-  font-variant-numeric:tabular-nums;
-}
-#scrapLesson .answers .primary {flex:2.5}
-#scrapLesson .answers button {padding-inline:6px}
 @media(max-height:620px),(max-width:900px) {
   .conversation.masterLesson:not(.textOnly) .likeness {
     display:block;
     flex-basis:min(33%,48dvh);
     min-height:min(40vw,70dvh);
   }
-  #scrapLesson .bands {font-size:16px}
 }
 @media(max-width:600px) {
   .conversation.masterLesson:not(.textOnly) .likeness {
@@ -45,4 +15,61 @@
   .masterLesson:not(.textOnly) .account :is(small,h2) {display:block;padding-left:78px}
   .masterLesson:not(.textOnly) .account h2 {font-size:19px;min-height:62px;align-content:center}
   .masterLesson:not(.textOnly) .account small {letter-spacing:1px;font-size:11px}
+}
+
+/* Keep the station at its career width. The master stands to its left. */
+:is(#anvil,#grind).training {
+  --panel:min(32vw,312px);
+  --extra:calc(var(--panel) + 12px);
+  width:min(96vw,calc(var(--station) + var(--extra)));
+  padding-left:calc(var(--extra) + var(--gutter));
+  min-height:min(542px,90dvh);
+}
+.training .coach {
+  position:absolute;inset:12px auto 12px 12px;width:var(--panel);
+  display:flex;flex-direction:column;text-align:left;
+  border:1px solid #ba8643;
+  background:var(--vellum);color:#2e1808;
+}
+.training .likeness {
+  position:relative;flex:1;min-height:0;border-bottom:2px solid #7b491e;
+  background:#261207;
+}
+.training .coach img {object-position:50% 5%}
+.training .coach.textOnly {justify-content:center}
+.training .textOnly .likeness {display:none}
+.training .guidance {padding:16px 18px;box-shadow:inset 0 0 20px #54260655}
+.training .teacherName {font:600 clamp(15px,1.55vw,19px) Cinzel,serif;color:#5a2609}
+.training blockquote {margin:7px 0 12px;font:italic 20px/1.17 'EB Garamond',serif}
+.training .bands {border-top:1px solid #8c592b90;padding-top:8px;font-size:17px;color:#552406}
+#grind.training .keys .primary:disabled {opacity:.5;cursor:default}
+@media(max-height:620px),(max-width:900px) {
+  .training .guidance {padding:12px}
+  .training blockquote {font-size:18px}
+  .training .bands {font-size:16px}
+  #grind.training .scene {height:92px}
+}
+@media(max-height:560px) {
+  #grind.training .gauge {margin-block:4px 9px}
+  #grind.training p {margin:4px 0}
+  #grind.training button {min-height:35px;height:37px}
+  #grind.training .scene {height:80px}
+  #anvil.training .work {height:88px}
+  #anvil.training p {margin:4px 0}
+  :is(#grind,#anvil).training {padding-block:10px}
+}
+@media(max-width:680px) {
+  :is(#anvil,#grind).training {padding:12px;min-height:0}
+  .training .coach {position:static;flex-direction:row;width:100%;margin-bottom:10px}
+  .training .likeness {flex:0 0 22%;border:0}
+  .training .guidance {flex:1;padding:8px 12px}
+  .training blockquote {font-size:17px;margin:4px 0}
+  .training .bands {font-size:15px;padding-top:3px}
+  :is(#anvil,#grind).training[open] {display:flex;flex-direction:column}
+  .training .coach {order:-1}
+  #anvil.training .work {height:88px}
+  #anvil.training .smithHammer {--width:78px}
+  #anvil.training p {margin:4px 0}
+  .training .likeness img {object-position:50% 18%}
+  :is(#anvil,#grind).training > * {flex-shrink:0}
 }

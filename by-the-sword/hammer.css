@@ -1,4 +1,7 @@
-#anvil { text-align:center; width:min(94vw,610px); padding:clamp(16px,3dvh,30px) }
+#anvil {
+  --station:610px; --gutter:clamp(16px,3dvh,30px);
+  text-align:center; width:min(94vw,var(--station)); padding:var(--gutter);
+}
 #anvil small, #anvil b { color:#f6d499 }
 #anvil h2 { margin:6px 0 }
 #anvil p { font:18px/1.25 'EB Garamond',serif; margin:14px auto }
@@ -33,7 +36,7 @@
 #anvil .accept, #anvil .primary { background:#e8c888; color:#25180c }
 #anvil [hidden] { display:none }
 @media(max-height:760px) {
-  #anvil {padding:15px 22px}
+  #anvil {--gutter:22px;padding:15px var(--gutter)}
   #anvil h2 {font-size:21px}
   #anvil p {margin:8px auto}
   #anvil .beat {margin:15px 2px 9px}

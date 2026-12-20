@@ -31,8 +31,23 @@ type Conversation = {
   required?: boolean
 }
 
-// A lesson and a conversation share the same frame, but own their controls separately.
-export function portraitDialog(talk: Pick<Conversation, 'speaker'|'portrait'|'place'|'message'|'heading'>) {
+export function loadPortrait(dialog: HTMLElement, portrait: Conversation['portrait']) {
+  const img = dialog.querySelector('img')!
+  const expression = masterExpressions[portrait]
+  const missing = () => dialog.classList.add('textOnly')
+  img.onerror = missing
+  if (expression) {
+    img.alt = expression
+    img.onerror = () => {
+      img.onerror = missing
+      img.alt = ''
+      img.src = 'textures/portraits/master.webp'
+    }
+  }
+  img.src = 'textures/portraits/' + portrait + '.webp'
+}
+
+function portraitDialog(talk: Pick<Conversation, 'speaker'|'portrait'|'place'|'message'|'heading'>) {
   const dialog = document.createElement('dialog')
   dialog.className = 'conversation'
   dialog.innerHTML = `<div class="likeness"><img alt=""></div>
@@ -42,20 +57,8 @@ export function portraitDialog(talk: Pick<Conversation, 'speaker'|'portrait'|'pl
       </div>
       <div class="answers"></div>
     </div>`
-  const img = dialog.querySelector('img')!
-  const expression = masterExpressions[talk.portrait]
-  const missing = () => dialog.classList.add('textOnly')
-  img.onerror = missing
-  if (expression) {
-    dialog.classList.add('masterLesson')
-    img.alt = expression
-    img.onerror = () => {
-      img.onerror = missing
-      img.alt = ''
-      img.src = 'textures/portraits/master.webp'
-    }
-  }
-  img.src = 'textures/portraits/' + talk.portrait + '.webp'
+  if (masterExpressions[talk.portrait]) dialog.classList.add('masterLesson')
+  loadPortrait(dialog, talk.portrait)
   dialog.querySelector('small')!.textContent = talk.place
   dialog.querySelector('h2')!.textContent = talk.speaker
   dialog.querySelector('blockquote')!.textContent = '“' + talk.message + '”'
