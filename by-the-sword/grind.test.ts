@@ -18,7 +18,7 @@ function prepare(count = 1, weak = false) {
   const state = { shop, silver: 0, signature, count: 1, archive: [], skill: 0, royal: false, finish: 2 }
   acceptCommission(state)
   const save = () => {}
-  assert(beginWork(shop, 0, [1,1,1,1], signature, count, save, commission(state)))
+  assert(beginWork(shop, count > 1 ? 3 : 0, [1,1,1,1], signature, count, save, count > 1 ? undefined : commission(state)))
   const strikes = (weak ? [0,0,0,1,1,2] : [0,0,1,1,2,2]).map(zone => ({ zone, elapsed: 600 }))
   assert(resolveStage(state, 1, 'hammer', hammer, { strikes }, save))
   assert(resolveStage(state, 1, 'quench', quench, 60, save))
@@ -79,7 +79,7 @@ assert(score(tip(steady(1, .8 * sweep))).stockLeft![2] < 0)
 assert.equal(score({ ...tip(low), rework: rushed }).score, early.score)
 assert(early.score < tilted.score)
 const offer = reworkOffer(state.shop, repair.passes)
-assert.deepEqual(offer, { section: 2, stamina: 6, minutes: 45, eligible: true })
+assert.deepEqual(offer, { section: 2, stamina: 12, minutes: 45, eligible: true })
 const tired = prepare()
 tired.shop.stamina = settings.stamina
 const before = structuredClone(tired)
@@ -93,7 +93,7 @@ const stock = [...state.shop.stock]
 const save = () => {
   saves++
   assert.equal(calendarMinute(state.shop), 735)
-  assert.equal(state.shop.stamina, 74)
+  assert.equal(state.shop.stamina, 28)
   assert.equal(state.shop.pending.length, 0)
   assert.deepEqual(state.shop.items[0].results.grind, capped)
 }

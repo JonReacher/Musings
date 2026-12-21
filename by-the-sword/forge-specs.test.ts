@@ -23,7 +23,7 @@ function forge(index: number, draft = preset(0, requestFor(index)!.intent),
   const shop = fresh()
   const state: any = {shop, signature:{m:16, initials:''}, silver:0, count:index, skill:1, archive:[], finish:0}
   Object.assign(shop, {practice: 1, xp: (options.smith ?? 12) * 10, items: []})
-  if (index === 2) { shop.stock[1] = 1; shop.stock[4] = 2 }
+  shop.stock[1] = 1; shop.stock[4] = 4
   init(shop)
   const save = () => recordCommissionWork(state)
   assert(acceptCommission(state))
@@ -56,7 +56,7 @@ function forge(index: number, draft = preset(0, requestFor(index)!.intent),
   const item = shop.items[0]
   assert(hasMeasurements(item))
   assert.deepEqual(item.finished, measure(0, item.parts, item.material, original, item.results))
-  assert.equal(shop.stamina, 80)
+  assert.equal(shop.stamina, 40)
   assert.equal(shop.shift.minute, 690)
   const bout = swordBout(index === 1, item.finished)
   const evaluation = evaluatePatron(job, {...item, f:state.finish})

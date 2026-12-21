@@ -18,7 +18,7 @@ function forge(state, parts, intent = 1) {
 }
 function handover(intent = 1, parts = [1,6,6,6]) {
   const shop = fresh()
-  Object.assign(shop,{xp:150, practice:1, items:[], stock:Array(9).fill(12)})
+  Object.assign(shop,{xp:150, practice:1, items:[], stock:Array(9).fill(16)})
   init(shop)
   const state:any = {shop,signature:stamp,archive:[],count:2,skill:2,finish:2,silver:10}
   assert(acceptCommission(state,2))
@@ -128,8 +128,10 @@ assert.equal(state.patrol.completed,letter.orderId)
 assert.equal(patrolSale(state)?.id,1)
 assert.equal(follow(state).length,0)
 assert.deepEqual(offers(state).map(j=>j.title),['Tide Line'])
+rest(state)
 assert(acceptCommission(state,3))
 state = reload(deliver(state,false,forge(state,[1,1,1,1])))
+rest(state)
 assert(acceptCommission(state,2))
 const first = reload(state.patrol)
 state = reload(deliver(state,false,forge(state,[1,1,1,1])))

@@ -77,7 +77,7 @@ All eight attempts scored **100 / 100 / 100**, spent 40 stamina, advanced from 0
 
 ## Reproduce the comparison
 
-From `by-the-sword/`, run `npm ci`, `npm run build` and `python -m http.server 3000 -d dist`. In a second terminal run `node performance.cjs`. For an earlier build, serve its frozen `dist/` on port 3001 and run `MAKERS_URL=http://127.0.0.1:3001 node performance.cjs` with the same script. Set `CHROMIUM_PATH` if needed. Use `HEADED=1` on the laptop, keep the tab visible and check the reported renderer. The script uses a fresh browser profile, independent of player saves.
+From `by-the-sword/`, run `npm ci`, `npm run build` and `python -m http.server 3000 -d dist`. In a second terminal run `node performance.cjs`. For an earlier build, serve its frozen `dist/` on port 3001 and run `LEGACY_FORGE=1 MAKERS_URL=http://127.0.0.1:3001 node performance.cjs` with the same script. Set `CHROMIUM_PATH` if needed. Use `HEADED=1` on the laptop, keep the tab visible and check the reported renderer. The script uses a fresh browser profile, independent of player saves.
 
 The [benchmark](../performance.cjs) repeats a Smithing 12 save with five swords and five daggers, ten engraved guards and the same seeded scenery. It uses the title's Load Game flow, Windowed mode, muted sound and Performance graphics. Entry runs from selecting the autosave to removal of the title screen. Transfer totals cover resources through entry, excluding the HTML document. The first visit uses a fresh browser cache. Three reloads warm the HTTP cache and recreate the scene.
 

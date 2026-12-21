@@ -177,7 +177,7 @@ async function run(page, url) {
       console.log(i ? 'Warm ' + i : 'Cold', result)
       assert.deepEqual(result.scores, [100, 100, 100])
       assert.equal(result.minute, 690)
-      assert.equal(result.stamina, 80)
+      assert.equal(result.stamina, process.env.LEGACY_FORGE === '1' ? 80 : 40)
       assert.equal(result.coveredDraws, 0)
       assert.deepEqual(errors, [])
     }

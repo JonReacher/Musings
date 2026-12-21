@@ -18,20 +18,22 @@ import {sword,style} from './sword'
 import {best,market} from './exhibits'
 import {goal,offers,nextVisitor,refreshment,snacks} from './shift'
 import {supplyIcon} from './atelier'
+import {localStock, supplies, supplyOffer, supplyQuantity, wroughtCost, forageOffer, forageMinutes} from './supplies'
 import {paper} from './broadside'
-import {roll,record,lots,tally,supplies} from './craft'
+import {roll,record,lots,tally} from './craft'
 import {ledger} from './ledger'
 import {assistants, employed, worker as assistantState} from './assistants'
 import {buyTransport, horseLoad, stable, stablePrices, wagonLoad} from './trade-trips'
 import {assistantRoster} from './assistant-roster'
-import {busy,work,buyBillet,advanceWork,forecast,clock,init,duration} from './shift'
+import {busy,work,buyBillet,buySupply,forage,advanceWork,forecast,clock,init,duration} from './shift'
 import {firstPerson} from './first'
 import {emblem,spread} from './journal'
+import {recipeBook} from './recipe-book'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
-import {materials as mat,forgeEnergy,types,perks,level,points,limit,ready,skill,stamina,cost,recipes,refine,smelt} from './smithy'
+import {materials as mat,forgeCost,types,perks,level,points,limit,ready,skill,stamina,cost,refiningCosts,refine,smelt} from './smithy'
 
-const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Village orders'}
+const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Village orders',13:'Recipe book'}
 for(const station of stations){
  if(station.panel!==null)panelNames[station.panel]=station.id==='display'?'Finest stock':station.name
 }
@@ -80,24 +82,32 @@ function commit(msg,step=''){
 }
 function bag(){
  return '<div class="bag">'+mat.map((m,i)=>`<div>${supplyIcon(i)}<div><b>${s.stock[i]}</b> ${m}<div class="by">${tally(lots(s)[i])}</div></div></div>`).join('')+'</div>'+billets.filter(b=>bundles(s,b.id)).map(b=>'<p>'+b.name+' billets · '+bundles(s,b.id)+'</p>').join('')}
+function plannedCost(){
+ const order=learning(s)&&!state.active?{type:3}:job()
+ const type=order?.type??0
+ const tier=Math.max(order?.tier??1,(order?.material??4)-3)
+ return forgeCost(type,tier,billets.some(b=>bundles(s,b.id)>0))
+}
 function next(): [number,string,string?] {
  const task=workshopTask(s)
  if(task)return task
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
- if(state.active&&s.items.some(a=>!reserved(s,a.id)&&evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
+ if(state.active&&s.items.some(a=>a.id&&!reserved(s,a.id)&&evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
  const a=s.apprentice
+ if(forageOffer(state).allowed)
+   return [2,'Go foraging at Trade for the missing supplies for a dagger.','forage']
  if(learning(s)&&!state.active){
    if(a.edwin==='accepted'&&s.shift.goods[1]>=4)return [-1,'Edwin’s shoes are ready. Hand them over here or keep working for stock.']
    const practice=daggerWait(s)
    const shoes=a.edwin==='accepted'||(!a.shoes&&s.day>=4)
    if(shoes&&(s.stock[2]<2||s.stamina<11)){
-     if(s.stamina<11||s.lootDay===s.day)return [4,'Rest to recover stamina and refresh free salvage.','rest']
-     return [2,'Collect free salvage for two ore, enough for four horseshoes.','loot']
+     if(s.stamina<11)return [4,'Rest to recover stamina.','rest']
+     return [2,'Buy ore at Trade. Four horseshoes take two ore.']
    }
    if(shoes)
      return [3,'Choose Tools → Horseshoes. Two ore make four shoes. Sell from Tools or save them for Edwin.']
    if(practice&&!a.toolDays.includes(s.day)&&a.toolDays.length<3&&!s.stock[2])
-     return s.lootDay===s.day?[4,'Rest to refresh free salvage.','rest']:[2,'Collect free salvage for nail work.','loot']
+     return [2,'Buy one iron ore at Trade for nail work.']
    if(s.stamina>=8&&s.stock[2]&&practice&&!a.toolDays.includes(s.day)&&a.toolDays.length<3)
      return [3,'Make nails or horseshoes at Tools today. You can sell spare batches there.','nails']
    if(a.first&&!a.sale&&s.items.some(item=>item.type===3&&item.id&&!reserved(s,item.id)&&item.quality!=='Rough'))
@@ -108,25 +118,25 @@ function next(): [number,string,string?] {
      return [-1,'Practise '+lessonName[lesson].toLowerCase()+' with the master before spending iron.','lesson']
    if(a.sale&&a.second&&level(s)>=12)return [3,'Make for stock, practise a sword or take the day for trade.']
  }
- if(s.stamina<10)return [4,'Sleep at the cot to recover stamina and refresh daily salvage.','rest']
- if(!s.stock[1]&&s.stock[0]<2&&s.lootDay===s.day)return [4,'Rest to refresh daily salvage.','rest']
- if(!s.stock[1])return s.stock[0]>=2?[0,'Turn two hardwood into charcoal at Refine.','ref0']:[2,'Collect daily salvage for more hardwood.','loot']
- const billetReady=billets.some(b=>bundles(s,b.id)>0)
- if(!billetReady&&!s.stock[4]&&s.items.some(a=>!a.id))return s.stamina<16?[4,'Rest before smelting.','rest']:[1,'Smelt a spare relic for metal and a design.','smelt']
- if(level(s)<10&&!s.stock[2])return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect ore with your daily salvage.','loot']
+ if(s.stamina<10)return [4,'Sleep at the cot to recover stamina.','rest']
+ if(!s.stock[1])return s.stock[0]>=2?[0,'Turn two hardwood into charcoal at Refine.','ref0']:[2,'Buy hardwood or charcoal at Trade.']
+ const plan=plannedCost()
+ if(plan.mat===4&&s.stock[4]<plan.bars&&s.items.some(a=>!a.id))return s.stamina<16?[4,'Rest before smelting.','rest']:[1,'Smelt a worn weapon for metal and a chance to learn a design.','smelt']
+ if(level(s)<10&&!s.stock[2])return [2,'Buy iron ore at Trade for nail work.']
  if(!s.practice||(level(s)<5&&s.stock[2]))return [3,'Choose Forge → Tools and make nails. Reach Smithing 5 to choose your mark. You can sell nails later in Production.','nails']
  if(ready(s)&&!state.signature)return [3,'Choose your mark, then trace the points or use the step button.','mark']
  if(points(s)>0&&level(s)>=limit(s))return [6,'Raise Endurance to keep gaining Smithing XP.']
  if((state.active?.type===0||learning(s)&&s.apprentice.sale&&s.apprentice.second)&&level(s)<12){
-   if(s.stock[2]<2)return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect daily salvage for horseshoe ore.','loot']
+   if(s.stock[2]<2)return [2,'Buy ore at Trade for horseshoes.']
    return s.stamina<11?[4,'Rest for horseshoe work.','rest']:[3,'Make horseshoes in Tools to reach Smithing 12.']
  }
- if(level(s)<10||(!billetReady&&s.stock[4]<2)){
+ if(level(s)<10||(plan.mat===4&&s.stock[4]<plan.bars)){
  if(ready(s)&&level(s)<10&&s.stock[2])return [3,'Make nails at Tools to reach Smithing 10 for your first dagger.','nails']
  if(s.stock[3]>=2)return [0,'Refine two crude iron into wrought iron.','ref2']
  if(s.stock[2])return [0,'Refine one iron ore into crude iron.','ref1']
- return s.lootDay===s.day?[4,'Rest to refresh daily salvage.','rest']:[2,'Collect daily salvage for ore and spare metal.','loot']}
- if(s.stamina<forgeEnergy)return [4,'Rest before starting a piece.','rest']
+ return [2,'Buy ore or a worn dagger at Trade.']}
+ if(plan.mat>4&&s.stock[plan.mat]<plan.bars)return [0,'Check the recipe book. You need '+plan.bars+' '+mat[plan.mat]+' for this order.']
+ if(s.stamina<plan.energy)return [4,'Rest before starting a piece. You need '+plan.energy+' stamina.','rest']
  if(learning(s)&&!state.active){
    if(daggerWait(s))return [3,'Use Tools for stock or rest at the cot. '+daggerWait(s)]
    return [3,'Choose Dagger and fit a Tier I blade, guard, grip and pommel. Shape each section, quench in gold and lift at 50. Finish two daggers and sell one of Common quality or better.']
@@ -151,10 +161,10 @@ function askMaster(){
      i===3&&s.apprentice.training==='tools'?'The mill’s paid up. Fill the rack now. Ten nails to a batch, four shoes to a horse.':
      step==='mark'?'Put your mark on the pommel. When someone asks who made that blade, it’ll answer for you.':
      step==='ref1'?'Start with the ore and a charcoal. That gives you two lumps of crude iron. We’ll work them once more.':
-     step==='ref2'?'One more charcoal and those two lumps will give you the two wrought bars for a dagger. Save a charcoal for the forge.':
+     step==='ref2'?'One more charcoal and those two lumps will give you two wrought bars. Save a charcoal for the forge.':
      i===0?'Two pieces of hardwood. Let them char slowly. You’ll want fuel for the smelter and another charcoal for the forge.':
      i===1?'Smelt an old weapon with one charcoal. You’ll get two bars back. Mind which one you pick. It won’t be a weapon again.':
-     i===2?'Collect the free salvage at Trade. It comes in each morning. Keep your silver for what you can’t find.':
+     i===2?'The merchant can supply two swords a week. Need more? Take the road to Wulfhamstead and ask Nell for supplies.':
      i===4?'Leave the fire to me. I’d rather have you back in the morning with all your fingers.':
      i===5&&!state.active&&!s.apprentice.sale?'Sell a sound dagger from stock. Your mark goes with it, and so does your name.':
      s.apprentice.invitation===0?'Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.':
@@ -180,8 +190,6 @@ function askMaster(){
    message=last?.title==='Last Crossing'&&hammer?.reasons?.includes('even')
      ?'Straight from end to end. Well, that’s a nuisance. I had a lovely long lecture ready.'
      :'Let Iven finish. Last time I guessed what the watch wanted, I spent a week shortening spear shafts.'
- }else if(state.active?.index===1&&state.active.replacement){
-   message='You’ve seen my first sword. It’s holding the shutter open. Come on, there’s another blank.'
  }else if(!state.count&&!state.active&&!s.practice){
    message='Osric wants a knife? Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.'
  }else if(knife){
@@ -235,7 +243,7 @@ function meetPatron(j,returnTo,accepted,stale){
  const {terms,due,pay}=briefTerms(j)
  const conditions=[terms,due+' · Due day '+(day+j.days-1),pay]
  if(j.matchParts)conditions.unshift(matchTerms(j))
- if(j.index===1)conditions.push('Metal and charcoal supplied')
+ if(j.index===1)conditions.push('Bring your own metal and charcoal')
  converse({
    speaker:j.client, portrait:patronPortrait(j.index)!, place:'River Gate · Commission', heading:j.title,
    message:j.brief, terms:conditions,
@@ -271,11 +279,11 @@ function patrons(){
  const accept=()=>{if(acceptCommission(state,j.index)){
    commit('Accepted · '+j.title)
  }}
- const button=active?(j.replacement?'<p>Replacement supplies issued.</p>':'')+(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
+ const button=active?(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
  (j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
    if(releaseBrief(state,j))commit('Brief released. Your stock is unchanged.')
  },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,accept,true,'brief'+j.index)
- return heading+'<p class="request">“'+j.brief+'”</p><div class="by">'+witness+(j.matchParts?matchTerms(j)+'<br>':'')+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Metal and charcoal supplied':'')+'</div>'+button
+ return heading+'<p class="request">“'+j.brief+'”</p><div class="by">'+witness+(j.matchParts?matchTerms(j)+'<br>':'')+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Bring your own metal and charcoal':'')+'</div>'+button
  }).join('<hr>')
 }
 function patrolNote(){
@@ -336,10 +344,10 @@ const clockTimer=setInterval(()=>{
  hud()
 },500)
 function refinery(){
- return worker()+recipes(s).map(([[a,n],[b,k],min],i)=>{
- const energy=cost(s,10),seconds=duration(s,!i?2.5:i<4?3.5:5)
- const ok=skill(s)>=min&&s.stock[a]>=n&&(!i||s.stock[1]>=1)&&stamina(s)>=energy
- return action(n+' '+mat[a]+' → '+k+' '+mat[b]+(i===7?' + 1 crude iron':'')+'<div class="by">'+(skill(s)<min?'Requires Smithing '+min:(i?'1 charcoal · ':'')+energy+' stamina · '+forecast(s,30))+'</div>',()=>run('Refining '+mat[b],seconds,()=>{
+ return worker()+refiningCosts(s).map(({input:[a,n],output:[b,k],min,energy,charcoal,crude},i)=>{
+ const seconds=duration(s,!i?2.5:i<4?3.5:5)
+ const ok=skill(s)>=min&&s.stock[a]>=n&&s.stock[1]>=charcoal&&stamina(s)>=energy
+ return action(n+' '+mat[a]+' → '+k+' '+mat[b]+(crude?' + '+crude+' crude iron':'')+'<div class="by">'+(skill(s)<min?'Requires Smithing '+min:(charcoal?charcoal+' charcoal · ':'')+energy+' stamina · '+forecast(s,30))+'</div>',()=>run('Refining '+mat[b],seconds,()=>{
  const q=roll(level(s),min).q
  const msg=refine(s,i)
  if(!msg)return
@@ -360,29 +368,42 @@ function smelter(){
  advanceWork(state,45)
  commit(msg,'smelt')
  }),!reserved(s,item.id)&&s.stock[1]>=1&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')}
-function quote(cost){
- const n=state.silver-cost
- return n<0?(-n)+' silver short':n+' silver left'}
 function trade(){
- return (!s.shift.tools?action('Improve bench · 45 silver · 10% faster routine work',()=>{state.silver-=45;s.shift.tools=true;commit('Bench improved')},state.silver>=45):'')+(action('Sell from stock →',()=>studio.open(true),true,'tradeStudio'))+action('Collect salvage · Free daily',()=>{
- const type=(s.day-1)%types.length,tier=Math.min(5,2+Math.floor(level(s)/20))
- s.items.push({type,tier,name:'Salvaged '+types[type]});s.stock[0]+=4;s.stock[2]+=2;s.lootDay=s.day
- commit('+4 hardwood · +2 ore · '+types[type],'loot')},s.lootDay!==s.day,'loot')+
- supplies.map(({material:i,price})=>{
- return action('Buy 4 '+mat[i]+' · '+price+' silver<div class="by">'+s.stock[i]+' in stock · '+forecast(s,15)+' · '+quote(price)+'</div>',()=>{
- state.silver-=price;advanceWork(state,15);s.stock[i]+=4;commit('Bought 4 '+mat[i]+' · −'+price+' silver')},state.silver>=price,'buy'+i)
+ const stock=localStock(s), local=billets[0]
+ const reset=(stock.week+1)*7+1
+ const recovery=forageOffer(state)
+ const found=[recovery.iron&&recovery.iron+' iron ore',recovery.coal&&recovery.coal+' charcoal'].filter(Boolean).join(' + ')
+ return '<small>Acworth · Restock day '+reset+'</small>'+
+ '<p>Two swords a week · '+stock.metal+' metal lots and '+stock.fuel+' charcoal available. Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
+ supplies.map(good=>{
+   const {allowed,available,price}=supplyOffer(state,good)
+   const quantity=supplyQuantity(good,1)
+   const hint=good.id==='dagger'?'Smelt with 1 charcoal':good.id==='ore'?'Refine with 2 charcoal':''
+   return action('Buy '+quantity+' · '+price+' silver<div class="by">'+available+' available · '+forecast(s,15)+
+     (hint?'<br>'+hint+' → 2 wrought iron · '+wroughtCost+' silver total':'')+'</div>',()=>{
+     if(buySupply(state,good.id))commit('Bought '+quantity+' · −'+price+' silver')
+   },allowed,'buy'+(good.material??'-dagger'))
  }).join('')+
- '<p>Tier I wrought iron · One billet replaces two bars. Each firing still needs charcoal.</p>'+
- billets.map(b=>action(b.name+' billet · '+b.price+' silver<div class="by">'+bundles(s,b.id)+' in stock · '+forecast(s,b.minutes)+' · '+quote(b.price)+'</div>',()=>{
-   if(buyBillet(state,b.id))commit('Bought one '+b.name+' billet · −'+b.price+' silver')
- },state.silver>=b.price,'buy-'+b.id)).join('')}
+ action(local.name+' billet · '+local.price+' silver<div class="by">Replaces two bars · '+forecast(s,local.minutes)+'</div>',()=>{
+   if(buyBillet(state,local.id))commit('Bought one '+local.name+' billet · −'+local.price+' silver')
+ },stock.metal>0&&state.silver>=local.price,'buy-'+local.id)+
+ '<hr><small>Further afield</small>'+
+ action('Travel for supplies →<div class="by">Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.</div>',map,true,'tradeMap')+
+ action('Go foraging · '+forecast(s,forageMinutes)+'<div class="by">'+
+   (recovery.allowed?'Gather '+found+' for a dagger':'For when you cannot afford supplies for a dagger.')+'</div>',()=>{
+     if(forage(state))commit('Gathered '+found)
+ },recovery.allowed,'forage')+
+ '<hr><small>Workshop</small>'+
+ action('Sell from stock →',()=>studio.open(true),true,'tradeStudio')+
+ (!s.shift.tools?action('Improve bench · 45 silver · 10% faster routine work',()=>{state.silver-=45;s.shift.tools=true;commit('Bench improved')},state.silver>=45):'')
+}
 function stablePage(){
  const yard=stable(s)
  return '<div class="stableTeam"><b>Assistant trips</b><br>Horses free '+yard.freeHorses+'/'+yard.horses+' · Wagons free '+yard.freeWagons+'/'+yard.wagons+'</div>'+
  (['horse','wagon'] as const).map(kind=>{
    const price=stablePrices[kind], owned=kind==='horse'?yard.horses:yard.wagons
-   const detail=kind==='horse'?'Required for every trip · Carries '+horseLoad+' lots each way':'Requires a horse · Carries '+wagonLoad+' lots each way'
-   return action('Buy '+kind+' · '+price+' silver<div class="by">'+detail+' · '+(owned>=assistants.length?'One per assistant owned':quote(price))+'</div>',()=>{
+   const detail=kind==='horse'?'Required for every trip · '+horseLoad+' lots or 3 weapons each way':'Requires a horse · Carries '+wagonLoad+' lots each way'
+   return action('Buy '+kind+' · '+price+' silver<div class="by">'+detail+(owned>=assistants.length?' · One per assistant owned':'')+'</div>',()=>{
      if(buyTransport(state,kind))commit('Bought a '+kind+' · −'+price+' silver')
    },state.silver>=price&&owned<assistants.length,'buy-'+kind)
  }).join('')+
@@ -481,17 +502,17 @@ function render(){
  shop.dataset.station=String(tab)
  $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span class="energy">Stamina <span class="bar"><div style="width:'+100*s.stamina/120+'%"></div></span>'+s.stamina+'</span><span class="coins">'+state.silver+' silver</span>'+link('Inventory ('+s.items.length+')',()=>open(5),'bag')
  const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span class="energy">'+s.stamina+' stamina</span><strong>Guild Ledger</strong><span class="deskSkill">Smithing '+level(s)+' · '+s.xp+' XP</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
- const categories = new Map([[-1,'Overview'],[5,'Inventory'],[6,'Perks'],[8,offers(s).length?'Orders · '+offers(s).length:'Orders'],[7,'Staff']])
+ const categories = new Map([[-1,'Overview'],[5,'Inventory'],[6,'Perks'],[8,offers(s).length?'Orders · '+offers(s).length:'Orders'],[7,'Staff'],[13,panelNames[13]]])
  if(station>=0)categories.set(station,panelNames[station])
  const nav='<div class="deskNav"><div class="categoryBar" role="group" aria-label="Journal categories">'+
-   Array.from(categories,([id,label])=>action(label,()=>open(id),true,id===8?'orders':id===7?'staff':'',id===tab?'lit':'')).join('')+
+   Array.from(categories,([id,label])=>action(label,()=>open(id),true,id===8?'orders':id===7?'staff':id===13?'recipeBook':'',id===tab?'lit':'')).join('')+
    '</div>'+(state.signature?link('Mark',edit,'editMark'):'')+'</div>'
  const top='<h1>'+panelNames[tab]+'</h1>'
  const guide=tab<0&&s.apprentice&&!s.apprentice.morning?link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide'):''
- const advice='<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
+ const advice=tab===13?'':'<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
  const page=tab<0?spread([learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
-   advice+(!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
-   [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
+   advice+(!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina<plannedCost().energy:stamina(s)<forgeCost(3,1).energy)?action('Low stamina · Walk to rest',()=>go(4)):'')+
+   [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon)][tab]()
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()

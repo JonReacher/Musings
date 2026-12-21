@@ -27,23 +27,49 @@ const { installPad } = require('./pad-fixture.cjs')
       await page.waitForSelector('#anvil')
     }
 
-    // Start broke, with no supplies or relics. The two routine jobs reach Smithing 12.
+    // Recover a dagger from empty stock, then use the sale to finance a sword.
     const empty = career()
-    Object.assign(empty.shop, {xp:110, end:2, stamina:120})
+    Object.assign(empty.shop, {xp:100, end:2, stamina:120})
     empty.shop.stock.fill(0)
     await seed(page, empty)
-    for (const action of ['loot','ref0','smelt0']) {
-      await click('#next')
-      await click('#' + action)
+    const doWork = async (station,id) => {
+      await click('#visit'+station)
+      await click('#'+id)
       await page.locator('#working').waitFor({state:'detached'})
       await overview()
     }
+    await doWork(2,'forage')
+    assert.deepEqual((await read()).shop.stock,[0,3,1,0,0,0,0,0,0])
+    await doWork(0,'ref1')
+    await doWork(0,'ref2')
+    assert.equal((await read()).shop.stock[4],2)
+    await openForge(page)
+    await click('[data-family="3"]')
+    for(let i=0;i<4;i++) await click('[data-pattern="1"]')
+    await click('#makeA')
+    await require('./quench.cjs')(page)
+    await click('#sellA')
+    const funded = await read()
+    assert(funded.silver >= 6)
+    await page.reload()
+    await doWork(4,'sleep')
+    await click('#visit2')
+    for(const id of ['buy-dagger','buy-dagger','buy0']) await click('#'+id)
+    await overview()
+    await doWork(0,'ref0')
+    await doWork(1,'smelt0')
+    await doWork(1,'smelt0')
+    assert.equal((await read()).shop.stock[4],4)
+    assert.equal((await read()).silver,funded.silver-6)
+    console.log('Foraging, refining and a paid dagger sale funded a sword')
+    // Compare identical reservations at the novice threshold.
+    const novice = await read()
+    Object.assign(novice.shop,{xp:129,stamina:120})
+    novice.shop.shift.minute=420
+    await seed(page,novice)
     await reserve(1)
     const paid = await read()
-    assert.equal(paid.silver, 0)
-    assert.equal(paid.shop.xp, 129)
     assert.deepEqual(paid.shop.pending[0].challenges.hammer.timing, {version:2, fraction:.275})
-    console.log('Free salvage, charcoal and smelting from empty stock funded a novice sword')
 
     // Play the same late inputs against new and pre-change reservations. Raising
     // live XP after paying must change neither the visible brackets nor the scores.
@@ -105,7 +131,7 @@ const { installPad } = require('./pad-fixture.cjs')
       await page.reload()
       const {shop} = await read()
       assert.deepEqual(shop.stock, paid.shop.stock)
-      assert.equal(shop.stamina, paid.shop.stamina - 40)
+      assert.equal(shop.stamina, paid.shop.stamina - 80)
       assert.equal(shop.shift.minute, paid.shop.shift.minute + 270)
       assert.equal(shop.items[0].quality, legacy ? 'Common' : 'Rough')
       const results = shop.items[0].results

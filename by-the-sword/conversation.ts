@@ -26,6 +26,7 @@ type Conversation = {
   action: string
   back?: string
   option?: { label: string; choose: () => void }
+  extra?: { label: string; choose: () => void }
   confirm: () => void
   dismiss?: () => void
   required?: boolean
@@ -85,10 +86,12 @@ export function converse(talk: Conversation, returnTo: HTMLElement) {
   accept.textContent = talk.action
   if (talk.back) later.textContent = talk.back
   else later.remove()
-  if (talk.option) {
+  for (const key of ['extra','option'] as const) {
+    const choice = talk[key]
+    if (!choice) continue
     const option = document.createElement('button')
-    option.textContent = talk.option.label
-    option.onclick = () => { if (dialog.open) dialog.close('option') }
+    option.textContent = choice.label
+    option.onclick = () => { if (dialog.open) dialog.close(key) }
     accept.after(option)
   }
   accept.onclick = () => { if (dialog.open) dialog.close('confirm') }
@@ -97,7 +100,7 @@ export function converse(talk: Conversation, returnTo: HTMLElement) {
     dialog.remove()
     returnTo.focus({preventScroll:true})
     if (dialog.returnValue === 'confirm') talk.confirm()
-    else if (dialog.returnValue === 'option') talk.option?.choose()
+    else if (dialog.returnValue === 'option' || dialog.returnValue === 'extra') talk[dialog.returnValue]?.choose()
     else talk.dismiss?.()
   }
   document.body.append(dialog)

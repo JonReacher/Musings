@@ -113,3 +113,15 @@ dialog.couriers {
   outline: 3px solid #ffd478;
   outline-offset: 1px;
 }
+
+.marketRow {
+  display:grid;
+  grid-template-columns:1fr 44px 3ch 44px;
+  gap:10px;
+  padding:10px 0;
+  align-items:center;
+  border-bottom:1px solid var(--line);
+}
+.marketRow b, .marketRow button { text-align:center }
+.market button:disabled { opacity:.5 }
+.market [data-buy] { width:100%; text-align:center; color:var(--gold) }

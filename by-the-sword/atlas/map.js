@@ -1,7 +1,8 @@
 import { padHandlers } from '../gamepad'
 import template from './atlas.html' with { type: 'text' }
 import styles from './atlas.css' with { type: 'text' }
-import { names, rebelSeat, towns, roads, routeBetween } from './roads'
+import { names, rebelSeat, towns, roads, routeBetween, journeyMinutes } from './roads'
+import { advanceMinutes, finishTime } from '../shift'
 import { provinces, drawTerritories, parchment } from './illustration'
 import { mapMusic } from './music'
 import { destinations, letters } from '../gifts'
@@ -45,6 +46,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
   let current = 'Acworth',
     journey = null,
     hover = null
+  const arrival = miles => finishTime(state.shop,journeyMinutes(miles),true)
   const routeTo = (name) => routeBetween(current, name)
   function record(name, route) {
     trips.push({ from: current, stops: route.legs.map((leg) => leg.to), miles: route.miles })
@@ -168,7 +170,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     const route = hover ? routeTo(hover) : null
     highlight(route)
     $('instruction').textContent = route
-      ? (hover === rebelSeat ? 'Rebel territory' : hover) + ' · ' + route.miles + ' miles'
+      ? (hover === rebelSeat ? 'Rebel territory' : hover) + ' · ' + route.miles + ' mi · Arrive ' + arrival(route.miles)
       : 'Select a town to travel'
   }
 
@@ -403,7 +405,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     $('target').textContent = dest
     $('via').textContent = 'Traveling to'
     $('announce').textContent =
-      'Traveling from ' + current + ' to ' + dest + ', ' + route.miles + ' miles.'
+      'Traveling from ' + current + ' to ' + dest + ', ' + route.miles + ' miles. Arrive ' + arrival(route.miles) + '.'
     traveler.setAttribute('aria-label', 'Traveling to ' + dest)
     label($('pauseJourney'), 'Pause', 'pause')
     const [x, y] = towns[current]
@@ -473,7 +475,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     $('progress').firstElementChild.style.transform = 'scaleX(' + progress + ')'
     $('progress').setAttribute('aria-valuenow', Math.round(progress * 100))
     const remainingMiles = Math.max(0, Math.ceil(j.miles - miles))
-    const message = remainingMiles + (remainingMiles === 1 ? ' mile left' : ' miles left')
+    const message = remainingMiles + ' mi · Arrive ' + arrival(j.miles)
     if ($('miles').textContent !== message) $('miles').textContent = message
   }
   function togglePause(saveChange = true) {
@@ -522,6 +524,8 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
   function arrive() {
     if (!journey) return
     cancelAnimationFrame(journey.frame)
+    // Charge only a new arrival. History reconstruction also calls record().
+    advanceMinutes(state, journeyMinutes(journey.miles))
     record(journey.dest, journey)
     completed.push(current)
     journey = null
@@ -600,13 +604,13 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
           (name === rebelSeat ? '<small class="rebel-note">Rebel territory</small>' : '') +
           (name === wharf && state.supplier ? '<small>' + ironMerchant.name + ' · Iron merchant</small>' : '') +
           '</span><small>' +
-          (miles ? miles + ' mi' : 'You are here') +
+          (miles ? miles + ' mi · ' + arrival(miles) : 'You are here') +
           '</small>' +
           icon(miles ? 'next' : 'pin')
         if (journey) row.disabled = true
         row.setAttribute(
           'aria-label',
-          miles ? 'Travel to ' + name + ', ' + miles + ' miles' :
+          miles ? 'Travel to ' + name + ', ' + miles + ' miles, arrive ' + arrival(miles) :
             contact(name) ? 'Visit ' + contact(name) : 'Find ' + name,
         )
         row.onclick = () => {

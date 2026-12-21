@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { rest } from './shift'
 import { readFileSync } from 'node:fs'
 import { acceptCommission, deliver, evaluatePatron } from './career'
 import { appearance, naming, restoreSerials } from './provenance'
@@ -11,6 +12,7 @@ assert.equal(new Set(swordNames).size, 60)
 const parts = [2,1,1,1]
 let state = smith()
 for (const scores of [[100,89,100],[90,90,90],[100,100,100]]) {
+  if (state.shop.stamina < 90) rest(state)
   assert(acceptCommission(state, 6))
   const stock = forge(state, 0, parts, scores, state.active)
   const expected = appearance(stock)

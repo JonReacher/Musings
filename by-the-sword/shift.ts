@@ -2,6 +2,7 @@ import { learning } from './apprenticeship'
 import { assistants, wage, worker, type Assistant } from './assistants'
 import { finishTrip } from './trade-trips'
 import { billet, bundles } from './billets'
+import { supplies, supplyOffer, reserveLocal, receive, refundPickup, forageOffer, forageMinutes } from './supplies'
 import { reserved } from './sets'
 import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
 import { settlePatrol } from './patrol'
@@ -302,6 +303,13 @@ function advanceQueues(state, crew, minutes) {
         finishTrip(state, person, q.trade)
         continue
       }
+      if (q.purchase) {
+        const {id, count} = q.purchase
+        receive(s, supplies.find(g => g.id === id)!, count)
+        w.xp += q.xp
+        x.message = person.name + ' finished ' + q.name
+        continue
+      }
       if (q.outputs) {
         for (const [index, count] of q.outputs) s.stock[index] += count
         lots(s)
@@ -327,7 +335,7 @@ export function delegate(s, id, n, person: Assistant = assistants[0]) {
     j = jobs[id],
     a = id === 2 ? 0 : 2
   if (
-    !j ||
+    !j || id === 3 || // Legacy woodlot jobs can finish. New pickups use paid stock.
     !w.hired ||
     w.debt ||
     !Number.isInteger(n) ||
@@ -480,11 +488,31 @@ export function forecast(s, minutes, staff=false) {
   return minutes + ' min → ' + finishTime(s,minutes,staff)
 }
 
+export function forage(state) {
+  const {iron,coal,allowed} = forageOffer(state)
+  if (!allowed) return false
+  advanceWork(state,forageMinutes)
+  state.shop.stock[2] += iron
+  state.shop.stock[1] += coal
+  lots(state.shop)
+  return true
+}
+
+export function buySupply(state, id: string) {
+  const good = supplies.find(g => g.id === id)
+  if (!good || !supplyOffer(state,good).allowed || !reserveLocal(state.shop,good,1)) return false
+  state.silver -= good.price
+  advanceWork(state,15)
+  receive(state.shop,good,1)
+  return true
+}
+
 export function buyBillet(state, id: string) {
   const b = billet(id)
-  if (!b || !(state.silver >= b.price)) return false
-  state.silver -= b.price
+  if (!b || b.id !== 'acworth' || !(state.silver >= b.price)) return false
   const s = state.shop
+  if (!reserveLocal(s, { metal:1, fuel:0 }, 1)) return false
+  state.silver -= b.price
   s.billets ??= {}
   s.billets[id] = bundles(s,id) + 1
   advanceWork(state,b.minutes)
@@ -515,13 +543,15 @@ export function assign(s, task, person: Assistant = assistants[0]) {
   w.queue.push({...task, day:s.day, left:task.minutes})
   return true
 }
-export function cancelAssignment(s,index, person: Assistant = assistants[0]) {
+export function cancelAssignment(state,index, person: Assistant = assistants[0]) {
+  const s = state.shop
   init(s)
   const w = worker(s, person)
   if (!Number.isInteger(index) || index < 1 || index >= w.queue.length) return false
   const [q] = w.queue.splice(index,1)
   const j = jobs[q.id]
-  for (const [i,n] of q.inputs ?? [[q.id === 2 ? 0 : 2,j.ore]]) s.stock[i] += n
+  if (q.purchase) refundPickup(state,q.purchase)
+  else for (const [i,n] of q.inputs ?? [[q.id === 2 ? 0 : 2,j.ore]]) s.stock[i] += n
   if (q.item) s.items.push(q.item)
   if (q.day === s.day) w.energy = Math.min(100,w.energy + (q.energy ?? j.energy))
   lots(s)

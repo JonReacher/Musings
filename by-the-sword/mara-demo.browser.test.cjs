@@ -40,7 +40,7 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     await click('[data-brief="1"]')
     await click('#meetMara')
     await page.locator('.conversation img').evaluate(img=>img.decode())
-    assert.match(await page.innerText('.conversation'),/Lady Mara.*chestnut grip.*30 silver.*6 deposit.*Metal and charcoal supplied/is)
+    assert.match(await page.innerText('.conversation'),/Lady Mara.*chestnut grip.*30 silver.*6 deposit.*Bring your own metal and charcoal/is)
     await click('.conversation .primary')
     await page.waitForSelector('#orderCue')
     await openForge(page)

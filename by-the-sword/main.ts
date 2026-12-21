@@ -140,7 +140,7 @@ function newCareer(apprenticeship = true):Career {
  // The apprentice has spent the early shift hauling ore. Budget the first
  // day's four batches at their normal cost. Sleep restores the usual 120.
  const stamina=openingNailBatches*jobs[0].energy + jobs[1].energy
- return {...(apprenticeship && {shop:{...fresh(), stamina, apprentice:apprentice()}}),signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
+ return {...(apprenticeship && {shop:{...fresh(), stock:[jobs[2].ore,0,0,0,0,0,0,0,0], items:[], stamina, apprentice:apprentice()}}),signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
 }
 let state:Career
 let stored=true

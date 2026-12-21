@@ -95,7 +95,7 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
         'Pay now · ' + cost + ' silver     |     Receive on return · ' + income + ' silver'
       dialog.querySelector('.tripLoad')!.textContent = 'Lots out ' + out + ' · Lots back ' + back + ' · ' +
         (wagon ? 'Horse and wagon' : 'Horse')
-      status.textContent = reason || 'Horse holds ' + horseLoad + ' lots · Wagon holds ' + wagonLoad + ' each way'
+      status.textContent = reason || 'Horse · ' + horseLoad + ' lots or 3 weapons. Wagon · ' + wagonLoad + ' lots each way.'
     }
     refresh()
   }

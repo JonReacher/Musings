@@ -6,9 +6,9 @@ The [first integrated pass](CAMPAIGN_ROADMAP.md#first-playable-check) starts fro
 
 1. Serve the [development build](../README.md). Open `/recommended.html`, then **Speak to Quartermaster Iven** in the journal. Read the offer, review later, reopen it and accept. Reload. Compare with `/first-light.html` in the same browser. These isolated careers use tab storage. The first contains Mara’s archived recommendation. Both offer 42 silver plus stock value, three days including today, minimum 40 in each stage and the same finish bonus.
 2. At 1280 × 720 mute the game and block the Iven image. Repeat with keyboard and mouse and then a physical Xbox controller. Check whether holding the opening button can accept. Try the smaller window and read the terms before deciding.
-3. From **Regional map & gifts** choose Wulfhamstead, pause partway, close, reload and resume. Skip the remaining miles. Reload once with Nell still speaking. Open the map to finish the conversation. Close it, visit her again from the town marker and return to the journal. Read the current clock, stock, purse and stamina before and after. Simply visiting grants no standing. A gift requires its own confirmation.
+3. From **Regional map & gifts** choose Wulfhamstead, pause partway, close, reload and resume. Skip the remaining miles. Reload once with Nell still speaking. Open the map to finish the conversation. Close it, visit her again from the town marker and return to the journal. Check the 68-mile trip adds 204 minutes once. Reopening Nell costs nothing. Compare stock, purse and stamina before and after. Simply visiting grants no standing. A gift requires its own confirmation.
 
-Ask the player which sword Iven meant, why they traveled and what they would make next. Record their answers before explaining the referral. Try a first sword lost to an early quench on the old paid brief and check the replacement after reload. Run the [shortest windows](SKILL_AND_TIMING_BASELINE.md#hardware-playtest) on that same controller.
+Ask the player which sword Iven meant, why they traveled and what they would make next. Record their answers before explaining the referral. Try a first sword lost to an early quench on the old paid brief and spend the deposit on two worn daggers and a bundle of hardwood after reload. Burn the wood, smelt both and retry after rest. Run the [shortest windows](SKILL_AND_TIMING_BASELINE.md#hardware-playtest) on that same controller.
 
 ## First playtest feedback
 
@@ -25,7 +25,7 @@ On 20 December 2026 the same Cloud machine ran both builds sequentially in Chrom
 Build each revision in its own checkout. Serve the baseline `fbd3ec7` on port 3101 and the changed build on port 3000. From the Session 10 directory, run one command at a time with other browser tests stopped. On the laptop set `HEADED=1` and set `CHROMIUM_PATH` if Chromium is outside `/usr/bin/chromium`.
 
 ```sh
-MAKERS_URL=http://127.0.0.1:3101 node river-gate.bench.cjs
+LEGACY_FORGE=1 MAKERS_URL=http://127.0.0.1:3101 node river-gate.bench.cjs
 MAKERS_URL=http://127.0.0.1:3000 node river-gate.bench.cjs
 MAKERS_URL=http://127.0.0.1:3000 node contacts.bench.cjs
 ```

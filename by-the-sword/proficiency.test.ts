@@ -99,7 +99,7 @@ function run(smithing: number, offset: number, version: 0 | 1 | 2) {
       assert(resolveGrind({shop}, 1, {passes:passes(sweep, offset)}, save))
     }
   }
-  assert.deepEqual([shop.stock[1], shop.stock[4], shop.stamina, calendarMinute(shop)], [7,6,80,690])
+  assert.deepEqual([shop.stock[1], shop.stock[4], shop.stamina, calendarMinute(shop)], [7,4,40,690])
   assert.equal(shop.xp - smithing * 10, smithing === 62 ? 0 : 21)
   assert.equal(shop.items.length, 1)
   const item = shop.items[0]
@@ -147,17 +147,19 @@ for (const sign of [-1,1]) {
   const trace = {passes: [steady[0], steady[1], passes(3200, sign * 100)[2]]}
   const result = grind(piece, c.grind, trace)
   assert.equal(Math.sign(result.stockLeft![2]), -sign)
-  assert.deepEqual(reworkOffer(shop, trace.passes), {section:2, stamina:6, minutes:45, eligible:true})
+  assert.deepEqual(reworkOffer(shop, trace.passes), {section:2, stamina:12, minutes:45, eligible:true})
   if (sign === 1) assert(resolveGrind({shop}, 1, {...trace, rework:steady[2]}, save))
 }
-assert.deepEqual([shop.stamina, calendarMinute(shop), shop.items[0].quality], [74,735,'Common'])
+assert.deepEqual([shop.stamina, calendarMinute(shop), shop.items[0].quality], [28,735,'Common'])
 assert.equal(shop.items[0].results.grind.score, 100)
 
-// Lose Osric's knife, use the one replacement and sell a serviceable late attempt.
+// Lose Osric's knife, pay for a second attempt and sell a serviceable late attempt.
 const state: any = {shop:fresh(), signature:mark, count:0, silver:0, archive:[], finish:0, skill:0}
 const s = state.shop
 Object.assign(s, {practice:1, xp:100, items:[]})
 init(s)
+s.stock[1] = 2
+s.stock[4] = 4
 assert(acceptCommission(state))
 const persist = () => recordCommissionWork(state)
 for (const id of [1,2]) {
@@ -166,7 +168,7 @@ for (const id of [1,2]) {
   assert(resolveStage(state, id, 'quench', quench, id === 1 ? 100 : progress(3880), persist))
   if (id === 1) {
     persist()
-    assert(state.active.replacement)
+    assert(!state.active.replacement)
     assert.deepEqual([s.xp, s.stamina, s.stock[1], s.stock[4], calendarMinute(s)], [100,92,1,2,600])
   }
 }
@@ -174,4 +176,4 @@ assert(resolveGrind(state, 2, {passes:passes(3200, 120)}, persist))
 assert.equal(s.items[0].quality, 'Common')
 assert.equal(deliver(state, false, s.items[0]).archive[0].patronId, 'osric')
 assert.deepEqual([s.stock[1], s.stock[4], s.xp], [0,0,121])
-console.log('Saved windows across job switches, correction, rework, replacement and late knife sale passed')
+console.log('Saved windows across job switches, correction, rework, paid retry and late knife sale passed')

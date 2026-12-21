@@ -37,6 +37,7 @@ function prepare(state, weak = false) {
 // Finish on Mara's deadline, then compare immediate handover with a paid retry.
 const due = reload(mara)
 due.shop.day = due.active.due
+due.shop.stamina = 120
 due.finish = due.active.finish
 prepare(due)
 due.shop.shift.minute = 1230

@@ -1,5 +1,6 @@
 import { employed, payArrears, worker, wage, type Assistant } from './assistants'
 import { tripActivity } from './trade-trips'
+import { supplies, supplyOffer, supplyQuantity, collect, pickupMinutes } from './supplies'
 import { learning } from './apprenticeship'
 import {storage, careerKey, slotsKey} from './storage'
 import {spread} from './journal'
@@ -62,25 +63,17 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
         )
         .join('') +
       '</div>' : '') +
+      (person ? '<small>Collect from Trade · weekly stock</small>' + supplies.map(good => {
+        const {price, energy, available, allowed} = supplyOffer(state,good,n,person)
+        return action(person.name + ' · ' + supplyQuantity(good,n) + ' · ' + price + ' silver' +
+          '<div class="by">' + available + ' lots available · ' + energy + ' stamina · ' +
+          n * pickupMinutes + ' min + queue</div>', () => {
+            if (collect(state,good.id,n,person)) commit(person.name + ' assigned · Paid ' + price + ' silver')
+          }, allowed, 'collect-' + good.id)
+      }).join('') : '') +
       jobs
         .map((j, i) => {
-          if (i === 3)
-            return person
-              ? action(
-                  person.name + ' · Gather ' +
-                    n * 2 +
-                    ' hardwood · ' +
-                    n * j.energy +
-                    ' stamina · ' +
-                    ([45,60,30,30][i] * n) +
-                    ' min · wage included',
-                  () => {
-                    if (delegate(s, i, n, person)) commit(person.name + ' left for the woodlot')
-                  },
-                  w.energy >= n * j.energy && !w.debt,
-                  'assign3',
-                )
-              : ''
+          if (i === 3) return ''
           if (i === 2 && !person) return ''
           const a = i === 2 ? 0 : 2,
             amount = n * j.ore,
@@ -168,8 +161,8 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
         if (payArrears(state, person)) commit('Wages settled')
       }, state.silver >= w.debt) : '') +
       '<p id="queue">' + queue(s, person) + '</p>' +
-      w.queue.map((q,i)=> i ? action('Cancel '+(q.name || jobs[q.id].name)+' · Return supplies',()=>{
-        if(w.queue[i]===q && cancelAssignment(s,i,person))commit('Unstarted job cancelled')
+      w.queue.map((q,i)=> i ? action('Cancel '+(q.name || jobs[q.id].name)+(q.purchase?' · Refund '+q.purchase.price+' silver':' · Return supplies'),()=>{
+        if(w.queue[i]===q && cancelAssignment(state,i,person))commit('Unstarted job cancelled')
       },true,'cancelJob'+i) : '').join('') +
       roster +
       assignments(s).map((task,i)=>action(person.name+' · '+task.name+' · '+

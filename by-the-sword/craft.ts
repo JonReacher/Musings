@@ -1,10 +1,5 @@
 export const ranks = ['Rough', 'Common', 'Fine', 'Masterwork']
 export const priceFactor = [0.65, 1, 1.4, 2]
-export const supplies = [
-  { material: 0, price: 3 },
-  { material: 2, price: 4 },
-  { material: 1, price: 5 },
-]
 export const toolBatches = [
   { name: 'Nails', count: 10, price: 3 },
   { name: 'Horseshoes', count: 4, price: 7 },

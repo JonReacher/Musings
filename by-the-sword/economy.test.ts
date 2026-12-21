@@ -143,11 +143,11 @@ assert(
   ),
 )
 assert.equal(smith.items.length, 1)
-assert(!cancelAssignment(smith, 0))
-assert(cancelAssignment(smith, 1))
+assert(!cancelAssignment(crew, 0))
+assert(cancelAssignment(crew, 1))
 assert.equal(smith.items.length, 2)
 assert.equal(smith.stock[1], 9)
-assert(!cancelAssignment(smith, 1))
+assert(!cancelAssignment(crew, 1))
 assert(
   assign(
     smith,
@@ -156,7 +156,7 @@ assert(
 )
 const save = () => {}
 for (let n = 1; n <= 3; n++) {
-  assert(beginWork(smith, 0, [1, 1, 1, 1], { m: 16, initials: '' }, 1, save))
+  assert(beginWork(smith, 3, [1, 1, 1, 1], { m: 16, initials: '' }, 1, save))
   for (const stage of ['hammer', 'quench', 'grind'] as const) {
     assert(resolveStage(crew, n, stage, timed, undefined, save))
     if (n === 1 && stage === 'hammer') {
@@ -193,6 +193,7 @@ assert.equal(migrated.silver, 1)
 assert.equal(migrated.shop.shift.queue.length, 0)
 console.log('Partial legacy queue migrated once, completed during sleep and paid one wage')
 
+import { collect } from './supplies'
 import { assistants, employed, hire, fire, payArrears, worker } from './assistants'
 import { advanceMinutes } from './shift'
 
@@ -202,21 +203,21 @@ const shop = team.shop, shift = init(shop)
 assert(!hire(team,mira))
 assert.equal(team.silver,29)
 const firstThree = [mira,aldwin,hild]
-team.silver = 96
+team.silver = 98
 for (const person of firstThree) {
   assert(hire(team,person))
   assert(!hire(team,person))
 }
-assert.equal(team.silver,6)
+assert.equal(team.silver,8)
 assert.equal(employed(shop).length,3)
 shop.stock[1] = 1
 assert(delegate(shop,2,2,mira))
 assert(assign(shop,assignments(shop)[0],aldwin))
-assert(delegate(shop,3,1,hild))
+assert(collect(team,'wood',1,hild))
 assert(!fire(team,aldwin))
 assert(!fire(team,mira))
-assert(!cancelAssignment(shop,1,hild))
-assert(cancelAssignment(shop,1,mira))
+assert(!cancelAssignment(team,1,hild))
+assert(cancelAssignment(team,1,mira))
 assert.equal(shop.stock[0],6)
 assert.equal(shop.energy,90)
 assert.equal(worker(shop,aldwin).energy,90)
@@ -231,7 +232,7 @@ assert.deepEqual(smithy.stock.slice(0,4),[8,3,4,2])
 assert.deepEqual(firstThree.map(p => worker(smithy,p).xp),[10,12,6])
 assert(fire(loaded,hild))
 assert(!fire(loaded,hild))
-assert(!delegate(smithy,3,1,hild))
+assert(!collect(loaded,'wood',1,hild))
 rest(loaded)
 assert.equal(loaded.silver,0)
 assert.deepEqual(firstThree.map(p => worker(smithy,p).debt),[0,2,0])
@@ -239,10 +240,10 @@ assert(!fire(loaded,aldwin))
 assert(!payArrears(loaded,aldwin))
 assert(!delegate(smithy,0,1,aldwin))
 assert(delegate(smithy,0,1,mira))
-loaded.silver = 32
+loaded.silver = 34
 assert(payArrears(loaded,aldwin))
 assert(!payArrears(loaded,aldwin))
-assert(delegate(smithy,3,1,aldwin))
+assert(collect(loaded,'wood',1,aldwin))
 advanceMinutes(loaded,30)
 assert(fire(loaded,aldwin))
 assert(hire(loaded,aldwin))
@@ -250,16 +251,16 @@ assert.equal(loaded.silver,0)
 assert.equal(worker(smithy,aldwin).energy,82)
 assert.equal(worker(smithy,aldwin).xp,18)
 assert.equal(smithy.shift.queue[0].left,15)
-const fullShop = {shop:fresh(), silver:204}
+const fullShop = {shop:fresh(), silver:210}
 init(fullShop.shop)
 assert.equal(assistants.length,6)
 for (const person of assistants) {
   assert(hire(fullShop,person))
-  assert(delegate(fullShop.shop,3,1,person))
+  assert(collect(fullShop,'charcoal',1,person))
 }
 rest(fullShop)
 assert.equal(fullShop.silver,0)
-assert.equal(fullShop.shop.stock[0],20)
+assert.equal(fullShop.shop.stock[1],6)
 for (const person of assistants) {
   const w = worker(fullShop.shop,person)
   assert.equal(w.xp,6)

@@ -4,7 +4,8 @@ import { assistants, fire, hire, worker } from './assistants'
 import { names } from './atlas/roads'
 import { buyLot, lotOffer, wharf } from './contacts'
 import { lots } from './craft'
-import { advanceMinutes, cancelAssignment, delegate, init, rest } from './shift'
+import { collect, localStock } from './supplies'
+import { advanceMinutes, cancelAssignment, init, rest } from './shift'
 import { fresh } from './smithy'
 import { buyTransport, dispatchTrip, marketOffers, stable, tripActivity, tripQuote } from './trade-trips'
 
@@ -34,15 +35,15 @@ assert.equal(q.minutes,15)
 assert(dispatchTrip(local,q))
 assert(!dispatchTrip(local,q))
 assert(!fire(local,mira))
-assert(!cancelAssignment(s,0,mira))
-assert(!dispatchTrip(local,tripQuote(local,aldwin,'Acworth',order)!))
+assert(!cancelAssignment(local,0,mira))
+assert(!dispatchTrip(local,tripQuote(local,aldwin,'Thornburh',order)!))
 assert.equal(stable(s).freeWagons,1)
 assert.equal(x.goods[0],100)
-assert.equal(local.silver,749)
+assert.equal(local.silver,751)
 assert.equal(s.stock[0],8)
 advanceMinutes(local,15)
-assert.equal(local.silver,755)
-assert.equal(s.stock[0],16)
+assert.equal(local.silver,757)
+assert.equal(s.stock[0],12)
 for (const p of assistants.slice(1)) assert(buyTransport(local,'horse'))
 assert(!buyTransport(local,'horse'))
 x.goods[0] += 20
@@ -54,10 +55,11 @@ for (const [i,p] of assistants.entries()) {
 }
 assert.equal(stable(s).freeHorses,0)
 assert.equal(x.goods[0],0)
-advanceMinutes(local,950)
+const longest = Math.max(...assistants.map(p => worker(s,p).queue[0].left))
+advanceMinutes(local,longest)
 assert.equal(stable(s).freeHorses,6)
-assert.equal(s.stock[0],64)
-assert.equal(local.silver,555)
+assert.equal(s.stock[0],36)
+assert.equal(local.silver,569 - Math.floor((435 + longest) / 1440) * 24)
 for (const p of assistants) assert.equal(worker(s,p).queue.length,0)
 console.log('Starting stable empty, wagon alone refused and all six assistants bought and sold on simultaneous trips')
 
@@ -77,7 +79,9 @@ const large = () => tripQuote(market,mira,'Wulfhamstead',mixed)!
 assert.match(large().reason,/No wagon/)
 assert(!dispatchTrip(market,large()))
 assert(buyTransport(market,'wagon'))
-assert(!dispatchTrip(market,tripQuote(market,mira,'Acworth',{'supply-2':10,acworth:1})!))
+assert(!dispatchTrip(market,tripQuote(market,mira,'Thornburh',{'supply-2':10,'supply-1':1})!))
+assert(!dispatchTrip(market,tripQuote(market,mira,'Acworth',{'supply-2':4,acworth:1})!))
+assert.equal(localStock(m).metal,4)
 const duplicate = tripQuote(market,aldwin,'Wulfhamstead',{nell:1})!
 assert(dispatchTrip(market,large()))
 assert(!dispatchTrip(market,duplicate))
@@ -87,13 +91,13 @@ assert.equal(m.stock[1],0)
 assert(!m.billets)
 assert.equal(stable(m).freeWagons,0)
 assert.match(tripQuote(market,aldwin,'Acworth',{acworth:3})!.reason,/No wagon/)
-assert(delegate(m,3,1,mira))
-assert(!cancelAssignment(m,0,mira))
+assert(collect(market,'wood',1,mira))
+assert(!cancelAssignment(market,0,mira))
 assert.match(tripActivity(m.shift.queue[0]),/Riding/)
-advanceMinutes(market,68)
+advanceMinutes(market,204)
 assert.match(tripActivity(m.shift.queue[0]),/Trading/)
 const saved = reload(market)
-advanceMinutes(saved,82)
+advanceMinutes(saved,218)
 assert.match(tripActivity(saved.shop.shift.queue[0]),/Returning/)
 assert.equal(stable(saved.shop).freeWagons,0)
 assert.equal(saved.shop.stock[1],0)
@@ -109,7 +113,7 @@ assert(!tripQuote(saved,mira,'Wulfhamstead',{nell:1}))
 saved.travel.underway = {target:'Thornburh',progress:.5,paused:true}
 const journey = reload(saved.travel)
 assert(dispatchTrip(saved,tripQuote(saved,hild,wharf,{wulfric:1})!))
-advanceMinutes(saved,137)
+advanceMinutes(saved,381)
 assert.equal(saved.shop.stock[4],2)
 assert.deepEqual(saved.travel,journey)
 assert.deepEqual(saved.shipments,[])
@@ -171,3 +175,41 @@ for (const hour of [1424,1425,1426]) {
   assert.equal(paid.shop.shift.debt,hour <= 1425 ? 0 : 4)
 }
 console.log('Returns before, at and after payroll matched minute-by-minute advancement')
+
+const carriers = start()
+const store = carriers.shop
+delete carriers.travel
+for (const person of [aldwin,hild]) {
+  assert(hire(carriers,person))
+  assert(buyTransport(carriers,'horse'))
+}
+assert(collect(carriers,'ore',2,aldwin))
+assert(collect(carriers,'dagger',1,hild))
+assert(collect(carriers,'ore',1,hild))
+assert(!collect(carriers,'ore',1,aldwin))
+assert(cancelAssignment(carriers,1,hild))
+assert(!cancelAssignment(carriers,1,hild))
+assert.equal(localStock(store).metal,1)
+advanceMinutes(carriers,60)
+assert.equal(store.stock[2],7)
+assert.equal(worker(store,hild).xp,6)
+assert.equal(worker(store,aldwin).xp,12)
+store.items = [1,2,3,4].map(id => ({id,type:3,name:'Dagger',value:19}))
+const three = {'item-1':1,'item-2':1,'item-3':1,'supply-dagger':3}
+const four = {...three,'item-4':1,'supply-dagger':4}
+for (const counts of [four,{...three,'item-4':1},{...three,'supply-dagger':4}])
+  assert.match(tripQuote(carriers,hild,'Wulfhamstead',counts)!.reason,/No wagon/)
+assert(dispatchTrip(carriers,tripQuote(carriers,hild,'Wulfhamstead',three)!))
+assert.equal(store.items.length,1)
+advanceMinutes(carriers,423)
+assert.equal(store.items.filter(i=>!i.id).length,3)
+assert(buyTransport(carriers,'wagon'))
+assert(dispatchTrip(carriers,tripQuote(carriers,aldwin,'Wulfhamstead',{'supply-dagger':4})!))
+assert.equal(stable(store).freeWagons,0)
+assert(dispatchTrip(carriers,tripQuote(carriers,hild,'Acworth',{'supply-2':1})!))
+assert.equal(localStock(store).metal,0)
+advanceMinutes(carriers,423)
+assert.equal(store.items.filter(i=>!i.id).length,7)
+assert.equal(store.stock[2],8)
+assert.equal(stable(store).freeWagons,1)
+console.log('Concurrent pickups, shared allowances, three weapons by horse and four by wagon passed')

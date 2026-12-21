@@ -25,7 +25,7 @@ export type Apprenticeship = {
   first?: Edge
   second?: Edge
   sale?: { id:number; day:number; m:number; initials:string }
-  replacement?: number
+  replacement?: number // Earlier careers with a lost practice dagger have passed the lessons.
   sword?: { id:number; day:number }
   swordInvitation?: number
   swordDelivery?: number
@@ -191,24 +191,12 @@ export function recordAttempt(s: Shop, piece: Workpiece) {
 export function finishAttempt(s: Shop, p: Workpiece, lost: boolean) {
   const a = s.apprentice
   if (!a) return
-  if (p.type === 3 && !p.commission && !a.second) {
-    if (lost) {
-      if (!a.first && !a.replacement) {
-        s.stock[1]++
-        s.stock[4] += 2
-        a.replacement = p.id
-      }
-    } else {
-      const edge = { id:p.id, grind:p.results.grind!.score }
-      if (!a.first) a.first = edge
-      else a.second = edge
-    }
+  if (!lost && p.type === 3 && !p.commission && !a.second) {
+    const edge = { id:p.id, grind:p.results.grind!.score }
+    if (!a.first) a.first = edge
+    else a.second = edge
   }
   if (p.type !== 0 || p.id !== a.sword?.id) return
-  if (!p.commission && p.results.quench?.disposition === 'scrap') {
-    s.stock[1]++
-    s.stock[4] += 2
-  }
   const reasons = p.results.hammer?.reasons ?? []
   a.asides.push(lost ? (p.results.quench?.disposition === 'scrap' ? 'shutter' : 'broken') :
     reasons.includes('tip-overworked') && reasons.includes('base-underworked') ? 'point' :

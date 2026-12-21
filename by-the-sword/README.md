@@ -14,13 +14,25 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** New games start with [First Morning](#first-shift) in the River Gate workshop. Earn your first pay making nails with the master. Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 21 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 22 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+
+### Buying supplies in the development build
+
+The master provides six ore and you start with two hardwood for charcoal. After the lessons, budget for your own work and any retries. Commission deposits are paid in silver. Trade shows the cost and finish time of each purchase.
+
+- **Acworth** sells four metal lots and ten charcoal per week, enough for two Tier I swords. Stock resets on days 8, 15 and so on. One ore, worn dagger or Acworth billet uses one metal lot. Two hardwood cost 2 silver and use three of the charcoal allowance.
+- **Two wrought iron** cost 3 silver either way. Refine one ore (1 silver) twice with two charcoal (1 silver each), or smelt one worn dagger (2 silver) with one charcoal. Keep another charcoal for the Forge.
+- **Journal → Staff** lets every hired assistant collect purchases while you work. Hire them in Assistants for 30 silver each and pay 4 silver each per day. Local pickups need no horse. Collection takes 30 minutes per lot and uses the same local stock. Cancel a waiting pickup for a refund.
+- **Trade → Travel for supplies** opens the atlas. Travel to Wulfhamstead and choose **Buy supplies** with Nell. Pick quantities and check out once per trip. All journeys cost three game minutes per road mile, even if you skip the animation.
+- **Trade → Go foraging** takes six working hours when you cannot afford the materials for one dagger. From empty stock you’ll gather one ore and three charcoal. Refine, forge and sell the dagger to fund your next purchase.
+
+See the [current rules](docs/GAME_DESIGN.md#buying-supplies) and [supply tests](supplies.test.ts).
 
 ### Collecting and selling sets in the development build
 
 After delivering First Light in a new career, open **Commissions → Matched sets** to take Aldith’s two-dagger order for 100 silver. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload. For an unsolicited offer, leave the order open for consideration and compare bids on your own stock.
 
-1. At Trade, compare an Acworth billet (8 silver, 45 minutes) with Wulfhamstead (12 silver, 15 minutes). At Forge either replaces two wrought iron bars on a Tier I design. Use the usual charcoal.
+1. Compare an Acworth billet at Trade (8 silver, 45 minutes) with one at Nell’s market in Wulfhamstead (12 silver, 15 minutes plus travel). At Forge either replaces two wrought iron bars on a Tier I design. Use the usual charcoal.
 2. Choose **Make for stock** at the Forge. Make two daggers or a sword and dagger with a shared guard or pommel. Under **Inventory → Matched sets**, select the two cards, name the set and review the offers. Aldith wants matching guards. Iven wants the same tier and consistent dagger weights.
 3. A Common piece falls short of Fine. Where an extra pass remains, check the stamina and finishing time. Lifting commits the pass, even if worse. You can also dismantle the set to free both pieces.
 4. Confirm a qualifying sale. Collection shows both members with the same deal and total price. A patron’s individual sword can earn a [special name](docs/SPECIAL_SWORDS.md) only when forged for an eligible order.
@@ -59,7 +71,7 @@ RandomMind’s *The Bard’s Tale* opens the loop. Kevin MacLeod’s *The Briton
 
 Open **Assistants** between Commissions and Collection. You can hire Mira, Aldwin, Hild, Godric, Edith and Leofric. Each costs 30 silver to hire and 4 silver at midnight. A full team costs 180 silver up front and 24 silver per day. The list shows the current job, its finish time and the number waiting, or whether each person is available.
 
-Choose **Assign work** or **Manage work** to open that person’s page in **Journal → Staff**. Select a name there to switch workers. Queue gathering, charcoal, nails, horseshoes, refining or smelting. Work or sleep to advance all six queues together. A waiting job can be canceled to recover supplies. The first job is already in progress.
+Choose **Assign work** or **Manage work** to open that person’s page in **Journal → Staff**. Select a name there to switch workers. Queue paid pickups, charcoal, nails, horseshoes, refining or smelting. Work, sleep or travel to advance all six queues together. A waiting job can be canceled to recover supplies. The first job is already in progress.
 
 Pay overdue wages from Assistants or Staff. Once the queue is empty and the wages are paid, choose **Fire** and confirm. Hiring again costs the same and preserves experience and remaining stamina. Trade and Staff both link to the same roster.
 
@@ -69,8 +81,8 @@ Run `node assistants.browser.test.cjs` and `node delegation.test.cjs` against th
 
 Every assistant can travel, buy and sell. Their occupations describe their backgrounds. The workshop starts with an empty stable, including in returning careers.
 
-1. Open **Trade → Stable & supplies**. Buy a horse for 40 silver. It carries two lots each way. A wagon costs another 25 silver and raises capacity to ten lots each way. Each trip needs its own free horse and automatically takes a free wagon for a larger load.
-2. Open **Assistants → Trade trip** on an idle hire with wages paid. Choose any of the twelve towns. Set the number of lots for each purchase and sale. You can combine them. For example, sell 20 nails and return with 8 hardwood on one horse. Choose the exact number of a free weapon to sell it.
+1. Open **Trade → Stable & supplies**. Buy a horse for 40 silver. It carries two lots each way, or three weapons if carrying only weapons. Worn daggers count too. A wagon costs another 25 silver and raises capacity to ten lots each way. Each trip needs its own free horse and automatically takes a free wagon for a larger load.
+2. Open **Assistants → Trade trip** on an idle hire with wages paid. Choose any of the twelve towns. Set the number of lots for each purchase and sale. You can combine them. For example, sell 20 nails and return with 4 hardwood on one horse. Choose the exact number of a free weapon to sell it.
 3. Check the two loads, prices, stamina and return time. **Send** takes the goods for sale and the purchase money immediately. Work or sleep to advance the clock. The assistant brings back the purchases and sale proceeds, then releases the transport. Your own journey stays where you left it.
 
 Run `node trade-trips.browser.test.cjs` on the served build to check transport purchases, a mixed order, controller navigation and the return across a reload. See [trade rules](docs/GAME_DESIGN.md#assistant-trade-trips) and the [simulation](trade-trips.test.ts).
@@ -79,9 +91,9 @@ Run `node trade-trips.browser.test.cjs` on the served build to check transport p
 
 Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Choose a patron or village order to see its requirements and available actions. The first four patron requests unlock in sequence. Once multiple briefs are available, you can accept several and switch between them. Selecting work in the yard leaves you there. Walk to the Forge and press E or A to use it.
 
-Press **J** and choose **Ask the master** on the journal’s Overview page. His advice changes with your work. Follow his suggestion or return to the journal. When Lady Mara visits, choose **Speak to Lady Mara** to hear why she wants Last Crossing. **Review later** keeps her invitation open. Only **Accept brief** starts the deadline and adds her deposit, metal and charcoal.
+Press **J** and choose **Ask the master** on the journal’s Overview page. His advice changes with your work. Follow his suggestion or return to the journal. When Lady Mara visits, choose **Speak to Lady Mara** to hear why she wants Last Crossing. **Review later** keeps her invitation open. Only **Accept brief** starts the deadline and adds her silver deposit.
 
-The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Resume at the start of the unfinished stage. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Opening replacement supplies remain limited to one lost unfinished piece.
+The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Resume at the start of the unfinished stage. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Buy materials for each new attempt.
 
 Run `node commission-board.browser.test.cjs` on the development build for two of Iven’s orders, switch and resume, trial selection, sale, scrap and delivery.
 
@@ -91,7 +103,7 @@ In the journal or on the Commissions board choose **Speak to Quartermaster Iven*
 
 Try the tab-local saves at `/recommended.html` and `/first-light.html` on the development server. The first includes Mara’s recommendation. The second has no recorded introduction. Neither changes your normal career.
 
-Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. Visiting costs nothing. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
+Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. The journey takes 3 hours 24 minutes. Talking costs no extra time. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
 
 Run `node portraits.browser.test.cjs` for the master and Lady Mara. It checks the [six lesson portraits](docs/GAME_DESIGN.md#the-master-blacksmith), walks through **From ore to sale**, replays all three lessons and compares the controls and timing targets with a paid dagger at the same Smithing level. Set `PASS_SHOTS` to a local directory to save the comparisons. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
 
@@ -100,9 +112,9 @@ Run `node portraits.browser.test.cjs` for the master and Lady Mara. It checks th
 Open `/wharf.html` on the development server to try Sessions 16–18 in a separate tab-local career. Your rack holds a sword and two daggers. You have charcoal but no wrought iron.
 
 1. In **Journal → Overview**, speak to Wren. Show her how to draw the dagger. She remembers the guard even if you sell the knife. Reopen her conversation to review a pair. Two free daggers of Common quality or better with matching blades and guards earn their stock values plus 10 silver. Dismantle a named set to free its members first. Check both numbers before selling. Both daggers share a receipt in Collection. Ask for the iron merchant’s name on the receipt in the journal.
-2. Open **Regional map & gifts** and travel to **Hrafnaburh**. Wulfric sells two wrought iron bars for 6 silver once a day. They go straight into Supplies. Choose ordinary bars at the Forge to use them. If you keep the pair, you can earn the same introduction by buying two charcoal for 2 silver from Nell in **Wulfhamstead** on two different days. Select the current town to visit again.
+2. Open **Regional map & gifts** and travel to **Hrafnaburh**. Wulfric sells two wrought iron bars for 6 silver per visit, at most once per day. They go straight into Supplies. Choose ordinary bars at the Forge to use them. If you keep the pair, you can earn the same introduction by buying two charcoal for 2 silver from Nell in **Wulfhamstead** on two different days. Select the current town to visit again.
 3. Speak to Iven, accept **First Light** and inspect sword #3 in Inventory to deliver it. Work six hours or sleep at Rest. Open the **Patrol report** in the journal. The watch’s verdict changes River Gate standing by one point, up for survival or down for a loss, with a floor of zero. The film is available immediately. Watching or skipping it never settles the report.
-4. Open **Because of** under **Second Watch** to trace the duel to the original sale. Accept the optional brief and walk to the Forge. The draft starts with the four matching parts. Make the sword with Wulfric’s iron, finish each stage at 40 or better and deliver it. Tide Line remains available.
+4. Visit Wulfric again the next morning for the other two bars. Open **Because of** under **Second Watch** to trace the duel to the original sale. Accept the optional brief and walk to the Forge. The draft starts with the four matching parts. Make the sword with Wulfric’s iron, finish each stage at 40 or better and deliver it. Tide Line remains available.
 
 Run `node contacts.browser.test.cjs`, `node patrol.browser.test.cjs` and `node wharf.browser.test.cjs` against `dist/` for both introductions, the named restore and the full route through Collection.
 
@@ -152,6 +164,12 @@ In Stock and the full weapon viewer, tilt the right stick to rotate the weapon i
 
 See the [full controller bindings and coverage](docs/INPUT_ACTIONS.md#xbox-controls). Run `node gamepad.test.cjs` for input timing and `node gamepad.browser.test.cjs` with the local build served on port 3000 for the simulated controller-only career. The [menu checks](menus.browser.test.cjs) cover both input devices and grid changes on phones. All three run in `node test.cjs`. A physical controller check is still needed for trigger feel and reading prompts at playing distance.
 
+### Recipe book
+
+Open **Journal → Recipe book** with J or Xbox Y. The left page lists the metal, charcoal and stamina for each weapon and tool batch. The right page shows all eight refining recipes, their minimum Smithing levels and the current effects of your perks. Use Z/C or LT/RT to switch pages. You can read both pages before unlocking a recipe.
+
+Every weapon takes one charcoal. The highest-tier part sets the metal. A Tier I dagger or polearm takes two wrought iron bars and 40 stamina, an axe or mace takes three and 60, and a sword takes four and 80. Each higher tier adds 10 stamina and keeps the bar count. See the [cost table](docs/GAME_DESIGN.md#recipe-book). Run `node recipe-book.browser.test.cjs` against the served build to verify the journal and the Forge.
+
 ### First shift
 
 **First Morning** starts a new game. Take the master’s hammer, make ten broad-headed nails for Osric the miller and sell him the batch. Follow the task at the bottom of the workshop view. Open the journal with J or Y for walking routes.
@@ -164,7 +182,7 @@ See the [full controller bindings and coverage](docs/INPUT_ACTIONS.md#xbox-contr
 
 The master gives feedback beside the practice blade. After a miss, choose **Try again** for the same section. Your completed sections survive a reload. Scrap practice is free. After passing a lesson you can repeat it from the journal and leave the replay at any time. **From ore to sale** reviews the whole job with your current supplies.
 
-Work at Tools on three different days, including the first morning. From day four Edwin can pay nine silver for the four shoes. Trade offers free daily salvage. Sign at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. The master replaces the first lost blank. At Smithing 12 you can make a sword for stock.
+Work at Tools on three different days, including the first morning. From day four Edwin can pay nine silver for the four shoes. Buy materials at Trade and travel for extra stock. Sign at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. The master replaces the first lost blank. At Smithing 12 you can make a sword for stock.
 
 Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
 

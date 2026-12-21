@@ -66,6 +66,8 @@ export const roads: [Kingdom, Kingdom, number, string][] = [
   ['Wulfhamstead', 'Acworth', 68, 'C736 747 793 772 820 727 S896 734 930 681 Q957 663 988 650'],
   ['Acworth', 'Hrafnaburh', 61, 'C1055 650 1048 703 1102 697 S1154 755 1233 740'],
 ]
+// Calendar time is independent of the animated trip and its playback speed.
+export const journeyMinutes = (miles: number) => miles * 3
 export const rebelSeat = 'Bastards Haven'
 export type Kingdom = keyof typeof towns
 export const names = Object.keys(towns) as Kingdom[]

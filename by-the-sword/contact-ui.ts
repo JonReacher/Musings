@@ -83,13 +83,13 @@ export function meetWulfric(state: Career, returnTo: HTMLElement, leave: (change
   converse({
     speaker:ironMerchant.name, portrait:ironMerchant.id, place:wharf + ' · Iron merchant',
     heading:'Wrought iron · Two bars',
-    message:sold ? 'The last two are spoken for. Come back with the morning tide.' :
+    message:sold ? 'You bought my last pair. Make the journey again another day.' :
       !available ? 'I paid the boatman in silver. He wouldn’t take a promise, and neither will I.' :
       name + ' sent you? Look at the cut ends. Both off the same bar. I kept them dry all the way upriver.',
     terms:[
       price + ' silver · One lot per day · ' + state.silver + ' in hand',
-      state.shop!.stock[4] + ' wrought iron in stock · A Tier I weapon takes two and one charcoal.',
-      available ? 'Ready for the Forge. No refining needed.' : 'River Gate still offers Trade, daily salvage and refining.',
+      state.shop!.stock[4] + ' wrought iron in stock · Two bars make a dagger. A sword needs four.',
+      available ? 'Ready for the Forge. No refining needed.' : 'River Gate offers weekly Trade and refining.',
     ],
     action:available ? 'Buy two · ' + price + ' silver' : 'Back to map',
     back:available ? 'Later' : undefined,

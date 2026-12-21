@@ -215,19 +215,22 @@ function afterMara(outcome) {
     await page.waitForSelector('#regionalMap:focus')
     const returned = await read()
     assert.deepEqual(returned.travel,{destinations:['Wulfhamstead','Acworth','Wulfhamstead']})
-    for (const key of ['active','shop','trust','regions','archive','silver','shipments'])
+    assert.equal(returned.shop.shift.minute,home.shop.shift.minute+3*68*3)
+    assert.deepEqual(returned.shop.stock,home.shop.stock)
+    assert.equal(returned.shop.stamina,home.shop.stamina)
+    for (const key of ['active','trust','regions','archive','silver','shipments'])
       assert.deepEqual(returned[key],home[key],key)
-    console.log('One pending visit survived reload. Reopening, reduced motion and a second trip preserved the workshop.')
+    console.log('One pending visit survived reload. Three journeys advanced the calendar exactly once each.')
     // An old paid Mara letter, with exactly the supplied metal and charcoal.
-    // Miss the first quench, reload and forge again with the one replacement.
+    // Miss the first quench, then spend the deposit on two worn daggers and wood.
     await page.unroute('**/portraits/nell.webp')
     for (const pad of [false, true]) {
       const old = career()
       Object.assign(old,{version:14,count:1,active:{...mara(),client:'Captain Mara'},silver:6})
-      Object.assign(old.shop,{xp:120,stock:[0,1,0,0,2,0,0,0,0]})
+      Object.assign(old.shop,{xp:120,stock:[0,1,0,0,4,0,0,0,0]})
       await seed(page,old)
       const select = pad ? choose : selector => page.click(selector)
-      const reserve = async () => {
+      const reserve = async (extraCoal=0) => {
         await page.waitForSelector('#walkCanvas')
         if (pad) {
           await page.evaluate(()=>window.sample())
@@ -239,7 +242,7 @@ function afterMara(outcome) {
         for (let i=0;i<4;i++) await select('[data-pattern="1"]')
         await select('#makeA')
         await page.waitForSelector('#anvil')
-        assert.deepEqual((await read()).shop.stock,Array(9).fill(0))
+        assert.deepEqual((await read()).shop.stock,[0,extraCoal,0,0,0,0,0,0,0])
       }
       await reserve()
       await page.reload()
@@ -265,21 +268,46 @@ function afterMara(outcome) {
       await page.waitForSelector('#heat .cooled')
       assert.match(await page.innerText('#heat h2'),/Piece lost/)
       const lost = await read()
-      assert.deepEqual(lost.active,{...mara(),replacement:true})
-      assert.deepEqual(lost.shop.stock,old.shop.stock)
+      assert.deepEqual(lost.active,mara())
+      assert.deepEqual(lost.shop.stock,Array(9).fill(0))
       assert.deepEqual(lost.shop.pending,[])
-      assert.equal(lost.shop.stamina,72)
+      assert.equal(lost.shop.stamina,44)
       assert.equal(lost.shop.shift.minute,600)
       assert.equal(lost.silver,6)
       await page.reload()
-      await reserve()
+      const visit = async i => {
+        if (pad) await tap('y')
+        else {
+          if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
+          await page.locator('.deskNav').getByText('Overview').click()
+        }
+        await select('#visit'+i)
+      }
+      await page.waitForSelector('#walkCanvas')
+      await visit(2)
+      for (const id of ['#buy-dagger','#buy-dagger','#buy0']) await select(id)
+      assert.equal((await read()).silver,0)
+      await visit(0)
+      await select('#ref0')
+      await page.locator('#working').waitFor({state:'detached'})
+      await visit(1)
+      for (let i=0;i<2;i++) {
+        await select('#smelt0')
+        if (pad) await select('#confirmAction')
+        await page.locator('#working').waitFor({state:'detached'})
+      }
+      await visit(4)
+      await select('#sleep')
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem('makers-career-v2')).shop.stamina===120)
+      await page.reload()
+      await reserve(1)
       const retry = await read()
       assert.equal(retry.shop.pending[0].id,2)
       assert.equal(retry.shop.pending[0].commission.orderId,old.active.orderId)
-      assert.equal(retry.silver,6)
-      assert.equal(retry.active.replacement,true)
+      assert.equal(retry.silver,0)
+      assert(!retry.active.replacement)
       assert.equal(retry.shop.items.length,0)
-      console.log(pad?'Simulated Xbox':'Keyboard and mouse','lost first sword, one replacement and retry after reload passed')
+      console.log(pad?'Simulated Xbox':'Keyboard and mouse','lost first sword, paid resupply and retry after reload passed')
     }
     assert.deepEqual(errors, [])
   } finally { await browser.close() }
