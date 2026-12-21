@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** New games start with [First Morning](#first-shift) in the River Gate workshop. Earn your first pay making nails with the master. Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all twenty simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 21 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Collecting and selling sets in the development build
 
@@ -64,6 +64,16 @@ Choose **Assign work** or **Manage work** to open that person’s page in **Jour
 Pay overdue wages from Assistants or Staff. Once the queue is empty and the wages are paid, choose **Fire** and confirm. Hiring again costs the same and preserves experience and remaining stamina. Trade and Staff both link to the same roster.
 
 Run `node assistants.browser.test.cjs` and `node delegation.test.cjs` against the development build for a full team and a returning player with Mira.
+
+### Sending an assistant to market
+
+Every assistant can travel, buy and sell. Their occupations describe their backgrounds. The workshop starts with an empty stable, including in returning careers.
+
+1. Open **Trade → Stable & supplies**. Buy a horse for 40 silver. It carries two lots each way. A wagon costs another 25 silver and raises capacity to ten lots each way. Each trip needs its own free horse and automatically takes a free wagon for a larger load.
+2. Open **Assistants → Trade trip** on an idle hire with wages paid. Choose any of the twelve towns. Set the number of lots for each purchase and sale. You can combine them. For example, sell 20 nails and return with 8 hardwood on one horse. Choose the exact number of a free weapon to sell it.
+3. Check the two loads, prices, stamina and return time. **Send** takes the goods for sale and the purchase money immediately. Work or sleep to advance the clock. The assistant brings back the purchases and sale proceeds, then releases the transport. Your own journey stays where you left it.
+
+Run `node trade-trips.browser.test.cjs` on the served build to check transport purchases, a mixed order, controller navigation and the return across a reload. See [trade rules](docs/GAME_DESIGN.md#assistant-trade-trips) and the [simulation](trade-trips.test.ts).
 
 ### Managing commissions
 

@@ -93,8 +93,9 @@ function bounds(el: Control) {
   let y = rect.top
   for (let node = el.parentElement; node && node !== document.body; node = node.parentElement)
     y += node.scrollTop
-  if (el.closest('#purchase')) {
-    const list = document.getElementById('catalog')!
+  const list = el.closest('#purchase') ? document.getElementById('catalog') :
+    el.closest('.tripFoot') ? document.querySelector('#tradeTrip .cargo') : null
+  if (list) {
     y += list.scrollHeight - list.clientHeight
   }
   return {el, x:rect.left + rect.width/2, y:y+rect.height/2, w:rect.width, h:rect.height,
@@ -176,7 +177,7 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
 }
 
 export function scrollPanel(scope: HTMLElement, pixels: number) {
-  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul') ?? scope
+  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul,#tradeTrip .cargo') ?? scope
   if (panel.scrollHeight > panel.clientHeight && /auto|scroll/.test(getComputedStyle(panel).overflowY))
     panel.scrollTop += pixels
   else window.scrollBy(0, pixels)

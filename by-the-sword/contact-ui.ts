@@ -83,7 +83,7 @@ export function meetWulfric(state: Career, returnTo: HTMLElement, leave: (change
   converse({
     speaker:ironMerchant.name, portrait:ironMerchant.id, place:wharf + ' · Iron merchant',
     heading:'Wrought iron · Two bars',
-    message:sold ? 'The last two went into your wagon. Come back with the morning tide.' :
+    message:sold ? 'The last two are spoken for. Come back with the morning tide.' :
       !available ? 'I paid the boatman in silver. He wouldn’t take a promise, and neither will I.' :
       name + ' sent you? Look at the cut ends. Both off the same bar. I kept them dry all the way upriver.',
     terms:[

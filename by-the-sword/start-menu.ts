@@ -72,6 +72,8 @@ const guide = `<h2>Your first shift</h2>
 <p>Open the journal for routes to each station. After Osric pays, make two more batches of nails and four horseshoes at Forge → Tools. Sleep at Rest. In the morning, make charcoal at Refine and learn the return stroke. Sleep again before heat treatment and grinding. Try again on scrap until you pass each section.</p>
 <p>Work at Tools on three different days. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Visit Trade for free daily salvage.</p>
 <h2>Assistants</h2>
+<p>All six assistants can do every kind of routine work. Their occupations tell you where they learned their trade. Choose Trade trip to send any idle hire to market. Pick a destination and the exact goods to buy and sell. Purchases are prepaid. Goods and proceeds arrive when the assistant returns.</p>
+<p>Buy transport at Trade. A horse takes two lots each way. Larger loads automatically use a wagon as well, up to ten lots each way. Both stay with the assistant until they return. Your own wagon stays on the map.</p>
 <p>Hire an assistant for 30 silver. Each earns 4 silver at midnight. Choose Assign work to reserve materials and stamina. Everyone works while you work or sleep. In Journal → Staff you can switch assistants and cancel waiting jobs.</p>
 <p>Open Assistants to check progress or pay overdue wages. To fire an assistant, settle their wages and let the current job finish. Hiring them again costs 30 silver.</p>
 <h2>The maker’s mark</h2>

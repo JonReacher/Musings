@@ -1,4 +1,5 @@
 import { employed, payArrears, worker, wage, type Assistant } from './assistants'
+import { tripActivity } from './trade-trips'
 import { learning } from './apprenticeship'
 import {storage, careerKey, slotsKey} from './storage'
 import {spread} from './journal'
@@ -434,5 +435,5 @@ function queue(s, person: Assistant) {
   const w = worker(s, person)
   if (!w.queue.length) return availability(w)
   return 'Finish · ' + forecast(s,Math.ceil(w.queue.reduce((sum,q)=>sum+q.left,0)),true) +
-    ' · ' + w.queue.map((q,i)=>(i?'Next':'Working')+' · '+(q.name || jobs[q.id].name)).join(' / ')
+    ' · ' + w.queue.map((q,i)=>(i?'Next':'Working')+' · '+(q.trade ? tripActivity(q) : q.name || jobs[q.id].name)).join(' / ')
 }

@@ -19,9 +19,10 @@ import {best,market} from './exhibits'
 import {goal,offers,nextVisitor,refreshment,snacks} from './shift'
 import {supplyIcon} from './atelier'
 import {paper} from './broadside'
-import {roll,record,lots,tally} from './craft'
+import {roll,record,lots,tally,supplies} from './craft'
 import {ledger} from './ledger'
-import {employed, worker as assistantState} from './assistants'
+import {assistants, employed, worker as assistantState} from './assistants'
+import {buyTransport, horseLoad, stable, stablePrices, wagonLoad} from './trade-trips'
 import {assistantRoster} from './assistant-roster'
 import {busy,work,buyBillet,advanceWork,forecast,clock,init,duration} from './shift'
 import {firstPerson} from './first'
@@ -367,16 +368,25 @@ function trade(){
  const type=(s.day-1)%types.length,tier=Math.min(5,2+Math.floor(level(s)/20))
  s.items.push({type,tier,name:'Salvaged '+types[type]});s.stock[0]+=4;s.stock[2]+=2;s.lootDay=s.day
  commit('+4 hardwood · +2 ore · '+types[type],'loot')},s.lootDay!==s.day,'loot')+
- [0,2,1].map(i=>{
- const price=[3,5,4][i]
+ supplies.map(({material:i,price})=>{
  return action('Buy 4 '+mat[i]+' · '+price+' silver<div class="by">'+s.stock[i]+' in stock · '+forecast(s,15)+' · '+quote(price)+'</div>',()=>{
  state.silver-=price;advanceWork(state,15);s.stock[i]+=4;commit('Bought 4 '+mat[i]+' · −'+price+' silver')},state.silver>=price,'buy'+i)
  }).join('')+
  '<p>Tier I wrought iron · One billet replaces two bars. Each firing still needs charcoal.</p>'+
  billets.map(b=>action(b.name+' billet · '+b.price+' silver<div class="by">'+bundles(s,b.id)+' in stock · '+forecast(s,b.minutes)+' · '+quote(b.price)+'</div>',()=>{
    if(buyBillet(state,b.id))commit('Bought one '+b.name+' billet · −'+b.price+' silver')
- },state.silver>=b.price,'buy-'+b.id)).join('')+
- action('Manage assistants',showAssistants,true,'tradeAssistants')}
+ },state.silver>=b.price,'buy-'+b.id)).join('')}
+function stablePage(){
+ const yard=stable(s)
+ return '<div class="stableTeam"><b>Assistant trips</b><br>Horses free '+yard.freeHorses+'/'+yard.horses+' · Wagons free '+yard.freeWagons+'/'+yard.wagons+'</div>'+
+ (['horse','wagon'] as const).map(kind=>{
+   const price=stablePrices[kind], owned=kind==='horse'?yard.horses:yard.wagons
+   const detail=kind==='horse'?'Required for every trip · Carries '+horseLoad+' lots each way':'Requires a horse · Carries '+wagonLoad+' lots each way'
+   return action('Buy '+kind+' · '+price+' silver<div class="by">'+detail+' · '+(owned>=assistants.length?'One per assistant owned':quote(price))+'</div>',()=>{
+     if(buyTransport(state,kind))commit('Bought a '+kind+' · −'+price+' silver')
+   },state.silver>=price&&owned<assistants.length,'buy-'+kind)
+ }).join('')+
+ action('Manage assistants',showAssistants,true,'tradeAssistants')+'<hr>'+bag()}
 function showAssistants(){
  if(busy||studio.running()||document.querySelector('dialog[open]'))return
  fp.pause()
@@ -482,7 +492,7 @@ function render(){
  const page=tab<0?spread([learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
    advice+(!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina:stamina(s))<forgeEnergy?action('Low stamina · Walk to rest',()=>go(4)):'')+
    [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit][tab]()
- const content=tab<0?page:tab<=3?spread([panelNames[tab],page],['Supplies',bag()]):top+page
+ const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
  const task=workshopTask(s)

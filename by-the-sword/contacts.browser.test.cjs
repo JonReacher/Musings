@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, seed, workshopUrl } = require('./career-fixture.cjs')
+const { career, seed, workshopUrl, legacyOpening } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 ;(async () => {
@@ -41,6 +41,7 @@ const { installPad } = require('./pad-fixture.cjs')
       await page.locator('.conversation').waitFor({state:'detached'})
       await page.waitForSelector(selector+':focus')
     }
+    await legacyOpening(page)
     await page.goto(workshopUrl())
     await journal()
     assert.equal(await page.locator('#meetWren').count(),0)

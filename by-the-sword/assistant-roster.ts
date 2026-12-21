@@ -1,6 +1,8 @@
 import { assistants, employed, fire, hire, hireCost, payArrears, wage, worker, type Assistant } from './assistants'
 import { availability, finishTime, jobs } from './shift'
 import { confirmAction } from './pad-dialog'
+import { lotLabel, stable, tripActivity } from './trade-trips'
+import { planTrip } from './trip-dialog'
 import './assistant-roster.css'
 
 export function assistantRoster(state, changed: () => boolean, assign: (person: Assistant) => void) {
@@ -11,6 +13,7 @@ export function assistantRoster(state, changed: () => boolean, assign: (person: 
   dialog.innerHTML = `
     <div class="rosterHead">
       <div><h2 id="rosterTitle">Assistants</h2><span>${wage} silver per assistant at midnight</span></div>
+      <span class="transport"></span>
       <span class="purse"></span>
       <button aria-label="Close assistants">×</button>
     </div>
@@ -49,16 +52,20 @@ export function assistantRoster(state, changed: () => boolean, assign: (person: 
     const activity = entry.querySelector('.activity')!
     const details = entry.querySelector('.details')!
     if (current) {
-      const job = current.name
+      const job = current.trade ? tripActivity(current) : current.name
         ? current.name.replace(/^Refine /, 'Refining ').replace(/^Smelt /, 'Smelting ')
         : jobs[current.id].activity
-      activity.textContent = job + ' until ' + finishTime(s, Math.ceil(current.left), true) +
+      activity.textContent = job + (current.trade ? ' · Home ' : ' until ') + finishTime(s, Math.ceil(current.left), true) +
         (w.queue.length > 1 ? ' · ' + (w.queue.length - 1) + ' waiting' : '')
     } else activity.textContent = availability(w)
     if (w.debt) details.textContent = w.debt + ' silver due · Pay before assigning work or firing'
+    else if (current?.trade) details.textContent = (current.trade.wagon ? 'Horse and wagon' : 'Horse') +
+      ' · ' + current.trade.lines.map(line => lotLabel(line,line.quantity)).join(', ')
     else if (current) details.textContent = 'Finish work before firing · ' + w.energy + ' stamina'
     else details.textContent = 'Smithing ' + Math.floor(w.xp / 10) + ' · ' + w.energy + ' stamina'
     if (!current && !w.debt && (!w.hired || w.energy >= jobs[0].energy)) activity.classList.add('available')
+    if (w.hired && !current && !w.debt && s.shift.receipts?.[id])
+      details.textContent += ' · Last trip to ' + s.shift.receipts[id]
 
     function button(label: string, action: string, run: () => void, enabled = true) {
       const b = document.createElement('button')
@@ -83,6 +90,9 @@ export function assistantRoster(state, changed: () => boolean, assign: (person: 
           if (payArrears(state, person)) update(person, name + ' paid in full')
         }, state.silver >= w.debt)
       } else {
+        button('Trade trip', 'trade', () => {
+          planTrip(state, person, message => update(person, message))
+        }, !current && w.energy >= jobs[0].energy)
         button('Fire', 'fire', () => {
           confirmAction('Fire ' + name + '? Daily wages will stop. Hiring again costs ' + hireCost + ' silver.', () => {
             if (fire(state, person)) update(person, name + ' dismissed')
@@ -95,11 +105,15 @@ export function assistantRoster(state, changed: () => boolean, assign: (person: 
 
   function render(message = '') {
     const team = employed(s)
+    const yard = stable(s)
+    dialog.querySelector('.transport')!.textContent =
+      'Free · Horses ' + yard.freeHorses + '/' + yard.horses + ' · Wagons ' + yard.freeWagons + '/' + yard.wagons
     dialog.querySelector('.purse')!.textContent = state.silver + ' silver'
     dialog.querySelector('.payroll')!.textContent = 'Daily wages · ' + team.length * wage + ' silver'
     const short = team.length < assistants.length && state.silver < hireCost
     dialog.querySelector('[role=status]')!.textContent = message ||
-      (short ? (hireCost - state.silver) + ' silver short to hire' : '')
+      (short ? (hireCost - state.silver) + ' silver short to hire' :
+        yard.horses ? 'All assistants can work and trade' : 'Buy horses and wagons at Trade')
     list.replaceChildren(...assistants.map(row))
   }
   render()

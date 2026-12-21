@@ -312,3 +312,11 @@ The owner requested five hires alongside Mira and one [Assistants roster](../ass
 Use Mira’s 30 silver fee and 4 silver daily wage as playtest values for each worker. Give each person separate stamina, general Smithing experience, debt and a queue. Keep [Mira’s saved fields](CAREER_INTERFACES.md#assistant-records) in place to preserve older careers. Advance the queues together and put graded output into inventory in finish order. Use roster order for ties and for paying a short purse. Show the daily total before the player sleeps.
 
 Require payment of arrears and an empty queue before confirming dismissal. This protects reserved goods and earned wages. Retain experience and stamina so rehiring cannot reset fatigue. The six occupations give each portrait a background. Keep specialist training, master patterns, shared bench limits and account reconciliation in [Sessions 26–28](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics).
+
+## 2026-12-21 · Assistant trade trips
+
+The owner wants all six assistants to travel and trade regardless of occupation. Give the smith control of the destination and exact goods on every [trip](GAME_DESIGN.md#assistant-trade-trips). Keep public stock sales separate from commissions, gifts and set deals. Use actual tool grades and weapon IDs so a trip cannot also leave those goods available for another sale.
+
+Start the workshop with zero horses and wagons. The owner wants each purchased at Trade. Keep the smith’s map marker independent so an existing journey never grants free transport or loses its place. A free horse is required for every assistant trip. Count each leg separately because an assistant sells the outbound load before collecting the return load. Derive availability from the [saved queue heads](CAREER_INTERFACES.md#trade-trips) so a reload cannot free a horse twice.
+
+Use 40 silver per horse and 25 per wagon, with two or ten lots per leg, as playtest values. Prepay purchases at dispatch to reserve supplier stock once. Bring back goods and sale proceeds on the workshop clock. Process returns through midnight before paying wages so sleeping and working in small steps agree. Keep these returns guaranteed as the comparison for [financed cargo in Session 29](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics).

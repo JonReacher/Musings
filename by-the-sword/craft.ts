@@ -1,5 +1,14 @@
 export const ranks = ['Rough', 'Common', 'Fine', 'Masterwork']
 export const priceFactor = [0.65, 1, 1.4, 2]
+export const supplies = [
+  { material: 0, price: 3 },
+  { material: 2, price: 4 },
+  { material: 1, price: 5 },
+]
+export const toolBatches = [
+  { name: 'Nails', count: 10, price: 3 },
+  { name: 'Horseshoes', count: 4, price: 7 },
+]
 const base = [12, 30, 70, 10, 50]
 export const need = (t, k) => base[t] + (k - 1) * 15
 export const time = (t, k) => [10, 7, 9, 6, 8][t] * (1 + (k - 1) / 4)

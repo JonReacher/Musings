@@ -340,7 +340,7 @@ Offer guards for dangerous routes and valuable stock. Theft or sabotage can cost
 
 ### Apprentices and succession
 
-The [current roster](#workshop-assistants) brings hiring, independent routine work and wages forward. Build the training and reproduction rules in [Sessions 26–27](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) on the same people and queues. Use their unpaid wages when reconciling accounts in Session 28 and transferring liabilities in Session 33.
+The [current roster](#workshop-assistants) brings hiring, independent routine work, wages and [market trips](#assistant-trade-trips) forward. Build training and reproduction in [Sessions 26–27](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) on the same people and queues. Include their wages, transport and goods on the road when reconciling accounts in Session 28 and transferring liabilities in Session 33. Use these reliable trips as the comparison for financed cargo in Session 29.
 
 Start with gathering and refining. Train one skill at a time, with a visible experience rating, early mistakes and room to specialize. Show who is assigned, reserved materials, wages, bench time and projected completion. Let the player cancel waiting work and recover its inputs.
 
@@ -443,17 +443,34 @@ Each higher tier adds 15 minutes per stage. Two plain blades leave 360 working m
 
 **Assistants** opens a vertical roster between Commissions and Collection. Trade and Journal → Staff link to it. Each row shows a portrait, name, occupation, availability or current job, finish time and any waiting jobs. Use **Assign work** or **Manage work** to open that person’s production controls. Staff also lets you switch between hires.
 
-| Assistant | Trade | Assistant | Trade |
+| Assistant | Background | Assistant | Background |
 | --- | --- | --- | --- |
 | [Mira](../textures/portraits/mira.webp) | Charcoal burner | [Godric](../textures/portraits/godric.webp) | Farrier |
 | [Aldwin](../textures/portraits/aldwin.webp) | Ironworker | [Edith](../textures/portraits/edith.webp) | Nail maker |
 | [Hild](../textures/portraits/hild.webp) | Woodcutter | [Leofric](../textures/portraits/leofric.webp) | Smelter |
 
-All six can gather hardwood, make charcoal, nails and horseshoes, refine metal and smelt unmarked salvage. Their trades describe their backgrounds. Each starts at Smithing 0 with 100 stamina and builds experience independently. At Smithing 10 a batch gives four charcoal. The player still handles every blade stage and earns personal apprenticeship credit through their own work.
+All six can travel, buy, sell, gather hardwood, make charcoal, nails and horseshoes, refine metal and smelt unmarked salvage. Occupations add character. Every assistant has the same choices. Each starts at Smithing 0 with 100 stamina and builds experience independently. At Smithing 10 a batch gives four charcoal. The player still handles every blade stage and earns personal apprenticeship credit through their own work.
 
 Assigning work reserves stock and stamina immediately. Each person starts the first job and takes the rest in order. Cancel a waiting job to return its materials, any salvage and same-day stamina. Working or sleeping advances every queue by the elapsed shop minutes. Reading the list costs no time.
 
 Hiring costs 30 silver each. Midnight pays 4 silver each in roster order, up to 24 for six. If the purse runs out, an unpaid balance blocks that person’s new assignments until paid. Queued work continues. Settle wages in Assistants or Staff. **Fire** asks for confirmation once the queue is empty and wages are settled. Future charges stop. Rehiring costs 30 silver and preserves experience and remaining stamina. See [save ownership](CAREER_INTERFACES.md#assistant-records) and the [playtest](../README.md#hiring-and-managing-assistants).
+
+### Assistant trade trips
+
+The workshop starts with **no horses or wagons**. Buy them at **Trade → Stable & supplies**, up to six of each. A horse costs 40 silver and takes two lots in each direction. If either load exceeds two lots, the assistant also takes a wagon, which costs 25 silver to buy and carries up to ten lots each way. A wagon always needs a horse. Equipment is shared and returns with its rider. A returning save gets credit only for purchased transport. The smith keeps their own map wagon.
+
+Choose **Trade trip** on any idle hire who has enough stamina and no arrears. Choose a town and set the exact quantities. The two loads are independent. Selling two lots and buying two lots fits on one horse. Nothing trades automatically. The quote shows the upfront cost, sale proceeds, stamina and return time. Close it to keep everything in the shop.
+
+| Order | Goods in one lot | Terms |
+| --- | --- | --- |
+| Buy at any of the twelve markets | Four hardwood, four iron ore or four charcoal | 3, 4 or 5 silver respectively, as at Trade |
+| Buy at the source | One Acworth or Wulfhamstead billet | 8 or 12 silver respectively. Keep the source at the Forge. |
+| Buy from a supplier | Two charcoal from Nell in Wulfhamstead or two wrought iron from Wulfric in Hrafnaburh | 2 or 6 silver respectively. The prepaid order counts against the same daily limit and introduction rules as a personal visit. |
+| Sell at any market | Ten nails, four horseshoes or one numbered weapon | Use the oldest tool lots at their actual grades or the selected weapon’s stock value. Equipped weapons, commissioned pieces and set members stay protected. |
+
+**Send** reserves the transport, takes stamina and sale goods and prepays all purchases. The player can keep working or sleeping. The assistant follows the shortest road from Acworth at one shop minute per game mile each way, plus 15 minutes at market. Stamina costs eight plus one for every ten miles out, rounding up. A Wulfhamstead trip from 07:00 takes 15 stamina and returns at 09:31. The roster tracks the outbound journey, trading and return. Jobs queued behind the trip start on return.
+
+Only the return credits purchases and sale proceeds. The first eligible public dagger sale can reach Osric then. Returns by midnight can cover wages that night. A later return leaves existing arrears to settle. These times, prices and capacities are playtest values. [Session 29](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) still covers financed shipments, loss and favors. The [trip simulation](../trade-trips.test.ts) checks safe trips alongside wages, merchants and the smith’s own travel.
 
 ### County and court
 

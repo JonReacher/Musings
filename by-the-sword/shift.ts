@@ -1,5 +1,6 @@
 import { learning } from './apprenticeship'
 import { assistants, wage, worker, type Assistant } from './assistants'
+import { finishTrip } from './trade-trips'
 import { billet, bundles } from './billets'
 import { reserved } from './sets'
 import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
@@ -13,30 +14,26 @@ function identifyOrders(x) {
   }
 }
 import { nightSky } from './dawn'
-import { emblem, roll, ranks, record, lots } from './craft'
+import { emblem, roll, ranks, record, lots, toolBatches } from './craft'
 import { level, materials, recipes } from './smithy'
 export const minutesPerSecond = 15
 export const jobs = [
   {
-    name: 'Nails',
+    ...toolBatches[0],
     activity: 'Making nails',
-    count: 10,
     ore: 1,
     energy: 8,
     mastery: 10,
     seconds: 3,
-    price: 3,
     xp: 18,
   },
   {
-    name: 'Horseshoes',
+    ...toolBatches[1],
     activity: 'Making horseshoes',
-    count: 4,
     ore: 2,
     energy: 11,
     mastery: 25,
     seconds: 4,
-    price: 7,
     xp: 22,
   },
   {
@@ -243,11 +240,14 @@ export function advanceMinutes(state, minutes) {
   const s = state.shop,
     x = init(s)
   const crew = assistants.map(person => ({person, w: worker(s, person)}))
-  x.minute += minutes
-  while (x.minute >= 1440) {
+  while (x.minute + minutes >= 1440) {
+    // A sale returned by midnight can pay these wages. A later one cannot.
+    const untilMidnight = 1440 - x.minute
+    advanceQueues(state, crew, untilMidnight)
+    minutes -= untilMidnight
     // Resolve news through midnight before the next day's visitor eligibility.
     settlePatrol(state, s.day * 1440)
-    x.minute -= 1440
+    x.minute = 0
     s.day++
     for (const {person, w} of crew) {
       w.energy = 100
@@ -277,9 +277,15 @@ export function advanceMinutes(state, minutes) {
     if (level(s) >= 30 && id != null && offers(s).length < 3)
       x.orders.push({ id })
   }
+  x.minute += minutes
   identifyOrders(x)
   advanceShipments(state)
   settlePatrol(state, calendarMinute(s))
+  advanceQueues(state, crew, minutes)
+}
+
+function advanceQueues(state, crew, minutes) {
+  const s = state.shop, x = s.shift
   // Run the queues together so graded stock enters the shop in finish order,
   // even when a single sleep covers several jobs per assistant.
   const working = crew.filter(({w}) => w.hired && w.queue.length)
@@ -292,6 +298,10 @@ export function advanceMinutes(state, minutes) {
       q.left -= dt
       if (q.left > 0) continue
       w.queue.shift()
+      if (q.trade) {
+        finishTrip(state, person, q.trade)
+        continue
+      }
       if (q.outputs) {
         for (const [index, count] of q.outputs) s.stock[index] += count
         lots(s)

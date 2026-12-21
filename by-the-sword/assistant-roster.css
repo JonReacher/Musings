@@ -61,9 +61,10 @@ body > dialog#assistantRoster {
 .workerInfo .activity {font-weight:bold;color:#772709}
 .workerInfo .available {color:#25441e}
 .workerInfo .details {font-size:16px;margin-top:2px}
-.workerActions {display:grid;justify-items:center;gap:3px}
+.workerActions {display:grid;grid-template-columns:104px 59px;justify-items:center;gap:3px}
 .workerActions button {
-  width:166px;
+  grid-column:1/-1;
+  width:100%;
   min-height:40px;
   background:var(--plaque);
   color:#ffde9e;
@@ -72,16 +73,22 @@ body > dialog#assistantRoster {
 }
 .workerActions button:focus-visible {outline:3px solid #803a08;outline-offset:1px}
 .workerActions button:disabled {filter:grayscale(.7);opacity:.68;cursor:default}
-.workerActions [data-action=fire] {
+.workerActions :is([data-action=trade],[data-action=fire]) {
+  grid-column:auto;
   background:none;
   color:#802211;
   min-height:30px;
   text-decoration:underline;
   text-underline-offset:3px;
 }
+.workerActions [data-action=trade] {color:#25441e}
+.rosterHead .transport {margin-left:auto}
 @media(max-width:620px) {
   #assistantRoster li {grid-template-columns:60px minmax(0,1fr) 115px}
-  .workerActions button {width:115px;font-size:11px}
+  .workerActions {grid-template-columns:71px 41px}
+  .workerActions button {font-size:11px}
+  #assistantRoster .rosterHead {flex-wrap:wrap}
+  .rosterHead .transport {order:1;width:100%}
   .workerInfo h3 {font-size:18px}
   .workerInfo,.workerInfo h3 span,.workerInfo .details,.rosterFoot,.rosterHead {font-size:16px}
   .rosterHead,.rosterFoot {padding-inline:6px;gap:6px}

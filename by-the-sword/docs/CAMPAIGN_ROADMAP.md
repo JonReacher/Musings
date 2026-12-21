@@ -79,12 +79,14 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 
 **Implemented ahead of Session 26** · The [six-person roster](GAME_DESIGN.md#workshop-assistants) already covers portraits, hiring, firing, independent work queues, stamina, general Smithing XP, reservations, daily wages and arrears. Start with the [staff simulation](../economy.test.ts) and [roster playthrough](../assistants.browser.test.cjs). Keep the [saved worker IDs](CAREER_INTERFACES.md#assistant-records). Session 20 remains next in the campaign.
 
+**Implemented ahead of Sessions 28–29** · Every assistant can take [player-directed trade trips](GAME_DESIGN.md#assistant-trade-trips). The stable starts empty. Paid horses and wagons, capacity by direction, reserved goods, prepaid purchases, road times, shared supplier stock and guaranteed returns are playable. Run the [trip simulation](../trade-trips.test.ts) and [browser check](../trade-trips.browser.test.cjs) before changing the shared clock or inventory. Preserve travel and routine work for all six when adding specialties.
+
 | Session | Needs | Implementation prompt and stopping point |
 | --- | --- | --- |
 | 26 · Teach a worker | 15 and the assistant roster | Train one refining specialty on a live order. Show reservation, wage, completion and a recoverable mistake. Repeat the double cancellation check with the live order, preserving its neighbor and the other assistants’ queues. Check specialty progression across sleep. |
 | 27 · Reproduction | 13, 26 and attainable stage training | Require earned skills for full team coverage. Hiring all six alone grants no blade skills. Designate a personally made master and queue two patterns on one bench. One waits. Test unique IDs, skill-dependent copies, set assembly and unchanged throughput with extra patterns. Preserve personal forging. |
-| 28 · Accounts | 14, 25–27 | Reconcile a sale, deposit, existing per-person payroll and arrears, assets, debt and committed expenses. Charge wages only once. Mara's 30 fee includes six already paid. Exclude sold blades and borrowed armoury stores from owned assets. Compare the quote with the ledger after reload. |
-| 29 · Cargo and favors | 17 and 28 | Compare local stock with a financed shipment under a fixed delay. Exercise profit, total loss, a named favor redeemed once and recovery with no silver. Keep commercial cargo out of gift correspondence. |
+| 28 · Accounts | 14, 25–27 | Reconcile a sale, deposit, per-person payroll and arrears, assets, debt and committed expenses. Include owned horses and wagons. Track prepaid purchases and goods on the road without counting them again on return. Charge wages only once. Mara's 30 fee includes six already paid. Exclude sold blades and borrowed armoury stores from owned assets. Compare the quote with the ledger after reload. |
+| 29 · Cargo and favors | 17 and 28 | Compare local stock and a guaranteed assistant trip with a financed shipment under a fixed delay. Reuse existing road and return checks. Exercise profit, total loss, a named favor redeemed once and recovery with no silver. Keep commercial cargo out of gift correspondence. |
 | 30 · Seasons | 18 and 29 | If a delay changes a real order, drive one embargo from saved seasonal outcomes. Show affected contracts before commitment. Compare split and uninterrupted work, expiry and replay. Do not rewrite past roads or accepted terms. |
 | 31 · Kingdoms | 23 and 30 | Begin with independent flags. Test war demand, an alliance with separate flags and a union under one. Reject annexation by or of Bastards Reach. Keep all contacts, roads and historical journeys valid. Use map changes and reports. |
 
@@ -93,7 +95,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 | Session | Needs | Implementation prompt and stopping point |
 | --- | --- | --- |
 | 32 · Return | 11, 18 and 28 | Offer the reported sword or a lost half of a pair for buyback. Retain its ID, sale history and any [earned name](GAME_DESIGN.md#when-a-sword-earns-a-name). Test decline, purchase, a named debt, repayment and recombination without replaying the old premium. |
-| 33 · Succession | 26–28 and 32 | Show the transfer and secure a recoverable snapshot first. Pass one tool, one famous blade and one liability to an heir. Check each hired assistant’s interrupted work and wages, plus old marks. Link the first letter to the original decision and accept another job. |
+| 33 · Succession | 26–28 and 32 | Show the transfer and secure a recoverable snapshot first. Pass one tool, one famous blade and one liability to an heir. Check each hired assistant’s interrupted work, transport, cargo and wages, plus old marks. Link the first letter to the original decision and accept another job. |
 | 34 · Integration | All integrated phases | Run the [release checks](#release-checks) below. Compare multiple seeds, patrons, solo and staffed work. Fix reproducible integration defects. Report what still needs human testing before expanding content. |
 
 ## Controller checklist

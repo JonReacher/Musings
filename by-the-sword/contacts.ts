@@ -96,7 +96,7 @@ export function sellPair(state: Career, quote: PairQuote) {
 
 export const wharf = 'Hrafnaburh'
 export const ironMerchant = { name: 'Wulfric', id: 'wulfric' } as const
-type Seller = 'nell' | typeof ironMerchant.id
+export type Seller = 'nell' | typeof ironMerchant.id
 export type Introduction = { by:'wren' | 'nell'; minute:number; cause:string }
 export function askWren(state: Career, dealId: string) {
   if (state.supplier || !state.pairSale || state.pairSale.dealId !== dealId) return false
@@ -104,13 +104,12 @@ export function askWren(state: Career, dealId: string) {
   return true
 }
 
-// A stop is local only after arrival. Replaying the map never calls buyLot.
+export const supplierTown = (seller: Seller) => seller === ironMerchant.id ? wharf : 'Wulfhamstead'
 const day = (minute: number) => Math.floor(minute / 1440)
-export function lotOffer(state: Career, seller: Seller) {
+// The stall and prepaid assistant orders draw from the same daily supply.
+export function supplierOffer(state: Career, seller: Seller) {
   const iron = seller === ironMerchant.id
-  const town = iron ? wharf : 'Wulfhamstead'
-  if (state.travel?.underway || state.travel?.destinations.at(-1) !== town ||
-      (iron && !state.supplier)) return
+  if (iron && !state.supplier) return
   const minute = calendarMinute(state.shop)
   const last = iron ? state.ironPurchase : state.woolfordTrade?.last
   const price = iron ? 6 : 2
@@ -121,12 +120,16 @@ export function lotOffer(state: Career, seller: Seller) {
   }
 }
 
-export function buyLot(state: Career, seller: Seller, minute: number) {
-  const offer = lotOffer(state, seller)
+// A personal purchase still requires an actual arrival.
+export function lotOffer(state: Career, seller: Seller) {
+  if (state.travel?.underway || state.travel?.destinations.at(-1) !== supplierTown(seller)) return
+  return supplierOffer(state, seller)
+}
+
+export function orderLot(state: Career, seller: Seller, minute: number) {
+  const offer = supplierOffer(state, seller)
   if (!offer?.available || offer.minute !== minute) return false
   state.silver -= offer.price
-  state.shop!.stock[offer.material] += 2
-  lots(state.shop)
   if (seller === ironMerchant.id) state.ironPurchase = minute
   else {
     const first = state.woolfordTrade?.first ?? minute
@@ -134,5 +137,13 @@ export function buyLot(state: Career, seller: Seller, minute: number) {
     if (first !== minute && !state.supplier)
       state.supplier = {by:'nell', minute, cause:'woolford-' + first + '-' + minute}
   }
+  return true
+}
+
+export function buyLot(state: Career, seller: Seller, minute: number) {
+  const offer = lotOffer(state, seller)
+  if (!offer || !orderLot(state, seller, minute)) return false
+  state.shop!.stock[offer.material] += 2
+  lots(state.shop)
   return true
 }
