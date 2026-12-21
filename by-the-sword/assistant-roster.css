@@ -1,0 +1,106 @@
+body > dialog#assistantRoster {
+  width:min(760px,96vw);
+  max-width:96vw;
+  padding:12px;
+  overflow:hidden;
+  color:#f6d59c;
+}
+#assistantRoster[open] {display:flex;flex-direction:column}
+.rosterHead,.rosterFoot,.rosterHead .purse {display:flex;align-items:center;gap:12px}
+.rosterHead,.rosterFoot {justify-content:space-between;padding:4px 14px 12px 20px;font-size:17px}
+.rosterHead h2 {margin:0;font:600 26px/1.1 Cinzel,serif}
+.rosterHead .purse {margin-left:auto;white-space:nowrap;font-size:20px;gap:7px}
+.rosterHead .purse::before {
+  content:"";width:29px;height:29px;background:var(--treasury) 0 0 / 400% 300% no-repeat;
+}
+.rosterHead button {
+  flex:none;width:36px;height:36px;border-radius:50%;border:1px solid #bc904b;
+  font:25px Georgia,serif;color:#ffdc9b;
+}
+.rosterFoot {padding-block:9px 0}
+.rosterFoot .payroll {white-space:nowrap}
+#assistantRoster ul {
+  list-style:none;
+  padding:0 clamp(12px,2.1vw,27px);
+  margin:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-color:#80501e #dfb778;
+  scroll-padding-block:8px;
+  background:var(--page);
+  box-shadow:inset 0 0 25px #662d0070,inset 0 0 0 4px #ae6d222b;
+  border:1px solid #ffdc93;
+  color:#361a08;
+}
+#assistantRoster li {
+  display:grid;
+  grid-template-columns:clamp(57px,11dvh - 22px,94px) minmax(0,1fr) auto;
+  gap:clamp(12px,1.7vw,22px);align-items:center;
+  padding:clamp(8px,1.2dvh,15px) 0;
+}
+#assistantRoster li+li {border-top:1px solid #874c1c80;box-shadow:inset 0 1px #fff3bd60}
+#assistantRoster .likeness,.staffPortrait {
+  position:relative;
+  aspect-ratio:4/5;
+  border:2px solid #482009;
+  box-shadow:0 0 0 1px #eebb6a,0 0 0 2px #723d10,0 3px 6px #35180669;
+  background:var(--case);
+  display:grid;
+  place-items:center;
+  font:600 25px Cinzel,serif;
+  color:#fbdb9f;
+}
+#desk .staffPortrait {width:64px;float:left;margin:3px 14px 8px 2px;object-fit:cover}
+#desk #queue {clear:both}
+.workerInfo {font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.workerInfo h3 {
+  display:flex;align-items:baseline;flex-wrap:wrap;gap:0 12px;
+  font:600 21px/1.25 Cinzel,serif;margin:0 0 3px;
+}
+.workerInfo h3 span {font:italic 18px 'EB Garamond',serif;color:#6b340d}
+.workerInfo .activity {font-weight:bold;color:#772709}
+.workerInfo .available {color:#25441e}
+.workerInfo .details {font-size:16px;margin-top:2px}
+.workerActions {display:grid;grid-template-columns:104px 59px;justify-items:center;gap:3px}
+.workerActions button {
+  grid-column:1/-1;
+  width:100%;
+  min-height:40px;
+  background:var(--plaque);
+  color:#ffde9e;
+  font-size:13px;
+  letter-spacing:0;
+}
+.workerActions button:focus-visible {outline:3px solid #803a08;outline-offset:1px}
+.workerActions button:disabled {filter:grayscale(.7);opacity:.68;cursor:default}
+.workerActions :is([data-action=trade],[data-action=fire]) {
+  grid-column:auto;
+  background:none;
+  color:#802211;
+  min-height:30px;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.workerActions [data-action=trade] {color:#25441e}
+.rosterHead .transport {margin-left:auto}
+@media(max-width:620px) {
+  #assistantRoster li {grid-template-columns:60px minmax(0,1fr) 115px}
+  .workerActions {grid-template-columns:71px 41px}
+  .workerActions button {font-size:11px}
+  #assistantRoster .rosterHead {flex-wrap:wrap}
+  .rosterHead .transport {order:1;width:100%}
+  .workerInfo h3 {font-size:18px}
+  .workerInfo,.workerInfo h3 span,.workerInfo .details,.rosterFoot,.rosterHead {font-size:16px}
+  .rosterHead,.rosterFoot {padding-inline:6px;gap:6px}
+  .rosterHead h2 {font-size:21px}
+  .rosterHead .purse {font-size:16px}
+}
+@media(max-width:480px) {
+  #assistantRoster li {grid-template-columns:60px minmax(0,1fr);row-gap:6px}
+  .workerActions {display:flex;grid-column:1/-1;justify-content:center}
+  .workerActions button {width:135px;font-size:12px}
+  .workerActions [data-action=fire] {width:64px}
+  .rosterHead .purse::before {display:none}
+  .rosterFoot {flex-wrap:wrap}
+  .rosterFoot span:empty {display:none}
+}

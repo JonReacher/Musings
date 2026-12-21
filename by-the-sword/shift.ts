@@ -1,4 +1,6 @@
 import { learning } from './apprenticeship'
+import { assistants, wage, worker, type Assistant } from './assistants'
+import { finishTrip } from './trade-trips'
 import { billet, bundles } from './billets'
 import { supplies, supplyOffer, reserveLocal, receive, refundPickup, forageOffer, forageMinutes } from './supplies'
 import { reserved } from './sets'
@@ -13,33 +15,31 @@ function identifyOrders(x) {
   }
 }
 import { nightSky } from './dawn'
-import { emblem, roll, ranks, record, lots } from './craft'
+import { emblem, roll, ranks, record, lots, toolBatches } from './craft'
 import { level, materials, recipes } from './smithy'
-export const wage = 4,
-  minutesPerSecond = 15
+export const minutesPerSecond = 15
 export const jobs = [
   {
-    name: 'Nails',
-    count: 10,
+    ...toolBatches[0],
+    activity: 'Making nails',
     ore: 1,
     energy: 8,
     mastery: 10,
     seconds: 3,
-    price: 3,
     xp: 18,
   },
   {
-    name: 'Horseshoes',
-    count: 4,
+    ...toolBatches[1],
+    activity: 'Making horseshoes',
     ore: 2,
     energy: 11,
     mastery: 25,
     seconds: 4,
-    price: 7,
     xp: 22,
   },
   {
     name: 'Charcoal',
+    activity: 'Making charcoal',
     count: 3,
     ore: 2,
     energy: 10,
@@ -49,6 +49,7 @@ export const jobs = [
   },
   {
     name: 'Gather hardwood',
+    activity: 'Gathering hardwood',
     count: 2,
     ore: 0,
     energy: 18,
@@ -57,6 +58,12 @@ export const jobs = [
     xp: 6,
   },
 ]
+export function availability(w) {
+  if (!w.hired) return 'Available for hire'
+  if (w.debt) return 'Wages overdue'
+  return w.energy < jobs[0].energy ? 'Resting until morning' : 'Available for work'
+}
+
 export const payments = [35, 51, 96, 210]
 export const visitors = [
   [
@@ -212,7 +219,7 @@ export function rest(state) {
   const minutes = x.minute < 420 ? 420 - x.minute : 1860 - x.minute
   advanceMinutes(state, minutes)
   x.minute = 420
-  s.energy = 100
+  for (const person of assistants) worker(s, person).energy = 100
   s.stamina = 120
 }
 export function duration(s, n, helper = false) {
@@ -231,22 +238,26 @@ export function advance(state, seconds) {
 }
 export function advanceMinutes(state, minutes) {
   if (!Number.isFinite(minutes) || minutes <= 0) return
-  let remaining = minutes
   const s = state.shop,
     x = init(s)
-  x.minute += minutes
-  while (x.minute >= 1440) {
+  const crew = assistants.map(person => ({person, w: worker(s, person)}))
+  while (x.minute + minutes >= 1440) {
+    // A sale returned by midnight can pay these wages. A later one cannot.
+    const untilMidnight = 1440 - x.minute
+    advanceQueues(state, crew, untilMidnight)
+    minutes -= untilMidnight
     // Resolve news through midnight before the next day's visitor eligibility.
     settlePatrol(state, s.day * 1440)
-    x.minute -= 1440
+    x.minute = 0
     s.day++
-    s.energy = 100
-    if (s.helper) {
-      x.debt += wage
-      const paid = Math.min(x.debt, state.silver)
+    for (const {person, w} of crew) {
+      w.energy = 100
+      if (!w.hired) continue
+      w.debt += wage
+      const paid = Math.min(w.debt, state.silver)
       state.silver -= paid
-      x.debt -= paid
-      x.message = 'Mira received ' + paid + ' silver. Balance due ' + x.debt
+      w.debt -= paid
+      x.message = person.name + ' received ' + paid + ' silver. Balance due ' + w.debt
     }
     const expired = new Set()
     x.orders = x.orders.filter((o) => {
@@ -267,74 +278,81 @@ export function advanceMinutes(state, minutes) {
     if (level(s) >= 30 && id != null && offers(s).length < 3)
       x.orders.push({ id })
   }
+  x.minute += minutes
   identifyOrders(x)
   advanceShipments(state)
   settlePatrol(state, calendarMinute(s))
-  while (remaining > 0 && x.queue.length) {
-    const q = x.queue[0],
-      dt = Math.min(q.left, remaining)
-    remaining -= dt
-    q.left -= dt
-    if (q.left > 0) break
-    if (q.purchase) {
-      const {id, count} = q.purchase
-      receive(s, supplies.find(g => g.id === id)!, count)
-      s.helperXP += q.xp
-      x.message = 'Mira finished ' + q.name
-      x.queue.shift()
-      continue
+  advanceQueues(state, crew, minutes)
+}
+
+function advanceQueues(state, crew, minutes) {
+  const s = state.shop, x = s.shift
+  // Run the queues together so graded stock enters the shop in finish order,
+  // even when a single sleep covers several jobs per assistant.
+  const working = crew.filter(({w}) => w.hired && w.queue.length)
+  while (minutes > 0 && working.some(({w}) => w.queue.length)) {
+    const dt = Math.min(minutes, ...working.map(({w}) => w.queue[0]?.left ?? Infinity))
+    minutes -= dt
+    for (const {person, w} of working) {
+      const q = w.queue[0]
+      if (!q) continue
+      q.left -= dt
+      if (q.left > 0) continue
+      w.queue.shift()
+      if (q.trade) {
+        finishTrip(state, person, q.trade)
+        continue
+      }
+      if (q.purchase) {
+        const {id, count} = q.purchase
+        receive(s, supplies.find(g => g.id === id)!, count)
+        w.xp += q.xp
+        x.message = person.name + ' finished ' + q.name
+        continue
+      }
+      if (q.outputs) {
+        for (const [index, count] of q.outputs) s.stock[index] += count
+        lots(s)
+        w.xp += q.xp
+        x.message = person.name + ' finished ' + q.name
+        continue
+      }
+      const j = jobs[q.id]
+      if (q.id === 3) s.stock[0] += q.output
+      else if (q.id === 2) s.stock[1] += q.output
+      else x.goods[q.id] += q.output
+      const quality = roll(Math.floor(w.xp / 10), [0, 5, 0, 0][q.id]).q
+      record(s, [9, 10, 1, 0][q.id], q.output, quality)
+      w.xp += j.xp
+      x.message = person.name + ' finished ' + ranks[quality] + ' · ' +
+        q.output + ' ' + j.name + ' · +' + j.xp + ' XP'
     }
-    if (q.outputs) {
-      for (const [index, count] of q.outputs) s.stock[index] += count
-      lots(s)
-      s.helperXP += q.xp
-      x.message = 'Mira finished ' + q.name
-      x.queue.shift()
-      continue
-    }
-    const j = jobs[q.id]
-    if (q.id === 3) s.stock[0] += q.output
-    else if (q.id === 2) s.stock[1] += q.output
-    else x.goods[q.id] += q.output
-    const quality = roll(Math.floor(s.helperXP / 10), [0, 5, 0, 0][q.id]).q
-    record(s, [9, 10, 1, 0][q.id], q.output, quality)
-    s.helperXP += j.xp
-    x.queue.shift()
-    x.message =
-      'Mira finished ' +
-      ranks[quality] +
-      ' · ' +
-      q.output +
-      ' ' +
-      j.name +
-      ' · +' +
-      j.xp +
-      ' XP'
   }
 }
-export function delegate(s, id, n) {
-  const x = init(s),
+export function delegate(s, id, n, person: Assistant = assistants[0]) {
+  init(s)
+  const w = worker(s, person),
     j = jobs[id],
     a = id === 2 ? 0 : 2
   if (
-    !j || id === 3 || // Finish legacy woodlot queues, but new pickups must be paid.
-    !s.helper ||
-    x.debt ||
+    !j || id === 3 || // Legacy woodlot jobs can finish. New pickups use paid stock.
+    !w.hired ||
+    w.debt ||
     !Number.isInteger(n) ||
     n < 1 ||
     n > 10 ||
-    s.energy < n * j.energy ||
+    w.energy < n * j.energy ||
     s.stock[a] < n * j.ore
   )
     return false
-  s.energy -= n * j.energy
+  w.energy -= n * j.energy
   s.stock[a] -= n * j.ore
   for (let i = 0; i < n; i++)
-    x.queue.push({
+    w.queue.push({
       id,
       left: [45, 60, 30, 30][id],
       day: s.day,
-      output: id === 2 && s.helperXP >= 100 ? 4 : j.count,
+      output: id === 2 && w.xp >= 100 ? 4 : j.count,
     })
   lots(s)
   return true
@@ -512,28 +530,30 @@ export function assignments(s) {
       energy:16, minutes:45, min:0, xp:14 + item.tier*4, item})
   return options
 }
-export function assign(s, task) {
-  const x = init(s)
-  if (!s.helper || x.debt || !task || s.helperXP < task.min*10 || s.energy < task.energy ||
+export function assign(s, task, person: Assistant = assistants[0]) {
+  init(s)
+  const w = worker(s, person)
+  if (!w.hired || w.debt || !task || w.xp < task.min*10 || w.energy < task.energy ||
       task.inputs.some(([i,n]) => s.stock[i] < n) ||
       (task.item && (task.item.id || !s.items.includes(task.item)))) return false
   if (task.item) s.items.splice(s.items.indexOf(task.item),1)
   for (const [i,n] of task.inputs) s.stock[i] -= n
-  s.energy -= task.energy
+  w.energy -= task.energy
   lots(s)
-  x.queue.push({...task, day:s.day, left:task.minutes})
+  w.queue.push({...task, day:s.day, left:task.minutes})
   return true
 }
-export function cancelAssignment(state,index) {
+export function cancelAssignment(state,index, person: Assistant = assistants[0]) {
   const s = state.shop
-  const x = init(s)
-  if (!Number.isInteger(index) || index < 1 || index >= x.queue.length) return false
-  const [q] = x.queue.splice(index,1)
+  init(s)
+  const w = worker(s, person)
+  if (!Number.isInteger(index) || index < 1 || index >= w.queue.length) return false
+  const [q] = w.queue.splice(index,1)
   const j = jobs[q.id]
   if (q.purchase) refundPickup(state,q.purchase)
   else for (const [i,n] of q.inputs ?? [[q.id === 2 ? 0 : 2,j.ore]]) s.stock[i] += n
   if (q.item) s.items.push(q.item)
-  if (q.day === s.day) s.energy = Math.min(100,s.energy + (q.energy ?? j.energy))
+  if (q.day === s.day) w.energy = Math.min(100,w.energy + (q.energy ?? j.energy))
   lots(s)
   return true
 }

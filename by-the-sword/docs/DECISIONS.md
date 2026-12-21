@@ -320,3 +320,25 @@ Read [costs](../smithy.ts) in the journal, the Forge and the reservation checks.
 Use the unmodified Tier I sword recipe twice to size weekly Acworth stock. Charge ore, scrap and regional metal against the same local allowance so changing form cannot increase the metal supply. Price two wrought bars at three silver including purchased fuel on either ordinary route. Quote the price at every purchase. Mira reserves the same stock and cash on assignment to prevent double spending. [Simulations](../supplies.test.ts) cover the two swords, day eight, an empty purse and a cancelled pickup.
 
 Charge every [journey](../atlas/map.js) once at arrival, including a skipped animation. Start with three minutes per road mile and one [market basket](../market.ts) per completed visit so buying beyond the allowance takes real game time. Retain the player’s independent travel. The [staff plan](GAME_DESIGN.md#paid-assistants-and-trade-routes) requires a horse for each traveling worker and a wagon above three weapons, with separate queues and transport reservations so hiring several people pays off.
+
+## 2026-12-20 · Six workshop assistants
+
+The owner requested five hires alongside Mira and one [Assistants roster](../assistant-roster.ts) for checking work, hiring and firing. Keep Commissions beside Workshop. Put Assistants immediately before Collection. Trade and Staff open the roster so each hiring action uses the same price and saving rules. Reuse the Staff production pages for assigning work.
+
+Use Mira’s 30 silver fee and 4 silver daily wage as playtest values for each worker. Give each person separate stamina, general Smithing experience, debt and a queue. Keep [Mira’s saved fields](CAREER_INTERFACES.md#assistant-records) in place to preserve older careers. Advance the queues together and put graded output into inventory in finish order. Use roster order for ties and for paying a short purse. Show the daily total before the player sleeps.
+
+Require payment of arrears and an empty queue before confirming dismissal. This protects reserved goods and earned wages. Retain experience and stamina so rehiring cannot reset fatigue. The six occupations give each portrait a background. Keep specialist training, master patterns, shared bench limits and account reconciliation in [Sessions 26–28](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics).
+
+## 2026-12-21 · Assistant trade trips
+
+The owner wants all six assistants to travel and trade regardless of occupation. Give the smith control of the destination and exact goods on every [trip](GAME_DESIGN.md#assistant-trade-trips). Keep public stock sales separate from commissions, gifts and set deals. Use actual tool grades and weapon IDs so a trip cannot also leave those goods available for another sale.
+
+Start the workshop with zero horses and wagons. The owner wants each purchased at Trade. Keep the smith’s map marker independent so an existing journey never grants free transport or loses its place. A free horse is required for every assistant trip. Count each leg separately because an assistant sells the outbound load before collecting the return load. Derive availability from the [saved queue heads](CAREER_INTERFACES.md#trade-trips) so a reload cannot free a horse twice.
+
+Use 40 silver per horse and 25 per wagon, with two or ten lots per leg, as playtest values. Prepay purchases at dispatch to reserve supplier stock once. Bring back goods and sale proceeds on the workshop clock. Process returns through midnight before paying wages so sleeping and working in small steps agree. Keep these returns guaranteed as the comparison for [financed cargo in Session 29](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics).
+
+## 2026-12-21 · Combining assistant trips and paid supplies
+
+Use the [weekly supply rules](#paid-supplies-and-travel) and [road clock](../atlas/roads.ts) from `main` for all six assistants. Keep local collection in Staff available without a horse. Replace new free wood gathering with paid pickups. Already booked woodlot jobs can finish. A local mixed order and personal purchases draw from the same metal and fuel allowances.
+
+Use two lots for ordinary and mixed loads. The [three-weapon rule](GAME_DESIGN.md#paid-assistants-and-trade-routes) applies to a leg carrying weapons alone, including worn daggers bought for scrap. Four weapons need a wagon. An assistant uses their own trip for supplier eligibility. Keep the smith’s last visit intact while sharing the daily lot and introduction history. This preserves the price, stock and timing choices on both routes.

@@ -150,7 +150,7 @@ Refining indices 0–7 are charcoal, crude iron, wrought iron, iron, steel, fine
 
 **Routine work** · Nails take 3 s, horseshoes 4 s, refining 2.5 / 3.5 / 5 s for indices 0 / 1–3 / 4–7 and smelting `3 + 0.55 × tier` seconds. Multiply by 0.9 with the improved bench and by `1 − min(0.20, 0.002 × Smithing)`, then round to a tenth of a second. These speed bonuses leave all three interactive stages unchanged. The corresponding game times are 45, 60, 30 and 45 minutes.
 
-**Recovery** · Sleep restores the smith to 120 stamina and Mira to 100. Once per day each, coffee adds 8 and bread and cheese add 15, capped at 120. Mira uses separate XP at 10 per level. Her queued work leaves player Smithing unchanged.
+**Recovery** · Sleep restores the smith to 120 stamina and each [assistant](GAME_DESIGN.md#workshop-assistants) to 100. Once per day each, coffee adds 8 and bread and cheese add 15, capped at 120. Assistants earn separate XP at 10 per level. Queued work leaves player Smithing unchanged.
 
 **Routine quality rolls** · Tools, refining and smelting use the same 25-level grade steps, with Rough below the target. A roll shifts the result down one grade 10% of the time, holds it 80% and raises it 10%, within Rough–Masterwork. Nails target 0, horseshoes 5, refining uses recipe level, and smelting uses 5 × tier. Forged weapons use the stage scores directly.
 

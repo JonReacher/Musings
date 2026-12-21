@@ -1,3 +1,4 @@
+import { assistants, worker, type Assistant } from './assistants'
 import { lots } from './craft'
 import { forgeCost, refiningCosts, type Shop } from './smithy'
 import { billets, bundles } from './billets'
@@ -82,25 +83,27 @@ export function supplyQuantity(good: Supply, count: number) {
 
 export const pickupMinutes = 30, pickupEnergy = 18
 
-export function supplyOffer(state, good: Supply, count = 1, assistant = false) {
+export function supplyOffer(state, good: Supply, count = 1, person?: Assistant) {
   const s = state.shop
   const price = good.price * count
-  const energy = assistant ? pickupEnergy * count : 0
+  const w = person && worker(s,person)
+  const energy = w ? pickupEnergy * count : 0
   const available = remaining(s, good)
   const allowed = Number.isInteger(count) && count > 0 && count <= available &&
-    state.silver >= price && (!assistant || (s.helper && !s.shift.debt && s.energy >= energy))
+    state.silver >= price && (!w || (w.hired && !w.debt && w.energy >= energy))
   return { price, energy, available, allowed }
 }
 
-export function collect(state, id: string, count: number) {
+export function collect(state, id: string, count: number, person: Assistant = assistants[0]) {
   const s = state.shop
   const good = supplies.find(g => g.id === id)
   if (!good) return false
-  const { price, energy, allowed } = supplyOffer(state, good, count, true)
+  const { price, energy, allowed } = supplyOffer(state, good, count, person)
   if (!allowed || !reserveLocal(s, good, count)) return false
   state.silver -= price
-  s.energy -= energy
-  s.shift.queue.push({
+  const w = worker(s,person)
+  w.energy -= energy
+  w.queue.push({
     name:'Collect ' + supplyQuantity(good,count),
     left:pickupMinutes * count, energy, day:s.day, xp:6 * count,
     purchase:{ id, count, price, week:s.market.week },

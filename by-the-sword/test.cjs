@@ -13,6 +13,8 @@ for (const script of [
   'sets.browser.test.cjs',
   'fit.browser.test.cjs',
   'workshop.browser.test.cjs',
+  'assistants.browser.test.cjs',
+  'trade-trips.browser.test.cjs',
   'input.browser.test.cjs',
   'gamepad.test.cjs',
   'menus.browser.test.cjs',

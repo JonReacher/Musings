@@ -164,6 +164,7 @@ function measure(){
 }
 function save(){
  measure()
+ if($('careerSilver'))$('careerSilver').textContent=state.silver+' silver'
  if(state.shop?.shift){
    settleGifts(state)
    recordCommissionWork(state)
@@ -188,7 +189,9 @@ function show(d){dress(d);paint()}
 function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
 $('bench').onclick=()=>home()
-$('bench').insertAdjacentHTML('afterend','<button id="commissions" aria-haspopup="dialog">Commissions</button>')
+$('bench').insertAdjacentHTML('afterend',`
+ <button id="commissions" aria-haspopup="dialog">Commissions</button>
+ <button id="assistants" aria-haspopup="dialog">Assistants</button>`)
 $('hint').textContent='RS · Rotate'
 $('bench').parentElement.append($('help'))
 $('help').textContent='Menu'
@@ -201,7 +204,7 @@ $('help').onclick=()=>{
 }
 function status(){
  const r=rank(),next=ranks[r+1]
- return `<button id="career"><span>${ranks[r].name} ›</span><span>${state.silver} silver</span></button>
+ return `<button id="career"><span>${ranks[r].name} ›</span><span id="careerSilver">${state.silver} silver</span></button>
  <div class="track"><div style="width:${next?100*(state.skill-ranks[r].skill)/(next.skill-ranks[r].skill):100}%"></div></div>
  <div class="by stats">${state.skill} guild points · ${next?next.skill-state.skill+' to '+next.name:'All marks unlocked'}</div>
  ${stored?'':'<p>Storage unavailable. Progress lasts for this session only.</p>'}`

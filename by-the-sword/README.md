@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** New games start with [First Morning](#first-shift) in the River Gate workshop. Earn your first pay making nails with the master. Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 21 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 22 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -22,7 +22,7 @@ The master provides six ore and you start with two hardwood for charcoal. After 
 
 - **Acworth** sells four metal lots and ten charcoal per week, enough for two Tier I swords. Stock resets on days 8, 15 and so on. One ore, worn dagger or Acworth billet uses one metal lot. Two hardwood cost 2 silver and use three of the charcoal allowance.
 - **Two wrought iron** cost 3 silver either way. Refine one ore (1 silver) twice with two charcoal (1 silver each), or smelt one worn dagger (2 silver) with one charcoal. Keep another charcoal for the Forge.
-- **Journal → Staff** lets Mira collect purchases while you work. Hire her for 30 silver at Trade and pay 4 silver per day. Collection takes 30 minutes per lot and uses the same local stock. Cancel a waiting pickup for a refund.
+- **Journal → Staff** lets every hired assistant collect purchases while you work. Hire them in Assistants for 30 silver each and pay 4 silver each per day. Local pickups need no horse. Collection takes 30 minutes per lot and uses the same local stock. Cancel a waiting pickup for a refund.
 - **Trade → Travel for supplies** opens the atlas. Travel to Wulfhamstead and choose **Buy supplies** with Nell. Pick quantities and check out once per trip. All journeys cost three game minutes per road mile, even if you skip the animation.
 - **Trade → Go foraging** takes six working hours when you cannot afford the materials for one dagger. From empty stock you’ll gather one ore and three charcoal. Refine, forge and sell the dagger to fund your next purchase.
 
@@ -66,6 +66,26 @@ The anvil alternates between [two recorded hammer blows](audio/README.md#hammer-
 Daggers and spearheads give a short hiss in the trough. Swords, axes and maces hiss longer. The [wet grindstone](audio/README.md#quenching-and-grinding) sounds only while you hold the blade against it. Run `node forge-audio.browser.test.cjs` on the served build to check weapon selection, sustained contact, lift, interrupted passes and mute.
 
 RandomMind’s *The Bard’s Tale* opens the loop. Kevin MacLeod’s *The Britons* starts at 2:30 and the first song returns at 7:35. Both play over isaiah658’s field recording *Ambient Bird Sounds*. See **Menu → Guide → Music credits** in the game or the [recordings and licenses](audio/README.md). Run `node audio.browser.test.cjs` on the served build to check credits, volume, both transitions, recovery from an unexpected pause and missing files.
+
+### Hiring and managing assistants
+
+Open **Assistants** between Commissions and Collection. You can hire Mira, Aldwin, Hild, Godric, Edith and Leofric. Each costs 30 silver to hire and 4 silver at midnight. A full team costs 180 silver up front and 24 silver per day. The list shows the current job, its finish time and the number waiting, or whether each person is available.
+
+Choose **Assign work** or **Manage work** to open that person’s page in **Journal → Staff**. Select a name there to switch workers. Queue paid pickups, charcoal, nails, horseshoes, refining or smelting. Work, sleep or travel to advance all six queues together. A waiting job can be canceled to recover supplies. The first job is already in progress.
+
+Pay overdue wages from Assistants or Staff. Once the queue is empty and the wages are paid, choose **Fire** and confirm. Hiring again costs the same and preserves experience and remaining stamina. Trade and Staff both link to the same roster.
+
+Run `node assistants.browser.test.cjs` and `node delegation.test.cjs` against the development build for a full team and a returning player with Mira.
+
+### Sending an assistant to market
+
+Every assistant can travel, buy and sell. Their occupations describe their backgrounds. The workshop starts with an empty stable, including in returning careers.
+
+1. Open **Trade → Stable & supplies**. Buy a horse for 40 silver. It carries two lots each way, or three weapons if carrying only weapons. Worn daggers count too. A wagon costs another 25 silver and raises capacity to ten lots each way. Each trip needs its own free horse and automatically takes a free wagon for a larger load.
+2. Open **Assistants → Trade trip** on an idle hire with wages paid. Choose any of the twelve towns. Set the number of lots for each purchase and sale. You can combine them. For example, sell 20 nails and return with 4 hardwood on one horse. Choose the exact number of a free weapon to sell it.
+3. Check the two loads, prices, stamina and return time. **Send** takes the goods for sale and the purchase money immediately. Work or sleep to advance the clock. The assistant brings back the purchases and sale proceeds, then releases the transport. Your own journey stays where you left it.
+
+Run `node trade-trips.browser.test.cjs` on the served build to check transport purchases, a mixed order, controller navigation and the return across a reload. See [trade rules](docs/GAME_DESIGN.md#assistant-trade-trips) and the [simulation](trade-trips.test.ts).
 
 ### Managing commissions
 
@@ -136,7 +156,7 @@ See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inpu
 
 ### Xbox controls in the development build
 
-Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. In the yard, LB/RB highlight Workshop, Commissions, Collection and Menu. Press A to choose, or B to resume walking. Inside a menu, LB/RB switch its own categories. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the left stick or D-pad. A selects and B backs out. Use the right stick to scroll long menus. Press the controller Menu button, press P or click Menu to open Settings. Choose Fullscreen there. A browser may require a click or Enter. One RB opens Controls with the Xbox and keyboard bindings for each activity. In the yard use the sticks to walk and look, A or RT at a nearby station, X for Inventory, Y for the journal and View for the map. For a name, A types, X erases, Y accepts and B cancels.
+Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. In the yard, LB/RB highlight Workshop, Commissions, Assistants, Collection and Menu. Press A to choose, or B to resume walking. Inside a menu, LB/RB switch its own categories. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the left stick or D-pad. A selects and B backs out. Use the right stick to scroll long menus. Press the controller Menu button, press P or click Menu to open Settings. Choose Fullscreen there. A browser may require a click or Enter. One RB opens Controls with the Xbox and keyboard bindings for each activity. In the yard use the sticks to walk and look, A or RT at a nearby station, X for Inventory, Y for the journal and View for the map. For a name, A types, X erases, Y accepts and B cancels.
 
 The same menus support Q/E for categories, Z/C for the second row, arrows or WASD to move, Enter to choose and Escape to return. Click or tap a heading to jump to its page. Mouse or touch input clears the key hints.
 

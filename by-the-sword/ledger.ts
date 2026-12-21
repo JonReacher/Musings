@@ -1,3 +1,5 @@
+import { employed, payArrears, worker, wage, type Assistant } from './assistants'
+import { tripActivity } from './trade-trips'
 import { supplies, supplyOffer, supplyQuantity, collect, pickupMinutes } from './supplies'
 import { learning } from './apprenticeship'
 import {storage, careerKey, slotsKey} from './storage'
@@ -8,7 +10,7 @@ import { offers, acceptOrder, nextVisitor } from './shift'
 import { tally, quoteLot, lots } from './craft'
 import { level, materials } from './smithy'
 import {
-  assignments, assign, cancelAssignment, forecast,
+  assignments, assign, availability, cancelAssignment, forecast,
   payments,
   rest,
   jobs,
@@ -18,7 +20,6 @@ import {
   deliver,
   visitors,
   matching,
-  wage,
 } from './shift'
 const escape = (name: string) =>
   name.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -32,14 +33,21 @@ const portrait = (
 <path stroke="#40251a" stroke-width="2" d="M21 31l7 1m7 0l6-2M29 42h7"/>
 <path fill="${i === 1 ? '#aaa092' : '#56321f'}" d="${i < 3 ? 'M18 32L26 41L34 39L43 37L39 55L30 59L20 50Z' : 'M16 18L22 22L17 54L9 57Z'}"/>
 <path fill="${['#66372b', '#362b22', '#915326', '#c9b897', '#997143'][i]}" d="M12 28L16 ${12 + i * 2}L36 7L49 17L53 26L32 23Z"/><path stroke="#c5a26a" fill="none" d="M11 28L32 23L54 26M18 51L32 65L46 51"/></g></svg>`
-export function ledger(state, action, commit, open, run, visitForge) {
+export function ledger(state, action, commit, open, run, visitForge, showAssistants) {
   const s = state.shop
   let n = 1,
     mode = ''
-  function production() {
+  let selected: Assistant | undefined
+  function select(person: Assistant) {
+    selected = person
+    n = 1
+    open(7)
+  }
+  function production(person?: Assistant) {
+    const w = person && worker(s, person)
     const x = init(s)
     return (
-      (s.helper ? '<hr><small>Mira · repeated jobs</small><div class="row">' +
+      (person ? '<hr><small>' + person.name + ' · repeated jobs</small><div class="row">' +
       [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         .map((k) =>
           action(
@@ -55,18 +63,18 @@ export function ledger(state, action, commit, open, run, visitForge) {
         )
         .join('') +
       '</div>' : '') +
-      (s.helper ? '<small>Collect from Trade · weekly stock</small>' + supplies.map(good => {
-        const {price, energy, available, allowed} = supplyOffer(state,good,n,true)
-        return action('Mira · ' + supplyQuantity(good,n) + ' · ' + price + ' silver' +
+      (person ? '<small>Collect from Trade · weekly stock</small>' + supplies.map(good => {
+        const {price, energy, available, allowed} = supplyOffer(state,good,n,person)
+        return action(person.name + ' · ' + supplyQuantity(good,n) + ' · ' + price + ' silver' +
           '<div class="by">' + available + ' lots available · ' + energy + ' stamina · ' +
           n * pickupMinutes + ' min + queue</div>', () => {
-            if (collect(state,good.id,n)) commit('Mira assigned · Paid ' + price + ' silver')
+            if (collect(state,good.id,n,person)) commit(person.name + ' assigned · Paid ' + price + ' silver')
           }, allowed, 'collect-' + good.id)
       }).join('') : '') +
       jobs
         .map((j, i) => {
           if (i === 3) return ''
-          if (i === 2 && !s.helper) return ''
+          if (i === 2 && !person) return ''
           const a = i === 2 ? 0 : 2,
             amount = n * j.ore,
             e = n * j.energy,
@@ -98,18 +106,18 @@ export function ledger(state, action, commit, open, run, visitForge) {
                   'walkTools' + i,
                 )
               : '') +
-            (s.helper
+            (person
               ? action(
-                  'Mira · ' +
-                    (i === 2 && s.helperXP >= 100 ? n * 4 : n * j.count) +
+                  person.name + ' · ' +
+                    (i === 2 && w.xp >= 100 ? n * 4 : n * j.count) +
                     ' units · ' +
                     ([45,60,30,30][i] * n) +
                     ' min + queue · wage included',
                   () => {
-                    if (delegate(s, i, n))
+                    if (delegate(s, i, n, person))
                       commit('Reserved supplies · ' + j.name + ' assigned')
                   },
-                  enough && s.energy >= e && !x.debt,
+                  enough && w.energy >= e && !w.debt,
                   'assign' + i,
                 )
               : '') +
@@ -132,42 +140,37 @@ export function ledger(state, action, commit, open, run, visitForge) {
   }
   function staff() {
     const x = init(s)
-    if (!s.helper)
-      return '<p>Hire a charcoal burner at Trade for 30 silver and ' + wage + ' silver per day.</p>' + production()
+    const team = employed(s)
+    const roster = action('Manage assistants', showAssistants, true, 'manageAssistants')
+    if (!team.length) {
+      n = 1
+      return '<p>Hire help in Assistants to delegate work.</p>' + roster + production()
+    }
+    const person = selected && team.includes(selected) ? selected : team[0]
+    const w = worker(s, person)
+    const picker = team.length < 2 ? '' : '<div class="row">' + team.map(p =>
+      action((person === p ? '◆ ' : '') + p.name, () => select(p), true, 'choose-' + p.id, 'link')
+    ).join('') + '</div>'
     return spread(['Staff',
-      portrait(4) +
-      '<b>Mira · Charcoal burner</b><p>Smithing ' +
-      Math.floor(s.helperXP / 10) +
-      ' · ' +
-      s.helperXP +
-      ' XP · ' +
-      s.energy +
-      ' stamina · ' +
-      wage +
-      ' silver/day</p><div class="by">At Smithing 10 Mira produces four charcoal per batch.</div>' +
-      (x.debt
-        ? action(
-            'Pay arrears · ' + x.debt,
-            () => {
-              state.silver -= x.debt
-              x.debt = 0
-              commit('Wages settled')
-            },
-            state.silver >= x.debt,
-          )
-        : '') +
-      '<p id="queue">' + queue(s) + '</p>' +
-      x.queue.map((q,i)=> i ? action('Cancel · '+(q.name || jobs[q.id].name)+(q.purchase?' · Refund '+q.purchase.price+' silver':' · Return supplies'),()=>{
-        if(cancelAssignment(state,i))commit('Unstarted job cancelled')
+      picker +
+      '<img class="staffPortrait" src="textures/portraits/' + person.id + '.webp" alt="">' +
+      '<b>' + person.name + ' · ' + person.role + '</b><p>Smithing ' +
+      Math.floor(w.xp / 10) + ' · ' + w.xp + ' XP · ' + w.energy + ' stamina · ' +
+      wage + ' silver/day</p><div class="by">At Smithing 10 a batch yields four charcoal.</div>' +
+      (w.debt ? action('Pay arrears · ' + w.debt, () => {
+        if (payArrears(state, person)) commit('Wages settled')
+      }, state.silver >= w.debt) : '') +
+      '<p id="queue">' + queue(s, person) + '</p>' +
+      w.queue.map((q,i)=> i ? action('Cancel '+(q.name || jobs[q.id].name)+(q.purchase?' · Refund '+q.purchase.price+' silver':' · Return supplies'),()=>{
+        if(w.queue[i]===q && cancelAssignment(state,i,person))commit('Unstarted job cancelled')
       },true,'cancelJob'+i) : '').join('') +
-      assignments(s).map((task,i)=>action('Mira · '+task.name+' · '+
+      roster +
+      assignments(s).map((task,i)=>action(person.name+' · '+task.name+' · '+
         task.inputs.map(([a,n])=>n+' '+materials[a]).join(' + ')+' · '+task.energy+' stamina · '+task.minutes+' min'+
         (task.min?' · Smithing '+task.min:''),
-        ()=>{if(assign(s,task))commit('Reserved supplies · '+task.name)},
-        !x.debt && s.helperXP>=task.min*10 && s.energy>=task.energy && task.inputs.every(([a,n])=>s.stock[a]>=n),'job'+i)).join('') +
-      '<div class="by">' +
-      x.message +
-      '</div>'], ['Production',production()]
+        ()=>{if(assign(s,task,person))commit('Reserved supplies · '+task.name)},
+        !w.debt && w.xp>=task.min*10 && w.energy>=task.energy && task.inputs.every(([a,n])=>s.stock[a]>=n),'job'+i)).join('') +
+      '<div class="by">' + x.message + '</div>'], ['Production',production(person)]
     )
   }
   function orders(visitor = null, button = action) {
@@ -311,9 +314,10 @@ export function ledger(state, action, commit, open, run, visitForge) {
       }
     }
     const x = init(s)
+    const payroll = employed(s).length * wage
     return spread(['Recovery',
       '<p>Morning at 07:00 · Stamina restored.' +
-      (s.helper ? ' Mira works during the hours you skip. Wages ' + wage + ' silver.' : '') +
+      (payroll ? ' Your assistants keep working while you sleep. Daily wages · ' + payroll + ' silver.' : '') +
       '</p>' +
       action(
         'Rest until morning',
@@ -386,7 +390,7 @@ export function ledger(state, action, commit, open, run, visitForge) {
                 '<br>' +
                 (a.shift.tools ? 'Improved' : 'Rented') +
                 ' bench · ' +
-                (a.helper ? 'Staff employed' : 'Solo') +
+                (employed(a).length ? 'Staff employed' : 'Solo') +
                 '</p>' +
                 action(
                   mode === 'save' ? 'Overwrite' : 'Load',
@@ -418,9 +422,11 @@ export function ledger(state, action, commit, open, run, visitForge) {
         : '')]
     )
   }
-  return { staff, orders, bed }
+  return { staff, orders, bed, select }
 }
-export const queue = (s) => s.shift.queue.length
-  ? 'Finish · ' + forecast(s,Math.ceil(s.shift.queue.reduce((sum,q)=>sum+q.left,0)),true) +
-    ' · ' + s.shift.queue.map((q,i)=>(i?'Next':'Working')+' · '+(q.name || jobs[q.id].name)).join(' / ')
-  : 'Available for work'
+function queue(s, person: Assistant) {
+  const w = worker(s, person)
+  if (!w.queue.length) return availability(w)
+  return 'Finish · ' + forecast(s,Math.ceil(w.queue.reduce((sum,q)=>sum+q.left,0)),true) +
+    ' · ' + w.queue.map((q,i)=>(i?'Next':'Working')+' · '+(q.trade ? tripActivity(q) : q.name || jobs[q.id].name)).join(' / ')
+}

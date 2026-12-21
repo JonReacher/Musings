@@ -340,17 +340,19 @@ Offer guards for dangerous routes and valuable stock. Theft or sabotage can cost
 
 ### Paid assistants and trade routes
 
-**Session 26 · Staff.** Let a smith hire several assistants for silver. Show each wage, arrears, stamina, assignment and finish time. Give each worker one queue. Two workers can collect paid supplies at the same time while the player forges. Share the local allowance across everyone and reserve goods and money when the job is booked. Keep Mira’s current training, wages and queue when loading a career.
+**Session 26 · Staff.** The [roster](#workshop-assistants) and parallel paid pickups are in place. Preserve them when adding training. Show each wage, arrears, stamina, assignment and finish time. Give each worker one queue. Two workers can collect paid supplies at the same time while the player forges. Share the local allowance across everyone and reserve goods and money when the job is booked. Keep Mira’s current training, wages and queue when loading a career.
 
-**Session 28 · Transport.** Offer horses and wagons at Trade with purchase prices and available and owned counts. Include them in the accounts. Keep the map icon separate from these purchases. The smith can still travel alone before hiring anyone.
+**Session 28 · Transport.** Trade now sells horses and wagons with visible prices, availability and owned counts. Include them in the accounts. Keep the map icon separate from these purchases. The smith can still travel alone before hiring anyone.
 
-**Session 29 · Journeys.** Give a paid assistant three jobs away from home. Buy extra materials or poor daggers at a market, sell the smith’s finished work, or deliver a specific commission. Every traveling assistant needs a free horse, including one sent empty-handed. A horse carries up to **three weapons**. Four or more require a wagon as well. Count each member of a set and check the load on both legs, including daggers bought for scrap. Reserve the actual assistant, horse and any wagon until return. A worker collecting local goods needs no mount.
+**Session 29 · Journeys.** The [current trips](#assistant-trade-trips) buy extra materials or worn daggers and sell finished stock. Add delivery of a specific commission and test set and deadline handling. Every traveling assistant needs a free horse, including one sent empty-handed. A horse carries up to **three weapons**. Four or more require a wagon as well. Count each member of a set and check the load on both legs, including daggers bought for scrap. Reserve the actual assistant, horse and any wagon until return. A worker collecting local goods needs no mount.
 
 Quote the price, wages, route, handover time, deadline risk and return time before dispatch. Advance outbound travel, business and return on the workshop calendar while the player works or sleeps. Use the actual arrival for buyer checks and deadlines. Record a single sale or delivery against the original item and order, net of any deposit. Bring back proceeds, purchases and refused work on return. Keep loaded stock unavailable to other sales, forging, gifts and smelting. Release each reservation exactly once, including across saves. Compare a solo round trip with sending one worker for ore and another to meet a deadline while the player stays at the anvil.
 
 ### Apprentices and succession
 
-Start with gathering and refining. Train one skill at a time, with a visible experience rating, early mistakes and room to specialize. Show who is assigned, reserved materials, wages, bench time and projected completion. Let the player cancel waiting work and recover its inputs.
+The [current roster](#workshop-assistants) brings hiring, independent routine work, wages and [market trips](#assistant-trade-trips) forward. Build training and reproduction in [Sessions 26–27](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) on the same people and queues. Include their wages, transport and goods on the road when reconciling accounts in Session 28 and transferring liabilities in Session 33. Use these reliable trips as the comparison for financed cargo in Session 29.
+
+Start with paid collection and refining. Train one skill at a time, with a visible experience rating, early mistakes and room to specialize. Show who is assigned, reserved materials, wages, bench time and projected completion. Let the player cancel waiting work and recover its inputs.
 
 When the team covers every bladesmithing skill, enable **Designate as master** on a weapon the player made. Apprentices can reproduce that pattern in low volume. Each copy uses real staff time, stock and equipment, gets its own identity and reflects the workers’ skill. Saving more patterns cannot increase throughput. Keep the player free to make a unique piece personally.
 
@@ -373,7 +375,7 @@ Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and 
 | River Gate apprenticeship | Conversations, saved stage results and proficiency | Try the [master’s first lesson](#the-first-skill-upgrades) on a scrap, reload and forge a dagger. Verify one lasting timing change. Compare his first commission and sword remarks on a clean run and a failed quench. Check that he leaves the player to choose the next job. |
 | Exile | Paid dagger, incident evidence and a working cave with recovery | Trace a warning to a real sale. Load before and after flight, finish an outlaw job and verify an existing career stays put. |
 | Career paths | Independent standing, introductions and shared workshop transitions | Pursue outlaw work, army work, both or neither. Decline service, return to the cave and retain personal stock. |
-| Apprentices | Blade fit, Mira’s queue and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |
+| Apprentices | Blade fit, the [six assistants](#workshop-assistants) and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |
 | Kingdoms | Delayed reports, regional standing, atlas and trade offers | Run one seasonal embargo and one union. Show the changed material choice and shared flag. Test Bastards Reach as both attacker and target. Its borders must never change. |
 | Investments | Regional sourcing, sale history and ledger. Retest after embargoes. | Compare buying local stock with financing a shipment. Test profit, total loss, a favor spent once and recovery with an empty purse. |
 | Succession | Apprentices, reports and persistent assets | Let an heir receive one tool, one famous blade and one old debt. Trace the creditor’s response to the original decision. |
@@ -461,11 +463,11 @@ A new apprentice starts at 07:00 with 35 stamina left after hauling ore. The thr
 | One extra grind pass, tier I | 45 | 6 for a dagger or polearm, 9 for an axe or mace, 12 for a sword |
 | Buy supplies | 15 | 0 |
 
-Each higher tier adds 15 minutes per stage. Three Tier I daggers or a Tier I sword and dagger each use all 120 stamina. A Tier V sword takes 450 minutes and all 120 stamina. An extra pass costs half the grind time and stamina, rounded up. Coffee and food have a 120 cap. Hire Mira for 30 silver. Midnight charges four silver and settles deadlines even while asleep. Queue paid collections, charcoal, tools, refining or salvage. Inputs are reserved immediately. Cancel a waiting job to recover its materials or purchase price. The first job is already under way. Work, sleep and [travel](#county-and-court) advance her queue.
+Each higher tier adds 15 minutes per stage. Three Tier I daggers or a Tier I sword and dagger each use all 120 stamina. A Tier V sword takes 450 minutes and all 120 stamina. An extra pass costs half the grind time and stamina, rounded up. Coffee and food have a 120 cap. Midnight charges wages and settles deadlines even while asleep.
 
 ### Buying supplies
 
-Acworth stocks enough raw material for **two Tier I swords per week**. Four ore yield eight wrought bars. Refining consumes eight charcoal and forging consumes two more. Days 1–7, 8–14 and subsequent weeks each start with four metal lots and ten charcoal. Unused allowances expire. Purchases stay in stock. The smith and Mira share the same limits. Show the price of each purchase and its time before committing.
+Acworth stocks enough raw material for **two Tier I swords per week**. Four ore yield eight wrought bars. Refining consumes eight charcoal and forging consumes two more. Days 1–7, 8–14 and subsequent weeks each start with four metal lots and ten charcoal. Unused allowances expire. Purchases stay in stock. The smith and all hired assistants share the same limits. Show the price of each purchase and its time before committing.
 
 | Purchase | Silver | Local allowance used | Use |
 | --- | ---: | --- | --- |
@@ -475,11 +477,44 @@ Acworth stocks enough raw material for **two Tier I swords per week**. Four ore 
 | Two hardwood | 2 | Three charcoal | Burn at Refine. The extra charcoal from Smithing 10 is earned. |
 | One Acworth billet | 8 | One metal lot | Covers two Tier I bars at the Forge. Collection takes 45 minutes. |
 
-Both routes to two wrought bars cost three silver with purchased charcoal. A local purchase takes 15 minutes except for the billet. Assign Mira at **Journal → Staff** to pay and reserve the goods now. She spends 30 minutes and 18 stamina per lot and delivers on completion. Cancellation returns unused allowance only in the original week.
+Both routes to two wrought bars cost three silver with purchased charcoal. A local purchase takes 15 minutes except for the billet. Assign any hire at **Journal → Staff** to pay and reserve the goods now. A local pickup takes 30 minutes and 18 stamina per lot and needs no horse. Cancellation returns unused allowance only in the original week.
 
 **Go foraging** takes six hours of work when the smith cannot afford the missing ingredients for a Tier I dagger. From empty stock gather one ore and three charcoal. With supplies in hand gather only the shortfall, accounting for usable wood, salvage, crude iron, wrought bars and billets. Refining and forging still take their usual time and stamina.
 
-For extra stock travel to Wulfhamstead. **Buy supplies** at Nell’s stall sells the first four goods at the same prices and a regional billet for 12 silver. Collect one mixed purchase per arrival in 15 minutes. Buying charcoal there counts toward Nell’s introduction on two separate days. The daily lots of two charcoal from Nell and two wrought bars from Wulfric also require a fresh trip to buy again. See [later assistant routes](#paid-assistants-and-trade-routes).
+For extra stock travel to Wulfhamstead. **Buy supplies** at Nell’s stall sells the first four goods at the same prices and a regional billet for 12 silver. Collect one mixed purchase per arrival in 15 minutes. Buying charcoal there counts toward Nell’s introduction on two separate days. The daily lots of two charcoal from Nell and two wrought bars from Wulfric also require a fresh trip to buy again. See [assistant routes](#paid-assistants-and-trade-routes).
+
+### Workshop assistants
+
+**Assistants** opens a vertical roster between Commissions and Collection. Trade and Journal → Staff link to it. Each row shows a portrait, name, occupation, availability or current job, finish time and any waiting jobs. Use **Assign work** or **Manage work** to open that person’s production controls. Staff also lets you switch between hires.
+
+| Assistant | Background | Assistant | Background |
+| --- | --- | --- | --- |
+| [Mira](../textures/portraits/mira.webp) | Charcoal burner | [Godric](../textures/portraits/godric.webp) | Farrier |
+| [Aldwin](../textures/portraits/aldwin.webp) | Ironworker | [Edith](../textures/portraits/edith.webp) | Nail maker |
+| [Hild](../textures/portraits/hild.webp) | Woodcutter | [Leofric](../textures/portraits/leofric.webp) | Smelter |
+
+All six can travel, buy, sell, collect paid supplies, make charcoal, nails and horseshoes, refine metal and smelt unmarked salvage. Occupations add character. Every assistant has the same choices. Each starts at Smithing 0 with 100 stamina and builds experience independently. At Smithing 10 a batch gives four charcoal. The player still handles every blade stage and earns personal apprenticeship credit through their own work.
+
+Assigning work reserves stock and stamina immediately. Each person starts the first job and takes the rest in order. Cancel a waiting job to return its materials, any salvage and same-day stamina. Work, sleep and the smith’s travel advance every queue by the elapsed shop minutes. Reading the list costs no time.
+
+Hiring costs 30 silver each. Midnight pays 4 silver each in roster order, up to 24 for six. If the purse runs out, an unpaid balance blocks that person’s new assignments until paid. Queued work continues. Settle wages in Assistants or Staff. **Fire** asks for confirmation once the queue is empty and wages are settled. Future charges stop. Rehiring costs 30 silver and preserves experience and remaining stamina. See [save ownership](CAREER_INTERFACES.md#assistant-records) and the [playtest](../README.md#hiring-and-managing-assistants).
+
+### Assistant trade trips
+
+The workshop starts with **no horses or wagons**. Buy them at **Trade → Stable & supplies**, up to six of each. A horse costs 40 silver and takes two lots each way, or three weapons when that leg carries only weapons. Worn daggers count as weapons. If either load exceeds its limit, the assistant also takes a wagon, which costs 25 silver to buy and carries up to ten lots each way. A wagon always needs a horse. Equipment is shared and returns with its rider. A returning save gets credit only for purchased transport. The smith keeps their own map wagon.
+
+Choose **Trade trip** on any idle hire who has enough stamina and no arrears. Choose a town and set the exact quantities. The two loads are independent. Selling two lots and buying two lots fits on one horse. Nothing trades automatically. The quote shows the upfront cost, sale proceeds, stamina and return time. Close it to keep everything in the shop.
+
+| Order | Goods in one lot | Terms |
+| --- | --- | --- |
+| Buy at any of the twelve markets | Two hardwood, one iron ore, one charcoal or one worn dagger | 2, 1, 1 or 2 silver respectively. Acworth draws on the shared weekly allowance. |
+| Buy at the source | One Acworth or Wulfhamstead billet | 8 or 12 silver respectively. Keep the source at the Forge. |
+| Buy from a supplier | Two charcoal from Nell in Wulfhamstead or two wrought iron from Wulfric in Hrafnaburh | 2 or 6 silver respectively. The prepaid order counts against the same daily limit and introduction rules as a personal visit. |
+| Sell at any market | Ten nails, four horseshoes or one numbered weapon | Use the oldest tool lots at their actual grades or the selected weapon’s stock value. Equipped weapons, commissioned pieces and set members stay protected. |
+
+**Send** reserves the transport, takes stamina and sale goods and prepays all purchases. The player can keep working or sleeping. The assistant follows the shortest road from Acworth at three shop minutes per game mile each way, plus 15 minutes at market or 45 for an Acworth billet. Stamina costs eight plus one for every ten miles out, rounding up. A Wulfhamstead trip from 07:00 takes 15 stamina and returns at 14:03. The roster tracks the outbound journey, trading and return. Jobs queued behind the trip start on return.
+
+Only the return credits purchases and sale proceeds. The first eligible public dagger sale can reach Osric then. Returns by midnight can cover wages that night. A later return leaves existing arrears to settle. These times, prices and capacities are playtest values. [Session 29](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) still covers financed shipments, loss and favors. The [trip simulation](../trade-trips.test.ts) checks safe trips alongside wages, merchants and the smith’s own travel.
 
 ### County and court
 

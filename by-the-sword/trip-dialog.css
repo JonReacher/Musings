@@ -1,0 +1,66 @@
+#desk .stableTeam {min-height:68px;line-height:1.35;padding:6px 0}
+#desk .stableTeam::before {
+  content:"";float:left;width:86px;height:80px;margin:-12px 15px -12px 0;
+  background:url(textures/kingdoms/voyage.webp) left center / 300% 100%;
+}
+#shop #desk .leaf:has(.stableTeam) .action .by {color:#ebc790}
+body > dialog#tradeTrip {
+  width:min(680px,96vw);
+  max-width:96vw;
+  padding:15px;
+  color:#f6d59c;
+}
+#tradeTrip[open] {display:flex;flex-direction:column}
+#tradeTrip .waybill {
+  display:flex;flex-direction:column;min-height:0;
+  background:var(--page);color:#361a08;
+  box-shadow:inset 0 0 25px #662d0070;
+  border:1px solid #ffdc93;
+  padding:0 20px;font-size:18px;
+}
+.tripRoute,.tripFoot {
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+}
+.tripRoute {border-bottom:2px solid #874c1c8c;padding:10px 0}
+.tripRoute label {flex:1}
+.tripTown {width:86px;height:76px;background:url(textures/kingdoms/towns.webp) 0 0 / 400% 300%}
+.tripTime {white-space:pre-line;text-align:right;line-height:1.35}
+#tradeTrip select {
+  background:#ffdfa449;
+  color:inherit;
+  border:1px solid #754319;
+  font:600 17px 'EB Garamond',serif;
+  padding:3px 6px;
+  cursor:pointer;
+}
+#tradeTrip select:disabled {cursor:default;opacity:.55}
+#tradeTrip select:focus {outline:2px solid #843909!important;outline-offset:1px}
+#tradeTrip #tripTarget {display:block;width:100%;margin-top:3px}
+#tradeTrip .cargo {overflow:auto;overscroll-behavior:contain;scrollbar-color:#80501e #dfb778;min-height:52px}
+.tripLot,.lotHeading {
+  display:grid;align-items:center;grid-template-columns:40px minmax(0,1fr) 62px 80px;
+  column-gap:8px;padding:5px 9px;
+}
+.lotHeading,.tripLot b {font:600 14px Cinzel,serif;color:#6d340f}
+.lotHeading span:first-child {grid-column:1/3}
+.lotHeading span:nth-child(2) {text-align:center}
+.lotHeading span:last-child,.tripLot strong {text-align:right}
+.tripLot {border-top:1px solid #874c1c55}
+.tripLot em {font-size:16px;color:#6b340d;margin-left:5px}
+.tripLot.laden {background:#c4853c45}
+.tripLot:not(.laden) strong {font-weight:normal;font-size:16px}
+.tripTotals {border-top:2px solid #874c1c8c;font-weight:bold;padding:10px 0;text-align:center;white-space:pre-wrap}
+.tripFoot {padding:12px 10px 0;font-size:17px}
+.tripLoad {font-weight:bold;color:#ffe2a6}
+#tradeTrip .primary {flex:none;width:180px;margin:0;padding:0}
+#tradeTrip .primary:disabled {opacity:.59;filter:grayscale(.7)}
+@media(max-height:620px),(max-width:620px) {
+  .tripTown {display:none}
+  .tripRoute {padding:5px 0}
+  .tripLot {padding:3px 0}
+  #tradeTrip .waybill {font-size:16px;padding:0 10px}
+  #tradeTrip .primary {width:135px;font-size:13px}
+  .tripLot em {display:block;margin-left:0}
+  .tripRoute,.tripFoot {flex-wrap:wrap;gap:5px}
+  #tradeTrip .rosterHead {padding-inline:0}
+}

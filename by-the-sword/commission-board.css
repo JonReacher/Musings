@@ -99,17 +99,24 @@ body > dialog#commissionBoard {
   font-size:13px;
 }
 #selectCommission b {font:18px 'EB Garamond',serif;letter-spacing:0;color:#fbe7bf}
+/* Leave room for the workshop name and both controller prompts. */
+@media(min-width:1201px) and (max-width:1400px) {
+  body header nav {left:54%}
+  body header nav button {padding-inline:22px}
+}
 @media(max-width:1200px) {
   body header nav {gap:2px;left:50%}
   body header nav button {padding-inline:14px;font-size:13px}
   body header .brand {font-size:0}
 }
 #allOrders {display:none}
+@media(max-width:720px) {
+  body header nav button {padding-inline:8px;font-size:11px;letter-spacing:0}
+  body header nav {gap:0}
+}
 @media(max-width:680px) {
   .boardBody:has(#allOrders) .orderList {display:none}
   #allOrders {display:block;text-align:left;color:#ffd796;min-height:36px}
-  body header nav button {padding-inline:8px;font-size:11px;letter-spacing:0}
-  body header nav {gap:0}
   .boardBody {grid-template-columns:minmax(0,1fr);gap:12px}
   .boardHead {gap:7px;flex-wrap:wrap;margin-bottom:12px}
   .boardHead span {font-size:16px}
@@ -127,7 +134,7 @@ body > dialog#commissionBoard {
 @media(max-width:390px) {
   .boardHead span {order:3;width:100%}
   #commissionBoard .orderDetail {padding:15px}
-  body header nav button {padding-inline:3px}
+  body header nav button {padding-inline:2px}
 }
 body :is(#anvil,#heat,#grind) button.setAside {
   width:100%;

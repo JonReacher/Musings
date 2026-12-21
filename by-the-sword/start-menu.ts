@@ -31,7 +31,7 @@ const bindings = [
   ['Walk / look', 'Left / right stick', 'WASD / mouse'],
   ['Fine aim / level view', 'Hold LT / click right stick', ''],
   ['Cursor / release mouse', '', 'Alt / Esc'],
-  ['Workshop, Commissions, Collection, Menu', 'LB / RB then A', 'Click a heading'],
+  ['Workshop, Commissions, Assistants, Collection, Menu', 'LB / RB then A', 'Click a heading'],
   ['Walk to a station', 'Y → Walk to', 'Click a label'],
   ['Use station / stop', 'A or RT / B', 'E / Esc'],
   ['Journal / inventory', 'Y / X', 'J / Inventory'],
@@ -71,7 +71,12 @@ const controls = `<table aria-label="Controls">
 const guide = `<h2>Your first shift</h2>
 <p>Open the journal for routes to each station. After Osric pays, make two more batches of nails and four horseshoes at Forge → Tools. Sleep at Rest. In the morning, make charcoal at Refine and learn the return stroke. Sleep again before heat treatment and grinding. Try again on scrap until you pass each section.</p>
 <p>Work at Tools on three different days. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Buy supplies at Trade. Local stock covers two swords a week. For more, travel to Wulfhamstead and choose Buy supplies at Nell’s stall. Each journey takes time, even if you skip the animation. Bring your own materials for commissions and retries. If you can’t afford a dagger, go foraging at Trade.</p>
-<p>Hire Mira at Trade for 30 silver and pay her 4 silver each day. Open Journal → Staff to send her for supplies. She collects from the same weekly stock while you work or travel. Each pickup takes 30 minutes.</p>
+<h2>Assistants</h2>
+<p>All six assistants can do every kind of routine work. Their occupations tell you where they learned their trade. Choose Trade trip to send any idle hire to market. Pick a destination and the exact goods to buy and sell. Purchases are prepaid. Goods and proceeds arrive when the assistant returns.</p>
+<p>Buy transport at Trade. A horse takes two lots or three weapons each way. Larger loads automatically use a wagon as well, up to ten lots each way. Both stay with the assistant until they return. Your own wagon stays on the map.</p>
+<p>Hire an assistant for 30 silver. Each earns 4 silver at midnight. Choose Assign work to reserve materials and stamina. Everyone works while you work or sleep. In Journal → Staff you can switch assistants and cancel waiting jobs.</p>
+<p>Open Assistants to check progress or pay overdue wages. To fire an assistant, settle their wages and let the current job finish. Hiring them again costs 30 silver.</p>
+<p>Any assistant can collect paid supplies from the weekly stock through Staff. Each lot takes 30 minutes. These local pickups need no horse.</p>
 <h2>The maker’s mark</h2>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark to update it. Earlier pieces keep their original signatures.</p>
 <h2>From forge to patron</h2>
