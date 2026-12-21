@@ -1,29 +1,74 @@
-# By The Sword · Campaign roadmap
+# By The Sword · Sandbox roadmap
 
-**Build depth through work that people remember.** Walk inside a workshop, talk through illustrated popups and travel as one icon on the Twelve Kingdoms map. Aim for three playable workshops and cap the entire career at five. The first useful test needs only River Gate.
+**Build a career the player will want to start again.** Personal smithing, the people who use each blade and the consequences of doing business drive play. Keep the existing [desktop controls](GAME_DESIGN.md#desktop-only), one active workshop, illustrated conversations and the Twelve Kingdoms atlas.
 
-This plan covers future work on the [desktop-only game](GAME_DESIGN.md#desktop-only). See [what ships today](GAME_DESIGN.md#current-career--v014), the [design decisions](GAME_DESIGN.md#where-the-player-goes) and the [proposed integration rules](CAREER_INTERFACES.md#planned-campaign-interfaces). Room four and room five are spare capacity. An independent business, a new ruler or a workshop upgrade can change the same room.
+## How to start a session
+
+Read the [current handoff](SESSION_HANDOFF.md), [design](GAME_DESIGN.md#sandbox-career), [replayability tests](GAME_DESIGN.md#replayability-tests) and the relevant rules below. Follow the [session instructions](SESSIONS.md) for checks and closeout.
+
+```text
+Continue By The Sword in JonReacher/Musings. Inside by-the-sword/, check the current revision against docs/SESSION_HANDOFF.md and recent changes. Use the first unfinished active sandbox row in docs/CAMPAIGN_ROADMAP.md. Read its prerequisites in docs/CAREER_INTERFACES.md and the nearest tests. Preserve old careers. Compare different choices and a reload. Stop after the row’s checks, update the handoff and log, and report the exact next action. Leave generated release files to the workflow.
+```
+
+## Sandbox development
+
+The [sandbox career](GAME_DESIGN.md#sandbox-career) is the development priority. **After Session 20, the sandbox sequence begins at 21 · Freedom at River Gate.** This replaces the old 21–34 plan, including the cave-first path. Older log entries use the retired numbering. The table describes development order. Players choose their own path.
+
+Read [the handoff](SESSION_HANDOFF.md) for the first unfinished row and the [proposed interfaces](CAREER_INTERFACES.md#sandbox-interfaces) before changing shared state. Preserve active and named saves, input, existing items, staff and journeys. At every step, test the effect of a different choice and a reload. Add the smallest change that lets a player make a new decision at the bench. If a row needs multiple sessions, record the next unverified check under that same number.
+
+### 21–25 · From the first sale to a living clientele
+
+| Session | Needs | Implementation and stopping point |
+| --- | --- | --- |
+| 21 · Freedom at River Gate | 19–20 compatibility | Start a new open career with optional instruction. Earn, restock, advance skill, make and sell a signed weapon without completing a prescribed customer sequence. Decline an offer and continue working. Check a second route with lessons, a depleted shop and automatic and named restores. Preserve an existing apprentice mid-lesson and a saved incident decision. Stop at one workshop. |
+| 22 · Fifteen customers | 21 | Reuse established IDs and voices in a seeded [network](GAME_DESIGN.md#customers-and-introductions) across at least two regions. Give each of 15 buyers four distinct contacts, needs, means and tastes. Validate ties, alternate entry points and a route into each region. Save the network. Compare a reload and another seed. |
+| 23 · Word of mouth | 22 and sale records | Let a credible acquaintance introduce one eligible contact. Revisit an earlier customer after a dead end. Compare good work, no evidence and a private sale. Resolve two introductions to one person without duplicate offers. Exclude past clients from first referrals. Show who spoke and why. |
+| 24 · Requests and repeat work | 23 and 15 | Derive a brief from need, budget, knowledge and taste. Compare two buyers judging the same sword. Freeze accepted terms. A refusal leaves other work. A prior buyer can return with a changed constraint. Test that a fully served circle still generates demand. |
+| 25 · A blade changes hands | 24 and 11 | Sell a signed weapon and follow a later owner through resale or inheritance. Show who paid, who carries it and why a new request arises. Verify one owner, separate deals, intact appearance and name, no extra smith payment on resale and unique IDs for copies. |
+
+### 26–31 · Staff, trade and politics
+
+| Session | Needs | Implementation and stopping point |
+| --- | --- | --- |
+| 26 · Regional markets | 24–25 | Give two regions different supplies and demand. Sell several similar blades in one market. Compare the next local quote with exporting or changing the design. Check recovery, restocking, transport cost and a viable fallback when a route closes. Honor agreed terms. |
+| 27 · Independent lives | 25–26 and 18 | Resolve one off-screen activity using an owner’s means, plans, the actual blade and witnesses. Let independent rules produce a report, offer, resale or repair. Hold the seed fixed and change one cause. Verify a different consequence, a safe quiet outcome and one settlement across work, sleep, travel and reload. |
+| 28 · Replayability and scale | 22–27 | Run the [replayability comparisons](GAME_DESIGN.md#replayability-tests) with 15 customers first. Fix dead ends and repetitive orders before scaling toward 100 with four ties each. Check multiple seeds, reach across regions, repeat demand after saturation, save growth, time to advance a day and input responsiveness. Keep the results in the log. |
+| 29 · Accounts and investment | 26–28 | Reconcile fees net of deposits, payroll, prepaid stock, horses, wagons, debt and cargo once. Use retained earnings to secure a material source or equipment upgrade. Demonstrate a changed quote or design on the next order. Compare a wealthy specialist and a solo smith who declined the investment. |
+| 30 · Specialists and patterns | 29 and 13 | Train one worker on a real order. Test a recoverable mistake and cancellation beside another queue. Once skills cover the stages, reproduce a personally forged pattern in limited numbers. Two patterns share one bench. Each copy spends real materials and labor and earns its own ID. Keep personal forging valuable. |
+| 31 · Cargo and favors | 29–30 and 17 | Add [commission delivery](GAME_DESIGN.md#paid-assistants-and-trade-routes), capacity for sets and deadline checks at handover. Compare ordinary trips with financing a shipment. Test profit, delay, total loss, recovery at zero silver and one favor redeemed once. Keep commercial cargo separate from gifts. |
+
+The [six assistants](GAME_DESIGN.md#workshop-assistants), [personal and staff journeys](GAME_DESIGN.md#assistant-trade-trips) and shared stock already work. Reuse the [saved worker IDs](CAREER_INTERFACES.md#assistant-records), queues, wages and reservations. Run the [staff](../economy.test.ts), [roster](../assistants.browser.test.cjs), [trip simulation](../trade-trips.test.ts) and [trip browser](../trade-trips.browser.test.cjs) checks when touching these systems.
+
+### 32–36 · Influence, legacy and verification
+
+| Session | Needs | Implementation and stopping point |
+| --- | --- | --- |
+| 32 · Allegiance and influence | 27–31 | Let competing customers, including nobles and outlaws, approach through existing ties. Compare a witnessed deal with a private one. Show the affected promise and a way to repair trust. Try sponsorship or financial backing that changes who sees the work. Decline every affiliation and continue independently. |
+| 33 · Seasons and kingdoms | 26–27 and 32 | Have a regional conflict change material access and demand. Verify an embargo affects a real order. Compare split time with uninterrupted travel. Test an alliance and a union. Preserve settled terms, old roads, standing and the independent borders of Bastards Reach. |
+| 34 · Return | 25, 27 and 29 | Offer the reported sword or a lost half of a pair for buyback. Retain its ID, sale history and any [earned name](GAME_DESIGN.md#when-a-sword-earns-a-name). Test decline, purchase, a named debt, repayment and recombination without replaying the old premium. |
+| 35 · Succession | 29–31 and 34 | Show the transfer and secure a recoverable snapshot first. Pass one tool, one famous blade and one liability to an heir. Check each hired assistant’s interrupted work, transport, cargo and wages, plus old marks. Link the first letter to the original decision and accept another job. |
+| 36 · Integration | All integrated phases | Run [release checks](#release-checks) and repeat [replayability tests](GAME_DESIGN.md#replayability-tests) through a prosperous late career and a fresh start. Compare multiple seeds, patrons, a solo trade run, one assistant and several simultaneous buyers, sellers and couriers. Check deadlines, earnings after wages, weekly stock, equipment and one settlement per deal. Fix reproducible integration defects. Report what still needs human testing before expanding content. |
+
+### Optional workshops
+
+River Gate can sustain a whole career. A cave in Bastards Reach or a castle armoury can offer different work through access, reputation, resources or a contract. Each is optional. A player can refuse, return home or work independently. No incident, departure or second room unlocks the customer simulation.
+
+When testing another workshop, use the [performance check](#performance-check) and the [room lifecycle](CAREER_INTERFACES.md#keep-the-journey-encounter-and-forge-distinct). Begin with a stand-in, enter voluntarily, finish an order, return and force an entry failure. Recover the last usable bench. Preserve one inventory, paid reservations and a single active room. Test recovery on scarce supplies at the cave and separate issued from personal stock in the armoury. No second room is currently approved.
+
+## River Gate history and regression checks
+
+Sessions 01–20 document the foundation already built. Keep the outstanding hardware checks for 09–10 visible. Use the rows below for regression coverage. For new work use the [sandbox sequence](#sandbox-development).
 
 ## First playable check
 
-Try these separately, in order, before investing in another workshop. Use fixtures for later prerequisites. Keep the successful checks as regressions in sessions 10, 16 and 21.
+The first three checks cover existing behavior. The fourth applies only to a future [optional workshop](#optional-workshops).
 
-1. **One remembered sale.** Start with the [Lady Mara referral prompt](GAME_DESIGN.md#9-a-prompt-for-the-first-change). Iven mentions the sword she commissioned for her brother only if she recommended the smith. Verify that he offers the same job on the same terms either way, even after a reload.
+1. **One remembered sale.** Check the saved referral in [patron tests](../patrons.test.ts). Iven mentions the sword Lady Mara commissioned for her brother only if she recommended the smith. Verify that he offers the same job on the same terms either way, even after a reload.
 2. **One illustrated conversation.** Open First Light from the journal with Iven's portrait, name, one line about the actual sale, terms and two actions. Choose “Review later”, reopen and accept. Leave one active brief with the same terms. Repeat at 1280 × 720 with the portrait unavailable and sound off.
 3. **One trip.** Send the player's icon from Acworth to Wulfhamstead. Pause, close and reload, then resume or skip. Open Nell's destination panel once. Verify a single 204-minute charge for the 68 miles. With no purchases or wages due, stock, stamina and silver stay unchanged. Reopen her shop without repeating a charge or reward.
 4. **One more bench.** After the [performance check](#performance-check), route to Bastards Reach. Use a test-only copy of the River Gate layout labeled “Cave forge”. Enter, finish an order and return. Fail the destination load deliberately and recover the last usable bench. Build the cave only once these checks pass.
 
 Ask the player which sword Iven meant, why they traveled and what they intend to make next. If they cannot tell, improve the evidence, portrait or offer before commissioning more art.
-
-## How to start a session
-
-Use the branch containing this guide and the preceding tested work. Read the [current handoff](SESSION_HANDOFF.md) and use the following prompt. The number identifies a bounded task, with the prerequisite and stopping point in the same row. If a row is too large, split it at a testable rule and keep its remaining work in the handoff.
-
-```text
-In JonReacher/Musings, locate the By The Sword game by docs/CAMPAIGN_ROADMAP.md. Implement only the earliest unfinished numbered session in docs/SESSION_HANDOFF.md, starting with 01. Read its section, the relevant GAME_DESIGN.md and CAREER_INTERFACES.md sections, and the nearest test. Check the prerequisite in the integrated code and reuse existing behavior. Keep one active workshop, portrait conversations and player-icon travel. Preserve automatic and named saves, desktop controls and Performance mode. Prove the row's check, including reload, then stop. Update only affected interfaces and action coverage. Leave release bundles and deployment alone. Report revision, changed files, behavior, tests and results, remaining risks and the exact resume point. Update the handoff and development log.
-```
-
-Start with 01 · Identity and run in numerical order. Finish each row before advancing. Treat the portrait and travel checks as separate tasks within 10 if they have not already been prototyped. Include the Mara referral check in 10. Integrate changes to the same save, calendar, station or UI code one at a time. Start the next session from the tested revision, especially after a schema or path change.
 
 ### 01–05 · Shared workshop and controls
 
@@ -63,40 +108,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 | 17 · Suppliers | 12 and 16 | Let a buyer introduce a local supplier after a good set sale. Unlock the same contact through regional trade. Mark it once on the atlas, meet the supplier through a popup, buy material and use it. Preserve ordinary trade when the supplier refuses. |
 | 18 · Delayed news | 11 and 16 | Schedule one dated duel report on a completed First Light sale. Link it to an optional matching brief through “Because of”. Cross the due minute by work or rest. Reload at each boundary. Verify one standing effect and one follow-up. |
 | 19 · Apprentice | 09, 15–18 | Try the [River Gate apprenticeship](GAME_DESIGN.md#river-gate-apprenticeship). Start with a week of nails and horseshoes, then daggers, word of mouth and spaced local jobs before the first sword commission. Let [the master](GAME_DESIGN.md#the-master-blacksmith) teach the [first upgrades](GAME_DESIGN.md#the-first-skill-upgrades) and gradually step back. Check his first commission and first sword remarks, a spoiled dagger, skilled early practice, quiet days and established saves. |
-| 20 · Incident | 18–19 | Start with one disputed dagger sale. Present a warning, choices and known costs. Preserve the decision, creditor, ally and item evidence. Test later variants involving a suspect buyer or mercy only after that works. Use a fixture for departure. Keep live flight disabled until 21–22 can support it. |
-
-### 21–25 · Exile, independence and royal work
-
-| Session | Needs | Implementation prompt and stopping point |
-| --- | --- | --- |
-| 21 · Cave forge | 02, 10 and 20 | Pass the stand-in workshop check. Build a compact cave with rock, reflected firelight, a pool, daylight at the mouth and reused stations. Enter via the atlas. Test the last usable bench after load failure and compare the same route and task against River Gate. |
-| 22 · Outlaw economy | 12–17 and 21 | Recover from minimal possessions through paid scrap, repairs, knives and matched sets. Check the two-sword weekly supply and a paid trading trip from the cave without staff or a free daily bundle. Establish a smuggler contact and a reliable sword order. Prove survival without one mandatory buyer. Enable the story transition only after a full save, flight, recovery and sale. Test Open Career separately. |
-| 23 · Loyalties | 18 and 22 | Introduce a legitimate merchant and a conflicting outlaw request. Compare a private deal with a witnessed one. Show who knows, which standing changed and how to repair it. Keep the cave viable. |
-| 24 · Patrons | 14 and 23 | An outlaw captain introduces the smith to the Outlaw King after a discreet delivery to his band. A quartermaster offers army service based on a consistent military set. Decline either or both and continue trading. Keep castle entry unavailable until 25. |
-| 25 · Castle armoury | 21 and 24 | Enter from the atlas after accepting a position. Distinguish issued stores from personal tools. Complete a military order and return to the cave without duplicating gear or resetting debts. Keep the courtyard a view through the window. |
-
-### 26–31 · Staff, trade and politics
-
-**Implemented ahead of Session 26** · The [six-person roster](GAME_DESIGN.md#workshop-assistants) already covers portraits, hiring, firing, independent work queues, stamina, general Smithing XP, reservations, daily wages and arrears. Start with the [staff simulation](../economy.test.ts) and [roster playthrough](../assistants.browser.test.cjs). Keep the [saved worker IDs](CAREER_INTERFACES.md#assistant-records). See the [handoff](SESSION_HANDOFF.md) for the next numbered session.
-
-**Implemented ahead of Sessions 28–29** · Every assistant can take [player-directed trade trips](GAME_DESIGN.md#assistant-trade-trips). The stable starts empty. Paid horses and wagons, capacity by direction, reserved goods, prepaid purchases, road times, shared supplier stock and guaranteed returns are playable. Run the [trip simulation](../trade-trips.test.ts) and [browser check](../trade-trips.browser.test.cjs) before changing the shared clock or inventory. Preserve travel and routine work for all six when adding specialties.
-
-| Session | Needs | Implementation prompt and stopping point |
-| --- | --- | --- |
-| 26 · Teach a worker | 15 and the assistant roster | Preserve concurrent paid pickups from shared weekly stock. Train one refining specialty on a live order. Show reservation, wage, completion and a recoverable mistake. Repeat the double cancellation check with the live order, preserving its neighbor and the other assistants’ queues. Check specialty progression across sleep. |
-| 27 · Reproduction | 13, 26 and attainable stage training | Require earned skills for full team coverage. Hiring all six alone grants no blade skills. Designate a personally made master and queue two patterns on one bench. One waits. Test unique IDs, skill-dependent copies, set assembly and unchanged throughput with extra patterns. Preserve personal forging. |
-| 28 · Accounts | 14, 25–27 | Reconcile a sale, deposit, per-person payroll and arrears, assets, debt and committed expenses. Include owned horses and wagons. Track prepaid purchases and goods on the road without counting them again on return. Charge wages only once. Mara's 30 fee includes six already paid. Exclude sold blades and borrowed armoury stores from owned assets. Compare the quote with the ledger after reload. |
-| 29 · Cargo and favors | 17 and 28 | Add [commission delivery](GAME_DESIGN.md#paid-assistants-and-trade-routes), check set members against the three-weapon limit and reload before handover and return. Compare local stock and a guaranteed assistant trip with a financed shipment under a fixed delay. Reuse existing road and return checks. Exercise profit, total loss, a named favor redeemed once and recovery with no silver. Keep commercial cargo out of gift correspondence. |
-| 30 · Seasons | 18 and 29 | If a delay changes a real order, drive one embargo from saved seasonal outcomes. Show affected contracts before commitment. Compare split and uninterrupted work, expiry and replay. Do not rewrite past roads or accepted terms. |
-| 31 · Kingdoms | 23 and 30 | Begin with independent flags. Test war demand, an alliance with separate flags and a union under one. Reject annexation by or of Bastards Reach. Keep all contacts, roads and historical journeys valid. Use map changes and reports. |
-
-### 32–34 · Legacy and verification
-
-| Session | Needs | Implementation prompt and stopping point |
-| --- | --- | --- |
-| 32 · Return | 11, 18 and 28 | Offer the reported sword or a lost half of a pair for buyback. Retain its ID, sale history and any [earned name](GAME_DESIGN.md#when-a-sword-earns-a-name). Test decline, purchase, a named debt, repayment and recombination without replaying the old premium. |
-| 33 · Succession | 26–28 and 32 | Show the transfer and secure a recoverable snapshot first. Pass one tool, one famous blade and one liability to an heir. Check each hired assistant’s interrupted work, transport, cargo and wages, plus old marks. Link the first letter to the original decision and accept another job. |
-| 34 · Integration | All integrated phases | Run the [release checks](#release-checks) below. Compare multiple seeds, patrons, a solo trade run, one assistant and several simultaneous buyers, sellers and couriers. Check deadlines, earnings after wages, weekly stock, equipment and one settlement per deal. Fix reproducible integration defects. Report what still needs human testing before expanding content. |
+| 20 · Incident | 18–19 | Start with one disputed dagger sale. Present a warning, choices and known costs. Preserve the decision, creditor, ally and item evidence. Test later variants involving a suspect buyer or mercy only after that works. Use a fixture for departure. Keep the fixture isolated. Preserve the saved agreement without forcing a move. |
 
 ## Controller checklist
 
@@ -129,6 +141,6 @@ Verify the full career on desktop using both control schemes. Test with keyboard
 
 Follow the [project setup](../README.md) and [focused test example](GAME_DESIGN.md#9-a-prompt-for-the-first-change). Run `npm run test:sim` and `npm run build`. Serve `dist/` on port 3000. Run `node test.cjs` plus affected browser suites for [map travel](../regional-map.browser.test.cjs), [staff](../delegation.test.cjs), [named saves](../shift.test.cjs), [graphics](../graphics.test.cjs), [hammer](../hammer.browser.test.cjs), [quench](../heat.browser.test.cjs) and [grind](../grind.browser.test.cjs). Add regressions for new rules to the routine checks.
 
-Compare a new career with old and named saves, including interrupted travel, a pending stage and a reserved pair. Cross a day or season boundary with payroll, an order, a gift, cargo and a report due. Check the same balances, custody and history after reload. Test the Outlaw King, a royal army appointment and an independent smith remaining in the cave. Keep a recovery route from zero cash and stock. Record save growth over a long synthetic history.
+Compare a new career with old and named saves, including interrupted travel, a pending stage and a reserved pair. Cross a day or season boundary with payroll, an order, a gift, cargo and a report due. Check the same balances, custody and history after reload. Verify lifelong independent play at River Gate. Test accepting and refusing each available workshop and patron opportunity. Keep a recovery route from zero cash and stock. Record save growth over a long synthetic history.
 
-In playtests, ask which earlier choice brought the buyer back, why the player chose a material and what they would change next. Track first attempt and first delivery separately. A script can establish that the career still works after many days. Only players can tell us whether the next commission still interests them.
+Run the [replayability comparisons](GAME_DESIGN.md#replayability-tests). In playtests, ask which earlier choice brought the buyer back, why the player chose a material and what they would change next. Track first attempt and first delivery separately. A script can establish that the career still works after many days. Only players can tell us whether the next commission still interests them.

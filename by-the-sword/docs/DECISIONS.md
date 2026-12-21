@@ -1,6 +1,8 @@
 # By The Sword · Decisions
 
-These constraints summarize the [campaign guide](GAME_DESIGN.md) and [roadmap](CAMPAIGN_ROADMAP.md) at `0e2212c`. They guide future development and do not imply every feature has shipped.
+**Current direction · [A replayable smithing sandbox](#2026-12-21--a-replayable-smithing-sandbox).** Start with the [design](GAME_DESIGN.md#sandbox-career) and [active roadmap](CAMPAIGN_ROADMAP.md#sandbox-development). Earlier entries document decisions at their original revisions. References to post-20 session numbers before this decision use the retired plan.
+
+The original constraints at `0e2212c` below still apply.
 
 | Choice | Reason |
 | --- | --- |
@@ -79,7 +81,7 @@ Generate both [practice pages](../commission-demos.cjs) with the same game bundl
 
 ## 2026-12-19 · Keep the commission attached to the work
 
-The [Commissions screen](../commission-board.ts) lists accepted work and unlocked offers separately. Keep the story gates for Osric, Mara and Iven. A player may take several different briefs once the career offers a choice. The customer and weapon family alone cannot identify a job, especially when Iven requests two swords. Assign a permanent letter ID on acceptance and check that ID before delivery or release. Give a village order first claim on its own eligible items. Selling one pays its stock price and keeps the request open.
+The [Commissions screen](../commission-board.ts) lists accepted work and unlocked offers separately. Keep the story gates for Osric, Mara and Iven in existing guided saves. [Superseded for new sandbox careers](#2026-12-21--a-replayable-smithing-sandbox). A player may take several different briefs once the career offers a choice. The customer and weapon family alone cannot identify a job, especially when Iven requests two swords. Assign a permanent letter ID on acceptance and check that ID before delivery or release. Give a village order first claim on its own eligible items. Selling one pays its stock price and keeps the request open.
 
 Preserve complete [reserved groups](../commission-work.ts) while switching jobs. Restore the original stage, results, serial and spending. Checking every saved group prevents a switch from issuing free replacement metal. Store an unreserved draft on its own brief so the player can return to an unfinished design. In the yard, selecting work leaves the player in place. At the Forge, open the selected design or resume the stage. Keep ordinary station navigation separate from the customer’s instructions.
 
@@ -269,6 +271,8 @@ The two bars at Wulfric’s stall go into ordinary stock. Reserve the word “bi
 
 ## 2026-12-20 · Session 19 · Earning the first commission
 
+[Superseded as a mandatory opening](#2026-12-21--a-replayable-smithing-sandbox). Retain this behavior for guided saves.
+
 The [guided opening](#guided-opening) supersedes the lesson schedule and completion rules below.
 
 Start new games with the master’s good hammer, an empty order book, zero silver and zero renown. Make the nail batch and its first payment part of [First Morning](../apprentice-ui.ts). The sale belongs to the shop. Give the apprentice room to spend the rest of the day. The first two lessons can wait for a quiet moment. Grant each improvement on trying it once, keep the earlier timing on paid work and leave skill, quality and costs alone.
@@ -345,6 +349,8 @@ Use two lots for ordinary and mixed loads. The [three-weapon rule](GAME_DESIGN.m
 
 ## 2026-12-21 · The mill knife and the ferry rope
 
+[Superseded as a route to mandatory departure](#2026-12-21--a-replayable-smithing-sandbox). Preserve the decisions and evidence already recorded.
+
 The master saw Osric pay. Let him dispute the reeve’s accusation on the strength of [that handover](../incident.ts). The earlier public knife earned the invitation and may have been sold by a rider. The commissioned knife may have come straight from Stock. Follow the physical ID, order and deal on the receipt to identify it. The first new payment counts even when late, so a second chance to win trust cannot change the evidence.
 
 Give the smith one bundle and time to decide. As playtest terms, the master will lend his hammer for eight silver after the first sale away. Carrying the mill tallies earns Osric’s help. One ore and three charcoal from the smith’s own stock cover a plain dagger. Show these costs before commitment and preserve the [chosen terms](CAREER_INTERFACES.md#session-20--the-disputed-sale) in the career. The choice should never take supplies needed for the next sword or spend wages while the smith still works at River Gate.
@@ -357,6 +363,16 @@ Count Strike and Quench at press time. Releasing a held button can land much lat
 
 A student following the master’s starting angles should be able to finish the pass at 50 without steering. The wheel drifts 4.8° by then. Use the same [bands](../grind.ts) to draw and judge the whole pass. Gold now covers 16–24° and doubles the Lift interval on new work. Bronze reaches 14–26° and extends Lift by six gauge units on either side. Passing in bronze lets the student move on and leaves room for a finer paid edge. Save the wheel setting with each new reservation so old work and rework keep their original scores.
 
-The first weapon keeps its existing gates. Show the [master’s next task](../apprentice-ui.ts) and the remaining conditions together in the workshop. Read inventory, tool days, lessons and the calendar again after transactions and reloads. Inventory and Stock use the existing graded batches so a sale, delivery or staff reservation changes the same supply. Present billets as a choice of iron from stock. A town name alone looks like a travel button.
+The first weapon keeps its existing gates in guided play. See the [sandbox decision](#2026-12-21--a-replayable-smithing-sandbox) for new careers. Show the [master’s next task](../apprentice-ui.ts) and the remaining conditions together in the workshop. Read inventory, tool days, lessons and the calendar again after transactions and reloads. Inventory and Stock use the existing graded batches so a sale, delivery or staff reservation changes the same supply. Present billets as a choice of iron from stock. A town name alone looks like a travel button.
 
 Make personal supply trips possible at the same ordinary markets that staff use. Separate the trade button from the one-time greeting so dismissing a conversation cannot strand the player. Keep one mixed basket per arrival, Acworth’s weekly stock, Nell’s regional billet and the supplier introductions separate.
+
+## 2026-12-21 · A replayable smithing sandbox
+
+The owner wants the pleasure of making a sword by hand to sustain a whole career. A fixed sequence risks feeling stale on the next playthrough. Give the smith freedom to build a reputation in several regions, work for noble or infamous customers and use a fortune to pursue more ambitious work. A lifelong local smith remains viable.
+
+**Supersedes the old campaign order after Session 20.** Start with [21 · Freedom at River Gate](CAMPAIGN_ROADMAP.md#sandbox-development). Make guidance optional in the sandbox. End compulsory story progression and relocation. Retain voices, relationships, workshops as opportunities, and the behavior of existing careers. Preserve recorded evidence and leave the departure fixture isolated.
+
+Prototype [15 recurring customers](GAME_DESIGN.md#customers-and-introductions) before growing toward 100 with four contacts each. Keep older relationships useful for later referrals and repeat work. Let changing ownership, independent decisions, regional trade and access to capital affect what a smith can make next. The numbers and composition of contacts are tuning targets.
+
+Compare [diverging choices and repeat play](GAME_DESIGN.md#replayability-tests) before expanding the roster and again in a wealthy career. The [interface plan](CAREER_INTERFACES.md#sandbox-interfaces) describes continuity and evidence to verify. This decision changes the plan alone.

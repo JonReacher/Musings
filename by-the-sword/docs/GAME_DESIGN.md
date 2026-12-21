@@ -1,12 +1,80 @@
 # By The Sword
 
-*Game design and development guide · River Gate*
+*Game design and development guide · A replayable smithing sandbox*
 
 > Years after you sell your first sword, you spot it in a royal portrait. You recognize the little silver swallow you put there when nobody knew your name.
 
 Build a single-player smithing career that can hold someone’s interest for **100 hours**. The player starts with a village forge in a fictional early England. By the time rival crowns compete for their work, they should still want to pick up the hammer. A war changes which metal they can get. A fortune buys them time to work it. An old promise decides who gets the blade.
 
-Chapters 1–9 describe the proposed campaign. Use the [34 development sessions](CAMPAIGN_ROADMAP.md) to implement it in small steps. For what players can do today, see [the v0.14 career](#current-career--v014) and [save and stage interfaces](CAREER_INTERFACES.md). Chapters 11–21 record earlier builds.
+## Sandbox career
+
+**The player chooses what being a great smith means.** Make a sword by hand, put a mark on it and find out who carries it years later. Build a name in several kingdoms, sell to nobles and infamous figures, or make a fortune serving one town. A master with six employees and a full treasury should still have a reason to shape the next blade personally.
+
+This is the agreed direction for future development. The [numbered roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) replaces the former story sequence after Session 20. Begin with the [current handoff](SESSION_HANDOFF.md). [The shipped career](#current-career--v014) still has a guided opening. Keep its saves playable. The following systems are design targets.
+
+**Default to an open career.** Teach through optional lessons and real orders. Offer an immediate choice between learning with the master and getting to work independently. The player can earn a living, improve, meet customers and refuse a powerful patron without completing a named sequence or moving house. Keep the people, authored voices and small personal requests. Let conditions determine who comes, what they want and what happens afterward. The cave and castle are possible places to work. Staying at River Gate for life is a complete career.
+
+**Protect time at the anvil.** The core decisions are whom to serve, what to make, which material and handling to choose, what to charge and what risk to take. Delegate routine work. Every proposed system should change one of those decisions or give an existing weapon a new use. A player should be able to close the ledger and spend the evening making one exceptional sword.
+
+### Customers and introductions
+
+Prototype **15 recurring customers across at least two regions**, then aim for **100 potential customers with four personal contacts each**. Test these counts for variety and reach. Give people recognizable voices and occupations, including ordinary customers, merchants, soldiers, nobles and outlaws. Start with two local acquaintances, one trade or professional tie and one unexpected connection. A distant relative can introduce the smith to a new region. Preserve believable fixed relationships and vary some others between careers. Discover ties through conversation and evidence.
+
+| What the customer remembers or wants | What changes in play |
+| --- | --- |
+| Identity, occupation, residence and allegiance | Who they know, what they see and whose favor or disapproval matters |
+| Personality, ambition and current need | Whether they seek prestige, discretion, a quick replacement, a gift or a dependable batch |
+| Wealth, budget and possessions | What they can afford, whether they bid, and why they repair, replace, keep or resell a weapon |
+| Preferences for handling, appearance and workmanship | Which design they admire, which faults matter and what they will pay extra for |
+| Contacts, trust in the smith and dated experiences | Whom they will vouch for, what they will say and how an old sale can matter again |
+
+1. **Find a first buyer.** Ordinary local work, the market and travel can introduce customers independently. A smith who knows nobody, declines an offer or exhausts a circle of friends can still trade and earn a new lead.
+2. **Give someone a reason to speak.** Anyone the player meets can make an introduction when they know enough to vouch for the smith. A satisfied customer may remember the fit of a blade. A witness may have seen it used. Record the evidence. Keep personal trust, public standing in a region and faction opinion distinct.
+3. **Choose one of their four contacts.** Consider an unmet need, budget, the strength of the tie, discretion and the smith’s relevant work. Exclude people the smith has already done work for and avoid duplicate invitations or active orders. A person already met can still receive a first recommendation. If nobody fits, wait for circumstances to change. Avoid a guaranteed referral after every sale.
+4. **Keep relationships alive.** Earlier customers can recommend another eligible contact later. A previous buyer can return for repairs, a replacement, a companion piece or a new purpose. Treat that as repeat business. Once everyone has bought from the smith, their changing needs must still sustain play.
+5. **Show why.** A letter might say “My cousin let me try the sword you balanced for him. Can you make a shorter one for a smaller hand?” Let the player inspect the relevant sale, the speaker and the new constraint. Leave room to decline, quote a price or take other work.
+
+**Why earlier customers matter.** In a design experiment with 10,000 random networks of 100 people, each had four distinct outgoing contacts. Start with one customer and follow one randomly selected unserved contact at a time. The chain reached a median of 53 people before the newest customer ran out of leads. Returning to any earlier customer with a remaining lead raised that median to 98. This measures reach alone. Test the actual regional ties, budgets and trust rules separately. Keep ways to meet people outside the network.
+
+### How a sword changes the world
+
+People have plans of their own. On the shared calendar they can spend, travel, compete, trade, inherit and change allegiance when means and opportunity allow. Resolve relevant decisions at work, rest and travel boundaries. Deliver news at a safe break. Let consequences follow what each person could have learned. Keep rumors distinct from verified events.
+
+**One possible history.** A knight buys a light sword. He enters a tournament he can afford to reach. The sword’s balance suits him and he wins. A spectator with enough silver bids for it. If he sells, the knight needs another sword. The collector shows the original to two acquaintances who compete for the smith’s time. If the knight loses, damages the blade or refuses the bid, the next opportunity changes. Other owners, weapons and witnesses can exercise the same rules. Never queue this sequence as a quest.
+
+| A change in the world | How it can alter the next job |
+| --- | --- |
+| A smith floods one town with inexpensive blades | Local demand falls. A rival loses trade. Exporting, repairing or making rarer pieces becomes attractive. |
+| A war strains the iron route | Bulk orders rise while supplies tighten. Arming one side can affect its prospects and another patron’s trust when the sale becomes known. |
+| A famous owner dies or sells a sword | An heir, thief or bidder can acquire the very same blade. Its reputation may bring repairs, requests for copies or a chance to buy it back. |
+| The smith finances a merchant or secures a mine | A successful venture changes supply and margins. Failure can put a promise at risk. Competitors can seek another source. |
+| A trained apprentice leaves or a lucrative offer is refused | A former pupil can become a rival or ally. A competing workshop can win the order and change who recommends whom. |
+
+Track one physical item across owners, repairs and resales. Preserve the original mark, design, earned name and dated chain of custody. A copy has its own identity. A celebrated blade can raise demand for that smith’s work, even far from home. Show the connection in Collection and the journal.
+
+### What a fortune buys
+
+A profitable smith can buy time, reach, influence and creative freedom. Keep a small independent workshop viable alongside a trading business or specialist atelier. Use the [investment rules](#quotes-and-investments) to make money change real choices.
+
+- Secure iron, woods and rare imports. Finance caravans, hire master craftspeople or own workshops in several kingdoms while working at one bench at a time.
+- Buy back early pieces, collect famous originals, fund a tournament or exhibit a signature design. Sponsorship can draw witnesses and buyers with their own tastes.
+- Back an army, build an estate, found a school or pass a workshop to an heir. Show the cost, risk and obligations up front. Preserve viable paths for a player who wants none of these.
+
+### Replayability tests
+
+**A career should stay interesting after the smith is rich. A new career should give the player reasons to make different choices.** Use the same opening workshop for the comparisons. Record the consequential decision, its cause and the next opportunity for each run.
+
+| Comparison | Evidence to look for |
+| --- | --- |
+| Same world, different decisions | Change the buyer, balance, price or refusal on one order. Trace a different contact, demand or ownership outcome to that choice. |
+| Different worlds, same opening strategy | Vary some contacts, ambitions, resources and demand with a saved seed. Look for a different viable trade route, customer or design. A renamed buyer with identical terms fails this test. |
+| Repeat and decline | Exhaust one circle and decline a prestigious job. Find work elsewhere, return to an earlier customer with a changed need and keep the home workshop viable. |
+| Late career | Compare a wealthy specialist, an employer and an independent local smith. Each should have a worthwhile use for money and a reason to design another sword personally. Try a world with every customer already served. |
+| Reload the same decision | Preserve the same witnesses, terms, owner and consequences. Compare one long trip with equivalent split time. Reopening news cannot reroll it or pay twice. |
+
+Measure how often the same buyer and requirements recur, how long players lack useful choices, whether one design or trade route dominates, and how often they return voluntarily to the anvil. Ask “Why did this customer seek you out?” and “What would you try in another career?” If the answers converge, change incentives, relationships or constraints before adding more names, scripted interruptions or longer waits.
+
+Chapters 1–9 give design details and examples. The guided opening describes the existing release. The [sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) governs new work. Chapter 10 and the v0.14 sections document playable systems. Chapters 11–21 record earlier builds.
 
 ## 1. Smart and efficient development
 
@@ -34,7 +102,7 @@ Existing touch controls can stay. Phone layouts, touch-only controls and mobile 
 
 | Workshop | What changes at the bench | How the player recognizes the place |
 | --- | --- | --- |
-| River Gate | An apprentice learns on supplied work, makes a first good dagger and takes risks with borrowed tools. | Rain on shutters, a familiar hammer on its peg and cart ruts leading away into the painted valley. |
+| River Gate | Learn from the master or strike out independently. Build a local clientele and run a thriving business here indefinitely. | Rain on shutters, a familiar hammer on its peg and cart ruts leading away into the painted valley. |
 | Cave forge in Bastards Reach | Salvage, scarce supplies and smuggler introductions reward improvisation. The cave can become a permanent independent shop. | A trickle beside the quench pool, cold daylight at the mouth and a once-empty rack filling with matched blades. |
 | Castle armoury | Military stores and better equipment come with deadlines, uniform sets and accountability for borrowed stock. | A high window, distant drill calls and an issue rack with gaps where the last order stood. |
 
@@ -111,7 +179,7 @@ Suspend covered workshop rendering and movement while an opaque map or conversat
 
 ## 2. A commission worth remembering
 
-Earlier saves go directly from Osric’s knife to Lady Mara’s sword. The [River Gate apprenticeship](#river-gate-apprenticeship) gives those introductions time to mean something in new careers. A clumsy but serviceable knife earns money and one useful observation. Each customer should teach something the player can try on the next piece.
+The [River Gate apprenticeship](#river-gate-apprenticeship) is a source of teaching moments and existing customer relationships. Reuse these people when their needs and connections fit. The order of their appearances in v0.14 is specific to the guided career. A clumsy but serviceable knife earns money and one useful observation. Each customer should teach something the player can try on the next piece.
 
 Lady Mara commissions **Last Crossing** as a gift for her brother, a local lord retiring as captain of the river guard. She knows Iven through her brother and can write to him on the smith’s behalf. Use **Lady Mara** on the brief, the River Gate gift envelope and the delivery record.
 
@@ -119,7 +187,7 @@ In a later version of the brief, give her one private request.
 
 > “He hates ceremony. If you could put the river somewhere only he’d think to look, that would be enough.”
 
-Choose a silver line on the reverse and Mara's handover portrait shows her turning the sword over with a smile. A showy design still earns the agreed price if it meets the brief. Save the piece and her response together. Months later her brother brings it back for repair. The player must decide whether to preserve that line or take a lucrative rush job. Let them inspect the original and see what a delay would cost.
+Choose a silver line on the reverse and Mara's handover portrait shows her turning the sword over with a smile. A showy design still earns the agreed price if it meets the brief. Save the piece and her response together. If her brother still owns it and it needs repair, he might bring it back. The player must decide whether to preserve that line or take a lucrative rush job. Let them inspect the original and see what a delay would cost.
 
 **Read the brief → source metal → forge and test → sign, sell or deliver → learn what happened → choose the next job.** Show requirements separately from preferences, the deposit against the total fee, the due date and the cost of rework. Reading, planning and inspecting are free. Advance one shop calendar through work and rest. Forecast conflicts before commitment and avoid offline decay.
 
@@ -159,6 +227,8 @@ The [second experiment](SKILL_AND_TIMING_BASELINE.md#harder-opening-for-longer-w
 ### The first skill upgrades
 
 In the [River Gate apprenticeship](#river-gate-apprenticeship), the master teaches the first steps toward easier forging. Let the player feel the difference on the next blade. Show the change beside his words and let them try it on a scrap before spending metal.
+
+In the sandbox, offer this instruction on demand. Keep the reward for passing each lesson and let the smith try paid work at their current ability without taking it. The required retries below describe guided training.
 
 | Lesson | What he demonstrates | What the player earns |
 | --- | --- | --- |
@@ -210,7 +280,9 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 ### River Gate apprenticeship
 
-**First Morning.** Every new game opens with the master lending his good hammer. After the first sale, a workshop task leaves the player free to walk to each station. A night’s sleep separates shop work from fuel and forging, then another separates the anvil from heat treatment. The [current rules](#from-knife-to-sword) give the exact conditions for paid work.
+**Guided career reference.** Preserve the following pacing for existing saves. Treat the day ranges as observations and pacing ideas for that route. In the [sandbox](#sandbox-career), use work, needs, word of mouth and player choice to pace introductions. Check whether the quiet stretches around days 5–7 and 10–11 give the smith useful choices without inserting appointments on those dates.
+
+**First Morning.** The v0.14 career opens with the master lending his good hammer. After the first sale, a workshop task leaves the player free to walk to each station. A night’s sleep separates shop work from fuel and forging, then another separates the anvil from heat treatment. The [current rules](#from-knife-to-sword) give the exact conditions for paid work.
 
 | Game days | Work and choice | What the player hears or sees |
 | --- | --- | --- |
@@ -263,19 +335,19 @@ Both replies offer the same recovery. Let his [practical lessons](#the-first-ski
 
 ### Career stages
 
-The standard story gives the apprentice a reason to leave. The smith decides how to survive and whom to serve. Prototype the following sequence with one incident before adding variants. Preserve existing careers. Offer an open career without forced exile for players who want to stay at River Gate.
+Careers can develop in several directions at once. These are choices a player might make in any order.
 
-| Milestone | What makes it possible | Choice that follows |
+| Ambition | What makes it possible | A choice worth returning for |
 | --- | --- | --- |
-| Apprentice | The master introduces paid work, refining, tools and knives. A good dagger attracts attention. | Risk an early sword, make a pair or take another buyer. |
-| Trouble at River Gate | A real customer, disputed sale or act of mercy brings a warning. Use a portrait and the actual item history. | Take a tool on credit, help an ally or leave with supplies. Preview losses, obligations and what can be recovered. |
-| Exile | When the cave is playable, show the flight to Bastards Reach on the atlas. | Salvage, repair and trade with outlaws. Improve the cave, make reliable swords and earn introductions. |
-| A name of your own | An outlaw captain trusts you to keep his order secret, a merchant vouches for a pair, or a guard returns for more. | Supply the Outlaw King, seek work as an armourer for a king’s army, or build an independent clientele. |
-| Legacy | Notable work, obligations and apprentices survive changes of patron. | Keep forging, recover a lost collection or pass the shop to a successor. |
+| Local livelihood | Reliable work at River Gate, market sales and returning customers | Keep the bench small, invest in staff or accept a distant order. |
+| Sought-after maker | A recognizable mark, admirable work and witnesses across regions | Choose between a lucrative rush order and a piece that will carry the smith’s name abroad. |
+| Independent or discreet work | Trust, a supplier and access to a suitable workshop | Work from home or take an opportunity at the cave in Bastards Reach. A lead can lapse without ending the career. |
+| Service to a patron | Proven fit, reputation and an introduction | Accept a military contract, court invitation or outlaw commission. Decline any of them and keep trading. |
+| Legacy | Staff, property, debts and blades still in circulation | Teach a rival, recover an heirloom, retire or carry on personally. |
 
-Keep these routes open together. A military contract can conflict with a secret order only when someone credibly learns of it. Show the affected promise and give a way to decline or repair trust. A castle appointment can be refused without losing the cave. A player should be able to live on ordinary work in any accessible workshop.
+A military contract can conflict with a secret order only when someone credibly learns of it. Show who knows, which promise is at stake and ways to repair trust. Refusing an appointment must leave an independent livelihood. Preserve existing incident evidence and decisions. They never compel relocation.
 
-Use 0–3, 3–5, 5–20 and 20–100 hours as sampling windows for learning, independence, regional trade and long-term variety. Measure the first sword attempt around twenty minutes separately from successful delivery. Ask when players could first make a good dagger and why they next chose a customer. No incident, exile, promotion or invitation unlocks simply because time elapsed.
+Sample play at 0–3, 3–5, 5–20 and 20–100 hours for learning, independence, regional trade and long-term variety. These are research windows. Measure first sword attempt and delivery separately. Ask when a good dagger felt attainable and why the player chose the next customer. Apply the [replayability tests](#replayability-tests) at each stage.
 
 Advance along five paths. A player can be rich, respected and still have much to learn at the wheel.
 
@@ -303,7 +375,9 @@ Show political change at the shop. War raises demand, a closed route delays ore 
 
 ### How the player learns what changed
 
-Give every consequential choice a durable cause. Link the dated decision to the person, faction, order and piece where relevant. Record who heard about it, what they believe, when they act and what actually changed. Keep a handful of important memories for each of a few dozen recurring people. Preserve the underlying history of notable blades even when someone forgets a slight.
+Give every consequential choice a durable cause. Link the dated decision to the person, faction, order and piece where relevant. Record who heard about it, what they believe, when they act and what actually changed. Keep a handful of important memories for each recurring customer. Preserve the underlying history of notable blades even when someone forgets a slight.
+
+These outcomes depend on the participants and their knowledge at each step.
 
 1. **A sale.** A knight takes a signed sword to a tournament. Keep the exact item, its owner and the terms of sale. Record whether it arrived in time.
 2. **A report.** Resolve the duel off screen. Identify the piece by its earned name or, for an unnamed blade, by its description and commission. Show the outcome and the actual reputation change. A win might bring household orders. A break might prompt a repair demand. Battles, ballads and even a murder can bring the same blade back into the story.
@@ -340,17 +414,17 @@ Offer guards for dangerous routes and valuable stock. Theft or sabotage can cost
 
 ### Paid assistants and trade routes
 
-**Session 26 · Staff.** The [roster](#workshop-assistants) and parallel paid pickups are in place. Preserve them when adding training. Show each wage, arrears, stamina, assignment and finish time. Give each worker one queue. Two workers can collect paid supplies at the same time while the player forges. Share the local allowance across everyone and reserve goods and money when the job is booked. Keep Mira’s current training, wages and queue when loading a career.
+**Session 30 · Staff.** The [roster](#workshop-assistants) and parallel paid pickups are in place. Preserve them when adding training. Show each wage, arrears, stamina, assignment and finish time. Give each worker one queue. Two workers can collect paid supplies at the same time while the player forges. Share the local allowance across everyone and reserve goods and money when the job is booked. Keep Mira’s current training, wages and queue when loading a career.
 
-**Session 28 · Transport.** Trade now sells horses and wagons with visible prices, availability and owned counts. Include them in the accounts. Keep the map icon separate from these purchases. The smith can still travel alone before hiring anyone.
+**Session 29 · Transport.** Trade now sells horses and wagons with visible prices, availability and owned counts. Include them in the accounts. Keep the map icon separate from these purchases. The smith can still travel alone before hiring anyone.
 
-**Session 29 · Journeys.** The [current trips](#assistant-trade-trips) buy extra materials or worn daggers and sell finished stock. Add delivery of a specific commission and test set and deadline handling. Every traveling assistant needs a free horse, including one sent empty-handed. A horse carries up to **three weapons**. Four or more require a wagon as well. Count each member of a set and check the load on both legs, including daggers bought for scrap. Reserve the actual assistant, horse and any wagon until return. A worker collecting local goods needs no mount.
+**Session 31 · Journeys.** The [current trips](#assistant-trade-trips) buy extra materials or worn daggers and sell finished stock. Add delivery of a specific commission and test set and deadline handling. Every traveling assistant needs a free horse, including one sent empty-handed. A horse carries up to **three weapons**. Four or more require a wagon as well. Count each member of a set and check the load on both legs, including daggers bought for scrap. Reserve the actual assistant, horse and any wagon until return. A worker collecting local goods needs no mount.
 
 Quote the price, wages, route, handover time, deadline risk and return time before dispatch. Advance outbound travel, business and return on the workshop calendar while the player works or sleeps. Use the actual arrival for buyer checks and deadlines. Record a single sale or delivery against the original item and order, net of any deposit. Bring back proceeds, purchases and refused work on return. Keep loaded stock unavailable to other sales, forging, gifts and smelting. Release each reservation exactly once, including across saves. Compare a solo round trip with sending one worker for ore and another to meet a deadline while the player stays at the anvil.
 
 ### Apprentices and succession
 
-The [current roster](#workshop-assistants) brings hiring, independent routine work, wages and [market trips](#assistant-trade-trips) forward. Build training and reproduction in [Sessions 26–27](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) on the same people and queues. Include their wages, transport and goods on the road when reconciling accounts in Session 28 and transferring liabilities in Session 33. Use these reliable trips as the comparison for financed cargo in Session 29.
+Build on the [current roster](#workshop-assistants) and [market trips](#assistant-trade-trips). Reuse the same people and queues for accounts, training, reproduction and financed cargo in [Sessions 29–31](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics). Include wages, transport and goods on the road when transferring liabilities to an heir.
 
 Start with paid collection and refining. Train one skill at a time, with a visible experience rating, early mistakes and room to specialize. Show who is assigned, reserved materials, wages, bench time and projected completion. Let the player cancel waiting work and recover its inputs.
 
@@ -360,7 +434,7 @@ A wealthy smith might upgrade a forge into a manor workshop, exhibit famous piec
 
 ## 8. Build order
 
-Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) describe the v0.14 work. Use the [session plan and prompts](CAMPAIGN_ROADMAP.md) for sequencing. The table below gives the playable checks for related changes. Try the referral first using the evidence already in the archive. Prove the portrait and map interaction in River Gate before investing in cave art.
+Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) record v0.14 work. Follow the [active sandbox sequence](CAMPAIGN_ROADMAP.md#sandbox-development) from the [handoff](SESSION_HANDOFF.md). Prove freedom at River Gate first, then connect buyers, commissions, ownership, markets and independent events. Test replayability before expanding the cast. The table below collects feature checks and existing regressions, in no required order.
 
 | Change | Needs | First playable check before expanding |
 | --- | --- | --- |
@@ -373,8 +447,8 @@ Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and 
 | Supplier | Regional stock, relationships, portrait and atlas | Discover a source through a conversation or local trade. Only one supplier appears. Buy stock and use it on a real order. |
 | Delayed report | Verified referral logic, item and order IDs, shop calendar | Follow one sold blade through a duel report to a new brief. Reload before and after the report. The same cause, one standing change and one brief survive. |
 | River Gate apprenticeship | Conversations, saved stage results and proficiency | Try the [master’s first lesson](#the-first-skill-upgrades) on a scrap, reload and forge a dagger. Verify one lasting timing change. Compare his first commission and sword remarks on a clean run and a failed quench. Check that he leaves the player to choose the next job. |
-| Exile | Paid dagger, incident evidence and a working cave with recovery | Trace a warning to a real sale. Load before and after flight, finish an outlaw job and verify an existing career stays put. |
-| Career paths | Independent standing, introductions and shared workshop transitions | Pursue outlaw work, army work, both or neither. Decline service, return to the cave and retain personal stock. |
+| Open career | A viable starting workshop and a buyer | Decline guidance and a named job. Earn enough to restock, keep forging at home and reload without an imposed destination. |
+| Career paths | Independent standing, introductions and optional workshop access | Pursue outlaw work, army work, both or neither. Decline service and retain personal stock and a working bench. |
 | Apprentices | Blade fit, the [six assistants](#workshop-assistants) and inventory reservations | Train one specialty on a real order. For a team with full coverage, queue two patterns on one bench. The second waits and cancellation returns unused inputs once. |
 | Kingdoms | Delayed reports, regional standing, atlas and trade offers | Run one seasonal embargo and one union. Show the changed material choice and shared flag. Test Bastards Reach as both attacker and target. Its borders must never change. |
 | Investments | Regional sourcing, sale history and ledger. Retest after embargoes. | Compare buying local stock with financing a shipment. Test profit, total loss, a favor spent once and recovery with an empty purse. |
@@ -388,13 +462,13 @@ Keep the browser save key. Migrate new fields with safe defaults and preserve ol
 
 ## 9. A prompt for the first change
 
-Use this structure for a new session. Replace the decision, evidence, boundaries and checks as a unit.
+Use the [handoff](SESSION_HANDOFF.md) to select the current row. This example covers the first sandbox change.
 
-> In `by-the-sword/`, let the player hear that Lady Mara kept her promise to recommend them. If Mara’s archived delivery records a referral, open Iven’s first offer of **First Light** with “Lady Mara wrote to me about **Last Crossing**, the sword you made for her brother.” Keep the standard brief for late or weaker work and for old saves with no evidence. Both paths still unlock Iven.
+> At River Gate, give a new smith a viable way to work without following a story. Start with a failing test that skips guidance, earns the first pay through ordinary work, buys supplies and reloads. Show that choosing a different buyer or declining advice leaves the bench usable.
 >
-> Read the patron section of `docs/CAREER_INTERFACES.md`, then `offer` and `deliver` in `career.ts` and the Mara fixture in `patrons.test.ts`. Reuse the existing brief display. Limit changes to the offer text logic and focused tests. Leave payment, standing, access, saves and generated files alone.
+> Trace new careers and restores in `main.ts`, the workshop and `career.ts`. Reuse the existing economy and lessons. Preserve in-progress apprenticeships, invitations, reservations and incident decisions. Never mark an unearned lesson, sale or referral as complete. Keep the social simulation and room changes for later.
 >
-> Compare strong, rough and late deliveries and an older record without a referral field. Reload each. Confirm the journal shows the right reason and the same terms for all four. Stop after this callback. Report changed files, checks run and results, and what the delayed report still needs.
+> Demonstrate both guided and independent play and the [Session 21 checks](CAMPAIGN_ROADMAP.md#sandbox-development). Report changed files, coverage, open risks and the next unverified step.
 
 **Verification.** From `by-the-sword/`, run `npm ci` on a fresh checkout. While iterating, run just the patrons suite from [simulations.sh](../simulations.sh).
 
@@ -524,7 +598,7 @@ Choose **Trade trip** on any idle hire who has enough stamina and no arrears. Ch
 
 **Send** reserves the transport, takes stamina and sale goods and prepays all purchases. The player can keep working or sleeping. The assistant follows the shortest road from Acworth at three shop minutes per game mile each way, plus 15 minutes at market or 45 for an Acworth billet. Stamina costs eight plus one for every ten miles out, rounding up. A Wulfhamstead trip from 07:00 takes 15 stamina and returns at 14:03. The roster tracks the outbound journey, trading and return. Jobs queued behind the trip start on return.
 
-Only the return credits purchases and sale proceeds. The first eligible public dagger sale can reach Osric then. Returns by midnight can cover wages that night. A later return leaves existing arrears to settle. These times, prices and capacities are playtest values. [Session 29](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) still covers financed shipments, loss and favors. The [trip simulation](../trade-trips.test.ts) checks safe trips alongside wages, merchants and the smith’s own travel.
+Only the return credits purchases and sale proceeds. The first eligible public dagger sale can reach Osric then. Returns by midnight can cover wages that night. A later return leaves existing arrears to settle. These times, prices and capacities are playtest values. [Session 31](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) still covers financed shipments, loss and favors. The [trip simulation](../trade-trips.test.ts) checks safe trips alongside wages, merchants and the smith’s own travel.
 
 ### County and court
 

@@ -1,6 +1,6 @@
 # Career interfaces · save version 14
 
-See [the original career plan](MAKERS_MARK_CAREER_UPDATE.md) for v14 package boundaries and [planned campaign interfaces](#planned-campaign-interfaces) for future work. Build from `by-the-sword/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. The [release workflow](../README.md#publishing) runs `bash publish.sh` on pushes to `main`.
+For new development consult the [sandbox design](GAME_DESIGN.md#sandbox-career), [active roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) and [planned interfaces](#sandbox-interfaces). The v14 rules below describe existing saves and gameplay. Build from `by-the-sword/` with `npm ci` and `npm run build`, then serve `dist/` on port 3000. The [release workflow](../README.md#publishing) runs `bash publish.sh` on pushes to `main`.
 
 ## Save ownership
 
@@ -27,7 +27,7 @@ Only a new game creates [`shop.apprentice`](../apprenticeship.ts). Leave it abse
 
 - [Delivery](../career.ts) creates one optional [`incident`](../incident.ts) alongside the first new paid **The working knife** receipt in an apprenticeship. Its ID uses the deal serial. Resolve `itemId`, `orderId` and `dealId` together against the Osric dagger in `archive`. The earlier public sale in `shop.apprentice.sale` can come from an assistant. Its ID belongs to the introduction. Never reconstruct a warning from an old archive, the day, standing or trust.
 - An absent `decision` leaves the warning open. [The conversation](../incident-ui.ts) shows the dated payment at handover, excluding the earlier deposit. `choosePlan` checks the displayed receipt and terms again and stores the choice, day, creditor, debt, ally and any required quantities once. Save immediately. Reading the plan, including from Collection, is free. Automatic and named saves keep version 14.
-- These obligations depend on future departure. Leave the purse, staff accounts, supplies and travel untouched. The [test fixture](../campaign-fixture.ts) refuses unfinished work or personal travel, takes a recovery snapshot, preserves the roster and [transport reservations](#trade-trips), and checks supplies again before packing the actual graded units in a test copy. Keep live flight disabled through the stand-in workshop check and until Session 22 proves recovery.
+- Treat the saved arrangement as conditional. Leave the purse, staff accounts, supplies and travel untouched. The [test fixture](../campaign-fixture.ts) refuses unfinished work or personal travel, takes a recovery snapshot, preserves the roster and [transport reservations](#trade-trips), and checks supplies again before packing the actual graded units in a test copy. Keep the fixture isolated. Restoring this decision cannot compel travel, take payment or unlock the sandbox.
 
 ## Forge stages for B, C and D
 
@@ -73,7 +73,7 @@ The [roster](../assistants.ts) uses stable IDs and keeps save version 14. Call `
 
 The first hire of `aldwin`, `hild`, `godric`, `edith` or `leofric` creates `shop.shift.staff[id]` with `hired`, `xp`, `energy`, `debt` and `queue`. Absent entries are available for hire. Portraits and the journal selection stay outside the save. Save once after a successful `hire`, `fire` or `payArrears`. Firing clears employment only when both the queue and debt are empty. Keep the record for rehiring.
 
-Pass the assistant as the last argument to `delegate`, `assign`, `collect` and `cancelAssignment`. Existing callers default to Mira. All queues reserve from shared stock. [Shift](../shift.ts) advances them together, records graded lots in finish order and pays wages in roster order. Session 26 can add specialty progress per person. Session 28 should read wages and arrears from these same transactions. See [economy](../economy.test.ts) and [browser checks](../assistants.browser.test.cjs).
+Pass the assistant as the last argument to `delegate`, `assign`, `collect` and `cancelAssignment`. Existing callers default to Mira. All queues reserve from shared stock. [Shift](../shift.ts) advances them together, records graded lots in finish order and pays wages in roster order. Read wages and arrears from these transactions in Session 29. Add specialty progress per person in Session 30. See [economy](../economy.test.ts) and [browser checks](../assistants.browser.test.cjs).
 
 ### Trade trips
 
@@ -131,7 +131,16 @@ Reuse the existing actions and give a replacement button a stable ID when it sho
 
 ## Planned campaign interfaces
 
-These are implementation constraints for [By The Sword](GAME_DESIGN.md#where-the-player-goes). The sections above describe v14. No new save fields or runtime APIs ship with this plan.
+These constraints support the [sandbox career](GAME_DESIGN.md#sandbox-career). The sections above document v14. The following contracts are for future work. The plan adds no runtime API or save migration.
+
+### Sandbox interfaces
+
+- **Career entry.** Distinguish a newly chosen open career from a pre-apprenticeship save. Absence of `shop.apprentice` has existing meanings. Inspect [new career creation](../main.ts), [guided work](../apprenticeship.ts) and [patron eligibility](../career.ts) together. Bypass the mandatory customer order for new sandbox play without granting fictional trust, completion, XP or inventory. Optional lessons award only what was earned. Keep the current save key, old invitations, pending work, incident records, purchases and named saves intact.
+- **People.** Use stable person IDs across offers, contacts, receipts and reports. Reuse existing patron and supplier IDs. Keep the world seed, generated connections and state needed to resume decisions across saves. Keep settlement, region and faction distinct. Validate four unique outgoing contacts per potential buyer, no self-links or dangling IDs, and entry routes from local trade. A tie need not be reciprocal.
+- **Introductions.** Record the source, target, supporting observation or deal, time and outcome. Recheck eligibility when committing. One person can introduce multiple contacts over time, one per opportunity. If two recommend the same buyer, retain the evidence and show a single invitation. Exclude completed customers from first introductions. Route their new needs through repeat work. Never treat a provisional letter number as a durable introduction ID.
+- **Goods and money.** Preserve one physical owner at a time. Store each change of hands under a distinct deal with item ID, prior and new owner, date and consideration. Keep historic receipts immutable. Debit and credit only the participants, including any agreed fee. Freeze accepted prices and due dates. Revalidate available funds, ownership and reservations before committing.
+- **Calendar and knowledge.** Connect actions to the shared [clock](../shift.ts). Use stable ordering for simultaneous outcomes and persist decisions, witnesses, cause IDs and pending consequences with their effects. A private transaction changes only what its participants know until news travels. Extend the [dated report pattern](#contacts-and-dated-reports) and show evidence in the journal. Replaying history on load, rendering and dismissing a message are read-only.
+- **Verification.** Compare uninterrupted play, split time, automatic reload and named restore at each decision. Assert one owner, one payment per transfer, no duplicate lead or reputation effect and no invented past. Run the [replayability comparisons](GAME_DESIGN.md#replayability-tests) against the same seed with different actions and different seeds with the same strategy.
 
 ### Keep the journey, encounter and forge distinct
 
@@ -145,7 +154,7 @@ These are implementation constraints for [By The Sword](GAME_DESIGN.md#where-the
 1. **Depart.** Save the chosen destination and resumable progress. Use one player icon. Show the arrival time before departure. Charge the journey at arrival, including a skipped trip. Keep frame ticks, reopening and reading free. Use the same calendar for couriers and commercial cargo.
 2. **Arrive.** Natural completion, skip and reduced motion use the same guarded action. Commit one completed stop and any pending arrival encounter together. `record` also rebuilds old journeys on load, so keep rewards and new popups out of that replay. An intermediate road junction is not a visit. Reload before, during and after an arrival panel, then revisit the same town on a later trip.
 3. **Meet.** Give only the topmost dialog input. Pause travel for an encounter and retain a deliberate player pause. Return focus to the invoking control. Ignore stale or held confirmations. Defer incoming messages during timed work. A missing portrait leaves the text, terms and actions intact.
-4. **Enter.** Check access and safe work state before swapping environments. During a timed action, defer entry. For unresolved work, offer resume or explicit abandonment at its original bench. Never destroy pending work on travel. Keep the last usable workshop ID until the destination can start. On a failed load offer retry or restore that workshop, without replaying the arrival, charging twice or exposing two inventories. A confirmed story departure needs a recoverable snapshot and a usable destination first.
+4. **Enter.** Check access and safe work state before swapping environments. During a timed action, defer entry. For unresolved work, offer resume or explicit abandonment at its original bench. Never destroy pending work on travel. Keep the last usable workshop ID until the destination can start. On a failed load offer retry or restore that workshop, without replaying the arrival, charging twice or exposing two inventories. Voluntary relocation needs a recoverable snapshot and a usable destination first.
 
 When adding room entry, dispose the departing workshop and reuse the object viewer. After ten round trips between workshops, one press should still open exactly one station.
 

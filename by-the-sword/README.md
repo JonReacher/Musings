@@ -1,6 +1,6 @@
 # By The Sword
 
-[Resume By The Sword](docs/SESSION_HANDOFF.md) · [Start a topic session](docs/SESSIONS.md)
+[Resume By The Sword](docs/SESSION_HANDOFF.md) · [Start a topic session](docs/SESSIONS.md) · [Sandbox design](docs/GAME_DESIGN.md#sandbox-career)
 
 [Play in your browser](https://jonragland.com/by-the-sword/) · WebGL 2 required. The development build opens on the [title screen](#starting-a-career).
 
@@ -8,9 +8,9 @@ The [release workflow](#publishing) tests and publishes the game on every push t
 
 Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Open localhost on port 3000 in a WebGL 2 browser. Collection data lives in browser storage. Run `node test.cjs` with Chromium installed at /usr/bin/chromium and the server running.
 
-[Game design and development guide](docs/GAME_DESIGN.md) · [Campaign sessions](docs/CAMPAIGN_ROADMAP.md) · [Skill and timing baseline](docs/SKILL_AND_TIMING_BASELINE.md)
+[Game design and development guide](docs/GAME_DESIGN.md) · [Sandbox roadmap](docs/CAMPAIGN_ROADMAP.md#sandbox-development) · [Skill and timing baseline](docs/SKILL_AND_TIMING_BASELINE.md)
 
-**In development · By The Sword.** The [campaign design](docs/GAME_DESIGN.md#where-the-player-goes) concentrates first-person play in three workshops, with five as the limit. Illustrated conversations and the player's icon on the Twelve Kingdoms map carry the wider story. Start with the [River Gate test](docs/CAMPAIGN_ROADMAP.md#first-playable-check) before adding another room. These are plans for future builds.
+**Development direction · A replayable smithing sandbox.** Forge by hand, build a name across regions and follow the lives of your weapons. Customers, their contacts and changing markets create opportunities. Staying at River Gate is a complete career. Other workshops are optional. Read the [design](docs/GAME_DESIGN.md#sandbox-career), [replayability checks](docs/GAME_DESIGN.md#replayability-tests) and [current handoff](docs/SESSION_HANDOFF.md) before continuing. The playable build still has its guided opening.
 
 **Development build · v0.14.** New games start with [First Morning](#first-shift) in the River Gate workshop. Earn your first pay making nails with the master. Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 

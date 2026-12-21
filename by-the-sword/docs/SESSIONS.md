@@ -1,29 +1,30 @@
 # By The Sword sessions
 
 Start a new cloud task in Musings on the branch containing the last handoff.
-Send **“Continue By The Sword.”** Use the current number and title for the chat, for example **By The Sword — 01 · Identity**.
+Send **“Continue By The Sword.”** Use the current number and title for the chat, for example **By The Sword — 21 · Freedom at River Gate**.
 The optional topic starters below organize discussions. They preserve the same numbered progress.
 For a specific change, add the goal to the end. A title alone doesn't transfer chat history.
 
 | Suggested title | Starter |
 | --- | --- |
-| By The Sword — Campaign | Continue By The Sword — Campaign from the handoff. |
+| By The Sword — Sandbox | Continue By The Sword from the [active sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development). |
 | By The Sword — Combat | Continue By The Sword — Combat from the handoff. |
 | By The Sword — Graphics | Continue By The Sword — Graphics from the handoff. |
-| By The Sword — Economy | Continue By The Sword — Economy from the handoff. See [negotiating a sale](GAME_DESIGN.md#negotiating-a-sale) for [Sessions 14–15](CAMPAIGN_ROADMAP.md). |
+| By The Sword — Economy | Continue By The Sword — Economy from the handoff. See [negotiating a sale](GAME_DESIGN.md#negotiating-a-sale) and [what a fortune buys](GAME_DESIGN.md#what-a-fortune-buys). |
 | By The Sword — World Map | Continue By The Sword — World Map from the handoff. |
 | By The Sword — Forge tuning | Use the [playtest and calibration notes](FORGE_TUNING.md) for this separate task. |
 | By The Sword — Bug Fixes | Continue By The Sword — Bug Fixes from the handoff. |
 
 ## Resume
 
-1. Read [the handoff](SESSION_HANDOFF.md), then check the latest relevant [log entry](DEVELOPMENT_LOG.md), [decisions](DECISIONS.md) and Git history. From the repository root run `git status -sb` and `git log -5 --oneline -- by-the-sword`.
-2. State what is complete, what is uncertain and the next check. Follow the user's current request. For a continuation, work only on the earliest unfinished row. If the user requests a separate task, keep the numbered position intact.
-3. Use the [campaign roadmap](CAMPAIGN_ROADMAP.md) for prerequisites and stopping points. See the [game README](../README.md) for builds and tests. Test in `dist/` and let the [release workflow](../README.md#publishing) update generated files after the merge to `main`.
+1. Read [the handoff](SESSION_HANDOFF.md), [the sandbox design](GAME_DESIGN.md#sandbox-career) and [the replayability tests](GAME_DESIGN.md#replayability-tests), then check the latest relevant [log entry](DEVELOPMENT_LOG.md), [decisions](DECISIONS.md) and Git history. From the repository root run `git status -sb` and `git log -5 --oneline -- by-the-sword`.
+2. State what is complete, what is uncertain and the next check. Follow the user's current request. For a continuation, work only on the earliest unfinished active sandbox row. Historical log entries about the cave no longer set priorities. If the user requests a separate task, keep the numbered position intact.
+3. Use the [sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) for prerequisites and stopping points. See the [game README](../README.md) for builds and tests. Test in `dist/` and let the [release workflow](../README.md#publishing) update generated files after the merge to `main`.
 
 ## Finish a session
 
 - Refresh the heading, progress table and scope in [the handoff](SESSION_HANDOFF.md). Record the last verified number, current number and title, what changed, checks passed or outstanding, blockers and the exact first action for the next chat. Update affected topic notes.
+- For a gameplay change, describe the new choice for the smith, how a different choice can change later opportunities, and which replayability checks were tried or remain open. Distinguish automated results from player feedback.
 - If a prerequisite or required check is missing, keep the same number and state how to resume. Only after the row passes, mark it verified, point to the immediately following row and stop. After the final row, record completion. Never infer completion from a chat title or an earlier setup test.
 - Append a dated [development log](DEVELOPMENT_LOG.md) entry with topic, starting revision, changes and files, checks and outcomes, remaining risks and the next action. Label untested work. Record durable choices and their rationale in [decisions](DECISIONS.md).
 - Include the notes with the work in the same change. Report the branch and commit if available, plus any uncommitted work. Never describe changes as merged without checking.

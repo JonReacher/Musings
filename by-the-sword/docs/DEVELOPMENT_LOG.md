@@ -636,3 +636,13 @@ The development build, 23 simulation suites, asset checks and controller units p
 [Press timing](../heat.browser.test.cjs), hammer, grinding, proficiency, [mouse capture](../smith-save.test.cjs) and [teaching portraits](../portraits.browser.test.cjs) passed. The first portrait failure was a cached teaching image. The check now withholds the image before the workshop loads. Reviewed the master’s workshop prompt, Inventory, map and wheel at 1280 × 720. Session 20 choices, named restores, Collection, staff, pay and wagon returns passed.
 
 All 26 scripts in the [browser and controller runner](../test.cjs) passed across individual runs and reruns, including [recovery](../integrated.browser.test.cjs) after losing a sword, paying for new supplies and reloading on keyboard and simulated Xbox. No known blocker. Browser tests used software rendering. Check capture, wheel feel, sound and a physical Xbox controller on the target laptop. No deployment in this change. Next run `npm run build && npm run test:sim`, serve `dist/` and follow the [Session 21 stand-in check](CAMPAIGN_ROADMAP.md#first-playable-check).
+
+## 2026-12-21 · Sandbox direction and replayability
+
+The clean local `work` checkout was at `d81a097`. Based `by-the-sword/sandbox-design` on `origin/main` at `e119ad1`, the published first-weapon update from `a44910f`. Session 20 remains the last verified numbered session. This planning change supersedes earlier instructions to start the cave next.
+
+Updated [game design](GAME_DESIGN.md#sandbox-career), [roadmap](CAMPAIGN_ROADMAP.md#sandbox-development), [interfaces](CAREER_INTERFACES.md#sandbox-interfaces) and [decisions](DECISIONS.md#2026-12-21--a-replayable-smithing-sandbox). Aligned [repository guidance](../../AGENTS.md), the [game README](../README.md), [session instructions](SESSIONS.md) and [handoff](SESSION_HANDOFF.md). Independent careers, customers who know one another, lasting weapon histories and useful wealth now drive the plan. Verify replayability at 15 customers before scaling toward 100.
+
+Checked relative links, section anchors, Markdown tables, numbered steps and continuation instructions. Documentation only. No gameplay, save schema or generated asset changes. No new game tests or human playtests run for this edit. The sandbox, large network and long-term variety remain unverified. Hardware checks for 09–10 remain open.
+
+Next start [21 · Freedom at River Gate](SESSION_HANDOFF.md). Establish the build and simulation baseline and add a failing test for earning and restocking after declining instruction. Leave optional workshops for a separate opportunity.
