@@ -212,7 +212,7 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
   onTimedPress(dialog,button,()=>heating && !resolved,quenchAt,true)
   button.onclick = startHeat
   function startHeat(event: MouseEvent) {
-    aside.hidden = !lesson?.replay
+    aside.hidden = !lesson?.canLeave
     heating = true
     start = event.timeStamp
     heading.textContent = title+' · Heating'

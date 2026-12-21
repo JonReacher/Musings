@@ -70,6 +70,9 @@ const controls = `<table aria-label="Controls">
 </table>`
 
 const guide = `<h2>Your first shift</h2>
+<p>Work independently at River Gate with six ore, two hardwood and a full day’s stamina. Make nails or horseshoes at Forge → Tools and sell them there. Restock at Trade. Choose a mark at Smithing 5. Daggers open at 10, swords at 12. Practise any station on scrap in the journal or go straight to work.</p>
+<p>Compare customers in Commissions. Osric offers a deposit. Nell pays more for a clean edge. You can decline a brief for three days or sell straight from Inventory. A marked Common or better dagger sold from stock earns one renown the first time. Lady Mara takes notice at one renown and Iven at two. Both offer work at Smithing 12 regardless of renown.</p>
+<h2>Learning with the master</h2>
 <p>Click the master’s action or press G in the workshop to follow his directions. After Osric pays, make two more batches of nails and four horseshoes at Forge → Tools. Sleep at Rest. In the morning, make charcoal at Refine and learn the return stroke. Sleep again before heat treatment and grinding. Start the base and tip at 18° and the center at 22°. Release at 50. Bronze passes with a lower score.</p>
 <p>Work at Tools on three different days. Nails train you to Smithing 10 and horseshoes to 25. Sell spare batches in Inventory. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Buy supplies at Trade. Local stock covers two swords a week. For more, travel to another town and choose Buy supplies. Nell in Wulfhamstead sells billets too. Each journey takes time, even if you skip the animation. Bring your own materials for commissions and retries. If you can’t afford a dagger, go foraging at Trade.</p>
 <h2>Assistants</h2>

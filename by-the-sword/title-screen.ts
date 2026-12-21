@@ -3,6 +3,8 @@ import { playMusic, stopMusic } from './soundtrack'
 import { requestStartFullscreen } from './start-menu'
 import { storage, slotsKey } from './storage'
 import { level } from './smithy'
+import { emblem } from './journal'
+import { newCareer } from './new-career'
 import './title-screen.css'
 
 function fade(element: HTMLElement, duration: number) {
@@ -82,15 +84,29 @@ export function titleScreen(
     enter()
   }
 
+  function chooseRoute() {
+    article.className = 'titlePage routes'
+    article.innerHTML = `<small>New game</small><h2>River Gate</h2>
+      <button id="independent" autofocus>${emblem('forge')}Work independently
+        <span>Choose your buyers or make stock for sale. Take free lessons whenever you like.</span></button>
+      <button id="guided">${emblem('poster')}Learn with the master
+        <span>Follow the apprenticeship from ten nails for the mill to your first blade.</span></button>`
+    for (const route of ['independent','guided'] as const)
+      document.getElementById(route)!.onclick = () => begin(newCareer(route))
+    if (!dialog.open) dialog.showModal()
+    document.getElementById('independent')!.focus()
+  }
+
   function choose(career?: Career) {
-    if (!current || career === current) return begin(career)
+    const proceed = () => career ? begin(career) : chooseRoute()
+    if (!current || career === current) return proceed()
     article.className = 'titlePage'
     article.innerHTML = `<h2>${career ? 'Load game' : 'New game'}</h2>
       <p>This will replace your current autosave. Named saves will be kept.</p>
       <div class="row"><button id="cancelStart" autofocus>Cancel</button>
       <button id="confirmStart">${career ? 'Load Game' : 'New Game'}</button></div>`
     document.getElementById('cancelStart')!.onclick = () => dialog.close()
-    document.getElementById('confirmStart')!.onclick = () => begin(career)
+    document.getElementById('confirmStart')!.onclick = proceed
     if (!dialog.open) dialog.showModal()
     document.getElementById('cancelStart')!.focus()
   }
@@ -103,6 +119,8 @@ export function titleScreen(
       button.textContent = name
       const detail = document.createElement('span')
       if (data.shop) detail.textContent = 'Day ' + data.shop.day + ' · Smithing ' + level(data.shop) + ' · ' + data.silver + ' silver'
+      if (data.shop?.independent) detail.textContent += ' · Independent'
+      else if (data.shop?.apprentice) detail.textContent += ' · Apprenticeship'
       if (date) detail.textContent += ' · ' + new Date(date).toLocaleString()
       button.append(detail)
       button.onclick = () => choose(data)

@@ -109,7 +109,7 @@ export function beginWork(
   const smithing = level(s)
   const challenge = (stage: Stage, stamina: number) => ({
     difficulty:d, ceiling:nominal(smithing,d), minutes:minutes[stage], stamina,
-    timing:lessonTiming(type, smithing-d, !!s.apprentice?.[stage]),
+    timing:lessonTiming(type, smithing-d, !!(s.apprentice ?? s.independent)?.[stage]),
   })
   const commission = order && {
     patronId: order.patronId,

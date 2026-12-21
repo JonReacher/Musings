@@ -54,7 +54,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  function open(items=false,tool=-1,selectedId?:number){
  tools=tool>=0;good=tools?tool:0
  const selected=forgeJob(state)
- plans=types.map((_,i)=>simple(i).fill(0));t=family(selected)??(firstWeapon(state.shop)?3:0);j=0
+ plans=types.map((_,i)=>simple(i).fill(0));t=family(selected)??(firstWeapon(state.shop)||state.shop.independent&&level(state.shop)<12?3:0);j=0
  specs.clear();sources.clear()
  if(selected?.draft){
    plans[t]=[...selected.draft.parts]
@@ -105,7 +105,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    s.pending.length?'Resume or scrap unfinished work in Commissions':
    p.includes(0)?'Select '+slots[t].filter((_,i)=>!p[i]).join(', '):
    $('shop').dataset.station!=='3'?'Visit Forge to craft':
-   !ready(s)?'Make nails and reach Smithing 5':
+   !ready(s)?(s.independent?'Reach Smithing 5 to choose a mark':'Make nails and reach Smithing 5'):
    !user.signature?'Choose a mark at the Forge':
    l<d.d?'Requires Smithing '+d.d:
    t===3&&daggerWait(s)?daggerWait(s):

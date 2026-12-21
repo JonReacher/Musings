@@ -1,6 +1,6 @@
 set -eu
 cd "$(dirname "$0")"
-for suite in mechanics economy trade-trips workpiece hammer heat grind proficiency yard patrons contacts patrol gifts encounters forge-specs provenance billets supplies sets set-trade fit apprenticeship incident; do
+for suite in mechanics economy trade-trips workpiece hammer heat grind proficiency yard patrons contacts patrol gifts encounters forge-specs provenance billets supplies sets set-trade fit apprenticeship incident freedom; do
   node_modules/.bin/esbuild "$suite.test.ts" --bundle --platform=node --outfile="dist/$suite.cjs" --log-level=error
   node "dist/$suite.cjs"
 done

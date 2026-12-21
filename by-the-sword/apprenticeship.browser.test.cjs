@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 const { installPad } = require('./pad-fixture.cjs')
-const { workshopUrl, seed, openForge } = require('./career-fixture.cjs')
+const { startGuided, seed, openForge } = require('./career-fixture.cjs')
 const stages = require('./quench.cjs')
 
 ;(async () => {
@@ -36,7 +36,7 @@ const stages = require('./quench.cjs')
       await page.waitForFunction(d=>JSON.parse(localStorage.getItem('makers-career-v2')).shop.day===d,day)
       await overview()
     }
-    await page.goto(workshopUrl())
+    await startGuided(page)
     await wait('.conversation[data-required] .primary:focus')
     assert.equal(await page.locator('#brief0').count(),0)
     assert.doesNotMatch(await page.innerText('#desk'),/working knife|Aldith/)

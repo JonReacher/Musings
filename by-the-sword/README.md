@@ -10,15 +10,15 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 [Game design and development guide](docs/GAME_DESIGN.md) · [Sandbox roadmap](docs/CAMPAIGN_ROADMAP.md#sandbox-development) · [Skill and timing baseline](docs/SKILL_AND_TIMING_BASELINE.md)
 
-**Development direction · A replayable smithing sandbox.** Forge by hand, build a name across regions and follow the lives of your weapons. Customers, their contacts and changing markets create opportunities. Staying at River Gate is a complete career. Other workshops are optional. Read the [design](docs/GAME_DESIGN.md#sandbox-career), [replayability checks](docs/GAME_DESIGN.md#replayability-tests) and [current handoff](docs/SESSION_HANDOFF.md) before continuing. The playable build still has its guided opening.
+**Development direction · A replayable smithing sandbox.** Forge by hand, build a name across regions and follow the lives of your weapons. Customers, their contacts and changing markets create opportunities. Staying at River Gate is a complete career. Other workshops are optional. Read the [design](docs/GAME_DESIGN.md#sandbox-career), [replayability checks](docs/GAME_DESIGN.md#replayability-tests) and [current handoff](docs/SESSION_HANDOFF.md) before continuing.
 
-**Development build · v0.14.** New games start with [First Morning](#first-shift) in the River Gate workshop. Earn your first pay making nails with the master. Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
+**Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 23 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 24 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
-The master provides six ore and you start with two hardwood for charcoal. After the lessons, budget for your own work and any retries. Commission deposits are paid in silver. Trade shows the cost and finish time of each purchase.
+Both openings supply six ore and two hardwood once. Budget for your own work and any retries. Commission deposits are paid in silver. Trade shows the cost and finish time of each purchase.
 
 - **Acworth** sells four metal lots and ten charcoal per week, enough for two Tier I swords. Stock resets on days 8, 15 and so on. One ore, worn dagger or Acworth billet uses one metal lot. Two hardwood cost 2 silver and use three of the charcoal allowance.
 - **Two wrought iron** cost 3 silver either way. Refine one ore (1 silver) twice with two charcoal (1 silver each), or smelt one worn dagger (2 silver) with one charcoal. Keep another charcoal for the Forge.
@@ -30,7 +30,7 @@ See the [current rules](docs/GAME_DESIGN.md#buying-supplies) and [supply tests](
 
 ### Collecting and selling sets in the development build
 
-After delivering First Light in a new career, open **Commissions → Matched sets** to take Aldith’s two-dagger order for 100 silver. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload. For an unsolicited offer, leave the order open for consideration and compare bids on your own stock.
+Immediately in independent play, or after delivering First Light in an apprenticeship, open **Commissions → Matched sets** to take Aldith’s two-dagger order for 100 silver. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload. For an unsolicited offer, leave the order open for consideration and compare bids on your own stock.
 
 1. Compare an Acworth billet at Trade (8 silver, 45 minutes) with one at Nell’s market in Wulfhamstead (12 silver, 15 minutes plus travel). At Forge either replaces two wrought iron bars on a Tier I design. Material choices appear when you own a billet. The cost shows how many extra bars the design needs. Use the usual charcoal.
 2. Choose **Make for stock** at the Forge. Make two daggers or a sword and dagger with a shared guard or pommel. Under **Inventory → Matched sets**, select the two cards, name the set and review the offers. Aldith wants matching guards. Iven wants the same tier and consistent dagger weights.
@@ -170,9 +170,23 @@ Open **Journal → Recipe book** with J or Xbox Y. The left page lists the metal
 
 Every weapon takes one charcoal. The highest-tier part sets the metal. A Tier I dagger or polearm takes two wrought iron bars and 40 stamina, an axe or mace takes three and 60, and a sword takes four and 80. Each higher tier adds 10 stamina and keeps the bar count. See the [cost table](docs/GAME_DESIGN.md#recipe-book). Run `node recipe-book.browser.test.cjs` against the served build to verify the journal and the Forge.
 
+### Work independently
+
+Choose **New Game → Work independently** to start with a full 120 stamina and no orders. Sell nail batches or horseshoes at **Forge → Tools**. Put some earnings back into ore at Trade. Choose a mark at Smithing 5, make a dagger at 10 or try a sword at 12. Open **Journal → Overview** for individual lessons on scrap. You can leave one with Escape or B and return to the last section you reached.
+
+Try saving a signed dagger at Rest before you sell it. Compare three uses for that same blade.
+
+- Sell a marked Common or better dagger from Inventory. The first such sale earns one renown at River Gate.
+- Accept **The working knife** for Osric. He advances 5 of 20 silver and values the shape. Deliver on time with a hammer score of at least 75 to earn two points of River Gate renown and open **Tide Line**.
+- Accept **Market day** for Nell. She offers 50 silver with no advance and requires at least 55 at the wheel. Her order earns standing in Woolford.
+
+Both commissions add stock value and can pay a finish bonus. Deliver through **Inventory → Inspect**. Declining a patron’s brief in Commissions sets that offer aside for three days. Review later leaves it available. You can keep working here without taking a letter or traveling.
+
+Run [the opening comparison](freedom.test.ts) with `npm run test:sim` and [the browser playthrough](freedom.browser.test.cjs) with `node freedom.browser.test.cjs` on the served build.
+
 ### First shift
 
-**First Morning** starts a new game. Take the master’s hammer, make ten broad-headed nails for Osric the miller and sell him the batch. The master keeps your next step and dagger requirements on screen until you finish your first weapon. Click his action or press **G** to follow it. Open the journal with J or Y for walking routes.
+**New Game → Learn with the master** starts First Morning. Take the master’s hammer, make ten broad-headed nails for Osric the miller and sell him the batch. The master keeps your next step and dagger requirements on screen until you finish your first weapon. Click his action or press **G** to follow it. Open the journal with J or Y for walking routes.
 
 1. **Fill the rack.** At Forge → Tools make two more batches of ten nails and one batch of four horseshoes. These use your remaining 27 stamina. Walk to the bed at Rest and sleep until morning.
 2. **Make charcoal.** Turn two hardwood into charcoal at Refine. Choose **Begin Forging Lessons** when the master offers to teach you.

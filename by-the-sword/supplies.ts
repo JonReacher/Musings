@@ -1,6 +1,6 @@
 import { assistants, worker, type Assistant } from './assistants'
 import { lots } from './craft'
-import { forgeCost, refiningCosts, type Shop } from './smithy'
+import { forgeCost, level, refiningCosts, type Shop } from './smithy'
 import { billets, bundles } from './billets'
 
 // One ore makes two crude bars, then two wrought bars. Each step burns one
@@ -45,7 +45,10 @@ export function forageOffer(state) {
   const ready = s.stock[blade.mat] >= blade.bars || billets.some(b => bundles(s,b.id)>0)
   const [burn,smelt,wrought] = refiningCosts(s)
   const halfDone = s.stock[3] >= wrought.input[1] || s.items.some(item => !item.id && item.tier <= 2)
-  const iron = ready || halfDone ? 0 : Math.max(0,metal-s.stock[2])
+  // A novice can tie up all the ore in bars before learning to forge.
+  // Keep one batch of paying tool work within reach even then.
+  const needsPractice = s.independent && level(s) < 10
+  const iron = !needsPractice && (ready || halfDone) ? 0 : Math.max(0,metal-s.stock[2])
   const needed = ready ? blade.charcoal : halfDone ? fuel-smelt.charcoal : fuel
   const wood = Math.floor(s.stock[0]/burn.input[1]) * burn.output[1]
   const coal = Math.max(0,needed-s.stock[1]-wood)

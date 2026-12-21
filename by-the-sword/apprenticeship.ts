@@ -10,22 +10,27 @@ export const openingNailBatches = 3 // The mill order and two batches for stock.
 export const nextTool = (s: Shop) => s.practice < openingNailBatches ? 0 : 1
 export type Aside = 'deposit' | 'price' | 'even' | 'point' | 'shutter' | 'broken' | 'shape'
 type Edge = { id:number; grind:number }
-export type Apprenticeship = {
+type PracticeProgress = {
+  sectionsDone?: Partial<Record<Lesson, number>>
+  hammer?: boolean
+  quench?: boolean
+  grind?: boolean
+  sale?: { id:number; day:number; m:number; initials:string }
+}
+export type Independent = PracticeProgress & {
+  declinedUntil?: Record<number, number>
+}
+export type Apprenticeship = PracticeProgress & {
   morning?: 'welcome' | 'nails' | 'pay'
   training?: 'tools' | 'sleepFuel' | 'fuel' | 'charcoal' | 'begin' | Lesson | 'sleepHeat'
-  sectionsDone?: Partial<Record<Lesson, number>>
   toolDays: number[]
   shoes?: boolean
   edwin?: 'accepted' | 'delivered' | 'declined'
   invitation?: Invitation
   nextDay: number
-  hammer?: boolean
-  quench?: boolean
-  grind?: boolean
   forged?: boolean
   first?: Edge
   second?: Edge
-  sale?: { id:number; day:number; m:number; initials:string }
   replacement?: number // Earlier careers with a lost practice dagger have passed the lessons.
   sword?: { id:number; day:number }
   swordInvitation?: number
@@ -97,8 +102,9 @@ export function trainingStep(s: Shop, action: string) {
   return true
 }
 
-export function passSection(a: Apprenticeship, stage: Lesson, index: number) {
-  if (a[stage] || (a.training && a.training !== stage) || (a.sectionsDone?.[stage] ?? 0) !== index) return false
+export function passSection(a: Apprenticeship | Independent, stage: Lesson, index: number) {
+  const training = 'training' in a && a.training
+  if (a[stage] || (training && training !== stage) || (a.sectionsDone?.[stage] ?? 0) !== index) return false
   if (stage !== 'quench' && index < 2) {
     a.sectionsDone ??= {}
     a.sectionsDone[stage] = index + 1
@@ -106,7 +112,7 @@ export function passSection(a: Apprenticeship, stage: Lesson, index: number) {
     delete a.sectionsDone?.[stage]
     if (a.sectionsDone && !Object.keys(a.sectionsDone).length) delete a.sectionsDone
     a[stage] = true
-    if (a.training) {
+    if ('training' in a && a.training) {
       if (stage === 'hammer') a.training = 'sleepHeat'
       else if (stage === 'quench') a.training = 'grind'
       else delete a.training
@@ -213,7 +219,7 @@ export function finishAttempt(s: Shop, p: Workpiece, lost: boolean) {
 // Only public sales carry word to the mill. Keep the actual stamp, even
 // after the smith changes their mark or the piece leaves the rack.
 export function spreadWord(s: Shop, item) {
-  const a = s.apprentice
+  const a = s.apprentice ?? s.independent
   if (!a || a.sale || !item.id || item.m == null || item.type !== 3 || item.commission ||
       !['Common','Fine','Masterwork'].includes(item.quality)) return false
   a.sale = {id:item.id, day:s.day, m:item.m, initials:item.initials ?? ''}

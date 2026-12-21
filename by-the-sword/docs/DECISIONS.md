@@ -376,3 +376,11 @@ The owner wants the pleasure of making a sword by hand to sustain a whole career
 Prototype [15 recurring customers](GAME_DESIGN.md#customers-and-introductions) before growing toward 100 with four contacts each. Keep older relationships useful for later referrals and repeat work. Let changing ownership, independent decisions, regional trade and access to capital affect what a smith can make next. The numbers and composition of contacts are tuning targets.
 
 Compare [diverging choices and repeat play](GAME_DESIGN.md#replayability-tests) before expanding the roster and again in a wealthy career. The [interface plan](CAREER_INTERFACES.md#sandbox-interfaces) describes continuity and evidence to verify. This decision changes the plan alone.
+
+## 2026-12-21 · Freedom at River Gate
+
+Keep the two starts explicit. [Work independently](../new-career.ts) receives the same six ore and two hardwood once, with a full shift. Personal Smithing 5 earns the right to sign even for a smith who never made nails. Let every scrap lesson stand on its own. A saved success can change a future timing window. Walking away confers no award. A novice can forage for enough ore to make tools even if the last ore went into bars. This keeps recovery possible before the smith can forge a weapon.
+
+Keep [the apprenticeship](../apprenticeship.ts) as an opt-in guided career. Preserve its requirements and incident. Older careers with neither record retain their access. Making the absence of an apprenticeship imply independence would change the order book on existing saves.
+
+Open with two plausible sales for the same knife. Osric offers a deposit, easier terms and River Gate standing. Nell offers more for good grinding, pays on delivery and builds Woolford standing. A local smith can instead earn a living from stock. Sword orders can come from craft or standing, and Iven considers his own trust for parade work. [Show the reason](../commission-board.ts) and keep recommendations tied to real deliveries. Declining a brief buys three quiet days for that request alone, using the guided interval without blocking unrelated work. This limited comparison uses existing customers. Test the seeded network separately in Session 22.

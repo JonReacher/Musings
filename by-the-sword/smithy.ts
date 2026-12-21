@@ -20,6 +20,7 @@ export function fresh(){
 }
 export type Shop=ReturnType<typeof fresh> & {
  apprentice?: import('./apprenticeship').Apprenticeship
+ independent?: import('./apprenticeship').Independent
  sets?: WeaponSet[]
  setSerial?: number
  billets?: Record<string, number>
@@ -31,7 +32,7 @@ export type Shop=ReturnType<typeof fresh> & {
 export const limit=(s:Shop)=>25+s.end*25
 export const level=(s:Shop)=>Math.min(limit(s),Math.floor(s.xp/10))
 export const points=(s:Shop)=>2+Math.floor(level(s)/15)-s.end
-export const ready=(s:Shop)=>s.practice>0&&level(s)>=5
+export const ready=(s:Shop)=>(!!s.independent||s.practice>0)&&level(s)>=5
 export const skill=(s:Shop)=>s.assistant?Math.floor(s.helperXP/10):level(s)
 export const stamina=(s:Shop)=>s.assistant?s.energy:s.stamina
 export const cost=(s:Shop,n:number)=>skill(s)>=125?n/2:n

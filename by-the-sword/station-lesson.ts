@@ -37,7 +37,7 @@ export type Practice = {
   before: number
   after: number
   start: number
-  replay: boolean
+  canLeave: boolean
   guided: boolean
   leave: () => void
   pass: (section: number) => void
@@ -49,7 +49,7 @@ export function coach(dialog: HTMLDialogElement, lesson: Practice, stage: Stage,
   dialog.classList.add('training')
   dialog.querySelector('small')!.textContent = 'Lesson ' + station + ' · Scrap'
   const aside = dialog.querySelector<HTMLButtonElement>('.setAside')!
-  aside.hidden = aside.disabled = !lesson.replay
+  aside.hidden = aside.disabled = !lesson.canLeave
   aside.textContent = 'Back to work'
   function leave() {
     if (!dialog.open) return

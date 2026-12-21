@@ -74,7 +74,7 @@ A profitable smith can buy time, reach, influence and creative freedom. Keep a s
 
 Measure how often the same buyer and requirements recur, how long players lack useful choices, whether one design or trade route dominates, and how often they return voluntarily to the anvil. Ask “Why did this customer seek you out?” and “What would you try in another career?” If the answers converge, change incentives, relationships or constraints before adding more names, scripted interruptions or longer waits.
 
-Chapters 1–9 give design details and examples. The guided opening describes the existing release. The [sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) governs new work. Chapter 10 and the v0.14 sections document playable systems. Chapters 11–21 record earlier builds.
+Chapters 1–9 give design details and examples. The guided opening describes the apprenticeship. The [sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) governs new work. Chapter 10 and the v0.14 sections document playable systems. Chapters 11–21 record earlier builds.
 
 ## 1. Smart and efficient development
 
@@ -282,7 +282,7 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 **Guided career reference.** Preserve the following pacing for existing saves. Treat the day ranges as observations and pacing ideas for that route. In the [sandbox](#sandbox-career), use work, needs, word of mouth and player choice to pace introductions. Check whether the quiet stretches around days 5–7 and 10–11 give the smith useful choices without inserting appointments on those dates.
 
-**First Morning.** The v0.14 career opens with the master lending his good hammer. After the first sale, a workshop task leaves the player free to walk to each station. A night’s sleep separates shop work from fuel and forging, then another separates the anvil from heat treatment. The [current rules](#from-knife-to-sword) give the exact conditions for paid work.
+**First Morning.** The guided apprenticeship opens with the master lending his good hammer. After the first sale, a workshop task leaves the player free to walk to each station. A night’s sleep separates shop work from fuel and forging, then another separates the anvil from heat treatment. The [current rules](#from-knife-to-sword) give the exact conditions for paid work.
 
 | Game days | Work and choice | What the player hears or sees |
 | --- | --- | --- |
@@ -496,9 +496,19 @@ New briefs earn one guild point, or two after the optional recognition trial. Af
 
 The rules below supersede the earlier prototypes described in chapters 11–21.
 
+### Freedom at River Gate
+
+[New Game](../title-screen.ts) offers **Work independently** first and **Learn with the master** second. Both start with zero silver, zero renown, two hardwood, no relics and no accepted work. Earlier saves follow their original rules.
+
+The independent smith has six ore and a full 120 stamina. Tool sales pay immediately. Choose a mark at Smithing 5 through any personal work. A dagger needs Smithing 10 and a sword 12. The usual stamina and recipe costs apply. Each station lesson is optional, free on scrap and resumable from the journal. Only completing a lesson improves its timing window on future reservations. A novice who has refined the last ore can still forage for tool work when broke.
+
+Compare [the same blade in three sales](../README.md#work-independently). Osric offers a deposit and local standing. Nell pays more for a clean edge and earns the smith standing in Woolford. A signed Common or better dagger sold publicly from stock earns one River Gate renown once. Lady Mara offers Last Crossing at one renown, Iven offers First Light at two, and reaching Smithing 12 opens both. Tide Line requires two local renown or Iven’s trust. Aldith’s pair order is available immediately. Village orders still have their skill, standing and relationship requirements.
+
+Declining an unaccepted patron brief hides it until the third morning afterward. Other work, silver and standing are unaffected. Review later keeps the offer available. The apprenticeship’s disputed sale stays in that career. The [comparison](../freedom.test.ts) changes only the buyer after restoring the same work. The [browser check](../freedom.browser.test.cjs) starts at the title and uses a named save at the cot.
+
 ### From knife to sword
 
-Every new game starts with zero silver, zero renown and an empty order book. Start with two hardwood for the charcoal lesson and no relics. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.
+**Learn with the master** starts the guided career with 35 stamina. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.
 
 Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same quantities and batches as Tools. Make nails or horseshoes yourself on three different days including First Morning. Edwin can ask for four horseshoes from day four after two workdays. Accept for nine silver on handover or decline. His small job stays outside the named letters. Sign at Smithing 5. From day eight, Smithing 10, one personal horseshoe batch and the three lessons complete the requirements for dagger practice. Smithing 12 allows a stock sword even earlier. Buy supplies at Trade or [forage in an emergency](#buying-supplies).
 

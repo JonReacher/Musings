@@ -3,7 +3,7 @@ import { learning, takeLetter, closeLetter } from './apprenticeship'
 import { reserved } from './sets'
 import { naming, occasions, transferRecord } from './provenance'
 import { groups, setBench, unlink } from './commission-work'
-import { grade } from './smithy'
+import { grade, level } from './smithy'
 import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
 import { dispute, type Incident } from './incident'
 export const saveVersion = 14
@@ -155,15 +155,20 @@ function storyCount(state) {
   return state.count - (state.shop?.apprentice?.lateKnives ?? 0)
 }
 
+function firstApproach(state: Career, patronId: string, progress: number) {
+  return state.shop?.independent ? !state.archive.some(p => p.patronId === patronId) :
+    storyCount(state) === progress
+}
+
 export function recommendedByMara(state: Career) {
-  return storyCount(state) === 2 && state.archive.some(
+  return firstApproach(state,'iven',2) && state.archive.some(
     p => p.patronId === 'mara' && p.title === 'Last Crossing' && p.referral === true,
   )
 }
 
 export function introductionFor(state: Career, index: number) {
   if (index === 2 && recommendedByMara(state)) return 'Recommended by Lady Mara'
-  if (index === 1 && storyCount(state) === 1 && state.archive.some(
+  if (index === 1 && firstApproach(state,'mara',1) && state.archive.some(
     p => p.patronId === 'osric' && p.title === 'The working knife' && p.referral === true,
   )) return 'Recommended by Osric'
   return ''
@@ -193,9 +198,10 @@ function offer(state, index: number) {
   if (index === 0 && a?.sale)
     brief = a.lateKnives ? 'Another knife for the mill. Can I count on you to have this one ready in time?' :
       'A neighbour lent me a knife with your ' + names[a.sale.m] + ' mark. Cut a wet rope in one pull. I’d like one of my own for the mill.'
-  if (index === 1 && a?.sale)
-    brief = (introductionFor(state,1) ? 'Osric sent me. He says you understand a working edge. ' :
-      'I saw your mark on the knife at the mill. ') + brief
+  if (index === 1 && (a?.sale || state.shop?.independent)) {
+    if (introductionFor(state,1)) brief = 'Osric sent me. He says you understand a working edge. ' + brief
+    else if (a?.sale) brief = 'I saw your mark on the knife at the mill. ' + brief
+  }
   if (original && !state.patrol.win)
     brief = 'The scout carried that sword all the way home. When I offered him his pick of the rack, he asked for another like it.'
   if (proof) brief = 'I remember your work for ' + proof.client + ' on ' + proof.title + '. ' + brief
@@ -244,16 +250,42 @@ export function acceptedBriefs(state): Brief[] {
   return state.active ? [state.active, ...(state.otherBriefs ?? [])] : []
 }
 
+// Show the actual qualification on the board. Never infer a recommendation
+// from skill or standing, even if both would bring the same work.
+export function swordWorkReason(state: Career, index: number) {
+  if (!state.shop?.independent) return ''
+  const standing = reputation(state,river)
+  if (index === 1 || index === 2) {
+    const required = index === 1 ? 1 : 2
+    if (standing >= required) return 'River Gate renown · '+standing
+    if (level(state.shop) >= 12) return 'Sword work · Smithing '+level(state.shop)
+  }
+  if (index === 3) {
+    if (standing >= 2) return 'River Gate renown · '+standing
+    if ((state.trust?.iven ?? 0)>0) return 'Iven trusts your work'
+  }
+  return ''
+}
+
 function unlocked(state) {
   // An optional delivery must not skip Tide Line in the opening sequence.
   if (state.shop && learning(state.shop)) {
     const invitation = state.shop.apprentice.invitation
     return typeof invitation === 'number' ? [offer(state,invitation)] : []
   }
-  const progress = storyCount(state) - Number(!!state.patrol?.completed)
-  if (progress < 4) return [offer(state, progress)]
-  const indices = [2, 3]
-  for (const i of [4, 5, 6, 7]) {
+  const open = state.shop?.independent
+  const indices: number[] = []
+  if (open) {
+    // Two different bets on a knife. A stock sale, local work or simply
+    // learning the craft can bring sword work within reach.
+    indices.push(0, 4)
+    for (const i of [1,2,3]) if (swordWorkReason(state,i)) indices.push(i)
+  } else {
+    const progress = storyCount(state) - Number(!!state.patrol?.completed)
+    if (progress < 4) return [offer(state, progress)]
+    indices.push(2,3)
+  }
+  for (const i of open ? [5, 6, 7] : [4, 5, 6, 7]) {
     const d = destinations.find((d) => d.patron === briefs[i].patronId)!
     if (
       known(state, d) &&
@@ -275,7 +307,20 @@ function available(state) {
   const list = unlocked(state)
   if (state.patrol?.standing != null && !state.patrol.completed && patrolSale(state)?.parts?.length === 4)
     list.push(offer(state,secondWatch))
-  return list
+  const until = state.shop?.independent?.declinedUntil
+  return until ? list.filter(j => (until[j.index] ?? 0) <= state.shop.day) : list
+}
+
+// A refusal applies to one unaccepted brief. It never spends a letter ID,
+// starts a deadline or releases an existing order by the same customer.
+export const refusalDays = 3
+export function declineOffer(state: Career, job: ReturnType<typeof offer>, day: number) {
+  const shop = state.shop, open = shop?.independent
+  if (!shop || !open || shop.day !== day || !offers(state).some(j =>
+    !j.due && j.index === job.index && j.orderId === job.orderId)) return false
+  open.declinedUntil ??= {}
+  open.declinedUntil[job.index] = day + refusalDays
+  return true
 }
 
 export function jobById(state, id?: string) {

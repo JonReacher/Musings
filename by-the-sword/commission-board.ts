@@ -1,5 +1,5 @@
 import { learning } from './apprenticeship'
-import { acceptCommission, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
+import { acceptCommission, declineOffer, refusalDays, swordWorkReason, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
 import { reserved } from './sets'
 import { groups } from './commission-work'
 import { patronPortrait } from './conversation'
@@ -10,6 +10,8 @@ import { contacts, testLabel } from './assessment'
 import { claimItem } from './transactions'
 import { abandon, remainingEnergy } from './workpiece'
 import { types } from './smithy'
+import { need } from './craft'
+import { place } from './gifts'
 import { confirmAction } from './pad-dialog'
 import { emblem } from './journal'
 import { sellGoods, toolQuote } from './toolGoods'
@@ -38,7 +40,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
   }
   const pieces = job => s.items.filter(item => !reserved(s,item.id) && item.commission?.orderId === job.orderId)
   function status(job) {
-    if (!job.due) return 'Available'
+    if (!job.due) return swordWorkReason(state,job.index) || 'Available'
     const work = pending(job)?.[0]
     if (work) return 'Resume · ' + work.stage
     if (job.id != null) {
@@ -89,30 +91,43 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       <div class="orderActions">${handOver + practice + sell + scrap}</div></div>`
   }
   function detail(job) {
+    const day = s.day
+    const decline = s.independent && job.index != null && !job.due ? {
+      label: 'Decline for ' + refusalDays + ' days',
+      choose() {
+        if (!declineOffer(state, job, day)) return render(null, 'The offer has changed. Review the current terms.')
+        changed()
+        render(null, title(job)+' declined until day '+(day+refusalDays)+'. Your silver and standing are unchanged.')
+      },
+    } : undefined
     const cause = job.cause ? button(causeLabel, () => readPatrol(state,board.querySelector('#boardCause')!), 'boardCause') : ''
     if (patronPortrait(job.index) && !job.due) {
       const id = job.cause ? 'meetWatch' : job.index === 1 ? 'meetMara' : 'meetIven'
       const referral = introductionFor(state, job.index)
       return '<small>' + client(job) + '</small><h2>' + title(job) + '</h2>' + (referral ? '<p>'+referral+'</p>' : '') +
         cause + button('Speak to ' + client(job), () => meetPatron(job, board.querySelector('#'+id),
-          () => begin(state.active), message => render(null, message)), id, true)
+          () => begin(state.active), message => render(null, message), decline), id, true)
     }
     const village = job.id != null
     const days = village ? visitors[job.id][4] : job.days
     const due = job.due ? job.due - Number(village) : null
     const fee = village ? job.pay ?? payments[job.id] + Math.max(0,s.shift.relations[job.id]) * 2 : job.fee
+    const market = !village && s.independent && place(job.regionId)
     const terms = village ? visitors[job.id][3] + ' × ' + title(job) + (job.id > 1 ? ' · Common or better' : '') :
-      types[job.type] + ' · Tier ' + job.tier + '+ · ' + job.focus.join(', ') + (job.minimum ? ' ≥ ' + job.minimum : ' preferred') +
+      types[job.type] + ' · Tier ' + job.tier + '+ · ' +
+      (s.independent ? 'Smithing '+need(job.type,job.tier)+' · ' : '') + job.focus.join(', ') + (job.minimum ? ' ≥ ' + job.minimum : ' preferred') +
       (job.index === 8 ? ' · Masterwork' : '')
     let html = `<small>${client(job)} · ${due ? (due < s.day ? 'Late' : 'Due day ' + due) : days + ' days'}</small>
       <h2>${title(job)}</h2>${cause}<p>“${village ? visitors[job.id][2] : job.brief}”</p>
       ${job.matchParts ? '<p>' + matchTerms(job) + '</p>' : ''}
       ${job.witnessId ? '<p>Recognized your mark on dagger #'+job.witnessId+'</p>' : ''}
-      <div class="orderTerms">${terms}<br>${fee} silver${village ? '' : ' + stock value' + (job.deposit ? ' · ' + job.deposit + ' deposit included' : '')}</div>`
+      <div class="orderTerms">${terms}<br>${fee} silver${village ? '' : ' + stock value' + (job.deposit ? ' · ' + job.deposit + ' deposit included' : '')}
+      ${decline ? '<br>Due day '+(day+job.days-1)+' if accepted today · Bring your own materials' : ''}
+      ${market ? '<br>Delivery earns standing in '+market.name : ''}</div>`
     if (!job.due) {
       return html + button('Accept & start', () => {
         if (village ? acceptOrder(s, job) : acceptCommission(state, job.index)) begin(village ? job : state.active)
-      }, 'startOrder', true)
+      }, 'startOrder', true) + (decline ? button(decline.label, decline.choose, 'declineOffer') : '')
     }
     const group = pending(job)
     const stock = pieces(job)
@@ -164,6 +179,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
         ${client(job)}<br><em>${job === current ? 'Selected · ' : ''}${status(job)}</em></span></button>`
     }).join('')
     const active = list(true), available = list(false)
+    const quiet = s.independent && !all.length
     const loose = groups(s).filter(g => !g[0].commission)
     const free = loose.map(group => button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('') +
       (atForge && !loose.length ? button('Make for stock', () => begin(null), 'freeDesign') : '')
@@ -174,7 +190,9 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       ${button(learning(s)?'Matched sets':state.pairOrder?'Aldith · Accepted pair':'Matched sets · Pair commission',()=>{board.close();showSets()},'pairCommission')}</div>
       ${selected ? '<button id="allOrders">‹ All commissions</button>' : ''}
       <div class="orderDetail">${message ? '<div role="status">' + message + '</div>' : ''}
-      ${selected ? detail(selected) : learning(s)&&!all.length ?
+      ${selected ? detail(selected) : quiet ?
+        '<div class="boardIntro">'+emblem('forge')+'<h2>Open bench</h2><p>Sell tools or signed weapons from Inventory. You can also take a pair commission.</p></div>' :
+        learning(s)&&!all.length ?
         '<div class="boardIntro">'+emblem('forge')+'<h2>No commissions</h2><p>Check the journal for the master’s work. You can make and sell stock between visits.</p></div>' :
         '<div class="boardIntro">' + emblem('poster') + '<h2>Choose a commission</h2><p>Review the brief, work in progress and finished pieces.</p></div>'}
       ${selected && !atForge ? '<div class="orderHint">Select your work here, then walk to the Forge to make it.</div>' : ''}</div></div>`
@@ -183,7 +201,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const back = board.querySelector<HTMLButtonElement>('#allOrders')
     if (back) back.onclick = () => render()
     const focus = board.querySelector<HTMLButtonElement>('.orderDetail .orderPrimary:enabled') ??
-      board.querySelector<HTMLButtonElement>(selected ? '.orderDetail button:enabled' : '[data-brief]')
+      board.querySelector<HTMLButtonElement>(selected ? '.orderDetail button:enabled' : '[data-brief],#freeDesign,#pairCommission')
     focus?.focus({preventScroll:true})
     if (selected) board.querySelector('.orderDetail')!.scrollIntoView({block:'nearest'})
   }

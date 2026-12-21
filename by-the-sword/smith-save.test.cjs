@@ -44,6 +44,8 @@ const assert = require('node:assert/strict')
     await lock(true)
     await page.keyboard.press('Alt')
     await lock(false)
+    // Wait for pointerlockchange to finish updating the hint before simulating a denial.
+    await page.waitForSelector('#lookHelp:has-text("Click to look")')
     await page.evaluate(()=>{document.querySelector('#walkCanvas').requestPointerLock=()=>Promise.reject(Error('denied'))})
     await page.mouse.click(400,395)
     await page.waitForSelector('#lookHelp:has-text("unavailable")')

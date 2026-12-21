@@ -152,7 +152,8 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
         el.value = value
         el.dispatchEvent(new Event('input',{bubbles:true}))
       })
-    } else if (el.matches('[id^=sell]:not(#sellTools),#releaseBrief,[id^=decline]:not(#declineAction),[id^=smelt]')) {
+    } else if (el.matches('[id^=sell]:not(#sellTools),#releaseBrief,[id^=smelt]') || /^decline\d+$/.test(el.id)) {
+      // Only the numbered village orders cost trust. Passing on a brief is free.
       const message = el.id.startsWith('decline') ? 'Decline this order and lose one trust?' :
         el.id.startsWith('smelt') ? 'Smelt this piece? It will be consumed.' :
         el.id === 'releaseBrief' ? 'Release this brief?' : 'Sell this piece? It will leave your stock.'

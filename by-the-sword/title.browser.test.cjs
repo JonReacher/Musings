@@ -95,6 +95,9 @@ async function check(policy) {
     }, {times:1})
     const requested = page.waitForRequest('**/textures/vale.png')
     await click('#newGame')
+    await page.waitForSelector('#independent:focus')
+    await page.keyboard.press('ArrowDown')
+    await page.locator('#guided:focus').press('Enter')
     await requested
     assert(await fullscreen(), 'New Game should enter fullscreen while the painting is still up')
     await page.evaluate(() => document.exitFullscreen())
@@ -166,6 +169,8 @@ async function check(policy) {
     })
     await click('#newGame')
     await click('#confirmStart')
+    assert.equal((await read()).silver,91)
+    await click('#guided')
     await entered()
     assert.equal(await page.evaluate(() => window.attempts),1)
     assert.equal(await fullscreen(),false)

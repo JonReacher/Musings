@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, seed, workshopUrl } = require('./career-fixture.cjs')
+const { career, seed, startGuided } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 ;(async () => {
@@ -41,7 +41,7 @@ const { installPad } = require('./pad-fixture.cjs')
       await page.locator('.conversation').waitFor({state:'detached'})
       await page.waitForSelector(selector+':focus')
     }
-    await page.goto(workshopUrl())
+    await startGuided(page)
     // Finish the required first sale before opening the journal.
     for (const prompt of ['good hammer','Osric the miller','first pay'])
       await page.locator('.conversation[open]').filter({hasText:prompt}).locator('.primary').click()

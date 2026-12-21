@@ -130,12 +130,16 @@ export function supplyTrip(state, task: Task) {
 
 // A player can ask about the whole job even when the next task is a single station.
 export function benchGuide(state, opener: HTMLElement) {
-  const s: Shop = state.shop, a = s.apprentice!
+  const s: Shop = state.shop, a = s.apprentice, progress = (a ?? s.independent)!
   const pages = [
     {
       heading:'A day’s work', portrait:'master-teaching',
       message:'The first thing a smith learns is how to eat tomorrow. A sack of nails will do it.',
-      terms:[
+      terms:!a ? [
+        'At Forge → Tools, make nails for one ore or horseshoes for two. You can sell them here or in Inventory.',
+        'Choose your mark at Smithing 5. At 10 you can forge a dagger, at 12 a sword. Nails train to 10 and shoes to 25.',
+        'Smithing '+level(s)+' · '+s.stock[2]+' ore · '+state.silver+' silver',
+      ] : [
         'Work at Forge → Tools on three days, including one batch of horseshoes. Nails stop giving XP at 10. Horseshoes train to 25.',
         'Dagger practice opens from day 8 at Smithing 10. Rest at the cot to recover stamina.',
         'Day '+s.day+' · Smithing '+level(s)+' · '+a.toolDays.length+' of 3 tool days · '+(a.shoes?'Shoes made':'Shoes still needed'),
@@ -165,16 +169,17 @@ export function benchGuide(state, opener: HTMLElement) {
       terms:[
         'Strike each zone twice on a plain dagger. Start Heat Treat, then Quench in gold. Outside bronze you lose the blade.',
         'Grind all three sections. Start at 18° on the base and tip, 22° in the center. Lift at 50. Bronze gives a lower score. Finish & stock puts the dagger on your rack.',
-        'Lessons passed · '+stages.filter(key=>a[key]).length+' of 3',
+        'Lessons passed · '+stages.filter(key=>progress[key]).length+' of 3',
       ],
     },
     {
       heading:'Your first buyer', portrait:'master-edge-proud',
       message:'A blade hanging in the shop tells one man your name. A blade out working tells the whole village.',
       terms:[
-        'Finish two daggers. Sell a marked Common or better dagger from Stock or Inventory to earn your first renown.',
+        !a ? 'Sell a marked Common or better dagger from stock for local renown, or compare commission fees and terms before selling.' :
+          'Finish two daggers. Sell a marked Common or better dagger from Stock or Inventory to earn your first renown.',
         'When a letter arrives, check the request and time allowed. Accept to start the clock. Hand over a commission through Inventory → Inspect → Deliver.',
-        a.sale?'Your mark went out on dagger #'+a.sale.id+'.':'Your first marked sale is still ahead.',
+        progress.sale?'Your mark went out on dagger #'+progress.sale.id+'.':'Your first public dagger sale earns one renown.',
       ],
     },
   ] as const
@@ -267,9 +272,10 @@ export function bladeLessonsReady(s: Shop) {
 
 // Challenge settings match the next plain dagger. Rehearsals never grant a second step.
 export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Practice)=>void, atForge: boolean) {
-  const a = s.apprentice!
-  if (!a || a.morning || s.pending.length) return
-  if (a.training ? a.training !== stage : !a[stage] && stage !== 'hammer' && !bladeLessonsReady(s)) return
+  const a = s.apprentice ?? s.independent
+  const training = s.apprentice?.training
+  if (!a || s.apprentice?.morning || s.pending.length) return
+  if (!s.independent && (training ? training !== stage : !a[stage] && stage !== 'hammer' && !bladeLessonsReady(s))) return
   const hammer = stage === 'hammer'
   const portrait = hammer ? 'master-teaching' as const : 'master-edge' as const
   const number = stages.indexOf(stage) + 1
@@ -292,11 +298,11 @@ export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Prac
   converse({...teacher,heading:page.name,message:page.message,
     terms:[page.goal, ...(replay ? ['Learned · Practise on scrap as often as you like.'] : [])],
     action:replay?'Practise again':page.action,
-    required:!!a.training, back:a.training ? undefined : 'Back to work',
+    required:!!training, back:training ? undefined : 'Back to work',
     confirm() {
       const demo: Practice = {
         title:lessonName[stage], portrait, settings:settings(true), before, after,
-        replay, guided:!!a.training, start:a.sectionsDone?.[stage] ?? 0,
+        canLeave:replay || !!s.independent, guided:!!training, start:a.sectionsDone?.[stage] ?? 0,
         pass(index) {
           if (passSection(a,stage,index)) save()
         },
@@ -346,6 +352,14 @@ export function aside(s:Shop,save) {
 
 export function apprenticePage(state, action, commit, study: (stage: Lesson) => void) {
   const s: Shop = state.shop, a = s.apprentice
+  if (s.independent && !s.pending.length) {
+    return '<hr><small>Optional lessons · Free scrap</small>' +
+      stages.map(stage => {
+        const progress = s.independent!
+        const label = progress[stage] ? 'Practise' : progress.sectionsDone?.[stage] ? 'Resume' : 'Learn'
+        return action(label+' · '+lessonName[stage],()=>study(stage),true,'lesson-'+stage,'link')
+      }).join('')
+  }
   if (!a || a.training) return ''
   const stable = a.invitation === 'shoes' || a.edwin === 'accepted'
   const deliver = a.edwin === 'accepted'

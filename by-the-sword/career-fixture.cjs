@@ -72,3 +72,15 @@ exports.legacyOpening = page => page.addInitScript(() => {
     version:14, signature:null, skill:0, silver:0, count:0, archive:[], finish:0, royal:false,
   }))
 })
+
+// Choose the real apprenticeship. Subsequent reloads resume at the bench.
+exports.startGuided = async page => {
+  const url = new URL(exports.workshopUrl())
+  const title = new URL(url)
+  title.searchParams.delete('career')
+  await page.goto(title.href)
+  await page.click('#newGame')
+  await page.click('#guided')
+  await page.waitForSelector('.conversation[data-required]')
+  await page.evaluate(href => history.replaceState(history.state,'',href),url.href)
+}

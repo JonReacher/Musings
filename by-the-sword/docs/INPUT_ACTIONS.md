@@ -30,6 +30,12 @@ See [controller dispatch](../controller.ts), [focus and values](../pad-focus.ts)
 
 Starting or restoring a career requests fullscreen on the final activation. Choosing a menu or cancelling a confirmation keeps the current display. While the painting covers the loading workshop, the game ignores input and the browser can still exit fullscreen. The [title check](../title.browser.test.cjs) delays a landscape texture, tries menu shortcuts and checks the order of the first workshop draw and audio activation.
 
+## Session 21 · Freedom at River Gate
+
+New Game opens **Work independently** and **Learn with the master** after any autosave confirmation. Up and down change the choice. Enter, Space, A or a click starts the selected career. Escape or B backs out. Automatic and named restores keep their opening.
+
+In independent play, **Journal → Overview** offers each scrap lesson separately. Escape, B or Back to work leaves even a first attempt. Completed sections stay saved. **Commissions → Decline for 3 days** puts only that patron brief aside for free. For a portrait, speak to the buyer first. Review later and B keep the offer. The [independent playthrough](../freedom.browser.test.cjs) covers both exits and the refusal with simulated Xbox input.
+
 ## Session 19 · Apprentice
 
 | Context | Keyboard and mouse | Xbox | Effect and coverage |

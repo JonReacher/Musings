@@ -1,5 +1,5 @@
-import { apprentice, invite, openingNailBatches } from './apprenticeship'
-import { jobs } from './shift'
+import { invite } from './apprenticeship'
+import { blankCareer, newCareer } from './new-career'
 import {commissionDemo, storage, careerKey} from './storage'
 import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
@@ -138,12 +138,6 @@ import {causeLabel,readPatrol} from './patrol-ui'
 import {disputedSale} from './incident'
 import {incidentLabel,readIncident} from './incident-ui'
 import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
-function newCareer(apprenticeship = true):Career {
- // The apprentice has spent the early shift hauling ore. Budget the first
- // day's four batches at their normal cost. Sleep restores the usual 120.
- const stamina=openingNailBatches*jobs[0].energy + jobs[1].energy
- return {...(apprenticeship && {shop:{...fresh(), stock:[jobs[2].ore,0,0,0,0,0,0,0,0], items:[], stamina, apprentice:apprentice()}}),signature:null,skill:0,silver:0,count:0,archive:[],finish:0,royal:false}
-}
 let state:Career
 let stored=true
 function readCareer():Career|undefined {
@@ -155,7 +149,7 @@ function readCareer():Career|undefined {
      return data
    }
    const archive=JSON.parse(storage.getItem('makers-v1')||'[]').map(({m,f,initials})=>({m,f,initials:initials||''}))
-   if(archive.length)return {...newCareer(false),archive}
+   if(archive.length)return {...blankCareer(),archive}
  }catch{stored=false}
 }
 let visibleSince:number|null=null

@@ -1,0 +1,24 @@
+import type { Career } from './career'
+import { apprentice, openingNailBatches } from './apprenticeship'
+import { fresh, type Shop } from './smithy'
+import { init, jobs } from './shift'
+
+// A prototype collection has neither opening. Restore it via the legacy shop in main.
+export function blankCareer(): Career {
+  return {signature:null, skill:0, silver:0, count:0, archive:[], finish:0, royal:false}
+}
+
+export function newCareer(route: 'independent' | 'guided' = 'independent') {
+  const shop: Shop = {...fresh(), stock:[jobs[2].ore,0,0,0,0,0,0,0,0], items:[]}
+  if (route === 'guided') {
+    // The master hands over the ore during First Morning, after the early shift.
+    shop.stamina = openingNailBatches * jobs[0].energy + jobs[1].energy
+    shop.apprentice = apprentice()
+  } else {
+    // The same raw materials, a full shift and no work credited in advance.
+    shop.stock[2] = 6
+    shop.independent = {}
+  }
+  init(shop)
+  return {...blankCareer(), shop}
+}
