@@ -30,6 +30,7 @@ const bindings = [
   ['Workshop'],
   ['Walk / look', 'Left / right stick', 'WASD / mouse'],
   ['Fine aim / level view', 'Hold LT / click right stick', ''],
+  ['Follow the master’s directions', '', 'G'],
   ['Cursor / release mouse', '', 'Alt / Esc'],
   ['Workshop, Commissions, Assistants, Collection, Menu', 'LB / RB then A', 'Click a heading'],
   ['Walk to a station', 'Y → Walk to', 'Click a label'],
@@ -69,8 +70,8 @@ const controls = `<table aria-label="Controls">
 </table>`
 
 const guide = `<h2>Your first shift</h2>
-<p>Open the journal for routes to each station. After Osric pays, make two more batches of nails and four horseshoes at Forge → Tools. Sleep at Rest. In the morning, make charcoal at Refine and learn the return stroke. Sleep again before heat treatment and grinding. Try again on scrap until you pass each section.</p>
-<p>Work at Tools on three different days. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Buy supplies at Trade. Local stock covers two swords a week. For more, travel to Wulfhamstead and choose Buy supplies at Nell’s stall. Each journey takes time, even if you skip the animation. Bring your own materials for commissions and retries. If you can’t afford a dagger, go foraging at Trade.</p>
+<p>Click the master’s action or press G in the workshop to follow his directions. After Osric pays, make two more batches of nails and four horseshoes at Forge → Tools. Sleep at Rest. In the morning, make charcoal at Refine and learn the return stroke. Sleep again before heat treatment and grinding. Start the base and tip at 18° and the center at 22°. Release at 50. Bronze passes with a lower score.</p>
+<p>Work at Tools on three different days. Nails train you to Smithing 10 and horseshoes to 25. Sell spare batches in Inventory. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Buy supplies at Trade. Local stock covers two swords a week. For more, travel to another town and choose Buy supplies. Nell in Wulfhamstead sells billets too. Each journey takes time, even if you skip the animation. Bring your own materials for commissions and retries. If you can’t afford a dagger, go foraging at Trade.</p>
 <h2>Assistants</h2>
 <p>All six assistants can do every kind of routine work. Their occupations tell you where they learned their trade. Choose Trade trip to send any idle hire to market. Pick a destination and the exact goods to buy and sell. Purchases are prepaid. Goods and proceeds arrive when the assistant returns.</p>
 <p>Buy transport at Trade. A horse takes two lots or three weapons each way. Larger loads automatically use a wagon as well, up to ten lots each way. Both stay with the assistant until they return. Your own wagon stays on the map.</p>
@@ -92,7 +93,7 @@ const guide = `<h2>Your first shift</h2>
 <p>Keep a dagger for stock and look for Wren in the journal. She’ll pay extra for two free daggers with the same blade and guard. Dismantle a named set first if you want to sell it to her. Ask her about Wulfric after the sale, or buy charcoal from Nell in Wulfhamstead on two different days. Wulfric sells two wrought iron bars at the wharf in Hrafnaburh.</p>
 <p>After First Light, work or rest until the patrol report arrives. Choose Because of under Second Watch to trace the request back to your sword.</p>
 <h2>Playing on your device</h2>
-<p>Press and release a controller button to begin. Click the workshop to capture the mouse for continuous turning. On touchscreens use the left stick and swipe to look. Pinch a weapon to zoom, then drag to pan.</p>
+<p>Press and release a controller button to begin. Click the workshop floor to capture the mouse for continuous turning. Click again or press E to use a nearby station. Alt switches between looking and the cursor. Esc releases the mouse. On touchscreens use the left stick and swipe to look. Pinch a weapon to zoom, then drag to pan.</p>
 <h2>Music credits</h2>
 <p><a href="https://opengameart.org/content/medieval-the-bards-tale" target="_blank" rel="noopener">The Bard’s Tale</a> by RandomMind (CC0)<br>
 <a href="https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2600004" target="_blank" rel="noopener">The Britons</a> by Kevin MacLeod (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>

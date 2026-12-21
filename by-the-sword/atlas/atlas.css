@@ -682,6 +682,20 @@ h1 {
   bottom: var(--corner);
   font-size: clamp(14px, 1.8vmin, 18px);
 }
+#tradeOptions {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  padding:0 12px 12px;position:relative;font:16px/1.15 Fell,Georgia,serif;
+}
+#tradeOptions button {
+  padding:8px 12px;background:#56371d;border:1px solid #d2a85e;
+  border-radius:3px;color:#ffedbe;font:inherit;
+}
+#tradeOptions button:hover {background:#80532a}
+#tradeOptions span {max-width:12em;color:#efcea0}
+@media(max-width:700px) {
+  #tradeOptions {font-size:14px;padding:0 6px 7px;max-width:90vw;flex-wrap:wrap}
+  #tradeOptions button {padding:5px}
+}
 #atRest,
 #onRoad {
   display: flex;

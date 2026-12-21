@@ -1,0 +1,96 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const { career, seed, workshopUrl } = require('./career-fixture.cjs')
+const stages = require('./quench.cjs')
+
+;(async () => {
+  const browser = await chromium.launch({
+    executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
+    args:['--enable-unsafe-swiftshader','--no-sandbox'],
+  })
+  try {
+    const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:process.env.PASS_SHOTS?1:.4})
+    const errors = []
+    page.on('pageerror',e=>errors.push(e.message))
+    page.setDefaultTimeout(60000)
+    await page.addInitScript(()=>localStorage.setItem('makers-workshop-graphics','low'))
+    const read = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
+    const click = selector=>page.locator(selector).click()
+    const shot = async name=>{
+      if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
+    }
+    const work = async id=>{
+      await click('#'+id)
+      await page.locator('#working').waitFor({state:'detached'})
+    }
+    await page.goto(workshopUrl())
+    const state={...career(), version:14}
+    Object.assign(state.shop,{
+      xp:100, day:7, end:2, practice:8, stock:[0,3,0,0,0,0,0,0,0],
+      apprentice:{shoes:true,toolDays:[1,3,4],edwin:'declined',hammer:true,quench:true,grind:true,
+        asides:[],nextDay:9,lateKnives:0}, market:{week:0,metal:0,fuel:10},
+    })
+    state.shop.shift.goods=[20,4]
+    await seed(page,state)
+    assert.match(await page.innerText('#deskCue'),/Sell a spare batch/)
+    await click('#deskRoute')
+    assert.match(await page.innerText('#bag'),/24/)
+    assert.match(await page.innerText('#desk'),/Nails × 20.*Horseshoes × 4/s)
+    await shot('inventory')
+    await click('#sellBatch0')
+    assert.deepEqual((await read()).shop.shift.goods,[10,4])
+    assert.equal((await read()).silver,3)
+    await click('#stockStudio')
+    assert.equal(await page.locator('#catalog .toolLot').count(),2)
+    await click('[data-tool-stock="1"]')
+    assert.match(await page.innerText('#captionA'),/Horseshoes/i)
+    await click('#leave')
+    await click('#shut')
+    assert.match(await page.innerText('#trainingCue'),/Master Blacksmith.*out of metal.*Wulfhamstead/s)
+    await shot('master')
+    await page.keyboard.press('g')
+    await page.getByRole('button',{name:'Travel to Brackenford',exact:true}).click()
+    await click('#skipJourney')
+    await page.locator('dialog.market[open]').waitFor()
+    await shot('arrival')
+    await page.reload()
+    assert.match(await page.innerText('#deskCue'),/Buy supplies in your current town/)
+    await click('#deskRoute')
+    assert.equal(await page.innerText('#current'),'Brackenford')
+    await click('#townMarket')
+    assert.equal(await page.locator('[data-add=wulfhamstead]').count(),0)
+    await click('[data-add=ore]')
+    await click('[data-buy]')
+    await page.locator('#collected').waitFor()
+    assert.equal((await read()).silver,2)
+    assert.equal((await read()).shop.stock[2],1)
+    assert.equal((await read()).shop.market.metal,0)
+    await click('#leaveMap')
+    await page.locator('.county').waitFor({state:'detached'})
+    await click('#deskRoute')
+    await work('ref1')
+    await work('ref2')
+    assert.match(await page.innerText('#deskCue'),/until day 8/)
+    await click('#deskRoute')
+    await work('sleep')
+    await click('#deskRoute')
+    await click('#forgeStudio')
+    await page.locator('[data-family="3"].lit').waitFor()
+    for(let i=0;i<4;i++) await page.locator('[data-pattern="1"]').evaluate(b=>b.click())
+    assert.equal(await page.locator('[data-source]').count(),0)
+    assert.match(await page.innerText('#catalog'),/2 wrought iron bars/)
+    await shot('dagger')
+    await click('#makeA')
+    await stages.hammer(page)
+    await stages.heat(page)
+    await shot('wheel')
+    await stages.grind(page)
+    const forged=await read()
+    assert(forged.shop.apprentice.first && forged.shop.day===8)
+    assert.equal(forged.shop.items[0].results.grind.score,100)
+    await click('#leave')
+    assert.equal(await page.locator('#trainingCue').count(),0)
+    assert.deepEqual(errors,[])
+    console.log('Tool stacks, master routes, restored town purchase, day-eight dagger and end of guidance passed')
+  } finally { await browser.close() }
+})()

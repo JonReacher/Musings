@@ -9,7 +9,7 @@ import { destinations, letters } from '../gifts'
 import { ironMerchant, wharf } from '../contacts'
 
 // Keep the workshop's global controls and styles out of the illustrated sheet.
-export function mountAtlas(host, { state, save, close, post, openPost, visitNell, visitWulfric }) {
+export function mountAtlas(host, { state, save, close, post, openPost, visitNell, visitWulfric, buySupplies, localTrade }) {
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = '<style>' + styles + '</style>' + template
   const $ = (id) => root.getElementById(id)
@@ -400,6 +400,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     chooseBanner(current, false)
     for (const node of Object.values(nodes)) node.disabled = true
     world.classList.add('moving')
+    $('tradeOptions').hidden = true
     $('atRest').hidden = true
     $('onRoad').hidden = false
     $('target').textContent = dest
@@ -504,6 +505,26 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     town.querySelector('.town-inner').append(pin)
   }
   markSupplier()
+  // Render options on every arrival and restored visit, independently of
+  // the one-time greeting. Opening a stall never starts another journey.
+  function tradeOptions() {
+    const local = current === 'Acworth'
+    const collected = !local && state.marketVisit === completed.length
+    const seller = contact(current)
+    $('tradeOptions').hidden = !!journey
+    $('townMarket').hidden = collected
+    $('townMarket').textContent = local ? 'Trade at River Gate' : 'Trade · Buy supplies'
+    $('townContact').hidden = !seller
+    $('townContact').textContent = 'Visit ' + seller
+    $('collected').hidden = !collected
+  }
+  $('townMarket').onclick = () => {
+    if (journey) return
+    if (current === 'Acworth') localTrade()
+    else buySupplies(nodes[current])
+  }
+  $('townContact').onclick = () => { if (!journey && contact(current)) meetContact() }
+  host.addEventListener('marketclose', () => { markSupplier(); tradeOptions() }, { signal:lifetime.signal })
   function meetContact() {
     function leave(changed = false) {
       if (!pendingVisit && !changed) return
@@ -551,8 +572,10 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
       3000,
     )
     if (!wide() || zoom > 1 || baseH + topInset > height) lookAt(current, zoom, 380)
-    music.playArrival()
+    tradeOptions()
     if (pendingVisit) meetContact()
+    else if (current !== 'Acworth') buySupplies(nodes[current])
+    music.playArrival()
   }
   $('pauseJourney').onclick = () => togglePause()
   $('skipJourney').onclick = arrive
@@ -696,6 +719,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
   updatePost()
   measure(true)
   viewport.focus({ preventScroll: true })
+  tradeOptions()
   const resume = state.travel?.underway
   if (pendingVisit) meetContact()
   else if (names.includes(resume?.target)) travel(resume.target, resume)

@@ -75,7 +75,7 @@ const { installPad } = require('./pad-fixture.cjs')
     // live XP after paying must change neither the visible brackets nor the scores.
     paid.shop.xp = 620
     for (const legacy of [false, true]) {
-      if (legacy) for (const c of Object.values(paid.shop.pending[0].challenges)) delete c.timing
+      if (legacy) for (const c of Object.values(paid.shop.pending[0].challenges)) { delete c.timing; delete c.wideWheel }
       await seed(page, paid)
       await page.locator('#resume').evaluate(b => {
         let now = performance.now()
@@ -110,8 +110,8 @@ const { installPad } = require('./pad-fixture.cjs')
       await click('#resume')
       const widths = await page.locator('#grind .gauge').evaluateAll(gs => gs.map(g =>
         100 * parseFloat(getComputedStyle(g, '::before').left) / g.clientWidth))
-      assert(Math.abs(widths[0] - 45) < .01)
-      assert(Math.abs(widths[1] - (legacy ? 45 : 48.625)) < .01)
+      assert(Math.abs(widths[0] - (legacy ? 45 : 40)) < .01)
+      assert(Math.abs(widths[1] - (legacy ? 45 : 47.25)) < .01)
       await page.locator('#grind').evaluate(d => {
         const start = performance.now()
         function key(type, key, at) {
@@ -136,7 +136,7 @@ const { installPad } = require('./pad-fixture.cjs')
       assert.equal(shop.items[0].quality, legacy ? 'Common' : 'Rough')
       const results = shop.items[0].results
       assert.deepEqual([results.hammer.score, results.quench.score, results.grind.score],
-        legacy ? [100,100,100] : [70,85,86])
+        legacy ? [100,100,100] : [70,85,88])
     }
     console.log('New and legacy brackets, late feedback, saved grade, reload and charges passed')
 

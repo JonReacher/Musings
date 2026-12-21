@@ -2,6 +2,7 @@ const { execFileSync } = require('node:child_process')
 for (const script of [
   'title.browser.test.cjs',
   'apprenticeship.browser.test.cjs',
+  'first-weapon.browser.test.cjs',
   'incident.browser.test.cjs',
   'fp.test.cjs',
   'career.test.cjs',

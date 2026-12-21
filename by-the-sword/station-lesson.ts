@@ -2,6 +2,33 @@ import type { Challenge, Stage } from './workpiece'
 import { loadPortrait } from './conversation'
 import './apprentice.css'
 
+// Touch browsers can retarget the follow-up click if the press replaces
+// its own button with a review action. Consume only that pointer's click.
+export function onTimedPress(dialog:HTMLDialogElement, button:HTMLButtonElement, active:()=>boolean,
+  press:(stamp:number)=>void, singleClick = false) {
+  let handled = false
+  let mouseStamp:number | undefined
+  dialog.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return
+    handled = button.contains(event.target as Node) && active()
+    mouseStamp = undefined
+    if (!handled) return
+    // Only mousedown carries the browser's native click count. Heat Treat
+    // and Quench share one button, so ignore a double-click on the former.
+    if (singleClick && event.pointerType === 'mouse') mouseStamp = event.timeStamp
+    else press(event.timeStamp)
+  }, true)
+  dialog.addEventListener('mousedown', event => {
+    if (mouseStamp !== undefined && event.detail === 1) press(mouseStamp)
+    mouseStamp = undefined
+  }, true)
+  dialog.addEventListener('click', event => {
+    mouseStamp = undefined
+    if (handled && event.detail) event.stopImmediatePropagation()
+    handled = false
+  }, true)
+}
+
 // Practice borrows the paid station's controls and scoring, never its workpiece.
 export type Practice = {
   title: string

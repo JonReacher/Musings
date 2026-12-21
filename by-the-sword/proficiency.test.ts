@@ -72,8 +72,8 @@ for (const type of types.keys()) for (const tier of [1,2,3,4,5]) {
       assert.equal(quench(piece, c.quench, 60 + side * 33).score, 60)
       assert.equal(quench(piece, c.quench, 60 + side * 33.01).disposition, 'scrap')
       const lift = (ms: number) => inspectPass(passes(3200, ms)[0], 0, c.grind)
-      assert.equal(lift(side * 160 * fraction).score, 100)
-      assert.equal(lift(side * (160 * fraction + 1)).score, 99)
+      assert.equal(lift(side * 320 * fraction).score, 100)
+      assert.equal(lift(side * (320 * fraction + 1)).score, 99)
     }
   }
 }
@@ -84,6 +84,7 @@ console.log('125 family, tier and proficiency combinations passed both edges and
 function run(smithing: number, offset: number, version: 0 | 1 | 2) {
   const legacy = version === 0
   let shop = reserve(smithing)
+  if (version !== 2) delete shop.pending[0].challenges.grind.wideWheel
   if (version === 1) for (const key of stages)
     shop.pending[0].challenges[key].timing = {version, fraction:proficiency(smithing-12)}
   if (legacy) for (const key of stages) delete shop.pending[0].challenges[key].timing
@@ -117,7 +118,7 @@ for (const over of levels) {
       const oldGold = over < 25 || (over < 50 && offset < 0)
       const scores = version === 0 ? [100,oldGold ? 100 : 92,100] :
         version === 1 ? (over < 25 ? [70,92,88] : [100,92,100]) :
-        [70, over < 25 || (over === 25 && offset > 0) ? 85 : 92, over === 0 ? 86 : over === 10 ? 87 : 88]
+        [70, over < 25 || (over === 25 && offset > 0) ? 85 : 92, over >= 40 ? 100 : 88]
       assert.deepEqual(run(smithing, offset, version), scores)
     }
   }

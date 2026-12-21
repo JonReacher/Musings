@@ -6,7 +6,7 @@ import { buyMarket, marketQuote } from './market'
 import { advanceMinutes, assign, assignments, buyBillet, buySupply, cancelAssignment, delegate, forage, rest } from './shift'
 import { canForge, forgeCost, refine, smelt } from './smithy'
 import { calendarMinute } from './transactions'
-import { journeyMinutes, routeBetween } from './atlas/roads'
+import { journeyMinutes, names, routeBetween } from './atlas/roads'
 
 function empty(silver = 100) {
   const state = smith()
@@ -154,4 +154,19 @@ assert(buyMarket(trip,{charcoal:1},calendarMinute(trip.shop)))
 assert.equal(trip.supplier?.by,'nell')
 assert.equal(journeyMinutes(routeBetween('Acworth','Wulfhamstead').miles),204)
 assert.equal(forgeCost(0,1).bars,4)
+
+// A regular town offers basic stock but never Nell’s billet or introduction.
+for (const town of names) {
+  if (town === 'Wulfhamstead' || town === 'Acworth') continue
+  const ordinary = empty()
+  ordinary.travel = {destinations:[town]}
+  assert(!marketQuote(ordinary,{wulfhamstead:1}))
+  assert(buyMarket(ordinary,{ore:1,charcoal:2},calendarMinute(ordinary.shop)),town)
+  assert.equal(ordinary.woolfordTrade,undefined)
+  assert.deepEqual(ordinary.shop.stock.slice(0,3),[0,2,1])
+  assert(!marketQuote(reload(ordinary),{ore:1}))
+  ordinary.travel.destinations.push('Acworth')
+  assert(!marketQuote(ordinary,{ore:1}))
+}
+assert(!marketQuote({...empty(),travel:{destinations:['Unknown']}},{ore:1}))
 console.log('Regional market requires a completed visit and validates the entire purchase once')

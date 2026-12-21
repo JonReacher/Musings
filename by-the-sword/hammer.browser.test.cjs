@@ -33,7 +33,7 @@ const { seed, openForge } = require('./career-fixture.cjs')
           Object.defineProperty(e, 'timeStamp', {value: stamp})
       }
       document.addEventListener('keydown', mark, true)
-      document.addEventListener('click', mark, true)
+      document.addEventListener('pointerdown', mark, true)
       const play = HTMLMediaElement.prototype.play
       window.strikes = []
       window.playingStrikes = new Set()

@@ -16,22 +16,23 @@ export function sweepMs(settings: Readonly<Challenge>) {
   if (settings.timing) return 3200
   return 3600 - 200 * Math.max(0, settings.ceiling - 1)
 }
-const masteredLiftHalf = 5
-export function liftHalfWidth({timing}: Readonly<Challenge>) {
-  return masteredLiftHalf * (timing?.fraction ?? 1)
+export function wheelBands({timing,wideWheel}: Readonly<Challenge>) {
+  const angle = wideWheel ? 10 : 5
+  const lift = angle * (timing?.fraction ?? 1)
+  return { angle, lift, bronzeAngle:angle + 5, bronzeLift:lift + 6 }
 }
 export const timing = (ms: number, sweep: number) => Math.min(100, ms * 100 / sweep)
 export const drift = (section: number) => section === 1 ? -1 : 1
 export const alignment = (angle: number, section: number, position: number) =>
   angle + drift(section) * position * .24
 // Include both endpoints despite floating-point timestamp conversions.
-const angleHalf = 5
-export const onTarget = (value: number, half = angleHalf) => Math.abs(value - 50) <= half + 1e-9
+export const onTarget = (value: number, half: number) => Math.abs(value - 50) <= half + 1e-9
 
 // Integrate the squared error over each linear stretch between inputs. A
 // last-moment adjustment cannot erase time spent out of alignment.
 export function inspectPass(pass: Pass, section: number, settings: Readonly<Challenge>) {
-  const sweep = sweepMs(settings), liftHalf = liftHalfWidth(settings)
+  const sweep = sweepMs(settings)
+  const {angle:angleHalf,lift:liftHalf,bronzeAngle,bronzeLift} = wheelBands(settings)
   const position = timing(pass.lift, sweep)
   let angle = pass.angle, previous = 0, area = 0, low = 100, high = 0
   if (!Number.isFinite(pass.lift) || pass.lift < 0 ||
@@ -63,13 +64,17 @@ export function inspectPass(pass: Pass, section: number, settings: Readonly<Chal
   if (low < -angleHalf - 1e-9) faults.push('angle-low')
   if (high > angleHalf + 1e-9) faults.push('angle-high')
   if (!onTarget(position, liftHalf)) faults.push(position < 50 ? 'early' : 'late')
+  // The whole bevel trace counts, even when the spine recovers before lift.
+  const acceptable = low >= -bronzeAngle - 1e-9 && high <= bronzeAngle + 1e-9 &&
+    onTarget(position, bronzeLift)
   const error = Math.sqrt(area / (pass.lift || 1))
   const fit = Math.max(0, 1 - Math.max(0, error - 4) / 30)
   const miss = Math.abs(position - 50) / forgiveness(settings.timing)
-  const release = Math.max(0, 1 - Math.max(0, miss - masteredLiftHalf) / 40)
+  const release = Math.max(0, 1 - Math.max(0, miss - angleHalf) / 40)
   const points = (55 * fit + 45 * release) * Math.min(1, position / 20)
   const name = sections[section].toLowerCase()
   return {
+    acceptable,
     score: faults.length ? Math.min(99, Math.round(points)) : 100,
     reasons: (faults.length ? faults : ['steady']).map(f => name + '-' + f),
   }

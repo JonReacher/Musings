@@ -20,6 +20,8 @@ export type StageResult = {
 export type Challenge = {
   difficulty: number; ceiling: number; minutes: number; stamina: number
   // Absent on earlier reservations. Never infer a window from current XP on resume.
+  // Preserve the original wheel on paid blanks and saved stock rework.
+  wideWheel?: true
   timing?: { version: 1 | 2; fraction: number }
 }
 export type Workpiece = {
@@ -131,7 +133,7 @@ export function beginWork(
     challenges: {
       hammer: challenge('hammer',4 * unit),
       quench: challenge('quench',3 * unit),
-      grind: challenge('grind',3 * unit),
+      grind: { ...challenge('grind',3 * unit), wideWheel:true },
     },
   }))
   recordAttempt(s,s.pending[0])

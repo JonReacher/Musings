@@ -16,7 +16,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const lifetime=new AbortController()
  const {signal}=lifetime
  const observer=new ResizeObserver(resize)
- root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><div id="stick"><div></div></div><div id="places"></div><button id="use"></button>'
+ root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><span id="lookHelp">Click to look · Alt for cursor</span><div id="stick"><div></div></div><div id="places"></div><button id="use"></button>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas') as HTMLCanvasElement,use=$('use') as HTMLButtonElement,stick=$('stick')
  // Account for the width of the painted labels without measuring layout on every turn.
@@ -112,11 +112,32 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    await new Promise(requestAnimationFrame)
  }
  function stopWalk(){walk=undefined;dirty=true}
- function clear(){stopWalk();padX=padZ=0;edge=0;root.classList.remove('steering');keys.clear();drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
- let cursor=false, edge=0
+ function clear(){stopWalk();padX=padZ=0;keys.clear();drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
+ let requesting=false, resumeLook=false
+ const locked=()=>document.pointerLockElement===canvas
+ const canLook=()=>running && active() && !opened() && !trial?.active && !walk
+ function syncMouse(){
+   root.classList.toggle('steering',locked())
+   $('lookHelp').textContent=locked()?'Alt · Free cursor':'Click to look · Alt for cursor'
+ }
+ function release(){
+   requesting=false
+   if(locked())document.exitPointerLock()
+   root.classList.remove('steering')
+ }
+ function unavailable(){
+   requesting=resumeLook=false
+   syncMouse()
+   $('lookHelp').textContent='Mouse capture unavailable · Click to retry or drag to look'
+ }
  function capture(){
-   if (!cursor && !opened() && !trial?.active && !walk && !document.pointerLockElement)
-     canvas.requestPointerLock?.()?.catch?.(()=>{})
+   if(!canLook()||document.pointerLockElement||requesting)return
+   if(!canvas.requestPointerLock)return unavailable()
+   requesting=true
+   try{canvas.requestPointerLock()?.catch?.(unavailable)}catch{unavailable()}
+ }
+ function restoreMouse(){
+   if(resumeLook && navigator.userActivation?.isActive)capture()
  }
  function go(i:number,itemId?:number){
  const mark=marks[i]
@@ -127,7 +148,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(path.length)walk={station:i,itemId,advance:follow(pos,path,walkable)}}
  function enter(i:number,itemId?:number){
  clear()
- if(document.pointerLockElement===canvas)document.exitPointerLock()
+ release()
  if(i===-1)return arrive(-1)
  const mark=marks[i]
  if(!mark)return
@@ -181,7 +202,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    }
    if(!running||!active()||opened())return
    const {press,lx,ly,rx,ry,dt,lt}=input
-   if(!usingPad){usingPad=true;edge=0;dirty=true;unlock()}
+   if(!usingPad){usingPad=true;dirty=true;unlock()}
    padX=lx;padZ=ly
    if(trial?.active){
      if(press==='b'){clear();trial.leave();dirty=true}
@@ -205,7 +226,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(!running)return
  raf=requestAnimationFrame(tick)
  if(!active()){
-   if(!covered){clear();audio.volume();covered=true}
+   if(!covered){release();clear();audio.volume();covered=true}
    previous=ms
    return
  }
@@ -215,7 +236,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  let x=held('d')-held('a')+joyX+padX,z=held('s')-held('w')+joyZ+padZ
  const oldX=pos.x,oldZ=pos.z
  let moving=false,finish=false,walked=0
- if(software&&!edge&&!trial?.active&&!dirty&&!walk&&!keys.size&&!joyX&&!joyZ&&!padX&&!padZ&&ms-lastRender<(opened()?1500:160))return
+ if(software&&!trial?.active&&!dirty&&!walk&&!keys.size&&!joyX&&!joyZ&&!padX&&!padZ&&ms-lastRender<(opened()?1500:160))return
  lastRender=ms
  if(trial?.active && equipment.knight){
  // Keep the dummy framed while circling and changing distance.
@@ -231,7 +252,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  moving=!!(x||z)
  }else if(!opened()){
  const dx=held('arrowright')-held('arrowleft'),dy=held('arrowdown')-held('arrowup')
- if(dx||dy||edge)turn((dx+edge)*dt*500,dy*dt*400)
+ if(dx||dy)turn(dx*dt*500,dy*dt*400)
  if(walk){
  const {at:[a,,c],tilt=-.26}=marks[walk.station]!
  const {position,travelled,ahead,remaining,arrived}=walk.advance(dt)
@@ -275,10 +296,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(e.key==='Alt' && running && active() && !opened() && !trial?.active){
    e.preventDefault()
    if(e.repeat)return
-   cursor=!cursor
-   edge=0
-   root.classList.toggle('steering',!cursor)
-   if(cursor){if(document.pointerLockElement===canvas)document.exitPointerLock()}
+   if(locked()||requesting){resumeLook=false;release()}
    else capture()
    return
  }
@@ -292,6 +310,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(action>=0){e.preventDefault();if(!e.repeat)trial.swing(action)}
  return}
  if(k==='h'&&!e.repeat&&!opened()){root.classList.toggle('quiet');return}
+ if(k==='g'&&!opened()&&!e.repeat){$('masterRoute')?.click();return}
  if(k==='j'&&!opened()&&!e.repeat){enter(-1);return}
  if(k==='escape'){clear();close();return}
  if(opened()||['INPUT','SELECT'].includes((e.target as HTMLElement).tagName))return
@@ -299,32 +318,39 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(movement){
  e.preventDefault();keys.add(k);stopWalk()}},{signal})
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal})
- window.addEventListener('blur',clear,{signal})
+ window.addEventListener('blur',()=>{resumeLook=false;release();clear()},{signal})
  canvas.oncontextmenu=e=>{if(trial?.active)e.preventDefault()}
  canvas.onpointerdown=e=>{
  if(trial?.active){trial.swing(e.button===2?1:e.button===1?2:0);return}
  if(opened()){close();return}
+ if(e.button!==0)return
+ if(locked()){if(!walk)target();return}
+ canvas.focus()
+ // Pointer lock releases pointer capture and forbids requesting it again.
+ canvas.setPointerCapture(e.pointerId)
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY}
  if(e.pointerType==='mouse')capture()
- canvas.focus();canvas.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY}}
- root.onpointermove=e=>{
- if(document.pointerLockElement===canvas)return
- if(e.pointerType==='mouse'){
-   const steering=!cursor&&!e.altKey&&!walk&&running&&active()&&!opened()&&!trial?.active
-   root.classList.toggle('steering',steering)
-   edge=steering?(e.clientX<=4?-1:e.clientX>=innerWidth-5?1:0):0
-   if(steering)turn(e.movementX,e.movementY)
-   return
  }
- if(drag?.id!==e.pointerId)return
+ root.onpointermove=e=>{
+ if(locked()||drag?.id!==e.pointerId)return
  turn(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY}
- root.onpointerleave=()=>{edge=0;root.classList.remove('steering')}
  canvas.onlostpointercapture=()=>drag=null
- canvas.ondblclick=capture
  document.addEventListener('pointerlockchange',()=>{
-   edge=0
-   if(document.pointerLockElement===canvas && (cursor||opened()||!active()||!running))document.exitPointerLock()
+   if(locked()){
+     if(!requesting||!canLook())return release()
+     drag=null
+     resumeLook=true
+   }else if(root.classList.contains('steering')){
+     // Browser escape is an explicit release. Pausing for a desk is temporary.
+     resumeLook=false
+   }
+   requesting=false
+   syncMouse()
  },{signal})
- document.addEventListener('mousemove',e=>{if(!cursor&&document.pointerLockElement===canvas&&!walk&&!e.altKey)turn(e.movementX,e.movementY)},{signal})
+ document.addEventListener('pointerlockerror',unavailable,{signal})
+ document.addEventListener('mousemove',e=>{
+   if(locked()&&canLook()&&!e.altKey)turn(e.movementX,e.movementY)
+ },{signal})
  stick.onpointerdown=e=>{stick.setPointerCapture(e.pointerId);stopWalk();stick.onpointermove(e)}
  stick.onpointermove=e=>{
  if(!stick.hasPointerCapture(e.pointerId))return
@@ -334,7 +360,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  stick.onlostpointercapture=()=>{joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
  function pause(){
    trial?.leave()
-   if(document.pointerLockElement===canvas)document.exitPointerLock()
+   release()
    clear();dirty=true
  }
  // The object viewer hides this room temporarily. Only a real exit releases it.
@@ -364,5 +390,5 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    const mark=marks[index]
    return !!mark && Math.hypot(mark.at[0]-pos.x,mark.at[2]-pos.z)<2.18
  }
- return {go,pad,nearby,exhibit(items){mounted?.exhibit(items)},set,pause,dispose,ready,listen:unlock}
+ return {go,pad,nearby,restoreMouse,exhibit(items){mounted?.exhibit(items)},set,pause,dispose,ready,listen:unlock}
 }
