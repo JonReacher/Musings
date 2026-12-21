@@ -1,35 +1,16 @@
 import type { Career, Piece } from './career'
 import { value } from './craft'
-import { nextNeed, type Buyer, type CustomerRequest } from './customers'
+import { nextNeed, type CustomerRequest } from './customers'
 import { partBonus, requestPrice, returnDay, stageBonus } from './customer-trade'
 import { occasions } from './provenance'
-import { partName } from './partNames'
+import { planContest } from './contests'
 import { distantScore, goodScore, openToWork } from './referrals'
-import { collection } from './set-trade'
-import { reserved } from './sets'
+import { recordedSword, resaleFunds, type Resale } from './sword-history'
 import { grade } from './smithy'
 import { calendarMinute } from './transactions'
 
-export type Resale = {
-  itemId:number; originalDealId:string; dealId:string; minute:number
-  fromId:string; from:string; toId:string; to:string; price:number
-}
+export { currentOwner, resaleFor, resaleFunds, trackable, type Resale } from './sword-history'
 type Bid = Omit<Resale,'dealId'> & {request:CustomerRequest; score:number}
-
-export function resaleFor(state:Career, piece:Piece) {
-  return state.customers?.resales?.find(r => r.itemId === piece.id && r.originalDealId === piece.dealId)
-}
-
-export function currentOwner(state:Career, piece:Piece) {
-  return resaleFor(state,piece)?.to ?? piece.firstOwner
-}
-
-// The same entry credits the seller and debits the bidder. Each starts with
-// one purse for second-hand work, separate from the limit on a new commission.
-export function resaleFunds(state:Career, buyer:Buyer) {
-  return (state.customers?.resales ?? []).reduce((funds,r) =>
-    funds + (r.fromId === buyer.id ? r.price : r.toId === buyer.id ? -r.price : 0),buyer.budget)
-}
 
 const purpose:Record<string,string> = {
   iven:'The other watch needs a sword to match. I want both shifts drilling with the same hilt.',
@@ -39,41 +20,11 @@ const purpose:Record<string,string> = {
   collector:'I want a sword on either side of the hearth. Can you match all four parts?',
 }
 
-type Sword = Piece & Required<Pick<Piece,'id'|'dealId'|'firstOwner'|'day'|'patronId'|'client'|'paid'|'parts'>>
-
-export function trackable(state:Career, piece:Piece):piece is Sword {
-  if (!state.shop?.independent || !state.customers || piece.type !== 0 || !piece.client || !piece.firstOwner ||
-      !piece.patronId || piece.patronId === 'wren' || !piece.dealId || !Number.isInteger(piece.m) ||
-      ![piece.day,piece.paid,piece.id].every(v => v != null && Number.isSafeInteger(v) && v > 0) ||
-      piece.parts?.length !== 4 || !piece.parts.every((v,i) => partName(0,i,v))) return false
-  // Exclude sets, private work, prototype pieces and ordinary letters.
-  if (piece.honor) return true
-  const buyer = state.customers.buyers.find(b => b.id === piece.patronId)
-  return buyer?.sale?.dealId === piece.dealId || !!buyer?.repeats?.some(r => r.dealId === piece.dealId)
-}
-
-function originalSale(state:Career, id:number, dealId:string) {
-  const s = state.shop!
-  const matches = collection(state).filter(p => p.id === id)
-  const piece:Piece = matches[0]
-  if (matches.length !== 1 || piece.dealId !== dealId || !trackable(state,piece) ||
-      piece.day >= s.day || state.customers!.resales?.some(r => r.itemId === id) ||
-      reserved(s,id) || (s.equipped?.id ?? s.equipped) === id ||
-      s.items.some(p => p.id === id) || s.pending.some(p => p.id === id) ||
-      s.held?.some(group => group.some(p => p.id === id)) || state.shipments?.some(g => g.item.id === id) ||
-      s.shift?.deliveries?.some(d => d.items?.some(p => p.id === id))) return
-
-  // A regrind before sale is fine. Require exactly one recorded handover.
-  const transfers = piece.history?.filter(h => 'dealId' in h)
-  if (transfers?.length === 1 && transfers[0].dealId === piece.dealId &&
-      transfers[0].day === piece.day && transfers[0].owner === piece.firstOwner) return piece
-}
-
 export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] {
   const s = state.shop, world = state.customers
   if (!s?.independent || !world || !piece.id || !piece.dealId) return []
-  const original = originalSale(state,piece.id,piece.dealId)
-  if (!original) return []
+  const original = recordedSword(state,piece.id,piece.dealId)
+  if (!original || original.day >= s.day || world.resales?.some(r => r.itemId === piece.id)) return []
   const {firstOwner:from,parts,id} = original
   // The patron paid for the gift. Only the recipient can resell it.
   const occasion = occasions[original.title ?? '']
@@ -119,8 +70,10 @@ export function arrangeResale(state:Career, bid:Bid) {
   const dealId = 'deal-'+serial
   request.evidence = {source:transfer.fromId,itemId:transfer.itemId,dealId,score}
   world.resales ??= []
-  world.resales.push({...transfer,dealId})
+  const sale = {...transfer,dealId}
+  world.resales.push(sale)
   state.dealSerial = serial
   buyer.copyOffer = request
+  planContest(state,buyer,sale,request)
   return true
 }

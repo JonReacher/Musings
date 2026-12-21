@@ -1,14 +1,16 @@
 import { spreadWord } from './apprenticeship'
 import { offers, firstBriefReturn, refusalDays, served, type Career } from './career'
+import { planContest, contestReport, witnessedWin } from './contests'
 import { wharf } from './contacts'
 import { latestPurchase, nextNeed, type Buyer, type CustomerRequest } from './customers'
 import { demand, recordDemand } from './demand'
 import { value } from './craft'
+import { hasMeasurements } from './forge-specs'
 import { slots } from './smithy'
 import { stock } from './gifts'
 import { partName } from './partNames'
 import { transferRecord } from './provenance'
-import { distantScore, goodScore, invitation, invited } from './referrals'
+import { distantScore, goodScore, invitation, invited, openToWork } from './referrals'
 import { claimItem } from './transactions'
 
 // These are ways to find someone buying loose stock. No letters, introductions,
@@ -19,6 +21,7 @@ export function access(state:Career, buyer:Buyer) {
   const tools = state.customers!.toolDays
   const id = buyer.id
   if (buyer.sale || buyer.accepted || buyer.copyOffer || invited(state,id)) return ''
+  if (witnessedWin(state,buyer) && openToWork(state,id)) return ''
   if (id === 'wren') return state.demonstration ? '' : 'Show Wren a dagger in the journal.'
   if (id === 'wulfric') return !state.supplier ? 'Ask Wren after her pair sale or buy Nell’s charcoal on two days.' :
     visited ? '' : 'Visit Wulfric in '+wharf+'.'
@@ -115,9 +118,11 @@ export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefine
   const last = latestPurchase(buyer)
   const voices = invited(state,id) ? invitation(state,id)!.voices : []
   const word = voices.find(v => v.score >= distantScore) ?? voices[0]
+  const contest = !last && !word && witnessedWin(state,buyer)
   const evidence = last?.id && last.dealId ?
     {source:id,itemId:last.id,dealId:last.dealId,score:last.results?.[stage]?.score} :
-    word ? {source:word.source,itemId:word.itemId,dealId:word.dealId,score:word.score} : undefined
+    word ? {source:word.source,itemId:word.itemId,dealId:word.dealId,score:word.score} :
+    contest ? {source:id,itemId:contest.itemId,dealId:contest.dealId,score:contestReport(contest)!.witness.score,contest:true} : undefined
   const minimum = (evidence?.score ?? 0) >= distantScore ? distantScore : goodScore
   const price = requestPrice(need.type,1,minimum,budget)
   const terms:CustomerRequest = {patronId:id,need:{...need},stage,minimum,price,budget}
@@ -205,6 +210,7 @@ function purchase(state:Career, buyer:Buyer, id:number, paid:number) {
   const receipt = {...record, patronId:buyer.id, regionId:buyer.regionId, client:buyer.name,
     day:s.day, title:title+' · '+buyer.name, paid, gain:0,
     ...(buyer.accepted && {agreement:buyer.accepted})}
+  if (item.type === 0 && hasMeasurements(item)) planContest(state,buyer,record,buyer.accepted?.terms ?? buyer)
   if (buyer.sale) (buyer.repeats ??= []).push(receipt)
   else buyer.sale = receipt
   delete buyer.accepted

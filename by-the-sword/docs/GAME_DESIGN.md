@@ -546,6 +546,16 @@ Each public sale of a signed, Common or better loose weapon reduces the bonus fo
 
 The traders buy at the workshop. Allow 30 minutes to hand over the piece and deduct 3 silver from a Woolford sale for transport. Decline any export that would pay less than stock value. Every seventh day the Woolford export wagon rests. Other travel, paid jobs and ordinary stock sales remain available. Each region has its own [supplies](#buying-supplies). The [comparison](../regional-markets.test.ts) checks whether the same smith would export or change designs after a run of local sales. Test the size and duration of these bonuses with players.
 
+### Independent lives
+
+A sword has a use beyond its price. In an independent career a customer buying a measured sword chooses a local [cutting contest](../README.md#independent-lives) from the detail they wanted. A grip or pommel suggests control on the return stroke. A blade or guard suggests reaching across a line. At ten the following morning the carrier needs 12 silver left from the purchase. A fixed request can use the entire budget. Taking a smaller stock offer can leave the same customer enough to compete.
+
+Use the finished sword’s [handling](../encounters/commissions.js) and the owner’s chosen stage. Double cut requires a recovery of at most 372 ms. Far cut requires 86 cm of blade. Both require a stage score of 75. In Collection a resale before the event gives the new carrier their own plan and purse. A later sale leaves the first result in place.
+
+Only a local contact who follows the event can carry news. A spectator interested in the grind watches Double cut. Someone who cares about shaping watches Far cut. If they saw a win and their own stage reached 75, they can approach the smith for their first purchase directly. Their usual budget and taste still apply. A witnessed loss explains what fell short. No messenger means no report. Keep introductions, existing agreements and regional demand separate.
+
+[Compare](../contests.test.ts) the same sword sold for two different prices, the same four fittings with different balance and a transfer on either side of the contest. Ask players whether they would take less for a chance to meet a witness and which dimension they would change for the next event.
+
 ### From knife to sword
 
 **Learn with the master** starts the guided career with 35 stamina. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.

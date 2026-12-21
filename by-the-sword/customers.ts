@@ -20,7 +20,7 @@ export type CustomerRequest = {
   patronId:string; need:Need; stage:Stage; minimum:number; price:number; budget:number
   contrast?:{slot:number; part:number}
   copy?:{parts:number[]; name?:string}
-  evidence?:{source:string; dealId:string; itemId:number; score?:number}
+  evidence?:{source:string; dealId:string; itemId:number; score?:number; contest?:boolean}
 }
 export type Agreement = { terms:CustomerRequest; day:number }
 type Purchase = Piece & { agreement?:Agreement }
@@ -40,7 +40,8 @@ export type Customers = {
   invitations?:import('./referrals').Invitation[]
   recentSales?:import('./demand').MarketSale[]
   marketSales?:import('./regional-markets').MarketReceipt[]
-  resales?:import('./ownership').Resale[]
+  resales?:import('./sword-history').Resale[]
+  contests?:import('./contests').Contest[]
 }
 
 // Two local acquaintances and a working relationship are part of each person's

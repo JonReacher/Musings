@@ -1,6 +1,9 @@
 import type { Career, Piece } from './career'
+import type { Buyer } from './customers'
 import { customerBook } from './customer-book'
-import { detailName } from './customer-trade'
+import { contestFor, contestReport, courses, entryFee } from './contests'
+import { goodScore } from './referrals'
+import { detailName, requestFor } from './customer-trade'
 import { arrangeResale, currentOwner, resaleBids, resaleFor, trackable } from './ownership'
 import { confirmAction } from './pad-dialog'
 import { dated } from './patrol'
@@ -17,11 +20,28 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
     el.textContent = text
     box.append(el)
   }
-  function show(message = '') {
+  function requestButton(id:string, label:string, buyer:Buyer) {
+    const button = document.createElement('button')
+    button.id = id
+    button.textContent = label
+    button.onclick = () => {
+      const book = customerBook(state,changed,buyer)
+      book.addEventListener('close',() => show('',id),{once:true})
+    }
+    box.append(button)
+  }
+  function show(message = '', focus = '') {
     box.replaceChildren()
     line('Carried by '+currentOwner(state,piece),'strong')
     line('Day '+piece.day+' · '+piece.client+' paid you '+piece.paid+' silver at handover.')
     const sale = resaleFor(state,piece)
+    const c = contestFor(state,piece)
+    const news = c && contestReport(c)
+    if (c && !c.result) {
+      line(courses[c.course].name+' · '+dated(c.due),'small')
+      line(c.owner+' plans to compete in '+c.town+'. Entry costs '+entryFee+' silver.')
+      if (!sale) line('A resale before the contest changes who can enter.')
+    }
     if (sale) {
       line(dated(sale.minute)+' · '+sale.dealId,'small')
       line(sale.to+' paid '+sale.from+' '+sale.price+' silver for #'+sale.itemId+'.')
@@ -30,14 +50,7 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
         p?.agreement?.terms.copy && p.agreement.terms.evidence?.dealId === sale.dealId)
       if (copy) line('Matching sword · #'+copy.id+' · '+copy.dealId)
       else if (buyer.copyOffer?.evidence?.dealId === sale.dealId) {
-        const button = document.createElement('button')
-        button.id = 'matchingRequest'
-        button.textContent = 'View matching sword request'
-        button.onclick = () => {
-          const book = customerBook(state,changed,buyer)
-          book.addEventListener('close',() => show(),{once:true})
-        }
-        box.append(button)
+        requestButton('matchingRequest','View matching sword request',buyer)
       }
     } else if (piece.day === state.shop!.day) {
       line('Check for resale bids here tomorrow.')
@@ -61,10 +74,33 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
       }
       if (bids.length) line(piece.firstOwner+' keeps the resale payment.')
     }
+    if (c && news) {
+      const course = courses[c.course]
+      const {witness} = news
+      const won = news.outcome === 'win'
+      const measure = c.course === 'double' ? news.recovery+' ms recovery' : news.length+' cm blade'
+      line(course.name+' · '+dated(c.due),'small')
+      line(witness.name+' saw '+c.owner+(won ? ' win' : ' lose')+' in '+c.town+' with #'+c.itemId+'.')
+      line(measure+' · '+c.stage+' '+news.score+' · '+news.spent+' silver entry paid by '+c.owner+'.')
+      if (!won) line('Needed '+course.target+' and '+c.stage+' ≥ '+goodScore+'.')
+      else {
+        line(witness.name+' judged the '+witness.stage+' at '+witness.score+'.')
+        const buyer = state.customers!.buyers.find(b => b.id === witness.id)
+        const evidence = buyer?.sale ? buyer.sale.agreement?.terms.evidence : buyer && requestFor(state,buyer)?.evidence
+        if (buyer && evidence?.contest && evidence.dealId === c.dealId) {
+          if (buyer.sale) line(witness.name+' ordered #'+buyer.sale.id+' · '+buyer.sale.dealId)
+          else requestButton('witnessRequest','View '+witness.name+'’s request',buyer)
+        }
+      }
+    }
     if (message) line(message)
     if (document.body.matches('.usingPad,.usingKeys')) {
-      box.querySelector('button')?.focus({preventScroll:true})
-      panel.scrollTop = 0
+      const prior = focus && box.querySelector<HTMLButtonElement>('#'+focus)
+      if (prior) prior.focus()
+      else {
+        box.querySelector('button')?.focus({preventScroll:true})
+        panel.scrollTop = 0
+      }
     }
   }
   show()

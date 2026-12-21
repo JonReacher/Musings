@@ -5,6 +5,7 @@ import { billet, bundles } from './billets'
 import { supplies, supplyOffer, reserveLocal, receive, refundPickup, forageOffer, forageMinutes } from './supplies'
 import { reserved } from './sets'
 import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
+import { settleContests } from './contests'
 import { settlePatrol } from './patrol'
 import { unlink } from './commission-work'
 function identifyOrders(x) {
@@ -248,6 +249,7 @@ export function advanceMinutes(state, minutes) {
     minutes -= untilMidnight
     // Resolve news through midnight before the next day's visitor eligibility.
     settlePatrol(state, s.day * 1440)
+    settleContests(state, s.day * 1440)
     x.minute = 0
     s.day++
     for (const {person, w} of crew) {
@@ -282,6 +284,7 @@ export function advanceMinutes(state, minutes) {
   identifyOrders(x)
   advanceShipments(state)
   settlePatrol(state, calendarMinute(s))
+  settleContests(state, calendarMinute(s))
   advanceQueues(state, crew, minutes)
 }
 

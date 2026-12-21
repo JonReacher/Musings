@@ -74,6 +74,14 @@ Only a new guided game creates [`shop.apprentice`](../apprenticeship.ts). Leave 
 - [Weekly supplies](../supplies.ts) use `shop.market` for Acworth and `shop.woolfordStock` for Wulfhamstead. The [basket](../market.ts) and [assistant trips](../trade-trips.ts) check the combined metal and fuel allowance and reserve it on payment. Respect the one-basket rule and keep the daily supplier counters. Restocking on the first morning of the week is independent of demand recovery and the wagon schedule.
 - Check [sales and split time](../regional-markets.test.ts) and [both restores, supply sharing and simulated controller](../regional-markets.browser.test.cjs).
 
+## Session 27 · Independent lives
+
+- Independent v14 saves may omit `customers.contests`. Schedule only at a new [customer handover](../customer-trade.ts) or [resale](../ownership.ts). Keep the item ID, original and current deal IDs, buyer ID and name, town, course, stage, budget and due minute. A transfer replaces a pending plan. A settled result remains tied to the owner who entered. Never infer events from a loaded archive.
+- The [clock](../shift.ts) settles due plans by minute and then by physical ID, through each midnight and at the end of an advance. Check the [unique receipt and custody](../sword-history.ts), current carrier, measurements and means. Allow one paid turn per owner at the same time. A new purchase uses the agreed allowance less the original payment. A second-hand entry uses the live resale balance. The saved `result.spent` deducts the fee once from that balance. The smith’s original receipt and payment stay intact.
+- An absent result means pending. A shortfall or withdrawal records zero spent. A played [contest](../contests.ts) records the outcome, stage score, recovery, length, suitability and fee even if nobody carries the news. Only a qualifying local contact adds a witness ID, name, stage and score. The journal and [Collection](../ownership-ui.ts) read this observation. No live witness search takes place when showing a report.
+- A witnessed win with a qualifying score can open the first purchase in [Customers](../customer-book.ts). Use `evidence.contest` with the witness, sword, deal and score for the request. Preserve a previously accepted agreement, matching request, invitation, past receipt or refusal interval. The usual handover saves the new item and payment. Keep the invitation log, trade rights, trust, standing and letter counters independent.
+- Check [the simulations](../contests.test.ts) and [travel, sleep and both restores](../contests.browser.test.cjs).
+
 ## Forge stages for B, C and D
 
 Import from `workpiece.ts`. The UI in `atelier.ts` owns interactions. The scorer receives a saved piece, frozen-in-time challenge values, and an input trace. It should never read the clock, random numbers, DOM or live shop state.

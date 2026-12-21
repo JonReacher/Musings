@@ -791,3 +791,29 @@ The build, all 29 simulations, workshop assets and gamepad units passed. All 32 
 No known blocker for 26. Ask players whether seeing the export price changes the blade they make, whether they can tell demand recovery from the weekly supply refill and whether the 30-minute handover is worth the bonus. Physical controller and laptop checks for 09–10 remain open.
 
 Next start [27 · Independent lives](SESSION_HANDOFF.md) with Leof carrying sword #2 in seed 22. Vary whether he can afford one planned activity. Check a witness, a quiet outcome and one settlement through work, travel, sleep and both restores.
+
+## 2026-12-21 · 27 · Independent lives
+
+The clean checkout began at `30b7a7e`. Fetched and fast-forwarded to `origin/main` at `e611113`, the published Session 26 change from `179a7b3`. Started `by-the-sword/session-27-independent-lives` there. The locked install, build and 29 baseline simulations passed. The initial seed 22 comparison failed because the clock produced no result for Leof.
+
+- [Customers](../customer-book.ts) shows the contest, handling target and how a price affects entry. [Design specs](../specs-ui.ts) shows recovery time on the drawing and the finished sword. A stock sale, accepted request or [resale](../ownership.ts) can lead to a [cutting contest](../contests.ts) at the owner’s town.
+- The [clock](../shift.ts) resolves due entries at the same boundaries as patrols. [Custody checks](../sword-history.ts) protect the original receipt and confirm the current owner. A local acquaintance can report a win or loss. An impressed witness can become a direct [customer](../customer-trade.ts). The journal and [Collection](../ownership-ui.ts) keep the evidence alongside the relevant sword and link to the follow-up.
+- Updated the player and career guides, save interfaces, decisions, handoff and both runners. Added [simulation](../contests.test.ts) and [browser](../contests.browser.test.cjs) comparisons. Leave generated files to the release workflow.
+
+| Automated comparison | Result |
+| --- | --- |
+| Seed 22 · change only Leof’s budget | The same #2 cost 99 silver. With a 138-silver budget, Leof paid 12 to enter. Recovery of 334 ms and quench 89 won the double cut. Sæwyn saw grind 75 and offered 41 silver for a curved dagger. A budget of 110 left 11, so no fee, report or new lead. Resale bids and repeat work remained available. |
+| Playable price choice | A quench of 90 qualified the same design for Leof’s fixed request. Taking all 138 silver left no entry money. Selling that sword from stock for 99 let him compete and opened the sailmaker’s job. Only delivery of the separate dagger paid the second fee. |
+| Same parts and scores | The Counterattack preset recovered in 336 ms and won. Long reach took 395 ms and lost. The long sword won Agnes’s far cut with Osric watching. A poor quench lost the event. A poor grind could win it without impressing the witness. |
+| Evidence and ownership | A distant or private contact could not report. An older sale without a plan stayed quiet. Ambiguous or reserved pieces withdrew. An early sale changed the plan to Iven’s far cut and his remaining second-hand funds went from 40 to 28. His matching order stayed intact. A sale after Leof’s result preserved that report. Two swords due together for one owner charged once in either array order. |
+| Calendar and restores | Work at 09:59 and 10:00, a split advance, 204 road minutes, sleep and four more days agreed on the result. An initial whole-state comparison also compared stamina. The corrected test checks the shared result and explicitly verifies the separate effect of sleep on stamina. |
+
+At 1280 × 720 the browser test sold #2 in Customers and saved before the contest. On the first trip Nell’s greeting covered the map exit. The corrected test returns from her stall, checks the journal on reload, then uses simulated Xbox input to open Sæwyn’s offer from Collection and return to the same button. Restoring the named save and sleeping produced the same result. Delivering #3 paid 41 once and left a link from #2. At 800 × 520 an unfunded plan produced no news and left the resale available.
+
+The separate [Forge browser test](../specs.browser.test.cjs) initially stopped at a disabled Forge button. Its older test career expected to make Mara’s sword without materials. Supplied four wrought iron bars and one charcoal in the fixture, asserted their consumption and checked the new recovery readouts. The test then passed through delivery and Collection.
+
+The build, all 30 simulations, workshop assets, controller units and 19 selected Chromium scripts passed across runs. These covered contests, Design specs, ownership, requests, referrals, customers, regional markets, Collection, the commission board, patrol, map, assistants, trade trips, menus, input, workshop, independent opening, integrated recovery and the title. The controller input was simulated. The full browser runner and physical hardware were outside this pass.
+
+No known blocker for 27. Ask players when a witness is worth more than the larger first payment, whether they can explain a loss and which drawing they would change. The entry fee, timing and frequency of news are initial tuning choices.
+
+Next start [28 · Replayability and scale](SESSION_HANDOFF.md) with the 15 existing customers. Hold the seed and sword fixed for the two Leof sales and record the next useful job, terms and time to reach it before varying the seed.

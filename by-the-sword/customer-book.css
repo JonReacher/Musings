@@ -94,3 +94,13 @@
   #customerBook .cameo {width:74px}
   #customerBook .customerRequest,#customerBook .orderTerms {margin:9px 0}
 }
+
+#customerBook .contestPreview {
+  margin-top:9px;
+  font-size:17px;
+  line-height:1.16;
+  border-left:3px solid #8e501e;
+  padding:6px 12px;
+  background:#b4762617;
+}
+#desk .contestNews {border-top:1px solid #96672f80;margin-top:6px;padding-top:5px}

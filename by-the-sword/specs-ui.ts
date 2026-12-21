@@ -64,7 +64,7 @@ export function editSpecs(type: number, parts: number[], plan: Plan, request: Re
       h.long ? 'Long enough to fight at a distance.' : 'Add length to keep an opponent farther away.',
       h.heavy ? 'Weight up front helps move a shield.' : 'More weight up front helps move a shield.',
       h.quick ? 'Light enough to turn mid-cut.' : 'A lighter tip makes a change of direction easier.',
-    ][draft.intent]
+    ][draft.intent] + (mace ? '' : ' Recovery · '+h.recovery+' ms.')
   }
   buttons.forEach((button, i) => button.onclick = () => {
     panel.dataset.presetChosen = 'true'
@@ -97,6 +97,7 @@ export function comparison(item) {
   if (w !== plan.values[1]) notes.push(w > plan.values[1] ? 'Grinding left extra metal.' : 'Grinding took off extra metal.')
   else if (l === plan.values[0] && inertia !== plan.values[3]) notes.push('Grinding shifted the weight.')
   notes.push(temperNote(finished.temper) + '.')
+  if (type === 0) notes.push('Recovery · '+handling(false,finished.values).recovery+' ms.')
   return `<div class="measurements"><strong>${label(type, plan)}</strong>
     <table><thead><tr><th>Measure</th><th>Planned</th><th>Finished</th></tr></thead>
     <tbody>${names(type).map((name, i) =>

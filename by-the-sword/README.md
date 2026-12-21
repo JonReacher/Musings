@@ -242,6 +242,23 @@ In world 22 a straight dagger worth 19 silver brings 29 at River Gate. After thr
 
 Run [the simulation](regional-markets.test.ts) with `npm run test:sim` and [the browser comparison](regional-markets.browser.test.cjs) with `node regional-markets.browser.test.cjs` on the served build.
 
+### Independent lives
+
+In **Commissions → Customers**, compare the price of a sword with what the buyer will have left. Entry to a local cutting contest costs the owner 12 silver at 10:00 the next morning. You can work, travel or sleep through it.
+
+| What the buyer asks for | Event | Try in Forge → Design specs |
+| --- | --- | --- |
+| Grip or pommel | Double cut · strike two ropes in quick succession | Counterattack · recovery of 372 ms or less |
+| Blade or guard | Far cut · reach a single distant rope | Long reach · finished length of at least 86 cm |
+
+Aim for 75 in the buyer’s chosen stage as well. Check the finished measurements. The drawing and the final sword can differ. Arranging a resale before the event gives the new owner a chance to enter the following morning. Each sword gets one turn.
+
+Watch the **journal** for an eyewitness account. Open the sword in **Collection** to see how it performed. A local spectator who likes the workmanship on a winning sword may offer work directly. Choose **View …’s request** or find **Witness** in Customers. A loss can still bring news. An unwitnessed result stays private.
+
+In world 22, follow Nell’s introduction and make a straight sword with a stepped pommel and a quench of 90. The fixed request pays Leof’s full 138 silver. Selling it from stock for 99 leaves him enough to enter. If he wins and the grind scores at least 75, Sæwyn can ask for a curved dagger. The extra 41 silver comes only when you deliver it.
+
+Run [the comparisons](contests.test.ts) with `npm run test:sim` and [the browser check](contests.browser.test.cjs) with `node contests.browser.test.cjs` on the served build.
+
 ### First shift
 
 **New Game → Learn with the master** starts First Morning. Take the master’s hammer, make ten broad-headed nails for Osric the miller and sell him the batch. The master keeps your next step and dagger requirements on screen until you finish your first weapon. Click his action or press **G** to follow it. Open the journal with J or Y for walking routes.

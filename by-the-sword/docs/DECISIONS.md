@@ -424,3 +424,11 @@ Judge similarity by weapon family and the first visible part. Putting a flax gri
 Let the traders [buy at River Gate](../regional-markets.ts) so a smith can export without hiring a rider or leaving the workshop. The wagon takes freight out of the offer. It takes a day off each week. This tests a visible closure and a local fallback while keeping personal journeys, prepaid cargo and gifts intact. The ordinary quick sale is still available when the smith cannot spare half an hour.
 
 Give Wulfhamstead’s cloth trade more fuel and less metal than Acworth. Keep its weekly stock common to assistants and personal visits, with Nell’s own daily offer separate. Leave the other towns and foraging available for recovery. The starting prices, weekly quantities and recovery interval need player feedback.
+
+## 2026-12-21 · Independent lives
+
+Let the customer choose a cutting contest from the fitting they wanted. Grip and pommel buyers try a double cut. Blade and guard buyers try a distant rope. Reuse the measured sword and the same recovery and reach tests as the Forge. A change of balance can make a sword useful to a different owner even with the same scores. The smith can still specialize in ordinary work.
+
+Charge 12 silver from what the buyer has left at ten the next morning. The timing leaves a morning to consider a resale. The price gives the smith a reason to compare a full-price request with a less lucrative stock sale. An earlier transfer changes the plan. A later transfer preserves the result, including a missed entry. Keep one decision per physical sword and one paid entry per carrier that morning. Do not charge the smith, issue a prize to the workshop or disturb a promised order.
+
+Separate what happened from what the smith hears. Use one local contact interested in the relevant stage. The witness can report a loss or a win. A good enough score in their own specialty on a winning sword gives them a reason to trade directly. Keep this distinct from a recommendation so it consumes no daily introduction. Attach the sighting to their first request and leave acceptance optional. Ask players whether the next job is worth the lower first payment and whether the two courses suggest different designs.

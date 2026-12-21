@@ -1,4 +1,5 @@
 import { refusalDays, served, type Career } from './career'
+import { contestFor, contestReport, courseFor, courses, entryFee } from './contests'
 import { districts, latestPurchase, type Buyer, type CustomerRequest } from './customers'
 import { access, acquaintance, acceptRequest, customerQuotes, declineRequest, deliverRequest, detailName,
   partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, tasteSource } from './customer-trade'
@@ -28,7 +29,12 @@ export function customerNote(state:Career) {
   const sale = state.customers?.resales?.find(r => r.dealId === match?.copyOffer?.evidence?.dealId)
   const news = match && sale ? '<div class="by">'+escape(sale.to)+' bought #'+sale.itemId+' from '+
     escape(sale.from)+' and wants a matching sword. See Customers.</div>' : ''
-  return news+workNote(state)
+  const c = state.customers?.contests?.findLast(c => contestReport(c))
+  const result = c && contestReport(c)
+  const contest = c && result ? '<div class="by contestNews">'+dated(c.due)+' · '+escape(result.witness.name)+
+    ' saw '+escape(c.owner)+(result.outcome === 'win' ? ' win' : ' lose')+' the '+courses[c.course].name+
+    ' with sword #'+c.itemId+'. See Collection.</div>' : ''
+  return news+contest+workNote(state)
 }
 
 function workNote(state:Career) {
@@ -55,11 +61,14 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
   const sale = terms.copy && state.customers?.resales?.find(r => r.dealId === evidence?.dealId)
   const cause = sale ? dated(sale.minute)+' · '+escape(sale.dealId)+'<br>'+escape(sale.to)+' bought '+
     escape(terms.copy!.name ?? 'sword')+' #'+sale.itemId+' from '+escape(sale.from)+' for '+sale.price+' silver.' : ''
+  const contest = evidence?.contest && state.customers?.contests?.find(c => c.dealId === evidence.dealId)
+  const sighting = contest ? 'I saw '+escape(contest.owner)+' win the '+courses[contest.course].name+
+    ' with #'+contest.itemId+' in '+escape(contest.town)+'.<br>'+dated(contest.due)+' · '+escape(contest.dealId) : ''
   const last = latestPurchase(b)
   const why = evidence && minimum === distantScore ?
     'The '+stage+' on #'+evidence.itemId+' set the standard for this job.' : ''
   const previous = last ? 'Last purchase · #'+last.id+' · '+escape(last.dealId ?? '')+' · Day '+last.day : ''
-  const history = [cause || previous,contrast ? 'Change the '+slots[terms.need.type][contrast.slot].toLowerCase()+
+  const history = [cause || sighting || previous,contrast ? 'Change the '+slots[terms.need.type][contrast.slot].toLowerCase()+
     ' to tell them apart.' : '',why].filter(Boolean).join('<br>')
   const heading = b.accepted ? 'Accepted · Day '+b.accepted.day : terms.copy ? 'Matching sword' : last ? 'Repeat request' : 'Personal request'
   const tier = terms.copy ? Math.max(...terms.copy.parts.map(grade)) : 1
@@ -100,6 +109,9 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const sale = latestPurchase(b)
     const resale = sale && resaleFor(state,sale)
     const bid = sale && !resale && resaleBids(state,sale)[0]
+    const plan = sale && contestFor(state,sale)
+    const upcoming = plan && !plan.result ? escape(plan.owner)+' plans to enter the '+courses[plan.course].name+
+      ' with #'+plan.itemId+' · '+dated(plan.due)+'. See Collection.' : ''
     const trail = resale ? 'Sold #'+resale.itemId+' to '+escape(resale.to)+' for '+resale.price+' silver. See Collection.' :
       bid ? escape(bid.to)+' is bidding for #'+bid.itemId+'. Review the sale in Collection.' : ''
     const {type,slot} = need
@@ -144,11 +156,17 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const requests = asks.length ? '<div class="askAround"><small>'+(open ? 'Another word of support' : 'Ask for an introduction')+'</small>'+
       asks.map((v,i) => '<div class="askRow"><button class="orderPrimary" data-ask="'+i+'">Ask '+escape(person(v.source).name)+
         '</button><span>#'+v.itemId+' · '+v.stage+' '+v.score+' · '+escape(v.dealId)+'</span></div>').join('')+'</div>' : ''
+    const course = courses[courseFor(need)]
+    const preview = type === 0 && !reason && (request || !sale) ?
+      '<div class="contestPreview"><b>'+course.name+' · '+escape(b.town)+'</b> · Entry '+entryFee+' silver'+
+      '<br>Try '+course.preset+' · '+course.target+' · '+stage+' ≥ '+goodScore+
+      (request && request.budget-request.price < entryFee ? '<br>The '+request.price+'-silver request leaves too little for entry.' : '')+'</div>' : ''
     const stock = quotes.map((q,i) => {
       const details = [q.value+' silver', q.style+' '+slots[type][slot].toLowerCase()+(q.fitting ? ' (+'+partBonus+')' : ''),
         stage+' '+(q.score ?? '—')+(q.score >= goodScore ? ' (+'+stageBonus+')' : ''),
         q.discount ? 'Local demand −'+q.discount+' · Recovers from day '+q.recovery : '',
-        q.bid > q.paid ? 'Budget limit' : ''].filter(Boolean)
+        q.bid > q.paid ? 'Budget limit' : '',
+        type === 0 && q.paid >= q.value ? (b.budget-q.paid >= entryFee ? (b.budget-q.paid)+' silver left to enter' : 'Too little left for entry') : ''].filter(Boolean)
       return '<div class="customerQuote"><span><b>#'+q.id+' · '+family+'</b><br>'+details.join(' · ')+'</span>'+
         (q.value > q.paid ? '<b>Over budget</b>' :
           '<button class="orderPrimary" data-quote="'+i+'">Sell · '+q.paid+' silver</button>')+'</div>'
@@ -169,8 +187,9 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         '<button data-district="'+i+'" aria-pressed="'+(area === d)+'">'+d.name+' <span>· '+d.town+'</span></button>'
       ).join('')}</div>
       <div class="boardBody"><div class="orderList">${local.map(p => {
-        const label = p.accepted ? 'Accepted' : p.copyOffer ? 'Match' : p.sale ? requestFor(state,p) ? 'Repeat' : 'Sold' : !access(state,p) ? types[p.need.type] :
-          tasteSource(state,p) ? 'Hint' : 'Find'
+        const job = requestFor(state,p)
+        const label = p.accepted ? 'Accepted' : p.copyOffer ? 'Match' : p.sale ? job ? 'Repeat' : 'Sold' :
+          job?.evidence?.contest ? 'Witness' : !access(state,p) ? types[p.need.type] : tasteSource(state,p) ? 'Hint' : 'Find'
         return '<button data-buyer="'+escape(p.id)+'" aria-pressed="'+(p === b)+'"><b>'+escape(p.name)+'</b><em>'+(openLetter(p) ? 'Invited' : label)+'</em></button>'
       }).join('')}</div>
       <div class="orderDetail" aria-live="polite">
@@ -178,6 +197,8 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
           <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)}</div></div>
         ${reason || (sale && !request) ? '' : '<p class="wish">“'+escape(need.line)+'”</p>'}
         ${message ? '<div role="status">'+message+'</div>' : ''}${history}
+        ${preview}
+        ${upcoming ? '<div class="requestWhy">'+upcoming+'</div>' : ''}
         ${trail ? '<div class="requestWhy">'+trail+'</div>' : ''}
         ${request ? requestPanel(state,b,request,fits) : !reason && returnDay(b) > state.shop!.day ?
           '<p class="requestWhy">Next request on day '+returnDay(b)+'.</p>' : ''}
