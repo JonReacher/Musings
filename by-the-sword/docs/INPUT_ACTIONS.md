@@ -44,6 +44,13 @@ Starting or restoring a career requests fullscreen on the final activation. Choo
 
 The [title check](../title.browser.test.cjs) starts fresh and restores older saves. The [apprenticeship check](../apprenticeship.browser.test.cjs) uses mouse and keyboard, with simulated Xbox for the required opening and hammer. The [controller-only regression](../gamepad.browser.test.cjs) starts from an earlier day-one save with the working knife available. Physical controller feel remains unverified.
 
+## Session 20 · The disputed sale
+
+| Context | Keyboard and mouse | Xbox | Effect and coverage |
+| --- | --- | --- | --- |
+| Osric’s payment, Overview and Collection | Click or select with arrows and Enter. Choose **Because of** to see the receipt. Later or Escape returns focus to the opener. | A opens the focused action. B closes the portrait. | The master interrupts once after payment. Reopen the same dagger’s warning or agreement. Reading leaves the career unchanged. |
+| Make a plan | Choose Hammer, Help Osric or Supplies, then Confirm plan, Other choices or Later. | Move with the D-pad or left stick. Press A separately to confirm. | [Chromium](../incident.browser.test.cjs) checks a held A, B, keyboard, mouse, missing art, reload and named restores. Confirmation records one plan. Departure stays disabled. |
+
 ## Three ways to reach Forge
 
 [stations.ts](../stations.ts) maps `forge` to index 3 and desk panel 3. [River Gate](../riverGate.ts) supplies its position and standing point. [first.ts](../first.ts) uses the same `enter` on arrival and manual interaction. [workshop.ts](../workshop.ts) opens the desk on that panel.

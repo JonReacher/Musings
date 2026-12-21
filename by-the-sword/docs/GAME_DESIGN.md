@@ -432,6 +432,16 @@ Finish two practice daggers and sell a marked Common or better dagger publicly. 
 
 Osric advances five of twenty silver. Late work still pays, and the next mill knife offers another chance to earn trust. Mara needs a sound dagger sale, an on-time mill knife, Smithing 12 and day 17. Use your own supplies on every attempt, including the first practice dagger and the first sword. Village visitors and Aldith’s pair brief return after the First Light handover. Old careers retain their original access, terms and supplies.
 
+**The disputed sale.** The first new paid mill knife in an apprenticeship brings [the master’s warning](../incident-ui.ts). The reeve claims the smith sold it to the men who cut the ferry rope. The master saw Osric pay. Check the actual dagger’s mark and payment in the order book, defer the decision or agree on one bundle for a possible escape. A late sale can still cause trouble. The warning leaves referrals and later commissions alone.
+
+| Plan | If you leave River Gate |
+| --- | --- |
+| Hammer | Take the master’s short hammer on credit. Pay him eight silver after your first sale on the road. |
+| Help Osric | Give up the space for gear to carry his tally sticks to his brother. Osric hides you in the flour cart. |
+| Supplies | Bring one ore and three charcoal from your own stock. You’ll need them on hand at departure. |
+
+The master keeps the rest of the stock for the smith’s return. In Session 20 only the [test fixture](../campaign-fixture.ts) packs a bundle. The live choice records the agreement without charging silver, reserving supplies, moving the smith or changing the staff’s work.
+
 Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough work of the correct family. Both comment on the work, and good results on time earn recommendations. Payment includes the stock value and the fee less the deposit. The requested finish adds five silver on time. Late deliveries lose the premium and personal trust gain. Mara pays a six-silver deposit on a plain sword for her brother. Iven’s first brief checks all three stages at 40 or above. His follow-up requires a 60 finish. A failed inspection leaves the piece in stock. Try another piece or release an advanced brief.
 
 ### Recipe book

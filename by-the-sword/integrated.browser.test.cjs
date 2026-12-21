@@ -284,6 +284,8 @@ function afterMara(outcome) {
         await select('#visit'+i)
       }
       await page.waitForSelector('#walkCanvas')
+      // After reload the poller must see a neutral pad before the first Y press.
+      if (pad) await page.evaluate(()=>window.sample())
       await visit(2)
       for (const id of ['#buy-dagger','#buy-dagger','#buy0']) await select(id)
       assert.equal((await read()).silver,0)

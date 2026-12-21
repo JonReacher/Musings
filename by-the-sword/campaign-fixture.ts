@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict'
+import { rebelSeat } from './atlas/roads'
+import type { Career } from './career'
+import { groups } from './commission-work'
+import { lots } from './craft'
+import { disputedSale } from './incident'
 import { fresh } from './smithy'
 import { init } from './shift'
 import { beginWork, resolveStage, stages, type Scorer } from './workpiece'
@@ -30,3 +35,23 @@ export function forge(state, type: number, parts: number[], scores = [90,90,90],
 }
 
 export const reload = state => JSON.parse(JSON.stringify(state))
+
+// Test-only departure boundary. Keep one career and a recovery snapshot.
+// No atlas movement, clock advance, new workshop or live withdrawal.
+export function depart(state: Career) {
+  const decision = state.incident?.decision
+  if (!decision || !disputedSale(state) || !state.shop || groups(state.shop).length || state.travel?.underway) return
+  const recovery = JSON.stringify(state)
+  const career = JSON.parse(recovery)
+  const pack = {choice:decision.choice, ore:[] as number[], charcoal:[] as number[]}
+  if (decision.choice === 'supplies') {
+    const shop = career.shop
+    if (shop.stock[2] < decision.ore || shop.stock[1] < decision.charcoal) return
+    const grades = lots(shop)
+    for (const [index,key] of [[2,'ore'],[1,'charcoal']] as const) {
+      pack[key] = grades[index].splice(0,decision[key])
+      shop.stock[index] -= decision[key]
+    }
+  }
+  return {destination:rebelSeat, recovery, career, pack}
+}
