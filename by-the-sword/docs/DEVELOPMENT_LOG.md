@@ -817,3 +817,48 @@ The build, all 30 simulations, workshop assets, controller units and 19 selected
 No known blocker for 27. Ask players when a witness is worth more than the larger first payment, whether they can explain a loss and which drawing they would change. The entry fee, timing and frequency of news are initial tuning choices.
 
 Next start [28 · Replayability and scale](SESSION_HANDOFF.md) with the 15 existing customers. Hold the seed and sword fixed for the two Leof sales and record the next useful job, terms and time to reach it before varying the seed.
+
+## 2026-12-21 · 28 · Replayability and scale
+
+The clean checkout was at Session 23 (`30b7a7e`). Fetched `origin/main` and started `by-the-sword/session-28` at `fa2aa9b`, the published Session 27 source `a8584d4`. Used the workspace npm cache after the default cache was unavailable. The locked install, build and 30 baseline simulations passed.
+
+### Before changing the 15 buyers
+
+- In seed 22, Nell vouched for the same smith before both sales of sword #2 (90 hammer, 90 quench, 75 grind). Leof paid 99 from stock or 138 by request. Six requests remained immediately, including Osric’s 38 for a straight dagger. Only the stock sale opened Sæwyn’s 41 for a curved dagger with grind 75. The 204-minute journey and a reload after 179 minutes agreed. Declining Leof’s next job still left work.
+- The [long comparison](../replayability.test.ts) used seeds 0, 1, 21, 22, 23, 42, 1234 and 4294967295. Start each stocked workshop with trade access and serve all 15 from stock. Fill eight more rounds in book order, one piece per morning. Use the requested parts, plain defaults elsewhere, 90 in the chosen stage and 70 in the others to stay within even the smallest purse. A duplicate has the same buyer, family, ordered fittings, stage, minimum and price as any earlier repeat. **672 of 960 repeats duplicated an offer.** No sampled morning lacked a request. All 288 sword requests paid less than a Tier I Masterwork’s 170 silver. This was a dead end for selling the best swords on repeat orders, even to buyers with ample budgets.
+- The original seed 22 fixture took 5,399 / 29,358 / 62,782 / 162,581 UTF-8 JSON bytes at 0 / 15 / 45 / 135 receipts. A quiet day at 135 receipts took 0.005 ms at p95 over 500 advances on this Cloud machine. Headless Chromium at 1280 × 720, low graphics and half device scale took 14.1 ms at p95 for 36 customer switches measured from DOM click through forced layout. Dismiss the day’s visitor first. This excludes presentation time and physical input.
+
+### What changed
+
+[Customers](../customers.ts) keeps the original draw and adds a third purpose for each buyer. [Repeat requests](../customer-trade.ts) look back through actual fittings. In the seed 22 comparison Leof bought #16 for the night watch. A straight blade prompted a curved one on his next short-guard request. A curved blade prompted a straight one. The [book](../customer-book.ts) shows prices and the earlier piece. A qualifying repeat sword buyer can also offer a Masterwork price tied to the [contest measurement](../contests.ts). An agreed request, including one from the old rotation, stays fixed.
+
+Updated the [player guide](../README.md#returning-customers-and-masterwork-swords), [career design](GAME_DESIGN.md#masterwork-requests), [save interfaces](CAREER_INTERFACES.md#session-28--replayability-and-scale), [decisions](DECISIONS.md#2026-12-21--replayability-and-scale), [handoff](SESSION_HANDOFF.md), both test runners and [512-world checks](../customers.test.ts). Leave generated files to the release workflow.
+
+| Scripted comparison | Result |
+| --- | --- |
+| Same eight seeds and purchase policy | **103 of 960** repeat offers duplicated an earlier one. The same buyer received an identical drawing on 131 repeats, down from 720 in a rerun against `fa2aa9b` with the same [fixture](../replay-fixture.ts). Of 299 sword jobs, 94 also offered a Masterwork price. The comparison always filled the ordinary job. No sampled morning lacked a request. This measures demand with sufficient stock. |
+| Routes and refusals | After declining both Mara jobs, a batch of nails gave access to all three regions from home. Both dagger shapes won the local premium across seeds. Each of the two markets had the better net bid for the same straight knife in some worlds. Nell could reach five different distant buyers. |
+| Running out of leads | Starting with Osric and trying contacts in order, the newest buyer ran out after 14, 10, 14, 10, 14, 10, 14 and 6 sales. Returning to earlier speakers reached all 14 public buyers every time without travel. Wren kept her separate demonstration. |
+| Three branches from 135 sales | The local smith spent 8 on a billet and earned 139. The specialist bought charcoal, sold the unsuitable short sword at Trade for 176 and earned 184 for a longer Masterwork with the same fittings. The employer spent 180 on hires, 65 on horse and wagon and 3 on fuel. A return during personal work, the 184 payment, 24 in wages and the win agreed through a reload one minute before entry. |
+| Change the draw | In seed 42 Agnes could enter after a 139-silver delivery. The 172-silver offer still required a Masterwork with recovery at most 372 ms. Paying that price left her unable to enter. Both handling comparisons used the real station scorers with scripted input. |
+
+### Capacity and controls
+
+Keep 15 authored customers in play. The larger test uses profiles from other seeds with distinct IDs, two neighbors and two outside ties. The 100-person graph had 400 directed contacts and full reach from each node in eight seeds. The stocked seed 22 sample had 300 distinct receipts and 100 new requests. This is a load test. The 14-customer result above measures actual introduction rules.
+
+| Seed 22 sample | UTF-8 save bytes | Day with a contest, p95 | Quiet day, p95 | Buyer switch, p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 15 buyers, 135 sales | 170,991 | 1.50 ms | 0.026 ms | 8.2 ms |
+| 100 simulated buyers, 300 sales | 391,379 | 2.46 ms | 0.009 ms | 21.2 ms |
+
+At 0, 15 and 45 sales the 15-buyer saves took 9,239, 33,242 and 67,385 bytes. Repeating the old measurement with the final fixture gave 162,625 bytes at 135 sales. The fixture now includes the return to Acworth and the supplier’s original evidence fields. These are serialized career sizes, excluding separate named copies and browser storage overhead.
+
+The Node 24 test adds one sale to Agnes to put a contest on the next day in both samples. Time 60 identical advances from fresh copies, then 500 quiet days. Exclude JSON and disk I/O. The [browser test](../replayability.browser.test.cjs) runs the same 36 switches as the original check, with two finished swords for inspection in the 15-buyer career. In the larger book a separate scrolling list keeps the last selected name visible. These are single Cloud runs. The very short timings vary with system load.
+
+The first browser attempt encountered a morning visitor and a closed journal at this skill level. The test now dismisses the visitor and opens the journal when needed. Simulated Xbox input compared both prices. The 91 cm sword #137 met the far cut. The 77 cm #136 stayed in stock. Automatic restore and a named restore after release preserved the accepted agreement. One 184-silver payment survived the next reload.
+
+The locked build, all 31 simulation suites, workshop assets and gamepad units passed. Eleven focused Chromium scripts passed across runs. These covered replayability, requests, customers, contests, referrals, ownership, regional markets, Design specs, Collection, the commission board and the independent opening. The last playthrough forged a signed day-two dagger, restored a named save and sold to Nell after refusing Mara.
+
+No known blocker for 28. The full browser runner, physical controls and human playtesting remain open. The stock fixture cannot measure voluntary returns to the anvil or the pace of gathering supplies. Ask players why they would take the harder price, whether they can trace a fitting to a previous sale and what they would try in a second world.
+
+Next start [29 · Accounts and investment](SESSION_HANDOFF.md) with Mara’s 6-silver deposit against a fee of 30. Check the remaining 24 plus stock value and any bonus through reload before testing payroll and prepaid cargo.

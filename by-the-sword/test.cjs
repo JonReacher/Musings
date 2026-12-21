@@ -8,6 +8,7 @@ for (const script of [
   'ownership.browser.test.cjs',
   'regional-markets.browser.test.cjs',
   'contests.browser.test.cjs',
+  'replayability.browser.test.cjs',
   'apprenticeship.browser.test.cjs',
   'first-weapon.browser.test.cjs',
   'incident.browser.test.cjs',

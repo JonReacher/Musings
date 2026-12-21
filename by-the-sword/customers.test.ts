@@ -61,10 +61,14 @@ for (let seed = 0; seed < 512; seed++) {
   links.add(JSON.stringify(w.buyers.map(b => b.contacts[3])))
   for (const b of w.buyers) {
     assert(b.role && b.name && b.faction && b.stage && b.need.line)
-    const part = partName(b.need.type,b.need.slot,b.need.part)
-    assert(part && b.need.line.toLowerCase().includes(part.toLowerCase()),b.name+' asks for '+part)
-    assert.equal(grade(b.need.part),1)
-    assert(b.budget >= value(b.need.type,1,1))
+    const needs = [b.need,...b.laterNeeds!]
+    assert.equal(new Set(needs.map(n=>[n.type,n.slot,n.part].join('/'))).size,3)
+    for (const need of needs) {
+      const part = partName(need.type,need.slot,need.part)
+      assert(part && need.line.toLowerCase().includes(part.toLowerCase()),b.name+' asks for '+part)
+      assert.equal(grade(need.part),1)
+      assert(b.budget >= value(need.type,1,1))
+    }
     assert(b.contacts.slice(0,2).every(id => get(w,id).regionId === b.regionId))
     assert.notEqual(get(w,b.contacts[3]).regionId,b.regionId)
     const seen = new Set([b.id])

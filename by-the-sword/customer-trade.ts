@@ -1,12 +1,12 @@
 import { spreadWord } from './apprenticeship'
-import { offers, firstBriefReturn, refusalDays, served, type Career } from './career'
-import { planContest, contestReport, witnessedWin } from './contests'
+import { offers, firstBriefReturn, refusalDays, served, type Career, type Piece } from './career'
+import { planContest, contestReport, witnessedWin, courses, courseFor, courseResult } from './contests'
 import { wharf } from './contacts'
 import { latestPurchase, nextNeed, type Buyer, type CustomerRequest } from './customers'
 import { demand, recordDemand } from './demand'
-import { value } from './craft'
+import { need as skill, nominal, value } from './craft'
 import { hasMeasurements } from './forge-specs'
-import { slots } from './smithy'
+import { level, slots } from './smithy'
 import { stock } from './gifts'
 import { partName } from './partNames'
 import { transferRecord } from './provenance'
@@ -105,6 +105,32 @@ export function requestPrice(type:number, tier:number, minimum:number, budget:nu
   return Math.min(budget, value(type,tier,2) + partBonus + stageBonus * (minimum === distantScore ? 2 : 1))
 }
 
+// After two purchases the customer can point to an earlier piece in this
+// family. Change a detail on that piece, preferring a combination they
+// haven't owned, then the one they bought longest ago.
+function differentDetail({sale,repeats = []}:Buyer, need:Buyer['need']):CustomerRequest['contrast'] {
+  const {type,slot,part} = need
+  if (!sale) return
+  const prior = repeats.findLast(p => p.type === type) ?? (sale.type === type ? sale : undefined)
+  if (!prior?.parts) return
+  const parts = prior.parts
+  if (!repeats.length) {
+    if (parts[slot] !== part) return
+    const other = slot === 2 ? (type === 1 ? 0 : 3) : 2
+    return {slot:other,part:parts[other] === 1 ? 6 : 1}
+  }
+  const choices = slots[type].flatMap((_,i) => {
+    if (i === slot) return []
+    const other = parts[i] === 1 ? 6 : 1
+    const matches = (p:Piece) => p.type === type && p.parts?.[slot] === part && p.parts[i] === other
+    const recent = repeats.findLastIndex(matches)
+    const last = recent >= 0 ? recent : matches(sale) ? -1 : -2
+    return [{slot:i,part:other,last}]
+  })
+  const chosen = choices.sort((a,b) => a.last-b.last)[0]
+  return {slot:chosen.slot,part:chosen.part,from:prior.id}
+}
+
 // Before agreement, only a buyer's own work or a live recommendation
 // can raise expectations. Looking at a taste hint gives no such evidence.
 export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefined {
@@ -127,18 +153,26 @@ export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefine
   const price = requestPrice(need.type,1,minimum,budget)
   const terms:CustomerRequest = {patronId:id,need:{...need},stage,minimum,price,budget}
   if (evidence) terms.evidence = evidence
-  // If the old weapon already has the new detail, give the buyer a way
-  // to tell the two apart. Both alternatives are available at Tier I.
-  if (last?.type === need.type && last.parts?.[need.slot] === need.part) {
-    const slot = need.slot === 2 ? (need.type === 1 ? 0 : 3) : 2
-    terms.contrast = {slot,part:last.parts[slot] === 1 ? 6 : 1}
-  }
+  const contrast = differentDetail(buyer,need)
+  if (contrast) terms.contrast = contrast
   return terms
+}
+
+// A proven smith can quote for the ropes instead. The ordinary agreement
+// stays available and an existing promise can never turn into this job.
+export function masterworkOffer(state:Career, buyer:Buyer, job = requestFor(state,buyer)):CustomerRequest | undefined {
+  const base = value(0,1,3)
+  if (!job || job.need.type !== 0 || job.minimum !== distantScore ||
+      !buyer.sale || buyer.accepted || buyer.copyOffer || buyer.budget <= base ||
+      nominal(level(state.shop!),skill(0,1)) < 3) return
+  return {...job,masterwork:courseFor(job.need),price:Math.min(job.budget,base+partBonus+stageBonus)}
 }
 
 function currentBuyer(state:Career, terms:CustomerRequest) {
   const buyer = state.customers?.buyers.find(b => b.id === terms.patronId)
-  if (buyer && JSON.stringify(requestFor(state,buyer)) === JSON.stringify(terms)) return buyer
+  if (!buyer) return
+  const current = terms.masterwork && !buyer.accepted ? masterworkOffer(state,buyer) : requestFor(state,buyer)
+  if (JSON.stringify(current) === JSON.stringify(terms)) return buyer
 }
 
 export function acceptRequest(state:Career, terms:CustomerRequest) {
@@ -169,7 +203,8 @@ export function requestedParts({need,contrast,copy}:CustomerRequest) {
 
 export function requirements(terms:CustomerRequest) {
   return requestedParts(terms).map(f => detailName(terms.need.type,f)).join(' · ')+
-    ' · '+terms.stage+' ≥ '+terms.minimum
+    ' · '+terms.stage+' ≥ '+terms.minimum+
+    (terms.masterwork ? ' · Masterwork · '+courses[terms.masterwork].target : '')
 }
 
 export function requestFits(state:Career, terms:CustomerRequest) {
@@ -178,13 +213,19 @@ export function requestFits(state:Career, terms:CustomerRequest) {
   return availableStock(state,need.type).map(item => {
     const score = item.results?.[stage]?.score
     const faults:string[] = []
+    const result = terms.masterwork && hasMeasurements(item) && courseResult(terms.masterwork,item.finished.values)
+    if (terms.masterwork) {
+      if (item.quality !== 'Masterwork') faults.push('Needs Masterwork quality')
+      if (!result || !result.suited) faults.push('Needs '+courses[terms.masterwork].target)
+    }
     if (terms.copy && item.id === terms.evidence?.itemId) faults.push('Bring a different sword')
     for (const fit of parts) {
       if (item.parts[fit.slot] !== fit.part) faults.push('Needs '+detailName(need.type,fit))
     }
     if (!Number.isFinite(score) || score < minimum) faults.push(stage+' '+(score ?? '—')+' · need '+minimum)
     if (item.value > price) faults.push('Stock value exceeds '+price+' silver')
-    return {terms,id:item.id,value:item.value,score,reason:faults.join(' · ')}
+    return {terms,id:item.id,value:item.value,score,reason:faults.join(' · '),
+      ...(result && {measurement:result.measurement})}
   })
 }
 

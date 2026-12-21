@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 29 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 31 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -216,6 +216,20 @@ Open **Commissions → Customers** in an independent career. You can sell what y
 **Decline request** or **Release request** gives you three days before that request returns. You keep your stock, introductions and other work. **Decline invitation** closes the introduction itself.
 
 Run [the comparison](requests.test.ts) and [three rounds of sales](customers.test.ts) with `npm run test:sim`. Use `node requests.browser.test.cjs` on the served build to check the Forge, both saves and delivery.
+
+### Returning customers and Masterwork swords
+
+The customer list shows the family and price of repeat work. Each buyer has three reasons to come back. From the third purchase on, they can point to an earlier piece of the same kind and ask for a new combination. Give Leof a straight blade for the night watch and he might want a curved one for boarding the customs boat. Change the first blade and his next request can change too.
+
+At **Smithing 62**, look for **Masterwork** in the customer list. A returning sword buyer who saw a score of at least 90 in their favorite stage and can spend more than 170 silver may offer two prices.
+
+1. Choose **Compare Masterwork** to see the second price, the measurements and how your stock compares. You can switch back for free. Accept one price to fix the agreement. Declining either sets the job aside for three days.
+2. For the higher price, make a signed Tier I Masterwork sword with the requested fittings. Aim for at least 90 at every station. Try **Counterattack** for the double cut (recovery of 372 ms or less) or **Long reach** for the far cut (length of at least 86 cm).
+3. Check the finished measurements before delivery. A shorter sword may still sell at [Trade](#regional-markets). Check the buyer’s remaining silver too. The 12-silver [contest entry](#independent-lives) can put a witness in front of your work.
+
+In one late seed 22 career, Agnes offered 139 silver for a plain guard and flax grip, or 184 for a Masterwork fit for the far cut. She could still afford entry. In seed 42 her 172-silver offer used the whole purse.
+
+The [simulation](replayability.test.ts) and `node replayability.browser.test.cjs` compare long careers, repeat orders and both save paths. The public game has 15 buyers. The larger population is a test fixture.
 
 ### A blade changes hands
 

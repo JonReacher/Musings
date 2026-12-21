@@ -25,6 +25,12 @@ export const courses = {
   reach:{name:'Far cut',target:'length ≥ 86 cm',preset:'Long reach'},
 }
 
+export function courseResult(course:Contest['course'], values:number[]) {
+  const {nimble,long,recovery} = handling(false,values)
+  return {recovery, suited:course === 'double' ? nimble : long,
+    measurement:course === 'double' ? recovery+' ms' : values[0]+' cm'}
+}
+
 export function contestFor(state:Career, piece:Pick<Piece,'id'|'dealId'>) {
   return state.customers?.contests?.find(c => c.itemId === piece.id && c.originalDealId === piece.dealId)
 }
@@ -68,8 +74,7 @@ function resolve(state:Career, c:Contest):Result {
   const score = sword.results?.[c.stage]?.score
   if (score == null || !Number.isFinite(score) || score < 0 || score > 100) return withdrawn
   const values = sword.finished!.values
-  const {nimble,long,recovery} = handling(false,values)
-  const suited = c.course === 'double' ? nimble : long
+  const {recovery,suited} = courseResult(c.course,values)
   const outcome = suited && score >= goodScore ? 'win' : 'loss'
 
   // Only local contacts watch. Edge enthusiasts follow the two ropes,

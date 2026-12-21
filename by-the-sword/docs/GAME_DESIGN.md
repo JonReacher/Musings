@@ -528,7 +528,15 @@ A buyer can pay for a specific part and a minimum score in the stage they value.
 
 The starting minimum is 75. If the buyer’s last purchase or a current recommendation shows 90 or better in that stage, they expect 90. The offer starts at the value of a Fine Tier I piece plus the two stock bonuses. A higher standard adds another six silver. The buyer’s budget caps the total. A small purse can make a demanding customer worth turning down. An accepted job costs no time to keep open and pays only at handover. Refusal or release sets aside just that request for three days.
 
-After a sale in the book, the buyer has work again from the following day. The watchman who wanted a secure hold on a wet quay might need a dark grip for the night watch. If the last sword already had that grip, he wants a different pommel so he can tell them apart. Each customer alternates between two purposes. The actual piece determines whether a second difference is needed and which later introductions it earns. The [saturation test](../customers.test.ts) covers three rounds of purchases. Check variety with players before expanding the cast.
+After a sale in the book, the buyer has work again from the following day. The watchman who wanted a secure hold on a wet quay might need a dark grip for the night watch. If the last sword already had that grip, he wants a different pommel so he can tell them apart. Each customer has three purposes. From the third purchase onward, buyers can specify a change from the last piece of the same family. They prefer combinations they have yet to own, then the ones they bought longest ago. The original fitting stays part of the request. A smith can often influence the next order by changing an optional part today.
+
+### Masterwork requests
+
+At Smithing 62 a Tier I sword can reach Masterwork. A returning sword customer who saw at least 90 in their favorite stage on their last purchase can offer a [second price](../README.md#returning-customers-and-masterwork-swords) if they have more than the 170-silver stock value. The smith chooses between the regular request and a Masterwork suited to the buyer’s cutting contest. The higher offer is 184 silver, capped at the buyer’s budget. Only one price can be accepted. The choice can decide whether the buyer can enter.
+
+The book compares stock with the finished length or recovery target. Masterwork grade, matching fittings, a good score in the requested stage and handling all matter. An unsuitable sword stays in stock. Delivery still pays once. A customer lacking the entry fee can buy a qualifying sword.
+
+The [long comparison](../replayability.test.ts) checks repeated designs, routes and late work in eight careers. Keep the 100-person capacity test separate from the 15 authored customers. Check the frequency of return orders and the value of better handling with players before expanding the cast.
 
 ### A blade changes hands
 

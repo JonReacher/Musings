@@ -19,8 +19,10 @@
 }
 #customerBook .districts span {font:18px 'EB Garamond',serif;letter-spacing:0}
 #customerBook .districts [aria-pressed=true] {background:var(--page);color:#351a07}
-#customerBook .orderList {gap:6px}
-#customerBook .orderList button {min-height:55px;justify-content:space-between;padding:10px 14px}
+#customerBook .orderList {gap:6px;max-height:max(421px,65vh);overflow-y:auto}
+#customerBook .orderList button {min-height:55px;justify-content:space-between;padding:7px 14px}
+#customerBook .orderList span {font-size:16px}
+#customerBook .orderList button:focus-visible {outline-offset:-3px}
 #customerBook .orderList b {margin:0}
 #customerBook .orderList em {font-size:18px}
 #customerBook .orderDetail {
@@ -46,6 +48,12 @@
 .cameo svg {margin:23%;width:54%}
 .cameo img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 14%}
 #customerBook .wish {font:italic 21px/1.18 'EB Garamond',serif}
+#customerBook #compareRequest {
+  background:#f9e3aa88;
+  border-color:#965825;
+  font:600 14px Cinzel,serif;
+}
+#customerBook #compareRequest:hover {background:#fff1c6}
 #customerBook .orderTerms {margin:12px 0;font-size:19px}
 .customerQuote {justify-content:space-between;font-size:17px;margin-block:9px}
 .customerQuote button {flex:none}
