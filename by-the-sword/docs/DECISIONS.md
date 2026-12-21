@@ -342,3 +342,11 @@ Use 40 silver per horse and 25 per wagon, with two or ten lots per leg, as playt
 Use the [weekly supply rules](#paid-supplies-and-travel) and [road clock](../atlas/roads.ts) from `main` for all six assistants. Keep local collection in Staff available without a horse. Replace new free wood gathering with paid pickups. Already booked woodlot jobs can finish. A local mixed order and personal purchases draw from the same metal and fuel allowances.
 
 Use two lots for ordinary and mixed loads. The [three-weapon rule](GAME_DESIGN.md#paid-assistants-and-trade-routes) applies to a leg carrying weapons alone, including worn daggers bought for scrap. Four weapons need a wagon. An assistant uses their own trip for supplier eligibility. Keep the smith’s last visit intact while sharing the daily lot and introduction history. This preserves the price, stock and timing choices on both routes.
+
+## 2026-12-21 · The mill knife and the ferry rope
+
+The master saw Osric pay. Let him dispute the reeve’s accusation on the strength of [that handover](../incident.ts). The earlier public knife earned the invitation and may have been sold by a rider. The commissioned knife may have come straight from Stock. Follow the physical ID, order and deal on the receipt to identify it. The first new payment counts even when late, so a second chance to win trust cannot change the evidence.
+
+Give the smith one bundle and time to decide. As playtest terms, the master will lend his hammer for eight silver after the first sale away. Carrying the mill tallies earns Osric’s help. One ore and three charcoal from the smith’s own stock cover a plain dagger. Show these costs before commitment and preserve the [chosen terms](CAREER_INTERFACES.md#session-20--the-disputed-sale) in the career. The choice should never take supplies needed for the next sword or spend wages while the smith still works at River Gate.
+
+Keep departure in the [test fixture](../campaign-fixture.ts) until the second workshop and a path back from minimal supplies work. A load failure needs a recoverable snapshot, including prepaid goods and workers on the road. The [simulation](../incident.test.ts) compares the same crew’s next morning with and without a departure.

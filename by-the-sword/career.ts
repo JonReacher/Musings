@@ -5,6 +5,7 @@ import { naming, occasions, transferRecord } from './provenance'
 import { groups, setBench, unlink } from './commission-work'
 import { grade } from './smithy'
 import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
+import { dispute, type Incident } from './incident'
 export const saveVersion = 14
 import {
   claimItem,
@@ -24,7 +25,7 @@ export const rankAt = (skill: number) => ranks.filter((r) => skill >= r.skill).l
 export type Signature = { m: number; initials: string }
 export type Piece = Signature &
   Partial<OrderRef> & {
-    id?: number; parts?: number[]; cause?: string
+    id?: number; type?: number; day?: number; parts?: number[]; cause?: string
     honor?: { name: string; rank: number }; unnamed?: string; dealId?: string
     f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string
     trustGain?: number; standing?: number; referral?: boolean; verdict?: string; promise?: string
@@ -47,6 +48,7 @@ export type Career = {
   marketVisit?: number
   supplierVisit?: number
   patrol?: Patrol
+  incident?: Incident
   legacyCourt?: boolean
   regions?: Record<string, number>
   shipments?: Shipment[]
@@ -465,10 +467,12 @@ export function deliver(state: Career, trial: boolean, item: any) {
   const patrol = job.index === secondWatch && state.patrol
     ? {...state.patrol, completed:orderId}
     : dispatchPatrol(state,piece)
+  const incident = dispute(state,piece)
   const [active, ...otherBriefs] = state.otherBriefs ?? []
   return {
     ...state,
     ...(patrol && { patrol }),
+    ...(incident && { incident }),
     dealSerial,
     active,
     otherBriefs,

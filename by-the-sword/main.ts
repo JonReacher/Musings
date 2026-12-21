@@ -135,6 +135,8 @@ function icon(i){if(!emblems[i])return '';return '<svg width="41" height="41" vi
 import {settleGifts} from './gifts'
 import {dated} from './patrol'
 import {causeLabel,readPatrol} from './patrol-ui'
+import {disputedSale} from './incident'
+import {incidentLabel,readIncident} from './incident-ui'
 import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 function newCareer(apprenticeship = true):Career {
  // The apprentice has spent the early shift hauling ore. Budget the first
@@ -264,6 +266,17 @@ function edit(){
  $('cancel').onclick=state.signature?()=>{reset();work()}:roadmap
  preview()
 }
+function incidentButton(piece,announce=false){
+ if(!state.incident||disputedSale(state)!==piece)return
+ const button=document.createElement('button')
+ button.id='millKnife'
+ button.className='sub'
+ button.textContent=incidentLabel(state.incident)
+ const open=()=>readIncident(state,button,save,()=>stored)
+ button.onclick=open
+ panel.insertBefore(button,$('back'))
+ if(announce)open()
+}
 $('library').onclick=()=>{
  const items=collection(state)
  modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map(d=>`<button class="entry">${icon(d.m)}<div>${d.honor?d.honor.name+' · ':''}${d.title||'Prototype'} · ${itemLabel(d)}<div class="by">${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
@@ -279,6 +292,7 @@ $('library').onclick=()=>{
    source.onclick=()=>readPatrol(state,source)
    panel.insertBefore(source,$('back'))
  }
+ incidentButton(d)
  offerReplay(panel, d, D, article, ()=>enabled)
  $('back').onclick=$('bench').onclick})
 }
@@ -301,6 +315,7 @@ function complete(trial:boolean){
    $('back').insertAdjacentHTML('beforebegin','<p>Patrol report due in the journal · '+dated(state.patrol.due)+'</p>')
  }
  offerReplay(panel, d, D, article, ()=>enabled, 'delivery')
+ incidentButton(d,true)
 }
 function inscribe(draft:Signature){
 let pts=emblems[draft.m],step=0

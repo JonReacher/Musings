@@ -13,6 +13,8 @@ import {daggers,guardOf} from './contacts'
 import {wrenVisit,tradeNote} from './contact-ui'
 import {dated,matchTerms} from './patrol'
 import {causeLabel,readPatrol} from './patrol-ui'
+import {disputedSale} from './incident'
+import {incidentLabel,readIncident} from './incident-ui'
 import {contacts,testLabel} from './assessment'
 import {sword,style} from './sword'
 import {best,market} from './exhibits'
@@ -216,7 +218,9 @@ function guidance(){
  const opening=state.count===0&&(!state.signature||level(s)<10)
  openingStep=opening?(step??''):''
  const route=i>=5?()=>open(i):()=>go(i)
- const brief=tab<0?patrons()+apprenticePage(state,action,commit,study):''
+ const warning=tab<0&&disputedSale(state)?
+   action(incidentLabel(state.incident),()=>readIncident(state,$('millNote'),save,stored),true,'millNote'):''
+ const brief=tab<0?warning+patrons()+apprenticePage(state,action,commit,study):''
  const pending=s.pending?.[0]
  if(tab<0&&!pending&&!state.active&&patronPortrait(job()?.index))return brief
  const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),equipped(3)&&studio.canResume(), 'resume','primary')+

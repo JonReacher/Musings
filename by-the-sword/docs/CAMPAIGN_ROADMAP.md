@@ -77,7 +77,7 @@ Start with 01 · Identity and run in numerical order. Finish each row before adv
 
 ### 26–31 · Staff, trade and politics
 
-**Implemented ahead of Session 26** · The [six-person roster](GAME_DESIGN.md#workshop-assistants) already covers portraits, hiring, firing, independent work queues, stamina, general Smithing XP, reservations, daily wages and arrears. Start with the [staff simulation](../economy.test.ts) and [roster playthrough](../assistants.browser.test.cjs). Keep the [saved worker IDs](CAREER_INTERFACES.md#assistant-records). Session 20 remains next in the campaign.
+**Implemented ahead of Session 26** · The [six-person roster](GAME_DESIGN.md#workshop-assistants) already covers portraits, hiring, firing, independent work queues, stamina, general Smithing XP, reservations, daily wages and arrears. Start with the [staff simulation](../economy.test.ts) and [roster playthrough](../assistants.browser.test.cjs). Keep the [saved worker IDs](CAREER_INTERFACES.md#assistant-records). See the [handoff](SESSION_HANDOFF.md) for the next numbered session.
 
 **Implemented ahead of Sessions 28–29** · Every assistant can take [player-directed trade trips](GAME_DESIGN.md#assistant-trade-trips). The stable starts empty. Paid horses and wagons, capacity by direction, reserved goods, prepaid purchases, road times, shared supplier stock and guaranteed returns are playable. Run the [trip simulation](../trade-trips.test.ts) and [browser check](../trade-trips.browser.test.cjs) before changing the shared clock or inventory. Preserve travel and routine work for all six when adding specialties.
 

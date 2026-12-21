@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** New games start with [First Morning](#first-shift) in the River Gate workshop. Earn your first pay making nails with the master. Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 22 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 23 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -182,11 +182,19 @@ Every weapon takes one charcoal. The highest-tier part sets the metal. A Tier I 
 
 The master gives feedback beside the practice blade. After a miss, choose **Try again** for the same section. Your completed sections survive a reload. Scrap practice is free. After passing a lesson you can repeat it from the journal and leave the replay at any time. **From ore to sale** reviews the whole job with your current supplies.
 
-Work at Tools on three different days, including the first morning. From day four Edwin can pay nine silver for the four shoes. Buy materials at Trade and travel for extra stock. Sign at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. The master replaces the first lost blank. At Smithing 12 you can make a sword for stock.
+Work at Tools on three different days, including the first morning. From day four Edwin can pay nine silver for the four shoes. Buy materials at Trade and travel for extra stock. Sign at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. A sale through an assistant counts when the rider returns. Budget materials for each attempt. At Smithing 12 you can make a sword for stock.
 
 Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
 
 Run `node apprenticeship.browser.test.cjs` against the served development build for the opening, three lessons, the mill knife and the first sword. The [simulation](apprenticeship.test.ts) compares an early sword, a failed dagger, idle days and late work. The older controller-only run uses the prior release’s starting save.
+
+### The disputed sale
+
+When Osric pays for **The working knife** during the apprenticeship, the master warns you about the cut ferry rope. Choose **Because of** to check the mark, payment and receipt. **Later** leaves the warning in Journal → Overview and on that dagger in Collection.
+
+Choose **Make a plan** to compare borrowing the master’s hammer, helping Osric or packing your own supplies. Review the terms before **Confirm plan**. You can make one commitment. You stay at River Gate and keep working. The costs apply only if you leave in a future version.
+
+Run `node incident.browser.test.cjs` to check the warning and restores. The [departure test](incident.test.ts) uses a copy of the career. Live flight is disabled.
 
 [Original v0.14 career plan](docs/MAKERS_MARK_CAREER_UPDATE.md) · [Package A interfaces and tests](docs/CAREER_INTERFACES.md)
 
