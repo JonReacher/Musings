@@ -8,6 +8,8 @@ import {soundEnabled as enabled, toggleSound} from './soundtrack'
 import {effectContext, stopForgeSound} from './forge-audio'
 import {comparison} from './specs-ui'
 import {collection} from './set-trade'
+import {ownershipPanel} from './ownership-ui'
+import {resaleFor} from './ownership'
 import {reserved} from './sets'
 import {appearance,evidence,naming,restoreSerials} from './provenance'
 import {offerReplay} from './commission-fights'
@@ -279,15 +281,17 @@ $('library').onclick=()=>{
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
- panel.innerHTML=`<small>COLLECTION · ${itemLabel(d)}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
+ panel.innerHTML=`<small>COLLECTION · ${itemLabel(d)}</small><h1>${d.title||'Prototype'}</h1><p class="originalClient">${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
  <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
+ panel.scrollTop=0
+ ownershipPanel(panel,state,d,()=>{save();return stored})
  if(d.agreement){
    const {day,terms}=d.agreement
    const from=terms.evidence
    const note=document.createElement('div')
    note.className='by'
-   note.textContent='Accepted day '+day+' · '+requirements(terms)+
+   note.textContent='Accepted day '+day+' · '+(terms.copy?'Match '+(terms.copy.name??'sword')+' #'+from.itemId+' · ':'')+requirements(terms)+
      (from?' · After #'+from.itemId+' · '+from.dealId:'')
    panel.insertBefore(note,panel.querySelector('.divider'))
  }
@@ -300,6 +304,10 @@ $('library').onclick=()=>{
  incidentButton(d)
  offerReplay(panel, d, D, article, ()=>enabled)
  $('back').onclick=$('bench').onclick})
+ article.querySelectorAll<HTMLButtonElement>('.entry').forEach((button,i)=>{
+   const sale=resaleFor(state,items[i])
+   if(sale)button.querySelector('.by').append(' · Carried by '+sale.to)
+ })
 }
 function complete(trial:boolean){
  const old=rank(),j=job()

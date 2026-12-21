@@ -4,10 +4,10 @@ import { swordNames } from './sword-names'
 import { materials } from './smithy'
 import type { OrderRef } from './transactions'
 
-type Occasion = { purpose: string; firstRank: number; owner?: string }
+type Occasion = { purpose: string; firstRank: number; owner?: string; ownerId?: string }
 // Key by the brief, so a routine repeat customer never confers eligibility.
 export const occasions: Record<string, Occasion> = {
-  'Last Crossing': { purpose: 'Retirement of the river captain', firstRank: 51, owner: 'Mara’s brother' },
+  'Last Crossing': { purpose: 'Retirement of the river captain', firstRank: 51, owner: 'Mara’s brother', ownerId: 'mara-brother' },
   'The Winter Hall': { purpose: 'Guild exhibition', firstRank: 41 },
   'The Orchard': { purpose: 'Presentation at court', firstRank: 35 },
   'Vigil': { purpose: 'Hall ceremony', firstRank: 31 },
@@ -72,8 +72,10 @@ export function restoreSerials(state) {
     ...(state.pairSale?.items ?? []), ...(state.setSales ?? []).flatMap(sale=>sale.items),
     ...(state.shipments ?? []).map(g => g.item), ...(s.shift?.deliveries ?? []).flatMap(d => d.items ?? [])]
   for (const set of s.sets ?? []) s.serial = Math.max(s.serial, ...set.members)
-  for (const record of records) {
+  for (const record of [...records,...(state.customers?.resales ?? [])]) {
     if (Number.isSafeInteger(record?.id)) s.serial = Math.max(s.serial, record.id)
+    const deal = /^deal-(\d+)$/.exec(record?.dealId)
+    if (deal && Number.isSafeInteger(+deal[1])) state.dealSerial = Math.max(state.dealSerial ?? 0,+deal[1])
   }
 }
 

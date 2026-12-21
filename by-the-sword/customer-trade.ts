@@ -17,7 +17,7 @@ export function access(state:Career, buyer:Buyer) {
   const visited = state.travel?.destinations.includes(buyer.town)
   const tools = state.customers!.toolDays
   const id = buyer.id
-  if (buyer.sale || buyer.accepted || invited(state,id)) return ''
+  if (buyer.sale || buyer.accepted || buyer.copyOffer || invited(state,id)) return ''
   if (id === 'wren') return state.demonstration ? '' : 'Show Wren a dagger in the journal.'
   if (id === 'wulfric') return !state.supplier ? 'Ask Wren after her pair sale or buy Nell’s charcoal on two days.' :
     visited ? '' : 'Visit Wulfric in '+wharf+'.'
@@ -66,7 +66,7 @@ function availableStock(state:Career, type:number) {
 
 // A loose sale and the first request fill the same need.
 export function customerQuotes(state:Career, buyer:Buyer) {
-  if (!state.shop?.independent || buyer.sale || buyer.accepted || access(state,buyer)) return []
+  if (!state.shop?.independent || buyer.sale || buyer.accepted || buyer.copyOffer || access(state,buyer)) return []
   const {type,slot,part} = buyer.need
   return availableStock(state,type).flatMap(item => {
     const style = partName(type,slot,item.parts[slot])
@@ -94,11 +94,16 @@ export function returnDay(buyer:Buyer) {
   return Math.max(buyer.declinedUntil ?? 0, last?.day ? last.day+1 : 0)
 }
 
+export function requestPrice(type:number, tier:number, minimum:number, budget:number) {
+  return Math.min(budget, value(type,tier,2) + partBonus + stageBonus * (minimum === distantScore ? 2 : 1))
+}
+
 // Before agreement, only a buyer's own work or a live recommendation
 // can raise expectations. Looking at a taste hint gives no such evidence.
 export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefined {
   if (!state.shop?.independent) return
   if (buyer.accepted) return buyer.accepted.terms
+  if (buyer.copyOffer) return buyer.copyOffer
   if (state.shop.day < returnDay(buyer) || access(state,buyer)) return
   const {id,stage,budget} = buyer
   const need = nextNeed(buyer)
@@ -110,7 +115,7 @@ export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefine
     {source:id,itemId:last.id,dealId:last.dealId,score:last.results?.[stage]?.score} :
     word ? {source:word.source,itemId:word.itemId,dealId:word.dealId,score:word.score} : undefined
   const minimum = (evidence?.score ?? 0) >= distantScore ? distantScore : goodScore
-  const price = Math.min(budget, value(need.type,1,2) + partBonus + stageBonus * (minimum === distantScore ? 2 : 1))
+  const price = requestPrice(need.type,1,minimum,budget)
   const terms:CustomerRequest = {patronId:id,need:{...need},stage,minimum,price,budget}
   if (evidence) terms.evidence = evidence
   // If the old weapon already has the new detail, give the buyer a way
@@ -139,7 +144,8 @@ export function declineRequest(state:Career, terms:CustomerRequest) {
   const buyer = currentBuyer(state,terms)
   if (!buyer) return false
   delete buyer.accepted
-  buyer.declinedUntil = state.shop!.day + refusalDays
+  if (terms.copy) delete buyer.copyOffer
+  else buyer.declinedUntil = state.shop!.day + refusalDays
   return true
 }
 
@@ -147,18 +153,25 @@ export function detailName(type:number, {slot,part}:{slot:number; part:number}) 
   return partName(type,slot,part)+' '+slots[type][slot].toLowerCase()
 }
 
-export function requirements({need,contrast,stage,minimum}:CustomerRequest) {
-  return detailName(need.type,need)+(contrast ? ' · '+detailName(need.type,contrast) : '')+
-    ' · '+stage+' ≥ '+minimum
+export function requestedParts({need,contrast,copy}:CustomerRequest) {
+  if (copy) return copy.parts.map((part,slot) => ({slot,part}))
+  return contrast ? [need,contrast] : [need]
+}
+
+export function requirements(terms:CustomerRequest) {
+  return requestedParts(terms).map(f => detailName(terms.need.type,f)).join(' · ')+
+    ' · '+terms.stage+' ≥ '+terms.minimum
 }
 
 export function requestFits(state:Career, terms:CustomerRequest) {
-  const {need,contrast,stage,minimum,price} = terms
+  const {need,stage,minimum,price} = terms
+  const parts = requestedParts(terms)
   return availableStock(state,need.type).map(item => {
     const score = item.results?.[stage]?.score
     const faults:string[] = []
-    for (const fit of [need,contrast]) {
-      if (fit && item.parts[fit.slot] !== fit.part) faults.push('Needs '+detailName(need.type,fit))
+    if (terms.copy && item.id === terms.evidence?.itemId) faults.push('Bring a different sword')
+    for (const fit of parts) {
+      if (item.parts[fit.slot] !== fit.part) faults.push('Needs '+detailName(need.type,fit))
     }
     if (!Number.isFinite(score) || score < minimum) faults.push(stage+' '+(score ?? '—')+' · need '+minimum)
     if (item.value > price) faults.push('Stock value exceeds '+price+' silver')
@@ -184,13 +197,14 @@ function purchase(state:Career, buyer:Buyer, id:number, paid:number) {
   if (!claimItem(s,id)) return false
   state.dealSerial = serial
   state.silver += paid
-  const title = buyer.sale ? 'Repeat work' : buyer.accepted ? 'Request' : 'Stock sale'
+  const title = buyer.copyOffer ? 'Matching sword' : buyer.sale ? 'Repeat work' : buyer.accepted ? 'Request' : 'Stock sale'
   const receipt = {...record, patronId:buyer.id, regionId:buyer.regionId, client:buyer.name,
     day:s.day, title:title+' · '+buyer.name, paid, gain:0,
     ...(buyer.accepted && {agreement:buyer.accepted})}
   if (buyer.sale) (buyer.repeats ??= []).push(receipt)
   else buyer.sale = receipt
   delete buyer.accepted
+  delete buyer.copyOffer
   // Selling from stock can fill a need whose fixed request was declined.
   delete buyer.declinedUntil
   if (buyer.id !== 'wren') spreadWord(s,item)

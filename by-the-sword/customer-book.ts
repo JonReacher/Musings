@@ -7,7 +7,8 @@ import { need as skill } from './craft'
 import { emblem } from './journal'
 import { confirmAction } from './pad-dialog'
 import { dated } from './patrol'
-import { slots, types } from './smithy'
+import { grade, slots, types } from './smithy'
+import { resaleBids, resaleFor } from './ownership'
 import './customer-book.css'
 
 const portraits = new Set(['mara','iven','wren','nell','wulfric'])
@@ -23,6 +24,14 @@ function pending(state:Career) {
 }
 
 export function customerNote(state:Career) {
+  const match = state.customers?.buyers.find(b => b.copyOffer)
+  const sale = state.customers?.resales?.find(r => r.dealId === match?.copyOffer?.evidence?.dealId)
+  const news = match && sale ? '<div class="by">'+escape(sale.to)+' bought #'+sale.itemId+' from '+
+    escape(sale.from)+' and wants a matching sword. See Customers.</div>' : ''
+  return news+workNote(state)
+}
+
+function workNote(state:Career) {
   const jobs = state.customers?.buyers.filter(b => b.accepted) ?? []
   if (jobs.length) {
     const b = jobs[0], terms = b.accepted!.terms
@@ -41,15 +50,19 @@ export function customerNote(state:Career) {
     ' for your '+word.stage+' on #'+word.itemId+'.'+(letters.length>1?' '+letters.length+' invitations open.':'')+'</div>'
 }
 
-function requestPanel(b:Buyer, terms:CustomerRequest, fits:ReturnType<typeof requestFits>) {
+function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnType<typeof requestFits>) {
   const {evidence,contrast,price,minimum,stage} = terms
+  const sale = terms.copy && state.customers?.resales?.find(r => r.dealId === evidence?.dealId)
+  const cause = sale ? dated(sale.minute)+' · '+escape(sale.dealId)+'<br>'+escape(sale.to)+' bought '+
+    escape(terms.copy!.name ?? 'sword')+' #'+sale.itemId+' from '+escape(sale.from)+' for '+sale.price+' silver.' : ''
   const last = latestPurchase(b)
   const why = evidence && minimum === distantScore ?
     'The '+stage+' on #'+evidence.itemId+' set the standard for this job.' : ''
   const previous = last ? 'Last purchase · #'+last.id+' · '+escape(last.dealId ?? '')+' · Day '+last.day : ''
-  const history = [previous,contrast ? 'Change the '+slots[terms.need.type][contrast.slot].toLowerCase()+
+  const history = [cause || previous,contrast ? 'Change the '+slots[terms.need.type][contrast.slot].toLowerCase()+
     ' to tell them apart.' : '',why].filter(Boolean).join('<br>')
-  const heading = b.accepted ? 'Accepted · Day '+b.accepted.day : last ? 'Repeat request' : 'Personal request'
+  const heading = b.accepted ? 'Accepted · Day '+b.accepted.day : terms.copy ? 'Matching sword' : last ? 'Repeat request' : 'Personal request'
+  const tier = terms.copy ? Math.max(...terms.copy.parts.map(grade)) : 1
   const inspection = fits.map((f,i) => {
     const verdict = f.reason || stage+' '+f.score+' · Meets the request'
     return '<div class="customerQuote">'+
@@ -59,7 +72,7 @@ function requestPanel(b:Buyer, terms:CustomerRequest, fits:ReturnType<typeof req
   return '<section class="customerRequest"><div class="wordHead"><small>'+heading+'</small>'+
     '<b>'+price+' silver</b></div><strong>'+requirements(terms)+'</strong>'+
     (history ? '<div class="requestWhy">'+history+'</div>' : '')+
-    (inspection || (b.accepted || last ? '<div class="requestWhy">Make for stock at Smithing '+skill(terms.need.type,1)+
+    (inspection || (b.accepted || last || terms.copy ? '<div class="requestWhy">Make for stock at Smithing '+skill(terms.need.type,tier)+
       '. Bring a signed, unequipped piece of Common quality or better, free of orders and sets.</div>' : ''))+
     '<div class="orderActions">'+(b.accepted ? '' : '<button id="acceptRequest" class="orderPrimary">Accept request</button>')+
     '<button id="declineRequest">'+(b.accepted ? 'Release request' : 'Decline request')+'</button></div></section>'
@@ -67,7 +80,7 @@ function requestPanel(b:Buyer, terms:CustomerRequest, fits:ReturnType<typeof req
 
 const thresholds = 'Score '+goodScore+' in both buyers’ chosen stages. A distant contact needs '+distantScore+' in theirs.'
 
-export function customerBook(state:Career, changed:()=>boolean) {
+export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
   const buyers = state.customers!.buyers
   const person = (id:string) => buyers.find(p => p.id === id)!
   const openLetter = (p:Buyer) => invited(state,p.id)
@@ -85,6 +98,10 @@ export function customerBook(state:Career, changed:()=>boolean) {
     const fits = request ? requestFits(state,request) : []
     const {stage,need} = request ?? b
     const sale = latestPurchase(b)
+    const resale = sale && resaleFor(state,sale)
+    const bid = sale && !resale && resaleBids(state,sale)[0]
+    const trail = resale ? 'Sold #'+resale.itemId+' to '+escape(resale.to)+' for '+resale.price+' silver. See Collection.' :
+      bid ? escape(bid.to)+' is bidding for #'+bid.itemId+'. Review the sale in Collection.' : ''
     const {type,slot} = need
     const area = districts.find(d => d.regionId === b.regionId)!
     const local = buyers.filter(p => p.regionId === b.regionId)
@@ -135,7 +152,7 @@ export function customerBook(state:Career, changed:()=>boolean) {
         (q.value > q.paid ? '<b>Over budget</b>' :
           '<button class="orderPrimary" data-quote="'+i+'">Sell · '+q.paid+' silver</button>')+'</div>'
     }).join('')
-    const terms = b.accepted || (sale && request) ? '' :
+    const terms = b.accepted || request?.copy || (sale && request) ? '' :
       sale ? '<p class="buyerNote">Day '+sale.day+' · Bought #'+sale.id+' for '+sale.paid+' silver. See Collection.</p>' :
       reason ? '<p class="buyerNote">'+reason+'</p>' +
         (source ? '<p class="taste"><b>From '+escape(source.name)+' · Day '+source.sale!.day+'</b><br>'+
@@ -151,7 +168,7 @@ export function customerBook(state:Career, changed:()=>boolean) {
         '<button data-district="'+i+'" aria-pressed="'+(area === d)+'">'+d.name+' <span>· '+d.town+'</span></button>'
       ).join('')}</div>
       <div class="boardBody"><div class="orderList">${local.map(p => {
-        const label = p.accepted ? 'Accepted' : p.sale ? requestFor(state,p) ? 'Repeat' : 'Sold' : !access(state,p) ? types[p.need.type] :
+        const label = p.accepted ? 'Accepted' : p.copyOffer ? 'Match' : p.sale ? requestFor(state,p) ? 'Repeat' : 'Sold' : !access(state,p) ? types[p.need.type] :
           tasteSource(state,p) ? 'Hint' : 'Find'
         return '<button data-buyer="'+escape(p.id)+'" aria-pressed="'+(p === b)+'"><b>'+escape(p.name)+'</b><em>'+(openLetter(p) ? 'Invited' : label)+'</em></button>'
       }).join('')}</div>
@@ -160,7 +177,8 @@ export function customerBook(state:Career, changed:()=>boolean) {
           <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)}</div></div>
         ${reason || (sale && !request) ? '' : '<p class="wish">“'+escape(need.line)+'”</p>'}
         ${message ? '<div role="status">'+message+'</div>' : ''}${history}
-        ${request ? requestPanel(b,request,fits) : !reason && returnDay(b) > state.shop!.day ?
+        ${trail ? '<div class="requestWhy">'+trail+'</div>' : ''}
+        ${request ? requestPanel(state,b,request,fits) : !reason && returnDay(b) > state.shop!.day ?
           '<p class="requestWhy">Next request on day '+returnDay(b)+'.</p>' : ''}
         ${terms}${requests}
         ${ties}
@@ -172,7 +190,7 @@ export function customerBook(state:Career, changed:()=>boolean) {
       el.onclick = () => show(person((el.dataset.buyer ?? el.dataset.person)!))
     for (const el of book.querySelectorAll<HTMLButtonElement>('[data-district]')) el.onclick = () => {
       const next = buyers.filter(p => p.regionId === districts[Number(el.dataset.district)].regionId)
-      show(next.find(p => p.accepted) ?? next.find(openLetter) ?? next.find(p => !p.sale && !access(state,p)) ??
+      show(next.find(p => p.accepted) ?? next.find(p => p.copyOffer) ?? next.find(openLetter) ?? next.find(p => !p.sale && !access(state,p)) ??
         next.find(p => requestFor(state,p)) ?? next[0])
     }
     function update(result:boolean) {
@@ -204,10 +222,11 @@ export function customerBook(state:Career, changed:()=>boolean) {
       const accept = book.querySelector<HTMLButtonElement>('#acceptRequest')
       if (accept) accept.onclick = () => confirmAction('Accept '+b.name+'’s request for '+request.price+' silver? '+
         family+' · '+requirements(request)+'. Make for stock. Payment on delivery, no deadline.'+
-        (sale ? '' : ' This replaces the stock offer.'), () => update(acceptRequest(state,request)))
+        (sale || request.copy ? '' : ' This replaces the stock offer.'), () => update(acceptRequest(state,request)))
       book.querySelector<HTMLButtonElement>('#declineRequest')!.onclick = () => confirmAction(
-        (b.accepted ? 'Release' : 'Decline')+' this request until day '+(state.shop!.day+refusalDays)+
-        '? You keep your stock and other work.', () => update(declineRequest(state,request)))
+        request.copy ? 'Pass on this matching sword for good? The resale stands. Other work stays open.' :
+          (b.accepted ? 'Release' : 'Decline')+' this request until day '+(state.shop!.day+refusalDays)+
+          '? You keep your stock and other work.', () => update(declineRequest(state,request)))
       for (const el of book.querySelectorAll<HTMLButtonElement>('[data-deliver]')) el.onclick = () => {
         const fit = fits[Number(el.dataset.deliver)]
         confirmAction('Deliver #'+fit.id+' to '+b.name+' for '+request.price+' silver? '+saleType,
@@ -224,6 +243,7 @@ export function customerBook(state:Career, changed:()=>boolean) {
     book.scrollTop = 0
   }
   const latest = pending(state).at(-1)
-  show(buyers.find(b => b.accepted) ?? (latest && person(latest.target)) ?? returning(state) ??
+  show(start ?? buyers.find(b => b.accepted) ?? buyers.find(b => b.copyOffer) ?? (latest && person(latest.target)) ?? returning(state) ??
     buyers.find(p => !p.sale && !access(state,p)) ?? buyers[0])
+  return book
 }

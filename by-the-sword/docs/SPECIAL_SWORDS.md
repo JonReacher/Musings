@@ -33,6 +33,8 @@ The smith’s work determines how the blade handles, and the buyer’s brief set
 
 ## Following a sword through the campaign
 
+Today an independent smith can [arrange one resale](../README.md#a-blade-changes-hands). The new owner can ask for a second sword with matching fittings. Only the original keeps its name.
+
 Years later, a letter might ask, “Can you fit a new grip to Blue Heron? Leave the guard just as it is.” Open the [original piece and its history](GAME_DESIGN.md#how-the-player-learns-what-changed) from that request or from Collection.
 
 - **Origin.** At handover, save the name and rank against the sword’s permanent item ID along with the maker and mark, forge and date, original design and materials, final grade and three scores. Record the commission ID and title, patron and first owner separately. A patron may give the blade to someone else.

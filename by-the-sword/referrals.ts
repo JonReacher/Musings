@@ -17,12 +17,16 @@ export function invitation(state:Career, target:string) {
 
 // Read the original orders and receipts. There is no additional settlement
 // to replay when a different counter serves the customer first.
-function waiting(state:Career, id:string) {
+export function openToWork(state:Career, id:string) {
   const s = state.shop!
-  return !served(state,id) && !state.customers?.buyers.some(b => b.id === id && b.accepted) &&
+  return !state.customers?.buyers.some(b => b.id === id && (b.accepted || b.copyOffer)) &&
     !acceptedBriefs(state).some(j => j.patronId === id) &&
     !s.shift.orders.some(o => o.due && o.patronId === id) && state.pairOrder?.buyer !== id &&
     (firstBriefReturn(state,id) ?? 0) <= s.day
+}
+
+function waiting(state:Career, id:string) {
+  return !served(state,id) && openToWork(state,id)
 }
 
 export function invited(state:Career, id:string) {

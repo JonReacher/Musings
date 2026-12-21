@@ -743,3 +743,26 @@ All 30 [runner scripts](../test.cjs) passed across the main run and reruns. The 
 No known blocker for 24. These were automated comparisons. Ask players whether they would risk the higher workmanship threshold for the fixed price and how soon the two purposes feel repetitive. Physical Xbox and laptop checks for 09–10 remain open.
 
 Next start [25 · A blade changes hands](SESSION_HANDOFF.md) with a failing test comparing Leof keeping his sword against one later transfer. Preserve the original receipt, item ID, mark, appearance, any earned name and the smith’s balance.
+
+## 2026-12-21 · 25 · A blade changes hands
+
+The clean checkout was at `30b7a7e`. Fetched and fast-forwarded to `origin/main` at `85ecc0b`, the Session 24 release of `e37892e`. Started `by-the-sword/session-25-ownership` there. The locked install, baseline build and 27 simulations passed. The first comparison failed on the missing ownership module.
+
+- [Resale bids](../ownership.ts) follow a signed customer sword or a named commission from the morning after handover. [Collection](../ownership-ui.ts) shows who paid the smith, who carries the piece and what the bidder offers. Confirming one sale saves the handover, the two parties’ payment and a request for another sword. [Provenance](../provenance.ts) recovers deal numbers as well as item numbers and distinguishes Mara’s brother from the payer.
+- [Customers](../customer-book.ts) and the journal show why the buyer wants a second sword. [Requests](../customer-trade.ts) and the [Forge](../atelier.ts) check the same four fittings. The buyer’s ordinary business and [introductions](../referrals.ts) can resume after refusal. The new piece has a separate mark, history and receipt.
+- Updated the guide, design, save interfaces, special sword notes, controls, decisions, both test runners and handoff. Left generated assets to the release workflow.
+
+| Automated comparison | Result |
+| --- | --- |
+| [Seed 22](../ownership.test.ts) · keep or sell | After Nell’s introduction, Leof paid the smith 99 silver for #2. Keeping it left Iven’s ordinary request open. A straight blade with hammer 90 drew a 105 silver bid. Iven paid Leof on deal-3. The smith kept 124 silver including Nell’s 25. One day agreed with 120 minutes, a restore and 1,320 more. |
+| Matching work | Iven wanted four matching styles and hammer 90 for 139 silver. A plain pommel failed. A newly forged copy earned its own deal. Releasing the job restored ordinary work and the previous invitation. Iven’s remaining 40 silver could not cover Leof’s next sword. |
+| Named pieces | Agnes could buy Blue Heron from Lady Enid and Goosequill from Mara’s brother in separate careers. Lady Mara paid for the gift. Changing the smith’s mark affected only the new copy. Neither copy inherited a name. |
+| 512 wharf careers | Used an established visit and forged the same straight Tier I sword for Leof with all three scores at 90. With a chestnut grip, 208 worlds had no bid and 46 had competing bids. Changing just the grip to flax changed Iven’s decision in 260. Each bid won once in its own branch and invalidated all other bids for that ID. |
+
+[Chromium](../ownership.browser.test.cjs) at 1280 × 720 first exposed a focus jump to Return to workshop that hid the new owner. Added a direct route to the matching job and kept the payment in view. The named commission fixture now starts after the morning visitor, as in the Collection check. Simulated Xbox cancelled and confirmed the resale, opened the matching job and returned to the receipt. The automatic save, journal, requested parts, release and named restore passed. A stocked #3 met the terms and #4 missed the pommel. Delivery linked both receipts. Blue Heron rendered identically across the sale. Forced storage failure kept the previous career intact.
+
+The build, all 28 simulation suites, workshop assets and gamepad units passed. All 31 [runner scripts](../test.cjs) passed across grouped runs, plus the separate commission board and regional map checks. The original customer sales, requests, referrals, named collection, guided and independent openings, delayed patrol, assistant roster and trade journeys passed. Both desktop controls and simulated Xbox recovered from a spoiled first sword with paid resupply and a reload.
+
+No known blocker for 25. These checks were automated. Ask players whether they would arrange a resale for the matching job, whether they could trace both payments and how often they would check older work. The physical controller and laptop checks for 09–10 remain open.
+
+Next start [26 · Regional markets](SESSION_HANDOFF.md) by holding back a dagger and comparing a local quote after repeated sales with the export return after transport. Keep an existing accepted price fixed.

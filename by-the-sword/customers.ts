@@ -19,6 +19,7 @@ type Need = { type:number; line:string; slot:number; part:number }
 export type CustomerRequest = {
   patronId:string; need:Need; stage:Stage; minimum:number; price:number; budget:number
   contrast?:{slot:number; part:number}
+  copy?:{parts:number[]; name?:string}
   evidence?:{source:string; dealId:string; itemId:number; score?:number}
 }
 export type Agreement = { terms:CustomerRequest; day:number }
@@ -30,12 +31,14 @@ export type Buyer = {
   sale?:Purchase
   repeats?:Purchase[]
   accepted?:Agreement
+  copyOffer?:CustomerRequest
   declinedUntil?:number
 }
 export type Customers = {
   seed:number; buyers:Buyer[]
   toolDays?:Record<number,number>
   invitations?:import('./referrals').Invitation[]
+  resales?:import('./ownership').Resale[]
 }
 
 // Two local acquaintances and a working relationship are part of each person's

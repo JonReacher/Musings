@@ -4,7 +4,7 @@ import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
 import {evidence} from './provenance'
 import {fitReport,forgeJob,jobById} from './career'
-import {requirements,requestFits} from './customer-trade'
+import {requirements,requestFits,requestedParts} from './customer-trade'
 import {client,family,title as orderTitle} from './commission-board'
 import {specButton, editSpecs, comparison} from './specs-ui'
 import {drawLength, fitPlan, hasMeasurements, measuredFamily, preset, temperNote, type Plan} from './forge-specs'
@@ -164,8 +164,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  const q=simple(t);q[j]=v
  const learnt=s.parts[t][j].includes(grade(v))
  const requested=request?.parts[j]===v||customers.some(b=>{
-   const {need,contrast}=b.accepted.terms
-   return [need,contrast].some(f=>f?.slot===j&&f.part===v)
+   return requestedParts(b.accepted.terms).some(f=>f.slot===j&&f.part===v)
  })
  return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" '+(requested?'data-requested ':'')+'aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+(requested?' requested':'')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':'<small class="lock">Locked</small>')+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?

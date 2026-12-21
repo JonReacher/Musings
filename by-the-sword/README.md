@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 27 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 28 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -216,6 +216,19 @@ Open **Commissions → Customers** in an independent career. You can sell what y
 **Decline request** or **Release request** gives you three days before that request returns. You keep your stock, introductions and other work. **Decline invitation** closes the introduction itself.
 
 Run [the comparison](requests.test.ts) and [three rounds of sales](customers.test.ts) with `npm run test:sim`. Use `node requests.browser.test.cjs` on the served build to check the Forge, both saves and delivery.
+
+### A blade changes hands
+
+In an independent career, sell a signed sword through **Commissions → Customers** or earn a [special sword name](docs/SPECIAL_SWORDS.md) on a patron’s order. From the following day, select the sword in **Collection**. The entry shows who paid you, who carries the sword and any bids. An ordinary sword can interest the owner’s contacts. A named sword can attract bids further afield.
+
+1. Check the fitting the bidder wants and compare the price of the matching job. Leave the entry to let the owner keep the sword. Bids can change as buyers take other work or spend their silver.
+2. Choose **Arrange sale** and confirm. The buyer pays the current owner. Your original payment and the sword’s mark, name and measurements stay on the same entry. A sword can change hands once this way.
+3. Choose **View matching sword request** or look for **Match** under **Customers**. The new owner wants another sword with the same blade, guard, grip and pommel. Check the minimum score and fee before accepting. The Forge marks all four parts. Make a new sword for stock or bring a different eligible one that already matches.
+4. Deliver to earn the fee. Each sword has its own number and history. You can also decline or release the matching job permanently. The buyer keeps the original and ordinary work resumes.
+
+For example, in world 22, Leof pays 99 silver for a straight sword with a stepped pommel. Iven will pay Leof 105 silver for it. With a hammer score of 90 on the original, Iven offers you 139 silver to make another for the other watch.
+
+Run [the ownership comparisons](ownership.test.ts) with `npm run test:sim` and `node ownership.browser.test.cjs` on the served build for both restores, the controller and Blue Heron.
 
 ### First shift
 

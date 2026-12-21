@@ -530,6 +530,14 @@ The starting minimum is 75. If the buyer’s last purchase or a current recommen
 
 After a sale in the book, the buyer has work again from the following day. The watchman who wanted a secure hold on a wet quay might need a dark grip for the night watch. If the last sword already had that grip, he wants a different pommel so he can tell them apart. Each customer alternates between two purposes. The actual piece determines whether a second difference is needed and which later introductions it earns. The [saturation test](../customers.test.ts) covers three rounds of purchases. Check variety with players before expanding the cast.
 
+### A blade changes hands
+
+An independent smith can [arrange a resale in Collection](../README.md#a-blade-changes-hands) from the morning after a customer buys a sword. The player decides whether to bring the parties together. A contact looking for a sword must like the relevant part, have money for the bid and respect the work in their chosen stage. A score of 75 suffices for a close contact. The fourth tie wants 90. A sword that earned a name on a commission can draw bids outside the first owner’s circle. Existing orders and refusals take precedence.
+
+The owner of a working sword asks for six silver above the original payment. A named presentation sword costs the Common value of its tier plus 14 silver on resale. Its patron’s original commission fee belongs to that first transaction. Each buyer starts with their spending limit in a separate purse for second-hand trade. Proceeds go to the seller. These prices and the size of the purse are initial playtest values.
+
+The new owner has a reason for wanting a second sword. Iven can equip another watch and Aldith can hang a pair above the hearth. The player can compare that job with other work, refuse it or match all four parts. Apply the usual request formula at the actual tier, using the original sword’s score for the minimum. The smith earns the fee on a separate handover. Keep the new sword’s own measurements, mark and history. The first sword keeps any earned name. See the [same design in 512 worlds](../ownership.test.ts).
+
 ### From knife to sword
 
 **Learn with the master** starts the guided career with 35 stamina. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.

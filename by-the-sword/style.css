@@ -255,3 +255,16 @@ div#trial div{width:min(365px,94%);border-radius:4px;background:linear-gradient(
 @media(pointer:coarse),(max-width:760px){.testing #stick{display:block;bottom:135px;left:12px;right:auto;z-index:2}}
 @media(max-height:520px){.testing #stick{bottom:72px;transform:scale(.8);transform-origin:bottom left}#trial .range{font-size:12px}}
 #trial button.acting{box-shadow:inset 0 0 0 2px #ffdd92,0 0 12px #eaa13f77;transform:translateY(-2px)}
+
+#panel .ownership {
+  margin:12px 0;
+  padding:11px 13px;
+  background:#b9823020;
+  border-left:2px solid #ca9e5b;
+  font:17px/1.22 'EB Garamond',serif;
+  color:#e2d2b8;
+}
+.ownership strong,.ownership small {display:block;color:var(--gold);margin-bottom:4px}
+.ownership small {margin-top:10px;letter-spacing:1.2px}
+.ownership button {width:100%;padding:9px 5px;margin:7px 0;background:#15110e;border:1px solid var(--line);font-size:13px;color:#efcd8b}
+.ownership button:focus-visible {outline:2px solid var(--gold)}
