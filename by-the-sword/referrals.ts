@@ -19,7 +19,8 @@ export function invitation(state:Career, target:string) {
 // to replay when a different counter serves the customer first.
 function waiting(state:Career, id:string) {
   const s = state.shop!
-  return !served(state,id) && !acceptedBriefs(state).some(j => j.patronId === id) &&
+  return !served(state,id) && !state.customers?.buyers.some(b => b.id === id && b.accepted) &&
+    !acceptedBriefs(state).some(j => j.patronId === id) &&
     !s.shift.orders.some(o => o.due && o.patronId === id) && state.pairOrder?.buyer !== id &&
     (firstBriefReturn(state,id) ?? 0) <= s.day
 }
@@ -39,6 +40,8 @@ function evidence(state:Career, speaker:Buyer, target:Buyer, minimum:number) {
     p.day && p.day <= state.shop!.day && (p.paid ?? 0) > 0 &&
     (p.results?.[speaker.stage]?.score ?? 0) >= goodScore &&
     (p.results?.[target.stage]?.score ?? 0) >= minimum
+  const repeat = speaker.repeats?.findLast(supports)
+  if (repeat) return repeat
   if (speaker.sale && supports(speaker.sale)) return speaker.sale
   // Fit and lateness are already recorded at handover. Iven waits for the patrol.
   return state.archive.find(p => p.referral === true && supports(p) && (p.title !== 'First Light' ||

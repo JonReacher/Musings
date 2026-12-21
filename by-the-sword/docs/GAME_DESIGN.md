@@ -520,7 +520,15 @@ The smith chooses whether to [ask for an introduction](../README.md#word-of-mout
 
 A public buyer can vouch for work they bought. The two relevant stages need scores of at least 75. The contact **Further afield** needs 90 in their stage. A strong commission also needs the original endorsement. Each speaker can recommend one contact per day. A later visit can lead to a different person. A name, a hint or a large amount of renown alone gives nobody a story to tell.
 
-An invitation opens the buyer’s existing stock terms. The smith can wait, decline or take other work. Two speakers share one invitation and keep their separate reasons in the book. Read [the checks](../referrals.test.ts) before changing these rules. New requests from past customers belong to [Session 24](CAMPAIGN_ROADMAP.md#sandbox-development).
+An invitation opens the buyer’s existing stock terms and a personal request. The smith can wait, decline or take other work. Two speakers share one invitation and keep their separate reasons in the book. Read [the checks](../referrals.test.ts) before changing these rules.
+
+### Requests and repeat work
+
+A buyer can pay for a specific part and a minimum score in the stage they value. [Compare the offers](../README.md#requests-and-repeat-work) before taking the job. An ordinary first sale still pays for a blade that misses a preference. Taking the request fixes a price for the exact work and leaves the smith free to try another buyer if a piece falls short.
+
+The starting minimum is 75. If the buyer’s last purchase or a current recommendation shows 90 or better in that stage, they expect 90. The offer starts at the value of a Fine Tier I piece plus the two stock bonuses. A higher standard adds another six silver. The buyer’s budget caps the total. A small purse can make a demanding customer worth turning down. An accepted job costs no time to keep open and pays only at handover. Refusal or release sets aside just that request for three days.
+
+After a sale in the book, the buyer has work again from the following day. The watchman who wanted a secure hold on a wet quay might need a dark grip for the night watch. If the last sword already had that grip, he wants a different pommel so he can tell them apart. Each customer alternates between two purposes. The actual piece determines whether a second difference is needed and which later introductions it earns. The [saturation test](../customers.test.ts) covers three rounds of purchases. Check variety with players before expanding the cast.
 
 ### From knife to sword
 

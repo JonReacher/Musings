@@ -89,6 +89,9 @@ const {installPad} = require('./pad-fixture.cjs')
     await click('#visit4')
     await click('#sleep')
     await page.waitForSelector('#working',{state:'detached'})
+    // This established smith gets a visitor on day two. Defer the offer
+    // before reloading so it cannot race the click on Assistants.
+    await click('#visitor #later')
     await page.reload()
     await click('#assistants')
     const returned = await read()

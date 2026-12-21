@@ -4,6 +4,7 @@ import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
 import {evidence} from './provenance'
 import {fitReport,forgeJob,jobById} from './career'
+import {requirements,requestFits} from './customer-trade'
 import {client,family,title as orderTitle} from './commission-board'
 import {specButton, editSpecs, comparison} from './specs-ui'
 import {drawLength, fitPlan, hasMeasurements, measuredFamily, preset, temperNote, type Plan} from './forge-specs'
@@ -146,6 +147,9 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  const stats=stock?item?.stats:d.stats
  const list=$('catalog'),old=list.scrollTop
  const request=t===0?order?.request:undefined
+ // Customer work uses free stock. Never borrow a letter's commission or design.
+ const customers=order||set?[]:state.customers?.buyers.filter(b=>
+   b.accepted && b.accepted.terms.need.type===(stock?item?.type:t)) ?? []
  const draft=!stock&&measuredFamily(t)?fitPlan(t,p,specs.get(t)??preset(t,request?.intent??(t===4?2:0))):undefined
  const row=slots[t]
  list.innerHTML=stock?
@@ -159,7 +163,11 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  '<div class="motifs">'+[1,6,2,7,3,8,4,9,5,10].filter(v=>!filter||grade(v)===filter).map(v=>{
  const q=simple(t);q[j]=v
  const learnt=s.parts[t][j].includes(grade(v))
- return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" '+(request?.parts[j]===v?'data-requested ':'')+'aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+(request?.parts[j]===v?' requested':'')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':'<small class="lock">Locked</small>')+'</span></button>'}).join('')+'</div>'
+ const requested=request?.parts[j]===v||customers.some(b=>{
+   const {need,contrast}=b.accepted.terms
+   return [need,contrast].some(f=>f?.slot===j&&f.part===v)
+ })
+ return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" '+(requested?'data-requested ':'')+'aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+(requested?' requested':'')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':'<small class="lock">Locked</small>')+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?
  '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div>'+(draft||hasMeasurements(item)&&stock?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):'')
  if(!stock&&billets.some(b=>b.material===d.mat)){
@@ -188,6 +196,15 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    assigned.innerHTML='<span>Commissions ›</span><b></b>'
    assigned.querySelector('b').textContent=assignment
    $('catalog').prepend(assigned)
+ }
+ for(const buyer of customers){
+   const terms=buyer.accepted.terms
+   const fit=stock && requestFits(state,terms).find(f=>f.id===item.id)
+   if(stock&&!fit)continue
+   const hint=document.createElement('p')
+   hint.className='preferred customerPlan'
+   hint.textContent=buyer.name+' · '+(fit ? fit.reason||'Deliver in Customers' : requirements(terms))+' · '+terms.price+' silver'
+   list.prepend(hint)
  }
  assignmentButton()
  if(draft)$('designSpecs').onclick=()=>{

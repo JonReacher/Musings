@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 26 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 27 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -190,7 +190,7 @@ In an independent career, open **Commissions → Customers** before choosing par
 
 - Sell nails to reach Cenric the shipwright or horseshoes to reach Ulf the drover. Visiting Hrafnaburh or Wulfhamstead also works. You can reach buyers in all three regions while staying at River Gate.
 - Make a signed dagger, axe or sword for stock. Leave it unequipped and free of commissions and sets. Buyers pay stock value for Common or better, plus 8 silver for a favorite part and 6 for a score of at least 75 in their chosen stage. The budget caps the total. Compare prices before confirming a sale.
-- Each buyer has one stock purchase available. Selling reveals four contacts. Select **Hint** to see what an acquaintance likes before you travel. Wren keeps her purchase private. Her matched pair and Wulfric’s supplier introduction remain separate.
+- Each buyer’s first purchase can be a stock sale or a [personal request](#requests-and-repeat-work). Selling reveals four contacts. Select **Hint** to see what an acquaintance likes before you travel. Wren keeps her purchase private. Her matched pair and Wulfric’s supplier introduction remain separate.
 - Try selling the same dagger to someone else after a named restore. Compare prices and the contacts you can learn about. Start another independent career to try different needs, budgets and distant connections.
 
 Check [the simulation](customers.test.ts) with `npm run test:sim` and [the customer book](customers.browser.test.cjs) with `node customers.browser.test.cjs` against the served build.
@@ -204,6 +204,18 @@ In **Commissions → Customers**, return to someone who bought a weapon. Choose 
 - You can leave an invitation open without a deadline, or decline it and use the usual routes. Past clients and buyers with active orders are outside the first introductions. When someone runs out of leads, try an earlier customer again.
 
 Try [the comparisons](referrals.test.ts) with `npm run test:sim` and the [named save checks](referrals.browser.test.cjs) with `node referrals.browser.test.cjs` on the served build.
+
+### Requests and repeat work
+
+Open **Commissions → Customers** in an independent career. You can sell what you have for the stock offer or agree to a fixed price for a particular piece. Compare the same sword with several buyers before you commit. If Leof asks for a stepped pommel and a quench of 90, a sword that falls short may still suit Aldith if it has a plain guard and a good finish.
+
+1. Choose **Accept request** to fix the price, fittings and minimum score. There’s no deposit or deadline. A buyer normally wants 75 in one stage. A score of 90 or more on a piece they bought or heard about through a recommendation sets the new minimum at 90.
+2. At the Forge, **Make for stock**. A diamond marks requested parts. You can also use an existing signed weapon. Check **Stock** for any shortfall. One more pass at the wheel may save a weak grind. Keep a piece worth more than the agreed price for another buyer.
+3. Return to **Customers** and choose **Deliver** to get paid. Open **Collection** for the agreed terms and receipt. From the next day, look for **Repeat** beside the buyer. They may need a different weapon or want a detail that distinguishes it from the last one.
+
+**Decline request** or **Release request** gives you three days before that request returns. You keep your stock, introductions and other work. **Decline invitation** closes the introduction itself.
+
+Run [the comparison](requests.test.ts) and [three rounds of sales](customers.test.ts) with `npm run test:sim`. Use `node requests.browser.test.cjs` on the served build to check the Forge, both saves and delivery.
 
 ### First shift
 

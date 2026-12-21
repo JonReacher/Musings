@@ -16,11 +16,21 @@ export const districts = [
 ] as const
 
 type Need = { type:number; line:string; slot:number; part:number }
+export type CustomerRequest = {
+  patronId:string; need:Need; stage:Stage; minimum:number; price:number; budget:number
+  contrast?:{slot:number; part:number}
+  evidence?:{source:string; dealId:string; itemId:number; score?:number}
+}
+export type Agreement = { terms:CustomerRequest; day:number }
+type Purchase = Piece & { agreement?:Agreement }
 export type Buyer = {
   id:string; name:string; role:string; faction:string
   regionId:string; town:Kingdom
   contacts:string[]; budget:number; stage:Stage; need:Need
-  sale?:Piece
+  sale?:Purchase
+  repeats?:Purchase[]
+  accepted?:Agreement
+  declinedUntil?:number
 }
 export type Customers = {
   seed:number; buyers:Buyer[]
@@ -86,6 +96,18 @@ const people = [
     sword('The quay is slick. I want a stepped pommel to stop the sword slipping my hand.',3,6),
     sword('I stand the night watch. Bind my sword in chestnut so it won’t show in the dark.',2,1)),
 ]
+
+// Keep the first draw and first receipt intact. Alternate the two purposes,
+// including for people whose second job calls for a different weapon family.
+export function latestPurchase(b:Buyer) {
+  return b.repeats?.at(-1) ?? b.sale
+}
+
+export function nextNeed(b:Buyer) {
+  if (!b.sale || (b.repeats?.length ?? 0) % 2) return b.need
+  return people.find(p => p.id === b.id)!.needs.find(n =>
+    n.type !== b.need.type || n.slot !== b.need.slot || n.part !== b.need.part)!
+}
 
 export function customerWorld(seed:number): Customers {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw Error('Invalid world seed')

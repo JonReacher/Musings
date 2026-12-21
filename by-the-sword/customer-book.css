@@ -74,3 +74,23 @@
   #customerBook .orderDetail {padding:20px}
   .cameo {width:68px}
 }
+#customerBook .customerRequest {
+  margin:13px 0;
+  padding:10px 14px;
+  border:1px solid #814b1e88;
+  background:#fff1c336;
+  box-shadow:inset 0 0 0 3px #fff2cc40;
+}
+.customerRequest .wordHead {margin-bottom:4px;color:#68340e}
+.customerRequest .orderActions {align-items:center}
+#customerBook #declineRequest {background:transparent;border:none;text-decoration:underline}
+#customerBook .requestWhy {font-size:17px;font-style:italic;line-height:1.14;margin-top:5px}
+.customerRequest .customerQuote {margin:6px 0 0;gap:12px;justify-content:flex-start}
+@media(max-height:780px) {
+  #customerBook {padding-block:18px}
+  #customerBook .boardHead,#customerBook .districts {margin-bottom:10px}
+  #customerBook .orderDetail {padding:17px 22px}
+  #customerBook .wish {margin:9px 0}
+  #customerBook .cameo {width:74px}
+  #customerBook .customerRequest,#customerBook .orderTerms {margin:9px 0}
+}

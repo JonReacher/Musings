@@ -1,4 +1,5 @@
 import { restoreCustomers } from './customers'
+import { requirements } from './customer-trade'
 import { invite } from './apprenticeship'
 import { blankCareer, newCareer } from './new-career'
 import {commissionDemo, storage, careerKey} from './storage'
@@ -281,6 +282,15 @@ $('library').onclick=()=>{
  panel.innerHTML=`<small>COLLECTION · ${itemLabel(d)}</small><h1>${d.title||'Prototype'}</h1><p>${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
  <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
+ if(d.agreement){
+   const {day,terms}=d.agreement
+   const from=terms.evidence
+   const note=document.createElement('div')
+   note.className='by'
+   note.textContent='Accepted day '+day+' · '+requirements(terms)+
+     (from?' · After #'+from.itemId+' · '+from.dealId:'')
+   panel.insertBefore(note,panel.querySelector('.divider'))
+ }
  if(state.patrol?.standing!=null&&(d.cause===state.patrol.id||d.orderId===state.patrol.orderId)){
    const source=document.createElement('button')
    source.textContent=d.cause?causeLabel:'Read patrol report'
