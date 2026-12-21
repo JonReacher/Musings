@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 24 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 25 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -183,6 +183,17 @@ Try saving a signed dagger at Rest before you sell it. Compare three uses for th
 Both commissions add stock value and can pay a finish bonus. Deliver through **Inventory → Inspect**. Declining a patron’s brief in Commissions sets that offer aside for three days. Review later leaves it available. You can keep working here without taking a letter or traveling.
 
 Run [the opening comparison](freedom.test.ts) with `npm run test:sim` and [the browser playthrough](freedom.browser.test.cjs) with `node freedom.browser.test.cjs` on the served build.
+
+### Fifteen customers
+
+In an independent career, open **Commissions → Customers** before choosing parts at the Forge. **Q/E** or **LB/RB** switch between River Gate, Woolford and the Wharf. Select a name to see what the buyer wants or how to meet them.
+
+- Sell nails to reach Cenric the shipwright or horseshoes to reach Ulf the drover. Visiting Hrafnaburh or Wulfhamstead also works. You can reach buyers in all three regions while staying at River Gate.
+- Make a signed dagger, axe or sword for stock. Leave it unequipped and free of commissions and sets. Buyers pay stock value for Common or better, plus 8 silver for a favorite part and 6 for a score of at least 75 in their chosen stage. The budget caps the total. Compare prices before confirming a sale.
+- Each buyer has one stock purchase available. Selling reveals four contacts. Select **Hint** to see what an acquaintance likes before you travel. Wren keeps her purchase private. Her matched pair and Wulfric’s supplier introduction remain separate.
+- Try selling the same dagger to someone else after a named restore. Compare prices and the contacts you can learn about. Start another independent career to try different needs, budgets and distant connections.
+
+Check [the simulation](customers.test.ts) with `npm run test:sim` and [the customer book](customers.browser.test.cjs) with `node customers.browser.test.cjs` against the served build.
 
 ### First shift
 

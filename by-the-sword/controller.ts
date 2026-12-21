@@ -49,6 +49,9 @@ function tabs(scope: Scope, step: number, secondary = false) {
   if (scope.id === 'journal') {
     selector = '#townIndex,#logIndex'
     selected = '[aria-pressed=true]'
+  } else if (scope.id === 'customerBook') {
+    selector = '[data-district]'
+    selected = '[aria-pressed=true]'
   } else if (scope.matches('.couriers')) {
     selector = '[data-region]'
     selected = '[aria-pressed=true]'

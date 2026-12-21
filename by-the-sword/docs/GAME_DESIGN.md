@@ -10,7 +10,7 @@ Build a single-player smithing career that can hold someone’s interest for **1
 
 **The player chooses what being a great smith means.** Make a sword by hand, put a mark on it and find out who carries it years later. Build a name in several kingdoms, sell to nobles and infamous figures, or make a fortune serving one town. A master with six employees and a full treasury should still have a reason to shape the next blade personally.
 
-This is the agreed direction for future development. The [numbered roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) replaces the former story sequence after Session 20. Begin with the [current handoff](SESSION_HANDOFF.md). [The shipped career](#current-career--v014) still has a guided opening. Keep its saves playable. The following systems are design targets.
+This is the agreed direction for future development. The [numbered roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) replaces the former story sequence after Session 20. Begin with the [current handoff](SESSION_HANDOFF.md). [The current career](#current-career--v014) offers both starts. Independent smiths can try [fifteen customers](#fifteen-customers). Keep both openings and earlier saves playable. The following sections include longer-term design targets.
 
 **Default to an open career.** Teach through optional lessons and real orders. Offer an immediate choice between learning with the master and getting to work independently. The player can earn a living, improve, meet customers and refuse a powerful patron without completing a named sequence or moving house. Keep the people, authored voices and small personal requests. Let conditions determine who comes, what they want and what happens afterward. The cave and castle are possible places to work. Staying at River Gate for life is a complete career.
 
@@ -505,6 +505,14 @@ The independent smith has six ore and a full 120 stamina. Tool sales pay immedia
 Compare [the same blade in three sales](../README.md#work-independently). Osric offers a deposit and local standing. Nell pays more for a clean edge and earns the smith standing in Woolford. A signed Common or better dagger sold publicly from stock earns one River Gate renown once. Lady Mara offers Last Crossing at one renown, Iven offers First Light at two, and reaching Smithing 12 opens both. Tide Line requires two local renown or Iven’s trust. Aldith’s pair order is available immediately. Village orders still have their skill, standing and relationship requirements.
 
 Declining an unaccepted patron brief hides it until the third morning afterward. Other work, silver and standing are unaffected. Review later keeps the offer available. The apprenticeship’s disputed sale stays in that career. The [comparison](../freedom.test.ts) changes only the buyer after restoring the same work. The [browser check](../freedom.browser.test.cjs) starts at the title and uses a named save at the cot.
+
+### Fifteen customers
+
+The [customer book](../README.md#fifteen-customers) gives a smith a reason to choose a fitting before making a piece for stock. In one career a straight knife might bring better pay at the mill. In another, Nell might want that same blade for fine bales. A customer with a small purse might be worth serving for what they know about the wharf.
+
+Each independent career draws [fifteen buyers](../customers.ts) across River Gate, Woolford and the Wharf. Two neighbors and a professional contact stay fixed. The fourth connection crosses regions and can change with the seed. Needs, preferred parts and budgets can change too. Sell ordinary tools, earn renown, visit a market or use the existing relationships. Opening a page has no cost.
+
+A [sale from stock](../customer-trade.ts) fills one need immediately. Compare the part and workmanship bonuses with the customer’s spending limit. You can keep an expensive blade for someone else. The first qualifying public dagger earns the usual one renown. Wren’s private business stays private. A deal reveals the buyer’s contacts and a clue about what an unmet contact likes. The smith still needs a way to reach them. Referrals and changing needs are later [roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) work.
 
 ### From knife to sword
 

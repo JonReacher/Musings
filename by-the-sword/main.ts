@@ -1,3 +1,4 @@
+import { restoreCustomers } from './customers'
 import { invite } from './apprenticeship'
 import { blankCareer, newCareer } from './new-career'
 import {commissionDemo, storage, careerKey} from './storage'
@@ -370,6 +371,7 @@ renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 migrate(shopState)
 restoreSerials(state)
+restoreCustomers(state)
 // Correct the old title on saved letters and receipts without recreating their terms or promises.
 for(const record of [state.active,...(state.otherBriefs??[]),...state.archive]){
  if(record?.patronId==='mara'&&record.client==='Captain Mara')record.client='Lady Mara'
@@ -418,6 +420,7 @@ if(commissionDemo||restoring||new URLSearchParams(location.search).get('career')
  openCareer(resume)
  startClock()
  room.arrive()
+ if(!resume && stored && state.customers)persistCareer()
 }else{
  titleScreen(resume, async career=>{
    openCareer(career)

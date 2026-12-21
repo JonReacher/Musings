@@ -63,7 +63,15 @@ export function sellGoods(user, i, n) {
   s.shift.goods[i] -= qty
   lots(s)
   user.silver += sale
-  return 'Sold ' + qty + ' · +' + sale + ' silver'
+  const paid = 'Sold ' + qty + ' · +' + sale + ' silver'
+  if (user.customers && !user.customers.toolDays?.[i]) {
+    const days = user.customers.toolDays ??= {}
+    days[i] = s.day
+    const lead = user.customers.buyers.find(b => b.id === (i ? 'ulf' : 'cenric'))
+    if (lead && !lead.sale && !user.travel?.destinations.includes(lead.town))
+      return paid + ' · Commissions → Customers → ' + (i ? 'Ulf' : 'Cenric')
+  }
+  return paid
 }
 // Keep tools in their graded production lots. Weapons have individual IDs.
 export function inventoryCount(s) {

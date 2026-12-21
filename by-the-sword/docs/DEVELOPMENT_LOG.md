@@ -662,3 +662,31 @@ The original build and 23 simulations passed. The first [independent simulation]
 Focused browser runs passed for the title, guided lessons and first weapons, contacts, commissions, pre-apprenticeship saves and unfinished work, supplies, menus, assistants, trade trips and gamepad controls. [Incident](../incident.browser.test.cjs) preserved a named decision and wagon return. [Integrated checks](../integrated.browser.test.cjs) recovered a spoiled sword on both control schemes. [Mouse capture](../smith-save.test.cjs) timed out twice on simulated denial. Waiting for the previous release hint before requesting capture again passed twice. Reviewed the opening, journal and board at 1280 × 720. These were automated checks with software rendering. The full browser suite and physical hardware checks were outside this pass. No deployment.
 
 Session 21 passed its scripted checks. No known blocker. Check with players whether the prices, risks and reasons for each offer are clear and whether a second career suggests a different plan. The opening uses existing buyers. Longer-term variety remains unverified. Next start [22 · Fifteen customers](SESSION_HANDOFF.md) with an inventory of existing IDs and a failing test for a seeded network, valid contacts, routes into two regions and reload.
+
+## 2026-12-21 · 22 · Fifteen customers
+
+The clean local `work` checkout at `5a17b57` held the sandbox plan. Fetched `origin/main` and based `by-the-sword/session-22-fifteen-customers` on `2b9e7ac`, the published Session 21 change from `9239375`. The original build and 24 simulations passed. The first new test failed because an independent career had no saved network.
+
+- [Career data](../career.ts), [creation](../new-career.ts) and [restore](../main.ts) keep the [fifteen buyers](../customers.ts) in independent v14 saves. Seven live at River Gate, four at Woolford and four at the Wharf. Established person IDs and the two supplier routes survive. Ten existing people and five new buyers each have four outgoing connections and one need for stock.
+- [Tool sales](../toolGoods.ts) and completed journeys give alternate entry points. [Customer trade](../customer-trade.ts) compares the actual fitting, focus score, stock value and spending limit, then rechecks on confirmation. One payment moves the item to a dated receipt in [Collection](../set-trade.ts). [Serial recovery](../provenance.ts) includes these pieces.
+- [Commissions](../commission-board.ts) opens the [customer book](../customer-book.ts). The [board](../commission-board.css) and [book](../customer-book.css) share the journal’s materials. [Keyboard and controller](../controller.ts) switch regions. [Workshop](../workshop.ts) reports storage failure. Updated the guide, design, save and input notes, decisions, session instructions and [handoff](SESSION_HANDOFF.md).
+
+The build, all 25 [simulation suites](../simulations.sh), workshop assets and gamepad units passed. The [network checks](../customers.test.ts) tried 512 seeds and reached every buyer from every starting buyer. A stocked smith sold one personally forged piece to each customer, reloading after every sale. All 15 weapon IDs, deal IDs and buyers were distinct. The purse reconciled, the rack was empty and ordinary work remained open. Stale quotes, set members, equipped items and commissioned pieces could not be sold.
+
+| Test | Osric | Nell | Consequence |
+| --- | --- | --- | --- |
+| Seed 22 · Straight dagger | 33 | 25 | Osric pays for the blade. Selling to Nell instead reveals Leof’s preference before visiting the Wharf. |
+| Seed 22 · Curved dagger | 25 | 33 | The fitting bonus shifts to Nell. Her contacts stay the same. |
+| Seed 23 · Straight dagger | 32 | 33 | Osric reaches his budget. Nell prefers a straight blade and knows Lady Mara instead of Leof. |
+
+These were Common Tier I daggers worth 19 silver with 90 at all three stages. Across seeds 0–511, Osric bid more for the same straight dagger in 130 careers, Nell in 216, and the two tied in 166. The checks also compare each voice line to the fitting the buyer pays for. Corrected Ulf and Cenric’s requests for a twin axe head.
+
+After declining both opening offers, a nail sale reached Cenric while horseshoes reached Edwin and Ulf. The first local tool sale points to the new contact on its receipt. Wren’s private sale produced no public credit. A taste hint did not unlock a supplier or trigger another hint through a stranger.
+
+[Chromium](../customers.browser.test.cjs) checked the real independent opening, read-only browsing, Q/E and simulated Xbox, autosave and an actual trip to Hrafnaburh without an introduction. A horseshoe sale pointed to Ulf, who was available after reload. An older independent fixture kept its active order and reserved dagger through a pad cancellation, sale to Nell, Collection, reload and named restore for an alternative sale to Osric. Forced storage failure left the prior autosave intact and displayed a session-only warning. Reviewed the book at 1280 × 720 and corrected the placement of locked buyers’ directions. Added the script to the [runner](../test.cjs). The separate [commission board](../commission-board.browser.test.cjs) checks passed.
+
+All 28 runner scripts passed across the 27-script regression run and the separate customer check. Wren and Nell still led to Wulfric independently. Both keyboard and simulated Xbox recovered from a failed first sword on paid supplies.
+
+No known blocker for 22. Ask a player whether the hint was worth taking a lower price and whether they could predict the effect of a small purse. The physical controller and laptop checks for 09–10 remain open. Referrals and repeat stock purchases are still future work.
+
+Next start [23 · Word of mouth](SESSION_HANDOFF.md) with a failing simulation using the seed 22 dagger. Compare a good sale to Nell, no sale and a private sale to Wren. Check who can vouch, which receipt supports the claim and which contact remains unserved.

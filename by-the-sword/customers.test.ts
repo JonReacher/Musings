@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict'
+import { newCareer } from './new-career'
+import { reload, forge, smith } from './campaign-fixture'
+import { routeBetween } from './atlas/roads'
+import { customerWorld, districts, restoreCustomers, validNetwork, type Customers } from './customers'
+import { access, acquaintance, customerQuotes, sellToCustomer, tasteSource } from './customer-trade'
+import { acceptCommission, declineOffer, deliver, offers } from './career'
+import { assemble } from './sets'
+import { collection } from './set-trade'
+import { buyLot, guardOf, lotOffer, showDraw, wharf } from './contacts'
+import { produce, sellGoods } from './toolGoods'
+import { advanceWork, rest } from './shift'
+import { restoreSerials } from './provenance'
+import { partName } from './partNames'
+import { grade } from './smithy'
+import { value } from './craft'
+
+const opening = newCareer('independent', 22)
+const world = opening.customers
+assert(world, 'An independent career needs a saved customer network')
+assert.equal(world.seed, 22)
+assert.equal(world.buyers.length, 15)
+const ids = new Set(world.buyers.map(b => b.id))
+assert.equal(ids.size, 15)
+assert(new Set(world.buyers.map(b => b.regionId)).size >= 2)
+for (const buyer of world.buyers) {
+  assert.equal(buyer.contacts.length, 4)
+  assert.equal(new Set(buyer.contacts).size, 4)
+  for (const id of buyer.contacts) assert(id !== buyer.id && ids.has(id))
+  assert(routeBetween('Acworth', buyer.town))
+}
+assert.deepEqual(reload(opening).customers, world)
+assert.deepEqual(newCareer('independent', 22).customers, world)
+const elsewhere = newCareer('independent', 23).customers!
+assert.notDeepEqual(elsewhere.buyers.map(b => b.contacts), world.buyers.map(b => b.contacts))
+assert.notDeepEqual(elsewhere.buyers.map(b => b.need), world.buyers.map(b => b.need))
+
+const get = (w:Customers,id:string) => w.buyers.find(b => b.id === id)!
+assert.deepEqual(get(world,'osric').contacts.slice(0,2),['edwin','mara'])
+assert(get(world,'mara').contacts.includes('iven'))
+for (const id of ['nell','wren']) assert(get(world,id).contacts.includes('wulfric'))
+for (const invalid of ['osric','edwin','missing']) {
+  const broken = reload(world)
+  get(broken,'osric').contacts[3] = invalid
+  assert(!validNetwork(broken))
+}
+const links = new Set<string>()
+const plainKnife = make(22)
+const bestOffer = {osric:0,nell:0,tied:0}
+for (let seed = 0; seed < 512; seed++) {
+  const w = customerWorld(seed)
+  assert(validNetwork(w))
+  // Keep the work identical and vary only the buyers. A permanent best
+  // customer for the starter blade would defeat the point of a fresh draw.
+  const shop = {...plainKnife, customers:w}
+  const bid = (id:string) => customerQuotes(shop,get(w,id))[0].paid
+  const difference = bid('osric') - bid('nell')
+  bestOffer[difference > 0 ? 'osric' : difference < 0 ? 'nell' : 'tied']++
+  links.add(JSON.stringify(w.buyers.map(b => b.contacts[3])))
+  for (const b of w.buyers) {
+    assert(b.role && b.name && b.faction && b.stage && b.need.line)
+    const part = partName(b.need.type,b.need.slot,b.need.part)
+    assert(part && b.need.line.toLowerCase().includes(part.toLowerCase()),b.name+' asks for '+part)
+    assert.equal(grade(b.need.part),1)
+    assert(b.budget >= value(b.need.type,1,1))
+    assert(b.contacts.slice(0,2).every(id => get(w,id).regionId === b.regionId))
+    assert.notEqual(get(w,b.contacts[3]).regionId,b.regionId)
+    const seen = new Set([b.id])
+    for (const id of seen) for (const next of get(w,id).contacts) seen.add(next)
+    assert.equal(seen.size,15)
+  }
+}
+assert.equal(links.size,512)
+assert(bestOffer.osric && bestOffer.nell)
+console.log('Higher offers for the same straight knife across 512 careers',bestOffer)
+console.log('512 seeded worlds, 15 buyers, 60 distinct directed ties per world. All 15 reachable from every buyer.')
+
+const available = (state,id:string) => !access(state,get(state.customers,id))
+const quiet = reload(opening)
+for (const j of offers(quiet)) assert(declineOffer(quiet,j,1))
+assert.deepEqual(offers(quiet),[])
+assert(!available(quiet,'osric') && !available(quiet,'nell'))
+assert(available(quiet,'collector'))
+assert(!available(quiet,'cenric') && !available(quiet,'ulf'))
+function trade(i:number) {
+  const day = reload(quiet)
+  assert(produce(day.shop,i,1))
+  advanceWork(day,i ? 60 : 45)
+  assert(!day.customers.toolDays)
+  assert.match(sellGoods(day,i,1),i ? /Customers → Ulf/ : /Customers → Cenric/)
+  assert(!sellGoods(day,i,1))
+  return reload(day)
+}
+const nails = trade(0), shoes = trade(1)
+assert(available(nails,'matthias') && available(nails,'cenric') && !available(nails,'ulf'))
+assert(available(shoes,'edwin') && available(shoes,'ulf') && !available(shoes,'cenric'))
+assert(!shoes.travel && !nails.supplier && !nails.trust)
+for (const district of districts) {
+  assert(nails.customers.buyers.some(b => b.regionId === district.regionId && available(nails,b.id)))
+}
+const road = reload(quiet)
+road.travel = {destinations:[],underway:{target:wharf,progress:.9,paused:true}}
+assert(!available(road,'cenric'))
+road.travel = {destinations:[wharf,'Wulfhamstead']}
+assert(available(road,'saewyn') && available(road,'wyn') && available(road,'cenric'))
+assert(!available(road,'wulfric') && !road.supplier)
+assert(!available(road,'wren'))
+for (let i=0; i<3; i++) rest(quiet)
+assert(available(quiet,'osric') && available(quiet,'nell'))
+assert(!quiet.customers.toolDays && !quiet.customers.buyers.some(b => acquaintance(quiet,b)))
+console.log('Both opening letters refused. Nails reached Cenric, shoes reached Ulf. Travel opened each market without a supplier introduction.')
+
+// Resolve a real Tier I item at all three stations with the same trace scores.
+function make(seed:number, blade = 1) {
+  const state = newCareer('independent',seed)
+  state.signature = {m:16, initials:'A'}
+  state.shop.xp = 120
+  state.shop.stock[1] = 2
+  state.shop.stock[4] = 4
+  forge(state,3,[blade,1,1,1],[90,90,90])
+  return reload(state)
+}
+const quote = (state,id:string) => customerQuotes(state,get(state.customers,id))[0]
+const straight = make(22), curved = make(22,6), next = make(23)
+assert.equal(quote(straight,'osric').paid,33)
+assert.equal(quote(straight,'nell').paid,25)
+assert.equal(quote(curved,'osric').paid,25)
+assert.equal(quote(curved,'nell').paid,33)
+assert.equal(quote(next,'osric').paid,32) // Budget binds.
+assert.equal(quote(next,'nell').paid,33)
+assert.notEqual(get(next.customers,'nell').contacts[3],get(straight.customers,'nell').contacts[3])
+assert.deepEqual(quote(reload(straight),'nell'),quote(straight,'nell'))
+const sold = reload(straight)
+const deal = quote(sold,'nell')
+assert(sellToCustomer(sold,deal))
+assert.equal(sold.silver,25)
+assert.equal(sold.shop.shift.rep,1)
+assert(!sold.trust && !sold.regions && !sold.active && !sold.count)
+assert.equal(collection(sold)[0].history[0].dealId,'deal-1')
+assert.deepEqual(collection(sold)[0].parts,straight.shop.items[0].parts)
+assert(acquaintance(sold,get(sold.customers,'nell')))
+assert(!acquaintance(straight,get(straight.customers,'nell')))
+const local = reload(straight)
+assert(sellToCustomer(local,quote(local,'osric')))
+const watchman = get(sold.customers,'leof')
+assert(!tasteSource(local,watchman))
+assert.equal(tasteSource(sold,watchman)?.id,'nell')
+assert(!available(sold,'leof') && !available(sold,'wulfric') && !sold.supplier)
+assert(!tasteSource(sold,get(sold.customers,'cenric'))) // No second hop through Wulfric.
+const loaded = reload(sold)
+restoreCustomers(loaded)
+assert(!sellToCustomer(loaded,deal))
+assert(!sellToCustomer(loaded,quote(straight,'osric')))
+assert.deepEqual(loaded,sold)
+loaded.shop.serial = 0
+restoreSerials(loaded)
+assert.equal(loaded.shop.serial,1)
+forge(loaded,3,[1,1,1,1])
+assert(!quote(loaded,'nell'))
+assert(acceptCommission(loaded,0))
+const commissioned = deliver(loaded,false,loaded.shop.items[0])
+assert.deepEqual(collection(commissioned).map(p => p.dealId),['deal-2','deal-1'])
+assert(acquaintance(commissioned,get(commissioned.customers!,'osric')))
+console.log('Seed 22, straight 33/25 vs curved 25/33 for Osric/Nell. Seed 23, straight 32/33. One receipt and payment after reload.')
+
+for (const change of [
+  state => state.shop.items.push({...state.shop.items[0]}),
+  state => state.shop.equipped = 1,
+  state => state.shop.items[0].commission = {orderId:'letter-8'},
+  state => state.shop.items[0].quality = 'Rough',
+  state => state.shop.items[0].m = null,
+  state => state.shop.items[0].value++,
+  state => state.shop.items[0].parts[0] = 6,
+  state => get(state.customers,'nell').budget = 15,
+  state => declineOffer(state,offers(state).find(j => j.index === 4)!,1),
+  state => { forge(state,3,[1,1,1,1]); assert(assemble(state.shop,[1,2],'Reserved')) },
+]) {
+  const stale = reload(straight)
+  change(stale)
+  const before = JSON.stringify(stale)
+  assert(!sellToCustomer(stale,deal))
+  assert.equal(JSON.stringify(stale),before)
+}
+const privateSale = reload(straight)
+assert(!quote(privateSale,'wren'))
+assert(showDraw(privateSale,1,guardOf(privateSale.shop.items[0])))
+assert(sellToCustomer(privateSale,quote(privateSale,'wren')))
+assert(!privateSale.shop.independent.sale && !privateSale.shop.shift.rep && !privateSale.supplier)
+assert.deepEqual(privateSale.trust,{wren:1})
+assert(!privateSale.pairSale)
+const guided = newCareer('guided')
+for (const other of [guided,smith()]) {
+  const before = JSON.stringify(other)
+  restoreCustomers(other)
+  assert.equal(JSON.stringify(other),before)
+}
+const previous = reload(straight)
+delete previous.customers
+const copy = reload(previous)
+restoreCustomers(copy)
+assert.deepEqual(copy.customers,customerWorld(21))
+delete copy.customers
+assert.deepEqual(copy,previous)
+console.log('Stale and reserved sales rejected. Private work, existing independent saves, guided and older careers preserved.')
+
+// A stocked smith can satisfy all 15 needs in one world without accepting a letter.
+let rounds = newCareer('independent',22)
+rounds.signature = {m:16,initials:'A'}
+Object.assign(rounds.shop,{xp:300, stock:Array(9).fill(60)})
+rounds.shop.shift.rep = 2
+assert(produce(rounds.shop,1,1))
+assert(sellGoods(rounds,1,1))
+rounds.travel = {destinations:['Wulfhamstead']}
+for (let day=1; day<=2; day++) {
+  const lot = lotOffer(rounds,'nell')!
+  assert(buyLot(rounds,'nell',lot.minute))
+  rest(rounds)
+  if (day === 1) rounds.travel.destinations.push('Acworth','Wulfhamstead')
+}
+rounds.travel.destinations.push(wharf)
+assert.equal(rounds.supplier?.by,'nell')
+const purse = rounds.silver
+let total = 0
+for (const {id} of world.buyers) {
+  const buyer = get(rounds.customers!,id)
+  const {type,slot,part} = buyer.need
+  const parts = [1,1,1,1].slice(0,type===1 ? 3 : 4)
+  parts[slot] = part
+  const item = forge(rounds,type,parts,[90,90,70])
+  if (id === 'wren') assert(showDraw(rounds,item.id,guardOf(item)))
+  const q = quote(rounds,id)
+  assert(q && q.fitting && q.paid <= buyer.budget,id)
+  assert(sellToCustomer(rounds,q),id)
+  total += q.paid
+  rest(rounds)
+  rounds = reload(rounds)
+  restoreCustomers(rounds)
+  assert(!sellToCustomer(rounds,q))
+}
+const receipts = collection(rounds)
+assert.equal(receipts.length,15)
+for (const key of ['id','dealId','patronId']) assert.equal(new Set(receipts.map(r=>r[key])).size,15)
+assert.equal(rounds.silver,purse+total)
+assert.deepEqual(rounds.shop.items,[])
+assert.equal(rounds.count,0)
+assert(offers(rounds).some(j => j.patronId === 'nell'))
+console.log('All 15 stock sales in one career, 15 distinct weapons and receipts, commission work still open')

@@ -32,6 +32,8 @@ export type Piece = Signature &
     request?: Request; plan?: Plan; finished?: Finished
   }
 export type Career = {
+  customers?: import('./customers').Customers
+  setSales?: { quote:{ buyer:string } }[]
   playMs?:number
   firstSwordMs?:number
   firstSwordDeliveryMs?:number
@@ -321,6 +323,11 @@ export function declineOffer(state: Career, job: ReturnType<typeof offer>, day: 
   open.declinedUntil ??= {}
   open.declinedUntil[job.index] = day + refusalDays
   return true
+}
+
+export function firstBriefReturn(state:Career, patronId:string) {
+  const index = briefs.findIndex(j => j.patronId === patronId)
+  return state.shop?.independent?.declinedUntil?.[index]
 }
 
 export function jobById(state, id?: string) {

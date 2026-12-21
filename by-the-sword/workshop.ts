@@ -512,6 +512,7 @@ function commissions(){
      if(s.apprentice?.asides.length)requestAnimationFrame(()=>aside(s,save))
      if(!main.hidden)home()
      else {render();studio.refresh()}
+     return stored()
    },
    inspect,
    test:equipped(9)?id=>{studio.close();home();fp.go(9,id)}:null,

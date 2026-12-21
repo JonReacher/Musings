@@ -16,6 +16,7 @@ import { confirmAction } from './pad-dialog'
 import { emblem } from './journal'
 import { sellGoods, toolQuote } from './toolGoods'
 import './commission-board.css'
+import { customerBook } from './customer-book'
 
 const villageTitles = ['Nails', 'Horseshoes', 'Marked daggers', 'Swept guard sword']
 export const family = job => job?.type ?? (job?.id === 2 ? 3 : job?.id === 3 ? 0 : undefined)
@@ -184,6 +185,11 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const free = loose.map(group => button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('') +
       (atForge && !loose.length ? button('Make for stock', () => begin(null), 'freeDesign') : '')
     board.innerHTML = `<div class="boardHead"><h2 id="boardTitle">Commissions</h2>
+      ${s.independent && state.customers ? button('Customers', () => customerBook(state, () => {
+        const stored = changed()
+        render(selected)
+        return stored
+      }), 'openCustomers') : ''}
       <span>Day ${s.day} · ${state.silver} silver</span><button id="closeBoard" aria-label="Close commissions">×</button></div>
       <div class="boardBody"><div class="orderList">${active ? '<small>Active</small>' + active : ''}
       ${available ? '<small>Available</small>' + available : ''}${free}
