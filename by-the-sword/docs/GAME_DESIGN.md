@@ -538,6 +538,14 @@ The owner of a working sword asks for six silver above the original payment. A n
 
 The new owner has a reason for wanting a second sword. Iven can equip another watch and Aldith can hang a pair above the hearth. The player can compare that job with other work, refuse it or match all four parts. Apply the usual request formula at the actual tier, using the original sword’s score for the minimum. The smith earns the fee on a separate handover. Keep the new sword’s own measurements, mark and history. The first sword keeps any earned name. See the [same design in 512 worlds](../ownership.test.ts).
 
+### Regional markets
+
+[Regional markets](../README.md#regional-markets) lets an independent smith compare the same weapon at two stalls. River Gate and Woolford favor opposite shapes in each weapon family. A saved world seed chooses which town wants straight daggers and which wants curved ones. Apply the same distinction at each tier. The favored shape earns a bonus of 10 silver and the other earns 6 before recent sales. Show the alternative at equal stock value. The Forge shows the current bonuses after freight when the player chooses a blade, head or crown for stock. Recheck demand at sale.
+
+Each public sale of a signed, Common or better loose weapon reduces the bonus for its family and first part by 3 silver in that region. Each sale expires seven days later. For a customer’s stock bid, reduce only the fitting and stage bonuses before applying the budget. Wren’s private deals, gifts, sets, patron letters and resales stay separate. An accepted personal request pays its fixed fee. Public delivery can affect the next offer.
+
+The traders buy at the workshop. Allow 30 minutes to hand over the piece and deduct 3 silver from a Woolford sale for transport. Decline any export that would pay less than stock value. Every seventh day the Woolford export wagon rests. Other travel, paid jobs and ordinary stock sales remain available. Each region has its own [supplies](#buying-supplies). The [comparison](../regional-markets.test.ts) checks whether the same smith would export or change designs after a run of local sales. Test the size and duration of these bonuses with players.
+
 ### From knife to sword
 
 **Learn with the master** starts the guided career with 35 stamina. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.
@@ -607,7 +615,7 @@ Both routes to two wrought bars cost three silver with purchased charcoal. A loc
 
 **Go foraging** takes six hours of work when the smith cannot afford the missing ingredients for a Tier I dagger. From empty stock gather one ore and three charcoal. With supplies in hand gather only the shortfall, accounting for usable wood, salvage, crude iron, wrought bars and billets. Refining and forging still take their usual time and stamina.
 
-For extra stock, travel to any other town. Arrival opens trade or a merchant greeting. The map keeps trade available on return or reload. **Buy supplies** offers the first four goods at the same prices. Nell’s stall in Wulfhamstead also sells a regional billet for 12 silver. Acworth opens local Trade and retains its weekly limits. Collect one mixed purchase per arrival in 15 minutes. Buying charcoal there counts toward Nell’s introduction on two separate days. The daily lots of two charcoal from Nell and two wrought bars from Wulfric also require a fresh trip to buy again. See [assistant routes](#paid-assistants-and-trade-routes).
+For extra stock, travel to any other town. Arrival opens trade or a merchant greeting. The map keeps trade available on return or reload. **Buy supplies** offers the first four goods at the same prices. Nell’s stall in Wulfhamstead also sells a regional billet for 12 silver. Acworth opens local Trade and retains its weekly limits. In independent careers Wulfhamstead shares three metal lots and eighteen fuel per week between the smith and assistants. Use one metal lot per billet, ore or worn dagger, and charge hardwood and charcoal as in Acworth. Nell’s personal daily lot stays separate. Other away towns can still supply a depleted workshop. Collect one mixed purchase per arrival in 15 minutes. Buying charcoal there counts toward Nell’s introduction on two separate days. The daily lots of two charcoal from Nell and two wrought bars from Wulfric also require a fresh trip to buy again. See [assistant routes](#paid-assistants-and-trade-routes).
 
 ### Workshop assistants
 
@@ -633,7 +641,7 @@ Choose **Trade trip** on any idle hire who has enough stamina and no arrears. Ch
 
 | Order | Goods in one lot | Terms |
 | --- | --- | --- |
-| Buy at any of the twelve markets | Two hardwood, one iron ore, one charcoal or one worn dagger | 2, 1, 1 or 2 silver respectively. Acworth draws on the shared weekly allowance. |
+| Buy at any of the twelve markets | Two hardwood, one iron ore, one charcoal or one worn dagger | 2, 1, 1 or 2 silver respectively. Acworth and, for independent smiths, Wulfhamstead draw on their respective weekly allowances. |
 | Buy at the source | One Acworth or Wulfhamstead billet | 8 or 12 silver respectively. Keep the source at the Forge. |
 | Buy from a supplier | Two charcoal from Nell in Wulfhamstead or two wrought iron from Wulfric in Hrafnaburh | 2 or 6 silver respectively. The prepaid order counts against the same daily limit and introduction rules as a personal visit. |
 | Sell at any market | Ten nails, four horseshoes or one numbered weapon | Use the oldest tool lots at their actual grades or the selected weapon’s stock value. Equipped weapons, commissioned pieces and set members stay protected. |

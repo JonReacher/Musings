@@ -49,7 +49,11 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
       (cell % 4) * 100/3 + '% ' + Math.floor(cell / 4) * 50 + '%'
     const offers = marketOffers(state,town)
     const costs = new Map<string,HTMLElement>()
-    for (const id of Object.keys(counts)) if (!offers.some(o=>o.id === id)) delete counts[id]
+    // A public stall may have fewer lots left than the last destination.
+    for (const id of Object.keys(counts)) {
+      const offer = offers.find(o=>o.id === id)
+      if (!offer || counts[id] > offer.limit) delete counts[id]
+    }
     cargo.replaceChildren()
     for (const o of offers) {
       const row = document.createElement('label')

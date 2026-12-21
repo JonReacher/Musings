@@ -1,6 +1,6 @@
 import { names } from './atlas/roads'
 import { billets, bundles } from './billets'
-import { supplies, supplyQuantity, receive } from './supplies'
+import { supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
 import { recordCharcoal } from './contacts'
 import { advanceWork } from './shift'
 import { calendarMinute } from './transactions'
@@ -25,15 +25,22 @@ export type Basket = Partial<Record<Product['id'],number>>
 export function marketQuote(state: Career, basket: Basket) {
   const available = marketGoods(state)
   if (!available.length) return
+  const town = state.travel!.destinations.at(-1)!
+  const stock = weeklyStock(state.shop!,town)
+  const allowance = {metal:0,fuel:0}
   let price = 0
   for (const [id, count] of Object.entries(basket)) {
     const good = available.find(g => g.id === id)
     if (!good || !Number.isSafeInteger(count) || count < 0) return
     price += count * good.price
+    allowance.metal += count * ('metal' in good ? good.metal : 1)
+    allowance.fuel += count * ('fuel' in good ? good.fuel : 0)
   }
+  const fits = !stock || (allowance.metal <= stock.metal && allowance.fuel <= stock.fuel)
   return {
+    town,stock,allowance,fits,
     minute:calendarMinute(state.shop), price, minutes:billets[1].minutes,
-    allowed:Number.isSafeInteger(price) && price > 0 && price <= state.silver,
+    allowed:fits && Number.isSafeInteger(price) && price > 0 && price <= state.silver,
   }
 }
 
@@ -41,6 +48,7 @@ export function buyMarket(state: Career, basket: Basket, minute: number) {
   const quote = marketQuote(state,basket)
   if (!quote?.allowed || quote.minute !== minute) return false
   const s = state.shop!
+  if (!reserveWeekly(s,quote.town,quote.allowance)) return false
   state.marketVisit = state.travel!.destinations.length
   state.silver -= quote.price
   if (basket.charcoal && state.travel!.destinations.at(-1)==='Wulfhamstead') {

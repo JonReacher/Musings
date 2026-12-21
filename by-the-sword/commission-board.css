@@ -12,7 +12,7 @@ body > dialog#commissionBoard {
   color:#f5d4a5;
 }
 .boardHead h2 { margin:0 auto 0 0; font:600 clamp(19px,3vw,29px) Cinzel,serif }
-#closeBoard, #closeCustomers { font:25px Georgia,serif; width:36px; height:36px; border:1px solid #bd914e; border-radius:50%; color:#ffda93 }
+#closeBoard, #closeCustomers, #closeMarkets { font:25px Georgia,serif; width:36px; height:36px; border:1px solid #bd914e; border-radius:50%; color:#ffda93 }
 .boardBody { display:grid; grid-template-columns: minmax(245px, 36%) minmax(0, 1fr); gap:18px; align-items:start }
 .orderList { display:grid; gap:9px }
 .orderList small, .orderDetail small { font:600 13px Cinzel,serif; letter-spacing:1px }
@@ -38,7 +38,7 @@ body > dialog#commissionBoard {
   border-color:#cf9753;
   background:linear-gradient(95deg,#85431999,#231105bd);
 }
-:is(#commissionBoard,#customerBook) .orderDetail {
+:is(#commissionBoard,#customerBook,#marketBook) .orderDetail {
   padding:clamp(18px,3vw,34px);
   border:1px solid #f2d59c;
   color:#3b1f09;
@@ -47,7 +47,7 @@ body > dialog#commissionBoard {
   font:20px/1.26 'EB Garamond',serif;
   min-height:315px;
 }
-:is(#commissionBoard,#customerBook) .orderDetail :is(p,h2,small,svg) {color:inherit;text-shadow:none}
+:is(#commissionBoard,#customerBook,#marketBook) .orderDetail :is(p,h2,small,svg) {color:inherit;text-shadow:none}
 #commissionBoard .orderDetail h2 { font:600 24px/1.2 Cinzel,serif; margin:6px 0 }
 #commissionBoard .orderDetail p { margin:10px 0 }
 .boardIntro { text-align:center; padding:30px 0 }

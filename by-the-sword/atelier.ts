@@ -4,6 +4,7 @@ import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
 import {evidence} from './provenance'
 import {fitReport,forgeJob,jobById} from './career'
+import {markets,marketPrice} from './regional-markets'
 import {requirements,requestFits,requestedParts} from './customer-trade'
 import {client,family,title as orderTitle} from './commission-board'
 import {specButton, editSpecs, comparison} from './specs-ui'
@@ -169,6 +170,17 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" '+(requested?'data-requested ':'')+'aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+(requested?' requested':'')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':'<small class="lock">Locked</small>')+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?
  '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div>'+(draft||hasMeasurements(item)&&stock?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):'')
+ if(s.independent&&state.customers&&!order&&!stock){
+   const advice=document.createElement('p')
+   advice.className='preferred marketPlan'
+   const detail=row[0].toLowerCase()
+   advice.textContent=!p[0]?'Choose a '+detail+' to see today’s market bonuses.':
+     'Today at Trade · '+partName(t,0,p[0])+' '+detail+' · '+markets.map(m=>{
+       const q=marketPrice(state,m.id,t,p[0],0)
+       return m.name+' '+(q.closed?'wagon closed':q.paid<0?'below value':'+'+q.paid+(q.fee?' after freight':''))
+     }).join(' · ')
+   list.querySelector('.slotbar').after(advice)
+ }
  if(!stock&&billets.some(b=>b.material===d.mat)){
    const extra=forgeCost(t,1,true).bars
    const bars=forgeCost(t,1).bars

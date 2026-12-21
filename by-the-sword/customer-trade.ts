@@ -2,6 +2,7 @@ import { spreadWord } from './apprenticeship'
 import { offers, firstBriefReturn, refusalDays, served, type Career } from './career'
 import { wharf } from './contacts'
 import { latestPurchase, nextNeed, type Buyer, type CustomerRequest } from './customers'
+import { demand, recordDemand } from './demand'
 import { value } from './craft'
 import { slots } from './smithy'
 import { stock } from './gifts'
@@ -55,11 +56,11 @@ export const partBonus = 8, stageBonus = 6
 
 // One eligibility check for both ways to sell. A reserved, equipped or
 // ambiguous piece must disappear from both the offer and the inspection.
-function availableStock(state:Career, type:number) {
+export function availableStock(state:Career, type?:number) {
   const s = state.shop!
   const counts = new Map<number,number>()
   for (const item of s.items) counts.set(item.id,(counts.get(item.id) ?? 0)+1)
-  return stock(state).filter(item => item.type === type && item.m != null && item.parts &&
+  return stock(state).filter(item => (type == null || item.type === type) && item.m != null && item.parts &&
     item.id !== (s.equipped?.id ?? s.equipped) && ['Common','Fine','Masterwork'].includes(item.quality) &&
     Number.isSafeInteger(item.value) && item.value > 0 && counts.get(item.id) === 1)
 }
@@ -73,9 +74,12 @@ export function customerQuotes(state:Career, buyer:Buyer) {
     if (!style) return []
     const fitting = item.parts[slot] === part
     const score = item.results?.[buyer.stage]?.score
-    const bid = item.value + (fitting ? partBonus : 0) + (score >= goodScore ? stageBonus : 0)
+    const extras = (fitting ? partBonus : 0) + (score >= goodScore ? stageBonus : 0)
+    const {discount,recovery} = buyer.id === 'wren' ? {discount:0,recovery:0} :
+      demand(state,buyer.regionId,type,item.parts[0],extras)
+    const bid = item.value + extras - discount
     const paid = Math.min(buyer.budget, bid)
-    return [{id:item.id, patronId:buyer.id, value:item.value, style, fitting, score, paid, bid}]
+    return [{id:item.id, patronId:buyer.id, value:item.value, style, fitting, score, discount, recovery, paid, bid}]
   })
 }
 
@@ -207,6 +211,9 @@ function purchase(state:Career, buyer:Buyer, id:number, paid:number) {
   delete buyer.copyOffer
   // Selling from stock can fill a need whose fixed request was declined.
   delete buyer.declinedUntil
-  if (buyer.id !== 'wren') spreadWord(s,item)
+  if (buyer.id !== 'wren') {
+    spreadWord(s,item)
+    recordDemand(state,buyer.regionId,item)
+  }
   return true
 }

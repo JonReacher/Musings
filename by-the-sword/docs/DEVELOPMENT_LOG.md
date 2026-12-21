@@ -766,3 +766,28 @@ The build, all 28 simulation suites, workshop assets and gamepad units passed. A
 No known blocker for 25. These checks were automated. Ask players whether they would arrange a resale for the matching job, whether they could trace both payments and how often they would check older work. The physical controller and laptop checks for 09–10 remain open.
 
 Next start [26 · Regional markets](SESSION_HANDOFF.md) by holding back a dagger and comparing a local quote after repeated sales with the export return after transport. Keep an existing accepted price fixed.
+
+## 2026-12-21 · 26 · Regional markets
+
+The clean checkout was at `30b7a7e`. Fetched and fast-forwarded to `origin/main` at `8e6281a`, the Session 25 release of `14c5bce`. Started `by-the-sword/session-26-regional-markets` there. The locked install, baseline build and 28 simulations passed. The first held-dagger comparison failed on the missing regional market module.
+
+- The [market book](../market-book.ts) in Trade and Inventory compares two bids on one signed piece. It shows the freight, the other shape at equal stock value, the next recovery day, available supplies and the wagon’s day off. [The Forge](../atelier.ts) shows the current bonuses while the player chooses parts for stock.
+- [Demand](../demand.ts) follows region, family and first part. Public [customer purchases](../customer-trade.ts), quick sales, [regional sales](../regional-markets.ts) and an assistant’s return can change the next quote. Each sale ages out independently. A private sale to Wren leaves no public evidence. [Collection](../set-trade.ts) preserves each regional sale, mark, price and transport charge. [Serial recovery](../provenance.ts) reads the new receipts.
+- [Wulfhamstead’s public stock](../supplies.ts) now covers three metal lots and eighteen fuel per week for independent smiths. The [map basket](../regional-map.ts) and [prepaid trips](../trade-trips.ts) share this allowance. Changing the [trip destination](../trip-dialog.ts) clears a quantity the new town cannot supply. No retroactive charges or demand on loading old saves.
+- Updated the guide, design, save interfaces, controls, decisions, test runners and handoff. Leave generated assets to the release workflow.
+
+| Automated comparison | Result |
+| --- | --- |
+| [Seed 22](../regional-markets.test.ts) · hold #1 back | A straight dagger worth 19 silver drew 29 at River Gate. Three similar sales, one with a different grip, paid 29, 26 and 23. The next straight fetched 20. A curved dagger worth the same fetched 25 locally. Woolford offered 25 for the straight dagger less 3 freight. |
+| Restore and change the buyer | Exporting paid 22 and left Osric’s request open. Restoring and delivering to Osric paid the agreed 38 once. The first public dagger earned one renown. No gift, trip or extra invitation accompanied the sale. |
+| Alternate careers | Seed 23 favored the export on the first sale even with an empty purse. Across 32 seeds, five weapon families and five tiers, switching the first part reversed the better route in 800 of 800 equal-value comparisons at full demand. This tests the preference rule. It does not measure player choices or overall balance. |
+| Calendar and fallback | The export wagon closed on day 7. River Gate still paid 23. Stock renewed and the wagon returned on day 8. Sales from days 2 and 3 cleared on days 9 and 10. A deeper surplus waited until a bonus could actually rise. One long advance agreed with split time and reload. |
+| Shared supplies | Booking a billet left two metal lots. A mixed basket used both and all eighteen fuel. Two blades sold by Mira changed only Woolford demand on return. The 423-minute trip across midnight paid one wage. Nell’s daily lot and all four metal lots in Acworth stayed separate. |
+
+The [browser comparison](../regional-markets.browser.test.cjs) at 1280 × 720 used simulated Xbox to cancel a sale and confirm three local sales. After reload, the Forge showed +1 locally and +3 after freight on the straight blade. Choosing curved changed them to +6 and +7. A first test targeted the hidden yard Inventory button from the open journal. The corrected check uses the visible Inventory tab, confirms an export, reads the charge in Collection and restores a named save for the alternative delivery. A real trip used all three metal lots. An assistant saw none after reload, could still get ore in Brackenford and reserved two fuel from the remaining fifteen. At 800 × 520 a local sale stayed available on day 7. A forced storage failure left the saved career untouched.
+
+The build, all 29 simulations, workshop assets and gamepad units passed. All 32 [runner scripts](../test.cjs) passed across grouped runs, plus the separate commission board and regional map checks. The guided and independent openings, older careers, customer requests, resales, matching work, assistant roster, trade trips and both controls’ recovery from a spoiled sword passed. The controller checks used simulated Xbox input.
+
+No known blocker for 26. Ask players whether seeing the export price changes the blade they make, whether they can tell demand recovery from the weekly supply refill and whether the 30-minute handover is worth the bonus. Physical controller and laptop checks for 09–10 remain open.
+
+Next start [27 · Independent lives](SESSION_HANDOFF.md) with Leof carrying sword #2 in seed 22. Vary whether he can afford one planned activity. Check a witness, a quiet outcome and one settlement through work, travel, sleep and both restores.

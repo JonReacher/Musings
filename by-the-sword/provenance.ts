@@ -68,6 +68,7 @@ export function transferRecord(item, dealId: string, day: number, owner: string)
 export function restoreSerials(state) {
   const s = state.shop
   const records = [...s.items, ...s.pending, ...(s.held ?? []).flat(), ...state.archive,
+    ...(state.customers?.marketSales ?? []),
     ...(state.customers?.buyers ?? []).flatMap(b => [b.sale,...(b.repeats ?? [])]),
     ...(state.pairSale?.items ?? []), ...(state.setSales ?? []).flatMap(sale=>sale.items),
     ...(state.shipments ?? []).map(g => g.item), ...(s.shift?.deliveries ?? []).flatMap(d => d.items ?? [])]
@@ -83,6 +84,7 @@ export function evidence(item) {
   const lines = []
   if (item.honor) lines.push(item.honor.name + ' · Rank ' + item.honor.rank)
   if (item.id) lines.push('#' + item.id + (materials[item.material] ? ' · ' + materials[item.material] : ''))
+  if (item.freight) lines.push(item.gross+' silver − '+item.freight+' freight · '+item.paid+' received')
   if (item.source) lines.push('Billet from ' + billet(item.source)?.name)
   if (item.origin) lines.push(item.origin.forge + ' · Forged day ' + item.origin.day)
   if (item.results) lines.push(['hammer','quench','grind'].map(stage =>

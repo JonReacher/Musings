@@ -161,7 +161,10 @@ export function openMap(state, save: () => void, refresh: () => void, localTrade
     const buy = panel.querySelector<HTMLButtonElement>('[data-buy]')!
     function update() {
       const quote = marketQuote(state,basket)!
-      panel.querySelector('[role=status]')!.textContent = 'One purchase per visit · ' + forecast(state.shop,quote.minutes)
+      const {stock,allowance} = quote
+      const left = stock ? (stock.metal-allowance.metal)+' metal lots and '+(stock.fuel-allowance.fuel)+
+        ' fuel left · Restock day '+((stock.week+1)*7+1)+' · ' : ''
+      panel.querySelector('[role=status]')!.textContent = left + 'One purchase per visit · ' + forecast(state.shop,quote.minutes)
       buy.textContent = 'Buy supplies · ' + quote.price + ' silver'
       buy.disabled = !quote.allowed
       buy.onclick = () => {
@@ -175,7 +178,7 @@ export function openMap(state, save: () => void, refresh: () => void, localTrade
         panel.querySelector('[data-count="' + id + '"]')!.textContent = String(count)
         const add = panel.querySelector<HTMLButtonElement>('[data-add="' + id + '"]')!
         const remove = panel.querySelector<HTMLButtonElement>('[data-remove="' + id + '"]')!
-        add.disabled = quote.price + price > state.silver
+        add.disabled = quote.price + price > state.silver || !marketQuote(state,{...basket,[id]:count+1})?.fits
         remove.disabled = !count
         add.onclick = () => { basket[id] = count + 1; update(); if (add.disabled) remove.focus() }
         remove.onclick = () => { basket[id] = count - 1; update(); if (remove.disabled) add.focus() }

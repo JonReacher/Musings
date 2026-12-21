@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 28 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 29 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -189,7 +189,7 @@ Run [the opening comparison](freedom.test.ts) with `npm run test:sim` and [the b
 In an independent career, open **Commissions → Customers** before choosing parts at the Forge. **Q/E** or **LB/RB** switch between River Gate, Woolford and the Wharf. Select a name to see what the buyer wants or how to meet them.
 
 - Sell nails to reach Cenric the shipwright or horseshoes to reach Ulf the drover. Visiting Hrafnaburh or Wulfhamstead also works. You can reach buyers in all three regions while staying at River Gate.
-- Make a signed dagger, axe or sword for stock. Leave it unequipped and free of commissions and sets. Buyers pay stock value for Common or better, plus 8 silver for a favorite part and 6 for a score of at least 75 in their chosen stage. The budget caps the total. Compare prices before confirming a sale.
+- Make a signed dagger, axe or sword for stock. Leave it unequipped and free of commissions and sets. Buyers pay stock value for Common or better, plus 8 silver for a favorite part and 6 for a score of at least 75 in their chosen stage. Recent sales of the same shape can reduce the bonus in River Gate or Woolford. The budget caps the total. Compare prices before confirming a sale.
 - Each buyer’s first purchase can be a stock sale or a [personal request](#requests-and-repeat-work). Selling reveals four contacts. Select **Hint** to see what an acquaintance likes before you travel. Wren keeps her purchase private. Her matched pair and Wulfric’s supplier introduction remain separate.
 - Try selling the same dagger to someone else after a named restore. Compare prices and the contacts you can learn about. Start another independent career to try different needs, budgets and distant connections.
 
@@ -229,6 +229,18 @@ In an independent career, sell a signed sword through **Commissions → Customer
 For example, in world 22, Leof pays 99 silver for a straight sword with a stepped pommel. Iven will pay Leof 105 silver for it. With a hammer score of 90 on the original, Iven offers you 139 silver to make another for the other watch.
 
 Run [the ownership comparisons](ownership.test.ts) with `npm run test:sim` and `node ownership.browser.test.cjs` on the served build for both restores, the controller and Blue Heron.
+
+### Regional markets
+
+In an independent career, open **Trade → Regional markets** or use **Inventory**. Choose a signed weapon of Common quality or better. Leave it unequipped and free of orders and sets. The traders show what you’ll keep in each region, when demand will recover and what a different shape would fetch at the same stock value. At the Forge, choose a blade, head or crown for stock to see today’s bonuses before spending your iron.
+
+- **Sell locally** or **Export**. The traders buy the piece at your workshop in 30 minutes. Woolford deducts 3 silver for freight. Its wagon rests every seventh day. You can still sell locally, take a customer’s job or make your own trip. See **Collection** for the receipt.
+- **Try a different blade.** Each public sale of loose stock reduces the bonus for that weapon family and shape in that region by 3 silver for seven days. A different grip still counts as the same blade. A curved dagger has its own demand. Quick sales still pay stock value. Agreed jobs keep their price.
+- **Plan a supply run.** Acworth has four metal lots and ten fuel per week. Wulfhamstead has three metal lots and eighteen fuel. Ore, worn daggers and billets share the metal allowance. Two hardwood use three fuel. You and your assistants share each town’s stock. Both refill on days 8, 15 and so on. Nell’s daily charcoal remains separate. Brackenford sells basic supplies if both run low.
+
+In world 22 a straight dagger worth 19 silver brings 29 at River Gate. After three similar sales it brings 20 locally or 22 after freight. A curved dagger of equal value brings 25 locally. If you agreed on 38 with Osric, he still pays 38 for the requested knife.
+
+Run [the simulation](regional-markets.test.ts) with `npm run test:sim` and [the browser comparison](regional-markets.browser.test.cjs) with `node regional-markets.browser.test.cjs` on the served build.
 
 ### First shift
 

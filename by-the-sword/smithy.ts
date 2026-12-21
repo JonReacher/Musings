@@ -24,6 +24,7 @@ export type Shop=ReturnType<typeof fresh> & {
  sets?: WeaponSet[]
  setSerial?: number
  billets?: Record<string, number>
+ woolfordStock?: import('./supplies').WeeklyStock
  market?: import('./supplies').WeeklyStock
  shift?: ReturnType<typeof import('./shift').init>
  held?: import('./workpiece').Workpiece[][]

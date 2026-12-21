@@ -1,3 +1,4 @@
+import { recordDemand } from './demand'
 import { spreadWord } from './apprenticeship'
 import { assistants, worker, type Assistant } from './assistants'
 import { journeyMinutes, names, routeBetween, type Kingdom } from './atlas/roads'
@@ -5,8 +6,8 @@ import { billets, bundles } from './billets'
 import { ironMerchant, orderLot, recordCharcoal, supplierOffer, supplierTown, type Seller } from './contacts'
 import { lots, quoteLot, toolBatches } from './craft'
 import { stock } from './gifts'
-import { localStock, receive, remaining, reserveLocal, supplies, type Supply } from './supplies'
-import { calendarMinute, claimItem } from './transactions'
+import { weeklyStock, receive, remaining, reserveWeekly, supplies, type Supply } from './supplies'
+import { calendarMinute, claimItem, river } from './transactions'
 
 export const horseLoad = 2, wagonLoad = 10
 export const stablePrices = { horse: 40, wagon: 25 }
@@ -49,15 +50,15 @@ export const lotLabel = (o: Offer, quantity = o.size) =>
   o.label + (quantity === 1 ? '' : ' × ' + quantity)
 export function marketOffers(state, town: Kingdom) {
   const s = state.shop
-  const local = town === 'Acworth'
+  const stockLevel = weeklyStock(s,town)
   const offers: Offer[] = supplies.map(good => {
-    const limit = local ? remaining(s,good) : wagonLoad
+    const available = stockLevel ? remaining(s,good,stockLevel) : wagonLoad
     return {id:'supply-' + (good.material ?? good.id), label:good.label, supply:good,
-      price:good.price, size:good.count, limit, note:local ? limit + ' available' : ''}
+      price:good.price, size:good.count, limit:Math.min(wagonLoad,available), note:stockLevel ? available + ' available' : ''}
   })
   for (const b of billets) if (b.name === town)
     offers.push({id:b.id, label:b.name + ' billet', billet:b.id, price:b.price, size:1,
-      limit:local ? localStock(s).metal : wagonLoad})
+      limit:stockLevel?.metal ?? wagonLoad})
   for (const seller of ['nell',ironMerchant.id] as const) if (supplierTown(seller) === town) {
     const lot = supplierOffer(state, seller)
     offers.push({
@@ -98,6 +99,7 @@ export function tripQuote(state, person: Assistant, town: Kingdom, counts: Count
   const offers = marketOffers(state,town)
   const lines: Line[] = []
   let cost = 0, income = 0, out = 0, back = 0, weaponsOut = 0, weaponsBack = 0
+  const stock = weeklyStock(s,town)
   const allowance = {metal:0, fuel:0}
   for (const [id,n] of Object.entries(counts)) {
     if (n === 0) continue
@@ -110,7 +112,7 @@ export function tripQuote(state, person: Assistant, town: Kingdom, counts: Count
     else { back += n; cost += total }
     if (offer.itemId) weaponsOut += n
     if (offer.supply?.id === 'dagger') weaponsBack += n
-    if (town === 'Acworth') {
+    if (stock) {
       allowance.metal += n * (offer.supply?.metal ?? (offer.billet ? 1 : 0))
       allowance.fuel += n * (offer.supply?.fuel ?? 0)
     }
@@ -123,7 +125,6 @@ export function tripQuote(state, person: Assistant, town: Kingdom, counts: Count
   const load = Math.max(out,back)
   const needsWagon = (lots: number, weapons: number) => lots > (weapons === lots ? 3 : horseLoad)
   const wagon = needsWagon(out,weaponsOut) || needsWagon(back,weaponsBack)
-  const stock = localStock(s)
   const {freeHorses, freeWagons} = stable(s)
   const reason = !w.hired ? 'Hire this assistant first' : w.debt ? 'Pay overdue wages first' :
     w.queue.length ? person.name + ' is busy' :
@@ -131,7 +132,7 @@ export function tripQuote(state, person: Assistant, town: Kingdom, counts: Count
     w.energy < energy ? person.name + ' needs ' + energy + ' stamina. Rest or choose a closer market.' :
     !load ? 'Choose goods to buy or sell' :
     load > wagonLoad ? 'A wagon holds up to ' + wagonLoad + ' lots each way' :
-    allowance.metal > stock.metal || allowance.fuel > stock.fuel ? 'This order exceeds Acworth’s weekly stock.' :
+    stock && (allowance.metal > stock.metal || allowance.fuel > stock.fuel) ? 'This order exceeds '+town+'’s weekly stock.' :
     wagon && freeWagons < 1 ? 'No wagon available. Reduce the load or buy a wagon at Trade.' :
     state.silver < cost ? (cost - state.silver) + ' silver short. Purchases must be prepaid.' : ''
   return {person,town,counts:{...counts},minute:calendarMinute(s),minutes,miles,legMinutes,energy,allowance,
@@ -145,7 +146,7 @@ export function dispatchTrip(state, preview: Quote) {
   if (!q || q.reason || q.minute !== preview.minute || q.cost !== preview.cost ||
       q.income !== preview.income || q.out !== preview.out || q.back !== preview.back) return false
   const s = state.shop, w = worker(s,person)
-  if (town === 'Acworth' && q.back && !reserveLocal(s,q.allowance,1)) return false
+  if (!reserveWeekly(s,town,q.allowance)) return false
   // Only a single supplier can serve this town. Its prepaid lot includes the daily claim.
   const order = q.lines.find(line => line.seller)
   if (order?.seller && !orderLot(state,order.seller,q.minute)) return false
@@ -179,6 +180,8 @@ export function finishTrip(state, person: Assistant, trade: Trade) {
   }
   lots(s)
   state.silver += trade.income
+  const region = trade.town === 'Acworth' ? river : trade.town === 'Wulfhamstead' ? 'woolford' : undefined
+  if (region) for (const item of trade.pieces) recordDemand(state,region,item)
   const news = trade.pieces.some(item => spreadWord(s,item))
   const receipt = trade.town + (trade.cost ? ' · −' + trade.cost : '') +
     (trade.income ? ' · +' + trade.income : '') + ' silver' + (news ? ' · +1 renown' : '')

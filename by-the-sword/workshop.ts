@@ -1,6 +1,7 @@
 import { firstWeapon, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
 import {firstMorning,aside,apprenticeTask,supplyTrip,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
 import {goodsIcon, inventoryCount, sellGoods, toolStock} from './toolGoods'
+import {marketBook} from './market-book'
 import {setBook} from './set-book'
 import {reserved} from './sets'
 import {billets,bundles} from './billets'
@@ -438,15 +439,27 @@ function smelter(){
  advanceWork(state,45)
  commit(msg,'smelt')
  }),!reserved(s,item.id)&&s.stock[1]>=1&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')}
+function marketsButton(){
+ if(!s.independent||!state.customers)return ''
+ return action('Regional markets →<div class="by">Compare local sales and exports to Woolford</div>',()=>{
+   marketBook(state,()=>{
+     save()
+     tone()
+     render()
+     return stored()
+   })
+ },true,'openMarkets')
+}
 function trade(){
  const stock=localStock(s), local=billets[0]
  const reset=(stock.week+1)*7+1
- const road=action('Travel for supplies →<div class="by">Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.</div>',map,true,'tradeMap')
+ const trip=s.independent?'Wulfhamstead has weekly limits. Brackenford also sells basic supplies.':'Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.'
+ const road=action('Travel for supplies →<div class="by">'+trip+'</div>',map,true,'tradeMap')
  const low=!stock.metal||!stock.fuel
  const recovery=forageOffer(state)
  const found=[recovery.iron&&recovery.iron+' iron ore',recovery.coal&&recovery.coal+' charcoal'].filter(Boolean).join(' + ')
- return '<small>Acworth · Restock day '+reset+'</small>'+
- (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. Take silver to Nell in Wulfhamstead. Buy everything in one visit.</p>'+road:'')+
+ return marketsButton()+'<small>Acworth · Restock day '+reset+'</small>'+
+ (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. '+(s.independent?'Check Regional markets before you travel.':'Take silver to Nell in Wulfhamstead. Buy everything in one visit.')+'</p>'+road:'')+
  '<p>Two swords a week · '+stock.metal+' metal lots and '+stock.fuel+' charcoal available. Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
  supplies.map(good=>{
    const {allowed,available,price}=supplyOffer(state,good)
@@ -563,7 +576,7 @@ function pack(){
    '<div class="stockLine toolLot">'+goodsIcon(i)+'<div><b>'+name+' × '+stock+'</b><div class="by">'+grades+'</div></div></div>'+
    '<div class="row">'+action('Sell '+count+' · '+sale+' silver',()=>commit(sellGoods(state,i,1)),!!sale,'sellBatch'+i,'link')+
    link('Make more →',()=>go(3))+'</div><hr>').join('')
- return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+setsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+setsButton()+marketsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (reserved(s,a.id)?'<span>Reserved · '+reserved(s,a.id).name+'</span>':
  (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+

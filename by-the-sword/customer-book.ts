@@ -147,6 +147,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const stock = quotes.map((q,i) => {
       const details = [q.value+' silver', q.style+' '+slots[type][slot].toLowerCase()+(q.fitting ? ' (+'+partBonus+')' : ''),
         stage+' '+(q.score ?? '—')+(q.score >= goodScore ? ' (+'+stageBonus+')' : ''),
+        q.discount ? 'Local demand −'+q.discount+' · Recovers from day '+q.recovery : '',
         q.bid > q.paid ? 'Budget limit' : ''].filter(Boolean)
       return '<div class="customerQuote"><span><b>#'+q.id+' · '+family+'</b><br>'+details.join(' · ')+'</span>'+
         (q.value > q.paid ? '<b>Over budget</b>' :

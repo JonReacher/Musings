@@ -1,0 +1,70 @@
+import { spreadWord } from './apprenticeship'
+import type { Career, Piece } from './career'
+import { availableStock } from './customer-trade'
+import { demand, recordDemand } from './demand'
+import { destinations } from './gifts'
+import { partName } from './partNames'
+import { transferRecord } from './provenance'
+import { advanceWork } from './shift'
+import { grade, slots } from './smithy'
+import { calendarMinute, claimItem, river } from './transactions'
+
+export const markets = destinations.filter(d => d.id === river || d.id === 'woolford')
+export const marketMinutes = 30
+
+export function marketStock(state:Career) {
+  if (!state.shop?.independent || !state.customers) return []
+  return availableStock(state).filter(i => i.parts.length === slots[i.type]?.length &&
+    i.parts.every((p,k) => partName(i.type,k,p)))
+}
+
+// Each family draws one of the two design variants at each tier. The
+// other market favours its counterpart. Leave the customer draw untouched.
+export function marketPrice(state:Career, regionId:string, type:number, part:number, value:number) {
+  const market = markets.find(m => m.id === regionId)!
+  const local = regionId === river
+  // The lowest bit chooses daggers. The next four choose the other families.
+  const variant = (state.customers!.seed >>> [1,2,3,0,4][type]) & 1
+  const preferred = grade(part) + ((variant === 0) === local ? 0 : 5)
+  const premium = part === preferred ? 10 : 6
+  const {count,discount,recovery} = demand(state,regionId,type,part,premium)
+  const bonus = premium - discount
+  const gross = value + bonus
+  const fee = local ? 0 : market.fee
+  const closed = !local && state.shop!.day % 7 === 0
+  return {regionId,preferred,premium,count,recovery,bonus,gross,fee,paid:gross-fee,closed}
+}
+
+export function regionalQuote(state:Career, id:number, regionId:string) {
+  if (!markets.some(m => m.id === regionId)) return
+  const item = marketStock(state).find(i => i.id === id)
+  if (!item) return
+  const {type,value,parts} = item
+  return {id,type,value,parts:[...parts],minute:calendarMinute(state.shop),
+    ...marketPrice(state,regionId,type,parts[0],value)}
+}
+
+type Quote = NonNullable<ReturnType<typeof regionalQuote>>
+export type MarketReceipt = Piece & { gross:number; freight:number }
+
+// The factor buys at the workshop. Freight comes out of the bid. No
+// assistant, map journey, gift, second payment or future delivery is due.
+export function sellAtMarket(state:Career, preview:Quote) {
+  const q = regionalQuote(state,preview.id,preview.regionId)
+  if (!q || q.closed || q.paid < q.value || JSON.stringify(q) !== JSON.stringify(preview)) return false
+  const s = state.shop!
+  const client = markets.find(m => m.id === q.regionId)!.name + ' traders'
+  const serial = (state.dealSerial ?? 0) + 1
+  const item = claimItem(s,q.id)
+  if (!item) return false
+  const record = transferRecord(item,'deal-'+serial,s.day,client)
+  const sales = state.customers!.marketSales ??= []
+  sales.push({...record,regionId:q.regionId,client,title:'Market sale · '+client,day:s.day,
+    gross:q.gross,freight:q.fee,paid:q.paid,gain:0})
+  state.dealSerial = serial
+  state.silver += q.paid
+  spreadWord(s,item)
+  recordDemand(state,q.regionId,item)
+  advanceWork(state,marketMinutes)
+  return true
+}

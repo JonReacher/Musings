@@ -1,0 +1,41 @@
+body > dialog#marketBook {
+  width:min(890px,96vw);
+  max-width:96vw;
+  padding:24px 30px;
+  font:19px/1.24 'EB Garamond',serif;
+  color:#f6d59c;
+}
+#marketBook .boardHead {margin-bottom:12px}
+#marketBook .marketChoice {display:flex;gap:15px;align-items:center;margin-bottom:14px}
+#marketItem {
+  flex:1;
+  min-width:0;
+  background:#281409;
+  color:#ffe8bd;
+  border:1px solid #bd914e;
+  padding:7px 12px;
+  font:inherit;
+}
+#marketBook [role=status]:not(:empty) {margin:10px 0;color:#ffe4af}
+#marketBook :is(select,button):focus-visible {outline:2px solid #ffda90;outline-offset:2px}
+#marketBook .orderDetail button:focus-visible {outline-color:#713510}
+.marketBids {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.marketHeading,.marketSum {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.marketHeading h3 {margin:0;font:600 24px Cinzel,serif}
+.marketHeading .tripTown {display:block}
+.marketSum {border-block:1px solid #6b381766;padding:10px 0;margin:12px 0;gap:2px;flex-direction:column}
+.marketSum b {font:600 24px Cinzel,serif}
+.marketSum span,.marketSupply,.marketHelp {font-size:18px}
+.marketSupply {border-top:1px solid #6b381766;margin-top:15px;padding-top:10px}
+.marketHelp {margin-top:14px;text-align:center}
+.marketBids button {margin-top:15px;width:100%}
+#marketBook .orderDetail {padding:18px 24px;font:19px/1.3 'EB Garamond',serif}
+#marketBook .orderDetail button:disabled {opacity:1;background:transparent;color:#65351c}
+@media(max-width:840px),(max-height:670px) {
+  body > dialog#marketBook {padding:18px}
+  #marketBook .orderDetail {padding:14px 16px;font-size:17px}
+  .marketHeading .tripTown {width:63px;height:56px}
+  .marketSum,.marketSupply,.marketHelp,.marketBids button {margin-block:7px 0}
+  .marketDemand {margin-top:7px}
+  .marketSum span,.marketSupply,.marketHelp {font-size:16px}
+}

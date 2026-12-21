@@ -416,3 +416,11 @@ Give the smith a reason to remember who bought a sword. An owner willing to sell
 Keep [the transfer](../ownership.ts) separate from the smith’s receipt. The payer, first owner and later owner can be three people, as with Lady Mara’s retirement gift. One dated entry moves ownership and accounts for both sides of the resale. A second copy of the weapon in Collection would obscure its identity and risk counting the original deal twice. Keep other customers’ trust, introductions and the smith’s pay unchanged.
 
 Limit this step to one resale per sword. A buyer has a separate purse for second-hand trade so one bid can rule out a later purchase without reducing a promised commission fee. Test the prices and the scope of named swords’ reach with players. Keep the [matching request](../customer-trade.ts) voluntary and specific to that transfer. The four part choices give the smith a clear design to follow. The smith still chooses how to balance the blade and how to earn the finish. Passing on this opportunity restores ordinary work without undoing the new ownership.
+
+## 2026-12-21 · Regional markets
+
+Judge similarity by weapon family and the first visible part. Putting a flax grip on the fourth straight dagger still leaves the town full of straight daggers. Changing the blade gives the smith a real alternative. Opposite tastes drawn from the saved seed let the best route change across careers. Let each sale age out in seven days so a week boundary cannot instantly clear a glut. Keep the stock value as a floor, protect agreed prices and leave private buyers outside the public tally.
+
+Let the traders [buy at River Gate](../regional-markets.ts) so a smith can export without hiring a rider or leaving the workshop. The wagon takes freight out of the offer. It takes a day off each week. This tests a visible closure and a local fallback while keeping personal journeys, prepaid cargo and gifts intact. The ordinary quick sale is still available when the smith cannot spare half an hour.
+
+Give Wulfhamstead’s cloth trade more fuel and less metal than Acworth. Keep its weekly stock common to assistants and personal visits, with Nell’s own daily offer separate. Leave the other towns and foraging available for recovery. The starting prices, weekly quantities and recovery interval need player feedback.

@@ -35,6 +35,24 @@ export function localStock(s: Shop): WeeklyStock {
   return s.market?.week === week ? s.market : { week, ...rawInputs(s,0,2) }
 }
 
+// The cloth town has more fuel for the dye houses and less metal than
+// Acworth. Its public stalls and Nell’s own daily lot are separate.
+export function weeklyStock(s:Shop, town:string) {
+  if (town === 'Acworth') return localStock(s)
+  if (town !== 'Wulfhamstead' || !s.independent) return
+  const week = Math.floor((s.day - 1) / 7)
+  return s.woolfordStock?.week === week ? s.woolfordStock : {week,metal:3,fuel:18}
+}
+
+export function reserveWeekly(s:Shop, town:string, order:Pick<WeeklyStock,'metal'|'fuel'>) {
+  const stock = weeklyStock(s,town)
+  if (!stock || (!order.metal && !order.fuel)) return true
+  if (order.metal > stock.metal || order.fuel > stock.fuel) return false
+  s[town === 'Acworth' ? 'market' : 'woolfordStock'] =
+    {week:stock.week,metal:stock.metal-order.metal,fuel:stock.fuel-order.fuel}
+  return true
+}
+
 // Emergency work for a smith who cannot afford the missing ingredients.
 // Top up just one dagger, including the fuel to refine and forge it.
 export const forageMinutes = 360
@@ -55,16 +73,12 @@ export function forageOffer(state) {
   return { iron, coal, allowed:state.silver < iron*ore + coal*charcoal }
 }
 
-export function remaining(s: Shop, good: Supply) {
-  const stock = localStock(s)
+export function remaining(s: Shop, good: Supply, stock = localStock(s)) {
   return good.metal ? stock.metal : Math.floor(stock.fuel / good.fuel)
 }
 
 export function reserveLocal(s: Shop, good: Pick<Supply,'metal'|'fuel'>, count: number) {
-  const stock = localStock(s)
-  if (stock.metal < good.metal * count || stock.fuel < good.fuel * count) return false
-  s.market = { week:stock.week, metal:stock.metal - good.metal * count, fuel:stock.fuel - good.fuel * count }
-  return true
+  return reserveWeekly(s,'Acworth',{metal:good.metal*count,fuel:good.fuel*count})
 }
 
 export function receive(s: Shop, good: Supply, count: number) {

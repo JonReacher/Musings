@@ -1,4 +1,6 @@
 import type { Career } from './career'
+import { recordDemand } from './demand'
+import { river } from './transactions'
 import { groups } from './commission-work'
 import { lots } from './craft'
 import { level, take, type Shop } from './smithy'
@@ -233,6 +235,7 @@ export function sellStock(state: Career, index: number) {
   if (!item) return ''
   const value = item.value || 5
   state.silver += value
+  recordDemand(state,river,item)
   const news = spreadWord(s,item) ? ' · +1 renown at River Gate' : ''
   return 'Sold ' + item.name + ' · +' + value + ' silver' + news
 }
