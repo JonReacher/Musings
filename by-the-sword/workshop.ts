@@ -6,6 +6,7 @@ import {reserved} from './sets'
 import {billets,bundles} from './billets'
 import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron,introductionFor} from './career'
 import {commissionBoard, title, client} from './commission-board'
+import {invitationNote} from './customer-book'
 import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
 import {mapEntry} from './regional-map'
@@ -271,6 +272,7 @@ function independentPage(){
  const leads=s.shift.rep<2&&level(s)<12?'Sword work · Reach Smithing 12, or earn renown for Lady Mara (1) and Iven (2).':''
  return '<small>River Gate · Day '+s.day+'</small><p>'+work+'</p><div class="by">'+trade+'</div>'+
    action('Commissions · '+available.length+' available',commissions,true,'reviewOffers')+
+   invitationNote(state)+
    (leads?'<p>'+leads+'</p>':'')
 }
 function guidance(){

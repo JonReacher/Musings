@@ -690,3 +690,28 @@ All 28 runner scripts passed across the 27-script regression run and the separat
 No known blocker for 22. Ask a player whether the hint was worth taking a lower price and whether they could predict the effect of a small purse. The physical controller and laptop checks for 09–10 remain open. Referrals and repeat stock purchases are still future work.
 
 Next start [23 · Word of mouth](SESSION_HANDOFF.md) with a failing simulation using the seed 22 dagger. Compare a good sale to Nell, no sale and a private sale to Wren. Check who can vouch, which receipt supports the claim and which contact remains unserved.
+
+## 2026-12-21 · 23 · Word of mouth
+
+The clean local `work` checkout at `5a17b57` predated both independent sessions. Fetched `origin/main` and based `by-the-sword/session-23` on `55b962d`, the release from `32cd25d`. Used the workspace npm cache after the default cache proved unwritable. The original build and 25 simulations passed. The seed 22 comparison first failed because the introduction module was missing.
+
+- [Referrals](../referrals.ts) check the speaker, delivered piece, two stage scores, available contact, budget, previous work and clock before recording a recommendation. [Career](../career.ts) checks past clients across counters. [Customer data](../customers.ts) keeps one invitation per target, including the speakers, evidence, times and any refusal.
+- [Stock access](../customer-trade.ts) reads an open invitation. Independent markets and supplier introductions remain available. [The customer book](../customer-book.ts) and [its layout](../customer-book.css) show who spoke, the score, piece, deal, date, buyer’s request and price. The [journal](../workshop.ts) points to the latest open invitation.
+- Updated the player guide, design, interfaces, input notes, decisions, session instructions and handoff. Added the checks to the [simulation](../simulations.sh) and [browser](../test.cjs) runners. Generated releases remain with the workflow.
+
+| Automated comparison | Consequence at the bench |
+| --- | --- |
+| Seed 22 · Same signed straight dagger at 90/90/90 | Osric paid 33 silver and could introduce Edwin. Nell paid 25 and could reach Leof, who wanted a sword with a stepped pommel. Keeping the blade or selling it privately to Wren produced no public introduction. |
+| Same sale to Nell, quench 89 | Ulf was still eligible. The distant connection to Leof needed 90. In seed 23 the same strong quench could reach Lady Mara instead. |
+| Seed 22 · Leof’s sword at 74/89/74 | No contact qualified. A day later Nell vouched for the earlier dagger to Ulf. Advancing 1,440 minutes agreed with 360, a reload and 1,080 more. |
+| Two recommendations for Wulfric | Nell and Osric backed a single offer. One dagger sold for 33 silver, raising the purse from 58 to 91. Wulfric’s iron trade stayed separate. |
+
+An additional sweep used independent careers with Smithing 12, no travel or tool sales, and seeds 0–511. Counted only contacts who needed another route before the introduction. At 90/90/90 Nell could reach Ulf and Wulfric in all 512 worlds and Leof in 50. At 89/89/89 she could still reach the first two, with no distant route. At 90/90/74 she offered no recommendation. At 74/90/90 Osric offered none. These counts describe the sampled starting conditions.
+
+The build, all 26 simulation suites, workshop assets and gamepad units passed. The [new simulation](../referrals.test.ts) also checked first introductions across sales channels, stale proposals, accepted orders and refusals. Iven waited six game hours for the winning patrol to report on the exact sword. [Chromium](../referrals.browser.test.cjs) used keyboard, mouse and simulated Xbox. It cancelled the ask, declined one invitation and restored the earlier sale to try two speakers. The autosave and a second named save preserved one Wulfric invitation and both reasons. The previous save survived forced storage failure. Adjusted the cancellation check to compare with the save taken after naming the branch, since saving records elapsed play time. Reviewed the invitation panel at 1280 × 720 and kept the time together on each line.
+
+All 29 [runner scripts](../test.cjs) passed across focused and grouped runs, along with the separate [commission board](../commission-board.browser.test.cjs). Both keyboard and mouse and simulated Xbox recovered from a spoiled sword, paid for fresh supplies and retried across a restore. The guided opening, delayed report, supplier routes, matched sets, wages and trade journeys passed.
+
+No known blocker for 23. Check with players whether they would accept a lower price for a personal introduction, how they would earn a distant recommendation and whom they would revisit after a dead end. The physical controller and laptop checks for 09–10 remain open.
+
+Next start [24 · Requests and repeat work](SESSION_HANDOFF.md) by comparing one sword with Leof’s stepped pommel and Aldith’s plain guard in seed 22. Test saved terms, refusal and a new request after the whole circle has bought.

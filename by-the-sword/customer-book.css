@@ -52,6 +52,16 @@
 #customerBook [role=status] {margin-top:12px}
 #customerBook .buyerNote {padding:16px 0;border-block:1px solid #6b381766}
 .acquaintances {margin-top:16px}
+.tieNote,.askRow,.invitation {font-size:17px;line-height:1.2}
+.tieNote {margin-top:8px;font-style:italic}
+.askAround,.invitation {margin-top:12px}
+.askRow {display:flex;align-items:center;gap:14px;margin-top:6px}
+.invitation {background:#b4762617;border-left:3px solid #8e501e;padding:8px 12px}
+.wordHead,.wordLine {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:8px}
+.wordLine {margin-top:4px}
+.wordLine time {font-style:italic;white-space:nowrap}
+#customerBook #passInvitation {background:transparent;border:none;text-decoration:underline;min-height:30px;padding:4px 0}
+.ties span b {font-style:normal;color:#6a300c}
 .ties {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
 #customerBook .ties button {text-align:left;display:grid;font:18px 'EB Garamond',serif;line-height:1.1}
 #customerBook .ties button span {font-size:14px;font-style:italic}

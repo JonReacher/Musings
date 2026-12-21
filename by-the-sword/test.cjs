@@ -3,6 +3,7 @@ for (const script of [
   'title.browser.test.cjs',
   'freedom.browser.test.cjs',
   'customers.browser.test.cjs',
+  'referrals.browser.test.cjs',
   'apprenticeship.browser.test.cjs',
   'first-weapon.browser.test.cjs',
   'incident.browser.test.cjs',

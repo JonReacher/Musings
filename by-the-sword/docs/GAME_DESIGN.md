@@ -512,7 +512,15 @@ The [customer book](../README.md#fifteen-customers) gives a smith a reason to ch
 
 Each independent career draws [fifteen buyers](../customers.ts) across River Gate, Woolford and the Wharf. Two neighbors and a professional contact stay fixed. The fourth connection crosses regions and can change with the seed. Needs, preferred parts and budgets can change too. Sell ordinary tools, earn renown, visit a market or use the existing relationships. Opening a page has no cost.
 
-A [sale from stock](../customer-trade.ts) fills one need immediately. Compare the part and workmanship bonuses with the customer’s spending limit. You can keep an expensive blade for someone else. The first qualifying public dagger earns the usual one renown. Wren’s private business stays private. A deal reveals the buyer’s contacts and a clue about what an unmet contact likes. The smith still needs a way to reach them. Referrals and changing needs are later [roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) work.
+A [sale from stock](../customer-trade.ts) fills one need immediately. Compare the part and workmanship bonuses with the customer’s spending limit. You can keep an expensive blade for someone else. The first qualifying public dagger earns the usual one renown. Wren’s private business stays private. A deal reveals the buyer’s contacts and a clue about what an unmet contact likes.
+
+### Word of mouth
+
+The smith chooses whether to [ask for an introduction](../README.md#word-of-mouth). For example, Osric can pay more for a straight knife while Nell knows a watchman looking for a sword. To reach him, the smith has to care about more than Nell’s favorite stage. Give the knife a clean finish for Nell and a sound quench for the watchman. The result can open a different trade route without leaving River Gate.
+
+A public buyer can vouch for work they bought. The two relevant stages need scores of at least 75. The contact **Further afield** needs 90 in their stage. A strong commission also needs the original endorsement. Each speaker can recommend one contact per day. A later visit can lead to a different person. A name, a hint or a large amount of renown alone gives nobody a story to tell.
+
+An invitation opens the buyer’s existing stock terms. The smith can wait, decline or take other work. Two speakers share one invitation and keep their separate reasons in the book. Read [the checks](../referrals.test.ts) before changing these rules. New requests from past customers belong to [Session 24](CAMPAIGN_ROADMAP.md#sandbox-development).
 
 ### From knife to sword
 

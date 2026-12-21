@@ -1,10 +1,11 @@
 import { spreadWord } from './apprenticeship'
-import { offers, firstBriefReturn, type Career } from './career'
+import { offers, firstBriefReturn, served, type Career } from './career'
 import { wharf } from './contacts'
 import type { Buyer } from './customers'
 import { stock } from './gifts'
 import { partName } from './partNames'
 import { transferRecord } from './provenance'
+import { goodScore, invited } from './referrals'
 import { claimItem } from './transactions'
 
 // These are ways to find someone buying loose stock. No letters, introductions,
@@ -14,7 +15,7 @@ export function access(state:Career, buyer:Buyer) {
   const visited = state.travel?.destinations.includes(buyer.town)
   const tools = state.customers!.toolDays
   const id = buyer.id
-  if (buyer.sale) return ''
+  if (buyer.sale || invited(state,id)) return ''
   if (id === 'wren') return state.demonstration ? '' : 'Show Wren a dagger in the journal.'
   if (id === 'wulfric') return !state.supplier ? 'Ask Wren after her pair sale or buy Nell’s charcoal on two days.' :
     visited ? '' : 'Visit Wulfric in '+wharf+'.'
@@ -37,9 +38,7 @@ export function access(state:Career, buyer:Buyer) {
 // private meeting without revealing it to other customers.
 export function acquaintance(state:Career, buyer:Buyer) {
   const id = buyer.id
-  return !!buyer.sale || state.archive.some(p => p.patronId === id) ||
-    state.shop!.shift.deliveries?.some(o => o.patronId === id) ||
-    state.setSales?.some(s => s.quote.buyer === id) ||
+  return served(state,id) ||
     (id === 'wren' && !!state.demonstration) || (id === 'nell' && !!state.woolfordTrade) ||
     (id === 'wulfric' && state.ironPurchase != null)
 }
@@ -50,7 +49,7 @@ export function tasteSource(state:Career, target:Buyer) {
   return state.customers?.buyers.find(b => b.sale && b.contacts.includes(target.id))
 }
 
-export const partBonus = 8, stageBonus = 6, goodScore = 75
+export const partBonus = 8, stageBonus = 6
 
 // A single purchase from existing stock, independent of all commissioned work.
 export function customerQuotes(state:Career, buyer:Buyer) {

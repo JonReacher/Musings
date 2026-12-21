@@ -30,10 +30,12 @@ export type Piece = Signature &
     f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string
     trustGain?: number; standing?: number; referral?: boolean; verdict?: string; promise?: string
     request?: Request; plan?: Plan; finished?: Finished
+    results?: import('./workpiece').Workpiece['results']
   }
 export type Career = {
   customers?: import('./customers').Customers
   setSales?: { quote:{ buyer:string } }[]
+  pairOrder?: { buyer:string; orderId:string; higher:boolean; minimum:string; price:number }
   playMs?:number
   firstSwordMs?:number
   firstSwordDeliveryMs?:number
@@ -157,8 +159,17 @@ function storyCount(state) {
   return state.count - (state.shop?.apprentice?.lateKnives ?? 0)
 }
 
+// Use one client history across counters. Only work supplied by the smith counts.
+export function served(state: Career, id: string) {
+  return !!(state.customers?.buyers.some(b => b.id === id && b.sale) ||
+    state.archive.some(p => p.patronId === id) ||
+    state.shop?.shift?.deliveries?.some(o => o.patronId === id) ||
+    state.setSales?.some(s => s.quote.buyer === id) ||
+    (id === 'wren' && state.pairSale))
+}
+
 function firstApproach(state: Career, patronId: string, progress: number) {
-  return state.shop?.independent ? !state.archive.some(p => p.patronId === patronId) :
+  return state.shop?.independent ? !served(state,patronId) :
     storyCount(state) === progress
 }
 

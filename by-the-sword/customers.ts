@@ -25,6 +25,7 @@ export type Buyer = {
 export type Customers = {
   seed:number; buyers:Buyer[]
   toolDays?:Record<number,number>
+  invitations?:import('./referrals').Invitation[]
 }
 
 // Two local acquaintances and a working relationship are part of each person's
