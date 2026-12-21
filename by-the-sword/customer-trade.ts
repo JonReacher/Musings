@@ -1,3 +1,5 @@
+import { fenIron, fenPremium } from './billets'
+import { post } from './cashbook'
 import { spreadWord } from './apprenticeship'
 import { offers, firstBriefReturn, refusalDays, served, type Career, type Piece } from './career'
 import { planContest, contestReport, witnessedWin, courses, courseFor, courseResult } from './contests'
@@ -168,10 +170,25 @@ export function masterworkOffer(state:Career, buyer:Buyer, job = requestFor(stat
   return {...job,masterwork:courseFor(job.need),price:Math.min(job.budget,base+partBonus+stageBonus)}
 }
 
+// The customer can still choose the ordinary Masterwork price. The higher
+// bid commits the smith to an actual billet, even after a week rolls over.
+export function fenPrice(job:CustomerRequest) {
+  return Math.min(job.budget,job.price+fenPremium)
+}
+
+export function fenOffer(state:Career, job?:CustomerRequest):CustomerRequest | undefined {
+  if (!state.shop?.blackfen || !job?.masterwork || job.source || job.budget <= job.price) return
+  return {...job,source:fenIron.id,price:fenPrice(job)}
+}
+
 function currentBuyer(state:Career, terms:CustomerRequest) {
   const buyer = state.customers?.buyers.find(b => b.id === terms.patronId)
   if (!buyer) return
-  const current = terms.masterwork && !buyer.accepted ? masterworkOffer(state,buyer) : requestFor(state,buyer)
+  let current = requestFor(state,buyer)
+  if (terms.masterwork && !buyer.accepted) {
+    current = masterworkOffer(state,buyer,current)
+    if (terms.source) current = fenOffer(state,current)
+  }
   if (JSON.stringify(current) === JSON.stringify(terms)) return buyer
 }
 
@@ -204,6 +221,7 @@ export function requestedParts({need,contrast,copy}:CustomerRequest) {
 export function requirements(terms:CustomerRequest) {
   return requestedParts(terms).map(f => detailName(terms.need.type,f)).join(' · ')+
     ' · '+terms.stage+' ≥ '+terms.minimum+
+    (terms.source ? ' · Blackfen billet' : '')+
     (terms.masterwork ? ' · Masterwork · '+courses[terms.masterwork].target : '')
 }
 
@@ -218,6 +236,7 @@ export function requestFits(state:Career, terms:CustomerRequest) {
       if (item.quality !== 'Masterwork') faults.push('Needs Masterwork quality')
       if (!result || !result.suited) faults.push('Needs '+courses[terms.masterwork].target)
     }
+    if (terms.source && item.source !== terms.source) faults.push('Needs a Blackfen billet')
     if (terms.copy && item.id === terms.evidence?.itemId) faults.push('Bring a different sword')
     for (const fit of parts) {
       if (item.parts[fit.slot] !== fit.part) faults.push('Needs '+detailName(need.type,fit))
@@ -246,7 +265,7 @@ function purchase(state:Career, buyer:Buyer, id:number, paid:number) {
   const record = transferRecord(item,'deal-'+serial,s.day,buyer.name)
   if (!claimItem(s,id)) return false
   state.dealSerial = serial
-  state.silver += paid
+  post(state,'sales',paid,buyer.name+' · #'+id)
   const title = buyer.copyOffer ? 'Matching sword' : buyer.sale ? 'Repeat work' : buyer.accepted ? 'Request' : 'Stock sale'
   const receipt = {...record, patronId:buyer.id, regionId:buyer.regionId, client:buyer.name,
     day:s.day, title:title+' · '+buyer.name, paid, gain:0,

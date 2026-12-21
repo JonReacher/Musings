@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { recordDemand } from './demand'
 import { spreadWord } from './apprenticeship'
 import { assistants, worker, type Assistant } from './assistants'
@@ -25,7 +26,7 @@ export function stable(s) {
 export function buyTransport(state, kind: Transport) {
   const s = state.shop, price = stablePrices[kind]
   if (!(state.silver >= price) || owned(s,kind) >= assistants.length) return false
-  state.silver -= price
+  post(state,'investments',-price,'Stable · '+kind)
   const equipment = s.shift.stable ??= {}
   equipment[kind] = owned(s,kind) + 1
   return true
@@ -152,7 +153,7 @@ export function dispatchTrip(state, preview: Quote) {
   if (order?.seller && !orderLot(state,order.seller,q.minute)) return false
   if (town === 'Wulfhamstead' && !order && q.lines.some(line => line.supply?.id === 'charcoal'))
     recordCharcoal(state,q.minute)
-  state.silver -= q.cost - (order?.total ?? 0)
+  post(state,'supplies',-(q.cost - (order?.total ?? 0)),person.name+' · '+town+' goods')
   const pieces = []
   for (const line of q.lines) {
     if (line.itemId) pieces.push(claimItem(s,line.itemId))
@@ -179,7 +180,7 @@ export function finishTrip(state, person: Assistant, trade: Trade) {
     if (line.billet) (s.billets ??= {})[line.billet] = bundles(s,line.billet) + line.quantity
   }
   lots(s)
-  state.silver += trade.income
+  post(state,'sales',trade.income,person.name+' · '+trade.town+' return')
   const region = trade.town === 'Acworth' ? river : trade.town === 'Wulfhamstead' ? 'woolford' : undefined
   if (region) for (const item of trade.pieces) recordDemand(state,region,item)
   const news = trade.pieces.some(item => spreadWord(s,item))

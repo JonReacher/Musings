@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { take, type Shop } from './smithy'
 
 export type OrderRef = { patronId: string; orderId: string; regionId: string }
@@ -55,7 +56,7 @@ export function dispatchGift(
     return null
   const item = claimItem(state.shop, itemId)
   if (!item) return null
-  state.silver -= fee
+  post(state,'expenses',-fee,'Gift carriage · #'+itemId)
   const shipment: Shipment = {
     id: 'gift-' + itemId,
     patronId,

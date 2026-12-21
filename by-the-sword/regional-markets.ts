@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { spreadWord } from './apprenticeship'
 import type { Career, Piece } from './career'
 import { availableStock } from './customer-trade'
@@ -62,7 +63,7 @@ export function sellAtMarket(state:Career, preview:Quote) {
   sales.push({...record,regionId:q.regionId,client,title:'Market sale · '+client,day:s.day,
     gross:q.gross,freight:q.fee,paid:q.paid,gain:0})
   state.dealSerial = serial
-  state.silver += q.paid
+  post(state,'sales',q.paid,client+' · #'+q.id+(q.fee ? ' after freight' : ''))
   spreadWord(s,item)
   recordDemand(state,q.regionId,item)
   advanceWork(state,marketMinutes)

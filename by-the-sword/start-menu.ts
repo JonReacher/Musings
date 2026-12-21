@@ -84,6 +84,9 @@ const guide = `<h2>Your first shift</h2>
 <p>Hire an assistant for 30 silver. Each earns 4 silver at midnight. Choose Assign work to reserve materials and stamina. Everyone works while you work or sleep. In Journal → Staff you can switch assistants and cancel waiting jobs.</p>
 <p>Open Assistants to check progress or pay overdue wages. To fire an assistant, settle their wages and let the current job finish. Hiring them again costs 30 silver.</p>
 <p>Any assistant can collect paid supplies from the weekly stock through Staff. Each lot takes 30 minutes. These local pickups need no horse.</p>
+<h2>Workshop accounts</h2>
+<p>Open Journal → Accounts to see deposits, final payments and what remains after payroll. Goods on the road count toward your estimated wealth. You can spend the proceeds once your assistant returns.</p>
+<p>Buy Blackfen iron rights once for 240 silver. Pick up an extra billet at Trade for 6 silver each week. It replaces two wrought iron bars at the Forge. Some returning customers will pay more for a Masterwork sword made with this iron. Check what the buyer can still afford before choosing a price.</p>
 <h2>The maker’s mark</h2>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark to update it. Earlier pieces keep their original signatures.</p>
 <h2>From forge to patron</h2>

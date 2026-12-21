@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { stock } from './gifts'
 import { members } from './sets'
 import { transferRecord } from './provenance'
@@ -90,7 +91,7 @@ export function sellPair(state: Career, quote: PairQuote) {
   for (const id of current.ids) claimItem(shop, id)
   state.dealSerial = serial
   state.pairSale = { ...current, dealId, minute:calendarMinute(shop), items }
-  state.silver += current.paid
+  post(state,'sales',current.paid,'Wren · dagger pair')
   return true
 }
 
@@ -131,7 +132,7 @@ export function lotOffer(state: Career, seller: Seller) {
 export function orderLot(state: Career, seller: Seller, minute: number) {
   const offer = supplierOffer(state, seller)
   if (!offer?.available || offer.minute !== minute) return false
-  state.silver -= offer.price
+  post(state,'supplies',-offer.price,seller === ironMerchant.id ? 'Wulfric · iron' : 'Nell · charcoal')
   if (seller === ironMerchant.id) state.ironPurchase = minute
   else recordCharcoal(state,minute)
   return true

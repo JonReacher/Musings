@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { employed, payArrears, worker, wage, type Assistant } from './assistants'
 import { tripActivity } from './trade-trips'
 import { supplies, supplyOffer, supplyQuantity, collect, pickupMinutes } from './supplies'
@@ -126,7 +127,7 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
                   'Sell ' + qty + ' · ' + price + ' silver',
                   () => {
                     x.goods[i] -= qty
-                    state.silver += price
+                    post(state,'sales',price,j.name+' × '+qty)
                     commit('Stock sold')
                   },
                   x.goods[i] >= qty,

@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { assistants, worker, type Assistant } from './assistants'
 import { lots } from './craft'
 import { forgeCost, level, refiningCosts, type Shop } from './smithy'
@@ -117,7 +118,7 @@ export function collect(state, id: string, count: number, person: Assistant = as
   if (!good) return false
   const { price, energy, allowed } = supplyOffer(state, good, count, person)
   if (!allowed || !reserveLocal(s, good, count)) return false
-  state.silver -= price
+  post(state,'supplies',-price,person.name+' · '+supplyQuantity(good,count))
   const w = worker(s,person)
   w.energy -= energy
   w.queue.push({
@@ -130,7 +131,7 @@ export function collect(state, id: string, count: number, person: Assistant = as
 
 export function refundPickup(state, purchase) {
   const { id, count, price, week } = purchase
-  state.silver += price
+  post(state,'refunds',price,'Cancelled pickup · '+id)
   const s = state.shop
   const stock = localStock(s)
   if (stock.week !== week) return

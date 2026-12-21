@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { names } from './marks'
 import { learning, takeLetter, closeLetter } from './apprenticeship'
 import { reserved } from './sets'
@@ -35,6 +36,7 @@ export type Piece = Signature &
     results?: import('./workpiece').Workpiece['results']
   }
 export type Career = {
+  accounts?: import('./cashbook').Cashbook
   customers?: import('./customers').Customers
   setSales?: { quote:{ buyer:string } }[]
   pairOrder?: { buyer:string; orderId:string; higher:boolean; minimum:string; price:number }
@@ -392,7 +394,7 @@ export function acceptCommission(state, index = commission(state)?.index) {
   state.active = { ...job, due: state.shop.day + job.days - 1 }
   if (job.matchParts) state.active.draft = {parts:[...job.matchParts]}
   selectJob(state, state.active)
-  state.silver += job.deposit
+  post(state,'deposits',job.deposit,job.client+' · '+job.title+' deposit')
   takeLetter(state.shop,job.deposit,index)
   return true
 }
@@ -534,8 +536,11 @@ export function deliver(state: Career, trial: boolean, item: any) {
     : dispatchPatrol(state,piece)
   const incident = dispute(state,piece)
   const [active, ...otherBriefs] = state.otherBriefs ?? []
+  const next = {...state}
+  post(next,'sales',paid,client+' · '+title+' #'+item.id+' · '+(job.fee-job.deposit)+' fee + '+
+    (item.value || 0)+' stock'+(result.bonus ? ' + '+result.bonus+' finish' : ''))
   return {
-    ...state,
+    ...next,
     ...(patrol && { patrol }),
     ...(incident && { incident }),
     dealSerial,
@@ -544,7 +549,6 @@ export function deliver(state: Career, trial: boolean, item: any) {
     trust,
     royal: state.royal || job.index === 8,
     skill: state.skill + gain,
-    silver: state.silver + paid,
     count: state.count + 1,
     finish: 0,
     archive: [piece, ...state.archive],

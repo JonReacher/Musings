@@ -1,0 +1,11 @@
+#shop[data-station="14"] #desk .leafBody {font-variant-numeric:lining-nums tabular-nums;line-height:1.15}
+#shop[data-station="14"] #desk td {text-align:right;white-space:nowrap;padding-right:8px}
+#shop[data-station="14"] #desk th {padding-left:8px;overflow-wrap:anywhere}
+#shop[data-station="14"] #desk tr.subtotal :is(th,td) {
+  font-weight:bold;color:#572305;border-top:2px solid #804515;
+}
+#shop[data-station="14"] #desk .ironRights h3 {
+  margin:12px 0 4px;font:600 17px Cinzel,serif;color:#652506;
+}
+#shop[data-station="14"] #desk .ironRights .action {margin:0;width:100%}
+#shop[data-station="14"] #desk .ironRights .action:disabled {opacity:.8}

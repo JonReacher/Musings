@@ -440,3 +440,11 @@ Give the existing customers more work before adding names. In the first eight [c
 A Tier I Masterwork sword is worth 170 silver. No regular repeat price covered it. Keep the ordinary request open and offer a separate price when a buyer has seen excellent work and has room in the budget. Ask for the length or recovery they would need at the ropes. This gives a skilled smith a reason to make the next sword personally and a reason to consider the cost of entry. Test the 14-silver maximum premium and the trade between pay and news with players.
 
 Keep the [100-buyer test](../replay-fixture.ts) out of normal careers. It exercises the book, contact graph, day changes, receipts and storage. Duplicating profiles measures capacity without supplying new voices or proving that players want a larger circle. Get feedback on the current incentives before expanding the cast.
+
+## 2026-12-21 · Accounts and investment
+
+Record silver at the point of payment. Reading Collection cannot reconstruct a historical purse because it omits earlier purchases, refunds and payroll. Keep the starting balance and running totals beside twelve recent entries. Use the existing queues, workers and item records for [current assets and liabilities](../accounts.ts). This keeps a prepaid lot from becoming a second bill on delivery. Quote unsold cargo separately from available silver. Show the next payroll before the smith commits money and count only actual arrears as debt.
+
+Give a prosperous smith [a separate weekly source](../README.md#accounts-and-blackfen-iron). Rights cost 240 silver once and each Blackfen billet costs 6. With no automatic purchase the player can walk away for a season. The allotment leaves ordinary trade and assistant routes available. Use the existing two-bar substitution and preserve the supplied iron through the same personal hammer, quench and grind.
+
+Keep both earlier prices. A third price buys specific iron and can leave the customer short of the entry fee. In seed 22, Agnes pays up to 18 extra. That leaves 12 after the billet price, before considering the two bars saved, labor or lost introductions. Ask players whether that trade makes the rights worth buying. These are initial prices for playtesting.

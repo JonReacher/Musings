@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { learning, spreadWord } from './apprenticeship'
 import { ranks } from './craft'
 import { dismantle, members, memberWeight, pairing, reserved, setValue } from './sets'
@@ -88,7 +89,7 @@ export function sellSet(state, quote?: Quote) {
   if (now.orderId) delete state.pairOrder
   state.dealSerial = serial
   ;(state.setSales ??= []).unshift(sale)
-  state.silver += now.price
+  post(state,'sales',now.price,buyer.name+' · matched set')
   for (const piece of pieces) spreadWord(s,piece)
   changeReputation(state,buyer.region,1)
   return true

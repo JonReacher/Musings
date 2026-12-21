@@ -89,8 +89,8 @@ export function lateWorld(scale = false) {
   return s
 }
 
-export function sword(s:ReturnType<typeof workshop>, job:CustomerRequest, intent:number) {
-  assert(beginWork(s.shop,0,drawing(job),s.signature!,1,()=>{},undefined,preset(0,intent)))
+export function sword(s:ReturnType<typeof workshop>, job:CustomerRequest, intent:number, source?:string) {
+  assert(beginWork(s.shop,0,drawing(job),s.signature!,1,()=>{},undefined,preset(0,intent),source))
   const id = s.shop.serial
   const strikes = [0,0,1,1,2,2].map(zone=>({zone,elapsed:600}))
   assert(resolveStage(s,id,'hammer',hammer,{strikes},()=>{}))

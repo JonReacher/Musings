@@ -1,8 +1,9 @@
+import { post } from './cashbook'
 import { learning } from './apprenticeship'
 import { assistants, wage, worker, type Assistant } from './assistants'
 import { finishTrip } from './trade-trips'
-import { billet, bundles } from './billets'
-import { supplies, supplyOffer, reserveLocal, receive, refundPickup, forageOffer, forageMinutes } from './supplies'
+import { billet, bundles, concessionPrice, fenIron } from './billets'
+import { supplies, supplyOffer, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes } from './supplies'
 import { reserved } from './sets'
 import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
 import { settleContests } from './contests'
@@ -171,7 +172,7 @@ export function refreshment(state, i) {
   )
     return ''
   const gain = Math.min(food.gain, 120 - s.stamina)
-  state.silver -= food.price
+  post(state,'expenses',-food.price,food.name)
   s.stamina += gain
   ;(x.meals ??= [])[i] = s.day
   return food.name + ' · +' + gain + ' stamina'
@@ -257,7 +258,7 @@ export function advanceMinutes(state, minutes) {
       if (!w.hired) continue
       w.debt += wage
       const paid = Math.min(w.debt, state.silver)
-      state.silver -= paid
+      post(state,'wages',-paid,person.name+' · wages')
       w.debt -= paid
       x.message = person.name + ' received ' + paid + ' silver. Balance due ' + w.debt
     }
@@ -388,7 +389,7 @@ export function deliver(state, o) {
     for(const piece of pieces) transferItem(s,piece.id,items)
   }
   unlink(s, o.orderId)
-  state.silver += o.pay
+  post(state,'sales',o.pay,name+' · village order')
   x.deliveries ??= []
   x.deliveries.push({...o,items,day:s.day})
   changeReputation(state,o.regionId,rep)
@@ -504,18 +505,34 @@ export function forage(state) {
 export function buySupply(state, id: string) {
   const good = supplies.find(g => g.id === id)
   if (!good || !supplyOffer(state,good).allowed || !reserveLocal(state.shop,good,1)) return false
-  state.silver -= good.price
+  post(state,'supplies',-good.price,'Trade · '+good.label)
   advanceWork(state,15)
   receive(state.shop,good,1)
   return true
 }
 
+// The concession reserves a separate weekly delivery. Missed weeks lapse.
+export function secureIron(state) {
+  const s = state.shop
+  if (s.blackfen || !(state.silver >= concessionPrice)) return false
+  post(state,'investments',-concessionPrice,'Blackfen iron rights')
+  s.blackfen = {day:s.day}
+  return true
+}
+
+export function fenAvailable(s) {
+  return !!s.blackfen && s.blackfen.collectedWeek !== localStock(s).week
+}
+
 export function buyBillet(state, id: string) {
   const b = billet(id)
-  if (!b || b.id !== 'acworth' || !(state.silver >= b.price)) return false
+  if (!b || !(state.silver >= b.price)) return false
   const s = state.shop
-  if (!reserveLocal(s, { metal:1, fuel:0 }, 1)) return false
-  state.silver -= b.price
+  if (b === fenIron) {
+    if (!fenAvailable(s)) return false
+    s.blackfen.collectedWeek = localStock(s).week
+  } else if (b.id !== 'acworth' || !reserveLocal(s, { metal:1, fuel:0 }, 1)) return false
+  post(state,'supplies',-b.price,b.name+' billet')
   s.billets ??= {}
   s.billets[id] = bundles(s,id) + 1
   advanceWork(state,b.minutes)

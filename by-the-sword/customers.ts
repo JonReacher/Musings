@@ -20,6 +20,7 @@ export type CustomerRequest = {
   patronId:string; need:Need; stage:Stage; minimum:number; price:number; budget:number
   contrast?:{slot:number; part:number; from?:number}
   masterwork?:'double'|'reach'
+  source?:'blackfen'
   copy?:{parts:number[]; name?:string}
   evidence?:{source:string; dealId:string; itemId:number; score?:number; contest?:boolean}
 }

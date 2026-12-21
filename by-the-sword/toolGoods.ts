@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { firstWeapon, toolDay, toolTask } from './apprenticeship'
 import { level, spend } from './smithy'
 import { jobs, init, duration, visitors, forecast } from './shift'
@@ -62,7 +63,7 @@ export function sellGoods(user, i, n) {
   if (!sale || !Number.isInteger(n) || n < 1) return ''
   s.shift.goods[i] -= qty
   lots(s)
-  user.silver += sale
+  post(user,'sales',sale,jobs[i].name+' × '+qty)
   const paid = 'Sold ' + qty + ' · +' + sale + ' silver'
   if (user.customers && !user.customers.toolDays?.[i]) {
     const days = user.customers.toolDays ??= {}

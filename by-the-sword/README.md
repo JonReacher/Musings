@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 31 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 32 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -223,13 +223,29 @@ The customer list shows the family and price of repeat work. Each buyer has thre
 
 At **Smithing 62**, look for **Masterwork** in the customer list. A returning sword buyer who saw a score of at least 90 in their favorite stage and can spend more than 170 silver may offer two prices.
 
-1. Choose **Compare Masterwork** to see the second price, the measurements and how your stock compares. You can switch back for free. Accept one price to fix the agreement. Declining either sets the job aside for three days.
+1. Choose **Compare Masterwork** to see the second price, the measurements and how your stock compares. You can switch back for free. Accept one price to fix the agreement. Declining any price sets the job aside for three days.
 2. For the higher price, make a signed Tier I Masterwork sword with the requested fittings. Aim for at least 90 at every station. Try **Counterattack** for the double cut (recovery of 372 ms or less) or **Long reach** for the far cut (length of at least 86 cm).
 3. Check the finished measurements before delivery. A shorter sword may still sell at [Trade](#regional-markets). Check the buyer’s remaining silver too. The 12-silver [contest entry](#independent-lives) can put a witness in front of your work.
 
 In one late seed 22 career, Agnes offered 139 silver for a plain guard and flax grip, or 184 for a Masterwork fit for the far cut. She could still afford entry. In seed 42 her 172-silver offer used the whole purse.
 
 The [simulation](replayability.test.ts) and `node replayability.browser.test.cjs` compare long careers, repeat orders and both save paths. The public game has 15 buyers. The larger population is a test fixture.
+
+### Accounts and Blackfen iron
+
+Open **Journal → Accounts** to see your cashbook beside the workshop’s estimated value. Check what you can spend after the next payroll and any overdue wages. The cashbook starts with your purse at the first payment recorded in this version. It keeps running totals and the last twelve payments. Older receipts stay in Collection.
+
+Mara’s 6-silver deposit counts toward her 30-silver fee. Bring her an 85-silver sword on time in the finish she likes and she hands over 114 more. A late delivery pays 109 more. Open orders show the fee still due.
+
+Prepaid goods count toward your wealth while an assistant collects them. Sale proceeds become spendable on return. The estimate includes reserved materials, stock, horses, wagons, the bench upgrade and iron rights. Outstanding wages reduce it. The midnight forecast helps you decide whether to invest.
+
+1. Check **Blackfen iron** for current offers. Permanent rights cost **240 silver**. You can keep trading without them.
+2. At **Trade**, pay **6 silver** and spend 15 working minutes to collect one extra billet per week. An unused allowance expires when the weekly stocks reset. Collected billets stay in stock. Acworth keeps its own allowance.
+3. In **Commissions → Customers**, compare the regular and Masterwork requests with **Blackfen Masterwork**. Buyers with enough silver may offer up to 18 more. Choose one agreement, then make the sword for stock. Select the Blackfen billet and use two ordinary wrought iron bars at the Forge.
+
+In the same late career, Agnes offers 184 for a Masterwork or 202 for Blackfen iron. Taking 202 leaves her just four silver, too little to enter. Taking 184 leaves her 22 and a chance to show your work at the ropes.
+
+Run [the simulation](accounts.test.ts) with `npm run test:sim` and [the browser check](accounts.browser.test.cjs) with `node accounts.browser.test.cjs` on the served build.
 
 ### A blade changes hands
 

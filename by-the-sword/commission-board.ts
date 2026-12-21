@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { learning } from './apprenticeship'
 import { acceptCommission, declineOffer, refusalDays, swordWorkReason, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
 import { reserved } from './sets'
@@ -79,7 +80,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const sell = button('Sell · ' + sale + ' silver', () => confirmAction(
       'Sell #' + item.id + ' for ' + sale + ' silver? The commission stays open.', () => {
         if (!claimItem(s, item.id)) return
-        state.silver += sale
+        post(state,'sales',sale,'Stock · #'+item.id)
         changed()
         render(job, 'Sold #' + item.id + ' · +' + sale + ' silver')
       }))

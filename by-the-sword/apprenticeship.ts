@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import type { Career } from './career'
 import { recordDemand } from './demand'
 import { river } from './transactions'
@@ -171,7 +172,7 @@ export function stableWork(state: Career, deliver: boolean) {
     if (a.edwin !== 'accepted' || s.shift.goods[1] < 4) return false
     s.shift.goods[1] -= 4
     lots(s)
-    state.silver += 9
+    post(state,'sales',9,'Edwin · horseshoes')
     a.edwin = 'delivered'
     quiet(s)
   }
@@ -234,7 +235,7 @@ export function sellStock(state: Career, index: number) {
   const item = take(s,index)
   if (!item) return ''
   const value = item.value || 5
-  state.silver += value
+  post(state,'sales',value,item.name+(item.id ? ' #'+item.id : ''))
   recordDemand(state,river,item)
   const news = spreadWord(s,item) ? ' · +1 renown at River Gate' : ''
   return 'Sold ' + item.name + ' · +' + value + ' silver' + news

@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 import { names } from './atlas/roads'
 import { billets, bundles } from './billets'
 import { supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
@@ -50,7 +51,7 @@ export function buyMarket(state: Career, basket: Basket, minute: number) {
   const s = state.shop!
   if (!reserveWeekly(s,quote.town,quote.allowance)) return false
   state.marketVisit = state.travel!.destinations.length
-  state.silver -= quote.price
+  post(state,'supplies',-quote.price,quote.town+' · market')
   if (basket.charcoal && state.travel!.destinations.at(-1)==='Wulfhamstead') {
     state.supplierVisit = state.marketVisit
     recordCharcoal(state,minute)

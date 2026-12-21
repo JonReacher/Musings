@@ -48,6 +48,7 @@ assert.deepEqual([home.paid,low.paid,ship.paid,changed.paid,job.price],[29,20,22
 const exported = reload(saved)
 assert(sellAtMarket(exported,ship))
 assert.equal(exported.silver,saved.silver+22)
+assert.equal(exported.accounts.sales,saved.accounts.sales+22)
 assert.equal(exported.shop.shift.rep,1)
 assert.deepEqual(exported.shop.items.map(i=>i.id),[2])
 assert.deepEqual(exported.customers.recentSales.map(r=>r.regionId),[river,river,river,'woolford'])

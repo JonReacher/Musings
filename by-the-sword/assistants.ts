@@ -1,3 +1,4 @@
+import { post } from './cashbook'
 export const assistants = [
   { id: 'mira', name: 'Mira', role: 'Charcoal burner' },
   { id: 'aldwin', name: 'Aldwin', role: 'Ironworker' },
@@ -32,7 +33,7 @@ export const employed = s => assistants.filter(person => worker(s, person).hired
 export function hire(state, person: Assistant) {
   const w = worker(state.shop, person)
   if (w.hired || !(state.silver >= hireCost)) return false
-  state.silver -= hireCost
+  post(state,'hiring',-hireCost,'Hire '+person.name)
   w.hired = true
   if (person.id !== 'mira') (state.shop.shift.staff ??= {})[person.id] = w
   return true
@@ -41,7 +42,7 @@ export function hire(state, person: Assistant) {
 export function payArrears(state, person: Assistant) {
   const w = worker(state.shop, person)
   if (!w.hired || !w.debt || state.silver < w.debt) return false
-  state.silver -= w.debt
+  post(state,'wages',-w.debt,person.name+' · arrears')
   w.debt = 0
   return true
 }

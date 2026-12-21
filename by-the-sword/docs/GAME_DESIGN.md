@@ -402,6 +402,12 @@ Take the [collector’s matched daggers](#sets-are-a-core-product). The collecto
 
 Quote the price before a sale. Show what buyer fit, provenance and luxury work such as a jeweled pommel add. Let rival bidders drive up the price of a famous blade. Record large sales, committed expenses, assets, debts and net worth in the ledger. Count each deposit once. As income grows, offer investments that change the next order.
 
+**At River Gate today.** [Accounts](../README.md#accounts-and-blackfen-iron) shows cash movements and estimated net worth side by side. Use the forecast after wages to decide whether to buy Blackfen iron rights. A smith can spend 240 silver once to secure one extra billet each week, then choose whether to pay 6 silver per lot. The allotment lapses at the next restock. It leaves both towns’ weekly supplies available.
+
+An independent smith can quote up to 18 more on a new [Masterwork request](#masterwork-requests) for a sword made with that billet. Respect the buyer’s existing budget. Preview the actual prices and the risk to contest entry before purchase. Preserve a plain Masterwork option and all earlier agreements. A spoiled blade spends the billet. The next lot may be a week away.
+
+Other possibilities for a later career follow.
+
 | Investment | What it lets the player do | What can go wrong |
 | --- | --- | --- |
 | Lease a mine, own charcoal woods or control a mill stream | Secure supplies or power a larger shop | A vein runs dry, a tunnel floods or a collapse cuts output |
@@ -416,7 +422,7 @@ Offer guards for dangerous routes and valuable stock. Theft or sabotage can cost
 
 **Session 30 · Staff.** The [roster](#workshop-assistants) and parallel paid pickups are in place. Preserve them when adding training. Show each wage, arrears, stamina, assignment and finish time. Give each worker one queue. Two workers can collect paid supplies at the same time while the player forges. Share the local allowance across everyone and reserve goods and money when the job is booked. Keep Mira’s current training, wages and queue when loading a career.
 
-**Session 29 · Transport.** Trade now sells horses and wagons with visible prices, availability and owned counts. Include them in the accounts. Keep the map icon separate from these purchases. The smith can still travel alone before hiring anyone.
+**Session 29 · Transport.** Trade now sells horses and wagons with visible prices, availability and owned counts. Accounts includes owned transport at cost even while it is in use. Keep the map icon separate from these purchases. The smith can still travel alone before hiring anyone.
 
 **Session 31 · Journeys.** The [current trips](#assistant-trade-trips) buy extra materials or worn daggers and sell finished stock. Add delivery of a specific commission and test set and deadline handling. Every traveling assistant needs a free horse, including one sent empty-handed. A horse carries up to **three weapons**. Four or more require a wagon as well. Count each member of a set and check the load on both legs, including daggers bought for scrap. Reserve the actual assistant, horse and any wagon until return. A worker collecting local goods needs no mount.
 
@@ -532,7 +538,7 @@ After a sale in the book, the buyer has work again from the following day. The w
 
 ### Masterwork requests
 
-At Smithing 62 a Tier I sword can reach Masterwork. A returning sword customer who saw at least 90 in their favorite stage on their last purchase can offer a [second price](../README.md#returning-customers-and-masterwork-swords) if they have more than the 170-silver stock value. The smith chooses between the regular request and a Masterwork suited to the buyer’s cutting contest. The higher offer is 184 silver, capped at the buyer’s budget. Only one price can be accepted. The choice can decide whether the buyer can enter.
+At Smithing 62 a Tier I sword can reach Masterwork. A returning sword customer who saw at least 90 in their favorite stage on their last purchase can offer a [second price](../README.md#returning-customers-and-masterwork-swords) if they have more than the 170-silver stock value. The smith chooses between the regular request and a Masterwork suited to the buyer’s cutting contest. The standard Masterwork offer is 184 silver, capped at the buyer’s budget. [Blackfen iron](#quotes-and-investments) can open a third price. Only one price can be accepted. The choice can decide whether the buyer can enter.
 
 The book compares stock with the finished length or recovery target. Masterwork grade, matching fittings, a good score in the requested stage and handling all matter. An unsuitable sword stays in stock. Delivery still pays once. A customer lacking the entry fee can buy a qualifying sword.
 

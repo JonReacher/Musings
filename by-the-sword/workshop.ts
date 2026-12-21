@@ -1,10 +1,12 @@
+import { benchPrice, post } from './cashbook'
 import { firstWeapon, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
 import {firstMorning,aside,apprenticeTask,supplyTrip,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
 import {goodsIcon, inventoryCount, sellGoods, toolStock} from './toolGoods'
 import {marketBook} from './market-book'
 import {setBook} from './set-book'
 import {reserved} from './sets'
-import {billets,bundles} from './billets'
+import {accountBook} from './account-book'
+import {billets,bundles,fenIron} from './billets'
 import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron,introductionFor} from './career'
 import {commissionBoard, title, client} from './commission-board'
 import {customerNote} from './customer-book'
@@ -30,7 +32,7 @@ import {ledger} from './ledger'
 import {assistants, employed, worker as assistantState} from './assistants'
 import {buyTransport, horseLoad, stable, stablePrices, wagonLoad} from './trade-trips'
 import {assistantRoster} from './assistant-roster'
-import {busy,work,buyBillet,buySupply,forage,advanceWork,forecast,clock,init,duration} from './shift'
+import {busy,work,fenAvailable,buyBillet,buySupply,forage,advanceWork,forecast,clock,init,duration} from './shift'
 import {firstPerson} from './first'
 import {emblem,spread} from './journal'
 import {recipeBook} from './recipe-book'
@@ -38,7 +40,7 @@ import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
 import {materials as mat,forgeCost,types,perks,level,points,limit,ready,skill,stamina,cost,refiningCosts,refine,smelt} from './smithy'
 
-const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Village orders',13:'Recipe book'}
+const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Village orders',13:'Recipe book',14:'Accounts'}
 for(const station of stations){
  if(station.panel!==null)panelNames[station.panel]=station.id==='display'?'Finest stock':station.name
 }
@@ -458,7 +460,11 @@ function trade(){
  const low=!stock.metal||!stock.fuel
  const recovery=forageOffer(state)
  const found=[recovery.iron&&recovery.iron+' iron ore',recovery.coal&&recovery.coal+' charcoal'].filter(Boolean).join(' + ')
- return marketsButton()+'<small>Acworth · Restock day '+reset+'</small>'+
+ const fen=s.blackfen?action('Blackfen billet · '+fenIron.price+' silver<div class="by">Separate supply · '+
+   (fenAvailable(s)?forecast(s,fenIron.minutes):'Collected · Next lot day '+reset)+'</div>',()=>{
+     if(buyBillet(state,fenIron.id))commit('Collected a Blackfen billet · −'+fenIron.price+' silver')
+   },fenAvailable(s)&&state.silver>=fenIron.price,'buy-blackfen'):''
+ return marketsButton()+fen+'<small>Acworth · Restock day '+reset+'</small>'+
  (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. '+(s.independent?'Check Regional markets before you travel.':'Take silver to Nell in Wulfhamstead. Buy everything in one visit.')+'</p>'+road:'')+
  '<p>Two swords a week · '+stock.metal+' metal lots and '+stock.fuel+' charcoal available. Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
  supplies.map(good=>{
@@ -480,7 +486,12 @@ function trade(){
  },recovery.allowed,'forage')+
  '<hr><small>Workshop</small>'+
  action('Sell from stock →',()=>studio.open(true),true,'tradeStudio')+
- (!s.shift.tools?action('Improve bench · 45 silver · 10% faster routine work',()=>{state.silver-=45;s.shift.tools=true;commit('Bench improved')},state.silver>=45):'')
+ (!s.shift.tools?action('Improve bench · '+benchPrice+' silver · 10% faster routine work',()=>{
+   if(s.shift.tools||state.silver<benchPrice)return
+   post(state,'investments',-benchPrice,'Improved bench')
+   s.shift.tools=true
+   commit('Bench improved')
+ },state.silver>=benchPrice):'')
 }
 function stablePage(){
  const yard=stable(s)
@@ -597,17 +608,17 @@ function render(){
  shop.dataset.station=String(tab)
  $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span class="energy">Stamina <span class="bar"><div style="width:'+100*s.stamina/120+'%"></div></span>'+s.stamina+'</span><span class="coins">'+state.silver+' silver</span>'+link('Inventory ('+inventoryCount(s)+')',()=>open(5),'bag')
  const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span class="energy">'+s.stamina+' stamina</span><strong>Guild Ledger</strong><span class="deskSkill">Smithing '+level(s)+' · '+s.xp+' XP</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
- const categories = new Map([[-1,'Overview'],[5,'Inventory'],[6,'Perks'],[8,offers(s).length?'Orders · '+offers(s).length:'Orders'],[7,'Staff'],[13,panelNames[13]]])
+ const categories = new Map([[-1,'Overview'],[5,'Inventory'],[6,'Perks'],[8,offers(s).length?'Orders · '+offers(s).length:'Orders'],[7,'Staff'],[14,panelNames[14]],[13,panelNames[13]]])
  if(station>=0)categories.set(station,panelNames[station])
  const nav='<div class="deskNav"><div class="categoryBar" role="group" aria-label="Journal categories">'+
-   Array.from(categories,([id,label])=>action(label,()=>open(id),true,id===8?'orders':id===7?'staff':id===13?'recipeBook':'',id===tab?'lit':'')).join('')+
+   Array.from(categories,([id,label])=>action(label,()=>open(id),true,id===8?'orders':id===7?'staff':id===13?'recipeBook':id===14?'accounts':'',id===tab?'lit':'')).join('')+
    '</div>'+(state.signature?link('Mark',edit,'editMark'):'')+'</div>'
  const top='<h1>'+panelNames[tab]+'</h1>'
  const guide=tab<0&&(s.independent||s.apprentice&&!s.apprentice.morning)?link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide'):''
- const advice=tab===13?'':'<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
+ const advice=tab>=13?'':'<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
  const page=tab<0?spread([s.independent?'Independent smith':learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
    advice+(!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina<plannedCost().energy:stamina(s)<forgeCost(3,1).energy)?action('Low stamina · Walk to rest',()=>go(4)):'')+
-   [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon)][tab]()
+   [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon),()=>accountBook(state,action,commit,()=>go(2))][tab]()
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()

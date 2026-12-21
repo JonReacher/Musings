@@ -2,7 +2,7 @@ import { refusalDays, served, type Career } from './career'
 import { contestFor, contestReport, courseFor, courses, entryFee } from './contests'
 import { districts, latestPurchase, type Buyer, type CustomerRequest } from './customers'
 import { access, acquaintance, acceptRequest, customerQuotes, declineRequest, deliverRequest, detailName,
-  masterworkOffer, partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, tasteSource } from './customer-trade'
+  fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, tasteSource } from './customer-trade'
 import { declineInvitation, distantScore, goodScore, introduce, invitation, invited, propose, spokenToday } from './referrals'
 import { need as skill } from './craft'
 import { emblem } from './journal'
@@ -83,6 +83,7 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
   return '<section class="customerRequest"><div class="wordHead"><small>'+heading+'</small>'+
     '<b>'+price+' silver</b></div><strong>'+requirements(terms)+'</strong>'+
     (history ? '<div class="requestWhy">'+history+'</div>' : '')+
+    (terms.source ? '<div class="requestWhy">Collect at Trade. At the Forge choose the Blackfen billet and two wrought iron bars.</div>' : '')+
     (terms.masterwork && !inspection ? '<div class="requestWhy">Forge a signed sword for stock. Aim for 90 or more at all three stations.</div>' : '')+
     (inspection || (!terms.masterwork && (b.accepted || last || terms.copy) ? '<div class="requestWhy">Make for stock at Smithing '+skill(terms.need.type,tier)+
       '. Bring a signed, unequipped piece of Common quality or better, free of orders and sets.</div>' : ''))+
@@ -105,10 +106,11 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     document.getElementById('openCustomers')?.focus({preventScroll:true})
   }
 
-  function show(b:Buyer, message = '', premium = false) {
+  function show(b:Buyer, message = '', premium = false, fen = false) {
     const ordinary = requestFor(state,b)
     const masterwork = masterworkOffer(state,b,ordinary)
-    const request = premium && masterwork ? masterwork : ordinary
+    const special = fenOffer(state,masterwork)
+    const request = fen && special ? special : premium && masterwork ? masterwork : ordinary
     const alternative = premium ? ordinary : masterwork
     const fits = request ? requestFits(state,request) : []
     const {stage,need} = request ?? b
@@ -196,10 +198,11 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       <div class="boardBody"><div class="orderList">${local.map(p => {
         const job = p === b ? ordinary : requestFor(state,p)
         const extra = p === b ? masterwork : job && masterworkOffer(state,p,job)
+        const highest = fenOffer(state,extra)
         const label = p.accepted ? 'Accepted' : p.copyOffer ? 'Match' : extra ? 'Masterwork' : p.sale ? job ? 'Repeat' : 'Sold' :
           job?.evidence?.contest ? 'Witness' : !access(state,p) ? types[p.need.type] : tasteSource(state,p) ? 'Hint' : 'Find'
         const quote = job && (p.sale || p.accepted) ? types[job.need.type]+' · '+job.price+
-          (extra ? ' or '+extra.price : '')+' silver' : ''
+          (highest ? ' / '+extra!.price+' / '+highest.price : extra ? ' or '+extra.price : '')+' silver' : ''
         return '<button data-buyer="'+escape(p.id)+'" aria-pressed="'+(p === b)+'"><span><b>'+escape(p.name)+'</b>'+
           quote+'</span><em>'+(openLetter(p) ? 'Invited' : label)+'</em></button>'
       }).join('')}</div>
@@ -210,6 +213,8 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         ${message ? '<div role="status">'+message+'</div>' : ''}${history}
         ${masterwork && alternative ? '<button id="compareRequest">'+
           (premium ? 'View regular request' : 'Compare Masterwork')+' · '+alternative.price+' silver</button>' : ''}
+        ${special && masterwork ? '<button id="compareIron">'+
+          (fen ? 'Masterwork · '+masterwork.price : 'Blackfen Masterwork · '+special.price)+' silver</button>' : ''}
         ${preview}
         ${upcoming ? '<div class="requestWhy">'+upcoming+'</div>' : ''}
         ${trail ? '<div class="requestWhy">'+trail+'</div>' : ''}
@@ -221,6 +226,11 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const img = book.querySelector('img')
     if (img) img.onerror = () => img.remove()
     book.querySelector<HTMLButtonElement>('#closeCustomers')!.onclick = () => book.close()
+    const iron = book.querySelector<HTMLButtonElement>('#compareIron')
+    if (iron) iron.onclick = () => {
+      show(b,'',true,!fen)
+      book.querySelector<HTMLButtonElement>('#compareIron')?.focus()
+    }
     const compare = book.querySelector<HTMLButtonElement>('#compareRequest')
     if (compare) compare.onclick = () => {
       show(b,'',!premium)
@@ -265,7 +275,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         (sale || request.copy ? '' : ' This replaces the stock offer.'), () => update(acceptRequest(state,request)))
       book.querySelector<HTMLButtonElement>('#declineRequest')!.onclick = () => confirmAction(
         request.copy ? 'Pass on this matching sword for good? The resale stands. Other work stays open.' :
-          (b.accepted ? 'Release' : 'Decline')+(masterwork ? ' both prices' : ' this request')+' until day '+(state.shop!.day+refusalDays)+
+          (b.accepted ? 'Release' : 'Decline')+(special ? ' all three prices' : masterwork ? ' both prices' : ' this request')+' until day '+(state.shop!.day+refusalDays)+
           '? You keep your stock and other work.', () => update(declineRequest(state,request)))
       for (const el of book.querySelectorAll<HTMLButtonElement>('[data-deliver]')) el.onclick = () => {
         const fit = fits[Number(el.dataset.deliver)]

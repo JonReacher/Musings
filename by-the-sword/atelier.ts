@@ -1,7 +1,7 @@
 import { firstWeapon, daggerWait, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
 import { apprenticeTask, supplyTrip, lessonName, teach } from './apprentice-ui'
 import {reserved} from './sets'
-import {billet,billets,bundles} from './billets'
+import {billet,billets,bundles,fenIron} from './billets'
 import {evidence} from './provenance'
 import {fitReport,forgeJob,jobById} from './career'
 import {markets,marketPrice} from './regional-markets'
@@ -114,7 +114,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    locked?'Learn this tier at Smelt':
    s.stamina<d.energy?'Need '+d.energy+' stamina · Rest at the cot':
    s.stock[1]<d.charcoal?'Need charcoal':
-   source&&!bundles(s,source.id)?'Buy a billet '+(source.id==='acworth'?'at Trade':'in Wulfhamstead'):
+   source&&!bundles(s,source.id)?'Buy a billet '+(source.id==='wulfhamstead'?'in Wulfhamstead':'at Trade'):
    s.stock[d.mat]<d.bars?'Need '+d.bars+' '+materials[d.mat]+(d.bars===1?' bar':' bars')+
      (source?' with the billet':billets.some(b=>b.material===d.mat&&bundles(s,b.id))?' · Scroll to choose a billet':''):''
  $('aTop').innerHTML='<div><small>River Gate · Career</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" '+(stock||tools?'':'hidden')+'>Design</button><button id="leave">Exit ×</button></div>'
@@ -215,6 +215,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    const hint=document.createElement('p')
    hint.className='preferred customerPlan'
    hint.textContent=buyer.name+' · '+(fit ? fit.reason||'Deliver in Customers' : requirements(terms))+' · '+terms.price+' silver'
+   if(!stock&&terms.source===fenIron.id)
+     hint.textContent+=source===fenIron?' · Iron selected':bundles(s,fenIron.id)?' · Choose Blackfen below':' · Collect at Trade'
    list.prepend(hint)
  }
  assignmentButton()
