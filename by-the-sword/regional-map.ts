@@ -64,11 +64,11 @@ function deliveries(state, region: string) {
 }
 
 // Journal landing action. Refresh the desk after a stock change.
-export function mapEntry(state, action, save: () => void, refresh: () => void) {
-  return action('Regional map & gifts', () => openMap(state, save, refresh), true, 'regionalMap')
+export function mapEntry(state, action, save: () => void, refresh: () => void, localTrade: () => void) {
+  return action('Regional map & gifts', () => openMap(state, save, refresh, localTrade), true, 'regionalMap')
 }
 
-export function openMap(state, save: () => void, refresh: () => void) {
+export function openMap(state, save: () => void, refresh: () => void, localTrade: () => void) {
   const dialog = document.createElement('dialog')
   dialog.className = 'county'
   dialog.setAttribute('aria-label', 'Regional map and gifts')
@@ -92,6 +92,8 @@ export function openMap(state, save: () => void, refresh: () => void) {
     save,
     close: () => dialog.close(),
     post,
+    buySupplies:market,
+    localTrade:()=>dialog.close('trade'),
     visitWulfric:(returnTo,leave) => meetWulfric(state,returnTo,leave),
     visitNell(stop, returnTo, leave, showLetters) {
       const available = stock(state).length
@@ -137,17 +139,21 @@ export function openMap(state, save: () => void, refresh: () => void) {
     unmount()
     dialog.remove()
     refresh()
+    if (dialog.returnValue==='trade') return localTrade()
     document.getElementById('regionalMap')?.focus({ preventScroll: true })
   }
   function market(returnTo: HTMLElement) {
+    const goods=marketGoods(state)
+    if (!goods.length) return
+    const town=state.travel.destinations.at(-1)
     const basket: Basket = {}
     const panel = document.createElement('dialog')
     panel.className = 'couriers market'
-    panel.setAttribute('aria-label','Wulfhamstead market')
-    panel.innerHTML = `<div class="countyHead"><h2>Wulfhamstead</h2><button data-back>Back to map</button></div>
+    panel.setAttribute('aria-label',town+' market')
+    panel.innerHTML = `<div class="countyHead"><h2>${escape(town)}</h2><button data-back>Back to map</button></div>
       <p>Supplies for River Gate · ${state.silver} silver in hand</p>
-      <p>Two wrought iron cost ${wroughtCost} silver. Refine ore with two charcoal or smelt a worn dagger with one. A billet replaces both bars at the Forge.</p>
-      ${marketGoods.map(g => `<div class="marketRow"><span>${g.display}<br>${g.price} silver</span>
+      <p>Two wrought iron cost ${wroughtCost} silver. Refine ore with two charcoal or smelt a worn dagger with one. ${town==='Wulfhamstead'?'A billet replaces both bars at the Forge.':''}</p>
+      ${goods.map(g => `<div class="marketRow"><span>${g.display}<br>${g.price} silver</span>
         <button data-remove="${g.id}" aria-label="Remove ${g.display}">−</button>
         <b data-count="${g.id}">0</b>
         <button data-add="${g.id}" aria-label="Add ${g.display}">+</button></div>`).join('')}
@@ -164,7 +170,7 @@ export function openMap(state, save: () => void, refresh: () => void) {
           panel.close()
         }
       }
-      for (const {id,price} of marketGoods) {
+      for (const {id,price} of goods) {
         const count = basket[id] ?? 0
         panel.querySelector('[data-count="' + id + '"]')!.textContent = String(count)
         const add = panel.querySelector<HTMLButtonElement>('[data-add="' + id + '"]')!
@@ -176,7 +182,12 @@ export function openMap(state, save: () => void, refresh: () => void) {
       }
     }
     panel.querySelector<HTMLButtonElement>('[data-back]')!.onclick = () => panel.close()
-    panel.onclose = () => { panel.remove(); returnTo.focus({preventScroll:true}) }
+    panel.onclose = () => {
+      panel.remove()
+      if (!dialog.open) return
+      host.dispatchEvent(new Event('marketclose'))
+      returnTo.focus({preventScroll:true})
+    }
     dialog.append(panel)
     update()
     panel.showModal()

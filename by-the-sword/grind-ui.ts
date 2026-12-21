@@ -4,7 +4,7 @@ import { prepareGrind, stopForgeSound } from './forge-audio'
 import { confirmAction } from './pad-dialog'
 import { padHandlers } from './gamepad'
 import {
-  alignment, drift, grind, improvementLimit, inspectPass, liftHalfWidth, onTarget, reworkOffer, stockPass, reworkStock,
+  alignment, drift, grind, improvementLimit, inspectPass, wheelBands, onTarget, reworkOffer, stockPass, reworkStock,
   sections, step, sweepMs, timing, type Pass, type Trace,
 } from './grind'
 import { coach, type Practice } from './station-lesson'
@@ -86,7 +86,9 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   const lesson = 'lesson' in job ? job.lesson : undefined
   const retry = 'shop' in job ? job.retry : undefined
   const settings = 'shop' in job ? retry?.settings ?? job.shop.pending[0].challenges.grind : job.lesson.settings
-  const sweep = sweepMs(settings), liftHalf = liftHalfWidth(settings)
+  const sweep = sweepMs(settings), bands = wheelBands(settings)
+  const {angle:angleHalf, lift:liftHalf, bronzeAngle, bronzeLift} = bands
+  const range = bevelDegrees(50-angleHalf) + '–' + bevelDegrees(50+angleHalf) + '°'
   const trace: Trace = { passes: retry?.passes ?? [] }
   const dialog = document.createElement('dialog')
   dialog.id = 'grind'
@@ -99,8 +101,8 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
       <canvas></canvas>
     </div>
     <div class="play">
-      ${gauge('angle', 'Bevel · 18–22°')}${gauge('time', 'Lift')}
-      <p><span class="forgeKeys">Use ← / →</span><span class="forgePad" data-pad="LS">Steer</span> to keep the angle in gold.<br>Hold <span class="forgeKeys">Space or Contact</span><span class="forgePad" data-pad="RT"></span> and release when Lift reaches gold.</p>
+      ${gauge('angle', 'Bevel · ' + range)}${gauge('time', 'Lift')}
+      <p><span class="forgeKeys">Use ← / →</span><span class="forgePad" data-pad="LS">Use</span> to steer. Gold is best. Bronze scores less.<br>Hold <span class="forgeKeys">Space or Contact</span><span class="forgePad" data-pad="RT"></span> and release at 50 on Lift.</p>
       <div class="keys">
         <button data-pad="LS" aria-label="Lower angle">←</button>
         <button class="primary" data-pad="RT" autofocus>Contact</button>
@@ -116,9 +118,14 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   const rows = [...dialog.querySelectorAll<HTMLElement>('.passes div')]
   const play = find('.play'), note = find('[role=status]')
   const angleBar = find('.angle'), timer = find('.time')
-  const drawStone = grindScene(dialog.querySelector('canvas')!)
+  const drawStone = grindScene(dialog.querySelector('canvas')!,bands)
   const grindSound = prepareGrind()
-  timer.parentElement!.style.setProperty('--inset', (50 - liftHalf) + '%')
+  function paintBands(bar:HTMLElement, gold:number, bronze:number) {
+    bar.parentElement!.style.setProperty('--inset', (50 - gold) + '%')
+    bar.parentElement!.style.setProperty('--bronze', (50 - bronze) + '%')
+  }
+  paintBands(angleBar,angleHalf,bronzeAngle)
+  paintBands(timer,liftHalf,bronzeLift)
   const angleText = find('.angle-text'), timeText = find('.time-text')
   const [left, contact, right, redo, accept] = dialog.querySelectorAll('button')
   let section = 0, angle = 0, start = 0, frame = 0
@@ -127,17 +134,16 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   const teacher = lesson && coach(dialog,lesson,'grind',close)
   function guide() {
     if (!teacher) return
-    const aligned = onTarget(angle)
+    const aligned = onTarget(angle,bronzeAngle)
     contact.disabled = !aligned
     const direction = drift(section)
     const aim = direction > 0 ? '18°' : '22°'
-    const steer = direction > 0 ? 'left' : 'right'
     const start = 50 - direction * step
     teacher.say(aligned ?
-      (angle === start ? 'Hold contact. Tap ' + steer + ' once at 25. Let go when Lift reaches 50.' :
-        'The bevel will drift. Start at ' + aim + ' for room to move, ease ' + steer + ' at 25 and let go when Lift reaches 50.') :
+      (angle === start ? 'Hold Contact here. Let the bevel drift and let go when Lift reaches 50.' :
+        'For a clean edge, start at ' + aim + ' and let go when Lift reaches 50. Bronze will do, but it costs quality.') :
       (angle < 45 ? 'Raise' : 'Lower') + ' the spine until the angle sits in gold. Aim for ' + aim + ' on this pass.')
-    note.textContent = sections[section] + (aligned ? ' · Grind and lift' : ' · Set the bevel to 18–22°')
+    note.textContent = sections[section] + (aligned ? ' · Grind and lift' : ' · Set the bevel to ' + range)
   }
 
   function draw(elapsed: number) {
@@ -147,11 +153,13 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     timer.style.transform = 'translateX(' + position + '%)'
     drawStone(section, value, holding !== undefined, elapsed)
     const degrees = bevelDegrees(value)
-    const shown = onTarget(value) ? Math.round(degrees) : value < 45 ? Math.floor(degrees) : Math.ceil(degrees)
-    const bevel = shown + '° · ' +
-      (onTarget(value) ? 'Aligned' : value < 45 ? 'Raise →' : '← Lower')
+    const gold = onTarget(value,angleHalf)
+    const shown = gold ? Math.round(degrees) : value < 50 ? Math.floor(degrees) : Math.ceil(degrees)
+    const bevel = shown + '° · ' + (gold ? 'Aligned' : onTarget(value,bronzeAngle) ? 'Bronze' :
+      value < 50 ? 'Raise →' : '← Lower')
     const time = readout(position, liftHalf) + ' · ' +
-      (holding === undefined ? 'Ready' : onTarget(position, liftHalf) ? 'Lift now' : position < 50 ? 'Hold' : 'Late')
+      (holding === undefined ? 'Ready' : onTarget(position, liftHalf) ? 'Lift now' :
+        onTarget(position,bronzeLift) ? 'Bronze' : position < 50 ? 'Hold' : 'Late')
     if (angleText.textContent !== bevel) angleText.textContent = bevel
     if (timeText.textContent !== time) timeText.textContent = time
   }
@@ -257,20 +265,23 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     if (teacher) {
       draw(pass.lift)
       play.classList.add('reviewing')
-      const success = result.score === 100
-      const fault = (name:string) => result.reasons.includes(sections[section].toLowerCase() + '-' + name)
-      timeText.textContent = readout(timing(pass.lift,sweep),liftHalf) + ' · ' + (fault('early')?'Early':fault('late')?'Late':'On target')
-      const feedback = fault('early') ? 'A little early. Give it another breath. Wait for the lower line to reach gold.' :
-        fault('late') ? 'Too late. You’ve taken too much off. Good thing it was my scrap.' :
-        fault('angle-high') ? 'Good lift. The spine rode high. Ease left to lower it. Watch the top line all the way.' :
-        fault('angle-low') ? 'Good lift. Keep the spine up a touch. Ease right if the top line slips left.' :
+      const success = result.acceptable
+      const grade = result.score === 100 ? 'Great' : 'Bronze'
+      const position = timing(pass.lift,sweep)
+      const liftGrade = onTarget(position,liftHalf) ? 'On target' : onTarget(position,bronzeLift) ? 'Bronze' :
+        position < 50 ? 'Early' : 'Late'
+      timeText.textContent = readout(position,liftHalf) + ' · ' + liftGrade
+      const feedback = liftGrade === 'Early' ? 'A little early. Give it another breath. Wait for the lower line to reach gold.' :
+        liftGrade === 'Late' ? 'Too late. You’ve taken too much off. Good thing it was my scrap.' :
+        !success ? 'The spine slipped outside bronze during contact. Keep the bevel inside the bands for the whole pass.' :
+        grade === 'Bronze' ? 'That’ll do. You passed in bronze. Keep both lines in gold for a finer edge.' :
         section === 0 ? 'Clean away. Mind the center now. The stone will pull the other way.' :
         section === 1 ? 'A steady hand. One more pass, right at the tip.' :
         'There’s the edge. One clean line from guard to point. You’ve earned your place at this bench.'
       rows[section].classList.toggle('passed',success)
-      rows[section].querySelector('span')!.textContent = success ? 'Great' : diagnosis(result.reasons,sections[section])
+      rows[section].querySelector('span')!.textContent = success ? grade : diagnosis(result.reasons,sections[section])
       const next = sections[section+1]
-      note.textContent = sections[section] + (success ? ' · Great' + (next ? ' · ' + (section+1) + ' of 3' : ' · Lesson complete') : ' · Keep both lines in gold')
+      note.textContent = sections[section] + (success ? ' · ' + grade + (next ? ' · ' + (section+1) + ' of 3' : ' · Lesson complete') : ' · Stay inside bronze or gold')
       teacher.review(section,success,feedback,()=>prepare(section+Number(success)),next && 'Next section · '+next)
       return
     }
@@ -365,7 +376,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   }
   if (lesson) rows.slice(0,lesson.start).forEach(row=>{
     row.classList.add('passed')
-    row.querySelector('span')!.textContent = 'Great'
+    row.querySelector('span')!.textContent = 'Passed'
   })
   prepare(lesson?.start ?? retry?.section ?? 0)
 }

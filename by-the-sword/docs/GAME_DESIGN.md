@@ -164,7 +164,7 @@ In the [River Gate apprenticeship](#river-gate-apprenticeship), the master teach
 | --- | --- | --- |
 | The return stroke | After making charcoal, follow the master from the base to the middle and tip. He waits until the first attempt to explain the grip. | Land a Great strike in each zone to widen the full-credit window. Show both widths in milliseconds. |
 | The quench | After a night’s sleep, the master supplies a scrap blade. Turn the bare steel, start Heat Treat and quench as the accelerating arrow crosses gold. Bronze is the limit for saving a paid blade. | Widen the ideal interval. At Smithing 10 this gives a plain dagger 100 ms in gold, up from 92 ms. Keep the bronze limits. Leave the cooled blade and the exact timing feedback in sight while the master reacts. |
-| Lifting clear | After the quench, grind the base, center and tip on scrap. Set the bevel to 18–22° with the stone still. Once aligned, hold Contact, steer against the drift and release as Lift reaches gold at 50. | Widen the lift window. The normal wheel judges both the angle throughout contact and the moment of release. A clean lift can still leave an uneven bevel. |
+| Lifting clear | After the quench, grind the base, center and tip on scrap. Start at 18°, 22° and 18° respectively. Hold Contact and release at 50. Gold covers 16–24° throughout the pass. Bronze on either gauge earns less and still passes the lesson. | Widen the lift window. The normal wheel judges both the angle throughout contact and the moment of release. A clean lift can still leave an uneven bevel. |
 
 Use the career stations for practice. Keep the same controls, sights, sounds, timing and scoring as a new plain dagger with the lesson applied. The master stays beside the action. Leave each result on screen with his response. A player with the sound off can see where the blow landed or when they lifted.
 
@@ -224,7 +224,7 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 #### The master blacksmith
 
-**Ask the master** stays in the journal throughout the apprenticeship. He directs the player to the next task or missing [lesson](#the-first-skill-upgrades). A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
+Until the first completed weapon the master shows the next step in the workshop and at stations. Click his action or press G in the workshop to follow his directions. **Ask the master** stays in the journal throughout the apprenticeship. He directs the player to the next task or missing [lesson](#the-first-skill-upgrades). A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
 
 **From ore to sale** is a repeatable conversation. The master reviews daily work, rest, salvage, charcoal, smelting, refining, the maker’s mark, design costs, the three forge stages, a public sale and delivery of a commission. Show the apprentice’s own progress and supplies as he speaks. Reading ahead costs nothing.
 
@@ -426,7 +426,7 @@ The rules below supersede the earlier prototypes described in chapters 11–21.
 
 Every new game starts with zero silver, zero renown and an empty order book. Start with two hardwood for the charcoal lesson and no relics. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.
 
-Open the journal with J. Make nails or horseshoes yourself on three different days including First Morning. Edwin can ask for four horseshoes from day four after two workdays. Accept for nine silver on handover or decline. His small job stays outside the named letters. Sign at Smithing 5. From day eight, Smithing 10, one personal horseshoe batch and the three lessons complete the requirements for dagger practice. Smithing 12 allows a stock sword even earlier. Buy supplies at Trade or [forage in an emergency](#buying-supplies).
+Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same quantities and batches as Tools. Make nails or horseshoes yourself on three different days including First Morning. Edwin can ask for four horseshoes from day four after two workdays. Accept for nine silver on handover or decline. His small job stays outside the named letters. Sign at Smithing 5. From day eight, Smithing 10, one personal horseshoe batch and the three lessons complete the requirements for dagger practice. Smithing 12 allows a stock sword even earlier. Buy supplies at Trade or [forage in an emergency](#buying-supplies).
 
 Finish two practice daggers and sell a marked Common or better dagger publicly. The first qualifying sale earns one River Gate renown. The journal compares the first two edges. Osric recognizes the sold mark even if you change it. He can visit from day 12 and at least three days after the sale. Finish or decline Edwin’s job first. Only one invitation waits at a time through First Light. Leave three days after closing or declining a job. Neither viewing a letter nor choosing Review later starts its deadline.
 
@@ -491,7 +491,7 @@ Both routes to two wrought bars cost three silver with purchased charcoal. A loc
 
 **Go foraging** takes six hours of work when the smith cannot afford the missing ingredients for a Tier I dagger. From empty stock gather one ore and three charcoal. With supplies in hand gather only the shortfall, accounting for usable wood, salvage, crude iron, wrought bars and billets. Refining and forging still take their usual time and stamina.
 
-For extra stock travel to Wulfhamstead. **Buy supplies** at Nell’s stall sells the first four goods at the same prices and a regional billet for 12 silver. Collect one mixed purchase per arrival in 15 minutes. Buying charcoal there counts toward Nell’s introduction on two separate days. The daily lots of two charcoal from Nell and two wrought bars from Wulfric also require a fresh trip to buy again. See [assistant routes](#paid-assistants-and-trade-routes).
+For extra stock, travel to any other town. Arrival opens trade or a merchant greeting. The map keeps trade available on return or reload. **Buy supplies** offers the first four goods at the same prices. Nell’s stall in Wulfhamstead also sells a regional billet for 12 silver. Acworth opens local Trade and retains its weekly limits. Collect one mixed purchase per arrival in 15 minutes. Buying charcoal there counts toward Nell’s introduction on two separate days. The daily lots of two charcoal from Nell and two wrought bars from Wulfric also require a fresh trip to buy again. See [assistant routes](#paid-assistants-and-trade-routes).
 
 ### Workshop assistants
 
@@ -538,7 +538,7 @@ After Iven’s second brief, repeat his commissions or take up regional work thr
 
 ### Controls, saves and playtest gates
 
-Walk with WASD, turn with the mouse or arrow keys and use E at stations. Click the workshop to capture the mouse. Tap Alt to toggle the cursor. Escape releases capture. Chapter 21 describes the optional yard assessment.
+Walk with WASD, turn with the mouse or arrow keys and use E at stations. Click empty workshop space to capture the mouse. Tap Alt to toggle the cursor. A free cursor only steers while dragging. Escape releases capture. Chapter 21 describes the optional yard assessment.
 
 The career uses browser storage under `makers-career-v2`. Named saves live at Rest. Stage costs are saved on resolution and previously committed supplies stay spent across reloads. A reload restarts the unresolved interaction. Older finished items, queue progress and earned access carry forward.
 

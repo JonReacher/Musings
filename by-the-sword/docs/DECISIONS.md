@@ -350,3 +350,13 @@ The master saw Osric pay. Let him dispute the reeve’s accusation on the streng
 Give the smith one bundle and time to decide. As playtest terms, the master will lend his hammer for eight silver after the first sale away. Carrying the mill tallies earns Osric’s help. One ore and three charcoal from the smith’s own stock cover a plain dagger. Show these costs before commitment and preserve the [chosen terms](CAREER_INTERFACES.md#session-20--the-disputed-sale) in the career. The choice should never take supplies needed for the next sword or spend wages while the smith still works at River Gate.
 
 Keep departure in the [test fixture](../campaign-fixture.ts) until the second workshop and a path back from minimal supplies work. A load failure needs a recoverable snapshot, including prepaid goods and workers on the road. The [simulation](../incident.test.ts) compares the same crew’s next morning with and without a departure.
+
+## 2026-12-21 · The first weapon
+
+Count Strike and Quench at press time. Releasing a held button can land much later and can hit the next action if the lesson changes under the pointer. Use actual browser capture for continuous turning. With the cursor free, hovering over workshop controls leaves the view still. A refused capture leaves drag and keyboard turning available.
+
+A student following the master’s starting angles should be able to finish the pass at 50 without steering. The wheel drifts 4.8° by then. Use the same [bands](../grind.ts) to draw and judge the whole pass. Gold now covers 16–24° and doubles the Lift interval on new work. Bronze reaches 14–26° and extends Lift by six gauge units on either side. Passing in bronze lets the student move on and leaves room for a finer paid edge. Save the wheel setting with each new reservation so old work and rework keep their original scores.
+
+The first weapon keeps its existing gates. Show the [master’s next task](../apprentice-ui.ts) and the remaining conditions together in the workshop. Read inventory, tool days, lessons and the calendar again after transactions and reloads. Inventory and Stock use the existing graded batches so a sale, delivery or staff reservation changes the same supply. Present billets as a choice of iron from stock. A town name alone looks like a travel button.
+
+Make personal supply trips possible at the same ordinary markets that staff use. Separate the trade button from the one-time greeting so dismissing a conversation cannot strand the player. Keep one mixed basket per arrival, Acworth’s weekly stock, Nell’s regional billet and the supplier introductions separate.

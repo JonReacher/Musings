@@ -22,6 +22,7 @@ export type Apprenticeship = {
   hammer?: boolean
   quench?: boolean
   grind?: boolean
+  forged?: boolean
   first?: Edge
   second?: Edge
   sale?: { id:number; day:number; m:number; initials:string }
@@ -43,6 +44,11 @@ export function apprentice(): Apprenticeship {
 
 export function learning(s: Shop) {
   return !!s?.apprentice && !s.apprentice.firstLightDelivered
+}
+
+export function firstWeapon(s: Shop) {
+  const a = s.apprentice
+  return !!a && !a.morning && !a.first && !a.forged && !a.firstLightDelivered
 }
 
 export function daggerWait(s: Shop) {
@@ -191,6 +197,7 @@ export function recordAttempt(s: Shop, piece: Workpiece) {
 export function finishAttempt(s: Shop, p: Workpiece, lost: boolean) {
   const a = s.apprentice
   if (!a) return
+  if (!lost) a.forged = true
   if (!lost && p.type === 3 && !p.commission && !a.second) {
     const edge = { id:p.id, grind:p.results.grind!.score }
     if (!a.first) a.first = edge

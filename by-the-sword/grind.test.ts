@@ -48,19 +48,28 @@ assert.deepEqual(tilted.reasons, ['base-steady', 'center-steady', 'tip-angle-low
 assert(early.score >= 50 && tilted.score >= 50)
 assert.equal(score(ideal).score, 100)
 assert.deepEqual(score(ideal), score(structuredClone(ideal)))
-for (const ms of [.45 * sweep, .55 * sweep]) assert.equal(score(tip(steady(1, ms))).score, 100)
-const tooSoon = score(tip(steady(1, .45 * sweep - 1)))
-const tooLate = score(tip(steady(1, .55 * sweep + 1)))
+for (const ms of [.4 * sweep, .6 * sweep]) assert.equal(score(tip(steady(1, ms))).score, 100)
+const tooSoon = score(tip(steady(1, .4 * sweep - 1)))
+const tooLate = score(tip(steady(1, .6 * sweep + 1)))
 assert(tooSoon.reasons.includes('tip-early'))
 assert(tooLate.reasons.includes('tip-late'))
 // At lift the angle is back in range, but it crossed the bracket earlier.
-const wandering = score(tip({ ...good, turns: [{ at: sweep * .47, delta: -5 }] }))
+const wandering = score(tip({ ...good, angle:50, turns: [{ at: sweep * .47, delta: -5 }] }))
 assert(wandering.reasons.includes('tip-angle-high'))
 for (const miss of [tooSoon, tooLate, wandering, early, tilted]) {
   assert(miss.score < 90 && miss.gradeCap! < 3 && miss.valueFactor! < 1)
 }
 const beginner = score({ passes: [good,center,good].map(p => ({ ...p, turns: [] })) })
-assert(beginner.score >= 50 && beginner.score < 90)
+assert.equal(beginner.score, 100) // Hold 18°, 22°, 18° without steering.
+const bronze = inspectPass({angle:50,turns:[],lift:sweep/2},0,settings)
+assert(bronze.acceptable && bronze.score < 100)
+for (const side of [-1,1]) {
+  const pass = (ms:number) => inspectPass(steady(1,sweep/2+side*ms),0,settings)
+  assert(pass(512).acceptable && pass(512).score < 100)
+  assert(!pass(513).acceptable)
+}
+assert(!inspectPass({angle:55,turns:[{at:.47*sweep,delta:-5}],lift:sweep/2},0,settings).acceptable)
+assert.equal(inspectPass({ ...good, turns:[] },0,{...settings,wideWheel:undefined}).score,99)
 assert.equal(inspectPass({ ...low, lift: 0 }, 0, settings).score, 0)
 assert.throws(() => score({ passes: [good, good] }))
 assert.throws(() => score({ passes: [...ideal.passes, good] }))

@@ -36,6 +36,15 @@ const { chromium } = require('playwright')
       }
       click(0)
       const submit = button.onclick
+      const pressMouse = (stamp,detail) => {
+        const down = new PointerEvent('pointerdown',{bubbles:true,button:0,isPrimary:true,pointerType:'mouse'})
+        Object.defineProperty(down,'timeStamp',{value:stamp})
+        button.dispatchEvent(down)
+        button.dispatchEvent(new MouseEvent('mousedown',{detail,bubbles:true}))
+      }
+      pressMouse(100,2)
+      button.dispatchEvent(new MouseEvent('click',{detail:2,bubbles:true}))
+      if (commits.length) throw Error('Double-click on Heat Treat quenched the piece')
       const repeat = new KeyboardEvent('keydown', {
         key: 'Enter', repeat: true, bubbles: true, cancelable: true,
       })
@@ -54,7 +63,10 @@ const { chromium } = require('playwright')
         document.dispatchEvent(new Event('visibilitychange'))
       }
       now = elapsed + pause + 120 // simulate a busy main thread
-      click(elapsed + pause)
+      pressMouse(elapsed+pause,1)
+      if (!commits.length) throw Error('Quench waited for release')
+      button.dispatchEvent(new MouseEvent('click',{detail:1,bubbles:true}))
+      if (!button.isConnected) throw Error('Release skipped review')
       submit({ timeStamp: now, detail: 1 })
       const feedback = document.querySelector('#heat p').textContent
       button.click()

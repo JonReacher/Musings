@@ -2,7 +2,7 @@
 // contact line stays put while the spine rolls and each pass feeds new steel.
 export const bevelDegrees = (angle:number) => angle * .4
 
-export function grindScene(canvas: HTMLCanvasElement) {
+export function grindScene(canvas: HTMLCanvasElement, bands: {angle:number, bronzeAngle:number}) {
   canvas.width = 1200
   canvas.height = 420
   const ctx = canvas.getContext('2d')!
@@ -183,18 +183,21 @@ export function grindScene(canvas: HTMLCanvasElement) {
   }
   const sparks = Array.from({length:74}, () => [rand(),rand()*72-36,rand()*190+48,rand()*105-21])
   // A true side view makes changes in pitch legible despite foreshortening.
-  // The gold sector is 18–22°, the same interval as 45–55 on the trace.
   function profile(angle:number) {
     ctx.save()
     ctx.translate(130,65)
     ctx.scale(.76,.76)
     ctx.fillStyle = '#e2ccb482'
     ctx.fillRect(-125,0,143,1)
-    ctx.beginPath()
-    ctx.moveTo(0,0)
-    ctx.arc(0,0,126,PI+18*PI/180,PI+22*PI/180)
-    ctx.fillStyle = '#f9bb4cb0'
-    ctx.fill()
+    function sector(half:number, color:string) {
+      ctx.beginPath()
+      ctx.moveTo(0,0)
+      ctx.arc(0,0,126,PI+bevelDegrees(50-half)*PI/180,PI+bevelDegrees(50+half)*PI/180)
+      ctx.fillStyle = color
+      ctx.fill()
+    }
+    sector(bands.bronzeAngle,'#a45b39')
+    sector(bands.angle,'#f9bb4c')
     ctx.beginPath()
     ctx.arc(0,0,103,PI,PI+bevelDegrees(angle)*PI/180)
     ctx.strokeStyle = '#e6bc79'

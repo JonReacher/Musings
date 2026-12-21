@@ -1,16 +1,18 @@
-import { daggerWait, decline, earliestVisit, nextLesson, nextTool, passSection, stableWork, toolTask } from './apprenticeship'
+import { firstWeapon, daggerWait, decline, earliestVisit, nextLesson, nextTool, passSection, stableWork, toolTask } from './apprenticeship'
 import { converse } from './conversation'
 import { need, nominal } from './craft'
 import { quenchWindow } from './heat'
 import type { Practice } from './station-lesson'
 import { practiseHammer } from './hammer-ui'
 import { practiseWheel } from './grind-ui'
-import { forgeCost, level, type Shop } from './smithy'
+import { forgeCost, level, ready, type Shop } from './smithy'
+import { localStock, forageOffer } from './supplies'
+import { billets, bundles } from './billets'
 import { advanceWork, jobs, work } from './shift'
 import { produce, sellGoods, toolQuote } from './toolGoods'
 import { lessonTiming, stages } from './workpiece'
 import { pattern } from './hammer'
-import { liftHalfWidth, sweepMs } from './grind'
+import { wheelBands, sweepMs } from './grind'
 import type { Aside, Lesson } from './apprenticeship'
 
 const master = {speaker:'Master Blacksmith', portrait:'master' as const, place:'River Gate · Smithy'}
@@ -33,7 +35,7 @@ const instruction = {
   grind:{
     name:'Grinding · Lifting clear',
     message:'Now for the edge. Hold the blade steady against the stone. Lift it clear at the right moment or you’ll grind away the work you’ve just done.',
-    goal:'Grind the base, center and tip. Keep the bevel in gold at 18–22° throughout each pass. Release in the gold band at 50.',
+    goal:'Grind the base, center and tip. Aim for gold at 16–24° and lift at 50. Bronze passes the lesson with a lower score.',
     action:'Begin grinding',
   },
 }
@@ -53,6 +55,79 @@ export function workshopTask(s: Shop): [number,string] | undefined {
     [3,'Walk to the Forge. Open Tools and make ' + toolTask(s) + '.']
 }
 
+type Task = [number,string,string?]
+
+// Project the next step from the actual workshop. Selling goods or restoring
+// a save should never erase an earned tool day or a completed lesson.
+export function apprenticeTask(state): Task | undefined {
+  const s:Shop = state.shop, a = s.apprentice
+  if (!firstWeapon(s) || !a || state.active || s.pending.length) return
+  if (a.training) return workshopTask(s)
+  const rest:Task = [4,'Sleep at Rest to recover your stamina.','rest']
+  const iron = billets.find(b=>bundles(s,b.id))
+  const cost = forgeCost(3,1,!!iron)
+  const needsBars = s.stock[4] < cost.bars
+  const needsDay = a.toolDays.length < 3
+  const today = a.toolDays.includes(s.day)
+  const practice = !a.shoes || (needsDay && !today)
+  const skill = level(s)
+  const shoes = !a.shoes || skill >= jobs[0].mastery
+  const batch = jobs[Number(shoes)]
+  const crude = s.stock[3] >= 2
+  const salvage = s.items.some(item=>!item.id)
+  function buy(fuel=false): Task {
+    const missing = forageOffer(state)
+    if (!state.silver && s.shift.goods.some((n,i)=>n>=jobs[i].count))
+      return [5,'Sell a spare batch in Inventory to pay for supplies.']
+    if (missing.allowed) return [2,'Go foraging at Trade to gather supplies for your dagger.','forage']
+    return fuel ? [2,'Buy charcoal at Trade. Keep one for the Forge.','coal'] :
+      [2,'Buy iron ore at Trade for '+(practice || skill < daggerDifficulty ? 'Tools.' : 'your dagger.'),'ore']
+  }
+  if (ready(s) && !state.signature && !practice)
+    return [3,'Choose your mark at the Forge. Trace it or use the step button.','mark']
+  if (needsDay && today && a.shoes)
+    return [4,'Today’s tool work counts. Sleep at Rest, then make another batch tomorrow.','rest']
+  if (practice || skill < daggerDifficulty || !ready(s)) {
+    if (s.stamina < batch.energy) return rest
+    if (s.stock[2] < batch.ore) return buy()
+    return shoes ? [3,'Make four horseshoes at Forge → Tools. You’ll need two ore.','shoes'] :
+      [3,'Make ten nails at Forge → Tools. Each batch takes one ore.','nails']
+  }
+  if (s.stamina < 10) return rest
+  if (!s.stock[1]) return s.stock[0] >= 2 ?
+    [0,'Turn two hardwood into charcoal at Refine.','ref0'] : buy(true)
+  if (needsBars) {
+    if (crude) return [0,'Refine two crude iron into two wrought bars.','ref2']
+    if (salvage) return s.stamina < 16 ? rest : [1,'Smelt the worn dagger for two wrought bars.','smelt']
+    if (!s.stock[2]) return buy()
+    return [0,'Refine one ore into two crude iron. Then refine those into wrought bars.','ref1']
+  }
+  if (s.day < 8) return [4,'Your iron is ready. Sleep at Rest until day 8 or trade spare goods.','rest']
+  const lesson=nextLesson(s)
+  if (lesson) return [-1,'Practise '+lessonName[lesson].toLowerCase()+' with me on scrap.','lesson']
+  if (s.stamina < cost.energy) return rest
+  return [3,'Open the Forge. Fit four Tier I dagger parts'+
+    (iron && s.stock[4]<2 ? ' and select your '+iron.name+' billet' : '')+'. Then choose Forge Dagger.','dagger']
+}
+
+export function supplyTrip(state, task: Task) {
+  const s:Shop = state.shop
+  const {metal,fuel,week} = localStock(s)
+  const [station,,step]=task
+  if (station!==2 || step==='forage') return
+  const coal = step==='coal'||step!=='ore'&&!s.stock[1]&&s.stock[0]<2&&s.apprentice?.training!=='tools'
+  if (coal ? fuel : metal) return
+  const trip = state.travel
+  const here = trip?.destinations.at(-1)
+  const spent = here && here!=='Acworth' && state.marketVisit===trip.destinations.length
+  const route = trip?.underway ? 'Finish your journey, then open Trade at your destination.' :
+    spent ? 'You’ve bought here. Travel to another town for a fresh basket.' :
+    here==='Wulfhamstead' ? 'Choose Buy supplies at Nell’s stall.' :
+    here && here!=='Acworth' ? 'Open the map and choose Buy supplies in your current town.' :
+    'Travel to Wulfhamstead. Choose Buy supplies at Nell’s stall.'
+  return 'Acworth is out of '+(coal?'fuel':'metal')+' until day '+((week+1)*7+1)+'. '+route
+}
+
 // A player can ask about the whole job even when the next task is a single station.
 export function benchGuide(state, opener: HTMLElement) {
   const s: Shop = state.shop, a = s.apprentice!
@@ -61,7 +136,7 @@ export function benchGuide(state, opener: HTMLElement) {
       heading:'A day’s work', portrait:'master-teaching',
       message:'The first thing a smith learns is how to eat tomorrow. A sack of nails will do it.',
       terms:[
-        'At Forge → Tools, make nails and horseshoes. Sell spare batches there. Work on three different days and make at least one batch of shoes.',
+        'Work at Forge → Tools on three days, including one batch of horseshoes. Nails stop giving XP at 10. Horseshoes train to 25.',
         'Dagger practice opens from day 8 at Smithing 10. Rest at the cot to recover stamina.',
         'Day '+s.day+' · Smithing '+level(s)+' · '+a.toolDays.length+' of 3 tool days · '+(a.shoes?'Shoes made':'Shoes still needed'),
       ],
@@ -89,7 +164,7 @@ export function benchGuide(state, opener: HTMLElement) {
       message:'Try all three on my scrap first. The mistakes are cheaper that way.',
       terms:[
         'Strike each zone twice on a plain dagger. Start Heat Treat, then Quench in gold. Outside bronze you lose the blade.',
-        'Grind all three sections. Steer against the drift to hold 18–22° and lift at 50. Finish & stock puts the dagger on your rack.',
+        'Grind all three sections. Start at 18° on the base and tip, 22° in the center. Lift at 50. Bronze gives a lower score. Finish & stock puts the dagger on your rack.',
         'Lessons passed · '+stages.filter(key=>a[key]).length+' of 3',
       ],
     },
@@ -152,7 +227,9 @@ export function firstMorning(state, save, refresh, tone, arrive: () => void) {
     converse({...opening, heading:'Your first pay',
       message:'See how the head sits flat against the hinge? That’s what Osric came for. Go on, take your pay.',
       terms:['Osric drives one into a board. “That held. Leave the rest by the door.”',
-        'Stock · 10 nails · '+sale+' silver for the batch'],
+        'Stock · 10 nails · '+sale+' silver for the batch',
+        'Next, make nails and horseshoes. Nails stop giving XP at Smithing 10. Horseshoes train to 25.',
+        'Your first dagger needs Smithing 10, three days at Tools, the lessons and day 8. Swords start at 12.'],
       action:'Sell the ten nails',
       confirm() {
         if (!sellGoods(state,0,1)) return
@@ -200,12 +277,12 @@ export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Prac
   const target = () => document.getElementById(atForge?'makeA':'lesson-'+stage) ?? journal()
   const settings = (learned:boolean) => ({
     difficulty:daggerDifficulty, ceiling:Math.max(1,nominal(level(s),daggerDifficulty)), minutes:0, stamina:0,
-    timing:lessonTiming(3,Math.max(0,level(s)-daggerDifficulty),learned),
+    wideWheel:true as const, timing:lessonTiming(3,Math.max(0,level(s)-daggerDifficulty),learned),
   })
   const band = (learned:boolean) => {
     const challenge = settings(learned)
     if (stage === 'quench') return quenchWindow(challenge)
-    if (!hammer) return Math.round(liftHalfWidth(challenge) * sweepMs(challenge) / 50)
+    if (!hammer) return Math.round(wheelBands(challenge).lift * sweepMs(challenge) / 50)
     const plan = pattern(challenge,3)
     return Math.round(2 * plan.tolerance * plan.sweep)
   }

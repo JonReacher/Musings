@@ -23,7 +23,7 @@ The master provides six ore and you start with two hardwood for charcoal. After 
 - **Acworth** sells four metal lots and ten charcoal per week, enough for two Tier I swords. Stock resets on days 8, 15 and so on. One ore, worn dagger or Acworth billet uses one metal lot. Two hardwood cost 2 silver and use three of the charcoal allowance.
 - **Two wrought iron** cost 3 silver either way. Refine one ore (1 silver) twice with two charcoal (1 silver each), or smelt one worn dagger (2 silver) with one charcoal. Keep another charcoal for the Forge.
 - **Journal → Staff** lets every hired assistant collect purchases while you work. Hire them in Assistants for 30 silver each and pay 4 silver each per day. Local pickups need no horse. Collection takes 30 minutes per lot and uses the same local stock. Cancel a waiting pickup for a refund.
-- **Trade → Travel for supplies** opens the atlas. Travel to Wulfhamstead and choose **Buy supplies** with Nell. Pick quantities and check out once per trip. All journeys cost three game minutes per road mile, even if you skip the animation.
+- **Trade → Travel for supplies** opens the atlas. Every town away from home sells basic supplies. Arriving opens the market or introduces the local merchant. Use **Trade · Buy supplies** on the map to reopen a basket after closing it or reloading. Nell in Wulfhamstead also sells a billet. Check out once per trip. All journeys cost three game minutes per road mile, even if you skip the animation.
 - **Trade → Go foraging** takes six working hours when you cannot afford the materials for one dagger. From empty stock you’ll gather one ore and three charcoal. Refine, forge and sell the dagger to fund your next purchase.
 
 See the [current rules](docs/GAME_DESIGN.md#buying-supplies) and [supply tests](supplies.test.ts).
@@ -32,7 +32,7 @@ See the [current rules](docs/GAME_DESIGN.md#buying-supplies) and [supply tests](
 
 After delivering First Light in a new career, open **Commissions → Matched sets** to take Aldith’s two-dagger order for 100 silver. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload. For an unsolicited offer, leave the order open for consideration and compare bids on your own stock.
 
-1. Compare an Acworth billet at Trade (8 silver, 45 minutes) with one at Nell’s market in Wulfhamstead (12 silver, 15 minutes plus travel). At Forge either replaces two wrought iron bars on a Tier I design. Use the usual charcoal.
+1. Compare an Acworth billet at Trade (8 silver, 45 minutes) with one at Nell’s market in Wulfhamstead (12 silver, 15 minutes plus travel). At Forge either replaces two wrought iron bars on a Tier I design. Material choices appear when you own a billet. The cost shows how many extra bars the design needs. Use the usual charcoal.
 2. Choose **Make for stock** at the Forge. Make two daggers or a sword and dagger with a shared guard or pommel. Under **Inventory → Matched sets**, select the two cards, name the set and review the offers. Aldith wants matching guards. Iven wants the same tier and consistent dagger weights.
 3. A Common piece falls short of Fine. Where an extra pass remains, check the stamina and finishing time. Lifting commits the pass, even if worse. You can also dismantle the set to free both pieces.
 4. Confirm a qualifying sale. Collection shows both members with the same deal and total price. A patron’s individual sword can earn a [special name](docs/SPECIAL_SWORDS.md) only when forged for an eligible order.
@@ -41,7 +41,7 @@ Run `node collection.browser.test.cjs`, `node billets.browser.test.cjs`, `node s
 
 ### Proficiency playtest
 
-In the development build, practice widens the hammer, gold quench and Lift brackets for a given design. Daggers retain the first experiment’s timing. Other weapons start with half those full-credit windows at unlock. The anvil advances after the required strikes in each zone. Heat treatment shows only the forged steel. On the wheel, keep the bevel at 18–22° and aim for 50 on Lift. The side view shows how far the spine tilts. Xbox prompts appear when the pad is active. A reserved piece keeps the windows it started with, even after a reload or a change of commission.
+In the development build, practice widens the hammer, gold quench and Lift brackets for a given design. Daggers retain the first experiment’s timing. Other weapons start with half those full-credit windows at unlock. The anvil advances after the required strikes in each zone. Heat treatment shows only the forged steel. Strike and Quench register on press. On the wheel, keep the bevel at 16–24° and aim for 50 on Lift. Bronze passes at a lower score. The side view shows how far the spine tilts. Xbox prompts appear when the pad is active. A reserved piece keeps the windows it started with, even after a reload or a change of commission.
 
 On the local server, open `/proficiency-12.html` and make a Tier I sword. Compare the same parts at `/proficiency-100.html`, where the original novice sword timing returns. For the shortest hammer bracket, try four Tier IV parts at `/proficiency-57.html`. Each page saves separately in that tab. See the [timing table and hardware check](docs/SKILL_AND_TIMING_BASELINE.md#session-09-proficiency). Run `node proficiency.browser.test.cjs` for the recovery route, new and old saves and a simulated Xbox trigger.
 
@@ -150,7 +150,7 @@ Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
 ### First-person controls
 
-Use WASD to walk, move the mouse or press the arrow keys to look, and press E to interact. Tap Alt to toggle the cursor. Click the scene for mouse capture in browsers that allow it. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with routes to all ten stations. To take over a walk, move with WASD or turn with the arrow keys. Escape stops the walk. On a controller, use either stick to take over or B to stop. H hides labels. On touch devices, use the stick and swipe to look.
+Use WASD to walk. Click empty workshop space to capture the mouse and turn. Press E or click while captured to use a nearby station. Tap Alt to release or recapture the cursor. If capture is unavailable, drag to look or use the arrow keys. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with routes to all ten stations. To take over a walk, move with WASD or turn with the arrow keys. Escape stops the walk. On a controller, use either stick to take over or B to stop. H hides labels. On touch devices, use the stick and swipe to look.
 
 See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inputs and test coverage. In the model viewer, Shift-drag rotates a zoomed piece.
 
@@ -172,17 +172,17 @@ Every weapon takes one charcoal. The highest-tier part sets the metal. A Tier I 
 
 ### First shift
 
-**First Morning** starts a new game. Take the master’s hammer, make ten broad-headed nails for Osric the miller and sell him the batch. Follow the task at the bottom of the workshop view. Open the journal with J or Y for walking routes.
+**First Morning** starts a new game. Take the master’s hammer, make ten broad-headed nails for Osric the miller and sell him the batch. The master keeps your next step and dagger requirements on screen until you finish your first weapon. Click his action or press **G** to follow it. Open the journal with J or Y for walking routes.
 
 1. **Fill the rack.** At Forge → Tools make two more batches of ten nails and one batch of four horseshoes. These use your remaining 27 stamina. Walk to the bed at Rest and sleep until morning.
 2. **Make charcoal.** Turn two hardwood into charcoal at Refine. Choose **Begin Forging Lessons** when the master offers to teach you.
 3. **Forging · The return stroke.** Strike with Space or RT as the white line crosses the gold bracket. Land a Great strike at the base, middle and tip. Walk back to the bed and sleep.
 4. **Heat treatment · The quench.** Select Heat Treat and quench as the accelerating arrow crosses gold. Click or press Enter twice at the appropriate times, or use A then RT on Xbox. Aim for Excellent.
-5. **Grinding · Lifting clear.** Set the bevel to 18–22° with ← / → or the left stick. Hold Space or RT, steer against the drift and release in gold at 50. Work the base, center and tip.
+5. **Grinding · Lifting clear.** Start at 18° for the base, 22° for the center and 18° for the tip. Use ← / → or the left stick. Hold Space or RT and release when Lift reaches 50. Keep the bevel in gold (16–24°) for full credit. The outer bronze bands on either gauge earn less and still pass.
 
 The master gives feedback beside the practice blade. After a miss, choose **Try again** for the same section. Your completed sections survive a reload. Scrap practice is free. After passing a lesson you can repeat it from the journal and leave the replay at any time. **From ore to sale** reviews the whole job with your current supplies.
 
-Work at Tools on three different days, including the first morning. From day four Edwin can pay nine silver for the four shoes. Buy materials at Trade and travel for extra stock. Sign at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. A sale through an assistant counts when the rider returns. Budget materials for each attempt. At Smithing 12 you can make a sword for stock.
+Work at Tools on three different days, including the first morning. Make at least one batch of horseshoes. Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same batches. Selling from Inventory or Tools uses the oldest batch first. From day four Edwin can pay nine silver for the four shoes. Buy materials at Trade and travel for extra stock. Sign at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. A sale through an assistant counts when the rider returns. Budget materials for each attempt. At Smithing 12 you can make a sword for stock.
 
 Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
 

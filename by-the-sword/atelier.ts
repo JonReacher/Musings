@@ -1,5 +1,5 @@
-import { daggerWait, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
-import { lessonName, teach } from './apprentice-ui'
+import { firstWeapon, daggerWait, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
+import { apprenticeTask, supplyTrip, lessonName, teach } from './apprentice-ui'
 import {reserved} from './sets'
 import {billet,billets,bundles} from './billets'
 import {evidence} from './provenance'
@@ -15,7 +15,7 @@ import {testLabel} from './assessment'
 import {advanceWork,forecast,clock} from './shift'
 import {stageMinutes,beginWork,resolveStage,remainingEnergy,abandon} from './workpiece'
 import {treatment,quench,practiseQuench} from './heat'
-import {produce,sellGoods,toolView,goodsIcon,toolQuote} from './toolGoods'
+import {produce,sellGoods,toolView,goodsIcon,toolQuote,toolStock,inventoryCount} from './toolGoods'
 import {emblem} from './journal'
 import {partName} from './partNames'
 import {nominal,ranks,value,gradeBar} from './craft'
@@ -54,7 +54,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  function open(items=false,tool=-1,selectedId?:number){
  tools=tool>=0;good=tools?tool:0
  const selected=forgeJob(state)
- plans=types.map((_,i)=>simple(i).fill(0));t=family(selected)??0;j=0
+ plans=types.map((_,i)=>simple(i).fill(0));t=family(selected)??(firstWeapon(state.shop)?3:0);j=0
  specs.clear();sources.clear()
  if(selected?.draft){
    plans[t]=[...selected.draft.parts]
@@ -113,11 +113,12 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    s.stamina<d.energy?'Need '+d.energy+' stamina · Rest at the cot':
    s.stock[1]<d.charcoal?'Need charcoal':
    source&&!bundles(s,source.id)?'Buy a billet '+(source.id==='acworth'?'at Trade':'in Wulfhamstead'):
-   s.stock[d.mat]<d.bars?'Need '+d.bars+' '+materials[d.mat]+(source?' with the billet':''):''
+   s.stock[d.mat]<d.bars?'Need '+d.bars+' '+materials[d.mat]+(d.bars===1?' bar':' bars')+
+     (source?' with the billet':billets.some(b=>b.material===d.mat&&bundles(s,b.id))?' · Scroll to choose a billet':''):''
  $('aTop').innerHTML='<div><small>River Gate · Career</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" '+(stock||tools?'':'hidden')+'>Design</button><button id="leave">Exit ×</button></div>'
  $('families').innerHTML=types.map((n,i)=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+image(sample(i))+'<span>'+n+'</span></button>').join('')+
  '<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+goodsIcon(1)+'<span>Tools</span></button>'+
- '<button id="stock" class="'+(stock?'lit':'')+'">'+emblem('display')+'<span>Stock · '+s.items.length+'</span></button>'
+ '<button id="stock" class="'+(stock?'lit':'')+'">'+emblem('display')+'<span>Stock · '+inventoryCount(s)+'</span></button>'
  root.querySelectorAll('#families button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
  $('aTop').querySelector('small').textContent=assignment
  if(tools){
@@ -127,6 +128,12 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  $('captionA').innerHTML='<small>Tools · Batch production</small><h2>'+(good?'Horseshoes':'Nails')+'</h2>'
  $('stores').innerHTML=materials.map((n,i)=>'<div title="'+n+'" class="'+(i!==2?'':s.stock[i]<view.ore?'short':'used')+'">'+supplyIcon(i)+'<b>'+s.stock[i]+(i===2?' <em>−'+view.ore+'</em>':'')+'</b><span>'+n+'</span></div>').join('')
  $('catalog').innerHTML=view.list
+ const task=apprenticeTask(state)
+ if (task && !s.apprentice?.training) {
+   const advice=$('catalog').querySelector('.toolAdvice')
+   const leave=task[2]!=='nails' && task[2]!=='shoes'
+   advice.textContent='Master Blacksmith · '+(leave?'Exit Tools. ':'')+(supplyTrip(state,task)??task[1])
+ }
  assignmentButton()
  $('purchase').innerHTML=view.purchase
  return
@@ -142,8 +149,10 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  const draft=!stock&&measuredFamily(t)?fitPlan(t,p,specs.get(t)??preset(t,request?.intent??(t===4?2:0))):undefined
  const row=slots[t]
  list.innerHTML=stock?
- '<div class="eyebrow '+(s.items.length>1?'stockIndex':'')+'">Workshop inventory <span>'+s.items.length+' pieces</span></div>'+
- (s.items.map((a,i)=>'<button class="stockRow '+(i===idx?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id+(a.parts?' · '+testLabel(a):''):' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')||'<p>Your rack is empty. Forge a piece to put it up for sale.</p>'):
+ '<div class="eyebrow '+(s.items.length>1?'stockIndex':'')+'">Workshop inventory <span>'+inventoryCount(s)+' in stock</span></div>'+
+ toolStock(s).map(({i,name,stock,grades,sale,count})=>
+   '<button class="stockRow toolLot" data-tool-stock="'+i+'">'+goodsIcon(i)+'<div>'+name+' × '+stock+'<span>'+grades+'</span></div><b>'+sale+' silver / '+count+' ›</b></button>').join('')+
+ (s.items.map((a,i)=>'<button class="stockRow '+(i===idx?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id+(a.parts?' · '+testLabel(a):''):' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')||'<p>No weapons on the rack.</p>'):
  (draft?specButton(t,draft,request):'')+
  '<div class="slotbar">'+row.map((n,i)=>'<button data-slot="'+i+'" aria-pressed="'+(j===i)+'" class="'+(j===i?'lit':'')+'">'+n+'<span>'+(partName(t,i,p[i])||'Choose')+'</span></button>').join('')+'</div>'+
  '<div class="tierbar">'+['All',...roman].map((label,i)=>'<button data-tier="'+i+'" class="'+(filter===i?'lit':'')+'">'+label+'</button>').join('')+'</div>'+
@@ -155,9 +164,15 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div>'+(draft||hasMeasurements(item)&&stock?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):'')
  if(!stock&&billets.some(b=>b.material===d.mat)){
    const extra=forgeCost(t,1,true).bars
-   list.insertAdjacentHTML('beforeend','<div class="eyebrow">Tier I · Wrought iron<span>'+(extra?'Billet + '+extra+(extra===1?' bar':' bars'):'Billet sources')+'</span></div>'+
-    '<div class="billets"><button data-source="" aria-pressed="'+!source+'">'+forgeCost(t,1).bars+' bars · '+s.stock[d.mat]+' held</button>'+
-    billets.map(b=>'<button data-source="'+b.id+'" aria-pressed="'+(source===b)+'">'+b.name+' · '+bundles(s,b.id)+' held<br>'+b.price+' silver · '+b.minutes+' min</button>').join('')+'</div>')
+   const bars=forgeCost(t,1).bars
+   const options=billets.filter(b=>bundles(s,b.id)||b===source)
+   const barLabel=bars+' wrought iron bars · '+s.stock[d.mat]+' held'
+   const supplement=extra?' + '+extra+(extra===1?' bar':' bars'):''
+   list.insertAdjacentHTML('beforeend', options.length ?
+    '<div class="eyebrow">Choose iron from stock</div><p>One billet replaces two bars. Select the iron to use when you forge.</p>'+
+    '<div class="billets"><button data-source="" aria-pressed="'+!source+'">'+barLabel+'</button>'+
+    options.map(b=>'<button data-source="'+b.id+'" aria-pressed="'+(source===b)+'" '+(bundles(s,b.id)?'':'disabled')+'>'+b.name+' billet'+supplement+' · '+bundles(s,b.id)+' held</button>').join('')+'</div>' :
+    '<div class="eyebrow">Iron needed<span>'+barLabel+'</span></div><p>Optional · A billet from Trade replaces two bars.</p>')
  }
  if(stock&&item){
    const job=order??state.active
@@ -214,6 +229,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  if(b.id==='commission'){const item=s.items[idx];close();inspect(item);return}
  if(b.id==='toolsFamily'){tools=true;stock=false}
  if(a.good!=null){good=+a.good}
+ if(a.toolStock!=null){good=+a.toolStock;tools=true;stock=false}
 
  if(b.id==='makeTools'&&!busy&&!b.disabled){
  const q=toolQuote(s,good,1)

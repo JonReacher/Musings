@@ -1,7 +1,7 @@
 import { padHandlers } from './gamepad'
 import { ranks } from './craft'
 import { prepareQuench } from './forge-audio'
-import { coach, type Practice } from './station-lesson'
+import { coach, onTimedPress, type Practice } from './station-lesson'
 import { forgiveness, type Challenge, type Scorer } from './workpiece'
 import './heat.css'
 
@@ -67,7 +67,12 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
   dialog.id = 'heat'
   dialog.setAttribute('aria-labelledby','heat-title')
   dialog.onkeydown = e => {
-    if(e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault()
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    if (e.repeat) return e.preventDefault()
+    if (heating && !resolved && e.target === button) {
+      e.preventDefault()
+      quenchAt(e.timeStamp)
+    }
   }
   dialog.innerHTML = `
     <small>HEAT TREATMENT</small>
@@ -201,6 +206,10 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
       tick()
     }
   }
+  function quenchAt(stamp: number) {
+    if (pausedAt === undefined && !document.hidden) finish(progress(stamp - start))
+  }
+  onTimedPress(dialog,button,()=>heating && !resolved,quenchAt,true)
   button.onclick = startHeat
   function startHeat(event: MouseEvent) {
     aside.hidden = !lesson?.replay
@@ -214,7 +223,7 @@ function openHeat(stage:HTMLElement, title:string, type:number, settings:HeatSet
     tone(196)
     // DOM timestamps share the performance clock, even when rendering delays dispatch.
     button.onclick = input => {
-      if(pausedAt === undefined && input.detail < 2) finish(progress(input.timeStamp-start))
+      if(input.detail < 2) quenchAt(input.timeStamp)
     }
     document.addEventListener('visibilitychange', visibility)
     visibility()

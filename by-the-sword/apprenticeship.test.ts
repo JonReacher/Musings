@@ -6,6 +6,9 @@ import { reload } from './campaign-fixture'
 import { fresh, level, refine, smelt } from './smithy'
 import { advanceWork, init, rest, buySupply } from './shift'
 import { produce, sellGoods } from './toolGoods'
+import { apprenticeTask, supplyTrip } from './apprentice-ui'
+import { buyMarket } from './market'
+import { calendarMinute } from './transactions'
 import { beginWork, resolveStage, timed, lessonTiming } from './workpiece'
 import { hammer, inspect, pattern } from './hammer'
 import { progress, quench, quenchWindow, score } from './heat'
@@ -117,6 +120,38 @@ assert.equal(nextLesson(shop),undefined)
 assert(daggerWait(shop))
 assert.deepEqual(shop.apprentice.toolDays,[1])
 console.log('Flexible tool order, sale, sleep gates, saved sections and one award per lesson passed')
+
+// Follow the visible route, reloading each time. Buy the last ore away
+// from home and keep going until a real, paid weapon reaches Stock.
+const guided=reload(opening)
+let traveled=false
+for(let i=0;i<40;i++) {
+  const task=apprenticeTask(guided)
+  if(!task)break
+  const s=guided.shop
+  if(supplyTrip(guided,task)) {
+    assert.equal(s.market.metal,0)
+    assert.match(supplyTrip(guided,task)!,/Wulfhamstead/)
+    guided.travel={destinations:['Wulfhamstead']}
+    assert(buyMarket(guided,{ore:1},calendarMinute(s)))
+    traveled=true
+  } else switch(task[2]) {
+    case 'nails': assert(level(s)<10);tools(guided,0);break
+    case 'mark': guided.signature=mark;break
+    case 'rest': rest(guided);break
+    case 'ore': assert(buySupply(guided,'ore'));break
+    case 'ref1':case 'ref2': assert(refine(s,Number(task[2].at(-1))));advanceWork(guided,30);break
+    case 'dagger': assert(!daggerWait(s));forge(guided,3);break
+    default: assert.fail(task[1])
+  }
+  invite(guided)
+  Object.assign(guided,reload(guided))
+}
+assert(traveled)
+assert.equal(guided.shop.day,8)
+assert.equal(guided.shop.items[0].type,3)
+assert.equal(apprenticeTask(guided),undefined)
+console.log('Master guidance reached a day-eight dagger after local depletion, travel and reload')
 
 // Reach the first invitation on lesson stock, paid supplies and actual sales.
 assert.deepEqual(shop.stock,[0,3,1,0,0,0,0,0,0])
@@ -262,7 +297,7 @@ const edge = Array.from({length:4400},(_,ms)=>progress(ms)).find(p=>score(p,befo
 assert(edge)
 assert.equal(score(0,after.quench).factor,0)
 assert.equal(score(100,after.quench).factor,0)
-const lift = c=>inspectPass({angle:45,turns:[{at:800,delta:-5}],lift:1694},0,c.grind)
+const lift = c=>inspectPass({angle:45,turns:[{at:800,delta:-5}],lift:1788},0,c.grind)
 assert(lift(before).reasons.includes('base-late'))
 assert(!lift(after).reasons.includes('base-late'))
 assert.equal(lessonTiming(3,50,true).fraction,1)

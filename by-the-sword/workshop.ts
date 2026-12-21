@@ -1,5 +1,6 @@
-import { learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
-import {firstMorning,aside,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
+import { firstWeapon, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
+import {firstMorning,aside,apprenticeTask,supplyTrip,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
+import {goodsIcon, inventoryCount, sellGoods, toolStock} from './toolGoods'
 import {setBook} from './set-book'
 import {reserved} from './sets'
 import {billets,bundles} from './billets'
@@ -8,7 +9,7 @@ import {commissionBoard, title, client} from './commission-board'
 import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
 import {mapEntry} from './regional-map'
-import {converse,patronPortrait} from './conversation'
+import {converse,loadPortrait,patronPortrait} from './conversation'
 import {daggers,guardOf} from './contacts'
 import {wrenVisit,tradeNote} from './contact-ui'
 import {dated,matchTerms} from './patrol'
@@ -52,7 +53,11 @@ function go(i){
  if(equipped(i))fp.go(i)
  else open(-1,stations[i].name+' is unavailable in this workshop.')
 }
-function closeDesk(){station=tab=-1;expanded=false;shop.classList.remove('reading');fp.pause()}
+function closeDesk(){
+ const reading=expanded
+ station=tab=-1;expanded=false;shop.classList.remove('reading');fp.pause()
+ if(reading)queueMicrotask(()=>fp.restoreMouse())
+}
 $('log').onclick=()=>expanded?closeDesk():open()
 const visibility=new MutationObserver(()=>{if(shop.hidden)fp.set(false)})
 visibility.observe(shop,{attributes:true,attributeFilter:['hidden']})
@@ -91,7 +96,7 @@ function plannedCost(){
  return forgeCost(type,tier,billets.some(b=>bundles(s,b.id)>0))
 }
 function next(): [number,string,string?] {
- const task=workshopTask(s)
+ const task=apprenticeTask(state) ?? workshopTask(s)
  if(task)return task
  if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
  if(state.active&&s.items.some(a=>a.id&&!reserved(s,a.id)&&evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
@@ -145,8 +150,34 @@ function next(): [number,string,string?] {
  }
  return [3,job()?.type===3?'Choose Dagger for the working knife. Choose a style for each part.':'Choose four sword parts. After hammering, quench in the gold band and finish grinding.']
 }
+// Routes walk or open a page. Purchases, work and sleep stay explicit.
+function masterCue(deskView:boolean){
+ if(s.apprentice?.training&&!workshopTask(s))return ''
+ const task=next()
+ const trip=supplyTrip(state,task)
+ if(!firstWeapon(s)&&!trip)return ''
+ const a=s.apprentice
+ const [i,text,step]=task
+ const route=trip?map:step==='lesson'?()=>study(nextLesson(s)!):
+   i<0||i>=5?()=>open(i):()=>go(i)
+ const label=trip?'Travel for supplies':step==='lesson'?'Start lesson':
+   (i<0||i>=5?'Open ':'Walk to ')+panelNames[i]
+ const here=deskView&&i===tab&&!trip&&step!=='lesson'
+ const progress=firstWeapon(s)?'<div class="goalLine">Dagger · Smithing '+(level(s)>=10?'10 ✓':level(s)+'/10')+
+   ' · Tools '+a.toolDays.length+'/3 days · '+(a.shoes?'Shoes made':'Make 4 shoes')+
+   ' · Day '+(s.day>=8?'8 ✓':s.day+'/8')+'</div>':''
+ return '<div class="masterCue" id="'+(deskView?'deskCue':'trainingCue')+'">'+
+   '<img class="masterFace" alt=""><div role="status"><b>Master Blacksmith</b> '+(trip||text)+progress+'</div>'+
+   (here?'':action(label+' →',route,true,deskView?'deskRoute':'masterRoute','masterRoute'))+'</div>'
+}
 function askMaster(){
  const [i,text,step]=next()
+ const trip=supplyTrip(state,[i,text,step])
+ if(trip)return converse({
+   speaker:'Master Blacksmith',portrait:'master',place:'River Gate · Smithy',heading:'Trading for supplies',
+   message:trip,terms:['Take silver. Buy everything you need in one basket per visit.'],
+   action:'Travel for supplies',back:'Back to journal',confirm:map,
+ },$('askMaster'))
  if(step==='lesson')return study(nextLesson(s)!)
  const j=job()
  const invitation=!state.active&&!s.pending?.length&&patronPortrait(j?.index)
@@ -226,6 +257,7 @@ function guidance(){
  const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),equipped(3)&&studio.canResume(), 'resume','primary')+
  action('Scrap unfinished work · materials spent',()=>confirmAction('Discard unfinished work? All committed materials will be lost.',()=>{studio.scrap();commit('Work scrapped')}),true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
+ if(firstWeapon(s)&&!pending)return tab<0?brief:''
  if(tab>=0&&tab!==i)return ''
  const guided=!!s.apprentice?.training
  const button=(!guided&&i===3)||i<0?'':action((i>=5?'Open ':'Walk to ')+panelNames[i]+' →',route,i>=5||equipped(i),'next')
@@ -302,7 +334,7 @@ function landing(){
    if(!equipped(i))return ''
    return action(emblem(id)+(id==='knight'?'Yard · ':'')+name,()=>go(i),true,visit)
  })
- return '<div class="waypoints">'+visits.join('')+'</div>'+mapEntry(state,action,save,render)+patrolNote()+tradeNote(state)+
+ return '<div class="waypoints">'+visits.join('')+'</div>'+mapEntry(state,action,save,render,()=>go(2))+patrolNote()+tradeNote(state)+
  '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+(learning(s)?'River Gate':level(s)<30?'Visitors at Smithing 30':nextVisitor(s))+'</div>'}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
@@ -375,9 +407,12 @@ function smelter(){
 function trade(){
  const stock=localStock(s), local=billets[0]
  const reset=(stock.week+1)*7+1
+ const road=action('Travel for supplies →<div class="by">Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.</div>',map,true,'tradeMap')
+ const low=!stock.metal||!stock.fuel
  const recovery=forageOffer(state)
  const found=[recovery.iron&&recovery.iron+' iron ore',recovery.coal&&recovery.coal+' charcoal'].filter(Boolean).join(' + ')
  return '<small>Acworth · Restock day '+reset+'</small>'+
+ (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. Take silver to Nell in Wulfhamstead. Buy everything in one visit.</p>'+road:'')+
  '<p>Two swords a week · '+stock.metal+' metal lots and '+stock.fuel+' charcoal available. Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
  supplies.map(good=>{
    const {allowed,available,price}=supplyOffer(state,good)
@@ -391,8 +426,7 @@ function trade(){
  action(local.name+' billet · '+local.price+' silver<div class="by">Replaces two bars · '+forecast(s,local.minutes)+'</div>',()=>{
    if(buyBillet(state,local.id))commit('Bought one '+local.name+' billet · −'+local.price+' silver')
  },stock.metal>0&&state.silver>=local.price,'buy-'+local.id)+
- '<hr><small>Further afield</small>'+
- action('Travel for supplies →<div class="by">Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.</div>',map,true,'tradeMap')+
+ '<hr><small>Further afield</small>'+(low?'':road)+
  action('Go foraging · '+forecast(s,forageMinutes)+'<div class="by">'+
    (recovery.allowed?'Gather '+found+' for a dagger':'For when you cannot afford supplies for a dagger.')+'</div>',()=>{
      if(forage(state))commit('Gathered '+found)
@@ -477,15 +511,23 @@ function forgePanel(){
    return action('Tools · Nails & horseshoes',()=>studio.open(false,nextTool(s)),true,'openTools','primary')
  const gallery=action('Open forge →',()=>studio.open(false,selected?.id<2?selected.id:-1),true,'forgeStudio','primary')+
  action('Commissions'+(selected?' · '+title(selected)+' · '+client(selected):' · Select work'),commissions,true,'forgeOrders')
- const tools=action('Tools · Nails & horseshoes',()=>studio.open(false,0),true,'openTools')+(action('Production & staff',()=>open(7)))
+ const step=next()[2]
+ const tools=action('Tools · Nails & horseshoes',()=>studio.open(false,step==='shoes'?1:0),true,'openTools')+(action('Production & staff',()=>open(7)))
+ const mark=ready(s)&&!state.signature?action('Choose your mark',edit,true,'stamp','primary'):''
+ if(firstWeapon(s)&&(step==='nails'||step==='shoes'))return tools+mark+gallery+
+   '<p>Nails stop giving XP at Smithing 10. Horseshoes train to 25. Daggers start at 10, swords at 12.</p>'
  if(!ready(s))return gallery+tools+'<p>Make nails and reach Smithing 5 to sign your mark. First dagger at 10.</p>'
- return (!state.signature?action('Choose your mark',edit,true,'stamp','primary'):'')+gallery+tools}
+ return mark+gallery+tools}
 function rest(){return book.bed()}
 function setsButton(){
  return action('Matched sets · '+(s.sets?.length??0),()=>setBook(state,studio,commit,stored),true,'manageSets')
 }
 function pack(){
- return spread(['Stock',action(s.shift.goods[0]+' nails · '+s.shift.goods[1]+' horseshoes →',()=>open(7))+ (action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+setsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ const tools=toolStock(s).map(({i,stock,sale,name,count,grades})=>
+   '<div class="stockLine toolLot">'+goodsIcon(i)+'<div><b>'+name+' × '+stock+'</b><div class="by">'+grades+'</div></div></div>'+
+   '<div class="row">'+action('Sell '+count+' · '+sale+' silver',()=>commit(sellGoods(state,i,1)),!!sale,'sellBatch'+i,'link')+
+   link('Make more →',()=>go(3))+'</div><hr>').join('')
+ return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+setsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (reserved(s,a.id)?'<span>Reserved · '+reserved(s,a.id).name+'</span>':
  (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
@@ -504,7 +546,7 @@ function render(){
  buttons.clear()
  init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
  shop.dataset.station=String(tab)
- $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span class="energy">Stamina <span class="bar"><div style="width:'+100*s.stamina/120+'%"></div></span>'+s.stamina+'</span><span class="coins">'+state.silver+' silver</span>'+link('Inventory ('+s.items.length+')',()=>open(5),'bag')
+ $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span class="energy">Stamina <span class="bar"><div style="width:'+100*s.stamina/120+'%"></div></span>'+s.stamina+'</span><span class="coins">'+state.silver+' silver</span>'+link('Inventory ('+inventoryCount(s)+')',()=>open(5),'bag')
  const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span class="energy">'+s.stamina+' stamina</span><strong>Guild Ledger</strong><span class="deskSkill">Smithing '+level(s)+' · '+s.xp+' XP</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
  const categories = new Map([[-1,'Overview'],[5,'Inventory'],[6,'Perks'],[8,offers(s).length?'Orders · '+offers(s).length:'Orders'],[7,'Staff'],[13,panelNames[13]]])
  if(station>=0)categories.set(station,panelNames[station])
@@ -520,14 +562,13 @@ function render(){
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
- const task=workshopTask(s)
- const milestone=task?'<div id="trainingCue" role="status">'+task[1]+
-   '<span class="routeHint">Journal routes · <span class="forgeKeys">J</span><span class="forgePad">Y</span></span></div>':
+ const milestone=masterCue(false)||
    '<div class="milestone">'+(level(s)<30&&!learning(s)?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'
  shop.insertAdjacentHTML('beforeend','<div id="purse">'+milestone+strip+'</div>')
  const corners='<div class="bindings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
  desk.innerHTML=corners+header+strip+nav+'<div class="scrollDesk">'+
- (stored()?'':'<p>Session only · Storage unavailable</p>')+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'
+ (stored()?'':'<p>Session only · Storage unavailable</p>')+masterCue(true)+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'
+ shop.querySelectorAll<HTMLElement>('.masterCue').forEach(cue=>loadPortrait(cue,'master-teaching'))
  desk.querySelectorAll('.categoryBar button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
  document.querySelectorAll<HTMLButtonElement>('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }
@@ -575,7 +616,7 @@ function arrive(){
    studio.lesson(phase,()=>{
      render()
      if(a.training)arrive()
-     else open(-1,'Forging lessons complete · Your next job is at Forge → Tools.')
+     else closeDesk()
    })
  }else firstMorning(state,save,render,tone,arrive)
 }

@@ -40,6 +40,8 @@ body.designing header{height:62px}
 .sale{gap:8px}
 .stockRow{display:flex;width:100%;align-items:center;text-align:left;margin-bottom:8px;padding:7px;gap:8px}
 .stockRow img{width:28%}
+.toolLot svg {flex:none;width:24%;max-width:90px;background:#211b15;border:1px solid #946632}
+#catalog .toolAdvice {color:#f0ce91;line-height:1.15}
 img[data-portrait]{aspect-ratio:7/4;visibility:hidden}
 #drawing img[data-portrait]{aspect-ratio:16/9}
 .stockRow b{margin-left:auto;white-space:nowrap;color:var(--gold)}
@@ -153,6 +155,6 @@ img[data-portrait]{aspect-ratio:7/4;visibility:hidden}
 #working:has(.dawn):before,#working:has(.dawn):after{display:none}
 @media(max-width:520px){#families button{font-size:9px;letter-spacing:0;padding:0}}
 @media(max-width:800px){body.designing .receipt{top:25%;font-size:15px}}
-#catalog .billets { display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0 12px }
-#catalog .billets button { font-size:13px;line-height:1.45;padding:7px 3px }
+#catalog .billets { display:grid;grid-template-columns:1fr;gap:5px;margin:6px 0 12px }
+#catalog .billets button { font-size:13px;line-height:1.3;padding:7px 10px;text-align:left }
 #catalog .billets [aria-pressed=true] { color:#ffde98;box-shadow:inset 0 0 0 1px #cd9959;background:#47311f }

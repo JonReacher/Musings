@@ -4,7 +4,7 @@ import { confirmAction } from './pad-dialog'
 import { cue, hammer, inspect, pattern, recoveryMs, zones, type Trace } from './hammer'
 import { ranks } from './craft'
 import { soundEnabled } from './soundtrack'
-import { coach, type Practice } from './station-lesson'
+import { coach, onTimedPress, type Practice } from './station-lesson'
 import type { Workpiece } from './workpiece'
 import './hammer.css'
 
@@ -264,7 +264,9 @@ function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
     } else if (press === 'rt') hit()
     else if (direction) select((selected + Math.sign(direction) + buttons.length) % buttons.length)
   })
-  strike.onclick = e => hit(e.timeStamp)
+  // A held press must neither delay the blow nor strike again on release.
+  onTimedPress(dialog,strike,()=>!strike.hidden,hit)
+  strike.onclick = e => { if (!e.detail) hit(e.timeStamp) }
   dialog.oncancel = e => {
     e.preventDefault()
     if (lesson) aside.click()
