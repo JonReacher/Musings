@@ -78,6 +78,15 @@ export type JourneyLog = {
   pendingVisit?: Kingdom
 }
 
+// Replaying the log and deciding where to resume must agree, even for older saves.
+export function journeyState(log?: JourneyLog) {
+  const completed = Array.isArray(log?.destinations) ? log.destinations.filter(n => names.includes(n)) : []
+  const current = completed.at(-1) ?? 'Acworth'
+  const trip = log?.underway
+  const underway = trip && names.includes(trip.target) && trip.target !== current ? trip : undefined
+  return { completed, current, underway }
+}
+
 const neighbors = new Map<Kingdom, Leg[]>(names.map((name) => [name, []]))
 type Leg = { to: Kingdom; miles: number; index: number; reverse: boolean }
 roads.forEach(([a, b, miles], index) => {

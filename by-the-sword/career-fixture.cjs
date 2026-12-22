@@ -111,3 +111,12 @@ exports.startGuided = async page => {
   await page.waitForSelector('.conversation[data-required]')
   await page.evaluate(href => history.replaceState(history.state,'',href),url.href)
 }
+
+exports.returnHome = async page => {
+  await page.click('#leaveMap')
+  await page.click('#travelHome')
+  await page.click('#skipJourney')
+  await page.locator('.town.here', {hasText:'Acworth'}).waitFor()
+  await page.click('#leaveMap')
+  await page.locator('.county').waitFor({state:'detached'})
+}

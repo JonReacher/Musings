@@ -151,7 +151,7 @@ buildSync({
     for (const id of ['ore','wulfhamstead','dagger']) assert(await page.isDisabled('[data-add='+id+']'))
     await shot('woolford-supplies')
     await click('[data-buy]')
-    await click('#leaveMap')
+    await require('./career-fixture.cjs').returnHome(page)
     assert.deepEqual((await read()).shop.woolfordStock,{week:0,metal:0,fuel:15})
     await page.reload()
     await open()

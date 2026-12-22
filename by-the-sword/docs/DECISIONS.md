@@ -488,3 +488,9 @@ Choose one supply at Acworth and set the number of lots before paying. Away from
 Charge the smith's time once for collecting the order. Three ore cost three silver and 15 minutes, leaving one of Acworth’s four metal lots for a worn dagger or billet. Taking all four saves a later collection but uses that opportunity. Collecting Acworth billets takes 45 minutes. Keep Blackfen’s separate weekly lot, personal supplier introductions and assistant time per lot intact.
 
 Keep the draft in the dialog. The [local checkout](../shift.ts) and [away checkout](../market.ts) check the minute, full price and shared allowance again before making one reservation and posting one receipt. Cancelling a draft needs no refund or saved field. The existing arrival record prevents another away checkout after reload.
+
+## 2026-12-22 · D04 · Travel all the way home
+
+Keep the [atlas](../atlas/map.js) open until the wagon reaches Acworth. Closing a stall, reading a letter or loading a save must never move the smith to River Gate. On the road, Back pauses and focuses Resume. Away from home, show the same route time as the map and focus **Stay here** so a second press cannot start a trip. A smith can still visit another market before returning.
+
+Use the [existing log](../atlas/roads.ts) to recover the last valid town and unfinished journey when entering a career. The map remains modal so the workshop stays inaccessible. Reuse the ordinary journey for the return, including Skip. The arrival alone advances the calendar, staff and deadlines. Keep the existing counters for one basket and one supplier visit per arrival.

@@ -13,6 +13,7 @@ import {commissionBoard, title, client} from './commission-board'
 import {customerNote} from './customer-book'
 import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
+import {journeyState} from './atlas/roads'
 import {mapEntry} from './regional-map'
 import {converse,loadPortrait,patronPortrait} from './conversation'
 import {daggers,guardOf} from './contacts'
@@ -693,6 +694,8 @@ function map(){
  $('regionalMap').click()
 }
 function arrive(){
+ const {current,underway}=journeyState(state.travel)
+ if(underway||current!=='Acworth')return map()
  const a=s.apprentice
  if(!a?.morning&&!a?.training)return aside(s,save)
  closeDesk()
