@@ -11,7 +11,7 @@ import { assemble } from './sets'
 import { collection } from './set-trade'
 import { buyLot, guardOf, lotOffer, showDraw, wharf } from './contacts'
 import { produce, sellGoods } from './toolGoods'
-import { advanceWork, rest } from './shift'
+import { advanceMinutes, advanceWork, rest } from './shift'
 import { restoreSerials } from './provenance'
 import { partName } from './partNames'
 import { grade } from './smithy'
@@ -111,7 +111,7 @@ road.travel = {destinations:[wharf,'Wulfhamstead']}
 assert(available(road,'saewyn') && available(road,'wyn') && available(road,'cenric'))
 assert(!available(road,'wulfric') && !road.supplier)
 assert(!available(road,'wren'))
-for (let i=0; i<3; i++) rest(quiet)
+advanceMinutes(quiet,3*1440)
 assert(available(quiet,'osric') && available(quiet,'nell'))
 assert(!quiet.customers.toolDays && !quiet.customers.buyers.some(b => acquaintance(quiet,b)))
 console.log('Both opening letters refused. Nails reached Cenric, shoes reached Ulf. Travel opened each market without a supplier introduction.')
@@ -220,8 +220,11 @@ rounds.travel = {destinations:['Wulfhamstead']}
 for (let day=1; day<=2; day++) {
   const lot = lotOffer(rounds,'nell')!
   assert(buyLot(rounds,'nell',lot.minute))
-  rest(rounds)
-  if (day === 1) rounds.travel.destinations.push('Acworth','Wulfhamstead')
+  assert(rest(rounds))
+  if (day === 1) {
+    rounds.travel.destinations.push('Acworth','Wulfhamstead')
+    advanceMinutes(rounds,2*204)
+  }
 }
 rounds.travel.destinations.push(wharf)
 assert.equal(rounds.supplier?.by,'nell')

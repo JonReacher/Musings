@@ -1,3 +1,4 @@
+import { spareStamina } from './opening'
 import { firstWeapon, daggerWait, guidedLesson, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
 import { apprenticeTask, supplyTrip, lessonName, teach } from './apprentice-ui'
 import {reserved} from './sets'
@@ -94,6 +95,12 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
      }
      const next=guidedLesson(state.shop)
      if(next)return lesson(next)
+     if(state.shop.apprentice?.training==='nails'){
+       tools=true;good=0;stock=false
+       render()
+       $('makeTools')?.focus({preventScroll:true})
+       return
+     }
      home()
      $('forgeLesson')?.focus({preventScroll:true})
    },practice=>{
@@ -135,6 +142,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    t===3&&daggerWait(s)?daggerWait(s):
    locked?'Learn this tier at Smelt':
    s.stamina<d.energy?'Need '+d.energy+' stamina · Rest at the cot':
+   spareStamina(s)<d.energy?'Keep enough stamina for the master’s lessons':
    s.stock[1]<d.charcoal?'Need charcoal':
    source&&!bundles(s,source.id)?'Buy a billet '+(source.id==='wulfhamstead'?'in Wulfhamstead':'at Trade'):
    s.stock[d.mat]<d.bars?'Need '+d.bars+' '+materials[d.mat]+(d.bars===1?' bar':' bars')+
@@ -173,13 +181,15 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  $('stores').innerHTML=materials.map((n,i)=>'<div title="'+n+'" class="'+(i!==2?'':s.stock[i]<view.ore?'short':'used')+'">'+supplyIcon(i)+'<b>'+s.stock[i]+(i===2?' <em>−'+view.ore+'</em>':'')+'</b><span>'+n+'</span></div>').join('')
  $('catalog').innerHTML=view.list
  const task=apprenticeTask(state)
- if (task && !s.apprentice?.training) {
+ if (task) {
    const advice=$('catalog').querySelector('.toolAdvice')
-   const leave=task[2]!=='nails' && task[2]!=='shoes'
-   advice.textContent='Master Blacksmith · '+(leave?'Exit Tools. ':'')+(supplyTrip(state,task)??task[1])
+   const rack=s.apprentice?.training==='tools' && task[0]===3
+   const here=rack || s.apprentice?.training==='nails' && task[0]===3 || task[2]==='nails' || task[2]==='shoes'
+   const hint=rack?'Keep one ore and 18 stamina for charcoal and the nails after your lessons.':supplyTrip(state,task)??task[1]
+   advice.textContent='Master Blacksmith · '+(here?'':'Exit Tools. ')+hint
  }
- if(s.apprentice?.morning==='forge'){
-   $('aTop').querySelector('small').textContent='Forge · Osric’s order'
+ if(s.apprentice?.morning==='forge'||s.apprentice?.training==='nails'){
+   $('aTop').querySelector('small').textContent=s.apprentice.morning?'Forge · Osric’s order':'Forge · After the lessons'
    $('families').querySelectorAll('button:not(#toolsFamily)').forEach(b=>b.disabled=true)
    $('blueprint').hidden=true
  }else assignmentButton()
@@ -316,14 +326,13 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  const q=toolQuote(s,good,1)
  if(!inForge()||!q.make)return
  work(s,q.qty+' '+q.j.name,q.seconds,tone,()=>{
- const before=level(s),assignment=s.apprentice?.training==='tools'
+ const before=level(s),assignment=s.apprentice?.training
  msg=produce(s,good,1)
  if(!msg)return
  advanceWork(state,q.minutes)
  save()
- if(s.apprentice?.morning==='pay')return home()
- if(assignment){
-   if(s.apprentice.training==='sleepFuel')return home()
+ if(s.apprentice?.morning==='pay'||s.apprentice?.training==='fuel'||assignment==='nails')return home()
+ if(assignment==='tools'){
    good=nextTool(s)
    render()
    return

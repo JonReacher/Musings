@@ -62,7 +62,7 @@ for (const intent of [1,0]) {
   rest(sleeping)
   assert.deepEqual(reload(sleeping.patrol),state.patrol)
   for (let i=0;i<3;i++) {
-    rest(state)
+    advanceMinutes(state,1440)
     state = reload(state)
     assert.equal(follow(state).length,1)
     assert.equal(reputation(state,river),before+state.patrol.standing)
@@ -103,7 +103,7 @@ assert.equal(follow(different).length,1)
 assert.deepEqual(follow(different)[0].matchParts,[1,1,6,1])
 assert.match(follow(different)[0].brief,/scout/)
 different.shop.shift.rep = 3
-rest(different)
+advanceMinutes(different,1440)
 assert.equal(different.shop.shift.rep,3)
 assert.equal(different.patrol.standing,0)
 

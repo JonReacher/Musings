@@ -54,6 +54,7 @@ function validShop(s:Shop) {
       !s.lots.every(Array.isArray))) return false
   const x = s.shift
   return x === undefined || (record(x) && Number.isFinite(x.minute) && x.minute >= 0 && x.minute < 1440 &&
+    (x.justWoke === undefined || typeof x.justWoke === 'boolean') &&
     inventory(x.goods,2) && Array.isArray(x.relations) && records(x.orders) && records(x.queue))
 }
 

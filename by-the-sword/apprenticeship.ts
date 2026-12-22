@@ -1,3 +1,4 @@
+import { openingNailBatches } from './opening'
 import { post } from './cashbook'
 import type { Career } from './career'
 import { recordDemand } from './demand'
@@ -9,8 +10,8 @@ import type { Stage, Workpiece } from './workpiece'
 
 type Invitation = 'shoes' | 0 | 1 | 2
 export type Lesson = Stage
-export const openingNailBatches = 3 // The mill order and two batches for stock.
-export const nextTool = (s: Shop) => s.practice < openingNailBatches ? 0 : 1
+export { openingNailBatches }
+export const nextTool = (s: Shop) => s.apprentice?.training === 'nails' || s.practice < openingNailBatches ? 0 : 1
 export type Aside = 'deposit' | 'price' | 'even' | 'point' | 'shutter' | 'broken' | 'shape'
 type Edge = { id:number; grind:number }
 type PracticeProgress = {
@@ -25,7 +26,7 @@ export type Independent = PracticeProgress & {
 }
 export type Apprenticeship = PracticeProgress & {
   morning?: 'welcome' | 'nails' | 'forge' | 'pay'
-  training?: 'tools' | 'sleepFuel' | 'fuel' | 'charcoal' | 'begin' | Lesson | 'sleepHeat'
+  training?: 'tools' | 'nails' | 'sleepFuel' | 'fuel' | 'charcoal' | 'begin' | Lesson | 'sleepHeat'
   toolDays: number[]
   shoes?: boolean
   edwin?: 'accepted' | 'delivered' | 'declined'
@@ -87,7 +88,8 @@ export function toolDay(s: Shop, i: number) {
   const a = s.apprentice
   if (!a || a.firstLightDelivered) return
   if (i === 1) a.shoes = true
-  if (a.training === 'tools' && a.shoes && s.practice >= openingNailBatches) a.training = 'sleepFuel'
+  if (a.training === 'tools' && a.shoes && s.practice >= openingNailBatches) a.training = 'fuel'
+  else if (a.training === 'nails' && i === 0) delete a.training
   if (a.toolDays.length < 3 && !a.toolDays.includes(s.day)) a.toolDays.push(s.day)
 }
 
@@ -102,11 +104,8 @@ export function toolTask(s: Shop) {
 // Called only after a successful workshop transaction, before its autosave.
 export function trainingStep(s: Shop, action: string) {
   const a = s.apprentice
-  if (!a?.training) return false
-  if (action === 'rest' && a.training === 'sleepFuel') a.training = 'fuel'
-  else if (action === 'ref0' && a.training === 'charcoal') a.training = 'begin'
-  else if (action === 'rest' && a.training === 'sleepHeat') a.training = 'quench'
-  else return false
+  if (action !== 'ref0' || a?.training !== 'charcoal') return false
+  a.training = 'begin'
   return true
 }
 
@@ -121,9 +120,7 @@ export function passSection(a: Apprenticeship | Independent, stage: Lesson, inde
     if (a.sectionsDone && !Object.keys(a.sectionsDone).length) delete a.sectionsDone
     a[stage] = true
     if ('training' in a && a.training) {
-      if (stage === 'hammer') a.training = 'sleepHeat'
-      else if (stage === 'quench') a.training = 'grind'
-      else delete a.training
+      a.training = stage === 'hammer' ? 'quench' : stage === 'quench' ? 'grind' : 'nails'
     }
   }
   return true

@@ -6,7 +6,7 @@ import { restoreSerials } from './provenance'
 import { localStock, weeklyStock } from './supplies'
 import { buyMarket, marketQuote } from './market'
 import { buyTransport, dispatchTrip, tripQuote } from './trade-trips'
-import { forge, reload } from './campaign-fixture'
+import { nextMorning, forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
 import { acceptRequest, customerQuotes, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
 import { advanceMinutes, rest } from './shift'
@@ -82,9 +82,9 @@ assert(sellStock(other,0))
 rest(other)
 assert(sellStock(other,0) && sellStock(other,0))
 assert.equal(quote(other).recovery,10)
-while (other.shop.day < 9) rest(other)
+while (other.shop.day < 9) nextMorning(other)
 assert.equal(quote(other).bonus,0)
-rest(other)
+nextMorning(other)
 assert.equal(quote(other).bonus,6)
 console.log('Seed 23 reversed the first route. Export at zero upfront cost preserved the job, rights, serials and one receipt.')
 
@@ -132,7 +132,7 @@ const later = reload(state)
 assert(sellAtMarket(later,quote(later,3)))
 rest(later)
 assert(sellAtMarket(later,quote(later,4)))
-while (later.shop.day < 7) rest(later)
+while (later.shop.day < 7) nextMorning(later)
 const blocked = quote(later,1,'woolford')
 assert(blocked.closed)
 const snapshot = reload(later)
@@ -140,7 +140,7 @@ assert(!sellAtMarket(later,blocked))
 assert.deepEqual(later,snapshot)
 assert(sellAtMarket(snapshot,quote(snapshot)))
 assert.equal(snapshot.silver,later.silver+23)
-rest(later)
+nextMorning(later)
 assert(!quote(later,1,'woolford').closed)
 assert.equal(quote(later).count,2)
 assert.equal(quote(later).recovery,9)
@@ -203,10 +203,10 @@ assert(!sellAtMarket(returned,quote(returned,1,'woolford')),'Freight would cut i
 returned.travel.destinations.push('Acworth',town)
 assert(!marketQuote(returned,{ore:1})?.allowed)
 assert(!tripQuote(returned,mira,town,{wulfhamstead:1}))
-rest(returned)
+nextMorning(returned)
 assert(!tripQuote(returned,mira,town,{'supply-1':1}))
 assert(dispatchTrip(returned,tripQuote(returned,mira,town,{nell:1})!))
-while (returned.shop.day < 8) rest(returned)
+while (returned.shop.day < 8) nextMorning(returned)
 assert.deepEqual(weeklyStock(returned.shop,town),{week:1,metal:3,fuel:18})
 assert.equal(quote(returned,1,'woolford').count,2)
 assert(buyMarket(returned,{wulfhamstead:3},calendarMinute(returned.shop)))

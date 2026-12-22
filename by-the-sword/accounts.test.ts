@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { forge, reload } from './campaign-fixture'
+import { nextMorning, forge, reload } from './campaign-fixture'
 import { accounts } from './accounts'
 import { crossing, evening } from './accounts-fixture'
 import { assistants, hire, payArrears } from './assistants'
@@ -185,7 +185,7 @@ advanceMinutes(specialist,180)
 assert.equal(solo.customers.contests.at(-1).result.spent,12)
 assert.equal(specialist.customers.contests.at(-1).result.outcome,'short')
 assert.equal(specialist.silver,rich.silver-240-6+202)
-while (specialist.shop.day < 141) rest(specialist)
+while (specialist.shop.day < 141) nextMorning(specialist)
 assert(buyBillet(specialist,'blackfen'))
 assert(!buyBillet(specialist,'blackfen'))
 const previous = balance(specialist)

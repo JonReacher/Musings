@@ -55,6 +55,18 @@ buildSync({
     await page.locator('#working').waitFor({state:'detached'})
     await wait('#sleep')
   }
+  // A restored morning needs a real shift before the next rest.
+  const workThenSleep = async () => {
+    await click('#visit4')
+    await wait('#sleep:disabled')
+    await page.locator('.deskNav').getByText('Overview').click()
+    await click('#visit0')
+    await click('#ref0')
+    await page.locator('#working').waitFor({state:'detached'})
+    await page.locator('.deskNav').getByText('Overview').click()
+    await click('#visit4')
+    await sleep()
+  }
   const shot = async name => {
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
   }
@@ -98,6 +110,7 @@ buildSync({
     await wait('.contestNews')
     const arrived = await read()
     assert.equal(arrived.shop.shift.minute,624)
+    assert(!arrived.shop.shift.justWoke)
     assert.equal(arrived.customers.contests[0].result.witness.id,'saewyn')
     assert.equal(arrived.customers.contests[0].result.spent,12)
     assert.equal(arrived.silver,before.silver)
@@ -121,9 +134,8 @@ buildSync({
     await click('#visit4')
     await click('#loadGame')
     await Promise.all([page.waitForNavigation(),confirm('#slot0')])
-    await click('#visit4')
     assert.deepEqual((await read()).customers,before.customers)
-    await sleep()
+    await workThenSleep()
     await page.reload()
     await wait('.contestNews')
     assert.deepEqual((await read()).customers,arrived.customers)
@@ -149,8 +161,7 @@ buildSync({
     quiet.customers.contests[0].budget = leof(quiet).budget = 110
     await page.setViewportSize({width:800,height:520})
     await seed(page,quiet)
-    await click('#visit4')
-    await sleep()
+    await workThenSleep()
     await page.reload()
     await wait('#reviewOffers')
     assert.equal(await page.locator('.contestNews').count(),0)

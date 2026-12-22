@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { apprentice, invite } from './apprenticeship'
 import { assistants, employed, hire, worker } from './assistants'
-import { depart, forge, reload, smith } from './campaign-fixture'
+import { nextMorning, depart, forge, reload, smith } from './campaign-fixture'
 import { acceptCommission, deliver } from './career'
 import { choosePlan, disputedSale, plans } from './incident'
 import { collection } from './set-trade'
@@ -26,7 +26,7 @@ advanceMinutes(run,15)
 assert.equal(s.apprentice.sale.id,first.id)
 run.signature.m = 17
 const knife = forge(run,3,parts)
-while (s.day < 12) rest(run)
+while (s.day < 12) nextMorning(run)
 invite(run)
 assert(acceptCommission(run,0))
 assert.equal(run.active.witnessId,first.id)
@@ -38,12 +38,12 @@ assert(!deliver(legacy,false,legacy.shop.items[0]).incident)
 
 // A late knife still pays. A later sale with the same title cannot replace it.
 const late = reload(run)
-while (late.shop.day <= late.active.due) rest(late)
+while (late.shop.day <= late.active.due) nextMorning(late)
 const repeat = reload(deliver(late,false,late.shop.items[0]))
 assert.equal(repeat.trust.osric,0)
 assert(choosePlan(repeat,disputedSale(repeat)!,plans.tally))
 const original = reload(repeat.incident)
-for (let i=0;i<3;i++) rest(repeat)
+for (let i=0;i<3;i++) nextMorning(repeat)
 invite(repeat)
 assert(acceptCommission(repeat,0))
 const next = deliver(repeat,false,forge(repeat,3,parts,undefined,repeat.active))

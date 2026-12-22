@@ -1,3 +1,4 @@
+import { allowsToolBatch } from './opening'
 import { post } from './cashbook'
 import { firstWeapon, toolDay, toolTask } from './apprenticeship'
 import { level, spend } from './smithy'
@@ -14,7 +15,7 @@ export function toolQuote(s, i, n) {
     energy = n * j.energy,
     ore = n * j.ore
   const make =
-    (!s.apprentice?.morning || (s.apprentice.morning === 'forge' && i === 0 && n === 1)) &&
+    allowsToolBatch(s,i,n) &&
     Number.isInteger(n) &&
     n >= 1 &&
     n <= 10 &&
@@ -96,19 +97,20 @@ export function toolView(s, i, n, canWork, msg) {
     n,
   )
   const mill = s.apprentice?.morning === 'forge'
+  const last = s.apprentice?.training === 'nails'
   const task = s.apprentice?.training === 'tools' ? 'Make ' + toolTask(s) + '.' : ''
   const hint = !canWork
       ? 'Visit the Forge to make tools.'
-      : !make
-        ? 'Check your ore and stamina.'
-        : task || 'Finished goods stay in stock for orders.'
+      : !allowsToolBatch(s,i,n) ? 'Keep enough ore and stamina for the master’s next task.'
+      : !make ? 'Check your ore and stamina.'
+      : task || 'Finished goods stay in stock for orders.'
   return {
     drawing: '<div id="drawing" class="toolArt">' + goodsIcon(i) + '</div>',
     list: `<div class="eyebrow">Tools <span>In stock</span></div><div class="toolKinds">${jobs
       .slice(0, 2)
       .map(
         (a, k) =>
-          `<button data-good="${k}" class="${i === k ? 'lit' : ''}" ${mill && k ? 'disabled' : ''}>${goodsIcon(k)}${a.name} · ${s.shift.goods[k]}</button>`,
+          `<button data-good="${k}" class="${i === k ? 'lit' : ''}" ${(mill || last) && k ? 'disabled' : ''}>${goodsIcon(k)}${a.name} · ${s.shift.goods[k]}</button>`,
       )
       .join('')}</div>
  ${mill ? `<p class="toolAdvice"><b>Master Blacksmith</b> · One batch gives Osric all ${qty} nails. Check the cost below. You’ll spend ${ore} iron ore and ${energy} stamina. Choose <b>Make</b> to finish at ${finishTime(s,minutes)}.</p>` : `<p>${order || hint}</p>`}

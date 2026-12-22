@@ -1,6 +1,7 @@
 import { customerWorld } from './customers'
 import type { Career } from './career'
-import { apprentice, openingNailBatches } from './apprenticeship'
+import { apprentice } from './apprenticeship'
+import { openingBudget } from './opening'
 import { fresh, type Shop } from './smithy'
 import { init, jobs } from './shift'
 
@@ -13,8 +14,8 @@ export function newCareer(route: 'independent' | 'guided' = 'independent', seed?
   const shop: Shop = {...fresh(), stock:[jobs[2].ore,0,0,0,0,0,0,0,0], items:[]}
   if (route === 'guided') {
     // The master hands over the ore during First Morning, after the early shift.
-    shop.stamina = openingNailBatches * jobs[0].energy + jobs[1].energy
     shop.apprentice = apprentice()
+    shop.stamina = openingBudget(shop).energy
   } else {
     // The same raw materials, a full shift and no work credited in advance.
     shop.stock[2] = 6

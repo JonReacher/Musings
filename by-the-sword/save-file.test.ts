@@ -3,6 +3,7 @@ import { career } from './career-fixture.cjs'
 import { crossing, evening } from './accounts-fixture'
 import { lateWorld } from './replay-fixture'
 import { blankCareer, newCareer } from './new-career'
+import { rest, restBlock } from './shift'
 import { beginWork, resolveStage, timed } from './workpiece'
 import { saveVersion } from './career'
 import { parseSave, serializeSave } from './save-file'
@@ -22,6 +23,11 @@ for (const data of [collection, career(), guided, accepted, midway, evening(), l
   assert.deepEqual(parseSave(file), JSON.parse(JSON.stringify({name, date, data})))
 }
 
+const rested = newCareer()
+assert(rest(rested))
+const restored = parseSave(serializeSave({name,date,data:rested}))
+assert.match(restBlock(restored.data.shop),/just woke/)
+
 const valid = JSON.parse(serializeSave({name, date, data:guided}))
 for (const invalid of [null, {}, guided, {...valid, game:'Other'}, {...valid, format:2}])
   assert.throws(()=>parseSave(JSON.stringify(invalid)))
@@ -34,6 +40,7 @@ for (const change of [
   c=>c.shop.parts[0] = {},
   c=>c.shop.pending = [{}],
   c=>c.shop.shift.minute = 1e10,
+  c=>c.shop.shift.justWoke = 'false',
   c=>c.shop.shift.queue = 'missing',
   c=>c.shop.items = [null],
   c=>c.archive.push({title:'<em>Bad record</em>'}),

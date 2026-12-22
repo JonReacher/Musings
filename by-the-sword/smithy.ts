@@ -1,7 +1,8 @@
+import {spareStamina,spareStock} from './opening'
 import {reserved, type WeaponSet} from './sets'
 import {barsPerBillet,billet,bundles} from './billets'
 import {partName} from './partNames'
-import {need,ranks,value} from './craft'
+import {charcoalBatch,need,ranks,value} from './craft'
 // Fictional game economy. All values are abstract inventory units.
 export const materials=['Hardwood','Charcoal','Iron ore','Crude iron','Wrought iron','Iron','Steel','Fine steel','Thamaskene steel']
 export const types=['Sword','Axe','Polearm','Dagger','Mace']
@@ -9,6 +10,9 @@ export const slots=[['Blade','Guard','Grip','Pommel'],['Head','Shaft','Binding']
 export const tiers=['I','II','III','IV','V']
 export const grade=(v:number)=>(v-1)%5+1
 export function migrate(s:Shop){
+ const a=s.apprentice
+ if(a?.training==='sleepFuel')a.training='fuel'
+ if(a?.training==='sleepHeat')a.training='quench'
  while(s.parts.length<slots.length)s.parts.push(slots[s.parts.length].map(()=>[1]))
  s.serial=Math.max(s.serial??0,...s.items.map(a=>a.id||0))
  s.pending??=[]
@@ -51,7 +55,7 @@ export function spend(s:Shop,n:number,base:number,main=false,ceiling=Infinity){
 export function recipes(s:Shop){
  const l=skill(s)
  return [
- [[0,2],[1,l>=10?4:3],0],
+ [[0,charcoalBatch.wood],[1,l>=10?4:3],0],
  [[2,1],[3,2],0],
  [[3,2],[4,2],0],
  [[4,2],[5,2],0],
@@ -61,12 +65,20 @@ export function recipes(s:Shop){
  [[5,1],[6,1],25]] as [number[],number[],number][]}
 export function refiningCosts(s:Shop){
  return recipes(s).map(([input,output,min],i)=>({
-   input,output,min,energy:cost(s,10),charcoal:i===0?0:1,crude:i===7?1:0,
+   input,output,min,energy:cost(s,i===0?charcoalBatch.energy:10),charcoal:i===0?0:1,crude:i===7?1:0,
  }))
 }
+export function canRefine(s:Shop,recipe:ReturnType<typeof refiningCosts>[number]){
+ const {input:[a,n],min,energy,charcoal}=recipe
+ const assigned=a===0 && s.apprentice?.training==='charcoal'
+ return skill(s)>=min && s.stock[1]>=charcoal &&
+   (assigned?s.stock[a]:spareStock(s,a))>=n &&
+   (assigned||s.assistant?stamina(s):spareStamina(s))>=energy
+}
 export function refine(s:Shop,i:number){
- const {input:[a,n],output:[b,k],min,energy,charcoal,crude}=refiningCosts(s)[i]
- if(skill(s)<min||s.stock[a]<n||s.stock[1]<charcoal)return ''
+ const recipe=refiningCosts(s)[i]
+ if(!canRefine(s,recipe))return ''
+ const {input:[a,n],output:[b,k],min,energy,charcoal,crude}=recipe
  const result=spend(s,energy,10+i*2,false,30+min)
  if(!result)return ''
  s.stock[a]-=n;s.stock[b]+=k;s.stock[1]-=charcoal;s.stock[3]+=crude
@@ -78,7 +90,7 @@ export function take(s:Shop,i:number){
  return item}
 export function smelt(s:Shop,i:number){
  const item=s.items[i]
- if(!item||reserved(s,item.id)||!s.stock[1])return ''
+ if(!item||reserved(s,item.id)||!s.stock[1]||(!s.assistant&&spareStamina(s)<cost(s,16)))return ''
  let result=spend(s,cost(s,16),14+item.tier*4,false,20+10*item.tier)
  if(!result)return ''
  take(s,i);s.stock[1]--
@@ -113,7 +125,7 @@ export function design(t:number,p:number[],source?:string){
 export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number,source?:string){
  if(!slots[t]||!Number.isInteger(count)||count<1||count>5||s.pending.length)return false
  const {d,mat,bars,charcoal,energy}=design(t,p,source)
- return !!stamp&&ready(s)&&level(s)>=d&&s.stamina>=energy*count&&
+ return !!stamp&&ready(s)&&level(s)>=d&&spareStamina(s)>=energy*count&&
  s.stock[1]>=charcoal*count&&s.stock[mat]>=bars*count&&
  (!source || (billet(source)?.material===mat&&bundles(s,source)>=count))&&
  p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))}

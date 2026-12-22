@@ -1,5 +1,6 @@
 import { post } from './cashbook'
-import { learning } from './apprenticeship'
+import { spareStock } from './opening'
+import { learning, nextTool } from './apprenticeship'
 import { assistants, wage, worker, type Assistant } from './assistants'
 import { finishTrip } from './trade-trips'
 import { billet, bundles, concessionPrice, fenIron } from './billets'
@@ -17,15 +18,13 @@ function identifyOrders(x) {
   }
 }
 import { nightSky } from './dawn'
-import { emblem, roll, ranks, record, lots, toolBatches } from './craft'
+import { emblem, roll, ranks, record, lots, toolBatches, charcoalBatch } from './craft'
 import { level, materials, recipes } from './smithy'
 export const minutesPerSecond = 15
 export const jobs = [
   {
     ...toolBatches[0],
     activity: 'Making nails',
-    ore: 1,
-    energy: 8,
     mastery: 10,
     seconds: 3,
     xp: 18,
@@ -33,8 +32,6 @@ export const jobs = [
   {
     ...toolBatches[1],
     activity: 'Making horseshoes',
-    ore: 2,
-    energy: 11,
     mastery: 25,
     seconds: 4,
     xp: 22,
@@ -43,8 +40,8 @@ export const jobs = [
     name: 'Charcoal',
     activity: 'Making charcoal',
     count: 3,
-    ore: 2,
-    energy: 10,
+    ore: charcoalBatch.wood,
+    energy: charcoalBatch.energy,
     seconds: 2.5,
     price: 0,
     xp: 10,
@@ -215,14 +212,29 @@ export function clock(s) {
             : 'Night')
   )
 }
+export function restBlock(s) {
+  if (s.shift?.justWoke) return 'You just woke up. Work or travel before resting again.'
+  const a = s.apprentice
+  if (!a?.morning && !a?.training) return ''
+  // Earlier careers may have spent the last of their stamina on the rack.
+  const job = a.training === 'tools' ? nextTool(s) :
+    a.training === 'fuel' || a.training === 'charcoal' || a.training === 'sleepFuel' ? 2 : 0
+  if (s.stamina < jobs[job].energy) return ''
+  return 'Finish the master’s lessons and make ten more nails before resting.'
+}
+
+// Recheck at commit, including stale activations after the sleep animation.
 export function rest(state) {
+  if (restBlock(state.shop)) return false
   const s = state.shop,
     x = init(s)
   const minutes = x.minute < 420 ? 420 - x.minute : 1860 - x.minute
   advanceMinutes(state, minutes)
   x.minute = 420
+  x.justWoke = true
   for (const person of assistants) worker(s, person).energy = 100
   s.stamina = 120
+  return true
 }
 export function duration(s, n, helper = false) {
   return (
@@ -242,6 +254,7 @@ export function advanceMinutes(state, minutes) {
   if (!Number.isFinite(minutes) || minutes <= 0) return
   const s = state.shop,
     x = init(s)
+  delete x.justWoke
   const crew = assistants.map(person => ({person, w: worker(s, person)}))
   while (x.minute + minutes >= 1440) {
     // A sale returned by midnight can pay these wages. A later one cannot.
@@ -346,7 +359,7 @@ export function delegate(s, id, n, person: Assistant = assistants[0]) {
     n < 1 ||
     n > 10 ||
     w.energy < n * j.energy ||
-    s.stock[a] < n * j.ore
+    spareStock(s,a) < n * j.ore
   )
     return false
   w.energy -= n * j.energy
@@ -554,7 +567,7 @@ export function assign(s, task, person: Assistant = assistants[0]) {
   init(s)
   const w = worker(s, person)
   if (!w.hired || w.debt || !task || w.xp < task.min*10 || w.energy < task.energy ||
-      task.inputs.some(([i,n]) => s.stock[i] < n) ||
+      task.inputs.some(([i,n]) => spareStock(s,i) < n) ||
       (task.item && (task.item.id || !s.items.includes(task.item)))) return false
   if (task.item) s.items.splice(s.items.indexOf(task.item),1)
   for (const [i,n] of task.inputs) s.stock[i] -= n

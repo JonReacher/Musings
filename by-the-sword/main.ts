@@ -383,7 +383,7 @@ function inspect(piece){
 }
 function home(){
  studio.close();current=null;room(!!shopState.pending.length)
- if(shopState.apprentice?.morning==='pay')room.arrive()
+ if(shopState.apprentice?.morning==='pay'||shopState.apprentice?.training==='fuel')room.arrive()
 }
 function openCareer(career:Career=newCareer()){
 state=career

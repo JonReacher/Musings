@@ -5,8 +5,15 @@ import { groups } from './commission-work'
 import { lots } from './craft'
 import { disputedSale } from './incident'
 import { fresh } from './smithy'
-import { init } from './shift'
+import { advanceMinutes, init, rest } from './shift'
 import { beginWork, resolveStage, stages, type Scorer } from './workpiece'
+
+// Long simulations can wait out an idle day without asking a just-awake
+// smith to sleep twice. Let the normal calendar settle wages and deadlines.
+export function nextMorning(state) {
+  if (state.shop.shift.justWoke) advanceMinutes(state,1440)
+  else assert(rest(state))
+}
 
 export function smith() {
   const shop = fresh()
