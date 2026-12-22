@@ -1,6 +1,6 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
-const { career, seed, openForge } = require('./career-fixture.cjs')
+const { career, seed, openForge, resumeWork } = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -118,7 +118,7 @@ const { career, seed, openForge } = require('./career-fixture.cjs')
       assert.equal(shop.pending[0].stage, stage)
       assert.deepEqual(Object.keys(shop.pending[0].results), completed)
       assert.equal(shop.items.length, 0)
-      await click('#resume')
+      await resumeWork(p)
     }
     await resume('hammer', 100, [])
     const stages = require('./quench.cjs')

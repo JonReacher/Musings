@@ -1,5 +1,5 @@
 import { benchPrice, post } from './cashbook'
-import { firstWeapon, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
+import { firstWeapon, guidedLesson, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
 import {firstMorning,aside,apprenticeTask,supplyTrip,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
 import {goodsIcon, inventoryCount, sellGoods, toolStock} from './toolGoods'
 import {marketBook} from './market-book'
@@ -70,9 +70,23 @@ function action(text,fn,ok=true,id='',cls='action'){
  const key='act'+buttons.size;buttons.set(key,fn)
  return `<button data-act="${key}" ${id?'id="'+id+'"':''} class="${cls}" ${ok?'':'disabled'}>${text}</button>`}
 const link=(text,fn,id='')=>action(text,fn,true,id,'link')
-const study=(key:Lesson)=>studio.lesson(key,render)
+// A route selects a station action. Paid work and passed sections stay in the career.
+let practice:Lesson|undefined, reworkId:number|undefined
+function study(key:Lesson){
+ practice=key
+ reworkId=undefined
+ go(3)
+}
+function visitWheel(id:number){
+ studio.close()
+ if(shop.hidden)home()
+ practice=undefined
+ reworkId=id
+ go(3)
+}
 
 function open(i=-1,message=''){
+ if(i!==3){practice=undefined;reworkId=undefined}
  $('orderCue')?.remove();fp.pause();expanded=true;shop.classList.add('reading')
  if(stations.some(place=>place.panel===i))station=i
  tab=i;notice=message;render();desk.scrollTop=0}
@@ -102,7 +116,7 @@ function plannedCost(){
 function next(): [number,string,string?] {
  const task=apprenticeTask(state) ?? workshopTask(s)
  if(task)return task
- if(s.pending?.length)return [3,'Resume your unfinished work. Materials are already paid.']
+ if(s.pending?.length)return [3,'Open the Forge to resume your unfinished work. Materials are already paid.']
  if(state.active&&s.items.some(a=>a.id&&!reserved(s,a.id)&&evaluatePatron(job(),a,s.day).accepted))return [5,'Choose Inspect beside the finished piece to deliver.']
  const a=s.apprentice
  if(s.independent){
@@ -134,7 +148,7 @@ function next(): [number,string,string?] {
    if(a.invitation===0)return [-1,'Read the terms above. Your five days start when you accept.']
    const lesson=nextLesson(s)
    if(lesson&&bladeLessonsReady(s))
-     return [-1,'Practise '+lessonName[lesson].toLowerCase()+' with the master before spending iron.','lesson']
+     return [3,'Open the Forge to practise '+lessonName[lesson].toLowerCase()+' with the master before spending iron.','lesson']
    if(a.sale&&a.second&&level(s)>=12)return [3,'Make for stock, practise a sword or take the day for trade.']
  }
  if(s.stamina<10)return [4,'Sleep at the cot to recover stamina.','rest']
@@ -168,14 +182,14 @@ function masterCue(deskView:boolean){
  if(s.independent||s.apprentice?.training&&!workshopTask(s))return ''
  const task=next()
  const trip=supplyTrip(state,task)
- if(!firstWeapon(s)&&!trip)return ''
+ if(!firstWeapon(s)&&s.apprentice?.morning!=='forge'&&!trip)return ''
  const a=s.apprentice
  const [i,text,step]=task
  const route=trip?map:step==='lesson'?()=>study(nextLesson(s)!):
    i<0||i>=5?()=>open(i):()=>go(i)
- const label=trip?'Travel for supplies':step==='lesson'?'Start lesson':
+ const label=trip?'Travel for supplies':
    (i<0||i>=5?'Open ':'Walk to ')+panelNames[i]
- const here=deskView&&i===tab&&!trip&&step!=='lesson'
+ const here=deskView&&i===tab&&!trip
  const progress=firstWeapon(s)?'<div class="goalLine">Dagger · Smithing '+(level(s)>=10?'10 ✓':level(s)+'/10')+
    ' · Tools '+a.toolDays.length+'/3 days · '+(a.shoes?'Shoes made':'Make 4 shoes')+
    ' · Day '+(s.day>=8?'8 ✓':s.day+'/8')+'</div>':''
@@ -204,6 +218,7 @@ function askMaster(){
      quench:'Watch the colour and quench in gold. Outside the bronze band you’ll lose the piece.',
      grind:'Let the wheel do the cutting. Hold the bevel steady, then lift at fifty.',
    })[s.pending[0].stage]:
+     s.apprentice.morning==='forge'?'Ten broad heads for Osric. You’ll find Nails under Tools at my anvil.':
      i===3&&s.apprentice.training==='tools'?'The mill’s paid up. Fill the rack now. Ten nails to a batch, four shoes to a horse.':
      step==='mark'?'Put your mark on the pommel. When someone asks who made that blade, it’ll answer for you.':
      step==='ref1'?'Start with the ore and a charcoal. That gives you two lumps of crude iron. We’ll work them once more.':
@@ -291,10 +306,10 @@ function guidance(){
  if(independent)return brief
  const pending=s.pending?.[0]
  if(tab<0&&!pending&&!state.active&&patronPortrait(job()?.index))return brief
- const resume=pending?action('Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>studio.resume(),equipped(3)&&studio.canResume(), 'resume','primary')+
+ const resume=pending?(tab===3?'':action('Walk to Forge · Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>go(3),equipped(3)&&studio.canResume(), 'resume','primary'))+
  action('Scrap unfinished work · materials spent',()=>confirmAction('Discard unfinished work? All committed materials will be lost.',()=>{studio.scrap();commit('Work scrapped')}),true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
- if(firstWeapon(s)&&!pending)return tab<0?brief:''
+ if((firstWeapon(s)||s.apprentice?.morning==='forge')&&!pending)return tab<0?brief:''
  if(tab>=0&&tab!==i)return ''
  const guided=!!s.apprentice?.training
  const button=(!guided&&i===3)||i<0?'':action((i>=5?'Open ':'Walk to ')+panelNames[i]+' →',route,i>=5||equipped(i),'next')
@@ -405,7 +420,7 @@ function refreshments(){
  }).join('')+action('Return to work',closeDesk)
 }
 function exhibit(){
- return setsButton()+[false,true].map(small=>'<small>'+(small?'Dagger table':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.open(true))
+ return setsButton()+[false,true].map(small=>'<small>'+(small?'Dagger table':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.browse())
 }
 function hud(){
  $('log').textContent='Day '+s.day+' · '+clock(s)+' · Journal'
@@ -485,7 +500,7 @@ function trade(){
      if(forage(state))commit('Gathered '+found)
  },recovery.allowed,'forage')+
  '<hr><small>Workshop</small>'+
- action('Sell from stock →',()=>studio.open(true),true,'tradeStudio')+
+ action('Sell from stock →',()=>studio.browse(),true,'tradeStudio')+
  (!s.shift.tools?action('Improve bench · '+benchPrice+' silver · 10% faster routine work',()=>{
    if(s.shift.tools||state.silver<benchPrice)return
    post(state,'investments',-benchPrice,'Improved bench')
@@ -522,7 +537,7 @@ function showAssistants(){
 $('assistants').onclick=showAssistants
 function commissions(){
  if(busy||studio.running()||document.querySelector('dialog[open]'))return
- const atForge=station===3||fp.nearby(3)
+ const atForge=station===3||studio.inForge()
  fp.pause()
  commissionBoard(state,{
    atForge,
@@ -531,7 +546,7 @@ function commissions(){
      studio.close()
      home()
      open(5)
-     setBook(state,studio,commit,stored)
+     setBook(state,studio,commit,stored,visitWheel)
    },
    changed(){
      save()
@@ -543,15 +558,10 @@ function commissions(){
    inspect,
    test:equipped(9)?id=>{studio.close();home();fp.go(9,id)}:null,
    start(job,resume){
-     if(atForge){
-       station=tab=3
-       render()
-       if(resume)studio.resume()
-       else studio.open(false,job?.id<2?job.id:-1)
-       return
-     }
+     if(studio.inForge())return studio.openForge(job?.id<2?job.id:-1)
      studio.close()
      home()
+     if(atForge)return open(3)
      closeDesk()
      const cue=document.createElement('div')
      cue.id='orderCue'
@@ -566,12 +576,26 @@ function commissions(){
 $('commissions').onclick=commissions
 function forgePanel(){
  const selected=forgeJob(state)
+ if(s.apprentice?.morning==='forge')
+   return action('Open Forge · Tools → Nails',()=>studio.openForge(0),true,'openTools','primary')
  if(s.apprentice?.training==='tools')
-   return action('Tools · Nails & horseshoes',()=>studio.open(false,nextTool(s)),true,'openTools','primary')
- const gallery=action('Open forge →',()=>studio.open(false,selected?.id<2?selected.id:-1),true,'forgeStudio','primary')+
- action('Commissions'+(selected?' · '+title(selected)+' · '+client(selected):' · Select work'),commissions,true,'forgeOrders')
+   return action('Tools · Nails & horseshoes',()=>studio.openForge(nextTool(s)),true,'openTools','primary')
+ const guided=guidedLesson(s)
  const step=next()[2]
- const tools=action('Tools · Nails & horseshoes',()=>studio.open(false,step==='shoes'?1:0),true,'openTools')+(action('Production & staff',()=>open(7)))
+ const lesson=guided??practice??(step==='lesson'?nextLesson(s):undefined)
+ const train=lesson&&!s.pending.length?action('Open Forge · '+lessonName[lesson]+' on scrap',()=>{
+   // Return to the yard for the next guided task, or to this desk for a replay.
+   if(guided)closeDesk()
+   studio.openForge()
+   studio.lesson(lesson)
+ },true,'forgeLesson','primary'):''
+ if(guided)return train
+ const rework=s.items.find(item=>item.id&&item.id===reworkId)
+ const wheel=rework?action('Open Forge · Rework #'+rework.id,()=>studio.openForge(-1,rework.id),true,'forgeRework','primary'):''
+ const openLabel=s.pending.length?'Open Forge · Unfinished '+types[s.pending[0].type]+' #'+s.pending[0].id:'Open forge →'
+ const gallery=wheel+train+action(openLabel,()=>studio.openForge(selected?.id<2?selected.id:-1),true,'forgeStudio','primary')+
+ action('Commissions'+(selected?' · '+title(selected)+' · '+client(selected):' · Select work'),commissions,true,'forgeOrders')
+ const tools=action('Tools · Nails & horseshoes',()=>studio.openForge(step==='shoes'?1:0),true,'openTools')+(action('Production & staff',()=>open(7)))
  const mark=ready(s)&&!state.signature?action('Choose your mark',edit,true,'stamp','primary'):''
  if(firstWeapon(s)&&(step==='nails'||step==='shoes'))return tools+mark+gallery+
    '<p>Nails stop giving XP at Smithing 10. Horseshoes train to 25. Daggers start at 10, swords at 12.</p>'
@@ -580,14 +604,14 @@ function forgePanel(){
  return mark+gallery+tools}
 function rest(){return book.bed()}
 function setsButton(){
- return action('Matched sets · '+(s.sets?.length??0),()=>setBook(state,studio,commit,stored),true,'manageSets')
+ return action('Matched sets · '+(s.sets?.length??0),()=>setBook(state,studio,commit,stored,visitWheel),true,'manageSets')
 }
 function pack(){
  const tools=toolStock(s).map(({i,stock,sale,name,count,grades})=>
    '<div class="stockLine toolLot">'+goodsIcon(i)+'<div><b>'+name+' × '+stock+'</b><div class="by">'+grades+'</div></div></div>'+
    '<div class="row">'+action('Sell '+count+' · '+sale+' silver',()=>commit(sellGoods(state,i,1)),!!sale,'sellBatch'+i,'link')+
    link('Make more →',()=>go(3))+'</div><hr>').join('')
- return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.open(true),true,'stockStudio','primary'))+setsButton()+marketsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.browse(),true,'stockStudio','primary'))+setsButton()+marketsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (reserved(s,a.id)?'<span>Reserved · '+reserved(s,a.id).name+'</span>':
  (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
@@ -617,7 +641,7 @@ function render(){
  const guide=tab<0&&(s.independent||s.apprentice&&!s.apprentice.morning)?link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide'):''
  const advice=tab>=13?'':'<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
  const page=tab<0?spread([s.independent?'Independent smith':learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
-   advice+(!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina<plannedCost().energy:stamina(s)<forgeCost(3,1).energy)?action('Low stamina · Walk to rest',()=>go(4)):'')+
+   advice+(!s.apprentice?.morning&&!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina<plannedCost().energy:stamina(s)<forgeCost(3,1).energy)?action('Low stamina · Walk to rest',()=>go(4)):'')+
    [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon),()=>accountBook(state,action,commit,()=>go(2))][tab]()
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
@@ -649,7 +673,7 @@ function home(reset=false,message=''){
  const wasHidden=shop.hidden,previousTab=tab
  shop.hidden=false;main.hidden=true;notice=''
  closeDesk();fp.set(true)
- if(s.apprentice?.training)return render()
+ if(s.apprentice?.morning||s.apprentice?.training)return render()
  if(reset)return open(-1,message)
  if(wasHidden&&previousTab>=0)open(previousTab)
  else render()
@@ -671,14 +695,7 @@ function arrive(){
  const a=s.apprentice
  if(!a?.morning&&!a?.training)return aside(s,save)
  closeDesk()
- const phase=a.training
- if(phase==='hammer'||phase==='quench'||phase==='grind'){
-   studio.lesson(phase,()=>{
-     render()
-     if(a.training)arrive()
-     else closeDesk()
-   })
- }else firstMorning(state,save,render,tone,arrive)
+ firstMorning(state,save,render,arrive)
 }
-return Object.assign(home,{arrive,aside:()=>aside(s,save),follow,dispose,map,pad:fp.pad,ready:fp.ready,listen:fp.listen,inventory:()=>open(5)})
+return Object.assign(home,{arrive,aside:()=>aside(s,save),follow,visitWheel,dispose,map,pad:fp.pad,ready:fp.ready,listen:fp.listen,inventory:()=>open(5)})
 }

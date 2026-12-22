@@ -1,4 +1,4 @@
-import { firstWeapon, daggerWait, decline, earliestVisit, nextLesson, nextTool, passSection, stableWork, toolTask } from './apprenticeship'
+import { firstWeapon, daggerWait, decline, earliestVisit, guidedLesson, nextLesson, nextTool, passSection, stableWork, toolTask } from './apprenticeship'
 import { converse } from './conversation'
 import { need, nominal } from './craft'
 import { quenchWindow } from './heat'
@@ -8,8 +8,8 @@ import { practiseWheel } from './grind-ui'
 import { forgeCost, level, ready, type Shop } from './smithy'
 import { localStock, forageOffer } from './supplies'
 import { billets, bundles } from './billets'
-import { advanceWork, jobs, work } from './shift'
-import { produce, sellGoods, toolQuote } from './toolGoods'
+import { jobs } from './shift'
+import { sellGoods, toolQuote } from './toolGoods'
 import { lessonTiming, stages } from './workpiece'
 import { pattern } from './hammer'
 import { wheelBands, sweepMs } from './grind'
@@ -41,6 +41,10 @@ const instruction = {
 }
 
 export function workshopTask(s: Shop): [number,string] | undefined {
+  if (s.apprentice?.morning === 'forge')
+    return [3,'Walk to the anvil. Open Forge → Tools and choose Make to forge ten nails for Osric.']
+  const lesson = guidedLesson(s)
+  if (lesson) return [3,'Open the Forge to practise on scrap. Next up is '+lessonName[lesson]+'.']
   const phase = s.apprentice?.training
   if (phase === 'sleepFuel' || phase === 'sleepHeat')
     return [4,'Walk to the bed (Rest) and sleep until morning.']
@@ -104,7 +108,7 @@ export function apprenticeTask(state): Task | undefined {
   }
   if (s.day < 8) return [4,'Your iron is ready. Sleep at Rest until day 8 or trade spare goods.','rest']
   const lesson=nextLesson(s)
-  if (lesson) return [-1,'Practise '+lessonName[lesson].toLowerCase()+' with me on scrap.','lesson']
+  if (lesson) return [3,'Open the Forge to practise '+lessonName[lesson].toLowerCase()+' with me on scrap.','lesson']
   if (s.stamina < cost.energy) return rest
   return [3,'Open the Forge. Fit four Tier I dagger parts'+
     (iron && s.stock[4]<2 ? ' and select your '+iron.name+' billet' : '')+'. Then choose Forge Dagger.','dagger']
@@ -194,7 +198,7 @@ export function benchGuide(state, opener: HTMLElement) {
 }
 
 // Each step owns its transaction. Reload resumes at the first uncommitted step.
-export function firstMorning(state, save, refresh, tone, arrive: () => void) {
+export function firstMorning(state, save, refresh, arrive: () => void) {
   const s: Shop = state.shop, a = s.apprentice!
   const opening = {...master, place:'River Gate · First Morning', required:true}
   function next() {
@@ -214,18 +218,15 @@ export function firstMorning(state, save, refresh, tone, arrive: () => void) {
       },
     },journal())
   } else if (a.morning === 'nails') {
-    const q = toolQuote(s,0,1)
     converse({...opening, heading:'Ten nails for the mill',
       message:'Our first customer is Osric the miller. His door’s hanging by one hinge. He’ll need ten nails with broad heads to set it right.',
       terms:['You’ve spent the morning hauling ore. The master sets aside six pieces for you.',
-        'One batch at the anvil · 1 ore · 8 stamina · 45 minutes'],
-      action:'Make ten nails',
-      confirm:() => work(s,'Ten nails',q.seconds,tone,()=>{
-        if (!produce(s,0,1)) return
-        advanceWork(state,45)
-        a.morning = 'pay'
+        'Walk to the anvil and open Forge → Tools. I’ll show you what to check before you make a batch.'],
+      action:'Take the job',
+      confirm() {
+        a.morning = 'forge'
         next()
-      }),
+      },
     },journal())
   } else if (a.morning === 'pay') {
     const {sale} = toolQuote(s,0,1)
@@ -256,8 +257,8 @@ export function firstMorning(state, save, refresh, tone, arrive: () => void) {
   } else if (a.training === 'begin') {
     converse({...master, portrait:'master-teaching', required:true, heading:'Your first blade',
       message:'So, you still mean to be a bladesmith? Now I’ll teach you how to forge. Learn your trade at my anvil and you’ll be one of the best.',
-      terms:['Today we’ll shape a blade with the hammer. After a night’s rest, we’ll harden it in the quench and grind the edge.','We’ll practise on scrap. Your iron and charcoal are safe.'],
-      action:'Begin Forging Lessons',
+      terms:['Open the Forge to shape a blade with the hammer. After a night’s rest, we’ll harden it in the quench and grind the edge.','We’ll practise on scrap. Your iron and charcoal are safe.'],
+      action:'Back to the anvil',
       confirm() {
         a.training = 'hammer'
         next()
@@ -271,7 +272,7 @@ export function bladeLessonsReady(s: Shop) {
 }
 
 // Challenge settings match the next plain dagger. Rehearsals never grant a second step.
-export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Practice)=>void, atForge: boolean) {
+export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Practice)=>void, opener: HTMLElement) {
   const a = s.apprentice ?? s.independent
   const training = s.apprentice?.training
   if (!a || s.apprentice?.morning || s.pending.length) return
@@ -280,7 +281,6 @@ export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Prac
   const portrait = hammer ? 'master-teaching' as const : 'master-edge' as const
   const number = stages.indexOf(stage) + 1
   const teacher = {...master, portrait, place:'Forging lesson ' + number + ' of 3 · Practice on scrap'}
-  const target = () => document.getElementById(atForge?'makeA':'lesson-'+stage) ?? journal()
   const settings = (learned:boolean) => ({
     difficulty:daggerDifficulty, ceiling:Math.max(1,nominal(level(s),daggerDifficulty)), minutes:0, stamina:0,
     wideWheel:true as const, timing:lessonTiming(3,Math.max(0,level(s)-daggerDifficulty),learned),
@@ -299,6 +299,7 @@ export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Prac
     terms:[page.goal, ...(replay ? ['Learned · Practise on scrap as often as you like.'] : [])],
     action:replay?'Practise again':page.action,
     required:!!training, back:training ? undefined : 'Back to work',
+    dismiss:refresh,
     confirm() {
       const demo: Practice = {
         title:lessonName[stage], portrait, settings:settings(true), before, after,
@@ -306,16 +307,13 @@ export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Prac
         pass(index) {
           if (passSection(a,stage,index)) save()
         },
-        leave() {
-          refresh()
-          if (!document.querySelector('dialog[open]')) target().focus({preventScroll:true})
-        },
+        leave:refresh,
       }
       if (stage === 'quench') heat(demo)
       else if (hammer) practiseHammer(demo)
       else practiseWheel(demo)
     },
-  },target())
+  },opener)
 }
 
 const remarks:Record<Aside,string> = {
@@ -353,7 +351,7 @@ export function aside(s:Shop,save) {
 export function apprenticePage(state, action, commit, study: (stage: Lesson) => void) {
   const s: Shop = state.shop, a = s.apprentice
   if (s.independent && !s.pending.length) {
-    return '<hr><small>Optional lessons · Free scrap</small>' +
+    return '<hr><small>Optional lessons · Free scrap</small><div class="by">Choose a lesson to walk to the anvil. Open the Forge there.</div>' +
       stages.map(stage => {
         const progress = s.independent!
         const label = progress[stage] ? 'Practise' : progress.sectionsDone?.[stage] ? 'Resume' : 'Learn'
@@ -405,6 +403,7 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
     }
   }
   if (!s.pending.length && !a.morning) {
+    text += '<div class="by">Choose a lesson to walk to the anvil. Open the Forge there.</div>'
     for (const stage of stages) {
       if (!a[stage] && stage !== 'hammer' && !bladeLessonsReady(s)) continue
       if (!a[stage] && !nextLesson(s) && (state.active || a.invitation != null)) continue

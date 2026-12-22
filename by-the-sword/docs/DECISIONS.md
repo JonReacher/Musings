@@ -466,3 +466,9 @@ Give [debug sessions](DEBUG_SESSIONS.md) their own IDs, checks and [resume instr
 The player wants all personal forging to happen inside the Forge, including training. [First Morning](../apprentice-ui.ts) should teach the same action the player will use for the next order. Keep the first stretch of lessons together through the next nails. Replace calendar waiting with a real trip, a basic purchase with Nell and a return home. Closing the map cannot stand in for that journey.
 
 This changes the intended [guided schedule](#guided-opening) and [dagger requirements](#2026-12-21--the-first-weapon). The [sample budget](DEBUG_SESSIONS.md#a-route-to-test) is a proposal to test. Keep independent instruction optional and preserve existing careers. The published behavior remains in [the current design](GAME_DESIGN.md#from-knife-to-sword) until the relevant checks pass.
+
+## 2026-12-22 · D01 · First nails at the Forge
+
+Use one place to confirm personal work. Osric’s request, a journal lesson and a commission can all help a player find the anvil. The player opens the [Forge](../atelier.ts) there. Browsing Stock from Inventory, Trade or a set uses the same display, so the window remembers how it opened. Choosing a different category cannot turn a stock visit into a Forge visit. A linked lesson can continue in the open Forge.
+
+Use the ordinary [Tools batch](../toolGoods.ts) for Osric. Save acceptance before production, then save production and the right to collect payment together. Older [First Morning steps](CAREER_INTERFACES.md#session-19--first-morning-and-the-apprenticeship) still identify the next unpaid action. A paid weapon shows its existing number and fittings. Resume uses its original reservation and challenge. Keep the current sleep stops until [D02](DEBUG_SESSIONS.md#d02--one-stretch-of-lessons).

@@ -34,13 +34,13 @@ Starting or restoring a career requests fullscreen on the final activation. Choo
 
 New Game opens **Work independently** and **Learn with the master** after any autosave confirmation. Up and down change the choice. Enter, Space, A or a click starts the selected career. Escape or B backs out. Automatic and named restores keep their opening.
 
-In independent play, **Journal → Overview** offers each scrap lesson separately. Escape, B or Back to work leaves even a first attempt. Completed sections stay saved. **Commissions → Decline for 3 days** puts only that patron brief aside for free. For a portrait, speak to the buyer first. Review later and B keep the offer. The [independent playthrough](../freedom.browser.test.cjs) covers both exits and the refusal with simulated Xbox input.
+In independent play, **Journal → Overview** offers each scrap lesson separately. Selecting one walks to the anvil. Choose **Open Forge** for the selected lesson. Escape, B or Back to work leaves even a first attempt. Completed sections stay saved. **Commissions → Decline for 3 days** puts only that patron brief aside for free. For a portrait, speak to the buyer first. Review later and B keep the offer. The [independent playthrough](../freedom.browser.test.cjs) covers both exits and the refusal with simulated Xbox input.
 
 ## Session 19 · Apprentice
 
 | Context | Keyboard and mouse | Xbox | Effect and coverage |
 | --- | --- | --- | --- |
-| First Morning | Click or Enter on the focused response. Escape keeps the current step. | A once per response. B keeps the step. | The hammer, ten nails and sale are required. A held press cannot skip a response. Reload resumes unpaid steps. |
+| First Morning | Click or press Enter to take the job. G walks to the anvil. Open Forge → Tools → Nails and choose Make. | A accepts. Y opens journal routes. A opens the Forge and a new press makes the batch. B leaves Tools. | Only Make spends one ore, eight stamina and 45 minutes. Confirm the sale separately. Holding A and reloading preserve the first unfinished step. |
 | Master’s lessons | Strike with Space or a click. At the wheel set 18°, 22° and 18° with ← / →. Hold Contact or Space and release at 50. Bronze on either gauge passes at a lower score. Enter confirms a result. | A confirms or retries. LS steers the bevel. RT strikes or holds Contact. Release RT to lift. | One Great blow and one acceptable pass per section. A miss offers Try again. Escape and B leave replays only. Successful sections survive reload. |
 | Practice quench | Drag the bare blade to inspect. Click Heat Treat then Quench, or press Enter twice at the appropriate times. | RS turns the blade. A starts heat. RT quenches. A confirms, A or X retries. | Quench in gold to earn Excellent and continue to grinding. Early, late and timeout require another try. Paid heat treatment still commits the result. |
 | Recipe book | J, then choose Recipe book or use Q/E. Z/C selects Forging or Refining. Use ↑/↓ to scroll a focused page. | Y, LB/RB, then LT/RT. Scroll with the right stick. | [Browse costs](../recipe-book.browser.test.cjs) without committing supplies or leaving the current station. |
@@ -63,10 +63,10 @@ The [title check](../title.browser.test.cjs) starts fresh and restores older sav
 
 | Context and action | Binding and focus | Press, hold, release and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
-| Walking · Forge pin | Button `#walk3` | One activation calls `go(3)`. The pin hides on approach, outside its view limits or when labels are hidden. Arrival opens Forge. | workshop | Walk up and use A or RT, or use the journal · room, run |
+| Walking · Forge pin | Button `#walk3` | One activation calls `go(3)`. The pin hides on approach, outside its view limits or when labels are hidden. Arrival opens the station desk. | workshop | Walk up and use A or RT, or use the journal · room, run |
 | Journal · Walk to Forge | Station grid button `#visit3` or the master’s suggestion when Forge is next | Closes the desk, clears movement and routes to the same stand. Missing equipment removes the visit and blocks guidance. | workshop, fp | A · run |
 | At the anvil · interact | E on the workshop document or button `#use` | E acts once on keydown while nearest and off route. The button is disabled in transit. No hold or release action. | workshop (E), button read | A or RT · room (held A) |
-| Forge desk · Open forge or Tools | Buttons `#forgeStudio` and `#openTools` | Opens [atelier.ts](../atelier.ts) in Design or Nails. The room pauses. The selected desk determines permission to make items. | fp, tools | A · run |
+| Forge desk · Open forge or Tools | Buttons `#forgeStudio`, `#openTools`, `#forgeLesson` and `#forgeRework` | Opens [the Forge](../atelier.ts) for design, paid work, tools, a lesson or the selected extra pass. Browsing stock from elsewhere cannot start personal work. | fp, tools | A · run |
 
 ## Walking and the yard
 
@@ -163,7 +163,7 @@ The [title check](../title.browser.test.cjs) starts fresh and restores older sav
 | Context and action | Binding and focus | Effect and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
 | Commissions · open and select | Header, Forge desk or Forge catalog → select a brief | Show active and available work. Start selects the order. In the yard walk to the Forge yourself. In the Forge it opens the matching family and draft. Make for stock clears the assignment. | [Commission board](../commission-board.browser.test.cjs), menus | LB/RB then A in yard, D-pad and A, B to return |
-| Commissions · work | Resume or Scrap & restart, Test at straw knight, Sell or Deliver | Resume paid work at its saved stage. Confirm sale or scrap. Test the selected ID. Review the finish before delivery. Village orders use stock. | Commission board | A, confirm destructive actions · read |
+| Commissions · work | Resume or Scrap & restart, Test at straw knight, Sell or Deliver | Select the paid piece, then open the Forge and confirm Resume at the saved stage. Confirm sale or scrap. Test the selected ID. Review the finish before delivery. Village orders use stock. | Commission board | A, confirm destructive actions · read |
 | Forge stages · set aside | Set aside at the anvil, before heating or at the wheel | Confirm at the anvil and wheel. Resume the current stage from the beginning. | Commission board, gamepad | B, confirm as prompted |
 | Gallery · change page | Design, Stock, Tools, New design buttons | Stock selects first row. New design appears on an empty rack. | atelier, tools. Empty read | LB/RB or A · menu |
 | Gallery · leave | Exit button or Escape on keydown | Returns to workshop. Escape consumes one layer and leaves the reopened desk up. A modal must close first. | workshop, atelier | B · run |
@@ -175,7 +175,7 @@ The [title check](../title.browser.test.cjs) starts fresh and restores older sav
 | Tools · sell | Sell button `sellTools` | Needs one batch in stock. Immediate sale. | Read | A · read |
 | Stock · select or sell | Item row `data-stock` or Sell button `sellA` | Select to inspect model, sell current piece immediately. Empty stock has neither action. | atelier, career (sale), row read | LT/RT or A selects row, A on Sell then confirm · menu (row), sale read |
 | Stock · handover | Commission button | Opens inspection for forged sword or dagger. | fp, grind | A · read |
-| Desk · unfinished work | Resume, Rest to recover stamina, Scrap unfinished work buttons | Resume restarts saved stage with enough remaining stamina and Forge available. Rest routes to cot. Scrap asks native confirmation and never refunds supplies. | career (all stages), rest and scrap UI read | A, confirm scrap · run (resume, cancel scrap) |
+| Desk · unfinished work | Resume, Rest to recover stamina, Scrap unfinished work buttons | Walk to the Forge, open it and choose Resume on the numbered piece. The saved stage restarts when there is enough stamina to finish. Rest routes to cot. Scrap asks native confirmation and never refunds supplies. | career (all stages), rest and scrap UI read | A, confirm scrap · run (resume, cancel scrap) |
 
 ## Timed work
 
@@ -288,4 +288,4 @@ Open Matched sets from the board or Inventory. Use Button or A to accept terms, 
 
 ## Session 15 · Fit and rework
 
-Review the regular and extra finish times at the wheel. In Stock or Matched sets, choose Rework by item number with a Button or A. Missing pass evidence or a used retry hides the action. Low stamina disables it. The wheel focuses Contact. Use the same angle and lift controls as the original pass. Cancel rework or B before lift leaves the blade alone. Lifting commits the result and returns to the previous screen. [Chromium](../fit.browser.test.cjs) tested keyboard lift and pointer selection after a named restore. Physical controller feel remains open.
+Review the regular and extra finish times at the wheel. Select the numbered item in Stock or Matched sets. Outside the Forge, the button walks you to the anvil. Open the Forge for that item and choose Rework with a click or A. Missing pass evidence or a used retry hides the action. Low stamina disables it. The wheel focuses Contact. Use the same angle and lift controls as the original pass. Cancel rework or B before lift leaves the blade alone. Lifting commits the result and returns to Stock. Choose the set’s name to compare the new offers. [Chromium](../fit.browser.test.cjs) tested keyboard lift and pointer selection after a named restore. Physical controller feel remains open.

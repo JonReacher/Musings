@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { seed, openForge } = require('./career-fixture.cjs')
+const { seed, openForge, resumeWork } = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -97,7 +97,7 @@ const { seed, openForge } = require('./career-fixture.cjs')
     assert.equal(shop.pending[0].stage, 'quench')
     assert.equal(shop.pending[0].results.hammer.score, 100)
     assert.equal(shop.stamina, 68)
-    await click('#resume')
+    await resumeWork(p)
     assert.equal(await p.innerText('#heat button.primary'), 'Heat Treat')
     assert.deepEqual(errors, [])
     console.log('Hammer keyboard, touch, mouse, correction and reload passed')

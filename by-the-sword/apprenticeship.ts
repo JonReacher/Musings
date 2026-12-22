@@ -24,7 +24,7 @@ export type Independent = PracticeProgress & {
   declinedUntil?: Record<number, number>
 }
 export type Apprenticeship = PracticeProgress & {
-  morning?: 'welcome' | 'nails' | 'pay'
+  morning?: 'welcome' | 'nails' | 'forge' | 'pay'
   training?: 'tools' | 'sleepFuel' | 'fuel' | 'charcoal' | 'begin' | Lesson | 'sleepHeat'
   toolDays: number[]
   shoes?: boolean
@@ -57,6 +57,11 @@ export function learning(s: Shop) {
 export function firstWeapon(s: Shop) {
   const a = s.apprentice
   return !!a && !a.morning && !a.first && !a.forged && !a.firstLightDelivered
+}
+
+export function guidedLesson(s: Shop): Lesson | undefined {
+  const phase = s.apprentice?.training
+  if (phase === 'hammer' || phase === 'quench' || phase === 'grind') return phase
 }
 
 export function daggerWait(s: Shop) {

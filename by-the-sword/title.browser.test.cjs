@@ -179,8 +179,7 @@ async function check(policy) {
     assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('makers-slots-09'))),slots)
     console.log('Cancelled reset, named restore, autosave, fresh start and reduced motion passed')
 
-    for (const label of ['Take the hammer','Make ten nails','Sell the ten nails'])
-      await page.getByRole('button',{name:label,exact:true}).click()
+    await require('./career-fixture.cjs').sellFirstNails(page)
     await page.locator('.conversation').waitFor({state:'detached'})
     assert((await read()).silver>0)
     // Rest already confirmed the save. Only its own reload may skip the menu.

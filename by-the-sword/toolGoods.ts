@@ -1,7 +1,7 @@
 import { post } from './cashbook'
 import { firstWeapon, toolDay, toolTask } from './apprenticeship'
 import { level, spend } from './smithy'
-import { jobs, init, duration, visitors, forecast } from './shift'
+import { jobs, init, duration, minutesPerSecond, visitors, forecast, finishTime } from './shift'
 import { lots, quoteLot, record, roll, tally } from './craft'
 
 export const goodsIcon = (i: number) =>
@@ -14,6 +14,7 @@ export function toolQuote(s, i, n) {
     energy = n * j.energy,
     ore = n * j.ore
   const make =
+    (!s.apprentice?.morning || (s.apprentice.morning === 'forge' && i === 0 && n === 1)) &&
     Number.isInteger(n) &&
     n >= 1 &&
     n <= 10 &&
@@ -25,6 +26,7 @@ export function toolQuote(s, i, n) {
     qty,
     energy,
     ore,
+    minutes: n * j.seconds * minutesPerSecond,
     make,
     seconds: n * duration(s, j.seconds),
     stock: x.goods[i],
@@ -55,6 +57,7 @@ export function produce(s, i, n) {
   }
   if (!i) s.practice += n
   toolDay(s,i)
+  if (s.apprentice?.morning === 'forge') s.apprentice.morning = 'pay'
   return msg + ' · ' + tally(grades) + ' · Added ' + qty + ' ' + j.name
 }
 export function sellGoods(user, i, n) {
@@ -87,11 +90,12 @@ export function toolStock(s) {
 }
 
 export function toolView(s, i, n, canWork, msg) {
-  const { j, qty, energy, ore, make, seconds, stock, sale, order } = toolQuote(
+  const { j, qty, energy, ore, make, minutes, stock, sale, order } = toolQuote(
     s,
     i,
     n,
   )
+  const mill = s.apprentice?.morning === 'forge'
   const task = s.apprentice?.training === 'tools' ? 'Make ' + toolTask(s) + '.' : ''
   const hint = !canWork
       ? 'Visit the Forge to make tools.'
@@ -104,14 +108,14 @@ export function toolView(s, i, n, canWork, msg) {
       .slice(0, 2)
       .map(
         (a, k) =>
-          `<button data-good="${k}" class="${i === k ? 'lit' : ''}" >${goodsIcon(k)}${a.name} · ${s.shift.goods[k]}</button>`,
+          `<button data-good="${k}" class="${i === k ? 'lit' : ''}" ${mill && k ? 'disabled' : ''}>${goodsIcon(k)}${a.name} · ${s.shift.goods[k]}</button>`,
       )
       .join('')}</div>
- <p>${order || hint}</p>
+ ${mill ? `<p class="toolAdvice"><b>Master Blacksmith</b> · One batch gives Osric all ${qty} nails. Check the cost below. You’ll spend ${ore} iron ore and ${energy} stamina. Choose <b>Make</b> to finish at ${finishTime(s,minutes)}.</p>` : `<p>${order || hint}</p>`}
  ${firstWeapon(s) ? '<p class="toolAdvice">Master Blacksmith · Work on three days. Nails stop giving XP at 10. Horseshoes train to 25. Dagger at 10, sword at 12.</p>' : ''} <p>${qty} ${j.name.toLowerCase()} · ${ore} iron ore · ${energy} stamina<br>${level(s) >= j.mastery ? 'No XP past Smithing ' + j.mastery : 'Trains to Smithing ' + j.mastery} · Common sale · ${j.price * n} silver</p>
  <div class="eyebrow">Stock · ${stock}</div><p>${tally(lots(s)[9 + i]) || 'None yet'}</p>
  <div class="sale"><button id="sellTools" ${sale ? '' : 'disabled'}>Sell ${qty}${sale ? ' · ' + sale + ' silver' : ''}</button></div>`,
-    purchase: `<div role="status">${msg || (!canWork || !make ? hint : ore + ' iron ore · ' + energy + ' stamina · ~' + j.price * n + ' silver')}</div><button id="makeTools" ${canWork && make ? '' : 'disabled'}>Make ${qty} ${j.name} · ${forecast(s,i?60:45)}</button>`,
+    purchase: `<div role="status">${msg || (!canWork || !make ? hint : ore + ' iron ore · ' + energy + ' stamina' + (mill ? '' : ' · ~' + j.price * n + ' silver'))}</div><button id="makeTools" ${canWork && make ? '' : 'disabled'}>Make ${qty} ${j.name} · ${forecast(s,minutes)}</button>`,
     ore,
   }
 }

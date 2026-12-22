@@ -282,7 +282,7 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 **Guided career reference.** Preserve the following pacing for existing saves. Treat the day ranges as observations and pacing ideas for that route. In the [sandbox](#sandbox-career), use work, needs, word of mouth and player choice to pace introductions. Check whether the quiet stretches around days 5–7 and 10–11 give the smith useful choices without inserting appointments on those dates.
 
-**First Morning.** The guided apprenticeship opens with the master lending his good hammer. After the first sale, a workshop task leaves the player free to walk to each station. A night’s sleep separates shop work from fuel and forging, then another separates the anvil from heat treatment. The [current rules](#from-knife-to-sword) give the exact conditions for paid work.
+**First Morning.** The guided apprenticeship opens with the master lending his good hammer. Accepting Osric’s request leaves the player in the workshop. Walk to the anvil to make the first batch. The master’s directions guide the player between stations. A night’s sleep separates shop work from fuel and forging, then another separates the anvil from heat treatment. The [current rules](#from-knife-to-sword) give the exact conditions for paid work.
 
 | Game days | Work and choice | What the player hears or sees |
 | --- | --- | --- |
@@ -506,7 +506,7 @@ The rules below supersede the earlier prototypes described in chapters 11–21.
 
 [New Game](../title-screen.ts) offers **Work independently** first and **Learn with the master** second. Both start with zero silver, zero renown, two hardwood, no relics and no accepted work. Earlier saves follow their original rules.
 
-The independent smith has six ore and a full 120 stamina. Tool sales pay immediately. Choose a mark at Smithing 5 through any personal work. A dagger needs Smithing 10 and a sword 12. The usual stamina and recipe costs apply. Each station lesson is optional, free on scrap and resumable from the journal. Only completing a lesson improves its timing window on future reservations. A novice who has refined the last ore can still forage for tool work when broke.
+The independent smith has six ore and a full 120 stamina. Tool sales pay immediately. Choose a mark at Smithing 5 through any personal work. A dagger needs Smithing 10 and a sword 12. The usual stamina and recipe costs apply. Each station lesson is optional and free on scrap. Choose a lesson in the journal and open the Forge at the anvil to start or resume it. Only completing a lesson improves its timing window on future reservations. A novice who has refined the last ore can still forage for tool work when broke.
 
 Compare [the same blade in three sales](../README.md#work-independently). Osric offers a deposit and local standing. Nell pays more for a clean edge and earns the smith standing in Woolford. A signed Common or better dagger sold publicly from stock earns one River Gate renown once. Lady Mara offers Last Crossing at one renown, Iven offers First Light at two, and reaching Smithing 12 opens both. Tide Line requires two local renown or Iven’s trust. Aldith’s pair order is available immediately. Village orders still have their skill, standing and relationship requirements.
 
@@ -572,9 +572,11 @@ Only a local contact who follows the event can carry news. A spectator intereste
 
 ### From knife to sword
 
-The rules below describe v0.14. The [opening playtest plan](DEBUG_SESSIONS.md#a-route-to-test) proposes learning at the Forge, one trip to Nell and a first dagger as soon as the apprentice is ready. Track those changes in the [debug sessions](DEBUG_SESSIONS.md).
+The rules below describe v0.14. The [opening playtest plan](DEBUG_SESSIONS.md#a-route-to-test) proposes one stretch of lessons, one trip to Nell and a first dagger as soon as the apprentice is ready. Track those changes in the [debug sessions](DEBUG_SESSIONS.md).
 
-**Learn with the master** starts the guided career with 35 stamina. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.
+**Learn with the master** starts the guided career with 35 stamina. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. Take Osric’s job and walk to the anvil. Opening the Forge preselects Tools → Nails. Read the cost and finish time, then choose Make. The ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price when the player sells him the batch. This sale earns no guild points, personal trust or renown.
+
+**Personal work starts inside the Forge.** The master and journal can lead the way. Use Commissions to select an order or a paid piece. Open the Forge to practise on scrap, make a batch, reserve a blade, resume a stage or rework an edge. Linked lessons such as quenching and grinding share one visit. A reload keeps earned sections and the paid piece’s original materials, fittings and timing.
 
 Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same quantities and batches as Tools. Make nails or horseshoes yourself on three different days including First Morning. Edwin can ask for four horseshoes from day four after two workdays. Accept for nine silver on handover or decline. His small job stays outside the named letters. Sign at Smithing 5. From day eight, Smithing 10, one personal horseshoe batch and the three lessons complete the requirements for dagger practice. Smithing 12 allows a stock sword even earlier. Buy supplies at Trade or [forage in an emergency](#buying-supplies).
 

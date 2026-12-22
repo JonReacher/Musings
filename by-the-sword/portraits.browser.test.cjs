@@ -110,13 +110,21 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
         return [style.width,style.height,...['--inset','--safe','--safe-span','--ideal','--span'].map(k=>style.getPropertyValue(k))]
       })
     })
+    async function visitLesson(stage) {
+      await page.click('#lesson-'+stage)
+      await page.waitForSelector('#forgeLesson')
+      assert.equal(await page.locator('.conversation[open],#atelier:visible').count(),0)
+      await page.click('#forgeLesson')
+      await page.waitForSelector('#atelier:visible')
+    }
+    const overview = () => page.getByRole('button',{name:'Overview',exact:true}).click()
     async function lesson(stage,hit) {
       const hammer = stage === 'hammer'
       const art = hammer?'master-teaching':'master-edge'
       const id = hammer?'#anvil':'#grind'
-      const entry = '#lesson-'+stage
+      const entry = '#forgeLesson'
       const before = await read()
-      await page.click(entry)
+      await visitLesson(stage)
       await portrait(art)
       // Use the same event timestamps as paid work, even on a slow software renderer.
       await page.evaluate(()=>{
@@ -229,6 +237,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
       await page.keyboard.press('Escape')
       await returned(entry)
       assert.deepEqual(await read(),earned)
+      await overview()
     }
     const heatClock = () => page.evaluate(()=>{
       window.lessonNow = performance.now()
@@ -251,7 +260,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
       ])
     }
     async function quenchLesson(fromForge=false) {
-      const entry = fromForge ? '#makeA' : '#lesson-quench'
+      const entry = fromForge ? '#makeA' : '#forgeLesson'
       const before = await read()
       const design = () => page.locator('#catalog [data-slot] span').allTextContents()
       const parts = await design()
@@ -259,7 +268,8 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
       const width = page.viewportSize().width
       const fits = () => dialog.evaluate(d=>d.scrollHeight<=d.clientHeight && d.scrollWidth<=d.clientWidth)
       if(fromForge) assert.match(await page.innerText(entry),/Learn · The quench/)
-      await page.click(entry)
+      if(fromForge) await page.click(entry)
+      else await visitLesson('quench')
       await portrait('master-edge','quench-intro-'+width)
       await page.click('.conversation[open] .primary')
       await page.waitForSelector('#heat.training .primary:focus')
@@ -309,7 +319,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
         assert.equal(parts.length,4)
         assert.deepEqual(await design(),parts)
         assert(await page.isEnabled('#makeA'))
-      }
+      } else await overview()
       assert.deepEqual(resources(await read()),resources(before))
     }
     await resetLessons()
@@ -368,13 +378,13 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     await page.route('**/portraits/master-teaching.webp',r=>r.abort())
     await resetLessons()
     await page.waitForSelector('#deskCue img[src$="/master.webp"]')
-    await page.click('#lesson-hammer')
+    await visitLesson('hammer')
     await page.waitForSelector('.conversation[open] img[src$="/master.webp"]')
     await portrait('master')
     // A second dialog in this document can reuse the first decoded portrait.
     await page.route('**/portraits/master.webp',r=>r.abort())
     await resetLessons()
-    await page.click('#lesson-hammer')
+    await visitLesson('hammer')
     await page.waitForSelector('.conversation[open].textOnly')
     await page.click('.conversation[open] .primary')
     await page.waitForSelector('#anvil .coach.textOnly')

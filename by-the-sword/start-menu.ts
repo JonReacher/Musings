@@ -70,13 +70,14 @@ const controls = `<table aria-label="Controls">
 </table>`
 
 const guide = `<h2>Your first shift</h2>
-<p>Work independently at River Gate with six ore, two hardwood and a full day’s stamina. Make nails or horseshoes at Forge → Tools and sell them there. Restock at Trade. Choose a mark at Smithing 5. Daggers open at 10, swords at 12. Practise any station on scrap in the journal or go straight to work.</p>
+<p>Work independently at River Gate with six ore, two hardwood and a full day’s stamina. Make nails or horseshoes at Forge → Tools and sell them there. Restock at Trade. Choose a mark at Smithing 5. Daggers open at 10, swords at 12. Choose a free scrap lesson in Journal → Overview and open the Forge at the anvil, or go straight to work.</p>
 <p>Compare customers in Commissions. Osric offers a deposit. Nell pays more for a clean edge. You can decline a brief for three days or sell straight from Inventory. A marked Common or better dagger sold from stock earns one renown the first time. Lady Mara takes notice at one renown and Iven at two. Both offer work at Smithing 12 regardless of renown.</p>
 <h2>Cutting contests</h2>
 <p>Sell a sword through Customers. With 12 silver left, the buyer can enter a local contest at ten the next morning. A grip or pommel request calls for two quick cuts. Try Counterattack in Design specs. For a blade or guard request, try Long reach. Aim for 75 in the buyer’s chosen stage.</p>
 <p>Keep the sword with its owner or arrange a resale in Collection before the contest. A new owner makes new plans. A local witness who likes a winning blade may offer you work. Check the journal and open the sword in Collection to follow the lead.</p>
 <h2>Learning with the master</h2>
-<p>Click the master’s action or press G in the workshop to follow his directions. After Osric pays, make two more batches of nails and four horseshoes at Forge → Tools. Sleep at Rest. In the morning, make charcoal at Refine and learn the return stroke. Sleep again before heat treatment and grinding. Start the base and tip at 18° and the center at 22°. Release at 50. Bronze passes with a lower score.</p>
+<p>Take Osric’s job. Click the master’s action or press G to walk to the anvil. Open Forge → Tools. Check the ore, stamina and finish time, then choose Make 10 Nails. Sell the batch to Osric.</p>
+<p>Make two more batches of nails and four horseshoes at Forge → Tools. Sleep at Rest. In the morning, make charcoal at Refine and open the Forge for the return stroke. Sleep again and return to the Forge for heat treatment and grinding. Start the base and tip at 18° and the center at 22°. Release at 50. Bronze passes with a lower score.</p>
 <p>Work at Tools on three different days. Nails train you to Smithing 10 and horseshoes to 25. Sell spare batches in Inventory. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Buy supplies at Trade. Local stock covers two swords a week. For more, travel to another town and choose Buy supplies. Nell in Wulfhamstead sells billets too. Each journey takes time, even if you skip the animation. Bring your own materials for commissions and retries. If you can’t afford a dagger, go foraging at Trade.</p>
 <h2>Assistants</h2>
 <p>All six assistants can do every kind of routine work. Their occupations tell you where they learned their trade. Choose Trade trip to send any idle hire to market. Pick a destination and the exact goods to buy and sell. Purchases are prepaid. Goods and proceeds arrive when the assistant returns.</p>
@@ -90,7 +91,7 @@ const guide = `<h2>Your first shift</h2>
 <h2>The maker’s mark</h2>
 <p>Trace your mark once. Each new commission bears it automatically. Choose Mark to update it. Earlier pieces keep their original signatures.</p>
 <h2>From forge to patron</h2>
-<p>Open Journal → Recipe book to check forging and refining costs. The highest-tier part sets the metal and stamina cost. Choose parts at Forge and start work. Resume unfinished pieces from the journal. Inspect or sell finished work in Stock.</p>
+<p>Open Journal → Recipe book to check forging and refining costs. The highest-tier part sets the metal and stamina cost. Choose parts at Forge and start work. For unfinished work, follow the journal’s route to the Forge. Open it and choose Resume on the numbered piece. Your materials are already paid for. Inspect or sell finished work in Stock.</p>
 <p>Deliver for 1 guild point or pass the optional guild trial for 2. Match a patron’s preferred finish for 5 extra silver. Select your rank to see unlocks.</p>
 <h2>Moving a saved game</h2>
 <p>Progress is stored in this browser. Download your current game at Rest or choose Download JSON beside a save on the Load Game screen. Copy the file to your other computer. On the title screen, choose Load Game → Import JSON and check the day before you confirm.</p>
@@ -99,7 +100,7 @@ const guide = `<h2>Your first shift</h2>
 <p>A special commission can earn its own sword name at delivery. Forge for that order and reach Masterwork with at least 90 in every stage. Find the original mark, scores and owner in Collection.</p>
 <h2>Making a pair</h2>
 <p>Acworth and Wulfhamstead sell Tier I billets. Choose one at the Forge in place of two wrought iron bars. Use Make for stock in Commissions to make two daggers or a sword and dagger. Give them matching guards or pommels, then open Matched sets in Inventory.</p>
-<p>Compare offers before selling. At four local standing, ask more for Fine work on both pieces. You can also agree a price with Aldith before you start. A weak edge gets one extra pass at the wheel or later from Stock. It replaces the weakest pass and can gain at most 12 points.</p>
+<p>Compare offers before selling. At four local standing, ask more for Fine work on both pieces. You can also agree a price with Aldith before you start. A weak edge gets one extra pass at the wheel. To do it later, select Rework in Stock or Matched sets, then open the Forge and confirm the pass. It replaces the weakest pass and can gain at most 12 points.</p>
 <h2>Word of mouth</h2>
 <p>Keep a dagger for stock and look for Wren in the journal. She’ll pay extra for two free daggers with the same blade and guard. Dismantle a named set first if you want to sell it to her. Ask her about Wulfric after the sale, or buy charcoal from Nell in Wulfhamstead on two different days. Wulfric sells two wrought iron bars at the wharf in Hrafnaburh.</p>
 <p>After First Light, work or rest until the patrol report arrives. Choose Because of under Second Watch to trace the request back to your sword.</p>

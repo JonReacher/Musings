@@ -249,6 +249,8 @@ function afterMara(outcome) {
       await page.waitForSelector('#resume')
       if (pad) await page.evaluate(()=>window.sample())
       await select('#resume')
+      await select('#forgeStudio')
+      await select('#resumePiece')
       if (pad) {
         await page.evaluate(async()=>{
           let now=performance.now()

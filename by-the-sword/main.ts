@@ -381,7 +381,10 @@ function inspect(piece){
  if(job?.index!=null&&job!==state.active){selectJob(state,job);save()}
  current=piece;state.finish=piece.f||0;view();reset();work()
 }
-function home(){studio.close();current=null;room(!!shopState.pending.length)}
+function home(){
+ studio.close();current=null;room(!!shopState.pending.length)
+ if(shopState.apprentice?.morning==='pay')room.arrive()
+}
 function openCareer(career:Career=newCareer()){
 state=career
 shopState=state.shop??=fresh()
@@ -415,7 +418,7 @@ studio=atelier(state,save,d=>{
    box.getCenter(heatCenter);box.getSize(heatSize)
  }
  resize()
-},portraits(renderer,scene),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg),()=>room.aside())
+},portraits(renderer,scene),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg),()=>room.aside(),id=>room.visitWheel(id))
 const opening=shopState.apprentice?.morning||shopState.apprentice?.training
 const location=opening?{...riverGate,spawn:apprenticeSpawn}:riverGate
 room=workshop(location,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)

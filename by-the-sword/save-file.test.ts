@@ -10,11 +10,14 @@ import { parseSave, serializeSave } from './save-file'
 const name = 'Mill & <oak>'
 const date = Date.now()
 const guided = { ...newCareer('guided'), version:saveVersion }
+const accepted = structuredClone(guided)
+accepted.shop.stock[2] = 6
+accepted.shop.apprentice!.morning = 'forge'
 const collection = {...blankCareer(), archive:[{m:16, f:0, initials:'A'}]}
 const midway = crossing()
 assert(beginWork(midway.shop,0,[1,1,1,1],midway.signature!,1,()=>{},midway.active))
 assert(resolveStage(midway,midway.shop.serial,'hammer',timed,undefined,()=>{}))
-for (const data of [collection, career(), guided, midway, evening(), lateWorld()]) {
+for (const data of [collection, career(), guided, accepted, midway, evening(), lateWorld()]) {
   const file = serializeSave({name, date, data})
   assert.deepEqual(parseSave(file), JSON.parse(JSON.stringify({name, date, data})))
 }

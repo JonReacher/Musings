@@ -34,7 +34,7 @@ Immediately in independent play, or after delivering First Light in an apprentic
 
 1. Compare an Acworth billet at Trade (8 silver, 45 minutes) with one at Nell’s market in Wulfhamstead (12 silver, 15 minutes plus travel). At Forge either replaces two wrought iron bars on a Tier I design. Material choices appear when you own a billet. The cost shows how many extra bars the design needs. Use the usual charcoal.
 2. Choose **Make for stock** at the Forge. Make two daggers or a sword and dagger with a shared guard or pommel. Under **Inventory → Matched sets**, select the two cards, name the set and review the offers. Aldith wants matching guards. Iven wants the same tier and consistent dagger weights.
-3. A Common piece falls short of Fine. Where an extra pass remains, check the stamina and finishing time. Lifting commits the pass, even if worse. You can also dismantle the set to free both pieces.
+3. A Common piece falls short of Fine. Where an extra pass remains, select the piece in Stock or Matched sets and walk to the Forge. Open the Forge for that item number, check stamina and finish time, then choose **Rework**. Lifting commits the pass, even if worse. You can also dismantle the set to free both pieces.
 4. Confirm a qualifying sale. Collection shows both members with the same deal and total price. A patron’s individual sword can earn a [special name](docs/SPECIAL_SWORDS.md) only when forged for an eligible order.
 
 Run `node collection.browser.test.cjs`, `node billets.browser.test.cjs`, `node sets.browser.test.cjs` and `node fit.browser.test.cjs` against the local build for the focused checks.
@@ -101,7 +101,7 @@ Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Ch
 
 Press **J** and choose **Ask the master** on the journal’s Overview page. His advice changes with your work. Follow his suggestion or return to the journal. When Lady Mara visits, choose **Speak to Lady Mara** to hear why she wants Last Crossing. **Review later** keeps her invitation open. Only **Accept brief** starts the deadline and adds her silver deposit.
 
-The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Resume at the start of the unfinished stage. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Buy materials for each new attempt.
+The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Select the job in Commissions or follow the journal’s route to the anvil. Choose **Open Forge**, check the item number and press **Resume**. You restart the unfinished stage without paying for the materials again. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Buy materials for each new attempt.
 
 Run `node commission-board.browser.test.cjs` on the development build for two of Iven’s orders, switch and resume, trial selection, sale, scrap and delivery.
 
@@ -152,7 +152,7 @@ The test exercises all three keyboard, mouse and toolbar actions, checks movemen
 
 ### Forge gallery
 
-At Forge, select Open forge. Choose a part and style for each slot. The design board only draws parts you select. After work starts, reload and use the journal to resume or scrap unfinished work. Inspect or sell completed pieces from Stock.
+At Forge, select Open forge. Choose a part and style for each slot. The design board only draws parts you select. After a reload, use the journal to walk back to the Forge or scrap unfinished work. Open the Forge to resume. Inspect or sell completed pieces from Stock.
 
 Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
@@ -180,7 +180,7 @@ Every weapon takes one charcoal. The highest-tier part sets the metal. A Tier I 
 
 ### Work independently
 
-Choose **New Game → Work independently** to start with a full 120 stamina and no orders. Sell nail batches or horseshoes at **Forge → Tools**. Put some earnings back into ore at Trade. Choose a mark at Smithing 5, make a dagger at 10 or try a sword at 12. Open **Journal → Overview** for individual lessons on scrap. You can leave one with Escape or B and return to the last section you reached.
+Choose **New Game → Work independently** to start with a full 120 stamina and no orders. Sell nail batches or horseshoes at **Forge → Tools**. Put some earnings back into ore at Trade. Choose a mark at Smithing 5, make a dagger at 10 or try a sword at 12. Choose an individual lesson in **Journal → Overview**. This takes you to the anvil. Select **Open Forge** for the lesson you chose. You can leave with Escape or B and return to the last section you reached.
 
 Try saving a signed dagger at Rest before you sell it. Compare three uses for that same blade.
 
@@ -299,15 +299,17 @@ Run [the comparisons](contests.test.ts) with `npm run test:sim` and [the browser
 
 ### First shift
 
-**New Game → Learn with the master** starts First Morning. Take the master’s hammer, make ten broad-headed nails for Osric the miller and sell him the batch. The master keeps your next step and dagger requirements on screen until you finish your first weapon. Click his action or press **G** to follow it. Open the journal with J or Y for walking routes.
+**New Game → Learn with the master** starts First Morning. Take the master’s hammer and accept Osric’s job. Press **G**, click the master’s walking prompt or use the journal (J or Y) to walk to the anvil. You can also walk up and press E or A.
+
+Choose **Open Forge · Tools → Nails**. You still have all six ore. Check the batch and choose **Make 10 Nails**. At 07:00, one ore and eight stamina get you ten nails by 07:45. Choose **Sell the ten nails** to collect Osric’s payment. The master keeps your next step and dagger requirements on screen until you finish your first weapon.
 
 1. **Fill the rack.** At Forge → Tools make two more batches of ten nails and one batch of four horseshoes. These use your remaining 27 stamina. Walk to the bed at Rest and sleep until morning.
-2. **Make charcoal.** Turn two hardwood into charcoal at Refine. Choose **Begin Forging Lessons** when the master offers to teach you.
+2. **Make charcoal.** Turn two hardwood into charcoal at Refine. Choose **Back to the anvil** and follow the master’s route. Open the Forge for **The return stroke**.
 3. **Forging · The return stroke.** Strike with Space or RT as the white line crosses the gold bracket. Land a Great strike at the base, middle and tip. Walk back to the bed and sleep.
-4. **Heat treatment · The quench.** Select Heat Treat and quench as the accelerating arrow crosses gold. Click or press Enter twice at the appropriate times, or use A then RT on Xbox. Aim for Excellent.
-5. **Grinding · Lifting clear.** Start at 18° for the base, 22° for the center and 18° for the tip. Use ← / → or the left stick. Hold Space or RT and release when Lift reaches 50. Keep the bevel in gold (16–24°) for full credit. The outer bronze bands on either gauge earn less and still pass.
+4. **Heat treatment · The quench.** Return to the anvil and open the Forge for **The quench**. Select Heat Treat and quench as the accelerating arrow crosses gold. Click or press Enter twice at the appropriate times, or use A then RT on Xbox. Aim for Excellent.
+5. **Grinding · Lifting clear.** Continue directly from the quench in the same Forge window. Start at 18° for the base, 22° for the center and 18° for the tip. Use ← / → or the left stick. Hold Space or RT and release when Lift reaches 50. Keep the bevel in gold (16–24°) for full credit. The outer bronze bands on either gauge earn less and still pass.
 
-The master gives feedback beside the practice blade. After a miss, choose **Try again** for the same section. Your completed sections survive a reload. Scrap practice is free. After passing a lesson you can repeat it from the journal and leave the replay at any time. **From ore to sale** reviews the whole job with your current supplies.
+The master gives feedback beside the practice blade. After a miss, choose **Try again** for the same section. Your completed sections survive a reload. Scrap practice is free. After passing a lesson, choose it in the journal and open the Forge to repeat it. You can leave a replay at any time. **From ore to sale** reviews the whole job with your current supplies.
 
 Work at Tools on three different days, including the first morning. Make at least one batch of horseshoes. Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same batches. Selling from Inventory or Tools uses the oldest batch first. From day four Edwin can pay nine silver for the four shoes. Buy materials at Trade and travel for extra stock. Sign at Smithing 5. Practise daggers from day eight at Smithing 10. Finish two and sell a Common or better marked dagger from Stock or Inventory. A sale through an assistant counts when the rider returns. Budget materials for each attempt. At Smithing 12 you can make a sword for stock.
 

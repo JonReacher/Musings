@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
+const { career, seed, openForge, workshopUrl, openPending, resumeWork } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 ;(async () => {
@@ -77,7 +77,8 @@ const { installPad } = require('./pad-fixture.cjs')
     for (const legacy of [false, true]) {
       if (legacy) for (const c of Object.values(paid.shop.pending[0].challenges)) { delete c.timing; delete c.wideWheel }
       await seed(page, paid)
-      await page.locator('#resume').evaluate(b => {
+      await openPending(page)
+      await page.locator('#resumePiece').evaluate(b => {
         let now = performance.now()
         performance.now = () => now
         b.click()
@@ -107,7 +108,7 @@ const { installPad } = require('./pad-fixture.cjs')
       assert(legacy ? gold === 16 : gold > 2.1 && gold < 2.3)
       assert.match(await page.innerText('#heat p'), legacy ? /Right on target/ : /Late by 106 ms/)
       await page.reload()
-      await click('#resume')
+      await resumeWork(page)
       const widths = await page.locator('#grind .gauge').evaluateAll(gs => gs.map(g =>
         100 * parseFloat(getComputedStyle(g, '::before').left) / g.clientWidth))
       assert(Math.abs(widths[0] - (legacy ? 45 : 40)) < .01)
@@ -146,7 +147,8 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.goto(new URL('proficiency-57.html', workshopUrl()).href)
     await reserve(4)
     await page.reload()
-    const first = await page.locator('#resume').evaluate(async b => {
+    await openPending(page)
+    const first = await page.locator('#resumePiece').evaluate(async b => {
       await window.sample()
       let now = performance.now()
       performance.now = () => now

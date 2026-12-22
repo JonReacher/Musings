@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, seed } = require('./career-fixture.cjs')
+const { career, seed, resumeWork } = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -33,7 +33,7 @@ const { career, seed } = require('./career-fixture.cjs')
     await seed(page, saved)
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
     const click = sel => page.locator(sel).evaluate(b => b.click())
-    await click('#resume')
+    await resumeWork(page)
     await page.evaluate(() => {
       const button = document.querySelector('#heat button.primary')
       const now = performance.now()
@@ -75,7 +75,7 @@ const { career, seed } = require('./career-fixture.cjs')
     assert.match(await page.innerText('#grind [role=status]'), /Center pass/)
     await page.reload()
     assert.deepEqual(await read(), start)
-    await click('#resume')
+    await resumeWork(page)
     assert.match(await angle(), /^12°/)
     // Dispatch timestamps without waiting for frames. The three holds should
     // score identically even on a slow software WebGL renderer.
@@ -119,7 +119,7 @@ const { career, seed } = require('./career-fixture.cjs')
     assert.deepEqual((await read()).archive[0].results.grind, shop.items[0].results.grind)
 
     await seed(page, start)
-    await click('#resume')
+    await resumeWork(page)
     await pass(0)
     await pass(1)
     await pass(2)

@@ -43,8 +43,7 @@ const { installPad } = require('./pad-fixture.cjs')
     }
     await startGuided(page)
     // Finish the required first sale before opening the journal.
-    for (const prompt of ['good hammer','Osric the miller','first pay'])
-      await page.locator('.conversation[open]').filter({hasText:prompt}).locator('.primary').click()
+    await require('./career-fixture.cjs').sellFirstNails(page)
     await page.waitForSelector('#trainingCue')
     await journal()
     assert.equal(await page.locator('#meetWren').count(),0)

@@ -6,7 +6,7 @@ Send **“Continue By The Sword debug.”** Start the first open row below, or n
 
 | Debug session | Needs | Status |
 | --- | --- | --- |
-| [D01 · First nails at the Forge](#d01--first-nails-at-the-forge) | Current build | Open |
+| [D01 · First nails at the Forge](#d01--first-nails-at-the-forge) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d01--first-nails-at-the-forge) |
 | [D02 · One stretch of lessons](#d02--one-stretch-of-lessons) | D01 | Open |
 | [D03 · Buy a quantity and see the cost](#d03--buy-a-quantity-and-see-the-cost) | Current build | Open |
 | [D04 · Travel all the way home](#d04--travel-all-the-way-home) | Current build | Open |
@@ -36,7 +36,7 @@ This is a **proposed test run** for Learn with the master. The [current build](G
 
 ### D01 · First nails at the Forge
 
-Start [First Morning](../apprentice-ui.ts). Today a dialogue button makes Osric’s nails. Have the player walk to the anvil and open the Forge window themselves. Preselect **Tools → Nails**. Have the master point out the batch size, ore, stamina, finish time and **Make**. The player confirms the batch there, then sells it to Osric.
+Start [First Morning](../apprentice-ui.ts). The reported problem was that a dialogue button made Osric’s nails. Have the player walk to the anvil and open the Forge window themselves. Preselect **Tools → Nails**. Have the master point out the batch size, ore, stamina, finish time and **Make**. The player confirms the batch there, then sells it to Osric.
 
 Apply the same rule to scrap lessons, replays, independent practice, commissions and resumed personal work. The master, journal and order board can guide the player to the station. No remote action starts a forging stage. Keep the Forge open between linked lessons and preserve an unfinished piece when the player leaves.
 

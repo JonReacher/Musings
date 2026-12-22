@@ -1,6 +1,5 @@
 import { learning } from './apprenticeship'
 import { stockPass, improvementLimit } from './grind'
-import { returnToWheel } from './grind-ui'
 import { acceptPair, buyers, negotiatingStanding, pairTerms, quoteSet, sellSet, terms } from './set-trade'
 import { assemble, availableMember, dismantle, members, memberWeight, pairing, setValue, type WeaponSet } from './sets'
 import { confirmAction, typeText } from './pad-dialog'
@@ -8,7 +7,7 @@ import { partName } from './partNames'
 import type { Shop } from './smithy'
 import './set-book.css'
 
-export function setBook(state, studio, changed: (message:string)=>void, stored: ()=>boolean) {
+export function setBook(state, studio, changed: (message:string)=>void, stored: ()=>boolean, visitWheel:(id:number)=>void) {
   const s: Shop = state.shop
   const book = document.createElement('dialog')
   book.id = 'setBook'
@@ -90,17 +89,14 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
       const pass = stockPass(s,item)
       if (!pass) return ''
       return '<p>Edge '+item.results.grind.score+'/100 · One extra pass · Gain up to '+improvementLimit+
-        ' points. '+pass.warning+'</p>'+button(pass.text,()=>{
-          returnToWheel(state,item,message=>{
-            changed(message)
-            reviewing = set.id
-            render(message)
-          })
+        ' points. '+pass.warning+'</p>'+button('Walk to Forge · '+pass.text,()=>{
+          book.close()
+          visitWheel(item.id)
         },'data-regrind="'+item.id+'" '+(pass.eligible?'':'disabled'))
     }).join('') ?? ''
     const cards = items?.map(item=>button(card(item),()=>{
       book.close()
-      studio.open(true,-1,item.id)
+      studio.browse(item.id)
     },'class="setCard" aria-label="Inspect #'+item.id+'"')).join('')
     return '<section><h3>'+set.name+'</h3>'+(cards?'<div class="setGrid">'+cards+'</div>'+describe(items)+(weakest?'<p>Lowest grade · #'+weakest+' · '+items.find(item=>item.id===weakest).quality+'</p>':''):
       '<p>Missing member. Dismantle to release any remaining piece.</p>')+

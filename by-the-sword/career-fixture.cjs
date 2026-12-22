@@ -42,10 +42,37 @@ exports.seed = async (page, data = exports.career()) => {
   await page.reload()
 }
 exports.openForge = async (page) => {
-  if (!(await page.locator('#shop.reading').count()))
+  if (!await page.isVisible('#shop.reading'))
     await page.locator('#log').evaluate((b) => b.click())
-  await page.locator('#visit3').evaluate((b) => b.click())
+  if (!await page.isVisible('#shop.reading[data-station="3"]')) {
+    if (!await page.isVisible('#visit3'))
+      await page.getByRole('button',{name:'Overview',exact:true}).click()
+    await page.locator('#visit3').evaluate((b) => b.click())
+  }
   await page.locator('#forgeStudio').evaluate((b) => b.click())
+}
+
+exports.sellFirstNails = async page => {
+  const reply = name => page.getByRole('button',{name,exact:true}).click()
+  await reply('Take the hammer')
+  await reply('Take the job')
+  await page.click('#masterRoute')
+  await page.click('#openTools')
+  await page.click('#makeTools')
+  await reply('Sell the ten nails')
+  await page.waitForSelector('#trainingCue:has-text("horseshoes")')
+}
+
+// Walk using the journal, then open the Forge before any timed input.
+exports.openPending = async page => {
+  await page.click('#resume')
+  await page.click('#forgeStudio')
+  await page.waitForSelector('#resumePiece')
+}
+
+exports.resumeWork = async page => {
+  await exports.openPending(page)
+  await page.click('#resumePiece')
 }
 
 // A migrated sword commission for stage-only regressions.

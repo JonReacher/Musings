@@ -29,7 +29,14 @@ function start(legacy = false) {
   assert(!acceptCommission(state))
   assert(!acceptPair(state,false))
   s.stock[2] += 6
+  s.apprentice.morning = 'nails'
+  assert(!produce(s,0,1))
+  s.apprentice.morning = 'forge'
+  assert(!produce(s,1,1))
+  assert(!produce(s,0,2))
   tools(state,0)
+  assert.equal(s.apprentice.morning,'pay')
+  assert(!produce(s,0,1))
   assert(sellGoods(state,0,1))
   assert(!sellGoods(state,0,1))
   delete s.apprentice.morning

@@ -1,4 +1,4 @@
-import { firstWeapon, daggerWait, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
+import { firstWeapon, daggerWait, guidedLesson, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
 import { apprenticeTask, supplyTrip, lessonName, teach } from './apprentice-ui'
 import {reserved} from './sets'
 import {billet,billets,bundles,fenIron} from './billets'
@@ -37,13 +37,17 @@ export function supplyIcon(i:number){
  const cell=i+3
  return '<span aria-hidden="true" class="supplyIcon" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></span>'
 }
-export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,afterWork){
+export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,afterWork,visitWheel){
  let running=false
  const root=$('atelier'),stage=document.querySelector('section'),main=document.querySelector('main')
  $('families').className='categoryBar'
  $('families').setAttribute('role','group')
  $('families').setAttribute('aria-label','Forge categories')
  let tools=false,good=0
+ // Stock uses this same window away from the anvil. Switching its category
+ // or opening the order board must never grant access to the Forge.
+ let atForge=false
+ const inForge=()=>atForge&&!root.hidden
  let stock=false,t=0,j=0,idx=0,filter=0,msg='',plans=types.map((_,i)=>simple(i).fill(0))
  const sources = new Map<number,string>()
  const specs = new Map<number, Plan>()
@@ -53,7 +57,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  $('bench').classList.add('active')
  document.body.classList.remove('designing')
  }
- function open(items=false,tool=-1,selectedId?:number){
+ function open(forge:boolean,tool=-1,selectedId?:number){
+ atForge=forge
  tools=tool>=0;good=tools?tool:0
  const selected=forgeJob(state)
  plans=types.map((_,i)=>simple(i).fill(0));t=family(selected)??(firstWeapon(state.shop)||state.shop.independent&&level(state.shop)<12?3:0);j=0
@@ -64,24 +69,38 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    if(selected.draft.source)sources.set(t,selected.draft.source)
    if(selected.draft.plan)specs.set(t,selected.draft.plan)
  }
- stock=items;filter=0;idx=selectedId?state.shop.items.findIndex(a=>a.id===selectedId):0;msg=''
+ stock=!forge||selectedId!=null;filter=0;idx=selectedId?state.shop.items.findIndex(a=>a.id===selectedId):0;msg=''
  migrate(state.shop)
  document.exitPointerLock?.()
  $('shop').hidden=true;main.hidden=true;root.hidden=false
  document.body.classList.add('designing');window.scrollTo(0,0)
  $('bench').classList.remove('active')
  $('display').prepend(stage);$('parts').hidden=true
- reset();render()}
+ reset();render()
+ if(forge&&selectedId!=null)$('regrind')?.focus()
+ else if(forge&&state.shop.pending.length)$('resumePiece')?.focus()
+ }
  function linked(){
    const selected=forgeJob(state)
    return (tools?selected?.id===good:family(selected)===t)?selected:undefined
  }
- function lesson(key:Lesson,refresh?:()=>void) {
-   teach(state.shop,key,save,refresh??render,practice=>{
+ function lesson(key:Lesson,fromDesign=false) {
+   if(!inForge())return
+   teach(state.shop,key,save,()=>{
+     if(fromDesign){
+       render()
+       $('makeA')?.focus({preventScroll:true})
+       return
+     }
+     const next=guidedLesson(state.shop)
+     if(next)return lesson(next)
+     home()
+     $('forgeLesson')?.focus({preventScroll:true})
+   },practice=>{
      reset()
      practiseQuench(stage,practice,tone)
      preview({...sample(3),...state.signature,wear:.65})
-   },!refresh)
+   },$(fromDesign?'makeA':'leave'))
  }
  function rememberDesign(){
    const job=linked()
@@ -93,10 +112,13 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    }
  }
  function render(){
- const user=state,s=user.shop,p=plans[t],d=design(t,p.map(v=>v||1),sources.get(t)),l=level(s)
+ const user=state,s=user.shop
+ const reservedPiece=inForge()&&!tools&&!stock?s.pending[0]:undefined
+ if(reservedPiece)t=reservedPiece.type
+ const p=plans[t],d=design(t,p.map(v=>v||1),sources.get(t)),l=level(s)
  idx=Math.max(0,Math.min(idx,s.items.length-1))
  const item=s.items[idx],piece=stock?item:{...sample(t,p),...user.signature}
- const order=stock?jobById(state,item?.commission?.orderId):linked()
+ const order=reservedPiece?jobById(state,reservedPiece.commission?.orderId):stock?jobById(state,item?.commission?.orderId):linked()
  const set=stock&&reserved(s,item?.id)
  const assignment=set?'Set · '+set.name:order?'◆ '+orderTitle(order)+' · '+client(order):'Workshop stock'
  const locked=p.some((v,i)=>v&&!s.parts[t][i].includes(grade(v)))
@@ -104,9 +126,9 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  const source=billet(sources.get(t))
  const normal=nominal(l,d.d),minutes=Object.values(stageMinutes(d.tier)).reduce((sum,n)=>sum+n,0)
  const reason=
-   s.pending.length?'Resume or scrap unfinished work in Commissions':
+   s.pending.length?'Open the Forge to resume unfinished work':
    p.includes(0)?'Select '+slots[t].filter((_,i)=>!p[i]).join(', '):
-   $('shop').dataset.station!=='3'?'Visit Forge to craft':
+   !inForge()?'Visit Forge to craft':
    !ready(s)?(s.independent?'Reach Smithing 5 to choose a mark':'Make nails and reach Smithing 5'):
    !user.signature?'Choose a mark at the Forge':
    l<d.d?'Requires Smithing '+d.d:
@@ -123,8 +145,28 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  '<button id="stock" class="'+(stock?'lit':'')+'">'+emblem('display')+'<span>Stock · '+inventoryCount(s)+'</span></button>'
  root.querySelectorAll('#families button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
  $('aTop').querySelector('small').textContent=assignment
+ if(reservedPiece){
+   // A paid blank has its own fittings and challenge. Never offer a new
+   // draft or show another materials deduction while it owns the bench.
+   const {id,parts,plan,stamp,stage:key,challenges}=reservedPiece
+   const name=types[t]+' #'+id
+   const {minutes,stamina}=challenges[key]
+   stage.style.visibility='hidden'
+   $('drawing')?.remove()
+   $('display').insertAdjacentHTML('beforeend','<div id="drawing">'+image({...sample(t,parts),...stamp,plan},-2)+'</div>')
+   $('captionA').innerHTML='<small>Unfinished work</small><h2>'+name+'</h2>'
+   $('families').querySelectorAll('[data-family]:not(.lit)').forEach(b=>b.disabled=true)
+   $('stores').innerHTML=materials.map((n,i)=>'<div>'+supplyIcon(i)+'<b>'+s.stock[i]+'</b><span>'+n+'</span></div>').join('')
+   $('catalog').innerHTML='<div class="eyebrow">Materials already reserved</div><p>'+
+     parts.map((part,i)=>slots[t][i]+' — '+partName(t,i,part)).join('<br>')+'</p>'+
+     '<p>Next stage · '+key+' · '+stamina+' stamina · '+forecast(s,minutes)+'</p>'
+   assignmentButton()
+   $('purchase').innerHTML='<div role="status">'+(canResume()?remainingEnergy(s)+' stamina to finish':'Rest to recover stamina')+'</div>'+
+     '<button id="resumePiece" '+(canResume()?'':'disabled')+'>Resume '+key+' · '+name+'</button>'
+   return
+ }
  if(tools){
- const view=toolView(s,good,1,$('shop').dataset.station==='3',msg)
+ const view=toolView(s,good,1,inForge(),msg)
  stage.style.visibility='hidden';$('drawing')?.remove()
  $('display').insertAdjacentHTML('beforeend',view.drawing)
  $('captionA').innerHTML='<small>Tools · Batch production</small><h2>'+(good?'Horseshoes':'Nails')+'</h2>'
@@ -136,7 +178,11 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    const leave=task[2]!=='nails' && task[2]!=='shoes'
    advice.textContent='Master Blacksmith · '+(leave?'Exit Tools. ':'')+(supplyTrip(state,task)??task[1])
  }
- assignmentButton()
+ if(s.apprentice?.morning==='forge'){
+   $('aTop').querySelector('small').textContent='Forge · Osric’s order'
+   $('families').querySelectorAll('button:not(#toolsFamily)').forEach(b=>b.disabled=true)
+   $('blueprint').hidden=true
+ }else assignmentButton()
  $('purchase').innerHTML=view.purchase
  return
  }
@@ -197,7 +243,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    const job=order??state.active
    const fit=!set&&item.id&&job?.type===item.type?'<p>'+fitReport(job,item,s.day)+'</p>':''
    const pass=stockPass(s,item)
-   const extra=pass?'<p>One extra pass · Gain up to '+improvementLimit+' points. '+pass.warning+'</p><button id="regrind" '+(pass.eligible?'':'disabled')+'>'+pass.text+'</button>':''
+   const extra=pass?'<p>One extra pass · Gain up to '+improvementLimit+' points. '+pass.warning+'</p><button id="regrind" '+(pass.eligible?'':'disabled')+'>'+(inForge()?'':'Walk to Forge · ')+pass.text+'</button>':''
    list.insertAdjacentHTML('beforeend',evidence(item)+comparison(item)+edgeAppraisal(item.results?.grind)+fit+extra)
  }
  function assignmentButton(){
@@ -242,7 +288,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  }
  root.addEventListener('click',e=>{
  const b=(e.target as HTMLElement).closest('button')
- if(!b||b.disabled||running||busy||b.closest('section'))return
+ if(!b||b.disabled||running||busy||root.hidden||b.closest('section'))return
  const a=b.dataset,s=state.shop
  msg=''
  if(b.id==='designSpecs')return
@@ -251,7 +297,12 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    return
  }
  if(b.id==='leave'){home();return}
+ if(b.id==='resumePiece'){
+   if(inForge()&&canResume())runStage()
+   return
+ }
  if(b.id==='regrind'){
+   if(!inForge())return visitWheel(s.items[idx].id)
    returnToWheel(state,s.items[idx],note=>{msg=note;save();render()})
    return
  }
@@ -263,18 +314,22 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
 
  if(b.id==='makeTools'&&!busy&&!b.disabled){
  const q=toolQuote(s,good,1)
- if(!q.make||($('shop').dataset.station!=='3'))return
+ if(!inForge()||!q.make)return
  work(s,q.qty+' '+q.j.name,q.seconds,tone,()=>{
  const before=level(s),assignment=s.apprentice?.training==='tools'
- msg=produce(s,good,1);if(msg)advanceWork(state,good?60:45);save()
- if(assignment&&msg){
+ msg=produce(s,good,1)
+ if(!msg)return
+ advanceWork(state,q.minutes)
+ save()
+ if(s.apprentice?.morning==='pay')return home()
+ if(assignment){
    if(s.apprentice.training==='sleepFuel')return home()
    good=nextTool(s)
    render()
    return
  }
  const milestone=(before<5&&level(s)>=5)||(before<10&&level(s)>=10)
- if(good!==0||!milestone||!msg||!follow('nails',msg))render()
+ if(good!==0||!milestone||!follow('nails',msg))render()
  });return}
  if(b.id==='sellTools'){msg=sellGoods(state,good,1);save();tone(740)}
  if(b.id==='blueprint'||b.id==='newA')stock=false
@@ -288,9 +343,9 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  if(a.stock!=null)idx=+a.stock
  if(a.source!=null){sources.set(t,a.source);rememberDesign()}
  if(b.id==='makeA'){
-   if($('shop').dataset.station!=='3')return
+   if(!inForge())return
    const missing=t===3 && nextLesson(s)
-   if(missing)return lesson(missing)
+   if(missing)return lesson(missing,true)
    const order=linked()
    if(beginWork(s,t,plans[t],state.signature,1,()=>{
      if(order)delete order.draft
@@ -313,11 +368,6 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  })
  function canResume(){
    return !!state.shop.pending.length && state.shop.stamina>=remainingEnergy(state.shop)
- }
- function resume(){
-   if(busy||!canResume())return
-   open()
-   runStage()
  }
  function runStage(){
    const s=state.shop,p=s.pending[0],{id,stage:key}=p
@@ -368,5 +418,10 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    },setAside)
  }
  function scrap(){abandon(state.shop,state.shop.pending[0]?.id,save)}
- return {open,close,lesson,image:item=>image(item,-1,true),resume,scrap,canResume,running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()}}
+ return {
+   openForge:(tool=-1,stockId?:number)=>open(true,tool,stockId),
+   browse:(stockId?:number)=>open(false,-1,stockId),
+   inForge,close,lesson,image:item=>image(item,-1,true),scrap,canResume,
+   running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()},
+ }
 }

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, seed, workshopUrl } = require('./career-fixture.cjs')
+const { career, seed, workshopUrl, resumeWork } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 function heating(type) {
@@ -60,7 +60,7 @@ function heating(type) {
     async function quench(type) {
       await seed(page, heating(type))
       await page.keyboard.press('Shift')
-      await click('#resume')
+      await resumeWork(page)
       await page.locator('#heat .primary').evaluate(button => {
         const start = performance.now()
         for (const timeStamp of [start, start + 3760]) {

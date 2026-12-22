@@ -37,6 +37,11 @@ const { installPad } = require('./pad-fixture.cjs')
     await choose('#visit'+i)
     await wait('#shop.reading[data-station="'+i+'"]')
   }
+  async function resume() {
+    await choose('#resume')
+    await choose('#forgeStudio')
+    await choose('#resumePiece')
+  }
   try {
     await require('./career-fixture.cjs').legacyOpening(p)
     await p.goto(require('./career-fixture.cjs').workshopUrl())
@@ -95,7 +100,7 @@ const { installPad } = require('./pad-fixture.cjs')
       performance.now = () => now
       window.beat = () => { now += 600 }
     })
-    await choose('#resume')
+    await resume()
     await icon('#anvil .primary','RT')
     await icon('#anvil .setAside','B')
     // Six hits with a deliberate surplus. Control the sweep clock, not the scorer.
@@ -115,7 +120,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await sample('a',0)
     const quench = (await read()).shop
     await tap('b')
-    await choose('#resume')
+    await resume()
     assert.deepEqual((await read()).shop,quench)
     await tap('a')
     await icon('#heat .primary','RT')
@@ -132,7 +137,7 @@ const { installPad } = require('./pad-fixture.cjs')
     const wheel = (await read()).shop
     await tap('b')
     await choose('#confirmAction')
-    await choose('#resume')
+    await resume()
     assert.deepEqual((await read()).shop,wheel)
     await sample('rt',.48)
     assert(!await p.locator('#grind.holding').count())
