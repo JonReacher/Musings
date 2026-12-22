@@ -48,6 +48,7 @@ function validShop(s:Shop) {
   if (!Array.isArray(s.parts) || !s.parts.length || s.parts.length > slots.length ||
       !s.parts.every((family,i)=>Array.isArray(family) && family.length === slots[i].length &&
         family.every(row=>Array.isArray(row) && row.length && row.every(whole)))) return false
+  if (s.apprentice?.nellVisit !== undefined && !whole(s.apprentice.nellVisit)) return false
   if (s.pending !== undefined && !validWork(s.pending)) return false
   if (s.held !== undefined && (!Array.isArray(s.held) || !s.held.every(validWork))) return false
   if (s.lots !== undefined && (!Array.isArray(s.lots) || s.lots.length !== materials.length+2 ||

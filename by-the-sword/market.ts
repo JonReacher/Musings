@@ -1,7 +1,7 @@
 import { post } from './cashbook'
 import { names } from './atlas/roads'
 import { billets, bundles } from './billets'
-import { supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
+import { nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
 import { recordCharcoal } from './contacts'
 import { advanceWork } from './shift'
 import { calendarMinute } from './transactions'
@@ -47,6 +47,7 @@ export function buyMarket(state: Career, basket: Basket, minute: number) {
   if (!quote?.allowed || quote.minute !== minute) return false
   const s = state.shop!
   if (!reserveWeekly(s,quote.town,quote.allowance)) return false
+  const lesson = quote.town === 'Wulfhamstead' && nellOrder(state)
   state.marketVisit = state.travel!.destinations.length
   const receipt = goods.filter(g=>basket[g.id]).map(g=>supplyQuantity(g,basket[g.id]!)).join(', ')
   post(state,'supplies',-quote.price,quote.town+' · '+receipt)
@@ -63,5 +64,6 @@ export function buyMarket(state: Career, basket: Basket, minute: number) {
       s.billets[good.id] = bundles(s,good.id) + count
     } else receive(s,good,count)
   }
+  if (lesson && !nellOrder(state)) s.apprentice!.nellVisit = state.marketVisit
   return true
 }

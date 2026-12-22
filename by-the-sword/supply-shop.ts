@@ -1,13 +1,15 @@
 import type { Career } from './career'
 import { buyMarket, marketGoods, marketQuote } from './market'
 import { buyBillet, buySupply, forecast, localQuote, type LocalGood } from './shift'
-import { supplyQuantity, wroughtCost } from './supplies'
+import { type nellOrder, supplyQuantity, wroughtCost } from './supplies'
 import './supply-shop.css'
 
 // Acworth opens on one selected product. A trip allows one mixed basket.
 // Only this dialog owns the draft. Closing or reloading discards it.
-export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:string)=>void, local?: LocalGood) {
-  const goods = local ? [local] : marketGoods(state)
+type Counter = { local?: LocalGood; order?: ReturnType<typeof nellOrder> }
+export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:string)=>void, {local,order}: Counter) {
+  const goods = local ? [local] : marketGoods(state).filter(g=>!order ||
+    (g.id==='ore' && order.ore) || (g.id==='charcoal' && order.charcoal))
   if (!goods.length) return
   const town = local ? 'Acworth' : state.travel!.destinations.at(-1)!
   const panel = document.createElement('dialog')
@@ -22,9 +24,10 @@ export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:st
         <input data-count="${g.id}" inputmode="numeric" autocomplete="off" aria-label="Lots of ${supplyQuantity(g,1)}" value="${local ? 1 : 0}">
         <button data-add="${g.id}" aria-label="Add ${supplyQuantity(g,1)}">+</button>
         <span class="linePrice"></span></div>`).join('')}
-      ${local ? '' : `<p>Two wrought iron cost ${wroughtCost} silver. Refine ore with two charcoal or smelt a worn dagger with one. ${town==='Wulfhamstead'?'A billet replaces both bars at the Forge.':''}</p>`}
+      ${local || order ? '' : `<p>Two wrought iron cost ${wroughtCost} silver. Refine ore with two charcoal or smelt a worn dagger with one. ${town==='Wulfhamstead'?'A billet replaces both bars at the Forge.':''}</p>`}
     </div>
     <div role="status">
+      ${order ? '<div class="marketCoach"><b>Nell</b> <span></span></div>' : ''}
       <div class="marketTotals"><strong></strong><b></b><b></b><span></span></div>
       <div class="marketStock"></div><div class="marketError"></div>
     </div>
@@ -38,6 +41,7 @@ export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:st
   }))
   const buy = panel.querySelector<HTMLButtonElement>('[data-buy]')!
   const [funds,due,left,finish] = panel.querySelectorAll('.marketTotals > *')
+  const coach = panel.querySelector('.marketCoach span')
   const stock = panel.querySelector('.marketStock')!
   const error = panel.querySelector('.marketError')!
 
@@ -80,13 +84,20 @@ export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:st
     left.textContent = invalid ? '— left' : balance < 0 ? -balance+' short' : balance+' left'
     finish.textContent = forecast(state.shop,q.minutes)
     stock.textContent = q.detail
+    const missing = order && (order.ore > (counts.ore ?? 0) ? order.ore+' iron ore' :
+      order.charcoal > (counts.charcoal ?? 0) ? order.charcoal+' charcoal' : '')
+    if (coach) {
+      coach.textContent = invalid || balance<0 ? 'Check your quantity against the silver in hand below.' :
+        missing ? 'Check your silver in hand below. Choose '+missing+' with + or the D-pad, or type the quantity.' :
+        'That covers the dagger. Check the total due and the silver left, then choose Buy once.'
+    }
     error.textContent = invalid ? 'Enter whole numbers of lots.' :
       !q.fits ? 'There is not enough stock for this order.' :
       balance < 0 ? 'Reduce the quantity to fit your purse.' :
-      !q.price ? 'Choose at least one lot.' : ''
+      !q.price && !order ? 'Choose at least one lot.' : ''
     const items = local && !invalid && q.price ? supplyQuantity(local,counts[local.id]) : 'supplies'
     buy.textContent = 'Buy '+items+(invalid ? '' : ' · '+q.price+' silver')
-    buy.disabled = invalid || !q.allowed
+    buy.disabled = invalid || !!missing || !q.allowed
     buy.onclick = () => {
       if (!panel.open || buy.disabled) return
       const ok = local ? ('minutes' in local ? buyBillet : buySupply)(state,local.id,counts[local.id],q.minute)

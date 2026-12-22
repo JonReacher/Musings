@@ -984,3 +984,24 @@ Started `by-the-sword/debug-d05` from `67076a0`, the D04 head of [PR #52](https:
 **D05 verified by script.** The [physical Xbox check](INPUT_ACTIONS.md#physical-controller-check) remains open. No physical pad was available. Check drift and legibility at playing distance and ask a new player to find Nell and get back. The full browser suite and the rest of the controller career were not rerun. No known software blocker.
 
 Start [D06](DEBUG_SESSIONS.md#d06--nell-teaches-one-purchase) in [the first weapon test](../first-weapon.browser.test.cjs) with a fresh guided save. After the final nails and first rest, expect the master to explain the shortfall and direct the smith to Nell even with local stock. Sandbox 29 stays verified and Session 30 stays next.
+
+## 2026-12-22 · D06 · Nell teaches one purchase
+
+Started `by-the-sword/debug-d06` from published main `4bc0284` after [D04 #52](https://github.com/JonReacher/Musings/pull/52) and [D05 #53](https://github.com/JonReacher/Musings/pull/53). A fresh apprenticeship reached the second morning with three charcoal, no ore and four metal lots still for sale locally. The old master said “Buy iron ore at Trade for Tools.” The [simulation](../apprenticeship.test.ts) found no trip and [Chromium](../first-weapon.browser.test.cjs) reproduced the local instruction.
+
+- The [master](../apprentice-ui.ts) and [Nell](../regional-map.ts) use the [same calculation](../supplies.ts) as foraging. Sell ten spare nails in [Inventory](../workshop.ts) if money is tight. Keeping four shoes leaves Edwin’s nine-silver order within reach. Buying locally saves the journey but uses a metal lot. Buying two ore from Nell for two silver leaves a spare after refining.
+- The last [guided batch](../apprenticeship.ts) starts the lesson. The [basket](../supply-shop.ts) shows the missing kinds of supplies and a [live prompt](../supply-shop.css) beside the price. Only a confirmed [purchase](../market.ts) covering the shortfall records the arrival number. The [atlas](../atlas/map.js) restores the offer or the road home. Earlier graduates keep their previous guidance. The [portable save check](../save-file.test.ts) covers the optional field. Updated the [Guide](../start-menu.ts), [first shift](../README.md#first-shift), design, controls and save notes.
+
+**Checks.** The development build, 33 simulation suites, workshop assets and gamepad units passed. Simulated one ore or two, existing ore, a mixed order, a short purse, stale payment and repeat input after a reload. The [regular supply test](../supplies.browser.test.cjs) passed local limits, staff pickups, scrolling, a mixed basket and one receipt per visit.
+
+At 1280 × 720 the first weapon route now starts at New Game. Played Osric’s sale, all three scrap lessons, final nails and first rest. Departed at 07:00, reached Nell at 10:24, cancelled two ore, reopened the basket and reloaded with an unpaid draft. Right, Down and held A bought one ore for one silver at 10:39. Reload retained one receipt and the prompt to choose Acworth. The round trip took 408 minutes plus 15 at market. Home at 14:03, the two recipes left two wrought bars, one charcoal and 100 stamina at 15:03.
+
+In a separate Chromium check an apprentice already holding one ore and two charcoal opened Other business, returned to the map and bought the single missing charcoal. A second day’s personal lot introduced Wulfric. The first basket and the second supplier visit kept distinct numbers.
+
+Replayed the same morning and spent the purse on local fuel. The master pointed to a sale of ten nails. The four shoes stayed on the rack. Buying local ore then led directly to Refine. The [map regression](../gamepad.browser.test.cjs) with `--map` reached twelve towns at both zooms using simulated Xbox input, cancelled a regular basket and returned to Acworth.
+
+The older apprentice bought in Brackenford, got home at 20:33 and finished a day-eight dagger. The first script attempts waited for a hidden journal after the last nails and for the second recipe after the journal reopened. The passing run used the visible master action and returned to Refine for the next recipe.
+
+**D06 verified by script.** No known blocker. The full browser runner, physical Xbox input and newcomer feedback remain open. Ask a player how much ore to buy, how to keep the shoes for Edwin and when the wagon should arrive home.
+
+Start [D07](DEBUG_SESSIONS.md#d07--make-the-first-dagger) in the [fresh route](../first-weapon.browser.test.cjs) at 15:03, before the alternate local purchase. Expect the mark and Forge instead of more tool work. Check the proposed one-time 22 XP, a missed lesson, a lost blade and Edwin’s offer without a calendar gate. Sandbox 29 stays verified and Session 30 stays next.

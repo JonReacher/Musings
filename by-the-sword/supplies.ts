@@ -1,4 +1,6 @@
 import { post } from './cashbook'
+import { firstWeapon } from './apprenticeship'
+import type { Career } from './career'
 import { assistants, worker, type Assistant } from './assistants'
 import { lots } from './craft'
 import { forgeCost, level, refiningCosts, type Shop } from './smithy'
@@ -72,6 +74,17 @@ export function forageOffer(state) {
   const wood = Math.floor(s.stock[0]/burn.input[1]) * burn.output[1]
   const coal = Math.max(0,needed-s.stock[1]-wood)
   return { iron, coal, allowed:state.silver < iron*ore + coal*charcoal }
+}
+
+// Use the same recipes and substitutes as foraging. A pickup can change
+// the shopping list on the road, so work it out again at the stall.
+export function nellOrder(state: Career, missing?: ReturnType<typeof forageOffer>) {
+  const s = state.shop!
+  if (s.apprentice?.nellVisit !== 0 || !firstWeapon(s) || s.pending.length || state.active) return
+  const {iron,coal} = missing ?? forageOffer(state)
+  if (!iron && !coal) return
+  const list = [iron && iron+' iron ore',coal && coal+' charcoal'].filter(Boolean).join(' and ')
+  return {ore:iron, charcoal:coal, list, price:iron*ore + coal*charcoal}
 }
 
 export function remaining(s: Shop, good: Supply, stock = localStock(s)) {

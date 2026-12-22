@@ -18,6 +18,7 @@ import {
 import { calendarMinute, reputation } from './transactions'
 import { types } from './smithy'
 import { visitors } from './shift'
+import { nellOrder } from './supplies'
 import { supplyShop } from './supply-shop'
 
 const escape = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -93,40 +94,60 @@ export function openMap(state, save: () => void, refresh: () => void, localTrade
     save,
     dialog,
     post,
-    buySupplies:market,
+    buySupplies:pin=>market(pin, state.travel.destinations.at(-1)==='Wulfhamstead' ? nellOrder(state) : undefined),
     localTrade:()=>dialog.close('trade'),
     visitWulfric:(returnTo,leave) => meetWulfric(state,returnTo,leave),
     visitNell(stop, returnTo, leave, showLetters) {
-      const available = stock(state).length
-      const knife = daggers(state)[0]
-      const lot = lotOffer(state,'nell')!
       const checkedOut = state.marketVisit === state.travel.destinations.length
-      const trade = lot.sold ? 'Charcoal sold · Return on another day.' :
-        'Two charcoal · ' + lot.price + ' silver · ' + state.silver + ' in hand'
+      const order = nellOrder(state)
+      if (!order || checkedOut) return stall()
+      const short = order.price - state.silver
       converse({
-        speaker: stop.contact, portrait: 'nell', place: stop.name + ' market · ' + stop.kingdom,
-        heading: 'At the knife stall',
-        message: knife
-          ? 'That ' + guardOf(knife).toLowerCase() + ' guard on number ' + knife.id + '? I’d set it by the door. The sun hits it just as they come out of church.'
-          : 'See how the light catches this edge? A clean finish sells a knife here. Send me a sample and I’ll show it to my customers.',
-        terms: [
-          'Dagger · ' + stop.taste + ' · ' + stop.stage + ' 70+ when recorded',
-          'Gift by courier · ' + stop.fee + ' silver · ' + stop.minutes / 60 + ' hours',
-          reputation(state, stop.id) + ' local standing · ' + available + (available === 1 ? ' piece' : ' pieces') + ' available to send',
-          trade,
-          ...(checkedOut ? ['Supplies collected. Make another trip to restock.'] : []),
-          state.supplier ? 'Iron merchant · ' + ironMerchant.name + ' in ' + wharf :
-            'Buy charcoal on two days to meet my iron merchant · ' + (state.woolfordTrade ? '1/2' : '0/2'),
+        speaker:stop.contact, portrait:'nell', place:stop.name+' market · '+stop.kingdom,
+        message:'I’ll weigh the iron. You count the coins. I once sold a smith so much ore he had to come back and beg me for charcoal.',
+        heading:'Supplies for your first dagger',
+        terms:[
+          state.silver+' silver in hand · You need '+order.list+' for '+order.price+' silver.',
+          short>0 ? 'You’re '+short+' silver short. Head home to Acworth and sell a spare batch in Inventory.' :
+            'Choose Buy supplies. Set the quantity and check the total before you pay.',
         ],
-        option: lot.available ? {
-          label:'Buy charcoal · ' + lot.price + ' silver',
-          choose:() => leave(buyLot(state,'nell',lot.minute)),
-        } : undefined,
-        extra: checkedOut ? undefined : { label:'Buy supplies', choose() { leave(); market(returnTo) } },
-        action: 'Gifts & letters', back: 'Back to map',
-        confirm() { leave(); showLetters() },
-        dismiss: leave,
-      }, returnTo)
+        action:short>0?'Back to map':'Buy supplies',
+        confirm() { leave(); if (short<=0) market(returnTo,order) },
+        option:{label:'Other business',choose:stall},
+        back:short>0?undefined:'Back to map', dismiss:leave,
+      },returnTo)
+
+      function stall() {
+        const available = stock(state).length
+        const knife = daggers(state)[0]
+        const lot = lotOffer(state,'nell')!
+        const trade = lot.sold ? 'Charcoal sold · Return on another day.' :
+          'Two charcoal · ' + lot.price + ' silver · ' + state.silver + ' in hand'
+        converse({
+          speaker: stop.contact, portrait: 'nell', place: stop.name + ' market · ' + stop.kingdom,
+          heading: 'At the knife stall',
+          message: knife
+            ? 'That ' + guardOf(knife).toLowerCase() + ' guard on number ' + knife.id + '? I’d set it by the door. The sun hits it just as they come out of church.'
+            : 'See how the light catches this edge? A clean finish sells a knife here. Send me a sample and I’ll show it to my customers.',
+          terms: [
+            'Dagger · ' + stop.taste + ' · ' + stop.stage + ' 70+ when recorded',
+            'Gift by courier · ' + stop.fee + ' silver · ' + stop.minutes / 60 + ' hours',
+            reputation(state, stop.id) + ' local standing · ' + available + (available === 1 ? ' piece' : ' pieces') + ' available to send',
+            trade,
+            ...(checkedOut ? ['Supplies collected. Make another trip to restock.'] : []),
+            state.supplier ? 'Iron merchant · ' + ironMerchant.name + ' in ' + wharf :
+              'Buy charcoal on two days to meet my iron merchant · ' + (state.woolfordTrade ? '1/2' : '0/2'),
+          ],
+          option: lot.available ? {
+            label:'Buy charcoal · ' + lot.price + ' silver',
+            choose:() => leave(buyLot(state,'nell',lot.minute)),
+          } : undefined,
+          extra: checkedOut ? undefined : { label:'Buy supplies', choose() { leave(); market(returnTo) } },
+          action: 'Gifts & letters', back: 'Back to map',
+          confirm() { leave(); showLetters() },
+          dismiss: leave,
+        }, returnTo)
+      }
     },
     openPost(stop) {
       selected = stop
@@ -143,8 +164,8 @@ export function openMap(state, save: () => void, refresh: () => void, localTrade
     if (dialog.returnValue==='trade') return localTrade()
     document.getElementById('regionalMap')?.focus({ preventScroll: true })
   }
-  function market(returnTo: HTMLElement) {
-    const panel = supplyShop(state,dialog,save)
+  function market(returnTo: HTMLElement, order?: ReturnType<typeof nellOrder>) {
+    const panel = supplyShop(state,dialog,save,{order})
     if (!panel) return
     panel.onclose = () => {
       if (!dialog.open) return

@@ -30,6 +30,8 @@ dialog.market {
 .marketRow input {width:100%;cursor:text;color:#361805;background:var(--page)}
 .market :focus-visible {outline:2px solid #ffdb80}
 .linePrice {text-align:right;overflow-wrap:anywhere}
+.marketCoach {padding:12px 4px;color:#fff0d5;font:19px/1.2 'EB Garamond',serif}
+.marketCoach b {margin-right:6px;font:600 15px Cinzel,serif;color:#f0be71}
 .marketTotals {
   flex-wrap:wrap;column-gap:16px;font:600 17px Cinzel,serif;color:#ffe2ab;
   background:#12090691;border-block:1px solid #ac7744;padding:10px 14px;overflow-wrap:anywhere;
