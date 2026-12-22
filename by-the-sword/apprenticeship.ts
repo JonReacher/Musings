@@ -27,6 +27,7 @@ export type Independent = PracticeProgress & {
 export type Apprenticeship = PracticeProgress & {
   morning?: 'welcome' | 'nails' | 'forge' | 'pay'
   training?: 'tools' | 'nails' | 'sleepFuel' | 'fuel' | 'charcoal' | 'begin' | Lesson | 'sleepHeat'
+  nellVisit?: number // Zero after the last nails, then the paid arrival. Older graduates owe no trip.
   toolDays: number[]
   shoes?: boolean
   edwin?: 'accepted' | 'delivered' | 'declined'
@@ -89,7 +90,10 @@ export function toolDay(s: Shop, i: number) {
   if (!a || a.firstLightDelivered) return
   if (i === 1) a.shoes = true
   if (a.training === 'tools' && a.shoes && s.practice >= openingNailBatches) a.training = 'fuel'
-  else if (a.training === 'nails' && i === 0) delete a.training
+  else if (a.training === 'nails' && i === 0) {
+    delete a.training
+    a.nellVisit = 0
+  }
   if (a.toolDays.length < 3 && !a.toolDays.includes(s.day)) a.toolDays.push(s.day)
 }
 

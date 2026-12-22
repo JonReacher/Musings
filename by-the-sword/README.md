@@ -113,7 +113,7 @@ In the journal or on the Commissions board choose **Speak to Quartermaster Iven*
 
 Try the tab-local saves at `/recommended.html` and `/first-light.html` on the development server. The first includes Mara’s recommendation. The second has no recorded introduction. Neither changes your normal career.
 
-Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. **Gifts & letters** shows the courier terms. The journey takes 3 hours 24 minutes. Talking costs no extra time. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
+Open **Regional map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. During the buying lesson, choose **Other business** for her regular stall. **Gifts & letters** shows the courier terms. The journey takes 3 hours 24 minutes. Talking costs no extra time. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
 
 Run `node portraits.browser.test.cjs` for the master and Lady Mara. It checks the [six lesson portraits](docs/GAME_DESIGN.md#the-master-blacksmith), walks through **From ore to sale**, replays all three lessons and compares the controls and timing targets with a paid dagger at the same Smithing level. Set `PASS_SHOTS` to a local directory to save the comparisons. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
 
@@ -320,6 +320,8 @@ Choose **Open Forge · Tools → Nails**. You still have all six ore and 53 stam
 5. **Grinding · Lifting clear.** Continue directly from the quench in the same Forge window. Start at 18° for the base, 22° for the center and 18° for the tip. Use ← / → or the left stick. Hold Space or RT and release when Lift reaches 50. Keep the bevel in gold (16–24°) for full credit. The outer bronze bands on either gauge earn less and still pass.
 6. **Finish the shift.** Choose **Back to Tools · Nails**, then **Make 10 Nails**. The last ore and eight stamina are set aside for this batch. You’ll finish at 11:30 with three charcoal, thirty nails and four shoes if you kept everything after Osric’s sale.
 7. **Rest until morning.** Walk to the cot at Rest. You wake at 07:00 with 120 stamina. Work or travel to advance the clock before you can sleep again. Save, load and download remain available. If you’re returning to an older lesson without enough stamina, use the cot to recover and continue where you left off.
+8. **Buy iron with Nell.** The master checks what you have for your first dagger. If you’re short of silver, sell ten nails in Inventory. Choose **Travel for supplies** and select **Wulfhamstead**. At Nell’s stall, choose **Buy supplies**. Check the silver in hand and set iron ore to **1** for the blade or **2** to keep a spare. Each costs one silver. Check the total and what you’ll have left, then choose **Buy supplies** once.
+9. **Bring the ore home.** If you cancel or reload before paying, choose **Nell · Buy supplies** to start a fresh basket. Once you’ve paid, choose **Acworth**. From a 07:00 start you’ll get home at 14:03. Close the map and use Refine twice to make two wrought bars. With the three charcoal from your lesson you’ll have one left for the Forge.
 
 The master gives feedback beside the practice blade. After a miss, choose **Try again** for the same section. Your completed sections survive a reload. Scrap practice is free. After the final nails, choose a lesson in the journal and open the Forge to repeat it. You can leave a replay at any time. **From ore to sale** reviews the whole job with your current supplies.
 
@@ -327,7 +329,7 @@ Work at Tools on three different days, including the first morning. Make at leas
 
 Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
 
-Run `node apprenticeship.browser.test.cjs` against the served development build for the opening, three lessons, the mill knife and the first sword. The [simulation](apprenticeship.test.ts) compares an early sword, a failed dagger, idle days and late work. The older controller-only run uses the prior release’s starting save.
+Run `node apprenticeship.browser.test.cjs` against the served development build for the opening, three lessons, the mill knife and the first sword. Run [the first weapon route](first-weapon.browser.test.cjs) with `node first-weapon.browser.test.cjs` to check Nell’s lesson, the trip home and a returning apprentice’s dagger. The [simulation](apprenticeship.test.ts) compares an early sword, a failed dagger, idle days and late work. The older controller-only run uses the prior release’s starting save.
 
 ### The disputed sale
 

@@ -500,3 +500,11 @@ Use the [existing log](../atlas/roads.ts) to recover the last valid town and unf
 Use the [unscaled painting](../atlas/roads.ts) for directional selection. Prefer nearby towns in front and penalize sideways distance. Panning, screen size and zoom cannot change which town is next. Route the journey by actual road miles from the wagon. The player can preview several towns without making a visit or spending time.
 
 The [input poller](../gamepad.ts) reports the first direction after neutral as well as the usual menu repeat. Use the first direction on the painting so a held stick or diagonal wobble cannot cross several towns. Keep LB/RB for deliberately choosing controls, including a market after cancelling. The [map](../atlas/map.js) keeps the preview in memory while the player consults the book or Gifts. A new map starts at the saved location. No preview enters the save.
+
+## 2026-12-22 · D06 · Nell teaches one purchase
+
+Send a new apprentice to Wulfhamstead while Acworth still has all four metal lots. The trip teaches the cost of a journey and preserves local stock for later work. A smith who already has the ingredients can go straight to Refine. Prefer selling spare nails so the four shoes can still earn Edwin’s nine silver.
+
+Use [the foraging calculation](../supplies.ts) for what the blade needs. Nell and the master count usable wood, fuel and iron already in the shop. The [market](../supply-shop.ts) shows just the missing kinds of goods and lets the player buy extra. Keep the full stall under Other business. Keep ordinary markets, the daily charcoal purchase and Wulfric’s introduction available.
+
+Record the [paid arrival](CAREER_INTERFACES.md#session-19--first-morning-and-the-apprenticeship) with the receipt. A player may spend the ore later or visit another market. Neither should bring back a completed lesson. The existing log shows where the wagon is. Only arrival in Acworth opens River Gate. Leave earlier graduates, XP and dagger eligibility alone.

@@ -9,6 +9,7 @@ import { advanceMinutes, advanceWork, assign, assignments, delegate, init, rest,
 import { produce, sellGoods } from './toolGoods'
 import { apprenticeTask, supplyTrip } from './apprentice-ui'
 import { buyMarket } from './market'
+import { localStock, nellOrder } from './supplies'
 import { calendarMinute } from './transactions'
 import { beginWork, resolveStage, timed, lessonTiming } from './workpiece'
 import { hammer, inspect, pattern } from './hammer'
@@ -197,9 +198,63 @@ assert(daggerWait(shop))
 assert.deepEqual(shop.apprentice.toolDays,[1])
 console.log('Flexible tool order, sale, saved sections and one award per lesson passed')
 
-// Follow the visible route, reloading each time. Buy the last ore away
-// from home and keep going until a real, paid weapon reaches Stock.
+// The first supply run teaches one basket even with all four local lots.
+const trip=reload(opening)
+assert(rest(trip))
+const plan=apprenticeTask(trip)!
+assert.equal(localStock(trip.shop).metal,4)
+assert.match(supplyTrip(trip,plan) ?? '',/1 iron ore.*Nell.*Wulfhamstead/)
+const broke=reload(trip)
+assert(buySupply(broke,'charcoal',broke.silver))
+assert.match(apprenticeTask(broke)[1],/1 more silver.*Inventory.*sell 10 nails/)
+assert(sellGoods(broke,0,1))
+assert.equal(apprenticeTask(reload(broke))[2],'nell')
+const stocked=reload(trip)
+assert(buySupply(stocked,'ore'))
+assert.equal(apprenticeTask(reload(stocked))[2],'ref1')
+stocked.shop.stock[1]=2
+assert.deepEqual(nellOrder(stocked),{ore:0,charcoal:1,list:'1 charcoal',price:1})
+stocked.travel={destinations:['Wulfhamstead']}
+assert(buyMarket(stocked,{charcoal:1},calendarMinute(stocked.shop)))
+assert(stocked.woolfordTrade)
+assert.equal(stocked.shop.apprentice.nellVisit,1)
+assert.equal(stocked.shop.stock[2],1)
+assert(!nellOrder(reload(stocked)))
+const mixed=reload(trip)
+mixed.shop.stock[1]=2
+assert.match(apprenticeTask(mixed)[1],/1 iron ore and 1 charcoal/)
+mixed.travel={destinations:['Wulfhamstead']}
+assert(buyMarket(mixed,{ore:1,charcoal:1},calendarMinute(mixed.shop)))
+assert.equal(mixed.shop.apprentice.nellVisit,1)
+assert.equal(mixed.accounts.supplies,-2)
+assert.equal(mixed.supplierVisit,1)
+assert(!mixed.supplier)
+for (const count of [1,2]) {
+  const run=reload(trip)
+  advanceMinutes(run,204)
+  run.travel={destinations:['Wulfhamstead']}
+  const minute=calendarMinute(run.shop)
+  assert(!buyMarket(run,{ore:count},minute-1))
+  assert.equal(run.shop.apprentice.nellVisit,0)
+  assert(buyMarket(run,{ore:count},minute))
+  assert(!buyMarket(reload(run),{ore:count},calendarMinute(run.shop)))
+  assert(!run.woolfordTrade && !run.supplierVisit)
+  advanceMinutes(run,204)
+  run.travel.destinations.push('Acworth')
+  assert.deepEqual([run.shop.shift.minute,run.silver,run.shop.stock[2]],[843,trip.silver-count,count])
+  assert.equal(apprenticeTask(reload(run))[2],'ref1')
+  assert(refine(run.shop,1))
+  assert.equal(apprenticeTask(reload(run))[2],'ref2')
+  assert(refine(run.shop,2))
+  assert.deepEqual(run.shop.stock.slice(1,5),[1,count-1,0,2])
+  assert(!nellOrder(reload(run)))
+  assert(daggerWait(run.shop))
+}
+console.log('Nell counted existing supplies, one paid visit, a spare ore and a sale to cover the shortfall')
+
+// Earlier graduates keep the original path through local depletion.
 const guided=reload(opening)
+delete guided.shop.apprentice.nellVisit
 let traveled=false
 for(let i=0;i<40;i++) {
   const task=apprenticeTask(guided)

@@ -14,11 +14,16 @@ const guided = { ...newCareer('guided'), version:saveVersion }
 const accepted = structuredClone(guided)
 accepted.shop.stock[2] = 6
 accepted.shop.apprentice!.morning = 'forge'
+const collected = structuredClone(guided)
+delete collected.shop.apprentice!.morning
+collected.shop.apprentice!.nellVisit = 1
+collected.travel = {destinations:['Wulfhamstead']}
+collected.marketVisit = 1
 const collection = {...blankCareer(), archive:[{m:16, f:0, initials:'A'}]}
 const midway = crossing()
 assert(beginWork(midway.shop,0,[1,1,1,1],midway.signature!,1,()=>{},midway.active))
 assert(resolveStage(midway,midway.shop.serial,'hammer',timed,undefined,()=>{}))
-for (const data of [collection, career(), guided, accepted, midway, evening(), lateWorld()]) {
+for (const data of [collection, career(), guided, accepted, collected, midway, evening(), lateWorld()]) {
   const file = serializeSave({name, date, data})
   assert.deepEqual(parseSave(file), JSON.parse(JSON.stringify({name, date, data})))
 }
@@ -39,6 +44,7 @@ for (const change of [
   c=>c.shop.stock[0] = 1e10,
   c=>c.shop.parts[0] = {},
   c=>c.shop.pending = [{}],
+  c=>c.shop.apprentice.nellVisit = -1,
   c=>c.shop.shift.minute = 1e10,
   c=>c.shop.shift.justWoke = 'false',
   c=>c.shop.shift.queue = 'missing',

@@ -7,6 +7,7 @@ import { advanceMinutes, finishTime } from '../shift'
 import { provinces, drawTerritories, parchment } from './illustration'
 import { mapMusic } from './music'
 import { destinations, letters } from '../gifts'
+import { nellOrder } from '../supplies'
 import { ironMerchant, wharf } from '../contacts'
 
 // Keep the workshop's global controls and styles out of the illustrated sheet.
@@ -165,6 +166,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     $('highlight').replaceChildren()
     for (const leg of route?.legs || []) drawRoad($('highlight'), strokes[leg.index].d)
   }
+  const travelHint = () => current === 'Acworth' && nellOrder(state)
+    ? 'Visit Nell in Wulfhamstead' : 'Select a town to travel'
   function peek(n) {
     if (journey) return
     if (hover) nodes[hover].classList.remove('over')
@@ -178,7 +181,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     if (hover === rebelSeat) preview.textContent += ' · Rebel territory'
     $('instruction').textContent = route
       ? route.miles + ' mi · Arrive ' + arrival(route.miles)
-      : 'Select a town to travel'
+      : travelHint()
   }
 
   // Camera. The frame adapts to the aspect ratio before applying user zoom.
@@ -549,12 +552,17 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   // the one-time greeting. Opening a stall never starts another journey.
   function tradeOptions() {
     const local = current === 'Acworth'
+    if (!hover) $('instruction').textContent = travelHint()
     const collected = !local && state.marketVisit === completed.length
     const seller = contact(current)
     if (!journey) $('leaveMap').setAttribute('aria-label', local ? 'Back to workshop journal' : 'Return to Acworth or stay here')
     $('tradeOptions').hidden = !!journey
     $('townMarket').hidden = collected
-    $('townMarket').textContent = local ? 'Trade at River Gate' : 'Trade · Buy supplies'
+    const lesson = current === market.kingdom && nellOrder(state)
+    $('townMarket').textContent = local ? 'Trade at River Gate' : lesson ? 'Nell · Buy supplies' : 'Trade · Buy supplies'
+    $('collected').textContent = state.shop.apprentice?.nellVisit === completed.length
+      ? 'Supplies collected · Choose Acworth to travel home.'
+      : 'Supplies collected · One basket per visit'
     $('townContact').hidden = !seller
     $('townContact').textContent = 'Visit ' + seller
     $('collected').hidden = !collected

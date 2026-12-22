@@ -231,6 +231,7 @@ function askMaster(){
      i===1?'Smelt an old weapon with one charcoal. You’ll get two bars back. Mind which one you pick. It won’t be a weapon again.':
      i===2?'The merchant can supply two swords a week. Need more? Take the road to Wulfhamstead and ask Nell for supplies.':
      i===4?'Leave the fire to me. I’d rather have you back in the morning with all your fingers.':
+     step==='sellBatch'?'Those spares on the rack will pay for the iron. Leave the horse his shoes if you can.':
      i===5&&!state.active&&!s.apprentice.sale?'Sell a sound dagger from stock. Your mark goes with it, and so does your name.':
      s.apprentice.invitation===0?'Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.':
      s.apprentice.edwin==='accepted'?'One horse. Four shoes. He’ll count them, mind.':
@@ -486,7 +487,7 @@ function trade(){
    const label='minutes' in good?good.name+' billet':supplyQuantity(good,1)
    const terms=available?available+' available · '+forecast(s,minutes):'Sold out · Restock day '+reset
    return action(label+' · '+price+' silver →<div class="by">'+terms+(hint?'<br>'+hint:'')+'</div>',
-     ()=>supplyShop(state,document.body,commit,good),allowed,id)
+     ()=>supplyShop(state,document.body,commit,{local:good}),allowed,id)
  }
  return marketsButton()+fen+'<small>Acworth · Restock day '+reset+'</small>'+
  (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. '+(s.independent?'Check Regional markets before you travel.':'Take silver to Nell in Wulfhamstead. Buy everything in one visit.')+'</p>'+road:'')+

@@ -6,7 +6,7 @@ import type { Practice } from './station-lesson'
 import { practiseHammer } from './hammer-ui'
 import { practiseWheel } from './grind-ui'
 import { forgeCost, level, ready, type Shop } from './smithy'
-import { localStock, forageOffer } from './supplies'
+import { localStock, forageOffer, nellOrder } from './supplies'
 import { billets, bundles } from './billets'
 import { jobs } from './shift'
 import { sellGoods, toolQuote } from './toolGoods'
@@ -78,15 +78,37 @@ export function apprenticeTask(state): Task | undefined {
   const batch = jobs[Number(shoes)]
   const crude = s.stock[3] >= 2
   const salvage = s.items.some(item=>!item.id)
+  const missing = forageOffer(state)
   function buy(fuel=false): Task {
-    const missing = forageOffer(state)
     if (!state.silver && s.shift.goods.some((n,i)=>n>=jobs[i].count))
       return [5,'Sell a spare batch in Inventory to pay for supplies.']
     if (missing.allowed) return [2,'Go foraging at Trade to gather supplies for your dagger.','forage']
     return fuel ? [2,'Buy charcoal at Trade. Keep one for the Forge.','coal'] :
       [2,'Buy iron ore at Trade for '+(practice || skill < daggerDifficulty ? 'Tools.' : 'your dagger.'),'ore']
   }
+  function prepareIron(): Task {
+    if (!s.stock[1]) return s.stock[0] >= 2 ?
+      [0,'Turn two hardwood into charcoal at Refine.','ref0'] : buy(true)
+    if (crude) return [0,'Refine two crude iron into two wrought bars.','ref2']
+    if (salvage) return s.stamina < 16 ? rest : [1,'Smelt the worn dagger for two wrought bars.','smelt']
+    if (!s.stock[2]) return buy()
+    return [0,'Refine one ore into two crude iron. Then refine those into wrought bars.','ref1']
+  }
   if (s.stamina < jobs[0].energy) return rest
+  const order = nellOrder(state,missing)
+  if (order) {
+    const need = 'You’re short of '+order.list+' for the dagger. '
+    if (state.silver < order.price) {
+      const short = need+'You need '+(order.price-state.silver)+' more silver. '
+      const spare = jobs.slice(0,2).find((job,i)=>s.shift.goods[i]>=job.count)
+      return spare ? [5,short+'In Inventory, sell '+spare.count+' '+spare.name.toLowerCase()+' for the trip to Nell.','sellBatch'] :
+        [2,short+'Go foraging at Trade for the missing supplies.','forage']
+    }
+    return [2,need+'Take '+order.price+' silver to Nell in Wulfhamstead. Choose Buy supplies.','nell']
+  }
+  // Refine the first purchase before suggesting more tool work.
+  if (a.nellVisit != null && needsBars && !missing.iron && !missing.coal)
+    return s.stamina < 10 ? rest : prepareIron()
   if (ready(s) && !state.signature && !practice)
     return [3,'Choose your mark at the Forge. Trace it or use the step button.','mark']
   if (needsDay && today && a.shoes)
@@ -98,14 +120,7 @@ export function apprenticeTask(state): Task | undefined {
       [3,'Make ten nails at Forge → Tools. Each batch takes one ore.','nails']
   }
   if (s.stamina < 10) return rest
-  if (!s.stock[1]) return s.stock[0] >= 2 ?
-    [0,'Turn two hardwood into charcoal at Refine.','ref0'] : buy(true)
-  if (needsBars) {
-    if (crude) return [0,'Refine two crude iron into two wrought bars.','ref2']
-    if (salvage) return s.stamina < 16 ? rest : [1,'Smelt the worn dagger for two wrought bars.','smelt']
-    if (!s.stock[2]) return buy()
-    return [0,'Refine one ore into two crude iron. Then refine those into wrought bars.','ref1']
-  }
+  if (needsBars || !s.stock[1]) return prepareIron()
   if (s.day < 8 && s.shift.justWoke)
     return [2,'Your iron is ready for day 8. Work or travel before resting again. Trade has supplies for more tools.','trade']
   if (s.day < 8) return [4,'Your iron is ready. Rest after work or travel. Dagger practice starts on day 8.','rest']
@@ -117,6 +132,7 @@ export function apprenticeTask(state): Task | undefined {
 }
 
 export function supplyTrip(state, task: Task) {
+  if (task[2]==='nell') return task[1]
   const s:Shop = state.shop
   const {metal,fuel,week} = localStock(s)
   const [station,,step]=task
