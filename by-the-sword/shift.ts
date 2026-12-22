@@ -3,8 +3,8 @@ import { spareStock } from './opening'
 import { learning, nextTool } from './apprenticeship'
 import { assistants, wage, worker, type Assistant } from './assistants'
 import { finishTrip } from './trade-trips'
-import { billet, bundles, concessionPrice, fenIron } from './billets'
-import { supplies, supplyOffer, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes } from './supplies'
+import { billet, billets, bundles, concessionPrice, fenIron } from './billets'
+import { supplies, supplyOffer, supplyQuantity, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
 import { reserved } from './sets'
 import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
 import { settleContests } from './contests'
@@ -515,12 +515,26 @@ export function forage(state) {
   return true
 }
 
-export function buySupply(state, id: string) {
+export type LocalGood = Supply | typeof billets[0] | typeof fenIron
+
+// One collection advances the clock once. Staff pickups keep their own per-lot costs.
+export function localQuote(state, good: LocalGood, count: number) {
+  const minute = calendarMinute(state.shop)
+  if (!('minutes' in good)) return { ...supplyOffer(state,good,count), minute, minutes:15 }
+  const available = good.id === 'blackfen' ? Number(fenAvailable(state.shop)) : localStock(state.shop).metal
+  const price = count * good.price
+  const allowed = Number.isSafeInteger(count) && count > 0 && count <= available && state.silver >= price
+  return { price, available, allowed, minute, minutes:good.minutes }
+}
+
+export function buySupply(state, id: string, count = 1, minute = calendarMinute(state.shop)) {
   const good = supplies.find(g => g.id === id)
-  if (!good || !supplyOffer(state,good).allowed || !reserveLocal(state.shop,good,1)) return false
-  post(state,'supplies',-good.price,'Trade · '+good.label)
-  advanceWork(state,15)
-  receive(state.shop,good,1)
+  if (!good) return false
+  const quote = localQuote(state,good,count)
+  if (!quote.allowed || quote.minute !== minute || !reserveLocal(state.shop,good,count)) return false
+  post(state,'supplies',-quote.price,'Trade · '+supplyQuantity(good,count))
+  advanceWork(state,quote.minutes)
+  receive(state.shop,good,count)
   return true
 }
 
@@ -537,18 +551,19 @@ export function fenAvailable(s) {
   return !!s.blackfen && s.blackfen.collectedWeek !== localStock(s).week
 }
 
-export function buyBillet(state, id: string) {
+export function buyBillet(state, id: string, count = 1, minute = calendarMinute(state.shop)) {
   const b = billet(id)
-  if (!b || !(state.silver >= b.price)) return false
+  if (!b || b.id === 'wulfhamstead') return false
+  const quote = localQuote(state,b,count)
+  if (!quote.allowed || quote.minute !== minute) return false
   const s = state.shop
   if (b === fenIron) {
-    if (!fenAvailable(s)) return false
     s.blackfen.collectedWeek = localStock(s).week
-  } else if (b.id !== 'acworth' || !reserveLocal(s, { metal:1, fuel:0 }, 1)) return false
-  post(state,'supplies',-b.price,b.name+' billet')
+  } else if (!reserveLocal(s, { metal:1, fuel:0 }, count)) return false
+  post(state,'supplies',-quote.price,'Trade · '+supplyQuantity(b,count))
   s.billets ??= {}
-  s.billets[id] = bundles(s,id) + 1
-  advanceWork(state,b.minutes)
+  s.billets[id] = bundles(s,id) + count
+  advanceWork(state,quote.minutes)
   return true
 }
 

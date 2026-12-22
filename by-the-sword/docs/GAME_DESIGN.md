@@ -639,7 +639,9 @@ Acworth stocks enough raw material for **two Tier I swords per week**. Four ore 
 | Two hardwood | 2 | Three charcoal | Burn at Refine. The extra charcoal from Smithing 10 is earned. |
 | One Acworth billet | 8 | One metal lot | Covers two Tier I bars at the Forge. Collection takes 45 minutes. |
 
-Both routes to two wrought bars cost three silver with purchased charcoal. A local purchase takes 15 minutes except for the billet. Assign any hire at **Journal → Staff** to pay and reserve the goods now. A local pickup takes 30 minutes and 18 stamina per lot and needs no horse. Cancellation returns unused allowance only in the original week.
+Both routes to two wrought bars cost three silver with purchased charcoal. At Acworth choose a supply, then set the number of lots. Type a number, use the buttons or move left and right on the quantity with a controller. The [checkout](../supply-shop.ts) keeps silver in hand, total due, balance and finish time in view while the list scrolls. Confirm one order in 15 minutes, or 45 for Acworth billets. Cancelling leaves the stock, clock and purse alone. Buying three ore leaves one metal lot this week. Buying all four means looking elsewhere for a worn dagger or waiting for restock.
+
+Assign any hire at **Journal → Staff** to pay and reserve the goods now. A local pickup takes 30 minutes and 18 stamina per lot and needs no horse. Cancellation returns unused allowance only in the original week.
 
 **Go foraging** takes six hours of work when the smith cannot afford the missing ingredients for a Tier I dagger. From empty stock gather one ore and three charcoal. With supplies in hand gather only the shortfall, accounting for usable wood, salvage, crude iron, wrought bars and billets. Refining and forging still take their usual time and stamina.
 

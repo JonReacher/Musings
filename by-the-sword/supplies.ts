@@ -93,7 +93,8 @@ export function receive(s: Shop, good: Supply, count: number) {
   }
 }
 
-export function supplyQuantity(good: Supply, count: number) {
+export function supplyQuantity(good: Supply | typeof billets[number], count: number) {
+  if ('minutes' in good) return count + ' ' + good.name + (count === 1 ? ' billet' : ' billets')
   const amount = count * good.count
   const name = good.id === 'dagger' ? 'worn dagger' + (amount === 1 ? '' : 's') : good.label
   return amount + ' ' + name
@@ -107,7 +108,7 @@ export function supplyOffer(state, good: Supply, count = 1, person?: Assistant) 
   const w = person && worker(s,person)
   const energy = w ? pickupEnergy * count : 0
   const available = remaining(s, good)
-  const allowed = Number.isInteger(count) && count > 0 && count <= available &&
+  const allowed = Number.isSafeInteger(count) && count > 0 && count <= available &&
     state.silver >= price && (!w || (w.hired && !w.debt && w.energy >= energy))
   return { price, energy, available, allowed }
 }

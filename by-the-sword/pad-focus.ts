@@ -72,6 +72,10 @@ export function cycle<T extends Control>(list: T[], selected: T | undefined, ste
 }
 
 function adjust(el: Control, step: number) {
+  if (el.matches('.market input[data-count]')) {
+    el.parentElement!.querySelector<HTMLButtonElement>(step > 0 ? '[data-add]' : '[data-remove]')!.click()
+    return true
+  }
   if (el instanceof HTMLSelectElement) {
     const options = Array.from(el.options).filter(o => !o.disabled)
     const i = options.indexOf(el.selectedOptions[0])
@@ -98,7 +102,8 @@ function bounds(el: Control) {
   for (let node = el.parentElement; node && node !== document.body; node = node.parentElement)
     y += node.scrollTop
   const list = el.closest('#purchase') ? document.getElementById('catalog') :
-    el.closest('.tripFoot') ? document.querySelector('#tradeTrip .cargo') : null
+    el.closest('.tripFoot') ? document.querySelector('#tradeTrip .cargo') :
+    el.closest('.market [data-buy]') ? el.closest('.market')!.querySelector('.marketRows') : null
   if (list) {
     y += list.scrollHeight - list.clientHeight
   }
@@ -182,7 +187,7 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
 }
 
 export function scrollPanel(scope: HTMLElement, pixels: number) {
-  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul,#tradeTrip .cargo') ?? scope
+  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul,#tradeTrip .cargo,.marketRows') ?? scope
   if (panel.scrollHeight > panel.clientHeight && /auto|scroll/.test(getComputedStyle(panel).overflowY))
     panel.scrollTop += pixels
   else window.scrollBy(0, pixels)

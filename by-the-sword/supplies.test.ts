@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { nextMorning, forge, reload, smith } from './campaign-fixture'
 import { sellStock } from './apprenticeship'
-import { localStock, collect, supplies, wroughtCost, forageMinutes } from './supplies'
+import { localStock, collect, supplies, supplyOffer, wroughtCost, forageMinutes } from './supplies'
 import { buyMarket, marketQuote } from './market'
 import { advanceMinutes, assign, assignments, buyBillet, buySupply, cancelAssignment, delegate, forage, rest } from './shift'
 import { canForge, forgeCost, refine, smelt } from './smithy'
@@ -15,6 +15,60 @@ function empty(silver = 100) {
   return state
 }
 const plain = [1,1,1,1]
+const order = empty(5)
+const start = calendarMinute(order.shop)
+const unspent = JSON.stringify(order)
+for (const n of [0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER,5]) {
+  assert(!buySupply(order,'ore',n))
+  assert(!buyBillet(order,'acworth',n))
+}
+assert(!buySupply(order,'charcoal',6))
+assert(!buySupply(order,'ore',3,start-1))
+assert.equal(JSON.stringify(order),unspent)
+assert.equal(supplyOffer(order,supplies[0],3).price,3)
+assert(buySupply(order,'ore',3,start))
+assert.deepEqual([order.silver,order.shop.stock[2],localStock(order.shop).metal,calendarMinute(order.shop)],[2,3,1,start+15])
+assert.deepEqual(order.accounts.recent,[{day:1,label:'Trade · 3 iron ore',amount:-3}])
+assert(!buySupply(order,'ore',1,start))
+assert(!buySupply(reload(order),'ore',2))
+assert(buySupply(order,'dagger'))
+assert(!buySupply(order,'ore'))
+
+const shared = empty()
+shared.shop.helper = true
+assert(supplyOffer(shared,supplies[0],3).allowed)
+assert(collect(shared,'dagger',2))
+const reserved = JSON.stringify(shared)
+assert(!buySupply(shared,'ore',3,start))
+assert(!buyBillet(shared,'acworth',3,start))
+assert.equal(JSON.stringify(shared),reserved)
+assert(buyBillet(shared,'acworth',2,start))
+assert.equal(shared.shop.billets.acworth,2)
+assert.equal(calendarMinute(shared.shop),start+45)
+assert.equal(localStock(shared.shop).metal,0)
+assert.equal(shared.silver,80)
+assert(buySupply(shared,'wood',3))
+assert.equal(shared.shop.stock[0],6)
+assert.equal(localStock(shared.shop).fuel,1)
+const poor = empty(5)
+assert(supplyOffer(poor,supplies[0],3).allowed)
+poor.silver = 2
+assert(!buySupply(poor,'ore',3,start))
+assert.equal(poor.silver,2)
+assert.equal(calendarMinute(poor.shop),start)
+assert(!poor.accounts)
+const closing = empty(5)
+closing.shop.day = 7
+closing.shop.shift.minute = 1310
+const lastOrder = calendarMinute(closing.shop)
+assert(buySupply(closing,'ore',4,lastOrder))
+const nextWeek = reload(closing)
+assert.deepEqual([nextWeek.shop.day,nextWeek.shop.shift.minute,nextWeek.silver,nextWeek.shop.stock[2]],[8,425,1,4])
+assert.deepEqual(localStock(nextWeek.shop),{week:1,metal:4,fuel:10})
+assert(!buySupply(nextWeek,'ore',1,lastOrder))
+assert.equal(nextWeek.accounts.recent.length,1)
+console.log('Bulk supplies, one receipt, unchanged stale orders, shared allowances and lot sizes passed')
+
 const cash = empty(0)
 const before = reload(cash)
 for (const good of supplies) assert(!buySupply(cash,good.id))
@@ -169,4 +223,22 @@ for (const town of names) {
   assert(!marketQuote(ordinary,{ore:1}))
 }
 assert(!marketQuote({...empty(),travel:{destinations:['Unknown']}},{ore:1}))
+const sharedTrip = empty(5)
+sharedTrip.shop.independent = true
+sharedTrip.travel = {destinations:['Wulfhamstead']}
+const mixed = {ore:2,dagger:1,charcoal:1}
+const quoted = marketQuote(sharedTrip,mixed)!
+assert(quoted.allowed)
+sharedTrip.silver--
+assert(!buyMarket(sharedTrip,mixed,quoted.minute))
+sharedTrip.silver++
+sharedTrip.shop.woolfordStock = {week:0,metal:2,fuel:18}
+const reduced = JSON.stringify(sharedTrip)
+assert(!buyMarket(sharedTrip,mixed,quoted.minute))
+assert.equal(JSON.stringify(sharedTrip),reduced)
+assert(buyMarket(sharedTrip,{ore:2,charcoal:3},quoted.minute))
+assert.deepEqual(sharedTrip.shop.woolfordStock,{week:0,metal:0,fuel:15})
+assert.deepEqual(sharedTrip.accounts.recent,[{day:1,label:'Wulfhamstead · 2 iron ore, 3 charcoal',amount:-5}])
+assert.equal(sharedTrip.silver,0)
+assert(!marketQuote(reload(sharedTrip),{charcoal:1}))
 console.log('Regional market requires a completed visit and validates the entire purchase once')

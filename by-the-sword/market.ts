@@ -7,10 +7,7 @@ import { advanceWork } from './shift'
 import { calendarMinute } from './transactions'
 import type { Career } from './career'
 
-const goods = [
-  ...supplies.map(good => ({...good, display:supplyQuantity(good,1)})),
-  { ...billets[1], display:'Wulfhamstead billet' },
-]
+const goods = [...supplies, billets[1]]
 type Product = typeof goods[number]
 export function marketGoods(state: Career) {
   const trip=state.travel
@@ -51,7 +48,8 @@ export function buyMarket(state: Career, basket: Basket, minute: number) {
   const s = state.shop!
   if (!reserveWeekly(s,quote.town,quote.allowance)) return false
   state.marketVisit = state.travel!.destinations.length
-  post(state,'supplies',-quote.price,quote.town+' · market')
+  const receipt = goods.filter(g=>basket[g.id]).map(g=>supplyQuantity(g,basket[g.id]!)).join(', ')
+  post(state,'supplies',-quote.price,quote.town+' · '+receipt)
   if (basket.charcoal && state.travel!.destinations.at(-1)==='Wulfhamstead') {
     state.supplierVisit = state.marketVisit
     recordCharcoal(state,minute)

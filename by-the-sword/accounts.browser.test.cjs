@@ -139,6 +139,7 @@ buildSync({
     await page.waitForSelector('#fenTrade')
     await click('#fenTrade')
     await click('#buy-blackfen')
+    await click('[data-buy]')
     assert(await page.isDisabled('#buy-blackfen'))
     await customers()
     await click('#compareIron')

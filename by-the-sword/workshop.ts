@@ -26,14 +26,15 @@ import {sword,style} from './sword'
 import {best,market} from './exhibits'
 import {goal,offers,nextVisitor,refreshment,snacks} from './shift'
 import {supplyIcon} from './atelier'
-import {localStock, supplies, supplyOffer, supplyQuantity, wroughtCost, forageOffer, forageMinutes} from './supplies'
+import {supplyShop} from './supply-shop'
+import {localStock, supplies, supplyQuantity, wroughtCost, forageOffer, forageMinutes} from './supplies'
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
 import {ledger} from './ledger'
 import {assistants, employed, worker as assistantState} from './assistants'
 import {buyTransport, horseLoad, stable, stablePrices, wagonLoad} from './trade-trips'
 import {assistantRoster} from './assistant-roster'
-import {busy,work,fenAvailable,buyBillet,buySupply,forage,advanceWork,forecast,clock,init,duration} from './shift'
+import {busy,work,localQuote,forage,advanceWork,forecast,clock,init,duration,type LocalGood} from './shift'
 import {firstPerson} from './first'
 import {emblem,spread} from './journal'
 import {recipeBook} from './recipe-book'
@@ -478,25 +479,22 @@ function trade(){
  const low=!stock.metal||!stock.fuel
  const recovery=forageOffer(state)
  const found=[recovery.iron&&recovery.iron+' iron ore',recovery.coal&&recovery.coal+' charcoal'].filter(Boolean).join(' + ')
- const fen=s.blackfen?action('Blackfen billet · '+fenIron.price+' silver<div class="by">Separate supply · '+
-   (fenAvailable(s)?forecast(s,fenIron.minutes):'Collected · Next lot day '+reset)+'</div>',()=>{
-     if(buyBillet(state,fenIron.id))commit('Collected a Blackfen billet · −'+fenIron.price+' silver')
-   },fenAvailable(s)&&state.silver>=fenIron.price,'buy-blackfen'):''
+ const fen=s.blackfen?purchase(fenIron,'buy-blackfen','Separate supply'):''
+ function purchase(good:LocalGood,id:string,hint=''){
+   const {price,available,minutes,allowed}=localQuote(state,good,1)
+   const label='minutes' in good?good.name+' billet':supplyQuantity(good,1)
+   const terms=available?available+' available · '+forecast(s,minutes):'Sold out · Restock day '+reset
+   return action(label+' · '+price+' silver →<div class="by">'+terms+(hint?'<br>'+hint:'')+'</div>',
+     ()=>supplyShop(state,document.body,commit,good),allowed,id)
+ }
  return marketsButton()+fen+'<small>Acworth · Restock day '+reset+'</small>'+
  (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. '+(s.independent?'Check Regional markets before you travel.':'Take silver to Nell in Wulfhamstead. Buy everything in one visit.')+'</p>'+road:'')+
  '<p>Two swords a week · '+stock.metal+' metal lots and '+stock.fuel+' charcoal available. Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
  supplies.map(good=>{
-   const {allowed,available,price}=supplyOffer(state,good)
-   const quantity=supplyQuantity(good,1)
    const hint=good.id==='dagger'?'Smelt with 1 charcoal':good.id==='ore'?'Refine with 2 charcoal':''
-   return action('Buy '+quantity+' · '+price+' silver<div class="by">'+available+' available · '+forecast(s,15)+
-     (hint?'<br>'+hint+' → 2 wrought iron · '+wroughtCost+' silver total':'')+'</div>',()=>{
-     if(buySupply(state,good.id))commit('Bought '+quantity+' · −'+price+' silver')
-   },allowed,'buy'+(good.material??'-dagger'))
+   return purchase(good,'buy'+(good.material??'-dagger'),hint?hint+' → 2 wrought iron · '+wroughtCost+' silver total':'')
  }).join('')+
- action(local.name+' billet · '+local.price+' silver<div class="by">Replaces two bars · '+forecast(s,local.minutes)+'</div>',()=>{
-   if(buyBillet(state,local.id))commit('Bought one '+local.name+' billet · −'+local.price+' silver')
- },stock.metal>0&&state.silver>=local.price,'buy-'+local.id)+
+ purchase(local,'buy-'+local.id,'Replaces two bars')+
  '<hr><small>Further afield</small>'+(low?'':road)+
  action('Go foraging · '+forecast(s,forageMinutes)+'<div class="by">'+
    (recovery.allowed?'Gather '+found+(s.independent&&level(s)<10?' for practice':' for a dagger'):'For when you cannot afford supplies for a dagger.')+'</div>',()=>{

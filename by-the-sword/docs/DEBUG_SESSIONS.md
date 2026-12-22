@@ -8,7 +8,7 @@ Send **“Continue By The Sword debug.”** Start the first open row below, or n
 | --- | --- | --- |
 | [D01 · First nails at the Forge](#d01--first-nails-at-the-forge) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d01--first-nails-at-the-forge) |
 | [D02 · One stretch of lessons](#d02--one-stretch-of-lessons) | D01 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d02--one-stretch-of-lessons) |
-| [D03 · Buy a quantity and see the cost](#d03--buy-a-quantity-and-see-the-cost) | Current build | Open |
+| [D03 · Buy a quantity and see the cost](#d03--buy-a-quantity-and-see-the-cost) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d03--buy-a-quantity-and-see-the-cost) |
 | [D04 · Travel all the way home](#d04--travel-all-the-way-home) | Current build | Open |
 | [D05 · Choose a town on Xbox](#d05--choose-a-town-on-xbox) | D04 | Open |
 | [D06 · Nell teaches one purchase](#d06--nell-teaches-one-purchase) | D02–D05 | Open |
@@ -54,7 +54,7 @@ At [Rest](../ledger.ts), gray out **Rest until morning** immediately after wakin
 
 ### D03 · Buy a quantity and see the cost
 
-[Local Trade](../workshop.ts) buys one lot per click. [Away markets](../regional-map.ts) already have a basket. Let a player choose a quantity before paying in either place. Support direct number entry and controller adjustments. Keep **silver in hand** large and visible beside unit price, quantity, live total, silver remaining and finish time, including while scrolling.
+At [local Trade](../workshop.ts), choose one supply and set the number of lots before paying. At [away markets](../regional-map.ts), set quantities in one mixed basket. Support direct number entry and controller adjustments. Keep **silver in hand** large and visible beside unit price, quantity, live total, silver remaining and finish time, including while scrolling.
 
 **Check** [local supplies](../supplies.ts), [checkout](../shift.ts) and [market quotes](../market.ts) with [the supplies test](../supplies.browser.test.cjs). With five silver, changing ore from one to three shows three due and two left. Cancel for free. Confirm once for three ore, one debit and the quoted time. Revalidate funds and shared stock at confirmation. Try zero, over budget, exhausted stock, held A and reload. Preserve one basket per away visit.
 
