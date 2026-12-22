@@ -8,6 +8,12 @@ The browser key remains `makers-career-v2`. Automatic and named saves use `caree
 
 All changes to a single work action belong in one save. Stage operations call the supplied synchronous `save(): void` themselves. Other operations below mutate in memory. The UI must save after the complete transaction, as in `main.ts` and `ledger.ts`. Browser storage failures leave a session-only game. There is no cross-tab locking.
 
+### Portable saves
+
+[Save file](../save-file.ts) format 1 wraps one `{name, date, data}` snapshot with `game` set to `By The Sword` and `format` set to `1`. The date is in milliseconds. Named saves keep their original date. Other downloads use the download time. Keep the career version inside `data` for the usual migrations. Keep browser settings, other slots and practice careers separate.
+
+The [title screen](../title-screen.ts) reads files up to 10 MiB locally. Check the format, career version, core fields, stock, pending work, customer network and text before offering confirmation. Show the file’s name as plain text. Load through the same workshop preparation and first render as a named restore. Only the career goes into the autosave. [Simulation](../save-file.test.ts) and [browser checks](../save-file.browser.test.cjs) cover transfer and failure cases.
+
 ## Session 19 · First Morning and the apprenticeship
 
 Only a new guided game creates [`shop.apprentice`](../apprenticeship.ts). Leave it absent on existing automatic saves, named saves, prototype collections and isolated older careers. Keep version 14. The required `morning` steps are welcome, nails and pay. New apprentices start with two hardwood, no other stock and no relics. Each response commits the six lesson ore, batch or sale with its new step. Reload during the work timer repeats only the uncommitted batch. The counter `shop.practice` still controls signing.

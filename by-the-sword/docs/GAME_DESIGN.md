@@ -688,7 +688,7 @@ After Iven’s second brief, repeat his commissions or take up regional work thr
 
 Walk with WASD, turn with the mouse or arrow keys and use E at stations. Click empty workshop space to capture the mouse. Tap Alt to toggle the cursor. A free cursor only steers while dragging. Escape releases capture. Chapter 21 describes the optional yard assessment.
 
-The career uses browser storage under `makers-career-v2`. Named saves live at Rest. Stage costs are saved on resolution and previously committed supplies stay spent across reloads. A reload restarts the unresolved interaction. Older finished items, queue progress and earned access carry forward.
+The career uses browser storage under `makers-career-v2`. Named saves live at Rest. [Download a JSON copy](../README.md#move-a-saved-game-to-another-computer) at Rest or from Load Game. Import one career at the title and confirm before replacing the local autosave. Stage costs are saved on resolution and previously committed supplies stay spent across reloads. A reload restarts the unresolved interaction. Older finished items, queue progress and earned access carry forward.
 
 For a fresh-player test, record `firstSwordMs` and `firstSwordDeliveryMs` separately from the save. They measure visible session time through saved actions. Ask the player to explain the next brief and costs, then compare an ordinary day with a focused day. Repeat with two routes to court, good and poor gifts, interruptions and reloads. The twenty-minute opening and campaign duration remain hypotheses until measured with players.
 

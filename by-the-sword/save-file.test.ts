@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import { career } from './career-fixture.cjs'
+import { crossing, evening } from './accounts-fixture'
+import { lateWorld } from './replay-fixture'
+import { blankCareer, newCareer } from './new-career'
+import { beginWork, resolveStage, timed } from './workpiece'
+import { saveVersion } from './career'
+import { parseSave, serializeSave } from './save-file'
+
+const name = 'Mill & <oak>'
+const date = Date.now()
+const guided = { ...newCareer('guided'), version:saveVersion }
+const collection = {...blankCareer(), archive:[{m:16, f:0, initials:'A'}]}
+const midway = crossing()
+assert(beginWork(midway.shop,0,[1,1,1,1],midway.signature!,1,()=>{},midway.active))
+assert(resolveStage(midway,midway.shop.serial,'hammer',timed,undefined,()=>{}))
+for (const data of [collection, career(), guided, midway, evening(), lateWorld()]) {
+  const file = serializeSave({name, date, data})
+  assert.deepEqual(parseSave(file), JSON.parse(JSON.stringify({name, date, data})))
+}
+
+const valid = JSON.parse(serializeSave({name, date, data:guided}))
+for (const invalid of [null, {}, guided, {...valid, game:'Other'}, {...valid, format:2}])
+  assert.throws(()=>parseSave(JSON.stringify(invalid)))
+assert.throws(()=>parseSave('{"game":'))
+for (const change of [
+  c=>c.version = saveVersion+1,
+  c=>delete c.shop,
+  c=>c.shop.day = -1,
+  c=>c.shop.stock[0] = 1e10,
+  c=>c.shop.parts[0] = {},
+  c=>c.shop.pending = [{}],
+  c=>c.shop.shift.minute = 1e10,
+  c=>c.shop.shift.queue = 'missing',
+  c=>c.shop.items = [null],
+  c=>c.archive.push({title:'<em>Bad record</em>'}),
+  c=>c.shop.shift.message = 'unsafe"attribute',
+  c=>c.customers = {buyers:[]},
+  c=>c.shop.extra = JSON.parse('{"__proto__":{}}'),
+]) {
+  const file = structuredClone(valid)
+  change(file.data)
+  assert.throws(()=>parseSave(JSON.stringify(file)))
+}
+console.log('Portable saves preserved legacy, guided, cargo and late careers and rejected invalid files.')

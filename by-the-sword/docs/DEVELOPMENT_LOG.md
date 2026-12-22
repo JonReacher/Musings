@@ -880,3 +880,13 @@ The final build, all 32 simulation suites, workshop assets and controller units 
 Twenty focused Chromium scripts passed across runs. Alongside Accounts, these covered assistants, trade trips, delegation, named saves, supplies, recipes, menus, the simulated controller career, the commission board, Mara’s demo, regional markets, replayability, requests, customers, independent play, billets, sets, the regional map and ownership. The independent smith still sold a signed dagger on day two and could refuse Mara and sell to Nell after a named restore. The full browser runner and physical controls remain untested this session.
 
 No known blocker for 29. Ask players how much they reserve for wages, whether they understand what is still on the road and when they would take the higher price. Next start [30 · Specialists and patterns](SESSION_HANDOFF.md) with one stage of a real order for Mira alongside Aldwin’s prepaid collection.
+
+## 2026-12-21 · Portable saves
+
+Separate task on `by-the-sword/portable-saves` from `1b4c414`, the release of Session 29 on main. The baseline build and 32 simulations passed. Session 30 remains next.
+
+- [Load Game](../title-screen.ts) downloads the autosave or a named save. [Rest](../ledger.ts) downloads the current workshop or a named save. The [file](../save-file.ts) contains a single career and its name and date. Import checks the JSON and offers a preview before loading. Added transfer instructions to the [guide](../start-menu.ts) and [README](../README.md#move-a-saved-game-to-another-computer).
+- [Simulation](../save-file.test.ts) compared a prototype collection, a v12 save, the apprenticeship, paid work after the hammer, two assistants with cargo and a 135-sale workshop before and after transfer. It rejected malformed, foreign and future files and unsafe fields. The build, all 33 simulation suites, assets and gamepad units passed.
+- [Chromium](../save-file.browser.test.cjs) downloaded a day-one named game and a day-two autosave at 1280 × 720. A fresh profile restored the first and kept its own named slot through cancellation, invalid JSON, replacement and reload. The first full-storage check found that the journal delayed its warning. [Launch](../main.ts) now refreshes the journal on a failed write. The rerun showed the warning immediately, kept the earlier autosave and downloaded the running game. Title, menu and simulated Xbox career checks also passed.
+
+No known blocker. The full browser runner, other browser engines and a physical transfer remain untested. Next resume [30 · Specialists and patterns](SESSION_HANDOFF.md) with Mira training on a real order alongside Aldwin’s prepaid pickup. Check that a transfer during the job keeps the same inputs, progress and wages.

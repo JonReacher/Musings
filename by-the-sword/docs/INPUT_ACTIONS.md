@@ -145,6 +145,8 @@ The [title check](../title.browser.test.cjs) starts fresh and restores older sav
 
 [Ledger](../ledger.ts) uses `makers-slots-09`. Automatic saves use `makers-career-v2`. For non-pad controls the browser owns `prompt` and `confirm`, their focus, text editing and platform shortcuts. In each prompt choose OK or Cancel by click, tap or keyboard. Enter normally accepts, Escape cancels. Page repeat handling cannot see browser chrome. Tests answer these dialogs through Playwright.
 
+[Portable saves](../README.md#move-a-saved-game-to-another-computer) add **Download JSON** to each title save row and each named save at Rest. Rest also offers **Download current game (.json)**. Use right from a title save to reach its download button. On the other computer select **Load Game → Import JSON** using a mouse or keyboard. The browser owns the file picker and may require a direct click or keypress. Confirmation starts on Cancel. The [transfer check](../save-file.browser.test.cjs) covers simulated Xbox focus, native file selection and reload.
+
 | Context and action | Binding and focus | Effect and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
 | Cot · sleep or leave | Rest until morning or Return to workshop buttons | Sleep blocks input through dawn. Return clears the slot mode and closes the desk. | shift, tools (sleep), Return read | A or B to leave · run (sleep) |
