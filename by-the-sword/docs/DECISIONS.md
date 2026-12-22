@@ -307,6 +307,8 @@ Let the apprentice ask about the entire job through [From ore to sale](../appren
 
 ## Guided opening
 
+The [opening playtest plan](#2026-12-22--opening-playtest-sessions) supersedes the proposed sleep schedule below for future work.
+
 **2026-12-20.** The first playthrough jumped from Osric’s payment to a grip correction before the player had swung the hammer. Return to the workshop after that sale and name Osric as the miller when he places the order. Use the usual [Tools costs](../shift.ts) to set the starting stamina for three batches of nails and four shoes. Walk to Rest, learn to make charcoal with real supplies, then meet the master at the anvil. Sleep again before heat treatment and grinding. The [workshop task](../workshop.ts) and journal share one instruction so the player can walk or follow a route.
 
 Keep the [master and feedback](../station-lesson.ts) beside the stopped result. Require full credit in each of the three anvil zones, gold on the quench and a steady bevel with a gold lift in all three wheel sections. Save each success so a mistake costs only the current section. The [browser playthrough](../apprenticeship.browser.test.cjs) checks retries and both sleeps. Completed lessons remain available for voluntary practice. Retain previous awards and the original terms of paid work.
@@ -358,6 +360,8 @@ Give the smith one bundle and time to decide. As playtest terms, the master will
 Keep departure in the [test fixture](../campaign-fixture.ts) until the second workshop and a path back from minimal supplies work. A load failure needs a recoverable snapshot, including prepaid goods and workers on the road. The [simulation](../incident.test.ts) compares the same crew’s next morning with and without a departure.
 
 ## 2026-12-21 · The first weapon
+
+The [opening playtest plan](#2026-12-22--opening-playtest-sessions) revises the first dagger requirements below. Keep the station controls and scoring.
 
 Count Strike and Quench at press time. Releasing a held button can land much later and can hit the next action if the lesson changes under the pointer. Use actual browser capture for continuous turning. With the cursor free, hovering over workshop controls leaves the view still. A refused capture leaves drag and keyboard turning available.
 
@@ -454,3 +458,11 @@ Keep both earlier prices. A third price buys specific iron and can leave the cus
 Move one [career snapshot](CAREER_INTERFACES.md#portable-saves) at a time. Players can take a particular branch of a career to another computer without sharing their whole library or changing its graphics and audio settings. Keep the regular career version and migrations. Rest can download the running game even when the browser cannot store it.
 
 Allow import from the title with an empty library. Show the name and progress first and focus Cancel. Load through the same first render as a named restore so the old autosave survives a failed start. Keep named saves intact even when names match. Each machine can take the same workshop in a different direction after the transfer.
+
+## 2026-12-22 · Opening playtest sessions
+
+Give [debug sessions](DEBUG_SESSIONS.md) their own IDs, checks and [resume instructions](SESSIONS.md#debug-sessions). A playtest fix can span several parts of the game without advancing the [sandbox development sequence](CAMPAIGN_ROADMAP.md#sandbox-development). Track each in the handoff so either can resume independently.
+
+The player wants all personal forging to happen inside the Forge, including training. [First Morning](../apprentice-ui.ts) should teach the same action the player will use for the next order. Keep the first stretch of lessons together through the next nails. Replace calendar waiting with a real trip, a basic purchase with Nell and a return home. Closing the map cannot stand in for that journey.
+
+This changes the intended [guided schedule](#guided-opening) and [dagger requirements](#2026-12-21--the-first-weapon). The [sample budget](DEBUG_SESSIONS.md#a-route-to-test) is a proposal to test. Keep independent instruction optional and preserve existing careers. The published behavior remains in [the current design](GAME_DESIGN.md#from-knife-to-sword) until the relevant checks pass.

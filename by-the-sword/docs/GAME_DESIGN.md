@@ -572,6 +572,8 @@ Only a local contact who follows the event can carry news. A spectator intereste
 
 ### From knife to sword
 
+The rules below describe v0.14. The [opening playtest plan](DEBUG_SESSIONS.md#a-route-to-test) proposes learning at the Forge, one trip to Nell and a first dagger as soon as the apprentice is ready. Track those changes in the [debug sessions](DEBUG_SESSIONS.md).
+
 **Learn with the master** starts the guided career with 35 stamina. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. His ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price for the batch. This sale earns no guild points, personal trust or renown.
 
 Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same quantities and batches as Tools. Make nails or horseshoes yourself on three different days including First Morning. Edwin can ask for four horseshoes from day four after two workdays. Accept for nine silver on handover or decline. His small job stays outside the named letters. Sign at Smithing 5. From day eight, Smithing 10, one personal horseshoe batch and the three lessons complete the requirements for dagger practice. Smithing 12 allows a stock sword even earlier. Buy supplies at Trade or [forage in an emergency](#buying-supplies).

@@ -2,6 +2,15 @@
 
 Start a new cloud task in Musings on the branch containing the last handoff.
 Send **“Continue By The Sword.”** Use the current number and title for the chat, for example **By The Sword — 30 · Specialists and patterns**.
+
+## Debug sessions
+
+Send **“Continue By The Sword debug.”** Use the first open [debug session](DEBUG_SESSIONS.md) and its own ID, for example **By The Sword — Debug D01 · First nails at the Forge**. To target a particular issue, send **“By The Sword debug D04.”** Check that row’s prerequisites first.
+
+Follow [Resume](#resume) and [Finish a session](#finish-a-session) using the debug table for scope and progress. Keep the row open until its checks pass. Update affected player instructions and tests with each fix. Record results, outstanding player checks and the exact next debug action in the [handoff](SESSION_HANDOFF.md) and log. Mark a verified row with a link to its evidence. Stop after one row. Keep the sandbox number, next action and roadmap intact.
+
+## Topic starters
+
 The optional topic starters below organize discussions. They preserve the same numbered progress.
 For a specific change, add the goal to the end. A title alone doesn't transfer chat history.
 
@@ -13,13 +22,13 @@ For a specific change, add the goal to the end. A title alone doesn't transfer c
 | By The Sword — Economy | Continue By The Sword — Economy from the handoff. See [negotiating a sale](GAME_DESIGN.md#negotiating-a-sale) and [what a fortune buys](GAME_DESIGN.md#what-a-fortune-buys). |
 | By The Sword — World Map | Continue By The Sword — World Map from the handoff. |
 | By The Sword — Forge tuning | Use the [playtest and calibration notes](FORGE_TUNING.md) for this separate task. |
-| By The Sword — Bug Fixes | Continue By The Sword — Bug Fixes from the handoff. |
+| By The Sword — Bug Fixes | Continue By The Sword — Bug Fixes from the handoff. For the opening playtest use [Debug](#debug-sessions). |
 
 ## Resume
 
 1. Read [the handoff](SESSION_HANDOFF.md), [the sandbox design](GAME_DESIGN.md#sandbox-career) and [the replayability tests](GAME_DESIGN.md#replayability-tests), then check the latest relevant [log entry](DEVELOPMENT_LOG.md), [decisions](DECISIONS.md) and Git history. From the repository root run `git status -sb` and `git log -5 --oneline -- by-the-sword`.
-2. State what is complete, what is uncertain and the next check. Follow the user's current request. For a continuation, work only on the earliest unfinished active sandbox row. Historical log entries about the cave no longer set priorities. If the user requests a separate task, keep the numbered position intact.
-3. Use the [sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) for prerequisites and stopping points. See the [game README](../README.md) for builds and tests. Test in `dist/` and let the [release workflow](../README.md#publishing) update generated files after the merge to `main`.
+2. State what is complete, what is uncertain and the next check. Follow the user's current request. A plain continuation resumes the earliest unfinished active sandbox row. An explicit debug request follows the [debug sessions](#debug-sessions). Historical log entries about the cave no longer set priorities. Separate tasks keep the numbered position intact.
+3. Use the [sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) or [debug table](DEBUG_SESSIONS.md) for the selected session’s prerequisites and stopping point. See the [game README](../README.md) for builds and tests. Test in `dist/` and let the [release workflow](../README.md#publishing) update generated files after the merge to `main`.
 
 ## Finish a session
 
