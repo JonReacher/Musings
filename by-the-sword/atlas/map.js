@@ -1,7 +1,7 @@
 import { padHandlers } from '../gamepad'
 import template from './atlas.html' with { type: 'text' }
 import styles from './atlas.css' with { type: 'text' }
-import { names, rebelSeat, towns, roads, routeBetween, journeyMinutes } from './roads'
+import { names, rebelSeat, towns, roads, routeBetween, journeyMinutes, journeyState } from './roads'
 import { advanceMinutes, finishTime } from '../shift'
 import { provinces, drawTerritories, parchment } from './illustration'
 import { mapMusic } from './music'
@@ -9,7 +9,7 @@ import { destinations, letters } from '../gifts'
 import { ironMerchant, wharf } from '../contacts'
 
 // Keep the workshop's global controls and styles out of the illustrated sheet.
-export function mountAtlas(host, { state, save, close, post, openPost, visitNell, visitWulfric, buySupplies, localTrade }) {
+export function mountAtlas(host, { state, save, dialog, post, openPost, visitNell, visitWulfric, buySupplies, localTrade }) {
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = '<style>' + styles + '</style>' + template
   const $ = (id) => root.getElementById(id)
@@ -54,12 +54,11 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     current = name
   }
   // Only trusted place names enter journal markup, even for hand-edited saves.
-  const history = state.travel?.destinations
-  const completed = Array.isArray(history) ? history.filter((name) => names.includes(name)) : []
+  const { completed, underway } = journeyState(state.travel)
   for (const name of completed) record(name, routeTo(name))
   const market = destinations.find(stop => stop.patron === 'nell')
   const contact = n => n === market.kingdom ? market.contact : n === wharf && state.supplier ? ironMerchant.name : ''
-  let pendingVisit = !!contact(current) && state.travel?.pendingVisit === current
+  let pendingVisit = !underway && !!contact(current) && state.travel?.pendingVisit === current
   $('current').textContent = current
   $('restLabel').textContent = current === rebelSeat ? 'Rebel territory' : 'Current location'
   traveler.setAttribute('aria-label', 'Your horse and wagon in ' + current)
@@ -403,6 +402,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     $('tradeOptions').hidden = true
     $('atRest').hidden = true
     $('onRoad').hidden = false
+    $('leaveMap').setAttribute('aria-label', 'Pause journey')
     $('target').textContent = dest
     $('via').textContent = 'Traveling to'
     $('announce').textContent =
@@ -511,6 +511,7 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
     const local = current === 'Acworth'
     const collected = !local && state.marketVisit === completed.length
     const seller = contact(current)
+    if (!journey) $('leaveMap').setAttribute('aria-label', local ? 'Back to workshop journal' : 'Return to Acworth or stay here')
     $('tradeOptions').hidden = !!journey
     $('townMarket').hidden = collected
     $('townMarket').textContent = local ? 'Trade at River Gate' : 'Trade · Buy supplies'
@@ -715,14 +716,39 @@ export function mountAtlas(host, { state, save, close, post, openPost, visitNell
   })
   $('openGifts').onclick = () =>
     showPost(destinations.find((stop) => stop.kingdom === current) ?? destinations[0])
-  $('leaveMap').onclick = close
+  const returnTrip = $('returnTrip')
+  function leaveMap() {
+    if (journey) {
+      if (!journey.paused) togglePause()
+      $('pauseJourney').focus({ preventScroll: true })
+      return
+    }
+    if (current === 'Acworth') return dialog.close()
+    const { miles } = routeTo('Acworth')
+    $('returnHeading').textContent = 'Leave ' + current + '?'
+    $('returnTime').textContent = miles + ' mi · Arrive in Acworth at ' + arrival(miles)
+    returnTrip.showModal()
+  }
+  // Escape, the close button and B all exit just the top layer.
+  listen('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !dialog.open) return
+    if (root.querySelector('dialog[open]') || document.querySelector('dialog[open]:not(.county)')) return
+    event.preventDefault()
+    leaveMap()
+  })
+  $('leaveMap').onclick = leaveMap
+  $('stayHere').onclick = () => returnTrip.close()
+  $('travelHome').onclick = () => {
+    if (!returnTrip.open) return
+    returnTrip.close()
+    travel('Acworth')
+  }
   updatePost()
   measure(true)
   viewport.focus({ preventScroll: true })
   tradeOptions()
-  const resume = state.travel?.underway
   if (pendingVisit) meetContact()
-  else if (names.includes(resume?.target)) travel(resume.target, resume)
+  else if (underway) travel(underway.target, underway)
   listen('pagehide', () => {
     if (journey) persist()
   })

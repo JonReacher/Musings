@@ -114,7 +114,7 @@
     <button class="medal" id="audio" aria-label="Play map music" aria-pressed="false">
       <svg><use href="#muted" /></svg>
     </button>
-    <button class="medal" id="leaveMap" data-close aria-label="Back to workshop journal">
+    <button class="medal" id="leaveMap" data-close aria-label="Close map">
       <svg><use href="#close" /></svg>
     </button>
   </div>
@@ -188,4 +188,11 @@
   </nav>
   <div id="journalPage"></div>
   <div id="summary"></div>
+</dialog>
+<dialog id="returnTrip" class="framed" aria-labelledby="returnHeading" aria-describedby="returnTime">
+  <h2 id="returnHeading"></h2>
+  <div class="flourish"></div>
+  <p id="returnTime"></p>
+  <button id="stayHere" autofocus>Stay here</button>
+  <button id="travelHome">Travel home to Acworth</button>
 </dialog>

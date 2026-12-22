@@ -123,8 +123,8 @@ Open `/wharf.html` on the development server to try Sessions 16–18 in a separa
 
 1. In **Journal → Overview**, speak to Wren. Show her how to draw the dagger. She remembers the guard even if you sell the knife. Reopen her conversation to review a pair. Two free daggers of Common quality or better with matching blades and guards earn their stock values plus 10 silver. Dismantle a named set to free its members first. Check both numbers before selling. Both daggers share a receipt in Collection. Ask for the iron merchant’s name on the receipt in the journal.
 2. Open **Regional map & gifts** and travel to **Hrafnaburh**. Wulfric sells two wrought iron bars for 6 silver per visit, at most once per day. They go straight into Supplies. Choose ordinary bars at the Forge to use them. If you keep the pair, you can earn the same introduction by buying two charcoal for 2 silver from Nell in **Wulfhamstead** on two different days. Select the current town to visit again.
-3. Speak to Iven, accept **First Light** and inspect sword #3 in Inventory to deliver it. Work six hours or sleep at Rest. Open the **Patrol report** in the journal. The watch’s verdict changes River Gate standing by one point, up for survival or down for a loss, with a floor of zero. The film is available immediately. Watching or skipping it never settles the report.
-4. Visit Wulfric again the next morning for the other two bars. Open **Because of** under **Second Watch** to trace the duel to the original sale. Accept the optional brief and walk to the Forge. The draft starts with the four matching parts. Make the sword with Wulfric’s iron, finish each stage at 40 or better and deliver it. Tide Line remains available.
+3. Travel home to Acworth. Speak to Iven, accept **First Light** and inspect sword #3 in Inventory to deliver it. Work six hours or sleep at Rest. Open the **Patrol report** in the journal. The watch’s verdict changes River Gate standing by one point, up for survival or down for a loss, with a floor of zero. The film is available immediately. Watching or skipping it never settles the report.
+4. Visit Wulfric again the next morning for the other two bars. Travel home and open **Because of** under **Second Watch** to trace the duel to the original sale. Accept the optional brief and walk to the Forge. The draft starts with the four matching parts. Make the sword with Wulfric’s iron, finish each stage at 40 or better and deliver it. Tide Line remains available.
 
 Run `node contacts.browser.test.cjs`, `node patrol.browser.test.cjs` and `node wharf.browser.test.cjs` against `dist/` for both introductions, the named restore and the full route through Collection.
 
@@ -142,7 +142,11 @@ The [encounter demo](encounters/README.md) also has eight experimental commissio
 
 ### The Twelve Kingdoms
 
-Open **Regional map & gifts** from the workshop journal. Select a settlement to send the wagon along the shortest route, or open the satchel to choose from all twelve. Drag to pan and pinch or scroll to zoom. The book shows your journeys. Use **Gifts** or a town’s envelope for the original courier contacts. **Esc** closes the active panel, then returns to the workshop journal.
+Open **Regional map & gifts** from the workshop journal. Select a settlement to send the wagon along the shortest route, or open the satchel to choose from all twelve. Drag to pan and pinch or scroll to zoom. The book shows your journeys. Use **Gifts** or a town’s envelope for the original courier contacts.
+
+**B**, **Esc** or **Close** backs out one panel at a time. On the road it pauses the wagon. Resume or skip to arrive. In another town, check your arrival time and choose **Travel home to Acworth** or **Stay here**. The workshop is available once you arrive in Acworth and close the map. Reloading resumes your town or journey, including a deliberate pause.
+
+Leave Acworth at 07:00 and you’ll reach Wulfhamstead at 10:24. Spend 15 minutes buying supplies and take the road home to arrive at 14:03.
 
 The map files live in `atlas/`. The build bundles the interface with the game and copies its illustrations, fonts and licenses from `textures/kingdoms/`. The map loads those assets when opened.
 

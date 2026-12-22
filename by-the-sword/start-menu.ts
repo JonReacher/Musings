@@ -60,7 +60,8 @@ const bindings = [
   ['Regional map'],
   ['Choose / travel', 'D-pad / A', 'Tab / Enter'],
   ['Pan / zoom', 'Right stick / LT or RT', 'Drag / wheel'],
-  ['Book / gifts', 'Y / X', 'Click book / gifts']
+  ['Book / gifts', 'Y / X', 'Click book / gifts'],
+  ['Back / pause / return home', 'B', 'Esc / Close']
 ]
 
 const controls = `<table aria-label="Controls">
@@ -79,7 +80,7 @@ const guide = `<h2>Your first shift</h2>
 <h2>Learning with the master</h2>
 <p>Take Osric’s job. Click the master’s action or press G to walk to the anvil. Open Forge → Tools. Check the ore, stamina and finish time, then choose Make 10 Nails. Sell the batch to Osric.</p>
 <p>Make two more batches of nails and four horseshoes at Forge → Tools. Make charcoal at Refine. Open the Forge for the return stroke, heat treatment and grinding. Start the base and tip at 18° and the center at 22°. Release at 50. Bronze passes with a lower score. Make ten more nails in Tools, then sleep at Rest. After waking, work or travel before resting again.</p>
-<p>Work at Tools on three different days. Nails train you to Smithing 10 and horseshoes to 25. Sell spare batches in Inventory. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Buy supplies at Trade. Local stock covers two swords a week. For more, travel to another town and choose Buy supplies. Nell in Wulfhamstead sells billets too. Each journey takes time, even if you skip the animation. Bring your own materials for commissions and retries. If you can’t afford a dagger, go foraging at Trade.</p>
+<p>Work at Tools on three different days. Nails train you to Smithing 10 and horseshoes to 25. Sell spare batches in Inventory. Sign at Smithing 5. Practise daggers from day 8 at Smithing 10. Finish two and sell a marked Common or better dagger from Stock to get word to the mill. Buy supplies at Trade. Local stock covers two swords a week. For more, travel to another town and choose Buy supplies. Nell in Wulfhamstead sells billets too. Each journey takes time, even if you skip the animation. Press B or Escape to leave the stall, then again to choose Travel home to Acworth or Stay here. On the road, B or Escape pauses the wagon. Bring your own materials for commissions and retries. If you can’t afford a dagger, go foraging at Trade.</p>
 <h2>Buying supplies</h2>
 <p>At Trade, choose one supply. In another town, fill a basket with everything you need for the trip. Type the number of lots or press left and right on a quantity with the controller. One lot of hardwood gives two pieces. Check your silver, total due, remaining silver and finish time. Select Buy to pay once. Cancel with B or Escape for free.</p>
 <h2>Assistants</h2>

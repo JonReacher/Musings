@@ -70,6 +70,8 @@ export function mapEntry(state, action, save: () => void, refresh: () => void, l
 export function openMap(state, save: () => void, refresh: () => void, localTrade: () => void) {
   const dialog = document.createElement('dialog')
   dialog.className = 'county'
+  // A browser close request can be non-cancelable. The atlas owns Escape.
+  dialog.setAttribute('closedby', 'none')
   dialog.setAttribute('aria-label', 'Regional map and gifts')
   // The top layer suspends first-person controls and isolates the whole viewport.
   const host = document.createElement('div')
@@ -89,7 +91,7 @@ export function openMap(state, save: () => void, refresh: () => void, localTrade
   const unmount = mountAtlas(host, {
     state,
     save,
-    close: () => dialog.close(),
+    dialog,
     post,
     buySupplies:market,
     localTrade:()=>dialog.close('trade'),

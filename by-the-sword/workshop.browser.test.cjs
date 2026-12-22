@@ -45,7 +45,7 @@ const fixture = buildSync({
     await page.route('**/app.js*', route => route.fulfill({ body: fixture, contentType: 'text/javascript' }))
     const state = career()
     state.shop.xp = 150
-    state.travel = { destinations: [], underway: { target: 'Wulfhamstead', progress: .5, paused: true } }
+    state.travel = { destinations: ['Wulfhamstead', 'Acworth'] }
     await page.addInitScript(data => {
       localStorage.setItem('makers-workshop-graphics', 'low')
       if (!localStorage.getItem('makers-career-v2'))
