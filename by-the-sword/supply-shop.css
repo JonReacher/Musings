@@ -1,0 +1,58 @@
+dialog.market {
+  width:min(560px,96vw);
+  max-height:94dvh;
+  padding:14px clamp(14px,3vw,24px) 20px;
+  background:var(--case);
+  border:1px solid #bc8748;
+  box-shadow:var(--gold-rule),0 14px 48px #0b0401b8;
+  overflow:hidden;
+}
+.market[open] {display:flex;flex-direction:column}
+.market::backdrop {background:#100803aa}
+.marketHead,.marketTotals {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.marketHead {padding-bottom:12px;border-bottom:3px double #ac7744}
+.market h2 {font-size:clamp(16px,3vw,23px);margin:0;color:#ffe2a6}
+.market button,.market input {
+  min-height:42px;padding:6px 12px;
+  color:#ffe2ac;background:#1d100b;border:1px solid #b58750;
+}
+.market button:disabled {opacity:.5;cursor:default}
+.market [data-back] {flex:none}
+.marketRows {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#a67842 #1b0b03;scrollbar-width:thin}
+.marketRows p {font-size:17px;line-height:1.15;margin:10px 0}
+.marketRow {
+  display:grid;grid-template-columns:1fr 42px 64px 42px 82px;
+  align-items:center;gap:6px;padding:10px 4px;
+  font-size:17px;line-height:1.15;color:#e4bf8a;border-bottom:1px solid var(--line);
+}
+.marketRow b {color:#fff1cb;font-size:20px}
+.marketRow input,.marketRow button {font:22px Georgia,serif;text-align:center;padding:3px}
+.marketRow input {width:100%;cursor:text;color:#361805;background:var(--page)}
+.market :focus-visible {outline:2px solid #ffdb80}
+.linePrice {text-align:right;overflow-wrap:anywhere}
+.marketTotals {
+  flex-wrap:wrap;column-gap:16px;font:600 17px Cinzel,serif;color:#ffe2ab;
+  background:#12090691;border-block:1px solid #ac7744;padding:10px 14px;overflow-wrap:anywhere;
+}
+.marketTotals strong {font-size:22px;color:#ffda84;margin-right:auto}
+.marketTotals b+b {border-left:1px solid #ac7744;padding-left:16px}
+.marketTotals span {flex-basis:100%;font:19px 'EB Garamond',serif}
+.marketStock,.marketError {font-size:18px;margin-top:8px;line-height:1.1;text-align:center}
+.marketError:empty {display:none}
+.marketError {color:#ffbb9a}
+.market [data-buy] {
+  width:100%;margin-top:8px;background:var(--lit-plaque);color:#331707;
+  border:0;min-height:48px;font-size:16px;
+}
+@media(max-width:530px) {
+  .marketRow {grid-template-columns:1fr 36px 52px 36px}
+  .linePrice {grid-column:2/-1;text-align:center}
+  .marketTotals strong {flex-basis:100%}
+}
+@media(max-height:500px) {
+  dialog.market {padding-block:6px}
+  .marketHead,.marketTotals {padding-block:4px}
+  .marketTotals strong {font-size:18px}
+  .marketTotals span {flex-basis:auto}
+  .market [data-buy] {min-height:38px;margin-top:4px}
+}

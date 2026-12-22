@@ -18,9 +18,11 @@ Run all 33 simulation suites with `npm run test:sim`. Use `node regional-map.bro
 
 ### Buying supplies in the development build
 
-Both openings supply six ore and two hardwood once. Budget for your own work and any retries. Commission deposits are paid in silver. Trade shows the cost and finish time of each purchase.
+Both openings supply six ore and two hardwood once. Budget for your own work and any retries. Commission deposits are paid in silver.
 
-- **Acworth** sells four metal lots and ten charcoal per week, enough for two Tier I swords. Stock resets on days 8, 15 and so on. One ore, worn dagger or Acworth billet uses one metal lot. Two hardwood cost 2 silver and use three of the charcoal allowance.
+At **Trade**, choose a supply and type the number of lots or use **−** and **+**. On a controller, use left and right on a quantity, then move down to **Buy** and press A. Check your silver, the total due, what you’ll have left and the finish time. Cancel with B or Escape for free. With five silver at 07:00, buying three ore leaves two silver at 07:15. A lot of hardwood gives two pieces.
+
+- **Acworth** sells four metal lots and ten charcoal per week, enough for two Tier I swords. Stock resets on days 8, 15 and so on. One ore, worn dagger or Acworth billet uses one metal lot. Two hardwood cost 2 silver and use three of the charcoal allowance. Buy one kind of supply per order. Collection takes 15 minutes, or 45 minutes for Acworth billets.
 - **Two wrought iron** cost 3 silver either way. Refine one ore (1 silver) twice with two charcoal (1 silver each), or smelt one worn dagger (2 silver) with one charcoal. Keep another charcoal for the Forge.
 - **Journal → Staff** lets every hired assistant collect purchases while you work. Hire them in Assistants for 30 silver each and pay 4 silver each per day. Local pickups need no horse. Collection takes 30 minutes per lot and uses the same local stock. Cancel a waiting pickup for a refund.
 - **Trade → Travel for supplies** opens the atlas. Every town away from home sells basic supplies. Arriving opens the market or introduces the local merchant. Use **Trade · Buy supplies** on the map to reopen a basket after closing it or reloading. Nell in Wulfhamstead also sells a billet. Check out once per trip. All journeys cost three game minutes per road mile, even if you skip the animation.

@@ -480,3 +480,11 @@ Set the starting stamina for a new apprentice from the [unfinished jobs](../open
 The [saved training step](CAREER_INTERFACES.md#session-19--first-morning-and-the-apprenticeship) records the next action. Keep the final nails pending through a reload until the player chooses Make. Older apprentices can take a recovery night if the next job exceeds their stamina. Keep the old clock, stock, paid orders and passed sections.
 
 Save whether a rest just ended. Using the time of day alone would also disable Rest for a new independent smith at 07:00 or someone arriving at that hour. Work and travel advance the common clock, so they both release the guard. Menus, save operations and focus changes take no time. Keep the cot’s save controls accessible throughout.
+
+## 2026-12-22 · D03 · Buy a quantity and see the cost
+
+Choose one supply at Acworth and set the number of lots before paying. Away from home, put several kinds of goods in the same basket because the smith can check out only once per arrival. [Both counters](../supply-shop.ts) keep the purse, total, remaining silver and finish time together while the list scrolls. A two-piece hardwood lot uses three fuel. Show the quantity the smith will receive on the local Buy button and in the cashbook.
+
+Charge the smith's time once for collecting the order. Three ore cost three silver and 15 minutes, leaving one of Acworth’s four metal lots for a worn dagger or billet. Taking all four saves a later collection but uses that opportunity. Collecting Acworth billets takes 45 minutes. Keep Blackfen’s separate weekly lot, personal supplier introductions and assistant time per lot intact.
+
+Keep the draft in the dialog. The [local checkout](../shift.ts) and [away checkout](../market.ts) check the minute, full price and shared allowance again before making one reservation and posting one receipt. Cancelling a draft needs no refund or saved field. The existing arrival record prevents another away checkout after reload.

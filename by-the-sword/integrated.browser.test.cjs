@@ -289,7 +289,12 @@ function afterMara(outcome) {
       // After reload the poller must see a neutral pad before the first Y press.
       if (pad) await page.evaluate(()=>window.sample())
       await visit(2)
-      for (const id of ['#buy-dagger','#buy-dagger','#buy0']) await select(id)
+      await select('#buy-dagger')
+      if (pad) await tap('right')
+      else await page.fill('[data-count=dagger]','2')
+      await select('[data-buy]')
+      await select('#buy0')
+      await select('[data-buy]')
       assert.equal((await read()).silver,0)
       await visit(0)
       await select('#ref0')
