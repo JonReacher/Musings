@@ -120,6 +120,7 @@ aside .label{margin:14px 0 9px}
 @media(max-width:500px){#room button{font-size:11px;padding:6px}#meters .bar{width:42px}#meters{gap:5px}#walkHelp{font-size:14px}#desk{padding:19px}}
 .primary:hover:where(body:not(.usingPad) *){color:#251708;filter:brightness(1.08)}
 #desk .primary:disabled{background:#786344;color:#201811;opacity:1}
+#desk #sleep:disabled{filter:grayscale(1)}
 @media(prefers-reduced-motion:reduce){.moving div,.glow{animation:none}}
 #world,#log{display:none}
 body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#171514,#0d0b0a)}

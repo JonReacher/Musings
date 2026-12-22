@@ -472,3 +472,11 @@ This changes the intended [guided schedule](#guided-opening) and [dagger require
 Use one place to confirm personal work. Osric’s request, a journal lesson and a commission can all help a player find the anvil. The player opens the [Forge](../atelier.ts) there. Browsing Stock from Inventory, Trade or a set uses the same display, so the window remembers how it opened. Choosing a different category cannot turn a stock visit into a Forge visit. A linked lesson can continue in the open Forge.
 
 Use the ordinary [Tools batch](../toolGoods.ts) for Osric. Save acceptance before production, then save production and the right to collect payment together. Older [First Morning steps](CAREER_INTERFACES.md#session-19--first-morning-and-the-apprenticeship) still identify the next unpaid action. A paid weapon shows its existing number and fittings. Resume uses its original reservation and challenge. Keep the current sleep stops until [D02](DEBUG_SESSIONS.md#d02--one-stretch-of-lessons).
+
+## 2026-12-22 · D02 · One stretch of lessons
+
+Set the starting stamina for a new apprentice from the [unfinished jobs](../opening.ts). Both tool orders cost the same. Saving the shoes for Edwin leaves a nine-silver opportunity. Selling them early gives the smith working silver and means making another batch to fill his order. Reserve the supplies and strength needed to finish the lesson route, including the last ten nails. Keep scrap free and leave the dagger requirements and lesson XP to [D07](DEBUG_SESSIONS.md#d07--make-the-first-dagger).
+
+The [saved training step](CAREER_INTERFACES.md#session-19--first-morning-and-the-apprenticeship) records the next action. Keep the final nails pending through a reload until the player chooses Make. Older apprentices can take a recovery night if the next job exceeds their stamina. Keep the old clock, stock, paid orders and passed sections.
+
+Save whether a rest just ended. Using the time of day alone would also disable Rest for a new independent smith at 07:00 or someone arriving at that hour. Work and travel advance the common clock, so they both release the guard. Menus, save operations and focus changes take no time. Keep the cot’s save controls accessible throughout.

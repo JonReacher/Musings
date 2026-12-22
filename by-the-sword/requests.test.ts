@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { forge, reload } from './campaign-fixture'
+import { nextMorning, forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
 import { customerQuotes, sellToCustomer, requestFor, requestFits, acceptRequest, declineRequest, deliverRequest } from './customer-trade'
 import { introduce, invited, propose } from './referrals'
@@ -50,7 +50,7 @@ assert(!deliverRequest(passed,hall))
 assert.equal(passed.silver,s.silver+128)
 assert(!passed.shop.items.length)
 for (let i=1;i<=3;i++) {
-  rest(passed)
+  nextMorning(passed)
   assert.equal(!!request(passed,'leof'),i === 3)
 }
 assert.deepEqual(request(passed,'leof'),leof)

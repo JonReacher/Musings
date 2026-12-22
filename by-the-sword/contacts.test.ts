@@ -4,7 +4,7 @@ import { fresh, finishedItem } from './smithy'
 import { assemble, dismantle } from './sets'
 import { acceptPair, collection } from './set-trade'
 import { restoreSerials } from './provenance'
-import { init, rest } from './shift'
+import { advanceMinutes, init, rest } from './shift'
 import { claimItem, reputation, river } from './transactions'
 import { beginWork, resolveStage, stages, timed } from './workpiece'
 
@@ -117,8 +117,9 @@ for (let i=0; i<2; i++) {
   const charcoal = lotOffer(trader,'nell')!
   assert(buyLot(trader,'nell',charcoal.minute))
   assert(!buyLot(trader,'nell',charcoal.minute))
-  rest(trader)
+  assert(rest(trader))
   trader.travel.destinations.push('Acworth','Wulfhamstead')
+  advanceMinutes(trader,2*204)
 }
 assert.equal(trader.supplier.by,'nell')
 assert.equal(trader.shop.stock[1],4)

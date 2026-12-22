@@ -1,3 +1,4 @@
+import { spareStock } from './opening'
 import { post } from './cashbook'
 import { employed, payArrears, worker, wage, type Assistant } from './assistants'
 import { tripActivity } from './trade-trips'
@@ -14,7 +15,7 @@ import { level, materials } from './smithy'
 import {
   assignments, assign, availability, cancelAssignment, forecast,
   payments,
-  rest,
+  restBlock, rest,
   jobs,
   clock,
   init,
@@ -82,7 +83,7 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
             e = n * j.energy,
             qty = n * (i === 2 && level(s) >= 10 ? 4 : j.count)
           const price = i < 2 ? quoteLot(s, i + 9, qty, j.price / j.count) : 0
-          const enough = s.stock[a] >= amount
+          const enough = spareStock(s,a) >= amount
           return (
             '<hr><b>' +
             j.name +
@@ -171,7 +172,7 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
         task.inputs.map(([a,n])=>n+' '+materials[a]).join(' + ')+' · '+task.energy+' stamina · '+task.minutes+' min'+
         (task.min?' · Smithing '+task.min:''),
         ()=>{if(assign(s,task,person))commit('Reserved supplies · '+task.name)},
-        !w.debt && w.xp>=task.min*10 && w.energy>=task.energy && task.inputs.every(([a,n])=>s.stock[a]>=n),'job'+i)).join('') +
+        !w.debt && w.xp>=task.min*10 && w.energy>=task.energy && task.inputs.every(([a,n])=>spareStock(s,a)>=n),'job'+i)).join('') +
       '<div class="by">' + x.message + '</div>'], ['Production',production(person)]
     )
   }
@@ -323,19 +324,20 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
       }
     }
     const x = init(s)
+    const blocked = restBlock(s)
     const payroll = employed(s).length * wage
     return spread(['Recovery',
       '<p>Morning at 07:00 · Stamina restored.' +
       (payroll ? ' Your assistants keep working while you sleep. Daily wages · ' + payroll + ' silver.' : '') +
-      '</p>' +
+      '</p>' + (blocked ? '<p role="status">' + blocked + '</p>' : '') +
       action(
         'Rest until morning',
         () =>
           run('Until morning', 3, () => {
-            rest(state)
+            if (!rest(state)) return
             commit('Day ' + s.day + ' · Stamina restored' + (x.message ? ' · ' + x.message : ''), 'rest')
           }),
-        true,
+        !blocked,
         'sleep',
         'primary',
       )], ['Save & load',

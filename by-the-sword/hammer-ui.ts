@@ -230,7 +230,7 @@ function openAnvil(job: AnvilJob, title: string, setAside: () => void) {
       const feedback = success ? [
         'There. Hear that ring? Now carry the stroke down the blade.',
         'That’s the way. Same ring in the middle as at the base.',
-        lesson?.guided ? 'Three true blows. Put the hammer down and get some sleep. Tomorrow we harden the steel.' :
+        lesson?.guided ? 'Three true blows. Now put the hammer down. We’ll harden the edge in the quench.' :
           'Three true blows. That’s the return stroke, from guard to point.',
       ][zone] : position < .5 ? 'Left of the bracket. Give the head time to rise before you bring it down.' :
         'Right of the bracket. You’re steering it all the way down. Let its weight do the work.'

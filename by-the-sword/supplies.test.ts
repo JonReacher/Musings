@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { forge, reload, smith } from './campaign-fixture'
+import { nextMorning, forge, reload, smith } from './campaign-fixture'
 import { sellStock } from './apprenticeship'
 import { localStock, collect, supplies, wroughtCost, forageMinutes } from './supplies'
 import { buyMarket, marketQuote } from './market'
@@ -79,9 +79,9 @@ for (let i=0;i<2;i++) {
   forge(local,0,plain)
 }
 assert.deepEqual(local.shop.stock,Array(9).fill(0))
-while (local.shop.day < 7) rest(local)
+while (local.shop.day < 7) nextMorning(local)
 assert(!buySupply(local,'ore'))
-rest(local)
+nextMorning(local)
 assert.deepEqual(localStock(local.shop),{week:1,metal:4,fuel:10})
 assert(buySupply(local,'dagger') && buySupply(local,'ore') && buyBillet(local,'acworth') && buySupply(local,'dagger'))
 assert(!buySupply(local,'ore'))

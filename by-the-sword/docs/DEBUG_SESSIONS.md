@@ -7,7 +7,7 @@ Send **“Continue By The Sword debug.”** Start the first open row below, or n
 | Debug session | Needs | Status |
 | --- | --- | --- |
 | [D01 · First nails at the Forge](#d01--first-nails-at-the-forge) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d01--first-nails-at-the-forge) |
-| [D02 · One stretch of lessons](#d02--one-stretch-of-lessons) | D01 | Open |
+| [D02 · One stretch of lessons](#d02--one-stretch-of-lessons) | D01 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d02--one-stretch-of-lessons) |
 | [D03 · Buy a quantity and see the cost](#d03--buy-a-quantity-and-see-the-cost) | Current build | Open |
 | [D04 · Travel all the way home](#d04--travel-all-the-way-home) | Current build | Open |
 | [D05 · Choose a town on Xbox](#d05--choose-a-town-on-xbox) | D04 | Open |
@@ -30,7 +30,9 @@ This is a **proposed test run** for Learn with the master. The [current build](G
 | Next morning | Travel from Acworth to Wulfhamstead, buy ore with Nell, then travel back to Acworth. | At 07:00 departure, 204 minutes each way plus 15 at market puts the smith home at 14:03. One ore covers the blade. Try two for two silver to keep a spare. |
 | Back at River Gate | Refine one ore into two crude iron, then two wrought bars. Choose a mark and open the Forge. Fit four Tier I dagger parts and work all three stages. | By 15:03 the smith has two bars, one charcoal and 100 stamina. A clean dagger takes 40 stamina and 270 minutes, finishing at 19:33. |
 
-**Tuning to try.** Today the first tools spend all 35 starting stamina. Try 53 for a new apprentice, enough for charcoal (10) and the post-lesson nails (8) too. The work through both iron recipes earns 78 XP. Try awarding the missing 22 XP once for completing the three guided scrap lessons. That reaches Smithing 10 without filler orders. Verify these numbers in play. Day two is an example, never an unlock date.
+**First shift.** A new apprentice spends 35 of 53 stamina on the first tools, 10 on charcoal and eight on the final nails. The direct route finishes at 11:30.
+
+**Tuning to try in D07.** The work through both iron recipes earns 78 XP. Try awarding the missing 22 XP once for completing the three guided scrap lessons. That reaches Smithing 10 without filler orders. Verify these numbers in play. Day two is an example, never an unlock date.
 
 ## Session briefs
 

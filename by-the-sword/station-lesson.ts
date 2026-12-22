@@ -90,7 +90,7 @@ export function coach(dialog: HTMLDialogElement, lesson: Practice, stage: Stage,
     retry = !success
     if (done) aside.hidden = true
     advance.textContent = !success ? 'Try again' : next ?? (!lesson.guided ? 'Back to work' :
-      {hammer:'Finish lesson · Back to the workshop',quench:'Next lesson · Grinding',grind:'Finish forging lessons'}[stage])
+      {hammer:'Next lesson · The quench',quench:'Next lesson · Grinding',grind:'Back to Tools · Nails'}[stage])
     advance.hidden = false
     advance.focus()
     advance.onclick = event => {

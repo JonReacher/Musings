@@ -46,15 +46,14 @@ export function workshopTask(s: Shop): [number,string] | undefined {
   const lesson = guidedLesson(s)
   if (lesson) return [3,'Open the Forge to practise on scrap. Next up is '+lessonName[lesson]+'.']
   const phase = s.apprentice?.training
-  if (phase === 'sleepFuel' || phase === 'sleepHeat')
-    return [4,'Walk to the bed (Rest) and sleep until morning.']
-  if (phase !== 'tools' && phase !== 'charcoal') return
+  if (phase !== 'tools' && phase !== 'charcoal' && phase !== 'nails') return
   const fuel = phase === 'charcoal'
   const {energy,ore} = jobs[fuel ? 2 : nextTool(s)]
   const missing = s.stock[fuel ? 0 : 2] < ore
   if (s.stamina < energy)
     return [4,'Sleep at the bed (Rest) to recover stamina.']
   if (missing) return [2,'Visit Trade to buy more ' + (fuel ? 'hardwood.' : 'iron ore.')]
+  if (phase === 'nails') return [3,'Make ten nails at Forge → Tools. Use one ore and eight stamina, then rest.']
   return fuel ? [0,'Walk to Refine. Turn 2 hardwood into charcoal.'] :
     [3,'Walk to the Forge. Open Tools and make ' + toolTask(s) + '.']
 }
@@ -87,6 +86,7 @@ export function apprenticeTask(state): Task | undefined {
     return fuel ? [2,'Buy charcoal at Trade. Keep one for the Forge.','coal'] :
       [2,'Buy iron ore at Trade for '+(practice || skill < daggerDifficulty ? 'Tools.' : 'your dagger.'),'ore']
   }
+  if (s.stamina < jobs[0].energy) return rest
   if (ready(s) && !state.signature && !practice)
     return [3,'Choose your mark at the Forge. Trace it or use the step button.','mark']
   if (needsDay && today && a.shoes)
@@ -106,7 +106,9 @@ export function apprenticeTask(state): Task | undefined {
     if (!s.stock[2]) return buy()
     return [0,'Refine one ore into two crude iron. Then refine those into wrought bars.','ref1']
   }
-  if (s.day < 8) return [4,'Your iron is ready. Sleep at Rest until day 8 or trade spare goods.','rest']
+  if (s.day < 8 && s.shift.justWoke)
+    return [2,'Your iron is ready for day 8. Work or travel before resting again. Trade has supplies for more tools.','trade']
+  if (s.day < 8) return [4,'Your iron is ready. Rest after work or travel. Dagger practice starts on day 8.','rest']
   const lesson=nextLesson(s)
   if (lesson) return [3,'Open the Forge to practise '+lessonName[lesson].toLowerCase()+' with me on scrap.','lesson']
   if (s.stamina < cost.energy) return rest
@@ -118,7 +120,7 @@ export function supplyTrip(state, task: Task) {
   const s:Shop = state.shop
   const {metal,fuel,week} = localStock(s)
   const [station,,step]=task
-  if (station!==2 || step==='forage') return
+  if (station!==2 || step==='forage' || step==='trade') return
   const coal = step==='coal'||step!=='ore'&&!s.stock[1]&&s.stock[0]<2&&s.apprentice?.training!=='tools'
   if (coal ? fuel : metal) return
   const trip = state.travel
@@ -257,7 +259,7 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
   } else if (a.training === 'begin') {
     converse({...master, portrait:'master-teaching', required:true, heading:'Your first blade',
       message:'So, you still mean to be a bladesmith? Now I’ll teach you how to forge. Learn your trade at my anvil and you’ll be one of the best.',
-      terms:['Open the Forge to shape a blade with the hammer. After a night’s rest, we’ll harden it in the quench and grind the edge.','We’ll practise on scrap. Your iron and charcoal are safe.'],
+      terms:['Open the Forge to shape a blade with the hammer. We’ll quench it, grind the edge and finish with ten more nails.','We’ll practise on scrap. Keep one ore and eight stamina for the nails.'],
       action:'Back to the anvil',
       confirm() {
         a.training = 'hammer'

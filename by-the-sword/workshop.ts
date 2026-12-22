@@ -1,3 +1,4 @@
+import { spareStamina } from './opening'
 import { benchPrice, post } from './cashbook'
 import { firstWeapon, guidedLesson, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
 import {firstMorning,aside,apprenticeTask,supplyTrip,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
@@ -38,7 +39,7 @@ import {emblem,spread} from './journal'
 import {recipeBook} from './recipe-book'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
-import {materials as mat,forgeCost,types,perks,level,points,limit,ready,skill,stamina,cost,refiningCosts,refine,smelt} from './smithy'
+import {materials as mat,forgeCost,types,perks,level,points,limit,ready,skill,stamina,cost,refiningCosts,canRefine,refine,smelt} from './smithy'
 
 const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Village orders',13:'Recipe book',14:'Accounts'}
 for(const station of stations){
@@ -219,6 +220,7 @@ function askMaster(){
      grind:'Let the wheel do the cutting. Hold the bevel steady, then lift at fifty.',
    })[s.pending[0].stage]:
      s.apprentice.morning==='forge'?'Ten broad heads for Osric. You’ll find Nails under Tools at my anvil.':
+     i===3&&s.apprentice.training==='nails'?'One ore left. Give me ten more nails, then you can put that hammer down.':
      i===3&&s.apprentice.training==='tools'?'The mill’s paid up. Fill the rack now. Ten nails to a batch, four shoes to a horse.':
      step==='mark'?'Put your mark on the pommel. When someone asks who made that blade, it’ll answer for you.':
      step==='ref1'?'Start with the ore and a charcoal. That gives you two lumps of crude iron. We’ll work them once more.':
@@ -432,9 +434,10 @@ const clockTimer=setInterval(()=>{
  hud()
 },500)
 function refinery(){
- return worker()+refiningCosts(s).map(({input:[a,n],output:[b,k],min,energy,charcoal,crude},i)=>{
+ return worker()+refiningCosts(s).map((recipe,i)=>{
+ const {input:[a,n],output:[b,k],min,energy,charcoal,crude}=recipe
  const seconds=duration(s,!i?2.5:i<4?3.5:5)
- const ok=skill(s)>=min&&s.stock[a]>=n&&s.stock[1]>=charcoal&&stamina(s)>=energy
+ const ok=canRefine(s,recipe)
  return action(n+' '+mat[a]+' → '+k+' '+mat[b]+(crude?' + '+crude+' crude iron':'')+'<div class="by">'+(skill(s)<min?'Requires Smithing '+min:(charcoal?charcoal+' charcoal · ':'')+energy+' stamina · '+forecast(s,30))+'</div>',()=>run('Refining '+mat[b],seconds,()=>{
  const q=roll(level(s),min).q
  const msg=refine(s,i)
@@ -455,7 +458,7 @@ function smelter(){
  record(s,item.id?3+item.tier:Math.max(4,item.tier+2),2,roll(level(s),item.tier*5).q)
  advanceWork(state,45)
  commit(msg,'smelt')
- }),!reserved(s,item.id)&&s.stock[1]>=1&&stamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')}
+ }),!reserved(s,item.id)&&s.stock[1]>=1&&spareStamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')}
 function marketsButton(){
  if(!s.independent||!state.customers)return ''
  return action('Regional markets →<div class="by">Compare local sales and exports to Woolford</div>',()=>{
@@ -576,7 +579,7 @@ function commissions(){
 $('commissions').onclick=commissions
 function forgePanel(){
  const selected=forgeJob(state)
- if(s.apprentice?.morning==='forge')
+ if(s.apprentice?.morning==='forge'||s.apprentice?.training==='nails')
    return action('Open Forge · Tools → Nails',()=>studio.openForge(0),true,'openTools','primary')
  if(s.apprentice?.training==='tools')
    return action('Tools · Nails & horseshoes',()=>studio.openForge(nextTool(s)),true,'openTools','primary')
@@ -584,7 +587,7 @@ function forgePanel(){
  const step=next()[2]
  const lesson=guided??practice??(step==='lesson'?nextLesson(s):undefined)
  const train=lesson&&!s.pending.length?action('Open Forge · '+lessonName[lesson]+' on scrap',()=>{
-   // Return to the yard for the next guided task, or to this desk for a replay.
+   // Guided lessons share the Forge. Leave a replay at this desk.
    if(guided)closeDesk()
    studio.openForge()
    studio.lesson(lesson)

@@ -1,3 +1,4 @@
+import { spareStamina } from './opening'
 import { advanceWork, forecast } from './shift'
 import { spend, type Shop } from './smithy'
 import { appraise, forgiveness, resolveStage, type Challenge, type Scorer } from './workpiece'
@@ -179,7 +180,7 @@ export function stockPass(shop: Shop, item) {
   const warning = limit < 2 ? 'Earlier work or skill caps this below Fine.' :
     best < 75 ? 'Even a perfect pass cannot reach Fine.' : 'A worse pass lowers the score.'
   return { settings, passes, section, minutes, stamina, ceiling, text, warning,
-    eligible: shop.stamina >= stamina }
+    eligible: spareStamina(shop) >= stamina }
 }
 
 export function reworkStock(state, item, pass: Pass) {

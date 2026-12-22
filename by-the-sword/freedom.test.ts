@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { newCareer } from './new-career'
 import { acceptCommission, declineOffer, deliver, offers } from './career'
 import { invite, passSection, sellStock } from './apprenticeship'
-import { forge, reload } from './campaign-fixture'
+import { nextMorning, forge, reload } from './campaign-fixture'
 import { fresh, level, ready, refine } from './smithy'
 import { advanceWork, buySupply, forage, init, rest } from './shift'
 import { produce, sellGoods } from './toolGoods'
@@ -83,7 +83,7 @@ console.log('Signed stock dagger, one public sale and continued local work passe
 const stale = offers(saved).find(j=>j.index===4)!
 rest(saved)
 assert(!acceptCommission(saved,0))
-rest(saved)
+nextMorning(saved)
 assert.equal(saved.shop.day,4)
 assert(!declineOffer(saved,stale,2))
 function sellTo(index:number) {
@@ -146,7 +146,7 @@ assert(!forage(broke))
 assert(produce(broke.shop,0,1))
 advanceWork(broke,45)
 assert(sellGoods(broke,0,1))
-while(broke.shop.day<8) rest(broke)
+while(broke.shop.day<8) nextMorning(broke)
 assert.equal(localStock(broke.shop).metal,4)
 assert(buySupply(broke,'ore'))
 assert(!broke.active && !broke.shop.apprentice)
@@ -177,7 +177,7 @@ assert.equal(lesson.shop.xp,before)
 const guided = newCareer('guided')
 assert.equal(guided.shop.apprentice?.morning,'welcome')
 assert(!guided.shop.independent && !ready(guided.shop))
-assert.equal(guided.shop.stamina,35)
+assert.equal(guided.shop.stamina,53)
 assert.equal(guided.shop.stock[2],0)
 assert.deepEqual(offers(guided),[])
 const legacy = {...newCareer(),shop:fresh()}
@@ -189,7 +189,7 @@ console.log('Shoes without nail credit, optional lesson progress, legacy and gui
 // Stay home and specialise in shoes. Save two ore for a first sword, with
 // only the wheel lesson earned. No dagger, nail batch, letter or free reload.
 for(let i=0;i<4;i++){
-  while(!localStock(lesson.shop).metal) rest(lesson)
+  while(!localStock(lesson.shop).metal) nextMorning(lesson)
   assert(buySupply(lesson,'ore') && buySupply(lesson,'ore'))
   assert(produce(lesson.shop,1,1))
   advanceWork(lesson,60)

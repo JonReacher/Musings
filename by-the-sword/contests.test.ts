@@ -80,7 +80,7 @@ advanceWork(split,minutes-180)
 assert.deepEqual(split,trip)
 const join = reload(morning)
 advanceMinutes(join,minutes+1440*4)
-rest(morning)
+advanceMinutes(morning,1440)
 for (const s of [morning,split,trip,join]) {
   assert.deepEqual(s.customers,rich.customers)
   assert.deepEqual(s.silver,rich.silver)
