@@ -443,8 +443,11 @@ if(commissionDemo||restoring||new URLSearchParams(location.search).get('career')
  titleScreen(resume, async career=>{
    openCareer(career)
    await room.ready()
-   // Only replace the autosave after a new or named career rendered successfully.
-   if(!career||career!==resume)persistCareer()
+   // Keep the previous save until the new, named or imported career has rendered.
+   if(!career||career!==resume){
+     persistCareer()
+     if(!stored)room(true) // Show the session-only warning on the first journal page.
+   }
  },()=>{
    startClock()
    room.listen()

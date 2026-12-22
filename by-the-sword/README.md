@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 32 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 33 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -54,6 +54,14 @@ The game requests fullscreen when you start a career or load a save from the tit
 The buttons fade first. The [painting](textures/title.webp) stays visible until the workshop and ledger assets finish loading and the workshop draws its first frame. The browser’s reduced motion setting skips both fades. The workshop controls and sound effects become active when the painting clears.
 
 Use the normal game URL for [title checks](title.browser.test.cjs). Add `?career=1` to open the current career directly for repeat workshop checks. The practice commission pages still open their isolated careers directly.
+
+### Move a saved game to another computer
+
+1. On the title screen, choose **Load Game → Download JSON** beside your autosave or a named save. In the workshop, **Rest → Download current game (.json)** captures your current progress, even if browser storage is full.
+2. Copy the `.json` file to the other computer. Open [By The Sword](https://jonragland.com/by-the-sword/) and choose **Load Game → Import JSON**.
+3. Check the name, day and silver. Choose **Load Game** to replace the autosave on this computer, or **Cancel** to leave it alone. Named saves stay in the library. To keep a named copy of the imported game, save it at Rest.
+
+Each file carries one snapshot. The two computers keep separate progress and settings. Use files you trust and keep the original until you’ve reloaded the game on the new computer. Run `node save-file.browser.test.cjs` against the served build to test a transfer between two fresh browser profiles.
 
 ### River Gate audio
 

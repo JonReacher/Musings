@@ -49,6 +49,12 @@ body:not(.usingPad,.usingKeys) #titleActions:has(button:hover) button:not(:hover
 .titlePage button span {display:block;font:18px 'EB Garamond',serif;color:#f1e3cc;letter-spacing:0}
 .titlePage button:is(:hover,:focus-visible) {border-color:#f7d39e;background:#4d2b16}
 .titlePage .row {gap:12px}
+.saveList {max-height:52dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#a67842 #1b0b03;padding:4px}
+.saveRow {display:grid;grid-template-columns:1fr 124px;gap:8px}
+.saveRow button:first-child {text-align:left}
+.saveRow button:last-child {font-size:14px;color:var(--gold)}
+.savePreview,.saveRow span {white-space:pre-line;overflow-wrap:anywhere}
+.titlePage [role=alert]:empty {display:none}
 @media (max-aspect-ratio: 1/1) and (max-width:600px) {
   .titleScene {height:auto}
   .titleScene img {height:auto}

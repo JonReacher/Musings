@@ -2,10 +2,20 @@ import type { Career } from './career'
 import { playMusic, stopMusic } from './soundtrack'
 import { requestStartFullscreen } from './start-menu'
 import { storage, slotsKey } from './storage'
+import { downloadSave, maxSaveBytes, parseSave } from './save-file'
 import { level } from './smithy'
 import { emblem } from './journal'
 import { newCareer } from './new-career'
 import './title-screen.css'
+
+function summary(data:Career, date?:number) {
+  const s = data.shop
+  let text = s ? 'Day ' + s.day + ' · Smithing ' + level(s) + ' · ' + data.silver + ' silver' : 'Original collection'
+  if (s?.independent) text += ' · Independent'
+  else if (s?.apprentice) text += ' · Apprenticeship'
+  if (date) text += '\n' + new Date(date).toLocaleString()
+  return text
+}
 
 function fade(element: HTMLElement, duration: number) {
   return element.animate([{opacity: 1}, {opacity: 0}], {
@@ -97,15 +107,17 @@ export function titleScreen(
     document.getElementById('independent')!.focus()
   }
 
-  function choose(career?: Career) {
+  function choose(career?: Career, preview?: string) {
     const proceed = () => career ? begin(career) : chooseRoute()
-    if (!current || career === current) return proceed()
+    if (!preview && (!current || career === current)) return proceed()
     article.className = 'titlePage'
-    article.innerHTML = `<h2>${career ? 'Load game' : 'New game'}</h2>
-      <p>This will replace your current autosave. Named saves will be kept.</p>
+    article.innerHTML = `<h2>${preview ? 'Import saved game' : career ? 'Load game' : 'New game'}</h2>
+      ${preview ? '<p class="savePreview"></p>' : ''}
+      <p>${current ? 'This will replace your current autosave.' : 'This will become your autosave.'} Named saves will be kept.</p>
       <div class="row"><button id="cancelStart" autofocus>Cancel</button>
       <button id="confirmStart">${career ? 'Load Game' : 'New Game'}</button></div>`
-    document.getElementById('cancelStart')!.onclick = () => dialog.close()
+    if (preview) article.querySelector('.savePreview')!.textContent = preview
+    document.getElementById('cancelStart')!.onclick = preview ? loadMenu : () => dialog.close()
     document.getElementById('confirmStart')!.onclick = proceed
     if (!dialog.open) dialog.showModal()
     document.getElementById('cancelStart')!.focus()
@@ -113,29 +125,61 @@ export function titleScreen(
 
   function loadMenu() {
     article.className = 'titlePage'
-    article.innerHTML = '<h2>Load game</h2>'
+    article.innerHTML = `<h2>Load game</h2>
+      <div class="saveList"></div>
+      <button id="importSave">Import JSON…</button>
+      <input type="file" hidden accept=".json,application/json">
+      <p role="alert"></p>`
+    const list = article.querySelector('.saveList')!
     function entry(name: string, data: Career, date?: number) {
+      const row = document.createElement('div')
+      row.className = 'saveRow'
       const button = document.createElement('button')
+      button.id = 'loadSave' + list.childElementCount
       button.textContent = name
       const detail = document.createElement('span')
-      if (data.shop) detail.textContent = 'Day ' + data.shop.day + ' · Smithing ' + level(data.shop) + ' · ' + data.silver + ' silver'
-      if (data.shop?.independent) detail.textContent += ' · Independent'
-      else if (data.shop?.apprentice) detail.textContent += ' · Apprenticeship'
-      if (date) detail.textContent += ' · ' + new Date(date).toLocaleString()
+      detail.textContent = summary(data,date)
       button.append(detail)
       button.onclick = () => choose(data)
-      article.append(button)
+      const download = document.createElement('button')
+      download.textContent = 'Download JSON'
+      download.setAttribute('aria-describedby',button.id)
+      download.onclick = () => downloadSave({name, data, date:date ?? Date.now()})
+      row.append(button,download)
+      list.append(row)
     }
     if (current) entry('Autosave', current)
     try {
       const slots = JSON.parse(storage.getItem(slotsKey) || '[]')
       for (const slot of slots) if (slot?.data?.shop) entry(slot.name, slot.data, slot.date)
-      if (!article.querySelector('button')) article.insertAdjacentHTML('beforeend','<p>No saved games yet.</p>')
+      if (!list.childElementCount) list.innerHTML = '<p>No saved games yet.</p>'
     } catch {
-      article.insertAdjacentHTML('beforeend','<p>Save library unavailable.</p>')
+      list.insertAdjacentHTML('beforeend','<p>Save library unavailable.</p>')
     }
-    dialog.showModal()
-    article.querySelector('button')?.focus()
+    const picker = article.querySelector('input')!
+    const error = article.querySelector('[role=alert]')!
+    const openFile = article.querySelector<HTMLButtonElement>('#importSave')!
+    openFile.onclick = () => picker.click()
+    picker.onchange = async () => {
+      const file = picker.files?.[0]
+      if (!file) return
+      picker.value = ''
+      if (file.size > maxSaveBytes) {
+        error.textContent = 'This file is too large. Choose a save up to 10 MB.'
+        return
+      }
+      openFile.disabled = true
+      try {
+        const {name, data, date} = parseSave(await file.text())
+        if (dialog.open && picker.isConnected) choose(data, name + '\n' + summary(data,date))
+      } catch {
+        error.textContent = 'Could not open this file. Choose a By The Sword JSON save.'
+      } finally {
+        openFile.disabled = false
+      }
+    }
+    if (!dialog.open) dialog.showModal()
+    article.querySelector('button')!.focus()
   }
 
   start.onclick = () => choose()

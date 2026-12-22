@@ -448,3 +448,9 @@ Record silver at the point of payment. Reading Collection cannot reconstruct a h
 Give a prosperous smith [a separate weekly source](../README.md#accounts-and-blackfen-iron). Rights cost 240 silver once and each Blackfen billet costs 6. With no automatic purchase the player can walk away for a season. The allotment leaves ordinary trade and assistant routes available. Use the existing two-bar substitution and preserve the supplied iron through the same personal hammer, quench and grind.
 
 Keep both earlier prices. A third price buys specific iron and can leave the customer short of the entry fee. In seed 22, Agnes pays up to 18 extra. That leaves 12 after the billet price, before considering the two bars saved, labor or lost introductions. Ask players whether that trade makes the rights worth buying. These are initial prices for playtesting.
+
+## 2026-12-21 · Portable saves
+
+Move one [career snapshot](CAREER_INTERFACES.md#portable-saves) at a time. Players can take a particular branch of a career to another computer without sharing their whole library or changing its graphics and audio settings. Keep the regular career version and migrations. Rest can download the running game even when the browser cannot store it.
+
+Allow import from the title with an empty library. Show the name and progress first and focus Cancel. Load through the same first render as a named restore so the old autosave survives a failed start. Keep named saves intact even when names match. Each machine can take the same workshop in a different direction after the transfer.

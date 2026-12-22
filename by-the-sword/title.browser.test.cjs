@@ -137,7 +137,7 @@ async function check(policy) {
     await click('#cancelStart')
     assert.deepEqual(await read(),fresh)
     await click('#titleLoad')
-    assert.equal(await page.locator('.titlePage button').count(),2)
+    assert.equal(await page.locator('.saveRow').count(),2)
     await page.getByRole('button',{name:/Mill & <oak>/}).click()
     assert.equal(await fullscreen(),false,'Opening or cancelling dialogs should keep the title windowed')
     await page.locator('#confirmStart').press('Enter')

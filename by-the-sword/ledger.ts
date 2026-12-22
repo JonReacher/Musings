@@ -3,7 +3,8 @@ import { employed, payArrears, worker, wage, type Assistant } from './assistants
 import { tripActivity } from './trade-trips'
 import { supplies, supplyOffer, supplyQuantity, collect, pickupMinutes } from './supplies'
 import { learning } from './apprenticeship'
-import {storage, careerKey, slotsKey} from './storage'
+import {storage, careerKey, slotsKey, commissionDemo} from './storage'
+import {downloadSave, type SaveSlot} from './save-file'
 import {spread} from './journal'
 import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
@@ -282,11 +283,18 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
     )
   }
   function bed() {
-    let slots = []
+    const download = commissionDemo ? '' : action(
+      'Download current game (.json)',
+      () => downloadSave(record('Current game')),
+      true,
+      'downloadGame',
+    )
+    let slots:SaveSlot[] = []
     try {
       slots = JSON.parse(storage.getItem(slotsKey) || '[]')
+      if (!Array.isArray(slots)) throw Error()
     } catch {
-      return '<p>Save library unavailable</p>'
+      return '<p>Save library unavailable</p>' + download
     }
     function write(msg) {
       try {
@@ -349,6 +357,7 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
         true,
         'loadGame',
       ) +
+      download +
       action('Return to workshop', () => {
         mode = ''
         document.getElementById('shut').click()
@@ -407,6 +416,9 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
                   true,
                   'slot' + k,
                 ) +
+                (commissionDemo ? '' : action(
+                  'Download JSON', () => downloadSave(r), true, 'downloadSlot' + k, 'link',
+                )) +
                 action(
                   'Delete',
                   () => confirmAction('Delete ' + r.name + '?', () => {

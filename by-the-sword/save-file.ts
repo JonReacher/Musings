@@ -1,0 +1,91 @@
+import { saveVersion, type Career } from './career'
+import { validNetwork } from './customers'
+import { materials, slots, type Shop } from './smithy'
+import { names } from './marks'
+import { stages } from './workpiece'
+
+export type SaveSlot = { name:string; date:number; data:Career }
+const game = 'By The Sword'
+const format = 1
+export const maxSaveBytes = 10 * 1024 * 1024
+
+// Only one snapshot travels. The career keeps its own version for normal migrations.
+export function serializeSave({name, date, data}:SaveSlot) {
+  return JSON.stringify({game, format, name, date, data})
+}
+
+function record(value:unknown) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+// Workshop views embed game-authored text in HTML and double-quoted attributes.
+// File metadata is separate. The preview displays the slot name with textContent.
+function safeData(value:unknown, depth = 0):boolean {
+  if (depth > 40) return false
+  if (typeof value === 'string') return !/[<>"]/.test(value)
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.every(v=>safeData(v,depth+1))
+  if (value && typeof value === 'object') return Object.entries(value).every(([key,v]) =>
+    !['__proto__','constructor','prototype'].includes(key) && !/[<>"]/.test(key) && safeData(v,depth+1))
+  return true
+}
+
+const whole = (n:number) => Number.isSafeInteger(n) && n >= 0
+const records = (a:unknown) => Array.isArray(a) && a.every(record)
+// lots() fills one entry per unit, even in earlier saves without graded stock.
+const inventory = (a:unknown, length:number) => Array.isArray(a) && a.length === length &&
+  a.every(n=>whole(n) && n <= 1_000_000)
+
+function validWork(group:Shop['pending']) {
+  return Array.isArray(group) && group.every(p=>record(p) && whole(p.id) && slots[p.type] &&
+    Array.isArray(p.parts) && p.parts.length === slots[p.type].length && p.parts.every(whole) &&
+    stages.includes(p.stage) && record(p.results) && record(p.challenges?.[p.stage]))
+}
+
+function validShop(s:Shop) {
+  if (!whole(s.day) || s.day < 1 || !whole(s.xp) || !whole(s.end) || !Number.isFinite(s.stamina) ||
+      !inventory(s.stock,materials.length) || !records(s.items)) return false
+  if (!Array.isArray(s.parts) || !s.parts.length || s.parts.length > slots.length ||
+      !s.parts.every((family,i)=>Array.isArray(family) && family.length === slots[i].length &&
+        family.every(row=>Array.isArray(row) && row.length && row.every(whole)))) return false
+  if (s.pending !== undefined && !validWork(s.pending)) return false
+  if (s.held !== undefined && (!Array.isArray(s.held) || !s.held.every(validWork))) return false
+  if (s.lots !== undefined && (!Array.isArray(s.lots) || s.lots.length !== materials.length+2 ||
+      !s.lots.every(Array.isArray))) return false
+  const x = s.shift
+  return x === undefined || (record(x) && Number.isFinite(x.minute) && x.minute >= 0 && x.minute < 1440 &&
+    inventory(x.goods,2) && Array.isArray(x.relations) && records(x.orders) && records(x.queue))
+}
+
+function validCareer(c:Career) {
+  if (!record(c) || !safeData(c) ||
+      (c.version !== undefined && (!whole(c.version) || c.version > saveVersion)) ||
+      !whole(c.count) || !whole(c.skill) || !whole(c.silver) || !whole(c.finish) || c.finish > 2 ||
+      typeof c.royal !== 'boolean' || !records(c.archive) ||
+      (c.signature !== null && (!whole(c.signature?.m) || !names[c.signature.m] || typeof c.signature.initials !== 'string')) ||
+      (c.customers !== undefined && !validNetwork(c.customers))) return false
+  // The prototype collection predates the first workshop.
+  if (c.shop === undefined) return c.version === undefined && c.archive.length > 0
+  return record(c.shop) && validShop(c.shop)
+}
+
+export function parseSave(text:string):SaveSlot {
+  const file = JSON.parse(text)
+  if (file?.game !== game || file.format !== format ||
+      typeof file.name !== 'string' || !file.name.trim() || file.name.length > 48 ||
+      !whole(file.date) || !validCareer(file.data)) throw Error('Invalid or unsupported save')
+  return {name:file.name, date:file.date, data:file.data}
+}
+
+export function downloadSave(slot:SaveSlot) {
+  const blob = new Blob([serializeSave(slot)], {type:'application/json'})
+  const link = document.createElement('a')
+  const slug = slot.name.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'') || 'save'
+  const day = slot.data.shop?.day
+  link.download = 'by-the-sword-' + slug + (day ? '-day-'+day : '') + '.json'
+  link.href = URL.createObjectURL(blob)
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(()=>URL.revokeObjectURL(link.href), 1000)
+}
