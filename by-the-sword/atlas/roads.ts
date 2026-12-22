@@ -72,6 +72,26 @@ export const rebelSeat = 'Bastards Haven'
 export type Kingdom = keyof typeof towns
 export const names = Object.keys(towns) as Kingdom[]
 
+// Use the painting, independent of the camera and the road network. Prefer
+// a nearby town in front, penalizing sideways movement to keep rows stable.
+export function nextTown(from: Kingdom, direction: number): Kingdom {
+  const [x, y] = towns[from]
+  const horizontal = Math.abs(direction) === 1
+  let best = from, cost = Infinity
+  for (const name of names) {
+    const [a, b] = towns[name]
+    const forward = Math.sign(direction) * (horizontal ? a - x : b - y)
+    const side = Math.abs(horizontal ? b - y : a - x)
+    if (forward <= 0 || side > forward * 1.6) continue
+    const score = forward + 2 * side
+    if (score < cost) {
+      best = name
+      cost = score
+    }
+  }
+  return best
+}
+
 export type JourneyLog = {
   destinations: Kingdom[]
   underway?: { target: Kingdom; progress: number; paused: boolean }

@@ -10,7 +10,7 @@ Send **“Continue By The Sword debug.”** Start the first open row below, or n
 | [D02 · One stretch of lessons](#d02--one-stretch-of-lessons) | D01 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d02--one-stretch-of-lessons) |
 | [D03 · Buy a quantity and see the cost](#d03--buy-a-quantity-and-see-the-cost) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d03--buy-a-quantity-and-see-the-cost) |
 | [D04 · Travel all the way home](#d04--travel-all-the-way-home) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d04--travel-all-the-way-home) |
-| [D05 · Choose a town on Xbox](#d05--choose-a-town-on-xbox) | D04 | Open |
+| [D05 · Choose a town on Xbox](#d05--choose-a-town-on-xbox) | D04 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d05--choose-a-town-on-xbox) · [Physical Xbox open](INPUT_ACTIONS.md#physical-controller-check) |
 | [D06 · Nell teaches one purchase](#d06--nell-teaches-one-purchase) | D02–D05 | Open |
 | [D07 · Make the first dagger](#d07--make-the-first-dagger) | D06 | Open |
 | [D08 · Explain every job](#d08--explain-every-job) | Current build | Open |

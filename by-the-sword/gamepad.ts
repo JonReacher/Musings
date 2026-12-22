@@ -4,6 +4,7 @@ type Button = typeof bindings[number]
 export type PadFrame = {
   press: Button
   direction: number // D-pad or left stick. -1/+1 horizontal, -2/+2 vertical.
+  directionStart: number // One move per deflection, even if a diagonal changes axis.
   lx: number, ly: number, rx: number, ry: number
   lt: number, rt: number, lift: boolean, xHeld: boolean
   dt: number
@@ -30,8 +31,9 @@ function repeater() {
     const dir = dpad || (Math.max(ax,ay) >= (held ? .32 : .45) ? axis : 0)
     const move = dir !== held || now >= repeatAt ? dir : 0
     if (move) repeatAt = now + (dir === held ? 115 : 380)
+    const directionStart = held ? 0 : dir
     held = dir
-    return move
+    return { direction: move, directionStart }
   }
 }
 
@@ -85,9 +87,9 @@ export function pollGamepad(consume: (frame: PadFrame | null) => void) {
     down = buttons
     const x = Number(buttons[15]) - Number(buttons[14])
     const y = Number(buttons[13]) - Number(buttons[12])
-    const direction = repeat(now,x || y*2,lx,ly)
+    const {direction, directionStart} = repeat(now,x || y*2,lx,ly)
     if (press || lx || ly || rx || ry || direction) active = true
-    if (active) consume({press, direction, lx, ly, rx, ry, dt, lift,
+    if (active) consume({press, direction, directionStart, lx, ly, rx, ry, dt, lift,
       lt: buttons[6] ? pad.buttons[6].value : 0, rt: buttons[7] ? pad.buttons[7].value : 0, xHeld: buttons[2]})
   }
   frame = requestAnimationFrame(poll)

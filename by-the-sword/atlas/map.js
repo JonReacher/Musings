@@ -1,7 +1,8 @@
 import { padHandlers } from '../gamepad'
+import { cycle } from '../pad-focus'
 import template from './atlas.html' with { type: 'text' }
 import styles from './atlas.css' with { type: 'text' }
-import { names, rebelSeat, towns, roads, routeBetween, journeyMinutes, journeyState } from './roads'
+import { names, rebelSeat, towns, roads, nextTown, routeBetween, journeyMinutes, journeyState } from './roads'
 import { advanceMinutes, finishTime } from '../shift'
 import { provinces, drawTerritories, parchment } from './illustration'
 import { mapMusic } from './music'
@@ -56,6 +57,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   // Only trusted place names enter journal markup, even for hand-edited saves.
   const { completed, underway } = journeyState(state.travel)
   for (const name of completed) record(name, routeTo(name))
+  let selected = current
+  const usingPad = () => document.body.classList.contains('usingPad')
   const market = destinations.find(stop => stop.patron === 'nell')
   const contact = n => n === market.kingdom ? market.contact : n === wharf && state.supplier ? ironMerchant.name : ''
   let pendingVisit = !underway && !!contact(current) && state.travel?.pendingVisit === current
@@ -116,16 +119,17 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     chooseBanner(n, n === current)
     $('towns').append(town)
     town.addEventListener('pointerenter', (e) => {
-      if (e.pointerType === 'mouse' && !pointers.size && !stopHover) peek(n)
+      if (e.pointerType === 'mouse' && !usingPad() && !pointers.size && !stopHover) peek(n)
     })
     town.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'mouse' && !pointers.size && !stopHover && hover !== n) peek(n)
+      if (e.pointerType === 'mouse' && !usingPad() && !pointers.size && !stopHover && hover !== n) peek(n)
     })
     town.addEventListener('pointerleave', () => {
-      if (hover === n) peek(null)
+      if (!usingPad() && hover === n) peek(null)
     })
     town.addEventListener('focus', () => {
-      if ((town.matches(':focus-visible') || document.body.classList.contains('usingPad')) && !journey) {
+      if ((town.matches(':focus-visible') || usingPad()) && !journey) {
+        selected = n
         lookAt(n)
         peek(n)
       }
@@ -168,8 +172,12 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     if (hover) nodes[hover].classList.add('over')
     const route = hover ? routeTo(hover) : null
     highlight(route)
+    const preview = $('routePreview')
+    preview.hidden = !route
+    preview.textContent = route ? '→ ' + route.legs.map(leg => leg.to).join(' → ') : ''
+    if (hover === rebelSeat) preview.textContent += ' · Rebel territory'
     $('instruction').textContent = route
-      ? (hover === rebelSeat ? 'Rebel territory' : hover) + ' · ' + route.miles + ' mi · Arrive ' + arrival(route.miles)
+      ? route.miles + ' mi · Arrive ' + arrival(route.miles)
       : 'Select a town to travel'
   }
 
@@ -284,13 +292,45 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   $('in').onclick = () => zoomAround(width / 2, height / 2, zoom * 1.33)
   $('out').onclick = () => zoomAround(width / 2, height / 2, zoom / 1.33)
   $('center').onclick = findTraveler
+  // Directions stay on the painting. Bumpers explicitly select controls,
+  // keeping the current market accessible even after a cancelled basket.
+  const tools = ['atRest', 'townMarket', 'townContact', 'center', 'audio', 'openGifts'].map($)
+  let entering = true
   padHandlers.set(root, input => {
-    if (!input) return
-    const { rx, ry, lt, rt, dt } = input
+    if (!input) {
+      entering = true
+      return
+    }
+    const { press, directionStart, rx, ry, lt, rt, dt } = input
+    const focus = button => button.focus({ preventScroll: true })
+    if (entering || !root.activeElement?.matches('button:enabled')) {
+      entering = false
+      focus(journey ? $('pauseJourney') : nodes[selected])
+    }
+    if (press === 'b') return leaveMap()
+    if (press === 'x') return $('openGifts').click()
+    if (press === 'y') return $('journalOpen').click()
+    if (press === 'lb' || press === 'rb') {
+      const list = journey ? [$('pauseJourney'), $('skipJourney')] : tools.filter(b => b.checkVisibility())
+      return focus(cycle(list, root.activeElement, press === 'lb' ? -1 : 1))
+    }
+    if (directionStart) {
+      if (journey) focus($(directionStart > 0 ? 'skipJourney' : 'pauseJourney'))
+      else {
+        const next = nextTown(selected, directionStart)
+        if (root.activeElement === nodes[next]) lookAt(next)
+        else focus(nodes[next])
+      }
+    } else if (press === 'a') return root.activeElement.click()
+
     if (!rx && !ry && !lt && !rt) return
     if (journey) follow = false
     cancelAnimationFrame(camFrame)
-    if (lt || rt) zoomAround(width / 2, height / 2, zoom * Math.exp((rt - lt) * dt), 0)
+    if (lt || rt) {
+      const z = clamp(zoom * Math.exp((rt - lt) * dt), 1, 3.5)
+      if (!journey && root.activeElement === nodes[selected]) lookAt(selected, z, 0)
+      else zoomAround(width / 2, height / 2, z, 0)
+    }
     if (rx || ry) camera(tx - rx * 560 * dt, ty - ry * 560 * dt, zoom)
   })
   viewport.addEventListener(
@@ -352,7 +392,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   listen('pointercancel', release)
   listen('resize', () => measure())
   root.addEventListener('keydown', (e) => {
-    if (journal.open || e.ctrlKey || e.altKey || e.metaKey) return
+    if (root.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey) return
     const shifts = {
       ArrowLeft: [95, 0],
       ArrowUp: [0, 95],
@@ -519,10 +559,12 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     $('townContact').textContent = 'Visit ' + seller
     $('collected').hidden = !collected
   }
+  // A bumper can open the local stall while previewing another destination.
+  const returnPin = () => nodes[usingPad() ? selected : current]
   $('townMarket').onclick = () => {
     if (journey) return
     if (current === 'Acworth') localTrade()
-    else buySupplies(nodes[current])
+    else buySupplies(returnPin())
   }
   $('townContact').onclick = () => { if (!journey && contact(current)) meetContact() }
   host.addEventListener('marketclose', () => { markSupplier(); tradeOptions() }, { signal:lifetime.signal })
@@ -540,8 +582,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
       }
       persist()
     }
-    if (current === wharf) visitWulfric(nodes[current], leave)
-    else visitNell(market, nodes[current], leave, () => showPost(market))
+    if (current === wharf) visitWulfric(returnPin(), leave)
+    else visitNell(market, returnPin(), leave, () => showPost(market))
   }
   function arrive() {
     if (!journey) return
@@ -549,6 +591,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     // Charge only a new arrival. History reconstruction also calls record().
     advanceMinutes(state, journeyMinutes(journey.miles))
     record(journey.dest, journey)
+    selected = current
     completed.push(current)
     journey = null
     pendingVisit = !!contact(current)

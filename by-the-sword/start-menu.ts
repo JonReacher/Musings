@@ -58,7 +58,8 @@ const bindings = [
   ['Sweep / rise / drop', 'X / Y / RT', 'Space / R / F'],
   ['Next item / leave', 'RB / B', 'Next item / Esc'],
   ['Regional map'],
-  ['Choose / travel', 'D-pad / A', 'Tab / Enter'],
+  ['Preview a town / travel', 'D-pad or left stick / A', 'Tab / Enter'],
+  ['Map controls / market', 'LB or RB / A', 'Tab / Enter'],
   ['Pan / zoom', 'Right stick / LT or RT', 'Drag / wheel'],
   ['Book / gifts', 'Y / X', 'Click book / gifts'],
   ['Back / pause / return home', 'B', 'Esc / Close']
