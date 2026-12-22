@@ -174,9 +174,7 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
   }
   const step = Math.sign(direction)
   if (Math.abs(direction) === 1 && adjust(el,step)) return
-  // The atlas itself is a free-panning painting. Its town list still has
-  // a defined reading order, while the book and courier windows use the grid.
-  const next = scope instanceof ShadowRoot ? cycle(choices(scope),el,step) : neighbor(scope,el,direction)
+  const next = neighbor(scope,el,direction)
   if (next) {
     focus(next)
     remember(scope,next)

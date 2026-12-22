@@ -282,7 +282,8 @@ button svg {
 .town:focus-visible {
   filter: drop-shadow(0 0 5em #fff9cf) drop-shadow(0 0 9em #ffb01d);
 }
-.town:focus-visible .ribbon {
+.town:focus-visible .ribbon,
+:host-context(.usingPad) .town:focus .ribbon {
   outline: 3px solid #fff9cf;
   border-radius: 9em;
 }
@@ -736,6 +737,16 @@ h1 {
   color: #f7e5be;
   display: block;
   white-space: nowrap;
+}
+#routePreview {
+  display: block;
+  max-width: min(21em, 56vw);
+  margin-bottom: 3px;
+  font: 18px/1.15 Fell, Georgia, serif;
+  color: #ffe3a4;
+}
+@media (max-width: 700px) {
+  #routePreview { font-size: 15px }
 }
 .flourish {
   position: relative;
@@ -1410,7 +1421,7 @@ dialog nav button[aria-pressed='true'] {
     font-size: 1.05em;
   }
 }
-:host-context(.usingPad) button:focus {
+:host-context(.usingPad) button:not(.town):focus {
   outline: 3px solid #fff3ae;
   outline-offset: -3px;
 }

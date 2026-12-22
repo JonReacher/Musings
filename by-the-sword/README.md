@@ -148,6 +148,10 @@ Open **Regional map & gifts** from the workshop journal. Select a settlement to 
 
 Leave Acworth at 07:00 and you’ll reach Wulfhamstead at 10:24. Spend 15 minutes buying supplies and take the road home to arrive at 14:03.
 
+**Xbox** — Press View to start on your town. Tap the D-pad or flick the left stick once per town. From Acworth, tap Left to preview Wulfhamstead. Read the stops, miles and arrival time. Y opens the book, X opens Gifts and B returns to the preview. Press A to take that road. On the road, choose Pause or Skip with Left or Right, then press A.
+
+Use the right stick to pan and LT/RT to zoom. LB/RB move through the map controls. From a town, one RB highlights the satchel and a second highlights Trade when available. At Nell’s stall, back out to the map and tap Right to preview Acworth. Run `node gamepad.browser.test.cjs --map` on the served build to replay the controller trip.
+
 The map files live in `atlas/`. The build bundles the interface with the game and copies its illustrations, fonts and licenses from `textures/kingdoms/`. The map loads those assets when opened.
 
 ### Straw knight browser test

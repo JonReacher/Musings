@@ -21,10 +21,7 @@ function currentScope(): Scope {
 }
 
 function tabs(scope: Scope, step: number, secondary = false) {
-  if (scope instanceof ShadowRoot) {
-    focus(choices(scope,step > 0 ? '#atRest,#pauseJourney' : '#openGifts')[0])
-    return
-  }
+  if (scope instanceof ShadowRoot) return
   const start = scope.querySelector('#startMenu')
   let selector = '', selected = ''
   if (scope.id === 'desk' || scope.id === 'atelier' || start) {
@@ -198,10 +195,8 @@ export function controller(getRoom: () => ReturnType<typeof workshop>,
     if (id === 'working' || (scope instanceof HTMLElement && scope.inert)) return
     if (id === 'heat') view(input,'heat')
     const handler = padHandlers.get(scope)
-    if (handler) {
-      handler(input)
-      if (!(scope instanceof ShadowRoot)) return
-    }
+    // The atlas owns its spatial selection, camera and road controls.
+    if (handler) return handler(input)
     if (scope instanceof HTMLDialogElement) {
       if (press === 'b' && scope.hasAttribute('data-required')) return
       if (press === 'b' && id === 'commissionBoard' && choices(scope, '#allOrders').length) return byId('allOrders').click()
@@ -209,10 +204,6 @@ export function controller(getRoom: () => ReturnType<typeof workshop>,
       if (press === 'b' || (press === 'menu' && scope.querySelector('#startMenu'))) return scope.close()
       if (press === 'x' && scope.querySelector('#eraseKey')) return byId('eraseKey').click()
       if (press === 'y' && scope.querySelector('#doneKey')) return byId('doneKey').click()
-    } else if (scope instanceof ShadowRoot) {
-      if (press === 'b') return scope.getElementById('leaveMap')!.click()
-      if (press === 'x') return scope.getElementById('openGifts')!.click()
-      if (press === 'y') return scope.getElementById('journalOpen')!.click()
     } else {
       if (press === 'menu') return byId('help').click()
       if ((id === 'world' || id === 'desk') && !scope.classList.contains('testing') && press === 'view') return room.map()

@@ -494,3 +494,9 @@ Keep the draft in the dialog. The [local checkout](../shift.ts) and [away checko
 Keep the [atlas](../atlas/map.js) open until the wagon reaches Acworth. Closing a stall, reading a letter or loading a save must never move the smith to River Gate. On the road, Back pauses and focuses Resume. Away from home, show the same route time as the map and focus **Stay here** so a second press cannot start a trip. A smith can still visit another market before returning.
 
 Use the [existing log](../atlas/roads.ts) to recover the last valid town and unfinished journey when entering a career. The map remains modal so the workshop stays inaccessible. Reuse the ordinary journey for the return, including Skip. The arrival alone advances the calendar, staff and deadlines. Keep the existing counters for one basket and one supplier visit per arrival.
+
+## 2026-12-22 · D05 · Choose a town on Xbox
+
+Use the [unscaled painting](../atlas/roads.ts) for directional selection. Prefer nearby towns in front and penalize sideways distance. Panning, screen size and zoom cannot change which town is next. Route the journey by actual road miles from the wagon. The player can preview several towns without making a visit or spending time.
+
+The [input poller](../gamepad.ts) reports the first direction after neutral as well as the usual menu repeat. Use the first direction on the painting so a held stick or diagonal wobble cannot cross several towns. Keep LB/RB for deliberately choosing controls, including a market after cancelling. The [map](../atlas/map.js) keeps the preview in memory while the player consults the book or Gifts. A new map starts at the saved location. No preview enters the save.

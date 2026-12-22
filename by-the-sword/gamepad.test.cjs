@@ -38,10 +38,13 @@ const start = at(320)
 assert(Math.abs(start.lx-.5)<1e-6)
 assert(Math.abs(Math.hypot(start.rx,start.ry)-1)<1e-6)
 device.axes = [0,0,0,0]
+at(330) // release the left stick before the D-pad tap
 device.buttons[13].pressed = true
 assert.equal(at(350).direction,2)
+assert.equal(samples.at(-1).directionStart,2)
 assert.equal(at(729).direction,0)
 assert.equal(at(730).direction,2)
+assert.equal(samples.at(-1).directionStart,0)
 assert.equal(at(844).direction,0)
 assert.equal(at(845).direction,2)
 device.buttons[13].pressed = false
@@ -66,6 +69,7 @@ assert.equal(at(1950).direction,0,'small diagonal wobble keeps the same axis')
 assert.equal(at(2280).direction,1)
 device.axes = [.1,.88,0,0]
 assert.equal(at(2300).direction,2)
+assert.equal(samples.at(-1).directionStart,0)
 device.buttons[14].pressed = true
 assert.equal(at(2340).direction,-1,'D-pad takes priority')
 device.buttons[14].pressed = false
@@ -78,3 +82,25 @@ assert.equal(at(2400).direction,0,'start threshold is higher')
 window.dispatchEvent(new Event('pagehide'))
 assert.equal(next,null)
 console.log('Pad discovery, dead zone, stick scaling, repeat delay, focus and teardown passed')
+
+// The painting must remain navigable from every starting town after a layout change.
+const atlas = buildSync({
+  entryPoints:[require.resolve('./atlas/roads.ts')],bundle:true,
+  format:'iife',globalName:'roads',write:false,
+}).outputFiles[0].text
+const {names,towns,nextTown} = runInNewContext(atlas+';roads')
+assert.equal(nextTown('Acworth',-1),'Wulfhamstead')
+assert.equal(nextTown('Wulfhamstead',1),'Acworth')
+for (const from of names) {
+  const reached = new Set([from])
+  for (const here of reached) {
+    for (const direction of [-1,1,-2,2]) {
+      const next = nextTown(here,direction)
+      const axis = Math.abs(direction)-1
+      assert((towns[next][axis]-towns[here][axis])*direction >= 0)
+      reached.add(next)
+    }
+  }
+  assert.equal(reached.size,12,from)
+}
+console.log('Directional selection reaches all twelve towns from every starting town')

@@ -25,7 +25,7 @@ function installPad() {
   })
   window.seek = async selector => {
     // Steer toward the visible target, one real pad press at a time. A change
-    // of journal leaf uses a trigger. Atlas pins keep their reading order.
+    // of journal leaf uses a trigger.
     const seen = []
     for (let i=0; i<50; i++) {
       const el = document.activeElement.shadowRoot?.activeElement ?? document.activeElement
@@ -36,8 +36,6 @@ function installPad() {
       const from = el.getBoundingClientRect(), to = target.getBoundingClientRect()
       if (el.closest('.leaf') && target.closest('.leaf') && el.closest('.leaf') !== target.closest('.leaf'))
         await window.tap(target.closest('.leaf').previousElementSibling ? 'rt' : 'lt')
-      else if (el.getRootNode() instanceof ShadowRoot && !el.closest('dialog'))
-        await window.tap('down')
       else if (el.closest('#catalog') && target.closest('#purchase'))
         await window.tap('down')
       else if (to.bottom <= from.top+1) await window.tap('up')
