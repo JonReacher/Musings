@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+import { acceptRequest, fenOffer, masterworkOffer } from './customer-trade'
+import { servedWorld } from './replay-fixture'
+import { advanceMinutes, secureIron } from './shift'
+import { calendarMinute } from './transactions'
+
+export function until(state,day:number,minute=420) {
+  advanceMinutes(state,(day-1)*1440+minute-calendarMinute(state.shop))
+}
+
+export function beforeSummer(minute=1200) {
+  const state = servedWorld(22)
+  state.shop.xp = 620
+  assert(secureIron(state))
+  const agnes = state.customers!.buyers.find(b=>b.id==='agnes')!
+  const terms = fenOffer(state,masterworkOffer(state,agnes))!
+  assert(acceptRequest(state,terms))
+  until(state,21,minute)
+  return state
+}

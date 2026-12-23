@@ -6,6 +6,7 @@ import { demand, recordDemand } from './demand'
 import { destinations } from './gifts'
 import { partName } from './partNames'
 import { transferRecord } from './provenance'
+import { embargo, musterPremium } from './seasons'
 import { advanceWork } from './shift'
 import { grade, slots } from './smithy'
 import { calendarMinute, claimItem, river } from './transactions'
@@ -27,13 +28,15 @@ export function marketPrice(state:Career, regionId:string, type:number, part:num
   // The lowest bit chooses daggers. The next four choose the other families.
   const variant = (state.customers!.seed >>> [1,2,3,0,4][type]) & 1
   const preferred = grade(part) + ((variant === 0) === local ? 0 : 5)
-  const premium = part === preferred ? 10 : 6
+  const war = embargo(state.shop!)
+  const muster = war?.town===market.kingdom && war.weapon===type ? musterPremium : 0
+  const premium = (part === preferred ? 10 : 6) + muster
   const {count,discount,recovery} = demand(state,regionId,type,part,premium)
   const bonus = premium - discount
   const gross = value + bonus
   const fee = local ? 0 : market.fee
   const closed = !local && state.shop!.day % 7 === 0
-  return {regionId,preferred,premium,count,recovery,bonus,gross,fee,paid:gross-fee,closed}
+  return {regionId,preferred,premium,muster,count,recovery,bonus,gross,fee,paid:gross-fee,closed}
 }
 
 export function regionalQuote(state:Career, id:number, regionId:string) {

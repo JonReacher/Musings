@@ -1300,13 +1300,31 @@ dialog nav button[aria-pressed='true'] {
   stroke: #812122;
   stroke-width: 5;
 }
-.town .rebel-flag {
+.town .royal-flag, .town .rebel-flag {
   position: absolute;
   left: 54%;
   top: -8%;
   width: 43%;
   height: auto;
   filter: drop-shadow(1px 1px 1px #25070799);
+}
+.town .royal-flag {
+  left: 13%;
+  top: -13%;
+  width: 39%;
+  pointer-events: none;
+}
+.town.here .royal-flag {
+  top: 9%;
+  left: -3%;
+}
+.town[data-seat='Eorlstan'] .royal-flag {
+  top: 11%;
+  left: -5%;
+}
+.journal-row .name small {
+  display: block;
+  font-size: .76em;
 }
 .town.rebel:not(.here) .ribbon svg {
   filter: brightness(0.28) saturate(0.5);

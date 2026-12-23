@@ -1,20 +1,24 @@
 import { post } from './cashbook'
-import { names } from './atlas/roads'
+import { names, rebelSeat } from './atlas/roads'
+import { embargo, havenIron } from './seasons'
 import { billets, bundles } from './billets'
-import { daggerShortfall, nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
+import { daggerShortfall, fenUnclaimed, localStock, nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
 import { recordCharcoal } from './contacts'
 import { advanceWork } from './shift'
 import { calendarMinute } from './transactions'
 import type { Career } from './career'
 
-const goods = [...supplies, billets[1]]
+const goods = [...supplies, billets[1], havenIron]
 type Product = typeof goods[number]
 export function marketGoods(state: Career) {
   const trip=state.travel
   const town=trip?.destinations.at(-1)
   if (!town || !names.includes(town) || town==='Acworth' || trip.underway ||
       state.marketVisit === trip.destinations.length) return []
-  return goods.filter(g=>g.id!=='wulfhamstead' || town==='Wulfhamstead')
+  return goods.filter(g=>{
+    if (g.id==='blackfen') return town===rebelSeat && embargo(state.shop!) && fenUnclaimed(state.shop!)
+    return g.id!=='wulfhamstead' || town==='Wulfhamstead'
+  })
 }
 export type Basket = Partial<Record<Product['id'],number>>
 
@@ -34,7 +38,8 @@ export function marketQuote(state: Career, basket: Basket) {
     allowance.metal += count * ('metal' in good ? good.metal : 1)
     allowance.fuel += count * ('fuel' in good ? good.fuel : 0)
   }
-  const fits = !stock || (allowance.metal <= stock.metal && allowance.fuel <= stock.fuel)
+  const fits = (basket.blackfen ?? 0)<=1 &&
+    (!stock || (allowance.metal <= stock.metal && allowance.fuel <= stock.fuel))
   return {
     town,stock,allowance,fits,
     minute:calendarMinute(state.shop), price, minutes:billets[1].minutes,
@@ -47,6 +52,7 @@ export function buyMarket(state: Career, basket: Basket, minute: number) {
   if (!quote?.allowed || quote.minute !== minute) return false
   const s = state.shop!
   if (!reserveWeekly(s,quote.town,quote.allowance)) return false
+  if (basket.blackfen) s.blackfen!.collectedWeek = localStock(s).week
   const lesson = quote.town === 'Wulfhamstead' && nellOrder(state)
   state.marketVisit = state.travel!.destinations.length
   const receipt = goods.filter(g=>basket[g.id]).map(g=>supplyQuantity(g,basket[g.id]!)).join(', ')
@@ -59,7 +65,7 @@ export function buyMarket(state: Career, basket: Basket, minute: number) {
   for (const good of goods) {
     const count = basket[good.id]
     if (!count) continue
-    if (good.id === 'wulfhamstead') {
+    if ('minutes' in good) {
       s.billets ??= {}
       s.billets[good.id] = bundles(s,good.id) + count
     } else receive(s,good,count)

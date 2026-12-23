@@ -1,3 +1,5 @@
+import {fenRoute,seasonNews} from './season-news'
+import {embargo,metalChange,seasonName} from './seasons'
 import {masterControl} from './specialist-book'
 import { spareStamina } from './opening'
 import { benchPrice, post } from './cashbook'
@@ -293,9 +295,10 @@ function independentPage(){
    sale?'Dagger #'+sale.id+' earned one renown at River Gate on day '+sale.day+'.':
    'A marked Common or better dagger sold from stock earns one renown the first time.'
  const leads=s.shift.rep<2&&level(s)<12?'Sword work · Reach Smithing 12, or earn renown for Lady Mara (1) and Iven (2).':''
- return '<small>River Gate · Day '+s.day+'</small><p>'+work+'</p><div class="by">'+trade+'</div>'+
+ return '<small>River Gate · Day '+s.day+' · '+seasonName(s.day)+'</small><p>'+work+'</p><div class="by">'+trade+'</div>'+
    action('Commissions · '+available.length+' available',commissions,true,'reviewOffers')+
    customerNote(state)+
+   (s.seasons?.length || s.blackfen ? '<p class="realmNews">'+seasonNews(s)+'</p>' : '')+
    (leads?'<p>'+leads+'</p>':'')
 }
 function guidance(){
@@ -474,17 +477,20 @@ function trade(){
  const low=!stock.metal||!stock.fuel
  const recovery=forageOffer(state)
  const found=[recovery.iron&&recovery.iron+' iron ore',recovery.coal&&recovery.coal+' charcoal'].filter(Boolean).join(' + ')
- const fen=s.blackfen?purchase(fenIron,'buy-blackfen','Separate supply'):''
+ const war=embargo(s)
+ const fen=s.blackfen?(war?'<p id="fenDetour"><b>Blackfen iron</b> · '+fenRoute(s)+'</p>':
+   purchase(fenIron,'buy-blackfen','Separate supply')):''
  function purchase(good:LocalGood,id:string,hint=''){
    const {price,available,minutes,allowed}=localQuote(state,good,1)
    const label='minutes' in good?good.name+' billet':supplyQuantity(good,1)
-   const terms=available?available+' available · '+forecast(s,minutes):'Sold out · Restock day '+reset
+   const terms=available?available+' available · '+forecast(s,minutes):
+     good===fenIron?fenRoute(s):'Sold out · Restock day '+reset
    return action(label+' · '+price+' silver →<div class="by">'+terms+(hint?'<br>'+hint:'')+'</div>',
      ()=>supplyShop(state,document.body,commit,{local:good}),allowed,id)
  }
- return marketsButton()+fen+'<small>Acworth · Restock day '+reset+'</small>'+
+ return marketsButton()+(s.independent?'<p class="realmNews">'+seasonNews(s)+'</p>':'')+fen+'<small>Acworth · Restock day '+reset+'</small>'+
  (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. '+(s.independent?'Check Regional markets before you travel.':'Take silver to Nell in Wulfhamstead. Buy everything in one visit.')+'</p>'+road:'')+
- '<p>Two swords a week · '+stock.metal+' metal lots and '+stock.fuel+' charcoal available. Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
+ '<p>'+(metalChange(s,'Acworth')?'':'Two swords a week · ')+stock.metal+(stock.metal===1?' metal lot and ':' metal lots and ')+stock.fuel+' charcoal available. Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
  supplies.map(good=>{
    const hint=good.id==='dagger'?'Smelt with 1 charcoal':good.id==='ore'?'Refine with 2 charcoal':''
    return purchase(good,'buy'+(good.material??'-dagger'),hint?hint+' → 2 wrought iron · '+wroughtCost+' silver total':'')

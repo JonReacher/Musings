@@ -1,3 +1,4 @@
+import { metalChange } from './seasons'
 import { post } from './cashbook'
 import { firstWeapon } from './apprenticeship'
 import type { Career } from './career'
@@ -35,7 +36,15 @@ function rawInputs(s: Shop, type: number, count: number) {
 // Days 1–7, 8–14, … . Looking at the stock never mutates a save.
 export function localStock(s: Shop): WeeklyStock {
   const week = Math.floor((s.day - 1) / 7)
-  return s.market?.week === week ? s.market : { week, ...rawInputs(s,0,2) }
+  if (s.market?.week === week) return s.market
+  const {metal,fuel} = rawInputs(s,0,2)
+  return {week,metal:metal+metalChange(s,'Acworth'),fuel}
+}
+
+// Trade and the Haven counter draw against the same right, even on a
+// checkout that finishes after midnight in the next week.
+export function fenUnclaimed(s:Shop) {
+  return !!s.blackfen && s.blackfen.collectedWeek !== localStock(s).week
 }
 
 // The cloth town has more fuel for the dye houses and less metal than
@@ -44,7 +53,7 @@ export function weeklyStock(s:Shop, town:string) {
   if (town === 'Acworth') return localStock(s)
   if (town !== 'Wulfhamstead' || !s.independent) return
   const week = Math.floor((s.day - 1) / 7)
-  return s.woolfordStock?.week === week ? s.woolfordStock : {week,metal:3,fuel:18}
+  return s.woolfordStock?.week === week ? s.woolfordStock : {week,metal:3+metalChange(s,town),fuel:18}
 }
 
 export function reserveWeekly(s:Shop, town:string, order:Pick<WeeklyStock,'metal'|'fuel'>) {
@@ -119,7 +128,7 @@ export function receive(s: Shop, good: Supply, count: number) {
   }
 }
 
-export function supplyQuantity(good: Supply | typeof billets[number], count: number) {
+export function supplyQuantity(good: Supply | Pick<typeof billets[number],'id'|'name'|'minutes'>, count: number) {
   if ('minutes' in good) return count + ' ' + good.name + (count === 1 ? ' billet' : ' billets')
   const amount = count * good.count
   const name = good.id === 'dagger' ? 'worn dagger' + (amount === 1 ? '' : 's') : good.label

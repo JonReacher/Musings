@@ -4,7 +4,8 @@ import template from './atlas.html' with { type: 'text' }
 import styles from './atlas.css' with { type: 'text' }
 import { names, rebelSeat, towns, roads, nextTown, routeBetween, journeyMinutes, journeyState } from './roads'
 import { advanceMinutes, finishTime } from '../shift'
-import { provinces, drawTerritories, parchment } from './illustration'
+import { alliance, banners, embargo, havenIron, realmName, seasonDays, seasonName } from '../seasons'
+import { banner, provinces, drawTerritories, parchment } from './illustration'
 import { mapMusic } from './music'
 import { destinations, letters } from '../gifts'
 import { nellOrder } from '../supplies'
@@ -64,7 +65,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   const contact = n => n === market.kingdom ? market.contact : n === wharf && state.supplier ? ironMerchant.name : ''
   let pendingVisit = !underway && !!contact(current) && state.travel?.pendingVisit === current
   $('current').textContent = current
-  $('restLabel').textContent = current === rebelSeat ? 'Rebel territory' : 'Current location'
+  $('restLabel').textContent = current === rebelSeat ? 'Bastards Reach' : 'Current location'
   traveler.setAttribute('aria-label', 'Your horse and wagon in ' + current)
   function persist() {
     state.travel = { destinations: completed }
@@ -100,13 +101,14 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     const [x, y, w, h] = towns[n]
     const town = (nodes[n] = document.createElement('button'))
     town.className = 'town'
+    town.dataset.seat = n
     town.style.cssText = '--tw:' + w + 'em;--th:' + h + 'em;' + spriteStyle(n)
     position(town, x, y)
     town.innerHTML =
       '<span class="town-inner"><span class="sprite"></span><span class="ribbon"></span></span>'
     if (n === rebelSeat) {
       town.classList.add('rebel')
-      town.title = 'Bastards Haven · Rebel territory'
+      town.title = 'Bastards Haven · Seat of Bastards Reach'
       town.querySelector('.town-inner').insertAdjacentHTML(
         'beforeend',
         `<svg class="rebel-flag" viewBox="0 0 54 47" aria-hidden="true">
@@ -145,6 +147,43 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
       else travel(n)
     })
   }
+  let flags = banners(state.shop)
+  function realmNote(n) {
+    if (n === rebelSeat) {
+      const s = state.shop, war = embargo(s)
+      const label = 'Bastards Reach · Independent'
+      if (!war || !s.blackfen) return label
+      const day = s.day + Math.floor((s.shift.minute + journeyMinutes(routeTo(n).miles)) / 1440)
+      if (day >= war.day + seasonDays) return label + ' · Embargo ends before arrival'
+      if (s.blackfen.collectedWeek === Math.floor((day-1)/7)) return label + ' · Billet already collected'
+      return label + ' · Blackfen billet ' + havenIron.price + ' silver'
+    }
+    if (!state.shop.independent) return ''
+    const crown = flags[n], war = embargo(state.shop), pact = alliance(state.shop)
+    const notes = []
+    if (crown !== n || names.some(t => t !== n && flags[t] === crown)) notes.push('Flag of ' + crown)
+    if (war && (crown === war.crown || crown === war.rival))
+      notes.push('War with ' + realmName(crown === war.crown ? war.rival : war.crown))
+    if (pact && (crown === pact.crown || crown === pact.ally))
+      notes.push('Allied with ' + (crown === pact.crown ? pact.ally : pact.crown))
+    return notes.join(' · ')
+  }
+  function refreshFlags() {
+    flags = banners(state.shop)
+    for (const n of names) {
+      const town = nodes[n], crown = flags[n]
+      if (state.shop.independent && n !== rebelSeat && town.dataset.crown !== crown) {
+        town.querySelector('.royal-flag')?.remove()
+        town.querySelector('.town-inner').insertAdjacentHTML('beforeend', banner(crown))
+        const land = root.querySelector('[data-realm="' + n + '"]')
+        land.setAttribute('fill', provinces[crown][0])
+        land.style.setProperty('--ink', provinces[crown][0])
+      }
+      town.dataset.crown = crown
+      const note = realmNote(n)
+      town.setAttribute('aria-description', [note, n === wharf ? town.title : contact(n)].filter(Boolean).join(' · '))
+    }
+  }
   function drawRoad(group, d) {
     let line
     for (const cls of ['dirt', 'track']) {
@@ -178,7 +217,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     const preview = $('routePreview')
     preview.hidden = !route
     preview.textContent = route ? '→ ' + route.legs.map(leg => leg.to).join(' → ') : ''
-    if (hover === rebelSeat) preview.textContent += ' · Rebel territory'
+    const note = hover && realmNote(hover)
+    if (note) preview.textContent += ' · ' + note
     $('instruction').textContent = route
       ? route.miles + ' mi · Arrive ' + arrival(route.miles)
       : travelHint()
@@ -544,13 +584,14 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     pin.className = 'supplier'
     pin.textContent = ironMerchant.name
     town.title = ironMerchant.name + ' · Iron merchant'
-    town.setAttribute('aria-description', town.title)
+    town.setAttribute('aria-description', [realmNote(wharf), town.title].filter(Boolean).join(' · '))
     town.querySelector('.town-inner').append(pin)
   }
   markSupplier()
   // Render options on every arrival and restored visit, independently of
   // the one-time greeting. Opening a stall never starts another journey.
   function tradeOptions() {
+    refreshFlags()
     const local = current === 'Acworth'
     if (!hover) $('instruction').textContent = travelHint()
     const collected = !local && state.marketVisit === completed.length
@@ -620,7 +661,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     arrivalTimer = setTimeout(
       () =>
         ($('restLabel').textContent =
-          current === rebelSeat ? 'Rebel territory' : 'Current location'),
+          current === rebelSeat ? 'Bastards Reach' : 'Current location'),
       3000,
     )
     if (!wide() || zoom > 1 || baseH + topInset > height) lookAt(current, zoom, 380)
@@ -636,6 +677,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     $('townIndex').setAttribute('aria-pressed', String(!log))
     $('logIndex').setAttribute('aria-pressed', String(log))
     $('summary').textContent =
+      (state.shop.independent ? seasonName(state.shop.day) + ' · Day ' + state.shop.day + ' · ' : '') +
       visited.size +
       ' of ' +
       names.length +
@@ -670,13 +712,15 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
       for (const { name, miles } of choices) {
         const row = document.createElement('button')
         row.className = 'journal-row'
-        row.style.borderLeft = '4px solid ' + provinces[name][0]
+        row.style.borderLeft = '4px solid ' + provinces[flags[name]][0]
+        const note = realmNote(name)
+        if (note) row.setAttribute('aria-description', note)
         row.innerHTML =
           '<span class="sprite" style="' +
           spriteStyle(name) +
           '"></span><span class="name">' +
           name +
-          (name === rebelSeat ? '<small class="rebel-note">Rebel territory</small>' : '') +
+          (note ? '<small class="realm-note' + (name === rebelSeat ? ' rebel-note' : '') + '">' + note + '</small>' : '') +
           (name === wharf && state.supplier ? '<small>' + ironMerchant.name + ' · Iron merchant</small>' : '') +
           '</span><small>' +
           (miles ? miles + ' mi · ' + arrival(miles) : 'You are here') +

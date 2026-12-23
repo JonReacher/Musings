@@ -1,3 +1,4 @@
+import { fenRoute } from './season-news'
 import { refusalDays, served, type Career } from './career'
 import { contestFor, contestReport, courseFor, courses, entryFee } from './contests'
 import { districts, latestPurchase, type Buyer, type CustomerRequest } from './customers'
@@ -92,7 +93,7 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
     '<div>Forge → Make for stock (Smithing '+skill(terms.need.type,tier)+'). Deliver here in Customers. No deadline.</div>'+
     '<div class="requestWhy">Use an unequipped piece outside sets and orders. Stock value must be '+price+' silver or less.</div>'+
     (history ? '<div class="requestWhy">'+history+'</div>' : '')+
-    (terms.source ? '<div class="requestWhy">Collect at Trade. At the Forge choose the Blackfen billet and two wrought iron bars.</div>' : '')+
+    (terms.source ? '<div class="requestWhy">'+fenRoute(state.shop!)+' At the Forge choose the Blackfen billet and two wrought iron bars.</div>' : '')+
     (terms.masterwork && !inspection ? '<div class="requestWhy">Forge a signed sword for stock. Aim for 90 or more at all three stations.</div>' : '')+
     (b.accepted ? picker : '')+inspection+
     '<div class="orderActions">'+(b.accepted ? '' : '<button id="acceptRequest" class="orderPrimary">Accept request</button>')+
