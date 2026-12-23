@@ -588,3 +588,9 @@ Give the improved bench a tool worth passing on. Its master’s hammer keeps the
 Let a former apprentice take over without drawing a worker away from an active job. Eadric starts with another mark. An old blank and a staff drawing retain the signature under which the workshop reserved them. Keep the same stock, workshop skill, workers, history and calendar. The heir gets every obligation even when the player chooses a different sword for the ceremony.
 
 Use a named recovery save so the player can load the former career from either familiar menu or download it separately. Check that save before writing the new owner. One handover is enough to test a generation. Record the balance on that day because the seller’s letter should still make sense years after repayment. The link beside it follows the current job, so reading the letter cannot reopen a refused order.
+
+## 2026-12-23 · 36 · Integration
+
+Use the courier’s arrival time to decide when a gift earns standing. At River Gate that can change who comes to the door. Count a gift delivered at midnight in the visit check, alongside other news through midnight. A later arrival waits for the next check. Sleeping through the delivery, pausing work to read a letter and restoring a save must give the same opportunities.
+
+Keep the last sandbox step as an integration check. The [comparison](../integration.test.ts) ties credit, succession, timed deliveries and payroll to one summer morning. Use the [independent career](../freedom.test.ts) to check that a smith can still prosper locally across seasons. Player feedback on those choices and the physical control and laptop checks remain the next evidence to collect.

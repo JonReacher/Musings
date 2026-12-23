@@ -115,6 +115,9 @@ const { installPad } = require('./pad-fixture.cjs')
     assert.match(await portrait('wulfric'),/Wulfric.*Wren sent you.*Two bars/is)
     await page.reload()
     await page.waitForSelector('.conversation .primary:focus')
+    // A pending visit can open before the first controller poll on reload.
+    // Let discovery see a neutral pad before pressing B.
+    await page.evaluate(()=>window.sample())
     await tap('b')
     await backAt('.town.here')
     assert.equal((await read()).silver,48)

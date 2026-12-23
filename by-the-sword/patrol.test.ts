@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { acceptCommission, deliver, evaluatePatron, offers, releaseBrief } from './career'
+import { sendGift, settleGifts } from './gifts'
 import { patrolSale, secondWatch } from './patrol'
 import { advanceMinutes, advanceWork, init, rest } from './shift'
 import { fresh } from './smithy'
@@ -78,6 +79,27 @@ for (const intent of [1,0]) {
   assert.equal(reputation(unrelated,river),before)
   assert.equal(follow(unrelated).length,0)
 }
+// At zero standing, a loss before a gift costs nothing. A loss after
+// the courier arrives must cost one, even during one uninterrupted rest.
+for (const early of [true,false]) {
+  const run = handover(0)
+  run.shop.shift.rep = 0
+  const id = ++run.shop.serial
+  run.shop.items.push({id,type:0,parts:[1,1,1,1],...stamp,results:{hammer:{score:80}}})
+  if (!early) advanceMinutes(run,330)
+  assert(sendGift(run,id,river,()=>{}))
+  const split = reload(run)
+  advanceMinutes(split,early ? 60 : 30)
+  settleGifts(split)
+  for (const state of [run,split]) {
+    assert(rest(state))
+    assert.equal(state.patrol.standing,early ? -1 : 0)
+    assert.equal(reputation(state,river),early ? 1 : 2)
+  }
+  assert.deepEqual(reload(run),reload(split))
+}
+console.log('A lost patrol counted the earlier gift only. One rest matched stopping at the first report.')
+
 const midnight = handover()
 midnight.shop.shift.minute = 1200
 midnight.patrol.sold = 1200

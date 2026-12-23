@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 39 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 40 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -192,6 +192,8 @@ The [encounter demo](encounters/README.md) also has eight experimental commissio
 ### The Twelve Kingdoms
 
 Open **Regional map & gifts** from the workshop journal. Select a settlement to send the wagon along the shortest route, or open the satchel to choose from all twelve. Drag to pan and pinch or scroll to zoom. The book shows your journeys. Use **Gifts** or a town’s envelope for the original courier contacts.
+
+A gift earns standing when it arrives. For example, at Smithing 30 with no renown, send Lady Mara a sword with a hammer score of at least 70 by 23:00. Her first good gift earns two renown in time for Edwin’s morning visit, provided you keep both points. A courier who leaves a minute later misses the midnight check. You can sleep through the delivery and read her reply in **Gifts**.
 
 **B**, **Esc** or **Close** backs out one panel at a time. On the road it pauses the wagon. Resume or skip to arrive. In another town, check your arrival time and choose **Travel home to Acworth** or **Stay here**. The workshop is available once you arrive in Acworth and close the map. Reloading resumes your town or journey, including a deliberate pause.
 

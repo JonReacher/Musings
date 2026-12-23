@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { accounts } from './accounts'
+import { marketPrice, regionalQuote, sellAtMarket } from './regional-markets'
+import { parseSave, serializeSave } from './save-file'
+import { river } from './transactions'
 import { newCareer } from './new-career'
 import { acceptCommission, declineOffer, deliver, offers } from './career'
 import { invite, passSection, sellStock } from './apprenticeship'
@@ -152,7 +156,7 @@ assert(buySupply(broke,'ore'))
 assert(!broke.active && !broke.shop.apprentice)
 console.log('Empty market, novice recovery with and without refined iron, and paid weekly restock passed')
 
-const shoes = newCareer()
+const shoes = newCareer('independent',22)
 for (let i=0;i<4;i++) {
   if (!shoes.shop.stock[2]) {
     assert(buySupply(shoes,'ore'))
@@ -222,3 +226,33 @@ assert(sellStock(sword,0))
 assert(!sword.shop.independent.sale && !sword.shop.shift.rep)
 assert(!sword.count && sword.silver>0)
 console.log('Local horseshoe business funded a first sword, restored at quench with only the wheel bonus')
+
+// Continue the actual horseshoe opening. Buy everything out of proceeds,
+// including in an embargo, and sell one personal sword locally each week.
+let home = sword
+const start = home.silver
+let earned = 0
+for (let week=0;week<24;week++) {
+  do nextMorning(home)
+  while ((home.shop.day-1)%7)
+  for (const job of offers(home)) assert(declineOffer(home,job,home.shop.day))
+  assert.equal(offers(home).length,0)
+  assert(buySupply(home,'ore',2) && buySupply(home,'charcoal',5))
+  for (const recipe of [1,1,2,2]) {
+    assert(refine(home.shop,recipe))
+    advanceWork(home,30)
+  }
+  const blade = marketPrice(home,river,0,1,0).preferred
+  const piece = forge(home,0,[blade,1,1,1])
+  const quote = regionalQuote(home,piece.id,river)!
+  assert(quote.paid>7 && sellAtMarket(home,quote))
+  earned += quote.paid-7
+  home = parseSave(serializeSave({name:'Home',date:1,data:home})).data
+  assert(!sellAtMarket(home,quote))
+  assert.equal(home.silver,start+earned)
+  assert.equal(accounts(home).change,home.silver)
+  assert(!home.active && !home.count && !home.travel && !home.succession && !accounts(home).wages)
+}
+assert.equal(home.shop.seasons.length,2)
+assert.equal(new Set(home.customers.marketSales.map(i=>i.dealId)).size,24)
+console.log('Day',home.shop.day,'· 24 more local swords netted',earned,'silver without trips, hires or patron work.')

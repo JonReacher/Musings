@@ -7,7 +7,8 @@ import { finishTrip, visitBuyer } from './trade-trips'
 import { billet, billets, bundles, concessionPrice, fenIron } from './billets'
 import { supplies, supplyOffer, supplyQuantity, fenUnclaimed, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
 import { reserved } from './sets'
-import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
+import { settleGifts } from './gifts'
+import {river,transferItem,changeReputation,calendarMinute} from './transactions'
 import { changeSeason, embargo } from './seasons'
 import { settleContests } from './contests'
 import { settlePatrol } from './patrol'
@@ -260,11 +261,13 @@ export function advanceMinutes(state, minutes) {
     x = init(s)
   delete x.justWoke
   const crew = assistants.map(person => ({person, w: worker(s, person)}))
-  // Split only at buyer visits. Let payroll and the new date take
-  // effect first for a midnight arrival, as for personal delivery.
+  // Resolve a gift before a later patrol or visitor can use its standing.
+  // A midnight buyer still sees the new date and the books after payroll.
   while (minutes>0) {
     const now = calendarMinute(s)
-    const stop = Math.min(...crew.map(({w})=>w.queue[0]?.trade?.handover ?? Infinity))
+    let stop = Math.min(...crew.map(({w})=>w.queue[0]?.trade?.handover ?? Infinity))
+    for (const gift of state.shipments ?? [])
+      if (gift.status==='sent' && gift.arrival>now) stop = Math.min(stop,gift.arrival)
     const step = Math.min(minutes,Math.max(0,stop-now))
     if (step) advanceInterval(state,crew,step)
     minutes -= step
@@ -287,6 +290,7 @@ function advanceInterval(state, crew, minutes) {
     settleContests(state, s.day * 1440)
     x.minute = 0
     s.day++
+    settleGifts(state)
     changeSeason(state)
     for (const {person, w} of crew) {
       w.energy = 100
@@ -318,8 +322,8 @@ function advanceInterval(state, crew, minutes) {
   }
   x.minute += minutes
   identifyOrders(x)
-  advanceShipments(state)
   settlePatrol(state, calendarMinute(s))
+  settleGifts(state)
   settleContests(state, calendarMinute(s))
   advanceQueues(state, crew, minutes)
 }
