@@ -522,7 +522,7 @@ The [customer book](../README.md#fifteen-customers) gives a smith a reason to ch
 
 Each independent career draws [fifteen buyers](../customers.ts) across River Gate, Woolford and the Wharf. Two neighbors and a professional contact stay fixed. The fourth connection crosses regions and can change with the seed. Needs, preferred parts and budgets can change too. Sell ordinary tools, earn renown, visit a market or use the existing relationships. Opening a page has no cost.
 
-A [sale from stock](../customer-trade.ts) fills one need immediately. Compare the part and workmanship bonuses with the customer’s spending limit. You can keep an expensive blade for someone else. The first qualifying public dagger earns the usual one renown. Wren’s private business stays private. A deal reveals the buyer’s contacts and a clue about what an unmet contact likes.
+A [sale from stock](../customer-trade.ts) fills one need immediately. Compare the part and workmanship bonuses with the customer’s spending limit. You can keep an expensive blade for someone else. The first qualifying public dagger earns the usual one renown. Wren never spreads the word herself. The smith can [invite a witness](#allegiance-and-influence). A deal reveals the buyer’s contacts and a clue about what an unmet contact likes.
 
 ### Word of mouth
 
@@ -539,6 +539,14 @@ A buyer can pay for a specific part and a minimum score in the stage they value.
 The starting minimum is 75. If the buyer’s last purchase or a current recommendation shows 90 or better in that stage, they expect 90. The offer starts at the value of a Fine Tier I piece plus the two stock bonuses. A higher standard adds another six silver. The buyer’s budget caps the total. A small purse can make a demanding customer worth turning down. An accepted job costs no time to keep open and pays only at handover. Refusal or release sets aside just that request for three days.
 
 After a sale in the book, the buyer has work again from the following day. The watchman who wanted a secure hold on a wet quay might need a dark grip for the night watch. If the last sword already had that grip, he wants a different pommel so he can tell them apart. Each customer has three purposes. From the third purchase onward, buyers can specify a change from the last piece of the same family. They prefer combinations they have yet to own, then the ones they bought longest ago. The original fitting stays part of the request. A smith can often influence the next order by changing an optional part today.
+
+### Allegiance and influence
+
+Make a sale an opportunity to show the next customer a particular piece of work. At a handover in [Customers](../README.md#allegiance-and-influence), a smith can keep the usual audience, invite one local acquaintance or sponsor a table at the market. A patron can see the work or hear about it from one of the guests. Show the route before the smith commits. Wren keeps her own counsel and allows at most one guest.
+
+**First call lasts one job.** Lady Mara offers the Household’s full budget for a personal sword. Wren makes the same bargain for a dagger. They look for quench and grind respectively. An observed 75 can prompt an approach. A distant messenger needs 90. List the higher price alongside a regular request when it fits the purse and the buyer is available. The pledge requires 90, the requested fittings and a hand-forged piece. Both patrons can approach even after years of repeat business. The player may decline either or both.
+
+**Only a credible report can cost trust.** Until delivery or release, a sale to the other patron in Customers risks first call. If a witness lets the patron know, suspend future service with that side. Keep the agreed fee and leave ordinary livelihoods open. A new personal request delivered by hand at 90 in that patron’s chosen stage repairs the relationship. A staff copy, a matching sword or the original pledged job cannot make amends. Keep Wren’s private pair, guild letters, shipments, reputation and personal trust separate.
 
 ### Masterwork requests
 

@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 35 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 36 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -267,7 +267,7 @@ In an independent career, open **Commissions → Customers** before choosing par
 
 - Sell nails to reach Cenric the shipwright or horseshoes to reach Ulf the drover. Visiting Hrafnaburh or Wulfhamstead also works. You can reach buyers in all three regions while staying at River Gate.
 - Make a signed dagger, axe or sword for stock. Leave it unequipped and free of commissions and sets. Buyers pay stock value for Common or better, plus 8 silver for a favorite part and 6 for a score of at least 75 in their chosen stage. Recent sales of the same shape can reduce the bonus in River Gate or Woolford. The budget caps the total. Compare prices before confirming a sale.
-- Each buyer’s first purchase can be a stock sale or a [personal request](#requests-and-repeat-work). Selling reveals four contacts. Select **Hint** to see what an acquaintance likes before you travel. Wren keeps her purchase private. Her matched pair and Wulfric’s supplier introduction remain separate.
+- Each buyer’s first purchase can be a stock sale or a [personal request](#requests-and-repeat-work). Selling reveals four contacts. Select **Hint** to see what an acquaintance likes before you travel. Wren keeps her purchase private unless you [invite a witness](#allegiance-and-influence). Her matched pair and Wulfric’s supplier introduction remain separate.
 - Try selling the same dagger to someone else after a named restore. Compare prices and the contacts you can learn about. Start another independent career to try different needs, budgets and distant connections.
 
 Check [the simulation](customers.test.ts) with `npm run test:sim` and [the customer book](customers.browser.test.cjs) with `node customers.browser.test.cjs` against the served build.
@@ -277,7 +277,7 @@ Check [the simulation](customers.test.ts) with `npm run test:sim` and [the custo
 In **Commissions → Customers**, return to someone who bought a weapon. Choose a contact marked **Ask** to see who can recommend you. A hint tells you what to forge. Confirming an introduction lets you offer loose stock to that buyer from River Gate, even before a journey.
 
 - Aim for 75 in the buyer’s favorite stage and 75 in their contact’s. A contact listed **Further afield** needs 90 in their stage. For example, Nell cares about the grind on a dagger. If she knows Leof at the wharf, a quench of 90 can also earn you a chance to make his sword.
-- Each customer can speak once a day. The book shows the speaker, score, weapon number, receipt and time. Two people can back the same invitation. You get one offer at the usual price. Wren keeps her purchases private. An introduction to Wulfric as a buyer leaves his iron trade separate.
+- Each customer can speak once a day. The book shows the speaker, score, weapon number, receipt and time. Two people can back the same invitation. You get one offer at the usual price. Wren never recommends the smith to anyone herself. An introduction to Wulfric as a buyer leaves his iron trade separate.
 - You can leave an invitation open without a deadline, or decline it and use the usual routes. Past clients and buyers with active orders are outside the first introductions. When someone runs out of leads, try an earlier customer again.
 
 Try [the comparisons](referrals.test.ts) with `npm run test:sim` and the [named save checks](referrals.browser.test.cjs) with `node referrals.browser.test.cjs` on the served build.
@@ -293,6 +293,18 @@ Open **Commissions → Customers** in an independent career. You can sell what y
 **Decline request** or **Release request** gives you three days before that request returns. You keep your stock, introductions and other work. **Decline invitation** closes the introduction itself.
 
 Run [the comparison](requests.test.ts) and [three rounds of sales](customers.test.ts) with `npm run test:sim`. Use `node requests.browser.test.cjs` on the served build to check the Forge, both saves and delivery.
+
+### Allegiance and influence
+
+In an independent career, open **Commissions → Customers** with a signed weapon ready to sell or deliver. Choose **Witness at handover** before confirming. Left and right change the guest on a controller. Leave the default to invite nobody.
+
+- **One free guest.** Try selling horseshoes to meet Edwin, then offer him a dagger. Invite Osric to get word to Lady Mara, or Matthias to reach Wren. Mara notices the quench and Wren the grind. Aim for 75 in the relevant stage. A distant messenger needs 90.
+- **Sponsor a showing.** Spend 12 silver to bring the buyer’s four contacts to Matthias’s table. Check who will hear about this sale before you pay. You need the silver in advance. You pay once at handover. Wren allows one guest and keeps quiet herself.
+- **Pledge one job.** Look for Service beside a patron’s name. Show Wren a dagger in the journal first. When the buyer has room in their budget, compare the regular request with the price for first call. Pledge to deliver before selling to their rival in Customers. Make the requested piece by hand with at least 90 in the chosen stage to earn the full budget. The smith can pledge to one side at a time. **Decline service** keeps ordinary work open.
+
+With Mara’s promise outstanding, sell privately to Wren or let Osric watch the handover. If Osric tells Mara, the Household stops offering service. The agreed price still stands. To regain trust, bring Mara a regular request you forged yourself with a quench of 90 or better. The same rule works in reverse with Wren and a grind of 90. Check the journal for news and select the linked sale in Customers to see who was there.
+
+See the [simulation](influence.test.ts) and run [the browser check](influence.browser.test.cjs) with `node influence.browser.test.cjs` on the served build.
 
 ### Returning customers and Masterwork swords
 

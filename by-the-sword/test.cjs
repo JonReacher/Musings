@@ -5,6 +5,7 @@ for (const script of [
   'freedom.browser.test.cjs',
   'customers.browser.test.cjs',
   'referrals.browser.test.cjs',
+  'influence.browser.test.cjs',
   'requests.browser.test.cjs',
   'ownership.browser.test.cjs',
   'regional-markets.browser.test.cjs',

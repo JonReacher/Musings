@@ -1,7 +1,7 @@
 # By The Sword sessions
 
 Start a new cloud task in Musings on the branch containing the last handoff.
-Send **“Continue By The Sword.”** Use the current number and title for the chat, for example **By The Sword — 32 · Allegiance and influence**.
+Send **“Continue By The Sword.”** Use the current number and title for the chat, for example **By The Sword — 33 · Seasons and kingdoms**.
 
 ## Debug sessions
 

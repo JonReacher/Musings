@@ -112,3 +112,28 @@
   background:#b4762617;
 }
 #desk .contestNews {border-top:1px solid #96672f80;margin-top:6px;padding-top:5px}
+
+#customerBook .witnessPicker, #customerBook .serviceOffer, #customerBook .showingRecord {
+  margin:10px 0;
+  padding:9px 13px;
+  border-left:3px solid #84501d;
+  background:#8b4d1712;
+  font:18px/1.18 'EB Garamond',serif;
+}
+#customerBook .witnessPicker label {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-weight:bold}
+#customerBook #witness {
+  color:#371b0a;
+  font:18px 'EB Garamond',serif;
+  border:1px solid #8a5c29;
+  background:#ffeac5;
+  padding:4px 8px;
+  max-width:100%;
+}
+#customerBook #witness:focus-visible {outline:2px solid #58230a;outline-offset:2px}
+#customerBook #audienceNote {font-size:17px;margin-top:4px}
+#customerBook .serviceOffer {background:#fff1c34d;border-left-color:#653913}
+#customerBook .pledgeLine {font-style:italic;font-size:20px;margin:5px 0}
+#customerBook .showingSource {
+  border:none;background:transparent;text-decoration:underline;
+  padding:0;min-height:0;font:inherit;color:#5a2b09;
+}

@@ -558,3 +558,9 @@ A patron judges the work when the rider arrives. Use the buyer’s town and allo
 Reserve enough room on the return leg for a refusal. A buyer who turns down one of Aldith’s daggers sends both home. The player gets the same set back and keeps every prepaid purchase. Ownership can change before the money gets home. Use the original deal record and put the balance in the purse only when the rider returns.
 
 Keep ordinary purchases predictable. Nell risks one shipment a week, so a smith can buy ore safely while deciding whether to put wages at risk. Set the outcome by world and departure week. A delay occupies the same rider and horse until the next day. Even after total loss they both return, and a penniless smith can forage. A first success earns one call on Nell’s private supply. Keeping the earned and spent days lets later ventures keep their own results without renewing that promise.
+
+## 2026-12-23 · 32 · Allegiance and influence
+
+Let the smith choose the witnesses when handing over a signed piece. One guest can know the right person. Sponsorship buys a larger audience, so it can attract two offers or expose a sale the smith would prefer to keep quiet. Keep the exact people and deal on record. A new connection tomorrow cannot report yesterday’s work.
+
+Tie service to one customer request. The buyer offers the full budget for a piece made by the smith and first call ahead of a rival. The player can still sell elsewhere or take regular work. If a witness reports a competing sale, the faction can withhold its next premium. Preserve agreed prices and separate personal trust and public standing. Earn back the faction’s trust with another paid piece at the anvil.
