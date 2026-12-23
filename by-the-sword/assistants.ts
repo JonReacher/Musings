@@ -53,3 +53,8 @@ export function fire(state, person: Assistant) {
   w.hired = false
   return true
 }
+
+// A lesson follows the paid piece even when another order comes to the front.
+export function trainer(s, id:number) {
+  return s.shift && employed(s).find(person => worker(s,person).queue.some(q => q.lesson?.id === id))
+}

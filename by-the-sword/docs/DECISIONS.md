@@ -542,3 +542,11 @@ At the cot, move only the camera. Keep the smith on walkable ground and turn tow
 The browser chooses where to put a file and can still cancel or rename it. Report the request and the suggested filename from the [download link](../save-file.ts). Keep an announced status with each button so a smith can distinguish the current workshop from an earlier named copy. Reuse that button for retry. Rebuilding the desk would risk losing the selection, scroll position or a storage warning.
 
 Start River Gate with floating names hidden. Show only the station labels when the player asks for them. The mouse hint, aiming dot, nearby action and journal still help a new smith find the Forge. Keep the choice on the workshop for this visit so it works from the title and stays out of saved careers. [Settings](../start-menu.ts) gives mouse and touch players the same choice as H and D-pad Up.
+
+## 2026-12-23 · 30 · Specialists and patterns
+
+Teach through a paid blade. A smith risking an order needs to know the cost of an apprentice’s first mistake. Show the warning before assignment. The first attempt costs time and stamina and leaves the same stage open. Correct it personally or let the pupil try again. Each stage has its own XP so an experienced charcoal burner still has to learn the wheel.
+
+Save a drawing of the smith’s work, including the planned measurements and billet source. A sale can move the actual sword to another owner without taking away the drawing. Staff make their own measurements through the normal appraisal rules. Cap their work at Fine to keep Masterwork requests and the creation of new patterns in the smith’s hands.
+
+One staff bench admits one active copy and one waiting copy. The smith can still use the Forge. Reserve the team through each person’s last pass and keep the bill on the final queue. This gives Accounts one place to count the inputs and cancellation one set of grades to return. Keep the stage scores quoted at booking, even when an earlier copy earns more XP. A cancelled serial remains spent to avoid reusing a number the player has seen.

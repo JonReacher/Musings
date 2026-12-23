@@ -1,3 +1,4 @@
+import { cancelCopy, finishSpecialist } from './specialists'
 import { post } from './cashbook'
 import { spareStock } from './opening'
 import { learning, nextTool } from './apprenticeship'
@@ -318,6 +319,10 @@ function advanceQueues(state, crew, minutes) {
       q.left -= dt
       if (q.left > 0) continue
       w.queue.shift()
+      if (q.lesson || q.copyId) {
+        finishSpecialist(s, person, q)
+        continue
+      }
       if (q.trade) {
         finishTrip(state, person, q.trade)
         continue
@@ -591,7 +596,9 @@ export function cancelAssignment(state,index, person: Assistant = assistants[0])
   const s = state.shop
   init(s)
   const w = worker(s, person)
-  if (!Number.isInteger(index) || index < 1 || index >= w.queue.length) return false
+  if (!Number.isInteger(index) || index < 0 || index >= w.queue.length) return false
+  if (w.queue[index].copyId) return cancelCopy(s,w.queue[index].copyId)
+  if (!index) return false
   const [q] = w.queue.splice(index,1)
   const j = jobs[q.id]
   if (q.purchase) refundPickup(state,q.purchase)

@@ -140,6 +140,8 @@ The [title check](../title.browser.test.cjs) starts fresh and restores older sav
 | Staff · routine jobs | Assign nails, horseshoes or charcoal with `assign0–2` | Requires hire, energy, no arrears and applicable ore or wood. Reserves on assignment. | delegation, assistants (charcoal) | A · read |
 | Staff · refine or smelt | Task buttons `jobN` | Requires hire, no debt, skill, stamina, inputs and unmarked salvage for smelting. | Sim, assistants (refine) | A · read |
 | Staff · cancel or pay | Cancel `cancelJobN`, Pay arrears buttons | Cancel waiting jobs to refund purchases or return materials once. Restore local allowance only in the same week. Pay requires debt and enough silver. | assistants (cancellation), Sim | A · read |
+| Staff · train | Set aside in the Forge → Staff → Specialists and patterns → choose worker → Train | Locks a single paid stage. Retry after a first mistake or resume personally. Cancel waiting training under Production and queues. | [Specialists](../specialists.browser.test.cjs), [Sim](../specialists.test.ts) | A · read |
+| Staff · patterns | Inventory → Designate as master. Staff → Specialists and patterns → Make one copy, Queue next copy or Cancel waiting copy | Team needs 20 XP per stage. Reserve a crew and fresh materials. Only the waiting copy can be cancelled. | Specialists, Sim | LT/RT pages, D-pad and A · simulated copy and held A |
 | Staff · collect | Staff → quantity → `collect-ore`, `collect-wood`, `collect-charcoal` or `collect-dagger` | Reserve payment and weekly stock immediately. Delivery takes 30 minutes per lot after previous jobs. | delegation, supplies | A · read |
 
 ## Rest and named saves

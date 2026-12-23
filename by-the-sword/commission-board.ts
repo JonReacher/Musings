@@ -1,3 +1,4 @@
+import { trainer } from './assistants'
 import { post } from './cashbook'
 import { learning } from './apprenticeship'
 import { acceptCommission, declineOffer, refusalDays, swordWorkReason, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
@@ -42,7 +43,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
   function status(job) {
     if (!job.due) return swordWorkReason(state,job.index) || 'Available'
     const work = pending(job)?.[0]
-    if (work) return 'Resume · ' + work.stage
+    if (work) return (trainer(s,work.id) ? 'Training · ' : 'Resume · ') + work.stage
     if (job.id != null) {
       const {have,count} = villageTerms(s,job)
       return have >= count ? 'Ready to deliver' : have + ' / ' + count + ' in stock'
@@ -126,13 +127,17 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const stock = pieces(job)
     if (group) {
       const piece = group[0]
+      const pupil = trainer(s,piece.id)
       const enough = s.stamina >= remainingEnergy({...s, pending:group})
-      html += `<p>#${piece.id} · Materials reserved${enough ? '' : ' · Rest before continuing'}</p>`
-      html += '<div class="orderActions">' + button('Resume ' + piece.stage, () => begin(job, true), 'resumeOrder', true, enough) +
-        button('Scrap & restart', () => confirmAction('Discard the unfinished work and restart? Committed materials are spent.', () => {
-          selectJob(state, job)
-          if (abandon(s, piece.id, () => {})) restart(job)
-        }), 'scrapOrder') + '</div>'
+      if (pupil) html += '<p>'+pupil.name+' training on #'+piece.id+' · '+piece.stage+' · See Staff</p>'
+      else {
+        html += `<p>#${piece.id} · Materials reserved${enough ? '' : ' · Rest before continuing'}</p>`
+        html += '<div class="orderActions">' + button('Resume ' + piece.stage, () => begin(job, true), 'resumeOrder', true, enough) +
+          button('Scrap & restart', () => confirmAction('Discard the unfinished work and restart? Committed materials are spent.', () => {
+            selectJob(state, job)
+            if (abandon(s, piece.id, () => {})) restart(job)
+          }), 'scrapOrder') + '</div>'
+      }
     } else {
       if (job.draft) {
         const done = job.draft.parts.filter(Boolean).length
@@ -174,7 +179,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const active = list(true), available = list(false)
     const quiet = s.independent && !all.length
     const loose = groups(s).filter(g => !g[0].commission)
-    const free = loose.map(group => button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('') +
+    const free = loose.map(group => trainer(s,group[0].id) ? '<p>Training · #'+group[0].id+' · See Staff</p>' : button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('') +
       (atForge && !loose.length ? button('Make for stock', () => begin(null), 'freeDesign') : '')
     board.innerHTML = `<div class="boardHead"><h2 id="boardTitle">Commissions</h2>
       ${s.independent && state.customers ? button('Customers', () => customerBook(state, () => {

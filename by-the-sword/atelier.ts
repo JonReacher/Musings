@@ -1,3 +1,4 @@
+import {trainer} from './assistants'
 import { spareStamina } from './opening'
 import { firstWeapon, daggerWait, guidedLesson, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
 import { apprenticeTask, supplyTrip, lessonName, teach } from './apprentice-ui'
@@ -169,7 +170,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
      parts.map((part,i)=>slots[t][i]+' — '+partName(t,i,part)).join('<br>')+'</p>'+
      '<p>Next stage · '+key+' · '+stamina+' stamina · '+forecast(s,minutes)+'</p>'
    assignmentButton()
-   $('purchase').innerHTML='<div role="status">'+(canResume()?remainingEnergy(s)+' stamina to finish':'Rest to recover stamina')+'</div>'+
+   const pupil=trainer(s,id)
+   $('purchase').innerHTML='<div role="status">'+(pupil?pupil.name+' training · See Staff':canResume()?remainingEnergy(s)+' stamina to finish':'Rest to recover stamina')+'</div>'+
      '<button id="resumePiece" '+(canResume()?'':'disabled')+'>Resume '+key+' · '+name+'</button>'
    return
  }
@@ -376,7 +378,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    home()
  })
  function canResume(){
-   return !!state.shop.pending.length && state.shop.stamina>=remainingEnergy(state.shop)
+   return !!state.shop.pending.length && !trainer(state.shop,state.shop.pending[0].id) && state.shop.stamina>=remainingEnergy(state.shop)
  }
  function runStage(){
    const s=state.shop,p=s.pending[0],{id,stage:key}=p

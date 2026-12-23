@@ -1,3 +1,4 @@
+import { validSpecialists } from './specialists'
 import { saveVersion, type Career } from './career'
 import { validNetwork } from './customers'
 import { materials, slots, type Shop } from './smithy'
@@ -69,7 +70,7 @@ function validCareer(c:Career) {
       (c.customers !== undefined && !validNetwork(c.customers))) return false
   // The prototype collection predates the first workshop.
   if (c.shop === undefined) return c.version === undefined && c.archive.length > 0
-  return record(c.shop) && validShop(c.shop)
+  return record(c.shop) && validShop(c.shop) && validSpecialists(c.shop)
 }
 
 export function parseSave(text:string):SaveSlot {
