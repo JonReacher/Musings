@@ -141,6 +141,7 @@ import {dated} from './patrol'
 import {causeLabel,readPatrol} from './patrol-ui'
 import {disputedSale} from './incident'
 import {incidentLabel,readIncident} from './incident-ui'
+import {courier} from './assistants'
 import {saveVersion,finishes,finishBonus,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 let state:Career
 let stored=true
@@ -220,7 +221,7 @@ function work(){
  if(!state.signature)return edit()
  const j=job()
  const result=j && evaluatePatron(j,{...current,f:state.finish},shopState.day)
- if(!state.active||!result?.accepted){
+ if(!state.active||courier(shopState,state.active.orderId)||!result?.accepted){
  panel.innerHTML=status()+'<h1>'+current.name+'</h1>'+comparison(current)+'<p>'+(!state.active?'Keep this for a later commission or sell it from Stock.':fitReport(j,current,shopState.day))+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
  $('keepPiece').onclick=home;connect();show(current);return}
  panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
@@ -312,7 +313,7 @@ $('library').onclick=()=>{
 }
 function complete(trial:boolean){
  const old=rank(),j=job()
- if(!state.active||!current||reserved(shopState,current.id)||!shopState.items.includes(current)||!evaluatePatron(state.active,current,shopState.day).accepted)return
+ if(!state.active||courier(shopState,state.active.orderId)||!current||reserved(shopState,current.id)||!shopState.items.includes(current)||!evaluatePatron(state.active,current,shopState.day).accepted)return
  const next=deliver(state,trial,current)
  Object.assign(state,next);measure();if(current.type===0)state.firstSwordDeliveryMs??=state.playMs;current=null;save();tone(780)
  const d=next.archive[0]

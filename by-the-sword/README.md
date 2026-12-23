@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 34 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 35 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -131,6 +131,20 @@ Every assistant can travel, buy and sell. Their occupations describe their backg
 3. Check the two loads, prices, stamina and return time. **Send** takes the goods for sale and the purchase money immediately. Work or sleep to advance the clock. The assistant brings back the purchases and sale proceeds, then releases the transport. Your own journey stays where you left it.
 
 Run `node trade-trips.browser.test.cjs` on the served build to check transport purchases, a mixed order, controller navigation and the return across a reload. See [trade rules](docs/GAME_DESIGN.md#assistant-trade-trips) and the [simulation](trade-trips.test.ts).
+
+### Cargo and favors
+
+**Have a rider deliver a commission.** Forge a weapon for an accepted patron letter. To change its finish, open **Inspect**, choose the finish and keep the piece. In **Assistants → Trade trip**, select the town shown in Commissions. Set **Send** to 1 beside the buyer and weapon number. For Aldith, accept her pair order, assemble two daggers as a set and choose Wulfhamstead. Village orders and requests in Customers still have their own counters.
+
+- Check the **handover** time. Lady Mara’s round takes an hour each way from Acworth, plus 15 minutes on business. Her 30-silver fee includes a 6-silver deposit. For an 85-silver sword in River mist, a handover at 23:59 on the due day brings home 114 silver. At midnight it brings 109 and earns no trust.
+- You can add ordinary purchases and sales. Keep room for a possible refusal. A pair plus one worn dagger fits on a horse. A pair plus two needs a wagon. A refused pair returns together under its original name.
+- Check **Assistants** for the rider and **Collection** for accepted work. Your rider brings back the money and purchases. For a guild trial, deliver in person.
+
+**Back Nell’s wool shipment.** In **Assistants → Trade trip → Wulfhamstead**, leave other quantities at zero and set **Fund** to 1. One shipment a week costs 24 silver up front. From 07:00 the rider has a 60% chance to bring 36 silver home at 14:03, a 20% chance to bring it a day later and a 20% chance to come home empty. Wages still fall due at midnight. Keep working while you wait. If you run out of silver and stock, use **Trade → Go foraging**.
+
+After the first profitable return, choose **Trade → Call in Nell’s favor** for one free Wulfhamstead billet. It replaces two wrought iron bars at the Forge, even when Wulfhamstead’s public stalls have sold out. You can keep the favor for later. Further shipments pay in silver alone.
+
+See the [cargo simulation](cargo.test.ts) and run `node cargo.browser.test.cjs` on the served build to check both restores, the pair and the favor.
 
 ### Managing commissions
 

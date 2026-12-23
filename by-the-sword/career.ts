@@ -1,3 +1,4 @@
+import { courier } from './assistants'
 import { post } from './cashbook'
 import { names } from './marks'
 import { learning, takeLetter, closeLetter } from './apprenticeship'
@@ -356,8 +357,8 @@ export function jobById(state, id?: string) {
 
 export function forgeJob(state) {
   const id = state.shop.forgeOrder
-  if (id === undefined) return state.active
-  return jobById(state, id)
+  const job = id === undefined ? state.active : jobById(state, id)
+  if (!job || !courier(state.shop,job.orderId)) return job
 }
 
 // An explicit null means ordinary stock. A missing choice keeps older
@@ -374,7 +375,7 @@ export function selectJob(state, job, pieceId?: number) {
 }
 
 export function releaseBrief(state, job) {
-  if (job.index < 2 || !acceptedBriefs(state).includes(job) ||
+  if (job.index < 2 || courier(state.shop,job.orderId) || !acceptedBriefs(state).includes(job) ||
       groups(state.shop).some(g => g[0].commission?.orderId === job.orderId)) return false
   closeLetter(state.shop,job.index,false,true)
   unlink(state.shop, job.orderId)
@@ -496,10 +497,17 @@ export function fitReport(job, item, day: number) {
 
 export function deliver(state: Career, trial: boolean, item: any) {
   const job = state.active
-  if (!job || !state.shop || !state.signature || !state.shop.items.includes(item) || reserved(state.shop,item.id))
+  if (!job || !state.shop || !state.signature || !state.shop.items.includes(item) || courier(state.shop,job.orderId) || reserved(state.shop,item.id))
     throw Error('No active delivery')
   const result = evaluatePatron(job, { ...item, f: state.finish }, state.shop.day)
   if (!result.accepted || !claimItem(state.shop, item.id)) throw Error(result.verdict)
+  return recordDelivery(state, job, item, result, trial, state.finish)
+}
+
+// The caller has removed this ID from stock or the rider's load. Record
+// the transfer at the buyer's clock. Only personal delivery pays here.
+export function recordDelivery(state:Career, job:Brief, item, result:ReturnType<typeof evaluatePatron>,
+  trial:boolean, finish:number, rider?:string) {
   const { paid, excellent, strong, verdict, standing } = result
   const { orderId, patronId, regionId, title, client } = job
   const trustGain = result.late ? 0 : strong ? 2 : 1
@@ -519,7 +527,8 @@ export function deliver(state: Career, trial: boolean, item: any) {
     regionId,
     title,
     client,
-    f: state.finish,
+    f: finish,
+    ...(rider && {rider}),
     paid,
     gain,
     trustGain,
@@ -538,9 +547,9 @@ export function deliver(state: Career, trial: boolean, item: any) {
     ? {...state.patrol, completed:orderId}
     : dispatchPatrol(state,piece)
   const incident = dispute(state,piece)
-  const [active, ...otherBriefs] = state.otherBriefs ?? []
+  const [active, ...otherBriefs] = acceptedBriefs(state).filter(j=>j!==job)
   const next = {...state}
-  post(next,'sales',paid,client+' · '+title+' #'+item.id+' · '+(job.fee-job.deposit)+' fee + '+
+  if (!rider) post(next,'sales',paid,client+' · '+title+' #'+item.id+' · '+(job.fee-job.deposit)+' fee + '+
     (item.value || 0)+' stock'+(result.bonus ? ' + '+result.bonus+' finish' : ''))
   return {
     ...next,
@@ -553,7 +562,7 @@ export function deliver(state: Career, trial: boolean, item: any) {
     royal: state.royal || job.index === 8,
     skill: state.skill + gain,
     count: state.count + 1,
-    finish: 0,
+    finish: rider ? state.finish : 0,
     archive: [piece, ...state.archive],
   }
 }

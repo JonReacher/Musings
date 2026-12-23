@@ -18,7 +18,7 @@ const table = (title:string, rows:string) => '<table><caption>'+title+'</caption
 export function accountBook(state:Career, action, commit, trade:()=>void) {
   const s = state.shop!
   const {book,stock,inWork,change,yard,transport,upgrades,payroll,wages,debt,
-    prepaid,cargo,letters,netWorth} = accounts(state)
+    prepaid,cargo,risk,letters,netWorth} = accounts(state)
   const spare = state.silver-debt-wages
   const remaining = spare-concessionPrice
   const funding = remaining < 0 ? 'Short by '+money(-remaining)+' after payroll.' :
@@ -54,14 +54,17 @@ export function accountBook(state:Career, action, commit, trade:()=>void) {
     row('In hand',state.silver)+row('Stock & supplies',stock)+row('Reserved inputs',inWork)+
     row('Horses × '+yard.horses+' · Wagons × '+yard.wagons,transport)+
     row('Bench upgrades & rights',upgrades)+row('Prepaid goods',prepaid)+
-    row('Sales on the road',cargo)+row('Overdue wages',-debt)+row('Estimated net worth',netWorth,true))
+    (risk ? row('Wool at risk',risk) : '')+
+    row(payroll.some(w=>w.load)?'Weapons & sales on the road':'Sales on the road',cargo)+row('Overdue wages',-debt)+row('Estimated net worth',netWorth,true))
   const staff = payroll.map(w=>'<p><strong>'+w.name+'</strong>'+(w.town?' · '+escape(w.town):'')+
-    ' · '+w.debt+' owed'+(w.paid?' · '+w.paid+' prepaid':'')+(w.proceeds?' · '+w.proceeds+' on return':'')+'</p>').join('')
+    ' · '+w.debt+' owed'+(w.paid?' · '+w.paid+' prepaid':'')+
+    (w.stake?' · '+w.stake+' at risk':'')+(w.load?' · '+w.load+' in weapons':'')+
+    (w.proceeds?' · '+w.proceeds+' on return':'')+'</p>').join('')
   return spread(
     ['Cashbook',balances+'<p>Midnight payroll · '+wages+' silver. After wages and arrears, <strong>'+
       money(spare)+' silver</strong>.</p>'+staff+promises+(recent?table('Recent payments',recent):'')],
     ['Workshop',assets+investment+'<p class="recipeNote">Stock uses quick sale prices and standard material costs. '+
-      'Equipment and rights use purchase prices. Goods on the road count once at the agreed price. '+
+      'Equipment and rights use purchase prices. Deliveries count at stock value until accepted. Wool counts at cost until return. '+
       'Future fees and wages stay outside net worth.</p>'],
   )
 }

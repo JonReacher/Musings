@@ -1,3 +1,4 @@
+import { courier } from './assistants'
 import { post } from './cashbook'
 import { learning, spreadWord } from './apprenticeship'
 import { ranks } from './craft'
@@ -37,6 +38,12 @@ export function quoteSet(state, id: number, buyer: Buyer, higher: boolean) {
   if (!items || items.some(item => item.commission || !item.parts ||
       s.sets.filter(entry=>entry.members.includes(item.id)).length !== 1 ||
       reserved(s,item.id) !== set)) return
+  return priceSet(state,set,items,buyer,higher)
+}
+
+// The two numbered members may be at the counter or on the road.
+export function priceSet(state,set,items,buyer:Buyer,higher:boolean) {
+  const id = set.id
   const match = pairing(items)
   if (!match) return
   const [a,b] = items
@@ -72,27 +79,32 @@ type Quote = NonNullable<ReturnType<typeof quoteSet>>
 // Reprice before the first mutation. No callback or save can run between
 // releasing the reservation, moving both pieces and posting the payment.
 export function sellSet(state, quote?: Quote) {
-  if (!quote || quote.reason) return false
+  if (!quote || quote.reason || courier(state.shop,quote.orderId)) return false
   const now = quoteSet(state,quote.id,quote.buyer,quote.higher)
   if (!now || now.reason || JSON.stringify(now) !== JSON.stringify(quote)) return false
+  const s = state.shop
+  const pieces = members(s,now.items.map(i=>i.id))!
+  dismantle(s,now.id)
+  for (const piece of pieces) claimItem(s,piece.id)
+  recordSetSale(state,now,pieces)
+  return true
+}
+
+export function recordSetSale(state, now:Quote, pieces, rider?:string) {
   const s = state.shop
   const buyer = buyers[now.buyer]
   const serial = (state.dealSerial ?? 0) + 1
   const dealId = 'deal-' + serial
-  const pieces = members(s,now.items.map(i=>i.id))!
   const sale = {
-    dealId, day:s.day, client:buyer.name, regionId:buyer.region, quote:now,
+    dealId, day:s.day, ...(rider && {rider}), client:buyer.name, regionId:buyer.region, quote:now,
     items:pieces.map(item=>transferRecord(item,dealId,s.day,buyer.name)),
   }
-  dismantle(s,now.id)
-  for (const piece of pieces) claimItem(s,piece.id)
   if (now.orderId) delete state.pairOrder
   state.dealSerial = serial
   ;(state.setSales ??= []).unshift(sale)
-  post(state,'sales',now.price,buyer.name+' · matched set')
+  if (!rider) post(state,'sales',now.price,buyer.name+' · matched set')
   for (const piece of pieces) spreadWord(s,piece)
   changeReputation(state,buyer.region,1)
-  return true
 }
 
 export function collection(state) {

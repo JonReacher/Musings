@@ -550,3 +550,11 @@ Teach through a paid blade. A smith risking an order needs to know the cost of a
 Save a drawing of the smith’s work, including the planned measurements and billet source. A sale can move the actual sword to another owner without taking away the drawing. Staff make their own measurements through the normal appraisal rules. Cap their work at Fine to keep Masterwork requests and the creation of new patterns in the smith’s hands.
 
 One staff bench admits one active copy and one waiting copy. The smith can still use the Forge. Reserve the team through each person’s last pass and keep the bill on the final queue. This gives Accounts one place to count the inputs and cancellation one set of grades to return. Keep the stage scores quoted at booking, even when an earlier copy earns more XP. A cancelled serial remains spent to avoid reusing a number the player has seen.
+
+## 2026-12-23 · 31 · Cargo and favors
+
+A patron judges the work when the rider arrives. Use the buyer’s town and allow an hour each way for household calls within River Gate. The finish belongs to the blade. The smith can change another sword, work for another buyer or sleep without changing the terms on the road. Personal handover keeps the option of a guild trial.
+
+Reserve enough room on the return leg for a refusal. A buyer who turns down one of Aldith’s daggers sends both home. The player gets the same set back and keeps every prepaid purchase. Ownership can change before the money gets home. Use the original deal record and put the balance in the purse only when the rider returns.
+
+Keep ordinary purchases predictable. Nell risks one shipment a week, so a smith can buy ore safely while deciding whether to put wages at risk. Set the outcome by world and departure week. A delay occupies the same rider and horse until the next day. Even after total loss they both return, and a penniless smith can forage. A first success earns one call on Nell’s private supply. Keeping the earned and spent days lets later ventures keep their own results without renewing that promise.

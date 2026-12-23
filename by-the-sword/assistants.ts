@@ -58,3 +58,12 @@ export function fire(state, person: Assistant) {
 export function trainer(s, id:number) {
   return s.shift && employed(s).find(person => worker(s,person).queue.some(q => q.lesson?.id === id))
 }
+
+// The letter stays on the board until accepted. A refusal keeps the
+// reservation until the rider brings the same work back.
+export function courier(s, orderId:string) {
+  return orderId && s?.shift && employed(s).find(person => {
+    const cargo = worker(s,person).queue[0]?.trade?.delivery
+    return cargo?.orderId===orderId && cargo.pieces.length
+  })
+}

@@ -3,7 +3,7 @@ import { post } from './cashbook'
 import { spareStock } from './opening'
 import { learning, nextTool } from './apprenticeship'
 import { assistants, wage, worker, type Assistant } from './assistants'
-import { finishTrip } from './trade-trips'
+import { finishTrip, visitBuyer } from './trade-trips'
 import { billet, billets, bundles, concessionPrice, fenIron } from './billets'
 import { supplies, supplyOffer, supplyQuantity, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
 import { reserved } from './sets'
@@ -259,6 +259,23 @@ export function advanceMinutes(state, minutes) {
     x = init(s)
   delete x.justWoke
   const crew = assistants.map(person => ({person, w: worker(s, person)}))
+  // Split only at buyer visits. Let payroll and the new date take
+  // effect first for a midnight arrival, as for personal delivery.
+  while (minutes>0) {
+    const now = calendarMinute(s)
+    const stop = Math.min(...crew.map(({w})=>w.queue[0]?.trade?.handover ?? Infinity))
+    const step = Math.min(minutes,Math.max(0,stop-now))
+    if (step) advanceInterval(state,crew,step)
+    minutes -= step
+    for (const {person,w} of crew) {
+      const q = w.queue[0]
+      if (q?.trade?.handover!==undefined) visitBuyer(state,person,q)
+    }
+  }
+}
+
+function advanceInterval(state, crew, minutes) {
+  const s = state.shop, x = s.shift
   while (x.minute + minutes >= 1440) {
     // A sale returned by midnight can pay these wages. A later one cannot.
     const untilMidnight = 1440 - x.minute

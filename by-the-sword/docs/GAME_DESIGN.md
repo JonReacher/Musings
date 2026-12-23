@@ -424,7 +424,7 @@ Offer guards for dangerous routes and valuable stock. Theft or sabotage can cost
 
 **Session 29 · Transport.** Trade now sells horses and wagons with visible prices, availability and owned counts. Accounts includes owned transport at cost even while it is in use. Keep the map icon separate from these purchases. The smith can still travel alone before hiring anyone.
 
-**Session 31 · Journeys.** The [current trips](#assistant-trade-trips) buy extra materials or worn daggers and sell finished stock. Add delivery of a specific commission and test set and deadline handling. Every traveling assistant needs a free horse, including one sent empty-handed. A horse carries up to **three weapons**. Four or more require a wagon as well. Count each member of a set and check the load on both legs, including daggers bought for scrap. Reserve the actual assistant, horse and any wagon until return. A worker collecting local goods needs no mount.
+**Session 31 · Journeys.** The [current trips](#assistant-trade-trips) buy supplies, sell stock, carry a numbered patron commission or deliver Aldith’s pair. A smith can also [finance Nell’s wool shipment](#cargo-and-favors). Every traveling assistant needs a free horse, including one sent empty-handed. A horse carries up to **three weapons**. Four or more require a wagon as well. Count each member of a set and check the load on both legs, including daggers bought for scrap. Reserve the actual assistant, horse and any wagon until return. A worker collecting local goods needs no mount.
 
 Quote the price, wages, route, handover time, deadline risk and return time before dispatch. Advance outbound travel, business and return on the workshop calendar while the player works or sleeps. Use the actual arrival for buyer checks and deadlines. Record a single sale or delivery against the original item and order, net of any deposit. Bring back proceeds, purchases and refused work on return. Keep loaded stock unavailable to other sales, forging, gifts and smelting. Release each reservation exactly once, including across saves. Compare a solo round trip with sending one worker for ore and another to meet a deadline while the player stays at the anvil.
 
@@ -688,7 +688,17 @@ Choose **Trade trip** on any idle hire who has enough stamina and no arrears. Ch
 
 **Send** reserves the transport, takes stamina and sale goods and prepays all purchases. The player can keep working or sleeping. The assistant follows the shortest road from Acworth at three shop minutes per game mile each way, plus 15 minutes at market or 45 for an Acworth billet. Stamina costs eight plus one for every ten miles out, rounding up. A Wulfhamstead trip from 07:00 takes 15 stamina and returns at 14:03. The roster tracks the outbound journey, trading and return. Jobs queued behind the trip start on return.
 
-Only the return credits purchases and sale proceeds. The first eligible public dagger sale can reach Osric then. Returns by midnight can cover wages that night. A later return leaves existing arrears to settle. These times, prices and capacities are playtest values. [Session 31](CAMPAIGN_ROADMAP.md#2631--staff-trade-and-politics) still covers financed shipments, loss and favors. The [trip simulation](../trade-trips.test.ts) checks safe trips alongside wages, merchants and the smith’s own travel.
+Only the return credits purchases and sale proceeds. The first eligible public dagger sale can reach Osric then. Returns by midnight can cover wages that night. A later return leaves existing arrears to settle. These times, prices and capacities are playtest values. The [trip simulation](../trade-trips.test.ts) checks safe trips alongside wages, merchants and the smith’s own travel.
+
+### Cargo and favors
+
+**One letter per rider.** Choose the piece forged for that order. The buyer judges the actual work, including its saved finish, on arrival. Use the patron’s regional town. River Gate rounds take 60 minutes each way even though the local stall is right by the workshop. Reserve room for refused work on the return leg. A matched set uses two spaces each way. The pair’s fixed terms still apply after a change of standing.
+
+At handover, use the same trust, bonus, referral, ownership and patrol rules as a personal delivery. Only the smith may enter the guild trial. A buyer can refuse a weak edge. Late work on a letter loses the finish premium and trust. Even after acceptance the rider holds the silver until returning. Other orders, staff, the smith and gifts continue on the same calendar. See [examples](../README.md#cargo-and-favors).
+
+**One wool shipment per week.** Keep normal trade safe. Nell needs a rider to take 24 silver to Wulfhamstead and bring back the proceeds. The risk applies to the stake alone. Quote 60% for 36 silver on time, 20% for the same amount a day late and 20% for total loss. Delays tie up the horse and worker, with wages still due. The first successful return earns a single favor from Nell. Claim one billet from her private reserve at Trade when the next blade calls for it. Leave both public stocks and supplier introductions alone.
+
+[Compare](../cargo.test.ts) the same workshop in seeds 22, 1 and 3. A normal ore purchase is predictable in all three. The shipment can finance a new hire, leave four silver in arrears for a day or force a return to foraging. Each path keeps personal smithing available at River Gate.
 
 ### County and court
 
