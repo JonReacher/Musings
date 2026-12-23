@@ -25,12 +25,11 @@ function tabs(scope: Scope, step: number, secondary = false) {
   const start = scope.querySelector('#startMenu')
   let selector = '', selected = ''
   if (scope.id === 'desk' || scope.id === 'atelier' || start) {
-    if (secondary && start) return
-    selector = !secondary ? '.categoryBar button' : scope.id === 'desk' ?
+    selector = !secondary ? '.categoryBar button' : start ? '.guideIndex button' : scope.id === 'desk' ?
       '.leafTitle' : '[data-slot],[data-good],[data-stock]'
     const list = choices(scope,selector)
     if (list.length < 2) return
-    const index = list.findIndex(el => el.matches('.lit,[aria-pressed=true]'))
+    const index = list.findIndex(el => el.matches('.lit,[aria-pressed=true],[aria-current=location]'))
     const next = secondary ? list[index + step] : cycle(list,list[index],step)
     if (!next) return
     // Only non-transactional selectors participate in shoulder navigation.
