@@ -95,7 +95,7 @@ export function stock(state) {
   const sent = new Set(letters(state).map((g) => g.item.id))
   return state.shop.items.filter(
     (item) =>
-      Number.isSafeInteger(item.id) && item.id > 0 && !reserved(state.shop,item.id) && !item.commission && !sent.has(item.id),
+      Number.isSafeInteger(item.id) && item.id > 0 && !reserved(state.shop,item.id) && !item.commission && !item.returnDeal && !sent.has(item.id),
   )
 }
 

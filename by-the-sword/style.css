@@ -268,3 +268,21 @@ div#trial div{width:min(365px,94%);border-radius:4px;background:linear-gradient(
 .ownership small {margin-top:10px;letter-spacing:1.2px}
 .ownership button {width:100%;padding:9px 5px;margin:7px 0;background:#15110e;border:1px solid var(--line);font-size:13px;color:#efcd8b}
 .ownership button:focus-visible {outline:2px solid var(--gold)}
+
+#panel .returnOffer {
+  margin:12px 0;
+  padding:12px 14px;
+  background:#11201be0;
+  border:1px solid #758270;
+  font:17px/1.23 'EB Garamond',serif;
+  color:#e2dcca;
+}
+.returnOffer strong {display:block;color:#f1d79c;margin-bottom:5px}
+.returnOffer button {width:100%;padding:9px 5px;margin:6px 0;font-size:13px}
+.returnOffer button:disabled {color:#c0b69e;opacity:.8}
+.returnOffer button:focus-visible {outline:2px solid var(--gold)}
+#buyBack:enabled {background:#f0ce8a;color:#201508}
+#buyBack:disabled, #buyCredit {border:1px solid #c9aa6a80}
+#buyCredit {scroll-margin-block:190px 110px}
+#buyBack {scroll-margin-block:150px}
+#passReturn {scroll-margin-block:275px 30px;background:transparent;margin-bottom:0}

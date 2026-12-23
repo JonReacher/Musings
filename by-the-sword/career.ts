@@ -28,7 +28,7 @@ export type Signature = { m: number; initials: string }
 export type Piece = Signature &
   Partial<OrderRef> & {
     id?: number; masterId?: number; type?: number; day?: number; parts?: number[]; cause?: string
-    firstOwner?: string
+    firstOwner?: string; returnDeal?: string
     history?: ({kind:'regrind';day:number} | {day:number;owner:string;dealId:string})[]
     honor?: { name: string; rank: number }; unnamed?: string; dealId?: string
     f: number; title?: string; client?: string; paid?: number; gain?: number; quality?: string
@@ -39,7 +39,9 @@ export type Piece = Signature &
 export type Career = {
   accounts?: import('./cashbook').Cashbook
   customers?: import('./customers').Customers
-  setSales?: { quote:{ buyer:string } }[]
+  setSales?: import('./set-trade').SetSale[]
+  buybacks?: import('./returns').Buyback[]
+  passedReturns?: import('./returns').Refusal[]
   pairOrder?: { buyer:string; orderId:string; higher:boolean; minimum:string; price:number }
   playMs?:number
   firstSwordMs?:number
@@ -419,6 +421,7 @@ export function evaluatePatron(job, item, day = 1) {
   const weakest = checks.reduce((a, b) => (a.score <= b.score ? a : b))
   const late = day > job.due
   const reason =
+    item.returnDeal ? 'This heirloom stays at River Gate.' :
     item.commission && item.commission.orderId !== job.orderId
       ? 'This piece belongs to another commission.'
       : !item.id || item.type !== job.type

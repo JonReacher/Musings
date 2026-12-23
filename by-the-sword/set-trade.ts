@@ -45,7 +45,7 @@ export function quoteSet(state, id: number, buyer: Buyer, higher: boolean) {
 export function priceSet(state,set,items,buyer:Buyer,higher:boolean) {
   const id = set.id
   const match = pairing(items)
-  if (!match) return
+  if (!match || items.some(item=>item.returnDeal)) return
   const [a,b] = items
   const ordinary = setValue(items)
   const pair = items.every(item => item.type === 3)
@@ -75,6 +75,10 @@ export function priceSet(state,set,items,buyer:Buyer,higher:boolean) {
   }
 }
 type Quote = NonNullable<ReturnType<typeof quoteSet>>
+export type SetSale = {
+  dealId:string; day:number; rider?:string; client:string; regionId:string; quote:Quote
+  items:import('./career').Piece[]
+}
 
 // Reprice before the first mutation. No callback or save can run between
 // releasing the reservation, moving both pieces and posting the payment.

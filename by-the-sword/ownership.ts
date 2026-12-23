@@ -2,10 +2,9 @@ import type { Career, Piece } from './career'
 import { value } from './craft'
 import { nextNeed, type CustomerRequest } from './customers'
 import { partBonus, requestPrice, returnDay, stageBonus } from './customer-trade'
-import { occasions } from './provenance'
 import { planContest } from './contests'
 import { distantScore, goodScore, openToWork } from './referrals'
-import { recordedSword, resaleFunds, type Resale } from './sword-history'
+import { firstOwnerId, recordedSword, resaleFunds, type Resale } from './sword-history'
 import { grade } from './smithy'
 import { calendarMinute } from './transactions'
 
@@ -26,10 +25,7 @@ export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] 
   const original = recordedSword(state,piece.id,piece.dealId)
   if (!original || original.day >= s.day || world.resales?.some(r => r.itemId === piece.id)) return []
   const {firstOwner:from,parts,id} = original
-  // The patron paid for the gift. Only the recipient can resell it.
-  const occasion = occasions[original.title ?? '']
-  const fromId = from === original.client ? original.patronId :
-    from === occasion?.owner ? occasion.ownerId : undefined
+  const fromId = firstOwnerId(original)
   if (!fromId) return []
   const seller = world.buyers.find(b => b.id === fromId)
   const tier = Math.max(...parts.map(grade))

@@ -6,15 +6,21 @@ import { goodScore } from './referrals'
 import { detailName, requestFor } from './customer-trade'
 import { arrangeResale, currentOwner, resaleBids, resaleFor, trackable } from './ownership'
 import { confirmAction } from './pad-dialog'
+import { returnPanel } from './return-ui'
+import { buybackFor } from './sword-history'
 import { dated } from './patrol'
 
 // Keep the original inspection and render in place when a bid is confirmed.
 export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, changed:()=>boolean) {
-  if (!trackable(state,piece)) return
+  const sword = trackable(state,piece)
+  if (!sword && !(state.shop?.independent && piece.dealId && state.setSales?.some(s=>s.dealId===piece.dealId))) return
+  const home = document.createElement('section')
+  home.className = 'returnOffer'
+  home.setAttribute('aria-live','polite')
   const box = document.createElement('div')
   box.className = 'ownership'
   box.setAttribute('aria-live','polite')
-  panel.querySelector('.originalClient')!.replaceWith(box)
+  panel.querySelector('.originalClient')!.replaceWith(box,home)
   function line(text:string, tag = 'div') {
     const el = document.createElement(tag)
     el.textContent = text
@@ -32,8 +38,9 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
   }
   function show(message = '', focus = '') {
     box.replaceChildren()
-    line('Carried by '+currentOwner(state,piece),'strong')
-    line('Day '+piece.day+' · '+piece.client+' paid you '+piece.paid+' silver at handover.')
+    const returned = buybackFor(state,piece)
+    line(returned ? 'Your heirloom · #'+piece.id : 'Carried by '+currentOwner(state,piece),'strong')
+    if (sword) line('Day '+piece.day+' · '+piece.client+' paid you '+piece.paid+' silver at handover.')
     const sale = resaleFor(state,piece)
     const c = contestFor(state,piece)
     const news = c && contestReport(c)
@@ -52,9 +59,9 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
       else if (buyer.copyOffer?.evidence?.dealId === sale.dealId) {
         requestButton('matchingRequest','View matching sword request',buyer)
       }
-    } else if (piece.day === state.shop!.day) {
+    } else if (sword && !returned && piece.day === state.shop!.day) {
       line('Check for resale bids here tomorrow.')
-    } else {
+    } else if (sword && !returned) {
       const bids = resaleBids(state,piece)
       if (bids.length) line('Resale bids','small')
       else line('No bids today.')
@@ -93,12 +100,18 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
         }
       }
     }
+    returnPanel(home,state,piece,success=>{
+      show(!success ? 'The offer changed. Check the terms again.' : changed() ? '' : 'Session only · Storage unavailable.')
+      panel.scrollTop = 0
+    })
     if (message) line(message)
     if (document.body.matches('.usingPad,.usingKeys')) {
       const prior = focus && box.querySelector<HTMLButtonElement>('#'+focus)
       if (prior) prior.focus()
       else {
-        box.querySelector('button')?.focus({preventScroll:true})
+        const first = box.querySelector('button') ?? home.querySelector<HTMLButtonElement>('button:enabled')
+        const target = first ?? panel.querySelector<HTMLButtonElement>('#back')
+        target?.focus({preventScroll:true})
         panel.scrollTop = 0
       }
     }

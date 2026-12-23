@@ -572,3 +572,11 @@ Give the independent smith three weekly restocks to respond to each season. The 
 Use Blackfen because a returning buyer can already pay for its origin. A billet bought in spring stays on the rack. The independent Haven counter asks 14 silver during the embargo, eight more than Trade. That leaves some of the usual 18-silver premium, but a long round trip may cost wages or another sale. A smith can wait for autumn without losing the order. Both counters use the same weekly right.
 
 Let the world seed and year choose the town, weapon and neighbouring crowns. Keep one record of the actual outcomes each year. An autumn ally supplies metal under its own flag. A winter union can put both territories under one flag. Keep the town, roads, customers and their memories in place. Bastards Reach can trade across the border but can never gain or lose territory. Preserve Bastards Haven as the saved seat.
+
+## 2026-12-23 · 34 · Return
+
+Let the smith spend a fortune on a particular piece of their own work. A witness can bring news of a loss as well as a win. An earned name and a public pair receipt give other routes back to the workshop. Keep refusal specific to the present owner. If Iven buys the sword later, he can name his own price. The original witness still saw Leof compete.
+
+Use the seller as the creditor. Paying half now leaves money for iron or wages, at a fixed cost of six silver. Show the debt immediately, keep wages separate and let the player decide when to settle it. The owner can spend only the silver already received. Keep a paid receipt even after the cashbook’s recent entries turn over.
+
+Return the numbered original to Inventory as an heirloom. Let a player equip it, save an eligible pattern or forge a companion for display. Reserving or dismantling an old pair cannot generate a new premium. Keep new orders available for fresh work. A finished letter stays in Collection and can never reclaim the recovered blade.

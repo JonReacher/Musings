@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 37 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 38 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -365,6 +365,18 @@ In an independent career, sell a signed sword through **Commissions → Customer
 For example, in world 22, Leof pays 99 silver for a straight sword with a stepped pommel. Iven will pay Leof 105 silver for it. With a hammer score of 90 on the original, Iven offers you 139 silver to make another for the other watch.
 
 Run [the ownership comparisons](ownership.test.ts) with `npm run test:sim` and `node ownership.browser.test.cjs` on the served build for both restores, the controller and Blue Heron.
+
+### Bringing a blade home
+
+In an independent career, look for **Buy back** beside a number in **Collection**. Open a sword after a witness reports its [contest](#independent-lives), win or lose. A [named sword](docs/SPECIAL_SWORDS.md) or either half of a [public set sale](#collecting-and-selling-sets-in-the-development-build) can come back from the following day. Let any planned contest finish first.
+
+- **Keep your silver.** Leave the entry to think it over. **Decline this offer** closes the offer from that owner. You can still arrange a [resale](#a-blade-changes-hands) if someone bids. A new owner can set a different price.
+- **Pay now.** In world 22, Leof pays you 99 for sword #2. Sæwyn sees him win the double cut. Leof then asks 111 to give it back. If Iven buys it for 105 instead, he asks 117. Sæwyn’s report still names Leof.
+- **Take credit.** Pay Leof 56 now and owe him 61, including a flat six-silver fee. Open **Journal → Accounts** and find his name and the sword number on the Workshop page. Pay the balance when ready. There’s no deadline or automatic deduction. Unpaid balances reduce your estimated net worth.
+
+Your heirloom keeps its number, mark, appearance and any earned name. Read the payments in Collection. Equip it in Inventory, test it, or forge a companion with the same guard or pommel. Use **Inventory → Matched sets** to display them together. A sword needs a dagger as its companion. You can also recover both original daggers and reunite them. Heirlooms stay at River Gate. Only fresh stock can earn another sale or fill a new order.
+
+Run [the simulation](return.test.ts) with `npm run test:sim` and [the browser check](return.browser.test.cjs) with `node return.browser.test.cjs` against the served build.
 
 ### Regional markets
 

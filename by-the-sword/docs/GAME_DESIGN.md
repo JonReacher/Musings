@@ -566,6 +566,14 @@ The owner of a working sword asks for six silver above the original payment. A n
 
 The new owner has a reason for wanting a second sword. Iven can equip another watch and Aldith can hang a pair above the hearth. The player can compare that job with other work, refuse it or match all four parts. Apply the usual request formula at the actual tier, using the original sword’s score for the minimum. The smith earns the fee on a separate handover. Keep the new sword’s own measurements, mark and history. The first sword keeps any earned name. See the [same design in 512 worlds](../ownership.test.ts).
 
+### Bringing a blade home
+
+An independent smith can [buy back a blade](../README.md#bringing-a-blade-home) after a witnessed contest, an award of a name or a public set sale. Keep the original handover in Collection. Show the current owner and their asking price on that same item. Refusal leaves resale bids open. A second owner can offer the sword back without cancelling a promised matching blade. The smith still has to make another one.
+
+For a sword, use the higher of its appraisal and the latest handover price. Add 12 silver for a witnessed win. For a member of a set, use its individual appraisal. The owner can extend credit for a flat six silver. Pay half the price rounded up now. Leave the remainder and fee in Accounts until the smith chooses to pay. These are starting prices for playtesting.
+
+Keep recovered pieces as heirlooms. Equip one, study a personal original for a staff pattern or forge a matching dagger and reserve both for display. Keep the old bonus with the first sale. Reuniting the original members or changing the set name creates no income or standing.
+
 ### Regional markets
 
 [Regional markets](../README.md#regional-markets) lets an independent smith compare the same weapon at two stalls. River Gate and Woolford favor opposite shapes in each weapon family. A saved world seed chooses which town wants straight daggers and which wants curved ones. Apply the same distinction at each tier. The favored shape earns a bonus of 10 silver and the other earns 6 before recent sales. Show the alternative at equal stock value. The Forge shows the current bonuses after freight when the player chooses a blade, head or crown for stock. Recheck demand at sale.

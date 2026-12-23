@@ -33,7 +33,7 @@ The smith’s work determines how the blade handles, and the buyer’s brief set
 
 ## Following a sword through the campaign
 
-Today an independent smith can [arrange one resale](../README.md#a-blade-changes-hands). The new owner can ask for a second sword with matching fittings. Only the original keeps its name.
+Today an independent smith can [arrange one resale](../README.md#a-blade-changes-hands). The new owner can ask for a second sword with matching fittings. Only the original keeps its name. [Buy it back](../README.md#bringing-a-blade-home) from the current owner to keep it at River Gate. The first receipt, mark and rank stay with the same number.
 
 Years later, a letter might ask, “Can you fit a new grip to Blue Heron? Leave the guard just as it is.” Open the [original piece and its history](GAME_DESIGN.md#how-the-player-learns-what-changed) from that request or from Collection.
 

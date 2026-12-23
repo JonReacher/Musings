@@ -405,7 +405,7 @@ export function matching(s, id) {
   return s.items
     .filter(
       (a) =>
-        a.id && !reserved(s,a.id) && (!a.commission || a.commission.orderId === order?.orderId) &&
+        a.id && !a.returnDeal && !reserved(s,a.id) && (!a.commission || a.commission.orderId === order?.orderId) &&
         a.quality &&
         a.quality !== 'Rough' &&
         (id === 2 ? a.type === 3 : a.type === 0 && a.parts?.[1] === 2),

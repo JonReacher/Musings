@@ -8,6 +8,7 @@ for (const script of [
   'influence.browser.test.cjs',
   'requests.browser.test.cjs',
   'ownership.browser.test.cjs',
+  'return.browser.test.cjs',
   'regional-markets.browser.test.cjs',
   'seasons.browser.test.cjs',
   'contests.browser.test.cjs',
