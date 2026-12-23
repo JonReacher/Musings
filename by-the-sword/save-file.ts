@@ -73,7 +73,7 @@ function validCareer(c:Career) {
       (c.signature !== null && (!whole(c.signature?.m) || !names[c.signature.m] || typeof c.signature.initials !== 'string')) ||
       (c.customers !== undefined && !validNetwork(c.customers))) return false
   // The prototype collection predates the first workshop.
-  if (c.shop === undefined) return c.version === undefined && c.archive.length > 0
+  if (c.shop === undefined) return c.version === undefined && c.archive.length > 0 && c.succession === undefined
   return record(c.shop) && validShop(c.shop) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validReturns(c)
 }
 

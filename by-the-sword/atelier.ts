@@ -149,7 +149,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    source&&!bundles(s,source.id)?'Buy a billet '+(source.id==='wulfhamstead'?'in Wulfhamstead':'at Trade'):
    s.stock[d.mat]<d.bars?'Need '+d.bars+' '+materials[d.mat]+(d.bars===1?' bar':' bars')+
      (source?' with the billet':billets.some(b=>b.material===d.mat&&bundles(s,b.id))?' · Scroll to choose a billet':''):''
- $('aTop').innerHTML='<div><small>River Gate · Career</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" '+(stock||tools?'':'hidden')+'>Design</button><button id="leave">Exit ×</button></div>'
+ $('aTop').innerHTML='<div><small>River Gate · '+(user.succession?'Eadric':'Career')+'</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" '+(stock||tools?'':'hidden')+'>Design</button><button id="leave">Exit ×</button></div>'
  $('families').innerHTML=types.map((n,i)=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+image(sample(i))+'<span>'+n+'</span></button>').join('')+
  '<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+goodsIcon(1)+'<span>Tools</span></button>'+
  '<button id="stock" class="'+(stock?'lit':'')+'">'+emblem('display')+'<span>Stock · '+inventoryCount(s)+'</span></button>'

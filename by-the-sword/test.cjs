@@ -9,6 +9,7 @@ for (const script of [
   'requests.browser.test.cjs',
   'ownership.browser.test.cjs',
   'return.browser.test.cjs',
+  'succession.browser.test.cjs',
   'regional-markets.browser.test.cjs',
   'seasons.browser.test.cjs',
   'contests.browser.test.cjs',

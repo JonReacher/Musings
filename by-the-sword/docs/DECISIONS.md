@@ -580,3 +580,11 @@ Let the smith spend a fortune on a particular piece of their own work. A witness
 Use the seller as the creditor. Paying half now leaves money for iron or wages, at a fixed cost of six silver. Show the debt immediately, keep wages separate and let the player decide when to settle it. The owner can spend only the silver already received. Keep a paid receipt even after the cashbook’s recent entries turn over.
 
 Return the numbered original to Inventory as an heirloom. Let a player equip it, save an eligible pattern or forge a companion for display. Reserving or dismantling an old pair cannot generate a new premium. Keep new orders available for fresh work. A finished letter stays in Collection and can never reclaim the recovered blade.
+
+## 2026-12-23 · 35 · Succession
+
+Give the improved bench a tool worth passing on. Its master’s hammer keeps the existing benefit and cost. A smith who already bought the bench owes nothing extra. Let a named or reported sword serve as the family piece, whether the smith bought it for cash or on credit. Nobody has to borrow to see the handover.
+
+Let a former apprentice take over without drawing a worker away from an active job. Eadric starts with another mark. An old blank and a staff drawing retain the signature under which the workshop reserved them. Keep the same stock, workshop skill, workers, history and calendar. The heir gets every obligation even when the player chooses a different sword for the ceremony.
+
+Use a named recovery save so the player can load the former career from either familiar menu or download it separately. Check that save before writing the new owner. One handover is enough to test a generation. Record the balance on that day because the seller’s letter should still make sense years after repayment. The link beside it follows the current job, so reading the letter cannot reopen a refused order.

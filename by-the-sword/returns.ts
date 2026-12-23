@@ -1,6 +1,7 @@
 import type { Career, Piece } from './career'
 import { post } from './cashbook'
 import { contestFor, contestReport, entryFee } from './contests'
+import { inheritance, validSuccession } from './succession'
 import { names } from './marks'
 import { partName } from './partNames'
 import { buyers, collection } from './set-trade'
@@ -116,6 +117,7 @@ function heirloom(state:Career, piece, receipt:Buyback) {
   const history = [...piece.history]
   if (sale) history.push({day:day(sale.minute),owner:sale.to,dealId:sale.dealId})
   history.push({day:day(receipt.minute),owner:'You',dealId:receipt.dealId})
+  if (state.succession?.buyback===receipt.dealId) history.push(inheritance(state.succession))
   const item = {returnDeal:receipt.dealId,history}
   for (const key of ['id','type','tier','parts','name','quality','value','stats','wear','f','m','initials',
     'appearanceVersion','origin','material','source','plan','finished','results','masterId','firstOwner','honor'])
@@ -156,7 +158,7 @@ export function validReturns(state:Career) {
   const items = s.items.filter(i=>i.returnDeal!==undefined)
   const {buybacks=[],passedReturns=[]} = state
   if (!Array.isArray(buybacks) || !Array.isArray(passedReturns) || items.length!==buybacks.length) return false
-  if (!buybacks.length && !passedReturns.length) return !state.accounts?.buybacks
+  if (!buybacks.length && !passedReturns.length) return !state.accounts?.buybacks && state.succession===undefined
   if (!s.independent || !state.customers || !s.shift) return false
   if (buybacks.some(b=>!b?.dealId) || passedReturns.some(r=>!r || typeof r!=='object' || 'dealId' in r)) return false
   const date = t=>Number.isFinite(t) && t>=0 && t<=calendarMinute(s)
@@ -191,5 +193,5 @@ export function validReturns(state:Career) {
     if (stock.length!==1 || stock[0].commission || !!stock[0].honor!==!!piece.honor ||
         Object.keys(expected).some(k=>JSON.stringify(expected[k])!==JSON.stringify(stock[0][k]))) return false
   }
-  return (state.accounts?.buybacks ?? 0)===-paid
+  return (state.accounts?.buybacks ?? 0)===-paid && validSuccession(state,deals)
 }

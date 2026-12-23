@@ -27,6 +27,7 @@ export function firstOwnerId(piece:Piece) {
 }
 
 export function currentOwner(state:Career, piece:Piece) {
+  if (state.succession && state.succession.itemId===piece.id) return state.succession.heir
   if (piece.returnDeal || buybackFor(state,piece)) return 'You'
   return resaleFor(state,piece)?.to ?? piece.firstOwner
 }

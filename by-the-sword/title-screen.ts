@@ -11,7 +11,8 @@ import './title-screen.css'
 function summary(data:Career, date?:number) {
   const s = data.shop
   let text = s ? 'Day ' + s.day + ' · Smithing ' + level(s) + ' · ' + data.silver + ' silver' : 'Original collection'
-  if (s?.independent) text += ' · Independent'
+  if (data.succession) text += ' · Eadric'
+  else if (s?.independent) text += ' · Independent'
   else if (s?.apprentice) text += ' · Apprenticeship'
   if (date) text += '\n' + new Date(date).toLocaleString()
   return text

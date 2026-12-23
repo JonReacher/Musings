@@ -386,7 +386,7 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
                 ' silver · Renown ' +
                 a.shift.rep +
                 '<br>' +
-                (a.shift.tools ? 'Improved' : 'Rented') +
+                (r.data.succession ? 'Eadric · ' : '') + (a.shift.tools ? 'Improved' : 'Rented') +
                 ' bench · ' +
                 (employed(a).length ? 'Staff employed' : 'Solo') +
                 '</p>' +
