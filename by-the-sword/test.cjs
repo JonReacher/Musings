@@ -30,6 +30,7 @@ for (const script of [
   'input.browser.test.cjs',
   'gamepad.test.cjs',
   'menus.browser.test.cjs',
+  'guide.browser.test.cjs',
   'gamepad.browser.test.cjs',
   'portraits.browser.test.cjs',
   'contacts.browser.test.cjs',

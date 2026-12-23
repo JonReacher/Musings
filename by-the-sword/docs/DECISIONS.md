@@ -524,3 +524,9 @@ Keep each customer’s words and follow them with the actual job. Keep the invit
 Use [one description](../job-terms.ts) for each named commission across the conversation, journal and board. Show what the smith must deliver, what helps a recommendation and which finish earns extra silver. Count the deposit within the fee. Show the remaining payment at Inspect. Use the agreed due date after acceptance. A village order expires at the start of its saved date, so display the previous day as the last chance to deliver.
 
 Keep a customer’s fixed request separate from the changing stock offer. A particular fitting can be essential to one and earn a bonus on the other. Show required fittings, grade, score and price with the request before contest news or history. Use the existing agreement after reload. Keep the same prices, rules and save format.
+
+## 2026-12-23 · D09 · A Guide for a first playthrough
+
+Show both starts together before describing the apprenticeship. Keep the Guide available on the title screen, where a reader may have no career yet. Use the journal for advice about the current save. Reading instructions must leave that save alone.
+
+Keep one continuous page so the reader can follow the first shift through to a dagger. Give Jobs and Contests their own shortcuts so a smith checking a score or following a sword can go straight there. Reuse the second row of controls for jumps and keep the current topic in step with scrolling. Explain the decision first, then give the numbers. A grind of 55 can prevent delivery. A high price can leave the owner too little to compete.

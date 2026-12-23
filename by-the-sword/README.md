@@ -57,6 +57,16 @@ The buttons fade first. The [painting](textures/title.webp) stays visible until 
 
 Use the normal game URL for [title checks](title.browser.test.cjs). Add `?career=1` to open the current career directly for repeat workshop checks. The practice commission pages still open their isolated careers directly.
 
+### A guide for a first playthrough
+
+Open **Menu → Guide** from the title or workshop. Press **P**, then **Q**, or Xbox **Menu**, then **LB**. Both opening paths are on the first page. Click a topic or use **Z/C** or **LT/RT** to jump between topics. Scroll with the arrow keys, mouse wheel or right stick.
+
+- **Lessons**, **Trade** and **Forge** take an apprentice from Osric’s first nails through the return from Nell and a signed dagger. Independent smiths can stay local and choose individual lessons.
+- **Jobs** explains how to [read an offer](#reading-a-job-offer). Tide Line requires at least 60 for the edge. A grind score of 55 is five points short, even with 80 in the other stages. Select the job in Commissions and check the sword in **Inventory → Inspect**.
+- **Contests** explains how a [sword buyer can compete](#independent-lives). The owner needs 12 silver left for entry. If a witness brings news, find the sword number in your journal and open it in **Collection**.
+
+Run [the Guide check](guide.browser.test.cjs) with `node guide.browser.test.cjs` on the served build. At 1280 × 720 it checks the visible instructions, keyboard and simulated Xbox navigation, unchanged progress and the refusal in Inspect.
+
 ### Move a saved game to another computer
 
 1. On the title screen, choose **Load Game → Download JSON** beside your autosave or a named save. In the workshop, **Rest → Download current game (.json)** captures your current progress, even if browser storage is full.
