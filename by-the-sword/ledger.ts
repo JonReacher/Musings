@@ -10,11 +10,11 @@ import {spread} from './journal'
 import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
 import { offers, acceptOrder, nextVisitor } from './shift'
+import { villageTerms } from './job-terms'
 import { tally, quoteLot, lots } from './craft'
 import { level, materials } from './smithy'
 import {
   assignments, assign, availability, cancelAssignment, forecast,
-  payments,
   restBlock, rest,
   jobs,
   clock,
@@ -22,7 +22,6 @@ import {
   delegate,
   deliver,
   visitors,
-  matching,
 } from './shift'
 const escape = (name: string) =>
   name.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -202,10 +201,8 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
       (visitor ? [visitor] : offers(s))
         .map((o) => {
           const i = o.id,
-            [name, title, line, num, days, rep] = visitors[i],
-            pieces = matching(s, i),
-            have = i < 2 ? x.goods[i] : pieces.length
-          const pay = o.pay ?? payments[i] + Math.max(0, x.relations[i]) * 2
+            [name, title, line] = visitors[i],
+            {lines, pieces, have, count:num} = villageTerms(s,o)
           return (
             '<hr>' +
             portrait(i) +
@@ -217,31 +214,7 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
             x.relations[i] +
             '</p><p style="clear:both"><i>“' +
             line +
-            '”</i></p><b>' +
-            Math.min(num, have) +
-            ' / ' +
-            num +
-            ' ' +
-            [
-              'nails',
-              'horseshoes',
-              'marked daggers · Common or better',
-              'Swept guard sword · Common or better',
-            ][i] +
-            '</b><p>' +
-            pay +
-            ' silver · +' +
-            rep +
-            ' renown · +1 trust<br>' +
-            (o.due
-              ? 'Deliver by end of day ' + (o.due - 1)
-              : days + ' days including today') +
-            ' · Late −1 trust & renown</p>' +
-            (i < 2
-              ? '<p class="by">Forge → Tools → ' +
-                jobs[i].name +
-                ' · Keep the batch in stock.</p>'
-              : '') +
+            '”</i></p><p class="villageTerms">' + lines.join('<br>') + '</p>' +
             (o.due
               ? button(
                   'Deliver from stock' +

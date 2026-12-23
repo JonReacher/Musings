@@ -7,7 +7,8 @@ const { installPad } = require('./pad-fixture.cjs')
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
     import { lateWorld, sword } from './replay-fixture'
-    import { masterworkOffer } from './customer-trade'
+    import { masterworkOffer, requestFor, requirements } from './customer-trade'
+    import { types } from './smithy'
     import { rest } from './shift'
     const s = lateWorld()
     const agnes = s.customers.buyers.find(b=>b.id==='agnes')
@@ -16,6 +17,11 @@ buildSync({
     rest(s)
     sword(s,job,1)
     export const late = s
+    export const expected = s.customers.buyers.map(b=>{
+      const request = requestFor(s,b)
+      return {id:b.id,quote:request.need.line,price:request.price,
+        item:types[request.need.type].toLowerCase(),parts:requirements(request)}
+    })
     export const sample = lateWorld(true)`},
   platform:'node',bundle:true,outfile:'dist/replay-fixture.cjs',loader:{'.css':'empty'},
 })
@@ -73,13 +79,39 @@ async function measure(page) {
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
   }
   try {
-    const {late,sample} = require('./dist/replay-fixture.cjs')
+    const {late,sample,expected} = require('./dist/replay-fixture.cjs')
     await page.goto(url)
     console.log('Testing',await page.locator('script[src*="app.js"]').getAttribute('src'))
     await seed(page,late)
     await book()
     const before = await read()
     assert.equal(before.dealSerial,135)
+    // Each buyer has a real repeat request in this career. Read the
+    // terms immediately below each quote without choosing an agreement.
+    const shown = await page.evaluate(()=>{
+      const book = document.querySelector('#customerBook')
+      const terms = {}
+      for (let i=0; i<3; i++) {
+        book.querySelector('[data-district="'+i+'"]').click()
+        const ids = [...book.querySelectorAll('[data-buyer]')].map(el=>el.dataset.buyer)
+        for (const id of ids) {
+          book.querySelector('[data-buyer="'+id+'"]').click()
+          terms[id] = [book.querySelector('.wish').innerText, book.querySelector('.wish + .customerRequest').innerText]
+        }
+      }
+      book.querySelector('[data-district="0"]').click()
+      return terms
+    })
+    assert.equal(Object.keys(shown).length,15)
+    for (const {id,quote,price,item,parts} of expected) {
+      const [line,terms] = shown[id]
+      assert.equal(line,'“'+quote+'”')
+      assert(terms.includes(price+' silver on delivery'),id)
+      assert(terms.includes('One signed '+item) && terms.includes(parts),id)
+      assert.match(terms,/Make for stock.*Deliver here in Customers.*No deadline/s)
+    }
+    assert.deepEqual(await read(),before)
+    console.log('All 15 customer quotes, requested items, fittings, scores, prices and handovers passed.')
     await measure(page)
     assert.match(await page.innerText('[data-buyer=agnes]'),/Masterwork/i)
     assert.match(await page.innerText('[data-buyer=agnes]'),/Sword · 139 or 184 silver/)

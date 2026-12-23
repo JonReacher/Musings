@@ -181,6 +181,7 @@ export function decline(s: Shop, index: Invitation) {
   return true
 }
 
+export const stablePay = 9
 export function stableWork(state: Career, deliver: boolean) {
   const s = state.shop!, a = s.apprentice
   if (!a) return false
@@ -192,7 +193,7 @@ export function stableWork(state: Career, deliver: boolean) {
     if (a.edwin !== 'accepted' || s.shift.goods[1] < 4) return false
     s.shift.goods[1] -= 4
     lots(s)
-    post(state,'sales',9,'Edwin · horseshoes')
+    post(state,'sales',stablePay,'Edwin · horseshoes')
     a.edwin = 'delivered'
     quiet(s)
   }

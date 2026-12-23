@@ -1,5 +1,5 @@
 import { converse } from './conversation'
-import { askWren, buyLot, daggers, guardOf, ironMerchant, lotOffer, pairQuote, sellPair, showDraw, wharf, wrenReply } from './contacts'
+import { askWren, buyLot, daggers, guardOf, ironMerchant, lotOffer, pairPremium, pairQuote, sellPair, showDraw, wharf, wrenReply } from './contacts'
 import type { Career } from './career'
 
 const day = (minute:number) => 1 + Math.floor(minute / 1440)
@@ -21,7 +21,7 @@ export function wrenVisit(state: Career, action, commit) {
       const id = knife.id, guard = guardOf(knife)
       converse({...speaker, heading:'Dagger #' + id + ' · ' + guard + ' guard',
         message:'See this tear? My knife caught here. Woke the dog, then the whole yard. How would you draw that one?',
-        terms:['Show her in private · +1 trust with Wren','The dagger stays in Stock.'],
+        terms:['Show Wren how to draw dagger #'+id+' here in private. Keep the dagger and earn 1 trust. No silver or deadline.'],
         action:wrenReply(knife), back:'Later',
         confirm:() => finish(showDraw(state,id,guard),'Wren tried the draw · +1 personal trust'),
       }, button())
@@ -41,13 +41,17 @@ export function wrenVisit(state: Career, action, commit) {
       }, button())
       return
     }
-    const terms = [memory, 'Wren’s trust +1 · Private conversation']
+    const terms = [
+      'Bring two loose daggers, Common or better, with the same blade and guard. Make them for stock at the Forge.',
+      'Sell both here for their stock values plus '+pairPremium+' silver. No deadline.',
+    ]
     if (quote) {
       terms.push(quote.blade + ' blade · ' + quote.guard + ' guard',
         quote.ids.map((id,i) => '#' + id + ' · ' + quote.prices[i] + ' silver').join('   /   ') +
         '   + ' + quote.premium + ' for the pair',
         'Both leave Stock.' + (quote.ids.includes(state.shop!.equipped) ? ' Your equipped dagger will be removed.' : ''))
-    } else terms.push('Bring two uncommitted daggers of Common quality or better with the same blade and guard.')
+    }
+    terms.push(memory)
     converse({...speaker, heading:quote ? 'A matched pair' : 'A second knife',
       message:'Listen. Not a thread caught this time. Have you two alike? My sister always takes mine.',
       terms, action:quote ? 'Sell pair · ' + quote.paid + ' silver' : 'Back to journal',

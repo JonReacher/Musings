@@ -56,6 +56,7 @@ export type PairSale = PairQuote & {
 }
 
 // This is an immediate offer from stock. No long-lived set reservations.
+export const pairPremium = 10
 export function pairQuote(state: Career): PairQuote | undefined {
   if (!state.demonstration || state.pairSale) return
   const eligible = daggers(state).filter(a =>
@@ -65,7 +66,7 @@ export function pairQuote(state: Career): PairQuote | undefined {
     const key = item.parts.slice(0,2).join('/')
     const first = matches.get(key)
     if (first && first.id !== item.id) {
-      const premium = 10
+      const premium = pairPremium
       return {
         ids:[first.id, item.id], prices:[first.value, item.value],
         blade:partName(3,0,item.parts[0]), guard:guardOf(item),

@@ -134,14 +134,14 @@ $('sound').setAttribute('aria-pressed',String(enabled))
 $('sound').innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M3 9H7L12 4V20L7 15H3Z '+(enabled?'M15 8Q19 12 15 16M18 4Q26 12 18 20':'M16 9L22 15M22 9L16 15')+'"/></svg>'}
 volume();$('sound').onclick=()=>{toggleSound();if(!enabled)stopForgeSound();volume();tone()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopForgeSound()})
-let finishes=['Moonsteel','Midnight','River mist'],gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
+const gradients=['#697580,#f6fcff,#919fa8','#223241,#9aafcd,#364962','#817463,#efe8d5,#80796c']
 function icon(i){if(!emblems[i])return '';return '<svg width="41" height="41" viewBox="0 0 100 100"><path fill="none" stroke="currentColor" stroke-width="4" d="M'+emblems[i].join(' L')+'"/></svg>'}
 import {settleGifts} from './gifts'
 import {dated} from './patrol'
 import {causeLabel,readPatrol} from './patrol-ui'
 import {disputedSale} from './incident'
 import {incidentLabel,readIncident} from './incident-ui'
-import {saveVersion,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
+import {saveVersion,finishes,finishBonus,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
 let state:Career
 let stored=true
 function readCareer():Career|undefined {
@@ -224,12 +224,13 @@ function work(){
  panel.innerHTML=status()+'<h1>'+current.name+'</h1>'+comparison(current)+'<p>'+(!state.active?'Keep this for a later commission or sell it from Stock.':fitReport(j,current,shopState.day))+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
  $('keepPiece').onclick=home;connect();show(current);return}
  panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
- <p>“${j.brief}”</p><div class="by">— ${j.client}</div>
+ <p>“${j.brief}”</p><div class="by">${j.client} · Due day ${j.due} · Deliver #${current.id} here.<br>
+ ${j.deposit ? j.deposit+' deposit received · ' : ''}${j.fee-j.deposit} fee + ${current.value || 0} stock${result.bonus ? ' + '+result.bonus+' finish' : ''} = ${result.paid} silver</div>
  ${comparison(current)}
  ${current.type===0?'<div class="by">'+(naming(state,j,current).reason||'Eligible for a sword name on delivery.')+'</div>':''}
  ${result.mismatch?'<div class="by">'+result.mismatch+' No referral.</div>':''}
  <div class="label">Finish<span>${finishes[state.finish]}</span></div><div class="row">${gradients.map((g,i)=>`<button title="${finishes[i]}" aria-pressed="${i===state.finish}" class="metal choice ${i===state.finish?'selected':''}" style="background:linear-gradient(130deg,${g})"></button>`).join('')}</div>
- <div class="by">${fitReport(j,current,shopState.day)}${result.late?'':' · +5 silver for '+finishes[j.finish]}</div>
+ <div class="by">${fitReport(j,current,shopState.day)}${result.late||result.bonus||!finishes[j.finish]?'':' · Optional +'+finishBonus+' silver for '+finishes[j.finish]}</div>
  <button id="edit">${icon(current.m)}<span>${label(current)}</span><span>Keep in stock ›</span></button>
  <button class="primary" id="deliver">Deliver · ${result.paid} silver</button>
  <button id="guildTrial" class="sub">Guild trial · +1 bonus guild point</button>`

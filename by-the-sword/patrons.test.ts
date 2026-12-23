@@ -9,6 +9,7 @@ import {
   recordCommissionWork,
 } from './career'
 import { fresh, level } from './smithy'
+import { patronTerms, villageTerms } from './job-terms'
 import { init, rest, acceptOrder, matching, deliver as sendOrder } from './shift'
 import { beginWork, resolveStage, timed, abandon } from './workpiece'
 import { produce } from './toolGoods'
@@ -259,3 +260,52 @@ assert(!sendOrder(multi,order))
 assert.deepEqual(s.items.map(a=>a.id),[3,4])
 assert.equal(s.shift.deliveries[0].items[0].id,5)
 console.log('Village delivery prioritizes the linked sword and leaves other commissions alone')
+
+// The unaccepted offer moves with the calendar. A saved agreement keeps
+// its own date, deposit, balance and finish even when delivered late.
+const letters = {...regional, shop:structuredClone(shop), archive:[
+  {patronId:'enid'}, {patronId:'steward'}, {patronId:'iven',referral:true},
+]}
+const open = offers(letters)
+assert.deepEqual(open.map(j=>j.index).sort(),[2,3,4,5,6,7,8])
+const examples = [
+  commission({count:0,archive:[]}), commission({count:1,archive:[]}), ...open,
+]
+for (const job of examples) {
+  const before = structuredClone(job)
+  const due = 10 + job.days - 1
+  const quote = patronTerms(job,10).join(' ')
+  assert(quote.includes('Due day '+due+' if accepted today'))
+  assert(quote.includes(job.fee+' silver'))
+  assert(quote.includes(job.minimum ? '≥ '+job.minimum : 'no minimum'))
+  assert(quote.includes(job.type === 3 ? 'one signed dagger' : 'one signed sword'))
+  assert.equal(quote.includes('Masterwork required'),job.index===8)
+  assert.equal(quote.includes('deposit on acceptance'),!!job.deposit)
+  assert(patronTerms(job,11).join(' ').includes('Due day '+(due+1)))
+  const active = {...job,due}
+  const onTime = patronTerms(active,due).join(' ')
+  const late = patronTerms(active,due+1).join(' ')
+  assert(onTime.includes('Due day '+due+' · '))
+  assert.equal(onTime.includes('deposit received'),!!job.deposit)
+  assert(onTime.includes((job.fee-job.deposit)+' silver plus stock value on delivery'))
+  assert.match(onTime,/Optional · \+5 silver for .* on time/)
+  assert.doesNotMatch(late,/Optional · \+5|if accepted today/)
+  assert.match(late,/No finish bonus or trust/)
+  assert.deepEqual(job,before)
+}
+for (const [id,goods] of ['100 nails','24 horseshoes','3 marked daggers','1 sword with a Swept guard'].entries()) {
+  const copy = structuredClone(s)
+  copy.shift.orders = [{id}]
+  copy.shift.relations[id] = 2
+  const order = copy.shift.orders[0]
+  const offer = villageTerms(copy,order).lines.join(' ')
+  assert(offer.includes(goods))
+  assert(offer.includes(id < 2 ? 'Forge → Tools' : 'Common or better'))
+  assert(acceptOrder(copy,order))
+  assert(offer.includes(order.pay+' silver on delivery'))
+  assert(offer.includes('end of day '+(order.due-1)+' if accepted today'))
+  copy.shift.relations[id]++
+  copy.day++
+  assert.equal(villageTerms(copy,order).lines.join(' '),offer.replace(' if accepted today',''))
+}
+console.log('Patron terms and all four village orders retain their actual dates and prices after acceptance')

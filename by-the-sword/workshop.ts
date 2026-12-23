@@ -19,7 +19,8 @@ import {mapEntry} from './regional-map'
 import {converse,loadPortrait,patronPortrait} from './conversation'
 import {daggers,guardOf} from './contacts'
 import {wrenVisit,tradeNote} from './contact-ui'
-import {dated,matchTerms} from './patrol'
+import {dated} from './patrol'
+import {patronTerms} from './job-terms'
 import {causeLabel,readPatrol} from './patrol-ui'
 import {disputedSale} from './incident'
 import {incidentLabel,readIncident} from './incident-ui'
@@ -322,21 +323,11 @@ function guidance(){
  if(learning(s)&&!pending)return brief+'<hr>'+stepCard
  return notice||pending||(!state.count&&s.xp>0)?stepCard+'<hr>'+brief:brief+'<hr>'+stepCard
 }
-function briefTerms(j){
- const terms=(j.type?'Working knife (Dagger) · Smithing 10':'Sword · Smithing '+(12+(j.tier-1)*15))+' · Tier '+j.tier+'+ · '+mat[Math.max(j.material,j.tier+3)]+' or better · '+j.focus.join(', ')+(j.minimum?' ≥ '+j.minimum:' preferred')+(j.index===8?' · Masterwork':'')
- const due=j.due?'Due day '+j.due:j.days+' days including today'
- const pay=j.fee+' silver'+(j.deposit?' including '+j.deposit+' deposit':'')+' plus stock value · +5 for '+['Moonsteel','Midnight','River mist'][j.finish]+' on time'
- return {terms,due,pay}
-}
 function meetPatron(j,returnTo,accepted,stale,decline?:{label:string;choose:()=>void}){
  const day=s.day
- const {terms,due,pay}=briefTerms(j)
- const conditions=[terms,due+' · Due day '+(day+j.days-1),pay]
- if(j.matchParts)conditions.unshift(matchTerms(j))
- if(j.index===1)conditions.push('Bring your own metal and charcoal')
  converse({
    speaker:j.client, portrait:patronPortrait(j.index)!, place:'River Gate · Commission', heading:j.title,
-   message:j.brief, terms:conditions,
+   message:j.brief, terms:patronTerms(j,day),
    action:'Accept brief', back:'Review later', option:decline,
    confirm(){
      const current=briefs(state).find(b=>b.index===j.index)
@@ -364,16 +355,15 @@ function patrons(){
    },msg=>open(-1,msg))
    return (referral?'<p class="request">'+referral+'</p>':'')+heading+action('Speak to '+j.client,meet,true,'brief'+j.index)
  }
- const {terms,due,pay}=briefTerms(j)
  const witness=j.witnessId?'Recognized your mark on dagger #'+j.witnessId+'<br>':''
  const accept=()=>{if(acceptCommission(state,j.index)){
    commit('Accepted · '+j.title)
  }}
- const button=active?(s.day>j.due?'<p>Late delivery accepted without premium or trust.</p>':'')+
- (j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
+ const button=active?(j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
    if(releaseBrief(state,j))commit('Brief released. Your stock is unchanged.')
  },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,accept,true,'brief'+j.index)
- return heading+'<p class="request">“'+j.brief+'”</p><div class="by">'+witness+(j.matchParts?matchTerms(j)+'<br>':'')+terms+'<br>'+due+' · '+pay+'<br>Personal trust '+(state.trust?.[j.patronId]??0)+(j.index<2?' · Bring your own metal and charcoal':'')+'</div>'+button
+ return heading+'<p class="request">“'+j.brief+'”</p><div class="by">'+patronTerms(j,s.day).join('<br>')+
+   '<br>'+witness+'Personal trust '+(state.trust?.[j.patronId]??0)+'</div>'+button
  }).join('<hr>')
 }
 function patrolNote(){

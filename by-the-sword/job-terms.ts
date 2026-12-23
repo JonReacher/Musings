@@ -1,0 +1,52 @@
+import { finishes, finishBonus, type Career } from './career'
+import { need } from './craft'
+import { matchTerms } from './patrol'
+import { matching, villagePay, visitors } from './shift'
+import { materials, tiers, types, type Shop } from './smithy'
+
+// Portraits use text nodes. The journal and board render these same lines
+// beneath the speaker’s words. Only accepted orders have a fixed due date.
+type PatronJob = Omit<NonNullable<Career['active']>, 'due'> & { due?: number }
+
+export function patronTerms(job: PatronJob, day: number) {
+  const tier = job.tier
+  const metal = materials[Math.max(job.material ?? 4, tier + 3)]
+  const due = job.due ?? day + job.days - 1
+  const late = day > due
+  const stages = job.focus.join(', ')
+  const scores = job.minimum ? 'Required · '+stages+' ≥ '+job.minimum+(job.focus.length > 1 ? ' each' : '') :
+    'Preferred · '+stages+' (no minimum)'
+  const balance = job.fee - job.deposit
+  const pay = job.deposit ?
+    job.fee+' silver fee · '+job.deposit+' deposit '+(job.due ? 'received' : 'on acceptance')+
+      ', '+balance+' silver plus stock value on delivery.' :
+    job.fee+' silver plus stock value on delivery.'
+  return [
+    'Forge one signed '+types[job.type].toLowerCase()+'. Use Inventory → Inspect → Deliver.',
+    'Smithing '+need(job.type,tier)+' · Tier '+tiers[tier-1]+'+ · '+metal+' or better'+(job.index === 8 ? ' · Masterwork required' : ''),
+    scores,
+    job.matchParts ? matchTerms(job) : job.request ? 'Requested parts and handling help earn a referral. Both are optional for pay.' : '',
+    'Due day '+due+(job.due ? '' : ' if accepted today')+' · '+pay,
+    late ? 'Late delivery still pays the balance and stock value. No finish bonus or trust.' :
+      finishes[job.finish] ? 'Optional · +'+finishBonus+' silver for '+finishes[job.finish]+' on time.' : '',
+    'Bring your own metal and charcoal.',
+  ].filter(Boolean)
+}
+
+// A village order expires at the start of its saved due day. The smith
+// needs the last day on which the Deliver button will still work.
+export function villageTerms(s: Shop, order) {
+  const i = order.id
+  const [, , , count, days, rep] = visitors[i]
+  const pieces = i < 2 ? [] : matching(s,i)
+  const have = i < 2 ? s.shift.goods[i] : pieces.length
+  const goods = ['nails','horseshoes','marked daggers','sword with a Swept guard'][i]
+  const due = (order.due ?? s.day + days) - 1
+  const lines = [
+    'Bring '+count+' '+goods+'. '+(i < 2 ? 'Forge → Tools · Any grade.' : 'Forge · Common or better.'),
+    have+' / '+count+' in stock · Choose Deliver from stock in Commissions or Journal → Orders.',
+    (order.pay ?? villagePay(s,i))+' silver on delivery · +'+rep+' renown · +1 trust',
+    'Deliver by end of day '+due+(order.due ? '' : ' if accepted today')+'. Missing it costs the order, 1 trust and 1 renown.',
+  ]
+  return { lines, have, count, pieces }
+}

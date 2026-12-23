@@ -133,11 +133,14 @@ export function eligible(s, id) {
 }
 export const offers = (s) =>
   s.shift.orders.filter((o) => o.due || eligible(s, o.id))
+export function villagePay(s, id: number) {
+  return payments[id] + Math.max(0, s.shift.relations[id]) * 2
+}
 export function acceptOrder(s, order) {
   const x = init(s), i = order.id
   if (!eligible(s, i) || !x.orders.includes(order) || order.due) return false
   order.due = s.day + visitors[i][4]
-  order.pay = payments[i] + Math.max(0, x.relations[i]) * 2
+  order.pay = villagePay(s,i)
   return true
 }
 export function nextVisitor(s) {

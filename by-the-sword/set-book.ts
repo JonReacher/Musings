@@ -35,14 +35,14 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
     if (learning(s)) return ''
     const order = state.pairOrder
     if (order) return '<h3>Aldith’s commission</h3><p>Two daggers with matching guards · '+order.price+
-      ' silver · '+order.minimum+' or better on both. Review offers on a pair to deliver.</p>'+
+      ' silver · '+order.minimum+' or better on both. Choose Review offers on the set, then Deliver here for the agreed total. No deadline.</p>'+
       button('Release commission',()=>confirmAction('Give up the agreed price? Your sets stay intact.',()=>{
         if (state.pairOrder!==order) return
         delete state.pairOrder
         changed('Pair commission released')
         render()
       }))
-    return '<h3>Pair commission · Woolford</h3><p>Aldith wants two daggers with matching guards. Agree a fixed total before you begin, then make both for stock.</p>'+
+    return '<h3>Pair commission · Woolford</h3><p>Aldith wants two daggers with matching guards. Forge both for stock and reserve them as a set. Choose Review offers, then Deliver here for the fixed total. No deadline.</p>'+
       '<div class="setGrid">'+[false,true].map(higher=>{
         const offer = pairTerms(state,higher)
         return button('Accept · '+offer.price+' silver<br>'+offer.minimum+' or better'+
@@ -60,7 +60,7 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
       if (!offers.length) return '<p>Check both members and their reservations.</p>'
       const fixed = offers[0].orderId
       const reason = fixed ? 'Agreed total for two daggers' : key==='collector' ?
-        'Matching guards earn 25% extra' : 'Same tier and consistent dagger weights · No matching bonus'
+        'Matching guards earn 25% extra' : 'Same tier · Dagger weights within 0.05 kg · No matching bonus'
       return '<h3>'+buyer.name+'</h3><p>'+buyer.town+' · Standing '+terms(state,key,false).standing+
         ' · '+reason+'</p><div class="setGrid">'+offers.map(offer=>{
         const delta = offer.adjustment

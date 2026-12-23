@@ -4,14 +4,12 @@ import { acceptCommission, declineOffer, refusalDays, swordWorkReason, evaluateP
 import { reserved } from './sets'
 import { groups } from './commission-work'
 import { patronPortrait } from './conversation'
-import { matchTerms } from './patrol'
+import { patronTerms, villageTerms } from './job-terms'
 import { causeLabel, readPatrol } from './patrol-ui'
-import { acceptOrder, deliver, matching, offers as orders, payments, visitors } from './shift'
+import { acceptOrder, deliver, offers as orders, visitors } from './shift'
 import { contacts, testLabel } from './assessment'
 import { claimItem } from './transactions'
 import { abandon, remainingEnergy } from './workpiece'
-import { types } from './smithy'
-import { need } from './craft'
 import { place } from './gifts'
 import { confirmAction } from './pad-dialog'
 import { emblem } from './journal'
@@ -46,8 +44,8 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const work = pending(job)?.[0]
     if (work) return 'Resume · ' + work.stage
     if (job.id != null) {
-      const have = job.id < 2 ? s.shift.goods[job.id] : matching(s, job.id).length
-      return have >= visitors[job.id][3] ? 'Ready to deliver' : have + ' / ' + visitors[job.id][3] + ' in stock'
+      const {have,count} = villageTerms(s,job)
+      return have >= count ? 'Ready to deliver' : have + ' / ' + count + ' in stock'
     }
     const stock = pieces(job)
     if (stock.length) return stock.some(item => evaluatePatron(job,item,s.day).accepted) ? 'Ready to deliver' : 'Review work'
@@ -111,21 +109,14 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
           () => begin(state.active), message => render(null, message), decline), id, true)
     }
     const village = job.id != null
-    const days = village ? visitors[job.id][4] : job.days
-    const due = job.due ? job.due - Number(village) : null
-    const fee = village ? job.pay ?? payments[job.id] + Math.max(0,s.shift.relations[job.id]) * 2 : job.fee
+    const order = village ? villageTerms(s,job) : undefined
+    const terms = order ? order.lines : patronTerms(job,day)
     const market = !village && s.independent && place(job.regionId)
-    const terms = village ? visitors[job.id][3] + ' × ' + title(job) + (job.id > 1 ? ' · Common or better' : '') :
-      types[job.type] + ' · Tier ' + job.tier + '+ · ' +
-      (s.independent ? 'Smithing '+need(job.type,job.tier)+' · ' : '') + job.focus.join(', ') + (job.minimum ? ' ≥ ' + job.minimum : ' preferred') +
-      (job.index === 8 ? ' · Masterwork' : '')
-    let html = `<small>${client(job)} · ${due ? (due < s.day ? 'Late' : 'Due day ' + due) : days + ' days'}</small>
+    let html = `<small>${client(job)} · ${job.due ? 'Accepted' : 'Available'}</small>
       <h2>${title(job)}</h2>${cause}<p>“${village ? visitors[job.id][2] : job.brief}”</p>
-      ${job.matchParts ? '<p>' + matchTerms(job) + '</p>' : ''}
-      ${job.witnessId ? '<p>Recognized your mark on dagger #'+job.witnessId+'</p>' : ''}
-      <div class="orderTerms">${terms}<br>${fee} silver${village ? '' : ' + stock value' + (job.deposit ? ' · ' + job.deposit + ' deposit included' : '')}
-      ${decline ? '<br>Due day '+(day+job.days-1)+' if accepted today · Bring your own materials' : ''}
-      ${market ? '<br>Delivery earns standing in '+market.name : ''}</div>`
+      <div class="orderTerms">${terms.join('<br>')}
+      ${market ? '<br>Delivery earns standing in '+market.name : ''}</div>
+      ${job.witnessId ? '<p>Recognized your mark on dagger #'+job.witnessId+'</p>' : ''}`
     if (!job.due) {
       return html + button('Accept & start', () => {
         if (village ? acceptOrder(s, job) : acceptCommission(state, job.index)) begin(village ? job : state.active)
@@ -152,13 +143,13 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       if (job.draft) html += button('Restart design', () => confirmAction(
         'Clear the selected parts and plan? No materials have been spent on this design.', () => restart(job)))
     }
-    if (village) {
+    if (order) {
       const i = job.id
-      const have = i < 2 ? s.shift.goods[i] : matching(s,i).length
-      html += '<div class="orderActions">' + button('Deliver from stock · ' + have + ' / ' + visitors[i][3], () => {
+      const {have,count} = order
+      html += '<div class="orderActions">' + button('Deliver from stock · ' + have + ' / ' + count, () => {
         const note = deliver(state, job)
         if (note) { changed(); render(null, note) }
-      }, 'sendOrder', true, have >= visitors[i][3])
+      }, 'sendOrder', true, have >= count)
       if (i < 2 && toolQuote(s,i,1).sale) html += button('Sell one batch', () => {
         const note = sellGoods(state,i,1)
         changed()

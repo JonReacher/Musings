@@ -516,3 +516,11 @@ Pay 22 Smithing XP once for completing the three guided scrap lessons. The last 
 Use [Nell’s receipt](../market.ts) and the [journey log](../atlas/roads.ts) to check the first guided purchase and actual return to Acworth. A new apprentice who bought ore locally may refine it first, then learn checkout with a spare charcoal. A smith who spent the last silver can sell nails. Keep emergency foraging available when the rack is empty. Earlier graduates keep their access. Losing a blank spends its materials and leaves both the lessons and the trip complete.
 
 Keep Edwin’s visit separate from the mill’s reaction to a public sale. The first personal horseshoe batch gives him a reason to call from day four, even when both tool orders fit into the same morning. Selling the shoes now can fund the trip. Saving them lets the smith take his nine silver later without making another batch. His offer can wait while the smith forges.
+
+## 2026-12-23 · D08 · Explain every job
+
+Keep each customer’s words and follow them with the actual job. Keep the invitation short for patrons who speak in person. Reading the terms, leaving and coming back should never accept the work, pay a deposit or start a clock.
+
+Use [one description](../job-terms.ts) for each named commission across the conversation, journal and board. Show what the smith must deliver, what helps a recommendation and which finish earns extra silver. Count the deposit within the fee. Show the remaining payment at Inspect. Use the agreed due date after acceptance. A village order expires at the start of its saved date, so display the previous day as the last chance to deliver.
+
+Keep a customer’s fixed request separate from the changing stock offer. A particular fitting can be essential to one and earn a bonus on the other. Show required fittings, grade, score and price with the request before contest news or history. Use the existing agreement after reload. Keep the same prices, rules and save format.

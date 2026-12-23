@@ -82,6 +82,7 @@ buildSync({
     await click('[data-brief="1"]')
     await page.locator('.orderDetail').getByRole('button',{name:/Deliver/}).click()
     await page.locator('#panel .metal').nth(2).click()
+    assert.match(await page.innerText('#panel'),/6 deposit received · 24 fee \+ 85 stock \+ 5 finish = 114 silver/)
     assert.match(await page.innerText('#deliver'),/114 silver/)
     await click('#deliver')
     await page.reload()
