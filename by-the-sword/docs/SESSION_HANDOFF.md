@@ -1,15 +1,19 @@
 # By The Sword · Current handoff
 
-## Sandbox complete through 36 · Integration
+## Sandbox complete through 36 · Character roster drafted
+
+The [100-customer roster](CHARACTERS.md) and [structured profiles](CHARACTERS.json) are a separate design task based on publication `453b41f`. The game still loads 15 buyers. No save, release file or playable order changed.
 
 **[Session 36 · Integration](DEVELOPMENT_LOG.md#2026-12-23--36--integration)** closes the [numbered sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development). The next check is a hands-on playtest. No Session 37 is scheduled. The [debug sequence](DEBUG_SESSIONS.md) is separate. See [debug scope](#debug-scope) for the reported D12 closeout.
 
 **Keep the workshop viable for a whole career.** The [career design](GAME_DESIGN.md#sandbox-career) and [replayability tests](GAME_DESIGN.md#replayability-tests) keep personal smithing and voluntary choices central. River Gate remains the only playable room. The earlier cave-first sequence is retired.
 
-**Latest change · 36 · Integration.** Started `by-the-sword/session-36` at published main `73e1738` after [Session 35 #65](https://github.com/JonReacher/Musings/pull/65). Continue from this change or a descendant. Check the checkout, remote branches and recent commits. Leave generated release files to the workflow on `main`.
+**Latest gameplay change · 36 · Integration.** [Session 36 #66](https://github.com/JonReacher/Musings/pull/66) merged at `0f1de34` and its publication is `453b41f`. Continue from this change or a descendant. Leave generated release files to the workflow on `main`.
 
 | Progress | Current state |
 | --- | --- |
+| Character design | Checked 100 unique buyers, 300 distinct personal requests within their respective profiles, all 12 towns and reach in 512 sample networks. Playable access, save migration, economy and player response at this scale remain untested. |
+| Character implementation | First reproduce the [three-slot repeat case](CHARACTERS.md#before-enabling-the-expansion) in a simulation with a matching mace binding and polearm banner. Preserve existing worlds and test the larger network separately. |
 | Last verified numbered session | **[36 · Integration](DEVELOPMENT_LOG.md#2026-12-23--36--integration)**. Sessions 01–08 and 11–36 passed their scripted checks. Hardware checks for 09–10 remain open. |
 | Current numbered session | None. All 16 sandbox rows have passed their scripted checks. [Release checks](CAMPAIGN_ROADMAP.md#release-checks) and the [integration comparisons](CAREER_INTERFACES.md#session-36--integration) remain available for regressions. |
 | Sandbox · First action | Confirm the latest publication, then open [the game](https://jonragland.com/by-the-sword/) in a fresh profile on the target laptop at 1280 × 720 in Performance mode. Start **Work independently**. Record the first sword attempt and first delivery separately. Repeat the [controller checklist](INPUT_ACTIONS.md#physical-controller-check) with a physical Xbox controller. |
@@ -115,6 +119,7 @@ The owner reports D01–D12 complete. The starting revision still lists [D12](DE
 
 | Topic | Last known state | Where to resume |
 | --- | --- | --- |
+| Customers | [Eight groups](CHARACTERS.md) cover the original 15 buyers, four patrons, four fighters, 14 demo-only characters, the Outlaw King and 62 new roles. | Keep the [role constraints](GAME_DESIGN.md#roles-in-early-england), approved portraits, distinct identities and saved obligations. Test both patrol outcomes before giving the patrolman orders. |
 | Saves | Work or travel after waking to re-enable Rest. Save, load and download remain available. Check the requested filename in browser downloads. [Import JSON](../title-screen.ts) previews the save and asks before replacing the autosave. Browser settings and other saves stay local. Download **Before Eadric** and the heir separately. | Keep the [file check](../save-file.test.ts) in sync. Test a [JSON transfer](../save-file.browser.test.cjs) with cargo on the road and staff work reserved. |
 | Assistants | [Six workers](../assistants.ts) share the stable, staff bench and workshop stock. Each can collect local goods without a mount or take a [trade trip](../trade-trips.ts) with a free horse. Count both members of a pair on each leg. | Preserve [pattern reservations](CAREER_INTERFACES.md#session-30--specialists-and-patterns) and [cargo](CAREER_INTERFACES.md#session-31--cargo-and-favors) across payroll, handover and return. Recheck [six simultaneous trips across the season](../integration.test.ts) and [the interrupted bench](../succession.test.ts) after changes to staff work. |
 | Special swords | [Enid’s two deliveries](SPECIAL_SWORDS.md#two-swords-for-lady-enid) passed on reload. The earlier letter no longer shares Blue Heron’s displayed number. | Follow [Blue Heron](../succession.test.ts) from Lady Enid to Agnes and Eadric. Keep the original and its matching order distinct. Leave missing IDs unrecorded. |

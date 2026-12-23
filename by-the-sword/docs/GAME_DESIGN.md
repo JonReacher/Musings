@@ -18,6 +18,8 @@ This is the agreed direction for future development. The [numbered roadmap](CAMP
 
 ### Customers and introductions
 
+The [character roster](CHARACTERS.md) groups 100 prospective buyers by occupation and station. Its [data](CHARACTERS.json) distinguishes the current 15 customer profiles from new proposals, including people who already appear in letters or fights.
+
 Prototype **15 recurring customers across at least two regions**, then aim for **100 potential customers with four personal contacts each**. Test these counts for variety and reach. Give people recognizable voices and occupations, including ordinary customers, merchants, soldiers, nobles and outlaws. Start with two local acquaintances, one trade or professional tie and one unexpected connection. A distant relative can introduce the smith to a new region. Preserve believable fixed relationships and vary some others between careers. Discover ties through conversation and evidence.
 
 | What the customer remembers or wants | What changes in play |
