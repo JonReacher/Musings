@@ -130,8 +130,9 @@ export function openMap(state, save: () => void, refresh: () => void, localTrade
             ? 'That ' + guardOf(knife).toLowerCase() + ' guard on number ' + knife.id + '? I’d set it by the door. The sun hits it just as they come out of church.'
             : 'See how the light catches this edge? A clean finish sells a knife here. Send me a sample and I’ll show it to my customers.',
           terms: [
-            'Dagger · ' + stop.taste + ' · ' + stop.stage + ' 70+ when recorded',
-            'Gift by courier · ' + stop.fee + ' silver · ' + stop.minutes / 60 + ' hours',
+            'Send one spare dagger through Gifts & letters for local standing. No pay or deadline.',
+            'Aim for ' + stop.taste + ' · ' + stop.stage + ' 70+ when recorded.',
+            'You pay the courier ' + stop.fee + ' silver · ' + stop.minutes / 60 + ' hours',
             reputation(state, stop.id) + ' local standing · ' + available + (available === 1 ? ' piece' : ' pieces') + ' available to send',
             trade,
             ...(checkedOut ? ['Supplies collected. Make another trip to restock.'] : []),

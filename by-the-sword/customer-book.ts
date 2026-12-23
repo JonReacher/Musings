@@ -42,7 +42,7 @@ function workNote(state:Career) {
   if (jobs.length) {
     const b = jobs[0], terms = b.accepted!.terms
     return '<div class="by">Customers · '+jobs.length+' accepted<br>'+escape(b.name)+' · '+
-      types[terms.need.type]+' · '+requirements(terms)+' · '+terms.price+' silver</div>'
+      requestItem(terms)+' · '+requirements(terms)+'<br>Deliver in Commissions → Customers for '+terms.price+' silver. No deadline.</div>'
   }
   const letters = pending(state)
   const latest = letters.at(-1)
@@ -56,6 +56,10 @@ function workNote(state:Career) {
     ' for your '+word.stage+' on #'+word.itemId+'.'+(letters.length>1?' '+letters.length+' invitations open.':'')+'</div>'
 }
 
+function requestItem(terms:CustomerRequest) {
+  return 'One signed '+types[terms.need.type].toLowerCase()+(terms.masterwork ? '' : ' · Common or better')
+}
+
 function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnType<typeof requestFits>) {
   const {evidence,contrast,price,minimum,stage} = terms
   const sale = terms.copy && state.customers?.resales?.find(r => r.dealId === evidence?.dealId)
@@ -66,7 +70,7 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
     ' with #'+contest.itemId+' in '+escape(contest.town)+'.<br>'+dated(contest.due)+' · '+escape(contest.dealId) : ''
   const last = latestPurchase(b)
   const why = evidence && minimum === distantScore ?
-    (evidence.itemId === last?.id ? 'Match its '+stage+' score.' : 'The '+stage+' on #'+evidence.itemId+' set the standard for this job.') : ''
+    (evidence.itemId === last?.id ? 'Its '+stage+' score set the minimum at '+minimum+'.' : 'The '+stage+' on #'+evidence.itemId+' set the standard for this job.') : ''
   const previous = last ? 'Last purchase · #'+last.id+' · '+escape(last.dealId ?? '')+' · Day '+last.day : ''
   const change = contrast && 'Change the '+slots[terms.need.type][contrast.slot].toLowerCase()+
     (contrast.from && contrast.from !== last?.id ? ' so I can tell it from #'+contrast.from+'.' : ' to tell them apart.')
@@ -81,12 +85,14 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
       '<span><b>#'+f.id+' · '+f.value+' silver</b> · '+(f.measurement ? f.measurement+' · ' : '')+verdict+'</span></div>'
   }).join('')
   return '<section class="customerRequest"><div class="wordHead"><small>'+heading+'</small>'+
-    '<b>'+price+' silver</b></div><strong>'+requirements(terms)+'</strong>'+
+    '<b>'+price+' silver on delivery</b></div>'+
+    '<strong>'+requestItem(terms)+'<br>'+requirements(terms)+'</strong>'+
+    '<div>Forge → Make for stock (Smithing '+skill(terms.need.type,tier)+'). Deliver here in Customers. No deadline.</div>'+
+    '<div class="requestWhy">Use an unequipped piece outside sets and orders. Stock value must be '+price+' silver or less.</div>'+
     (history ? '<div class="requestWhy">'+history+'</div>' : '')+
     (terms.source ? '<div class="requestWhy">Collect at Trade. At the Forge choose the Blackfen billet and two wrought iron bars.</div>' : '')+
     (terms.masterwork && !inspection ? '<div class="requestWhy">Forge a signed sword for stock. Aim for 90 or more at all three stations.</div>' : '')+
-    (inspection || (!terms.masterwork && (b.accepted || last || terms.copy) ? '<div class="requestWhy">Make for stock at Smithing '+skill(terms.need.type,tier)+
-      '. Bring a signed, unequipped piece of Common quality or better, free of orders and sets.</div>' : ''))+
+    inspection+
     '<div class="orderActions">'+(b.accepted ? '' : '<button id="acceptRequest" class="orderPrimary">Accept request</button>')+
     '<button id="declineRequest">'+(b.accepted ? 'Release request' : 'Decline request')+'</button></div></section>'
 }
@@ -180,14 +186,16 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         (q.value > q.paid ? '<b>Over budget</b>' :
           '<button class="orderPrimary" data-quote="'+i+'">Sell · '+q.paid+' silver</button>')+'</div>'
     }).join('')
-    const terms = b.accepted || request?.copy || (sale && request) ? '' :
+    const stockOffer = b.accepted || request?.copy || (sale && request) ? '' :
       sale ? '<p class="buyerNote">Day '+sale.day+' · Bought #'+sale.id+' for '+sale.paid+' silver. See Collection.</p>' :
       reason ? '<p class="buyerNote">'+reason+'</p>' +
         (source ? '<p class="taste"><b>From '+escape(source.name)+' · Day '+source.sale!.day+'</b><br>'+
           family+' · '+style+' · '+({hammer:'Even shaping',quench:'Sound quench',grind:'Clean finish'})[stage]+'</p>' : '') :
-      '<div class="orderTerms"><b>Stock sale · Up to '+b.budget+' silver total</b><br>Stock value '+
-      '+'+partBonus+' for '+style.toLowerCase()+' · +'+stageBonus+' for '+stage+' ≥ '+goodScore+'</div>'+
-      (stock || '<p>Forge '+(type === 1 ? 'an axe' : 'a '+family.toLowerCase())+' for stock at Smithing '+skill(type,1)+'. Bring a signed, unequipped piece of Common quality or better, free of orders and sets.</p>')
+      '<div class="orderTerms"><b>'+(request ? 'Or sell from stock' : 'Stock sale')+' · Up to '+b.budget+' silver total</b><br>'+
+      'Sell one signed '+family.toLowerCase()+' here, Common or better. No deadline.<br>'+
+      'Stock value · Optional +'+partBonus+' for '+style.toLowerCase()+' · +'+stageBonus+' for '+stage+' ≥ '+goodScore+
+      (b.id === 'wren' ? '' : '. Local demand can reduce these bonuses.')+'</div>'+
+      (stock || '<p>Forge → Make for stock at Smithing '+skill(type,1)+'. Unequip the piece and keep it free of orders and sets.</p>')
 
     book.innerHTML = `<div class="boardHead"><h2 id="customerTitle">Customers</h2>
       <span>Day ${state.shop!.day} · ${state.silver} silver</span>
@@ -210,17 +218,19 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         <div class="buyerHeading"><div class="cameo">${emblem('market')}${likeness}</div>
           <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)}</div></div>
         ${reason || (sale && !request) ? '' : '<p class="wish">“'+escape(need.line)+'”</p>'}
-        ${message ? '<div role="status">'+message+'</div>' : ''}${history}
+        ${request ? requestPanel(state,b,request,fits) : stockOffer}
+        ${message ? '<div role="status">'+message+'</div>' : ''}
         ${masterwork && alternative ? '<button id="compareRequest">'+
           (premium ? 'View regular request' : 'Compare Masterwork')+' · '+alternative.price+' silver</button>' : ''}
         ${special && masterwork ? '<button id="compareIron">'+
           (fen ? 'Masterwork · '+masterwork.price : 'Blackfen Masterwork · '+special.price)+' silver</button>' : ''}
+        ${request ? stockOffer : ''}
         ${preview}
         ${upcoming ? '<div class="requestWhy">'+upcoming+'</div>' : ''}
         ${trail ? '<div class="requestWhy">'+trail+'</div>' : ''}
-        ${request ? requestPanel(state,b,request,fits) : !reason && returnDay(b) > state.shop!.day ?
+        ${!request && !reason && returnDay(b) > state.shop!.day ?
           '<p class="requestWhy">Next request on day '+returnDay(b)+'.</p>' : ''}
-        ${terms}${requests}
+        ${history}${requests}
         ${ties}
       </div></div>`
     const img = book.querySelector('img')

@@ -76,6 +76,9 @@ import { stages } from './workpiece'
 import { requestFor, suitability, type Finished, type Plan, type Request } from './forge-specs'
 import { wordOfMouth } from './encounters/feedback'
 
+export const finishes = ['Moonsteel','Midnight','River mist']
+export const finishBonus = 5
+
 const briefs = [
   {
     patronId: 'osric',
@@ -436,7 +439,7 @@ export function evaluatePatron(job, item, day = 1) {
             : ''
   const accepted = !reason
   const strong = accepted && !late && weakest.score >= 75
-  const bonus = accepted && !late && job.finish === item.f ? 5 : 0
+  const bonus = accepted && !late && job.finish === item.f ? finishBonus : 0
   const paid = accepted ? job.fee - job.deposit + bonus + (item.value || 0) : 0
   const excellent = accepted && !late && lowest >= 90 && item.quality === 'Masterwork'
 

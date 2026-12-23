@@ -1,4 +1,4 @@
-import { firstWeapon, daggerWait, decline, earliestVisit, guidedLesson, nextLesson, nextTool, passSection, stableWork, toolTask } from './apprenticeship'
+import { firstWeapon, daggerWait, decline, earliestVisit, guidedLesson, nextLesson, nextTool, passSection, stablePay, stableWork, toolTask } from './apprenticeship'
 import { lessonXP } from './opening'
 import { converse } from './conversation'
 import { need, nominal } from './craft'
@@ -234,8 +234,9 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
   } else if (a.morning === 'nails') {
     converse({...opening, heading:'Ten nails for the mill',
       message:'Our first customer is Osric the miller. His door’s hanging by one hinge. He’ll need ten nails with broad heads to set it right.',
-      terms:['You’ve spent the morning hauling ore. The master sets aside six pieces for you.',
-        'Walk to the anvil and open Forge → Tools. I’ll show you what to check before you make a batch.'],
+      terms:['Make ten nails at Forge → Tools. When the sale opens, sell the batch to Osric there.',
+        'Any grade will do. A Common batch pays '+jobs[0].price+' silver. Better nails earn more, Rough nails earn less. No deadline.',
+        'You’ve spent the morning hauling ore. The master sets aside six pieces for you.'],
       action:'Take the job',
       confirm() {
         a.morning = 'forge'
@@ -246,8 +247,8 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
     const {sale} = toolQuote(s,0,1)
     converse({...opening, heading:'Your first pay',
       message:'See how the head sits flat against the hinge? That’s what Osric came for. Go on, take your pay.',
-      terms:['Osric drives one into a board. “That held. Leave the rest by the door.”',
-        'Stock · 10 nails · '+sale+' silver for the batch',
+      terms:['Hand over ten nails here. Osric pays '+sale+' silver for the batch. No deadline.',
+        'Osric drives one into a board. “That held. Leave the rest by the door.”',
         'Next, make nails and horseshoes. Nails stop giving XP at Smithing 10. Horseshoes train to 25.',
         'Learn on scrap, buy supplies from Nell and come home to refine the iron. Daggers start at Smithing 10, swords at 12.'],
       action:'Sell the ten nails',
@@ -378,13 +379,18 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
   const deliver = a.edwin === 'accepted'
   let text = ''
   if (stable) {
+    const have = s.shift.goods[1]
+    const ready = have >= 4
+    const next = ready ? (deliver ? 'Hand over four shoes now.' : 'Take the stable work, then hand over four shoes.') :
+      'Make one batch of Horseshoes with '+jobs[1].ore+' iron ore and '+jobs[1].energy+' stamina.'
     text = '<small>Edwin · Four horseshoes</small><p>“Just the mare today. The other one won’t let me near him.”</p>'+
-      '<div class="by">9 silver · '+s.shift.goods[1]+' / 4 in stock · No deadline</div>'+
+      '<div>Bring Edwin four horseshoes. Make them at Forge → Tools, then hand them over here for '+stablePay+' silver. No deadline.'+
+      '<br><strong>'+have+' / 4 in stock</strong> · '+next+'</div>'+
       action(deliver?'Hand over four shoes':'Take the stable work',()=>{
         if (stableWork(state,deliver)) commit(deliver?
-          'Four hooves clatter past the gate. “Held all the way down the cart road!” Edwin calls. · +9 silver':
-          'Edwin will collect four horseshoes here. Make a batch at Forge → Tools.')
-      },!deliver||s.shift.goods[1]>=4,'stableWork')+
+          'Four hooves clatter past the gate. “Held all the way down the cart road!” Edwin calls. · +'+stablePay+' silver':
+          ready ? 'Edwin is ready to collect. Hand over four shoes here.' : 'Edwin will wait. Make a batch at Forge → Tools.')
+      },!deliver||ready,'stableWork')+
       (!deliver?pass('shoes'):'')
   }
   function pass(which:'shoes'|0|1|2) {

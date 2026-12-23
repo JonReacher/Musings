@@ -202,6 +202,14 @@ Both commissions add stock value and can pay a finish bonus. Deliver through **I
 
 Run [the opening comparison](freedom.test.ts) with `npm run test:sim` and [the browser playthrough](freedom.browser.test.cjs) with `node freedom.browser.test.cjs` on the served build.
 
+### Reading a job offer
+
+The lines under the customer’s words tell you what to make, where to deliver it, how much you’ll earn and when it’s due. You can review the offer before committing your stock.
+
+- **Named commissions.** Accept to start the clock. A preferred score helps your reputation. A required score must be met in every listed stage. Take Lady Mara’s sword to **Inventory → Inspect → Deliver**. Her 6 silver up front leaves 24 of the fee to collect, plus the sword’s stock value. Choose River mist and deliver on time for another 5. A late handover still pays the balance and stock value.
+- **Village orders.** Check the quantity in **Journal → Orders** or **Commissions**. Make up any shortfall and choose **Deliver from stock** by the end of the day shown. The order expires the following morning.
+- **Personal and repeat requests.** In **Commissions → Customers**, compare the fixed price with any separate offer for stock. Check the fittings and minimum score under the quote. Deliver in Customers for the agreed total. There’s no deadline.
+
 ### Fifteen customers
 
 In an independent career, open **Commissions → Customers** before choosing parts at the Forge. **Q/E** or **LB/RB** switch between River Gate, Woolford and the Wharf. Select a name to see what the buyer wants or how to meet them.
@@ -328,7 +336,9 @@ The master gives feedback beside the practice blade. After a miss, choose **Try 
 
 **Supplies and retries.** The first guided dagger needs a paid visit to Nell and a return to Acworth. If you bought ore locally, refine it first. Nell can teach checkout with one spare charcoal. Earlier graduates keep their access. Each plain attempt costs two wrought bars and one charcoal. A spoiled blade costs those supplies. Restock at Trade or forage if you’re short of silver. Keep your lessons and your paid visit.
 
-**Choose your next job.** From day four Edwin can pay nine silver for four horseshoes. Keep the first batch, make another or decline. You can work on a dagger with his offer still open. Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same batches. Selling from Inventory or Tools uses the oldest batch first. Sign at Smithing 5. Finish two daggers and sell a Common or better marked dagger from Stock or Inventory. A sale through an assistant counts when the rider returns. At Smithing 12 you can make a sword for stock.
+**Choose your next job.** From day four, check **Journal → Overview** for Edwin’s mare. He pays nine silver for four horseshoes, with no deadline. If you sold the first batch, make another at **Forge → Tools** with two ore and 11 stamina. Hand the shoes over in Overview, leave the offer open while you make a dagger or decline. See [Reading a job offer](#reading-a-job-offer) for timed work and repeat customers.
+
+**Training and sales.** Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same batches. Selling from Inventory or Tools uses the oldest batch first. Sign at Smithing 5. Finish two daggers and sell a Common or better marked dagger from Stock or Inventory. A sale through an assistant counts when the rider returns. At Smithing 12 you can make a sword for stock.
 
 Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
 
