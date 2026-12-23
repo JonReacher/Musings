@@ -1,4 +1,5 @@
 import { fenIron, fenPremium } from './billets'
+import { answer, recordShowing, serviceTerms, validAudience, type Audience } from './influence'
 import { post } from './cashbook'
 import { spreadWord } from './apprenticeship'
 import { offers, firstBriefReturn, refusalDays, served, type Career, type Piece } from './career'
@@ -90,12 +91,12 @@ export function customerQuotes(state:Career, buyer:Buyer) {
 
 type Quote = ReturnType<typeof customerQuotes>[number]
 
-export function sellToCustomer(state:Career, quote:Quote) {
+export function sellToCustomer(state:Career, quote:Quote, audience?:Audience) {
   const buyer = state.customers?.buyers.find(b => b.id === quote.patronId)
   if (!buyer) return false
   const current = customerQuotes(state,buyer).find(q => q.id === quote.id)
   if (!current || JSON.stringify(current) !== JSON.stringify(quote)) return false
-  return purchase(state,buyer,current.id,current.paid)
+  return purchase(state,buyer,current.id,current.paid,audience)
 }
 
 export function returnDay(buyer:Buyer) {
@@ -185,6 +186,7 @@ function currentBuyer(state:Career, terms:CustomerRequest) {
   const buyer = state.customers?.buyers.find(b => b.id === terms.patronId)
   if (!buyer) return
   let current = requestFor(state,buyer)
+  if (terms.service && !buyer.accepted) current = serviceTerms(state,buyer,current)
   if (terms.masterwork && !buyer.accepted) {
     current = masterworkOffer(state,buyer,current)
     if (terms.source) current = fenOffer(state,current)
@@ -195,6 +197,7 @@ function currentBuyer(state:Career, terms:CustomerRequest) {
 export function acceptRequest(state:Career, terms:CustomerRequest) {
   const buyer = currentBuyer(state,terms)
   if (!buyer || buyer.accepted) return false
+  if (terms.service && !answer(state,buyer.id,terms.service,'accepted')) return false
   buyer.accepted = {terms:structuredClone(terms),day:state.shop!.day}
   delete buyer.declinedUntil
   return true
@@ -203,6 +206,7 @@ export function acceptRequest(state:Career, terms:CustomerRequest) {
 export function declineRequest(state:Career, terms:CustomerRequest) {
   const buyer = currentBuyer(state,terms)
   if (!buyer) return false
+  if (terms.service && !buyer.accepted) return answer(state,buyer.id,terms.service,'declined')
   delete buyer.accepted
   if (terms.copy) delete buyer.copyOffer
   else buyer.declinedUntil = state.shop!.day + refusalDays
@@ -221,6 +225,7 @@ export function requestedParts({need,contrast,copy}:CustomerRequest) {
 export function requirements(terms:CustomerRequest) {
   return requestedParts(terms).map(f => detailName(terms.need.type,f)).join(' · ')+
     ' · '+terms.stage+' ≥ '+terms.minimum+
+    (terms.service ? ' · Forge by hand' : '')+
     (terms.source ? ' · Blackfen billet' : '')+
     (terms.masterwork ? ' · Masterwork · '+courses[terms.masterwork].target : '')
 }
@@ -236,6 +241,7 @@ export function requestFits(state:Career, terms:CustomerRequest) {
       if (item.quality !== 'Masterwork') faults.push('Needs Masterwork quality')
       if (!result || !result.suited) faults.push('Needs '+courses[terms.masterwork].target)
     }
+    if (terms.service && item.masterId) faults.push('Forge by hand for service')
     if (terms.source && item.source !== terms.source) faults.push('Needs a Blackfen billet')
     if (terms.copy && item.id === terms.evidence?.itemId) faults.push('Bring a different sword')
     for (const fit of parts) {
@@ -248,15 +254,16 @@ export function requestFits(state:Career, terms:CustomerRequest) {
   })
 }
 
-export function deliverRequest(state:Career, fit:ReturnType<typeof requestFits>[number]) {
+export function deliverRequest(state:Career, fit:ReturnType<typeof requestFits>[number], audience?:Audience) {
   const buyer = currentBuyer(state,fit.terms)
   if (!buyer?.accepted || fit.reason) return false
   const current = requestFits(state,buyer.accepted.terms).find(f => f.id === fit.id)
   if (!current || current.reason || JSON.stringify(current) !== JSON.stringify(fit)) return false
-  return purchase(state,buyer,current.id,buyer.accepted.terms.price)
+  return purchase(state,buyer,current.id,buyer.accepted.terms.price,audience)
 }
 
-function purchase(state:Career, buyer:Buyer, id:number, paid:number) {
+function purchase(state:Career, buyer:Buyer, id:number, paid:number, audience?:Audience) {
+  if (audience && !validAudience(state,buyer,audience)) return false
   const s = state.shop!
   const serial = (state.dealSerial ?? 0) + 1
   const item = s.items.find(i => i.id === id)
@@ -271,6 +278,7 @@ function purchase(state:Career, buyer:Buyer, id:number, paid:number) {
     day:s.day, title:title+' · '+buyer.name, paid, gain:0,
     ...(buyer.accepted && {agreement:buyer.accepted})}
   if (item.type === 0 && hasMeasurements(item)) planContest(state,buyer,record,buyer.accepted?.terms ?? buyer)
+  recordShowing(state,buyer,receipt,audience)
   if (buyer.sale) (buyer.repeats ??= []).push(receipt)
   else buyer.sale = receipt
   delete buyer.accepted

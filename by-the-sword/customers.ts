@@ -19,6 +19,7 @@ type Need = { type:number; line:string; slot:number; part:number }
 export type CustomerRequest = {
   patronId:string; need:Need; stage:Stage; minimum:number; price:number; budget:number
   contrast?:{slot:number; part:number; from?:number}
+  service?:string
   masterwork?:'double'|'reach'
   source?:'blackfen'
   copy?:{parts:number[]; name?:string}
@@ -44,6 +45,7 @@ export type Customers = {
   recentSales?:import('./demand').MarketSale[]
   marketSales?:import('./regional-markets').MarketReceipt[]
   resales?:import('./sword-history').Resale[]
+  showings?:import('./influence').Showing[]
   contests?:import('./contests').Contest[]
 }
 

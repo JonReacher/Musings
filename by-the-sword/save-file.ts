@@ -1,3 +1,4 @@
+import { validShowings } from './influence'
 import { validCargo } from './cargo-save'
 import { validSpecialists } from './specialists'
 import { saveVersion, type Career } from './career'
@@ -71,7 +72,7 @@ function validCareer(c:Career) {
       (c.customers !== undefined && !validNetwork(c.customers))) return false
   // The prototype collection predates the first workshop.
   if (c.shop === undefined) return c.version === undefined && c.archive.length > 0
-  return record(c.shop) && validShop(c.shop) && validSpecialists(c.shop) && validCargo(c)
+  return record(c.shop) && validShop(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c)
 }
 
 export function parseSave(text:string):SaveSlot {

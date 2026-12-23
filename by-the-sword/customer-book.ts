@@ -5,6 +5,8 @@ import { access, acquaintance, acceptRequest, customerQuotes, declineRequest, de
   fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, tasteSource } from './customer-trade'
 import { declineInvitation, distantScore, goodScore, introduce, invitation, invited, propose, spokenToday } from './referrals'
 import { need as skill } from './craft'
+import { approach, audiences, grievance, serviceTerms } from './influence'
+import { previewAudience, promiseText, servicePanel, showingNote, witnessPicker } from './influence-ui'
 import { emblem } from './journal'
 import { confirmAction } from './pad-dialog'
 import { dated } from './patrol'
@@ -34,7 +36,7 @@ export function customerNote(state:Career) {
   const contest = c && result ? '<div class="by contestNews">'+dated(c.due)+' · '+escape(result.witness.name)+
     ' saw '+escape(c.owner)+(result.outcome === 'win' ? ' win' : ' lose')+' the '+courses[c.course].name+
     ' with sword #'+c.itemId+'. See Collection.</div>' : ''
-  return news+contest+workNote(state)
+  return showingNote(state)+news+contest+workNote(state)
 }
 
 function workNote(state:Career) {
@@ -60,7 +62,7 @@ function requestItem(terms:CustomerRequest) {
   return 'One signed '+types[terms.need.type].toLowerCase()+(terms.masterwork ? '' : ' · Common or better')
 }
 
-function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnType<typeof requestFits>) {
+function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnType<typeof requestFits>, picker:string) {
   const {evidence,contrast,price,minimum,stage} = terms
   const sale = terms.copy && state.customers?.resales?.find(r => r.dealId === evidence?.dealId)
   const cause = sale ? dated(sale.minute)+' · '+escape(sale.dealId)+'<br>'+escape(sale.to)+' bought '+
@@ -69,7 +71,7 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
   const sighting = contest ? 'I saw '+escape(contest.owner)+' win the '+courses[contest.course].name+
     ' with #'+contest.itemId+' in '+escape(contest.town)+'.<br>'+dated(contest.due)+' · '+escape(contest.dealId) : ''
   const last = latestPurchase(b)
-  const why = evidence && minimum === distantScore ?
+  const why = evidence && !terms.service && minimum === distantScore ?
     (evidence.itemId === last?.id ? 'Its '+stage+' score set the minimum at '+minimum+'.' : 'The '+stage+' on #'+evidence.itemId+' set the standard for this job.') : ''
   const previous = last ? 'Last purchase · #'+last.id+' · '+escape(last.dealId ?? '')+' · Day '+last.day : ''
   const change = contrast && 'Change the '+slots[terms.need.type][contrast.slot].toLowerCase()+
@@ -92,7 +94,7 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
     (history ? '<div class="requestWhy">'+history+'</div>' : '')+
     (terms.source ? '<div class="requestWhy">Collect at Trade. At the Forge choose the Blackfen billet and two wrought iron bars.</div>' : '')+
     (terms.masterwork && !inspection ? '<div class="requestWhy">Forge a signed sword for stock. Aim for 90 or more at all three stations.</div>' : '')+
-    inspection+
+    (b.accepted ? picker : '')+inspection+
     '<div class="orderActions">'+(b.accepted ? '' : '<button id="acceptRequest" class="orderPrimary">Accept request</button>')+
     '<button id="declineRequest">'+(b.accepted ? 'Release request' : 'Decline request')+'</button></div></section>'
 }
@@ -112,8 +114,9 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     document.getElementById('openCustomers')?.focus({preventScroll:true})
   }
 
-  function show(b:Buyer, message = '', premium = false, fen = false) {
+  function show(b:Buyer, message = '', premium = false, fen = false, sourceDeal?:string) {
     const ordinary = requestFor(state,b)
+    const service = serviceTerms(state,b,ordinary)
     const masterwork = masterworkOffer(state,b,ordinary)
     const special = fenOffer(state,masterwork)
     const request = fen && special ? special : premium && masterwork ? masterwork : ordinary
@@ -133,6 +136,9 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const local = buyers.filter(p => p.regionId === b.regionId)
     const reason = access(state,b)
     const quotes = customerQuotes(state,b)
+    const handover = quotes.some(q=>q.paid>=q.value) || (b.accepted && fits.some(f=>!f.reason))
+    const choices = handover ? audiences(state,b) : []
+    const witness = handover ? witnessPicker(state,b,choices) : ''
     const known = acquaintance(state,b)
     const source = reason && tasteSource(state,b)
     const letter = invitation(state,b.id)
@@ -149,7 +155,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       (b.accepted ? 'Requested · ' : 'Buying · ')+family
     const likeness = portraits.has(b.id) ? '<img alt="" src="textures/portraits/'+b.id+'.webp">' : ''
     const willing = known ? b.contacts.filter(id => propose(state,b.id,id)) : []
-    const advice = b.id === 'wren' ? 'Wren keeps your dealings private.' :
+    const advice = b.id === 'wren' ? 'Wren keeps silent. A guest you invite can still talk.' :
       spokenToday(state,b.id) ? name+' spoke for you today. Ask again tomorrow.' :
       willing.length ? 'Choose a contact to ask for one introduction today.' :
       'No introduction available. Try a previous customer or visit a market.'
@@ -160,7 +166,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         (cue ? ' · <b>'+cue+'</b>' : '')+'</span>'+escape(other.name)+'</button>'
     }).join('')+'</div><div class="tieNote">'+advice+'</div></div>' :
       letter || asks.length ? '' : '<div class="acquaintances"><small>Personal contacts</small>'+
-      '<div class="tieNote">Deal with '+name+' to learn who they know.'+
+      '<div class="tieNote">Deal with '+name+' to see their personal ties.'+
       (!reason ? ' '+thresholds : '')+'</div></div>'
     const history = letter ? '<div class="invitation"><div class="wordHead"><small>'+
       (open ? 'Recommended by' : letter.declinedAt != null ? 'Declined · '+dated(letter.declinedAt) :
@@ -195,7 +201,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       'Sell one signed '+family.toLowerCase()+' here, Common or better. No deadline.<br>'+
       'Stock value · Optional +'+partBonus+' for '+style.toLowerCase()+' · +'+stageBonus+' for '+stage+' ≥ '+goodScore+
       (b.id === 'wren' ? '' : '. Local demand can reduce these bonuses.')+'</div>'+
-      (stock || '<p>Forge → Make for stock at Smithing '+skill(type,1)+'. Unequip the piece and keep it free of orders and sets.</p>')
+      witness+(stock || '<p>Forge → Make for stock at Smithing '+skill(type,1)+'. Unequip the piece and keep it free of orders and sets.</p>')
 
     book.innerHTML = `<div class="boardHead"><h2 id="customerTitle">Customers</h2>
       <span>Day ${state.shop!.day} · ${state.silver} silver</span>
@@ -207,7 +213,9 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         const job = p === b ? ordinary : requestFor(state,p)
         const extra = p === b ? masterwork : job && masterworkOffer(state,p,job)
         const highest = fenOffer(state,extra)
-        const label = p.accepted ? 'Accepted' : p.copyOffer ? 'Match' : extra ? 'Masterwork' : p.sale ? job ? 'Repeat' : 'Sold' :
+        const label = grievance(state,p.id) ? 'Mend trust' : p.accepted?.terms.service ? 'Pledged' :
+          p.accepted ? 'Accepted' : p.copyOffer ? 'Match' : approach(state,p.id) ? 'Service' :
+          extra ? 'Masterwork' : p.sale ? job ? 'Repeat' : 'Sold' :
           job?.evidence?.contest ? 'Witness' : !access(state,p) ? types[p.need.type] : tasteSource(state,p) ? 'Hint' : 'Find'
         const quote = job && (p.sale || p.accepted) ? types[job.need.type]+' · '+job.price+
           (highest ? ' / '+extra!.price+' / '+highest.price : extra ? ' or '+extra.price : '')+' silver' : ''
@@ -217,8 +225,9 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       <div class="orderDetail" aria-live="polite">
         <div class="buyerHeading"><div class="cameo">${emblem('market')}${likeness}</div>
           <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)}</div></div>
+        ${servicePanel(state,b,service,sourceDeal)}
         ${reason || (sale && !request) ? '' : '<p class="wish">“'+escape(need.line)+'”</p>'}
-        ${request ? requestPanel(state,b,request,fits) : stockOffer}
+        ${request ? requestPanel(state,b,request,fits,witness) : stockOffer}
         ${message ? '<div role="status">'+message+'</div>' : ''}
         ${masterwork && alternative ? '<button id="compareRequest">'+
           (premium ? 'View regular request' : 'Compare Masterwork')+' · '+alternative.price+' silver</button>' : ''}
@@ -247,7 +256,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       book.querySelector<HTMLButtonElement>('#compareRequest')?.focus()
     }
     for (const el of book.querySelectorAll<HTMLButtonElement>('[data-buyer],[data-person]'))
-      el.onclick = () => show(person((el.dataset.buyer ?? el.dataset.person)!))
+      el.onclick = () => show(person((el.dataset.buyer ?? el.dataset.person)!),'',false,false,el.dataset.showing)
     for (const el of book.querySelectorAll<HTMLButtonElement>('[data-district]')) el.onclick = () => {
       const next = buyers.filter(p => p.regionId === districts[Number(el.dataset.district)].regionId)
       show(next.find(p => p.accepted) ?? next.find(p => p.copyOffer) ?? next.find(openLetter) ?? next.find(p => !p.sale && !access(state,p)) ??
@@ -270,12 +279,30 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     if (pass && letter) pass.onclick = () => confirmAction('Decline this introduction to '+b.name+
       '? You can still trade through the usual routes. Nobody else will send this invitation.',
       () => update(declineInvitation(state,letter)))
-    const saleType = b.id === 'wren' ? 'Private sale.' : 'Public sale.'
+    if (service) {
+      book.querySelector<HTMLButtonElement>('#takeService')!.onclick = () => confirmAction(
+        'Pledge one '+family.toLowerCase()+' to '+b.name+' for '+service.price+' silver? '+requirements(service)+
+        '. '+promiseText(state,b)+' Payment on delivery, no deadline.',()=>update(acceptRequest(state,service)))
+      book.querySelector<HTMLButtonElement>('#passService')!.onclick = () => confirmAction(
+        'Decline service with '+b.name+'? Ordinary work stays open.',()=>update(declineRequest(state,service)))
+    }
+    const picker = book.querySelector<HTMLSelectElement>('#witness')
+    const audience = () => choices.find(a=>a.key===picker?.value)
+    if (picker) {
+      const preview = () => { book.querySelector('#audienceNote')!.textContent = previewAudience(state,b,audience()) }
+      picker.onchange = preview
+      preview()
+    }
+    function saleType(guest:ReturnType<typeof audience>) {
+      return guest ? previewAudience(state,b,guest) : b.id === 'wren' ? 'Private sale.' : 'Public sale.'
+    }
     function sell(action:()=>boolean) {
+      const hurt = grievance(state,b.id)
       const rep = state.shop!.shift.rep
       if (!action()) return show(b,'This offer changed. Review your stock.')
       const stored = changed()
-      const news = state.shop!.shift.rep > rep ? '+1 River Gate renown for your first public dagger.' : ''
+      const news = hurt?.report.repairedBy ? b.faction+' trust restored. A new showing can lead to service again.' :
+        state.shop!.shift.rep > rep ? '+1 River Gate renown for your first public dagger.' : ''
       show(b,stored ? news : 'Session only · Storage unavailable. '+news)
     }
     if (request) {
@@ -288,15 +315,15 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
           (b.accepted ? 'Release' : 'Decline')+(special ? ' all three prices' : masterwork ? ' both prices' : ' this request')+' until day '+(state.shop!.day+refusalDays)+
           '? You keep your stock and other work.', () => update(declineRequest(state,request)))
       for (const el of book.querySelectorAll<HTMLButtonElement>('[data-deliver]')) el.onclick = () => {
-        const fit = fits[Number(el.dataset.deliver)]
-        confirmAction('Deliver #'+fit.id+' to '+b.name+' for '+request.price+' silver? '+saleType,
-          () => sell(() => deliverRequest(state,fit)))
+        const fit = fits[Number(el.dataset.deliver)], guest = audience()
+        confirmAction('Deliver #'+fit.id+' to '+b.name+' for '+request.price+' silver? '+saleType(guest),
+          () => sell(() => deliverRequest(state,fit,guest)))
       }
     }
     for (const el of book.querySelectorAll<HTMLButtonElement>('[data-quote]')) el.onclick = () => {
-      const q = quotes[Number(el.dataset.quote)]
-      confirmAction('Sell #'+q.id+' to '+b.name+' for '+q.paid+' silver? '+saleType+' This fills one need and leaves commissions unchanged.',
-        () => sell(() => sellToCustomer(state,q)))
+      const q = quotes[Number(el.dataset.quote)], guest = audience()
+      confirmAction('Sell #'+q.id+' to '+b.name+' for '+q.paid+' silver? '+saleType(guest)+' This fills one need and leaves commissions unchanged.',
+        () => sell(() => sellToCustomer(state,q,guest)))
     }
     if (!book.open) book.showModal()
     const selected = book.querySelector<HTMLButtonElement>('[data-buyer][aria-pressed=true]')!
