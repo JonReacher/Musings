@@ -148,6 +148,11 @@ Only a new guided game creates [`shop.apprentice`](../apprenticeship.ts). Leave 
 - Record the heir, master’s hammer, previous signature, first symbol, minute, new deal ID, sword ID, buyback deal and outstanding balance at that instant. Append a single dated entry to the live sword’s history. [Return validation](../returns.ts) matches the history to both transfers. Include the new deal in [serial recovery](../provenance.ts). Preserve all earlier receipts, stamps and numbers. New personal reservations use the new signature. An earlier blank or drawing uses its saved stamp.
 - The seller’s letter reads the original buyback and the balance at succession. A repayment can share the minute of the handover. Keep the letter fixed while [Accounts](../accounts.ts) shows the current debt. Follow the seller’s live request in Customers. Never recreate an offer, charge the fee or pay wages on transfer. See [the six-worker comparison](../succession.test.ts) and [recovery in Chromium](../succession.browser.test.cjs).
 
+## Session 36 · Integration
+
+- The [calendar](../shift.ts) now stops at each pending gift arrival as well as staff handovers. [Gift replies](../gifts.ts) apply standing and introductions at arrival. At midnight, finish the previous day’s queues and patrol, count arriving gifts, then process the new season, payroll, expired orders and visiting customer. A courier handing over an order at midnight uses the new date. Keep the save and map checks for earlier careers with an unanswered arrival. No new save fields are required.
+- The [integration simulation](../integration.test.ts) compares sleep with portable restores and the named recovery with the heir’s autosave. The [cargo browser check](../cargo.browser.test.cjs) repeats the same six trips from automatic and named saves. Keep the test workshop in [the fixture](../integration-fixture.ts).
+
 ## Forge stages for B, C and D
 
 Import from `workpiece.ts`. The UI in `atelier.ts` owns interactions. The scorer receives a saved piece, frozen-in-time challenge values, and an input trace. It should never read the clock, random numbers, DOM or live shop state.

@@ -2,6 +2,8 @@
 
 **Build a career the player will want to start again.** Personal smithing, the people who use each blade and the consequences of doing business drive play. Keep the existing [desktop controls](GAME_DESIGN.md#desktop-only), one active workshop, illustrated conversations and the Twelve Kingdoms atlas.
 
+**Sessions 21–36 are complete by script.** See the [current handoff](SESSION_HANDOFF.md) for the laptop, physical controller and player checks that remain before expanding content.
+
 ## How to start a session
 
 Read the [current handoff](SESSION_HANDOFF.md), [design](GAME_DESIGN.md#sandbox-career), [replayability tests](GAME_DESIGN.md#replayability-tests) and the relevant rules below. Follow the [session instructions](SESSIONS.md) for checks and closeout.
@@ -47,7 +49,7 @@ The [six assistants](GAME_DESIGN.md#workshop-assistants), [personal and staff jo
 | 33 · Seasons and kingdoms · [Verified](DEVELOPMENT_LOG.md#2026-12-23--33--seasons-and-kingdoms) | 26–27 and 32 | Have a regional conflict change material access and demand. Verify an embargo affects a real order. Compare split time with uninterrupted travel. Test an alliance and a union. Preserve settled terms, old roads, standing and the independent borders of Bastards Reach. |
 | 34 · Return · [Verified](DEVELOPMENT_LOG.md#2026-12-23--34--return) | 25, 27 and 29 | Offer the reported sword or a lost half of a pair for buyback. Retain its ID, sale history and any [earned name](GAME_DESIGN.md#when-a-sword-earns-a-name). Test decline, purchase, a named debt, repayment and recombination without replaying the old premium. |
 | 35 · Succession · [Verified](DEVELOPMENT_LOG.md#2026-12-23--35--succession) | 29–31 and 34 | Show the transfer and secure a recoverable snapshot first. Pass one tool, one famous blade and one liability to an heir. Check each hired assistant’s interrupted work, transport, cargo and wages, plus old marks. Link the first letter to the original decision and accept another job. |
-| 36 · Integration | All integrated phases | Run [release checks](#release-checks) and repeat [replayability tests](GAME_DESIGN.md#replayability-tests) through a prosperous late career and a fresh start. Compare multiple seeds, patrons, a solo trade run, one assistant and several simultaneous buyers, sellers and couriers. Check deadlines, earnings after wages, weekly stock, equipment and one settlement per deal. Fix reproducible integration defects. Report what still needs human testing before expanding content. |
+| 36 · Integration · [Verified by script](DEVELOPMENT_LOG.md#2026-12-23--36--integration) | All integrated phases | Run [release checks](#release-checks) and repeat [replayability tests](GAME_DESIGN.md#replayability-tests) through a prosperous late career and a fresh start. Compare multiple seeds, patrons, a solo trade run, one assistant and several simultaneous buyers, sellers and couriers. Check deadlines, earnings after wages, weekly stock, equipment and one settlement per deal. Fix reproducible integration defects. Report what still needs human testing before expanding content. |
 
 ### Optional workshops
 
