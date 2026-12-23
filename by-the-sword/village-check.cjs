@@ -10,7 +10,6 @@ const {chromium}=require('playwright')
  await p.waitForTimeout(1900)
  const shot=async name=>{await p.waitForTimeout(380);await p.screenshot({path:'/tmp/'+name+'.png'})}
  await shot('front')
- await p.keyboard.press('h')
  async function rotate(dx,dy=0){
  await p.mouse.move(155,363);await p.mouse.down();await p.mouse.move(155+dx,363+dy);await p.mouse.up()}
  await rotate(436);await shot('right')

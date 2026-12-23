@@ -41,7 +41,8 @@ const { chromium } = require('playwright')
       await p.goto(require('./career-fixture.cjs').workshopUrl())
       await p.locator('#shut').evaluate((el) => el.click())
       await p.waitForSelector('#walkCanvas')
-      await p.keyboard.press('h')
+      // Match the same unobstructed view across builds with different label defaults.
+      await p.addStyleTag({content:'#places, #aim, #lookHelp {display:none !important}'})
       await p.waitForTimeout(1800)
       console.log(
         view,

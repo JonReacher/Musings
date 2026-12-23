@@ -751,7 +751,7 @@ All five families have silhouette previews and finished 3D models. Only swords h
 
 ## 12. First-person workshop
 
-Start at eye level facing the hearth. Sound and visual landmarks guide the player through the shop. The first-person scene uses code-generated geometry, a mixture of scanned and procedural textures, animated fire and synthesized sound. Camera movement stays on the walkable floor. Station labels and the journal offer automatic walking around obstacles. The HUD can hide station labels to leave the room unobstructed.
+Start at eye level facing the hearth. Sound and visual landmarks guide the player through the shop. The first-person scene uses code-generated geometry, a mixture of scanned and procedural textures, animated fire and synthesized sound. Camera movement stays on the walkable floor. The journal offers automatic walking around obstacles. Floating station labels start hidden. Turn them on with H, D-pad Up or Settings to walk by clicking a label. Nearby prompts stay available either way.
 
 A station opens its existing work panel on approach by automatic route, or when a player chooses to interact during free movement. Inspection remains a separate 3D close-up.
 

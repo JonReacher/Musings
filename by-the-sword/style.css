@@ -131,7 +131,7 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
 #walkCanvas{outline:0;cursor:crosshair}
 #world.steering,#world.steering *{cursor:none}
 #lookHelp{position:absolute;top:76px;left:2%;pointer-events:none;padding:5px 12px;color:#ffebc2;background:#170e07ce;font-size:16px;border-radius:3px}
-.reading #lookHelp,.testing #lookHelp,.usingPad #lookHelp,.quiet #lookHelp{display:none}
+.reading #lookHelp,.testing #lookHelp,.usingPad #lookHelp{display:none}
 @media(max-width:1120px){#lookHelp{top:72px;font-size:14px}}
 @media(pointer:coarse){#lookHelp{display:none}}
 .edges{position:absolute;inset:0;background:radial-gradient(ellipse,#0000 46%,#0c07022c 75%,#0603048c),linear-gradient(#0604038a,transparent 18%,transparent 82%,#080502ac);pointer-events:none}
@@ -157,7 +157,7 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
  #shop.first #desk{max-height:calc(100% - 32px)}
 }
 @media(max-width:460px){.brand{display:none}nav{gap:9px}nav button{font-size:11px}}
-.quiet #places,.quiet #aim,.first.reading #meters{display:none}
+#world:not(.showLabels) #places,.first.reading #meters{display:none}
 .first.reading #log{z-index:0}
 .first #desk{background:linear-gradient(125deg,#221f1bf9,#110f0dfc)}
 /* Only the action list scrolls. The purse and labor budget stay in the panel. */
@@ -211,7 +211,7 @@ body:has(#working:not(.dawn)) #walkCanvas{animation:glow .65s infinite alternate
 .resources span{display:grid;justify-items:center;color:#ebcd94;font:15px Georgia,serif}
 .resources svg{width:29px;max-width:95%;height:18px}
 #purse{position:absolute;left:50%;bottom:65px;width:min(390px,90%);transform:translateX(-50%);pointer-events:none}
-.reading #purse,.quiet #purse{display:none}
+.reading #purse{display:none}
 @media(max-width:800px){#purse{bottom:auto;top:56px;width:min(330px,92%)}}
 @media(max-height:540px){.resources span{display:flex;justify-content:center;font-size:12px}.resources svg{width:17px}}
 .milestone{padding:7px 10px;background:#24190fe6;color:#e8cb90;text-align:center;font-size:16px;border-top:1px solid #78572f}

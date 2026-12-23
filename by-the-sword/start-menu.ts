@@ -36,10 +36,10 @@ const bindings = [
   ['Follow the master’s directions', '', 'G'],
   ['Cursor / release mouse', '', 'Alt / Esc'],
   ['Workshop, Commissions, Assistants, Collection, Menu', 'LB / RB then A', 'Click a heading'],
-  ['Walk to a station', 'Y → Walk to', 'Click a label'],
+  ['Walk to a station', 'Y → Walk to', 'J → Walk to or click a label'],
   ['Use station / stop', 'A or RT / B', 'E / Esc'],
   ['Journal / inventory', 'Y / X', 'J / Inventory'],
-  ['Labels / collection', 'D-pad up / down', 'H / Collection'],
+  ['Station labels / collection', 'D-pad up / down', 'H / Collection'],
   ['Map', 'View', 'Journal → Regional map'],
   ['Weapon inspection'],
   ['Turn the weapon', 'Right stick', 'Drag or use arrows'],
@@ -77,7 +77,7 @@ const controls = `<table aria-label="Controls">
 const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p><strong>Work independently.</strong> Walk to the anvil and open <strong>Forge → Tools</strong>. Make nails or horseshoes and sell them there. Buy more ore at Trade. You can stay at River Gate and skip the lessons.</p>
 <p><strong>Learn with the master.</strong> Take the hammer and accept Osric’s job. Press G or follow the master’s prompt to the anvil. Open <strong>Forge → Tools → Nails</strong>, choose <strong>Make 10 Nails</strong>, then sell them to Osric.</p>
-<p>To find a station, open the <strong>Journal</strong> with J or Xbox Y and choose where to walk. At a station, press E or Xbox A. Scroll this guide with ↑ and ↓, the mouse wheel or the right stick.</p>
+<p>Open the <strong>Journal</strong> with J or Xbox Y and choose where to walk. At a station, press E or Xbox A. To show station labels, press H or D-pad Up or turn them on in Settings. Scroll this guide with ↑ and ↓, the mouse wheel or the right stick.</p>
 
 <h2 data-topic="Lessons">Learning with the master</h2>
 <p>After Osric’s sale, make <strong>20 more nails and 4 horseshoes</strong> at Forge → Tools. You started with six ore and 53 stamina. A batch of ten nails takes one ore and eight stamina. Four shoes take two ore and 11 stamina.</p>
@@ -168,6 +168,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2 data-topic="Saves">Moving a saved game</h2>
 <p>Progress stays in this browser. To play on another computer, take a copy of your save as a JSON file. At <strong>Rest</strong>, choose Download current game. Or open <strong>Load Game</strong> on the title screen and choose Download JSON beside a save.</p>
+<p>Look for the filename below the button. Check your browser’s downloads to make sure the file was saved. If the request fails, choose <strong>Retry download</strong>.</p>
 <p>Copy the .json save file to the other computer. Choose <strong>Load Game → Import JSON</strong> there. Check the name, day and silver before replacing that browser’s autosave. Named saves stay in the library.</p>
 
 <h2>Playing on your device</h2>
@@ -195,6 +196,7 @@ const settings = `<div class="settingsPage">
   <label>Start game in <select id="startDisplay"><option value="fullscreen">Fullscreen</option><option value="windowed">Windowed</option></select></label>
   <label>Workshop graphics <select id="graphics"><option value="auto">Automatic</option><option value="low">Performance</option><option value="medium">Balanced</option><option value="high">High</option></select></label>
   <div id="graphicsStatus" role="status"></div>
+  <label>Station labels <select id="stationLabels"><option value="off">Off</option><option value="on">On</option></select></label>
   <label>Controller look speed <select id="lookSpeed"><option value="0.6">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option></select></label>
   <label>Workshop sound <button id="guideSound"></button></label>
   <label>Music volume <select id="musicVolume"><option value="off">Off</option><option value="faint">Faint</option><option value="soft">Soft</option><option value="full">Full</option></select></label>
@@ -291,6 +293,10 @@ export function setupStart(dialog: HTMLDialogElement, speed: number, changeSpeed
   }
   soundLabel()
   sound.onclick = () => {get('sound').click();soundLabel()}
+  const labels = get('stationLabels') as HTMLSelectElement
+  const world = get('world')
+  labels.value = world.classList.contains('showLabels') ? 'on' : 'off'
+  labels.onchange = () => world.classList.toggle('showLabels', labels.value === 'on')
   const look = get('lookSpeed') as HTMLSelectElement
   look.value = String(speed)
   look.onchange = () => changeSpeed(Number(look.value))

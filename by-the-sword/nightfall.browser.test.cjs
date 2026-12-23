@@ -122,6 +122,7 @@ async function check(browser, mode) {
   oneMidnight(await read(), 420, 120)
   assert(await page.isDisabled('#sleep'))
   await click('shut')
+  assert.equal(await page.locator('#places .pin:visible').count(), 0)
   await page.keyboard.down('w')
   await page.waitForFunction(x => views.at(-1).x < x - .15, morning.x)
   await page.keyboard.up('w')

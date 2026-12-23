@@ -12,7 +12,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development direction · A replayable smithing sandbox.** Forge by hand, build a name across regions and follow the lives of your weapons. Customers, their contacts and changing markets create opportunities. Staying at River Gate is a complete career. Other workshops are optional. Read the [design](docs/GAME_DESIGN.md#sandbox-career), [replayability checks](docs/GAME_DESIGN.md#replayability-tests) and [current handoff](docs/SESSION_HANDOFF.md) before continuing.
 
-**Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Click stations or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
+**Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
 Run all 33 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
@@ -80,8 +80,9 @@ Run `node nightfall.browser.test.cjs` on the served build to compare the same ho
 ### Move a saved game to another computer
 
 1. On the title screen, choose **Load Game → Download JSON** beside your autosave or a named save. In the workshop, **Rest → Download current game (.json)** captures your current progress, even if browser storage is full.
-2. Copy the `.json` file to the other computer. Open [By The Sword](https://jonragland.com/by-the-sword/) and choose **Load Game → Import JSON**.
-3. Check the name, day and silver. Choose **Load Game** to replace the autosave on this computer, or **Cancel** to leave it alone. Named saves stay in the library. To keep a named copy of the imported game, save it at Rest.
+2. Look for **Download requested** and the filename below the button. Check your browser’s downloads to confirm the file was saved. If the request fails, choose **Retry download**.
+3. Copy the `.json` file to the other computer. Open [By The Sword](https://jonragland.com/by-the-sword/) and choose **Load Game → Import JSON**.
+4. Check the name, day and silver. Choose **Load Game** to replace the autosave on this computer, or **Cancel** to leave it alone. Named saves stay in the library. To keep a named copy of the imported game, save it at Rest.
 
 Each file carries one snapshot. The two computers keep separate progress and settings. Use files you trust and keep the original until you’ve reloaded the game on the new computer. Run `node save-file.browser.test.cjs` against the served build to test a transfer between two fresh browser profiles.
 
@@ -188,7 +189,9 @@ Run `node atelier.test.cjs` for gallery checks with an isolated career fixture.
 
 ### First-person controls
 
-Use WASD to walk. Click empty workshop space to capture the mouse and turn. Press E or click while captured to use a nearby station. Tap Alt to release or recapture the cursor. If capture is unavailable, drag to look or use the arrow keys. Escape releases the mouse or closes the desk. Click a floating station label to walk to it. J opens the journal with routes to all ten stations. To take over a walk, move with WASD or turn with the arrow keys. Escape stops the walk. On a controller, use either stick to take over or B to stop. H hides labels. On touch devices, use the stick and swipe to look.
+Use WASD to walk. Click empty workshop space to capture the mouse and turn. Press E or click while captured to use a nearby station. Tap Alt to release or recapture the cursor. If capture is unavailable, drag to look or use the arrow keys. Escape releases the mouse or closes the desk. On touch devices, use the stick and swipe to look.
+
+**Station labels start hidden.** Press H or D-pad Up in the workshop to show or hide them, or use **Menu → Settings → Station labels**. The choice lasts until you reload. Click a label to walk there. With labels off, nearby stations still show a prompt and the journal (J or Xbox Y) offers routes to all ten stations. Take over a walk with WASD, the arrow keys or either stick. Escape or B stops the walk.
 
 See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inputs and test coverage. In the model viewer, Shift-drag rotates a zoomed piece.
 
