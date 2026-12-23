@@ -24,6 +24,8 @@ export function returnPanel(box:HTMLElement, state:Career, piece:Piece, refresh:
     line(dated(receipt.minute)+' · You paid '+receipt.from+' '+receipt.paid+' silver for #'+piece.id+'.')
     if (outstanding(receipt)) line('Owed to '+receipt.from+' · '+receipt.balance+' silver. Repay in Journal → Accounts.')
     if (receipt.settled!=null) line(dated(receipt.settled)+' · Balance paid · '+receipt.balance+' silver.')
+    if (state.succession?.buyback===receipt.dealId) line(dated(state.succession.minute)+' · '+state.succession.dealId+' · Eadric inherited #'+piece.id+' with the master’s hammer.')
+    else if (!state.succession && piece.type===0) line('Pass this sword to an heir in Journal → Accounts.')
     line('Equip this heirloom or pair it in Inventory → Matched sets.')
     return
   }

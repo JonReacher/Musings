@@ -181,6 +181,9 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>In independent play, seasons last 21 days. Check <strong>Trade → Regional markets</strong> for the summer levy. One town reserves metal for its troops and pays more for swords or polearms. Agreed prices hold. During the embargo, use your own Blackfen iron, collect your weekly billet in person at <strong>Bastards Haven</strong> for 14 silver or wait for autumn. Ordinary iron still trades.</p>
 <p>On the atlas, allies keep separate flags. A union gives both castles the same flag. Bastards Reach stays independent. Your journeys, contacts and standing still belong to the same places.</p>
 
+<h2>Succession</h2>
+<p>To pass on the forge in an independent career, buy back a named or reported sword in <strong>Collection</strong> and improve the bench at Trade. Open <strong>Journal → Accounts → Review succession</strong>. Eadric takes the master’s hammer, the sword and all debts. Choose his mark or stay as smith. Load Game keeps the former career as a named save.</p>
+
 <h2 data-topic="Saves">Moving a saved game</h2>
 <p>Progress stays in this browser. To play on another computer, take a copy of your save as a JSON file. At <strong>Rest</strong>, choose Download current game. Or open <strong>Load Game</strong> on the title screen and choose Download JSON beside a save.</p>
 <p>Look for the filename below the button. Check your browser’s downloads to make sure the file was saved. If the request fails, choose <strong>Retry download</strong>.</p>

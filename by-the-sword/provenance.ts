@@ -81,7 +81,7 @@ export function restoreSerials(state) {
     if (id) s.setSerial = Math.max(s.setSerial ?? 0,id)
   }
   for (const set of s.sets ?? []) s.serial = Math.max(s.serial, ...set.members)
-  for (const record of [...records,...(state.customers?.resales ?? []),...(state.buybacks ?? [])]) {
+  for (const record of [...records,...(state.customers?.resales ?? []),...(state.buybacks ?? []),state.succession]) {
     if (Number.isSafeInteger(record?.id)) s.serial = Math.max(s.serial, record.id)
     const deal = /^deal-(\d+)$/.exec(record?.dealId)
     if (deal && Number.isSafeInteger(+deal[1])) state.dealSerial = Math.max(state.dealSerial ?? 0,+deal[1])

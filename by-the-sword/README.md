@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 38 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 39 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -377,6 +377,20 @@ In an independent career, look for **Buy back** beside a number in **Collection*
 Your heirloom keeps its number, mark, appearance and any earned name. Read the payments in Collection. Equip it in Inventory, test it, or forge a companion with the same guard or pommel. Use **Inventory → Matched sets** to display them together. A sword needs a dagger as its companion. You can also recover both original daggers and reunite them. Heirlooms stay at River Gate. Only fresh stock can earn another sale or fill a new order.
 
 Run [the simulation](return.test.ts) with `npm run test:sim` and [the browser check](return.browser.test.cjs) with `node return.browser.test.cjs` against the served build.
+
+### Passing on the forge
+
+In an independent career, [buy back a named sword or one reported after a contest](#bringing-a-blade-home). At **Trade**, choose **Improve bench** for 45 silver. The master’s hammer comes with the bench. If you already improved it, you’re ready.
+
+1. Open **Journal → Accounts → Review succession**. Choose which sword to hand to your former apprentice Eadric and which mark he’ll put on new work. Check the purse, every balance, the midnight payroll and what each worker has left to do.
+2. Choose **Stay as smith** to keep playing as you are. You can come back later. To take over as Eadric, choose **Pass on the forge** and confirm once. The game first makes a named save called **Before Eadric · Day …**. Load it from the title or at Rest to play the former smith again. If storage fails, the handover stops.
+3. Read the seller’s first letter. Follow the link to their current request or browse other work. The letter stays in Accounts and the handover stays in Collection. The original sword keeps its number, mark and history. Paid blanks and pattern copies keep their earlier marks too.
+
+The whole workshop continues at the same minute. Eadric keeps the smith’s skills, tools, standing and agreements. Every worker, trip, payment and debt carries over. There’s one handover per career. It costs no silver. To take both careers to a different browser, download the recovery save and the heir’s game separately.
+
+In world 22, buy Blue Heron back from Agnes for 141 silver now and 146 later. Settle first and she writes to welcome Eadric. Leave the debt and she asks him to honour it. If her matching sword order is still open, she’ll pay 206 for a second sword. Match all four parts and score at least 90 at the hammer. A Fine sword worth 196 fits her budget. The Masterwork original is worth 281.
+
+Run [the simulation](succession.test.ts) with `npm run test:sim` and [the browser check](succession.browser.test.cjs) with `node succession.browser.test.cjs` against the served build.
 
 ### Regional markets
 

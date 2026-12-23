@@ -1,3 +1,4 @@
+import { successionLink } from './succession-ui'
 import { fenRoute } from './season-news'
 import { embargo } from './seasons'
 import { repay } from './returns'
@@ -17,7 +18,7 @@ const row = (label:string, amount:number, total=false) =>
   '<tr'+(total?' class="subtotal"':'')+'><th scope="row">'+escape(label)+'</th><td>'+money(amount)+'</td></tr>'
 const table = (title:string, rows:string) => '<table><caption>'+title+'</caption><tbody>'+rows+'</tbody></table>'
 
-export function accountBook(state:Career, action, commit, trade:()=>void) {
+export function accountBook(state:Career, action, commit, trade:()=>void, review:()=>void) {
   const s = state.shop!
   const {book,stock,inWork,change,yard,transport,upgrades,payroll,wages,arrears,debt,creditors,credit,
     prepaid,cargo,risk,letters,netWorth} = accounts(state)
@@ -77,7 +78,7 @@ export function accountBook(state:Career, action, commit, trade:()=>void) {
   return spread(
     ['Cashbook',balances+'<p>Midnight payroll · '+wages+' silver. After wages and '+(credit?'all debts':'arrears')+', <strong>'+
       money(spare)+' silver</strong>.</p>'+staff+promises+(recent?table('Recent payments',recent):'')],
-    ['Workshop',assets+loans+investment+'<p class="recipeNote">Stock uses quick sale prices and standard material costs. '+
+    ['Workshop',assets+loans+successionLink(state,action,review,trade)+investment+'<p class="recipeNote">Stock uses quick sale prices and standard material costs. '+
       'Equipment and rights use purchase prices. Deliveries count at stock value until accepted. Wool counts at cost until return. '+
       'Future fees and wages stay outside net worth.</p>'],
   )

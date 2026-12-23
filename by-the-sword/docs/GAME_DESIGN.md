@@ -444,6 +444,10 @@ Choose a free personal weapon in Inventory. Saving the design leaves its origina
 
 A wealthy smith might upgrade a forge into a manor workshop, exhibit famous pieces and their stories in an illustrated gallery, open a school or send an heir abroad to study. The gallery and school need no separate 3D space. A successor, including a former apprentice, inherits allies and enemies along with the tools. Their first letter should explain which past deed earned that welcome or grudge.
 
+**Session 35 · [Passing on the forge](../README.md#passing-on-the-forge).** In an independent career the master’s hammer belongs to the improved bench. Bring a named sword or a sword from a witnessed contest home to River Gate. Review the whole workshop in Accounts. The former apprentice Eadric can take over once. Choose his first mark and the sword. The seller of that particular sword writes to him. Paying cash, clearing the balance before succession or leaving it for the heir produces a different letter. Any matching request still needs a separate weapon.
+
+Keep the option to stay indefinitely. On confirmation, verify a new named recovery save before changing custody. The people, promises, workshop skill, unfinished blades and even partly completed journeys continue at the same minute. Leave the original mark on each paid blank, pattern and finished piece. Only new personal work takes Eadric’s mark.
+
 ## 8. Build order
 
 Build on the first-person game in `by-the-sword/` with TypeScript, Three.js and esbuild. The [A–H career packages](MAKERS_MARK_CAREER_UPDATE.md) record v0.14 work. Follow the [active sandbox sequence](CAMPAIGN_ROADMAP.md#sandbox-development) from the [handoff](SESSION_HANDOFF.md). Prove freedom at River Gate first, then connect buyers, commissions, ownership, markets and independent events. Test replayability before expanding the cast. The table below collects feature checks and existing regressions, in no required order.

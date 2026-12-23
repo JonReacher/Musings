@@ -10,6 +10,7 @@ import {goodsIcon, inventoryCount, sellGoods, toolStock} from './toolGoods'
 import {marketBook} from './market-book'
 import {setBook} from './set-book'
 import {reserved} from './sets'
+import {successionPage, type Selection} from './succession-ui'
 import {accountBook} from './account-book'
 import {billets,bundles,fenIron} from './billets'
 import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron,introductionFor} from './career'
@@ -94,7 +95,9 @@ function visitWheel(id:number){
  go(3)
 }
 
-function open(i=-1,message=''){
+let succession:Selection|undefined
+function open(i=-1,message='',selection?:Selection){
+ succession=selection
  if(i!==3){practice=undefined;reworkId=undefined}
  $('orderCue')?.remove();fp.pause();expanded=true;shop.classList.add('reading')
  if(stations.some(place=>place.panel===i))station=i
@@ -504,7 +507,7 @@ function trade(){
  },recovery.allowed,'forage')+
  '<hr><small>Workshop</small>'+
  action('Sell from stock →',()=>studio.browse(),true,'tradeStudio')+
- (!s.shift.tools?action('Improve bench · '+benchPrice+' silver · 10% faster routine work',()=>{
+ (!s.shift.tools?action('Improve bench · '+benchPrice+' silver · 10% faster routine work'+(s.independent?' · Master’s hammer':''),()=>{
    if(s.shift.tools||state.silver<benchPrice)return
    post(state,'investments',-benchPrice,'Improved bench')
    s.shift.tools=true
@@ -641,6 +644,19 @@ function perksPanel(){
    const w=assistantState(s,person)
    return '<p>'+person.name+' · Smithing '+Math.floor(w.xp/10)+' · '+w.energy+' stamina</p>'
  }).join('')])}
+function accountsPage(){
+ const review=(choice:Selection={},message='')=>open(14,message,choice)
+ if(!succession)return accountBook(state,action,commit,()=>go(2),()=>review())
+ const back=()=>{
+   open(14)
+   $('succession')?.focus()
+ }
+ return successionPage(state,succession,action,studio.image,review,back,()=>{
+   save()
+   render()
+   return stored()
+ })
+}
 function render(){
  buttons.clear()
  init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
@@ -655,9 +671,9 @@ function render(){
  const top='<h1>'+panelNames[tab]+'</h1>'
  const guide=tab<0&&(s.independent||s.apprentice&&!s.apprentice.morning)?link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide'):''
  const advice=tab>=13?'':'<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
- const page=tab<0?spread([s.independent?'Independent smith':learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
+ const page=tab<0?spread([state.succession?'Eadric · River Gate':s.independent?'Independent smith':learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
    advice+(!s.apprentice?.morning&&!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina<plannedCost().energy:stamina(s)<forgeCost(3,1).energy)?action('Low stamina · Walk to rest',()=>go(4)):'')+
-   [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon),()=>accountBook(state,action,commit,()=>go(2))][tab]()
+   [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon),accountsPage][tab]()
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
@@ -668,7 +684,7 @@ function render(){
  desk.innerHTML=corners+header+strip+nav+'<div class="scrollDesk">'+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+masterCue(true)+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'
  shop.querySelectorAll<HTMLElement>('.masterCue').forEach(cue=>loadPortrait(cue,'master-teaching'))
- desk.querySelectorAll('.categoryBar button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
+ desk.querySelectorAll('.heirChoices button[id^=heir],.categoryBar button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
  document.querySelectorAll<HTMLButtonElement>('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }
 desk.addEventListener('focusin',e=>{
