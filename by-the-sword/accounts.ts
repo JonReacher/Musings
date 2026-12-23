@@ -1,3 +1,4 @@
+import { outstanding } from './returns'
 import { cargoValue } from './cargo'
 import { employed, wage, worker } from './assistants'
 import { billet, billets, bundles, concessionPrice } from './billets'
@@ -42,14 +43,14 @@ export function accounts(state:Career) {
   const s = state.shop!
   const book = state.accounts ?? openingBalance(state)
   const received = book.sales + book.deposits
-  const spent = -(book.supplies + book.hiring + book.wages + book.expenses + book.investments + book.refunds)
+  const spent = -(book.supplies + book.hiring + book.wages + book.expenses + book.investments + book.refunds + (book.buybacks ?? 0))
   const yard = stable(s)
   const transport = yard.horses*stablePrices.horse + yard.wagons*stablePrices.wagon
   const upgrades = (s.shift.tools ? benchPrice : 0) + (s.blackfen ? concessionPrice : 0)
-  let inWork = reservedInputs(s), prepaid = 0, cargo = 0, risk = 0, debt = 0
+  let inWork = reservedInputs(s), prepaid = 0, cargo = 0, risk = 0, arrears = 0
   const payroll = employed(s).map(person=>{
     const w = worker(s,person)
-    debt += w.debt
+    arrears += w.debt
     let pickups = 0
     for (const task of w.queue) {
       if (task.purchase) pickups += task.purchase.price
@@ -72,10 +73,13 @@ export function accounts(state:Career) {
     risk += stake
     return {name:person.name,debt:w.debt,paid,proceeds,stake,load,town:trip?.town}
   })
+  const creditors = (state.buybacks ?? []).filter(outstanding)
+  const credit = creditors.reduce((sum,b)=>sum+b.balance,0)
+  const debt = arrears+credit
   const stock = inventory(s)
   const wages = payroll.length*wage
   const assets = stock+inWork+transport+upgrades+prepaid+cargo+risk
   const letters = acceptedBriefs(state).map(j=>({title:j.title,deposit:j.deposit,due:j.fee-j.deposit}))
   return {book,received,spent,change:received-spent,stock,inWork,yard,transport,upgrades,
-    payroll,wages,debt,prepaid,cargo,risk,letters,netWorth:state.silver+assets-debt}
+    payroll,wages,arrears,creditors,credit,debt,prepaid,cargo,risk,letters,netWorth:state.silver+assets-debt}
 }

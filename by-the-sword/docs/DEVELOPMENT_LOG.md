@@ -1174,3 +1174,21 @@ All 11 focused Chromium scripts passed across the session. The other ten covered
 **33 verified by script.** Physical Xbox feel, performance on the target laptop and player feedback remain open. Ask a player when they would store iron, go to the Haven or take another job, and which blade they would make for the levy.
 
 **Next · [34 · Return](SESSION_HANDOFF.md).** Start with a failing comparison of declining or buying back a reported sword from its current owner. Preserve the physical ID, earned name and earlier payments. No known blocker.
+
+## 2026-12-23 · 34 · Return
+
+Started `by-the-sword/session-34` from published main `9b4f542` after [Session 33 #63](https://github.com/JonReacher/Musings/pull/63). The workspace had Session 32. Fetched main and confirmed the merge and publication before changing anything. The baseline build and 37 simulations passed with the workspace npm cache. The first new test reached Sæwyn’s report and stopped at the missing return offer.
+
+**Which sword would you keep?** In [Collection](../return-ui.ts) in seed 22, Leof paid 99 silver for #2, won the double cut and offered it back for 111. Paying cash left 13. Taking credit left 68 with 61 owed. Declining left 124 and a chance to arrange Iven’s purchase. Iven paid Leof 105 and asked the smith for a matching sword. Returning the original for 59 now and 64 later preserved the separate order and Sæwyn’s account of Leof’s win.
+
+**One original.** [Custody](../sword-history.ts) and [returns](../returns.ts) follow the current seller. The recipient of Lady Mara’s gift could sell it back. Agnes bought Blue Heron from Lady Enid and lost the far cut. The smith paid Agnes 281 silver. Blue Heron kept its number, original mark, rank 35, design, measurements and letter. A new companion took a new number. The [simulation](../return.test.ts) rejected stale offers, ambiguous stock, missing evidence and items in transit. [Accounts](../accounts.ts) reconciled one payment at a time. Iven’s balance survived the winter union, advancing 61 days at once or 19 then 42 with a portable restore. The roads, flags, accepted work and demand agreed. Two balances to Aldith stayed separate through a partial payroll.
+
+**A new companion.** In seeds 22 and 23 Aldith paid 100 for two daggers. Each half cost 19 to recover. Matched one half with a freshly forged dagger, then reserved the two originals together in reverse order. [Matched sets](../set-book.ts) allowed display and dismantling without another premium. A new commission stayed open and no courier could take the heirlooms. Rejected altered balances, dates, identities, duplicates and histories on [import](../save-file.ts).
+
+**Checks.** Build, all 38 simulation suites, workshop assets and gamepad units passed. A release built from a clean copy of the staged sources matched the served JavaScript and CSS byte for byte. [Chromium at 1280 × 720](../return.browser.test.cjs) covered decline, simulated Xbox cancellation and confirmation, automatic and named restores, repayment, the named sword and recombination. The first pair check tried to click a hidden shortcut. It now uses the visible Inventory tab. After checking the controller capture, adjusted scrolling to keep both prices visible together.
+
+All 11 focused Chromium scripts passed across the session. The other ten covered ownership, contests, accounts, sets, Collection, the Guide, trade trips, assistants, cargo and portable saves. With 55 silver, the smith could afford neither of Leof’s options. With storage full, the session kept the returned sword and the previous save stayed intact. Checked both dagger images after reload. The full integration runner remains for Session 36.
+
+**34 verified by script.** Physical Xbox feel, laptop performance and player feedback remain open. Ask a player which sword they would spend a week’s earnings to recover, when they would borrow and what they would forge to go with it.
+
+**Next · [35 · Succession](SESSION_HANDOFF.md).** Start with Blue Heron bought back on credit. Test cancelling the transfer and recovering the original career before handing a tool, the blade and the named balance to an heir. No known blocker.

@@ -8,8 +8,9 @@ import {soundEnabled as enabled, toggleSound} from './soundtrack'
 import {effectContext, stopForgeSound} from './forge-audio'
 import {comparison} from './specs-ui'
 import {collection} from './set-trade'
+import {returnListings} from './returns'
 import {ownershipPanel} from './ownership-ui'
-import {resaleFor} from './ownership'
+import {buybackFor,resaleFor} from './sword-history'
 import {reserved} from './sets'
 import {appearance,evidence,naming,restoreSerials} from './provenance'
 import {offerReplay} from './commission-fights'
@@ -279,6 +280,7 @@ function incidentButton(piece,announce=false){
 }
 $('library').onclick=()=>{
  const items=collection(state)
+ const prices=returnListings(state,items)
  modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map(d=>`<button class="entry">${icon(d.m)}<div>${d.honor?d.honor.name+' · ':''}${d.title||'Prototype'} · ${itemLabel(d)}<div class="by">${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
  D.close();current=null;view();reset()
@@ -308,7 +310,10 @@ $('library').onclick=()=>{
  $('back').onclick=$('bench').onclick})
  article.querySelectorAll<HTMLButtonElement>('.entry').forEach((button,i)=>{
    const sale=resaleFor(state,items[i])
-   if(sale)button.querySelector('.by').append(' · Carried by '+sale.to)
+   const by=button.querySelector('.by')
+   if(buybackFor(state,items[i]))by.append(' · Your heirloom')
+   else if(sale)by.append(' · Carried by '+sale.to)
+   if(prices.has(items[i].id))by.append(' · Buy back for '+prices.get(items[i].id)+' silver')
  })
 }
 function complete(trial:boolean){

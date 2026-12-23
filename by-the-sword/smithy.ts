@@ -91,13 +91,13 @@ export function refine(s:Shop,i:number){
  s.stock[a]-=n;s.stock[b]+=k;s.stock[1]-=charcoal;s.stock[3]+=crude
  return result+' · +'+k+' '+materials[b]+(crude?' · +'+crude+' Crude iron':'')}
 export function take(s:Shop,i:number){
- if(!s.items[i]||reserved(s,s.items[i].id))return null
+ if(!s.items[i]||s.items[i].returnDeal||reserved(s,s.items[i].id))return null
  const [item]=s.items.splice(i,1)
  if(item===s.equipped||item.id&&item.id===(s.equipped?.id??s.equipped))s.equipped=null
  return item}
 export function smelt(s:Shop,i:number){
  const item=s.items[i]
- if(!item||reserved(s,item.id)||!s.stock[1]||(!s.assistant&&spareStamina(s)<cost(s,16)))return ''
+ if(!item||item.returnDeal||reserved(s,item.id)||!s.stock[1]||(!s.assistant&&spareStamina(s)<cost(s,16)))return ''
  let result=spend(s,cost(s,16),14+item.tier*4,false,20+10*item.tier)
  if(!result)return ''
  take(s,i);s.stock[1]--

@@ -450,6 +450,7 @@ function smelter(){
  return worker()+'<p>One piece per firing.</p>'+
  (s.items.map((item,i)=>{
  const energy=cost(s,16)
+ if(item.returnDeal)return '<p>Heirloom · #'+item.id+' · Kept at River Gate</p>'
  return action(item.name+(item.id?' #'+item.id:'')+' · 1 charcoal · '+energy+' stamina · '+forecast(s,45),()=>run('Salvage · '+item.name,duration(s,3+item.tier*.55),()=>{
  if(s.items[i]!==item)return
  const msg=smelt(s,i)
@@ -624,13 +625,13 @@ function pack(){
    '<div class="stockLine toolLot">'+goodsIcon(i)+'<div><b>'+name+' × '+stock+'</b><div class="by">'+grades+'</div></div></div>'+
    '<div class="row">'+action('Sell '+count+' · '+sale+' silver',()=>commit(sellGoods(state,i,1)),!!sale,'sellBatch'+i,'link')+
    link('Make more →',()=>go(3))+'</div><hr>').join('')
- return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.browse(),true,'stockStudio','primary'))+setsButton()+marketsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.browse(),true,'stockStudio','primary'))+setsButton()+marketsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+(a.honor?.name??a.name)+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (reserved(s,a.id)?'<span>Reserved · '+reserved(s,a.id).name+'</span>':
  masterControl(s,a,action,commit)+
- (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
+ (!a.returnDeal&&a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
  (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{if(reserved(s,a.id))return;s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
- link('Sell · '+(a.value||5),()=>{if(s.items[i]===a)commit(sellStock(state,i))},'sell'+i)+link('Smelt →',()=>go(1)))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()])}
+ (a.returnDeal?'<span>Heirloom · Keep or pair</span>':link('Sell · '+(a.value||5),()=>{if(s.items[i]===a)commit(sellStock(state,i))},'sell'+i)+link('Smelt →',()=>go(1))))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()])}
 function perksPanel(){
  return spread(['Endurance','<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+

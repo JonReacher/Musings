@@ -146,6 +146,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <h2>Choosing a sword for the contest</h2>
 <p>Check the finished sword before selling. If the buyer asks for a grip or pommel, plan for the double cut. The time between cuts, called recovery, should be 372 milliseconds or less. For a blade or guard request, plan for the far cut and a length of at least 86 cm.</p>
 <p>Check <strong>Collection</strong> before arranging a resale. Passing the sword on before the contest gives its new owner a different plan. After a win, a witness who likes your work may offer a job. Open their request from the sword’s record.</p>
+<p>To bring a blade home, open a reported sword, a named sword or either piece of a sold set in <strong>Collection</strong>. Pay the current owner in full or take credit for an extra 6 silver. Repay in <strong>Journal → Accounts</strong>. Equip your heirloom or forge a companion with the same guard or pommel and pair them in <strong>Inventory → Matched sets</strong>.</p>
 
 <h2 data-topic="Career">Making a pair</h2>
 <p>Open <strong>Commissions → Matched sets</strong> to agree a price with Aldith for two daggers with matching guards. As an apprentice, deliver First Light to unlock sets.</p>

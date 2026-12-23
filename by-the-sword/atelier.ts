@@ -286,8 +286,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  }
  list.scrollTop=old
  const metal=[source && source.name+' billet',d.bars && d.bars+' '+materials[d.mat]].filter(Boolean).join(' + ')
- $('purchase').innerHTML='<div role="status">'+(msg||(set?'Reserved · Manage this set in Inventory':!stock?(reason||metal+' · '+d.charcoal+' charcoal · '+d.energy+' stamina · ~'+value(t,d.tier,normal)+' silver'):item?'Sale price · '+(item.value||5)+' silver':'Choose Design to begin'))+'</div>'+
- (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?'<div class="sale">'+(item.id&&[0,3].includes(item.type)?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
+ $('purchase').innerHTML='<div role="status">'+(msg||(set?'Reserved · Manage this set in Inventory':!stock?(reason||metal+' · '+d.charcoal+' charcoal · '+d.energy+' stamina · ~'+value(t,d.tier,normal)+' silver'):item?.returnDeal?'Heirloom · '+(item.honor?.name??item.name):item?'Sale price · '+(item.value||5)+' silver':'Choose Design to begin'))+'</div>'+
+ (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?.returnDeal?'<button id="viewSet">Matched sets</button>':item?'<div class="sale">'+(item.id&&[0,3].includes(item.type)?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
  const missing = !stock && t===3 && !reason && nextLesson(s)
  if(missing){
    $('purchase').querySelector('[role=status]').textContent='Before your first dagger · Free practice on scrap'

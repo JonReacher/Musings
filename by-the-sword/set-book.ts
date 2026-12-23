@@ -23,12 +23,14 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
   }
   function card(item) {
     const weight = memberWeight(item)
-    return studio.image(item)+'<b>#'+item.id+' · '+item.name+'</b><span>'+
+    return studio.image(item)+'<b>#'+item.id+' · '+(item.honor?.name??item.name)+(item.returnDeal?' · Heirloom':'')+'</b><span>'+
       partName(item.type,1,item.parts[1])+' guard · '+partName(item.type,3,item.parts[3])+
       ' pommel'+(weight?' · '+weight.toFixed(2)+' kg':'')+'</span><strong>'+(item.value||5)+' silver</strong>'
   }
   function describe(items) {
     if (items.every(item=>item.type===0)) return '<p>Replace one sword with a dagger.</p>'
+    if (items.some(item=>item.returnDeal)) return '<p>'+(pairing(items)||'Choose a shared guard or pommel')+
+      ' · Heirloom set for display. No sale or matching bonus.</p>'
     return '<p>'+(pairing(items) || 'Choose a shared guard or pommel')+
       ' · Individual sales total '+setValue(items)+' silver</p>'
   }
@@ -88,6 +90,7 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
         render('The pieces are available separately.')
       }
     }),'data-release="'+set.id+'"')
+    const displayOnly = items?.some(item=>item.returnDeal)
     const weakest = items && quoteSet(state,set.id,'iven',false)?.weakest
     const rework = items?.map(item=>{
       const pass = stockPass(s,item)
@@ -104,7 +107,7 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
     },'class="setCard" aria-label="Inspect #'+item.id+'"')).join('')
     return '<section><h3>'+set.name+'</h3>'+(cards?'<div class="setGrid">'+cards+'</div>'+describe(items)+(weakest?'<p>Lowest grade · #'+weakest+' · '+items.find(item=>item.id===weakest).quality+'</p>':''):
       '<p>Missing member. Dismantle to release any remaining piece.</p>')+
-      rework+(items ? button(reviewing===set.id?'Hide offers':'Review offers',()=>{
+      rework+(items && !displayOnly ? button(reviewing===set.id?'Hide offers':'Review offers',()=>{
         reviewing = reviewing===set.id ? undefined : set.id
         render('', '[data-review="'+set.id+'"]')
       },'data-review="'+set.id+'"') : '')+release+
