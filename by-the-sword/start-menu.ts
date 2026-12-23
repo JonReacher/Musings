@@ -91,7 +91,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2>When to rest</h2>
 <p>Finish all three guided lessons for 22 Smithing experience points, earned once. Choose <strong>Back to Tools → Nails</strong> and make ten more. With a 07:00 start you can finish at 11:30.</p>
-<p>Sleep at the cot at <strong>Rest</strong>. You wake at 07:00 with 120 stamina. Work or travel before sleeping again. You can still save there.</p>
+<p>Sleep at the cot at <strong>Rest</strong>. You wake at 07:00 with 120 stamina. Work or travel before sleeping again. You can still save there. A night on the road leaves your stamina unchanged.</p>
 
 <h2 data-topic="Trade">Buying supplies</h2>
 <p><strong>As an apprentice</strong>, buy supplies from Nell and return home before forging your first dagger. After resting, choose <strong>Trade → Travel for supplies</strong> and select Wulfhamstead. Short of silver? Sell ten nails in Inventory first.</p>

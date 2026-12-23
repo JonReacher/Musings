@@ -620,6 +620,8 @@ Ten nails use one iron ore and four horseshoes use two. Neither uses charcoal. R
 
 A new apprentice starts at 07:00 with 53 stamina left after hauling ore. Three nail batches and one horseshoe batch cost 35. Making charcoal takes 10 and the final nails take eight. Keep the outstanding materials and stamina available for those jobs. The direct route finishes at 11:30. Sleep then restores the usual 120. A returning apprentice who lacks stamina for the next job can recover earlier. The clock pauses while inspecting, planning and reading. Work that runs past 22:00 continues from 07:00. After waking, work or travel must advance the clock before another rest. The forecast shows the finishing day and time before you start.
 
+[River Gate lighting](../lighting.ts) follows the saved minute. The window light, lane, hills and sky change together. The forge and lamps stay lit. At the cot, the view lowers and tilts, fades to black, then rises toward the anvil and fire. Reduced motion uses a short fade. Apply the time to 07:00 once during the blackout. Sleep restores 120 stamina. Travel through midnight keeps the smith’s current stamina. Both routes settle wages and village deadlines at midnight.
+
 | Action | Game minutes | Stamina before perks |
 | --- | ---: | ---: |
 | Refine one recipe | 30 | 10 |
@@ -839,7 +841,7 @@ Forge → Tools opens the same catalog from the anvil and the family bar. Select
 
 Renown uses the existing reputation field. The journal checks each new offer against current renown, including offers that were waiting in an older save. Accepted orders retain their deadlines and payment. Above Smithing 29, the carpenter visits at zero renown. The stablemaster needs 2, the merchant 5 and the steward 10 plus merchant trust. Patron introductions have separate minimums, from 0 for the first commission to 20 for King Edric, who still requires the guild progression. Each completed career patron commission grants one renown in addition to guild points.
 
-Sleep plays a three-second night sky, then applies the remaining hours to 07:00 once. There is no extra clock charge for the animation. Saved designs retain numeric IDs even when labels change.
+The original three-second night sky has been replaced by the [cot transition](#the-working-day). The animation adds no game time. Saved designs retain numeric IDs even when labels change.
 
 ## 21. The straw knight · v0.13
 

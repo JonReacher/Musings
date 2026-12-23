@@ -150,7 +150,7 @@ The [title check](../title.browser.test.cjs) starts fresh and restores older sav
 
 | Context and action | Binding and focus | Effect and limits | Checks | Xbox · check |
 | --- | --- | --- | --- | --- |
-| Cot · sleep or leave | Rest until morning or Return to workshop buttons | Finish the final nails before sleeping. Exhausted older careers can recover early. After dawn, work or travel before resting again. Save, load and download stay available. Return clears the slot mode and closes the desk. | apprenticeship, contests, shift, tools (sleep), Return read | A or B to leave · run (sleep) |
+| Cot · sleep or leave | Rest until morning or Return to workshop buttons | Finish the final nails before sleeping. Exhausted older careers can recover early. Rest ignores repeated presses during the fade. Reduced motion skips the camera movement. Wake facing the Forge and close the journal to walk. Work or travel before resting again. Save, load and download stay available. Return clears the slot mode and closes the desk. | [Nightfall](../nightfall.browser.test.cjs), apprenticeship, contests, shift, tools (sleep), Return read | A or B to leave · run (sleep) |
 | Cot · choose slot list | Save game or Load game buttons | Switches mode. Empty list reports no saves. Unreadable library shows an error. | shift, error read | A · run |
 | Save · name a new slot | Name a new save button → native text prompt | Type, repeat, paste and edit. Trimmed to 48 code units. Blank or cancel does nothing. Duplicate name asks to overwrite. | shift (escaped name), duplicate read | A then text grid · run |
 | Save · overwrite | Overwrite beside named slot → native confirmation | Replaces that snapshot only on OK. | shift | A then confirm · run |

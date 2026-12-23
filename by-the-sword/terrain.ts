@@ -3,6 +3,7 @@ import { elevation } from './meadow'
 import { village } from './village'
 export function buildTerrain({
   scene,
+  sun,
   software,
   timber,
   glow,
@@ -41,7 +42,7 @@ export function buildTerrain({
   })
   rubble.bumpMap = rubble.map
   rubble.bumpScale = .009
-  const yard = village(scene, map, glow, software)
+  const yard = village(scene, map, glow, software, sun)
   const mud = map('brown_mud_02Diffuse', true),
     grass = map('sparse_grassDiffuse', true)
   const earth = map('dirt_floorDiffuse', true),
@@ -57,12 +58,13 @@ export function buildTerrain({
   const hearthLight = { value: 1 }
   ground.onBeforeCompile = (shader) => {
     shader.uniforms.hearthLight = hearthLight
+    shader.uniforms.outside = { value: sun.outside }
     shader.uniforms.grain = { value: relief }
     shader.uniforms.sod = { value: grass }
     shader.uniforms.mud = { value: mud }
     shader.uniforms.ao = { value: yard.shade }
     shader.fragmentShader =
-      'uniform float hearthLight; uniform sampler2D grain,mud,sod,ao;\n' +
+      'uniform float hearthLight; uniform vec3 outside; uniform sampler2D grain,mud,sod,ao;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -94,7 +96,13 @@ export function buildTerrain({
  diffuseColor.rgb*=mix(1.,light,smoothstep(-.64,.9,lane));
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.208,.184,.096),smoothstep(29.,47.,length(w))*.7);
  vec2 hearth=w-vec2(0.,-2.74);
- diffuseColor.rgb*=1.+(hearthLight-1.)*exp(-.38*dot(hearth,hearth))*vec3(1.,.73,.42);
+ float firelight=exp(-.38*dot(hearth,hearth));
+ float shelter=1.-smoothstep(-.64,1.,lane);
+ // Lantern light spills through the doors onto the worn path.
+ vec2 door=(w-vec2(0.,4.9))*vec2(.39,.18);
+ float spill=(1.-outside.g)*(1.-smoothstep(0.,1.6,dot(door,door)));
+ diffuseColor.rgb*=mix(outside,vec3(1.),shelter*(.25+.75*firelight))+spill*vec3(.39,.21,.08);
+ diffuseColor.rgb*=1.+(hearthLight-1.)*firelight*vec3(1.,.73,.42);
  vec3 grainN=texture2D(grain,vMapUv).rgb*2.-1.;
  diffuseColor.rgb*=clamp(1.+1.52*grainN.x+1.74*grainN.y,.17,1.96);
  `,

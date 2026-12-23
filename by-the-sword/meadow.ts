@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Daylight } from './lighting'
 import { seeded } from './surfaces'
 
 // Metres from the smithy. These sit entirely outside the River Gate floor.
@@ -107,23 +108,28 @@ export function castMeadow(
   }
 }
 
-function valley(scene: T.Scene) {
+function valley(scene: T.Scene, sun: Daylight) {
   const map = new T.TextureLoader().load('textures/vale.png')
   map.colorSpace = T.SRGBColorSpace
   const sky = new T.MeshBasicMaterial({ map, side: T.BackSide, fog: false })
   // Feather the last 11% of the painting over the first 11%. Separate UV
   // islands keep mip selection continuous across the wrap.
   sky.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.uniforms.sky = { value: sun.sky }
+    shader.uniforms.horizon = { value: sun.horizon }
+    shader.uniforms.outside = { value: sun.outside }
+    shader.fragmentShader = 'uniform vec3 sky, horizon, outside;\n' + shader.fragmentShader.replace(
       '#include <map_fragment>',
       `
       vec2 p = vec2((1.-vMapUv.x)*.89, .39 + (vMapUv.y-.5)*3.95);
       vec3 field = texture2D(map,p).rgb;
       vec3 end = texture2D(map,p+vec2(.89,0.)).rgb;
       field = mix(end,field,smoothstep(0.,.11,p.x));
-      vec3 blue = mix(vec3(.61,.72,.83),vec3(.23,.39,.62),smoothstep(.56,.9,vMapUv.y));
+      vec3 blue = mix(horizon,sky,smoothstep(.5,.68,vMapUv.y));
+      blue *= 1.-.48*smoothstep(.59,.93,vMapUv.y);
       field = field*vec3(1.13,1.17,1.23) + vec3(.035,.044,.052);
       field = mix(vec3(.244,.209,.13),field,smoothstep(.368,.434,p.y));
+      field *= mix(outside,blue,smoothstep(.42,.62,p.y));
       diffuseColor.rgb = mix(field,blue,smoothstep(.58,1.,p.y));
     `,
     )
@@ -138,8 +144,8 @@ function valley(scene: T.Scene) {
   }
 }
 
-export function meadow(scene: T.Scene, wear: (x: number, z: number) => number) {
-  valley(scene)
+export function meadow(scene: T.Scene, wear: (x: number, z: number) => number, sun: Daylight) {
+  valley(scene, sun)
   const rng = seeded(716)
   const positions: number[] = [],
     colours: number[] = [],
@@ -293,6 +299,7 @@ export function meadow(scene: T.Scene, wear: (x: number, z: number) => number) {
     forceSinglePass: true,
     depthWrite: false,
   })
+  material.color = stems.color = sun.outside
   geometry.addGroup(0, branches, 0)
   geometry.addGroup(branches, indices.length - branches, 1)
   const cover = new T.Mesh(geometry, [material, stems])

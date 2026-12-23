@@ -1,7 +1,49 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+// Hour, zenith, horizon, reflected daylight. Interpolate in linear light.
+const night = [0x101a38, 0x354775, 0x566998]
+const hours = [
+  [0, ...night],
+  [5, ...night],
+  [6, 0x596f9c, 0xffac80, 0xc6a9ad],
+  [7, 0x88b3ec, 0xffe1b7, 0xffefe1],
+  [13, 0x669ef0, 0xcde6ff, 0xffffff],
+  [17, 0x7894d5, 0xffd298, 0xffddbb],
+  [19.5, 0x433c80, 0xff8c58, 0xbb8490],
+  [21, ...night],
+  [24, ...night],
+]
+
+export function daylight(scene: T.Scene) {
+  const sky = new T.Color(), horizon = new T.Color(), outside = new T.Color()
+  const windowLight = new T.Color(), end = new T.Color()
+  scene.background = sky
+  const fog = scene.fog = new T.FogExp2(0, .017)
+  let last = -1
+  function update(minute: number) {
+    if (minute === last) return false
+    last = minute
+    const hour = Number.isFinite(minute) && minute >= 0 ? (minute % 1440) / 60 : 7
+    const i = hours.findIndex(([h]) => h > hour)
+    const a = hours[i - 1], b = hours[i]
+    const t = (hour - a[0]) / (b[0] - a[0])
+    sky.setHex(a[1]).lerp(end.setHex(b[1]), t)
+    horizon.setHex(a[2]).lerp(end.setHex(b[2]), t)
+    outside.setHex(a[3]).lerp(end.setHex(b[3]), t)
+    fog.color.copy(horizon).multiplyScalar(.38)
+    // Keep some bounce inside the shed even when the road is moonlit.
+    windowLight.copy(outside).lerp(end.setHex(0xffffff), .17)
+    return true
+  }
+  return { sky, horizon, outside, windowLight, update }
+}
+
+export type Daylight = ReturnType<typeof daylight>
+
 export function lightWorkshop({
   scene,
+  sun,
   fallback,
   hoodIron,
   software,
@@ -49,12 +91,17 @@ export function lightWorkshop({
   }
   lamp(-2.33, 2.34, -2.96)
   lamp(-1.87, 2.54, 3.26)
-  scene.add(new T.HemisphereLight(0xb9d7ff, 0xd89562, 0.46))
-  light(3.59, 2.2, -4.75, 0xc4e1ff, 10.8, 7)
-  light(5.46, 2.51, -1.18, 0xc4e1ff, 9.8, 7)
-  light(0, 2.24, 5.43, 0xffedcf, 17, 7)
+  const ambient = new T.HemisphereLight(0xb9d7ff, 0xd89562, 0.46)
+  scene.add(ambient)
+  const windows = [
+    light(3.59, 2.2, -4.75, 0xc4e1ff, 10.8, 7),
+    light(5.46, 2.51, -1.18, 0xc4e1ff, 9.8, 7),
+    light(0, 2.24, 5.43, 0xffedcf, 17, 7),
+  ]
+  const glass = windows.map(bulb => bulb.color.clone())
+  streetStone.color = streetWood.color = sun.outside
   light(-1.4, 2.7, 0.7, 0xffb574, 1.32, 4.8)
-  // Software renderers can bake static diffuse lights into the scenery once.
+  // Bake daylight separately so the lamps and coals never dim with the sky.
   const lights = scene.children.filter((o) => o.isPointLight)
   const pulse = { value: 0 }
   for (const [m, geos] of batches) {
@@ -76,13 +123,15 @@ export function lightWorkshop({
       const { position, normal, color } = geometry.attributes
       const point = new V(),
         N = new V(),
-        L = new V()
+        L = new V(),
+        day = new V(),
+        warm = new V()
+      const daylight = new T.BufferAttribute(new Float32Array(position.count * 3), 3)
       for (let i = 0; i < position.count; i++) {
         point.fromBufferAttribute(position, i)
         N.fromBufferAttribute(normal, i)
-        let r = 0.078 + 0.004 * N.y,
-          g = 0.073 + 0.035 * N.y,
-          b = 0.079 + 0.057 * N.y
+        day.set(.078 + .004 * N.y, .073 + .035 * N.y, .079 + .057 * N.y)
+        warm.set(0, 0, 0)
         for (const bulb of lights) {
           L.subVectors(bulb.position, point)
           const d = L.length()
@@ -91,23 +140,28 @@ export function lightWorkshop({
           const energy =
             (bulb.intensity * diffuse * (1 - (d / bulb.distance) ** 4) ** 2) /
             (pi * Math.max(0.05, d ** 1.65))
-          r += bulb.color.r * energy
-          g += bulb.color.g * energy
-          b += bulb.color.b * energy
+          const sum = windows.includes(bulb) ? day : warm
+          sum.x += bulb.color.r * energy
+          sum.y += bulb.color.g * energy
+          sum.z += bulb.color.b * energy
         }
-        color.setXYZ(i, r * color.getX(i), g * color.getY(i), b * color.getZ(i))
+        daylight.setXYZ(i, day.x * color.getX(i), day.y * color.getY(i), day.z * color.getZ(i))
+        color.setXYZ(i, warm.x * color.getX(i), warm.y * color.getY(i), warm.z * color.getZ(i))
       }
+      geometry.setAttribute('daylight', daylight)
       if (m.map) m.map.anisotropy = 1
       material = new T.MeshBasicMaterial({ map: m.map, vertexColors: true })
       material.onBeforeCompile = (shader) => {
         shader.uniforms.pulse = pulse
+        shader.uniforms.windowLight = { value: sun.windowLight }
         shader.vertexShader =
-          'uniform float pulse;\n' +
+          'uniform float pulse; uniform vec3 windowLight; attribute vec3 daylight;\n' +
           shader.vertexShader.replace(
             '#include <color_vertex>',
             `
           #include <color_vertex>
           vec3 hearth = position - vec3(0.,1.26,-2.78);
+          vColor.rgb += daylight * windowLight;
           vColor.rgb *= 1. + pulse * exp(-.32*dot(hearth,hearth));`,
           )
       }
@@ -119,5 +173,14 @@ export function lightWorkshop({
     const parent = m === hoodIron ? fallback : scene
     parent.add(new T.Mesh(geometry, material))
   }
-  return pulse
+  function update(minute: number) {
+    // The knight, displays and loose furnishings use live lights in both modes.
+    if (!sun.update(minute)) return
+    const tint = sun.windowLight
+    ambient.color.setHex(0xb9d7ff).multiply(tint)
+    ambient.groundColor.setHex(0xd89562).multiply(tint)
+    windows.forEach((bulb, i) => bulb.color.copy(glass[i]).multiply(tint))
+    scene.environmentIntensity = .22 * tint.g
+  }
+  return { pulse, update }
 }

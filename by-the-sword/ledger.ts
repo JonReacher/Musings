@@ -35,7 +35,7 @@ const portrait = (
 <path stroke="#40251a" stroke-width="2" d="M21 31l7 1m7 0l6-2M29 42h7"/>
 <path fill="${i === 1 ? '#aaa092' : '#56321f'}" d="${i < 3 ? 'M18 32L26 41L34 39L43 37L39 55L30 59L20 50Z' : 'M16 18L22 22L17 54L9 57Z'}"/>
 <path fill="${['#66372b', '#362b22', '#915326', '#c9b897', '#997143'][i]}" d="M12 28L16 ${12 + i * 2}L36 7L49 17L53 26L32 23Z"/><path stroke="#c5a26a" fill="none" d="M11 28L32 23L54 26M18 51L32 65L46 51"/></g></svg>`
-export function ledger(state, action, commit, open, run, visitForge, showAssistants) {
+export function ledger(state, action, commit, open, sleep, visitForge, showAssistants) {
   const s = state.shop
   let n = 1,
     mode = ''
@@ -306,7 +306,7 @@ export function ledger(state, action, commit, open, run, visitForge, showAssista
       action(
         'Rest until morning',
         () =>
-          run('Until morning', 3, () => {
+          sleep(() => {
             if (!rest(state)) return
             commit('Day ' + s.day + ' · Stamina restored' + (x.message ? ' · ' + x.message : ''), 'rest')
           }),

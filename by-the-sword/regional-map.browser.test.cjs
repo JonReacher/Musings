@@ -178,7 +178,10 @@ const { chromium } = require('playwright'),
     await awayOnly()
     assert.equal(await p.locator('.conversation,dialog.market').count(),0)
     assert(await p.isHidden('#townMarket'))
+    // Controller discovery after reload requires one neutral frame before Y.
+    await p.evaluate(() => window.sample())
     await tap('y')
+    await p.waitForSelector('#journal[open]')
     await tap('b')
     assert(!await p.isVisible('#returnTrip'))
     await tap('x')

@@ -3,10 +3,11 @@ import {cartRoads, wheelWear} from './cart-roads'
 import {cottage, shakes} from './cottages'
 import {meadow,castMeadow,hamlet} from './meadow'
 import {canvasTex,seeded} from './surfaces'
+import type {Daylight} from './lighting'
 
 // The village uses its own daylight pass. Colour variation and ambient
 // occlusion are stored directly on the static geometry.
-export function village(scene,load,glow,software){
+export function village(scene,load,glow,software,sun:Daylight){
  const rng=seeded(117),tau=Math.PI*2,pi=Math.PI
  const shade=canvasTex(1024,1024,c=>{
  c.fillStyle='#fff';c.fillRect(0,0,1024,1024)
@@ -44,7 +45,7 @@ export function village(scene,load,glow,software){
  cartRoads(c)
  })
  const wear=wheelWear(shade.image)
- meadow(scene,wear)
+ meadow(scene,wear,sun)
  // Shared triangle streams keep the woven fences and roof fringes inexpensive.
  const tiles=shakes()
  if(software)shade.anisotropy=tiles.anisotropy=1
@@ -180,6 +181,7 @@ export function village(scene,load,glow,software){
  }
  groups.forEach((g,i)=>{
  const mat=new T.MeshBasicMaterial({vertexColors:true,map:tex[i],side:T.DoubleSide})
+ mat.color=sun.outside
  if(tex[i]){
  mat.customProgramCacheKey=()=> 'weather'+i
  mat.onBeforeCompile=shader=>{
@@ -206,6 +208,6 @@ export function village(scene,load,glow,software){
  for(const {p,k,i,o} of smoke){
  const f=(i/6+t*.095+k*.13)%1
  o.position.set(p.x-f*f*1.75+Math.sin(i+t)*.09,p.y+f*3.1,p.z+.11*Math.cos(i*t))
- o.scale.setScalar(.86+3.61*f);o.material.opacity=.65*(1-f)}
+ o.scale.setScalar(.86+3.61*f);o.material.opacity=.65*(1-f)*sun.windowLight.g}
  }}
 }

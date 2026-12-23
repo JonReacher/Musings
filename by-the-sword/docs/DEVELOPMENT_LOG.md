@@ -1063,3 +1063,30 @@ Started `by-the-sword/debug-d09` at published main `0dd91a9` after [D08 #56](htt
 **D09 verified by script.** Physical Xbox, the full browser runner and newcomer feedback remain open. No player vocabulary observations yet. Ask a newcomer to find the order, explain the missed edge score, say who competes and pays, and locate the result. Listen for hesitation over “brief”, “stock value”, “grind” and “recovery”. These are prompts for observation.
 
 Start [D10 · Nightfall and waking up](DEBUG_SESSIONS.md#d10--nightfall-and-waking-up) by comparing the same view at 07:00 and after the 19:33 dagger in both graphics modes. Trace the [shift clock](../shift.ts), [lights](../lighting.ts) and [cot](../ledger.ts). Sandbox 29 stays verified and Session 30 stays next.
+
+## 2026-12-23 · D10 · Nightfall and waking up
+
+Started `by-the-sword/debug-d10` at published main `329824f` after [D09 #57](https://github.com/JonReacher/Musings/pull/57). Captured the same gate view in Performance and High at 07:00 and 19:33. The old evening view was the morning scene with a brightness filter of 0.8 on everything, even the fire and station buttons. Rest showed a three-second illustration in the work dialog.
+
+**The working day.** [Lighting](../lighting.ts) now uses the shift minute to colour the [sky and trees](../meadow.ts), [village](../village.ts), [lane](../terrain.ts) and [light entering the shed](../reconstruction.ts). The Performance bake keeps daylight separate from lamps and embers. The [workshop](../interior.ts) reuses the same meshes and materials. The clock can refresh an idle view without touching the journal or label colours. Compared 07:00, 13:00, 19:33 and 22:00 from the gate. Added a pool of light outside the doors after the first night captures.
+
+**At the cot.** [Rest](../ledger.ts) now uses the [first-person view](../first.ts) and a [short camera sequence](../dawn.ts). The view lowers toward the cot, tilts and fades to black. The existing [rest action](../shift.ts) settles the night and saves once while the screen is black. The camera rises facing the anvil and fire before the journal returns. The normal sequence lasts about three seconds. Reduced motion uses a 360 ms fade sequence with no camera travel. Captured the descent, a fully black frame, the morning view and the returning ledger. Updated [the player instructions](../README.md#nightfall-and-waking-up), [Guide](../start-menu.ts), [working day](GAME_DESIGN.md#the-working-day) and [input notes](INPUT_ACTIONS.md).
+
+**One midnight.** Added [Nightfall](../nightfall.browser.test.cjs) to the [browser runner](../test.cjs). Compared refining from 19:03, a 204-minute ride from 16:09 and a reload at 19:33. The same sky and fog returned in Performance and High. Reading the journal held the clock. Reloading during descent left the same day and purse. Repeated clicks, Enter, Escape, simulated A and losing and regaining focus allowed one recovery at 07:00. Checked the camera, walking and another reload. Leaving Wulfhamstead at 21:00 instead brought the smith home at 00:24 with 46 stamina. Both routes paid four silver once and missed one village order. Sleeping after that trip restored 120 stamina on the same morning without another payroll. No change to costs, the save format or progression.
+
+**Regression checks.** The development build and separate clean [release build](../publish.sh) matched byte for byte for JavaScript and CSS. All 33 simulations, assets and controller units passed. [Scenery](../scenery.browser.test.cjs) measured a mean RGB step of 1.02 at each sky wrap and zero road change on return. Gate draws stayed at 117 calls and 216,679 triangles in Performance and 126 calls and 254,663 triangles in High. [Graphics](../graphics.test.cjs) and [Guide](../guide.browser.test.cjs) passed. The [map check](../regional-map.browser.test.cjs) initially opened the trip home when B followed an unregistered Y. Waited for a neutral controller sample after reload and checked that the book opened before pressing B. The rerun passed. [First weapon](../first-weapon.browser.test.cjs) finished the signed dagger at 19:33. [Apprenticeship](../apprenticeship.browser.test.cjs) checked the 11:30 rest, both earlier sleep steps, save controls, a spoiled blade and a paid retry.
+
+**Frame times.** Ran `RUNS=2 node performance.cjs` before and after with the ten-weapon fixture and scripted inputs. Debian 13 cloud host, AMD EPYC 9V74, four CPU quota, 16 GiB memory limit, Chromium 156, SwiftShader, Performance, 1280 × 720, DPR 1, 683 × 351 buffer. Each cell gives the 95th percentile in milliseconds and the count of frames over 50 ms.
+
+| Build | Walk | Return | Hammer | Heat | Grind |
+| --- | --- | --- | --- | --- | --- |
+| D09 cold | 165.9 / 109 | 119 / 22 | 22.2 / 0 | 26.8 / 2 | 26.3 / 0 |
+| D10 cold | 145 / 134 | 89.9 / 23 | 24.2 / 2 | 30 / 2 | 30.4 / 1 |
+| D09 warm | 140.3 / 132 | 101.7 / 21 | 24.2 / 1 | 27.1 / 1 | 24.8 / 1 |
+| D10 warm | 135.5 / 136 | 103.5 / 22 | 24.3 / 1 | 31.7 / 3 | 28.1 / 1 |
+
+Both builds scored 100 in all three stages with 40 stamina at 11:30 and zero covered draws. Walking exceeded the 33.3 ms target on both software runs. Cold entry took 3.99 and 4.60 seconds respectively. Also inspected Balanced at 19:33 and 22:00. Repeat the [laptop check](CAMPAIGN_ROADMAP.md#performance-check) on integrated graphics before drawing conclusions about frame rates.
+
+**D10 verified by script.** Physical Xbox input, laptop performance, newcomer feedback and the full browser runner remain open. Ask a player to find the workshop after dark, try both motion settings and predict stamina after a night on the road. The comparison covered the same shift after different actions and a reload. Broader buyer and late-career comparisons remain with the sandbox sessions.
+
+Start [D11 · Confirm JSON downloads](DEBUG_SESSIONS.md#d11--confirm-json-downloads) by downloading the autosave and a named slot from [Load Game](../title-screen.ts), then the current career at [Rest](../ledger.ts). Check the status beside each button, reimport the files and try a failure and retry. Sandbox 29 stays verified and Session 30 stays next.
