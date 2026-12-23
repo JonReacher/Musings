@@ -53,6 +53,7 @@ export function accounts(state:Career) {
     for (const task of w.queue) {
       if (task.purchase) pickups += task.purchase.price
       else if (!task.trade) {
+        if (task.pattern) inWork += billet(task.pattern.source)?.price ?? 0
         if (task.item) inWork += stockPrice(task.item)
         if (task.inputs) for (const [i,n] of task.inputs) inWork += unit[i]*n
         else inWork += jobs[task.id].ore

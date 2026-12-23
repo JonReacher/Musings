@@ -1,3 +1,5 @@
+import { benchJobs } from './specialists'
+import { specialistBook } from './specialist-book'
 import { spareStock } from './opening'
 import { post } from './cashbook'
 import { employed, payArrears, worker, wage, type Assistant } from './assistants'
@@ -39,8 +41,10 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
   const s = state.shop
   let n = 1,
     mode = ''
+  let specialists = false
   let selected: Assistant | undefined
-  function select(person: Assistant) {
+  function select(person: Assistant, training=false) {
+    specialists = training
     selected = person
     n = 1
     open(7)
@@ -151,8 +155,20 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
     const person = selected && team.includes(selected) ? selected : team[0]
     const w = worker(s, person)
     const picker = team.length < 2 ? '' : '<div class="row">' + team.map(p =>
-      action((person === p ? '◆ ' : '') + p.name, () => select(p), true, 'choose-' + p.id, 'link')
+      action((person === p ? '◆ ' : '') + p.name, () => select(p,specialists), true, 'choose-' + p.id, 'link')
     ).join('') + '</div>'
+    const toggle = learning(s) ? '' : action(specialists ? '← Production and queues' : 'Specialists and patterns',
+      ()=>select(person,!specialists),true,'specialists')
+    if (specialists && !learning(s)) return specialistBook(state,person,picker,toggle,action,commit,()=>open(5))
+    const waitingId = benchJobs(s)[1]?.q.copyId
+    const cancellations = w.queue.map((q,i)=>{
+      if (!i && (!waitingId || q.copyId!==waitingId)) return ''
+      const refund = q.purchase ? 'Refund '+q.purchase.price+' silver' :
+        q.lesson ? 'Keep paid blade' : 'Return supplies'
+      return action('Cancel '+(q.name || jobs[q.id].name)+' · '+refund,()=>{
+        if (w.queue[i]===q && cancelAssignment(state,i,person)) commit('Unstarted job cancelled')
+      },true,'cancelJob'+i)
+    })
     return spread(['Staff',
       picker +
       '<img class="staffPortrait" src="textures/portraits/' + person.id + '.webp" alt="">' +
@@ -162,11 +178,8 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
       (w.debt ? action('Pay arrears · ' + w.debt, () => {
         if (payArrears(state, person)) commit('Wages settled')
       }, state.silver >= w.debt) : '') +
-      '<p id="queue">' + queue(s, person) + '</p>' +
-      w.queue.map((q,i)=> i ? action('Cancel '+(q.name || jobs[q.id].name)+(q.purchase?' · Refund '+q.purchase.price+' silver':' · Return supplies'),()=>{
-        if(w.queue[i]===q && cancelAssignment(state,i,person))commit('Unstarted job cancelled')
-      },true,'cancelJob'+i) : '').join('') +
-      roster +
+      '<p id="queue">' + queue(s,person,waitingId) + '</p>' + cancellations.join('') +
+      roster + toggle +
       assignments(s).map((task,i)=>action(person.name+' · '+task.name+' · '+
         task.inputs.map(([a,n])=>n+' '+materials[a]).join(' + ')+' · '+task.energy+' stamina · '+task.minutes+' min'+
         (task.min?' · Smithing '+task.min:''),
@@ -412,9 +425,9 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
   }
   return { staff, orders, bed, select }
 }
-function queue(s, person: Assistant) {
+function queue(s, person: Assistant, waitingId?:number) {
   const w = worker(s, person)
   if (!w.queue.length) return availability(w)
   return 'Finish · ' + forecast(s,Math.ceil(w.queue.reduce((sum,q)=>sum+q.left,0)),true) +
-    ' · ' + w.queue.map((q,i)=>(i?'Next':'Working')+' · '+(q.trade ? tripActivity(q) : q.name || jobs[q.id].name)).join(' / ')
+    ' · ' + w.queue.map((q,i)=>(i?'Next':waitingId && q.copyId===waitingId?'Waiting':'Working')+' · '+(q.trade ? tripActivity(q) : q.name || jobs[q.id].name)).join(' / ')
 }

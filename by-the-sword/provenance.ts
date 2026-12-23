@@ -1,3 +1,4 @@
+import { assistants, worker } from './assistants'
 import { billet } from './billets'
 import { hasMeasurements } from './forge-specs'
 import { swordNames } from './sword-names'
@@ -72,6 +73,9 @@ export function restoreSerials(state) {
     ...(state.customers?.buyers ?? []).flatMap(b => [b.sale,...(b.repeats ?? [])]),
     ...(state.pairSale?.items ?? []), ...(state.setSales ?? []).flatMap(sale=>sale.items),
     ...(state.shipments ?? []).map(g => g.item), ...(s.shift?.deliveries ?? []).flatMap(d => d.items ?? [])]
+  for (const pattern of s.patterns ?? []) s.serial = Math.max(s.serial,pattern.id)
+  if (s.shift) for (const person of assistants) for (const q of worker(s,person).queue)
+    if (q.copyId) s.serial = Math.max(s.serial,q.copyId)
   for (const set of s.sets ?? []) s.serial = Math.max(s.serial, ...set.members)
   for (const record of [...records,...(state.customers?.resales ?? [])]) {
     if (Number.isSafeInteger(record?.id)) s.serial = Math.max(s.serial, record.id)
@@ -84,11 +88,13 @@ export function evidence(item) {
   const lines = []
   if (item.honor) lines.push(item.honor.name + ' · Rank ' + item.honor.rank)
   if (item.id) lines.push('#' + item.id + (materials[item.material] ? ' · ' + materials[item.material] : ''))
+  if (item.masterId) lines.push('Staff copy of #'+item.masterId)
   if (item.freight) lines.push(item.gross+' silver − '+item.freight+' freight · '+item.paid+' received')
   if (item.source) lines.push('Billet from ' + billet(item.source)?.name)
   if (item.origin) lines.push(item.origin.forge + ' · Forged day ' + item.origin.day)
   if (item.results) lines.push(['hammer','quench','grind'].map(stage =>
-    stage + ' ' + (item.results[stage]?.score ?? '—')).join(' · '))
+    stage + ' ' + (item.results[stage]?.score ?? '—') +
+      (item.results[stage]?.assistant ? ' ('+assistants.find(a=>a.id===item.results[stage].assistant)?.name+')' : '')).join(' · '))
   if (item.occasion) lines.push(item.occasion.purpose)
   for (const event of item.history ?? []) {
     if (event.kind === 'regrind') lines.push('Day '+event.day+' · Reground '+event.section+' · '+event.before+' → '+event.after)

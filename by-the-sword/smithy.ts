@@ -29,6 +29,7 @@ export function fresh(){
 export type Shop=ReturnType<typeof fresh> & {
  apprentice?: import('./apprenticeship').Apprenticeship
  independent?: import('./apprenticeship').Independent
+ patterns?: import('./specialists').Pattern[]
  sets?: WeaponSet[]
  setSerial?: number
  lots?: number[][]

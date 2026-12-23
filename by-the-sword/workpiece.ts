@@ -1,3 +1,4 @@
+import { trainer, type Assistant } from './assistants'
 import { daggerWait, finishAttempt, nextLesson, recordAttempt } from './apprenticeship'
 import { origin } from './provenance'
 import { fitPlan, measure, measuredFamily, preset, type Plan, type Request } from './forge-specs'
@@ -11,6 +12,7 @@ import type { Signature } from './career'
 export const stages = ['hammer', 'quench', 'grind'] as const
 export type Stage = (typeof stages)[number]
 export type StageResult = {
+  assistant?: Assistant['id']
   stockLeft?: number[]
   score: number
   reasons: string[]
@@ -155,7 +157,7 @@ export function remainingEnergy(s: Shop) {
   )
 }
 export function abandon(s: Shop, id: number, save: () => void) {
-  if (!s.pending.length || s.pending[0].id !== id) return false
+  if (!s.pending.length || s.pending[0].id !== id || trainer(s,id)) return false
   for (const p of s.pending) finishAttempt(s,p,true)
   s.pending = []
   save()
@@ -173,7 +175,7 @@ export function appraise(p: Pick<Workpiece,'type'|'parts'|'material'|'plan'|'res
   }
 }
 
-function finish(p: Workpiece, day: number) {
+export function finish(p: Workpiece, day: number) {
   return {
     ...appraise(p, p.challenges.hammer.ceiling),
     ...p.stamp,
@@ -202,7 +204,7 @@ export function resolveStage<T>(
     group = s.pending
   if (
     !group.length ||
-    group[0].id !== id ||
+    group[0].id !== id || trainer(s,id) ||
     group.some((p) => p.stage !== stage || p.results[stage])
   )
     return false

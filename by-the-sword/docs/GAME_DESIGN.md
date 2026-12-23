@@ -436,6 +436,10 @@ Start with paid collection and refining. Train one skill at a time, with a visib
 
 When the team covers every bladesmithing skill, enable **Designate as master** on a weapon the player made. Apprentices can reproduce that pattern in low volume. Each copy uses real staff time, stock and equipment, gets its own identity and reflects the workers’ skill. Saving more patterns cannot increase throughput. Keep the player free to make a unique piece personally.
 
+**Session 30 · Specialists and patterns.** Use a paid, unfinished blade. The first attempt in each new specialty needs correction and leaves that stage open. A retry or personal intervention preserves the original material and order. Each attempt earns 10 XP. At 20 XP the assistant qualifies for that stage of a copy. At 40 XP the stage can reach Fine. A team can cover all three stages or one worker can learn them all. Existing staff work and wages continue on the same clock.
+
+Choose a free personal weapon in Inventory. Saving the design leaves its original in the smith’s hands. The [staff bench](../specialist-book.ts) can hold one active copy and one waiting copy across all patterns. The crew uses real stamina and the original recipe. Cancel only the waiting copy to recover supplies. Copies carry their own stage scores and measured handling. The player can work at the Forge while staff work, and only a personal blade can reach Masterwork or become another master pattern.
+
 A wealthy smith might upgrade a forge into a manor workshop, exhibit famous pieces and their stories in an illustrated gallery, open a school or send an heir abroad to study. The gallery and school need no separate 3D space. A successor, including a former apprentice, inherits allies and enemies along with the tools. Their first letter should explain which past deed earned that welcome or grudge.
 
 ## 8. Build order
@@ -663,7 +667,7 @@ For extra stock, travel to any other town. Arrival opens trade or a merchant gre
 | [Aldwin](../textures/portraits/aldwin.webp) | Ironworker | [Edith](../textures/portraits/edith.webp) | Nail maker |
 | [Hild](../textures/portraits/hild.webp) | Woodcutter | [Leofric](../textures/portraits/leofric.webp) | Smelter |
 
-All six can travel, buy, sell, collect paid supplies, make charcoal, nails and horseshoes, refine metal and smelt unmarked salvage. Occupations add character. Every assistant has the same choices. Each starts at Smithing 0 with 100 stamina and builds experience independently. At Smithing 10 a batch gives four charcoal. The player still handles every blade stage and earns personal apprenticeship credit through their own work.
+All six can travel, buy, sell, collect paid supplies, make charcoal, nails and horseshoes, refine metal and smelt unmarked salvage. Occupations add character. Every assistant has the same choices. Each starts at Smithing 0 with 100 stamina and builds experience independently. At Smithing 10 a batch gives four charcoal. Only personal work earns apprenticeship credit. Independent smiths and graduates of First Light can also [teach a blade stage](../README.md#specialists-and-patterns).
 
 Assigning work reserves stock and stamina immediately. Each person starts the first job and takes the rest in order. Cancel a waiting job to return its materials, any salvage and same-day stamina. Work, sleep and the smith’s travel advance every queue by the elapsed shop minutes. Reading the list costs no time.
 

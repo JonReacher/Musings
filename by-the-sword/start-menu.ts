@@ -162,6 +162,9 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>In <strong>Journal → Staff</strong>, switch workers, cancel waiting jobs or pay overdue wages. Any worker can pick up local supplies in 30 minutes per lot without a horse. Clear the queue and pay all wages before choosing Fire. Hiring again costs 30 silver.</p>
 <p>To buy or sell farther away, get a horse at <strong>Trade</strong> and choose <strong>Trade trip</strong> for an idle worker. A horse carries two lots or three weapons each way. Add a wagon for up to ten lots. You pay for purchases now and receive goods and sale money on return.</p>
 
+<p>In independent play or after First Light, choose <strong>Set aside</strong> during a paid Forge stage. In <strong>Staff → Specialists and patterns</strong>, pick a worker and teach that stage. A first mistake leaves the blade ready for another try. Every attempt earns 10 stage XP.</p>
+<p>Once the team has 20 XP at each of hammer, quench and grind, open <strong>Inventory</strong> and choose <strong>Designate as master</strong> on a weapon you made entirely by hand. Return to Staff to order a copy. The team shares one bench. Cancel a waiting copy to recover its supplies. Copies use fresh materials and can reach Fine. Forge by hand for Masterwork.</p>
+
 <h2>Workshop accounts</h2>
 <p>Open <strong>Journal → Accounts</strong> to check deposits, final payments and silver left after wages. Goods on the road count toward your wealth. You can spend the proceeds when your worker returns.</p>
 <p>A <strong>billet</strong> is a block of metal that replaces two wrought iron bars at the Forge. Buy one in Acworth or Wulfhamstead. For another source, pay 240 silver once for Blackfen rights in Accounts. Collect an extra billet at Trade for six silver each week. Some returning buyers pay more for a Masterwork sword made with this iron.</p>

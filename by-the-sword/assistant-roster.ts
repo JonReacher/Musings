@@ -1,3 +1,4 @@
+import { benchJobs } from './specialists'
 import { assistants, employed, fire, hire, hireCost, payArrears, wage, worker, type Assistant } from './assistants'
 import { availability, finishTime, jobs } from './shift'
 import { confirmAction } from './pad-dialog'
@@ -55,7 +56,8 @@ export function assistantRoster(state, changed: () => boolean, assign: (person: 
       const job = current.trade ? tripActivity(current) : current.name
         ? current.name.replace(/^Refine /, 'Refining ').replace(/^Smelt /, 'Smelting ')
         : jobs[current.id].activity
-      activity.textContent = job + (current.trade ? ' · Home ' : ' until ') + finishTime(s, Math.ceil(current.left), true) +
+      const waiting = current.copyId && current.copyId===benchJobs(s)[1]?.q.copyId
+      activity.textContent = (waiting ? 'Waiting · ' : '') + job + (current.trade ? ' · Home ' : ' until ') + finishTime(s, Math.ceil(current.left), true) +
         (w.queue.length > 1 ? ' · ' + (w.queue.length - 1) + ' waiting' : '')
     } else activity.textContent = availability(w)
     if (w.debt) details.textContent = w.debt + ' silver due · Pay before assigning work or firing'

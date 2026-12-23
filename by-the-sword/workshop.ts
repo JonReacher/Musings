@@ -1,3 +1,4 @@
+import {masterControl} from './specialist-book'
 import { spareStamina } from './opening'
 import { benchPrice, post } from './cashbook'
 import { firstWeapon, guidedLesson, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
@@ -34,7 +35,7 @@ import {localStock, supplies, supplyQuantity, wroughtCost, forageOffer, forageMi
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
 import {ledger} from './ledger'
-import {assistants, employed, worker as assistantState} from './assistants'
+import {assistants, employed, trainer, worker as assistantState} from './assistants'
 import {buyTransport, horseLoad, stable, stablePrices, wagonLoad} from './trade-trips'
 import {assistantRoster} from './assistant-roster'
 import {busy,work,localQuote,forage,advanceWork,forecast,clock,init,duration,type LocalGood} from './shift'
@@ -309,6 +310,9 @@ function guidance(){
  if(independent)return brief
  const pending=s.pending?.[0]
  if(tab<0&&!pending&&!state.active&&patronPortrait(job()?.index))return brief
+ const pupil=pending&&trainer(s,pending.id)
+ if(pupil)return tab<0||tab===3?'<p>'+pupil.name+' is training on #'+pending.id+' · '+pending.stage+'</p>'+
+   action('Check staff queue',()=>open(7),true,'checkTraining'):''
  const resume=pending?(tab===3?'':action('Walk to Forge · Resume '+pending.stage+' · '+s.pending.length+' × '+types[pending.type],()=>go(3),equipped(3)&&studio.canResume(), 'resume','primary'))+
  action('Scrap unfinished work · materials spent',()=>confirmAction('Discard unfinished work? All committed materials will be lost.',()=>{studio.scrap();commit('Work scrapped')}),true,'scrap')+
  (studio.canResume()?'':action('Rest to recover stamina',()=>go(4))):''
@@ -603,6 +607,7 @@ function pack(){
  return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.browse(),true,'stockStudio','primary'))+setsButton()+marketsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+a.name+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (reserved(s,a.id)?'<span>Reserved · '+reserved(s,a.id).name+'</span>':
+ masterControl(s,a,action,commit)+
  (a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
  (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{if(reserved(s,a.id))return;s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
  link('Sell · '+(a.value||5),()=>{if(s.items[i]===a)commit(sellStock(state,i))},'sell'+i)+link('Smelt →',()=>go(1)))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()])}

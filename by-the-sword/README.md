@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 33 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 34 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -107,6 +107,20 @@ Choose **Assign work** or **Manage work** to open that person’s page in **Jour
 Pay overdue wages from Assistants or Staff. Once the queue is empty and the wages are paid, choose **Fire** and confirm. Hiring again costs the same and preserves experience and remaining stamina. Trade and Staff both link to the same roster.
 
 Run `node assistants.browser.test.cjs` and `node delegation.test.cjs` against the development build for a full team and a returning player with Mira.
+
+### Specialists and patterns
+
+Teach an assistant on a real blade in an independent career or after First Light. You can keep forging alone for your whole career.
+
+1. Start a commission or a weapon for stock. At the hammer, trough or wheel, choose **Set aside**. The iron and fuel are already paid for.
+2. Open **Journal → Staff → Specialists and patterns**. Choose a worker, check the stamina cost and finish time, then assign the stage. Work, travel or sleep while they practise. Cancel a waiting lesson under **Production and queues**.
+3. Each worker’s first attempt at each stage needs correction. It costs time and stamina. Retry on the same piece or take over at the Forge. Each attempt earns 10 stage XP. A successful stage stays on that blade, and a commission still needs delivery.
+4. Reach **20 XP in each stage** across the team. One worker can learn several stages. In **Inventory**, choose **Designate as master** on a weapon you forged entirely by hand. Use a free piece outside a set or commission. You can keep, pair or sell the original.
+5. Return to **Specialists and patterns**. Check the crew, grade, supplies, wages and finish time before booking a copy. Each copy needs fresh iron and charcoal, including a matching billet if you used one. Leave those workers free for the job.
+
+All patterns share one staff bench. At 07:00, book a Tier I sword and queue a Tier I dagger. The sword finishes at 11:30 and the dagger at 16:00. **Cancel waiting copy** returns its supplies and same-day stamina. Your own Forge stays available. Staff earn stage XP from copies too. Once every assigned stage has 40 XP, copies can reach Fine. Make your own exceptional sword for a Masterwork request.
+
+See the [simulation](specialists.test.ts) and run [the browser test](specialists.browser.test.cjs) with `node specialists.browser.test.cjs` on the served build.
 
 ### Sending an assistant to market
 
