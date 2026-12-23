@@ -536,3 +536,9 @@ Keep one continuous page so the reader can follow the first shift through to a d
 Use the saved shift minute for daylight at River Gate. A smith reading the journal can take as long as needed. Arriving home at the same time should show the same sky after work, travel or reload. Keep fire and lamplight separate from the sky, including in the Performance lighting bake. Keep station labels outside the lighting pass.
 
 At the cot, move only the camera. Keep the smith on walkable ground and turn toward the anvil and hearth under cover of black. Use the same [rest action](../shift.ts) for both motion settings. Save the result during the blackout, before the rise. Reloading before that point leaves the earlier shift available. Reloading afterwards preserves the first morning and its guard. The animation has no calendar of its own.
+
+## 2026-12-23 · D11 · Confirm JSON downloads
+
+The browser chooses where to put a file and can still cancel or rename it. Report the request and the suggested filename from the [download link](../save-file.ts). Keep an announced status with each button so a smith can distinguish the current workshop from an earlier named copy. Reuse that button for retry. Rebuilding the desk would risk losing the selection, scroll position or a storage warning.
+
+Start River Gate with floating names hidden. Show only the station labels when the player asks for them. The mouse hint, aiming dot, nearby action and journal still help a new smith find the Forge. Keep the choice on the workshop for this visit so it works from the title and stays out of saved careers. [Settings](../start-menu.ts) gives mouse and touch players the same choice as H and D-pad Up.

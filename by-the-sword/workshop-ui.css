@@ -103,6 +103,12 @@ body>dialog:has(>article>.tier,>article.archive) article :is(small,h2,p,.label s
 }
 #desk .leaf .bag>div,body>dialog .tier {border-color:#71340052}
 #desk .leaf .bag b {font-weight:bold}
+.downloadStatus:not(:empty) {
+  display:block;margin:2px 0 8px;padding:7px 10px;text-align:left;
+  background:#10070299;border-left:2px solid #d7a150;color:#ffe3ae;
+  font:18px/1.18 'EB Garamond',serif;white-space:pre-line;overflow-wrap:anywhere;
+  scroll-margin-block:8px;
+}
 #desk .stockLine img {background:var(--case);border-color:#b5824e}
 #desk .scrollDesk>h1 {
   color:#ffd99b;font-size:clamp(19px,2vw,26px);

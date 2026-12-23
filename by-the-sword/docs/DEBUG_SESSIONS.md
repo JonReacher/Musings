@@ -16,7 +16,7 @@ Send **“Continue By The Sword debug.”** Start the first open row below, or n
 | [D08 · Explain every job](#d08--explain-every-job) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d08--explain-every-job) |
 | [D09 · A Guide for a first playthrough](#d09--a-guide-for-a-first-playthrough) | D07–D08 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d09--a-guide-for-a-first-playthrough) |
 | [D10 · Nightfall and waking up](#d10--nightfall-and-waking-up) | D02, D04 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d10--nightfall-and-waking-up) · Laptop check open |
-| [D11 · Confirm JSON downloads](#d11--confirm-json-downloads) | Current build | Open |
+| [D11 · Confirm JSON downloads](#d11--confirm-json-downloads) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d11--confirm-json-downloads) · Includes optional station labels |
 | [D12 · Replay the first eight days](#d12--replay-the-first-eight-days) | D01–D11 | Open |
 
 ## A route to test
@@ -108,6 +108,8 @@ Use the [workshop clock](../shift.ts) to change [River Gate lighting](../lightin
 Show a visible, announced status next to the initiating control in [Load Game](../title-screen.ts) and [Rest](../ledger.ts). After [requesting the download](../save-file.ts), show the filename and **“Download requested. Check your browser’s downloads.”** Report detectable errors with a retry action. The browser controls final storage.
 
 **Check** [file transfer](../save-file.browser.test.cjs) for the current game, autosave and named slots. Match the message to the downloaded file and reimport it. Simulate a failed export. Keep the screen, focus and existing saves intact. Verify that a storage warning remains visible.
+
+**Additional task · Hide workshop station nametags by default.** Check [the workshop](../workshop.browser.test.cjs) on entry and reload. Show and hide the labels with H, D-pad Up and Settings. Check the aiming dot, mouse hint, master’s directions, nearby prompts and journal routes with the labels off. Turn them on and walk to the Forge by its label.
 
 ### D12 · Replay the first eight days
 

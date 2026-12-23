@@ -59,7 +59,11 @@ const fixture = buildSync({
     await page.waitForSelector('#visit3')
     assert.equal(await page.locator('#visitKnight, #walk9, #trial').count(), 0)
     await click('shut')
-    await page.waitForSelector('#walk3')
+    const pins = page.locator('#places .pin:visible')
+    await page.waitForSelector('#walkCanvas')
+    assert.equal(await pins.count(),0)
+    assert(await page.isVisible('#aim'))
+    assert(await page.isVisible('#lookHelp'))
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
 
     // Header navigation never sets a walking destination, even in a different room.
@@ -93,10 +97,13 @@ const fixture = buildSync({
     assert.equal(await page.locator('header nav .active').getAttribute('id'),'bench')
     await page.evaluate(() => window.tap('up'))
     assert(await page.locator('body.usingPad').count())
+    await page.waitForSelector('#walk3')
     assert.equal(await page.locator('#tips,#padHint').count(),0)
     await page.keyboard.press('h')
     assert(!await page.locator('body.usingPad').count())
-    assert(!await page.locator('#world.quiet').count())
+    assert.equal(await pins.count(),0)
+    assert(await page.isVisible('#aim'))
+    assert(await page.isVisible('#lookHelp'))
     // Interrupt a real journal walk after it has begun. A released key or
     // centred stick must not resume it, open Trade or leave Walking visible.
     const axes = values => page.evaluate(v => window.sample('axes',v),values)
@@ -131,7 +138,8 @@ const fixture = buildSync({
     const beforeWalkReload = await read()
     await page.reload()
     await click('shut')
-    await page.waitForSelector('#walk3')
+    await page.waitForSelector('#walkCanvas')
+    assert.equal(await pins.count(),0)
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
     assert.deepEqual(await read(),beforeWalkReload)
     assert(await page.isHidden('#use'))
@@ -154,6 +162,8 @@ const fixture = buildSync({
 
     await page.reload()
     await click('shut')
+    await page.keyboard.press('h')
+    await page.waitForSelector('#walk3')
     await page.locator('#walk3').press('Enter')
     await forge.waitFor()
     assert.deepEqual(await page.evaluate(() => window.view.player().stock), paid.shop.stock)
@@ -162,6 +172,7 @@ const fixture = buildSync({
     // even if the original Forge panel would have offered the same actions.
     await page.reload()
     await click('visit3')
+    assert.equal(await pins.count(),0)
     await page.keyboard.press('Shift')
     await forge.waitFor()
     const [x, , z] = await position()

@@ -5,7 +5,7 @@ import { tripActivity } from './trade-trips'
 import { supplies, supplyOffer, supplyQuantity, collect, pickupMinutes } from './supplies'
 import { learning } from './apprenticeship'
 import {storage, careerKey, slotsKey, commissionDemo} from './storage'
-import {downloadSave, type SaveSlot} from './save-file'
+import {downloadStatus, onDownload, type SaveSlot} from './save-file'
 import {spread} from './journal'
 import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
@@ -259,10 +259,10 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
   function bed() {
     const download = commissionDemo ? '' : action(
       'Download current game (.json)',
-      () => downloadSave(record('Current game')),
+      onDownload(() => record('Current game')),
       true,
       'downloadGame',
-    )
+    ) + downloadStatus
     let slots:SaveSlot[] = []
     try {
       slots = JSON.parse(storage.getItem(slotsKey) || '[]')
@@ -392,8 +392,8 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
                   'slot' + k,
                 ) +
                 (commissionDemo ? '' : action(
-                  'Download JSON', () => downloadSave(r), true, 'downloadSlot' + k, 'link',
-                )) +
+                  'Download JSON', onDownload(() => r), true, 'downloadSlot' + k, 'link',
+                ) + downloadStatus) +
                 action(
                   'Delete',
                   () => confirmAction('Delete ' + r.name + '?', () => {

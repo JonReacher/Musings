@@ -86,9 +86,36 @@ export function downloadSave(slot:SaveSlot) {
   const slug = slot.name.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'') || 'save'
   const day = slot.data.shop?.day
   link.download = 'by-the-sword-' + slug + (day ? '-day-'+day : '') + '.json'
-  link.href = URL.createObjectURL(blob)
-  document.body.append(link)
-  link.click()
-  link.remove()
-  setTimeout(()=>URL.revokeObjectURL(link.href), 1000)
+  const url = URL.createObjectURL(blob)
+  try {
+    link.href = url
+    document.body.append(link)
+    link.click()
+    return link.download
+  } finally {
+    link.remove()
+    setTimeout(()=>URL.revokeObjectURL(url), 1000)
+  }
+}
+
+// Render an empty live region immediately after each download button. Updating
+// only that region keeps the save list, focus and storage warnings intact.
+export const downloadStatus = '<span class="downloadStatus" role="status" aria-atomic="true"></span>'
+
+export function onDownload(snapshot:()=>SaveSlot) {
+  let label: string
+  return function(this:HTMLButtonElement) {
+    const status = this.nextElementSibling!
+    label ??= this.textContent!
+    this.focus({preventScroll:true})
+    try {
+      const filename = downloadSave(snapshot())
+      this.textContent = label
+      status.textContent = 'Download requested. Check your browser’s downloads.\n' + filename
+    } catch {
+      this.textContent = 'Retry download'
+      status.textContent = 'Could not request the download. Try again.'
+    }
+    status.scrollIntoView({block:'nearest'})
+  }
 }

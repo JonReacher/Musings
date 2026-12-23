@@ -2,7 +2,7 @@ import type { Career } from './career'
 import { playMusic, stopMusic } from './soundtrack'
 import { requestStartFullscreen } from './start-menu'
 import { storage, slotsKey } from './storage'
-import { downloadSave, maxSaveBytes, parseSave } from './save-file'
+import { downloadStatus, maxSaveBytes, onDownload, parseSave } from './save-file'
 import { level } from './smithy'
 import { emblem } from './journal'
 import { newCareer } from './new-career'
@@ -144,8 +144,9 @@ export function titleScreen(
       const download = document.createElement('button')
       download.textContent = 'Download JSON'
       download.setAttribute('aria-describedby',button.id)
-      download.onclick = () => downloadSave({name, data, date:date ?? Date.now()})
+      download.onclick = onDownload(() => ({name, data, date:date ?? Date.now()}))
       row.append(button,download)
+      row.insertAdjacentHTML('beforeend',downloadStatus)
       list.append(row)
     }
     if (current) entry('Autosave', current)

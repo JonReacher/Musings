@@ -11,11 +11,42 @@ const read = page => page.evaluate(() => ({
   slots: JSON.parse(localStorage.getItem('makers-slots-09')),
 }))
 const entered = page => page.locator('#titleScreen').waitFor({state:'detached'})
-async function download(page, selector) {
-  const [file] = await Promise.all([page.waitForEvent('download'), page.click(selector)])
+async function feedback(page, selector) {
+  assert(await page.locator(selector).evaluate(b=>document.activeElement === b))
+  const status = page.locator(selector + ' + [role=status]')
+  assert.equal(await status.getAttribute('aria-atomic'),'true')
+  assert(await status.evaluate(el=>new Promise(resolve=>{
+    const observer = new IntersectionObserver(([entry])=>{
+      observer.disconnect()
+      resolve(entry.intersectionRatio > .99)
+    })
+    observer.observe(el)
+  })), 'Download feedback should be in view')
+  return status.innerText()
+}
+async function download(page, selector, activate = () => page.click(selector)) {
+  const [file] = await Promise.all([page.waitForEvent('download'), activate()])
   assert.match(file.suggestedFilename(), /^by-the-sword-[\w-]+\.json$/)
+  assert.equal(await feedback(page,selector),
+    'Download requested. Check your browser’s downloads.\n' + file.suggestedFilename())
+  assert.equal(await page.innerText(selector),selector === '#downloadGame' ? 'Download current game (.json)' : 'Download JSON')
   const path = await file.path()
   return {path, json:JSON.parse(await readFile(path,'utf8'))}
+}
+async function failDownload(page, selector) {
+  const before = await read(page)
+  await page.evaluate(()=>{
+    const click = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function() {
+      HTMLAnchorElement.prototype.click = click
+      throw Error('Download unavailable')
+    }
+  })
+  await page.click(selector)
+  assert.match(await feedback(page,selector),/^Could not request the download/)
+  assert.equal(await page.innerText(selector),'Retry download')
+  assert.equal(await page.locator('a[download]').count(),0)
+  assert.deepEqual(await read(page),before)
 }
 async function pick(page, file) {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#importSave')])
@@ -62,7 +93,9 @@ async function shot(page, label) {
     assert.equal(before.slots[0].data.shop.day,1)
     const current = await download(source,'#downloadGame')
     assert.deepEqual(current.json.data,before.auto)
+    await shot(source,'current-download')
     const named = await download(source,'#downloadSlot0')
+    await shot(source,'named-download')
     assert.deepEqual(named.json.data,before.slots[0].data)
     assert.equal(named.json.name,name)
     assert.equal(named.json.date,before.slots[0].date)
@@ -71,12 +104,16 @@ async function shot(page, label) {
     await shot(source,'save-list')
     await source.evaluate(async()=>{await sample();await tap('right')})
     assert.equal(await source.locator(':focus').textContent(),'Download JSON')
-    const auto = await download(source,'.saveRow:first-child button:last-child')
+    const auto = await download(source,'#loadSave0 + button',()=>source.evaluate(()=>tap('a')))
     assert.deepEqual(auto.json.data,before.auto)
-    const titleCopy = await download(source,'.saveRow:last-child button:last-child')
+    const slot = '#loadSave1 + button'
+    await failDownload(source,slot)
+    await shot(source,'retry-download')
+    const titleCopy = await download(source,slot,()=>source.keyboard.press('Enter'))
+    await shot(source,'title-download')
     assert.deepEqual(titleCopy.json,named.json)
     assert.deepEqual(await read(source),before)
-    console.log('Rest and title downloads preserved the selected day, name, date and full career.')
+    console.log('Rest and title requests matched the files, kept focus and retried the selected slot.')
 
     const target = await machine()
     await target.click('#titleLoad')
@@ -95,8 +132,9 @@ async function shot(page, label) {
     const local = await read(target)
     await target.reload()
     await target.click('#titleLoad')
-    await pick(target,auto.path)
+    await pick(target,current.path)
     await target.waitForSelector('#cancelStart:focus')
+    assert.match(await target.innerText('.savePreview'),/Current game\s+Day 2/)
     await shot(target,'confirm-import')
     await target.click('#cancelStart')
     assert.deepEqual(await read(target),local)
@@ -120,7 +158,7 @@ async function shot(page, label) {
 
     await target.reload()
     await target.click('#titleLoad')
-    await pick(target,named.path)
+    await pick(target,titleCopy.path)
     await target.waitForSelector('#cancelStart')
     await target.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('Full')}})
     await target.click('#confirmStart')
@@ -128,10 +166,24 @@ async function shot(page, label) {
     assert.match(await target.innerText('.scrollDesk'),/Session only/)
     assert.deepEqual(await read(target),restored)
     await target.click('#visit4')
-    const recovery = await download(target,'#downloadGame')
+    const warning = target.getByText('Session only · Storage unavailable',{exact:true})
+    await failDownload(target,'#downloadGame')
+    assert(await warning.isVisible())
+    const recovery = await download(target,'#downloadGame',()=>target.keyboard.press('Enter'))
+    assert(await warning.isVisible())
+    await shot(target,'storage-download')
+    assert.deepEqual(await read(target),restored)
     assert.equal(recovery.json.data.shop.day,1)
     assert.deepEqual(recovery.json.data.customers,named.json.data.customers)
+    // Once storage is writable, the session-only download can recover the
+    // current game without overwriting the named copy in this browser.
+    await target.reload()
+    await target.click('#titleLoad')
+    await pick(target,recovery.path)
+    await target.click('#confirmStart')
+    await entered(target)
+    assert.deepEqual(await read(target),{auto:recovery.json.data,slots:local.slots})
     assert.deepEqual(errors,[])
-    console.log('Storage failure kept the previous save, showed a warning and allowed a new download.')
+    console.log('Full storage kept the warning and previous save. A retry recovered the current game after reload.')
   } finally { await browser.close() }
 })()

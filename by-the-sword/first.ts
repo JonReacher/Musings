@@ -219,7 +219,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
      if(rx||ry)turn(rx*gain*580,ry*gain*420)
    }
    if(press==='rs'){pitch=spawn.pitch;dirty=true}
-   if(press==='up')root.classList.toggle('quiet')
+   if(press==='up')root.classList.toggle('showLabels')
    if(press==='b'){clear();dirty=true}
    if(press==='y')enter(-1)
    if(press==='x'){pause();arrive(5)}
@@ -336,7 +336,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const action=[' ','r','f'].indexOf(k)
  if(action>=0){e.preventDefault();if(!e.repeat)trial.swing(action)}
  return}
- if(k==='h'&&!e.repeat&&!opened()){root.classList.toggle('quiet');return}
+ if(k==='h'&&!e.repeat&&!opened()){root.classList.toggle('showLabels');return}
  if(k==='g'&&!opened()&&!e.repeat){$('masterRoute')?.click();return}
  if(k==='j'&&!opened()&&!e.repeat){enter(-1);return}
  if(k==='escape'){clear();close();return}
