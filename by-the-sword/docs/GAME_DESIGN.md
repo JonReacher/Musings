@@ -369,9 +369,11 @@ Distinguish a rumor, a known source, permission to buy and established terms. Re
 
 Keep early England fictional and free of fantasy. Each castle rules an independent region with its own flag and no allies at the start. Seasons bring alliances, wars and consolidation. Allies retain their flags until kingdoms unite under one banner. Save the campaign’s seed and outcomes so careers can differ and a reload preserves the same history.
 
-**Bastards Reach** is the permanent outlaw kingdom in the northwest. It can neither annex territory nor be annexed. The current atlas calls its seat **Bastards Haven** and uses that name in saved routes. When implementing the new name, preserve that key or migrate it explicitly. Keep roads, contacts, standing and old journeys intact as flags change.
+**Bastards Reach** is the permanent outlaw kingdom in the northwest. It can neither annex territory nor be annexed. The atlas calls its seat **Bastards Haven**. Preserve that key in saved routes. Keep roads, contacts, standing and old journeys intact as flags change.
 
-Show political change at the shop. War raises demand, a closed route delays ore and a new alliance puts two clients at odds. A crown may demand exclusive use of a motif for a season or tolerate sales to an enemy to keep a renowned smith. Show affected contracts before the player signs. King Edric is one possible patron among several crowns.
+**Session 33 · [Seasons and kingdoms](../README.md#seasons-and-kingdoms).** The independent workshop follows four 21-day seasons. At the summer muster one of the two trading towns withholds two weekly metal lots and offers up to eight extra silver for one weapon family. Local Blackfen shipments stop. A smith with rights can collect a billet at Bastards Haven for 14 silver, use earlier stock or wait until autumn. A neighbouring ally can bring extra metal for the autumn. A winter union changes the flags of both kingdoms, including towns that already fly their banners. Keep earlier terms, local standing, contacts and travel intact.
+
+Longer term, show political change at the shop. War raises demand, a closed route delays ore and a new alliance puts two clients at odds. A crown may demand exclusive use of a motif for a season or tolerate sales to an enemy to keep a renowned smith. Show affected contracts before the player signs. King Edric is one possible patron among several crowns.
 
 ### How the player learns what changed
 
@@ -402,7 +404,7 @@ Take the [collector’s matched daggers](#sets-are-a-core-product). The collecto
 
 Quote the price before a sale. Show what buyer fit, provenance and luxury work such as a jeweled pommel add. Let rival bidders drive up the price of a famous blade. Record large sales, committed expenses, assets, debts and net worth in the ledger. Count each deposit once. As income grows, offer investments that change the next order.
 
-**At River Gate today.** [Accounts](../README.md#accounts-and-blackfen-iron) shows cash movements and estimated net worth side by side. Use the forecast after wages to decide whether to buy Blackfen iron rights. A smith can spend 240 silver once to secure one extra billet each week, then choose whether to pay 6 silver per lot. The allotment lapses at the next restock. It leaves both towns’ weekly supplies available.
+**At River Gate today.** [Accounts](../README.md#accounts-and-blackfen-iron) shows cash movements and estimated net worth side by side. Use the forecast after wages to decide whether to buy Blackfen iron rights. A smith can spend 240 silver once to secure one extra billet each week, then choose whether to pay 6 silver per lot locally or 14 at Bastards Haven during the [embargo](#a-realm-without-a-single-king). The allotment lapses at the next restock. It leaves both towns’ weekly supplies available.
 
 An independent smith can quote up to 18 more on a new [Masterwork request](#masterwork-requests) for a sword made with that billet. Respect the buyer’s existing budget. Preview the actual prices and the risk to contest entry before purchase. Preserve a plain Masterwork option and all earlier agreements. A spoiled blade spends the billet. The next lot may be a week away.
 
@@ -647,7 +649,7 @@ Each higher tier adds 15 minutes per stage. Three Tier I daggers or a Tier I swo
 
 ### Buying supplies
 
-Acworth stocks enough raw material for **two Tier I swords per week**. Four ore yield eight wrought bars. Refining consumes eight charcoal and forging consumes two more. Days 1–7, 8–14 and subsequent weeks each start with four metal lots and ten charcoal. Unused allowances expire. Purchases stay in stock. The smith and all hired assistants share the same limits. Show the price of each purchase and its time before committing.
+Outside [seasonal changes](#a-realm-without-a-single-king), Acworth stocks enough raw material for **two Tier I swords per week**. Four ore yield eight wrought bars. Refining consumes eight charcoal and forging consumes two more. Days 1–7, 8–14 and subsequent weeks each start with four metal lots and ten charcoal. Unused allowances expire. Purchases stay in stock. The smith and all hired assistants share the same limits. Show the price of each purchase and its time before committing.
 
 | Purchase | Silver | Local allowance used | Use |
 | --- | ---: | --- | --- |
@@ -663,7 +665,7 @@ Assign any hire at **Journal → Staff** to pay and reserve the goods now. A loc
 
 **Go foraging** takes six hours of work when the smith cannot afford the missing ingredients for a Tier I dagger. From empty stock gather one ore and three charcoal. With supplies in hand gather only the shortfall, accounting for usable wood, salvage, crude iron, wrought bars and billets. Refining and forging still take their usual time and stamina.
 
-For extra stock, travel to any other town. Arrival opens trade or a merchant greeting. The map keeps trade available on return or reload. **Buy supplies** offers the first four goods at the same prices. Nell’s stall in Wulfhamstead also sells a regional billet for 12 silver. Acworth opens local Trade and retains its weekly limits. In independent careers Wulfhamstead shares three metal lots and eighteen fuel per week between the smith and assistants. Use one metal lot per billet, ore or worn dagger, and charge hardwood and charcoal as in Acworth. Nell’s personal daily lot stays separate. Other away towns can still supply a depleted workshop. Collect one mixed purchase per arrival in 15 minutes. Buying charcoal there counts toward Nell’s introduction on two separate days. The daily lots of two charcoal from Nell and two wrought bars from Wulfric also require a fresh trip to buy again. See [assistant routes](#paid-assistants-and-trade-routes).
+For extra stock, travel to any other town. Arrival opens trade or a merchant greeting. The map keeps trade available on return or reload. **Buy supplies** offers the first four goods at the same prices. Nell’s stall in Wulfhamstead also sells a regional billet for 12 silver. Acworth opens local Trade and retains its weekly limits. In independent careers Wulfhamstead normally shares three metal lots and eighteen fuel per week between the smith and assistants. Use one metal lot per billet, ore or worn dagger, and charge hardwood and charcoal as in Acworth. Nell’s personal daily lot stays separate. Other away towns can still supply a depleted workshop. Collect one mixed purchase per arrival in 15 minutes. Buying charcoal there counts toward Nell’s introduction on two separate days. The daily lots of two charcoal from Nell and two wrought bars from Wulfric also require a fresh trip to buy again. See [assistant routes](#paid-assistants-and-trade-routes).
 
 ### Workshop assistants
 

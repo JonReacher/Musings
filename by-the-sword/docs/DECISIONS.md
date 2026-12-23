@@ -564,3 +564,11 @@ Keep ordinary purchases predictable. Nell risks one shipment a week, so a smith 
 Let the smith choose the witnesses when handing over a signed piece. One guest can know the right person. Sponsorship buys a larger audience, so it can attract two offers or expose a sale the smith would prefer to keep quiet. Keep the exact people and deal on record. A new connection tomorrow cannot report yesterday’s work.
 
 Tie service to one customer request. The buyer offers the full budget for a piece made by the smith and first call ahead of a rival. The player can still sell elsewhere or take regular work. If a witness reports a competing sale, the faction can withhold its next premium. Preserve agreed prices and separate personal trust and public standing. Earn back the faction’s trust with another paid piece at the anvil.
+
+## 2026-12-23 · 33 · Seasons and kingdoms
+
+Give the independent smith three weekly restocks to respond to each season. The summer levy pays more for one family of weapons and competes with the smith for metal. Change the shared weekly supply and public bids together. Keep ordinary work, paid cargo and personal promises viable. A levy can change the best design for stock while a buyer still expects exactly the blade they ordered.
+
+Use Blackfen because a returning buyer can already pay for its origin. A billet bought in spring stays on the rack. The independent Haven counter asks 14 silver during the embargo, eight more than Trade. That leaves some of the usual 18-silver premium, but a long round trip may cost wages or another sale. A smith can wait for autumn without losing the order. Both counters use the same weekly right.
+
+Let the world seed and year choose the town, weapon and neighbouring crowns. Keep one record of the actual outcomes each year. An autumn ally supplies metal under its own flag. A winter union can put both territories under one flag. Keep the town, roads, customers and their memories in place. Bastards Reach can trade across the border but can never gain or lose territory. Preserve Bastards Haven as the saved seat.

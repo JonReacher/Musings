@@ -1,3 +1,4 @@
+import {fenRoute} from './season-news'
 import {trainer} from './assistants'
 import { spareStamina } from './opening'
 import { firstWeapon, daggerWait, guidedLesson, nextLesson, nextTool, sellStock, type Lesson } from './apprenticeship'
@@ -235,7 +236,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    advice.textContent=!p[0]?'Choose a '+detail+' to see today’s market bonuses.':
      'Today at Trade · '+partName(t,0,p[0])+' '+detail+' · '+markets.map(m=>{
        const q=marketPrice(state,m.id,t,p[0],0)
-       return m.name+' '+(q.closed?'wagon closed':q.paid<0?'below value':'+'+q.paid+(q.fee?' after freight':''))
+       return m.name+' '+(q.closed?'wagon closed':q.paid<0?'below value':'+'+q.paid+(q.fee?' after freight':'')+(q.muster?' (war levy)':''))
      }).join(' · ')
    list.querySelector('.slotbar').after(advice)
  }
@@ -274,7 +275,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    hint.className='preferred customerPlan'
    hint.textContent=buyer.name+' · '+(fit ? fit.reason||'Deliver in Customers' : requirements(terms))+' · '+terms.price+' silver'
    if(!stock&&terms.source===fenIron.id)
-     hint.textContent+=source===fenIron?' · Iron selected':bundles(s,fenIron.id)?' · Choose Blackfen below':' · Collect at Trade'
+     hint.textContent+=source===fenIron?' · Iron selected':bundles(s,fenIron.id)?' · Choose Blackfen below':' · '+fenRoute(s)
    list.prepend(hint)
  }
  assignmentButton()

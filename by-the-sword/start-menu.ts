@@ -175,7 +175,10 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2>Workshop accounts</h2>
 <p>Open <strong>Journal → Accounts</strong> to check deposits, final payments and silver left after wages. Goods on the road count toward your wealth. You can spend the proceeds when your worker returns.</p>
-<p>A <strong>billet</strong> is a block of metal that replaces two wrought iron bars at the Forge. Buy one in Acworth or Wulfhamstead. For another source, pay 240 silver once for Blackfen rights in Accounts. Collect an extra billet at Trade for six silver each week. Some returning buyers pay more for a Masterwork sword made with this iron.</p>
+<p>A <strong>billet</strong> is a block of metal that replaces two wrought iron bars at the Forge. Buy one in Acworth or Wulfhamstead. For another source, pay 240 silver once for Blackfen rights in Accounts. Collect one extra billet a week for six silver at Trade when deliveries are open. Some returning buyers pay more for a Masterwork sword made with this iron.</p>
+
+<p>In independent play, seasons last 21 days. Check <strong>Trade → Regional markets</strong> for the summer levy. One town reserves metal for its troops and pays more for swords or polearms. Agreed prices hold. During the embargo, use your own Blackfen iron, collect your weekly billet in person at <strong>Bastards Haven</strong> for 14 silver or wait for autumn. Ordinary iron still trades.</p>
+<p>On the atlas, allies keep separate flags. A union gives both castles the same flag. Bastards Reach stays independent. Your journeys, contacts and standing still belong to the same places.</p>
 
 <h2 data-topic="Saves">Moving a saved game</h2>
 <p>Progress stays in this browser. To play on another computer, take a copy of your save as a JSON file. At <strong>Rest</strong>, choose Download current game. Or open <strong>Load Game</strong> on the title screen and choose Download JSON beside a save.</p>

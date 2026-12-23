@@ -18,6 +18,7 @@ export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:st
   panel.innerHTML = `<div class="marketHead"><h2>${town} · Supplies</h2>
     <button data-back>${local ? 'Cancel' : 'Back to map'}</button></div>
     <div class="marketRows">
+      ${!local && goods.some(g=>g.id==='blackfen') ? '<p><b>Bastards Reach</b> · Bring home one Blackfen billet on your weekly rights. The price includes carriage past the embargo.</p>' : ''}
       ${goods.map(g => `<div class="marketRow">
         <div><b>${supplyQuantity(g,1)}</b><br>${g.price} silver per lot</div>
         <button data-remove="${g.id}" aria-label="Remove ${supplyQuantity(g,1)}">−</button>
@@ -92,6 +93,7 @@ export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:st
         'That covers the dagger. Check the total due and the silver left, then choose Buy once.'
     }
     error.textContent = invalid ? 'Enter whole numbers of lots.' :
+      (counts.blackfen ?? 0)>1 ? 'One Blackfen billet per week.' :
       !q.fits ? 'There is not enough stock for this order.' :
       balance < 0 ? 'Reduce the quantity to fit your purse.' :
       !q.price && !order ? 'Choose at least one lot.' : ''

@@ -1,12 +1,13 @@
+import { fenRoute } from './season-news'
+import { embargo } from './seasons'
 import { accounts } from './accounts'
-import { concessionPrice, fenIron, fenPremium } from './billets'
+import { concessionPrice, fenPremium } from './billets'
 import type { Career } from './career'
 import { entryFee } from './contests'
 import { fenPrice, masterworkOffer } from './customer-trade'
 import { spread } from './journal'
 import { confirmAction } from './pad-dialog'
 import { fenAvailable, secureIron } from './shift'
-import { localStock } from './supplies'
 import './account-book.css'
 
 const escape = (text:string) => text.replaceAll('&','&amp;').replaceAll('<','&lt;')
@@ -30,16 +31,16 @@ export function accountBook(state:Career, action, commit, trade:()=>void) {
     return ['<p><strong>'+escape(b.name)+'</strong> · '+job.price+' for Masterwork or '+price+' with Blackfen iron.'+
       (job.budget-price < entryFee ? ' The higher price leaves too little for contest entry.' : '')+'</p>']
   }).join('') ?? ''
+  const war = embargo(s)
   const investment = '<section class="ironRights"><h3>Blackfen iron</h3>'+
-    '<p>One extra Tier I billet each week at Trade · '+fenIron.price+' silver per pickup. Unclaimed lots lapse.'+
+    '<p>One extra Tier I billet each week. '+fenRoute(s)+' Unclaimed lots lapse.'+
     (s.independent ? ' Returning buyers can offer up to '+fenPremium+' extra for a Masterwork sword made with this iron.' : '')+'</p>'+
     offers+(s.blackfen ?
-      action((fenAvailable(s)?'Collect at Trade':'Next lot · Day '+((localStock(s).week+1)*7+1))+' →',
+      action((war?'Travel from Trade':fenAvailable(s)?'Collect at Trade':'Visit Trade')+' →',
         trade,true,'fenTrade') :
       action('Buy permanent rights · '+concessionPrice+' silver',()=>confirmAction(
-        'Pay '+concessionPrice+' silver once for Blackfen rights? '+funding+' Each weekly billet costs '+
-        fenIron.price+' silver. No automatic charges.',()=>{
-          if (secureIron(state)) commit('Blackfen rights purchased · Collect your first billet at Trade.')
+        'Pay '+concessionPrice+' silver once for Blackfen rights? '+funding+' '+fenRoute(s)+' No automatic charges.',()=>{
+          if (secureIron(state)) commit('Blackfen rights purchased · '+fenRoute(s))
         }),state.silver>=concessionPrice,'secureIron')+
       '<p>'+funding+'</p>')+'</section>'
   const balances = table('Silver · Since day '+book.day,

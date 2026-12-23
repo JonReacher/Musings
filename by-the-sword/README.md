@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 36 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 37 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -22,7 +22,7 @@ Both openings supply six ore and two hardwood once. Budget for your own work and
 
 At **Trade**, choose a supply and type the number of lots or use **−** and **+**. On a controller, use left and right on a quantity, then move down to **Buy** and press A. Check your silver, the total due, what you’ll have left and the finish time. Cancel with B or Escape for free. With five silver at 07:00, buying three ore leaves two silver at 07:15. A lot of hardwood gives two pieces.
 
-- **Acworth** sells four metal lots and ten charcoal per week, enough for two Tier I swords. Stock resets on days 8, 15 and so on. One ore, worn dagger or Acworth billet uses one metal lot. Two hardwood cost 2 silver and use three of the charcoal allowance. Buy one kind of supply per order. Collection takes 15 minutes, or 45 minutes for Acworth billets.
+- **Acworth** normally sells four metal lots and ten charcoal per week, enough for two Tier I swords. Stock resets on days 8, 15 and so on. One ore, worn dagger or Acworth billet uses one metal lot. Two hardwood cost 2 silver and use three of the charcoal allowance. Buy one kind of supply per order. Collection takes 15 minutes, or 45 minutes for Acworth billets.
 - **Two wrought iron** cost 3 silver either way. Refine one ore (1 silver) twice with two charcoal (1 silver each), or smelt one worn dagger (2 silver) with one charcoal. Keep another charcoal for the Forge.
 - **Journal → Staff** lets every hired assistant collect purchases while you work. Hire them in Assistants for 30 silver each and pay 4 silver each per day. Local pickups need no horse. Collection takes 30 minutes per lot and uses the same local stock. Cancel a waiting pickup for a refund.
 - **Trade → Travel for supplies** opens the atlas. Every town away from home sells basic supplies. Arriving opens the market or introduces the local merchant. Use **Trade · Buy supplies** on the map to reopen a basket after closing it or reloading. Nell in Wulfhamstead also sells a billet. Check out once per trip. All journeys cost three game minutes per road mile, even if you skip the animation.
@@ -306,6 +306,23 @@ With Mara’s promise outstanding, sell privately to Wren or let Osric watch the
 
 See the [simulation](influence.test.ts) and run [the browser check](influence.browser.test.cjs) with `node influence.browser.test.cjs` on the served build.
 
+### Seasons and kingdoms
+
+In an independent career, check **Trade → Regional markets** before choosing your next blade. A season lasts 21 days. Each summer one town calls up troops. Look for the war levy at the Forge when designing for stock.
+
+| First year | What changes for the smith |
+| --- | --- |
+| Spring · Days 1–21 | Each castle starts under its own flag. If you have [Blackfen rights](#accounts-and-blackfen-iron), you can set aside a billet for 6 silver before summer. |
+| Summer · Days 22–42 | Acworth or Wulfhamstead reserves two metal lots each week. Its traders pay up to 8 extra silver for swords or polearms. Check the actual bid after earlier sales and freight. Ordinary supplies still trade. |
+| Autumn · Days 43–63 | Local Blackfen deliveries resume. If a neighbour sends help, the town gains one extra metal lot per week. Allies fly separate flags. |
+| Winter · Days 64–84 | The extra stock ends. Allies may unite under one flag. Check **Regional map & gifts → Travel journal → Kingdoms** for the new allegiance. The roads and your standing stay the same. |
+
+**Already promised a Blackfen sword?** Use a billet on your rack, wait for autumn, or collect your weekly lot in person at **Bastards Haven**, the seat of independent Bastards Reach. Bring **14 silver** during the embargo. Choose the Blackfen billet in your basket before paying. Allow 12 hours and 3 minutes each way from Acworth plus 15 working minutes at the counter. Select Blackfen and two wrought bars at the Forge. Your buyer still pays the agreed price.
+
+In seed 22, Agnes paid 202 silver in all three cases. Travel cost eight silver more than buying early. Waiting left time to sell swords to the River Gate levy. In seed 23 the levy wanted polearms in Wulfhamstead instead.
+
+Older independent careers join the next summer levy they reach. The apprenticeship keeps its usual supplies. See [the simulation](seasons.test.ts) and run `node seasons.browser.test.cjs` for the [journey and handover](seasons.browser.test.cjs).
+
 ### Returning customers and Masterwork swords
 
 The customer list shows the family and price of repeat work. Each buyer has three reasons to come back. From the third purchase on, they can point to an earlier piece of the same kind and ask for a new combination. Give Leof a straight blade for the night watch and he might want a curved one for boarding the customs boat. Change the first blade and his next request can change too.
@@ -329,7 +346,7 @@ Mara’s 6-silver deposit counts toward her 30-silver fee. Bring her an 85-silve
 Prepaid goods count toward your wealth while an assistant collects them. Sale proceeds become spendable on return. The estimate includes reserved materials, stock, horses, wagons, the bench upgrade and iron rights. Outstanding wages reduce it. The midnight forecast helps you decide whether to invest.
 
 1. Check **Blackfen iron** for current offers. Permanent rights cost **240 silver**. You can keep trading without them.
-2. At **Trade**, pay **6 silver** and spend 15 working minutes to collect one extra billet per week. An unused allowance expires when the weekly stocks reset. Collected billets stay in stock. Acworth keeps its own allowance.
+2. Outside the [summer embargo](#seasons-and-kingdoms), pay **6 silver** at **Trade** and spend 15 working minutes to collect one extra billet per week. An unused allowance expires when the weekly stocks reset. Collected billets stay in stock. Acworth keeps its own allowance.
 3. In **Commissions → Customers**, compare the regular and Masterwork requests with **Blackfen Masterwork**. Buyers with enough silver may offer up to 18 more. Choose one agreement, then make the sword for stock. Select the Blackfen billet and use two ordinary wrought iron bars at the Forge.
 
 In the same late career, Agnes offers 184 for a Masterwork or 202 for Blackfen iron. Taking 202 leaves her just four silver, too little to enter. Taking 184 leaves her 22 and a chance to show your work at the ropes.
@@ -355,7 +372,7 @@ In an independent career, open **Trade → Regional markets** or use **Inventory
 
 - **Sell locally** or **Export**. The traders buy the piece at your workshop in 30 minutes. Woolford deducts 3 silver for freight. Its wagon rests every seventh day. You can still sell locally, take a customer’s job or make your own trip. See **Collection** for the receipt.
 - **Try a different blade.** Each public sale of loose stock reduces the bonus for that weapon family and shape in that region by 3 silver for seven days. A different grip still counts as the same blade. A curved dagger has its own demand. Quick sales still pay stock value. Agreed jobs keep their price.
-- **Plan a supply run.** Acworth has four metal lots and ten fuel per week. Wulfhamstead has three metal lots and eighteen fuel. Ore, worn daggers and billets share the metal allowance. Two hardwood use three fuel. You and your assistants share each town’s stock. Both refill on days 8, 15 and so on. Nell’s daily charcoal remains separate. Brackenford sells basic supplies if both run low.
+- **Plan a supply run.** In an ordinary week Acworth has four metal lots and ten fuel. Wulfhamstead has three metal lots and eighteen fuel. Check [seasonal changes](#seasons-and-kingdoms) before you leave. Ore, worn daggers and billets share the metal allowance. Two hardwood use three fuel. You and your assistants share each town’s stock. Both refill on days 8, 15 and so on. Nell’s daily charcoal remains separate. Brackenford sells basic supplies if both run low.
 
 In world 22 a straight dagger worth 19 silver brings 29 at River Gate. After three similar sales it brings 20 locally or 22 after freight. A curved dagger of equal value brings 25 locally. If you agreed on 38 with Osric, he still pays 38 for the requested knife.
 

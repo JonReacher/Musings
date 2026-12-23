@@ -5,9 +5,10 @@ import { learning, nextTool } from './apprenticeship'
 import { assistants, wage, worker, type Assistant } from './assistants'
 import { finishTrip, visitBuyer } from './trade-trips'
 import { billet, billets, bundles, concessionPrice, fenIron } from './billets'
-import { supplies, supplyOffer, supplyQuantity, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
+import { supplies, supplyOffer, supplyQuantity, fenUnclaimed, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
 import { reserved } from './sets'
 import {river,advanceShipments,transferItem,changeReputation,calendarMinute} from './transactions'
+import { changeSeason, embargo } from './seasons'
 import { settleContests } from './contests'
 import { settlePatrol } from './patrol'
 import { unlink } from './commission-work'
@@ -286,6 +287,7 @@ function advanceInterval(state, crew, minutes) {
     settleContests(state, s.day * 1440)
     x.minute = 0
     s.day++
+    changeSeason(state)
     for (const {person, w} of crew) {
       w.energy = 100
       if (!w.hired) continue
@@ -535,6 +537,10 @@ export function forage(state) {
 
 export type LocalGood = Supply | typeof billets[0] | typeof fenIron
 
+export function fenAvailable(s) {
+  return fenUnclaimed(s) && !embargo(s)
+}
+
 // One collection advances the clock once. Staff pickups keep their own per-lot costs.
 export function localQuote(state, good: LocalGood, count: number) {
   const minute = calendarMinute(state.shop)
@@ -563,10 +569,6 @@ export function secureIron(state) {
   post(state,'investments',-concessionPrice,'Blackfen iron rights')
   s.blackfen = {day:s.day}
   return true
-}
-
-export function fenAvailable(s) {
-  return !!s.blackfen && s.blackfen.collectedWeek !== localStock(s).week
 }
 
 export function buyBillet(state, id: string, count = 1, minute = calendarMinute(state.shop)) {
