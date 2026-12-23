@@ -1,3 +1,4 @@
+import { courier } from './assistants'
 import { learning } from './apprenticeship'
 import { stockPass, improvementLimit } from './grind'
 import { acceptPair, buyers, negotiatingStanding, pairTerms, quoteSet, sellSet, terms } from './set-trade'
@@ -34,10 +35,12 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
   function commission() {
     if (learning(s)) return ''
     const order = state.pairOrder
+    const rider = order && courier(s,order.orderId)
+    if (rider) return '<h3>Aldith’s commission</h3><p>On the road with '+rider.name+' · See Assistants</p>'
     if (order) return '<h3>Aldith’s commission</h3><p>Two daggers with matching guards · '+order.price+
-      ' silver · '+order.minimum+' or better on both. Choose Review offers on the set, then Deliver here for the agreed total. No deadline.</p>'+
+      ' silver · '+order.minimum+' or better on both. Choose Review offers on the set, then Deliver here for the agreed total. Or use Assistants → Trade trip → Wulfhamstead. No deadline.</p>'+
       button('Release commission',()=>confirmAction('Give up the agreed price? Your sets stay intact.',()=>{
-        if (state.pairOrder!==order) return
+        if (state.pairOrder!==order || courier(s,order.orderId)) return
         delete state.pairOrder
         changed('Pair commission released')
         render()
@@ -63,6 +66,7 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
         'Matching guards earn 25% extra' : 'Same tier · Dagger weights within 0.05 kg · No matching bonus'
       return '<h3>'+buyer.name+'</h3><p>'+buyer.town+' · Standing '+terms(state,key,false).standing+
         ' · '+reason+'</p><div class="setGrid">'+offers.map(offer=>{
+        const onRoad = !!courier(s,offer.orderId)
         const delta = offer.adjustment
         const label = (fixed?'Deliver':'Sell')+' · '+offer.price+' silver · '+offer.minimum+'+'
         return '<div>'+button(label,()=>confirmAction('Hand both pieces to '+buyer.name+' for '+offer.price+' silver?',()=>{
@@ -71,8 +75,8 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
           reviewing = undefined
           changed(message)
           render(message)
-        }),'data-buyer="'+key+'" data-price="'+offer.price+'" '+(offer.reason?'disabled':''))+
-          '<span>'+(delta>0?'+':'')+delta+' vs separate sales · '+(offer.reason||'Both qualify')+'</span></div>'
+        }),'data-buyer="'+key+'" data-price="'+offer.price+'" '+(offer.reason || onRoad?'disabled':''))+
+          '<span>'+(delta>0?'+':'')+delta+' vs separate sales · '+(onRoad?'Already on the road':offer.reason||'Both qualify')+'</span></div>'
       }).join('')+'</div>'
     }).join('')
   }

@@ -1,4 +1,7 @@
-import { worker, type Assistant } from './assistants'
+import { delay, payout, ventureId } from './venture'
+import { destination } from './cargo'
+import { acceptedBriefs } from './career'
+import { courier, wage, worker, type Assistant } from './assistants'
 import { names, towns, type Kingdom } from './atlas/roads'
 import { finishTime } from './shift'
 import { dispatchTrip, horseLoad, lotLabel, marketOffers, selling, stable, tripQuote, wagonLoad } from './trade-trips'
@@ -40,7 +43,9 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
   const counts: Record<string,number> = {}
   let preview: ReturnType<typeof tripQuote>
   for (const town of [...names].sort()) target.add(new Option(town,town))
-  target.value = 'Wulfhamstead'
+  const ready = acceptedBriefs(state).find(j=>!courier(s,j.orderId) && s.items.some(i=>
+    i.commission?.orderId===j.orderId && i.id!==(s.equipped?.id ?? s.equipped)))
+  target.value = ready ? destination(ready) : 'Wulfhamstead'
 
   function market() {
     const town = target.value as Kingdom
@@ -55,10 +60,11 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
       if (!offer || counts[id] > offer.limit) delete counts[id]
     }
     cargo.replaceChildren()
+    cargo.scrollTop = 0
     for (const o of offers) {
       const row = document.createElement('label')
-      const side = selling(o) ? 'Sell' : 'Buy'
-      row.className = 'tripLot'
+      const side = o.consignment ? 'Send' : o.id===ventureId ? 'Fund' : selling(o) ? 'Sell' : 'Buy'
+      row.className = 'tripLot'+(o.consignment || o.id===ventureId ? ' specialLoad' : '')
       row.innerHTML = '<b>' + side + '</b><div><span></span> <em></em></div><select></select><strong></strong>'
       const goods = lotLabel(o)
       row.querySelector('span')!.textContent = goods
@@ -71,6 +77,12 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
       quantity.disabled = !o.limit
       quantity.onchange = () => {
         counts[o.id] = Number(quantity.value)
+        if (counts[o.id] && o.consignment) for (const other of offers) {
+          if (other.consignment && other.id!==o.id) {
+            delete counts[other.id]
+            cargo.querySelector<HTMLSelectElement>('[data-lot="'+other.id+'"]')!.value = '0'
+          }
+        }
         refresh()
       }
       costs.set(o.id,row.querySelector('strong')!)
@@ -84,22 +96,30 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
         status.textContent = 'Stock changed. Reopen the trip to check availability.'
         return
       }
-      const {lines,miles,minutes,energy,cost,income,out,back,wagon,reason} = preview
+      const {lines,miles,minutes,legMinutes,energy,cost,income,out,back,wagon,reason,delivery,venture,reserve} = preview
       for (const o of offers) {
         const line = lines.find(l => l.id === o.id)
         const price = costs.get(o.id)!
-        const unit = o.tool != null ? ' base' : ' each'
+        const unit = o.consignment || o.id===ventureId ? '' : o.tool != null ? ' base' : ' each'
         price.textContent = line ? (selling(o) ? '+' : '−') + line.total : o.limit ? o.price + unit : '—'
         price.parentElement!.classList.toggle('laden',!!line)
       }
       dialog.querySelector('.tripTime')!.textContent =
-        (miles ? miles + ' miles each way' : 'Local market') + ' · ' + energy + ' stamina\n' +
-        minutes + ' min · Home ' + finishTime(s,minutes,true)
+        (miles ? miles + ' miles each way' : delivery ? 'River Gate · 60 min each way' : 'Local market') +
+        ' · ' + energy + ' stamina\n' +
+        (delivery ? 'Hand over ' + finishTime(s,legMinutes,true) : minutes + ' min') +
+        ' · Home ' + finishTime(s,minutes,true) +
+        (venture ? ' or '+finishTime(s,minutes+delay,true) : '')+
+        '\nWages · '+wage+' silver at each midnight'
       dialog.querySelector('.tripTotals')!.textContent =
-        'Pay now · ' + cost + ' silver     |     Receive on return · ' + income + ' silver'
+        'Pay now · ' + cost + ' silver     |     Receive on return · ' +
+        (venture ? '0 or '+payout : income) + ' silver' +
+        (delivery ? '\n'+delivery.label+' · '+(delivery.price ? '+'+delivery.price+' included' : 'Refusal expected') : '')
       dialog.querySelector('.tripLoad')!.textContent = 'Lots out ' + out + ' · Lots back ' + back + ' · ' +
         (wagon ? 'Horse and wagon' : 'Horse')
-      status.textContent = reason || 'Horse · ' + horseLoad + ' lots or 3 weapons. Wagon · ' + wagonLoad + ' lots each way.'
+      status.textContent = reason || (delivery ? 'Space held for '+reserve+' weapon'+(reserve===1?'':'s')+' if refused.' :
+        venture ? 'Risk of total loss. A delay keeps the rider and horse another day.' :
+        'Horse · ' + horseLoad + ' lots or 3 weapons. Wagon · ' + wagonLoad + ' lots each way.')
     }
     refresh()
   }
@@ -112,7 +132,8 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
       return
     }
     dialog.close()
-    sent(person.name + ' left for ' + preview.town + ' · Home ' + finishTime(s,preview.minutes,true))
+    sent(person.name + ' left for ' + preview.town + ' · Home ' + finishTime(s,preview.minutes,true)+
+      (preview.venture ? ' or '+finishTime(s,preview.minutes+delay,true) : ''))
   }
   market()
   document.body.append(dialog)

@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
+import { accounts } from './accounts'
+import { crossing } from './accounts-fixture'
 import { apprentice } from './apprenticeship'
 import { assistants, fire, hire, worker } from './assistants'
 import { names } from './atlas/roads'
+import { forge } from './campaign-fixture'
+import { post } from './cashbook'
 import { buyLot, lotOffer, wharf } from './contacts'
 import { lots } from './craft'
-import { collect, localStock } from './supplies'
+import { sendGift } from './gifts'
 import { advanceMinutes, cancelAssignment, init, rest } from './shift'
 import { fresh } from './smithy'
+import { collect, localStock } from './supplies'
 import { buyTransport, dispatchTrip, marketOffers, stable, tripActivity, tripQuote } from './trade-trips'
 
 const reload = s => JSON.parse(JSON.stringify(s))
@@ -213,3 +218,57 @@ assert.equal(store.items.filter(i=>!i.id).length,7)
 assert.equal(store.stock[2],8)
 assert.equal(stable(store).freeWagons,1)
 console.log('Concurrent pickups, shared allowances, three weapons by horse and four by wagon passed')
+
+
+// A River Gate courier takes an hour each way. Midnight belongs to
+// the following day, even when the entire trip runs inside one rest.
+for (const late of [false,true]) {
+  const start = crossing(), job = start.active!
+  post(start,'sales',120,'Earlier work')
+  assert(hire(start,mira) && hire(start,aldwin) && buyTransport(start,'horse'))
+  const sword = forge(start,0,[1,1,1,1],undefined,job)
+  sword.f = job.finish
+  const s = start.shop
+  s.day = job.due
+  s.shift.minute = late ? 1380 : 1379
+  assert(collect(start,'ore',1,aldwin))
+  const ore = s.stock[2]
+  const quote = tripQuote(start,mira,'Acworth',{['deliver-'+sword.id]:1})!
+  assert(quote && !quote.reason,'Mira can carry the numbered sword to Lady Mara')
+  assert.equal(quote.minutes,135)
+  assert.equal(quote.income,24+sword.value+(late ? 0 : 5))
+  assert(dispatchTrip(start,quote))
+  assert(!dispatchTrip(start,quote))
+  assert(!sendGift(start,sword.id,'river-gate',()=>{}))
+  assert.equal(s.items.length,0)
+  assert.equal(accounts(start).cargo,sword.value)
+  const before = start.silver
+  const whole = reload(start)
+  advanceMinutes(whole,135)
+  advanceMinutes(start,59)
+  assert.equal(s.stock[2],ore+1)
+  assert.equal(start.archive.length,0)
+  const arrival = reload(start)
+  advanceMinutes(arrival,1)
+  const [piece] = arrival.archive
+  assert.equal(piece.id,sword.id)
+  assert.equal(piece.orderId,job.orderId)
+  assert.equal(piece.day,job.due+Number(late))
+  assert.equal(piece.trustGain,late ? 0 : 2)
+  assert.equal(piece.paid,quote.income)
+  assert.equal(piece.rider,mira.id)
+  assert.equal(arrival.silver,before-(late ? 8 : 0))
+  assert.equal(accounts(arrival).cargo,quote.income)
+  assert.equal(stable(arrival.shop).freeHorses,0)
+  const home = reload(arrival)
+  advanceMinutes(home,75)
+  assert.deepEqual(reload(home),reload(whole))
+  assert.equal(home.silver,before-8+quote.income)
+  assert.equal(home.accounts.deposits,6)
+  assert.equal(home.accounts.sales,120+quote.income)
+  assert.equal(stable(home.shop).freeHorses,1)
+  assert.equal(home.count,1)
+  assert.equal(accounts(home).cargo,0)
+  assert.equal(accounts(home).change,home.silver)
+}
+console.log('Mara’s numbered sword handed over at 23:59 and 00:00, two wages, one deposit and one return passed')

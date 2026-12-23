@@ -1,4 +1,5 @@
-import { trainer } from './assistants'
+import { destination } from './cargo'
+import { courier, trainer } from './assistants'
 import { post } from './cashbook'
 import { learning } from './apprenticeship'
 import { acceptCommission, declineOffer, refusalDays, swordWorkReason, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
@@ -42,6 +43,8 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
   const pieces = job => s.items.filter(item => !reserved(s,item.id) && item.commission?.orderId === job.orderId)
   function status(job) {
     if (!job.due) return swordWorkReason(state,job.index) || 'Available'
+    const rider = courier(s,job.orderId)
+    if (rider) return 'On the road · '+rider.name
     const work = pending(job)?.[0]
     if (work) return (trainer(s,work.id) ? 'Training · ' : 'Resume · ') + work.stage
     if (job.id != null) {
@@ -123,8 +126,11 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
         if (village ? acceptOrder(s, job) : acceptCommission(state, job.index)) begin(village ? job : state.active)
       }, 'startOrder', true) + (decline ? button(decline.label, decline.choose, 'declineOffer') : '')
     }
+    const rider = courier(s,job.orderId)
+    if (rider) return html+'<p>'+rider.name+' has the delivery. Check Assistants for the return time.</p>'
     const group = pending(job)
     const stock = pieces(job)
+    if (!village && stock.length) html += '<p>Or send the finished weapon with an idle rider. Assistants → Trade trip → '+destination(job)+'.</p>'
     if (group) {
       const piece = group[0]
       const pupil = trainer(s,piece.id)

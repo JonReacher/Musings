@@ -64,3 +64,13 @@ body > dialog#tradeTrip {
   .tripRoute,.tripFoot {flex-wrap:wrap;gap:5px}
   #tradeTrip .rosterHead {padding-inline:0}
 }
+.tripLot.specialLoad {background:#c4853c1f}
+.tripLot.specialLoad span {font-weight:bold}
+.tripLot.specialLoad em {display:block;margin:2px 0 0;line-height:1.2}
+.tripLot.specialLoad.laden {background:#c4853c55;box-shadow:inset 3px 0 #803a08}
+@media(max-height:620px) {
+  .tripTime {line-height:1.1}
+  .tripTotals {padding:5px 0}
+}
+#shop #desk .leaf .woolTrade p {color:#421d05;text-shadow:none;margin:6px 0}
+#shop #desk .leaf .woolTrade h3 {margin:14px 0 0}

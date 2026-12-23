@@ -35,7 +35,8 @@ import {localStock, supplies, supplyQuantity, wroughtCost, forageOffer, forageMi
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
 import {ledger} from './ledger'
-import {assistants, employed, trainer, worker as assistantState} from './assistants'
+import {payout,redeemFavor,stake} from './venture'
+import {assistants, courier, employed, trainer, worker as assistantState} from './assistants'
 import {buyTransport, horseLoad, stable, stablePrices, wagonLoad} from './trade-trips'
 import {assistantRoster} from './assistant-roster'
 import {busy,work,localQuote,forage,advanceWork,forecast,clock,init,duration,type LocalGood} from './shift'
@@ -363,6 +364,8 @@ function patrons(){
  const accept=()=>{if(acceptCommission(state,j.index)){
    commit('Accepted · '+j.title)
  }}
+ const rider=active&&courier(s,j.orderId)
+ if(rider)return heading+'<p>On the road with '+rider.name+' · See Assistants</p>'
  const button=active?(j.index>=2&&!groups(s).some(g=>g[0].commission?.orderId===j.orderId)?action('Release brief',()=>{
    if(releaseBrief(state,j))commit('Brief released. Your stock is unchanged.')
  },true,j===state.active?'releaseBrief':'releaseBrief'+j.index,'link'):''):action('Accept · '+j.client,accept,true,'brief'+j.index)
@@ -511,7 +514,18 @@ function stablePage(){
      if(buyTransport(state,kind))commit('Bought a '+kind+' · −'+price+' silver')
    },state.silver>=price&&owned<assistants.length,'buy-'+kind)
  }).join('')+
- action('Manage assistants',showAssistants,true,'tradeAssistants')+'<hr>'+bag()}
+ action('Manage assistants',showAssistants,true,'tradeAssistants')+woolTrade()+'<hr>'+bag()}
+function woolTrade(){
+ const book=s.financing, favor=book?.favor
+ const report=book?{away:'Shipment on the road',profit:'Wool sold · '+payout+' silver returned',delay:'One day late · '+payout+' silver returned',loss:'Wool lost · '+stake+' silver spent'}[book.status]:''
+ return '<section class="woolTrade"><h3>Nell’s wool shipment</h3><p>'+(report?'Week '+(book.week+1)+' · '+report+'<br>':'')+
+   'Assistants → Trade trip → Wulfhamstead. Risk '+stake+' silver on the wool shipment once a week.</p>'+
+   (!favor?'<p>First success earns one billet from Nell’s reserve.</p>':
+   favor.spent?'<p>Nell’s favor · Earned day '+favor.earned+' · Collected day '+favor.spent+'</p>':
+   action('Call in Nell’s favor · One Wulfhamstead billet<div class="by">Owed since day '+favor.earned+' · Free, once only</div>',()=>{
+     if(redeemFavor(s))commit('Nell sent a Wulfhamstead billet · Favor fulfilled')
+   },true,'redeemFavor'))+'</section>'
+}
 function showAssistants(){
  if(busy||studio.running()||document.querySelector('dialog[open]'))return
  fp.pause()

@@ -29,6 +29,7 @@ for (const script of [
   'workshop.browser.test.cjs',
   'assistants.browser.test.cjs',
   'trade-trips.browser.test.cjs',
+  'cargo.browser.test.cjs',
   'input.browser.test.cjs',
   'gamepad.test.cjs',
   'menus.browser.test.cjs',

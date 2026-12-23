@@ -1,3 +1,5 @@
+import { calendarMinute } from './transactions'
+import { delay } from './venture'
 import { benchJobs } from './specialists'
 import { assistants, employed, fire, hire, hireCost, payArrears, wage, worker, type Assistant } from './assistants'
 import { availability, finishTime, jobs } from './shift'
@@ -58,15 +60,18 @@ export function assistantRoster(state, changed: () => boolean, assign: (person: 
         : jobs[current.id].activity
       const waiting = current.copyId && current.copyId===benchJobs(s)[1]?.q.copyId
       activity.textContent = (waiting ? 'Waiting · ' : '') + job + (current.trade ? ' · Home ' : ' until ') + finishTime(s, Math.ceil(current.left), true) +
+        (current.trade?.venture && current.trade.handover ? ' or '+finishTime(s,Math.ceil(current.left)+delay,true) : '')+
         (w.queue.length > 1 ? ' · ' + (w.queue.length - 1) + ' waiting' : '')
     } else activity.textContent = availability(w)
-    if (w.debt) details.textContent = w.debt + ' silver due · Pay before assigning work or firing'
-    else if (current?.trade) details.textContent = (current.trade.wagon ? 'Horse and wagon' : 'Horse') +
-      ' · ' + current.trade.lines.map(line => lotLabel(line,line.quantity)).join(', ')
+    if (current?.trade) details.textContent = (current.trade.wagon ? 'Horse and wagon' : 'Horse') +
+      ' · ' + current.trade.lines.map(line => lotLabel(line,line.quantity)).join(', ')+
+      (current.trade.delivery?.receipt ? ' · '+current.trade.delivery.receipt.note :
+        current.trade.delivery ? ' · Hand over '+finishTime(s,current.trade.handover-calendarMinute(s),true) : '')
     else if (current) details.textContent = 'Finish work before firing · ' + w.energy + ' stamina'
     else details.textContent = 'Smithing ' + Math.floor(w.xp / 10) + ' · ' + w.energy + ' stamina'
     if (!current && !w.debt && (!w.hired || w.energy >= jobs[0].energy)) activity.classList.add('available')
-    if (w.hired && !current && !w.debt && s.shift.receipts?.[id])
+    if (w.debt) details.textContent += ' · '+w.debt + ' silver due · Pay before assigning work or firing'
+    if (w.hired && !current && s.shift.receipts?.[id])
       details.textContent += ' · Last trip to ' + s.shift.receipts[id]
 
     function button(label: string, action: string, run: () => void, enabled = true) {

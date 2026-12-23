@@ -74,8 +74,12 @@ export function restoreSerials(state) {
     ...(state.pairSale?.items ?? []), ...(state.setSales ?? []).flatMap(sale=>sale.items),
     ...(state.shipments ?? []).map(g => g.item), ...(s.shift?.deliveries ?? []).flatMap(d => d.items ?? [])]
   for (const pattern of s.patterns ?? []) s.serial = Math.max(s.serial,pattern.id)
-  if (s.shift) for (const person of assistants) for (const q of worker(s,person).queue)
+  if (s.shift) for (const person of assistants) for (const q of worker(s,person).queue) {
     if (q.copyId) s.serial = Math.max(s.serial,q.copyId)
+    if (q.trade) records.push(...(q.trade.pieces ?? []),...(q.trade.delivery?.pieces ?? []))
+    const id = q.trade?.delivery?.set?.id
+    if (id) s.setSerial = Math.max(s.setSerial ?? 0,id)
+  }
   for (const set of s.sets ?? []) s.serial = Math.max(s.serial, ...set.members)
   for (const record of [...records,...(state.customers?.resales ?? [])]) {
     if (Number.isSafeInteger(record?.id)) s.serial = Math.max(s.serial, record.id)

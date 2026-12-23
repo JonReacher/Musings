@@ -1,3 +1,4 @@
+import { cargoValue } from './cargo'
 import { employed, wage, worker } from './assistants'
 import { billet, billets, bundles, concessionPrice } from './billets'
 import { acceptedBriefs, type Career } from './career'
@@ -45,7 +46,7 @@ export function accounts(state:Career) {
   const yard = stable(s)
   const transport = yard.horses*stablePrices.horse + yard.wagons*stablePrices.wagon
   const upgrades = (s.shift.tools ? benchPrice : 0) + (s.blackfen ? concessionPrice : 0)
-  let inWork = reservedInputs(s), prepaid = 0, cargo = 0, debt = 0
+  let inWork = reservedInputs(s), prepaid = 0, cargo = 0, risk = 0, debt = 0
   const payroll = employed(s).map(person=>{
     const w = worker(s,person)
     debt += w.debt
@@ -62,16 +63,19 @@ export function accounts(state:Career) {
     // Trips have already removed their pieces and tool lots. The quote
     // replaces that stock until the assistant returns with actual cash.
     const trip = w.queue[0]?.trade
-    const paid = pickups + (trip?.cost ?? 0)
+    const stake = trip?.venture ? trip.cost : 0
+    const paid = pickups + (trip?.cost ?? 0) - stake
     const proceeds = trip?.income ?? 0
+    const load = cargoValue(trip)
     prepaid += paid
-    cargo += proceeds
-    return {name:person.name,debt:w.debt,paid,proceeds,town:trip?.town}
+    cargo += proceeds + load
+    risk += stake
+    return {name:person.name,debt:w.debt,paid,proceeds,stake,load,town:trip?.town}
   })
   const stock = inventory(s)
   const wages = payroll.length*wage
-  const assets = stock+inWork+transport+upgrades+prepaid+cargo
+  const assets = stock+inWork+transport+upgrades+prepaid+cargo+risk
   const letters = acceptedBriefs(state).map(j=>({title:j.title,deposit:j.deposit,due:j.fee-j.deposit}))
   return {book,received,spent,change:received-spent,stock,inWork,yard,transport,upgrades,
-    payroll,wages,debt,prepaid,cargo,letters,netWorth:state.silver+assets-debt}
+    payroll,wages,debt,prepaid,cargo,risk,letters,netWorth:state.silver+assets-debt}
 }
