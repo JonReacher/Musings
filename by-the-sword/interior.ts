@@ -3,7 +3,7 @@ import {buildFurnishings} from './furnishings'
 import {buildTerrain} from './terrain'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
-import {lightWorkshop} from './lighting'
+import {daylight,lightWorkshop} from './lighting'
 import {canvasTex,flames,seeded,surfaces} from './surfaces'
 import {disposeScene, type WorkshopDefinition} from './room'
 import {hang} from './broadside'
@@ -20,7 +20,7 @@ export const mountRiverGate: WorkshopDefinition['mount'] = context => {
  return {
    trial,
    exhibit(items){display?.(items)},
-   update(ms){animate(ms*.001);steam(ms*.001);trial?.update(ms)},
+   update(ms){animate(ms*.001,player().shift?.minute ?? 420);steam(ms*.001);trial?.update(ms)},
    dispose(){disposeScene(scene)}
  }
 }
@@ -70,7 +70,8 @@ function interior(scene:T.Scene,software:boolean,equipment:WorkshopDefinition['e
  o.position.set(x,y,z);o.scale.setScalar(size);scene.add(o);return o}
  function light(x,y,z,c,power,range){
  const l=new T.PointLight(c,power,range,1.65);l.position.set(x,y,z);scene.add(l);return l}
- const {yard,rubble,hearthLight}=buildTerrain({scene,software,timber,glow,rand,box,flat,lump,brick})
+ const sun=daylight(scene)
+ const {yard,rubble,hearthLight}=buildTerrain({scene,sun,software,timber,glow,rand,box,flat,lump,brick})
  // Boards with open joints, mismatched ends, and a low sloping roof
  const boards=[0x985d34,0x996944,0x835437,0x735137,0xa37956]
  const plank=()=>boards[Math.floor(rand()*boards.length)]
@@ -131,7 +132,7 @@ function interior(scene:T.Scene,software:boolean,equipment:WorkshopDefinition['e
  const y=Math.abs(x)<1.47&&z< -1.84?.037:.005
  const r=.009+rand()**4*.044
  lump(x,y,z,r,.45*r,.74*r,brick,rand()<.28?0xaaa49a:0x2a2622)}
- const drift=software?null:air(scene,glow)
+ const drift=software?null:air(scene,glow,sun.outside)
  const clock=flames(scene,0,.81,-3.26)
  const fire=light(0,1.26,-2.78,0xff7826,8,6)
  const blaze=halo(0,1.18,-2.7,3.6,0xff6515,.58)
@@ -172,7 +173,6 @@ function interior(scene:T.Scene,software:boolean,equipment:WorkshopDefinition['e
  // Crooked plaster houses on both faces of the lane
  const streetWood=new T.MeshBasicMaterial({map:timber.map,vertexColors:true})
  const streetStone=new T.MeshBasicMaterial({map:rubble.map,vertexColors:true})
- scene.background=new T.Color(0xada99c);scene.fog=new T.FogExp2(0x928473,.017)
  // A cooper's deliveries wait across the lane.
  for(const [x,z,r] of [[6.8,-7.73,.46],[7.72,-7.86,.38],[9.35,-.87,.49],[9.11,.04,.4],[1.48,-8.45,.46]]){
  shadow(x,z,1.83,1.68,.023,.7)
@@ -226,7 +226,7 @@ function interior(scene:T.Scene,software:boolean,equipment:WorkshopDefinition['e
  const x=2.61+s*.27
  cyl(x,1.21,-3.65,.144,.083,.056,metal,brass)
  for(let k of [-1,1])box(x+.053*k,1.4,-3.65,.008,.361,.008,metal,brass,0,0,k*.32)}
- const pulse=lightWorkshop({fallback,hoodIron,scene,software,piece,metal,iron,cyl,lit,box,halo,light,batches,streetStone,streetWood})
+ const lights=lightWorkshop({fallback,hoodIron,scene,sun,software,piece,metal,iron,cyl,lit,box,halo,light,batches,streetStone,streetWood})
  const dust=new T.BufferGeometry(),pts=[],colors=[]
  for(let i=0;i<300;i++){
  pts.push(rand()*8-4,rand()*3.5,rand()*7-3.5)
@@ -237,15 +237,16 @@ function interior(scene:T.Scene,software:boolean,equipment:WorkshopDefinition['e
  const sparks=new T.BufferGeometry(),sparksPos=new T.Float32BufferAttribute(new Float32Array(135),3)
  sparks.setAttribute('position',sparksPos)
  scene.add(new T.Points(sparks,new T.PointsMaterial({size:.016,color:0xffad47})))
- return t=>{
- drift?.(t);yard.update(t);clock.value=t;const working=document.querySelector('#working:not(:has(.dawn))')?1:0;motes.position.y=.13*Math.sin(t*.47)
+ return (t:number,minute:number)=>{
+ lights.update(minute)
+ drift?.(t);yard.update(t);clock.value=t;const working=document.querySelector('#working:not(.dawn)')?1:0;motes.position.y=.13*Math.sin(t*.47)
  for(let i=0;i<45;i++){
  const a=(t*(.5+.24*Math.cos(i))+i*.3351)%1
  sparksPos.setXYZ(i,Math.cos(i*74)*.79+.065*Math.sin(t*3+i),.86+a*(1+working*.6),-2.78-.14*Math.sin(i))}
  sparksPos.needsUpdate=true
  fire.intensity=10.8+working*(4+3*Math.sin(t*10))+.64*Math.sin(12*t)+.42*Math.sin(18.4*t)
  fire.intensity+=.88*Math.sin(6.3*t+Math.sin(4.9*t))
- pulse.value=fire.intensity/8-1
+ lights.pulse.value=fire.intensity/8-1
  hearthLight.value=fire.intensity/9
  blaze.material.opacity=.56+.055*Math.sin(12*t)
  }

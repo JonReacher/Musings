@@ -144,15 +144,13 @@ img[data-portrait]{aspect-ratio:7/4;visibility:hidden}
 .toolKinds{display:grid;gap:6px;grid-template-columns:repeat(2,1fr)}
 .toolKinds svg{height:68px;width:100%;display:block}
 .toolKinds button{border:1px solid #725631;background:#17130f;padding:8px 3px}
-#working .dawn{width:100%;border-radius:4px}
-.dawn .moon{animation:moonset 3s linear both}
-.dawn .sun{animation:sunup 3s ease-out both}
-.dawn .daylight{animation:daybreak 3s linear both}
-@keyframes moonset{to{transform:translate(-65px,150px)}}
-@keyframes sunup{0%,34%{transform:translate(35px,95px)}100%{transform:translate(0,0)}}
-@keyframes daybreak{0%,21%{opacity:0}94%,100%{opacity:1}}
-#working:has(.dawn){background:#191b21}
-#working:has(.dawn):before,#working:has(.dawn):after{display:none}
+#working.dawn{
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:black;opacity:0;
+}
+#working.dawn::backdrop{background:transparent}
+#working.dawn::before,#working.dawn::after{display:none}
+body:has(#working.dawn) :is(header,#shop > :not(#world)){visibility:hidden}
 @media(max-width:520px){#families button{font-size:9px;letter-spacing:0;padding:0}}
 @media(max-width:800px){body.designing .receipt{top:25%;font-size:15px}}
 #catalog .billets { display:grid;grid-template-columns:1fr;gap:5px;margin:6px 0 12px }

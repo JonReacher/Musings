@@ -55,7 +55,7 @@ const $=id=>document.getElementById(id)
 const desk=$('desk'),shop=$('shop'),main=document.querySelector('main')
 let tab=-1,station=-1,notice=''
 let expanded=false, openingStep=''
-const available=()=>!shop.inert&&!shop.hidden&&!document.querySelector('dialog[open]:not(#working)')
+const available=()=>!shop.inert&&!shop.hidden&&!document.querySelector('dialog[open]:not(#working),#working.dawn')
 const fp=firstPerson(room,$('world'),open,available,()=>expanded,closeDesk,enabled,sword,style,()=>s,save)
 const equipped=(i:number)=>!!room.equipment[stations[i].id]
 function go(i){
@@ -382,7 +382,7 @@ function landing(){
  '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+(learning(s)?'River Gate':level(s)<30?(s.independent?'Village orders at Smithing 30':'Visitors at Smithing 30'):nextVisitor(s))+'</div>'}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
-const book=ledger(state,action,commit,open,run,()=>go(3),showAssistants)
+const book=ledger(state,action,commit,open,fp.sleep,()=>go(3),showAssistants)
 function welcomeVisitor(){
  if(!available()||busy||s.pending?.length||level(s)<30||document.hidden)return
  const x=s.shift
@@ -416,7 +416,6 @@ function exhibit(){
 }
 function hud(){
  $('log').textContent='Day '+s.day+' · '+clock(s)+' · Journal'
- $('world').style.filter='brightness('+(s.shift.minute<360||s.shift.minute>=1260?.57:s.shift.minute>=1020?.8:1)+')'
  if($('deskTime'))$('deskTime').textContent='D'+s.day+' · '+clock(s).slice(0,5)
 }
 const clockTimer=setInterval(()=>{

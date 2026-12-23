@@ -203,8 +203,7 @@ dialog #close{background:#1a1814}
 #working:after{left:20%;animation-delay:-.7s}
 @keyframes coal{to{transform:translate(30px,-170px);opacity:0}}
 .receipt{position:fixed;z-index:999;left:50%;transform:translateX(-50%);top:12%;background:#191914f5;color:#f8dca4;border:1px solid #a8824e;padding:10px 16px;width:max-content;max-width:88vw;pointer-events:none;text-align:center}
-#world{transition:filter 2s}
-body:has(#working) #world{animation:glow .65s infinite alternate}
+body:has(#working:not(.dawn)) #walkCanvas{animation:glow .65s infinite alternate}
 @keyframes glow{to{filter:brightness(1.23) sepia(.24)}}
 #deskTime{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
 @media(max-width:390px){#shop #funds{font-size:14px;flex-wrap:wrap}#shop #funds button{padding:5px;font-size:11px}#deskTime{font-size:12px}}

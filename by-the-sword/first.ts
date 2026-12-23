@@ -6,6 +6,7 @@ import type {PadFrame} from './gamepad'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
 import {follow,navigation,walkLimits} from './walking'
+import {bedtime} from './dawn'
 
 export {navigation}
 
@@ -40,6 +41,8 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const pos=new T.Vector3(...spawn.position),point=new T.Vector3()
  let lastRender=0,yaw=spawn.yaw,pitch=spawn.pitch,previous=0,raf=0,stride=.5,sway=0,nearest=-1
  let walk:{station:number, itemId?:number, advance:ReturnType<typeof follow>} | undefined
+ let night:ReturnType<typeof bedtime> | undefined
+ let lastMinute:number|undefined
  let joyX=0,joyZ=0,drag=null,running=false,dirty=true,covered=false
  let padX=0,padZ=0,usingPad=false
  const keys=new Set<string>(),clamp=(a,b,c)=>Math.min(c,Math.max(b,a))
@@ -222,9 +225,30 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    if(press==='x'){pause();arrive(5)}
    if(!walk&&(press==='a'||press==='rt'))target()
  }
+ function sleep(advance:()=>void){
+   if(!running||night||!equipment.rest||!active()||!opened())return
+   pause()
+   sway=0
+   night=bedtime(equipment.rest,room,pos,yaw,pitch,advance)
+ }
+ function wake(){
+   if(!night)return
+   const view=night.close()
+   night=undefined
+   yaw=view.yaw;pitch=view.pitch
+   clear();dirty=true
+ }
  function tick(ms){
  if(!running)return
  raf=requestAnimationFrame(tick)
+ if(night){
+   previous=ms
+   if(night.frame(ms,camera)){
+     mounted.update(ms);draw(scene)
+     return
+   }
+   wake()
+ }
  if(!active()){
    if(!covered){release();clear();audio.volume();covered=true}
    previous=ms
@@ -236,7 +260,10 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  let x=held('d')-held('a')+joyX+padX,z=held('s')-held('w')+joyZ+padZ
  const oldX=pos.x,oldZ=pos.z
  let moving=false,finish=false,walked=0
- if(software&&!trial?.active&&!dirty&&!walk&&!keys.size&&!joyX&&!joyZ&&!padX&&!padZ&&ms-lastRender<(opened()?1500:160))return
+ // A new shift minute needs its own sky even behind an idle journal.
+ const minute=player()?.shift?.minute
+ if(software&&minute===lastMinute&&!trial?.active&&!dirty&&!walk&&!keys.size&&!joyX&&!joyZ&&!padX&&!padZ&&ms-lastRender<(opened()?1500:160))return
+ lastMinute=minute
  lastRender=ms
  if(trial?.active && equipment.knight){
  // Keep the dummy framed while circling and changing distance.
@@ -366,6 +393,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  // The object viewer hides this room temporarily. Only a real exit releases it.
  function set(on:boolean){
    if(signal.aborted)return
+   if(!on)wake()
    pause();audio.volume();cancelAnimationFrame(raf);running=on;covered=false
    if(on){
      if(!renderer)init()
@@ -390,5 +418,5 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    const mark=marks[index]
    return !!mark && Math.hypot(mark.at[0]-pos.x,mark.at[2]-pos.z)<2.18
  }
- return {go,pad,nearby,restoreMouse,exhibit(items){mounted?.exhibit(items)},set,pause,dispose,ready,listen:unlock}
+ return {go,pad,nearby,restoreMouse,exhibit(items){mounted?.exhibit(items)},set,pause,sleep,dispose,ready,listen:unlock}
 }

@@ -13,6 +13,7 @@ for (const script of [
   'accounts.browser.test.cjs',
   'apprenticeship.browser.test.cjs',
   'first-weapon.browser.test.cjs',
+  'nightfall.browser.test.cjs',
   'incident.browser.test.cjs',
   'fp.test.cjs',
   'career.test.cjs',

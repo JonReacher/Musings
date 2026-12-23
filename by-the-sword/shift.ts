@@ -17,7 +17,6 @@ function identifyOrders(x) {
     o.orderId ??= 'village-'+(x.orderSerial=(x.orderSerial??0)+1)
   }
 }
-import { nightSky } from './dawn'
 import { emblem, roll, ranks, record, lots, toolBatches, charcoalBatch } from './craft'
 import { level, materials, recipes } from './smithy'
 export const minutesPerSecond = 15
@@ -226,7 +225,7 @@ export function restBlock(s) {
   return 'Finish the master’s lessons and make ten more nails before resting.'
 }
 
-// Recheck at commit, including stale activations after the sleep animation.
+// Recheck at blackout, including stale activations of the cot.
 export function rest(state) {
   if (restBlock(state.shop)) return false
   const s = state.shop,
@@ -416,18 +415,16 @@ export function deliver(state, o) {
 export let busy: any = null
 export function work(s, label, seconds, tone, finish, interactive = false) {
   if (busy) return
-  const sleep = label === 'Until morning'
   busy = s
   const d = document.createElement('dialog')
   d.id = 'working'
   d.oncancel = (e) => e.preventDefault()
   d.innerHTML =
     '<small>RIVER GATE · AT WORK</small><h2></h2><progress max="1"></progress><p></p>'
-  if (sleep) d.querySelector('small').textContent = 'RIVER GATE · REST'
   d.querySelector('h2').textContent = label
   d.querySelector('h2').insertAdjacentHTML(
     'afterend',
-    (sleep ? nightSky : emblem(label)) + '<div id="temper"></div>',
+    emblem(label) + '<div id="temper"></div>',
   )
   document.body.append(d)
   d.showModal()
@@ -437,7 +434,7 @@ export function work(s, label, seconds, tone, finish, interactive = false) {
   let beat = -1
   const timer = setInterval(() => {
     const elapsed = (performance.now() - start) / 1000
-    if (!sleep && Math.floor(elapsed * 1.6) !== beat) {
+    if (Math.floor(elapsed * 1.6) !== beat) {
       beat = Math.floor(elapsed * 1.6)
       tone(
         /Refining|Salvage/i.test(label)
@@ -463,10 +460,6 @@ export function work(s, label, seconds, tone, finish, interactive = false) {
       xp = s.xp,
       serial = s.serial
     finish()
-    if (sleep) {
-      tone(530)
-      return
-    }
     const delta = s.stock
       .map((v, i) =>
         v === before[i]

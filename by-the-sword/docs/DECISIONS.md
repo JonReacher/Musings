@@ -530,3 +530,9 @@ Keep a customer’s fixed request separate from the changing stock offer. A part
 Show both starts together before describing the apprenticeship. Keep the Guide available on the title screen, where a reader may have no career yet. Use the journal for advice about the current save. Reading instructions must leave that save alone.
 
 Keep one continuous page so the reader can follow the first shift through to a dagger. Give Jobs and Contests their own shortcuts so a smith checking a score or following a sword can go straight there. Reuse the second row of controls for jumps and keep the current topic in step with scrolling. Explain the decision first, then give the numbers. A grind of 55 can prevent delivery. A high price can leave the owner too little to compete.
+
+## 2026-12-23 · D10 · Nightfall and waking up
+
+Use the saved shift minute for daylight at River Gate. A smith reading the journal can take as long as needed. Arriving home at the same time should show the same sky after work, travel or reload. Keep fire and lamplight separate from the sky, including in the Performance lighting bake. Keep station labels outside the lighting pass.
+
+At the cot, move only the camera. Keep the smith on walkable ground and turn toward the anvil and hearth under cover of black. Use the same [rest action](../shift.ts) for both motion settings. Save the result during the blackout, before the rise. Reloading before that point leaves the earlier shift available. Reloading afterwards preserves the first morning and its guard. The animation has no calendar of its own.

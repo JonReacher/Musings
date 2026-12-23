@@ -316,7 +316,7 @@ export function framing({
 
 // Soft-edged curtains of light, tapered at the transom. Fade as the
 // camera crosses the plane to avoid bright stripes at grazing angles.
-export function air(scene: T.Scene, glow: T.Texture) {
+export function air(scene: T.Scene, glow: T.Texture, outside: T.Color) {
   const time = { value: 0 }
   for (const [x, width] of [
     [2.18, 0.68],
@@ -330,7 +330,7 @@ export function air(scene: T.Scene, glow: T.Texture) {
         transparent: true,
         depthWrite: false,
         blending: T.AdditiveBlending,
-        uniforms: { origin: { value: x }, width: { value: width }, time },
+        uniforms: { origin: { value: x }, width: { value: width }, time, outside: { value: outside } },
         vertexShader: `uniform float origin,width; varying vec2 v; varying float fade;
        void main(){
          v=uv;
@@ -338,11 +338,11 @@ export function air(scene: T.Scene, glow: T.Texture) {
          fade=smoothstep(.0,.8,abs(dot(cameraPosition-p,normalize(vec3(0.,3.59,2.84)))));
          gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
        }`,
-        fragmentShader: `varying vec2 v; varying float fade; uniform float time;
+        fragmentShader: `varying vec2 v; varying float fade; uniform float time; uniform vec3 outside;
        void main(){
          float a=sin(3.14159*v.x)*smoothstep(0.,.62,v.y)*(1.-smoothstep(.92,1.,v.y));
          a*=.82+.11*sin(39.*v.x)+.07*sin(11.*v.x+time*.42);
-         gl_FragColor=vec4(.74,.82,1.,.069*a*fade);
+         gl_FragColor=vec4(vec3(.74,.82,1.)*outside,.069*a*fade);
        }`,
       }),
     )

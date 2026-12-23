@@ -67,6 +67,16 @@ Open **Menu → Guide** from the title or workshop. Press **P**, then **Q**, or 
 
 Run [the Guide check](guide.browser.test.cjs) with `node guide.browser.test.cjs` on the served build. At 1280 × 720 it checks the visible instructions, keyboard and simulated Xbox navigation, unchanged progress and the refusal in Inspect.
 
+### Nightfall and waking up
+
+The sky and the light through the doors follow the time on **Journal**. Reading leaves the clock where it is. After dark, follow the light on the path to the forge.
+
+Choose **Rest → Rest until morning** at the cot. You wake facing the Forge at 07:00 with 120 stamina. Close the journal with **Escape**, **B** or **Close** to walk again. Work or travel before sleeping again. To skip the camera movement and use a short fade, turn on reduced motion on your device.
+
+Taking the road overnight keeps your current stamina. Midnight still brings wages and village order deadlines. If you get home at 00:24, you can sleep until 07:00 that morning without crossing another midnight.
+
+Run `node nightfall.browser.test.cjs` on the served build to compare the same hour after work, travel and reload in Performance and High.
+
 ### Move a saved game to another computer
 
 1. On the title screen, choose **Load Game → Download JSON** beside your autosave or a named save. In the workshop, **Rest → Download current game (.json)** captures your current progress, even if browser storage is full.
@@ -382,7 +392,7 @@ Run `npm ci` once, then `npm run dev`. Open http://127.0.0.1:3100 and refresh af
 
 The [River Gate definition](riverGate.ts) supplies the spawn, walkable areas, obstacles, equipment and sound positions. See [workshop interfaces](docs/CAREER_INTERFACES.md#workshop-definition) for how stations reach the shared career. Run `node workshop.browser.test.cjs` with the built game served on port 3000 to check a relocated Forge in an isolated browser. This check also runs in `node test.cjs`.
 
-The River Gate scene entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and lighting.ts for lights and final mesh assembly. Keep their call order stable to preserve seeded variation. [first.ts](first.ts) handles input, footsteps, the camera and station arrivals. [walking.ts](walking.ts) checks collision, plans routes and measures movement along them. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions, partNames.ts maps stable design IDs to display names, and dawn.ts supplies the sleep illustration. The generated app.js and app.css come from these modules.
+The River Gate scene entry point is interior.ts. It calls terrain.ts for the ground and village, furnishings.ts for the workshop furniture and [lighting.ts](lighting.ts) for daylight, lamps and final mesh assembly. Keep their call order stable to preserve seeded variation. [first.ts](first.ts) handles input, footsteps, the camera and station arrivals. [dawn.ts](dawn.ts) moves the camera at the cot and calls the existing rest action during the blackout. [walking.ts](walking.ts) checks collision, plans routes and measures movement along them. exhibits.ts owns inventory-driven models. toolGoods.ts owns Tools transactions and partNames.ts maps stable design IDs to display names. The generated app.js and app.css come from these modules.
 
 Run `node tools.test.cjs` and `node career.test.cjs` with the built game served on port 3000. The simulation checks in economy.test.ts, mechanics.test.ts and yard.test.ts run through esbuild with the Node platform and CSS loader set to empty.
 

@@ -15,7 +15,7 @@ Send **“Continue By The Sword debug.”** Start the first open row below, or n
 | [D07 · Make the first dagger](#d07--make-the-first-dagger) | D06 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d07--make-the-first-dagger) |
 | [D08 · Explain every job](#d08--explain-every-job) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d08--explain-every-job) |
 | [D09 · A Guide for a first playthrough](#d09--a-guide-for-a-first-playthrough) | D07–D08 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d09--a-guide-for-a-first-playthrough) |
-| [D10 · Nightfall and waking up](#d10--nightfall-and-waking-up) | D02, D04 | Open |
+| [D10 · Nightfall and waking up](#d10--nightfall-and-waking-up) | D02, D04 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d10--nightfall-and-waking-up) · Laptop check open |
 | [D11 · Confirm JSON downloads](#d11--confirm-json-downloads) | Current build | Open |
 | [D12 · Replay the first eight days](#d12--replay-the-first-eight-days) | D01–D11 | Open |
 
