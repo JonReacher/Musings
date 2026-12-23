@@ -59,30 +59,43 @@ export function reserveWeekly(s:Shop, town:string, order:Pick<WeeklyStock,'metal
 // Emergency work for a smith who cannot afford the missing ingredients.
 // Top up just one dagger, including the fuel to refine and forge it.
 export const forageMinutes = 360
-export function forageOffer(state) {
-  const s = state.shop
+export function daggerShortfall(s: Shop) {
   const {metal,fuel} = rawInputs(s,3,1)
   const blade = forgeCost(3,1)
   const ready = s.stock[blade.mat] >= blade.bars || billets.some(b => bundles(s,b.id)>0)
   const [burn,smelt,wrought] = refiningCosts(s)
   const halfDone = s.stock[3] >= wrought.input[1] || s.items.some(item => !item.id && item.tier <= 2)
-  // A novice can tie up all the ore in bars before learning to forge.
-  // Keep one batch of paying tool work within reach even then.
-  const needsPractice = s.independent && level(s) < 10
-  const iron = !needsPractice && (ready || halfDone) ? 0 : Math.max(0,metal-s.stock[2])
+  const iron = ready || halfDone ? 0 : Math.max(0,metal-s.stock[2])
   const needed = ready ? blade.charcoal : halfDone ? fuel-smelt.charcoal : fuel
   const wood = Math.floor(s.stock[0]/burn.input[1]) * burn.output[1]
-  const coal = Math.max(0,needed-s.stock[1]-wood)
+  return {iron, coal:Math.max(0,needed-s.stock[1]-wood)}
+}
+
+export function forageOffer(state) {
+  const s = state.shop
+  // A penniless apprentice with all their iron in bars can still make
+  // and sell nails to pay Nell. The extra ore is never part of her quote.
+  const needsTools = (s.independent && level(s) < 10) ||
+    (s.apprentice?.nellVisit === 0 && !state.silver && !s.shift.goods.some(Boolean))
+  const missing = daggerShortfall(s)
+  const iron = needsTools && !s.stock[2] ? 1 : missing.iron
+  const coal = missing.coal
   return { iron, coal, allowed:state.silver < iron*ore + coal*charcoal }
 }
 
 // Use the same recipes and substitutes as foraging. A pickup can change
 // the shopping list on the road, so work it out again at the stall.
-export function nellOrder(state: Career, missing?: ReturnType<typeof forageOffer>) {
+export function nellOrder(state: Career) {
   const s = state.shop!
   if (s.apprentice?.nellVisit !== 0 || !firstWeapon(s) || s.pending.length || state.active) return
-  const {iron,coal} = missing ?? forageOffer(state)
-  if (!iron && !coal) return
+  const {iron,coal} = daggerShortfall(s)
+  if (!iron && !coal) {
+    // Use local ore first. With the blade covered, one spare fuel lot
+    // teaches checkout without asking the smith to buy the ore twice.
+    if (s.stock[4] < 2 && !billets.some(b=>bundles(s,b.id)) &&
+        state.travel?.destinations.at(-1) !== 'Wulfhamstead') return
+    return {ore:0, charcoal:1, list:'1 spare charcoal', price:charcoal, spare:true}
+  }
   const list = [iron && iron+' iron ore',coal && coal+' charcoal'].filter(Boolean).join(' and ')
   return {ore:iron, charcoal:coal, list, price:iron*ore + coal*charcoal}
 }

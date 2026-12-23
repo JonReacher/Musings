@@ -508,3 +508,11 @@ Send a new apprentice to Wulfhamstead while Acworth still has all four metal lot
 Use [the foraging calculation](../supplies.ts) for what the blade needs. Nell and the master count usable wood, fuel and iron already in the shop. The [market](../supply-shop.ts) shows just the missing kinds of goods and lets the player buy extra. Keep the full stall under Other business. Keep ordinary markets, the daily charcoal purchase and Wulfric’s introduction available.
 
 Record the [paid arrival](CAREER_INTERFACES.md#session-19--first-morning-and-the-apprenticeship) with the receipt. A player may spend the ore later or visit another market. Neither should bring back a completed lesson. The existing log shows where the wagon is. Only arrival in Acworth opens River Gate. Leave earlier graduates, XP and dagger eligibility alone.
+
+## 2026-12-23 · D07 · Make the first dagger
+
+Pay 22 Smithing XP once for completing the three guided scrap lessons. The last nails and both iron recipes then bring the apprentice to Smithing 10. More practice still improves a player’s technique. Replaying a passed section gives no further XP. Keep independent lessons optional and preserve the timing and costs of reserved work.
+
+Use [Nell’s receipt](../market.ts) and the [journey log](../atlas/roads.ts) to check the first guided purchase and actual return to Acworth. A new apprentice who bought ore locally may refine it first, then learn checkout with a spare charcoal. A smith who spent the last silver can sell nails. Keep emergency foraging available when the rack is empty. Earlier graduates keep their access. Losing a blank spends its materials and leaves both the lessons and the trip complete.
+
+Keep Edwin’s visit separate from the mill’s reaction to a public sale. The first personal horseshoe batch gives him a reason to call from day four, even when both tool orders fit into the same morning. Selling the shoes now can fund the trip. Saving them lets the smith take his nine silver later without making another batch. His offer can wait while the smith forges.

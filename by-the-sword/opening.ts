@@ -3,6 +3,19 @@ import type { Shop } from './smithy'
 
 export const openingNailBatches = 3 // Osric and two batches for the rack.
 const [nails, shoes] = toolBatches
+export const lessonXP = 22
+
+// The three guided stations together close the gap left by the opening
+// tools and iron recipes. Old graduates below Smithing 10 get the same
+// credit on restore. Never change an established smith's paid challenges.
+export function creditLessons(s: Shop) {
+  const a = s.apprentice
+  if (!a || a.lessonCredit || !a.hammer || !a.quench || !a.grind ||
+      a.first || a.replacement || a.forged || a.firstLightDelivered) return
+  if (a.training !== 'nails' && (a.training || s.xp >= 100)) return
+  a.lessonCredit = true
+  s.xp += lessonXP
+}
 
 // Only personal work meets the assignments. Keep enough for everything
 // still ahead, including the ten nails made after the free scrap lessons.

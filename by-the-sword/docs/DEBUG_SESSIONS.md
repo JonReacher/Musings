@@ -12,7 +12,7 @@ Send **“Continue By The Sword debug.”** Start the first open row below, or n
 | [D04 · Travel all the way home](#d04--travel-all-the-way-home) | Current build | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d04--travel-all-the-way-home) |
 | [D05 · Choose a town on Xbox](#d05--choose-a-town-on-xbox) | D04 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d05--choose-a-town-on-xbox) · [Physical Xbox open](INPUT_ACTIONS.md#physical-controller-check) |
 | [D06 · Nell teaches one purchase](#d06--nell-teaches-one-purchase) | D02–D05 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-22--d06--nell-teaches-one-purchase) |
-| [D07 · Make the first dagger](#d07--make-the-first-dagger) | D06 | Open |
+| [D07 · Make the first dagger](#d07--make-the-first-dagger) | D06 | [Verified · scripted checks](DEVELOPMENT_LOG.md#2026-12-23--d07--make-the-first-dagger) |
 | [D08 · Explain every job](#d08--explain-every-job) | Current build | Open |
 | [D09 · A Guide for a first playthrough](#d09--a-guide-for-a-first-playthrough) | D07–D08 | Open |
 | [D10 · Nightfall and waking up](#d10--nightfall-and-waking-up) | D02, D04 | Open |
@@ -21,7 +21,7 @@ Send **“Continue By The Sword debug.”** Start the first open row below, or n
 
 ## A route to test
 
-This is a **proposed test run** for Learn with the master. The [current build](GAME_DESIGN.md#from-knife-to-sword) still requires day eight. Keep independent careers free to skip instruction, trade locally and choose their own customers. In either career, the player must open the Forge to do their own forging, including practice.
+The [guided route](GAME_DESIGN.md#from-knife-to-sword) starts with Learn with the master. Keep independent careers free to skip instruction, trade locally and choose their own customers. In either career, the player must open the Forge to do their own forging, including practice.
 
 | When | What the player does | What to check |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ This is a **proposed test run** for Learn with the master. The [current build](G
 
 **First shift.** A new apprentice spends 35 of 53 stamina on the first tools, 10 on charcoal and eight on the final nails. The direct route finishes at 11:30.
 
-**Tuning to try in D07.** The work through both iron recipes earns 78 XP. Try awarding the missing 22 XP once for completing the three guided scrap lessons. That reaches Smithing 10 without filler orders. Verify these numbers in play. Day two is an example, never an unlock date.
+**D07 tuning.** Completing the three guided scrap lessons earns 22 Smithing XP once. Together with 78 XP from tools, fuel and iron, this reaches Smithing 10. Day two is an example, never an unlock date.
 
 ## Session briefs
 

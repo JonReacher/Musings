@@ -1,4 +1,5 @@
-import { openingNailBatches } from './opening'
+import { journeyState, type JourneyLog } from './atlas/roads'
+import { creditLessons, openingNailBatches } from './opening'
 import { post } from './cashbook'
 import type { Career } from './career'
 import { recordDemand } from './demand'
@@ -28,6 +29,7 @@ export type Apprenticeship = PracticeProgress & {
   morning?: 'welcome' | 'nails' | 'forge' | 'pay'
   training?: 'tools' | 'nails' | 'sleepFuel' | 'fuel' | 'charcoal' | 'begin' | Lesson | 'sleepHeat'
   nellVisit?: number // Zero after the last nails, then the paid arrival. Older graduates owe no trip.
+  lessonCredit?: boolean
   toolDays: number[]
   shoes?: boolean
   edwin?: 'accepted' | 'delivered' | 'declined'
@@ -66,13 +68,18 @@ export function guidedLesson(s: Shop): Lesson | undefined {
   if (phase === 'hammer' || phase === 'quench' || phase === 'grind') return phase
 }
 
-export function daggerWait(s: Shop) {
+// The receipt identifies the paid arrival. The journey log records the
+// return, including after a reload. Older graduates have no visit to prove.
+export function daggerWait(s: Shop, travel?: JourneyLog) {
   const a = s.apprentice
-  if (!a || a.firstLightDelivered) return ''
-  if (a.training) return 'Finish the master’s lessons first.'
-  if (!a.shoes || a.toolDays.length < 3)
-    return 'Work at Tools on three days, including one batch of horseshoes.'
-  return s.day < 8 ? 'Dagger practice starts on day 8.' : ''
+  if (!a || a.firstLightDelivered || a.first || a.replacement) return ''
+  if (a.morning || a.training) return 'Finish the master’s lessons first.'
+  if (!a.shoes) return 'Make four horseshoes at Forge → Tools.'
+  if (a.nellVisit == null || a.forged) return ''
+  const { completed, current, underway } = journeyState(travel)
+  if (!a.nellVisit || completed[a.nellVisit-1] !== 'Wulfhamstead')
+    return 'Buy supplies from Nell in Wulfhamstead, then return to Acworth.'
+  return underway || current !== 'Acworth' ? 'Travel home to Acworth to use the Forge.' : ''
 }
 
 // Keep the first paid blank safe until the apprentice has passed each station.
@@ -113,8 +120,10 @@ export function trainingStep(s: Shop, action: string) {
   return true
 }
 
-export function passSection(a: Apprenticeship | Independent, stage: Lesson, index: number) {
-  const training = 'training' in a && a.training
+export function passSection(s: Shop, stage: Lesson, index: number) {
+  const a = s.apprentice ?? s.independent
+  if (!a) return false
+  const training = s.apprentice?.training
   if (a[stage] || (training && training !== stage) || (a.sectionsDone?.[stage] ?? 0) !== index) return false
   if (stage !== 'quench' && index < 2) {
     a.sectionsDone ??= {}
@@ -123,15 +132,20 @@ export function passSection(a: Apprenticeship | Independent, stage: Lesson, inde
     delete a.sectionsDone?.[stage]
     if (a.sectionsDone && !Object.keys(a.sectionsDone).length) delete a.sectionsDone
     a[stage] = true
-    if ('training' in a && a.training) {
-      a.training = stage === 'hammer' ? 'quench' : stage === 'quench' ? 'grind' : 'nails'
-    }
+    if (s.apprentice?.training)
+      s.apprentice.training = stage === 'hammer' ? 'quench' : stage === 'quench' ? 'grind' : 'nails'
+    creditLessons(s)
   }
   return true
 }
 
+function stableOffer(a: Apprenticeship) {
+  // Keep the earlier route for smiths who worked two days before shoes.
+  return !a.edwin && (a.shoes || a.toolDays.length >= 2)
+}
+
 export function earliestVisit(a: Apprenticeship, trusted: boolean) {
-  if (!a.sale || a.swordDelivery) return a.nextDay
+  if (stableOffer(a) || !a.sale || a.swordDelivery) return a.nextDay
   return Math.max(a.nextDay, trusted ? 17 : Math.max(12,a.sale.day+3))
 }
 
@@ -143,7 +157,7 @@ export function invite(state: Career) {
   if (!a || a.firstLightDelivered || a.morning || a.training || a.invitation != null || state.active ||
       groups(s).length || s.day < earliestVisit(a,trusted)) return
   const progress = state.count - a.lateKnives
-  if (!a.edwin && a.toolDays.length >= 2) a.invitation = 'shoes'
+  if (stableOffer(a)) a.invitation = 'shoes'
   else if (a.edwin === 'accepted') return
   else if (!progress && a.second && a.sale)
     a.invitation = 0
