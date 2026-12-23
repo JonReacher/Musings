@@ -1,8 +1,8 @@
 # By The Sword · Current handoff
 
-## Sandbox complete through 36 · Character roster drafted
+## Sandbox complete through 36 · 150 customer profiles drafted
 
-The [100-customer roster](CHARACTERS.md) and [structured profiles](CHARACTERS.json) are a separate design task based on publication `453b41f`. The game still loads 15 buyers. No save, release file or playable order changed.
+The [150-customer roster](CHARACTERS.md) and [structured profiles](CHARACTERS.json) are a separate design task based on publication `453b41f`. The expansion from `e5f9ae5` adds 20 knights, 10 professional fighters and 20 outlaws. The game still loads 15 buyers. No save, release file or playable order changed.
 
 **[Session 36 · Integration](DEVELOPMENT_LOG.md#2026-12-23--36--integration)** closes the [numbered sandbox roadmap](CAMPAIGN_ROADMAP.md#sandbox-development). The next check is a hands-on playtest. No Session 37 is scheduled. The [debug sequence](DEBUG_SESSIONS.md) is separate. See [debug scope](#debug-scope) for the reported D12 closeout.
 
@@ -12,7 +12,7 @@ The [100-customer roster](CHARACTERS.md) and [structured profiles](CHARACTERS.js
 
 | Progress | Current state |
 | --- | --- |
-| Character design | Checked 100 unique buyers, 300 distinct personal requests within their respective profiles, all 12 towns and reach in 512 sample networks. Playable access, save migration, economy and player response at this scale remain untested. |
+| Character design | Checked 150 unique buyers, 450 requests, all 12 towns and reach in 512 sample networks. Each new outlaw requests three different weapon types. Playable access, save migration, economy and player response at this scale remain untested. |
 | Character implementation | First reproduce the [three-slot repeat case](CHARACTERS.md#before-enabling-the-expansion) in a simulation with a matching mace binding and polearm banner. Preserve existing worlds and test the larger network separately. |
 | Last verified numbered session | **[36 · Integration](DEVELOPMENT_LOG.md#2026-12-23--36--integration)**. Sessions 01–08 and 11–36 passed their scripted checks. Hardware checks for 09–10 remain open. |
 | Current numbered session | None. All 16 sandbox rows have passed their scripted checks. [Release checks](CAMPAIGN_ROADMAP.md#release-checks) and the [integration comparisons](CAREER_INTERFACES.md#session-36--integration) remain available for regressions. |
@@ -107,7 +107,7 @@ The development build uses Q/E and Z/C for the two menu rows and arrows or WASD 
 
 Session 10 shipped at `920e651`. The performance release reached `main` at `9040a0f`. The [public game](https://jonragland.com/by-the-sword/) uses the [release workflow](../README.md#publishing) on `main`. The isolated test careers belong to the development build. Keep the preview private. The [portrait checks](../portraits.browser.test.cjs) passed for advice, returning from Mara’s offer, missing artwork, one deposit and unchanged inventory on acceptance and reload.
 
-The [character roles](GAME_DESIGN.md#roles-in-early-england) and [desktop-only scope](GAME_DESIGN.md#desktop-only) are design updates. Phone playability is outside the release checks.
+The [50 additions](CHARACTERS.md#the-50-additions) are proposals for future careers. Preserve saved contacts, including any distant ties. The [character roles](GAME_DESIGN.md#roles-in-early-england) and [desktop-only scope](GAME_DESIGN.md#desktop-only) are design updates. Phone playability is outside the release checks.
 
 The numbered sandbox sequence is complete. Keep [gift arrival and morning visitors](CAREER_INTERFACES.md#session-36--integration) consistent across changes to the calendar. Protect personal forging and the option to refuse. Keep [succession and recovery](CAREER_INTERFACES.md#session-35--succession) voluntary. Keep each [returned heirloom and named balance](CAREER_INTERFACES.md#session-34--return) linked to its original receipt. Preserve [the calendar, stock and flags](CAREER_INTERFACES.md#session-33--seasons-and-kingdoms). Keep [promises and witnesses](CAREER_INTERFACES.md#session-32--allegiance-and-influence), [cargo](CAREER_INTERFACES.md#session-31--cargo-and-favors), staff commitments, gift letters and named favors intact. Use the actual deal, owner, audience and accepted terms for any reaction. Personal trust, regional standing and allegiance have separate meanings. Keep the 100-buyer fixture out of new careers. Preserve [the departure fixture](../campaign-fixture.ts) and [saved choices](CAREER_INTERFACES.md#session-20--the-disputed-sale). A second location remains [optional](CAMPAIGN_ROADMAP.md#optional-workshops). Follow [session closeout](SESSIONS.md#finish-a-session).
 
@@ -119,7 +119,7 @@ The owner reports D01–D12 complete. The starting revision still lists [D12](DE
 
 | Topic | Last known state | Where to resume |
 | --- | --- | --- |
-| Customers | [Eight groups](CHARACTERS.md) cover the original 15 buyers, four patrons, four fighters, 14 demo-only characters, the Outlaw King and 62 new roles. | Keep the [role constraints](GAME_DESIGN.md#roles-in-early-england), approved portraits, distinct identities and saved obligations. Test both patrol outcomes before giving the patrolman orders. |
+| Customers | [Eight groups](CHARACTERS.md) cover the original 15 buyers, four patrons, four fighters, 14 demo-only characters, the Outlaw King and 112 new roles. | Keep the [role constraints](GAME_DESIGN.md#roles-in-early-england), approved portraits, distinct identities and saved obligations. Test both patrol outcomes before giving the patrolman orders. |
 | Saves | Work or travel after waking to re-enable Rest. Save, load and download remain available. Check the requested filename in browser downloads. [Import JSON](../title-screen.ts) previews the save and asks before replacing the autosave. Browser settings and other saves stay local. Download **Before Eadric** and the heir separately. | Keep the [file check](../save-file.test.ts) in sync. Test a [JSON transfer](../save-file.browser.test.cjs) with cargo on the road and staff work reserved. |
 | Assistants | [Six workers](../assistants.ts) share the stable, staff bench and workshop stock. Each can collect local goods without a mount or take a [trade trip](../trade-trips.ts) with a free horse. Count both members of a pair on each leg. | Preserve [pattern reservations](CAREER_INTERFACES.md#session-30--specialists-and-patterns) and [cargo](CAREER_INTERFACES.md#session-31--cargo-and-favors) across payroll, handover and return. Recheck [six simultaneous trips across the season](../integration.test.ts) and [the interrupted bench](../succession.test.ts) after changes to staff work. |
 | Special swords | [Enid’s two deliveries](SPECIAL_SWORDS.md#two-swords-for-lady-enid) passed on reload. The earlier letter no longer shares Blue Heron’s displayed number. | Follow [Blue Heron](../succession.test.ts) from Lady Enid to Agnes and Eadric. Keep the original and its matching order distinct. Leave missing IDs unrecorded. |

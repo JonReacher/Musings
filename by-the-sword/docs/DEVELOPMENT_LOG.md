@@ -1248,3 +1248,11 @@ Started at `453b41f` on `work` after Session 36. Added [the categorized list](CH
 Checked unique IDs and names, 12 atlas towns, 300 requests with three different weapon and fitting combinations per buyer, valid part IDs and affordability of Common Tier I work even at 80% of the purse. For seeds 0 through 511, two local ties, one work or story tie and one seeded distant choice reached 100 profiles from each of Osric, Nell and Cenric without using outgoing ties from Wren or the patrolman. This tests graph structure. It does not simulate trust, funds, availability or a player’s decisions.
 
 For implementation, start with the first repeat on a three-slot weapon in [customer trade](../customer-trade.ts). Check a matching binding on a mace and a matching banner on a polearm before expanding the network. Save upgrades, playable balance, performance, physical controls and the Session 36 player checks remain open. No game tests ran for this design change.
+
+## 2026-12-23 · Fifty more customers
+
+Started at `e5f9ae5` on `work`. Added 20 knights, 10 professional fighters and 20 outlaws to [the roster](CHARACTERS.md) and [profile data](CHARACTERS.json). Updated the design, decisions and handoff. The only changes to the first 100 profiles are the proposed distant contact options for Baldric, Lark and Alys. The playable roster remains at 15.
+
+Verified 150 unique names and IDs across 12 towns. All 450 requests use valid fittings and fit their buyer’s purse at 80% for Common Tier I work. The 60 new outlaw orders cover all five weapon types 12 times each. All 512 sampled networks reached all 150 people starting separately with Osric, Nell and Cenric, even with no referrals from Wren or Beorn.
+
+This was a design check. No game tests ran. Actual introductions, performance, balance and save migration at 150 remain untested. Start implementation with the [repeat purchase check](CHARACTERS.md#before-enabling-the-expansion) for a matching mace binding and polearm banner. Keep the Session 36 hands-on checks open.

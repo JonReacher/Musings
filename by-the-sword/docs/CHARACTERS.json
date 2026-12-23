@@ -8,7 +8,8 @@
     "contacts": "Two neighbours and one work or story tie are fixed. Choose one of the two distantOptions once per new career, from a separate stream. The distant pools are proposals for the expansion only. Keep saved ties and offers.",
     "guard": "Apply existing commission, introduction, survival and faction rules first. Never unlock Edric by visiting alone. Never give the fallen patrolman a repeat sale. Wren does not refer.",
     "identity": "Preserve scriptName, existing roles, approved portraits and ties. Proposed names include Hereward, Wystan and Beorn. Casting, dress, titles and buying authority are suggestions where the source is silent. All captains are men.",
-    "weapon": "Numbers match smithy.ts and partNames.ts. All repeated requests use grade I parts. Gate on available skill and preserve the separate requirements of story commissions."
+    "weapon": "Numbers match smithy.ts and partNames.ts. All repeated requests use grade I parts. Gate on available skill and preserve the separate requirements of story commissions.",
+    "expansion": "The 50 additional profiles carry an addition field. For new 150-buyer worlds only, Baldric, Lark and Alys have revised distant options. Existing saves retain every contact."
   },
   "buyers": [
     {
@@ -2150,7 +2151,7 @@
         "runa"
       ],
       "distantOptions": [
-        "linnet",
+        "eirik",
         "edwin"
       ],
       "scripted": false,
@@ -3159,8 +3160,8 @@
         "tobin"
       ],
       "distantOptions": [
-        "orman",
-        "iven"
+        "aldous",
+        "corwin"
       ],
       "scripted": false,
       "homeBasis": "Proposed",
@@ -4858,7 +4859,7 @@
       ],
       "distantOptions": [
         "wat",
-        "audrey"
+        "moss"
       ],
       "scripted": false,
       "homeBasis": "Proposed",
@@ -6251,6 +6252,3151 @@
       "sex": "Female",
       "portraitBasis": "Proposed",
       "buyingFor": "Hospice work, lay brothers and escort"
+    },
+    {
+      "id": "aldous",
+      "name": "Sir Aldous the Ferryman’s Son",
+      "category": "Knights and fighters",
+      "role": "Ford knight",
+      "town": "Acworth",
+      "district": "River Gate",
+      "regionId": "river-gate",
+      "faction": "River guard",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Brass ferry token on a mail collar",
+      "sources": [],
+      "stage": "quench",
+      "purse": 148,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Straight blade",
+          "line": "The old scabbard still bears my father’s ferry mark. A straight blade will fit it."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "A wing on either side will catch a rope when the ferry sheers off."
+        },
+        {
+          "type": 3,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Short guard",
+          "line": "My father still works the ropes. His knife needs to clear a woollen cuff."
+        }
+      ],
+      "fixedContacts": [
+        "bennet",
+        "iven",
+        "corwin"
+      ],
+      "distantOptions": [
+        "alys",
+        "eirik"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Polearm",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Ford watch and his father’s boat",
+      "addition": "Knight"
+    },
+    {
+      "id": "bennet",
+      "name": "Sir Bennet the Left-Handed",
+      "category": "Knights and fighters",
+      "role": "Household knight",
+      "town": "Acworth",
+      "district": "River Gate",
+      "regionId": "river-gate",
+      "faction": "Household",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Glove laced with his teeth, left hand raised",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 155,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "I sit on the wrong side of every man at supper. A short guard would spare us both."
+        },
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Chestnut binding",
+          "line": "Brown leather, please. My groom hangs the mace by the matching saddle."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Stepped pommel",
+          "line": "My squire shares my left hand. Give him the same step under the little finger."
+        }
+      ],
+      "fixedContacts": [
+        "radulf",
+        "mara",
+        "hugh"
+      ],
+      "distantOptions": [
+        "felix",
+        "giles"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Mace"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Personal arms and his squire’s first sword",
+      "addition": "Knight"
+    },
+    {
+      "id": "corwin",
+      "name": "Sir Corwin the Bell Knight",
+      "category": "Knights and fighters",
+      "role": "Guild knight",
+      "town": "Thornburh",
+      "district": "Bellminster",
+      "regionId": "bellminster",
+      "faction": "Bellminster guild",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Tiny bronze bell on a blue baldric",
+      "sources": [],
+      "stage": "grind",
+      "purse": 170,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Crown with 10 flutes",
+          "line": "Ten flutes on the guild mace. Leave the valleys clean enough to take a polish."
+        },
+        {
+          "type": 0,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Flax grip",
+          "line": "Our founders march with white aprons. Bind my sword in flax to match."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Leaf head",
+          "line": "The smiths want a leaf above their banner. They sent me with a drawing."
+        }
+      ],
+      "fixedContacts": [
+        "durand",
+        "roan",
+        "anselm"
+      ],
+      "distantOptions": [
+        "baldric",
+        "martin"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Sword",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Guild procession and hall duty",
+      "addition": "Knight"
+    },
+    {
+      "id": "durand",
+      "name": "Sir Durand the Surety",
+      "category": "Knights and fighters",
+      "role": "Knight guarantor",
+      "town": "Thornburh",
+      "district": "Bellminster",
+      "regionId": "bellminster",
+      "faction": "Thornburh crown",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Two halves of a split tally in one palm",
+      "sources": [],
+      "stage": "quench",
+      "purse": 162,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain guard",
+          "line": "My brother owes the guild silver. Until he pays I wear a plain cross in the hall."
+        },
+        {
+          "type": 3,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Plain pommel",
+          "line": "A smooth pommel for the knife I leave beside the account book."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Stepped pommel",
+          "line": "For the day the debt is paid, make my brother a sword with our family’s stepped pommel."
+        }
+      ],
+      "fixedContacts": [
+        "jory",
+        "markus",
+        "elflaed"
+      ],
+      "distantOptions": [
+        "alys",
+        "meriel"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Family honour and the court table",
+      "addition": "Knight"
+    },
+    {
+      "id": "anselm",
+      "name": "Sir Anselm the Oath Witness",
+      "category": "Knights and fighters",
+      "role": "Oath hall knight",
+      "town": "Eorlstan",
+      "district": "Highcourt",
+      "regionId": "highcourt",
+      "faction": "Highcourt",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Five oath rings strung on black cord",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 184,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Straight blade",
+          "line": "Every oath taker sights along my sword to the throne. No bend, even at the tip."
+        },
+        {
+          "type": 2,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Flax banner",
+          "line": "The ushers carry pale banners so the petitioners know where to queue."
+        },
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Crown with 5 flutes",
+          "line": "Five of us witness the oaths. Put five flutes on the mace we pass between us."
+        }
+      ],
+      "fixedContacts": [
+        "perrin",
+        "baldric",
+        "ansgar"
+      ],
+      "distantOptions": [
+        "roan",
+        "reynold"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Polearm",
+        "Mace"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Witnesses and ushers at Highcourt",
+      "addition": "Knight"
+    },
+    {
+      "id": "perrin",
+      "name": "Sir Perrin the King’s Courier",
+      "category": "Knights and fighters",
+      "role": "Mounted envoy",
+      "town": "Eorlstan",
+      "district": "Highcourt",
+      "regionId": "highcourt",
+      "faction": "Royal post",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Oilskin packet tucked under a red cloak",
+      "sources": [],
+      "stage": "grind",
+      "purse": 151,
+      "needs": [
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Curved blade",
+          "line": "My dispatches arrive in hide covers. Give me a curve to lift the stitching."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "A full guard jams against the saddlebag every time I dismount."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "A tree across the pass cost me a day. Find me a head small enough for this bag."
+        }
+      ],
+      "fixedContacts": [
+        "osmund",
+        "wilmot",
+        "garin"
+      ],
+      "distantOptions": [
+        "simon",
+        "eirik"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Dagger",
+        "Sword",
+        "Axe"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Dispatch rides and road clearance",
+      "addition": "Knight"
+    },
+    {
+      "id": "ansgar",
+      "name": "Sir Ansgar the Boar Knight",
+      "category": "Knights and fighters",
+      "role": "Master of the hunt",
+      "town": "Ashwold Keep",
+      "district": "Ashwick",
+      "regionId": "ashwick",
+      "faction": "Keep hunt",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Broken tusk set in a horn buckle",
+      "sources": [],
+      "stage": "quench",
+      "purse": 146,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "A boar took my last spear right to the fist. I want stout wings behind this point."
+        },
+        {
+          "type": 0,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Chestnut grip",
+          "line": "My huntsmen wear bark brown. Match my sword grip to their belts."
+        },
+        {
+          "type": 3,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Plain guard",
+          "line": "The new kennelman still cuts towards his thumb. Give the lad a plain guard."
+        }
+      ],
+      "fixedContacts": [
+        "everard",
+        "gervase",
+        "remy"
+      ],
+      "distantOptions": [
+        "brida",
+        "tobin"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Sword",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Hunt weapons and kennel staff",
+      "addition": "Knight"
+    },
+    {
+      "id": "everard",
+      "name": "Sir Everard of the Orchard",
+      "category": "Knights and fighters",
+      "role": "Estate knight",
+      "town": "Ashwold Keep",
+      "district": "Ashwick",
+      "regionId": "ashwick",
+      "faction": "Ashwick estate",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Pear blossom caught in a mail hood",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 137,
+      "needs": [
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Twin head",
+          "line": "Storm oak still blocks the lane. One edge for the roots, one for the boughs."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain pommel",
+          "line": "I bow to the lady under a very low arch. A plain pommel spares the stonework."
+        },
+        {
+          "type": 2,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Chestnut banner",
+          "line": "A chestnut pennon for the riders who escort the harvest carts."
+        }
+      ],
+      "fixedContacts": [
+        "wulf",
+        "enid",
+        "orman"
+      ],
+      "distantOptions": [
+        "aldous",
+        "salome"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Axe",
+        "Sword",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Estate roads and harvest escort",
+      "addition": "Knight"
+    },
+    {
+      "id": "remy",
+      "name": "Sir Remy of the Shallows",
+      "category": "Knights and fighters",
+      "role": "Mounted scout",
+      "town": "Dunstanmere",
+      "district": "Dunstanmere",
+      "regionId": "dunstanmere",
+      "faction": "Mere levy",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Reed stem marking the depth of a ford",
+      "sources": [],
+      "stage": "grind",
+      "purse": 132,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Flax grip",
+          "line": "I dropped my sword in a foot of water and rode right past it. Pale linen, please."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Leaf head",
+          "line": "I mark the ford with my spear. A leaf point shows the crossing from either bank."
+        },
+        {
+          "type": 1,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Shaft with 2 bands",
+          "line": "The old axe fell out of its sling. Two bands will hold it in the new one."
+        }
+      ],
+      "fixedContacts": [
+        "ivor",
+        "eadmund",
+        "oger"
+      ],
+      "distantOptions": [
+        "garth",
+        "alys"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Polearm",
+        "Axe"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Scouting crossings for the levy",
+      "addition": "Knight"
+    },
+    {
+      "id": "ivor",
+      "name": "Sir Ivor the Ransomed",
+      "category": "Knights and fighters",
+      "role": "Landless knight",
+      "town": "Dunstanmere",
+      "district": "Dunstanmere",
+      "regionId": "dunstanmere",
+      "faction": "Mere household",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Empty chain links sewn to a worn surcoat",
+      "sources": [],
+      "stage": "quench",
+      "purse": 121,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Crown with 5 flutes",
+          "line": "My ransom left me the price of five flutes and a good horse."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain guard",
+          "line": "My sister took my place as surety. I owe her escort a plain service sword."
+        },
+        {
+          "type": 3,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Stepped pommel",
+          "line": "A step on the pommel, if you please. That was how my gaoler marked his own knife."
+        }
+      ],
+      "fixedContacts": [
+        "cadan",
+        "beran",
+        "aldred"
+      ],
+      "distantOptions": [
+        "bram",
+        "durand"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Sword",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Rebuilding his kit and repaying family",
+      "addition": "Knight"
+    },
+    {
+      "id": "oger",
+      "name": "Sir Oger of the East Tower",
+      "category": "Knights and fighters",
+      "role": "Tower knight",
+      "town": "Thorncastel",
+      "district": "Thorncastel",
+      "regionId": "thorncastel",
+      "faction": "Castle watch",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Square iron tower key on a wrist strap",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 159,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Shaft with 2 bands",
+          "line": "My sentries count two bands from the butt by touch before they take the salute."
+        },
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Flax binding",
+          "line": "Wrap the tower mace in flax. I need to see who holds the watch at dawn."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "Have you seen the stair in my tower? A hand’s breadth of guard will do."
+        }
+      ],
+      "fixedContacts": [
+        "swithin",
+        "gunn",
+        "eirik"
+      ],
+      "distantOptions": [
+        "osbert",
+        "cenric"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Mace",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Tower shifts and confined stair duty",
+      "addition": "Knight"
+    },
+    {
+      "id": "swithin",
+      "name": "Sir Swithin the Queen’s Shield",
+      "category": "Knights and fighters",
+      "role": "Royal bodyguard",
+      "town": "Thorncastel",
+      "district": "Thorncastel",
+      "regionId": "thorncastel",
+      "faction": "Thorncastel crown",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Shield painted with a white tower",
+      "sources": [],
+      "stage": "quench",
+      "purse": 191,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Stepped pommel",
+          "line": "The queen’s seal has three steps. Carry the shape onto the pommel."
+        },
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Crown with 10 flutes",
+          "line": "My relief wants ten flutes like the mace on the council bench."
+        },
+        {
+          "type": 0,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Straight blade",
+          "line": "I’ve a ceremonial sheath for the embassy. The blade must be straight to the last inch."
+        }
+      ],
+      "fixedContacts": [
+        "rolf",
+        "ysabel",
+        "adela"
+      ],
+      "distantOptions": [
+        "ansgar",
+        "osmund"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Mace"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Royal escort and embassy regalia",
+      "addition": "Knight"
+    },
+    {
+      "id": "eirik",
+      "name": "Sir Eirik the Keel Knight",
+      "category": "Knights and fighters",
+      "role": "Knight at sea",
+      "town": "Hrafnaburh",
+      "district": "The Wharf",
+      "regionId": "wharf",
+      "faction": "Harbour watch",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Salt stiffened braid and a carved ship pin",
+      "sources": [],
+      "stage": "quench",
+      "purse": 154,
+      "needs": [
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "A full axe catches the deck beams. Make me a compact one for the hatch."
+        },
+        {
+          "type": 0,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Chestnut grip",
+          "line": "The brown grip goes with the sword belt I wear ashore."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "The customs crew needs a winged spear for pushing a loose spar clear."
+        }
+      ],
+      "fixedContacts": [
+        "bjarni",
+        "leof",
+        "garin"
+      ],
+      "distantOptions": [
+        "cadan",
+        "garth"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Axe",
+        "Sword",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Harbour patrol afloat and ashore",
+      "addition": "Knight"
+    },
+    {
+      "id": "garin",
+      "name": "Sir Garin of the Wool Road",
+      "category": "Knights and fighters",
+      "role": "Caravan knight",
+      "town": "Wulfhamstead",
+      "district": "Woolford",
+      "regionId": "woolford",
+      "faction": "Wool traders",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Short lengths of coloured yarn at his wrist",
+      "sources": [],
+      "stage": "grind",
+      "purse": 143,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain guard",
+          "line": "A hooked cross pulled half a fleece off a bale yesterday. Plain will do."
+        },
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Straight blade",
+          "line": "I take a straight cut from each bolt before the merchants seal the load."
+        },
+        {
+          "type": 2,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Flax banner",
+          "line": "White wool, pale banner. My riders should be easy to find on market day."
+        }
+      ],
+      "fixedContacts": [
+        "kenelm",
+        "nell",
+        "bryce"
+      ],
+      "distantOptions": [
+        "wynneth",
+        "leof"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Dagger",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Wool convoys and cloth inspection",
+      "addition": "Knight"
+    },
+    {
+      "id": "bryce",
+      "name": "Sir Bryce the Green Mantle",
+      "category": "Knights and fighters",
+      "role": "Woodland knight",
+      "town": "Oakhaven",
+      "district": "Oakhaven",
+      "regionId": "oakhaven",
+      "faction": "Oak commons",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Mantle clasp carved from a forked branch",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 139,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Leaf head",
+          "line": "I carry the leaf of the commons when the tenants walk their boundary."
+        },
+        {
+          "type": 1,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Flax binding",
+          "line": "A pale wrap for the axe that passes from tenant to tenant. We keep losing it."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "Trim the guard for riding under hazel. I’ve dragged enough branches home."
+        }
+      ],
+      "fixedContacts": [
+        "conrad",
+        "alf",
+        "ulfstan"
+      ],
+      "distantOptions": [
+        "ansgar",
+        "wyn"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Axe",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Boundary rides and communal equipment",
+      "addition": "Knight"
+    },
+    {
+      "id": "conrad",
+      "name": "Sir Conrad the Unhorsed",
+      "category": "Knights and fighters",
+      "role": "Displaced knight",
+      "town": "Oakhaven",
+      "district": "Oakhaven",
+      "regionId": "oakhaven",
+      "faction": "Hired riders",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Spur hanging from his belt by its strap",
+      "sources": [],
+      "stage": "grind",
+      "purse": 129,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Shaft with 2 bands",
+          "line": "I fight on foot while my mare mends. Two shaft bands where I used to rest the reins."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain pommel",
+          "line": "My old pommel bruises my hip on the march. Smooth this one off."
+        },
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Curved blade",
+          "line": "The farrier showed me how to lift a poultice with a curve. I’ll take one."
+        }
+      ],
+      "fixedContacts": [
+        "bryn",
+        "adam",
+        "morgan"
+      ],
+      "distantOptions": [
+        "petra",
+        "eadmund"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Sword",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Foot service and his injured mount",
+      "addition": "Knight"
+    },
+    {
+      "id": "ulfstan",
+      "name": "Sir Ulfstan the Grey",
+      "category": "Knights and fighters",
+      "role": "Senior knight",
+      "town": "Stanburh",
+      "district": "Stanburh",
+      "regionId": "stanburh",
+      "faction": "Stone riders",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Grey moustache and two fingers in a splint",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 172,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Stepped pommel",
+          "line": "Put a step under my palm. The last two fingers don’t close like they used to."
+        },
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Chestnut binding",
+          "line": "Brown leather for my nephew’s first mace. He gets my saddle with it."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Leaf head",
+          "line": "I lead the column at the winter muster. Let the leaf stand clear above the stone flags."
+        }
+      ],
+      "fixedContacts": [
+        "lucan",
+        "martin",
+        "taran"
+      ],
+      "distantOptions": [
+        "hugh",
+        "remy"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Mace",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Winter muster and his nephew’s inheritance",
+      "addition": "Knight"
+    },
+    {
+      "id": "lucan",
+      "name": "Sir Lucan of the Quarry",
+      "category": "Knights and fighters",
+      "role": "Quarry escort knight",
+      "town": "Stanburh",
+      "district": "Stanburh",
+      "regionId": "stanburh",
+      "faction": "Stone cutters",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Pale stone chips lodged in a leather cuff",
+      "sources": [],
+      "stage": "quench",
+      "purse": 144,
+      "needs": [
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Twin head",
+          "line": "Every wagon has a timber brake. We go through both edges on the descent."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "Give the road guard wings on the spear. We hang the warning lantern from one."
+        },
+        {
+          "type": 0,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Straight blade",
+          "line": "The pay wagon has a sheath built into its seat. Straight is the only shape it takes."
+        }
+      ],
+      "fixedContacts": [
+        "kitt",
+        "petra",
+        "garth"
+      ],
+      "distantOptions": [
+        "osric",
+        "cenric"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Axe",
+        "Polearm",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Stone convoys and pay wagon security",
+      "addition": "Knight"
+    },
+    {
+      "id": "taran",
+      "name": "Sir Taran the Bridge Knight",
+      "category": "Knights and fighters",
+      "role": "Bridge knight",
+      "town": "Brackenford",
+      "district": "Brackenford",
+      "regionId": "brackenford",
+      "faction": "Bridge watch",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Bronze buckle shaped like a bridge arch",
+      "sources": [],
+      "stage": "quench",
+      "purse": 161,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Chestnut banner",
+          "line": "Brown for the west span. The toll farmer will turn us back under any other colour."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "My guard hits the rail when I salute a passing rider. Shorten it."
+        },
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Crown with 5 flutes",
+          "line": "Five flutes for the five families that paid to rebuild our bridge."
+        }
+      ],
+      "fixedContacts": [
+        "felix",
+        "garth",
+        "aldous"
+      ],
+      "distantOptions": [
+        "eadmund",
+        "bram"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Sword",
+        "Mace"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Bridge watch and dedication ceremony",
+      "addition": "Knight"
+    },
+    {
+      "id": "felix",
+      "name": "Sir Felix the Pilgrim",
+      "category": "Knights and fighters",
+      "role": "Pilgrim knight",
+      "town": "Brackenford",
+      "district": "Brackenford",
+      "regionId": "brackenford",
+      "faction": "Pilgrim house",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Scallop shell stitched to a patched hood",
+      "sources": [],
+      "stage": "grind",
+      "purse": 127,
+      "needs": [
+        {
+          "type": 3,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Flax grip",
+          "line": "I lend my knife at every supper. The flax will remind them whose it is."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain guard",
+          "line": "A plain cross is all I promised to carry on the road."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "There’s a chapel roof to mend before we leave. I can fit a small axe behind my roll."
+        }
+      ],
+      "fixedContacts": [
+        "lewin",
+        "aedan",
+        "guthlac"
+      ],
+      "distantOptions": [
+        "cadan",
+        "cuthred"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Dagger",
+        "Sword",
+        "Axe"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Pilgrim escort and repairs to shelters",
+      "addition": "Knight"
+    },
+    {
+      "id": "radulf",
+      "name": "Radulf the Sword Tutor",
+      "category": "Knights and fighters",
+      "role": "Fencing master",
+      "town": "Acworth",
+      "district": "River Gate",
+      "regionId": "river-gate",
+      "faction": "River guard",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Chalk handprints across a padded jack",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 116,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain guard",
+          "line": "All my pupils try to hide behind a fancy cross. Let’s see their hands with a plain one."
+        },
+        {
+          "type": 3,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Plain pommel",
+          "line": "I demonstrate the turn with a smooth pommel. My last student kept that knife."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "The left bench has six men and room for five. Give me a short guard for paired drills."
+        }
+      ],
+      "fixedContacts": [
+        "hakon",
+        "beorn",
+        "lewin"
+      ],
+      "distantOptions": [
+        "cadan",
+        "jory"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Paid lessons and student equipment",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "jory",
+      "name": "Jory the Prize Fighter",
+      "category": "Knights and fighters",
+      "role": "Fairground champion",
+      "town": "Thornburh",
+      "district": "Bellminster",
+      "regionId": "bellminster",
+      "faction": "Bellminster fair",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Prize ribbon wound round a swollen knuckle",
+      "sources": [],
+      "stage": "grind",
+      "purse": 125,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Crown with 10 flutes",
+          "line": "Ten flutes catch ten flashes when I turn to the crowd. Polish the hollows too."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "The fair moves on a single cart. I can squeeze in a small axe for the next bout."
+        },
+        {
+          "type": 0,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Flax grip",
+          "line": "They’ve put my name on the bill in white. I’ll take a matching grip."
+        }
+      ],
+      "fixedContacts": [
+        "rusk",
+        "bram",
+        "stig"
+      ],
+      "distantOptions": [
+        "lewin",
+        "damon"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Axe",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Paid exhibition bouts at the fair",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "osmund",
+      "name": "Osmund the Hired Champion",
+      "category": "Knights and fighters",
+      "role": "Court champion",
+      "town": "Eorlstan",
+      "district": "Highcourt",
+      "regionId": "highcourt",
+      "faction": "Highcourt",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Two different purses tied to one belt",
+      "sources": [],
+      "stage": "quench",
+      "purse": 163,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Straight blade",
+          "line": "My client swears he has a straight case. I intend to bring a straight sword."
+        },
+        {
+          "type": 4,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Shaft with 2 bands",
+          "line": "Two bands for the two brothers who paid my fee. They’ll ask to see it."
+        },
+        {
+          "type": 3,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Stepped pommel",
+          "line": "The man who buckles my armour gets the knife. He likes a step under his thumb."
+        }
+      ],
+      "fixedContacts": [
+        "vane",
+        "aldred",
+        "baldric"
+      ],
+      "distantOptions": [
+        "roan",
+        "ivor"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Mace",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Contested claims and his armour bearer",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "wulf",
+      "name": "Wulf the Wolf Hunter",
+      "category": "Knights and fighters",
+      "role": "Bounty hunter",
+      "town": "Ashwold Keep",
+      "district": "Ashwick",
+      "regionId": "ashwick",
+      "faction": "Keep hunt",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Carved tally of hounds on a bone whistle",
+      "sources": [],
+      "stage": "quench",
+      "purse": 94,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "I’m paid for every hound I bring home alive. Put wings on the point."
+        },
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Curved blade",
+          "line": "A curve will lift a snare off a trembling leg."
+        },
+        {
+          "type": 1,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Chestnut binding",
+          "line": "My brother leaves his axe in the shelter. Wrap mine in chestnut so he knows the difference."
+        }
+      ],
+      "fixedContacts": [
+        "moss",
+        "maud",
+        "brida"
+      ],
+      "distantOptions": [
+        "alf",
+        "kenelm"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Dagger",
+        "Axe"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Hired wolf hunts and hound care",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "cadan",
+      "name": "Cadan the Shield Wrestler",
+      "category": "Knights and fighters",
+      "role": "Foot combat instructor",
+      "town": "Dunstanmere",
+      "district": "Dunstanmere",
+      "regionId": "dunstanmere",
+      "faction": "Mere levy",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Rawhide practice shield rubbed bare at the rim",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 112,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Crown with 5 flutes",
+          "line": "Five flutes will do. The recruits need to hear the shield ring before they learn to stand."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain pommel",
+          "line": "My demonstration ends with the sword in my other hand. Give me a smooth pommel."
+        },
+        {
+          "type": 2,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Shaft with 2 bands",
+          "line": "Set two bands on the shaft. That’s where I want every recruit to take hold."
+        }
+      ],
+      "fixedContacts": [
+        "odd",
+        "tobin",
+        "radulf"
+      ],
+      "distantOptions": [
+        "orm",
+        "jory"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Sword",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Contract training for levy recruits",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "rolf",
+      "name": "Rolf the Breach Fighter",
+      "category": "Knights and fighters",
+      "role": "Assault specialist",
+      "town": "Thorncastel",
+      "district": "Thorncastel",
+      "regionId": "thorncastel",
+      "faction": "Hired riders",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Bent iron hinge hanging from his pack",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 119,
+      "needs": [
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Twin head",
+          "line": "A gate takes one edge and the timber behind it takes the other."
+        },
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Flax binding",
+          "line": "I pay a lad to bring my mace up after me. Pale cloth will help him find it."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "The last door I went through still has my guard in it. Short this time."
+        }
+      ],
+      "fixedContacts": [
+        "barden",
+        "morgan",
+        "aldhelm"
+      ],
+      "distantOptions": [
+        "bram",
+        "ivor"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Axe",
+        "Mace",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Hired assaults and his porter",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "bjarni",
+      "name": "Bjarni the Deck Fighter",
+      "category": "Knights and fighters",
+      "role": "Shipboard mercenary",
+      "town": "Hrafnaburh",
+      "district": "The Wharf",
+      "regionId": "wharf",
+      "faction": "Salt boats",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Blue tarred cap and a canvas sea bag",
+      "sources": [],
+      "stage": "grind",
+      "purse": 115,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "Cut the guard close. We sleep between coils of rope on a salt boat."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "My share of the locker is a span across. Will the head fit?"
+        },
+        {
+          "type": 3,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Flax grip",
+          "line": "Bind the knife in pale flax. The cook takes every dark one for his own."
+        }
+      ],
+      "fixedContacts": [
+        "halvar",
+        "signe",
+        "stig"
+      ],
+      "distantOptions": [
+        "felix",
+        "conrad"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Axe",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Protection aboard merchant ships",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "kenelm",
+      "name": "Kenelm the Caravan Guard",
+      "category": "Knights and fighters",
+      "role": "Freelance escort",
+      "town": "Wulfhamstead",
+      "district": "Woolford",
+      "regionId": "woolford",
+      "faction": "Pack train",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Bolt of folded cloth in place of a purse",
+      "sources": [],
+      "stage": "quench",
+      "purse": 98,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Leaf head",
+          "line": "A leaf point for the front of the train. Let the drovers see which way we turn."
+        },
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Chestnut binding",
+          "line": "I match the wrap to the dealer’s brown tack while I’m on her wages."
+        },
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Straight blade",
+          "line": "Pay comes in cloth. A straight edge keeps the last cut honest."
+        }
+      ],
+      "fixedContacts": [
+        "goran",
+        "linnet",
+        "garth"
+      ],
+      "distantOptions": [
+        "ulfstan",
+        "wulf"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Mace",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Pack animals and the dealer’s receipts",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "lewin",
+      "name": "Lewin the Duel Second",
+      "category": "Knights and fighters",
+      "role": "Sparring partner",
+      "town": "Brackenford",
+      "district": "Brackenford",
+      "regionId": "brackenford",
+      "faction": "Ford riders",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Rolled spare sword belt over one shoulder",
+      "sources": [],
+      "stage": "grind",
+      "purse": 132,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Stepped pommel",
+          "line": "I lend out a dozen practice swords. The stepped end tells me which is mine."
+        },
+        {
+          "type": 3,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Short guard",
+          "line": "A small guard for my belt. I cut the bindings off damaged shields between rounds."
+        },
+        {
+          "type": 0,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Straight blade",
+          "line": "My principal wants a straight blade for the return bout. He’s paid in advance."
+        }
+      ],
+      "fixedContacts": [
+        "odo",
+        "bea",
+        "beran"
+      ],
+      "distantOptions": [
+        "edwin",
+        "wyn"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Sparring fees and a client’s rematch",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "stig",
+      "name": "Stig the Ring Champion",
+      "category": "Knights and fighters",
+      "role": "Paid pit fighter",
+      "town": "Bastards Haven",
+      "district": "Bastards Haven",
+      "regionId": "bastards-haven",
+      "faction": "Fen ring",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Cloth purse embroidered with a fighting cock",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 114,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Crown with 10 flutes",
+          "line": "Give the front row something to count. Ten flutes on the new mace."
+        },
+        {
+          "type": 1,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Shaft with 2 bands",
+          "line": "I tie my winnings between the two haft bands until the bout is over."
+        },
+        {
+          "type": 0,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Chestnut grip",
+          "line": "The ring keeper has hired me for the door. Brown grip to match his staff."
+        }
+      ],
+      "fixedContacts": [
+        "brand",
+        "hroth",
+        "jory"
+      ],
+      "distantOptions": [
+        "morgan",
+        "osmund"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Axe",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Paid bouts and evening door work",
+      "addition": "Professional fighter"
+    },
+    {
+      "id": "brand",
+      "name": "Brand the Exile",
+      "category": "Outlaws and rebels",
+      "role": "Outlaw retainer",
+      "town": "Bastards Haven",
+      "district": "Bastards Haven",
+      "regionId": "bastards-haven",
+      "faction": "Bastards Reach",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Paler patch where a crest once lay",
+      "sources": [],
+      "stage": "quench",
+      "purse": 128,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain guard",
+          "line": "I filed the crest off my last guard. Make this one plain to begin with."
+        },
+        {
+          "type": 2,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Chestnut banner",
+          "line": "Brown pennon for the men who followed me into exile. We’ve a place in the line again."
+        },
+        {
+          "type": 3,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Stepped pommel",
+          "line": "My old squire came looking for me. He’ll remember the step on this hilt."
+        }
+      ],
+      "fixedContacts": [
+        "veig",
+        "hroth",
+        "barden"
+      ],
+      "distantOptions": [
+        "ivor",
+        "matthias"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Polearm",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "His exiled household and former squire",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "veig",
+      "name": "Veig the Marsh Raider",
+      "category": "Outlaws and rebels",
+      "role": "Raiding captain",
+      "town": "Bastards Haven",
+      "district": "Bastards Haven",
+      "regionId": "bastards-haven",
+      "faction": "Reed boats",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Black reed band round a dented helm",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 120,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "Wings behind the point. We haul the reed screens aboard before the tide turns."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "Cut the guard down to fit under the thwart. I owe the boatman for the last snag."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Twin head",
+          "line": "The boat needs fresh ribs. One edge for green timber, one for the old pegs."
+        }
+      ],
+      "fixedContacts": [
+        "torvald",
+        "will",
+        "hakon"
+      ],
+      "distantOptions": [
+        "odd",
+        "cenric"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Sword",
+        "Axe"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Raiding boat and its crew",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "torvald",
+      "name": "Torvald the Toll King",
+      "category": "Outlaws and rebels",
+      "role": "Illegal toll collector",
+      "town": "Bastards Haven",
+      "district": "Bastards Haven",
+      "regionId": "bastards-haven",
+      "faction": "Blackfen road",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Necklace of clipped toll tokens",
+      "sources": [],
+      "stage": "grind",
+      "purse": 136,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Crown with 10 flutes",
+          "line": "Ten flutes for the ten carts I claim each market day. I like a visible reckoning."
+        },
+        {
+          "type": 2,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Flax banner",
+          "line": "The pale banner tells the drovers where to pay. Saves me shouting across the bog."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Stepped pommel",
+          "line": "The lads voted me a crown. I’d settle for a stepped pommel on my sword."
+        }
+      ],
+      "fixedContacts": [
+        "marn",
+        "grim",
+        "odo"
+      ],
+      "distantOptions": [
+        "garth",
+        "rusk"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Polearm",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "An unlawful toll post and its guards",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "marn",
+      "name": "Marn the Wreck Thief",
+      "category": "Outlaws and rebels",
+      "role": "Salvage thief",
+      "town": "Bastards Haven",
+      "district": "Bastards Haven",
+      "regionId": "bastards-haven",
+      "faction": "Reed boats",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Single silver earring crusted with salt",
+      "sources": [],
+      "stage": "quench",
+      "purse": 109,
+      "needs": [
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "A compact head for the bit of a wreck that’s still above water."
+        },
+        {
+          "type": 0,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Chestnut grip",
+          "line": "My share of the silver buys my brother a sword. Brown grip like our father’s."
+        },
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Curved blade",
+          "line": "I’ve a hold full of sodden net. A curve will pick the lead weights free."
+        }
+      ],
+      "fixedContacts": [
+        "osyth",
+        "runa",
+        "halvar"
+      ],
+      "distantOptions": [
+        "alda",
+        "tova"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Axe",
+        "Sword",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Stolen salvage and a gift for family",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "osyth",
+      "name": "Osyth the Coin Clipper",
+      "category": "Outlaws and rebels",
+      "role": "Counterfeit dealer",
+      "town": "Bastards Haven",
+      "district": "Bastards Haven",
+      "regionId": "bastards-haven",
+      "faction": "Fen ring",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Scales hanging from a velvet cord",
+      "sources": [],
+      "stage": "grind",
+      "purse": 112,
+      "needs": [
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Straight blade",
+          "line": "A straight blade for trimming the parchment I wrap my silver in."
+        },
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Chestnut binding",
+          "line": "My money minder wants brown leather. He thinks it makes him look respectable."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain pommel",
+          "line": "I put up the prize purse this season. Give the winner a plain pommel I can stamp."
+        }
+      ],
+      "fixedContacts": [
+        "stig",
+        "sable",
+        "sybil"
+      ],
+      "distantOptions": [
+        "collector",
+        "bea"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Dagger",
+        "Mace",
+        "Sword"
+      ],
+      "sex": "Female",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Illicit coin trade and a prize she sponsors",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "hakon",
+      "name": "Hakon the River Pirate",
+      "category": "Outlaws and rebels",
+      "role": "Pirate captain",
+      "town": "Acworth",
+      "district": "River Gate",
+      "regionId": "river-gate",
+      "faction": "River thieves",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "A square of torn sailcloth tied as a scarf",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 122,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "Short cross, please. We’ve barely room to turn on the deck of a mill barge."
+        },
+        {
+          "type": 1,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Flax binding",
+          "line": "I had a good axe until the fog took it. Bind the next one pale."
+        },
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Crown with 5 flutes",
+          "line": "My mate drew the five-flute mace on our flag. Now he wants the real thing."
+        }
+      ],
+      "fixedContacts": [
+        "nesta",
+        "wren",
+        "veig"
+      ],
+      "distantOptions": [
+        "alda",
+        "runa"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Axe",
+        "Mace"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "River crew and his second in command",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "nesta",
+      "name": "Nesta the Cattle Rustler",
+      "category": "Outlaws and rebels",
+      "role": "Cattle thief",
+      "town": "Acworth",
+      "district": "River Gate",
+      "regionId": "river-gate",
+      "faction": "River thieves",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Three bells stuffed with scraps of wool",
+      "sources": [],
+      "stage": "quench",
+      "purse": 87,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Leaf head",
+          "line": "A leaf point like a drover’s. The herd knows the shape over the gate."
+        },
+        {
+          "type": 3,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Short guard",
+          "line": "A short guard lets me carry the knife beside a fist of halters."
+        },
+        {
+          "type": 1,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Shaft with 2 bands",
+          "line": "Two bands on the shaft. My brother takes the lower hand when we shift a post."
+        }
+      ],
+      "fixedContacts": [
+        "earl",
+        "edwin",
+        "audrey"
+      ],
+      "distantOptions": [
+        "ulf",
+        "brida"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Dagger",
+        "Axe"
+      ],
+      "sex": "Female",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Stolen cattle and makeshift pens",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "rusk",
+      "name": "Rusk the False Beadle",
+      "category": "Outlaws and rebels",
+      "role": "Guild impostor",
+      "town": "Thornburh",
+      "district": "Bellminster",
+      "regionId": "bellminster",
+      "faction": "False seals",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Guild chain with mismatched links",
+      "sources": [],
+      "stage": "grind",
+      "purse": 92,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Crown with 10 flutes",
+          "line": "The guild sent a new man with ten flutes on his mace. I’ll need to keep up."
+        },
+        {
+          "type": 3,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Plain pommel",
+          "line": "I’ve cracked enough wax seals carrying a studded knife in the same bag."
+        },
+        {
+          "type": 2,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Flax banner",
+          "line": "My accomplice leads the procession this year. The guild uses a pale banner."
+        }
+      ],
+      "fixedContacts": [
+        "candida",
+        "elflaed",
+        "sybil"
+      ],
+      "distantOptions": [
+        "osyth",
+        "elsin"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Dagger",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Impersonating guild officers",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "vane",
+      "name": "Vane the Deserter",
+      "category": "Outlaws and rebels",
+      "role": "Runaway guardsman",
+      "town": "Eorlstan",
+      "district": "Highcourt",
+      "regionId": "highcourt",
+      "faction": "Broken levy",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Guard’s coat turned inside out",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 96,
+      "needs": [
+        {
+          "type": 1,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Chestnut binding",
+          "line": "Brown binding on the axe. I traded my regimental colours for a hot supper."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "A winged head for the watch we keep outside the camp. The young ones asked for it."
+        },
+        {
+          "type": 4,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Shaft with 2 bands",
+          "line": "I still know where to hold the old two-band haft in the dark."
+        }
+      ],
+      "fixedContacts": [
+        "wilmot",
+        "aethel",
+        "barden"
+      ],
+      "distantOptions": [
+        "brand",
+        "rolf"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Axe",
+        "Polearm",
+        "Mace"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "A camp of former levy men",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "moss",
+      "name": "Moss the Deer Thief",
+      "category": "Outlaws and rebels",
+      "role": "Venison poacher",
+      "town": "Ashwold Keep",
+      "district": "Ashwick",
+      "regionId": "ashwick",
+      "faction": "Greenwood band",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Bundle of salt wrapped in deerskin",
+      "sources": [],
+      "stage": "grind",
+      "purse": 74,
+      "needs": [
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Curved blade",
+          "line": "A curved blade for the hides. My buyer counts every nick."
+        },
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Crown with 5 flutes",
+          "line": "The man who carts my venison wants a five-flute mace as part of his fee."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "I need a hatchet that fits in a pannier with the salt."
+        }
+      ],
+      "fixedContacts": [
+        "ida",
+        "letta",
+        "bryn"
+      ],
+      "distantOptions": [
+        "lark",
+        "kitt"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Dagger",
+        "Mace",
+        "Axe"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Poached venison and payment for transport",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "odd",
+      "name": "Odd the Island Reaver",
+      "category": "Outlaws and rebels",
+      "role": "Island raider",
+      "town": "Dunstanmere",
+      "district": "Dunstanmere",
+      "regionId": "dunstanmere",
+      "faction": "Mere raiders",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "A polished but empty scabbard",
+      "sources": [],
+      "stage": "quench",
+      "purse": 118,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Shaft with 2 bands",
+          "line": "Two bands on the shaft. The boatmen tie the lines between them when we land."
+        },
+        {
+          "type": 3,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Flax grip",
+          "line": "A pale knife handle shows up on black sand. I lost two last season."
+        },
+        {
+          "type": 0,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Straight blade",
+          "line": "My share of the raid was a fine empty sheath. Let’s see a straight blade in it."
+        }
+      ],
+      "fixedContacts": [
+        "swan",
+        "sigurd",
+        "veig"
+      ],
+      "distantOptions": [
+        "stig",
+        "hakon"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Dagger",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Boat landings and a replacement sword",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "swan",
+      "name": "Swan the Drowned Man",
+      "category": "Outlaws and rebels",
+      "role": "Fugitive boatman",
+      "town": "Dunstanmere",
+      "district": "Dunstanmere",
+      "regionId": "dunstanmere",
+      "faction": "Mere raiders",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "River stone on a faded wedding ribbon",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 110,
+      "needs": [
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Twin head",
+          "line": "Half the year I cut firewood. The other half I chop ice. Give me both edges."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Leaf head",
+          "line": "I want a leaf head to mark the safe end of the causeway for my passengers."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain pommel",
+          "line": "They buried an empty coffin. My wife has remarried. A plain pommel will do better than my initials now."
+        }
+      ],
+      "fixedContacts": [
+        "alda",
+        "damon",
+        "runa"
+      ],
+      "distantOptions": [
+        "alys",
+        "eirik"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Axe",
+        "Polearm",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Secret passenger runs and a new identity",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "barden",
+      "name": "Barden the Black Banner",
+      "category": "Outlaws and rebels",
+      "role": "Outlaw standard bearer",
+      "town": "Thorncastel",
+      "district": "Thorncastel",
+      "regionId": "thorncastel",
+      "faction": "Broken levy",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Black pennant patched with names in white",
+      "sources": [],
+      "stage": "grind",
+      "purse": 129,
+      "needs": [
+        {
+          "type": 0,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Flax grip",
+          "line": "My men follow the flash of a pale grip when the banner comes down."
+        },
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Crown with 10 flutes",
+          "line": "Give my second ten flutes. He wants the same mace he carried before we broke ranks."
+        },
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "We hang the names of the missing from the wings of the standard spear."
+        }
+      ],
+      "fixedContacts": [
+        "sybil",
+        "fenna",
+        "vane"
+      ],
+      "distantOptions": [
+        "wat",
+        "brand"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Sword",
+        "Mace",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "The deserters’ standard and its escort",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "sybil",
+      "name": "Sybil the Fence",
+      "category": "Outlaws and rebels",
+      "role": "Dealer in stolen goods",
+      "town": "Thorncastel",
+      "district": "Thorncastel",
+      "regionId": "thorncastel",
+      "faction": "False seals",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Folded jeweller’s cloth full of empty settings",
+      "sources": [],
+      "stage": "quench",
+      "purse": 114,
+      "needs": [
+        {
+          "type": 3,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Stepped pommel",
+          "line": "A customer has the other half of a pair. She’ll pay double for the right stepped end."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "A compact head for the man who brings the chests. He’s hard on tools."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Sword",
+          "fitting": "Plain guard",
+          "line": "I’ve sold that jewelled guard three times. A plain one will get this sword out of my shop."
+        }
+      ],
+      "fixedContacts": [
+        "bess",
+        "guthlac",
+        "osyth"
+      ],
+      "distantOptions": [
+        "rusk",
+        "matthias"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Dagger",
+        "Axe",
+        "Sword"
+      ],
+      "sex": "Female",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Resale and payment for stolen stock",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "halvar",
+      "name": "Halvar the Wharf Wolf",
+      "category": "Outlaws and rebels",
+      "role": "Dock extortionist",
+      "town": "Hrafnaburh",
+      "district": "The Wharf",
+      "regionId": "wharf",
+      "faction": "Quay gang",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Rope burn round a heavy signet finger",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 124,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Shaft with 2 bands",
+          "line": "Two bands for the two piers that pay us. Leave space for a third."
+        },
+        {
+          "type": 0,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Short guard",
+          "line": "The tally hut is narrower than it looks. Keep the guard small."
+        },
+        {
+          "type": 3,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Chestnut grip",
+          "line": "Wrap the knife in brown. My collector insists his accounts and his gear match."
+        }
+      ],
+      "fixedContacts": [
+        "keld",
+        "tova",
+        "marn"
+      ],
+      "distantOptions": [
+        "sable",
+        "goran"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Sword",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Gang collections at the docks",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "goran",
+      "name": "Goran the Wool Raider",
+      "category": "Outlaws and rebels",
+      "role": "Convoy robber",
+      "town": "Wulfhamstead",
+      "district": "Woolford",
+      "regionId": "woolford",
+      "faction": "Road gang",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Stolen wool sample pinned to a patched cape",
+      "sources": [],
+      "stage": "quench",
+      "purse": 113,
+      "needs": [
+        {
+          "type": 1,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Shaft with 2 bands",
+          "line": "Two bands, one for each hand. I’ve a wrecked wool wagon to clear."
+        },
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Flax binding",
+          "line": "I promised the lookout first pick. He picked the pale mace on your wall."
+        },
+        {
+          "type": 0,
+          "slot": 3,
+          "part": 6,
+          "weapon": "Sword",
+          "fitting": "Stepped pommel",
+          "line": "The last merchant paid me with a story of a fine stepped sword. I want to see one."
+        }
+      ],
+      "fixedContacts": [
+        "othen",
+        "wyn",
+        "odo"
+      ],
+      "distantOptions": [
+        "hakon",
+        "lark"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Axe",
+        "Mace",
+        "Sword"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Road gang shares and wagon salvage",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "bryn",
+      "name": "Bryn the Charcoal Smuggler",
+      "category": "Outlaws and rebels",
+      "role": "Woodland smuggler",
+      "town": "Oakhaven",
+      "district": "Oakhaven",
+      "regionId": "oakhaven",
+      "faction": "Oak outlaws",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "White streak across a soot black cheek",
+      "sources": [],
+      "stage": "grind",
+      "purse": 89,
+      "needs": [
+        {
+          "type": 3,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Straight blade",
+          "line": "I split each charcoal sack down the seam for weighing. I want a straight cut."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Twin head",
+          "line": "One edge for coppice wood and the other for prising up burnt roots."
+        },
+        {
+          "type": 2,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Chestnut banner",
+          "line": "A brown pennon for the rider who meets us at the old boundary stone."
+        }
+      ],
+      "fixedContacts": [
+        "lark",
+        "githa",
+        "moss"
+      ],
+      "distantOptions": [
+        "wade",
+        "fenna"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Dagger",
+        "Axe",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Unlicensed charcoal traffic and escort",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "kitt",
+      "name": "Kitt the Quarry Fugitive",
+      "category": "Outlaws and rebels",
+      "role": "Escaped quarry convict",
+      "town": "Stanburh",
+      "district": "Stanburh",
+      "regionId": "stanburh",
+      "faction": "Stone camp",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Iron wrist ring with a single broken link",
+      "sources": [],
+      "stage": "hammer",
+      "purse": 84,
+      "needs": [
+        {
+          "type": 2,
+          "slot": 0,
+          "part": 6,
+          "weapon": "Polearm",
+          "fitting": "Winged head",
+          "line": "We brace the end of the shelter on the wings. It has to stand up to a hill wind."
+        },
+        {
+          "type": 4,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Crown with 5 flutes",
+          "line": "Five flutes on the head for my old workmate. He kept me fed all winter."
+        },
+        {
+          "type": 3,
+          "slot": 3,
+          "part": 1,
+          "weapon": "Dagger",
+          "fitting": "Plain pommel",
+          "line": "A smooth end this time. I grind pigment for our marks with the butt of a knife."
+        }
+      ],
+      "fixedContacts": [
+        "wade",
+        "piers",
+        "ned"
+      ],
+      "distantOptions": [
+        "rolf",
+        "aldhelm"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Polearm",
+        "Mace",
+        "Dagger"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Hill camp gear and a debt of gratitude",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "odo",
+      "name": "Odo the Bridge Brigand",
+      "category": "Outlaws and rebels",
+      "role": "Bridge robber",
+      "town": "Brackenford",
+      "district": "Brackenford",
+      "regionId": "brackenford",
+      "faction": "Road gang",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Stolen toll apron drawn over old mail",
+      "sources": [],
+      "stage": "quench",
+      "purse": 105,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 1,
+          "weapon": "Mace",
+          "fitting": "Chestnut binding",
+          "line": "The others can have their silver. I want the toll man’s brown grip on a mace."
+        },
+        {
+          "type": 1,
+          "slot": 0,
+          "part": 1,
+          "weapon": "Axe",
+          "fitting": "Compact head",
+          "line": "Small head, please. I sleep in the arch and there’s little room for baggage."
+        },
+        {
+          "type": 2,
+          "slot": 1,
+          "part": 1,
+          "weapon": "Polearm",
+          "fitting": "Shaft with 2 bands",
+          "line": "I count the two shaft bands by touch when I take over the night post."
+        }
+      ],
+      "fixedContacts": [
+        "tansy",
+        "audrey",
+        "torvald"
+      ],
+      "distantOptions": [
+        "bryn",
+        "osmund"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Axe",
+        "Polearm"
+      ],
+      "sex": "Male",
+      "portraitBasis": "Proposed",
+      "buyingFor": "The gang occupying the lower crossing",
+      "addition": "Outlaw"
+    },
+    {
+      "id": "tansy",
+      "name": "Tansy the Inn Thief",
+      "category": "Outlaws and rebels",
+      "role": "Thieves’ accomplice",
+      "town": "Brackenford",
+      "district": "Brackenford",
+      "regionId": "brackenford",
+      "faction": "Road gang",
+      "status": "Proposed",
+      "scriptName": null,
+      "keep": null,
+      "portrait": "Six different room keys on a ribbon",
+      "sources": [],
+      "stage": "grind",
+      "purse": 71,
+      "needs": [
+        {
+          "type": 4,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Mace",
+          "fitting": "Flax binding",
+          "line": "My partner walks the road for me. Put a pale wrap on his mace so I know him at dusk."
+        },
+        {
+          "type": 3,
+          "slot": 1,
+          "part": 6,
+          "weapon": "Dagger",
+          "fitting": "Short guard",
+          "line": "Short guard for the little knife I carry with the spoons."
+        },
+        {
+          "type": 1,
+          "slot": 2,
+          "part": 6,
+          "weapon": "Axe",
+          "fitting": "Flax binding",
+          "line": "I’ve hired the old stable for our share of the goods. Mark its axe in flax too."
+        }
+      ],
+      "fixedContacts": [
+        "simon",
+        "alys",
+        "sybil"
+      ],
+      "distantOptions": [
+        "lark",
+        "grim"
+      ],
+      "scripted": false,
+      "homeBasis": "Proposed",
+      "weapons": [
+        "Mace",
+        "Dagger",
+        "Axe"
+      ],
+      "sex": "Female",
+      "portraitBasis": "Proposed",
+      "buyingFor": "Her partner’s wages and the gang’s store",
+      "addition": "Outlaw"
     }
   ]
 }

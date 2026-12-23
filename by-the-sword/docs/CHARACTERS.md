@@ -1,6 +1,6 @@
 # By The Sword character roster
 
-**100 potential customers in 12 towns.** The [character data](CHARACTERS.json) contains their voices, purchase details, portrait cues, contacts and script references. This is a design draft against `453b41f`. The playable customer book still contains 15 people.
+**150 potential customers in 12 towns.** The [character data](CHARACTERS.json) contains their voices, purchase details, portrait cues, contacts and script references. This is a design draft against `453b41f`. The playable customer book still contains 15 people.
 
 | Current role | Count | What exists today |
 | --- | ---: | --- |
@@ -10,9 +10,20 @@
 | Demo client | 8 | The [separate demo](../encounters/commissions.js) gives each a commission. Its rewards and outcomes stay there. |
 | Demo opponent | 6 | Six additional opponents appear only there. Sir Beran and Will Fen already count as career fighters. |
 | Design only | 1 | The [Outlaw King](GAME_DESIGN.md#meeting-someone) has no live buyer script. Hroth is a working name. |
-| Proposed | 62 | New people, including Earl the Peasant and Markus the King of Thornburh. |
+| Proposed | 112 | New people, including Earl the Peasant and Markus the King of Thornburh. |
 
-Only the first five groups have scripts. The 100 slots follow the [customer design](GAME_DESIGN.md#customers-and-introductions). The Master Blacksmith, Mira, Aldwin, Hild, Godric, Edith, Leofric and Eadric the heir retain their separate workshop roles. The patrol scout and other witnesses keep their existing lines.
+Only the first five groups have scripts. The 150 slots follow the [customer design](GAME_DESIGN.md#customers-and-introductions). The Master Blacksmith, Mira, Aldwin, Hild, Godric, Edith, Leofric and Eadric the heir retain their separate workshop roles. The patrol scout and other witnesses keep their existing lines.
+
+## The 50 additions
+
+| New customers | People | Swords | Polearms | Maces | Axes | Daggers |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Knights](#new-knights) | 20 | 23 | 13 | 9 | 7 | 8 |
+| [Professional fighters](#new-professional-fighters) | 10 | 10 | 3 | 6 | 5 | 6 |
+| [Outlaws](#new-outlaws) | 20 | 12 | 12 | 12 | 12 | 12 |
+| **Total** | 50 | 45 | 28 | 27 | 24 | 26 |
+
+Each new outlaw requests three different weapon types. All ten possible trios occur twice. Torvald the Toll King wants a mace to count his tolls, a polearm to fly his banner and a sword to mark his rank. Tansy the Inn Thief orders a mace for her partner, a dagger for herself and an axe for the gang’s store.
 
 ## Reading the roster
 
@@ -107,7 +118,9 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 | Thea the Toll Keeper | Proposed | Stanburh | Mace (shaft with 2 bands) | Polearm (flax banner) | Dagger (curved blade) |
 | Wystan the Retiring Captain | Career fighter | Acworth | Sword (straight blade) | Sword (short guard) | Dagger (plain pommel) |
 
-## Knights and fighters (9)
+## Knights and fighters (39)
+
+### Original knights and fighters
 
 | Character | Current role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
@@ -121,7 +134,49 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 | Sir Reynold the Sheriff | Demo opponent | Ashwold Keep | Sword (plain guard) | Polearm (winged head) | Sword (chestnut grip) |
 | Sir Tobin the Feinter | Demo client | Dunstanmere | Sword (plain guard) | Sword (plain pommel) | Polearm (flax banner) |
 
-## Outlaws and rebels (9)
+### New knights
+
+| Character | Current role | Home | A | B | C |
+| --- | --- | --- | --- | --- | --- |
+| Sir Aldous the Ferryman’s Son | Proposed | Acworth | Sword (straight blade) | Polearm (winged head) | Dagger (short guard) |
+| Sir Bennet the Left-Handed | Proposed | Acworth | Sword (short guard) | Mace (chestnut binding) | Sword (stepped pommel) |
+| Sir Corwin the Bell Knight | Proposed | Thornburh | Mace (crown with 10 flutes) | Sword (flax grip) | Polearm (leaf head) |
+| Sir Durand the Surety | Proposed | Thornburh | Sword (plain guard) | Dagger (plain pommel) | Sword (stepped pommel) |
+| Sir Anselm the Oath Witness | Proposed | Eorlstan | Sword (straight blade) | Polearm (flax banner) | Mace (crown with 5 flutes) |
+| Sir Perrin the King’s Courier | Proposed | Eorlstan | Dagger (curved blade) | Sword (short guard) | Axe (compact head) |
+| Sir Ansgar the Boar Knight | Proposed | Ashwold Keep | Polearm (winged head) | Sword (chestnut grip) | Dagger (plain guard) |
+| Sir Everard of the Orchard | Proposed | Ashwold Keep | Axe (twin head) | Sword (plain pommel) | Polearm (chestnut banner) |
+| Sir Remy of the Shallows | Proposed | Dunstanmere | Sword (flax grip) | Polearm (leaf head) | Axe (shaft with 2 bands) |
+| Sir Ivor the Ransomed | Proposed | Dunstanmere | Mace (crown with 5 flutes) | Sword (plain guard) | Dagger (stepped pommel) |
+| Sir Oger of the East Tower | Proposed | Thorncastel | Polearm (shaft with 2 bands) | Mace (flax binding) | Sword (short guard) |
+| Sir Swithin the Queen’s Shield | Proposed | Thorncastel | Sword (stepped pommel) | Mace (crown with 10 flutes) | Sword (straight blade) |
+| Sir Eirik the Keel Knight | Proposed | Hrafnaburh | Axe (compact head) | Sword (chestnut grip) | Polearm (winged head) |
+| Sir Garin of the Wool Road | Proposed | Wulfhamstead | Sword (plain guard) | Dagger (straight blade) | Polearm (flax banner) |
+| Sir Bryce the Green Mantle | Proposed | Oakhaven | Polearm (leaf head) | Axe (flax binding) | Sword (short guard) |
+| Sir Conrad the Unhorsed | Proposed | Oakhaven | Mace (shaft with 2 bands) | Sword (plain pommel) | Dagger (curved blade) |
+| Sir Ulfstan the Grey | Proposed | Stanburh | Sword (stepped pommel) | Mace (chestnut binding) | Polearm (leaf head) |
+| Sir Lucan of the Quarry | Proposed | Stanburh | Axe (twin head) | Polearm (winged head) | Sword (straight blade) |
+| Sir Taran the Bridge Knight | Proposed | Brackenford | Polearm (chestnut banner) | Sword (short guard) | Mace (crown with 5 flutes) |
+| Sir Felix the Pilgrim | Proposed | Brackenford | Dagger (flax grip) | Sword (plain guard) | Axe (compact head) |
+
+### New professional fighters
+
+| Character | Current role | Home | A | B | C |
+| --- | --- | --- | --- | --- | --- |
+| Radulf the Sword Tutor | Proposed | Acworth | Sword (plain guard) | Dagger (plain pommel) | Sword (short guard) |
+| Jory the Prize Fighter | Proposed | Thornburh | Mace (crown with 10 flutes) | Axe (compact head) | Sword (flax grip) |
+| Osmund the Hired Champion | Proposed | Eorlstan | Sword (straight blade) | Mace (shaft with 2 bands) | Dagger (stepped pommel) |
+| Wulf the Wolf Hunter | Proposed | Ashwold Keep | Polearm (winged head) | Dagger (curved blade) | Axe (chestnut binding) |
+| Cadan the Shield Wrestler | Proposed | Dunstanmere | Mace (crown with 5 flutes) | Sword (plain pommel) | Polearm (shaft with 2 bands) |
+| Rolf the Breach Fighter | Proposed | Thorncastel | Axe (twin head) | Mace (flax binding) | Sword (short guard) |
+| Bjarni the Deck Fighter | Proposed | Hrafnaburh | Sword (short guard) | Axe (compact head) | Dagger (flax grip) |
+| Kenelm the Caravan Guard | Proposed | Wulfhamstead | Polearm (leaf head) | Mace (chestnut binding) | Dagger (straight blade) |
+| Lewin the Duel Second | Proposed | Brackenford | Sword (stepped pommel) | Dagger (short guard) | Sword (straight blade) |
+| Stig the Ring Champion | Proposed | Bastards Haven | Mace (crown with 10 flutes) | Axe (shaft with 2 bands) | Sword (chestnut grip) |
+
+## Outlaws and rebels (29)
+
+### Original outlaws and rebels
 
 | Character | Current role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
@@ -134,6 +189,31 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 | Wat Miller the Renegade | Demo client | Bastards Haven | Sword (plain pommel) | Dagger (curved blade) | Sword (short guard) |
 | Will Fen the Rebel | Career fighter | Bastards Haven | Mace (crown with 10 flutes) | Dagger (short guard) | Axe (compact head) |
 | Wren the Outlaw | Repeat buyer | Acworth | Dagger (short guard) | Dagger (plain pommel) | Dagger (curved blade) |
+
+### New outlaws
+
+| Character | Current role | Home | A | B | C |
+| --- | --- | --- | --- | --- | --- |
+| Brand the Exile | Proposed | Bastards Haven | Sword (plain guard) | Polearm (chestnut banner) | Dagger (stepped pommel) |
+| Veig the Marsh Raider | Proposed | Bastards Haven | Polearm (winged head) | Sword (short guard) | Axe (twin head) |
+| Torvald the Toll King | Proposed | Bastards Haven | Mace (crown with 10 flutes) | Polearm (flax banner) | Sword (stepped pommel) |
+| Marn the Wreck Thief | Proposed | Bastards Haven | Axe (compact head) | Sword (chestnut grip) | Dagger (curved blade) |
+| Osyth the Coin Clipper | Proposed | Bastards Haven | Dagger (straight blade) | Mace (chestnut binding) | Sword (plain pommel) |
+| Hakon the River Pirate | Proposed | Acworth | Sword (short guard) | Axe (flax binding) | Mace (crown with 5 flutes) |
+| Nesta the Cattle Rustler | Proposed | Acworth | Polearm (leaf head) | Dagger (short guard) | Axe (shaft with 2 bands) |
+| Rusk the False Beadle | Proposed | Thornburh | Mace (crown with 10 flutes) | Dagger (plain pommel) | Polearm (flax banner) |
+| Vane the Deserter | Proposed | Eorlstan | Axe (chestnut binding) | Polearm (winged head) | Mace (shaft with 2 bands) |
+| Moss the Deer Thief | Proposed | Ashwold Keep | Dagger (curved blade) | Mace (crown with 5 flutes) | Axe (compact head) |
+| Odd the Island Reaver | Proposed | Dunstanmere | Polearm (shaft with 2 bands) | Dagger (flax grip) | Sword (straight blade) |
+| Swan the Drowned Man | Proposed | Dunstanmere | Axe (twin head) | Polearm (leaf head) | Sword (plain pommel) |
+| Barden the Black Banner | Proposed | Thorncastel | Sword (flax grip) | Mace (crown with 10 flutes) | Polearm (winged head) |
+| Sybil the Fence | Proposed | Thorncastel | Dagger (stepped pommel) | Axe (compact head) | Sword (plain guard) |
+| Halvar the Wharf Wolf | Proposed | Hrafnaburh | Mace (shaft with 2 bands) | Sword (short guard) | Dagger (chestnut grip) |
+| Goran the Wool Raider | Proposed | Wulfhamstead | Axe (shaft with 2 bands) | Mace (flax binding) | Sword (stepped pommel) |
+| Bryn the Charcoal Smuggler | Proposed | Oakhaven | Dagger (straight blade) | Axe (twin head) | Polearm (chestnut banner) |
+| Kitt the Quarry Fugitive | Proposed | Stanburh | Polearm (winged head) | Mace (crown with 5 flutes) | Dagger (plain pommel) |
+| Odo the Bridge Brigand | Proposed | Brackenford | Mace (chestnut binding) | Axe (compact head) | Polearm (shaft with 2 bands) |
+| Tansy the Inn Thief | Proposed | Brackenford | Mace (flax binding) | Dagger (short guard) | Axe (flax binding) |
 
 ## Court and household (12)
 
@@ -174,7 +254,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ## Before enabling the expansion
 
-1. **Test one order from each family.** The 300 requests use [existing parts](../partNames.ts), with type and slot indexed from zero and part IDs from one. All use Tier I variants 1 or 6. Smithing opens daggers at 10, swords at 12, axes at 30, maces at 50 and polearms at 70. Keep early customers available. A base purse varies by up to 20% per seed. Balance the proposed purses in play.
+1. **Test one order from each family.** The 450 requests use [existing parts](../partNames.ts), with type and slot indexed from zero and part IDs from one. All use Tier I variants 1 or 6. Smithing opens daggers at 10, swords at 12, axes at 30, maces at 50 and polearms at 70. Keep early customers available. A base purse varies by up to 20% per seed. Balance the proposed purses in play.
 2. **Check the second purchase first.** In [differentDetail](../customer-trade.ts), matching slot 2 on the first sale can select slot 3 on a mace or polearm. Both have only slots 0 through 2. Choose another valid slot and test a prior matching binding or banner. Keep all four slots for swords and daggers. Demo flange counts and wheel pommels remain demo specifications.
 3. **Keep save history.** [validNetwork](../customers.ts) currently expects 15. Version new worlds separately. Preserve the original first draws, existing contacts, order terms, ownership, debts and reports. Add six proposed district IDs only after checking regional standing, travel, gift and cargo paths. No new trade counter or courier route follows from a home address.
-4. **Draw one fourth contact.** Keep both neighbours and the work or story tie. For expanded new worlds, use a separate seeded draw from each pair of distant options. Never redraw a saved relationship. The 512 sample graphs reached all 100 from Osric, Nell and Cenric independently with no outgoing edges from Wren or Beorn. This measures connectivity only. Test actual introductions, access, deaths, refusals, saturation, world 22 and the [replayability comparisons](GAME_DESIGN.md#replayability-tests) before release.
+4. **Draw one fourth contact.** Keep both neighbours and the work or story tie. For expanded new worlds, use a separate seeded draw from each pair of distant options. Baldric, Lark and Alys have revised distant options for the 150-person network. Never redraw a saved relationship. The 512 sample graphs reached all 150 from Osric, Nell and Cenric independently with no outgoing edges from Wren or Beorn. This measures connectivity only. Test actual introductions, access, deaths, refusals, saturation, world 22 and the [replayability comparisons](GAME_DESIGN.md#replayability-tests) before release.
