@@ -1,7 +1,7 @@
 import { post } from './cashbook'
 import { names } from './atlas/roads'
 import { billets, bundles } from './billets'
-import { nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
+import { daggerShortfall, nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
 import { recordCharcoal } from './contacts'
 import { advanceWork } from './shift'
 import { calendarMinute } from './transactions'
@@ -64,6 +64,9 @@ export function buyMarket(state: Career, basket: Basket, minute: number) {
       s.billets[good.id] = bundles(s,good.id) + count
     } else receive(s,good,count)
   }
-  if (lesson && !nellOrder(state)) s.apprentice!.nellVisit = state.marketVisit
+  if (lesson) {
+    const {iron,coal} = daggerShortfall(s)
+    if (!iron && !coal) s.apprentice!.nellVisit = state.marketVisit
+  }
   return true
 }

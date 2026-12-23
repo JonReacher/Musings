@@ -1,4 +1,5 @@
 import { firstWeapon, daggerWait, decline, earliestVisit, guidedLesson, nextLesson, nextTool, passSection, stableWork, toolTask } from './apprenticeship'
+import { lessonXP } from './opening'
 import { converse } from './conversation'
 import { need, nominal } from './craft'
 import { quenchWindow } from './heat'
@@ -53,7 +54,7 @@ export function workshopTask(s: Shop): [number,string] | undefined {
   if (s.stamina < energy)
     return [4,'Sleep at the bed (Rest) to recover stamina.']
   if (missing) return [2,'Visit Trade to buy more ' + (fuel ? 'hardwood.' : 'iron ore.')]
-  if (phase === 'nails') return [3,'Make ten nails at Forge → Tools. Use one ore and eight stamina, then rest.']
+  if (phase === 'nails') return [3,'Three lessons passed · +'+lessonXP+' Smithing XP. Make ten nails at Forge → Tools. Use one ore and eight stamina, then rest.']
   return fuel ? [0,'Walk to Refine. Turn 2 hardwood into charcoal.'] :
     [3,'Walk to the Forge. Open Tools and make ' + toolTask(s) + '.']
 }
@@ -61,7 +62,7 @@ export function workshopTask(s: Shop): [number,string] | undefined {
 type Task = [number,string,string?]
 
 // Project the next step from the actual workshop. Selling goods or restoring
-// a save should never erase an earned tool day or a completed lesson.
+// a save should never erase a paid visit or a completed lesson.
 export function apprenticeTask(state): Task | undefined {
   const s:Shop = state.shop, a = s.apprentice
   if (!firstWeapon(s) || !a || state.active || s.pending.length) return
@@ -70,21 +71,18 @@ export function apprenticeTask(state): Task | undefined {
   const iron = billets.find(b=>bundles(s,b.id))
   const cost = forgeCost(3,1,!!iron)
   const needsBars = s.stock[4] < cost.bars
-  const needsDay = a.toolDays.length < 3
-  const today = a.toolDays.includes(s.day)
-  const practice = !a.shoes || (needsDay && !today)
   const skill = level(s)
-  const shoes = !a.shoes || skill >= jobs[0].mastery
+  const shoes = !a.shoes && !a.replacement
+  const practice = shoes || skill < daggerDifficulty || !ready(s)
   const batch = jobs[Number(shoes)]
   const crude = s.stock[3] >= 2
   const salvage = s.items.some(item=>!item.id)
-  const missing = forageOffer(state)
-  function buy(fuel=false): Task {
+  function buy(fuel=false,tools=false): Task {
     if (!state.silver && s.shift.goods.some((n,i)=>n>=jobs[i].count))
       return [5,'Sell a spare batch in Inventory to pay for supplies.']
-    if (missing.allowed) return [2,'Go foraging at Trade to gather supplies for your dagger.','forage']
+    if (forageOffer(state).allowed) return [2,'Go foraging at Trade to gather supplies for your dagger.','forage']
     return fuel ? [2,'Buy charcoal at Trade. Keep one for the Forge.','coal'] :
-      [2,'Buy iron ore at Trade for '+(practice || skill < daggerDifficulty ? 'Tools.' : 'your dagger.'),'ore']
+      [2,'Buy iron ore at Trade for '+(tools ? 'Tools.' : 'your dagger.'),'ore']
   }
   function prepareIron(): Task {
     if (!s.stock[1]) return s.stock[0] >= 2 ?
@@ -94,39 +92,37 @@ export function apprenticeTask(state): Task | undefined {
     if (!s.stock[2]) return buy()
     return [0,'Refine one ore into two crude iron. Then refine those into wrought bars.','ref1']
   }
+  const wait = daggerWait(s,state.travel)
+  if (a.nellVisit && wait) return [2,wait,'nell']
+  const lesson = nextLesson(s)
+  if (lesson && bladeLessonsReady(s))
+    return [3,'Open the Forge to practise '+lessonName[lesson].toLowerCase()+' with me on scrap.','lesson']
   if (s.stamina < jobs[0].energy) return rest
-  const order = nellOrder(state,missing)
+  const order = nellOrder(state)
   if (order) {
-    const need = 'You’re short of '+order.list+' for the dagger. '
+    const need = 'spare' in order ? 'You have enough for the blade. Practise buying '+order.list+'. ' :
+      'You’re short of '+order.list+' for the dagger. '
     if (state.silver < order.price) {
       const short = need+'You need '+(order.price-state.silver)+' more silver. '
       const spare = jobs.slice(0,2).find((job,i)=>s.shift.goods[i]>=job.count)
-      return spare ? [5,short+'In Inventory, sell '+spare.count+' '+spare.name.toLowerCase()+' for the trip to Nell.','sellBatch'] :
-        [2,short+'Go foraging at Trade for the missing supplies.','forage']
+      if (spare) return [5,short+'In Inventory, sell '+spare.count+' '+spare.name.toLowerCase()+' for the trip to Nell.','sellBatch']
+      if (s.stock[2]) return [3,short+'Make ten nails at Forge → Tools and sell them.','nails']
+      return [2,short+'Go foraging at Trade for the missing supplies.','forage']
     }
     return [2,need+'Take '+order.price+' silver to Nell in Wulfhamstead. Choose Buy supplies.','nell']
   }
-  // Refine the first purchase before suggesting more tool work.
-  if (a.nellVisit != null && needsBars && !missing.iron && !missing.coal)
-    return s.stamina < 10 ? rest : prepareIron()
-  if (ready(s) && !state.signature && !practice)
-    return [3,'Choose your mark at the Forge. Trace it or use the step button.','mark']
-  if (needsDay && today && a.shoes)
-    return [4,'Today’s tool work counts. Sleep at Rest, then make another batch tomorrow.','rest']
-  if (practice || skill < daggerDifficulty || !ready(s)) {
+  // The two iron recipes themselves earn the final 15 XP on the guided route.
+  if (!shoes && needsBars && a.lessonCredit) return s.stamina < 10 ? rest : prepareIron()
+  if (practice) {
     if (s.stamina < batch.energy) return rest
-    if (s.stock[2] < batch.ore) return buy()
+    if (s.stock[2] < batch.ore) return buy(false,true)
     return shoes ? [3,'Make four horseshoes at Forge → Tools. You’ll need two ore.','shoes'] :
       [3,'Make ten nails at Forge → Tools. Each batch takes one ore.','nails']
   }
   if (s.stamina < 10) return rest
   if (needsBars || !s.stock[1]) return prepareIron()
-  if (s.day < 8 && s.shift.justWoke)
-    return [2,'Your iron is ready for day 8. Work or travel before resting again. Trade has supplies for more tools.','trade']
-  if (s.day < 8) return [4,'Your iron is ready. Rest after work or travel. Dagger practice starts on day 8.','rest']
-  const lesson=nextLesson(s)
-  if (lesson) return [3,'Open the Forge to practise '+lessonName[lesson].toLowerCase()+' with me on scrap.','lesson']
-  if (s.stamina < cost.energy) return rest
+  if (!state.signature) return [3,'Choose your mark at the Forge. Trace it or use the step button.','mark']
+  if (s.stamina < cost.energy) return [4,'Rest to recover stamina. Your dagger needs '+cost.energy+'.','rest']
   return [3,'Open the Forge. Fit four Tier I dagger parts'+
     (iron && s.stock[4]<2 ? ' and select your '+iron.name+' billet' : '')+'. Then choose Forge Dagger.','dagger']
 }
@@ -136,7 +132,7 @@ export function supplyTrip(state, task: Task) {
   const s:Shop = state.shop
   const {metal,fuel,week} = localStock(s)
   const [station,,step]=task
-  if (station!==2 || step==='forage' || step==='trade') return
+  if (station!==2 || step==='forage') return
   const coal = step==='coal'||step!=='ore'&&!s.stock[1]&&s.stock[0]<2&&s.apprentice?.training!=='tools'
   if (coal ? fuel : metal) return
   const trip = state.travel
@@ -162,9 +158,9 @@ export function benchGuide(state, opener: HTMLElement) {
         'Choose your mark at Smithing 5. At 10 you can forge a dagger, at 12 a sword. Nails train to 10 and shoes to 25.',
         'Smithing '+level(s)+' · '+s.stock[2]+' ore · '+state.silver+' silver',
       ] : [
-        'Work at Forge → Tools on three days, including one batch of horseshoes. Nails stop giving XP at 10. Horseshoes train to 25.',
-        'Dagger practice opens from day 8 at Smithing 10. Rest at the cot to recover stamina.',
-        'Day '+s.day+' · Smithing '+level(s)+' · '+a.toolDays.length+' of 3 tool days · '+(a.shoes?'Shoes made':'Shoes still needed'),
+        'Make nails and four horseshoes at Forge → Tools. The three scrap lessons together earn '+lessonXP+' Smithing XP once.',
+        'After the last nails, buy supplies from Nell in Wulfhamstead and return to Acworth. Refine your iron for a dagger at Smithing 10.',
+        'Day '+s.day+' · Smithing '+level(s)+' · '+(a.shoes?'Shoes made':'Shoes still needed'),
       ],
     },
     {
@@ -253,7 +249,7 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
       terms:['Osric drives one into a board. “That held. Leave the rest by the door.”',
         'Stock · 10 nails · '+sale+' silver for the batch',
         'Next, make nails and horseshoes. Nails stop giving XP at Smithing 10. Horseshoes train to 25.',
-        'Your first dagger needs Smithing 10, three days at Tools, the lessons and day 8. Swords start at 12.'],
+        'Learn on scrap, buy supplies from Nell and come home to refine the iron. Daggers start at Smithing 10, swords at 12.'],
       action:'Sell the ten nails',
       confirm() {
         if (!sellGoods(state,0,1)) return
@@ -286,7 +282,8 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
 }
 
 export function bladeLessonsReady(s: Shop) {
-  return !!s.apprentice?.first || (!daggerWait(s) && level(s) >= daggerDifficulty)
+  const a = s.apprentice
+  return !!a?.first || (!!a && !a.training && (a.shoes || a.replacement || a.firstLightDelivered) && level(s) >= daggerDifficulty)
 }
 
 // Challenge settings match the next plain dagger. Rehearsals never grant a second step.
@@ -323,7 +320,7 @@ export function teach(s: Shop, stage: Lesson, save, refresh, heat: (lesson: Prac
         title:lessonName[stage], portrait, settings:settings(true), before, after,
         canLeave:replay || !!s.independent, guided:!!training, start:a.sectionsDone?.[stage] ?? 0,
         pass(index) {
-          if (passSection(a,stage,index)) save()
+          if (passSection(s,stage,index)) save()
         },
         leave:refresh,
       }
@@ -397,10 +394,9 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
   }
   if (typeof a.invitation === 'number') text += pass(a.invitation)
   if (!state.active && !a.firstLightDelivered && a.invitation == null && !deliver) {
-    if (!bladeLessonsReady(s)) {
-      text += '<small>At the master’s bench</small><p>Nails and horseshoes · '+a.toolDays.length+
-        ' / 3 workdays'+(a.shoes?' · Horseshoes made':' · Include four horseshoes')+'</p>'+
-        '<div class="by">Dagger practice from day 8 · Smithing 10</div>'
+    const wait = daggerWait(s,state.travel)
+    if (wait || !bladeLessonsReady(s)) {
+      text += '<small>At the master’s bench</small><p>'+(wait || 'Reach Smithing 10 for your first dagger.')+'</p>'
     } else if (!a.first && nextLesson(s)) {
       text += '<small>Before your first dagger</small><p>Pass the three lessons on scrap. Retry any missed section for free.</p>'
     } else if (!a.first) {

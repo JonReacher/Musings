@@ -16,6 +16,7 @@ accepted.shop.stock[2] = 6
 accepted.shop.apprentice!.morning = 'forge'
 const collected = structuredClone(guided)
 delete collected.shop.apprentice!.morning
+collected.shop.apprentice!.lessonCredit = true
 collected.shop.apprentice!.nellVisit = 1
 collected.travel = {destinations:['Wulfhamstead']}
 collected.marketVisit = 1
@@ -45,6 +46,7 @@ for (const change of [
   c=>c.shop.parts[0] = {},
   c=>c.shop.pending = [{}],
   c=>c.shop.apprentice.nellVisit = -1,
+  c=>c.shop.apprentice.lessonCredit = 'false',
   c=>c.shop.shift.minute = 1e10,
   c=>c.shop.shift.justWoke = 'false',
   c=>c.shop.shift.queue = 'missing',

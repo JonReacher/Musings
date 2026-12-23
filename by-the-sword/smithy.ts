@@ -1,4 +1,4 @@
-import {spareStamina,spareStock} from './opening'
+import {creditLessons,spareStamina,spareStock} from './opening'
 import {reserved, type WeaponSet} from './sets'
 import {barsPerBillet,billet,bundles} from './billets'
 import {partName} from './partNames'
@@ -11,6 +11,10 @@ export const tiers=['I','II','III','IV','V']
 export const grade=(v:number)=>(v-1)%5+1
 export function migrate(s:Shop){
  const a=s.apprentice
+ // A pre-credit smith who already reached dagger skill by local trade
+ // keeps access, including when returning to a paid reservation.
+ if(a?.nellVisit===0&&!a.lessonCredit&&level(s)>=10)delete a.nellVisit
+ creditLessons(s)
  if(a?.training==='sleepFuel')a.training='fuel'
  if(a?.training==='sleepHeat')a.training='quench'
  while(s.parts.length<slots.length)s.parts.push(slots[s.parts.length].map(()=>[1]))

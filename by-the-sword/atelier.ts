@@ -139,7 +139,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    !ready(s)?(s.independent?'Reach Smithing 5 to choose a mark':'Make nails and reach Smithing 5'):
    !user.signature?'Choose a mark at the Forge':
    l<d.d?'Requires Smithing '+d.d:
-   t===3&&daggerWait(s)?daggerWait(s):
+   t===3&&daggerWait(s,state.travel)?daggerWait(s,state.travel):
    locked?'Learn this tier at Smelt':
    s.stamina<d.energy?'Need '+d.energy+' stamina · Rest at the cot':
    spareStamina(s)<d.energy?'Keep enough stamina for the master’s lessons':
@@ -359,7 +359,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    if(beginWork(s,t,plans[t],state.signature,1,()=>{
      if(order)delete order.draft
      save()
-   },order,specs.get(t),sources.get(t)))runStage()
+   },order,specs.get(t),sources.get(t),state.travel))runStage()
    return
  }
  if(b.id==='sellA'&&s.items[idx]){

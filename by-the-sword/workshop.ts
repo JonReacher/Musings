@@ -2,6 +2,7 @@ import { spareStamina } from './opening'
 import { benchPrice, post } from './cashbook'
 import { firstWeapon, guidedLesson, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
 import {firstMorning,aside,apprenticeTask,supplyTrip,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
+import {stages} from './workpiece'
 import {goodsIcon, inventoryCount, sellGoods, toolStock} from './toolGoods'
 import {marketBook} from './market-book'
 import {setBook} from './set-book'
@@ -134,18 +135,13 @@ function next(): [number,string,string?] {
    return [2,'Go foraging at Trade for the missing supplies for a dagger.','forage']
  if(learning(s)&&!state.active){
    if(a.edwin==='accepted'&&s.shift.goods[1]>=4)return [-1,'Edwin’s shoes are ready. Hand them over here or keep working for stock.']
-   const practice=daggerWait(s)
-   const shoes=a.edwin==='accepted'||(!a.shoes&&s.day>=4)
+   const shoes=a.edwin==='accepted'
    if(shoes&&(s.stock[2]<2||s.stamina<11)){
      if(s.stamina<11)return [4,'Rest to recover stamina.','rest']
      return [2,'Buy ore at Trade. Four horseshoes take two ore.']
    }
    if(shoes)
      return [3,'Choose Tools → Horseshoes. Two ore make four shoes. Sell from Tools or save them for Edwin.']
-   if(practice&&!a.toolDays.includes(s.day)&&a.toolDays.length<3&&!s.stock[2])
-     return [2,'Buy one iron ore at Trade for nail work.']
-   if(s.stamina>=8&&s.stock[2]&&practice&&!a.toolDays.includes(s.day)&&a.toolDays.length<3)
-     return [3,'Make nails or horseshoes at Tools today. You can sell spare batches there.','nails']
    if(a.first&&!a.sale&&s.items.some(item=>item.type===3&&item.id&&!reserved(s,item.id)&&item.quality!=='Rough'))
      return [5,'Sell a marked dagger of Common quality or better from Inventory to get your work seen.']
    if(a.invitation===0)return [-1,'Read the terms above. Your five days start when you accept.']
@@ -174,7 +170,7 @@ function next(): [number,string,string?] {
  if(plan.mat>4&&s.stock[plan.mat]<plan.bars)return [0,'Check the recipe book. You need '+plan.bars+' '+mat[plan.mat]+' for this order.']
  if(s.stamina<plan.energy)return [4,'Rest before starting a piece. You need '+plan.energy+' stamina.','rest']
  if(learning(s)&&!state.active){
-   if(daggerWait(s))return [3,'Use Tools for stock or rest at the cot. '+daggerWait(s)]
+   if(daggerWait(s,state.travel))return [3,daggerWait(s,state.travel)]
    return [3,'Choose Dagger and fit a Tier I blade, guard, grip and pommel. Shape each section, quench in gold and lift at 50. Finish two daggers and sell one of Common quality or better.']
  }
  if(s.independent&&!state.active)return [3,'Make a dagger for stock, or compare buyers in Commissions.']
@@ -194,8 +190,9 @@ function masterCue(deskView:boolean){
    (i<0||i>=5?'Open ':'Walk to ')+panelNames[i]
  const here=deskView&&i===tab&&!trip
  const progress=firstWeapon(s)?'<div class="goalLine">Dagger · Smithing '+(level(s)>=10?'10 ✓':level(s)+'/10')+
-   ' · Tools '+a.toolDays.length+'/3 days · '+(a.shoes?'Shoes made':'Make 4 shoes')+
-   ' · Day '+(s.day>=8?'8 ✓':s.day+'/8')+'</div>':''
+   ' · Lessons '+stages.filter(stage=>a[stage]).length+'/3'+
+   (a.nellVisit==null?'':a.nellVisit?' · Nell paid ✓':' · Buy from Nell')+
+   (s.pending.length?' · Materials paid':' · '+s.stock[4]+' bars · '+s.stock[1]+' charcoal')+'</div>':''
  return '<div class="masterCue" id="'+(deskView?'deskCue':'trainingCue')+'">'+
    '<img class="masterFace" alt=""><div role="status"><b>Master Blacksmith</b> '+(trip||text)+progress+'</div>'+
    (here?'':action(label+' →',route,true,deskView?'deskRoute':'masterRoute','masterRoute'))+'</div>'
@@ -242,7 +239,7 @@ function askMaster(){
      s.apprentice.accepted?'The book’s on your side now. I’ll be here if you need me.':
      s.apprentice.sale?'Word gets round. Quicker than you’d think, slower than you’d like.':
      step==='nails'?'Make nails at Tools. Each batch takes one ore. Sell the spares there and keep two ore for shoes.':
-     !daggerWait(s)?'Two wrought bars and one charcoal for a plain dagger. Work each zone twice. Quench in gold, then grind all three sections. Watch which way each one drifts.':
+     !daggerWait(s,state.travel)?'Two wrought bars and one charcoal for a plain dagger. Work each zone twice. Quench in gold, then grind all three sections. Watch which way each one drifts.':
      'Keep some iron by for the shoes. The mill can wait for another batch of nails. The horse can’t.'
  }else if(s.pending?.length){
    const stage=s.pending[0].stage

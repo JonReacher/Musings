@@ -5,6 +5,7 @@ import { canForge, design, finishedItem, level, spend, type Shop } from './smith
 import { lots, nominal } from './craft'
 import { advanceWork } from './shift'
 import type { OrderRef } from './transactions'
+import type { JourneyLog } from './atlas/roads'
 import type { Signature } from './career'
 
 export const stages = ['hammer', 'quench', 'grind'] as const
@@ -99,8 +100,9 @@ export function beginWork(
   order?: OrderRef & { request?: Request },
   draft?: Plan,
   source?: string,
+  travel?: JourneyLog,
 ) {
-  if (type === 3 && (daggerWait(s) || nextLesson(s))) return false
+  if (type === 3 && (daggerWait(s,travel) || nextLesson(s))) return false
   if (!canForge(s, type, parts, stamp, count, source)) return false
   const { d, tier, mat, bars, charcoal, energy } = design(type,parts,source)
   // All totals are multiples of ten. Freeze the 40/30/30 split in the save.
