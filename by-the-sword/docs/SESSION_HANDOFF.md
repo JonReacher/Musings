@@ -16,6 +16,8 @@ The owner brought five interfaces forward from the [UX roadmap](UX_ROADMAP.md). 
 
 **Automated checks.** Production build, 45 simulation suites, assets, pad logic, workshop navigation, menu focus, design and reveal, commission switching and delivery, old and new careers, guided first weapon and both batches passed. [Detailed results and remaining checks](DEVELOPMENT_LOG.md#2026-12-24--workshop-interfaces).
 
+**PR #75 follow-up.** The complete simulated Xbox career and standalone regional map passed after the camera fix. The broader run was still in progress at early closeout. Check the current workspace’s `/workspace/run75/results` for subsequent failures or rerun `node test.cjs` on port 3000.
+
 **Next UX check.** Play a fresh career on a physical Xbox controller. Cycle from Workshop through Menu, verify the readout never takes focus, cancel a three-batch quote and a two-piece smelt, then inspect a saved commission. Recheck both viewport sizes and the atlas camera. Finish the long browser regression run before closing player review. Resume UX-00A by tracing manual and assisted station arrival to each handler when starting the next implementation ticket.
 
 The numbered sandbox and debug sequences retain their positions below.
