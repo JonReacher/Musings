@@ -138,7 +138,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <h2>Who sees the sale?</h2>
 <p>In <strong>Customers</strong>, choose a witness before selling or delivering. Invite a local guest for free or spend 12 silver to have Matthias host the buyer’s circle. The names below the choice tell you who can hear about your work. Wren allows one guest. Leave her sale private to keep it between you.</p>
 <p>Lady Mara watches the quench. Wren cares about the grind. Score 75 in their stage, or 90 for a distant introduction. Show Wren a dagger in the journal before taking her work. Compare <strong>Service</strong> with a regular request. You can turn down both patrons and keep trading.</p>
-<p>Pledge one job to earn the buyer’s full budget. Forge it yourself and reach 90 in their stage. Selling to the rival in Customers first can cost you the faction’s trust if word reaches your patron. Your fee stands. Earn trust back with a regular request forged by hand at 90 or better in the same stage.</p>
+<p>Pledge one job to earn the higher fee. Forge it yourself and reach 90 in their stage. Selling to the rival in Customers first can cost you the faction’s trust if word reaches your patron. Your fee stands. Earn trust back with a regular request forged by hand at 90 or better in the same stage.</p>
 
 <h2 data-topic="Contests">Cutting contests</h2>
 <p>A customer who buys your sword may compete with it at 10:00 the next morning. <strong>The owner pays the 12 silver entry fee.</strong> Check your journal for news. If a witness reports the result, open the sword by number in <strong>Collection</strong>.</p>

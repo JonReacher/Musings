@@ -642,3 +642,9 @@ Give the smith a reason to learn another part at Smelt. Use [the existing design
 Let buyers hear of work through River Gate renown or the standing earned in their own region. Taking the higher of the two lets a smith work from home and lets a regional specialist earn better offers. Keep the stage score tied to the buyer’s evidence. The base purse captures differences within a trade, such as a carpenter and a guildmaster. Use it to limit ambition, then check the full ordinary price against the actual purse. This keeps each upgrade worth more without adding silver to the world’s budgets.
 
 Accepting now locks the deal. Waiting can earn a higher price after learning a design or building standing. An immediate stock sale can still fill the first need. Keep matching swords faithful to the original and the contest option priced for a Tier I Masterwork, so a Blackfen billet always fits that alternative.
+
+## 2026-12-24 · Household funds
+
+The richest personal draw was 258 silver. Even a Tier IV polearm costs 282. Give the [named buyers](CHARACTERS.md#household-funds) funds for the people they represent. Place the three crowns above the estates even on lean draws. Let a prosperous estate pay for a Tier V sword. Hroth can equip his guard and Adela has a royal warrant for gifts. Both have less to spend than a reigning monarch. The Royal Steward can draw on Highcourt for ceremonies. Court employment and a knight’s title alone carry no such warrant.
+
+Add a fixed sum after the draw to keep the existing differences between careers and preserve all contacts, purposes and accepted prices. Use the resulting budget for stock, requests and the usual ownership rules. Keep [first call](../influence.ts) worth more at each tier without spending the entire estate allowance on Mara’s first iron sword.

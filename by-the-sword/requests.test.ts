@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { nextMorning, forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
+import { restoreCustomers } from './customers'
+import { drawing, workshop } from './replay-fixture'
 import { customerQuotes, sellToCustomer, requestFor, requestFits, acceptRequest, declineRequest, deliverRequest,
   masterworkOffer, fenOffer, requirements } from './customer-trade'
 import { parseSave, serializeSave } from './save-file'
@@ -321,3 +323,54 @@ const masterwork = masterworkOffer(court,king)!
 assert.deepEqual([masterwork.tier,masterwork.price],[1,184])
 assert.match(requirements(fenOffer(court,masterwork)!),/Tier I · .*Blackfen billet/)
 console.log('A lower-tier piece stayed in stock. Stored prices, a repeat sword and Blackfen terms survived progression.')
+
+// In Thornburh the same king can open with a sword or a standard.
+// Check both prices at the bench, including the full cost of Tier V.
+function establishedSmith(seed:number, id:string) {
+  const s = workshop(seed,1300)
+  s.shop.end = 5
+  for (const type of [0,2]) for (const parts of s.shop.parts[type]) parts.push(2,3,4,5)
+  s.travel = {destinations:[buyer(s,id).town,'Acworth']}
+  s.shop.shift.rep = 10
+  return s
+}
+for (const [seed,type,prices] of [[42,0,[133,210,288,365,442]],[22,2,[105,164,223,282,342]]] as const) {
+  const s = establishedSmith(seed,'markus')
+  for (const [i,standing] of [0,2,4,6,10].entries()) {
+    const branch = reload(s)
+    branch.shop.shift.rep = standing
+    const terms = request(branch,'markus')
+    assert.deepEqual([terms.need.type,terms.tier,terms.price],[type,i+1,prices[i]])
+    assert(acceptRequest(branch,terms))
+    const piece = forge(branch,type,drawing(terms),[85,85,85])
+    assert.equal(piece.tier,i+1)
+    const fit = requestFits(branch,terms)[0]
+    assert(deliverRequest(branch,fit))
+    assert(!deliverRequest(branch,fit))
+    assert.equal(branch.silver,prices[i])
+  }
+}
+const estate = establishedSmith(22,'meriel')
+assert.equal(request(estate,'meriel').tier,5) // polearm
+assert.equal(request(estate,'mara').tier,4) // 423 silver
+assert.equal(request(establishedSmith(42,'mara'),'mara').tier,5) // 460 silver
+assert.equal(request(establishedSmith(42,'hroth'),'hroth').tier,4)
+assert(!request(establishedSmith(22,'edric'),'edric'),'Visiting Highcourt alone grants no audience')
+
+// Carry a signed agreement across the old personal draw and two loads.
+const previousCourt = establishedSmith(22,'markus')
+buyer(previousCourt,'markus').budget = 238
+const signed = request(previousCourt,'markus')
+assert.equal(signed.tier,3)
+assert(acceptRequest(previousCourt,signed))
+const restored = parseSave(serializeSave({name:'Court',date:1,data:previousCourt})).data
+restoreCustomers(restored)
+restoreCustomers(restored)
+assert.equal(buyer(restored,'markus').budget,598)
+assert.deepEqual(request(restored,'markus'),signed)
+forge(restored,2,drawing(signed),[85,85,85])
+assert(deliverRequest(restored,requestFits(restored,signed)[0]))
+assert.equal(restored.silver,223)
+rest(restored)
+assert.equal(request(restored,'markus').tier,5)
+console.log('The crown paid through Tier V on both weapons. A signed Tier III standard kept its price across the budget increase.')

@@ -3,7 +3,7 @@
   "scope": "Both Work independently and Learn with the master use all 150 profiles in the same sandbox. Role status and script references describe the source revision. Script names take precedence over display titles.",
   "rules": {
     "home": "Patron homes use their commission region. Other homes use the same atlas town keys. Six further districts group customers without adding trade routes.",
-    "purse": "Base silver before the seeded 0.8, 1 or 1.2 multiplier. Purses still need playtesting.",
+    "purse": "Personal silver before the seeded 0.8, 1 or 1.2 multiplier. Add household funds after the draw for buyers with estate, retinue or crown backing.",
     "needs": "Use either of the first two needs to start, then the unused one and the third. Cycle with fitting changes drawn from actual purchases. Scripted quests, combat and gifts stay separate.",
     "contacts": "Two neighbours and one work or story tie are fixed. Draw one further contact from distantOptions when the world is created. Keep saved ties and offers.",
     "guard": "Apply existing commission, introduction, survival and faction rules first. Never unlock Edric by visiting alone. Never give the fallen patrolman a repeat sale. Wren does not refer.",
@@ -4708,6 +4708,7 @@
       ],
       "stage": "quench",
       "purse": 175,
+      "household": 225,
       "needs": [
         {
           "type": 0,
@@ -5214,6 +5215,7 @@
       "sources": [],
       "stage": "grind",
       "purse": 165,
+      "household": 240,
       "needs": [
         {
           "type": 0,
@@ -5404,6 +5406,7 @@
       ],
       "stage": "quench",
       "purse": 215,
+      "household": 390,
       "needs": [
         {
           "type": 0,
@@ -5529,6 +5532,7 @@
       ],
       "stage": "grind",
       "purse": 182,
+      "household": 270,
       "needs": [
         {
           "type": 0,
@@ -5655,6 +5659,7 @@
       ],
       "stage": "hammer",
       "purse": 170,
+      "household": 255,
       "needs": [
         {
           "type": 0,
@@ -5723,6 +5728,7 @@
       ],
       "stage": "quench",
       "purse": 185,
+      "household": 275,
       "needs": [
         {
           "type": 0,
@@ -5783,6 +5789,7 @@
       "sources": [],
       "stage": "hammer",
       "purse": 198,
+      "household": 360,
       "needs": [
         {
           "type": 0,
@@ -5845,6 +5852,7 @@
       "sources": [],
       "stage": "grind",
       "purse": 171,
+      "household": 245,
       "needs": [
         {
           "type": 0,
@@ -5906,6 +5914,7 @@
       "sources": [],
       "stage": "grind",
       "purse": 194,
+      "household": 345,
       "needs": [
         {
           "type": 0,

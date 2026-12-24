@@ -14,7 +14,7 @@ export const profiles = new Map(buyers.map(b => [b.id,{
   earlyAccess:b.status === 'Repeat buyer',
   id:b.id, name:b.scriptName ?? b.name, role:b.role, faction:b.faction, category:b.category,
   town:b.town as Kingdom, district:b.district, regionId:b.regionId,
-  ties:b.fixedContacts, distant:b.distantOptions, stage:b.stage as Stage, purse:b.purse,
+  ties:b.fixedContacts, distant:b.distantOptions, stage:b.stage as Stage, purse:b.purse, household:b.household ?? 0,
   needs:b.needs.map(({type,line,slot,part}) => ({type,line,slot,part})),
 }]))
 export const fullRoster = [

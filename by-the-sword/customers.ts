@@ -71,13 +71,15 @@ function draws(seed:number) {
   }
 }
 
+const purseDraws = [.8,1,1.2]
+
 export function customerWorld(seed:number): Customers {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw Error('Invalid world seed')
   const pick = draws(seed)
-  const buyers = fullRoster.map(({regionId,town,id,name,role,faction,ties,stage,purse,needs,distant}) => {
+  const buyers = fullRoster.map(({regionId,town,id,name,role,faction,ties,stage,purse,household,needs,distant}) => {
     const contacts = [...ties,pick(distant)]
     const need = {...pick(needs.slice(0,2))}
-    const budget = Math.round(purse * pick([.8,1,1.2]))
+    const budget = Math.round(purse * pick(purseDraws)) + household
     return {id,name,role,faction,regionId,town,contacts,need,budget,stage,laterNeeds:laterNeeds(needs,need).map(n => ({...n}))}
   })
   const world:Customers = {seed,buyers}
@@ -111,6 +113,13 @@ export function validNetwork(world:Customers) {
 export function restoreCustomers(state:Career) {
   if (!state.shop?.independent && !state.shop?.apprentice) return
   const world = state.customers ??= customerWorld(21)
+  // Earlier books saved the personal draw alone. The funded totals are
+  // above all three old draws. Preserve custom budgets and signed terms.
+  for (const b of world.buyers) {
+    const profile = profiles.get(b.id)
+    if (profile?.household && purseDraws.some(f => Math.round(profile.purse*f) === b.budget))
+      b.budget += profile.household
+  }
   if (world.buyers.length === fullRoster.length) return
   const saved = new Map(world.buyers.map(b=>[b.id,b]))
   world.buyers = customerWorld(world.seed).buyers.map(b=>{

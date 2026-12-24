@@ -1320,3 +1320,16 @@ Started on `work` at `fa99d4a`, the published build of [#69](https://github.com/
 **Focused Chromium checks.** Customers, guide, dialogue, influence, ownership and [requests](../requests.browser.test.cjs) passed across runs. The late fixture needed to dismiss a visitor and open the journal. At 1280 × 720 the first layout pushed the actions below the visible area. Moved the next price below the actions and checked the revised offer, accepted terms and Forge. Aldith’s Tier III dagger survived a reload. She refused #1 at Tier II and paid 75 silver for #2. Both save paths and the Tier I repeat sale to Leof passed. The full browser runner and hardware checks remain open.
 
 **Next check.** At 1280 × 720 in Performance mode, find an eligible dagger in **Commissions → Customers → Woolford**. Compare the current price with what the buyer would pay after another discovery. Ask a player to choose between taking it now, smelting or serving Earl. Record their first upgraded handover and try the Forge hint with a physical Xbox controller. Keep the Session 36 playtest and D12 follow-up open.
+
+## 2026-12-24 · Household funds
+
+Started with the higher-tier work at `b6009e7` on `work`. Applied it as `46e3f2d` on `by-the-sword/noble-budgets` from `4e3d584`, the published portraits from [#70](https://github.com/JonReacher/Musings/pull/70). Kept both handoffs and logs. Session 36 remains complete and D12 has separate evidence outstanding.
+
+- Added [household funds](CHARACTERS.md#household-funds) to nine [profiles](CHARACTERS.json). The [roster](../roster.ts) and [customer book](../customers.ts) use the same personal draw in new and restored careers. No new introductions, purposes or fittings. A smith can take a Tier IV order at six standing or wait for ten, a learned Tier V design and a buyer with enough money. A crown can pay even on a lean draw.
+- Kept Mara’s Tier I [service price](../influence.ts) and raised it with the design, capped by available funds. Updated her line, the Guide, README, interfaces, design, decision and handoff.
+
+**Automated checks.** Build, 41 simulation suites, assets including 150 portraits, controller units and whitespace passed. [512 careers](../customers.test.ts) checked station ranges. [Requests](../requests.test.ts) paid once per tier on both weapons. A portable save retained the signed 223-silver order through two restores. [First call](../influence.test.ts) paid 148 for Tier I and offered 380 at Tier IV. All 450 repeat requests settled in the stocked workshop. Counts from I to V were 280, 81, 28, 31 and 30. A separate comparison of 64 seeds at five standing levels found higher pay for each upgrade and Tier V in all five families.
+
+**Chromium.** Started with old personal budgets, supplied skill, visited towns, designs and matching stock. At 1280 × 720, accepted and delivered a Tier V polearm and sword to Markus in separate careers for 342 and 442 silver. Mara paid 365 for a Tier IV sword. Full browser coverage, player pacing and physical hardware remain open.
+
+**Next check.** Open **Commissions → Customers → Bellminster → Markus** in Performance mode at 1280 × 720. With Smithing 130 and the relevant designs, compare the same unaccepted order at six and ten standing. Ask a player whether waiting is worth the extra pay and how they would fund the metal.
