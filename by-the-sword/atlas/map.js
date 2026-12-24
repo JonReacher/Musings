@@ -254,20 +254,36 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     $('out').disabled = zoom <= 1.001
     $('in').disabled = zoom >= 3.499
   }
-  function fly(x, y, z, time = 300) {
+  function stopFlight() {
     cancelAnimationFrame(camFrame)
+    viewport.removeAttribute('aria-busy')
+  }
+  function fly(x, y, z, time = 300) {
+    stopFlight()
     const start = performance.now(),
       x0 = tx,
       y0 = ty,
       z0 = zoom
     x = clamp(x, width - baseW * z, 0)
     y = clamp(y, height - (baseH + topInset) * z, 0)
-    function step(now) {
-      const v = time && !reducedMotion.matches ? ease(clamp((now - start) / time, 0, 1)) : 1
+    if (!time || reducedMotion.matches || (x === x0 && y === y0 && z === z0))
+      return camera(x, y, z)
+
+    // The frame timestamp can predate input or a slow atlas paint. Sample
+    // elapsed time when we actually move the map, and signal the final paint.
+    viewport.setAttribute('aria-busy', 'true')
+    function step() {
+      const progress = (performance.now() - start) / time
+      if (progress >= 1 || reducedMotion.matches) {
+        camera(x, y, z)
+        viewport.removeAttribute('aria-busy')
+        return
+      }
+      const v = ease(progress)
       camera(x0 + (x - x0) * v, y0 + (y - y0) * v, z0 + (z - z0) * v)
-      if (v < 1) camFrame = requestAnimationFrame(step)
+      camFrame = requestAnimationFrame(step)
     }
-    step(start)
+    camFrame = requestAnimationFrame(step)
   }
   function toPoint(x, y, z = zoom, time = 300) {
     fly(width / 2 - ((x * baseW) / W) * z, height / 2 - (topInset + (y * baseH) / H) * z, z, time)
@@ -372,7 +388,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
 
     if (!rx && !ry && !lt && !rt) return
     if (journey) follow = false
-    cancelAnimationFrame(camFrame)
+    stopFlight()
     if (lt || rt) {
       const z = clamp(zoom * Math.exp((rt - lt) * dt), 1, 3.5)
       if (!journey && root.activeElement === nodes[selected]) lookAt(selected, z, 0)
@@ -402,7 +418,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   }
   viewport.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return
-    cancelAnimationFrame(camFrame)
+    stopFlight()
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (pointers.size === 1) {
       moved = false
@@ -556,7 +572,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
       const offX = px - clamp(px, margin, width - margin),
         offY = py - clamp(py, pad, height - padBottom)
       if (offX || offY) {
-        cancelAnimationFrame(camFrame)
+        stopFlight()
         camera(tx - offX, ty - offY, zoom)
       }
     }
@@ -861,7 +877,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   return () => {
     lifetime.abort()
     clearTimeout(arrivalTimer)
-    cancelAnimationFrame(camFrame)
+    stopFlight()
     music.close()
     if (journey) {
       cancelAnimationFrame(journey.frame)

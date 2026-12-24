@@ -47,7 +47,10 @@ const { installPad } = require('./pad-fixture.cjs')
       const town = p.locator('.town:focus')
       assert.equal(await town.count(),1,'Expected the town highlight on '+name)
       assert.equal(await town.innerText(),name)
-      await p.waitForTimeout(350) // finish the camera move
+      // Keep the hit test strict, even on a software-rendered frame that
+      // takes longer than the nominal camera move.
+      await p.locator('#viewport:not([aria-busy=true]) .town:focus').waitFor({timeout:5000})
+      assert.equal(await town.innerText(),name)
       assert(await town.evaluate(el=>{
         const box=el.getBoundingClientRect()
         const hit=el.getRootNode().elementFromPoint(box.x+box.width/2,box.y+box.height/2)
