@@ -1,8 +1,8 @@
 # By The Sword — UX reference image gallery
 
-> **EXAMPLES ONLY · CONCEPT MOCKUPS · NOT GAMEPLAY.** These 13 PNGs explain the hierarchy and interaction intent for the [UX roadmap](../../UX_ROADMAP.md). They are neither approved final artwork nor screenshots of implemented features. Do not copy their exact text, values, dimensions, layout or controls into the game. Do not ship the boards as game assets.
+> **EXAMPLES ONLY · CONCEPT MOCKUPS · NOT GAMEPLAY.** These 16 PNGs explain the hierarchy and interaction intent for the [UX roadmap](../../UX_ROADMAP.md). They are neither approved final artwork nor screenshots of implemented features. Do not copy their exact text, values, dimensions, layout or controls into the game. Do not ship the boards as game assets.
 
-Most boards are 1440 × 900 with a 1280 × 720 design area. The replacement UX-01, crafting-only Forge and Commissions board references are 1648 × 927. They use the project's existing environment captures, illustrated atlas, portraits, typefaces and weapon-render sample; the UI compositions and schematic craft/rack sketches are new. Some captured environment views are from older project documentation; establish a fresh runtime baseline before editing. All example data (day, time, offer, stock, payment, score, item identity and relationship history) are illustrative unless explicitly identified as a source-derived example. The reference screens show selected states, not exhaustive features. Use the actual game state and existing input/action contract.
+Most boards are 1440 × 900 with a 1280 × 720 design area. The replacement UX-01, crafting-only Forge, Commissions board and Refine/Smelt references are 1648 × 927. They use the project's existing environment captures, illustrated atlas, portraits, typefaces and weapon-render sample; the UI compositions and schematic craft/rack sketches are new. Some captured environment views are from older project documentation; establish a fresh runtime baseline before editing. All example data (day, time, offer, stock, payment, score, item identity and relationship history) are illustrative unless explicitly identified as a source-derived example. The reference screens show selected states, not exhaustive features. Use the actual game state and existing input/action contract.
 
 **Implementation order:** verify UX-00A–H first. Nothing in these images authorizes remote station work, local town transactions without physical arrival, a customer directory, prospective referral visibility, or soliciting introductions. Known patron history is read-only history, not a lead list. When a letter arrives, show only what its sender actually conveys. Staff trips, couriers and legitimate remote contracts remain explicit exceptions with their own actual rules and costs.
 
@@ -14,7 +14,7 @@ Most boards are 1440 × 900 with a 1280 × 720 design area. The replacement UX-0
 | [UX-02](../../UX_ROADMAP.md#ux-02--navigation-audit-and-route-consolidation) | [Physical routes](UX-02-physical-routes.png) · [Atlas supplement](UX-02-atlas-travel.png) · [Crafting-only Forge](UX-02-forge-crafting.png) | Real movement and travel; owner-approved craft-focused Forge with pre-forge silhouette. |
 | [UX-03](../../UX_ROADMAP.md#ux-03--customer-offer-hierarchy) | [Commissions board](UX-03-commissions.png) · [Customer encounter supplement](UX-03-customer-offer.png) | Owner-approved received/accepted/history organization; person and personal need first, complete binding terms and choices. |
 | [UX-04](../../UX_ROADMAP.md#ux-04--guild-ledger-information-architecture) | [Guild ledger](UX-04-guild-ledger.png) | Meaningful news, unfinished work and genuine business records. |
-| [UX-05](../../UX_ROADMAP.md#ux-05--contextual-stations-and-workshop-affordances) | [Contextual station](UX-05-contextual-station.png) | Nearby physical objects reveal their own interaction prompt. |
+| [UX-05](../../UX_ROADMAP.md#ux-05--contextual-stations-and-workshop-affordances) | [Contextual station](UX-05-contextual-station.png) · [Refine](UX-05-refine.png) · [Refine quantity popup](UX-05-refine-batch.png) · [Smelt multi-select](UX-05-smelt-batch.png) | Focused workstation menus, stamina-limited batch quantities and multiple salvage selections. |
 | [UX-06](../../UX_ROADMAP.md#ux-06--visual-system-and-typography) | [Style system](UX-06-style-system.png) | Restrained period design, clear focus and primary/secondary hierarchy. |
 | [UX-07](../../UX_ROADMAP.md#ux-07--finished-blade-presentation) | [Finished blade](UX-07-finished-blade.png) | The actual just-finished item is the star. |
 | [UX-08](../../UX_ROADMAP.md#ux-08--narrative-progression-feedback) | [Correspondence](UX-08-correspondence.png) | News arrives unsolicited and can be read later. |
@@ -71,6 +71,20 @@ The spread is a possible overview, not a prescribed animation or a replacement f
 ![Example only: an interaction prompt attached to the trade stand in River Gate](UX-05-contextual-station.png)
 
 Use existing locations and action IDs where possible. Show the device-appropriate prompt only when the player can interact; remove it on moving away. No new station geometry is required. Read-only inventory or destination selection remains available from the journal; local trade must still enforce both regional and workshop presence as appropriate.
+
+### Refine station and quantity popup (owner-approved direction)
+
+![Example only: focused refiner with input/output art, actual recipe selection and one-batch requirements](UX-05-refine.png)
+
+![Example only: quantity popup selecting 3 steel batches, with Max, total costs, work time and output](UX-05-refine-batch.png)
+
+Retain the approved base design. Selecting the main Refine action opens the quantity popup before consuming stock, stamina or time. Batch maximum is limited by the current effective available stamina, ingredients/fuel, reservations and other real constraints. The illustrative steel example has 35 stamina available; 3 batches need 6 iron, 3 charcoal and 30 stamina, take 90 minutes, and produce 6 steel. Actual recipes, skill-dependent costs/yields, byproducts and state determine all values. Keep the per-batch XP cap and time advancement. See UX-05 written batch semantics.
+
+### Smelt station with multi-select (owner-approved direction)
+
+![Example only: two selected salvage items with a focused item preview, aggregate recovered metal, fuel, stamina, time and destruction warning](UX-05-smelt-batch.png)
+
+Check individual eligible items without consuming them. Show aggregate recovery by material, selected count, stamina, fuel and time; disallow over-limit selections and preserve reserved/heirloom exclusions. Confirm the exact destructive batch before starting. Two example legacy Tier II salvage items cost 2 charcoal, 32 of 35 available stamina and 90 minutes, and recover 4 wrought iron; the weapon render is an existing geometry sample, not the actual sample relic. Each selected item still has its own firing and actual discovery eligibility/roll; never guarantee a learned fitting. Stop safely if remaining work is blocked or interrupted, preserving already committed results and never spending for unstarted units.
 
 ## UX-06 — Style system
 
