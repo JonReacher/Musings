@@ -695,3 +695,12 @@ The owner explicitly wants the currently playable forging stages and minigames l
 ## 2026-12-24 · Approve open-book Guild Ledger
 
 The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-04-guild-ledger.png) over the dark overview and cashbook-first concepts. Retain a parchment two-page Overview (Daybook and Work in Hand) with navigation to Accounts, Orders, Staff, Correspondence and Reference. Focus the Ledger on actual business records, current obligations and received news. Show accepted order progress and staff summaries with links to the dedicated Commissions and Assistants screens instead of duplicate management controls. Keep complete financial and career records, instructional materials, legitimate actions and presence/discovery rules. No requirement for an animated book, literal mockup dimensions, or new gameplay. UX-04 remains proposed.
+
+## 2026-12-24 · Workshop interfaces
+
+- The owner prioritized the HUD, Forge, Commissions, Refine and Smelt before wider UX-00 work. The HUD shows two passive values. Journal, Inventory and Perks join the original header buttons so the same actions are available by mouse and bumper navigation.
+- Keep family IDs in saves and order only their display. The drawing shows selected parts. The playable stage boundary, scoring and timing remain unchanged. Inventory handles stock and sales. Regional markets compares unmade designs.
+- Project the existing business onto a board. Keep patron letters, village orders, Edwin’s invitation and the standing matched-pair offer. Show personal work when there is an agreement, matching request or an available request backed by correspondence, prior business, a service approach or a witnessed win. A town visit, unlocked profile or pending recommendation alone cannot populate the list. No new invitation generator or save schema. Wren can volunteer directions after her sale.
+- Refine projects the existing recipe function on private stock to include unlocks and yield changes. Smelt keeps the selected item objects so unnumbered salvage remains distinct even when earlier items leave the rack. Recheck each firing, roll per unit and advance the world before saving. Keep the unprocessed selection in memory only. A reload cannot resume or repay the queue. The master’s charcoal lesson hands control back after one firing.
+
+[Gameplay comparisons](ux-checks/README.md)

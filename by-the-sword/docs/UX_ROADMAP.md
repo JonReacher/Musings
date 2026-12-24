@@ -1,6 +1,6 @@
 # By The Sword — UX improvement roadmap
 
-> **STATUS: PROPOSAL / NOT IMPLEMENTED.** The diagrams and images below are **illustrative examples**, not final screens, approved production art, pixel specifications, or evidence that the shown features exist. They communicate *hierarchy and interaction intent*. Preserve the game's established medieval identity, lore, layout assets, controls, save data, and mechanics unless an individual UX task explicitly changes one of them.
+> **Implementation update · 2026-12-24.** The owner requested the workshop HUD, Forge menu, Commissions, Refine and Smelt in that order on one branch. This overrides the prerequisite order for these five surfaces only. See the [gameplay comparisons](ux-checks/README.md) and [session handoff](SESSION_HANDOFF.md). The wider station, travel and customer discovery work in UX-00A–H remains open. The concept boards below are visual references.
 
 **Design goal:** Make the player feel like a working bladesmith with a business, not like a spreadsheet operator standing inside a forge. The workshop is where you live; workstations teach the craft; the ledger manages the business; individual blades carry the legacy.
 
@@ -332,11 +332,13 @@ and paid work resumption. Implement only UX-00A; report evidence and open a PR.
 
 | Ticket | State | Evidence |
 | --- | --- | --- |
-| UX-00A through UX-00H | Proposed; critical prerequisites | No implementation or runtime verification in this documentation update. |
-| UX-01 | Owner-approved visual direction; implementation proposed | [Replacement workshop HUD](ux-examples/reference-images/UX-01-workshop-hud.png) retains top menu and bottom-left silver/reputation only. No runtime verification. |
-| UX-02 | Owner-approved Forge visual direction; implementation proposed | [Crafting-only Forge](ux-examples/reference-images/UX-02-forge-crafting.png): Dagger, Axe, Polearm, Mace, Sword, Tools; pre-forge silhouette, finished model only after completion. No runtime verification. |
-| UX-03 | Owner-approved Commissions board visual direction; implementation proposed | [Commissions board](ux-examples/reference-images/UX-03-commissions.png), grouped received offers and accepted work, read-only history, person and complete terms, presence/discovery rules intact. No runtime verification. |
-| UX-04 | Owner-approved open-book Ledger visual direction; implementation proposed | [Open-book reference](ux-examples/reference-images/UX-04-guild-ledger.png): Daybook and Work in Hand, full cashbook and records, links to Commissions and Assistants; no runtime verification. |
-| UX-06–08, UX-10 | Proposed; visual references prepared, no implementation | [Gallery](ux-examples/reference-images/README.md). No gameplay checks. |
-| UX-05 | Owner-approved Refine and Smelt station and batch visuals; implementation proposed | [Refine](ux-examples/reference-images/UX-05-refine.png), [quantity popup](ux-examples/reference-images/UX-05-refine-batch.png), [Smelt multi-select](ux-examples/reference-images/UX-05-smelt-batch.png). New batching behavior specified; no runtime verification. |
-| UX-09 | Owner decision: preserve playable stages; optional wrapper review only | Prior stage concepts superseded; no stage changes or wrapper approved. No runtime verification. |
+| UX-00A through UX-00H | Deferred | Audit station presence next. World travel and organic correspondence remain separate. |
+| UX-01 | Implemented | [Workshop](ux-checks/README.md#workshop) · The two values are read-only. All eight header entries support bumpers. |
+| UX-02 | Forge menu implemented | [Forge](ux-checks/README.md#forge) · Reordered family IDs 3, 1, 2, 4, 0 then Tools. Broader navigation audit remains open. |
+| UX-03 | Board and individual offer implemented | [Commissions](ux-checks/README.md#commissions) · Orders, incoming business, saved delivery and history checked. No roster or solicitation. Broader discovery audit remains open. |
+| UX-04 | Deferred | [Ledger reference](ux-examples/reference-images/UX-04-guild-ledger.png) |
+| UX-05 | Refine and Smelt implemented | [Refine](ux-checks/README.md#refine), [quantity](ux-checks/README.md#refine-quantity) and [Smelt](ux-checks/README.md#smelt) · Cancellation, payment, closing time and interrupted batch checked. Broader station work remains open. |
+| UX-06–08, UX-10 | Proposed | [Gallery](ux-examples/reference-images/README.md) |
+| UX-09 | Preserve existing stages | Hammering, heat treatment and grinding remain unchanged. |
+
+Physical Xbox and player review at both resolutions remain open. See [the implementation log](DEVELOPMENT_LOG.md#2026-12-24--workshop-interfaces) for automated coverage and exceptions.

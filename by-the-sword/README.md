@@ -14,7 +14,7 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Both lead into the same sandbox with [150 buyers across twelve towns](#customers-across-twelve-towns). Choose a station in the journal or use WASD and E. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 41 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 45 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
@@ -150,7 +150,7 @@ See the [cargo simulation](cargo.test.ts) and run `node cargo.browser.test.cjs` 
 
 ### Managing commissions
 
-Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Choose a patron or village order to see its requirements and available actions. The first four patron requests unlock in sequence. Once multiple briefs are available, you can accept several and switch between them. Selecting work in the yard leaves you there. Walk to the Forge and press E or A to use it.
+Open **Commissions** beside Workshop. Pick a received offer or accepted job to see its terms, progress and available actions. Choose **Past orders** for completed business. Selecting work for the Forge still requires a walk to the anvil.
 
 Press **J** and choose **Ask the master** on the journal’s Overview page. His advice changes with your work. Follow his suggestion or return to the journal. When Lady Mara visits, choose **Speak to Lady Mara** to hear why she wants Last Crossing. **Review later** keeps her invitation open. Only **Accept brief** starts the deadline and adds her silver deposit.
 
@@ -172,7 +172,7 @@ Run `node portraits.browser.test.cjs` for the master and Lady Mara. It checks th
 
 Open `/wharf.html` on the development server to try Sessions 16–18 in a separate tab-local career. Your rack holds a sword and two daggers. You have charcoal but no wrought iron.
 
-1. In **Journal → Overview**, speak to Wren. Show her how to draw the dagger. She remembers the guard even if you sell the knife. Reopen her conversation to review a pair. Two free daggers of Common quality or better with matching blades and guards earn their stock values plus 10 silver. Dismantle a named set to free its members first. Check both numbers before selling. Both daggers share a receipt in Collection. Ask for the iron merchant’s name on the receipt in the journal.
+1. In **Journal → Overview**, speak to Wren. Show her how to draw the dagger. She remembers the guard even if you sell the knife. Reopen her conversation to review a pair. Two free daggers of Common quality or better with matching blades and guards earn their stock values plus 10 silver. Dismantle a named set to free its members first. Check both numbers before selling. Both daggers share a receipt in Collection. Choose **Keep the directions** when Wren offers to mark the stall.
 2. Open **Regional map & gifts** and travel to **Hrafnaburh**. Wulfric sells two wrought iron bars for 6 silver per visit, at most once per day. They go straight into Supplies. Choose ordinary bars at the Forge to use them. If you keep the pair, you can earn the same introduction by buying two charcoal for 2 silver from Nell in **Wulfhamstead** on two different days. Select the current town to visit again.
 3. Travel home to Acworth. Speak to Iven, accept **First Light** and inspect sword #3 in Inventory to deliver it. Work six hours or sleep at Rest. Open the **Patrol report** in the journal. The watch’s verdict changes River Gate standing by one point, up for survival or down for a loss, with a floor of zero. The film is available immediately. Watching or skipping it never settles the report.
 4. Visit Wulfric again the next morning for the other two bars. Travel home and open **Because of** under **Second Watch** to trace the duel to the original sale. Accept the optional brief and walk to the Forge. The draft starts with the four matching parts. Make the sword with Wulfric’s iron, finish each stage at 40 or better and deliver it. Tide Line remains available.
@@ -213,6 +213,12 @@ After `npm ci`, run `npm run test:trial`. The test builds the game, starts a tem
 
 The test exercises all three keyboard, mouse and toolbar actions, checks movement and missed actions, and verifies that completed assessments survive practice and reloading. It also opens a specific piece from Inventory and checks that testing preserves the other item details and XP. It saves desktop and phone screenshots to `/tmp/trial.png` and `/tmp/knightMobile.png`.
 
+### Working at the furnaces
+
+Walk to **Refine**, select a recipe and choose **Refine**. Start at one batch, adjust the number or use **Max**. Compare the full cost and output before confirming. The master’s charcoal lesson ends after one firing.
+
+At **Smelt**, move focus to preview a weapon. Toggle boxes with A, Space or a click. Choose **Smelt** and review the names before confirming destruction. Reserved sets and heirlooms are protected. Both stations save after each completed firing. Reloading leaves the rest unprocessed. Cancel before starting with B or Escape.
+
 ### Forge gallery
 
 At Forge, select Open forge. Choose a part and style for each slot. The design board only draws parts you select. After a reload, use the journal to walk back to the Forge or scrap unfinished work. Open the Forge to resume. Inspect or sell completed pieces from Stock.
@@ -229,7 +235,7 @@ See the [action inventory](docs/INPUT_ACTIONS.md) for bindings, focus, held inpu
 
 ### Xbox controls in the development build
 
-Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. In the yard, LB/RB highlight Workshop, Commissions, Assistants, Collection and Menu. Press A to choose, or B to resume walking. Inside a menu, LB/RB switch its own categories. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the left stick or D-pad. A selects and B backs out. Use the right stick to scroll long menus. Press the controller Menu button, press P or click Menu to open Settings. Choose Fullscreen there. A browser may require a click or Enter. One RB opens Controls with the Xbox and keyboard bindings for each activity. In the yard use the sticks to walk and look, A or RT at a nearby station, X for Inventory, Y for the journal and View for the map. For a name, A types, X erases, Y accepts and B cancels.
+Use a standard Xbox controller on localhost or HTTPS. Press and release a button with the game focused. In the yard, LB/RB highlight Workshop, Commissions, Assistants, Collection, Journal, Inventory, Perks and Menu. Press A to choose, or B to resume walking. Inside a menu, LB/RB switch its own categories. LT/RT move left or right through pages, parts, products or stock and stop at the ends. Controller input hides the cursor and aiming dot. Move through the grid with the left stick or D-pad. A selects and B backs out. Use the right stick to scroll long menus. Press the controller Menu button, press P or click Menu to open Settings. Choose Fullscreen there. A browser may require a click or Enter. One RB opens Controls with the Xbox and keyboard bindings for each activity. In the yard use the sticks to walk and look, A or RT at a nearby station, X for Inventory, Y for the journal and View for the map. For a name, A types, X erases, Y accepts and B cancels.
 
 The same menus support Q/E for categories, Z/C for the second row, arrows or WASD to move, Enter to choose and Escape to return. Click or tap a heading to jump to its page. Mouse or touch input clears the key hints.
 
@@ -245,7 +251,7 @@ Every weapon takes one charcoal. The highest-tier part sets the metal. A Tier I 
 
 ### Work independently
 
-Choose **New Game → Work independently** to start with a full 120 stamina and no orders. Sell nail batches or horseshoes at **Forge → Tools**. Put some earnings back into ore at Trade. Choose a mark at Smithing 5, make a dagger at 10 or try a sword at 12. Choose an individual lesson in **Journal → Overview**. This takes you to the anvil. Select **Open Forge** for the lesson you chose. You can leave with Escape or B and return to the last section you reached.
+Choose **New Game → Work independently** to start with a full 120 stamina and no orders. Make nail batches or horseshoes at **Forge → Tools** and sell them in **Inventory**. Put some earnings back into ore at Trade. Choose a mark at Smithing 5, make a dagger at 10 or try a sword at 12. Choose an individual lesson in **Journal → Overview**. This takes you to the anvil. Select **Open Forge** for the lesson you chose. You can leave with Escape or B and return to the last section you reached.
 
 Try saving a signed dagger at Rest before you sell it. Compare three uses for that same blade.
 
@@ -263,32 +269,26 @@ The lines under the customer’s words tell you what to make, where to deliver i
 
 - **Named commissions.** Accept to start the clock. A preferred score helps your reputation. A required score must be met in every listed stage. Take Lady Mara’s sword to **Inventory → Inspect → Deliver**. Her 6 silver up front leaves 24 of the fee to collect, plus the sword’s stock value. Choose River mist and deliver on time for another 5. A late handover still pays the balance and stock value.
 - **Village orders.** Check the quantity in **Journal → Orders** or **Commissions**. Make up any shortfall and choose **Deliver from stock** by the end of the day shown. The order expires the following morning.
-- **Personal and repeat requests.** In **Commissions → Customers**, compare the fixed price with any separate offer for stock. Check the fittings and minimum score under the quote. Deliver in Customers for the agreed total. There’s no deadline.
+- **Personal and repeat requests.** In a received request in **Commissions**, compare the fixed price with any separate offer for stock. Check the fittings and minimum score under the quote. Deliver in Customers for the agreed total. There’s no deadline.
 
 ### Customers across twelve towns
 
-Open **Commissions → Customers** from either start. Switch towns with **Q/E** or **LB/RB**. Select any of the [150 buyers](docs/CHARACTERS.md) to see what they want or how to meet them. You can look around for free. Try Earl the Peasant in River Gate at Smithing 10, then visit another town or ask a satisfied buyer for an introduction.
+Look in **Commissions** for received work. An agreement saved before the change stays open. Select the request to compare requirements, payment, matching stock and any separate bid. A visit, tool sale or potential referral alone does not add names to this board.
 
 A buyer might want a part because of their trade, a family habit or something that went wrong last time. Check the terms below their words for the exact design and payment. Try choosing a different grip on a knife when the buyer leaves it up to you. On a later visit, look for the old item number and the change they want. Browsing and reloading keep the same offer. A new career can change the opening line, initial needs, purses and distant contacts.
 
-**Learning with the master?** Sell the first batch of nails and look for Cenric the shipwright. You can take personal work between lessons. Delivering First Light ends the guided sequence. You keep your buyers, their introductions, your agreements and the history of every sale. Court letters and the patrol still depend on events in your career.
+You can take received personal work between lessons. The hidden simulation still keeps individual needs, prices and transaction histories across towns.
 
-- Sell nails to reach Cenric the shipwright or horseshoes to reach Ulf the drover. Visiting Hrafnaburh or Wulfhamstead also works. You can reach buyers in all twelve towns by following introductions from River Gate.
+- Sell tools through **Inventory**. A receipt shows the result of the sale.
 - Make a signed weapon for stock. Leave it unequipped and free of commissions and sets. Buyers pay stock value for Common or better, plus 8 silver for a favorite part and 6 for a score of at least 75 in their chosen stage. Recent sales of the same shape can reduce the bonus in River Gate or Woolford. The budget caps the total. Compare prices before confirming a sale.
-- Each buyer’s first purchase can be a stock sale or a [personal request](#requests-and-repeat-work). Selling reveals four contacts. Select **Hint** to see what an acquaintance likes before you travel. Wren keeps her purchase private unless you [invite a witness](#allegiance-and-influence). Her matched pair and Wulfric’s supplier introduction remain separate.
-- Try selling the same dagger to someone else after a named restore. Compare prices and the contacts you can learn about. Start another career to try different needs, budgets and distant connections.
+- After delivery, look for a repeat request on a later day. A collector may also write after acquiring a named blade.
+- Compare the consequences of taking a received job with keeping the weapon for a later commission or selling for cash.
 
-Check [the simulation](customers.test.ts) with `npm run test:sim` and [the customer book](customers.browser.test.cjs) with `node customers.browser.test.cjs` against the served build.
+Use `npm run test:sim` for the simulation and `node received-work.browser.test.cjs` for the board, saved delivery and history.
 
 ### Word of mouth
 
-In **Commissions → Customers**, return to someone who bought a weapon. Choose a contact marked **Ask** to see who can recommend you. A hint tells you what to forge. Confirming an introduction lets you offer loose stock to that buyer from River Gate, even before a journey.
-
-- Aim for 75 in the buyer’s favorite stage and 75 in their contact’s. A contact listed **Further afield** needs 90 in their stage. For example, Nell cares about the grind on a dagger. If she knows Leof at the wharf, a quench of 90 can also earn you a chance to make his sword.
-- Each customer can speak once a day. The book shows the speaker, score, weapon number, receipt and time. Two people can back the same invitation. You get one offer at the usual price. Wren never recommends the smith to anyone herself. An introduction to Wulfric as a buyer leaves his iron trade separate.
-- You can leave an invitation open without a deadline, or decline it and use the usual routes. Past clients and buyers with active orders are outside the first introductions. When someone runs out of leads, try an earlier customer again.
-
-Try [the comparisons](referrals.test.ts) with `npm run test:sim` and the [named save checks](referrals.browser.test.cjs) with `node referrals.browser.test.cjs` on the served build.
+The game keeps relationships private. You can review incoming business and honor saved agreements. There is no action to solicit a referral. Organic discovery and wider travel rules remain separate work.
 
 ### Smithing and regional reputation
 
@@ -300,7 +300,7 @@ A Fine customer sale earns one point of local standing and a Masterwork earns tw
 
 ### Requests and repeat work
 
-Open **Commissions → Customers** from either start. You can sell what you have for the stock offer or agree to a fixed price for a particular piece. Compare the same sword with several buyers before you commit. If Leof asks for a stepped pommel and a quench of 90, a sword that falls short may still suit Aldith if it has a plain guard and a good finish.
+Open a personal request under **Commissions** and choose **Review offer & stock** to compare current bids with the fixed price for the requested piece.
 
 **Higher tiers pay more.** As you learn designs at **Smelt** and improve Smithing, look for [tiers II–V](docs/CAREER_PACING.md) at Smithing 50, 70, 80 and 100. They need 15, 30, 50 and 85 River Gate renown or standing in the buyer’s region, respectively. Each buyer has a limit based on their station and available silver. Earl still wants a working knife. Aldith can pay 41, 58, 75, 92 or 110 silver for the same dagger from Tier I through V. If a better price is within reach, check what you need before accepting.
 
@@ -308,15 +308,15 @@ Open **Commissions → Customers** from either start. You can sell what you have
 
 1. Choose **Accept request** to fix the price, minimum tier, fittings and score. There’s no deposit or deadline. A buyer normally wants 75 in one stage. A score of 90 or more on a piece they bought or heard about through a recommendation sets the new minimum at 90.
 2. At the Forge, **Make for stock**. A diamond marks requested parts. Keep those fittings and use a free slot to reach the tier. For example, pair a stepped pommel with a Tier III blade to make a steel dagger. The highest part sets the [metal and stamina cost](#recipe-book). You can also use an existing signed weapon. Check **Stock** for any shortfall. One more pass at the wheel may save a weak grind. Keep a piece worth more than the agreed price for another buyer.
-3. Return to **Customers** and choose **Deliver** to get paid. Open **Collection** for the agreed terms and receipt. From the next day, look for **Repeat** beside the buyer. They may need a different weapon or want a detail that distinguishes it from the last one.
+3. Return to **Commissions** and choose **Deliver** to get paid. Open **Collection** for the agreed terms and receipt. From the next day, look for **Repeat** beside the buyer. They may need a different weapon or want a detail that distinguishes it from the last one.
 
-**Decline request** or **Release request** gives you three days before that request returns. You keep your stock, introductions and other work. **Decline invitation** closes the introduction itself.
+**Decline request** or **Release request** gives you three days before that request returns. You keep your stock and other work.
 
-Run [the comparison](requests.test.ts) and [three rounds of sales](customers.test.ts) with `npm run test:sim`. Use `node requests.browser.test.cjs` on the served build to check the Forge, both saves and delivery.
+Run [the comparison](requests.test.ts) and [three rounds of sales](customers.test.ts) with `npm run test:sim`.
 
 ### Allegiance and influence
 
-Open **Commissions → Customers** with a signed weapon ready to sell or deliver. Choose **Witness at handover** before confirming. Left and right change the guest on a controller. Leave the default to invite nobody.
+Open a received request in **Commissions** with a signed weapon ready to sell or deliver. Choose **Witness at handover** before confirming. Left and right change the guest on a controller. Leave the default to invite nobody.
 
 - **One free guest.** Try selling horseshoes to meet Edwin, then offer him a dagger. Invite Osric to get word to Lady Mara, or Matthias to reach Wren. Mara notices the quench and Wren the grind. Aim for 75 in the relevant stage. A distant messenger needs 90.
 - **Sponsor a showing.** Spend 12 silver to bring the buyer’s four contacts to Matthias’s table. Check who will hear about this sale before you pay. You need the silver in advance. You pay once at handover. Wren allows one guest and keeps quiet herself.
@@ -367,7 +367,7 @@ Prepaid goods count toward your wealth while an assistant collects them. Ordinar
 
 1. Check **Blackfen iron** for current offers. Permanent rights cost **240 silver**. You can keep trading without them.
 2. Outside the [summer embargo](#seasons-and-kingdoms), pay **6 silver** at **Trade** and spend 15 working minutes to collect one extra billet per week. An unused allowance expires when the weekly stocks reset. Collected billets stay in stock. Acworth keeps its own allowance.
-3. In **Commissions → Customers**, compare the regular and Masterwork requests with **Blackfen Masterwork**. Buyers with enough silver may offer up to 18 more. Choose one agreement, then make the sword for stock. Select the Blackfen billet and use two ordinary wrought iron bars at the Forge.
+3. In a received request in **Commissions**, compare the regular and Masterwork requests with **Blackfen Masterwork**. Buyers with enough silver may offer up to 18 more. Choose one agreement, then make the sword for stock. Select the Blackfen billet and use two ordinary wrought iron bars at the Forge.
 
 In the same late career, Agnes offers 184 for a Masterwork or 202 for Blackfen iron. Taking 202 leaves her just four silver, too little to enter. Taking 184 leaves her 22 and a chance to show your work at the ropes.
 
@@ -375,11 +375,11 @@ Run [the simulation](accounts.test.ts) with `npm run test:sim` and [the browser 
 
 ### A blade changes hands
 
-Sell a signed sword through **Commissions → Customers** or earn a [special sword name](docs/SPECIAL_SWORDS.md) on a patron’s order. From the following day, select the sword in **Collection**. The entry shows who paid you, who carries the sword and any bids. An ordinary sword can interest the owner’s contacts. A named sword can attract bids further afield.
+Sell a signed sword through a received request in **Commissions** or earn a [special sword name](docs/SPECIAL_SWORDS.md) on a patron’s order. From the following day, select the sword in **Collection**. The entry shows who paid you, who carries the sword and any bids. An ordinary sword can interest the owner’s contacts. A named sword can attract bids further afield.
 
 1. Check the fitting the bidder wants and compare the price of the matching job. Leave the entry to let the owner keep the sword. Bids can change as buyers take other work or spend their silver.
 2. Choose **Arrange sale** and confirm. The buyer pays the current owner. Your original payment and the sword’s mark, name and measurements stay on the same entry. A sword can change hands once this way.
-3. Choose **View matching sword request** or look for **Match** under **Customers**. The new owner wants another sword with the same blade, guard, grip and pommel. Check the minimum score and fee before accepting. The Forge marks all four parts. Make a new sword for stock or bring a different eligible one that already matches.
+3. Choose **View matching sword request** or look for **Match** in **Commissions**. The new owner wants another sword with the same blade, guard, grip and pommel. Check the minimum score and fee before accepting. The Forge marks all four parts. Make a new sword for stock or bring a different eligible one that already matches.
 4. Deliver to earn the fee. Each sword has its own number and history. You can also decline or release the matching job permanently. The buyer keeps the original and ordinary work resumes.
 
 For example, in world 22, Leof pays 99 silver for a straight sword with a stepped pommel. Iven will pay Leof 105 silver for it. With a hammer score of 90 on the original, Iven offers you 139 silver to make another for the other watch.
@@ -420,14 +420,14 @@ Open **Inventory → Sell** beside a weapon. The merchant ledger shows the appra
 | --- | --- | --- |
 | **Sell now** | 45% of appraisal, rounded to whole silver | Cash changes hands immediately. This also works in 3D Stock and when all three stall spaces are full. |
 | **Consign** | The asking price less 15%, only if it sells | The merchant finds a buyer. Check **Inventory → Consignments → On consignment** for daily reports. |
-| **Find a buyer** | The full bid and one personal trust | Compare bids, review the buyer in Customers and choose whether to invite a witness. You can also take an order with specific terms. |
+| **Review bid** | The full bid and one personal trust | Compare bids, review the received offer and choose whether to invite a witness. You can also take an order with specific terms. |
 
 For consignment, choose a signed, unequipped weapon of Common quality or better, free of orders and sets. River Gate favors plain blades. At Woolford, try decorated fittings or two loose pieces with the same guard or pommel. Bastards Haven pays more and may sell to your pledged patron’s rival. Check the displayed odds. War brings more buyers for polearms, and selling similar work in the same town slows trade for seven days.
 
 1. Choose **Quick**, **Fair** or **Ambitious**. A Common Tier I sword appraised at 85 silver at River Gate lists for 70, 88 or 97. You keep 59, 75 or 82. A 45% cash sale pays 38 immediately.
 2. Hand it over in town or choose **Travel** and confirm the sale terms on arrival. The map’s **Consignments** button works even after buying supplies. You can also **Send assistant** using an idle, paid worker and a free horse. The weapon leaves your stock and reserves one of three spaces across the twelve towns. A rider leaves it at the stall on arrival.
 3. Work, travel or sleep. Each midnight after delivery, the merchant checks for a buyer with the right need and enough silver. Reopening a save preserves the draw. You can change the asking price for free. **Collect** takes 15 minutes plus the round trip if you are elsewhere. Once the weapon reaches the stall, **Sell now** remains available there too.
-4. The merchant sends your silver automatically. Check **Receipts** for the price, cut and buyer. Find the weapon in **Collection** and the owner in **Commissions → Customers**. They can introduce a contact, ask for another piece or enter a sword contest. Some return for sharpening five days later. At home, open **Receipts → Restore edge** to spend 30 minutes and earn five silver and one trust.
+4. The merchant sends your silver automatically. Check **Receipts** for the price, cut and buyer. Find the weapon in **Collection** and the owner in a received request in **Commissions**. They can introduce a contact, ask for another piece or enter a sword contest. Some return for sharpening five days later. At home, open **Receipts → Restore edge** to spend 30 minutes and earn five silver and one trust.
 
 See the [simulation](consignment.test.ts) and [browser check](consignment.browser.test.cjs).
 
@@ -436,7 +436,7 @@ See the [simulation](consignment.test.ts) and [browser check](consignment.browse
 When working independently or after First Light, open **Trade → Regional markets** or use **Inventory**. Choose a signed weapon of Common quality or better. Leave it unequipped and free of orders and sets. The traders show what you’ll keep in each region, when demand will recover and what a different shape would fetch at the same stock value. At the Forge, choose a blade, head or crown for stock to see today’s bonuses before spending your iron.
 
 - **Sell locally** or **Export**. These wholesale traders buy the piece at your workshop in 30 minutes for 40% of appraisal plus demand, capped at 80% after freight. Woolford deducts 3 silver for freight. Its wagon rests every seventh day. You can still sell locally, take a customer’s job or make your own trip. See **Collection** for the receipt.
-- **Try a different blade.** Each public sale of loose stock reduces the bonus for that weapon family and shape in that region by 3 silver for seven days. A different grip still counts as the same blade. A curved dagger has its own demand. An immediate cash sale pays 45% even when demand is low. Agreed jobs keep their price.
+- **Plan a design.** Compare family and style bonuses in Regional markets before you forge. Each public sale of loose stock reduces the bonus for that weapon family and shape in that region by 3 silver for seven days. A different grip still counts as the same blade. A curved dagger has its own demand. An immediate cash sale pays 45% even when demand is low. Agreed jobs keep their price.
 - **Plan a supply run.** In an ordinary week Acworth has four metal lots and ten fuel. Wulfhamstead has three metal lots and eighteen fuel. Check [seasonal changes](#seasons-and-kingdoms) before you leave. Ore, worn daggers and billets share the metal allowance. Two hardwood use three fuel. You and your assistants share each town’s stock. Both refill on days 8, 15 and so on. Nell’s daily charcoal remains separate. Brackenford sells basic supplies if both run low.
 
 In world 22 a straight dagger worth 19 silver brings 15 at River Gate. After three similar sales it brings 9 locally or 11 after freight. A curved dagger of equal value brings 14 locally. If you agreed on 38 with Osric, he still pays 38 for the requested knife.
@@ -445,7 +445,7 @@ Run [the simulation](regional-markets.test.ts) with `npm run test:sim` and [the 
 
 ### Independent lives
 
-In **Commissions → Customers**, compare the price of a sword with what the buyer will have left. Entry to a local cutting contest costs the owner 12 silver at 10:00 the next morning. You can work, travel or sleep through it.
+In a received request in **Commissions**, compare the price of a sword with what the buyer will have left. Entry to a local cutting contest costs the owner 12 silver at 10:00 the next morning. You can work, travel or sleep through it.
 
 | What the buyer asks for | Event | Try in Forge → Design specs |
 | --- | --- | --- |
@@ -456,7 +456,7 @@ Aim for 75 in the buyer’s chosen stage as well. Check the finished measurement
 
 Watch the **journal** for an eyewitness account. Open the sword in **Collection** to see how it performed. A local spectator who likes the workmanship on a winning sword may offer work directly. Choose **View …’s request** or find **Witness** in Customers. A loss can still bring news. An unwitnessed result stays private.
 
-In world 22, follow Nell’s introduction and make a straight sword with a stepped pommel and a quench of 90. The fixed request pays Leof’s full 138 silver. Selling it from stock for 99 leaves him enough to enter. If he wins and the grind scores at least 75, Sæwyn can ask for a curved dagger. The extra 41 silver comes only when you deliver it.
+A report may lead to another request. Check **Commissions** for incoming letters.
 
 Run [the comparisons](contests.test.ts) with `npm run test:sim` and [the browser check](contests.browser.test.cjs) with `node contests.browser.test.cjs` on the served build.
 
@@ -483,7 +483,7 @@ The master gives feedback beside the practice blade. After a miss, choose **Try 
 
 **Choose your next job.** From day four, check **Journal → Overview** for Edwin’s mare. He pays nine silver for four horseshoes, with no deadline. If you sold the first batch, make another at **Forge → Tools** with two ore and 11 stamina. Hand the shoes over in Overview, leave the offer open while you make a dagger or decline. See [Reading a job offer](#reading-a-job-offer) for timed work and repeat customers.
 
-**Training and sales.** Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same batches. Selling from Inventory or Tools uses the oldest batch first. Sign at Smithing 5. Finish two daggers and sell a Common or better marked dagger from Stock or Inventory. A sale through an assistant counts when the rider returns. At Smithing 12 you can make a sword for stock.
+**Training and sales.** Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same batches. Selling from Inventory uses the oldest batch first. Sign at Smithing 5. Finish two daggers and sell a Common or better marked dagger from Stock or Inventory. A sale through an assistant counts when the rider returns. At Smithing 12 you can make a sword for stock.
 
 Osric recognizes the sold mark from day 12, at least three days after the sale. Deliver his knife on time. Lady Mara can visit from day 17. Each new approach waits at least three days after delivery or refusal. Review later holds the letter. Only acceptance starts the clock.
 
