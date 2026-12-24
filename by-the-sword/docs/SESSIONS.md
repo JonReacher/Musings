@@ -3,6 +3,10 @@
 Start a new cloud task in Musings on the branch containing the last handoff.
 Send **“Continue By The Sword.”** Use the current number and title for the chat, for example **By The Sword — 34 · Return**.
 
+## UX improvement sessions
+
+The [UX improvement roadmap](UX_ROADMAP.md) is a **separate, proposed** ticket series (UX-01 through UX-10). It is not part of the completed numbered sandbox sessions. To work on one change, prompt **“Implement By The Sword UX-01”** (substitute the desired ticket), following that ticket's [Codex template](UX_ROADMAP.md#reusable-codex-prompt-one-ticket-at-a-time). Treat all linked example images as **examples, not approved final UI**. Implement one ticket per branch/PR, preserve controller access and v14 saves, record test results, and stop before the next ticket.
+
 ## Debug sessions
 
 Send **“Continue By The Sword debug.”** Use the first open [debug session](DEBUG_SESSIONS.md) and its own ID, for example **By The Sword — Debug D01 · First nails at the Forge**. To target a particular issue, send **“By The Sword debug D04.”** Check that row’s prerequisites first.
