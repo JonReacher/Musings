@@ -129,7 +129,8 @@ buildSync({
     await book()
     assert.deepEqual((await read()).customers,sworn.customers)
     await review('wren')
-    await page.selectOption('#witness','0')
+    // The second local witness in this saved career reports to Mara.
+    await page.selectOption('#witness','1')
     assert.match(await page.innerText('#audienceNote'),/breaks your promise to Lady Mara/)
     await page.locator('#audienceNote').scrollIntoViewIfNeeded()
     await shot('warning')

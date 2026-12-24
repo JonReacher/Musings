@@ -69,7 +69,7 @@ const { installPad } = require('./pad-fixture.cjs')
     const accepted = await read()
     const terms = accepted.customers.buyers.find(b=>b.id==='osric').accepted.terms
     assert.equal(wish,'“'+terms.need.line+'”')
-    await page.reload()
+    await page.goto(workshopUrl())
     await book()
     await review('osric')
     assert.equal(await page.innerText('.wish'),wish)

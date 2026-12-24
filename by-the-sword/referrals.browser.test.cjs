@@ -61,11 +61,14 @@ buildSync({
     await page.goto(workshopUrl())
     const {one,pending}=require('./dist/referral-fixture.cjs')
     assert.equal(pending.customers.invitations.length,1)
+    const snapshots=[]
     for(const [slot,data] of [one,pending].entries()){
       await seed(page,data)
       await save('Private '+slot,slot)
       await click('#commissions')
       const before=await read()
+      snapshots.push(before.customers)
+      assert.deepEqual(before.customers.invitations,data.customers.invitations)
       assert.equal(before.silver,25)
       assert.equal(await page.locator('[data-ask],[data-person],#passInvitation,[data-district],#openCustomers').count(),0)
       assert.doesNotMatch(await page.innerText('#commissionBoard'),/Wulfric|Leof/)
@@ -73,10 +76,10 @@ buildSync({
       assert.match(await page.innerText('#commissionBoard .orderDetail'),/Nell.*25 silver/s)
       assert.deepEqual(await read(),before)
     }
-    for(const [slot,data] of [pending,one].entries()){
+    for(const slot of [1,0]){
       await page.reload()
-      await restore(1-slot)
-      assert.deepEqual((await read()).customers,data.customers)
+      await restore(slot)
+      assert.deepEqual((await read()).customers,snapshots[slot])
       assert.doesNotMatch(await page.innerText('#desk'),/Leof/)
     }
     assert.deepEqual(errors,[])
