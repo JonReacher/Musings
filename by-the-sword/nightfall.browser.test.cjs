@@ -72,7 +72,7 @@ async function check(browser, mode) {
   assert.notEqual(dusk, afternoon)
   const worked = await read()
   assert.equal(worked.shop.shift.minute, 1173)
-  assert.match(await page.textContent('#log'), /19:33 · Evening/)
+  assert.match(await page.getAttribute('#log','title'), /19:33 · Evening/)
   assert.equal(await page.locator('#world').evaluate(el => getComputedStyle(el).filter), 'none')
   await page.reload()
   assert.equal((await view()).light, dusk)

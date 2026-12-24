@@ -35,7 +35,7 @@ const bindings = [
   ['Fine aim / level view', 'Hold LT / click right stick', ''],
   ['Follow the master’s directions', '', 'G'],
   ['Cursor / release mouse', '', 'Alt / Esc'],
-  ['Workshop, Commissions, Assistants, Collection, Menu', 'LB / RB then A', 'Click a heading'],
+  ['Workshop, Commissions, Assistants, Collection, Journal, Inventory, Perks, Menu', 'LB / RB then A', 'Click a heading'],
   ['Walk to a station', 'Y → Walk to', 'J → Walk to or click a label'],
   ['Use station / stop', 'A or RT / B', 'E / Esc'],
   ['Journal / inventory', 'Y / X', 'J / Inventory'],

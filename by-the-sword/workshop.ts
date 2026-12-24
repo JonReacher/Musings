@@ -49,7 +49,7 @@ import {assistantRoster} from './assistant-roster'
 import {busy,work,localQuote,forage,advanceWork,forecast,clock,init,duration,type LocalGood} from './shift'
 import {firstPerson} from './first'
 import {emblem,spread} from './journal'
-import {smithingXP,standingLimit,weeklyLimit} from './progression'
+import {fullStanding,smithingXP,standingLimit,weeklyLimit} from './progression'
 import {earnedThisWeek,river} from './transactions'
 import {recipeBook} from './recipe-book'
 import {stations} from './stations'
@@ -79,6 +79,8 @@ function closeDesk(){
  if(reading)queueMicrotask(()=>fp.restoreMouse())
 }
 $('log').onclick=()=>expanded?closeDesk():open()
+$('bag').onclick=()=>open(5)
+$('skills').onclick=()=>open(6)
 const visibility=new MutationObserver(()=>{if(shop.hidden)fp.set(false)})
 visibility.observe(shop,{attributes:true,attributeFilter:['hidden']})
 const buttons=new Map()
@@ -437,7 +439,8 @@ function exhibit(){
  return setsButton()+[false,true].map(small=>'<small>'+(small?'Dagger table':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.browse())
 }
 function hud(){
- $('log').textContent='Day '+s.day+' · '+clock(s)+' · Journal'
+ $('log').title='Journal · J / Y · Day '+s.day+' · '+clock(s)
+ $('bag').title='Inventory · X · '+inventoryCount(s)+' in stock'
  if($('deskTime'))$('deskTime').textContent='D'+s.day+' · '+clock(s).slice(0,5)
 }
 const clockTimer=setInterval(()=>{
@@ -693,7 +696,7 @@ function render(){
  buttons.clear()
  init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
  shop.dataset.station=String(tab)
- $('meters').innerHTML=link('Smithing '+level(s)+' ›',()=>open(6),'skills')+'<span class="energy">Stamina <span class="bar"><div style="width:'+100*s.stamina/120+'%"></div></span>'+s.stamina+'</span><span class="coins">'+state.silver+' silver</span>'+link('Inventory ('+inventoryCount(s)+')',()=>open(5),'bag')
+ $('meters').innerHTML='<span>'+state.silver+' silver</span><span>Reputation '+s.shift.rep+'/'+fullStanding+'</span>'
  const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span class="energy">'+s.stamina+' stamina</span><strong>Guild Ledger</strong><span class="deskSkill">Smithing '+level(s)+' · '+s.xp+' XP</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
  const categories = new Map([[-1,'Overview'],[5,'Inventory'],[6,'Perks'],[8,offers(s).length?'Orders · '+offers(s).length:'Orders'],[7,'Staff'],[14,panelNames[14]],[13,panelNames[13]]])
  if(station>=0)categories.set(station,panelNames[station])
@@ -709,9 +712,8 @@ function render(){
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
- const milestone=masterCue(false)||
-   '<div class="milestone">'+(level(s)<30&&!learning(s)&&!s.independent?'Visitors at Smithing 30 · '+level(s)+' / 30':goal(s))+'</div>'
- shop.insertAdjacentHTML('beforeend','<div id="purse">'+milestone+strip+'</div>')
+ const cue=masterCue(false)
+ if(cue)shop.insertAdjacentHTML('beforeend','<div id="purse">'+cue+'</div>')
  const corners='<div class="bindings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
  desk.innerHTML=corners+header+strip+nav+'<div class="scrollDesk">'+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+masterCue(true)+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'

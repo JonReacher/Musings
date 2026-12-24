@@ -289,3 +289,33 @@ dialog:has(#startMenu) article {margin:0;height:100%}
   #shop.first #meters button {font-size:10px}
   #shop.first #meters {gap:2px;padding-inline:6px}
 }
+
+/* The two readouts never capture movement or enter the navigation order. */
+#shop.first:not(.reading):not(:has(.testing)) #meters {
+  inset:auto auto 3% 2%;display:grid;gap:4px;padding:11px 18px;
+  color:#ffeac0;font:clamp(18px,1.4vw,23px)/1.2 'EB Garamond',serif;
+  background:#170f09eb;border:1px solid #95713e;box-shadow:0 3px 12px #0006;
+  pointer-events:none;
+}
+#meters span {display:flex;gap:9px;align-items:center}
+#meters span::before {content:"";width:1em;height:1em;background:var(--treasury) 0 0/400% 300%}
+#meters span+span::before {background:#d6ab67;clip-path:polygon(50% 0,92% 16%,87% 64%,50% 100%,13% 64%,8% 16%)}
+#world #lookHelp:empty {display:none}
+#shop.first:not(:has(#trainingCue)) #world #use {bottom:6%}
+body:has(#shop[hidden],#world.testing) header :is(#bag,#skills,#log) {display:none}
+body:has(#shop:not([hidden])) header nav {
+  position:static;transform:none;gap:0;white-space:nowrap;
+}
+body:has(#shop:not([hidden])) header nav button {
+  padding-inline:clamp(9px,1.1vw,22px);font-size:clamp(11px,1vw,16px);
+}
+@media(max-width:1120px){
+  body:has(#shop:not([hidden])) header .brand {font-size:0;gap:0}
+  body:has(#shop:not([hidden])) header nav button {padding-inline:7px;letter-spacing:0}
+  #shop.first:has(#trainingCue) #meters {bottom:auto !important;top:10px !important}
+}
+@media(max-width:800px){
+  body:has(#shop:not([hidden])) header nav {display:grid;grid-template-columns:repeat(4,1fr)}
+  body:has(#shop:not([hidden])) header nav button {height:25px;font-size:10px;padding:0 3px}
+  body:has(#shop:not([hidden])) header nav::before,body:has(#shop:not([hidden])) header nav::after {display:none}
+}

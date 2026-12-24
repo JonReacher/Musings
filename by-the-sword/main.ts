@@ -198,6 +198,10 @@ $('bench').insertAdjacentHTML('afterend',`
  <button id="commissions" aria-haspopup="dialog">Commissions</button>
  <button id="assistants" aria-haspopup="dialog">Assistants</button>`)
 $('hint').textContent='RS · Rotate'
+$('log').textContent='Journal'
+$('log').title='Journal · J / Y'
+$('bench').parentElement.append($('log'))
+$('log').insertAdjacentHTML('afterend','<button id="bag" title="Inventory · X">Inventory</button><button id="skills">Perks</button>')
 $('bench').parentElement.append($('help'))
 $('help').textContent='Menu'
 $('help').removeAttribute('aria-label')
