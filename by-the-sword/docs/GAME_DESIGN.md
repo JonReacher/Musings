@@ -555,7 +555,21 @@ An invitation opens the buyer’s existing stock terms and a personal request. T
 
 A buyer can pay for a specific part and a minimum score in the stage they value. [Compare the offers](../README.md#requests-and-repeat-work) before taking the job. An ordinary first sale still pays for a blade that misses a preference. Taking the request fixes a price for the exact work and leaves the smith free to try another buyer if a piece falls short.
 
-The starting minimum is 75. If the buyer’s last purchase or a current recommendation shows 90 or better in that stage, they expect 90. The offer starts at the value of a Fine Tier I piece plus the two stock bonuses. A higher standard adds another six silver. The buyer’s budget caps the total. A small purse can make a demanding customer worth turning down. An accepted job costs no time to keep open and pays only at handover. Refusal or release sets aside just that request for three days.
+**Take today’s price or learn a better design.** Before acceptance, the buyer can offer more for a higher tier. Use the higher of River Gate renown and standing in the buyer’s region. The profile’s base purse represents their station. Their actual purse varies by career and must cover the full ordinary price for an upgrade. Aldith the collector may afford finer work on a dagger than a sword.
+
+| Minimum tier | Reputation | Base purse | Smithing for a dagger | Ordinary dagger price |
+| --- | ---: | ---: | ---: | ---: |
+| I | 0 | Any | 10 | 41 silver or the buyer’s limit |
+| II | 2 | 50 | 25 | 58 silver |
+| III | 4 | 90 | 40 | 75 silver |
+| IV | 6 | 115 | 55 | 92 silver |
+| V | 10 | 140 | 100 | 110 silver |
+
+Use the [weapon’s own Smithing requirement](../craft.ts). Tier V also needs the skill to refine Thamaskene steel. Keep the named fitting and any requested change from the last purchase. The smith must have learned a design of the higher tier in a remaining slot. The highest part determines the [weapon’s tier and metal](#recipe-book). Having the supplies on hand can wait until forging.
+
+**Who can pay for the best steel?** Add the [household allowance](CHARACTERS.md#household-funds) to the buyer’s personal draw. Tier IV and V swords pay 365 and 442 silver. Polearms pay 282 and 342. Each of the three reigning monarchs can fund even the higher standard of 448 silver for a sword. A landed household can always buy a Tier IV sword or a Tier V polearm. A Tier V sword may use more than the estate can spare. Keep the same three purposes per buyer. For example, Markus can order a polearm for his road wardens. Edric still wants swords and a mace.
+
+The starting minimum score is 75. If the buyer’s last purchase or a current recommendation shows 90 or better in that stage, they expect 90. The ordinary price is the Fine value at the requested tier plus eight silver for the fitting and six for the stage. A higher standard adds up to six more. The buyer’s budget caps the total. Accepting fixes the terms and pays only at handover. Refusal or release sets aside just that request for three days.
 
 After a sale in the book, the buyer has work again from the following day. The watchman who wanted a secure hold on a wet quay might need a dark grip for the night watch. If the last sword already had that grip, he wants a different pommel so he can tell them apart. Each customer has three purposes. From the third purchase onward, buyers can specify a change from the last piece of the same family. They prefer combinations they have yet to own, then the ones they bought longest ago. The original fitting stays part of the request. A smith can often influence the next order by changing an optional part today.
 
@@ -563,7 +577,7 @@ After a sale in the book, the buyer has work again from the following day. The w
 
 Make a sale an opportunity to show the next customer a particular piece of work. At a handover in [Customers](../README.md#allegiance-and-influence), a smith can keep the usual audience, invite one local acquaintance or sponsor a table at the market. A patron can see the work or hear about it from one of the guests. Show the route before the smith commits. Wren keeps her own counsel and allows at most one guest.
 
-**First call lasts one job.** Lady Mara offers the Household’s full budget for a personal sword. Wren makes the same bargain for a dagger. They look for quench and grind respectively. An observed 75 can prompt an approach. A distant messenger needs 90. List the higher price alongside a regular request when it fits the purse and the buyer is available. The pledge requires 90, the requested fittings and a hand-forged piece. Both patrons can approach even after years of repeat business. The player may decline either or both.
+**First call lasts one job.** Lady Mara offers her personal purse for a Tier I sword. Her household covers the increase in Fine value for a better tier, up to the total budget. Wren offers her purse for a dagger. They look for quench and grind respectively. An observed 75 can prompt an approach. A distant messenger needs 90. List the higher price alongside a regular request when it fits the purse and the buyer is available. The pledge requires 90, the requested fittings and a hand-forged piece. Both patrons can approach even after years of repeat business. The player may decline either or both.
 
 **Only a credible report can cost trust.** Until delivery or release, a sale to the other patron in Customers risks first call. If a witness lets the patron know, suspend future service with that side. Keep the agreed fee and leave ordinary livelihoods open. A new personal request delivered by hand at 90 in that patron’s chosen stage repairs the relationship. A staff copy, a matching sword or the original pledged job cannot make amends. Keep Wren’s private pair, guild letters, shipments, reputation and personal trust separate.
 

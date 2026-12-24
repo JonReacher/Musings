@@ -62,6 +62,16 @@ for (let seed = 0; seed < 512; seed++) {
   bestOffer[difference > 0 ? 'osric' : difference < 0 ? 'nell' : 'tied']++
   links.add(JSON.stringify(w.buyers.map(b => b.contacts[3])))
   const byId = new Map(w.buyers.map(b=>[b.id,b]))
+  // A wealthy estate can match the price of a crown's sword but has
+  // less left to spare. Serving at court alone grants no such purse.
+  for (const id of ['edric','markus','ysabel']) assert(byId.get(id)!.budget >= 500)
+  for (const id of ['enid','meriel','mara','steward','adela','hroth']) {
+    const funds = byId.get(id)!.budget
+    assert(funds >= 365 && funds < 500)
+  }
+  for (const id of ['earl','aethel','agnes','swithin','torvald']) {
+    assert(byId.get(id)!.budget <= Math.round(profiles.get(id)!.purse*1.2))
+  }
   for (const b of w.buyers) {
     assert(b.role && b.name && b.faction && b.stage && b.need.line)
     const needs = [b.need,...b.laterNeeds!]

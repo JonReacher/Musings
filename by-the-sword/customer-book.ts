@@ -6,7 +6,7 @@ import { districts } from './roster'
 import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
 import { contrastPurchase, latestPurchase, type Buyer, type CustomerRequest } from './customers'
 import { access, acquaintance, acceptRequest, customerQuotes, declineRequest, deliverRequest, detailName,
-  fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, styleName, tasteSource } from './customer-trade'
+  fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requestTier, requirements, returnDay, sellToCustomer, stageBonus, styleName, tasteSource, tierOptions } from './customer-trade'
 import { declineInvitation, distantScore, goodScore, introduce, invitation, invited, propose, spokenToday } from './referrals'
 import { need as skill } from './craft'
 import { approach, audiences, grievance, serviceTerms } from './influence'
@@ -14,7 +14,7 @@ import { previewAudience, promiseText, servicePanel, showingNote, witnessPicker 
 import { emblem } from './journal'
 import { confirmAction } from './pad-dialog'
 import { dated } from './patrol'
-import { grade, types } from './smithy'
+import { tiers, types } from './smithy'
 import { resaleBids, resaleFor } from './ownership'
 import './customer-book.css'
 
@@ -84,24 +84,30 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
   const history = [cause || sighting || previous,change,why].filter(Boolean).join('<br>')
   const heading = b.accepted ? 'Accepted · Day '+b.accepted.day : terms.masterwork ? 'Masterwork request' :
     terms.copy ? 'Matching sword' : last ? 'Repeat request' : 'Personal request'
-  const tier = terms.copy ? Math.max(...terms.copy.parts.map(grade)) : 1
+  const tier = requestTier(terms)
+  const next = !b.accepted && !terms.copy && !terms.masterwork &&
+    tierOptions(state,b,terms).find(option => option.tier > tier)
+  const prospect = next ? '<div class="requestWhy">Next price · '+next.price+' silver for Tier '+tiers[next.tier-1]+
+    ' at Smithing '+next.smithing+' and '+next.standing+' standing here or at River Gate.'+
+    (next.learned ? '' : ' Learn a Tier '+tiers[next.tier-1]+' part for a free slot at Smelt.')+'</div>' : ''
   const inspection = fits.map((f,i) => {
     const verdict = f.reason || stage+' '+f.score+' · Meets the request'
     return '<div class="customerQuote">'+
       (b.accepted && !f.reason ? '<button class="orderPrimary" data-deliver="'+i+'">Deliver #'+f.id+'</button>' : '')+
-      '<span><b>#'+f.id+' · '+f.value+' silver</b> · '+(f.measurement ? f.measurement+' · ' : '')+verdict+'</span></div>'
+      '<span><b>#'+f.id+(tier > 1 ? ' · Tier '+tiers[f.tier-1] : '')+' · '+f.value+' silver</b> · '+
+        (f.measurement ? f.measurement+' · ' : '')+verdict+'</span></div>'
   }).join('')
   return '<section class="customerRequest"><div class="wordHead"><small>'+heading+'</small>'+
     '<b>'+price+' silver on delivery</b></div>'+
     '<strong>'+requestItem(terms)+'<br>'+requirements(terms)+'</strong>'+
     '<div>Forge → Make for stock (Smithing '+skill(terms.need.type,tier)+'). Deliver here in Customers. No deadline.</div>'+
-    '<div class="requestWhy">Use an unequipped piece outside sets and orders. Stock value must be '+price+' silver or less.</div>'+
+    '<div class="requestWhy">Unequipped, outside sets and orders · '+price+' silver or less.</div>'+
     (history ? '<div class="requestWhy">'+history+'</div>' : '')+
     (terms.source ? '<div class="requestWhy">'+fenRoute(state.shop!)+' At the Forge choose the Blackfen billet and two wrought iron bars.</div>' : '')+
     (terms.masterwork && !inspection ? '<div class="requestWhy">Forge a signed sword for stock. Aim for 90 or more at all three stations.</div>' : '')+
     (b.accepted ? picker : '')+inspection+
     '<div class="orderActions">'+(b.accepted ? '' : '<button id="acceptRequest" class="orderPrimary">Accept request</button>')+
-    '<button id="declineRequest">'+(b.accepted ? 'Release request' : 'Decline request')+'</button></div></section>'
+    '<button id="declineRequest">'+(b.accepted ? 'Release request' : 'Decline request')+'</button></div>'+prospect+'</section>'
 }
 
 const thresholds = 'Score '+goodScore+' in both buyers’ chosen stages. A distant contact needs '+distantScore+' in theirs.'
@@ -223,10 +229,14 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
           p.accepted ? 'Accepted' : p.copyOffer ? 'Match' : approach(state,p.id) ? 'Service' :
           extra ? 'Masterwork' : p.sale ? job ? 'Repeat' : 'Sold' :
           job?.evidence?.contest ? 'Witness' : !access(state,p) ? types[p.need.type] : tasteSource(state,p) ? 'Hint' : 'Find'
-        const quote = job && (p.sale || p.accepted) ? types[job.need.type]+' · '+job.price+
-          (highest ? ' / '+extra!.price+' / '+highest.price : extra ? ' or '+extra.price : '')+' silver' : ''
+        const tier = job ? requestTier(job) : 1
+        const status = openLetter(p) ? 'Invited' : label
+        const weapon = job && types[job.need.type]
+        const otherPrices = highest ? ' / '+extra!.price+' / '+highest.price : extra ? ' or '+extra.price : ''
+        const quote = job && (p.sale || p.accepted || tier > 1) ?
+          (status === weapon ? '' : weapon+' · ')+(tier > 1 ? 'Tier '+tiers[tier-1]+' · '+job.price : job.price+otherPrices)+' silver' : ''
         return '<button data-buyer="'+escape(p.id)+'" aria-pressed="'+(p === b)+'"><span><b>'+escape(p.name)+'</b>'+
-          quote+'</span><em>'+(openLetter(p) ? 'Invited' : label)+'</em></button>'
+          quote+'</span><em>'+status+'</em></button>'
       }).join('')}</div>
       <div class="orderDetail" aria-live="polite">
         <div class="buyerHeading"><div class="cameo">${emblem('market')}${buyerPortrait(b.id)}</div>
@@ -236,7 +246,8 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         ${request ? requestPanel(state,b,request,fits,witness) : stockOffer}
         ${message ? '<div role="status">'+message+'</div>' : ''}
         ${masterwork && alternative ? '<button id="compareRequest">'+
-          (premium ? 'View regular request' : 'Compare Masterwork')+' · '+alternative.price+' silver</button>' : ''}
+          (premium ? 'View regular request' : 'Compare Masterwork')+' · Tier '+tiers[requestTier(alternative)-1]+
+          ' · '+alternative.price+' silver</button>' : ''}
         ${special && masterwork ? '<button id="compareIron">'+
           (fen ? 'Masterwork · '+masterwork.price : 'Blackfen Masterwork · '+special.price)+' silver</button>' : ''}
         ${request ? stockOffer : ''}

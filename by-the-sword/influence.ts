@@ -1,7 +1,9 @@
 import type { Career, Piece } from './career'
 import { post } from './cashbook'
+import { value } from './craft'
 import type { Buyer, CustomerRequest } from './customers'
 import { distantScore, goodScore, openToWork } from './referrals'
+import { profiles } from './roster'
 import { calendarMinute } from './transactions'
 
 export const patrons = ['mara','wren'] as const
@@ -84,7 +86,13 @@ export function serviceTerms(state:Career, buyer:Buyer, job?:CustomerRequest):Cu
   const lead = approach(state,buyer.id)
   if (!lead) return
   const {event,report} = lead
-  return {...job,service:event.dealId,minimum:distantScore,price:job.budget,
+  // Mara pays her personal purse for first call at Tier I. The household
+  // covers the increase in the weapon's Fine value as the design improves.
+  const type = job.need.type
+  const increase = value(type,job.tier ?? 1,2) - value(type,1,2)
+  const price = Math.min(job.budget,job.budget - profiles.get(buyer.id)!.household + increase)
+  if (price <= job.price) return
+  return {...job,service:event.dealId,minimum:distantScore,price,
     evidence:{source:report.via,itemId:event.itemId,dealId:event.dealId,score:report.score}}
 }
 

@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { nextMorning, forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
-import { customerQuotes, sellToCustomer, requestFor, requestFits, acceptRequest, declineRequest, deliverRequest } from './customer-trade'
+import { restoreCustomers } from './customers'
+import { drawing, workshop } from './replay-fixture'
+import { customerQuotes, sellToCustomer, requestFor, requestFits, acceptRequest, declineRequest, deliverRequest,
+  masterworkOffer, fenOffer, requirements } from './customer-trade'
+import { parseSave, serializeSave } from './save-file'
 import { introduce, invited, propose } from './referrals'
 import { advanceMinutes, rest } from './shift'
 import { beginWork, resolveStage } from './workpiece'
@@ -207,3 +211,166 @@ for (const type of [1,2,4]) {
   forge(shop,type,[6,1,6],[90,90,70])
   assert(deliverRequest(shop,requestFits(shop,terms)[0]))
 }
+
+// Hold the person, dagger, fitting and stage constant. Change only skill
+// or reputation on either side of each threshold, then collect every fee.
+const atelier = newCareer('independent',23)
+atelier.signature = {m:16,initials:'A'}
+Object.assign(atelier.shop,{xp:1000,end:3,stock:Array(9).fill(24)})
+const collector = state => request(state,'collector')
+const plain = collector(atelier)
+assert.deepEqual([plain.need.type,plain.need.slot,plain.need.part,plain.tier,plain.price],[3,3,6,1,41])
+atelier.shop.shift.rep = 10
+atelier.shop.parts[3][3].push(2,3,4,5)
+assert.deepEqual(collector(atelier),plain,'The stepped pommel cannot also set a higher tier')
+atelier.shop.parts[3][0].push(2,3,4,5)
+for (const [tier,skill,renown,pay] of [[1,10,0,41],[2,25,2,58],[3,40,4,75],[4,55,6,92],[5,100,10,110]]) {
+  const branch = reload(atelier)
+  branch.shop.xp = 10*skill
+  branch.shop.shift.rep = renown
+  const job = collector(branch)
+  assert.deepEqual([job.tier,job.price,job.need,job.minimum],[tier,pay,plain.need,75])
+  if (tier > 1) {
+    branch.shop.xp--
+    assert.equal(collector(branch).tier,tier-1)
+    branch.shop.xp++
+    branch.shop.shift.rep--
+    const previous = collector(branch)
+    assert.equal(previous.tier,tier-1)
+    assert(previous.price < pay)
+    branch.regions = {woolford:renown}
+    assert.deepEqual(collector(branch),job)
+    assert(!acceptRequest(branch,previous))
+  }
+  assert(acceptRequest(branch,job))
+  const item = forge(branch,3,[tier+5,1,1,6],[80,80,90])
+  assert.equal(item.tier,tier)
+  assert(deliverRequest(branch,requestFits(branch,job)[0]))
+  assert.equal(branch.silver,pay)
+  assert.deepEqual(buyer(branch,'collector').sale.agreement.terms,job)
+}
+console.log('Aldith’s stepped pommel at Tier I–V paid 41, 58, 75, 92 and 110 silver.')
+
+// Reputation cannot buy a design, move a buyer up a station or refill
+// their purse. The same buyer can afford a better dagger than sword.
+const town = reload(atelier)
+for (const type of [0,3]) town.shop.parts[type] = town.shop.parts[type].map(()=>[1,2,3,4,5])
+assert.equal(request(town,'earl').tier,1)
+assert.equal(request(town,'nell').tier,2)
+const tutor = request(town,'radulf')
+assert.deepEqual([tutor.budget,tutor.tier,tutor.price],[116,4,92],
+  'The sword tutor could cover 110 silver but leaves Tier V to wealthier buyers')
+const clientAldith = buyer(town,'collector')
+clientAldith.budget = 109
+assert.deepEqual([collector(town).tier,collector(town).price],[4,92])
+clientAldith.budget = 110
+assert.deepEqual([collector(town).tier,collector(town).price],[5,110])
+const tierFive = collector(town)
+const cheaper = forge(town,3,[4,1,1,6],[80,80,90])
+assert(customerQuotes(town,clientAldith).some(q=>q.id===cheaper.id && q.paid>=q.value))
+assert(!acceptRequest(town,{...tierFive,tier:4}))
+assert(!acceptRequest(town,{...tierFive,price:111}))
+assert(acceptRequest(town,tierFive))
+town.shop.shift.rep = 0
+const portable = parseSave(serializeSave({name:'Aldith',date:1,data:town})).data
+assert.deepEqual(collector(portable),tierFive)
+const refused = requestFits(portable,tierFive)[0]
+assert.match(refused.reason,/Needs Tier V/)
+assert(!deliverRequest(portable,{...refused,reason:''}))
+assert.equal(portable.silver,0)
+rest(portable)
+const right = forge(portable,3,[5,1,1,6],[80,80,90])
+const promisedFit = requestFits(portable,tierFive)[0]
+const changed = reload(portable)
+changed.shop.items[0].parts[0] = 4
+assert(!deliverRequest(changed,promisedFit))
+assert(deliverRequest(portable,promisedFit))
+assert(!deliverRequest(reload(portable),promisedFit))
+assert.deepEqual([portable.silver,buyer(portable,'collector').sale.id],[110,right.id])
+assert.deepEqual(portable.shop!.items.map(i=>i.id),[cheaper.id])
+rest(portable)
+portable.shop!.shift.rep = 10
+assert.deepEqual([collector(portable).need.type,collector(portable).tier,collector(portable).price],[0,1,110])
+
+// Accepting early keeps the original price, including pre-tier saves.
+const legacy = reload(atelier)
+const old = {...plain}
+delete old.tier
+buyer(legacy,'collector').accepted = {terms:old,day:1}
+forge(legacy,3,[1,1,1,6],[80,80,90])
+assert(deliverRequest(legacy,requestFits(legacy,collector(legacy))[0]))
+assert.equal(legacy.silver,41)
+
+// The same wealthy buyer can ask for iron on an ordinary sword or
+// choose the existing wrought-iron contest and Blackfen alternatives.
+const court = newCareer('independent',22)
+court.royal = true
+court.signature = atelier.signature
+Object.assign(court.shop,{xp:700,stock:Array(9).fill(24),blackfen:{day:1}})
+court.shop.shift.rep = 10
+court.shop.parts[0][1].push(2)
+const king = buyer(court,'edric')
+court.travel = {destinations:[king.town]}
+const first = request(court,'edric')
+assert.deepEqual([first.tier,first.price],[2,210])
+assert(acceptRequest(court,first))
+forge(court,0,[1,2,1,6],[80,90,90])
+assert(deliverRequest(court,requestFits(court,first)[0]))
+rest(court)
+const second = request(court,'edric')
+assert.deepEqual([second.tier,second.minimum,second.price],[2,90,216])
+const masterwork = masterworkOffer(court,king)!
+assert.deepEqual([masterwork.tier,masterwork.price],[1,184])
+assert.match(requirements(fenOffer(court,masterwork)!),/Tier I · .*Blackfen billet/)
+console.log('A lower-tier piece stayed in stock. Stored prices, a repeat sword and Blackfen terms survived progression.')
+
+// In Thornburh the same king can open with a sword or a standard.
+// Check both prices at the bench, including the full cost of Tier V.
+function establishedSmith(seed:number, id:string) {
+  const s = workshop(seed,1300)
+  s.shop.end = 5
+  for (const type of [0,2]) for (const parts of s.shop.parts[type]) parts.push(2,3,4,5)
+  s.travel = {destinations:[buyer(s,id).town,'Acworth']}
+  s.shop.shift.rep = 10
+  return s
+}
+for (const [seed,type,prices] of [[42,0,[133,210,288,365,442]],[22,2,[105,164,223,282,342]]] as const) {
+  const s = establishedSmith(seed,'markus')
+  for (const [i,standing] of [0,2,4,6,10].entries()) {
+    const branch = reload(s)
+    branch.shop.shift.rep = standing
+    const terms = request(branch,'markus')
+    assert.deepEqual([terms.need.type,terms.tier,terms.price],[type,i+1,prices[i]])
+    assert(acceptRequest(branch,terms))
+    const piece = forge(branch,type,drawing(terms),[85,85,85])
+    assert.equal(piece.tier,i+1)
+    const fit = requestFits(branch,terms)[0]
+    assert(deliverRequest(branch,fit))
+    assert(!deliverRequest(branch,fit))
+    assert.equal(branch.silver,prices[i])
+  }
+}
+const estate = establishedSmith(22,'meriel')
+assert.equal(request(estate,'meriel').tier,5) // polearm
+assert.equal(request(estate,'mara').tier,4) // 423 silver
+assert.equal(request(establishedSmith(42,'mara'),'mara').tier,5) // 460 silver
+assert.equal(request(establishedSmith(42,'hroth'),'hroth').tier,4)
+assert(!request(establishedSmith(22,'edric'),'edric'),'Visiting Highcourt alone grants no audience')
+
+// Carry a signed agreement across the old personal draw and two loads.
+const previousCourt = establishedSmith(22,'markus')
+buyer(previousCourt,'markus').budget = 238
+const signed = request(previousCourt,'markus')
+assert.equal(signed.tier,3)
+assert(acceptRequest(previousCourt,signed))
+const restored = parseSave(serializeSave({name:'Court',date:1,data:previousCourt})).data
+restoreCustomers(restored)
+restoreCustomers(restored)
+assert.equal(buyer(restored,'markus').budget,598)
+assert.deepEqual(request(restored,'markus'),signed)
+forge(restored,2,drawing(signed),[85,85,85])
+assert(deliverRequest(restored,requestFits(restored,signed)[0]))
+assert.equal(restored.silver,223)
+rest(restored)
+assert.equal(request(restored,'markus').tier,5)
+console.log('The crown paid through Tier V on both weapons. A signed Tier III standard kept its price across the budget increase.')

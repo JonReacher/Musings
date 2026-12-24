@@ -82,6 +82,12 @@ const both = ready(full)
 const lady = service(both,'mara'), outlaw = service(both,'wren')
 assert.deepEqual([lady.price,lady.minimum,lady.service,outlaw.price,outlaw.minimum,outlaw.service],[148,90,'deal-1',56,90,'deal-1'])
 assert.deepEqual([job(both,'mara').price,job(both,'wren').price],[133,41])
+const estate = reload(both)
+estate.shop.xp = 1300
+estate.shop.end = 5
+estate.shop.shift.rep = 10
+for (const slot of estate.shop.parts[0]) slot.push(2,3,4,5)
+assert.deepEqual([job(estate,'mara').tier,job(estate,'mara').price,service(estate,'mara').price],[4,365,380])
 const solo = reload(both)
 assert(declineRequest(solo,lady) && declineRequest(solo,outlaw))
 assert(!acceptRequest(solo,lady) && !declineRequest(solo,outlaw))
@@ -218,7 +224,7 @@ for (const patron of ['mara','wren']) {
   const branch = reload(late)
   const deal = service(branch,patron)
   assert(acceptRequest(branch,deal))
-  // Keep the sword Fine. A Masterwork is worth more than Mara can pay.
+  // Keep the sword Fine. A Masterwork is worth more than the agreed fee.
   finish(branch,deal,89)
   assert.equal(file(branch).dealSerial,137)
   assert.equal(buyer(branch,patron).repeats.at(-1).paid,deal.price)

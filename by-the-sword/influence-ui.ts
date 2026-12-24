@@ -93,7 +93,7 @@ export function servicePanel(state:Career, buyer:Buyer, service?:CustomerRequest
       ' · '+buyer.stage+' '+report.score+' · '+event.dealId
     if (service) {
       content += '<div class="pledgeLine">'+(id==='mara' ?
-        '“My house will pay the full purse. Let my brother see your work before Wren does.”' :
+        '“I’ll pay extra if my brother sees your work before Wren does.”' :
         '“I want the edge you put on your own knife. Let the lady wait.”')+'</div>'+
         '<b>'+service.price+' silver on delivery</b> · '+requirements(service)+'<br>'+promiseText(state,buyer)+
         '<div class="orderActions"><button class="orderPrimary" id="takeService">Pledge one job</button>'+

@@ -299,7 +299,23 @@ The [roster](../roster.ts) uses `portraitBasis` from [the profiles](CHARACTERS.j
 
 ## Customer access
 
-1. **Find work.** The 450 requests use [existing parts](../partNames.ts), with type and slot indexed from zero and part IDs from one. Personal orders use Tier I variants 1 or 6. Most buyers wait for Smithing 10 for daggers, 12 for swords, 30 for axes, 50 for maces and 70 for polearms. Early trade contacts can discuss a job before the smith learns the recipe. Visit a town, work locally or earn an introduction. Roan, Enid, the Steward and Edric require access to their letter or evidence of earlier service on it. Beorn must survive First Light and the report must arrive.
+1. **Find work.** The 450 requests use [existing parts](../partNames.ts), with type and slot indexed from zero and part IDs from one. Named fittings use Tier I variants 1 or 6. Buyers can request a [higher weapon tier](GAME_DESIGN.md#requests-and-repeat-work) through a free slot. Their usual purse sets the limit for their station and their current budget must cover the work. Most buyers wait for Smithing 10 for daggers, 12 for swords, 30 for axes, 50 for maces and 70 for polearms. Early trade contacts can discuss a job before the smith learns the recipe. Visit a town, work locally or earn an introduction. Roan, Enid, the Steward and Edric require access to their letter or evidence of earlier service on it. Beorn must survive First Light and the report must arrive.
 2. **Listen for the reason.** [Personal lines](../customer-dialogue.ts) and [lines by occupation and weapon](../commission-dialogue.ts) use the chosen request. There are four ordinary readings per purpose. A fifth can recall a previous purchase from the same family. The smith can choose some parts freely. [Repeat requests](../customer-trade.ts) can use those choices as a point of comparison, including a binding on a mace or a banner on a polearm. The requested change always uses a slot the weapon has.
 3. **Keep history.** [Both openings](../new-career.ts) create all 150 buyers. An apprentice can earn a recommendation or accept an order between lessons. Delivering First Light keeps the same [customer book](../customers.ts), including contacts, terms, ownership and reports. Districts group addresses without adding markets or courier routes.
-4. **Draw one fourth contact.** Keep both neighbours and the work or story tie. Pick one of the profile’s distant options once per career. Edwin, Wren, Nell, Aldith and Leof have additional possibilities to keep familiar introductions in play. A base purse varies by up to 20% per seed. [Simulations](../dialogue.test.ts) check reach, introductions, refusal, patrol outcomes, 15 purchases per buyer and save transfer. Check pacing, purse balance and variety with players as part of the [replayability comparisons](GAME_DESIGN.md#replayability-tests).
+4. **Draw one fourth contact.** Keep both neighbours and the work or story tie. Pick one of the profile’s distant options once per career. Edwin, Wren, Nell, Aldith and Leof have additional possibilities to keep familiar introductions in play. A personal purse varies by up to 20% per seed. [Simulations](../dialogue.test.ts) check reach, introductions, refusal, patrol outcomes, 15 purchases per buyer and save transfer. Check pacing, purse balance and variety with players as part of the [replayability comparisons](GAME_DESIGN.md#replayability-tests).
+
+### Household funds
+
+The [roster](CHARACTERS.json) gives nine buyers a fixed `household` allowance in addition to the personal draw. Each figure below is the total silver available for a purchase. Each buyer keeps the same three needs, access rules and contacts.
+
+| Buyer and authority | Low | Usual | High |
+| --- | ---: | ---: | ---: |
+| Hroth and his outlaw guard | 365 | 400 | 435 |
+| Adela under royal warrant | 372 | 405 | 438 |
+| Meriel of the Mere | 382 | 416 | 450 |
+| Royal Steward for Highcourt | 391 | 425 | 459 |
+| Lady Enid of Ashwick | 416 | 452 | 488 |
+| Lady Mara and her estate | 423 | 460 | 497 |
+| Queen Ysabel | 500 | 539 | 578 |
+| King Markus | 518 | 558 | 598 |
+| King Edric | 562 | 605 | 648 |

@@ -22,7 +22,8 @@ export function migrate(s:Shop){
  s.serial=Math.max(s.serial??0,...s.items.map(a=>a.id||0))
  s.pending??=[]
  return s}
-export const perks: [number,string,string][]=[[10,'Charcoal Burner','Extra charcoal each batch'],[25,'Steel Maker','Direct steel recipe with crude iron returned'],[50,'Journeyman','First mace designs available'],[75,'Curious Smith','Double discovery chance'],[100,'Thamaskene','Refine the highest grade'],[125,'Practical Refiner & Smelter','Half stamina for both tasks']]
+export const thamaskeneSkill=100
+export const perks: [number,string,string][]=[[10,'Charcoal Burner','Extra charcoal each batch'],[25,'Steel Maker','Direct steel recipe with crude iron returned'],[50,'Journeyman','First mace designs available'],[75,'Curious Smith','Double discovery chance'],[thamaskeneSkill,'Thamaskene','Refine the highest grade'],[125,'Practical Refiner & Smelter','Half stamina for both tasks']]
 export function fresh(){
  return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:120,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,helper:false,assistant:false,energy:100,helperXP:0,
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
@@ -69,7 +70,7 @@ export function recipes(s:Shop){
  [[4,2],[5,2],0],
  [[5,2],[6,2],10],
  [[6,2],[7,2],40],
- [[7,2],[8,2],100],
+ [[7,2],[8,2],thamaskeneSkill],
  [[5,1],[6,1],25]] as [number[],number[],number][]}
 export function refiningCosts(s:Shop){
  return recipes(s).map(([input,output,min],i)=>({
