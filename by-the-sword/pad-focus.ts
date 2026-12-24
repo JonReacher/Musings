@@ -55,7 +55,7 @@ export function ensureFocus(scope: Scope) {
     scope.id === 'desk' && scope.querySelector('#scrap') && scope.querySelector('#forgeStudio') ? '#forgeStudio' :
     scope.id === 'desk' && scope.querySelector('#forgeRework,#forgeLesson,#openTools.primary') ? '#forgeRework,#forgeLesson,#openTools.primary' :
     scope.id === 'desk' && scope.querySelector('#recipeBook.lit,#accounts.lit') ? '.leafTitle' :
-    scope.id === 'desk' ? '#brief0,#next,#resume,#stamp,#forgeStudio,#saveGame,#stockStudio,#raise,#ref0,#buy2,#forage,#advice button' :
+    scope.id === 'desk' ? '#brief0,#next,#resume,#stamp,#forgeStudio,#saveGame,#stockStudio,#raise,[data-melt],#ref0,#buy2,#forage,#advice button' :
     scope.id === 'atelier' && scope.querySelector('#resumePiece:enabled') ? '#resumePiece' :
     scope.id === 'atelier' ? '#makeTools,[data-pattern],[data-stock].lit,#newA' :
     scope.matches('main') ? '#panel .choice,#back,#keepPiece' : '#step,[autofocus]'
@@ -119,6 +119,11 @@ function bounds(el: Control) {
 // Keep the preferred column through short rows and full-width buttons.
 let column = 0, verticalTarget: Control | undefined
 function neighbor(scope: Scope, current: Control, direction: number) {
+  if (current.matches('[data-melt]') && direction===2) {
+    const boxes=choices(scope,'[data-melt]')
+    return boxes[boxes.indexOf(current)+1] ?? choices(scope,'#meltNow')[0]
+  }
+  if (current.id==='meltNow'&&direction===-2)return choices(scope,'[data-melt]').at(-1)
   if (direction === -1 && current.closest('#commissionBoard .orderDetail'))
     return choices(scope,'[aria-expanded=true]')[0]
   if (direction === 1 && current.matches('#commissionBoard [data-brief]'))
@@ -179,10 +184,9 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
         el.value = value
         el.dispatchEvent(new Event('input',{bubbles:true}))
       })
-    } else if (el.matches('#sellA,[id^=sellBatch],[id^=cash]:not(#cashNow),#releaseBrief,[id^=smelt]') || /^decline\d+$/.test(el.id)) {
+    } else if (el.matches('#sellA,[id^=sellBatch],[id^=cash]:not(#cashNow),#releaseBrief') || /^decline\d+$/.test(el.id)) {
       // Only the numbered village orders cost trust. Passing on a brief is free.
       const message = el.id.startsWith('decline') ? 'Decline this order and lose one trust?' :
-        el.id.startsWith('smelt') ? 'Smelt this piece? It will be consumed.' :
         el.id === 'releaseBrief' ? 'Release this brief?' : 'Sell this piece? It will leave your stock.'
       confirmAction(message, () => el.click())
     } else if (el.id==='stallRider' && choices(scope,'#sendPiece').length) {

@@ -438,7 +438,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  return {
    openForge:(tool=-1,stockId?:number)=>open(true,tool,stockId),
    browse:(stockId?:number)=>open(false,-1,stockId),
-   inForge,close,lesson,image:item=>image(item,-1,true),scrap,canResume,
+   inForge,close,lesson,image:(item,large=false)=>image(item,large?-3:-1,true),scrap,canResume,
    running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()},
  }
 }

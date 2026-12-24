@@ -296,6 +296,8 @@ function afterMara(outcome) {
       await visit(1)
       for (let i=0;i<2;i++) {
         await select('#smelt0')
+        if(!pad)page.once('dialog',d=>d.accept())
+        await select('#meltNow')
         if (pad) await select('#confirmAction')
         await page.locator('#working').waitFor({state:'detached'})
       }

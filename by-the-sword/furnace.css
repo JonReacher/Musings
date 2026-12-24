@@ -55,3 +55,14 @@ body>dialog#refineQuantity {width:min(92vw,570px);padding:30px;text-align:center
  #desk .furnace .production,.amounts {grid-template-columns:1fr 1fr}
  #desk .furnace .deskNav {font-size:0}
 }
+#desk .furnace .salvage {grid-auto-rows:minmax(68px,auto);align-content:start}
+#desk .salvage label {display:flex;align-items:center;gap:12px;padding:5px 12px;cursor:pointer;border:var(--edge);background:#241c16}
+#desk .salvage label:has(:checked) {border-color:#e2b672;background:#503820}
+#desk .salvage label:has(:disabled) {opacity:.7;cursor:default}
+#desk .salvage label:focus-within {outline:2px solid #ffe9b4;outline-offset:-3px}
+#desk .salvage input {appearance:auto;accent-color:#edb359;width:23px;height:23px;flex:none;cursor:inherit}
+#desk .salvage img {width:19%;object-fit:contain}
+#desk #meltPreview {display:flex;flex:1;flex-direction:column}
+#desk #meltPreview .meltImage {flex:1;min-height:12vh;position:relative;margin:1vh 0;background:radial-gradient(#493c2e,#231b15)}
+#desk #meltPreview img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#desk #meltPreview p {margin:0 0 1vh}

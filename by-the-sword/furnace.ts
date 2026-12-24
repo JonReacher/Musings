@@ -1,4 +1,7 @@
-import {materials,level,skill,refiningCosts,type Shop} from './smithy'
+import {protectedPiece,salvageQuote} from './salvage'
+import {confirmAction} from './pad-dialog'
+
+import {materials,tiers,types,salvageMetal,level,skill,refiningCosts,type Shop} from './smithy'
 import {forecast} from './shift'
 import {refiningQuote} from './refining'
 import './furnace.css'
@@ -79,4 +82,40 @@ function quantity(name:string,max:number,limits:string,total:(n:number)=>string,
   d.onclose=()=>d.remove()
   display()
   d.showModal()
+}
+
+function safe(text:string) {
+  const el=document.createElement('span')
+  el.textContent=text
+  return el.innerHTML
+}
+
+export function smelting(s:Shop,selected:Shop['items'],current:number,image:(item:any,large?:boolean)=>string,action:Action,begin:(items:Shop['items'])=>void){
+  const {valid,energy,stamina,max,recovery}=salvageQuote(s,selected)
+  const n=selected.length
+  const title=(item:any,i:number)=>(item.honor?.name??item.name)+(item.id?' #'+item.id:' · No. '+(i+1))
+  const options=s.items.map((item,i)=>{
+    const checked=selected.includes(item)
+    const reason=protectedPiece(s,item)||(!checked&&n>=max?(stamina<(n+1)*energy?'Need more stamina':'Need charcoal'):'')
+    const equipped=item===s.equipped||item.id&&item.id===(s.equipped?.id??s.equipped)
+    return '<label><input type="checkbox" id="smelt'+i+'" data-melt="'+i+'"'+(checked?' checked':'')+(reason?' disabled':'')+'>'+
+      image(item)+'<span>'+safe(title(item,i))+'<em>'+(equipped?'Equipped · ':'')+(reason||'Tier '+tiers[item.tier-1]+' · 2 '+materials[salvageMetal(item)])+'</em></span></label>'
+  }).join('')
+  function preview(i:number){
+    const item=s.items[i]
+    if(!item)return '<h2>Empty rack</h2><p>Bring a weapon from Trade or the Forge.</p>'
+    return '<h2>'+safe(title(item,i))+'</h2>'+types[item.type]+' · Tier '+tiers[item.tier-1]+
+      '<div class="meltImage">'+image(item,true)+'</div><p>2 '+materials[salvageMetal(item)]+' · 1 charcoal · '+energy+' stamina · 45 min</p>'
+  }
+  function confirm(){
+    const items=selected.slice()
+    const names=items.map(item=>title(item,s.items.indexOf(item))).join(', ')
+    confirmAction('Destroy '+names+'? Recover '+recovery+' for '+n+' charcoal, '+energy*n+' stamina and '+45*n+' min. This cannot be undone.',()=>begin(items))
+  }
+  const html='<div class="process"><div id="meltPreview">'+preview(current)+'</div>'+
+    '<small>Each firing trains Smithing to 30. Discover fittings at 50, 70, 80 and 100.</small></div>'+
+    '<div class="processOptions salvage"><h3>Weapons · '+n+' selected</h3>'+(options||'No weapons in stock')+'</div>'+
+    '<div class="production">'+amounts([['Recovered',recovery||'—'],['Charcoal',n+' / '+s.stock[1]],['Stamina',n*energy+' / '+stamina],['Work time',forecast(s,n*45)]])+
+    action(n?'Smelt '+n+(n===1?' weapon':' weapons'):'Select weapons',confirm,valid,'meltNow','produce')+'</div>'
+  return {html,preview}
 }

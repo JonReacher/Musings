@@ -1,9 +1,9 @@
 import {fenRoute,seasonNews} from './season-news'
 import {embargo,metalChange,seasonName} from './seasons'
 import {masterControl} from './specialist-book'
-import {refinery,furnaceFrame} from './furnace'
+import {salvageQuote} from "./salvage"
+import {refinery,furnaceFrame,smelting} from './furnace'
 import {refiningQuote} from './refining'
-import { spareStamina } from './opening'
 import { benchPrice, post } from './cashbook'
 import { firstWeapon, guidedLesson, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
 import {firstMorning,aside,apprenticeTask,supplyTrip,apprenticePage,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
@@ -56,7 +56,7 @@ import {earnedThisWeek,river} from './transactions'
 import {recipeBook} from './recipe-book'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
-import {materials as mat,forgeCost,types,tiers,perks,level,points,limit,ready,skill,stamina,cost,refiningCosts,canRefine,refine,smelt} from './smithy'
+import {materials as mat,forgeCost,types,tiers,perks,level,points,limit,ready,skill,stamina,salvageMetal,refiningCosts,canRefine,refine,smelt} from './smithy'
 
 const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Village orders',13:'Recipe book',14:'Accounts'}
 for(const station of stations){
@@ -76,6 +76,7 @@ function go(i){
  else open(-1,stations[i].name+' is unavailable in this workshop.')
 }
 function closeDesk(){
+ selected.clear()
  const reading=expanded
  station=tab=-1;expanded=false;shop.classList.remove('reading');fp.pause()
  if(reading)queueMicrotask(()=>fp.restoreMouse())
@@ -107,6 +108,7 @@ function visitWheel(id:number){
 
 let succession:Selection|undefined
 function open(i=-1,message='',selection?:Selection){
+ selected.clear();focusedItem=0
  succession=selection
  if(i!==3){practice=undefined;reworkId=undefined}
  $('orderCue')?.remove();fp.pause();expanded=true;shop.classList.add('reading')
@@ -505,19 +507,39 @@ function refinePage(){
    })
  })
 }
-function smelter(){
- return worker()+'<p>One piece per firing. Smelting trains Smithing to 30. Discover tiers II–V at Smithing 50, 70, 80 and 100.</p>'+
- (s.items.map((item,i)=>{
- const energy=cost(s,16)
- if(item.returnDeal)return '<p>Heirloom · #'+item.id+' · Kept at River Gate</p>'
- return action(item.name+(item.id?' #'+item.id:'')+' · 1 charcoal · '+energy+' stamina · '+forecast(s,45),()=>run('Salvage · '+item.name,duration(s,3+item.tier*.55),()=>{
- if(s.items[i]!==item)return
- const msg=smelt(s,i)
- if(!msg)return
- record(s,item.id?3+item.tier:Math.max(4,item.tier+2),2,roll(level(s),item.tier*5).q)
- advanceWork(state,45)
- commit(msg,'smelt')
- }),!reserved(s,item.id)&&s.stock[1]>=1&&spareStamina(s)>=energy,'smelt'+i)}).join('')||'<p>No salvage. Visit Trade.</p>')}
+const selected=new Set<typeof s.items[number]>()
+let focusedItem=0
+function beginSmelt(items:typeof s.items){
+ if(!atFurnace(1)||!salvageQuote(s,items).valid||items.some(item=>!selected.has(item)))return
+ selected.clear();focusedItem=0
+ fireBatch(1,items.length,'smelt',index=>{
+   const item=items[index]
+   if(!salvageQuote(s,[item]).valid)return
+   return {label:'Salvage · '+types[item.type],seconds:duration(s,3+item.tier*.55),finish(){
+     const msg=smelt(s,s.items.indexOf(item))
+     if(msg)record(s,salvageMetal(item),2,roll(level(s),item.tier*5).q)
+     return msg
+   }}
+ })
+}
+function bindSmelt(preview:(i:number)=>string){
+ desk.querySelectorAll<HTMLInputElement>('[data-melt]').forEach(input=>{
+   const i=Number(input.dataset.melt),item=s.items[i]
+   input.onfocus=input.onmouseenter=()=>{
+     focusedItem=i
+     $('meltPreview').innerHTML=preview(i)
+   }
+   input.onchange=()=>{
+     if(!atFurnace(1)||s.items[i]!==item)return
+     if(input.checked&&salvageQuote(s,[...selected,item]).valid)selected.add(item)
+     else selected.delete(item)
+     focusedItem=i
+     notice=''
+     render()
+     $('smelt'+i)?.focus()
+   }
+ })
+}
 function marketsButton(){
  if(!s.independent||!state.customers)return ''
  return action('Regional markets →<div class="by">Compare local sales and exports to Woolford</div>',()=>{
@@ -749,18 +771,20 @@ function render(){
  const top='<h1>'+panelNames[tab]+'</h1>'
  const guide=tab<0&&(s.independent||s.apprentice&&!s.apprentice.morning)?link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide'):''
  const advice=tab>=13?'':'<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
- const stationPage=tab===0?refinePage():''
- const page=tab===0?'':tab<0?spread([state.succession?'Eadric · River Gate':s.independent?'Independent smith':learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
+ const salvage=tab===1?smelting(s,[...selected],focusedItem,studio.image,action,beginSmelt):undefined
+ const stationPage=tab===0?refinePage():salvage?.html
+ const page=stationPage?'':tab<0?spread([state.succession?'Eadric · River Gate':s.independent?'Independent smith':learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
    advice+(!s.apprentice?.morning&&!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina<plannedCost().energy:stamina(s)<forgeCost(3,1).energy)?action('Low stamina · Walk to rest',()=>go(4)):'')+
-   [refinePage,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon),accountsPage][tab]()
+   [null,null,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon),accountsPage][tab]()
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
  const cue=masterCue(false)
  if(cue)shop.insertAdjacentHTML('beforeend','<div id="purse">'+cue+'</div>')
  const corners='<div class="bindings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
- desk.innerHTML=tab===0?furnaceFrame(s,panelNames[tab],stationPage,action,()=>open(),closeDesk,notice):corners+header+strip+nav+'<div class="scrollDesk">'+
+ desk.innerHTML=stationPage?furnaceFrame(s,panelNames[tab],stationPage,action,()=>open(),closeDesk,notice):corners+header+strip+nav+'<div class="scrollDesk">'+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+masterCue(true)+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'
+ if(salvage)bindSmelt(salvage.preview)
  if(cue)desk.querySelector('.process')?.insertAdjacentHTML('beforeend',masterCue(true))
  desk.querySelectorAll('.processOptions button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('chosen'))))
  shop.querySelectorAll<HTMLElement>('.masterCue').forEach(cue=>loadPortrait(cue,'master-teaching'))

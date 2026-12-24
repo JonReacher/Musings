@@ -217,6 +217,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await choose('#ref0'); await choose('#refineNow'); await choose('#confirmRefine')
     await station(1)
     await choose('#smelt0')
+    await choose('#meltNow')
     assert(await p.isVisible('#declineAction:focus'))
     await choose('#confirmAction')
     async function nails(count) {

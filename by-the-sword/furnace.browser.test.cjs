@@ -54,6 +54,58 @@ const {installPad} = require('./pad-fixture.cjs')
     await page.reload()
     assert.deepEqual((await read()).shop.stock,result.shop.stock)
     console.log('Refine max, invalid input, cancel, Xbox, three separate firings across closing, reload passed')
+    async function stock(){
+      const d=career()
+      Object.assign(d.shop,{xp:750,stamina:35,items:[
+        {name:'River watch relic',type:0,tier:2},
+        {name:'Abandoned axe',type:1,tier:3},
+        {name:'Spare',type:1,tier:2},
+      ]})
+      d.shop.stock[1]=2
+      d.shop.shift.visitDay=1
+      d.shop.parts=d.shop.parts.map(f=>f.map(()=>[1]))
+      await require('./career-fixture.cjs').seed(page,d)
+      if(!await page.isVisible('#shop.reading'))await click('#log')
+      await click('#visit1')
+      await page.waitForSelector('#smelt0')
+    }
+    await stock()
+    const unspent=await read()
+    assert(await page.isDisabled('#meltNow'))
+    await click('#smelt0')
+    await page.keyboard.press('ArrowDown')
+    assert.match(await page.innerText('#meltPreview'),/Abandoned axe/)
+    await page.keyboard.press('Space')
+    assert(await page.isDisabled('#smelt2'))
+    assert.match(await page.innerText('.production'),/2 Wrought iron \+ 2 Iron.*2 \/ 2.*32 \/ 35.*90 min/is)
+    page.once('dialog',d=>d.dismiss())
+    await click('#meltNow')
+    assert.deepEqual(await read(),unspent)
+    await click('#smelt1')
+    await page.evaluate(async()=>{await window.sample();await window.seek('#smelt1');await window.tap('a');await window.tap('down')})
+    assert(await page.isVisible('#meltNow:focus'))
+    await tap('a')
+    assert(await page.isVisible('#declineAction:focus'))
+    await tap('b')
+    assert.deepEqual(await read(),unspent)
+    await page.evaluate(async()=>{await window.seek('#meltNow');await window.tap('a');await window.seek('#confirmAction');await window.tap('a')})
+    await done()
+    const paid=(await read()).shop
+    assert.deepEqual([paid.stock[1],paid.stock[4],paid.stock[5],paid.stamina,paid.shift.minute],[0,26,26,3,510])
+    assert.deepEqual(paid.items.map(i=>i.name),['Spare'])
+    for(const family of [0,1])assert(paid.parts[family].some(slot=>slot.length>1))
+    assert(await page.isDisabled('#smelt0'))
+    await stock()
+    await click('#smelt1')
+    await click('#smelt0')
+    page.once('dialog',d=>d.accept())
+    await click('#meltNow')
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('makers-career-v2')).shop.items.length===2)
+    await page.reload()
+    const partial=(await read()).shop
+    assert.deepEqual([partial.stock[1],partial.stock[4],partial.stock[5],partial.stamina,partial.shift.minute],[1,24,26,19,465])
+    assert.deepEqual(partial.items.map(i=>i.name),['River watch relic','Spare'])
+    console.log('Smelt preview, keyboard, pad, cancellation, fuel limit, separate recoveries, discoveries and mid-batch reload passed')
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 })()

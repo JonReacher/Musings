@@ -102,7 +102,7 @@ function keyboardMenus() {
       byId('bench').click()
       return
     }
-    if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input,textarea,select,#scene')) &&
+    if (target instanceof HTMLElement && (target.isContentEditable || target.matches('input:not([data-melt]),textarea,select,#scene')) &&
         !(start && (key === 'q' || key === 'e'))) return
     const direction = directions[key]
     const primary = key === 'q' || key === 'e'
