@@ -605,13 +605,21 @@ For a sword, use the higher of its appraisal and the latest handover price. Add 
 
 Keep recovered pieces as heirlooms. Equip one, study a personal original for a staff pattern or forge a matching dagger and reserve both for display. Keep the old bonus with the first sale. Reuniting the original members or changing the set name creates no income or standing.
 
+### Consignment
+
+From either opening, [sell a weapon](../README.md#selling-a-weapon) immediately for 45% or compare the risk of a merchant with a personal stock sale. A direct buyer pays the full bid and gains one personal trust. The smith can choose witnesses. A merchant can find a new customer without a personal visit to that customer. Keep existing promises, refusals and story gates intact.
+
+Share three spaces across the twelve districts. The smith hands over loose, signed Common or better work on site or sends an idle hire with a horse. Count the piece once from dispatch until sale or withdrawal. The three asking prices are 82%, 104% and 114% of the finished appraisal, bounded by the design tier and quality. Bastards Haven adds 2.5% rounded up. Withhold 15% to the nearest silver only on success. Repricing cannot draw a new ticket. A local pickup costs 15 minutes. A distant pickup adds the round trip. Allow a merchant to buy it outright immediately after it arrives.
+
+[Daily trade](../consignment.ts) checks current needs, budgets, public sales over seven days, grade, local tastes and war. Draw the buyer from eligible residents and travellers. At the back alley a rival can purchase the work and a witness can report it. Keep the first owner, contest budget, referrals and repeat orders tied to the actual receipt. Check whether the same owner still holds the piece before offering a paid repair.
+
 ### Regional markets
 
 In independent play or after First Light, [regional markets](../README.md#regional-markets) let the smith compare the same weapon at two stalls. River Gate and Woolford favor opposite shapes in each weapon family. A saved world seed chooses which town wants straight daggers and which wants curved ones. Apply the same distinction at each tier. The favored shape earns a bonus of 10 silver and the other earns 6 before recent sales. Show the alternative at equal stock value. The Forge shows the current bonuses after freight when the player chooses a blade, head or crown for stock. Recheck demand at sale.
 
 Each public sale of a signed, Common or better loose weapon reduces the bonus for its family and first part by 3 silver in that region. Each sale expires seven days later. For a customer’s stock bid, reduce only the fitting and stage bonuses before applying the budget. Wren’s private deals, gifts, sets, patron letters and resales stay separate. An accepted personal request pays its fixed fee. Public delivery can affect the next offer.
 
-The traders buy at the workshop. Allow 30 minutes to hand over the piece and deduct 3 silver from a Woolford sale for transport. Decline any export that would pay less than stock value. Every seventh day the Woolford export wagon rests. Other travel, paid jobs and ordinary stock sales remain available. Each region has its own [supplies](#buying-supplies). The [comparison](../regional-markets.test.ts) checks whether the same smith would export or change designs after a run of local sales. Test the size and duration of these bonuses with players.
+The traders buy at the workshop. Allow 30 minutes to hand over the piece and deduct 3 silver from a Woolford sale for transport. Start at 40% of appraisal and add the demand bonus. Cap the net bid at 80% and decline an export below the wholesale base. Every seventh day the Woolford export wagon rests. Other travel, paid jobs and ordinary stock sales remain available. Each region has its own [supplies](#buying-supplies). The [comparison](../regional-markets.test.ts) checks whether the same smith would export or change designs after a run of local sales. Test the size and duration of these bonuses with players.
 
 ### Independent lives
 
@@ -733,7 +741,7 @@ Choose **Trade trip** on any idle hire who has enough stamina and no arrears. Ch
 | Buy at any of the twelve markets | Two hardwood, one iron ore, one charcoal or one worn dagger | 2, 1, 1 or 2 silver respectively. Acworth and, for independent smiths, Wulfhamstead draw on their respective weekly allowances. |
 | Buy at the source | One Acworth or Wulfhamstead billet | 8 or 12 silver respectively. Keep the source at the Forge. |
 | Buy from a supplier | Two charcoal from Nell in Wulfhamstead or two wrought iron from Wulfric in Hrafnaburh | 2 or 6 silver respectively. The prepaid order counts against the same daily limit and introduction rules as a personal visit. |
-| Sell at any market | Ten nails, four horseshoes or one numbered weapon | Use the oldest tool lots at their actual grades or the selected weapon’s stock value. Equipped weapons, commissioned pieces and set members stay protected. |
+| Sell at any market | Ten nails, four horseshoes or one numbered weapon | Use the oldest tool lots at their actual grades or 45% of the selected weapon’s appraisal. Equipped weapons, commissioned pieces and set members stay protected. |
 
 **Send** reserves the transport, takes stamina and sale goods and prepays all purchases. The player can keep working or sleeping. The assistant follows the shortest road from Acworth at three shop minutes per game mile each way, plus 15 minutes at market or 45 for an Acworth billet. Stamina costs eight plus one for every ten miles out, rounding up. A Wulfhamstead trip from 07:00 takes 15 stamina and returns at 14:03. The roster tracks the outbound journey, trading and return. Jobs queued behind the trip start on return.
 

@@ -139,7 +139,8 @@ assert.deepEqual(buyer(ready,'leof').sale.agreement.terms,leof)
 assert.deepEqual(ready.customers.invitations,s.customers.invitations)
 assert.deepEqual(ready.shop.items.map(i=>i.id),[blade.id])
 assert(!request(ready,'leof'))
-assert(!ready.count && !ready.active && !ready.trust)
+assert(!ready.count && !ready.active)
+assert.deepEqual(ready.trust,s.trust)
 console.log('Frozen agreement across changing preferences and purse. Rejected stale stock, one payment and intact witnesses.')
 
 // A paid pass can rescue the finish for Aldith. It cannot change Leof's

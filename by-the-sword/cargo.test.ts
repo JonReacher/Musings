@@ -106,7 +106,7 @@ for (const matches of [true,false]) {
   assert(buyTransport(s,'wagon'))
   const heavy = trip(s,{...out,...back})
   assert.deepEqual([heavy.out,heavy.back,heavy.wagon],[4,4,true])
-  const loose = s.shop.items.filter(i=>i.id>2).reduce((n,i)=>n+i.value,0)
+  const loose = s.shop.items.filter(i=>i.id>2).reduce((n,i)=>n+Math.round(i.value*.45),0)
   assert(dispatchTrip(s,heavy))
   assert(!dismantle(s.shop,1))
   assert(!sellSet(s,contract))
@@ -194,7 +194,7 @@ for (const [seed,result] of [[22,'profit'],[1,'delay'],[3,'loss']] as const) {
     assert(refine(home.shop!,1) && refine(home.shop!,2))
     const knife = forge(home,3,plain)
     assert(sellStock(home,0))
-    assert.equal(home.silver,knife.value)
+    assert.equal(home.silver,Math.round(knife.value*.45))
     console.log('Empty purse and stock after loss · foraged, refined and sold a personal dagger for',home.silver)
   } else {
     const allowance = weeklyStock(home.shop!,wool)

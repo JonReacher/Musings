@@ -33,6 +33,7 @@ export type Customers = {
   seed:number; buyers:Buyer[]
   toolDays?:Record<number,number>
   invitations?:import('./referrals').Invitation[]
+  stalls?:import('./consignment').Listing[]
   recentSales?:import('./demand').MarketSale[]
   marketSales?:import('./regional-markets').MarketReceipt[]
   resales?:import('./sword-history').Resale[]

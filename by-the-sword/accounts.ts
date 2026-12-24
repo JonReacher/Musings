@@ -76,7 +76,7 @@ export function accounts(state:Career) {
   const creditors = (state.buybacks ?? []).filter(outstanding)
   const credit = creditors.reduce((sum,b)=>sum+b.balance,0)
   const debt = arrears+credit
-  const stock = inventory(s)
+  const stock = inventory(s) + (state.customers?.stalls ?? []).reduce((total,l)=>total+stockPrice(l.item),0)
   const wages = payroll.length*wage
   const assets = stock+inWork+transport+upgrades+prepaid+cargo+risk
   const letters = acceptedBriefs(state).map(j=>({title:j.title,deposit:j.deposit,due:j.fee-j.deposit}))

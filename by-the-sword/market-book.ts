@@ -33,7 +33,7 @@ export function marketBook(state:Career, changed:()=>boolean) {
       <div class="seasonReport"><b>${seasonName(s.day)}</b> · ${seasonNews(s)}</div>
       <div class="marketChoice"></div><div role="status"></div>
       <div class="marketBids" aria-live="polite"></div>
-      <div class="marketHelp">Traders pay at the workshop · ${finish} · No export wagon on day ${Math.ceil(s.day/7)*7}<br>
+      <div class="marketHelp">Wholesale · 40% plus demand, up to 80% · ${finish} · No export wagon on day ${Math.ceil(s.day/7)*7}<br>
       Each public sale of this design cuts the local bonus by ${fallPerSale} for ${demandDays} days. Agreed prices hold.</div>`
     dialog.querySelector('[role=status]')!.textContent = message
     const back = dialog.querySelector<HTMLButtonElement>('#closeMarkets')!
@@ -69,13 +69,13 @@ export function marketBook(state:Career, changed:()=>boolean) {
         section.dataset.market = market.id
         const {paid,bonus,count,premium,recovery,closed,fee} = price
         const reason = closed ? 'Wagon closed · Reopens day '+(s.day+1) :
-          paid < base ? 'Freight exceeds the bonus' : ''
+          paid < price.base ? 'Freight exceeds the bonus' : ''
         const verb = fee ? 'Export' : 'Sell locally'
         section.innerHTML = `<div class="marketHeading">
           <div class="tripTown" style="background-position:${cell%4*100/3}% ${Math.floor(cell/4)*50}%" aria-hidden="true"></div>
           <div><small>${market.kingdom}</small><h3>${market.name}</h3></div></div>
           <div class="marketSum"><b>${paid} silver</b>
-            <span>${base} stock + ${bonus} demand${fee ? ' − '+fee+' freight' : ''}</span></div>
+            <span>${price.base} wholesale + ${bonus} demand${fee ? ' − '+fee+' freight' : ''}${price.base+bonus-fee>paid ? ' · capped at 80%' : ''}</span></div>
           <div class="marketDemand"><b>${shape(part)}</b> · ${count} sold here<br>
             Bonus +${bonus} of ${premium}${price.muster ? ' (war levy)' : ''} · ${recovery ? 'Next recovery day '+recovery : 'Full demand'}<br>
             ${shape(other)} at the same value · <b>${alt.paid} silver</b></div>

@@ -1,4 +1,6 @@
 import './regional-map.css'
+import { consignmentBook } from './consignment-book'
+import type { Visit } from './consignment'
 import { mountAtlas } from './atlas/map'
 import { converse } from './conversation'
 import { buyLot, daggers, guardOf, ironMerchant, lotOffer, wharf } from './contacts'
@@ -68,7 +70,7 @@ export function mapEntry(state, action, save: () => void, refresh: () => void, l
   return action('Regional map & gifts', () => openMap(state, save, refresh, localTrade), true, 'regionalMap')
 }
 
-export function openMap(state, save: () => void, refresh: () => void, localTrade: () => void) {
+export function openMap(state, save: () => boolean | void, refresh: () => void, localTrade: () => void, stallVisit?:Visit) {
   const dialog = document.createElement('dialog')
   dialog.className = 'county'
   // A browser close request can be non-cancelable. The atlas owns Escape.
@@ -94,6 +96,14 @@ export function openMap(state, save: () => void, refresh: () => void, localTrade
     save,
     dialog,
     post,
+    stallVisit,
+    openStalls(returnTo,visit) {
+      const book = consignmentBook(state,()=>save()!==false,visit)
+      book.addEventListener('close',()=>{
+        host.dispatchEvent(new Event('marketclose'))
+        returnTo.focus({preventScroll:true})
+      })
+    },
     buySupplies:pin=>market(pin, state.travel.destinations.at(-1)==='Wulfhamstead' ? nellOrder(state) : undefined),
     localTrade:()=>dialog.close('trade'),
     visitWulfric:(returnTo,leave) => meetWulfric(state,returnTo,leave),

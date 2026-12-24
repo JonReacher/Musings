@@ -138,7 +138,7 @@ assert.deepEqual(marketOffers(sale,'Acworth').filter(o=>o.itemId).map(o=>o.itemI
 shop.shift.goods = [20,0]
 lots(shop)[9].fill(3,0,10)
 const offer = tripQuote(sale,mira,'Acworth',{'item-4':1,'tool-0':1})!
-assert.equal(offer.income,25)
+assert.equal(offer.income,15)
 shop.equipped = 4
 assert(!dispatchTrip(sale,offer))
 shop.equipped = 1
@@ -159,9 +159,9 @@ assert.equal(shop.shift.rep,0)
 advanceMinutes(sale,16)
 assert.equal(shop.apprentice.sale?.id,4)
 assert.equal(shop.shift.rep,1)
-assert.equal(sale.silver,25)
+assert.equal(sale.silver,15)
 advanceMinutes(sale,20)
-assert.equal(sale.silver,25)
+assert.equal(sale.silver,15)
 console.log('Protected stock, exact weapon, graded tool lots, fatigue, arrears, prepaid purchases and one sale passed')
 
 for (const hour of [1424,1425,1426]) {

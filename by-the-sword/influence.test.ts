@@ -114,7 +114,7 @@ function handover(via?:string) {
   assert(sellToCustomer(s,toWren,via ? guest(s,'wren',via) : undefined))
   assert(!sellToCustomer(s,toWren))
   assert.deepEqual(job(s,'mara'),lady)
-  assert.deepEqual(s.trust,sworn.trust)
+  assert.deepEqual(s.trust,{...sworn.trust,wren:sworn.trust.wren+1})
   assert.equal(s.shop.shift.rep,sworn.shop.shift.rep)
   assert.deepEqual(s.customers.recentSales,sworn.customers.recentSales)
   return reload(s)

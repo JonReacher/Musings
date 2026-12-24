@@ -60,7 +60,7 @@ export function trackable(state:Career, piece:Piece):piece is Sword {
 // A receipt is evidence of a sale, never a second physical weapon.
 export function committedElsewhere(state:Career, id:number) {
   const s = state.shop!
-  return s.pending?.some(p => p.id === id) || s.held?.some(group => group.some(p => p.id === id)) ||
+  return state.customers?.stalls?.some(l=>l.item.id===id) || s.pending?.some(p => p.id === id) || s.held?.some(group => group.some(p => p.id === id)) ||
     state.shipments?.some(g => g.item.id === id) || s.shift?.deliveries?.some(d => d.items?.some(p => p.id === id)) ||
     (s.shift && assistants.some(a=>worker(s,a).queue.some(q=>q.copyId===id || q.item?.id===id ||
       q.trade?.pieces.some(p=>p.id===id) || q.trade?.delivery?.pieces.some(p=>p.id===id))))

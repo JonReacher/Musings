@@ -129,7 +129,7 @@ See the [simulation](specialists.test.ts) and run [the browser test](specialists
 Every assistant can travel, buy and sell. Their occupations describe their backgrounds. The workshop starts with an empty stable, including in returning careers.
 
 1. Open **Trade → Stable & supplies**. Buy a horse for 40 silver. It carries two lots each way, or three weapons if carrying only weapons. Worn daggers count too. A wagon costs another 25 silver and raises capacity to ten lots each way. Each trip needs its own free horse and automatically takes a free wagon for a larger load.
-2. Open **Assistants → Trade trip** on an idle hire with wages paid. Choose any of the twelve towns. Set the number of lots for each purchase and sale. You can combine them. For example, sell 20 nails and return with 4 hardwood on one horse. Choose the exact number of a free weapon to sell it.
+2. Open **Assistants → Trade trip** on an idle hire with wages paid. Choose any of the twelve towns. Set the number of lots for each purchase and sale. You can combine them. For example, sell 20 nails and return with 4 hardwood on one horse. Choose the exact number of a free weapon for a 45% cash sale. To leave it on [consignment](#selling-a-weapon) instead, send the rider from Inventory.
 3. Check the two loads, prices, stamina and return time. **Send** takes the goods for sale and the purchase money immediately. Work or sleep to advance the clock. The assistant brings back the purchases and sale proceeds, then releases the transport. Your own journey stays where you left it.
 
 Run `node trade-trips.browser.test.cjs` on the served build to check transport purchases, a mixed order, controller navigation and the return across a reload. See [trade rules](docs/GAME_DESIGN.md#assistant-trade-trips) and the [simulation](trade-trips.test.ts).
@@ -154,7 +154,7 @@ Open **Commissions** beside Workshop, or select **Commissions** at the Forge. Ch
 
 Press **J** and choose **Ask the master** on the journal’s Overview page. His advice changes with your work. Follow his suggestion or return to the journal. When Lady Mara visits, choose **Speak to Lady Mara** to hear why she wants Last Crossing. **Review later** keeps her invitation open. Only **Accept brief** starts the deadline and adds her silver deposit.
 
-The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Select the job in Commissions or follow the journal’s route to the anvil. Choose **Open Forge**, check the item number and press **Resume**. You restart the unfinished stage without paying for the materials again. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling pays its stock value and leaves the commission open. Scrapping spends the materials. Buy materials for each new attempt.
+The Forge shows the customer and job on the selected design. **Make for stock** removes the commission from your next design. Parts and applied specs stay with the job. **Set aside** keeps paid materials and completed stages. Select the job in Commissions or follow the journal’s route to the anvil. Choose **Open Forge**, check the item number and press **Resume**. You restart the unfinished stage without paying for the materials again. A finished piece can be tested at the straw knight, sold, scrapped for a restart or reviewed for delivery. Selling it for cash pays 45% of its appraisal and leaves the commission open. Scrapping spends the materials. Buy materials for each new attempt.
 
 Run `node commission-board.browser.test.cjs` on the development build for two of Iven’s orders, switch and resume, trial selection, sale, scrap and delivery.
 
@@ -355,7 +355,7 @@ Open **Journal → Accounts** to see your cashbook beside the workshop’s estim
 
 Mara’s 6-silver deposit counts toward her 30-silver fee. Bring her an 85-silver sword on time in the finish she likes and she hands over 114 more. A late delivery pays 109 more. Open orders show the fee still due.
 
-Prepaid goods count toward your wealth while an assistant collects them. Sale proceeds become spendable on return. The estimate includes reserved materials, stock, horses, wagons, the bench upgrade and iron rights. Outstanding wages reduce it. The midnight forecast helps you decide whether to invest.
+Prepaid goods count toward your wealth while an assistant collects them. Ordinary assistant sale proceeds become spendable on return. Consignments remain in stock value until a sale adds the net proceeds to your purse. The estimate includes reserved materials, stock, horses, wagons, the bench upgrade and iron rights. Outstanding wages reduce it. The midnight forecast helps you decide whether to invest.
 
 1. Check **Blackfen iron** for current offers. Permanent rights cost **240 silver**. You can keep trading without them.
 2. Outside the [summer embargo](#seasons-and-kingdoms), pay **6 silver** at **Trade** and spend 15 working minutes to collect one extra billet per week. An unused allowance expires when the weekly stocks reset. Collected billets stay in stock. Acworth keeps its own allowance.
@@ -404,15 +404,34 @@ In world 22, buy Blue Heron back from Agnes for 141 silver now and 146 later. Se
 
 Run [the simulation](succession.test.ts) with `npm run test:sim` and [the browser check](succession.browser.test.cjs) with `node succession.browser.test.cjs` against the served build.
 
+### Selling a weapon
+
+Open **Inventory → Sell** beside a weapon. The merchant ledger shows the appraisal and lets you compare three choices.
+
+| Choice | What you receive | What happens next |
+| --- | --- | --- |
+| **Sell now** | 45% of appraisal, rounded to whole silver | Cash changes hands immediately. This also works in 3D Stock and when all three stall spaces are full. |
+| **Consign** | The asking price less 15%, only if it sells | The merchant finds a buyer. Check **Inventory → Consignments → On consignment** for daily reports. |
+| **Find a buyer** | The full bid and one personal trust | Compare bids, review the buyer in Customers and choose whether to invite a witness. You can also take an order with specific terms. |
+
+For consignment, choose a signed, unequipped weapon of Common quality or better, free of orders and sets. River Gate favors plain blades. At Woolford, try decorated fittings or two loose pieces with the same guard or pommel. Bastards Haven pays more and may sell to your pledged patron’s rival. Check the displayed odds. War brings more buyers for polearms, and selling similar work in the same town slows trade for seven days.
+
+1. Choose **Quick**, **Fair** or **Ambitious**. A Common Tier I sword appraised at 85 silver at River Gate lists for 70, 88 or 97. You keep 59, 75 or 82. A 45% cash sale pays 38 immediately.
+2. Hand it over in town or choose **Travel** and confirm the sale terms on arrival. The map’s **Consignments** button works even after buying supplies. You can also **Send assistant** using an idle, paid worker and a free horse. The weapon leaves your stock and reserves one of three spaces across the twelve towns. A rider leaves it at the stall on arrival.
+3. Work, travel or sleep. Each midnight after delivery, the merchant checks for a buyer with the right need and enough silver. Reopening a save preserves the draw. You can change the asking price for free. **Collect** takes 15 minutes plus the round trip if you are elsewhere. Once the weapon reaches the stall, **Sell now** remains available there too.
+4. The merchant sends your silver automatically. Check **Receipts** for the price, cut and buyer. Find the weapon in **Collection** and the owner in **Commissions → Customers**. They can introduce a contact, ask for another piece or enter a sword contest. Some return for sharpening five days later. At home, open **Receipts → Restore edge** to spend 30 minutes and earn five silver and one trust.
+
+See the [simulation](consignment.test.ts) and [browser check](consignment.browser.test.cjs).
+
 ### Regional markets
 
 When working independently or after First Light, open **Trade → Regional markets** or use **Inventory**. Choose a signed weapon of Common quality or better. Leave it unequipped and free of orders and sets. The traders show what you’ll keep in each region, when demand will recover and what a different shape would fetch at the same stock value. At the Forge, choose a blade, head or crown for stock to see today’s bonuses before spending your iron.
 
-- **Sell locally** or **Export**. The traders buy the piece at your workshop in 30 minutes. Woolford deducts 3 silver for freight. Its wagon rests every seventh day. You can still sell locally, take a customer’s job or make your own trip. See **Collection** for the receipt.
-- **Try a different blade.** Each public sale of loose stock reduces the bonus for that weapon family and shape in that region by 3 silver for seven days. A different grip still counts as the same blade. A curved dagger has its own demand. Quick sales still pay stock value. Agreed jobs keep their price.
+- **Sell locally** or **Export**. These wholesale traders buy the piece at your workshop in 30 minutes for 40% of appraisal plus demand, capped at 80% after freight. Woolford deducts 3 silver for freight. Its wagon rests every seventh day. You can still sell locally, take a customer’s job or make your own trip. See **Collection** for the receipt.
+- **Try a different blade.** Each public sale of loose stock reduces the bonus for that weapon family and shape in that region by 3 silver for seven days. A different grip still counts as the same blade. A curved dagger has its own demand. An immediate cash sale pays 45% even when demand is low. Agreed jobs keep their price.
 - **Plan a supply run.** In an ordinary week Acworth has four metal lots and ten fuel. Wulfhamstead has three metal lots and eighteen fuel. Check [seasonal changes](#seasons-and-kingdoms) before you leave. Ore, worn daggers and billets share the metal allowance. Two hardwood use three fuel. You and your assistants share each town’s stock. Both refill on days 8, 15 and so on. Nell’s daily charcoal remains separate. Brackenford sells basic supplies if both run low.
 
-In world 22 a straight dagger worth 19 silver brings 29 at River Gate. After three similar sales it brings 20 locally or 22 after freight. A curved dagger of equal value brings 25 locally. If you agreed on 38 with Osric, he still pays 38 for the requested knife.
+In world 22 a straight dagger worth 19 silver brings 15 at River Gate. After three similar sales it brings 9 locally or 11 after freight. A curved dagger of equal value brings 14 locally. If you agreed on 38 with Osric, he still pays 38 for the requested knife.
 
 Run [the simulation](regional-markets.test.ts) with `npm run test:sim` and [the browser comparison](regional-markets.browser.test.cjs) with `node regional-markets.browser.test.cjs` on the served build.
 

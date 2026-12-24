@@ -78,6 +78,12 @@ Only a new guided game creates [`shop.apprentice`](../apprenticeship.ts). Leave 
 - Save the transfer, incremented deal serial and the bidder’s `copyOffer` together. The [request](../customer-trade.ts) names the source item and resale deal in `evidence`. Its `copy` holds the four part IDs and any earned name for display. The request temporarily takes precedence over ordinary offers and pauses first introductions. Accepting uses the usual snapshot. Declining or releasing removes this single opportunity. Delivery requires a different free signed piece and creates a separate customer receipt with the accepted terms. Only that delivery pays the smith.
 - [Collection](../ownership-ui.ts), the journal, [Customers](../customer-book.ts) and [Forge](../atelier.ts) read the same saved evidence. Check [split time and bids](../ownership.test.ts) and [automatic and named restores](../ownership.browser.test.cjs).
 
+## Merchant consignments
+
+- [Listings](../consignment.ts) in `customers.stalls` own the actual weapon. Older saves start empty. A rider’s `trade.stallId` references the same listing. Reserve the horse and slot together. Clear `arrives` at handover and pay nothing on the rider’s return. Keep appraised value in Accounts while the item is away.
+- The [midnight clock](../shift.ts) resolves each listing once after the season, payroll and expiries. Seed a pair of tickets from world, weapon ID, town and day. Keep them through repricing. A miss saves the report and next draw. A sale removes the listing, records one customer purchase with the original draw and credits only the net. Use `merchant.gross` for contest funds and resale basis. Record local demand in the merchant’s district.
+- The [file check](../consignment-save.ts) reconciles the physical item, rider, price, dates and tickets. [Serial recovery](../provenance.ts) includes listings. [Tests](../consignment.test.ts) cover portable saves, split time, emergency cash, ownership and witnesses. Check [the ledger](../consignment.browser.test.cjs) in a served build.
+
 ## Session 26 · Regional markets
 
 - Independent v14 saves can omit `customers.recentSales`, `customers.marketSales` and `shop.woolfordStock`. Start with full demand and a full Woolford week. Loading does not recreate transactions from older receipts or charge an assistant’s prepaid cargo a second time.

@@ -94,7 +94,7 @@ export function nextTown(from: Kingdom, direction: number): Kingdom {
 
 export type JourneyLog = {
   destinations: Kingdom[]
-  underway?: { target: Kingdom; progress: number; paused: boolean }
+  underway?: { target: Kingdom; progress: number; paused: boolean; stallVisit?:import('../consignment').Visit }
   pendingVisit?: Kingdom
 }
 

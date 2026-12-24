@@ -88,7 +88,7 @@ for (const late of [false,true]) {
   assert.equal(pair.silver,silver-24+mara.paid!+iven.paid!)
   assert.equal(pair.setSales!.length,1)
   assert.deepEqual(pair.setSales![0].items.map(i=>i.id),[2,3])
-  assert.equal(accounts(pair).cargo,100+38+38)
+  assert.equal(accounts(pair).cargo,100+17+17)
   assert.equal(accounts(pair).prepaid,3)
   const morning = portable(pair)
   advanceMinutes(morning,215)

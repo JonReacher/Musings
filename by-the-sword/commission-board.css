@@ -38,7 +38,7 @@ body > dialog#commissionBoard {
   border-color:#cf9753;
   background:linear-gradient(95deg,#85431999,#231105bd);
 }
-:is(#commissionBoard,#customerBook,#marketBook) .orderDetail {
+:is(#commissionBoard,#customerBook,#marketBook,#consignmentBook) .orderDetail {
   padding:clamp(18px,3vw,34px);
   border:1px solid #f2d59c;
   color:#3b1f09;
@@ -47,7 +47,7 @@ body > dialog#commissionBoard {
   font:20px/1.26 'EB Garamond',serif;
   min-height:315px;
 }
-:is(#commissionBoard,#customerBook,#marketBook) .orderDetail :is(p,h2,small,svg) {color:inherit;text-shadow:none}
+:is(#commissionBoard,#customerBook,#marketBook,#consignmentBook) .orderDetail :is(p,h2,small,svg) {color:inherit;text-shadow:none}
 #commissionBoard .orderDetail h2 { font:600 24px/1.2 Cinzel,serif; margin:6px 0 }
 #commissionBoard [data-buyer-portrait] {
   float:right;

@@ -174,6 +174,7 @@ function save(){
    if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
  }
  persistCareer()
+ return stored
 }
 function persistCareer(){
  state.version=saveVersion
@@ -286,7 +287,7 @@ $('library').onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
  panel.innerHTML=`<small>COLLECTION · ${itemLabel(d)}</small><h1>${d.title||'Prototype'}</h1><p class="originalClient">${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
- <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?'':`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
+ <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?(d.trustGain?' · +'+d.trustGain+' personal trust':''):`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
  panel.scrollTop=0
  ownershipPanel(panel,state,d,()=>{save();return stored})

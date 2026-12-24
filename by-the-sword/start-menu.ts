@@ -115,6 +115,8 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2>Keep or sell your work</h2>
 <p>Choose <strong>Make for stock</strong> to forge for yourself. Stock is what you keep on the rack. Sell from Inventory or save a blade for a customer. Its grade tells you how well you made it, from Rough through Common and Fine to Masterwork.</p>
+<p>Choose <strong>Inventory → Sell</strong> on a weapon. Take 45% now or review a customer’s bid for full pay and one personal trust. For consignment, pick a town and choose Quick, Fair or Ambitious. The merchant shows the daily chance and what you’ll keep after the 15% cut.</p>
+<p>Leave the piece here, travel with it or send a paid assistant on a free horse. You have three spaces across all towns. Each morning, check <strong>Inventory → Consignments</strong> for reports and receipts. Change the price for free, spend time collecting the weapon or take the cash offer. A buyer may later bring it back for sharpening.</p>
 <p>Your first public sale of a signed dagger graded Common or better earns one point of local reputation, called renown. Working independently, you can attract Lady Mara at one renown and Iven at two. Both offer work at Smithing 12 regardless of renown.</p>
 <p>As an apprentice, finish two daggers and sell one that qualifies to get word to the mill. From day four, look for Edwin in <strong>Journal → Overview</strong>. Hand over four horseshoes there for nine silver. There’s no deadline. You can sell the shoes earlier and make more or decline the job.</p>
 

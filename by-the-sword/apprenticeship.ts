@@ -5,7 +5,7 @@ import type { Career } from './career'
 import { recordDemand } from './demand'
 import { river } from './transactions'
 import { groups } from './commission-work'
-import { lots } from './craft'
+import { cashPrice, lots } from './craft'
 import { level, take, type Shop } from './smithy'
 import type { Stage, Workpiece } from './workpiece'
 
@@ -258,9 +258,14 @@ export function sellStock(state: Career, index: number) {
   const s = state.shop!
   const item = take(s,index)
   if (!item) return ''
-  const value = item.value || 5
+  return settleCash(state,item,river)
+}
+
+export function settleCash(state: Career, item, regionId:string) {
+  const s = state.shop!
+  const value = cashPrice(item)
   post(state,'sales',value,item.name+(item.id ? ' #'+item.id : ''))
-  recordDemand(state,river,item)
+  recordDemand(state,regionId,item)
   const news = spreadWord(s,item) ? ' · +1 renown at River Gate' : ''
   return 'Sold ' + item.name + ' · +' + value + ' silver' + news
 }

@@ -69,7 +69,7 @@ function resolve(state:Career, c:Contest):Result {
 
   // New work has its own agreed allowance. A resale instead draws on the
   // buyer's live second-hand purse, which may have changed since purchase.
-  const funds = resale ? resaleFunds(state,owner) : c.budget - sword.paid
+  const funds = resale ? resaleFunds(state,owner) : c.budget - (sword.merchant?.gross ?? sword.paid)
   if (!Number.isSafeInteger(funds) || funds < entryFee) return {outcome:'short',spent:0}
   const score = sword.results?.[c.stage]?.score
   if (score == null || !Number.isFinite(score) || score < 0 || score > 100) return withdrawn
