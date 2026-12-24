@@ -5,6 +5,7 @@ import { spreadWord } from './apprenticeship'
 import { offers, firstBriefReturn, refusalDays, served, type Career, type Piece } from './career'
 import { planContest, contestReport, witnessedWin, courses, courseFor, courseResult } from './contests'
 import { wharf } from './contacts'
+import { customerLine } from './customer-dialogue'
 import { latestPurchase, nextNeed, type Buyer, type CustomerRequest } from './customers'
 import { demand, recordDemand } from './demand'
 import { need as skill, nominal, value } from './craft'
@@ -13,7 +14,7 @@ import { level, slots } from './smithy'
 import { stock } from './gifts'
 import { partName } from './partNames'
 import { transferRecord } from './provenance'
-import { distantScore, goodScore, invitation, invited, openToWork } from './referrals'
+import { distantScore, goodScore, invitation, invited, openToWork, unavailable } from './referrals'
 import { claimItem } from './transactions'
 
 // These are ways to find someone buying loose stock. No letters, introductions,
@@ -23,6 +24,8 @@ export function access(state:Career, buyer:Buyer) {
   const visited = state.travel?.destinations.includes(buyer.town)
   const tools = state.customers!.toolDays
   const id = buyer.id
+  const locked = unavailable(state,buyer)
+  if (locked) return locked
   if (buyer.sale || buyer.accepted || buyer.copyOffer || invited(state,id)) return ''
   if (witnessedWin(state,buyer) && openToWork(state,id)) return ''
   if (id === 'wren') return state.demonstration ? '' : 'Show Wren a dagger in the journal.'
@@ -40,7 +43,7 @@ export function access(state:Career, buyer:Buyer) {
     if (until && until > s.day) return 'Declined until day '+until+'.'
     return 'Find their sword work in Commissions. Reach Smithing 12 or earn renown.'
   }
-  return visited ? '' : 'Visit '+buyer.town+' on the map.'
+  return visited || (state.customers!.roster && buyer.town === 'Acworth') ? '' : 'Visit '+buyer.town+' on the map.'
 }
 
 // Keep personal and public evidence separate. The smith can remember a
@@ -119,7 +122,7 @@ function differentDetail({sale,repeats = []}:Buyer, need:Buyer['need']):Customer
   const parts = prior.parts
   if (!repeats.length) {
     if (parts[slot] !== part) return
-    const other = slot === 2 ? (type === 1 ? 0 : 3) : 2
+    const other = slot === 2 ? (slots[type].length === 3 ? 0 : 3) : 2
     return {slot:other,part:parts[other] === 1 ? 6 : 1}
   }
   const choices = slots[type].flatMap((_,i) => {
@@ -158,6 +161,7 @@ export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefine
   if (evidence) terms.evidence = evidence
   const contrast = differentDetail(buyer,need)
   if (contrast) terms.contrast = contrast
+  terms.need.line = customerLine(state.customers!.seed,buyer,need,contrast)
   return terms
 }
 
@@ -214,7 +218,12 @@ export function declineRequest(state:Career, terms:CustomerRequest) {
 }
 
 export function detailName(type:number, {slot,part}:{slot:number; part:number}) {
-  return partName(type,slot,part)+' '+slots[type][slot].toLowerCase()
+  return styleName(type,slot,partName(type,slot,part))
+}
+
+export function styleName(type:number, slot:number, style:string) {
+  const name = slots[type][slot]
+  return name === 'Shaft' || name === 'Crown' ? name+' with '+style : style+' '+name.toLowerCase()
 }
 
 export function requestedParts({need,contrast,copy}:CustomerRequest) {

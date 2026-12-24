@@ -187,3 +187,23 @@ assert.deepEqual(repeat.customers.invitations,s.customers.invitations)
 assert.equal(propose(repeat,'leof','ulf')?.dealId,'deal-3')
 assert(!propose(repeat,'nell','leof'))
 console.log('Split clock agreed. The second purchase opened a distant lead with fresh evidence. The first receipt stayed intact.')
+
+// A binding or banner can already match on the first purchase. The second
+// request needs another real fitting even when the family has no pommel.
+for (const type of [1,2,4]) {
+  const shop = newCareer('independent',22)
+  shop.signature = {m:16,initials:'A'}
+  Object.assign(shop.shop,{xp:700,stock:Array(9).fill(20)})
+  const b = buyer(shop,'osric')
+  b.budget = 150
+  b.need = {type,slot:0,part:1,line:'First order'}
+  b.laterNeeds = [{type,slot:2,part:6,line:'Second order'}]
+  forge(shop,type,[1,1,6],[90,90,70])
+  assert(sellToCustomer(shop,customerQuotes(shop,b)[0]))
+  rest(shop)
+  const terms = requestFor(shop,b)!
+  assert.deepEqual(terms.contrast,{slot:0,part:6})
+  assert(acceptRequest(shop,terms))
+  forge(shop,type,[6,1,6],[90,90,70])
+  assert(deliverRequest(shop,requestFits(shop,terms)[0]))
+}

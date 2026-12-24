@@ -4,6 +4,7 @@ import { names } from './marks'
 import { learning, takeLetter, closeLetter } from './apprenticeship'
 import { reserved } from './sets'
 import { naming, occasions, transferRecord } from './provenance'
+import { openingLine } from './commission-dialogue'
 import { groups, setBench, unlink } from './commission-work'
 import { grade, level } from './smithy'
 import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
@@ -89,8 +90,12 @@ const briefs = [
     client: 'Osric',
     title: 'The working knife',
     finish: 0,
-    brief:
+    brief: [
       'A working knife for the mill. Show me an even shape and a sound edge.',
+      'My old knife’s been ground so thin you could shave with it. I need a working edge for the mill.',
+      'A knife for the mill. Keep the shape even. The lads use the back to rule their tally marks.',
+      'A working knife, please. It’s wet rope most days and bread on the days I remember to bring it.',
+    ],
   },
   {
     patronId: 'mara',
@@ -111,42 +116,72 @@ const briefs = [
     client: 'Quartermaster Iven',
     title: 'Tide Line',
     finish: 1,
-    brief: 'This one goes on parade. Pay special attention to the finished edge.',
+    brief: [
+      'This one goes on parade. Pay special attention to the finished edge.',
+      'A sword for the parade. The captain says the edge of the river ought to show in it.',
+      'A parade sword. The men will stand a crooked file, but they’ll spot a poor edge from the back rank.',
+      'There’s a feast after the muster. Give the blade a clean finish. They’ll pass it down the whole table.',
+    ],
   },
   {
     patronId: 'nell',
     client: 'Nell the factor',
     title: 'Market day',
     finish: 2,
-    brief: 'I want a knife to set out at my stall. A clean finish will draw the crowd.',
+    brief: [
+      'I want a knife to set out at my stall. A clean finish will draw the crowd.',
+      'A knife to catch the eye from across the stall. It needn’t survive a war.',
+      'One good knife for market day. A clean edge will sell the wool I cut with it.',
+      'A knife for the fair. A buyer who sees his face in the blade will stand there till I’ve sold him something.',
+    ],
   },
   {
     patronId: 'roan',
     client: 'Guildmaster Roan',
     title: 'The Winter Hall',
     finish: 0,
-    brief: 'A sword for the guild exhibition. Show us consistency across all three stages.',
+    brief: [
+      'A sword for the guild exhibition. Show us consistency across all three stages.',
+      'A sword for the guild exhibition. Seven masters will judge it. Six were generous to the last smith. He didn’t get the seventh.',
+      'The guild wants a sword for its exhibition. The man who judges the hammer work sits beside the one who judges the quench. They speak.',
+      'Bring a sword to the Winter Hall. Seven masters will judge it, and six can be fed.',
+    ],
   },
   {
     patronId: 'enid',
     client: 'Lady Enid',
     title: 'The Orchard',
     finish: 2,
-    brief: 'I want a sword to present at court. The finish must be immaculate.',
+    brief: [
+      'I want a sword to present at court. The finish must be immaculate.',
+      'Your name has been mentioned at court. I want a sword that tells me whether it should be mentioned again.',
+      'A sword as a peace offering. It must be splendid, and it must not look eager.',
+      'A sword to present at court. My lord has yet to hear what it will cost. I should like to be the one to tell him.',
+    ],
   },
   {
     patronId: 'steward',
     client: 'Royal Steward',
     title: 'Vigil',
     finish: 1,
-    brief: 'A ceremonial sword for the hall. I need an even shape from end to end.',
+    brief: [
+      'A ceremonial sword for the hall. I need an even shape from end to end.',
+      'The King’s household requires an even blade from shoulder to point. It will be held aloft, and the court has nothing to do but look.',
+      'A ceremonial sword for the hall. Every bend in the blade will throw a shadow on the white wall behind it.',
+      'A sword of justice for the shire court. It is to be seen far more than felt.',
+    ],
   },
   {
     patronId: 'edric',
     client: 'King Edric',
     title: 'The King’s Oath',
     finish: 0,
-    brief: 'Bring a sword worthy of the oath hall.',
+    brief: [
+      'Bring a sword worthy of the oath hall.',
+      'I require a sword worthy of the oath hall. My steward asked me to elaborate. I suggest you learn from his mistake.',
+      'Make me a sword for the oath hall. A man on his knees sees the blade closer than I do.',
+      'An oath sword. The last man to swear on mine kept his word for forty years. Your work must stand as long.',
+    ],
   },
   {
     patronId: 'iven',
@@ -217,7 +252,10 @@ function offer(state, index: number) {
   const fee = [20, 30, 42, 48, 50, 65, 90, 100, 180, 48][index]
   const deposit = index === 0 ? 5 : index === 1 ? 6 : 0
   const proof = index === 8 ? courtProof(state).referral : undefined
-  let brief = base.brief
+  const readings = base.brief
+  let brief = typeof readings === 'string' ? readings : readings[
+    (openingLine(state.customers?.seed,base.title,readings.length) +
+      state.archive.filter(p => p.title === base.title).length) % readings.length]
   const a = state.shop?.apprentice
   if (index === 0 && a?.sale)
     brief = a.lateKnives ? 'Another knife for the mill. Can I count on you to have this one ready in time?' :

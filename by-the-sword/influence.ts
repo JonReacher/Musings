@@ -32,7 +32,10 @@ export function pledged(state:Career) {
 // the buyer's whole circle. Wren allows a single confidant, never a crowd.
 export function audiences(state:Career, buyer:Buyer):Audience[] {
   const people = state.customers!.buyers
-  const local = buyer.contacts.slice(0,2)
+  // Neither a royal invitation nor the patrolman's survival can be
+  // presumed by a guest list. Old receipts must keep the same witnesses.
+  const guests = buyer.contacts.filter(id => id !== 'beorn' && id !== 'edric')
+  const local = buyer.contacts.slice(0,2).filter(id => guests.includes(id))
   function table(key:string, witnesses:string[], fee:number):Audience {
     const routes:Route[] = []
     for (const to of patrons) {
@@ -49,8 +52,8 @@ export function audiences(state:Career, buyer:Buyer):Audience[] {
   }
   const choices = local.map(id=>table(id,[id],0))
   if (buyer.id !== 'wren') {
-    const guests = [...new Set([...buyer.contacts,'matthias'])].filter(id=>id!==buyer.id)
-    choices.push(table('sponsor',guests,showingCost))
+    const tableGuests = [...new Set([...guests,'matthias'])].filter(id=>id!==buyer.id)
+    choices.push(table('sponsor',tableGuests,showingCost))
   }
   return choices
 }

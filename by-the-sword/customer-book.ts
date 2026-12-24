@@ -1,9 +1,11 @@
 import { fenRoute } from './season-news'
 import { refusalDays, served, type Career } from './career'
 import { contestFor, contestReport, courseFor, courses, entryFee } from './contests'
-import { districts, latestPurchase, type Buyer, type CustomerRequest } from './customers'
+import { customerLine } from './customer-dialogue'
+import { allDistricts, districts as localDistricts } from './roster'
+import { contrastPurchase, latestPurchase, type Buyer, type CustomerRequest } from './customers'
 import { access, acquaintance, acceptRequest, customerQuotes, declineRequest, deliverRequest, detailName,
-  fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, tasteSource } from './customer-trade'
+  fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, styleName, tasteSource } from './customer-trade'
 import { declineInvitation, distantScore, goodScore, introduce, invitation, invited, propose, spokenToday } from './referrals'
 import { need as skill } from './craft'
 import { approach, audiences, grievance, serviceTerms } from './influence'
@@ -11,7 +13,7 @@ import { previewAudience, promiseText, servicePanel, showingNote, witnessPicker 
 import { emblem } from './journal'
 import { confirmAction } from './pad-dialog'
 import { dated } from './patrol'
-import { grade, slots, types } from './smithy'
+import { grade, types } from './smithy'
 import { resaleBids, resaleFor } from './ownership'
 import './customer-book.css'
 
@@ -75,9 +77,11 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
   const why = evidence && !terms.service && minimum === distantScore ?
     (evidence.itemId === last?.id ? 'Its '+stage+' score set the minimum at '+minimum+'.' : 'The '+stage+' on #'+evidence.itemId+' set the standard for this job.') : ''
   const previous = last ? 'Last purchase · #'+last.id+' · '+escape(last.dealId ?? '')+' · Day '+last.day : ''
-  const change = contrast && 'Change the '+slots[terms.need.type][contrast.slot].toLowerCase()+
-    (contrast.from && contrast.from !== last?.id ? ' so I can tell it from #'+contrast.from+'.' : ' to tell them apart.')
-  const history = [cause || sighting || previous,[change,why].filter(Boolean).join(' ')].filter(Boolean).join('<br>')
+  const prior = contrast && contrastPurchase(b,contrast)
+  const change = contrast && prior?.parts && prior.type === terms.need.type ?
+    'From #'+prior.id+' · '+detailName(prior.type,{slot:contrast.slot,part:prior.parts[contrast.slot]})+
+    ' → '+detailName(prior.type,contrast) : ''
+  const history = [cause || sighting || previous,change,why].filter(Boolean).join('<br>')
   const heading = b.accepted ? 'Accepted · Day '+b.accepted.day : terms.masterwork ? 'Masterwork request' :
     terms.copy ? 'Matching sword' : last ? 'Repeat request' : 'Personal request'
   const tier = terms.copy ? Math.max(...terms.copy.parts.map(grade)) : 1
@@ -104,10 +108,12 @@ const thresholds = 'Score '+goodScore+' in both buyers’ chosen stages. A dista
 
 export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
   const buyers = state.customers!.buyers
+  const districts = state.customers!.roster ? allDistricts : localDistricts
   const person = (id:string) => buyers.find(p => p.id === id)!
   const openLetter = (p:Buyer) => invited(state,p.id)
   const book = document.createElement('dialog')
   book.id = 'customerBook'
+  if (state.customers!.roster) book.classList.add('twelveTowns')
   book.setAttribute('aria-labelledby','customerTitle')
   document.body.append(book)
   book.onclose = () => {
@@ -136,6 +142,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const area = districts.find(d => d.regionId === b.regionId)!
     const local = buyers.filter(p => p.regionId === b.regionId)
     const reason = access(state,b)
+    const wish = reason || (sale && !request) ? '' : request?.need.line ?? customerLine(state.customers!.seed,b,need)
     const quotes = customerQuotes(state,b)
     const handover = quotes.some(q=>q.paid>=q.value) || (b.accepted && fits.some(f=>!f.reason))
     const choices = handover ? audiences(state,b) : []
@@ -152,7 +159,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const name = escape(b.name)
     const family = types[type]
     const style = detailName(type,need)
-    const title = reason ? 'How to meet' : sale && !request ? 'Sold · '+types[sale.type!] :
+    const title = reason ? (sale ? 'Next request' : 'How to meet') : sale && !request ? 'Sold · '+types[sale.type!] :
       (b.accepted ? 'Requested · ' : 'Buying · ')+family
     const likeness = portraits.has(b.id) ? '<img alt="" src="textures/portraits/'+b.id+'.webp">' : ''
     const willing = known ? b.contacts.filter(id => propose(state,b.id,id)) : []
@@ -184,7 +191,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       '<br>Try '+course.preset+' · '+course.target+' · '+stage+' ≥ '+goodScore+' to win'+
       (request && request.budget-request.price < entryFee ? '<br>The '+request.price+'-silver request leaves too little for entry.' : '')+'</div>' : ''
     const stock = quotes.map((q,i) => {
-      const details = [q.value+' silver', q.style+' '+slots[type][slot].toLowerCase()+(q.fitting ? ' (+'+partBonus+')' : ''),
+      const details = [q.value+' silver', styleName(type,slot,q.style)+(q.fitting ? ' (+'+partBonus+')' : ''),
         stage+' '+(q.score ?? '—')+(q.score >= goodScore ? ' (+'+stageBonus+')' : ''),
         q.discount ? 'Local demand −'+q.discount+' · Recovers from day '+q.recovery : '',
         q.bid > q.paid ? 'Budget limit' : '',
@@ -194,7 +201,8 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
           '<button class="orderPrimary" data-quote="'+i+'">Sell · '+q.paid+' silver</button>')+'</div>'
     }).join('')
     const stockOffer = b.accepted || request?.copy || (sale && request) ? '' :
-      sale ? '<p class="buyerNote">Day '+sale.day+' · Bought #'+sale.id+' for '+sale.paid+' silver. See Collection.</p>' :
+      sale ? '<p class="buyerNote">Day '+sale.day+' · Bought #'+sale.id+' for '+sale.paid+' silver. See Collection.'+
+        (reason ? '<br>'+reason : '')+'</p>' :
       reason ? '<p class="buyerNote">'+reason+'</p>' +
         (source ? '<p class="taste"><b>From '+escape(source.name)+' · Day '+source.sale!.day+'</b><br>'+
           family+' · '+style+' · '+({hammer:'Even shaping',quench:'Sound quench',grind:'Clean finish'})[stage]+'</p>' : '') :
@@ -208,7 +216,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       <span>Day ${state.shop!.day} · ${state.silver} silver</span>
       <button id="closeCustomers" aria-label="Back to commissions">×</button></div>
       <div class="districts" role="group" aria-label="Regions">${districts.map((d,i) =>
-        '<button data-district="'+i+'" aria-pressed="'+(area === d)+'">'+d.name+' <span>· '+d.town+'</span></button>'
+        '<button data-district="'+i+'" aria-pressed="'+(area === d)+'">'+d.name+(d.name === d.town ? '' : ' <span>· '+d.town+'</span>')+'</button>'
       ).join('')}</div>
       <div class="boardBody"><div class="orderList">${local.map(p => {
         const job = p === b ? ordinary : requestFor(state,p)
@@ -225,9 +233,9 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       }).join('')}</div>
       <div class="orderDetail" aria-live="polite">
         <div class="buyerHeading"><div class="cameo">${emblem('market')}${likeness}</div>
-          <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)}</div></div>
+          <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)}${state.customers!.roster ? ' · '+escape(b.town) : ''}</div></div>
         ${servicePanel(state,b,service,sourceDeal)}
-        ${reason || (sale && !request) ? '' : '<p class="wish">“'+escape(need.line)+'”</p>'}
+        ${wish ? '<p class="wish">“'+escape(wish)+'”</p>' : ''}
         ${request ? requestPanel(state,b,request,fits,witness) : stockOffer}
         ${message ? '<div role="status">'+message+'</div>' : ''}
         ${masterwork && alternative ? '<button id="compareRequest">'+

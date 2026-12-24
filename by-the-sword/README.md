@@ -12,13 +12,13 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development direction · A replayable smithing sandbox.** Forge by hand, build a name across regions and follow the lives of your weapons. Customers, their contacts and changing markets create opportunities. Staying at River Gate is a complete career. Other workshops are optional. Read the [design](docs/GAME_DESIGN.md#sandbox-career), [replayability checks](docs/GAME_DESIGN.md#replayability-tests) and [current handoff](docs/SESSION_HANDOFF.md) before continuing.
 
-**Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
+**Development build · v0.14.** At River Gate choose [Work independently](#work-independently), [Learn with the master](#first-shift) or [Work across twelve towns](#work-across-twelve-towns). Choose a station in the journal or use WASD and E. Older careers keep their existing progression. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 40 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 41 simulation suites with `npm run test:sim`. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
 
 ### Buying supplies in the development build
 
-Both openings supply six ore and two hardwood once. Budget for your own work and any retries. Commission deposits are paid in silver.
+All three starts supply six ore and two hardwood once. Budget for your own work and any retries. Commission deposits are paid in silver.
 
 At **Trade**, choose a supply and type the number of lots or use **−** and **+**. On a controller, use left and right on a quantity, then move down to **Buy** and press A. Check your silver, the total due, what you’ll have left and the finish time. Cancel with B or Escape for free. With five silver at 07:00, buying three ore leaves two silver at 07:15. A lot of hardwood gives two pieces.
 
@@ -263,9 +263,17 @@ The lines under the customer’s words tell you what to make, where to deliver i
 - **Village orders.** Check the quantity in **Journal → Orders** or **Commissions**. Make up any shortfall and choose **Deliver from stock** by the end of the day shown. The order expires the following morning.
 - **Personal and repeat requests.** In **Commissions → Customers**, compare the fixed price with any separate offer for stock. Check the fittings and minimum score under the quote. Deliver in Customers for the agreed total. There’s no deadline.
 
+### Work across twelve towns
+
+Choose **New Game → Work across twelve towns** for the same independent workshop with [150 possible customers](docs/CHARACTERS.md). Open **Commissions → Customers** and switch towns with **Q/E** or **LB/RB**. At Smithing 10, look for Earl the Peasant in River Gate. Try making his knife, then visit a town on the map or ask a buyer for an introduction. Select any name to see what opens their next request. The court and the patrol still depend on events in your career.
+
+In either independent start, a buyer might want a part because of their trade, a family habit or something that went wrong last time. Check the terms below their words for the exact design and payment. Try choosing a different grip on a knife when the buyer leaves it up to you. On a later visit, look for the old item number and the change they want. Browsing and reloading keep the same offer. A new career can change the opening line, initial needs, purses and distant contacts.
+
+Earlier saves keep their original address book and agreements. Run [the dialogue simulation](dialogue.test.ts) with `npm run test:sim` and `node dialogue.browser.test.cjs` against the served build.
+
 ### Fifteen customers
 
-In an independent career, open **Commissions → Customers** before choosing parts at the Forge. **Q/E** or **LB/RB** switch between River Gate, Woolford and the Wharf. Select a name to see what the buyer wants or how to meet them.
+With **Work independently**, open **Commissions → Customers** before choosing parts at the Forge. **Q/E** or **LB/RB** switch between River Gate, Woolford and the Wharf. Select a name to see what the buyer wants or how to meet them.
 
 - Sell nails to reach Cenric the shipwright or horseshoes to reach Ulf the drover. Visiting Hrafnaburh or Wulfhamstead also works. You can reach buyers in all three regions while staying at River Gate.
 - Make a signed dagger, axe or sword for stock. Leave it unequipped and free of commissions and sets. Buyers pay stock value for Common or better, plus 8 silver for a favorite part and 6 for a score of at least 75 in their chosen stage. Recent sales of the same shape can reduce the bonus in River Gate or Woolford. The budget caps the total. Compare prices before confirming a sale.
@@ -337,7 +345,7 @@ At **Smithing 62**, look for **Masterwork** in the customer list. A returning sw
 
 In one late seed 22 career, Agnes offered 139 silver for a plain guard and flax grip, or 184 for a Masterwork fit for the far cut. She could still afford entry. In seed 42 her 172-silver offer used the whole purse.
 
-The [simulation](replayability.test.ts) and `node replayability.browser.test.cjs` compare long careers, repeat orders and both save paths. The public game has 15 buyers. The larger population is a test fixture.
+The [simulation](replayability.test.ts) and `node replayability.browser.test.cjs` compare long careers, repeat orders and both save paths. Those checks compare the original 15 buyers with a synthetic population of 100. The [twelve-town start](#work-across-twelve-towns) uses a separate roster of 150.
 
 ### Accounts and Blackfen iron
 

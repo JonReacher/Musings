@@ -132,6 +132,8 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p><strong>Village orders.</strong> Open <strong>Journal → Orders</strong> or Commissions to compare the quantity with your stock. Choose <strong>Deliver from stock</strong> by the end of the day shown. The order expires the next morning.</p>
 <p><strong>Personal requests.</strong> In an independent career, open <strong>Commissions → Customers</strong>. Check the required parts, grade and scores. Compare the fixed price with the separate offer to buy from stock. Choose <strong>Make for stock</strong> at the Forge and leave the piece unequipped and outside any set. Deliver it in Customers for the agreed total. There’s no deadline.</p>
 
+<p><strong>Work across twelve towns.</strong> Choose this start to meet 150 buyers. At Smithing 10, look for Earl in River Gate. Visit towns on the map or ask a satisfied customer for an introduction. The parts you choose today can change what a buyer asks for next time.</p>
+
 <h2>Who sees the sale?</h2>
 <p>In <strong>Customers</strong>, choose a witness before selling or delivering. Invite a local guest for free or spend 12 silver to have Matthias host the buyer’s circle. The names below the choice tell you who can hear about your work. Wren allows one guest. Leave her sale private to keep it between you.</p>
 <p>Lady Mara watches the quench. Wren cares about the grind. Score 75 in their stage, or 90 for a distant introduction. Show Wren a dagger in the journal before taking her work. Compare <strong>Service</strong> with a regular request. You can turn down both patrons and keep trading.</p>
