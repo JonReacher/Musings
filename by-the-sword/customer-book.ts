@@ -3,6 +3,7 @@ import { refusalDays, served, type Career } from './career'
 import { contestFor, contestReport, courseFor, courses, entryFee } from './contests'
 import { customerLine } from './customer-dialogue'
 import { districts } from './roster'
+import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
 import { contrastPurchase, latestPurchase, type Buyer, type CustomerRequest } from './customers'
 import { access, acquaintance, acceptRequest, customerQuotes, declineRequest, deliverRequest, detailName,
   fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, styleName, tasteSource } from './customer-trade'
@@ -17,7 +18,6 @@ import { grade, types } from './smithy'
 import { resaleBids, resaleFor } from './ownership'
 import './customer-book.css'
 
-const portraits = new Set(['mara','iven','wren','nell','wulfric'])
 const escape = (s:string) => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 
 // The journal and the book point to the same work.
@@ -159,7 +159,6 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const style = detailName(type,need)
     const title = reason ? (sale ? 'Next request' : 'How to meet') : sale && !request ? 'Sold · '+types[sale.type!] :
       (b.accepted ? 'Requested · ' : 'Buying · ')+family
-    const likeness = portraits.has(b.id) ? '<img alt="" src="textures/portraits/'+b.id+'.webp">' : ''
     const willing = known ? b.contacts.filter(id => propose(state,b.id,id)) : []
     const advice = b.id === 'wren' ? 'Wren keeps silent. A guest you invite can still talk.' :
       spokenToday(state,b.id) ? name+' spoke for you today. Ask again tomorrow.' :
@@ -230,7 +229,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
           quote+'</span><em>'+(openLetter(p) ? 'Invited' : label)+'</em></button>'
       }).join('')}</div>
       <div class="orderDetail" aria-live="polite">
-        <div class="buyerHeading"><div class="cameo">${emblem('market')}${likeness}</div>
+        <div class="buyerHeading"><div class="cameo">${emblem('market')}${buyerPortrait(b.id)}</div>
           <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)} · ${escape(b.town)}</div></div>
         ${servicePanel(state,b,service,sourceDeal)}
         ${wish ? '<p class="wish">“'+escape(wish)+'”</p>' : ''}
@@ -249,8 +248,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
         ${history}${requests}
         ${ties}
       </div></div>`
-    const img = book.querySelector('img')
-    if (img) img.onerror = () => img.remove()
+    loadBuyerPortraits(book)
     book.querySelector<HTMLButtonElement>('#closeCustomers')!.onclick = () => book.close()
     const iron = book.querySelector<HTMLButtonElement>('#compareIron')
     if (iron) iron.onclick = () => {

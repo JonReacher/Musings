@@ -217,7 +217,8 @@ body:has(#working:not(.dawn)) #walkCanvas{animation:glow .65s infinite alternate
 .milestone{padding:7px 10px;background:#24190fe6;color:#e8cb90;text-align:center;font-size:16px;border-top:1px solid #78572f}
 #visitor{max-width:415px;background:radial-gradient(ellipse at top,#3a2c1e,#181512 72%);border:1px solid #ac8754}
 #visitor p{font-size:19px}
-#visitor svg{width:82px;height:88px}
+:is(#desk,#visitor) [data-buyer-portrait]{float:left;width:54px;aspect-ratio:3/4;margin:0 13px 5px 0;border:1px solid #bd9a5e;outline:1px solid #56321f}
+#visitor [data-buyer-portrait]{width:66px}
 #visitor .sub{display:block;width:100%;margin-top:5px}
 #visitor hr{margin:9px auto}
 #visitor p:empty{display:none}

@@ -29,11 +29,40 @@ Each new outlaw requests three different weapon types. All ten possible trios oc
 
 ## Reading the roster
 
-Each row shows a display title, home town and three possible purchases. The book uses `scriptName` where present. Casting and portrait cues remain suggestions. The display name can change independently of the saved ID.
+Each row shows a display title, home town and three possible purchases. The book uses `scriptName` where present. The display name can change independently of the saved ID. See the [portrait index](#buyer-portraits) for the characters with artwork.
 
 Draw A or B first, then use the other and C. After that, change a fitting using actual purchase history. A player can sell suitable stock, decline or take other work. Each order is for a new item. A copy has its own number. Use the original item's history for repairs and resales. The named letters, gift preferences, set terms and village lots remain separate.
 
 For example, Earl may need a straight knife to open grain sacks. On another visit a blister makes him ask for a short guard. When his son gets a strip of land, he asks for a flax grip the boy can spot in the furrows. Markus wants the stepped pommel of his father’s seal, a brown standard for his road wardens and a ten-fluted guild mace. Neither customer requires moving the workshop.
+
+## Buyer portraits
+
+In **Commissions → Customers**, 41 buyers have portraits. [Iven](../textures/portraits/iven.webp), [Lady Mara](../textures/portraits/mara.webp), [Nell](../textures/portraits/nell.webp), [Wren](../textures/portraits/wren.webp) and [Wulfric](../textures/portraits/wulfric.webp) keep their original artwork. The two sheets below each read left to right, six across. Select a name to see the full portrait.
+
+| No. | Sheet 1 | Occupation | Sheet 2 | Occupation |
+| --- | --- | --- | --- | --- |
+| 01 | [Earl](../textures/portraits/earl.webp) | Peasant | [Cenric](../textures/portraits/cenric.webp) | Shipwright |
+| 02 | [Markus](../textures/portraits/markus.webp) | King of Thornburh | [Maud](../textures/portraits/maud.webp) | Falconer |
+| 03 | [Alda](../textures/portraits/alda.webp) | Eel Catcher | [Edric](../textures/portraits/edric.webp) | King of Eorlstan |
+| 04 | [Sir Beran](../textures/portraits/beran.webp) | Tournament Finalist | [Githa](../textures/portraits/githa.webp) | Charcoal Seller |
+| 05 | [Wyn](../textures/portraits/wyn.webp) | Weaver | [Leof](../textures/portraits/leof.webp) | Harbour Watchman |
+| 06 | [Hroth](../textures/portraits/hroth.webp) | Outlaw King | [Aldith](../textures/portraits/collector.webp) | Collector |
+| 07 | [Osric](../textures/portraits/osric.webp) | Village Carpenter | [Wystan](../textures/portraits/wystan.webp) | Retiring Guard Captain |
+| 08 | [Enid](../textures/portraits/enid.webp) | Lady of Ashwick | [Wynfrith](../textures/portraits/wynfrith.webp) | Shepherdess |
+| 09 | [Edwin](../textures/portraits/edwin.webp) | Stablemaster | [Damon](../textures/portraits/damon.webp) | Musician |
+| 10 | [Hereswith](../textures/portraits/abbess.webp) | Abbess | [Ysabel](../textures/portraits/ysabel.webp) | Queen of Thorncastel |
+| 11 | [Roan](../textures/portraits/roan.webp) | Guildmaster | [Jory](../textures/portraits/jory.webp) | Prize Fighter |
+| 12 | [Sæwyn](../textures/portraits/saewyn.webp) | Sailmaker | [Runa](../textures/portraits/runa.webp) | Ferrywoman |
+| 13 | [Agnes](../textures/portraits/agnes.webp) | Household Steward | [Will Fen](../textures/portraits/will.webp) | Rebel |
+| 14 | [Ulf](../textures/portraits/ulf.webp) | Drover | [Adela](../textures/portraits/adela.webp) | Ambassador |
+| 15 | [Thea](../textures/portraits/thea.webp) | Toll Keeper | [Ewan](../textures/portraits/ewan.webp) | Hermit |
+| 16 | [Matthias](../textures/portraits/matthias.webp) | Travelling Merchant | [Tansy](../textures/portraits/tansy.webp) | Inn Thief |
+| 17 | [Sable](../textures/portraits/sable.webp) | Fen Runner | [Hereward](../textures/portraits/steward.webp) | Royal Steward |
+| 18 | [Beorn](../textures/portraits/beorn.webp) | Patrolman | [Grim](../textures/portraits/grim.webp) | Bog Iron Trader |
+
+Look for Beorn as **Iven’s patrolman**, Wystan as **Mara’s brother** and Hereward as **Royal Steward**. All three keep their story names. King Edric of Eorlstan and King Markus of Thornburh are different buyers.
+
+The [roster](../roster.ts) uses `portraitBasis` from [the profiles](CHARACTERS.json). `Approved`, `Sheet 1` and `Sheet 2` have a WebP named for the saved ID. `Proposed` still has a written cue only. Use the [portrait guide](GAME_DESIGN.md#meeting-someone) for the next sheet.
 
 ## Farm and woodland (12)
 

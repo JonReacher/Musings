@@ -7,6 +7,9 @@ import type { Stage } from './workpiece'
 const firstEntries = ['osric','edwin','matthias','agnes','mara','iven','wren','nell',
   'collector','wyn','ulf','wulfric','cenric','saewyn','leof']
 
+// Art belongs to the roster, so existing saves get new portraits too.
+export const buyerPortraits = new Set(buyers.filter(b => b.portraitBasis !== 'Proposed').map(b => b.id))
+
 export const profiles = new Map(buyers.map(b => [b.id,{
   earlyAccess:b.status === 'Repeat buyer',
   id:b.id, name:b.scriptName ?? b.name, role:b.role, faction:b.faction, category:b.category,

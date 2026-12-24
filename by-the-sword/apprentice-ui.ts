@@ -1,6 +1,7 @@
 import { firstWeapon, daggerWait, decline, earliestVisit, guidedLesson, nextLesson, nextTool, passSection, stablePay, stableWork, toolTask } from './apprenticeship'
 import { lessonXP } from './opening'
 import { converse } from './conversation'
+import { buyerPortrait } from './buyer-portraits'
 import { need, nominal } from './craft'
 import { quenchWindow } from './heat'
 import type { Practice } from './station-lesson'
@@ -233,7 +234,7 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
     },journal())
   } else if (a.morning === 'nails') {
     converse({...opening, heading:'Ten nails for the mill',
-      message:'Our first customer is Osric the miller. His door’s hanging by one hinge. He’ll need ten nails with broad heads to set it right.',
+      message:'Our first customer is Osric the village carpenter. The mill door’s hanging by one hinge. He’ll need ten nails with broad heads to set it right.',
       terms:['Make ten nails at Forge → Tools. When the sale opens, sell the batch to Osric there.',
         'Any grade will do. A Common batch pays '+jobs[0].price+' silver. Better nails earn more, Rough nails earn less. No deadline.',
         'You’ve spent the morning hauling ore. The master sets aside six pieces for you.'],
@@ -245,10 +246,10 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
     },journal())
   } else if (a.morning === 'pay') {
     const {sale} = toolQuote(s,0,1)
-    converse({...opening, heading:'Your first pay',
-      message:'See how the head sits flat against the hinge? That’s what Osric came for. Go on, take your pay.',
+    converse({...opening, speaker:'Osric', portrait:'osric', place:'River Gate · Village carpenter', heading:'Your first pay',
+      message:'That head sits flat against the hinge. Good. Leave the rest by the mill door.',
       terms:['Hand over ten nails here. Osric pays '+sale+' silver for the batch. No deadline.',
-        'Osric drives one into a board. “That held. Leave the rest by the door.”',
+        'The master nods. “Go on, take your pay.”',
         'Next, make nails and horseshoes. Nails stop giving XP at Smithing 10. Horseshoes train to 25.',
         'Learn on scrap, buy supplies from Nell and come home to refine the iron. Daggers start at Smithing 10, swords at 12.'],
       action:'Sell the ten nails',
@@ -383,7 +384,7 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
     const ready = have >= 4
     const next = ready ? (deliver ? 'Hand over four shoes now.' : 'Take the stable work, then hand over four shoes.') :
       'Make one batch of Horseshoes with '+jobs[1].ore+' iron ore and '+jobs[1].energy+' stamina.'
-    text = '<small>Edwin · Four horseshoes</small><p>“Just the mare today. The other one won’t let me near him.”</p>'+
+    text = buyerPortrait('edwin')+'<small>Edwin · Four horseshoes</small><p>“Just the mare today. The other one won’t let me near him.”</p>'+
       '<div>Bring Edwin four horseshoes. Make them at Forge → Tools, then hand them over here for '+stablePay+' silver. No deadline.'+
       '<br><strong>'+have+' / 4 in stock</strong> · '+next+'</div>'+
       action(deliver?'Hand over four shoes':'Take the stable work',()=>{

@@ -29,3 +29,10 @@ for(const name of ['rock_diff','rock_nor_gl','rock_rough','rock_ao','wood_normal
   size+=jpeg.length
 }
 console.log('Workshop assets:',triangles,'triangles,',size,'bytes')
+
+const buyers = require('./docs/CHARACTERS.json').buyers
+const portraits = new Set(fs.readdirSync(path.join(root,'portraits')))
+for(const {id,portraitBasis} of buyers){
+  assert.equal(portraits.has(id+'.webp'),portraitBasis!=='Proposed','Check portrait assignment for '+id)
+}
+console.log('Buyer portraits:',buyers.filter(b=>portraits.has(b.id+'.webp')).length)

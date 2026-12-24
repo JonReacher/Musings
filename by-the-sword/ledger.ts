@@ -1,3 +1,4 @@
+import { buyerPortrait } from './buyer-portraits'
 import { benchJobs } from './specialists'
 import { specialistBook } from './specialist-book'
 import { spareStock } from './opening'
@@ -27,16 +28,6 @@ import {
 } from './shift'
 const escape = (name: string) =>
   name.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-const portrait = (
-  i,
-) => `<svg width="62" height="70" viewBox="0 0 64 74" style="float:left;margin-right:13px" aria-hidden="true">
-<ellipse cx="32" cy="37" rx="30" ry="35" fill="#35261d" stroke="#bd9a5e"/>
-<clipPath id="frame${i}"><ellipse cx="32" cy="37" rx="29" ry="34"/></clipPath>
-<g clip-path="url(#frame${i})"><path fill="${['#956443', '#495f56', '#88453a', '#514665', '#43626a'][i]}" d="M0 76Q3 50 26 48L38 47Q61 51 66 76"/>
-<path fill="#b07850" d="M18 20L46 21L43 43L32 54L20 44Z"/><path fill="#dca374" d="M31 24L44 25L41 40L34 46L30 38L34 37Z"/>
-<path stroke="#40251a" stroke-width="2" d="M21 31l7 1m7 0l6-2M29 42h7"/>
-<path fill="${i === 1 ? '#aaa092' : '#56321f'}" d="${i < 3 ? 'M18 32L26 41L34 39L43 37L39 55L30 59L20 50Z' : 'M16 18L22 22L17 54L9 57Z'}"/>
-<path fill="${['#66372b', '#362b22', '#915326', '#c9b897', '#997143'][i]}" d="M12 28L16 ${12 + i * 2}L36 7L49 17L53 26L32 23Z"/><path stroke="#c5a26a" fill="none" d="M11 28L32 23L54 26M18 51L32 65L46 51"/></g></svg>`
 export function ledger(state, action, commit, open, sleep, visitForge, showAssistants) {
   const s = state.shop
   let n = 1,
@@ -218,7 +209,7 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
             {line, lines, pieces, have, count:num} = villageTerms(s,o)
           return (
             '<hr>' +
-            portrait(i) +
+            buyerPortrait(o.patronId) +
             '<b>' +
             name +
             '</b><p>' +
