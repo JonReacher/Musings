@@ -135,7 +135,7 @@ export function validShowings(state:Career) {
   if (!world) return true
   const promises = world.buyers.filter(b=>b.accepted?.terms?.service)
   if (world.showings === undefined) return !promises.length
-  if (!state.shop?.independent || !Array.isArray(world.showings) || promises.length>1) return false
+  if (!state.shop || !Array.isArray(world.showings) || promises.length>1) return false
   const receipts = new Map(world.buyers.flatMap(b=>[b.sale,...(b.repeats ?? [])]
     .filter(p=>p?.dealId).map(p=>[p!.dealId!,p!] as const)))
   const seen = new Set<string>()

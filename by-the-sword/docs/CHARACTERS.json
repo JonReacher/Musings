@@ -1,15 +1,15 @@
 {
   "revision": "453b41f",
-  "scope": "All 150 profiles supply repeat customers in Work across twelve towns. The original 15 also supply Work independently. Role status and script references describe the source revision. Script names take precedence over display titles.",
+  "scope": "Both Work independently and Learn with the master use all 150 profiles in the same sandbox. Role status and script references describe the source revision. Script names take precedence over display titles.",
   "rules": {
     "home": "Patron homes use their commission region. Other homes use the same atlas town keys. Six further districts group customers without adding trade routes.",
-    "purse": "Base silver before the seeded 0.8, 1 or 1.2 multiplier. Expanded purses still need playtesting.",
+    "purse": "Base silver before the seeded 0.8, 1 or 1.2 multiplier. Purses still need playtesting.",
     "needs": "Use either of the first two needs to start, then the unused one and the third. Cycle with fitting changes drawn from actual purchases. Scripted quests, combat and gifts stay separate.",
-    "contacts": "Two neighbours and one work or story tie are fixed. Choose one of the two distantOptions once per new career, from a separate stream. Only expanded careers use these distant pools. Keep saved ties and offers.",
+    "contacts": "Two neighbours and one work or story tie are fixed. Draw one further contact from distantOptions when the world is created. Keep saved ties and offers.",
     "guard": "Apply existing commission, introduction, survival and faction rules first. Never unlock Edric by visiting alone. Never give the fallen patrolman a repeat sale. Wren does not refer.",
     "identity": "Preserve scriptName, existing roles, approved portraits and ties. Proposed names include Hereward, Wystan and Beorn. Casting, dress, titles and buying authority are suggestions where the source is silent. All captains are men.",
     "weapon": "Numbers match smithy.ts and partNames.ts. All repeated requests use grade I parts. Gate on available skill and preserve the separate requirements of story commissions.",
-    "expansion": "The 50 additional profiles carry an addition field. For new 150-buyer worlds only, Baldric, Lark and Alys have revised distant options. Existing saves retain every contact."
+    "expansion": "The 50 additional profiles carry an addition field. All profiles are part of the same world."
   },
   "buyers": [
     {
@@ -2091,6 +2091,7 @@
       ],
       "distantOptions": [
         "simon",
+        "wren",
         "signe"
       ],
       "scripted": true,
@@ -2280,6 +2281,7 @@
       ],
       "distantOptions": [
         "collector",
+        "wulfric",
         "petra"
       ],
       "scripted": true,
@@ -2597,7 +2599,9 @@
       ],
       "distantOptions": [
         "ida",
-        "maud"
+        "mara",
+        "maud",
+        "leof"
       ],
       "scripted": true,
       "homeBasis": "Buyer record",
@@ -3665,7 +3669,9 @@
       ],
       "distantOptions": [
         "beorn",
-        "alf"
+        "alf",
+        "agnes",
+        "ulf"
       ],
       "scripted": true,
       "homeBasis": "Buyer record",
@@ -5180,7 +5186,8 @@
       ],
       "distantOptions": [
         "lark",
-        "ned"
+        "ned",
+        "leof"
       ],
       "scripted": true,
       "homeBasis": "Buyer record",

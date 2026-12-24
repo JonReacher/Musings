@@ -6,7 +6,7 @@ import { introduce, propose } from './referrals'
 import { journeyMinutes, routeBetween } from './atlas/roads'
 import { advanceMinutes, buyBillet, buySupply, rest } from './shift'
 import { collection } from './set-trade'
-import { workshop, servedWorld, drawing, fill, lateWorld, sword, scaleSample } from './replay-fixture'
+import { workshop, servedWorld, drawing, fill, lateWorld, sword, regulars, allTowns } from './replay-fixture'
 import { latestPurchase, restoreCustomers } from './customers'
 import { assistants, hire } from './assistants'
 import { buyTransport, dispatchTrip, tripQuote } from './trade-trips'
@@ -51,13 +51,13 @@ for (const stock of [true,false]) {
   assert.equal(!!lead?.evidence?.contest,stock)
   const next = requestFor(s,leof)!
   assert(next && declineRequest(s,next))
-  assert.equal(ready,6)
-  assert.equal(jobs(s).length,stock ? 7 : 6)
+  assert.equal(ready,12)
+  assert.equal(jobs(s).length,ready + (stock ? 1 : 0))
   console.log('Leof paid',leof.sale.paid,'·',ready,'immediate requests including Osric for 38. After travel and refusal,',jobs(s).length,'open.')
 }
 
 // Hold the opening and sales channels fixed. Even after turning down
-// Last Crossing and the personal request, reach all regions from home.
+// Last Crossing and the personal request, reach three regions from home.
 const seeds = [0,1,21,22,23,42,1234,0xffffffff]
 const home = new Set<number>(), routes = new Set<string>(), leads = new Set<string>()
 for (const seed of seeds) {
@@ -87,7 +87,7 @@ console.log('Eight openings after refusing Mara · both local shapes and both ro
 // customers when the newest one runs out. Wren keeps her own entrance.
 const stops:number[] = []
 for (const seed of seeds) {
-  const s = workshop(seed)
+  const s = workshop(seed,700)
   const all = s.customers!.buyers
   const chain = [buyer(s,'osric')]
   let firstStop = 0
@@ -96,7 +96,7 @@ for (const seed of seeds) {
     const parts = slots[type].map(()=>1)
     parts[slot] = part
     const scores = [90,90,90]
-    if (b.budget < value(type,1,2)) scores[b.stage==='hammer' ? 2 : 0] = 70
+    if (b.budget < value(type,1,3)) scores[b.stage==='hammer' ? 2 : 0] = 70
     forge(s,type,parts,scores)
     assert(sellToCustomer(s,customerQuotes(s,b)[0]),b.id)
     rest(s)
@@ -110,12 +110,17 @@ for (const seed of seeds) {
     }
   }
   stops.push(firstStop || chain.length)
-  assert.deepEqual(all.filter(b=>!b.sale).map(b=>b.id),['wren'])
+  assert(!buyer(s,'wren').sale && !buyer(s,'beorn').sale && !buyer(s,'edric').sale)
+  assert.equal(all.filter(b=>b.sale).length,chain.length)
+  assert(chain.length > 100 && chain.length > firstStop)
+  assert.equal(new Set(chain.map(b=>b.town)).size,12)
+  assert(!chain.some(b=>b.contacts.some(id=>propose(s,b.id,id))))
   assert(!s.travel && !s.supplier)
-  assert.equal(jobs(s).length,14)
+  assert(jobs(s).length >= chain.length)
+  console.log('Seed',seed,chain.length,'buyers reached through introductions alone.')
 }
-assert(Math.min(...stops)<14)
-console.log('From Osric · newest speaker stalled at',stops,'· returning to earlier buyers reached all 14 public buyers.')
+assert(stops.some(n=>n<15))
+console.log('From Osric · newest speaker stalled at',stops,'· earlier customers opened more leads.')
 
 // Measure simulation separately from storage. One more sale to Agnes is
 // awaiting its contest. Repeat that same morning from independent copies.
@@ -151,7 +156,7 @@ for (const seed of seeds) {
   const seen = new Set<string>(), made = new Set<string>()
   const sizes = [bytes(workshop(seed)),bytes(s)]
   for (let round=0;round<8;round++) {
-    for (const b of s.customers!.buyers) {
+    for (const b of regulars(s)) {
       const j = requestFor(s,b)!
       assert(j,b.id)
       const previous = latestPurchase(b)!
@@ -182,7 +187,7 @@ for (const seed of seeds) {
     if (round===1 || round===7) sizes.push(bytes(s))
   }
   assert.equal(collection(s).length,135)
-  if (seed===22) console.log('15 buyers · UTF-8 bytes at 0/15/45/135 sales',sizes,'day p95',benchmark(s),'ms')
+  if (seed===22) console.log('150 buyers · UTF-8 bytes at 0/15/45/135 sales',sizes,'day p95',benchmark(s),'ms')
 }
 console.log({duplicate,drawings,count,gaps,premiums,swords})
 assert.equal(count,960)
@@ -341,29 +346,13 @@ const variations = [1,6].map(blade=>{
 assert.notDeepEqual(variations[0],variations[1])
 console.log('Two night-watch swords changed the next fitting', variations)
 
-// Synthetic load is a capacity measurement only. Exercise real agreements,
-// receipts, contested swords and day boundaries after every buyer has paid.
-for (const seed of seeds) {
-  const w = workshop(seed).customers!
-  scaleSample(w)
-  const byId = new Map(w.buyers.map(b=>[b.id,b]))
-  assert.equal(byId.size,100)
-  for (const b of w.buyers) {
-    assert.equal(new Set(b.contacts).size,4)
-    assert(!b.contacts.includes(b.id))
-    assert(b.contacts.slice(0,2).every(id=>byId.get(id)!.regionId===b.regionId))
-    assert.notEqual(byId.get(b.contacts[3])!.regionId,b.regionId)
-    const seen = new Set([b.id])
-    for (const id of seen) for (const to of byId.get(id)!.contacts) seen.add(to)
-    assert.equal(seen.size,100)
-  }
-}
-const sample = lateWorld(true)
-const history = collection(sample)
+// The large-book benchmark uses the same 150 real profiles as the game.
+const sample = allTowns()
+const history = collection(sample).filter(p=>p.agreement)
 assert.equal(history.length,300)
 assert.equal(new Set(history.map(p=>p.id)).size,300)
 assert.equal(new Set(history.map(p=>p.dealId)).size,300)
-assert.equal(jobs(sample).length,100)
+assert.equal(jobs(sample).length,150)
 assert.deepEqual(jobs(reload(sample)),jobs(sample))
-console.log('Test population · 100 buyers, 400 directed contacts, 300 sales, 100 open requests,',
+console.log('150 buyers, 600 directed contacts, 300 customer sales, 150 open requests,',
   bytes(sample),'bytes, day p95',benchmark(sample),'ms')

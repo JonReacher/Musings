@@ -1,6 +1,6 @@
 import type { Kingdom } from './atlas/roads'
 import type { Career, Piece } from './career'
-import { fullRoster, localRoster, profiles } from './roster'
+import { fullRoster, profiles } from './roster'
 export { districts } from './roster'
 import { partName } from './partNames'
 import type { Stage } from './workpiece'
@@ -30,7 +30,6 @@ export type Buyer = {
 }
 export type Customers = {
   seed:number; buyers:Buyer[]
-  roster?:'expanded-v1'
   toolDays?:Record<number,number>
   invitations?:import('./referrals').Invitation[]
   recentSales?:import('./demand').MarketSale[]
@@ -71,36 +70,30 @@ function draws(seed:number) {
   }
 }
 
-export function customerWorld(seed:number, expanded = false): Customers {
+export function customerWorld(seed:number): Customers {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw Error('Invalid world seed')
-  const people = expanded ? fullRoster : localRoster
-  const pick = draws(seed), connection = draws(seed ^ 0x9e3779b9)
-  const buyers = people.map(({regionId,town,id,name,role,faction,ties,stage,purse,needs,distant}) => {
-    // Keep the old three draws per buyer. Expanded ties use their own stream.
-    const away = pick(localRoster.filter(p => p.regionId !== regionId && !ties.includes(p.id)))
-    const contacts = [...ties, expanded ? connection(distant) : away.id]
+  const pick = draws(seed)
+  const buyers = fullRoster.map(({regionId,town,id,name,role,faction,ties,stage,purse,needs,distant}) => {
+    const contacts = [...ties,pick(distant)]
     const need = {...pick(needs.slice(0,2))}
     const budget = Math.round(purse * pick([.8,1,1.2]))
     return {id,name,role,faction,regionId,town,contacts,need,budget,stage,laterNeeds:laterNeeds(needs,need).map(n => ({...n}))}
   })
   const world:Customers = {seed,buyers}
-  if (expanded) world.roster = 'expanded-v1'
   if (!validNetwork(world)) throw Error('Invalid customer network')
   return world
 }
 
 export function validNetwork(world:Customers) {
-  if (!Array.isArray(world?.buyers) || (world.roster !== undefined && world.roster !== 'expanded-v1')) return false
-  const people = world.roster ? fullRoster : localRoster
-  if (world.buyers.length !== people.length) return false
+  if (!Array.isArray(world?.buyers) || world.buyers.length !== fullRoster.length) return false
   const byId = new Map(world.buyers.map(b => [b.id,b]))
-  if (byId.size !== people.length) return false
-  for (const {id,town,regionId,ties,distant} of people) {
+  if (byId.size !== fullRoster.length) return false
+  for (const {id,town,regionId,ties,distant} of fullRoster) {
     const b = byId.get(id)
     if (!b || b.town !== town || b.regionId !== regionId ||
         !Array.isArray(b.contacts) || b.contacts.length !== 4 || new Set(b.contacts).size !== 4 || b.contacts.includes(id) ||
         b.contacts.some(key => !byId.has(key)) || !ties.every((key,i) => b.contacts[i] === key) ||
-        byId.get(b.contacts[3])!.regionId === b.regionId || (world.roster && !distant.includes(b.contacts[3])) ||
+        byId.get(b.contacts[3])!.regionId === b.regionId || !distant.includes(b.contacts[3]) ||
         !Number.isSafeInteger(b.budget) || b.budget <= 0 || !b.need || !partName(b.need.type,b.need.slot,b.need.part)) return false
   }
   // Check reach from each independent entry into the trade, even for directed ties.
@@ -112,8 +105,15 @@ export function validNetwork(world:Customers) {
   return true
 }
 
-// An old independent autosave and its named copies must agree even when the
-// player opens either one first. No prior meetings are inferred on migration.
+// A partial book has no paths to the missing towns. Rebuild its network
+// once, keeping the existing buyers' purchases and outstanding work.
 export function restoreCustomers(state:Career) {
-  if (state.shop?.independent) state.customers ??= customerWorld(21)
+  if (!state.shop?.independent && !state.shop?.apprentice) return
+  const world = state.customers ??= customerWorld(21)
+  if (world.buyers.length === fullRoster.length) return
+  const saved = new Map(world.buyers.map(b=>[b.id,b]))
+  world.buyers = customerWorld(world.seed).buyers.map(b=>{
+    const previous = saved.get(b.id)
+    return previous ? {...previous,contacts:b.contacts} : b
+  })
 }

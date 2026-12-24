@@ -216,7 +216,10 @@ export function closeLetter(s: Shop, index: number, late = false, released = fal
   // mill knife before advancing to Mara, without skipping the next letter.
   if (index === 0 && late) a.lateKnives++
   if (index === 1 && !released) a.swordDelivery = s.day
-  if (index === 2 && !released) a.firstLightDelivered = true
+  if (index === 2 && !released) {
+    a.firstLightDelivered = true
+    s.independent = {}
+  }
 }
 
 export function recordAttempt(s: Shop, piece: Workpiece) {

@@ -13,7 +13,7 @@ import { dated } from './patrol'
 // Keep the original inspection and render in place when a bid is confirmed.
 export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, changed:()=>boolean) {
   const sword = trackable(state,piece)
-  if (!sword && !(state.shop?.independent && piece.dealId && state.setSales?.some(s=>s.dealId===piece.dealId))) return
+  if (!sword && !(state.customers && piece.dealId && state.setSales?.some(s=>s.dealId===piece.dealId))) return
   const home = document.createElement('section')
   home.className = 'returnOffer'
   home.setAttribute('aria-live','polite')

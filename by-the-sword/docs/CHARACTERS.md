@@ -1,8 +1,8 @@
 # By The Sword character roster
 
-**150 potential customers in 12 towns.** Choose [Work across twelve towns](../README.md#work-across-twelve-towns) for the expanded career. The [profile data](CHARACTERS.json) supplies three needs per buyer, their home, purse, work preferences, contacts and base lines. [Work independently](../README.md#fifteen-customers) keeps the original 15. [Expanded career rules](#expanded-careers) describe access and repeat work.
+**150 customers in 12 towns.** Both [opening choices](../README.md#starting-a-career) create the same [customer book](../README.md#customers-across-twelve-towns). The [profile data](CHARACTERS.json) supplies three needs per buyer, their home, purse, work preferences, contacts and base lines. See [customer access](#customer-access) for how to meet people and earn repeat work.
 
-The source roles below record where each character appeared at revision `453b41f`. “Proposed” identifies people created for the roster. All seven groups can buy in the expanded career.
+The source roles below record where each character appeared at revision `453b41f`. “Proposed” identifies people created for the roster. All seven groups can buy from independent smiths and apprentices.
 
 | Source role | Count | Earlier appearance |
 | --- | ---: | --- |
@@ -256,9 +256,9 @@ For example, Earl may need a straight knife to open grain sacks. On another visi
 
 <a id="before-enabling-the-expansion"></a>
 
-## Expanded careers
+## Customer access
 
-1. **Find work.** The 450 requests use [existing parts](../partNames.ts), with type and slot indexed from zero and part IDs from one. Personal orders use Tier I variants 1 or 6. New buyers wait for Smithing 10 for daggers, 12 for swords, 30 for axes, 50 for maces and 70 for polearms. The original fifteen keep their early access rules. Visit a town, work locally or earn an introduction. Roan, Enid, the Steward and Edric require access to their letter or evidence of earlier service on it. Beorn must survive First Light and the report must arrive.
+1. **Find work.** The 450 requests use [existing parts](../partNames.ts), with type and slot indexed from zero and part IDs from one. Personal orders use Tier I variants 1 or 6. Most buyers wait for Smithing 10 for daggers, 12 for swords, 30 for axes, 50 for maces and 70 for polearms. Early trade contacts can discuss a job before the smith learns the recipe. Visit a town, work locally or earn an introduction. Roan, Enid, the Steward and Edric require access to their letter or evidence of earlier service on it. Beorn must survive First Light and the report must arrive.
 2. **Listen for the reason.** [Personal lines](../customer-dialogue.ts) and [lines by occupation and weapon](../commission-dialogue.ts) use the chosen request. There are four ordinary readings per purpose. A fifth can recall a previous purchase from the same family. The smith can choose some parts freely. [Repeat requests](../customer-trade.ts) can use those choices as a point of comparison, including a binding on a mace or a banner on a polearm. The requested change always uses a slot the weapon has.
-3. **Keep history.** [Customer worlds](../customers.ts) marked `expanded-v1` hold 150 buyers. Unmarked careers keep 15. Loading retains contacts, terms, ownership and reports. The new districts group addresses. They add no markets or courier routes.
-4. **Draw one fourth contact.** Keep both neighbours and the work or story tie. Expanded careers draw separately from each pair of distant options, including the revised choices for Baldric, Lark and Alys. A base purse varies by up to 20% per seed. [Simulations](../dialogue.test.ts) check reach, introductions, refusal, patrol outcomes, 15 purchases per buyer and save transfer. Check pacing, purse balance and variety with players as part of the [replayability comparisons](GAME_DESIGN.md#replayability-tests).
+3. **Keep history.** [Both openings](../new-career.ts) create all 150 buyers. An apprentice can earn a recommendation or accept an order between lessons. Delivering First Light keeps the same [customer book](../customers.ts), including contacts, terms, ownership and reports. Districts group addresses without adding markets or courier routes.
+4. **Draw one fourth contact.** Keep both neighbours and the work or story tie. Pick one of the profile’s distant options once per career. Edwin, Wren, Nell, Aldith and Leof have additional possibilities to keep familiar introductions in play. A base purse varies by up to 20% per seed. [Simulations](../dialogue.test.ts) check reach, introductions, refusal, patrol outcomes, 15 purchases per buyer and save transfer. Check pacing, purse balance and variety with players as part of the [replayability comparisons](GAME_DESIGN.md#replayability-tests).

@@ -10,7 +10,7 @@ Build a single-player smithing career that can hold someone’s interest for **1
 
 **The player chooses what being a great smith means.** Make a sword by hand, put a mark on it and find out who carries it years later. Build a name in several kingdoms, sell to nobles and infamous figures, or make a fortune serving one town. A master with six employees and a full treasury should still have a reason to shape the next blade personally.
 
-This is the agreed direction for future development. The [numbered roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) replaces the former story sequence after Session 20. Begin with the [current handoff](SESSION_HANDOFF.md). [The current career](#current-career--v014) offers the apprenticeship and independent work with [fifteen customers](#fifteen-customers) or [twelve towns](#twelve-towns). Keep earlier saves playable. The following sections include longer-term design targets.
+**One sandbox, two openings.** Every new smith shares the same [150 buyers in twelve towns](#customer-book). The choice at River Gate changes how the smith learns the trade and meets the first patrons. Keep one set of world rules. Save compatibility must never dictate a separate career or a smaller cast. The [numbered roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) replaces the former story sequence after Session 20. Begin with the [current handoff](SESSION_HANDOFF.md). See the [current career](#current-career--v014) for what is playable today.
 
 **Default to an open career.** Teach through optional lessons and real orders. Offer an immediate choice between learning with the master and getting to work independently. The player can earn a living, improve, meet customers and refuse a powerful patron without completing a named sequence or moving house. Keep the people, authored voices and small personal requests. Let conditions determine who comes, what they want and what happens afterward. The cave and castle are possible places to work. Staying at River Gate for life is a complete career.
 
@@ -18,9 +18,9 @@ This is the agreed direction for future development. The [numbered roadmap](CAMP
 
 ### Customers and introductions
 
-The [character roster](CHARACTERS.md) groups 150 potential buyers by occupation and station. Its [data](CHARACTERS.json) supplies both independent starts and records which people already appeared in letters or fights.
+The [character roster](CHARACTERS.md) groups 150 buyers by occupation and station. Both openings draw on the same [profiles](CHARACTERS.json). Each person has three reasons to commission a weapon and four personal contacts. A new career can vary the opening request, budget and distant connection. A different opening with the same seed gives the same people, needs and relationships.
 
-The original start has **15 recurring customers**. Choosing **Work across twelve towns** opens a career with **150 potential customers and four personal contacts each**. Each of the [20 new outlaws](CHARACTERS.md#new-outlaws) asks for three different weapon types across repeat visits. Tie each order to a personal need or a job in the crew. Give people recognizable voices and occupations, including ordinary customers, merchants, soldiers, nobles and outlaws. Start with two local acquaintances, one trade or professional tie and one unexpected connection. A distant relative can introduce the smith to a new region. Preserve believable fixed relationships and vary some others between careers. Discover ties through conversation and evidence.
+Each of the [20 new outlaws](CHARACTERS.md#new-outlaws) asks for three different weapon types across repeat visits. Tie each order to a personal need or a job in the crew. Give people recognizable voices and occupations, including ordinary customers, merchants, soldiers, nobles and outlaws. Start with two local acquaintances, one trade or professional tie and one unexpected connection. A distant relative can introduce the smith to a new region. Preserve believable fixed relationships and vary some others between careers. Discover ties through conversation and evidence.
 
 | What the customer remembers or wants | What changes in play |
 | --- | --- |
@@ -68,6 +68,7 @@ A profitable smith can buy time, reach, influence and creative freedom. Keep a s
 
 | Comparison | Evidence to look for |
 | --- | --- |
+| Same seed, different opening | Compare the 150 buyers, their needs and all 600 contacts at creation. Trade during the apprenticeship. Check that an open request and the buyer’s history survive First Light. |
 | Same world, different decisions | Change the buyer, balance, price or refusal on one order. Trace a different contact, demand or ownership outcome to that choice. |
 | Different worlds, same opening strategy | Vary some contacts, ambitions, resources and demand with a saved seed. Look for a different viable trade route, customer or design. A renamed buyer with identical terms fails this test. |
 | Repeat and decline | Exhaust one circle and decline a prestigious job. Find work elsewhere, return to an earlier customer with a changed need and keep the home workshop viable. |
@@ -373,7 +374,7 @@ Keep early England fictional and free of fantasy. Each castle rules an independe
 
 **Bastards Reach** is the permanent outlaw kingdom in the northwest. It can neither annex territory nor be annexed. The atlas calls its seat **Bastards Haven**. Preserve that key in saved routes. Keep roads, contacts, standing and old journeys intact as flags change.
 
-**Session 33 · [Seasons and kingdoms](../README.md#seasons-and-kingdoms).** The independent workshop follows four 21-day seasons. At the summer muster one of the two trading towns withholds two weekly metal lots and offers up to eight extra silver for one weapon family. Local Blackfen shipments stop. A smith with rights can collect a billet at Bastards Haven for 14 silver, use earlier stock or wait until autumn. A neighbouring ally can bring extra metal for the autumn. A winter union changes the flags of both kingdoms, including towns that already fly their banners. Keep earlier terms, local standing, contacts and travel intact.
+**Session 33 · [Seasons and kingdoms](../README.md#seasons-and-kingdoms).** The workshop follows four 21-day seasons in independent play and after First Light. At the summer muster one of the two trading towns withholds two weekly metal lots and offers up to eight extra silver for one weapon family. Local Blackfen shipments stop. A smith with rights can collect a billet at Bastards Haven for 14 silver, use earlier stock or wait until autumn. A neighbouring ally can bring extra metal for the autumn. A winter union changes the flags of both kingdoms, including towns that already fly their banners. Keep earlier terms, local standing, contacts and travel intact.
 
 Longer term, show political change at the shop. War raises demand, a closed route delays ore and a new alliance puts two clients at odds. A crown may demand exclusive use of a motif for a season or tolerate sales to an enemy to keep a renowned smith. Show affected contracts before the player signs. King Edric is one possible patron among several crowns.
 
@@ -446,7 +447,7 @@ Choose a free personal weapon in Inventory. Saving the design leaves its origina
 
 A wealthy smith might upgrade a forge into a manor workshop, exhibit famous pieces and their stories in an illustrated gallery, open a school or send an heir abroad to study. The gallery and school need no separate 3D space. A successor, including a former apprentice, inherits allies and enemies along with the tools. Their first letter should explain which past deed earned that welcome or grudge.
 
-**Session 35 · [Passing on the forge](../README.md#passing-on-the-forge).** In an independent career the master’s hammer belongs to the improved bench. Bring a named sword or a sword from a witnessed contest home to River Gate. Review the whole workshop in Accounts. The former apprentice Eadric can take over once. Choose his first mark and the sword. The seller of that particular sword writes to him. Paying cash, clearing the balance before succession or leaving it for the heir produces a different letter. Any matching request still needs a separate weapon.
+**Session 35 · [Passing on the forge](../README.md#passing-on-the-forge).** When working independently or after First Light, the master’s hammer belongs to the improved bench. Bring a named sword or a sword from a witnessed contest home to River Gate. Review the whole workshop in Accounts. The former apprentice Eadric can take over once. Choose his first mark and the sword. The seller of that particular sword writes to him. Paying cash, clearing the balance before succession or leaving it for the heir produces a different letter. Any matching request still needs a separate weapon.
 
 Keep the option to stay indefinitely. On confirmation, verify a new named recovery save before changing custody. The people, promises, workshop skill, unfinished blades and even partly completed journeys continue at the same minute. Leave the original mark on each paid blank, pattern and finished piece. Only new personal work takes Eadric’s mark.
 
@@ -516,7 +517,7 @@ The rules below supersede the earlier prototypes described in chapters 11–21.
 
 ### Freedom at River Gate
 
-[New Game](../title-screen.ts) offers **Work independently**, **Learn with the master** and **Work across twelve towns**. All three start with zero silver, zero renown, two hardwood, no relics and no accepted work. Earlier saves follow their original rules.
+[New Game](../title-screen.ts) offers **Work independently** and **Learn with the master**. Both start with zero silver, zero renown, two hardwood, no relics and no accepted work. Both create the full customer book immediately. The master supplies lessons and guides the first letters. Apprentices can trade with customers between lessons, build relationships and take personal orders. Delivering First Light ends the guided sequence and opens the same ongoing career. All current agreements, introductions and receipts carry through.
 
 The independent smith has six ore and a full 120 stamina. Tool sales pay immediately. Choose a mark at Smithing 5 through any personal work. A dagger needs Smithing 10 and a sword 12. The usual stamina and recipe costs apply. Each station lesson is optional and free on scrap. Choose a lesson in the journal and open the Forge at the anvil to start or resume it. Only completing a lesson improves its timing window on future reservations. A novice who has refined the last ore can still forage for tool work when broke.
 
@@ -524,17 +525,17 @@ Compare [the same blade in three sales](../README.md#work-independently). Osric 
 
 Declining an unaccepted patron brief hides it until the third morning afterward. Other work, silver and standing are unaffected. Review later keeps the offer available. The apprenticeship’s disputed sale stays in that career. The [comparison](../freedom.test.ts) changes only the buyer after restoring the same work. The [browser check](../freedom.browser.test.cjs) starts at the title and uses a named save at the cot.
 
-### Fifteen customers
+### Customer book
 
-The [customer book](../README.md#fifteen-customers) gives a smith a reason to choose a fitting before making a piece for stock. In one career a straight knife might bring better pay at the mill. In another, Nell might want that same blade for fine bales. A customer with a small purse might be worth serving for what they know about the wharf.
+The [customer book](../README.md#customers-across-twelve-towns) gives a smith a reason to choose a fitting before making a piece for stock. In one career a straight knife might bring better pay at the mill. In another, Nell might want that same blade for fine bales. A customer with a small purse might be worth serving for what they know about the wharf.
 
-**Work independently** draws [fifteen buyers](../customers.ts) across River Gate, Woolford and the Wharf. Two neighbors and a professional contact stay fixed. The fourth connection crosses regions and can change with the seed. Needs, preferred parts and budgets can change too. Sell ordinary tools, earn renown, visit a market or use the existing relationships. Opening a page has no cost.
+Each [customer](../customers.ts) has two neighbours, one professional or personal tie and a fourth connection drawn from the profile’s list of distant contacts. Sell ordinary tools, earn renown, visit a market or use an introduction. For example, an apprentice who sells nails can meet Cenric before leaving River Gate. Looking up any buyer is free. Check their page for what opens the next request.
 
 A [sale from stock](../customer-trade.ts) fills one need immediately. Compare the part and workmanship bonuses with the customer’s spending limit. You can keep an expensive blade for someone else. The first qualifying public dagger earns the usual one renown. Wren never spreads the word herself. The smith can [invite a witness](#allegiance-and-influence). A deal reveals the buyer’s contacts and a clue about what an unmet contact likes.
 
 ### Twelve towns
 
-[Work across twelve towns](../README.md#work-across-twelve-towns) starts a new independent career with 150 potential customers. The first fifteen keep their original needs and budgets for a given seed. A separate draw picks the distant contact from each profile’s pair. For additional buyers, learn the requested weapon, then meet them in Acworth, visit their town or earn an introduction. A contest can bring a witness to the shop. Personal orders respect [the patrol and patron rules](CHARACTERS.md#expanded-careers). Home districts add addresses to the book. Existing markets, routes, gifts and standing retain their own rules.
+Both openings use [all twelve towns](../README.md#customers-across-twelve-towns). Learn the requested weapon, then meet a local buyer, visit their town or earn an introduction. A contest can bring a witness to the shop. Some early contacts will discuss a job while the smith is still learning. Personal orders respect [the patrol and patron rules](CHARACTERS.md#customer-access). Home districts group addresses in the book. Existing markets, routes, gifts and standing retain their own rules.
 
 **Let the work explain the words.** Each of the 450 purposes has four ways to ask. A fifth can refer to the last actual purchase in that weapon family. A buyer who took a flax grip chosen by the smith may ask for chestnut next time. The request shows the item number and both fittings. The game selects a line from the buyer, the chosen design, the career seed and purchases, with no extra roll for a different weapon. The agreed words travel with accepted terms. Refusing or looking twice cannot reroll a job.
 
@@ -570,7 +571,7 @@ At Smithing 62 a Tier I sword can reach Masterwork. A returning sword customer w
 
 The book compares stock with the finished length or recovery target. Masterwork grade, matching fittings, a good score in the requested stage and handling all matter. An unsuitable sword stays in stock. Delivery still pays once. A customer lacking the entry fee can buy a qualifying sword.
 
-The [long comparison](../replayability.test.ts) checks repeated designs, routes and late work in eight careers. Keep the 100-person capacity test separate from the 15 authored customers. Check the frequency of return orders and the value of better handling with players before expanding the cast.
+The [long comparison](../replayability.test.ts) checks repeated designs, routes and late work in eight careers. Follow introductions from the same first customer in each career. Check how often returning to an earlier contact opens a new town. Test scale with two sales to every one of the 150 buyers. Ask players how often old customers should return and when better handling is worth the extra work.
 
 ### A blade changes hands
 
@@ -582,7 +583,7 @@ The new owner has a reason for wanting a second sword. Iven can equip another wa
 
 ### Bringing a blade home
 
-An independent smith can [buy back a blade](../README.md#bringing-a-blade-home) after a witnessed contest, an award of a name or a public set sale. Keep the original handover in Collection. Show the current owner and their asking price on that same item. Refusal leaves resale bids open. A second owner can offer the sword back without cancelling a promised matching blade. The smith still has to make another one.
+A smith can [buy back a blade](../README.md#bringing-a-blade-home) after a witnessed contest, an award of a name or a public set sale. Keep the original handover in Collection. Show the current owner and their asking price on that same item. Refusal leaves resale bids open. A second owner can offer the sword back without cancelling a promised matching blade. The smith still has to make another one.
 
 For a sword, use the higher of its appraisal and the latest handover price. Add 12 silver for a witnessed win. For a member of a set, use its individual appraisal. The owner can extend credit for a flat six silver. Pay half the price rounded up now. Leave the remainder and fee in Accounts until the smith chooses to pay. These are starting prices for playtesting.
 
@@ -590,7 +591,7 @@ Keep recovered pieces as heirlooms. Equip one, study a personal original for a s
 
 ### Regional markets
 
-[Regional markets](../README.md#regional-markets) lets an independent smith compare the same weapon at two stalls. River Gate and Woolford favor opposite shapes in each weapon family. A saved world seed chooses which town wants straight daggers and which wants curved ones. Apply the same distinction at each tier. The favored shape earns a bonus of 10 silver and the other earns 6 before recent sales. Show the alternative at equal stock value. The Forge shows the current bonuses after freight when the player chooses a blade, head or crown for stock. Recheck demand at sale.
+In independent play or after First Light, [regional markets](../README.md#regional-markets) let the smith compare the same weapon at two stalls. River Gate and Woolford favor opposite shapes in each weapon family. A saved world seed chooses which town wants straight daggers and which wants curved ones. Apply the same distinction at each tier. The favored shape earns a bonus of 10 silver and the other earns 6 before recent sales. Show the alternative at equal stock value. The Forge shows the current bonuses after freight when the player chooses a blade, head or crown for stock. Recheck demand at sale.
 
 Each public sale of a signed, Common or better loose weapon reduces the bonus for its family and first part by 3 silver in that region. Each sale expires seven days later. For a customer’s stock bid, reduce only the fitting and stage bonuses before applying the budget. Wren’s private deals, gifts, sets, patron letters and resales stay separate. An accepted personal request pays its fixed fee. Public delivery can affect the next offer.
 
@@ -598,7 +599,7 @@ The traders buy at the workshop. Allow 30 minutes to hand over the piece and ded
 
 ### Independent lives
 
-A sword has a use beyond its price. In an independent career a customer buying a measured sword chooses a local [cutting contest](../README.md#independent-lives) from the detail they wanted. A grip or pommel suggests control on the return stroke. A blade or guard suggests reaching across a line. At ten the following morning the carrier needs 12 silver left from the purchase. A fixed request can use the entire budget. Taking a smaller stock offer can leave the same customer enough to compete.
+A sword has a use beyond its price. A customer buying a measured sword chooses a local [cutting contest](../README.md#independent-lives) from the detail they wanted. A grip or pommel suggests control on the return stroke. A blade or guard suggests reaching across a line. At ten the following morning the carrier needs 12 silver left from the purchase. A fixed request can use the entire budget. Taking a smaller stock offer can leave the same customer enough to compete.
 
 Use the finished sword’s [handling](../encounters/commissions.js) and the owner’s chosen stage. Double cut requires a recovery of at most 372 ms. Far cut requires 86 cm of blade. Both require a stage score of 75. In Collection a resale before the event gives the new carrier their own plan and purse. A later sale leaves the first result in place.
 
@@ -622,7 +623,7 @@ Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the sa
 
 Finish two practice daggers and sell a marked Common or better dagger publicly. The first qualifying sale earns one River Gate renown. The journal compares the first two edges. Osric recognizes the sold mark even if you change it. He can visit from day 12 and at least three days after the sale. Finish or decline Edwin’s job first. Only one invitation waits at a time through First Light. Leave three days after closing or declining a job. Neither viewing a letter nor choosing Review later starts its deadline.
 
-Osric advances five of twenty silver. Late work still pays, and the next mill knife offers another chance to earn trust. Mara needs a sound dagger sale, an on-time mill knife, Smithing 12 and day 17. Use your own supplies on every attempt, including the first practice dagger and the first sword. Village visitors and Aldith’s pair brief return after the First Light handover. Old careers retain their original access, terms and supplies.
+Osric advances five of twenty silver. Late work still pays, and the next mill knife offers another chance to earn trust. Mara needs a sound dagger sale, an on-time mill knife, Smithing 12 and day 17. Use your own supplies on every attempt, including the first practice dagger and the first sword. Village visitors and Aldith’s pair brief return after the First Light handover. The personal requests accepted during training remain open.
 
 **The disputed sale.** The first new paid mill knife in an apprenticeship brings [the master’s warning](../incident-ui.ts). The reeve claims the smith sold it to the men who cut the ferry rope. The master saw Osric pay. Check the actual dagger’s mark and payment in the order book, defer the decision or agree on one bundle for a possible escape. A late sale can still cause trouble. The warning leaves referrals and later commissions alone.
 

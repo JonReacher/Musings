@@ -39,7 +39,7 @@ export function contestFor(state:Career, piece:Pick<Piece,'id'|'dealId'>) {
 // their next need takes over. A transfer can replace a plan, never a result.
 export function planContest(state:Career, buyer:Buyer, sale:Resale | {id:number; dealId:string},
     {need,budget,stage}:Pick<Buyer,'need'|'budget'|'stage'>) {
-  if (!state.shop?.independent || !state.customers || need.type !== 0 || buyer.id === 'wren') return
+  if (!state.shop || !state.customers || need.type !== 0 || buyer.id === 'wren') return
   const {dealId} = sale
   const itemId = 'itemId' in sale ? sale.itemId : sale.id
   const originalDealId = 'originalDealId' in sale ? sale.originalDealId : dealId
@@ -90,7 +90,7 @@ function resolve(state:Career, c:Contest):Result {
 }
 
 export function settleContests(state:Career, through:number) {
-  if (!state.shop?.independent || !state.customers?.contests) return
+  if (!state.shop || !state.customers?.contests) return
   const events = state.customers.contests
   const due = events.filter(c => !c.result && c.due <= through)
     .sort((a,b) => a.due - b.due || a.itemId - b.itemId)

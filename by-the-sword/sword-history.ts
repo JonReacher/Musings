@@ -47,7 +47,7 @@ export function resaleFunds(state:Career, buyer:Buyer) {
 type Sword = Piece & Required<Pick<Piece,'id'|'dealId'|'firstOwner'|'day'|'patronId'|'client'|'paid'|'parts'>>
 
 export function trackable(state:Career, piece:Piece):piece is Sword {
-  if (!state.shop?.independent || !state.customers || piece.type !== 0 || !piece.client || !piece.firstOwner ||
+  if (!state.shop || !state.customers || piece.type !== 0 || !piece.client || !piece.firstOwner ||
       !piece.patronId || piece.patronId === 'wren' || !piece.dealId || !Number.isInteger(piece.m) ||
       ![piece.day,piece.paid,piece.id].every(v => v != null && Number.isSafeInteger(v) && v > 0) ||
       piece.parts?.length !== 4 || !piece.parts.every((v,i) => partName(0,i,v))) return false

@@ -6,7 +6,7 @@ const { installPad } = require('./pad-fixture.cjs')
 
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
-    import { lateWorld, sword } from './replay-fixture'
+    import { lateWorld, sword, regulars, allTowns } from './replay-fixture'
     import { masterworkOffer, requestFor, requirements } from './customer-trade'
     import { types } from './smithy'
     import { rest } from './shift'
@@ -17,12 +17,14 @@ buildSync({
     rest(s)
     sword(s,job,1)
     export const late = s
-    export const expected = s.customers.buyers.map(b=>{
-      const request = requestFor(s,b)
+    const quotes = (state,buyers)=>buyers.map(b=>{
+      const request = requestFor(state,b)
       return {id:b.id,quote:request.need.line,price:request.price,
         item:types[request.need.type].toLowerCase(),parts:requirements(request)}
     })
-    export const sample = lateWorld(true)`},
+    export const expected = quotes(s,regulars(s))
+    export const sample = allTowns()
+    export const allQuotes = quotes(sample,sample.customers.buyers)`},
   platform:'node',bundle:true,outfile:'dist/replay-fixture.cjs',loader:{'.css':'empty'},
 })
 
@@ -78,31 +80,24 @@ async function measure(page) {
   const shot = async name => {
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
   }
-  try {
-    const {late,sample,expected} = require('./dist/replay-fixture.cjs')
-    await page.goto(url)
-    console.log('Testing',await page.locator('script[src*="app.js"]').getAttribute('src'))
-    await seed(page,late)
-    await book()
-    const before = await read()
-    assert.equal(before.dealSerial,135)
+  const checkRequests = async expected => {
     // Each buyer has a real repeat request in this career. Read the
     // terms immediately below each quote without choosing an agreement.
-    const shown = await page.evaluate(()=>{
+    const shown = await page.evaluate(regulars=>{
       const book = document.querySelector('#customerBook')
       const terms = {}
-      for (let i=0; i<3; i++) {
+      for (let i=0; i<book.querySelectorAll('[data-district]').length; i++) {
         book.querySelector('[data-district="'+i+'"]').click()
         const ids = [...book.querySelectorAll('[data-buyer]')].map(el=>el.dataset.buyer)
-        for (const id of ids) {
+        for (const id of ids.filter(id=>regulars.includes(id))) {
           book.querySelector('[data-buyer="'+id+'"]').click()
           terms[id] = [book.querySelector('.wish').innerText, book.querySelector('.wish + .customerRequest').innerText]
         }
       }
       book.querySelector('[data-district="0"]').click()
       return terms
-    })
-    assert.equal(Object.keys(shown).length,15)
+    },expected.map(b=>b.id))
+    assert.equal(Object.keys(shown).length,expected.length)
     for (const {id,quote,price,item,parts} of expected) {
       const [line,terms] = shown[id]
       assert.equal(line,'“'+quote+'”')
@@ -110,14 +105,28 @@ async function measure(page) {
       assert(terms.includes('One signed '+item) && terms.includes(parts),id)
       assert.match(terms,/Make for stock.*Deliver here in Customers.*No deadline/s)
     }
+  }
+  try {
+    const {late,sample,expected,allQuotes} = require('./dist/replay-fixture.cjs')
+    await page.goto(url)
+    console.log('Testing',await page.locator('script[src*="app.js"]').getAttribute('src'))
+    await seed(page,late)
+    await book()
+    const before = await read()
+    assert.equal(before.dealSerial,135)
+    await checkRequests(expected)
     assert.deepEqual(await read(),before)
-    console.log('All 15 customer quotes, requested items, fittings, scores, prices and handovers passed.')
+    console.log('15 repeat customers’ quotes, requested items, fittings, scores, prices and handovers passed.')
     await measure(page)
     assert.match(await page.innerText('[data-buyer=agnes]'),/Masterwork/i)
     assert.match(await page.innerText('[data-buyer=agnes]'),/Sword · 139 or 184 silver/)
     await click('[data-buyer=agnes]')
     assert.match(await panel(),/139 silver.*Plain guard.*Flax grip.*#124/is)
-    await page.evaluate(async ()=>{await window.sample(); await window.seek('#compareRequest'); await window.tap('a')})
+    await page.evaluate(async ()=>{await window.sample(); await window.tap('right')})
+    assert(await page.locator('.orderDetail :focus').count())
+    await page.evaluate(()=>window.tap('left'))
+    assert(await page.locator('[data-buyer=agnes]:focus').count())
+    await page.evaluate(async ()=>{await window.seek('#compareRequest'); await window.tap('a')})
     await page.locator('#compareRequest:focus').waitFor()
     assert.match(await panel(),/184 silver.*Masterwork.*length ≥ 86 cm.*#137.*cm.*Meets the request.*#136.*cm.*Needs length/is)
     await shot('masterwork')
@@ -159,12 +168,13 @@ async function measure(page) {
     assert.equal(paid.silver,before.silver+184)
     assert.deepEqual(paid.shop.items.map(i=>i.id),[136])
     assert.equal(paid.dealSerial,136)
-    console.log('15 buyers · compared both prices on pad, restored both saves, delivered #137 once and kept #136.')
+    console.log('150 buyers · compared both prices on pad, restored both saves, delivered #137 once and kept #136.')
     await seed(page,sample)
     await book()
     const large = await read()
-    assert.equal(large.customers.buyers.length,100)
-    assert.equal(large.dealSerial,300)
+    assert.equal(large.customers.buyers.length,150)
+    assert.equal(large.dealSerial,301)
+    await checkRequests(allQuotes)
     await measure(page)
     await click('[data-district="2"]')
     await page.locator('[data-buyer]').last().click()
@@ -175,7 +185,7 @@ async function measure(page) {
       return top>=list.top-1 && bottom<=list.bottom+1 && top>=0 && bottom<=innerHeight
     }))
     assert.deepEqual(await read(),large)
-    console.log('100 simulated buyers · 300 sales, region change, focus and read-only comparison passed.')
+    console.log('150 buyers · 300 personal sales, 150 repeat quotes, town change, focus and read-only comparison passed.')
     assert.deepEqual(errors,[])
   } finally { await browser.close() }
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -611,8 +611,16 @@ Connect the additions through revised distant choices for Baldric, Lark and Alys
 
 ## 2026-12-24 · Commission dialogue and twelve towns
 
-Let players choose [Work across twelve towns](../README.md#work-across-twelve-towns) when starting an independent workshop. Use the [same profile catalogue](CHARACTERS.json) for both books. Tag the larger customer world `expanded-v1` and draw the distant contact on a separate stream. This keeps the original need and purse sequence, protects existing saves and leaves a smaller opening available while the larger economy gets playtested. Keep witnesses, introductions, patrol outcomes and court letters tied to actual career events.
+**Opening choice superseded by [one shared customer network](#2026-12-24--one-shared-customer-network).** Let players choose [Work across twelve towns](https://github.com/JonReacher/Musings/blob/e66fed6/by-the-sword/README.md#work-across-twelve-towns) when starting an independent workshop. Use the [same profile catalogue](CHARACTERS.json) for both books. Tag the larger customer world `expanded-v1` and draw the distant contact on a separate stream. This keeps the original need and purse sequence, protects existing saves and leaves a smaller opening available while the larger economy gets playtested. Keep witnesses, introductions, patrol outcomes and court letters tied to actual career events.
 
 Choose the order first. Use the resulting weapon and fitting, the trade and the speaker’s own words to describe it. Give a repeat customer a chance to remember the previous item from that family, including a part freely chosen by the smith. Show the comparison on the receipt so the player can trace it. Adapt anecdotes to the available designs, single-item prices and actual village quantities. Keep the accepted line with the agreement.
 
 Vary openings with the saved seed and rotate readings on purchases or deliveries. Looking at a buyer, declining, changing pages and reloading must never spend a roll or rewrite a promise. Keep the named gift, patrol and matching-sword evidence specific to the event.
+
+## 2026-12-24 · One shared customer network
+
+[New Game](../title-screen.ts) asks how the smith will learn. Every smith gets all [150 buyers](CHARACTERS.md), their 450 needs and all twelve towns. Use one [network](../customers.ts) for sales, introductions and repeat work. Earlier save formats are secondary to developing one coherent sandbox. Retire the separate roster choice and keep compatibility work outside the rules of play.
+
+Give the apprentice the same chance to build a reputation through personal work. The master still guides the opening letters. A sale to a shipwright might lead the smith to a distant contact before the next lesson. Keep existing agreements and relationships when [First Light](../apprenticeship.ts) ends the guidance. Skills, introductions, visits and story evidence determine access. A buyer’s presence in the book alone grants no audience or royal letter.
+
+Vary the fourth contact, first need and purse with the seed. Keep the two neighbours and professional or story connection fixed. Include familiar introductions among each person’s possible distant contacts. Test with [actual buyers and their receipts](../replayability.test.ts) so that scale checks exercise the same relationships as the game.

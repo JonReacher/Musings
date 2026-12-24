@@ -11,6 +11,7 @@ export const tiers=['I','II','III','IV','V']
 export const grade=(v:number)=>(v-1)%5+1
 export function migrate(s:Shop){
  const a=s.apprentice
+ if(a?.firstLightDelivered)s.independent??={}
  // A pre-credit smith who already reached dagger skill by local trade
  // keeps access, including when returning to a paid reservation.
  if(a?.nellVisit===0&&!a.lessonCredit&&level(s)>=10)delete a.nellVisit

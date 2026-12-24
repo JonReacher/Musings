@@ -36,7 +36,7 @@ export function accountBook(state:Career, action, commit, trade:()=>void, review
   const war = embargo(s)
   const investment = '<section class="ironRights"><h3>Blackfen iron</h3>'+
     '<p>One extra Tier I billet each week. '+fenRoute(s)+' Unclaimed lots lapse.'+
-    (s.independent ? ' Returning buyers can offer up to '+fenPremium+' extra for a Masterwork sword made with this iron.' : '')+'</p>'+
+    (state.customers ? ' Returning buyers can offer up to '+fenPremium+' extra for a Masterwork sword made with this iron.' : '')+'</p>'+
     offers+(s.blackfen ?
       action((war?'Travel from Trade':fenAvailable(s)?'Collect at Trade':'Visit Trade')+' →',
         trade,true,'fenTrade') :

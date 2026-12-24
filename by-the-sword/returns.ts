@@ -64,7 +64,7 @@ function terms(state:Career, piece, minute:number):Offer | undefined {
 }
 
 function available(state:Career, piece) {
-  if (!state.shop?.independent || !state.customers) return
+  if (!state.shop || !state.customers) return
   const offer = terms(state,piece,calendarMinute(state.shop))
   if (!offer || state.passedReturns?.some(r=>r.itemId===piece.id && r.ownerDealId===offer.ownerDealId) ||
       !heldByOwner(state,piece.id)) return
@@ -159,7 +159,7 @@ export function validReturns(state:Career) {
   const {buybacks=[],passedReturns=[]} = state
   if (!Array.isArray(buybacks) || !Array.isArray(passedReturns) || items.length!==buybacks.length) return false
   if (!buybacks.length && !passedReturns.length) return !state.accounts?.buybacks && state.succession===undefined
-  if (!s.independent || !state.customers || !s.shift) return false
+  if (!state.customers || !s.shift) return false
   if (buybacks.some(b=>!b?.dealId) || passedReturns.some(r=>!r || typeof r!=='object' || 'dealId' in r)) return false
   const date = t=>Number.isFinite(t) && t>=0 && t<=calendarMinute(s)
   const archive = collection(state)

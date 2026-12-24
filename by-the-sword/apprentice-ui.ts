@@ -369,7 +369,7 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
   if (s.independent && !s.pending.length) {
     return '<hr><small>Optional lessons · Free scrap</small><div class="by">Choose a lesson to walk to the anvil. Open the Forge there.</div>' +
       stages.map(stage => {
-        const progress = s.independent!
+        const progress = a ?? s.independent!
         const label = progress[stage] ? 'Practise' : progress.sectionsDone?.[stage] ? 'Resume' : 'Learn'
         return action(label+' · '+lessonName[stage],()=>study(stage),true,'lesson-'+stage,'link')
       }).join('')

@@ -10,7 +10,7 @@ export function blankCareer(): Career {
   return {signature:null, skill:0, silver:0, count:0, archive:[], finish:0, royal:false}
 }
 
-export function newCareer(route: 'independent' | 'expanded' | 'guided' = 'independent', seed?:number) {
+export function newCareer(route: 'independent' | 'guided' = 'independent', seed?:number) {
   const shop: Shop = {...fresh(), stock:[jobs[2].ore,0,0,0,0,0,0,0,0], items:[]}
   if (route === 'guided') {
     // The master hands over the ore during First Morning, after the early shift.
@@ -22,7 +22,6 @@ export function newCareer(route: 'independent' | 'expanded' | 'guided' = 'indepe
     shop.independent = {}
   }
   init(shop)
-  const state = {...blankCareer(), shop}
-  if (shop.independent) state.customers = customerWorld(seed ?? Math.floor(Math.random() * 2**32),route === 'expanded')
-  return state
+  const customers = customerWorld(seed ?? Math.floor(Math.random() * 2**32))
+  return {...blankCareer(), shop, customers}
 }

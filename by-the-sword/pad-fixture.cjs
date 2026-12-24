@@ -36,6 +36,8 @@ function installPad() {
       const from = el.getBoundingClientRect(), to = target.getBoundingClientRect()
       if (el.closest('.leaf') && target.closest('.leaf') && el.closest('.leaf') !== target.closest('.leaf'))
         await window.tap(target.closest('.leaf').previousElementSibling ? 'rt' : 'lt')
+      else if (el.matches('#customerBook [data-buyer]') && target.closest('.orderDetail'))
+        await window.tap('right')
       else if (el.closest('#catalog') && target.closest('#purchase'))
         await window.tap('down')
       else if (to.bottom <= from.top+1) await window.tap('up')
