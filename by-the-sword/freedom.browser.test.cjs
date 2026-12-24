@@ -27,6 +27,7 @@ const stages = require('./quench.cjs')
   const overview = ()=>page.locator('.deskNav').getByText('Overview').click()
   const work = async selector=>{
     await click(selector)
+    if(selector.startsWith('#ref')){await click('#refineNow');await click('#confirmRefine')}
     await page.locator('#working').waitFor({state:'detached'})
   }
   const shot = async name=>{

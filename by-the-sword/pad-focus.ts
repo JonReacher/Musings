@@ -72,6 +72,10 @@ export function cycle<T extends Control>(list: T[], selected: T | undefined, ste
 }
 
 function adjust(el: Control, step: number) {
+  if (el.matches('#batchCount')) {
+    document.getElementById(step>0?'more':'less')?.click()
+    return true
+  }
   if (el.matches('.market input[data-count]')) {
     el.parentElement!.querySelector<HTMLButtonElement>(step > 0 ? '[data-add]' : '[data-remove]')!.click()
     return true

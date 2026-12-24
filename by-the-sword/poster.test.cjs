@@ -23,7 +23,7 @@ const { chromium } = require('playwright'),
     await click('visit0')
     await p.waitForSelector('#shop.reading[data-station="0"]')
     assert.equal(await p.locator('#batch3').count(),0)
-    await click('ref0')
+    await click('ref0'); await click('refineNow'); await click('confirmRefine')
     await p.waitForSelector('#working', { state: 'detached' })
     const shop = await p.evaluate(
       () => JSON.parse(localStorage.getItem('makers-career-v2')).shop,

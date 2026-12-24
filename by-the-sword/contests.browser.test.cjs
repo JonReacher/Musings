@@ -61,7 +61,7 @@ buildSync({
     await wait('#sleep:disabled')
     await page.locator('.deskNav').getByText('Overview').click()
     await click('#visit0')
-    await click('#ref0')
+    await click('#ref0'); await click('#refineNow'); await click('#confirmRefine')
     await page.locator('#working').waitFor({state:'detached'})
     await page.locator('.deskNav').getByText('Overview').click()
     await click('#visit4')

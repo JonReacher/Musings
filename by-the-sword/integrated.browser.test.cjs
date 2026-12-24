@@ -291,7 +291,7 @@ function afterMara(outcome) {
       await select('[data-buy]')
       assert.equal((await read()).silver,0)
       await visit(0)
-      await select('#ref0')
+      await select('#ref0'); await select('#refineNow'); await select('#confirmRefine')
       await page.locator('#working').waitFor({state:'detached'})
       await visit(1)
       for (let i=0;i<2;i++) {

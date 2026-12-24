@@ -1,6 +1,8 @@
 import {fenRoute,seasonNews} from './season-news'
 import {embargo,metalChange,seasonName} from './seasons'
 import {masterControl} from './specialist-book'
+import {refinery,furnaceFrame} from './furnace'
+import {refiningQuote} from './refining'
 import { spareStamina } from './opening'
 import { benchPrice, post } from './cashbook'
 import { firstWeapon, guidedLesson, learning, daggerWait, nextLesson, nextTool, sellStock, trainingStep, type Lesson } from './apprenticeship'
@@ -108,6 +110,7 @@ function open(i=-1,message='',selection?:Selection){
  succession=selection
  if(i!==3){practice=undefined;reworkId=undefined}
  $('orderCue')?.remove();fp.pause();expanded=true;shop.classList.add('reading')
+ if(i===0 && station!==0)recipeIndex=next()[2]==='ref2'?2:next()[2]==='ref1'?1:0
  if(stations.some(place=>place.panel===i))station=i
  tab=i;notice=message;render();desk.scrollTop=0}
 // Match the prompt shown before the action, even when its result changes the next route.
@@ -447,20 +450,61 @@ const clockTimer=setInterval(()=>{
  if(!state.loading)welcomeVisitor()
  hud()
 },500)
-function refinery(){
- return worker()+'<p>Refining trains Smithing to 30.</p>'+refiningCosts(s).map((recipe,i)=>{
- const {input:[a,n],output:[b,k],min,energy,charcoal,crude}=recipe
- const seconds=duration(s,!i?2.5:i<4?3.5:5)
- const ok=canRefine(s,recipe)
- return action(n+' '+mat[a]+' → '+k+' '+mat[b]+(crude?' + '+crude+' crude iron':'')+'<div class="by">'+(skill(s)<min?'Requires Smithing '+min:(charcoal?charcoal+' charcoal · ':'')+energy+' stamina · '+forecast(s,30))+'</div>',()=>run('Refining '+mat[b],seconds,()=>{
- const q=roll(level(s),min).q
- const msg=refine(s,i)
- if(!msg)return
- record(s,b,k,q)
- advanceWork(state,30)
- commit(tally([q])+' · '+msg, 'ref'+i)
- }),ok,'ref'+i)
- }).join('')}
+let recipeIndex=0
+function atFurnace(id:number) {
+ const travel=journeyState(state.travel)
+ return expanded&&station===id&&tab===id&&!s.assistant&&!busy&&available()&&
+   travel.current==='Acworth'&&!travel.underway
+}
+// Queue only the next firing. Each completed operation advances and saves the
+// whole world before another starts. Reloading discards only unstarted work.
+function fireBatch(id:number,count:number,step:string,unit:(index:number)=>{label:string,seconds:number,finish:()=>string}|undefined) {
+ if(!atFurnace(id)||!Number.isSafeInteger(count)||count<1)return
+ const results:string[]=[]
+ function nextUnit(){
+   if(!atFurnace(id))return
+   const index=results.length
+   const plan=unit(index)
+   if(!plan)return commit('Stopped · '+index+' / '+count+' · '+results.join(' · '))
+   run(plan.label+' · '+(index+1)+' / '+count,plan.seconds,()=>{
+     if(!atFurnace(id))return
+     const msg=plan.finish()
+     if(!msg)return commit('Stopped · '+index+' / '+count+' · '+results.join(' · '))
+     results.push(msg)
+     advanceWork(state,id===0?30:45)
+     if(results.length===count||s.apprentice?.asides?.length)
+       return commit(results.length+' / '+count+' · '+results.join(' · '),step)
+     save()
+     if(!stored())return commit('Storage unavailable · Stopped after '+results.length+' / '+count+' · '+results.join(' · '),step)
+     nextUnit()
+   })
+ }
+ nextUnit()
+}
+function refinePage(){
+ const i=recipeIndex
+ return refinery(s,i,supplyIcon,action,index=>{
+   recipeIndex=index
+   notice=''
+   render()
+   $('ref'+index)?.focus()
+ },count=>{
+   if(!atFurnace(0)||i!==recipeIndex||count>refiningQuote(s,i).max)return
+   fireBatch(0,count,'ref'+i,()=>{
+     const recipe=refiningCosts(s)[i]
+     if(!canRefine(s,recipe))return
+     const {output:[b,k],min}=recipe
+     return {label:'Refining '+mat[b],seconds:duration(s,!i?2.5:i<4?3.5:5),finish(){
+       if(!canRefine(s,refiningCosts(s)[i]))return ''
+       const q=roll(level(s),min).q
+       const msg=refine(s,i)
+       if(!msg)return ''
+       record(s,b,k,q)
+       return tally([q])+' · '+msg
+     }}
+   })
+ })
+}
 function smelter(){
  return worker()+'<p>One piece per firing. Smelting trains Smithing to 30. Discover tiers II–V at Smithing 50, 70, 80 and 100.</p>'+
  (s.items.map((item,i)=>{
@@ -705,17 +749,20 @@ function render(){
  const top='<h1>'+panelNames[tab]+'</h1>'
  const guide=tab<0&&(s.independent||s.apprentice&&!s.apprentice.morning)?link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide'):''
  const advice=tab>=13?'':'<div id="advice">'+guidance()+(tab<0?link('Ask the master',askMaster,'askMaster')+guide+wrenVisit(state,action,commit):'')+'</div>'
- const page=tab<0?spread([state.succession?'Eadric · River Gate':s.independent?'Independent smith':learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
+ const stationPage=tab===0?refinePage():''
+ const page=tab===0?'':tab<0?spread([state.succession?'Eadric · River Gate':s.independent?'Independent smith':learning(s)&&!job()?'Apprenticeship':'Commission',advice],['Walk to',landing()]):
    advice+(!s.apprentice?.morning&&!s.apprentice?.training&&tab<=3&&(tab===3?s.stamina<plannedCost().energy:stamina(s)<forgeCost(3,1).energy)?action('Low stamina · Walk to rest',()=>go(4)):'')+
-   [refinery,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon),accountsPage][tab]()
+   [refinePage,smelter,trade,forgePanel,rest,pack,perksPanel,book.staff,book.orders,()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',refreshments,exhibit,()=>recipeBook(s,supplyIcon),accountsPage][tab]()
  const content=tab<0?page:tab<=3?spread([panelNames[tab],page],tab===2?['Stable & supplies',stablePage()]:['Supplies',bag()]):top+page
  const strip='<div class="resources">'+mat.map((name,i)=>'<span title="'+name+' · '+tally(lots(s)[i])+'">'+supplyIcon(i)+s.stock[i]+'</span>').join('')+'</div>'
  $('purse')?.remove()
  const cue=masterCue(false)
  if(cue)shop.insertAdjacentHTML('beforeend','<div id="purse">'+cue+'</div>')
  const corners='<div class="bindings" aria-hidden="true"><i></i><i></i><i></i><i></i></div>'
- desk.innerHTML=corners+header+strip+nav+'<div class="scrollDesk">'+
+ desk.innerHTML=tab===0?furnaceFrame(s,panelNames[tab],stationPage,action,()=>open(),closeDesk,notice):corners+header+strip+nav+'<div class="scrollDesk">'+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+masterCue(true)+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'
+ if(cue)desk.querySelector('.process')?.insertAdjacentHTML('beforeend',masterCue(true))
+ desk.querySelectorAll('.processOptions button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('chosen'))))
  shop.querySelectorAll<HTMLElement>('.masterCue').forEach(cue=>loadPortrait(cue,'master-teaching'))
  loadBuyerPortraits(desk)
  desk.querySelectorAll('.heirChoices button[id^=heir],.categoryBar button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))

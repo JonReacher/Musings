@@ -66,7 +66,7 @@ async function check(browser, mode) {
   const afternoon = (await view()).light
   await seed(page, shift(1143))
   await click('visit0')
-  await click('ref0')
+  await click('ref0'); await click('refineNow'); await click('confirmRefine')
   await done()
   const dusk = (await view()).light
   assert.notEqual(dusk, afternoon)

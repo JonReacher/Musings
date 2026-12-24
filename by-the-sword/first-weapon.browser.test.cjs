@@ -21,6 +21,7 @@ const stages = require('./quench.cjs')
     }
     const work = async id=>{
       await click('#'+id)
+      if(id.startsWith('ref')){await click('#refineNow');await click('#confirmRefine')}
       await page.locator('#working').waitFor({state:'detached'})
     }
     await page.addInitScript(require('./pad-fixture.cjs').installPad)
@@ -38,7 +39,7 @@ const stages = require('./quench.cjs')
     await click('#makeTools')
     await reply('Back to the workshop')
     await click('#masterRoute')
-    await click('#ref0')
+    await click('#ref0'); await click('#refineNow'); await click('#confirmRefine')
     await reply('Back to the anvil')
     await click('#masterRoute')
     await click('#forgeLesson')

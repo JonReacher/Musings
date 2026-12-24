@@ -79,7 +79,7 @@ const { chromium } = require('playwright'),
       await wait('#shop.reading[data-station="' + t + '"]')
     }
     await route('visit0', 0)
-    await click('ref0')
+    await click('ref0'); await click('refineNow'); await click('confirmRefine')
     await wait('#working')
     const sizes = await p.evaluate(async () => {
       const d = document.querySelector('#working'),
