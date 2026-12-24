@@ -259,7 +259,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    list.insertAdjacentHTML('beforeend',evidence(item)+comparison(item)+edgeAppraisal(item.results?.grind)+fit+extra)
  }
  function assignmentButton(){
-   if(crafting&&!order)return
+   if(crafting&&!order&&!state.active&&!s.shift.orders.some(job=>job.due))return
    const assigned=document.createElement('button')
    assigned.id='selectCommission'
    assigned.setAttribute('aria-haspopup','dialog')
