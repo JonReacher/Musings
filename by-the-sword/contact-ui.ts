@@ -70,8 +70,7 @@ export function wrenVisit(state: Career, action, commit) {
 
 export function tradeNote(state: Career) {
   const source = state.supplier
-  if (!source) return state.woolfordTrade
-    ? '<p>Trade with Nell on another day for an introduction.</p>' : ''
+  if (!source) return ''
   const evidence = source.by === 'wren' && state.pairSale ? receipt(state.pairSale) :
     'Nell’s charcoal trade · Day ' + day(source.minute)
   return '<p><b>' + ironMerchant.name + ' · ' + wharf + ' wharf</b><br>Introduced by ' +

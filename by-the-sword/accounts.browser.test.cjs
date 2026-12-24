@@ -64,8 +64,8 @@ buildSync({
   const customers = async()=>{
     await overview()
     await click('#reviewOffers')
-    await click('#openCustomers')
-    await click('[data-buyer=agnes]')
+    await click('[data-brief=personal-agnes]')
+    await click('#reviewRequest')
   }
   try {
     const {mara,midnight,rich,parts} = require('./dist/accounts-fixture.cjs')
@@ -163,7 +163,7 @@ buildSync({
     await click('#forgeStudio')
     for (const part of parts) await click('[data-pattern="'+part+'"]')
     await click('[data-source=blackfen]')
-    assert.match(await page.innerText('.customerPlan'),/202 silver · Iron selected/)
+    assert.match(await page.innerText('.customerPlan'),/Iron selected/)
     await click('#designSpecs')
     await click('[data-preset="1"]')
     await click('#applySpecs')

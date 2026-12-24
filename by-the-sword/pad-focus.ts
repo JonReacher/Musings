@@ -113,7 +113,7 @@ function bounds(el: Control) {
   }
   return {el, x:rect.left + rect.width/2, y:y+rect.height/2, w:rect.width, h:rect.height,
     // Moving down a request should never select a name in the other column.
-    group:el.closest('.leaf,#panel,section,#customerBook .orderList,#customerBook .orderDetail')}
+    group:el.closest('.leaf,#panel,section,#customerBook .orderDetail')}
 }
 
 // Keep the preferred column through short rows and full-width buttons.
@@ -128,10 +128,6 @@ function neighbor(scope: Scope, current: Control, direction: number) {
     return choices(scope,'[aria-expanded=true]')[0]
   if (direction === 1 && current.matches('#commissionBoard [data-brief]'))
     return choices(scope,'.orderDetail button')[0] ?? choices(scope,'#pastOrders')[0]
-  // The first request action can sit below the entire visible list of names.
-  // Cross into the request even when no button lines up with this buyer.
-  if (direction === 1 && current.matches('#customerBook [data-buyer]'))
-    return choices(scope,'.orderDetail button,.orderDetail select,.orderDetail input')[0]
   const from = bounds(current), horizontal = Math.abs(direction) === 1
   const sign = Math.sign(direction)
   if (horizontal || current !== verticalTarget) column = from.x
@@ -162,8 +158,6 @@ function neighbor(scope: Scope, current: Control, direction: number) {
     if (direction===1 && current.closest('#stallOffer')) return choices(scope,'#stallAside button')[0]
     if (direction===-1 && current.closest('#stallAside')) return choices(scope,'[data-ask][aria-pressed=true]')[0]
   }
-  if (direction === -1 && current.closest('#customerBook .orderDetail') && !best?.closest('.orderDetail'))
-    return choices(scope,'[data-buyer][aria-pressed=true]')[0]
   if (best) verticalTarget = horizontal ? undefined : best
   return best
 }

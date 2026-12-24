@@ -22,7 +22,10 @@ const { installPad } = require('./pad-fixture.cjs')
     if (await page.locator('#later').isVisible()) await click('#later')
     if (!await page.locator('#shop.reading').count()) await click('#log')
     await click('#reviewOffers')
-    await click('#openCustomers')
+  }
+  const review = async id=>{
+    await click('[data-brief=personal-'+id+']')
+    await click('#reviewRequest')
   }
   const shot = async name => {
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
@@ -38,64 +41,37 @@ const { installPad } = require('./pad-fixture.cjs')
     await book()
     const start = await read()
     assert.equal(start.customers.buyers.length,150)
-    assert.equal(await page.locator('[data-district]').count(),12)
-    await click('[data-buyer=earl]')
-    assert.match(await page.innerText('.buyerNote'),/Smithing 10/)
+    assert.equal(await page.locator('[data-district],[data-buyer],[data-person]').count(),0)
+    assert.doesNotMatch(await page.innerText('#commissionBoard'),/Earl/)
     await shot('early')
-    await page.evaluate(async()=>{await window.sample();await window.tap('lb')})
-    await page.locator('[data-district="11"][aria-pressed=true]').waitFor()
     assert.deepEqual(await read(),start)
-
-    // Isolate dialogue from the time spent travelling and learning the recipes.
-    const late = structuredClone(start)
-    late.shop.xp = 2110 // Smithing 70
-    late.shop.shift.visitsStarted = true
-    late.travel = {destinations:[...new Set(late.customers.buyers.map(b=>b.town)),'Acworth']}
-    await page.evaluate(c=>localStorage.setItem('makers-career-v2',JSON.stringify(c)),late)
-    await page.goto(workshopUrl())
-    await book()
-    const before = await read()
+    // Exercise all portrait assets without presenting a directory to the smith.
     const portraits = require('./docs/CHARACTERS.json').buyers.filter(b=>b.portraitBasis!=='Proposed').map(b=>b.id)
-    const seen = await page.evaluate(async portraits=>{
-      const root = document.querySelector('#customerBook')
-      const ids = new Set()
-      for (let i=0;i<12;i++) {
-        root.querySelector('[data-district="'+i+'"]').click()
-        for (const button of [...root.querySelectorAll('[data-buyer]')]) {
-          const id = button.dataset.buyer
-          root.querySelector('[data-buyer="'+id+'"]').click()
-          if (root.scrollWidth > root.clientWidth+1 || root.innerText.includes('undefined')) throw Error(id)
-          if (root.querySelector('.customerRequest') && !root.querySelector('.wish')) throw Error('Missing speech '+id)
-          const img = root.querySelector('.cameo img')
-          if (!!img !== portraits.includes(id)) throw Error('Unexpected portrait state for '+id)
-          if (img) {
-            if (img.getAttribute('src') !== 'textures/portraits/'+id+'.webp') throw Error('Wrong portrait for '+id)
-            await img.decode()
-            if (img.naturalWidth*4 !== img.naturalHeight*3 || !img.clientWidth) throw Error('Portrait size for '+id)
-          }
-          ids.add(id)
-        }
+    const seen=await page.evaluate(async ids=>{
+      for(const id of ids){
+        const img=new Image()
+        img.src='textures/portraits/'+id+'.webp'
+        await img.decode()
+        if(img.naturalWidth*4!==img.naturalHeight*3)throw Error('Portrait size for '+id)
       }
-      return ids.size
+      return ids.length
     },portraits)
     assert.equal(seen,150)
-    console.log(portraits.length,'customer portraits decoded across all twelve towns')
-    assert.deepEqual(await read(),before)
-    await click('[data-district="0"]')
-    await click('[data-buyer=earl]')
+    await review('osric')
     const wish = await page.innerText('.wish')
-    await shot('earl')
-    await click('[data-buyer=osric]')
-    await click('[data-buyer=earl]')
+    await shot('osric')
+    await click('#closeCustomers')
+    await review('osric')
     assert.equal(await page.innerText('.wish'),wish)
     page.once('dialog',d=>d.accept())
     await click('#acceptRequest')
     await page.locator('.customerRequest small').filter({hasText:'Accepted'}).waitFor()
     const accepted = await read()
-    const terms = accepted.customers.buyers.find(b=>b.id==='earl').accepted.terms
+    const terms = accepted.customers.buyers.find(b=>b.id==='osric').accepted.terms
     assert.equal(wish,'“'+terms.need.line+'”')
     await page.reload()
     await book()
+    await review('osric')
     assert.equal(await page.innerText('.wish'),wish)
     assert.deepEqual((await read()).customers,accepted.customers)
     // Fill seven of Earl's orders, using the real receipts for the eighth.
@@ -113,16 +89,17 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.evaluate(c=>localStorage.setItem('makers-career-v2',JSON.stringify(c)),returning)
     await page.reload()
     await book()
-    await click('[data-buyer=earl]')
+    await review('earl')
     assert.match(await page.innerText('.wish'),/dagger with a chestnut grip.*a flax grip and a short guard/)
     assert.match(await page.innerText('.customerRequest'),/From #7 · Chestnut grip → Flax grip/)
     await shot('returning')
     await page.route('**/portraits/osric.webp',route=>route.abort())
-    await click('[data-buyer=osric]')
+    await click('#closeCustomers')
+    await review('osric')
     await page.locator('.cameo img').waitFor({state:'detached'})
     assert(await page.isVisible('.cameo svg'))
     assert.match(await page.innerText('.buyerHeading'),/Osric/)
     assert.deepEqual(errors,[])
-    console.log('Two openings, independent start, controller wrap, 12 towns, 150 profiles, acceptance, restored speech and a remembered grip passed.')
+    console.log('Independent start, 150 portrait assets, acceptance, restored speech and a remembered grip passed.')
   } finally { await browser.close() }
 })().catch(err=>{console.error(err);process.exitCode=1})

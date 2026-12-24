@@ -13,7 +13,6 @@ function route(state:Career, {to,via}:{to:string;via:string}) {
 }
 
 export function witnessPicker(state:Career, buyer:Buyer, choices:Audience[]) {
-  const name = names(state)
   return '<div class="witnessPicker"><label>Witness at handover <select id="witness">'+
     '<option value="">'+(buyer.id==='wren' ? 'Private · just us' : 'No invited guest')+'</option>'+
     choices.map((a,i)=>'<option value="'+i+'"'+(state.silver<a.fee?' disabled':'')+'>'+

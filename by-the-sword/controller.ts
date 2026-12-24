@@ -48,9 +48,6 @@ function tabs(scope: Scope, step: number, secondary = false) {
   } else if (scope.id === 'consignmentBook') {
     selector = '.stallTabs button'
     selected = '[aria-pressed=true]'
-  } else if (scope.id === 'customerBook') {
-    selector = '[data-district]'
-    selected = '[aria-pressed=true]'
   } else if (scope.matches('.couriers')) {
     selector = '[data-region]'
     selected = '[aria-pressed=true]'

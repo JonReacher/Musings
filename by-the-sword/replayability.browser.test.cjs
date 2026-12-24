@@ -36,11 +36,11 @@ async function measure(page) {
     for (let i=0; i<36; i++) {
       await new Promise(requestAnimationFrame)
       const id = ['agnes','mara','osric'][i%3]
-      const button = document.querySelector('[data-buyer='+id+']')
+      const button = document.querySelector('[data-brief=personal-'+id+']')
       const t = performance.now()
       button.click()
       const current = document.activeElement
-      if (current.dataset.buyer!==id || !current.getBoundingClientRect().height) throw Error('Focus lost')
+      if (current.id!=='reviewRequest' || !current.getBoundingClientRect().height) throw Error('Focus lost')
       times.push(performance.now()-t)
     }
     return times.sort((a,b)=>a-b)[34]
@@ -70,10 +70,12 @@ async function measure(page) {
     if (await page.locator('#later').isVisible()) await click('#later')
     if (!await page.locator('#shop.reading').count()) await click('#log')
   }
-  const book = async () => {
+  const book = async (details=true) => {
     await journal()
     await click('#reviewOffers')
-    await click('#openCustomers')
+    if(!details)return
+    await click('[data-brief=personal-agnes]')
+    await click('#reviewRequest')
   }
   const agnes = s=>s.customers.buyers.find(b=>b.id==='agnes')
   const panel = ()=>page.innerText('.customerRequest')
@@ -83,18 +85,17 @@ async function measure(page) {
   const checkRequests = async expected => {
     // Each buyer has a real repeat request in this career. Read the
     // terms immediately below each quote without choosing an agreement.
-    const shown = await page.evaluate(regulars=>{
-      const book = document.querySelector('#customerBook')
+    const shown = await page.evaluate(async ids=>{
       const terms = {}
-      for (let i=0; i<book.querySelectorAll('[data-district]').length; i++) {
-        book.querySelector('[data-district="'+i+'"]').click()
-        const ids = [...book.querySelectorAll('[data-buyer]')].map(el=>el.dataset.buyer)
-        for (const id of ids.filter(id=>regulars.includes(id))) {
-          book.querySelector('[data-buyer="'+id+'"]').click()
-          terms[id] = [book.querySelector('.wish').innerText, book.querySelector('.wish + .customerRequest').innerText]
-        }
+      for(const id of ids) {
+        document.querySelector('[data-brief=personal-'+id+']').click()
+        document.querySelector('#reviewRequest').click()
+        const book = document.querySelector('#customerBook[open]')
+        terms[id] = [book.querySelector('.wish').innerText, book.querySelector('.wish + .customerRequest').innerText]
+        const closed=new Promise(resolve=>book.addEventListener('close',resolve,{once:true}))
+        book.close()
+        await closed
       }
-      book.querySelector('[data-district="0"]').click()
       return terms
     },expected.map(b=>b.id))
     assert.equal(Object.keys(shown).length,expected.length)
@@ -103,7 +104,7 @@ async function measure(page) {
       assert.equal(line,'“'+quote+'”')
       assert(terms.includes(price+' silver on delivery'),id)
       assert(terms.includes('One signed '+item) && terms.includes(parts),id)
-      assert.match(terms,/Make for stock.*Deliver here in Customers.*No deadline/s)
+      assert.match(terms,/Make for stock.*Deliver here at River Gate.*No deadline/s)
     }
   }
   try {
@@ -111,21 +112,19 @@ async function measure(page) {
     await page.goto(url)
     console.log('Testing',await page.locator('script[src*="app.js"]').getAttribute('src'))
     await seed(page,late)
-    await book()
+    await book(false)
     const before = await read()
     assert.equal(before.dealSerial,135)
     await checkRequests(expected)
     assert.deepEqual(await read(),before)
     console.log('15 repeat customers’ quotes, requested items, fittings, scores, prices and handovers passed.')
     await measure(page)
-    assert.match(await page.innerText('[data-buyer=agnes]'),/Masterwork/i)
-    assert.match(await page.innerText('[data-buyer=agnes]'),/Sword · 139 or 184 silver/)
-    await click('[data-buyer=agnes]')
+    await click('[data-brief=personal-agnes]')
+    await page.evaluate(async ()=>{await window.sample(); await window.tap('left')})
+    assert(await page.locator('[data-brief=personal-agnes]:focus').count())
+    await page.evaluate(async ()=>{await window.tap('right'); await window.tap('a')})
     assert.match(await panel(),/139 silver.*Plain guard.*Flax grip.*#124/is)
-    await page.evaluate(async ()=>{await window.sample(); await window.tap('right')})
-    assert(await page.locator('.orderDetail :focus').count())
-    await page.evaluate(()=>window.tap('left'))
-    assert(await page.locator('[data-buyer=agnes]:focus').count())
+    assert.match(await page.innerText('#compareRequest'),/184 silver/)
     await page.evaluate(async ()=>{await window.seek('#compareRequest'); await window.tap('a')})
     await page.locator('#compareRequest:focus').waitFor()
     assert.match(await panel(),/184 silver.*Masterwork.*length ≥ 86 cm.*#137.*cm.*Meets the request.*#136.*cm.*Needs length/is)
@@ -151,7 +150,8 @@ async function measure(page) {
     await click('#newSave')
     await page.locator('#slot0').waitFor()
     await click('#commissions')
-    await click('#openCustomers')
+    await click('[data-brief=personal-agnes]')
+    await click('#reviewRequest')
     await confirm('#declineRequest')
     assert(!agnes(await read()).accepted)
     await page.reload()
@@ -170,22 +170,22 @@ async function measure(page) {
     assert.equal(paid.dealSerial,136)
     console.log('150 buyers · compared both prices on pad, restored both saves, delivered #137 once and kept #136.')
     await seed(page,sample)
-    await book()
+    await book(false)
     const large = await read()
     assert.equal(large.customers.buyers.length,150)
     assert.equal(large.dealSerial,301)
     await checkRequests(allQuotes)
     await measure(page)
-    await click('[data-district="2"]')
-    await page.locator('[data-buyer]').last().click()
+    await page.locator('[data-brief^=personal-]').last().click()
+    await page.evaluate(()=>window.tap('left'))
     await shot('large-book')
-    assert(await page.locator('[data-buyer]:focus').evaluate(el=>{
+    assert(await page.locator('[data-brief]:focus').evaluate(el=>{
       const {top,bottom} = el.getBoundingClientRect()
       const list = el.parentElement.getBoundingClientRect()
       return top>=list.top-1 && bottom<=list.bottom+1 && top>=0 && bottom<=innerHeight
     }))
     assert.deepEqual(await read(),large)
-    console.log('150 buyers · 300 personal sales, 150 repeat quotes, town change, focus and read-only comparison passed.')
+    console.log('150 buyers · 300 personal sales, 150 repeat quotes, offer change, focus and read-only comparison passed.')
     assert.deepEqual(errors,[])
   } finally { await browser.close() }
 })().catch(e=>{console.error(e);process.exitCode=1})
