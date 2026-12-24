@@ -1388,3 +1388,8 @@ Added three approved-direction UX-05 images: base Refine station, quantity-popup
 ## 2026-12-24 · Confirm batch references and retain playable stages · e87af43
 
 Recorded owner confirmation of the existing UX-05 Refine quantity-popup and Smelt multi-select images. Updated the roadmap, reference gallery, decisions and handoff to protect the existing playable crafting stages across all tickets. UX-09 is now an optional outer-wrapper review only, with a no-change default and owner approval required for any isolated wrapper. The previous feedback board is retained as historical, not active guidance; the separately reviewed Hammer, Quench and Grind concepts are not committed. No game code, images, saves or numbered sandbox progress changed; no gameplay tests run. Documentation checks: reference paths, scoped diff and whitespace. UX-00A remains the next implementation action; UX-00H remains the gate for later tickets.
+
+
+## 2026-12-24 · Approve open-book Guild Ledger · c5a7348
+
+Replaced the UX-04 concept PNG with the owner-selected 1648 × 927 parchment open-book layout. Updated roadmap, reference gallery, decisions and session handoff to preserve Daybook/Work in Hand hierarchy, live financial and accepted-order records, dedicated Commissions/Assistants links and physical presence/discovery requirements. Checked exact selected image, all reference links, whitespace and docs-only diff. No runtime tests or gameplay changes; no numbered sandbox progress changed. Owner authorized merging to main. UX-00A remains the next implementation action; UX-00H remains the gate for the remaining UX tickets.

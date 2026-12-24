@@ -116,7 +116,7 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 | [UX-01](#ux-01--workshop-hud-and-navigation) | P0 | Workshop HUD is unobtrusive; global routes remain accessible | None |
 | [UX-02](#ux-02--navigation-audit-and-route-consolidation) | P0 | Remove *actual* duplicate interaction steps without losing shortcuts | UX-01 preferred |
 | [UX-03](#ux-03--customer-offer-hierarchy) | P0 | Portrait/story/offer first, exact terms still clear | None |
-| [UX-04](#ux-04--guild-ledger-information-architecture) | P0 | Ledger concentrates on records and business | UX-02 and UX-03 preferred |
+| [UX-04](#ux-04--guild-ledger-information-architecture) | P0 | Open-book Ledger concentrates on records and business | UX-02 and UX-03 preferred |
 | [UX-05](#ux-05--contextual-stations-and-workshop-affordances) | P1 | Workstations own their tasks and give useful in-world prompts | UX-02, UX-04 |
 | [UX-06](#ux-06--visual-system-and-typography) | P1 | Less competing gold ornament; readable hierarchy | UX-01, UX-03, UX-04 |
 | [UX-07](#ux-07--finished-blade-presentation) | P1 | Completion makes the blade the visual star | None; reuse existing inspect |
@@ -172,15 +172,15 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 ### UX-04 — Guild Ledger information architecture
 
-**Visual example:** [Open UX-04 concept reference](ux-examples/reference-images/UX-04-guild-ledger.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
+**Visual example:** [Owner-approved open-book Guild Ledger](ux-examples/reference-images/UX-04-guild-ledger.png) — selected 2026-12-24; illustrative layout, not production art or implemented gameplay. See [gallery notes](ux-examples/reference-images/README.md).
 
 **Problem.** The overview mixes apprenticeship, historical achievements, instructions, navigation buttons, travel routes and accounting.
 
-**Change.** Reorganize around **Journal / Orders / Accounts / Staff / Correspondence**, using a book-like hierarchy as an illustrative direction rather than requiring a page-turn animation. If existing tabs are retained, give each a clear task and single primary action. Surface the latest meaningful message and next unfinished work on the overview. Preserve routes for Refine, Smelt, Trade, Forge, Rest, Guild Poster, Market Rates, Food, Display, Yard, regional atlas and practice lessons, but let them live in contextual stations or an explicit assisted-walking/atlas destination list that requires arrival rather than duplicating them across panels. Do not lose instructional material.
+**Change (owner-approved open-book direction).** Use a restrained, parchment two-page ledger with the established Guild Ledger header, return to Workshop and contextual day/time/location. Organize its page tabs as **Overview / Accounts / Orders / Staff / Correspondence / Reference**. The Overview opens to a Daybook on the left (latest actually received correspondence and a compact cashbook showing live silver in hand, midnight payroll and balance after wages/debts) and Work in Hand on the right (accepted orders, actual progress/delivery readiness and a compact staff summary). Give each page a clear task; link to full cashbook and received correspondence. Keep Orders and Staff as record summaries with explicit links to the dedicated Commissions and Assistants interfaces, not duplicate order acceptance, crafting, delivery or staffing control surfaces. Reference provides the existing instructional, recipe and skill/perk information or routes to it. Preserve all full accounts, assets, debts, dated payments, obligations, legitimate business actions and career records; use real state, not the mockup's sample numbers, names or letter. No animation requirement; preserve responsive layouts and controller focus across the spine/pages. Do not expose hidden patrons, prospective referrals, or solicit introductions. Preserve routes for Refine, Smelt, Trade, Forge, Rest, Guild Poster, Market Rates, Food, Display, Yard, regional atlas and practice lessons, but let them live in contextual stations or an explicit assisted-walking/atlas destination list that requires arrival rather than duplicating them across panels. Do not lose instructional material.
 
 **Files:** `journal.ts`, `ledger.ts`, `account-book.ts`, `app.css`, `CAREER_INTERFACES.md`, `INPUT_ACTIONS.md` plus relevant tests.
 
-**Acceptance:** The ledger communicates a clear next action, full accounts and ongoing work; all prior station routes still reachable; focus, scrolling, controller page switching, save/load and resumes unchanged. Compare empty/new vs advanced apprentice vs independent veteran.
+**Acceptance:** The owner-approved open-book hierarchy is recognizable; the Daybook and Work in Hand show accurate summaries without duplicate management surfaces; all full accounts, debts, payroll and legitimate business functions remain accessible; the ledger communicates a clear next action and ongoing work; all prior station routes still reachable; focus, scrolling, controller page switching, save/load and resumes unchanged. Compare empty/new vs advanced apprentice vs independent veteran.
 
 **Stop:** No change to business rules.
 
@@ -336,6 +336,7 @@ and paid work resumption. Implement only UX-00A; report evidence and open a PR.
 | UX-01 | Owner-approved visual direction; implementation proposed | [Replacement workshop HUD](ux-examples/reference-images/UX-01-workshop-hud.png) retains top menu and bottom-left silver/reputation only. No runtime verification. |
 | UX-02 | Owner-approved Forge visual direction; implementation proposed | [Crafting-only Forge](ux-examples/reference-images/UX-02-forge-crafting.png): Dagger, Axe, Polearm, Mace, Sword, Tools; pre-forge silhouette, finished model only after completion. No runtime verification. |
 | UX-03 | Owner-approved Commissions board visual direction; implementation proposed | [Commissions board](ux-examples/reference-images/UX-03-commissions.png), grouped received offers and accepted work, read-only history, person and complete terms, presence/discovery rules intact. No runtime verification. |
-| UX-04, UX-06–08, UX-10 | Proposed; visual references prepared, no implementation | [Gallery](ux-examples/reference-images/README.md). No gameplay checks. |
+| UX-04 | Owner-approved open-book Ledger visual direction; implementation proposed | [Open-book reference](ux-examples/reference-images/UX-04-guild-ledger.png): Daybook and Work in Hand, full cashbook and records, links to Commissions and Assistants; no runtime verification. |
+| UX-06–08, UX-10 | Proposed; visual references prepared, no implementation | [Gallery](ux-examples/reference-images/README.md). No gameplay checks. |
 | UX-05 | Owner-approved Refine and Smelt station and batch visuals; implementation proposed | [Refine](ux-examples/reference-images/UX-05-refine.png), [quantity popup](ux-examples/reference-images/UX-05-refine-batch.png), [Smelt multi-select](ux-examples/reference-images/UX-05-smelt-batch.png). New batching behavior specified; no runtime verification. |
 | UX-09 | Owner decision: preserve playable stages; optional wrapper review only | Prior stage concepts superseded; no stage changes or wrapper approved. No runtime verification. |
