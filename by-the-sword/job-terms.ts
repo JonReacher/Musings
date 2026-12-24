@@ -1,4 +1,5 @@
 import { finishes, finishBonus, type Career } from './career'
+import { designLevels } from './progression'
 import { need } from './craft'
 import { matchTerms } from './patrol'
 import { matching, villagePay, visitors } from './shift'
@@ -23,7 +24,7 @@ export function patronTerms(job: PatronJob, day: number) {
     job.fee+' silver plus stock value on delivery.'
   return [
     'Forge one signed '+types[job.type].toLowerCase()+'. Use Inventory → Inspect → Deliver.',
-    'Smithing '+need(job.type,tier)+' · Tier '+tiers[tier-1]+'+ · '+metal+' or better'+(job.index === 8 ? ' · Masterwork required' : ''),
+    'Smithing '+Math.max(need(job.type,tier),designLevels[tier])+' · Tier '+tiers[tier-1]+'+ · '+metal+' or better'+(job.index === 8 ? ' · Masterwork required' : ''),
     scores,
     job.matchParts ? matchTerms(job) : job.request ? 'Requested parts and handling help earn a referral. Both are optional for pay.' : '',
     'Due day '+due+(job.due ? '' : ' if accepted today')+' · '+pay,
@@ -37,7 +38,7 @@ export function patronTerms(job: PatronJob, day: number) {
 // needs the last day on which the Deliver button will still work.
 export function villageTerms(s: Shop, order) {
   const i = order.id
-  const [, , readings, count, days, rep] = visitors[i]
+  const [, , readings, count, days] = visitors[i]
   const completed = s.shift.deliveries?.filter(o => o.id === i).length ?? 0
   const line = readings[completed % readings.length]
   const pieces = i < 2 ? [] : matching(s,i)
@@ -47,7 +48,7 @@ export function villageTerms(s: Shop, order) {
   const lines = [
     'Bring '+count+' '+goods+'. '+(i < 2 ? 'Forge → Tools · Any grade.' : 'Forge · Common or better.'),
     have+' / '+count+' in stock · Choose Deliver from stock in Commissions or Journal → Orders.',
-    (order.pay ?? villagePay(s,i))+' silver on delivery · +'+rep+' renown · +1 trust',
+    (order.pay ?? villagePay(s,i))+' silver on delivery · +1 trust · +1 renown'+(i<2?'':' (2 for all Masterwork)')+' within limits',
     'Deliver by end of day '+due+(order.due ? '' : ' if accepted today')+'. Missing it costs the order, 1 trust and 1 renown.',
   ]
   return { line, lines, have, count, pieces }

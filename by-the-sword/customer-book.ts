@@ -2,6 +2,8 @@ import { fenRoute } from './season-news'
 import { refusalDays, served, type Career } from './career'
 import { contestFor, contestReport, courseFor, courses, entryFee } from './contests'
 import { customerLine } from './customer-dialogue'
+import { earnedThisWeek, reputation, river } from './transactions'
+import { standingLimit, weeklyLimit } from './progression'
 import { districts } from './roster'
 import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
 import { contrastPurchase, latestPurchase, type Buyer, type CustomerRequest } from './customers'
@@ -14,7 +16,7 @@ import { previewAudience, promiseText, servicePanel, showingNote, witnessPicker 
 import { emblem } from './journal'
 import { confirmAction } from './pad-dialog'
 import { dated } from './patrol'
-import { tiers, types } from './smithy'
+import { forgeLevel, tiers, types } from './smithy'
 import { resaleBids, resaleFor } from './ownership'
 import './customer-book.css'
 
@@ -100,7 +102,7 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
   return '<section class="customerRequest"><div class="wordHead"><small>'+heading+'</small>'+
     '<b>'+price+' silver on delivery</b></div>'+
     '<strong>'+requestItem(terms)+'<br>'+requirements(terms)+'</strong>'+
-    '<div>Forge → Make for stock (Smithing '+skill(terms.need.type,tier)+'). Deliver here in Customers. No deadline.</div>'+
+    '<div>Forge → Make for stock (Smithing '+forgeLevel(state.shop!,terms.need.type,tier)+'). Deliver here in Customers. No deadline.</div>'+
     '<div class="requestWhy">Unequipped, outside sets and orders · '+price+' silver or less.</div>'+
     (history ? '<div class="requestWhy">'+history+'</div>' : '')+
     (terms.source ? '<div class="requestWhy">'+fenRoute(state.shop!)+' At the Forge choose the Blackfen billet and two wrought iron bars.</div>' : '')+
@@ -143,6 +145,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer, pr
     const trail = resale ? 'Sold #'+resale.itemId+' to '+escape(resale.to)+' for '+resale.price+' silver. See Collection.' :
       bid ? escape(bid.to)+' is bidding for #'+bid.itemId+'. Review the sale in Collection.' : ''
     const {type,slot} = need
+    const s = state.shop!
     const area = districts.find(d => d.regionId === b.regionId)!
     const local = buyers.filter(p => p.regionId === b.regionId)
     const reason = access(state,b)
@@ -241,7 +244,8 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer, pr
       }).join('')}</div>
       <div class="orderDetail" aria-live="polite">
         <div class="buyerHeading"><div class="cameo">${emblem('market')}${buyerPortrait(b.id)}</div>
-          <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)} · ${escape(b.town)}</div></div>
+          <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)} · ${escape(b.town)}
+          <br>${area.name} ${b.regionId===river?'renown':'standing'} ${reputation(state,b.regionId)}/${standingLimit(s.handForged,s.priorStanding)} · +${earnedThisWeek(s,b.regionId)}/${weeklyLimit} this week</div></div>
         ${servicePanel(state,b,service,sourceDeal)}
         ${wish ? '<p class="wish">“'+escape(wish)+'”</p>' : ''}
         ${request ? requestPanel(state,b,request,fits,witness) : stockOffer}
@@ -318,8 +322,11 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer, pr
       const rep = state.shop!.shift.rep
       if (!action()) return show(b,'This offer changed. Review your stock.')
       const stored = changed()
+      const receipt = latestPurchase(b)
       const news = hurt?.report.repairedBy ? b.faction+' trust restored. A new showing can lead to service again.' :
-        state.shop!.shift.rep > rep ? '+1 River Gate renown for your first public dagger.' : ''
+        [state.shop!.shift.rep > rep && '+'+(state.shop!.shift.rep-rep)+' River Gate renown.',
+          receipt?.standing && receipt.regionId !== river && '+'+receipt.standing+' standing in '+b.town+'.'
+        ].filter(Boolean).join(' ')
       show(b,stored ? news : 'Session only · Storage unavailable. '+news)
     }
     if (request) {

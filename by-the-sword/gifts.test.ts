@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { fresh, migrate } from './smithy'
 import { beginWork, resolveStage, timed } from './workpiece'
@@ -6,7 +7,7 @@ import { calendarMinute, claimItem, reputation, river } from './transactions'
 import { fit, known, place, sendGift, settleGifts, stock } from './gifts'
 
 const shop = fresh()
-Object.assign(shop, { xp: 1600, stamina: 160, end: 8, practice: 1 })
+Object.assign(shop, { xp: smithingXP(160), stamina: 160, end: 8, practice: 1 })
 shop.stock.fill(12)
 init(shop)
 let state: any = { shop, archive: [], silver: 20, skill: 0, royal: false }

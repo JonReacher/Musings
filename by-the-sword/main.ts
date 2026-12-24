@@ -1,3 +1,4 @@
+import { recordMilestones, restoreProgress } from './milestones'
 import { restoreCustomers } from './customers'
 import { requirements } from './customer-trade'
 import { invite } from './apprenticeship'
@@ -171,6 +172,7 @@ function save(){
    settleGifts(state)
    recordCommissionWork(state)
    invite(state)
+   recordMilestones(state)
    if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
  }
  persistCareer()
@@ -287,7 +289,7 @@ $('library').onclick=()=>{
  D.close();current=null;view();reset()
  const d=items[i];show(d)
  panel.innerHTML=`<small>COLLECTION · ${itemLabel(d)}</small><h1>${d.title||'Prototype'}</h1><p class="originalClient">${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
- <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?(d.trustGain?' · +'+d.trustGain+' personal trust':''):`<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
+ <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?(d.trustGain?' · +'+d.trustGain+' personal trust':''):`<br>${d.trustGain==null?'':'+'+d.trustGain+' trust · '}+${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
  panel.scrollTop=0
  ownershipPanel(panel,state,d,()=>{save();return stored})
@@ -327,7 +329,7 @@ function complete(trial:boolean){
  const edge=j.index===2?'':edgeReply(d.results?.grind)
  panel.innerHTML=status()+`<small>COMMISSION DELIVERED</small><h1>${j.title}</h1><p>“${d.verdict}${edge}”</p><div class="by">— ${j.client}</div>
  ${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<div class="by">Unnamed · '+d.unnamed+'</div>':''}
- <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>+${d.trustGain} trust · +${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
+ <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>${d.trustGain==null?'':'+'+d.trustGain+' trust · '}+${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
  connect();if($('upgrade'))$('upgrade').onclick=edit
@@ -368,7 +370,7 @@ if(trial[chosen]!==draft){tone(170);$('note').textContent='Look again. The '+(tr
 complete(true)}}
 import {atelier} from './atelier'
 import {portraits} from './portraits'
-import {fresh,level,migrate} from './smithy'
+import {fresh,level} from './smithy'
 import {workshop} from './workshop'
 import {apprenticeSpawn,riverGate} from './riverGate'
 import './menus.css'
@@ -398,9 +400,9 @@ state=career
 shopState=state.shop??=fresh()
 renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
 renderer.setPixelRatio(Math.min(devicePixelRatio,2))
-migrate(shopState)
-restoreSerials(state)
 restoreCustomers(state)
+restoreProgress(state)
+restoreSerials(state)
 // Correct the old title on saved letters and receipts without recreating their terms or promises.
 for(const record of [state.active,...(state.otherBriefs??[]),...state.archive]){
  if(record?.patronId==='mara'&&record.client==='Captain Mara')record.client='Lady Mara'

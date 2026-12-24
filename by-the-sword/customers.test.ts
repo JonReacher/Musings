@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { regulars } from './replay-fixture'
 import { profiles } from './roster'
@@ -240,7 +241,7 @@ console.log('Stale and reserved sales rejected. Restored books use all twelve to
 // Trade with the early contacts while the other 135 remain in the same career.
 let rounds = newCareer('independent',22)
 rounds.signature = {m:16,initials:'A'}
-Object.assign(rounds.shop,{xp:300, stock:Array(9).fill(180)})
+Object.assign(rounds.shop,{xp:smithingXP(30), stock:Array(9).fill(180)})
 rounds.shop.shift.rep = 2
 assert(produce(rounds.shop,1,1))
 assert(sellGoods(rounds,1,1))

@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { fresh } from './smithy'
 import { offers, refreshment, init, advance, delegate, deliver, rest } from './shift'
@@ -8,7 +9,7 @@ const state = {
 const s = state.shop,
   x = init(s)
 assert.equal(offers(s).length, 0)
-s.xp = 300
+s.xp = smithingXP(30)
 init(s)
 assert.equal(offers(s)[0].id, 0)
 assert.equal(s.assistant, false)
@@ -35,6 +36,8 @@ x.goods[0] += 50
 assert(deliver(state, order))
 assert(!deliver(state, order))
 assert.equal(state.silver, 41)
+assert.equal(x.rep,1)
+x.rep++ // Edwin still needs two.
 assert.equal(x.goods[0], 0)
 assert.equal(x.orders.length, 0)
 advance(state, 96)
@@ -78,7 +81,7 @@ rest(novice)
 assert.equal(early.orders.length, 0)
 early.orders.push({ id: 0, due: 5 }, { id: 1 })
 assert.equal(offers(novice.shop).length, 1)
-novice.shop.xp = 300
+novice.shop.xp = smithingXP(30)
 init(novice.shop)
 assert.equal(offers(novice.shop).length, 1)
 early.rep = 2
@@ -127,15 +130,15 @@ for (const [i, max] of [
     assert(produce(apprentice, i, 8))
     assert.equal(apprentice.stamina, i ? 12 : 36)
   }
-  assert.equal(apprentice.xp, max * 10)
+  assert.equal(apprentice.xp, smithingXP(max))
 }
-apprentice.xp = 1060
+apprentice.xp = smithingXP(106)
 assert(produce(apprentice, 0, 1))
-assert.equal(apprentice.xp, 1060)
+assert.equal(apprentice.xp, smithingXP(106))
 
 import { assign, assignments, cancelAssignment, advanceWork, forecast } from './shift'
 import { beginWork, resolveStage, timed } from './workpiece'
-const crew = { shop: { ...fresh(), helper: true, practice: 1, xp: 1200, end: 5 }, silver: 10 }
+const crew = { shop: { ...fresh(), helper: true, practice: 1, xp: smithingXP(120), end: 5 }, silver: 10 }
 const smith = crew.shop
 smith.stock.fill(10)
 const day = init(smith)

@@ -7,6 +7,7 @@ const { installPad } = require('./pad-fixture.cjs')
 // Start immediately after Nell's introduction, with three signed swords.
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
+    import { smithingXP } from './progression'
     import { newCareer } from './new-career'
     import { forge } from './campaign-fixture'
     import { customerQuotes, sellToCustomer } from './customer-trade'
@@ -27,9 +28,10 @@ buildSync({
     forge(s,0,[1,1,1,1])
     export const established = newCareer('independent',23)
     established.version = 14
+    established.playMs = 210000
     established.signature = s.signature
-    Object.assign(established.shop,{xp:400,stock:Array(9).fill(24)})
-    established.shop.shift.rep = 4
+    Object.assign(established.shop,{xp:smithingXP(70),stock:Array(9).fill(24)})
+    established.shop.shift.rep = 30
     established.shop.parts[3][0].push(2,3)
     forge(established,3,[2,1,1,6],[80,80,90])
     rest(established)
@@ -195,7 +197,7 @@ buildSync({
     await click('[data-district="1"]')
     await click('[data-buyer=collector]')
     assert.match(await page.innerText('[data-buyer=collector]'),/Tier III · 75 silver/)
-    assert.match(await panel(),/75 silver on delivery.*Tier III or higher.*Stepped pommel.*Smithing 40.*#1 · Tier II.*Needs Tier III.*92 silver for Tier IV/s)
+    assert.match(await panel(),/75 silver on delivery.*Tier III or higher.*Stepped pommel.*Smithing 70.*#1 · Tier II.*Needs Tier III.*92 silver for Tier IV/s)
     await shot('tier-offer')
     await confirm('#acceptRequest')
     await page.reload()
@@ -212,6 +214,10 @@ buildSync({
     await confirm('[data-deliver]')
     const paid = await read()
     const sale = paid.customers.buyers.find(b=>b.id==='collector').sale
+    assert.equal(paid.milestones.tierOpenedMs[3],210000)
+    assert(paid.playMs>paid.milestones.tierOpenedMs[3])
+    assert.equal(sale.standing,1)
+    assert.equal(paid.regions.woolford,1)
     assert.deepEqual([sale.id,sale.agreement.terms.tier,sale.paid,paid.silver],[2,3,75,75])
     assert.deepEqual(paid.shop.items.map(i=>i.id),[1])
     assert.deepEqual(errors,[])

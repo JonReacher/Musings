@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import {beginWork,resolveStage,timed} from "./workpiece"
 import assert from 'node:assert/strict'
 import {progress,score,durationMs,quench} from './heat'
@@ -31,7 +32,7 @@ for(const [skill,low,high,margin] of [[12,52,68,25],[37,54,66,23],[62,56,64,21]]
       const grade=Math.max(0,cap-penalty)
       assert.equal(outcome.grade,grade)
       const s=fresh()
-      s.practice=1;s.xp=skill*10;s.end=8;s.stock.fill(10)
+      s.practice=1;s.xp=smithingXP(skill);s.end=8;s.stock.fill(10)
       let saves=0
       const save=()=>{saves++},state={shop:s}
       assert(beginWork(s,0,[1,1,1,1],{m:16,initials:""},1,save))

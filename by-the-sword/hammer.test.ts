@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { hammer, inspect, pattern, cue, type Trace } from './hammer'
 import { fresh } from './smithy'
@@ -7,7 +8,7 @@ import { quench } from './heat'
 import { calendarMinute } from './transactions'
 
 const shop = fresh()
-Object.assign(shop, { xp: 2200, end: 8, practice: 1, items: [] })
+Object.assign(shop, { xp: smithingXP(220), end: 8, practice: 1, items: [] })
 shop.stock.fill(8)
 init(shop)
 const save = () => {}

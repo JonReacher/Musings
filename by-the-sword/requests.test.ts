@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { nextMorning, forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
@@ -148,7 +149,7 @@ console.log('Frozen agreement across changing preferences and purse. Rejected st
 const retry = reload(s)
 rest(retry)
 const shop = retry.shop
-shop.xp = 450
+shop.xp = smithingXP(45)
 assert(acceptRequest(retry,aldith))
 assert(beginWork(shop,0,[1,1,1,6],retry.signature,1,()=>{}))
 const strikes = [0,0,1,1,2,2].map(zone => ({zone,elapsed:600}))
@@ -198,7 +199,7 @@ console.log('Split clock agreed. The second purchase opened a distant lead with 
 for (const type of [1,2,4]) {
   const shop = newCareer('independent',22)
   shop.signature = {m:16,initials:'A'}
-  Object.assign(shop.shop,{xp:700,stock:Array(9).fill(20)})
+  Object.assign(shop.shop,{xp:smithingXP(70),stock:Array(9).fill(20)})
   const b = buyer(shop,'osric')
   b.budget = 150
   b.need = {type,slot:0,part:1,line:'First order'}
@@ -217,17 +218,17 @@ for (const type of [1,2,4]) {
 // or reputation on either side of each threshold, then collect every fee.
 const atelier = newCareer('independent',23)
 atelier.signature = {m:16,initials:'A'}
-Object.assign(atelier.shop,{xp:1000,end:3,stock:Array(9).fill(24)})
+Object.assign(atelier.shop,{xp:smithingXP(100),end:3,stock:Array(9).fill(24)})
 const collector = state => request(state,'collector')
 const plain = collector(atelier)
 assert.deepEqual([plain.need.type,plain.need.slot,plain.need.part,plain.tier,plain.price],[3,3,6,1,41])
-atelier.shop.shift.rep = 10
+atelier.shop.shift.rep = 85
 atelier.shop.parts[3][3].push(2,3,4,5)
 assert.deepEqual(collector(atelier),plain,'The stepped pommel cannot also set a higher tier')
 atelier.shop.parts[3][0].push(2,3,4,5)
-for (const [tier,skill,renown,pay] of [[1,10,0,41],[2,25,2,58],[3,40,4,75],[4,55,6,92],[5,100,10,110]]) {
+for (const [tier,skill,renown,pay] of [[1,10,0,41],[2,50,15,58],[3,70,30,75],[4,80,50,92],[5,100,85,110]]) {
   const branch = reload(atelier)
-  branch.shop.xp = 10*skill
+  branch.shop.xp = smithingXP(skill)
   branch.shop.shift.rep = renown
   const job = collector(branch)
   assert.deepEqual([job.tier,job.price,job.need,job.minimum],[tier,pay,plain.need,75])
@@ -290,7 +291,7 @@ assert(!deliverRequest(reload(portable),promisedFit))
 assert.deepEqual([portable.silver,buyer(portable,'collector').sale.id],[110,right.id])
 assert.deepEqual(portable.shop!.items.map(i=>i.id),[cheaper.id])
 rest(portable)
-portable.shop!.shift.rep = 10
+portable.shop!.shift.rep = 85
 assert.deepEqual([collector(portable).need.type,collector(portable).tier,collector(portable).price],[0,1,110])
 
 // Accepting early keeps the original price, including pre-tier saves.
@@ -307,8 +308,8 @@ assert.equal(legacy.silver,41)
 const court = newCareer('independent',22)
 court.royal = true
 court.signature = atelier.signature
-Object.assign(court.shop,{xp:700,stock:Array(9).fill(24),blackfen:{day:1}})
-court.shop.shift.rep = 10
+Object.assign(court.shop,{xp:smithingXP(70),stock:Array(9).fill(24),blackfen:{day:1}})
+court.shop.shift.rep = 85
 court.shop.parts[0][1].push(2)
 const king = buyer(court,'edric')
 court.travel = {destinations:[king.town]}
@@ -328,16 +329,16 @@ console.log('A lower-tier piece stayed in stock. Stored prices, a repeat sword a
 // In Thornburh the same king can open with a sword or a standard.
 // Check both prices at the bench, including the full cost of Tier V.
 function establishedSmith(seed:number, id:string) {
-  const s = workshop(seed,1300)
+  const s = workshop(seed,smithingXP(130))
   s.shop.end = 5
   for (const type of [0,2]) for (const parts of s.shop.parts[type]) parts.push(2,3,4,5)
   s.travel = {destinations:[buyer(s,id).town,'Acworth']}
-  s.shop.shift.rep = 10
+  s.shop.shift.rep = 85
   return s
 }
 for (const [seed,type,prices] of [[42,0,[133,210,288,365,442]],[22,2,[105,164,223,282,342]]] as const) {
   const s = establishedSmith(seed,'markus')
-  for (const [i,standing] of [0,2,4,6,10].entries()) {
+  for (const [i,standing] of [0,15,30,50,85].entries()) {
     const branch = reload(s)
     branch.shop.shift.rep = standing
     const terms = request(branch,'markus')

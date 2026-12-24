@@ -90,6 +90,7 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
         const m = p.merchant
         return '<div class="stallReceipt"><div><b>'+p.client+' · #'+p.id+' '+types[p.type!]+'</b>'+
           '<br>Day '+p.day+' · '+district(m.town).name+' · '+m.ask+' · '+m.gross+' less '+m.fee+' commission'+
+          (p.standing!=null ? ' · +'+p.standing+(m.regionId==='river-gate'?' renown':' standing') : '')+
           (m.serviced ? '<br>Edge restored on day '+m.serviced : '')+'</div><strong>+'+p.paid+' silver</strong>'+
           (due.includes(p) ? current==='Acworth' ? '<button data-repair="'+p.id+'">Restore edge · 30 min · +'+repairFee+
             ' silver</button>' : '<span>Repair waiting at home</span>' : '')+'</div>'

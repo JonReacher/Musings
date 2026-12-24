@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { rest } from './shift'
 import { readFileSync } from 'node:fs'
@@ -64,7 +65,7 @@ assert.equal(naming(s,{...s.active,occasion:{firstRank:1}},blade).honor.rank,2)
 const fullGroup = { archive: Array.from({length:10},(_,i)=>({honor:{rank:i+31}})) }
 assert(!naming(fullGroup,s.active,blade).honor)
 const apprentice = smith()
-apprentice.shop.xp = 760 // one level short of mastery for this Tier II blade
+apprentice.shop.xp = smithingXP(76) // one level short of mastery for this Tier II blade
 assert(acceptCommission(apprentice,6))
 const capped = forge(apprentice,0,parts,undefined,apprentice.active)
 const unnamed = deliver(apprentice,false,capped).archive[0]

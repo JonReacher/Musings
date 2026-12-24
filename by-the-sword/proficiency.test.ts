@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { acceptCommission, deliver, recordCommissionWork } from './career'
 import { setBench } from './commission-work'
@@ -24,7 +25,8 @@ function passes(sweep: number, offset = 0) {
 }
 function reserve(smithing: number, tier = 1, type = 0) {
   const shop = fresh()
-  Object.assign(shop, {xp:smithing * 10, practice:1, end:smithing > 75 ? 8 : 2, items:[]})
+  Object.assign(shop, {xp:smithingXP(smithing), practice:1, end:smithing > 75 ? 8 : 2, items:[]})
+  shop.legacyDesigns = true // Check old reservations below the new discovery levels.
   shop.stock.fill(8)
   init(shop)
   const parts = shop.parts[type].map(slot => {
@@ -101,7 +103,7 @@ function run(smithing: number, offset: number, version: 0 | 1 | 2) {
     }
   }
   assert.deepEqual([shop.stock[1], shop.stock[4], shop.stamina, calendarMinute(shop)], [7,4,40,690])
-  assert.equal(shop.xp - smithing * 10, smithing === 62 ? 0 : 21)
+  assert.equal(shop.xp - smithingXP(smithing), smithing === 62 ? 0 : 21)
   assert.equal(shop.items.length, 1)
   const item = shop.items[0]
   if (version === 2 && offset && smithing <= 62) {
@@ -131,7 +133,7 @@ console.log('Tier I controls, early and late traces, old saves, grades, XP, cost
 // Set work aside, gain XP elsewhere and return. A novice miss stays a miss.
 const held = reserve(12)
 setBench(held, 'another-order')
-held.xp = 620
+held.xp = smithingXP(62)
 const shop = migrate(JSON.parse(JSON.stringify(held)))
 setBench(shop, undefined, 1)
 const piece = shop.pending[0], c = piece.challenges

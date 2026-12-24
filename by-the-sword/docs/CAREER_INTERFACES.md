@@ -4,9 +4,15 @@ For new development consult the [sandbox design](GAME_DESIGN.md#sandbox-career),
 
 ## Save ownership
 
-The browser key remains `makers-career-v2`. Automatic and named saves use `career.ts`’s `saveVersion` (14). Load through `smithy.migrate(shop)` and `shift.init(shop)`. Existing finished items stay in `shop.items` even without stage data. The legacy field `shop.practice` counts ordinary nail work and gates the signature in apprenticeships and earlier careers. The separate practice saves are never read. Do not use them to seed careers.
+The browser key remains `makers-career-v2`. Automatic and named saves use `career.ts`’s `saveVersion` (14). Load through [restoreProgress](../milestones.ts), which calls `smithy.migrate(shop)`, and `shift.init(shop)`. Existing finished items stay in `shop.items` even without stage data. The legacy field `shop.practice` counts ordinary nail work and gates the signature in apprenticeships and earlier careers. The separate practice saves are never read. Do not use them to seed careers.
 
 All changes to a single work action belong in one save. Stage operations call the supplied synchronous `save(): void` themselves. Other operations below mutate in memory. The UI must save after the complete transaction, as in `main.ts` and `ledger.ts`. Browser storage failures leave a session-only game. There is no cross-tab locking.
+
+### Progression and play time
+
+- [Personal XP](../progression.ts) uses `shop.xpCurve = 1`. Missing means ten XP per level. Convert the old level and fractional progress once. Existing learned parts remain usable and paid challenges keep their original timing. Staff XP and guild points use their own rules.
+- `shop.handForged` counts new personal completions. Earlier careers use their highest existing regional score as a starting allowance, capped at 100. [Transactions](../transactions.ts) own all positive awards. Store the week number and actual gains by region in `shop.standingWeek`. Save a receipt’s actual award even when zero. Keep trust, introductions, wages and payment independent.
+- [First observations](../milestones.ts) sample `playMs` at save time. Use [the field guide](CAREER_PACING.md#human-check) to compare standing, usable designs, actual buyer requests and completion times. Keep the times through export, restore and succession.
 
 ### Portable saves
 

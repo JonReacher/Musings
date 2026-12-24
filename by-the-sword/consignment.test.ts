@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { accounts } from './accounts'
 import { sellStock } from './apprenticeship'
@@ -49,7 +50,7 @@ for (let i=0;i<3;i++) recordDemand(s,river,knife)
 assert(stallQuote(s,knife,'Acworth','Fair').chance<quotes[1].chance/2)
 advanceMinutes(s,7*1440)
 assert.equal(stallQuote(s,knife,'Acworth','Fair').chance,quotes[1].chance)
-const levy = workshop(23,700)
+const levy = workshop(23,smithingXP(70))
 const pole = forge(levy,2,[1,1,1])
 const peace = stallQuote(levy,pole,'Wulfhamstead','Fair')
 advanceMinutes(levy,21*1440)

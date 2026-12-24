@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { acceptCommission, deliver, evaluatePatron, recordCommissionWork } from './career'
 import { fresh, grade } from './smithy'
@@ -22,7 +23,7 @@ function forge(index: number, draft = preset(0, requestFor(index)!.intent),
   options: {poor?: boolean, parts?: number[], heat?: number, smith?: number} = {}) {
   const shop = fresh()
   const state: any = {shop, signature:{m:16, initials:''}, silver:0, count:index, skill:1, archive:[], finish:0}
-  Object.assign(shop, {practice: 1, xp: (options.smith ?? 12) * 10, items: []})
+  Object.assign(shop, {practice: 1, xp: smithingXP(options.smith ?? 12), items: []})
   shop.stock[1] = 1; shop.stock[4] = 4
   init(shop)
   const save = () => recordCommissionWork(state)

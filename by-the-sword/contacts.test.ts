@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { askWren, buyLot, daggers, lotOffer, pairQuote, sellPair, showDraw, wharf } from './contacts'
 import { fresh, finishedItem } from './smithy'
@@ -96,7 +97,7 @@ assert(!buyLot(buyer,'wulfric',iron.minute))
 assert.equal(buyer.silver,42)
 assert.equal(buyer.shop.stock[4],2)
 assert.equal(buyer.shop.lots[4].length,2)
-Object.assign(buyer.shop,{xp:150,practice:1})
+Object.assign(buyer.shop,{xp:smithingXP(15),practice:1})
 buyer.shop.stock[1] = 1
 assert(!beginWork(buyer.shop,0,[1,1,1,1],mark,1,assert.fail))
 rest(buyer)

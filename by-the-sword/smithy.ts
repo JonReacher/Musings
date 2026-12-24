@@ -1,3 +1,4 @@
+import {designLevels,smithingLevel,smithingXP} from './progression'
 import {creditLessons,spareStamina,spareStock} from './opening'
 import {reserved, type WeaponSet} from './sets'
 import {barsPerBillet,billet,bundles} from './billets'
@@ -10,6 +11,14 @@ export const slots=[['Blade','Guard','Grip','Pommel'],['Head','Shaft','Binding']
 export const tiers=['I','II','III','IV','V']
 export const grade=(v:number)=>(v-1)%5+1
 export function migrate(s:Shop){
+ if(!s.xpCurve){
+   // Keep the level, partial progress and every previously learnt fitting.
+   const old=Math.floor(s.xp/10)
+   s.xp=smithingXP(old)+Math.floor((s.xp%10)*(smithingXP(old+1)-smithingXP(old))/10)
+   s.xpCurve=1
+   s.legacyDesigns=s.parts.some(family=>family.some(slot=>slot.some(t=>t>1)))
+   s.handForged=0
+ }
  const a=s.apprentice
  if(a?.firstLightDelivered)s.independent??={}
  // A pre-credit smith who already reached dagger skill by local trade
@@ -25,10 +34,13 @@ export function migrate(s:Shop){
 export const thamaskeneSkill=100
 export const perks: [number,string,string][]=[[10,'Charcoal Burner','Extra charcoal each batch'],[25,'Steel Maker','Direct steel recipe with crude iron returned'],[50,'Journeyman','First mace designs available'],[75,'Curious Smith','Double discovery chance'],[thamaskeneSkill,'Thamaskene','Refine the highest grade'],[125,'Practical Refiner & Smelter','Half stamina for both tasks']]
 export function fresh(){
- return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:120,xp:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,helper:false,assistant:false,energy:100,helperXP:0,
+ return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:120,xp:0,xpCurve:1,handForged:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,helper:false,assistant:false,energy:100,helperXP:0,
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh> & {
+ priorStanding?:number
+ legacyDesigns?:boolean
+ standingWeek?:{week:number; earned:Record<string,number>}
  seasons?: import('./seasons').Campaign[]
  financing?: import('./venture').Financing
  apprentice?: import('./apprenticeship').Apprenticeship
@@ -46,7 +58,7 @@ export type Shop=ReturnType<typeof fresh> & {
  forgeOrder?: string | null
 }
 export const limit=(s:Shop)=>25+s.end*25
-export const level=(s:Shop)=>Math.min(limit(s),Math.floor(s.xp/10))
+export const level=(s:Shop)=>Math.min(limit(s),s.xpCurve?smithingLevel(s.xp):Math.floor(s.xp/10))
 export const points=(s:Shop)=>2+Math.floor(level(s)/15)-s.end
 export const ready=(s:Shop)=>(!!s.independent||s.practice>0)&&level(s)>=5
 export const skill=(s:Shop)=>s.assistant?Math.floor(s.helperXP/10):level(s)
@@ -58,7 +70,7 @@ export function spend(s:Shop,n:number,base:number,main=false,ceiling=Infinity){
  s.energy-=n;s.helperXP+=base
  return 'Mira +'+base+' XP'}
  if(s.stamina<n)return ''
- const gain=Math.max(0,Math.min(Math.min(limit(s),ceiling)*10-s.xp,Math.round(base*.5*(1+s.end*.1))))
+ const gain=Math.max(0,Math.min(smithingXP(Math.min(limit(s),ceiling))-s.xp,Math.round(base*.5*(1+s.end*.1))))
  s.stamina-=n;s.xp+=gain
  return gain?'+'+gain+' Smithing XP':level(s)>=ceiling?'Mastered · No XP':'Raise Endurance for more XP'}
 export function recipes(s:Shop){
@@ -88,7 +100,7 @@ export function refine(s:Shop,i:number){
  const recipe=refiningCosts(s)[i]
  if(!canRefine(s,recipe))return ''
  const {input:[a,n],output:[b,k],min,energy,charcoal,crude}=recipe
- const result=spend(s,energy,10+i*2,false,30+min)
+ const result=spend(s,energy,10+i*2,false,30)
  if(!result)return ''
  s.stock[a]-=n;s.stock[b]+=k;s.stock[1]-=charcoal;s.stock[3]+=crude
  return result+' · +'+k+' '+materials[b]+(crude?' · +'+crude+' Crude iron':'')}
@@ -100,14 +112,14 @@ export function take(s:Shop,i:number){
 export function smelt(s:Shop,i:number){
  const item=s.items[i]
  if(!item||item.returnDeal||reserved(s,item.id)||!s.stock[1]||(!s.assistant&&spareStamina(s)<cost(s,16)))return ''
- let result=spend(s,cost(s,16),14+item.tier*4,false,20+10*item.tier)
+ let result=spend(s,cost(s,16),14+item.tier*4,false,30)
  if(!result)return ''
  take(s,i);s.stock[1]--
  const mat=item.id?item.tier+3:Math.max(4,item.tier+2)
  s.stock[mat]+=2;result+=' · +2 '+materials[mat]
  const pool=s.parts[item.type]
  function learn(){
- const candidates=pool.flatMap((row,j)=>tiers.map((_,k)=>[j,k+1]).filter(([,v])=>!row.includes(v)))
+ const candidates=pool.flatMap((row,j)=>tiers.map((_,k)=>[j,k+1]).filter(([,v])=>!row.includes(v)&&level(s)>=designLevels[v]))
  if(!candidates.length)return ''
  const low=Math.min(...candidates.map(a=>a[1]))
  const options=candidates.filter(a=>a[1]<=Math.max(low,item.tier))
@@ -131,10 +143,13 @@ export function design(t:number,p:number[],source?:string){
  const tier=Math.max(...p.map(grade)),d=need(t,tier),[b,g,h,a=1]=p.map(v=>grade(v)+(v>5?.5:0))
  return {tier,d,...forgeCost(t,tier,!!source),stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
 }
+export function forgeLevel(s:Shop,type:number,tier:number){
+ return Math.max(need(type,tier),s.legacyDesigns?0:designLevels[tier])
+}
 export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number,source?:string){
  if(!slots[t]||!Number.isInteger(count)||count<1||count>5||s.pending.length)return false
- const {d,mat,bars,charcoal,energy}=design(t,p,source)
- return !!stamp&&ready(s)&&level(s)>=d&&spareStamina(s)>=energy*count&&
+ const {tier,mat,bars,charcoal,energy}=design(t,p,source)
+ return !!stamp&&ready(s)&&level(s)>=forgeLevel(s,t,tier)&&spareStamina(s)>=energy*count&&
  s.stock[1]>=charcoal*count&&s.stock[mat]>=bars*count&&
  (!source || (billet(source)?.material===mat&&bundles(s,source)>=count))&&
  p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))}

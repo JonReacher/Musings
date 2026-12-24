@@ -227,7 +227,7 @@ Make early swords difficult to execute while keeping a serviceable knife saleabl
 
 For the first experiment use 55%, 65%, 78%, 90% and 100% of the mastered window at 0, 10, 25, 40 and 50 Smithing levels above the requirement. Interpolate between points. Try today's 360/231/144 ms hammer windows by tier group, 167 ms quench and 320 ms grind release at mastery. Check the shortest novice windows on controller and slower hardware before accepting them. Keep a recoverable miss and a path out of empty stock. Do not also increase XP, stamina, time or material costs in this experiment.
 
-The [second experiment](SKILL_AND_TIMING_BASELINE.md#harder-opening-for-longer-weapons) keeps that curve for daggers. Halve the initial windows and tighten partial credit on other weapons. Reach the former novice setting at Smithing 100 for a Tier I sword. Later, measure a fresh career against a target of one to two hours to reach that level. Leave XP and prices alone in this pass.
+The [second experiment](SKILL_AND_TIMING_BASELINE.md#harder-opening-for-longer-weapons) keeps that curve for daggers. Halve the initial windows and tighten partial credit on other weapons. Reach the former novice setting at Smithing 100 for a Tier I sword. The [career pacing check](CAREER_PACING.md) targets at least eight to ten hours of play for Smithing 100 and separately for full renown. Record first offers using saved play time.
 
 ### The first skill upgrades
 
@@ -560,12 +560,12 @@ A buyer can pay for a specific part and a minimum score in the stage they value.
 | Minimum tier | Reputation | Base purse | Smithing for a dagger | Ordinary dagger price |
 | --- | ---: | ---: | ---: | ---: |
 | I | 0 | Any | 10 | 41 silver or the buyer’s limit |
-| II | 2 | 50 | 25 | 58 silver |
-| III | 4 | 90 | 40 | 75 silver |
-| IV | 6 | 115 | 55 | 92 silver |
-| V | 10 | 140 | 100 | 110 silver |
+| II | 15 | 50 | 50 | 58 silver |
+| III | 30 | 90 | 70 | 75 silver |
+| IV | 50 | 115 | 80 | 92 silver |
+| V | 85 | 140 | 100 | 110 silver |
 
-Use the [weapon’s own Smithing requirement](../craft.ts). Tier V also needs the skill to refine Thamaskene steel. Keep the named fitting and any requested change from the last purchase. The smith must have learned a design of the higher tier in a remaining slot. The highest part determines the [weapon’s tier and metal](#recipe-book). Having the supplies on hand can wait until forging.
+Use the greater of the [family difficulty](../craft.ts) and the [tier’s discovery level](../progression.ts). A smith may learn a fitting before they have enough standing for an order. Compare the [simulations and timed playtest](CAREER_PACING.md). Keep the named fitting and any requested change from the last purchase. The smith must have learned a design of the higher tier in a remaining slot. The highest part determines the [weapon’s tier and metal](#recipe-book). Having the supplies on hand can wait until forging.
 
 **Who can pay for the best steel?** Add the [household allowance](CHARACTERS.md#household-funds) to the buyer’s personal draw. Tier IV and V swords pay 365 and 442 silver. Polearms pay 282 and 342. Each of the three reigning monarchs can fund even the higher standard of 448 silver for a sword. A landed household can always buy a Tier IV sword or a Tier V polearm. A Tier V sword may use more than the estate can spare. Keep the same three purposes per buyer. For example, Markus can order a polearm for his road wardens. Edric still wants swords and a mace.
 
@@ -796,7 +796,7 @@ Walk by clicking the floor, tapping a station or using WASD and E. The five stat
 
 ### Two kinds of progress
 
-Smithing records practice. Each ten XP earns a level up to a learning limit of 25 plus 25 per Endurance point. Every Endurance point adds 10% to base XP. Each 15 levels grants a point to spend on Endurance. Guild points instead record deliveries and trial success, governing signatures and patron introductions. Earlier careers keep guild standing, silver and collections when they start the workshop.
+Smithing records practice. [XP per level](../README.md#smithing-and-regional-reputation) rises with skill. The learning limit is 25 plus 25 per Endurance point. Every Endurance point adds 10% to base XP. Each 15 levels grants a point to spend on Endurance. Guild points instead record deliveries and trial success, governing signatures and patron introductions. Earlier careers keep guild standing, silver and collections when they start the workshop.
 
 | Smithing | Automatic benefit |
 | --- | --- |
@@ -910,7 +910,7 @@ The forge header shows current skill alongside silver and stamina. Free Forge la
 
 Forge → Tools opens the same catalog from the anvil and the family bar. Select a good and one to ten batches. Each batch yields ten nails or four horseshoes. The action panel quotes ore, stamina, duration and expected silver. Making a batch leaves the entire quantity in stock. An accepted order shows the stock count and deadline. Deliver it in Village orders. Production & staff retains delegation, inventory and sales. Free Forge has its own tool inventory.
 
-Renown uses the existing reputation field. The journal checks each new offer against current renown, including offers that were waiting in an older save. Accepted orders retain their deadlines and payment. Above Smithing 29, the carpenter visits at zero renown. The stablemaster needs 2, the merchant 5 and the steward 10 plus merchant trust. Patron introductions have separate minimums, from 0 for the first commission to 20 for King Edric, who still requires the guild progression. Each completed career patron commission grants one renown in addition to guild points.
+Renown uses the existing reputation field. The journal checks each new offer against current renown, including offers that were waiting in an older save. Accepted orders retain their deadlines and payment. Above Smithing 29, the carpenter visits at zero renown. The stablemaster needs 2, the merchant 5 and the steward 10 plus merchant trust. Patron introductions and court proof have their own requirements. Each named commission grants one standing, or two for a strong on-time Masterwork, within [regional limits](../README.md#smithing-and-regional-reputation).
 
 The original three-second night sky has been replaced by the [cot transition](#the-working-day). The animation adds no game time. Saved designs retain numeric IDs even when labels change.
 
@@ -920,4 +920,4 @@ Visit the straw knight in the yard using the journal or walk up and press E. The
 
 Three contacts complete the assessment. Progress belongs to the individual piece and survives changing items and reloading. Further actions are practice and keep the assessment at 100%. Inventory and the 3D stockroom show each piece’s status. Select Test, Continue test or Practice from Inventory to visit the yard with that piece without changing your equipment. Leave or Escape returns to walking. The trial awards no XP, silver or renown and costs no stamina or stock.
 
-Personal work grants half the former base XP, rounded after Endurance. Existing levels are preserved. Nails cost 8 stamina per batch and teach up to Smithing 10. Horseshoes cost 11 and teach up to 25. Refining teaches up to 30 levels above the recipe requirement. Salvage teaches up to 20 plus 10 per tier. Each custom piece costs 20 stamina and teaches up to 50 levels above the design requirement. A full stamina bar covers five pieces. Mastered work still produces saleable goods. The separate introduction lends Smithing 5 for signing and 100 for its commission.
+Personal work grants half the former base XP, rounded after Endurance. Existing levels are preserved. Nails cost 8 stamina per batch and teach up to Smithing 10. Horseshoes cost 11 and teach up to 25. Refining and salvage teach to 30. A personal completion teaches up to 50 levels above the design difficulty. See the current [stamina costs](#recipe-book). Mastered work still produces saleable goods. The separate introduction lends Smithing 5 for signing and 100 for its commission.

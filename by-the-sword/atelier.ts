@@ -26,7 +26,7 @@ import {emblem} from './journal'
 import {partName} from './partNames'
 import {nominal,ranks,value,gradeBar} from './craft'
 import {work,busy} from './shift'
-import {types,slots,materials,tiers as roman,forgeCost,design,grade,level,ready,migrate} from './smithy'
+import {types,slots,materials,tiers as roman,forgeCost,forgeLevel,design,grade,level,ready,migrate} from './smithy'
 import './atelier.css'
 const $=id=>document.getElementById(id) as any
 const simple=t=>slots[t].map(()=>1)
@@ -134,6 +134,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  const locked=p.some((v,i)=>v&&!s.parts[t][i].includes(grade(v)))
  if(billet(sources.get(t))?.material!==d.mat)sources.delete(t)
  const source=billet(sources.get(t))
+ const required=forgeLevel(s,t,d.tier)
  const normal=nominal(l,d.d),minutes=Object.values(stageMinutes(d.tier)).reduce((sum,n)=>sum+n,0)
  const reason=
    s.pending.length?'Open the Forge to resume unfinished work':
@@ -141,7 +142,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    !inForge()?'Visit Forge to craft':
    !ready(s)?(s.independent?'Reach Smithing 5 to choose a mark':'Make nails and reach Smithing 5'):
    !user.signature?'Choose a mark at the Forge':
-   l<d.d?'Requires Smithing '+d.d:
+   l<required?'Requires Smithing '+required:
    t===3&&daggerWait(s,state.travel)?daggerWait(s,state.travel):
    locked?'Learn this tier at Smelt':
    s.stamina<d.energy?'Need '+d.energy+' stamina · Rest at the cot':
@@ -229,7 +230,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  })
  return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" '+(requested?'data-requested ':'')+'aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+(requested?' requested':'')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':'<small class="lock">Locked</small>')+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?
- '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<d.d?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div>'+(draft||hasMeasurements(item)&&stock?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):'')
+ '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<required?'Locked':'Max · '+ranks[normal]+' · '+value(t,d.tier,normal)+' silver')+'</span></div>'+(draft||hasMeasurements(item)&&stock?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):'')
  if(s.independent&&state.customers&&!order&&!stock){
    const advice=document.createElement('p')
    advice.className='preferred marketPlan'

@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
 import { acceptRequest, customerQuotes, declineRequest, deliverRequest, requestFits, requestFor,
@@ -87,7 +88,7 @@ console.log('Eight openings after refusing Mara · both local shapes and both ro
 // customers when the newest one runs out. Wren keeps her own entrance.
 const stops:number[] = []
 for (const seed of seeds) {
-  const s = workshop(seed,700)
+  const s = workshop(seed,smithingXP(70))
   const all = s.customers!.buyers
   const chain = [buyer(s,'osric')]
   let firstStop = 0
@@ -205,7 +206,7 @@ assert.equal(premium.contrast?.from,124)
 assert.deepEqual(premium.contrast,{slot:2,part:6,from:124})
 for (const alter of [
   s=>agnes(s).budget = 170,
-  s=>s.shop.xp = 619,
+  s=>s.shop.xp = smithingXP(62)-1,
   s=>agnes(s).repeats.at(-1).results.hammer.score = 89,
   s=>declineRequest(s,ordinary),
   s=>acceptRequest(s,ordinary),
@@ -305,7 +306,7 @@ console.log('Same wealthy shop · solo +131 with a billet, specialist sold the s
 // A smaller purse funds either an ordinary sword and entry or the
 // Masterwork alone. Measure both real presets through the station scorers.
 const tight = servedWorld(42)
-tight.shop.xp = 620
+tight.shop.xp = smithingXP(62)
 const fast = masterworkOffer(tight,agnes(tight))!
 assert.equal(fast.masterwork,'double')
 assert.equal(fast.price,172)
@@ -359,7 +360,7 @@ console.log('150 buyers, 600 directed contacts, 300 customer sales, 150 open req
 
 // Keep the same 150 people, purses and purchase histories. A renowned
 // smith with every design can still fill all three purposes for each.
-Object.assign(sample.shop,{xp:1300,end:5})
+Object.assign(sample.shop,{xp:smithingXP(130),end:5})
 for (const family of sample.shop.parts) for (const row of family) row.push(2,3,4,5)
 const totals = [0,0,0,0,0]
 const upgradedFamilies = new Set<number>()
@@ -367,7 +368,7 @@ for (let round=0;round<3;round++) {
   for (const b of sample.customers.buyers) {
     sample.shop.shift.rep = 0
     const early = requestFor(sample,b)!
-    sample.shop.shift.rep = 10
+    sample.shop.shift.rep = 85
     const job = requestFor(sample,b)!
     assert.deepEqual(job.need,early.need)
     assert.deepEqual(job.contrast,early.contrast)

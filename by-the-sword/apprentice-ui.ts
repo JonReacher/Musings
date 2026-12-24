@@ -415,7 +415,7 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
     if (a.second && !a.sale)
       text += '<div class="by">A public sale of a Common or better dagger will get your mark seen.</div>'
     if (a.sale && !a.accepted)
-      text += '<p>Day '+a.sale.day+' · Your mark on #'+a.sale.id+' is making the rounds. +1 renown.</p>'
+      text += '<p>Day '+a.sale.day+' · Your mark on #'+a.sale.id+' is making the rounds. +'+(a.sale.renown??1)+' renown.</p>'
     if (a.sale && a.second && !s.pending.length) {
       const next = earliestVisit(a,!!state.trust?.osric)
       text += '<div class="by">'+(s.day < next ? 'Quiet at the gate until at least day '+next+'. ' : '')+

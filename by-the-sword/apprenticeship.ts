@@ -3,7 +3,7 @@ import { creditLessons, openingNailBatches } from './opening'
 import { post } from './cashbook'
 import type { Career } from './career'
 import { recordDemand } from './demand'
-import { river } from './transactions'
+import { awardStanding, river } from './transactions'
 import { groups } from './commission-work'
 import { cashPrice, lots } from './craft'
 import { level, take, type Shop } from './smithy'
@@ -20,7 +20,7 @@ type PracticeProgress = {
   hammer?: boolean
   quench?: boolean
   grind?: boolean
-  sale?: { id:number; day:number; m:number; initials:string }
+  sale?: { id:number; day:number; m:number; initials:string; renown?:number }
 }
 export type Independent = PracticeProgress & {
   declinedUntil?: Record<number, number>
@@ -249,9 +249,9 @@ export function spreadWord(s: Shop, item) {
   const a = s.apprentice ?? s.independent
   if (!a || a.sale || !item.id || item.m == null || item.type !== 3 || item.commission ||
       !['Common','Fine','Masterwork'].includes(item.quality)) return false
-  a.sale = {id:item.id, day:s.day, m:item.m, initials:item.initials ?? ''}
-  s.shift.rep++
-  return true
+  const renown = awardStanding({shop:s},river,1)
+  a.sale = {id:item.id, day:s.day, m:item.m, initials:item.initials ?? '', renown}
+  return renown>0
 }
 
 export function sellStock(state: Career, index: number) {

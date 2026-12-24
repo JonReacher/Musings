@@ -50,6 +50,13 @@ assert.match(quoteSet(stale,id,'iven',false)!.reason,/weights/)
 stale.shop.sets.push({...stale.shop.sets[0],id:9})
 assert(!quoteSet(stale,id,'collector',false))
 
+const master = smith()
+const works = [forge(master,3,[1,1,1,1]),forge(master,3,[1,1,6,1])]
+const pair = assemble(master.shop,works.map(item=>item.id),'Twin stars')!
+assert(sellSet(master,quoteSet(master,pair.id,'collector',false)))
+assert.equal(master.regions.woolford,2)
+assert.equal(master.setSales[0].standing,2)
+
 const contract = smith()
 contract.regions = {woolford:negotiatingStanding}
 assert(acceptPair(contract,true))
@@ -85,6 +92,7 @@ assert(!sellSet(changed,issued))
 assert.equal(changed.shop.items.length,2)
 assert.equal(changed.silver,100)
 const mixed = smith()
+mixed.shop.shift.rep = 0
 const mixedId = makeSet(mixed,true)
 const unsolicited = quoteSet(mixed,mixedId,'iven',false)!
 assert(!unsolicited.orderId)

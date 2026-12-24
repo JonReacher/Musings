@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { guardOf, showDraw } from './contacts'
 import { advanceMinutes, rest } from './shift'
@@ -83,9 +84,9 @@ const lady = service(both,'mara'), outlaw = service(both,'wren')
 assert.deepEqual([lady.price,lady.minimum,lady.service,outlaw.price,outlaw.minimum,outlaw.service],[148,90,'deal-1',56,90,'deal-1'])
 assert.deepEqual([job(both,'mara').price,job(both,'wren').price],[133,41])
 const estate = reload(both)
-estate.shop.xp = 1300
+estate.shop.xp = smithingXP(130)
 estate.shop.end = 5
-estate.shop.shift.rep = 10
+estate.shop.shift.rep = 85
 for (const slot of estate.shop.parts[0]) slot.push(2,3,4,5)
 assert.deepEqual([job(estate,'mara').tier,job(estate,'mara').price,service(estate,'mara').price],[4,365,380])
 const solo = reload(both)

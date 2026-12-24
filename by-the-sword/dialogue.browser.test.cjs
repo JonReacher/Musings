@@ -48,7 +48,7 @@ const { installPad } = require('./pad-fixture.cjs')
 
     // Isolate dialogue from the time spent travelling and learning the recipes.
     const late = structuredClone(start)
-    late.shop.xp = 700
+    late.shop.xp = 2110 // Smithing 70
     late.shop.shift.visitsStarted = true
     late.travel = {destinations:[...new Set(late.customers.buyers.map(b=>b.town)),'Acworth']}
     await page.evaluate(c=>localStorage.setItem('makers-career-v2',JSON.stringify(c)),late)

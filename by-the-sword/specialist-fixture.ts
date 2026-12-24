@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
 import { acceptCommission } from './career'
@@ -9,7 +10,7 @@ import { beginWork, stages } from './workpiece'
 
 export const plain = [1,1,1,1]
 export function order() {
-  const state = workshop(22,620)
+  const state = workshop(22,smithingXP(62))
   state.silver = 200
   assert(acceptCommission(state,1))
   assert(hire(state,assistants[0]) && hire(state,assistants[1]))

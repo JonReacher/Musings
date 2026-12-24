@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { accounts } from './accounts'
 import { assistants, hire, fire, worker } from './assistants'
@@ -38,7 +39,7 @@ assert.equal(s.energy,68)
 assert.deepEqual(s.pending[0],reload(paid))
 assert.equal(s.stock[0],602)
 assert.equal(accounts(state).prepaid,0)
-assert.equal(s.xp,620)
+assert.equal(s.xp,smithingXP(62))
 assert(train(s,mira,paid.id,'hammer'))
 advanceMinutes(state,95)
 assert.equal(specialty(s,mira,'hammer'),20)

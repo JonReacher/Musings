@@ -656,3 +656,11 @@ Give both openings the same [three choices](../README.md#selling-a-weapon). Sell
 Limit the whole workshop to three pieces including outbound work. Every extra town gives a different audience without adding more places to empty the rack. Show current odds and net proceeds. Fix the next sale and buyer draws by seed, weapon, town and day. A price change alters demand and affordability without buying another roll. Keep each day’s report until the next market day.
 
 Use the shared customer book. Residents have the best chance to buy, while travellers let a remote smith find a new patron. Record the buyer’s full payment and the smith’s net separately. The owner can seek service, refer a friend, compete or sell the blade. Allow a back alley sale to reach a rival. Only a real contact can carry news of it. Check the original owner before paying for sharpening.
+
+## 2026-12-24 · Career pacing
+
+Measure [first personal offers and both progression goals](CAREER_PACING.md) from the saved visible-play clock. Use actual handovers, skill and drawings to unlock work. A timer would reward leaving the game open. The first 12 levels and early contact requirements stay in place. Keep personal trust, guild rank and assistant XP independent.
+
+With free diagrams, the proposed 10/15/30/45/80 curve allowed 85 weapons to Smithing 100. Raise the last three bands to 36, 50 and 155. Gate discovery and new designs at 50/70/80/100 while preserving the old difficulty inputs to paid work. Cap refining and salvage at 30. Require every stage by hand for personal XP, so delegating two stages and repeating the grind cannot earn a whole weapon’s credit.
+
+Keep 15/30/50/85 standing for higher tiers and a limit of 14 gains a week per region. Unlimited routine stock could still reach 100 with no forged weapons. Let each region recognize ten points immediately, then require a body of personal work for more. The limit is the higher of ten and five plus half the number forged by hand, rounded down, to a maximum of 100. It allows 85 at 160 completions and full recognition at 190. Apply the same limit to gifts and merchant sales. Award standing at the location of the sale. Keep previously earned standing and learned parts when upgrading saves. Check the point at which this limit makes players repeat work or ignore assistants during human testing.
