@@ -594,3 +594,17 @@ Use a named recovery save so the player can load the former career from either f
 Use the courier’s arrival time to decide when a gift earns standing. At River Gate that can change who comes to the door. Count a gift delivered at midnight in the visit check, alongside other news through midnight. A later arrival waits for the next check. Sleeping through the delivery, pausing work to read a letter and restoring a save must give the same opportunities.
 
 Keep the last sandbox step as an integration check. The [comparison](../integration.test.ts) ties credit, succession, timed deliveries and payroll to one summer morning. Use the [independent career](../freedom.test.ts) to check that a smith can still prosper locally across seasons. Player feedback on those choices and the physical control and laptop checks remain the next evidence to collect.
+
+## 2026-12-23 · Customer roster
+
+Count 100 potential buyers. Keep the master, employees, heir and incidental witnesses separate so the roster can support 100 purchasing relationships. Preserve the original script names and customer IDs alongside proposed titles. An existing appearance in a fight gives a character a history to respect. It does not make the person a current customer.
+
+Keep [three purposes per buyer](CHARACTERS.md) with one Tier I fitting each. Use the same identity on every return and base later variations on the pieces actually sold. Keep personal purchases separate from named letters, gifts, set offers, demo rewards and survival checks. Preserve the existing 15-person network on load while evaluating an expanded version for new careers.
+
+## 2026-12-23 · More knights, professional fighters and outlaws
+
+Expand the [customer roster](CHARACTERS.md#the-50-additions) to 150. The first 100 remain in place. Mark the 20 new knights, 10 professional fighters and 20 outlaws in the `addition` field so each group can be reviewed independently of the broader occupations.
+
+Give each new outlaw three different weapon types. Use each trio twice across the 20 people so a smith can meet customers for every weapon family among the outlaws. Their jobs, households and crews explain the orders. These counts describe the draft, with no quota on the offers a player sees.
+
+Connect the additions through revised distant choices for Baldric, Lark and Alys in future expanded careers. Preserve their fixed ties and all saved contacts. Keep the synthetic 100-person test available as a benchmark.
