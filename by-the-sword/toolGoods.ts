@@ -72,9 +72,6 @@ export function sellGoods(user, i, n) {
   if (user.customers && !user.customers.toolDays?.[i]) {
     const days = user.customers.toolDays ??= {}
     days[i] = s.day
-    const lead = user.customers.buyers.find(b => b.id === (i ? 'ulf' : 'cenric'))
-    if (lead && !lead.sale && !user.travel?.destinations.includes(lead.town))
-      return paid + ' · Commissions → Customers → ' + (i ? 'Ulf' : 'Cenric')
   }
   return paid
 }

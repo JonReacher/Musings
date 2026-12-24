@@ -115,6 +115,10 @@ function bounds(el: Control) {
 // Keep the preferred column through short rows and full-width buttons.
 let column = 0, verticalTarget: Control | undefined
 function neighbor(scope: Scope, current: Control, direction: number) {
+  if (direction === -1 && current.closest('#commissionBoard .orderDetail'))
+    return choices(scope,'[aria-expanded=true]')[0]
+  if (direction === 1 && current.matches('#commissionBoard [data-brief]'))
+    return choices(scope,'.orderDetail button')[0] ?? choices(scope,'#pastOrders')[0]
   // The first request action can sit below the entire visible list of names.
   // Cross into the request even when no button lines up with this buyer.
   if (direction === 1 && current.matches('#customerBook [data-buyer]'))
@@ -198,7 +202,7 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
 }
 
 export function scrollPanel(scope: HTMLElement, pixels: number) {
-  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul,#tradeTrip .cargo,.marketRows') ?? scope
+  const panel = scope.querySelector<HTMLElement>('#commissionBoard .orderDetail,.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul,#tradeTrip .cargo,.marketRows') ?? scope
   if (panel.scrollHeight > panel.clientHeight && /auto|scroll/.test(getComputedStyle(panel).overflowY))
     panel.scrollTop += pixels
   else window.scrollBy(0, pixels)

@@ -189,7 +189,7 @@ function next(): [number,string,string?] {
    if(daggerWait(s,state.travel))return [3,daggerWait(s,state.travel)]
    return [3,'Choose Dagger and fit a Tier I blade, guard, grip and pommel. Shape each section, quench in gold and lift at 50. Finish two daggers and sell one of Common quality or better.']
  }
- if(s.independent&&!state.active)return [3,'Make a dagger for stock, or compare buyers in Commissions.']
+ if(s.independent&&!state.active)return [3,'Make a dagger for stock, or review offers in Commissions.']
  return [3,job()?.type===3?'Choose Dagger for the working knife. Choose a style for each part.':'Choose four sword parts. After hammering, quench in the gold band and finish grinding.']
 }
 // Routes walk or open a page. Purchases, work and sleep stay explicit.
@@ -306,7 +306,7 @@ function independentPage(){
    sale?.renown===0?'Dagger #'+sale.id+' carried your mark. Renown was at its limit.':
    sale?'Dagger #'+sale.id+' earned one renown at River Gate on day '+sale.day+'.':
    'A marked Common or better dagger sold from stock earns one renown the first time.'
- const leads=s.shift.rep<2&&level(s)<12?'Sword work · Reach Smithing 12, or earn renown for Lady Mara (1) and Iven (2).':''
+ const leads=s.shift.rep<2&&level(s)<12?'Sword work · Reach Smithing 12 or earn local renown.':''
  return '<small>River Gate · Day '+s.day+' · '+seasonName(s.day)+'</small><p>'+work+'</p><div class="by">'+trade+'</div>'+
    action('Commissions · '+available.length+' available',commissions,true,'reviewOffers')+
    customerNote(state)+

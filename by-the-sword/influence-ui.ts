@@ -9,15 +9,15 @@ const names = (state:Career) => (id:string) => state.customers!.buyers.find(b=>b
 
 function route(state:Career, {to,via}:{to:string;via:string}) {
   const name = names(state)
-  return via===to ? name(to)+' saw it' : name(via)+' told '+name(to)
+  return name(to)+(via===to?' saw the work':' heard of the work')
 }
 
 export function witnessPicker(state:Career, buyer:Buyer, choices:Audience[]) {
   const name = names(state)
   return '<div class="witnessPicker"><label>Witness at handover <select id="witness">'+
     '<option value="">'+(buyer.id==='wren' ? 'Private · just us' : 'No invited guest')+'</option>'+
-    choices.map(a=>'<option value="'+a.key+'"'+(state.silver<a.fee?' disabled':'')+'>'+
-      (a.fee ? 'Sponsor a showing · '+a.fee+' silver' : name(a.key)+' · free')+'</option>').join('')+
+    choices.map((a,i)=>'<option value="'+i+'"'+(state.silver<a.fee?' disabled':'')+'>'+
+      (a.fee ? 'Sponsor a showing · '+a.fee+' silver' : 'Local witness '+(i+1)+' · free')+'</option>').join('')+
     '</select></label><div id="audienceNote" aria-live="polite"></div></div>'
 }
 
@@ -27,18 +27,16 @@ export function previewAudience(state:Career, buyer:Buyer, choice?:Audience) {
   const atRisk = promise && rival(promise.id)===buyer.id && !grievance(state,promise.id)
   if (!choice) return atRisk ? 'No guest will tell '+name(promise.id)+' about this sale.' :
     'Invite a guest to put your work before a patron.'
-  const guests = choice.witnesses.map(name).join(', ')
-  const news = choice.routes.map(({to,via})=>via===to ? name(to)+' will see it' : name(via)+' will tell '+name(to))
   const warning = atRisk && choice.routes.some(r=>r.to===promise.id) ?
     ' This breaks your promise to '+name(promise.id)+'. Her price stands, but you’ll have to earn back her trust.' : ''
-  return (choice.fee ? 'Spend '+choice.fee+' silver to host '+guests+'. ' : '')+
-    (news.length ? news.join('. ')+'.' : 'Neither patron will hear from this guest.')+warning
+  return (choice.fee ? 'Spend '+choice.fee+' silver on a public showing.' : 'Invite a witness at no charge.')+
+    ' News of the handover may travel.'+warning
 }
 
 function reportLine(state:Career, event:Showing) {
   const name = names(state)
   return dated(event.minute)+' · #'+event.itemId+' · '+event.dealId+' · '+name(event.buyer)+
-    '<br>Seen by '+event.witnesses.map(name).join(', ')+(event.fee?' · '+event.fee+' silver spent':'')+
+    '<br>Witnessed handover'+(event.fee?' · '+event.fee+' silver spent':'')+
     '<br>'+event.reports.map(r=>route(state,r)+(r.offer==='declined'?' · Service declined':'')+
       (r.repairedBy?' · Trust restored on '+r.repairedBy:'')).join('. ')
 }
@@ -50,16 +48,16 @@ export function showingNote(state:Career) {
   const notes = patrons.flatMap(id=>{
     const hurt = grievance(state,id)
     const lead = approach(state,id)
-    return hurt ? [name(id)+' learned of #'+hurt.event.itemId+'. See Customers to mend trust.'] :
-      promise?.id===id ? ['Serve '+name(id)+' before '+name(rival(id))+' in Customers.'] :
-      !promise && lead ? [route(state,lead.report)+' · #'+lead.event.itemId+'. See Customers.'] : []
+    return hurt ? [name(id)+' learned of #'+hurt.event.itemId+'. See Commissions to mend trust.'] :
+      promise?.id===id ? ['Serve '+name(id)+' before '+name(rival(id))+' in Commissions.'] :
+      !promise && lead ? [route(state,lead.report)+' · #'+lead.event.itemId+'. See Commissions.'] : []
   })
   if (!notes.length) return ''
   return '<div class="by">'+notes.join(' ')+'</div>'
 }
 
 export function promiseText(state:Career, buyer:Buyer) {
-  return 'Deliver here before you sell to '+names(state)(rival(buyer.id))+' in Customers. Only a witness can report a sale.'
+  return 'Deliver here before you sell to '+names(state)(rival(buyer.id))+' in Commissions. Only a witness can report a sale.'
 }
 
 export function servicePanel(state:Career, buyer:Buyer, service?:CustomerRequest, sourceDeal?:string) {
@@ -73,8 +71,8 @@ export function servicePanel(state:Career, buyer:Buyer, service?:CustomerRequest
   const own = events?.findLast(e=>e.buyer===id && (!sourceDeal || sourceDeal===e.dealId))
   const source = (deal:string) => {
     const e = events?.find(e=>e.dealId===deal)
-    return e ? '<button class="showingSource" data-person="'+e.buyer+'" data-showing="'+deal+'">'+
-      name(e.buyer)+' · #'+e.itemId+'</button>' : ''
+    return e ? '<span>'+
+      name(e.buyer)+' · #'+e.itemId+'</span>' : ''
   }
   const history = own ? '<div class="showingRecord">'+reportLine(state,own)+'</div>' : ''
   let content = ''
