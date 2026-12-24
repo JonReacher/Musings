@@ -25,6 +25,15 @@ buildSync({
     forge(s,0,[1,6,1,6],[90,90,74])
     rest(s)
     forge(s,0,[1,1,1,1])
+    export const established = newCareer('independent',23)
+    established.version = 14
+    established.signature = s.signature
+    Object.assign(established.shop,{xp:400,stock:Array(9).fill(24)})
+    established.shop.shift.rep = 4
+    established.shop.parts[3][0].push(2,3)
+    forge(established,3,[2,1,1,6],[80,80,90])
+    rest(established)
+    forge(established,3,[8,1,1,6],[80,80,90])
     export default s`},
   platform:'node',bundle:true,outfile:'dist/request-fixture.cjs',
 })
@@ -45,7 +54,11 @@ buildSync({
   const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = selector => page.locator(selector).click()
   const wait = selector => page.locator(selector).waitFor()
-  const book = async () => { await click('#reviewOffers'); await click('#openCustomers') }
+  const journal = async () => {
+    if (await page.locator('#later').isVisible()) await click('#later')
+    if (!await page.locator('#shop.reading').count()) await click('#log')
+  }
+  const book = async () => { await journal(); await click('#reviewOffers'); await click('#openCustomers') }
   const close = async () => { await click('#closeCustomers'); await click('#closeBoard') }
   const tap = key => page.evaluate(k=>window.tap(k),key)
   const pick = selector => page.evaluate(async s=>{await window.seek(s);await window.tap('a')},selector)
@@ -175,7 +188,33 @@ buildSync({
     assert.match(await page.innerText('#panel'),/Leof · deal-3/)
     assert.match(await page.innerText('#panel'),/Chestnut grip.*Plain pommel.*After #3 · deal-2/)
     await shot('request-receipt')
-    assert.deepEqual(errors,[])
     console.log('Named restore, delivery to Leof, changed request after sleep, repeat sale and Collection passed.')
+
+    await seed(page,require('./dist/request-fixture.cjs').established)
+    await book()
+    await click('[data-district="1"]')
+    await click('[data-buyer=collector]')
+    assert.match(await page.innerText('[data-buyer=collector]'),/Tier III · 75 silver/)
+    assert.match(await panel(),/75 silver on delivery.*Tier III or higher.*Stepped pommel.*Smithing 40.*#1 · Tier II.*Needs Tier III.*92 silver for Tier IV/s)
+    await shot('tier-offer')
+    await confirm('#acceptRequest')
+    await page.reload()
+    await journal()
+    assert.match(await page.innerText('#desk'),/Aldith.*Tier III.*75 silver/s)
+    await click('#visit3')
+    await click('#forgeStudio')
+    await click('[data-family="3"]')
+    assert.match(await page.innerText('.customerPlan'),/Tier III.*Stepped pommel.*75 silver.*Try a Tier III blade/)
+    await page.reload()
+    await book()
+    assert.equal(await page.locator('[data-deliver]').count(),1)
+    assert.match(await page.innerText('[data-deliver]'),/Deliver #2/)
+    await confirm('[data-deliver]')
+    const paid = await read()
+    const sale = paid.customers.buyers.find(b=>b.id==='collector').sale
+    assert.deepEqual([sale.id,sale.agreement.terms.tier,sale.paid,paid.silver],[2,3,75,75])
+    assert.deepEqual(paid.shop.items.map(i=>i.id),[1])
+    assert.deepEqual(errors,[])
+    console.log('Aldith’s Tier III offer, next price, saved terms, Forge hint, Tier II refusal and payment passed.')
   } finally { await browser.close() }
 })().catch(e=>{console.error(e);process.exitCode=1})

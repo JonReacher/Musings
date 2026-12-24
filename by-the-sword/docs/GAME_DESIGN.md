@@ -555,7 +555,19 @@ An invitation opens the buyer’s existing stock terms and a personal request. T
 
 A buyer can pay for a specific part and a minimum score in the stage they value. [Compare the offers](../README.md#requests-and-repeat-work) before taking the job. An ordinary first sale still pays for a blade that misses a preference. Taking the request fixes a price for the exact work and leaves the smith free to try another buyer if a piece falls short.
 
-The starting minimum is 75. If the buyer’s last purchase or a current recommendation shows 90 or better in that stage, they expect 90. The offer starts at the value of a Fine Tier I piece plus the two stock bonuses. A higher standard adds another six silver. The buyer’s budget caps the total. A small purse can make a demanding customer worth turning down. An accepted job costs no time to keep open and pays only at handover. Refusal or release sets aside just that request for three days.
+**Take today’s price or learn a better design.** Before acceptance, the buyer can offer more for a higher tier. Use the higher of River Gate renown and standing in the buyer’s region. The profile’s base purse represents their station. Their actual purse varies by career and must cover the full ordinary price for an upgrade. Aldith the collector may afford finer work on a dagger than a sword.
+
+| Minimum tier | Reputation | Base purse | Smithing for a dagger | Ordinary dagger price |
+| --- | ---: | ---: | ---: | ---: |
+| I | 0 | Any | 10 | 41 silver or the buyer’s limit |
+| II | 2 | 50 | 25 | 58 silver |
+| III | 4 | 90 | 40 | 75 silver |
+| IV | 6 | 115 | 55 | 92 silver |
+| V | 10 | 140 | 100 | 110 silver |
+
+Use the [weapon’s own Smithing requirement](../craft.ts). Tier V also needs the skill to refine Thamaskene steel. Keep the named fitting and any requested change from the last purchase. The smith must have learned a design of the higher tier in a remaining slot. The highest part determines the [weapon’s tier and metal](#recipe-book). Having the supplies on hand can wait until forging.
+
+The starting minimum score is 75. If the buyer’s last purchase or a current recommendation shows 90 or better in that stage, they expect 90. The ordinary price is the Fine value at the requested tier plus eight silver for the fitting and six for the stage. A higher standard adds up to six more. The buyer’s budget caps the total. Accepting fixes the terms and pays only at handover. Refusal or release sets aside just that request for three days.
 
 After a sale in the book, the buyer has work again from the following day. The watchman who wanted a secure hold on a wet quay might need a dark grip for the night watch. If the last sword already had that grip, he wants a different pommel so he can tell them apart. Each customer has three purposes. From the third purchase onward, buyers can specify a change from the last piece of the same family. They prefer combinations they have yet to own, then the ones they bought longest ago. The original fitting stays part of the request. A smith can often influence the next order by changing an optional part today.
 

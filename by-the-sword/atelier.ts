@@ -8,7 +8,7 @@ import {billet,billets,bundles,fenIron} from './billets'
 import {evidence} from './provenance'
 import {fitReport,forgeJob,jobById} from './career'
 import {markets,marketPrice} from './regional-markets'
-import {requirements,requestFits,requestedParts} from './customer-trade'
+import {requirements,requestFits,requestedParts,requestTier,tierSlot} from './customer-trade'
 import {client,family,title as orderTitle} from './commission-board'
 import {specButton, editSpecs, comparison} from './specs-ui'
 import {drawLength, fitPlan, hasMeasurements, measuredFamily, preset, temperNote, type Plan} from './forge-specs'
@@ -274,6 +274,11 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    const hint=document.createElement('p')
    hint.className='preferred customerPlan'
    hint.textContent=buyer.name+' · '+(fit ? fit.reason||'Deliver in Customers' : requirements(terms))+' · '+terms.price+' silver'
+   const tier=requestTier(terms)
+   if(!stock&&!terms.copy&&d.tier<tier){
+     const slot=tierSlot(state,terms,tier)
+     if(slot)hint.textContent+=' · Try a Tier '+roman[tier-1]+' '+slot.toLowerCase()
+   }
    if(!stock&&terms.source===fenIron.id)
      hint.textContent+=source===fenIron?' · Iron selected':bundles(s,fenIron.id)?' · Choose Blackfen below':' · '+fenRoute(s)
    list.prepend(hint)

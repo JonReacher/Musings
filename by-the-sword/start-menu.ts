@@ -131,6 +131,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <h2>Other orders and customers</h2>
 <p><strong>Village orders.</strong> Open <strong>Journal → Orders</strong> or Commissions to compare the quantity with your stock. Choose <strong>Deliver from stock</strong> by the end of the day shown. The order expires the next morning.</p>
 <p><strong>Personal requests.</strong> Open <strong>Commissions → Customers</strong> from either start. Check the required parts, grade and scores. Compare the fixed price with the separate offer to buy from stock. Choose <strong>Make for stock</strong> at the Forge and leave the piece unequipped and outside any set. Deliver it in Customers for the agreed total. There’s no deadline.</p>
+<p><strong>Higher tiers.</strong> Improve Smithing and earn renown at River Gate or standing in the buyer’s region. Buyers ask for higher tiers and pay more when their purse allows. Learn designs at Smelt. Keep the requested fittings and put one higher-tier part in a free slot. Your highest part sets the weapon’s tier. Accepting fixes both the tier and the pay.</p>
 
 <p><strong>Twelve towns.</strong> The same 150 buyers live in every career. You can meet them while learning with the master. After First Light, you keep your customers and open orders as you go independent. At Smithing 10, look for Earl in River Gate. Visit towns on the map or ask a satisfied customer for an introduction. The parts you choose today can change what a buyer asks for next time.</p>
 

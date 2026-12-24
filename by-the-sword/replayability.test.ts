@@ -36,7 +36,7 @@ for (const stock of [true,false]) {
   }
   assert.equal(leof.sale.paid,stock ? 99 : 138)
   const mill = requestFor(s,buyer(s,'osric'))!
-  assert.deepEqual([mill.need.type,requirements(mill),mill.price],[3,'Straight blade · hammer ≥ 75',38])
+  assert.deepEqual([mill.need.type,requirements(mill),mill.price],[3,'Tier I or higher · Straight blade · hammer ≥ 75',38])
   assert.equal(s.shop.stamina,40)
   const ready = jobs(s).length
   rest(s)
@@ -356,3 +356,33 @@ assert.equal(jobs(sample).length,150)
 assert.deepEqual(jobs(reload(sample)),jobs(sample))
 console.log('150 buyers, 600 directed contacts, 300 customer sales, 150 open requests,',
   bytes(sample),'bytes, day p95',benchmark(sample),'ms')
+
+// Keep the same 150 people, purses and purchase histories. A renowned
+// smith with every design can still fill all three purposes for each.
+Object.assign(sample.shop,{xp:1300,end:5})
+for (const family of sample.shop.parts) for (const row of family) row.push(2,3,4,5)
+const totals = [0,0,0,0,0]
+const upgradedFamilies = new Set<number>()
+for (let round=0;round<3;round++) {
+  for (const b of sample.customers.buyers) {
+    sample.shop.shift.rep = 0
+    const early = requestFor(sample,b)!
+    sample.shop.shift.rep = 10
+    const job = requestFor(sample,b)!
+    assert.deepEqual(job.need,early.need)
+    assert.deepEqual(job.contrast,early.contrast)
+    assert.equal(job.minimum,early.minimum)
+    assert(job.price <= b.budget)
+    if (job.tier! > early.tier!) {
+      assert(job.price > early.price)
+      upgradedFamilies.add(job.need.type)
+    }
+    totals[job.tier!-1]++
+    const silver = sample.silver
+    fill(sample,job)
+    assert.equal(sample.silver-silver,job.price)
+  }
+}
+assert(totals.every(n=>n>0))
+assert.equal(upgradedFamilies.size,5)
+console.log('450 paid repeat requests, all five families upgraded. Tier I–V counts',totals)

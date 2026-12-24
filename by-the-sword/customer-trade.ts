@@ -10,12 +10,13 @@ import { latestPurchase, nextNeed, type Buyer, type CustomerRequest } from './cu
 import { demand, recordDemand } from './demand'
 import { need as skill, nominal, value } from './craft'
 import { hasMeasurements } from './forge-specs'
-import { level, slots } from './smithy'
+import { grade, level, slots, thamaskeneSkill, tiers } from './smithy'
 import { stock } from './gifts'
 import { partName } from './partNames'
 import { transferRecord } from './provenance'
 import { distantScore, goodScore, invitation, invited, openToWork, unavailable } from './referrals'
-import { claimItem } from './transactions'
+import { profiles } from './roster'
+import { claimItem, reputation, river } from './transactions'
 
 // These are ways to find someone buying loose stock. No letters, introductions,
 // standing or trust are created by reading the book or by knowing a name.
@@ -116,6 +117,45 @@ export function requestPrice(type:number, tier:number, minimum:number, budget:nu
   return Math.min(budget, value(type,tier,2) + partBonus + stageBonus * (minimum === distantScore ? 2 : 1))
 }
 
+// The profile's usual purse reflects the job or household. A lucky draw
+// can fund a dearer weapon, but cannot change the buyer's station.
+const upgrades = [
+  {tier:2, standing:2, purse:50},
+  {tier:3, standing:4, purse:90},
+  {tier:4, standing:6, purse:115},
+  {tier:5, standing:10, purse:140},
+]
+
+export function requestTier(job:CustomerRequest) {
+  return job.copy ? Math.max(...job.copy.parts.map(grade)) : job.tier ?? 1
+}
+
+export function tierSlot(state:Career, {need,contrast}:CustomerRequest, tier:number) {
+  return slots[need.type].find((_,i) =>
+    i !== need.slot && i !== contrast?.slot && state.shop!.parts[need.type][i].includes(tier))
+}
+
+// Keep the spoken fittings. The smith chooses which other part sets the
+// tier. Today's supplies, helper skill and personal trust don't set terms.
+export function tierOptions(state:Career, buyer:Buyer, job:CustomerRequest) {
+  const shop = state.shop!
+  const {need,minimum,budget} = job
+  const station = profiles.get(buyer.id)?.purse ?? 0
+  const renown = Math.max(reputation(state,river),reputation(state,buyer.regionId))
+  const options = []
+  const smith = level(shop)
+  for (const {tier,standing,purse} of upgrades) {
+    // Cover the full ordinary quote before raising the tier. Only the
+    // extra six for a proven score of 90 can be clipped on an upgrade.
+    if (station < purse || budget < requestPrice(need.type,tier,goodScore,Infinity)) break
+    const smithing = Math.max(skill(need.type,tier),tier === 5 ? thamaskeneSkill : 0)
+    const learned = !!tierSlot(state,job,tier)
+    const ready = smith >= smithing && renown >= standing && learned
+    options.push({tier,price:requestPrice(need.type,tier,minimum,budget),smithing,standing,learned,ready})
+  }
+  return options
+}
+
 // After two purchases the customer can point to an earlier piece in this
 // family. Change a detail on that piece, preferring a combination they
 // haven't owned, then the one they bought longest ago.
@@ -142,8 +182,7 @@ function differentDetail({sale,repeats = []}:Buyer, need:Buyer['need']):Customer
   return {slot:chosen.slot,part:chosen.part,from:prior.id}
 }
 
-// Before agreement, only a buyer's own work or a live recommendation
-// can raise expectations. Looking at a taste hint gives no such evidence.
+// Evidence sets the stage score independently of the design tier.
 export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefined {
   if (!state.shop || !state.customers) return
   if (buyer.accepted) return buyer.accepted.terms
@@ -162,10 +201,15 @@ export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefine
     contest ? {source:id,itemId:contest.itemId,dealId:contest.dealId,score:contestReport(contest)!.witness.score,contest:true} : undefined
   const minimum = (evidence?.score ?? 0) >= distantScore ? distantScore : goodScore
   const price = requestPrice(need.type,1,minimum,budget)
-  const terms:CustomerRequest = {patronId:id,need:{...need},stage,minimum,price,budget}
+  const terms:CustomerRequest = {patronId:id,need:{...need},stage,minimum,tier:1,price,budget}
   if (evidence) terms.evidence = evidence
   const contrast = differentDetail(buyer,need)
   if (contrast) terms.contrast = contrast
+  const upgrade = tierOptions(state,buyer,terms).findLast(option => option.ready)
+  if (upgrade) {
+    terms.tier = upgrade.tier
+    terms.price = upgrade.price
+  }
   terms.need.line = customerLine(state.customers!.seed,buyer,need,contrast)
   return terms
 }
@@ -177,7 +221,9 @@ export function masterworkOffer(state:Career, buyer:Buyer, job = requestFor(stat
   if (!job || job.need.type !== 0 || job.minimum !== distantScore ||
       !buyer.sale || buyer.accepted || buyer.copyOffer || buyer.budget <= base ||
       nominal(level(state.shop!),skill(0,1)) < 3) return
-  return {...job,masterwork:courseFor(job.need),price:Math.min(job.budget,base+partBonus+stageBonus)}
+  // The contest alternative is quoted for a Tier I Masterwork. Blackfen
+  // can only replace wrought iron, even if the ordinary job asks for steel.
+  return {...job,tier:1,masterwork:courseFor(job.need),price:Math.min(job.budget,base+partBonus+stageBonus)}
 }
 
 // The customer can still choose the ordinary Masterwork price. The higher
@@ -236,8 +282,15 @@ export function requestedParts({need,contrast,copy}:CustomerRequest) {
   return contrast ? [need,contrast] : [need]
 }
 
+function tierLabel(terms:CustomerRequest) {
+  const tier = requestTier(terms)
+  const exact = terms.copy || terms.source || tier === tiers.length
+  return 'Tier '+tiers[tier-1]+(exact ? '' : ' or higher')
+}
+
 export function requirements(terms:CustomerRequest) {
-  return requestedParts(terms).map(f => detailName(terms.need.type,f)).join(' · ')+
+  return tierLabel(terms)+' · '+
+    requestedParts(terms).map(f => detailName(terms.need.type,f)).join(' · ')+
     ' · '+terms.stage+' ≥ '+terms.minimum+
     (terms.service ? ' · Forge by hand' : '')+
     (terms.source ? ' · Blackfen billet' : '')+
@@ -246,10 +299,13 @@ export function requirements(terms:CustomerRequest) {
 
 export function requestFits(state:Career, terms:CustomerRequest) {
   const {need,stage,minimum,price} = terms
+  const tier = requestTier(terms)
   const parts = requestedParts(terms)
   return availableStock(state,need.type).map(item => {
     const score = item.results?.[stage]?.score
     const faults:string[] = []
+    if (tier > 1 && !(item.tier >= tier && item.parts.some(part => grade(part) >= tier)))
+      faults.push('Needs '+tierLabel(terms))
     const result = terms.masterwork && hasMeasurements(item) && courseResult(terms.masterwork,item.finished.values)
     if (terms.masterwork) {
       if (item.quality !== 'Masterwork') faults.push('Needs Masterwork quality')
@@ -263,7 +319,7 @@ export function requestFits(state:Career, terms:CustomerRequest) {
     }
     if (!Number.isFinite(score) || score < minimum) faults.push(stage+' '+(score ?? '—')+' · need '+minimum)
     if (item.value > price) faults.push('Stock value exceeds '+price+' silver')
-    return {terms,id:item.id,value:item.value,score,reason:faults.join(' · '),
+    return {terms,id:item.id,tier:item.tier,value:item.value,score,reason:faults.join(' · '),
       ...(result && {measurement:result.measurement})}
   })
 }

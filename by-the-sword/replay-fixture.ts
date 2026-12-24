@@ -82,7 +82,13 @@ export function servedWorld(seed:number) {
 
 export function drawing(terms:CustomerRequest) {
   const parts = slots[terms.need.type].map(()=>1)
-  for (const f of requestedParts(terms)) parts[f.slot] = f.part
+  const fixed = requestedParts(terms)
+  for (const f of fixed) parts[f.slot] = f.part
+  if (terms.tier && terms.tier > 1 && !terms.copy) {
+    const free = parts.findIndex((_,i)=>!fixed.some(f=>f.slot===i))
+    assert(free >= 0)
+    parts[free] = terms.tier
+  }
   return parts
 }
 

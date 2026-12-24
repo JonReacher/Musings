@@ -294,8 +294,10 @@ Try [the comparisons](referrals.test.ts) with `npm run test:sim` and the [named 
 
 Open **Commissions → Customers** from either start. You can sell what you have for the stock offer or agree to a fixed price for a particular piece. Compare the same sword with several buyers before you commit. If Leof asks for a stepped pommel and a quench of 90, a sword that falls short may still suit Aldith if it has a plain guard and a good finish.
 
-1. Choose **Accept request** to fix the price, fittings and minimum score. There’s no deposit or deadline. A buyer normally wants 75 in one stage. A score of 90 or more on a piece they bought or heard about through a recommendation sets the new minimum at 90.
-2. At the Forge, **Make for stock**. A diamond marks requested parts. You can also use an existing signed weapon. Check **Stock** for any shortfall. One more pass at the wheel may save a weak grind. Keep a piece worth more than the agreed price for another buyer.
+**Higher tiers pay more.** As you learn designs at **Smelt** and improve Smithing, look for better offers at 2, 4, 6 and 10 River Gate renown or standing in the buyer’s region. Each buyer has a limit based on their station and available silver. Earl still wants a working knife. Aldith can pay 41, 58, 75, 92 or 110 silver for the same dagger from Tier I through V. If a better price is within reach, check what you need before accepting.
+
+1. Choose **Accept request** to fix the price, minimum tier, fittings and score. There’s no deposit or deadline. A buyer normally wants 75 in one stage. A score of 90 or more on a piece they bought or heard about through a recommendation sets the new minimum at 90.
+2. At the Forge, **Make for stock**. A diamond marks requested parts. Keep those fittings and use a free slot to reach the tier. For example, pair a stepped pommel with a Tier III blade to make a steel dagger. The highest part sets the [metal and stamina cost](#recipe-book). You can also use an existing signed weapon. Check **Stock** for any shortfall. One more pass at the wheel may save a weak grind. Keep a piece worth more than the agreed price for another buyer.
 3. Return to **Customers** and choose **Deliver** to get paid. Open **Collection** for the agreed terms and receipt. From the next day, look for **Repeat** beside the buyer. They may need a different weapon or want a detail that distinguishes it from the last one.
 
 **Decline request** or **Release request** gives you three days before that request returns. You keep your stock, introductions and other work. **Decline invitation** closes the introduction itself.
@@ -338,7 +340,7 @@ The customer list shows the family and price of repeat work. Each buyer has thre
 At **Smithing 62**, look for **Masterwork** in the customer list. A returning sword buyer who saw a score of at least 90 in their favorite stage and can spend more than 170 silver may offer two prices.
 
 1. Choose **Compare Masterwork** to see the second price, the measurements and how your stock compares. You can switch back for free. Accept one price to fix the agreement. Declining any price sets the job aside for three days.
-2. For the higher price, make a signed Tier I Masterwork sword with the requested fittings. Aim for at least 90 at every station. Try **Counterattack** for the double cut (recovery of 372 ms or less) or **Long reach** for the far cut (length of at least 86 cm).
+2. For the contest offer, make a signed Tier I Masterwork sword with the requested fittings. A regular Tier II request can pay more. Aim for at least 90 at every station for Masterwork. Try **Counterattack** for the double cut (recovery of 372 ms or less) or **Long reach** for the far cut (length of at least 86 cm).
 3. Check the finished measurements before delivery. A shorter sword may still sell at [Trade](#regional-markets). Check the buyer’s remaining silver too. The 12-silver [contest entry](#independent-lives) can put a witness in front of your work.
 
 In one late seed 22 career, Agnes offered 139 silver for a plain guard and flax grip, or 184 for a Masterwork fit for the far cut. She could still afford entry. In seed 42 her 172-silver offer used the whole purse.

@@ -8,6 +8,7 @@ import type { Stage } from './workpiece'
 type Need = { type:number; line:string; slot:number; part:number }
 export type CustomerRequest = {
   patronId:string; need:Need; stage:Stage; minimum:number; price:number; budget:number
+  tier?:number // Minimum design tier. Older agreements have only their named fittings.
   contrast?:{slot:number; part:number; from?:number}
   service?:string
   masterwork?:'double'|'reach'
