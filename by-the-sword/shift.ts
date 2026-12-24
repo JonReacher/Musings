@@ -70,7 +70,11 @@ export const visitors = [
   [
     'Osric',
     'Village carpenter',
-    'The millwright finally laid the sill. Can you keep my lads in nails until the roof goes on?',
+    [
+      'The millwright finally laid the sill. Can you keep my lads in nails until the roof goes on?',
+      'A hundred nails for the mill roof. Half go in the boards and half go between them, if my lads are anything to go by.',
+      'A hundred nails, please. The mill wheel shakes the boards loose faster than I can hammer them down.',
+    ],
     100,
     3,
     2,
@@ -78,7 +82,11 @@ export const visitors = [
   [
     'Edwin',
     'Stablemaster',
-    'Six horses still stand barefoot. The south road is all flint.',
+    [
+      'Six horses still stand barefoot. The south road is all flint.',
+      'Twenty-four shoes. I’ve a string of horses due on the drove road and not a sound hoof between them.',
+      'Six mounts for the muster. Twenty-four shoes. I’ve counted twice and I’m afraid that’s still the number.',
+    ],
     24,
     2,
     3,
@@ -86,7 +94,11 @@ export const visitors = [
   [
     'Matthias',
     'Travelling merchant',
-    'Three marked daggers for the river fair. My buyers know good work.',
+    [
+      'Three marked daggers for the river fair. My buyers know good work.',
+      'Three daggers for the wool fair. If one’s finer than the others, I’ll show that one last.',
+      'Three marked daggers. My carters will squabble all the way to Eorlstan over who gets first pick.',
+    ],
     3,
     2,
     4,
@@ -94,7 +106,11 @@ export const visitors = [
   [
     'Agnes',
     'Household steward',
-    'His lordship wants a ceremonial sword with a Swept guard for the oath taking.',
+    [
+      'His lordship wants a ceremonial sword with a Swept guard for the oath taking.',
+      'My lord’s son takes his oath beside his cousin. He’ll wear a sword with a swept guard, like his father’s.',
+      'A swept guard on the hall sword. My lady chose it and I have every intention of staying in her good graces.',
+    ],
     1,
     4,
     8,

@@ -2,7 +2,7 @@ import type { Career, Piece } from './career'
 import type { Buyer } from './customers'
 import { handling } from './encounters/commissions'
 import { hasMeasurements } from './forge-specs'
-import { goodScore } from './referrals'
+import { goodScore, patrolmanHome } from './referrals'
 import { recordedSword, resaleFunds, type Resale } from './sword-history'
 import type { Stage } from './workpiece'
 
@@ -81,7 +81,8 @@ function resolve(state:Career, c:Contest):Result {
   // while those interested in shaping gather at the distant target.
   const stage = c.course === 'double' ? 'grind' : 'hammer'
   const local = owner.contacts.map(id => world.buyers.find(b => b.id === id)).find(b =>
-    b && b !== owner && b.id !== 'wren' && b.town === c.town && b.stage === stage)
+    b && b !== owner && b.id !== 'wren' && (b.id !== 'beorn' || patrolmanHome(state)) &&
+    b.town === c.town && b.stage === stage)
   const mark = sword.results?.[stage]?.score
   const witness = local && mark != null && Number.isFinite(mark) && mark >= 0 && mark <= 100 ?
     {id:local.id,name:local.name,stage,score:mark} : undefined

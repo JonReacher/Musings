@@ -117,7 +117,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const terms = order ? order.lines : patronTerms(job,day)
     const market = !village && s.independent && place(job.regionId)
     let html = `<small>${client(job)} · ${job.due ? 'Accepted' : 'Available'}</small>
-      <h2>${title(job)}</h2>${cause}<p>“${village ? visitors[job.id][2] : job.brief}”</p>
+      <h2>${title(job)}</h2>${cause}<p>“${order ? order.line : job.brief}”</p>
       <div class="orderTerms">${terms.join('<br>')}
       ${market ? '<br>Delivery earns standing in '+market.name : ''}</div>
       ${job.witnessId ? '<p>Recognized your mark on dagger #'+job.witnessId+'</p>' : ''}`

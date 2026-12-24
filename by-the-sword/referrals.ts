@@ -1,6 +1,8 @@
-import { acceptedBriefs, firstBriefReturn, served, type Career, type Piece } from './career'
-import { value } from './craft'
-import type { Buyer } from './customers'
+import { acceptedBriefs, firstBriefReturn, offers, served, type Career, type Piece } from './career'
+import { need, value } from './craft'
+import { nextNeed, type Buyer } from './customers'
+import { level, types } from './smithy'
+import { localRoster } from './roster'
 import { patrolSale } from './patrol'
 import { calendarMinute } from './transactions'
 import type { Stage } from './workpiece'
@@ -13,6 +15,27 @@ export type Invitation = { target:string; voices:Word[]; declinedAt?:number }
 
 export function invitation(state:Career, target:string) {
   return state.customers?.invitations?.find(i => i.target === target)
+}
+
+export function patrolmanHome(state:Career) {
+  return state.patrol?.standing != null && state.patrol.win && !!patrolSale(state)
+}
+
+// Personal work cannot open a story letter or settle the patrol. Apply
+// these checks before a visit, an introduction or a contest can grant access.
+export function unavailable(state:Career, buyer:Buyer) {
+  if (!state.customers?.roster || buyer.accepted || buyer.copyOffer) return ''
+  const {id} = buyer
+  if (id === 'beorn' && !patrolmanHome(state))
+    return state.patrol?.standing != null ? 'The patrolman fell at Blackthorn Wood.' : 'Await the patrol’s report after First Light.'
+  if (['roan','enid','steward','edric'].includes(id) && !buyer.sale &&
+      !state.archive.some(p => p.patronId === id) && !offers(state).some(j => j.patronId === id))
+    return id === 'edric' ? 'Earn a royal invitation in Commissions.' : 'Unlock this patron’s letter in Commissions.'
+  // The original book still lets a novice plan for their first dagger.
+  if (localRoster.some(person => person.id === id)) return ''
+  const {type} = nextNeed(buyer)
+  const required = need(type,1)
+  return level(state.shop!) < required ? 'Reach Smithing '+required+' for '+types[type].toLowerCase()+' work.' : ''
 }
 
 // Read the original orders and receipts. There is no additional settlement
@@ -56,7 +79,7 @@ export function propose(state:Career, from:string, to:string) {
   const s = state.shop, world = state.customers
   if (!s?.independent || !world || from === to || from === 'wren' || (to === 'wren' && !state.demonstration)) return
   const speaker = world.buyers.find(b => b.id === from), target = world.buyers.find(b => b.id === to)
-  if (!speaker || !target || !speaker.contacts.includes(to) || !waiting(state,to) ||
+  if (!speaker || !target || !speaker.contacts.includes(to) || !waiting(state,to) || unavailable(state,target) ||
       target.budget < value(target.need.type,1,1) || spokenToday(state,from)) return
   const letter = invitation(state,to)
   if (letter?.declinedAt != null || letter?.voices.some(v => v.source === from)) return

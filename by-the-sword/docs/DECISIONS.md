@@ -608,3 +608,11 @@ Expand the [customer roster](CHARACTERS.md#the-50-additions) to 150. The first 1
 Give each new outlaw three different weapon types. Use each trio twice across the 20 people so a smith can meet customers for every weapon family among the outlaws. Their jobs, households and crews explain the orders. These counts describe the draft, with no quota on the offers a player sees.
 
 Connect the additions through revised distant choices for Baldric, Lark and Alys in future expanded careers. Preserve their fixed ties and all saved contacts. Keep the synthetic 100-person test available as a benchmark.
+
+## 2026-12-24 · Commission dialogue and twelve towns
+
+Let players choose [Work across twelve towns](../README.md#work-across-twelve-towns) when starting an independent workshop. Use the [same profile catalogue](CHARACTERS.json) for both books. Tag the larger customer world `expanded-v1` and draw the distant contact on a separate stream. This keeps the original need and purse sequence, protects existing saves and leaves a smaller opening available while the larger economy gets playtested. Keep witnesses, introductions, patrol outcomes and court letters tied to actual career events.
+
+Choose the order first. Use the resulting weapon and fitting, the trade and the speaker’s own words to describe it. Give a repeat customer a chance to remember the previous item from that family, including a part freely chosen by the smith. Show the comparison on the receipt so the player can trace it. Adapt anecdotes to the available designs, single-item prices and actual village quantities. Keep the accepted line with the agreement.
+
+Vary openings with the saved seed and rotate readings on purchases or deliveries. Looking at a buyer, declining, changing pages and reloading must never spend a roll or rewrite a promise. Keep the named gift, patrol and matching-sword evidence specific to the event.

@@ -214,8 +214,8 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
       (visitor ? [visitor] : offers(s))
         .map((o) => {
           const i = o.id,
-            [name, title, line] = visitors[i],
-            {lines, pieces, have, count:num} = villageTerms(s,o)
+            [name, title] = visitors[i],
+            {line, lines, pieces, have, count:num} = villageTerms(s,o)
           return (
             '<hr>' +
             portrait(i) +

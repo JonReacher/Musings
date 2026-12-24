@@ -10,7 +10,7 @@ Build a single-player smithing career that can hold someone’s interest for **1
 
 **The player chooses what being a great smith means.** Make a sword by hand, put a mark on it and find out who carries it years later. Build a name in several kingdoms, sell to nobles and infamous figures, or make a fortune serving one town. A master with six employees and a full treasury should still have a reason to shape the next blade personally.
 
-This is the agreed direction for future development. The [numbered roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) replaces the former story sequence after Session 20. Begin with the [current handoff](SESSION_HANDOFF.md). [The current career](#current-career--v014) offers both starts. Independent smiths can try [fifteen customers](#fifteen-customers). Keep both openings and earlier saves playable. The following sections include longer-term design targets.
+This is the agreed direction for future development. The [numbered roadmap](CAMPAIGN_ROADMAP.md#sandbox-development) replaces the former story sequence after Session 20. Begin with the [current handoff](SESSION_HANDOFF.md). [The current career](#current-career--v014) offers the apprenticeship and independent work with [fifteen customers](#fifteen-customers) or [twelve towns](#twelve-towns). Keep earlier saves playable. The following sections include longer-term design targets.
 
 **Default to an open career.** Teach through optional lessons and real orders. Offer an immediate choice between learning with the master and getting to work independently. The player can earn a living, improve, meet customers and refuse a powerful patron without completing a named sequence or moving house. Keep the people, authored voices and small personal requests. Let conditions determine who comes, what they want and what happens afterward. The cave and castle are possible places to work. Staying at River Gate for life is a complete career.
 
@@ -18,9 +18,9 @@ This is the agreed direction for future development. The [numbered roadmap](CAMP
 
 ### Customers and introductions
 
-The [character roster](CHARACTERS.md) groups 150 prospective buyers by occupation and station. Its [data](CHARACTERS.json) distinguishes the current 15 customer profiles from new proposals, including people who already appear in letters or fights.
+The [character roster](CHARACTERS.md) groups 150 potential buyers by occupation and station. Its [data](CHARACTERS.json) supplies both independent starts and records which people already appeared in letters or fights.
 
-Keep the **15 recurring customers** in the prototype. Test the expanded roster of **150 potential customers with four personal contacts each** for variety and reach. Each of the [20 new outlaws](CHARACTERS.md#new-outlaws) asks for three different weapon types across repeat visits. Tie each order to a personal need or a job in the crew. Give people recognizable voices and occupations, including ordinary customers, merchants, soldiers, nobles and outlaws. Start with two local acquaintances, one trade or professional tie and one unexpected connection. A distant relative can introduce the smith to a new region. Preserve believable fixed relationships and vary some others between careers. Discover ties through conversation and evidence.
+The original start has **15 recurring customers**. Choosing **Work across twelve towns** opens a career with **150 potential customers and four personal contacts each**. Each of the [20 new outlaws](CHARACTERS.md#new-outlaws) asks for three different weapon types across repeat visits. Tie each order to a personal need or a job in the crew. Give people recognizable voices and occupations, including ordinary customers, merchants, soldiers, nobles and outlaws. Start with two local acquaintances, one trade or professional tie and one unexpected connection. A distant relative can introduce the smith to a new region. Preserve believable fixed relationships and vary some others between careers. Discover ties through conversation and evidence.
 
 | What the customer remembers or wants | What changes in play |
 | --- | --- |
@@ -516,7 +516,7 @@ The rules below supersede the earlier prototypes described in chapters 11–21.
 
 ### Freedom at River Gate
 
-[New Game](../title-screen.ts) offers **Work independently** first and **Learn with the master** second. Both start with zero silver, zero renown, two hardwood, no relics and no accepted work. Earlier saves follow their original rules.
+[New Game](../title-screen.ts) offers **Work independently**, **Learn with the master** and **Work across twelve towns**. All three start with zero silver, zero renown, two hardwood, no relics and no accepted work. Earlier saves follow their original rules.
 
 The independent smith has six ore and a full 120 stamina. Tool sales pay immediately. Choose a mark at Smithing 5 through any personal work. A dagger needs Smithing 10 and a sword 12. The usual stamina and recipe costs apply. Each station lesson is optional and free on scrap. Choose a lesson in the journal and open the Forge at the anvil to start or resume it. Only completing a lesson improves its timing window on future reservations. A novice who has refined the last ore can still forage for tool work when broke.
 
@@ -528,9 +528,17 @@ Declining an unaccepted patron brief hides it until the third morning afterward.
 
 The [customer book](../README.md#fifteen-customers) gives a smith a reason to choose a fitting before making a piece for stock. In one career a straight knife might bring better pay at the mill. In another, Nell might want that same blade for fine bales. A customer with a small purse might be worth serving for what they know about the wharf.
 
-Each independent career draws [fifteen buyers](../customers.ts) across River Gate, Woolford and the Wharf. Two neighbors and a professional contact stay fixed. The fourth connection crosses regions and can change with the seed. Needs, preferred parts and budgets can change too. Sell ordinary tools, earn renown, visit a market or use the existing relationships. Opening a page has no cost.
+**Work independently** draws [fifteen buyers](../customers.ts) across River Gate, Woolford and the Wharf. Two neighbors and a professional contact stay fixed. The fourth connection crosses regions and can change with the seed. Needs, preferred parts and budgets can change too. Sell ordinary tools, earn renown, visit a market or use the existing relationships. Opening a page has no cost.
 
 A [sale from stock](../customer-trade.ts) fills one need immediately. Compare the part and workmanship bonuses with the customer’s spending limit. You can keep an expensive blade for someone else. The first qualifying public dagger earns the usual one renown. Wren never spreads the word herself. The smith can [invite a witness](#allegiance-and-influence). A deal reveals the buyer’s contacts and a clue about what an unmet contact likes.
+
+### Twelve towns
+
+[Work across twelve towns](../README.md#work-across-twelve-towns) starts a new independent career with 150 potential customers. The first fifteen keep their original needs and budgets for a given seed. A separate draw picks the distant contact from each profile’s pair. For additional buyers, learn the requested weapon, then meet them in Acworth, visit their town or earn an introduction. A contest can bring a witness to the shop. Personal orders respect [the patrol and patron rules](CHARACTERS.md#expanded-careers). Home districts add addresses to the book. Existing markets, routes, gifts and standing retain their own rules.
+
+**Let the work explain the words.** Each of the 450 purposes has four ways to ask. A fifth can refer to the last actual purchase in that weapon family. A buyer who took a flax grip chosen by the smith may ask for chestnut next time. The request shows the item number and both fittings. The game selects a line from the buyer, the chosen design, the career seed and purchases, with no extra roll for a different weapon. The agreed words travel with accepted terms. Refusing or looking twice cannot reroll a job.
+
+Recurring patron briefs and village orders vary with deliveries of that same job. Keep story evidence, copy requests, payment, required marks, deadlines and quantities tied to their existing rules. The [dialogue checks](../dialogue.test.ts) exercise the book and order rotation. Compare an early buyer, a distant introduction and a repeat in a fresh playtest.
 
 ### Word of mouth
 

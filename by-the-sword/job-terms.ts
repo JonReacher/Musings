@@ -37,7 +37,9 @@ export function patronTerms(job: PatronJob, day: number) {
 // needs the last day on which the Deliver button will still work.
 export function villageTerms(s: Shop, order) {
   const i = order.id
-  const [, , , count, days, rep] = visitors[i]
+  const [, , readings, count, days, rep] = visitors[i]
+  const completed = s.shift.deliveries?.filter(o => o.id === i).length ?? 0
+  const line = readings[completed % readings.length]
   const pieces = i < 2 ? [] : matching(s,i)
   const have = i < 2 ? s.shift.goods[i] : pieces.length
   const goods = ['nails','horseshoes','marked daggers','sword with a Swept guard'][i]
@@ -48,5 +50,5 @@ export function villageTerms(s: Shop, order) {
     (order.pay ?? villagePay(s,i))+' silver on delivery · +'+rep+' renown · +1 trust',
     'Deliver by end of day '+due+(order.due ? '' : ' if accepted today')+'. Missing it costs the order, 1 trust and 1 renown.',
   ]
-  return { lines, have, count, pieces }
+  return { line, lines, have, count, pieces }
 }

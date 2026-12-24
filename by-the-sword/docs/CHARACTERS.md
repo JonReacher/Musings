@@ -1,18 +1,20 @@
 # By The Sword character roster
 
-**150 potential customers in 12 towns.** The [character data](CHARACTERS.json) contains their voices, purchase details, portrait cues, contacts and script references. This is a design draft against `453b41f`. The playable customer book still contains 15 people.
+**150 potential customers in 12 towns.** Choose [Work across twelve towns](../README.md#work-across-twelve-towns) for the expanded career. The [profile data](CHARACTERS.json) supplies three needs per buyer, their home, purse, work preferences, contacts and base lines. [Work independently](../README.md#fifteen-customers) keeps the original 15. [Expanded career rules](#expanded-careers) describe access and repeat work.
 
-| Current role | Count | What exists today |
+The source roles below record where each character appeared at revision `453b41f`. “Proposed” identifies people created for the roster. All seven groups can buy in the expanded career.
+
+| Source role | Count | Earlier appearance |
 | --- | ---: | --- |
-| Repeat buyer | 15 | [Customers](../customers.ts) already supplies all three requests, the base purse, craft focus and three fixed contacts. |
-| Career patron | 4 | Roan, Enid, the Royal Steward and Edric issue [letters](../career.ts). Their addresses supply their home regions. Their personal requests are proposals. |
-| Career fighter | 4 | [Two fights](../commission-fights.ts) name or describe these fighters. None buys directly in the current customer book. |
+| Repeat buyer | 15 | The original three districts in [Customers](../customers.ts). |
+| Career patron | 4 | Roan, Enid, the Royal Steward and Edric issue [letters](../career.ts). |
+| Career fighter | 4 | [Two fights](../commission-fights.ts) name or describe these fighters. |
 | Demo client | 8 | The [separate demo](../encounters/commissions.js) gives each a commission. Its rewards and outcomes stay there. |
-| Demo opponent | 6 | Six additional opponents appear only there. Sir Beran and Will Fen already count as career fighters. |
-| Design only | 1 | The [Outlaw King](GAME_DESIGN.md#meeting-someone) has no live buyer script. Hroth is a working name. |
+| Demo opponent | 6 | Six additional opponents from the demo. Sir Beran and Will Fen already count as career fighters. |
+| Design only | 1 | The [Outlaw King](GAME_DESIGN.md#meeting-someone). Hroth was a working name. |
 | Proposed | 112 | New people, including Earl the Peasant and Markus the King of Thornburh. |
 
-Only the first five groups have scripts. The 150 slots follow the [customer design](GAME_DESIGN.md#customers-and-introductions). The Master Blacksmith, Mira, Aldwin, Hild, Godric, Edith, Leofric and Eadric the heir retain their separate workshop roles. The patrol scout and other witnesses keep their existing lines.
+The 150 slots follow the [customer design](GAME_DESIGN.md#customers-and-introductions). The Master Blacksmith, Mira, Aldwin, Hild, Godric, Edith, Leofric and Eadric the heir retain their separate workshop roles. The patrol scout and other witnesses keep their existing lines.
 
 ## The 50 additions
 
@@ -27,15 +29,15 @@ Each new outlaw requests three different weapon types. All ten possible trios oc
 
 ## Reading the roster
 
-Each row shows a proposed display title, home town and three possible purchases. The JSON keeps the exact script label in `scriptName`. Where the game is silent, names, homes, affiliations, authority, casting and portrait cues are suggestions. The display name can change independently of the saved ID.
+Each row shows a display title, home town and three possible purchases. The book uses `scriptName` where present. Casting and portrait cues remain suggestions. The display name can change independently of the saved ID.
 
-In the proposed expansion, draw A or B first, then use the other and C. After that, change a fitting using actual purchase history. A player can sell suitable stock, decline or take other work. Each order is for a new item. A copy has its own number. Use the original item's history for repairs and resales. The named letters, gift preferences, set terms and village lots remain separate.
+Draw A or B first, then use the other and C. After that, change a fitting using actual purchase history. A player can sell suitable stock, decline or take other work. Each order is for a new item. A copy has its own number. Use the original item's history for repairs and resales. The named letters, gift preferences, set terms and village lots remain separate.
 
-For example, Earl first needs a straight knife to open grain sacks. On another visit a blister makes him ask for a short guard. When his son gets a strip of land, he asks for a flax grip the boy can spot in the furrows. Markus wants the stepped pommel of his father’s seal, a brown standard for his road wardens and a ten-fluted guild mace. Neither customer requires moving the workshop.
+For example, Earl may need a straight knife to open grain sacks. On another visit a blister makes him ask for a short guard. When his son gets a strip of land, he asks for a flax grip the boy can spot in the furrows. Markus wants the stepped pommel of his father’s seal, a brown standard for his road wardens and a ten-fluted guild mace. Neither customer requires moving the workshop.
 
 ## Farm and woodland (12)
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Alda the Eel Catcher | Proposed | Dunstanmere | Dagger (curved blade) | Axe (compact head) | Dagger (flax grip) |
 | Brida the Swineherd | Proposed | Oakhaven | Polearm (winged head) | Dagger (curved blade) | Axe (compact head) |
@@ -52,7 +54,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ## Craft and labour (21)
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Adam Cooper the Barrel Maker | Demo client | Oakhaven | Sword (straight blade) | Axe (compact head) | Dagger (curved blade) |
 | Aldhelm the Castle Builder | Proposed | Thorncastel | Axe (twin head) | Mace (shaft with 2 bands) | Dagger (straight blade) |
@@ -78,7 +80,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ## Trade and travel (16)
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Aldith the Collector | Repeat buyer | Wulfhamstead | Dagger (stepped pommel) | Sword (plain guard) | Sword (stepped pommel) |
 | Alys the Barge Owner | Proposed | Brackenford | Axe (twin head) | Polearm (winged head) | Sword (chestnut grip) |
@@ -99,7 +101,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ## Guard and levy (16)
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Alf the Forester | Proposed | Oakhaven | Axe (twin head) | Polearm (leaf head) | Dagger (chestnut grip) |
 | Baldric the Marshal | Proposed | Eorlstan | Polearm (leaf head) | Sword (plain guard) | Mace (crown with 10 flutes) |
@@ -122,7 +124,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ### Original knights and fighters
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Morgan the Mercenary | Proposed | Thorncastel | Mace (crown with 10 flutes) | Sword (flax grip) | Polearm (winged head) |
 | Sir Aldred the Shield Breaker | Demo client | Eorlstan | Mace (crown with 5 flutes) | Mace (chestnut binding) | Sword (stepped pommel) |
@@ -136,7 +138,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ### New knights
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Sir Aldous the Ferryman’s Son | Proposed | Acworth | Sword (straight blade) | Polearm (winged head) | Dagger (short guard) |
 | Sir Bennet the Left-Handed | Proposed | Acworth | Sword (short guard) | Mace (chestnut binding) | Sword (stepped pommel) |
@@ -161,7 +163,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ### New professional fighters
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Radulf the Sword Tutor | Proposed | Acworth | Sword (plain guard) | Dagger (plain pommel) | Sword (short guard) |
 | Jory the Prize Fighter | Proposed | Thornburh | Mace (crown with 10 flutes) | Axe (compact head) | Sword (flax grip) |
@@ -178,7 +180,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ### Original outlaws and rebels
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Audrey the Horse Thief | Proposed | Brackenford | Dagger (curved blade) | Axe (compact head) | Dagger (plain pommel) |
 | Hroth the Outlaw King | Design only | Bastards Haven | Sword (chestnut grip) | Polearm (leaf head) | Sword (plain guard) |
@@ -192,7 +194,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ### New outlaws
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Brand the Exile | Proposed | Bastards Haven | Sword (plain guard) | Polearm (chestnut banner) | Dagger (stepped pommel) |
 | Veig the Marsh Raider | Proposed | Bastards Haven | Polearm (winged head) | Sword (short guard) | Axe (twin head) |
@@ -217,7 +219,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ## Court and household (12)
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Adela the Ambassador | Proposed | Eorlstan | Sword (stepped pommel) | Dagger (chestnut grip) | Sword (short guard) |
 | Æthel the Cupbearer | Proposed | Eorlstan | Dagger (short guard) | Dagger (plain pommel) | Axe (compact head) |
@@ -234,7 +236,7 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 
 ## Church and charity (5)
 
-| Character | Current role | Home | A | B | C |
+| Character | Source role | Home | A | B | C |
 | --- | --- | --- | --- | --- | --- |
 | Aedan the Lay Brother | Proposed | Brackenford | Axe (compact head) | Dagger (straight blade) | Mace (chestnut binding) |
 | Cuthred the Almoner | Proposed | Eorlstan | Dagger (plain guard) | Axe (twin head) | Polearm (chestnut banner) |
@@ -252,9 +254,11 @@ For example, Earl first needs a straight knife to open grain sacks. On another v
 - **Crowns.** Use the [atlas](../atlas/roads.ts) spelling Thornburh. Markus rules a separate starting realm. No one starts as High King or receives [Excalibur](SPECIAL_SWORDS.md) by rank alone. Keep Bastards Haven as the seat of independent Bastards Reach. Seasonal changes preserve town keys and past sales.
 - **Casting.** Follow [Roles in early England](GAME_DESIGN.md#roles-in-early-england). Captains are men. The buyer can speak for a household, guard or guild when the position warrants it. Keep Iven’s mail collar, Mara’s letter, Nell’s scales, Wren’s torn green cloak and Wulfric’s two bars. His gaze meets the player. Use the approved style and vary the others’ gaze. Aldred’s squire Edwin and the stablemaster have separate roles. Wat’s brother Ned has no confirmed link to Ned Clay.
 
-## Before enabling the expansion
+<a id="before-enabling-the-expansion"></a>
 
-1. **Test one order from each family.** The 450 requests use [existing parts](../partNames.ts), with type and slot indexed from zero and part IDs from one. All use Tier I variants 1 or 6. Smithing opens daggers at 10, swords at 12, axes at 30, maces at 50 and polearms at 70. Keep early customers available. A base purse varies by up to 20% per seed. Balance the proposed purses in play.
-2. **Check the second purchase first.** In [differentDetail](../customer-trade.ts), matching slot 2 on the first sale can select slot 3 on a mace or polearm. Both have only slots 0 through 2. Choose another valid slot and test a prior matching binding or banner. Keep all four slots for swords and daggers. Demo flange counts and wheel pommels remain demo specifications.
-3. **Keep save history.** [validNetwork](../customers.ts) currently expects 15. Version new worlds separately. Preserve the original first draws, existing contacts, order terms, ownership, debts and reports. Add six proposed district IDs only after checking regional standing, travel, gift and cargo paths. No new trade counter or courier route follows from a home address.
-4. **Draw one fourth contact.** Keep both neighbours and the work or story tie. For expanded new worlds, use a separate seeded draw from each pair of distant options. Baldric, Lark and Alys have revised distant options for the 150-person network. Never redraw a saved relationship. The 512 sample graphs reached all 150 from Osric, Nell and Cenric independently with no outgoing edges from Wren or Beorn. This measures connectivity only. Test actual introductions, access, deaths, refusals, saturation, world 22 and the [replayability comparisons](GAME_DESIGN.md#replayability-tests) before release.
+## Expanded careers
+
+1. **Find work.** The 450 requests use [existing parts](../partNames.ts), with type and slot indexed from zero and part IDs from one. Personal orders use Tier I variants 1 or 6. New buyers wait for Smithing 10 for daggers, 12 for swords, 30 for axes, 50 for maces and 70 for polearms. The original fifteen keep their early access rules. Visit a town, work locally or earn an introduction. Roan, Enid, the Steward and Edric require access to their letter or evidence of earlier service on it. Beorn must survive First Light and the report must arrive.
+2. **Listen for the reason.** [Personal lines](../customer-dialogue.ts) and [lines by occupation and weapon](../commission-dialogue.ts) use the chosen request. There are four ordinary readings per purpose. A fifth can recall a previous purchase from the same family. The smith can choose some parts freely. [Repeat requests](../customer-trade.ts) can use those choices as a point of comparison, including a binding on a mace or a banner on a polearm. The requested change always uses a slot the weapon has.
+3. **Keep history.** [Customer worlds](../customers.ts) marked `expanded-v1` hold 150 buyers. Unmarked careers keep 15. Loading retains contacts, terms, ownership and reports. The new districts group addresses. They add no markets or courier routes.
+4. **Draw one fourth contact.** Keep both neighbours and the work or story tie. Expanded careers draw separately from each pair of distant options, including the revised choices for Baldric, Lark and Alys. A base purse varies by up to 20% per seed. [Simulations](../dialogue.test.ts) check reach, introductions, refusal, patrol outcomes, 15 purchases per buyer and save transfer. Check pacing, purse balance and variety with players as part of the [replayability comparisons](GAME_DESIGN.md#replayability-tests).

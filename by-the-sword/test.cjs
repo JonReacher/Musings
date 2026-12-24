@@ -4,6 +4,7 @@ for (const script of [
   'save-file.browser.test.cjs',
   'freedom.browser.test.cjs',
   'customers.browser.test.cjs',
+  'dialogue.browser.test.cjs',
   'referrals.browser.test.cjs',
   'influence.browser.test.cjs',
   'requests.browser.test.cjs',
