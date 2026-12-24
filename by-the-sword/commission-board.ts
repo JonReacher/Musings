@@ -188,7 +188,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const free = loose.map(group => trainer(s,group[0].id) ? '<p>Training · #'+group[0].id+' · See Staff</p>' : button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('') +
       (atForge && !loose.length ? button('Make for stock', () => begin(null), 'freeDesign') : '')
     board.innerHTML = `<div class="boardHead"><h2 id="boardTitle">Commissions</h2>
-      ${s.independent && state.customers ? button('Customers', () => customerBook(state, () => {
+      ${state.customers ? button('Customers', () => customerBook(state, () => {
         const stored = changed()
         render(selected)
         return stored
@@ -202,7 +202,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       ${selected ? detail(selected) : quiet ?
         '<div class="boardIntro">'+emblem('forge')+'<h2>Open bench</h2><p>Sell tools or signed weapons from Inventory. You can also take a pair commission.</p></div>' :
         learning(s)&&!all.length ?
-        '<div class="boardIntro">'+emblem('forge')+'<h2>No commissions</h2><p>Check the journal for the master’s work. You can make and sell stock between visits.</p></div>' :
+        '<div class="boardIntro">'+emblem('forge')+'<h2>No commissions from the master</h2><p>Check the journal for your next lesson. Open Customers for personal requests and stock sales.</p></div>' :
         '<div class="boardIntro">' + emblem('poster') + '<h2>Choose a commission</h2><p>Review the brief, work in progress and finished pieces.</p></div>'}
       ${selected && !atForge ? '<div class="orderHint">Select your work here, then walk to the Forge to make it.</div>' : ''}</div></div>`
     board.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = () => board.close()

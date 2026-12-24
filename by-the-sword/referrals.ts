@@ -2,7 +2,7 @@ import { acceptedBriefs, firstBriefReturn, offers, served, type Career, type Pie
 import { need, value } from './craft'
 import { nextNeed, type Buyer } from './customers'
 import { level, types } from './smithy'
-import { localRoster } from './roster'
+import { profiles } from './roster'
 import { patrolSale } from './patrol'
 import { calendarMinute } from './transactions'
 import type { Stage } from './workpiece'
@@ -24,15 +24,15 @@ export function patrolmanHome(state:Career) {
 // Personal work cannot open a story letter or settle the patrol. Apply
 // these checks before a visit, an introduction or a contest can grant access.
 export function unavailable(state:Career, buyer:Buyer) {
-  if (!state.customers?.roster || buyer.accepted || buyer.copyOffer) return ''
+  if (buyer.accepted || buyer.copyOffer) return ''
   const {id} = buyer
   if (id === 'beorn' && !patrolmanHome(state))
     return state.patrol?.standing != null ? 'The patrolman fell at Blackthorn Wood.' : 'Await the patrol’s report after First Light.'
   if (['roan','enid','steward','edric'].includes(id) && !buyer.sale &&
       !state.archive.some(p => p.patronId === id) && !offers(state).some(j => j.patronId === id))
     return id === 'edric' ? 'Earn a royal invitation in Commissions.' : 'Unlock this patron’s letter in Commissions.'
-  // The original book still lets a novice plan for their first dagger.
-  if (localRoster.some(person => person.id === id)) return ''
+  // Early trade leads let a novice plan ahead for a first dagger.
+  if (profiles.get(id)?.earlyAccess) return ''
   const {type} = nextNeed(buyer)
   const required = need(type,1)
   return level(state.shop!) < required ? 'Reach Smithing '+required+' for '+types[type].toLowerCase()+' work.' : ''
@@ -77,7 +77,7 @@ function evidence(state:Career, speaker:Buyer, target:Buyer, minimum:number) {
 
 export function propose(state:Career, from:string, to:string) {
   const s = state.shop, world = state.customers
-  if (!s?.independent || !world || from === to || from === 'wren' || (to === 'wren' && !state.demonstration)) return
+  if (!s || !world || from === to || from === 'wren' || (to === 'wren' && !state.demonstration)) return
   const speaker = world.buyers.find(b => b.id === from), target = world.buyers.find(b => b.id === to)
   if (!speaker || !target || !speaker.contacts.includes(to) || !waiting(state,to) || unavailable(state,target) ||
       target.budget < value(target.need.type,1,1) || spokenToday(state,from)) return

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { invite, daggerWait, decline, nextLesson, passSection, sellStock, stableWork, toolTask, trainingStep } from './apprenticeship'
 import { acceptCommission, commission, deliver, offers, recordCommissionWork, releaseBrief } from './career'
+import { customerQuotes, sellToCustomer, acceptRequest, requestFor } from './customer-trade'
+import { introduce, propose } from './referrals'
+import { parseSave, serializeSave } from './save-file'
 import { acceptPair } from './set-trade'
 import { nextMorning, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
@@ -19,7 +22,7 @@ import { grind, inspectPass } from './grind'
 const mark = {m:16,initials:''}
 const plain = [1,1,1,1]
 function start(legacy = false) {
-  const state = newCareer('guided')
+  const state = newCareer('guided',22)
   const s = state.shop
   if (legacy) Object.assign(s,fresh())
   init(s)
@@ -489,7 +492,20 @@ assert.equal(lessonTiming(3,50,true).fraction,1)
 assert(lessonTiming(0,0,true).fraction<lessonTiming(3,0,false).fraction)
 console.log('Two paid dagger attempts, no renown for rough stock, one step per lesson and frozen reservations passed')
 
+// Branch at the real first dagger. A customer handover can earn the
+// public sale, support a referral and leave an agreement through graduation.
 const first = forge(run,3)
+const trainee = reload(run)
+const person = (s,id) => s.customers.buyers.find(b=>b.id===id)
+assert.equal(trainee.customers.buyers.length,150)
+const earl = person(trainee,'earl')
+assert(sellToCustomer(trainee,customerQuotes(trainee,earl)[0]))
+assert.equal(trainee.shop.apprentice.sale.id,first.id)
+assert.equal(trainee.count,0)
+assert(!trainee.shop.independent && !trainee.shop.apprentice.firstLightDelivered)
+const lead = earl.contacts.map(id=>propose(trainee,'earl',id)).find(Boolean)
+assert(lead && introduce(trainee,lead))
+assert.deepEqual(parseSave(serializeSave({name:'Trainee',date:1,data:trainee})).data.customers,trainee.customers)
 assert.match(sellStock(run,0),/renown/)
 assert.equal(run.shop.shift.rep,1)
 assert.equal(run.shop.apprentice.sale.id,first.id)
@@ -602,8 +618,16 @@ assert(!commission(run))
 for (const i of [0,1,2,1,2]) assert(refine(run.shop,i))
 until(run,24)
 assert(acceptCommission(run))
+const order = requestFor(run,person(run,'earl'))!
+assert(acceptRequest(run,order))
+const savedBook = reload(run.customers)
 handOver(run,forge(run,0))
-assert(run.shop.apprentice.firstLightDelivered)
+assert(run.shop.apprentice.firstLightDelivered && run.shop.independent)
+assert.deepEqual(run.customers,savedBook)
+assert.deepEqual(requestFor(run,person(run,'earl')),order)
+assert.equal(run.customers.buyers.length,150)
 assert(acceptPair(run,false))
-assert.equal(commission(run).title,'Tide Line')
+assert(offers(run).some(job=>job.title==='Tide Line'))
+assert(offers(run).some(job=>job.patronId==='nell'))
+console.log('Guided sale to Earl, introduction and restored request across First Light passed.')
 console.log('Sold #1 on day 4. Osric day 12, sword invitation and attempt day 17, handover day 18, First Light day 21. Late recovery and all sword outcomes passed.')

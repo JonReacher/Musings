@@ -13,25 +13,25 @@ import { newCareer } from './new-career'
 import { partName } from './partNames'
 import { introduce, propose } from './referrals'
 import { fill } from './replay-fixture'
-import { fullRoster, allDistricts } from './roster'
+import { fullRoster, districts } from './roster'
 import { parseSave, serializeSave } from './save-file'
 import { advanceMinutes, rest } from './shift'
 import { slots, types } from './smithy'
 import { beginWork, resolveStage, stages, timed } from './workpiece'
 
-assert.equal(allDistricts.length,12)
+assert.equal(districts.length,12)
 assert.equal(fullRoster.length,150)
-const classic = customerWorld(22)
-const base = customerWorld(22,true)
-assert.deepEqual(customerWorld(22,true),base)
-assert.equal(classic.buyers.length,15)
-assert(!classic.roster)
-assert(!validNetwork({...base,roster:undefined}))
-assert(!validNetwork({...classic,roster:'expanded-v1'}))
-assert.deepEqual(base.buyers.slice(0,15).map((b,i) => ({...b,contacts:classic.buyers[i].contacts})),classic.buyers)
+const base = customerWorld(22)
+for (const start of ['independent','guided'] as const) {
+  const s = newCareer(start,22)
+  assert.deepEqual(s.customers,base)
+  assert(validNetwork(s.customers))
+  assert.deepEqual(parseSave(serializeSave({name:start,date:1,data:s})).data.customers,base)
+}
+assert(!validNetwork({...base,buyers:base.buyers.slice(0,15)}))
 const fourth = new Set<string>()
 for (let seed=0;seed<512;seed++) {
-  const world = customerWorld(seed,true)
+  const world = customerWorld(seed)
   const byId = new Map(world.buyers.map(b => [b.id,b]))
   const openings = world.buyers.map(b => customerLine(seed,b,b.need))
   assert.equal(new Set(openings).size,150,'Duplicate opening in seed '+seed)
@@ -48,7 +48,7 @@ assert.equal(fourth.size,512)
 const buyer = (s,id:string):Buyer => s.customers.buyers.find(b=>b.id===id)!
 const job = (s,id:string) => requestFor(s,buyer(s,id))
 const check = (s,id:string) => access(s,buyer(s,id))
-const fresh = newCareer('expanded',22)
+const fresh = newCareer('independent',22)
 assert(job(fresh,'osric'))
 assert.match(check(fresh,'earl'),/Smithing 10/)
 fresh.shop.xp = 100
@@ -117,11 +117,11 @@ for (const b of base.buyers) {
   }
   assert.deepEqual(b,before)
 }
-console.log('512 expanded networks and',readings,'readings of 450 needs. Original first draws and purses intact.')
+console.log('512 shared networks and',readings,'readings of 450 needs. Original first draws and purses intact.')
 
 // Actual outcomes, including the six hours before the report arrives.
 function patrol(intent:number) {
-  const s = newCareer('expanded',22)
+  const s = newCareer('independent',22)
   s.signature = {m:16,initials:'A'}
   Object.assign(s.shop,{xp:150,stock:Array(9).fill(16)})
   assert(acceptCommission(s,2))

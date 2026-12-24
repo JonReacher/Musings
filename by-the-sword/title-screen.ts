@@ -12,7 +12,7 @@ function summary(data:Career, date?:number) {
   const s = data.shop
   let text = s ? 'Day ' + s.day + ' · Smithing ' + level(s) + ' · ' + data.silver + ' silver' : 'Original collection'
   if (data.succession) text += ' · Eadric'
-  else if (s?.independent) text += data.customers?.roster ? ' · Twelve towns' : ' · Independent'
+  else if (s?.independent) text += ' · Independent'
   else if (s?.apprentice) text += ' · Apprenticeship'
   if (date) text += '\n' + new Date(date).toLocaleString()
   return text
@@ -99,12 +99,11 @@ export function titleScreen(
     article.className = 'titlePage routes'
     article.innerHTML = `<small>New game</small><h2>River Gate</h2>
       <button id="independent" autofocus>${emblem('forge')}Work independently
-        <span>Meet 15 buyers in three towns or make stock for sale. Take free lessons whenever you like.</span></button>
+        <span>Choose your own work and take free lessons whenever you like.</span></button>
       <button id="guided">${emblem('poster')}Learn with the master
         <span>Follow the apprenticeship from ten nails for the mill to your first blade.</span></button>
-      <button id="expanded">${emblem('market')}Work across twelve towns
-        <span>Start independently with 150 potential buyers. Meet them through travel and introductions.</span></button>`
-    for (const route of ['independent','guided','expanded'] as const)
+      <p>Both paths open the same world of 150 buyers across twelve towns.</p>`
+    for (const route of ['independent','guided'] as const)
       document.getElementById(route)!.onclick = () => begin(newCareer(route))
     if (!dialog.open) dialog.showModal()
     document.getElementById('independent')!.focus()

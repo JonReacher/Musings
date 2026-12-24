@@ -288,7 +288,7 @@ function askMaster(){
 }
 function independentPage(){
  const available=[...briefs(state),...offers(s)].filter(j=>!j.due)
- const sale=s.independent.sale
+ const sale=(s.apprentice??s.independent).sale
  const supply=localStock(s)
  const trade=forageOffer(state).allowed?'Short of supplies? Go foraging at Trade.':
    !supply.metal?'Local metal returns on day '+((supply.week+1)*7+1)+'. You can also trade on the road.':
@@ -313,7 +313,7 @@ function guidance(){
    action(incidentLabel(state.incident),()=>readIncident(state,$('millNote'),save,stored),true,'millNote'):''
  const independent=s.independent&&!s.pending.length
  if(independent&&tab>=0)return ''
- const brief=tab<0?warning+(independent?independentPage():'')+patrons()+apprenticePage(state,action,commit,study):''
+ const brief=tab<0?warning+(independent?independentPage():learning(s)?customerNote(state):'')+patrons()+apprenticePage(state,action,commit,study):''
  if(independent)return brief
  const pending=s.pending?.[0]
  if(tab<0&&!pending&&!state.active&&patronPortrait(job()?.index))return brief

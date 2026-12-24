@@ -13,17 +13,17 @@
 #customerBook .boardHead {margin-bottom:13px}
 #customerBook .districts {
   display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:9px;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:5px;
   margin-bottom:16px;
 }
-#customerBook .districts span {font:18px 'EB Garamond',serif;letter-spacing:0}
+#customerBook .districts button {padding:6px 2px;font-size:14px}
 #customerBook .districts [aria-pressed=true] {background:var(--page);color:#351a07}
 #customerBook .orderList {gap:6px;max-height:max(421px,65vh);overflow-y:auto}
-#customerBook .orderList button {min-height:55px;justify-content:space-between;padding:7px 14px}
+#customerBook .orderList button {min-height:55px;justify-content:space-between;gap:6px;padding:7px 9px}
 #customerBook .orderList span {font-size:16px}
 #customerBook .orderList button:focus-visible {outline-offset:-3px}
-#customerBook .orderList b {margin:0}
+#customerBook .orderList b {margin:0;line-height:1.15}
 #customerBook .orderList em {font-size:18px}
 #customerBook .orderDetail {
   align-self:stretch;
@@ -77,7 +77,6 @@
 #customerBook button:focus-visible,#openCustomers:focus-visible {outline:2px solid #ffdda2;outline-offset:1px}
 #customerBook .orderDetail button:focus-visible {outline-color:#58230a}
 @media(max-width:900px) {
-  #customerBook .districts span {display:none}
   #customerBook {padding:20px}
   #customerBook .orderDetail {padding:20px}
   .cameo {width:68px}
@@ -137,15 +136,6 @@
   border:none;background:transparent;text-decoration:underline;
   padding:0;min-height:0;font:inherit;color:#5a2b09;
 }
-
-#customerBook.twelveTowns .districts {
-  grid-template-columns:repeat(6,minmax(0,1fr));
-  gap:5px;
-}
-#customerBook.twelveTowns .districts button {padding:6px 2px;font-size:14px}
-#customerBook.twelveTowns .districts span {display:none}
-#customerBook.twelveTowns .orderList button {gap:6px;padding-inline:9px}
-#customerBook.twelveTowns .orderList b {line-height:1.15}
 @media(max-width:900px) {
-  #customerBook.twelveTowns .districts {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #customerBook .districts {grid-template-columns:repeat(4,minmax(0,1fr))}
 }

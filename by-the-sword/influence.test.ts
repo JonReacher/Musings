@@ -202,7 +202,7 @@ const successive = reload(both)
 assert(acceptRequest(successive,outlaw) && declineRequest(successive,outlaw))
 assert(acceptRequest(successive,lady) && file(successive))
 
-// All fifteen customers have already bought nine times. One witnessed
+// The regulars have each bought nine times. One witnessed
 // repeat can still earn first call without reopening first referrals.
 const late = lateWorld()
 const stable = reload(late)

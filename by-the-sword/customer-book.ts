@@ -2,7 +2,7 @@ import { fenRoute } from './season-news'
 import { refusalDays, served, type Career } from './career'
 import { contestFor, contestReport, courseFor, courses, entryFee } from './contests'
 import { customerLine } from './customer-dialogue'
-import { allDistricts, districts as localDistricts } from './roster'
+import { districts } from './roster'
 import { contrastPurchase, latestPurchase, type Buyer, type CustomerRequest } from './customers'
 import { access, acquaintance, acceptRequest, customerQuotes, declineRequest, deliverRequest, detailName,
   fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requirements, returnDay, sellToCustomer, stageBonus, styleName, tasteSource } from './customer-trade'
@@ -108,12 +108,10 @@ const thresholds = 'Score '+goodScore+' in both buyers’ chosen stages. A dista
 
 export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
   const buyers = state.customers!.buyers
-  const districts = state.customers!.roster ? allDistricts : localDistricts
   const person = (id:string) => buyers.find(p => p.id === id)!
   const openLetter = (p:Buyer) => invited(state,p.id)
   const book = document.createElement('dialog')
   book.id = 'customerBook'
-  if (state.customers!.roster) book.classList.add('twelveTowns')
   book.setAttribute('aria-labelledby','customerTitle')
   document.body.append(book)
   book.onclose = () => {
@@ -216,7 +214,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       <span>Day ${state.shop!.day} · ${state.silver} silver</span>
       <button id="closeCustomers" aria-label="Back to commissions">×</button></div>
       <div class="districts" role="group" aria-label="Regions">${districts.map((d,i) =>
-        '<button data-district="'+i+'" aria-pressed="'+(area === d)+'">'+d.name+(d.name === d.town ? '' : ' <span>· '+d.town+'</span>')+'</button>'
+        '<button data-district="'+i+'" aria-pressed="'+(area === d)+'">'+d.name+'</button>'
       ).join('')}</div>
       <div class="boardBody"><div class="orderList">${local.map(p => {
         const job = p === b ? ordinary : requestFor(state,p)
@@ -233,7 +231,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
       }).join('')}</div>
       <div class="orderDetail" aria-live="polite">
         <div class="buyerHeading"><div class="cameo">${emblem('market')}${likeness}</div>
-          <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)}${state.customers!.roster ? ' · '+escape(b.town) : ''}</div></div>
+          <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)} · ${escape(b.town)}</div></div>
         ${servicePanel(state,b,service,sourceDeal)}
         ${wish ? '<p class="wish">“'+escape(wish)+'”</p>' : ''}
         ${request ? requestPanel(state,b,request,fits,witness) : stockOffer}

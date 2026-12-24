@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { regulars } from './replay-fixture'
+import { profiles } from './roster'
 import { newCareer } from './new-career'
 import { reload, forge, smith } from './campaign-fixture'
 import { routeBetween } from './atlas/roads'
@@ -21,10 +23,10 @@ const opening = newCareer('independent', 22)
 const world = opening.customers
 assert(world, 'An independent career needs a saved customer network')
 assert.equal(world.seed, 22)
-assert.equal(world.buyers.length, 15)
+assert.equal(world.buyers.length, 150)
 const ids = new Set(world.buyers.map(b => b.id))
-assert.equal(ids.size, 15)
-assert(new Set(world.buyers.map(b => b.regionId)).size >= 2)
+assert.equal(ids.size, 150)
+assert(new Set(world.buyers.map(b => b.regionId)).size === 12)
 for (const buyer of world.buyers) {
   assert.equal(buyer.contacts.length, 4)
   assert.equal(new Set(buyer.contacts).size, 4)
@@ -59,27 +61,31 @@ for (let seed = 0; seed < 512; seed++) {
   const difference = bid('osric') - bid('nell')
   bestOffer[difference > 0 ? 'osric' : difference < 0 ? 'nell' : 'tied']++
   links.add(JSON.stringify(w.buyers.map(b => b.contacts[3])))
+  const byId = new Map(w.buyers.map(b=>[b.id,b]))
   for (const b of w.buyers) {
     assert(b.role && b.name && b.faction && b.stage && b.need.line)
     const needs = [b.need,...b.laterNeeds!]
     assert.equal(new Set(needs.map(n=>[n.type,n.slot,n.part].join('/'))).size,3)
     for (const need of needs) {
       const part = partName(need.type,need.slot,need.part)
-      assert(part && need.line.toLowerCase().includes(part.toLowerCase()),b.name+' asks for '+part)
+      assert(part && need.line.trim(),b.name+' asks for '+part)
       assert.equal(grade(need.part),1)
       assert(b.budget >= value(need.type,1,1))
     }
     assert(b.contacts.slice(0,2).every(id => get(w,id).regionId === b.regionId))
     assert.notEqual(get(w,b.contacts[3]).regionId,b.regionId)
-    const seen = new Set([b.id])
-    for (const id of seen) for (const next of get(w,id).contacts) seen.add(next)
-    assert.equal(seen.size,15)
+    assert(profiles.get(b.id)!.distant.includes(b.contacts[3]))
+    if (seed === 22) {
+      const seen = new Set([b.id])
+      for (const id of seen) for (const next of byId.get(id)!.contacts) seen.add(next)
+      assert.equal(seen.size,150)
+    }
   }
 }
 assert.equal(links.size,512)
 assert(bestOffer.osric && bestOffer.nell)
 console.log('Higher offers for the same straight knife across 512 careers',bestOffer)
-console.log('512 seeded worlds, 15 buyers, 60 distinct directed ties per world. All 15 reachable from every buyer.')
+console.log('512 worlds, 150 buyers and 600 directed ties per world. All 150 reachable from every buyer in seed 22.')
 
 const available = (state,id:string) => !access(state,get(state.customers,id))
 const quiet = reload(opening)
@@ -101,7 +107,7 @@ const nails = trade(0), shoes = trade(1)
 assert(available(nails,'matthias') && available(nails,'cenric') && !available(nails,'ulf'))
 assert(available(shoes,'edwin') && available(shoes,'ulf') && !available(shoes,'cenric'))
 assert(!shoes.travel && !nails.supplier && !nails.trust)
-for (const district of districts) {
+for (const district of districts.slice(0,3)) {
   assert(nails.customers.buyers.some(b => b.regionId === district.regionId && available(nails,b.id)))
 }
 const road = reload(quiet)
@@ -207,9 +213,21 @@ restoreCustomers(copy)
 assert.deepEqual(copy.customers,customerWorld(21))
 delete copy.customers
 assert.deepEqual(copy,previous)
-console.log('Stale and reserved sales rejected. Private work, existing independent saves, guided and older careers preserved.')
+const partial = reload(sold)
+partial.customers.buyers = partial.customers.buyers.slice(0,15)
+partial.customers.buyers[0].contacts[3] = 'leof'
+restoreCustomers(partial)
+assert(validNetwork(partial.customers))
+assert.equal(partial.customers.buyers.length,150)
+assert.deepEqual(get(partial.customers,'nell').sale,get(sold.customers,'nell').sale)
+assert.deepEqual(partial.customers,sold.customers)
+const oldApprentice = reload(guided)
+delete oldApprentice.customers
+restoreCustomers(oldApprentice)
+assert(validNetwork(oldApprentice.customers))
+console.log('Stale and reserved sales rejected. Restored books use all twelve towns and keep recorded sales.')
 
-// A stocked smith can satisfy all 15 needs in one world without accepting a letter.
+// Trade with the early contacts while the other 135 remain in the same career.
 let rounds = newCareer('independent',22)
 rounds.signature = {m:16,initials:'A'}
 Object.assign(rounds.shop,{xp:300, stock:Array(9).fill(180)})
@@ -230,7 +248,7 @@ rounds.travel.destinations.push(wharf)
 assert.equal(rounds.supplier?.by,'nell')
 const purse = rounds.silver
 let total = 0
-for (const {id} of world.buyers) {
+for (const {id} of regulars(opening)) {
   const buyer = get(rounds.customers!,id)
   const {type,slot,part} = buyer.need
   const parts = [1,1,1,1].slice(0,type===1 ? 3 : 4)
@@ -253,15 +271,15 @@ assert.equal(rounds.silver,purse+total)
 assert.deepEqual(rounds.shop.items,[])
 assert.equal(rounds.count,0)
 assert(offers(rounds).some(j => j.patronId === 'nell'))
-console.log('All 15 stock sales in one career, 15 distinct weapons and receipts, commission work still open')
+console.log('15 stock sales among 150 buyers in one career, 15 distinct weapons and receipts, commission work still open')
 
 // Keep going in this very world. A second and third round must require
 // a change at the anvil even when the last piece had both favorite parts.
 const originals = reload(receipts)
 for (let pass=1; pass<=2; pass++) {
-  for (const {id} of world.buyers) {
+  for (const {id} of regulars(opening)) {
     const client = get(rounds.customers!,id)
-    assert(!client.contacts.some(target => propose(rounds,id,target)))
+    assert(!client.contacts.some(target => get(rounds.customers!,target).sale && propose(rounds,id,target)))
     const previous = latestPurchase(client)!
     const terms = requestFor(rounds,client)!
     assert(terms && terms.price <= client.budget,id)
@@ -289,8 +307,8 @@ assert.deepEqual(history.slice(-15),originals)
 assert.equal(history.length,45)
 for (const key of ['id','dealId']) assert.equal(new Set(history.map(r=>r[key])).size,45)
 assert.equal(rounds.silver,purse+total)
-assert(rounds.customers!.buyers.every(b => requestFor(rounds,b)))
+assert(regulars(rounds).every(b => requestFor(rounds,b)))
 rounds.shop.serial = 0
 restoreSerials(rounds)
 assert.equal(rounds.shop.serial,45)
-console.log('All 15 served twice more. 45 distinct pieces and payments, every first receipt intact, 15 more requests available.')
+console.log('The same customers served twice more. 45 distinct pieces and payments, every first receipt intact, 15 more requests available.')

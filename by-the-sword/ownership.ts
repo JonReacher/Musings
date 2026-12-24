@@ -21,7 +21,7 @@ const purpose:Record<string,string> = {
 
 export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] {
   const s = state.shop, world = state.customers
-  if (!s?.independent || !world || !piece.id || !piece.dealId) return []
+  if (!s || !world || !piece.id || !piece.dealId) return []
   const original = recordedSword(state,piece.id,piece.dealId)
   if (!original || original.day >= s.day || world.resales?.some(r => r.itemId === piece.id)) return []
   const {firstOwner:from,parts,id} = original

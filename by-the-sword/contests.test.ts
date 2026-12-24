@@ -124,7 +124,7 @@ assert(!requestFor(soft,sailmaker(soft)))
 
 for (const change of [
   s => leof(s).contacts = ['leof','cenric','wren','nell'],
-  s => sailmaker(s).town = 'Acworth',
+  s => sailmaker(s).town = 'Wulfhamstead',
   s => sailmaker(s).stage = 'hammer',
 ]) {
   const s = sale(138)

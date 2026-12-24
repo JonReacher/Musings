@@ -39,11 +39,16 @@ export function access(state:Career, buyer:Buyer) {
   if (id === 'ulf') return visited || tools?.[1] ? '' : 'Sell horseshoes or visit '+buyer.town+'.'
   if (['osric','mara','iven','nell'].includes(id)) {
     if (offers(state).some(j => j.patronId === id)) return ''
+    if (s.apprentice && !s.independent) {
+      if (id === 'osric' || (id === 'nell' && visited) || state.archive.some(p=>p.patronId === id)) return ''
+      if (id === 'nell') return 'Visit '+buyer.town+' on the map.'
+      return 'Meet this patron through the master’s letters.'
+    }
     const until = firstBriefReturn(state,id)
     if (until && until > s.day) return 'Declined until day '+until+'.'
     return 'Find their sword work in Commissions. Reach Smithing 12 or earn renown.'
   }
-  return visited || (state.customers!.roster && buyer.town === 'Acworth') ? '' : 'Visit '+buyer.town+' on the map.'
+  return visited || buyer.town === 'Acworth' ? '' : 'Visit '+buyer.town+' on the map.'
 }
 
 // Keep personal and public evidence separate. The smith can remember a
@@ -76,7 +81,7 @@ export function availableStock(state:Career, type?:number) {
 
 // A loose sale and the first request fill the same need.
 export function customerQuotes(state:Career, buyer:Buyer) {
-  if (!state.shop?.independent || buyer.sale || buyer.accepted || buyer.copyOffer || access(state,buyer)) return []
+  if (!state.shop || !state.customers || buyer.sale || buyer.accepted || buyer.copyOffer || access(state,buyer)) return []
   const {type,slot,part} = buyer.need
   return availableStock(state,type).flatMap(item => {
     const style = partName(type,slot,item.parts[slot])
@@ -140,7 +145,7 @@ function differentDetail({sale,repeats = []}:Buyer, need:Buyer['need']):Customer
 // Before agreement, only a buyer's own work or a live recommendation
 // can raise expectations. Looking at a taste hint gives no such evidence.
 export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefined {
-  if (!state.shop?.independent) return
+  if (!state.shop || !state.customers) return
   if (buyer.accepted) return buyer.accepted.terms
   if (buyer.copyOffer) return buyer.copyOffer
   if (state.shop.day < returnDay(buyer) || access(state,buyer)) return

@@ -2,15 +2,18 @@ import assert from 'node:assert/strict'
 import { forge } from './campaign-fixture'
 import { newCareer } from './new-career'
 import { acceptRequest, customerQuotes, deliverRequest, requestFits, requestFor, requestedParts, sellToCustomer } from './customer-trade'
-import { beginWork, resolveStage } from './workpiece'
+import { beginWork, resolveStage, stages, timed } from './workpiece'
 import { hammer } from './hammer'
 import { quench } from './heat'
 import { resolveGrind, sweepMs } from './grind'
 import { preset } from './forge-specs'
 import { guardOf, showDraw, wharf } from './contacts'
-import { rest } from './shift'
+import { rest, advanceMinutes } from './shift'
+import { acceptCommission, deliver } from './career'
+import { towns, type Kingdom } from './atlas/roads'
+import { profiles } from './roster'
 import { slots } from './smithy'
-import { customerWorld, districts, type CustomerRequest, type Customers } from './customers'
+import type { CustomerRequest } from './customers'
 
 // Isolate demand from supply. One piece per morning, all trade routes
 // already visited, ample materials, actual station costs and handovers.
@@ -22,38 +25,50 @@ export function workshop(seed:number, xp = 300) {
   return s
 }
 
-// A capacity test, never a playable population. Draw profiles from more
-// worlds, then give each circle two neighbours and two distinct outside ties.
-export function scaleSample(world:Customers) {
-  const {buyers,seed} = world
-  for (let i=1;buyers.length<100;i++) {
-    for (const b of customerWorld((seed+i)>>>0).buyers) {
-      buyers.push({...b,id:'sample-'+buyers.length,name:b.name+' '+i})
-      if (buyers.length === 100) break
-    }
-  }
-  const regions = districts.map(d=>buyers.filter(b=>b.regionId===d.regionId))
-  regions.forEach((local,r)=>{
-    const trade = regions[(r+1)%3], distant = regions[(r+2)%3]
-    local.forEach((b,i)=>{
-      const peers = trade.filter(p=>p.stage===b.stage)
-      b.contacts = [local[(i+1)%local.length].id,local[(i+local.length-1)%local.length].id,
-        (peers[i%peers.length] ?? trade[i%trade.length]).id,distant[(i+seed)%distant.length].id]
-    })
-  })
+// Follow the same regulars so the numbered pieces in the workshop
+// comparisons stay identifiable. The rest of the town book stays open.
+export function regulars(s:ReturnType<typeof workshop>) {
+  return s.customers.buyers.filter(b=>profiles.get(b.id)?.earlyAccess)
 }
 
-export function servedWorld(seed:number, scale = false) {
+// Exercise real customers and handovers in a well supplied workshop.
+// Set up a winning patrol and supply access to the other towns and court.
+export function allTowns() {
+  const s = workshop(22,700)
+  assert(acceptCommission(s,2))
+  assert(beginWork(s.shop,0,[1,6,6,6],s.signature!,1,()=>{},s.active,preset(0,1)))
+  for (const stage of stages) assert(resolveStage(s,s.shop.serial,stage,timed,undefined,()=>{}))
+  Object.assign(s,deliver(s,false,s.shop.items[0]))
+  advanceMinutes(s,360)
+  rest(s)
+  assert(s.patrol!.win)
+  const visited = (Object.keys(towns) as Kingdom[]).filter(town=>town!=='Acworth')
+  s.travel = {destinations:[...visited,'Acworth']}
+  s.royal = true
+  s.archive.push({patronId:'enid',title:'The Orchard'}, {patronId:'steward',title:'Vigil'})
+  s.shop.shift.rep = 2
+  s.shop.stock.fill(2000)
+  s.customers.toolDays = {0:1,1:1}
+  s.supplier = {by:'nell',minute:1860,cause:'woolford-420-1860'}
+  const dagger = forge(s,3,[1,1,1,1],[90,90,70])
+  assert(showDraw(s,dagger.id,guardOf(dagger)))
+  rest(s)
+  for (let round=0;round<2;round++)
+    for (const b of s.customers.buyers) {
+      const job = requestFor(s,b)
+      assert(job,b.id)
+      fill(s,job)
+    }
+  return s
+}
+
+export function servedWorld(seed:number) {
   const s = workshop(seed)
-  if (scale) {
-    scaleSample(s.customers!)
-    s.shop.stock[4] = 1200
-  }
   s.shop.shift.rep = 2
   s.travel = {destinations:['Wulfhamstead',wharf,'Acworth']}
   s.customers!.toolDays = {0:1,1:1}
   s.supplier = {by:'nell',minute:1860,cause:'woolford-420-1860'}
-  for (const b of s.customers!.buyers) {
+  for (const b of regulars(s)) {
     const {type,slot,part} = b.need
     const parts = slots[type].map(()=>1)
     parts[slot] = part
@@ -82,10 +97,10 @@ export function fill(s:ReturnType<typeof workshop>, terms:CustomerRequest) {
   rest(s)
 }
 
-export function lateWorld(scale = false) {
-  const s = servedWorld(22,scale)
-  for (let round=0; round<(scale ? 2 : 8); round++)
-    for (const b of s.customers!.buyers) fill(s,requestFor(s,b)!)
+export function lateWorld() {
+  const s = servedWorld(22)
+  for (let round=0; round<8; round++)
+    for (const b of regulars(s)) fill(s,requestFor(s,b)!)
   return s
 }
 

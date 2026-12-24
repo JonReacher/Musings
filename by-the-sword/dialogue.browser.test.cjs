@@ -31,9 +31,9 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.goto(new URL('.',workshopUrl()).href)
     await click('#newGame')
     await shot('openings')
-    await page.keyboard.press('ArrowDown')
-    await page.keyboard.press('ArrowDown')
-    await page.locator('#expanded:focus').press('Enter')
+    assert.deepEqual(await page.locator('.routes button').evaluateAll(list=>list.map(b=>b.id)),['independent','guided'])
+    assert.match(await page.innerText('.routes'),/150 buyers across twelve towns/)
+    await page.locator('#independent:focus').press('Enter')
     await page.locator('#reviewOffers').waitFor()
     await book()
     const start = await read()
@@ -93,10 +93,8 @@ const { installPad } = require('./pad-fixture.cjs')
     buildSync({
       stdin:{resolveDir:__dirname,contents:`
         import { workshop, fill } from './replay-fixture'
-        import { customerWorld } from './customers'
         import { requestFor } from './customer-trade'
         const state = workshop(3,120)
-        state.customers = customerWorld(3,true)
         const b = state.customers.buyers.find(b=>b.id==='earl')
         for (let i=0;i<7;i++) fill(state,requestFor(state,b))
         export default state`},
@@ -111,6 +109,6 @@ const { installPad } = require('./pad-fixture.cjs')
     assert.match(await page.innerText('.customerRequest'),/From #7 · Chestnut grip → Flax grip/)
     await shot('returning')
     assert.deepEqual(errors,[])
-    console.log('Expanded start, controller wrap, 12 towns, 150 profiles, acceptance, restored speech and a remembered grip passed.')
+    console.log('Two openings, independent start, controller wrap, 12 towns, 150 profiles, acceptance, restored speech and a remembered grip passed.')
   } finally { await browser.close() }
 })().catch(err=>{console.error(err);process.exitCode=1})

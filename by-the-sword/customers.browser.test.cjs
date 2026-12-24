@@ -41,7 +41,7 @@ const { career } = require('./career-fixture.cjs')
     await click('#independent')
     await wait('#reviewOffers')
     const initial = await read()
-    assert.equal(initial.customers.buyers.length,15)
+    assert.equal(initial.customers.buyers.length,150)
     await click('#reviewOffers')
     await page.evaluate(() => sample())
     await pick('#openCustomers')
@@ -88,7 +88,7 @@ const { career } = require('./career-fixture.cjs')
     await click('[data-buyer=ulf]')
     assert.match(await page.innerText('#customerBook'),/Drover/)
     await wait('#customerBook .orderTerms')
-    console.log('Independent start, read-only book, 3 regions, reload, a wharf journey and a horseshoe sale without a referral passed')
+    console.log('Independent start, read-only book, opening regions, reload, a wharf journey and a horseshoe sale without a referral passed')
 
     // Pre-network independent save with an existing marked piece and an active order.
     const old = {...career(), version:14}

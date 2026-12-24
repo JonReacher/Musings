@@ -15,7 +15,7 @@ function recent(state:Career) {
 
 export function recordDemand(state:Career, regionId:string, item) {
   const world = state.customers
-  if (!world || !state.shop?.independent || (regionId !== river && regionId !== 'woolford') ||
+  if (!world || !state.shop || (regionId !== river && regionId !== 'woolford') ||
       !item.id || item.m == null || item.commission || !['Common','Fine','Masterwork'].includes(item.quality) ||
       !partName(item.type,0,item.parts?.[0])) return
   world.recentSales = [...recent(state),{regionId,day:state.shop.day,id:item.id,type:item.type,part:item.parts[0]}]
