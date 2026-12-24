@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
@@ -12,7 +13,7 @@ import { rest, advanceMinutes } from './shift'
 function knife(seed = 22, scores = [90,90,90]) {
   const state = newCareer('independent',seed)
   state.signature = {m:16,initials:'A'}
-  Object.assign(state.shop,{xp:120,stock:Array(9).fill(24)})
+  Object.assign(state.shop,{xp:smithingXP(12),stock:Array(9).fill(24)})
   forge(state,3,[1,1,1,1],scores)
   return reload(state)
 }

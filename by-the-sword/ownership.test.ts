@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload, smith } from './campaign-fixture'
 import { newCareer } from './new-career'
@@ -15,7 +16,7 @@ const leof = s => buyer(s,'leof')
 const iven = s => buyer(s,'iven')
 const start = newCareer('independent',22)
 start.signature = {m:16,initials:'A'}
-Object.assign(start.shop,{xp:120,stock:Array(9).fill(32)})
+Object.assign(start.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
 forge(start,3,[1,1,1,1])
 assert(sellToCustomer(start,customerQuotes(start,buyer(start,'nell'))[0]))
 assert(introduce(start,propose(start,'nell','leof')!))
@@ -213,7 +214,7 @@ function fromWharf(seed:number, grip:number) {
   const s = newCareer('independent',seed)
   s.signature = {m:16,initials:'A'}
   s.travel = {destinations:['Hrafnaburh']}
-  Object.assign(s.shop,{xp:120,stock:Array(9).fill(12)})
+  Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(12)})
   forge(s,0,[1,1,grip,6])
   assert(sellToCustomer(s,customerQuotes(s,leof(s))[0]))
   rest(s)

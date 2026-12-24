@@ -157,7 +157,11 @@ export function invite(state: Career) {
   if (!a || a.firstLightDelivered || a.morning || a.training || a.invitation != null || state.active ||
       groups(s).length || s.day < earliestVisit(a,trusted)) return
   const progress = state.count - a.lateKnives
-  if (stableOffer(a)) a.invitation = 'shoes'
+  if (stableOffer(a)) {
+    if (s.shift.orders.some(o => o.batches && o.id === 1 && o.due)) return
+    s.shift.orders = s.shift.orders.filter(o => !o.batches || o.id !== 1)
+    a.invitation = 'shoes'
+  }
   else if (a.edwin === 'accepted') return
   else if (!progress && a.second && a.sale)
     a.invitation = 0

@@ -11,7 +11,7 @@ assert.equal(s.parts[0].flat().length,4,'Salvage cannot teach Tier II before Smi
 assert.equal(s.parts[1].flat().length,3)
 assert.equal(s.stamina,94)
 assert(!ready(s))
-s.practice=1;s.xp=50
+s.practice=1;s.xp=smithingXP(5)
 assert(ready(s))
 assert(!forge(s,0,[1,1,1,1],seal))
 s.end=4;s.xp=smithingXP(100)

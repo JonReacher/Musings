@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import { post } from './cashbook'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
@@ -13,7 +14,7 @@ const [mira,aldwin] = assistants
 const plain = [1,1,1,1]
 
 export function merchant(seed = 22) {
-  const s = workshop(seed,120)
+  const s = workshop(seed,smithingXP(12))
   s.silver = 94
   assert(hire(s,mira) && buyTransport(s,'horse'))
   return s

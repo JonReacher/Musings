@@ -20,7 +20,7 @@ import {
 import { calendarMinute, earnedThisWeek, reputation } from './transactions'
 import { types } from './smithy'
 import { weeklyLimit } from './progression'
-import { visitors } from './shift'
+import { orderCount, visitors } from './shift'
 import { nellOrder } from './supplies'
 import { supplyShop } from './supply-shop'
 
@@ -48,7 +48,7 @@ function deliveries(state, region: string) {
       .map((o) => {
         const visitor = visitors[o.id]
         return visitor
-          ? `<p>Day ${o.day} · ${visitor[0]} received ${o.items?.length ? o.items.map(label).join(', ') : visitor[3] + (o.id === 0 ? ' nails' : ' horseshoes')}.
+          ? `<p>Day ${o.day} · ${visitor[0]} received ${o.items?.length ? o.items.map(label).join(', ') : orderCount(o) + (o.id === 0 ? ' nails' : ' horseshoes')}.
       +${o.standing ?? legacyVillageStanding[o.id]} standing · +1 trust (now ${state.shop.shift.relations[o.id]})</p>`
           : ''
       })

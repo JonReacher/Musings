@@ -704,3 +704,10 @@ The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-
 - Refine projects the existing recipe function on private stock to include unlocks and yield changes. Smelt keeps the selected item objects so unnumbered salvage remains distinct even when earlier items leave the rack. Recheck each firing, roll per unit and advance the world before saving. Keep the unprocessed selection in memory only. A reload cannot resume or repay the queue. The master’s charcoal lesson hands control back after one firing.
 
 [Gameplay comparisons](ux-checks/README.md)
+
+## 2026-12-24 · Smithing XP rebalance
+
+- Use the requested per-level rates of 20, 30, 50, 50 and 155 in [progression](../progression.ts). Keep the level 50 boundary explicit. The player plans a restart, so no new save migration is needed. Manufacturing, lessons and personal practice keep their rewards and limits.
+- The apprentice returns from Nell and refines to 100 XP. At Smithing 5 the smith can sign work but still needs 100 XP for a dagger. The ordinary four metal lots cannot cover that many tools. Use the existing village order book for small jobs until the first blade unlocks. Preserve accepted terms through the unlock.
+- Osric pays ten silver for thirty nails and recommends Edwin, who pays eight for four horseshoes. Each order pays one silver above the base loose price. On delivery the carter restocks the spent metal at Trade. Buying it still takes time and silver. This keeps local work self-funding even after the weekly standing allowance is spent. The standing cap stays in force.
+- Apply the existing family and tier checks to new weapon offers. Reputation, referrals and previous business determine who approaches. They cannot waive required skill. Keep the existing customer board, private contacts and personal forging stages.

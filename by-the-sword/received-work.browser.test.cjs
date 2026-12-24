@@ -5,6 +5,7 @@ const {workshopUrl} = require('./career-fixture.cjs')
 const {installPad} = require('./pad-fixture.cjs')
 
 buildSync({stdin:{resolveDir:__dirname,contents:`
+  import { smithingXP } from './progression'
   import {newCareer} from './new-career'
   import {requestFor,acceptRequest,customerQuotes,sellToCustomer} from './customer-trade'
   import {introduce,propose} from './referrals'
@@ -13,7 +14,7 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
   const s=newCareer('independent',22)
   s.version=14
   s.signature={m:16,initials:'A'}
-  Object.assign(s.shop,{xp:120,stock:Array(9).fill(24)})
+  Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(24)})
   forge(s,3,[1,1,1,1])
   const buyer=id=>s.customers.buyers.find(b=>b.id===id)
   sellToCustomer(s,customerQuotes(s,buyer('nell'))[0])

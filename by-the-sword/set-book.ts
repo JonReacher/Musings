@@ -1,7 +1,7 @@
 import { courier } from './assistants'
 import { learning } from './apprenticeship'
 import { stockPass, improvementLimit } from './grind'
-import { acceptPair, buyers, negotiatingStanding, pairTerms, quoteSet, sellSet, terms } from './set-trade'
+import { acceptPair, buyers, negotiatingStanding, pairAvailable, pairTerms, quoteSet, sellSet, terms } from './set-trade'
 import { assemble, availableMember, dismantle, members, memberWeight, pairing, setValue, type WeaponSet } from './sets'
 import { confirmAction, typeText } from './pad-dialog'
 import { partName } from './partNames'
@@ -47,6 +47,7 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
         changed('Pair commission released')
         render()
       }))
+    if (!pairAvailable(state)) return ''
     return '<h3>Pair commission · Woolford</h3><p>Aldith wants two daggers with matching guards. Forge both for stock and reserve them as a set. Choose Review offers, then Deliver here for the fixed total. No deadline.</p>'+
       '<div class="setGrid">'+[false,true].map(higher=>{
         const offer = pairTerms(state,higher)

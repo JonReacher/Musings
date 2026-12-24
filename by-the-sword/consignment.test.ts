@@ -24,7 +24,7 @@ import { calendarMinute, river } from './transactions'
 const portable = state=>parseSave(serializeSave({name:'Stall',date:1,data:state})).data
 const plain = [1,1,1,1]
 function rack(seed=22) {
-  const s = workshop(seed,120)
+  const s = workshop(seed,smithingXP(12))
   forge(s,3,plain)
   return s
 }
@@ -140,7 +140,7 @@ console.log('Rider held a horse, crossed payroll, handed over on day two and ret
 let repeat = false, repair = false, referral = false, report = false, changed = false, contest = false
 const owners = new Set()
 for (let seed=0;seed<36;seed++) {
-  const career = workshop(seed,120)
+  const career = workshop(seed,smithingXP(12))
   const item = forge(career,0,plain)
   const start = reload(career)
   const direct = start.customers.buyers.find(b=>customerQuotes(start,b).some(q=>q.paid>=item.value))

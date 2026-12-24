@@ -10,7 +10,7 @@ import { practiseWheel } from './grind-ui'
 import { forgeCost, level, ready, type Shop } from './smithy'
 import { localStock, forageOffer, nellOrder } from './supplies'
 import { billets, bundles } from './billets'
-import { jobs } from './shift'
+import { jobs, offers, orderCount } from './shift'
 import { sellGoods, toolQuote } from './toolGoods'
 import { lessonTiming, stages } from './workpiece'
 import { pattern } from './hammer'
@@ -98,6 +98,9 @@ export function apprenticeTask(state): Task | undefined {
   const lesson = nextLesson(s)
   if (lesson && bladeLessonsReady(s))
     return [3,'Open the Forge to practise '+lessonName[lesson].toLowerCase()+' with me on scrap.','lesson']
+  const small = offers(s).filter(o => o.batches)
+  const delivery = small.find(o => o.due && s.shift.goods[o.id] >= orderCount(o))
+  if (delivery) return [8,'Deliver the '+jobs[delivery.id].name.toLowerCase()+' in Orders. Trade will restock the ore.']
   if (s.stamina < jobs[0].energy) return rest
   const order = nellOrder(state)
   if (order) {
@@ -112,8 +115,20 @@ export function apprenticeTask(state): Task | undefined {
     }
     return [2,need+'Take '+order.price+' silver to Nell in Wulfhamstead. Choose Buy supplies.','nell']
   }
-  // The two iron recipes themselves earn the final 15 XP on the guided route.
+  // Prepare the blade first so its iron is safe during the tool orders.
   if (!shoes && needsBars && a.lessonCredit) return s.stamina < 10 ? rest : prepareIron()
+  if (practice && !shoes && a.lessonCredit) {
+    const order = small.find(o => o.due) ?? small.find(o => s.shift.goods[o.id] >= orderCount(o)) ?? small[0]
+    if (order) {
+      const job = jobs[order.id]
+      if (!order.due && s.shift.goods[order.id] >= orderCount(order))
+        return [8,'Open Orders to take and deliver the '+job.name.toLowerCase()+'. Trade will restock the ore.']
+      if (!order.due) return [8,'Take a local tool order. Keep working until Smithing '+daggerDifficulty+' for your dagger.']
+      if (s.stamina < job.energy) return rest
+      if (s.stock[2] < job.ore) return buy(false,true)
+      return [3,'Make '+(orderCount(order)-s.shift.goods[order.id])+' '+job.name.toLowerCase()+' at Forge → Tools. Deliver in Orders.',order.id ? 'shoes' : 'nails']
+    }
+  }
   if (practice) {
     if (s.stamina < batch.energy) return rest
     if (s.stock[2] < batch.ore) return buy(false,true)
@@ -160,7 +175,7 @@ export function benchGuide(state, opener: HTMLElement) {
         'Smithing '+level(s)+' · '+s.stock[2]+' ore · '+state.silver+' silver',
       ] : [
         'Make nails and four horseshoes at Forge → Tools. The three scrap lessons together earn '+lessonXP+' Smithing XP once.',
-        'After the last nails, buy supplies from Nell in Wulfhamstead and return to Acworth. Refine your iron for a dagger at Smithing 10.',
+        'Buy supplies from Nell in Wulfhamstead and refine your iron at home. Fill tool orders until you can forge a dagger at Smithing 10.',
         'Day '+s.day+' · Smithing '+level(s)+' · '+(a.shoes?'Shoes made':'Shoes still needed'),
       ],
     },

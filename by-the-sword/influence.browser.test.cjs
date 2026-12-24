@@ -8,11 +8,12 @@ const { installPad } = require('./pad-fixture.cjs')
 // service, sales and reparation are made through the player controls.
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
+    import { smithingXP } from './progression'
     import { workshop } from './replay-fixture'
     import { forge } from './campaign-fixture'
     import { guardOf, showDraw } from './contacts'
     import { rest } from './shift'
-    const s = workshop(22,120)
+    const s = workshop(22,smithingXP(12))
     s.silver = 12
     s.customers.toolDays = {1:1}
     forge(s,3,[1,1,1,1])

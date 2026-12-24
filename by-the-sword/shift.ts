@@ -22,7 +22,7 @@ function identifyOrders(x) {
   }
 }
 import { emblem, roll, ranks, record, lots, toolBatches, charcoalBatch } from './craft'
-import { level, materials, recipes } from './smithy'
+import { forgeLevel, level, materials, recipes } from './smithy'
 export const minutesPerSecond = 15
 export const jobs = [
   {
@@ -113,6 +113,41 @@ export const visitors = [
     4,
   ],
 ] as const
+// Small jobs use the same order book and receipts as the later bulk orders.
+// Osric can vouch for the smith at the stable even when renown is capped.
+function startingOut(s) {
+  const a = s.apprentice
+  return (s.independent || (a && !a.morning && !a.training && a.lessonCredit)) &&
+    level(s) < forgeLevel(s,3,1)
+}
+
+function toolOrders(s, delivered?: number) {
+  const x = s.shift
+  if (!startingOut(s)) {
+    if (x.toolDay) {
+      // Keep an accepted job deliverable across the unlock.
+      x.orders = x.orders.filter(o => !o.batches || o.due)
+      delete x.toolDay
+    }
+    return
+  }
+  // Repeat the completed job immediately. Leave declined work alone
+  // until tomorrow, even if the other customer buys another batch.
+  const morning = x.toolDay !== s.day
+  if (!morning && delivered == null) return
+  x.toolDay = s.day
+  if ((morning || delivered === 0) && !x.orders.some(o => o.id === 0))
+    x.orders.push({id:0, batches:3})
+  const nails = x.deliveries?.filter(o => o.batches && o.id === 0).length ?? 0
+  if (nails && (morning || delivered === 1 || nails === 1) &&
+      !x.orders.some(o => o.id === 1) && s.apprentice?.invitation !== 'shoes' && s.apprentice?.edwin !== 'accepted')
+    x.orders.push({id:1, batches:1})
+}
+
+export function orderCount(order) {
+  return order.batches ? jobs[order.id].count * order.batches : visitors[order.id][3]
+}
+
 export function init(s) {
   s.assistant = false
   lots(s)
@@ -131,6 +166,7 @@ export function init(s) {
     for (const job of x.queue) job.left *= minutesPerSecond
     x.queueUnit = 'minutes'
   }
+  toolOrders(s)
   if (!learning(s) && !x.visitsStarted && level(s) >= 30) {
     x.visitsStarted = true
     if (!offers(s).length) x.orders.push({ id: 0 })
@@ -143,22 +179,29 @@ export function eligible(s, id) {
   return (
     !learning(s) && level(s) >= 30 &&
     s.shift.rep >= renownNeeded[id] &&
-    (id !== 3 || s.shift.relations[2] > 0)
+    (id !== 2 || level(s) >= forgeLevel(s,3,1)) &&
+    // Agnes insists on the Swept guard (design 2), so a plain sword won't do.
+    (id !== 3 || (s.shift.relations[2] > 0 && level(s) >= forgeLevel(s,0,2)))
   )
 }
+function canAccept(s, order) {
+  return order.batches ? startingOut(s) : eligible(s,order.id)
+}
 export const offers = (s) =>
-  s.shift.orders.filter((o) => o.due || eligible(s, o.id))
-export function villagePay(s, id: number) {
+  s.shift.orders.filter((o) => o.due || canAccept(s,o))
+export function villagePay(s, id: number, batches?: number) {
+  if (batches) return jobs[id].price * batches + 1
   return payments[id] + Math.max(0, s.shift.relations[id]) * 2
 }
 export function acceptOrder(s, order) {
   const x = init(s), i = order.id
-  if (!eligible(s, i) || !x.orders.includes(order) || order.due) return false
+  if (!x.orders.includes(order) || order.due || !canAccept(s,order)) return false
   order.due = s.day + visitors[i][4]
-  order.pay = villagePay(s,i)
+  order.pay = villagePay(s,i,order.batches)
   return true
 }
 export function nextVisitor(s) {
+  if (startingOut(s)) return 'Small tool orders · Bulk orders at Smithing 30'
   if (learning(s)) return 'Village orders follow First Light.'
   if (level(s) < 30) return 'First visitors at Smithing 30'
   const id = renownNeeded.findIndex((n, i) => i > 0 && !eligible(s, i))
@@ -168,7 +211,8 @@ export function nextVisitor(s) {
     ' · ' +
     renownNeeded[id] +
     ' renown' +
-    (id === 3 && s.shift.relations[2] <= 0 ? ' and merchant trust' : '')
+    (id === 3 && s.shift.relations[2] <= 0 ? ' and merchant trust' : '') +
+    (id === 3 && level(s) < forgeLevel(s,0,2) ? ' and Smithing '+forgeLevel(s,0,2) : '')
   )
 }
 export const snacks = [
@@ -328,6 +372,7 @@ function advanceInterval(state, crew, minutes) {
       }
       return true
     })
+    toolOrders(s)
     settleStalls(state)
     const id = [3, 2, 1, 0].find(
       (i) =>
@@ -436,7 +481,7 @@ export function deliver(state, o) {
   const s = state.shop,
     x = init(s),
     i = o.id,
-    [name, , , n] = visitors[i]
+    [name] = visitors[i], n = orderCount(o)
   if (!x.orders.includes(o) || !(o.due > s.day)) return ''
   const items = []
   if (i < 2) {
@@ -454,6 +499,14 @@ export function deliver(state, o) {
   x.deliveries.push({...o,items,day:s.day,standing:rep})
   x.relations[i]++
   x.orders.splice(x.orders.indexOf(o), 1)
+  if (o.batches) {
+    // The carter brings the spent ore back to Trade. The smith still pays
+    // the normal price and collection time, including on the last order.
+    const stock = localStock(s)
+    s.market = {...stock, metal:stock.metal + jobs[i].ore * o.batches}
+    toolOrders(s,i)
+    identifyOrders(x)
+  }
   return name + ' paid ' + o.pay + ' silver · +' + rep + ' renown'
 }
 export let busy: any = null

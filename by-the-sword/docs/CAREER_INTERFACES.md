@@ -10,7 +10,9 @@ All changes to a single work action belong in one save. Stage operations call th
 
 ### Progression and play time
 
-- [Personal XP](../progression.ts) uses `shop.xpCurve = 1`. Missing means ten XP per level. Convert the old level and fractional progress once. Existing learned parts remain usable and paid challenges keep their original timing. Staff XP and guild points use their own rules.
+- [Personal XP](../progression.ts) uses `shop.xpCurve = 1`. Missing means ten XP per level. Convert the old level and fractional progress once. Existing learned parts remain usable and paid challenges keep their original timing. Staff XP and guild points use their own rules. The rebalance uses [the current curve](CAREER_PACING.md) directly for existing version 1 XP totals. Start a fresh career to test it.
+- [Village orders](../shift.ts) with `batches` are small pre-dagger jobs. Use `orderCount` for their quantity and the delivery receipt for the introduction to Edwin. `shift.toolDay` prevents a declined offer from returning on the next render. Keep accepted work through the unlock. Delivery adds the ore cost to this week’s metal supply for purchase at Trade. It grants no XP.
+- Qualify new letters, personal requests, matching copies and pair commissions against [the Forge](../smithy.ts). A contact, referral or standing alone cannot waive the family or tier requirement.
 - `shop.handForged` counts new personal completions. Earlier careers use their highest existing regional score as a starting allowance, capped at 100. [Transactions](../transactions.ts) own all positive awards. Store the week number and actual gains by region in `shop.standingWeek`. Save a receipt’s actual award even when zero. Keep trust, introductions, wages and payment independent.
 - [First observations](../milestones.ts) sample `playMs` at save time. Use [the field guide](CAREER_PACING.md#human-check) to compare standing, usable designs, actual buyer requests and completion times. Keep the times through export, restore and succession.
 

@@ -11,7 +11,7 @@ import { drawing, lateWorld, workshop } from './replay-fixture'
 import { acceptRequest, customerQuotes, declineRequest, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
 
 const buyer = (s,id:string) => s.customers.buyers.find(b=>b.id===id)!
-const opening = workshop(22,120)
+const opening = workshop(22,smithingXP(12))
 opening.customers!.toolDays = {1:1}
 opening.silver = 12
 forge(opening,3,[1,1,1,1])
@@ -63,7 +63,7 @@ assert(!sellToCustomer(opening,quote,altered) && !opening.accounts)
 // Aldith knows Wren only in the first draw. A distant connection needs
 // a finer edge. The same observer can still report a weaker sale.
 for (const [seed,score,heard,invited] of [[22,90,true,true],[22,89,true,false],[23,90,false,false]] as const) {
-  const s = workshop(seed,120)
+  const s = workshop(seed,smithingXP(12))
   forge(s,3,[1,1,1,1],[90,90,score])
   assert(sellToCustomer(s,customerQuotes(s,buyer(s,'nell'))[0],guest(s,'nell','collector')))
   assert.equal(s.customers!.showings![0].reports.some(r=>r.to==='wren'),heard)

@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { accounts } from './accounts'
 import { sellStock } from './apprenticeship'
@@ -216,7 +217,7 @@ for (const [seed,result] of [[22,'profit'],[1,'delay'],[3,'loss']] as const) {
 
 // Compare the same market purchase with traveling personally. A long
 // staff trip leaves enough time to finish a second blade at home.
-const bench = workshop(22,120)
+const bench = workshop(22,smithingXP(12))
 bench.silver = 150
 assert(acceptCommission(bench,4))
 const knife = forge(bench,3,plain,undefined,bench.active)

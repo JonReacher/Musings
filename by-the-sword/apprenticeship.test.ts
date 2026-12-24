@@ -7,8 +7,9 @@ import { parseSave, serializeSave } from './save-file'
 import { acceptPair } from './set-trade'
 import { nextMorning, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
+import { smithingXP } from './progression'
 import { fresh, level, migrate, refine, smelt } from './smithy'
-import { advanceMinutes, advanceWork, assign, assignments, delegate, forage, init, rest, restBlock, buySupply } from './shift'
+import { acceptOrder, deliver as deliverTools, offers as toolOffers, advanceMinutes, advanceWork, assign, assignments, delegate, forage, init, rest, restBlock, buySupply } from './shift'
 import { produce, sellGoods } from './toolGoods'
 import { apprenticeTask, supplyTrip } from './apprentice-ui'
 import { buyMarket } from './market'
@@ -205,6 +206,29 @@ assert(daggerWait(shop))
 assert.deepEqual(shop.apprentice.toolDays,[1])
 console.log('Flexible tool order, sale, saved sections and one award per lesson passed')
 
+function trainLocally(state) {
+  const s = state.shop
+  assert.equal(level(s),5)
+  assert(!beginWork(s,3,plain,mark,1,assert.fail,undefined,undefined,undefined,state.travel))
+  assert.equal(apprenticeTask(state)[0],8)
+  for (const i of [0,0,0,0,1]) {
+    const order = toolOffers(s).find(o=>o.id===i)
+    assert(order && acceptOrder(s,order))
+    const batches = order.batches - s.shift.goods[i]/(i ? 4 : 10)
+    if (batches) {
+      assert(buySupply(state,'ore',batches*(i ? 2 : 1)))
+      tools(state,i,batches)
+    }
+    assert(deliverTools(state,order))
+    assert(!deliverTools(state,order))
+  }
+  assert.equal(level(s),10)
+  assert.equal(s.xp,209)
+  assert.deepEqual(s.shift.goods,[0,0])
+  assert(state.silver>0)
+  assert(rest(state))
+}
+
 // The first supply run teaches one basket even with all four local lots.
 const trip=reload(opening)
 assert(rest(trip))
@@ -261,6 +285,7 @@ for (const count of [1,2]) {
   assert.deepEqual(run.shop.stock.slice(1,5),[1,count-1,0,2])
   assert.deepEqual([run.shop.day,run.shop.shift.minute,run.shop.stamina,run.shop.xp],[2,903,100,100])
   assert(!nellOrder(reload(run)))
+  trainLocally(run)
   assert.equal(apprenticeTask(run)[2],'mark')
   run.signature=mark
   assert.equal(apprenticeTask(reload(run))[2],'dagger')
@@ -285,7 +310,7 @@ for (const count of [1,2]) {
   delete saved.shop.apprentice.lessonCredit
   saved.shop.xp=78
   assert.equal(migrate(migrate(saved.shop)).xp,100)
-  assert.equal(apprenticeTask(saved)[2],'dagger')
+  assert.equal(level(saved.shop),5)
 
   if (count===1) {
     const retry=reload(run)
@@ -294,7 +319,7 @@ for (const count of [1,2]) {
     finish(retry,id,true)
     Object.assign(retry,reload(retry))
     assert.deepEqual(retry.shop.stock.slice(1,5),[0,0,0,0])
-    assert.equal(retry.shop.xp,100)
+    assert.equal(retry.shop.xp,209)
     assert(!nextLesson(retry.shop) && !nellOrder(retry) && !retry.shop.apprentice.first)
     assert.equal(apprenticeTask(retry)[2],'coal')
     assert(buySupply(retry,'charcoal',3))
@@ -311,11 +336,11 @@ for (const count of [1,2]) {
   }
 
   const dagger=forge(run,3)
-  assert.deepEqual([dagger.id,dagger.m,run.shop.shift.minute,run.shop.stamina],[1,mark.m,1173,60])
+  assert.deepEqual([dagger.id,dagger.m,run.shop.shift.minute,run.shop.stamina],[1,mark.m,690,80])
   assert.equal(apprenticeTask(reload(run)),undefined)
   assert.match(sellStock(run,0),/renown/)
   until(run,4)
-  assert.deepEqual(run.shop.apprentice.toolDays,[1])
+  assert.deepEqual(run.shop.apprentice.toolDays,[1,2,3])
   assert.equal(run.shop.apprentice.invitation,'shoes')
   assert(decline(run.shop,'shoes'))
   // Fill a second order from local stock after an early sale and refusal.
@@ -328,7 +353,7 @@ for (const count of [1,2]) {
   until(run,12)
   assert.equal(commission(run).index,0)
 }
-console.log('One paid trip, 15:03 mark, 19:33 dagger, interrupted return, spoiled blade, retry and day-twelve invitation passed')
+console.log('One paid trip, paid local orders, rested dagger, interrupted return, spoiled blade, retry and day-twelve invitation passed')
 
 // Local ore still goes straight to Refine. Only a new apprentice owes a
 // trading lesson. A returning graduate can start with the same local bars.
@@ -344,8 +369,8 @@ assert.match(apprenticeTask(local)[1],/spare charcoal.*Nell/)
 const prior=reload(local)
 delete prior.shop.apprentice.lessonCredit
 migrate(prior.shop)
-assert.equal(apprenticeTask(prior)[2],'dagger')
-assert.equal(prior.shop.xp,100)
+assert.equal(apprenticeTask(prior)[2],'nell')
+assert.equal(prior.shop.xp,122)
 const empty=reload(local)
 assert(sellGoods(empty,0,3))
 empty.silver=0
@@ -357,12 +382,14 @@ assert(sellGoods(empty,0,1))
 assert.equal(apprenticeTask(empty)[2],'nell')
 const graduate=reload(local)
 delete graduate.shop.apprentice.nellVisit
+trainLocally(graduate)
 assert.equal(apprenticeTask(graduate)[2],'dagger')
 assert.equal(forge(graduate,3).type,3)
 assert(!graduate.travel)
 local.travel={destinations:['Wulfhamstead']}
 assert(buyMarket(local,{charcoal:1},calendarMinute(local.shop)))
 local.travel.destinations.push('Acworth')
+trainLocally(local)
 assert.equal(apprenticeTask(local)[2],'dagger')
 until(local,4)
 assert(stableWork(local,false))
@@ -389,6 +416,7 @@ assert.equal(idle.count,0)
 
 // The old shop already owns two relics and extra ore and wood.
 const run = start(true)
+run.shop.xp += smithingXP(5) // Established apprentice with prior tool work.
 assert(refine(run.shop,0))
 assert(smelt(run.shop,0))
 assert(smelt(run.shop,0))
@@ -411,7 +439,9 @@ assert.equal(run.shop.shift.rep,0)
 assert(!daggerWait(run.shop))
 assert(!beginWork(run.shop,3,plain,mark,1,()=>{}))
 assert(refine(run.shop,0))
+assert.equal(level(run.shop),10)
 const skilled = reload(run)
+skilled.shop.xp = smithingXP(12)-1
 tools(skilled,1)
 assert(level(skilled.shop)>=12)
 const early = forge(skilled,0)

@@ -50,9 +50,10 @@ const buyer = (s,id:string):Buyer => s.customers.buyers.find(b=>b.id===id)!
 const job = (s,id:string) => requestFor(s,buyer(s,id))
 const check = (s,id:string) => access(s,buyer(s,id))
 const fresh = newCareer('independent',22)
-assert(job(fresh,'osric'))
+assert(!job(fresh,'osric'))
 assert.match(check(fresh,'earl'),/Smithing 10/)
-fresh.shop.xp = 100
+fresh.shop.xp = smithingXP(10)
+assert(job(fresh,'osric'))
 assert(job(fresh,'earl'))
 assert.match(check(fresh,'beorn'),/patrol/)
 const outsider = buyer(fresh,'fara')
@@ -69,6 +70,7 @@ assert(!job(fresh,'enid') && !job(fresh,'steward') && !job(fresh,'roan'))
 // Only fulfilling the same order advances its text. Looking, other work
 // and a restored agreement must all leave the words alone.
 const board = newCareer('independent',22)
+board.shop.xp = smithingXP(10)
 const letter = (s,index:number) => offers(s).find(j => j.index===index)!
 const mill = letter(board,0)
 const market = letter(board,4)

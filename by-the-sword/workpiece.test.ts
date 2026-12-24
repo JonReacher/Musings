@@ -117,7 +117,7 @@ for (const [type,bars] of [4,3,2,2,3].entries()) {
 
 // A saved sword that has already paid its old hammer cost still owes 12 + 12.
 const old = fresh()
-Object.assign(old, {practice:1, xp:120, items:[]})
+Object.assign(old, {practice:1, xp:smithingXP(12), items:[]})
 old.stock.fill(4)
 init(old)
 assert(beginWork(old,0,parts,stamp,1,save))

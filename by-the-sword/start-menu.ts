@@ -75,7 +75,7 @@ const controls = `<table aria-label="Controls">
 </table>`
 
 const guide = `<h2 data-topic="Start">Your first shift</h2>
-<p><strong>Work independently.</strong> Walk to the anvil and open <strong>Forge → Tools</strong>. Make nails or horseshoes and sell them in Inventory. Buy more ore at Trade. You can stay at River Gate and skip the lessons.</p>
+<p><strong>Work independently.</strong> Walk to the anvil and open <strong>Forge → Tools</strong>. Take nail and horseshoe orders in Commissions. Deliver from stock and buy more ore at Trade. You can stay at River Gate and skip the lessons.</p>
 <p><strong>Learn with the master.</strong> Take the hammer and accept Osric’s job. Press G or follow the master’s prompt to the anvil. Open <strong>Forge → Tools → Nails</strong>, choose <strong>Make 10 Nails</strong>, then sell them to Osric.</p>
 <p>Open the <strong>Journal</strong> with J or Xbox Y and choose where to walk. At a station, press E or Xbox A. To show station labels, press H or D-pad Up or turn them on in Settings. Scroll this guide with ↑ and ↓, the mouse wheel or the right stick.</p>
 
@@ -104,7 +104,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Esc or B closes the stall, offers the trip home on the map or pauses the wagon on the road. Skipping the ride still takes time. Leave at 07:00, spend 15 minutes buying ore and ride 3 hours 24 minutes each way to get home at <strong>14:03</strong>.</p>
 
 <h2 data-topic="Forge">Your first dagger</h2>
-<p>At <strong>Refine</strong>, turn one ore into two crude iron, then those into two wrought iron bars. Each step burns one charcoal. Keep a third for the Forge. On the guided route you reach Smithing 10 at 15:03.</p>
+<p>At <strong>Refine</strong>, turn one ore into two crude iron, then those into two wrought iron bars. Each step burns one charcoal. Keep a third for the Forge. The guided route brings you to Smithing 5. Deliver tools in Orders to reach Smithing 10. Each delivery restocks ore at Trade.</p>
 <p><strong>Choose your mark</strong> at the anvil. This is your signature. Trace it once with the pointer or use A to follow the points. New weapons carry it automatically. Change it later with Mark. Earlier pieces keep their signatures.</p>
 <p>At Smithing 10, open <strong>Forge → Dagger</strong>. Fit a blade, guard, grip and pommel (the weight at the end of the grip). Choose the simplest parts, marked Tier I, then select <strong>Forge Dagger</strong>.</p>
 
@@ -117,7 +117,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Choose <strong>Make for stock</strong> to forge for yourself. Stock is what you keep on the rack. Sell from Inventory or save a blade for a customer. Its grade tells you how well you made it, from Rough through Common and Fine to Masterwork.</p>
 <p>Choose <strong>Inventory → Sell</strong> on a weapon. Take 45% now or review a customer’s bid for full pay and one personal trust. For consignment, pick a town and choose Quick, Fair or Ambitious. The merchant shows the daily chance and what you’ll keep after the 15% cut.</p>
 <p>Leave the piece here, travel with it or send a paid assistant on a free horse. You have three spaces across all towns. Each morning, check <strong>Inventory → Consignments</strong> for reports and receipts. Change the price for free, spend time collecting the weapon or take the cash offer. A buyer may later bring it back for sharpening.</p>
-<p>Your first public sale of a signed dagger graded Common or better earns one point of local reputation, called renown. Working independently, you can attract Lady Mara at one renown and Iven at two. Both offer work at Smithing 12 regardless of renown.</p>
+<p>Your first public sale of a signed dagger graded Common or better earns one point of local reputation, called renown. Independent smiths can take sword work from Lady Mara and Iven at Smithing 12.</p>
 <p>As an apprentice, finish two daggers and sell one that qualifies to get word to the mill. From day four, look for Edwin in <strong>Journal → Overview</strong>. Hand over four horseshoes there for nine silver. There’s no deadline. You can sell the shoes earlier and make more or decline the job.</p>
 
 <h2 data-topic="Jobs">Reading a brief</h2>

@@ -424,7 +424,7 @@ const stages = require('./quench.cjs')
 
     // Return to the pre-Nell apprenticeship to exercise legacy reservations.
     delete stable.shop.apprentice.nellVisit
-    stable.shop.xp=100
+    stable.shop.xp=require('./progression.ts').smithingXP(10)
     stable.shop.stamina=120
     // Three paid dagger blanks and two swords, including both losses.
     stable.shop.stock[1]=5
@@ -455,7 +455,7 @@ const stages = require('./quench.cjs')
     assert(!lost.shop.apprentice.replacement)
     await page.reload()
     assert.deepEqual((await read()).shop.stock,lost.shop.stock)
-    assert.equal((await read()).shop.xp,100)
+    assert.equal((await read()).shop.xp,stable.shop.xp)
     assert.match(await page.innerText('#deskCue'),/Open the Forge.*Lessons 3\/3/s)
     await begin(3)
     const challenge = (await read()).shop.pending[0].challenges

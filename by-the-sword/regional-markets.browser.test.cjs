@@ -6,13 +6,14 @@ const { installPad } = require('./pad-fixture.cjs')
 
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
+    import { smithingXP } from './progression'
     import { newCareer } from './new-career'
     import { forge } from './campaign-fixture'
     import { rest } from './shift'
     const s = newCareer('independent',22)
     s.version = 14
     s.signature = {m:16,initials:'A'}
-    Object.assign(s.shop,{xp:120,stock:Array(9).fill(32)})
+    Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
     forge(s,3,[1,1,1,1])
     forge(s,3,[6,1,1,1])
     rest(s)

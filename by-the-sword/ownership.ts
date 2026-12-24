@@ -5,7 +5,7 @@ import { partBonus, requestPrice, returnDay, stageBonus } from './customer-trade
 import { planContest } from './contests'
 import { distantScore, goodScore, openToWork } from './referrals'
 import { firstOwnerId, recordedSword, resaleFunds, type Resale } from './sword-history'
-import { grade } from './smithy'
+import { forgeLevel, grade, level } from './smithy'
 import { calendarMinute, tierUnlocked } from './transactions'
 
 export { currentOwner, resaleFor, resaleFunds, trackable, type Resale } from './sword-history'
@@ -29,6 +29,7 @@ export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] 
   if (!fromId) return []
   const seller = world.buyers.find(b => b.id === fromId)
   const tier = Math.max(...parts.map(grade))
+  if (level(s) < forgeLevel(s,0,tier)) return []
   const common = value(0,tier,1)
   // A customer will part with a working sword for more than they paid.
   // Value a named presentation piece without the patron’s commission fee.

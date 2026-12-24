@@ -1,18 +1,18 @@
-import { charcoalBatch, toolBatches } from './craft'
+import { smithingXP } from './progression'
+import { charcoalBatch, need, toolBatches } from './craft'
 import type { Shop } from './smithy'
 
 export const openingNailBatches = 3 // Osric and two batches for the rack.
 const [nails, shoes] = toolBatches
 export const lessonXP = 22
 
-// The three guided stations together close the gap left by the opening
-// tools and iron recipes. Old graduates below Smithing 10 get the same
-// credit on restore. Never change an established smith's paid challenges.
+// The three guided stations earn one fixed award. Further tool orders
+// bridge the gap between the lessons and a first blade.
 export function creditLessons(s: Shop) {
   const a = s.apprentice
   if (!a || a.lessonCredit || !a.hammer || !a.quench || !a.grind ||
       a.first || a.replacement || a.forged || a.firstLightDelivered) return
-  if (a.training !== 'nails' && (a.training || s.xp >= 100)) return
+  if (a.training !== 'nails' && (a.training || s.xp >= smithingXP(need(3,1)))) return
   a.lessonCredit = true
   s.xp += lessonXP
 }

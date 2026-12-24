@@ -1,6 +1,6 @@
 // Cumulative personal XP. The last rate continues into mastery. Assistants
 // and guild ranks have their own progression and never use these bands.
-const bands = [[12,10], [30,15], [50,36], [70,50], [Infinity,155]]
+const bands = [[12,20], [30,30], [50,50], [70,50], [Infinity,155]]
 
 export function smithingXP(level:number) {
   let start = 0, total = 0

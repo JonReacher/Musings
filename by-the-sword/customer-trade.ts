@@ -11,7 +11,7 @@ import { demand, recordDemand } from './demand'
 import { need as skill, nominal, value } from './craft'
 import { hasMeasurements } from './forge-specs'
 import { designLevels, orderStanding } from './progression'
-import { grade, level, slots, tiers } from './smithy'
+import { forgeLevel, grade, level, slots, tiers } from './smithy'
 import { stock } from './gifts'
 import { partName } from './partNames'
 import { transferRecord } from './provenance'
@@ -48,7 +48,7 @@ export function access(state:Career, buyer:Buyer) {
     }
     const until = firstBriefReturn(state,id)
     if (until && until > s.day) return 'Declined until day '+until+'.'
-    return 'Find their sword work in Commissions. Reach Smithing 12 or earn renown.'
+    return 'Check Commissions when you reach the Smithing level for their work.'
   }
   return visited || buyer.town === 'Acworth' ? '' : 'Visit '+buyer.town+' on the map.'
 }
@@ -188,10 +188,15 @@ function differentDetail({sale,repeats = []}:Buyer, need:Buyer['need']):Customer
 export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefined {
   if (!state.shop || !state.customers) return
   if (buyer.accepted) return buyer.accepted.terms
-  if (buyer.copyOffer) return buyer.copyOffer
+  if (buyer.copyOffer) {
+    const copy = buyer.copyOffer
+    return level(state.shop) >= forgeLevel(state.shop,copy.need.type,requestTier(copy)) ? copy : undefined
+  }
   if (state.shop.day < returnDay(buyer) || access(state,buyer)) return
   const {id,stage,budget} = buyer
   const need = nextNeed(buyer)
+  // An early trade contact can be known before their weapon is available.
+  if (level(state.shop) < forgeLevel(state.shop,need.type,1)) return
   if (!Number.isSafeInteger(budget) || budget < value(need.type,1,1)) return
   const last = latestPurchase(buyer)
   const voices = invited(state,id) ? invitation(state,id)!.voices : []

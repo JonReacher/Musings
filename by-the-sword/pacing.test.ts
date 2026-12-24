@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
 import { acceptCommission, deliver as handOver, offers } from './career'
 import { consign, merchantSales } from './consignment'
-import { customerQuotes, sellToCustomer } from './customer-trade'
+import { customerQuotes, requestFor, requestTier, sellToCustomer } from './customer-trade'
 import { recordMilestones, restoreProgress } from './milestones'
 import { newCareer } from './new-career'
 import { smithingLevel, smithingXP } from './progression'
 import { parseSave, serializeSave } from './save-file'
 import { advanceMinutes, advanceWork, acceptOrder, deliver, goal, init, refreshment, rest } from './shift'
-import { canForge, design, level, points, refine, slots, smelt, spend } from './smithy'
+import { canForge, design, forgeLevel, level, points, refine, slots, smelt, spend } from './smithy'
 import { produce } from './toolGoods'
 import { awardStanding, changeReputation, earnedThisWeek, reputation, river } from './transactions'
 import { beginWork, resolveStage, stages, timed } from './workpiece'
@@ -16,11 +16,11 @@ import { beginWork, resolveStage, stages, timed } from './workpiece'
 const portable = state=>parseSave(serializeSave({name:'Pace',date:1,data:state})).data
 for (let n=1;n<=180;n++) {
   const xp = smithingXP(n)
-  assert.equal(xp-smithingXP(n-1), n<=12?10:n<=30?15:n<=50?36:n<=70?50:155)
+  assert.equal(xp-smithingXP(n-1), n<=12?20:n<=30?30:n<=70?50:155)
   assert.equal(smithingLevel(xp-1),n-1)
   assert.equal(smithingLevel(xp),n)
 }
-assert.equal(smithingXP(100),6760)
+assert.deepEqual([5,10,20,30,40,50,70,100].map(smithingXP),[100,200,480,780,1280,1780,2780,7430])
 
 function supplied(skill=0) {
   const state = newCareer('independent',23)
@@ -29,6 +29,27 @@ function supplied(skill=0) {
   state.shop.stock.fill(1200)
   state.shop.xp = smithingXP(skill)
   return state
+}
+
+// Even a royal introduction or an early trade contact cannot put a
+// locked weapon on the board. Test one XP below and at each family gate.
+for (const type of slots.keys()) {
+  const state = supplied(), s = state.shop
+  s.shift.rep = 100
+  state.royal = true
+  state.customers.toolDays = {0:1,1:1}
+  state.travel = {destinations:[...new Set(state.customers.buyers.map(b=>b.town))]}
+  const gate = forgeLevel(s,type,1)
+  for (const delta of [-1,0]) {
+    s.xp = smithingXP(gate)+delta
+    const jobs = offers(state).map(j=>({type:j.type,tier:j.tier}))
+    for (const buyer of state.customers.buyers) {
+      const request = requestFor(state,buyer)
+      if (request) jobs.push({type:request.need.type,tier:requestTier(request)})
+    }
+    assert(jobs.every(j=>level(s)>=forgeLevel(s,j.type,j.tier)))
+    assert.equal(jobs.some(j=>j.type===type),delta===0)
+  }
 }
 
 const limit = supplied(75).shop
@@ -71,7 +92,7 @@ function fuel(state:Run,n:number) {
 function trained() {
   const state = supplied(), s = state.shop
   for (let i=0;level(s)<30;i++) {
-    assert(i<50)
+    assert(i<80)
     if (points(s)>0) s.end++
     const l = level(s)
     if (l<25) {
@@ -84,7 +105,7 @@ function trained() {
       advanceWork(state,30)
     }
   }
-  assert.equal(s.xp,390)
+  assert.equal(s.xp,smithingXP(30))
   return state
 }
 
@@ -104,7 +125,7 @@ for (let i=0;i<110;i++) {
   advanceWork(routine,180)
   assert(rest(routine))
 }
-assert.equal(bench.xp,390)
+assert.equal(bench.xp,smithingXP(30))
 assert(bench.shift.deliveries.length>=100)
 assert.equal(bench.shift.rep,10)
 assert.deepEqual(bench.parts[3][0],[1])
@@ -124,7 +145,7 @@ for (const mode of ['scrap','assistant','group']) {
   }
   assert(!resolveStage(run,id,'grind',timed,undefined,()=>{}))
   assert.equal(s.handForged,mode==='group'?1:0)
-  assert.equal(s.xp,390+(mode==='group'?23:0))
+  assert.equal(s.xp,smithingXP(30)+(mode==='group'?23:0))
 }
 
 // Supply even the diagrams. Search all 25 designs at each decision. The
@@ -161,13 +182,13 @@ for (const mode of ['highest','cheap','osric','both']) {
         if (state.milestones!.tierOpenedMs[tier]===state.playMs) gates.push([tier,s.handForged,s.day])
     }
   }
-  if (mode==='highest') assert.equal(at100,161)
-  if (mode==='cheap') assert.equal(at100,217)
+  if (mode==='highest') assert.equal(at100,172)
+  if (mode==='cheap') assert.equal(at100,228)
   if (personal) assert.equal(s.handForged,190)
   if (mode==='osric') assert.equal(level(s),60)
   if (mode==='both') {
-    assert.deepEqual(gates.map(g=>g[1]),[29,59,98,161])
-    assert.equal(state.milestones!.smithing100Ms,161*perWeapon)
+    assert.deepEqual(gates.map(g=>g[1]),[40,71,109,172])
+    assert.equal(state.milestones!.smithing100Ms,172*perWeapon)
     assert.equal(state.milestones!.renown100Ms,190*perWeapon)
     const saved = portable(state)
     saved.playMs! += perWeapon
@@ -203,7 +224,7 @@ try {
     }
     unlocked.push([tier,s.handForged,s.day])
   }
-  assert.equal(s.handForged,161)
+  assert.equal(s.handForged,172)
 } finally { Math.random = roll }
 console.log('Self-taught daggers',{firings,unlocked})
 

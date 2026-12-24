@@ -1,3 +1,4 @@
+const { smithingXP } = require('./progression.ts')
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 const { career, seed, openForge, workshopUrl, openPending, resumeWork } = require('./career-fixture.cjs')
@@ -70,7 +71,7 @@ const { installPad } = require('./pad-fixture.cjs')
     console.log('Foraging, refining and a paid dagger sale funded a sword')
     // Compare identical reservations at the novice threshold.
     const novice = await read()
-    Object.assign(novice.shop,{xp:129,stamina:120})
+    Object.assign(novice.shop,{xp:smithingXP(12)+9,stamina:120})
     novice.shop.shift.minute=420
     await seed(page,novice)
     await reserve(1)
@@ -79,7 +80,7 @@ const { installPad } = require('./pad-fixture.cjs')
 
     // Play the same late inputs against new and pre-change reservations. Raising
     // live XP after paying must change neither the visible brackets nor the scores.
-    paid.shop.xp = 1710 // Smithing 62
+    paid.shop.xp = smithingXP(62)
     for (const legacy of [false, true]) {
       if (legacy) for (const c of Object.values(paid.shop.pending[0].challenges)) { delete c.timing; delete c.wideWheel }
       await seed(page, paid)

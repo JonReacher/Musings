@@ -54,6 +54,8 @@ for (const invalidate of [
 }
 // A new reservation invalidates Wren's quote without breaking Aldith's order.
 const shared = reload(remembered)
+assert(!acceptPair(shared,false))
+shared.shop.xp = smithingXP(10)
 assert(acceptPair(shared,false))
 const order = reload(shared.pairOrder)
 const set = assemble(shared.shop,[1,2],'Mill twins')!

@@ -251,12 +251,14 @@ Every weapon takes one charcoal. The highest-tier part sets the metal. A Tier I 
 
 ### Work independently
 
-Choose **New Game → Work independently** to start with a full 120 stamina and no orders. Make nail batches or horseshoes at **Forge → Tools** and sell them in **Inventory**. Put some earnings back into ore at Trade. Choose a mark at Smithing 5, make a dagger at 10 or try a sword at 12. Choose an individual lesson in **Journal → Overview**. This takes you to the anvil. Select **Open Forge** for the lesson you chose. You can leave with Escape or B and return to the last section you reached.
+Choose **New Game → Work independently** to start with 120 stamina, six ore and no commitments. In **Commissions** or **Journal → Orders**, Osric offers 10 silver for 30 nails. Make three batches at **Forge → Tools**, then choose **Deliver from stock**. Osric sends Edwin, who pays 8 silver for four horseshoes. You can also sell loose batches in **Inventory**.
+
+Until you unlock daggers, either buyer can come back as soon as you deliver. Trade restocks three metal lots for the nails or two for the shoes. Ore costs one silver per lot. Even at the renown limit you can keep earning silver and trust. Keep one ore and three charcoal for your first blade. Choose a mark at Smithing 5, make a dagger at 10 or try a sword at 12. Choose an individual lesson in **Journal → Overview**. This takes you to the anvil. Select **Open Forge** for the lesson you chose. You can leave with Escape or B and return to the last section you reached.
 
 Try saving a signed dagger at Rest before you sell it. Compare three uses for that same blade.
 
 - Sell a marked Common or better dagger from Inventory. The first such sale earns one renown at River Gate.
-- Accept **The working knife** for Osric. He advances 5 of 20 silver and values the shape. A strong on-time delivery earns two personal trust. A Common knife earns one River Gate renown. **Tide Line** opens at two renown or with Iven’s trust.
+- Accept **The working knife** for Osric. He advances 5 of 20 silver and values the shape. A strong on-time delivery earns two personal trust. A Common knife earns one River Gate renown. **Tide Line** requires Smithing 12 and either two renown or Iven’s trust.
 - Accept **Market day** for Nell. She offers 50 silver with no advance and requires at least 55 at the wheel. Her order earns standing in Woolford.
 
 Both commissions add stock value and can pay a finish bonus. Deliver through **Inventory → Inspect**. Declining a patron’s brief in Commissions sets that offer aside for three days. Review later leaves it available. You can keep working here without taking a letter or traveling.
@@ -292,7 +294,7 @@ The game keeps relationships private. You can review incoming business and honor
 
 ### Smithing and regional reputation
 
-Earn Smithing XP by working at the forge. Each new level costs 10 XP through 12, 15 through 30, 36 through 50, 50 through 70 and 155 thereafter. Smithing 100 takes 6,760 XP. Spend Endurance points in **Perks** to raise the learning limit. Nails teach to 10, horseshoes to 25 and refining and smelting to 30. Finish all three stages yourself to keep training. A design stops teaching 50 levels above its difficulty. Switch to another weapon or tier when that happens.
+Earn Smithing XP by working at the forge. Each new level costs 20 XP through 12, 30 through 30, 50 through 70 and 155 thereafter. Smithing 10 takes 200 XP and Smithing 100 takes 7,430 XP. Spend Endurance points in **Perks** to raise the learning limit. Nails teach to 10, horseshoes to 25 and refining and smelting to 30. Finish all three stages yourself to keep training. A design stops teaching 50 levels above its difficulty. Switch to another weapon or tier when that happens.
 
 A Fine customer sale earns one point of local standing and a Masterwork earns two. A direct handover builds your name in the buyer’s region. A consignment counts in the market that sells it. The first public dagger still earns one at River Gate, counted toward any grade award there. A village order or matched set pays one point, or two for a delivery made entirely of Masterworks. A named commission earns one, or two for a strong, on-time Masterwork. Personal trust stays with the individual.
 
@@ -475,7 +477,8 @@ Choose **Open Forge · Tools → Nails**. You still have all six ore and 53 stam
 7. **Rest until morning.** Walk to the cot at Rest. You wake at 07:00 with 120 stamina. Work or travel to advance the clock before you can sleep again. Save, load and download remain available. If you’re returning to an older lesson without enough stamina, use the cot to recover and continue where you left off.
 8. **Buy iron with Nell.** The master checks what you have for your first dagger. If you’re short of silver, sell ten nails in Inventory. Choose **Travel for supplies** and select **Wulfhamstead**. At Nell’s stall, choose **Buy supplies**. Check the silver in hand and set iron ore to **1** for the blade or **2** to keep a spare. Each costs one silver. Check the total and what you’ll have left, then choose **Buy supplies** once.
 9. **Bring the ore home.** If you cancel or reload before paying, choose **Nell · Buy supplies** to start a fresh basket. Once you’ve paid, choose **Acworth**. From a 07:00 start you’ll get home at 14:03. Close the map and use Refine twice to make two wrought bars. With the three charcoal from your lesson you’ll have one left for the Forge.
-10. **Make your first dagger.** At 15:03 you’ll have Smithing 10 and 100 stamina. Walk to the anvil, choose your mark and trace it. Open **Forge → Dagger**. Fit a Tier I blade, guard, grip and pommel. Check the finish time and choose **Forge Dagger**. Strike each zone twice, quench in gold and grind all three sections. A clean run finishes at 19:33 with 60 stamina left.
+10. **Fill local orders.** At 15:03 you have 100 XP, enough for Smithing 5. Hand over your 30 nails in **Journal → Orders**. Edwin then asks for four shoes. Use your earnings to buy ore at Trade and fill more orders until you have 200 XP. For example, deliver three more nail orders and one more set of shoes. Rest between orders as needed.
+11. **Make your first dagger.** At Smithing 10, set aside 40 stamina and 4 hours 30 minutes. Walk to the anvil, choose your mark and trace it. Open **Forge → Dagger**. Fit a Tier I blade, guard, grip and pommel. Check the finish time and choose **Forge Dagger**. Strike each zone twice, quench in gold and grind all three sections.
 
 The master gives feedback beside the practice blade. After a miss, choose **Try again** for the same section. Your completed sections survive a reload. Scrap practice is free. After the final nails, choose a lesson in the journal and open the Forge to repeat it. You can leave a replay at any time. **From ore to sale** reviews the whole job with your current supplies.
 

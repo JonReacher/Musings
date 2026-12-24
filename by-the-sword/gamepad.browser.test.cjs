@@ -205,7 +205,7 @@ const { installPad } = require('./pad-fixture.cjs')
       assert.deepEqual(errors,[])
       return
     }
-    await require('./career-fixture.cjs').legacyOpening(p)
+    await require('./career-fixture.cjs').legacyOpening(p,true)
     await p.goto(require('./career-fixture.cjs').workshopUrl())
     await wait('#brief0')
     await sample()
@@ -227,6 +227,7 @@ const { installPad } = require('./pad-fixture.cjs')
       await station(3)
       await choose('#openTools')
       for (let i=0;i<count;i++) await choose('#makeTools')
+      await choose('#leave')
     }
     await nails(3)
     await station(3)

@@ -2,7 +2,7 @@ import { allowsToolBatch } from './opening'
 import { post } from './cashbook'
 import { firstWeapon, toolDay, toolTask } from './apprenticeship'
 import { level, spend } from './smithy'
-import { jobs, init, duration, minutesPerSecond, visitors, forecast, finishTime } from './shift'
+import { jobs, init, duration, minutesPerSecond, orderCount, visitors, forecast, finishTime } from './shift'
 import { lots, quoteLot, record, roll, tally } from './craft'
 
 export const goodsIcon = (i: number) =>
@@ -37,7 +37,7 @@ export function toolQuote(s, i, n) {
         ' · ' +
         x.goods[i] +
         ' / ' +
-        visitors[i][3] +
+        orderCount(order) +
         ' · Due day ' +
         (order.due - 1)
       : '',

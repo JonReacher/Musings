@@ -100,6 +100,7 @@ console.log('512 worlds, 150 buyers and 600 directed ties per world. All 150 rea
 
 const available = (state,id:string) => !access(state,get(state.customers,id))
 const quiet = reload(opening)
+quiet.shop.xp = smithingXP(10)
 for (const j of offers(quiet)) assert(declineOffer(quiet,j,1))
 assert.deepEqual(offers(quiet),[])
 assert(!available(quiet,'osric') && !available(quiet,'nell'))
@@ -139,7 +140,7 @@ console.log('Both opening letters refused. Nails reached Cenric, shoes reached U
 function make(seed:number, blade = 1) {
   const state = newCareer('independent',seed)
   state.signature = {m:16, initials:'A'}
-  state.shop.xp = 120
+  state.shop.xp = smithingXP(12)
   state.shop.stock[1] = 2
   state.shop.stock[4] = 4
   forge(state,3,[blade,1,1,1],[90,90,90])

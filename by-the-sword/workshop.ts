@@ -248,6 +248,7 @@ function askMaster(){
      i===0?'Two pieces of hardwood. Let them char slowly. You’ll want fuel for the smelter and another charcoal for the forge.':
      i===1?'Smelt an old weapon with one charcoal. You’ll get two bars back. Mind which one you pick. It won’t be a weapon again.':
      i===2?'The merchant can supply two swords a week. Need more? Take the road to Wulfhamstead and ask Nell for supplies.':
+     i===8?'Osric needs nails for the mill. Fill his order and he’ll put in a word at the stable.':
      i===4?'Leave the fire to me. I’d rather have you back in the morning with all your fingers.':
      step==='sellBatch'?'Those spares on the rack will pay for the iron. Leave the horse his shoes if you can.':
      i===5&&!state.active&&!s.apprentice.sale?'Sell a sound dagger from stock. Your mark goes with it, and so does your name.':
@@ -306,12 +307,12 @@ function independentPage(){
  const trade=forageOffer(state).allowed?'Short of supplies? Go foraging at Trade.':
    !supply.metal?'Local metal returns on day '+((supply.week+1)*7+1)+'. You can also trade on the road.':
    'Restock at Trade · '+supply.metal+' metal '+(supply.metal===1?'lot':'lots')+' left this week.'
- const work=level(s)<10?'Make nails or horseshoes at Forge → Tools and sell in Inventory. Choose your mark at Smithing 5. Daggers open at 10, swords at 12.':
+ const work=level(s)<10?'Take tool orders in Commissions or sell spare batches in Inventory. Choose your mark at Smithing 5. Daggers open at 10, swords at 12.':
    !state.signature?'Choose your mark at the Forge to sign your work.':
    sale?.renown===0?'Dagger #'+sale.id+' carried your mark. Renown was at its limit.':
    sale?'Dagger #'+sale.id+' earned one renown at River Gate on day '+sale.day+'.':
    'A marked Common or better dagger sold from stock earns one renown the first time.'
- const leads=s.shift.rep<2&&level(s)<12?'Sword work · Reach Smithing 12 or earn local renown.':''
+ const leads=level(s)<12?'Sword work · Reach Smithing 12.':''
  return '<small>River Gate · Day '+s.day+' · '+seasonName(s.day)+'</small><p>'+work+'</p><div class="by">'+trade+'</div>'+
    action('Commissions · '+available.length+' available',commissions,true,'reviewOffers')+
    customerNote(state)+
@@ -407,7 +408,7 @@ function landing(){
  })
  return '<div class="waypoints">'+visits.join('')+'</div>'+mapEntry(state,action,save,render,()=>go(2))+patrolNote()+tradeNote(state)+
  (stalls(state).length||merchantSales(state).length?stallButton():'')+
- '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+(learning(s)?'River Gate':level(s)<30?(s.independent?'Village orders at Smithing 30':'Visitors at Smithing 30'):nextVisitor(s))+'</div>'}
+ '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+(learning(s)?'River Gate':level(s)<30?(s.independent?'Bulk orders at Smithing 30':'Visitors at Smithing 30'):nextVisitor(s))+'</div>'}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
 const book=ledger(state,action,commit,open,fp.sleep,()=>go(3),showAssistants)

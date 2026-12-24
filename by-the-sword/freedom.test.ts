@@ -7,8 +7,9 @@ import { newCareer } from './new-career'
 import { acceptCommission, declineOffer, deliver, offers } from './career'
 import { invite, passSection, sellStock } from './apprenticeship'
 import { nextMorning, forge, reload } from './campaign-fixture'
+import { smithingXP, weeklyLimit } from './progression'
 import { fresh, level, ready, refine } from './smithy'
-import { advanceWork, buySupply, forage, init, rest } from './shift'
+import { acceptOrder, deliver as deliverTools, offers as localOrders, advanceWork, buySupply, forage, init, rest } from './shift'
 import { produce, sellGoods } from './toolGoods'
 import { localStock } from './supplies'
 import { beginWork, resolveStage } from './workpiece'
@@ -21,10 +22,8 @@ const s = state.shop!
 assert(s.independent && !s.apprentice)
 assert.deepEqual([s.xp, s.practice, state.silver, state.signature, state.count, s.items.length], [0,0,0,null,0,0])
 assert(!state.trust && !state.active && !state.incident)
-assert.deepEqual(offers(state).map(j=>j.patronId), ['osric','nell'])
-const mill = offers(state)[0]
-assert(declineOffer(state,mill,1))
-assert(!declineOffer(state,mill,1))
+assert.deepEqual(offers(state),[])
+assert.deepEqual(localOrders(s).map(o=>o.patronId),['osric'])
 assert(!acceptCommission(state,0))
 assert.equal(state.silver,0)
 assert(produce(s,0,1))
@@ -33,31 +32,50 @@ assert(sellGoods(state,0,1))
 assert(!sellGoods(state,0,1))
 const pay = state.silver
 assert(pay>=2 && buySupply(state,'ore'))
-const saved = reload(state)
-init(saved.shop)
-invite(saved)
-assert.equal(saved.silver,pay-1)
-assert.deepEqual(saved.shop.stock,s.stock)
-assert.equal(localStock(saved.shop).metal,3)
-assert.deepEqual(offers(saved).map(j=>j.patronId),['nell'])
-console.log('Independent opening, refusal, ordinary pay, paid restock and reload passed')
+const reloaded = reload(state)
+init(reloaded.shop)
+invite(reloaded)
+assert.equal(reloaded.silver,pay-1)
+assert.deepEqual(reloaded.shop.stock,s.stock)
+assert.equal(localStock(reloaded.shop).metal,3)
+assert.deepEqual(offers(reloaded),[])
+console.log('Independent opening, ordinary pay, paid restock and reload passed')
 
-// With no named work, eight batches plus all three refining steps can
-// fund and qualify a smith for a signed dagger before the first restock.
-assert(produce(saved.shop,0,6))
-advanceWork(saved,6*45)
-assert(sellGoods(saved,0,6))
-for (let n=0; n<2; n++) assert(buySupply(saved,'ore'))
-assert(produce(saved.shop,0,1))
-advanceWork(saved,45)
-assert(sellGoods(saved,0,1))
+// Only commissioned work from a fresh start. The first delivery opens
+// Edwin through Osric, and a receipt cannot pay twice.
+const saved = newCareer('independent',22)
+const bench = saved.shop
+for (const i of [0,1,0,0,0,0,0]) {
+  assert.deepEqual(offers(saved),[])
+  const order = localOrders(bench).find(o=>o.id===i)
+  assert(order && acceptOrder(bench,order))
+  const {batches} = order
+  if (bench.stamina < (i ? 11 : 24)) assert(rest(saved))
+  const missing = batches*(i ? 2 : 1) - bench.stock[2]
+  if (missing>0) assert(buySupply(saved,'ore',missing))
+  assert(produce(bench,i,batches))
+  advanceWork(saved,batches*(i ? 60 : 45))
+  const ore = localStock(bench).metal
+  assert(deliverTools(saved,order))
+  assert(!deliverTools(saved,order))
+  assert.equal(localStock(bench).metal,ore+batches*(i ? 2 : 1))
+  assert.deepEqual(bench.shift.goods,[0,0])
+}
+assert.equal(saved.silver,54)
+assert.equal(bench.xp,smithingXP(10))
+assert.equal(bench.shift.deliveries.length,7)
+assert.deepEqual(offers(saved).map(j=>j.patronId),['osric','nell'])
+assert(!acceptCommission(saved,1))
+assert(buySupply(saved,'ore'))
 for (const recipe of [0,1,2]) {
   assert(refine(saved.shop,recipe))
   advanceWork(saved,30)
 }
 assert(ready(saved.shop) && level(saved.shop)>=10)
 saved.signature = {m:16,initials:''}
-rest(saved)
+const mill = offers(saved)[0]
+assert(declineOffer(saved,mill,2))
+assert(!declineOffer(saved,mill,2))
 const item = forge(saved,3,[1,1,1,1])
 assert.equal(item.m,16)
 assert(!item.commission)
@@ -70,12 +88,13 @@ assert(sellStock(rack,0))
 assert(!sellStock(rack,0))
 assert.equal(rack.silver,cash+Math.round(item.value*.45))
 assert.equal(rack.shop.independent.sale.id,item.id)
-assert.equal(rack.shop.shift.rep,1)
+assert.equal(rack.shop.shift.rep,8)
 assert.equal(rack.count,0)
 assert(!rack.incident && !rack.trust && !rack.travel)
-assert(buySupply(rack,'ore'))
+assert(buySupply(rack,'ore',localStock(rack.shop).metal))
 assert.equal(localStock(rack.shop).metal,0)
 assert(!buySupply(rack,'ore'))
+assert(rest(rack))
 assert(produce(rack.shop,0,1))
 advanceWork(rack,45)
 assert(sellGoods(rack,0,1))
@@ -88,7 +107,8 @@ const stale = offers(saved).find(j=>j.index===4)!
 rest(saved)
 assert(!acceptCommission(saved,0))
 nextMorning(saved)
-assert.equal(saved.shop.day,4)
+nextMorning(saved)
+assert.equal(saved.shop.day,5)
 assert(!declineOffer(saved,stale,2))
 function sellTo(index:number) {
   const customer = reload(saved)
@@ -97,7 +117,7 @@ function sellTo(index:number) {
   const {deposit,orderId,due} = customer.active
   assert.equal(customer.silver,price+deposit)
   assert(!acceptCommission(customer,index))
-  assert(!declineOffer(customer,customer.active,4))
+  assert(!declineOffer(customer,customer.active,5))
   const loaded = reload(customer)
   assert.equal(loaded.active.due,due)
   assert.equal(loaded.active.orderId,orderId)
@@ -116,16 +136,13 @@ assert(merchant.silver > local.silver)
 assert.deepEqual(local.trust,{osric:2})
 assert.deepEqual(merchant.trust,{nell:2})
 assert.equal(merchant.regions.woolford,1)
-assert.equal(merchant.shop.shift.rep,0)
-assert.equal(local.shop.shift.rep,1)
-assert(!offers(local).some(j=>j.title==='Tide Line'))
-const two = reload(local)
-two.shop.shift.rep++
-assert(offers(two).some(j=>j.title==='Tide Line'))
-assert(!offers(merchant).some(j=>j.title==='Tide Line'))
+assert.equal(merchant.shop.shift.rep,7)
+assert.equal(local.shop.shift.rep,8)
+assert(offers(local).some(j=>j.title==='Tide Line'))
+assert(offers(merchant).some(j=>j.title==='Tide Line'))
 const lady = offers(local).find(j=>j.index===1)!
 assert.match(lady.brief,/Osric sent me/)
-assert(declineOffer(local,lady,4))
+assert(declineOffer(local,lady,5))
 assert(!acceptCommission(local,1))
 assert(acceptCommission(local,2))
 assert.equal(local.active.title,'First Light')
@@ -134,10 +151,44 @@ assert(acceptCommission(merchant,1))
 assert.doesNotMatch(merchant.active.brief,/Osric/)
 console.log('Same dagger, different buyers, price, opportunities and standing. Declined Mara and took Iven’s order.')
 
-// Every opening offer can be declined. Even with empty tills and shelves,
-// gathering and selling tools remain possible without introductions or travel.
+// A full weekly allowance blocks only renown. The buyer still pays,
+// refers the smith, and supplies the market with the next paid lot.
+const capped = newCareer('independent',22)
+capped.shop.standingWeek = {week:0,earned:{[river]:weeklyLimit}}
+const firstJob = localOrders(capped.shop)[0]
+assert(acceptOrder(capped.shop,firstJob))
+assert(produce(capped.shop,0,3))
+advanceWork(capped,135)
+const resumed = parseSave(serializeSave({name:'Tools',date:1,data:capped})).data
+assert(deliverTools(resumed,localOrders(resumed.shop)[0]))
+assert.equal(resumed.shop.shift.rep,0)
+assert.deepEqual(resumed.shop.shift.relations,[1,0,0,0])
+assert.deepEqual(localOrders(resumed.shop).map(o=>o.id),[0,1])
+assert.equal(resumed.silver,10)
+assert(buySupply(resumed,'ore',7))
+assert.equal(resumed.silver,3)
+
+// Declining a job on the board removes it for the day. Reloading and
+// filling Edwin's order must not immediately bring Osric back.
+const refused = reload(resumed)
+const village = refused.shop.shift
+village.orders.splice(village.orders.findIndex(o=>o.id===0),1)
+village.relations[0]--
+const later = reload(refused)
+init(later.shop)
+assert.deepEqual(localOrders(later.shop).map(o=>o.id),[1])
+const stableOrder = localOrders(later.shop)[0]
+assert(acceptOrder(later.shop,stableOrder))
+assert(produce(later.shop,1,1))
+advanceWork(later,60)
+assert(deliverTools(later,stableOrder))
+assert.deepEqual(localOrders(later.shop).map(o=>o.id),[1])
+assert(rest(later))
+assert.deepEqual(localOrders(later.shop).map(o=>o.id).sort(),[0,1])
+
+// With empty tills and shelves, gathering and selling tools remain
+// possible without introductions or travel.
 const broke = newCareer()
-for (const job of offers(broke)) assert(declineOffer(broke,job,1))
 assert.deepEqual(offers(broke),[])
 broke.shop.stock.fill(0)
 broke.shop.market = {week:0,metal:0,fuel:0}
@@ -160,8 +211,9 @@ assert(!broke.active && !broke.shop.apprentice)
 console.log('Empty market, novice recovery with and without refined iron, and paid weekly restock passed')
 
 const shoes = newCareer('independent',22)
-for (let i=0;i<4;i++) {
+for (let i=0;i<8;i++) {
   if (!shoes.shop.stock[2]) {
+    while(localStock(shoes.shop).metal<2) nextMorning(shoes)
     assert(buySupply(shoes,'ore'))
     assert(buySupply(shoes,'ore'))
   }
@@ -189,19 +241,22 @@ assert.equal(guided.shop.stock[2],0)
 assert.deepEqual(offers(guided),[])
 const legacy = {...newCareer(),shop:fresh()}
 init(legacy.shop)
+assert.deepEqual(offers(legacy),[])
+legacy.shop.xp=smithingXP(10)
 assert.deepEqual(offers(legacy).map(j=>j.index),[0])
 assert(!declineOffer(legacy,offers(legacy)[0],1))
 console.log('Shoes without nail credit, optional lesson progress, legacy and guided starts passed')
 
 // Stay home and specialise in shoes. Save two ore for a first sword, with
 // only the wheel lesson earned. No dagger, nail batch, letter or free reload.
-for(let i=0;i<4;i++){
-  while(!localStock(lesson.shop).metal) nextMorning(lesson)
+for(let i=0;i<8;i++){
+  while(localStock(lesson.shop).metal<2) nextMorning(lesson)
   assert(buySupply(lesson,'ore') && buySupply(lesson,'ore'))
   assert(produce(lesson.shop,1,1))
   advanceWork(lesson,60)
   assert(sellGoods(lesson,1,1))
 }
+while(localStock(lesson.shop).metal<2) nextMorning(lesson)
 for(const good of ['ore','ore','charcoal','charcoal']) assert(buySupply(lesson,good))
 for(const recipe of [0,1,1,2,2]){
   assert(refine(lesson.shop,recipe))
@@ -256,6 +311,6 @@ for (let week=0;week<24;week++) {
   assert.equal(accounts(home).change,home.silver)
   assert(!home.active && !home.count && !home.travel && !home.succession && !accounts(home).wages)
 }
-assert.equal(home.shop.seasons.length,2)
+assert.equal(home.shop.seasons.length,3)
 assert.equal(new Set(home.customers.marketSales.map(i=>i.dealId)).size,24)
 console.log('Day',home.shop.day,'· 24 more local swords netted',earned,'silver without trips, hires or patron work.')

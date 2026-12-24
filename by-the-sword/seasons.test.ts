@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
 import { journeyMinutes, journeyState, names, rebelSeat, roads, routeBetween } from './atlas/roads'
@@ -179,7 +180,7 @@ assert.deepEqual(buyer(continuation,'agnes').accepted.terms,terms)
 
 // The witnesses and promise predate every treaty. Keep regional standing
 // distinct even with a shared banner, and never rewrite a paused old road.
-const sworn = workshop(22,120)
+const sworn = workshop(22,smithingXP(12))
 sworn.customers!.toolDays = {1:1}
 forge(sworn,3,[1,1,1,1])
 const edwin = buyer(sworn,'edwin'), lady = buyer(sworn,'mara')

@@ -6,7 +6,7 @@ import { reserved } from './sets'
 import { naming, occasions, transferRecord } from './provenance'
 import { openingLine } from './commission-dialogue'
 import { groups, setBench, unlink } from './commission-work'
-import { grade, level } from './smithy'
+import { forgeLevel, grade, level } from './smithy'
 import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
 import { dispute, type Incident } from './incident'
 export const saveVersion = 14
@@ -374,7 +374,7 @@ function available(state) {
     list.push(offer(state,secondWatch))
   const until = state.shop?.independent?.declinedUntil
   return list.filter(j => (!until || (until[j.index] ?? 0) <= state.shop.day) &&
-    (!state.shop || tierUnlocked(state,j.regionId,j.tier)))
+    (!state.shop || (level(state.shop) >= forgeLevel(state.shop,j.type,j.tier) && tierUnlocked(state,j.regionId,j.tier))))
 }
 
 // A refusal applies to one unaccepted brief. It never spends a letter ID,
