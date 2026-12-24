@@ -684,3 +684,9 @@ The owner approved both the updated [crafting-only Forge](ux-examples/reference-
 ## 2026-12-24 · Refine quantities and multi-item Smelt
 
 The owner approved the Forge-style station layouts, requesting quantity selection for Refine (a popup keeps the base view clean), multi-select for Smelt, and limits based on current available stamina. Record all live fuel/input/eligibility/reservation limits with stamina. Confirm quantities/selection before spending, show total production, time and cost, and process normal per-unit operations sequentially, preserving progression, discovery rolls, clock, item ownership and save integrity. This explicitly adds batch functionality under UX-05; it is not permission to rebalance formulas or bypass station presence.
+
+## 2026-12-24 · Approve station batching; preserve existing playable crafting stages
+
+The owner confirmed the [Refine quantity popup](ux-examples/reference-images/UX-05-refine-batch.png) and [Smelt multi-select](ux-examples/reference-images/UX-05-smelt-batch.png) references. Implement under UX-05 with the existing stamina, material/fuel, eligibility and reservation limits and sequential batch rules.
+
+The owner explicitly wants the currently playable forging stages and minigames left as they are. This includes stage appearance, interactive layout, feedback, graphics, controls, timing and scoring, lessons, tool work, rework and persistence. This supersedes the old UX-09 feedback concept and the separately reviewed stage redesign mockups; the latter are not added to the repo. A better surrounding wrapper is optional only: compare actual screenshots, keep the stage content and behavior untouched, and request owner approval before making any wrapper changes. If that is not possible or not worthwhile, keep the current shell. The approved pre-forge crafting-only menu, station batching and post-completion presentation are separate. No changes to the playable stage are authorized through any UX ticket.

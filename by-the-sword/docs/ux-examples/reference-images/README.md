@@ -1,6 +1,6 @@
 # By The Sword — UX reference image gallery
 
-> **EXAMPLES ONLY · CONCEPT MOCKUPS · NOT GAMEPLAY.** These 16 PNGs explain the hierarchy and interaction intent for the [UX roadmap](../../UX_ROADMAP.md). They are neither approved final artwork nor screenshots of implemented features. Do not copy their exact text, values, dimensions, layout or controls into the game. Do not ship the boards as game assets.
+> **EXAMPLES ONLY · CONCEPT MOCKUPS · NOT GAMEPLAY.** These 16 PNGs (15 active examples and one superseded historical UX-09 board) explain the hierarchy and interaction intent for the [UX roadmap](../../UX_ROADMAP.md). They are neither approved final artwork nor screenshots of implemented features. Do not copy their exact text, values, dimensions, layout or controls into the game. Do not ship the boards as game assets. Preserve the existing playable crafting stages as-is across every UX ticket; only an isolated outer wrapper may be proposed for owner review (UX-09).
 
 Most boards are 1440 × 900 with a 1280 × 720 design area. The replacement UX-01, crafting-only Forge, Commissions board and Refine/Smelt references are 1648 × 927. They use the project's existing environment captures, illustrated atlas, portraits, typefaces and weapon-render sample; the UI compositions and schematic craft/rack sketches are new. Some captured environment views are from older project documentation; establish a fresh runtime baseline before editing. All example data (day, time, offer, stock, payment, score, item identity and relationship history) are illustrative unless explicitly identified as a source-derived example. The reference screens show selected states, not exhaustive features. Use the actual game state and existing input/action contract.
 
@@ -14,11 +14,11 @@ Most boards are 1440 × 900 with a 1280 × 720 design area. The replacement UX-0
 | [UX-02](../../UX_ROADMAP.md#ux-02--navigation-audit-and-route-consolidation) | [Physical routes](UX-02-physical-routes.png) · [Atlas supplement](UX-02-atlas-travel.png) · [Crafting-only Forge](UX-02-forge-crafting.png) | Real movement and travel; owner-approved craft-focused Forge with pre-forge silhouette. |
 | [UX-03](../../UX_ROADMAP.md#ux-03--customer-offer-hierarchy) | [Commissions board](UX-03-commissions.png) · [Customer encounter supplement](UX-03-customer-offer.png) | Owner-approved received/accepted/history organization; person and personal need first, complete binding terms and choices. |
 | [UX-04](../../UX_ROADMAP.md#ux-04--guild-ledger-information-architecture) | [Guild ledger](UX-04-guild-ledger.png) | Meaningful news, unfinished work and genuine business records. |
-| [UX-05](../../UX_ROADMAP.md#ux-05--contextual-stations-and-workshop-affordances) | [Contextual station](UX-05-contextual-station.png) · [Refine](UX-05-refine.png) · [Refine quantity popup](UX-05-refine-batch.png) · [Smelt multi-select](UX-05-smelt-batch.png) | Focused workstation menus, stamina-limited batch quantities and multiple salvage selections. |
+| [UX-05](../../UX_ROADMAP.md#ux-05--contextual-stations-and-workshop-affordances) | [Contextual station](UX-05-contextual-station.png) · [Refine](UX-05-refine.png) · [Refine quantity popup](UX-05-refine-batch.png) · [Smelt multi-select](UX-05-smelt-batch.png) | Owner-approved station and batch visuals: stamina-limited quantity popup and multiple salvage selections. |
 | [UX-06](../../UX_ROADMAP.md#ux-06--visual-system-and-typography) | [Style system](UX-06-style-system.png) | Restrained period design, clear focus and primary/secondary hierarchy. |
 | [UX-07](../../UX_ROADMAP.md#ux-07--finished-blade-presentation) | [Finished blade](UX-07-finished-blade.png) | The actual just-finished item is the star. |
 | [UX-08](../../UX_ROADMAP.md#ux-08--narrative-progression-feedback) | [Correspondence](UX-08-correspondence.png) | News arrives unsolicited and can be read later. |
-| [UX-09](../../UX_ROADMAP.md#ux-09--contextual-crafting-feedback) | [Crafting feedback](UX-09-crafting-feedback.png) | Tie outcome and diagnosis to the physical stage. |
+| [UX-09](../../UX_ROADMAP.md#ux-09--contextual-crafting-feedback) | [Historical concept — superseded](UX-09-crafting-feedback.png) | Preserve playable stages as-is; optional outer wrapper review, not a stage redesign. |
 | [UX-10](../../UX_ROADMAP.md#ux-10--environmental-progression-and-playtest) | [Environmental progression](UX-10-environmental-progression.png) | Show earned progress in the same workshop without changing its layout. |
 
 ## UX-01 — Workshop HUD
@@ -104,11 +104,11 @@ The sword is a crop of an existing geometry screenshot, not a new design or the 
 
 The alert and open letter are two separate states shown together for discussion. Wulfric's portrait already exists; the letter wording and Osric→Wulfric event are **hypothetical**, not a new authored script. Reveal the recipient only after an unsolicited approach or letter is actually received. Link the relevant receipt only when evidence exists. Never reveal a queued donor, graph or list of who else might be introduced. A letter from afar is not permission to trade there remotely; plan actual travel or use an existing explicit remote channel.
 
-## UX-09 — Crafting feedback
+## UX-09 — Preserve the playable crafting stages
 
-![Example only: schematic hammer, heat and grinding cues with success and miss diagnosis](UX-09-crafting-feedback.png)
+**Owner decision, 2026-12-24:** retain the existing hammer, heat treatment/quench and grind stages, including their visuals, UI, cues, timing, scoring and controls. The old [crafting feedback board](UX-09-crafting-feedback.png) is a superseded historical example, not an implementation reference. The separately reviewed Hammer, Quench and Grind mockups were not selected or added to the repo.
 
-Three separate stages are presented side-by-side. The tool sketches, cue placement and example feedback are not new mini-game mechanics. Preserve the existing timing windows, contact/release, zone advancement, score rules, button mappings, input edges and reduced-motion accessibility. Only expose cues/diagnoses supported by the current stage state, without making the challenge easier through new information or changing the game balance.
+If a more cohesive outer wrapper is worthwhile, propose a before/after comparison using actual playable-stage captures, not replacement minigame art. An optional shell must leave the existing stage content, dimensions, interaction, navigation, accessibility and gameplay unchanged; implement only with owner approval. Otherwise leave the entire existing stage presentation unchanged. This restriction also applies to other tickets and shared styling.
 
 ## UX-10 — Environmental progression
 

@@ -6,6 +6,8 @@
 
 This roadmap supplements the [sandbox game design](GAME_DESIGN.md), [career interfaces](CAREER_INTERFACES.md), [input contract](INPUT_ACTIONS.md), [sandbox roadmap](CAMPAIGN_ROADMAP.md), [session protocol](SESSIONS.md), and [handoff](SESSION_HANDOFF.md). It does **not** replace or reorder sandbox sessions 21–36. This is a separate UX workstream: tackle **one UX ticket per Codex prompt/PR**. Existing v0.14 gameplay remains the source of truth.
 
+**Owner-approved guardrail (all UX tickets): preserve the playable crafting stages and minigames as they exist on main.** The Forge menu redesign ends at the point where the existing stage UI takes over; Refine/Smelt batching and finished-item presentation are separate from that UI. Do not redesign or restyle the stage content, graphics, feedback, controls, or mechanics of hammering, heat treatment/quenching, grinding, guided lessons, tools or rework. The only possible stage-related visual change is an optional, demonstrably better outer wrapper (e.g. a restrained surrounding header/frame), independent of the playable stage. Capture and compare the real game first; propose the wrapper to the owner for approval before implementing it. If it cannot be added without affecting the existing stage presentation, gameplay, visibility, timing, input or navigation, keep the existing wrapper too. This supersedes earlier stage-mockup guidance and applies to shared CSS and all station, navigation, style and feedback tickets.
+
 ## What is wrong in the reviewed screenshots
 
 The reviewed Day 8 screenshots show a convincing 3D forge and coherent period art, but three persistent framing bars, large ornate repeated controls, a resources HUD, tabbed customer database, and overlapping Forge routes make the experience feel application-driven. The customer screen foregrounds exact scores and trade rules over Edwin's story. The Guild Ledger combines narrative, tutorials, stations, shop management, and navigation, so there is no clear primary action. These are *design observations from screenshots*, not verified statements about click paths or actual code.
@@ -18,7 +20,7 @@ These are **EXAMPLES ONLY**; use them to understand emphasis and layout, **not**
 
 ### Ticket-specific reference images (UX-01 through UX-10)
 
-Open the **[annotated visual reference gallery](ux-examples/reference-images/README.md)** for 16 full-size PNG examples, one per ticket plus the atlas journey, crafting-only Forge, Commissions and Refine/Smelt supplements. The gallery explains the intent, source assets, sample data and constraints for each board. Each also links from its ticket below. Use just the selected ticket's image and its relevant dependencies when prompting Codex; the entire gallery is not a single implementation brief.
+Open the **[annotated visual reference gallery](ux-examples/reference-images/README.md)** for 16 full-size PNGs (15 active examples and one superseded UX-09 historical concept), including the atlas journey, crafting-only Forge, Commissions and Refine/Smelt supplements. The gallery explains the intent, source assets, sample data and constraints for each board. Each also links from its ticket below. Use just the selected ticket's image and its relevant dependencies when prompting Codex; the entire gallery is not a single implementation brief.
 
 **Important:** These example images assume UX-00A–H have already been implemented and verified. Do not treat the illustrations as permission to bypass actual workshop movement or town journeys, disclose prospective customers/pending referrals, or ask for introductions. The full written prerequisite and acceptance criteria take precedence over mockup labels, layouts and sample numbers.
 
@@ -119,7 +121,7 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 | [UX-06](#ux-06--visual-system-and-typography) | P1 | Less competing gold ornament; readable hierarchy | UX-01, UX-03, UX-04 |
 | [UX-07](#ux-07--finished-blade-presentation) | P1 | Completion makes the blade the visual star | None; reuse existing inspect |
 | [UX-08](#ux-08--narrative-progression-feedback) | P1 | Letters and referrals feel like world events | UX-04 preferred |
-| [UX-09](#ux-09--contextual-crafting-feedback) | P2 | Craft feedback tied to physical actions, not dashboards | UX-07 preferred |
+| [UX-09](#ux-09--contextual-crafting-feedback) | P2 / optional | Preserve playable crafting stages; compare a non-invasive outer wrapper only if worthwhile | UX-07 preferred |
 | [UX-10](#ux-10--environmental-progression-and-playtest) | P2 | Workshop shows career progress; validate the entire journey | UX-01–09 as applicable |
 
 ### UX-01 — Workshop HUD and navigation
@@ -150,7 +152,7 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Acceptance:** From world to starting a stock dagger: obvious physical path, obvious assisted-walking path, no dead ends, no unexpected spending; back navigation is stable; controller navigation never activates on highlight alone. Old careers return to the same workpiece. Forge offers only craft-related controls and selected-work requirements, with the specified category order and correct selection/focus regardless of family ID; live pre-forge previews are always silhouettes, even after all fittings have been selected or a draft is reloaded, and the finished weapon is revealed only after work is complete; all displaced business/stock functions are demonstrably reachable in their appropriate contexts. Check each family, locked parts, tools, lessons, billets, accepted work, unfinished work and rework without changing pricing, resource costs, progression or crafting rules.
 
-**Stop:** No forge rule/commission rewrite.
+**Stop:** No forge rule/commission rewrite. Do not change the existing playable crafting stage screens when consolidating the pre-forge menu.
 
 ### UX-03 — Customer offer hierarchy
 
@@ -184,13 +186,13 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 ### UX-05 — Contextual stations and workshop affordances
 
-**Visual examples:** [Contextual station](ux-examples/reference-images/UX-05-contextual-station.png) · [Refine station](ux-examples/reference-images/UX-05-refine.png) · [Refine quantity popup](ux-examples/reference-images/UX-05-refine-batch.png) · [Smelt multi-select](ux-examples/reference-images/UX-05-smelt-batch.png) — owner-approved station direction with requested batching refinements, illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
+**Visual examples:** [Contextual station](ux-examples/reference-images/UX-05-contextual-station.png) · [Refine station](ux-examples/reference-images/UX-05-refine.png) · [Refine quantity popup](ux-examples/reference-images/UX-05-refine-batch.png) · [Smelt multi-select](ux-examples/reference-images/UX-05-smelt-batch.png) — owner-approved station direction and approved batch references (confirmed 2026-12-24), illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
 
 **Problem.** Task selection feels abstracted away from physical objects.
 
 **Change.** Clarify the intended mapping: anvil/forge → select/build weapon; furnace → refine/smelt; grindstone and trough → work stages; desk → ledger; storage → materials; weapon rack/display → finished weapons; rest spot → rest; correspondence/atlas → world. **These are example mappings**, not proof the scene already has each object or that new geometry is necessary. Show contextual icons/text only when close and keep accessible informational and assisted-travel routes without remote action bypasses.
 
-**Refine and Smelt direction (owner-approved with quantity/multi-select additions).** Match the approved Forge visual hierarchy: station-specific header with return to Workshop, large selected process/item preview, options on the right, and relevant materials, stamina, work time and primary action at the bottom. No business/customer management or full inventory HUD. Keep all existing refining recipes, material art, byproducts, skill locks, reserves, stamina discounts, XP cap, and smelting's actual eligible items, metal recovery and fitting discovery rules. Refine converts materials; Smelt consumes an existing eligible weapon. Only operate at the appropriate physical station.
+**Refine and Smelt direction (owner-approved, including the quantity popup and multi-select examples).** Match the approved Forge visual hierarchy: station-specific header with return to Workshop, large selected process/item preview, options on the right, and relevant materials, stamina, work time and primary action at the bottom. No business/customer management or full inventory HUD. Keep all existing refining recipes, material art, byproducts, skill locks, reserves, stamina discounts, XP cap, and smelting's actual eligible items, metal recovery and fitting discovery rules. Refine converts materials; Smelt consumes an existing eligible weapon. Only operate at the appropriate physical station.
 
 - **Refine quantity:** Keep the base screen a one-batch recipe preview. Activating Refine opens a compact quantity popup before spending anything. Default to one batch; offer integer quantity input, increment/decrement and **Max**. Calculate the maximum from the current effective available stamina (including reserved stamina), unreserved required input and fuel, unlocks and other actual constraints. Display overall materials/fuel, stamina, time, output and byproducts for the chosen quantity, as well as the binding limiter. Disable increases at the limit and confirmation for zero/invalid/blocked quantities. Cancel without consuming anything. Do not silently rest, refill stamina, borrow reserved supplies or require repeated individual clicks.
 - **Smelt multiple items:** Allow the player to check distinct eligible physical items in the salvage list; keep a separate focused item preview and show total selected count, all recovered metal totals (group differing materials), fuel, current effective stamina and total time. Checkboxes toggle selection, not destruction. Prevent selecting beyond available stamina, fuel, item eligibility and reservations; make blocked selections clear. Keep heirloom/return/reserved exclusions and existing discovery eligibility. Review the exact destructive selection and explicitly confirm it before starting; deselect to stay within the limit. No automatic selection of every item or silent destruction. Each weapon still receives one firing and the existing individual discovery roll.
@@ -200,7 +202,7 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Acceptance:** A novice can find every major interaction by looking; experienced players can initiate assisted walking but must arrive; no camera, collision, paused-stage or room-lifecycle regressions. Refine quantity respects current effective stamina, materials, fuel, reservations, unlocks and runtime costs, with accurate totals, cancel, Max and no spending before confirmation. Smelt allows multiple eligible selections with aggregated outputs/time/cost and explicit destructive confirmation; zero or over-limit selections cannot commit. Compare 1 vs N sequential operations, mixed-item salvage, zero stamina, insufficient fuel, locked recipes, protected items, training and skill changes, cancellation, save/reload, world time events and mouse/keyboard/Xbox parity. No duplications, free resource gains or extra XP.
 
-**Stop:** Do not add new minigames or stations just to match a sketch.
+**Stop:** Do not add new minigames or stations just to match a sketch. Preserve the existing playable crafting stages and their UI; only the approved Refine/Smelt batch behavior is new here.
 
 ### UX-06 — Visual system and typography
 
@@ -214,7 +216,7 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Acceptance:** Primary action visually distinct, selected/focused state unmistakable, body text comfortable at 1280×720; no missing hover/focus/pad states; no screen becomes generic contemporary SaaS.
 
-**Stop:** Avoid a global CSS overhaul in one commit.
+**Stop:** Avoid a global CSS overhaul in one commit. Scope style tokens to updated menus; do not let shared styles change existing playable stage visuals or controls.
 
 ### UX-07 — Finished blade presentation
 
@@ -246,17 +248,17 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 ### UX-09 — Contextual crafting feedback
 
-**Visual example:** [Open UX-09 concept reference](ux-examples/reference-images/UX-09-crafting-feedback.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
+**Owner decision (2026-12-24): retain the current playable crafting stages and minigames.** The prior [crafting feedback concept](ux-examples/reference-images/UX-09-crafting-feedback.png) is superseded and retained only as historical context; it is not an implementation reference. The separate Hammer, Quench and Grind concept boards shown during review are not approved or included in this pack.
 
-**Problem.** Numerical feedback can be disconnected from anvil, trough and wheel actions.
+**Default: no change.** Keep the actual game’s hammering, heat treatment/quenching and grinding screens, including their scene/renderers, existing layout and cues, feedback, sound, controls, scoring, timing windows, difficulty, zone progression, costs, saved/resumable work, guided lessons, tool variants and rework. Do not add, rearrange or replace minigame UI, gauges, prompts, rewards, artwork, or logic. No new feedback overlay or interruption.
 
-**Change.** Improve the timing and placement of currently available feedback: visual strike/heat/edge cues, clear miss diagnosis, short restrained reward signal, optional score details. Favor physical feedback rather than modal interruption. Respect existing sound, reduced motion, controller triggers, score windows and deterministic tests.
+**Optional wrapper review only.** If the surrounding visual chrome still feels inconsistent after the menu updates, capture real stage screens at existing supported viewport sizes. Compare the unchanged baseline against a minimal outer frame/header that establishes continuity with the Forge/Workshop, outside the existing playable stage. Prefer reusing the existing stage container unchanged. Do not obscure, shrink, shift or modify the playable area; add no duplicate controls, timers, scores, input layers or modal steps. Preserve focus and return/set-aside/resume behavior. Submit a before/after visual proposal for owner approval; do not implement a wrapper without it. If there is no meaningful improvement, or strict isolation cannot be demonstrated, close UX-09 as a documented no-change review.
 
-**Files:** hammer, heat, grind, `audio`, `FORGE_TUNING.md`, `SKILL_AND_TIMING_BASELINE.md` and tests.
+**Files:** inspect existing stage/scene modules, input and shared CSS, `FORGE_TUNING.md`, `SKILL_AND_TIMING_BASELINE.md` and regression tests as the baseline. Only an approved outer shell may be edited; avoid edits to stage modules.
 
-**Acceptance:** A player distinguishes correct vs incorrect actions without reading a detached dashboard; audio-off and reduced-motion remain understandable; thresholds, RNG, material usage and timing are unchanged.
+**Acceptance:** Document baseline and owner review outcome. If a wrapper is approved, show that equivalent stage snapshots and scenarios retain the same playable views, gauge positions, inputs (mouse, keyboard and Xbox), scoring, RNG, audio-off/reduced-motion behavior, timing, clock, stamina/material use, state transitions, cancellation, guided lessons, tool work, rework and save/resume. If no wrapper is warranted, verify the surrounding UX work has not altered stage behavior or appearance and leave the stages untouched.
 
-**Stop:** No mechanical rebalance in this UX pass.
+**Stop:** No minigame redesign, new mechanics, feedback redesign or rebalance. No wrapper work before owner approval.
 
 ### UX-10 — Environmental progression and playtest
 
@@ -304,6 +306,8 @@ In JonReacher/Musings, work only inside by-the-sword/ on UX-XX from docs/UX_ROAD
 3. Implement ONLY UX-XX. Preserve the visual identity, legitimate routes subject to the critical presence and discovery rules, existing
    story, sandbox decisions, save v14 compatibility, inventory/contract economics,
    named saves, mouse/keyboard/Xbox navigation, and reduced-motion accessibility.
+   Preserve the playable crafting stages and their existing UI exactly; UX-09 is
+   an optional outer-wrapper review only, with owner approval before any wrapper implementation.
 4. Add or update focused tests. Build and run relevant tests, capturing screenshots
    before and after. Report what was actually tested and any uncertainty.
 5. Update INPUT_ACTIONS.md for input changes, UX_ROADMAP.md for evidence, and
@@ -332,5 +336,6 @@ and paid work resumption. Implement only UX-00A; report evidence and open a PR.
 | UX-01 | Owner-approved visual direction; implementation proposed | [Replacement workshop HUD](ux-examples/reference-images/UX-01-workshop-hud.png) retains top menu and bottom-left silver/reputation only. No runtime verification. |
 | UX-02 | Owner-approved Forge visual direction; implementation proposed | [Crafting-only Forge](ux-examples/reference-images/UX-02-forge-crafting.png): Dagger, Axe, Polearm, Mace, Sword, Tools; pre-forge silhouette, finished model only after completion. No runtime verification. |
 | UX-03 | Owner-approved Commissions board visual direction; implementation proposed | [Commissions board](ux-examples/reference-images/UX-03-commissions.png), grouped received offers and accepted work, read-only history, person and complete terms, presence/discovery rules intact. No runtime verification. |
-| UX-04, UX-06–10 | Proposed; visual references prepared, no implementation | [Gallery](ux-examples/reference-images/README.md). No gameplay checks. |
-| UX-05 | Owner-approved Refine and Smelt station direction with requested batching; implementation proposed | [Refine](ux-examples/reference-images/UX-05-refine.png), [quantity popup](ux-examples/reference-images/UX-05-refine-batch.png), [Smelt multi-select](ux-examples/reference-images/UX-05-smelt-batch.png). New batching behavior specified; no runtime verification. |
+| UX-04, UX-06–08, UX-10 | Proposed; visual references prepared, no implementation | [Gallery](ux-examples/reference-images/README.md). No gameplay checks. |
+| UX-05 | Owner-approved Refine and Smelt station and batch visuals; implementation proposed | [Refine](ux-examples/reference-images/UX-05-refine.png), [quantity popup](ux-examples/reference-images/UX-05-refine-batch.png), [Smelt multi-select](ux-examples/reference-images/UX-05-smelt-batch.png). New batching behavior specified; no runtime verification. |
+| UX-09 | Owner decision: preserve playable stages; optional wrapper review only | Prior stage concepts superseded; no stage changes or wrapper approved. No runtime verification. |
