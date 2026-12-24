@@ -47,11 +47,50 @@ These are **EXAMPLES ONLY**; use them to understand emphasis and layout, **not**
 - **The Witcher 3 / Skyrim** — foreground the weapon and show crafting parameters only when relevant. Do not adopt unrelated RPG menus.
 - **Pentiment** — period typography can remain clear and readable without gilding every button.
 
+## Critical prerequisites — presence, travel and organic discovery
+
+**P0 / mandatory design requirements, not optional visual polish.** These rules supersede conflicting shortcut, customer-directory and navigation language elsewhere in this roadmap and older design notes. Implement and verify UX-00A–H before UX-01–10. The existing game is the implementation baseline, not authority for retaining bypasses.
+
+- **Workshop presence:** perform work only at its appropriate physical station. Manual walking and assisted walking are both valid; selecting a destination must actually move the character there before opening actionable controls. No tab switching, keyboard shortcut, controller shortcut or direct transaction handler may bypass presence. Read-only journal, recipe, stock and objective information may remain accessible. Preserve accessibility and existing workpiece state.
+- **World presence:** use the existing Twelve Kingdoms atlas and journey system to travel to a town before conducting local in-person business. Show current location, destination, journey time, cost and constraints; arrival, not tab selection, enables local actions. Skipping animation must still resolve the journey and its costs/time. Preserve existing legitimate assistant journeys, couriers and unsolicited correspondence; remote actions must explicitly use their actual rules, never masquerade as local presence.
+- **Organic customer discovery — critical:** the 150-character roster and social network are private simulation data, not a customer database available to the player. A character becomes visible only when they independently approach/contact the player (visitor, encounter initiated by the character, or received letter). Travel alone never reveals a roster. No undiscovered names, portraits, silhouettes, counts, completion checklist, relationship graph, contact lists, or prospective offers. The player cannot ask for introductions, select referral targets, or solicit new work by cycling past patrons. Past patron records are historical, not a sales directory.
+- **Emergent referrals are the primary discovery mechanism:** favor unsolicited approaches resulting from completed work for earlier patrons over fixed milestone triggers. Use existing relationships, satisfaction, trust, actual blade history, recipient needs, means, geography and elapsed time. Evaluate at appropriate simulation boundaries; allow delayed referrals from any earlier satisfied patron, including months later. A sale is not a guaranteed immediate unlock. A recommendation remains private until the recipient actually contacts the player; even then reveal only the facts conveyed, not their network. Milestone-triggered approaches remain valid secondary events. Tune and measure discovery source distribution across seeds and careers; referral-driven first contacts should outnumber milestone-driven ones in representative established careers, without imposing a scripted sequence or inventing a fixed probability before playtesting.
+- Preserve independent and apprentice starts, viable local work, repeat business, existing authored voices, all legitimate delivery methods and save compatibility. Do not create a second travel or customer simulation. Existing save records of actual encounters and correspondence remain known; mere roster membership or old UI exposure does not establish a relationship. Never fabricate past encounters.
+
+### Prerequisite implementation tickets
+
+| Ticket | Priority | Scope | Depends on |
+| --- | --- | --- | --- |
+| UX-00A | P0 critical | Workshop presence and assisted walking | None |
+| UX-00B | P0 critical | Regional presence and transaction gating | None |
+| UX-00C | P0 critical | Atlas-driven journeys and arrival interactions | UX-00B |
+| UX-00D | P0 critical | Explicit correspondence/delegation exceptions | UX-00B–C |
+| UX-00E | P0 critical | Hide customer roster and social graph | None |
+| UX-00F | P0 critical | Emergent unsolicited referrals and approaches | UX-00E |
+| UX-00G | P0 critical | Replace customer browsing with visitors, letters and history | UX-00B–F |
+| UX-00H | P0 critical | Integrated presence/discovery regression and playtest | UX-00A–G |
+
+**UX-00A — Workshop travel.** Audit station IDs, proximity, room lifecycle and all action entry points in stations.ts, riverGate.ts, main.ts, journal.ts, atelier.ts and input/controller code. Gate starting or committing station work on actual presence, including refining, smelting, forging, resting, trade and staff management as applicable to existing stations. Keep informational screens read-only away from their station; shortcuts can initiate assisted movement, not teleport/open transactional controls. Test distant action rejection without spending resources, manual and assisted arrival, cancellation, controller parity, reload and resuming paid work. Stop before regional changes.
+
+**UX-00B — World travel.** Audit existing journey, market, customer, commission and transaction state. Require actual town presence for local buying, selling, negotiation, meeting and personal handover; use shared action validation as well as UI gates. No region tab may change location or authorize a transaction. Test wrong-town rejection, correct-town success, active journey, reload, and no duplicate settlement. Identify legitimate remote paths for UX-00D; do not break them.
+
+**UX-00C — Atlas travel.** Reuse the atlas, roads, journey timing and arrival state. Make choosing a destination initiate an explicit journey; present known destination information, time and costs before confirmation. Arrival opens the appropriate local context, not a directory of people. Test cancellation, skipped animation with full time/cost, return journey, keyboard/controller navigation, and reload mid-route. No new map geometry required.
+
+**UX-00D — Remote exceptions.** Preserve existing assistant trade trips, courier delivery and legitimate unsolicited letters/remote contracts. Require explicit dispatch, costs, time, capacity, authorization and actual settlement where applicable. Remote correspondence may disclose only the sender and information actually conveyed; never reveal a hidden contact list or provide a request-introduction action. Test direct vs delegated transactions, deadlines, refunds/cancellation, and reload without duplicate charges or deliveries.
+
+**UX-00E — Hidden roster.** Audit every player-facing surface (customers, atlas, journal, collection, search, notifications, offers, accessibility labels and controller focus) and existing discovery state. Separate simulation roster from knowledge derived from actual approaches/received letters. Remove directory browsing, undiscovered placeholders/counts, social connections and all player-solicited introduction actions. Preserve all 150 simulated characters and authored profiles. Test a fresh career, travel to an unvisited town, known and unknown characters, old save migration and actual received correspondence. Internal developer/test data is not player-facing UI.
+
+**UX-00F — Emergent referrals.** Trace current customer network and referral logic in career.ts and related simulation modules; reuse stable IDs and evidence. Generate autonomous opportunities from completed work, including older patrons, and deliver only when the recipient independently approaches or sends correspondence. Keep pending referrals private; deduplicate across time advancement and reload. Compare same seed with different craftsmanship/trust, old vs recent patrons, no qualifying recipient, delayed contact, milestone contact and repeat business. Record discovery-source frequencies across multiple seeds and time horizons; tune for referrals to dominate without guaranteeing a referral after each sale. Preserve a viable independent career and existing legitimate opening approaches.
+
+**UX-00G — Visitors, correspondence and patron history.** Replace regional customer tabs with current visitors/approaches, received letters, active orders and read-only past patron history. A town visit is not a customer reveal. Display exact terms only for actual offers; a known patron without an active approach is not a button to generate business. Test no visitors, multiple arrivals, declined offers, distant letters, return visits and inaccessible undiscovered characters. Preserve the UX-03 visual redesign as a later separate task.
+
+**UX-00H — Integrated verification.** Play through fresh independent and apprentice starts and a returning career. Verify station and regional gates through every input path, actual travel costs/time, legitimate remote exceptions, hidden roster, delayed unsolicited referrals and repeat business. Compare several seeds and older-patron referrals; record discovery-source counts, dead ends and human observations. Test named/portable saves, reload during travel and work, no duplicate rewards, and controller navigation. Run relevant browser checks and simulations. Do not mark verified until actual evidence is recorded.
+
 ## Design guardrails
 
 1. Keep three legible modes: **workshop** (world/navigation, minimal HUD), **craft** (focused work, context-sensitive stage feedback), and **management** (ledger, accounts, staff, orders). Mode transitions must be reversible, predictable, and controller accessible.
 2. **Progressive disclosure:** show a number when it helps a decision; otherwise show the material, blade, person, or consequence. Never hide contract requirements or payment terms.
-3. Preserve **fast access**. Existing journal shortcuts, controller routes, accessibility settings, reduced-motion settings, and optional assisted navigation must not be sacrificed for immersion. Diegetic does not mean forcing tedious walking.
+3. Preserve **accessible access**, not remote bypasses. Journal shortcuts and controller routes may initiate assisted walking or actual atlas travel; informational screens remain available. Preserve accessibility and reduced motion. Transactional actions require presence or an explicit legitimate remote exception.
 4. Preserve the established world: River Gate, Osric, Edwin, Wulfric, Lady Mara, the regions, earned blade histories, apprenticeships, assistants, and freely chosen sandbox career.
 5. Preserve all data and mechanics: save v14 and migrations, named/portable saves, item identifiers, signed work, inventory, contracts, stage results, deadlines, trust, standing, wages, travel, achievements, and sandbox simulation.
 6. Keep semantic, accessible DOM controls, readable contrast, keyboard focus, visible focus, mouse/keyboard and Xbox pad parity; avoid relying only on color, sound, or hover.
@@ -62,7 +101,7 @@ These are **EXAMPLES ONLY**; use them to understand emphasis and layout, **not**
 
 ## Implementation backlog (separate UX series)
 
-Each ticket below is **independently promptable**. Mark **Verified** only after focused browser and controller checks plus a human visual review. **Suggested order** is UX-01 through UX-10, but preconditions are identified separately.
+Each ticket below is **independently promptable**. Mark **Verified** only after focused browser and controller checks plus a human visual review. **Required order:** complete UX-00A–H first; then UX-01 through UX-10. All later tickets depend on UX-00H.
 
 | Ticket | Priority | Scope / observable change | Preconditions |
 | --- | --- | --- | --- |
@@ -85,7 +124,7 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Relevant files to inspect, not a definitive edit list:** `main.ts`, `app.css`, `journal.ts`, `stations.ts`, `controller.ts`, `pad-focus.ts`, `INPUT_ACTIONS.md`, `menus.browser.test.cjs`, `workshop.browser.test.cjs`.
 
-**Acceptance:** Walking shows mostly 3D world; near-station prompts are unambiguous; 41 silver, stamina, time and stock are obtainable without guessing; all global tabs remain reachable via pointer, keyboard and simulated Xbox. Test reduced motion, 1280×720, 1648×928, fresh/loaded saves, focus recovery, and returning from a station.
+**Acceptance:** Walking shows mostly 3D world; near-station prompts are unambiguous; 41 silver, stamina, time and stock are obtainable without guessing; all legitimate information and destination routes remain reachable via pointer, keyboard and simulated Xbox. Test reduced motion, 1280×720, 1648×928, fresh/loaded saves, focus recovery, and returning from a station.
 
 **Stop:** Do not change any resource arithmetic or game state.
 
@@ -93,11 +132,11 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Problem.** Screenshots imply several layers of Forge access: world Forge, Journal Forge tab, Open Forge, and Walk to Forge.
 
-**Change.** Measure the **real** routes and clicks first. Make contextual world interaction the obvious path; preserve a genuinely faster journal/shortcut path. Rename or remove *redundant intermediate pages*, not capabilities. Standardize Back/Escape/B semantics; preserve selection and input edges. Document a navigation map showing both physical and quick routes.
+**Change.** Measure the **real** routes and clicks first. Make contextual world interaction the obvious path; preserve a convenient assisted-walking shortcut that requires actual arrival. Rename or remove *redundant intermediate pages*, not capabilities. Standardize Back/Escape/B semantics; preserve selection and input edges. Document a navigation map showing manual and assisted physical routes.
 
 **Files:** `stations.ts`, `journal.ts`, `atelier.ts`, `main.ts`, `INPUT_ACTIONS.md`, `menus.browser.test.cjs`, `workshop.browser.test.cjs`, `input.browser.test.cjs`.
 
-**Acceptance:** From world to starting a stock dagger: obvious physical path, obvious shortcut path, no dead ends, no unexpected spending; back navigation is stable; controller navigation never activates on highlight alone. Old careers return to the same workpiece.
+**Acceptance:** From world to starting a stock dagger: obvious physical path, obvious assisted-walking path, no dead ends, no unexpected spending; back navigation is stable; controller navigation never activates on highlight alone. Old careers return to the same workpiece.
 
 **Stop:** No forge rule/commission rewrite.
 
@@ -105,11 +144,11 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Problem.** Edwin's personality is obscured by technical parameters and large explanatory blocks. Twelve equal regional tabs resemble a CRM.
 
-**Change.** Visually prioritize name, portrait, voice, personal need, item identity and payoff. Follow with concise *complete* requirements (quality, tier, grip, exact quench threshold, material, contract/deadline), and clearly distinguish a personal request from an offer to sell an existing stock weapon. Hide explanatory secondary economics behind an explicit expandable details area; preserve accurate local demand/bonus information. Investigate region navigation: do not remove the customer roster or the ability to reach all towns.
+**Change.** Visually prioritize name, portrait, voice, personal need, item identity and payoff. Follow with concise *complete* requirements (quality, tier, grip, exact quench threshold, material, contract/deadline), and clearly distinguish a personal request from an offer to sell an existing stock weapon. Hide explanatory secondary economics behind an explicit expandable details area; preserve accurate local demand/bonus information. Use only actual visitors, received correspondence and active offers; never expose the hidden roster or regional customer tabs.
 
 **Files:** `career.ts`, `journal.ts`, customer and collection UI code identified by search, `app.css`, `CHARACTERS.md`, `INPUT_ACTIONS.md`, customer/browser tests.
 
-**Acceptance:** A first-time player can identify *who*, *why*, *what*, *by when*, *for how much*, and *accept/decline/offer stock* immediately. All 150 buyers, trust, region and contract behavior stay intact. Test a customer with a deadline, an incompatible stock item, and a resumed/declined offer.
+**Acceptance:** A first-time player can identify *who*, *why*, *what*, *by when*, *for how much*, and *accept/decline/offer stock* immediately. All 150 buyers remain in the hidden simulation; trust and legitimate contract behavior stay intact. Test a customer with a deadline, an incompatible stock item, and a resumed/declined offer.
 
 **Stop:** No economic or customer-network changes.
 
@@ -117,7 +156,7 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Problem.** The overview mixes apprenticeship, historical achievements, instructions, navigation buttons, travel routes and accounting.
 
-**Change.** Reorganize around **Journal / Orders / Accounts / Staff / Correspondence**, using a book-like hierarchy as an illustrative direction rather than requiring a page-turn animation. If existing tabs are retained, give each a clear task and single primary action. Surface the latest meaningful message and next unfinished work on the overview. Preserve routes for Refine, Smelt, Trade, Forge, Rest, Guild Poster, Market Rates, Food, Display, Yard, regional atlas and practice lessons, but let them live in contextual stations or an explicit quick-travel list rather than duplicating them across panels. Do not lose instructional material.
+**Change.** Reorganize around **Journal / Orders / Accounts / Staff / Correspondence**, using a book-like hierarchy as an illustrative direction rather than requiring a page-turn animation. If existing tabs are retained, give each a clear task and single primary action. Surface the latest meaningful message and next unfinished work on the overview. Preserve routes for Refine, Smelt, Trade, Forge, Rest, Guild Poster, Market Rates, Food, Display, Yard, regional atlas and practice lessons, but let them live in contextual stations or an explicit assisted-walking/atlas destination list that requires arrival rather than duplicating them across panels. Do not lose instructional material.
 
 **Files:** `journal.ts`, `ledger.ts`, `account-book.ts`, `app.css`, `CAREER_INTERFACES.md`, `INPUT_ACTIONS.md` plus relevant tests.
 
@@ -129,11 +168,11 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Problem.** Task selection feels abstracted away from physical objects.
 
-**Change.** Clarify the intended mapping: anvil/forge → select/build weapon; furnace → refine/smelt; grindstone and trough → work stages; desk → ledger; storage → materials; weapon rack/display → finished weapons; rest spot → rest; correspondence/atlas → world. **These are example mappings**, not proof the scene already has each object or that new geometry is necessary. Show contextual icons/text only when close and keep accessible menu routes.
+**Change.** Clarify the intended mapping: anvil/forge → select/build weapon; furnace → refine/smelt; grindstone and trough → work stages; desk → ledger; storage → materials; weapon rack/display → finished weapons; rest spot → rest; correspondence/atlas → world. **These are example mappings**, not proof the scene already has each object or that new geometry is necessary. Show contextual icons/text only when close and keep accessible informational and assisted-travel routes without remote action bypasses.
 
 **Files:** `stations.ts`, `riverGate.ts`, `main.ts`, `atelier.ts`, `journal.ts`, `workshop.browser.test.cjs`, controls tests.
 
-**Acceptance:** A novice can find every major interaction by looking; experienced players can skip walking via existing shortcuts; no camera, collision, paused-stage or room-lifecycle regressions.
+**Acceptance:** A novice can find every major interaction by looking; experienced players can initiate assisted walking but must arrive; no camera, collision, paused-stage or room-lifecycle regressions.
 
 **Stop:** Do not add new minigames or stations just to match a sketch.
 
@@ -165,7 +204,7 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 **Problem.** Character introductions, referrals and maker's mark recognition are hidden as log entries.
 
-**Change.** Surface meaningful news through in-world correspondence, illustrated messages, or a journal note: who spoke, about what blade, when, and why that matters. Provide a non-blocking alert that can be read later. Do not manufacture introductions or guarantee a new patron every sale.
+**Change.** Reveal referrals only upon the recipient's actual unsolicited approach or received letter. Surface meaningful news through in-world correspondence, illustrated messages, or a journal note: who spoke, about what blade, when, and why that matters. Provide a non-blocking alert that can be read later. Do not manufacture introductions or guarantee a new patron every sale.
 
 **Files:** `journal.ts`, `career.ts`, letters/correspondence modules identified by search, `CHARACTERS.md`, `GAME_DESIGN.md`.
 
@@ -225,7 +264,7 @@ In JonReacher/Musings, work only inside by-the-sword/ on UX-XX from docs/UX_ROAD
 2. Inspect actual existing behavior and source before editing; document the baseline.
    The SVGs and images in UX_ROADMAP.md are EXAMPLES ONLY, not literal mockups
    to reproduce, source assets to ship, or new requirements.
-3. Implement ONLY UX-XX. Preserve the visual identity, every active route, existing
+3. Implement ONLY UX-XX. Preserve the visual identity, legitimate routes subject to the critical presence and discovery rules, existing
    story, sandbox decisions, save v14 compatibility, inventory/contract economics,
    named saves, mouse/keyboard/Xbox navigation, and reduced-motion accessibility.
 4. Add or update focused tests. Build and run relevant tests, capturing screenshots
@@ -239,19 +278,18 @@ In JonReacher/Musings, work only inside by-the-sword/ on UX-XX from docs/UX_ROAD
 ### First recommended prompt
 
 ```text
-Implement UX-01 — Workshop HUD and navigation from
-by-the-sword/docs/UX_ROADMAP.md. First document the current actual HUD and
-input routes, including mouse, keyboard, and simulated Xbox. Reduce persistent
-UI chrome while walking in River Gate without removing functionality or
-making players walk to reach everything. Keep existing 3D environment, fonts,
-visual identity and mechanics. The supplied SVG is an EXAMPLE ONLY, not a
-pixel-level design. Preserve saved careers and test at 1280x720 and 1648x928,
-including menu focus, stamina visibility, station prompts, and reload.
-Implement only UX-01 in a PR; document outcomes and remaining human checks.
+Implement UX-00A — Workshop travel from by-the-sword/docs/UX_ROADMAP.md.
+Read all critical prerequisites and inspect existing station routes, action
+handlers, saves and tests. Require actual physical presence for station work;
+manual or assisted walking must arrive before actions become available.
+Keep informational menus, controller access and accessibility. Reject remote
+action bypasses without spending resources. Test arrival, cancellation, reload
+and paid work resumption. Implement only UX-00A; report evidence and open a PR.
 ```
 
 ## Progress log
 
 | Ticket | State | Evidence |
 | --- | --- | --- |
+| UX-00A through UX-00H | Proposed; critical prerequisites | No implementation or runtime verification in this documentation update. |
 | UX-01 through UX-10 | Proposed; none implemented by this documentation-only PR | This roadmap is planning material. |
