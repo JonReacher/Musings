@@ -57,7 +57,7 @@ function terms(state:Career, piece, minute:number):Offer | undefined {
         contest.ownerId!==(entrant?.toId ?? firstId) || contest.owner!==(entrant?.to ?? firstOwner)) return
   }
   if (!news && !piece.honor) return
-  const price = Math.max(value,sale?.price ?? piece.paid) + (news?.outcome==='win' ? entryFee : 0)
+  const price = Math.max(value,sale?.price ?? piece.merchant?.gross ?? piece.paid) + (news?.outcome==='win' ? entryFee : 0)
   if (!positive(price)) return
   return {...base,ownerDealId:sale?.dealId ?? originalDealId,fromId:sale?.toId ?? firstId,
     from:sale?.to ?? firstOwner,price,reason:news?.outcome ?? 'name'}

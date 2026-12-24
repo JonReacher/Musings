@@ -10,6 +10,7 @@ import { reserved } from './sets'
 import { settleGifts } from './gifts'
 import {river,transferItem,changeReputation,calendarMinute} from './transactions'
 import { changeSeason, embargo } from './seasons'
+import { settleStalls } from './consignment'
 import { settleContests } from './contests'
 import { settlePatrol } from './patrol'
 import { unlink } from './commission-work'
@@ -329,6 +330,7 @@ function advanceInterval(state, crew, minutes) {
       }
       return true
     })
+    settleStalls(state)
     const id = [3, 2, 1, 0].find(
       (i) =>
         !expired.has(i) && !x.orders.some((o) => o.id === i) && eligible(s, i),

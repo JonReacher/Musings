@@ -29,6 +29,7 @@ export type Signature = { m: number; initials: string }
 export type Piece = Signature &
   Partial<OrderRef> & {
     id?: number; masterId?: number; type?: number; day?: number; parts?: number[]; cause?: string
+    merchant?: import('./consignment').MerchantSale
     firstOwner?: string; returnDeal?: string
     history?: ({kind:'regrind';day:number} | {day:number;owner:string;dealId:string})[]
     honor?: { name: string; rank: number }; unnamed?: string; dealId?: string

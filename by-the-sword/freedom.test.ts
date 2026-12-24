@@ -68,7 +68,7 @@ const rack = reload(saved)
 const cash = rack.silver
 assert(sellStock(rack,0))
 assert(!sellStock(rack,0))
-assert.equal(rack.silver,cash+item.value)
+assert.equal(rack.silver,cash+Math.round(item.value*.45))
 assert.equal(rack.shop.independent.sale.id,item.id)
 assert.equal(rack.shop.shift.rep,1)
 assert.equal(rack.count,0)

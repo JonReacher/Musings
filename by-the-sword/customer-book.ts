@@ -112,7 +112,7 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
 
 const thresholds = 'Score '+goodScore+' in both buyers’ chosen stages. A distant contact needs '+distantScore+' in theirs.'
 
-export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
+export function customerBook(state:Career, changed:()=>boolean, start?:Buyer, preferredItem?:number) {
   const buyers = state.customers!.buyers
   const person = (id:string) => buyers.find(p => p.id === id)!
   const openLetter = (p:Buyer) => invited(state,p.id)
@@ -148,6 +148,7 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
     const reason = access(state,b)
     const wish = reason || (sale && !request) ? '' : request?.need.line ?? customerLine(state.customers!.seed,b,need)
     const quotes = customerQuotes(state,b)
+    if (preferredItem) quotes.sort((a,b)=>Number(b.id===preferredItem)-Number(a.id===preferredItem))
     const handover = quotes.some(q=>q.paid>=q.value) || (b.accepted && fits.some(f=>!f.reason))
     const choices = handover ? audiences(state,b) : []
     const witness = handover ? witnessPicker(state,b,choices) : ''
@@ -204,13 +205,13 @@ export function customerBook(state:Career, changed:()=>boolean, start?:Buyer) {
           '<button class="orderPrimary" data-quote="'+i+'">Sell · '+q.paid+' silver</button>')+'</div>'
     }).join('')
     const stockOffer = b.accepted || request?.copy || (sale && request) ? '' :
-      sale ? '<p class="buyerNote">Day '+sale.day+' · Bought #'+sale.id+' for '+sale.paid+' silver. See Collection.'+
+      sale ? '<p class="buyerNote">Day '+sale.day+' · Bought #'+sale.id+' for '+(sale.merchant?.gross ?? sale.paid)+' silver. See Collection.'+
         (reason ? '<br>'+reason : '')+'</p>' :
       reason ? '<p class="buyerNote">'+reason+'</p>' +
         (source ? '<p class="taste"><b>From '+escape(source.name)+' · Day '+source.sale!.day+'</b><br>'+
           family+' · '+style+' · '+({hammer:'Even shaping',quench:'Sound quench',grind:'Clean finish'})[stage]+'</p>' : '') :
       '<div class="orderTerms"><b>'+(request ? 'Or sell from stock' : 'Stock sale')+' · Up to '+b.budget+' silver total</b><br>'+
-      'Sell one signed '+family.toLowerCase()+' here, Common or better. No deadline.<br>'+
+      'Sell one signed '+family.toLowerCase()+' here, Common or better. Gain 1 personal trust. No deadline.<br>'+
       'Stock value · Optional +'+partBonus+' for '+style.toLowerCase()+' · +'+stageBonus+' for '+stage+' ≥ '+goodScore+
       (b.id === 'wren' ? '' : '. Local demand can reduce these bonuses.')+'</div>'+
       witness+(stock || '<p>Forge → Make for stock at Smithing '+skill(type,1)+'. Unequip the piece and keep it free of orders and sets.</p>')

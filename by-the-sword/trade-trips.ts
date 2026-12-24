@@ -1,16 +1,17 @@
 import { consignments, deliveryMinutes, handOver, loadDelivery, unload, type Consignment, type Delivery } from './cargo'
 import { delay, finance, financeOffer, payout, settleVenture, ventureId, type Venture } from './venture'
 import { post } from './cashbook'
+import { districts } from './roster'
 import { recordDemand } from './demand'
 import { spreadWord } from './apprenticeship'
 import { assistants, worker, type Assistant } from './assistants'
 import { journeyMinutes, names, routeBetween, type Kingdom } from './atlas/roads'
 import { billets, bundles } from './billets'
 import { ironMerchant, orderLot, recordCharcoal, supplierOffer, supplierTown, type Seller } from './contacts'
-import { lots, quoteLot, toolBatches } from './craft'
+import { cashPrice, lots, quoteLot, toolBatches } from './craft'
 import { stock } from './gifts'
 import { weeklyStock, receive, remaining, reserveWeekly, supplies, type Supply } from './supplies'
-import { calendarMinute, claimItem, river } from './transactions'
+import { calendarMinute, claimItem } from './transactions'
 
 export const horseLoad = 2, wagonLoad = 10
 export const stablePrices = { horse: 40, wagon: 25 }
@@ -79,7 +80,7 @@ export function marketOffers(state, town: Kingdom) {
   for (const item of stock(state)) {
     if (item.id === (s.equipped?.id ?? s.equipped)) continue
     offers.push({id:'item-' + item.id, itemId:item.id, label:item.name + ' #' + item.id,
-      size:1, limit:1, price:item.value || 5, note:item.quality})
+      size:1, limit:1, price:cashPrice(item), note:item.quality})
   }
   if (town==='Wulfhamstead') offers.push(financeOffer(s))
   return [...consignments(state,town),...offers]
@@ -96,6 +97,7 @@ type Trade = {
   cost: number
   income: number
   pieces: any[]
+  stallId?:number
   handover?: number
   delivery?: Delivery
   venture?: Venture
@@ -210,6 +212,7 @@ export function tripActivity(q: {trade:Trade; left:number}) {
   const {town,miles,legMinutes = miles} = q.trade
   if (q.trade.venture?.outcome==='delay' && !q.trade.handover && q.left>legMinutes+15)
     return 'Wool delayed in '+town
+  if (q.trade.stallId && q.trade.handover) return 'Taking #'+q.trade.stallId+' to '+town
   if (q.trade.delivery && q.trade.handover) return 'Delivering to '+town
   return miles && q.left > legMinutes + 15 ? 'Riding to ' + town :
     q.left > legMinutes ? 'Trading in ' + town : 'Returning from ' + town
@@ -220,6 +223,11 @@ export function tripActivity(q: {trade:Trade; left:number}) {
 export function visitBuyer(state, person:Assistant, q) {
   const t:Trade = q.trade
   if (t.handover===undefined || t.handover>calendarMinute(state.shop)) return
+  if (t.stallId) {
+    const listing = state.customers.stalls.find(l=>l.item.id===t.stallId && l.arrives===t.handover)
+    delete listing.arrives
+    state.shop.shift.message = person.name+' left #'+t.stallId+' at the stall in '+t.town+'.'
+  }
   delete t.handover
   if (t.delivery) {
     handOver(state,t.delivery,person.id)
@@ -248,11 +256,11 @@ export function finishTrip(state, person: Assistant, trade: Trade) {
   if (payment) post(state,'sales',payment,person.name+' · '+cargo!.label+' · '+cargo!.receipt!.dealId)
   const label = venture ? 'Nell · wool shipment' : trade.town
   post(state,'sales',paid-payment,person.name+' · '+label+' return')
-  const region = trade.town === 'Acworth' ? river : trade.town === 'Wulfhamstead' ? 'woolford' : undefined
+  const region = districts.find(d=>d.town===trade.town)?.regionId
   if (region) for (const item of trade.pieces) recordDemand(state,region,item)
   const news = trade.pieces.some(item => spreadWord(s,item))
   const totals = [trade.cost && '−'+trade.cost,paid && '+'+paid].filter(Boolean).join(' · ')
-  const receipt = [trade.town,venture && settleVenture(s,venture),cargo?.label,cargo?.receipt?.note,
+  const receipt = [trade.town,trade.stallId && 'Consigned #'+trade.stallId,venture && settleVenture(s,venture),cargo?.label,cargo?.receipt?.note,
     !venture && totals && totals+' silver',news && '+1 renown'].filter(Boolean).join(' · ')
   ;(s.shift.receipts ??= {})[person.id] = receipt
   s.shift.message = person.name + ' returned from ' + receipt

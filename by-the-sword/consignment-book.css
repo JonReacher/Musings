@@ -1,0 +1,61 @@
+body > dialog#consignmentBook {
+  width:min(910px,96vw);
+  max-width:96vw;
+  max-height:94vh;
+  padding:22px 28px;
+  color:#f6d59c;
+  font:19px/1.18 'EB Garamond',serif;
+}
+#consignmentBook .boardHead {margin:0 0 12px}
+#consignmentBook .boardHead button {width:34px;height:34px;border:1px solid #c29259;border-radius:50%;font:24px Georgia;color:inherit}
+#consignmentBook [role=status]:not(:empty) {margin-top:10px;color:#ffe6b2}
+.stallTabs,.stallChoice,.stallReceipt,.stallSend {display:flex;align-items:center;gap:12px}
+.stallTabs {gap:0;border-bottom:1px solid #bd914e}
+.stallTabs button {color:#daba8b;padding:9px 15px;border-bottom:3px solid transparent}
+.stallTabs [aria-pressed=true] {color:#ffe19f;background:#9a5d232e;border-color:#e7b55a}
+.stallChoice {margin:12px 0}
+#consignmentBook select {
+  padding:6px 10px;
+  border:1px solid #ac8045;
+  background:#271709;
+  color:#ffdeb1;
+  min-width:0;
+  max-width:100%;
+  font:18px 'EB Garamond',serif;
+}
+#stallItem,.stallReceipt>div,.stallSend select,.stallSend button,#stallOffer .marketHeading>div:last-child {flex:1;min-width:0}
+.stallGrid {display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:16px}
+#consignmentBook #stallOffer {padding:16px 20px;min-height:0;font:18px/1.15 'EB Garamond',serif}
+#stallOffer .tripTown {display:block;width:73px;height:64px}
+#stallOffer h3 {margin:3px 0;font:600 22px Cinzel,serif}
+#stallOffer select {width:100%;color:#3e1d09;background:#fff0c657;border-color:#976530;margin-top:3px}
+.stallDemand {padding:8px 0}
+.stallPrices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#stallOffer .stallPrices button {padding:8px 2px;line-height:1.1}
+#stallOffer .stallPrices button[aria-pressed=true] {color:#ffdf99;background:#593018;box-shadow:inset 0 0 0 3px #e4be7980}
+.stallPrices b,.stallPrices span {display:block;font:18px 'EB Garamond',serif}
+.stallPrices b {font-weight:700;font-size:21px}
+.stallNet,.stallWarning {text-align:center;margin:10px 0}
+.stallNet b {font-size:22px}
+.stallWarning {color:#812d12;font-weight:bold}
+#stallOffer>.orderPrimary {width:100%}
+.stallSend {margin-top:8px;gap:8px}
+.riderNote {font-size:16px;margin-top:5px;text-align:center}
+#stallAside {display:grid;gap:14px;align-content:start}
+#stallAside>div {background:#1b0c0670;border:1px solid #a47741aa;padding:16px}
+#stallAside small {font:600 17px Cinzel,serif;color:#ffe6ad}
+#stallAside p {margin:7px 0 12px}
+#stallAside button,.stallReceipt button {font-size:14px;color:#ffe3ac;border:1px solid #a47741;padding:10px;background:linear-gradient(#69391d,#341907)}
+#stallAside button,#directBid {width:100%}
+#directBid {margin-bottom:9px}
+#stallAside #takeCash {margin-top:8px;background:transparent}
+.stallReceipt {padding:14px 0;border-bottom:1px solid #bd914e6e}
+.stallReceipt strong {font-size:22px}
+#consignmentBook :is(button,select):focus-visible {outline:2px solid #ffdc85;outline-offset:2px}
+#stallOffer :is(button,select):focus-visible {outline-color:#6e2e10}
+@media(max-width:830px),(max-height:670px) {
+  body > dialog#consignmentBook {padding:16px;font-size:17px}
+  #consignmentBook #stallOffer,#stallAside>div {padding:12px;font-size:17px}
+  .stallTabs button {font-size:12px;padding:7px}
+  .stallChoice {margin:8px 0}
+}

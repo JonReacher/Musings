@@ -20,7 +20,10 @@ import {loadBuyerPortraits} from './buyer-portraits'
 import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
 import {journeyState} from './atlas/roads'
-import {mapEntry} from './regional-map'
+import {consignmentBook,stallNote} from './consignment-book'
+import {stalls,stallLimit,repairs,merchantSales} from './consignment'
+import {cashPrice} from './craft'
+import {mapEntry,openMap} from './regional-map'
 import {converse,loadPortrait,patronPortrait} from './conversation'
 import {daggers,guardOf} from './contacts'
 import {wrenVisit,tradeNote} from './contact-ui'
@@ -393,6 +396,7 @@ function landing(){
    return action(emblem(id)+(id==='knight'?'Yard · ':'')+name,()=>go(i),true,visit)
  })
  return '<div class="waypoints">'+visits.join('')+'</div>'+mapEntry(state,action,save,render,()=>go(2))+patrolNote()+tradeNote(state)+
+ (stalls(state).length||merchantSales(state).length?stallButton():'')+
  '<div class="milestone">'+goal(s)+'<br>Renown '+s.shift.rep+' · '+(learning(s)?'River Gate':level(s)<30?(s.independent?'Village orders at Smithing 30':'Visitors at Smithing 30'):nextVisitor(s))+'</div>'}
 function worker(){return '<div class="by">Smithing '+level(s)+' · '+s.stamina+' stamina</div>'}
 const run=(label,n,fn)=>work(s,label,n,tone,fn)
@@ -625,18 +629,31 @@ function rest(){return book.bed()}
 function setsButton(){
  return action('Matched sets · '+(s.sets?.length??0),()=>setBook(state,studio,commit,stored,visitWheel),true,'manageSets')
 }
+function openStalls(item?,page?) {
+ const book=consignmentBook(state,()=>{save();render();return stored()},
+   item?{id:item.id,town:'Acworth',ask:'Fair'}:undefined,
+   visit=>openMap(state,save,render,()=>go(2),visit),page)
+ book.addEventListener('close',()=>$('openStalls')?.focus({preventScroll:true}))
+}
+function stallButton(){
+ if(!state.customers)return ''
+ const n=stalls(state).length
+ const page=repairs(state).length?'Receipts':n?'Stalls':!s.items.length&&merchantSales(state).length?'Receipts':'Stock'
+ return action('Consignments · '+n+' / '+stallLimit+'<div class="by">'+stallNote(state)+'</div>',()=>openStalls(undefined,page),true,'openStalls')
+}
 function pack(){
  const tools=toolStock(s).map(({i,stock,sale,name,count,grades})=>
    '<div class="stockLine toolLot">'+goodsIcon(i)+'<div><b>'+name+' × '+stock+'</b><div class="by">'+grades+'</div></div></div>'+
    '<div class="row">'+action('Sell '+count+' · '+sale+' silver',()=>commit(sellGoods(state,i,1)),!!sale,'sellBatch'+i,'link')+
    link('Make more →',()=>go(3))+'</div><hr>').join('')
- return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.browse(),true,'stockStudio','primary'))+setsButton()+marketsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+(a.honor?.name??a.name)+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
+ return spread(['Stock',tools+(action('Browse stock in 3D →',()=>studio.browse(),true,'stockStudio','primary'))+stallButton()+setsButton()+(s.items.map((a,i)=>'<p class="stockLine">'+(studio.image(a))+(a.honor?.name??a.name)+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (reserved(s,a.id)?'<span>Reserved · '+reserved(s,a.id).name+'</span>':
  masterControl(s,a,action,commit)+
  (!a.returnDeal&&a.id&&[0,3].includes(a.type)?link('Inspect',()=>inspect(a),'inspect'+i):'')+
  (a.id?link(a.id===s.equipped?'Unequip':'Equip',()=>{if(reserved(s,a.id))return;s.equipped=s.equipped===a.id?null:a.id;commit('Loadout updated')}):'')+
- (a.returnDeal?'<span>Heirloom · Keep or pair</span>':link('Sell · '+(a.value||5),()=>{if(s.items[i]===a)commit(sellStock(state,i))},'sell'+i)+link('Smelt →',()=>go(1))))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()])}
+ (a.returnDeal?'<span>Heirloom · Keep or pair</span>':(a.id&&state.customers?link('Sell →',()=>openStalls(a),'sell'+i):
+ link('Cash · '+cashPrice(a),()=>{if(s.items[i]===a)commit(sellStock(state,i))},'cash'+i))+link('Smelt →',()=>go(1))))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()+marketsButton()])}
 function perksPanel(){
  return spread(['Endurance','<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+

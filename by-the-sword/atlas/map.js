@@ -12,7 +12,7 @@ import { nellOrder } from '../supplies'
 import { ironMerchant, wharf } from '../contacts'
 
 // Keep the workshop's global controls and styles out of the illustrated sheet.
-export function mountAtlas(host, { state, save, dialog, post, openPost, visitNell, visitWulfric, buySupplies, localTrade }) {
+export function mountAtlas(host, { state, save, dialog, post, openPost, visitNell, visitWulfric, buySupplies, localTrade, openStalls, stallVisit }) {
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = '<style>' + styles + '</style>' + template
   const $ = (id) => root.getElementById(id)
@@ -58,6 +58,9 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   }
   // Only trusted place names enter journal markup, even for hand-edited saves.
   const { completed, underway } = journeyState(state.travel)
+  // Keep the proposed handover through an interrupted journey. The
+  // weapon remains available until the smith confirms at the destination.
+  if (underway?.stallVisit && underway.stallVisit.town===underway.target) stallVisit = underway.stallVisit
   for (const name of completed) record(name, routeTo(name))
   let selected = current
   const usingPad = () => document.body.classList.contains('usingPad')
@@ -73,6 +76,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     if (journey)
       state.travel.underway = {
         target: journey.dest,
+        ...(stallVisit && {stallVisit}),
         progress: journey.elapsed / journey.duration,
         paused: journey.paused && !pausedByDialog,
       }
@@ -337,7 +341,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   $('center').onclick = findTraveler
   // Directions stay on the painting. Bumpers explicitly select controls,
   // keeping the current market accessible even after a cancelled basket.
-  const tools = ['atRest', 'townMarket', 'townContact', 'center', 'audio', 'openGifts'].map($)
+  const tools = ['atRest', 'townMarket', 'townContact', 'townConsign', 'center', 'audio', 'openGifts'].map($)
   let entering = true
   padHandlers.set(root, input => {
     if (!input) {
@@ -598,6 +602,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     const seller = contact(current)
     if (!journey) $('leaveMap').setAttribute('aria-label', local ? 'Back to workshop journal' : 'Return to Acworth or stay here')
     $('tradeOptions').hidden = !!journey
+    $('townConsign').hidden = !state.customers
     $('townMarket').hidden = collected
     const lesson = current === market.kingdom && nellOrder(state)
     $('townMarket').textContent = local ? 'Trade at River Gate' : lesson ? 'Nell · Buy supplies' : 'Trade · Buy supplies'
@@ -615,6 +620,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     if (current === 'Acworth') localTrade()
     else buySupplies(returnPin())
   }
+  $('townConsign').onclick = () => { if (!journey) openStalls(returnPin()) }
   $('townContact').onclick = () => { if (!journey && contact(current)) meetContact() }
   host.addEventListener('marketclose', () => { markSupplier(); tradeOptions() }, { signal:lifetime.signal })
   function meetContact() {
@@ -643,7 +649,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     selected = current
     completed.push(current)
     journey = null
-    pendingVisit = !!contact(current)
+    const visiting = stallVisit?.town === current
+    pendingVisit = !visiting && !!contact(current)
     persist()
     $('highlight').classList.remove('tracing')
     highlight(null)
@@ -666,7 +673,10 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     )
     if (!wide() || zoom > 1 || baseH + topInset > height) lookAt(current, zoom, 380)
     tradeOptions()
-    if (pendingVisit) meetContact()
+    if (visiting) {
+      openStalls(nodes[current],stallVisit)
+      stallVisit = undefined
+    } else if (pendingVisit) meetContact()
     else if (current !== 'Acworth') buySupplies(nodes[current])
     music.playArrival()
   }
@@ -844,6 +854,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   tradeOptions()
   if (pendingVisit) meetContact()
   else if (underway) travel(underway.target, underway)
+  else if (stallVisit) travel(stallVisit.town)
   listen('pagehide', () => {
     if (journey) persist()
   })

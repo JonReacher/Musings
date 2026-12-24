@@ -122,7 +122,7 @@ buildSync({
     assert.equal(invited.silver,58)
     assert.equal(invited.customers.invitations.length,1)
     assert.deepEqual(invited.customers.invitations[0].voices.map(v=>v.dealId),['deal-1','deal-2'])
-    assert(!invited.supplier && !invited.active && !invited.travel && !invited.trust)
+    assert(!invited.supplier && !invited.active && !invited.travel && invited.trust.nell===1 && invited.trust.osric===1)
     assert.equal(await page.locator('.invitation').count(),1)
     assert.equal(await page.locator('[data-quote]').count(),1)
     await shot('invited')

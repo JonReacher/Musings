@@ -1,3 +1,4 @@
+import { validStalls } from './consignment-save'
 import { assistants, worker } from './assistants'
 import { names } from './atlas/roads'
 import { deliveryMinutes, destination } from './cargo'
@@ -54,21 +55,40 @@ export function validCargo(state) {
     if (f!==undefined && (f?.by!=='nell' || !whole(f.earned) || !f.earned || f.earned>s.day ||
       (f.spent!==undefined && (!whole(f.spent) || f.spent<f.earned || f.spent>s.day)))) return false
   }
-  if (!s.shift) return true
+  if (!s.shift) return state.customers?.stalls===undefined
   const orders = new Set()
+  const outbound = new Map<number,number>()
   const held = new Set([...s.items,...groups(s).flat(),...state.archive,
+    ...(state.customers?.marketSales ?? []), ...(state.pairSale?.items ?? []),
+    ...(s.shift.deliveries ?? []).flatMap(d=>d.items ?? []),
     ...(state.setSales ?? []).flatMap(sale=>sale.items ?? []),
     ...(state.shipments ?? []).map(g=>g.item)].map(p=>p?.id))
   let financed = false
   for (const person of assistants) {
     const w = worker(s,person)
     for (const [i,q] of w.queue.entries()) {
+      if (q.copyId) held.add(q.copyId)
+      if (q.item?.id) held.add(q.item.id)
       const t = q.trade
       if (!t) continue
       if (!Array.isArray(t.lines) || !Array.isArray(t.pieces)) return false
       for (const item of t.pieces) {
         if (!item?.id || held.has(item.id)) return false
         held.add(item.id)
+      }
+      if (t.stallId!==undefined) {
+        if (!whole(t.stallId) || !t.stallId || i || !w.hired || !names.includes(t.town) || t.town==='Acworth' ||
+            t.legMinutes!==deliveryMinutes(t.town) || t.delivery || t.venture || t.pieces.length || t.lines.length ||
+            t.wagon || t.income!==0 || t.cost!==0 || !Number.isFinite(q.left) || q.left<=0) return false
+        const home = t.legMinutes+15
+        if (t.handover!==undefined) {
+          const until = t.handover-calendarMinute(s)
+          if (!Number.isFinite(until) || until<=0 || until>t.legMinutes || Math.abs(q.left-home-until)>1e-6 ||
+              outbound.has(t.stallId) || !Array.isArray(state.customers?.stalls) ||
+              !state.customers.stalls.some(l=>l?.item?.id===t.stallId && l.town===t.town)) return false
+          outbound.set(t.stallId,t.handover)
+        } else if (q.left>home) return false
+        continue
       }
       if (t.delivery===undefined && t.venture===undefined && t.handover===undefined &&
           !t.lines.some(l=>l?.consignment || l?.id===ventureId)) continue
@@ -97,6 +117,7 @@ export function validCargo(state) {
       }
     }
   }
+  if (!validStalls(state,held,outbound)) return false
   const {freeHorses,freeWagons} = stable(s)
   return financed===(book?.status==='away') && freeHorses>=0 && freeWagons>=0
 }

@@ -32,7 +32,7 @@ export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] 
   const common = value(0,tier,1)
   // A customer will part with a working sword for more than they paid.
   // Value a named presentation piece without the patron’s commission fee.
-  const price = original.honor ? common + partBonus + stageBonus : original.paid + stageBonus
+  const price = original.honor ? common + partBonus + stageBonus : (original.merchant?.gross ?? original.paid) + stageBonus
   const minute = calendarMinute(s)
 
   return world.buyers.flatMap(b => {

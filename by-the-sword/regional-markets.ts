@@ -33,10 +33,15 @@ export function marketPrice(state:Career, regionId:string, type:number, part:num
   const premium = (part === preferred ? 10 : 6) + muster
   const {count,discount,recovery} = demand(state,regionId,type,part,premium)
   const bonus = premium - discount
-  const gross = value + bonus
+  const base = Math.round(value*.4)
   const fee = local ? 0 : market.fee
+  // A timed wholesale bid must leave room for the smith to do better
+  // through a customer. A zero-value Forge preview shows the bonus alone.
+  const ceiling = Math.floor(value*.8)
+  const paid = value ? Math.min(ceiling,base+bonus-fee) : bonus-fee
+  const gross = paid+fee
   const closed = !local && state.shop!.day % 7 === 0
-  return {regionId,preferred,premium,muster,count,recovery,bonus,gross,fee,paid:gross-fee,closed}
+  return {regionId,preferred,premium,muster,count,recovery,bonus,base,ceiling,gross,fee,paid,closed}
 }
 
 export function regionalQuote(state:Career, id:number, regionId:string) {
@@ -55,7 +60,7 @@ export type MarketReceipt = Piece & { gross:number; freight:number }
 // assistant, map journey, gift, second payment or future delivery is due.
 export function sellAtMarket(state:Career, preview:Quote) {
   const q = regionalQuote(state,preview.id,preview.regionId)
-  if (!q || q.closed || q.paid < q.value || JSON.stringify(q) !== JSON.stringify(preview)) return false
+  if (!q || q.closed || q.paid < q.base || JSON.stringify(q) !== JSON.stringify(preview)) return false
   const s = state.shop!
   const client = markets.find(m => m.id === q.regionId)!.name + ' traders'
   const serial = (state.dealSerial ?? 0) + 1

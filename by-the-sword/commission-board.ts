@@ -1,3 +1,4 @@
+import { cashPrice } from './craft'
 import { destination } from './cargo'
 import { courier, trainer } from './assistants'
 import { post } from './cashbook'
@@ -68,7 +69,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
   }
   function stockActions(job, item) {
     const quote = job.index != null ? evaluatePatron(job, item, s.day) : null
-    const sale = item.value || 5
+    const sale = cashPrice(item)
     const handOver = quote?.accepted ? button('Deliver · Review finish', () => {
       if (!s.items.includes(item)) return
       selectJob(state, job)

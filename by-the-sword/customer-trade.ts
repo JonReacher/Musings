@@ -335,19 +335,29 @@ export function deliverRequest(state:Career, fit:ReturnType<typeof requestFits>[
 function purchase(state:Career, buyer:Buyer, id:number, paid:number, audience?:Audience) {
   if (audience && !validAudience(state,buyer,audience)) return false
   const s = state.shop!
-  const serial = (state.dealSerial ?? 0) + 1
   const item = s.items.find(i => i.id === id)
   const budget = buyer.accepted?.terms.budget ?? buyer.budget
   if (!item || !Number.isSafeInteger(paid) || paid < item.value || paid > budget) return false
-  const record = transferRecord(item,'deal-'+serial,s.day,buyer.name)
   if (!claimItem(s,id)) return false
-  state.dealSerial = serial
-  post(state,'sales',paid,buyer.name+' · #'+id)
-  const title = buyer.copyOffer ? 'Matching sword' : buyer.sale ? 'Repeat work' : buyer.accepted ? 'Request' : 'Stock sale'
-  const receipt = {...record, patronId:buyer.id, regionId:buyer.regionId, client:buyer.name,
+  recordPurchase(state,buyer,item,paid,audience)
+  return true
+}
+
+// Both the rack and the merchant must release the physical item first.
+// A merchant earns a commission and introduces a customer. Only a
+// first-hand stock sale earns personal trust at the counter.
+export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, audience?:Audience, merchant?:Piece['merchant']) {
+  const s = state.shop!
+  const serial = state.dealSerial = (state.dealSerial ?? 0) + 1
+  const record = transferRecord(item,'deal-'+serial,s.day,buyer.name)
+  post(state,'sales',paid,buyer.name+' · #'+item.id+(merchant ? ' via '+merchant.town+' · net' : ''))
+  const title = merchant ? 'Consignment' : buyer.copyOffer ? 'Matching sword' : buyer.sale ? 'Repeat work' : buyer.accepted ? 'Request' : 'Stock sale'
+  const direct = !merchant && !buyer.accepted
+  if (direct) (state.trust ??= {})[buyer.id] = (state.trust[buyer.id] ?? 0)+1
+  const receipt = {...record, ...(merchant && {merchant}), ...(direct && {trustGain:1}), patronId:buyer.id, regionId:buyer.regionId, client:buyer.name,
     day:s.day, title:title+' · '+buyer.name, paid, gain:0,
     ...(buyer.accepted && {agreement:buyer.accepted})}
-  if (item.type === 0 && hasMeasurements(item)) planContest(state,buyer,record,buyer.accepted?.terms ?? buyer)
+  if (item.type === 0 && hasMeasurements(item)) planContest(state,buyer,record,buyer.accepted?.terms ?? {need:nextNeed(buyer),budget:buyer.budget,stage:buyer.stage})
   recordShowing(state,buyer,receipt,audience)
   if (buyer.sale) (buyer.repeats ??= []).push(receipt)
   else buyer.sale = receipt
@@ -357,7 +367,6 @@ function purchase(state:Career, buyer:Buyer, id:number, paid:number, audience?:A
   delete buyer.declinedUntil
   if (buyer.id !== 'wren') {
     spreadWord(s,item)
-    recordDemand(state,buyer.regionId,item)
+    recordDemand(state,merchant?.regionId ?? buyer.regionId,item)
   }
-  return true
 }

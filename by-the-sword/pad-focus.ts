@@ -145,6 +145,10 @@ function neighbor(scope: Scope, current: Control, direction: number) {
     }
     if (cost < score) { score = cost; best = el }
   }
+  if (!best && horizontal && current.closest('#consignmentBook')) {
+    if (direction===1 && current.closest('#stallOffer')) return choices(scope,'#stallAside button')[0]
+    if (direction===-1 && current.closest('#stallAside')) return choices(scope,'[data-ask][aria-pressed=true]')[0]
+  }
   if (direction === -1 && current.closest('#customerBook .orderDetail') && !best?.closest('.orderDetail'))
     return choices(scope,'[data-buyer][aria-pressed=true]')[0]
   if (best) verticalTarget = horizontal ? undefined : best
@@ -167,12 +171,14 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
         el.value = value
         el.dispatchEvent(new Event('input',{bubbles:true}))
       })
-    } else if (el.matches('[id^=sell]:not(#sellTools),#releaseBrief,[id^=smelt]') || /^decline\d+$/.test(el.id)) {
+    } else if (el.matches('#sellA,[id^=sellBatch],[id^=cash]:not(#cashNow),#releaseBrief,[id^=smelt]') || /^decline\d+$/.test(el.id)) {
       // Only the numbered village orders cost trust. Passing on a brief is free.
       const message = el.id.startsWith('decline') ? 'Decline this order and lose one trust?' :
         el.id.startsWith('smelt') ? 'Smelt this piece? It will be consumed.' :
         el.id === 'releaseBrief' ? 'Release this brief?' : 'Sell this piece? It will leave your stock.'
       confirmAction(message, () => el.click())
+    } else if (el.id==='stallRider' && choices(scope,'#sendPiece').length) {
+      focus(choices(scope,'#sendPiece')[0])
     } else if (!adjust(el,1)) {
       el.click()
       if (el.hasAttribute('data-stock')) focus(choices(scope,'#commission,#sellA')[0])

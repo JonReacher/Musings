@@ -1,3 +1,4 @@
+import {cashPrice} from './craft'
 import {fenRoute} from './season-news'
 import {trainer} from './assistants'
 import { spareStamina } from './opening'
@@ -234,7 +235,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    advice.className='preferred marketPlan'
    const detail=row[0].toLowerCase()
    advice.textContent=!p[0]?'Choose a '+detail+' to see today’s market bonuses.':
-     'Today at Trade · '+partName(t,0,p[0])+' '+detail+' · '+markets.map(m=>{
+     'Wholesale bonus · '+partName(t,0,p[0])+' '+detail+' · '+markets.map(m=>{
        const q=marketPrice(state,m.id,t,p[0],0)
        return m.name+' '+(q.closed?'wagon closed':q.paid<0?'below value':'+'+q.paid+(q.fee?' after freight':'')+(q.muster?' (war levy)':''))
      }).join(' · ')
@@ -291,8 +292,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  }
  list.scrollTop=old
  const metal=[source && source.name+' billet',d.bars && d.bars+' '+materials[d.mat]].filter(Boolean).join(' + ')
- $('purchase').innerHTML='<div role="status">'+(msg||(set?'Reserved · Manage this set in Inventory':!stock?(reason||metal+' · '+d.charcoal+' charcoal · '+d.energy+' stamina · ~'+value(t,d.tier,normal)+' silver'):item?.returnDeal?'Heirloom · '+(item.honor?.name??item.name):item?'Sale price · '+(item.value||5)+' silver':'Choose Design to begin'))+'</div>'+
- (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?.returnDeal?'<button id="viewSet">Matched sets</button>':item?'<div class="sale">'+(item.id&&[0,3].includes(item.type)?'<button id="commission">Commission</button>':'')+'<button id="sellA">Sell · '+(item.value||5)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
+ $('purchase').innerHTML='<div role="status">'+(msg||(set?'Reserved · Manage this set in Inventory':!stock?(reason||metal+' · '+d.charcoal+' charcoal · '+d.energy+' stamina · ~'+value(t,d.tier,normal)+' silver'):item?.returnDeal?'Heirloom · '+(item.honor?.name??item.name):item?'Appraisal · '+(item.value||5)+' silver':'Choose Design to begin'))+'</div>'+
+ (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?.returnDeal?'<button id="viewSet">Matched sets</button>':item?'<div class="sale">'+(item.id&&[0,3].includes(item.type)?'<button id="commission">Commission</button>':'')+'<button id="sellA">Cash · '+cashPrice(item)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
  const missing = !stock && t===3 && !reason && nextLesson(s)
  if(missing){
    $('purchase').querySelector('[role=status]').textContent='Before your first dagger · Free practice on scrap'
