@@ -122,7 +122,7 @@ aside .label{margin:14px 0 9px}
 #desk .primary:disabled{background:#786344;color:#201811;opacity:1}
 #desk #sleep:disabled{filter:grayscale(1)}
 @media(prefers-reduced-motion:reduce){.moving div,.glow{animation:none}}
-#world,#log{display:none}
+#world{display:none}
 body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#171514,#0d0b0a)}
 #shop.first{display:block;position:relative;padding:0;height:calc(100dvh - 62px);min-height:245px}
 .first #hall{display:contents}

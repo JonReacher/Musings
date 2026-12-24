@@ -109,13 +109,14 @@ export function take(s:Shop,i:number){
  const [item]=s.items.splice(i,1)
  if(item===s.equipped||item.id&&item.id===(s.equipped?.id??s.equipped))s.equipped=null
  return item}
+export const salvageMetal=(item:{tier:number,id?:number})=>item.id?item.tier+3:Math.max(4,item.tier+2)
 export function smelt(s:Shop,i:number){
  const item=s.items[i]
  if(!item||item.returnDeal||reserved(s,item.id)||!s.stock[1]||(!s.assistant&&spareStamina(s)<cost(s,16)))return ''
  let result=spend(s,cost(s,16),14+item.tier*4,false,30)
  if(!result)return ''
  take(s,i);s.stock[1]--
- const mat=item.id?item.tier+3:Math.max(4,item.tier+2)
+ const mat=salvageMetal(item)
  s.stock[mat]+=2;result+=' · +2 '+materials[mat]
  const pool=s.parts[item.type]
  function learn(){

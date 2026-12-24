@@ -5,7 +5,7 @@ const { seed, workshopUrl } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 // The same seed and real station receipts as the simulation. From here
-// on, all sales, introductions and restores go through the player controls.
+// on, the UI may show the sale but must never reveal the pending introduction.
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
     import { newCareer } from './new-career'
@@ -15,7 +15,14 @@ buildSync({
     s.signature = {m:16,initials:'A'}
     Object.assign(s.shop,{xp:120,stock:Array(9).fill(24)})
     for (let n=0;n<3;n++) forge(s,3,[1,1,1,1])
-    export default s`},
+    import { customerQuotes, sellToCustomer } from './customer-trade'
+    import { introduce, propose } from './referrals'
+    const buyer=id=>s.customers.buyers.find(b=>b.id===id)
+    const first=customerQuotes(s,buyer('nell')).find(q=>q.id===1)
+    sellToCustomer(s,first)
+    export const one=structuredClone(s)
+    introduce(s,propose(s,'nell','leof'))
+    export const pending=s`},
   platform:'node',bundle:true,outfile:'dist/referral-fixture.cjs',
 })
 
@@ -35,12 +42,6 @@ buildSync({
   const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = selector => page.locator(selector).click()
   const wait = selector => page.locator(selector).waitFor()
-  const book = async () => { await click('#reviewOffers'); await click('#openCustomers') }
-  const tap = key => page.evaluate(k=>window.tap(k),key)
-  const pick = selector => page.evaluate(async s=>{await window.seek(s);await window.tap('a')},selector)
-  const shot = async name => {
-    if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
-  }
   const accept = () => page.once('dialog',d=>d.accept())
   async function save(name,slot) {
     await click('#visit4')
@@ -48,8 +49,6 @@ buildSync({
     page.once('dialog',d=>d.accept(name))
     await click('#newSave')
     await wait('#slot'+slot)
-    await click('#commissions')
-    await click('#openCustomers')
   }
   async function restore(slot) {
     await click('#visit4')
@@ -60,103 +59,30 @@ buildSync({
   }
   try {
     await page.goto(workshopUrl())
-    await seed(page,require('./dist/referral-fixture.cjs').default)
-    await book()
-    await page.keyboard.press('e')
-    await wait('[data-buyer=nell]:focus')
-    accept()
-    await click('[data-quote="2"]')
-    const paid = await read()
-    assert.equal(paid.silver,25)
-    assert(!paid.customers.invitations)
-    await click('#closeCustomers')
-    await click('#closeBoard')
-    await save('One dagger',0)
-    const beforeAsk = await read()
-    await click('[data-district="1"]')
-    await click('[data-buyer=nell]')
-    await click('[data-person=leof]')
-    assert.match(await page.innerText('.taste'),/From Nell/)
-    assert.equal(await page.locator('#customerBook .orderTerms').count(),0)
-    await page.evaluate(()=>sample())
-    await pick('[data-ask]')
-    await tap('b')
-    await wait('[data-ask]:focus')
-    assert.deepEqual(await read(),beforeAsk)
-    await tap('a')
-    await pick('#confirmAction')
-    await wait('#passInvitation')
-    assert.match(await page.innerText('.invitation'),/Nell.*quench.*90.*#1.*deal-1/)
-    assert.match(await page.innerText('#customerBook .orderTerms'),/138 silver/)
-    await shot('leof')
-    accept()
-    await click('#passInvitation')
-    await wait('.taste')
-    assert.match(await page.innerText('.invitation'),/Declined/i)
-    await page.reload()
-    await book()
-    await click('[data-district="1"]')
-    await click('[data-buyer=nell]')
-    assert.match(await page.innerText('.tieNote'),/tomorrow/)
-    await click('[data-person=wulfric]')
-    assert.equal(await page.locator('[data-ask]').count(),0)
-    console.log('Read-only hint, controller cancellation, invitation, decline and daily limit survived reload.')
-
-    // Branch before the first introduction. Osric and Nell each know Wulfric.
-    await click('#closeCustomers')
-    await click('#closeBoard')
-    await restore(0)
-    assert.deepEqual((await read()).customers,paid.customers)
-    await book()
-    accept()
-    await click('[data-quote="1"]')
-    await click('[data-person=wulfric]')
-    await shot('two-sources')
-    assert.equal(await page.locator('[data-ask]').count(),2)
-    assert.equal(await page.locator('[data-quote]').count(),0)
-    for (const name of ['Nell','Osric']) {
-      accept()
-      await page.locator('[data-ask]').filter({hasText:name}).click()
+    const {one,pending}=require('./dist/referral-fixture.cjs')
+    assert.equal(pending.customers.invitations.length,1)
+    const snapshots=[]
+    for(const [slot,data] of [one,pending].entries()){
+      await seed(page,data)
+      await save('Private '+slot,slot)
+      await click('#commissions')
+      const before=await read()
+      snapshots.push(before.customers)
+      assert.deepEqual(before.customers.invitations,data.customers.invitations)
+      assert.equal(before.silver,25)
+      assert.equal(await page.locator('[data-ask],[data-person],#passInvitation,[data-district],#openCustomers').count(),0)
+      assert.doesNotMatch(await page.innerText('#commissionBoard'),/Wulfric|Leof/)
+      await click('#pastOrders')
+      assert.match(await page.innerText('#commissionBoard .orderDetail'),/Nell.*25 silver/s)
+      assert.deepEqual(await read(),before)
     }
-    const invited = await read()
-    assert.equal(invited.silver,58)
-    assert.equal(invited.customers.invitations.length,1)
-    assert.deepEqual(invited.customers.invitations[0].voices.map(v=>v.dealId),['deal-1','deal-2'])
-    assert(!invited.supplier && !invited.active && !invited.travel && invited.trust.nell===1 && invited.trust.osric===1)
-    assert.equal(await page.locator('.invitation').count(),1)
-    assert.equal(await page.locator('[data-quote]').count(),1)
-    await shot('invited')
-    await page.reload()
-    await wait('#reviewOffers')
-    assert.deepEqual(await read(),invited)
-    assert.match(await page.innerText('#desk'),/Nell.*Wulfric.*quench.*#1/)
-    await save('Two voices',1)
-    await wait('[data-buyer=wulfric]:focus')
-    accept()
-    await click('[data-quote]')
-    await wait('[data-person=cenric]')
-    const sold = await read()
-    assert.equal(sold.shop.items.length,0)
-    assert.equal(sold.dealSerial,3)
-    assert.equal(sold.silver,58+sold.customers.buyers.find(b=>b.id==='wulfric').sale.paid)
-    await shot('served')
-    await page.reload()
-    await wait('#reviewOffers')
-    assert.deepEqual(await read(),sold)
-    await restore(1)
-    const restored = await read()
-    assert.deepEqual(restored.customers,invited.customers)
-    assert.equal(restored.silver,58)
-    await book()
-    await wait('[data-buyer=wulfric]:focus')
-    assert.equal(await page.locator('[data-quote]').count(),1)
-    assert.equal(await page.locator('[data-ask]').count(),0)
-    await page.evaluate(()=>{ Storage.prototype.setItem = ()=>{throw Error('Storage unavailable')} })
-    accept()
-    await click('#passInvitation')
-    assert.match(await page.innerText('#customerBook [role=status]'),/Session only/)
-    assert.deepEqual(await read(),restored)
+    for(const slot of [1,0]){
+      await page.reload()
+      await restore(slot)
+      assert.deepEqual((await read()).customers,snapshots[slot])
+      assert.doesNotMatch(await page.innerText('#desk'),/Leof/)
+    }
     assert.deepEqual(errors,[])
-    console.log('Two voices, one Wulfric offer, journal, sale, both restores and failed storage passed.')
+    console.log('Hidden word of mouth, paid receipt and both named restores passed')
   } finally { await browser.close() }
 })().catch(e=>{console.error(e);process.exitCode=1})

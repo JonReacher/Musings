@@ -35,7 +35,7 @@ const bindings = [
   ['Fine aim / level view', 'Hold LT / click right stick', ''],
   ['Follow the master’s directions', '', 'G'],
   ['Cursor / release mouse', '', 'Alt / Esc'],
-  ['Workshop, Commissions, Assistants, Collection, Menu', 'LB / RB then A', 'Click a heading'],
+  ['Workshop, Commissions, Assistants, Collection, Journal, Inventory, Perks, Menu', 'LB / RB then A', 'Click a heading'],
   ['Walk to a station', 'Y → Walk to', 'J → Walk to or click a label'],
   ['Use station / stop', 'A or RT / B', 'E / Esc'],
   ['Journal / inventory', 'Y / X', 'J / Inventory'],
@@ -75,7 +75,7 @@ const controls = `<table aria-label="Controls">
 </table>`
 
 const guide = `<h2 data-topic="Start">Your first shift</h2>
-<p><strong>Work independently.</strong> Walk to the anvil and open <strong>Forge → Tools</strong>. Make nails or horseshoes and sell them there. Buy more ore at Trade. You can stay at River Gate and skip the lessons.</p>
+<p><strong>Work independently.</strong> Walk to the anvil and open <strong>Forge → Tools</strong>. Make nails or horseshoes and sell them in Inventory. Buy more ore at Trade. You can stay at River Gate and skip the lessons.</p>
 <p><strong>Learn with the master.</strong> Take the hammer and accept Osric’s job. Press G or follow the master’s prompt to the anvil. Open <strong>Forge → Tools → Nails</strong>, choose <strong>Make 10 Nails</strong>, then sell them to Osric.</p>
 <p>Open the <strong>Journal</strong> with J or Xbox Y and choose where to walk. At a station, press E or Xbox A. To show station labels, press H or D-pad Up or turn them on in Settings. Scroll this guide with ↑ and ↓, the mouse wheel or the right stick.</p>
 
@@ -132,21 +132,21 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2>Other orders and customers</h2>
 <p><strong>Village orders.</strong> Open <strong>Journal → Orders</strong> or Commissions to compare the quantity with your stock. Choose <strong>Deliver from stock</strong> by the end of the day shown. The order expires the next morning.</p>
-<p><strong>Personal requests.</strong> Open <strong>Commissions → Customers</strong> from either start. Check the required parts, grade and scores. Compare the fixed price with the separate offer to buy from stock. Choose <strong>Make for stock</strong> at the Forge and leave the piece unequipped and outside any set. Deliver it in Customers for the agreed total. There’s no deadline.</p>
+<p><strong>Personal requests.</strong> Open <strong>Commissions</strong> from either start. Check the required parts, grade and scores. Compare the fixed price with the separate offer to buy from stock. Choose <strong>Make for stock</strong> at the Forge and leave the piece unequipped and outside any set. Deliver it in Commissions for the agreed total. There’s no deadline.</p>
 <p><strong>Renown and standing.</strong> A village delivery or a Fine customer sale earns one point, Masterwork two. Consignments earn standing where the piece sells. Personal trust stays with the buyer. Each region can gain 14 points a week, up to 100.</p>
 <p>Your first ten points are open. After that, your limit is five plus one for every two weapons forged entirely by hand. Check your limit in <strong>Perks</strong>. A sale at the limit still pays.</p>
 <p><strong>Higher tiers.</strong> Improve Smithing and earn renown at River Gate or standing in the buyer’s region. Buyers ask for higher tiers and pay more when their purse allows. For tiers II, III, IV and V, learn parts at Smelt from Smithing 50, 70, 80 and 100. Orders need 15, 30, 50 and 85 standing respectively. Keep the requested fittings and put one higher-tier part in a free slot. Your highest part sets the weapon’s tier. Accepting fixes both the tier and the pay.</p>
 
-<p><strong>Twelve towns.</strong> The same 150 buyers live in every career. You can meet them while learning with the master. After First Light, you keep your customers and open orders as you go independent. At Smithing 10, look for Earl in River Gate. Visit towns on the map or ask a satisfied customer for an introduction. The parts you choose today can change what a buyer asks for next time.</p>
+<p>Received requests appear under <strong>Awaiting reply</strong>. Agreements and unfinished pieces stay with you after First Light. Past orders show completed transactions.</p>
 
 <h2>Who sees the sale?</h2>
-<p>In <strong>Customers</strong>, choose a witness before selling or delivering. Invite a local guest for free or spend 12 silver to have Matthias host the buyer’s circle. The names below the choice tell you who can hear about your work. Wren allows one guest. Leave her sale private to keep it between you.</p>
+<p>In <strong>Commissions</strong>, choose a witness before selling or delivering. Invite a local guest for free or spend 12 silver to have Matthias host the buyer’s circle. Word of a witnessed sale may spread. Wren allows one guest. Leave her sale private to keep it between you.</p>
 <p>Lady Mara watches the quench. Wren cares about the grind. Score 75 in their stage, or 90 for a distant introduction. Show Wren a dagger in the journal before taking her work. Compare <strong>Service</strong> with a regular request. You can turn down both patrons and keep trading.</p>
-<p>Pledge one job to earn the higher fee. Forge it yourself and reach 90 in their stage. Selling to the rival in Customers first can cost you the faction’s trust if word reaches your patron. Your fee stands. Earn trust back with a regular request forged by hand at 90 or better in the same stage.</p>
+<p>Pledge one job to earn the higher fee. Forge it yourself and reach 90 in their stage. Selling to the rival in Commissions first can cost you the faction’s trust if word reaches your patron. Your fee stands. Earn trust back with a regular request forged by hand at 90 or better in the same stage.</p>
 
 <h2 data-topic="Contests">Cutting contests</h2>
 <p>A customer who buys your sword may compete with it at 10:00 the next morning. <strong>The owner pays the 12 silver entry fee.</strong> Check your journal for news. If a witness reports the result, open the sword by number in <strong>Collection</strong>.</p>
-<p>Before selling, check the buyer’s remaining silver in <strong>Commissions → Customers</strong>. A lower price can leave enough to enter. Aim for at least 75 in the buyer’s chosen stage and try a plan in <strong>Forge → Design specs</strong>.</p>
+<p>Before selling, check the buyer’s remaining silver in <strong>Commissions</strong>. A lower price can leave enough to enter. Aim for at least 75 in the buyer’s chosen stage and try a plan in <strong>Forge → Design specs</strong>.</p>
 <p><strong>Double cut.</strong> Try Counterattack. A sword balanced for a quick return can strike the second rope sooner.</p>
 <p><strong>Far cut.</strong> Try Long reach. A longer blade helps the owner reach a distant rope.</p>
 
@@ -161,9 +161,9 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>To improve a weak edge, look for <strong>Rework</strong> in Stock or Matched sets. Open the Forge and check the cost before confirming. One extra pass replaces the weakest section. You can gain up to 12 points or lose ground.</p>
 
 <h2>Word of mouth</h2>
-<p>To find another buyer, return to a previous buyer in <strong>Commissions → Customers</strong>. Choose a contact marked <strong>Ask</strong> for an introduction. If nobody is available, try another customer.</p>
+<p>A good sale can bring repeat work. Check Commissions for new requests.</p>
 <p>Show Wren a dagger in <strong>Journal → Overview</strong>. She pays extra for two Common or better daggers with matching blades and guards. Both must be free to sell. Dismantle a set first if needed.</p>
-<p>Ask Wren about Wulfric after the sale, or buy charcoal from Nell on two different days. Visit Wulfric at the wharf in <strong>Hrafnaburh</strong> for two wrought iron bars.</p>
+<p>Read Wren’s offer after the sale, or buy charcoal from Nell on two different days. Visit Wulfric at the wharf in <strong>Hrafnaburh</strong> for two wrought iron bars.</p>
 <p>After delivering First Light, work or rest until the patrol report arrives. Choose <strong>Because of</strong> under Second Watch to trace the request back to your sword.</p>
 
 <h2>Guild rank and named swords</h2>

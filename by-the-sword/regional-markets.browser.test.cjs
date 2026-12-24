@@ -38,7 +38,7 @@ buildSync({
   const click = selector => page.locator(selector).click()
   const wait = selector => page.locator(selector).waitFor()
   const confirm = selector => { page.once('dialog',d=>d.accept()); return click(selector) }
-  const customers = async () => { await click('#reviewOffers'); await click('#openCustomers') }
+  const customers = async () => { await click('#reviewOffers'); await click('[data-brief=personal-osric]'); await click('#reviewRequest') }
   const open = async () => { await click('#visit2'); await click('#openMarkets') }
   const tap = key => page.evaluate(k=>window.tap(k),key)
   const pick = selector => page.evaluate(async s=>{await window.seek(s);await window.tap('a')},selector)
@@ -77,6 +77,9 @@ buildSync({
     await tap('right')
     assert.equal(await page.inputValue('#marketItem'),'1')
     assert.match(await page.innerText(home),/9 silver.*3 sold here.*day 9.*Curved blade.*14 silver/is)
+    assert.match(await page.innerText('.marketPlan'),/Straight blade.*River Gate \+1.*Woolford \+3 after freight/i)
+    await page.selectOption('#samplePart','6')
+    assert.match(await page.innerText('.marketPlan'),/Curved blade.*River Gate \+6.*Woolford \+7 after freight/i)
     await shot('local-demand')
     const low = await read()
     assert.equal(low.silver,15+15+12)
@@ -89,10 +92,10 @@ buildSync({
     await click('#forgeStudio')
     await click('[data-family="3"]')
     await click('[data-pattern="1"]')
-    assert.match(await page.innerText('.marketPlan'),/Straight blade.*River Gate \+1.*Woolford \+3 after freight/i)
+    assert.equal(await page.locator('.marketPlan').count(),0)
     await click('[data-slot="0"]')
     await click('[data-pattern="6"]')
-    assert.match(await page.innerText('.marketPlan'),/Curved blade.*River Gate \+6.*Woolford \+7 after freight/i)
+    assert.equal(await page.locator('.marketPlan').count(),0)
     await shot('market-forge')
     assert.deepEqual((await read()).customers,low.customers)
     await page.reload()

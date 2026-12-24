@@ -9,7 +9,7 @@ body > dialog#marketBook {
 #marketBook .seasonReport {margin:0 0 12px;padding:8px 12px;background:#180c0680;border-left:3px solid #c79b55;line-height:1.15}
 #marketBook .seasonReport b {color:#ffde94}
 #marketBook .marketChoice {display:flex;gap:15px;align-items:center;margin-bottom:14px}
-#marketItem {
+#marketBook .marketChoice select {
   flex:1;
   min-width:0;
   background:#281409;
@@ -41,3 +41,5 @@ body > dialog#marketBook {
   .marketDemand {margin-top:7px}
   .marketSum span,.marketSupply,.marketHelp {font-size:16px}
 }
+
+#marketBook .marketBids + .marketChoice {margin:14px 0 4px;flex-wrap:wrap}

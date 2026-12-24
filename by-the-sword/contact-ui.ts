@@ -32,9 +32,9 @@ export function wrenVisit(state: Career, action, commit) {
       const known = !!state.supplier
       converse({...speaker, heading:'The matched pair',
         message:known ? 'One for my sister and one for me. She can keep her hands off mine for once.' :
-          'That pale line below the guard. I know a man who sells iron like that at the wharf. Shall I give you his name?',
+          'That pale line below the guard. I know a man who sells iron like that at the wharf. Here, I’ve marked his stall for you.',
         terms:[receipt(sale), memory, known ? ironMerchant.name + ' · ' + wharf + ' wharf' : 'Mark an iron merchant on the regional map.'],
-        action:known ? 'Back to journal' : 'Ask for his name', back:known ? undefined : 'Later',
+        action:known ? 'Back to journal' : 'Keep the directions', back:known ? undefined : 'Later',
         confirm() {
           if (!known) finish(askWren(state,sale.dealId),'Wren marked ' + ironMerchant.name + '’s stall in ' + wharf + '.')
         },
@@ -70,8 +70,7 @@ export function wrenVisit(state: Career, action, commit) {
 
 export function tradeNote(state: Career) {
   const source = state.supplier
-  if (!source) return state.woolfordTrade
-    ? '<p>Trade with Nell on another day for an introduction.</p>' : ''
+  if (!source) return ''
   const evidence = source.by === 'wren' && state.pairSale ? receipt(state.pairSale) :
     'Nell’s charcoal trade · Day ' + day(source.minute)
   return '<p><b>' + ironMerchant.name + ' · ' + wharf + ' wharf</b><br>Introduced by ' +

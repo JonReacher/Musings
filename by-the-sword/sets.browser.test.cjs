@@ -83,6 +83,7 @@ const { installPad } = require('./pad-fixture.cjs')
     })
     await seed(page,s)
     await page.click('#commissions')
+    await page.click('[data-brief=pair]')
     await page.click('#pairCommission')
     assert.match(await page.innerText('[data-member="2"]'),/1\.10 kg/)
     await page.evaluate(()=>{

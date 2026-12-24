@@ -17,7 +17,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const lifetime=new AbortController()
  const {signal}=lifetime
  const observer=new ResizeObserver(resize)
- root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><span id="lookHelp">Click to look · Alt for cursor</span><div id="stick"><div></div></div><div id="places"></div><button id="use"></button>'
+ root.innerHTML='<canvas id="walkCanvas" tabindex="0" aria-label="First-person workshop"></canvas><div class="edges"></div><div id="aim"></div><span id="lookHelp" role="status"></span><div id="stick"><div></div></div><div id="places"></div><button id="use"></button>'
  const $=id=>document.getElementById(id)
  const canvas=$('walkCanvas') as HTMLCanvasElement,use=$('use') as HTMLButtonElement,stick=$('stick')
  // Account for the width of the painted labels without measuring layout on every turn.
@@ -121,7 +121,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const canLook=()=>running && active() && !opened() && !trial?.active && !walk
  function syncMouse(){
    root.classList.toggle('steering',locked())
-   $('lookHelp').textContent=locked()?'Alt · Free cursor':'Click to look · Alt for cursor'
+   $('lookHelp').textContent=''
  }
  function release(){
    requesting=false

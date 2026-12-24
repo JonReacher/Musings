@@ -1,30 +1,9 @@
-#openCustomers, #customerBook .districts button {
-  font:600 15px Cinzel,serif;
-  color:#ffdfa3;
-  border:1px solid #bd914e;
-  background:#210f06a8;
-  padding:9px 16px;
-}
 #customerBook {
   width:min(970px,96vw);
   padding:26px 32px 32px;
   max-width:96vw;
 }
 #customerBook .boardHead {margin-bottom:13px}
-#customerBook .districts {
-  display:grid;
-  grid-template-columns:repeat(6,minmax(0,1fr));
-  gap:5px;
-  margin-bottom:16px;
-}
-#customerBook .districts button {padding:6px 2px;font-size:14px}
-#customerBook .districts [aria-pressed=true] {background:var(--page);color:#351a07}
-#customerBook .orderList {gap:6px;max-height:max(421px,65vh);overflow-y:auto}
-#customerBook .orderList button {min-height:55px;justify-content:space-between;gap:6px;padding:7px 9px}
-#customerBook .orderList span {font-size:16px}
-#customerBook .orderList button:focus-visible {outline-offset:-3px}
-#customerBook .orderList b {margin:0;line-height:1.15}
-#customerBook .orderList em {font-size:18px}
 #customerBook .orderDetail {
   align-self:stretch;
   min-height:421px;
@@ -59,22 +38,11 @@
 .customerQuote button {flex:none}
 #customerBook [role=status] {margin-top:12px}
 #customerBook .buyerNote {padding:16px 0;border-block:1px solid #6b381766}
-.acquaintances {margin-top:16px}
-.tieNote,.askRow,.invitation {font-size:17px;line-height:1.2}
-.tieNote {margin-top:8px;font-style:italic}
-.askAround,.invitation {margin-top:12px}
-.askRow {display:flex;align-items:center;gap:14px;margin-top:6px}
-.invitation {background:#b4762617;border-left:3px solid #8e501e;padding:8px 12px}
 .wordHead,.wordLine {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;column-gap:8px}
 .wordLine {margin-top:4px}
 .wordLine time {font-style:italic;white-space:nowrap}
-#customerBook #passInvitation {background:transparent;border:none;text-decoration:underline;min-height:30px;padding:4px 0}
-.ties span b {font-style:normal;color:#6a300c}
-.ties {display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
-#customerBook .ties button {text-align:left;display:grid;font:18px 'EB Garamond',serif;line-height:1.1}
-#customerBook .ties button span {font-size:14px;font-style:italic}
 #customerBook .orderDetail button:hover {color:#351a07;background:#fff1c6;filter:none}
-#customerBook button:focus-visible,#openCustomers:focus-visible {outline:2px solid #ffdda2;outline-offset:1px}
+#customerBook button:focus-visible {outline:2px solid #ffdda2;outline-offset:1px}
 #customerBook .orderDetail button:focus-visible {outline-color:#58230a}
 @media(max-width:900px) {
   #customerBook {padding:20px}
@@ -95,7 +63,7 @@
 .customerRequest .customerQuote {margin:6px 0 0;gap:12px;justify-content:flex-start}
 @media(max-height:780px) {
   #customerBook {padding-block:18px}
-  #customerBook .boardHead,#customerBook .districts {margin-bottom:10px}
+  #customerBook .boardHead {margin-bottom:10px}
   #customerBook .orderDetail {padding:17px 22px}
   #customerBook .wish {margin:9px 0}
   #customerBook .cameo {width:74px}
@@ -135,7 +103,4 @@
 #customerBook .showingSource {
   border:none;background:transparent;text-decoration:underline;
   padding:0;min-height:0;font:inherit;color:#5a2b09;
-}
-@media(max-width:900px) {
-  #customerBook .districts {grid-template-columns:repeat(4,minmax(0,1fr))}
 }

@@ -158,7 +158,7 @@ async function check(policy) {
     await page.locator('.titlePage button').first().click()
     await entered()
     assert.equal(await fullscreen(),false)
-    assert.match(await page.innerText('#log'),/Day 8/)
+    assert.match(await page.getAttribute('#log','title'),/Day 8/)
     await page.waitForSelector('#places .pin:visible')
     await page.reload()
     await click('#titleSettings')

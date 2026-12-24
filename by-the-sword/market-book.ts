@@ -33,6 +33,9 @@ export function marketBook(state:Career, changed:()=>boolean) {
       <div class="seasonReport"><b>${seasonName(s.day)}</b> · ${seasonNews(s)}</div>
       <div class="marketChoice"></div><div role="status"></div>
       <div class="marketBids" aria-live="polite"></div>
+      <div class="marketChoice"><label for="sampleFamily">Plan a design</label>
+        <select id="sampleFamily"></select><select id="samplePart" aria-label="Design"></select></div>
+      <div class="marketPlan" aria-live="polite"></div>
       <div class="marketHelp">Wholesale · 40% plus demand, up to 80% · ${finish} · No export wagon on day ${Math.ceil(s.day/7)*7}<br>
       Each public sale of this design cuts the local bonus by ${fallPerSale} for ${demandDays} days. Agreed prices hold.</div>`
     dialog.querySelector('[role=status]')!.textContent = message
@@ -96,6 +99,27 @@ export function marketBook(state:Career, changed:()=>boolean) {
         bids.append(section)
       }
     }
+    // Compare unmade designs without a sale target or a route to crafting.
+    const family=dialog.querySelector<HTMLSelectElement>('#sampleFamily')!
+    const design=dialog.querySelector<HTMLSelectElement>('#samplePart')!
+    for(const type of [3,1,2,4,0])family.add(new Option(types[type],String(type)))
+    family.value=String(sample)
+    function plan(){
+      const type=Number(family.value), part=Number(design.value)
+      const detail=partName(type,0,part)+' '+slots[type][0].toLowerCase()
+      dialog.querySelector('.marketPlan')!.textContent=detail+' · '+markets.map(m=>{
+        const q=marketPrice(state,m.id,type,part,0)
+        return m.name+' '+(q.closed?'wagon closed':q.paid<0?'below value':'+'+q.paid+(q.fee?' after freight':'')+(q.muster?' (war levy)':''))
+      }).join(' · ')
+    }
+    function variants(){
+      design.replaceChildren()
+      for(let p=1;p<=10;p++)design.add(new Option(partName(Number(family.value),0,p),String(p)))
+      plan()
+    }
+    design.onchange=plan
+    family.onchange=variants
+    variants()
     compare()
     if (!dialog.open) dialog.showModal()
     const first = stock.length ? select : back

@@ -2,7 +2,7 @@ import { cashPrice } from './craft'
 import { destination } from './cargo'
 import { courier, trainer } from './assistants'
 import { post } from './cashbook'
-import { learning } from './apprenticeship'
+import { learning, decline, stableWork, stablePay } from './apprenticeship'
 import { acceptCommission, declineOffer, refusalDays, swordWorkReason, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
 import { reserved } from './sets'
 import { groups } from './commission-work'
@@ -18,7 +18,10 @@ import { confirmAction } from './pad-dialog'
 import { emblem } from './journal'
 import { sellGoods, toolQuote } from './toolGoods'
 import './commission-board.css'
-import { customerBook } from './customer-book'
+import { types } from './smithy'
+import { requestFits, requestFor, requirements } from './customer-trade'
+import { pairTerms, quoteSet } from './set-trade'
+import { customerBook, receivedRequests } from './customer-book'
 import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
 
 const villageTitles = ['Nails', 'Horseshoes', 'Marked daggers', 'Swept guard sword']
@@ -86,7 +89,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
         if (!claimItem(s, item.id)) return
         post(state,'sales',sale,'Stock · #'+item.id)
         changed()
-        render(job, 'Sold #' + item.id + ' · +' + sale + ' silver')
+        render(String(job.index??job.orderId), 'Sold #' + item.id + ' · +' + sale + ' silver')
       }))
     const scrap = button('Scrap & restart', () => confirmAction(
       'Scrap #' + item.id + ' and restart this commission? Materials are spent.', () => {
@@ -101,32 +104,40 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     const decline = s.independent && job.index != null && !job.due ? {
       label: 'Decline for ' + refusalDays + ' days',
       choose() {
-        if (!declineOffer(state, job, day)) return render(null, 'The offer has changed. Review the current terms.')
+        if (!declineOffer(state, job, day)) return render('', 'The offer has changed. Review the current terms.')
         changed()
-        render(null, title(job)+' declined until day '+(day+refusalDays)+'. Your silver and standing are unchanged.')
+        render('', title(job)+' declined until day '+(day+refusalDays)+'. Your silver and standing are unchanged.')
       },
     } : undefined
     const cause = job.cause ? button(causeLabel, () => readPatrol(state,board.querySelector('#boardCause')!), 'boardCause') : ''
-    if (patronPortrait(job.index) && !job.due) {
-      const id = job.cause ? 'meetWatch' : job.index === 1 ? 'meetMara' : 'meetIven'
-      const referral = introductionFor(state, job.index)
-      return '<small>' + client(job) + '</small><h2>' + title(job) + '</h2>' + (referral ? '<p>'+referral+'</p>' : '') +
-        cause + button('Speak to ' + client(job), () => meetPatron(job, board.querySelector('#'+id),
-          () => begin(state.active), message => render(null, message), decline), id, true)
-    }
     const village = job.id != null
     const order = village ? villageTerms(s,job) : undefined
     const terms = order ? order.lines : patronTerms(job,day)
     const market = !village && s.independent && place(job.regionId)
-    let html = `<small>${client(job)} · ${job.due ? 'Accepted' : 'Available'}</small>
-      <h2>${title(job)}</h2>${cause}<p>“${order ? order.line : job.brief}”</p>
-      <div class="orderTerms">${terms.join('<br>')}
+    let html = `<small>${job.due ? status(job) : 'Awaiting reply'}</small>
+      <h2>${client(job)}</h2><strong>${title(job)}</strong>${cause}<p>“${order ? order.line : job.brief}”</p>
+      <div class="orderTerms"><small>Requirements &amp; delivery</small><br>${terms.join('<br>')}<br>Hand over at River Gate.
       ${market ? '<br>Delivery earns standing in '+market.name : ''}</div>
       ${job.witnessId ? '<p>Recognized your mark on dagger #'+job.witnessId+'</p>' : ''}`
+    if (!village && patronPortrait(job.index) && !job.due) {
+      const id = job.cause ? 'meetWatch' : job.index === 1 ? 'meetMara' : 'meetIven'
+      const referral = introductionFor(state, job.index)
+      return html + (referral ? '<p>'+referral+'</p>' : '') +
+        button('Speak to ' + client(job), () => meetPatron(job, board.querySelector('#'+id),
+          () => begin(state.active), message => render('', message), decline), id, true)
+    }
     if (!job.due) {
+      const refuse = village ? button('Decline · −1 trust',()=>confirmAction('Decline and lose one trust?',()=>{
+        const index=s.shift.orders.indexOf(job)
+        if (index<0 || job.due) return
+        s.shift.orders.splice(index,1)
+        s.shift.relations[job.id]--
+        changed()
+        render('','Declined · −1 trust')
+      })) : ''
       return html + button('Accept & start', () => {
         if (village ? acceptOrder(s, job) : acceptCommission(state, job.index)) begin(village ? job : state.active)
-      }, 'startOrder', true) + (decline ? button(decline.label, decline.choose, 'declineOffer') : '')
+      }, 'startOrder', true) + refuse + (decline ? button(decline.label, decline.choose, 'declineOffer') : '')
     }
     const rider = courier(s,job.orderId)
     if (rider) return html+'<p>'+rider.name+' has the delivery. Check Assistants for the return time.</p>'
@@ -161,61 +172,119 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       const {have,count} = order
       html += '<div class="orderActions">' + button('Deliver from stock · ' + have + ' / ' + count, () => {
         const note = deliver(state, job)
-        if (note) { changed(); render(null, note) }
+        if (note) { changed(); render('', note) }
       }, 'sendOrder', true, have >= count)
       if (i < 2 && toolQuote(s,i,1).sale) html += button('Sell one batch', () => {
         const note = sellGoods(state,i,1)
         changed()
-        render(job,note)
+        render(String(job.index??job.orderId),note)
       })
       html += '</div>'
     }
     html += stock.map(item => stockActions(job,item)).join('')
     return html
   }
-  function render(selected: any = null, message = '') {
+  const escape = (text:string) => String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+  function history() {
+    const rows:string[] = []
+    const entry = (day,name,item,pay) => rows.push(`<p><b>${escape(name)}</b> · ${escape(item)}
+      ${day?' · Day '+day:''}${pay!=null?' · '+pay+' silver':''}</p>`)
+    for (const piece of state.archive) entry(piece.day,piece.client??'Patron',piece.title??piece.name??'Delivery',piece.paid)
+    for (const o of s.shift.deliveries??[]) entry(o.day,client(o),title(o),o.pay)
+    for (const b of state.customers?.buyers??[]) for (const piece of [b.sale,...(b.repeats??[])])
+      if(piece)entry(piece.day,b.name,(piece.title??'Handover')+' #'+piece.id,piece.paid)
+    for (const receipt of state.setSales??[]) entry(receipt.day,receipt.client,receipt.quote.name,receipt.quote.price)
+    if (state.pairSale) entry(1+Math.floor(state.pairSale.minute/1440),'Wren','Pair of daggers',state.pairSale.paid)
+    if (s.apprentice?.edwin==='delivered')entry(null,'Edwin','Four horseshoes',stablePay)
+    return '<h2>Past orders</h2>'+(rows.join('')||'<p>No completed orders yet.</p>')
+  }
+  function render(selection = '', message = '') {
     actions.clear()
-    const all = [...briefs(state), ...orders(s)]
     const current = forgeJob(state)
-    const list = (active: boolean) => all.filter(job => !!job.due === active).map(job => {
-      const key = String(actions.size)
-      actions.set(key, () => render(job))
-      return `<button data-task="${key}" data-brief="${job.index ?? job.orderId}" aria-expanded="${job.index != null ? job.index === selected?.index : job === selected}">
-        ${emblem(job === current ? 'forge' : 'poster')}<span><b>${title(job)}</b>
-        ${client(job)}<br><em>${job === current ? 'Selected · ' : ''}${status(job)}</em></span></button>`
-    }).join('')
-    const active = list(true), available = list(false)
-    const quiet = s.independent && !all.length
+    const entries: {key:string,active:boolean,id:string,name:string,label:string,status:string,show:()=>string}[]=[]
+    for(const job of [...briefs(state),...orders(s)]) {
+      entries.push({key:String(job.index??job.orderId),active:!!job.due,id:job.patronId,
+        name:client(job),label:title(job),status:(job===current?'Selected · ':'')+status(job),show:()=>detail(job)})
+    }
+    for (const b of receivedRequests(state)) {
+      const request=requestFor(state,b)!
+      const ready=requestFits(state,request).find(item=>!item.reason)
+      const key='personal-'+b.id
+      const label=types[request.need.type]+' · '+request.price+' silver'
+      const progress=ready?'Matching stock · #'+ready.id:b.accepted?'Awaiting piece':'Personal request'
+      entries.push({key,active:!!b.accepted,id:b.id,name:b.name,label,status:progress,show:()=>{
+        const review=()=> {
+          const sheet=customerBook(state,changed,b)
+          sheet.addEventListener('close',()=>render(key),{once:true})
+        }
+        return `<small>${escape(b.role)} · ${escape(b.town)}</small><h2>${escape(b.name)}</h2>
+          <p>“${escape(request.need.line)}”</p><strong>${label} on delivery</strong>
+          <div class="orderTerms"><small>Requirements</small><br>One signed ${types[request.need.type].toLowerCase()} · Common or better
+          <br>${escape(requirements(request))}<br>Unequipped, outside sets and orders · Value up to ${request.price} silver.
+          <br>Hand over at River Gate · No deadline</div><p>${progress}</p>`+
+          button(b.accepted?'Review delivery':'Review offer & stock',review,'reviewRequest',true)+
+          (b.accepted&&!ready?button('Make for stock',()=>begin(null)):'')
+      }})
+    }
+    const a=s.apprentice
+    if(a?.invitation==='shoes'||a?.edwin==='accepted'){
+      const active=a.edwin==='accepted', have=s.shift.goods[1]
+      entries.push({key:'stable',active,id:'edwin',name:'Edwin',label:'Four horseshoes',status:have+' / 4 in stock',show:()=>
+        `<small>Stablemaster · River Gate</small><h2>Edwin</h2><p>“Just the mare today. The other one won’t let me near him.”</p>
+        <div class="orderTerms">Four horseshoes · Forge → Tools · ${have} / 4 in stock<br>${stablePay} silver on handover here · No deadline</div>`+
+        button(active?'Hand over four shoes':'Take the stable work',()=>{
+          if(stableWork(state,active)){changed();render(active?'':'stable',active?'Delivered · +'+stablePay+' silver':'Accepted')}
+        },'boardStable',true,!active||have>=4)+(active?'':button('Decline',()=>{
+          if(decline(s,'shoes')){changed();render('','Declined')}
+        }))})
+    }
+    const sets=()=>{board.close();showSets()}
+    const pair=state.pairOrder
+    if(!learning(s)||pair){
+      const rider=pair&&courier(s,pair.orderId)
+      const ready=pair&&s.sets?.find(set=>{
+        const quote=quoteSet(state,set.id,'collector',pair.higher)
+        return quote?.orderId===pair.orderId&&!quote.reason
+      })
+      const progress=rider?'On the road · '+rider.name:ready?'Ready · '+escape(ready.name):pair?'Awaiting matching set':'Pair commission'
+      entries.push({key:'pair',active:!!pair,id:'collector',name:'Aldith',label:'Two matched daggers',status:progress,show:()=>
+        '<small>Collector · Woolford</small><h2>Aldith</h2><p>Two daggers with matching guards. Reserve them as a set.</p>'+
+        '<div class="orderTerms">'+(pair?pair.minimum+' or better · '+pair.price+' silver':
+          [false,true].map(high=>pairTerms(state,high)).map(q=>q.minimum+' or better · '+q.price+' silver'+(q.unlocked?'':' (locked)')).join('<br>'))+
+        '<br>Paid on delivery · Matched sets or a rider to Wulfhamstead · No deadline</div><p>'+progress+'</p>'+
+        button('Review matched sets',sets,'pairCommission',true)})
+    }
+    const past=selection==='history'
+    const selected=past?undefined:entries.find(e=>e.key===selection)
+    const list=(active:boolean)=>{
+      const rows=entries.filter(e=>e.active===active).map(e=>{
+        const key=String(actions.size)
+        actions.set(key,()=>render(e.key))
+        return `<button data-task="${key}" data-brief="${escape(e.key)}" aria-expanded="${e===selected}">
+          ${buyerPortrait(e.id)||emblem('poster')}<span><b>${escape(e.name)}</b>${escape(e.label)}<br><em>${e.status}</em></span></button>`
+      })
+      return '<small>'+(active?'Accepted work':'Awaiting reply')+'</small>'+(rows.join('')||'<p>None at present</p>')
+    }
     const loose = groups(s).filter(g => !g[0].commission)
     const free = loose.map(group => trainer(s,group[0].id) ? '<p>Training · #'+group[0].id+' · See Staff</p>' : button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('') +
       (atForge && !loose.length ? button('Make for stock', () => begin(null), 'freeDesign') : '')
-    board.innerHTML = `<div class="boardHead"><h2 id="boardTitle">Commissions</h2>
-      ${state.customers ? button('Customers', () => customerBook(state, () => {
-        const stored = changed()
-        render(selected)
-        return stored
-      }), 'openCustomers') : ''}
-      <span>Day ${s.day} · ${state.silver} silver</span><button id="closeBoard" aria-label="Close commissions">×</button></div>
-      <div class="boardBody"><div class="orderList">${active ? '<small>Active</small>' + active : ''}
-      ${available ? '<small>Available</small>' + available : ''}${free}
-      ${button(learning(s)?'Matched sets':state.pairOrder?'Aldith · Accepted pair':'Matched sets · Pair commission',()=>{board.close();showSets()},'pairCommission')}</div>
-      ${selected ? '<button id="allOrders">‹ All commissions</button>' : ''}
-      <div class="orderDetail">${message ? '<div role="status">' + message + '</div>' : ''}
-      ${selected ? buyerPortrait(selected.patronId) + detail(selected) : quiet ?
-        '<div class="boardIntro">'+emblem('forge')+'<h2>Open bench</h2><p>Sell tools or signed weapons from Inventory. You can also take a pair commission.</p></div>' :
-        learning(s)&&!all.length ?
-        '<div class="boardIntro">'+emblem('forge')+'<h2>No commissions from the master</h2><p>Check the journal for your next lesson. Open Customers for personal requests and stock sales.</p></div>' :
-        '<div class="boardIntro">' + emblem('poster') + '<h2>Choose a commission</h2><p>Review the brief, work in progress and finished pieces.</p></div>'}
-      ${selected && !atForge ? '<div class="orderHint">Select your work here, then walk to the Forge to make it.</div>' : ''}</div></div>`
+    board.innerHTML = `<div class="boardHead"><button id="closeBoard">← Workshop</button><h2 id="boardTitle">Commissions</h2>
+      ${button(past?'Current orders':'Past orders',()=>render(past?'':'history'),'pastOrders')}</div>
+      <div class="boardBody"><div class="orderList">${list(false)}${list(true)}${free}</div>
+      ${selected||past ? '<button id="allOrders">‹ All commissions</button>' : ''}
+      <div class="orderDetail">${message ? '<div role="status">' + escape(message) + '</div>' : ''}
+      ${past?history():selected?buyerPortrait(selected.id)+selected.show():
+        '<div class="boardIntro">'+emblem('poster')+'<h2>'+(entries.length?'Choose a commission':'No current orders')+'</h2><p>Review offers and work in hand. Finished orders stay in Past orders.</p></div>'}
+      ${selected&&!atForge?'<div class="orderHint">Walk to the Forge to start or resume crafting.</div>':''}</div></div>`
     loadBuyerPortraits(board)
     board.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = () => board.close()
     board.querySelectorAll<HTMLButtonElement>('[data-task]').forEach(b => b.onclick = actions.get(b.dataset.task!)!)
     const back = board.querySelector<HTMLButtonElement>('#allOrders')
     if (back) back.onclick = () => render()
-    const focus = board.querySelector<HTMLButtonElement>('.orderDetail .orderPrimary:enabled') ??
-      board.querySelector<HTMLButtonElement>(selected ? '.orderDetail button:enabled' : '[data-brief],#freeDesign,#pairCommission')
+    const focus = board.querySelector<HTMLButtonElement>(past?'#pastOrders':selected?'.orderDetail .orderPrimary:enabled':'[data-brief],#freeDesign') ??
+      board.querySelector<HTMLButtonElement>('.orderDetail button:enabled,[aria-expanded=true]')
     focus?.focus({preventScroll:true})
-    if (selected) board.querySelector('.orderDetail')!.scrollIntoView({block:'nearest'})
+    board.querySelector('[aria-expanded=true]')?.scrollIntoView({block:'nearest'})
   }
   render()
   board.showModal()

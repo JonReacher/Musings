@@ -6,7 +6,7 @@ import { askingPrice, cashOut, collectListing, collectionMinutes, commission, co
   merchantSales, prices, repairFee, repairs, reprice, restoreEdge, stallLimit, stallQuote, stalls, stallStock,
   type Ask, type Visit } from './consignment'
 import { cashPrice } from './craft'
-import { customerBook } from './customer-book'
+import { customerBook, receivedRequests } from './customer-book'
 import { customerQuotes } from './customer-trade'
 import { districts } from './roster'
 import { confirmAction } from './pad-dialog'
@@ -138,18 +138,18 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
         get('collectListing').onclick = ()=>confirmAction('Withdraw #'+item.id+' and spend '+minutes+' minutes collecting it? No commission.',
           ()=>finish(collectListing(state,item.id),'Collected #'+item.id+' · No fee','Stock'))
       } else if (travel) {
-        const bids = eligible ? state.customers!.buyers.flatMap(b=>customerQuotes(state,b)
+        const bids = eligible ? receivedRequests(state).flatMap(b=>customerQuotes(state,b)
           .filter(q=>q.id===item.id && q.paid>=q.value).map(q=>({b,paid:q.paid}))).sort((a,b)=>b.paid-a.paid) : []
         const cash = cashPrice(item)
         aside.innerHTML = '<div><small>Cash now</small><p>45% of appraisal · No waiting</p>'+
           '<button id="cashNow">Sell now · '+cash+' silver</button></div>'+
-          '<div><small>Find a buyer</small><p>'+(bids.length ? 'Keep the full bid and earn 1 personal trust.' :
-            'No stock bids for this piece. Check requests and introductions.')+'</p>'+
+          '<div><small>Received stock bids</small><p>'+(bids.length ? 'Keep the full bid and earn 1 personal trust.' :
+            'No stock bids for this piece. Check Commissions.')+'</p>'+
           (bids.length ? '<select id="directBid" aria-label="Buyer"></select>' : '')+
-          '<button id="findBuyer">'+(bids.length?'Review bid':'Open Customers')+' →</button></div>'
+          (bids.length?'<button id="findBuyer">Review bid →</button>':'')+'</div>'
         const direct = get<HTMLSelectElement>('directBid')
         bids.forEach(({b,paid},i)=>direct.add(new Option(b.name+' · '+paid+' silver',String(i))))
-        get('findBuyer').onclick = ()=>{
+        if (bids.length) get('findBuyer').onclick = ()=>{
           const book = customerBook(state,changed,bids[direct?.selectedIndex]?.b,item.id)
           book.addEventListener('close',()=>render())
         }
@@ -180,12 +180,12 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
           cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></div><div><small>Merchant · '+town+'</small>'+
           (travel && !listings ? '<select id="stallTown" aria-label="Merchant"></select>' : '<h3>'+market.name+'</h3>')+'</div></div>'+
           '<div class="stallDemand">'+q.taste+(q.suited?' · Good fit':'')+'<br>'+
-          (q.levy?'War levy · ':'')+q.locals+' local buyers · '+q.sold+' similar sales in 7 days'+
+          (q.levy?'War levy · ':'')+q.sold+' similar sales in 7 days'+
           (q.recovery?' · Eases day '+q.recovery:'')+'</div>'+
           '<div class="stallPrices">'+quotes.map(p=>'<button data-ask="'+p.ask+'" aria-pressed="'+(ask===p.ask)+'">'+
             p.ask+'<b>'+p.gross+' silver</b><span>'+p.chance+'% daily</span></button>').join('')+'</div>'+
           '<div class="stallNet"><b>You keep '+q.net+' silver</b><br>'+commission+'% commission · '+q.fee+' silver only on sale</div>'+
-          (!q.chance ? '<div class="stallWarning">No buyer can take this offer today. Try a lower price or another piece.</div>' : '')+
+          (!q.chance ? '<div class="stallWarning">No sale possible today. Try a lower price or another piece.</div>' : '')+
           (listings ? '<button class="orderPrimary" id="reprice" '+(ask===listing.ask?'disabled':'')+'>Change price to '+q.gross+' silver</button>' :
             full ? '<div class="stallWarning">All three spaces are taken. Collect a piece or sell for cash.</div>' :
             '<button class="orderPrimary" id="leavePiece">'+(remote ? 'Travel to '+town+' · '+minutes+' min' : 'Consign #'+item.id+' · '+ask)+'</button>'+

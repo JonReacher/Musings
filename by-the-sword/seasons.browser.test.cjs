@@ -47,8 +47,8 @@ buildSync({
   const customers = async()=>{
     await overview()
     await click('#reviewOffers')
-    await click('#openCustomers')
-    await click('[data-buyer=agnes]')
+    await click('[data-brief=personal-agnes]')
+    await click('#reviewRequest')
   }
   const flags = ()=>page.locator('.town').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>
     [n.querySelector('.ribbon b').textContent,n.dataset.crown])))
@@ -130,6 +130,7 @@ buildSync({
     assert.match(await page.innerText('.seasonReport'),/Acworth and Thornburh.*8 extra for swords.*day 43/)
     assert.match(await page.innerText('.marketChoice'),/Straight sword/)
     assert.match(await page.innerText('[data-market=river-gate]'),/war levy.*2 metal lots/s)
+    assert.match(await page.innerText('.marketPlan'),/River Gate.*war levy/)
     await shot('levy')
     await click('#closeMarkets')
     await customers()
@@ -139,8 +140,8 @@ buildSync({
     await openForge(page)
     for (const part of parts) await click('[data-pattern="'+part+'"]')
     await click('[data-source=blackfen]')
-    assert.match(await page.innerText('.marketPlan'),/River Gate.*war levy/)
-    assert.match(await page.innerText('.customerPlan'),/202 silver · Iron selected/)
+    assert.equal(await page.locator('.marketPlan').count(),0)
+    assert.match(await page.innerText('.customerPlan'),/Iron selected/)
     await click('#makeA')
     await stages(page)
     await page.reload()

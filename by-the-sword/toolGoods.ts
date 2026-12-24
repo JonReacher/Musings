@@ -72,9 +72,6 @@ export function sellGoods(user, i, n) {
   if (user.customers && !user.customers.toolDays?.[i]) {
     const days = user.customers.toolDays ??= {}
     days[i] = s.day
-    const lead = user.customers.buyers.find(b => b.id === (i ? 'ulf' : 'cenric'))
-    if (lead && !lead.sale && !user.travel?.destinations.includes(lead.town))
-      return paid + ' · Commissions → Customers → ' + (i ? 'Ulf' : 'Cenric')
   }
   return paid
 }
@@ -114,10 +111,10 @@ export function toolView(s, i, n, canWork, msg) {
       )
       .join('')}</div>
  ${mill ? `<p class="toolAdvice"><b>Master Blacksmith</b> · One batch gives Osric all ${qty} nails. Check the cost below. You’ll spend ${ore} iron ore and ${energy} stamina. Choose <b>Make</b> to finish at ${finishTime(s,minutes)}.</p>` : `<p>${order || hint}</p>`}
- ${firstWeapon(s) ? '<p class="toolAdvice">Master Blacksmith · Nails stop giving XP at 10. Horseshoes train to 25. Dagger at 10, sword at 12.</p>' : ''} <p>${qty} ${j.name.toLowerCase()} · ${ore} iron ore · ${energy} stamina<br>${level(s) >= j.mastery ? 'No XP past Smithing ' + j.mastery : 'Trains to Smithing ' + j.mastery} · Common sale · ${j.price * n} silver</p>
+ ${firstWeapon(s) ? '<p class="toolAdvice">Master Blacksmith · Nails stop giving XP at 10. Horseshoes train to 25. Dagger at 10, sword at 12.</p>' : ''} <p>${qty} ${j.name.toLowerCase()} · ${ore} iron ore · ${energy} stamina<br>${level(s) >= j.mastery ? 'No XP past Smithing ' + j.mastery : 'Trains to Smithing ' + j.mastery}</p>${canWork?'':`
  <div class="eyebrow">Stock · ${stock}</div><p>${tally(lots(s)[9 + i]) || 'None yet'}</p>
- <div class="sale"><button id="sellTools" ${sale ? '' : 'disabled'}>Sell ${qty}${sale ? ' · ' + sale + ' silver' : ''}</button></div>`,
-    purchase: `<div role="status">${msg || (!canWork || !make ? hint : ore + ' iron ore · ' + energy + ' stamina' + (mill ? '' : ' · ~' + j.price * n + ' silver'))}</div><button id="makeTools" ${canWork && make ? '' : 'disabled'}>Make ${qty} ${j.name} · ${forecast(s,minutes)}</button>`,
+ <div class="sale"><button id="sellTools" ${sale ? '' : 'disabled'}>Sell ${qty}${sale ? ' · ' + sale + ' silver' : ''}</button></div>`}`,
+    purchase: `<div role="status">${msg || (!canWork || !make ? hint : ore + ' iron ore · ' + energy + ' stamina')}</div><button id="makeTools" ${canWork && make ? '' : 'disabled'}>Make ${qty} ${j.name} · ${forecast(s,minutes)}</button>`,
     ore,
   }
 }

@@ -1393,3 +1393,29 @@ Recorded owner confirmation of the existing UX-05 Refine quantity-popup and Smel
 ## 2026-12-24 · Approve open-book Guild Ledger · c5a7348
 
 Replaced the UX-04 concept PNG with the owner-selected 1648 × 927 parchment open-book layout. Updated roadmap, reference gallery, decisions and session handoff to preserve Daybook/Work in Hand hierarchy, live financial and accepted-order records, dedicated Commissions/Assistants links and physical presence/discovery requirements. Checked exact selected image, all reference links, whitespace and docs-only diff. No runtime tests or gameplay changes; no numbered sandbox progress changed. Owner authorized merging to main. UX-00A remains the next implementation action; UX-00H remains the gate for the remaining UX tickets.
+
+## 2026-12-24 · Workshop interfaces
+
+Started from `c9a5e4a` on `by-the-sword/approved-workshop-ux`. The owner requested one PR in this order. Each interface had a focused check before work continued to the next one.
+
+| Change | Implementation and automated evidence |
+| --- | --- |
+| 1 · HUD | `main.ts`, `first.ts`, `workshop.ts`, scoped workshop styles. `workshop.browser.test.cjs` checked read-only values, all header buttons, movement, routes, stock and reload. `menus.browser.test.cjs` checked keyboard, pointer, simulated pad and narrow layouts. |
+| 2 · Forge | `atelier.ts`, `toolGoods.ts`, Forge styles and `market-book.ts`. `reveal.test.cjs` and `specs.browser.test.cjs` checked chosen parts, empty drawing, presets, unfinished work, stage completion and delivery. Wholesale bonuses are available in Regional markets. No edits to hammering, quenching or grinding. |
+| 3 · Commissions | `commission-board.ts`, individual `customer-book.ts` reviews, consignment bids and witness UI. `received-work.browser.test.cjs` kept an unreceived referral private and paid an old agreement once. `commission-board.browser.test.cjs` passed after fixing assignment selection on held orders. `customers.browser.test.cjs` covered a fresh start, travel, tool sales, a pre-network save and alternative sales after restore. |
+| 4 · Refine | `refining.ts`, `furnace.ts`, `furnace.css`, `workshop.ts`. The projection matched individual firings for all eight recipes, including changing charcoal output, byproducts, discounts and reservations. `first-weapon.browser.test.cjs` completed the guided opening, town supply trip, recovery and overnight work. |
+| 5 · Smelt | `salvage.ts`, `smithy.ts`, `portraits.ts`, furnace and controller code. `furnace.browser.test.cjs` covered quantity validation and free cancellation, three firings across closing, keyboard and Xbox selection, distinct weapons, mixed recovery, fitting discoveries and mid-batch reload. Simulation checks covered reserved sets, heirlooms, duplicate and missing items, equipment, stamina and fuel. |
+
+**Verification.** `npm run test:sim` passed all 45 suites after correcting the obsolete tool receipt expectation. `npm run build`, `node assets.test.cjs` and `node gamepad.test.cjs` passed. The [22 captures](ux-checks/README.md) include the original state at both 1280 × 720 and 1648 × 928, five updated surfaces and the extra Refine popup. All browser checks used Chromium. Controller tests used a simulated standard Xbox pad.
+
+**Replayability.** A smith can take an incoming job, reserve the weapon for another agreement, sell it through Inventory or recover its metal. Named restores compared two buyers without moving the original deadline. Tests checked cancellation and interruption, where retaining the second item leaves a later sale possible. The existing hidden simulation still runs. No save format change or automatic rest was added.
+
+**Additional checks.** `regional-markets.browser.test.cjs` passed design comparison, sales, named restore, shared stock, wagon closure and unavailable storage. The long `gamepad.browser.test.cjs` run passed through the forge stages, delivery, text entry and save management, then reported Stanburh obscured during an atlas camera move. The separate `--map` rerun passed all twelve towns at both zooms, travel, gifts, purchase, reload and return. Treat this as an intermittent result. The atlas code is unchanged.
+
+**Open work.** The full `node test.cjs` run and physical Xbox playtest remain outstanding. Several long browser scenarios were migrated away from browsing or soliciting buyers. These use saved offers and completed sales for scenarios that previously began with a directory. Only the browser checks explicitly listed here have been verified. Wider travel, discovery, Guild Ledger and assistant work remain deferred. Next, run the controller and restore checks in the [handoff](SESSION_HANDOFF.md) and review screenshots at native size.
+
+## 2026-12-24 · PR 75 controller regression pass
+
+Starting at `ea74b5c`, reproduced Stanburh offscreen with a delayed frame at full zoom. The atlas now measures elapsed time when drawing and clears the busy state on completion or cancellation. The gamepad test waits for this state and retains its center hit test. The delayed-frame reproduction, full simulated Xbox career through both zoom levels and all towns, standalone regional map and production build passed. Fixed the career URL, saved JSON comparison and witness choice in dialogue, referral and influence checks. All three reruns passed, including named restores with private contacts.
+
+The owner requested early closeout. At least 17 distinct checks passed across the 48 runner entries and 13 additional browser checks. The broader run and physical controller verification remain open. Review remaining results before sign-off.

@@ -20,7 +20,8 @@ async function capture(renderer: T.WebGLRenderer, scene: T.Scene, item, slot: nu
     if (plan && !item.parts[part.userData.slot]) part.visible = false
   }
   const center = bounds.getCenter(new T.Vector3()), size = bounds.getSize(new T.Vector3())
-  const w = plan ? 1280 : 224, h = plan ? 720 : 128, k = Math.max(size.x / w, size.y / h) * .59
+  const w = plan ? 1280 : slot === -3 ? 896 : 224, h = plan ? 720 : slot === -3 ? 512 : 128
+  const k = Math.max(size.x / w, size.y / h) * .59
   const camera = new T.OrthographicCamera(-w*k, w*k, h*k, -h*k, .1, 120)
   camera.position.set(center.x, center.y, 50)
   const target = new T.WebGLRenderTarget(w, h, { samples: 2 })
@@ -71,7 +72,7 @@ export function portraits(renderer: T.WebGLRenderer, scene: T.Scene) {
     const requests = [...queue].sort(([, a], [, b]) => a.slot - b.slot)
     for (const [key, request] of requests) {
       if (!queue.delete(key)) continue
-      const journal = request.slot === -1
+      const journal = request.slot === -1 || request.slot === -3
       const root = journal ? ':is(#shop.reading:not([hidden]), #setBook[open])' : '#atelier:not([hidden])'
       const selector = root + ' img[data-portrait="' + pending.get(key) + '"]'
       if (!document.querySelector(selector) || document.querySelector('#anvil, #heat, #grind')) {

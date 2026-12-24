@@ -110,7 +110,9 @@ function trade(i:number) {
   assert(produce(day.shop,i,1))
   advanceWork(day,i ? 60 : 45)
   assert(!day.customers.toolDays)
-  assert.match(sellGoods(day,i,1),i ? /Customers → Ulf/ : /Customers → Cenric/)
+  const receipt=sellGoods(day,i,1)
+  assert.match(receipt,/^Sold .*silver$/)
+  assert.doesNotMatch(receipt,/Customers|Ulf|Cenric/)
   assert(!sellGoods(day,i,1))
   return reload(day)
 }

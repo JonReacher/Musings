@@ -55,7 +55,7 @@ export function ensureFocus(scope: Scope) {
     scope.id === 'desk' && scope.querySelector('#scrap') && scope.querySelector('#forgeStudio') ? '#forgeStudio' :
     scope.id === 'desk' && scope.querySelector('#forgeRework,#forgeLesson,#openTools.primary') ? '#forgeRework,#forgeLesson,#openTools.primary' :
     scope.id === 'desk' && scope.querySelector('#recipeBook.lit,#accounts.lit') ? '.leafTitle' :
-    scope.id === 'desk' ? '#brief0,#next,#resume,#stamp,#forgeStudio,#saveGame,#stockStudio,#raise,#ref0,#buy2,#forage,#advice button' :
+    scope.id === 'desk' ? '#brief0,#next,#resume,#stamp,#forgeStudio,#saveGame,#stockStudio,#raise,[data-melt],#ref0,#buy2,#forage,#advice button' :
     scope.id === 'atelier' && scope.querySelector('#resumePiece:enabled') ? '#resumePiece' :
     scope.id === 'atelier' ? '#makeTools,[data-pattern],[data-stock].lit,#newA' :
     scope.matches('main') ? '#panel .choice,#back,#keepPiece' : '#step,[autofocus]'
@@ -72,6 +72,10 @@ export function cycle<T extends Control>(list: T[], selected: T | undefined, ste
 }
 
 function adjust(el: Control, step: number) {
+  if (el.matches('#batchCount')) {
+    document.getElementById(step>0?'more':'less')?.click()
+    return true
+  }
   if (el.matches('.market input[data-count]')) {
     el.parentElement!.querySelector<HTMLButtonElement>(step > 0 ? '[data-add]' : '[data-remove]')!.click()
     return true
@@ -109,16 +113,21 @@ function bounds(el: Control) {
   }
   return {el, x:rect.left + rect.width/2, y:y+rect.height/2, w:rect.width, h:rect.height,
     // Moving down a request should never select a name in the other column.
-    group:el.closest('.leaf,#panel,section,#customerBook .orderList,#customerBook .orderDetail')}
+    group:el.closest('.leaf,#panel,section,#customerBook .orderDetail')}
 }
 
 // Keep the preferred column through short rows and full-width buttons.
 let column = 0, verticalTarget: Control | undefined
 function neighbor(scope: Scope, current: Control, direction: number) {
-  // The first request action can sit below the entire visible list of names.
-  // Cross into the request even when no button lines up with this buyer.
-  if (direction === 1 && current.matches('#customerBook [data-buyer]'))
-    return choices(scope,'.orderDetail button,.orderDetail select,.orderDetail input')[0]
+  if (current.matches('[data-melt]') && direction===2) {
+    const boxes=choices(scope,'[data-melt]')
+    return boxes[boxes.indexOf(current)+1] ?? choices(scope,'#meltNow')[0]
+  }
+  if (current.id==='meltNow'&&direction===-2)return choices(scope,'[data-melt]').at(-1)
+  if (direction === -1 && current.closest('#commissionBoard .orderDetail'))
+    return choices(scope,'[aria-expanded=true]')[0]
+  if (direction === 1 && current.matches('#commissionBoard [data-brief]'))
+    return choices(scope,'.orderDetail button')[0] ?? choices(scope,'#pastOrders')[0]
   const from = bounds(current), horizontal = Math.abs(direction) === 1
   const sign = Math.sign(direction)
   if (horizontal || current !== verticalTarget) column = from.x
@@ -149,8 +158,6 @@ function neighbor(scope: Scope, current: Control, direction: number) {
     if (direction===1 && current.closest('#stallOffer')) return choices(scope,'#stallAside button')[0]
     if (direction===-1 && current.closest('#stallAside')) return choices(scope,'[data-ask][aria-pressed=true]')[0]
   }
-  if (direction === -1 && current.closest('#customerBook .orderDetail') && !best?.closest('.orderDetail'))
-    return choices(scope,'[data-buyer][aria-pressed=true]')[0]
   if (best) verticalTarget = horizontal ? undefined : best
   return best
 }
@@ -171,10 +178,9 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
         el.value = value
         el.dispatchEvent(new Event('input',{bubbles:true}))
       })
-    } else if (el.matches('#sellA,[id^=sellBatch],[id^=cash]:not(#cashNow),#releaseBrief,[id^=smelt]') || /^decline\d+$/.test(el.id)) {
+    } else if (el.matches('#sellA,[id^=sellBatch],[id^=cash]:not(#cashNow),#releaseBrief') || /^decline\d+$/.test(el.id)) {
       // Only the numbered village orders cost trust. Passing on a brief is free.
       const message = el.id.startsWith('decline') ? 'Decline this order and lose one trust?' :
-        el.id.startsWith('smelt') ? 'Smelt this piece? It will be consumed.' :
         el.id === 'releaseBrief' ? 'Release this brief?' : 'Sell this piece? It will leave your stock.'
       confirmAction(message, () => el.click())
     } else if (el.id==='stallRider' && choices(scope,'#sendPiece').length) {
@@ -198,7 +204,7 @@ export function navigate(scope: Scope, direction: number, select: boolean) {
 }
 
 export function scrollPanel(scope: HTMLElement, pixels: number) {
-  const panel = scope.querySelector<HTMLElement>('.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul,#tradeTrip .cargo,.marketRows') ?? scope
+  const panel = scope.querySelector<HTMLElement>('#commissionBoard .orderDetail,.scrollDesk,#catalog,#journalPage,.startPage,.account,#assistantRoster ul,#tradeTrip .cargo,.marketRows') ?? scope
   if (panel.scrollHeight > panel.clientHeight && /auto|scroll/.test(getComputedStyle(panel).overflowY))
     panel.scrollTop += pixels
   else window.scrollBy(0, pixels)

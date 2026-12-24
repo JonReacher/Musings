@@ -1,22 +1,26 @@
 # By The Sword · Current handoff
 
-## Separate UX workstream · visual reference pack (proposed)
+## Workshop interfaces · 2026-12-24
 
-[UX roadmap](UX_ROADMAP.md) now links to fifteen active [ticket-specific concept boards](ux-examples/reference-images/README.md) (plus one superseded historical UX-09 concept). **No UX changes have been implemented or verified by this visual-reference task.** The PNGs are illustrative examples using existing project assets, sample state and schematic details, not screenshots of new gameplay or production UI requirements.
+The owner brought five interfaces forward from the [UX roadmap](UX_ROADMAP.md). Work started at `origin/main` revision `c9a5e4a` on `by-the-sword/approved-workshop-ux`. Use this branch until merged. Compare [gameplay before and after](ux-checks/README.md) with the [design references](ux-examples/reference-images/README.md).
 
 | UX progress | Current state |
 | --- | --- |
-| UX-00A–H | Mandatory presence, travel and organic discovery prerequisites remain proposed. No runtime checks in this docs-only session. |
-| UX-01 | Owner-approved layout direction: existing top menu; small bottom-left box with silver and local reputation only. Implementation remains proposed. |
-| UX-02 | Owner-approved crafting-only Forge direction with a [dedicated visual](ux-examples/reference-images/UX-02-forge-crafting.png). Category display order Dagger, Axe, Polearm, Mace, Sword, Tools; retain live pre-forge silhouette and reveal finished model only after crafting. Implementation proposed. |
-| UX-03 | Owner-approved [Commissions board](ux-examples/reference-images/UX-03-commissions.png): received offers awaiting reply, accepted work and read-only past orders; selected person/terms/actions; no customer directory. Implementation proposed. |
-| UX-04 | Owner-approved [open-book Guild Ledger](ux-examples/reference-images/UX-04-guild-ledger.png): parchment Daybook and Work in Hand, live cashbook and received correspondence, accepted-order and staff summaries linked to dedicated interfaces. Implementation proposed. |
-| UX-05 | Owner confirmed approval of Refine/Smelt batch references: [Refine](ux-examples/reference-images/UX-05-refine.png) and [quantity popup](ux-examples/reference-images/UX-05-refine-batch.png), [Smelt multi-select](ux-examples/reference-images/UX-05-smelt-batch.png). New stamina/material-limited sequential batching specified in UX-05; implementation proposed. |
-| UX-06–08, UX-10 | Visual references ready but detailed owner review remains open; all tickets remain proposed. |
-| UX-09 | Owner-directed preservation: leave the current playable crafting stages/minigames and their UI intact, including feedback and controls. Prior stage redesign concepts superseded. Optional non-invasive outer-wrapper review only; require owner approval before implementation, otherwise no change. Applies across UX tickets. |
-| Next UX action | Start only [UX-00A](UX_ROADMAP.md#prerequisite-implementation-tickets): audit real station routes/handlers, require physical arrival, and test manual/assisted walk, cancellation, save/reload and Xbox parity. Do not begin later visual work until UX-00H verifies the prerequisite system. |
+| UX-01 | Workshop HUD implemented. Silver and local reputation are passive text. Bumpers cycle all eight header actions including Journal, Inventory and Perks. |
+| UX-02 | Crafting menu implemented. Live silhouettes, material costs, unfinished work, patterns and specs remain. Sell from Inventory. Compare designs in Regional markets. |
+| UX-03 | Received offers, accepted work and read-only history implemented. Personal details open from a specific request. Saved agreements survive. No town roster or referral controls. |
+| UX-05 | Refine quantity and Smelt selection implemented. Revalidate and save each firing, stop on interruption, keep unfinished selections out of the save. |
+| UX-00A–H | Wider physical presence, travel and discovery deferred. Existing letters, approaches, repeat requests and saved evidence supply the board. Do not treat this as a full audit or a new discovery simulation. |
+| UX-04, UX-06–08 and UX-10 | Deferred. Keep the Guild Ledger and Assistants unchanged in this pass. |
+| UX-09 | Preserve playable stages, controls, feel and difficulty. |
 
-The numbered sandbox and debug sequence do not advance because of this reference pack. Continue their existing playtest actions below when working on those tracks.
+**Automated checks.** Production build, 45 simulation suites, assets, pad logic, workshop navigation, menu focus, design and reveal, commission switching and delivery, old and new careers, guided first weapon and both batches passed. [Detailed results and remaining checks](DEVELOPMENT_LOG.md#2026-12-24--workshop-interfaces).
+
+**PR #75 follow-up.** The complete simulated Xbox career and standalone regional map passed after the camera fix. The broader run was still in progress at early closeout. Check the current workspace’s `/workspace/run75/results` for subsequent failures or rerun `node test.cjs` on port 3000.
+
+**Next UX check.** Play a fresh career on a physical Xbox controller. Cycle from Workshop through Menu, verify the readout never takes focus, cancel a three-batch quote and a two-piece smelt, then inspect a saved commission. Recheck both viewport sizes and the atlas camera. Finish the long browser regression run before closing player review. Resume UX-00A by tracing manual and assisted station arrival to each handler when starting the next implementation ticket.
+
+The numbered sandbox and debug sequences retain their positions below.
 
 ## Sandbox complete through 36 · Career pacing
 
@@ -26,7 +30,7 @@ The numbered sandbox and debug sequence do not advance because of this reference
 
 **Keep the workshop viable for a whole career.** The [career design](GAME_DESIGN.md#sandbox-career) and [replayability tests](GAME_DESIGN.md#replayability-tests) keep personal smithing and voluntary choices central. River Gate remains the only playable room. The earlier cave-first sequence is retired.
 
-**Latest gameplay change · [Career pacing](DEVELOPMENT_LOG.md#2026-12-24--career-pacing).** Started on the published [merchant release #72](https://github.com/JonReacher/Musings/pull/72) at `2b63212`. See [timing evidence](CAREER_PACING.md) and the [decision](DECISIONS.md#2026-12-24--career-pacing). Leave generated release files to the workflow on `main`.
+**Previous gameplay change · [Career pacing](DEVELOPMENT_LOG.md#2026-12-24--career-pacing).** Started on the published [merchant release #72](https://github.com/JonReacher/Musings/pull/72) at `2b63212`. See [timing evidence](CAREER_PACING.md) and the [decision](DECISIONS.md#2026-12-24--career-pacing). Leave generated release files to the workflow on `main`.
 
 | Progress | Current state |
 | --- | --- |

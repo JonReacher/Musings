@@ -35,6 +35,8 @@ const { installPad } = require('./pad-fixture.cjs')
     const doWork = async (station,id) => {
       await click('#visit'+station)
       await click('#'+id)
+      if(station===0){await click('#refineNow');await click('#confirmRefine')}
+      if(station===1)await click('#meltNow')
       await page.locator('#working').waitFor({state:'detached'})
       await overview()
     }
