@@ -1,6 +1,6 @@
 # By The Sword
 
-[Resume By The Sword](docs/SESSION_HANDOFF.md) · [Debug sessions](docs/DEBUG_SESSIONS.md) · [Start a topic session](docs/SESSIONS.md) · [Sandbox design](docs/GAME_DESIGN.md#sandbox-career)
+[Resume By The Sword](docs/SESSION_HANDOFF.md) · [Debug sessions](docs/DEBUG_SESSIONS.md) · [UX improvement roadmap (proposals)](docs/UX_ROADMAP.md) · [Start a topic session](docs/SESSIONS.md) · [Sandbox design](docs/GAME_DESIGN.md#sandbox-career)
 
 [Play in your browser](https://jonragland.com/by-the-sword/) · WebGL 2 required. The development build opens on the [title screen](#starting-a-career).
 
