@@ -630,3 +630,7 @@ Vary the fourth contact, first need and purse with the seed. Keep the two neighb
 Use the [buyer’s saved ID](CHARACTERS.md#buyer-portraits) to choose a portrait across the book, board and workshop. The story can introduce Beorn as Iven’s patrolman and still show the right face. Keep the artwork in individual 3∶4 WebPs and the assignment in the roster so an existing career picks up new art without a save migration. Load only the people on the current page. A failed image leaves the terms and actions in place.
 
 Reserve the master’s portrait for his own lines. The master introduces Osric as the village carpenter working on the mill door. Osric checks the nail and speaks when he pays. This keeps the same trade, lesson and single payment.
+
+## 2026-12-24 · Complete buyer portraits
+
+Keep a single active portrait per buyer so the same face follows the saved ID. [Sheet 9](CHARACTERS.md#buyer-portraits) gives six people three poses each. Use the top row. Sir Everard faces the smith in worn mail with a plain shield. His commission still describes the orchard estate. Keep the alternatives on the source sheet to avoid shipping unused art.

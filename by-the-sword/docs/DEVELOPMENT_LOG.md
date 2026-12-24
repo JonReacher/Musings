@@ -1297,3 +1297,11 @@ Started on `work` at `fa99d4a`, the published build of the shared customer netwo
 A separate Chromium check delivered four shoes for nine silver with Edwin present, completed the first sale with Osric’s image blocked and displayed all four village portraits in Orders. An old workshop-only fixture had no Customers button. Repeated the book check in an independent career and inspected Cenric at 1280 × 720 and Leof at 800 × 520. The full browser runner, physical controller and player feedback remain open.
 
 **Next check.** Choose **Learn with the master** in Performance mode at 1280 × 720. Compare Osric at the nail sale with his entry in **Commissions → Customers → River Gate**, then find Cenric at the Wharf. Check recognition with a player. If the original sheet file becomes available, replace the first 18 crops using the linked index.
+
+## 2026-12-24 · Complete buyer portraits
+
+Started on `work` at `144cab6`. [Sheets 3–8](CHARACTERS.md#buyer-portraits) cover 108 of the remaining 109 buyers. Sheet 9 adds Meriel and supplies the final portraits for Adela, Alys, Guthlac, Sir Lucan and Sir Everard. Updated [the roster](CHARACTERS.json), individual WebPs, portrait index, decisions and handoff. The existing loader uses the same buyer IDs. No changes to game rules, saves or numbered progress.
+
+**Checks passed.** Built the game, checked the assets and confirmed 150 distinct portrait files. The [Chromium dialogue test](../dialogue.browser.test.cjs) decoded all 150 across twelve towns and verified fallback, acceptance and reload. Checked the six final crops and archive. The full suite and player review were outside this focused pass.
+
+**Next check.** Open **Commissions → Customers → Ashwick** at 1280 × 720 and compare Sir Everard’s mail and plain wooden shield with his full portrait. Ask a player which faces they recognize in the small frame.
