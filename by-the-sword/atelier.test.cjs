@@ -26,8 +26,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
 
  await click('#blueprint')
  }
- await click('#stock');await shot('stockA')
- await p.reload();await fixtures.openForge(p);await click('#stock')
+ await click('#leave');await click('#bag');await click('#stockStudio');await shot('stockA')
+ await p.reload();await click('#bag');await click('#stockStudio')
  assert.equal(await p.locator('.stockRow').count(),5)
  await click('#sellA');assert.equal(await p.locator('.stockRow').count(),4)
  assert.ok(parseInt(await p.innerText('#aTop strong'))>0)

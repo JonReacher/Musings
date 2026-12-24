@@ -95,8 +95,8 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     // Exercise the alternative delivery path with the same finished blade.
     await page.evaluate(data => sessionStorage.setItem('last-crossing/makers-career-v2', JSON.stringify(data)), ready)
     await page.reload()
-    await openForge(page)
-    await click('#stock')
+    await click('#bag')
+    await click('#stockStudio')
     await click('#commission')
     await click('#guildTrial')
     for (let i = 0; i < 3 && await page.locator('#pick').count(); i++) {

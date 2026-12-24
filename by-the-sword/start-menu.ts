@@ -75,7 +75,7 @@ const controls = `<table aria-label="Controls">
 </table>`
 
 const guide = `<h2 data-topic="Start">Your first shift</h2>
-<p><strong>Work independently.</strong> Walk to the anvil and open <strong>Forge → Tools</strong>. Make nails or horseshoes and sell them there. Buy more ore at Trade. You can stay at River Gate and skip the lessons.</p>
+<p><strong>Work independently.</strong> Walk to the anvil and open <strong>Forge → Tools</strong>. Make nails or horseshoes and sell them in Inventory. Buy more ore at Trade. You can stay at River Gate and skip the lessons.</p>
 <p><strong>Learn with the master.</strong> Take the hammer and accept Osric’s job. Press G or follow the master’s prompt to the anvil. Open <strong>Forge → Tools → Nails</strong>, choose <strong>Make 10 Nails</strong>, then sell them to Osric.</p>
 <p>Open the <strong>Journal</strong> with J or Xbox Y and choose where to walk. At a station, press E or Xbox A. To show station labels, press H or D-pad Up or turn them on in Settings. Scroll this guide with ↑ and ↓, the mouse wheel or the right stick.</p>
 

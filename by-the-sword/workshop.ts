@@ -143,7 +143,7 @@ function next(): [number,string,string?] {
    if(!state.silver&&toolStock(s).length)return [5,'Sell a batch from Inventory to pay for more ore.']
    if(ready(s)&&!state.signature)return [3,'Choose your mark and trace it at the Forge.','mark']
    if(level(s)<10&&s.stock[2])
-     return s.stamina<8?[4,'Sleep to recover stamina.','rest']:[3,'Use Forge → Tools. Nails train to Smithing 10, horseshoes to 25. Sell either batch here or in Inventory.','nails']
+     return s.stamina<8?[4,'Sleep to recover stamina.','rest']:[3,'Use Forge → Tools. Nails train to Smithing 10, horseshoes to 25. Sell either batch in Inventory.','nails']
    if(level(s)<10)return forageOffer(state).allowed?
      [2,'Go foraging for tool supplies.','forage']:[2,'Buy ore for tools or wait for the weekly restock.','ore']
  }
@@ -157,7 +157,7 @@ function next(): [number,string,string?] {
      return [2,'Buy ore at Trade. Four horseshoes take two ore.']
    }
    if(shoes)
-     return [3,'Choose Tools → Horseshoes. Two ore make four shoes. Sell from Tools or save them for Edwin.']
+     return [3,'Choose Tools → Horseshoes. Two ore make four shoes. Sell from Inventory or save them for Edwin.']
    if(a.first&&!a.sale&&s.items.some(item=>item.type===3&&item.id&&!reserved(s,item.id)&&item.quality!=='Rough'))
      return [5,'Sell a marked dagger of Common quality or better from Inventory to get your work seen.']
    if(a.invitation===0)return [-1,'Read the terms above. Your five days start when you accept.']
@@ -301,7 +301,7 @@ function independentPage(){
  const trade=forageOffer(state).allowed?'Short of supplies? Go foraging at Trade.':
    !supply.metal?'Local metal returns on day '+((supply.week+1)*7+1)+'. You can also trade on the road.':
    'Restock at Trade · '+supply.metal+' metal '+(supply.metal===1?'lot':'lots')+' left this week.'
- const work=level(s)<10?'Sell nails or horseshoes at Forge → Tools. Choose your mark at Smithing 5. Daggers open at 10, swords at 12.':
+ const work=level(s)<10?'Make nails or horseshoes at Forge → Tools and sell in Inventory. Choose your mark at Smithing 5. Daggers open at 10, swords at 12.':
    !state.signature?'Choose your mark at the Forge to sign your work.':
    sale?.renown===0?'Dagger #'+sale.id+' carried your mark. Renown was at its limit.':
    sale?'Dagger #'+sale.id+' earned one renown at River Gate on day '+sale.day+'.':
@@ -622,9 +622,8 @@ function forgePanel(){
  const rework=s.items.find(item=>item.id&&item.id===reworkId)
  const wheel=rework?action('Open Forge · Rework #'+rework.id,()=>studio.openForge(-1,rework.id),true,'forgeRework','primary'):''
  const openLabel=s.pending.length?'Open Forge · Unfinished '+types[s.pending[0].type]+' #'+s.pending[0].id:'Open forge →'
- const gallery=wheel+train+action(openLabel,()=>studio.openForge(selected?.id<2?selected.id:-1),true,'forgeStudio','primary')+
- action('Commissions'+(selected?' · '+title(selected)+' · '+client(selected):' · Select work'),commissions,true,'forgeOrders')
- const tools=action('Tools · Nails & horseshoes',()=>studio.openForge(step==='shoes'?1:0),true,'openTools')+(action('Production & staff',()=>open(7)))
+ const gallery=wheel+train+action(openLabel,()=>studio.openForge(selected?.id<2?selected.id:-1),true,'forgeStudio','primary')
+ const tools=action('Tools · Nails & horseshoes',()=>studio.openForge(step==='shoes'?1:0),true,'openTools')
  const mark=ready(s)&&!state.signature?action('Choose your mark',edit,true,'stamp','primary'):''
  if(firstWeapon(s)&&(step==='nails'||step==='shoes'))return tools+mark+gallery+
    '<p>Nails stop giving XP at Smithing 10. Horseshoes train to 25. Daggers start at 10, swords at 12.</p>'

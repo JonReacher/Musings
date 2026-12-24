@@ -155,7 +155,7 @@ export function benchGuide(state, opener: HTMLElement) {
       heading:'A day’s work', portrait:'master-teaching',
       message:'The first thing a smith learns is how to eat tomorrow. A sack of nails will do it.',
       terms:!a ? [
-        'At Forge → Tools, make nails for one ore or horseshoes for two. You can sell them here or in Inventory.',
+        'At Forge → Tools, make nails for one ore or horseshoes for two. You can sell them in Inventory.',
         'Choose your mark at Smithing 5. At 10 you can forge a dagger, at 12 a sword. Nails train to 10 and shoes to 25.',
         'Smithing '+level(s)+' · '+s.stock[2]+' ore · '+state.silver+' silver',
       ] : [
