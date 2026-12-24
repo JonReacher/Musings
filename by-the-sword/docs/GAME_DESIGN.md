@@ -137,6 +137,8 @@ Use these approved portraits in [the Wharf playtest](../README.md#wren-wulfric-a
 
 Compare new portraits with Iven at dialogue size. Vary where each person looks. Wulfric meets the player’s eyes as he offers the iron. Save an upward glance for a moment when something draws the speaker’s attention. Nell’s raised brow and brass scales tell us she’s weighing an offer. The master studies the apprentice with one eye half shut, hammer still in hand. Mara holds a sealed letter close to her chest. Keep the same degree of stylization across ages, occupations and social ranks.
 
+Check the [buyer portraits](CHARACTERS.md#buyer-portraits) in two crops. The circular frame in Customers needs a clear silhouette and expression. The full portrait can tell the rest of the story. Osric brings a carpenter’s square to inspect the nails. Maud watches the hooded hawk on her glove. Wystan studies his old sword belt.
+
 Use one illustrated popup for every character interaction, including the master, ordinary buyers, visitors, suppliers, messengers, the Outlaw King and rival crowns. Let the portrait dominate the art. Give each recurring face a distinctive silhouette, clothing and one memorable object. Reuse a small palette of expressions and location backdrops. A rain-dark cloak or a bandaged sword hand can carry news before the first line. Frame the face and hands beside the dialogue. Keep the speaker’s name, terms and replies in view together. Let a short sound cue announce a visitor without requiring voice acting or a 3D character.
 
 1. **Recognize.** Show the portrait, name, role, place and a short line in the speaker's voice. A letter or report can use the same frame with a different heading. Put important visual information into the text too.
@@ -312,7 +314,7 @@ Keep the master beside each station. He meets the apprentice’s eye when demons
 
 The old smith still does the fiddly jobs himself. With his back turned, he can tell which apprentice is at the anvil. He complains about lending out his good tools and quietly sharpens your chisels before you arrive. He wants to be able to leave the shop in your hands for a morning. He’s less sure what he’ll do with the time.
 
-Early on, he sets an occasional job and explains who needs it. “Our first customer is Osric the miller. His door’s hanging by one hinge. He’ll need ten nails with broad heads to set it right.” By the second dagger he waits for the apprentice to bring him a piece or ask a question. Once buyers start asking for the apprentice by name, he leaves the order book on their side of the bench.
+Early on, he sets an occasional job and explains who needs it. “Our first customer is Osric the village carpenter. The mill door’s hanging by one hinge. He’ll need ten nails with broad heads to set it right.” Osric checks the fit himself when he comes to pay. By the second dagger the master waits for the apprentice to bring him a piece or ask a question. Once buyers start asking for the apprentice by name, he leaves the order book on their side of the bench.
 
 Save two private asides for the first commission the apprentice accepts under their own mark and the first sword they attempt, even if it’s a practice piece. Wait for the buyer to leave or the work to end. Pick one line per occasion based on what actually happened. Never repeat it on a retry or reload.
 

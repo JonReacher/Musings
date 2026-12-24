@@ -18,6 +18,7 @@ import { emblem } from './journal'
 import { sellGoods, toolQuote } from './toolGoods'
 import './commission-board.css'
 import { customerBook } from './customer-book'
+import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
 
 const villageTitles = ['Nails', 'Horseshoes', 'Marked daggers', 'Swept guard sword']
 export const family = job => job?.type ?? (job?.id === 2 ? 3 : job?.id === 3 ? 0 : undefined)
@@ -199,12 +200,13 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       ${button(learning(s)?'Matched sets':state.pairOrder?'Aldith · Accepted pair':'Matched sets · Pair commission',()=>{board.close();showSets()},'pairCommission')}</div>
       ${selected ? '<button id="allOrders">‹ All commissions</button>' : ''}
       <div class="orderDetail">${message ? '<div role="status">' + message + '</div>' : ''}
-      ${selected ? detail(selected) : quiet ?
+      ${selected ? buyerPortrait(selected.patronId) + detail(selected) : quiet ?
         '<div class="boardIntro">'+emblem('forge')+'<h2>Open bench</h2><p>Sell tools or signed weapons from Inventory. You can also take a pair commission.</p></div>' :
         learning(s)&&!all.length ?
         '<div class="boardIntro">'+emblem('forge')+'<h2>No commissions from the master</h2><p>Check the journal for your next lesson. Open Customers for personal requests and stock sales.</p></div>' :
         '<div class="boardIntro">' + emblem('poster') + '<h2>Choose a commission</h2><p>Review the brief, work in progress and finished pieces.</p></div>'}
       ${selected && !atForge ? '<div class="orderHint">Select your work here, then walk to the Forge to make it.</div>' : ''}</div></div>`
+    loadBuyerPortraits(board)
     board.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = () => board.close()
     board.querySelectorAll<HTMLButtonElement>('[data-task]').forEach(b => b.onclick = actions.get(b.dataset.task!)!)
     const back = board.querySelector<HTMLButtonElement>('#allOrders')

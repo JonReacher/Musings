@@ -49,6 +49,15 @@ body > dialog#commissionBoard {
 }
 :is(#commissionBoard,#customerBook,#marketBook) .orderDetail :is(p,h2,small,svg) {color:inherit;text-shadow:none}
 #commissionBoard .orderDetail h2 { font:600 24px/1.2 Cinzel,serif; margin:6px 0 }
+#commissionBoard [data-buyer-portrait] {
+  float:right;
+  width:clamp(66px,9vw,108px);
+  aspect-ratio:3/4;
+  margin:0 0 10px 16px;
+  border:2px solid #593216;
+  box-shadow:0 0 0 2px #edcc8f,0 0 0 3px #85532a,0 3px 9px #552a137a;
+}
+#commissionBoard .orderTerms {clear:right}
 #commissionBoard .orderDetail p { margin:10px 0 }
 .boardIntro { text-align:center; padding:30px 0 }
 .boardIntro svg {width:58px}

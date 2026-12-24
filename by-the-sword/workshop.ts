@@ -16,6 +16,7 @@ import {billets,bundles,fenIron} from './billets'
 import {acceptCommission,forgeJob,releaseBrief,offers as briefs,courtProof,evaluatePatron,introductionFor} from './career'
 import {commissionBoard, title, client} from './commission-board'
 import {customerNote} from './customer-book'
+import {loadBuyerPortraits} from './buyer-portraits'
 import {groups} from './commission-work'
 import {confirmAction} from './pad-dialog'
 import {journeyState} from './atlas/roads'
@@ -407,6 +408,7 @@ function welcomeVisitor(){
  const handlers={}
  const choice=(label,fn,ok,id)=>{handlers[id]=fn;return '<button id="'+id+'" class="'+(id.startsWith('accept')?'primary':'sub')+'">'+label+'</button>'}
  dialog.innerHTML='<small>A VISITOR AT THE SMITHY</small><br>'+book.orders(person,choice)+'<button id="later" class="sub">Review later in the journal</button>'
+ loadBuyerPortraits(dialog)
  document.body.append(dialog)
  dialog.onclose=()=>dialog.remove()
  dialog.onclick=e=>{
@@ -684,6 +686,7 @@ function render(){
  desk.innerHTML=corners+header+strip+nav+'<div class="scrollDesk">'+
  (stored()?'':'<p>Session only · Storage unavailable</p>')+masterCue(true)+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+content+'</div>'
  shop.querySelectorAll<HTMLElement>('.masterCue').forEach(cue=>loadPortrait(cue,'master-teaching'))
+ loadBuyerPortraits(desk)
  desk.querySelectorAll('.heirChoices button[id^=heir],.categoryBar button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
  document.querySelectorAll<HTMLButtonElement>('#shop [data-act]').forEach(b=>b.onclick=buttons.get(b.dataset.act))
 }

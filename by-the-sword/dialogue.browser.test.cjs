@@ -55,7 +55,8 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.goto(workshopUrl())
     await book()
     const before = await read()
-    const seen = await page.evaluate(()=>{
+    const portraits = require('./docs/CHARACTERS.json').buyers.filter(b=>b.portraitBasis!=='Proposed').map(b=>b.id)
+    const seen = await page.evaluate(async portraits=>{
       const root = document.querySelector('#customerBook')
       const ids = new Set()
       for (let i=0;i<12;i++) {
@@ -65,12 +66,20 @@ const { installPad } = require('./pad-fixture.cjs')
           root.querySelector('[data-buyer="'+id+'"]').click()
           if (root.scrollWidth > root.clientWidth+1 || root.innerText.includes('undefined')) throw Error(id)
           if (root.querySelector('.customerRequest') && !root.querySelector('.wish')) throw Error('Missing speech '+id)
+          const img = root.querySelector('.cameo img')
+          if (!!img !== portraits.includes(id)) throw Error('Unexpected portrait state for '+id)
+          if (img) {
+            if (img.getAttribute('src') !== 'textures/portraits/'+id+'.webp') throw Error('Wrong portrait for '+id)
+            await img.decode()
+            if (img.naturalWidth*4 !== img.naturalHeight*3 || !img.clientWidth) throw Error('Portrait size for '+id)
+          }
           ids.add(id)
         }
       }
       return ids.size
-    })
+    },portraits)
     assert.equal(seen,150)
+    console.log(portraits.length,'customer portraits decoded across all twelve towns')
     assert.deepEqual(await read(),before)
     await click('[data-district="0"]')
     await click('[data-buyer=earl]')
@@ -108,6 +117,11 @@ const { installPad } = require('./pad-fixture.cjs')
     assert.match(await page.innerText('.wish'),/dagger with a chestnut grip.*a flax grip and a short guard/)
     assert.match(await page.innerText('.customerRequest'),/From #7 · Chestnut grip → Flax grip/)
     await shot('returning')
+    await page.route('**/portraits/osric.webp',route=>route.abort())
+    await click('[data-buyer=osric]')
+    await page.locator('.cameo img').waitFor({state:'detached'})
+    assert(await page.isVisible('.cameo svg'))
+    assert.match(await page.innerText('.buyerHeading'),/Osric/)
     assert.deepEqual(errors,[])
     console.log('Two openings, independent start, controller wrap, 12 towns, 150 profiles, acceptance, restored speech and a remembered grip passed.')
   } finally { await browser.close() }

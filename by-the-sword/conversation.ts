@@ -18,7 +18,7 @@ const masterExpressions: Partial<Record<Conversation['portrait'], string>> = {
 
 type Conversation = {
   speaker: string
-  portrait: 'iven' | 'nell' | 'mara' | 'master' | 'wren' | 'wulfric' | MasterPortrait
+  portrait: 'iven' | 'nell' | 'mara' | 'master' | 'osric' | 'wren' | 'wulfric' | MasterPortrait
   place: string
   heading: string
   message: string
