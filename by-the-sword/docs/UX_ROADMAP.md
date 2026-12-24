@@ -1,6 +1,6 @@
 # By The Sword — UX improvement roadmap
 
-> **STATUS: PROPOSAL / NOT IMPLEMENTED.** The diagrams and images below are **illustrative examples**, not final screens, approved art, implementation requirements, or evidence that the shown features exist. They communicate *hierarchy and interaction intent*. Preserve the game's established medieval identity, lore, layout assets, controls, save data, and mechanics unless an individual UX task explicitly changes one of them.
+> **STATUS: PROPOSAL / NOT IMPLEMENTED.** The diagrams and images below are **illustrative examples**, not final screens, approved production art, pixel specifications, or evidence that the shown features exist. They communicate *hierarchy and interaction intent*. Preserve the game's established medieval identity, lore, layout assets, controls, save data, and mechanics unless an individual UX task explicitly changes one of them.
 
 **Design goal:** Make the player feel like a working bladesmith with a business, not like a spreadsheet operator standing inside a forge. The workshop is where you live; workstations teach the craft; the ledger manages the business; individual blades carry the legacy.
 
@@ -14,7 +14,13 @@ The reviewed Day 8 screenshots show a convincing 3D forge and coherent period ar
 
 ## Visual references and example status
 
-These are **EXAMPLES ONLY**; use them to understand emphasis and layout, **not** to reproduce another game's art or UI. All linked reference imagery is pre-existing project material; no third-party screenshots are bundled or licensed. A proposed wireframe below is an authored SVG mock-up, not a working game view.
+These are **EXAMPLES ONLY**; use them to understand emphasis and layout, **not** to reproduce another game's art or UI. All source imagery is pre-existing project material; the new concept boards and wireframes are authored mockups. No third-party screenshots are bundled or licensed. No reference is a working game view.
+
+### Ticket-specific reference images (UX-01 through UX-10)
+
+Open the **[annotated visual reference gallery](ux-examples/reference-images/README.md)** for 13 full-size PNG examples, one per ticket plus the atlas journey, crafting-only Forge and Commissions supplements. The gallery explains the intent, source assets, sample data and constraints for each board. Each also links from its ticket below. Use just the selected ticket's image and its relevant dependencies when prompting Codex; the entire gallery is not a single implementation brief.
+
+**Important:** These example images assume UX-00A–H have already been implemented and verified. Do not treat the illustrations as permission to bypass actual workshop movement or town journeys, disclose prospective customers/pending referrals, or ask for introductions. The full written prerequisite and acceptance criteria take precedence over mockup labels, layouts and sample numbers.
 
 ### Existing River Gate imagery (context, not proposed new art)
 
@@ -22,11 +28,11 @@ These are **EXAMPLES ONLY**; use them to understand emphasis and layout, **not**
 
 *EXAMPLE / EXISTING PROJECT IMAGE ONLY. The goal is to give the existing environment more screen space, not to replace the forge.*
 
-### Proposed workshop hierarchy — schematic example, not a screenshot
+### Workshop hierarchy — owner-approved visual direction, not a screenshot
 
-![EXAMPLE ONLY — conceptual minimal workshop HUD](ux-examples/workshop-hud-example.svg)
+![EXAMPLE ONLY — existing top menu and bottom-left silver and reputation HUD](ux-examples/reference-images/UX-01-workshop-hud.png)
 
-*EXAMPLE ONLY. Approximate positions, not a pixel specification. The underlying 3D world and player controls remain intact.*
+*The owner selected this direction on 2026-12-24. The top menu stays in place. The small bottom-left information box contains only silver and reputation. Approximate positions, not a pixel specification. The underlying 3D world and player controls remain intact. The earlier workshop HUD schematic is superseded.*
 
 ### Proposed customer hierarchy — schematic example, not a screenshot
 
@@ -118,41 +124,53 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 ### UX-01 — Workshop HUD and navigation
 
-**Problem.** Multiple permanent chrome bars compete with the actual forge. A full-width web-app nav visually shrinks the world.
+**Visual example:** [Open UX-01 concept reference](ux-examples/reference-images/UX-01-workshop-hud.png) — owner-approved layout direction; illustrative only, not final artwork or implemented gameplay. See [gallery notes](ux-examples/reference-images/README.md).
 
-**Change.** Prototype an exploration-state HUD with small day/time and silver readouts, a context-triggered E/A interaction prompt, and stamina only when needed; hide the persistent multi-resource tray during uncommitted exploration. Replace/promote the tab-bar into a compact entry affordance, but retain instant keyboard and pad menu access. Keep the full information available in the relevant screens and in an optional accessibility/configurable mode if needed. Avoid hiding controls from new players.
+**Problem.** Multiple permanent chrome bars and resource readouts compete with the actual workshop. The owner wants the existing top menu to remain in place, not be redesigned into a different navigation system.
+
+**Change.** Preserve the current workshop top menu (Workshop, Commissions, Assistants, Collection, Menu and sound controls), its placement, established functions and input access. Remove the other persistent exploration chrome and multi-resource tray. Add a discreet information box anchored at the **bottom-left**, containing **only silver and local reputation** (use actual currency and local standing/renown values). No permanent day/time, stock, stamina, smithing, other stat rows or additional navigation in this box. Show nearby station prompts contextually (E/A or the actual binding) and necessary contextual warnings, such as insufficient stamina, only when relevant. Keep time, stock, skill, stamina and other information accessible through appropriate existing screens or accessible informational routes; do not delete data or capabilities. The menu and informational routes must respect UX-00A–H presence/discovery constraints. Preserve the world, camera, controls and scene assets.
 
 **Relevant files to inspect, not a definitive edit list:** `main.ts`, `app.css`, `journal.ts`, `stations.ts`, `controller.ts`, `pad-focus.ts`, `INPUT_ACTIONS.md`, `menus.browser.test.cjs`, `workshop.browser.test.cjs`.
 
-**Acceptance:** Walking shows mostly 3D world; near-station prompts are unambiguous; 41 silver, stamina, time and stock are obtainable without guessing; all legitimate information and destination routes remain reachable via pointer, keyboard and simulated Xbox. Test reduced motion, 1280×720, 1648×928, fresh/loaded saves, focus recovery, and returning from a station.
+**Acceptance:** The existing top menu stays in its original position with its established controls; walking shows mostly 3D world plus the unobtrusive bottom-left box with exactly two live readouts, silver and local reputation. No other permanent stat/resource bars appear during ordinary exploration. Near-station prompts are unambiguous; stamina, time, skill and stock remain obtainable without guessing; all legitimate information and destination routes remain reachable via pointer, keyboard and simulated Xbox. Test reduced motion, 1280×720, 1648×928, fresh/loaded saves, focus recovery, and returning from a station.
 
 **Stop:** Do not change any resource arithmetic or game state.
 
 ### UX-02 — Navigation audit and route consolidation
 
+**Visual example:** [Open UX-02 concept reference](ux-examples/reference-images/UX-02-physical-routes.png) · [Atlas-driven journey supplement](ux-examples/reference-images/UX-02-atlas-travel.png) · [Owner-approved Forge direction](ux-examples/reference-images/UX-02-forge-crafting.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
+
 **Problem.** Screenshots imply several layers of Forge access: world Forge, Journal Forge tab, Open Forge, and Walk to Forge.
 
 **Change.** Measure the **real** routes and clicks first. Make contextual world interaction the obvious path; preserve a convenient assisted-walking shortcut that requires actual arrival. Rename or remove *redundant intermediate pages*, not capabilities. Standardize Back/Escape/B semantics; preserve selection and input edges. Document a navigation map showing manual and assisted physical routes.
 
-**Files:** `stations.ts`, `journal.ts`, `atelier.ts`, `main.ts`, `INPUT_ACTIONS.md`, `menus.browser.test.cjs`, `workshop.browser.test.cjs`, `input.browser.test.cjs`.
+**Forge menu direction (owner-approved visual direction).** The forge/atelier should be crafting-only. Consolidate the station entry and design studio where redundant. Keep weapon families and tools, learned/locked parts and patterns, fitting selection, material/billet choice, the selected design silhouette and measurements, the selected workpiece’s material/charcoal, stamina and time requirements, actionable blockers, guided career craft lessons and resuming paid/unfinished work. Show only the manufacturing requirements of an already assigned job, not prospect or customer browsing; preserve job assignment via Commissions. Keep stock, appraisals, selling, market/wholesale prices, silver/reputation/account information, production/staff management and customer browsing out of the Forge’s crafting UI; retain legitimate functions in their respective inventory/collection, trade, commissions and assistant/ledger contexts. Preserve mark selection, rework and other crafting actions through their appropriate existing contexts and physical stations. No full resource inventory tray in the Forge; show only resources relevant to the selected piece. Provide a clear return to the workshop. Use the approved Forge-specific header with a clear return to Workshop, six crafting categories, a large left-hand design silhouette, fittings/pattern choices on the right, and a compact bottom requirements/action area. Display categories in the exact order **Dagger → Axe → Polearm → Mace → Sword → Tools**. This is a presentation order only: preserve the stable numeric family IDs, recipe/part indexes, unlocks, controller behavior and save compatibility. Sword is selected in the example, not a required default. **Before forging, retain the existing live flat silhouette** from the selected-part projection (including incomplete designs; see `atelier.ts` and `portraits.ts`). Never show a fully rendered finished weapon in the editable pre-forge design state. Actual unfinished work/stage-specific steel views remain appropriate during crafting; reveal the completed material/finish and inspectable 3D weapon only when the workpiece is completed (see UX-07). Do not use the schematic image as game artwork or replace the real geometry-derived silhouette with a static mockup.
 
-**Acceptance:** From world to starting a stock dagger: obvious physical path, obvious assisted-walking path, no dead ends, no unexpected spending; back navigation is stable; controller navigation never activates on highlight alone. Old careers return to the same workpiece.
+**Files:** `stations.ts`, `workshop.ts`, `journal.ts`, `atelier.ts`, `main.ts`, `INPUT_ACTIONS.md`, `menus.browser.test.cjs`, `workshop.browser.test.cjs`, `input.browser.test.cjs`.
+
+**Acceptance:** From world to starting a stock dagger: obvious physical path, obvious assisted-walking path, no dead ends, no unexpected spending; back navigation is stable; controller navigation never activates on highlight alone. Old careers return to the same workpiece. Forge offers only craft-related controls and selected-work requirements, with the specified category order and correct selection/focus regardless of family ID; live pre-forge previews are always silhouettes, even after all fittings have been selected or a draft is reloaded, and the finished weapon is revealed only after work is complete; all displaced business/stock functions are demonstrably reachable in their appropriate contexts. Check each family, locked parts, tools, lessons, billets, accepted work, unfinished work and rework without changing pricing, resource costs, progression or crafting rules.
 
 **Stop:** No forge rule/commission rewrite.
 
 ### UX-03 — Customer offer hierarchy
 
+**Visual examples:** [Owner-approved Commissions board direction](ux-examples/reference-images/UX-03-commissions.png) · [Customer encounter/offer conversation supplement](ux-examples/reference-images/UX-03-customer-offer.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
+
 **Problem.** Edwin's personality is obscured by technical parameters and large explanatory blocks. Twelve equal regional tabs resemble a CRM.
 
 **Change.** Visually prioritize name, portrait, voice, personal need, item identity and payoff. Follow with concise *complete* requirements (quality, tier, grip, exact quench threshold, material, contract/deadline), and clearly distinguish a personal request from an offer to sell an existing stock weapon. Hide explanatory secondary economics behind an explicit expandable details area; preserve accurate local demand/bonus information. Use only actual visitors, received correspondence and active offers; never expose the hidden roster or regional customer tabs.
 
-**Files:** `career.ts`, `journal.ts`, customer and collection UI code identified by search, `app.css`, `CHARACTERS.md`, `INPUT_ACTIONS.md`, customer/browser tests.
+**Commissions board (owner-approved visual direction).** Use a single job-focused board rather than separate customer browsing and commission lists. Keep the clear Workshop return and dedicated Commissions header. In the left-hand list, separate **Awaiting reply** (actual unsolicited visits/letters or otherwise independently initiated and received offers only) and **Accepted work** (actual accepted obligations), with a short current status for each. Provide **Past orders** as read-only transaction/commission history, never a prospect list. Select a job to show its portrait when available, actual contact/voice, requested item and quantity, complete binding requirements, payment/deposit/balance, deadline and actual location/delivery method, and the appropriate next actions. Keep acceptance and decline explicit. Review matching stock is informational until a valid existing item is selected and its legitimate acceptance/delivery transaction is confirmed; do not bypass the real commission or presence rules. Accepted jobs should show actual progress and a context-appropriate start/resume, delivery or dispatch action; starting work must require physical arrival at the Forge, and in-person delivery must require actual town presence. Scheduled or proposed work and pending private referrals are not received offers; never reveal them, customer directories, regional roster tabs, potential customers or request-introduction actions. Keep legitimate village batches, named briefs, matched-set/pair orders, paid/unpaid and unfinished work, delegation, and historical receipts reachable without duplicating the crafting UI. Show empty states honestly without inventing work. The example values, received offer and accepted orders are illustrative; use actual runtime state and existing contract rules.
 
-**Acceptance:** A first-time player can identify *who*, *why*, *what*, *by when*, *for how much*, and *accept/decline/offer stock* immediately. All 150 buyers remain in the hidden simulation; trust and legitimate contract behavior stay intact. Test a customer with a deadline, an incompatible stock item, and a resumed/declined offer.
+**Files:** `commission-board.ts`, `commission-board.css`, `customer-book.ts`, `career.ts`, `journal.ts`, customer and collection UI code identified by search, `app.css`, `CHARACTERS.md`, `INPUT_ACTIONS.md`, customer/browser tests.
+
+**Acceptance:** A first-time player can identify *who*, *why*, *what*, *by when*, *for how much*, and *accept/decline/offer stock* immediately. All 150 buyers remain in the hidden simulation; trust and legitimate contract behavior stay intact. Test a customer with a deadline, an incompatible stock item, and a resumed/declined offer. Verify the received/accepted/history split for fresh, active, completed, expired, declined and empty cases; no undiscovered identity or prospective referral is exposed. Check village, personal, named and set orders, completion progress, matching-stock review, local delivery versus explicit courier delivery, and pointer/keyboard/controller parity.
 
 **Stop:** No economic or customer-network changes.
 
 ### UX-04 — Guild Ledger information architecture
+
+**Visual example:** [Open UX-04 concept reference](ux-examples/reference-images/UX-04-guild-ledger.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
 
 **Problem.** The overview mixes apprenticeship, historical achievements, instructions, navigation buttons, travel routes and accounting.
 
@@ -166,6 +184,8 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 ### UX-05 — Contextual stations and workshop affordances
 
+**Visual example:** [Open UX-05 concept reference](ux-examples/reference-images/UX-05-contextual-station.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
+
 **Problem.** Task selection feels abstracted away from physical objects.
 
 **Change.** Clarify the intended mapping: anvil/forge → select/build weapon; furnace → refine/smelt; grindstone and trough → work stages; desk → ledger; storage → materials; weapon rack/display → finished weapons; rest spot → rest; correspondence/atlas → world. **These are example mappings**, not proof the scene already has each object or that new geometry is necessary. Show contextual icons/text only when close and keep accessible informational and assisted-travel routes without remote action bypasses.
@@ -177,6 +197,8 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 **Stop:** Do not add new minigames or stations just to match a sketch.
 
 ### UX-06 — Visual system and typography
+
+**Visual example:** [Open UX-06 concept reference](ux-examples/reference-images/UX-06-style-system.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
 
 **Problem.** Heavy gold frames and repeated embossed buttons flatten visual priority.
 
@@ -190,6 +212,8 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 ### UX-07 — Finished blade presentation
 
+**Visual example:** [Open UX-07 concept reference](ux-examples/reference-images/UX-07-finished-blade.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
+
 **Problem.** Completion and a blade's provenance can be less memorable than material accounting.
 
 **Change.** Reuse the existing inspectable 3D weapon viewer for a short end-of-craft presentation: blade identity, visible geometry, meaningful scores (hammer, quench, grind where stored), grade, maker's mark, and context-sensitive next actions (inspect, sign when eligible, keep, sell, deliver, add to collection when allowed). Avoid inventing numerical attributes if save records don't store them. Preserve rework, set membership, orders, automatic saves and item identity.
@@ -201,6 +225,8 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 **Stop:** No score formula changes.
 
 ### UX-08 — Narrative progression feedback
+
+**Visual example:** [Open UX-08 concept reference](ux-examples/reference-images/UX-08-correspondence.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
 
 **Problem.** Character introductions, referrals and maker's mark recognition are hidden as log entries.
 
@@ -214,6 +240,8 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 
 ### UX-09 — Contextual crafting feedback
 
+**Visual example:** [Open UX-09 concept reference](ux-examples/reference-images/UX-09-crafting-feedback.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
+
 **Problem.** Numerical feedback can be disconnected from anvil, trough and wheel actions.
 
 **Change.** Improve the timing and placement of currently available feedback: visual strike/heat/edge cues, clear miss diagnosis, short restrained reward signal, optional score details. Favor physical feedback rather than modal interruption. Respect existing sound, reduced motion, controller triggers, score windows and deterministic tests.
@@ -225,6 +253,8 @@ Each ticket below is **independently promptable**. Mark **Verified** only after 
 **Stop:** No mechanical rebalance in this UX pass.
 
 ### UX-10 — Environmental progression and playtest
+
+**Visual example:** [Open UX-10 concept reference](ux-examples/reference-images/UX-10-environmental-progression.png) — illustrative only; see [gallery notes](ux-examples/reference-images/README.md).
 
 **Problem.** Smithing advancement is recorded numerically but risks not feeling physically earned.
 
@@ -262,7 +292,8 @@ In JonReacher/Musings, work only inside by-the-sword/ on UX-XX from docs/UX_ROAD
    docs/CAREER_INTERFACES.md, docs/INPUT_ACTIONS.md, docs/DECISIONS.md,
    docs/SESSION_HANDOFF.md, and the nearest relevant tests.
 2. Inspect actual existing behavior and source before editing; document the baseline.
-   The SVGs and images in UX_ROADMAP.md are EXAMPLES ONLY, not literal mockups
+   Open the selected ticket’s PNG and its gallery notes (if linked). The SVGs
+   and images in UX_ROADMAP.md are EXAMPLES ONLY, not literal mockups
    to reproduce, source assets to ship, or new requirements.
 3. Implement ONLY UX-XX. Preserve the visual identity, legitimate routes subject to the critical presence and discovery rules, existing
    story, sandbox decisions, save v14 compatibility, inventory/contract economics,
@@ -292,4 +323,7 @@ and paid work resumption. Implement only UX-00A; report evidence and open a PR.
 | Ticket | State | Evidence |
 | --- | --- | --- |
 | UX-00A through UX-00H | Proposed; critical prerequisites | No implementation or runtime verification in this documentation update. |
-| UX-01 through UX-10 | Proposed; none implemented by this documentation-only PR | This roadmap is planning material. |
+| UX-01 | Owner-approved visual direction; implementation proposed | [Replacement workshop HUD](ux-examples/reference-images/UX-01-workshop-hud.png) retains top menu and bottom-left silver/reputation only. No runtime verification. |
+| UX-02 | Owner-approved Forge visual direction; implementation proposed | [Crafting-only Forge](ux-examples/reference-images/UX-02-forge-crafting.png): Dagger, Axe, Polearm, Mace, Sword, Tools; pre-forge silhouette, finished model only after completion. No runtime verification. |
+| UX-03 | Owner-approved Commissions board visual direction; implementation proposed | [Commissions board](ux-examples/reference-images/UX-03-commissions.png), grouped received offers and accepted work, read-only history, person and complete terms, presence/discovery rules intact. No runtime verification. |
+| UX-04 through UX-10 | Proposed; visual references prepared, no implementation | [Gallery](ux-examples/reference-images/README.md). No gameplay checks. |

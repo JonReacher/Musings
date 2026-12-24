@@ -1360,3 +1360,23 @@ Started `by-the-sword/career-pacing` at `2b63212`, the published build of [#72](
 **Focused Chromium checks.** Customers, consignment, save files, requests, commission board and independent play passed. Three runs exceeded a local 210-second cutoff and passed on rerun without it. A seeded Tier III request recorded 210,000 ms through reload and credited one point in Woolford. A fresh independent smith signed and sold a dagger on day two, then chose Nell in the alternate save. Other browser suites, physical Xbox controls, human progression times and 100-hour variety remain untested in this pass.
 
 **Next check.** Start an independent career with normal supplies in Performance mode at 1280 × 720. Save at the first higher offer and compare its timestamp with the [human check](CAREER_PACING.md#human-check). Continue to both 100s and repeat from the apprenticeship. Record stretches of repeated work, particularly when the next design or more regional standing requires another pair of weapons.
+
+## 2026-12-24 · UX reference images · 1621135
+
+Created eleven annotated 1440 × 900 PNG concepts in [docs/ux-examples/reference-images](ux-examples/reference-images/README.md) for UX-01–10 plus atlas travel (UX-00C/02). Composed existing River Gate captures, portraits, atlas and weapon sample with example UI and schematic craft/display details. Linked each ticket, refreshed the separate UX handoff and session starter, and documented the references' nonbinding status. Actual journey, station presence, unsolicited customer discovery, existing saves and controls remain governed by the written roadmap; the artwork is not a new implementation brief.
+
+Checked all 11 images for dimensions, readable hierarchy, asset visibility and layout; corrected missing portrait/map assets and crop clipping before delivery. Verified relative image and documentation links. No source code, game art, save schema or deployed bundles changed. A fresh live baseline and browser/controller/playtest evidence remain required; no gameplay checks ran or passed for these static concepts.
+
+Next UX action: implement only UX-00A with focused verification; complete UX-00A–H before applying visual references to UX-01–10. Numbered sandbox progress unchanged.
+
+## 2026-12-24 · UX-01 visual refinement and Forge direction
+
+Replaced the UX-01 PNG with the owner-approved bottom-left HUD concept and updated the gallery, ticket, handoff and decisions. Removed the conflicting top-menu replacement direction: retain the existing top menu; show only silver and local reputation in the bottom-left HUD. Documented crafting-only Forge intent under UX-02 after examining `workshop.ts` and `atelier.ts`; detailed visual layout is pending review. No game source or gameplay state changed. UX-00A–H remain prerequisites, and numbered sandbox progress is unchanged. No runtime checks were necessary for this documentation-only change.
+
+## 2026-12-24 · Forge visual approval · d6cc222
+
+Added the owner-approved crafting-only Forge supplementary PNG to UX-02, reordered its family buttons and replaced the finished render with a schematic flat silhouette. Updated roadmap, gallery, decisions and handoff with display-order-only and pre-forge silhouette requirements; checked existing `portraits.ts` selected-part projection and `atelier.ts` design path. Visually inspected the 1648 × 927 reference and checked documentation links/whitespace. No game code, costs, IDs, save state or numbered sandbox progress changed; runtime verification remains for the future UX implementation. Next design review: Commissions; implementation still starts at UX-00A.
+
+## 2026-12-24 · Approve Commissions board and Forge references · cc7a6b6
+
+Added the approved 1648 × 927 Commissions board PNG under UX-03 and linked it as the primary board direction; retain the existing customer encounter concept as a supplemental example. Updated gallery, roadmap, handoff and decisions with received/accepted/history separation and complete term/presence/discovery safeguards. Confirmed the owner-approved UX-02 Forge image already exists on the same branch. Validated 13 reference paths and image dimensions, whitespace, and the docs-only diff. No gameplay or runtime tests performed; no game code, saves or numbered sandbox progress changed. Owner authorized merging the documentation to main. UX-00A remains the next implementation task.

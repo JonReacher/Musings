@@ -5,7 +5,7 @@ Send **“Continue By The Sword.”** Use the current number and title for the c
 
 ## UX improvement sessions
 
-The [UX improvement roadmap](UX_ROADMAP.md) is a **separate, proposed** ticket series (UX-01 through UX-10). It is not part of the completed numbered sandbox sessions. To work on one change, prompt **“Implement By The Sword UX-01”** (substitute the desired ticket), following that ticket's [Codex template](UX_ROADMAP.md#reusable-codex-prompt-one-ticket-at-a-time). Treat all linked example images as **examples, not approved final UI**. Implement one ticket per branch/PR, preserve controller access and v14 saves, record test results, and stop before the next ticket.
+The [UX improvement roadmap](UX_ROADMAP.md) is a **separate, proposed** ticket series (mandatory UX-00A–H, then UX-01 through UX-10). It is not part of the completed numbered sandbox sessions. Begin with **“Implement By The Sword UX-00A”** and complete its presence/discovery prerequisites in order. To work on one later change, prompt **“Implement By The Sword UX-01”** (substitute the desired ticket), following that ticket's [Codex template](UX_ROADMAP.md#reusable-codex-prompt-one-ticket-at-a-time) and linked [visual reference gallery](ux-examples/reference-images/README.md). Treat all linked images as **examples, not approved final UI**. Implement one ticket per branch/PR, preserve controller access and v14 saves, record test results, and stop before the next ticket.
 
 ## Debug sessions
 

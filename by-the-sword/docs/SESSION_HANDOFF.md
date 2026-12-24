@@ -1,5 +1,20 @@
 # By The Sword · Current handoff
 
+## Separate UX workstream · visual reference pack (proposed)
+
+[UX roadmap](UX_ROADMAP.md) now links to thirteen [ticket-specific concept boards](ux-examples/reference-images/README.md). **No UX changes have been implemented or verified by this visual-reference task.** The PNGs are illustrative examples using existing project assets, sample state and schematic details, not screenshots of new gameplay or production UI requirements.
+
+| UX progress | Current state |
+| --- | --- |
+| UX-00A–H | Mandatory presence, travel and organic discovery prerequisites remain proposed. No runtime checks in this docs-only session. |
+| UX-01 | Owner-approved layout direction: existing top menu; small bottom-left box with silver and local reputation only. Implementation remains proposed. |
+| UX-02 | Owner-approved crafting-only Forge direction with a [dedicated visual](ux-examples/reference-images/UX-02-forge-crafting.png). Category display order Dagger, Axe, Polearm, Mace, Sword, Tools; retain live pre-forge silhouette and reveal finished model only after crafting. Implementation proposed. |
+| UX-03 | Owner-approved [Commissions board](ux-examples/reference-images/UX-03-commissions.png): received offers awaiting reply, accepted work and read-only past orders; selected person/terms/actions; no customer directory. Implementation proposed. |
+| UX-04–10 | Visual references ready but detailed owner review remains open; all tickets remain proposed. |
+| Next UX action | Start only [UX-00A](UX_ROADMAP.md#prerequisite-implementation-tickets): audit real station routes/handlers, require physical arrival, and test manual/assisted walk, cancellation, save/reload and Xbox parity. Do not begin later visual work until UX-00H verifies the prerequisite system. |
+
+The numbered sandbox and debug sequence do not advance because of this reference pack. Continue their existing playtest actions below when working on those tracks.
+
 ## Sandbox complete through 36 · Career pacing
 
 [Work independently or learn with the master](../README.md#starting-a-career). Both openings create all [150 buyers across twelve towns](CHARACTERS.md). The same people can offer work, make introductions and remember fittings while the smith learns. First Light ends the guided sequence. The smith keeps the same customer book, obligations and sales.

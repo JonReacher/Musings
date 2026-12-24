@@ -1,0 +1,112 @@
+# By The Sword — UX reference image gallery
+
+> **EXAMPLES ONLY · CONCEPT MOCKUPS · NOT GAMEPLAY.** These 13 PNGs explain the hierarchy and interaction intent for the [UX roadmap](../../UX_ROADMAP.md). They are neither approved final artwork nor screenshots of implemented features. Do not copy their exact text, values, dimensions, layout or controls into the game. Do not ship the boards as game assets.
+
+Most boards are 1440 × 900 with a 1280 × 720 design area. The replacement UX-01, crafting-only Forge and Commissions board references are 1648 × 927. They use the project's existing environment captures, illustrated atlas, portraits, typefaces and weapon-render sample; the UI compositions and schematic craft/rack sketches are new. Some captured environment views are from older project documentation; establish a fresh runtime baseline before editing. All example data (day, time, offer, stock, payment, score, item identity and relationship history) are illustrative unless explicitly identified as a source-derived example. The reference screens show selected states, not exhaustive features. Use the actual game state and existing input/action contract.
+
+**Implementation order:** verify UX-00A–H first. Nothing in these images authorizes remote station work, local town transactions without physical arrival, a customer directory, prospective referral visibility, or soliciting introductions. Known patron history is read-only history, not a lead list. When a letter arrives, show only what its sender actually conveys. Staff trips, couriers and legitimate remote contracts remain explicit exceptions with their own actual rules and costs.
+
+## Ticket-specific reference images
+
+| Ticket | Open the full-size reference | Design emphasis |
+| --- | --- | --- |
+| [UX-01](../../UX_ROADMAP.md#ux-01--workshop-hud-and-navigation) | [Workshop HUD](UX-01-workshop-hud.png) | Owner-approved direction: retain the existing top menu; bottom-left silver and reputation only. |
+| [UX-02](../../UX_ROADMAP.md#ux-02--navigation-audit-and-route-consolidation) | [Physical routes](UX-02-physical-routes.png) · [Atlas supplement](UX-02-atlas-travel.png) · [Crafting-only Forge](UX-02-forge-crafting.png) | Real movement and travel; owner-approved craft-focused Forge with pre-forge silhouette. |
+| [UX-03](../../UX_ROADMAP.md#ux-03--customer-offer-hierarchy) | [Commissions board](UX-03-commissions.png) · [Customer encounter supplement](UX-03-customer-offer.png) | Owner-approved received/accepted/history organization; person and personal need first, complete binding terms and choices. |
+| [UX-04](../../UX_ROADMAP.md#ux-04--guild-ledger-information-architecture) | [Guild ledger](UX-04-guild-ledger.png) | Meaningful news, unfinished work and genuine business records. |
+| [UX-05](../../UX_ROADMAP.md#ux-05--contextual-stations-and-workshop-affordances) | [Contextual station](UX-05-contextual-station.png) | Nearby physical objects reveal their own interaction prompt. |
+| [UX-06](../../UX_ROADMAP.md#ux-06--visual-system-and-typography) | [Style system](UX-06-style-system.png) | Restrained period design, clear focus and primary/secondary hierarchy. |
+| [UX-07](../../UX_ROADMAP.md#ux-07--finished-blade-presentation) | [Finished blade](UX-07-finished-blade.png) | The actual just-finished item is the star. |
+| [UX-08](../../UX_ROADMAP.md#ux-08--narrative-progression-feedback) | [Correspondence](UX-08-correspondence.png) | News arrives unsolicited and can be read later. |
+| [UX-09](../../UX_ROADMAP.md#ux-09--contextual-crafting-feedback) | [Crafting feedback](UX-09-crafting-feedback.png) | Tie outcome and diagnosis to the physical stage. |
+| [UX-10](../../UX_ROADMAP.md#ux-10--environmental-progression-and-playtest) | [Environmental progression](UX-10-environmental-progression.png) | Show earned progress in the same workshop without changing its layout. |
+
+## UX-01 — Workshop HUD
+
+![Example only: owner-approved workshop direction with existing top menu and a compact bottom-left silver/reputation box](UX-01-workshop-hud.png)
+
+The owner approved this layout direction on 2026-12-24. Keep the workshop top menu in its existing position and preserve its controls. The bottom-left box must list only silver and local reputation, using live game values. Remove other permanent exploration chrome, including day/time, stock and stamina readouts; keep that information reachable via appropriate existing accessible screens. Use the near-station state in UX-05 for interaction prompts and contextual stamina feedback when relevant. Keyboard labels are examples of the keyboard state; show the existing appropriate Xbox labels when a controller is active. The scene is pre-existing project material.
+
+## UX-02 — Physical routes
+
+The owner approved the dedicated crafting-only Forge direction with the two refinements illustrated below. Retain crafting selections, requirements and actions; move stock and business controls to the appropriate other contexts. See the detailed UX-02 written intent in the roadmap.
+
+![Example only: manual walking and assisted walking converge at the anvil before Forge actions become available](UX-02-physical-routes.png)
+
+This sequence is a storyboard, not one literal screen. Selecting Walk to Forge closes the destination selector, actually moves the player, and gates local actions on arrival. Confirmations and work actions remain explicit; cancellation or manual takeover leaves the workpiece and resources intact. The older hall image is cropped to focus on the anvil, not a request to change River Gate's geometry.
+
+### Crafting-only Forge supplement (owner-approved direction)
+
+![Example only: crafting-only Forge, categories ordered Dagger, Axe, Polearm, Mace, Sword, Tools, and a large gold pre-forge sword silhouette](UX-02-forge-crafting.png)
+
+Keep the simplified Forge-specific header, weapon-category row, large selected-design silhouette, fitting/part selection and the requirements plus primary forge action at the bottom. The exact UI category order is **Dagger, Axe, Polearm, Mace, Sword, Tools**; preserve family IDs and existing selection state. This screen shows Sword selected as an illustrative state, not a required default. The flat outline in the mockup is a schematic placeholder: retain the game's live geometry-derived selected-part silhouette via `atelier.ts` / `portraits.ts`, including incomplete designs. Do not reveal a finished rendered weapon before crafting it. Only completed work receives the finished 3D reveal in UX-07. During real crafting, retain necessary stage-specific workpiece views. Values are illustrative; use live inventory, costs, skill, stage timing and prerequisites. No stock browsing, pricing, silver, reputation, staff or customer management in the crafting UI. Do not change craft formulas, progression, existing lessons or paid work.
+
+### Atlas journey supplement (also relevant to UX-00B–D)
+
+![Example only: the existing map with the selected Wulfhamstead route and an explicit journey confirmation](UX-02-atlas-travel.png)
+
+This is a **route-focus example**: retain all existing towns, roads, navigation and map art. The selected Acworth–Wulfhamstead route uses the coordinates/68 game miles from [atlas/roads.ts](../../../atlas/roads.ts) and its 3 minutes/mile rule (3 h 24 m). The shown day, departure and fare are illustrative; show live costs, constraints, and the actual computed arrival. No new travel fee is proposed. Skip animation still resolves time/cost; the market and in-person business remain unavailable until arrival. A town marker never discloses undiscovered people.
+
+## UX-03 — Commissions board (owner-approved direction)
+
+![Example only: Commissions board with received offers awaiting reply, accepted work, past orders, selected Edwin request and complete sample terms](UX-03-commissions.png)
+
+The owner approved this single board direction on 2026-12-24. Use only received, unsolicited approaches in Awaiting reply, actual obligations in Accepted work, and read-only records in Past orders. Do not reveal undiscovered people or private prospective referrals. The selected job panel keeps the portrait, character's voice, item, complete contract terms, delivery method/location, deadline and applicable next actions together. Edwin's portrait and line are existing project content; the 37 silver offer, terms, accepted Matthias and Agnes orders and progress are illustrative sample state, not new authored event sequences. Review matching stock is a review, not a remote transaction or automatic acceptance. Accepted work retains the actual start/resume and delivery/courier routes, which must satisfy UX-00A–H. Preserve named, village, personal, matched-set and other existing commission types and all real data. The layout is not a pixel specification.
+
+### Customer encounter / offer conversation supplement
+
+
+![Example only: Edwin's existing portrait, personal need, clear requirements and payment, and distinct commission and stock choices](UX-03-customer-offer.png)
+
+Only show this after an actual visit/received approach. Edwin's portrait and tack-knife line are from the project's assets and character profile; all displayed terms are sample state (including the quoted 37 silver, Common+ quality, Tier I+, flax grip, quench ≥75, material and deadline). In implementation disclose **all** binding terms, delivery options, deposits/balance and exact deadline when applicable. An incompatible stock item must never be silently offered. Details can disclose local demand or bonus economics but not hide the contract. Decline/review behavior follows the real offer state; do not add an introduction action or a customer directory.
+
+## UX-04 — Guild ledger
+
+![Example only: book-like journal, orders, accounts, staff and correspondence categories with latest received letter and current work](UX-04-guild-ledger.png)
+
+The spread is a possible overview, not a prescribed animation or a replacement for the full set of pages. Walk to Forge is assisted walking. Destinations and the atlas provide actual movement, not transactions from the book. Stock, recipes, save/load, historical records, staff, postage/dispatch and all legitimate stations must remain reachable. This example starts from the received Wulfric letter in UX-08; no pending knowledge is displayed.
+
+## UX-05 — Contextual station
+
+![Example only: an interaction prompt attached to the trade stand in River Gate](UX-05-contextual-station.png)
+
+Use existing locations and action IDs where possible. Show the device-appropriate prompt only when the player can interact; remove it on moving away. No new station geometry is required. Read-only inventory or destination selection remains available from the journal; local trade must still enforce both regional and workshop presence as appropriate.
+
+## UX-06 — Style system
+
+![Example only: Cinzel and EB Garamond sample text, restrained palette, primary, secondary, focused and disabled action states](UX-06-style-system.png)
+
+These are visual tokens, not a global retheme. The gold/bronze highlight is earned emphasis or focus, rather than repetitive framing. The focused control has a conspicuous outline as well as color. Inaccessible actions have a clear reason. Keep actual semantic controls, contrast, readable type and mouse/keyboard/Xbox states.
+
+## UX-07 — Finished blade
+
+![Example only: an existing sword-render sample dominates while grade, stored stage scores and next steps are kept in a compact area](UX-07-finished-blade.png)
+
+The sword is a crop of an existing geometry screenshot, not a new design or the actual item associated with sample ID #24. Reuse the live, inspectable model and actual grade/history from the just-completed workpiece. Show only stored scores; offer sign/keep/sell/deliver/collection actions only when authorized by the existing mechanics and presence rules. Do not invent stats, names or new mark eligibility.
+
+## UX-08 — Correspondence
+
+![Example only: non-blocking received-letter alert followed by an opened letter from Wulfric with stated prior work and an atlas route](UX-08-correspondence.png)
+
+The alert and open letter are two separate states shown together for discussion. Wulfric's portrait already exists; the letter wording and Osric→Wulfric event are **hypothetical**, not a new authored script. Reveal the recipient only after an unsolicited approach or letter is actually received. Link the relevant receipt only when evidence exists. Never reveal a queued donor, graph or list of who else might be introduced. A letter from afar is not permission to trade there remotely; plan actual travel or use an existing explicit remote channel.
+
+## UX-09 — Crafting feedback
+
+![Example only: schematic hammer, heat and grinding cues with success and miss diagnosis](UX-09-crafting-feedback.png)
+
+Three separate stages are presented side-by-side. The tool sketches, cue placement and example feedback are not new mini-game mechanics. Preserve the existing timing windows, contact/release, zone advancement, score rules, button mappings, input edges and reduced-motion accessibility. Only expose cues/diagnoses supported by the current stage state, without making the challenge easier through new information or changing the game balance.
+
+## UX-10 — Environmental progression
+
+![Example only: identical River Gate backdrop with illustrative display details progressing from an empty rack to earned blades and a notice](UX-10-environmental-progression.png)
+
+The exterior capture is intentionally repeated as a fixed reference pose. The actual differences are **schematic rack/notice details**: an empty rack, two earned pieces, then additional displayed items and possible prestige detail. These are not new meshes or new milestone rules. Use actual display/inventory/earned status, never just elapsed day counts. Keep collision, performance, save compatibility and the viable independent career. Compare fresh, day-eight and long-running saves and conduct the roadmap's task-based player review.
+
+## Source assets
+
+- [River Gate gate](../../river-gate/gate.jpg), [trade](../../river-gate/trade.jpg), [yard](../../river-gate/yard.jpg) and [older hall capture](../../pass2-hall.jpg) (context only).
+- [Forge background](../../../forge.png), [atlas painting](../../../textures/kingdoms/england.webp).
+- [Edwin](../../../textures/portraits/edwin.webp), [Wulfric](../../../textures/portraits/wulfric.webp), [character profiles](../../CHARACTERS.json).
+- [Existing weapon geometry render](../../geometry-after.jpg) (illustrative crop); bundled Cinzel and EB Garamond.
+
+This is a documentation-only reference pack. No runtime, game implementation, release bundle, or approved art changes. No UX row has been verified by these images.
