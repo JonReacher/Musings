@@ -50,10 +50,10 @@ for (const type of types.keys()) for (const tier of [1,2,3,4,5]) {
     const required = need(type, tier)
     const piece = reserve(required + over, tier, type).pending[0]
     const fraction = piece.challenges.hammer.timing!.fraction
-    close(fraction, type === 3 ? fractions[i] : [.275,.30625,.353125,.4,.43125][i])
+    close(fraction, [3,5].includes(type) ? fractions[i] : [.275,.30625,.353125,.4,.43125][i])
     for (const stage of stages) {
       const c = piece.challenges[stage]
-      assert.deepEqual(c.timing, {version:type === 3 ? 1 : 2, fraction})
+      assert.deepEqual(c.timing, {version:[3,5].includes(type) ? 1 : 2, fraction})
       assert.equal(c.difficulty, required)
       assert.equal(c.ceiling, [1,1,2,2,3][i])
     }
@@ -79,7 +79,7 @@ for (const type of types.keys()) for (const tier of [1,2,3,4,5]) {
     }
   }
 }
-console.log('125 family, tier and proficiency combinations passed both edges and one-ms misses')
+console.log('150 family, tier and proficiency combinations passed both edges and one-ms misses')
 
 // Replay the baseline with each stage reloaded. The old wheel used the
 // ceiling for its sweep so the turn and lift stay at 1/4 and 1/2 respectively.
@@ -166,7 +166,7 @@ s.stock[4] = 4
 assert(acceptCommission(state))
 const persist = () => recordCommissionWork(state)
 for (const id of [1,2]) {
-  assert(beginWork(s, 3, [1,1,1,1], mark, 1, persist, state.active))
+  assert(beginWork(s, state.active.type, [1,1,1,1], mark, 1, persist, state.active))
   assert(resolveStage(state, id, 'hammer', hammer, {strikes:swings(720)}, persist))
   assert(resolveStage(state, id, 'quench', quench, id === 1 ? 100 : progress(3880), persist))
   if (id === 1) {

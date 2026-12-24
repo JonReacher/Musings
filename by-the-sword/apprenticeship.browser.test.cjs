@@ -426,7 +426,7 @@ const stages = require('./quench.cjs')
     delete stable.shop.apprentice.nellVisit
     stable.shop.xp=require('./progression.ts').smithingXP(10)
     stable.shop.stamina=120
-    // Three paid dagger blanks and two swords, including both losses.
+    // Three paid short blades and two swords, including both losses.
     stable.shop.stock[1]=5
     stable.shop.stock[4]=3*2+2*4
     stable.signature={m:16,initials:''}
@@ -486,7 +486,7 @@ const stages = require('./quench.cjs')
     assert.equal(sold.shop.apprentice.sale.id,2)
     assert(!sold.active)
     await page.reload()
-    await begin(3)
+    await begin(5)
     const settings = (await read()).shop.pending[0].challenges
     assert.deepEqual(settings.grind.timing,settings.quench.timing)
     await stages(page)
@@ -499,7 +499,7 @@ const stages = require('./quench.cjs')
     await wait('#brief0')
     assert.match(await page.innerText('#advice'),/Delta mark.*dagger #2/s)
     await page.reload()
-    console.log('Two finished daggers and a public sale brought the invitation on day 12')
+    console.log('A dagger and a knife and a public sale brought the invitation on day 12')
     await click('#brief0')
     await wait('.conversation:has-text("sit on my stool")')
     const accepted = await read()

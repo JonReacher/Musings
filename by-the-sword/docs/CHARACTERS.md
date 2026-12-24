@@ -82,13 +82,13 @@ The [roster](../roster.ts) uses `portraitBasis` from [the profiles](CHARACTERS.j
 | --- | --- | --- | --- | --- | --- |
 | Alda the Eel Catcher | Proposed | Dunstanmere | Dagger (curved blade) | Axe (compact head) | Dagger (flax grip) |
 | Brida the Swineherd | Proposed | Oakhaven | Polearm (winged head) | Dagger (curved blade) | Axe (compact head) |
-| Earl the Peasant | Proposed | Acworth | Dagger (straight blade) | Dagger (short guard) | Dagger (flax grip) |
+| Earl the Peasant | Proposed | Acworth | Knife (sheepsfoot blade) | Knife (short guard) | Knife (flax grip) |
 | Fara the Reed Cutter | Proposed | Bastards Haven | Dagger (curved blade) | Axe (compact head) | Dagger (stepped pommel) |
-| Frida the Goose Girl | Proposed | Brackenford | Dagger (straight blade) | Dagger (short guard) | Dagger (flax grip) |
+| Frida the Goose Girl | Proposed | Brackenford | Knife (sheepsfoot blade) | Knife (short guard) | Knife (flax grip) |
 | Gervase the Kennel Master | Proposed | Ashwold Keep | Polearm (winged head) | Dagger (short guard) | Axe (chestnut binding) |
 | Ida the Orchard Keeper | Proposed | Ashwold Keep | Dagger (straight blade) | Axe (compact head) | Dagger (curved blade) |
 | Maud the Falconer | Proposed | Ashwold Keep | Dagger (short guard) | Dagger (curved blade) | Axe (flax binding) |
-| Tilly the Honey Seller | Proposed | Oakhaven | Dagger (straight blade) | Dagger (curved blade) | Dagger (flax grip) |
+| Tilly the Honey Seller | Proposed | Oakhaven | Knife (sheepsfoot blade) | Knife (drop point blade) | Knife (flax grip) |
 | Ulf the Drover | Repeat buyer | Wulfhamstead | Axe (twin head) | Dagger (plain guard) | Axe (flax binding) |
 | Wynfrith the Shepherdess | Proposed | Wulfhamstead | Dagger (curved blade) | Axe (compact head) | Dagger (plain guard) |
 | Wynneth the Smallholder | Proposed | Stanburh | Dagger (curved blade) | Axe (compact head) | Dagger (chestnut grip) |
@@ -104,9 +104,9 @@ The [roster](../roster.ts) uses `portraitBasis` from [the profiles](CHARACTERS.j
 | Cenric the Shipwright | Repeat buyer | Hrafnaburh | Axe (twin head) | Axe (chestnut binding) | Axe (compact head) |
 | Damon the Musician | Proposed | Dunstanmere | Dagger (short guard) | Dagger (straight blade) | Dagger (plain pommel) |
 | Dunstan the Wheelwright | Proposed | Oakhaven | Axe (compact head) | Dagger (straight blade) | Axe (twin head) |
-| Elsin the Chronicler | Proposed | Eorlstan | Dagger (straight blade) | Dagger (flax grip) | Dagger (curved blade) |
+| Elsin the Chronicler | Proposed | Eorlstan | Knife (sheepsfoot blade) | Knife (flax grip) | Knife (drop point blade) |
 | Fenna the Tanner | Proposed | Thorncastel | Dagger (curved blade) | Axe (shaft with 2 bands) | Dagger (chestnut grip) |
-| Letta the Midwife | Proposed | Ashwold Keep | Dagger (straight blade) | Dagger (flax grip) | Dagger (plain pommel) |
+| Letta the Midwife | Proposed | Ashwold Keep | Knife (sheepsfoot blade) | Knife (flax grip) | Knife (plain pommel) |
 | Mildred the Bookbinder | Proposed | Thornburh | Dagger (straight blade) | Dagger (curved blade) | Dagger (chestnut grip) |
 | Osric the Village Carpenter | Repeat buyer | Acworth | Dagger (straight blade) | Dagger (short guard) | Dagger (flax grip) |
 | Othen the Dyer | Proposed | Wulfhamstead | Dagger (straight blade) | Dagger (chestnut grip) | Axe (twin head) |
@@ -126,7 +126,7 @@ The [roster](../roster.ts) uses `portraitBasis` from [the profiles](CHARACTERS.j
 | Aldith the Collector | Repeat buyer | Wulfhamstead | Dagger (stepped pommel) | Sword (plain guard) | Sword (stepped pommel) |
 | Alys the Barge Owner | Proposed | Brackenford | Axe (twin head) | Polearm (winged head) | Sword (chestnut grip) |
 | Bea the Innkeeper | Proposed | Brackenford | Dagger (curved blade) | Mace (shaft with 2 bands) | Axe (compact head) |
-| Edwin the Stablemaster | Repeat buyer | Acworth | Dagger (flax grip) | Dagger (plain pommel) | Dagger (curved blade) |
+| Edwin the Stablemaster | Repeat buyer | Acworth | Knife (flax grip) | Knife (plain pommel) | Knife (drop point blade) |
 | Githa the Charcoal Seller | Proposed | Oakhaven | Dagger (short guard) | Axe (flax binding) | Mace (crown with 5 flutes) |
 | Grim the Bog Iron Trader | Proposed | Bastards Haven | Axe (twin head) | Mace (shaft with 2 bands) | Polearm (winged head) |
 | Linnet the Packhorse Dealer | Proposed | Wulfhamstead | Axe (flax binding) | Dagger (short guard) | Polearm (leaf head) |

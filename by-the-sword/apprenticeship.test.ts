@@ -221,6 +221,16 @@ function trainLocally(state) {
     }
     assert(deliverTools(state,order))
     assert(!deliverTools(state,order))
+    if (s.shift.deliveries.length===3) {
+      const early=reload(state)
+      early.signature=mark
+      assert(level(early.shop)>=7 && level(early.shop)<10)
+      assert.equal(apprenticeTask(early)[2],'knife')
+      const knife=forge(early,5)
+      assert.equal(early.shop.apprentice.first.id,knife.id)
+      assert.match(sellStock(early,0),/renown/)
+      assert.equal(early.shop.apprentice.sale.type,5)
+    }
   }
   assert.equal(level(s),10)
   assert.equal(s.xp,209)
@@ -298,6 +308,7 @@ for (const count of [1,2]) {
     const before=reload(copy)
     assert.match(apprenticeTask(copy)[1],reason)
     assert(!beginWork(copy.shop,3,plain,mark,1,assert.fail,undefined,undefined,undefined,copy.travel))
+    assert(!beginWork(copy.shop,5,plain,mark,1,assert.fail,undefined,undefined,undefined,copy.travel))
     assert.deepEqual(copy,before)
   }
   blocked(c=>delete c.shop.apprentice.quench,/quench/)
@@ -522,9 +533,9 @@ assert.equal(lessonTiming(3,50,true).fraction,1)
 assert(lessonTiming(0,0,true).fraction<lessonTiming(3,0,false).fraction)
 console.log('Two paid dagger attempts, no renown for rough stock, one step per lesson and frozen reservations passed')
 
-// Branch at the real first dagger. A customer handover can earn the
+// Branch at the first knife. A customer handover can earn the
 // public sale, support a referral and leave an agreement through graduation.
-const first = forge(run,3)
+const first = forge(run,5)
 const trainee = reload(run)
 const person = (s,id) => s.customers.buyers.find(b=>b.id===id)
 assert.equal(trainee.customers.buyers.length,150)
@@ -545,7 +556,7 @@ until(single,19)
 assert(!commission(single))
 until(run,9)
 run.signature = {m:17,initials:''}
-const second = forge(run,3)
+const second = forge(run,5)
 assert.equal(run.shop.apprentice.second.id,second.id)
 assert.equal(run.shop.apprentice.sale.m,16)
 until(run,11)
@@ -594,7 +605,7 @@ assert.equal(commission(late).index,0)
 assert(acceptCommission(late))
 assert.deepEqual(late.shop.apprentice.asides,[])
 assert(buySupply(late,'dagger') && smelt(late.shop,0))
-handOver(late,forge(late,3))
+handOver(late,forge(late,5))
 until(late,24)
 assert.equal(commission(late).index,1)
 handOver(run,run.shop.items[0])

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { disposeScene } from './room'
 import { jobs } from './shift'
-import { priceFactor, ranks, value } from './craft'
+import { knifeType, priceFactor, ranks, shortBlade, value } from './craft'
 import { types } from './smithy'
 
 const rows = [
@@ -11,7 +11,7 @@ const rows = [
       j.count + ' ' + j.name,
       ...priceFactor.map((f) => Math.round(f * j.price)),
     ]),
-  ...[3, 1, 4, 2, 0].map((t) => [
+  ...[knifeType, 3, 1, 4, 2, 0].map((t) => [
     types[t],
     ...ranks.map((_, i) => value(t, 1, i)),
   ]),
@@ -23,7 +23,7 @@ export const market =
 <rect width="740" height="920" fill="url(#p)"/><g fill="none" stroke="#702f19"><rect x="20" y="20" width="700" height="880" stroke-width="6"/><rect x="31" y="31" width="678" height="858"/><path d="M65 165H675M65 235H675M65 740H675"/></g>
 <g font-family="Georgia,serif" text-anchor="middle" fill="#462514">
 <text x="370" y="94" font-size="54" font-weight="bold">Ye Market Rates</text><text x="370" y="139" font-size="31">Ever in demand at River Gate</text>
-${[['Goods', 'Rough', 'Common', 'Fine', 'Master'], ...rows].map((r, i) => r.map((v, j) => `<text x="${[54, 320, 440, 551, 642][j]}" text-anchor="${j ? 'middle' : 'start'}" y="${211 + i * 71}" font-size="${i ? 33 : 27}" fill="${i ? '#462514' : '#782f18'}">${v}</text>`).join('')).join('')}
+${[['Goods', 'Rough', 'Common', 'Fine', 'Master'], ...rows].map((r, i) => r.map((v, j) => `<text x="${[54, 320, 440, 551, 642][j]}" text-anchor="${j ? 'middle' : 'start'}" y="${211 + i * 62}" font-size="${i ? 33 : 27}" fill="${i ? '#462514' : '#782f18'}">${v}</text>`).join('')).join('')}
 <text x="370" y="793" font-size="30">Prices in silver · Tier I · Masterwork at right</text>
 <text x="370" y="846" font-size="29">Sell batches at Production, pieces from Stock.</text></g></svg>`)
 
@@ -117,7 +117,7 @@ export function furnishings(scene, marketAt?: readonly [number, number, number])
 }
 export function best(items, small) {
   return items
-    .filter((a) => a.id && a.parts && (a.type === 3) === small)
+    .filter((a) => a.id && a.parts && shortBlade(a.type) === small)
     .sort((a, b) => b.value - a.value || b.id - a.id)
     .slice(0, 5)
 }

@@ -292,7 +292,7 @@ for (const job of examples) {
   assert(quote.includes('Due day '+due+' if accepted today'))
   assert(quote.includes(job.fee+' silver'))
   assert(quote.includes(job.minimum ? '≥ '+job.minimum : 'no minimum'))
-  assert(quote.includes(job.type === 3 ? 'one signed dagger' : 'one signed sword'))
+  assert(quote.includes(job.index === 0 ? 'one signed knife' : job.index === 4 ? 'one signed dagger' : 'one signed sword'))
   assert.equal(quote.includes('Masterwork required'),job.index===8)
   assert.equal(quote.includes('deposit on acceptance'),!!job.deposit)
   assert(patronTerms(job,11).join(' ').includes('Due day '+(due+1)))

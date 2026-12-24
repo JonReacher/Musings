@@ -2,7 +2,7 @@ import { firstWeapon, daggerWait, decline, earliestVisit, guidedLesson, nextLess
 import { lessonXP } from './opening'
 import { converse } from './conversation'
 import { buyerPortrait } from './buyer-portraits'
-import { need, nominal } from './craft'
+import { knifeType, need, nominal } from './craft'
 import { quenchWindow } from './heat'
 import type { Practice } from './station-lesson'
 import { practiseHammer } from './hammer-ui'
@@ -20,6 +20,7 @@ import type { Aside, Lesson } from './apprenticeship'
 const master = {speaker:'Master Blacksmith', portrait:'master' as const, place:'River Gate · Smithy'}
 const journal = () => document.getElementById('log')!
 export const lessonName = {hammer:'The return stroke', quench:'The quench', grind:'Lifting clear'}
+const knifeDifficulty = need(knifeType,1)
 const daggerDifficulty = need(3,1)
 const instruction = {
   hammer:{
@@ -70,20 +71,21 @@ export function apprenticeTask(state): Task | undefined {
   if (a.training) return workshopTask(s)
   const rest:Task = [4,'Sleep at Rest to recover your stamina.','rest']
   const iron = billets.find(b=>bundles(s,b.id))
-  const cost = forgeCost(3,1,!!iron)
+  const beginner = level(s) < daggerDifficulty
+  const cost = forgeCost(beginner ? knifeType : 3,1,!!iron)
   const needsBars = s.stock[4] < cost.bars
   const skill = level(s)
   const shoes = !a.shoes && !a.replacement
-  const practice = shoes || skill < daggerDifficulty || !ready(s)
+  const practice = shoes || skill < knifeDifficulty || !ready(s)
   const batch = jobs[Number(shoes)]
   const crude = s.stock[3] >= 2
   const salvage = s.items.some(item=>!item.id)
   function buy(fuel=false,tools=false): Task {
     if (!state.silver && s.shift.goods.some((n,i)=>n>=jobs[i].count))
       return [5,'Sell a spare batch in Inventory to pay for supplies.']
-    if (forageOffer(state).allowed) return [2,'Go foraging at Trade to gather supplies for your dagger.','forage']
+    if (forageOffer(state).allowed) return [2,'Go foraging at Trade to gather supplies for your first blade.','forage']
     return fuel ? [2,'Buy charcoal at Trade. Keep one for the Forge.','coal'] :
-      [2,'Buy iron ore at Trade for '+(tools ? 'Tools.' : 'your dagger.'),'ore']
+      [2,'Buy iron ore at Trade for '+(tools ? 'Tools.' : 'your first blade.'),'ore']
   }
   function prepareIron(): Task {
     if (!s.stock[1]) return s.stock[0] >= 2 ?
@@ -105,7 +107,7 @@ export function apprenticeTask(state): Task | undefined {
   const order = nellOrder(state)
   if (order) {
     const need = 'spare' in order ? 'You have enough for the blade. Practise buying '+order.list+'. ' :
-      'You’re short of '+order.list+' for the dagger. '
+      'You’re short of '+order.list+' for your first blade. '
     if (state.silver < order.price) {
       const short = need+'You need '+(order.price-state.silver)+' more silver. '
       const spare = jobs.slice(0,2).find((job,i)=>s.shift.goods[i]>=job.count)
@@ -123,7 +125,7 @@ export function apprenticeTask(state): Task | undefined {
       const job = jobs[order.id]
       if (!order.due && s.shift.goods[order.id] >= orderCount(order))
         return [8,'Open Orders to take and deliver the '+job.name.toLowerCase()+'. Trade will restock the ore.']
-      if (!order.due) return [8,'Take a local tool order. Keep working until Smithing '+daggerDifficulty+' for your dagger.']
+      if (!order.due) return [8,'Take a local tool order. Keep working until Smithing '+knifeDifficulty+' for a knife.']
       if (s.stamina < job.energy) return rest
       if (s.stock[2] < job.ore) return buy(false,true)
       return [3,'Make '+(orderCount(order)-s.shift.goods[order.id])+' '+job.name.toLowerCase()+' at Forge → Tools. Deliver in Orders.',order.id ? 'shoes' : 'nails']
@@ -138,9 +140,10 @@ export function apprenticeTask(state): Task | undefined {
   if (s.stamina < 10) return rest
   if (needsBars || !s.stock[1]) return prepareIron()
   if (!state.signature) return [3,'Choose your mark at the Forge. Trace it or use the step button.','mark']
-  if (s.stamina < cost.energy) return [4,'Rest to recover stamina. Your dagger needs '+cost.energy+'.','rest']
-  return [3,'Open the Forge. Fit four Tier I dagger parts'+
-    (iron && s.stock[4]<2 ? ' and select your '+iron.name+' billet' : '')+'. Then choose Forge Dagger.','dagger']
+  if (s.stamina < cost.energy) return [4,'Rest to recover stamina. Your blade needs '+cost.energy+'.','rest']
+  const blade = beginner ? 'Knife' : 'Dagger'
+  return [3,'Open the Forge. Fit four Tier I '+blade.toLowerCase()+' parts'+
+    (iron && s.stock[4]<2 ? ' and select your '+iron.name+' billet' : '')+'. Then choose Forge '+blade+'.',blade.toLowerCase()]
 }
 
 export function supplyTrip(state, task: Task) {
@@ -171,11 +174,11 @@ export function benchGuide(state, opener: HTMLElement) {
       message:'The first thing a smith learns is how to eat tomorrow. A sack of nails will do it.',
       terms:!a ? [
         'At Forge → Tools, make nails for one ore or horseshoes for two. You can sell them in Inventory.',
-        'Choose your mark at Smithing 5. At 10 you can forge a dagger, at 12 a sword. Nails train to 10 and shoes to 25.',
+        'Choose your mark at Smithing 5. Forge knives at 7, daggers at 10 and swords at 12. Nails train to 10 and shoes to 25.',
         'Smithing '+level(s)+' · '+s.stock[2]+' ore · '+state.silver+' silver',
       ] : [
         'Make nails and four horseshoes at Forge → Tools. The three scrap lessons together earn '+lessonXP+' Smithing XP once.',
-        'Buy supplies from Nell in Wulfhamstead and refine your iron at home. Fill tool orders until you can forge a dagger at Smithing 10.',
+        'Buy supplies from Nell in Wulfhamstead and refine your iron at home. Fill tool orders to reach Smithing 7 for a knife or 10 for a dagger.',
         'Day '+s.day+' · Smithing '+level(s)+' · '+(a.shoes?'Shoes made':'Shoes still needed'),
       ],
     },
@@ -193,7 +196,7 @@ export function benchGuide(state, opener: HTMLElement) {
       message:'My hammer, your mark. If the guard rattles, I’ll know who to send them to.',
       terms:[
         'At Smithing 5, choose your mark at the Forge. Trace it or use the step button.',
-        'Open Forge → Dagger. Choose a Tier I blade, guard, grip and pommel. Keep two wrought bars, one charcoal and '+forgeCost(3,1).energy+' stamina for the job.',
+        'Open Forge → Knife or Dagger. Choose a Tier I blade, guard, grip and pommel. Keep two wrought bars, one charcoal and '+forgeCost(3,1).energy+' stamina for the job.',
         (state.signature?'Mark chosen':'Mark still needed')+' · '+s.stamina+' stamina available',
       ],
     },
@@ -201,8 +204,8 @@ export function benchGuide(state, opener: HTMLElement) {
       heading:'From anvil to wheel', portrait:'master-teaching',
       message:'Try all three on my scrap first. The mistakes are cheaper that way.',
       terms:[
-        'Strike each zone twice on a plain dagger. Start Heat Treat, then Quench in gold. Outside bronze you lose the blade.',
-        'Grind all three sections. Start at 18° on the base and tip, 22° in the center. Lift at 50. Bronze gives a lower score. Finish & stock puts the dagger on your rack.',
+        'Strike each zone twice on a plain knife or dagger. Start Heat Treat, then Quench in gold. Outside bronze you lose the blade.',
+        'Grind all three sections. Start at 18° on the base and tip, 22° in the center. Lift at 50. Bronze gives a lower score. Finish & stock puts the blade on your rack.',
         'Lessons passed · '+stages.filter(key=>progress[key]).length+' of 3',
       ],
     },
@@ -210,10 +213,10 @@ export function benchGuide(state, opener: HTMLElement) {
       heading:'Your first buyer', portrait:'master-edge-proud',
       message:'A blade hanging in the shop tells one man your name. A blade out working tells the whole village.',
       terms:[
-        !a ? 'Sell a marked Common or better dagger from stock for local renown, or compare commission fees and terms before selling.' :
-          'Finish two daggers. Sell a marked Common or better dagger from Stock or Inventory to earn your first renown.',
+        !a ? 'Sell a marked Common or better knife or dagger from stock for local renown, or compare commission fees and terms before selling.' :
+          'Finish two knives or daggers. Sell a marked Common or better knife or dagger from Stock or Inventory to earn your first renown.',
         'When a letter arrives, check the request and time allowed. Accept to start the clock. Hand over a commission through Inventory → Inspect → Deliver.',
-        progress.sale?'Your mark went out on dagger #'+progress.sale.id+'.':'Your first public dagger sale earns one renown.',
+        progress.sale?'Your mark went out on blade #'+progress.sale.id+'.':'Your first public knife or dagger sale earns one renown.',
       ],
     },
   ] as const
@@ -266,7 +269,7 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
       terms:['Hand over ten nails here. Osric pays '+sale+' silver for the batch. No deadline.',
         'The master nods. “Go on, take your pay.”',
         'Next, make nails and horseshoes. Nails stop giving XP at Smithing 10. Horseshoes train to 25.',
-        'Learn on scrap, buy supplies from Nell and come home to refine the iron. Daggers start at Smithing 10, swords at 12.'],
+        'Learn on scrap, buy supplies from Nell and come home to refine the iron. Knives start at Smithing 7, daggers at 10 and swords at 12.'],
       action:'Sell the ten nails',
       confirm() {
         if (!sellGoods(state,0,1)) return
@@ -300,7 +303,7 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
 
 export function bladeLessonsReady(s: Shop) {
   const a = s.apprentice
-  return !!a?.first || (!!a && !a.training && (a.shoes || a.replacement || a.firstLightDelivered) && level(s) >= daggerDifficulty)
+  return !!a?.first || (!!a && !a.training && (a.shoes || a.replacement || a.firstLightDelivered) && level(s) >= knifeDifficulty)
 }
 
 // Challenge settings match the next plain dagger. Rehearsals never grant a second step.
@@ -418,17 +421,17 @@ export function apprenticePage(state, action, commit, study: (stage: Lesson) => 
   if (!state.active && !a.firstLightDelivered && a.invitation == null && !deliver) {
     const wait = daggerWait(s,state.travel)
     if (wait || !bladeLessonsReady(s)) {
-      text += '<small>At the master’s bench</small><p>'+(wait || 'Reach Smithing 10 for your first dagger.')+'</p>'
+      text += '<small>At the master’s bench</small><p>'+(wait || 'Reach Smithing 7 for your first knife.')+'</p>'
     } else if (!a.first && nextLesson(s)) {
-      text += '<small>Before your first dagger</small><p>Pass the three lessons on scrap. Retry any missed section for free.</p>'
+      text += '<small>Before your first blade</small><p>Pass the three lessons on scrap. Retry any missed section for free.</p>'
     } else if (!a.first) {
-      text += '<small>Your first blades</small><p>Finish two practice daggers. Sell one of Common quality or better from Stock.</p>'
+      text += '<small>Your first blades</small><p>Finish two knives or daggers. Sell one of Common quality or better from Stock.</p>'
     } else if (a.first && !a.swordDelivery) {
       text += '<small>Edges at the wheel</small><p>#'+a.first.id+' · '+a.first.grind+'/100'+
-        (a.second?' &nbsp; → &nbsp; #'+a.second.id+' · '+a.second.grind+'/100':' · Try a second dagger')+'</p>'
+        (a.second?' &nbsp; → &nbsp; #'+a.second.id+' · '+a.second.grind+'/100':' · Try a second blade')+'</p>'
     }
     if (a.second && !a.sale)
-      text += '<div class="by">A public sale of a Common or better dagger will get your mark seen.</div>'
+      text += '<div class="by">A public sale of a Common or better knife or dagger will get your mark seen.</div>'
     if (a.sale && !a.accepted)
       text += '<p>Day '+a.sale.day+' · Your mark on #'+a.sale.id+' is making the rounds. +'+(a.sale.renown??1)+' renown.</p>'
     if (a.sale && a.second && !s.pending.length) {

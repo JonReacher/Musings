@@ -5,7 +5,7 @@ import type { Career } from './career'
 import { recordDemand } from './demand'
 import { awardStanding, river } from './transactions'
 import { groups } from './commission-work'
-import { cashPrice, lots } from './craft'
+import { cashPrice, lots, shortBlade } from './craft'
 import { level, take, type Shop } from './smithy'
 import type { Stage, Workpiece } from './workpiece'
 
@@ -20,7 +20,7 @@ type PracticeProgress = {
   hammer?: boolean
   quench?: boolean
   grind?: boolean
-  sale?: { id:number; day:number; m:number; initials:string; renown?:number }
+  sale?: { type:number; id:number; day:number; m:number; initials:string; renown?:number }
 }
 export type Independent = PracticeProgress & {
   declinedUntil?: Record<number, number>
@@ -235,7 +235,7 @@ export function finishAttempt(s: Shop, p: Workpiece, lost: boolean) {
   const a = s.apprentice
   if (!a) return
   if (!lost) a.forged = true
-  if (!lost && p.type === 3 && !p.commission && !a.second) {
+  if (!lost && shortBlade(p.type) && !p.commission && !a.second) {
     const edge = { id:p.id, grind:p.results.grind!.score }
     if (!a.first) a.first = edge
     else a.second = edge
@@ -251,10 +251,10 @@ export function finishAttempt(s: Shop, p: Workpiece, lost: boolean) {
 // after the smith changes their mark or the piece leaves the rack.
 export function spreadWord(s: Shop, item) {
   const a = s.apprentice ?? s.independent
-  if (!a || a.sale || !item.id || item.m == null || item.type !== 3 || item.commission ||
+  if (!a || a.sale || !item.id || item.m == null || !shortBlade(item.type) || item.commission ||
       !['Common','Fine','Masterwork'].includes(item.quality)) return false
   const renown = awardStanding({shop:s},river,1)
-  a.sale = {id:item.id, day:s.day, m:item.m, initials:item.initials ?? '', renown}
+  a.sale = {type:item.type, id:item.id, day:s.day, m:item.m, initials:item.initials ?? '', renown}
   return renown>0
 }
 

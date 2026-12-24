@@ -94,7 +94,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Sleep at the cot at <strong>Rest</strong>. You wake at 07:00 with 120 stamina. Work or travel before sleeping again. You can still save there. A night on the road leaves your stamina unchanged.</p>
 
 <h2 data-topic="Trade">Buying supplies</h2>
-<p><strong>As an apprentice</strong>, buy supplies from Nell and return home before forging your first dagger. After resting, choose <strong>Trade → Travel for supplies</strong> and select Wulfhamstead. Short of silver? Sell ten nails in Inventory first.</p>
+<p><strong>As an apprentice</strong>, buy supplies from Nell and return home before forging your first blade. After resting, choose <strong>Trade → Travel for supplies</strong> and select Wulfhamstead. Short of silver? Sell ten nails in Inventory first.</p>
 <p>At Nell’s stall choose <strong>Buy supplies</strong>. Set iron ore to 1 for one silver, or 2 for two silver to keep a spare. If you already refined enough iron, buy the spare charcoal she suggests.</p>
 <p><strong>Working independently</strong>, you can buy locally at Trade. Order one kind of supply at a time. In other towns you can mix supplies in one basket per visit. If you can’t afford a dagger, check <strong>Trade → Go foraging</strong>.</p>
 
@@ -103,13 +103,13 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Choose <strong>Acworth</strong> to travel home. On the map, use Tab then Enter, or tap the D-pad to preview a town and A to travel. From Acworth tap left for Wulfhamstead, then right for the return trip.</p>
 <p>Esc or B closes the stall, offers the trip home on the map or pauses the wagon on the road. Skipping the ride still takes time. Leave at 07:00, spend 15 minutes buying ore and ride 3 hours 24 minutes each way to get home at <strong>14:03</strong>.</p>
 
-<h2 data-topic="Forge">Your first dagger</h2>
-<p>At <strong>Refine</strong>, turn one ore into two crude iron, then those into two wrought iron bars. Each step burns one charcoal. Keep a third for the Forge. The guided route brings you to Smithing 5. Deliver tools in Orders to reach Smithing 10. Each delivery restocks ore at Trade.</p>
+<h2 data-topic="Forge">Your first blade</h2>
+<p>At <strong>Refine</strong>, turn one ore into two crude iron, then those into two wrought iron bars. Each step burns one charcoal. Keep a third for the Forge. The guided route brings you to Smithing 5. Fill tool orders until Smithing 7 for knives or Smithing 10 for daggers. Each delivery restocks ore at Trade.</p>
 <p><strong>Choose your mark</strong> at the anvil. This is your signature. Trace it once with the pointer or use A to follow the points. New weapons carry it automatically. Change it later with Mark. Earlier pieces keep their signatures.</p>
-<p>At Smithing 10, open <strong>Forge → Dagger</strong>. Fit a blade, guard, grip and pommel (the weight at the end of the grip). Choose the simplest parts, marked Tier I, then select <strong>Forge Dagger</strong>.</p>
+<p>At Smithing 7, open <strong>Forge → Knife</strong> for Osric’s working knife. At Smithing 10, choose <strong>Forge → Dagger</strong> for Nell. Fit a blade, guard, grip and pommel (the weight at the end of the grip). Choose the simplest parts, marked Tier I, then select <strong>Forge Knife</strong> or <strong>Forge Dagger</strong>.</p>
 
 <h2>Finish a blade or come back later</h2>
-<p>Allow <strong>two wrought bars, one charcoal and 40 stamina</strong> for a plain dagger. Strike each section twice, quench in gold and grind all three sections. A clean run takes 4 hours 30 minutes. If you spoil the blade, replace the materials at Trade. Your lessons and trip still count.</p>
+<p>Allow <strong>two wrought bars, one charcoal and 40 stamina</strong> for a plain knife or dagger. Strike each section twice, quench in gold and grind all three sections. A clean run takes 4 hours 30 minutes. If you spoil the blade, replace the materials at Trade. Your lessons and trip still count.</p>
 <p>To pause paid work, choose <strong>Set aside</strong>. Return to the Forge, check the piece number and choose <strong>Resume</strong>. You restart the unfinished stage with the materials you paid for.</p>
 <p>Check <strong>Journal → Recipe book</strong> before changing parts. The highest tier sets the cost. Nails train Smithing to 10 and horseshoes to 25. You can sign at 5 and forge a sword at 12. Refining and smelting train to 30. From there, do all three stages yourself. A design gives XP up to 50 levels above its difficulty. Raise Endurance in Perks to keep learning.</p>
 
@@ -117,8 +117,8 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Choose <strong>Make for stock</strong> to forge for yourself. Stock is what you keep on the rack. Sell from Inventory or save a blade for a customer. Its grade tells you how well you made it, from Rough through Common and Fine to Masterwork.</p>
 <p>Choose <strong>Inventory → Sell</strong> on a weapon. Take 45% now or review a customer’s bid for full pay and one personal trust. For consignment, pick a town and choose Quick, Fair or Ambitious. The merchant shows the daily chance and what you’ll keep after the 15% cut.</p>
 <p>Leave the piece here, travel with it or send a paid assistant on a free horse. You have three spaces across all towns. Each morning, check <strong>Inventory → Consignments</strong> for reports and receipts. Change the price for free, spend time collecting the weapon or take the cash offer. A buyer may later bring it back for sharpening.</p>
-<p>Your first public sale of a signed dagger graded Common or better earns one point of local reputation, called renown. Independent smiths can take sword work from Lady Mara and Iven at Smithing 12.</p>
-<p>As an apprentice, finish two daggers and sell one that qualifies to get word to the mill. From day four, look for Edwin in <strong>Journal → Overview</strong>. Hand over four horseshoes there for nine silver. There’s no deadline. You can sell the shoes earlier and make more or decline the job.</p>
+<p>Your first public sale of a signed knife or dagger graded Common or better earns one point of local reputation, called renown. Independent smiths can take sword work from Lady Mara and Iven at Smithing 12.</p>
+<p>As an apprentice, finish two knives or daggers and sell one that qualifies to get word to the mill. From day four, look for Edwin in <strong>Journal → Overview</strong>. Hand over four horseshoes there for nine silver. There’s no deadline. You can sell the shoes earlier and make more or decline the job.</p>
 
 <h2 data-topic="Jobs">Reading a brief</h2>
 <p>A brief describes the job a customer is offering. Open <strong>Commissions</strong> to see what to make, what the customer will pay and when it’s due. Read the terms below their words before you accept.</p>
@@ -128,7 +128,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <h2>Delivering a commission</h2>
 <p>Choose <strong>Review later</strong> to keep an invitation open. The clock starts when you accept. A deposit is part of the fee paid up front. Lady Mara pays six of her 30 silver when you accept. At handover she pays the other 24 plus the sword’s stock value, the price shown in Inventory.</p>
 <p>Select the order in Commissions and use <strong>Inventory → Inspect</strong> to check the blade. If it falls short, try another piece or check Stock for Rework. If it passes, choose <strong>Deliver</strong>. Match Mara’s River mist finish on time for five extra silver. Late delivery still pays the balance and stock value but earns no finish bonus or trust.</p>
-<p>Working independently? Compare Osric’s deposit with Nell’s higher fee for a dagger with a sharper edge. You can decline a commission for three days and take other work.</p>
+<p>Working independently? Compare Osric’s knife deposit with Nell’s higher fee for a dagger with a sharper edge. You can decline a commission for three days and take other work.</p>
 
 <h2>Other orders and customers</h2>
 <p><strong>Village orders.</strong> Open <strong>Journal → Orders</strong> or Commissions to compare the quantity with your stock. Choose <strong>Deliver from stock</strong> by the end of the day shown. The order expires the next morning.</p>

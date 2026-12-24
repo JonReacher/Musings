@@ -1,4 +1,4 @@
-import {cashPrice} from './craft'
+import {cashPrice,familyOrder,knifeType,shortBlade} from './craft'
 import {fenRoute} from './season-news'
 import {trainer} from './assistants'
 import { spareStamina } from './opening'
@@ -64,7 +64,11 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  atForge=forge
  tools=tool>=0;good=tools?tool:0
  const selected=forgeJob(state)
- plans=types.map((_,i)=>simple(i).fill(0));t=family(selected)??(firstWeapon(state.shop)||state.shop.independent&&level(state.shop)<12?3:0);j=0
+ plans=types.map((_,i)=>simple(i).fill(0))
+ const skill=level(state.shop)
+ const starter=skill<forgeLevel(state.shop,3,1)?knifeType:3
+ t=family(selected)??(firstWeapon(state.shop)||state.shop.independent&&skill<12?starter:0)
+ j=0
  specs.clear();sources.clear()
  if(selected?.draft){
    plans[t]=[...selected.draft.parts]
@@ -142,7 +146,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    !ready(s)?(s.independent?'Reach Smithing 5 to choose a mark':'Make nails and reach Smithing 5'):
    !user.signature?'Choose a mark at the Forge':
    l<required?'Requires Smithing '+required:
-   t===3&&daggerWait(s,state.travel)?daggerWait(s,state.travel):
+   shortBlade(t)&&daggerWait(s,state.travel)?daggerWait(s,state.travel):
    locked?'Learn this tier at Smelt':
    s.stamina<d.energy?'Need '+d.energy+' stamina · Rest at the cot':
    spareStamina(s)<d.energy?'Keep enough stamina for the master’s lessons':
@@ -156,7 +160,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    $('stores').innerHTML=rows.map(([name,text])=>'<div><small>'+name+'</small>'+text+'</div>').join('')
  }
  $('aTop').innerHTML=crafting ? '<button id="leave">← Workshop</button><h2>Forge</h2><b id="forgeSkill">Smithing '+l+'</b>' : '<div><small>River Gate · '+(user.succession?'Eadric':'Career')+'</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" '+(stock||tools?'':'hidden')+'>Design</button><button id="leave">Exit ×</button></div>'
- $('families').innerHTML=[3,1,2,4,0].map(i=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+(crafting?'':image(sample(i)))+'<span>'+types[i]+'</span></button>').join('')+
+ $('families').innerHTML=familyOrder.map(i=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+(crafting?'':image(sample(i)))+'<span>'+types[i]+'</span></button>').join('')+
  '<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+(crafting?'':goodsIcon(1))+'<span>Tools</span></button>'+
  (crafting?'':'<button id="stock" class="'+(stock?'lit':'')+'">'+emblem('display')+'<span>Stock · '+inventoryCount(s)+'</span></button>')
  root.querySelectorAll('#families button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
@@ -292,10 +296,10 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  list.scrollTop=old
  const metal=[source && source.name+' billet',d.bars && d.bars+' '+materials[d.mat]].filter(Boolean).join(' + ')
  $('purchase').innerHTML='<div role="status">'+(msg||(set?'Reserved · Manage this set in Inventory':!stock?(reason||metal+' · '+d.charcoal+' charcoal · '+d.energy+' stamina'):item?.returnDeal?'Heirloom · '+(item.honor?.name??item.name):item?'Appraisal · '+(item.value||5)+' silver':'Choose Design to begin'))+'</div>'+
- (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?.returnDeal?'<button id="viewSet">Matched sets</button>':item?'<div class="sale">'+(item.id&&[0,3].includes(item.type)?'<button id="commission">Commission</button>':'')+'<button id="sellA">Cash · '+cashPrice(item)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
- const missing = !stock && t===3 && !reason && nextLesson(s)
+ (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?.returnDeal?'<button id="viewSet">Matched sets</button>':item?'<div class="sale">'+(item.id&&(item.type===0||shortBlade(item.type))?'<button id="commission">Commission</button>':'')+'<button id="sellA">Cash · '+cashPrice(item)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
+ const missing = !stock && shortBlade(t) && !reason && nextLesson(s)
  if(missing){
-   $('purchase').querySelector('[role=status]').textContent='Before your first dagger · Free practice on scrap'
+   $('purchase').querySelector('[role=status]').textContent='Before your first blade · Free practice on scrap'
    $('makeA').textContent='Learn · '+lessonName[missing]
  }
  stage.style.visibility=stock&&piece?'visible':'hidden'
@@ -361,7 +365,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  if(a.source!=null){sources.set(t,a.source);rememberDesign()}
  if(b.id==='makeA'){
    if(!inForge())return
-   const missing=t===3 && nextLesson(s)
+   const missing=shortBlade(t) && nextLesson(s)
    if(missing)return lesson(missing,true)
    const order=linked()
    if(beginWork(s,t,plans[t],state.signature,1,()=>{

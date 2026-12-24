@@ -153,26 +153,26 @@
       "purse": 32,
       "needs": [
         {
-          "type": 3,
+          "type": 5,
           "slot": 0,
           "part": 1,
-          "weapon": "Dagger",
-          "fitting": "Straight blade",
+          "weapon": "Knife",
+          "fitting": "Sheepsfoot blade",
           "line": "The miller takes my grain by the sack. I want to cut his knots without wasting good cord."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 1,
           "part": 6,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Short guard",
           "line": "My sickle leaves a blister here. Give my thumb a little room."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 2,
           "part": 6,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Flax grip",
           "line": "My boy has his own strip of land now. Give him a grip he can spot in the furrows."
         }
@@ -189,7 +189,7 @@
       "scripted": false,
       "homeBasis": "Proposed",
       "weapons": [
-        "Dagger"
+        "Knife"
       ],
       "sex": "Male",
       "portraitBasis": "Sheet 1",
@@ -274,26 +274,26 @@
       "purse": 31,
       "needs": [
         {
-          "type": 3,
+          "type": 5,
           "slot": 0,
           "part": 1,
-          "weapon": "Dagger",
-          "fitting": "Straight blade",
+          "weapon": "Knife",
+          "fitting": "Sheepsfoot blade",
           "line": "I cut the best quills for the abbey school. They pay for straight splits."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 1,
           "part": 6,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Short guard",
           "line": "The goose goes under one arm. The knife has to come out without catching my apron."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 2,
           "part": 6,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Flax grip",
           "line": "My brother wants his own now. Pale as a feather, he says."
         }
@@ -310,7 +310,7 @@
       "scripted": false,
       "homeBasis": "Proposed",
       "weapons": [
-        "Dagger"
+        "Knife"
       ],
       "sex": "Female",
       "portraitBasis": "Sheet 4",
@@ -518,26 +518,26 @@
       "purse": 34,
       "needs": [
         {
-          "type": 3,
+          "type": 5,
           "slot": 0,
           "part": 1,
-          "weapon": "Dagger",
-          "fitting": "Straight blade",
+          "weapon": "Knife",
+          "fitting": "Sheepsfoot blade",
           "line": "The buyer wants comb cut to fit a square jar."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 0,
           "part": 6,
-          "weapon": "Dagger",
-          "fitting": "Curved blade",
+          "weapon": "Knife",
+          "fitting": "Drop point blade",
           "line": "I need a curved knife for the old hollow tree. I leave the bees their share."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 2,
           "part": 6,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Flax grip",
           "line": "My sister wraps her hive tools in flax. I’m joining her come spring."
         }
@@ -554,7 +554,7 @@
       "scripted": false,
       "homeBasis": "Proposed",
       "weapons": [
-        "Dagger"
+        "Knife"
       ],
       "sex": "Female",
       "portraitBasis": "Sheet 6",
@@ -1196,27 +1196,27 @@
       "purse": 37,
       "needs": [
         {
-          "type": 3,
+          "type": 5,
           "slot": 0,
           "part": 1,
-          "weapon": "Dagger",
-          "fitting": "Straight blade",
+          "weapon": "Knife",
+          "fitting": "Sheepsfoot blade",
           "line": "My penknife must split a quill right down the shaft."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 2,
           "part": 6,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Flax grip",
           "line": "I lost the last one among the ink pots. Pale linen this time."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 0,
           "part": 6,
-          "weapon": "Dagger",
-          "fitting": "Curved blade",
+          "weapon": "Knife",
+          "fitting": "Drop point blade",
           "line": "My pupil cuts parchment from a roll. A little curve keeps the end down."
         }
       ],
@@ -1232,7 +1232,7 @@
       "scripted": false,
       "homeBasis": "Proposed",
       "weapons": [
-        "Dagger"
+        "Knife"
       ],
       "sex": "Male",
       "portraitBasis": "Sheet 7",
@@ -1317,26 +1317,26 @@
       "purse": 36,
       "needs": [
         {
-          "type": 3,
+          "type": 5,
           "slot": 0,
           "part": 1,
-          "weapon": "Dagger",
-          "fitting": "Straight blade",
+          "weapon": "Knife",
+          "fitting": "Sheepsfoot blade",
           "line": "A straight knife. I cut new ties from a single strip of linen."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 2,
           "part": 6,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Flax grip",
           "line": "I find my tools by candlelight. Flax is best."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 3,
           "part": 1,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Plain pommel",
           "line": "Make the end smooth for my assistant. Her bag is thin."
         }
@@ -1353,7 +1353,7 @@
       "scripted": false,
       "homeBasis": "Proposed",
       "weapons": [
-        "Dagger"
+        "Knife"
       ],
       "sex": "Female",
       "portraitBasis": "Sheet 5",
@@ -2250,27 +2250,27 @@
       "purse": 31,
       "needs": [
         {
-          "type": 3,
+          "type": 5,
           "slot": 2,
           "part": 6,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Flax grip",
           "line": "The lads share a tack knife. I can find a flax grip in dark straw."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 3,
           "part": 1,
-          "weapon": "Dagger",
+          "weapon": "Knife",
           "fitting": "Plain pommel",
           "line": "I lost my belt knife galloping the south road. A plain pommel sits snug in my palm."
         },
         {
-          "type": 3,
+          "type": 5,
           "slot": 0,
           "part": 6,
-          "weapon": "Dagger",
-          "fitting": "Curved blade",
+          "weapon": "Knife",
+          "fitting": "Drop point blade",
           "line": "Cutting a horse free, I want a curved blade to lift the strap away from the skin."
         }
       ],
@@ -2287,7 +2287,7 @@
       "scripted": true,
       "homeBasis": "Buyer record",
       "weapons": [
-        "Dagger"
+        "Knife"
       ],
       "sex": "Male",
       "portraitBasis": "Sheet 1",

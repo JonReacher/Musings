@@ -181,7 +181,7 @@ assert.deepEqual(loaded,sold)
 loaded.shop.serial = 0
 restoreSerials(loaded)
 assert.equal(loaded.shop.serial,1)
-forge(loaded,3,[1,1,1,1])
+forge(loaded,5,[1,1,1,1])
 assert(!quote(loaded,'nell'))
 assert(acceptCommission(loaded,0))
 const commissioned = deliver(loaded,false,loaded.shop.items[0])

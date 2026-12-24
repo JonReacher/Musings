@@ -7,11 +7,17 @@ export const toolBatches = [
   { name: 'Horseshoes', count: 4, price: 7, ore: 2, energy: 11 },
 ]
 export const charcoalBatch = { wood: 2, energy: 10 }
-const base = [12, 30, 70, 10, 50]
+// Keep saved family IDs independent of their order in the workshop.
+export const knifeType = 5
+export const familyOrder = [knifeType, 3, 1, 2, 4, 0] as const
+export const shortBlade = (type:number) => type === knifeType || type === 3
+// Preserve the existing seed bit for each family in both kinds of market.
+export const marketVariant = (seed:number,type:number) => (seed >>> [1,2,3,0,4,5][type]) & 1
+const base = [12, 30, 70, 10, 50, 7]
 export const need = (t, k) => base[t] + (k - 1) * 15
-export const time = (t, k) => [10, 7, 9, 6, 8][t] * (1 + (k - 1) / 4)
+export const time = (t, k) => [10, 7, 9, 6, 8, 5][t] * (1 + (k - 1) / 4)
 export const value = (t, k, q) =>
-  Math.round([85, 31, 65, 19, 47][t] * (1 + (k - 1) * 0.65) * priceFactor[q])
+  Math.round([85, 31, 65, 19, 47, 14][t] * (1 + (k - 1) * 0.65) * priceFactor[q])
 export const nominal = (skill, target) =>
   skill < target ? 0 : Math.min(3, 1 + Math.floor((skill - target) / 25))
 export function roll(skill, target, r = Math.random()) {

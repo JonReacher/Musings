@@ -3,11 +3,11 @@ import {creditLessons,spareStamina,spareStock} from './opening'
 import {reserved, type WeaponSet} from './sets'
 import {barsPerBillet,billet,bundles} from './billets'
 import {partName} from './partNames'
-import {charcoalBatch,need,ranks,value} from './craft'
+import {charcoalBatch,knifeType,need,ranks,value} from './craft'
 // Fictional game economy. All values are abstract inventory units.
 export const materials=['Hardwood','Charcoal','Iron ore','Crude iron','Wrought iron','Iron','Steel','Fine steel','Thamaskene steel']
-export const types=['Sword','Axe','Polearm','Dagger','Mace']
-export const slots=[['Blade','Guard','Grip','Pommel'],['Head','Shaft','Binding'],['Head','Shaft','Banner'],['Blade','Guard','Grip','Pommel'],['Crown','Shaft','Binding']]
+export const types=['Sword','Axe','Polearm','Dagger','Mace','Knife']
+export const slots=[['Blade','Guard','Grip','Pommel'],['Head','Shaft','Binding'],['Head','Shaft','Banner'],['Blade','Guard','Grip','Pommel'],['Crown','Shaft','Binding'],['Blade','Guard','Grip','Pommel']]
 export const tiers=['I','II','III','IV','V']
 export const grade=(v:number)=>(v-1)%5+1
 export function migrate(s:Shop){
@@ -132,7 +132,7 @@ export function smelt(s:Shop,i:number){
  return result}
 // Indexed by weapon family, like types and slots. A named billet covers
 // two bars of a single Tier I piece. The rest comes from ordinary stock.
-const barsByFamily=[4,3,2,2,3]
+const barsByFamily=[4,3,2,2,3,2]
 export function forgeCost(type:number,tier:number,useBillet=false){
  const bars=barsByFamily[type]
  return {
@@ -142,7 +142,10 @@ export function forgeCost(type:number,tier:number,useBillet=false){
 }
 export function design(t:number,p:number[],source?:string){
  const tier=Math.max(...p.map(grade)),d=need(t,tier),[b,g,h,a=1]=p.map(v=>grade(v)+(v>5?.5:0))
- return {tier,d,...forgeCost(t,tier,!!source),stats:[12+t*3+b*5,48+g*3+h-b,36+h*4+a,45+t*19+b*4+g,(1+(b+g+t)*.15).toFixed(2),28+a*3+h*2+g]}
+ // The appended knife ID is unrelated to weapon size. Keep its shorter
+ // length and lighter weight separate from the original family ratings.
+ const size=t===knifeType?-1:t
+ return {tier,d,...forgeCost(t,tier,!!source),stats:[12+size*3+b*5,48+g*3+h-b,36+h*4+a,45+size*19+b*4+g,(1+(b+g+size)*.15).toFixed(2),28+a*3+h*2+g]}
 }
 export function forgeLevel(s:Shop,type:number,tier:number){
  return Math.max(need(type,tier),s.legacyDesigns?0:designLevels[tier])

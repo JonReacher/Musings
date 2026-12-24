@@ -21,8 +21,8 @@ const { installPad } = require('./pad-fixture.cjs')
       toolDays:[1,3,4], edwin:'delivered', nextDay:7, asides:[], lateKnives:0, invitation:0,
       first:{id:6,grind:86},second:{id:9,grind:80},sale:{id:6,day:8,m:16,initials:''},
     }, items:[{
-      id:9, type:3, tier:1, name:'Common Dagger', quality:'Common', parts:[1,1,1,1],
-      m:17, initials:'', value:19, origin:{forge:'River Gate',day:10},
+      id:9, type:5, tier:1, name:'Common Knife', quality:'Common', parts:[1,1,1,1],
+      m:17, initials:'', value:14, origin:{forge:'River Gate',day:10},
       results:{hammer:{score:85},quench:{score:90},grind:{score:80}},
     }]})
     await page.addInitScript(save=>{
@@ -72,13 +72,13 @@ const { installPad } = require('./pad-fixture.cjs')
     await click('#deliver')
     await wait('.conversation .primary:focus')
     const paid = await read()
-    assert.equal(paid.silver,riding.silver+39)
+    assert.equal(paid.silver,riding.silver+34)
     assert.deepEqual(paid.shop.shift.staff,riding.shop.shift.staff)
     assert.equal(paid.archive[0].id,9)
     assert.equal(paid.shop.apprentice.sale.id,6)
     assert.equal(paid.incident.itemId,9)
     assert(!paid.incident.decision)
-    assert.match(await talk.innerText(),/ferry rope.*Dagger #9.*Lozenge.*39 silver/is)
+    assert.match(await talk.innerText(),/ferry rope.*Knife #9.*Lozenge.*34 silver/is)
     await shot('warning')
     await reply('Because of · #9')
     assert.match(await talk.innerText(),/The working knife.*Day 12.*letter-2.*deal-5/is)

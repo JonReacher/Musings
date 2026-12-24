@@ -66,12 +66,17 @@ const pole = [
 ]
 const banner = dye
 const crown = Array.from({ length: 10 }, (_, i) => i + 5 + ' flutes')
+const knife = [
+  'Sheepsfoot', 'Paring', 'Butcher', 'Utility', 'Cleaver',
+  'Drop point', 'Skinning', 'Clip point', 'Belly', 'Trailing point',
+]
 const designs = [
   [blade, guard, grip, pommel],
   [axe, shaft, wrap],
   [pole, shaft, banner],
   [blade, guard, grip, pommel],
   [crown, shaft, wrap],
+  [knife, guard, grip, pommel],
 ]
 export function partName(family: number, slot: number, id: number) {
   return designs[family]?.[slot]?.[id - 1] || ''

@@ -1,3 +1,4 @@
+import { marketVariant } from './craft'
 import { post } from './cashbook'
 import { spreadWord } from './apprenticeship'
 import type { Career, Piece } from './career'
@@ -25,8 +26,8 @@ export function marketStock(state:Career) {
 export function marketPrice(state:Career, regionId:string, type:number, part:number, value:number) {
   const market = markets.find(m => m.id === regionId)!
   const local = regionId === river
-  // The lowest bit chooses daggers. The next four choose the other families.
-  const variant = (state.customers!.seed >>> [1,2,3,0,4][type]) & 1
+  // The lowest bit chooses daggers. The next five choose the other families.
+  const variant = marketVariant(state.customers!.seed,type)
   const preferred = grade(part) + ((variant === 0) === local ? 0 : 5)
   const war = embargo(state.shop!)
   const muster = war?.town===market.kingdom && war.weapon===type ? musterPremium : 0

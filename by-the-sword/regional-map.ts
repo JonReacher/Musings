@@ -118,7 +118,7 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
       converse({
         speaker:stop.contact, portrait:'nell', place:stop.name+' market · '+stop.kingdom,
         message:'I’ll weigh the iron. You count the coins. I once sold a smith so much ore he had to come back and beg me for charcoal.',
-        heading:'Supplies for your first dagger',
+        heading:'Supplies for your first blade',
         terms:[
           state.silver+' silver in hand · You need '+order.list+' for '+order.price+' silver.',
           short>0 ? 'You’re '+short+' silver short. Head home to Acworth and sell a spare batch in Inventory.' :

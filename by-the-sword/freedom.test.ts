@@ -4,11 +4,11 @@ import { marketPrice, regionalQuote, sellAtMarket } from './regional-markets'
 import { parseSave, serializeSave } from './save-file'
 import { river } from './transactions'
 import { newCareer } from './new-career'
-import { acceptCommission, declineOffer, deliver, offers } from './career'
+import { acceptCommission, declineOffer, deliver, evaluatePatron, offers } from './career'
 import { invite, passSection, sellStock } from './apprenticeship'
 import { nextMorning, forge, reload } from './campaign-fixture'
 import { smithingXP, weeklyLimit } from './progression'
-import { fresh, level, ready, refine } from './smithy'
+import { canForge, fresh, level, ready, refine } from './smithy'
 import { acceptOrder, deliver as deliverTools, offers as localOrders, advanceWork, buySupply, forage, init, rest } from './shift'
 import { produce, sellGoods } from './toolGoods'
 import { localStock } from './supplies'
@@ -43,10 +43,24 @@ console.log('Independent opening, ordinary pay, paid restock and reload passed')
 
 // Only commissioned work from a fresh start. The first delivery opens
 // Edwin through Osric, and a receipt cannot pay twice.
+// Before and after each unlock, the letter and the paid recipe agree.
+for (const xp of [139,140,199,200]) {
+  const smith = newCareer('independent',22)
+  smith.shop.xp = xp
+  smith.shop.stock[1] = 1
+  smith.shop.stock[4] = 2
+  smith.signature = {m:16,initials:''}
+  for (const [type,index,threshold] of [[5,0,140],[3,4,200]]) {
+    assert.equal(canForge(smith.shop,type,[1,1,1,1],smith.signature,1),xp>=threshold)
+    assert.equal(offers(smith).some(o=>o.index===index && o.type===type),xp>=threshold)
+    assert.equal(!!acceptCommission(reload(smith),index),xp>=threshold)
+  }
+}
+
 const saved = newCareer('independent',22)
 const bench = saved.shop
 for (const i of [0,1,0,0,0,0,0]) {
-  assert.deepEqual(offers(saved),[])
+  assert.deepEqual(offers(saved).map(j=>j.index),level(bench)<7?[]:[0])
   const order = localOrders(bench).find(o=>o.id===i)
   assert(order && acceptOrder(bench,order))
   const {batches} = order
@@ -60,6 +74,34 @@ for (const i of [0,1,0,0,0,0,0]) {
   assert(!deliverTools(saved,order))
   assert.equal(localStock(bench).metal,ore+batches*(i ? 2 : 1))
   assert.deepEqual(bench.shift.goods,[0,0])
+  if (bench.shift.deliveries.length===5) {
+    // Take the knife letter as soon as the paid orders allow it.
+    const early = reload(saved)
+    assert.equal(early.shop.xp,141)
+    assert.equal(level(early.shop),7)
+    assert.deepEqual(offers(early).map(j=>[j.title,j.type]),[['The working knife',5]])
+    assert(!acceptCommission(early,4))
+    assert(acceptCommission(early,0))
+    assert(rest(early))
+    assert(buySupply(early,'ore'))
+    for (const recipe of [0,1,2]) {
+      assert(refine(early.shop,recipe))
+      advanceWork(early,30)
+    }
+    early.signature = {m:16,initials:''}
+    const parts = [1,1,1,1]
+    assert(!canForge(early.shop,3,parts,early.signature,1))
+    const knife = forge(early,5,parts,undefined,early.active)
+    assert.equal(knife.name,'Common Knife')
+    const loaded = parseSave(serializeSave({name:'Mill knife',date:1,data:early})).data
+    const paid = deliver(loaded,false,loaded.shop.items[0])
+    assert.equal(paid.archive[0].type,5)
+    assert.equal(paid.archive[0].id,knife.id)
+    assert.equal(paid.shop.day,2)
+    assert.equal(paid.shop.xp,183)
+    assert(localOrders(paid.shop).length>0)
+    assert(paid.silver>0 && !paid.shop.items.length)
+  }
 }
 assert.equal(saved.silver,54)
 assert.equal(bench.xp,smithingXP(10))
@@ -76,7 +118,11 @@ saved.signature = {m:16,initials:''}
 const mill = offers(saved)[0]
 assert(declineOffer(saved,mill,2))
 assert(!declineOffer(saved,mill,2))
+const millRun = reload(saved)
+const millKnife = forge(millRun,5,[1,1,1,1])
 const item = forge(saved,3,[1,1,1,1])
+assert(!evaluatePatron(mill,item).accepted)
+assert(!evaluatePatron(offers(saved).find(j=>j.index===4),millKnife).accepted)
 assert.equal(item.m,16)
 assert(!item.commission)
 assert.equal(saved.shop.day,2)
@@ -101,7 +147,7 @@ assert(sellGoods(rack,0,1))
 assert(rack.silver>0)
 console.log('Signed stock dagger, one public sale and continued local work passed')
 
-// Starting with the same piece, wait for the refusal to expire. Compare
+// Starting with the same resources, wait for the refusal to expire. Compare
 // the recipients, prices, regional standing, recommendations and next work.
 const stale = offers(saved).find(j=>j.index===4)!
 rest(saved)
@@ -111,7 +157,8 @@ nextMorning(saved)
 assert.equal(saved.shop.day,5)
 assert(!declineOffer(saved,stale,2))
 function sellTo(index:number) {
-  const customer = reload(saved)
+  const customer = reload(index===0?millRun:saved)
+  if (index===0) while (customer.shop.day<5) nextMorning(customer)
   const price = customer.silver
   assert(acceptCommission(customer,index))
   const {deposit,orderId,due} = customer.active
@@ -124,7 +171,8 @@ function sellTo(index:number) {
   const paid = reload(deliver(loaded,false,loaded.shop.items[0]))
   assert.equal(paid.silver,price+deposit+paid.archive[0].paid)
   assert.equal(paid.shop.items.length,0)
-  assert.equal(paid.archive[0].id,item.id)
+  assert.equal(paid.archive[0].id,index===0?millKnife.id:item.id)
+  assert.equal(paid.archive[0].type,index===0?5:3)
   assert.equal(paid.archive[0].m,item.m)
   assert(!paid.active && !paid.shop.apprentice && !paid.incident && !paid.shop.independent.sale)
   assert.equal(paid.dealSerial,1)
@@ -149,7 +197,7 @@ assert.equal(local.active.title,'First Light')
 assert.deepEqual(offers(reload(local)),offers(local))
 assert(acceptCommission(merchant,1))
 assert.doesNotMatch(merchant.active.brief,/Osric/)
-console.log('Same dagger, different buyers, price, opportunities and standing. Declined Mara and took Iven’s order.')
+console.log('Knife or dagger, different buyers, price, opportunities and standing. Declined Mara and took Iven’s order.')
 
 // A full weekly allowance blocks only renown. The buyer still pays,
 // refers the smith, and supplies the market with the next paid lot.

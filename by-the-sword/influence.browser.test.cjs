@@ -4,7 +4,7 @@ const { chromium } = require('playwright')
 const { seed, workshopUrl } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
-// Two knives and two different swords. All choices about witnesses,
+// A knife, a dagger and two different swords. All choices about witnesses,
 // service, sales and reparation are made through the player controls.
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
@@ -16,9 +16,9 @@ buildSync({
     const s = workshop(22,smithingXP(12))
     s.silver = 12
     s.customers.toolDays = {1:1}
-    forge(s,3,[1,1,1,1])
-    const knife = forge(s,3,[1,6,1,1])
-    showDraw(s,knife.id,guardOf(knife))
+    forge(s,5,[1,1,1,1])
+    const dagger = forge(s,3,[1,6,1,1])
+    showDraw(s,dagger.id,guardOf(dagger))
     rest(s)
     forge(s,0,[1,6,1,1])
     rest(s)
@@ -81,11 +81,11 @@ buildSync({
     await page.locator('#audienceNote').scrollIntoViewIfNeeded()
     await shot('showing')
     page.once('dialog',d=>d.dismiss())
-    await click('[data-quote="1"]')
+    await click('[data-quote="0"]')
     assert.deepEqual(await read(),before)
-    await confirm('[data-quote="1"]')
+    await confirm('[data-quote="0"]')
     const sold = await read()
-    assert.equal(sold.silver,25)
+    assert.equal(sold.silver,20)
     assert.equal(sold.accounts.expenses,-12)
     await review('wren')
     assert.match(await page.innerText('.serviceOffer'),/56 silver.*grind ≥ 90/s)

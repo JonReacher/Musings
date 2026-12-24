@@ -21,7 +21,7 @@ function identifyOrders(x) {
     o.orderId ??= 'village-'+(x.orderSerial=(x.orderSerial??0)+1)
   }
 }
-import { emblem, roll, ranks, record, lots, toolBatches, charcoalBatch } from './craft'
+import { emblem, knifeType, roll, ranks, record, lots, toolBatches, charcoalBatch } from './craft'
 import { forgeLevel, level, materials, recipes } from './smithy'
 export const minutesPerSecond = 15
 export const jobs = [
@@ -240,6 +240,7 @@ export function goal(s) {
   const l = level(s)
   const milestones: [number,string][] = [
     [5, 'Choose your mark'],
+    [forgeLevel(s,knifeType,1), 'First knife'],
     [10, 'First dagger'],
     [12, 'First sword'],
     [30, 'Visiting customers and axes'],

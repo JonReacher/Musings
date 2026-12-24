@@ -148,7 +148,7 @@ for (const mode of ['scrap','assistant','group']) {
   assert.equal(s.xp,smithingXP(30)+(mode==='group'?23:0))
 }
 
-// Supply even the diagrams. Search all 25 designs at each decision. The
+// Supply even the diagrams. Search all 30 designs at each decision. The
 // highest legal tier maximizes XP per completion, subject to training caps.
 // The cheap strategy minimizes stamina first, even after a family caps out.
 const designs = slots.flatMap((row,type)=>[1,2,3,4,5].map(tier=>{
@@ -165,11 +165,11 @@ for (const mode of ['highest','cheap','osric','both']) {
   while (personal ? s.shift.rep<100 : level(s)<100) {
     assert(s.handForged<250)
     if (points(s)>0) s.end++
-    const open = designs.filter(a=>level(s)<a.d+50 &&
+    const open = designs.filter(a=>(!personal || a.type===5) && level(s)<a.d+50 &&
       canForge({...s,stamina:120},a.type,a.parts,state.signature,1))
     const best = open.sort((a,b)=>mode==='cheap' ? a.energy-b.energy || b.tier-a.tier :
       b.tier-a.tier || a.energy-b.energy)[0]
-    const pick = mode==='osric' || at100 ? designs.find(d=>d.type===3 && d.tier===1)! : best
+    const pick = mode==='osric' || at100 ? designs.find(d=>d.type===5 && d.tier===1)! : best
     fuel(state,pick.energy)
     if (personal) assert(acceptCommission(state,0))
     const item = forge(state,pick.type,pick.parts)
@@ -185,7 +185,7 @@ for (const mode of ['highest','cheap','osric','both']) {
   if (mode==='highest') assert.equal(at100,172)
   if (mode==='cheap') assert.equal(at100,228)
   if (personal) assert.equal(s.handForged,190)
-  if (mode==='osric') assert.equal(level(s),60)
+  if (mode==='osric') assert.equal(level(s),57)
   if (mode==='both') {
     assert.deepEqual(gates.map(g=>g[1]),[40,71,109,172])
     assert.equal(state.milestones!.smithing100Ms,172*perWeapon)

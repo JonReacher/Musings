@@ -118,7 +118,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       <h2>${client(job)}</h2><strong>${title(job)}</strong>${cause}<p>“${order ? order.line : job.brief}”</p>
       <div class="orderTerms"><small>Requirements &amp; delivery</small><br>${terms.join('<br>')}<br>Hand over at River Gate.
       ${market ? '<br>Delivery earns standing in '+market.name : ''}</div>
-      ${job.witnessId ? '<p>Recognized your mark on dagger #'+job.witnessId+'</p>' : ''}`
+      ${job.witnessId ? '<p>Recognized your mark on '+types[job.witnessType??3].toLowerCase()+' #'+job.witnessId+'</p>' : ''}`
     if (!village && patronPortrait(job.index) && !job.due) {
       const id = job.cause ? 'meetWatch' : job.index === 1 ? 'meetMara' : 'meetIven'
       const referral = introductionFor(state, job.index)

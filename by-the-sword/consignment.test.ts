@@ -197,7 +197,9 @@ console.log('36 worlds ·',owners.size,'sword owners. Price changed outcomes. Id
 
 // The back alley can put a knife in Wren's hands. Only an actual
 // witness can break first call. The agreed price and order must survive.
-const underworld = rack()
+const underworld = workshop(22,smithingXP(12))
+const workKnife = forge(underworld,5,plain)
+assert(stallQuote(underworld,workKnife,'Acworth','Fair').chance>0)
 underworld.customers.toolDays = {1:1}
 const edwin = underworld.customers.buyers.find(b=>b.id==='edwin')!
 assert(sellToCustomer(underworld,customerQuotes(underworld,edwin)[0],

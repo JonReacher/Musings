@@ -26,12 +26,12 @@ function terms(plan: Plan) {
 }
 
 export const incidentLabel = (event: Incident) =>
-  (event.decision ? 'Your plan' : 'The master’s warning') + ' · Dagger #' + event.itemId
+  (event.decision ? 'Your plan' : 'The master’s warning') + ' · Knife #' + event.itemId
 
 export function readIncident(state: Career, returnTo: HTMLElement, save: () => void, stored: () => boolean) {
   const sale = disputedSale(state), event = state.incident
   if (!event || !sale) return
-  const knife = 'Dagger #' + sale.id + ' · ' + names[sale.m] + ' mark' + (sale.initials ? ' · ' + sale.initials : '')
+  const knife = 'Knife #' + sale.id + ' · ' + names[sale.m] + ' mark' + (sale.initials ? ' · ' + sale.initials : '')
   const handover = 'Day ' + sale.day + ' · Osric paid ' + sale.paid + ' silver at handover.'
   const cause = { label:'Because of · #' + sale.id, choose:receipt }
   const recovery = 'The master will keep the rest of your stock at River Gate until you return.'

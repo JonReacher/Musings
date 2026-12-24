@@ -79,6 +79,11 @@ buildSync({
     assert.equal(await page.inputValue('#marketItem'),'1')
     assert.match(await page.innerText(home),/9 silver.*3 sold here.*day 9.*Curved blade.*14 silver/is)
     assert.match(await page.innerText('.marketPlan'),/Straight blade.*River Gate \+1.*Woolford \+3 after freight/i)
+    assert.deepEqual(await page.locator('#sampleFamily option').allTextContents(),
+      ['Knife','Dagger','Axe','Polearm','Mace','Sword'])
+    await page.selectOption('#sampleFamily','5')
+    assert.match(await page.innerText('.marketPlan'),/Sheepsfoot blade.*River Gate.*Woolford/i)
+    await page.selectOption('#sampleFamily','3')
     await page.selectOption('#samplePart','6')
     assert.match(await page.innerText('.marketPlan'),/Curved blade.*River Gate \+6.*Woolford \+7 after freight/i)
     await shot('local-demand')

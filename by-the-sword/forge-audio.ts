@@ -1,3 +1,4 @@
+import { shortBlade } from './craft'
 import { soundEnabled } from './soundtrack'
 
 let context: AudioContext | undefined
@@ -62,7 +63,7 @@ function prepare(src: string, loopStart?: number) {
 
 export function prepareQuench(type: number) {
   // The current polearm designs are leaf and winged spears.
-  return prepare(type === 2 || type === 3
+  return prepare(type === 2 || shortBlade(type)
     ? 'audio/quench-knife.wav?v=3ccf6843f8ed'
     : 'audio/quench-metal.wav?v=df4c37a7cac3')
 }
