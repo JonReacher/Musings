@@ -3,7 +3,7 @@ import { post } from './cashbook'
 import { learning, spreadWord } from './apprenticeship'
 import { ranks } from './craft'
 import { dismantle, members, memberWeight, pairing, reserved, setValue } from './sets'
-import { changeReputation, claimItem, reputation, river } from './transactions'
+import { awardStanding, claimItem, orderReward, reputation, river } from './transactions'
 import { transferRecord } from './provenance'
 
 export const negotiatingStanding = 4
@@ -76,7 +76,7 @@ export function priceSet(state,set,items,buyer:Buyer,higher:boolean) {
 }
 type Quote = NonNullable<ReturnType<typeof quoteSet>>
 export type SetSale = {
-  dealId:string; day:number; rider?:string; client:string; regionId:string; quote:Quote
+  standing?:number; dealId:string; day:number; rider?:string; client:string; regionId:string; quote:Quote
   items:import('./career').Piece[]
 }
 
@@ -99,16 +99,16 @@ export function recordSetSale(state, now:Quote, pieces, rider?:string) {
   const buyer = buyers[now.buyer]
   const serial = (state.dealSerial ?? 0) + 1
   const dealId = 'deal-' + serial
+  const localMark = pieces.some(piece=>spreadWord(s,piece)) && buyer.region===river ? 1 : 0
+  const standing = localMark + awardStanding(state,buyer.region,orderReward(pieces)-localMark)
   const sale = {
-    dealId, day:s.day, ...(rider && {rider}), client:buyer.name, regionId:buyer.region, quote:now,
+    standing, dealId, day:s.day, ...(rider && {rider}), client:buyer.name, regionId:buyer.region, quote:now,
     items:pieces.map(item=>transferRecord(item,dealId,s.day,buyer.name)),
   }
   if (now.orderId) delete state.pairOrder
   state.dealSerial = serial
   ;(state.setSales ??= []).unshift(sale)
   if (!rider) post(state,'sales',now.price,buyer.name+' · matched set')
-  for (const piece of pieces) spreadWord(s,piece)
-  changeReputation(state,buyer.region,1)
 }
 
 export function collection(state) {

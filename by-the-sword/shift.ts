@@ -8,7 +8,7 @@ import { billet, billets, bundles, concessionPrice, fenIron } from './billets'
 import { supplies, supplyOffer, supplyQuantity, fenUnclaimed, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
 import { reserved } from './sets'
 import { settleGifts } from './gifts'
-import {river,transferItem,changeReputation,calendarMinute} from './transactions'
+import {river,transferItem,awardStanding,orderReward,calendarMinute} from './transactions'
 import { changeSeason, embargo } from './seasons'
 import { settleStalls } from './consignment'
 import { settleContests } from './contests'
@@ -78,7 +78,6 @@ export const visitors = [
     ],
     100,
     3,
-    2,
   ],
   [
     'Edwin',
@@ -90,7 +89,6 @@ export const visitors = [
     ],
     24,
     2,
-    3,
   ],
   [
     'Matthias',
@@ -102,7 +100,6 @@ export const visitors = [
     ],
     3,
     2,
-    4,
   ],
   [
     'Agnes',
@@ -114,7 +111,6 @@ export const visitors = [
     ],
     1,
     4,
-    8,
   ],
 ] as const
 export function init(s) {
@@ -204,10 +200,11 @@ export function goal(s) {
     [12, 'First sword'],
     [30, 'Visiting customers and axes'],
     [40, 'Fine steel'],
-    [50, 'First mace'],
-    [70, 'First polearm'],
-    [72, 'Tier V swords'],
+    [50, 'Maces and Tier II designs'],
+    [70, 'Polearms and Tier III designs'],
     [75, 'More discoveries'],
+    [80, 'Tier IV designs'],
+    [100, 'Tier V designs'],
     [122, 'Masterwork Tier V swords'],
     [125, 'Lower refining costs'],
   ]
@@ -215,7 +212,7 @@ export function goal(s) {
   if (l >= 25 + s.end * 25) return 'Raise Endurance in Perks to keep learning'
   return next
     ? next[1] + ' at Smithing ' + next[0]
-    : 'Next goal · Earn ' + (s.shift.rep + 1) + ' renown'
+    : s.shift.rep >= 100 ? 'Full renown at River Gate' : 'Next goal · Earn ' + (s.shift.rep + 1) + ' renown'
 }
 export function clock(s) {
   const m = Math.floor(init(s).minute),
@@ -303,10 +300,11 @@ function advanceInterval(state, crew, minutes) {
     advanceQueues(state, crew, untilMidnight)
     minutes -= untilMidnight
     // Resolve news through midnight before the next day's visitor eligibility.
-    settlePatrol(state, s.day * 1440)
+    settlePatrol(state, s.day * 1440 - 1)
     settleContests(state, s.day * 1440)
     x.minute = 0
     s.day++
+    settlePatrol(state, calendarMinute(s))
     settleGifts(state)
     changeSeason(state)
     for (const {person, w} of crew) {
@@ -438,7 +436,7 @@ export function deliver(state, o) {
   const s = state.shop,
     x = init(s),
     i = o.id,
-    [name, , , n, , rep] = visitors[i]
+    [name, , , n] = visitors[i]
   if (!x.orders.includes(o) || !(o.due > s.day)) return ''
   const items = []
   if (i < 2) {
@@ -452,8 +450,8 @@ export function deliver(state, o) {
   unlink(s, o.orderId)
   post(state,'sales',o.pay,name+' · village order')
   x.deliveries ??= []
-  x.deliveries.push({...o,items,day:s.day})
-  changeReputation(state,o.regionId,rep)
+  const rep = awardStanding(state,o.regionId,orderReward(items))
+  x.deliveries.push({...o,items,day:s.day,standing:rep})
   x.relations[i]++
   x.orders.splice(x.orders.indexOf(o), 1)
   return name + ' paid ' + o.pay + ' silver · +' + rep + ' renown'

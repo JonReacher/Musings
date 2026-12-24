@@ -17,12 +17,15 @@ import {
   settleGifts,
   stock,
 } from './gifts'
-import { calendarMinute, reputation } from './transactions'
+import { calendarMinute, earnedThisWeek, reputation } from './transactions'
 import { types } from './smithy'
+import { weeklyLimit } from './progression'
 import { visitors } from './shift'
 import { nellOrder } from './supplies'
 import { supplyShop } from './supply-shop'
 
+// Original receipts predate the saved amount.
+const legacyVillageStanding = [2,3,4,8]
 const escape = (value: unknown) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 const date = (minutes: number) =>
   'Day ' +
@@ -46,12 +49,12 @@ function deliveries(state, region: string) {
         const visitor = visitors[o.id]
         return visitor
           ? `<p>Day ${o.day} · ${visitor[0]} received ${o.items?.length ? o.items.map(label).join(', ') : visitor[3] + (o.id === 0 ? ' nails' : ' horseshoes')}.
-      +${visitor[5]} standing · +1 trust (now ${state.shop.shift.relations[o.id]})</p>`
+      +${o.standing ?? legacyVillageStanding[o.id]} standing · +1 trust (now ${state.shop.shift.relations[o.id]})</p>`
           : ''
       })
       .join('') +
     pairs.map(sale=>'<p>Day '+sale.day+' · '+sale.client+' · '+escape(sale.quote.name)+
-      ' · '+sale.quote.price+' silver · +1 standing</p>').join('')+
+      ' · '+sale.quote.price+' silver · +'+(sale.standing ?? 1)+' standing</p>').join('')+
     commissions
       .map(
         (p) => `<p>${escape(p.client || p.patronId)} ·
@@ -212,7 +215,7 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
             escape(g.reply) +
             '”' +
             (g.recognition != null ? ' +' + g.recognition + ' standing here.' : '') +
-            (g.introduction ? ' +1 standing in ' + place(g.introduction)?.name + '.' : '')
+            (g.introduction ? ' +'+(g.linkedStanding ?? 1)+' standing in ' + place(g.introduction)?.name + '.' : '')
           : 'En route · Due ' + date(g.arrival)
       }</p>`,
       )
@@ -221,7 +224,7 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
       .filter((g) => g.introduction === d.id)
       .map(
         (g) =>
-          `<p>${date(g.arrival)} · +1 standing from ${place(g.regionId)?.contact}’s recommendation
+          `<p>${date(g.arrival)} · +${g.linkedStanding ?? 1} standing from ${place(g.regionId)?.contact}’s recommendation
       after receiving ${label(g.item)}.</p>`,
       )
       .join('')
@@ -236,11 +239,11 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
         })
         .join('')}</div>
       <div role="status">${message}</div>
-      <h3>${d.name}, ${d.kingdom}</h3><p>${d.kind} · ${reputation(state, d.id)} standing</p>
+      <h3>${d.name}, ${d.kingdom}</h3><p>${d.kind} · ${reputation(state, d.id)} standing · +${earnedThisWeek(state.shop,d.id)}/${weeklyLimit} this week</p>
       ${
         available
           ? `<p><b>${d.contact}</b> · Trust ${state.trust?.[d.patron] ?? 0} · Seeks a ${types[d.type].toLowerCase()} with ${d.taste}
-        (${d.stage} 70+ when recorded). ${addressed.some((g) => g.recognition) ? 'Recognises your mark.' : ''}</p>
+        (${d.stage} 70+ when recorded). ${addressed.some((g) => g.displayed || g.recognition) ? 'Recognises your mark.' : ''}</p>
         <p>${date(now)} · ${state.silver} silver in hand · Courier ${d.fee} silver · Due ${date(now + d.minutes)}</p>
         ${
           items.length

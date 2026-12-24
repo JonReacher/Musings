@@ -49,10 +49,12 @@ import {assistantRoster} from './assistant-roster'
 import {busy,work,localQuote,forage,advanceWork,forecast,clock,init,duration,type LocalGood} from './shift'
 import {firstPerson} from './first'
 import {emblem,spread} from './journal'
+import {smithingXP,standingLimit,weeklyLimit} from './progression'
+import {earnedThisWeek,river} from './transactions'
 import {recipeBook} from './recipe-book'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
-import {materials as mat,forgeCost,types,perks,level,points,limit,ready,skill,stamina,cost,refiningCosts,canRefine,refine,smelt} from './smithy'
+import {materials as mat,forgeCost,types,tiers,perks,level,points,limit,ready,skill,stamina,cost,refiningCosts,canRefine,refine,smelt} from './smithy'
 
 const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Village orders',13:'Recipe book',14:'Accounts'}
 for(const station of stations){
@@ -299,6 +301,7 @@ function independentPage(){
    'Restock at Trade · '+supply.metal+' metal '+(supply.metal===1?'lot':'lots')+' left this week.'
  const work=level(s)<10?'Sell nails or horseshoes at Forge → Tools. Choose your mark at Smithing 5. Daggers open at 10, swords at 12.':
    !state.signature?'Choose your mark at the Forge to sign your work.':
+   sale?.renown===0?'Dagger #'+sale.id+' carried your mark. Renown was at its limit.':
    sale?'Dagger #'+sale.id+' earned one renown at River Gate on day '+sale.day+'.':
    'A marked Common or better dagger sold from stock earns one renown the first time.'
  const leads=s.shift.rep<2&&level(s)<12?'Sword work · Reach Smithing 12, or earn renown for Lady Mara (1) and Iven (2).':''
@@ -442,7 +445,7 @@ const clockTimer=setInterval(()=>{
  hud()
 },500)
 function refinery(){
- return worker()+refiningCosts(s).map((recipe,i)=>{
+ return worker()+'<p>Refining trains Smithing to 30.</p>'+refiningCosts(s).map((recipe,i)=>{
  const {input:[a,n],output:[b,k],min,energy,charcoal,crude}=recipe
  const seconds=duration(s,!i?2.5:i<4?3.5:5)
  const ok=canRefine(s,recipe)
@@ -456,7 +459,7 @@ function refinery(){
  }),ok,'ref'+i)
  }).join('')}
 function smelter(){
- return worker()+'<p>One piece per firing.</p>'+
+ return worker()+'<p>One piece per firing. Smelting trains Smithing to 30. Discover tiers II–V at Smithing 50, 70, 80 and 100.</p>'+
  (s.items.map((item,i)=>{
  const energy=cost(s,16)
  if(item.returnDeal)return '<p>Heirloom · #'+item.id+' · Kept at River Gate</p>'
@@ -655,9 +658,19 @@ function pack(){
  (a.returnDeal?'<span>Heirloom · Keep or pair</span>':(a.id&&state.customers?link('Sell →',()=>openStalls(a),'sell'+i):
  link('Cash · '+cashPrice(a),()=>{if(s.items[i]===a)commit(sellStock(state,i))},'cash'+i))+link('Smelt →',()=>go(1))))+'</div><hr>').join('')||'<p>No weapons in stock.</p>')],['Supplies',bag()+marketsButton()])}
 function perksPanel(){
- return spread(['Endurance','<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP</p>'+
+ const opened=tiers.slice(1).flatMap((label,i)=>{
+   const ms=state.milestones?.tierOpenedMs[i+2]
+   if(ms==null)return []
+   const minutes=Math.floor(ms/60000)
+   return [label+' · '+Math.floor(minutes/60)+'h '+minutes%60+'m']
+ })
+ return spread(['Endurance','<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP'+(level(s)<limit(s)?' · '+(smithingXP(level(s)+1)-s.xp)+' to next level':'')+'</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+
- '<div class="by">Earn a point every 15 levels. Nails train to 10, horseshoes to 25. Forged designs train 50 levels past their requirement.</div>'],['Unlocks',
+ '<div class="by">Earn a point every 15 levels. Nails train to 10, horseshoes to 25. Finish all three stages yourself to train up to 50 levels past the design difficulty.</div>'+
+ '<p>River Gate renown '+s.shift.rep+'/100 · +'+earnedThisWeek(s,river)+'/'+weeklyLimit+' this week<br>'+
+ s.handForged+' weapons by hand · Standing limit '+standingLimit(s.handForged,s.priorStanding)+
+ '<br>First 10 open. Beyond that, allow '+Math.max(5,s.priorStanding??0)+' plus one per pair made by hand.</p>'+
+ (opened.length?'<p>First customer offers · Play time<br>'+opened.join('<br>')+'</p>':'')],['Unlocks',
  perks.map(([v,n,d])=>'<p>'+(level(s)>=v?'✓ ':'')+v+' · '+n+'</p><div class="by">'+d+'</div>').join('')+
  employed(s).map(person=>{
    const w=assistantState(s,person)

@@ -6,7 +6,7 @@ import { planContest } from './contests'
 import { distantScore, goodScore, openToWork } from './referrals'
 import { firstOwnerId, recordedSword, resaleFunds, type Resale } from './sword-history'
 import { grade } from './smithy'
-import { calendarMinute } from './transactions'
+import { calendarMinute, tierUnlocked } from './transactions'
 
 export { currentOwner, resaleFor, resaleFunds, trackable, type Resale } from './sword-history'
 type Bid = Omit<Resale,'dealId'> & {request:CustomerRequest; score:number}
@@ -37,7 +37,7 @@ export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] 
 
   return world.buyers.flatMap(b => {
     // An earned name can travel beyond the original owner's circle.
-    if (!purpose[b.id] || b.id === original.patronId || (!original.honor && !seller?.contacts.includes(b.id)) ||
+    if (!purpose[b.id] || !tierUnlocked(state,b.regionId,tier) || b.id === original.patronId || (!original.honor && !seller?.contacts.includes(b.id)) ||
         returnDay(b) > s.day || !openToWork(state,b.id)) return []
     const {stage,budget} = b
     const need = nextNeed(b)

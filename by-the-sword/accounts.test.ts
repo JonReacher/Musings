@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { nextMorning, forge, reload } from './campaign-fixture'
 import { accounts } from './accounts'
@@ -125,7 +126,7 @@ assert.equal(initial.book.recent.length,12)
 assert.equal(initial.book.sales,rich.silver)
 assert.equal(quote(rich),undefined)
 const tight = servedWorld(42)
-tight.shop.xp = 620
+tight.shop.xp = smithingXP(62)
 assert(secureIron(tight))
 assert.equal(regular(tight).price,172)
 assert(!quote(tight))

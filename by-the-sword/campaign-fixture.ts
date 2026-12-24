@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { rebelSeat } from './atlas/roads'
 import type { Career } from './career'
@@ -17,9 +18,10 @@ export function nextMorning(state) {
 
 export function smith() {
   const shop = fresh()
-  Object.assign(shop, { items: [], xp: 1000, end: 4, practice: 1, stock: Array(9).fill(24) })
+  Object.assign(shop, { items: [], xp: smithingXP(100), end: 4, practice: 1, stock: Array(9).fill(24) })
   for (const family of shop.parts) for (const slot of family) slot.push(2)
-  init(shop)
+  init(shop).rep = 15 // Eligible for the Tier II household letters.
+  shop.handForged = 100
   const state: any = {
     version: 14, shop, count: 6, silver: 100, finish: 0, skill: 5, royal: true,
     signature: { m: 16, initials: 'A' }, archive: [{ patronId: 'enid', title: 'Old letter' }],

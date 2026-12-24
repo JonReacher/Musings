@@ -1,3 +1,4 @@
+import { fullStanding, weeklyLimit } from './progression'
 import { validReturns } from './returns'
 import { validSeasons } from './seasons'
 import { validShowings } from './influence'
@@ -47,7 +48,24 @@ function validWork(group:Shop['pending']) {
     stages.includes(p.stage) && record(p.results) && record(p.challenges?.[p.stage]))
 }
 
+function validProgress(c:Career) {
+  const time = n => Number.isFinite(n) && n>=0
+  if (c.playMs !== undefined && !time(c.playMs)) return false
+  const m = c.milestones
+  if (m === undefined) return true
+  const observed = n => n === null || (time(n) && n <= (c.playMs ?? 0))
+  return record(m) && [m.designMs,m.renownMs,m.tierOpenedMs].every(times =>
+    record(times) && Object.entries(times).every(([k,v])=>/^[1-5]$/.test(k) && observed(v))) &&
+    [m.smithing100Ms,m.renown100Ms].every(v=>v===undefined || observed(v))
+}
+
 function validShop(s:Shop) {
+  if (s.xpCurve !== undefined && (s.xpCurve !== 1 || !whole(s.handForged))) return false
+  if (s.legacyDesigns !== undefined && typeof s.legacyDesigns !== 'boolean') return false
+  if (s.priorStanding !== undefined && (!whole(s.priorStanding) || s.priorStanding>fullStanding)) return false
+  const week = s.standingWeek
+  if (week !== undefined && (!record(week) || !whole(week.week) || week.week>Math.floor((s.day-1)/7) ||
+      !record(week.earned) || !Object.values(week.earned).every(n=>whole(n) && n<=weeklyLimit))) return false
   if (!whole(s.day) || s.day < 1 || !whole(s.xp) || !whole(s.end) || !Number.isFinite(s.stamina) ||
       !inventory(s.stock,materials.length) || !records(s.items)) return false
   if (!Array.isArray(s.parts) || !s.parts.length || s.parts.length > slots.length ||
@@ -66,7 +84,7 @@ function validShop(s:Shop) {
 }
 
 function validCareer(c:Career) {
-  if (!record(c) || !safeData(c) ||
+  if (!record(c) || !safeData(c) || !validProgress(c) ||
       (c.version !== undefined && (!whole(c.version) || c.version > saveVersion)) ||
       !whole(c.count) || !whole(c.skill) || !whole(c.silver) || !whole(c.finish) || c.finish > 2 ||
       typeof c.royal !== 'boolean' || !records(c.archive) ||

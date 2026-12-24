@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { fresh, migrate } from './smithy'
 import { beginWork, resolveStage, abandon, timed, remainingEnergy } from './workpiece'
@@ -9,7 +10,7 @@ import { dispatchGift, answerGift, reputation, claimItem, calendarMinute } from 
 const stamp = { m: 16, initials: '' },
   parts = [1, 1, 1, 1]
 const shop = fresh()
-Object.assign(shop, { xp: 1600, end: 8, practice: 1, items: [] })
+Object.assign(shop, { xp: smithingXP(160), end: 8, practice: 1, items: [] })
 shop.stock.fill(8)
 init(shop)
 let state = { shop, silver: 10 },
@@ -82,7 +83,7 @@ console.log('Transfer, shipment reload, arrival and one reply passed')
 for (const [type,bars] of [4,3,2,2,3].entries()) {
   for (let tier=1; tier<=5; tier++) {
     const bench = fresh()
-    Object.assign(bench,{practice:1,xp:1800,end:8,items:[]})
+    Object.assign(bench,{practice:1,xp:smithingXP(180),end:8,items:[]})
     init(bench)
     const plan = bench.parts[type].map(() => 1)
     plan[1] = tier + 5

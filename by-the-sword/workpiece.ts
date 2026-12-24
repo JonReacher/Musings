@@ -233,10 +233,19 @@ export function resolveStage<T>(
   const next = stages[stages.indexOf(stage) + 1]
   s.pending = []
   const finished = []
+  let trained = false
   group.forEach((p, i) => {
     const r = (p.results[stage] = results[i])
     const { tier, d } = design(p.type, p.parts)
-    spend(s, p.challenges[stage].stamina, next ? 0 : 28 + tier * 7, true, d + 50)
+    // Legacy groups share one trace. A failed grind or a worker's earlier
+    // stage must not turn a single pass into a full weapon's training.
+    const personal = !next && !trained && r.disposition === 'continue' &&
+      stages.every(key => !p.results[key]?.assistant)
+    spend(s, p.challenges[stage].stamina, personal ? 28 + tier * 7 : 0, true, d + 50)
+    if (personal) {
+      trained = true
+      s.handForged++
+    }
     if (r.disposition === 'scrap') return
     if (next) {
       p.stage = next

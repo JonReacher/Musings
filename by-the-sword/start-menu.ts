@@ -111,7 +111,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <h2>Finish a blade or come back later</h2>
 <p>Allow <strong>two wrought bars, one charcoal and 40 stamina</strong> for a plain dagger. Strike each section twice, quench in gold and grind all three sections. A clean run takes 4 hours 30 minutes. If you spoil the blade, replace the materials at Trade. Your lessons and trip still count.</p>
 <p>To pause paid work, choose <strong>Set aside</strong>. Return to the Forge, check the piece number and choose <strong>Resume</strong>. You restart the unfinished stage with the materials you paid for.</p>
-<p>Check <strong>Journal → Recipe book</strong> before changing parts. The highest tier sets the cost. Nails train Smithing to 10 and horseshoes to 25. You can sign at 5 and forge a sword at 12.</p>
+<p>Check <strong>Journal → Recipe book</strong> before changing parts. The highest tier sets the cost. Nails train Smithing to 10 and horseshoes to 25. You can sign at 5 and forge a sword at 12. Refining and smelting train to 30. From there, do all three stages yourself. A design gives XP up to 50 levels above its difficulty. Raise Endurance in Perks to keep learning.</p>
 
 <h2>Keep or sell your work</h2>
 <p>Choose <strong>Make for stock</strong> to forge for yourself. Stock is what you keep on the rack. Sell from Inventory or save a blade for a customer. Its grade tells you how well you made it, from Rough through Common and Fine to Masterwork.</p>
@@ -133,7 +133,9 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <h2>Other orders and customers</h2>
 <p><strong>Village orders.</strong> Open <strong>Journal → Orders</strong> or Commissions to compare the quantity with your stock. Choose <strong>Deliver from stock</strong> by the end of the day shown. The order expires the next morning.</p>
 <p><strong>Personal requests.</strong> Open <strong>Commissions → Customers</strong> from either start. Check the required parts, grade and scores. Compare the fixed price with the separate offer to buy from stock. Choose <strong>Make for stock</strong> at the Forge and leave the piece unequipped and outside any set. Deliver it in Customers for the agreed total. There’s no deadline.</p>
-<p><strong>Higher tiers.</strong> Improve Smithing and earn renown at River Gate or standing in the buyer’s region. Buyers ask for higher tiers and pay more when their purse allows. Learn designs at Smelt. Keep the requested fittings and put one higher-tier part in a free slot. Your highest part sets the weapon’s tier. Accepting fixes both the tier and the pay.</p>
+<p><strong>Renown and standing.</strong> A village delivery or a Fine customer sale earns one point, Masterwork two. Consignments earn standing where the piece sells. Personal trust stays with the buyer. Each region can gain 14 points a week, up to 100.</p>
+<p>Your first ten points are open. After that, your limit is five plus one for every two weapons forged entirely by hand. Check your limit in <strong>Perks</strong>. A sale at the limit still pays.</p>
+<p><strong>Higher tiers.</strong> Improve Smithing and earn renown at River Gate or standing in the buyer’s region. Buyers ask for higher tiers and pay more when their purse allows. For tiers II, III, IV and V, learn parts at Smelt from Smithing 50, 70, 80 and 100. Orders need 15, 30, 50 and 85 standing respectively. Keep the requested fittings and put one higher-tier part in a free slot. Your highest part sets the weapon’s tier. Accepting fixes both the tier and the pay.</p>
 
 <p><strong>Twelve towns.</strong> The same 150 buyers live in every career. You can meet them while learning with the master. After First Light, you keep your customers and open orders as you go independent. At Smithing 10, look for Earl in River Gate. Visit towns on the map or ask a satisfied customer for an introduction. The parts you choose today can change what a buyer asks for next time.</p>
 

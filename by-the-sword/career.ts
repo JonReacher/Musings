@@ -12,7 +12,8 @@ import { dispute, type Incident } from './incident'
 export const saveVersion = 14
 import {
   claimItem,
-  changeReputation,
+  awardStanding,
+  tierUnlocked,
   reputation,
   river,
   type OrderRef,
@@ -47,6 +48,7 @@ export type Career = {
   passedReturns?: import('./returns').Refusal[]
   pairOrder?: { buyer:string; orderId:string; higher:boolean; minimum:string; price:number }
   playMs?:number
+  milestones?:import('./milestones').Milestones
   firstSwordMs?:number
   firstSwordDeliveryMs?:number
   active?: Brief
@@ -371,7 +373,8 @@ function available(state) {
   if (state.patrol?.standing != null && !state.patrol.completed && patrolSale(state)?.parts?.length === 4)
     list.push(offer(state,secondWatch))
   const until = state.shop?.independent?.declinedUntil
-  return until ? list.filter(j => (until[j.index] ?? 0) <= state.shop.day) : list
+  return list.filter(j => (!until || (until[j.index] ?? 0) <= state.shop.day) &&
+    (!state.shop || tierUnlocked(state,j.regionId,j.tier)))
 }
 
 // A refusal applies to one unaccepted brief. It never spends a letter ID,
@@ -488,7 +491,7 @@ export function evaluatePatron(job, item, day = 1) {
   const excellent = accepted && !late && lowest >= 90 && item.quality === 'Masterwork'
 
   // Use the same standing and referral flag for the promise and the transaction.
-  const standing = accepted ? (strong ? 2 : 1) : 0
+  const standing = accepted ? (strong && item.quality === 'Masterwork' ? 2 : 1) : 0
   const introduction = [
     'I’ll send Lady Mara to your forge.',
     'I’ll recommend you to Quartermaster Iven.',
@@ -551,11 +554,11 @@ export function deliver(state: Career, trial: boolean, item: any) {
 // the transfer at the buyer's clock. Only personal delivery pays here.
 export function recordDelivery(state:Career, job:Brief, item, result:ReturnType<typeof evaluatePatron>,
   trial:boolean, finish:number, rider?:string) {
-  const { paid, excellent, strong, verdict, standing } = result
+  const { paid, excellent, strong, verdict } = result
   const { orderId, patronId, regionId, title, client } = job
   const trustGain = result.late ? 0 : strong ? 2 : 1
   const trust = { ...state.trust, [patronId]: (state.trust?.[patronId] ?? 0) + trustGain }
-  changeReputation(state, regionId, standing)
+  const standing = awardStanding(state, regionId, result.standing)
   const repeated = state.archive.filter((p) => p.title === title).length
   const gain = repeated >= 2 && !excellent ? 0 : trial ? 2 : 1
   const dealSerial = (state.dealSerial ?? 0) + 1

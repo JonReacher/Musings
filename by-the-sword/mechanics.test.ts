@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import {fresh,refine,smelt,level,limit,ready,design,points} from './smithy'
 const seal={m:16,initials:''}
@@ -6,14 +7,14 @@ assert.equal(forge(s,0,[1,1,1,1],seal),'')
 refine(s,0)
 assert.equal(s.stock[1],3)
 smelt(s,0)
-assert(s.parts[0].flat().length>=5)
+assert.equal(s.parts[0].flat().length,4,'Salvage cannot teach Tier II before Smithing 50')
 assert.equal(s.parts[1].flat().length,3)
 assert.equal(s.stamina,94)
 assert(!ready(s))
 s.practice=1;s.xp=50
 assert(ready(s))
 assert(!forge(s,0,[1,1,1,1],seal))
-s.end=4;s.xp=1000
+s.end=4;s.xp=smithingXP(100)
 assert(!forge(s,0,[1,1,1,1],seal)) // only two bars
 assert(smelt(s,0))
 assert.equal(s.stock[4],4)
@@ -27,10 +28,10 @@ s.stamina=0
 const snapshot=JSON.stringify(s)
 assert(!refine(s,0)&&!smelt(s,0))
 assert.equal(JSON.stringify(s),snapshot)
-s.stamina=100;s.xp=750
+s.stamina=100;s.xp=smithingXP(75)
 assert.equal(level(s),limit(s))
 assert(points(s)>0)
-s.end+=2;s.xp=1250
+s.end+=2;s.xp=smithingXP(125)
 assert.equal(level(s),125)
 refine(s,0)
 assert.equal(s.stamina,95)
@@ -42,11 +43,11 @@ assert.equal(s.energy,90)
 assert.equal(s.stamina,87)
 assert.equal(s.helperXP,10)
 const advanced=fresh()
-advanced.end=5;advanced.xp=1250
+advanced.end=5;advanced.xp=smithingXP(125)
 for(const i of [0,0,0,1,2,3,4,5,6])assert(refine(advanced,i))
 assert.equal(advanced.stock[8],2)
 const other=fresh()
-other.practice=1;other.xp=700;other.stock[1]=4;other.stock[4]=6
+other.practice=1;other.xp=smithingXP(70);other.stock[1]=4;other.stock[4]=6
 for(const type of [1,2])assert(forge(other,type,[1,1,1],seal))
 console.log('Workshop mechanics passed')
 // Every style can enter stock, retain its configuration and leave exactly once.
@@ -58,7 +59,7 @@ let count=0
 slots.forEach((row,t)=>row.forEach((_,i)=>{
  for(let v=1;v<=10;v++){
  const a=fresh(),plan=row.map(()=>1)
- a.xp=2000;a.end=8;a.practice=1;a.stock.fill(10);plan[i]=v
+ a.xp=smithingXP(200);a.end=8;a.practice=1;a.stock.fill(10);plan[i]=v
  const d=design(t,plan)
  assert.equal(d.tier,grade(v))
  if(grade(v)>1)assert.equal(forge(a,t,plan,seal),'')
@@ -102,15 +103,15 @@ console.log('Grade distribution, caps, prices and times passed')
 const student=fresh()
 student.stock.fill(100)
 student.practice=1
-student.xp=590
+student.xp=smithingXP(59)
 for(let n=0;n<3;n++) assert(forge(student,3,[1,1,1,1],seal))
 assert.equal(student.stamina,0)
-assert.equal(student.xp,600)
+assert.equal(student.xp,smithingXP(60))
 student.stamina=100
 assert(refine(student,0))
-assert.equal(student.xp,600)
+assert.equal(student.xp,smithingXP(60))
 assert(forge(student,1,[1,1,1],seal))
-assert.equal(student.xp,621)
+assert.equal(student.xp,smithingXP(60)+21)
 
 // Run the actual pipeline without waiting for the browser interactions.
 import {beginWork,resolveStage,timed} from './workpiece'

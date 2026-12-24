@@ -136,7 +136,7 @@ Hammer and grind each contribute a value factor of `0.5 + score / 200`. The game
 
 Start at Smithing 0 with 120 stamina and Endurance 2. Make at least one batch of nails and reach Smithing 5 to choose a mark. A mark and the design requirement are both needed to forge.
 
-**10 XP earns one level.** The learning limit is `25 + 25 × Endurance`, initially 75. Every 15 levels earns one Endurance point to spend. Personal XP is `round(base XP × 0.5 × (1 + 0.1 × Endurance))`, limited by both the learning limit and the activity cap. Only finishing the grind awards the piece’s XP. Scrap earns none.
+**Historical control at 5fdaf48.** Each level cost 10 XP. Use the [current curve and benchmarks](CAREER_PACING.md) for new careers. The learning limit is `25 + 25 × Endurance`, initially 75. Every 15 levels earns one Endurance point to spend. Personal XP is `round(base XP × 0.5 × (1 + 0.1 × Endurance))`, limited by both the learning limit and the activity cap. Only finishing the grind awards the piece’s XP. Scrap earns none.
 
 | Activity | Base XP | Trains up to | Stamina |
 | --- | ---: | --- | ---: |
@@ -246,7 +246,7 @@ These are **full-credit milliseconds** for one crossing on a Tier I sword.
 
 The shortest Tier IV and V hammer window is 39.6 ms. Before the original novice width returns, the hammer’s half-credit distance, the quench’s Good and Fair distances and the wheel’s release tolerance also scale from half to full. Bronze remains at 27–93%. The wheel now shows a 20° target with 2° steps. Its 18–22° band still corresponds to 45–55 in the simulation, including drift. Finishing a zone moves the hammer to the next unfinished one.
 
-On the [scripted novice run](../proficiency.test.ts), adding 120 ms to every strike, quench and release yielded 70 / 85 / 86, Rough at 47 silver. The same version 1 trace made Common at 72 silver. Centered inputs remain 100 / 100 / 100. The [poor Counterattack](FORGE_TUNING.md#repeatable-controls) is 71 cm and 1.21 kg. Prices, costs, grade ceilings, XP and training caps are unchanged. Smithing 100 needs 1,000 XP and at least Endurance 3. A Tier I sword alone stops granting XP at 62. Measure real elapsed play from a fresh career in a later progression pass against the one to two hour goal.
+On the [scripted novice run](../proficiency.test.ts), adding 120 ms to every strike, quench and release yielded 70 / 85 / 86, Rough at 47 silver. The same version 1 trace made Common at 72 silver. Centered inputs remain 100 / 100 / 100. The [poor Counterattack](FORGE_TUNING.md#repeatable-controls) is 71 cm and 1.21 kg. Prices, costs, grade ceilings, XP and training caps are unchanged. That build needed 1,000 XP and at least Endurance 3 for Smithing 100. A Tier I sword alone stops granting XP at 62. The [current target](CAREER_PACING.md) is at least eight to ten hours each for Smithing 100 and full regional renown.
 
 ### Hardware playtest
 

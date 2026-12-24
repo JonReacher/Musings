@@ -74,7 +74,7 @@ const url = process.env.MAKERS_URL || 'http://localhost:3000'
     assert.equal(await page.innerText('#runFilm'), 'Replay')
     const report = await page.innerText('.boutResult')
     assert.match(report, /Won the final.*I caught Beran.*— Mara’s brother/s)
-    assert.match(report, /recommend you to Quartermaster Iven.*— Lady Mara.*Quick return.*\+2 standing/s)
+    assert.match(report, /recommend you to Quartermaster Iven.*— Lady Mara.*Quick return.*\+1 standing/s)
     await fits()
     await shot('mara-final')
     await page.keyboard.press('Escape')

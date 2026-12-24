@@ -2,7 +2,7 @@ import {
   advanceShipments,
   answerGift,
   calendarMinute,
-  changeReputation,
+  awardStanding, reputation,
   dispatchGift,
   river,
   type Shipment,
@@ -84,7 +84,7 @@ export const destinations = [
 ]
 export type Destination = (typeof destinations)[number]
 export const place = (id: string) => destinations.find((d) => d.id === id)
-export type Letter = Shipment & { recognition?: number; introduction?: string }
+export type Letter = Shipment & { recognition?: number; introduction?: string; linkedStanding?: number; displayed?:boolean }
 export const letters = (state): Letter[] => state.shipments ?? []
 export const known = (state, d: Destination) =>
   !d.via ||
@@ -146,18 +146,20 @@ export function settleGifts(state) {
     const d = place(gift.regionId)
     if (!d || d.patron !== gift.patronId) continue
     const { good, reason } = fit(gift.item, d)
-    const first = good && !letters(state).some((g) => g.patronId === d.patron && g.recognition)
+    const first = good && !letters(state).some((g) => g.patronId === d.patron && (g.displayed || g.recognition))
     const linked = first && d.refers ? place(d.refers) : undefined
     const delta = first ? 2 : good ? 1 : 0
     const reply =
       (good ? 'I’ll display it here. ' : 'Thank you. I’ve passed it to the town stores. ') +
       reason +
       (linked ? ' I’ve written to ' + linked.contact + ' at ' + linked.name + '.' : '')
+    const before = reputation(state,gift.regionId)
     if (!answerGift(state, gift.id, reply, delta)) continue
-    gift.recognition = delta
+    gift.recognition = reputation(state,gift.regionId)-before
+    if (good) gift.displayed = true
     if (linked) {
       gift.introduction = linked.id
-      changeReputation(state, linked.id, 1)
+      gift.linkedStanding = awardStanding(state, linked.id, 1)
     }
     changed = true
   }

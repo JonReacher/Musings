@@ -77,7 +77,7 @@ const { installPad } = require('./pad-fixture.cjs')
 
     // Play the same late inputs against new and pre-change reservations. Raising
     // live XP after paying must change neither the visible brackets nor the scores.
-    paid.shop.xp = 620
+    paid.shop.xp = 1710 // Smithing 62
     for (const legacy of [false, true]) {
       if (legacy) for (const c of Object.values(paid.shop.pending[0].challenges)) { delete c.timing; delete c.wideWheel }
       await seed(page, paid)

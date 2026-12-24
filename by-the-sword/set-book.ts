@@ -73,7 +73,7 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
         const label = (fixed?'Deliver':'Sell')+' · '+offer.price+' silver · '+offer.minimum+'+'
         return '<div>'+button(label,()=>confirmAction('Hand both pieces to '+buyer.name+' for '+offer.price+' silver?',()=>{
           if (!sellSet(state,offer)) return render('The quote changed. Review the pieces again.')
-          const message = 'Sold '+offer.name+' to '+buyer.name+' · +'+offer.price+' silver · +1 standing in '+buyer.town
+          const message = 'Sold '+offer.name+' to '+buyer.name+' · +'+offer.price+' silver · +'+state.setSales[0].standing+' standing in '+buyer.town
           reviewing = undefined
           changed(message)
           render(message)

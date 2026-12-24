@@ -250,7 +250,7 @@ Choose **New Game → Work independently** to start with a full 120 stamina and 
 Try saving a signed dagger at Rest before you sell it. Compare three uses for that same blade.
 
 - Sell a marked Common or better dagger from Inventory. The first such sale earns one renown at River Gate.
-- Accept **The working knife** for Osric. He advances 5 of 20 silver and values the shape. Deliver on time with a hammer score of at least 75 to earn two points of River Gate renown and open **Tide Line**.
+- Accept **The working knife** for Osric. He advances 5 of 20 silver and values the shape. A strong on-time delivery earns two personal trust. A Common knife earns one River Gate renown. **Tide Line** opens at two renown or with Iven’s trust.
 - Accept **Market day** for Nell. She offers 50 silver with no advance and requires at least 55 at the wheel. Her order earns standing in Woolford.
 
 Both commissions add stock value and can pay a finish bonus. Deliver through **Inventory → Inspect**. Declining a patron’s brief in Commissions sets that offer aside for three days. Review later leaves it available. You can keep working here without taking a letter or traveling.
@@ -290,13 +290,21 @@ In **Commissions → Customers**, return to someone who bought a weapon. Choose 
 
 Try [the comparisons](referrals.test.ts) with `npm run test:sim` and the [named save checks](referrals.browser.test.cjs) with `node referrals.browser.test.cjs` on the served build.
 
+### Smithing and regional reputation
+
+Earn Smithing XP by working at the forge. Each new level costs 10 XP through 12, 15 through 30, 36 through 50, 50 through 70 and 155 thereafter. Smithing 100 takes 6,760 XP. Spend Endurance points in **Perks** to raise the learning limit. Nails teach to 10, horseshoes to 25 and refining and smelting to 30. Finish all three stages yourself to keep training. A design stops teaching 50 levels above its difficulty. Switch to another weapon or tier when that happens.
+
+A Fine customer sale earns one point of local standing and a Masterwork earns two. A direct handover builds your name in the buyer’s region. A consignment counts in the market that sells it. The first public dagger still earns one at River Gate, counted toward any grade award there. A village order or matched set pays one point, or two for a delivery made entirely of Masterworks. A named commission earns one, or two for a strong, on-time Masterwork. Personal trust stays with the individual.
+
+**Perks** shows your River Gate renown, weekly earnings, current limit and play time when each higher-tier customer offer first appeared. Each region can gain 14 points per game week, to a maximum of 100. The first ten are open immediately. After that the limit is five plus one for every two weapons you forge completely by hand. For example, at 50 weapons the limit is 30. Selling at the limit still pays silver. Try building standing in another town or keep a fine piece for next week.
+
 ### Requests and repeat work
 
 Open **Commissions → Customers** from either start. You can sell what you have for the stock offer or agree to a fixed price for a particular piece. Compare the same sword with several buyers before you commit. If Leof asks for a stepped pommel and a quench of 90, a sword that falls short may still suit Aldith if it has a plain guard and a good finish.
 
-**Higher tiers pay more.** As you learn designs at **Smelt** and improve Smithing, look for better offers at 2, 4, 6 and 10 River Gate renown or standing in the buyer’s region. Each buyer has a limit based on their station and available silver. Earl still wants a working knife. Aldith can pay 41, 58, 75, 92 or 110 silver for the same dagger from Tier I through V. If a better price is within reach, check what you need before accepting.
+**Higher tiers pay more.** As you learn designs at **Smelt** and improve Smithing, look for [tiers II–V](docs/CAREER_PACING.md) at Smithing 50, 70, 80 and 100. They need 15, 30, 50 and 85 River Gate renown or standing in the buyer’s region, respectively. Each buyer has a limit based on their station and available silver. Earl still wants a working knife. Aldith can pay 41, 58, 75, 92 or 110 silver for the same dagger from Tier I through V. If a better price is within reach, check what you need before accepting.
 
-**Court and estate work.** At 6 standing a Tier IV sword pays 365 silver and a Tier IV polearm pays 282. At 10 standing the Tier V prices are 442 and 342 silver. A proven smith can earn up to six more. Lady Mara, Lady Enid and Meriel can always afford Tier IV. Their estates sometimes stretch to Tier V swords. King Edric, King Markus and Queen Ysabel always have enough for Tier V. The usual introductions and Smithing requirements still apply.
+**Court and estate work.** At 50 standing a Tier IV sword pays 365 silver and a Tier IV polearm pays 282. At 85 standing the Tier V prices are 442 and 342 silver. A proven smith can earn up to six more. Lady Mara, Lady Enid and Meriel can always afford Tier IV. Their estates sometimes stretch to Tier V swords. King Edric, King Markus and Queen Ysabel always have enough for Tier V. The usual introductions and Smithing requirements still apply.
 
 1. Choose **Accept request** to fix the price, minimum tier, fittings and score. There’s no deposit or deadline. A buyer normally wants 75 in one stage. A score of 90 or more on a piece they bought or heard about through a recommendation sets the new minimum at 90.
 2. At the Forge, **Make for stock**. A diamond marks requested parts. Keep those fittings and use a free slot to reach the tier. For example, pair a stepped pommel with a Tier III blade to make a steel dagger. The highest part sets the [metal and stamina cost](#recipe-book). You can also use an existing signed weapon. Check **Stock** for any shortfall. One more pass at the wheel may save a weak grind. Keep a piece worth more than the agreed price for another buyer.

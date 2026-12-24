@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge } from './campaign-fixture'
 import { newCareer } from './new-career'
@@ -17,7 +18,7 @@ import type { CustomerRequest } from './customers'
 
 // Isolate demand from supply. One piece per morning, all trade routes
 // already visited, ample materials, actual station costs and handovers.
-export function workshop(seed:number, xp = 300) {
+export function workshop(seed:number, xp = smithingXP(30)) {
   const s = newCareer('independent',seed)
   s.version = 14
   s.signature = {m:16,initials:'A'}
@@ -34,7 +35,7 @@ export function regulars(s:ReturnType<typeof workshop>) {
 // Exercise real customers and handovers in a well supplied workshop.
 // Set up a winning patrol and supply access to the other towns and court.
 export function allTowns() {
-  const s = workshop(22,700)
+  const s = workshop(22,smithingXP(70))
   assert(acceptCommission(s,2))
   assert(beginWork(s.shop,0,[1,6,6,6],s.signature!,1,()=>{},s.active,preset(0,1)))
   for (const stage of stages) assert(resolveStage(s,s.shop.serial,stage,timed,undefined,()=>{}))
@@ -46,7 +47,7 @@ export function allTowns() {
   s.travel = {destinations:[...visited,'Acworth']}
   s.royal = true
   s.archive.push({patronId:'enid',title:'The Orchard'}, {patronId:'steward',title:'Vigil'})
-  s.shop.shift.rep = 2
+  s.shop.shift.rep = 15
   s.shop.stock.fill(2000)
   s.customers.toolDays = {0:1,1:1}
   s.supplier = {by:'nell',minute:1860,cause:'woolford-420-1860'}

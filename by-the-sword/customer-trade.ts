@@ -10,13 +10,14 @@ import { latestPurchase, nextNeed, type Buyer, type CustomerRequest } from './cu
 import { demand, recordDemand } from './demand'
 import { need as skill, nominal, value } from './craft'
 import { hasMeasurements } from './forge-specs'
-import { grade, level, slots, thamaskeneSkill, tiers } from './smithy'
+import { designLevels, orderStanding } from './progression'
+import { grade, level, slots, tiers } from './smithy'
 import { stock } from './gifts'
 import { partName } from './partNames'
 import { transferRecord } from './provenance'
 import { distantScore, goodScore, invitation, invited, openToWork, unavailable } from './referrals'
 import { profiles } from './roster'
-import { claimItem, reputation, river } from './transactions'
+import { awardStanding, claimItem, reputation, river } from './transactions'
 
 // These are ways to find someone buying loose stock. No letters, introductions,
 // standing or trust are created by reading the book or by knowing a name.
@@ -120,10 +121,10 @@ export function requestPrice(type:number, tier:number, minimum:number, budget:nu
 // The profile's usual purse reflects the job or household. A lucky draw
 // can fund a dearer weapon, but cannot change the buyer's station.
 const upgrades = [
-  {tier:2, standing:2, purse:50},
-  {tier:3, standing:4, purse:90},
-  {tier:4, standing:6, purse:115},
-  {tier:5, standing:10, purse:140},
+  {tier:2, purse:50},
+  {tier:3, purse:90},
+  {tier:4, purse:115},
+  {tier:5, purse:140},
 ]
 
 export function requestTier(job:CustomerRequest) {
@@ -144,11 +145,12 @@ export function tierOptions(state:Career, buyer:Buyer, job:CustomerRequest) {
   const renown = Math.max(reputation(state,river),reputation(state,buyer.regionId))
   const options = []
   const smith = level(shop)
-  for (const {tier,standing,purse} of upgrades) {
+  for (const {tier,purse} of upgrades) {
+    const standing = orderStanding[tier]
     // Cover the full ordinary quote before raising the tier. Only the
     // extra six for a proven score of 90 can be clipped on an upgrade.
     if (station < purse || budget < requestPrice(need.type,tier,goodScore,Infinity)) break
-    const smithing = Math.max(skill(need.type,tier),tier === 5 ? thamaskeneSkill : 0)
+    const smithing = Math.max(skill(need.type,tier),designLevels[tier])
     const learned = !!tierSlot(state,job,tier)
     const ready = smith >= smithing && renown >= standing && learned
     options.push({tier,price:requestPrice(need.type,tier,minimum,budget),smithing,standing,learned,ready})
@@ -354,7 +356,14 @@ export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, aud
   const title = merchant ? 'Consignment' : buyer.copyOffer ? 'Matching sword' : buyer.sale ? 'Repeat work' : buyer.accepted ? 'Request' : 'Stock sale'
   const direct = !merchant && !buyer.accepted
   if (direct) (state.trust ??= {})[buyer.id] = (state.trust[buyer.id] ?? 0)+1
-  const receipt = {...record, ...(merchant && {merchant}), ...(direct && {trustGain:1}), patronId:buyer.id, regionId:buyer.regionId, client:buyer.name,
+  const regionId = merchant?.regionId ?? buyer.regionId
+  // The first public dagger is still news at home, including on an
+  // away sale. Count it toward the grade award if both are local.
+  const first = buyer.id !== 'wren' && spreadWord(s,item)
+  const mark = first && regionId === river ? 1 : 0
+  const reward = item.quality === 'Masterwork' ? 2 : item.quality === 'Fine' ? 1 : 0
+  const standing = mark + awardStanding(state,regionId,Math.max(0,reward-mark))
+  const receipt = {...record, standing, ...(merchant && {merchant}), ...(direct && {trustGain:1}), patronId:buyer.id, regionId, client:buyer.name,
     day:s.day, title:title+' · '+buyer.name, paid, gain:0,
     ...(buyer.accepted && {agreement:buyer.accepted})}
   if (item.type === 0 && hasMeasurements(item)) planContest(state,buyer,record,buyer.accepted?.terms ?? {need:nextNeed(buyer),budget:buyer.budget,stage:buyer.stage})
@@ -366,7 +375,6 @@ export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, aud
   // Selling from stock can fill a need whose fixed request was declined.
   delete buyer.declinedUntil
   if (buyer.id !== 'wren') {
-    spreadWord(s,item)
-    recordDemand(state,merchant?.regionId ?? buyer.regionId,item)
+    recordDemand(state,regionId,item)
   }
 }

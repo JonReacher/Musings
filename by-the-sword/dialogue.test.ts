@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { towns, type Kingdom } from './atlas/roads'
 import { reload, forge } from './campaign-fixture'
@@ -55,13 +56,13 @@ fresh.shop.xp = 100
 assert(job(fresh,'earl'))
 assert.match(check(fresh,'beorn'),/patrol/)
 const outsider = buyer(fresh,'fara')
-fresh.shop.xp = 700
+fresh.shop.xp = smithingXP(70)
 assert.match(check(fresh,'fara'),/Bastards Haven/)
 fresh.travel = {destinations:Object.keys(towns) as Kingdom[]}
 assert.equal(check(fresh,'fara'),'')
-fresh.shop.xp = skill(outsider.need.type,1)*10-1
+fresh.shop.xp = smithingXP(skill(outsider.need.type,1))-1
 assert(!job(fresh,'fara'))
-fresh.shop.xp = 700
+fresh.shop.xp = smithingXP(70)
 assert.match(check(fresh,'edric'),/royal invitation/)
 assert(!job(fresh,'enid') && !job(fresh,'steward') && !job(fresh,'roan'))
 
@@ -123,7 +124,7 @@ console.log('512 shared networks and',readings,'readings of 450 needs. Original 
 function patrol(intent:number) {
   const s = newCareer('independent',22)
   s.signature = {m:16,initials:'A'}
-  Object.assign(s.shop,{xp:150,stock:Array(9).fill(16)})
+  Object.assign(s.shop,{xp:smithingXP(15),stock:Array(9).fill(16)})
   assert(acceptCommission(s,2))
   assert(beginWork(s.shop,0,[1,6,6,6],s.signature,1,()=>{},s.active,preset(0,intent)))
   for (const stage of stages) assert(resolveStage(s,s.shop.serial,stage,timed,undefined,()=>{}))
@@ -138,7 +139,7 @@ const lost = patrol(0)
 assert.match(check(lost,'beorn'),/fell/)
 const shop = patrol(1)
 rest(shop)
-Object.assign(shop.shop,{xp:700,stock:Array(9).fill(10000)})
+Object.assign(shop.shop,{xp:smithingXP(70),stock:Array(9).fill(10000)})
 shop.shop.shift.rep = 2
 shop.customers!.toolDays = {0:1,1:1}
 shop.supplier = {by:'nell',minute:1860,cause:'woolford-420-1860'}
@@ -163,6 +164,7 @@ assert(!job(shop,'edric'))
 // real Forge, inspection, transfer, calendar and payment checks still apply.
 shop.travel = fresh.travel
 shop.royal = true
+shop.shop.shift.rep = 15
 shop.archive.push({patronId:'enid',title:'The Orchard'}, {patronId:'steward',title:'Vigil'})
 const portable = s => parseSave(serializeSave({name:'Twelve towns',date:1,data:s})).data
 const lines = new Map<string,Set<string>>()

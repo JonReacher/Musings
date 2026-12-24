@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import {
   acceptCommission, acceptedBriefs, forgeJob, selectJob, releaseBrief,
@@ -98,10 +99,11 @@ assert.equal(state.archive[0].referral, true)
 assert(acceptCommission(state))
 assert(!evaluatePatron(state.active, rough).accepted)
 assert.equal(state.trust.mara, 2)
-assert.equal(reputation(state, 'river-gate'), 4)
+assert.equal(reputation(state, 'river-gate'), 2)
 assert(!courtProof(state).ready)
 const regional: any = {
   ...state,
+  shop:structuredClone(shop),
   active: null,
   skill: 15,
   count: 10,
@@ -109,6 +111,8 @@ const regional: any = {
   trust: { roan: 4 },
   archive: [],
 }
+regional.shop.xp = smithingXP(50)
+regional.shop.shift.rep = 15
 const example = {
   ...sword,
   excellent: true,
@@ -141,7 +145,8 @@ for (const index of [4, 5]) {
     royal: false,
     archive: [{ patronId: 'iven', referral: true, title: 'Introduction', regionId: 'river-gate' }],
   }
-  init(player.shop)
+  player.shop.xp = smithingXP(50)
+  init(player.shop).rep = 15
   function handOver(brief: number) {
     assert(acceptCommission(player, brief))
     const item = {
@@ -202,7 +207,7 @@ console.log('Referral, delivery feedback, separate patrol praise, late delivery 
 // Same customer and family, separate paid work and separate receipts.
 const multi: any = {shop:fresh(), signature:state.signature, silver:0, archive:[], count:4, skill:4, finish:0}
 const s = multi.shop
-Object.assign(s, {xp:500, stamina:120, practice:1, items:[], stock:Array(9).fill(8)})
+Object.assign(s, {xp:smithingXP(50), stamina:120, practice:1, items:[], stock:Array(9).fill(8)})
 init(s)
 const persist = () => recordCommissionWork(multi)
 assert(acceptCommission(multi, 2))
@@ -263,7 +268,7 @@ console.log('Village delivery prioritizes the linked sword and leaves other comm
 
 // The unaccepted offer moves with the calendar. A saved agreement keeps
 // its own date, deposit, balance and finish even when delivered late.
-const letters = {...regional, shop:structuredClone(shop), archive:[
+const letters = {...regional, shop:structuredClone(regional.shop), archive:[
   {patronId:'enid'}, {patronId:'steward'}, {patronId:'iven',referral:true},
 ]}
 const open = offers(letters)

@@ -41,6 +41,13 @@ assert.throws(()=>parseSave('{"game":'))
 for (const change of [
   c=>c.version = saveVersion+1,
   c=>delete c.shop,
+  c=>c.playMs = -1,
+  c=>c.milestones = {designMs:{},renownMs:{},tierOpenedMs:{2:100}},
+  c=>c.shop.handForged = -1,
+  c=>c.shop.xpCurve = 99,
+  c=>c.shop.standingWeek = {week:0,earned:{woolford:15}},
+  c=>c.shop.standingWeek = {week:1,earned:{}},
+  c=>c.shop.standingWeek = {week:0,earned:null},
   c=>c.shop.day = -1,
   c=>c.shop.stock[0] = 1e10,
   c=>c.shop.parts[0] = {},

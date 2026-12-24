@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { grind, improvementLimit, inspectPass, resolveGrind, reworkOffer, sweepMs, type Pass, type Trace } from './grind'
 import { edgeAppraisal, edgeReply } from './grind-ui'
@@ -12,7 +13,7 @@ import { hammer } from './hammer'
 const signature = { m: 16, initials: '' }
 function prepare(count = 1, weak = false) {
   const shop = fresh()
-  Object.assign(shop, { xp: 2200, end: 8, practice: 1, items: [] })
+  Object.assign(shop, { xp: smithingXP(220), end: 8, practice: 1, items: [] })
   shop.stock.fill(8)
   init(shop)
   const state = { shop, silver: 0, signature, count: 1, archive: [], skill: 0, royal: false, finish: 2 }
