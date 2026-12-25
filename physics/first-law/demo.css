@@ -1,0 +1,67 @@
+#chamber {
+  width: 100%; aspect-ratio: 720/460; position: relative; user-select: none; container-type: inline-size;
+}
+canvas { width: 100%; height: 100%; display: block; }
+#piston {
+  appearance: none; position: absolute; left: 29%; width: 42%; top: 5%; height: 38%;
+  opacity: 0; margin: 0; cursor: ns-resize; touch-action: none;
+}
+#piston:disabled { cursor: default; }
+#chamber:has(#piston:focus-visible) .work { outline: 2px solid; outline-offset: 6px; border-radius: 4px; }
+.callout {
+  position: absolute; font-size: clamp(11px, 1.95cqw, 15px); line-height: 1;
+  font-weight: 500; white-space: nowrap; letter-spacing: -.01em;
+  transform: translateY(-50%); display: flex; gap: 5px; align-items: center;
+}
+.callout.energy { right: 81%; }
+.callout.work { left: 79.75%; pointer-events: none; }
+.callout.heat { left: 79.75%; top: 81.5%; }
+.equation {
+  display: grid; align-items: start; grid-template-columns: 1fr 20px 1fr 20px 1fr;
+  text-align: center; margin: 18px -14px 20px;
+}
+.equation b { font: 600 38px/46px var(--space); letter-spacing: -.04em; }
+.equation div span { display: flex; align-items: center; justify-content: center; color: #b3bbc6; font-size: 12px; white-space: nowrap; margin: 2px 0 6px; }
+.equation strong { font: 550 22px/1.2 var(--space); font-variant-numeric: tabular-nums; letter-spacing: -.025em; color: var(--text); }
+.equation .operator { font: 400 28px/46px var(--space); color: #8e97a5; }
+.piston-row { padding-top: 21px; border-top: 1px solid var(--rule); margin-top: 21px; }
+.lock {
+  display: flex; gap: 7px; align-items: center; color: #c3c9d2; font-size: 13px;
+  position: relative; cursor: pointer; min-height: 24px;
+}
+.lock input { opacity: 0; position: absolute; inset: -7px -3px; margin: 0; }
+.lock i { width: 36px; height: 20px; background: #434953; border-radius: 18px; padding: 3px; margin-left: 4px; }
+.lock i::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: white; }
+.lock input:focus-visible + i { outline: 2px solid var(--heat); outline-offset: 4px; }
+.lock input:checked + i { background: #9976e0; }
+.lock input:checked + i::after { margin-left: auto; }
+.lock:hover { color: white; }
+
+.equation .info { font-size: 11px; width: 21px; }
+@media (min-width: 1100px) and (max-height: 830px) {
+  .equation { margin-block: 14px; }
+}
+@media (max-width: 1100px) {
+  .equation div span { font-size: 11px; }
+  .callout { font-size: 1.95cqw; }
+}
+@media (max-width: 920px) {
+  .equation { margin-inline: -10px; grid-template-columns: 1fr 13px 1fr 13px 1fr; }
+  .equation strong { font-size: 19px; }
+  .callout.work svg { display: none; }
+  .callout { font-size: clamp(10px, 2.8cqw, 14px); }
+  .callout.heat, .callout.work { left: 78%; }
+}
+@media (max-width: 800px) {
+  .piston-row { margin-top: 15px; padding-top: 15px; }
+  .equation div span { font-size: 12px; }
+  .equation strong { font-size: 21px; }
+}
+@media (max-width: 380px) {
+  .equation .info { width: 16px; }
+  .equation div span { font-size: 10.5px; }
+  .equation strong { font-size: 18px; }
+}
+@media (max-width: 550px) {
+  .callout.work, .callout.heat { left: 77%; }
+}

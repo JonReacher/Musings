@@ -1,0 +1,24 @@
+.counter { min-width: 0; }
+.count-tools label { font-size: 14px; font-weight: 500; }
+.count-tools select { font: inherit; border-radius: 8px; padding: 7px 10px; margin-left: 5px; border: 1px solid #444b58; background: #21262f; }
+.count-tools button { min-height: 38px; background: var(--raised); }
+.counter .tokens { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin: 16px 0 8px; }
+.tokens span { padding: 5px 0; font: 600 15px var(--space); text-align: center; border-radius: 5px; }
+.tokens.many { grid-template-columns: repeat(16, 1fr); gap: 2px; }
+.tokens.many span { font-size: 11px; }
+.tokens .in-a { color: #ffad69; background: #482e20; }
+.tokens .in-b { color: #78ceff; background: #173449; }
+.distribution { font: 600 14px var(--space); }
+.distribution span:first-child { color: #ffad69; }
+.distribution span:last-child { color: #78ceff; }
+.histogram { margin: 10px 0 0; height: 58px; display: flex; align-items: end; justify-content: space-between; }
+.histogram i { width: 0; flex: 1; min-height: 2px; margin: 0 1px; background: #657083; border-radius: 3px 3px 0 0; }
+.histogram .chosen { background: #65dfb6; min-height: 4px; }
+.counter input[type="range"] {
+  /* Align each thumb position with the center of its bar. */
+  --offset: calc(50% / var(--bars) - 8px);
+  margin: 2px var(--offset); width: calc(100% - 2 * var(--offset)); display: block;
+  height: 28px; accent-color: #65dfb6; outline-offset: 0;
+}
+.axis { color: var(--subtle); font-size: 12px; }
+.counter .count-result { color: #f0f3f7; font-size: 14px; margin-top: 12px; }

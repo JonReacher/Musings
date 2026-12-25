@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c0e11">
+  <meta name="description" content="Try the first law of thermodynamics with a movable piston. Follow heat, work and particle motion in an ideal gas.">
+  <title>First Law of Thermodynamics · Physics Lab</title>
+  <link rel="icon" href="atom.svg">
+  <link rel="stylesheet" href="lab.css">
+  <link rel="stylesheet" href="experiment.css">
+  <link rel="stylesheet" href="first-law/demo.css">
+  <script defer src="lab.js"></script>
+  <script defer src="experiment.js"></script>
+  <script defer src="vessel.js"></script>
+  <script defer src="first-law/model.js"></script>
+  <script defer src="first-law/chamber.js"></script>
+  <script defer src="first-law/demo.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <nav class="wrap" aria-label="Physics Lab">
+      <a class="brand" href="index.html"><img src="atom.svg" width="36" height="36" alt="">Physics Lab</a>
+      <span class="divider"></span>
+      <details id="demos">
+        <summary aria-label="All demos"><svg data-icon="grid"></svg><span>All demos</span><svg data-icon="chevron"></svg></summary>
+        <div class="menu">
+          <strong>Physics demos</strong>
+          <div id="demo-links"></div>
+          <a class="back" href="../apps.html"><svg data-icon="back"></svg>Musings gallery</a>
+        </div>
+      </details>
+      <a class="help" href="fundamentals.html"><svg data-icon="book"></svg>Fundamentals</a>
+      <span class="divider hide-small"></span>
+      <button id="screen" class="icon-button hide-small" title="Full screen" aria-label="Full screen"><svg data-icon="maximize"></svg></button>
+    </nav>
+  </header>
+
+  <main class="wrap" data-demo="first-law">
+    <div class="intro">
+      <div>
+        <h1>First Law of Thermodynamics</h1>
+        <p>Where does the energy go when you heat or compress a gas?</p>
+      </div>
+      <button class="action" id="guide"><svg data-icon="flask"></svg>Guided experiments<svg data-icon="right"></svg></button>
+    </div>
+
+    <aside id="feedback" class="panel" aria-live="polite" hidden>
+      <div><strong></strong><p></p></div>
+      <button class="action" id="next"></button>
+      <button class="icon-button" id="dismiss" aria-label="End guided experiments"><svg data-icon="close"></svg></button>
+    </aside>
+    <div class="lab">
+      <section class="panel apparatus" aria-label="Gas and movable piston">
+        <div class="scene">
+          <div class="scene-tools">
+            <span id="live">Live</span>
+            <button class="icon-button" id="pause" aria-label="Pause animation" title="Pause animation"><svg data-icon="pause"></svg></button>
+            <button class="icon-button" id="reset" aria-label="Reset experiment" title="Reset experiment"><svg data-icon="reset"></svg></button>
+          </div>
+          <div id="chamber">
+            <canvas aria-hidden="true"></canvas>
+            <div class="callout work" id="drag-label"><svg data-icon="move"></svg><span>Drag piston</span></div>
+            <div class="callout energy">Ideal gas</div>
+            <div class="callout heat">Heat plate</div>
+            <input type="range" id="piston" aria-label="Piston volume in liters" min="1.5" max="7" step="0.01" value="5">
+          </div>
+        </div>
+        <dl class="readings">
+          <div><dt><svg data-icon="temperature"></svg>Temperature<a class="info" href="fundamentals.html#temperature" aria-label="Learn about temperature" title="Learn about temperature"><svg data-icon="info"></svg></a></dt><dd><span id="temperature">300</span> K</dd></div>
+          <div><dt><svg data-icon="gauge"></svg>Pressure<a class="info" href="fundamentals.html#pressure" aria-label="Learn about pressure" title="Learn about pressure"><svg data-icon="info"></svg></a></dt><dd><span id="pressure">100</span> kPa</dd></div>
+          <div><dt><svg data-icon="cube"></svg>Volume<a class="info" href="fundamentals.html#volume" aria-label="Learn about volume" title="Learn about volume"><svg data-icon="info"></svg></a></dt><dd><span id="volume">5.00</span> L</dd></div>
+        </dl>
+      </section>
+
+      <section class="panel balance" aria-labelledby="balance-title">
+        <div class="row">
+          <h2 id="balance-title">Energy balance</h2>
+          <span class="hint">Since reset <a class="info" href="fundamentals.html#first-law" aria-label="Learn about the first law" title="Learn about the first law"><svg data-icon="info"></svg></a></span>
+        </div>
+        <div class="equation" aria-label="Change in internal energy equals heat added minus work done by the gas">
+          <div class="energy"><b>ΔU</b><span>Energy change<a class="info" href="fundamentals.html#energy" aria-label="Learn about energy" title="Learn about energy"><svg data-icon="info"></svg></a></span><strong id="change">0 J</strong></div>
+          <span class="operator">=</span>
+          <div class="heat"><b>Q</b><span>Heat added<a class="info" href="fundamentals.html#heat" aria-label="Learn about heat" title="Learn about heat"><svg data-icon="info"></svg></a></span><strong id="heat">0 J</strong></div>
+          <span class="operator">−</span>
+          <div class="work"><b>W</b><span>Work by gas<a class="info" href="fundamentals.html#work" aria-label="Learn about work" title="Learn about work"><svg data-icon="info"></svg></a></span><strong id="work">0 J</strong></div>
+        </div>
+        <div class="insight">
+          <svg data-icon="bulb"></svg>
+          <p id="explain"></p>
+        </div>
+        <p class="sr-only" role="status" id="result"></p>
+      </section>
+
+      <section class="panel controls" aria-label="Experiment controls">
+        <div class="row">
+          <h2>Heat transfer</h2>
+          <span class="hint">100 J per step<a class="info" href="fundamentals.html#joules" aria-label="Learn about joules" title="Learn about joules"><svg data-icon="info"></svg></a></span>
+        </div>
+        <div class="pair">
+          <button class="cool" id="remove"><svg data-icon="snow"></svg>Remove heat</button>
+          <button class="warm" id="add"><svg data-icon="flame"></svg>Add heat</button>
+        </div>
+        <div class="row piston-row">
+          <h2>Piston<a class="info" href="fundamentals.html#piston" aria-label="Learn about the piston" title="Learn about the piston"><svg data-icon="info"></svg></a></h2>
+          <label class="lock"><svg data-icon="unlock"></svg><span>Lock piston</span>
+            <input type="checkbox" role="switch" id="lock"><i></i>
+          </label>
+        </div>
+        <div class="pair">
+          <button id="compress"><svg data-icon="down"></svg>Compress</button>
+          <button id="expand"><svg data-icon="up"></svg>Expand</button>
+        </div>
+      </section>
+    </div>
+    <a class="demo-link" href="second-law.html">Next demo · Second Law of Thermodynamics<svg data-icon="right"></svg></a>
+    <noscript>Enable JavaScript to run this experiment.</noscript>
+  </main>
+
+  <dialog id="experiment" aria-labelledby="question">
+    <button class="icon-button close" aria-label="Close"><svg data-icon="close"></svg></button>
+    <div id="step"></div>
+    <h2 id="question"></h2>
+    <p id="setup"></p>
+    <div id="choices"></div>
+    <p class="hint">Choose a prediction to run the experiment from the starting state.</p>
+  </dialog>
+</body>
+</html>
