@@ -1,8 +1,9 @@
+import { takeRequest, takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge } from './campaign-fixture'
 import { newCareer } from './new-career'
-import { acceptRequest, customerQuotes, deliverRequest, requestFits, requestFor, requestedParts, sellToCustomer } from './customer-trade'
+import { customerQuotes, deliverRequest, requestFits, requestFor, requestedParts, sellToCustomer } from './customer-trade'
 import { beginWork, resolveStage, stages, timed } from './workpiece'
 import { hammer } from './hammer'
 import { quench } from './heat'
@@ -10,7 +11,7 @@ import { resolveGrind, sweepMs } from './grind'
 import { preset } from './forge-specs'
 import { guardOf, showDraw, wharf } from './contacts'
 import { rest, advanceMinutes } from './shift'
-import { acceptCommission, deliver } from './career'
+import { deliver } from './career'
 import { towns, type Kingdom } from './atlas/roads'
 import { profiles } from './roster'
 import { slots } from './smithy'
@@ -36,7 +37,7 @@ export function regulars(s:ReturnType<typeof workshop>) {
 // Set up a winning patrol and supply access to the other towns and court.
 export function allTowns() {
   const s = workshop(22,smithingXP(70))
-  assert(acceptCommission(s,2))
+  assert(takeLetter(s,2))
   assert(beginWork(s.shop,0,[1,6,6,6],s.signature!,1,()=>{},s.active,preset(0,1)))
   for (const stage of stages) assert(resolveStage(s,s.shop.serial,stage,timed,undefined,()=>{}))
   Object.assign(s,deliver(s,false,s.shop.items[0]))
@@ -94,7 +95,7 @@ export function drawing(terms:CustomerRequest) {
 }
 
 export function fill(s:ReturnType<typeof workshop>, terms:CustomerRequest) {
-  assert(acceptRequest(s,terms))
+  assert(takeRequest(s,terms))
   // Keep within every budget, including the poorest. Hold stage scores
   // constant so a change of minimum cannot hide a repeated drawing.
   const scores = ['hammer','quench','grind'].map(k=>k===terms.stage ? 90 : 70)

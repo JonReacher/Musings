@@ -26,6 +26,7 @@ export type Buyer = {
   sale?:Purchase
   repeats?:Purchase[]
   accepted?:Agreement
+  enquiry?:number
   copyOffer?:CustomerRequest
   declinedUntil?:number
 }

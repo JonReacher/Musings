@@ -2,7 +2,7 @@ import { post } from './cashbook'
 import { names, rebelSeat } from './atlas/roads'
 import { embargo, havenIron } from './seasons'
 import { billets, bundles } from './billets'
-import { daggerShortfall, fenUnclaimed, localStock, nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
+import { scarcity, daggerShortfall, fenUnclaimed, localStock, nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
 import { recordCharcoal } from './contacts'
 import { advanceWork } from './shift'
 import { calendarMinute } from './transactions'
@@ -38,6 +38,7 @@ export function marketQuote(state: Career, basket: Basket) {
     allowance.metal += count * ('metal' in good ? good.metal : 1)
     allowance.fuel += count * ('fuel' in good ? good.fuel : 0)
   }
+  price += scarcity(state.shop!,town,allowance.metal)
   const fits = (basket.blackfen ?? 0)<=1 &&
     (!stock || (allowance.metal <= stock.metal && allowance.fuel <= stock.fuel))
   return {

@@ -1,6 +1,7 @@
+import { received } from './commission-slots'
 import { fenRoute } from './season-news'
-import { refusalDays, offers as letters, type Career } from './career'
-import { contestFor, contestReport, witnessedWin, courseFor, courses, entryFee } from './contests'
+import { refusalDays, type Career } from './career'
+import { contestFor, contestReport, courseFor, courses, entryFee } from './contests'
 import { customerLine } from './customer-dialogue'
 import { earnedThisWeek, reputation, river } from './transactions'
 import { standingLimit, weeklyLimit } from './progression'
@@ -11,7 +12,7 @@ import { access, acceptRequest, customerQuotes, declineRequest, deliverRequest, 
   fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requestTier, requirements, returnDay, sellToCustomer, stageBonus, styleName, tierOptions } from './customer-trade'
 import { distantScore, goodScore } from './referrals'
 import { need as skill } from './craft'
-import { approach, audiences, grievance, serviceTerms } from './influence'
+import { audiences, grievance, serviceTerms } from './influence'
 import { previewAudience, promiseText, servicePanel, witnessPicker } from './influence-ui'
 import { emblem } from './journal'
 import { confirmAction } from './pad-dialog'
@@ -25,20 +26,7 @@ const escape = (s:string) => s.replaceAll('&','&amp;').replaceAll('<','&lt;').re
 // Project only received business. Access, a trip, and a referral in the simulation
 // are not correspondence. Existing agreements are authoritative even on old saves.
 export function receivedRequests(state:Career) {
-  if (!state.customers) return []
-  const senders = new Set(letters(state).map(j=>j.patronId))
-  for (const visit of state.shop!.shift.orders) if (visit.seen || visit.due) senders.add(visit.patronId)
-  // A paid tool order gives the customer a reason to write back when
-  // the smith can make their weapon. Loose sales remain private.
-  for (const receipt of state.shop!.shift.deliveries ?? []) if (receipt.batches) senders.add(receipt.patronId)
-  const heir = state.succession
-  if (heir) senders.add(state.buybacks?.find(r=>r.dealId===heir.buyback)?.fromId)
-  return state.customers.buyers.filter(b=>{
-    if (b.accepted) return true
-    if (b.copyOffer) return !!requestFor(state,b)
-    if (!b.sale && !senders.has(b.id) && !approach(state,b.id) && !witnessedWin(state,b)) return false
-    return !!requestFor(state,b)
-  })
+  return state.customers?.buyers.filter(b=>received(b) && requestFor(state,b)) ?? []
 }
 
 export function customerNote(state:Career) {
@@ -259,7 +247,7 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
     }
     for (const el of book.querySelectorAll<HTMLButtonElement>('[data-quote]')) el.onclick = () => {
       const q = quotes[Number(el.dataset.quote)], guest = audience()
-      confirmAction('Sell #'+q.id+' to '+b.name+' for '+q.paid+' silver? '+saleType(guest)+' This fills one need and leaves commissions unchanged.',
+      confirmAction('Sell #'+q.id+' to '+b.name+' for '+q.paid+' silver? '+saleType(guest)+' This fills the buyer’s current need and closes the offer.',
         () => sell(() => sellToCustomer(state,q,guest)))
     }
     if (!book.open) book.showModal()

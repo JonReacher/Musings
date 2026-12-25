@@ -71,17 +71,17 @@ export function marketBook(state:Career, changed:()=>boolean) {
         section.className = 'orderDetail'
         section.dataset.market = market.id
         const {paid,bonus,count,premium,recovery,closed,fee} = price
-        const reason = closed ? 'Wagon closed · Reopens day '+(s.day+1) :
+        const reason = !price.remaining ? 'Market full · More on day '+(s.day+1) : closed ? 'Wagon closed · Reopens day '+(s.day+1) :
           paid < price.base ? 'Freight exceeds the bonus' : ''
         const verb = fee ? 'Export' : 'Sell locally'
         section.innerHTML = `<div class="marketHeading">
           <div class="tripTown" style="background-position:${cell%4*100/3}% ${Math.floor(cell/4)*50}%" aria-hidden="true"></div>
           <div><small>${market.kingdom}</small><h3>${market.name}</h3></div></div>
-          <div class="marketSum"><b>${paid} silver</b>
+          <div class="marketSum"><b>${price.remaining ? paid+' silver' : 'No bid'}</b>
             <span>${price.base} wholesale + ${bonus} demand${fee ? ' − '+fee+' freight' : ''}${price.base+bonus-fee>paid ? ' · capped at 80%' : ''}</span></div>
-          <div class="marketDemand"><b>${shape(part)}</b> · ${count} sold here<br>
-            Bonus +${bonus} of ${premium}${price.muster ? ' (war levy)' : ''} · ${recovery ? 'Next recovery day '+recovery : 'Full demand'}<br>
-            ${shape(other)} at the same value · <b>${alt.paid} silver</b></div>
+          <div class="marketDemand"><b>${shape(part)}</b> · ${count} sold here · ${price.remaining} more wanted in this family<br>
+            Bonus +${bonus} of ${premium}${price.muster ? ' (war levy)' : ''} · ${recovery ? 'Next recovery day '+recovery : 'Full shape bonus'}<br>
+            ${shape(other)} at the same value · <b>${alt.remaining ? alt.paid+' silver' : 'No bid'}</b></div>
           <button class="orderPrimary" ${reason || !item ? 'disabled' : ''}>${reason || (item ? verb+' · #'+item.id : 'Sample quote')}</button>
           <div class="marketSupply"><small>Supplies · Restock day ${(stockLevel.week+1)*7+1}</small><br>
           ${stockLevel.metal} metal ${stockLevel.metal===1?'lot':'lots'} · ${stockLevel.fuel} fuel</div>`
@@ -109,7 +109,7 @@ export function marketBook(state:Career, changed:()=>boolean) {
       const detail=partName(type,0,part)+' '+slots[type][0].toLowerCase()
       dialog.querySelector('.marketPlan')!.textContent=detail+' · '+markets.map(m=>{
         const q=marketPrice(state,m.id,type,part,0)
-        return m.name+' '+(q.closed?'wagon closed':q.paid<0?'below value':'+'+q.paid+(q.fee?' after freight':'')+(q.muster?' (war levy)':''))
+        return m.name+' '+(!q.remaining?'market full':q.closed?'wagon closed':q.paid<0?'below value':'+'+q.paid+(q.fee?' after freight':'')+(q.muster?' (war levy)':''))
       }).join(' · ')
     }
     function variants(){

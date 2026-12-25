@@ -1,14 +1,7 @@
+import { takeLetter, sampleLetter, possibleLetters } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
-import {
-  acceptCommission, acceptedBriefs, forgeJob, selectJob, releaseBrief,
-  commission,
-  courtProof,
-  deliver,
-  evaluatePatron, introductionFor,
-  offers,
-  recordCommissionWork,
-} from './career'
+import { acceptedBriefs, forgeJob, selectJob, releaseBrief, courtProof, deliver, evaluatePatron, introductionFor, recordCommissionWork } from './career'
 import { fresh, level } from './smithy'
 import { patronTerms, villageTerms } from './job-terms'
 import { init, rest, acceptOrder, matching, deliver as sendOrder } from './shift'
@@ -31,21 +24,21 @@ const save = () => recordCommissionWork(state)
 shop.stock[2] = 24
 shop.stock[1] = 3
 shop.stock[4] = 8
-assert(!acceptCommission(state))
+assert(!takeLetter(state))
 while (level(shop) < 10) {
   if (shop.stamina < 8) assert(rest(state))
   assert(produce(shop, 0, 1))
 }
 const beforeOffer = [...shop.stock]
-assert(acceptCommission(state))
-assert(!acceptCommission(state))
+assert(takeLetter(state))
+assert(!takeLetter(state))
 assert.equal(state.silver, 5)
 assert.deepEqual(shop.stock,beforeOffer)
 
 state.signature = { m: 16, initials: '' }
 rest(state)
 function start() {
-  const job = commission(state)
+  const job = sampleLetter(state)
   assert(beginWork(shop, job.type, [1, 1, 1, 1], state.signature, 1, save, job))
 }
 function finish() {
@@ -70,22 +63,22 @@ assert.equal(state.trust.osric, 2)
 assert.equal(introductionFor(state,1),'Recommended by Osric')
 assert.equal(introductionFor({...state,archive:[{...state.archive[0],referral:false}]},1),'')
 assert.equal(introductionFor(state,2),'')
-assert(!acceptCommission(state)) // Osric's introduction cannot bypass the sword gate.
+assert(!takeLetter(state)) // Osric's introduction cannot bypass the sword gate.
 assert(rest(state))
 assert(produce(shop,1,2))
 assert.equal(level(shop),12)
-assert(acceptCommission(state))
+assert(takeLetter(state))
 const sword = finish()
 const rough = { ...sword, results: { ...sword.results, quench: { score: 25 } } }
 assert(evaluatePatron(state.active, rough).accepted)
 assert(evaluatePatron(state.active, sword, state.active.due + 1).late)
 const introduction = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. '
-const ordinary = commission({count:2, archive:[]})
+const ordinary = sampleLetter({count:2, archive:[]})
 for (const unrelated of [
   {patronId:'osric', title:'Last Crossing', referral:true},
   {patronId:'mara', title:'Another sword', referral:true},
   {patronId:'mara', title:'Last Crossing', referral:false, standing:2, trustGain:2},
-]) assert.deepEqual(commission({count:2, archive:[unrelated], trust:{mara:9}}),ordinary)
+]) assert.deepEqual(sampleLetter({count:2, archive:[unrelated], trust:{mara:9}}),ordinary)
 for (const outcome of ['recommended', 'rough', 'late', 'legacy']) {
   const copy = structuredClone(state)
   if (outcome === 'rough') copy.shop.items[0] = rough
@@ -95,17 +88,17 @@ for (const outcome of ['recommended', 'rough', 'late', 'legacy']) {
   if (outcome === 'legacy') delete sold.archive[0].referral
   const reloaded = JSON.parse(JSON.stringify(sold))
   const expected = {...ordinary, brief:(outcome === 'recommended' ? introduction : '') + ordinary.brief}
-  assert.deepEqual(commission(reloaded), expected)
-  assert(acceptCommission(reloaded, 2))
-  assert.deepEqual(commission(JSON.parse(JSON.stringify(reloaded))), {...expected, due:copy.shop.day + 2})
-  assert(!acceptCommission(reloaded, 2))
+  assert.deepEqual(sampleLetter(reloaded), expected)
+  assert(takeLetter(reloaded, 2))
+  assert.deepEqual(sampleLetter(JSON.parse(JSON.stringify(reloaded))), {...expected, due:copy.shop.day + 2})
+  assert(!takeLetter(reloaded, 2))
   assert.equal(reloaded.silver, sold.silver)
-  assert.equal(offers({...sold, count:4})[0].brief, ordinary.brief)
+  assert.equal(possibleLetters({...sold, count:4})[0].brief, ordinary.brief)
 }
 console.log('First Light remembers only a recorded Last Crossing referral, with identical terms after reload')
 submit(sword)
 assert.equal(state.archive[0].referral, true)
-assert(acceptCommission(state))
+assert(takeLetter(state))
 assert(!evaluatePatron(state.active, rough).accepted)
 assert.equal(state.trust.mara, 2)
 assert.equal(reputation(state, 'river-gate'), 2)
@@ -120,7 +113,8 @@ const regional: any = {
   trust: { roan: 4 },
   archive: [],
 }
-regional.shop.xp = smithingXP(50)
+regional.shop.xp = smithingXP(77)
+regional.shop.end = 3
 regional.shop.shift.rep = 15
 const example = {
   ...sword,
@@ -133,12 +127,12 @@ const example = {
 regional.archive = [example, example, example]
 assert(!courtProof(regional).ready)
 regional.archive = [example, { ...example, title: 'Tide' }, { ...example, title: 'First' }]
-assert.equal(commission(regional).patronId, 'edric')
+assert.equal(sampleLetter(regional).patronId, 'edric')
 regional.trust.roan = 0
 assert(!courtProof(regional).ready)
 regional.royal = true
-assert(offers(regional).some((j) => j.index === 8))
-assert(offers(regional).some((j) => j.index === 2))
+assert(possibleLetters(regional).some((j) => j.index === 8))
+assert(possibleLetters(regional).some((j) => j.index === 2))
 console.log('Paid knife, consumed materials, first sword, individual verdicts and court proof passed')
 
 // Earn a court invitation through each regional route using claimed stock.
@@ -154,10 +148,11 @@ for (const index of [4, 5]) {
     royal: false,
     archive: [{ patronId: 'iven', referral: true, title: 'Introduction', regionId: 'river-gate' }],
   }
-  player.shop.xp = smithingXP(50)
+  player.shop.xp = smithingXP(77)
+  player.shop.end = 3
   init(player.shop).rep = 15
   function handOver(brief: number) {
-    assert(acceptCommission(player, brief))
+    assert(takeLetter(player, brief))
     const item = {
       ...sword,
       commission: undefined,
@@ -175,7 +170,7 @@ for (const index of [4, 5]) {
   assert(!courtProof(player).ready)
   handOver(3)
   assert(courtProof(player).ready)
-  assert.match(commission(player).brief, index === 4 ? /Nell/ : /Roan/)
+  assert.match(sampleLetter(player).brief, index === 4 ? /Nell/ : /Roan/)
   handOver(8)
   assert(player.royal)
   handOver(8)
@@ -185,7 +180,7 @@ console.log('Two regional referrals, varied proof and repeat royal sales passed'
 
 // Quotes reflect earned standing and the same introduction saved on the receipt.
 const sample = { ...sword, type: 0, tier: 2, material: 5, quality: 'Masterwork' }
-const maraBrief = { ...commission({count:1, archive:[]}), due:4 }
+const maraBrief = { ...sampleLetter({count:1, archive:[]}), due:4 }
 for (const [day, score, expected] of [[4,75,2],[4,74,1],[5,100,1]]) {
   const results = {...sample.results, quench:{score}}
   const r = evaluatePatron(maraBrief,{...sample,results},day)
@@ -219,13 +214,13 @@ const s = multi.shop
 Object.assign(s, {xp:smithingXP(50), stamina:120, practice:1, items:[], stock:Array(9).fill(8)})
 init(s)
 const persist = () => recordCommissionWork(multi)
-assert(acceptCommission(multi, 2))
+assert(takeLetter(multi, 2))
 const sea = multi.active
 assert(beginWork(s,0,[1,6,6,6],multi.signature,1,persist,sea))
 assert(resolveStage(multi,1,'hammer',timed,undefined,persist))
-assert(acceptCommission(multi, 3))
+assert(takeLetter(multi, 3))
 const parade = multi.active
-assert(!acceptCommission(multi, 2))
+assert(!takeLetter(multi, 2))
 assert.equal(acceptedBriefs(multi).length,2)
 assert.notEqual(parade.orderId,sea.orderId)
 assert.equal(s.pending.length,0)
@@ -251,9 +246,9 @@ assert.equal(s.items[0].commission.orderId,sea.orderId)
 Object.assign(multi,deliver(multi,false,s.items[0]))
 assert.equal(acceptedBriefs(multi).length,0)
 assert.deepEqual(multi.archive.map(item=>item.id),[1,2])
-assert(acceptCommission(multi,3))
+assert(takeLetter(multi,3))
 assert(releaseBrief(multi,multi.active))
-assert(acceptCommission(multi,3))
+assert(takeLetter(multi,3))
 assert.notEqual(multi.active.orderId,parade.orderId)
 console.log('Independent briefs, two paid reservations, safe switching and correct receipts passed')
 
@@ -280,10 +275,10 @@ console.log('Village delivery prioritizes the linked sword and leaves other comm
 const letters = {...regional, shop:structuredClone(regional.shop), archive:[
   {patronId:'enid'}, {patronId:'steward'}, {patronId:'iven',referral:true},
 ]}
-const open = offers(letters)
+const open = possibleLetters(letters)
 assert.deepEqual(open.map(j=>j.index).sort(),[2,3,4,5,6,7,8])
 const examples = [
-  commission({count:0,archive:[]}), commission({count:1,archive:[]}), ...open,
+  sampleLetter({count:0,archive:[]}), sampleLetter({count:1,archive:[]}), ...open,
 ]
 for (const job of examples) {
   const before = structuredClone(job)

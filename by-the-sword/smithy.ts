@@ -38,6 +38,7 @@ export function fresh(){
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh> & {
+ pressure?:import('./merchant').Pressure
  priorStanding?:number
  legacyDesigns?:boolean
  standingWeek?:{week:number; earned:Record<string,number>}

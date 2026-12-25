@@ -1,11 +1,10 @@
+import { takeLetter, takePair } from './commission-fixture'
 import { smithingXP } from './progression'
 import { post } from './cashbook'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
-import { acceptCommission } from './career'
 import { forge } from './campaign-fixture'
 import { workshop } from './replay-fixture'
-import { acceptPair } from './set-trade'
 import { assemble } from './sets'
 import { rest } from './shift'
 import { buyTransport } from './trade-trips'
@@ -23,7 +22,7 @@ export function merchant(seed = 22) {
 export function letter(index = 1) {
   const s = merchant()
   post(s,'sales',100,'Previous work')
-  assert(hire(s,aldwin) && acceptCommission(s,index))
+  assert(hire(s,aldwin) && takeLetter(s,index))
   const blade = forge(s,s.active!.type,plain,index===4 ? [80,80,50] : undefined,s.active)
   blade.f = s.active!.finish
   return s
@@ -32,7 +31,7 @@ export function letter(index = 1) {
 export function swallows(matches = true) {
   const s = merchant()
   post(s,'sales',150,'Previous work')
-  assert(acceptPair(s,false))
+  assert(takePair(s,false))
   const a = forge(s,3,plain)
   const b = forge(s,3,matches ? plain : [1,6,1,1])
   assert(assemble(s.shop,[a.id,b.id],'The Swallows'))

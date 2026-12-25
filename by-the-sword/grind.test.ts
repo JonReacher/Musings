@@ -1,3 +1,4 @@
+import { sampleLetter, takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { grind, improvementLimit, inspectPass, resolveGrind, reworkOffer, sweepMs, type Pass, type Trace } from './grind'
@@ -6,7 +7,7 @@ import { beginWork, resolveStage } from './workpiece'
 import { init } from './shift'
 import { fresh } from './smithy'
 import { calendarMinute } from './transactions'
-import { commission, deliver, acceptCommission } from './career'
+import { deliver } from './career'
 import { quench } from './heat'
 import { hammer } from './hammer'
 
@@ -17,9 +18,9 @@ function prepare(count = 1, weak = false) {
   shop.stock.fill(8)
   init(shop)
   const state = { shop, silver: 0, signature, count: 1, archive: [], skill: 0, royal: false, finish: 2 }
-  acceptCommission(state)
+  takeLetter(state)
   const save = () => {}
-  assert(beginWork(shop, count > 1 ? 3 : 0, [1,1,1,1], signature, count, save, count > 1 ? undefined : commission(state)))
+  assert(beginWork(shop, count > 1 ? 3 : 0, [1,1,1,1], signature, count, save, count > 1 ? undefined : sampleLetter(state)))
   const strikes = (weak ? [0,0,0,1,1,2] : [0,0,1,1,2,2]).map(zone => ({ zone, elapsed: 600 }))
   assert(resolveStage(state, 1, 'hammer', hammer, { strikes }, save))
   assert(resolveStage(state, 1, 'quench', quench, 60, save))

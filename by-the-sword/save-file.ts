@@ -1,3 +1,5 @@
+import { commissionLimit } from './commission-slots'
+import { districts } from './roster'
 import { fullStanding, weeklyLimit } from './progression'
 import { validReturns } from './returns'
 import { validSeasons } from './seasons'
@@ -83,6 +85,21 @@ function validShop(s:Shop) {
     inventory(x.goods,2) && Array.isArray(x.relations) && records(x.orders) && records(x.queue))
 }
 
+function validEconomy(c:Career) {
+  const {mail,shop} = c
+  const date = d=>whole(d) && d>0 && d<=shop!.day
+  if (mail!==undefined && (!record(mail) || !date(mail.day) ||
+      !records(mail.letters) || mail.letters.length>commissionLimit ||
+      new Set(mail.letters.map(l=>l.index)).size!==mail.letters.length ||
+      mail.letters.some(l=>!date(l.day) || !whole(l.index) || l.index>9) ||
+      (mail.pair!==undefined && !date(mail.pair)))) return false
+  if (c.customers?.buyers.some(b=>b.enquiry!==undefined && !date(b.enquiry))) return false
+  const pressure = shop!.pressure
+  return pressure===undefined || (record(pressure) && Object.entries(pressure).every(([key,p])=>
+    districts.some(d=>key.startsWith(d.regionId+'/')) && /^[^/]+\/[0-7]$/.test(key) &&
+    record(p) && date(p.day) && whole(p.sold) && p.sold<=5))
+}
+
 function validCareer(c:Career) {
   if (!record(c) || !safeData(c) || !validProgress(c) ||
       (c.version !== undefined && (!whole(c.version) || c.version > saveVersion)) ||
@@ -92,7 +109,7 @@ function validCareer(c:Career) {
       (c.customers !== undefined && !validNetwork(c.customers))) return false
   // The prototype collection predates the first workshop.
   if (c.shop === undefined) return c.version === undefined && c.archive.length > 0 && c.succession === undefined
-  return record(c.shop) && validShop(c.shop) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validReturns(c)
+  return record(c.shop) && validShop(c.shop) && validEconomy(c) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validReturns(c)
 }
 
 export function parseSave(text:string):SaveSlot {

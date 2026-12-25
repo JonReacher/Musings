@@ -1,4 +1,4 @@
-import { acceptedBriefs, firstBriefReturn, offers, served, type Career, type Piece } from './career'
+import { acceptedBriefs, firstBriefReturn, eligibleLetters, served, type Career, type Piece } from './career'
 import { need, value } from './craft'
 import { nextNeed, type Buyer } from './customers'
 import { level, types } from './smithy'
@@ -28,8 +28,8 @@ export function unavailable(state:Career, buyer:Buyer) {
   const {id} = buyer
   if (id === 'beorn' && !patrolmanHome(state))
     return state.patrol?.standing != null ? 'The patrolman fell at Blackthorn Wood.' : 'Await the patrol’s report after First Light.'
-  if (['roan','enid','steward','edric'].includes(id) && !buyer.sale &&
-      !state.archive.some(p => p.patronId === id) && !offers(state).some(j => j.patronId === id))
+  if (['roan','enid','steward','edric'].includes(id) && !buyer.sale && !(id==='edric' && state.royal) &&
+      !state.archive.some(p => p.patronId === id) && ![...acceptedBriefs(state),...eligibleLetters(state)].some(j => j.patronId === id))
     return id === 'edric' ? 'Earn a royal invitation in Commissions.' : 'Unlock this patron’s letter in Commissions.'
   // Early trade leads let a novice plan ahead for a first dagger.
   if (profiles.get(id)?.earlyAccess) return ''

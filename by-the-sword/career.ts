@@ -1,4 +1,4 @@
-import { knifeType } from './craft'
+import { knifeType, nominal, need } from './craft'
 import { courier } from './assistants'
 import { post } from './cashbook'
 import { names } from './marks'
@@ -41,6 +41,7 @@ export type Piece = Signature &
     results?: import('./workpiece').Workpiece['results']
   }
 export type Career = {
+  mail?:import('./commission-slots').Mail
   announced?:string[]
   succession?: import('./succession').Succession
   accounts?: import('./cashbook').Cashbook
@@ -274,8 +275,18 @@ function offer(state, index: number) {
   if (proof) brief = 'I remember your work for ' + proof.client + ' on ' + proof.title + '. ' + brief
   if (index === 2 && recommendedByMara(state))
     brief = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. ' + brief
+  const diagrams = [] as {slot:number; tier:number}[]
+  const known = state.shop?.parts?.[type]
+  if (known && original?.parts) {
+    original.parts.forEach((p,slot)=>{
+      if (!known[slot].includes(grade(p))) diagrams.push({slot,tier:grade(p)})
+    })
+  } else if (known && tier>1 && !known.some(row=>row.includes(tier))) {
+    diagrams.push({slot:1,tier})
+  }
   return {
     ...base,
+    ...(diagrams.length && {diagrams}),
     ...(original?.parts && {
       matchParts:[...original.parts], originalId:original.id, cause:state.patrol.id, finish:original.f,
     }),
@@ -371,11 +382,19 @@ export function offers(state) {
 }
 
 function available(state) {
+  const letters = eligibleLetters(state)
+  if (learning(state.shop)) return letters
+  if (!state.mail) return []
+  return letters.filter(j=>state.mail.letters.some(l=>l.index===j.index))
+}
+
+export function eligibleLetters(state) {
   const list = unlocked(state)
   if (state.patrol?.standing != null && !state.patrol.completed && patrolSale(state)?.parts?.length === 4)
     list.push(offer(state,secondWatch))
   const until = state.shop?.independent?.declinedUntil
-  return list.filter(j => (!until || (until[j.index] ?? 0) <= state.shop.day) &&
+  return list.filter(j => (j.index!==8 || !state.shop || nominal(level(state.shop),need(j.type,j.tier))>=3) &&
+    (!until || (until[j.index] ?? 0) <= state.shop.day) &&
     (!state.shop || (level(state.shop) >= forgeLevel(state.shop,j.type,j.tier) && tierUnlocked(state,j.regionId,j.tier))))
 }
 
@@ -386,6 +405,7 @@ export function declineOffer(state: Career, job: ReturnType<typeof offer>, day: 
   const shop = state.shop, open = shop?.independent
   if (!shop || !open || shop.day !== day || !offers(state).some(j =>
     !j.due && j.index === job.index && j.orderId === job.orderId)) return false
+  if (state.mail) state.mail.letters = state.mail.letters.filter(l=>l.index!==job.index)
   open.declinedUntil ??= {}
   open.declinedUntil[job.index] = day + refusalDays
   return true
@@ -440,6 +460,12 @@ export function acceptCommission(state, index = commission(state)?.index) {
   if (acceptedBriefs(state).some(j => j.index === index)) return false
   const job = available(state).find((j) => j.index === index)
   if (!job) return false
+  if (state.mail) state.mail.letters = state.mail.letters.filter(l=>l.index!==index)
+  for (const {slot,tier} of job.diagrams ?? []) {
+    const known = state.shop.parts[job.type][slot]
+    if (!known.includes(tier)) known.push(tier)
+    known.sort()
+  }
   state.letterSerial = nextLetter(state) + 1
   state.otherBriefs = acceptedBriefs(state)
   state.active = { ...job, due: state.shop.day + job.days - 1 }

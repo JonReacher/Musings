@@ -11,6 +11,7 @@ for (const [name, count] of [['last-crossing', 1], ['first-light', 2]]) {
   Object.assign(data, { count, skill: count, version: 14 })
   Object.assign(data.shop, { xp: 120, end: 2, stamina: 120, stock: [6, 2, 5, 0, 4, 0, 0, 0, 0] })
   data.shop.parts = data.shop.parts.map(row => row.map(() => [1]))
+  data.mail = {day:1,letters:[{index:count,day:1}]}
   writeDemo(name, data)
   if (name === 'first-light') {
     // The same offer with an archived sword for the player to identify.
@@ -51,5 +52,6 @@ for (const level of [12, 22, 37, 52, 62, 57, 100]) {
   const data = career()
   Object.assign(data, {version:14, count:1, skill:1})
   Object.assign(data.shop, {xp:level * 10, end:level > 75 ? 3 : 2, stamina:120})
+  data.mail = {day:1,letters:[{index:1,day:1}]}
   writeDemo('proficiency-' + level, data)
 }

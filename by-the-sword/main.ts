@@ -1,5 +1,7 @@
 import {commissionNotices} from './commission-notices'
 import { recordMilestones, restoreProgress } from './milestones'
+import { init as initShift } from './shift'
+import { pruneOffers, restoreMail } from './commission-arrivals'
 import { restoreCustomers } from './customers'
 import { requirements } from './customer-trade'
 import { invite } from './apprenticeship'
@@ -173,6 +175,7 @@ function save(){
  if(state.shop?.shift){
    settleGifts(state)
    recordCommissionWork(state)
+   pruneOffers(state)
    invite(state)
    recordMilestones(state)
    notices?.refresh()
@@ -409,6 +412,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 restoreCustomers(state)
 restoreProgress(state)
 restoreSerials(state)
+initShift(shopState)
+restoreMail(state)
 // Correct the old title on saved letters and receipts without recreating their terms or promises.
 for(const record of [state.active,...(state.otherBriefs??[]),...state.archive]){
  if(record?.patronId==='mara'&&record.client==='Captain Mara')record.client='Lady Mara'

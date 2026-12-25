@@ -1,3 +1,4 @@
+import { arrivals } from './commission-arrivals'
 import { cancelCopy, finishSpecialist } from './specialists'
 import { post } from './cashbook'
 import { spareStock } from './opening'
@@ -5,7 +6,7 @@ import { learning, nextTool } from './apprenticeship'
 import { assistants, wage, worker, type Assistant } from './assistants'
 import { finishTrip, visitBuyer } from './trade-trips'
 import { billet, billets, bundles, concessionPrice, fenIron } from './billets'
-import { supplies, supplyOffer, supplyQuantity, fenUnclaimed, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
+import { scarcity, supplies, supplyOffer, supplyQuantity, fenUnclaimed, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
 import { reserved } from './sets'
 import { settleGifts } from './gifts'
 import {river,transferItem,awardStanding,orderReward,calendarMinute} from './transactions'
@@ -121,27 +122,20 @@ function startingOut(s) {
     level(s) < forgeLevel(s,3,1)
 }
 
-function toolOrders(s, delivered?: number) {
-  const x = s.shift
-  if (!startingOut(s)) {
-    if (x.toolDay) {
-      // Keep an accepted job deliverable across the unlock.
-      x.orders = x.orders.filter(o => !o.batches || o.due)
-      delete x.toolDay
-    }
-    return
+export function visitorChoices(s) {
+  if (startingOut(s)) {
+    const choices = [{id:0,batches:3}]
+    if (s.shift.deliveries?.some(o=>o.batches && o.id===0) &&
+        s.apprentice?.invitation!=='shoes' && s.apprentice?.edwin!=='accepted')
+      choices.push({id:1,batches:1})
+    return choices
   }
-  // Repeat the completed job immediately. Leave declined work alone
-  // until tomorrow, even if the other customer buys another batch.
-  const morning = x.toolDay !== s.day
-  if (!morning && delivered == null) return
-  x.toolDay = s.day
-  if ((morning || delivered === 0) && !x.orders.some(o => o.id === 0))
-    x.orders.push({id:0, batches:3})
-  const nails = x.deliveries?.filter(o => o.batches && o.id === 0).length ?? 0
-  if (nails && (morning || delivered === 1 || nails === 1) &&
-      !x.orders.some(o => o.id === 1) && s.apprentice?.invitation !== 'shoes' && s.apprentice?.edwin !== 'accepted')
-    x.orders.push({id:1, batches:1})
+  return visitors.flatMap((_,id)=>eligible(s,id) ? [{id,batches:undefined}] : [])
+}
+
+export function addVisit(s, order) {
+  s.shift.orders.push(order)
+  identifyOrders(s.shift)
 }
 
 export function orderCount(order) {
@@ -165,11 +159,6 @@ export function init(s) {
   if (x.queueUnit !== 'minutes') {
     for (const job of x.queue) job.left *= minutesPerSecond
     x.queueUnit = 'minutes'
-  }
-  toolOrders(s)
-  if (!learning(s) && !x.visitsStarted && level(s) >= 30) {
-    x.visitsStarted = true
-    if (!offers(s).length) x.orders.push({ id: 0 })
   }
   identifyOrders(x)
   return x
@@ -196,10 +185,22 @@ export function villagePay(s, id: number, batches?: number) {
 export function acceptOrder(s, order) {
   const x = init(s), i = order.id
   if (!x.orders.includes(order) || order.due || !canAccept(s,order)) return false
+  if (i===3 && !s.parts[0][1].includes(2)) {
+    s.parts[0][1].push(2)
+    s.parts[0][1].sort()
+  }
   order.due = s.day + visitors[i][4]
   order.pay = villagePay(s,i,order.batches)
   return true
 }
+export function declineOrder(s, order) {
+  const x = s.shift, index = x.orders.indexOf(order)
+  if (index<0 || order.due) return false
+  x.orders.splice(index,1)
+  x.relations[order.id]--
+  return true
+}
+
 export function nextVisitor(s) {
   if (startingOut(s)) return 'Small tool orders · Bulk orders at Smithing 30'
   if (learning(s)) return 'Village orders follow First Light.'
@@ -373,14 +374,8 @@ function advanceInterval(state, crew, minutes) {
       }
       return true
     })
-    toolOrders(s)
     settleStalls(state)
-    const id = [3, 2, 1, 0].find(
-      (i) =>
-        !expired.has(i) && !x.orders.some((o) => o.id === i) && eligible(s, i),
-    )
-    if (level(s) >= 30 && id != null && offers(s).length < 3)
-      x.orders.push({ id })
+    arrivals(state,expired)
   }
   x.minute += minutes
   identifyOrders(x)
@@ -501,12 +496,9 @@ export function deliver(state, o) {
   x.relations[i]++
   x.orders.splice(x.orders.indexOf(o), 1)
   if (o.batches) {
-    // The carter brings the spent ore back to Trade. The smith still pays
-    // the normal price and collection time, including on the last order.
+    // The carter restocks Trade. Buying the replacement ore still costs silver and time.
     const stock = localStock(s)
     s.market = {...stock, metal:stock.metal + jobs[i].ore * o.batches}
-    toolOrders(s,i)
-    identifyOrders(x)
   }
   return name + ' paid ' + o.pay + ' silver · +' + rep + ' renown'
 }
@@ -620,7 +612,7 @@ export function localQuote(state, good: LocalGood, count: number) {
   const minute = calendarMinute(state.shop)
   if (!('minutes' in good)) return { ...supplyOffer(state,good,count), minute, minutes:15 }
   const available = good.id === 'blackfen' ? Number(fenAvailable(state.shop)) : localStock(state.shop).metal
-  const price = count * good.price
+  const price = count * good.price + (good.id==='blackfen' ? 0 : scarcity(state.shop,'Acworth',count))
   const allowed = Number.isSafeInteger(count) && count > 0 && count <= available && state.silver >= price
   return { price, available, allowed, minute, minutes:good.minutes }
 }

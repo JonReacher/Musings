@@ -7,7 +7,8 @@ const {installPad} = require('./pad-fixture.cjs')
 buildSync({stdin:{resolveDir:__dirname,contents:`
   import { smithingXP } from './progression'
   import {newCareer} from './new-career'
-  import {requestFor,acceptRequest,customerQuotes,sellToCustomer} from './customer-trade'
+  import {scheduleLetter,takeRequest} from './commission-fixture'
+  import {requestFor,customerQuotes,sellToCustomer} from './customer-trade'
   import {introduce,propose} from './referrals'
   import {forge} from './campaign-fixture'
   import {rest} from './shift'
@@ -21,8 +22,10 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
   introduce(s,propose(s,'nell','leof'))
   rest(s)
   forge(s,0,[1,6,1,6],[90,90,74])
+  scheduleLetter(s,0)
+  scheduleLetter(s,4)
   export const pending=structuredClone(s)
-  if(!acceptRequest(s,requestFor(s,buyer('leof')))) throw Error('missing agreement')
+  if(!takeRequest(s,requestFor(s,buyer('leof')))) throw Error('missing agreement')
   export const agreed=s`},bundle:true,platform:'node',outfile:'dist/received.cjs'})
 
 ;(async()=>{
@@ -34,7 +37,16 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
     const errors=[]
     page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
     await page.addInitScript(installPad)
-    await page.addInitScript(()=>localStorage.setItem('makers-workshop-graphics','low'))
+    // The first portrait can appear before load finishes on a slow WebGL start.
+    await page.addInitScript(()=>{
+      localStorage.setItem('makers-workshop-graphics','low')
+      window.portraits=[]
+      new MutationObserver(changes=>{
+        for(const change of changes)for(const node of change.addedNodes){
+          if(node.id==='commissionNotice')window.portraits.push(node.querySelector('img').dataset.buyerPortrait)
+        }
+      }).observe(document,{childList:true,subtree:true})
+    })
     const click=s=>page.locator(s).click()
     const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
     await page.goto(workshopUrl())
@@ -42,10 +54,8 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
       await page.evaluate(d=>localStorage.setItem('makers-career-v2',JSON.stringify(d)),data)
       await page.reload()
       if(data===pending){
-        await page.waitForSelector('#commissionNotice img')
-        const first=await page.getAttribute('#commissionNotice img','data-buyer-portrait')
-        await page.waitForFunction(first=>document.querySelector('#commissionNotice img')?.dataset.buyerPortrait &&
-          document.querySelector('#commissionNotice img').dataset.buyerPortrait!==first,first)
+        await page.waitForFunction(()=>window.portraits.length>=2)
+        assert.deepEqual(await page.evaluate(()=>window.portraits),['osric','nell'])
         for(const key of (await read()).announced)assert.doesNotMatch(key,/leof|earl|cenric/)
         await click('#log')
         assert.doesNotMatch(await page.innerText('#desk'),/Leof|Earl|Cenric/)

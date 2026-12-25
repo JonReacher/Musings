@@ -1,10 +1,11 @@
+import { takeLetter, takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload, smith } from './campaign-fixture'
 import { newCareer } from './new-career'
 import { customerWorld } from './customers'
-import { acceptCommission, deliver } from './career'
-import { customerQuotes, sellToCustomer, requestFor, requestFits, acceptRequest, declineRequest, deliverRequest } from './customer-trade'
+import { deliver } from './career'
+import { customerQuotes, sellToCustomer, requestFor, requestFits, declineRequest, deliverRequest } from './customer-trade'
 import { introduce, invited, propose } from './referrals'
 import { advanceMinutes, rest } from './shift'
 import { appearance, restoreSerials } from './provenance'
@@ -74,8 +75,8 @@ for (const change of [
   s => s.shop.items.push(sword),
   s => s.shop.sets = [{id:1,members:[sword.id,9]}],
   s => s.archive.push(receipt),
-  s => assert(acceptRequest(s,requestFor(s,iven(s))!)),
-  s => assert(acceptCommission(s,2)),
+  s => assert(takeRequest(s,requestFor(s,iven(s))!)),
+  s => assert(takeLetter(s,2)),
   s => assert(declineRequest(s,requestFor(s,iven(s))!)),
   s => rest(s),
 ]) {
@@ -96,9 +97,9 @@ assert(!iven(sold).sale)
 const passed = reload(sold)
 assert(declineRequest(passed,copy))
 assert.deepEqual(requestFor(passed,iven(passed)),requestFor(kept,iven(kept)))
-assert(!acceptRequest(passed,copy))
+assert(!takeRequest(passed,copy))
 assert.equal(currentOwner(passed,receipt),iven(passed).name)
-assert(acceptRequest(sold,copy))
+assert(takeRequest(sold,copy))
 const resumed = reload(sold)
 assert.deepEqual(requestFor(resumed,iven(resumed)),copy)
 assert(declineRequest(resumed,copy))
@@ -111,7 +112,7 @@ assert(invited(invitedFirst,'iven'))
 const prior = requestFor(invitedFirst,iven(invitedFirst))!
 const evidence = reload(invitedFirst.customers.invitations)
 assert(arrangeResale(invitedFirst,bid))
-assert(!invited(invitedFirst,'iven') && !acceptRequest(invitedFirst,prior))
+assert(!invited(invitedFirst,'iven') && !takeRequest(invitedFirst,prior))
 assert(declineRequest(invitedFirst,copy))
 assert(invited(invitedFirst,'iven'))
 assert.deepEqual(requestFor(invitedFirst,iven(invitedFirst)),prior)
@@ -152,7 +153,7 @@ console.log('Decline and release restored ordinary work. A matching sword cost m
 const two = reload(kept)
 rest(two)
 const other = requestFor(two,leof(two))!
-assert(acceptRequest(two,other))
+assert(takeRequest(two,other))
 forge(two,0,[1,1,1,1])
 assert(deliverRequest(two,requestFits(two,other)[0]))
 rest(two)
@@ -172,7 +173,7 @@ for (const index of [6,1]) {
   const s = smith()
   s.shop.independent = {}
   s.customers = customerWorld(22)
-  assert(acceptCommission(s,index))
+  assert(takeLetter(s,index))
   const piece = forge(s,0,[index===6 ? 2 : 1,1,1,1],undefined,s.active)
   Object.assign(s,deliver(s,false,piece))
   const first = reload(s.archive[0])
@@ -194,7 +195,7 @@ for (const index of [6,1]) {
   assert.equal(currentOwner(after,first),buyer(after,'agnes').name)
   const copy = requestFor(after,buyer(after,'agnes'))!
   assert.equal(copy.copy?.name,first.honor.name)
-  assert(acceptRequest(after,copy))
+  assert(takeRequest(after,copy))
   const replica = forge(after,0,first.parts,[90,75,70])
   assert.notEqual(first.id,replica.id)
   assert(deliverRequest(after,requestFits(after,copy)[0]))

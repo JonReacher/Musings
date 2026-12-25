@@ -1,10 +1,10 @@
+import { visit, possibleLetters, takeRequest, takePair } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { invite, daggerWait, decline, nextLesson, passSection, sellStock, stableWork, toolTask, trainingStep } from './apprenticeship'
 import { acceptCommission, commission, deliver, offers, recordCommissionWork, releaseBrief } from './career'
-import { customerQuotes, sellToCustomer, acceptRequest, requestFor } from './customer-trade'
+import { customerQuotes, sellToCustomer, requestFor } from './customer-trade'
 import { introduce, propose } from './referrals'
 import { parseSave, serializeSave } from './save-file'
-import { acceptPair } from './set-trade'
 import { nextMorning, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
 import { smithingXP } from './progression'
@@ -29,7 +29,7 @@ function start(legacy = false) {
   init(s)
   assert.equal(commission(state),undefined)
   assert(!acceptCommission(state))
-  assert(!acceptPair(state,false))
+  assert(!takePair(state,false))
   s.stock[2] += 6
   s.apprentice.morning = 'nails'
   assert(!produce(s,0,1))
@@ -210,9 +210,10 @@ function trainLocally(state) {
   const s = state.shop
   assert.equal(level(s),5)
   assert(!beginWork(s,3,plain,mark,1,assert.fail,undefined,undefined,undefined,state.travel))
+  visit(s,0)
   assert.equal(apprenticeTask(state)[0],8)
   for (const i of [0,0,0,0,1]) {
-    const order = toolOffers(s).find(o=>o.id===i)
+    const order = visit(s,i)
     assert(order && acceptOrder(s,order))
     const batches = order.batches - s.shift.goods[i]/(i ? 4 : 10)
     if (batches) {
@@ -389,6 +390,8 @@ assert.equal(apprenticeTask(empty)[2],'forage')
 assert(forage(empty))
 assert.equal(apprenticeTask(empty)[2],'nails')
 tools(empty,0)
+assert(!sellGoods(empty,0,1))
+nextMorning(empty)
 assert(sellGoods(empty,0,1))
 assert.equal(apprenticeTask(empty)[2],'nell')
 const graduate=reload(local)
@@ -660,15 +663,15 @@ for (const i of [0,1,2,1,2]) assert(refine(run.shop,i))
 until(run,24)
 assert(acceptCommission(run))
 const order = requestFor(run,person(run,'earl'))!
-assert(acceptRequest(run,order))
+assert(takeRequest(run,order))
 const savedBook = reload(run.customers)
 handOver(run,forge(run,0))
 assert(run.shop.apprentice.firstLightDelivered && run.shop.independent)
 assert.deepEqual(run.customers,savedBook)
 assert.deepEqual(requestFor(run,person(run,'earl')),order)
 assert.equal(run.customers.buyers.length,150)
-assert(acceptPair(run,false))
-assert(offers(run).some(job=>job.title==='Tide Line'))
-assert(offers(run).some(job=>job.patronId==='nell'))
+assert(takePair(run,false))
+assert(possibleLetters(run).some(job=>job.title==='Tide Line'))
+assert(possibleLetters(run).some(job=>job.patronId==='nell'))
 console.log('Guided sale to Earl, introduction and restored request across First Light passed.')
 console.log('Sold #1 on day 4. Osric day 12, sword invitation and attempt day 17, handover day 18, First Light day 21. Late recovery and all sword outcomes passed.')

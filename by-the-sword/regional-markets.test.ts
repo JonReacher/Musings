@@ -1,3 +1,4 @@
+import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { sellStock } from './apprenticeship'
@@ -9,7 +10,7 @@ import { buyMarket, marketQuote } from './market'
 import { buyTransport, dispatchTrip, tripQuote } from './trade-trips'
 import { nextMorning, forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
-import { acceptRequest, customerQuotes, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
+import { customerQuotes, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
 import { advanceMinutes, rest } from './shift'
 import { calendarMinute, river } from './transactions'
 import { marketPrice, regionalQuote, sellAtMarket } from './regional-markets'
@@ -28,7 +29,7 @@ const quote = (s,id=1,region=river) => regionalQuote(s,id,region)!
 const buyer = (s,id:string) => s.customers.buyers.find(b => b.id === id)!
 const state = bench()
 const job = requestFor(state,buyer(state,'osric'))!
-assert(acceptRequest(state,job))
+assert(takeRequest(state,job))
 const saved = reload(state)
 const home = quote(saved), away = quote(saved,1,'woolford')
 assert(home.paid > away.paid)
@@ -198,10 +199,11 @@ assert.equal(returned.shop.billets.wulfhamstead,1)
 // The return crosses midnight and pays one wage.
 assert.equal(returned.silver,held.silver-20+18-4)
 rest(returned)
+returned.travel.destinations.push('Acworth')
 assert(sellStock(returned,returned.shop.items.findIndex(i=>i.id===5)))
 assert.equal(quote(returned).count,1)
 assert(!sellAtMarket(returned,quote(returned,1,'woolford')),'Freight would cut into stock value')
-returned.travel.destinations.push('Acworth',town)
+returned.travel.destinations.push(town)
 assert(!marketQuote(returned,{ore:1})?.allowed)
 assert(!tripQuote(returned,mira,town,{wulfhamstead:1}))
 nextMorning(returned)

@@ -1,5 +1,3 @@
-// A cash buyer takes the risk of finding an owner. Round once per piece.
-export const cashPrice = item => Math.max(1, Math.round((item.value || 5) * .45))
 export const ranks = ['Rough', 'Common', 'Fine', 'Masterwork']
 export const priceFactor = [0.65, 1, 1.4, 2]
 export const toolBatches = [

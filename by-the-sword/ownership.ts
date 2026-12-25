@@ -1,3 +1,4 @@
+import { hasRoom } from './commission-slots'
 import type { Career, Piece } from './career'
 import { value } from './craft'
 import { nextNeed, type CustomerRequest } from './customers'
@@ -21,7 +22,7 @@ const purpose:Record<string,string> = {
 
 export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] {
   const s = state.shop, world = state.customers
-  if (!s || !world || !piece.id || !piece.dealId) return []
+  if (!s || !world || !hasRoom(state) || !piece.id || !piece.dealId) return []
   const original = recordedSword(state,piece.id,piece.dealId)
   if (!original || original.day >= s.day || world.resales?.some(r => r.itemId === piece.id)) return []
   const {firstOwner:from,parts,id} = original
@@ -38,7 +39,7 @@ export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] 
 
   return world.buyers.flatMap(b => {
     // An earned name can travel beyond the original owner's circle.
-    if (!purpose[b.id] || !tierUnlocked(state,b.regionId,tier) || b.id === original.patronId || (!original.honor && !seller?.contacts.includes(b.id)) ||
+    if (b.enquiry || !purpose[b.id] || !tierUnlocked(state,b.regionId,tier) || b.id === original.patronId || (!original.honor && !seller?.contacts.includes(b.id)) ||
         returnDay(b) > s.day || !openToWork(state,b.id)) return []
     const {stage,budget} = b
     const need = nextNeed(b)

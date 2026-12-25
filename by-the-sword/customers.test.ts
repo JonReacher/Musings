@@ -1,3 +1,4 @@
+import { takeRequest, takeLetter, passLetter, possibleLetters } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { regulars } from './replay-fixture'
@@ -6,10 +7,9 @@ import { newCareer } from './new-career'
 import { reload, forge, smith } from './campaign-fixture'
 import { routeBetween } from './atlas/roads'
 import { customerWorld, districts, latestPurchase, restoreCustomers, validNetwork, type Customers } from './customers'
-import { access, acquaintance, acceptRequest, customerQuotes, deliverRequest, requestFits, requestFor,
-  sellToCustomer, tasteSource } from './customer-trade'
+import { access, acquaintance, customerQuotes, deliverRequest, requestFits, requestFor, sellToCustomer, tasteSource } from './customer-trade'
 import { propose } from './referrals'
-import { acceptCommission, declineOffer, deliver, offers } from './career'
+import { deliver } from './career'
 import { assemble } from './sets'
 import { collection } from './set-trade'
 import { buyLot, guardOf, lotOffer, showDraw, wharf } from './contacts'
@@ -101,8 +101,8 @@ console.log('512 worlds, 150 buyers and 600 directed ties per world. All 150 rea
 const available = (state,id:string) => !access(state,get(state.customers,id))
 const quiet = reload(opening)
 quiet.shop.xp = smithingXP(10)
-for (const j of offers(quiet)) assert(declineOffer(quiet,j,1))
-assert.deepEqual(offers(quiet),[])
+for (const j of possibleLetters(quiet)) assert(passLetter(quiet,j,1))
+assert.deepEqual(possibleLetters(quiet),[])
 assert(!available(quiet,'osric') && !available(quiet,'nell'))
 assert(available(quiet,'collector'))
 assert(!available(quiet,'cenric') && !available(quiet,'ulf'))
@@ -183,7 +183,7 @@ restoreSerials(loaded)
 assert.equal(loaded.shop.serial,1)
 forge(loaded,5,[1,1,1,1])
 assert(!quote(loaded,'nell'))
-assert(acceptCommission(loaded,0))
+assert(takeLetter(loaded,0))
 const commissioned = deliver(loaded,false,loaded.shop.items[0])
 assert.deepEqual(collection(commissioned).map(p => p.dealId),['deal-2','deal-1'])
 assert(acquaintance(commissioned,get(commissioned.customers!,'osric')))
@@ -198,7 +198,7 @@ for (const change of [
   state => state.shop.items[0].value++,
   state => state.shop.items[0].parts[0] = 6,
   state => get(state.customers,'nell').budget = 15,
-  state => declineOffer(state,offers(state).find(j => j.index === 4)!,1),
+  state => passLetter(state,possibleLetters(state).find(j => j.index === 4)!,1),
   state => { forge(state,3,[1,1,1,1]); assert(assemble(state.shop,[1,2],'Reserved')) },
 ]) {
   const stale = reload(straight)
@@ -284,7 +284,7 @@ for (const key of ['id','dealId','patronId']) assert.equal(new Set(receipts.map(
 assert.equal(rounds.silver,purse+total)
 assert.deepEqual(rounds.shop.items,[])
 assert.equal(rounds.count,0)
-assert(offers(rounds).some(j => j.patronId === 'nell'))
+assert(possibleLetters(rounds).some(j => j.patronId === 'nell'))
 console.log('15 stock sales among 150 buyers in one career, 15 distinct weapons and receipts, commission work still open')
 
 // Keep going in this very world. A second and third round must require
@@ -304,7 +304,7 @@ for (let pass=1; pass<=2; pass++) {
     if (terms.contrast) parts[terms.contrast.slot] = terms.contrast.part
     assert(type !== previous.type || [terms.need,terms.contrast].some(f =>
       f && previous.parts![f.slot] !== f.part),id)
-    assert(acceptRequest(rounds,terms))
+    assert(takeRequest(rounds,terms))
     const scores = ['hammer','quench','grind'].map(k => k === terms.stage ? 90 : 70)
     const item = forge(rounds,type,parts,scores)
     const fit = requestFits(rounds,terms)[0]

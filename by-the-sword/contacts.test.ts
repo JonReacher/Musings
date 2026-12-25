@@ -1,9 +1,10 @@
+import { takePair } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { askWren, buyLot, daggers, lotOffer, pairQuote, sellPair, showDraw, wharf } from './contacts'
 import { fresh, finishedItem } from './smithy'
 import { assemble, dismantle } from './sets'
-import { acceptPair, collection } from './set-trade'
+import { collection } from './set-trade'
 import { restoreSerials } from './provenance'
 import { advanceMinutes, init, rest } from './shift'
 import { claimItem, reputation, river } from './transactions'
@@ -54,9 +55,9 @@ for (const invalidate of [
 }
 // A new reservation invalidates Wren's quote without breaking Aldith's order.
 const shared = reload(remembered)
-assert(!acceptPair(shared,false))
+assert(!takePair(shared,false))
 shared.shop.xp = smithingXP(10)
-assert(acceptPair(shared,false))
+assert(takePair(shared,false))
 const order = reload(shared.pairOrder)
 const set = assemble(shared.shop,[1,2],'Mill twins')!
 const reserved = reload(shared)

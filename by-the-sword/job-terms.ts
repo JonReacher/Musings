@@ -3,7 +3,8 @@ import { designLevels } from './progression'
 import { need } from './craft'
 import { matchTerms } from './patrol'
 import { matching, orderCount, villagePay, visitors } from './shift'
-import { materials, tiers, types, type Shop } from './smithy'
+import { partName } from './partNames'
+import { materials, slots, tiers, types, type Shop } from './smithy'
 
 // Portraits use text nodes. The journal and board render these same lines
 // beneath the speaker’s words. Only accepted orders have a fixed due date.
@@ -24,8 +25,10 @@ export function patronTerms(job: PatronJob, day: number) {
     job.fee+' silver plus stock value on delivery.'
   return [
     'Forge one signed '+types[job.type].toLowerCase()+'. At Trade, review the finish in Commissions and choose Deliver.',
-    'Smithing '+Math.max(need(job.type,tier),designLevels[tier])+' · Tier '+tiers[tier-1]+'+ · '+metal+' or better'+(job.index === 8 ? ' · Masterwork required' : ''),
+    'Smithing '+Math.max(need(job.type,tier)+(job.index===8 ? 50 : 0),designLevels[tier])+' · Tier '+tiers[tier-1]+'+ · '+metal+' or better'+(job.index === 8 ? ' · Masterwork required' : ''),
     scores,
+    ...(job.diagrams ?? []).map(d=>'Blueprint '+(job.due?'received':'on acceptance')+' · '+
+      partName(job.type,d.slot,d.tier)+' '+slots[job.type][d.slot].toLowerCase()),
     job.matchParts ? matchTerms(job) : job.request ? 'Requested parts and handling help earn a referral. Both are optional for pay.' : '',
     'Due day '+due+(job.due ? '' : ' if accepted today')+' · '+pay,
     late ? 'Late delivery still pays the balance and stock value. No finish bonus or trust.' :
@@ -61,6 +64,7 @@ export function villageTerms(s: Shop, order) {
     (order.pay ?? villagePay(s,i,order.batches))+' silver on delivery · +1 trust · +1 renown'+(i<2?'':' (2 for all Masterwork)')+' within limits',
     'Deliver by end of day '+due+(order.due ? '' : ' if accepted today')+'. Missing it costs the order, 1 trust and 1 renown.',
   ]
-  if (order.batches) lines.push('On delivery, Trade restocks the ore for this job at the usual price.')
+  if (order.id===3 && !order.due && !s.parts[0][1].includes(2)) lines.push('Agnes supplies the Swept guard blueprint on acceptance.')
+  if (order.batches) lines.push('On delivery, Trade restocks the ore for this job for purchase.')
   return { line, lines, have, count, pieces }
 }

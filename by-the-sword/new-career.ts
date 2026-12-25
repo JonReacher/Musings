@@ -3,7 +3,7 @@ import type { Career } from './career'
 import { apprentice } from './apprenticeship'
 import { openingBudget } from './opening'
 import { fresh, type Shop } from './smithy'
-import { init, jobs } from './shift'
+import { addVisit, init, jobs } from './shift'
 
 // A prototype collection has neither opening. Restore it via the legacy shop in main.
 export function blankCareer(): Career {
@@ -22,6 +22,7 @@ export function newCareer(route: 'independent' | 'guided' = 'independent', seed?
     shop.independent = {}
   }
   init(shop)
+  if (route === 'independent') addVisit(shop,{id:0,batches:3})
   const customers = customerWorld(seed ?? Math.floor(Math.random() * 2**32))
-  return {...blankCareer(), shop, customers}
+  return {...blankCareer(), shop, customers, mail:{day:shop.day,letters:[]}}
 }

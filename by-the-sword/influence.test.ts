@@ -1,3 +1,4 @@
+import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { guardOf, showDraw } from './contacts'
@@ -8,7 +9,7 @@ import { accounts } from './accounts'
 import { forge, reload } from './campaign-fixture'
 import { audiences, approach, grievance, pledged, serviceTerms } from './influence'
 import { drawing, lateWorld, workshop } from './replay-fixture'
-import { acceptRequest, customerQuotes, declineRequest, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
+import { customerQuotes, declineRequest, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
 
 const buyer = (s,id:string) => s.customers.buyers.find(b=>b.id===id)!
 const opening = workshop(22,smithingXP(12))
@@ -91,7 +92,7 @@ for (const slot of estate.shop.parts[0]) slot.push(2,3,4,5)
 assert.deepEqual([job(estate,'mara').tier,job(estate,'mara').price,service(estate,'mara').price],[4,365,380])
 const solo = reload(both)
 assert(declineRequest(solo,lady) && declineRequest(solo,outlaw))
-assert(!acceptRequest(solo,lady) && !declineRequest(solo,outlaw))
+assert(!takeRequest(solo,lady) && !declineRequest(solo,outlaw))
 assert.deepEqual(job(solo,'mara'),job(both,'mara'))
 assert.deepEqual(job(solo,'wren'),job(both,'wren'))
 assert(sellToCustomer(solo,customerQuotes(solo,buyer(solo,'osric'))[0]))
@@ -100,14 +101,14 @@ console.log('One showing cost 12. Mara offered 133 or 148, Wren 41 or 56. Refuse
 
 // An existing request, its price and all earlier receipts are protected.
 const pending = reload(both)
-assert(acceptRequest(pending,job(pending,'mara')))
-assert(!acceptRequest(pending,lady) && !service(pending,'mara'))
+assert(takeRequest(pending,job(pending,'mara')))
+assert(!takeRequest(pending,lady) && !service(pending,'mara'))
 const sworn = reload(both)
-assert(acceptRequest(sworn,lady) && !acceptRequest(sworn,outlaw))
+assert(takeRequest(sworn,lady) && !takeRequest(sworn,outlaw))
 assert(!service(sworn,'wren') && pledged(sworn)?.id==='mara')
 const released = reload(sworn)
 assert(declineRequest(released,lady) && !pledged(released))
-assert(!acceptRequest(released,lady) && service(released,'wren'))
+assert(!takeRequest(released,lady) && service(released,'wren'))
 const toWren = customerQuotes(sworn,buyer(sworn,'wren'))[0]
 assert(!guest(sworn,'wren','sponsor') && !sellToCustomer(sworn,toWren,table))
 function handover(via?:string) {
@@ -162,7 +163,7 @@ const hurt = reload(publicWord)
 spread(hurt)
 assert(!service(hurt,'mara'))
 const next = job(publicWord,'mara')
-assert(acceptRequest(publicWord,next))
+assert(takeRequest(publicWord,next))
 finish(publicWord,next)
 assert(!grievance(file(publicWord),'mara'))
 assert.equal(failure.report.repairedBy,undefined)
@@ -179,9 +180,9 @@ console.log('Mara paid the agreed 148. Regular work on #4 repaired trust. The ne
 // Reverse the allegiance. A sponsored sale to the household brings
 // Matthias, Wren’s contact. Check the request delivery path too.
 const reverse = reload(both)
-assert(acceptRequest(reverse,outlaw))
+assert(takeRequest(reverse,outlaw))
 const ordinary = job(reverse,'mara')
-assert(acceptRequest(reverse,ordinary))
+assert(takeRequest(reverse,ordinary))
 assert(rest(reverse))
 forge(reverse,0,drawing(ordinary))
 const fitting = requestFits(reverse,ordinary)[0]
@@ -206,15 +207,15 @@ console.log('Portable saves kept the repairs and refused fabricated witnesses, j
 
 // A single showing can lead to two pledges in succession.
 const successive = reload(both)
-assert(acceptRequest(successive,outlaw) && declineRequest(successive,outlaw))
-assert(acceptRequest(successive,lady) && file(successive))
+assert(takeRequest(successive,outlaw) && declineRequest(successive,outlaw))
+assert(takeRequest(successive,lady) && file(successive))
 
 // The regulars have each bought nine times. One witnessed
 // repeat can still earn first call without reopening first referrals.
 const late = lateWorld()
 const stable = reload(late)
 const repeated = job(late,'edwin')
-assert(acceptRequest(late,repeated))
+assert(takeRequest(late,repeated))
 forge(late,repeated.need.type,drawing(repeated),[70,90,90])
 assert(deliverRequest(late,requestFits(late,repeated)[0],guest(late,'edwin','sponsor')))
 assert.equal(late.dealSerial,136)
@@ -224,7 +225,7 @@ assert.deepEqual(late.customers!.invitations,stable.customers.invitations)
 for (const patron of ['mara','wren']) {
   const branch = reload(late)
   const deal = service(branch,patron)
-  assert(acceptRequest(branch,deal))
+  assert(takeRequest(branch,deal))
   // Keep the sword Fine. A Masterwork is worth more than the agreed fee.
   finish(branch,deal,89)
   assert.equal(file(branch).dealSerial,137)

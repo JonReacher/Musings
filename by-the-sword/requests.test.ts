@@ -1,11 +1,11 @@
+import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { nextMorning, forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
 import { restoreCustomers } from './customers'
 import { drawing, workshop } from './replay-fixture'
-import { customerQuotes, sellToCustomer, requestFor, requestFits, acceptRequest, declineRequest, deliverRequest,
-  masterworkOffer, fenOffer, requirements } from './customer-trade'
+import { customerQuotes, sellToCustomer, requestFor, requestFits, declineRequest, deliverRequest, masterworkOffer, fenOffer, requirements } from './customer-trade'
 import { parseSave, serializeSave } from './save-file'
 import { introduce, invited, propose } from './referrals'
 import { advanceMinutes, rest } from './shift'
@@ -43,14 +43,14 @@ console.log('Seed 22 · same sword #2. Leof needs quench 90 for 138. Aldith acce
 // stock offer is spent. A different customer can take this very piece.
 const passed = reload(s)
 assert(declineRequest(passed,leof))
-assert(!request(passed,'leof') && !acceptRequest(passed,leof))
+assert(!request(passed,'leof') && !takeRequest(passed,leof))
 assert.deepEqual(passed.customers.invitations,s.customers.invitations)
 assert.equal(customerQuotes(passed,buyer(passed,'leof'))[0].id,blade.id)
 const taken = reload(passed)
 assert(sellToCustomer(taken,customerQuotes(taken,buyer(taken,'leof'))[0]))
 rest(taken)
 assert(request(taken,'leof'), 'The refused need was filled from stock. A different job can return tomorrow.')
-assert(acceptRequest(passed,aldith) && deliverRequest(passed,hall))
+assert(takeRequest(passed,aldith) && deliverRequest(passed,hall))
 assert(!deliverRequest(passed,hall))
 assert.equal(passed.silver,s.silver+128)
 assert(!passed.shop.items.length)
@@ -68,11 +68,11 @@ const direct = request(visited,'leof')
 assert.equal(direct.minimum,75)
 assert.equal(direct.price,133)
 assert(!direct.evidence && !requestFits(visited,direct)[0].reason)
-assert(!acceptRequest(visited,leof))
+assert(!takeRequest(visited,leof))
 const tight = reload(visited)
 buyer(tight,'leof').budget = 85
 assert.equal(request(tight,'leof').price,85)
-assert(!acceptRequest(tight,direct))
+assert(!takeRequest(tight,direct))
 buyer(tight,'leof').budget = 84
 assert(!request(tight,'leof'))
 console.log('Different knowledge, budget and refusal. Aldith bought the same sword while Leof waited three days.')
@@ -84,9 +84,9 @@ assert(recommendation)
 const referred = reload(s)
 assert(introduce(referred,recommendation))
 assert.equal(request(referred,'collector').minimum,90)
-assert(!acceptRequest(referred,aldith) && !declineRequest(referred,aldith))
+assert(!takeRequest(referred,aldith) && !declineRequest(referred,aldith))
 const promised = reload(s)
-assert(acceptRequest(promised,aldith))
+assert(takeRequest(promised,aldith))
 assert(!introduce(promised,recommendation))
 assert.equal(request(promised,'collector').minimum,75)
 assert.equal(promised.dealSerial,1)
@@ -98,9 +98,9 @@ assert(customerQuotes(promised,buyer(promised,'collector')).length)
 // Only the accepted snapshot governs the price, fitting and stage now.
 const agreed = reload(s)
 const loose = customerQuotes(agreed,buyer(agreed,'leof'))[0]
-assert(acceptRequest(agreed,leof))
+assert(takeRequest(agreed,leof))
 assert(!invited(agreed,'leof'))
-assert(!acceptRequest(agreed,leof) && !sellToCustomer(agreed,loose))
+assert(!takeRequest(agreed,leof) && !sellToCustomer(agreed,loose))
 assert(!deliverRequest(agreed,watch))
 const client = buyer(agreed,'leof')
 client.need.part = 1
@@ -150,7 +150,7 @@ const retry = reload(s)
 rest(retry)
 const shop = retry.shop
 shop.xp = smithingXP(45)
-assert(acceptRequest(retry,aldith))
+assert(takeRequest(retry,aldith))
 assert(beginWork(shop,0,[1,1,1,6],retry.signature,1,()=>{}))
 const strikes = [0,0,1,1,2,2].map(zone => ({zone,elapsed:600}))
 assert(resolveStage(retry,shop.serial,'hammer',hammer,{strikes},()=>{}))
@@ -184,7 +184,7 @@ assert.deepEqual(request(resumed,'leof'),next)
 assert.equal(next.minimum,75)
 assert.deepEqual(next.contrast,{slot:3,part:1})
 assert(!propose(repeat,'leof','ulf'))
-assert(acceptRequest(repeat,next))
+assert(takeRequest(repeat,next))
 rest(repeat)
 forge(repeat,0,[1,1,1,1])
 assert(deliverRequest(repeat,requestFits(repeat,next)[0]))
@@ -209,7 +209,7 @@ for (const type of [1,2,4]) {
   rest(shop)
   const terms = requestFor(shop,b)!
   assert.deepEqual(terms.contrast,{slot:0,part:6})
-  assert(acceptRequest(shop,terms))
+  assert(takeRequest(shop,terms))
   forge(shop,type,[6,1,6],[90,90,70])
   assert(deliverRequest(shop,requestFits(shop,terms)[0]))
 }
@@ -242,9 +242,9 @@ for (const [tier,skill,renown,pay] of [[1,10,0,41],[2,50,15,58],[3,70,30,75],[4,
     assert(previous.price < pay)
     branch.regions = {woolford:renown}
     assert.deepEqual(collector(branch),job)
-    assert(!acceptRequest(branch,previous))
+    assert(!takeRequest(branch,previous))
   }
-  assert(acceptRequest(branch,job))
+  assert(takeRequest(branch,job))
   const item = forge(branch,3,[tier+5,1,1,6],[80,80,90])
   assert.equal(item.tier,tier)
   assert(deliverRequest(branch,requestFits(branch,job)[0]))
@@ -270,9 +270,9 @@ assert.deepEqual([collector(town).tier,collector(town).price],[5,110])
 const tierFive = collector(town)
 const cheaper = forge(town,3,[4,1,1,6],[80,80,90])
 assert(customerQuotes(town,clientAldith).some(q=>q.id===cheaper.id && q.paid>=q.value))
-assert(!acceptRequest(town,{...tierFive,tier:4}))
-assert(!acceptRequest(town,{...tierFive,price:111}))
-assert(acceptRequest(town,tierFive))
+assert(!takeRequest(town,{...tierFive,tier:4}))
+assert(!takeRequest(town,{...tierFive,price:111}))
+assert(takeRequest(town,tierFive))
 town.shop.shift.rep = 0
 const portable = parseSave(serializeSave({name:'Aldith',date:1,data:town})).data
 assert.deepEqual(collector(portable),tierFive)
@@ -315,7 +315,7 @@ const king = buyer(court,'edric')
 court.travel = {destinations:[king.town]}
 const first = request(court,'edric')
 assert.deepEqual([first.tier,first.price],[2,210])
-assert(acceptRequest(court,first))
+assert(takeRequest(court,first))
 forge(court,0,[1,2,1,6],[80,90,90])
 assert(deliverRequest(court,requestFits(court,first)[0]))
 rest(court)
@@ -343,7 +343,7 @@ for (const [seed,type,prices] of [[42,0,[133,210,288,365,442]],[22,2,[105,164,22
     branch.shop.shift.rep = standing
     const terms = request(branch,'markus')
     assert.deepEqual([terms.need.type,terms.tier,terms.price],[type,i+1,prices[i]])
-    assert(acceptRequest(branch,terms))
+    assert(takeRequest(branch,terms))
     const piece = forge(branch,type,drawing(terms),[85,85,85])
     assert.equal(piece.tier,i+1)
     const fit = requestFits(branch,terms)[0]
@@ -364,7 +364,7 @@ const previousCourt = establishedSmith(22,'markus')
 buyer(previousCourt,'markus').budget = 238
 const signed = request(previousCourt,'markus')
 assert.equal(signed.tier,3)
-assert(acceptRequest(previousCourt,signed))
+assert(takeRequest(previousCourt,signed))
 const restored = parseSave(serializeSave({name:'Court',date:1,data:previousCourt})).data
 restoreCustomers(restored)
 restoreCustomers(restored)

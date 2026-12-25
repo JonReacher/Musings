@@ -1,3 +1,4 @@
+import { takeRequest, takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { nextMorning, forge, reload } from './campaign-fixture'
@@ -5,12 +6,12 @@ import { accounts } from './accounts'
 import { crossing, evening } from './accounts-fixture'
 import { assistants, hire, payArrears } from './assistants'
 import { concessionPrice } from './billets'
-import { acceptRequest, deliverRequest, fenOffer, masterworkOffer, requestFits, requestFor } from './customer-trade'
+import { deliverRequest, fenOffer, masterworkOffer, requestFits, requestFor } from './customer-trade'
 import { advanceMinutes, assign, assignments, buyBillet, cancelAssignment, delegate, rest, secureIron } from './shift'
 import { localStock } from './supplies'
 import { beginWork } from './workpiece'
 import { lateWorld, servedWorld, sword, workshop } from './replay-fixture'
-import { acceptCommission, deliver } from './career'
+import { deliver } from './career'
 
 // Last Crossing. A save between the two payments must not turn a 30-silver
 // fee into 36. A late handover loses only the matching finish bonus.
@@ -19,7 +20,7 @@ for (const late of [false,true]) {
   assert.deepEqual(accounts(start).letters,[{title:'Last Crossing',deposit:6,due:24}])
   assert.equal(start.silver,6)
   const s = reload(start)
-  assert.equal(acceptCommission(s,1),false)
+  assert.equal(takeLetter(s,1),false)
   const item = forge(s,0,[1,1,1,1],[90,90,90],s.active)
   s.finish = s.active.finish
   if (late) s.shop.day = s.active.due+1
@@ -57,39 +58,39 @@ const start = balance(trip)
 assert.deepEqual([trip.silver,start.book.hiring,start.book.investments,start.book.supplies,start.book.refunds],
   [2,-60,-65,-30,2])
 assert.deepEqual([start.transport,start.yard.freeHorses,start.yard.freeWagons,start.wages,start.stock,
-  start.prepaid,start.cargo,start.netWorth],[65,0,0,8,0,28,38,133])
+  start.prepaid,start.cargo,start.netWorth],[65,0,0,8,0,28,40,135])
 const whole = reload(trip)
 advanceMinutes(whole,423)
 advanceMinutes(trip,15)
 const midnight = balance(trip)
-assert.deepEqual([trip.silver,midnight.book.wages,midnight.debt,midnight.netWorth],[0,-2,6,125])
-assert.deepEqual(midnight.payroll.map(w=>[w.name,w.debt,w.paid,w.proceeds]),[['Mira',2,26,38],['Aldwin',4,2,0]])
+assert.deepEqual([trip.silver,midnight.book.wages,midnight.debt,midnight.netWorth],[0,-2,6,127])
+assert.deepEqual(midnight.payroll.map(w=>[w.name,w.debt,w.paid,w.proceeds]),[['Mira',2,26,40],['Aldwin',4,2,0]])
 assert(!payArrears(trip,assistants[0]))
 const split = reload(trip)
 advanceMinutes(split,15)
 assert.equal(balance(split).prepaid,26)
 advanceMinutes(split,392)
-assert.equal(balance(split).cargo,38)
+assert.equal(balance(split).cargo,40)
 assert.equal(split.silver,0)
 advanceMinutes(split,1)
 assert.deepEqual(reload(split),reload(whole))
 const returned = balance(split)
 assert.deepEqual([split.silver,returned.prepaid,returned.cargo,returned.stock,returned.debt,returned.netWorth],
-  [38,0,0,28,6,125])
+  [40,0,0,28,6,127])
 assert.equal(returned.yard.freeHorses,1)
 assert.equal(returned.yard.freeWagons,1)
 for (const p of assistants.slice(0,2)) {
   assert(payArrears(split,p))
   assert(!payArrears(split,p))
 }
-assert.equal(balance(split).netWorth,125)
-assert.equal(split.silver,32)
+assert.equal(balance(split).netWorth,127)
+assert.equal(split.silver,34)
 assert.equal(split.accounts.wages,-8)
 const legacy = reload(trip)
 delete legacy.accounts
 advanceMinutes(legacy,408)
 assert.equal(balance(legacy).book.opening,0)
-assert.equal(balance(legacy).book.sales,38)
+assert.equal(balance(legacy).book.sales,40)
 assert.equal(legacy.accounts.supplies,0)
 console.log('Two hires, prepaid pickups and cargo, midnight arrears, one return and debt repayment reconciled.')
 
@@ -137,7 +138,7 @@ assert.equal(quote(capped)!.price,190)
 const solo = reload(rich)
 const standard = regular(solo)
 assert.equal(standard.price,184)
-assert(acceptRequest(solo,standard))
+assert(takeRequest(solo,standard))
 const promised = reload(solo)
 assert(secureIron(promised))
 assert.deepEqual(requestFor(promised,agnes(promised)),standard)
@@ -153,9 +154,9 @@ assert(!secureIron(investor))
 assert.equal(balance(investor).netWorth,initial.netWorth)
 const special = quote(investor)!
 assert.deepEqual([special.price,special.source,regular(investor).price],[202,'blackfen',184])
-assert(!acceptRequest(reload(rich),special))
-assert(!acceptRequest(investor,{...special,price:203}))
-assert(acceptRequest(investor,special))
+assert(!takeRequest(reload(rich),special))
+assert(!takeRequest(investor,{...special,price:203}))
+assert(takeRequest(investor,special))
 investor.shop.market = {...localStock(investor.shop),metal:0}
 assert(buyBillet(investor,'blackfen'))
 assert(!buyBillet(investor,'acworth'))

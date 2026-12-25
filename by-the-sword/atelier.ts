@@ -1,5 +1,6 @@
 import {confirmAction} from './pad-dialog'
-import {cashPrice,familyOrder,knifeType,shortBlade} from './craft'
+import {cashBid} from './merchant'
+import {familyOrder,knifeType,shortBlade} from './craft'
 import {fenRoute} from './season-news'
 import {trainer} from './assistants'
 import { spareStamina } from './opening'
@@ -137,7 +138,7 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
    inventoryActions($('families'),item)
    $('stores').innerHTML=materials.map((name,i)=>'<div>'+supplyIcon(i)+'<b>'+s.stock[i]+'</b><span>'+name+'</span></div>').join('')
    $('catalog').innerHTML='<div class="eyebrow">Finished goods <span>'+inventoryCount(s)+' in stock</span></div>'+
-     lots.map(row=>'<button class="stockRow toolLot '+(row===tool?'lit':'')+'" data-tool-stock="'+row.i+'">'+goodsIcon(row.i)+'<div>'+row.name+' × '+row.stock+'<span>'+row.grades+'</span></div><b>'+row.sale+' silver / '+row.count+'</b></button>').join('')+
+     lots.map(row=>'<button class="stockRow toolLot '+(row===tool?'lit':'')+'" data-tool-stock="'+row.i+'">'+goodsIcon(row.i)+'<div>'+row.name+' × '+row.stock+'<span>'+row.grades+'</span></div><b>'+(row.sale ? row.sale+' silver / '+row.count : 'Market full')+'</b></button>').join('')+
      s.items.map((a,i)=>'<button class="stockRow '+(item===a?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id+(a.parts?' · '+testLabel(a):''):' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')
    $('drawing')?.remove()
    stage.style.visibility=item||tool?'visible':'hidden'
@@ -146,8 +147,8 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
    let info='',sale=''
    if(tool){
      preview({tool:tool.i})
-     info=tool.grades
-     const batches=Math.min(10,Math.floor(tool.stock/tool.count))
+     info=tool.remaining ? 'Local demand · Up to '+tool.remaining+' more batches' : 'Market full · Try another town or sell tomorrow'
+     const batches=Math.min(tool.remaining,Math.floor(tool.stock/tool.count))
      if(batches>1&&s.apprentice?.morning!=='pay'){
        const choices=Array.from({length:batches},(_,k)=>'<option value="'+(k+1)+'">'+(k+1)+' × '+tool.count+'</option>')
        $('catalog').insertAdjacentHTML('beforeend','<label class="lotSize">Batches to sell <select id="saleBatches">'+choices.join('')+'</select></label>')
@@ -156,7 +157,7 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
          $('sellTools').textContent='Sell '+qty+' '+tool.name+' · '+sale+' silver'
        }
      }
-     sale='<button id="sellTools" '+(tool.sale?'':'disabled')+'>Sell '+tool.count+' '+tool.name+' · '+tool.sale+' silver</button>'
+     sale='<button id="sellTools" '+(tool.sale?'':'disabled')+'>'+(tool.sale?'Sell '+tool.count+' '+tool.name+' · '+tool.sale+' silver':'Market full · Day '+(s.day+1))+'</button>'
    }else if(item){
      preview(item)
      const order=jobById(state,item.commission?.orderId)??state.active
@@ -165,7 +166,12 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
      const extra=pass?'<p>One extra pass · Gain up to '+improvementLimit+' points. '+pass.warning+'</p><button id="regrind" '+(pass.eligible?'':'disabled')+'>Walk to Forge · '+pass.text+'</button>':''
      $('catalog').insertAdjacentHTML('beforeend',details(item)+fit+extra)
      info=set?'Reserved · '+set.name:item.returnDeal?'Heirloom · Keep or pair':'Appraisal · '+(item.value||5)+' silver'
-     if(!set&&!item.returnDeal)sale='<button id="sellA">Sell for cash · '+cashPrice(item)+' silver</button>'
+     if(!set&&!item.returnDeal){
+       const bid=cashBid(state,item)
+       info+=' · '+bid.remaining+' more wanted'
+       sale=bid.remaining?'<button id="sellA">Sell for cash · '+bid.price+' silver</button>':
+         '<button disabled>Market full · Day '+(s.day+1)+'</button>'
+     }
    }
    $('purchase').innerHTML='<div role="status"></div>'+sale
    $('purchase').firstChild.textContent=msg||info

@@ -2,11 +2,12 @@ import { fenIron, fenPremium } from './billets'
 import { answer, recordShowing, serviceTerms, validAudience, type Audience } from './influence'
 import { post } from './cashbook'
 import { spreadWord } from './apprenticeship'
-import { offers, firstBriefReturn, refusalDays, served, type Career, type Piece } from './career'
+import { eligibleLetters, acceptedBriefs, firstBriefReturn, refusalDays, served, type Career, type Piece } from './career'
 import { planContest, contestReport, witnessedWin, courses, courseFor, courseResult } from './contests'
 import { wharf } from './contacts'
 import { customerLine } from './customer-dialogue'
 import { latestPurchase, nextNeed, type Buyer, type CustomerRequest } from './customers'
+import { absorb } from './merchant'
 import { demand, recordDemand } from './demand'
 import { need as skill, nominal, value } from './craft'
 import { hasMeasurements } from './forge-specs'
@@ -40,7 +41,7 @@ export function access(state:Career, buyer:Buyer) {
   if (id === 'cenric') return visited || tools?.[0] ? '' : 'Sell nails or visit '+buyer.town+'.'
   if (id === 'ulf') return visited || tools?.[1] ? '' : 'Sell horseshoes or visit '+buyer.town+'.'
   if (['osric','mara','iven','nell'].includes(id)) {
-    if (offers(state).some(j => j.patronId === id)) return ''
+    if ([...acceptedBriefs(state),...eligibleLetters(state)].some(j => j.patronId === id)) return ''
     if (s.apprentice && !s.independent) {
       if (id === 'osric' || (id === 'nell' && visited) || state.archive.some(p=>p.patronId === id)) return ''
       if (id === 'nell') return 'Visit '+buyer.town+' on the map.'
@@ -185,14 +186,14 @@ function differentDetail({sale,repeats = []}:Buyer, need:Buyer['need']):Customer
 }
 
 // Evidence sets the stage score independently of the design tier.
-export function requestFor(state:Career, buyer:Buyer):CustomerRequest | undefined {
+export function requestFor(state:Career, buyer:Buyer, referral = false):CustomerRequest | undefined {
   if (!state.shop || !state.customers) return
   if (buyer.accepted) return buyer.accepted.terms
   if (buyer.copyOffer) {
     const copy = buyer.copyOffer
     return level(state.shop) >= forgeLevel(state.shop,copy.need.type,requestTier(copy)) ? copy : undefined
   }
-  if (state.shop.day < returnDay(buyer) || access(state,buyer)) return
+  if (state.shop.day < returnDay(buyer) || (!referral && access(state,buyer))) return
   const {id,stage,budget} = buyer
   const need = nextNeed(buyer)
   // An early trade contact can be known before their weapon is available.
@@ -258,8 +259,16 @@ function currentBuyer(state:Career, terms:CustomerRequest) {
 
 export function acceptRequest(state:Career, terms:CustomerRequest) {
   const buyer = currentBuyer(state,terms)
-  if (!buyer || buyer.accepted) return false
+  if (!buyer || buyer.accepted || (!buyer.enquiry && !buyer.copyOffer)) return false
   if (terms.service && !answer(state,buyer.id,terms.service,'accepted')) return false
+  delete buyer.enquiry
+  terms.copy?.parts.forEach((part,slot)=>{
+    const known = state.shop!.parts[terms.need.type][slot]
+    if (!known.includes(grade(part))) {
+      known.push(grade(part))
+      known.sort()
+    }
+  })
   buyer.accepted = {terms:structuredClone(terms),day:state.shop!.day}
   delete buyer.declinedUntil
   return true
@@ -269,6 +278,7 @@ export function declineRequest(state:Career, terms:CustomerRequest) {
   const buyer = currentBuyer(state,terms)
   if (!buyer) return false
   if (terms.service && !buyer.accepted) return answer(state,buyer.id,terms.service,'declined')
+  delete buyer.enquiry
   delete buyer.accepted
   if (terms.copy) delete buyer.copyOffer
   else buyer.declinedUntil = state.shop!.day + refusalDays
@@ -362,6 +372,7 @@ export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, aud
   const direct = !merchant && !buyer.accepted
   if (direct) (state.trust ??= {})[buyer.id] = (state.trust[buyer.id] ?? 0)+1
   const regionId = merchant?.regionId ?? buyer.regionId
+  if (merchant) absorb(s,regionId,item.type)
   // The first public dagger is still news at home, including on an
   // away sale. Count it toward the grade award if both are local.
   const first = buyer.id !== 'wren' && spreadWord(s,item)
@@ -375,6 +386,7 @@ export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, aud
   recordShowing(state,buyer,receipt,audience)
   if (buyer.sale) (buyer.repeats ??= []).push(receipt)
   else buyer.sale = receipt
+  delete buyer.enquiry
   delete buyer.accepted
   delete buyer.copyOffer
   // Selling from stock can fill a need whose fixed request was declined.

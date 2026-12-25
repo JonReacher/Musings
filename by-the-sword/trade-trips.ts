@@ -8,9 +8,10 @@ import { assistants, worker, type Assistant } from './assistants'
 import { journeyMinutes, names, routeBetween, type Kingdom } from './atlas/roads'
 import { billets, bundles } from './billets'
 import { ironMerchant, orderLot, recordCharcoal, supplierOffer, supplierTown, type Seller } from './contacts'
-import { cashPrice, lots, quoteLot, toolBatches } from './craft'
+import { absorb, cashBid, toolKind, toolBid } from './merchant'
+import { lots, toolBatches } from './craft'
 import { stock } from './gifts'
-import { weeklyStock, receive, remaining, reserveWeekly, supplies, type Supply } from './supplies'
+import { scarcity, weeklyStock, receive, remaining, reserveWeekly, supplies, type Supply } from './supplies'
 import { calendarMinute, claimItem } from './transactions'
 
 export const horseLoad = 2, wagonLoad = 10
@@ -72,15 +73,18 @@ export function marketOffers(state, town: Kingdom) {
       note:!lot ? 'Introduction needed' : lot.sold ? 'Sold out today' : 'One lot daily',
     })
   }
+  const region = districts.find(d=>d.town===town)!.regionId
   toolBatches.forEach((tool,i) => {
+    const bid = toolBid(s,i,1,region)
     const count = s.shift.goods[i]
-    offers.push({id:'tool-' + i, label:tool.name, tool:i, price:tool.price, size:tool.count,
-      limit:Math.min(wagonLoad,Math.floor(count / tool.count)), note:count + ' in stock'})
+    offers.push({id:'tool-' + i, label:tool.name, tool:i, price:bid.sale, size:tool.count,
+      limit:Math.min(bid.remaining,Math.floor(count / tool.count)), note:count + ' in stock · '+bid.remaining+' batches wanted'})
   })
   for (const item of stock(state)) {
     if (item.id === (s.equipped?.id ?? s.equipped)) continue
+    const bid = cashBid(state,item,region)
     offers.push({id:'item-' + item.id, itemId:item.id, label:item.name + ' #' + item.id,
-      size:1, limit:1, price:cashPrice(item), note:item.quality})
+      size:1, limit:Number(!!bid.remaining), price:bid.price, note:item.quality+' · '+bid.remaining+' wanted'})
   }
   if (town==='Wulfhamstead') offers.push(financeOffer(s))
   return [...consignments(state,town),...offers]
@@ -97,6 +101,7 @@ type Trade = {
   cost: number
   income: number
   pieces: any[]
+  reserved?:boolean
   stallId?:number
   handover?: number
   delivery?: Delivery
@@ -124,9 +129,11 @@ export function capacity(lines:Line[]) {
   return {out:out+reserve,back:back+reserve,wagon,reserve}
 }
 
-export function tripQuote(state, person: Assistant, town: Kingdom, counts: Counts) {
+export function tripQuote(state, person: Assistant, town: Kingdom, counts: Counts, stall=false) {
   if (!names.includes(town)) return
   const s = state.shop, w = worker(s,person)
+  const region = districts.find(d=>d.town===town)!.regionId
+  const reserved = new Map<number,number>()
   const offers = marketOffers(state,town)
   const lines: Line[] = []
   let delivery:Offer|undefined
@@ -136,10 +143,16 @@ export function tripQuote(state, person: Assistant, town: Kingdom, counts: Count
   for (const [id,n] of Object.entries(counts)) {
     if (n === 0) continue
     const offer = offers.find(o => o.id === id)
-    if (!offer || !Number.isInteger(n) || n < 1 || n > offer.limit) return
+    if (!offer || !Number.isInteger(n) || n < 1 || (n > offer.limit && !(stall && offer.itemId && n===1))) return
     const quantity = n * offer.size
-    const total = offer.tool == null ? offer.price * n :
-      quoteLot(s,9 + offer.tool,quantity,offer.price / offer.size)
+    let total = offer.tool == null ? offer.price * n : toolBid(s,offer.tool,n,region).sale
+    if (offer.itemId && !stall) {
+      const item = s.items.find(i=>i.id===offer.itemId)
+      const prior = reserved.get(item.type) ?? 0
+      total = cashBid(state,item,region,prior).price
+      if (!total) return
+      reserved.set(item.type,prior+1)
+    }
     if (offer.consignment) {
       if (delivery) return
       delivery = offer
@@ -152,6 +165,8 @@ export function tripQuote(state, person: Assistant, town: Kingdom, counts: Count
     }
     lines.push({...offer,quantity,total})
   }
+  const surcharge = scarcity(s,town,allowance.metal)
+  cost += surcharge
   const {miles} = routeBetween('Acworth', town)
   const venture = !!counts[ventureId]
   const ids = [...(delivery?.consignment?.ids ?? []),...lines.flatMap(l=>l.itemId ? [l.itemId] : [])]
@@ -173,7 +188,7 @@ export function tripQuote(state, person: Assistant, town: Kingdom, counts: Count
     wagon && freeWagons < 1 ? 'No wagon available. Reduce the load or buy a wagon at Trade.' :
     state.silver < cost ? (cost - state.silver) + ' silver short. Purchases must be prepaid.' : ''
   return {person,town,counts:{...counts},minute:calendarMinute(s),minutes,miles,legMinutes,energy,allowance,
-    out,back,wagon,cost,income,lines,reason,delivery,venture,reserve}
+    out,back,wagon,cost,surcharge,income,lines,reason,delivery,venture,reserve}
 }
 
 type Quote = NonNullable<ReturnType<typeof tripQuote>>
@@ -193,13 +208,21 @@ export function dispatchTrip(state, preview: Quote) {
   if (q.venture) post(state,'investments',-q.cost,'Nell · wool shipment')
   else post(state,'supplies',-(q.cost - (order?.total ?? 0)),person.name+' · '+town+' goods')
   const pieces = []
+  const region = districts.find(d=>d.town===town)!.regionId
   for (const line of q.lines) {
-    if (line.itemId) pieces.push(claimItem(s,line.itemId))
-    if (line.tool != null) s.shift.goods[line.tool] -= line.quantity
+    if (line.itemId) {
+      const item = claimItem(s,line.itemId)
+      absorb(s,region,item.type)
+      pieces.push(item)
+    }
+    if (line.tool != null) {
+      absorb(s,region,toolKind(line.tool),line.quantity/line.size)
+      s.shift.goods[line.tool] -= line.quantity
+    }
   }
   lots(s)
   w.energy -= q.energy
-  const trade:Trade = {town,wagon:q.wagon,miles:q.miles,legMinutes:q.legMinutes,lines:q.lines,
+  const trade:Trade = {town,reserved:true,wagon:q.wagon,miles:q.miles,legMinutes:q.legMinutes,lines:q.lines,
     cost:q.cost,income:q.income-(q.delivery?.price ?? 0),pieces}
   if (q.delivery || q.venture) trade.handover = q.minute+q.legMinutes
   if (q.delivery) trade.delivery = loadDelivery(s,q.delivery)
@@ -257,7 +280,10 @@ export function finishTrip(state, person: Assistant, trade: Trade) {
   const label = venture ? 'Nell · wool shipment' : trade.town
   post(state,'sales',paid-payment,person.name+' · '+label+' return')
   const region = districts.find(d=>d.town===trade.town)?.regionId
-  if (region) for (const item of trade.pieces) recordDemand(state,region,item)
+  if (region) for (const item of trade.pieces) {
+    if (!trade.reserved) absorb(s,region,item.type)
+    recordDemand(state,region,item)
+  }
   const news = trade.pieces.some(item => spreadWord(s,item))
   const totals = [trade.cost && '−'+trade.cost,paid && '+'+paid].filter(Boolean).join(' · ')
   const receipt = [trade.town,trade.stallId && 'Consigned #'+trade.stallId,venture && settleVenture(s,venture),cargo?.label,cargo?.receipt?.note,

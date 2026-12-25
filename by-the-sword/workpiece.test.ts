@@ -1,10 +1,11 @@
+import { sampleLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { fresh, migrate } from './smithy'
 import { beginWork, resolveStage, abandon, timed, remainingEnergy } from './workpiece'
 import { quench } from './heat'
 import { init, advance } from './shift'
-import { commission, evaluatePatron } from './career'
+import { evaluatePatron } from './career'
 import { dispatchGift, answerGift, reputation, claimItem, calendarMinute } from './transactions'
 
 const stamp = { m: 16, initials: '' },
@@ -18,7 +19,7 @@ let state = { shop, silver: 10 },
 const save = () => {
   writes++
 }
-const job = commission({count:1, archive:[]})
+const job = sampleLetter({count:1, archive:[]})
 assert(beginWork(shop, 0, parts, stamp, 1, save, job))
 assert(!beginWork(shop, 0, parts, stamp, 1, save))
 assert.equal(remainingEnergy(shop), 80)

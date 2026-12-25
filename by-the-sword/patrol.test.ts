@@ -1,6 +1,7 @@
+import { takeLetter, possibleLetters } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
-import { acceptCommission, deliver, evaluatePatron, offers, releaseBrief } from './career'
+import { deliver, evaluatePatron, releaseBrief } from './career'
 import { sendGift, settleGifts } from './gifts'
 import { patrolSale, secondWatch } from './patrol'
 import { advanceMinutes, advanceWork, init, rest } from './shift'
@@ -23,7 +24,7 @@ function handover(intent = 1, parts = [1,6,6,6]) {
   Object.assign(shop,{xp:smithingXP(15), practice:1, items:[], stock:Array(9).fill(16)})
   init(shop)
   const state:any = {shop,signature:stamp,archive:[],count:2,skill:2,finish:2,silver:10}
-  assert(acceptCommission(state,2))
+  assert(takeLetter(state,2))
   const item = forge(state,parts,intent)
   assert(!state.patrol)
   const paid = deliver(state,false,item)
@@ -35,14 +36,14 @@ function handover(intent = 1, parts = [1,6,6,6]) {
   assert.throws(()=>deliver(paid,false,item))
   return reload(paid)
 }
-const follow = state => offers(state).filter(j=>j.index === secondWatch)
+const follow = state => possibleLetters(state).filter(j=>j.index === secondWatch)
 for (const intent of [1,0]) {
   let state = handover(intent)
   const paid = reload(state)
   assert.equal(state.patrol.win, intent === 1)
   assert.equal(patrolSale(state)?.id,1)
   assert.equal(follow(state).length,0)
-  assert(!acceptCommission(state,secondWatch))
+  assert(!takeLetter(state,secondWatch))
   advanceWork(state,359)
   state = reload(state)
   assert.equal(state.patrol.standing,undefined)
@@ -132,13 +133,13 @@ assert.equal(different.patrol.standing,0)
 
 let state = handover()
 rest(state)
-assert(acceptCommission(state,secondWatch))
-assert(!acceptCommission(state,secondWatch))
+assert(takeLetter(state,secondWatch))
+assert(!takeLetter(state,secondWatch))
 state = reload(state)
 assert.deepEqual(state.active.draft.parts,patrolSale(state)?.parts)
 assert(releaseBrief(state,state.active))
 assert.equal(follow(state).length,1)
-assert(acceptCommission(state,secondWatch))
+assert(takeLetter(state,secondWatch))
 const letter = state.active
 assert.notEqual(letter.orderId,state.patrol.orderId)
 assert.equal(letter.finish,2)
@@ -150,12 +151,12 @@ assert.equal(state.archive[0].cause,state.patrol.id)
 assert.equal(state.patrol.completed,letter.orderId)
 assert.equal(patrolSale(state)?.id,1)
 assert.equal(follow(state).length,0)
-assert.deepEqual(offers(state).map(j=>j.title),['Tide Line'])
+assert.deepEqual(possibleLetters(state).map(j=>j.title),['Tide Line'])
 rest(state)
-assert(acceptCommission(state,3))
+assert(takeLetter(state,3))
 state = reload(deliver(state,false,forge(state,[1,1,1,1])))
 rest(state)
-assert(acceptCommission(state,2))
+assert(takeLetter(state,2))
 const first = reload(state.patrol)
 state = reload(deliver(state,false,forge(state,[1,1,1,1])))
 rest(state)

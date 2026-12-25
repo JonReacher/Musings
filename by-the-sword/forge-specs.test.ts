@@ -1,6 +1,7 @@
+import { takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
-import { acceptCommission, deliver, evaluatePatron, recordCommissionWork } from './career'
+import { deliver, evaluatePatron, recordCommissionWork } from './career'
 import { fresh, grade } from './smithy'
 import { init } from './shift'
 import { beginWork, resolveStage } from './workpiece'
@@ -27,7 +28,7 @@ function forge(index: number, draft = preset(0, requestFor(index)!.intent),
   shop.stock[1] = 1; shop.stock[4] = 4
   init(shop)
   const save = () => recordCommissionWork(state)
-  assert(acceptCommission(state))
+  assert(takeLetter(state))
   const job = state.active, request = structuredClone(job.request)
   const parts = options.parts ?? [...job.request.parts]
   assert(parts.every((part, i) => shop.parts[0][i].includes(grade(part))))

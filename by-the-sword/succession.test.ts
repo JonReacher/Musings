@@ -1,10 +1,11 @@
+import { takeLetter, takeRequest } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { accounts } from './accounts'
 import { assistants, payArrears, worker } from './assistants'
 import { forge, reload } from './campaign-fixture'
-import { acceptCommission, deliver } from './career'
+import { deliver } from './career'
 import { benchPrice, post } from './cashbook'
-import { acceptRequest, deliverRequest, requestFits, requestFor } from './customer-trade'
+import { deliverRequest, requestFits, requestFor } from './customer-trade'
 import { appearance, restoreSerials } from './provenance'
 import { buyer, reported } from './return-fixture'
 import { buyBack, repay, returnOffer } from './returns'
@@ -82,9 +83,9 @@ restoreSerials(smith)
 assert.equal(smith.dealSerial,4)
 const job = requestFor(smith,buyer(smith,'agnes'))!
 assert.deepEqual(job,buyer(before,'agnes').copyOffer)
-assert(acceptRequest(smith,job))
+assert(takeRequest(smith,job))
 const accepted = portable(smith)
-assert(!acceptRequest(accepted,job))
+assert(!takeRequest(accepted,job))
 const second = forge(accepted,0,job.copy!.parts,[90,80,80])
 assert.deepEqual([second.id,second.m,second.initials],[2,17,''])
 const fit = requestFits(accepted,job)[0]
@@ -165,12 +166,12 @@ assert.match(firstLetter(harbour),/change of watch.*Sword #2.*61/)
 assert.equal(currentOwner(harbour,winning),'Eadric')
 assert.equal(accounts(harbour).debt,61)
 assert.deepEqual(harbour.customers!.contests,reload(quay.customers.contests))
-assert(acceptRequest(harbour,requestFor(harbour,buyer(harbour,'saewyn'))!))
+assert(takeRequest(harbour,requestFor(harbour,buyer(harbour,'saewyn'))!))
 
 // Choose one of two swords. The same two balances transfer either way,
 // and the other heirloom gains no fictitious entry in its history.
 const pair = heron()
-assert(acceptCommission(pair,1))
+assert(takeLetter(pair,1))
 const present = forge(pair,0,[1,1,1,1],undefined,pair.active)
 Object.assign(pair,deliver(pair,false,present))
 assert(rest(pair))

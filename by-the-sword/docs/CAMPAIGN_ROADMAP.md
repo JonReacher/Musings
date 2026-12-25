@@ -1,5 +1,7 @@
 # By The Sword · Sandbox roadmap
 
+The [four-phase gameplay expansion](GAMEPLAY_EXPANSION.md) follows the numbered sandbox work. Phase 1 is implemented. Phase 2 starts with commercial access and technical discovery. Keep sandbox, expansion and UX numbering separate.
+
 **Separate UX proposals:** [UX-01–UX-10](UX_ROADMAP.md) are discrete optional presentation/interaction improvements, *not* sandbox session numbers. Their linked visual examples are illustrative only. Preserve the existing gameplay roadmap while implementing them one at a time.
 
 **Build a career the player will want to start again.** Personal smithing, the people who use each blade and the consequences of doing business drive play. Keep the existing [desktop controls](GAME_DESIGN.md#desktop-only), one active workshop, illustrated conversations and the Twelve Kingdoms atlas.

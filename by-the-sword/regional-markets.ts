@@ -3,6 +3,8 @@ import { post } from './cashbook'
 import { spreadWord } from './apprenticeship'
 import type { Career, Piece } from './career'
 import { availableStock } from './customer-trade'
+import { marketRoom, absorb } from './merchant'
+import { reputation } from './transactions'
 import { demand, recordDemand } from './demand'
 import { destinations } from './gifts'
 import { partName } from './partNames'
@@ -31,7 +33,7 @@ export function marketPrice(state:Career, regionId:string, type:number, part:num
   const preferred = grade(part) + ((variant === 0) === local ? 0 : 5)
   const war = embargo(state.shop!)
   const muster = war?.town===market.kingdom && war.weapon===type ? musterPremium : 0
-  const premium = (part === preferred ? 10 : 6) + muster
+  const premium = (part === preferred ? 10 : 6) + muster + Math.min(5,Math.floor(reputation(state,regionId)/10))
   const {count,discount,recovery} = demand(state,regionId,type,part,premium)
   const bonus = premium - discount
   const base = Math.round(value*.4)
@@ -42,7 +44,8 @@ export function marketPrice(state:Career, regionId:string, type:number, part:num
   const paid = value ? Math.min(ceiling,base+bonus-fee) : bonus-fee
   const gross = paid+fee
   const closed = !local && state.shop!.day % 7 === 0
-  return {regionId,preferred,premium,muster,count,recovery,bonus,base,ceiling,gross,fee,paid,closed}
+  const {remaining} = marketRoom(state.shop!,regionId,type)
+  return {remaining,regionId,preferred,premium,muster,count,recovery,bonus,base,ceiling,gross,fee,paid,closed}
 }
 
 export function regionalQuote(state:Career, id:number, regionId:string) {
@@ -61,7 +64,7 @@ export type MarketReceipt = Piece & { gross:number; freight:number }
 // assistant, map journey, gift, second payment or future delivery is due.
 export function sellAtMarket(state:Career, preview:Quote) {
   const q = regionalQuote(state,preview.id,preview.regionId)
-  if (!q || q.closed || q.paid < q.base || JSON.stringify(q) !== JSON.stringify(preview)) return false
+  if (!q || !q.remaining || q.closed || q.paid < q.base || JSON.stringify(q) !== JSON.stringify(preview)) return false
   const s = state.shop!
   const client = markets.find(m => m.id === q.regionId)!.name + ' traders'
   const serial = (state.dealSerial ?? 0) + 1
@@ -74,6 +77,7 @@ export function sellAtMarket(state:Career, preview:Quote) {
   state.dealSerial = serial
   post(state,'sales',q.paid,client+' · #'+q.id+(q.fee ? ' after freight' : ''))
   spreadWord(s,item)
+  absorb(s,q.regionId,item.type)
   recordDemand(state,q.regionId,item)
   advanceWork(state,marketMinutes)
   return true

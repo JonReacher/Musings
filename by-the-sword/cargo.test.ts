@@ -1,3 +1,4 @@
+import { takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { accounts } from './accounts'
@@ -5,7 +6,7 @@ import { sellStock } from './apprenticeship'
 import { assistants, courier, hire, payArrears, worker } from './assistants'
 import { journeyMinutes, routeBetween } from './atlas/roads'
 import { forge, reload } from './campaign-fixture'
-import { acceptCommission, deliver, forgeJob, releaseBrief } from './career'
+import { deliver, forgeJob, releaseBrief } from './career'
 import { letter, merchant, swallows } from './cargo-fixture'
 import { post } from './cashbook'
 import { sendGift, settleGifts } from './gifts'
@@ -43,7 +44,7 @@ shop.shop.equipped = null
 assert(dispatchTrip(shop,preview))
 assert.equal(courier(shop.shop,order.orderId),mira)
 assert.equal(forgeJob(shop),undefined)
-assert(acceptCommission(shop,4))
+assert(takeLetter(shop,4))
 assert.equal(shop.active!.index,4)
 assert(collect(shop,'ore',1,aldwin))
 const own = forge(shop,3,plain,undefined,shop.active)
@@ -107,7 +108,7 @@ for (const matches of [true,false]) {
   assert(buyTransport(s,'wagon'))
   const heavy = trip(s,{...out,...back})
   assert.deepEqual([heavy.out,heavy.back,heavy.wagon],[4,4,true])
-  const loose = s.shop.items.filter(i=>i.id>2).reduce((n,i)=>n+Math.round(i.value*.45),0)
+  const loose = heavy.lines.filter(l=>l.itemId).reduce((n,l)=>n+l.total,0)
   assert(dispatchTrip(s,heavy))
   assert(!dismantle(s.shop,1))
   assert(!sellSet(s,contract))
@@ -219,7 +220,7 @@ for (const [seed,result] of [[22,'profit'],[1,'delay'],[3,'loss']] as const) {
 // staff trip leaves enough time to finish a second blade at home.
 const bench = workshop(22,smithingXP(12))
 bench.silver = 150
-assert(acceptCommission(bench,4))
+assert(takeLetter(bench,4))
 const knife = forge(bench,3,plain,undefined,bench.active)
 assert(rest(bench))
 const team = reload(bench), single = reload(bench)

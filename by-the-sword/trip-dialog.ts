@@ -112,7 +112,7 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
         (venture ? ' or '+finishTime(s,minutes+delay,true) : '')+
         '\nWages · '+wage+' silver at each midnight'
       dialog.querySelector('.tripTotals')!.textContent =
-        'Pay now · ' + cost + ' silver     |     Receive on return · ' +
+        'Pay now · ' + cost + ' silver' + (preview.surcharge ? ' (includes 1 for final metal lot)' : '') + '   |   Receive on return · ' +
         (venture ? '0 or '+payout : income) + ' silver' +
         (delivery ? '\n'+delivery.label+' · '+(delivery.price ? '+'+delivery.price+' included' : 'Refusal expected') : '')
       dialog.querySelector('.tripLoad')!.textContent = 'Lots out ' + out + ' · Lots back ' + back + ' · ' +

@@ -1,3 +1,4 @@
+import { marketRoom, cashBid } from './merchant'
 import { settleCash } from './apprenticeship'
 import { assistants, worker, type Assistant } from './assistants'
 import { journeyMinutes, journeyState, names, rebelSeat, routeBetween, type Kingdom } from './atlas/roads'
@@ -124,16 +125,17 @@ export function stallQuote(state:Career, item:Weapon, town:Kingdom, ask:Ask) {
     (item.parts[0]>5) === ((shape===1)===(town==='Acworth')) : false
   const traffic = .8 + Math.min(3,locals)*.1 + (suited ? .32 : 0) + (preferred ? .1 : 0)
   const quality = .9 + (ranks.indexOf(item.quality)-1)*.15
-  const chance = buyers.length ? Math.max(1,Math.min(94,Math.round(
+  const {remaining} = marketRoom(state.shop!,regionId,item.type)
+  const chance = remaining && buyers.length ? Math.max(1,Math.min(94,Math.round(
     {Quick:49,Fair:27,Ambitious:12}[ask] * traffic * quality * (levy ? 1.65 : 1) /
     (1 + sold*.32 + count*.28)))) : 0
-  return {ask,gross,fee,net,chance,buyers,locals,balked:interested.length-buyers.length,
+  return {remaining,ask,gross,fee,net,chance,buyers,locals,balked:interested.length-buyers.length,
     taste,suited,levy,sold,recovery,regionId}
 }
 
 export function courierQuote(state:Career, item:Weapon, town:Kingdom, person:Assistant) {
   // The same load, stable, fatigue, debt and availability checks as a trade trip.
-  return tripQuote(state,person,town,{['item-'+item.id]:1})
+  return tripQuote(state,person,town,{['item-'+item.id]:1},true)
 }
 
 export function consign(state:Career, {id,town,ask}:Visit, rider?:string) {
@@ -178,7 +180,7 @@ export function collectionMinutes(state:Career, listing:Listing) {
 export function cashOut(state:Career, id:number) {
   const held = stalls(state)
   const listing = held.find(l=>l.item.id===id)
-  if (!listing || listing.arrives) return ''
+  if (!listing || listing.arrives || !cashBid(state,listing.item,district(listing.town).regionId).remaining) return ''
   held.splice(held.indexOf(listing),1)
   return settleCash(state,listing.item,district(listing.town).regionId)
 }
@@ -210,7 +212,8 @@ export function settleStalls(state:Career) {
     const q = stallQuote(state,item,town,ask)
     if (next.sale/2**32*100>=q.chance) {
       const count = Math.min(1+next.owner%4,q.balked)
-      const text = !q.buyers.length && !count ? 'Nobody here needs this kind of weapon today.' :
+      const text = !q.remaining ? 'The merchant has enough of this family today.' :
+        !q.buyers.length && !count ? 'Nobody here needs this kind of weapon today.' :
         q.sold>=2 ? 'Too many of this kind sold here this week. Try another design.' :
         count && (ask!=='Quick' || !q.buyers.length) ?
           (count===1 ? 'One shopper' : count+' shoppers')+' liked it but balked at the price.' :

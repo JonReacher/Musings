@@ -1,3 +1,4 @@
+import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
@@ -6,7 +7,7 @@ import { customerQuotes, sellToCustomer, access, requestFor } from './customer-t
 import { introduce, propose } from './referrals'
 import { journeyMinutes, routeBetween } from './atlas/roads'
 import { contestFor, contestReport, entryFee, witnessedWin } from './contests'
-import { acceptRequest, declineRequest, deliverRequest, requestFits } from './customer-trade'
+import { declineRequest, deliverRequest, requestFits } from './customer-trade'
 import { preset } from './forge-specs'
 import { arrangeResale, currentOwner, resaleBids, resaleFunds } from './ownership'
 import { collection } from './set-trade'
@@ -83,7 +84,9 @@ const join = reload(morning)
 advanceMinutes(join,minutes+1440*4)
 advanceMinutes(morning,1440)
 for (const s of [morning,split,trip,join]) {
-  assert.deepEqual(s.customers,rich.customers)
+  // Later mail can change independently of an already settled contest.
+  assert.deepEqual(s.customers.contests,rich.customers.contests)
+  assert.deepEqual(leof(s).sale,leof(rich).sale)
   assert.deepEqual(s.silver,rich.silver)
   assert.deepEqual(s.shop.shift.rep,rich.shop.shift.rep)
   const before = reload(s)
@@ -166,7 +169,7 @@ const [bid] = resaleBids(early,leof(early).sale)
 assert(arrangeResale(early,bid))
 const iven = s => buyer(s,'iven')
 const match = requestFor(early,iven(early))!
-assert(match.copy && acceptRequest(early,match))
+assert(match.copy && takeRequest(early,match))
 assert.equal(event(early).ownerId,'iven')
 assert.equal(event(early).dealId,'deal-3')
 assert.equal(event(early).course,'reach')
@@ -196,7 +199,7 @@ console.log('Resale before the contest moved the plan to Iven. Resale after it p
 const held = sale(138)
 held.travel = {destinations:['Hrafnaburh']}
 const signed = requestFor(held,sailmaker(held))!
-assert(!signed.evidence && acceptRequest(held,signed))
+assert(!signed.evidence && takeRequest(held,signed))
 advanceMinutes(held,elapsed)
 assert.deepEqual(requestFor(held,sailmaker(held)),signed)
 const passed = reload(rich)
@@ -204,7 +207,7 @@ assert(declineRequest(passed,terms))
 assert(!requestFor(passed,sailmaker(passed)))
 assert(requestFor(passed,leof(passed)))
 const order = reload(rich)
-assert(acceptRequest(order,terms))
+assert(takeRequest(order,terms))
 forge(order,3,[6,1,1,1])
 const [fit] = requestFits(order,terms)
 assert(deliverRequest(order,fit))
@@ -222,7 +225,7 @@ const high = reload(beforeForge)
 forge(high,0,[1,1,1,6],[90,90,75])
 const fixed = reload(high)
 const job = requestFor(fixed,leof(fixed))!
-assert(acceptRequest(fixed,job))
+assert(takeRequest(fixed,job))
 assert(deliverRequest(fixed,requestFits(fixed,job)[0]))
 assert(sellToCustomer(high,customerQuotes(high,leof(high))[0]))
 for (const state of [fixed,high]) advanceMinutes(state,elapsed)

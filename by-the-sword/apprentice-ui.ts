@@ -80,7 +80,7 @@ export function apprenticeTask(state): Task | undefined {
   const crude = s.stock[3] >= 2
   const salvage = s.items.some(item=>!item.id)
   function buy(fuel=false,tools=false): Task {
-    if (!state.silver && s.shift.goods.some((n,i)=>n>=jobs[i].count))
+    if (!state.silver && s.shift.goods.some((n,i)=>n>=jobs[i].count && toolQuote(s,i,1).sale))
       return [5,'Sell a spare batch in Inventory to pay for supplies.']
     if (forageOffer(state).allowed) return [2,'Go foraging at Trade to gather supplies for your first blade.','forage']
     return fuel ? [2,'Buy charcoal at Trade. Keep one for the Forge.','coal'] :
@@ -109,8 +109,9 @@ export function apprenticeTask(state): Task | undefined {
       'You’re short of '+order.list+' for your first blade. '
     if (state.silver < order.price) {
       const short = need+'You need '+(order.price-state.silver)+' more silver. '
-      const spare = jobs.slice(0,2).find((job,i)=>s.shift.goods[i]>=job.count)
+      const spare = jobs.slice(0,2).find((job,i)=>s.shift.goods[i]>=job.count && toolQuote(s,i,1).sale)
       if (spare) return [5,short+'In Inventory, sell '+spare.count+' '+spare.name.toLowerCase()+' for the trip to Nell.','sellBatch']
+      if (s.shift.goods.some(Boolean)) return [4,short+'The market is full. Sell tomorrow or try another town.','rest']
       if (s.stock[2]) return [3,short+'Make ten nails at Forge → Tools and sell them.','nails']
       return [2,short+'Go foraging at Trade for the missing supplies.','forage']
     }

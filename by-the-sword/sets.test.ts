@@ -1,14 +1,15 @@
+import { takeLetter } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { smith, forge, reload } from './campaign-fixture'
 import { assemble, dismantle, members, reserved, setValue } from './sets'
 import { claimItem, dispatchGift, transferItem } from './transactions'
 import { smelt, take } from './smithy'
 import { deliver as village, matching } from './shift'
-import { acceptCommission, deliver } from './career'
+import { deliver } from './career'
 import { stock } from './gifts'
 
 const state = smith()
-assert(acceptCommission(state,4))
+assert(takeLetter(state,4))
 const a = forge(state,3,[1,1,1,1])
 const b = forge(state,3,[1,1,6,6])
 const other = forge(state,3,[1,6,1,6],undefined,state.active)

@@ -1,3 +1,4 @@
+import { marketRoom, absorb } from './merchant'
 import { courier } from './assistants'
 import { post } from './cashbook'
 import { learning, spreadWord } from './apprenticeship'
@@ -20,6 +21,10 @@ export function terms(state, buyer: Buyer, higher: boolean) {
 }
 
 export function pairAvailable(state) {
+  return !!state.mail?.pair && canOfferPair(state)
+}
+
+export function canOfferPair(state) {
   const s = state.shop
   return !learning(s) && level(s) >= forgeLevel(s,3,1)
 }
@@ -31,6 +36,7 @@ export function pairTerms(state, higher: boolean) {
 export function acceptPair(state, higher: boolean) {
   const { price, minimum, unlocked } = pairTerms(state,higher)
   if (!pairAvailable(state) || !unlocked || state.pairOrder) return false
+  if (state.mail) delete state.mail.pair
   const serial = state.pairSerial = (state.pairSerial ?? 0) + 1
   state.pairOrder = { orderId:'pair-'+serial, higher, minimum, price, buyer:'collector' }
   return true
@@ -65,7 +71,10 @@ export function priceSet(state,set,items,buyer:Buyer,higher:boolean) {
   const price = order?.price ?? (higher ? Math.round(base * 1.1) : base)
   if (!Number.isSafeInteger(price) || price <= 0) return
   const weights = items.map(memberWeight)
-  const reason = !order && !offer.unlocked ?
+  const saturated = !order && items.some((item,k)=>marketRoom(state.shop,buyers[buyer].region,item.type).remaining <=
+    items.slice(0,k).filter(other=>other.type===item.type).length)
+  const reason = saturated ? 'Market full. Try another buyer or return tomorrow.' :
+    !order && !offer.unlocked ?
     'Needs '+negotiatingStanding+' standing in '+buyers[buyer].town+'.' :
     buyer === 'collector' && match !== 'Matching guards' ? 'Aldith wants the same guard on both pieces.' :
     buyer === 'iven' && (a.tier !== b.tier || (pair &&
@@ -112,6 +121,7 @@ export function recordSetSale(state, now:Quote, pieces, rider?:string) {
     items:pieces.map(item=>transferRecord(item,dealId,s.day,buyer.name)),
   }
   if (now.orderId) delete state.pairOrder
+  else for (const item of pieces) absorb(s,buyer.region,item.type)
   state.dealSerial = serial
   ;(state.setSales ??= []).unshift(sale)
   if (!rider) post(state,'sales',now.price,buyer.name+' · matched set')
