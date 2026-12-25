@@ -1,12 +1,13 @@
+import { takeLetter, possibleLetters, takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { towns, type Kingdom } from './atlas/roads'
 import { reload, forge } from './campaign-fixture'
-import { acceptCommission, deliver, offers } from './career'
+import { deliver } from './career'
 import { guardOf, showDraw } from './contacts'
 import { need as skill, value } from './craft'
 import { customerLine } from './customer-dialogue'
-import { access, acceptRequest, declineRequest, deliverRequest, requestFits, requestFor, requestedParts, requirements } from './customer-trade'
+import { access, declineRequest, deliverRequest, requestFits, requestFor, requestedParts, requirements } from './customer-trade'
 import { customerWorld, validNetwork, type Buyer } from './customers'
 import { preset } from './forge-specs'
 import { villageTerms } from './job-terms'
@@ -73,7 +74,7 @@ assert(!job(fresh,'enid') && !job(fresh,'steward') && !job(fresh,'roan'))
 // and a restored agreement must all leave the words alone.
 const board = newCareer('independent',22)
 board.shop.xp = smithingXP(10)
-const letter = (s,index:number) => offers(s).find(j => j.index===index)!
+const letter = (s,index:number) => possibleLetters(s).find(j => j.index===index)!
 const mill = letter(board,0)
 const market = letter(board,4)
 const briefs = new Set<string>()
@@ -84,7 +85,7 @@ for (let i=0;i<4;i++) {
 }
 assert.equal(briefs.size,4)
 assert.equal(letter(board,0).brief,mill.brief)
-assert(acceptCommission(board,4))
+assert(takeLetter(board,4))
 assert.equal(letter(reload(board),4).brief,market.brief)
 for (const id of [0,1,2,3]) {
   const village = () => villageTerms(board.shop,{id})
@@ -129,7 +130,7 @@ function patrol(intent:number) {
   const s = newCareer('independent',22)
   s.signature = {m:16,initials:'A'}
   Object.assign(s.shop,{xp:smithingXP(15),stock:Array(9).fill(16)})
-  assert(acceptCommission(s,2))
+  assert(takeLetter(s,2))
   assert(beginWork(s.shop,0,[1,6,6,6],s.signature,1,()=>{},s.active,preset(0,intent)))
   for (const stage of stages) assert(resolveStage(s,s.shop.serial,stage,timed,undefined,()=>{}))
   Object.assign(s,deliver(s,false,s.shop.items[0]))
@@ -154,7 +155,7 @@ const initial = job(shop,'osric')!
 assert(declineRequest(shop,initial))
 advanceMinutes(shop,3*1440)
 assert.deepEqual(job(shop,'osric'),initial)
-assert(acceptRequest(shop,initial))
+assert(takeRequest(shop,initial))
 forge(shop,3,[1,1,1,1],[90,90,70])
 assert(deliverRequest(shop,requestFits(shop,initial).find(f=>!f.reason)!))
 rest(shop)
@@ -202,7 +203,7 @@ for (let round=0;round<15;round++) {
     }
     if (round===4 && b.id==='torvald') {
       const saved = reload(shop)
-      assert(acceptRequest(saved,terms))
+      assert(takeRequest(saved,terms))
       assert.deepEqual(job(portable(saved),b.id),terms)
     }
     const before = shop.silver

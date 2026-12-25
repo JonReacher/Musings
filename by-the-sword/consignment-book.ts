@@ -1,10 +1,14 @@
+import { hasTrade } from './discovery'
 import { employed } from './assistants'
 import { journeyMinutes, journeyState, routeBetween, towns, type Kingdom } from './atlas/roads'
 import type { Career } from './career'
 import { askingPrice, cashOut, collectListing, collectionMinutes, commission, consign, courierQuote, district,
   merchantSales, prices, repairFee, repairs, reprice, restoreEdge, stallLimit, stallQuote, stalls, stallStock,
   type Ask, type Visit } from './consignment'
-import { cashPrice } from './craft'
+import { toolBatches } from './craft'
+import { cashBid, toolBid } from './merchant'
+import { sellGoods } from './toolGoods'
+import { sellStock } from './apprenticeship'
 import { customerBook, receivedRequests } from './customer-book'
 import { customerQuotes } from './customer-trade'
 import { districts } from './roster'
@@ -24,7 +28,7 @@ export function stallNote(state:Career) {
       count ? 'Check offers, change prices or collect your work' : 'Sell now, leave work with a merchant or meet a buyer')
 }
 
-type Page = 'Stock'|'Stalls'|'Receipts'
+type Page = 'Tools'|'Stock'|'Stalls'|'Receipts'
 const label = item => (item.id ? '#'+item.id+' · ' : '')+item.name+(item.tier ? ' · Tier '+tiers[item.tier-1] : '')
 
 export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
@@ -65,7 +69,7 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
       selected = listing.item
       town = listing.town
     }
-    const tabs = {Stock:'Sell a weapon',Stalls:'On consignment · '+held.length+' / '+stallLimit,
+    const tabs = {Stock:'Sell a weapon',...(!travel && {Tools:'Sell tools'}),Stalls:'On consignment · '+held.length+' / '+stallLimit,
       Receipts:'Receipts'+(due.length?' · '+due.length+' repairs':'')}
     dialog.innerHTML = '<div class="boardHead"><h2 id="stallTitle">Merchant ledger</h2><span>Day '+shop.day+
       ' · '+state.silver+' silver</span><button id="closeStalls" aria-label="Close merchant ledger">×</button></div>'+
@@ -83,7 +87,22 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
       render()
     }
     const body = get('stallBody')
-    if (page==='Receipts') {
+    if (page==='Tools') {
+      body.innerHTML = '<p>'+current+' · Each market buys one more batch per day, up to its limit.</p>'
+      toolBatches.forEach((tool,i)=>{
+        const {remaining,sale} = toolBid(shop,i,1,district(current).regionId)
+        const row = document.createElement('div')
+        row.className = 'stallReceipt'
+        row.innerHTML = '<div><b>'+tool.name+' × '+shop.shift!.goods[i]+'</b><br>'+remaining+' batches wanted</div>'+
+          '<button data-sell-tool="'+i+'" '+(sale?'':'disabled')+'>'+(sale?'Sell '+tool.count+' · '+sale+' silver':
+            remaining?'No full batch':'Market full')+'</button>'
+        row.querySelector('button')!.onclick=()=>{
+          const result = sellGoods(state,i,1)
+          finish(!!result,result,'Tools')
+        }
+        body.append(row)
+      })
+    } else if (page==='Receipts') {
       const receipts = [...due,...sales.filter(p=>!due.includes(p))]
       body.innerHTML = receipts.length ? receipts.map(p=>{
         const m = p.merchant
@@ -121,6 +140,7 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
         const {report,arrives,day} = listing
         const minutes = collectionMinutes(state,listing)
         const price = askingPrice(item,town,listing.ask)
+        const cash = cashBid(state,item,district(town).regionId).price
         aside.innerHTML = '<div><small>'+ (arrives ? 'On the road' : 'Merchant’s report')+'</small><p>'+
           (arrives ? 'Due '+dated(arrives) : 'Listed day '+day+' · '+listing.ask+' · '+price.gross+' silver')+'</p>'+
           (report ? '<p>Day '+report.day+' · '+report.ask+'<br>'+report.text+'</p>' :
@@ -128,9 +148,9 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
           '<div><small>Return to stock</small><p>'+(arrives ? 'Wait for delivery to collect.' :
             (current===town ? 'At this stall' : 'Round trip to '+town)+' · '+minutes+' min · Back at '+finishTime(shop,minutes,true))+
           '</p><button id="collectListing" '+(arrives?'disabled':'')+'>Collect #'+item.id+'</button>'+
-          (travel && !arrives ? '<button id="takeCash">Sell now · '+cashPrice(item)+' silver</button>' : '')+'</div>'
-        if (travel && !arrives) get('takeCash').onclick = ()=>confirmAction('End consignment and take '+cashPrice(item)+
-          ' silver now for #'+item.id+'? The merchant buys it outright at 45%.',()=>{
+          (travel && !arrives ? (cash ? '<button id="takeCash">Sell now · '+cash+' silver</button>' : 'Market full') : '')+'</div>'
+        if (travel && !arrives && cash) get('takeCash').onclick = ()=>confirmAction('End consignment and take '+cash+
+          ' silver now for #'+item.id+'? The merchant buys it outright.',()=>{
             const result = cashOut(state,item.id)
             finish(!!result,result,'Stalls')
           })
@@ -139,9 +159,9 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
       } else if (travel) {
         const bids = eligible ? receivedRequests(state).flatMap(b=>customerQuotes(state,b)
           .filter(q=>q.id===item.id && q.paid>=q.value).map(q=>({b,paid:q.paid}))).sort((a,b)=>b.paid-a.paid) : []
-        const cash = cashPrice(item)
-        aside.innerHTML = '<div><small>Cash now</small><p>45% of appraisal · No waiting</p>'+
-          'Sell in Inventory for '+cash+' silver</div>'+
+        const cash = cashBid(state,item)
+        aside.innerHTML = '<div><small>Cash now</small><p>'+(cash.price ? cash.rate+'% of appraisal · '+cash.remaining+
+          ' more wanted</p>Sell in Inventory for '+cash.price+' silver' : 'Local market full · Try tomorrow</p>')+'</div>'+
           '<div><small>Received stock bids</small><p>'+(bids.length ? 'Keep the full bid and earn 1 personal trust.' :
             'No stock bids for this piece. Check Commissions.')+'</p>'+
           (bids.length ? '<select id="directBid" aria-label="Buyer"></select>' : '')+
@@ -153,8 +173,14 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
           book.addEventListener('close',()=>render())
         }
       } else {
+        const cash = cashBid(state,item,district(current).regionId)
         aside.innerHTML = '<div><small>At the market</small><p>Leave work here and return to Acworth. Your merchant will send the silver when it sells.</p></div>'+
-          '<div><small>At home</small><p>Use Inventory to sell for cash, find a buyer or send an assistant.</p></div>'
+          '<div><small>Cash now · '+cash.remaining+' more wanted</small><p>'+(cash.price ?
+          '<button id="sellHere">Sell now · '+cash.price+' silver</button>' : 'Market full · Try tomorrow')+'</p></div>'
+        if (cash.price) get('sellHere').onclick=()=>{
+          const result = sellStock(state,shop.items.indexOf(item))
+          finish(!!result,result,'Stock')
+        }
       }
       const offer = get('stallOffer')
       if (!eligible) {
@@ -174,7 +200,7 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
           cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></div><div><small>Merchant · '+town+'</small>'+
           (travel && !listings ? '<select id="stallTown" aria-label="Merchant"></select>' : '<h3>'+market.name+'</h3>')+'</div></div>'+
           '<div class="stallDemand">'+q.taste+(q.suited?' · Good fit':'')+'<br>'+
-          (q.levy?'War levy · ':'')+q.sold+' similar sales in 7 days'+
+          (q.remaining?'':'Market full · ')+(q.levy?'War levy · ':'')+q.sold+' similar sales in 7 days'+
           (q.recovery?' · Eases day '+q.recovery:'')+'</div>'+
           '<div class="stallPrices">'+quotes.map(p=>'<button data-ask="'+p.ask+'" aria-pressed="'+(ask===p.ask)+'">'+
             p.ask+'<b>'+p.gross+' silver</b><span>'+p.chance+'% daily</span></button>').join('')+'</div>'+
@@ -189,7 +215,7 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
               '<div class="riderNote">Or hire an assistant and buy a horse to send it.</div>' : ''))
         const merchant = get<HTMLSelectElement>('stallTown')
         if (merchant) {
-          for (const d of districts) merchant.add(new Option(d.name+(d.town===d.name?'':' · '+d.town),d.town,false,d.town===town))
+          for (const d of districts) if (hasTrade(state,d.town)) merchant.add(new Option(d.name+(d.town===d.name?'':' · '+d.town),d.town,false,d.town===town))
           merchant.onchange = ()=>{ town = merchant.value as Kingdom; render('','stallTown') }
         }
         for (const b of offer.querySelectorAll<HTMLButtonElement>('[data-ask]')) b.onclick = ()=>{

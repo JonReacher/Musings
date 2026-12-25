@@ -1,8 +1,9 @@
+import { learn } from './discovery'
+import { takeRequest, passLetter, possibleLetters } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
-import { acceptRequest, customerQuotes, declineRequest, deliverRequest, requestFits, requestFor,
-  masterworkOffer, requirements, requestedParts, sellToCustomer } from './customer-trade'
+import { customerQuotes, declineRequest, deliverRequest, requestFits, requestFor, masterworkOffer, requirements, requestedParts, sellToCustomer } from './customer-trade'
 import { introduce, propose } from './referrals'
 import { journeyMinutes, routeBetween } from './atlas/roads'
 import { advanceMinutes, buyBillet, buySupply, rest } from './shift'
@@ -13,7 +14,6 @@ import { assistants, hire } from './assistants'
 import { buyTransport, dispatchTrip, tripQuote } from './trade-trips'
 import { regionalQuote, sellAtMarket } from './regional-markets'
 import { calendarMinute, river } from './transactions'
-import { declineOffer, offers } from './career'
 import { produce, sellGoods } from './toolGoods'
 import { value } from './craft'
 import { slots } from './smithy'
@@ -33,7 +33,7 @@ for (const stock of [true,false]) {
   if (stock) assert(sellToCustomer(s,customerQuotes(s,leof)[0]))
   else {
     const job = requestFor(s,leof)!
-    assert(acceptRequest(s,job) && deliverRequest(s,requestFits(s,job)[0]))
+    assert(takeRequest(s,job) && deliverRequest(s,requestFits(s,job)[0]))
   }
   assert.equal(leof.sale.paid,stock ? 99 : 138)
   const mill = requestFor(s,buyer(s,'osric'))!
@@ -65,7 +65,7 @@ for (const seed of seeds) {
   const s = workshop(seed,smithingXP(12))
   const mara = buyer(s,'mara')
   assert(declineRequest(s,requestFor(s,mara)!))
-  assert(declineOffer(s,offers(s).find(j=>j.index===1)!,1))
+  assert(passLetter(s,possibleLetters(s).find(j=>j.index===1)!,1))
   assert(produce(s.shop,0,1) && sellGoods(s,0,1))
   assert(new Set(jobs(s).map(j=>buyer(s,j.patronId).regionId)).size >= 2)
   assert(!s.travel && !requestFor(s,mara))
@@ -209,19 +209,19 @@ for (const alter of [
   s=>s.shop.xp = smithingXP(62)-1,
   s=>agnes(s).repeats.at(-1).results.hammer.score = 89,
   s=>declineRequest(s,ordinary),
-  s=>acceptRequest(s,ordinary),
+  s=>takeRequest(s,ordinary),
 ]) {
   const changed = reload(rich)
   alter(changed)
   assert(!masterworkOffer(changed,agnes(changed)))
-  assert(!acceptRequest(changed,premium))
+  assert(!takeRequest(changed,premium))
 }
 const legacy = reload(rich)
 for (const b of legacy.customers.buyers) delete b.laterNeeds
 assert.deepEqual(jobs(legacy),jobs(rich))
 assert.deepEqual(masterworkOffer(legacy,agnes(legacy)),premium)
-assert(!acceptRequest(legacy,{...premium,masterwork:'double'}))
-assert(!acceptRequest(legacy,{...premium,price:premium.price+1}))
+assert(!takeRequest(legacy,{...premium,masterwork:'double'}))
+assert(!takeRequest(legacy,{...premium,price:premium.price+1}))
 
 // A repeat accepted under the old two-purpose rotation has no extra
 // fitting. Neither the next rotation nor the new price can replace it.
@@ -238,7 +238,7 @@ assert.deepEqual(agnes(promised).repeats.at(-1).agreement.terms,originalTerms)
 
 const local = reload(legacy)
 assert(buyBillet(local,'acworth'))
-assert(acceptRequest(local,ordinary))
+assert(takeRequest(local,ordinary))
 const bars = local.shop.stock[4]
 forge(local,0,drawing(ordinary),[90,80,80],undefined,undefined,'acworth')
 assert.equal(local.shop.stock[4],bars-2)
@@ -247,7 +247,7 @@ assert.equal(local.silver,rich.silver-8+139)
 assert(!local.shop.helper)
 
 const specialist = reload(legacy)
-assert(buySupply(specialist,'charcoal') && acceptRequest(specialist,premium))
+assert(buySupply(specialist,'charcoal') && takeRequest(specialist,premium))
 const wrong = sword(specialist,premium,0)
 assert.equal(wrong.quality,'Masterwork')
 const miss = requestFits(specialist,premium)[0]
@@ -286,7 +286,7 @@ for (const p of assistants) assert(hire(team,p))
 assert(buyTransport(team,'horse') && buyTransport(team,'wagon'))
 const supply = tripQuote(team,assistants[0],'Wulfhamstead',{'supply-1':3})!
 assert(supply.wagon && dispatchTrip(team,supply))
-assert(acceptRequest(team,premium))
+assert(takeRequest(team,premium))
 sword(team,premium,1)
 assert(deliverRequest(team,requestFits(team,premium)[0]))
 const whole = reload(team)
@@ -314,7 +314,7 @@ const regular = reload(tight)
 fill(regular,requestFor(regular,agnes(regular))!)
 advanceMinutes(regular,180)
 assert.equal(regular.customers.contests.at(-1).result.outcome,'win')
-assert(acceptRequest(tight,fast))
+assert(takeRequest(tight,fast))
 sword(tight,fast,1)
 assert.match(requestFits(tight,fast)[0].reason,/recovery/)
 rest(tight)
@@ -335,7 +335,7 @@ const variations = [1,6].map(blade=>{
   const parts = drawing(watch)
   assert(!requestedParts(watch).some(f=>f.slot===0))
   parts[0] = blade
-  assert(acceptRequest(branch,watch))
+  assert(takeRequest(branch,watch))
   forge(branch,0,parts,[70,90,70])
   assert(deliverRequest(branch,requestFits(branch,watch)[0]))
   rest(branch)
@@ -361,7 +361,8 @@ console.log('150 buyers, 600 directed contacts, 300 customer sales, 150 open req
 // Keep the same 150 people, purses and purchase histories. A renowned
 // smith with every design can still fill all three purposes for each.
 Object.assign(sample.shop,{xp:smithingXP(130),end:5})
-for (const family of sample.shop.parts) for (const row of family) row.push(2,3,4,5)
+for (const [type,family] of sample.shop.parts.entries()) for (const [slot] of family.entries())
+  for (let part=1;part<=10;part++) learn(sample.shop,type,slot,part,'Established workshop')
 const totals = [0,0,0,0,0]
 const upgradedFamilies = new Set<number>()
 for (let round=0;round<3;round++) {

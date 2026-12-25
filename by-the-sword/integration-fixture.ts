@@ -1,11 +1,11 @@
+import { declineRequest, requestFor } from './customer-trade'
+import { clearUnsigned, visit, takeLetter, takePair } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
 import { forge } from './campaign-fixture'
-import { acceptCommission } from './career'
 import { post } from './cashbook'
 import { sendGift } from './gifts'
 import { until } from './seasons-fixture'
-import { acceptPair } from './set-trade'
 import { assemble } from './sets'
 import { acceptOrder, rest } from './shift'
 import { heron } from './succession-fixture'
@@ -17,9 +17,12 @@ const plain = [1,1,1,1]
 export function summerEve(late = true) {
   const state = heron()
   const s = state.shop
+  // Leave room for the village, pair and both courier contracts.
+  const copy = state.customers.buyers.find(b=>b.copyOffer)
+  if (copy) assert(declineRequest(state,requestFor(state,copy)!))
   post(state,'sales',300,'Earlier work')
   until(state,15)
-  assert(acceptPair(state,false))
+  assert(takePair(state,false))
   const a = forge(state,3,plain), b = forge(state,3,plain)
   const pair = assemble(s,[a.id,b.id],'Twin rivers')!
   assert(rest(state))
@@ -29,9 +32,10 @@ export function summerEve(late = true) {
   assert(sendGift(state,guild.id,'bellminster',()=>{}))
   assert(rest(state))
   until(state,19)
-  assert(acceptOrder(s,s.shift.orders.find(o=>o.id===0)))
+  clearUnsigned(state)
+  assert(acceptOrder(s,visit(s,0)))
   function letter(index:number) {
-    assert(acceptCommission(state,index))
+    assert(takeLetter(state,index))
     const item = forge(state,0,plain,undefined,state.active)
     item.f = state.active.finish
     assert(rest(state))

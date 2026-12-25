@@ -1,3 +1,4 @@
+import { takeLetter, passLetter, possibleLetters, takePair } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
@@ -6,8 +7,8 @@ import { guardOf, pairQuote, sellPair, showDraw } from './contacts'
 import { access, customerQuotes, sellToCustomer, tasteSource } from './customer-trade'
 import { calendarMinute } from './transactions'
 import { declineInvitation, propose, introduce, invitation, invited } from './referrals'
-import { acceptCommission, declineOffer, deliver, introductionFor, offers, served } from './career'
-import { acceptPair, collection } from './set-trade'
+import { deliver, introductionFor, served } from './career'
+import { collection } from './set-trade'
 import { rest, advanceMinutes } from './shift'
 
 function blade(seed = 22, scores = [90,90,90], type = 3) {
@@ -66,7 +67,7 @@ sell(local,'osric')
 assert(!propose(local,'osric','leof') && propose(local,'osric','edwin'))
 assert(!propose(local,'nell','leof'))
 const patron = blade()
-assert(acceptCommission(patron,4))
+assert(takeLetter(patron,4))
 const handed = reload(deliver(patron,false,patron.shop.items[0]))
 assert.deepEqual(propose(handed,'nell','leof'),word)
 handed.archive[0].referral = false
@@ -102,7 +103,7 @@ const letter = invitation(passed,'wulfric')!
 assert(declineInvitation(passed,letter) && !declineInvitation(passed,letter))
 assert(access(passed,buyer(passed,'wulfric')))
 assert(!invited(reload(passed),'wulfric'))
-assert.deepEqual(offers(passed),offers(unasked))
+assert.deepEqual(possibleLetters(passed),possibleLetters(unasked))
 console.log('Nell and Osric, two receipts, one invitation, one sale. Declining kept ordinary work open.')
 
 // Leof likes his quench but the hammer and grind fall short for his
@@ -133,7 +134,7 @@ for (const change of [
   s => { s.archive.push({patronId:'collector'}) },
   s => { s.shop.shift.deliveries = [{patronId:'collector'}] },
   s => { s.setSales = [{quote:{buyer:'collector'}}] },
-  s => assert(acceptPair(s,false)),
+  s => assert(takePair(s,false)),
   s => { buyer(s,'collector').budget = 1 },
   s => { buyer(s,'nell').sale.dealId = 'deal-100' },
   s => { delete buyer(s,'nell').sale.id },
@@ -167,10 +168,10 @@ assert(!propose(privateBuyer,'wren','leof'))
 const busy = reload(local)
 busy.shop.shift.orders = [{patronId:'edwin',due:3}]
 assert(!propose(busy,'osric','edwin'))
-assert(acceptCommission(busy,1) && acceptCommission(busy,4))
+assert(takeLetter(busy,1) && takeLetter(busy,4))
 assert(!propose(busy,'osric','mara'))
 const quiet = reload(local)
-assert(declineOffer(quiet,offers(quiet).find(j=>j.index===1)!,1))
+assert(passLetter(quiet,possibleLetters(quiet).find(j=>j.index===1)!,1))
 assert(!propose(quiet,'osric','mara'))
 assert(propose(quiet,'osric','edwin'))
 console.log('Other counters, active orders, refusal, budget, stale and missing evidence protected.')
@@ -178,7 +179,7 @@ console.log('Other counters, active orders, refusal, budget, stale and missing e
 // Accepting an existing letter pauses the invitation. Fulfilling that order
 // closes it without a second payment or erasing who first spoke.
 const letterSale = blade(22,undefined,5)
-assert(acceptCommission(letterSale,0))
+assert(takeLetter(letterSale,0))
 const endorsed = reload(deliver(letterSale,false,letterSale.shop.items[0]))
 assert.equal(introductionFor(endorsed,1),'Recommended by Osric')
 const ask = propose(endorsed,'osric','mara')!
@@ -187,7 +188,7 @@ const alternate = reload(endorsed)
 forge(alternate,0,[1,1,1,1])
 sell(alternate,'mara')
 assert.equal(introductionFor(alternate,1),'')
-assert(acceptCommission(endorsed,1))
+assert(takeLetter(endorsed,1))
 const terms = reload(endorsed.active)
 assert(!invited(endorsed,'mara'))
 forge(endorsed,0,[1,1,1,1])
@@ -201,7 +202,7 @@ assert(!propose(finished,'osric','mara'))
 console.log('A prior commission or stock sale closed first introductions without changing letter terms.')
 
 const watch = blade()
-assert(acceptCommission(watch,2))
+assert(takeLetter(watch,2))
 const sword = forge(watch,0,[1,6,6,6],[100,100,100],watch.active)
 const patrol = reload(deliver(watch,false,sword))
 assert(patrol.archive[0].referral && patrol.patrol.win)

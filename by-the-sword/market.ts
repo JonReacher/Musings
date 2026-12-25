@@ -1,8 +1,9 @@
+import { hasTrade } from './discovery'
 import { post } from './cashbook'
 import { names, rebelSeat } from './atlas/roads'
 import { embargo, havenIron } from './seasons'
 import { billets, bundles } from './billets'
-import { daggerShortfall, fenUnclaimed, localStock, nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
+import { scarcity, daggerShortfall, fenUnclaimed, localStock, nellOrder, supplies, supplyQuantity, receive, reserveWeekly, weeklyStock } from './supplies'
 import { recordCharcoal } from './contacts'
 import { advanceWork } from './shift'
 import { calendarMinute } from './transactions'
@@ -13,7 +14,7 @@ type Product = typeof goods[number]
 export function marketGoods(state: Career) {
   const trip=state.travel
   const town=trip?.destinations.at(-1)
-  if (!town || !names.includes(town) || town==='Acworth' || trip.underway ||
+  if (!town || !hasTrade(state,town) || !names.includes(town) || town==='Acworth' || trip.underway ||
       state.marketVisit === trip.destinations.length) return []
   return goods.filter(g=>{
     if (g.id==='blackfen') return town===rebelSeat && embargo(state.shop!) && fenUnclaimed(state.shop!)
@@ -38,6 +39,7 @@ export function marketQuote(state: Career, basket: Basket) {
     allowance.metal += count * ('metal' in good ? good.metal : 1)
     allowance.fuel += count * ('fuel' in good ? good.fuel : 0)
   }
+  price += scarcity(state.shop!,town,allowance.metal)
   const fits = (basket.blackfen ?? 0)<=1 &&
     (!stock || (allowance.metal <= stock.metal && allowance.fuel <= stock.fuel))
   return {

@@ -1,10 +1,11 @@
+import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
 import { journeyMinutes, journeyState, names, rebelSeat, roads, routeBetween } from './atlas/roads'
 import { fenIron } from './billets'
 import { forge, reload } from './campaign-fixture'
-import { acceptRequest, customerQuotes, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
+import { customerQuotes, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
 import { sendGift, settleGifts } from './gifts'
 import { audiences, pledged, serviceTerms } from './influence'
 import { buyMarket, marketQuote } from './market'
@@ -187,7 +188,7 @@ const edwin = buyer(sworn,'edwin'), lady = buyer(sworn,'mara')
 const witness = audiences(sworn,edwin).find(a=>a.key==='osric')!
 assert(sellToCustomer(sworn,customerQuotes(sworn,edwin)[0],witness))
 const promise = serviceTerms(sworn,lady,requestFor(sworn,lady)!)!
-assert(acceptRequest(sworn,promise))
+assert(takeRequest(sworn,promise))
 sworn.regions = {woolford:6,wharf:3,highcourt:2}
 sworn.travel = {destinations:[rebelSeat,'Acworth','Thorncastel'],underway:{target:rebelSeat,progress:.4,paused:true}}
 const original = reload(sworn)
@@ -212,7 +213,9 @@ assert.deepEqual(winter.regions,original.regions)
 assert.equal(winter.shop!.shift!.rep,original.shop.shift.rep)
 assert.deepEqual(winter.trust,original.trust)
 assert.deepEqual(winter.customers!.showings,original.customers.showings)
-assert.deepEqual(winter.customers!.buyers,original.customers.buyers)
+// Season changes leave relationships intact. New mail follows its own calendar.
+const people = world => world.buyers.map(({enquiry,...buyer})=>buyer)
+assert.deepEqual(people(winter.customers),people(original.customers))
 assert.deepEqual(pledged(winter)?.accepted?.terms,promise)
 assert.deepEqual(names.map(n=>routeBetween(n,rebelSeat)),routes)
 assert.deepEqual(roads,network)

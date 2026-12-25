@@ -1,3 +1,6 @@
+import { treatment } from './rare-stock'
+import { hasTrade } from './discovery'
+import { marketRoom, cashBid } from './merchant'
 import { settleCash } from './apprenticeship'
 import { assistants, worker, type Assistant } from './assistants'
 import { journeyMinutes, journeyState, names, rebelSeat, routeBetween, type Kingdom } from './atlas/roads'
@@ -21,7 +24,7 @@ import { claimItem } from './transactions'
 export const stallLimit = 3, commission = 15
 export const prices = ['Quick','Fair','Ambitious'] as const
 export type Ask = typeof prices[number]
-type Weapon = {id:number; type:number; tier:number; parts:number[]; quality:string; value:number; m:number; f?:number}
+type Weapon = {treatment?:string; id:number; type:number; tier:number; parts:number[]; quality:string; value:number; m:number; f?:number}
 type Draw = {day:number; sale:number; owner:number}
 export type Listing = {
   item:Weapon; town:Kingdom; ask:Ask; day:number; arrives?:number
@@ -65,7 +68,7 @@ export function stallDraw(seed:number, id:number, town:Kingdom, day:number):Draw
 
 export function askingPrice(item:Weapon, town:Kingdom, ask:Ask) {
   // Respect the finished appraisal as well as the tier and quality ceiling.
-  const base = Math.min(item.value,value(item.type,item.tier,ranks.indexOf(item.quality)))
+  const base = Math.min(item.value,value(item.type,item.tier,ranks.indexOf(item.quality))+(treatment(item.treatment)?.price??0))
   const percent = {Quick:82,Fair:104,Ambitious:114}[ask]
   const gross = Math.max(1,Math.round(base*percent/100)) + (town===rebelSeat ? Math.ceil(base*.025) : 0)
   const fee = Math.round(gross*commission/100)
@@ -124,21 +127,22 @@ export function stallQuote(state:Career, item:Weapon, town:Kingdom, ask:Ask) {
     (item.parts[0]>5) === ((shape===1)===(town==='Acworth')) : false
   const traffic = .8 + Math.min(3,locals)*.1 + (suited ? .32 : 0) + (preferred ? .1 : 0)
   const quality = .9 + (ranks.indexOf(item.quality)-1)*.15
-  const chance = buyers.length ? Math.max(1,Math.min(94,Math.round(
+  const {remaining} = marketRoom(state.shop!,regionId,item.type)
+  const chance = hasTrade(state,town) && remaining && buyers.length ? Math.max(1,Math.min(94,Math.round(
     {Quick:49,Fair:27,Ambitious:12}[ask] * traffic * quality * (levy ? 1.65 : 1) /
     (1 + sold*.32 + count*.28)))) : 0
-  return {ask,gross,fee,net,chance,buyers,locals,balked:interested.length-buyers.length,
+  return {remaining,ask,gross,fee,net,chance,buyers,locals,balked:interested.length-buyers.length,
     taste,suited,levy,sold,recovery,regionId}
 }
 
 export function courierQuote(state:Career, item:Weapon, town:Kingdom, person:Assistant) {
   // The same load, stable, fatigue, debt and availability checks as a trade trip.
-  return tripQuote(state,person,town,{['item-'+item.id]:1})
+  return tripQuote(state,person,town,{['item-'+item.id]:1},true)
 }
 
 export function consign(state:Career, {id,town,ask}:Visit, rider?:string) {
   const s = state.shop!, world = state.customers
-  if (!world || !names.includes(town) || !prices.includes(ask) || stalls(state).length>=stallLimit) return false
+  if (!world || !hasTrade(state,town) || !names.includes(town) || !prices.includes(ask) || stalls(state).length>=stallLimit) return false
   const item = stallStock(state).find(i=>i.id===id)
   const {current,underway} = journeyState(state.travel)
   if (!item || underway) return false
@@ -178,7 +182,7 @@ export function collectionMinutes(state:Career, listing:Listing) {
 export function cashOut(state:Career, id:number) {
   const held = stalls(state)
   const listing = held.find(l=>l.item.id===id)
-  if (!listing || listing.arrives) return ''
+  if (!listing || listing.arrives || !cashBid(state,listing.item,district(listing.town).regionId).remaining) return ''
   held.splice(held.indexOf(listing),1)
   return settleCash(state,listing.item,district(listing.town).regionId)
 }
@@ -210,7 +214,8 @@ export function settleStalls(state:Career) {
     const q = stallQuote(state,item,town,ask)
     if (next.sale/2**32*100>=q.chance) {
       const count = Math.min(1+next.owner%4,q.balked)
-      const text = !q.buyers.length && !count ? 'Nobody here needs this kind of weapon today.' :
+      const text = !q.remaining ? 'The merchant has enough of this family today.' :
+        !q.buyers.length && !count ? 'Nobody here needs this kind of weapon today.' :
         q.sold>=2 ? 'Too many of this kind sold here this week. Try another design.' :
         count && (ask!=='Quick' || !q.buyers.length) ?
           (count===1 ? 'One shopper' : count+' shoppers')+' liked it but balked at the price.' :

@@ -3,6 +3,10 @@
 Start a new cloud task in Musings on the branch containing the last handoff.
 Send **“Continue By The Sword.”** Use the current number and title for the chat, for example **By The Sword — 34 · Return**.
 
+## Gameplay expansion
+
+Use the [four-phase brief](GAMEPLAY_EXPANSION.md) and [current handoff](SESSION_HANDOFF.md). Each expansion session covers one phase. Read the current rules and [save interfaces](CAREER_INTERFACES.md), compare two choices from the same career, check a reload and record the result before moving on. The completed sandbox numbering stays at 36.
+
 ## UX improvement sessions
 
 The [UX improvement roadmap](UX_ROADMAP.md) is a separate workstream. The owner prioritized five workshop interfaces on one branch. See the [handoff](SESSION_HANDOFF.md) and [screenshots](ux-checks/README.md) before starting further work. The original ticket sequence begins with UX-00A–H. It is not part of the completed numbered sandbox sessions. Begin with **“Implement By The Sword UX-00A”** and complete its presence/discovery prerequisites in order. To work on one later change, prompt **“Implement By The Sword UX-01”** (substitute the desired ticket), following that ticket's [Codex template](UX_ROADMAP.md#reusable-codex-prompt-one-ticket-at-a-time) and linked [visual reference gallery](ux-examples/reference-images/README.md). Treat all linked images as **examples, not approved final UI**. Implement one ticket per branch/PR, preserve controller access and v14 saves, record test results, and stop before the next ticket.

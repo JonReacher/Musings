@@ -1,7 +1,7 @@
 import type { Career } from './career'
 import { buyMarket, marketGoods, marketQuote } from './market'
 import { buyBillet, buySupply, forecast, localQuote, type LocalGood } from './shift'
-import { type nellOrder, supplyQuantity, wroughtCost } from './supplies'
+import { type nellOrder, supplyQuantity, weeklyStock } from './supplies'
 import './supply-shop.css'
 
 // Acworth opens on one selected product. A trip allows one mixed basket.
@@ -25,7 +25,8 @@ export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:st
         <input data-count="${g.id}" inputmode="numeric" autocomplete="off" aria-label="Lots of ${supplyQuantity(g,1)}" value="${local ? 1 : 0}">
         <button data-add="${g.id}" aria-label="Add ${supplyQuantity(g,1)}">+</button>
         <span class="linePrice"></span></div>`).join('')}
-      ${local || order ? '' : `<p>Two wrought iron cost ${wroughtCost} silver. Refine ore with two charcoal or smelt a worn dagger with one. ${town==='Wulfhamstead'?'A billet replaces both bars at the Forge.':''}</p>`}
+      ${state.shop!.independent && weeklyStock(state.shop!,town) && local?.id!=='blackfen' ? '<p>Final metal lot of the week · 1 extra silver in the total.</p>' : ''}
+      ${local || order ? '' : `<p>For two wrought bars, refine ore with two charcoal or smelt a worn dagger with one. ${town==='Wulfhamstead'?'A billet replaces both bars at the Forge.':''}</p>`}
     </div>
     <div role="status">
       ${order ? '<div class="marketCoach"><b>Nell</b> <span></span></div>' : ''}

@@ -10,14 +10,27 @@ Levels 1–12 cost 20 XP each. Levels 13–30 cost 30 XP each, levels 31–70 co
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Cumulative XP | 100 | 140 | 200 | 480 | 780 | 1,280 | 1,780 | 2,780 | 7,430 |
 
-- [Independent knife](../freedom.test.ts) reached 141 XP with four nail orders and one horseshoe order. The smith earned 48 silver and spent eight on replacement ore. After buying one more ore, refining and forging, the smith delivered Osric’s knife on day two at 183 XP. The board still offered paid tool work. [Chromium](../knife.browser.test.cjs) also checks the exact 140 XP threshold with supplies ready.
-- [Guided knife](../apprenticeship.test.ts) returned from Nell, refined the two bars, delivered the opening nails and filled two repeat nail orders. A signed knife counted as the first practice edge and sold for public credit before dagger skill.
-- [Independent simulation](../freedom.test.ts) started with six ore and no silver. Six nail orders and one horseshoe order paid 68 silver. Buying 14 ore left 54 silver at dagger skill. The smith bought one more ore, made charcoal, refined two bars and forged on day two. All manufactured tools went to customers. A separate run filled the weekly renown allowance before delivery and still earned silver, village trust, a referral and paid restock.
-- [Guided browser run](../first-weapon.browser.test.cjs) kept the opening tools, made the usual trip to Nell and reached Smithing 5 after refining. Osric and Edwin bought the tools and placed four more orders. The smith finished the sixth delivery at 212 XP with no spare tools and completed a signed dagger on day three. Other schedules can also work.
+### Phase 2 with a limited purse
+
+The [exchange test](../discovery.browser.test.cjs) gives a Smithing 12 independent smith 120 silver on a day when Acworth receives copper wire. A Brackenford charter, knife drawing and wire cost 36, 22 and 18, leaving 44. The same smith with 40 silver could buy the drawing and wire or pay for the road. In the test the drawing was readable immediately. The Forge offered just the starting pair until Smithing 50, then added one specific blade. The test supplies silver and changes XP to isolate access. It does not time the earnings or practice.
+
+For a human comparison record the first new market, the cost or sponsor, cash carried, drawings awaiting skill and any shipment passed over. Check that an independent smith and an apprentice can finish a first blade before spending silver at an exchange.
+
+### Phase 1 with ordinary arrivals
+
+The [economic simulation](../foundation.test.ts) started independent seed 42 with six ore, no silver and Osric’s single order. Deliver 30 nails, sell three loose batches, buy seven ore including the final-lot charge, make six more batches and sleep. Refining, signing and forging yielded a saleable knife on day two with **60 unsold nails**. A full local market can tie up most of the smith’s iron. The [browser journey](../foundation.browser.test.cjs) checks the refusal after reload, a paid job in a saturated market and a separate Wulfhamstead sale.
+
+An additional comparison used 512 independent careers with seeds 0–511. Decline Osric’s offer and advance one day. Of those smiths, 335 still had an empty board. Give their counterparts the 30 nails, hand them over and advance one day. Of these, 192 received new work and 85 heard from Edwin. This isolates the effect of a receipt without adding production time or XP.
+
+In 48 established careers after one paid knife, 29 received nothing the next day. Twelve days produced 18 distinct combinations of patron letters and 66 referrals that cited Osric’s knife. These are deterministic comparisons with supplied skill and standing. For a human check, track both openings for seven days. Record silver at closing, loose batches, declined work, days without visitors, the next affordable purchase and any forced wait.
+
+### Controlled comparisons
+
+The [independent](../freedom.test.ts) and [guided](../apprenticeship.test.ts) progression tests schedule specific qualified buyers to isolate XP, deadlines and payouts. The independent smith can still reach 141 XP with four nail orders and one horseshoe order. An apprentice can use the two bars from Nell’s trip for a signed knife before dagger skill. A player cannot rely on this sequence of orders.
 
 ## First offers
 
-The [pacing simulation](../pacing.test.ts) uses three minutes per weapon to exercise the saved clock. It budgets zero time for other actions. It supplies designs, materials and refreshment money, raises Endurance immediately and delivers the highest training tier to Osric. The last column records the first available personal request at that tier, including the buyer, budget and fitting checks. A real smith also needs to discover suitable parts.
+The [pacing simulation](../pacing.test.ts) uses three minutes per weapon to exercise the saved clock. It budgets zero time for other actions. It supplies designs, materials and refreshment money, raises Endurance immediately and delivers the highest training tier to Osric. The last column models the earliest qualifying request assuming a customer writes immediately. Live milestones wait for received enquiries. A real smith also needs to discover suitable parts.
 
 | Tier | Minimum Smithing | Regional standing | Target | Weapons | Day | Modeled time |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -36,7 +49,7 @@ Run `npm run test:sim` from `by-the-sword/`. The pacing suite checks the release
 | --- | --- | --- | --- |
 | Smithing 100, highest available tier | 6 weapons by day 10 | 85 by day 67 | 172 by day 84 |
 | Smithing 100, cheapest stamina first | 10 weapons by day 7 | 135 by day 49 | 228 by day 83 |
-| Renown 100, repeated village tools with unlimited stock | 34 deliveries by day 36 reached 101 | 100 by day 103 | 109 deliveries stopped at 10 |
+| Renown 100, repeated village tools with unlimited stock | 34 deliveries by day 36 reached 101 | 100 by day 103 | 110 deliveries stopped at 10 |
 | Renown 100, Osric’s plain blade | 50 weapons by day 19 | 50 qualifying two-point handovers at minimum, no earlier than day 50 | 190 knives by day 68, Smithing 57 |
 
 In an archived run of `2b63212` with seed 23, routine work reached Smithing 70 on day 4. With every diagram supplied, successive handovers to Osric opened Aldith’s Tier II, III, IV and V offers after 1, 2, 3 and 6 weapons on days 5, 6, 7 and 10.
@@ -44,7 +57,7 @@ In an archived run of `2b63212` with seed 23, routine work reached Smithing 70 o
 The first two columns use development runs with all diagrams supplied, including Tier V. The middle column used 10, 15, 30, 45 and 80 XP, capped routine work at 30, paid one point per village order and limited each region to 14 per week. The Osric entry in that column is a lower bound with the old strong-delivery bonus. The old four tool orders reached 11 renown. Ten was enough for the **standing check** for Tier V. A real quote also needed Smithing 100, a suitable fitting and a wealthy buyer.
 
 - On the combined route, full River Gate renown came at 190 personal weapons on day 90, or 9h 30m of modeled forging. A smith who repeatedly sells a plain knife can build the same name but runs out of Smithing XP at 57. Using the cheapest ongoing training work took 11h 24m of modeled forging.
-- With only starting designs and free materials, the separate discovery run smelted its own daggers. It reached tiers II–V on days 20, 35, 55 and 87 after 22 firings in total with seed 23. Those pieces were consumed. This run measures access to designs separately from finding orders.
+- With only starting designs and free materials, the separate discovery run smelted its own daggers. It reached tiers II–V on days 19, 35, 54 and 86 after 18 firings in total with seed 23. Those pieces were consumed. This run measures access to designs separately from finding orders.
 - A single week can yield 14 per region. With enough existing stock, day 50 is the earliest eighth week. Waiting out a week is cheap in real time. The smith’s first ten regional points are available from the start. Beyond that, a region can recognize up to five plus one per two personal completions, capped at 100. Thus 190 completions are necessary even with stockpiles, gifts, staff copies or a run of Masterworks. Raising a limit pays nothing by itself. Excess awards expire. Penalties never replenish the week’s allowance.
 - Spending all earned Endurance points maximizes XP. Above 30 only completing every stage personally trains Smithing. A paid legacy batch earns at most one completion per shared trace. Failed grinds, abandoned blanks, rework, staff training and copies cannot substitute for a new personal completion.
 

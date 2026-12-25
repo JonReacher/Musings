@@ -1,3 +1,4 @@
+import { treatment } from './rare-stock'
 import { outstanding } from './returns'
 import { cargoValue } from './cargo'
 import { employed, wage, worker } from './assistants'
@@ -26,7 +27,9 @@ function inventory(s:Shop) {
     for (let j=0;j<count;j++) weight += priceFactor[grades[j] ?? 1]
     return sum+Math.round(weight*b.price/b.count)
   },0)
-  return materials+iron+weapons+tools
+  const supplies = Object.entries(s.discovery?.supplies ?? {}).reduce(
+    (sum,[id,n])=>sum+n*(treatment(id)?.price ?? 0),0)
+  return materials+iron+supplies+weapons+tools
 }
 
 function reservedInputs(s:Shop) {
@@ -34,7 +37,7 @@ function reservedInputs(s:Shop) {
   for (const p of groups(s).flat()) {
     const b = billet(p.source)
     const cost = forgeCost(p.type,p.material-3,!!b)
-    value += cost.charcoal + cost.bars*unit[p.material] + (b?.price ?? 0)
+    value += cost.charcoal + cost.bars*unit[p.material] + (b?.price ?? 0) + (treatment(p.treatment)?.price ?? 0)
   }
   return value
 }

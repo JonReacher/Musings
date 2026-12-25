@@ -1,3 +1,5 @@
+import { admit } from './discovery'
+import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { accounts } from './accounts'
@@ -9,7 +11,7 @@ import { askingPrice, cashOut, collectListing, collectionMinutes, consign, merch
   restoreEdge, settleStalls, stallQuote, stalls, stallStock, type Ask } from './consignment'
 import { contestFor } from './contests'
 import { audiences, grievance, serviceTerms } from './influence'
-import { acceptRequest, customerQuotes, requestFor, sellToCustomer } from './customer-trade'
+import { customerQuotes, requestFor, sellToCustomer } from './customer-trade'
 import { nextNeed } from './customers'
 import { recordDemand } from './demand'
 import { propose } from './referrals'
@@ -42,6 +44,7 @@ assert(askingPrice({...knife,value:10000},'Acworth','Fair').gross===20)
 assert(askingPrice(knife,rebelSeat,'Fair').gross>quotes[1].gross)
 for (const town of names) {
   const visit = reload(s)
+  admit(visit,town,'Established stall')
   visit.travel = {destinations:[town]}
   assert(consign(visit,{id:1,town,ask:'Quick'}))
   assert.equal(stalls(portable(visit))[0].town,town)
@@ -74,7 +77,7 @@ assert(sellStock(full,0))
 assert.equal(full.silver,9)
 const buyout = portable(full)
 assert(cashOut(buyout,1) && !cashOut(buyout,1))
-assert.equal(buyout.silver,18)
+assert.equal(buyout.silver,16)
 assert.equal(stalls(buyout).length,2)
 const held = portable(full)
 const ticket = stalls(held)[0].next
@@ -198,6 +201,7 @@ console.log('36 worlds ·',owners.size,'sword owners. Price changed outcomes. Id
 // The back alley can put a knife in Wren's hands. Only an actual
 // witness can break first call. The agreed price and order must survive.
 const underworld = workshop(22,smithingXP(12))
+admit(underworld,rebelSeat,'Back alley invitation')
 const workKnife = forge(underworld,5,plain)
 assert(stallQuote(underworld,workKnife,'Acworth','Fair').chance>0)
 underworld.customers.toolDays = {1:1}
@@ -206,7 +210,7 @@ assert(sellToCustomer(underworld,customerQuotes(underworld,edwin)[0],
   audiences(underworld,edwin).find(a=>a.key==='osric')))
 const mara = underworld.customers.buyers.find(b=>b.id==='mara')!
 const oath = serviceTerms(underworld,mara,requestFor(underworld,mara))!
-assert(acceptRequest(underworld,oath))
+assert(takeRequest(underworld,oath))
 const piece = forge(underworld,3,plain)
 assert(!stallQuote(underworld,piece,'Acworth','Quick').buyers.some(({buyer})=>buyer.id==='wren'))
 assert(stallQuote(underworld,piece,rebelSeat,'Quick').buyers.some(({buyer})=>buyer.id==='wren'))

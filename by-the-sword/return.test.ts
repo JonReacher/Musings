@@ -1,9 +1,10 @@
+import { takeRequest, takePair } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { accounts } from './accounts'
 import { roads } from './atlas/roads'
 import { forge, reload } from './campaign-fixture'
 import { consignments } from './cargo'
-import { acceptRequest, requestFor } from './customer-trade'
+import { requestFor } from './customer-trade'
 import { stock } from './gifts'
 import { arrangeResale, currentOwner, resaleBids, resaleFunds } from './ownership'
 import { appearance, restoreSerials } from './provenance'
@@ -11,7 +12,7 @@ import { buyer, named, orchard, reported, swallows } from './return-fixture'
 import { buyBack, creditTerms, declineReturn, repay, returnListings, returnOffer } from './returns'
 import { parseSave, serializeSave } from './save-file'
 import { banners } from './seasons'
-import { acceptPair, collection, quoteSet, sellSet } from './set-trade'
+import { collection, quoteSet, sellSet } from './set-trade'
 import { assemble, dismantle } from './sets'
 import { advanceMinutes, matching } from './shift'
 import { smelt } from './smithy'
@@ -84,7 +85,7 @@ const fromIven = returnOffer(second,sword)!
 assert.equal(fromIven.fromId,'iven')
 assert.equal(fromIven.price,117)
 const copy = requestFor(second,buyer(second,'iven'))!
-assert(acceptRequest(second,copy))
+assert(takeRequest(second,copy))
 const receipt = reload(second.customers)
 assert(buyBack(second,fromIven,'credit'))
 const loan = reload(second.buybacks[0])
@@ -181,7 +182,7 @@ for (const seed of [22,23]) {
   assert(mixed && !quoteSet(s,mixed.id,'collector',false))
   assert(dismantle(s.shop,mixed.id))
   assert(buyBack(s,returnOffer(s,b)!,'cash'))
-  assert(acceptPair(s,false))
+  assert(takePair(s,false))
   const restored = file(s)
   const reunited = assemble(restored.shop,[b.id,a.id],'Swallows return')!
   assert(reunited)

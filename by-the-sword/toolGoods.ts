@@ -1,16 +1,21 @@
+import { hasTrade } from './discovery'
+import { absorb, toolBid, toolKind } from './merchant'
+import { journeyState } from './atlas/roads'
+import { districts } from './roster'
 import { allowsToolBatch } from './opening'
 import { post } from './cashbook'
 import { firstWeapon, toolDay, toolTask } from './apprenticeship'
 import { level, spend } from './smithy'
 import { jobs, init, duration, minutesPerSecond, orderCount, visitors, forecast, finishTime } from './shift'
-import { lots, quoteLot, record, roll, tally } from './craft'
+import { lots, record, roll, tally } from './craft'
 
 export const goodsIcon = (i: number) =>
   `<svg viewBox="0 0 180 120" aria-hidden="true"><defs><linearGradient id="iron${i}" x2=".8" y2="1"><stop stop-color="#656057"/><stop offset=".34" stop-color="#fbedd0"/><stop offset=".58" stop-color="#89867d"/><stop offset=".8" stop-color="#dfd5bb"/><stop offset="1" stop-color="#575349"/></linearGradient></defs><g fill="url(#iron${i})" stroke="#393229" stroke-width="1.4">${i === 0 ? [0, 1, 2].map((k) => `<g transform="translate(${48 + k * 36} 15) rotate(${12 - k * 13} 4 42)"><path d="M0 9H10L8 76L4 94L1 77Z"/><path d="M-7 4L0 0H12L17 4V12L10 15H-3L-7 12Z"/><path d="M-7 4L-2 8H11L17 4" fill="none"/></g>`).join('') : `<path d="M55 108Q33 72 43 43C58 -4 122 -4 137 43Q147 72 125 108L105 101C144 15 36 15 75 101Z"/><path fill="none" stroke="#655b4c" stroke-width="3" d="M62 96C5 -5 175 -5 118 96"/>${[0, 1].map((k) => [0, 1, 2].map((j) => `<circle fill="#211d18" cx="${90 + (k ? 1 : -1) * [32, 36, 32][j]}" cy="${41 + 21 * j}" r="3.8"/>`).join('')).join('')}`}</g></svg>`
 
 export function toolQuote(s, i, n) {
-  const j = jobs[i],
-    x = init(s),
+  const x = init(s),
+    bid = toolBid(s,i,n),
+    j = jobs[i],
     qty = n * j.count,
     energy = n * j.energy,
     ore = n * j.ore
@@ -31,7 +36,7 @@ export function toolQuote(s, i, n) {
     make,
     seconds: n * duration(s, j.seconds),
     stock: x.goods[i],
-    sale: x.goods[i] >= qty ? quoteLot(s, 9 + i, qty, j.price / j.count) : 0,
+    ...bid,
     order: order
       ? visitors[i][0] +
         ' · ' +
@@ -62,9 +67,14 @@ export function produce(s, i, n) {
   return msg + ' · ' + tally(grades) + ' · Added ' + qty + ' ' + j.name
 }
 export function sellGoods(user, i, n) {
-  const s = user.shop,
-    { qty, sale } = toolQuote(s, i, n)
-  if (!sale || !Number.isInteger(n) || n < 1) return ''
+  const s = user.shop
+  const {current,underway} = journeyState(user.travel)
+  const region = districts.find(d=>d.town===current)?.regionId
+  if (!region || underway || !hasTrade(user,current) || (i!==0 && i!==1)) return ''
+  const {sale} = toolBid(s,i,n,region)
+  if (!sale) return ''
+  const qty = jobs[i].count*n
+  absorb(s,region,toolKind(i),n)
   s.shift.goods[i] -= qty
   lots(s)
   post(user,'sales',sale,jobs[i].name+' × '+qty)
@@ -82,13 +92,13 @@ export function inventoryCount(s) {
 
 export function toolStock(s) {
   return jobs.slice(0,2).flatMap((j,i) => {
-    const { stock, sale } = toolQuote(s,i,1)
-    return stock ? [{ i, stock, sale, name:j.name, count:j.count, grades:tally(lots(s)[9+i]) }] : []
+    const { stock, sale, remaining } = toolQuote(s,i,1)
+    return stock ? [{ i, stock, sale, remaining, name:j.name, count:j.count, grades:tally(lots(s)[9+i]) }] : []
   })
 }
 
 export function toolView(s, i, n, msg) {
-  const { j, qty, energy, ore, make, minutes, order } = toolQuote(
+  const { j, qty, energy, ore, make, minutes, order, remaining } = toolQuote(
     s,
     i,
     n,
@@ -98,7 +108,7 @@ export function toolView(s, i, n, msg) {
   const task = s.apprentice?.training === 'tools' ? 'Make ' + toolTask(s) + '.' : ''
   const hint = !allowsToolBatch(s,i,n) ? 'Keep enough ore and stamina for the master’s next task.'
       : !make ? 'Check your ore and stamina.'
-      : task || 'Finished goods stay in stock for orders.'
+      : task || 'Local demand · Up to ' + remaining + ' more batches. Unsold goods stay in stock.'
   return {
     drawing: '<div id="drawing" class="toolArt">' + goodsIcon(i) + '</div>',
     list: `<div class="eyebrow">Tools <span>In stock</span></div><div class="toolKinds">${jobs

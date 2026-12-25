@@ -1,14 +1,14 @@
+import { clearUnsigned, takeLetter, passLetter, possibleLetters } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { accounts } from './accounts'
 import { assistants, worker } from './assistants'
 import { forge, reload } from './campaign-fixture'
-import { acceptCommission, declineOffer, offers } from './career'
 import { sendGift, settleGifts } from './gifts'
 import { summerEve } from './integration-fixture'
 import { workshop } from './replay-fixture'
 import { parseSave, serializeSave } from './save-file'
 import { until } from './seasons-fixture'
-import { advanceMinutes, rest } from './shift'
+import { advanceMinutes, rest, eligible } from './shift'
 import { careerKey, slotsKey } from './storage'
 import { preview } from './succession'
 import { handOver } from './succession-save'
@@ -21,9 +21,10 @@ const plain = [1,1,1,1]
 // The first good gift earns enough standing for Edwin. Saving at the
 // courier's arrival must not be a condition of getting tomorrow's visit.
 for (const departure of [1350,1380,1381]) {
-  const state = workshop(22)
+  const state = workshop(20)
   state.silver = 1
   until(state,21)
+  clearUnsigned(state)
   const sword = forge(state,0,plain)
   until(state,21,departure)
   assert(sendGift(state,sword.id,'river-gate',()=>{}))
@@ -42,7 +43,7 @@ for (const departure of [1350,1380,1381]) {
   assert.deepEqual(reload(state),reload(resumed))
   if (departure>1380) {
     until(resumed,23)
-    assert(resumed.shop!.shift.orders.some(o=>o.patronId==='edwin'))
+    assert(eligible(resumed.shop,1))
   }
 }
 console.log('A River Gate gift at 23:30 or midnight brought Edwin. At 00:01 he waited. Sleep and reload agreed.')
@@ -65,7 +66,7 @@ for (const late of [false,true]) {
   assert.deepEqual(stable(shop),{horses:6,wagons:2,freeHorses:0,freeWagons:0})
   assert.equal(localStock(shop).metal,0)
   assert.equal(weeklyStock(shop,'Wulfhamstead')!.metal,0)
-  assert.equal(accounts(auto).prepaid,7)
+  assert.equal(accounts(auto).prepaid,9)
   assert.equal(accounts(auto).debt,146)
   assert.equal(auto.accounts.deposits,6)
 
@@ -80,7 +81,7 @@ for (const late of [false,true]) {
   assert.deepEqual([mara.id,mara.paid,mara.trustGain],[8,199,2])
   assert.deepEqual([iven.id,iven.paid,iven.trustGain],[7,late?212:217,late?0:2])
   assert.equal(arrival.patrol!.due,21*1440+(late ? 360 : 359))
-  assert.equal(accounts(arrival).prepaid,5)
+  assert.equal(accounts(arrival).prepaid,6)
   assert.equal(stable(arrival.shop).freeHorses,1)
 
   const pair = portable(arrival)
@@ -88,8 +89,8 @@ for (const late of [false,true]) {
   assert.equal(pair.silver,silver-24+mara.paid!+iven.paid!)
   assert.equal(pair.setSales!.length,1)
   assert.deepEqual(pair.setSales![0].items.map(i=>i.id),[2,3])
-  assert.equal(accounts(pair).cargo,100+17+17)
-  assert.equal(accounts(pair).prepaid,3)
+  assert.equal(accounts(pair).cargo,trips.slice(2).reduce((sum,q)=>sum+q.income,0))
+  assert.equal(accounts(pair).prepaid,4)
   const morning = portable(pair)
   advanceMinutes(morning,215)
   assert.equal(morning.patrol!.standing,undefined)
@@ -133,20 +134,20 @@ for (const late of [false,true]) {
 
   // The patrol opens Second Watch. The guild gift opens the royal steward.
   // Take and refuse each letter independently from that same morning.
-  const board = offers(morning)
+  const board = possibleLetters(morning)
   assert.deepEqual(board.map(j=>j.index).sort((a,b)=>a-b),[0,1,2,3,4,5,6,7,8,9])
   for (const job of board) {
     const take = portable(morning), pass = portable(morning)
-    assert(acceptCommission(take,job.index))
+    assert(takeLetter(take,job.index))
     const accepted = portable(take)
-    assert(!acceptCommission(accepted,job.index))
+    assert(!takeLetter(accepted,job.index))
     assert.equal(accepted.silver,morning.silver+job.deposit)
     assert.deepEqual(accepted.active,reload(take.active))
-    assert(declineOffer(pass,job,pass.shop!.day))
+    assert(passLetter(pass,job,pass.shop!.day))
     const declined = portable(pass)
-    assert(!acceptCommission(declined,job.index))
+    assert(!takeLetter(declined,job.index))
     assert.equal(declined.silver,morning.silver)
-    assert.equal(offers(declined).length,board.length-1)
+    assert.equal(possibleLetters(declined).length,board.length-1)
   }
   console.log('All ten patron letters accepted and declined separately after succession.')
 }

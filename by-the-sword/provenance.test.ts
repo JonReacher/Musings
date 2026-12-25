@@ -1,8 +1,9 @@
+import { takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { rest } from './shift'
 import { readFileSync } from 'node:fs'
-import { acceptCommission, deliver, evaluatePatron } from './career'
+import { deliver, evaluatePatron } from './career'
 import { appearance, naming, restoreSerials } from './provenance'
 import { swordNames } from './sword-names'
 import { forge, reload, smith } from './campaign-fixture'
@@ -14,7 +15,7 @@ const parts = [2,1,1,1]
 let state = smith()
 for (const scores of [[100,89,100],[90,90,90],[100,100,100]]) {
   if (state.shop.stamina < 90) rest(state)
-  assert(acceptCommission(state, 6))
+  assert(takeLetter(state, 6))
   const stock = forge(state, 0, parts, scores, state.active)
   const expected = appearance(stock)
   const before = state.silver
@@ -48,14 +49,14 @@ restoreSerials(state)
 assert.equal(state.shop.serial, 3)
 for (const [index, type, general] of [[6,0,1],[2,0,0],[4,3,0]]) {
   const s = smith()
-  assert(acceptCommission(s, index))
+  assert(takeLetter(s, index))
   const item = forge(s,type,parts,undefined,general ? undefined : s.active)
   const sale = deliver(s,false,item).archive[0]
   assert.equal(sale.quality,'Masterwork')
   assert(!sale.honor)
 }
 const s = smith()
-assert(acceptCommission(s,6))
+assert(takeLetter(s,6))
 const blade = forge(s,0,parts,undefined,s.active)
 assert(!naming(s,s.active,{...blade,quality:'Fine'}).honor)
 assert(!naming(s,{...s.active,occasion:undefined},blade).honor)
@@ -66,7 +67,7 @@ const fullGroup = { archive: Array.from({length:10},(_,i)=>({honor:{rank:i+31}})
 assert(!naming(fullGroup,s.active,blade).honor)
 const apprentice = smith()
 apprentice.shop.xp = smithingXP(76) // one level short of mastery for this Tier II blade
-assert(acceptCommission(apprentice,6))
+assert(takeLetter(apprentice,6))
 const capped = forge(apprentice,0,parts,undefined,apprentice.active)
 const unnamed = deliver(apprentice,false,capped).archive[0]
 assert.equal(unnamed.quality,'Fine')

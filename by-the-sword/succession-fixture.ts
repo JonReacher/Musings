@@ -1,7 +1,7 @@
+import { takeLetter } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
 import { forge } from './campaign-fixture'
-import { acceptCommission } from './career'
 import { benchPrice, post } from './cashbook'
 import { named } from './return-fixture'
 import { buyBack, returnOffer } from './returns'
@@ -30,7 +30,7 @@ export function lateShift() {
   const state = heron()
   const s = state.shop
   const [mira,aldwin,hild,godric,edith,leofric] = assistants
-  assert(acceptCommission(state,1))
+  assert(takeLetter(state,1))
   const blade = forge(state,0,[1,1,1,1],[85,85,85],state.active)
   blade.f = state.active.finish
   assert(rest(state))

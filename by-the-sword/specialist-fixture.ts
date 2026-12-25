@@ -1,7 +1,7 @@
+import { takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
-import { acceptCommission } from './career'
 import { forge } from './campaign-fixture'
 import { workshop } from './replay-fixture'
 import { advanceMinutes, rest } from './shift'
@@ -12,7 +12,7 @@ export const plain = [1,1,1,1]
 export function order() {
   const state = workshop(22,smithingXP(62))
   state.silver = 200
-  assert(acceptCommission(state,1))
+  assert(takeLetter(state,1))
   assert(hire(state,assistants[0]) && hire(state,assistants[1]))
   assert(beginWork(state.shop,0,plain,state.signature!,1,()=>{},state.active))
   return state

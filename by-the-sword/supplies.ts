@@ -89,7 +89,7 @@ export function forageOffer(state) {
   const missing = daggerShortfall(s)
   const iron = needsTools && !s.stock[2] ? 1 : missing.iron
   const coal = missing.coal
-  return { iron, coal, allowed:state.silver < iron*ore + coal*charcoal }
+  return { iron, coal, allowed:state.silver < iron*ore + coal*charcoal + scarcity(s,'Acworth',iron) }
 }
 
 // Use the same recipes and substitutes as foraging. A pickup can change
@@ -137,9 +137,15 @@ export function supplyQuantity(good: Supply | Pick<typeof billets[number],'id'|'
 
 export const pickupMinutes = 30, pickupEnergy = 18
 
+// The last public metal lot of the week costs one extra silver. Charge
+// once per basket, even when the smith buys all remaining lots at once.
+export function scarcity(s:Shop, town:string, metal:number) {
+  return s.independent && metal>0 && weeklyStock(s,town)?.metal===metal ? 1 : 0
+}
+
 export function supplyOffer(state, good: Supply, count = 1, person?: Assistant) {
   const s = state.shop
-  const price = good.price * count
+  const price = good.price * count + scarcity(s,'Acworth',count*good.metal)
   const w = person && worker(s,person)
   const energy = w ? pickupEnergy * count : 0
   const available = remaining(s, good)

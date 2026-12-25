@@ -1,13 +1,14 @@
+import { takeLetter, takePair } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, smith } from './campaign-fixture'
-import { acceptCommission, deliver } from './career'
+import { deliver } from './career'
 import { customerQuotes, sellToCustomer } from './customer-trade'
 import { customerWorld } from './customers'
 import { newCareer } from './new-career'
 import { arrangeResale, resaleBids } from './ownership'
 import { introduce, propose } from './referrals'
-import { acceptPair, quoteSet, sellSet } from './set-trade'
+import { quoteSet, sellSet } from './set-trade'
 import { assemble } from './sets'
 import { advanceMinutes, rest } from './shift'
 
@@ -33,7 +34,7 @@ export function orchard(index=6) {
   const s = smith()
   s.shop.independent = {}
   s.customers = customerWorld(22)
-  assert(acceptCommission(s,index))
+  assert(takeLetter(s,index))
   const sword = forge(s,0,[index===6 ? 2 : 1,1,1,1],undefined,s.active)
   Object.assign(s,deliver(s,false,sword))
   rest(s)
@@ -55,7 +56,7 @@ export function swallows(seed=22) {
   s.version = 14
   s.signature = {m:16,initials:'A'}
   Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
-  assert(acceptPair(s,false))
+  assert(takePair(s,false))
   const a = forge(s,3,[1,1,1,1],[80,80,80])
   const b = forge(s,3,[1,1,6,1],[80,80,80])
   const pair = assemble(s.shop,[a.id,b.id],'Two Swallows')!

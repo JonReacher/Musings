@@ -1,8 +1,8 @@
+import { takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
 import { forge } from './campaign-fixture'
-import { acceptCommission } from './career'
 import { workshop } from './replay-fixture'
 import { cancelAssignment } from './shift'
 import { collect } from './supplies'
@@ -10,7 +10,7 @@ import { buyTransport, dispatchTrip, tripQuote } from './trade-trips'
 
 export function crossing() {
   const s = workshop(22,smithingXP(12))
-  assert(acceptCommission(s,1))
+  assert(takeLetter(s,1))
   return s
 }
 

@@ -11,15 +11,15 @@ export function incoming(state:Career) {
   const entries=new Map<string,string>()
   for(const j of letters(state)) if(!j.due) {
     const delivered=state.archive.filter(p=>p.patronId===j.patronId && p.title===j.title).length
-    entries.set('letter:'+j.index+':'+delivered,j.patronId)
+    entries.set('letter:'+j.index+':'+delivered+':'+(state.mail?.letters.find(l=>l.index===j.index)?.day ?? s.apprentice?.nextDay ?? 0),j.patronId)
   }
   for(const o of village(s)) if(!o.due)entries.set(o.orderId,o.patronId)
   for(const b of receivedRequests(state)) if(!b.accepted) {
     const source=b.copyOffer?.evidence?.dealId ?? (b.sale ? 1+(b.repeats?.length??0) : 0)
-    entries.set('request:'+b.id+':'+source,b.id)
+    entries.set('request:'+b.id+':'+source+':'+(b.enquiry ?? 0),b.id)
   }
   if(s.apprentice?.invitation==='shoes' && s.apprentice.edwin!=='accepted')entries.set('stable','edwin')
-  if(!state.pairOrder && pairAvailable(state))entries.set('pair:'+(state.setSales?.filter(s=>s.quote.orderId).length??0),'collector')
+  if(!state.pairOrder && pairAvailable(state))entries.set('pair:'+state.mail?.pair+':'+(state.setSales?.filter(s=>s.quote.orderId).length??0),'collector')
   return entries
 }
 

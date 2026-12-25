@@ -1,5 +1,6 @@
+import { takeLetter, takePair } from './commission-fixture'
 import assert from 'node:assert/strict'
-import { acceptCommission, deliver, evaluatePatron, fitReport } from './career'
+import { deliver, evaluatePatron, fitReport } from './career'
 import { forge, reload, smith } from './campaign-fixture'
 import { beginWork, resolveStage } from './workpiece'
 import { hammer } from './hammer'
@@ -7,14 +8,14 @@ import { quench } from './heat'
 import { resolveGrind, reworkStock, stockPass } from './grind'
 import { forecast } from './shift'
 import { assemble } from './sets'
-import { acceptPair, quoteSet, sellSet } from './set-trade'
+import { quoteSet, sellSet } from './set-trade'
 
 const parts = [1,1,1,1]
 const mara = smith()
 mara.count = 1
-assert(acceptCommission(mara,1))
+assert(takeLetter(mara,1))
 const tide = smith()
-assert(acceptCommission(tide,3))
+assert(takeLetter(tide,3))
 const sample = forge(mara,0,parts,[80,80,55])
 assert.match(fitReport(mara.active,sample,1),/hammer 80 · quench 80 · preferred, no minimum · Meets/)
 assert.match(fitReport(tide.active,sample,1),/grind 55 · minimum 60.*need 60/)
@@ -57,7 +58,7 @@ for (const career of [due,tomorrow]) {
 
 const state = smith()
 state.regions = {woolford:4}
-assert(acceptPair(state,true))
+assert(takePair(state,true))
 const s = state.shop
 prepare(state)
 assert(resolveGrind(state,s.serial,{passes:[good,center,good]},()=>{}))

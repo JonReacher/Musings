@@ -1,6 +1,7 @@
+import { visit, takeLetter, possibleLetters } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
-import { acceptCommission, deliver as handOver, offers } from './career'
+import { deliver as handOver } from './career'
 import { consign, merchantSales } from './consignment'
 import { customerQuotes, requestFor, requestTier, sellToCustomer } from './customer-trade'
 import { recordMilestones, restoreProgress } from './milestones'
@@ -42,7 +43,7 @@ for (const type of slots.keys()) {
   const gate = forgeLevel(s,type,1)
   for (const delta of [-1,0]) {
     s.xp = smithingXP(gate)+delta
-    const jobs = offers(state).map(j=>({type:j.type,tier:j.tier}))
+    const jobs = possibleLetters(state).map(j=>({type:j.type,tier:j.tier}))
     for (const buyer of state.customers.buyers) {
       const request = requestFor(state,buyer)
       if (request) jobs.push({type:request.need.type,tier:requestTier(request)})
@@ -71,6 +72,7 @@ old.shop.parts[3][0].push(2,3)
 old.shop.shift.rep = 27
 old.regions = {woolford:112}
 old.playMs = 777
+old.customers.buyers.find(b=>b.id==='collector').enquiry = 1
 restoreProgress(old)
 assert.equal(old.shop.xp,smithingXP(62)+25)
 assert.equal(old.regions.woolford,100)
@@ -111,6 +113,7 @@ function trained() {
 
 const routine = trained(), bench = routine.shop
 for (let i=0;i<110;i++) {
+  visit(bench,0)
   for (const order of [...init(bench).orders]) {
     if (order.id>1) continue
     bench.shift.goods[order.id] = 200 // even unlimited staff stock
@@ -171,12 +174,24 @@ for (const mode of ['highest','cheap','osric','both']) {
       b.tier-a.tier || a.energy-b.energy)[0]
     const pick = mode==='osric' || at100 ? designs.find(d=>d.type===5 && d.tier===1)! : best
     fuel(state,pick.energy)
-    if (personal) assert(acceptCommission(state,0))
+    if (personal) {
+      // This ceiling experiment assumes a ready customer for every piece.
+      s.shift.orders = []
+      state.mail.letters = []
+      delete state.mail.pair
+      for (const b of state.customers.buyers) delete b.enquiry
+      assert(takeLetter(state,0))
+    }
     const item = forge(state,pick.type,pick.parts)
     if (personal) Object.assign(state,handOver(state,false,item))
     if (level(s)>=100 && !at100) at100 = s.handForged
     if (mode==='both') {
       state.playMs = s.handForged*perWeapon
+      const upgrade = state.customers.buyers.find(b=>{
+        const job = requestFor(state,b)
+        return job && requestTier(job)===Math.min(5,gates.length+2)
+      })
+      if (upgrade) upgrade.enquiry = s.day
       recordMilestones(state)
       for (let tier=2;tier<=5;tier++)
         if (state.milestones!.tierOpenedMs[tier]===state.playMs) gates.push([tier,s.handForged,s.day])
@@ -280,14 +295,15 @@ for (const [skill,gain] of [[10,0],[35,1],[60,2]]) {
 const locked = supplied(50)
 locked.royal = true
 locked.shop.shift.rep = 14
-assert(!offers(locked).some(j=>j.tier>1))
+assert(!possibleLetters(locked).some(j=>j.tier>1))
 locked.shop.shift.rep++
-assert(offers(locked).some(j=>j.index===8))
+assert(!possibleLetters(locked).some(j=>j.index===8)) // A Tier II Masterwork also needs Smithing 77.
 locked.playMs = 123.5
 recordMilestones(locked)
 assert.equal(locked.milestones!.renownMs[2],123.5)
 assert.equal(locked.milestones!.tierOpenedMs[2],undefined)
 locked.shop.parts[3][0].push(2)
+locked.customers.buyers.find(b=>b.id==='collector')!.enquiry = 1
 locked.playMs = 789
 recordMilestones(locked)
 assert.equal(locked.milestones!.tierOpenedMs[2],789)

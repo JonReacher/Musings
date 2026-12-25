@@ -1,4 +1,5 @@
 import {partName} from './partNames'
+import {exchangeBook} from './exchange-book'
 import {incoming} from './commission-notices'
 import {fenRoute,seasonNews} from './season-news'
 import {embargo,metalChange,seasonName} from './seasons'
@@ -40,7 +41,7 @@ import {best,market} from './exhibits'
 import { goal, offers, refreshment, snacks } from './shift'
 import {supplyIcon} from './atelier'
 import {supplyShop} from './supply-shop'
-import {localStock, supplies, supplyQuantity, wroughtCost, forageOffer, forageMinutes} from './supplies'
+import {localStock, supplies, supplyQuantity, forageOffer, forageMinutes} from './supplies'
 import {paper} from './broadside'
 import {roll,record,lots,tally} from './craft'
 import {ledger} from './ledger'
@@ -167,7 +168,7 @@ function next(): [number,string,string?] {
  if(state.active&&s.items.some(a=>a.id&&!reserved(s,a.id)&&evaluatePatron(job(),a,s.day).accepted))return [8,'Review the finish and deliver at Trade → Commissions.']
  const a=s.apprentice
  if(s.independent){
-   if(!state.silver&&toolStock(s).length)return [5,'Sell a batch from Inventory to pay for more ore.']
+   if(!state.silver&&toolStock(s).some(t=>t.sale))return [5,'Sell a batch from Inventory to pay for more ore.']
    if(ready(s)&&!state.signature)return [3,'Choose your mark and trace it at the Forge.','mark']
    if(level(s)<knifeLevel&&s.stock[2])
      return s.stamina<8?[4,'Sleep to recover stamina.','rest']:[3,'Use Forge → Tools. Nails train to Smithing 10, horseshoes to 25. Sell either batch in Inventory.','nails']
@@ -505,7 +506,7 @@ function marketsButton(){
 function trade(){
  const stock=localStock(s), local=billets[0]
  const reset=(stock.week+1)*7+1
- const trip=s.independent?'Wulfhamstead has weekly limits. Brackenford also sells basic supplies.':'Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.'
+ const trip=s.independent?'Wulfhamstead honours your seal. See Trading rights at the Craft exchange.':'Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.'
  const road=action('Travel for supplies →<div class="by">'+trip+'</div>',map,true,'tradeMap')
  const low=!stock.metal||!stock.fuel
  const recovery=forageOffer(state)
@@ -523,12 +524,15 @@ function trade(){
  }
  return (s.independent?'<p class="realmNews">'+seasonNews(s)+'</p>':'')+fen+'<small>Acworth · Restock day '+reset+'</small>'+
  (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. '+(s.independent?'Check Regional markets before you travel.':'Take silver to Nell in Wulfhamstead. Buy everything in one visit.')+'</p>'+road:'')+
- '<p>'+(metalChange(s,'Acworth')?'':'Two swords a week · ')+stock.metal+(stock.metal===1?' metal lot and ':' metal lots and ')+stock.fuel+' charcoal available. Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
+ '<p>'+(metalChange(s,'Acworth')?'':'Two swords a week · ')+stock.metal+(stock.metal===1?' metal lot and ':' metal lots and ')+stock.fuel+' charcoal available. '+(s.independent?'The last metal lot costs one extra silver. ':'')+'Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
  supplies.map(good=>{
    const hint=good.id==='dagger'?'Smelt with 1 charcoal':good.id==='ore'?'Refine with 2 charcoal':''
-   return purchase(good,'buy'+(good.material??'-dagger'),hint?hint+' → 2 wrought iron · '+wroughtCost+' silver total':'')
+   return purchase(good,'buy'+(good.material??'-dagger'),hint?hint+' → 2 wrought iron':'')
  }).join('')+
  purchase(local,'buy-'+local.id,'Replaces two bars')+
+ action('Craft exchange →<div class="by">Local offers · Blueprint archive · Trading rights</div>',()=>{
+   exchangeBook(state,save)?.addEventListener('close',()=>{render();$('openExchange')?.focus()})
+ },true,'openExchange')+
  '<hr><small>Further afield</small>'+(low?'':road)+
  action('Go foraging · '+forecast(s,forageMinutes)+'<div class="by">'+
    (recovery.allowed?'Gather '+found+(s.independent&&level(s)<10?' for practice':' for a short blade'):'For when you cannot afford supplies for a short blade.')+'</div>',()=>{

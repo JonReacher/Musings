@@ -1,3 +1,4 @@
+import { treatment } from './rare-stock'
 import { knifeType, shortBlade } from './craft'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -206,7 +207,7 @@ let lastGuard=0, lastSeal=''
 
 // Model coordinates at the guard and metres per unit of the reference blade.
 export const guardX = -2.39, metresPerUnit = .82 / (5 - guardX)
-export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=0,values?: number[]){
+export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=0,values?: number[],extra?:string){
 age.value=wearAmount
 const [b,g,h,a=1]=parts,knife=type===knifeType,short=shortBlade(type),classic=!type||short
 while(sword.children.length>originals.length){
@@ -267,6 +268,11 @@ if(classic){
 }else buildRelic(type,b,g,h)
 steel.uniforms.tint.value.set([faces[b-1],0x647589,0xb6aa94][finish])
 steel.uniforms.mode.value=[0,2,3][finish]
+const facing=treatment(extra)
+if(facing){
+ const material={Edge:steel,Grip:leather,Guard:silver,Pommel:accents}[facing.use]
+ material.uniforms.tint.value.set(facing.tint)
+}
 const sealKey=JSON.stringify([mark,initials,parts[3]])
 if(lastSeal===sealKey)return
 lastSeal=sealKey

@@ -1,3 +1,7 @@
+import { names as towns } from './atlas/roads'
+import { suits, treatment } from './rare-stock'
+import { commissionLimit } from './commission-slots'
+import { districts } from './roster'
 import { fullStanding, weeklyLimit } from './progression'
 import { validReturns } from './returns'
 import { validSeasons } from './seasons'
@@ -45,7 +49,7 @@ const inventory = (a:unknown, length:number) => Array.isArray(a) && a.length ===
 function validWork(group:Shop['pending']) {
   return Array.isArray(group) && group.every(p=>record(p) && whole(p.id) && slots[p.type] &&
     Array.isArray(p.parts) && p.parts.length === slots[p.type].length && p.parts.every(whole) &&
-    stages.includes(p.stage) && record(p.results) && record(p.challenges?.[p.stage]))
+    (p.treatment===undefined || suits(p.type,p.treatment)) && stages.includes(p.stage) && record(p.results) && record(p.challenges?.[p.stage]))
 }
 
 function validProgress(c:Career) {
@@ -83,6 +87,39 @@ function validShop(s:Shop) {
     inventory(x.goods,2) && Array.isArray(x.relations) && records(x.orders) && records(x.queue))
 }
 
+function validEconomy(c:Career) {
+  const {mail,shop} = c
+  const date = d=>whole(d) && d>0 && d<=shop!.day
+  if (mail!==undefined && (!record(mail) || !date(mail.day) ||
+      !records(mail.letters) || mail.letters.length>commissionLimit ||
+      new Set(mail.letters.map(l=>l.index)).size!==mail.letters.length ||
+      mail.letters.some(l=>!date(l.day) || !whole(l.index) || l.index>9) ||
+      (mail.pair!==undefined && !date(mail.pair)))) return false
+  if (c.customers?.buyers.some(b=>b.enquiry!==undefined && !date(b.enquiry))) return false
+  const book=shop!.discovery
+  if (book!==undefined) {
+    const source=r=>date(r.day) && typeof r.from==='string' && r.from.length<=250
+    if (!record(book) || !whole(book.seed) || book.seed>0xffffffff || !whole(book.studies) ||
+        !records(book.rights) || book.rights.length>towns.length ||
+        !book.rights.every(r=>towns.includes(r.town) && source(r)) ||
+        new Set(book.rights.map(r=>r.town)).size!==book.rights.length ||
+        !['Acworth','Wulfhamstead'].every(t=>book.rights.some(r=>r.town===t)) ||
+        !records(book.drawings) || book.drawings.length>210 ||
+        !book.drawings.every(d=>source(d) && whole(d.type) && whole(d.slot) && whole(d.part) && d.part>0 && d.part<=10 &&
+          shop!.parts[d.type]?.[d.slot]?.includes((d.part-1)%5+1)) ||
+        new Set(book.drawings.map(d=>[d.type,d.slot,d.part].join('/'))).size!==book.drawings.length ||
+        !record(book.supplies) || !Object.entries(book.supplies).every(([id,n])=>treatment(id) && whole(n) && n<=1000000) ||
+        !record(book.claimed) || !Object.entries(book.claimed).every(([id,n])=>
+          (towns.some(t=>t===id) || /^patron-(1|4|8)$/.test(id)) && date(n)) ||
+        (book.exchanges!==undefined && (!records(book.exchanges) || book.exchanges.length>towns.length ||
+          !book.exchanges.every(e=>date(e.day) && towns.includes(e.town) && whole(e.weapon?.id))))) return false
+  }
+  const pressure = shop!.pressure
+  return pressure===undefined || (record(pressure) && Object.entries(pressure).every(([key,p])=>
+    districts.some(d=>key.startsWith(d.regionId+'/')) && /^[^/]+\/[0-7]$/.test(key) &&
+    record(p) && date(p.day) && whole(p.sold) && p.sold<=5))
+}
+
 function validCareer(c:Career) {
   if (!record(c) || !safeData(c) || !validProgress(c) ||
       (c.version !== undefined && (!whole(c.version) || c.version > saveVersion)) ||
@@ -92,7 +129,7 @@ function validCareer(c:Career) {
       (c.customers !== undefined && !validNetwork(c.customers))) return false
   // The prototype collection predates the first workshop.
   if (c.shop === undefined) return c.version === undefined && c.archive.length > 0 && c.succession === undefined
-  return record(c.shop) && validShop(c.shop) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validReturns(c)
+  return record(c.shop) && validShop(c.shop) && validEconomy(c) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validReturns(c)
 }
 
 export function parseSave(text:string):SaveSlot {

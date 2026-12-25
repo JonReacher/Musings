@@ -1,3 +1,4 @@
+import { hasTrade } from './discovery'
 import { delay, payout, ventureId } from './venture'
 import { destination } from './cargo'
 import { acceptedBriefs } from './career'
@@ -42,10 +43,10 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
   const status = dialog.querySelector('[role=status]')!
   const counts: Record<string,number> = {}
   let preview: ReturnType<typeof tripQuote>
-  for (const town of [...names].sort()) target.add(new Option(town,town))
+  for (const town of names.filter(town=>hasTrade(state,town)).sort()) target.add(new Option(town,town))
   const ready = acceptedBriefs(state).find(j=>!courier(s,j.orderId) && s.items.some(i=>
     i.commission?.orderId===j.orderId && i.id!==(s.equipped?.id ?? s.equipped)))
-  target.value = ready ? destination(ready) : 'Wulfhamstead'
+  target.value = ready && hasTrade(state,destination(ready)) ? destination(ready) : 'Wulfhamstead'
 
   function market() {
     const town = target.value as Kingdom
@@ -112,7 +113,7 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
         (venture ? ' or '+finishTime(s,minutes+delay,true) : '')+
         '\nWages · '+wage+' silver at each midnight'
       dialog.querySelector('.tripTotals')!.textContent =
-        'Pay now · ' + cost + ' silver     |     Receive on return · ' +
+        'Pay now · ' + cost + ' silver' + (preview.surcharge ? ' (includes 1 for final metal lot)' : '') + '   |   Receive on return · ' +
         (venture ? '0 or '+payout : income) + ' silver' +
         (delivery ? '\n'+delivery.label+' · '+(delivery.price ? '+'+delivery.price+' included' : 'Refusal expected') : '')
       dialog.querySelector('.tripLoad')!.textContent = 'Lots out ' + out + ' · Lots back ' + back + ' · ' +

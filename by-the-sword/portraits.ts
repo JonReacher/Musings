@@ -8,7 +8,7 @@ import { sword, style } from './sword'
 async function capture(renderer: T.WebGLRenderer, scene: T.Scene, item, slot: number, values?: number[]) {
   const plan = slot === -2
   const parts = plan ? item.parts.map(v => v || 1) : item.parts
-  style(item.f || 0, item.m ?? 16, item.initials, item.wear || 0, parts, item.type, values)
+  style(item.f || 0, item.m ?? 16, item.initials, item.wear || 0, parts, item.type, values, item.treatment)
   sword.position.set(0, 0, 0)
   sword.scale.setScalar(1)
   const guard = slot === 1 && (item.type === 0 || shortBlade(item.type))
@@ -89,7 +89,7 @@ export function portraits(renderer: T.WebGLRenderer, scene: T.Scene) {
   }
   return (item, slot = -1, journal = false) => {
     const values = slot === -2 ? item.plan?.values : appearance(item).values
-    const key = JSON.stringify([item.type, item.parts, item.wear, item.m, item.initials, item.f, slot, values])
+    const key = JSON.stringify([item.type, item.parts, item.wear, item.m, item.initials, item.f, slot, values, item.treatment])
     const cached = cache.get(key)
     if (cached) {
       cache.delete(key)

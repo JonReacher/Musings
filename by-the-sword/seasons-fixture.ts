@@ -1,6 +1,8 @@
+import { admit } from './discovery'
+import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
-import { acceptRequest, fenOffer, masterworkOffer } from './customer-trade'
+import { fenOffer, masterworkOffer } from './customer-trade'
 import { servedWorld } from './replay-fixture'
 import { advanceMinutes, secureIron } from './shift'
 import { calendarMinute } from './transactions'
@@ -13,9 +15,10 @@ export function beforeSummer(minute=1200) {
   const state = servedWorld(22)
   state.shop.xp = smithingXP(62)
   assert(secureIron(state))
+  admit(state,'Bastards Haven','Existing iron trader')
   const agnes = state.customers!.buyers.find(b=>b.id==='agnes')!
   const terms = fenOffer(state,masterworkOffer(state,agnes))!
-  assert(acceptRequest(state,terms))
+  assert(takeRequest(state,terms))
   until(state,21,minute)
   return state
 }

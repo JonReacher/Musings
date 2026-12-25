@@ -223,7 +223,7 @@ for (const town of names) {
   assert(!marketQuote(ordinary,{ore:1}))
 }
 assert(!marketQuote({...empty(),travel:{destinations:['Unknown']}},{ore:1}))
-const sharedTrip = empty(5)
+const sharedTrip = empty(6)
 sharedTrip.shop.independent = true
 sharedTrip.travel = {destinations:['Wulfhamstead']}
 const mixed = {ore:2,dagger:1,charcoal:1}
@@ -238,7 +238,7 @@ assert(!buyMarket(sharedTrip,mixed,quoted.minute))
 assert.equal(JSON.stringify(sharedTrip),reduced)
 assert(buyMarket(sharedTrip,{ore:2,charcoal:3},quoted.minute))
 assert.deepEqual(sharedTrip.shop.woolfordStock,{week:0,metal:0,fuel:15})
-assert.deepEqual(sharedTrip.accounts.recent,[{day:1,label:'Wulfhamstead · 2 iron ore, 3 charcoal',amount:-5}])
+assert.deepEqual(sharedTrip.accounts.recent,[{day:1,label:'Wulfhamstead · 2 iron ore, 3 charcoal',amount:-6}])
 assert.equal(sharedTrip.silver,0)
 assert(!marketQuote(reload(sharedTrip),{charcoal:1}))
 console.log('Regional market requires a completed visit and validates the entire purchase once')

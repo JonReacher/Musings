@@ -52,7 +52,7 @@ export function recordMilestones(state:Career, time:number|null = state.playMs ?
   }
   if (!possible.size) return
   for (const buyer of state.customers?.buyers ?? []) {
-    if (buyer.accepted || buyer.copyOffer) continue
+    if (buyer.accepted || buyer.copyOffer || !buyer.enquiry) continue
     const job = requestFor(state,buyer)
     if (!job) continue
     const tier = requestTier(job)

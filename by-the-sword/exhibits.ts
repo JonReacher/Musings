@@ -170,6 +170,8 @@ export function copyPiece(item, sword, style, shapes = new Map<T.BufferGeometry,
     item.wear || 0,
     item.parts,
     item.type,
+    undefined,
+    item.treatment,
   )
   const model = new T.Group(),
     materials = new Map()

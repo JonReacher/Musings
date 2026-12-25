@@ -1,3 +1,4 @@
+import { treatment } from './rare-stock'
 import { assistants, worker } from './assistants'
 import { billet } from './billets'
 import { hasMeasurements } from './forge-specs'
@@ -19,6 +20,7 @@ export const occasions: Record<string, Occasion> = {
 // have the same optional render fields but no evidence of their origin.
 export function appearance(item) {
   return {
+    ...(item.treatment && {treatment:item.treatment}),
     type: item.type ?? 0, parts: item.parts, f: item.f ?? 0, m: item.m ?? 16,
     initials: item.initials ?? '', wear: item.wear ?? 0,
     values: hasMeasurements(item) ? item.finished.values : item.drawn,
@@ -69,6 +71,7 @@ export function transferRecord(item, dealId: string, day: number, owner: string)
 export function restoreSerials(state) {
   const s = state.shop
   const records = [...s.items, ...s.pending, ...(s.held ?? []).flat(), ...state.archive,
+    ...(s.discovery?.exchanges ?? []).map(e=>e.weapon),
     ...(state.customers?.marketSales ?? []), ...(state.customers?.stalls ?? []).map(l=>l.item),
     ...(state.customers?.buyers ?? []).flatMap(b => [b.sale,...(b.repeats ?? [])]),
     ...(state.pairSale?.items ?? []), ...(state.setSales ?? []).flatMap(sale=>sale.items),
@@ -99,6 +102,8 @@ export function evidence(item) {
     if (serviced) lines.push('Day '+serviced+' · Edge restored at River Gate')
   }
   if (item.freight) lines.push(item.gross+' silver − '+item.freight+' freight · '+item.paid+' received')
+  const extra=treatment(item.treatment)
+  if (extra) lines.push(extra.name+' · '+extra.use)
   if (item.source) lines.push('Billet from ' + billet(item.source)?.name)
   if (item.origin) lines.push(item.origin.forge + ' · Forged day ' + item.origin.day)
   if (item.results) lines.push(['hammer','quench','grind'].map(stage =>

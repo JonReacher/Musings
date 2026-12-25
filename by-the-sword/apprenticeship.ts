@@ -1,3 +1,5 @@
+import { hasTrade } from './discovery'
+import { hasRoom } from './commission-slots'
 import { journeyState, type JourneyLog } from './atlas/roads'
 import { creditLessons, openingNailBatches } from './opening'
 import { post } from './cashbook'
@@ -5,7 +7,9 @@ import type { Career } from './career'
 import { recordDemand } from './demand'
 import { awardStanding, river } from './transactions'
 import { groups } from './commission-work'
-import { cashPrice, lots, shortBlade } from './craft'
+import { cashBid, absorb } from './merchant'
+import { districts } from './roster'
+import { lots, shortBlade } from './craft'
 import { level, take, type Shop } from './smithy'
 import type { Stage, Workpiece } from './workpiece'
 
@@ -154,7 +158,7 @@ export function earliestVisit(a: Apprenticeship, trusted: boolean) {
 export function invite(state: Career) {
   const s = state.shop!, a = s.apprentice
   const trusted = (state.trust?.osric ?? 0) > 0
-  if (!a || a.firstLightDelivered || a.morning || a.training || a.invitation != null || state.active ||
+  if (!a || !hasRoom(state) || a.firstLightDelivered || a.morning || a.training || a.invitation != null || state.active ||
       groups(s).length || s.day < earliestVisit(a,trusted)) return
   const progress = state.count - a.lateKnives
   if (stableOffer(a)) {
@@ -168,7 +172,7 @@ export function invite(state: Career) {
   else if (progress === 1 && a.sale && trusted && level(s) >= 12) {
     a.invitation = 1
     a.swordInvitation ??= s.day
-  } else if (progress === 2) a.invitation = 2
+  } else if (progress === 2 && level(s) >= 12) a.invitation = 2
 }
 
 function quiet(s: Shop) {
@@ -260,14 +264,19 @@ export function spreadWord(s: Shop, item) {
 
 export function sellStock(state: Career, index: number) {
   const s = state.shop!
+  const {current,underway} = journeyState(state.travel)
+  const region = districts.find(d=>d.town===current)?.regionId
+  if (underway || !region || !hasTrade(state,current) || !s.items[index] || !cashBid(state,s.items[index],region).remaining) return ''
   const item = take(s,index)
   if (!item) return ''
-  return settleCash(state,item,river)
+  return settleCash(state,item,region)
 }
 
 export function settleCash(state: Career, item, regionId:string) {
   const s = state.shop!
-  const value = cashPrice(item)
+  const {price:value} = cashBid(state,item,regionId)
+  if (!value) return ''
+  absorb(s,regionId,item.type)
   post(state,'sales',value,item.name+(item.id ? ' #'+item.id : ''))
   recordDemand(state,regionId,item)
   const news = spreadWord(s,item) ? ' · +1 renown at River Gate' : ''

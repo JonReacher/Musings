@@ -725,3 +725,18 @@ The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-
 - Inventory owns sales. Tools retain their graded quantities and prices. Weapons retain individual IDs. Commission fulfillment, merchant settlement and delegated work keep their original transaction rules. The two completed-weapon exits never store or sell a second copy.
 - The Journal reads past events. The notification queue uses received offers, never possible contacts. Save a stable key once the portrait appears. An unrelated acceptance can change a provisional order number, so a patron letter uses the job and delivery history instead.
 - Compute the first-signature prompt from the existing saved level and signature. A separate pending flag could disagree with an older save. Wait for the player to finish the action before displaying the mark editor.
+
+## 2026-12-25 · Economic foundation
+
+- Keep four places across all forms of outstanding work. Count the saved promises themselves so a finished item, a draft and a delivery never consume additional places. Retain signed obligations on crowded older saves to protect deposits and work already paid for. Drop excess unsigned offers and wait for vacancies.
+- Separate qualifying for a job from receiving it. Spend the ordinary draw at midnight, including on full days. This keeps long journeys and split play consistent and prevents refusal or reload from producing a new draw. Preserve Osric’s independent opening and space for the master’s next visit so either start remains viable.
+- Charge local demand to a product family across all merchant channels. Track recent design preferences separately so different fittings can still affect the price. Reserve a rider’s sale on dispatch to prevent two riders taking the same bid. Check stall demand only on sale because a listing has no buyer yet.
+- Keep the ordinary material and smithing rules. Charge one extra silver for exhausting a town’s weekly metal allowance in independent play. Each market recovers gradually, giving the smith reasons to hold reserves, diversify or travel. Keep prices and arrival rates open to player feedback.
+- Preserve the [four-phase brief](GAMEPLAY_EXPANSION.md) separately from completed sandbox numbers and the UX and debug sequences. Phase 1 may grant an actual drawing with an order. Regional access and a separate blueprint collection begin with Phase 2.
+
+## 2026-12-25 · Trading rights and individual designs
+
+- Start the [two openings](../new-career.ts) under one compact so guided smiths can still reach Nell and independent smiths can sell surplus. Keep private correspondence open so the smith can earn a third market without paying. Apply commercial permissions at the transaction and destination as well as in the menus. Local teachers and visiting traders require an in-person visit.
+- [Keep old workshop rights](../discovery.ts) on v14 load. An existing wagon can be underway and a paid order can depend on either style of an old tier. New drawings grant one exact style. Maintain the old tier index for progression and use the same ownership check at the Forge and when reserving work.
+- Separate [daily stock](../exchange.ts), conversation and commission draws. Stable daily opportunities make saving and returning fair. A tale can be true even if the goods have already left. Record successful exchanges and paid claims, with no queue of missed goods.
+- Keep [special material](../rare-stock.ts) optional. Standard recipes still work on a quiet week. Transfer the lot’s cost from inventory to the blank when work begins. A failed attempt spends it and a staff pattern cannot multiply it. [Tests](../discovery.test.ts) compare keeping, selling and consuming the same lot.

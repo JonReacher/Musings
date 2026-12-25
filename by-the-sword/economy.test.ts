@@ -1,6 +1,7 @@
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { fresh } from './smithy'
+import { visit } from './commission-fixture'
 import { offers, refreshment, init, advance, delegate, deliver, rest } from './shift'
 const state = {
   shop: { ...fresh(), helper: true, assistant: true },
@@ -11,6 +12,8 @@ const s = state.shop,
 assert.equal(offers(s).length, 0)
 s.xp = smithingXP(30)
 init(s)
+assert(!offers(s).length)
+visit(s,0)
 assert.equal(offers(s)[0].id, 0)
 assert.equal(s.assistant, false)
 assert(delegate(s, 2, 4))
@@ -41,6 +44,7 @@ x.rep++ // Edwin still needs two.
 assert.equal(x.goods[0], 0)
 assert.equal(x.orders.length, 0)
 advance(state, 96)
+visit(s,1)
 assert.equal(x.orders[0].id, 1)
 x.orders[0].due = 4
 advance(state, 96)

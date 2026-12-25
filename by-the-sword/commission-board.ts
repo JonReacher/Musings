@@ -1,3 +1,5 @@
+import { rumour } from './exchange'
+import { commissionLimit, occupied } from './commission-slots'
 import { showingNote } from './influence-ui'
 import { destination } from './cargo'
 import { courier, trainer } from './assistants'
@@ -8,7 +10,7 @@ import { groups } from './commission-work'
 import { patronPortrait } from './conversation'
 import { patronTerms, villageTerms } from './job-terms'
 import { causeLabel, readPatrol } from './patrol-ui'
-import { acceptOrder, deliver, offers as orders, visitors } from './shift'
+import { acceptOrder, declineOrder, deliver, offers as orders, visitors } from './shift'
 import { contacts, testLabel } from './assessment'
 import { claimItem } from './transactions'
 import { abandon, remainingEnergy } from './workpiece'
@@ -125,10 +127,7 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
     }
     if (!job.due) {
       const refuse = village ? button('Decline · −1 trust',()=>confirmAction('Decline and lose one trust?',()=>{
-        const index=s.shift.orders.indexOf(job)
-        if (index<0 || job.due) return
-        s.shift.orders.splice(index,1)
-        s.shift.relations[job.id]--
+        if (!declineOrder(s,job)) return
         changed()
         render('','Declined · −1 trust')
       })) : ''
@@ -247,7 +246,12 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
         '<div class="orderTerms">'+(pair?pair.minimum+' or better · '+pair.price+' silver':
           [false,true].map(high=>pairTerms(state,high)).map(q=>q.minimum+' or better · '+q.price+' silver'+(q.unlocked?'':' (locked)')).join('<br>'))+
         '<br>Paid on delivery · Matched sets or a rider to Wulfhamstead · No deadline</div><p>'+progress+'</p>'+
-        button('Review matched sets',sets,'pairCommission',true)})
+        button('Review matched sets',sets,'pairCommission',true)+
+          (!pair && state.mail?.pair ? button('Decline',()=>{
+            delete state.mail.pair
+            changed()
+            render('','Pair declined')
+          },'declinePair') : '')})
     }
     const past=selection==='history'
     const selected=past?undefined:entries.find(e=>e.key===selection)
@@ -262,13 +266,13 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
     }
     const loose = groups(s).filter(g => !g[0].commission)
     const free = (current?button('Make for stock',()=>begin(null),'freeDesign'):'')+loose.map(group => trainer(s,group[0].id) ? '<p>Training · #'+group[0].id+' · See Staff</p>' : button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('')
-    board.innerHTML = `<div class="boardHead"><button id="closeBoard">← Trade</button><h2 id="boardTitle">Commissions</h2>
+    board.innerHTML = `<div class="boardHead"><button id="closeBoard">← Trade</button><h2 id="boardTitle">Commissions · ${occupied(state)} / ${commissionLimit}</h2>
       ${button(past?'Current orders':'Past orders',()=>render(past?'':'history'),'pastOrders')}</div>
       <div class="boardBody"><div class="orderList">${list(false)}${list(true)}${free}</div>
       ${selected||past ? '<button id="allOrders">‹ All commissions</button>' : ''}
       <div class="orderDetail">${message ? '<div role="status">' + escape(message) + '</div>' : ''}
       ${past?history():selected?buyerPortrait(selected.id)+selected.show():
-        '<div class="boardIntro">'+emblem('poster')+'<h2>'+(entries.length?'Choose a commission':'No current orders')+'</h2><p>Review offers and work in hand. Finished orders stay in Past orders.</p>'+showingNote(state)+'</div>'}
+        '<div class="boardIntro">'+emblem('poster')+'<h2>'+(entries.length?'Choose a commission':'No current orders')+'</h2><p>Offers and work in hand share four places. New work may arrive on later days. Forge for stock and check local demand in Inventory.</p>'+(rumour(state,'Acworth')?'<p>'+escape(rumour(state,'Acworth'))+'</p>':'')+showingNote(state)+'</div>'}
       ${selected?'<div class="orderHint">Walk to the Forge to start or resume crafting.</div>':''}</div></div>`
     loadBuyerPortraits(board)
     board.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = () => board.close()

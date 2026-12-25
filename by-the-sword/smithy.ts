@@ -1,3 +1,4 @@
+import { knows, learn, draw } from './discovery'
 import {designLevels,smithingLevel,smithingXP} from './progression'
 import {creditLessons,spareStamina,spareStock} from './opening'
 import {reserved, type WeaponSet} from './sets'
@@ -32,12 +33,14 @@ export function migrate(s:Shop){
  s.pending??=[]
  return s}
 export const thamaskeneSkill=100
-export const perks: [number,string,string][]=[[10,'Charcoal Burner','Extra charcoal each batch'],[25,'Steel Maker','Direct steel recipe with crude iron returned'],[50,'Journeyman','First mace designs available'],[75,'Curious Smith','Double discovery chance'],[thamaskeneSkill,'Thamaskene','Refine the highest grade'],[125,'Practical Refiner & Smelter','Half stamina for both tasks']]
+export const perks: [number,string,string][]=[[10,'Charcoal Burner','Extra charcoal each batch'],[25,'Steel Maker','Direct steel recipe with crude iron returned'],[50,'Journeyman','Mace work becomes possible'],[75,'Curious Smith','Double discovery chance'],[thamaskeneSkill,'Thamaskene','Refine the highest grade'],[125,'Practical Refiner & Smelter','Half stamina for both tasks']]
 export function fresh(){
  return {pending:[] as import("./workpiece").Workpiece[],day:1,stamina:120,xp:0,xpCurve:1,handForged:0,end:2,stock:[8,0,5,0,0,0,0,0,0],practice:0,helper:false,assistant:false,energy:100,helperXP:0,
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh> & {
+ discovery?:import('./discovery').Discovery
+ pressure?:import('./merchant').Pressure
  priorStanding?:number
  legacyDesigns?:boolean
  standingWeek?:{week:number; earned:Record<string,number>}
@@ -118,17 +121,23 @@ export function smelt(s:Shop,i:number){
  take(s,i);s.stock[1]--
  const mat=salvageMetal(item)
  s.stock[mat]+=2;result+=' · +2 '+materials[mat]
- const pool=s.parts[item.type]
- function learn(){
- const candidates=pool.flatMap((row,j)=>tiers.map((_,k)=>[j,k+1]).filter(([,v])=>!row.includes(v)&&level(s)>=designLevels[v]))
- if(!candidates.length)return ''
- const low=Math.min(...candidates.map(a=>a[1]))
- const options=candidates.filter(a=>a[1]<=Math.max(low,item.tier))
- const [j,v]=options[Math.floor(Math.random()*options.length)]
- pool[j].push(v);pool[j].sort()
- return ' · Learned '+partName(item.type,j,v)+' '+types[item.type]+' '+slots[item.type][j]}
- if(item.tier>1)result+=learn()
- if(Math.random()<(skill(s)>=75?.4:.2))result+=learn()
+ const book=s.discovery
+ const attempt=book ? ++book.studies : 0
+ const roll=(stream:number)=>book ? draw(book.seed,attempt,stream) : Math.random()
+ function study(stream:number){
+   // Only ordinary drawings can be inferred from dismantling. The finest
+   // paired styles are taught in person or entrusted with a commission.
+   const candidates=s.parts[item.type].flatMap((_,slot)=>[2,3,4,5].filter(v=>
+     !knows(s,item.type,slot,v)&&level(s)>=designLevels[v]).map(part=>({slot,part})))
+   if(!candidates.length)return ''
+   const low=Math.min(...candidates.map(a=>a.part))
+   const options=candidates.filter(a=>a.part<=Math.max(low,item.tier))
+   const {slot,part}=options[Math.floor(roll(stream)*options.length)]
+   learn(s,item.type,slot,part,'Smelt · '+(item.id?'studied #'+item.id:'salvage'))
+   return ' · Learned '+partName(item.type,slot,part)+' '+types[item.type]+' '+slots[item.type][slot]
+ }
+ if(item.tier>1)result+=study(32)
+ if(roll(33)<(skill(s)>=75?.4:.2))result+=study(34)
  return result}
 // Indexed by weapon family, like types and slots. A named billet covers
 // two bars of a single Tier I piece. The rest comes from ordinary stock.
@@ -156,7 +165,7 @@ export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number,sourc
  return !!stamp&&ready(s)&&level(s)>=forgeLevel(s,t,tier)&&spareStamina(s)>=energy*count&&
  s.stock[1]>=charcoal*count&&s.stock[mat]>=bars*count&&
  (!source || (billet(source)?.material===mat&&bundles(s,source)>=count))&&
- p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&s.parts[t][i].includes(grade(x)))}
+ p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&knows(s,t,i,x))}
 export function finishedItem(t:number,p:number[],stamp:any,q:number,factor:number){
  const {tier,stats}=design(t,p)
  const quality=ranks[q],wear=Math.min(1,[.88,.43,.14,.03][q]+(1-factor)*.25)

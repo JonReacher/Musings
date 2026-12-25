@@ -1,0 +1,42 @@
+#exchangeBook {
+  width:min(810px,95vw);max-height:91dvh;padding:0;overflow:hidden;display:none;
+  border:1px solid #aa824b;background:linear-gradient(125deg,#272019,#141414 70%);color:#eedfc6;
+  box-shadow:0 22px 80px #000b;font:19px/1.32 "EB Garamond",Georgia,serif;
+}
+#exchangeBook[open]{display:flex;flex-direction:column}
+#exchangeBook::backdrop{background:#0b0805a6}
+#exchangeBook header,#exchangeBook article,#exchangeBook .exchangeTabs{display:flex;gap:14px;align-items:center}
+#exchangeBook header{padding:10px 24px;flex:none;height:auto;justify-content:flex-start}
+#exchangeBook header img{width:60px;height:64px;object-fit:cover;border:1px solid #9e784f}
+#exchangeBook :is(h2,h3){margin:0;font-family:Cinzel,serif;line-height:1.25;color:#f0cd8a}
+#exchangeBook h2{font-size:clamp(18px,3vw,29px)}
+#exchangeBook strong{margin-left:auto;color:#e4c78d;white-space:nowrap}
+#exchangeBook .exchangeTabs{flex:none;gap:0;padding:0 20px;border-bottom:1px solid #98754c;background:#100e0c}
+#exchangeBook button,#exchangeBook select{
+  font:600 16px/1.2 "EB Garamond",Georgia,serif;color:#ecd5aa;background:#46301d;
+  border:1px solid #966f41;padding:10px 14px;min-height:42px;cursor:pointer
+}
+#exchangeBook .exchangeTabs button{border:0;background:none;flex:1}
+#exchangeBook .exchangeTabs button[aria-pressed=true]{color:#ffdda4;background:#34261a;box-shadow:inset 0 -3px #d4a65d}
+#exchangeBook button:disabled{opacity:.58;cursor:default}
+#exchangeBook :is(button:enabled:hover,button:focus-visible,select:focus-visible){outline:2px solid #eaca89;outline-offset:-2px;background:#714627}
+#exchangeBook [role=status]{margin:0;background:#2e3827;color:#eff2cf;padding:8px 24px}
+#exchangeBook .exchangeScroll{min-height:0;overflow:auto;padding:18px 24px;scrollbar-color:#967142 #18120e}
+#exchangeBook p{margin:.35em 0 .8em}
+#exchangeBook article{border-top:1px solid #d1ab6238;padding:12px 0}
+#exchangeBook article div{flex:1;min-width:0;overflow-wrap:anywhere}
+#exchangeBook select{max-width:36%}
+#exchangeBook article span,#exchangeBook header span{display:block;color:#d1bea4;font-size:17px}
+#exchangeBook em{color:#e9c884}
+#exchangeBook blockquote{font-style:italic;margin:10px 0;padding:10px 18px;border-left:2px solid #bf965c;color:#f4d899}
+@media(max-width:620px){
+  #exchangeBook header img{display:none}
+  #exchangeBook header{gap:8px;flex-wrap:wrap}
+  #exchangeBook header div{flex:1 0 100%}
+  #exchangeBook strong{margin-left:0;margin-right:auto}
+  #exchangeBook header,#exchangeBook .exchangeScroll{padding:12px}
+  #exchangeBook .exchangeTabs{padding:0}
+  #exchangeBook article{flex-wrap:wrap;gap:8px}
+  #exchangeBook article div{flex-basis:100%}
+  #exchangeBook button,#exchangeBook select{padding:7px;max-width:100%}
+}

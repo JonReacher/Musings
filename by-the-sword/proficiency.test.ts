@@ -1,6 +1,7 @@
+import { takeLetter } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
-import { acceptCommission, deliver, recordCommissionWork } from './career'
+import { deliver, recordCommissionWork } from './career'
 import { setBench } from './commission-work'
 import { need } from './craft'
 import { grind, inspectPass, resolveGrind, reworkOffer, sweepMs } from './grind'
@@ -163,7 +164,7 @@ Object.assign(s, {practice:1, xp:smithingXP(10), items:[]})
 init(s)
 s.stock[1] = 2
 s.stock[4] = 4
-assert(acceptCommission(state))
+assert(takeLetter(state))
 const persist = () => recordCommissionWork(state)
 for (const id of [1,2]) {
   assert(beginWork(s, state.active.type, [1,1,1,1], mark, 1, persist, state.active))

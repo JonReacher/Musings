@@ -1,7 +1,8 @@
+import { takePair } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { smith, forge, reload } from './campaign-fixture'
 import { assemble } from './sets'
-import { acceptPair, collection, quoteSet, sellSet, negotiatingStanding } from './set-trade'
+import { collection, quoteSet, sellSet, negotiatingStanding } from './set-trade'
 
 function makeSet(state, sword = false, common = true) {
   const a = forge(state,3,[1,1,1,1], [80,80,common ? 70 : 80])
@@ -17,7 +18,7 @@ const id = makeSet(state)
 const ordinary = quoteSet(state,id,'collector',false)!
 const locked = quoteSet(state,id,'collector',true)!
 assert.match(locked.reason,/standing/)
-assert(!acceptPair(state,true))
+assert(!takePair(state,true))
 assert(!sellSet(state,locked))
 assert.equal(ordinary.price,100)
 assert.equal(ordinary.reason,'')
@@ -59,8 +60,8 @@ assert.equal(master.setSales[0].standing,2)
 
 const contract = smith()
 contract.regions = {woolford:negotiatingStanding}
-assert(acceptPair(contract,true))
-assert(!acceptPair(contract,false))
+assert(takePair(contract,true))
+assert(!takePair(contract,false))
 const agreed = reload(contract.pairOrder)
 contract.regions.woolford = 0
 const made = makeSet(contract,false,false)
