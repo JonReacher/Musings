@@ -1,3 +1,4 @@
+import {confirmAction} from './pad-dialog'
 import {cashPrice,familyOrder,knifeType,shortBlade} from './craft'
 import {fenRoute} from './season-news'
 import {trainer} from './assistants'
@@ -8,7 +9,7 @@ import {reserved} from './sets'
 import {billet,billets,bundles,fenIron} from './billets'
 import {evidence} from './provenance'
 import {fitReport,forgeJob,jobById} from './career'
-import {requirements,requestFits,requestedParts,requestTier,tierSlot} from './customer-trade'
+import { requirements, requestedParts, requestTier, tierSlot } from './customer-trade'
 import {client,family,title as orderTitle} from './commission-board'
 import {specButton, editSpecs, comparison} from './specs-ui'
 import {drawLength, fitPlan, hasMeasurements, measuredFamily, preset, temperNote, type Plan} from './forge-specs'
@@ -40,18 +41,15 @@ export function supplyIcon(i:number){
  const cell=i+3
  return '<span aria-hidden="true" class="supplyIcon" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%"></span>'
 }
-export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,afterWork,visitWheel){
+export function atelier(state,save,preview,image,home,inventoryActions,tone,reset,edit,afterWork,visitWheel){
  let running=false
  const root=$('atelier'),stage=document.querySelector('section'),main=document.querySelector('main')
  $('families').className='categoryBar'
  $('families').setAttribute('role','group')
- $('families').setAttribute('aria-label','Forge categories')
  let tools=false,good=0
- // Stock uses this same window away from the anvil. Switching its category
- // or opening the order board must never grant access to the Forge.
- let atForge=false
- const inForge=()=>atForge&&!root.hidden
- let stock=false,t=0,j=0,idx=0,filter=0,msg='',plans=types.map((_,i)=>simple(i).fill(0))
+ let stock=false,selectedTool:number|undefined,completed
+ const inForge=()=>!stock&&!root.hidden
+ let t=0,j=0,idx=0,filter=0,msg='',plans=types.map((_,i)=>simple(i).fill(0))
  const sources = new Map<number,string>()
  const specs = new Map<number, Plan>()
  function close(){
@@ -61,8 +59,9 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  document.body.classList.remove('designing')
  }
  function open(forge:boolean,tool=-1,selectedId?:number){
- atForge=forge
- tools=tool>=0;good=tools?tool:0
+ completed=undefined;selectedTool=undefined
+ tools=forge&&tool>=0;good=tools?tool:0
+ if(!forge&&tool>=0)selectedTool=tool
  const selected=forgeJob(state)
  plans=types.map((_,i)=>simple(i).fill(0))
  const skill=level(state.shop)
@@ -76,7 +75,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    if(selected.draft.source)sources.set(t,selected.draft.source)
    if(selected.draft.plan)specs.set(t,selected.draft.plan)
  }
- stock=!forge||selectedId!=null;filter=0;idx=selectedId?state.shop.items.findIndex(a=>a.id===selectedId):0;msg=''
+ stock=!forge;filter=0;idx=selectedId?state.shop.items.findIndex(a=>a.id===selectedId):0;msg=''
  migrate(state.shop)
  document.exitPointerLock?.()
  $('shop').hidden=true;main.hidden=true;root.hidden=false
@@ -84,8 +83,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  $('bench').classList.remove('active')
  $('display').prepend(stage);$('parts').hidden=true
  reset();render()
- if(forge&&selectedId!=null)$('regrind')?.focus()
- else if(forge&&state.shop.pending.length)$('resumePiece')?.focus()
+ if(forge&&state.shop.pending.length)$('resumePiece')?.focus()
  }
  function linked(){
    const selected=forgeJob(state)
@@ -94,6 +92,9 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  function lesson(key:Lesson,fromDesign=false) {
    if(!inForge())return
    teach(state.shop,key,save,()=>{
+     // The final scrap lesson can also award XP. Wait until its dialog closes.
+     if(level(state.shop)>=5&&!state.signature)
+       return edit(()=>open(true,state.shop.apprentice?.training==='nails'?0:-1))
      if(fromDesign){
        render()
        $('makeA')?.focus({preventScroll:true})
@@ -108,7 +109,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
        return
      }
      home()
-     $('forgeLesson')?.focus({preventScroll:true})
+
    },practice=>{
      reset()
      practiseQuench(stage,practice,tone)
@@ -124,16 +125,82 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
      save()
    }
  }
+ function inspectStock(){
+   const s=state.shop, lots=toolStock(s)
+   idx=Math.max(0,Math.min(idx,s.items.length-1))
+   const tool=lots.find(row=>row.i===selectedTool) ?? (!s.items.length?lots[0]:undefined)
+   selectedTool=tool?.i
+   const item=tool?undefined:s.items[idx]
+   const set=item&&reserved(s,item.id)
+   $('aTop').innerHTML='<button id="leave">← Workshop</button><h2>Inventory</h2><strong>'+state.silver+' silver</strong>'
+   $('families').innerHTML=''
+   inventoryActions($('families'),item)
+   $('stores').innerHTML=materials.map((name,i)=>'<div>'+supplyIcon(i)+'<b>'+s.stock[i]+'</b><span>'+name+'</span></div>').join('')
+   $('catalog').innerHTML='<div class="eyebrow">Finished goods <span>'+inventoryCount(s)+' in stock</span></div>'+
+     lots.map(row=>'<button class="stockRow toolLot '+(row===tool?'lit':'')+'" data-tool-stock="'+row.i+'">'+goodsIcon(row.i)+'<div>'+row.name+' × '+row.stock+'<span>'+row.grades+'</span></div><b>'+row.sale+' silver / '+row.count+'</b></button>').join('')+
+     s.items.map((a,i)=>'<button class="stockRow '+(item===a?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id+(a.parts?' · '+testLabel(a):''):' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')
+   $('drawing')?.remove()
+   stage.style.visibility=item||tool?'visible':'hidden'
+   $('captionA').innerHTML='<small>'+(tool?'Graded batches':item?'Tier '+roman[item.tier-1]+' · '+(item.quality??'Salvage'):'Inventory')+'</small><h2></h2>'
+   $('captionA').querySelector('h2').textContent=tool?tool.name+' × '+tool.stock:item?.name??'Empty rack'
+   let info='',sale=''
+   if(tool){
+     preview({tool:tool.i})
+     info=tool.grades
+     const batches=Math.min(10,Math.floor(tool.stock/tool.count))
+     if(batches>1&&s.apprentice?.morning!=='pay'){
+       const choices=Array.from({length:batches},(_,k)=>'<option value="'+(k+1)+'">'+(k+1)+' × '+tool.count+'</option>')
+       $('catalog').insertAdjacentHTML('beforeend','<label class="lotSize">Batches to sell <select id="saleBatches">'+choices.join('')+'</select></label>')
+       $('saleBatches').onchange=()=>{
+         const {qty,sale}=toolQuote(s,tool.i,Number($('saleBatches').value))
+         $('sellTools').textContent='Sell '+qty+' '+tool.name+' · '+sale+' silver'
+       }
+     }
+     sale='<button id="sellTools" '+(tool.sale?'':'disabled')+'>Sell '+tool.count+' '+tool.name+' · '+tool.sale+' silver</button>'
+   }else if(item){
+     preview(item)
+     const order=jobById(state,item.commission?.orderId)??state.active
+     const pass=stockPass(s,item)
+     const fit=!set&&item.id&&order?.type===item.type?'<p>'+fitReport(order,item,s.day)+'</p>':''
+     const extra=pass?'<p>One extra pass · Gain up to '+improvementLimit+' points. '+pass.warning+'</p><button id="regrind" '+(pass.eligible?'':'disabled')+'>Walk to Forge · '+pass.text+'</button>':''
+     $('catalog').insertAdjacentHTML('beforeend',details(item)+fit+extra)
+     info=set?'Reserved · '+set.name:item.returnDeal?'Heirloom · Keep or pair':'Appraisal · '+(item.value||5)+' silver'
+     if(!set&&!item.returnDeal)sale='<button id="sellA">Sell for cash · '+cashPrice(item)+' silver</button>'
+   }
+   $('purchase').innerHTML='<div role="status"></div>'+sale
+   $('purchase').firstChild.textContent=msg||info
+ }
+ function details(item){
+   const parts=item.parts?.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')
+   const ratings=item.stats&&!hasMeasurements(item)?'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+item.stats[i]).toFixed(2))+'</b></div>').join('')+'</div>':''
+   return (parts?'<p>'+parts+'</p>':'')+ratings+evidence(item)+comparison(item)+edgeAppraisal(item.results?.grind)
+ }
+ function reveal(item){
+   $('aTop').innerHTML='<h2>Craft complete</h2><strong>Tier '+roman[item.tier-1]+' · '+item.quality+' · #'+item.id+'</strong>'
+   $('families').innerHTML=''
+   $('drawing')?.remove()
+   $('captionA').innerHTML='<small>Added to inventory</small><h2></h2>'
+   $('captionA').querySelector('h2').textContent=item.name
+   $('catalog').innerHTML='<div class="eyebrow">Workmanship</div>'+details(item)
+   $('stores').innerHTML=['hammer','quench','grind'].map(k=>'<div><small>'+k+'</small>'+item.results[k].score+' / 100</div>').join('')
+   $('purchase').innerHTML='<div role="status">'+msg+'</div><button id="returnForge">Return to Forge</button><button id="leave">Return to Workshop</button>'
+   stage.style.visibility='visible'
+   preview(item)
+ }
  function render(){
  const user=state,s=user.shop
- const reservedPiece=inForge()&&!tools&&!stock?s.pending[0]:undefined
+ $('families').classList.toggle('categoryBar',!stock&&!completed)
+ $('families').setAttribute('aria-label',stock?'Inventory options':'Forge categories')
+ root.classList.toggle('completed',!!completed)
+ root.classList.toggle('inventory',stock)
+ root.classList.toggle('crafting',!stock&&!completed)
+ if(completed)return reveal(completed)
+ if(stock)return inspectStock()
+ const reservedPiece=!tools?s.pending[0]:undefined
  if(reservedPiece)t=reservedPiece.type
  const p=plans[t],d=design(t,p.map(v=>v||1),sources.get(t)),l=level(s)
- idx=Math.max(0,Math.min(idx,s.items.length-1))
- const item=s.items[idx],piece=stock?item:{...sample(t,p),...user.signature}
- const order=reservedPiece?jobById(state,reservedPiece.commission?.orderId):stock?jobById(state,item?.commission?.orderId):linked()
- const set=stock&&reserved(s,item?.id)
- const assignment=set?'Set · '+set.name:order?'◆ '+orderTitle(order)+' · '+client(order):'Workshop stock'
+ const order=reservedPiece?jobById(state,reservedPiece.commission?.orderId):linked()
+ const assignment=order?'◆ '+orderTitle(order)+' · '+client(order):'Workshop stock'
  const locked=p.some((v,i)=>v&&!s.parts[t][i].includes(grade(v)))
  if(billet(sources.get(t))?.material!==d.mat)sources.delete(t)
  const source=billet(sources.get(t))
@@ -154,17 +221,13 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    source&&!bundles(s,source.id)?'Buy a billet '+(source.id==='wulfhamstead'?'in Wulfhamstead':'at Trade'):
    s.stock[d.mat]<d.bars?'Need '+d.bars+' '+materials[d.mat]+(d.bars===1?' bar':' bars')+
      (source?' with the billet':billets.some(b=>b.material===d.mat&&bundles(s,b.id))?' · Scroll to choose a billet':''):''
- const crafting=inForge()&&!stock
- root.classList.toggle('crafting',crafting)
  function needs(rows:[string,string|number][]) {
    $('stores').innerHTML=rows.map(([name,text])=>'<div><small>'+name+'</small>'+text+'</div>').join('')
  }
- $('aTop').innerHTML=crafting ? '<button id="leave">← Workshop</button><h2>Forge</h2><b id="forgeSkill">Smithing '+l+'</b>' : '<div><small>River Gate · '+(user.succession?'Eadric':'Career')+'</small><b id="forgeSkill">Smithing '+l +'</b><strong>'+user.silver+' silver</strong><span>'+s.stamina+' stamina · '+clock(s).slice(0,5)+'</span></div><div><button id="blueprint" '+(stock||tools?'':'hidden')+'>Design</button><button id="leave">Exit ×</button></div>'
- $('families').innerHTML=familyOrder.map(i=>'<button data-family="'+i+'" class="'+(!tools&&!stock&&t===i?'lit':'')+'">'+(crafting?'':image(sample(i)))+'<span>'+types[i]+'</span></button>').join('')+
- '<button id="toolsFamily" class="'+(tools?'lit':'')+'">'+(crafting?'':goodsIcon(1))+'<span>Tools</span></button>'+
- (crafting?'':'<button id="stock" class="'+(stock?'lit':'')+'">'+emblem('display')+'<span>Stock · '+inventoryCount(s)+'</span></button>')
+ $('aTop').innerHTML='<button id="leave">← Workshop</button><h2>Forge</h2><b id="forgeSkill">Smithing '+l+'</b>'
+ $('families').innerHTML=familyOrder.map(i=>'<button data-family="'+i+'" class="'+(!tools&&t===i?'lit':'')+'"><span>'+types[i]+'</span></button>').join('')+
+ '<button id="toolsFamily" class="'+(tools?'lit':'')+'"><span>Tools</span></button>'
  root.querySelectorAll('#families button').forEach(b=>b.setAttribute('aria-pressed',String(b.classList.contains('lit'))))
- if(!crafting)$('aTop').querySelector('small').textContent=assignment
  if(reservedPiece){
    // A paid blank has its own fittings and challenge. Never offer a new
    // draft or show another materials deduction while it owns the bench.
@@ -182,18 +245,18 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
      '<p>Next stage · '+key+' · '+stamina+' stamina · '+forecast(s,minutes)+'</p>'
    assignmentButton()
    const pupil=trainer(s,id)
+   $('catalog').insertAdjacentHTML('beforeend','<button id="scrap">Scrap unfinished work</button>')
    $('purchase').innerHTML='<div role="status">'+(pupil?pupil.name+' training · See Staff':canResume()?remainingEnergy(s)+' stamina to finish':'Rest to recover stamina')+'</div>'+
      '<button id="resumePiece" '+(canResume()?'':'disabled')+'>Resume '+key+' · '+name+'</button>'
    return
  }
  if(tools){
- const view=toolView(s,good,1,inForge(),msg)
+ const view=toolView(s,good,1,msg)
  stage.style.visibility='hidden';$('drawing')?.remove()
  $('display').insertAdjacentHTML('beforeend',view.drawing)
  $('captionA').innerHTML='<small>Tools · Batch production</small><h2>'+(good?'Horseshoes':'Nails')+'</h2>'
  const quote=toolQuote(s,good,1)
- if(crafting)needs([['Iron ore',quote.ore+' / '+s.stock[2]],['Fuel','None'],['Stamina',quote.energy+' / '+s.stamina],['Work time',forecast(s,quote.minutes)]])
- else $('stores').innerHTML=materials.map((n,i)=>'<div title="'+n+'" class="'+(i!==2?'':s.stock[i]<view.ore?'short':'used')+'">'+supplyIcon(i)+'<b>'+s.stock[i]+(i===2?' <em>−'+view.ore+'</em>':'')+'</b><span>'+n+'</span></div>').join('')
+ needs([['Iron ore',quote.ore+' / '+s.stock[2]],['Fuel','None'],['Stamina',quote.energy+' / '+s.stamina],['Work time',forecast(s,quote.minutes)]])
  $('catalog').innerHTML=view.list
  const task=apprenticeTask(state)
  if (task) {
@@ -206,32 +269,22 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  if(s.apprentice?.morning==='forge'||s.apprentice?.training==='nails'){
    $('captionA').querySelector('small').textContent=s.apprentice.morning?'Forge · Osric’s order':'Forge · After the lessons'
    $('families').querySelectorAll('button:not(#toolsFamily)').forEach(b=>b.disabled=true)
-   if($('blueprint'))$('blueprint').hidden=true
  }else assignmentButton()
  $('purchase').innerHTML=view.purchase
  return
  }
- $('captionA').innerHTML='<small>'+(stock?(item?'In stock · Tier '+roman[item.tier-1]:'Stockroom'):'Tier '+roman[d.tier-1]+' · '+materials[d.mat]+' · '+p.filter(Boolean).length+' / '+p.length+' parts')+'</small><h2>'+(stock?item?.name||'Empty rack':types[t]+(p[0]?' · '+partName(t,0,p[0]):''))+'</h2>'
- if(crafting)needs([[materials[d.mat],(source?source.name+' + ':'')+d.bars+' / '+s.stock[d.mat]],
+ $('captionA').innerHTML='<small>Tier '+roman[d.tier-1]+' · '+materials[d.mat]+' · '+p.filter(Boolean).length+' / '+p.length+' parts</small><h2>'+types[t]+(p[0]?' · '+partName(t,0,p[0]):'')+'</h2>'
+ needs([[materials[d.mat],(source?source.name+' + ':'')+d.bars+' / '+s.stock[d.mat]],
    ['Charcoal',d.charcoal+' / '+s.stock[1]],['Stamina',d.energy+' / '+Math.max(0,spareStamina(s))],['Work time',forecast(s,minutes)]])
- else $('stores').innerHTML=materials.map((n,i)=>{
- const cost=stock?0:i===1?d.charcoal:i===d.mat?d.bars:0
- return '<div title="'+n+'" class="'+(cost?(s.stock[i]<cost?'short':'used'):'')+'">'+supplyIcon(i)+'<b>'+s.stock[i]+(cost?' <em>−'+cost+'</em>':'')+'</b><span>'+n+'</span></div>'}).join('')
- const parts=piece?.parts||simple(piece?.type||0)
- const stats=stock?item?.stats:d.stats
+ const stats=d.stats
  const list=$('catalog'),old=list.scrollTop
  const request=t===0?order?.request:undefined
  // Customer work uses free stock. Never borrow a letter's commission or design.
- const customers=order||set?[]:state.customers?.buyers.filter(b=>
-   b.accepted && b.accepted.terms.need.type===(stock?item?.type:t)) ?? []
- const draft=!stock&&measuredFamily(t)?fitPlan(t,p,specs.get(t)??preset(t,request?.intent??(t===4?2:0))):undefined
+ const customers=order?[]:state.customers?.buyers.filter(b=>
+   b.accepted && b.accepted.terms.need.type===t) ?? []
+ const draft=measuredFamily(t)?fitPlan(t,p,specs.get(t)??preset(t,request?.intent??(t===4?2:0))):undefined
  const row=slots[t]
- list.innerHTML=stock?
- '<div class="eyebrow '+(s.items.length>1?'stockIndex':'')+'">Workshop inventory <span>'+inventoryCount(s)+' in stock</span></div>'+
- toolStock(s).map(({i,name,stock,grades,sale,count})=>
-   '<button class="stockRow toolLot" data-tool-stock="'+i+'">'+goodsIcon(i)+'<div>'+name+' × '+stock+'<span>'+grades+'</span></div><b>'+sale+' silver / '+count+' ›</b></button>').join('')+
- (s.items.map((a,i)=>'<button class="stockRow '+(i===idx?'lit':'')+'" data-stock="'+i+'">'+image(a)+'<div>'+a.name+'<span>Tier '+roman[a.tier-1]+(a.id?' · № '+a.id+(a.parts?' · '+testLabel(a):''):' · Salvage')+'</span></div><b>'+(a.value||5)+' silver</b></button>').join('')||'<p>No weapons on the rack.</p>'):
- (draft?specButton(t,draft,request):'')+
+ list.innerHTML= (draft?specButton(t,draft,request):'')+
  '<div class="slotbar">'+row.map((n,i)=>'<button data-slot="'+i+'" aria-pressed="'+(j===i)+'" class="'+(j===i?'lit':'')+'">'+n+'<span>'+(partName(t,i,p[i])||'Choose')+'</span></button>').join('')+'</div>'+
  '<div class="tierbar">'+['All',...roman].map((label,i)=>'<button data-tier="'+i+'" class="'+(filter===i?'lit':'')+'">'+label+'</button>').join('')+'</div>'+
  '<div class="motifs">'+[1,6,2,7,3,8,4,9,5,10].filter(v=>!filter||grade(v)===filter).map(v=>{
@@ -241,9 +294,9 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    return requestedParts(b.accepted.terms).some(f=>f.slot===j&&f.part===v)
  })
  return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" '+(requested?'data-requested ':'')+'aria-label="'+partName(t,j,v)+' '+row[j]+(learnt?'':' locked')+(requested?' requested':'')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+(learnt?'':'<small class="lock">Locked</small>')+'</span></button>'}).join('')+'</div>'
- list.innerHTML+=(stock&&item?.parts?'<p>'+parts.map((v,i)=>slots[item.type][i]+' — '+partName(item.type,i,v)).join(' · ')+'</p>':'')+(stats?
- '<div class="eyebrow">'+(stock?'Appraisal':'Smithing '+l+' / Difficulty '+d.d)+'<span>'+(stock?item.quality:l<required?'Locked':'Max · '+ranks[normal])+'</span></div>'+(draft||hasMeasurements(item)&&stock?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):'')
- if(!stock&&billets.some(b=>b.material===d.mat)){
+ list.innerHTML+=stats?
+ '<div class="eyebrow">'+('Smithing '+l+' / Difficulty '+d.d)+'<span>'+(l<required?'Locked':'Max · '+ranks[normal])+'</span></div>'+(draft?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):''
+ if(billets.some(b=>b.material===d.mat)){
    const extra=forgeCost(t,1,true).bars
    const bars=forgeCost(t,1).bars
    const options=billets.filter(b=>bundles(s,b.id)||b===source)
@@ -255,35 +308,24 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
     options.map(b=>'<button data-source="'+b.id+'" aria-pressed="'+(source===b)+'" '+(bundles(s,b.id)?'':'disabled')+'>'+b.name+' billet'+supplement+' · '+bundles(s,b.id)+' held</button>').join('')+'</div>' :
     '<div class="eyebrow">Iron needed<span>'+barLabel+'</span></div><p>Optional · A billet from Trade replaces two bars.</p>')
  }
- if(stock&&item){
-   const job=order??state.active
-   const fit=!set&&item.id&&job?.type===item.type?'<p>'+fitReport(job,item,s.day)+'</p>':''
-   const pass=stockPass(s,item)
-   const extra=pass?'<p>One extra pass · Gain up to '+improvementLimit+' points. '+pass.warning+'</p><button id="regrind" '+(pass.eligible?'':'disabled')+'>'+(inForge()?'':'Walk to Forge · ')+pass.text+'</button>':''
-   list.insertAdjacentHTML('beforeend',evidence(item)+comparison(item)+edgeAppraisal(item.results?.grind)+fit+extra)
- }
  function assignmentButton(){
-   if(crafting&&!order&&!state.active&&!s.shift.orders.some(job=>job.due))return
-   const assigned=document.createElement('button')
-   assigned.id='selectCommission'
-   assigned.setAttribute('aria-haspopup','dialog')
-   assigned.innerHTML='<span>Commissions ›</span><b></b>'
-   assigned.querySelector('b').textContent=assignment
+   if(!order)return
+   const assigned=document.createElement('p')
+   assigned.className='preferred'
+   assigned.textContent=assignment
    $('catalog').prepend(assigned)
  }
  for(const buyer of customers){
    const terms=buyer.accepted.terms
-   const fit=stock && requestFits(state,terms).find(f=>f.id===item.id)
-   if(stock&&!fit)continue
    const hint=document.createElement('p')
    hint.className='preferred customerPlan'
-   hint.textContent=buyer.name+' · '+(fit ? fit.reason||'Deliver in Commissions' : requirements(terms))+(stock?' · '+terms.price+' silver':'')
+   hint.textContent=buyer.name+' · '+requirements(terms)
    const tier=requestTier(terms)
-   if(!stock&&!terms.copy&&d.tier<tier){
+   if(!terms.copy&&d.tier<tier){
      const slot=tierSlot(state,terms,tier)
      if(slot)hint.textContent+=' · Try a Tier '+roman[tier-1]+' '+slot.toLowerCase()
    }
-   if(!stock&&terms.source===fenIron.id)
+   if(terms.source===fenIron.id)
      hint.textContent+=source===fenIron?' · Iron selected':bundles(s,fenIron.id)?' · Choose Blackfen below':' · '+fenRoute(s)
    list.prepend(hint)
  }
@@ -295,73 +337,83 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
  }
  list.scrollTop=old
  const metal=[source && source.name+' billet',d.bars && d.bars+' '+materials[d.mat]].filter(Boolean).join(' + ')
- $('purchase').innerHTML='<div role="status">'+(msg||(set?'Reserved · Manage this set in Inventory':!stock?(reason||metal+' · '+d.charcoal+' charcoal · '+d.energy+' stamina'):item?.returnDeal?'Heirloom · '+(item.honor?.name??item.name):item?'Appraisal · '+(item.value||5)+' silver':'Choose Design to begin'))+'</div>'+
- (stock?set?'<button id="viewSet">View set · '+set.name+'</button>':item?.returnDeal?'<button id="viewSet">Matched sets</button>':item?'<div class="sale">'+(item.id&&(item.type===0||shortBlade(item.type))?'<button id="commission">Commission</button>':'')+'<button id="sellA">Cash · '+cashPrice(item)+' silver</button></div>':'<button id="newA">New design</button>':'<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>')
- const missing = !stock && shortBlade(t) && !reason && nextLesson(s)
+ $('purchase').innerHTML='<div role="status">'+(msg||reason||metal+' · '+d.charcoal+' charcoal · '+d.energy+' stamina')+'</div>'+
+ '<button id="makeA" '+(reason?'disabled':'')+'>Forge '+types[t]+' · '+forecast(s,minutes)+'</button>'
+ const missing = shortBlade(t) && !reason && nextLesson(s)
  if(missing){
    $('purchase').querySelector('[role=status]').textContent='Before your first blade · Free practice on scrap'
    $('makeA').textContent='Learn · '+lessonName[missing]
  }
- stage.style.visibility=stock&&piece?'visible':'hidden'
+ stage.style.visibility='hidden'
  $('drawing')?.remove()
- if(stock)preview(piece||sample(t))
- else $('display').insertAdjacentHTML('beforeend','<div id="drawing">'+gradeBar(p.some(Boolean)?d.d:0)+(p.some(Boolean)?image({...sample(t,p),plan:draft},-2):
+ $('display').insertAdjacentHTML('beforeend','<div id="drawing">'+gradeBar(p.some(Boolean)?d.d:0)+(p.some(Boolean)?image({...sample(t,p),plan:draft},-2):
  '<div class="study">'+emblem('forge')+'<div>Choose a '+row[j].toLowerCase()+' style</div></div>')+'</div>')
  }
  root.addEventListener('click',e=>{
  const b=(e.target as HTMLElement).closest('button')
- if(!b||b.disabled||running||busy||root.hidden||b.closest('section'))return
+ if(!b||b.disabled||running||busy||root.hidden||b.closest('section')||b.dataset.act)return
  const a=b.dataset,s=state.shop
  msg=''
  if(b.id==='designSpecs')return
- if(b.id==='selectCommission'||b.id==='commission'&&jobById(state,s.items[idx]?.commission?.orderId)?.id!=null){
-   $('commissions').click()
+ if(b.id==='leave'){home();return}
+ if(completed){
+   if(b.id==='returnForge')open(true)
    return
  }
- if(b.id==='leave'){home();return}
+ if(stock){
+   if(a.toolStock!=null)selectedTool=+a.toolStock
+   else if(a.stock!=null){idx=+a.stock;selectedTool=undefined}
+   else if(b.id==='regrind')return visitWheel(s.items[idx].id)
+   else if(b.id==='sellTools'&&selectedTool!=null){
+     msg=sellGoods(state,selectedTool,Number($('saleBatches')?.value??1))
+     if(!msg)return
+     if(!selectedTool&&s.apprentice?.morning==='pay'){
+       delete s.apprentice.morning
+       s.apprentice.training='tools'
+       save();home();return
+     }
+     tone(740);save()
+   }else if(b.id==='sellA'&&s.items[idx]){
+     msg=sellStock(state,idx)
+     if(!msg)return
+     tone(800);save()
+   }else return
+   reset();render();return
+ }
+ if(b.id==='scrap')return confirmAction('Discard unfinished work? Materials will be lost.',()=>{scrap();render()})
  if(b.id==='resumePiece'){
    if(inForge()&&canResume())runStage()
    return
  }
- if(b.id==='regrind'){
-   if(!inForge())return visitWheel(s.items[idx].id)
-   returnToWheel(state,s.items[idx],note=>{msg=note;save();render()})
-   return
- }
- if(b.id==='viewSet'){home();$('bag').click();$('manageSets').click();return}
- if(b.id==='commission'){const item=s.items[idx];close();inspect(item);return}
  if(b.id==='toolsFamily'){tools=true;stock=false}
  if(a.good!=null){good=+a.good}
- if(a.toolStock!=null){good=+a.toolStock;tools=true;stock=false}
 
  if(b.id==='makeTools'&&!busy&&!b.disabled){
  const q=toolQuote(s,good,1)
  if(!inForge()||!q.make)return
  work(s,q.qty+' '+q.j.name,q.seconds,tone,()=>{
- const before=level(s),assignment=s.apprentice?.training
+ const assignment=s.apprentice?.training
  msg=produce(s,good,1)
  if(!msg)return
  advanceWork(state,q.minutes)
  save()
+ if(level(s)>=5&&!state.signature)return edit(()=>{
+   if(s.apprentice?.morning==='pay'||s.apprentice?.training==='fuel')return home()
+   open(true,good)
+ })
  if(s.apprentice?.morning==='pay'||s.apprentice?.training==='fuel'||assignment==='nails')return home()
  if(assignment==='tools'){
    good=nextTool(s)
    render()
    return
  }
- const milestone=(before<5&&level(s)>=5)||(before<10&&level(s)>=10)
- if(good!==0||!milestone||!follow('nails',msg))render()
+ render()
  });return}
- if(b.id==='sellTools'&&!inForge()){msg=sellGoods(state,good,1);save();tone(740)}
- if(b.id==='blueprint'||b.id==='newA')stock=false
- if(['blueprint','newA','stock'].includes(b.id)||a.family!=null)tools=false
- if(b.id==='stock'){idx=0;stock=true}
- if(a.family!=null){t=+a.family;filter=j=0;stock=false}
+ if(a.family!=null){tools=false;t=+a.family;filter=j=0}
  if(a.slot!=null){j=+a.slot;filter=0}
 
  if(a.pattern!=null){plans[t][j]=+a.pattern;rememberDesign();const next=plans[t].indexOf(0);if(next>=0){j=next;filter=0}}
  if(a.tier!=null)filter=+a.tier
- if(a.stock!=null)idx=+a.stock
  if(a.source!=null){sources.set(t,a.source);rememberDesign()}
  if(b.id==='makeA'){
    if(!inForge())return
@@ -374,12 +426,8 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    },order,specs.get(t),sources.get(t),state.travel))runStage()
    return
  }
- if(b.id==='sellA'&&s.items[idx]){
- msg=sellStock(state,idx);if(!msg)return
- idx=Math.max(0,Math.min(idx,s.items.length-1));tone(800);save()}
  if(a.pattern==null&&a.tier==null&&a.source==null)$('catalog').scrollTop=0
- if(stock&&['makeA','stock'].includes(b.id)&&window.innerWidth<=800)window.scrollTo(0,0)
- if(a.family!=null||a.stock!=null||['stock','makeA','sellA','blueprint','newA'].includes(b.id))reset()
+ if(a.family!=null)reset()
  render()})
  document.addEventListener('keydown',e=>{
    if(e.key!=='Escape'||running||busy||root.hidden||document.querySelector('dialog[open]'))return
@@ -401,7 +449,7 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
    function done(){
      running=false
      idx=j=filter=0
-     if(stock){plans.forEach(plan=>plan.fill(0));specs.clear();sources.clear()}
+
      reset();render();window.scrollTo(0,0)
      afterWork()
    }
@@ -433,15 +481,20 @@ export function atelier(state,save,preview,image,home,inspect,tone,reset,follow,
      const xp=s.xp
      if(!resolveGrind(state,id,trace,save))return done()
      if(s.pending.length)return runStage()
-     stock=true
-     msg=title+' · '+s.items[0].name+' · +'+(s.xp-xp)+' XP'
+     completed=s.items.find(item=>item.id===id)
+     msg='+'+(s.xp-xp)+' Smithing XP'
      done()
    },setAside)
  }
  function scrap(){abandon(state.shop,state.shop.pending[0]?.id,save)}
  return {
-   openForge:(tool=-1,stockId?:number)=>open(true,tool,stockId),
-   browse:(stockId?:number)=>open(false,-1,stockId),
+   openForge:(tool=-1)=>open(true,tool),
+   browse:(stockId?:number,tool=-1)=>open(false,tool,stockId),
+   exit:home,
+   rework(id:number){
+     const item=state.shop.items.find(a=>a.id===id)
+     if(inForge()&&item)returnToWheel(state,item,note=>{msg=note;save();render()})
+   },
    inForge,close,lesson,image:(item,large=false)=>image(item,large?-3:-1,true),scrap,canResume,
    running:()=>running,refresh(){if(!root.hidden&&!$('heat'))render()},
  }

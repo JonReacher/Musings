@@ -66,3 +66,10 @@ body>dialog#refineQuantity {width:min(92vw,570px);padding:30px;text-align:center
 #desk #meltPreview .meltImage {flex:1;min-height:12vh;position:relative;margin:1vh 0;background:radial-gradient(#493c2e,#231b15)}
 #desk #meltPreview img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #desk #meltPreview p {margin:0 0 1vh}
+#desk .process:has(.rawStock) .conversion {margin:.5em 0}
+#desk .process:has(.rawStock) .conversion .supplyIcon {--size:min(9vw,13vh);margin:.4vh auto}
+#desk .process:has(.rawStock) p {margin:.3em 0 .8em}
+.rawStock {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:7px}
+.rawStock>div {display:flex;align-items:center;gap:.35em;background:#100b0770;padding:4px 7px;font-size:clamp(15px,1.28vw,22px)}
+.rawStock .ingredient {box-shadow:inset 2px 0 #e4b36d;background:#624227;color:#ffdc9b}
+.rawStock b {margin-left:auto}

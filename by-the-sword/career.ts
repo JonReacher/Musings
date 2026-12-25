@@ -41,6 +41,7 @@ export type Piece = Signature &
     results?: import('./workpiece').Workpiece['results']
   }
 export type Career = {
+  announced?:string[]
   succession?: import('./succession').Succession
   accounts?: import('./cashbook').Cashbook
   customers?: import('./customers').Customers

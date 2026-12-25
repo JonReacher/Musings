@@ -1,4 +1,4 @@
-// The order preserves walk button IDs. Desk tabs 5–8 and 13 belong to the journal.
+// Stable station indices for both manual interaction and assisted walking.
 export const stations = [
   { id: 'refine', name: 'Refine', panel: 0, visit: 'visit0' },
   { id: 'smelt', name: 'Smelt', panel: 1, visit: 'visit1' },

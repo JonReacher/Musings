@@ -26,7 +26,7 @@ function tabs(scope: Scope, step: number, secondary = false) {
   let selector = '', selected = ''
   if (scope.id === 'desk' || scope.id === 'atelier' || start) {
     selector = !secondary ? '.categoryBar button' : start ? '.guideIndex button' : scope.id === 'desk' ?
-      '.leafTitle' : '[data-slot],[data-good],[data-stock]'
+      '.leafTitle' : '[data-slot],[data-good],[data-tool-stock],[data-stock]'
     const list = choices(scope,selector)
     if (list.length < 2) return
     const index = list.findIndex(el => el.matches('.lit,[aria-pressed=true],[aria-current=location]'))
@@ -36,7 +36,7 @@ function tabs(scope: Scope, step: number, secondary = false) {
     next.click()
     if (start) focus(next)
     else if (secondary && scope.id === 'atelier') {
-      const selected = choices(scope,'[data-pattern].lit,[data-stock].lit,#makeTools')[0]
+      const selected = choices(scope,'[data-pattern].lit,[data-stock].lit,[data-tool-stock].lit,#makeTools')[0]
       focus(selected ?? choices(scope,'[data-pattern],[data-good].lit')[0])
     } else ensureFocus(scope)
     return
@@ -224,14 +224,10 @@ export function controller(getRoom: () => ReturnType<typeof workshop>,
         return room.pad(input,sensitivity())
       }
       if (press === 'b' && id !== 'titleScreen') return byId(id === 'desk' ? 'shut' : id === 'atelier' ? 'leave' : 'bench').click()
-      if (id === 'desk') {
-        if (press === 'y') return scope.querySelector<HTMLButtonElement>('.deskNav button')!.click()
-        if (press === 'x') return room.inventory()
-      }
     }
     // Rotation and menu focus can move on the same frame. X temporarily
     // borrows the left stick for panning and the Stock triggers for zoom.
-    const stock = id === 'atelier' && scope.querySelector('[data-stock].lit')
+    const stock = id === 'atelier' && scope.querySelector('[data-stock].lit,[data-tool-stock].lit,#returnForge')
     if (stock || (scope instanceof HTMLElement && scope.matches('main'))) {
       view(input,stock ? 'stock' : 'viewer')
       if (input.xHeld) {

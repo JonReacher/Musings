@@ -41,32 +41,29 @@ exports.seed = async (page, data = exports.career()) => {
   await page.evaluate((c) => localStorage.setItem('makers-career-v2', JSON.stringify(c)), data)
   await page.reload()
 }
-exports.openForge = async (page) => {
-  if (!await page.isVisible('#shop.reading'))
-    await page.locator('#log').evaluate((b) => b.click())
-  if (!await page.isVisible('#shop.reading[data-station="3"]')) {
-    if (!await page.isVisible('#visit3'))
-      await page.getByRole('button',{name:'Overview',exact:true}).click()
-    await page.locator('#visit3').evaluate((b) => b.click())
-  }
-  await page.locator('#forgeStudio').evaluate((b) => b.click())
+exports.visit = async (page,id) => {
+  if(await page.isVisible('#atelier'))await page.click('#leave')
+  if(await page.isVisible('#shop.reading'))await page.click('#shut')
+  await page.click('#bench')
+  await page.click('#visit'+id)
+  await page.waitForSelector(id===3?'#atelier.crafting:not([hidden]),main:not([hidden]) #sign':'#shop.reading')
 }
+exports.openForge = async page => exports.visit(page,3)
 
 exports.sellFirstNails = async page => {
   const reply = name => page.getByRole('button',{name,exact:true}).click()
   await reply('Take the hammer')
   await reply('Take the job')
   await page.click('#masterRoute')
-  await page.click('#openTools')
   await page.click('#makeTools')
-  await reply('Sell the ten nails')
+  await reply('Open Inventory')
+  await page.click('#sellTools')
   await page.waitForSelector('#trainingCue:has-text("horseshoes")')
 }
 
-// Walk using the journal, then open the Forge before any timed input.
+// Walk using Workshop, then open the Forge before any timed input.
 exports.openPending = async page => {
-  await page.click('#resume')
-  await page.click('#forgeStudio')
+  await exports.openForge(page)
   await page.waitForSelector('#resumePiece')
 }
 

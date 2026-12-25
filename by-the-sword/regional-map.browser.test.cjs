@@ -47,13 +47,13 @@ const { chromium } = require('playwright'),
       })
     }
     const open = async () => {
-      if (!await p.isVisible('.county[open]')) await p.click('#regionalMap')
+      if (!await p.isVisible('.county[open]')) await p.keyboard.press('m')
       await checkScreen()
       await p.click('#openGifts')
       await p.focus('[data-region=woolford]')
       await p.keyboard.press('Enter')
     }
-    await p.click('#regionalMap')
+    await p.keyboard.press('m')
     await checkScreen()
     assert.equal(await p.locator('.town').count(), 12)
     assert.equal(await p.locator('#roads .track').count(), 19)
@@ -91,6 +91,7 @@ const { chromium } = require('playwright'),
     await p.keyboard.press('Escape')
     await require('./career-fixture.cjs').returnHome(p)
     assert.equal((await read()).shop.day,2)
+    await p.click('#bench')
     await p.click('#visit4')
     await p.click('#sleep')
     await p.waitForFunction(() => JSON.parse(localStorage.getItem('makers-career-v2')).shop.shift.justWoke)
@@ -124,6 +125,7 @@ const { chromium } = require('playwright'),
     await p.click('#skipJourney')
     assert.match(await p.innerText('#townMarket'),/Trade at River Gate/)
     await p.click('#townMarket')
+    await p.click('#tradeBuy')
     await p.locator('#buy2').waitFor()
     assert.equal((await read()).silver,7)
     // Both legs to Nell survive a deliberate pause and a page reload.
@@ -137,8 +139,8 @@ const { chromium } = require('playwright'),
       assert(await p.isVisible('dialog.county[open]'))
       // Shortcuts and keyboard focus cannot pass through the modal to the workshop.
       for (const key of ['g','j','e']) await p.keyboard.press(key)
-      await p.focus('#visit0')
-      assert(!await p.isVisible('#visit0:focus'))
+      await p.focus('#bench')
+      assert(!await p.isVisible('#bench:focus'))
       assert(!await p.isVisible('#shop[data-station="0"]'))
     }
     const pauseAndFinish = async (target) => {
@@ -160,7 +162,7 @@ const { chromium } = require('playwright'),
       await p.click('#skipJourney')
       assert.equal(await p.innerText('#current'),target)
     }
-    await p.click('#regionalMap')
+    await p.keyboard.press('m')
     await p.getByRole('button',{name:'Travel to Wulfhamstead',exact:true}).click()
     await pauseAndFinish('Wulfhamstead')
     await p.waitForSelector('.conversation .primary:focus')
@@ -201,7 +203,7 @@ const { chromium } = require('playwright'),
     await tap('a')
     await pauseAndFinish('Acworth')
     await tap('b')
-    await p.waitForSelector('#regionalMap:focus')
+    await p.waitForSelector('#shop:not(.reading) #walkCanvas:focus')
     const returned = await read()
     assert.deepEqual(returned.travel,{destinations:['Wulfhamstead','Acworth']})
     assert.equal(returned.shop.shift.minute,420+408+15)
@@ -224,7 +226,7 @@ const { chromium } = require('playwright'),
     await p.reload()
     await p.click('#skipJourney')
     await escape()
-    await p.waitForSelector('#regionalMap:focus')
+    await p.waitForSelector('#shop:not(.reading) #walkCanvas:focus')
     await p.reload()
     const night = await read()
     assert.deepEqual(night.travel,returned.travel)

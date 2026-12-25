@@ -1,5 +1,22 @@
 # By The Sword — UX improvement roadmap
 
+## Current navigation after playtesting · 2026-12-24
+
+These rules take precedence over earlier route suggestions and example labels below. Keep the existing artwork, crafting stages and physical travel. For current bindings see [Input actions](INPUT_ACTIONS.md#journal-and-stations).
+
+| Where | What belongs there |
+| --- | --- |
+| Workshop | Approach equipment and use it. Pins and Workshop destinations also require arrival. Closing a station leaves the smith there. Workshop holds the guide, lessons, recipe book and accounts. |
+| Forge | Design, Tools, paid work and practice. Offer Make Your Mark at the first safe boundary from Smithing 5 or on entry if unsigned. |
+| Completed weapon | Show the newly stored model, workmanship and quality. Return to Forge and Return to Workshop only change the view. |
+| Refine and Smelt | Show raw stock with the selected recipe and update quantities after each firing. Select recoverable pieces separately at Smelt. |
+| Trade | Inventory, Buy and Sell. Commissions sits under Inventory. The header shortcut walks to Trade. A five-second bottom-center portrait notice announces each newly received offer once. It never takes input or opens a page. |
+| 3D Inventory | Inspect and sell tools and weapons. Trade → Sell and the global Inventory action open the same view. Keep handovers with the accepted commission. |
+| Journal | Career milestones, first sale, witnessed events, completed lessons and delivery records. Omit pending leads, customer directories, work controls and destinations. |
+| World map | Closing at home returns to the same workshop position. Keep the current town or paused journey away from home. A return trip requires a separate choice. |
+
+The previous pass and older design notes follow for context. The [reference images](ux-examples/reference-images/README.md) remain unchanged.
+
 > **Implementation update · 2026-12-24.** The owner requested the workshop HUD, Forge menu, Commissions, Refine and Smelt in that order on one branch. This overrides the prerequisite order for these five surfaces only. See the [gameplay comparisons](ux-checks/README.md) and [session handoff](SESSION_HANDOFF.md). The wider station, travel and customer discovery work in UX-00A–H remains open. The concept boards below are visual references.
 
 **Design goal:** Make the player feel like a working bladesmith with a business, not like a spreadsheet operator standing inside a forge. The workshop is where you live; workstations teach the craft; the ledger manages the business; individual blades carry the legacy.
@@ -12,7 +29,7 @@ This roadmap supplements the [sandbox game design](GAME_DESIGN.md), [career inte
 
 The reviewed Day 8 screenshots show a convincing 3D forge and coherent period art, but three persistent framing bars, large ornate repeated controls, a resources HUD, tabbed customer database, and overlapping Forge routes make the experience feel application-driven. The customer screen foregrounds exact scores and trade rules over Edwin's story. The Guild Ledger combines narrative, tutorials, stations, shop management, and navigation, so there is no clear primary action. These are *design observations from screenshots*, not verified statements about click paths or actual code.
 
-**Do not take a screenshot-based critique as license to remove functionality.** First trace real interactions and retained alternatives. The project already has physical stations, journal routes, keyboard and Xbox controls, a 150-person network in twelve towns, portable and named saves, and dedicated 3D weapon inspection.
+**Do not take a screenshot-based critique as license to remove functionality.** First trace real interactions and retained alternatives. The project already has physical stations, Workshop routes, keyboard and Xbox controls, a 150-person network in twelve towns, portable and named saves, and dedicated 3D weapon inspection.
 
 ## Visual references and example status
 
@@ -98,7 +115,7 @@ Open the **[annotated visual reference gallery](ux-examples/reference-images/REA
 
 1. Keep three legible modes: **workshop** (world/navigation, minimal HUD), **craft** (focused work, context-sensitive stage feedback), and **management** (ledger, accounts, staff, orders). Mode transitions must be reversible, predictable, and controller accessible.
 2. **Progressive disclosure:** show a number when it helps a decision; otherwise show the material, blade, person, or consequence. Never hide contract requirements or payment terms.
-3. Preserve **accessible access**, not remote bypasses. Journal shortcuts and controller routes may initiate assisted walking or actual atlas travel; informational screens remain available. Preserve accessibility and reduced motion. Transactional actions require presence or an explicit legitimate remote exception.
+3. Preserve **accessible access**, not remote bypasses. Workshop destinations and controller routes can start a walk. The map handles journeys. The Journal stays read-only. Preserve accessibility and reduced motion. Transactional actions require presence or an explicit legitimate remote exception.
 4. Preserve the established world: River Gate, Osric, Edwin, Wulfric, Lady Mara, the regions, earned blade histories, apprenticeships, assistants, and freely chosen sandbox career.
 5. Preserve all data and mechanics: save v14 and migrations, named/portable saves, item identifiers, signed work, inventory, contracts, stage results, deadlines, trust, standing, wages, travel, achievements, and sandbox simulation.
 6. Keep semantic, accessible DOM controls, readable contrast, keyboard focus, visible focus, mouse/keyboard and Xbox pad parity; avoid relying only on color, sound, or hover.

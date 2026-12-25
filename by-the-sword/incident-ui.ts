@@ -76,7 +76,7 @@ export function readIncident(state: Career, returnTo: HTMLElement, save: () => v
     if (event.decision) return review(event.decision)
     converse({...master, place:'River Gate · A warning', heading:'The disputed sale',
       message:'The reeve says you sold that knife to the men who cut the ferry rope. I watched Osric count out the silver on this anvil. Now the reeve wants you both.',
-      terms:[knife, handover, 'You can make a plan now or return to the warning in your journal.', ...storage()],
+      terms:[knife, handover, 'You can make a plan now or return to the warning in Collection.', ...storage()],
       action:'Make a plan', confirm:compare, option:cause, back:'Later',
     }, returnTo)
   }

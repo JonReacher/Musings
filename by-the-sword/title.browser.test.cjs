@@ -189,7 +189,7 @@ async function check(policy) {
     assert((await read()).silver>0)
     // Rest already confirmed the save. Only its own reload may skip the menu.
     await page.waitForSelector('#trainingCue')
-    await click('#log')
+    await click('#bench')
     await click('#visit4')
     await click('#loadGame')
     page.once('dialog', dialog => dialog.accept())

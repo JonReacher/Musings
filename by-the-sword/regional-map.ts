@@ -68,11 +68,6 @@ function deliveries(state, region: string) {
   )
 }
 
-// Journal landing action. Refresh the desk after a stock change.
-export function mapEntry(state, action, save: () => void, refresh: () => void, localTrade: () => void) {
-  return action('Regional map & gifts', () => openMap(state, save, refresh, localTrade), true, 'regionalMap')
-}
-
 export function openMap(state, save: () => boolean | void, refresh: () => void, localTrade: () => void, stallVisit?:Visit) {
   const dialog = document.createElement('dialog')
   dialog.className = 'county'
@@ -176,7 +171,7 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
     dialog.remove()
     refresh()
     if (dialog.returnValue==='trade') return localTrade()
-    document.getElementById('regionalMap')?.focus({ preventScroll: true })
+    document.getElementById('walkCanvas')?.focus({preventScroll:true})
   }
   function market(returnTo: HTMLElement, order?: ReturnType<typeof nellOrder>) {
     const panel = supplyShop(state,dialog,save,{order})

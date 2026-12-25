@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  const shot=async name=>{
    await p.waitForFunction(()=>!document.querySelector('#atelier img[data-portrait]'))
    await p.locator('#atelier img').evaluateAll(images=>Promise.all(images.map(i=>i.decode())))
-   await p.screenshot({path:'/tmp/'+name+'.png'})
+   await p.screenshot({path:'dist/'+name+'.png'})
  }
  const click=async sel=>{await p.locator(sel).click();await p.waitForSelector('#working',{state:'detached'})}
  await p.goto(require('./career-fixture.cjs').workshopUrl())
@@ -24,10 +24,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict')
  await shot('model'+i)
  await click('#makeA');await require('./quench.cjs')(p)
 
- await click('#blueprint')
+ await click('#returnForge')
  }
- await click('#leave');await click('#bag');await click('#stockStudio');await shot('stockA')
- await p.reload();await click('#bag');await click('#stockStudio')
+ await click('#leave');await click('#bag');await shot('stockA')
+ await p.reload();await click('#bag')
  assert.equal(await p.locator('.stockRow').count(),5)
  await click('#sellA');assert.equal(await p.locator('.stockRow').count(),4)
  assert.ok(parseInt(await p.innerText('#aTop strong'))>0)

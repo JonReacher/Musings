@@ -1,9 +1,8 @@
-import { cashPrice } from './craft'
+import { showingNote } from './influence-ui'
 import { destination } from './cargo'
 import { courier, trainer } from './assistants'
-import { post } from './cashbook'
-import { decline, stableWork, stablePay } from './apprenticeship'
-import { acceptCommission, declineOffer, refusalDays, swordWorkReason, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
+import { decline as declineVisit, stableWork, stablePay } from './apprenticeship'
+import { acceptCommission, releaseBrief, declineOffer, refusalDays, swordWorkReason, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
 import { reserved } from './sets'
 import { groups } from './commission-work'
 import { patronPortrait } from './conversation'
@@ -16,7 +15,6 @@ import { abandon, remainingEnergy } from './workpiece'
 import { place } from './gifts'
 import { confirmAction } from './pad-dialog'
 import { emblem } from './journal'
-import { sellGoods, toolQuote } from './toolGoods'
 import './commission-board.css'
 import { types } from './smithy'
 import { requestFits, requestFor, requirements } from './customer-trade'
@@ -29,7 +27,7 @@ export const family = job => job?.type ?? (job?.id === 2 ? 3 : job?.id === 3 ? 0
 export const title = job => job.title ?? villageTitles[job.id]
 export const client = job => job.client ?? visitors[job.id][0]
 
-export function commissionBoard(state, { atForge, start, test, inspect, changed, meetPatron, showSets }) {
+export function commissionBoard(state, { start, test, inspect, changed, meetPatron, showSets }) {
   const s = state.shop
   const board = document.createElement('dialog')
   board.id = 'commissionBoard'
@@ -45,7 +43,9 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
   function pending(job) {
     return groups(s).find(group => group[0].commission?.orderId === job.orderId)
   }
-  const pieces = job => s.items.filter(item => !reserved(s,item.id) && item.commission?.orderId === job.orderId)
+  const pieces = job => s.items.filter(item => !reserved(s,item.id) &&
+    (item.commission?.orderId === job.orderId ||
+      (job.due && job.index!=null && !item.commission && evaluatePatron(job,item,s.day).accepted)))
   function status(job) {
     if (!job.due) return swordWorkReason(state,job.index) || 'Available'
     const rider = courier(s,job.orderId)
@@ -72,7 +72,6 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
   }
   function stockActions(job, item) {
     const quote = job.index != null ? evaluatePatron(job, item, s.day) : null
-    const sale = cashPrice(item)
     const handOver = quote?.accepted ? button('Deliver · Review finish', () => {
       if (!s.items.includes(item)) return
       selectJob(state, job)
@@ -84,24 +83,22 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       board.close()
       test(item.id)
     }) : ''
-    const sell = button('Sell · ' + sale + ' silver', () => confirmAction(
-      'Sell #' + item.id + ' for ' + sale + ' silver? The commission stays open.', () => {
-        if (!claimItem(s, item.id)) return
-        post(state,'sales',sale,'Stock · #'+item.id)
-        changed()
-        render(String(job.index??job.orderId), 'Sold #' + item.id + ' · +' + sale + ' silver')
-      }))
-    const scrap = button('Scrap & restart', () => confirmAction(
+    const scrap = !item.commission?'':button('Scrap & restart', () => confirmAction(
       'Scrap #' + item.id + ' and restart this commission? Materials are spent.', () => {
         if (claimItem(s, item.id)) restart(job)
       }))
     return `<div class="orderPiece"><strong>${item.name} · #${item.id}</strong> · ${testLabel(item)}
       ${quote ? '<p>' + fitReport(job,item,s.day) + '</p>' : ''}
-      <div class="orderActions">${handOver + practice + sell + scrap}</div></div>`
+      <div class="orderActions">${handOver + practice + scrap}</div></div>`
   }
   function detail(job) {
     const day = s.day
-    const decline = s.independent && job.index != null && !job.due ? {
+    const decline = !job.due && s.apprentice?.invitation===job.index && job.index!=null ? {
+      label:'Decline · At least three days clear',
+      choose(){
+        if(declineVisit(s,job.index)){changed();render('','Declined · No silver or standing lost.')}
+      }
+    } : s.independent && job.index != null && !job.due ? {
       label: 'Decline for ' + refusalDays + ' days',
       choose() {
         if (!declineOffer(state, job, day)) return render('', 'The offer has changed. Review the current terms.')
@@ -174,13 +171,11 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
         const note = deliver(state, job)
         if (note) { changed(); render('', note) }
       }, 'sendOrder', true, have >= count)
-      if (i < 2 && toolQuote(s,i,1).sale) html += button('Sell one batch', () => {
-        const note = sellGoods(state,i,1)
-        changed()
-        render(String(job.index??job.orderId),note)
-      })
       html += '</div>'
     }
+    if(!village && job.index>=2 && !group)html+=button('Release brief',()=>{
+      if(releaseBrief(state,job)){changed();render('','Brief released. Your stock is unchanged.')}
+    },'releaseBrief')
     html += stock.map(item => stockActions(job,item)).join('')
     return html
   }
@@ -235,7 +230,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
         button(active?'Hand over four shoes':'Take the stable work',()=>{
           if(stableWork(state,active)){changed();render(active?'':'stable',active?'Delivered · +'+stablePay+' silver':'Accepted')}
         },'boardStable',true,!active||have>=4)+(active?'':button('Decline',()=>{
-          if(decline(s,'shoes')){changed();render('','Declined')}
+          if(declineVisit(s,'shoes')){changed();render('','Declined')}
         }))})
     }
     const sets=()=>{board.close();showSets()}
@@ -266,22 +261,21 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       return '<small>'+(active?'Accepted work':'Awaiting reply')+'</small>'+(rows.join('')||'<p>None at present</p>')
     }
     const loose = groups(s).filter(g => !g[0].commission)
-    const free = loose.map(group => trainer(s,group[0].id) ? '<p>Training · #'+group[0].id+' · See Staff</p>' : button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('') +
-      (atForge && !loose.length ? button('Make for stock', () => begin(null), 'freeDesign') : '')
-    board.innerHTML = `<div class="boardHead"><button id="closeBoard">← Workshop</button><h2 id="boardTitle">Commissions</h2>
+    const free = (current?button('Make for stock',()=>begin(null),'freeDesign'):'')+loose.map(group => trainer(s,group[0].id) ? '<p>Training · #'+group[0].id+' · See Staff</p>' : button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('')
+    board.innerHTML = `<div class="boardHead"><button id="closeBoard">← Trade</button><h2 id="boardTitle">Commissions</h2>
       ${button(past?'Current orders':'Past orders',()=>render(past?'':'history'),'pastOrders')}</div>
       <div class="boardBody"><div class="orderList">${list(false)}${list(true)}${free}</div>
       ${selected||past ? '<button id="allOrders">‹ All commissions</button>' : ''}
       <div class="orderDetail">${message ? '<div role="status">' + escape(message) + '</div>' : ''}
       ${past?history():selected?buyerPortrait(selected.id)+selected.show():
-        '<div class="boardIntro">'+emblem('poster')+'<h2>'+(entries.length?'Choose a commission':'No current orders')+'</h2><p>Review offers and work in hand. Finished orders stay in Past orders.</p></div>'}
-      ${selected&&!atForge?'<div class="orderHint">Walk to the Forge to start or resume crafting.</div>':''}</div></div>`
+        '<div class="boardIntro">'+emblem('poster')+'<h2>'+(entries.length?'Choose a commission':'No current orders')+'</h2><p>Review offers and work in hand. Finished orders stay in Past orders.</p>'+showingNote(state)+'</div>'}
+      ${selected?'<div class="orderHint">Walk to the Forge to start or resume crafting.</div>':''}</div></div>`
     loadBuyerPortraits(board)
     board.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = () => board.close()
     board.querySelectorAll<HTMLButtonElement>('[data-task]').forEach(b => b.onclick = actions.get(b.dataset.task!)!)
     const back = board.querySelector<HTMLButtonElement>('#allOrders')
     if (back) back.onclick = () => render()
-    const focus = board.querySelector<HTMLButtonElement>(past?'#pastOrders':selected?'.orderDetail .orderPrimary:enabled':'[data-brief],#freeDesign') ??
+    const focus = board.querySelector<HTMLButtonElement>(past?'#pastOrders':selected?'.orderDetail .orderPrimary:enabled':'[data-brief]') ??
       board.querySelector<HTMLButtonElement>('.orderDetail button:enabled,[aria-expanded=true]')
     focus?.focus({preventScroll:true})
     board.querySelector('[aria-expanded=true]')?.scrollIntoView({block:'nearest'})

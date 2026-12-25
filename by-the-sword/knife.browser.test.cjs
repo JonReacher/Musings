@@ -24,8 +24,9 @@ const data = require('./dist/knife-fixture.cjs').default
     args:['--no-sandbox','--enable-unsafe-swiftshader']})
   try {
     const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:process.env.PASS_SHOTS?1:.5})
+    page.setDefaultTimeout(90000)
     const errors = []
-    page.on('pageerror',e=>errors.push(e.message))
+    page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
     await page.addInitScript(state=>{
       localStorage.setItem('makers-workshop-graphics','low')
       if(!localStorage.getItem('makers-career-v2'))localStorage.setItem('makers-career-v2',JSON.stringify(state))
@@ -34,7 +35,7 @@ const data = require('./dist/knife-fixture.cjs').default
     const click = selector=>page.locator(selector).click()
     const fit = async()=>{for(let i=0;i<4;i++)await click('[data-pattern="1"]')}
     await page.goto(workshopUrl())
-    await click('#reviewOffers')
+    await click('#commissions')
     await click('[data-brief="0"]')
     assert.match(await page.innerText('.orderDetail'),/The working knife.*one signed knife.*Smithing 7/is)
     assert.equal(await page.locator('[data-brief="4"]').count(),0)
@@ -56,7 +57,12 @@ const data = require('./dist/knife-fixture.cjs').default
     if(process.env.PASS_SHOTS)await page.screenshot({path:process.env.PASS_SHOTS+'/knife.png'})
     await click('#makeA')
     await stages(page)
-    await click('#commission')
+    await page.waitForSelector('#returnForge')
+    assert.equal((await read()).shop.items.length,1)
+    await click('#leave')
+    await click('#commissions')
+    await click('[data-brief="0"]')
+    await page.getByRole('button',{name:'Deliver · Review finish'}).click()
     await click('#deliver')
     const paid = await read()
     assert.equal(paid.archive[0].type,5)

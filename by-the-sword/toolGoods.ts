@@ -87,8 +87,8 @@ export function toolStock(s) {
   })
 }
 
-export function toolView(s, i, n, canWork, msg) {
-  const { j, qty, energy, ore, make, minutes, stock, sale, order } = toolQuote(
+export function toolView(s, i, n, msg) {
+  const { j, qty, energy, ore, make, minutes, order } = toolQuote(
     s,
     i,
     n,
@@ -96,9 +96,7 @@ export function toolView(s, i, n, canWork, msg) {
   const mill = s.apprentice?.morning === 'forge'
   const last = s.apprentice?.training === 'nails'
   const task = s.apprentice?.training === 'tools' ? 'Make ' + toolTask(s) + '.' : ''
-  const hint = !canWork
-      ? 'Visit the Forge to make tools.'
-      : !allowsToolBatch(s,i,n) ? 'Keep enough ore and stamina for the master’s next task.'
+  const hint = !allowsToolBatch(s,i,n) ? 'Keep enough ore and stamina for the master’s next task.'
       : !make ? 'Check your ore and stamina.'
       : task || 'Finished goods stay in stock for orders.'
   return {
@@ -111,10 +109,8 @@ export function toolView(s, i, n, canWork, msg) {
       )
       .join('')}</div>
  ${mill ? `<p class="toolAdvice"><b>Master Blacksmith</b> · One batch gives Osric all ${qty} nails. Check the cost below. You’ll spend ${ore} iron ore and ${energy} stamina. Choose <b>Make</b> to finish at ${finishTime(s,minutes)}.</p>` : `<p>${order || hint}</p>`}
- ${firstWeapon(s) ? '<p class="toolAdvice">Master Blacksmith · Nails stop giving XP at 10. Horseshoes train to 25. Knife at 7, dagger at 10, sword at 12.</p>' : ''} <p>${qty} ${j.name.toLowerCase()} · ${ore} iron ore · ${energy} stamina<br>${level(s) >= j.mastery ? 'No XP past Smithing ' + j.mastery : 'Trains to Smithing ' + j.mastery}</p>${canWork?'':`
- <div class="eyebrow">Stock · ${stock}</div><p>${tally(lots(s)[9 + i]) || 'None yet'}</p>
- <div class="sale"><button id="sellTools" ${sale ? '' : 'disabled'}>Sell ${qty}${sale ? ' · ' + sale + ' silver' : ''}</button></div>`}`,
-    purchase: `<div role="status">${msg || (!canWork || !make ? hint : ore + ' iron ore · ' + energy + ' stamina')}</div><button id="makeTools" ${canWork && make ? '' : 'disabled'}>Make ${qty} ${j.name} · ${forecast(s,minutes)}</button>`,
+ ${firstWeapon(s) ? '<p class="toolAdvice">Master Blacksmith · Nails stop giving XP at 10. Horseshoes train to 25. Knife at 7, dagger at 10, sword at 12.</p>' : ''} <p>${qty} ${j.name.toLowerCase()} · ${ore} iron ore · ${energy} stamina<br>${level(s) >= j.mastery ? 'No XP past Smithing ' + j.mastery : 'Trains to Smithing ' + j.mastery}</p>`,
+    purchase: `<div role="status">${msg || (!make ? hint : ore + ' iron ore · ' + energy + ' stamina')}</div><button id="makeTools" ${make ? '' : 'disabled'}>Make ${qty} ${j.name} · ${forecast(s,minutes)}</button>`,
     ore,
   }
 }

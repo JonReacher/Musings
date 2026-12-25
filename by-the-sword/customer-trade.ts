@@ -30,7 +30,7 @@ export function access(state:Career, buyer:Buyer) {
   if (locked) return locked
   if (buyer.sale || buyer.accepted || buyer.copyOffer || invited(state,id)) return ''
   if (witnessedWin(state,buyer) && openToWork(state,id)) return ''
-  if (id === 'wren') return state.demonstration ? '' : 'Show Wren a dagger in the journal.'
+  if (id === 'wren') return state.demonstration ? '' : 'Show Wren a dagger in Inventory.'
   if (id === 'wulfric') return !state.supplier ? 'Ask Wren after her pair sale or buy Nell’s charcoal on two days.' :
     visited ? '' : 'Visit Wulfric in '+wharf+'.'
   if (id === 'edwin') return tools?.[1] || s.shift.deliveries?.some(o => o.patronId === id) ? '' : 'Sell a batch of horseshoes.'

@@ -373,3 +373,33 @@ function buildRelic(type,b,g,h){
    }
  }
 }
+
+// Display samples for the two graded tool lots. Use the same metal shader,
+// camera, rotation and geometry disposal as the weapon viewer.
+export function displayTool(kind:number){
+ style(0,16)
+ for(const part of sword.children)part.visible=false
+ if(kind===0){
+   for(const y of [-.82,0,.82]){
+     const shank=add(new T.CylinderGeometry(.19,.018,5.2,4),steel,0,y)
+     shank.rotation.z=Math.PI/2
+     const head=add(new T.CylinderGeometry(.37,.32,.18,8),silver,-2.64,y)
+     head.rotation.z=Math.PI/2
+   }
+   return
+ }
+ const shoe=new T.Shape()
+ shoe.moveTo(-1.46,-1.64)
+ shoe.bezierCurveTo(-3.02,2.8,3.02,2.8,1.46,-1.64)
+ shoe.lineTo(.89,-1.51)
+ shoe.bezierCurveTo(2.21,1.9,-2.21,1.9,-.89,-1.51)
+ shoe.closePath()
+ for(const side of [-1,1])for(const [x,y] of [[1.3,-1.05],[1.38,-.45],[1.29,.15],[1,.67]]){
+   const hole=new T.Path()
+   hole.absarc(side*x,y,.092,0,2*Math.PI)
+   shoe.holes.push(hole)
+ }
+ const geometry=new T.ExtrudeGeometry(shoe,{depth:.16,bevelSegments:3,bevelSize:.035,bevelThickness:.04})
+ geometry.center()
+ add(geometry,steel)
+}
