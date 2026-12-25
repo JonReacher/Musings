@@ -96,6 +96,9 @@ for (const [id, threshold] of [0, 2, 5, 10].entries()) {
   assert.equal(eligible(novice.shop, id), id !== 3)
   if (id === 3) {
     early.relations[2] = 1
+    novice.shop.xp = smithingXP(50)-1
+    assert(!eligible(novice.shop,id))
+    novice.shop.xp++
     assert(eligible(novice.shop, id))
   }
   early.rep = threshold - 1

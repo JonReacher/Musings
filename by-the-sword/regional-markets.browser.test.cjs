@@ -6,13 +6,14 @@ const { installPad } = require('./pad-fixture.cjs')
 
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
+    import { smithingXP } from './progression'
     import { newCareer } from './new-career'
     import { forge } from './campaign-fixture'
     import { rest } from './shift'
     const s = newCareer('independent',22)
     s.version = 14
     s.signature = {m:16,initials:'A'}
-    Object.assign(s.shop,{xp:120,stock:Array(9).fill(32)})
+    Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
     forge(s,3,[1,1,1,1])
     forge(s,3,[6,1,1,1])
     rest(s)
@@ -78,6 +79,11 @@ buildSync({
     assert.equal(await page.inputValue('#marketItem'),'1')
     assert.match(await page.innerText(home),/9 silver.*3 sold here.*day 9.*Curved blade.*14 silver/is)
     assert.match(await page.innerText('.marketPlan'),/Straight blade.*River Gate \+1.*Woolford \+3 after freight/i)
+    assert.deepEqual(await page.locator('#sampleFamily option').allTextContents(),
+      ['Knife','Dagger','Axe','Polearm','Mace','Sword'])
+    await page.selectOption('#sampleFamily','5')
+    assert.match(await page.innerText('.marketPlan'),/Sheepsfoot blade.*River Gate.*Woolford/i)
+    await page.selectOption('#sampleFamily','3')
     await page.selectOption('#samplePart','6')
     assert.match(await page.innerText('.marketPlan'),/Curved blade.*River Gate \+6.*Woolford \+7 after freight/i)
     await shot('local-demand')

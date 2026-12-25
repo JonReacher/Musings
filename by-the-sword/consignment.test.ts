@@ -24,7 +24,7 @@ import { calendarMinute, river } from './transactions'
 const portable = state=>parseSave(serializeSave({name:'Stall',date:1,data:state})).data
 const plain = [1,1,1,1]
 function rack(seed=22) {
-  const s = workshop(seed,120)
+  const s = workshop(seed,smithingXP(12))
   forge(s,3,plain)
   return s
 }
@@ -140,7 +140,7 @@ console.log('Rider held a horse, crossed payroll, handed over on day two and ret
 let repeat = false, repair = false, referral = false, report = false, changed = false, contest = false
 const owners = new Set()
 for (let seed=0;seed<36;seed++) {
-  const career = workshop(seed,120)
+  const career = workshop(seed,smithingXP(12))
   const item = forge(career,0,plain)
   const start = reload(career)
   const direct = start.customers.buyers.find(b=>customerQuotes(start,b).some(q=>q.paid>=item.value))
@@ -197,7 +197,9 @@ console.log('36 worlds ·',owners.size,'sword owners. Price changed outcomes. Id
 
 // The back alley can put a knife in Wren's hands. Only an actual
 // witness can break first call. The agreed price and order must survive.
-const underworld = rack()
+const underworld = workshop(22,smithingXP(12))
+const workKnife = forge(underworld,5,plain)
+assert(stallQuote(underworld,workKnife,'Acworth','Fair').chance>0)
 underworld.customers.toolDays = {1:1}
 const edwin = underworld.customers.buyers.find(b=>b.id==='edwin')!
 assert(sellToCustomer(underworld,customerQuotes(underworld,edwin)[0],

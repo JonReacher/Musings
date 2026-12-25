@@ -1,3 +1,4 @@
+import { shortBlade } from './craft'
 import * as T from 'three'
 import { appearance } from './provenance'
 import { sword, style } from './sword'
@@ -10,7 +11,7 @@ async function capture(renderer: T.WebGLRenderer, scene: T.Scene, item, slot: nu
   style(item.f || 0, item.m ?? 16, item.initials, item.wear || 0, parts, item.type, values)
   sword.position.set(0, 0, 0)
   sword.scale.setScalar(1)
-  const guard = slot === 1 && [0, 3].includes(item.type)
+  const guard = slot === 1 && (item.type === 0 || shortBlade(item.type))
   sword.rotation.set(plan ? 0 : .18, 0, slot < 0 ? -.48 : guard ? 1.28 : -.28, 'ZYX')
   sword.updateMatrixWorld(true)
   const bounds = new T.Box3()

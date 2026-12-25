@@ -18,7 +18,7 @@ const buyer = (s,id:string) => s.customers.buyers.find(b => b.id === id)!
 const request = (s,id:string) => requestFor(s,buyer(s,id))!
 const s = newCareer('independent',22)
 s.signature = {m:16,initials:'A'}
-Object.assign(s.shop,{xp:120,stock:Array(9).fill(32)})
+Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
 forge(s,3,[1,1,1,1])
 assert(sellToCustomer(s,customerQuotes(s,buyer(s,'nell'))[0]))
 assert(!request(s,'leof'), 'A hint alone cannot open the request')

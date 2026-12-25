@@ -3,7 +3,7 @@ import { daggerWait, finishAttempt, nextLesson, recordAttempt } from './apprenti
 import { origin } from './provenance'
 import { fitPlan, measure, measuredFamily, preset, type Plan, type Request } from './forge-specs'
 import { canForge, design, finishedItem, level, spend, type Shop } from './smithy'
-import { lots, nominal } from './craft'
+import { lots, nominal, shortBlade } from './craft'
 import { advanceWork } from './shift'
 import type { OrderRef } from './transactions'
 import type { JourneyLog } from './atlas/roads'
@@ -73,10 +73,10 @@ export function proficiency(over: number) {
   return 1
 }
 
-// The old opening window is now 88 levels beyond a non-dagger design's
+// The old opening window is now 88 levels beyond a longer weapon's
 // requirement (Smithing 100 on a plain sword). Continue the old curve from there.
 function reserveTiming(type: number, over: number): NonNullable<Challenge['timing']> {
-  if (type === 3) return { version: 1, fraction: proficiency(over) }
+  if (shortBlade(type)) return { version: 1, fraction: proficiency(over) }
   const fraction = over < 88 ? proficiency(0) * (.5 + over / 176) : proficiency(over - 88)
   return { version: 2, fraction }
 }
@@ -104,7 +104,7 @@ export function beginWork(
   source?: string,
   travel?: JourneyLog,
 ) {
-  if (type === 3 && (daggerWait(s,travel) || nextLesson(s))) return false
+  if (shortBlade(type) && (daggerWait(s,travel) || nextLesson(s))) return false
   if (!canForge(s, type, parts, stamp, count, source)) return false
   const { d, tier, mat, bars, charcoal, energy } = design(type,parts,source)
   // All totals are multiples of ten. Freeze the 40/30/30 split in the save.

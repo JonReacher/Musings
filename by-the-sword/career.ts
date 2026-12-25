@@ -1,3 +1,4 @@
+import { knifeType } from './craft'
 import { courier } from './assistants'
 import { post } from './cashbook'
 import { names } from './marks'
@@ -6,7 +7,7 @@ import { reserved } from './sets'
 import { naming, occasions, transferRecord } from './provenance'
 import { openingLine } from './commission-dialogue'
 import { groups, setBench, unlink } from './commission-work'
-import { grade, level } from './smithy'
+import { forgeLevel, grade, level, types } from './smithy'
 import { dispatchPatrol, fittings, patrolSale, secondWatch, type Patrol } from './patrol'
 import { dispute, type Incident } from './incident'
 export const saveVersion = 14
@@ -132,10 +133,10 @@ const briefs = [
     title: 'Market day',
     finish: 2,
     brief: [
-      'I want a knife to set out at my stall. A clean finish will draw the crowd.',
-      'A knife to catch the eye from across the stall. It needn’t survive a war.',
-      'One good knife for market day. A clean edge will sell the wool I cut with it.',
-      'A knife for the fair. A buyer who sees his face in the blade will stand there till I’ve sold him something.',
+      'I want a dagger to set out at my stall. A clean finish will draw the crowd.',
+      'A dagger to catch the eye from across the stall. It needn’t survive a war.',
+      'One good dagger for market day. A clean edge will sell the wool I cut with it.',
+      'A dagger for the fair. A buyer who sees his face in the blade will stand there till I’ve sold him something.',
     ],
   },
   {
@@ -240,7 +241,7 @@ function offer(state, index: number) {
   const base = briefs[index]
   const place = destinations.find((d) => d.patron === base.patronId)
   const regionId = index === 8 ? 'highcourt' : (place?.id ?? river)
-  const type = index === 0 || index === 4 ? 3 : 0
+  const type = index === 0 ? knifeType : index === 4 ? 3 : 0
   const focus =
     index === 0 || index === 7
       ? ['hammer']
@@ -262,7 +263,7 @@ function offer(state, index: number) {
   const a = state.shop?.apprentice
   if (index === 0 && a?.sale)
     brief = a.lateKnives ? 'Another knife for the mill. Can I count on you to have this one ready in time?' :
-      'A neighbour lent me a knife with your ' + names[a.sale.m] + ' mark. Cut a wet rope in one pull. I’d like one of my own for the mill.'
+      'A neighbour lent me a blade with your ' + names[a.sale.m] + ' mark. Cut a wet rope in one pull. I’d like one of my own for the mill.'
   if (index === 1 && (a?.sale || state.shop?.independent)) {
     if (introductionFor(state,1)) brief = 'Osric sent me. He says you understand a working edge. ' + brief
     else if (a?.sale) brief = 'I saw your mark on the knife at the mill. ' + brief
@@ -278,7 +279,7 @@ function offer(state, index: number) {
       matchParts:[...original.parts], originalId:original.id, cause:state.patrol.id, finish:original.f,
     }),
     ...(occasions[base.title] && { occasion: { ...occasions[base.title] } }),
-    ...(index === 0 && a?.sale && { witnessId:a.sale.id }),
+    ...(index === 0 && a?.sale && { witnessId:a.sale.id, witnessType:a.sale.type ?? 3 }),
     request: requestFor(index),
     brief,
     index,
@@ -341,7 +342,7 @@ function unlocked(state) {
   const open = state.shop?.independent
   const indices: number[] = []
   if (open) {
-    // Two different bets on a knife. A stock sale, local work or simply
+    // Osric needs a knife and Nell needs a dagger. A stock sale, local work or simply
     // learning the craft can bring sword work within reach.
     indices.push(0, 4)
     for (const i of [1,2,3]) if (swordWorkReason(state,i)) indices.push(i)
@@ -374,7 +375,7 @@ function available(state) {
     list.push(offer(state,secondWatch))
   const until = state.shop?.independent?.declinedUntil
   return list.filter(j => (!until || (until[j.index] ?? 0) <= state.shop.day) &&
-    (!state.shop || tierUnlocked(state,j.regionId,j.tier)))
+    (!state.shop || (level(state.shop) >= forgeLevel(state.shop,j.type,j.tier) && tierUnlocked(state,j.regionId,j.tier))))
 }
 
 // A refusal applies to one unaccepted brief. It never spends a letter ID,
@@ -468,7 +469,7 @@ export function evaluatePatron(job, item, day = 1) {
     item.commission && item.commission.orderId !== job.orderId
       ? 'This piece belongs to another commission.'
       : !item.id || item.type !== job.type
-      ? 'Bring a signed ' + (job.type ? 'working knife' : 'sword') + '.'
+      ? 'Bring a signed ' + types[job.type].toLowerCase() + '.'
       : job.matchParts && !job.matchParts.every((p,i) => p === item.parts?.[i])
         ? 'Match the original fittings. ' + fittings(job.matchParts)
       : item.tier < job.tier || (item.material ?? item.tier + 3) < job.material

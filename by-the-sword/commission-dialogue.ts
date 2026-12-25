@@ -12,6 +12,11 @@ export function openingLine(seed:number | undefined, speaker:string, count:numbe
 type Reading = (fit:string) => string
 const voices:Record<string,Partial<Record<number,Reading[]>>> = {
   'Farm and woodland': {
+    5: [
+      fit => `A knife with ${fit}. I cut baling twine all day and sharpen the knife all evening.`,
+      fit => `Put ${fit} on my knife. I want to know it by touch before the sun comes up.`,
+      fit => `The old knife went into the hayrick. Give the new one ${fit}.`,
+    ],
     1: [
       fit => `An axe with ${fit}. The hens have finally earned their keep. I sold the eggs to buy it.`,
       fit => `Frost took the old axe and there’s a winter’s wood still standing. I’ll have ${fit} on this one.`,
@@ -29,6 +34,11 @@ const voices:Record<string,Partial<Record<number,Reading[]>>> = {
     ],
   },
   'Craft and labour': {
+    5: [
+      fit => `I need a bench knife with ${fit}. The last one took a little of my bench with every cut.`,
+      fit => `A knife with ${fit}, please. I spend half my time sharpening the old one.`,
+      fit => `Make mine a knife with ${fit}. The apprentice can have the old one.`,
+    ],
     0: [
       fit => `A sword with ${fit}. Let the folk who come into the yard after dark find out I’ve a trade besides my own.`,
       fit => `I’d like ${fit} on the sword. Every hand in the shop will be along to see your work.`,

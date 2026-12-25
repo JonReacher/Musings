@@ -1,3 +1,4 @@
+import { knifeType } from './craft'
 import type { Career, Piece } from './career'
 import { names } from './marks'
 
@@ -19,11 +20,11 @@ export type Incident = {
 
 function millKnife(piece: Piece): piece is Piece & {id:number; orderId:string; dealId:string} {
   return piece.patronId === 'osric' && piece.title === 'The working knife' &&
-    piece.type === 3 && Number.isSafeInteger(piece.id) && (piece.id ?? 0) > 0 &&
+    piece.type === knifeType && Number.isSafeInteger(piece.id) && (piece.id ?? 0) > 0 &&
     !!piece.orderId && !!piece.dealId && !!names[piece.m] && (piece.day ?? 0) > 0 && (piece.paid ?? 0) > 0
 }
 
-// Only a new paid handover can create the warning. The knife that earned
+// Only a new paid handover can create the warning. The blade that earned
 // the invitation (including an assistant's sale) is a different object.
 export function dispute(state: Career, piece: Piece): Incident | undefined {
   const sale = state.shop?.apprentice?.sale

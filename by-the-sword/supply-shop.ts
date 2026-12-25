@@ -90,7 +90,7 @@ export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:st
     if (coach) {
       coach.textContent = invalid || balance<0 ? 'Check your quantity against the silver in hand below.' :
         missing ? 'Check your silver in hand below. Choose '+missing+' with + or the D-pad, or type the quantity.' :
-        'That covers the dagger. Check the total due and the silver left, then choose Buy once.'
+        'That covers the blade. Check the total due and the silver left, then choose Buy once.'
     }
     error.textContent = invalid ? 'Enter whole numbers of lots.' :
       (counts.blackfen ?? 0)>1 ? 'One Blackfen billet per week.' :

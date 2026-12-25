@@ -39,7 +39,7 @@ const { installPad } = require('./pad-fixture.cjs')
       ['V Thamaskene steel','80','100','120'],
     ])
     assert.deepEqual(await page.locator('.weaponCosts thead th').allInnerTexts(),
-      ['Tier & metal','Dagger / Polearm\n2 bars','Axe / Mace\n3 bars','Sword\n4 bars'])
+      ['Tier & metal','Dagger / Knife / Polearm\n2 bars','Axe / Mace\n3 bars','Sword\n4 bars'])
     assert.match(await page.innerText('#leaf0'),/1 charcoal/)
     assert.deepEqual(await rows('#leaf0 table:last-child'),[['10 nails','1','0','8'],['4 horseshoes','2','0','11']])
     assert.match(await page.innerText('#leaf1'),/10 stamina/)

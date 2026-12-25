@@ -86,10 +86,10 @@ const { career } = require('./career-fixture.cjs')
     old.shop.independent = {}
     old.shop.xp = 120
     old.active = {index:0,patronId:'osric',orderId:'letter-1',regionId:'river-gate',client:'Osric',
-      title:'The working knife',due:4,deposit:5,fee:20,focus:['hammer'],type:3,tier:1,minimum:0}
+      title:'The working knife',due:4,deposit:5,fee:20,focus:['hammer'],type:5,tier:1,minimum:0}
     const item = {id:1,m:16,initials:'A',name:'Common Dagger',quality:'Common',value:19,
       type:3,tier:1,parts:[1,1,1,1],f:0,results:{hammer:{score:90},quench:{score:90},grind:{score:90}}}
-    old.shop.items = [item,{...item,id:2,commission:{orderId:'letter-1'}}]
+    old.shop.items = [item,{...item,id:2,name:'Common Knife',type:5,value:14,commission:{orderId:'letter-1'}}]
     old.shop.serial = 2
     await page.evaluate(data => localStorage.setItem('makers-career-v2',JSON.stringify(data)),old)
     await load()

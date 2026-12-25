@@ -704,3 +704,17 @@ The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-
 - Refine projects the existing recipe function on private stock to include unlocks and yield changes. Smelt keeps the selected item objects so unnumbered salvage remains distinct even when earlier items leave the rack. Recheck each firing, roll per unit and advance the world before saving. Keep the unprocessed selection in memory only. A reload cannot resume or repay the queue. The master’s charcoal lesson hands control back after one firing.
 
 [Gameplay comparisons](ux-checks/README.md)
+
+## 2026-12-24 · Smithing XP rebalance
+
+- Use the requested per-level rates of 20, 30, 50, 50 and 155 in [progression](../progression.ts). Keep the level 50 boundary explicit. The player plans a restart, so no new save migration is needed. Manufacturing, lessons and personal practice keep their rewards and limits.
+- The apprentice returns from Nell and refines to 100 XP. At Smithing 5 the smith can sign work but still needs 100 XP for a dagger. The ordinary four metal lots cannot cover that many tools. Use the existing village order book for small jobs until the first blade unlocks. Preserve accepted terms through the unlock.
+- Osric pays ten silver for thirty nails and recommends Edwin, who pays eight for four horseshoes. Each order pays one silver above the base loose price. On delivery the carter restocks the spent metal at Trade. Buying it still takes time and silver. This keeps local work self-funding even after the weekly standing allowance is spent. The standing cap stays in force.
+- Apply the existing family and tier checks to new weapon offers. Reputation, referrals and previous business determine who approaches. They cannot waive required skill. Keep the existing customer board, private contacts and personal forging stages.
+
+## 2026-12-24 · Knife family
+
+- Put Knife on the far left before Dagger. Keep the display order in [craft](../craft.ts) separate from the family IDs. Appending ID 5 gives knives their own discovery, market demand and item records while retaining the other five IDs and their market preferences.
+- Smithing 7 (140 XP) places the first knife between choosing a mark at 5 and daggers at 10. Keep the [revised curve](../progression.ts) and leave repeat nail and shoe orders available until 10. A smith who skips the first knife can still earn dagger skill through paid tool work.
+- Use the existing short blade timing and recipe. Two bars match both billet size and ordinary metal recovery. One charcoal and 40 stamina fit the opening supplies. A Common Tier I knife starts at 14 silver, below a dagger’s 19. The existing tier, workmanship, training and stamina formulas still apply.
+- Check the exact family for Osric’s mill knife and Nell’s market dagger. Six customers buy everyday knives to give stock and consignment a market. Count either short blade toward the apprentice’s two practice edges and first sale, with only one public renown award. Preserve dagger requirements for Wren and matched pairs.

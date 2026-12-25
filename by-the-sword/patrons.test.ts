@@ -28,15 +28,20 @@ const state: any = {
   royal: false,
 }
 const save = () => recordCommissionWork(state)
-shop.stock[2] = 10
+shop.stock[2] = 24
 shop.stock[1] = 3
 shop.stock[4] = 8
+assert(!acceptCommission(state))
+while (level(shop) < 10) {
+  if (shop.stamina < 8) assert(rest(state))
+  assert(produce(shop, 0, 1))
+}
 const beforeOffer = [...shop.stock]
 assert(acceptCommission(state))
 assert(!acceptCommission(state))
 assert.equal(state.silver, 5)
 assert.deepEqual(shop.stock,beforeOffer)
-while (level(shop) < 10) assert(produce(shop, 0, 1))
+
 state.signature = { m: 16, initials: '' }
 rest(state)
 function start() {
@@ -58,13 +63,17 @@ assert(abandon(shop, shop.serial, save))
 assert(!state.active.replacement)
 assert.deepEqual([shop.stock[1],shop.stock[4]],[2,6])
 const knife = finish()
-assert.equal(level(shop), 12)
+assert.equal(level(shop), 11)
 submit(knife)
 assert.equal(state.silver, 25 + knife.value)
 assert.equal(state.trust.osric, 2)
 assert.equal(introductionFor(state,1),'Recommended by Osric')
 assert.equal(introductionFor({...state,archive:[{...state.archive[0],referral:false}]},1),'')
 assert.equal(introductionFor(state,2),'')
+assert(!acceptCommission(state)) // Osric's introduction cannot bypass the sword gate.
+assert(rest(state))
+assert(produce(shop,1,2))
+assert.equal(level(shop),12)
 assert(acceptCommission(state))
 const sword = finish()
 const rough = { ...sword, results: { ...sword.results, quench: { score: 25 } } }
@@ -283,7 +292,7 @@ for (const job of examples) {
   assert(quote.includes('Due day '+due+' if accepted today'))
   assert(quote.includes(job.fee+' silver'))
   assert(quote.includes(job.minimum ? '≥ '+job.minimum : 'no minimum'))
-  assert(quote.includes(job.type === 3 ? 'one signed dagger' : 'one signed sword'))
+  assert(quote.includes(job.index === 0 ? 'one signed knife' : job.index === 4 ? 'one signed dagger' : 'one signed sword'))
   assert.equal(quote.includes('Masterwork required'),job.index===8)
   assert.equal(quote.includes('deposit on acceptance'),!!job.deposit)
   assert(patronTerms(job,11).join(' ').includes('Due day '+(due+1)))

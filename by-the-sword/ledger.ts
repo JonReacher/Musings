@@ -181,7 +181,7 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
   }
   function orders(visitor = null, button = action) {
     const x = init(s)
-    if (!visitor && learning(s)) return '<p>Village orders follow First Light. Check Overview for work at the master’s bench.</p>'+action('Overview',()=>open(-1))
+    if (!visitor && learning(s) && !offers(s).length) return '<p>Village orders follow First Light. Check Overview for work at the master’s bench.</p>'+action('Overview',()=>open(-1))
     if (!visitor && !offers(s).length)
       return (
         '<p>' +

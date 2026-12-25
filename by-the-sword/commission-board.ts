@@ -2,7 +2,7 @@ import { cashPrice } from './craft'
 import { destination } from './cargo'
 import { courier, trainer } from './assistants'
 import { post } from './cashbook'
-import { learning, decline, stableWork, stablePay } from './apprenticeship'
+import { decline, stableWork, stablePay } from './apprenticeship'
 import { acceptCommission, declineOffer, refusalDays, swordWorkReason, evaluatePatron, fitReport, forgeJob, offers as briefs, introductionFor, selectJob } from './career'
 import { reserved } from './sets'
 import { groups } from './commission-work'
@@ -20,7 +20,7 @@ import { sellGoods, toolQuote } from './toolGoods'
 import './commission-board.css'
 import { types } from './smithy'
 import { requestFits, requestFor, requirements } from './customer-trade'
-import { pairTerms, quoteSet } from './set-trade'
+import { pairAvailable, pairTerms, quoteSet } from './set-trade'
 import { customerBook, receivedRequests } from './customer-book'
 import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
 
@@ -118,7 +118,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
       <h2>${client(job)}</h2><strong>${title(job)}</strong>${cause}<p>“${order ? order.line : job.brief}”</p>
       <div class="orderTerms"><small>Requirements &amp; delivery</small><br>${terms.join('<br>')}<br>Hand over at River Gate.
       ${market ? '<br>Delivery earns standing in '+market.name : ''}</div>
-      ${job.witnessId ? '<p>Recognized your mark on dagger #'+job.witnessId+'</p>' : ''}`
+      ${job.witnessId ? '<p>Recognized your mark on '+types[job.witnessType??3].toLowerCase()+' #'+job.witnessId+'</p>' : ''}`
     if (!village && patronPortrait(job.index) && !job.due) {
       const id = job.cause ? 'meetWatch' : job.index === 1 ? 'meetMara' : 'meetIven'
       const referral = introductionFor(state, job.index)
@@ -240,7 +240,7 @@ export function commissionBoard(state, { atForge, start, test, inspect, changed,
     }
     const sets=()=>{board.close();showSets()}
     const pair=state.pairOrder
-    if(!learning(s)||pair){
+    if(pairAvailable(state)||pair){
       const rider=pair&&courier(s,pair.orderId)
       const ready=pair&&s.sets?.find(set=>{
         const quote=quoteSet(state,set.id,'collector',pair.higher)

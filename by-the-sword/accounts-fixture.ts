@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { assistants, hire } from './assistants'
 import { forge } from './campaign-fixture'
@@ -8,7 +9,7 @@ import { collect } from './supplies'
 import { buyTransport, dispatchTrip, tripQuote } from './trade-trips'
 
 export function crossing() {
-  const s = workshop(22,120)
+  const s = workshop(22,smithingXP(12))
   assert(acceptCommission(s,1))
   return s
 }
@@ -16,7 +17,7 @@ export function crossing() {
 // The smith has enough for two hires and a mixed trade trip, but only
 // the refunded pickup will be in the purse when wages fall due.
 export function evening() {
-  const s = workshop(22,120)
+  const s = workshop(22,smithingXP(12))
   const [mira,aldwin] = assistants
   const sword = forge(s,0,[1,1,1,1])
   s.silver = 155

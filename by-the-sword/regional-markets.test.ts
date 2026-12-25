@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { sellStock } from './apprenticeship'
 import { assistants, hire } from './assistants'
@@ -16,7 +17,7 @@ import { marketPrice, regionalQuote, sellAtMarket } from './regional-markets'
 function bench(seed = 22) {
   const state = newCareer('independent',seed)
   state.signature = {m:16,initials:'A'}
-  Object.assign(state.shop,{xp:120,stock:Array(9).fill(32)})
+  Object.assign(state.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
   forge(state,3,[1,1,1,1])
   forge(state,3,[6,1,1,1])
   rest(state)

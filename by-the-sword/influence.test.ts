@@ -11,10 +11,10 @@ import { drawing, lateWorld, workshop } from './replay-fixture'
 import { acceptRequest, customerQuotes, declineRequest, deliverRequest, requestFits, requestFor, sellToCustomer } from './customer-trade'
 
 const buyer = (s,id:string) => s.customers.buyers.find(b=>b.id===id)!
-const opening = workshop(22,120)
+const opening = workshop(22,smithingXP(12))
 opening.customers!.toolDays = {1:1}
 opening.silver = 12
-forge(opening,3,[1,1,1,1])
+forge(opening,5,[1,1,1,1])
 const quote = customerQuotes(opening,buyer(opening,'edwin'))[0]
 function sale(witness?:string) {
   const s = reload(opening)
@@ -36,14 +36,14 @@ assert(!service(quiet,'mara') && service(mill,'mara') && !service(stall,'mara'))
 assert(!service(stall,'wren'),'Wren still needs a demonstration')
 assert.deepEqual(job(mill,'mara'),job(quiet,'mara'))
 assert.deepEqual(file(mill),mill)
-console.log('Edwin paid 25 for #1. Osric spoke to Mara, Matthias to Wren. No invited guest left no report.')
+console.log('Edwin paid 20 for #1. Osric spoke to Mara, Matthias to Wren. No invited guest left no report.')
 
 const full = sale('sponsor')
 assert.deepEqual(full.customers.showings[0].witnesses,['osric','matthias','ulf','wulfric'])
 assert.deepEqual(full.customers.showings[0].reports.map(r=>[r.via,r.to]),[['osric','mara'],['matthias','wren']])
-assert.equal(full.silver,25)
+assert.equal(full.silver,20)
 assert.equal(accounts(full).spent,12)
-assert.equal(accounts(full).change,13)
+assert.equal(accounts(full).change,8)
 assert(!sellToCustomer(full,quote,guest(full,'edwin','sponsor')))
 assert.deepEqual(full,file(full))
 const table = guest(opening,'edwin','sponsor')
@@ -63,7 +63,7 @@ assert(!sellToCustomer(opening,quote,altered) && !opening.accounts)
 // Aldith knows Wren only in the first draw. A distant connection needs
 // a finer edge. The same observer can still report a weaker sale.
 for (const [seed,score,heard,invited] of [[22,90,true,true],[22,89,true,false],[23,90,false,false]] as const) {
-  const s = workshop(seed,120)
+  const s = workshop(seed,smithingXP(12))
   forge(s,3,[1,1,1,1],[90,90,score])
   assert(sellToCustomer(s,customerQuotes(s,buyer(s,'nell'))[0],guest(s,'nell','collector')))
   assert.equal(s.customers!.showings![0].reports.some(r=>r.to==='wren'),heard)

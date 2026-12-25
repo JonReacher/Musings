@@ -140,9 +140,9 @@ export function strawKnight(
       : 'Forge a piece and bring it here to test.'
     if (!item) return
     const { frame, size } = copyPiece(item, sword, style)
-    const length = [0.83, 0.71, 1, 0.53, 0.72][item.type] ?? 0.78
+    const length = [0.83, 0.71, 1, 0.53, 0.72, 0.43][item.type] ?? 0.78
     frame.scale.setScalar(length / size.x)
-    frame.position.x = length * [0.35, 0.29, 0.19, 0.27, 0.29][item.type]
+    frame.position.x = length * [0.35, 0.29, 0.19, 0.27, 0.29, 0.25][item.type]
     reach = frame.position.x + length * 0.47
     socket.add(frame)
     entered = performance.now()

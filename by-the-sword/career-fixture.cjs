@@ -90,15 +90,18 @@ exports.workshopUrl = (base = process.env.MAKERS_URL || 'http://localhost:3000')
   return url.href
 }
 
-// Restore the previous release's day-one career for regression tests of its
-// original controls and immediate brief. Fresh starts use the real title or
-// workshop URL without this fixture in title and apprenticeship tests.
-exports.legacyOpening = page => page.addInitScript(() => {
+// Restore the previous release's day-one career for control regressions.
+// Tests of Osric's letter need a smith already qualified to receive it.
+exports.legacyOpening = (page, qualified = false) => page.addInitScript(shop => {
   const key = 'makers-career-v2'
   if (!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify({
-    version:14, signature:null, skill:0, silver:0, count:0, archive:[], finish:0, royal:false,
+    version:14, signature:null, skill:0, silver:0, count:0, archive:[], finish:0, royal:false, shop,
   }))
-})
+}, qualified ? {
+  ...exports.career().shop, xpCurve:1, handForged:0, xp:require('./progression.ts').smithingXP(10),
+  end:2, stamina:120, practice:0, stock:[8,0,5,0,0,0,0,0,0],
+  items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}],
+} : undefined)
 
 // Choose the real apprenticeship. Subsequent reloads resume at the bench.
 exports.startGuided = async page => {

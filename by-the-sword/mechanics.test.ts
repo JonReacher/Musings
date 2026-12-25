@@ -11,7 +11,7 @@ assert.equal(s.parts[0].flat().length,4,'Salvage cannot teach Tier II before Smi
 assert.equal(s.parts[1].flat().length,3)
 assert.equal(s.stamina,94)
 assert(!ready(s))
-s.practice=1;s.xp=50
+s.practice=1;s.xp=smithingXP(5)
 assert(ready(s))
 assert(!forge(s,0,[1,1,1,1],seal))
 s.end=4;s.xp=smithingXP(100)
@@ -65,7 +65,7 @@ slots.forEach((row,t)=>row.forEach((_,i)=>{
  if(grade(v)>1)assert.equal(forge(a,t,plan,seal),'')
  a.parts[t][i].push(grade(v))
  assert(forge(a,t,plan,seal))
- const bars=[4,3,2,2,3][t]
+ const bars=[4,3,2,2,3,2][t]
  assert.equal(a.stock[d.mat],10-bars)
  assert.equal(a.stock[1],9)
  assert.equal(a.stamina,120-bars*20-(grade(v)-1)*10)
@@ -77,7 +77,7 @@ slots.forEach((row,t)=>row.forEach((_,i)=>{
 console.log(count,'style combinations passed')
 
 import {time,need,roll,value,lots,record,quoteLot} from './craft'
-for(const t of [0,1,2,3,4]){
+for(const t of slots.keys()){
  for(let k=1;k<=5;k++){
  if(k>1){
  assert(time(t,k)>time(t,k-1))
@@ -87,7 +87,7 @@ for(const t of [0,1,2,3,4]){
  for(let q=1;q<=3;q++)assert(value(t,k,q)>value(t,k,q-1))
  }}
 assert.deepEqual([time(0,1),time(0,5),time(3,1),time(3,5)],[10,20,6,12])
-assert.deepEqual([need(0,1),need(3,1)],[12,10])
+assert.deepEqual(Array.from(slots.keys(),t=>need(t,1)),[12,30,70,10,50,7])
 const counts=[0,0,0,0]
 for(let i=0;i<10000;i++)counts[roll(100,100,i/10000).q]++
 assert.deepEqual(counts,[1000,8000,1000,0])

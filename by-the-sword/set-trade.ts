@@ -1,6 +1,7 @@
 import { courier } from './assistants'
 import { post } from './cashbook'
 import { learning, spreadWord } from './apprenticeship'
+import { forgeLevel, level } from './smithy'
 import { ranks } from './craft'
 import { dismantle, members, memberWeight, pairing, reserved, setValue } from './sets'
 import { awardStanding, claimItem, orderReward, reputation, river } from './transactions'
@@ -18,13 +19,18 @@ export function terms(state, buyer: Buyer, higher: boolean) {
     unlocked: !higher || standing >= negotiatingStanding }
 }
 
+export function pairAvailable(state) {
+  const s = state.shop
+  return !learning(s) && level(s) >= forgeLevel(s,3,1)
+}
+
 export function pairTerms(state, higher: boolean) {
   return { ...terms(state,'collector',higher), price: higher ? 110 : 100 }
 }
 
 export function acceptPair(state, higher: boolean) {
   const { price, minimum, unlocked } = pairTerms(state,higher)
-  if (learning(state.shop) || !unlocked || state.pairOrder) return false
+  if (!pairAvailable(state) || !unlocked || state.pairOrder) return false
   const serial = state.pairSerial = (state.pairSerial ?? 0) + 1
   state.pairOrder = { orderId:'pair-'+serial, higher, minimum, price, buyer:'collector' }
   return true

@@ -9,15 +9,15 @@ import { slots, types } from './smithy'
 const personal = {
   osric: [
     [
-      'My old knife’s been ground so thin you could shave with it. A straight blade for the mill, if you please.',
-      'A straight blade for cutting reeds. The last knife left more gaps in the thatch than the sparrows did.',
+      'A straight blade for my dagger. I carry it on the road to the mill.',
+      'A straight blade for cutting reeds. The last dagger left more gaps in the thatch than the sparrows did.',
       'I’ve a chalk line down the length of that beam. Give me a straight blade and I’ll show you how little wood I waste.'],
     [
       'A short guard for carving pegs. By the hundredth peg I know just where the guard rubs.',
       'I work left-handed. A short guard suits me. Half the smiths in the shire think we’re a rumour.',
       'Cut the guard short. I get my hand into the mill wheel easily enough. I’d like to get it out again.'],
     [
-      'A flax grip for the mill knife. Drop a brown one in the sawdust and you’ll find it barefoot.',
+      'A flax grip for my dagger. Drop a brown one in the sawdust and you’ll find it barefoot.',
       'I’ll take a flax grip. Saw a lad looking for his knife by running a hand through the shavings. Once was enough.',
       'We mend the sluice by lantern light. Give me a flax grip I can see when the lantern goes out.'],
   ],
@@ -31,9 +31,9 @@ const personal = {
       'Plain pommel, please. Last time I leaned over the saddle I came home with a fine pattern in my ribs.',
       'A knife with a plain pommel. If it looks dear, my wife’ll think I sold the pony.'],
     [
-      'The foals keep getting tangled in the hedge. I want a curved blade to cut them loose without cutting them.',
-      'A curved blade, like my thumb here. It’ll slip under a wet girth where my fingers won’t.',
-      'A curved blade for cutting hobbles. When a horse starts to kick, I’ve no time to saw.'],
+      'The foals keep getting tangled in the hedge. I want a drop point blade to cut them loose without cutting them.',
+      'A drop point blade, like my thumb here. It’ll slip under a wet girth where my fingers won’t.',
+      'A drop point blade for cutting hobbles. When a horse starts to kick, I’ve no time to saw.'],
   ],
   matthias: [
     [
@@ -227,7 +227,7 @@ const individual:Record<string,Partial<Record<number,string>>> = {
     2:'A compact axe for the pig pens. I’ve saved enough since the litter went to market.',
   },
   earl: {
-    0:'I’ll have a straight knife like the miller’s. Only don’t tell him I said so.',
+    0:'I’ll have a sheepsfoot knife like the miller’s. Only don’t tell him I said so.',
     1:'A short guard, please. I’ve a blister on my sickle hand and I’d like to keep the other hand sweet.',
     2:'A flax grip for my boy in the far field. I can’t spend another afternoon looking for a knife in the stubble.',
   },
@@ -235,7 +235,7 @@ const individual:Record<string,Partial<Record<number,string>>> = {
     0:'I want a knife with a curved blade for cutting reeds. My last one had more gap than edge.',
     2:'A stepped pommel for my sister. She’ll lose a mitten in the marsh before she lets go of a good knife.',
   },
-  frida: {0:'A straight knife for trimming quills. My last one tore the vellum and the brother very nearly wept.'},
+  frida: {0:'A sheepsfoot knife for trimming quills. My last one tore the vellum and the brother very nearly wept.'},
   wynfrith: {
     0:'The ewes keep tangling in the briars. Give me a curved blade to cut them loose without cutting them.',
     1:'Wolf had two of my lambs and looked at the rest. Make me a compact axe I can swing half asleep.',
@@ -244,7 +244,7 @@ const individual:Record<string,Partial<Record<number,string>>> = {
   wynneth: {1:'A compact axe for kindling. I got the last of the silver selling eggs. The hens are trying their best.'},
   gervase: {1:'A knife with a short guard for my lad out with the hounds. I’d like him to keep all his fingers.'},
   maud: {0:'A short guard, please. My hawk’s had the tassel off my glove and now she’s taken a fancy to my knife.'},
-  tilly: {0:'A straight blade. I’ve promised the reeve a comb of honey. The bees have other plans.'},
+  tilly: {0:'A sheepsfoot blade. I’ve promised the reeve a comb of honey. The bees have other plans.'},
   ida: {2:'A curved blade for pruning the pear trees. Pull, snick, done, with no sawing about.'},
   adam: {1:'A compact axe for splitting staves. Sound quench, please. A cooper knows a cracked thing when he hears it.'},
   dunstan: {0:'Make me the compact axe I’ve drawn on this offcut. Yes, that’s an axe. The wheelwright is not the artist in the family.'},

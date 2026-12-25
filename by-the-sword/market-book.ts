@@ -2,7 +2,7 @@ import { embargo, seasonName } from './seasons'
 import { seasonNews } from './season-news'
 import { towns, type Kingdom } from './atlas/roads'
 import type { Career } from './career'
-import { value } from './craft'
+import { familyOrder, value } from './craft'
 import { demandDays, fallPerSale } from './demand'
 import { confirmAction } from './pad-dialog'
 import { partName } from './partNames'
@@ -102,7 +102,7 @@ export function marketBook(state:Career, changed:()=>boolean) {
     // Compare unmade designs without a sale target or a route to crafting.
     const family=dialog.querySelector<HTMLSelectElement>('#sampleFamily')!
     const design=dialog.querySelector<HTMLSelectElement>('#samplePart')!
-    for(const type of [3,1,2,4,0])family.add(new Option(types[type],String(type)))
+    for(const type of familyOrder)family.add(new Option(types[type],String(type)))
     family.value=String(sample)
     function plan(){
       const type=Number(family.value), part=Number(design.value)

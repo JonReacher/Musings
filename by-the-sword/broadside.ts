@@ -8,7 +8,7 @@ const text = [
   [
     5,
     'V   Choose each part',
-    'Dagger 10 · Axe 30 · Mace 50',
+    'Knife 7 · Dagger 10 · Axe 30 · Mace 50',
     'Polearm 70 · Sword 12 · Each tier adds 15.',
   ],
   [

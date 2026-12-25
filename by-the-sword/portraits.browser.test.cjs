@@ -31,7 +31,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
       await page.waitForSelector(selector+':focus')
     }
     await page.addInitScript(()=>localStorage.setItem('makers-workshop-graphics','low'))
-    await require('./career-fixture.cjs').legacyOpening(page)
+    await require('./career-fixture.cjs').legacyOpening(page,true)
     await page.goto(workshopUrl())
     await page.waitForSelector('#brief0')
     const fresh = await read()
@@ -88,7 +88,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
 
     const apprentice = {...career(),version:14}
     Object.assign(apprentice.shop,{
-      day:8,xp:100,apprentice:{
+      day:8,xpCurve:1,handForged:0,xp:require('./progression.ts').smithingXP(10),apprentice:{
         toolDays:[1,2,3],shoes:true,edwin:'declined',nextDay:7,lateKnives:0,
         asides:[],
       },

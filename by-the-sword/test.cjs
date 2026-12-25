@@ -5,6 +5,7 @@ for (const script of [
   'furnace.browser.test.cjs',
   'save-file.browser.test.cjs',
   'freedom.browser.test.cjs',
+  'knife.browser.test.cjs',
   'customers.browser.test.cjs',
   'dialogue.browser.test.cjs',
   'referrals.browser.test.cjs',

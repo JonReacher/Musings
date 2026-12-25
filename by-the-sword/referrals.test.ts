@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
@@ -9,11 +10,11 @@ import { acceptCommission, declineOffer, deliver, introductionFor, offers, serve
 import { acceptPair, collection } from './set-trade'
 import { rest, advanceMinutes } from './shift'
 
-function knife(seed = 22, scores = [90,90,90]) {
+function blade(seed = 22, scores = [90,90,90], type = 3) {
   const state = newCareer('independent',seed)
   state.signature = {m:16,initials:'A'}
-  Object.assign(state.shop,{xp:120,stock:Array(9).fill(24)})
-  forge(state,3,[1,1,1,1],scores)
+  Object.assign(state.shop,{xp:smithingXP(12),stock:Array(9).fill(24)})
+  forge(state,type,[1,1,1,1],scores)
   return reload(state)
 }
 const buyer = (s,id:string) => s.customers.buyers.find(b => b.id === id)!
@@ -22,7 +23,7 @@ function sell(s,id:string) {
   assert(quote && sellToCustomer(s,quote),id)
 }
 
-const unsold = knife()
+const unsold = blade()
 const publicSale = reload(unsold)
 sell(publicSale,'nell')
 const word = propose(publicSale,'nell','leof')
@@ -50,7 +51,7 @@ assert.deepEqual(reload(publicSale),publicSale)
 console.log('Seed 22 · Only Nell could vouch for #1. A hint, an unsold dagger and a private sale gave no access.')
 
 const paid = (seed = 22, scores = [90,90,90]) => {
-  const s = knife(seed,scores)
+  const s = blade(seed,scores)
   sell(s,'nell')
   return s
 }
@@ -60,11 +61,11 @@ const close = paid(22,[90,89,75])
 assert(!propose(close,'nell','leof') && propose(close,'nell','ulf'))
 const elsewhere = paid(23)
 assert(!propose(elsewhere,'nell','leof') && propose(elsewhere,'nell','mara'))
-const local = knife()
+const local = blade()
 sell(local,'osric')
 assert(!propose(local,'osric','leof') && propose(local,'osric','edwin'))
 assert(!propose(local,'nell','leof'))
-const patron = knife()
+const patron = blade()
 assert(acceptCommission(patron,4))
 const handed = reload(deliver(patron,false,patron.shop.items[0]))
 assert.deepEqual(propose(handed,'nell','leof'),word)
@@ -151,7 +152,7 @@ for (const change of [
 const met = reload(local)
 met.ironPurchase = 0
 assert(!served(met,'wulfric') && propose(met,'osric','wulfric'))
-const privateBuyer = knife()
+const privateBuyer = blade()
 forge(privateBuyer,0,[1,1,1,1])
 sell(privateBuyer,'collector')
 assert(!propose(privateBuyer,'collector','wren'))
@@ -176,7 +177,7 @@ console.log('Other counters, active orders, refusal, budget, stale and missing e
 
 // Accepting an existing letter pauses the invitation. Fulfilling that order
 // closes it without a second payment or erasing who first spoke.
-const letterSale = knife()
+const letterSale = blade(22,undefined,5)
 assert(acceptCommission(letterSale,0))
 const endorsed = reload(deliver(letterSale,false,letterSale.shop.items[0]))
 assert.equal(introductionFor(endorsed,1),'Recommended by Osric')
@@ -199,7 +200,7 @@ assert.equal(introductionFor(finished,1),'')
 assert(!propose(finished,'osric','mara'))
 console.log('A prior commission or stock sale closed first introductions without changing letter terms.')
 
-const watch = knife()
+const watch = blade()
 assert(acceptCommission(watch,2))
 const sword = forge(watch,0,[1,6,6,6],[100,100,100],watch.active)
 const patrol = reload(deliver(watch,false,sword))

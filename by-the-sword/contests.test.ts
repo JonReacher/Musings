@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
@@ -18,7 +19,7 @@ const leof = s => buyer(s,'leof')
 const sailmaker = s => buyer(s,'saewyn')
 const start = newCareer('independent',22)
 start.signature = {m:16,initials:'A'}
-Object.assign(start.shop,{xp:120,stock:Array(9).fill(32)})
+Object.assign(start.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
 forge(start,3,[1,1,1,1])
 assert(sellToCustomer(start,customerQuotes(start,buyer(start,'nell'))[0]))
 assert(introduce(start,propose(start,'nell','leof')!))

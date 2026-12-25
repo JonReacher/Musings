@@ -19,7 +19,7 @@ for (const level of [0,9,10,25,30,40,99,100,125]) {
   }
 }
 const s=fresh()
-s.xp=99
+s.xp=smithingXP(10)-1
 assert.deepEqual(refiningQuote(s,0).yields,[0,3,7,11,15])
 s.stock[1]=1
 assert.equal(refiningQuote(s,1).max,1)

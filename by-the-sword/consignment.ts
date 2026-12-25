@@ -3,7 +3,7 @@ import { assistants, worker, type Assistant } from './assistants'
 import { journeyMinutes, journeyState, names, rebelSeat, routeBetween, type Kingdom } from './atlas/roads'
 import type { Career, Piece } from './career'
 import { post } from './cashbook'
-import { ranks, value } from './craft'
+import { marketVariant, ranks, value, shortBlade } from './craft'
 import { availableStock, recordPurchase, returnDay } from './customer-trade'
 import { nextNeed, type Buyer } from './customers'
 import { demand, recentFamily } from './demand'
@@ -82,7 +82,7 @@ const tastes:Partial<Record<Kingdom,[number,string]>> = {
 function crowd(state:Career, item:Weapon, town:Kingdom) {
   const plain = !item.f && item.parts.slice(1).every(p=>p===1)
   const match = stalls(state).some(l=>l.town===town && !l.arrives && l.item.id!==item.id && pairing([item,l.item]))
-  if (town==='Acworth') return {taste:'Plain working blades',suited:plain && [0,3].includes(item.type)}
+  if (town==='Acworth') return {taste:'Plain working blades',suited:plain && (item.type===0 || shortBlade(item.type))}
   if (town==='Wulfhamstead') return {taste:'Matching guards, pommels or decorated work',suited:!!match || !plain}
   if (town===rebelSeat) return {taste:'Back alley · Higher bids, even from a patron’s rival',suited:true}
   const [type,taste] = tastes[town]!
@@ -119,7 +119,7 @@ export function stallQuote(state:Career, item:Weapon, town:Kingdom, ask:Ask) {
   const sold = recentFamily(state,regionId,item.type)
   const war = embargo(state.shop!)
   const levy = !!war && (item.type===2 || war.town===town && war.weapon===item.type)
-  const shape = (state.customers!.seed >>> [1,2,3,0,4][item.type]) & 1
+  const shape = marketVariant(state.customers!.seed,item.type)
   const preferred = town==='Acworth' || town==='Wulfhamstead' ?
     (item.parts[0]>5) === ((shape===1)===(town==='Acworth')) : false
   const traffic = .8 + Math.min(3,locals)*.1 + (suited ? .32 : 0) + (preferred ? .1 : 0)

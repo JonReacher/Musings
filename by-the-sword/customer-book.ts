@@ -28,10 +28,14 @@ export function receivedRequests(state:Career) {
   if (!state.customers) return []
   const senders = new Set(letters(state).map(j=>j.patronId))
   for (const visit of state.shop!.shift.orders) if (visit.seen || visit.due) senders.add(visit.patronId)
+  // A paid tool order gives the customer a reason to write back when
+  // the smith can make their weapon. Loose sales remain private.
+  for (const receipt of state.shop!.shift.deliveries ?? []) if (receipt.batches) senders.add(receipt.patronId)
   const heir = state.succession
   if (heir) senders.add(state.buybacks?.find(r=>r.dealId===heir.buyback)?.fromId)
   return state.customers.buyers.filter(b=>{
-    if (b.accepted || b.copyOffer) return true
+    if (b.accepted) return true
+    if (b.copyOffer) return !!requestFor(state,b)
     if (!b.sale && !senders.has(b.id) && !approach(state,b.id) && !witnessedWin(state,b)) return false
     return !!requestFor(state,b)
   })

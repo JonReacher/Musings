@@ -1,3 +1,4 @@
+import { shortBlade } from './craft'
 import type { Career, Piece } from './career'
 import { post } from './cashbook'
 import { contestFor, contestReport, entryFee } from './contests'
@@ -83,7 +84,7 @@ export function returnListings(state:Career, archive:Piece[]) {
       continue
     }
     seen.add(piece.id)
-    if (!piece.dealId || (piece.type!==0 && piece.type!==3)) continue
+    if (!piece.dealId || (piece.type!==0 && !shortBlade(piece.type))) continue
     const offer = available(state,piece)
     if (offer) prices.set(piece.id,offer.price)
   }

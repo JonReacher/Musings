@@ -2,7 +2,7 @@ import { finishes, finishBonus, type Career } from './career'
 import { designLevels } from './progression'
 import { need } from './craft'
 import { matchTerms } from './patrol'
-import { matching, villagePay, visitors } from './shift'
+import { matching, orderCount, villagePay, visitors } from './shift'
 import { materials, tiers, types, type Shop } from './smithy'
 
 // Portraits use text nodes. The journal and board render these same lines
@@ -38,9 +38,19 @@ export function patronTerms(job: PatronJob, day: number) {
 // needs the last day on which the Deliver button will still work.
 export function villageTerms(s: Shop, order) {
   const i = order.id
-  const [, , readings, count, days] = visitors[i]
-  const completed = s.shift.deliveries?.filter(o => o.id === i).length ?? 0
-  const line = readings[completed % readings.length]
+  const [, , readings, , days] = visitors[i]
+  const count = orderCount(order)
+  const completed = s.shift.deliveries?.filter(o => o.id === i && o.batches === order.batches).length ?? 0
+  const small = i === 0 ? [
+    'Thirty nails for the mill door. I’ll send word to Edwin if you can fill the order.',
+    'The miller wants another shutter hung. Can you spare thirty nails?',
+    'I’ve three loose boards on the grain wagon. Thirty nails should do it.',
+  ] : [
+    'Osric spoke well of your work. Can you shoe the bay mare?',
+    'The carter’s gelding needs four new shoes before the next run.',
+  ]
+  const linesForJob = order.batches ? small : readings
+  const line = linesForJob[completed % linesForJob.length]
   const pieces = i < 2 ? [] : matching(s,i)
   const have = i < 2 ? s.shift.goods[i] : pieces.length
   const goods = ['nails','horseshoes','marked daggers','sword with a Swept guard'][i]
@@ -48,8 +58,9 @@ export function villageTerms(s: Shop, order) {
   const lines = [
     'Bring '+count+' '+goods+'. '+(i < 2 ? 'Forge → Tools · Any grade.' : 'Forge · Common or better.'),
     have+' / '+count+' in stock · Choose Deliver from stock in Commissions or Journal → Orders.',
-    (order.pay ?? villagePay(s,i))+' silver on delivery · +1 trust · +1 renown'+(i<2?'':' (2 for all Masterwork)')+' within limits',
+    (order.pay ?? villagePay(s,i,order.batches))+' silver on delivery · +1 trust · +1 renown'+(i<2?'':' (2 for all Masterwork)')+' within limits',
     'Deliver by end of day '+due+(order.due ? '' : ' if accepted today')+'. Missing it costs the order, 1 trust and 1 renown.',
   ]
+  if (order.batches) lines.push('On delivery, Trade restocks the ore for this job at the usual price.')
   return { line, lines, have, count, pieces }
 }

@@ -1,3 +1,4 @@
+import { knifeType, shortBlade } from './craft'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 export const emblems=[
@@ -74,6 +75,7 @@ add(new T.CylinderGeometry(r,r,d,48),m,x,y,z).rotation.x=Math.PI/2}
 function ring(x,y,z,r,w,m){add(new T.TorusGeometry(r,w,9,52),m,x,y,z)}
 function oval(x,y,z,w,h,d,m){add(new T.SphereGeometry(1,32,16),m,x,y,z).scale.set(w,h,d)}
 const slices=[[-2.39,1],[-1.55,.97],[3.58,.62],[4.34,.43],[5,0]]
+const knifeCross=[[-.32,0],[-.22,.046],[-.08,.07],[0,.076],[.07,.08],[.19,.085],[.28,.084],[.28,0]]
 const cross=[[-.32,0],[-.254,.056],[-.084,.091],[-.062,.068],[.062,.068],[.084,.091],[.254,.056],[.32,0]]
 // Each strip shares vertices along its length, keeping the transverse creases crisp.
 function ribbon(rows:number[][]){
@@ -90,14 +92,14 @@ function ribbon(rows:number[][]){
 const bladeSurfaces=[edge,steel,channel].map(m=>add(new T.BufferGeometry(),m))
 const bands=[0,1,0,2,0,1,0]
 let lastProfile=0
-function profile(id:number,short=false){
- const key=short?-id:id
+function profile(id:number,short=false,knife=false){
+ const key=knife?10+id:short?-id:id
  if(key===lastProfile)return
  const broad=[1,.72,1.16,1.32,.93,1,.87,1.13,1.25,1.07][id-1]
  const curve=[0,0,0,0,-.23,.5,1.19,-.54,.89,1.57][id-1]
  const flare=[0,-.08,.25,-.4,.73,.06,.4,.02,-.18,.6][id-1]
  // Retain the original four straight designs, including their faceted tips.
- const samples=curve ? Array.from({length:97},(_,i)=>{
+ const samples=curve||knife ? Array.from({length:97},(_,i)=>{
    const t=i/96
    return [-2.39+7.39*t,(1-.34*t-.18*t*t-.48*t**10)]
  }) : short ? [slices[0],[-2.02,1-.03*.37/.84],...slices.slice(1)] : slices
@@ -110,20 +112,26 @@ function profile(id:number,short=false){
      // Hide the root inside compact guards, meeting the original outline just beyond them.
      const width=s*(broad+flare*t*t)
      const scale=short?T.MathUtils.lerp(Math.min(.48,width),width,T.MathUtils.smoothstep(x,-2.39,-2.02)):width
-     for(const [y,z] of [cross[j],cross[j+1]]){
-       points.push([x,center+y*scale,z*face*s])
+     // Knives have a blunt spine and one bevel. The first design drops
+     // the spine to meet a straight cutting edge at the sheepsfoot tip.
+     const tip=knife ? t**[7,2,5,3,12,3,2,5,3,2][id-1] : 0
+     const offset=knife ? [-.28,0,-.12,.09,-.1,.06,.12,.18,.12,.25][id-1]*tip : 0
+     const span=knife ? (1-tip)*(broad+flare*t*t)*(.54+.46*T.MathUtils.smoothstep(t,0,.08)) : scale
+     const section=knife ? knifeCross : cross
+     for(const [y,z] of [section[j],section[j+1]]){
+       points.push([x,center+offset+y*span,z*face*s])
        uv.push((.32-Math.abs(y))*scale,0)
      }
    }
    const g=ribbon(points)
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   strips[bands[j]].push(g)
+   strips[knife && j>0 ? (j===6?2:1) : bands[j]].push(g)
  }
  bladeSurfaces.forEach((o,i)=>{
    o.geometry.dispose()
    const merged=mergeGeometries(strips[i])
-   o.geometry=curve?merged:merged.toNonIndexed()
-   if(!curve)o.geometry.computeVertexNormals()
+   o.geometry=curve||knife?merged:merged.toNonIndexed()
+   if(!curve&&!knife)o.geometry.computeVertexNormals()
  })
  lastProfile=key
 }
@@ -200,7 +208,7 @@ let lastGuard=0, lastSeal=''
 export const guardX = -2.39, metresPerUnit = .82 / (5 - guardX)
 export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=0,values?: number[]){
 age.value=wearAmount
-const [b,g,h,a=1]=parts,short=type===3,classic=!type||short
+const [b,g,h,a=1]=parts,knife=type===knifeType,short=shortBlade(type),classic=!type||short
 while(sword.children.length>originals.length){
  const obj=sword.children.at(-1);sword.remove(obj);obj.geometry.dispose()}
 for(const [i,o] of originals.entries()){
@@ -212,15 +220,15 @@ silver.uniforms.tint.value.set(trim[g-1])
 accents.uniforms.tint.value.set(trim[(classic?a:h)-1])
 cloth.uniforms.tint.value.set(hues[h-1])
 if(classic){
- const cut=short?-1.36:0
- profile(b,short)
+ const cut=knife?-2.12:short?-1.36:0
+ profile(b,short,knife)
  // Keep the root at the guard while drawing. At fixed mass a longer
  // blade has a slimmer section. Keep the existing profile and fittings.
  const draw=!short&&values?values[0]/82:1
  const section=!short&&values?T.MathUtils.clamp(Math.sqrt(values[1]/1.2/draw),.84,1.16):1
  for(const o of bladeSurfaces){
-   o.scale.set(short?.81:draw,short?1.36:section,section)
-   o.position.x=short?.93:guardX*(1-draw)
+   o.scale.set(knife?.55:short?.81:draw,knife?1.22:short?1.36:section,section)
+   o.position.x=knife?guardX*(1-o.scale.x)-cut:short?.93:guardX*(1-draw)
  }
  const sweep=[1,.35,-.6,1.2,.75,0,-1,.55,1.43,-.4][g-1]
  const guard=originals[guardStart],pos=guard.geometry.attributes.position
@@ -236,11 +244,11 @@ if(classic){
    lastGuard=g
  }
  for(const o of originals.slice(guardStart,sealStart)){
- o.visible=o===guard||g===1
- o.position.x=-cut;o.scale.y=(short?.67:1)*[1,.88,1.1,.85,1.12,.78,.91,1.13,.93,1.03][g-1]}
+ o.visible=o===guard||(!knife&&g===1)
+ o.position.x=-cut;o.scale.y=(knife?.32:short?.67:1)*[1,.88,1.1,.85,1.12,.78,.91,1.13,.93,1.03][g-1]}
  // Map both local axes between the same two end points. The lathe
  // is rotated, so its longitudinal axis is local Y, not local X.
- const rear=-4.395+(short?1:0),front=-2.665-cut
+ const rear=-4.395+(knife?1.4:short?1:0),front=-2.665-cut
  const stretch=(front-rear)/(-2.395+4.395)
  const [core,wrap,backBand,frontBand]=originals.slice(bladeEnd,guardStart)
  core.scale.y=stretch
@@ -249,7 +257,7 @@ if(classic){
  backBand.position.x=rear
  frontBand.position.x=front
  for(const o of originals.slice(sealStart)){
- o.position.x=short?-3.7:-4.7
+ o.position.x=knife?-3.3:short?-3.7:-4.7
  o.scale.y=.94+a*.06;o.material=o===originals[sealStart]?accents:o.material}
  for(let i=1;i<=h%4;i++){
  const x=(front+rear)/2+(i-(h%4+1)/2)*.28

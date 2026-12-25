@@ -5,13 +5,14 @@ const {seed,workshopUrl,returnHome} = require('./career-fixture.cjs')
 const {installPad} = require('./pad-fixture.cjs')
 
 buildSync({stdin:{resolveDir:__dirname,contents:`
+  import { smithingXP } from './progression'
   import {workshop} from './replay-fixture'
   import {forge} from './campaign-fixture'
   import {hire,assistants} from './assistants'
   import {buyTransport} from './trade-trips'
   import {consign} from './consignment'
   import {rest} from './shift'
-  const s = workshop(22,120)
+  const s = workshop(22,smithingXP(12))
   forge(s,3,[1,1,1,1])
   forge(s,3,[6,1,1,1])
   rest(s)
@@ -23,7 +24,7 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
   s.shop.shift.minute = 430
   const full = structuredClone(s)
   for (const id of [1,2,3]) consign(full,{id,town:'Acworth',ask:'Fair'})
-  const morning = workshop(22,120)
+  const morning = workshop(22,smithingXP(12))
   forge(morning,0,[1,1,1,1])
   consign(morning,{id:1,town:'Acworth',ask:'Quick'})
   export {s,full,morning}

@@ -84,7 +84,7 @@ export function forageOffer(state) {
   const s = state.shop
   // A penniless apprentice with all their iron in bars can still make
   // and sell nails to pay Nell. The extra ore is never part of her quote.
-  const needsTools = (s.independent && level(s) < 10) ||
+  const needsTools = ((s.independent || firstWeapon(s)) && level(s) < 10) ||
     (s.apprentice?.nellVisit === 0 && !state.silver && !s.shift.goods.some(Boolean))
   const missing = daggerShortfall(s)
   const iron = needsTools && !s.stock[2] ? 1 : missing.iron

@@ -16,7 +16,7 @@ buildSync({
     const s = newCareer('independent',22)
     s.version = 14
     s.signature = {m:16,initials:'A'}
-    Object.assign(s.shop,{xp:120,stock:Array(9).fill(24)})
+    Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(24)})
     forge(s,3,[1,1,1,1])
     sellToCustomer(s,customerQuotes(s,s.customers.buyers.find(b=>b.id==='nell'))[0])
     introduce(s,propose(s,'nell','leof'))

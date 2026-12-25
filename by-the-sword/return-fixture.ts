@@ -1,3 +1,4 @@
+import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { forge, smith } from './campaign-fixture'
 import { acceptCommission, deliver } from './career'
@@ -16,7 +17,7 @@ export function reported() {
   const s = newCareer('independent',22)
   s.version = 14
   s.signature = {m:16,initials:'A'}
-  Object.assign(s.shop,{xp:120,stock:Array(9).fill(32)})
+  Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
   forge(s,3,[1,1,1,1])
   assert(sellToCustomer(s,customerQuotes(s,buyer(s,'nell'))[0]))
   assert(introduce(s,propose(s,'nell','leof')!))
@@ -53,7 +54,7 @@ export function swallows(seed=22) {
   const s = newCareer('independent',seed)
   s.version = 14
   s.signature = {m:16,initials:'A'}
-  Object.assign(s.shop,{xp:120,stock:Array(9).fill(32)})
+  Object.assign(s.shop,{xp:smithingXP(12),stock:Array(9).fill(32)})
   assert(acceptPair(s,false))
   const a = forge(s,3,[1,1,1,1],[80,80,80])
   const b = forge(s,3,[1,1,6,1],[80,80,80])

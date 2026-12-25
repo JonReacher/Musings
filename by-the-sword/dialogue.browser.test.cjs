@@ -57,6 +57,11 @@ const { installPad } = require('./pad-fixture.cjs')
       return ids.length
     },portraits)
     assert.equal(seen,150)
+    assert.equal(await page.locator('[data-brief="personal-osric"]').count(),0)
+    start.shop.xp = require('./progression.ts').smithingXP(10)
+    await page.evaluate(c=>localStorage.setItem('makers-career-v2',JSON.stringify(c)),start)
+    await page.goto(workshopUrl())
+    await book()
     await review('osric')
     const wish = await page.innerText('.wish')
     await shot('osric')
@@ -77,9 +82,10 @@ const { installPad } = require('./pad-fixture.cjs')
     // Fill seven of Earl's orders, using the real receipts for the eighth.
     buildSync({
       stdin:{resolveDir:__dirname,contents:`
+        import { smithingXP } from './progression'
         import { workshop, fill } from './replay-fixture'
         import { requestFor } from './customer-trade'
-        const state = workshop(3,120)
+        const state = workshop(3,smithingXP(12))
         const b = state.customers.buyers.find(b=>b.id==='earl')
         for (let i=0;i<7;i++) fill(state,requestFor(state,b))
         export default state`},
@@ -90,7 +96,7 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.reload()
     await book()
     await review('earl')
-    assert.match(await page.innerText('.wish'),/dagger with a chestnut grip.*a flax grip and a short guard/)
+    assert.match(await page.innerText('.wish'),/knife with a chestnut grip.*a flax grip and a short guard/)
     assert.match(await page.innerText('.customerRequest'),/From #7 · Chestnut grip → Flax grip/)
     await shot('returning')
     await page.route('**/portraits/osric.webp',route=>route.abort())
