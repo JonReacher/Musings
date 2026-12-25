@@ -65,7 +65,7 @@ const fixture = buildSync({
     assert.equal(await pins.count(),0)
     assert(await page.isVisible('#aim'))
     assert(await page.isHidden('#lookHelp'))
-    assert.deepEqual(await page.locator('#meters span').allTextContents(),['0 silver','Reputation 0/100'])
+    assert.deepEqual(await page.locator('#meters span').allTextContents(),['0 silver','River Gate 0/100'])
     assert.equal(await page.locator('#meters :is(button,[tabindex]),#purse').count(),0)
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
 
@@ -109,7 +109,7 @@ const fixture = buildSync({
     assert.equal(await pins.count(),0)
     assert(await page.isVisible('#aim'))
     assert(await page.isHidden('#lookHelp'))
-    assert.deepEqual(await page.locator('#meters span').allTextContents(),['0 silver','Reputation 0/100'])
+    assert.deepEqual(await page.locator('#meters span').allTextContents(),['0 silver','River Gate 0/100'])
     assert.equal(await page.locator('#meters :is(button,[tabindex]),#purse').count(),0)
     // Interrupt a real workshop walk after it has begun. A released key or
     // centred stick must not resume it, open Trade or leave Walking visible.

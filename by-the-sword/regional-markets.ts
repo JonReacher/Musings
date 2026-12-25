@@ -1,3 +1,4 @@
+import { markRate, publicWork } from './identity'
 import { marketVariant } from './craft'
 import { post } from './cashbook'
 import { spreadWord } from './apprenticeship'
@@ -33,7 +34,7 @@ export function marketPrice(state:Career, regionId:string, type:number, part:num
   const preferred = grade(part) + ((variant === 0) === local ? 0 : 5)
   const war = embargo(state.shop!)
   const muster = war?.town===market.kingdom && war.weapon===type ? musterPremium : 0
-  const premium = (part === preferred ? 10 : 6) + muster + Math.min(5,Math.floor(reputation(state,regionId)/10))
+  const premium = Math.max(0, Math.round(value*markRate(state.shop!,type)/100)) + (part === preferred ? 10 : 6) + muster + Math.min(5,Math.floor(reputation(state,regionId)/10))
   const {count,discount,recovery} = demand(state,regionId,type,part,premium)
   const bonus = premium - discount
   const base = Math.round(value*.4)
@@ -79,6 +80,7 @@ export function sellAtMarket(state:Career, preview:Quote) {
   spreadWord(s,item)
   absorb(s,q.regionId,item.type)
   recordDemand(state,q.regionId,item)
+  publicWork(state,item)
   advanceWork(state,marketMinutes)
   return true
 }

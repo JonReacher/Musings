@@ -1,6 +1,6 @@
 # By The Sword · Sandbox roadmap
 
-The [four-phase gameplay expansion](GAMEPLAY_EXPANSION.md) follows the numbered sandbox work. Phases 1 and 2 are implemented. Continue with Phase 3, reputation and professional identity. Preserve [earned trading rights and drawings](GAME_DESIGN.md#exploration-and-technical-discovery). Keep sandbox, expansion and UX numbering separate.
+The [four-phase gameplay expansion](GAMEPLAY_EXPANSION.md) follows the numbered sandbox work. Phases 1–3 are implemented. See [professional identity](GAME_DESIGN.md#reputation-and-professional-identity) and the [comparison of seven histories](CAREER_PACING.md#phase-3-with-different-manufacturing-histories). Phase 4, living world and weapon outcomes, is pending. Preserve [earned trading rights and drawings](GAME_DESIGN.md#exploration-and-technical-discovery). Keep sandbox, expansion and UX numbering separate.
 
 **Separate UX proposals:** [UX-01–UX-10](UX_ROADMAP.md) are discrete optional presentation/interaction improvements, *not* sandbox session numbers. Their linked visual examples are illustrative only. Preserve the existing gameplay roadmap while implementing them one at a time.
 

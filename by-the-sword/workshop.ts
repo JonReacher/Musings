@@ -57,10 +57,12 @@ import {earnedThisWeek,river} from './transactions'
 import {recipeBook} from './recipe-book'
 import {stations} from './stations'
 import type {WorkshopDefinition} from './room'
+import {practice} from './identity'
+import {identityBook} from './identity-book'
 import {materials as mat,forgeCost,types,tiers,perks,level,points,limit,ready,salvageMetal,refiningCosts,canRefine,refine,smelt} from './smithy'
 
 const knifeLevel=need(knifeType,1)
-const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Commissions',13:'Recipe book',14:'Accounts'}
+const panelNames: Record<number,string> = {5:'Inventory',6:'Perks',7:'Production',8:'Commissions',13:'Recipe book',14:'Accounts',15:'Professional identity'}
 for(const station of stations){
  if(station.panel!==null)panelNames[station.panel]=station.id==='display'?'Finest stock':station.name
 }
@@ -159,7 +161,9 @@ function plannedCost(){
  const order=(learning(s)||s.independent)&&!state.active?{type:level(s)<10?knifeType:3}:job()
  const type=order?.type??0
  const tier=Math.max(order?.tier??1,(order?.material??4)-3)
- return forgeCost(type,tier,billets.some(b=>bundles(s,b.id)>0))
+ const cost=forgeCost(type,tier,billets.some(b=>bundles(s,b.id)>0))
+ cost.energy-=practice(s,type)
+ return cost
 }
 function next(): [number,string,string?] {
  const task=apprenticeTask(state) ?? workshopTask(s)
@@ -330,6 +334,7 @@ function records(){
  const progress=s.apprentice??s.independent
  const sale=progress?.sale
  const history=[
+   ...(state.customers?.buyers??[]).flatMap(b=>b.barter?[{day:b.barter.day,id:b.id,name:b.name,detail:'Exchanged #'+b.barter.weapon.id+' for a drawing'}]:[]),
    ...state.archive.map(p=>({day:p.day,id:p.patronId,name:p.client,detail:p.title??p.name})),
    ...(s.shift.deliveries??[]).map(o=>({day:o.day,id:o.patronId,name:client(o),detail:title(o)+' · '+o.pay+' silver'})),
    ...(state.setSales??[]).map(p=>({day:p.day,id:p.quote.buyer,name:p.client,detail:p.quote.name})),
@@ -661,6 +666,7 @@ function perksPanel(){
  return spread(['Endurance','<p>'+goal(s)+'</p>'+'<p>Endurance '+s.end+' · +'+(s.end*10)+'% XP<br>Learning limit '+limit(s)+' · '+s.xp+' XP'+(level(s)<limit(s)?' · '+(smithingXP(level(s)+1)-s.xp)+' to next level':'')+'</p>'+
  action('Raise Endurance · '+points(s)+' points',()=>{s.end++;commit('Learning limit raised')},points(s)>0,'raise')+
  '<div class="by">Earn a point every 15 levels. Nails train to 10, horseshoes to 25. Finish all three stages yourself to train up to 50 levels past the design difficulty.</div>'+
+ action('Maker’s mark · '+s.identity.overall+' overall recognition',()=>open(15),true,'identity')+
  '<p>River Gate renown '+s.shift.rep+'/100 · +'+earnedThisWeek(s,river)+'/'+weeklyLimit+' this week<br>'+
  s.handForged+' weapons by hand · Standing limit '+standingLimit(s.handForged,s.priorStanding)+
  '<br>First 10 open. Beyond that, allow '+Math.max(5,s.priorStanding??0)+' plus one per pair made by hand.</p>'+
@@ -687,7 +693,7 @@ function render(){
  buttons.clear()
  init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
  shop.dataset.station=String(tab)
- $('meters').innerHTML='<span>'+state.silver+' silver</span><span>Reputation '+s.shift.rep+'/'+fullStanding+'</span>'
+ $('meters').innerHTML='<span>'+state.silver+' silver</span><span>River Gate '+s.shift.rep+'/'+fullStanding+'</span>'
  const name=tab===-1?'Journal':tab===-2?'Workshop':panelNames[tab]
  const header='<div id="funds"><b id="balance">'+state.silver+' silver</b><span class="energy">'+s.stamina+' stamina</span><strong>'+name+'</strong><span class="deskSkill">Smithing '+level(s)+' · '+s.xp+' XP</span><span id="deskTime">D'+s.day+' · '+clock(s).slice(0,5)+'</span>'+action('× Close',closeDesk,true,'shut','link')+'</div>'
  const nav=tab!==2?'':'<div class="deskNav"><div class="categoryBar" role="group" aria-label="Trade">'+
@@ -701,7 +707,8 @@ function render(){
    4:rest,5:pack,6:perksPanel,7:book.staff,
    9:()=>'<img style="width:100%" src="'+paper+'" alt="Ye Smith’s Calling · A guide to the trade">',
    10:()=>'<img style="width:100%" src="'+market+'" alt="Market rates by quality in silver">',
-   11:refreshments,12:exhibit,13:()=>recipeBook(s,supplyIcon),14:accountsPage
+   11:refreshments,12:exhibit,13:()=>recipeBook(s,supplyIcon),14:accountsPage,
+   15:()=>identityBook(state,action('Back to Perks',()=>open(6),true,'backToPerks'))
  }
  const content=expanded&&!stationPage?pages[tab]():''
  $('purse')?.remove()

@@ -1,3 +1,4 @@
+import { publicWork } from './identity'
 import { patronLots } from './rare-stock'
 import { knows, learn, welcomeClient, admit, patronDrawing } from './discovery'
 import { knifeType, nominal, need } from './craft'
@@ -593,6 +594,7 @@ export function recordDelivery(state:Career, job:Brief, item, result:ReturnType<
   const trustGain = result.late ? 0 : strong ? 2 : 1
   const trust = { ...state.trust, [patronId]: (state.trust?.[patronId] ?? 0) + trustGain }
   const standing = awardStanding(state, regionId, result.standing)
+  publicWork(state,item,patronId,true,result.late)
   const repeated = state.archive.filter((p) => p.title === title).length
   const gain = repeated >= 2 && !excellent ? 0 : trial ? 2 : 1
   const dealSerial = (state.dealSerial ?? 0) + 1

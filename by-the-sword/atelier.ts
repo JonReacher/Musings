@@ -1,6 +1,7 @@
 import { knows } from './discovery'
 import {benefit,suits,treatedStats,treatment as rareMaterial} from './rare-stock'
 import {confirmAction} from './pad-dialog'
+import {practice} from './identity'
 import {cashBid} from './merchant'
 import {familyOrder,knifeType,shortBlade} from './craft'
 import {fenRoute} from './season-news'
@@ -173,7 +174,7 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
      info=set?'Reserved · '+set.name:item.returnDeal?'Heirloom · Keep or pair':'Appraisal · '+(item.value||5)+' silver'
      if(!set&&!item.returnDeal){
        const bid=cashBid(state,item)
-       info+=' · '+bid.remaining+' more wanted'
+       info+=' · '+bid.remaining+' more wanted'+(bid.mark?' · Mark '+(bid.mark>0?'+':'')+bid.mark+' pts':'')
        sale=bid.remaining?'<button id="sellA">Sell for cash · '+bid.price+' silver</button>':
          '<button disabled>Market full · Day '+(s.day+1)+'</button>'
      }
@@ -213,6 +214,8 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
  const usable=(slot:number,v:number)=>knows(s,t,slot,v)&&l>=forgeLevel(s,t,grade(v))
  if(!reservedPiece)for(let i=0;i<p.length;i++)if(p[i]&&!usable(i,p[i]))p[i]=0
  const d=design(t,p.map(v=>v||1),sources.get(t))
+ const experience=practice(s,t)
+ d.energy-=experience
  const extras=Object.keys(s.discovery?.supplies??{}).filter(id=>s.discovery.supplies[id]>0&&suits(t,id))
  if(!extras.includes(additions.get(t)))additions.delete(t)
  const extra=rareMaterial(additions.get(t))
@@ -315,7 +318,7 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
  })
  return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" '+(requested?'data-requested ':'')+'aria-label="'+partName(t,j,v)+' '+row[j]+(requested?' requested':'')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=stats?
- '<div class="eyebrow">'+('Smithing '+l+' / Difficulty '+d.d)+'<span>'+(l<required?'Locked':'Max · '+ranks[normal])+'</span></div>'+(draft?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):''
+ '<div class="eyebrow">'+('Smithing '+l+' / Difficulty '+d.d+(experience?' · Practice '+experience+'/4':''))+'<span>'+(l<required?'Locked':'Max · '+ranks[normal])+'</span></div>'+(draft?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):''
  if(billets.some(b=>b.material===d.mat)){
    const extra=forgeCost(t,1,true).bars
    const bars=forgeCost(t,1).bars

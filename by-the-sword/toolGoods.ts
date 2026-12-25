@@ -1,3 +1,4 @@
+import { utilityTrade } from './identity'
 import { hasTrade } from './discovery'
 import { absorb, toolBid, toolKind } from './merchant'
 import { journeyState } from './atlas/roads'
@@ -78,6 +79,7 @@ export function sellGoods(user, i, n) {
   s.shift.goods[i] -= qty
   lots(s)
   post(user,'sales',sale,jobs[i].name+' × '+qty)
+  utilityTrade(user,n)
   const paid = 'Sold ' + qty + ' · +' + sale + ' silver'
   if (user.customers && !user.customers.toolDays?.[i]) {
     const days = user.customers.toolDays ??= {}

@@ -1,3 +1,4 @@
+import { practice } from './identity'
 import { knows, learn, draw } from './discovery'
 import {designLevels,smithingLevel,smithingXP} from './progression'
 import {creditLessons,spareStamina,spareStock} from './opening'
@@ -39,6 +40,7 @@ export function fresh(){
  parts:slots.map(row=>row.map(()=>[1])),items:[{type:0,tier:2,name:'River watch relic'},{type:1,tier:2,name:'Abandoned axe'}] as any[],equipped:null as any,serial:0}
 }
 export type Shop=ReturnType<typeof fresh> & {
+ identity?:import('./identity').Identity
  discovery?:import('./discovery').Discovery
  pressure?:import('./merchant').Pressure
  priorStanding?:number
@@ -162,7 +164,7 @@ export function forgeLevel(s:Shop,type:number,tier:number){
 export function canForge(s:Shop,t:number,p:number[],stamp:any,count:number,source?:string){
  if(!slots[t]||!Number.isInteger(count)||count<1||count>5||s.pending.length)return false
  const {tier,mat,bars,charcoal,energy}=design(t,p,source)
- return !!stamp&&ready(s)&&level(s)>=forgeLevel(s,t,tier)&&spareStamina(s)>=energy*count&&
+ return !!stamp&&ready(s)&&level(s)>=forgeLevel(s,t,tier)&&spareStamina(s)>=(energy-practice(s,t))*count&&
  s.stock[1]>=charcoal*count&&s.stock[mat]>=bars*count&&
  (!source || (billet(source)?.material===mat&&bundles(s,source)>=count))&&
  p.length===slots[t].length&&p.every((x,i)=>partName(t,i,x)&&knows(s,t,i,x))}

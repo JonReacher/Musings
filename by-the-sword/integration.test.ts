@@ -21,7 +21,7 @@ const plain = [1,1,1,1]
 // The first good gift earns enough standing for Edwin. Saving at the
 // courier's arrival must not be a condition of getting tomorrow's visit.
 for (const departure of [1350,1380,1381]) {
-  const state = workshop(20)
+  const state = workshop(59) // Edwin wins the expanded sender draw when eligible.
   state.silver = 1
   until(state,21)
   clearUnsigned(state)

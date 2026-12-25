@@ -1,3 +1,4 @@
+import { markRate } from './identity'
 import type { Career } from './career'
 import { journeyState, names, type Kingdom } from './atlas/roads'
 import { admit, draw, hasTrade, knows, learn } from './discovery'
@@ -27,12 +28,11 @@ export function rumour(state:Career,town:Kingdom) {
   const s=state.shop!, book=s.discovery
   if (!book || draw(book.seed,s.day,400)>.44) return ''
   const place=names[Math.floor(draw(book.seed,s.day,401)*names.length)]
-  const {goods,master,craft}=trades[place]
+  const {goods,craft}=trades[place]
   const speaker=profiles.get(trades[town].master)!.name
-  const witness=profiles.get(master)!.name
   const lines=[
     'A carter from '+place+' described a piece of '+treatments[goods].name.toLowerCase()+'. He swore the lot was gone before dinner.',
-    'I saw a drawing bearing the seal of '+witness+'. '+craft+' are their speciality over in '+place+'.',
+    'I saw a drawing bearing the seal of '+place+'. '+craft+' are their speciality there.',
     'A traveller spoke of a '+types[trades[place].type].toLowerCase()+' from '+place+'. They say the local masters sometimes teach in exchange for good work.',
   ]
   return speaker+' · “'+lines[Math.floor(draw(book.seed,s.day,402)*lines.length)]+'”'
@@ -62,7 +62,15 @@ export function localOffers(state:Career):Offer[] {
   const tier=rarity<.045 ? 5 : rarity<.18 ? 4 : rarity<.48 ? 3 : 2
   sheet('visitor',t,j,tier+(tier<5 && roll(3)<.35 ? 5 : 0))
   if (exchangeStock(state).length) sheet('lesson',type,slot,10,true)
-  if (book.claimed[town]!==day && roll(4)<treatments[goods].chance)
+  // One extra chance of a family drawing, linked to a real public
+  // example. The same daily stock and single-lot claim still apply.
+  const family=s.identity?.families[type]
+  const standing=Math.max(0,markRate(s,type))
+  if (family?.example && roll(5)<.06+standing*.02) {
+    const other=Math.floor(roll(6)*slots[type].length)
+    sheet('invitation',type,other,5)
+  }
+  if (book.claimed[town]!==day && roll(4)<treatments[goods].chance*(1+standing*.08))
     list.push({town,day,key:'shipment',price:treatments[goods].price,goods})
   return list
 }

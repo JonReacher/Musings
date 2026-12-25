@@ -1,3 +1,4 @@
+import { markRate } from './identity'
 import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
@@ -135,7 +136,8 @@ assert.equal(sale.muster,8)
 assert(sellAtMarket(local,sale))
 assert.equal(local.silver,cash+sale.paid)
 assert(!sellAtMarket(file(local),sale))
-assert.equal(price(local),price(summer)-3)
+// At a 100-silver appraisal each point on the mark adds one silver.
+assert.equal(price(local)-Math.max(0,markRate(local.shop,0)),price(summer)-Math.max(0,markRate(summer.shop,0))-3)
 const other = workshop(23)
 other.silver = 200
 const [mira] = assistants
@@ -214,7 +216,7 @@ assert.equal(winter.shop!.shift!.rep,original.shop.shift.rep)
 assert.deepEqual(winter.trust,original.trust)
 assert.deepEqual(winter.customers!.showings,original.customers.showings)
 // Season changes leave relationships intact. New mail follows its own calendar.
-const people = world => world.buyers.map(({enquiry,...buyer})=>buyer)
+const people = world => world.buyers.map(({enquiry,visit,met,...buyer})=>buyer)
 assert.deepEqual(people(winter.customers),people(original.customers))
 assert.deepEqual(pledged(winter)?.accepted?.terms,promise)
 assert.deepEqual(names.map(n=>routeBetween(n,rebelSeat)),routes)

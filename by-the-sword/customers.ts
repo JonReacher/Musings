@@ -1,3 +1,4 @@
+import { traitsFor } from './relationships'
 import type { Kingdom } from './atlas/roads'
 import type { Career, Piece } from './career'
 import { fullRoster, profiles } from './roster'
@@ -7,6 +8,7 @@ import type { Stage } from './workpiece'
 
 type Need = { type:number; line:string; slot:number; part:number }
 export type CustomerRequest = {
+  visit?:import('./relationships').Visit
   patronId:string; need:Need; stage:Stage; minimum:number; price:number; budget:number
   tier?:number // Minimum design tier. Older agreements have only their named fittings.
   contrast?:{slot:number; part:number; from?:number}
@@ -27,6 +29,10 @@ export type Buyer = {
   repeats?:Purchase[]
   accepted?:Agreement
   enquiry?:number
+  visit?:import('./relationships').Visit
+  barter?:{day:number;weapon:Piece}
+  met?:{day:number; reason:string}
+  traits?:import('./relationships').Traits
   copyOffer?:CustomerRequest
   declinedUntil?:number
 }
@@ -82,7 +88,7 @@ export function customerWorld(seed:number): Customers {
     const contacts = [...ties,pick(distant)]
     const need = {...pick(needs.slice(0,2))}
     const budget = Math.round(purse * pick(purseDraws)) + household
-    return {id,name,role,faction,regionId,town,contacts,need,budget,stage,laterNeeds:laterNeeds(needs,need).map(n => ({...n}))}
+    return {id,name,role,faction,regionId,town,contacts,need,budget,stage,traits:traitsFor(seed,id),laterNeeds:laterNeeds(needs,need).map(n => ({...n}))}
   })
   const world:Customers = {seed,buyers}
   if (!validNetwork(world)) throw Error('Invalid customer network')
@@ -119,6 +125,7 @@ export function restoreCustomers(state:Career) {
   // above all three old draws. Preserve custom budgets and signed terms.
   for (const b of world.buyers) {
     const profile = profiles.get(b.id)
+    b.traits ??= traitsFor(world.seed,b.id)
     if (profile?.household && purseDraws.some(f => Math.round(profile.purse*f) === b.budget))
       b.budget += profile.household
   }

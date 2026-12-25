@@ -296,7 +296,7 @@ The lines under the customer’s words tell you what to make, where to deliver i
 
 - **Named commissions.** Accept to start the clock. A preferred score helps your reputation. A required score must be met in every listed stage. Take Lady Mara’s sword to **Trade → Inventory → Commissions → Deliver · Review finish**. Her 6 silver up front leaves 24 of the fee to collect, plus the sword’s stock value. Choose River mist and deliver on time for another 5. A late handover still pays the balance and stock value.
 - **Village orders.** Check the quantity at **Trade → Inventory → Commissions**. Make up any shortfall and choose **Deliver from stock** by the end of the day shown. The order expires the following morning.
-- **Personal and repeat requests.** In a received request in **Commissions**, compare the fixed price with any separate offer for stock. Check the fittings and minimum score under the quote. Deliver in Customers for the agreed total. There’s no deadline.
+- **Personal and repeat requests.** In a received request in **Commissions**, compare the fixed price with any separate offer for stock. Check the fittings and minimum score under the quote. Deliver in Commissions for the agreed total. There’s no deadline.
 
 ### Customers across twelve towns
 
@@ -325,17 +325,31 @@ A Fine customer sale earns one point of local standing and a Masterwork earns tw
 
 **Perks** shows your River Gate renown, weekly earnings, current limit and play time when each higher-tier customer offer first appeared. Each region can gain 14 points per game week, to a maximum of 100. The first ten are open immediately. After that the limit is five plus one for every two weapons you forge completely by hand. For example, at 50 weapons the limit is 30. Selling at the limit still pays silver. Try building standing in another town or keep a fine piece for next week.
 
+### Your maker’s mark
+
+Open **Perks → Maker’s mark**. On the left, check overall recognition, the last eight changes, craftsmanship, reliability, prestige and regional standing. On the right, compare the six weapon families. The HUD shows River Gate standing. **Overall recognition keeps growing past 100.**
+
+- **Made** counts weapons you finished at all three stations yourself. Each four finishes earn one practice rank in that family. Each rank saves one stamina and makes timing a little easier. All six families can reach Master at 16. Smithing, drawings and your hammer, quench and grind still decide what you can make and how well it turns out.
+- **Renown** comes from public work. You can master a weapon in private while buyers know you for something else. Make a signed axe for stock and sell it to start building a name for axes. Two ordinary Common axes can clear the uncertainty discount. Repeated basic sales soon draw little notice.
+- **Mark** shows percentage points on the local merchant’s cash rate. A strong name also helps stall sales and can improve personal offers. A market can still fill up. Try a different family or send the next piece to another town.
+
+Your specialty can change as you work. The workshop looks at your last 32 personal finishes and the market looks at your last 32 public weapon results. Earned practice stays with you. A reputation for swords will bring more sword work, while buyers still ask about other weapons. You can keep a varied trade or build several masteries. Nobody asks you to pick a career path.
+
+A personally made Masterwork, an advanced design or a rare material can attract a collector once people see the piece. Buying supplies or drawings alone earns no recognition. Selling rough work, missing a deadline or breaking a witnessed promise can hurt your name. Check your record after a patrol or a witnessed cutting contest too.
+
+**Read a collector’s offer before accepting.** Some buyers remember a particular piece by number. They may offer an extra lot on delivery. Others will trade a drawing for a free, unequipped Masterwork you made yourself. Confirming that exchange hands over the weapon and closes the request without silver. You can take the paid job instead. The Journal records exchanges and the Blueprint archive keeps the drawing.
+
 ### Requests and repeat work
 
 Open a personal request under **Commissions** and choose **Review offer & stock** to compare current bids with the fixed price for the requested piece.
 
-**Higher tiers pay more.** As you acquire drawings and improve Smithing, look for [tiers II–V](docs/CAREER_PACING.md) at Smithing 50, 70, 80 and 100. They need 15, 30, 50 and 85 River Gate renown or standing in the buyer’s region, respectively. Each buyer has a limit based on their station and available silver. Earl still wants a working knife. Aldith can pay 41, 58, 75, 92 or 110 silver for the same dagger from Tier I through V. If a better price is within reach, check what you need before accepting.
+**Higher tiers pay more.** As you acquire drawings and improve Smithing, look for [tiers II–V](docs/CAREER_PACING.md) at Smithing 50, 70, 80 and 100. They need 15, 30, 50 and 85 River Gate renown or standing in the buyer’s region, respectively. Each buyer has a limit based on their station and available silver. Their purse can change with the week or a summer levy. Look for the reason for their visit, your trust and any premium in the offer. A new visit can bring a different price. Earl still wants a working knife. The base offers for the same dagger run from 41 through 58, 75, 92 and 110 silver for tiers I through V. If a better price is within reach, check what you need before accepting.
 
-**Court and estate work.** At 50 standing a Tier IV sword pays 365 silver and a Tier IV polearm pays 282. At 85 standing the Tier V prices are 442 and 342 silver. A proven smith can earn up to six more. Lady Mara, Lady Enid and Meriel can always afford Tier IV. Their estates sometimes stretch to Tier V swords. King Edric, King Markus and Queen Ysabel always have enough for Tier V. The usual introductions and Smithing requirements still apply.
+**Court and estate work.** At 50 standing a Tier IV sword starts at 365 silver and a Tier IV polearm pays 282. At 85 standing the Tier V prices are 442 and 342 silver. A proven smith can earn up to six more. A landed household can usually pay for Tier IV and sometimes stretch to Tier V. Royal purses can cover the finest swords. Your mark can add to the offer within the buyer’s means. The usual introductions and Smithing requirements still apply.
 
 1. Choose **Accept request** to fix the price, minimum tier, fittings and score. There’s no deposit or deadline. A buyer normally wants 75 in one stage. A score of 90 or more on a piece they bought or heard about through a recommendation sets the new minimum at 90.
 2. At the Forge, **Make for stock**. A diamond marks requested parts. Keep those fittings and use a free slot to reach the tier. For example, pair a stepped pommel with a Tier III blade to make a steel dagger. The highest part sets the [metal and stamina cost](#recipe-book). You can also use an existing signed weapon. Check **Stock** for any shortfall. One more pass at the wheel may save a weak grind. Keep a piece worth more than the agreed price for another buyer.
-3. Return to **Commissions** and choose **Deliver** to get paid. Open **Collection** for the agreed terms and receipt. From the next day, look for **Repeat** beside the buyer. They may need a different weapon or want a detail that distinguishes it from the last one.
+3. Return to **Commissions** and choose **Deliver** to get paid. Open **Collection** for the agreed terms and receipt. From the next day, the buyer can send a repeat request. They may need a different weapon or want a detail that distinguishes it from the last one.
 
 **Decline request** or **Release request** keeps an ordinary request away for at least three days. You keep your stock and other work.
 
@@ -345,11 +359,11 @@ Run [the comparison](requests.test.ts) and [three rounds of sales](customers.tes
 
 Open a received request in **Commissions** with a signed weapon ready to sell or deliver. Choose **Witness at handover** before confirming. Left and right change the guest on a controller. Leave the default to invite nobody.
 
-- **One free guest.** Try selling horseshoes to meet Edwin, then offer him a knife. Invite Osric to get word to Lady Mara, or Matthias to reach Wren. Mara notices the quench and Wren the grind. Aim for 75 in the relevant stage. A distant messenger needs 90.
-- **Sponsor a showing.** Spend 12 silver to bring the buyer’s four contacts to Matthias’s table. Check who will hear about this sale before you pay. You need the silver in advance. You pay once at handover. Wren allows one guest and keeps quiet herself.
+- **One free guest.** A guest may pass on news about the piece. Aim for 75 in the relevant stage. A distant messenger needs 90.
+- **Sponsor a showing.** Spend 12 silver to bring guests to a market table. The preview warns you if a promise is at risk. You need the silver in advance. You pay once at handover. Wren allows one guest and keeps quiet herself.
 - **Pledge one job.** Look for Service beside a patron’s name. Show Wren a dagger in Inventory first. When the buyer has room in their budget, compare the regular request with the price for first call. Pledge to deliver before selling to their rival in Customers. Make the requested piece by hand with at least 90 in the chosen stage to earn the higher fee. The smith can pledge to one side at a time. **Decline service** keeps ordinary work open.
 
-With Mara’s promise outstanding, sell privately to Wren or let Osric watch the handover. If Osric tells Mara, the Household stops offering service. The agreed price still stands. To regain trust, bring Mara a regular request you forged yourself with a quench of 90 or better. The same rule works in reverse with Wren and a grind of 90. Check Commissions for news and review the customer’s record to see who was there.
+With Mara’s promise outstanding, selling privately to Wren keeps the deal quiet. If a witness tells Mara, the Household stops offering service. The agreed price still stands. To regain trust, bring Mara a regular request you forged yourself with a quench of 90 or better. The same rule works in reverse with Wren and a grind of 90. Check Commissions for news and review the customer’s record to see who was there.
 
 See the [simulation](influence.test.ts) and run [the browser check](influence.browser.test.cjs) with `node influence.browser.test.cjs` on the served build.
 

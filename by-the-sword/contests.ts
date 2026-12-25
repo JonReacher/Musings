@@ -1,3 +1,4 @@
+import { witnessedResult } from './identity'
 import type { Career, Piece } from './career'
 import type { Buyer } from './customers'
 import { handling } from './encounters/commissions'
@@ -98,6 +99,8 @@ export function settleContests(state:Career, through:number) {
     // Only one turn at the ropes per person, even after several purchases.
     const busy = events.some(other => other.due === c.due && other.ownerId === c.ownerId && other.result?.spent)
     c.result = busy ? {outcome:'withdrawn',spent:0} : resolve(state,c)
+    const news=contestReport(c)
+    if (news) witnessedResult(state,c.itemId,news.outcome==='win',courses[c.course].name)
   }
 }
 

@@ -208,11 +208,15 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
           ? 'Insufficient silver for this courier.'
           : ''
     const addressed = mail.filter((g) => g.regionId === d.id)
+    const contact=addressed.some(g=>g.status==='answered') || mail.some(g=>g.introduction===d.id) ||
+      state.customers?.buyers.some(b=>b.id===d.patron && (b.met || b.sale || b.accepted)) ||
+      state.archive.some(p=>p.patronId===d.patron) || state.active?.patronId===d.patron ?
+      d.contact : 'the '+d.name+' office'
     const history = addressed
       .map(
         (
           g,
-        ) => `<p><b>${label(g.item)} → ${escape(g.patronId === d.patron ? d.contact : g.patronId)}</b>
+        ) => `<p><b>${label(g.item)} → ${escape(g.patronId === d.patron ? contact : g.patronId)}</b>
       · ${g.fee} silver<br>${
         g.status === 'answered'
           ? date(g.arrival) +
@@ -247,7 +251,7 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
       <h3>${d.name}, ${d.kingdom}</h3><p>${d.kind} · ${reputation(state, d.id)} standing · +${earnedThisWeek(state.shop,d.id)}/${weeklyLimit} this week</p>
       ${
         available
-          ? `<p><b>${d.contact}</b> · Trust ${state.trust?.[d.patron] ?? 0} · Seeks a ${types[d.type].toLowerCase()} with ${d.taste}
+          ? `<p><b>${contact}</b> · Trust ${state.trust?.[d.patron] ?? 0} · Seeks a ${types[d.type].toLowerCase()} with ${d.taste}
         (${d.stage} 70+ when recorded). ${addressed.some((g) => g.displayed || g.recognition) ? 'Recognises your mark.' : ''}</p>
         <p>${date(now)} · ${state.silver} silver in hand · Courier ${d.fee} silver · Due ${date(now + d.minutes)}</p>
         ${
@@ -259,13 +263,13 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
               ? `<p>${verdict.good ? 'Likely welcome' : 'Poor fit'} · “${verdict.reason}”
             <br>Give up ${item.value || 5} silver in sale value${state.shop.equipped === item.id ? ' and unequip this piece' : ''}.
             Gifts leave stock permanently. No order is promised.</p>
-            <button data-send ${blocked ? 'disabled' : ''}>Confirm gift #${item.id} to ${d.contact} · Pay ${d.fee} silver</button>`
+            <button data-send ${blocked ? 'disabled' : ''}>Confirm gift #${item.id} to ${contact} · Pay ${d.fee} silver</button>`
               : ''
           }`
             : '<p>No uncommitted finished pieces in stock.</p>'
         }
         <p>${blocked}</p>`
-          : `<p>Seek an introduction from ${place(d.via!)?.contact} in ${place(d.via!)?.name}.</p>`
+          : `<p>A well-received gift at ${place(d.via!)?.name} may open this address.</p>`
       }
       <h3>Correspondence & deliveries</h3>
       ${referrals + history + deliveries(state, d.id) || '<p>No letters or deliveries here yet.</p>'}`
@@ -291,7 +295,7 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
         itemId = 0
         render(
           sent
-            ? 'Dispatched to ' + d.contact + ' · Due ' + date(sent.arrival)
+            ? 'Dispatched to ' + contact + ' · Due ' + date(sent.arrival)
             : 'Dispatch unavailable. Check stock and funds.',
         )
         post.querySelector<HTMLButtonElement>('[aria-pressed=true]')!.focus()

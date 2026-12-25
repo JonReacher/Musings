@@ -1,4 +1,7 @@
 import { names as towns } from './atlas/roads'
+import { focusWindow } from './identity'
+import type { Visit } from './relationships'
+import { trades } from './traditions'
 import { suits, treatment } from './rare-stock'
 import { commissionLimit } from './commission-slots'
 import { districts } from './roster'
@@ -9,7 +12,7 @@ import { validShowings } from './influence'
 import { validCargo } from './cargo-save'
 import { validSpecialists } from './specialists'
 import { saveVersion, type Career } from './career'
-import { validNetwork } from './customers'
+import { nextNeed, validNetwork } from './customers'
 import { materials, slots, type Shop } from './smithy'
 import { names } from './marks'
 import { stages } from './workpiece'
@@ -87,6 +90,47 @@ function validShop(s:Shop) {
     inventory(x.goods,2) && Array.isArray(x.relations) && records(x.orders) && records(x.queue))
 }
 
+function validIdentity(c:Career) {
+  const s=c.shop!, p=s.identity
+  const date=(n:number)=>whole(n) && n>0 && n<=s.day
+  const label=(v:string)=>typeof v==='string' && v.length<=300
+  if (p!==undefined && (!record(p) || ![p.overall,p.craft,p.prestige,p.utility,p.reliability].every(whole) ||
+      !Array.isArray(p.hand) || p.hand.length>focusWindow || !p.hand.every(t=>whole(t) && t<slots.length) ||
+      !records(p.seen) || p.seen.length>focusWindow || !p.seen.every(e=>whole(e.type) && e.type<slots.length && Number.isSafeInteger(e.gain)) ||
+      !records(p.recent) || p.recent.length>8 ||
+      !p.recent.every(r=>date(r.day) && label(r.reason) && Number.isSafeInteger(r.change)) ||
+      !records(p.families) || p.families.length!==slots.length || !p.families.every((f,type)=>{
+        const e=f.example
+        return [f.made,f.ordinary,f.renown].every(whole) && (e===undefined ||
+          record(e) && whole(e.id) && e.id>0 && date(e.day) && e.type===type && typeof e.exceptional==='boolean' &&
+          whole(e.tier) && e.tier>0 && e.tier<=5 && Array.isArray(e.parts) && e.parts.length===slots[type].length &&
+          e.parts.every(n=>whole(n) && n>0 && n<=10) && (e.treatment===undefined || suits(type,e.treatment)))
+      }))) return false
+  function visit(v:Visit,type:number) {
+    const d=v?.lesson
+    return record(v) && label(v.reason) && label(v.line) && whole(v.funds) && v.funds>0 &&
+      whole(v.premium) && v.premium<=21 && (v.itemId===undefined || whole(v.itemId) && v.itemId>0) &&
+      (v.gift===undefined || v.itemId && !d && suits(type,v.gift)) &&
+      (d===undefined || v.itemId && record(d) && whole(d.type) && whole(d.slot) && slots[d.type]?.[d.slot] &&
+        d.part===10 && !Object.values(trades).some(t=>t.type===d.type && t.slot===d.slot))
+  }
+  const claimed=new Set(s.items.map(i=>i.id))
+  for (const b of c.customers?.buyers ?? []) {
+    const {traits:t,barter,met}=b, terms=b.accepted?.terms
+    if (t!==undefined && (!record(t) || !treatment(t.material) || ![0,1].includes(t.style) ||
+        ![t.risk,t.loyalty,t.ambition,t.generosity].every(n=>whole(n) && n<=3))) return false
+    if (met!==undefined && (!record(met) || !date(met.day) || !label(met.reason))) return false
+    if (b.visit!==undefined && (!b.enquiry || b.accepted || b.copyOffer || !visit(b.visit,nextNeed(b).type))) return false
+    if (terms?.visit!==undefined && (!visit(terms.visit,terms.need.type) || terms.visit.funds!==terms.budget)) return false
+    if (barter!==undefined) {
+      const id=barter?.weapon?.id
+      if (!date(barter?.day) || !id || !whole(id) || claimed.has(id) || barter.weapon.quality!=='Masterwork') return false
+      claimed.add(id)
+    }
+  }
+  return true
+}
+
 function validEconomy(c:Career) {
   const {mail,shop} = c
   const date = d=>whole(d) && d>0 && d<=shop!.day
@@ -129,7 +173,7 @@ function validCareer(c:Career) {
       (c.customers !== undefined && !validNetwork(c.customers))) return false
   // The prototype collection predates the first workshop.
   if (c.shop === undefined) return c.version === undefined && c.archive.length > 0 && c.succession === undefined
-  return record(c.shop) && validShop(c.shop) && validEconomy(c) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validReturns(c)
+  return record(c.shop) && validShop(c.shop) && validIdentity(c) && validEconomy(c) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validReturns(c)
 }
 
 export function parseSave(text:string):SaveSlot {

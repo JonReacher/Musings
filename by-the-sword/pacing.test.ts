@@ -1,4 +1,4 @@
-import { visit, takeLetter, possibleLetters } from './commission-fixture'
+import { clearUnsigned, visit, takeLetter, possibleLetters } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { forge, reload } from './campaign-fixture'
 import { deliver as handOver } from './career'
@@ -176,10 +176,7 @@ for (const mode of ['highest','cheap','osric','both']) {
     fuel(state,pick.energy)
     if (personal) {
       // This ceiling experiment assumes a ready customer for every piece.
-      s.shift.orders = []
-      state.mail.letters = []
-      delete state.mail.pair
-      for (const b of state.customers.buyers) delete b.enquiry
+      clearUnsigned(state)
       assert(takeLetter(state,0))
     }
     const item = forge(state,pick.type,pick.parts)

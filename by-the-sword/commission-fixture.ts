@@ -24,7 +24,10 @@ export function clearUnsigned(state) {
     delete mail.pair
   }
   state.shop.shift.orders = state.shop.shift.orders.filter(o=>o.due)
-  for (const b of state.customers?.buyers ?? []) delete b.enquiry
+  for (const b of state.customers?.buyers ?? []) {
+    delete b.enquiry
+    delete b.visit
+  }
 }
 
 export function scheduleLetter(state,index:number) {

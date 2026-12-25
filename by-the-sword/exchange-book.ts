@@ -48,7 +48,7 @@ export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdo
         const d=q.drawing, extra=treatment(q.goods)
         const title=d ? drawingName(d.type,d.slot,d.part) : extra!.name+' · one lot'
         const note=d ? (q.barter?'Private lesson · Trade one signed Fine or better piece made by your own hand. ':
-          q.key==='local'?'Local blueprint · ':'Visiting merchant · ')+
+          q.key==='local'?'Local blueprint · ':q.key==='invitation'?'Your mark on #'+s.identity!.families[d.type].example!.id+' brought this drawing · ':'Visiting merchant · ')+
           'Use at Smithing '+drawingLevel(state,d)+'.' : extra!.use+' · '+benefit(q.goods!)
         const label=q.barter?'Trade weapon':(d?'Study':'Buy')+' · '+q.price+' silver'
         const pick=q.barter && spare.length ? '<select id="lessonWeapon" aria-label="Weapon to barter">'+spare.map(i=>

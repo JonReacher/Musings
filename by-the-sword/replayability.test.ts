@@ -89,6 +89,9 @@ console.log('Eight openings after refusing Mara · both local shapes and both ro
 const stops:number[] = []
 for (const seed of seeds) {
   const s = workshop(seed,smithingXP(70))
+  // Isolate the first eligible path. Automatic referrals now include
+  // stock customers and can spend that day's voice during rest.
+  delete s.mail
   const all = s.customers!.buyers
   const chain = [buyer(s,'osric')]
   let firstStop = 0
@@ -178,7 +181,7 @@ for (const seed of seeds) {
         swords++
         const premium = masterworkOffer(s,b)
         if (premium) {
-          assert(premium.price > value(0,1,3) && premium.price <= b.budget)
+          assert(premium.price > value(0,1,3) && premium.price <= j.budget)
           premiums++
         }
       }
@@ -374,7 +377,7 @@ for (let round=0;round<3;round++) {
     assert.deepEqual(job.need,early.need)
     assert.deepEqual(job.contrast,early.contrast)
     assert.equal(job.minimum,early.minimum)
-    assert(job.price <= b.budget)
+    assert(job.price <= job.budget)
     if (job.tier! > early.tier!) {
       assert(job.price > early.price)
       upgradedFamilies.add(job.need.type)
