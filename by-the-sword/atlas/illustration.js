@@ -117,18 +117,44 @@ export function drawTerritories(realms) {
     realms.append(line)
   }
 }
-export const parchment = (n, red) => {
-  const id = 'shade' + n.replaceAll(' ', '')
-  const c = red
-    ? ['#54100c', '#a72317', '#c63c25', '#7b1610', '#ffdf88', '#761d10']
-    : ['#8a4b22', '#e7b773', '#ffebbe', '#cf8943', '#633116', '#c48d4c']
-  return `<svg viewBox="0 0 160 45" preserveAspectRatio="none" aria-hidden="true">
- <defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1">
- <stop stop-color="${c[3]}"/><stop offset=".11" stop-color="${c[2]}"/><stop offset=".29" stop-color="${c[red ? 1 : 2]}"/><stop offset=".8" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[3]}"/></linearGradient></defs>
- <g stroke="#492610" stroke-width="1.65" stroke-linejoin="round">
- <path fill="${c[5]}" d="M23 14 2 10 8 25 1 40 24 38 28 21ZM137 14 158 10 152 25 159 40 136 38 132 21Z"/>
- <path fill="${c[0]}" d="m12 37 11 6 4-10m121 4-11 6-4-10"/>
- <path fill="url(#${id})" d="M12 5Q80 1 148 5Q143 21 148 37Q83 34 12 37Q17 21 12 5Z"/>
- </g><path d="M15 7Q80 3 145 7M15 35Q80 32 145 35" fill="none" stroke="${c[4]}" stroke-width="1" opacity=".8"/>
- </svg>`
+// Realm names lie on the land. Each entry is a baseline curve and a type size,
+// fitted inside the border and clear of the town art. Refit after moving either.
+const names = {
+  'Bastards Haven': ['M225,158Q562,384 740,20', 36],
+  'Eorlstan': ['M657,135Q872,258 1087,135', 51],
+  'Stanburh': ['M196,576Q454,506 524,248', 52],
+  'Ashwold Keep': ['M516,274Q681,500 883,306', 28],
+  'Dunstanmere': ['M879,502Q858,202 1158,223', 31],
+  'Thorncastel': ['M1117,558Q1408,577 1389,286', 33],
+  'Brackenford': ['M557,688Q491,504 659,406', 25],
+  'Thornburh': ['M576,631Q816,651 879,418', 36],
+  'Acworth': ['M938,518Q1098,447 1147,615', 28],
+  'Oakhaven': ['M29,928Q263,696 533,884', 56],
+  'Wulfhamstead': ['M467,771Q720,916 909,693', 32],
+  'Hrafnaburh': ['M879,688Q1055,895 1291,760', 37],
+}
+export function drawNames(layer) {
+  const NS = 'http://www.w3.org/2000/svg'
+  return Object.fromEntries(Object.entries(names).map(([name, [d, size]]) => {
+    const path = document.createElementNS(NS, 'path')
+    path.id = 'name' + name.replaceAll(' ', '')
+    path.setAttribute('d', d)
+    path.setAttribute('fill', 'none')
+    const text = document.createElementNS(NS, 'text')
+    text.style.fontSize = size + 'px'
+    const along = document.createElementNS(NS, 'textPath')
+    along.setAttribute('href', '#' + path.id)
+    along.setAttribute('startOffset', '50%')
+    // Small capitals: each word opens with a taller letter.
+    for (const word of name.split(/(?= )/)) {
+      const at = word.search(/\S/)
+      const initial = document.createElementNS(NS, 'tspan')
+      initial.setAttribute('font-size', '1.32em')
+      initial.textContent = word.slice(0, at + 1).toUpperCase()
+      along.append(initial, word.slice(at + 1).toUpperCase())
+    }
+    text.append(along)
+    layer.append(path, text)
+    return [name, text]
+  }))
 }

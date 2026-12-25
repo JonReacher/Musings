@@ -1447,3 +1447,79 @@ dialog nav button[aria-pressed='true'] {
 :host-context(.usingPad) *::after, :host-context(.usingPad) dialog::backdrop {
   cursor:none !important;
 }
+
+/* Realm names painted on the ground. */
+#names text {
+  font-family: Uncial, Fell, serif;
+  text-anchor: middle;
+  letter-spacing: 0.04em;
+  fill: #170c05;
+  stroke: #170c05;
+  stroke-width: 0.035em;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 3px #fbe8b8aa);
+  pointer-events: none;
+}
+#names text.lit {
+  fill: #fff4cc;
+  stroke: #1c0e05;
+  stroke-width: 0.13em;
+}
+.town:focus-visible .sprite,
+:host-context(.usingPad) .town:focus .sprite {
+  filter: drop-shadow(0 0 6em #fff9cf) drop-shadow(0 0 10em #ffb01d);
+}
+/* A slim bar for travel and trade, in place of the location card. */
+.location-panel.framed {
+  left: var(--corner);
+  bottom: var(--corner);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+.location-panel .ornament,
+.location-panel .satchel,
+.location-panel .flourish,
+.location-panel .chevron,
+.location-panel #restLabel,
+.location-panel #current,
+.location-panel #atRest.quiet {
+  display: none;
+}
+.location-panel #atRest {
+  min-height: 0;
+  padding: 8px 14px;
+  text-align: center;
+}
+.location-panel .location-text {
+  min-width: 0;
+}
+.location-panel #tradeOptions {
+  padding: 6px 8px;
+}
+@media (max-width: 700px) {
+  .location-panel.framed {
+    bottom: 70px;
+  }
+}
+
+/* The wagon is only seen on the road; at home the town itself is lit. */
+#world:not(.moving) #traveler {
+  visibility: hidden;
+}
+#traveler {
+  transform-origin: 0 0;
+}
+#world:not(.moving) .town.here {
+  filter: drop-shadow(0 0 4em #fff6c4) drop-shadow(0 0 10em #ffc521)
+    drop-shadow(0 0 18em #ffb01d);
+}
+#world:not(.moving) .town.here .town-inner {
+  transform: translateY(-4em) scale(1.14);
+}
+#world.moving .town.here {
+  filter: none;
+}

@@ -51,7 +51,7 @@ buildSync({
     await click('#reviewRequest')
   }
   const flags = ()=>page.locator('.town').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>
-    [n.querySelector('.ribbon b').textContent,n.dataset.crown])))
+    [n.dataset.seat,n.dataset.crown])))
   const {spring,autumn,parts,minutes} = require('./dist/seasons-fixture.cjs')
   try {
     await page.goto(workshopUrl())
@@ -101,8 +101,6 @@ buildSync({
     assert.equal(paid.shop.billets.blackfen,1)
     await click('#leaveMap')
     await click('#travelHome')
-    await page.locator('.town.here',{hasText:'Acworth'}).waitFor()
-    await click('#leaveMap')
     await page.locator('.county').waitFor({state:'detached'})
     await overview()
     await click('#visit4')
@@ -168,12 +166,12 @@ buildSync({
     await page.getByRole('button',{name:'Travel to Thorncastel',exact:true}).click()
     // Let the 950 ms reduced-motion trip finish on its own. The outbound
     // spring trip already exercised Skip on a paused, restored journey.
-    await page.locator('.town.here',{hasText:'Thorncastel'}).waitFor()
+    await page.locator('.town.here[data-seat="Thorncastel"]').waitFor()
     await click('dialog.market [data-back]')
     const united = await flags()
     assert.equal(united.Thorncastel,united.Acworth)
     assert.equal(united['Bastards Haven'],'Bastards Haven')
-    const flag = name=>page.locator('.town').filter({hasText:name}).locator('.royal-flag').innerHTML()
+    const flag = name=>page.locator('.town[data-seat="'+name+'"]').locator('.royal-flag').innerHTML()
     assert.equal(await flag('Thorncastel'),await flag('Acworth'))
     await shot('union')
     await page.reload()

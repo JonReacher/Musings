@@ -1,4 +1,13 @@
 # By The Sword · Current handoff
+## Map update · 2026-12-25
+
+Started from `92c96fd` on `by-the-sword/sonnet-map-update`. Last verified sandbox session 36 · Integration. No numbered session is active.
+
+| Progress | Current state |
+| --- | --- |
+| Atlas | Curved realm names replace banners. The current town glows, the wagon appears during travel and arriving in Acworth closes the map. |
+| Verification | Build, simulations, assets, regional map and simulated controller map passed. [Development log](DEVELOPMENT_LOG.md#2026-12-25--map-update) covers the Seasons timeout and outstanding checks. |
+| First action | Open the map at 390 × 844 in Acworth. Check the clipped name and adjust the initial framing or restore a compact current-town label. |
 
 ## Post-playtest navigation · 2026-12-24
 
