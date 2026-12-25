@@ -14,3 +14,8 @@
   src: url(pirata.woff2) format('woff2');
   font-display: swap;
 }
+@font-face {
+  font-family: Uncial;
+  src: url(uncial.woff2) format('woff2');
+  font-display: swap;
+}

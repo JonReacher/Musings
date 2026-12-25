@@ -197,7 +197,7 @@ Open **World map & gifts** from Workshop or press **M**. Select a settlement to 
 
 A gift earns standing when it arrives. For example, at Smithing 30 with no renown, send Lady Mara a sword with a hammer score of at least 70 by 23:00. Her first good gift earns two renown in time for Edwin’s morning visit, provided you keep both points. A courier who leaves a minute later misses the midnight check. You can sleep through the delivery and read her reply in **Gifts**.
 
-**B**, **Esc** or **Close** backs out one panel at a time. On the road it pauses the wagon. Resume or skip to arrive. In another town, check your arrival time and choose **Travel home to Acworth** or **Stay here**. The workshop is available once you arrive in Acworth and close the map. Reloading resumes your town or journey, including a deliberate pause.
+**B**, **Esc** or **Close** backs out one panel at a time. On the road it pauses the wagon. Resume or skip to arrive. In another town, check your arrival time and choose **Travel home to Acworth** or **Stay here**. Arriving home in Acworth closes the map and returns you to the workshop. Reloading resumes your town or journey, including a deliberate pause.
 
 Leave Acworth at 07:00 and you’ll reach Wulfhamstead at 10:24. Spend 15 minutes buying supplies and take the road home to arrive at 14:03.
 

@@ -5,7 +5,7 @@ import styles from './atlas.css' with { type: 'text' }
 import { names, rebelSeat, towns, roads, nextTown, routeBetween, journeyMinutes, journeyState } from './roads'
 import { advanceMinutes, finishTime } from '../shift'
 import { alliance, banners, embargo, havenIron, realmName, seasonDays, seasonName } from '../seasons'
-import { banner, provinces, drawTerritories, parchment } from './illustration'
+import { banner, provinces, drawTerritories, drawNames } from './illustration'
 import { mapMusic } from './music'
 import { destinations, letters } from '../gifts'
 import { nellOrder } from '../supplies'
@@ -43,6 +43,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
 
   const music = mapMusic($('audio'), label)
   drawTerritories($('realms'))
+  const realmNames = drawNames($('names'))
   const nodes = {}
   const trips = []
   const visited = new Set(['Acworth'])
@@ -93,7 +94,6 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   const chooseBanner = (n, active) => {
     const town = nodes[n]
     town.classList.toggle('here', active)
-    town.querySelector('.ribbon').innerHTML = parchment(n, active) + '<b>' + n + '</b>'
     town.setAttribute(
       'aria-label',
       !active ? 'Travel to ' + n : contact(n)
@@ -109,7 +109,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     town.style.cssText = '--tw:' + w + 'em;--th:' + h + 'em;' + spriteStyle(n)
     position(town, x, y)
     town.innerHTML =
-      '<span class="town-inner"><span class="sprite"></span><span class="ribbon"></span></span>'
+      '<span class="town-inner"><span class="sprite"></span></span>'
     if (n === rebelSeat) {
       town.classList.add('rebel')
       town.title = 'Bastards Haven · Seat of Bastards Reach'
@@ -213,9 +213,15 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     ? 'Visit Nell in Wulfhamstead' : 'Select a town to travel'
   function peek(n) {
     if (journey) return
-    if (hover) nodes[hover].classList.remove('over')
+    if (hover) {
+      nodes[hover].classList.remove('over')
+      realmNames[hover].classList.remove('lit')
+    }
     hover = n === current ? null : n
-    if (hover) nodes[hover].classList.add('over')
+    if (hover) {
+      nodes[hover].classList.add('over')
+      realmNames[hover].classList.add('lit')
+    }
     const route = hover ? routeTo(hover) : null
     highlight(route)
     const preview = $('routePreview')
@@ -226,6 +232,11 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     $('instruction').textContent = route
       ? route.miles + ' mi · Arrive ' + arrival(route.miles)
       : travelHint()
+    quietBar()
+  }
+  // The bar stays out of the way until it has something to say.
+  function quietBar() {
+    $('atRest').classList.toggle('quiet', !usingPad() && !hover && $('instruction').textContent === 'Select a town to travel')
   }
 
   // Camera. The frame adapts to the aspect ratio before applying user zoom.
@@ -293,14 +304,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     toPoint(x + (n === 'Eorlstan' || n === 'Bastards Haven' ? 25 : 0), y - 50, z, time)
   }
   function resting(n) {
-    const [x, y, , h] = towns[n]
-    const dx = (u * W) / baseW,
-      dy = (u * H) / baseH
-    if (y < (h * 0.8 + 118) * dy || n === 'Eorlstan' || n === 'Bastards Haven') {
-      return { x: x + 123 * dx, y: y - 6 * dy }
-    }
-    if (n === 'Thornburh' || n === 'Wulfhamstead') return { x: x - 22 * dx, y: y - h * 0.8 * dy }
-    return { x, y: y - h * 0.9 * dy }
+    const [x, y] = towns[n]
+    return { x, y }
   }
   function tokenAt(x, y) {
     token = { x, y }
@@ -339,7 +344,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     else if (journey.paused) advance(journey.elapsed / journey.duration)
     if (first && current !== 'Acworth') lookAt(current, 1, 0)
     else if (first || !oldFocus || (zoom === 1 && current === 'Acworth' && !journey)) {
-      toPoint(wide() ? W / 2 : phone ? 873 : 852, 480, 1, 0)
+      toPoint(wide() ? W / 2 : phone ? towns[current][0] : 852, 480, 1, 0)
     } else toPoint(...oldFocus, zoom, 0)
   }
   function zoomAround(x, y, newZoom, ms = 220) {
@@ -541,6 +546,10 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     const edge = clamp(460 / j.duration, 0.035, 0.12)
     const progress = clamp((r - edge) / (1 - 2 * edge), 0, 1)
     const miles = progress * j.miles
+    // The wagon rolls out of one town gate and into the next.
+    const shown = clamp(Math.min(progress, 1 - progress) / 0.14, 0, 1)
+    traveler.style.opacity = shown
+    traveler.style.scale = 0.35 + 0.65 * shown
     let remaining = miles,
       leg
     for (leg of j.legs) {
@@ -628,6 +637,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     $('townContact').hidden = !seller
     $('townContact').textContent = 'Visit ' + seller
     $('collected').hidden = !collected
+    quietBar()
   }
   // A bumper can open the local stall while previewing another destination.
   const returnPin = () => nodes[usingPad() ? selected : current]
@@ -650,6 +660,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
             ? 'Charcoal bought · ' + ironMerchant.name + ' in ' + wharf : 'Bought two charcoal'
         $('announce').textContent = message
         $('instruction').textContent = message
+        quietBar()
       }
       persist()
     }
@@ -695,6 +706,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     } else if (pendingVisit) meetContact()
     else if (current !== 'Acworth') buySupplies(nodes[current])
     music.playArrival()
+    // Home is the workshop: the map has nothing more to do there.
+    if (current === 'Acworth') dialog.close()
   }
   $('pauseJourney').onclick = () => togglePause()
   $('skipJourney').onclick = arrive

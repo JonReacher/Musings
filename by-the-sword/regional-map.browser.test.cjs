@@ -55,11 +55,25 @@ const { chromium } = require('playwright'),
     }
     await p.keyboard.press('m')
     await checkScreen()
+    const desktop = p.viewportSize()
+    for (const width of [320,390]) {
+      await p.setViewportSize({width,height:844})
+      const label = p.locator('#names textPath[href="#nameAcworth"]')
+      const bounds = await label.evaluate(async el => {
+        await document.fonts.ready
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        const {left,right} = el.getBoundingClientRect()
+        return {left,right}
+      })
+      assert(bounds.left >= 8 && bounds.right <= width - 8 && bounds.right > bounds.left,
+        'Acworth must fit inside the map border at ' + width + 'px')
+    }
+    await p.setViewportSize(desktop)
     assert.equal(await p.locator('.town').count(), 12)
     assert.equal(await p.locator('#roads .track').count(), 19)
     assert.equal(await p.locator('[data-stop]').count(), 5)
     assert.equal(await p.innerText('#current'), 'Acworth')
-    assert.equal(await p.innerText('.town.rebel'), 'Bastards Haven')
+    assert.equal(await p.getAttribute('.town.rebel','data-seat'), 'Bastards Haven')
     await p.getByRole('button', { name: 'Travel to Eorlstan' }).click()
     await p.click('#pauseJourney')
     assert.equal(await p.locator('#highlight .track').count(), 3)
@@ -105,7 +119,8 @@ const { chromium } = require('playwright'),
     assert(await p.locator('.couriers').evaluate((e) => e.scrollWidth <= e.clientWidth))
     await p.keyboard.press('Escape')
     await p.locator('.couriers[open]').waitFor({ state: 'detached' })
-    await p.click('#atRest')
+    await p.click('#journalOpen')
+    await p.click('#townIndex')
     await p.getByRole('button', { name: /Travel to Stanburh,/ }).click()
     await p.click('#skipJourney')
     assert.equal(await p.innerText('#current'), 'Stanburh')
@@ -123,6 +138,8 @@ const { chromium } = require('playwright'),
     assert.match(await p.innerText('#townMarket'),/Buy supplies/)
     await p.getByRole('button',{name:'Travel to Acworth',exact:true}).click()
     await p.click('#skipJourney')
+    await p.locator('.county').waitFor({state:'detached'})
+    await p.keyboard.press('m')
     assert.match(await p.innerText('#townMarket'),/Trade at River Gate/)
     await p.click('#townMarket')
     await p.click('#tradeBuy')
@@ -160,7 +177,8 @@ const { chromium } = require('playwright'),
       await p.click('#pauseJourney')
       assert.equal(await p.getAttribute('#pauseJourney','aria-label'),'Pause')
       await p.click('#skipJourney')
-      assert.equal(await p.innerText('#current'),target)
+      if (target === 'Acworth') await p.locator('.county').waitFor({state:'detached'})
+      else assert.equal(await p.innerText('#current'),target)
     }
     await p.keyboard.press('m')
     await p.getByRole('button',{name:'Travel to Wulfhamstead',exact:true}).click()
@@ -202,7 +220,6 @@ const { chromium } = require('playwright'),
     await p.waitForSelector('#travelHome:focus')
     await tap('a')
     await pauseAndFinish('Acworth')
-    await tap('b')
     await p.waitForSelector('#shop:not(.reading) #walkCanvas:focus')
     const returned = await read()
     assert.deepEqual(returned.travel,{destinations:['Wulfhamstead','Acworth']})
@@ -225,7 +242,6 @@ const { chromium } = require('playwright'),
     assert.equal(await p.getAttribute('#pauseJourney','aria-label'),'Resume')
     await p.reload()
     await p.click('#skipJourney')
-    await escape()
     await p.waitForSelector('#shop:not(.reading) #walkCanvas:focus')
     await p.reload()
     const night = await read()
