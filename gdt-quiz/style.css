@@ -206,3 +206,37 @@ dialog.viewer{width:min(1080px,97%);background:var(--paper);color:white}
   .actions:has([data-action="results"]) .tools{gap:5px}
   .actions:has([data-action="results"]) .icon{width:19px}
 }
+
+/* Keep follow-up progress and the first-attempt score distinct. */
+.bar{gap:2px}
+.lesson{margin:17px 0 0;padding:17px 0 0;border-top:1px solid var(--line);color:var(--ink)}
+.lesson h3,.feedback .lesson h3{font-size:18px;letter-spacing:-.3px}
+.lesson h4{font-size:14px;margin:13px 0 3px}
+.lesson p{font-size:15px;line-height:1.55;color:#364963}
+.feedback.bad{background:#fff;border-color:#ebb1ae;border-top:3px solid #ce4545;scroll-margin-top:18px}
+.feedback .reminder,.locked,.summary{padding:11px 14px;background:#eaf2ff;color:#154e9d;font-size:14px;border-radius:7px;margin-top:16px}
+.practice{background:#e7f0ff;padding:13px 16px;border-radius:10px;margin-bottom:16px;display:flex;gap:12px;align-items:center;justify-content:space-between;color:#154e9d}
+.practice b,.practice span{display:block;font-size:14px}
+.practice span,.pending{font-size:13px;color:#42536c}
+.practice button{flex-shrink:0}
+.inner figure{position:static}
+.inner figure .expand{display:none}
+.inner figure .art{max-height:37vh}
+.topicRow{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px;line-height:1.3;margin-bottom:6px}
+.topicRow .index{display:flex;flex-shrink:0}
+.topicRow .index button{min-height:36px;width:68px}
+.topicRow .index button:disabled{opacity:.8;cursor:default}
+.inner .locked{position:sticky;top:75px;z-index:1}
+@media(max-width:590px){
+  .bar{gap:1px}
+  .section{gap:6px}
+  .section h2{font-size:14px}
+  .topic{font-size:11px;padding:4px 6px;max-width:31vw}
+  .tally{gap:6px;font-size:12px}
+  .tally .icon{width:15px}
+  .topicRow{font-size:13px}
+  .topicRow .index button{width:44px}
+  .practice{padding:11px;gap:8px}
+  .practice button,.practice b{font-size:13px}
+  .lesson p{font-size:14px}
+}

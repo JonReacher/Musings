@@ -3,7 +3,7 @@ const sections = [
   'Fundamentals', 'Form & orientation', 'Datum systems', 'Position',
   'Material conditions', 'Profile & runout', 'Patterns & gages', 'Assembly & inspection'
 ];
-const questions = (() => {
+const foundations = (() => {
   const D = Draw;
   const bank = [];
   function choice(figure, prompt, choices, why, context='') {
@@ -334,5 +334,218 @@ const questions = (() => {
   ], 'Left allowance is Ø(0.16 + 0.06) = Ø0.22, or 0.11 radial. It needs at least 0.14 − 0.11 = +0.03. Right allowance is Ø0.18, or 0.09 radial, so it permits 0 to +0.18. Intersect both ranges with ±0.04 travel to get +0.03 through +0.04.',
     'Each perfect bore is Ø10.00–10.30 with position Ø0.16 at MMC. Actual diameters are 10.06 left and 10.02 right. One shared datum shift of ±0.04 is available along X. All other deviations are zero.');
 
+  // Additional form and orientation controls, grouped with section 2 by topics.js.
+  choice(D.roundness(), 'How does the circularity control apply to this journal?', [
+    'Fit two concentric circles to each section and limit their radial separation',
+    'Fit one coaxial cylinder pair around the entire length of the journal',
+    'Fit circles centered on the datum axis and limit the full indicator movement',
+    'Compare the largest and smallest two-point diameters at each station',
+    'Find the mean radius in each section and compare those means along the axis'
+  ], 'The optimized bounding radii are 8.04 and 8.00. Their difference of 0.04 mm passes 0.05 for this section. A three-lobed section can escape a two-point diameter check.');
+
+  choice(D.wall(), 'What must the highlighted shoulder face fit inside?', [
+    'Two parallel planes 0.08 apart, both perpendicular to A',
+    'Two parallel planes 0.08 apart free to tilt relative to A',
+    'A cylindrical zone of diameter 0.08 oriented normal to A',
+    'A pair of lines 0.08 apart fitted separately to each vertical trace',
+    'A band of ±0.08 about the nominal horizontal location of the shoulder'
+  ], 'The leader points directly at the surface. There is no diameter symbol. The two planes stand square to A and may translate together to contain the entire face.');
   return bank;
 })();
+
+// Each explanation corresponds to a specific distractor in the source order.
+// The displayed letter changes when the answers are shuffled.
+const misconceptions = {
+  1:[
+    'A derived reference distance would normally appear in parentheses, as in (60).',
+    'The title block may govern ordinary untoleranced dimensions. Applying it to the boxed pitch would put an extra tolerance on the ideal layout.',
+    'A minimum would permit any larger pitch. This pattern limits departures on both sides of its true centers.',
+    'The rectangle describes geometry. A requirement to record inspection results would need separate documentation.'
+  ],
+  2:[
+    'A radius of 0.20 would double the allowed zone to Ø0.40.',
+    'A square zone would admit corner points farther than 0.10 from center. The diameter symbol excludes those points.',
+    'Two planes would restrict only one component of the offset. This control limits both components together.',
+    'Two coaxial cylinders enclose a cylindrical surface in a form check. Here the controlled element is the hole axis.'
+  ],
+  3:[
+    'Putting C second would allow the left edge to establish clocking before the lower edge contacts B.',
+    'Seating on B first would let its form determine the initial orientation. The first datum compartment gives that role to A.',
+    'A combined best fit can trade an error on B against one on C. The separate compartments give B precedence.',
+    'The center bore carries no datum reference in this frame. Using it might conceal translation of the pattern relative to the outer edges.'
+  ],
+  4:[
+    'Applying a general tolerance to a derived value could reject a pattern that meets both position checks.',
+    'The boxed 20 and 80 define the true locations. The parentheses distinguish the redundant distance from those boxed values.',
+    'Each center may move 0.10 along the pitch direction. Opposite shifts can change the pitch by 0.20.',
+    'A reference pitch gives no maximum boundary. It also measures between centers, whereas envelope clearance depends on size.'
+  ],
+  5:[
+    'That combination gives both features the least material and produces the loosest fit.',
+    'The pin is at MMC, but enlarging the bore to 12.08 removes material from the surrounding plate.',
+    'The bore is at MMC. The 11.94 pin contains the least material allowed.',
+    'The midpoints describe neither material extreme. Worst-case clearance comes from the size limits.'
+  ],
+  6:[
+    'Good readings at each cross-section cannot show whether all of those sections fit inside one common cylinder.',
+    'At a local size of 10.04 the remaining diametral room to MMC is 0.06. The envelope requires 0.08.',
+    'Rejection is appropriate, but some bow is permitted. An enclosing diameter of 10.09 could pass even with all local readings at 10.04.',
+    'Rule #1 already limits the combined effect of form and size on this regular feature.'
+  ],
+  7:[
+    'Fixing the opposite face can include a wedge angle between the two faces in the reading.',
+    'Individual traces can each be straight on a twisted surface. One pair of planes must enclose the full face.',
+    'Thickness variation mixes errors from two faces. Two similarly curved faces can even have constant thickness.',
+    'A least-squares fit may put the two extreme points at unequal distances. Doubling one residual can overestimate the minimum width.'
+  ],
+  8:[
+    'One common pair of planes would check flatness across the width as well as along the length.',
+    'A median-plane requirement would be associated with a feature of size. This arrow terminates on one surface.',
+    'Parallelism to the base would require a datum reference. Here each bounding pair can tilt.',
+    'A cylindrical zone would require Ø and an association with the appropriate feature of size.'
+  ],
+  10:[
+    'Location would require additional constraints. A perfectly upright boss can slide across the base and keep the same perpendicularity.',
+    'Two planes would leave one tilt direction uncontrolled. The Ø requires a cylindrical zone.',
+    'That pair would enclose the outer surface. The frame on the diameter controls the axis.',
+    'A variable allowance with decreasing boss size would require a circled M after the tolerance.'
+  ],
+  11:[
+    'The degree symbol belongs to the boxed 30°. The 0.10 is a distance in millimeters.',
+    'At 30°, a vertical distance of 0.10 corresponds to only about 0.087 measured normal to the planes.',
+    'Independent traces can miss twist across the width. The whole face must fit simultaneously.',
+    'Fixing the intercept would impose location. Angularity fixes the slope and allows the pair to float in position.'
+  ],
+  13:[
+    'These are the three motions the flat seat still permits. A block can slide and spin on a frictionless table.',
+    'The seat has no stops to resist either horizontal slide. Its separated contacts do resist tipping.',
+    'Rotation about Z keeps the planar face seated. Rotation about X or Y would tip it.',
+    'Those directions describe a primary plane normal to Y. A is normal to Z.'
+  ],
+  14:[
+    'An axial translation would lift the seating face off A or drive it through the simulator.',
+    'Those slides were available after A alone. The centered pilot removes both.',
+    'A tilt would break planar contact with A before the pilot could rotate about either in-plane axis.',
+    'A round pilot has no unique angular direction. Try turning a washer on a centered pin.'
+  ],
+  15:[
+    'Relocating the origin to C would discard the centering already established by B.',
+    'The axial seat is already established by A. Slot flanks act across the seating plane.',
+    'A lower-priority feature cannot tilt the pilot out of the orientation established by A.',
+    'The pilot already resists radial translation. The slot walls oppose the tangential motion produced by rotation.'
+  ],
+  16:[
+    'Whole-face averaging lets unsupported regions move the reference plane away from the real nest contacts.',
+    'The highest peaks might lie between the specified supports and never touch the mating fixture.',
+    'A minimum-zone midplane describes the center of a form zone. It can pass straight through the casting.',
+    'Averaging loses orientation. Different triples of heights can have the same mean but define different slopes.'
+  ],
+  17:[
+    'A fixed pin may leave clearance. B has no boundary modifier and its simulator must adjust to the part.',
+    'An average fit may intersect the actual bore wall or violate the prior seating orientation.',
+    'The largest local opening can be off-center relative to a tight section farther down the bore.',
+    'Free tilt can admit a larger cylinder than is possible while the part sits on A.'
+  ],
+  20:[
+    'The separate checks admit the corners of a square. This point is inside that square but outside the permitted circle.',
+    'The 0.113 value is radial. Its matching limit is the 0.10 radius.',
+    'The disposition is right, but adding absolute components measures travel along two legs instead of the straight-line distance.',
+    'Using the larger component ignores the displacement along the other axis.'
+  ],
+  21:[
+    'Adding the departure from minimum size assumes an MMC modifier. None appears here.',
+    'Adding the departure from maximum size assumes an LMC modifier. None appears here.',
+    'A radial error of 0.095 must be compared with a radius of 0.075.',
+    'The rejection is right, but 0.075 is the allowable radius. The diametric limit remains 0.15.'
+  ],
+  24:[
+    'That translation would move the datum frame. The setup explicitly fixes it.',
+    'The maximum center distance is half the stated diameter, or 0.07.',
+    'Each zone must contain its own axis. Two identical offsets do not add into one position error.',
+    'Parallel axes can still miss a mating pattern. The datum references control the pattern location as well as its spacing.'
+  ],
+  28:[
+    'Independent increases could let two holes use the same clearance in opposite directions at once.',
+    'The 0.04 is center travel of a shared frame. Assigning it as a separate diameter change misses both the direction and the shared constraint.',
+    'An expanding pin would force centering and remove the clearance made available by the fixed boundary.',
+    'The relevant clearance is between the simulator and the datum bore. It is unrelated to unused size at the controlled holes.'
+  ],
+  31:[
+    'That interval is 0.80 wide, twice the specified total.',
+    'That would put the whole band outside the material. No unequal disposition is shown.',
+    'That would put the whole band inside the material. The default shares it equally.',
+    'That interval is only 0.20 wide. Split the total once.'
+  ],
+  33:[
+    'One three-dimensional pair would impose surface profile over regions between the specified lines.',
+    'Independent free fits can hide mislocation relative to A, B and C.',
+    'The total band is 0.40 wide. Also, a normal to the cam need not point toward a common center.',
+    'A local bump between the sampled points can cross a boundary even when both endpoints pass.'
+  ],
+  35:[
+    'Each individual revolution could pass on a tapered journal while the complete sweep still fails.',
+    'The indicator already measures displacement of the surface along the radial probe. The full movement is the reported quantity.',
+    'The rejection is right, but the local variations are already included in the full range.',
+    'Removing the axial trend can remove precisely the taper or barrel shape that total runout detects.'
+  ],
+  36:[
+    'Combining all radii in one range would also include changes between circles, as in total face runout.',
+    'A radial probe on the journal measures the cylindrical surface. The leader identifies the shoulder.',
+    'Swapping the controlled feature and the datum changes the rotation axis and the measured result.',
+    'A best-fit shoulder plane could absorb face wobble that must be measured relative to A.'
+  ],
+  37:[
+    'The lower segment repeats A only. The upper segment is what ties this pattern to B and C.',
+    'Fitting each axis separately would discard the common basic pitch between the zones.',
+    'The two segments must both be satisfied. The lower value cannot enlarge the upper zone.',
+    'The repeated A also keeps the lower cylindrical zones oriented normal to the seat.'
+  ],
+  38:[
+    'The repeated position symbol starts a new control. A composite frame shares one symbol across both segments.',
+    'The lower frame contains only A. Copying B and C into it would impose additional location constraints.',
+    'A small floating pattern can fit its tight zones while the pattern as a whole misses the larger fixed zones.',
+    'The second frame also holds the two zone centers at their basic spacing.'
+  ],
+  39:[
+    'Thread engagement describes the interior of the insert. The interference risk is above the joint.',
+    'The joint is the start of the projection. Centering the interval there would leave its upper half unchecked.',
+    'A tilted projection may be close to true position at the far end and outside the zone near the joint.',
+    'The projected length is measured from the stated surface. Adding the thread depth would extend this control below its defined start.'
+  ],
+  41:[
+    'A larger bore can make insertion easier even when its local size has become unacceptable.',
+    'A locally enlarged region may escape a full-length cylinder check. The local size limits still govern that region.',
+    'A Ø9.00 functional pin would consume the specified position allowance. The Ø8.75 pin is correct for the virtual boundary.',
+    'An acceptable average cannot cancel an individual local diameter beyond its limit.'
+  ],
+  42:[
+    'That calculation is feasible for one hole at a time. The second needs the same frame to move in the opposite direction.',
+    'A zero mean can hide equal and opposite spacing errors. Each axis must fit its own zone.',
+    'Each axis needs only 0.03 of favorable movement. The difficulty is the incompatible directions.',
+    'For relative spacing add the two radii, 0.05 + 0.05. The greatest pitch error they permit is 0.10.'
+  ],
+  47:[
+    'More points improve coverage, but fitting an average can still hide a small region inside the virtual boundary.',
+    'A pin centered on the measured hole would follow location error. A functional pin stays at true position in the datum frame.',
+    'A large local diameter can coexist with interference at another depth or angular position.',
+    'A joint optimization could move higher-priority datums to improve the bore result and mask the assembly problem.'
+  ],
+  48:[
+    'A +0.01 shift leaves 0.13 at the left bore, more than its available 0.11 radius.',
+    'A +0.02 shift leaves 0.12 at the left bore, still 0.01 over its radius.',
+    'The +0.04 placement works, but +0.03 also brings the left bore exactly onto its permissible boundary.',
+    'Try a +0.03 shift. The residuals become 0.11 and 0.06, both acceptable.'
+  ],
+  49:[
+    'A single cylinder pair couples all sections. Circularity permits each section to find its own center.',
+    'Fixing the center on a datum axis can include eccentricity and turn this into a runout check.',
+    'Opposite points can stay the same distance apart on a lobed shape that has a substantial roundness error.',
+    'A mean radius can mask large peaks and valleys in the same section.'
+  ],
+  50:[
+    'A freely tilting pair can accept a flat wall that leans relative to the base.',
+    'The leader points at a face and the frame has no diameter symbol. A cylinder would be suitable for an axis.',
+    'A series of individually good lines can still form a twisted wall. The entire face shares a single pair of planes.',
+    'The band width would be twice the stated tolerance, and fixing it at a nominal location adds a requirement.'
+  ]
+};

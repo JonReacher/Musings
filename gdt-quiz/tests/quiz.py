@@ -4,7 +4,7 @@ import os
 from playwright.sync_api import sync_playwright
 
 # Match answer text rather than shuffled letters. Recompute all 18 numeric answers.
-key = [
+foundation = [
     "A basic dimension defining", "A cylinder 0.20 in diameter", "align the lower edge B",
     "Use it for information", "11.98 and bore Ø12.00", "full-length envelope",
     "two free parallel planes", "Individual surface line elements", (20.12 - 20) / 2,
@@ -22,6 +22,26 @@ key = [
     8.5 - 8, (8.5 - 8)/2, 2 * (.020 + 18 * .005), 12 + 2 * .075,
     "Verify the setup", "+0.03 to +0.04, inclusive"
 ]
+# The second section adds two controls. Application questions are deliberately
+# spaced after the corresponding foundation questions within each section.
+foundation[12:12] = ["Fit two concentric circles", "Two parallel planes 0.08 apart, both"]
+applications = [
+    16+50, .10/2, "Left edge face C", 49+2, 12-11.96, 10.10-10.09,
+    .02+.01, .05, .07-.08/2, .12-.08, .05-.02, 24+.05, 8.02-8, .02+.04,
+    "X translation only", .03*2, "Along Y in the plane", "Relieve the fixture", 20.02, 20.04-20,
+    .24-2*hypot(.06,.08), 2*hypot(.08,.06)-.16, .14-.12, .20-.16, sqrt(.05**2-.03**2), 2*.10,
+    12.04-12, 8+.06-7.84, (.12+.04)/2, .12-.10, .11-.09, 10.10+.03-10.04,
+    .13-.20/2, .42-.06-.20, .14-.24/2, .02+.01, .02+.04, .11-.08,
+    .10-.06, .06/2, 100+14, 9-.09, 9.31-9.30, .07+.09,
+    2*.32-.12, .32-.12, 2*(.03+12*.005), 12.06-12, (10-.12)/2, max(.13-.11,.10-.09)
+]
+key = []
+offset = 0
+for length in [6,8,6,6,6,6,6,6]:
+    key += foundation[offset:offset+length] + applications[offset:offset+length]
+    offset += length
+assert len(key)==100
+
 url = os.getenv("QUIZ_URL","http://127.0.0.1:4173/gdt-quiz/")
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROME'))
@@ -54,6 +74,24 @@ with sync_playwright() as pw:
           return errors;
         }''')
 
+    # Check pairing and the scored properties of every topic and training case.
+    page.evaluate("""() => {
+      for (const [i,q] of foundations.entries()){
+        if(q.choices && misconceptions[i+1]?.length!==4) throw Error('missing feedback '+i);
+      }
+      for (const topic of topics) {
+        const pair=questions.filter(q=>q.topic===topic.id);
+        const seen=new Set();
+        if(pair.length!==2 || !topic.rule || !topic.check) throw Error(topic.name);
+        for(const q of [...pair,...Array.from({length:34},(_,i)=>topic.make(i+1))]){
+          const text=JSON.stringify(q);
+          if(!q.why || !q.figure.body || /undefined|NaN/.test(text)) throw Error(topic.name);
+          if(q.choices ? new Set(q.choices).size!==5 : !Number.isFinite(q.value)) throw Error(topic.name);
+          if(seen.size<5 && seen.has(q.prompt+q.context+q.figure.body)) throw Error('duplicate '+topic.name);
+          seen.add(q.prompt+q.context+q.figure.body);
+        }
+      }
+    }""")
     for width in (320,390,768,820,1280):
         print('checking layout',width,flush=True)
         page.set_viewport_size({'width':width,'height':768})
@@ -74,8 +112,9 @@ with sync_playwright() as pw:
     page.keyboard.press('ArrowLeft')
     assert count('.flagged')==1
     click('map')
-    assert count('.index button')==48 and count('.index button i')==1
-    page.locator('[data-jump="8"]').click()
+    assert count('.index button')==100 and count('.index button i')==1
+    assert count('.topicRow')==50
+    page.locator('[data-jump="6"]').click()
     for raw in ['','..1','1mm','e','1,0,0','1e2']:
         page.fill('#value',raw)
         page.press('#value','Enter')
@@ -85,7 +124,7 @@ with sync_playwright() as pw:
     click('restart')
     click('close')
     assert count('.flagged')==1
-    print('48 questions, mixed results',flush=True)
+    print('100 questions, mixed results',flush=True)
 
     def answer(i,wrong):
         target=key[i]
@@ -108,18 +147,73 @@ with sync_playwright() as pw:
             assert count('#value:disabled')==1
         assert count('.feedback.bad' if wrong else '.feedback.good')==1,(i,page.inner_text('body'))
         assert page.locator('.feedback').bounding_box()['y']<768
-    misses={1,8,18,27,45,47}
+    misses={1,14,34,55,90,99}
 
-    for i in range(48):
+    def practice(i, expected):
+        # Correct, wrong, wrong, correct, correct. Only the final pair should release the learner.
+        original_score=page.locator('.tally b').all_text_contents()
+        assert count('.lesson h4')==3
+        click('map')
+        assert count('.index button:enabled')==0
+        click('close')
+        for step,streak in enumerate([1,0,0,1,2]):
+            click('next')
+            assert count('.practice')==1 and count('[data-action=next]')==0
+            page.keyboard.press('ArrowRight')
+            page.keyboard.press('ArrowLeft')
+            assert page.evaluate('attempt().index')==i
+            assert page.evaluate('training().count')==step+1
+            if step==0:
+                click('lesson')
+                assert count('dialog .lesson')==1
+                click('close')
+            if step in (1,3):
+                content=page.inner_text('.question')
+                page.reload()
+                assert page.inner_text('.question')==content
+            correct=expected[step]
+            wrong=not streak
+            if isinstance(correct,str):
+                items=page.locator('.choice').all_text_contents()
+                index,=[j for j,t in enumerate(items) if correct in t]
+                page.locator('.choice').nth((index+int(wrong))%5).click()
+                assert correct in page.inner_text('.choice.good')
+            else:
+                page.fill('#value',str(round(correct+int(wrong),3)))
+                page.press('#value','Enter')
+                assert abs(page.evaluate('question().value')-correct)<1e-8
+            assert page.evaluate('attempt().drill.streak')==streak
+            assert count('.feedback.bad .lesson h4')==(3 if wrong else 0)
+            if step==1:
+                page.reload()
+                assert count('.feedback.bad .lesson h4')==3
+            assert original_score==page.locator('.tally b').all_text_contents()
+
+    variants=[7,14,4,11,1]
+    practice_keys={
+        1:[(5+v)/100*(2 if j%2==0 else 1) for j,v in enumerate(variants)],
+        14:[20+2*(4+v+3+v%5)/100 if j%2==0 else (3+v%5)/100 for j,v in enumerate(variants)],
+        34:['X and Y translations','Y translation and rotation','No remaining degrees',
+            'Z translation and rotations','X translation only'],
+        55:[(.08-(v%3)/100) if j%2==0 else (.04+v/100)-.02-(v%3)/100 for j,v in enumerate(variants)],
+        90:[max(.06,abs(.06-(12+v)*.005)) if j%2==0 else 2*(.03+(12+v)*.005)
+            for j,v in enumerate(variants)],
+        99:[(3+v%5)/100 if j%2==0 else (2+v)/100 for j,v in enumerate(variants)]
+    }
+
+    for i in range(100):
         assert f'{i+1:02}' in page.inner_text('.section h2')
         answer(i,i in misses)
-        if i in (0,8,23,47):
+        if i in (0,1,14,23,99):
             contents=page.inner_text('.question')
             page.reload()
             assert contents==page.inner_text('.question')
         assert sum(int(n) for n in page.locator('.tally b').all_text_contents())==i+1
+        if i in misses:
+            practice(i,practice_keys[i])
         click('next')
-    assert '42 of 48' in page.inner_text('.results')
+    assert '18 of 30' in page.inner_text('.summary')
+    assert '94 of 100' in page.inner_text('.results')
     assert count('.results .row')==8
     page.locator('.results .row button').first.click()
     click('next')
@@ -131,7 +225,7 @@ with sync_playwright() as pw:
         click('next')
     assert '6 of 6' in page.inner_text('.results')
     click('back')
-    assert '42 of 48' in page.inner_text('.results')
+    assert '94 of 100' in page.inner_text('.results')
     click('restart')
     click('reset')
     assert count('.flagged')==0 and count('.feedback')==0
@@ -141,9 +235,11 @@ with sync_playwright() as pw:
     page.set_viewport_size({'width':375,'height':767})
     page.reload()
     assert page.is_visible('#storage')
-    page.evaluate('go(47)')
+    page.evaluate('go(99)')
     click('next')
     answer(0,True)
+    assert count('.diagnosis')==1
+    assert 'Why ' in page.inner_text('.diagnosis')
     assert not errors,errors
     browser.close()
     print('All checks passed.')

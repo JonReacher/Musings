@@ -15,8 +15,9 @@ const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><
 const $ = selector => document.querySelector(selector);
 const letters = 'ABCDE';
 const pad = v => String(v).padStart(2,'0');
-const chapter = i => Math.floor(i/6);
-const storageKey = 'musings.gdt.v1';
+const chapter = i => topics[questions[i].topic].section;
+const storageKey = 'musings.gdt.v2';
+const goal=2;
 const modal = $('#dialog');
 const allIds = questions.map((_,i)=>i);
 document.querySelectorAll('[data-icon]').forEach(button=>{
@@ -24,16 +25,32 @@ document.querySelectorAll('[data-icon]').forEach(button=>{
   button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon));
 });
 
+function shuffledOrder(){
+  const items=[0,1,2,3,4];
+  for(let i=4;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [items[i],items[j]]=[items[j],items[i]];
+  }
+  return items;
+}
 function newAttempt(ids){
-  const order = ids.map(()=>{
-    const items=[0,1,2,3,4];
-    for(let i=4;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [items[i],items[j]]=[items[j],items[i]];
-    }
-    return items;
-  });
-  return {ids,order,answers:ids.map(()=>null),flags:[],skips:[],index:0,results:false};
+  const order=ids.map(shuffledOrder);
+  return {ids,order,drill:null,practice:topics.map(()=>({count:0,correct:0})),answers:ids.map(()=>null),flags:[],skips:[],index:0,results:false};
+}
+const validOrder = order => Array.isArray(order) && order.length===5 &&
+  [...order].sort().join('')==='01234' && order.every(Number.isInteger);
+const validAnswer = (q,a) => a===null || (q.choices ? Number.isInteger(a)&&a>=0&&a<5 : Number.isFinite(a));
+function validPractice(run){
+  if(!Array.isArray(run.practice)||run.practice.length!==topics.length||
+    !run.practice.every(p=>Number.isSafeInteger(p.count)&&p.count>=0&&Number.isSafeInteger(p.correct)&&p.correct>=0&&p.correct<=p.count)) return false;
+  const d=run.drill;
+  if(d===null) return true;
+  const q=questions[run.ids[run.index]];
+  if(run.results || run.answers[run.index]===null || scored(q,run.answers[run.index])) return false;
+  const step=run.practice[q.topic].count;
+  return Number.isInteger(d.streak)&&d.streak>=0&&d.streak<=goal&&
+    (d.started===false ? d.streak===0 : d.started===true && step>0 && validOrder(d.order) &&
+      validAnswer(topics[q.topic].make(step),d.answer) && (d.streak<goal||d.answer!==null));
 }
 function valid(run,full=false){
   return run && Array.isArray(run.ids) && run.ids.length>0 &&
@@ -43,13 +60,30 @@ function valid(run,full=false){
     run.ids.every((id,i)=>{
       const a=run.answers[i],q=questions[id],order=run.order?.[i];
       return Number.isInteger(id) && q && (!full || id===i) &&
-        Array.isArray(order) && [...order].sort().join('')==='01234' && order.every(Number.isInteger) &&
-        (a===null || (q.choices ? Number.isInteger(a)&&a>=0&&a<5 : Number.isFinite(a)));
-    });
+        validOrder(order) && validAnswer(q,a);
+    }) && validPractice(run);
+}
+// Carry forward first-attempt answers from the original 48-question version.
+function migrate(old){
+  const run=newAttempt(allIds);
+  if(old?.answers?.length!==48) return run;
+  for(const [i,q] of questions.entries()){
+    if(q.application || q.topic>=48) continue;
+    const j=q.topic;
+    if(!validOrder(old.order?.[j]) || !validAnswer(q,old.answers[j])) continue;
+    run.answers[i]=old.answers[j];
+    run.order[i]=old.order[j];
+    if(old.flags?.includes(j)) run.flags.push(i);
+    if(old.skips?.includes(j)) run.skips.push(i);
+    if(old.index===j) run.index=i;
+  }
+  if(old.results) run.index=run.answers.indexOf(null);
+  return run;
 }
 function load(){
   try{
     const data=JSON.parse(localStorage.getItem(storageKey));
+    if(!data) return {main:migrate(JSON.parse(localStorage.getItem('musings.gdt.v1'))?.main)};
     if(valid(data?.main,true) && (!data.retry || valid(data.retry))) return data;
   }catch{ $('#storage').hidden=false; }
   return {main:newAttempt(allIds)};
@@ -58,10 +92,14 @@ function save(){
   try{ localStorage.setItem(storageKey,JSON.stringify(state)); }
   catch{ $('#storage').hidden=false; }
 }
+const scored=(q,a)=>q.choices ? a===0 : Math.abs(a-q.value)<1e-9;
 let state=load();
 const attempt=()=>state.retry||state.main;
-const question=()=>questions[attempt().ids[attempt().index]];
-const scored=(q,a)=>q.choices ? a===0 : Math.abs(a-q.value)<1e-9;
+const original=()=>questions[attempt().ids[attempt().index]];
+const skill=()=>topics[original().topic];
+const training=()=>attempt().practice[original().topic];
+const question=()=>attempt().drill?.started ? skill().make(training().count) : original();
+const orderForQuestion=()=>attempt().drill?.started ? attempt().drill.order : attempt().order[attempt().index];
 function answerStatus(i){
   const run=attempt();
   if(run.answers[i]===null) return run.skips.includes(i)?'skipped':'';
@@ -103,7 +141,7 @@ function answers(q,answer,order){
         aria-label="${letters[i]}. ${q.choices[v]}${tag?'. '+tag:''}${v===answer?', your selection':''}">
         <span class="key">${letters[i]}</span>${q.choices[v]}${mark?icon(mark):''}</button>`;
     }).join('')}</div>`;
-  const precision=`Give your answer in millimeters to ${q.places} decimal places.`;
+  const precision=q.places ? `Give your answer in millimeters to ${q.places} decimal places.` : 'Give your answer in whole millimeters.';
   return `<p class="help" id="precision">${precision}</p>
     <form novalidate><label for="value">${done?'Your answer':'Your calculation'}</label>
       <div class="field"><div><input id="value" type="text" inputmode="decimal" autocomplete="off" maxlength="24"
@@ -112,14 +150,34 @@ function answers(q,answer,order){
       <p class="error" id="error" role="alert"></p>
     </form>`;
 }
+function explanation(q,topic){
+  return `<div class="lesson">
+    <h3>${topic.name}</h3>
+    <h4>How it works</h4><p>${topic.rule}</p>
+    <h4>On this drawing</h4><p>${q.why}</p>
+    <h4>Inspection check</h4><p>${topic.check}</p></div>`;
+}
 function feedback(q,answer,order){
   if(answer===null) return '';
   const correct=scored(q,answer),key=correct?'good':'bad';
   const solution=q.choices ? letters[order.indexOf(0)]+'. '+q.choices[0] : q.value.toFixed(q.places)+' mm';
+  const drill=attempt().drill;
+  const diagnosis=!correct && q.choices && q===original() && !q.application && misconceptions[q.topic+1]?.[answer-1];
+  const reminder=drill && (drill.streak===goal ? 'Two in a row. You can continue the quiz.' :
+    correct?'One more correct answer in a row to continue.':
+      'Get two follow-ups correct in a row to continue. Practice is scored separately.');
   return `<div class="feedback ${key}" tabindex="-1" role="status">
     <h3>${icon(key)}${correct?'Correct':'Incorrect'}${correct&&!q.choices?' · '+solution:''}</h3>
-    ${correct?'':`<p><b>Correct answer</b> &nbsp;${solution}</p>`}
-    <p>${q.why}</p></div>`;
+    ${correct?`<p>${q.why}</p>`:`<p><b>Correct answer</b> &nbsp;${solution}</p>`}
+    ${diagnosis?`<p class="diagnosis"><b>Why ${letters[order.indexOf(answer)]} misses</b> &nbsp;${diagnosis}</p>`:''}
+    ${!correct?explanation(q,skill()):''}
+    ${reminder?`<p class="reminder">${reminder}</p>`:''}</div>`;
+}
+function practiceHeader(drill){
+  return `<div class="practice">
+    <div><b>Follow-up · ${skill().name}</b>
+    <span>${drill.streak} of ${goal} correct in a row</span></div>
+    <button data-action="lesson">${icon('book')}Review</button></div>`;
 }
 function flagLabel(flagged){
   return icon('flag')+(flagged?'Flagged':'<span>Flag<span> for review</span></span>');
@@ -127,30 +185,34 @@ function flagLabel(flagged){
 function render(afterScore=false){
   save();
   progress();
-  const run=attempt(),n=run.index,q=question(),answer=run.answers[n],order=run.order[n];
+  const run=attempt(),n=run.index,q=question(),drill=run.drill;
+  const practicing=drill?.started;
+  const answer=practicing?drill.answer:run.answers[n],order=orderForQuestion();
   const done=answer!==null, flag=run.flags.includes(n);
   const review=completed()&&run.review&&n<run.ids.length-1;
-  const next=review?'Next answer':completed()?'View results':done?'Next question':'Skip question';
+  let next=done?'Next question':'Skip question';
+  if(completed()) next=review?'Next answer':'View results';
+  if(drill&&drill.streak<goal) next=practicing?'Next follow-up':'Start follow-up';
   if(run.results) return results();
   $('#workspace').innerHTML=`<div class="quiz">${diagram(q.figure,run.ids[n])}
-    <section class="question"><h1 id="prompt" tabindex="-1" class="${q.prompt.length>80?'long':''}">${q.prompt}</h1>
+    <section class="question">${practicing?practiceHeader(drill):''}<h1 id="prompt" tabindex="-1" class="${q.prompt.length>80?'long':''}">${q.prompt}</h1>
       ${q.context?`<p class="context">${q.context}</p>`:''}
       ${answers(q,answer,order)}${feedback(q,answer,order)}
     </section></div>
     <div class="actions"><div class="tools">
-      <button data-action="previous" ${!n?'disabled':''}>${icon('left')}Previous</button>
+      ${drill?'':`<button data-action="previous" ${!n?'disabled':''}>${icon('left')}Previous</button>`}
       <button data-action="flag" aria-pressed="${flag}" class="${flag?'flagged':''}">${flagLabel(flag)}</button>
     </div>
     ${review?'<button data-action="results">Results</button>':''}
-    <button data-action="next" class="${done?'primary':'secondary'}">${next}${icon('right')}</button></div>
-    ${state.retry?'<div class="row"><button data-action="back">Return to original score</button></div>':''}
+    ${practicing&&!done?'<span class="pending">Answer to continue</span>':`<button data-action="next" class="${done?'primary':'secondary'}">${next}${icon('right')}</button>`}</div>
+    ${state.retry&&!drill?'<div class="row"><button data-action="back">Return to original score</button></div>':''}
     <div class="foot">${!done&&q.choices?'<span><kbd>A</kbd>– <kbd>E</kbd> Select answer</span>':''}
-      <span><kbd>←</kbd><kbd>→</kbd> Navigate</span><span><kbd>F</kbd> Flag</span></div>`;
+      ${drill?(done?'<span><kbd>→</kbd> Continue</span>':''):'<span><kbd>←</kbd><kbd>→</kbd> Navigate</span>'}<span><kbd>F</kbd> Flag</span></div>`;
   if(afterScore){
     const block=$('.feedback');
     block.focus({preventScroll:true});
     if($('.actions').getBoundingClientRect().bottom>innerHeight || block.getBoundingClientRect().top<0){
-      block.scrollIntoView({block:'center'});
+      block.scrollIntoView({block:block.matches('.bad')?'start':'center'});
     }
   }else{
     window.scrollTo(0,0);
@@ -159,7 +221,7 @@ function render(afterScore=false){
 }
 function go(i){
   const run=attempt();
-  if(i<0 || i>=run.ids.length) return;
+  if(run.drill || i<0 || i>=run.ids.length) return;
   run.review=completed();
   run.index=i;
   run.results=false;
@@ -167,6 +229,17 @@ function go(i){
 }
 function next(){
   const run=attempt(),n=run.index;
+  if(run.drill){
+    const d=run.drill;
+    if(d.started && d.answer===null) return;
+    if(d.streak<goal){
+      training().count++;
+      Object.assign(d,{started:true,answer:null,order:shuffledOrder()});
+      render();
+      return;
+    }
+    run.drill=null;
+  }
   if(completed()){
     if(run.review && n+1<run.ids.length) go(n+1);
     else actions.results();
@@ -179,15 +252,30 @@ function next(){
 }
 function answerQuestion(value){
   const run=attempt();
-  if(run.results||run.answers[run.index]!==null) return;
-  run.answers[run.index]=value;
+  if(run.results) return;
+  if(run.drill){
+    const d=run.drill;
+    if(!d.started||d.answer!==null) return;
+    d.answer=value;
+    if(scored(question(),value)){
+      d.streak++;
+      training().correct++;
+    }else d.streak=0;
+  }else{
+    if(run.answers[run.index]!==null) return;
+    run.answers[run.index]=value;
+    if(!scored(original(),value)) run.drill={started:false,streak:0};
+  }
   render(true);
 }
 function results(){
   const right=matching(i=>answerStatus(i)==='good').length;
   const run=attempt(),misses=run.ids.length-right;
+  const practiceTotal=run.practice.reduce((sum,p)=>sum+p.count,0);
+  const practiceCorrect=run.practice.reduce((sum,p)=>sum+p.correct,0);
   $('#workspace').innerHTML=`<section class="results">
     <h1 tabindex="-1">${right} of ${run.ids.length} correct · ${Math.round(100*right/run.ids.length)}%</h1>
+    ${practiceTotal?`<p class="summary">Follow-ups scored separately · ${practiceCorrect} of ${practiceTotal} correct. You finished each practice round with two correct in a row.</p>`:''}
     <p>${misses?'Open a section to review your answers, or retry the questions you missed.':'Every answer was correct. Open any section to review the worked solutions.'}</p>
     ${sections.map((title,s)=>{
       const ids=matching(i=>chapter(run.ids[i])===s);
@@ -214,20 +302,29 @@ function show(title,content,viewer=false){
 }
 function map(){
   const run=attempt();
+  const locked=!!run.drill;
+  function tile(i){
+    const key=answerStatus(i),flag=run.flags.includes(i),here=i===run.index&&!run.results;
+    const desc=({good:'correct',bad:'incorrect',skipped:'skipped'})[key]||'unanswered';
+    return `<button data-jump="${i}" aria-label="Question ${i+1}, ${desc}${flag?', flagged':''}"
+      ${locked?'disabled':''} ${here?'aria-current="step"':''} class="${key} ${here?'here':''}">
+      ${pad(i+1)}${['good','bad'].includes(key)?icon(key):key?'–':''}${flag?'<i>⚑</i>':''}</button>`;
+  }
   show('Question map',`<p>${run.answers.filter(v=>v!==null).length} of ${run.ids.length} answered · ${run.flags.length} flagged${state.retry?' · Retry':''}</p>
+    ${locked?'<p class="locked">Finish the follow-ups for this topic to resume navigation.</p>':''}
     ${sections.map((title,s)=>{
-      const indices=matching(i=>chapter(run.ids[i])===s);
-      if(!indices.length) return '';
-      return `<h3>${title}</h3><div class="index">${indices.map(i=>{
-        const key=answerStatus(i),flag=run.flags.includes(i),here=i===run.index&&!run.results;
-        const desc=({good:'correct',bad:'incorrect',skipped:'skipped'})[key]||'unanswered';
-        return `<button data-jump="${i}" aria-label="Question ${i+1}, ${desc}${flag?', flagged':''}"
-          ${here?'aria-current="step"':''} class="${key} ${here?'here':''}">
-          ${pad(i+1)}${['good','bad'].includes(key)?icon(key):key?'–':''}${flag?'<i>⚑</i>':''}</button>`;
-      }).join('')}</div>`;
+      const group=topics.filter(t=>t.section===s);
+      const rows=group.map(t=>{
+        const items=matching(i=>questions[run.ids[i]].topic===t.id);
+        return items.length?`<div class="topicRow"><span>${t.name}</span>
+          <div class="index">${items.map(tile).join('')}</div></div>`:'';
+      }).join('');
+      return rows?`<h3>${title}</h3>${rows}`:'';
     }).join('')}
-    <div class="tools">${completed()?'<button class="primary" data-action="results">View results</button>':
+    <div class="tools">${locked?'<button class="primary" data-action="close">Back to practice</button>':
+      completed()?'<button class="primary" data-action="results">View results</button>':
       '<button class="primary" data-action="resume">First unanswered</button>'}</div>`);
+  modal.querySelector('.here')?.scrollIntoView({block:'center'});
 }
 function reference(){
   const symbols={position:'Position',flatness:'Flatness',straightness:'Straightness',circularity:'Circularity',
@@ -250,7 +347,7 @@ function reference(){
       <p>Default profile zones extend half the total width on each side. Circled U specifies the portion toward added material. Circled P gives a projected zone, with height measured from the indicated surface.</p>
       <p>Indicator range = maximum − minimum. Circular runout treats each circular element separately. Total runout evaluates the combined surface sweep about the datum axis.</p></details>
     <details><summary>Scoring and shortcuts</summary>
-      <p>Select an answer or type a value and press Enter to score it. One point per question. First answers are locked. Skipping or flagging has no score penalty. The quiz returns to unanswered items before showing results.</p>
+      <p>Select an answer or type a value and press Enter to score it. One point per question. Each topic has two scored questions. First answers are locked. A miss starts follow-ups on that topic until you answer two in a row correctly. These practice results are separate from the quiz score. Skipping or flagging has no score penalty. The quiz returns to unanswered items before showing results.</p>
       <p>Use A–E to answer, F to flag, arrow keys to navigate, and Escape to close a panel. Progress saves on this browser when storage is available. Restart clears this quiz’s progress.</p></details>`);
 }
 let scale=1;
@@ -267,7 +364,9 @@ function zoom(delta){
 }
 const actions={
   next,map,reference,close:()=>modal.close(),
-  results(){attempt().results=true;render();},
+  lesson(){show('Review the original example',diagram(original().figure,attempt().ids[attempt().index])+
+      `<h3>${original().prompt}</h3><p>${original().context}</p>`+explanation(original(),skill()));},
+  results(){if(!attempt().drill){attempt().results=true;render();}},
   resume:()=>go(attempt().answers.indexOf(null)),
   previous:()=>go(attempt().index-1),
   flag(){
@@ -287,7 +386,7 @@ const actions={
   },
   plus:()=>zoom(.5),minus:()=>zoom(-.5),
   restart(){
-    show('Restart the quiz?',`<p>This clears your saved answers and flags for all 48 questions, including any retry.</p>
+    show('Restart the quiz?',`<p>This clears your saved answers and flags for all 100 questions, including any retry.</p>
       <div class="tools"><button class="secondary" data-action="close">Cancel</button>
       <button class="primary" data-action="reset">Restart quiz</button></div>`);
   },
@@ -329,7 +428,7 @@ document.addEventListener('keydown',e=>{
   if(key==='ARROWLEFT') actions.previous();
   else if(key==='ARROWRIGHT') next();
   else if(key==='F') actions.flag();
-  else if(/^[A-E]$/.test(key)&&question().choices) answerQuestion(attempt().order[attempt().index][letters.indexOf(key)]);
+  else if(/^[A-E]$/.test(key)&&question().choices) answerQuestion(orderForQuestion()[letters.indexOf(key)]);
   else return;
   e.preventDefault();
 });
