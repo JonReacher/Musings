@@ -344,7 +344,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     else if (journey.paused) advance(journey.elapsed / journey.duration)
     if (first && current !== 'Acworth') lookAt(current, 1, 0)
     else if (first || !oldFocus || (zoom === 1 && current === 'Acworth' && !journey)) {
-      toPoint(wide() ? W / 2 : phone ? 873 : 852, 480, 1, 0)
+      toPoint(wide() ? W / 2 : phone ? towns[current][0] : 852, 480, 1, 0)
     } else toPoint(...oldFocus, zoom, 0)
   }
   function zoomAround(x, y, newZoom, ms = 220) {

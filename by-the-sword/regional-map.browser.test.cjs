@@ -55,6 +55,20 @@ const { chromium } = require('playwright'),
     }
     await p.keyboard.press('m')
     await checkScreen()
+    const desktop = p.viewportSize()
+    for (const width of [320,390]) {
+      await p.setViewportSize({width,height:844})
+      const label = p.locator('#names textPath[href="#nameAcworth"]')
+      const bounds = await label.evaluate(async el => {
+        await document.fonts.ready
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        const {left,right} = el.getBoundingClientRect()
+        return {left,right}
+      })
+      assert(bounds.left >= 8 && bounds.right <= width - 8 && bounds.right > bounds.left,
+        'Acworth must fit inside the map border at ' + width + 'px')
+    }
+    await p.setViewportSize(desktop)
     assert.equal(await p.locator('.town').count(), 12)
     assert.equal(await p.locator('#roads .track').count(), 19)
     assert.equal(await p.locator('[data-stop]').count(), 5)

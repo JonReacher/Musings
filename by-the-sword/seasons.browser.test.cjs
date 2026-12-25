@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const {buildSync} = require('esbuild')
 const {chromium} = require('playwright')
-const {seed, workshopUrl, openForge} = require('./career-fixture.cjs')
+const {seed, visit, workshopUrl, openForge} = require('./career-fixture.cjs')
 const {installPad} = require('./pad-fixture.cjs')
 const stages = require('./quench.cjs')
 
@@ -38,14 +38,19 @@ buildSync({
   const shot = async name=>{
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
   }
-  const overview = async()=>{
+  const station = async id=>{
     if (await page.isVisible('#later')) await click('#later')
-    if (!await page.isVisible('#shop.reading')) await click('#log')
-    if (!await page.isVisible('#visit4')) await click('#desk .categoryBar button:first-child')
+    await visit(page,id)
+  }
+  const map = async()=>{
+    if (await page.isVisible('#later')) await click('#later')
+    if (await page.isVisible('#shop.reading')) await click('#shut')
+    await page.keyboard.press('m')
   }
   const agnes = s=>s.customers.buyers.find(b=>b.id==='agnes')
   const customers = async()=>{
-    await overview()
+    await station(2)
+    await click('#tradeInventory')
     await click('#reviewOffers')
     await click('[data-brief=personal-agnes]')
     await click('#reviewRequest')
@@ -60,8 +65,7 @@ buildSync({
     assert.match(await page.innerText('.customerRequest'),/Collect at Trade for 6 silver.*deliveries stop on day 22/s)
     await click('#closeCustomers')
     await click('#closeBoard')
-    await overview()
-    await click('#regionalMap')
+    await map()
     await wait('.town.rebel')
     assert.equal(new Set(Object.values(await flags())).size,12)
     await shot('spring')
@@ -102,15 +106,13 @@ buildSync({
     await click('#leaveMap')
     await click('#travelHome')
     await page.locator('.county').waitFor({state:'detached'})
-    await overview()
-    await click('#visit4')
+    await station(4)
     await click('#saveGame')
     page.once('dialog',d=>d.accept('Summer iron'))
     await click('#newSave')
     await wait('#slot0')
     await page.reload()
-    await overview()
-    await click('#visit4')
+    await station(4)
     await click('#loadGame')
     await Promise.all([page.waitForNavigation(),confirm('#slot0')])
     const restored = await read()
@@ -120,10 +122,11 @@ buildSync({
     assert.deepEqual(agnes(restored).accepted,agnes(spring).accepted)
     console.log('Paused on day 21. One summer, one Haven pickup and the same agreement after both restores.')
 
-    await overview()
-    await click('#visit2')
+    await station(2)
+    await click('#tradeBuy')
     assert.equal(await page.locator('#buy-blackfen').count(),0)
     assert.match(await page.innerText('#fenDetour'),/Bastards Haven.*14 silver.*day 29.*day 43/)
+    await click('#tradeStudio')
     await click('#openMarkets')
     assert.match(await page.innerText('.seasonReport'),/Acworth and Thornburh.*8 extra for swords.*day 43/)
     assert.match(await page.innerText('.marketChoice'),/Straight sword/)
@@ -153,8 +156,7 @@ buildSync({
     console.log('The summer levy reached Trade and Forge. Agnes paid 202 for the hand-forged Blackfen sword.')
 
     await seed(page,autumn)
-    await overview()
-    await click('#regionalMap')
+    await map()
     await wait('.town.here')
     const allies = await flags()
     assert.notEqual(allies.Acworth,allies.Thorncastel)

@@ -1477,3 +1477,9 @@ All paths are relative to `by-the-sword/`.
 Applied the supplied patch to `92c96fd` on `by-the-sword/sonnet-map-update`. Updated the atlas, README, career fixture and browser journeys. Added Uncial Antiqua and its license. The curves in `atlas/illustration.js` need manual refitting when borders or town art move. Returning home now closes the map automatically. Adapted tests for the current M shortcut and workshop focus. Travel costs and career rules are unchanged.
 
 The production build, 45 simulation suites, assets, regional map and gamepad `--map` passed. Chromium showed all names at 1280 × 720. At 390 × 844 the right edge cuts off part of Acworth and the old location card is gone. Check the opening view on a phone first. Seasons timed out in the existing workshop overview helper before opening the map. Update its navigation and rerun. Other browser suites, physical controller and player checks remain open.
+
+## 2026-12-25 · Mobile map and Seasons
+
+Started at `8bfbf68`. The phone camera in `atlas/map.js` uses the town’s horizontal position so the Acworth label stays inside the border. Added 320 and 390 px bounds checks to the regional map browser test. Updated the Seasons journey to use station visits, Trade tabs, the inventory market book and the M shortcut. Kept the purchase, save, delivery and alliance assertions.
+
+Build, 45 simulations, assets, controller units and Chromium regional map, Seasons and gamepad `--map` passed. Checked the 390 × 844 screenshot. Physical phone and controller checks and the remaining browser suites are outstanding.

@@ -6,8 +6,8 @@ Started from `92c96fd` on `by-the-sword/sonnet-map-update`. Last verified sandbo
 | Progress | Current state |
 | --- | --- |
 | Atlas | Curved realm names replace banners. The current town glows, the wagon appears during travel and arriving in Acworth closes the map. |
-| Verification | Build, simulations, assets, regional map and simulated controller map passed. [Development log](DEVELOPMENT_LOG.md#2026-12-25--map-update) covers the Seasons timeout and outstanding checks. |
-| First action | Open the map at 390 × 844 in Acworth. Check the clipped name and adjust the initial framing or restore a compact current-town label. |
+| Verification | Build, 45 simulations, assets, controller units, regional map, Seasons and simulated controller map passed. The Acworth label fits at 320 and 390 px. See the [development log](DEVELOPMENT_LOG.md#2026-12-25--mobile-map-and-seasons). |
+| First action | On a physical phone, open the map, pan to Eorlstan, then travel home. Check legibility and the return to the workshop. |
 
 ## Post-playtest navigation · 2026-12-24
 
