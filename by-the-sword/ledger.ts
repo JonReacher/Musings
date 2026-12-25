@@ -1,8 +1,6 @@
-import { buyerPortrait } from './buyer-portraits'
 import { benchJobs } from './specialists'
 import { specialistBook } from './specialist-book'
 import { spareStock } from './opening'
-import { post } from './cashbook'
 import { employed, payArrears, worker, wage, type Assistant } from './assistants'
 import { tripActivity } from './trade-trips'
 import { supplies, supplyOffer, supplyQuantity, collect, pickupMinutes } from './supplies'
@@ -12,23 +10,12 @@ import {downloadStatus, onDownload, type SaveSlot} from './save-file'
 import {spread} from './journal'
 import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
-import { offers, acceptOrder, nextVisitor } from './shift'
-import { villageTerms } from './job-terms'
-import { tally, quoteLot, lots } from './craft'
+import { tally, lots } from './craft'
 import { level, materials } from './smithy'
-import {
-  assignments, assign, availability, cancelAssignment, forecast,
-  restBlock, rest,
-  jobs,
-  clock,
-  init,
-  delegate,
-  deliver,
-  visitors,
-} from './shift'
+import { assignments, assign, availability, cancelAssignment, forecast, restBlock, rest, jobs, clock, init, delegate } from './shift'
 const escape = (name: string) =>
   name.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-export function ledger(state, action, commit, open, sleep, visitForge, showAssistants) {
+export function ledger(state, action, commit, open, sleep, showAssistants) {
   const s = state.shop
   let n = 1,
     mode = ''
@@ -76,7 +63,6 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
             amount = n * j.ore,
             e = n * j.energy,
             qty = n * (i === 2 && level(s) >= 10 ? 4 : j.count)
-          const price = i < 2 ? quoteLot(s, i + 9, qty, j.price / j.count) : 0
           const enough = spareStock(s,a) >= amount
           return (
             '<hr><b>' +
@@ -95,14 +81,6 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
             ' stamina' +
             (j.price ? ' · Base sale ' + n * j.price + ' silver' : '') +
             '</p>' +
-            (i < 2
-              ? action(
-                  'Walk to Forge → Tools',
-                  visitForge,
-                  true,
-                  'walkTools' + i,
-                )
-              : '') +
             (person
               ? action(
                   person.name + ' · ' +
@@ -116,18 +94,6 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
                   },
                   enough && w.energy >= e && !w.debt,
                   'assign' + i,
-                )
-              : '') +
-            (i < 2
-              ? action(
-                  'Sell ' + qty + ' · ' + price + ' silver',
-                  () => {
-                    x.goods[i] -= qty
-                    post(state,'sales',price,j.name+' × '+qty)
-                    commit('Stock sold')
-                  },
-                  x.goods[i] >= qty,
-                  'goods' + i,
                 )
               : '')
           )
@@ -177,87 +143,6 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
         ()=>{if(assign(s,task,person))commit('Reserved supplies · '+task.name)},
         !w.debt && w.xp>=task.min*10 && w.energy>=task.energy && task.inputs.every(([a,n])=>spareStock(s,a)>=n),'job'+i)).join('') +
       '<div class="by">' + x.message + '</div>'], ['Production',production(person)]
-    )
-  }
-  function orders(visitor = null, button = action) {
-    const x = init(s)
-    if (!visitor && learning(s) && !offers(s).length) return '<p>Village orders follow First Light. Check Overview for work at the master’s bench.</p>'+action('Overview',()=>open(-1))
-    if (!visitor && !offers(s).length)
-      return (
-        '<p>' +
-        (level(s) < 30
-          ? 'Customers begin visiting at Smithing 30.'
-          : 'Renown ' +
-            x.rep +
-            ' · ' +
-            nextVisitor(s) +
-            '. Check back tomorrow.') +
-        '</p>' +
-        action('Plan production →', () => open(7))
-      )
-    return (
-      '<small>RIVER GATE · RENOWN ' +
-      x.rep +
-      '</small><p>' +
-      (visitor ? '' : nextVisitor(s) + '<br>') +
-      x.message +
-      '</p>' +
-      (visitor ? [visitor] : offers(s))
-        .map((o) => {
-          const i = o.id,
-            [name, title] = visitors[i],
-            {line, lines, pieces, have, count:num} = villageTerms(s,o)
-          return (
-            '<hr>' +
-            buyerPortrait(o.patronId) +
-            '<b>' +
-            name +
-            '</b><p>' +
-            title +
-            ' · Trust ' +
-            x.relations[i] +
-            '</p><p style="clear:both"><i>“' +
-            line +
-            '”</i></p><p class="villageTerms">' + lines.join('<br>') + '</p>' +
-            (o.due
-              ? button(
-                  'Deliver from stock' +
-                    (i >= 2
-                      ? ' · ' +
-                        pieces
-                          .slice(0, num)
-                          .map((a) => '#' + a.id)
-                          .join(', ')
-                      : ''),
-                  () => commit(deliver(state, o)),
-                  have >= num,
-                  'deliver' + i,
-                )
-              : button(
-                  'Accept order',
-                  () => {
-                    if (acceptOrder(s, o)) commit(name + ' expects delivery')
-                  },
-                  true,
-                  'accept' + i,
-                ) +
-                button(
-                  'Decline',
-                  () => {
-                    x.orders.splice(x.orders.indexOf(o), 1)
-                    x.relations[i]--
-                    commit('Declined · −1 trust')
-                  },
-                  true,
-                  'decline' + i,
-                  'link',
-                ))
-          )
-        })
-        .join('') +
-      (visitor
-        ? ''
-        : action('Production & staff →', () => open(7)))
     )
   }
   function bed() {
@@ -414,7 +299,7 @@ export function ledger(state, action, commit, open, sleep, visitForge, showAssis
         : '')]
     )
   }
-  return { staff, orders, bed, select }
+  return { staff, bed, select }
 }
 function queue(s, person: Assistant, waitingId?:number) {
   const w = worker(s, person)

@@ -29,7 +29,7 @@ export function marketBook(state:Career, changed:()=>boolean) {
     const finish = forecast(s,marketMinutes)
     dialog.innerHTML = `<div class="boardHead">
       <h2 id="marketTitle">Regional markets</h2><span>Day ${s.day} · ${state.silver} silver</span>
-      <button id="closeMarkets" aria-label="Back to journal">×</button></div>
+      <button id="closeMarkets" aria-label="Back to Inventory">×</button></div>
       <div class="seasonReport"><b>${seasonName(s.day)}</b> · ${seasonNews(s)}</div>
       <div class="marketChoice"></div><div role="status"></div>
       <div class="marketBids" aria-live="polite"></div>

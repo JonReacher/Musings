@@ -1,3 +1,4 @@
+import {commissionNotices} from './commission-notices'
 import { recordMilestones, restoreProgress } from './milestones'
 import { restoreCustomers } from './customers'
 import { requirements } from './customer-trade'
@@ -22,7 +23,7 @@ import '@fontsource/cinzel/latin-600.css'
 import '@fontsource/eb-garamond/latin-400.css'
 import './style.css'
 import * as T from 'three'
-import {sword,sun,names,emblems,style} from './sword'
+import {sword,sun,names,emblems,style,displayTool} from './sword'
 const $=(id)=>document.getElementById(id) as any
 // Focus can move to another button (even in the atlas shadow root) before
 // keyup. Stop repeat before either a shortcut or native activation can fire.
@@ -145,6 +146,7 @@ import {disputedSale} from './incident'
 import {incidentLabel,readIncident} from './incident-ui'
 import {courier} from './assistants'
 import {saveVersion,finishes,finishBonus,commission,jobById,selectJob,deliver,recordCommissionWork,fitReport,evaluatePatron,rankAt,ranks,type Career,type Signature} from './career'
+let notices:ReturnType<typeof commissionNotices>
 let state:Career
 let stored=true
 function readCareer():Career|undefined {
@@ -173,6 +175,7 @@ function save(){
    recordCommissionWork(state)
    invite(state)
    recordMilestones(state)
+   notices?.refresh()
    if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
  }
  persistCareer()
@@ -193,7 +196,6 @@ function dress(item){
 function show(d){dress(d);paint()}
 function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
 $('close').onclick=()=>D.close()
-$('bench').onclick=()=>home()
 $('bench').insertAdjacentHTML('afterend',`
  <button id="commissions" aria-haspopup="dialog">Commissions</button>
  <button id="assistants" aria-haspopup="dialog">Assistants</button>`)
@@ -221,16 +223,16 @@ function status(){
 function roadmap(){
  modal('<small>GUILD REGISTER</small><h2>Mark progression</h2><p>'+state.skill+' guild points · '+state.count+' delivered · '+state.silver+' silver</p>'+ranks.map((r,i)=>`
  <div class="tier ${i>rank()?'locked':''}"><div class="label">${r.name}<span>${r.skill} guild points · ${i?i+' letter'+(i>1?'s':''):'No letters'}</span></div>
- <div class="row">${r.marks.map(m=>icon(m)).join('')}</div></div>`).join('')+'<p>New briefs earn one point or two with the trial. Repeated work needs excellence after two deliveries. Read court requirements in the journal.</p>')
+ <div class="row">${r.marks.map(m=>icon(m)).join('')}</div></div>`).join('')+'<p>New briefs earn one point or two with the trial. Repeated work needs excellence after two deliveries. Review your standing in Perks.</p>')
 }
 function connect(){ $('career').onclick=roadmap }
 function work(){
  if(!current)return home()
- if(!state.signature)return edit()
+ if(!state.signature)return home()
  const j=job()
  const result=j && evaluatePatron(j,{...current,f:state.finish},shopState.day)
  if(!state.active||courier(shopState,state.active.orderId)||!result?.accepted){
- panel.innerHTML=status()+'<h1>'+current.name+'</h1>'+comparison(current)+'<p>'+(!state.active?'Keep this for a later commission or sell it from Stock.':fitReport(j,current,shopState.day))+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
+ panel.innerHTML=status()+'<h1>'+current.name+'</h1>'+comparison(current)+'<p>'+(!state.active?'Keep this for a later commission or sell it from Inventory.':fitReport(j,current,shopState.day))+'</p><button class="primary" id="keepPiece">Keep in stock</button>'
  $('keepPiece').onclick=home;connect();show(current);return}
  panel.innerHTML=status()+`<small>${current.quality.toUpperCase()} · COMMISSION &nbsp; ${String(state.count+1).padStart(2,'0')}</small><h1>${j.title}</h1>
  <p>“${j.brief}”</p><div class="by">${j.client} · Due day ${j.due} · Deliver #${current.id} here.<br>
@@ -250,11 +252,11 @@ function work(){
  $('guildTrial').onclick=start
  show({...current,f:state.finish})
 }
-function edit(){
+function edit(done:()=>void=home){
  current=null;view();reset()
  let draft={...(state.signature||{m:16,initials:''})}
  const r=rank(),allowed=ranks.slice(0,r+1).flatMap(t=>t.marks)
- panel.innerHTML=status()+`<small>SMITH’S SIGNATURE</small><h1>${state.signature?'Change your mark':'Choose your mark'}</h1>
+ panel.innerHTML=status()+`<small>SMITH’S SIGNATURE</small><h1>${state.signature?'Change your mark':'Make Your Mark'}</h1>
  <p>${state.signature?'Your new mark will appear on future pieces. Your collection keeps its original seals.':'Every piece you deliver will carry this mark. You can change it as your skill grows.'}</p>
  <div class="label">Symbol<span id="symbol"></span></div>
  <div class="marks ${r===0?'starter':''}">${allowed.map(m=>`<button title="${names[m]}" class="choice">${icon(m)}</button>`).join('')}</div>
@@ -270,7 +272,7 @@ function edit(){
  if(r){
  $('letters').value=draft.initials
  $('letters').oninput=e=>{draft.initials=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,r);e.target.value=draft.initials;preview();$('seal').click()}}
- $('sign').onclick=()=>inscribe(draft)
+ $('sign').onclick=()=>inscribe(draft,done)
  $('cancel').onclick=state.signature?()=>{reset();work()}:roadmap
  preview()
 }
@@ -336,7 +338,7 @@ function complete(trial:boolean){
  <div class="divider"></div><p>+${d.paid} silver &nbsp; · &nbsp; +${d.gain} guild points<br>${d.trustGain==null?'':'+'+d.trustGain+' trust · '}+${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}</p>
  ${old<rank()?`<button class="promotion" id="upgrade">Promoted to ${ranks[rank()].name}<br><span>${ranks[rank()].marks.length} new symbols · ${rank()} initial${rank()>1?'s':''} ›</span></button>`:''}
  <button class="primary" id="back">Return to workshop →</button>`
- connect();if($('upgrade'))$('upgrade').onclick=edit
+ connect();if($('upgrade'))$('upgrade').onclick=()=>edit()
  $('back').onclick=work
  if(state.patrol && state.patrol.orderId===d.orderId){
    $('back').insertAdjacentHTML('beforebegin','<p>Patrol report due in the journal · '+dated(state.patrol.due)+'</p>')
@@ -344,7 +346,7 @@ function complete(trial:boolean){
  offerReplay(panel, d, D, article, ()=>enabled, 'delivery')
  incidentButton(d,true)
 }
-function inscribe(draft:Signature){
+function inscribe(draft:Signature,done:()=>void){
 let pts=emblems[draft.m],step=0
 modal('<small>YOUR SIGNATURE</small><h2>'+names[draft.m]+'</h2><p>Trace the gold points in order, returning to the start. Drag or tap each point.</p><svg id="trace" viewBox="0 0 100 100"></svg><button class="primary" id="step"></button>')
 let svg=$('trace')
@@ -355,7 +357,7 @@ function hit(){
 tone(350+step*45)
 if(++step<pts.length)return draw()
 state.signature={...draft};save();D.close();reset()
-if(!room.follow('mark','Your mark is ready'))work()}
+done()}
 $('step').onclick=hit
 svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);check(e)}
 svg.onpointermove=e=>{if(e.buttons)check(e)}
@@ -396,7 +398,7 @@ function inspect(piece){
  current=piece;state.finish=piece.f||0;view();reset();work()
 }
 function home(){
- studio.close();current=null;room(!!shopState.pending.length)
+ studio.close();current=null;room()
  if(shopState.apprentice?.morning==='pay'||shopState.apprentice?.training==='fuel')room.arrive()
 }
 function openCareer(career:Career=newCareer()){
@@ -418,7 +420,8 @@ if((state.version??0)<14){
 }
 studio=atelier(state,save,d=>{
  previewFamily=d.type
- dress(d)
+ if(d.tool!=null)displayTool(d.tool)
+ else dress(d)
  if($('heat')){
    // Slot zero is the bare blade or forged head. The next style() rebuilds
    // the assembled model for Stock. Rotate and zoom about the steel itself.
@@ -432,13 +435,15 @@ studio=atelier(state,save,d=>{
    box.getCenter(heatCenter);box.getSize(heatSize)
  }
  resize()
-},portraits(renderer,scene),home,inspect,tone,reset,(step,msg)=>room.follow(step,msg),()=>room.aside(),id=>room.visitWheel(id))
+},portraits(renderer,scene),home,(root,item)=>room.inventoryActions(root,item),tone,reset,edit,()=>room.aside(),id=>room.visitWheel(id))
 const opening=shopState.apprentice?.morning||shopState.apprentice?.training
 const location=opening?{...riverGate,spawn:apprenticeSpawn}:riverGate
-room=workshop(location,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio)
+notices=commissionNotices(state,persistCareer)
+room=workshop(location,state,shopState,save,tone,inspect,edit,job,()=>stored,()=>enabled,studio,notices)
 window.addEventListener('pagehide',event=>{if(!event.persisted)room.dispose()})
 document.body.classList.add('inGame')
-room(!!commissionDemo || !!shopState.pending?.length || (!state.count && level(shopState)<30))
+room()
+notices.refresh()
 }
 function startClock(){
  visibleSince=document.hidden?null:performance.now()
@@ -463,7 +468,7 @@ if(commissionDemo||restoring||new URLSearchParams(location.search).get('career')
    // Keep the previous save until the new, named or imported career has rendered.
    if(!career||career!==resume){
      persistCareer()
-     if(!stored)room(true) // Show the session-only warning on the first journal page.
+     if(!stored)room()
    }
  },()=>{
    startClock()

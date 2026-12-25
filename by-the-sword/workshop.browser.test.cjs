@@ -52,10 +52,11 @@ const fixture = buildSync({
         localStorage.setItem('makers-career-v2', JSON.stringify(data))
     }, state)
     const click = id => page.locator('#' + id).evaluate(b => b.click())
-    const forge = page.locator('#shop.reading[data-station="3"] #openTools')
+    const forge = page.locator('#atelier.crafting:not([hidden]) #toolsFamily')
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
     const position = () => page.evaluate(() => window.view.camera.position.toArray())
     await page.goto(require('./career-fixture.cjs').workshopUrl())
+    await click('bench')
     await page.waitForSelector('#visit3')
     assert.equal(await page.locator('#visitKnight, #walk9, #trial').count(), 0)
     await click('shut')
@@ -87,6 +88,8 @@ const fixture = buildSync({
     await tap('rb')
     await tap('lb')
     await tap('a')
+    await page.waitForSelector('#visit3')
+    await tap('b')
     assert.equal(await page.locator('header nav.choosing, dialog[open], #shop.reading').count(),0)
     await tap('rt')
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
@@ -108,12 +111,12 @@ const fixture = buildSync({
     assert(await page.isHidden('#lookHelp'))
     assert.deepEqual(await page.locator('#meters span').allTextContents(),['0 silver','Reputation 0/100'])
     assert.equal(await page.locator('#meters :is(button,[tabindex]),#purse').count(),0)
-    // Interrupt a real journal walk after it has begun. A released key or
+    // Interrupt a real workshop walk after it has begun. A released key or
     // centred stick must not resume it, open Trade or leave Walking visible.
     const axes = values => page.evaluate(v => window.sample('axes',v),values)
     const still = [0,0,0,0]
     for (const action of ['d','ArrowLeft','Escape','left stick','right stick','B']) {
-      await click('log')
+      await click('bench')
       await click('visit2')
       await page.waitForSelector('#use:disabled:visible')
       assert.match(await page.innerText('#use'),/Walking to Trade/)
@@ -136,12 +139,11 @@ const fixture = buildSync({
       assert.equal(await page.locator('#shop.reading').count(),0)
     }
     // Reload during a walk returns to the gate with the career intact.
-    await click('log')
+    await click('bench')
     await click('visit2')
     await page.waitForSelector('#use:disabled:visible')
     const beforeWalkReload = await read()
     await page.reload()
-    await click('shut')
     await page.waitForSelector('#walkCanvas')
     assert.equal(await pins.count(),0)
     assert.deepEqual(await position(), [-1.48, 1.59, 10.43])
@@ -158,57 +160,53 @@ const fixture = buildSync({
     assert((await position())[2] > 6.5)
     await page.keyboard.press('e')
     await forge.waitFor()
-    await click('openTools')
+    await click('toolsFamily')
     await click('makeTools')
     await page.waitForFunction(() => JSON.parse(localStorage.getItem('makers-career-v2')).shop.shift.goods[0] === 10)
     const paid = await read()
     assert.deepEqual(paid.travel, state.travel)
 
     await page.reload()
-    await click('shut')
     await page.keyboard.press('h')
     await page.waitForSelector('#walk3')
     await page.locator('#walk3').press('Enter')
     await forge.waitFor()
     assert.deepEqual(await page.evaluate(() => window.view.player().stock), paid.shop.stock)
 
-    // Start at the gate again. The journal must walk to the moved stand,
+    // Start at the gate again. Workshop must walk to the moved stand,
     // even if the original Forge panel would have offered the same actions.
     await page.reload()
+    await click('bench')
     await click('visit3')
     assert.equal(await pins.count(),0)
     await page.keyboard.press('Shift')
     await forge.waitFor()
     const [x, , z] = await position()
-    assert(Math.hypot(x + .53, z - 7.29) < .03, 'journal missed the moved forge')
+    assert(Math.hypot(x + .53, z - 7.29) < .03, 'workshop missed the moved forge')
     assert.deepEqual((await read()).shop, paid.shop)
     assert.deepEqual(await page.evaluate(() => window.view.player().stock), paid.shop.stock)
 
-    // Escape belongs to the gallery until it returns to the Forge desk.
-    await click('openTools')
-    await page.keyboard.down('Escape')
-    await page.keyboard.down('Escape')
-    await page.keyboard.up('Escape')
-    assert(await forge.isVisible())
-
-    // The viewer covers a single room. Returning must not bind another E.
-    for (let i = 0; i < 10; i++) {
-      await click('openTools')
-      await click('leave')
+    // Returning to play preserves the same camera and interaction target.
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('#shop:not(.reading):not([hidden])')
+    for(let i=0;i<3;i++){
+      await page.keyboard.press('e')
       await forge.waitFor()
+      await click('leave')
+      await page.waitForSelector('#shop:not(.reading):not([hidden])')
+      const [afterX,,afterZ]=await position()
+      assert(Math.hypot(afterX-x,afterZ-z)<.04)
     }
-    assert.equal(await page.evaluate(() => window.mounts), 1)
-    await click('shut')
+    assert.equal(await page.evaluate(()=>window.mounts),1)
     await page.evaluate(() => {
       window.opens = 0
-      new MutationObserver(records => window.opens += records.length)
-        .observe(document.querySelector('#shop'), { attributeFilter: ['data-station'] })
+      new MutationObserver(records => window.opens += records.filter(r=>r.oldValue!==null).length)
+        .observe(document.querySelector('#atelier'), { attributeFilter: ['hidden'],attributeOldValue:true })
     })
     await page.keyboard.press('e')
     await forge.waitFor()
     assert.equal(await page.evaluate(() => window.opens), 1)
-    // Switch devices at the relocated Forge. A held across arrival must
-    // leave Open forge waiting for a second, deliberate press.
+    // A held across arrival must not begin work or change family.
     await page.evaluate(async () => {
       await window.tap('b')
       await window.sample()
@@ -224,7 +222,7 @@ const fixture = buildSync({
       return [window.view.signal.aborted, window.view.scene.children.length, !!document.querySelector('#walkCanvas')]
     }), [true, 0, false])
     assert.deepEqual(errors, [])
-    console.log('Header cycling, keyboard and pad route takeover, moved Forge, manual, pin and journal access, reload, viewer returns and room teardown passed')
+    console.log('Header cycling, keyboard and pad route takeover, moved Forge, manual, pin and workshop access, reload, viewer returns and room teardown passed')
   } finally {
     await browser.close()
   }

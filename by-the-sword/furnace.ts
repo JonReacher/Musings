@@ -12,9 +12,9 @@ export function amounts(rows:[string,string][]) {
   return '<div class="amounts">'+rows.map(([name,value])=>'<div><small>'+name+'</small>'+value+'</div>').join('')+'</div>'
 }
 
-export function furnaceFrame(s:Shop,title:string,body:string,action:Action,overview:()=>void,close:()=>void,notice:string) {
+export function furnaceFrame(s:Shop,title:string,body:string,action:Action,close:()=>void,notice:string) {
   return '<div class="furnace"><div class="furnaceHead">'+action('← Workshop',close,true,'shut')+
-    '<h2>'+title+'</h2><div class="deskNav">'+action('Overview',overview,true,'overview')+'Smithing '+level(s)+'</div></div>'+
+    '<h2>'+title+'</h2><div class="deskNav">Smithing '+level(s)+'</div></div>'+
     body+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'</div>'
 }
 
@@ -34,9 +34,13 @@ export function refinery(s:Shop,i:number,icon:Icon,action:Action,select:(id:numb
       (crude?' + '+crude+' Crude iron':'')+'</em></span>'+(skill(s)<min?'Smithing '+min:'›'),
       ()=>select(index),true,'ref'+index,index===i?'chosen':'recipe')).join('')
   const product=(id:number,count:number,caption:string)=>'<div><small>'+caption+'</small>'+icon(id)+count+' '+materials[id]+'</div>'
+  const stockList=materials.map((material,id)=>
+    '<div data-material="'+id+'" class="'+(id===a||id===1&&charcoal?'ingredient':'')+'">'+
+    icon(id)+material+'<b>'+s.stock[id]+'</b></div>').join('')
   return '<div class="process"><h2>Refine '+name+'</h2>One batch'+
     '<div class="conversion">'+product(a,n,'Input')+'<span>⟶</span>'+product(b,k,'Output')+'</div>'+
-    '<p>'+(crude?'Also returns '+crude+' Crude iron. ':'')+(max?(level(s)>=30?'No Smithing XP at this level.':'Trains Smithing to 30.'):'Limited by '+limits)+'</p></div>'+
+    '<p>'+(crude?'Also returns '+crude+' Crude iron. ':'')+(max?(level(s)>=30?'No Smithing XP at this level.':'Trains Smithing to 30.') :'Limited by '+limits)+'</p>'+
+    '<h3>Raw materials · In stock</h3><div class="rawStock">'+stockList+'</div></div>'+
     '<div class="processOptions"><h3>Recipes</h3>'+options+'</div>'+
     '<div class="production">'+total(1)+action('Refine '+name,()=>quantity(name,max,limits,total,output,begin),max>0,'refineNow','produce')+'</div>'
 }

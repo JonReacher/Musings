@@ -34,7 +34,7 @@ export function wrenVisit(state: Career, action, commit) {
         message:known ? 'One for my sister and one for me. She can keep her hands off mine for once.' :
           'That pale line below the guard. I know a man who sells iron like that at the wharf. Here, I’ve marked his stall for you.',
         terms:[receipt(sale), memory, known ? ironMerchant.name + ' · ' + wharf + ' wharf' : 'Mark an iron merchant on the regional map.'],
-        action:known ? 'Back to journal' : 'Keep the directions', back:known ? undefined : 'Later',
+        action:known ? 'Back to Inventory' : 'Keep the directions', back:known ? undefined : 'Later',
         confirm() {
           if (!known) finish(askWren(state,sale.dealId),'Wren marked ' + ironMerchant.name + '’s stall in ' + wharf + '.')
         },
@@ -54,7 +54,7 @@ export function wrenVisit(state: Career, action, commit) {
     terms.push(memory)
     converse({...speaker, heading:quote ? 'A matched pair' : 'A second knife',
       message:'Listen. Not a thread caught this time. Have you two alike? My sister always takes mine.',
-      terms, action:quote ? 'Sell pair · ' + quote.paid + ' silver' : 'Back to journal',
+      terms, action:quote ? 'Sell pair · ' + quote.paid + ' silver' : 'Back to Inventory',
       back:quote ? 'Later' : undefined,
       confirm() {
         if (quote && sellPair(state,quote)) {

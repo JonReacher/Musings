@@ -23,7 +23,7 @@ export function patronTerms(job: PatronJob, day: number) {
       ', '+balance+' silver plus stock value on delivery.' :
     job.fee+' silver plus stock value on delivery.'
   return [
-    'Forge one signed '+types[job.type].toLowerCase()+'. Use Inventory → Inspect → Deliver.',
+    'Forge one signed '+types[job.type].toLowerCase()+'. At Trade, review the finish in Commissions and choose Deliver.',
     'Smithing '+Math.max(need(job.type,tier),designLevels[tier])+' · Tier '+tiers[tier-1]+'+ · '+metal+' or better'+(job.index === 8 ? ' · Masterwork required' : ''),
     scores,
     job.matchParts ? matchTerms(job) : job.request ? 'Requested parts and handling help earn a referral. Both are optional for pay.' : '',
@@ -57,7 +57,7 @@ export function villageTerms(s: Shop, order) {
   const due = (order.due ?? s.day + days) - 1
   const lines = [
     'Bring '+count+' '+goods+'. '+(i < 2 ? 'Forge → Tools · Any grade.' : 'Forge · Common or better.'),
-    have+' / '+count+' in stock · Choose Deliver from stock in Commissions or Journal → Orders.',
+    have+' / '+count+' in stock · Choose Deliver from stock at Trade → Commissions.',
     (order.pay ?? villagePay(s,i,order.batches))+' silver on delivery · +1 trust · +1 renown'+(i<2?'':' (2 for all Masterwork)')+' within limits',
     'Deliver by end of day '+due+(order.due ? '' : ' if accepted today')+'. Missing it costs the order, 1 trust and 1 renown.',
   ]

@@ -1,6 +1,5 @@
 import { employed } from './assistants'
 import { journeyMinutes, journeyState, routeBetween, towns, type Kingdom } from './atlas/roads'
-import { sellStock } from './apprenticeship'
 import type { Career } from './career'
 import { askingPrice, cashOut, collectListing, collectionMinutes, commission, consign, courierQuote, district,
   merchantSales, prices, repairFee, repairs, reprice, restoreEdge, stallLimit, stallQuote, stalls, stallStock,
@@ -129,8 +128,8 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
           '<div><small>Return to stock</small><p>'+(arrives ? 'Wait for delivery to collect.' :
             (current===town ? 'At this stall' : 'Round trip to '+town)+' · '+minutes+' min · Back at '+finishTime(shop,minutes,true))+
           '</p><button id="collectListing" '+(arrives?'disabled':'')+'>Collect #'+item.id+'</button>'+
-          (!arrives ? '<button id="takeCash">Sell now · '+cashPrice(item)+' silver</button>' : '')+'</div>'
-        if (!arrives) get('takeCash').onclick = ()=>confirmAction('End consignment and take '+cashPrice(item)+
+          (travel && !arrives ? '<button id="takeCash">Sell now · '+cashPrice(item)+' silver</button>' : '')+'</div>'
+        if (travel && !arrives) get('takeCash').onclick = ()=>confirmAction('End consignment and take '+cashPrice(item)+
           ' silver now for #'+item.id+'? The merchant buys it outright at 45%.',()=>{
             const result = cashOut(state,item.id)
             finish(!!result,result,'Stalls')
@@ -142,7 +141,7 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
           .filter(q=>q.id===item.id && q.paid>=q.value).map(q=>({b,paid:q.paid}))).sort((a,b)=>b.paid-a.paid) : []
         const cash = cashPrice(item)
         aside.innerHTML = '<div><small>Cash now</small><p>45% of appraisal · No waiting</p>'+
-          '<button id="cashNow">Sell now · '+cash+' silver</button></div>'+
+          'Sell in Inventory for '+cash+' silver</div>'+
           '<div><small>Received stock bids</small><p>'+(bids.length ? 'Keep the full bid and earn 1 personal trust.' :
             'No stock bids for this piece. Check Commissions.')+'</p>'+
           (bids.length ? '<select id="directBid" aria-label="Buyer"></select>' : '')+
@@ -153,11 +152,6 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
           const book = customerBook(state,changed,bids[direct?.selectedIndex]?.b,item.id)
           book.addEventListener('close',()=>render())
         }
-        get('cashNow').onclick = ()=>confirmAction('Sell '+label(item)+' now for '+cash+' silver?'+
-          (item.commission?' Its commission stays open.':''),()=>{
-            const result = sellStock(state,shop.items.indexOf(item))
-            finish(!!result,result,'Stock')
-          })
       } else {
         aside.innerHTML = '<div><small>At the market</small><p>Leave work here and return to Acworth. Your merchant will send the silver when it sells.</p></div>'+
           '<div><small>At home</small><p>Use Inventory to sell for cash, find a buyer or send an assistant.</p></div>'

@@ -40,7 +40,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const software=mode==='low'||(mode==='auto'&&emulated)
  const pos=new T.Vector3(...spawn.position),point=new T.Vector3()
  let lastRender=0,yaw=spawn.yaw,pitch=spawn.pitch,previous=0,raf=0,stride=.5,sway=0,nearest=-1
- let walk:{station:number, itemId?:number, advance:ReturnType<typeof follow>} | undefined
+ let walk:{station:number, itemId?:number, onArrival?:()=>void, advance:ReturnType<typeof follow>} | undefined
  let night:ReturnType<typeof bedtime> | undefined
  let lastMinute:number|undefined
  let joyX=0,joyZ=0,drag=null,running=false,dirty=true,covered=false
@@ -142,14 +142,14 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  function restoreMouse(){
    if(resumeLook && navigator.userActivation?.isActive)capture()
  }
- function go(i:number,itemId?:number){
+ function go(i:number,itemId?:number,onArrival?:()=>void){
  const mark=marks[i]
  if(!running||!mark)return
  close();clear()
  const [x,z]=mark.stand
  const path=route(pos.x,pos.z,x,z)
- if(path.length)walk={station:i,itemId,advance:follow(pos,path,walkable)}}
- function enter(i:number,itemId?:number){
+ if(path.length)walk={station:i,itemId,onArrival,advance:follow(pos,path,walkable)}}
+ function enter(i:number,itemId?:number,onArrival?:()=>void){
  clear()
  release()
  if(i===-1)return arrive(-1)
@@ -159,7 +159,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  if(!trial||!player())return
  pos.set(mark.stand[0],spawn.position[1],mark.stand[1]);yaw=0;pitch=-.18;dirty=true
  trial.enter(itemId);return}
- arrive(stations[i].panel)}
+ arrive(stations[i].panel,onArrival)}
  function turn(dx,dy){
  if(!running||!active()||opened()||trial?.active)return
  stopWalk();yaw-=dx*.0036;pitch=clamp(pitch-dy*.0036,-1.24,1.27);dirty=true}
@@ -317,7 +317,10 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  function render(ms:number,moving=false,finish=false,contact=false){
  camera.rotation.set(pitch,yaw,0,'YXZ');camera.updateMatrixWorld()
  if(moving||dirty){hud();dirty=false}
- if(finish&&walk)enter(walk.station,walk.itemId)
+ if(finish&&walk){
+   const {station,itemId,onArrival}=walk
+   enter(station,itemId,onArrival)
+ }
  audio.update(contact,pos.x,pos.z,yaw);mounted.update(ms);draw(scene)}
  document.addEventListener('keydown',e=>{
  if(e.key==='Alt' && running && active() && !opened() && !trial?.active){
@@ -338,6 +341,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  return}
  if(k==='h'&&!e.repeat&&!opened()){root.classList.toggle('showLabels');return}
  if(k==='g'&&!opened()&&!e.repeat){$('masterRoute')?.click();return}
+ if(k==='m'&&!opened()&&!e.repeat){pause();arrive(-3);return}
  if(k==='j'&&!opened()&&!e.repeat){enter(-1);return}
  if(k==='escape'){clear();close();return}
  if(opened()||['INPUT','SELECT'].includes((e.target as HTMLElement).tagName))return

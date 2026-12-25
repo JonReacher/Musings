@@ -1,7 +1,6 @@
-import { firstWeapon, daggerWait, decline, earliestVisit, guidedLesson, nextLesson, nextTool, passSection, stablePay, stableWork, toolTask } from './apprenticeship'
+import { firstWeapon, daggerWait, guidedLesson, nextLesson, nextTool, passSection, toolTask } from './apprenticeship'
 import { lessonXP } from './opening'
 import { converse } from './conversation'
-import { buyerPortrait } from './buyer-portraits'
 import { knifeType, need, nominal } from './craft'
 import { quenchWindow } from './heat'
 import type { Practice } from './station-lesson'
@@ -11,14 +10,14 @@ import { forgeCost, level, ready, type Shop } from './smithy'
 import { localStock, forageOffer, nellOrder } from './supplies'
 import { billets, bundles } from './billets'
 import { jobs, offers, orderCount } from './shift'
-import { sellGoods, toolQuote } from './toolGoods'
+import { toolQuote } from './toolGoods'
 import { lessonTiming, stages } from './workpiece'
 import { pattern } from './hammer'
 import { wheelBands, sweepMs } from './grind'
 import type { Aside, Lesson } from './apprenticeship'
 
 const master = {speaker:'Master Blacksmith', portrait:'master' as const, place:'River Gate · Smithy'}
-const journal = () => document.getElementById('log')!
+const workshop = () => document.getElementById('bench')!
 export const lessonName = {hammer:'The return stroke', quench:'The quench', grind:'Lifting clear'}
 const knifeDifficulty = need(knifeType,1)
 const daggerDifficulty = need(3,1)
@@ -102,7 +101,7 @@ export function apprenticeTask(state): Task | undefined {
     return [3,'Open the Forge to practise '+lessonName[lesson].toLowerCase()+' with me on scrap.','lesson']
   const small = offers(s).filter(o => o.batches)
   const delivery = small.find(o => o.due && s.shift.goods[o.id] >= orderCount(o))
-  if (delivery) return [8,'Deliver the '+jobs[delivery.id].name.toLowerCase()+' in Orders. Trade will restock the ore.']
+  if (delivery) return [8,'Deliver the '+jobs[delivery.id].name.toLowerCase()+' at Trade → Commissions. Trade will restock the ore.']
   if (s.stamina < jobs[0].energy) return rest
   const order = nellOrder(state)
   if (order) {
@@ -124,11 +123,11 @@ export function apprenticeTask(state): Task | undefined {
     if (order) {
       const job = jobs[order.id]
       if (!order.due && s.shift.goods[order.id] >= orderCount(order))
-        return [8,'Open Orders to take and deliver the '+job.name.toLowerCase()+'. Trade will restock the ore.']
+        return [8,'Open Trade → Commissions to take and deliver the '+job.name.toLowerCase()+'. Trade will restock the ore.']
       if (!order.due) return [8,'Take a local tool order. Keep working until Smithing '+knifeDifficulty+' for a knife.']
       if (s.stamina < job.energy) return rest
       if (s.stock[2] < job.ore) return buy(false,true)
-      return [3,'Make '+(orderCount(order)-s.shift.goods[order.id])+' '+job.name.toLowerCase()+' at Forge → Tools. Deliver in Orders.',order.id ? 'shoes' : 'nails']
+      return [3,'Make '+(orderCount(order)-s.shift.goods[order.id])+' '+job.name.toLowerCase()+' at Forge → Tools. Deliver at Trade → Commissions.',order.id ? 'shoes' : 'nails']
     }
   }
   if (practice) {
@@ -214,8 +213,8 @@ export function benchGuide(state, opener: HTMLElement) {
       message:'A blade hanging in the shop tells one man your name. A blade out working tells the whole village.',
       terms:[
         !a ? 'Sell a marked Common or better knife or dagger from stock for local renown, or compare commission fees and terms before selling.' :
-          'Finish two knives or daggers. Sell a marked Common or better knife or dagger from Stock or Inventory to earn your first renown.',
-        'When a letter arrives, check the request and time allowed. Accept to start the clock. Hand over a commission through Inventory → Inspect → Deliver.',
+          'Finish two knives or daggers. Sell a marked Common or better knife or dagger from Inventory to earn your first renown.',
+        'When a letter arrives, check the request and time allowed. Accept to start the clock. Hand over a commission at Trade → Commissions.',
         progress.sale?'Your mark went out on blade #'+progress.sale.id+'.':'Your first public knife or dagger sale earns one renown.',
       ],
     },
@@ -231,7 +230,7 @@ export function benchGuide(state, opener: HTMLElement) {
 }
 
 // Each step owns its transaction. Reload resumes at the first uncommitted step.
-export function firstMorning(state, save, refresh, arrive: () => void) {
+export function firstMorning(state, save, refresh, arrive: () => void, inventory:()=>void) {
   const s: Shop = state.shop, a = s.apprentice!
   const opening = {...master, place:'River Gate · First Morning', required:true}
   function next() {
@@ -249,11 +248,11 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
         a.morning = 'nails'
         next()
       },
-    },journal())
+    },workshop())
   } else if (a.morning === 'nails') {
     converse({...opening, heading:'Ten nails for the mill',
       message:'Our first customer is Osric the village carpenter. The mill door’s hanging by one hinge. He’ll need ten nails with broad heads to set it right.',
-      terms:['Make ten nails at Forge → Tools. When the sale opens, sell the batch to Osric there.',
+      terms:['Make ten nails at Forge → Tools. Open Inventory to sell the batch to Osric.',
         'Any grade will do. A Common batch pays '+jobs[0].price+' silver. Better nails earn more, Rough nails earn less. No deadline.',
         'You’ve spent the morning hauling ore. The master sets aside six pieces for you.'],
       action:'Take the job',
@@ -261,23 +260,18 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
         a.morning = 'forge'
         next()
       },
-    },journal())
+    },workshop())
   } else if (a.morning === 'pay') {
     const {sale} = toolQuote(s,0,1)
     converse({...opening, speaker:'Osric', portrait:'osric', place:'River Gate · Village carpenter', heading:'Your first pay',
       message:'That head sits flat against the hinge. Good. Leave the rest by the mill door.',
-      terms:['Hand over ten nails here. Osric pays '+sale+' silver for the batch. No deadline.',
+      terms:['Sell ten nails in Inventory. Osric pays '+sale+' silver for the batch. No deadline.',
         'The master nods. “Go on, take your pay.”',
         'Next, make nails and horseshoes. Nails stop giving XP at Smithing 10. Horseshoes train to 25.',
         'Learn on scrap, buy supplies from Nell and come home to refine the iron. Knives start at Smithing 7, daggers at 10 and swords at 12.'],
-      action:'Sell the ten nails',
-      confirm() {
-        if (!sellGoods(state,0,1)) return
-        delete a.morning
-        a.training = 'tools'
-        next()
-      },
-    },journal())
+      action:'Open Inventory',
+      confirm:inventory,
+    },workshop())
   } else if (a.training === 'fuel') {
     converse({...master, required:true, heading:'Refining · Making charcoal',
       message:'Can’t forge a blade without fuel. Learn to burn your own charcoal and you’ll never be at a merchant’s mercy, paying good silver to keep your fire alight.',
@@ -287,7 +281,7 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
         a.training = 'charcoal'
         next()
       },
-    },journal())
+    },workshop())
   } else if (a.training === 'begin') {
     converse({...master, portrait:'master-teaching', required:true, heading:'Your first blade',
       message:'So, you still mean to be a bladesmith? Now I’ll teach you how to forge. Learn your trade at my anvil and you’ll be one of the best.',
@@ -297,7 +291,7 @@ export function firstMorning(state, save, refresh, arrive: () => void) {
         a.training = 'hammer'
         next()
       },
-    },journal())
+    },workshop())
   }
 }
 
@@ -378,74 +372,20 @@ export function aside(s:Shop,save) {
     option:recovery ? {label:'How did you lose yours?',choose(){
       converse({...master,heading,terms,action:'Back to work',confirm(){},
         message:'I was watching my master to see if he was watching me. He was. Neither of us was watching the colour of the steel.',
-      },journal())
+      },workshop())
     }} : undefined,
-  },journal())
+  },workshop())
 }
 
-export function apprenticePage(state, action, commit, study: (stage: Lesson) => void) {
-  const s: Shop = state.shop, a = s.apprentice
-  if (s.independent && !s.pending.length) {
-    return '<hr><small>Optional lessons · Free scrap</small><div class="by">Choose a lesson to walk to the anvil. Open the Forge there.</div>' +
-      stages.map(stage => {
-        const progress = a ?? s.independent!
-        const label = progress[stage] ? 'Practise' : progress.sectionsDone?.[stage] ? 'Resume' : 'Learn'
-        return action(label+' · '+lessonName[stage],()=>study(stage),true,'lesson-'+stage,'link')
-      }).join('')
-  }
-  if (!a || a.training) return ''
-  const stable = a.invitation === 'shoes' || a.edwin === 'accepted'
-  const deliver = a.edwin === 'accepted'
-  let text = ''
-  if (stable) {
-    const have = s.shift.goods[1]
-    const ready = have >= 4
-    const next = ready ? (deliver ? 'Hand over four shoes now.' : 'Take the stable work, then hand over four shoes.') :
-      'Make one batch of Horseshoes with '+jobs[1].ore+' iron ore and '+jobs[1].energy+' stamina.'
-    text = buyerPortrait('edwin')+'<small>Edwin · Four horseshoes</small><p>“Just the mare today. The other one won’t let me near him.”</p>'+
-      '<div>Bring Edwin four horseshoes. Make them at Forge → Tools, then hand them over here for '+stablePay+' silver. No deadline.'+
-      '<br><strong>'+have+' / 4 in stock</strong> · '+next+'</div>'+
-      action(deliver?'Hand over four shoes':'Take the stable work',()=>{
-        if (stableWork(state,deliver)) commit(deliver?
-          'Four hooves clatter past the gate. “Held all the way down the cart road!” Edwin calls. · +'+stablePay+' silver':
-          ready ? 'Edwin is ready to collect. Hand over four shoes here.' : 'Edwin will wait. Make a batch at Forge → Tools.')
-      },!deliver||ready,'stableWork')+
-      (!deliver?pass('shoes'):'')
-  }
-  function pass(which:'shoes'|0|1|2) {
-    return action('Decline · At least three days clear',()=>{
-      if (decline(s,which)) commit('Declined · No silver or standing lost.')
-    },true,'declineLead','link')
-  }
-  if (typeof a.invitation === 'number') text += pass(a.invitation)
-  if (!state.active && !a.firstLightDelivered && a.invitation == null && !deliver) {
-    const wait = daggerWait(s,state.travel)
-    if (wait || !bladeLessonsReady(s)) {
-      text += '<small>At the master’s bench</small><p>'+(wait || 'Reach Smithing 7 for your first knife.')+'</p>'
-    } else if (!a.first && nextLesson(s)) {
-      text += '<small>Before your first blade</small><p>Pass the three lessons on scrap. Retry any missed section for free.</p>'
-    } else if (!a.first) {
-      text += '<small>Your first blades</small><p>Finish two knives or daggers. Sell one of Common quality or better from Stock.</p>'
-    } else if (a.first && !a.swordDelivery) {
-      text += '<small>Edges at the wheel</small><p>#'+a.first.id+' · '+a.first.grind+'/100'+
-        (a.second?' &nbsp; → &nbsp; #'+a.second.id+' · '+a.second.grind+'/100':' · Try a second blade')+'</p>'
-    }
-    if (a.second && !a.sale)
-      text += '<div class="by">A public sale of a Common or better knife or dagger will get your mark seen.</div>'
-    if (a.sale && !a.accepted)
-      text += '<p>Day '+a.sale.day+' · Your mark on #'+a.sale.id+' is making the rounds. +'+(a.sale.renown??1)+' renown.</p>'
-    if (a.sale && a.second && !s.pending.length) {
-      const next = earliestVisit(a,!!state.trust?.osric)
-      text += '<div class="by">'+(s.day < next ? 'Quiet at the gate until at least day '+next+'. ' : '')+
-        (a.lateKnives && !state.trust?.osric ? 'The mill needs a knife delivered on time.' :
-          state.trust?.osric && !a.swordDelivery ? 'A sword buyer needs Smithing 12.' : 'The bench is yours.')+'</div>'
-    }
-  }
-  if (!s.pending.length && !a.morning) {
-    text += '<div class="by">Choose a lesson to walk to the anvil. Open the Forge there.</div>'
+export function lessonLinks(s:Shop,action,study:(stage:Lesson)=>void){
+  const a=s.apprentice ?? s.independent
+  if(!a || s.apprentice?.training)return ''
+  let text=''
+  if (!s.pending.length && !s.apprentice?.morning) {
+    text += '<div class="by">Choose a lesson to walk to the anvil.</div>'
     for (const stage of stages) {
-      if (!a[stage] && stage !== 'hammer' && !bladeLessonsReady(s)) continue
-      if (!a[stage] && !nextLesson(s) && (state.active || a.invitation != null)) continue
+      if (!s.independent && !a[stage] && stage !== 'hammer' && !bladeLessonsReady(s)) continue
+      if (!s.independent && !a[stage] && !nextLesson(s)) continue
       text += action((a[stage]?'Practise · ':'Lesson · ')+lessonName[stage],()=>study(stage),
         true,'lesson-'+stage,'link')
     }

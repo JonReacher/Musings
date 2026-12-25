@@ -1445,3 +1445,29 @@ The owner requested early closeout. At least 17 distinct checks passed across th
 [Regional markets](../regional-markets.browser.test.cjs) also passed with Knife first, Sheepsfoot comparisons and restored sales. The [apprenticeship browser run](../apprenticeship.browser.test.cjs) used a prepared save for the later stages. A public dagger sale and a second practice knife brought Osric on day 12. The smith delivered that knife, received Mara’s referral and completed a sword after a spoiled attempt. The test also checked the alternate successful quench.
 
 **Open checks.** No blocker found in these routes. The complete `node test.cjs` run, physical controller and timed human playtests remain open. Next, start **Work independently** in Performance mode at 1280 × 720. Deliver four nail orders and one shoe order, save and compare taking Osric’s knife job with waiting for Nell. Repeat in the apprenticeship. Record any idle time and ask a player which blade they would make first.
+
+## 2026-12-24 · Post-playtest navigation · 1abfb36
+
+Started from published main on `by-the-sword/playtest-navigation`. This is a UI follow-up to the knife family. Sandbox session 36 remains the last verified session.
+
+- A station opens on arrival and closes at the current position. Refine lists nine materials and highlights recipe inputs. Trade has Inventory, Buy and Sell. The Commissions heading takes the smith to Trade. The map preserves location and the Journal records milestones, practice and completed dealings.
+- Removed the intermediate Forge page, mixed Stock and design controls, visitor interruptions, duplicate order pages, direct sales in production and commission panels, and Journal routes. Tools and weapons share 3D Inventory. Existing sales, deliveries, riders and merchant settlements retain their transaction rules.
+- A five-second portrait notice queues for each received offer. Save version 14 stores optional announcement keys. Smithing 5 plus a missing signature is sufficient to prompt on Forge entry or after a batch or lesson. Completion stores a weapon once before either viewer exit. No changes to XP, prices, stamina, difficulty or the reference images.
+- Replayability still comes from choosing loose sales for cash or keeping stock to complete orders and develop trust. Tested both routes and checked a pending referral against an established agreement. Human pacing and physical controller checks remain open.
+
+### Changed files
+
+All paths are relative to `by-the-sword/`.
+
+- Workshop, navigation and records — `first.ts`, `stations.ts`, `workshop.ts`, `workshop-ui.css`, `main.ts`, `controller.ts`, `pad-focus.ts`, `regional-map.ts`, `ledger.ts`, `apprentice-ui.ts`, `start-menu.ts`.
+- Crafting and 3D Inventory — `furnace.ts`, `furnace.css`, `atelier.ts`, `atelier.css`, `sword.ts`, `toolGoods.ts`.
+- Trade, history and guidance — `career.ts`, `commission-notices.ts`, `commission-board.ts`, `job-terms.ts`, `consignment-book.ts`, `set-book.ts`, `market-book.ts`, `customer-book.ts`, `customer-trade.ts`, `contact-ui.ts`, `influence-ui.ts`, `incident-ui.ts`, `ownership-ui.ts`, `return-ui.ts`, `succession-ui.ts`.
+- Tests and fixtures — `test.cjs`, `career-fixture.cjs`, `atelier.test.cjs`, `navigation.browser.test.cjs`, `workshop.browser.test.cjs`, `furnace.browser.test.cjs`, `knife.browser.test.cjs`, `received-work.browser.test.cjs`, `regional-map.browser.test.cjs`, `title.browser.test.cjs`, `save-file.browser.test.cjs`.
+- Guidance — `README.md` and `docs/{CAREER_INTERFACES,DECISIONS,DEVELOPMENT_LOG,GAME_DESIGN,INPUT_ACTIONS,SESSION_HANDOFF,UX_ROADMAP}.md`.
+
+### Checks and remaining work
+
+- Build, 45 simulation suites, assets including 150 portraits, gamepad units and whitespace checks passed.
+- Focused Chromium runs passed. Covered every station, manual W/D from the gate to Smelt and Trade, E to use, accepting a nail order, reopening in place, displayed raw counts, quantity, cancellation, three firings and multiple salvage items across reload. Tested the Journal, map back, pause, a round trip and queued portraits without early discovery.
+- Tested the guided sale, two nail batches, horseshoes, a loose weapon, the five older weapon families and Osric’s commissioned knife. Verified the two completion exits, a v12 save, marking after nails, marking after the final lesson and a pending mark saved at Refine. A signed career skipped the prompt. Tested named and portable saves, a malformed import and recovery from full storage. Additional batch and lesson cases ran separately using the navigation test’s fixtures.
+- These are automated gameplay checks with software WebGL, simulated pad input, seeded careers and timed stage inputs. The historical aggregate browser runner still has scripts expecting old Journal and Forge selectors. No physical controller was available. Next, compare a fresh independent nail sale with a delivery on hardware, then migrate the older journeys beginning with `freedom.browser.test.cjs`.

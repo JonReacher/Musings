@@ -36,11 +36,11 @@ const bindings = [
   ['Follow the master’s directions', '', 'G'],
   ['Cursor / release mouse', '', 'Alt / Esc'],
   ['Workshop, Commissions, Assistants, Collection, Journal, Inventory, Perks, Menu', 'LB / RB then A', 'Click a heading'],
-  ['Walk to a station', 'Y → Walk to', 'J → Walk to or click a label'],
+  ['Walk to a station', 'Workshop → Walk to', 'Workshop → Walk to or click a label'],
   ['Use station / stop', 'A or RT / B', 'E / Esc'],
   ['Journal / inventory', 'Y / X', 'J / Inventory'],
   ['Station labels / collection', 'D-pad up / down', 'H / Collection'],
-  ['Map', 'View', 'Journal → Regional map'],
+  ['Map', 'View', 'M / Workshop → World map'],
   ['Weapon inspection'],
   ['Turn the weapon', 'Right stick', 'Drag or use arrows'],
   ['Zoom in Stock', 'Hold X + LT / RT', 'Wheel'],
@@ -76,13 +76,13 @@ const controls = `<table aria-label="Controls">
 
 const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p><strong>Work independently.</strong> Walk to the anvil and open <strong>Forge → Tools</strong>. Take nail and horseshoe orders in Commissions. Deliver from stock and buy more ore at Trade. You can stay at River Gate and skip the lessons.</p>
-<p><strong>Learn with the master.</strong> Take the hammer and accept Osric’s job. Press G or follow the master’s prompt to the anvil. Open <strong>Forge → Tools → Nails</strong>, choose <strong>Make 10 Nails</strong>, then sell them to Osric.</p>
-<p>Open the <strong>Journal</strong> with J or Xbox Y and choose where to walk. At a station, press E or Xbox A. To show station labels, press H or D-pad Up or turn them on in Settings. Scroll this guide with ↑ and ↓, the mouse wheel or the right stick.</p>
+<p><strong>Learn with the master.</strong> Take the hammer and accept Osric’s job. Press G or follow the master’s prompt to the anvil. Open <strong>Forge → Tools → Nails</strong>, choose <strong>Make 10 Nails</strong>, then open Inventory and sell the batch to Osric.</p>
+<p>Choose <strong>Workshop</strong> to walk to a station. J or Xbox Y opens your career records. At a station, press E or Xbox A. To show station labels, press H or D-pad Up or turn them on in Settings. Scroll this guide with ↑ and ↓, the mouse wheel or the right stick.</p>
 
 <h2 data-topic="Lessons">Learning with the master</h2>
 <p>After Osric’s sale, make <strong>20 more nails and 4 horseshoes</strong> at Forge → Tools. You started with six ore and 53 stamina. A batch of ten nails takes one ore and eight stamina. Four shoes take two ore and 11 stamina.</p>
 <p>At <strong>Refine</strong>, turn two hardwood into three charcoal for fuel. That costs 10 stamina. Save your last ore and eight stamina for after the lessons.</p>
-<p>Go back to the anvil and <strong>open the Forge</strong> to practise on scrap for free. If you miss, choose Try again. You keep the sections you passed. Working independently? Pick any lesson in <strong>Journal → Overview</strong>, then open the Forge. Leave with Esc or B.</p>
+<p>Go back to the anvil and <strong>open the Forge</strong> to practise on scrap for free. If you miss, choose Try again. You keep the sections you passed. Working independently? Pick any lesson in <strong>Workshop</strong> to walk to the Forge. Leave with Esc or B.</p>
 
 <h2>Three skills at the anvil</h2>
 <p><strong>Hammer</strong> to shape the blade. Press Space or RT as the line crosses gold. Land a Great strike at the base, middle and tip.</p>
@@ -94,9 +94,9 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Sleep at the cot at <strong>Rest</strong>. You wake at 07:00 with 120 stamina. Work or travel before sleeping again. You can still save there. A night on the road leaves your stamina unchanged.</p>
 
 <h2 data-topic="Trade">Buying supplies</h2>
-<p><strong>As an apprentice</strong>, buy supplies from Nell and return home before forging your first blade. After resting, choose <strong>Trade → Travel for supplies</strong> and select Wulfhamstead. Short of silver? Sell ten nails in Inventory first.</p>
+<p><strong>As an apprentice</strong>, buy supplies from Nell and return home before forging your first blade. After resting, choose <strong>Trade → Buy → Travel for supplies</strong> and select Wulfhamstead. Short of silver? Sell ten nails in Inventory first.</p>
 <p>At Nell’s stall choose <strong>Buy supplies</strong>. Set iron ore to 1 for one silver, or 2 for two silver to keep a spare. If you already refined enough iron, buy the spare charcoal she suggests.</p>
-<p><strong>Working independently</strong>, you can buy locally at Trade. Order one kind of supply at a time. In other towns you can mix supplies in one basket per visit. If you can’t afford a dagger, check <strong>Trade → Go foraging</strong>.</p>
+<p><strong>Working independently</strong>, you can buy locally at Trade. Order one kind of supply at a time. In other towns you can mix supplies in one basket per visit. If you can’t afford a dagger, check <strong>Trade → Buy → Go foraging</strong>.</p>
 
 <h2>Pay once and travel home</h2>
 <p>Supplies come in bundles called lots. One lot of hardwood gives two pieces. Type the number of lots or press left or right on the quantity with the controller. Check the total, silver left and finish time before choosing <strong>Buy</strong>. Esc or B cancels for free. After cancelling or reloading, choose <strong>Nell · Buy supplies</strong> on the map to start a fresh basket.</p>
@@ -111,14 +111,15 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <h2>Finish a blade or come back later</h2>
 <p>Allow <strong>two wrought bars, one charcoal and 40 stamina</strong> for a plain knife or dagger. Strike each section twice, quench in gold and grind all three sections. A clean run takes 4 hours 30 minutes. If you spoil the blade, replace the materials at Trade. Your lessons and trip still count.</p>
 <p>To pause paid work, choose <strong>Set aside</strong>. Return to the Forge, check the piece number and choose <strong>Resume</strong>. You restart the unfinished stage with the materials you paid for.</p>
-<p>Check <strong>Journal → Recipe book</strong> before changing parts. The highest tier sets the cost. Nails train Smithing to 10 and horseshoes to 25. You can sign at 5 and forge a sword at 12. Refining and smelting train to 30. From there, do all three stages yourself. A design gives XP up to 50 levels above its difficulty. Raise Endurance in Perks to keep learning.</p>
+<p>Check <strong>Workshop → Recipe book</strong> before changing parts. The highest tier sets the cost. Nails train Smithing to 10 and horseshoes to 25. You can sign at 5 and forge a sword at 12. Refining and smelting train to 30. From there, do all three stages yourself. A design gives XP up to 50 levels above its difficulty. Raise Endurance in Perks to keep learning.</p>
 
 <h2>Keep or sell your work</h2>
-<p>Choose <strong>Make for stock</strong> to forge for yourself. Stock is what you keep on the rack. Sell from Inventory or save a blade for a customer. Its grade tells you how well you made it, from Rough through Common and Fine to Masterwork.</p>
-<p>Choose <strong>Inventory → Sell</strong> on a weapon. Take 45% now or review a customer’s bid for full pay and one personal trust. For consignment, pick a town and choose Quick, Fair or Ambitious. The merchant shows the daily chance and what you’ll keep after the 15% cut.</p>
+<p>At Smithing 5, finish your current batch or visit the Forge to trace your mark. A finished weapon goes straight into Inventory. Turn it in the viewer, then return to the Forge or workshop.</p>
+<p>When an order is selected, choose <strong>Make for stock</strong> at Trade → Inventory → Commissions to forge for yourself. Stock is what you keep on the rack. Sell from Inventory or save a blade for a customer. Its grade tells you how well you made it, from Rough through Common and Fine to Masterwork.</p>
+<p>Choose <strong>Inventory</strong> or <strong>Trade → Sell</strong>. Select a weapon in 3D. Take 45% now or review a customer’s bid for full pay and one personal trust. For consignment, pick a town and choose Quick, Fair or Ambitious. The merchant shows the daily chance and what you’ll keep after the 15% cut.</p>
 <p>Leave the piece here, travel with it or send a paid assistant on a free horse. You have three spaces across all towns. Each morning, check <strong>Inventory → Consignments</strong> for reports and receipts. Change the price for free, spend time collecting the weapon or take the cash offer. A buyer may later bring it back for sharpening.</p>
 <p>Your first public sale of a signed knife or dagger graded Common or better earns one point of local reputation, called renown. Independent smiths can take sword work from Lady Mara and Iven at Smithing 12.</p>
-<p>As an apprentice, finish two knives or daggers and sell one that qualifies to get word to the mill. From day four, look for Edwin in <strong>Journal → Overview</strong>. Hand over four horseshoes there for nine silver. There’s no deadline. You can sell the shoes earlier and make more or decline the job.</p>
+<p>As an apprentice, finish two knives or daggers and sell one that qualifies to get word to the mill. From day four, look for Edwin in <strong>Trade → Inventory → Commissions</strong>. Hand over four horseshoes there for nine silver. There’s no deadline. You can sell the shoes earlier and make more or decline the job.</p>
 
 <h2 data-topic="Jobs">Reading a brief</h2>
 <p>A brief describes the job a customer is offering. Open <strong>Commissions</strong> to see what to make, what the customer will pay and when it’s due. Read the terms below their words before you accept.</p>
@@ -127,11 +128,11 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2>Delivering a commission</h2>
 <p>Choose <strong>Review later</strong> to keep an invitation open. The clock starts when you accept. A deposit is part of the fee paid up front. Lady Mara pays six of her 30 silver when you accept. At handover she pays the other 24 plus the sword’s stock value, the price shown in Inventory.</p>
-<p>Select the order in Commissions and use <strong>Inventory → Inspect</strong> to check the blade. If it falls short, try another piece or check Stock for Rework. If it passes, choose <strong>Deliver</strong>. Match Mara’s River mist finish on time for five extra silver. Late delivery still pays the balance and stock value but earns no finish bonus or trust.</p>
+<p>Walk to Trade, select the order in <strong>Commissions</strong> and review the blade. If it falls short, try another piece or check Stock for Rework. If it passes, choose <strong>Deliver</strong>. Match Mara’s River mist finish on time for five extra silver. Late delivery still pays the balance and stock value but earns no finish bonus or trust.</p>
 <p>Working independently? Compare Osric’s knife deposit with Nell’s higher fee for a dagger with a sharper edge. You can decline a commission for three days and take other work.</p>
 
 <h2>Other orders and customers</h2>
-<p><strong>Village orders.</strong> Open <strong>Journal → Orders</strong> or Commissions to compare the quantity with your stock. Choose <strong>Deliver from stock</strong> by the end of the day shown. The order expires the next morning.</p>
+<p><strong>Village orders.</strong> Open <strong>Trade → Inventory → Commissions</strong> to compare the quantity with your stock. Choose <strong>Deliver from stock</strong> by the end of the day shown. The order expires the next morning.</p>
 <p><strong>Personal requests.</strong> Open <strong>Commissions</strong> from either start. Check the required parts, grade and scores. Compare the fixed price with the separate offer to buy from stock. Choose <strong>Make for stock</strong> at the Forge and leave the piece unequipped and outside any set. Deliver it in Commissions for the agreed total. There’s no deadline.</p>
 <p><strong>Renown and standing.</strong> A village delivery or a Fine customer sale earns one point, Masterwork two. Consignments earn standing where the piece sells. Personal trust stays with the buyer. Each region can gain 14 points a week, up to 100.</p>
 <p>Your first ten points are open. After that, your limit is five plus one for every two weapons forged entirely by hand. Check your limit in <strong>Perks</strong>. A sale at the limit still pays.</p>
@@ -140,20 +141,20 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Received requests appear under <strong>Awaiting reply</strong>. Agreements and unfinished pieces stay with you after First Light. Past orders show completed transactions.</p>
 
 <h2>Who sees the sale?</h2>
-<p>In <strong>Commissions</strong>, choose a witness before selling or delivering. Invite a local guest for free or spend 12 silver to have Matthias host the buyer’s circle. Word of a witnessed sale may spread. Wren allows one guest. Leave her sale private to keep it between you.</p>
-<p>Lady Mara watches the quench. Wren cares about the grind. Score 75 in their stage, or 90 for a distant introduction. Show Wren a dagger in the journal before taking her work. Compare <strong>Service</strong> with a regular request. You can turn down both patrons and keep trading.</p>
+<p>Choose a witness in <strong>Inventory</strong> for a bid or at <strong>Trade</strong> for a delivery. Invite a local guest for free or spend 12 silver to have Matthias host the buyer’s circle. Word of a witnessed sale may spread. Wren allows one guest. Leave her sale private to keep it between you.</p>
+<p>Lady Mara watches the quench. Wren cares about the grind. Score 75 in their stage, or 90 for a distant introduction. Show Wren a dagger in Inventory before taking her work. Compare <strong>Service</strong> with a regular request. You can turn down both patrons and keep trading.</p>
 <p>Pledge one job to earn the higher fee. Forge it yourself and reach 90 in their stage. Selling to the rival in Commissions first can cost you the faction’s trust if word reaches your patron. Your fee stands. Earn trust back with a regular request forged by hand at 90 or better in the same stage.</p>
 
 <h2 data-topic="Contests">Cutting contests</h2>
 <p>A customer who buys your sword may compete with it at 10:00 the next morning. <strong>The owner pays the 12 silver entry fee.</strong> Check your journal for news. If a witness reports the result, open the sword by number in <strong>Collection</strong>.</p>
-<p>Before selling, check the buyer’s remaining silver in <strong>Commissions</strong>. A lower price can leave enough to enter. Aim for at least 75 in the buyer’s chosen stage and try a plan in <strong>Forge → Design specs</strong>.</p>
+<p>Before selling, check the buyer’s remaining silver in <strong>Inventory → Compare bids</strong>. A lower price can leave enough to enter. Aim for at least 75 in the buyer’s chosen stage and try a plan in <strong>Forge → Design specs</strong>.</p>
 <p><strong>Double cut.</strong> Try Counterattack. A sword balanced for a quick return can strike the second rope sooner.</p>
 <p><strong>Far cut.</strong> Try Long reach. A longer blade helps the owner reach a distant rope.</p>
 
 <h2>Choosing a sword for the contest</h2>
 <p>Check the finished sword before selling. If the buyer asks for a grip or pommel, plan for the double cut. The time between cuts, called recovery, should be 372 milliseconds or less. For a blade or guard request, plan for the far cut and a length of at least 86 cm.</p>
 <p>Check <strong>Collection</strong> before arranging a resale. Passing the sword on before the contest gives its new owner a different plan. After a win, a witness who likes your work may offer a job. Open their request from the sword’s record.</p>
-<p>To bring a blade home, open a reported sword, a named sword or either piece of a sold set in <strong>Collection</strong>. Pay the current owner in full or take credit for an extra 6 silver. Repay in <strong>Journal → Accounts</strong>. Equip your heirloom or forge a companion with the same guard or pommel and pair them in <strong>Inventory → Matched sets</strong>.</p>
+<p>To bring a blade home, open a reported sword, a named sword or either piece of a sold set in <strong>Collection</strong>. Pay the current owner in full or take credit for an extra 6 silver. Repay in <strong>Workshop → Accounts</strong>. Equip your heirloom or forge a companion with the same guard or pommel and pair them in <strong>Inventory → Matched sets</strong>.</p>
 
 <h2 data-topic="Career">Making a pair</h2>
 <p>Open <strong>Commissions → Matched sets</strong> to agree a price with Aldith for two daggers with matching guards. As an apprentice, deliver First Light to unlock sets.</p>
@@ -162,7 +163,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2>Word of mouth</h2>
 <p>A good sale can bring repeat work. Check Commissions for new requests.</p>
-<p>Show Wren a dagger in <strong>Journal → Overview</strong>. She pays extra for two Common or better daggers with matching blades and guards. Both must be free to sell. Dismantle a set first if needed.</p>
+<p>Show Wren a dagger in <strong>Inventory</strong>. She pays extra for two Common or better daggers with matching blades and guards. Both must be free to sell. Dismantle a set first if needed.</p>
 <p>Read Wren’s offer after the sale, or buy charcoal from Nell on two different days. Visit Wulfric at the wharf in <strong>Hrafnaburh</strong> for two wrought iron bars.</p>
 <p>After delivering First Light, work or rest until the patrol report arrives. Choose <strong>Because of</strong> under Second Watch to trace the request back to your sword.</p>
 
@@ -172,24 +173,24 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2>Assistants</h2>
 <p>Open <strong>Assistants</strong> when you need help with routine work. Each hire costs 30 silver and earns four more at midnight. Choose <strong>Assign work</strong> to set aside supplies and stamina. Work, travel or sleep to move their jobs along.</p>
-<p>In <strong>Journal → Staff</strong>, switch workers, cancel waiting jobs or pay overdue wages. Any worker can pick up local supplies in 30 minutes per lot without a horse. Clear the queue and pay all wages before choosing Fire. Hiring again costs 30 silver.</p>
+<p>In <strong>Assistants → Assign work</strong>, switch workers, cancel waiting jobs or pay overdue wages. Any worker can pick up local supplies in 30 minutes per lot without a horse. Clear the queue and pay all wages before choosing Fire. Hiring again costs 30 silver.</p>
 <p>To buy or sell farther away, get a horse at <strong>Trade</strong> and choose <strong>Trade trip</strong> for an idle worker. A horse carries two lots or three weapons each way. Add a wagon for up to ten lots. You pay for purchases now and receive goods and sale money on return.</p>
 
 <p>Use <strong>Assistants → Trade trip</strong> to send a numbered weapon from a patron’s commission. Check Commissions for the destination. The buyer judges the work when the rider arrives. Late work loses the finish bonus and trust. Refused work comes home. For Aldith’s pair choose Wulfhamstead. Leave room on the return leg for both daggers.</p>
 <p>At Wulfhamstead, you can instead fund Nell’s wool shipment. Risk 24 silver for a return of 36. The shipment can cost another day or lose the whole stake. After the first success, open <strong>Trade</strong> to call in Nell’s favor for one free billet.</p>
 
 <p>In independent play or after First Light, choose <strong>Set aside</strong> during a paid Forge stage. In <strong>Staff → Specialists and patterns</strong>, pick a worker and teach that stage. A first mistake leaves the blade ready for another try. Every attempt earns 10 stage XP.</p>
-<p>Once the team has 20 XP at each of hammer, quench and grind, open <strong>Inventory</strong> and choose <strong>Designate as master</strong> on a weapon you made entirely by hand. Return to Staff to order a copy. The team shares one bench. Cancel a waiting copy to recover its supplies. Copies use fresh materials and can reach Fine. Forge by hand for Masterwork.</p>
+<p>Once the team has 20 XP at each of hammer, quench and grind, open <strong>Inventory → Equipment &amp; supplies</strong> and choose <strong>Designate as master</strong> on a weapon you made entirely by hand. Return to Staff to order a copy. The team shares one bench. Cancel a waiting copy to recover its supplies. Copies use fresh materials and can reach Fine. Forge by hand for Masterwork.</p>
 
 <h2>Workshop accounts</h2>
-<p>Open <strong>Journal → Accounts</strong> to check deposits, final payments and silver left after wages. Goods on the road count toward your wealth. You can spend the proceeds when your worker returns.</p>
+<p>Open <strong>Workshop → Accounts</strong> to check deposits, final payments and silver left after wages. Goods on the road count toward your wealth. You can spend the proceeds when your worker returns.</p>
 <p>A <strong>billet</strong> is a block of metal that replaces two wrought iron bars at the Forge. Buy one in Acworth or Wulfhamstead. For another source, pay 240 silver once for Blackfen rights in Accounts. Collect one extra billet a week for six silver at Trade when deliveries are open. Some returning buyers pay more for a Masterwork sword made with this iron.</p>
 
 <p>When working independently or after First Light, seasons last 21 days. Check <strong>Trade → Regional markets</strong> for the summer levy. One town reserves metal for its troops and pays more for swords or polearms. Agreed prices hold. During the embargo, use your own Blackfen iron, collect your weekly billet in person at <strong>Bastards Haven</strong> for 14 silver or wait for autumn. Ordinary iron still trades.</p>
 <p>On the atlas, allies keep separate flags. A union gives both castles the same flag. Bastards Reach stays independent. Your journeys, contacts and standing still belong to the same places.</p>
 
 <h2>Succession</h2>
-<p>Working independently or finished First Light? To pass on the forge, buy back a named or reported sword in <strong>Collection</strong> and improve the bench at Trade. Open <strong>Journal → Accounts → Review succession</strong>. Eadric takes the master’s hammer, the sword and all debts. Choose his mark or stay as smith. Load Game keeps the former career as a named save.</p>
+<p>Working independently or finished First Light? To pass on the forge, buy back a named or reported sword in <strong>Collection</strong> and improve the bench at Trade. Open <strong>Workshop → Accounts → Review succession</strong>. Eadric takes the master’s hammer, the sword and all debts. Choose his mark or stay as smith. Load Game keeps the former career as a named save.</p>
 
 <h2 data-topic="Saves">Moving a saved game</h2>
 <p>Progress stays in this browser. To play on another computer, take a copy of your save as a JSON file. At <strong>Rest</strong>, choose Download current game. Or open <strong>Load Game</strong> on the title screen and choose Download JSON beside a save.</p>

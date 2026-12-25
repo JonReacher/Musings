@@ -12,7 +12,7 @@ import { access, acceptRequest, customerQuotes, declineRequest, deliverRequest, 
 import { distantScore, goodScore } from './referrals'
 import { need as skill } from './craft'
 import { approach, audiences, grievance, serviceTerms } from './influence'
-import { previewAudience, promiseText, servicePanel, showingNote, witnessPicker } from './influence-ui'
+import { previewAudience, promiseText, servicePanel, witnessPicker } from './influence-ui'
 import { emblem } from './journal'
 import { confirmAction } from './pad-dialog'
 import { dated } from './patrol'
@@ -42,27 +42,15 @@ export function receivedRequests(state:Career) {
 }
 
 export function customerNote(state:Career) {
-  const match = state.customers?.buyers.find(b => b.copyOffer)
-  const sale = state.customers?.resales?.find(r => r.dealId === match?.copyOffer?.evidence?.dealId)
-  const news = match && sale ? '<div class="by">'+escape(sale.to)+' bought #'+sale.itemId+' from '+
-    escape(sale.from)+' and wants a matching sword. See Commissions.</div>' : ''
+  const sale = state.customers?.resales?.at(-1)
+  const news = sale ? '<div class="by">'+dated(sale.minute)+' · '+escape(sale.to)+' bought #'+sale.itemId+' from '+
+    escape(sale.from)+'.</div>' : ''
   const c = state.customers?.contests?.findLast(c => contestReport(c))
   const result = c && contestReport(c)
   const contest = c && result ? '<div class="by contestNews">'+dated(c.due)+' · '+escape(result.witness.name)+
     ' saw '+escape(c.owner)+(result.outcome === 'win' ? ' win' : ' lose')+' the '+courses[c.course].name+
     ' with sword #'+c.itemId+'. See Collection.</div>' : ''
-  return showingNote(state)+news+contest+workNote(state)
-}
-
-function workNote(state:Career) {
-  const jobs = state.customers?.buyers.filter(b => b.accepted) ?? []
-  if (jobs.length) {
-    const b = jobs[0], terms = b.accepted!.terms
-    return '<div class="by">Customers · '+jobs.length+' accepted<br>'+escape(b.name)+' · '+
-      requestItem(terms)+' · '+requirements(terms)+'<br>Deliver in Commissions for '+terms.price+' silver. No deadline.</div>'
-  }
-  const next = receivedRequests(state).find(b=>b.sale)
-  return next ? '<div class="by">'+escape(next.name)+' has sent a repeat request. See Commissions.</div>' : ''
+  return news+contest
 }
 
 function requestItem(terms:CustomerRequest) {
@@ -130,8 +118,8 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
 
   function show(b:Buyer, message = '', premium = false, fen = false, sourceDeal?:string) {
     const ordinary = requestFor(state,b)
-    const service = serviceTerms(state,b,ordinary)
-    const masterwork = masterworkOffer(state,b,ordinary)
+    const service = preferredItem==null?serviceTerms(state,b,ordinary):undefined
+    const masterwork = preferredItem==null?masterworkOffer(state,b,ordinary):undefined
     const special = fenOffer(state,masterwork)
     const request = fen && special ? special : premium && masterwork ? masterwork : ordinary
     const alternative = premium ? ordinary : masterwork
@@ -150,8 +138,7 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
     const area = districts.find(d => d.regionId === b.regionId)!
     const reason = access(state,b)
     const wish = reason || (sale && !request) ? '' : request?.need.line ?? customerLine(state.customers!.seed,b,need)
-    const quotes = customerQuotes(state,b)
-    if (preferredItem) quotes.sort((a,b)=>Number(b.id===preferredItem)-Number(a.id===preferredItem))
+    const quotes = preferredItem==null?[]:customerQuotes(state,b).filter(q=>q.id===preferredItem)
     const handover = quotes.some(q=>q.paid>=q.value) || (b.accepted && fits.some(f=>!f.reason))
     const choices = handover ? audiences(state,b) : []
     const witness = handover ? witnessPicker(state,b,choices) : ''
@@ -175,11 +162,11 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
         (q.value > q.paid ? '<b>Over budget</b>' :
           '<button class="orderPrimary" data-quote="'+i+'">Sell · '+q.paid+' silver</button>')+'</div>'
     }).join('')
-    const stockOffer = b.accepted || request?.copy || (sale && request) ? '' :
+    const stockOffer = preferredItem==null || b.accepted || request?.copy || (sale && request) ? '' :
       sale ? '<p class="buyerNote">Day '+sale.day+' · Bought #'+sale.id+' for '+(sale.merchant?.gross ?? sale.paid)+' silver. See Collection.'+
         (reason ? '<br>'+reason : '')+'</p>' :
       reason ? '' :
-      '<div class="orderTerms"><b>'+(request ? 'Or sell from stock' : 'Stock sale')+' · Up to '+b.budget+' silver total</b><br>'+
+      '<div class="orderTerms"><b>'+(request ? 'Sell from stock' : 'Stock sale')+' · Up to '+b.budget+' silver total</b><br>'+
       'Sell one signed '+family.toLowerCase()+' here, Common or better. Gain 1 personal trust. No deadline.<br>'+
       'Stock value · Optional +'+partBonus+' for '+style.toLowerCase()+' · +'+stageBonus+' for '+stage+' ≥ '+goodScore+
       (b.id === 'wren' ? '' : '. Local demand can reduce these bonuses.')+'</div>'+
@@ -191,16 +178,15 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
         <div class="buyerHeading"><div class="cameo">${emblem('market')}${buyerPortrait(b.id)}</div>
           <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)} · ${escape(b.town)}
           <br>${area.name} ${b.regionId===river?'renown':'standing'} ${reputation(state,b.regionId)}/${standingLimit(s.handForged,s.priorStanding)} · +${earnedThisWeek(s,b.regionId)}/${weeklyLimit} this week</div></div>
-        ${servicePanel(state,b,service,sourceDeal)}
+        ${preferredItem==null?servicePanel(state,b,service,sourceDeal):''}
         ${wish ? '<p class="wish">“'+escape(wish)+'”</p>' : ''}
-        ${request ? requestPanel(state,b,request,fits,witness) : stockOffer}
+        ${request && preferredItem==null ? requestPanel(state,b,request,fits,witness) : stockOffer}
         ${message ? '<div role="status">'+message+'</div>' : ''}
         ${masterwork && alternative ? '<button id="compareRequest">'+
           (premium ? 'View regular request' : 'Compare Masterwork')+' · Tier '+tiers[requestTier(alternative)-1]+
           ' · '+alternative.price+' silver</button>' : ''}
         ${special && masterwork ? '<button id="compareIron">'+
           (fen ? 'Masterwork · '+masterwork.price : 'Blackfen Masterwork · '+special.price)+' silver</button>' : ''}
-        ${request ? stockOffer : ''}
         ${preview}
         ${upcoming ? '<div class="requestWhy">'+upcoming+'</div>' : ''}
         ${trail ? '<div class="requestWhy">'+trail+'</div>' : ''}
@@ -256,7 +242,7 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
         'Delivered to '+b.name+' · '+(receipt?.paid ?? 0)+' silver. '+news
       book.querySelector<HTMLButtonElement>('#closeCustomers')!.focus()
     }
-    if (request) {
+    if (request && preferredItem==null) {
       const accept = book.querySelector<HTMLButtonElement>('#acceptRequest')
       if (accept) accept.onclick = () => confirmAction('Accept '+b.name+'’s request for '+request.price+' silver? '+
         family+' · '+requirements(request)+'. Make for stock. Payment on delivery, no deadline.'+

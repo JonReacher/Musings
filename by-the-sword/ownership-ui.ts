@@ -1,6 +1,5 @@
 import type { Career, Piece } from './career'
 import type { Buyer } from './customers'
-import { customerBook } from './customer-book'
 import { contestFor, contestReport, courses, entryFee } from './contests'
 import { goodScore } from './referrals'
 import { detailName, requestFor } from './customer-trade'
@@ -26,16 +25,6 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
     el.textContent = text
     box.append(el)
   }
-  function requestButton(id:string, label:string, buyer:Buyer) {
-    const button = document.createElement('button')
-    button.id = id
-    button.textContent = label
-    button.onclick = () => {
-      const book = customerBook(state,changed,buyer)
-      book.addEventListener('close',() => show('',id),{once:true})
-    }
-    box.append(button)
-  }
   function show(message = '', focus = '') {
     box.replaceChildren()
     const returned = buybackFor(state,piece)
@@ -57,7 +46,7 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
         p?.agreement?.terms.copy && p.agreement.terms.evidence?.dealId === sale.dealId)
       if (copy) line('Matching sword · #'+copy.id+' · '+copy.dealId)
       else if (buyer.copyOffer?.evidence?.dealId === sale.dealId) {
-        requestButton('matchingRequest','View matching sword request',buyer)
+        line('Matching sword requested · Visit Trade → Commissions.')
       }
     } else if (sword && !returned && piece.day === state.shop!.day) {
       line('Check for resale bids here tomorrow.')
@@ -96,7 +85,7 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
         const evidence = buyer?.sale ? buyer.sale.agreement?.terms.evidence : buyer && requestFor(state,buyer)?.evidence
         if (buyer && evidence?.contest && evidence.dealId === c.dealId) {
           if (buyer.sale) line(witness.name+' ordered #'+buyer.sale.id+' · '+buyer.sale.dealId)
-          else requestButton('witnessRequest','View '+witness.name+'’s request',buyer)
+          else line(witness.name+' sent a request · Visit Trade → Commissions.')
         }
       }
     }

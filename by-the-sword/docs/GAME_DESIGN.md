@@ -243,7 +243,7 @@ In the sandbox, offer this instruction on demand. Keep the reward for passing ea
 
 Use the career stations for practice. Keep the same controls, sights, sounds, timing and scoring as a new plain dagger with the lesson applied. The master stays beside the action. Leave each result on screen with his response. A player with the sound off can see where the blow landed or when they lifted.
 
-Require three Great strikes, one Excellent quench and three steady passes with an on-time lift. Offer only **Try again** after a miss until the player passes that section. Save each success and grant the stage benefit once. Scrap uses no stock, stamina, game time or XP. Replays from the journal allow an early exit. For earlier apprentices who reach the Forge with missing lessons, retain the design and wait for a separate decision to spend materials.
+Require three Great strikes, one Excellent quench and three steady passes with an on-time lift. Offer only **Try again** after a miss until the player passes that section. Save each success and grant the stage benefit once. Scrap uses no stock, stamina, game time or XP. Replays from Workshop allow an early exit. For earlier apprentices who reach the Forge with missing lessons, retain the design and wait for a separate decision to spend materials.
 
 For the first test, apply a small step along the existing proficiency curve to the taught stage on newly started work. Keep the mastery cap, quality limits, recipe unlocks and costs. Paid pieces retain the timing they started with. Compare the same strike just outside the old band before and after the lesson. Tune the size of the step in playtesting and check that a first sword still feels harder than a dagger.
 
@@ -291,17 +291,17 @@ Quote each piece separately, then explain what the **whole set adds for this buy
 
 | Game days | Work and choice | What the player hears or sees |
 | --- | --- | --- |
-| 1–3 | Sell ten nails to Osric. Make twenty more and four horseshoes. Refine charcoal, learn the return stroke, quench and grind. Make the last ten nails before sleeping. Buy ore for the following shifts. | The master names the customer, introduces each lesson and coaches the apprentice on scrap. The journal gives routes to the Forge, bed and Refine. |
+| 1–3 | Sell ten nails to Osric. Make twenty more and four horseshoes. Refine charcoal, learn the return stroke, quench and grind. Make the last ten nails before sleeping. Buy ore for the following shifts. | The master names the customer, introduces each lesson and coaches the apprentice on scrap. Workshop gives routes to the Forge, bed and Refine. |
 | 4–7 | Edwin needs four shoes for one horse. Take the order or keep working for stock. Learn to budget ore, charcoal and rest. | After delivery the shod horse passes the gate. Edwin mentions the road holding up under the new shoes. No new order pops up. |
 | 8–11 | Make two or three practice knives or daggers. Compare the first edge with the next, choose a mark and sell a usable one. | The master picks one thing worth showing at the wheel. A later buyer recognizes the mark on a blade that actually sold. A spoiled first attempt has a funded retry. |
 | 12–16 | Offer one or two small named knife jobs a few days apart. Start with Osric’s working knife. A satisfied customer can bring a second buyer who cares about a different feature. | “Osric cuts rope with yours every morning. Can you make one that’ll hold an edge on hide?” Use a neutral introduction if the player earned attention another way. |
 | 17 onward | Lady Mara can ask for **Last Crossing** once a sound knife or dagger has sold and a local job has earned trust. Leave room for other work before **First Light**. | Let the player ask why Mara chose them. Name the buyer or piece that led to her visit. Only a recorded recommendation lets Iven mention her letter. |
 
-**Pacing to try.** Allow one new invitation at a time. Leave at least three in-game days after a job closes or the player declines before approaching again. Review later leaves the same invitation in the journal without reminders, costs or a running deadline. New leads wait for a safe break. A quiet day still offers stock sales, salvage, practice and trade. Sleeping through a week cannot earn a customer. Practice swords can remain available to skilled players before a patron will entrust them with one.
+**Pacing to try.** Allow one new invitation at a time. Leave at least three in-game days after a job closes or the player declines before approaching again. Review later leaves the same invitation at Trade without reminders, costs or a running deadline. New leads wait for a safe break. A quiet day still offers stock sales, salvage, practice and trade. Sleeping through a week cannot earn a customer. Practice swords can remain available to skilled players before a patron will entrust them with one.
 
 #### The master blacksmith
 
-Until the first completed weapon the master shows the next step in the workshop and at stations. Click his action or press G in the workshop to follow his directions. **Ask the master** stays in the journal throughout the apprenticeship. He directs the player to the next task or missing [lesson](#the-first-skill-upgrades). A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
+Until the first completed weapon the master shows the next step in the workshop and at stations. Click his action or press G in the workshop to follow his directions. **Ask the master** stays in Workshop throughout the apprenticeship. He directs the player to the next task or missing [lesson](#the-first-skill-upgrades). A completed lesson moves only that stage five levels along its timing curve. The next reservation uses the new interval.
 
 **From ore to sale** is a repeatable conversation. The master reviews daily work, rest, salvage, charcoal, smelting, refining, the maker’s mark, design costs, the three forge stages, a public sale and delivery of a commission. Show the apprentice’s own progress and supplies as he speaks. Reading ahead costs nothing.
 
@@ -521,7 +521,7 @@ The rules below supersede the earlier prototypes described in chapters 11–21.
 
 [New Game](../title-screen.ts) offers **Work independently** and **Learn with the master**. Both start with zero silver, zero renown, two hardwood, no relics and no accepted work. Both create the full customer book immediately. The master supplies lessons and guides the first letters. Apprentices can trade with customers between lessons, build relationships and take personal orders. Delivering First Light ends the guided sequence and opens the same ongoing career. All current agreements, introductions and receipts carry through.
 
-The independent smith has six ore and a full 120 stamina. Tool sales pay immediately. Osric offers ten silver for thirty nails. A successful handover brings repeat work and a recommendation to Edwin, who pays eight for four shoes. Apprentices can take these orders after the final training batch. Trade restocks the metal lots each order used, at the usual price. These small orders stop arriving at dagger skill. An accepted order keeps its deadline and price. Choose a mark at Smithing 5 through any personal work. A knife needs Smithing 7, a dagger 10 and a sword 12. The usual stamina and recipe costs apply. Each station lesson is optional and free on scrap. Choose a lesson in the journal and open the Forge at the anvil to start or resume it. Only completing a lesson improves its timing window on future reservations. A novice who has refined the last ore can still forage for tool work when broke.
+The independent smith has six ore and a full 120 stamina. Tool sales pay immediately. Osric offers ten silver for thirty nails. A successful handover brings repeat work and a recommendation to Edwin, who pays eight for four shoes. Apprentices can take these orders after the final training batch. Trade restocks the metal lots each order used, at the usual price. These small orders stop arriving at dagger skill. An accepted order keeps its deadline and price. Choose a mark at Smithing 5 through any personal work. A knife needs Smithing 7, a dagger 10 and a sword 12. The usual stamina and recipe costs apply. Each station lesson is optional and free on scrap. Choose a lesson in Workshop and go to the anvil to start or resume it. Only completing a lesson improves its timing window on future reservations. A novice who has refined the last ore can still forage for tool work when broke.
 
 In the Forge, Knife sits at the left edge before Dagger. Its ten single-edged profiles start with Sheepsfoot and Drop point. Knives and daggers share the short blade recipe and timing. They have separate designs, market demand and customer requirements.
 
@@ -635,17 +635,19 @@ Only a local contact who follows the event can carry news. A spectator intereste
 
 ### From knife to sword
 
+Follow the [post-playtest navigation rules](UX_ROADMAP.md#current-navigation-after-playtesting--2026-12-24) where older version notes differ. The Journal records the career. A station opens on arrival and closes in place. Sell through 3D Inventory or hand over a commission at Trade. Finishing a weapon opens an inspection view after the item is stored.
+
 The rules below describe v0.14. The [opening playtest](DEBUG_SESSIONS.md#a-route-to-test) follows a fresh apprenticeship from Osric’s nails to a signed dagger.
 
 **Learn with the master** starts the guided career with 53 stamina. The master provides six ore once during [First Morning](../apprentice-ui.ts). These lesson supplies leave the weekly allowance untouched. Take Osric’s job and walk to the anvil. Opening the Forge preselects Tools → Nails. Read the cost and finish time, then choose Make. The ten nails consume one ore, eight stamina and 45 minutes. Osric pays the market price when the player sells him the batch. This sale earns no guild points, personal trust or renown.
 
-**Personal work starts inside the Forge.** The master and journal can lead the way. Use Commissions to select an order or a paid piece. Open the Forge to practise on scrap, make a batch, reserve a blade, resume a stage or rework an edge. Completing the return stroke leads to the quench, then the grind. The Forge returns to Tools → Nails for one last batch. The smith confirms Make separately. A reload keeps earned sections and the paid piece’s original materials, fittings and timing.
+**Personal work starts inside the Forge.** The master and Workshop can lead the way. Use Trade → Inventory → Commissions to select an order or a paid piece. Open the Forge to practise on scrap, make a batch, reserve a blade, resume a stage or rework an edge. Completing the return stroke leads to the quench, then the grind. The Forge returns to Tools → Nails for one last batch. The smith confirms Make separately. A reload keeps earned sections and the paid piece’s original materials, fittings and timing.
 
 **First supply trip.** After the last nails and a night’s rest the master checks the material cost of a plain knife or dagger. If the smith needs silver, sell a spare nail batch in Inventory or use Trade’s foraging option when the rack is empty. Take the road to Wulfhamstead even with four metal lots left at home. Nell teaches the purchase on the market controls. Buy one ore for a silver or two to keep a spare. Her lesson shows only the missing kinds of supplies. **Other business** opens her regular stall. A paid basket points the smith back to Acworth. The 07:00 round trip ends at 14:03 including collection. Refine twice to put two bars on the bench at 15:03. If a new apprentice already has the iron, refine it first and buy a spare charcoal from Nell to learn checkout. Earlier graduates owe no trip.
 
 **First blade.** Completing the three guided scrap lessons earns 22 Smithing XP once. The last nail batch brings the smith to 85 XP. The two iron recipes earn seven and eight more, reaching Smithing 5. Use local tool orders to unlock knives at Smithing 7 (140 XP) or continue to daggers at Smithing 10 (200 XP). Choose a mark and fit four Tier I parts in the Forge. Two wrought bars and one charcoal pay for one attempt. The three stages take 40 stamina and 270 minutes. The smith can start as soon as the lessons, trade, journey home, skill and supplies allow. A lost blank costs fresh supplies on retry. Keep all lesson progress and the original visit.
 
-Nails train Smithing to 10 and horseshoes to 25. Inventory and Stock show the same quantities and batches as Tools. Edwin can ask for four horseshoes from day four even if the smith made them on the first morning and has already sold a dagger. Keep the shoes, make another batch or decline. Handover pays nine silver. His small job stays outside the named letters. Sign at Smithing 5. Smithing 12 allows a stock sword. Buy supplies at Trade or [forage in an emergency](#buying-supplies).
+Nails train Smithing to 10 and horseshoes to 25. 3D Inventory shows the same quantities and batches as Tools. Edwin can ask for four horseshoes from day four even if the smith made them on the first morning and has already sold a dagger. Keep the shoes, make another batch or decline. Handover pays nine silver. His small job stays outside the named letters. Sign at Smithing 5. Smithing 12 allows a stock sword. Buy supplies at Trade or [forage in an emergency](#buying-supplies).
 
 Finish two practice knives or daggers in any combination and sell a marked Common or better knife or dagger publicly. The first qualifying sale earns one River Gate renown. The journal compares the first two edges. Osric recognizes the sold mark even if you change it. He can visit from day 12 and at least three days after the sale. Finish or decline Edwin’s job first. Only one invitation waits at a time through First Light. Leave three days after closing or declining a job. Neither viewing a letter nor choosing Review later starts its deadline.
 
@@ -665,7 +667,7 @@ Choose Commission in Stock or Inspect in Inventory. Osric and Mara accept rough 
 
 ### Recipe book
 
-Open **Journal → Recipe book** anywhere in the workshop to compare costs before walking to the Forge or Refine. The [book](../recipe-book.ts) reads the same [weapon and refining costs](../smithy.ts) and [tool batches](../shift.ts) as the stations. Browsing spends no supplies, time or stamina.
+Open **Workshop → Recipe book** anywhere in the workshop to compare costs before walking to the Forge or Refine. The [book](../recipe-book.ts) reads the same [weapon and refining costs](../smithy.ts) and [tool batches](../shift.ts) as the stations. Browsing spends no supplies, time or stamina.
 
 Each weapon takes one charcoal. The highest-tier part determines the metal for the whole piece. The numbers in the five tier columns are stamina for one finished weapon before optional rework.
 
@@ -710,7 +712,7 @@ Outside [seasonal changes](#a-realm-without-a-single-king), Acworth stocks enoug
 
 Both routes to two wrought bars cost three silver with purchased charcoal. At Acworth choose a supply, then set the number of lots. Type a number, use the buttons or move left and right on the quantity with a controller. The [checkout](../supply-shop.ts) keeps silver in hand, total due, balance and finish time in view while the list scrolls. Confirm one order in 15 minutes, or 45 for Acworth billets. Cancelling leaves the stock, clock and purse alone. Buying three ore leaves one metal lot this week. Buying all four means looking elsewhere for a worn dagger or waiting for restock.
 
-Assign any hire at **Journal → Staff** to pay and reserve the goods now. A local pickup takes 30 minutes and 18 stamina per lot and needs no horse. Cancellation returns unused allowance only in the original week.
+Assign any hire at **Assistants → Assign work** to pay and reserve the goods now. A local pickup takes 30 minutes and 18 stamina per lot and needs no horse. Cancellation returns unused allowance only in the original week.
 
 **Go foraging** takes six hours of work when the smith cannot afford the missing ingredients for a Tier I knife or dagger. From empty stock gather one ore and three charcoal. With supplies in hand gather only the shortfall, accounting for usable wood, salvage, crude iron, wrought bars and billets. Refining and forging still take their usual time and stamina.
 
@@ -718,7 +720,7 @@ For extra stock, travel to any other town. Arrival opens trade or a merchant gre
 
 ### Workshop assistants
 
-**Assistants** opens a vertical roster between Commissions and Collection. Trade and Journal → Staff link to it. Each row shows a portrait, name, occupation, availability or current job, finish time and any waiting jobs. Use **Assign work** or **Manage work** to open that person’s production controls. Staff also lets you switch between hires.
+**Assistants** opens a vertical roster between Commissions and Collection. Choose Assign work for a hired worker. Each row shows a portrait, name, occupation, availability or current job, finish time and any waiting jobs. Use **Assign work** or **Manage work** to open that person’s production controls. Staff also lets you switch between hires.
 
 | Assistant | Background | Assistant | Background |
 | --- | --- | --- | --- |
@@ -810,7 +812,7 @@ Smithing records practice. [XP per level](../README.md#smithing-and-regional-rep
 | 100 | Thamaskene steel |
 | 125 | Half stamina costs for both refining and smelting |
 
-The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iron, steel, fine steel and Thamaskene steel. The counter sells basic inventory and has free daily salvage to prevent dead ends. Mira costs 30 silver to hire. Assign batches through Production in the journal. See chapter 17 for wages and reservations.
+The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iron, steel, fine steel and Thamaskene steel. The counter sells basic inventory and has free daily salvage to prevent dead ends. Mira costs 30 silver to hire. Assign batches through Production under Assistants. See chapter 17 for wages and reservations.
 
 ### Designs and outcomes
 
@@ -824,7 +826,7 @@ All five families have silhouette previews and finished 3D models. Only swords h
 
 ## 12. First-person workshop
 
-Start at eye level facing the hearth. Sound and visual landmarks guide the player through the shop. The first-person scene uses code-generated geometry, a mixture of scanned and procedural textures, animated fire and synthesized sound. Camera movement stays on the walkable floor. The journal offers automatic walking around obstacles. Floating station labels start hidden. Turn them on with H, D-pad Up or Settings to walk by clicking a label. Nearby prompts stay available either way.
+Start at eye level facing the hearth. Sound and visual landmarks guide the player through the shop. The first-person scene uses code-generated geometry, a mixture of scanned and procedural textures, animated fire and synthesized sound. Camera movement stays on the walkable floor. Workshop offers automatic walking around obstacles. Floating station labels start hidden. Turn them on with H, D-pad Up or Settings to walk by clicking a label. Nearby prompts stay available either way.
 
 A station opens its existing work panel on approach by automatic route, or when a player chooses to interact during free movement. Inspection remains a separate 3D close-up.
 
@@ -862,7 +864,7 @@ When the timer ends, drag the unfinished model to inspect it. Select Heat Treat 
 
 ## 17. The working day · v0.9 preview
 
-Open the journal with J. From Smithing 30, Osric wants 100 nails. Ten batches cost ten ore and 80 stamina. Sell ten Common batches for 30 silver or deliver the complete order for 35 and earn a referral. Five ore will cover the first half of the order. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
+Open Commissions at Trade. From Smithing 30, Osric wants 100 nails. Ten batches cost ten ore and 80 stamina. Sell ten Common batches for 30 silver or deliver the complete order for 35 and earn a referral. Five ore will cover the first half of the order. The counter offers two more ore each day with salvage. Buy the balance or plan around another morning. Orders count stock until delivery. Selling some of it changes the outstanding quantity.
 
 ### Time and pay
 
@@ -872,7 +874,7 @@ Hire Mira at Trade for 30 silver and pay four silver per day. Production reserve
 
 ### Visitors
 
-Osric and Edwin buy routine stock. Smithing 30 starts visits. Edwin requires 2 renown, Matthias 5, and Agnes 10 plus positive trust with Matthias. Requests arrive at the day boundary with up to three outstanding. Read the listed serial numbers before delivery. The journal offers the least expensive qualifying pieces first. Each late delivery costs one reputation and one point of trust. Repeat customers pay extra for trust.
+Osric and Edwin buy routine stock. Smithing 30 starts visits. Edwin requires 2 renown, Matthias 5, and Agnes 10 plus positive trust with Matthias. Requests arrive at the day boundary with up to three outstanding. Read the listed serial numbers before delivery. The order lists the least expensive qualifying pieces first. Each late delivery costs one reputation and one point of trust. Repeat customers pay extra for trust.
 
 ### Storage and testing
 
@@ -882,7 +884,7 @@ Run the economy.test.ts bundle in Node for reservation, wage, deadline and dupli
 
 ## 18. The first reveal · v0.10
 
-Read Ye Smith’s Calling on the west wall with E, or follow the route in the journal. A new design starts empty. Each selection adds its own projected geometry to the drawing and advances to the next empty slot. Revisit any slot before committing. A batch uses the same plan for each piece and clears the drawing after completion.
+Read Ye Smith’s Calling on the west wall with E, or follow the route in Workshop. A new design starts empty. Each selection adds its own projected geometry to the drawing and advances to the next empty slot. Revisit any slot before committing. A batch uses the same plan for each piece and clears the drawing after completion.
 
 | Family | Skill I–V | Seconds I–V | Common sale I–V, silver |
 | --- | --- | --- | --- |
@@ -900,11 +902,11 @@ Routine production retains independent rolls. Stack grades are kept in receipt o
 
 ## 19. Visitors at the smithy · v0.11
 
-Track progress towards the first visitor below the workshop view and in the journal. Reach Smithing 30 to meet Osric. A visitor presents a request when the player is in the workshop and free to respond. Choose to accept, decline or leave the request in the journal. At most one visitor interrupts each day. An accepted order from an older save can still be completed below level 30. Training and Free Forge never trigger career visits. Later goals include new families, perks, better materials and reputation.
+A portrait announces a newly received request once. Review, accept or decline it at Trade → Inventory → Commissions. No customer dialog interrupts work. An accepted order from an older save can still be completed below level 30. Training and Free Forge never trigger career visits. Later goals include new families, perks, better materials and reputation.
 
 The coffee and food counter stands beside the guild poster. Black coffee restores eight stamina for one silver. Bread and cheese restore fifteen for two silver. Buy each once a day. Neither can raise stamina above 100. The second poster lists standing prices in silver by quality for ten nails, four horseshoes and single Tier I pieces. Higher tiers and mixed batches have individual quotes at sale.
 
-The rack holds the five highest valued non-daggers in stock. The table holds the five highest valued daggers. Ties favour the newest serial number. Each display uses a copy of the item's 3D model. Selling, delivering or smelting a piece frees its place immediately. Unworked salvage is excluded. Use the journal’s Display route to see values and open Stock.
+The rack holds the five highest valued non-daggers in stock. The table holds the five highest valued daggers. Ties favour the newest serial number. Each display uses a copy of the item's 3D model. Selling, delivering or smelting a piece frees its place immediately. Unworked salvage is excluded. Visit Display for values or select Inventory to inspect stock.
 
 The forge header shows current skill alongside silver and stamina. Free Forge labels the simulated skill as practice. Save version 11 retains previous career keys and stores daily servings and visitor history in the shift.
 
@@ -912,13 +914,13 @@ The forge header shows current skill alongside silver and stamina. Free Forge la
 
 Forge → Tools opens the same catalog from the anvil and the family bar. Select a good and one to ten batches. Each batch yields ten nails or four horseshoes. The action panel quotes ore, stamina, duration and expected silver. Making a batch leaves the entire quantity in stock. An accepted order shows the stock count and deadline. Deliver it in Village orders. Production & staff retains delegation, inventory and sales. Free Forge has its own tool inventory.
 
-Renown uses the existing reputation field. The journal checks each new offer against current renown, including offers that were waiting in an older save. Accepted orders retain their deadlines and payment. Above Smithing 29, the carpenter visits at zero renown. The stablemaster needs 2, the merchant 5 and the steward 10 plus merchant trust. Patron introductions and court proof have their own requirements. Each named commission grants one standing, or two for a strong on-time Masterwork, within [regional limits](../README.md#smithing-and-regional-reputation).
+Renown uses the existing reputation field. Trade checks each new offer against current renown, including offers that were waiting in an older save. Accepted orders retain their deadlines and payment. Above Smithing 29, the carpenter visits at zero renown. The stablemaster needs 2, the merchant 5 and the steward 10 plus merchant trust. Patron introductions and court proof have their own requirements. Each named commission grants one standing, or two for a strong on-time Masterwork, within [regional limits](../README.md#smithing-and-regional-reputation).
 
 The original three-second night sky has been replaced by the [cot transition](#the-working-day). The animation adds no game time. Saved designs retain numeric IDs even when labels change.
 
 ## 21. The straw knight · v0.13
 
-Visit the straw knight in the yard using the journal or walk up and press E. The trial starts with the equipped piece or the first forged piece in career stock. Next item cycles through that stock without changing equipment. Use Sweep (Space or left click), Rise (R or right click), or Drop (F or middle click). Tap the scene for Sweep or choose any action on the toolbar. Move with WASD, the arrow keys or the touch stick. The camera follows the dummy as you circle it. The distance readout tells you when to step closer. An action counts if you are within the selected piece’s reach at contact. You can queue another action during recovery.
+Visit the straw knight in the yard using Workshop or walk up and press E. The trial starts with the equipped piece or the first forged piece in career stock. Next item cycles through that stock without changing equipment. Use Sweep (Space or left click), Rise (R or right click), or Drop (F or middle click). Tap the scene for Sweep or choose any action on the toolbar. Move with WASD, the arrow keys or the touch stick. The camera follows the dummy as you circle it. The distance readout tells you when to step closer. An action counts if you are within the selected piece’s reach at contact. You can queue another action during recovery.
 
 Three contacts complete the assessment. Progress belongs to the individual piece and survives changing items and reloading. Further actions are practice and keep the assessment at 100%. Inventory and the 3D stockroom show each piece’s status. Select Test, Continue test or Practice from Inventory to visit the yard with that piece without changing your equipment. Leave or Escape returns to walking. The trial awards no XP, silver or renown and costs no stamina or stock.
 

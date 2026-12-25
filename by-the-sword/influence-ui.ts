@@ -96,7 +96,7 @@ export function servicePanel(state:Career, buyer:Buyer, service?:CustomerRequest
         '<div class="orderActions"><button class="orderPrimary" id="takeService">Pledge one job</button>'+
         '<button id="passService">Decline service</button></div>'
     } else content += '<br>'+(buyer.accepted ? 'Your existing request keeps its terms.' : promise ? 'First call belongs to '+name(promise.id)+'.' :
-      id==='wren' && !state.demonstration ? 'Show Wren a dagger in the journal first.' :
+      id==='wren' && !state.demonstration ? 'Show Wren a dagger in Inventory first.' :
       'Service needs an open request and room in the buyer’s budget.')
   }
   return (content ? '<div class="serviceOffer">'+content+'</div>' : '')+history

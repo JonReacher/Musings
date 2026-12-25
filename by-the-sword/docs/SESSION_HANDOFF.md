@@ -1,5 +1,17 @@
 # By The Sword · Current handoff
 
+## Post-playtest navigation · 2026-12-24
+
+Started on `by-the-sword/playtest-navigation` from `origin/main` at `1abfb36`. **Last verified sandbox session 36 · Integration.** No numbered session is active. Scope covers workshop UI, sales, notifications, the first signature and back navigation. No balance or crafting-stage changes.
+
+| Progress | Current state |
+| --- | --- |
+| Stations | Use E or A at equipment. Close in place. Refine shows raw stock. Trade has Inventory, Buy and Sell. Find Commissions under Inventory. The board and its portrait notices use received work only. |
+| Personal work | Make Your Mark opens at Smithing 5 or later when unsigned. The finished weapon opens in its own viewer. Sell loose tools and weapons in 3D Inventory, or deliver at Trade to build trust. |
+| Records and travel | J or Y opens history. Workshop holds routes and guidance. M or View opens the map. Back preserves the current location. |
+| Verification | [Development log](DEVELOPMENT_LOG.md#2026-12-24--post-playtest-navigation--1abfb36) covers simulation, assets and focused Chromium checks. Hardware and full historical browser coverage remain open. No blocker found in the requested routes. |
+| First action | Start a fresh independent career on a physical controller. Walk to Trade, use A to take the nail order, then walk to the anvil. Compare delivery with selling a loose batch via X. Verify focus and the timing of Edwin’s introduction. Update the old browser journeys beginning with `freedom.browser.test.cjs`. |
+
 ## Knife family · 2026-12-24
 
 Started on `work` at `5518e38` with the revised XP curve. **Last verified sandbox session 36 · Integration.** No numbered session is active. This follow-up adds knives and keeps the current workshop, UX and debug scope.

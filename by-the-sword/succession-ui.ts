@@ -3,15 +3,12 @@ import { employed, worker } from './assistants'
 import type { Career, Signature } from './career'
 import { benchPrice } from './cashbook'
 import { groups } from './commission-work'
-import { customerBook } from './customer-book'
-import { requestFor } from './customer-trade'
 import { spread } from './journal'
 import { confirmAction } from './pad-dialog'
 import { dated } from './patrol'
 import { outstanding } from './returns'
 import { jobs } from './shift'
-import { types } from './smithy'
-import { bladeName, firstLetter, heir, heirlooms, marks, preview } from './succession'
+import { bladeName, firstLetter, heirlooms, marks, preview } from './succession'
 import { handOver } from './succession-save'
 import { emblems, names } from './sword'
 import { tripActivity } from './trade-trips'
@@ -65,19 +62,12 @@ export function successionPage(state:Career, choice:Selection, action, image, re
     (b.balance?' up front. '+(outstanding(b)?b.balance+' owed.':'Balance paid · '+b.balance+'.'):' in full.')+'</p>'
   const tool = '<p><strong>Master’s hammer</strong> · Improved bench<br>Routine work stays 10% faster.</p>'
   if (d) {
-    const seller = state.customers!.buyers.find(p=>p.id===b.fromId)
-    const job = seller && requestFor(state,seller)
-    const label = job ? (seller!.accepted?'Accepted':'View')+' · '+from+' · '+types[job.need.type]+' · '+job.price+' silver' : 'Browse customers'
-    const view = ()=>{
-      const book = customerBook(state,changed,job ? seller : undefined)
-      book.addEventListener('close',()=>document.getElementById('heirJob')?.focus(),{once:true})
-    }
     return spread(['Eadric’s forge',portrait+tool+
       '<p>'+dated(d.minute)+' · '+d.dealId+'<br>Former mark · '+stamp(d.previous)+'<br>Eadric’s first mark · '+names[d.mark]+'</p>'+
       receipt+action('Back to Accounts',back,true,'backAccounts')],
       ['First letter · '+from,'<div class="heirLetter"><p>'+escape(firstLetter(state))+'</p><b>— '+from+'</b></div>'+
        '<p>'+(outstanding(b)?'Repay in Accounts when you choose. ':'')+'Take a job or keep making your own designs.</p>'+
-       action(label,view,true,'heirJob')])
+       '<p>Review received offers at Trade → Commissions.</p>'])
   }
 
   const options = marks(state.signature!,item.m)

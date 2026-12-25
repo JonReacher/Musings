@@ -41,7 +41,18 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
     const open=async data=>{
       await page.evaluate(d=>localStorage.setItem('makers-career-v2',JSON.stringify(d)),data)
       await page.reload()
+      if(data===pending){
+        await page.waitForSelector('#commissionNotice img')
+        const first=await page.getAttribute('#commissionNotice img','data-buyer-portrait')
+        await page.waitForFunction(first=>document.querySelector('#commissionNotice img')?.dataset.buyerPortrait &&
+          document.querySelector('#commissionNotice img').dataset.buyerPortrait!==first,first)
+        for(const key of (await read()).announced)assert.doesNotMatch(key,/leof|earl|cenric/)
+        await click('#log')
+        assert.doesNotMatch(await page.innerText('#desk'),/Leof|Earl|Cenric/)
+        await click('#shut')
+      }
       await click('#commissions')
+      await page.waitForSelector('#commissionBoard[open]')
       assert.equal(await page.locator('#openCustomers,[data-person],[data-buyer],[data-district],.askAround').count(),0)
     }
     await open(pending)
@@ -63,6 +74,7 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
     assert.equal(after.silver,agreed.silver+138)
     await page.reload()
     await click('#commissions')
+    await page.waitForSelector('#commissionBoard[open]')
     assert.equal(await page.locator('[data-brief=personal-leof]').count(),0)
     assert.equal((await read()).silver,after.silver)
     assert.deepEqual(errors,[])

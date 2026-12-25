@@ -718,3 +718,10 @@ The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-
 - Smithing 7 (140 XP) places the first knife between choosing a mark at 5 and daggers at 10. Keep the [revised curve](../progression.ts) and leave repeat nail and shoe orders available until 10. A smith who skips the first knife can still earn dagger skill through paid tool work.
 - Use the existing short blade timing and recipe. Two bars match both billet size and ordinary metal recovery. One charcoal and 40 stamina fit the opening supplies. A Common Tier I knife starts at 14 silver, below a dagger’s 19. The existing tier, workmanship, training and stamina formulas still apply.
 - Check the exact family for Osric’s mill knife and Nell’s market dagger. Six customers buy everyday knives to give stock and consignment a market. Count either short blade toward the apprentice’s two practice edges and first sale, with only one public renown award. Preserve dagger requirements for Wren and matched pairs.
+
+## 2026-12-24 · Physical stations, receipts and first signatures
+
+- A route may carry an intention such as reading commissions. Only arrival executes it. Stopping the walk discards it. Station close and map back restore the physical context without rebuilding a Journal page.
+- Inventory owns sales. Tools retain their graded quantities and prices. Weapons retain individual IDs. Commission fulfillment, merchant settlement and delegated work keep their original transaction rules. The two completed-weapon exits never store or sell a second copy.
+- The Journal reads past events. The notification queue uses received offers, never possible contacts. Save a stable key once the portrait appears. An unrelated acceptance can change a provisional order number, so a patron letter uses the job and delivery history instead.
+- Compute the first-signature prompt from the existing saved level and signature. A separate pending flag could disagree with an older save. Wait for the player to finish the action before displaying the mark editor.

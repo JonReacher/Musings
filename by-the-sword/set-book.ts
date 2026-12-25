@@ -8,7 +8,7 @@ import { partName } from './partNames'
 import type { Shop } from './smithy'
 import './set-book.css'
 
-export function setBook(state, studio, changed: (message:string)=>void, stored: ()=>boolean, visitWheel:(id:number)=>void) {
+export function setBook(state, studio, changed: (message:string)=>void, stored: ()=>boolean, visitWheel:(id:number)=>void, atTrade=false) {
   const s: Shop = state.shop
   const book = document.createElement('dialog')
   book.id = 'setBook'
@@ -35,7 +35,7 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
       ' · Individual sales total '+setValue(items)+' silver</p>'
   }
   function commission() {
-    if (learning(s)) return ''
+    if (!atTrade || learning(s)) return ''
     const order = state.pairOrder
     const rider = order && courier(s,order.orderId)
     if (rider) return '<h3>Aldith’s commission</h3><p>On the road with '+rider.name+' · See Assistants</p>'
@@ -65,6 +65,8 @@ export function setBook(state, studio, changed: (message:string)=>void, stored: 
       const offers = [false,true].map(higher=>quoteSet(state,set.id,key,higher)).filter(Boolean)
       if (!offers.length) return '<p>Check both members and their reservations.</p>'
       const fixed = offers[0].orderId
+      if(atTrade && !fixed)return ''
+      if(!atTrade && fixed)return '<p>Deliver this pair at Trade → Commissions.</p>'
       const reason = fixed ? 'Agreed total for two daggers' : key==='collector' ?
         'Matching guards earn 25% extra' : 'Same tier · Dagger weights within 0.05 kg · No matching bonus'
       return '<h3>'+buyer.name+'</h3><p>'+buyer.town+' · Standing '+terms(state,key,false).standing+
