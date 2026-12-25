@@ -8,6 +8,7 @@ Things I build for fun. Every project in this repo runs in the browser, with not
 
 | Project | What it is | Live |
 |---|---|---|
+| [GD&T Quiz](gdt-quiz/) | Practice geometric dimensioning and tolerancing with 48 illustrated questions and worked solutions | [jonragland.com/gdt-quiz](https://jonragland.com/gdt-quiz/) |
 | [Ghostkey](ghostkey/) | Learn Python through 24 rescue missions, side contracts and a command-line project | [jonragland.com/ghostkey](https://jonragland.com/ghostkey/) |
 | [Physics Lab](physics/) | Explore energy and entropy with interactive demos of the first two laws of thermodynamics | [jonragland.com/physics](https://jonragland.com/physics/) |
 | [Backyard Planner](backyard-planner/) | A 3D designer for a real backyard: gardens, pools, fencing, lighting and more | [jonragland.com/backyard-planner](https://jonragland.com/backyard-planner/) |
