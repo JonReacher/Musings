@@ -1,3 +1,4 @@
+import { hasTrade } from './discovery'
 import { absorb, toolBid, toolKind } from './merchant'
 import { journeyState } from './atlas/roads'
 import { districts } from './roster'
@@ -69,7 +70,7 @@ export function sellGoods(user, i, n) {
   const s = user.shop
   const {current,underway} = journeyState(user.travel)
   const region = districts.find(d=>d.town===current)?.regionId
-  if (!region || underway || (i!==0 && i!==1)) return ''
+  if (!region || underway || !hasTrade(user,current) || (i!==0 && i!==1)) return ''
   const {sale} = toolBid(s,i,n,region)
   if (!sale) return ''
   const qty = jobs[i].count*n

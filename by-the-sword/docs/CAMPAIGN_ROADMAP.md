@@ -1,6 +1,6 @@
 # By The Sword · Sandbox roadmap
 
-The [four-phase gameplay expansion](GAMEPLAY_EXPANSION.md) follows the numbered sandbox work. Phase 1 is implemented. Phase 2 starts with commercial access and technical discovery. Keep sandbox, expansion and UX numbering separate.
+The [four-phase gameplay expansion](GAMEPLAY_EXPANSION.md) follows the numbered sandbox work. Phases 1 and 2 are implemented. Continue with Phase 3, reputation and professional identity. Preserve [earned trading rights and drawings](GAME_DESIGN.md#exploration-and-technical-discovery). Keep sandbox, expansion and UX numbering separate.
 
 **Separate UX proposals:** [UX-01–UX-10](UX_ROADMAP.md) are discrete optional presentation/interaction improvements, *not* sandbox session numbers. Their linked visual examples are illustrative only. Preserve the existing gameplay roadmap while implementing them one at a time.
 

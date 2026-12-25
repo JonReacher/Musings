@@ -14,7 +14,18 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Both lead into the same sandbox with [150 buyers across twelve towns](#customers-across-twelve-towns). Choose a station in the journal or use WASD and E. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 46 simulation suites with `npm run test:sim`. See the [gameplay expansion](docs/GAMEPLAY_EXPANSION.md) for the four phases. Run `node foundation.browser.test.cjs` against the served build for the commission board and market limits. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 47 simulation suites with `npm run test:sim`. See the [gameplay expansion](docs/GAMEPLAY_EXPANSION.md) for the four phases. Run `node discovery.browser.test.cjs` for charters, drawings, materials and travel. Run `node foundation.browser.test.cjs` against the served build for the commission board and market limits. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+
+### Trading rights and the Craft exchange
+
+Both openings start with the River Gate compact. Your seal covers **Acworth** and **Wulfhamstead**. Press **M** and select another town to see its terms. The trading rights page records which markets recognise you and who vouched for you. At home you can pay for a charter. Assistants and consignment merchants use the same rights.
+
+- For a route through people, buy charcoal from Nell on two different days. She can introduce you at Hrafnaburh. A client can also vouch for you after a gift, a referral or a delivery.
+- At home, open **Trade → Buy → Craft exchange**. On the road, open **Craft exchange** after arriving. Compare a drawing with the cost of supplies. A signed Fine or Masterwork weapon you made yourself can pay for private instruction. Free it from orders, equipment and sets first. The teacher keeps the weapon.
+- Buy a drawing early and find it under **Blueprint archive**. The Forge shows it when your skill is high enough. Learning a fitting teaches that exact style. Look for other drawings from commissions, gifts and Smelt.
+- A shipment can last just one day. Keep a lot, sell it at an exchange or add it to a suitable weapon at the Forge. It raises difficulty and changes the weapon’s appearance and performance. Starting work spends the lot, even if you scrap the piece. Common or better craftsmanship raises its appraisal. A rumour may describe something a trader saw weeks ago.
+
+Earlier careers keep all their previous trading rights and paired styles. Read the [design notes](docs/GAME_DESIGN.md#exploration-and-technical-discovery) for the rules.
 
 ### Buying supplies in the development build
 
@@ -197,7 +208,7 @@ The [encounter demo](encounters/README.md) also has eight experimental commissio
 
 ### The Twelve Kingdoms
 
-Open **World map & gifts** from Workshop or press **M**. Select a settlement to send the wagon along the shortest route, or open the satchel to choose from all twelve. Drag to pan and pinch or scroll to zoom. The book shows your journeys. Use **Gifts** or a town’s envelope for the original courier contacts.
+Open **World map & gifts** from Workshop or press **M**. Select an open settlement to send the wagon along the shortest route. The satchel lists all twelve. Select a closed town to review trading rights. Drag to pan and pinch or scroll to zoom. The book shows your journeys. Use **Gifts** or a town’s envelope for the original courier contacts.
 
 A gift earns standing when it arrives. For example, at Smithing 30 with no renown, send Lady Mara a sword with a hammer score of at least 70 by 23:00. Her first good gift earns two renown in time for the midnight check, provided you keep both points. That can bring Edwin’s bulk order into consideration. He may visit on a later day. A courier who leaves a minute later misses that check. You can sleep through the delivery and read her reply in **Gifts**.
 
@@ -318,7 +329,7 @@ A Fine customer sale earns one point of local standing and a Masterwork earns tw
 
 Open a personal request under **Commissions** and choose **Review offer & stock** to compare current bids with the fixed price for the requested piece.
 
-**Higher tiers pay more.** As you learn designs at **Smelt** and improve Smithing, look for [tiers II–V](docs/CAREER_PACING.md) at Smithing 50, 70, 80 and 100. They need 15, 30, 50 and 85 River Gate renown or standing in the buyer’s region, respectively. Each buyer has a limit based on their station and available silver. Earl still wants a working knife. Aldith can pay 41, 58, 75, 92 or 110 silver for the same dagger from Tier I through V. If a better price is within reach, check what you need before accepting.
+**Higher tiers pay more.** As you acquire drawings and improve Smithing, look for [tiers II–V](docs/CAREER_PACING.md) at Smithing 50, 70, 80 and 100. They need 15, 30, 50 and 85 River Gate renown or standing in the buyer’s region, respectively. Each buyer has a limit based on their station and available silver. Earl still wants a working knife. Aldith can pay 41, 58, 75, 92 or 110 silver for the same dagger from Tier I through V. If a better price is within reach, check what you need before accepting.
 
 **Court and estate work.** At 50 standing a Tier IV sword pays 365 silver and a Tier IV polearm pays 282. At 85 standing the Tier V prices are 442 and 342 silver. A proven smith can earn up to six more. Lady Mara, Lady Enid and Meriel can always afford Tier IV. Their estates sometimes stretch to Tier V swords. King Edric, King Markus and Queen Ysabel always have enough for Tier V. The usual introductions and Smithing requirements still apply.
 
@@ -440,7 +451,7 @@ Select a piece in **Inventory** or **Trade → Sell**. Sell immediately in the 3
 | **Consign** | The asking price less 15%, only if it sells | The merchant finds a buyer. Check **Inventory → Consignments → On consignment** for daily reports. |
 | **Review bid** | The full bid and one personal trust | Compare bids, review the received offer and choose whether to invite a witness. You can also take an order with specific terms. |
 
-For consignment, choose a signed, unequipped weapon of Common quality or better, free of orders and sets. River Gate favors plain blades. At Woolford, try decorated fittings or two loose pieces with the same guard or pommel. Bastards Haven pays more and may sell to your pledged patron’s rival. Check the displayed odds. War brings more buyers for polearms, and selling similar work in the same town slows trade for seven days.
+For consignment, choose a market where you have [trading rights](#trading-rights-and-the-craft-exchange) and a signed, unequipped weapon of Common quality or better, free of orders and sets. River Gate favors plain blades. At Woolford, try decorated fittings or two loose pieces with the same guard or pommel. Bastards Haven pays more and may sell to your pledged patron’s rival. Check the displayed odds. War brings more buyers for polearms, and selling similar work in the same town slows trade for seven days.
 
 1. Choose **Quick**, **Fair** or **Ambitious**. A Common Tier I sword appraised at 85 silver at River Gate lists for 70, 88 or 97. You keep 59, 75 or 82. With fresh demand and no standing bonus, the starting cash bid is 38.
 2. Hand it over in town or choose **Travel** and confirm the sale terms on arrival. The map’s **Consignments** button works even after buying supplies. You can also **Send assistant** using an idle, paid worker and a free horse. The weapon leaves your stock and reserves one of three spaces across the twelve towns. A rider leaves it at the stall on arrival.

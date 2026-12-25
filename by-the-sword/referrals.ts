@@ -1,3 +1,4 @@
+import { welcomeClient } from './discovery'
 import { acceptedBriefs, firstBriefReturn, eligibleLetters, served, type Career, type Piece } from './career'
 import { need, value } from './craft'
 import { nextNeed, type Buyer } from './customers'
@@ -93,6 +94,7 @@ export function introduce(state:Career, proposal:Word & {target:string}) {
   const current = propose(state,proposal.source,proposal.target)
   if (!current || JSON.stringify(current) !== JSON.stringify(proposal)) return false
   const {target,...word} = current
+  welcomeClient(state,target)
   const prior = invitation(state,target)
   if (prior) prior.voices.push(word)
   else (state.customers!.invitations ??= []).push({target,voices:[word]})

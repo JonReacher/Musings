@@ -8,7 +8,7 @@ Build a single-player smithing career that can hold someone’s interest for **1
 
 ## Sandbox career
 
-The [gameplay expansion](GAMEPLAY_EXPANSION.md) follows the completed sandbox sequence. [Phase 1](#economic-foundation) changes how the smith finds work and earns silver. Exploration, professional identity and new weapon outcomes remain planned.
+The [gameplay expansion](GAMEPLAY_EXPANSION.md) follows the completed sandbox sequence. [Phase 1](#economic-foundation) changes how the smith finds work and earns silver. [Phase 2](#exploration-and-technical-discovery) gives the smith trading rights, local teachers and individual drawings. Professional identity and new weapon outcomes remain planned.
 
 **The player chooses what being a great smith means.** Make a sword by hand, put a mark on it and find out who carries it years later. Build a name in several kingdoms, sell to nobles and infamous figures, or make a fortune serving one town. A master with six employees and a full treasury should still have a reason to shape the next blade personally.
 
@@ -519,6 +519,30 @@ New briefs earn one guild point, or two after the optional recognition trial. Af
 
 The rules below supersede the earlier prototypes described in chapters 11–21.
 
+### Exploration and technical discovery
+
+Osric offers a knife drawing for 22 silver. A Brackenford charter costs 36. A smith with 40 can study the drawing now, even before they can make it, or take the road to a new market. Keeping the money leaves room to buy a scarce shipment tomorrow. A smith who spends it can still earn a sponsor.
+
+**Trading rights.** Under the River Gate compact, Acworth and Wulfhamstead recognise a new smith’s seal. On either opening, selecting a closed destination explains the restriction and brings up its charter. A road can pass through a town without opening its market. The original twelve towns and their residents stay in the world. Private clients can come to the workshop, receive mail or introduce a friend before the smith has a local stall.
+
+- Buy permanent charters in Acworth for 36–240 silver. Staff share the shop’s rights for ordinary trade and consignments. A charter alone gives no access to a town’s drawings, tutors or rare stock. Visit the town and open **Craft exchange**.
+- A referral, a displayed gift, a personal order or an on-time patron delivery can open a client’s town. Buying charcoal from Nell on two different days or following Wren’s introduction opens Hrafnaburh. Strong work for Lady Mara brings patronage in Dunstanmere. An excellent Masterwork for a named patron opens Eorlstan. None of these depend on reaching a level alone.
+- Trade a free, signed Fine or Masterwork weapon, forged personally through all three stages, for a private lesson. The master keeps the numbered piece. Their guild sponsors the smith in Thornburh. Roan’s own exchange also opens Stanburh and Thorncastel. The trading rights page records the day and source of each grant.
+- Each [town](../traditions.ts) has a resident contact, a particular component and a local shipment. Merchants add ten percentage points to the cash bid for that town’s advanced local style. Acworth still rewards a fine mill knife after the smith reaches court. Local demand, the customer’s purpose, purse and the existing wholesale bids continue to matter.
+
+**What the smith knows.** A basic River Gate training pair belongs to each component. Its family appears when the smith has the skill. Every later drawing teaches one exact style. The [Forge](../atelier.ts) shows only known, usable choices and their applicable tier filters. There are no empty places or completion counts. **Blueprint archive** keeps acquired drawings with the source, day and required skill. The two gates for manufacture are the drawing and the greater of family difficulty and tier minimum. Familiar designs remain cheaper to make.
+
+- A resident offers successive local drawings. Visiting merchants can bring other designs, including expensive work. Drawings for silver cost 22, 68, 155 or 360 according to tier. Private master patterns require barter. A patron can send a different special drawing as thanks for an excellent commission or a personal Masterwork. The gift records the weapon number.
+- Customers can provide required drawings when a commission is accepted. Smelting a higher-tier weapon teaches an eligible ordinary style in its family while any remain. Any smelt also has a 20% chance of another study, rising to 40% with Curious Smith. Reopening a save cannot change the result of the same study.
+
+**An unexpected shipment.** Each town may have a single lot on a given day. Daily chances vary from 1.7% to 29%, with prices from 18 to 225 silver. A visit, a purchase elsewhere or a reload cannot refresh the counter. Some commissions include a one-time gift of material. The smith may use it on that commission, save it or sell the lot for 60% of its price, rounded down.
+
+At the Forge choose one compatible [special material](../rare-stock.ts) in addition to the normal metal and charcoal. It adds 1–7 difficulty. Reserving work spends it, and scrapping the work loses it. A steel facing improves temper or damage. Grips, guards and pommels change weight and balance. The component takes the material’s colour, and its name follows the piece. Common or better adds the lot’s full price to appraisal. A buyer’s budget and the sales channel still determine payment. An excellent named delivery with a special material or a Tier III or better design increases the weight of eligible higher-tier patron letters on future draws. It cannot force a letter or bypass the four-place limit.
+
+**Rumours.** The board, Nell’s stall and local traders occasionally repeat one account of an actual craft, material or master. The subject is stable for the day. It is independent of the merchant’s inventory. No quest, pin, purchase guarantee or list of missing discoveries follows.
+
+**Replay check.** [Simulation](../discovery.test.ts) compares two introductions from the same career, saving versus selling a shipment, a failed reservation after scrapping, and migration of a paused trip. [Chromium](../discovery.browser.test.cjs) checks a locked road, charter, purchase, reload, Forge choices and actual arrival. With players, compare paying for the road with waiting for a sponsor, including what each smith can afford when a visitor arrives.
+
 ### Economic foundation
 
 A quiet board gives the smith a choice. Spend the last ore on nails for cash, keep it for a signed knife or carry surplus to another town. A buyer who has promised ten silver for thirty nails still pays even when River Gate wants no loose nails. The next job may take days to arrive.
@@ -544,7 +568,7 @@ In Acworth the first three Common nail batches bring three, two and one silver r
 **Quotes and settlement.** Ordinary cash sales, successful consignments, wholesale, uncommissioned sets and delegated sales draw from the same local capacity. Selling several batches together pays exactly what successive sales would pay. Reserve a rider’s sales at dispatch and settle the silver on return. A refused sale keeps the stock and pays nothing. Named customers keep their own budgets and agreed fees.
 
 - Start loose tools at three silver for nails or seven for shoes in Acworth. Elsewhere adjust the base by up to one silver for local trades. Reduce the next base by one for nails or two for shoes per outstanding sale, with a floor of one. Apply actual grades in stock order.
-- Start cash weapons at 45% of appraisal. Tier and workmanship affect appraisal. Add up to five percentage points for regional standing, eight for Blackfen and the local preference adjustment outside River Gate (−6, +2 or +8). Subtract six per outstanding sale. Round to whole silver with a one-silver minimum while there is a buyer.
+- Start cash weapons at 45% of appraisal. Tier and workmanship affect appraisal. Add up to five percentage points for regional standing, eight for Blackfen and the local preference adjustment outside River Gate (−6, +2 or +8). Add ten for a town’s advanced local style. Subtract six per outstanding sale. Round to whole silver with a one-silver minimum while there is a buyer.
 - The last weekly metal lot in Acworth or Wulfhamstead costs one extra silver per basket in independent play and after graduation. Check the same total for staff. Keep the guided supply lesson at its original price.
 
 See [Phase 1 checks](../foundation.test.ts), the [screen journey](../foundation.browser.test.cjs) and [pacing evidence](CAREER_PACING.md#first-blade). These are initial tuning values. Compare cash held, unsold goods, time to the first blade and quiet days with players on both starts.
@@ -571,7 +595,7 @@ A [sale from stock](../customer-trade.ts) fills one need immediately. Compare th
 
 ### Twelve towns
 
-Both openings use [all twelve towns](../README.md#customers-across-twelve-towns). Learn the requested weapon, then meet a local buyer, visit their town or earn an introduction. A contest can bring a witness to the shop. Some early contacts will discuss a job while the smith is still learning. Personal orders respect [the patrol and patron rules](CHARACTERS.md#customer-access). Home districts group addresses in the book. Existing markets, routes, gifts and standing retain their own rules.
+Both openings use [all twelve towns](../README.md#customers-across-twelve-towns). Learn the requested weapon, then meet a local buyer, earn an introduction or use trading rights to visit their town. A contest can bring a witness to the shop. Some early contacts will discuss a job while the smith is still learning. Personal orders respect [the patrol and patron rules](CHARACTERS.md#customer-access). Home districts group addresses in the book. Existing markets, routes, gifts and standing retain their own rules.
 
 **Let the work explain the words.** Each of the 450 purposes has four ways to ask. A fifth can refer to the last actual purchase in that weapon family. A buyer who took a flax grip chosen by the smith may ask for chestnut next time. The request shows the item number and both fittings. The game selects a line from the buyer, the chosen design, the career seed and purchases, with no extra roll for a different weapon. The agreed words travel with accepted terms. Refusing or looking twice cannot reroll a job.
 
@@ -599,7 +623,7 @@ A buyer can pay for a specific part and a minimum score in the stage they value.
 | IV | 50 | 115 | 80 | 92 silver |
 | V | 85 | 140 | 100 | 110 silver |
 
-Use the greater of the [family difficulty](../craft.ts) and the [tier’s discovery level](../progression.ts). A smith may learn a fitting before they have enough standing for an order. Compare the [simulations and timed playtest](CAREER_PACING.md). Keep the named fitting and any requested change from the last purchase. The smith must have learned a design of the higher tier in a remaining slot. The highest part determines the [weapon’s tier and metal](#recipe-book). Having the supplies on hand can wait until forging.
+Use the greater of the [family difficulty](../craft.ts) and the [tier’s minimum Smithing level](../progression.ts). A smith may learn a fitting before they have enough standing for an order. Compare the [simulations and timed playtest](CAREER_PACING.md). Keep the named fitting and any requested change from the last purchase. The smith must have learned a design of the higher tier in a remaining slot. The highest part determines the [weapon’s tier and metal](#recipe-book). Having the supplies on hand can wait until forging.
 
 **Who can pay for the best steel?** Add the [household allowance](CHARACTERS.md#household-funds) to the buyer’s personal draw. Tier IV and V swords pay 365 and 442 silver. Polearms pay 282 and 342. Each of the three reigning monarchs can fund even the higher standard of 448 silver for a sword. A landed household can always buy a Tier IV sword or a Tier V polearm. A Tier V sword may use more than the estate can spare. Keep the same three purposes per buyer. For example, Markus can order a polearm for his road wardens. Edric still wants swords and a mace.
 
@@ -643,7 +667,7 @@ Keep recovered pieces as heirlooms. Equip one, study a personal original for a s
 
 From either opening, [check the cash bid](../README.md#selling-a-weapon) while the market has room or compare the risk of a merchant with a personal stock sale. A direct buyer pays the full bid and gains one personal trust. The smith can choose witnesses. A merchant can find a new customer without a personal visit to that customer. Keep existing promises, refusals and story gates intact.
 
-Share three spaces across the twelve districts. The smith hands over loose, signed Common or better work on site or sends an idle hire with a horse. Count the piece once from dispatch until sale or withdrawal. The three asking prices are 82%, 104% and 114% of the finished appraisal, bounded by the design tier and quality. Bastards Haven adds 2.5% rounded up. Withhold 15% to the nearest silver only on success. Repricing cannot draw a new ticket. A local pickup costs 15 minutes. A distant pickup adds the round trip. Allow a merchant with remaining demand to buy it outright after it arrives.
+Share three spaces across the twelve districts. Choose a town covered by the workshop’s trading rights. The smith hands over loose, signed Common or better work on site or sends an idle hire with a horse. Count the piece once from dispatch until sale or withdrawal. The three asking prices are 82%, 104% and 114% of the finished appraisal, bounded by the design tier and quality. Bastards Haven adds 2.5% rounded up. Withhold 15% to the nearest silver only on success. Repricing cannot draw a new ticket. A local pickup costs 15 minutes. A distant pickup adds the round trip. Allow a merchant with remaining demand to buy it outright after it arrives.
 
 [Daily trade](../consignment.ts) checks current needs, budgets, public sales over seven days, grade, local tastes and war. Draw the buyer from eligible residents and travellers. At the back alley a rival can purchase the work and a witness can report it. Keep the first owner, contest budget, referrals and repeat orders tied to the actual receipt. Check whether the same owner still holds the piece before offering a paid repair.
 
@@ -848,7 +872,7 @@ The inventory tracks hardwood, charcoal, iron ore, crude iron, wrought iron, iro
 
 ### Designs and outcomes
 
-Every slot starts with two designs named for that particular component. Smelting at tier II or above always teaches a missing design of that type until the catalog is exhausted. Higher tiers broaden the random pool. A second discovery can occur. Only weapons enter the smelter. The forge accepts swords, axes, polearms, daggers and maces. Armor and ranged items are outside this build.
+Every slot starts with two designs named for that particular component. Smelting can teach [ordinary designs](#exploration-and-technical-discovery). Only weapons enter the smelter. The forge accepts knives, swords, axes, polearms, daggers and maces. Armor and ranged items are outside this build.
 
 The highest selected tier sets the design requirement in chapter 18. The six displayed ratings are fictional game values.
 
@@ -888,9 +912,9 @@ Fire crackle carries across the workshop. The low sound fades out within a few p
 
 Open Free Forge from the header to experiment. Every style is available. A practice smith starts at the selected design’s requirement with 24 of each material. Choose +25 or +50 in the catalog to test a more experienced smith. Replenish supplies and stamina at any time. Stock and sale proceeds persist in a separate local save. These designs cannot be transferred into a career.
 
-In career play, visit the Forge to preview any design. Complete the apprenticeship and sign a mark to start production. Each new tier learned for a part opens a pair of styles. A locked style can be examined before it can be made. The highest tier selected sets the material and difficulty.
+In career play, sign a mark and choose from acquired styles within your skill. Check **Blueprint archive** for owned drawings that require more practice. The highest tier selected sets the base material and difficulty.
 
-Choose a family, then a part. Each part offers ten styles, two per tier. The gallery remembers each family’s selection while you compare designs. After completion, drag to turn the finished model and use the light slider to compare reflections. The material strip shows the current count and the deduction for the proposed piece. The action bar explains any shortfall.
+Choose a family, then a part. Every style learned beyond the starting pair is a separate choice. The gallery remembers each family’s selection while you compare designs. After completion, drag to turn the finished model and use the light slider to compare reflections. The material strip shows the current count and the deduction for the proposed piece. The action bar explains any shortfall.
 
 When the timer ends, drag the unfinished model to inspect it. Select Heat Treat to start the accelerating arrow, then Quench while it crosses the gold band. One attempt decides the whole batch. Each successful piece enters Stock with a number. Thumbnails show its saved appearance. Select an item to review its parts, quality, ratings and sale price. Sell removes that piece and credits silver immediately. A career sword can also enter the patron commission screen. Open inventory to review stock away from the forge or sell at Trade.
 

@@ -1,3 +1,4 @@
+import { learn, welcomeClient, patronDrawing } from './discovery'
 import { fenIron, fenPremium } from './billets'
 import { answer, recordShowing, serviceTerms, validAudience, type Audience } from './influence'
 import { post } from './cashbook'
@@ -262,13 +263,7 @@ export function acceptRequest(state:Career, terms:CustomerRequest) {
   if (!buyer || buyer.accepted || (!buyer.enquiry && !buyer.copyOffer)) return false
   if (terms.service && !answer(state,buyer.id,terms.service,'accepted')) return false
   delete buyer.enquiry
-  terms.copy?.parts.forEach((part,slot)=>{
-    const known = state.shop!.parts[terms.need.type][slot]
-    if (!known.includes(grade(part))) {
-      known.push(grade(part))
-      known.sort()
-    }
-  })
+  terms.copy?.parts.forEach((part,slot)=>learn(state.shop!,terms.need.type,slot,part,buyer.name+' · matching copy'))
   buyer.accepted = {terms:structuredClone(terms),day:state.shop!.day}
   delete buyer.declinedUntil
   return true
@@ -372,6 +367,10 @@ export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, aud
   const direct = !merchant && !buyer.accepted
   if (direct) (state.trust ??= {})[buyer.id] = (state.trust[buyer.id] ?? 0)+1
   const regionId = merchant?.regionId ?? buyer.regionId
+  if (buyer.accepted) {
+    welcomeClient(state,buyer.id)
+    if (item.quality==='Masterwork') patronDrawing(s,item,buyer.name)
+  }
   if (merchant) absorb(s,regionId,item.type)
   // The first public dagger is still news at home, including on an
   // away sale. Count it toward the grade award if both are local.

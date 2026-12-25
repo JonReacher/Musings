@@ -1,0 +1,110 @@
+import type { Career } from './career'
+import { type Kingdom } from './atlas/roads'
+import { profiles } from './roster'
+import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
+import { confirmAction } from './pad-dialog'
+import { level, slots, types } from './smithy'
+import { buyCharter, fees, hasTrade, knows } from './discovery'
+import { benefit, treatment } from './rare-stock'
+import { drawingLevel, drawingName, exchangeStock, localMarket, localOffers, rumour, sellMaterial, tradeLocal, trades } from './exchange'
+import './exchange-book.css'
+
+const escape=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+
+export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdom) {
+  const s=state.shop!, book=s.discovery!, town=localMarket(state)
+  if (!town) return
+  const {master,craft}=trades[town]
+  const artisan=profiles.get(master)!
+  const dialog=document.createElement('dialog')
+  dialog.id='exchangeBook'
+  dialog.setAttribute('aria-labelledby','exchangeTitle')
+  document.body.append(dialog)
+  dialog.onclose=()=>dialog.remove()
+  const tabs=['Local trade','Blueprint archive','Trading rights']
+  const find=(id:string)=>dialog.querySelector<HTMLButtonElement>('#'+id)!
+  function render(page:number,message='') {
+    dialog.innerHTML='<header>'+buyerPortrait(master)+'<div><span>'+town+' · Day '+s.day+'</span><h2 id="exchangeTitle">Craft exchange</h2></div>'+
+      '<strong>'+state.silver+' silver</strong><button id="exitExchange">Close</button></header>'+
+      '<div class="exchangeTabs" role="group" aria-label="Exchange pages">'+tabs.map((tab,i)=>'<button id="exchangeTab'+i+'" aria-pressed="'+(i===page)+'">'+tab+'</button>').join('')+'</div>'+
+      (message?'<p role="status">'+escape(message)+'</p>':'')+'<div class="exchangeScroll"></div>'
+    loadBuyerPortraits(dialog)
+    find('exitExchange').onclick=()=>dialog.close()
+    tabs.forEach((_,i)=>find('exchangeTab'+i).onclick=()=>render(i))
+    const body=dialog.querySelector<HTMLElement>('.exchangeScroll')!
+    function row(title:string,note:string,action='') {
+      body.insertAdjacentHTML('beforeend','<article><div><b>'+escape(title)+'</b><span>'+escape(note)+'</span></div>'+action+'</article>')
+    }
+    function finish(ok:boolean,text:string) {
+      if (!ok) return render(page,'The terms have changed. Check the offer again.')
+      render(page,(save()===false?'Session only · ':'')+text)
+    }
+    if (page===0) {
+      body.innerHTML='<h3>'+artisan.name+' · '+craft+'</h3><p>Local merchants pay more for our advanced styles. Show a signed Fine weapon of your own for a lesson. Travelling stock changes at midnight.</p>'
+      const offers=localOffers(state)
+      const spare=exchangeStock(state)
+      if (!offers.length) body.insertAdjacentHTML('beforeend','<p>No new work on the counter today.</p>')
+      for (const q of offers) {
+        const d=q.drawing, extra=treatment(q.goods)
+        const title=d ? drawingName(d.type,d.slot,d.part) : extra!.name+' · one lot'
+        const note=d ? (q.barter?'Private lesson · Trade one signed Fine or better piece made by your own hand. ':
+          q.key==='local'?'Local blueprint · ':'Visiting merchant · ')+
+          'Use at Smithing '+drawingLevel(state,d)+'.' : extra!.use+' · '+benefit(q.goods!)
+        const label=q.barter?'Trade weapon':(d?'Study':'Buy')+' · '+q.price+' silver'
+        const pick=q.barter && spare.length ? '<select id="lessonWeapon" aria-label="Weapon to barter">'+spare.map(i=>
+          '<option value="'+i.id+'">#'+i.id+' · '+escape(i.name)+' · '+i.value+' silver</option>').join('')+'</select>' : ''
+        const disabled=q.barter?!spare.length:state.silver<q.price
+        row(title,note,pick+'<button id="offer-'+q.key+'" '+(disabled?'disabled':'')+'>'+label+'</button>')
+        find('offer-'+q.key).onclick=()=>{
+          const id=q.barter ? Number((dialog.querySelector('#lessonWeapon') as HTMLSelectElement).value) : undefined
+          confirmAction((id?'Give up weapon #'+id:'Pay '+q.price+' silver')+' for '+title+'?',()=>{
+            const guild=hasTrade(state,'Thornburh')
+            const ok=tradeLocal(state,q,id)
+            finish(ok,title+(d?' · Filed in Blueprint archive':' · In stock')+
+              (!guild && hasTrade(state,'Thornburh')?' · Guild sponsorship opens Thornburh.':''))
+          })
+        }
+      }
+      const news=rumour(state,town)
+      if (news) body.insertAdjacentHTML('beforeend','<blockquote>'+escape(news)+'</blockquote>')
+      for (const [id,n] of Object.entries(book.supplies)) if (n>0) {
+        const lot=treatment(id)!
+        const price=Math.floor(lot.price*.6)
+        row(lot.name+' × '+n,lot.use+' · '+benefit(id),'<button id="release-'+id+'">Sell · '+price+' silver</button>')
+        find('release-'+id).onclick=()=>confirmAction('Sell one lot of '+lot.name+' for '+price+' silver?',
+          ()=>finish(sellMaterial(state,id),'Sold '+lot.name+' · +'+price+' silver'))
+      }
+    } else if (page===1) {
+      body.innerHTML='<h3>Workshop drawings</h3><p>Only usable parts appear at the Forge. Drawings stay here until your hands are ready.</p>'
+      for (const d of [...book.drawings].reverse()) {
+        const needed=drawingLevel(state,d)
+        row(drawingName(d.type,d.slot,d.part),'Day '+d.day+' · '+d.from,
+          '<em>'+(level(s)>=needed?'Ready':'Smithing '+needed)+'</em>')
+      }
+      for (const [type,family] of slots.entries()) {
+        const basics=family.flatMap((_,slot)=>[1,6].filter(part=>knows(s,type,slot,part)).map(part=>
+          drawingName(type,slot,part).split(' · ')[0]))
+        if (basics.length && !book.drawings.some(d=>d.type===type && d.part===1))
+          row(types[type]+' · River Gate training',basics.join(' · '),'<em>Smithing '+drawingLevel(state,{type,part:1})+'</em>')
+      }
+    } else {
+      body.innerHTML='<h3>River Gate compact</h3><p>Acworth and Wulfhamstead honour your home seal. Beyond them, town wardens require a sponsor or a charter. A client can vouch for you, and the guild welcomes fine work. Buy charters at home.</p>'
+      const towns=(Object.keys(fees) as Kingdom[]).sort((a,b)=>Number(b===target)-Number(a===target)||fees[a]-fees[b])
+      for (const place of towns) {
+        const grant=book.rights.find(r=>r.town===place)
+        if (grant) row(place,grant.from+' · Day '+grant.day,'<em>Open</em>')
+        else {
+          const id='charter-'+towns.indexOf(place)
+          row(place,'A sponsor can open this market.',town==='Acworth'?
+            '<button id="'+id+'" data-charter="'+place+'" '+(state.silver<fees[place]?'disabled':'')+'>Charter · '+fees[place]+' silver</button>':'<em>Seal required</em>')
+          if (town==='Acworth') find(id).onclick=()=>confirmAction('Pay '+fees[place]+' silver for permanent trading rights in '+place+'?',
+            ()=>finish(buyCharter(state,place),place+' · Charter recorded. Visit in person for local trade.'))
+        }
+      }
+    }
+    if (dialog.open) find('exchangeTab'+page).focus()
+  }
+  render(target?2:0)
+  dialog.showModal()
+  return dialog
+}

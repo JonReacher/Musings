@@ -1,3 +1,4 @@
+import { draw } from './discovery'
 import { daggerWait, invite, learning } from './apprenticeship'
 import { acceptedBriefs, eligibleLetters, introductionFor, type Career } from './career'
 import { commissionLimit, occupied, hasRoom, received } from './commission-slots'
@@ -63,13 +64,6 @@ export function pruneOffers(state:Career) {
   }
 }
 
-function draw(seed:number, day:number, stream:number) {
-  let n = seed ^ Math.imul(day,0x9e3779b9) ^ Math.imul(stream,0x85ebca6b)
-  n = Math.imul(n ^ n>>>16,0x7feb352d)
-  n = Math.imul(n ^ n>>>15,0x846ca68b)
-  return ((n ^ n>>>16)>>>0) / 2**32
-}
-
 // Only midnight calls this. Spend even a full or quiet day's draw. The
 // possible senders below exist only for this decision, never in a save.
 export function arrivals(state:Career, expired:Set<number>) {
@@ -103,9 +97,12 @@ export function arrivals(state:Career, expired:Set<number>) {
     const id = ['osric','edwin','matthias','agnes'][o.id]
     add(id, (o.batches ? 5 : 2) + Math.min(3,Math.max(0,x.relations[o.id])),()=>addVisit(s,o))
   }
+  // A patron who has seen exceptional high-tier or embellished work can
+  // bring more household business. Preserve eligibility and the daily roll.
+  const noted=state.archive.some(p=>p.excellent && ((p.tier??1)>=3 || p.treatment))
   for (const job of letters) {
     const referral = introductionFor(state,job.index)
-    add(job.patronId,referral || job.cause ? 9 : job.tier>1 ? 6 : 3,
+    add(job.patronId,referral || job.cause ? 9 : job.tier>1 ? (noted ? 9 : 6) : 3,
       ()=>mail.letters.push({index:job.index,day:s.day}))
   }
   if (canOfferPair(state)) add('collector',2,()=>mail.pair=s.day)

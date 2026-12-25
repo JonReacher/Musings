@@ -1,4 +1,5 @@
 import { priceFactor, toolBatches } from './craft'
+import { trades } from './traditions'
 import { fullRoster } from './roster'
 import { reputation, river } from './transactions'
 import type { Shop } from './smithy'
@@ -8,6 +9,7 @@ import type { Shop } from './smithy'
 export const toolKind = (i:number)=>6+i
 export type Pressure = Record<string,{day:number; sold:number}>
 const regions = new Map<string,number[]>()
+const customs = new Map(fullRoster.map(b=>[b.regionId,trades[b.town]]))
 for (const b of fullRoster) {
   const profile = regions.get(b.regionId) ?? Array(9).fill(0)
   profile[8]++
@@ -39,7 +41,9 @@ export function cashBid(state, item, region=river, prior=0) {
   const remaining = Math.max(0,room.remaining-prior)
   const standing = Math.min(5,Math.floor(reputation(state,region)/10))
   const regional = region===river ? 0 : room.interest>=5 ? 8 : room.interest<3 ? -6 : 2
-  const rate = 45+standing+regional+(item.source==='blackfen'?8:0)-6*(room.sold+prior)
+  const custom = customs.get(region)!
+  const local = item.type===custom.type && item.parts?.[custom.slot]>=7 ? 10 : 0
+  const rate = 45+standing+regional+local+(item.source==='blackfen'?8:0)-6*(room.sold+prior)
   const price = remaining ? Math.max(1,Math.round((item.value || 5)*rate/100)) : 0
   return {remaining,price,rate}
 }

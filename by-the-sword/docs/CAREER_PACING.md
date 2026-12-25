@@ -10,6 +10,12 @@ Levels 1–12 cost 20 XP each. Levels 13–30 cost 30 XP each, levels 31–70 co
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Cumulative XP | 100 | 140 | 200 | 480 | 780 | 1,280 | 1,780 | 2,780 | 7,430 |
 
+### Phase 2 with a limited purse
+
+The [exchange test](../discovery.browser.test.cjs) gives a Smithing 12 independent smith 120 silver on a day when Acworth receives copper wire. A Brackenford charter, knife drawing and wire cost 36, 22 and 18, leaving 44. The same smith with 40 silver could buy the drawing and wire or pay for the road. In the test the drawing was readable immediately. The Forge offered just the starting pair until Smithing 50, then added one specific blade. The test supplies silver and changes XP to isolate access. It does not time the earnings or practice.
+
+For a human comparison record the first new market, the cost or sponsor, cash carried, drawings awaiting skill and any shipment passed over. Check that an independent smith and an apprentice can finish a first blade before spending silver at an exchange.
+
 ### Phase 1 with ordinary arrivals
 
 The [economic simulation](../foundation.test.ts) started independent seed 42 with six ore, no silver and Osric’s single order. Deliver 30 nails, sell three loose batches, buy seven ore including the final-lot charge, make six more batches and sleep. Refining, signing and forging yielded a saleable knife on day two with **60 unsold nails**. A full local market can tie up most of the smith’s iron. The [browser journey](../foundation.browser.test.cjs) checks the refusal after reload, a paid job in a saturated market and a separate Wulfhamstead sale.
@@ -51,7 +57,7 @@ In an archived run of `2b63212` with seed 23, routine work reached Smithing 70 o
 The first two columns use development runs with all diagrams supplied, including Tier V. The middle column used 10, 15, 30, 45 and 80 XP, capped routine work at 30, paid one point per village order and limited each region to 14 per week. The Osric entry in that column is a lower bound with the old strong-delivery bonus. The old four tool orders reached 11 renown. Ten was enough for the **standing check** for Tier V. A real quote also needed Smithing 100, a suitable fitting and a wealthy buyer.
 
 - On the combined route, full River Gate renown came at 190 personal weapons on day 90, or 9h 30m of modeled forging. A smith who repeatedly sells a plain knife can build the same name but runs out of Smithing XP at 57. Using the cheapest ongoing training work took 11h 24m of modeled forging.
-- With only starting designs and free materials, the separate discovery run smelted its own daggers. It reached tiers II–V on days 20, 35, 55 and 87 after 22 firings in total with seed 23. Those pieces were consumed. This run measures access to designs separately from finding orders.
+- With only starting designs and free materials, the separate discovery run smelted its own daggers. It reached tiers II–V on days 19, 35, 54 and 86 after 18 firings in total with seed 23. Those pieces were consumed. This run measures access to designs separately from finding orders.
 - A single week can yield 14 per region. With enough existing stock, day 50 is the earliest eighth week. Waiting out a week is cheap in real time. The smith’s first ten regional points are available from the start. Beyond that, a region can recognize up to five plus one per two personal completions, capped at 100. Thus 190 completions are necessary even with stockpiles, gifts, staff copies or a run of Masterworks. Raising a limit pays nothing by itself. Excess awards expire. Penalties never replenish the week’s allowance.
 - Spending all earned Endurance points maximizes XP. Above 30 only completing every stage personally trains Smithing. A paid legacy batch earns at most one completion per shared trace. Failed grinds, abandoned blanks, rework, staff training and copies cannot substitute for a new personal completion.
 

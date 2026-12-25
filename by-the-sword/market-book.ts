@@ -1,3 +1,4 @@
+import { knows } from './discovery'
 import { embargo, seasonName } from './seasons'
 import { seasonNews } from './season-news'
 import { towns, type Kingdom } from './atlas/roads'
@@ -8,7 +9,7 @@ import { confirmAction } from './pad-dialog'
 import { partName } from './partNames'
 import { markets, marketMinutes, marketPrice, marketStock, regionalQuote, sellAtMarket } from './regional-markets'
 import { forecast } from './shift'
-import { slots, types } from './smithy'
+import { slots, types, level, grade, forgeLevel } from './smithy'
 import { weeklyStock } from './supplies'
 import './market-book.css'
 
@@ -25,7 +26,10 @@ export function marketBook(state:Career, changed:()=>boolean) {
 
   function show(message = '') {
     const stock = marketStock(state)
-    const sample = embargo(s)?.weapon ?? 3
+    const usable=(type:number,p:number)=>knows(s,type,0,p) && level(s)>=forgeLevel(s,type,grade(p))
+    const families=familyOrder.filter(t=>usable(t,1))
+    const preferred=embargo(s)?.weapon ?? 3
+    const sample = usable(preferred,1) ? preferred : families[0]
     const finish = forecast(s,marketMinutes)
     dialog.innerHTML = `<div class="boardHead">
       <h2 id="marketTitle">Regional markets</h2><span>Day ${s.day} · ${state.silver} silver</span>
@@ -51,6 +55,11 @@ export function marketBook(state:Career, changed:()=>boolean) {
         partName(item.type,0,item.parts[0])+' '+types[item.type]+' · '+item.value+' silver',String(item.id)))
       choice.append(select)
       select.onchange = compare
+    } else if(!families.length) {
+      choice.textContent='Forge your first weapon to compare designs.'
+      dialog.querySelectorAll('.marketChoice')[1].remove()
+      if(!dialog.open) dialog.showModal()
+      return
     } else {
       choice.textContent = 'Sample · '+partName(sample,0,1)+' '+types[sample].toLowerCase()+
         '. Bring a signed, unequipped piece of Common quality or better, free of orders and sets.'
@@ -81,7 +90,7 @@ export function marketBook(state:Career, changed:()=>boolean) {
             <span>${price.base} wholesale + ${bonus} demand${fee ? ' − '+fee+' freight' : ''}${price.base+bonus-fee>paid ? ' · capped at 80%' : ''}</span></div>
           <div class="marketDemand"><b>${shape(part)}</b> · ${count} sold here · ${price.remaining} more wanted in this family<br>
             Bonus +${bonus} of ${premium}${price.muster ? ' (war levy)' : ''} · ${recovery ? 'Next recovery day '+recovery : 'Full shape bonus'}<br>
-            ${shape(other)} at the same value · <b>${alt.remaining ? alt.paid+' silver' : 'No bid'}</b></div>
+            ${usable(type,other)?shape(other)+' at the same value · <b>'+(alt.remaining ? alt.paid+' silver' : 'No bid')+'</b>':''}</div>
           <button class="orderPrimary" ${reason || !item ? 'disabled' : ''}>${reason || (item ? verb+' · #'+item.id : 'Sample quote')}</button>
           <div class="marketSupply"><small>Supplies · Restock day ${(stockLevel.week+1)*7+1}</small><br>
           ${stockLevel.metal} metal ${stockLevel.metal===1?'lot':'lots'} · ${stockLevel.fuel} fuel</div>`
@@ -102,7 +111,7 @@ export function marketBook(state:Career, changed:()=>boolean) {
     // Compare unmade designs without a sale target or a route to crafting.
     const family=dialog.querySelector<HTMLSelectElement>('#sampleFamily')!
     const design=dialog.querySelector<HTMLSelectElement>('#samplePart')!
-    for(const type of familyOrder)family.add(new Option(types[type],String(type)))
+    for(const type of families)family.add(new Option(types[type],String(type)))
     family.value=String(sample)
     function plan(){
       const type=Number(family.value), part=Number(design.value)
@@ -114,7 +123,7 @@ export function marketBook(state:Career, changed:()=>boolean) {
     }
     function variants(){
       design.replaceChildren()
-      for(let p=1;p<=10;p++)design.add(new Option(partName(Number(family.value),0,p),String(p)))
+      for(let p=1;p<=10;p++)if(usable(Number(family.value),p))design.add(new Option(partName(Number(family.value),0,p),String(p)))
       plan()
     }
     design.onchange=plan

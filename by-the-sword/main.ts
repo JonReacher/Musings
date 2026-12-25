@@ -1,3 +1,4 @@
+import { restoreDiscovery } from './discovery'
 import {commissionNotices} from './commission-notices'
 import { recordMilestones, restoreProgress } from './milestones'
 import { init as initShift } from './shift'
@@ -194,7 +195,7 @@ const itemLabel=(d)=>Number.isSafeInteger(d.id)&&d.id>0?'#'+d.id:'ID unrecorded'
 const label=(d:Signature)=>(names[d.m]??'Unrecorded mark')+(d.initials?' · '+d.initials:'')
 function dress(item){
  const d=appearance(item)
- style(d.f,d.m,d.initials,d.wear,d.parts,d.type,d.values)
+ style(d.f,d.m,d.initials,d.wear,d.parts,d.type,d.values,d.treatment)
 }
 function show(d){dress(d);paint()}
 function modal(html,kind=''){article.className=kind;article.innerHTML=html;D.showModal()}
@@ -413,6 +414,7 @@ restoreCustomers(state)
 restoreProgress(state)
 restoreSerials(state)
 initShift(shopState)
+restoreDiscovery(state)
 restoreMail(state)
 // Correct the old title on saved letters and receipts without recreating their terms or promises.
 for(const record of [state.active,...(state.otherBriefs??[]),...state.archive]){

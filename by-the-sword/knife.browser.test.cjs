@@ -8,12 +8,14 @@ const stages = require('./quench.cjs')
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
     import { newCareer } from './new-career'
+    import { scheduleLetter } from './commission-fixture'
     import { smithingXP } from './progression'
     const state = newCareer('independent',22)
     state.signature = {m:16, initials:'A'}
     state.shop.xp = smithingXP(7)
     state.shop.stock[1] = 1
     state.shop.stock[4] = 2
+    scheduleLetter(state,0)
     export default state`},
   platform:'node',bundle:true,outfile:'dist/knife-fixture.cjs',
 })
@@ -44,12 +46,10 @@ const data = require('./dist/knife-fixture.cjs').default
     assert.equal((await read()).active.type,5)
     await openForge(page)
     assert.deepEqual(await page.locator('#families button').allTextContents(),
-      ['Knife','Dagger','Axe','Polearm','Mace','Sword','Tools'])
+      ['Knife','Tools'])
     assert(await page.isVisible('[data-family="5"].lit'))
-    await click('[data-family="3"]')
-    await fit()
-    assert(await page.isDisabled('#makeA'))
-    assert.match(await page.innerText('#purchase'),/Requires Smithing 10/)
+    assert.equal(await page.locator('[data-tier],.motifs .lock').count(),0)
+    assert.deepEqual(await page.locator('[data-pattern]').evaluateAll(rows=>rows.map(r=>r.dataset.pattern)),['1','6'])
     await click('[data-family="5"]')
     await fit()
     assert.match(await page.innerText('#makeA'),/Forge Knife/)
@@ -70,6 +70,6 @@ const data = require('./dist/knife-fixture.cjs').default
     assert.equal(paid.shop.xp,161)
     assert.equal(paid.shop.items.length,0)
     assert.deepEqual(errors,[])
-    console.log('Smithing 7, knife first, dagger locked, three stages and paid working knife passed')
+    console.log('Smithing 7, knife first, advanced families hidden, three stages and paid working knife passed')
   } finally { await browser.close() }
 })()

@@ -1,3 +1,4 @@
+import { hasTrade } from './discovery'
 import { post } from './cashbook'
 import { names, rebelSeat } from './atlas/roads'
 import { embargo, havenIron } from './seasons'
@@ -13,7 +14,7 @@ type Product = typeof goods[number]
 export function marketGoods(state: Career) {
   const trip=state.travel
   const town=trip?.destinations.at(-1)
-  if (!town || !names.includes(town) || town==='Acworth' || trip.underway ||
+  if (!town || !hasTrade(state,town) || !names.includes(town) || town==='Acworth' || trip.underway ||
       state.marketVisit === trip.destinations.length) return []
   return goods.filter(g=>{
     if (g.id==='blackfen') return town===rebelSeat && embargo(state.shop!) && fenUnclaimed(state.shop!)

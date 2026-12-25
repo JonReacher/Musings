@@ -1,18 +1,18 @@
 # By The Sword · Gameplay expansion
 
-This four-phase plan follows [sandbox session 36](CAMPAIGN_ROADMAP.md#sandbox-development). Implement and verify one phase at a time. The [game design](GAME_DESIGN.md#economic-foundation) describes the current build. The brief below records the full proposal, including future work. The [handoff](SESSION_HANDOFF.md) records what was tested.
+This four-phase plan follows [sandbox session 36](CAMPAIGN_ROADMAP.md#sandbox-development). Implement and verify one phase at a time. The [game design](GAME_DESIGN.md#current-career--v014) describes the current build. The brief below records the full proposal, including future work. The [handoff](SESSION_HANDOFF.md) records what was tested.
 
 | Phase | Status | Player decision and evidence to collect |
 | --- | --- | --- |
 | 1 · [Economic foundation](#phase-1--economic-foundation) | Implemented, balance awaiting player feedback | Take a job, speculate on stock or save the iron. Compare a saturated market with a second town, then reload both routes. |
-| 2 · [Exploration and technical discovery](#phase-2--exploration--technical-discovery) | Next | Start with two trading locations. Earn access through people or events. Check every route to trade, including staff. Verify that new drawings and rare stock can change what the smith knows without revealing undiscovered designs. |
-| 3 · [Reputation and professional identity](#phase-3--reputation--professional-identity) | Planned | Compare two smiths of equal overall standing with different bodies of work. Check who seeks them out, what each can charge and which opportunities they miss. Keep four commissions. |
+| 2 · [Exploration and technical discovery](#phase-2--exploration--technical-discovery) | Implemented, balance awaiting player feedback | Start with two trading locations. Earn access through people or events. Check every route to trade, including staff. Verify that new drawings and rare stock can change what the smith knows without revealing undiscovered designs. |
+| 3 · [Reputation and professional identity](#phase-3--reputation--professional-identity) | Next | Compare two smiths of equal overall standing with different bodies of work. Check who seeks them out, what each can charge and which opportunities they miss. Keep four commissions. |
 | 4 · [Living world and weapon outcomes](#phase-4--living-world--weapon-outcomes) | Planned | Follow one marked weapon through a delayed report, a change of owner and a response. Compare timelines across a reload and check the history against the actual weapon. |
 
 ### Current boundaries
 
-- Phase 1 uses the existing twelve towns and 150 customers. Acworth and Wulfhamstead already support the guided trip and make a natural starting pair to evaluate in Phase 2. Trade elsewhere remains open in this build.
-- A few clients can supply a missing diagram with a job. A separate blueprint collection, hidden designs, rare shipments and rumours belong to Phase 2.
+- The [River Gate compact](GAME_DESIGN.md#exploration-and-technical-discovery) gives new smiths in both openings two markets. Earlier saves retain their established trade and designs. The 150 customers can still meet a smith through personal contacts.
+- The Craft exchange records rights and drawings. Stock, teaching and shipments require a visit. The Forge lists only usable designs. Test [different choices in one world](../discovery.test.ts) and [the trip to a new market](../discovery.browser.test.cjs).
 - Existing standing, relationships, skills, stories and receipts supply evidence for Phase 1. The broader reputation model and new illustrated outcomes follow in Phases 3 and 4. Preserve existing staff and delegated trade.
 - See [career pacing](CAREER_PACING.md#first-blade) for the distinction between a controlled run with scheduled orders and an actual first week. Treat prices and odds as tuning values. Keep the four-place limit fixed.
 

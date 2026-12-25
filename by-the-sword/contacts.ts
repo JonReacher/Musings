@@ -1,3 +1,4 @@
+import { admit, hasTrade } from './discovery'
 import { post } from './cashbook'
 import { stock } from './gifts'
 import { members } from './sets'
@@ -102,6 +103,7 @@ export type Seller = 'nell' | typeof ironMerchant.id
 export type Introduction = { by:'wren' | 'nell'; minute:number; cause:string }
 export function askWren(state: Career, dealId: string) {
   if (state.supplier || !state.pairSale || state.pairSale.dealId !== dealId) return false
+  admit(state,wharf,'Wren · iron merchant introduction')
   state.supplier = {by:'wren', minute:calendarMinute(state.shop), cause:dealId}
   return true
 }
@@ -111,7 +113,7 @@ const day = (minute: number) => Math.floor(minute / 1440)
 // The stall and prepaid assistant orders draw from the same daily supply.
 export function supplierOffer(state: Career, seller: Seller) {
   const iron = seller === ironMerchant.id
-  if (iron && !state.supplier) return
+  if (!hasTrade(state,supplierTown(seller)) || iron && !state.supplier) return
   const minute = calendarMinute(state.shop)
   const last = iron ? state.ironPurchase : state.woolfordTrade?.last
   const price = iron ? 6 : 2
@@ -152,6 +154,8 @@ export function buyLot(state: Career, seller: Seller, minute: number) {
 export function recordCharcoal(state: Career, minute: number) {
   const first = state.woolfordTrade?.first ?? minute
   state.woolfordTrade = {first, last:minute}
-  if (day(first) < day(minute) && !state.supplier)
+  if (day(first) < day(minute) && !state.supplier) {
     state.supplier = {by:'nell', minute, cause:'woolford-' + first + '-' + minute}
+    admit(state,wharf,'Nell · iron merchant introduction')
+  }
 }

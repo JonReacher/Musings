@@ -1,3 +1,4 @@
+import { hasTrade } from '../discovery'
 import { padHandlers } from '../gamepad'
 import { cycle } from '../pad-focus'
 import template from './atlas.html' with { type: 'text' }
@@ -12,7 +13,7 @@ import { nellOrder } from '../supplies'
 import { ironMerchant, wharf } from '../contacts'
 
 // Keep the workshop's global controls and styles out of the illustrated sheet.
-export function mountAtlas(host, { state, save, dialog, post, openPost, visitNell, visitWulfric, buySupplies, localTrade, openStalls, stallVisit }) {
+export function mountAtlas(host, { state, save, dialog, post, openPost, visitNell, visitWulfric, buySupplies, localTrade, openStalls, exchange, stallVisit }) {
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = '<style>' + styles + '</style>' + template
   const $ = (id) => root.getElementById(id)
@@ -96,7 +97,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     town.classList.toggle('here', active)
     town.setAttribute(
       'aria-label',
-      !active ? 'Travel to ' + n : contact(n)
+      !active ? (hasTrade(state,n) ? 'Travel to ' : 'Trading rights for ') + n : contact(n)
         ? n + ', current location. Visit ' + contact(n)
         : n + ', current location. Open travel journal',
     )
@@ -228,7 +229,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     preview.hidden = !route
     preview.textContent = route ? '→ ' + route.legs.map(leg => leg.to).join(' → ') : ''
     const note = hover && realmNote(hover)
-    if (note) preview.textContent += ' · ' + note
+    if (hover && !hasTrade(state,hover)) preview.textContent='Seal required · Select for trading rights'
+    else if (note) preview.textContent += ' · ' + note
     $('instruction').textContent = route
       ? route.miles + ' mi · Arrive ' + arrival(route.miles)
       : travelHint()
@@ -362,7 +364,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   $('center').onclick = findTraveler
   // Directions stay on the painting. Bumpers explicitly select controls,
   // keeping the current market accessible even after a cancelled basket.
-  const tools = ['atRest', 'townMarket', 'townContact', 'townConsign', 'center', 'audio', 'openGifts'].map($)
+  const tools = ['atRest', 'townMarket', 'townContact', 'townConsign', 'townExchange', 'center', 'audio', 'openGifts'].map($)
   let entering = true
   padHandlers.set(root, input => {
     if (!input) {
@@ -491,6 +493,11 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   let arrivalTimer
   function travel(dest, resume) {
     if (journey || dest === current) return
+    if (!resume && !hasTrade(state,dest)) {
+      if (journal.open) journal.close()
+      exchange(nodes[dest],dest)
+      return
+    }
     const route = routeTo(dest)
     clearTimeout(arrivalTimer)
     peek(null)
@@ -627,6 +634,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     const seller = contact(current)
     if (!journey) $('leaveMap').setAttribute('aria-label', local ? 'Back to workshop journal' : 'Return to Acworth or stay here')
     $('tradeOptions').hidden = !!journey
+    for (const n of names) chooseBanner(n,n===current)
     $('townConsign').hidden = !state.customers
     $('townMarket').hidden = collected
     const lesson = current === market.kingdom && nellOrder(state)
@@ -646,6 +654,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     if (current === 'Acworth') localTrade()
     else buySupplies(returnPin())
   }
+  $('townExchange').onclick = () => { if (!journey) exchange(returnPin()) }
   $('townConsign').onclick = () => { if (!journey) openStalls(returnPin()) }
   $('townContact').onclick = () => { if (!journey && contact(current)) meetContact() }
   host.addEventListener('marketclose', () => { markSupplier(); tradeOptions() }, { signal:lifetime.signal })
@@ -753,6 +762,7 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
         row.className = 'journal-row'
         row.style.borderLeft = '4px solid ' + provinces[flags[name]][0]
         const note = realmNote(name)
+        const sealed = !hasTrade(state,name)
         if (note) row.setAttribute('aria-description', note)
         row.innerHTML =
           '<span class="sprite" style="' +
@@ -762,13 +772,13 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
           (note ? '<small class="realm-note' + (name === rebelSeat ? ' rebel-note' : '') + '">' + note + '</small>' : '') +
           (name === wharf && state.supplier ? '<small>' + ironMerchant.name + ' · Iron merchant</small>' : '') +
           '</span><small>' +
-          (miles ? miles + ' mi · ' + arrival(miles) : 'You are here') +
+          (sealed ? 'Seal required' : miles ? miles + ' mi · ' + arrival(miles) : 'You are here') +
           '</small>' +
           icon(miles ? 'next' : 'pin')
         if (journey) row.disabled = true
         row.setAttribute(
           'aria-label',
-          miles ? 'Travel to ' + name + ', ' + miles + ' miles, arrive ' + arrival(miles) :
+          sealed ? 'Trading rights for ' + name : miles ? 'Travel to ' + name + ', ' + miles + ' miles, arrive ' + arrival(miles) :
             contact(name) ? 'Visit ' + contact(name) : 'Find ' + name,
         )
         row.onclick = () => {

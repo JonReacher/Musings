@@ -1,3 +1,4 @@
+import { discovery } from './discovery'
 import { customerWorld } from './customers'
 import type { Career } from './career'
 import { apprentice } from './apprenticeship'
@@ -24,5 +25,6 @@ export function newCareer(route: 'independent' | 'guided' = 'independent', seed?
   init(shop)
   if (route === 'independent') addVisit(shop,{id:0,batches:3})
   const customers = customerWorld(seed ?? Math.floor(Math.random() * 2**32))
+  shop.discovery = discovery(customers.seed)
   return {...blankCareer(), shop, customers, mail:{day:shop.day,letters:[]}}
 }

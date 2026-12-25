@@ -1,5 +1,17 @@
 # Career interfaces · save version 14
 
+## Exploration and technical discovery · 2026-12-25
+
+Use [Phase 2 rules](GAME_DESIGN.md#exploration-and-technical-discovery) in both openings. Keep v14. New careers initialise `shop.discovery` immediately. An earlier career without this field gains all historical town rights and both styles for every owned tier after shop migration. Preserve travel, staff, issued offers, drafts and reserved work. Do not run this conversion twice.
+
+| Owner | Durable state and invariant |
+| --- | --- |
+| [Discovery](../discovery.ts) | `rights[{town,day,from}]` is unique by town. Use `hasTrade` for commercial stops, suppliers, stalls and trade trips. `admit` is idempotent. A charter is a home purchase. A private introduction and a market transaction are separate events. |
+| [Knowledge](../discovery.ts) | `drawings[{type,slot,part,day,from}]` is unique by exact component. `shop.parts` remains the progression index of tiers. Use `learn` and `knows` for exact availability and check `forgeLevel` for use. Unannotated starting and legacy tiers contain both styles. The study count advances only on a completed smelt. |
+| [Exchange](../exchange.ts) | `seed`, day and separate draw streams set the rumour, visitor and local lot. Require a completed visit. Recompute the offer before payment or removing a weapon. `exchanges` keeps dated barter receipts with the actual pieces. `claimed[town]` is the last shipment bought. `claimed[patron-N]` records a one-time gift even if released. Stock counts live in `supplies`. No outstanding or queued deal is stored. |
+| [Workpiece](../workpiece.ts) | `treatment` in a draft is a preference. Validate compatibility, skill and quantity before starting. Deduct with the other inputs and retain on paid work, finished items and receipts. [Accounts](../accounts.ts) move its value at ordinary input cost from stock to work in progress. Derive appraisal and measured changes from the original design on each assessment. Staff copies reproduce the ordinary pattern without duplicating special stock. |
+| [Portable save](../save-file.ts) | Validate rights, dates, drawing identities and tier membership, stock keys and counts, claims, receipts and unfinished applications. [Discovery checks](../discovery.test.ts) include duplicate rights, unknown lots, an invalid part, a paid blank, reload and a paused journey. |
+
 ## Economic foundation · 2026-12-25
 
 The [Phase 1 rules](GAME_DESIGN.md#economic-foundation) apply to both starts. Keep the same v14 keys and add optional fields. [Portable imports](../save-file.ts) validate the days, patron indices, region and product keys, and bounded sales counts.

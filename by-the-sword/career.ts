@@ -1,3 +1,5 @@
+import { patronLots } from './rare-stock'
+import { knows, learn, welcomeClient, admit, patronDrawing } from './discovery'
 import { knifeType, nominal, need } from './craft'
 import { courier } from './assistants'
 import { post } from './cashbook'
@@ -30,7 +32,7 @@ export const rankAt = (skill: number) => ranks.filter((r) => skill >= r.skill).l
 export type Signature = { m: number; initials: string }
 export type Piece = Signature &
   Partial<OrderRef> & {
-    id?: number; masterId?: number; type?: number; day?: number; parts?: number[]; cause?: string
+    id?: number; masterId?: number; type?: number; day?: number; parts?: number[]; excellent?:boolean; tier?:number; treatment?:string; cause?: string
     merchant?: import('./consignment').MerchantSale
     firstOwner?: string; returnDeal?: string
     history?: ({kind:'regrind';day:number} | {day:number;owner:string;dealId:string})[]
@@ -200,7 +202,7 @@ const briefs = [
 type Brief = ReturnType<typeof offer> & {
   due: number
   attempt?: number
-  draft?: { parts: number[]; plan?: Plan; source?: string }
+  draft?: { parts: number[]; plan?: Plan; source?: string; treatment?: string }
 }
 // Older v14 saves may already have letter-<count> on the bench.
 function nextLetter(state) {
@@ -275,11 +277,11 @@ function offer(state, index: number) {
   if (proof) brief = 'I remember your work for ' + proof.client + ' on ' + proof.title + '. ' + brief
   if (index === 2 && recommendedByMara(state))
     brief = 'Lady Mara wrote to me about Last Crossing, the sword you made for her brother. ' + brief
-  const diagrams = [] as {slot:number; tier:number}[]
+  const diagrams:{slot:number; tier:number; part?:number}[] = []
   const known = state.shop?.parts?.[type]
   if (known && original?.parts) {
     original.parts.forEach((p,slot)=>{
-      if (!known[slot].includes(grade(p))) diagrams.push({slot,tier:grade(p)})
+      if (!knows(state.shop,type,slot,p)) diagrams.push({slot,tier:grade(p),part:p})
     })
   } else if (known && tier>1 && !known.some(row=>row.includes(tier))) {
     diagrams.push({slot:1,tier})
@@ -287,6 +289,8 @@ function offer(state, index: number) {
   return {
     ...base,
     ...(diagrams.length && {diagrams}),
+    ...(state.shop?.discovery && patronLots[index] && !state.shop.discovery.claimed['patron-'+index] &&
+      {parcel:patronLots[index]}),
     ...(original?.parts && {
       matchParts:[...original.parts], originalId:original.id, cause:state.patrol.id, finish:original.f,
     }),
@@ -461,10 +465,12 @@ export function acceptCommission(state, index = commission(state)?.index) {
   const job = available(state).find((j) => j.index === index)
   if (!job) return false
   if (state.mail) state.mail.letters = state.mail.letters.filter(l=>l.index!==index)
-  for (const {slot,tier} of job.diagrams ?? []) {
-    const known = state.shop.parts[job.type][slot]
-    if (!known.includes(tier)) known.push(tier)
-    known.sort()
+  for (const {slot,tier,part} of job.diagrams ?? [])
+    learn(state.shop,job.type,slot,part ?? tier,job.client+' · '+job.title)
+  const book=state.shop.discovery
+  if (book && job.parcel) {
+    book.claimed['patron-'+index]=state.shop.day
+    book.supplies[job.parcel]=(book.supplies[job.parcel]??0)+1
   }
   state.letterSerial = nextLetter(state) + 1
   state.otherBriefs = acceptedBriefs(state)
@@ -614,6 +620,12 @@ export function recordDelivery(state:Career, job:Brief, item, result:ReturnType<
     ...(job.request && { request: structuredClone(job.request) }),
     ...((job.request || job.index === 2) && { promise: result.praise }),
     day: state.shop.day,
+  }
+  if (!result.late) welcomeClient(state,patronId)
+  if (strong && job.index===1) admit(state,'Dunstanmere','Lady Mara · letter of patronage')
+  if (excellent) {
+    admit(state,'Eorlstan','A masterwork for '+client)
+    if (patronDrawing(state.shop,item,client)) piece.verdict+=' A gift drawing is in your Blueprint archive.'
   }
   closeLetter(state.shop,job.index,result.late)
   unlink(state.shop, orderId)

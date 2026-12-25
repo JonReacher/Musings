@@ -66,10 +66,9 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
     terms.copy ? 'Matching sword' : last ? 'Repeat request' : 'Personal request'
   const tier = requestTier(terms)
   const next = !b.accepted && !terms.copy && !terms.masterwork &&
-    tierOptions(state,b,terms).find(option => option.tier > tier)
+    tierOptions(state,b,terms).find(option => option.tier > tier && option.learned)
   const prospect = next ? '<div class="requestWhy">Next price · '+next.price+' silver for Tier '+tiers[next.tier-1]+
-    ' at Smithing '+next.smithing+' and '+next.standing+' standing here or at River Gate.'+
-    (next.learned ? '' : ' Learn a Tier '+tiers[next.tier-1]+' part for a free slot at Smelt.')+'</div>' : ''
+    ' at Smithing '+next.smithing+' and '+next.standing+' standing here or at River Gate.</div>' : ''
   const inspection = fits.map((f,i) => {
     const verdict = f.reason || stage+' '+f.score+' · Meets the request'
     return '<div class="customerQuote">'+

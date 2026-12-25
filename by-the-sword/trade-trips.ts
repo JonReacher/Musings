@@ -1,3 +1,4 @@
+import { hasTrade } from './discovery'
 import { consignments, deliveryMinutes, handOver, loadDelivery, unload, type Consignment, type Delivery } from './cargo'
 import { delay, finance, financeOffer, payout, settleVenture, ventureId, type Venture } from './venture'
 import { post } from './cashbook'
@@ -56,6 +57,7 @@ export const lotLabel = (o: Offer, quantity = o.size) =>
   o.label + (quantity === 1 ? '' : ' × ' + quantity)
 export function marketOffers(state, town: Kingdom) {
   const s = state.shop
+  if (!hasTrade(state,town)) return []
   const stockLevel = weeklyStock(s,town)
   const offers: Offer[] = supplies.map(good => {
     const available = stockLevel ? remaining(s,good,stockLevel) : wagonLoad
@@ -130,7 +132,7 @@ export function capacity(lines:Line[]) {
 }
 
 export function tripQuote(state, person: Assistant, town: Kingdom, counts: Counts, stall=false) {
-  if (!names.includes(town)) return
+  if (!hasTrade(state,town)) return
   const s = state.shop, w = worker(s,person)
   const region = districts.find(d=>d.town===town)!.regionId
   const reserved = new Map<number,number>()

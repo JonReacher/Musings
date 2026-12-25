@@ -1,3 +1,4 @@
+import { hasTrade } from './discovery'
 import { employed } from './assistants'
 import { journeyMinutes, journeyState, routeBetween, towns, type Kingdom } from './atlas/roads'
 import type { Career } from './career'
@@ -214,7 +215,7 @@ export function consignmentBook(state:Career, changed:()=>boolean, start?:Visit,
               '<div class="riderNote">Or hire an assistant and buy a horse to send it.</div>' : ''))
         const merchant = get<HTMLSelectElement>('stallTown')
         if (merchant) {
-          for (const d of districts) merchant.add(new Option(d.name+(d.town===d.name?'':' · '+d.town),d.town,false,d.town===town))
+          for (const d of districts) if (hasTrade(state,d.town)) merchant.add(new Option(d.name+(d.town===d.name?'':' · '+d.town),d.town,false,d.town===town))
           merchant.onchange = ()=>{ town = merchant.value as Kingdom; render('','stallTown') }
         }
         for (const b of offer.querySelectorAll<HTMLButtonElement>('[data-ask]')) b.onclick = ()=>{

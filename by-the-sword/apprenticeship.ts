@@ -1,3 +1,4 @@
+import { hasTrade } from './discovery'
 import { hasRoom } from './commission-slots'
 import { journeyState, type JourneyLog } from './atlas/roads'
 import { creditLessons, openingNailBatches } from './opening'
@@ -265,7 +266,7 @@ export function sellStock(state: Career, index: number) {
   const s = state.shop!
   const {current,underway} = journeyState(state.travel)
   const region = districts.find(d=>d.town===current)?.regionId
-  if (underway || !region || !s.items[index] || !cashBid(state,s.items[index],region).remaining) return ''
+  if (underway || !region || !hasTrade(state,current) || !s.items[index] || !cashBid(state,s.items[index],region).remaining) return ''
   const item = take(s,index)
   if (!item) return ''
   return settleCash(state,item,region)

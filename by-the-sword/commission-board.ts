@@ -1,3 +1,4 @@
+import { rumour } from './exchange'
 import { commissionLimit, occupied } from './commission-slots'
 import { showingNote } from './influence-ui'
 import { destination } from './cargo'
@@ -271,7 +272,7 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
       ${selected||past ? '<button id="allOrders">‹ All commissions</button>' : ''}
       <div class="orderDetail">${message ? '<div role="status">' + escape(message) + '</div>' : ''}
       ${past?history():selected?buyerPortrait(selected.id)+selected.show():
-        '<div class="boardIntro">'+emblem('poster')+'<h2>'+(entries.length?'Choose a commission':'No current orders')+'</h2><p>Offers and work in hand share four places. New work may arrive on later days. Forge for stock and check local demand in Inventory.</p>'+showingNote(state)+'</div>'}
+        '<div class="boardIntro">'+emblem('poster')+'<h2>'+(entries.length?'Choose a commission':'No current orders')+'</h2><p>Offers and work in hand share four places. New work may arrive on later days. Forge for stock and check local demand in Inventory.</p>'+(rumour(state,'Acworth')?'<p>'+escape(rumour(state,'Acworth'))+'</p>':'')+showingNote(state)+'</div>'}
       ${selected?'<div class="orderHint">Walk to the Forge to start or resume crafting.</div>':''}</div></div>`
     loadBuyerPortraits(board)
     board.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = () => board.close()

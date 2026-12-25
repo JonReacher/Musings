@@ -1,4 +1,5 @@
 import {partName} from './partNames'
+import {exchangeBook} from './exchange-book'
 import {incoming} from './commission-notices'
 import {fenRoute,seasonNews} from './season-news'
 import {embargo,metalChange,seasonName} from './seasons'
@@ -505,7 +506,7 @@ function marketsButton(){
 function trade(){
  const stock=localStock(s), local=billets[0]
  const reset=(stock.week+1)*7+1
- const trip=s.independent?'Wulfhamstead has weekly limits. Brackenford also sells basic supplies.':'Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.'
+ const trip=s.independent?'Wulfhamstead honours your seal. See Trading rights at the Craft exchange.':'Select Wulfhamstead on the map, then Buy supplies at Nell’s stall.'
  const road=action('Travel for supplies →<div class="by">'+trip+'</div>',map,true,'tradeMap')
  const low=!stock.metal||!stock.fuel
  const recovery=forageOffer(state)
@@ -529,6 +530,9 @@ function trade(){
    return purchase(good,'buy'+(good.material??'-dagger'),hint?hint+' → 2 wrought iron':'')
  }).join('')+
  purchase(local,'buy-'+local.id,'Replaces two bars')+
+ action('Craft exchange →<div class="by">Local offers · Blueprint archive · Trading rights</div>',()=>{
+   exchangeBook(state,save)?.addEventListener('close',()=>{render();$('openExchange')?.focus()})
+ },true,'openExchange')+
  '<hr><small>Further afield</small>'+(low?'':road)+
  action('Go foraging · '+forecast(s,forageMinutes)+'<div class="by">'+
    (recovery.allowed?'Gather '+found+(s.independent&&level(s)<10?' for practice':' for a short blade'):'For when you cannot afford supplies for a short blade.')+'</div>',()=>{

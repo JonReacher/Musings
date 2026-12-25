@@ -1,3 +1,4 @@
+import { learn } from './discovery'
 import { arrivals } from './commission-arrivals'
 import { cancelCopy, finishSpecialist } from './specialists'
 import { post } from './cashbook'
@@ -185,10 +186,7 @@ export function villagePay(s, id: number, batches?: number) {
 export function acceptOrder(s, order) {
   const x = init(s), i = order.id
   if (!x.orders.includes(order) || order.due || !canAccept(s,order)) return false
-  if (i===3 && !s.parts[0][1].includes(2)) {
-    s.parts[0][1].push(2)
-    s.parts[0][1].sort()
-  }
+  if (i===3) learn(s,0,1,2,'Agnes · hall sword')
   order.due = s.day + visitors[i][4]
   order.pay = villagePay(s,i,order.batches)
   return true

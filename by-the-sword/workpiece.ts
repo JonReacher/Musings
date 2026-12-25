@@ -1,3 +1,4 @@
+import { treatment, suits, treatedStats } from './rare-stock'
 import { trainer, type Assistant } from './assistants'
 import { daggerWait, finishAttempt, nextLesson, recordAttempt } from './apprenticeship'
 import { origin } from './provenance'
@@ -33,6 +34,7 @@ export type Workpiece = {
   parts: number[]
   material: number
   source?: string
+  treatment?: string
   stamp: Signature
   plan?: Plan
   commission?: OrderRef
@@ -103,10 +105,14 @@ export function beginWork(
   draft?: Plan,
   source?: string,
   travel?: JourneyLog,
+  extra?: string,
 ) {
   if (shortBlade(type) && (daggerWait(s,travel) || nextLesson(s))) return false
   if (!canForge(s, type, parts, stamp, count, source)) return false
-  const { d, tier, mat, bars, charcoal, energy } = design(type,parts,source)
+  const { d:base, tier, mat, bars, charcoal, energy } = design(type,parts,source)
+  const addition=treatment(extra)
+  const d=base+(addition?.work ?? 0)
+  if (extra && (!suits(type,extra) || level(s)<d || (s.discovery?.supplies[extra]??0)<count)) return false
   // All totals are multiples of ten. Freeze the 40/30/30 split in the save.
   const unit = energy / 10
   const minutes = stageMinutes(tier)
@@ -127,6 +133,7 @@ export function beginWork(
     parts: [...parts],
     material: mat,
     source,
+    ...(extra && {treatment:extra}),
     ...(measuredFamily(type) && {
       plan: fitPlan(type, parts, draft ?? preset(type, order?.request?.intent ?? (type === 4 ? 2 : 0))),
     }),
@@ -144,6 +151,7 @@ export function beginWork(
   s.stock[1] -= charcoal * count
   s.stock[mat] -= bars * count
   if (source) s.billets![source] -= count
+  if (extra) s.discovery!.supplies[extra] -= count
   lots(s)
   save()
   return true
@@ -163,16 +171,25 @@ export function abandon(s: Shop, id: number, save: () => void) {
   save()
   return true
 }
-export function appraise(p: Pick<Workpiece,'type'|'parts'|'material'|'plan'|'results'>, ceiling: number) {
+export function appraise(p: Pick<Workpiece,'type'|'parts'|'material'|'plan'|'results'|'treatment'>, ceiling: number) {
   const results = stages.map((key) => p.results[key]!)
   const grade = Math.min(results.every(r => r.score >= 90) ? 3 : 2, ceiling, ...results.map((r) => r.gradeCap ?? 3))
   const factor = Math.min(...results.map((r) => r.valueFactor ?? 1))
-  return {
-    ...finishedItem(p.type, p.parts, {}, grade, factor),
-    ...(p.plan && {
-      finished: measure(p.type, p.parts, p.material, p.plan, p.results as Record<Stage, StageResult>),
-    }),
+  const item=finishedItem(p.type,p.parts,{},grade,factor)
+  const addition=treatment(p.treatment)
+  if (addition) {
+    if (grade>0) item.value+=addition.price
+    item.stats=treatedStats(item.stats,p.treatment)
   }
+  const finished=p.plan && measure(p.type,p.parts,p.material,p.plan,p.results as Record<Stage,StageResult>)
+  if (addition && finished) finished.temper=Math.min(100,finished.temper+addition.temper)
+  if (addition?.mass && finished) {
+    const values=[...finished.values]
+    values[1]+=addition.mass/1000
+    values[2]+=addition.balance
+    finished.values=fitPlan(p.type,p.parts,{...p.plan!,values}).values
+  }
+  return {...item,...(finished && {finished}),...(addition && {treatment:p.treatment})}
 }
 
 export function finish(p: Workpiece, day: number) {

@@ -1,3 +1,5 @@
+import { exchangeBook } from './exchange-book'
+import { rumour } from './exchange'
 import './regional-map.css'
 import { consignmentBook } from './consignment-book'
 import type { Visit } from './consignment'
@@ -95,6 +97,13 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
     dialog,
     post,
     stallVisit,
+    exchange(returnTo,target) {
+      const sheet=exchangeBook(state,save,target)
+      sheet?.addEventListener('close',()=>{
+        host.dispatchEvent(new Event('marketclose'))
+        returnTo.focus({preventScroll:true})
+      })
+    },
     openStalls(returnTo,visit) {
       const book = consignmentBook(state,()=>save()!==false,visit)
       book.addEventListener('close',()=>{
@@ -138,6 +147,7 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
             ? 'That ' + guardOf(knife).toLowerCase() + ' guard on number ' + knife.id + '? I’d set it by the door. The sun hits it just as they come out of church.'
             : 'See how the light catches this edge? A clean finish sells a knife here. Send me a sample and I’ll show it to my customers.',
           terms: [
+            ...(rumour(state,'Wulfhamstead') ? [rumour(state,'Wulfhamstead')] : []),
             'Send one spare dagger through Gifts & letters for local standing. No pay or deadline.',
             'Aim for ' + stop.taste + ' · ' + stop.stage + ' 70+ when recorded.',
             'You pay the courier ' + stop.fee + ' silver · ' + stop.minutes / 60 + ' hours',

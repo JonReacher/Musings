@@ -1,3 +1,5 @@
+import { treatments } from './rare-stock'
+import { knows } from './discovery'
 import { finishes, finishBonus, type Career } from './career'
 import { designLevels } from './progression'
 import { need } from './craft'
@@ -28,11 +30,12 @@ export function patronTerms(job: PatronJob, day: number) {
     'Smithing '+Math.max(need(job.type,tier)+(job.index===8 ? 50 : 0),designLevels[tier])+' · Tier '+tiers[tier-1]+'+ · '+metal+' or better'+(job.index === 8 ? ' · Masterwork required' : ''),
     scores,
     ...(job.diagrams ?? []).map(d=>'Blueprint '+(job.due?'received':'on acceptance')+' · '+
-      partName(job.type,d.slot,d.tier)+' '+slots[job.type][d.slot].toLowerCase()),
+      partName(job.type,d.slot,d.part ?? d.tier)+' '+slots[job.type][d.slot].toLowerCase()),
     job.matchParts ? matchTerms(job) : job.request ? 'Requested parts and handling help earn a referral. Both are optional for pay.' : '',
     'Due day '+due+(job.due ? '' : ' if accepted today')+' · '+pay,
     late ? 'Late delivery still pays the balance and stock value. No finish bonus or trust.' :
       finishes[job.finish] ? 'Optional · +'+finishBonus+' silver for '+finishes[job.finish]+' on time.' : '',
+    job.parcel ? 'One gift of '+treatments[job.parcel].name+(job.due?' received':' on acceptance')+' · Optional at the Forge.' : '',
     'Bring your own metal and charcoal.',
   ].filter(Boolean)
 }
@@ -64,7 +67,7 @@ export function villageTerms(s: Shop, order) {
     (order.pay ?? villagePay(s,i,order.batches))+' silver on delivery · +1 trust · +1 renown'+(i<2?'':' (2 for all Masterwork)')+' within limits',
     'Deliver by end of day '+due+(order.due ? '' : ' if accepted today')+'. Missing it costs the order, 1 trust and 1 renown.',
   ]
-  if (order.id===3 && !order.due && !s.parts[0][1].includes(2)) lines.push('Agnes supplies the Swept guard blueprint on acceptance.')
+  if (order.id===3 && !order.due && !knows(s,0,1,2)) lines.push('Agnes supplies the Swept guard blueprint on acceptance.')
   if (order.batches) lines.push('On delivery, Trade restocks the ore for this job for purchase.')
   return { line, lines, have, count, pieces }
 }

@@ -1,3 +1,4 @@
+import { learn } from './discovery'
 import { takeRequest, passLetter, possibleLetters } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
@@ -360,7 +361,8 @@ console.log('150 buyers, 600 directed contacts, 300 customer sales, 150 open req
 // Keep the same 150 people, purses and purchase histories. A renowned
 // smith with every design can still fill all three purposes for each.
 Object.assign(sample.shop,{xp:smithingXP(130),end:5})
-for (const family of sample.shop.parts) for (const row of family) row.push(2,3,4,5)
+for (const [type,family] of sample.shop.parts.entries()) for (const [slot] of family.entries())
+  for (let part=1;part<=10;part++) learn(sample.shop,type,slot,part,'Established workshop')
 const totals = [0,0,0,0,0]
 const upgradedFamilies = new Set<number>()
 for (let round=0;round<3;round++) {

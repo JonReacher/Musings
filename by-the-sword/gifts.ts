@@ -1,3 +1,4 @@
+import { admit } from './discovery'
 import {
   advanceShipments,
   answerGift,
@@ -156,8 +157,12 @@ export function settleGifts(state) {
     const before = reputation(state,gift.regionId)
     if (!answerGift(state, gift.id, reply, delta)) continue
     gift.recognition = reputation(state,gift.regionId)-before
-    if (good) gift.displayed = true
+    if (good) {
+      gift.displayed = true
+      admit(state,d.kingdom,d.contact+' · displayed gift')
+    }
     if (linked) {
+      admit(state,linked.kingdom,d.contact+' · letter of introduction')
       gift.introduction = linked.id
       gift.linkedStanding = awardStanding(state, linked.id, 1)
     }
