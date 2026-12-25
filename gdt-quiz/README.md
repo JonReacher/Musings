@@ -20,7 +20,7 @@ The app requires no installation, build, server-side code or external services. 
 - Practice scores stay separate. Completing a follow-up round preserves the first-attempt score and the second scheduled question on that topic. A reload restores the current exercise and streak when storage is available.
 - Enlarge a drawing to zoom in. **Reference** has a symbol key and quick reminders. **Question map** pairs the two questions for each topic. You can jump between questions or return to flags outside follow-up rounds. A skipped question remains unanswered and comes back before results.
 - Use **A–E** to answer, **F** to flag, **←** and **→** to navigate and **Escape** to close a panel.
-- Review scores by section or retry missed questions without changing the original score. Restart clears the attempt and reshuffles the answer choices. Progress stays in this browser when local storage is available.
+- Review scores by section or retry missed questions without changing the original score. Restart and **Retry missed** randomly move every choice to another letter. Reloading, navigating and reviewing preserve the current order. Progress stays in this browser when local storage is available.
 
 | Questions | Practice |
 |---|---|
@@ -35,7 +35,7 @@ The app requires no installation, build, server-side code or external services. 
 
 ## Maintain and verify
 
-`drawings.js` creates the figures and text alternatives. `questions.js` holds the foundations and distractor feedback. `topics.js` pairs each foundation with its teaching notes and application generator. Variant 0 supplies the scheduled application. Positive variants supply the practice questions. Each assembled choice list has the key first. `quiz.js` shuffles the displayed order and stores it with each attempt. When changing question or choice identities, increment the storage key version.
+`drawings.js` creates the figures and text alternatives. `questions.js` holds the foundations and distractor feedback. `topics.js` pairs each foundation with its teaching notes and application generator. Variant 0 supplies the scheduled application. Positive variants supply the practice questions. Each assembled choice list has the key first. `quiz.js` randomly selects an order that moves each choice from its prior position. Saved attempts preserve their displayed order, including the letters used for feedback. When changing question or choice identities, increment the storage key version.
 
 With the local server running as above, use Python Playwright and Chromium to run the optional browser checks.
 

@@ -25,16 +25,26 @@ document.querySelectorAll('[data-icon]').forEach(button=>{
   button.insertAdjacentHTML('afterbegin',icon(button.dataset.icon));
 });
 
-function shuffledOrder(){
-  const items=[0,1,2,3,4];
-  for(let i=4;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));
-    [items[i],items[j]]=[items[j],items[i]];
-  }
-  return items;
+// There are only 120 possible orders for five choices. Sampling from the
+// eligible orders moves every option without giving the key special treatment.
+function permutations(items){
+  if(!items.length) return [[]];
+  return items.flatMap(item=>permutations(items.filter(x=>x!==item))
+    .map(rest=>[item,...rest]));
 }
-function newAttempt(ids){
-  const order=ids.map(shuffledOrder);
+const orders=permutations([0,1,2,3,4]);
+function shuffledOrder(original,last){
+  const eligible=orders.filter(order=>order.every((value,i)=>
+    value!==original?.[i] && value!==last?.[i]));
+  return eligible[Math.floor(Math.random()*eligible.length)];
+}
+function ordersById(run){
+  return Object.fromEntries(run.ids.map((id,i)=>[id,run.order[i]]));
+}
+function newAttempt(ids,previous){
+  // A retry has a compact list of missed questions. Match by question ID,
+  // so restarting or retrying again also respects the last retry's order.
+  const order=ids.map(id=>shuffledOrder(previous?.main.order[id],previous?.retryOrders?.[id]));
   return {ids,order,drill:null,practice:topics.map(()=>({count:0,correct:0})),answers:ids.map(()=>null),flags:[],skips:[],index:0,results:false};
 }
 const validOrder = order => Array.isArray(order) && order.length===5 &&
@@ -84,7 +94,11 @@ function load(){
   try{
     const data=JSON.parse(localStorage.getItem(storageKey));
     if(!data) return {main:migrate(JSON.parse(localStorage.getItem('musings.gdt.v1'))?.main)};
-    if(valid(data?.main,true) && (!data.retry || valid(data.retry))) return data;
+    if(valid(data?.main,true) && (!data.retry || valid(data.retry))){
+      // An in-progress retry saved before order history was introduced.
+      if(data.retry && !data.retryOrders) data.retryOrders=ordersById(data.retry);
+      return data;
+    }
   }catch{ $('#storage').hidden=false; }
   return {main:newAttempt(allIds)};
 }
@@ -234,7 +248,12 @@ function next(){
     if(d.started && d.answer===null) return;
     if(d.streak<goal){
       training().count++;
-      Object.assign(d,{started:true,answer:null,order:shuffledOrder()});
+      const followUp=skill().make(training().count);
+      const key=skill().id+'|'+followUp.prompt;
+      const history=(state.practiceOrders ??= {});
+      const order=shuffledOrder(history[key]);
+      if(followUp.choices) history[key]=order;
+      Object.assign(d,{started:true,answer:null,order});
       render();
       return;
     }
@@ -347,7 +366,7 @@ function reference(){
       <p>Default profile zones extend half the total width on each side. Circled U specifies the portion toward added material. Circled P gives a projected zone, with height measured from the indicated surface.</p>
       <p>Indicator range = maximum − minimum. Circular runout treats each circular element separately. Total runout evaluates the combined surface sweep about the datum axis.</p></details>
     <details><summary>Scoring and shortcuts</summary>
-      <p>Select an answer or type a value and press Enter to score it. One point per question. Each topic has two scored questions. First answers are locked. A miss starts follow-ups on that topic until you answer two in a row correctly. These practice results are separate from the quiz score. Skipping or flagging has no score penalty. The quiz returns to unanswered items before showing results.</p>
+      <p>Select an answer or type a value and press Enter to score it. One point per question. Each topic has two scored questions. Restarting or retrying moves every choice to a different letter. Reloading keeps the current order. First answers are locked. A miss starts follow-ups on that topic until you answer two in a row correctly. These practice results are separate from the quiz score. Skipping or flagging has no score penalty. The quiz returns to unanswered items before showing results.</p>
       <p>Use A–E to answer, F to flag, arrow keys to navigate, and Escape to close a panel. Progress saves on this browser when storage is available. Restart clears this quiz’s progress.</p></details>`);
 }
 let scale=1;
@@ -386,14 +405,18 @@ const actions={
   },
   plus:()=>zoom(.5),minus:()=>zoom(-.5),
   restart(){
-    show('Restart the quiz?',`<p>This clears your saved answers and flags for all 100 questions, including any retry.</p>
+    show('Restart the quiz?',`<p>This clears your answers and flags for all 100 questions, including any retry. Each multiple-choice answer will move to a new letter.</p>
       <div class="tools"><button class="secondary" data-action="close">Cancel</button>
       <button class="primary" data-action="reset">Restart quiz</button></div>`);
   },
-  reset(){state={main:newAttempt(allIds)};render();},
+  reset(){
+    state={main:newAttempt(allIds,state),practiceOrders:state.practiceOrders};
+    render();
+  },
   retry(){
     const ids=matching(i=>answerStatus(i)==='bad').map(i=>attempt().ids[i]);
-    state.retry=newAttempt(ids);
+    state.retry=newAttempt(ids,state);
+    state.retryOrders={...state.retryOrders,...ordersById(state.retry)};
     render();
   },
   back(){delete state.retry;render();}
