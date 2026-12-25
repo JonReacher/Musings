@@ -59,6 +59,29 @@ with sync_playwright() as pw:
     def count(what):
         return page.locator(what).count()
 
+    def choice_orders():
+        return page.evaluate("""() => Object.fromEntries(attempt().ids.flatMap((id,i)=>
+          questions[id].choices ? [[id, attempt().order[i]]] : []))""")
+
+    def check_reshuffle(before, after):
+        assert after
+        for question, order in after.items():
+            assert sorted(order)==list(range(5))
+            assert all(old!=new for old,new in zip(before[question],order)), question
+
+    initial=choice_orders()
+    assert len(initial)==36
+    choices=page.locator('.choice').all_text_contents()
+    click('restart')
+    click('reset')
+    main_orders=choice_orders()
+    check_reshuffle(initial,main_orders)
+    moved=page.locator('.choice').all_text_contents()
+    assert all(a!=b for a,b in zip(choices,moved))
+    page.reload()
+    assert main_orders==choice_orders()
+    assert moved==page.locator('.choice').all_text_contents()
+
     def verify_layout():
         return page.evaluate('''() => {
           const errors=[];
@@ -131,7 +154,7 @@ with sync_playwright() as pw:
         if isinstance(target,str):
             assert count('.choice')==5
             items=page.locator('.choice').all_text_contents()
-            assert len(set(a[1:] for a in items))==5
+            assert len(set(a.strip()[1:] for a in items))==5
             index,=[j for j,t in enumerate(items) if target in t]
             selected=(index+int(wrong))%5
             if i%2: page.keyboard.press('abcde'[selected])
@@ -220,14 +243,26 @@ with sync_playwright() as pw:
     assert count('.feedback.bad')==1
     click('results')
     click('retry')
+    retry_orders=choice_orders()
+    check_reshuffle(main_orders,retry_orders)
+    page.reload()
+    assert retry_orders==choice_orders()
     for i in sorted(misses):
         answer(i,False)
         click('next')
     assert '6 of 6' in page.inner_text('.results')
     click('back')
     assert '94 of 100' in page.inner_text('.results')
+    assert main_orders==choice_orders()
+    click('retry')
+    second_retry=choice_orders()
+    check_reshuffle(main_orders,second_retry)
+    check_reshuffle(retry_orders,second_retry)
     click('restart')
     click('reset')
+    restarted=choice_orders()
+    check_reshuffle(main_orders,restarted)
+    check_reshuffle(second_retry,{i:restarted[i] for i in second_retry})
     assert count('.flagged')==0 and count('.feedback')==0
     assert page.locator('.tally b').all_text_contents()==['0','0']
     print('storage disabled, phone, skip wrapping',flush=True)
