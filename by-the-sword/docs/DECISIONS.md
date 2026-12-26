@@ -740,3 +740,8 @@ The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-
 - [Keep old workshop rights](../discovery.ts) on v14 load. An existing wagon can be underway and a paid order can depend on either style of an old tier. New drawings grant one exact style. Maintain the old tier index for progression and use the same ownership check at the Forge and when reserving work.
 - Separate [daily stock](../exchange.ts), conversation and commission draws. Stable daily opportunities make saving and returning fair. A tale can be true even if the goods have already left. Record successful exchanges and paid claims, with no queue of missed goods.
 - Keep [special material](../rare-stock.ts) optional. Standard recipes still work on a quiet week. Transfer the lot’s cost from inventory to the blank when work begins. A failed attempt spends it and a staff pattern cannot multiply it. [Tests](../discovery.test.ts) compare keeping, selling and consuming the same lot.
+
+## 2026-12-26 · Illustrated blueprints
+
+- Use the weapon, component and exact style as the [image key](../exchange-book.ts). Both variants of each tier need distinct illustrations. The regional seal belongs to the design. Use the career record for the actual seller or teacher, date and ownership so a gift and a purchase can share the same art.
+- Load drawings on demand and derive training cards from existing knowledge. This keeps images out of saves and lets older careers retain their dated training records. Separate inspection from the purchase control so the smith can examine a drawing even when short of silver.

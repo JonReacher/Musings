@@ -1,5 +1,16 @@
 # By The Sword · Current handoff
-## Gameplay expansion · Phase 2 · Exploration and technical discovery · 2026-12-25
+## Illustrated blueprints · 2026-12-26
+
+Started from `f922f13` on `by-the-sword/illustrated-blueprints`. Last verified numbered session **36 · Integration**. No numbered session is active. This presentation update leaves [expansion](GAMEPLAY_EXPANSION.md) progress at Phase 2.
+
+| Progress | Current state |
+| --- | --- |
+| Craft exchange | Inspect a local drawing, visiting offer or private lesson for free. Buying and trading still require confirmation. |
+| Blueprint archive | Browse known styles by weapon, including both training variants. Newest acquisitions appear first. Each drawing shows its source and readiness. Save format and Forge rules are unchanged. |
+| Verification | Build, 47 simulation suites, assets, controller units and focused Chromium checks passed. Verified 210 distinct images in a restored archive and layouts down to 320 px. No known blocker. Physical phones, controllers and player feedback remain open. |
+| Next phase | **3 · Reputation and professional identity**. First trace `awardStanding` in [transactions](../transactions.ts) and the local limits in [progression](../progression.ts). Compare two equally skilled and wealthy smiths with different public work. Establish a test for uncapped overall recognition, declining returns on repeated jobs and separate regional standing and trust before changing awards. Preserve the four-place board and earned rights. |
+
+## Previous pass · Gameplay expansion · Phase 2 · Exploration and technical discovery · 2026-12-25
 
 Started on `work` at `7840ab0`. Last verified numbered session **36 · Integration**. The [expansion](GAMEPLAY_EXPANSION.md) is a separate sequence. This pass covers [Phase 2](GAME_DESIGN.md#exploration-and-technical-discovery) only. No numbered sandbox, UX or debug session is active.
 
