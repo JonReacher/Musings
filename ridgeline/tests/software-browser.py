@@ -1,0 +1,103 @@
+"""Smoke-test CPU rendering after node build.mjs --qa. No server required."""
+import os
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+FIXTURE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("fixture.html")
+SETUP = """
+window.requestAnimationFrame = () => 0;
+const cache = {};
+Object.defineProperty(window, "localStorage", {value:{
+  setItem(k,v){cache[k]=v}, getItem(k){return cache[k]??null}, removeItem(k){delete cache[k]}
+}});
+"""
+CHECK = """()=>{
+  const game=testGame,v=game.view,r=v.renderer
+  const hero=game.sim.players[0],settings=game.settings
+  const pose={yaw:hero.yaw,pitch:hero.pitch,aim:false}
+  const states=[]
+  function render(preset) {
+    settings.quality=preset
+    v.render(1/30,pose)
+    let sum=0,transparent=0
+    for(let i=0;i<r.rgb.length;i+=79) {
+      const color=r.rgb[i]
+      if((color>>>24)!==255)transparent++
+      sum=(Math.imul(sum,31)+color)>>>0
+    }
+    states.push({preset,size:[r.w,r.h],transparent,calls:r.info.render.calls,
+      triangles:r.info.render.triangles,sum,surface:r.surface?.length})
+    return r.baseColor.slice()
+  }
+  function changed(a,b) {
+    let total=0
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])total++
+    return total
+  }
+  const original=render("medium")
+  const stationary=render("medium")
+  const moved={x:-.5,z:-5.8,yaw:-.645,pitch:-.055}
+  Object.assign(hero,moved);Object.assign(pose,moved)
+  const chapel=render("medium")
+  v.env.surface.userData.ready=false
+  r.lastCam=""
+  const flat=render("medium")
+  v.env.surface.userData.ready=true
+  r.lastCam=""
+  render("low")
+  render("high")
+  render("medium")
+  return {states,fast:!!r.fast,stable:changed(original,stationary),
+    motion:changed(original,chapel),materials:changed(chapel,flat)}
+}"""
+
+
+def check(browser, source, wasm):
+    tab = browser.new_page(viewport={"width": 1280, "height": 720})
+    failures = []
+    tab.on("pageerror", lambda e: failures.append(str(e)))
+    try:
+        setup = SETUP + ("" if wasm else "window.WebAssembly = undefined;")
+        tab.set_content(source.replace("<head>", "<head><script>"+setup+"</script>", 1))
+        tab.evaluate("""()=>{
+          const g=testGame
+          Object.assign(g.settings,{backend:'cpu',quality:'medium',adaptive:false,mute:true})
+          g.input.unlocked=true
+          g.action('solo')
+          g.action('deploy')
+        }""")
+        tab.wait_for_function("""()=>{
+          const v=testGame.view
+          return !!(v?.env?.surface.userData.ready && v.env.cover.pines.material.uniforms.map.value.image?.width &&
+            v.scene.children[0].material.uniforms.skyMap.value.image?.width &&
+            v.scene.children[1].material.uniforms.ground.value.image?.width)
+        }""", polling=50, timeout=30000)
+        result = tab.evaluate(CHECK)
+        assert result["fast"] == wasm, result
+        assert result["stable"] == 0, result
+        assert result["motion"] > 90000, result
+        assert result["materials"] > 10000, result
+        expected = {"low":[768,432], "medium":[960,540], "high":[1280,720]}
+        for index,state in enumerate(result["states"]):
+            assert state["size"] == expected[state["preset"]], state
+            assert state["transparent"] == 0, state
+            assert state["calls"] > 0 and state["triangles"] > 0, state
+            if index != 3:
+                assert state["surface"] == 9*512*512, state
+        assert not failures, failures
+        print("WebAssembly" if wasm else "JavaScript", "passed. Camera, cache, materials, depth, counters and resize.")
+    finally:
+        tab.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        app = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM","/usr/bin/chromium"),
+                                         headless=True, args=["--disable-dev-shm-usage"])
+        try:
+            text = FIXTURE.read_text()
+            for use_kernel in (True, False):
+                check(app,text,use_kernel)
+        finally:
+            app.close()

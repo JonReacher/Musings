@@ -1,0 +1,164 @@
+import {actors,at,checkMission,clamp,cleanMap,clone,dist,edgeDist,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types,World} from './world.js'
+
+// A complete brush stroke or drag is a single, reversible edit. The live map
+// never sees a partial patrol or an unfinished trail with just one handle.
+export class MapEdits{
+  constructor(map){
+    this.map=cleanMap(map)
+    this.past=[]
+    this.future=[]
+  }
+  change(fn){
+    const draft=clone(this.map)
+    const result=fn(draft)
+    const next=cleanMap(result?.version?result:draft)
+    if(JSON.stringify(next)===JSON.stringify(this.map))return false
+    this.past.push(this.map)
+    if(this.past.length>50)this.past.shift()
+    this.future=[]
+    this.map=next
+    return true
+  }
+  undo(){
+    if(!this.past.length)return false
+    this.future.push(this.map)
+    this.map=this.past.pop()
+    return true
+  }
+  redo(){
+    if(!this.future.length)return false
+    this.past.push(this.map)
+    this.map=this.future.pop()
+    return true
+  }
+}
+
+export function gridName(p){
+  const tile=n=>clamp(Math.floor((n+80)/20),0,7)
+  return String.fromCharCode(65+tile(p.x))+(tile(p.z)+1)
+}
+export function cursorAt(p,snap=true){
+  const n=v=>clamp(snap?Math.round(v):round(v),-79,79)
+  return pos(n(p.x),n(p.z))
+}
+export function uniqueName(name,maps){
+  const existing=new Set(maps.map(m=>m.name.toLowerCase()))
+  if(!existing.has(name.toLowerCase()))return name
+  const base=name.replace(/ \d+$/,'')
+  if(existing.has(base.toLowerCase()))name=base
+  for(let i=2;;i++){
+    const suffix=' '+i
+    const next=name.slice(0,32-suffix.length).trimEnd()+suffix
+    if(!existing.has(next.toLowerCase()))return next
+  }
+}
+export function mapStatus(map){
+  try{checkMission(map);return {ok:true,message:'Both squads can reach the prisoner and extraction.'}}
+  catch(e){
+    const problem={ok:false,message:e.message}
+    // Give the editor a concrete place to point to when a route is blocked.
+    const world=new World(map)
+    const blocked=p=>world.blocked(p.x,p.z,.4)
+    for(const o of map.items){
+      if(!singles.includes(o.k)&&!actors.includes(o.k))continue
+      if(blocked(o))return {...problem,point:o}
+      if(o.to&&(blocked(o.to)||!world.nav.path(o,o.to).length))return {...problem,point:o.to}
+    }
+    for(const k of ['alpha','bravo','extract']){
+      const p=at(map,k)
+      if(!world.nav.path(p,at(map,'prisoner')).length)return {...problem,point:p}
+    }
+    return problem
+  }
+}
+export function objectAt(map,sel){
+  if(!sel)return null
+  return sel.line!=null?map.roads[sel.line]?.[sel.node]:map.items[sel.index]
+}
+
+// Markers win over props at the same point, so a blocked marker stays editable.
+// Choose the nearest centre when multiple objects share a small map footprint.
+export function hit(map,p,tolerance=1.85,skipRequired=false){
+  let closest=null,best=Infinity
+  function consider(score,which){
+    if(score<best){closest=which;best=score}
+  }
+  for(let i=map.items.length-1;i>=0;i--){
+    const o=map.items[i],d=dist(o,p)
+    if(skipRequired&&singles.includes(o.k))continue
+    if(singles.includes(o.k)||actors.includes(o.k)){
+      if(d<(o.k==='extract'?4.8:tolerance))consider(d-20,{index:i})
+      if(o.to&&dist(o.to,p)<tolerance)consider(dist(o.to,p)-17,{index:i,end:true})
+    }else{
+      const {w,d:length}=size(o)
+      if(d<tolerance || (Math.abs(o.x-p.x)<=w/2+.25 && Math.abs(o.z-p.z)<=length/2+.25))consider(d,{index:i})
+    }
+  }
+  if(closest)return closest
+  map.roads.forEach((line,i)=>{
+    line.forEach((q,j)=>{
+      const d=dist(q,p)
+      if(d<tolerance)consider(d-4,{line:i,node:j})
+      if(j===0)return
+      const score=edgeDist(line[j-1],q,p.x,p.z)
+      if(score<Math.max(1,tolerance))consider(score,{line:i,segment:j})
+    })
+  })
+  return closest
+}
+
+export function place(map,kind,p,rotation=0,scale=1,to){
+  if(singles.includes(kind)){Object.assign(at(map,kind),pos(p.x,p.z));return}
+  if(map.items.length>=MAX_ITEMS)throw Error('Object limit reached. Remove something first.')
+  if(actors.includes(kind)&&map.items.filter(o=>actors.includes(o.k)).length>=MAX_GUARDS)throw Error('Up to 20 guards per mission. Remove a guard first.')
+  if(!Object.hasOwn(types,kind)||kind==='road')throw Error('Choose an object to place.')
+  const o=item(kind,p.x,p.z,rotation,scale)
+  if(kind==='patrol'){
+    if(!to||dist(p,to)<1)throw Error('Place the patrol endpoint at least 1 m from its start.')
+    o.to=pos(to.x,to.z)
+  }
+  map.items.push(o)
+}
+export function move(map,sel,p){
+  const o=objectAt(map,sel)
+  if(!o)return
+  if(o.to&&dist(sel.end?o:o.to,p)<1)throw Error('Keep the patrol endpoints at least 1 m apart.')
+  if(sel.line!=null){
+    const line=map.roads[sel.line]
+    if([line[sel.node-1],line[sel.node+1]].some(q=>q&&dist(q,p)<1))throw Error('Keep trail points at least 1 m apart.')
+  }
+  Object.assign(sel.end?o.to:o,pos(p.x,p.z))
+}
+export function remove(map,sel,whole=false){
+  if(sel?.line!=null){
+    const line=map.roads[sel.line]
+    if(!whole&&line.length>2&&sel.node!=null)line.splice(sel.node,1)
+    else map.roads.splice(sel.line,1)
+    return
+  }
+  const o=objectAt(map,sel)
+  if(!o)return
+  if(singles.includes(o.k))throw Error('This marker is required. Drag it to move it.')
+  map.items.splice(sel.index,1)
+}
+export function addTrail(map,start,p,line,fromStart=false){
+  if(dist(start,p)<1)throw Error('Pick another point at least 1 m away.')
+  if(map.roads.reduce((n,r)=>n+r.length,0)+(line==null?2:1)>240)throw Error('Trail limit reached. Remove a trail or a bend.')
+  if(line==null){
+    if(map.roads.length>=46)throw Error('Up to 46 trails per mission. Remove a trail first.')
+    map.roads.push([pos(start.x,start.z),pos(p.x,p.z)])
+  }else if(fromStart)map.roads[line].unshift(pos(p.x,p.z))
+  else map.roads[line].push(pos(p.x,p.z))
+}
+export function insertBend(map,{line,segment},p){
+  const path=map.roads[line]
+  if(!path?.[segment-1]||!path[segment]||!p)throw Error('Select a trail segment first.')
+  if(map.roads.reduce((n,r)=>n+r.length,0)>=240)throw Error('Trail limit reached. Remove a trail or a bend.')
+  if([path[segment-1],path[segment]].some(q=>dist(q,p)<1))throw Error('Choose a point at least 1 m from each end.')
+  path.splice(segment,0,pos(p.x,p.z))
+}
+export function importMap(text){
+  let raw
+  try{raw=JSON.parse(text)}catch{throw Error('Choose a valid JSON file exported by Ridgeline.')}
+  return cleanMap(raw)
+}

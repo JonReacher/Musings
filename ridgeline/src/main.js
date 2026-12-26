@@ -1,0 +1,230 @@
+import {Editor} from './editor.js'
+import {Online} from './network.js'
+import {MapUI} from './mapui.js'
+import {Radial,WheelEditor} from './wheel.js'
+import {HUD} from './hud.js'
+import {$,$$,read,write,ico,btn,head,logo,esc,toast} from './ui.js'
+import {defaultMap,checkMission,clamp,clone} from './world.js'
+import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
+import {View} from './view.js'
+import {Controls} from './controls.js'
+import {defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
+import {validLayout} from './orders.js'
+import {Sound} from './sound.js'
+import {preload} from './landscape.js'
+import {Benchmark} from './benchmark.js'
+
+class Ridgeline {
+  constructor(){
+    this.settings={...defaults,...read('options',{})}
+    if(!['low','medium','high'].includes(this.settings.quality))this.settings.quality='medium'
+    this.layout=validLayout(read('wheel',null))
+    this.original=defaultMap();this.choice=0;this.group=0;this.side=0
+    this.selected=0;this.pad=false;this.playtest=false;this.history=[]
+    this.sound=new Sound(this);this.input=new Controls(this)
+    this.hud=new HUD(this,$('#hud'))
+    this.last=performance.now();this.acc=0
+    this.reloadMaps()
+    this.radial=new Radial(this);this.wheelEditor=new WheelEditor(this);this.mapUI=new MapUI(this)
+    $('#screen').addEventListener('click',e=>{
+      const b=e.target.closest('[data-do]');if(!b||b.disabled)return
+      this.sound.start();this.sound.tick(true)
+      this.action(b.dataset.do,b)
+    })
+    $('#screen').addEventListener('pointerover',e=>{
+      const b=e.target.closest('.menu-option');if(!b)return
+      if(e.pointerType==='mouse'){
+        this.selected=$$('.menu-option').indexOf(b)
+        $$('.menu-option').forEach(o=>o.classList.toggle('active',o===b))
+        this.sound.tick()
+      }
+    })
+    window.addEventListener('pointerdown',()=>this.sound.start(),{once:true})
+    window.addEventListener('keydown',()=>this.sound.start(),{once:true})
+    document.addEventListener('fullscreenchange',()=>{if(this.screen==='menu')this.show('menu')})
+    window.addEventListener('pagehide',()=>this.net?.destroy())
+    this.bench=new Benchmark(this)
+    this.show('menu')
+    this.bench.menuReady()
+    preload()
+    if(/^#join=/i.test(location.hash))this.visit('online')
+    requestAnimationFrame(t=>this.loop(t))
+  }
+  get map(){return this.sim?.map||this.playtest&&this.editor?.map||this.library[this.choice]||this.original}
+  persist(){write('options',this.settings);this.sound.set()}
+  reloadMaps(){
+    this.library=[this.original]
+    const list=read('maps',[])
+    if(Array.isArray(list))for(const obj of list){try{this.library.push(checkMission(obj))}catch{}}
+    if(this.choice>=this.library.length)this.choice=0
+  }
+  show(screen){
+    this.screen=screen;$('#app').dataset.screen=screen
+    const layer=$('#screen');layer.innerHTML='';layer.scrollTop=0
+    if(this.radial.active)this.radial.close()
+    if(screen!=='game'){this.input.unlock();this.tapFire=false}
+    switch(screen){
+      case 'menu':this.history=[];this.playtest=false;this.side=0;layer.innerHTML=home(this);break
+      case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload();break
+      case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
+      case 'layout':this.wheelEditor.show();break
+      case 'online':(this.net??=new Online(this)).show();break
+      case 'editor':(this.editor??=new Editor(this)).show();break
+      case 'map':this.mapUI.show();break
+      case 'pause':layer.innerHTML=pause(this);break
+      case 'debrief':layer.innerHTML=debrief(this);break
+      case 'game':this.input.lock();break
+    }
+  }
+  visit(screen){if(screen!==this.screen)this.history.push(this.screen);this.show(screen)}
+  action(id,b){
+    if(id.startsWith('bench-'))return this.bench.action(id)
+    if(id.startsWith('ed-'))return this.editor.action(id,b)
+    if(id.startsWith('map-'))return this.mapUI.action(id,b)
+    if(id.startsWith('net-'))return this.net.action(id,b)
+    if(id.startsWith('wh-'))return this.wheelEditor.action(id,b)
+    switch(id){
+      case 'editor':case 'online':case 'layout':this.visit(id);break
+      case 'solo':this.playtest=false;this.visit('brief');break
+      case 'deploy':this.start(this.map);break
+      case 'resume':this.resume();break
+      case 'back':this.back();break
+      case 'leave':this.leave();break
+      case 'restart':this.restart();break
+      case 'settings':case 'controls':
+        if(['settings','controls'].includes(this.screen))this.show(id)
+        else this.visit(id)
+        break
+      case 'mute':this.settings.mute=!this.settings.mute;this.persist();this.show('menu');break
+      case 'full':
+        if(document.fullscreenElement)document.exitFullscreen()
+        else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>toast('Fullscreen is unavailable in this window.'))
+        else toast('Use the fullscreen command in your browser.')
+        break
+      case 'resetSettings':Object.assign(this.settings,defaults);this.persist();this.show('settings');break
+    }
+  }
+  back(){
+    if(this.bench.active){this.bench.stop();return}
+    if(this.radial?.active){this.radial.back();return}
+    if(this.screen==='online'){this.net.back();return}
+    if(this.screen==='editor'){this.editor.back();return}
+    if(this.screen==='game'){this.pause();return}
+    if(this.screen==='pause'){this.resume();return}
+    if(this.screen==='map'){this.toggleMap();return}
+    if(this.screen==='debrief'){this.leave();return}
+    if(this.screen==='menu')return
+    this.show(this.history.pop()||'menu')
+  }
+  setGroup(n){
+    this.group=(n+3)%3;this.sound.tick()
+    if(this.radial?.active)this.radial.paint()
+    if(this.screen==='map')this.mapUI.update()
+  }
+  groupBy(d){this.setGroup(this.group+d)}
+  target(){
+    if(this.screen==='map')return this.mapUI.cursor
+    return lookPoint(this.sim,this.sim.players[this.side],this.input.yaw,this.input.pitch)
+  }
+  hold(){
+    const o=this.sim.teams[this.side][Math.max(this.group-1,0)]
+    this.order(o.mode==='hold'?'follow':'hold')
+  }
+  order(cmd,p=null,queue=false){
+    if(!this.sim)return
+    this.command('order',this.group,cmd,p||this.target(),queue)
+  }
+  command(type,...args){
+    if(!this.sim||this.sim.status!=='live')return
+    if(this.side===1){this.net?.command(type,args);return}
+    if(type==='order')this.sim.order(0,...args)
+    if(type==='reload')this.sim.reload(0)
+    if(type==='interact')this.sim.interact(0)
+  }
+  shotTap(){this.tapFire=true}
+  start(map,side=0,coop=false,difficulty=this.settings.difficulty){
+    this.bench.deployStart()
+    try{
+      map=checkMission(map)
+      if(this.view&&this.view.backend!==this.settings.backend){
+        this.view.clear();this.view.renderer.dispose?.()
+        const previous=$('#world');previous.replaceWith(previous.cloneNode(false));this.view=null
+      }
+      const v=this.view??=new View($('#world'),this.settings.backend)
+      const sim=new Mission(map,{coop,difficulty})
+      v.load(sim,side,this.settings)
+      this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
+      this.hud.reset();this.input.heading(sim.players[side])
+      this.history=[];this.show('game');this.last=performance.now()
+    }catch(e){console.error(e);toast(e.message.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration and reopen the game.':e.message,7500)}
+  }
+  restart(){
+    if(this.net?.connected){this.net.restart();return}
+    const map=this.sim.map
+    if(this.side===0)this.start(map,0,false,this.sim.difficulty)
+  }
+  pause(){
+    if(!this.sim||this.screen!=='game')return
+    this.radial?.close();this.input.reset();this.show('pause')
+  }
+  resume(){
+    if(this.sim?.status==='live'){this.history=[];this.show('game')}
+  }
+  toggleMap(){
+    if(!this.sim)return
+    if(this.screen==='map')this.resume()
+    else if(this.screen==='game')this.show('map')
+  }
+  leave(){
+    this.radial?.close()
+    this.net?.destroy();this.net=null
+    this.sim=null;this.view?.clear();this.history=[]
+    this.input.unlock()
+    this.show(this.playtest?'editor':'menu')
+  }
+  update(dt,elapsed){
+    const sim=this.sim
+    if(!sim)return
+    if(this.radial.active)this.radial.frame(dt)
+    const active=['game','map'].includes(this.screen)
+    if(!active&&(!this.net?.connected||this.screen==='debrief'))return
+    const i=this.input.sample(dt)
+    this.acc+=dt
+    const h=1/30
+    sim.inputs[this.side]=i
+    const sustainedFire=i.fire
+    if(this.acc>=h&&this.tapFire){
+      if(this.screen==='game'&&!this.radial.active&&!this.waiting)i.fire=true
+      this.tapFire=false
+    }
+    while(this.acc>=h){
+      if(this.acc<2*h)this.view.remember()
+      if(this.net?.connected)this.net.step(h,i)
+      else sim.step(h)
+      i.fire=sustainedFire
+      this.acc-=h
+    }
+    this.net?.flushEvents?.()
+    const events=sim.events.splice(0)
+    for(const e of events){
+      this.view.event(e);this.sound.event(e)
+      this.hud.event(e)
+      if(this.screen==='map'&&e.type==='msg'&&(e.side===-1||e.side===this.side))toast(e.text,1700)
+    }
+    if(this.screen==='map')this.mapUI.frame(dt)
+    if(this.screen==='game'){
+      this.view.render(elapsed,i,this.input.mouseX,this.input.mouseY,this.acc/h)
+      this.sound.frame(sim.players[this.side],dt);this.hud.draw(dt);this.bench.rendered()
+    }
+    if(sim.status!=='live'&&this.screen!=='debrief'){this.radial?.close();this.show('debrief')}
+  }
+  loop(t){
+    const dt=clamp((t-this.last)/1000,.001,2)
+    this.last=t
+    this.input.poll(Math.min(.15,dt))
+    if(!this.bench.frame(t)&&this.sim)this.update(Math.min(.25,dt),dt)
+    requestAnimationFrame(v=>this.loop(v))
+  }
+}
+const game=new Ridgeline()
+if(__QA__)globalThis.testGame=game

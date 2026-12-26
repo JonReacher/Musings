@@ -1,0 +1,150 @@
+/**
+ * Optional native WebRTC integration check. It is separate from npm test, which
+ * stays offline and has no native dependencies. Run from the project root.
+ *
+ *   npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0 ws@8 https-proxy-agent@9
+ *   node tests/network-live.mjs --direct
+ *   node tests/network-live.mjs --broker
+ *
+ * --direct exchanges the in-game offer and answer with local ICE only.
+ * --broker contacts the public PeerJS service and uses the game's normal ICE
+ * servers with synthetic clients. It does not exercise two separate home NATs.
+ */
+import assert from 'node:assert/strict'
+import {createRequire} from 'node:module'
+import {setTimeout as wait} from 'node:timers/promises'
+import {Online} from '../src/network.js'
+import {Mission,neutral} from '../src/sim.js'
+import {checkMission,defaultMap,emptyMap,dist} from '../src/world.js'
+
+const mode=process.argv[2]
+if(!['--direct','--broker'].includes(mode)){
+  console.log('Select --direct for manual WebRTC or --broker for the public PeerJS smoke test.')
+  process.exit(0)
+}
+const require=createRequire(new URL('./network-runtime/package.json',import.meta.url))
+const rtc=require('@roamhq/wrtc')
+globalThis.RTCPeerConnection=rtc.RTCPeerConnection
+if(mode==='--broker'){
+  // PeerJS detects the browser at module load. Supply the browser interface of
+  // node-webrtc and a standard WebSocket transport using the configured proxy.
+  const WS=require('ws')
+  const proxy=process.env.HTTPS_PROXY
+  const agent=proxy?new (require('https-proxy-agent').HttpsProxyAgent)(proxy):undefined
+  globalThis.window=globalThis
+  globalThis.location={protocol:'https:',hostname:'ridgeline.test'}
+  globalThis.RTCIceCandidate=rtc.RTCIceCandidate
+  globalThis.RTCSessionDescription=rtc.RTCSessionDescription
+  // The native binding puts these fields on instances. Advertise their
+  // presence to keep webrtc-adapter from redefining a native event property.
+  Object.assign(rtc.RTCIceCandidate.prototype,{foundation:null,relayProtocol:null})
+  Object.defineProperty(globalThis,'navigator',{value:{
+    userAgent:'Mozilla/5.0 Chrome/141.0.0.0 Safari/537.36',webkitGetUserMedia(){},mediaDevices:{getUserMedia(){}}
+  }})
+  globalThis.WebSocket=class extends WS{
+    constructor(url,protocols){super(url,protocols||[],{agent,origin:'null'})}
+  }
+}
+
+const clients=[]
+function client(name,map=defaultMap()){
+  const game={screen:'online',settings:{callsign:name},library:[map],choice:0,input:{heading(){}},
+    start(map,side,coop,difficulty){this.sim=new Mission(checkMission(map),{coop,difficulty});this.screen='game';this.side=side},
+    show(screen){this.screen=screen},
+    leave(){this.net.destroy();this.screen='menu';this.sim=null}}
+  game.net=new Online(game)
+  clients.push(game.net)
+  return game.net
+}
+async function until(predicate){
+  for(let i=0;i<500&&!predicate();i++)await wait(50)
+  const errors=clients.map(c=>c.lastError).filter(Boolean).join(' ')
+  assert(predicate(),errors||'Timed out waiting for peer state')
+}
+async function deploy(h,g){
+  await until(()=>h.pending)
+  assert.equal(h.ticket,g.ticket)
+  assert.equal(h.opponent,g.localName)
+  assert.equal(g.map,null)
+  h.accept()
+  await until(()=>g.stage==='lobby')
+  assert.deepEqual(g.map,checkMission(h.map))
+  g.setReady()
+  await until(()=>h.ready)
+  h.start()
+  await until(()=>h.streaming&&g.streaming)
+  assert.equal(h.app.side,0);assert.equal(g.app.side,1)
+}
+async function direct(){
+  const h=client('Birch'),g=client('Ash')
+  for(const [n,role] of [[h,'host'],[g,'guest']]){
+    Object.assign(n,{role,stage:'exchange',direct:true,localName:n.app.settings.callsign,ticket:'0218',
+      map:role==='host'?n.app.library[0]:null})
+    await n.createDirect(role==='host',{iceServers:[]},n.generation)
+  }
+  await g.acceptExchange(h.invite)
+  await h.acceptExchange(g.invite)
+  await deploy(h,g)
+  g.command('order',[1,'hold'])
+  await until(()=>h.app.sim.teams[1][0].mode==='hold')
+  console.log('Manual offer, answer, approval, deployment and orders passed.')
+}
+async function broker(){
+  const a=client('Oak'),b=client('Ash')
+  const c=client('Hazel',{...emptyMap(),name:'Signal station'}),d=client('Pine')
+  const extra=client('Extra')
+  await Promise.all([a.open(true),c.open(true)])
+  await until(()=>a.stage==='lobby'&&c.stage==='lobby')
+  assert.notEqual(a.code,c.code)
+  await Promise.all([b.open(false,a.code),d.open(false,c.code)])
+  await Promise.all([deploy(a,b),deploy(c,d)])
+  assert.equal(b.map.name,'First Light');assert.equal(d.map.name,'Signal station')
+  console.log('Two independent rooms deployed to different missions.')
+  await extra.open(false,a.code)
+  await until(()=>extra.lastError)
+  assert.match(extra.lastError,/two players/);assert.equal(extra.map,null)
+  console.log('A third player was denied with no mission transfer.')
+  b.command('order',[2,'silent'])
+  d.command('order',[1,'free'])
+  for(let step=0;step<60;step++){
+    b.step(1/30,{...neutral(),z:1,fire:step===8})
+    d.step(1/30,{...neutral(),x:1})
+    await wait(15)
+    a.step(1/30,neutral());c.step(1/30,neutral())
+    await wait(18)
+  }
+  assert.equal(a.app.sim.teams[1][1].roe,'hold')
+  assert.equal(c.app.sim.teams[1][1].roe,'return')
+  assert.equal(a.app.sim.teams[1][0].roe,'return')
+  assert.equal(c.app.sim.teams[1][0].roe,'free')
+  assert.equal(a.app.sim.stats.shots,1);assert.equal(c.app.sim.stats.shots,0)
+  assert.equal(b.app.sim.stats.shots,1);assert.equal(d.app.sim.stats.shots,0)
+  assert(a.app.sim.players[1].z<50)
+  assert(c.app.sim.players[1].x>18)
+  for(const [h,g] of [[a,b],[c,d]]){
+    const error=dist(h.app.sim.players[1],g.app.sim.players[1])
+    assert(error<.2)
+    console.log(h.app.sim.map.name,'position difference in metres',error.toFixed(3))
+  }
+  const atTime=a.app.sim.time
+  b.destroy()
+  await until(()=>a.suspended)
+  await b.open(false,a.code)
+  await deploy(a,b)
+  assert.equal(a.app.sim.time,atTime)
+  assert.equal(a.app.sim.stats.shots,1);assert.equal(b.app.sim.stats.shots,1)
+  console.log('Rejoin retained the host mission, timer and stats.')
+}
+let status=0
+try{
+  if(mode==='--direct')await direct()
+  else await broker()
+}catch(error){
+  console.error(error)
+  status=1
+}finally{
+  for(const n of clients)n.destroy()
+  await wait(200)
+  // node-webrtc's native event thread can keep the process alive after close.
+  process.exit(status)
+}

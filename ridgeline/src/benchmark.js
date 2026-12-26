@@ -1,0 +1,588 @@
+import {$,btn,esc,head,toast,download} from './ui.js'
+import {neutral,up} from './sim.js'
+import {pos,point,bearing,diff,dist,clamp,lerp,height} from './world.js'
+
+const STEP=1/30, DURATION=60, WARM=4
+const clock=()=>performance.now()
+const presets={low:'Performance',medium:'Balanced',high:'High'}
+const rounded=(v,places=2)=>Number.isFinite(v)?Number(v.toFixed(places)):null
+const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
+const mixAngle=(a,b,u)=>a+diff(b,a)*smooth(u)
+const cameras={
+  overlook:{label:'Overlook'},
+  detail:{label:'Chapel door',x:-4.1,z:-8.95,yaw:-1.105,pitch:-.045},
+  valley:{label:'Valley',x:-6.7,z:49.25,yaw:.085,pitch:-.16}
+}
+export const cameraViews=Object.keys(cameras)
+const poseOf=u=>({x:u.x,z:u.z,yaw:u.yaw,pitch:u.pitch,crouch:u.crouch,moving:u.moving})
+export function placeCamera(sim,id,initial){
+  if(!cameraViews.includes(id))throw Error('Unknown view')
+  const lead=sim.players[0],squad=sim.squads[0],cam=cameras[id]
+  for(const u of sim.units)Object.assign(u,initial[u.id])
+  if(id!=='overlook'){
+    Object.assign(lead,{x:cam.x,z:cam.z,yaw:cam.yaw,pitch:cam.pitch})
+    if(id==='detail'){
+      Object.assign(squad[1],{x:-6.25,z:-8.93,yaw:-.91,crouch:false})
+    }else{
+      const positions=[[-.62,5.9],[1.8,4.1],[.62,6.3],[2.1,4.3]]
+      squad.forEach((u,j)=>{
+        const [turn,d]=positions[j]
+        Object.assign(u,sim.world.safe(point(lead,cam.yaw+turn,d)),{yaw:cam.yaw+(j%2?.35:-.22)})
+      })
+    }
+  }
+  return {...neutral(),yaw:lead.yaw,pitch:lead.pitch}
+}
+
+// A route through the unmodified First Light scene, driven through the ordinary
+// player controller at 30 Hz. Every crossed step runs, even on a very slow frame.
+const phases=[[0,'Overlook'],[3,'Valley sweep'],[10,'Village approach'],[24,'Chapel road'],[28,'Rescue'],[33,'Escort'],[51,'Extraction']]
+const stageAt=t=>phases.findLast(([start])=>start<=t)?.[1]||phases[0][1]
+export class RescueTrack{
+  constructor(sim){
+    this.sim=sim;this.tick=0;this.lead=sim.players[0]
+    this.start=poseOf(this.lead)
+    this.input={...neutral(),yaw:this.start.yaw,pitch:this.start.pitch}
+    this.events={rescueAt:null,extractedAt:null,viewAt:null,orders:0}
+    this.beforeExit=pos(-20,39.8)
+    this.captive=pos(1.75,-12.15)
+    this.goals=[[1.4,cameras.valley],[9.8,pos(-.5,-5.8)],[26.5,this.captive],[33,this.beforeExit],[55.65,sim.extract]]
+    this.goalIndex=0;this.path=[]
+  }
+  drive(t,i){
+    const p=this.lead,goal=this.goals[this.goalIndex]
+    if(!goal||t<goal[0])return
+    if(!this.path.length)this.path=this.sim.world.nav.path(p,goal[1])
+    const target=this.path[0]
+    if(!target)return
+    if(dist(p,target)<.02){
+      this.path.shift()
+      if(!this.path.length){
+        if(!this.goalIndex)this.events.viewAt=rounded(t)
+        this.goalIndex++
+      }
+      return
+    }
+    const pace=Math.min(1,dist(p,target)/(3.95*STEP))
+    const angle=bearing(p,target)-i.yaw
+    i.x=Math.sin(angle)*pace;i.z=Math.cos(angle)*pace
+  }
+  heading(t){
+    const p=this.lead
+    if(t<3.8)return [mixAngle(this.start.yaw,cameras.valley.yaw,t/3.8),lerp(this.start.pitch,cameras.valley.pitch,smooth(t/3.8))]
+    if(t<9.8){
+      const pan=t<5?0:t<6.6?mixAngle(0,-.65,(t-5)/1.6):t<7.2?mixAngle(-.65,.6,(t-6.6)/.6):mixAngle(.6,0,(t-7.2)/2.6)
+      const center=lerp(cameras.valley.yaw,.06,smooth((t-4.8)/1.8))
+      return [center+pan,cameras.valley.pitch+.045*Math.sin((t-3.8)*Math.PI/3)]
+    }
+    if(t<23.7)return [.115+.16*Math.sin((t-9.8)*.9),-.12+.07*smooth((t-10)/10)]
+    if(t<26.5)return [mixAngle(.09,-.645,(t-23.7)/.8),-.055]
+    if(t<31)return [mixAngle(-.645,.13,(t-26.5)/1.4),lerp(-.05,-.42,smooth((t-27.7)/1.5))]
+    if(t<33)return [mixAngle(.13,-3,(t-31.6)/.68),lerp(-.42,-.04,smooth(t-31.4))]
+    if(t<50){
+      const target=this.path[0]||this.beforeExit
+      const a=dist(p,target)<.3?this.input.yaw:bearing(p,target)
+      return [mixAngle(this.input.yaw,a,.25),-.04+.11*smooth((t-38)/8)]
+    }
+    if(t<55.65)return [mixAngle(this.input.yaw,bearing(p,this.sim.prisoner),.24),-.1]
+    return [mixAngle(this.input.yaw,t<57.65?bearing(p,this.sim.extract):bearing(p,this.captive),.26),-.075]
+  }
+  step(){
+    const sim=this.sim,k=this.tick++,t=k*STEP,p=this.lead
+    const order=(id,g=0,at=null)=>{if(sim.order(0,g,id,at))this.events.orders++}
+    if(k===18)order('silent')
+    if(k===120)order('line')
+    if(k===240)order('free')
+    if(k===357)order('wedge')
+    if(k===555)order('line')
+    if(k===626)order('follow',1)
+    if(k===793)order('tight')
+    if(k===990)order('follow')
+    if(k===1365)order('spread')
+    if(k===1554)order('watch',2,this.captive)
+    const [yaw,pitch]=this.heading(t)
+    const i={...neutral(),yaw,pitch}
+    if(k===275||k===282||k===473||k===481||k===490)i.fire=true
+    if(k>=350&&k<710){
+      let enemy=null,d=34
+      for(const g of sim.guards){
+        const range=dist(p,g)
+        if(!g.hp||range>d||Math.abs(diff(bearing(p,g),yaw))>1.12||!sim.world.visible(p,g,1.62,1.2))continue
+        enemy=g;d=range
+      }
+      const desired=enemy?bearing(p,enemy):yaw
+      i.yaw=mixAngle(this.input.yaw,desired,.42)
+      i.pitch=lerp(this.input.pitch,enemy?Math.atan2(height(enemy.x,enemy.z)+1.29-up(p),d):pitch,.4)
+      if(enemy&&Math.abs(diff(desired,i.yaw))<.025&&k%7===0)i.fire=true
+    }
+    if(k===624)sim.reload(0)
+    this.drive(t,i)
+    if(t>=29&&!sim.saved&&dist(p,sim.prisoner)<3.3){
+      sim.interact(0)
+      if(sim.saved)this.events.rescueAt=rounded(t)
+    }
+    this.input=sim.inputs[0]=i
+    sim.step(STEP)
+    if(sim.status==='won'&&this.events.extractedAt==null)this.events.extractedAt=rounded(sim.time)
+    return i
+  }
+  advance(seconds,onEvent,view){
+    const end=Math.min(DURATION*30,Math.floor(seconds*30+1e-7))
+    while(this.tick<end){
+      if(this.tick===end-1)view?.remember()
+      this.step()
+      if(this.sim.events.length){
+        if(onEvent)for(const event of this.sim.events)onEvent(event)
+        this.sim.events.length=0
+      }
+    }
+    return this.input
+  }
+}
+
+const mib=n=>rounded(n/1048576,3)
+const heap=()=>Number.isFinite(performance.memory?.usedJSHeapSize)?mib(performance.memory.usedJSHeapSize):null
+const size=view=>{
+  const el=view.renderer.domElement||view.canvas
+  return {width:el.width,height:el.height}
+}
+const dimensions=r=>r.width+' × '+r.height
+const pretty=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})
+function rendererDetails(view){
+  const renderer=view.renderer
+  if(renderer.software)return {api:renderer.fast?'CPU · WebAssembly':'CPU · JavaScript',software:true,name:'Ridgeline software renderer'}
+  let name='Unavailable',vendor=null
+  try{
+    const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
+    name=gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL||gl.RENDERER)||name
+    vendor=gl.getParameter(ext?.UNMASKED_VENDOR_WEBGL||gl.VENDOR)||null
+  }catch{}
+  return {api:'WebGL 2',name,vendor,software:/swiftshader|llvmpipe|software|lavapipe|warp\b/i.test(name)?true:null}
+}
+
+// Count shared attributes and textures only once, including shader uniforms,
+// atlases and the terrain's generated shadow mask. The texture estimate is the
+// RGBA8-equivalent image allocation with mip levels, plus the sun atlas.
+export function sceneMemory(view){
+  const textures=new Map(),geometries=new Set(),materials=new Set(),buffers=new Set()
+  const attribute=a=>{const v=a?.data?.array||a?.array;if(v?.buffer)buffers.add(v.buffer)}
+  function texture(t,key){
+    if(t?.isTexture&&(!textures.has(t)||key.startsWith('env.')))textures.set(t,key)
+    else if(Array.isArray(t))for(const v of t)if(v?.isTexture)texture(v,key)
+  }
+  function material(m){
+    if(Array.isArray(m)){for(const v of m)material(v);return}
+    if(!m||materials.has(m))return
+    materials.add(m)
+    for(const key in m)texture(m[key],'material.'+key)
+    if(m.uniforms)for(const [name,u] of Object.entries(m.uniforms))texture(u?.value,'shader.'+name)
+  }
+  for(const root of [view.scene,view.hands]){
+    texture(root?.background,'background');texture(root?.environment,'environment')
+    root?.traverse(obj=>{
+      material(obj.material)
+      const g=obj.geometry
+      if(g&&!geometries.has(g)){
+        geometries.add(g);attribute(g.index)
+        for(const a of Object.values(g.attributes||{}))attribute(a)
+      }
+      attribute(obj.instanceMatrix);attribute(obj.instanceColor)
+    })
+  }
+  const env=view.env||{}
+  for(const [prefix,group] of [['env.',env],['env.cover.',env.cover],['env.atlases.',env.atlases],['env.textures.',env.textures]]){
+    if(!group)continue
+    for(const [key,value] of Object.entries(group)){
+      texture(value,prefix+key)
+      if(value?.isMaterial)material(value)
+    }
+  }
+  texture(view.shade,'actorShade')
+  for(const [key,u] of Object.entries(env.uniforms||{}))texture(u?.value,'shader.'+key)
+  // bakeSun owns two attachments. Its depth texture is also a shader uniform,
+  // so replace both aliases with the actual depth + R8 allocation just once.
+  const shadowBytes=env.shadowBytes||0
+  if(shadowBytes){
+    textures.delete(env.uniforms?.sunDepth?.value)
+    textures.delete(env.atlas?.depthTexture)
+    textures.delete(env.atlas?.texture)
+  }
+  const inventory=[]
+  let bytes=0,geometryBytes=0,unknown=0
+  for(const [t,name] of textures){
+    const before=bytes
+    const images=Array.isArray(t.image)?t.image:[t.image]
+    for(const image of images){
+      if(!image?.width||!image?.height){unknown++;continue}
+      let w=image.width,h=image.height,depth=image.depth||1
+      bytes+=w*h*depth*4
+      while(t.generateMipmaps&&(w>1||h>1||(t.isData3DTexture&&depth>1))){
+        w=Math.max(1,w>>1);h=Math.max(1,h>>1)
+        if(t.isData3DTexture)depth=Math.max(1,depth>>1)
+        bytes+=w*h*depth*4
+      }
+    }
+    inventory.push({name,width:images[0]?.width??null,height:images[0]?.height??null,
+      layers:images[0]?.depth||images.length,
+      mipmaps:!!t.generateMipmaps,estimatedMiB:mib(bytes-before)})
+  }
+  if(shadowBytes){
+    for(const [name,fraction] of [['env.atlas.depthTexture',.8],['env.atlas.texture',.2]]){
+      inventory.push({name,width:env.atlas?.width??null,height:env.atlas?.height??null,layers:1,
+        mipmaps:false,estimatedMiB:mib(shadowBytes*fraction)})
+    }
+    bytes+=shadowBytes
+  }
+  if(view.resolve){
+    const {width,height}=view.resolve.target
+    for(const name of ['resolve.color','resolve.depth']){
+      inventory.push({name,width,height,layers:1,mipmaps:false,estimatedMiB:mib(width*height*4)})
+      bytes+=width*height*4
+    }
+  }
+  for(const b of buffers)geometryBytes+=b.byteLength
+  const renderer=view.renderer,tracked=renderer.info?.memory
+  return {textureCount:inventory.length,estimatedTextureMiB:mib(bytes),unknownTextureSizes:unknown,textures:inventory,
+    shadowBytes,shadowAtlasMiB:mib(shadowBytes),
+    geometryCount:geometries.size,geometryBufferMiB:mib(geometryBytes),materials:materials.size,
+    rendererTextures:tracked?.textures??null,rendererGeometries:tracked?.geometries??null,
+    wasmArenaBytes:renderer.fast?.memory?.buffer?.byteLength??null,
+    wasmHeapMiB:renderer.fast?.memory?.buffer?mib(renderer.fast.memory.buffer.byteLength):null,
+    usedJSHeapMiB:heap()}
+}
+
+export function distribution(values){
+  const ordered=values.filter(Number.isFinite).sort((a,b)=>a-b),n=ordered.length
+  if(!n)return null
+  const median=(ordered[Math.floor((n-1)/2)]+ordered[Math.floor(n/2)])/2
+  return {median:rounded(median,3),p95:rounded(ordered[Math.ceil(n*.95)-1],3),max:rounded(ordered[n-1],3)}
+}
+export function summarizeFrames(frames){
+  if(!frames.length)return null
+  const metric=k=>distribution(frames.map(f=>f[k]))
+  const interval=metric('ms')
+  const min=frames.reduce((a,b)=>a.width*a.height<b.width*b.height?a:b)
+  const max=frames.reduce((a,b)=>a.width*a.height>b.width*b.height?a:b)
+  const span=frames.reduce((sum,f)=>sum+f.ms,0)
+  return {frames:frames.length,observedSeconds:rounded(span/1000,3),
+    medianFPS:rounded(1000/interval.median),averageFPS:rounded(1000*frames.length/span),
+    p95FrameMs:interval.p95,framesOver50ms:frames.filter(f=>f.ms>50).length,frameIntervalMs:interval,
+    cpuFrameMs:metric('cpu'),simulationMs:metric('simulation'),renderSubmitMs:metric('render'),
+    drawCalls:metric('calls'),triangles:metric('triangles'),
+    internalResolution:{min:{width:min.width,height:min.height},max:{width:max.width,height:max.height},
+      final:{width:frames.at(-1).width,height:frames.at(-1).height}}}
+}
+const frameInfo=view=>{
+  const info=view.renderer.info?.render
+  return {...size(view),calls:info?.calls??null,triangles:info?.triangles??null}
+}
+function navigation(){
+  const n=performance.getEntriesByType('navigation')[0]
+  return {type:n?.type||null,responseEndMs:rounded(n?.responseEnd),
+    firstContentfulPaintMs:rounded(performance.getEntriesByName('first-contentful-paint')[0]?.startTime),
+    htmlEncodedBytes:n?.encodedBodySize||null,htmlTransferBytes:n?.transferSize||null}
+}
+const stageLabel=t=>stageAt(Math.max(0,t))
+const cameraButtons=active=>cameraViews.map(k=>btn(cameras[k].label,'bench-'+k,'','slim '+(k===active?'selected':''))).join('')
+
+
+export class Benchmark{
+  constructor(app){
+    this.app=app;this.active=false;this.report=null;this.mode='idle'
+    this.startup={menuReadyMs:null,firstDeployToDrawMs:null,firstDeployToNextFrameMs:null}
+    this.diagnostics=false;this.recent=[]
+    this.event=e=>{
+      const a=this.app
+      a.view.event(e);a.sound.event(e);a.hud.event(e)
+    }
+    if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
+      this.prev=null;this.lastDiagDraw=0
+      if(document.hidden&&this.mode==='run')this.interruptions++
+    })
+  }
+  menuReady(){
+    this.startup.menuReadyMs??=rounded(clock())
+  }
+  deployStart(){
+    this.deployAt=clock();this.drawPending=true;this.lastDiagDraw=0
+    this.diagMemory=null;this.diagRenderer=null;this.recent=[];this.nextDiag=0
+  }
+  rendered(){
+    const a=this.app
+    if(this.drawPending){
+      this.drawPending=false
+      const since=clock()-this.deployAt
+      if(this.active)this.runDeployMs=rounded(since)
+      if(this.startup.firstDeployToDrawMs==null){
+        const stamp=this.deployAt
+        Object.assign(this.startup,{firstDeployToDrawMs:rounded(since),firstDeploySource:this.active?(this.mode==='camera'?'camera':'benchmark'):'mission',
+          firstDeployPreset:presets[a.settings.quality]||a.settings.quality})
+        requestAnimationFrame(()=>{this.startup.firstDeployToNextFrameMs=rounded(clock()-stamp)})
+      }
+    }
+    if(!this.diagnostics||!a.view?.sim)return
+    const at=clock(),v=a.view
+    if(this.lastDiagDraw&&at-this.lastDiagDraw<2000){
+      this.recent.push({ms:at-this.lastDiagDraw,cpu:at-(this.frameStart??at)})
+      if(this.recent.length>120)this.recent.shift()
+    }
+    this.lastDiagDraw=at
+    if(this.nextDiag>at)return
+    this.nextDiag=at+320
+    const r=this.diagRenderer??=rendererDetails(v)
+    const s=distribution(this.recent.map(f=>f.ms)),cpu=distribution(this.recent.map(f=>f.cpu))
+    const info=frameInfo(v)
+    if(!this.diagMemory||at>=this.nextMemory){
+      this.diagMemory=sceneMemory(v)
+      this.nextMemory=at+3000
+    }
+    const mem=this.diagMemory
+    this.diag.textContent=[
+      (presets[a.settings.quality]||a.settings.quality)+'   /   '+r.api+'   /   '+dimensions(info),
+      'FPS '+pretty(s?1000/s.median:null)+'    P95 '+pretty(s?.p95)+' ms    CPU '+pretty(cpu?.median)+' ms',
+      'Draw calls '+pretty(info.calls)+'    Triangles '+pretty(info.triangles),
+      'Textures ~'+pretty(mem.estimatedTextureMiB)+' MiB    Meshes '+pretty(mem.geometryBufferMiB)+' MiB',
+      (heap()!=null?'JS heap '+pretty(heap())+' MiB    ':'')+'F3 to hide',
+      r.name
+    ].join('\n')
+  }
+  toggle(){
+    this.diagnostics=!this.diagnostics
+    this.nextDiag=0;this.recent=[];this.lastDiagDraw=0;this.diagMemory=null
+    if(!this.diag){
+      this.diag=document.createElement('pre')
+      this.diag.id='bench-diag'
+      $('#app').append(this.diag)
+    }
+    this.diag.hidden=!this.diagnostics
+    if(this.diagnostics){
+      this.diag.textContent='Diagnostics enabled  /  F3 to hide'
+      if(!this.app.sim)toast('Diagnostics enabled for the next deployment.')
+    }
+  }
+  action(id){
+    const op=id.slice(6)
+    if(cameraViews.includes(op))return this.camera(op)
+    if(op==='run')this.run()
+    if(op==='stop')this.stop()
+    if(op==='clean'||op==='show')this.camera(this.viewKey,op==='clean')
+    if(op==='copy')this.copy()
+    if(op==='download'&&this.report)download('ridgeline-benchmark.json',JSON.stringify(this.report,null,2))
+  }
+  open(mode){
+    const a=this.app
+    if(this.active)this.stop()
+    if(a.net||a.sim||a.playtest||!['menu','settings'].includes(a.screen))return false
+    this.returnTo={screen:a.screen,history:a.history.slice(),unlocked:a.input.unlocked,
+      side:a.side,group:a.group,choice:a.choice}
+    this.mode=mode;this.active=true;this.prev=null;this.runDeployMs=null
+    a.input.unlocked=true
+    a.start(a.original,0,false,'scout')
+    if(!a.sim){this.stop();return false}
+    this.scene=a.sim
+    this.initial=a.sim.units.map(poseOf)
+    a.screen='benchmark';$('#app').dataset.screen='benchmark'
+    a.input.reset()
+    return true
+  }
+  stop(){
+    if(!this.active)return
+    const a=this.app,prev=this.returnTo
+    this.mode='idle';this.active=false;this.drawPending=false
+    this.track=null;this.initial=null;this.frames=null
+    if(this.scene&&a.sim===this.scene){a.sim=null;a.view?.clear()}
+    this.scene=null
+    a.history=prev.history;a.side=prev.side;a.group=prev.group;a.choice=prev.choice
+    a.input.unlocked=prev.unlocked
+    a.last=clock();a.acc=0;a.hud.reset();a.tapFire=false
+    $('#app').removeAttribute('data-bench')
+    a.show(prev.screen)
+  }
+  selectPose(id){
+    const a=this.app,v=a.view
+    this.viewKey=id
+    this.poseInput=placeCamera(this.scene,id,this.initial)
+    a.input.heading(this.scene.players[0])
+    v.kick=0;v.walk=0;v.step=0;v.crouch=0;v.aim=0;v.clock=0
+  }
+  camera(id='overlook',clean=false){
+    if(!cameraViews.includes(id))return false
+    if(this.mode!=='camera'&&!this.open('camera'))return false
+    this.clean=!!clean
+    this.selectPose(id)
+    $('#app').dataset.bench=clean?'clean':'camera'
+    $('#screen').innerHTML=clean?'<button class="bench-reveal" aria-label="Show camera controls" data-do="bench-show"></button>':
+      `<div class="bench-camera row wrap" aria-label="Reference views">
+        ${cameraButtons(id)}
+        ${btn('Hide UI','bench-clean','eye','slim','title="Click anywhere to restore controls"')}
+        ${btn('Back','bench-stop','close','slim')}
+      </div>`
+    this.draw(0,this.poseInput,!!clean)
+    return true
+  }
+  run(){
+    if(!this.open('warmup'))return false
+    this.elapsed=0;this.frames=[];this.interruptions=0;this.report=null
+    this.warmFrames=0;this.measurement=null;this.memory=[];this.viewKey=null
+    this.prev=null;this.lastLabel=-1
+    this.track=new RescueTrack(this.scene)
+    $('#app').dataset.bench='run'
+    $('#screen').innerHTML=`<section class="bench-progress">
+        <div class="row between"><span id="bench-phase">Warming up</span><span id="bench-time" class="mono">4 s</span>
+        ${btn('Stop','bench-stop','close','slim')}</div>
+        <div class="bench-track"><div id="bench-fill"></div></div>
+      </section>`
+    this.fill=$('#bench-fill');this.phase=$('#bench-phase');this.timer=$('#bench-time')
+    this.machine=rendererDetails(this.app.view)
+    this.selectPose('overlook')
+    return true
+  }
+  begin(){
+    this.selectPose('overlook');this.mode='run';this.elapsed=0
+    this.lastLabel=-1
+    this.memory.push({second:0,...sceneMemory(this.app.view)})
+    this.measurement={viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},
+      warmupSeconds:rounded(this.warmElapsed),warmupFrames:this.warmFrames,initialResolution:size(this.app.view)}
+    this.app.hud.reset()
+  }
+  draw(dt,input,clean=false){
+    const a=this.app
+    a.input.yaw=input.yaw;a.input.pitch=input.pitch;a.input.crouch=input.crouch
+    const alpha=this.mode==='run'&&this.track.tick?clamp(this.elapsed*30-this.track.tick,0,1):1
+    a.view.render(dt,input,0,0,alpha)
+    if(!clean){
+      a.hud.draw(Math.min(.25,dt))
+      if(this.mode==='run')a.sound.frame(this.scene.players[0],Math.min(.25,dt))
+    }
+    this.rendered()
+  }
+  progress(){
+    const tenth=Math.floor(this.elapsed*10)
+    if(tenth===this.lastLabel)return
+    this.lastLabel=tenth
+    const warm=this.mode==='warmup',duration=warm?WARM:DURATION
+    this.fill.style.transform='scaleX('+clamp(this.elapsed/duration,0,1)+')'
+    this.phase.textContent=warm?'Warming up':stageLabel(this.elapsed)
+    this.timer.textContent=warm?Math.ceil(duration-this.elapsed)+' s':Math.floor(this.elapsed)+' / 60 s'
+  }
+  frame(t){
+    if(!this.active&&!this.diagnostics)return false
+    const started=this.frameStart=clock()
+    if(!this.active)return false
+    if(this.mode==='results')return true
+    if(document.hidden){this.prev=null;return true}
+    const ms=this.prev==null?0:Math.max(0,t-this.prev)
+    this.prev=t
+    const dt=ms/1000
+    if(this.mode==='camera'){
+      this.draw(0,this.poseInput,this.clean)
+      return true
+    }
+    this.elapsed+=dt
+    if(this.mode==='warmup'){
+      if(this.elapsed<WARM||this.warmFrames<3){
+        const id=this.elapsed<WARM/3?'overlook':this.elapsed<2*WARM/3?'detail':'valley'
+        if(id!==this.viewKey)this.selectPose(id)
+        this.warmFrames++
+        this.draw(dt,this.poseInput)
+        this.progress()
+        return true
+      }
+      this.warmElapsed=this.elapsed
+      this.begin()
+      this.draw(0,this.track.input)
+      this.progress()
+      return true
+    }
+    const input=this.track.advance(this.elapsed,this.event,this.app.view)
+    const afterSim=clock()
+    this.draw(dt,input);this.progress()
+    const submitted=clock()
+    if(ms>0)this.frames.push({second:this.elapsed,ms,simulation:afterSim-started,render:submitted-afterSim,
+      cpu:submitted-started,...frameInfo(this.app.view)})
+    if(this.elapsed>=30&&this.memory.length===1)this.memory.push({second:rounded(this.elapsed),...sceneMemory(this.app.view)})
+    if(this.elapsed>=DURATION)this.finish()
+    return true
+  }
+  finish(){
+    const a=this.app,s=this.scene
+    const summary=summarizeFrames(this.frames)
+    this.memory.push({second:60,...sceneMemory(a.view)})
+    const changes={}
+    for(const key of ['textureCount','estimatedTextureMiB','geometryCount','geometryBufferMiB','usedJSHeapMiB','wasmHeapMiB']){
+      const first=this.memory[0][key],last=this.memory.at(-1)[key]
+      changes[key]=first==null||last==null?null:rounded(last-first,3)
+    }
+    this.report={
+      version:'ridgeline-rescue-1',createdUTC:new Date().toISOString(),
+      mission:s.map.name,durationSeconds:DURATION,
+      browser:navigator.userAgent,renderer:this.machine,
+      preset:presets[a.settings.quality]||a.settings.quality,adaptive:!!a.settings.adaptive,
+      fov:a.settings.fov,headMotion:!!a.settings.motion,
+      startup:{...navigation(),...this.startup,currentDeployToDrawMs:this.runDeployMs},
+      ...this.measurement,...summary,
+      finalViewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},
+      hiddenInterruptions:this.interruptions,diagnosticsVisible:this.diagnostics,
+      missionResult:{difficulty:s.difficulty,status:s.status,...this.track.events,...s.stats},
+      sceneMemory:this.memory,memoryChange:changes,
+      windows:Array.from({length:6},(_,i)=>({startSecond:i*10,...summarizeFrames(
+        this.frames.filter(f=>f.second>i*10&&(i===5||f.second<=(i+1)*10)))})),
+      notes:[
+        'The route advances in 1,800 fixed simulation steps. Frame intervals use animation timestamps after warm-up.',
+        'CPU timings include simulation, HUD and rendering submission. GPU execution time is not inferred.',
+        'Texture estimates include RGBA8 images, all array layers and generated mip levels, plus the directional shadow atlas (depth + R8). The WebAssembly arena is separate. No total device memory estimate is implied.',
+        'Memory changes compare the final sample to the warm scene. Lazy allocation and garbage collection can move these readings.',
+        'Startup is measured once per page. Browser caches may be warm. Hidden-tab time is excluded from the route.'
+      ]
+    }
+    this.frames=null;this.mode='results'
+    $('#app').dataset.bench='results'
+    this.results()
+  }
+  results(){
+    const r=this.report,m=r.sceneMemory.at(-1),range=r.internalResolution
+    const metric=(label,value)=>`<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`
+    const win=r.missionResult.status==='won'
+    $('#screen').innerHTML=head('Performance','60 s benchmark')+
+      `<section class="bench-report stack enters">
+        <div class="eyebrow">${esc(r.preset)} &nbsp; / &nbsp; ${esc(r.renderer.api)} &nbsp; / &nbsp; ${esc(dimensions(range.final))}</div>
+        <h2>${win?'Rescue complete':'Route complete'}</h2>
+        <p class="muted">${esc(r.mission)} · Scout · ${esc(r.renderer.name)} · ${r.frames.toLocaleString()} frames after ${r.warmupSeconds} s of warm-up</p>
+        <div class="bench-metrics">
+          ${metric('Median FPS',pretty(r.medianFPS))}
+          ${metric('95th percentile',pretty(r.p95FrameMs)+' ms')}
+          ${metric('Frames over 50 ms',pretty(r.framesOver50ms))}
+          ${metric('CPU median',pretty(r.cpuFrameMs?.median)+' ms')}
+          ${metric('Draw calls · median',pretty(r.drawCalls?.median))}
+          ${metric('Triangles · median',pretty(r.triangles?.median))}
+          ${metric('Textures · estimated',pretty(m.estimatedTextureMiB)+' MiB')}
+          ${metric('First deploy to draw',pretty(r.startup.firstDeployToDrawMs)+' ms')}
+          ${metric('Page to menu',pretty(r.startup.menuReadyMs)+' ms')}
+        </div>
+        <p class="muted">Internal resolution ranged from ${dimensions(range.min)} to ${dimensions(range.max)}.
+        ${r.renderer.software?'Software rendering was active. This result measures the current browser and CPU.':'These results apply to this browser and renderer.'}</p>
+        <div class="row wrap">
+          ${btn('Copy results','bench-copy','copy','primary')}
+          ${btn('Save JSON','bench-download','download')}
+          ${btn('Run again','bench-run','play')}
+          ${btn('Camera views','bench-overlook','eye')}
+        </div>
+        <textarea id="bench-data" readonly hidden rows="4" aria-label="Benchmark report"></textarea>
+      </section>`
+    $('#screen').scrollTop=0
+  }
+  async copy(){
+    if(!this.report)return
+    const report=JSON.stringify(this.report,null,2)
+    try{await navigator.clipboard.writeText(report);toast('Benchmark copied')}
+    catch{
+      const field=$('#bench-data')
+      if(!field)return
+      field.hidden=false;field.value=report;field.select()
+      let done=false
+      try{done=document.execCommand('copy')}catch{}
+      if(done){field.hidden=true;toast('Benchmark copied')}
+      else{field.focus();field.select();toast('Press Ctrl+C or ⌘C to copy the selected report.')}
+    }
+  }
+}

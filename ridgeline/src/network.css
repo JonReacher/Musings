@@ -1,0 +1,88 @@
+/* Cooperative briefing. All values are scoped so the same controls can be used
+   for the guest response, the host's approval and normal field settings. */
+.net-entry,.net-wait,.net-exchange {
+  width:min(100% - var(--margin)*2,1050px);
+  margin:auto;
+  padding-block:clamp(20px,5.5vh,72px);
+  display:flex;flex-direction:column;gap:clamp(17px,3.35vh,39px)
+}
+.net-entry .hero,.net-wait .hero{font-size:clamp(3.45rem,6.1vw,6.5rem)}
+.net-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:1.4rem}
+.net-intro p,.net-wait p{font-size:clamp(1.05rem,1.35vw,1.22rem);color:#d6ddd7;max-width:52ch}
+.net-name{width:min(34%,19rem);flex:none;display:grid!important;grid-template-columns:1fr auto}
+.net-name span{color:#92a49c;font-size:.78rem;letter-spacing:.05em;text-transform:none}
+.net-name input{grid-column:1/-1}
+.net-options{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(18px,2.4vw,36px)}
+.net-entry .net-option{display:flex;flex-direction:column;gap:clamp(13px,1.65vh,20px);min-width:0;
+  background:linear-gradient(113deg,#21302cc7,#14201fe8);border-top:2px solid #78dbb0b0}
+.net-entry .net-option:nth-child(2){border-top-color:#87c7ffb0}
+.net-option h2{font-size:clamp(1.65rem,2.6vw,2.65rem)}
+.net-option p{color:#c5d0c9;font-size:1.1rem;max-width:34ch}
+.net-option .net-push{flex:1;justify-content:end}
+.net-option #net-join-code{font:400 1.25rem var(--mono);letter-spacing:.18em;text-transform:uppercase;border-color:#b3cfc75e}
+.net-entry input::placeholder{color:#acbbb29e}
+.net-fine{display:flex;gap:clamp(15px,4vw,72px);align-items:start;justify-content:space-between}
+.net-fine p{max-width:60ch;font-size:.95rem}
+.net-manual{flex:none;max-width:100%}
+.net-manual .row{margin-top:12px}
+.net-manual>button{font-weight:600;color:var(--warm)}
+.net-manual>button::before{content:'▸';margin-right:.5rem}
+.net-manual>button[aria-expanded=true]{color:var(--ink)}
+.net-manual>button[aria-expanded=true]::before{content:'▾'}
+.net-mode{display:inline-flex;gap:.37rem;align-items:center;color:var(--sky);font:600 .96rem var(--body)}
+.net-mode:hover{color:var(--ink)}
+.net-slots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.net-slots .net-slot{padding:.32rem 0;text-align:center;font:400 1.25rem var(--mono);background:#101a18}
+.net-slots .net-slot:focus{outline:2px solid var(--warm)}
+.net-pad-help{font:500 .93rem var(--body);text-transform:none;letter-spacing:0;color:#d6ddd7}
+.net-alert{color:#ffc6a3;border-left:3px solid #f19d67;background:#2f211dcc;padding:.7rem 1rem}
+.net-wait{width:min(100% - var(--margin)*2,720px)}
+.net-wait h2{font-size:clamp(3.3rem,5.5vw,6rem)}
+.net-check{width:min(100%,490px);display:flex;align-items:center;justify-content:space-between;gap:16px;
+  padding:.8rem 1.2rem;background:#192420c4;border-block:1px solid var(--line2)}
+.net-check b,.net-request b{font:400 2rem var(--mono);letter-spacing:.12em;color:var(--warm)}
+.net-exchange.pane{width:min(100% - var(--margin)*2,640px);padding:clamp(1.1rem,3vw,2rem);margin-block:auto}
+.net-exchange textarea{width:100%;font:400 .91rem/1.5 var(--mono);text-transform:none;letter-spacing:0;resize:vertical}
+.net-lobby.brief-layout{gap:clamp(28px,5vw,100px)}
+.net-lobby .hero{font-size:clamp(2.75rem,min(5.2vw,10vh),5.1rem);overflow-wrap:anywhere}
+.net-lobby .brief-panel{gap:clamp(12px,1.85vh,21px)}
+.net-lobby .brief-map{width:min(44vw,62vh)}
+.net-lobby .brief-map .net-tip{text-align:center}
+.net-invite,.net-request{padding:.8rem 1rem;background:#16251dd1;border-left:3px solid var(--sea)}
+.net-invite{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.net-invite .mono{color:#c3cec6}
+.net-invite strong{display:block;font:400 clamp(1.45rem,2.1vw,2rem)/1.17 var(--mono);letter-spacing:.065em;color:var(--sea);user-select:text;white-space:nowrap}
+.net-invite .btn.slim{padding-inline:.72rem}
+.net-roster{display:flex;align-items:center;gap:.86rem;padding:.68rem .1rem;border-top:1px solid var(--line)}
+.net-lead{display:grid;place-items:center;width:39px;aspect-ratio:1;border:1px solid currentColor;
+  font:600 1.5rem var(--cond);background:#1e302c80}
+.net-roster b{display:flex;align-items:center;gap:.6rem;line-height:1.2;font-size:1.13rem;overflow-wrap:anywhere}
+.net-roster small{font:400 .75rem var(--mono);color:var(--muted);letter-spacing:.06em}
+.net-open{color:var(--muted);border-block:1px solid var(--line);padding-block:1rem}
+.net-open .icon{color:var(--sky);margin-inline:.5rem}
+.net-request.stack{background:#352c1eb0;border-color:var(--warm);gap:.47rem}
+.net-request strong{font-size:1.16rem;overflow-wrap:anywhere}
+.net-request b{font-size:1.36rem}.net-request p{font-size:.98rem;color:var(--muted)}
+.net-remove.btn{align-self:flex-start;background:none;border:none;padding:0;min-height:26px;color:var(--muted)}
+.net-remove.btn:hover{color:var(--red);background:none}
+@media(max-width:1010px){
+ .net-lobby .brief-map{width:40vw;min-width:310px}.net-invite .btn.slim{padding-inline:.55rem}
+}
+@media(max-width:780px){
+ .net-lobby .brief-map{width:min(87vw,530px);min-width:0}
+ .net-intro,.net-fine{align-items:start;flex-direction:column}
+ .net-name{width:min(100%,410px)}
+ .net-options{grid-template-columns:1fr}
+ .net-option .net-push:empty{display:none}
+ .net-request .row,.net-check{flex-wrap:wrap}
+ .net-lobby .mono{font-size:.75rem}
+}
+@media(max-height:740px){
+ .net-intro .stack{gap:.55rem}.net-intro .hero{font-size:3.5rem}
+ .net-entry,.net-wait{padding-block:18px;gap:1.1rem}
+ .net-entry .net-option{gap:.68rem;padding:1.2rem 1.45rem}
+ .net-entry .net-option h2{font-size:1.9rem}
+ .net-lobby .brief-panel{gap:10px}.net-lobby .hero{font-size:3.15rem}
+ .net-roster{padding-block:.5rem}.net-invite{padding:.6rem .9rem}
+ .net-open{padding-block:.7rem}
+}

@@ -1,0 +1,928 @@
+import {$,btn,head,esc,ico,toast} from './ui.js'
+import {checkMission,clamp,diff,lerp,PI} from './world.js'
+import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint} from './sim.js'
+import {actions,targeted} from './orders.js'
+import {Chart} from './cartography.js'
+import {Relay,hasRelay} from './relay.js'
+
+// One host, one invited guest. The signalling service only introduces peers.
+// The optional hosted relay implements the same ordered message interface.
+const VERSION=1,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const ROOM_PREFIX='ridgeline-1-'
+const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9
+const refusals={
+  full:'This lobby already has two players or a request in progress.',
+  version:'Load the same version of Ridgeline as the host.',
+  timeout:'The request expired. Ask the host to approve a new one.',
+  declined:'The host declined the request.'
+}
+const pad=(x,n=4)=>String(x).padStart(n,'0')
+const now=()=>performance.now()
+const num=(v,a,b,d=0)=>Number.isFinite(v)?clamp(v,a,b):d
+const oneOf=(v,choices,d)=>typeof v==='string'&&Object.hasOwn(choices,v)?v:d
+const letterCode=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),byte=>ALPHABET[byte&31]).join('')
+export const inviteCode=()=>{let code;do{code=letterCode(8)}while(code[0]==='Z');return code}
+export const cleanCode=value=>{
+  const raw=String(value||'').trim().replace(/^.*#join=/i,'').replace(/[\s-]/g,'').toUpperCase()
+  return raw.length===8&&[...raw].every(ch=>ALPHABET.includes(ch))?raw:''
+}
+const formatCode=code=>code?code.slice(0,4)+'-'+code.slice(4):''
+const callSign=(raw,otherwise)=>typeof raw==='string'?raw.replace(/[^\p{L}\p{N} _.~-]/gu,'').trim().slice(0,16)||otherwise:otherwise
+const notice=(str,ms=3200)=>{if(typeof document!=='undefined'&&$('#notice'))toast(str,ms)}
+function send(channel,packet){
+  if(!channel?.open)return false
+  try{
+    const payload=JSON.stringify(packet)
+    if(payload.length>MAX_PACKET)return false
+    channel.send(payload)
+    return true
+  }catch{return false}
+}
+function channelFor(dc){
+  const wrapper={
+    get open(){return dc.readyState==='open'},
+    on(name,fn){dc.addEventListener(name==='data'?'message':name,e=>fn(name==='data'?e.data:e))},
+    send:msg=>dc.send(msg),
+    close:()=>dc.close(),
+    dataChannel:dc
+  }
+  return wrapper
+}
+async function peerLib(){
+  const library=await import('peerjs')
+  return library.Peer?library:library.default
+}
+// For restrictive networks without a WebSocket connection to the broker,
+// the two players can exchange the browser's offer and reply themselves.
+function readExchange(text,type){
+  const raw=String(text).replace(/\s/g,'')
+  if(!raw.startsWith('RG1.')||raw.length>32768)throw Error('Invalid connection text.')
+  const desc=JSON.parse(atob(raw.slice(4)))
+  if(desc?.type!==type||typeof desc.sdp!=='string'||!/^v=0\r?\n/.test(desc.sdp)||!/^m=application /m.test(desc.sdp)||/^m=(?:video|audio) /m.test(desc.sdp))throw Error('Unexpected connection type.')
+  return {type,sdp:desc.sdp}
+}
+async function makeExchange(pc,desc){
+  await pc.setLocalDescription(desc)
+  if(pc.iceGatheringState!=='complete'){
+    await new Promise(resolve=>{
+      const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve()}
+      const check=()=>{if(pc.iceGatheringState==='complete'||pc.signalingState==='closed')done()}
+      const timer=setTimeout(done,6800)
+      pc.addEventListener('icegatheringstatechange',check)
+      check()
+    })
+  }
+  if(!pc.localDescription?.sdp.includes('a=candidate:'))throw Error('No route available.')
+  return 'RG1.'+btoa(JSON.stringify({type:desc.type,sdp:pc.localDescription.sdp}))
+}
+
+function inputPacket(i,seq){
+  return [seq,Math.round(i.x*1000),Math.round(i.z*1000),Math.round(i.yaw*10000),Math.round(i.pitch*10000),
+    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)]
+}
+export function decodeInput(data){
+  if(!Array.isArray(data)||data.length!==6||!data.every(Number.isSafeInteger)||data[0]<=0)return null
+  const [seq,x,z,yaw,pitch,b]=data
+  return {seq,x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
+    pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8)}
+}
+function applyCommand(sim,cmd,args){
+  // Accept order targets, never actor positions, outcomes or arbitrary calls.
+  if(sim.status!=='live'||!Array.isArray(args))return
+  if(cmd==='reload'){sim.reload(1);return}
+  if(cmd==='interact'){sim.interact(1);return}
+  if(cmd!=='order')return
+  const [group,id,p,queue]=args
+  if(![0,1,2].includes(group)||!oneOf(id,actions,null)||id.startsWith('@'))return
+  const pt=sanitizePoint(p)
+  if(!pt&&targeted.includes(id))return
+  if(pt&&Number.isSafeInteger(p.id))pt.id=p.id
+  sim.order(1,group,id,pt,queue===true)
+}
+const quant=(v,s=100)=>Math.round((v||0)*s)
+function packUnit(u){
+  return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
+    (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0),
+    quant(u.moving,10),quant(u.known,10),quant(u.alert),quant(u.flash),quant(u.hit),
+    u.target??-1,u.rescue??-1,
+    ...(u.role==='leader'?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload),quant(u.cool),quant(u.hurtAngle,1000),quant(u.revive),quant(u.down)]:[])]
+}
+export function snapshot(sim,ack){
+  return {t:'state',ack,time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
+    teams:sim.teams,pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),
+    alert:quant(sim.alertUntil),danger:quant(sim.danger),seen:sim.seen,noise:quant(sim.noise)}
+}
+function readOrders(raw){
+  const o=orders()
+  if(!raw)return o
+  o.mode=oneOf(raw.mode,modes,'hold');o.formation=oneOf(raw.formation,formations,'wedge')
+  o.roe=oneOf(raw.roe,roes,'return');o.spacing=num(raw.spacing,.5,2,1)
+  for(const key of ['sneak','ready','cover','deployed'])o[key]=!!raw[key]
+  o.mark=sanitizePoint(raw.mark);o.until=num(raw.until,0,1e8)
+  if(Array.isArray(raw.points))o.points=raw.points.slice(0,6).map(sanitizePoint).filter(Boolean)
+  if(raw.staged&&oneOf(raw.staged.cmd,actions,null))o.staged={cmd:raw.staged.cmd,p:sanitizePoint(raw.staged.p),queue:!!raw.staged.queue}
+  if(Number.isInteger(raw.target))o.target=raw.target
+  return o
+}
+// The host is authoritative for movement, ammo, stealth, AI and the prisoner.
+// Guests predict only their own input and replay unacknowledged steps on correction.
+export class Replica {
+  constructor(sim){
+    this.sim=sim;this.seq=0;this.pending=[];this.targets=[];this.age=0;this.shotAt=-1;this.initial=true
+    this.predictedShots=[]
+    this.correction={x:0,z:0}
+  }
+  predict(i,dt){
+    const p=this.sim.players[1],packet=inputPacket(i,++this.seq)
+    const local=decodeInput(packet)
+    this.pending.push({input:local,dt})
+    if(this.pending.length>48)this.pending.shift()
+    if(p.hp>0){
+      movePlayer(this.sim.world,p,local,dt)
+      const fraction=1-Math.exp(-dt*18)
+      this.sim.world.move(p,this.correction.x*fraction,this.correction.z*fraction)
+      this.correction.x*=1-fraction;this.correction.z*=1-fraction
+    }
+    for(const u of this.sim.units){
+      if(u!==p&&this.targets[u.id]){
+        const target=this.targets[u.id],mix=1-Math.exp(-dt*21)
+        u.x=lerp(u.x,target.x,mix);u.z=lerp(u.z,target.z,mix)
+        u.yaw+=diff(target.yaw,u.yaw)*mix
+      }
+      for(const k of ['flash','hit','cool','reload'])if(u[k]>0)u[k]=Math.max(0,u[k]-dt)
+    }
+    this.age+=dt
+    if(p.hp>0&&p.ammo>0&&p.reload<=0&&p.cool<=0&&local.fire&&this.age-this.shotAt>=.126){
+      // Recoil and audio happen now. Only server hits, damage and ammo are accepted.
+      this.shotAt=this.age
+      this.predictedShots.push(local.seq)
+      if(this.predictedShots.length>12)this.predictedShots.shift()
+      this.sim.emit('shot',{id:p.id,predicted:true})
+    }
+    return packet
+  }
+  accept(data){
+    const sim=this.sim,p=sim.players[1]
+    if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
+    for(let j=0;j<sim.units.length;j++){
+      const vals=data.units[j]
+      if(!Array.isArray(vals)||vals.length!==(sim.units[j].role==='leader'?20:12)||!vals.every(Number.isFinite))return false
+    }
+    sim.time=num(data.time,0,1e10)/100;sim.status=data.state
+    sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
+    sim.seen=!!data.seen;sim.saved=!!data.saved;sim.escort=[0,1].includes(data.escort)?data.escort:null
+    sim.progress=num(data.progress,0,200)/100
+    for(const key of Object.keys(sim.stats))sim.stats[key]=num(data.stats?.[key],0,1e9)
+    sim.teams=sim.teams.map((side,n)=>side.map((_,j)=>readOrders(data.teams?.[n]?.[j])))
+    sim.pings=[0,1].map(j=>{
+      const ping=data.pings?.[j],loc=sanitizePoint(ping)
+      if(!loc)return null
+      return {...loc,kind:['danger','mark','rally'].includes(ping.kind)?ping.kind:'mark',
+        life:num(ping.life,0,12),id:Number.isSafeInteger(ping.id)?ping.id:null}
+    })
+    this.pending=this.pending.filter(item=>item.input.seq>data.ack)
+    this.predictedShots=this.predictedShots.filter(seq=>seq>data.ack)
+    for(const u of sim.units){
+      const [x,z,yaw,hp,b,moving,known,alert,flash,hit,target,rescue,pitch,ammo,reserve,reload,cool,hurt,revive,down]=data.units[u.id]
+      const next={x:num(x,-8000,8000)/100,z:num(z,-8000,8000)/100,yaw:yaw/1000}
+      u.hp=num(hp,0,100);u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
+      u.moving=num(moving,0,90)/10;u.known=num(known,0,180)/10;u.alert=num(alert,0,100)/100
+      u.flash=num(flash,0,20)/100;u.hit=num(hit,0,55)/100
+      u.target=sim.units[target]?.id??null;u.rescue=sim.units[rescue]?.id??null
+      if(u.role==='leader'){
+        if(u!==p||this.initial)u.pitch=num(pitch,-1500,1500)/1000
+        u.ammo=num(ammo,0,30);u.reserve=num(reserve,0,150)
+        u.reload=num(reload,0,400)/100;u.cool=num(cool,0,400)/100;u.hurtAngle=hurt/1000
+        u.revive=num(revive,0,400)/100;u.down=num(down,0,1e10)/100
+      }
+      if(u!==p){
+        if(this.initial||u.hp===0||Math.hypot(next.x-u.x,next.z-u.z)>3.2)Object.assign(u,next)
+        this.targets[u.id]=next
+      }else{
+        if(u.hp>0)for(const tick of this.pending)movePlayer(sim.world,next,tick.input,tick.dt)
+        const dx=next.x-p.x,dz=next.z-p.z
+        if(this.initial||u.hp===0||Math.abs(dx)+Math.abs(dz)>1.1){
+          p.x=next.x;p.z=next.z;this.correction={x:0,z:0}
+        }else this.correction={x:dx,z:dz}
+        if(this.initial)p.yaw=next.yaw
+      }
+    }
+    this.initial=false
+    return true
+  }
+}
+
+
+// Lobby and game use the same channel. A pending request cannot send orders,
+// receive a mission, reserve the room after denial, or replace an approved guest.
+export class Online {
+  constructor(app){
+    this.app=app;this.stage='entry';this.role='';this.connected=false;this.approved=false
+    this.localName='';this.opponent='';this.code='';this.ticket='';this.latency=0
+    this.channels=new Set();this.expiry=new Map();this.denied=new WeakSet()
+    this.peer=null;this.partner=null;this.pending=null
+    this.generation=0;this.ready=false;this.revision=0;this.lastSeen=0
+    this.map=null;this.level='regular';this.lastError='';this.direct=false
+    this.invite='';this.requestedCode='';this.session=0;this.suspended=false
+    if(typeof location!=='undefined'&&/^#join=/i.test(location.hash)){
+      this.requestedCode=cleanCode(location.hash)
+      if(!this.requestedCode)this.lastError='This invite needs the full eight-character lobby code.'
+      try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+    }
+    this.dial=app.pad&&!this.requestedCode
+  }
+  show(){
+    this.render()
+  }
+  back(){
+    if(this.stage!=='entry'){
+      if(this.suspended){this.app.leave();return}
+      const code=this.role==='guest'?this.code:this.requestedCode
+      this.reset();this.requestedCode=code;this.render()
+      return
+    }
+    this.destroy();this.app.net=null
+    this.app.show(this.app.history.pop()||'menu')
+  }
+  destroy(){
+    this.generation++
+    clearTimeout(this.timeout);clearTimeout(this.reconnect);clearInterval(this.heartbeat)
+    for(const handle of this.expiry.values())clearTimeout(handle)
+    this.expiry.clear()
+    this.app.waiting=false;this.connected=false;this.approved=false
+    this.partner=null;this.pending=null
+    this.relay?.destroy();this.relay=null
+    for(const channel of this.channels){this.channels.delete(channel);try{channel.close()}catch{}}
+    this.pc?.close();this.pc=null
+    const peer=this.peer;this.peer=null;peer?.destroy()
+  }
+  reset(){
+    this.destroy()
+    this.stage='entry';this.role='';this.lastError='';this.opponent='';this.ready=false
+    this.map=null;this.code='';this.direct=false;this.invite='';this.latency=0;this.transit=null;this.ticket=''
+    this.suspended=false;this.ticks=0;this.streaming=false;this.signallerDown=false
+    this.session=0;this.revision=0;this.busy=false
+  }
+  fail(message){
+    const retry=this.role==='guest'?this.code:''
+    if(this.connected||this.suspended){
+      this.app.leave()
+      notice(message,6500)
+      return
+    }
+    this.reset();this.requestedCode=retry;this.lastError=message;this.render()
+  }
+  arm(ms,message){
+    clearTimeout(this.timeout)
+    this.timeout=setTimeout(()=>this.fail(message),ms)
+  }
+  watch(channel,delay,callback){
+    clearTimeout(this.expiry.get(channel))
+    this.expiry.delete(channel)
+    if(!callback)return
+    this.expiry.set(channel,setTimeout(()=>{
+      this.expiry.delete(channel)
+      if(this.channels.has(channel))callback()
+    },delay))
+  }
+  decline(channel,reason){
+    if(this.denied.has(channel))return
+    this.denied.add(channel)
+    // Leave a short window for the peer to receive the reason before closing.
+    this.watch(channel,channel.relay?1900:250,()=>channel.close())
+    send(channel,{t:'refuse',reason})
+  }
+  async open(host,code='',direct=false,viaSite=false){
+    this.reset()
+    const relayed=!direct&&hasRelay()&&(host?viaSite:code[0]==='Z')
+    this.role=host?'host':'guest';this.code=host&&!direct?(relayed?'Z'+letterCode(7):inviteCode()):code
+    this.localName=callSign(this.app.settings.callsign,host?'Alpha':'Bravo')
+    this.direct=direct;this.map=host?this.app.library[this.app.choice]:null
+    this.level=oneOf(this.app.settings.difficulty,LEVELS,'regular')
+    this.stage=direct?'exchange':'connecting'
+    this.ticket=pad(crypto.getRandomValues(new Uint32Array(1))[0]%10000)
+    this.render()
+    if(!host&&!direct&&code[0]==='Z'&&!relayed){
+      this.fail('This code uses the site relay. Open your partner’s hosted game link to join.')
+      return
+    }
+    if(relayed){
+      this.relay=new Relay(this,host,this.code)
+      await this.relay.start()
+      return
+    }
+    const stamp=this.generation
+    if(typeof RTCPeerConnection==='undefined'){
+      this.fail(hasRelay()?host?'WebRTC is disabled. Choose Host via site relay.':'WebRTC is disabled. Ask your partner to host via site relay and share the new code.':
+        'This browser has WebRTC disabled. Use a current desktop browser with WebRTC enabled.')
+      return
+    }
+    try{
+      const {Peer,util}=await peerLib()
+      if(this.generation!==stamp)return
+      if(direct){await this.createDirect(host,util.defaultConfig,stamp);return}
+      // Generate both IDs locally to avoid the broker's extra ID lookup.
+      const peer=this.peer=new Peer(host?ROOM_PREFIX+this.code:ROOM_PREFIX+'p-'+letterCode(16),{
+        secure:true,debug:0,token:letterCode(30),config:util.defaultConfig
+      })
+      const retry=hasRelay()?host?'Choose Host via site relay.':'Ask the host to create a site relay lobby.':'Retry or use a manual connection.'
+      this.arm(16000,'The lobby service did not respond. '+retry)
+      peer.on('open',()=>{
+        if(this.peer!==peer)return
+        this.signallerDown=false
+        if(host){
+          if(this.stage==='connecting'){clearTimeout(this.timeout);this.stage='lobby'}
+          this.render()
+        }else if(this.stage==='connecting'){
+          this.stage='joining';this.render()
+          const channel=peer.connect(ROOM_PREFIX+code,{serialization:'raw',reliable:true})
+          this.bind(channel)
+          this.arm(20000,hasRelay()?'No direct route. Ask your partner to host via site relay and share the new code.':'Could not reach that host. Check the code and keep both windows open. You can also connect manually.')
+        }
+      })
+      peer.on('connection',channel=>{
+        if(this.peer!==peer||!host||channel.serialization!=='raw'||this.channels.size>=6){channel.close();return}
+        this.bind(channel)
+      })
+      peer.on('error',err=>{
+        if(this.peer!==peer)return
+        if(this.partner?.open)return // A live data channel does not depend on the broker.
+        if(host&&this.stage==='lobby'&&['webrtc','peer-unavailable','connection-closed'].includes(err.type))return
+        if(host&&this.stage==='lobby'&&['network','socket-error','socket-closed'].includes(err.type)){
+          this.signallerDown=true;this.render()
+          return
+        }
+        const why={
+          'peer-unavailable':'No lobby found. Ask the host to open the lobby and check your code.',
+          'unavailable-id':'That code was just taken. Create a new lobby to get another one.',
+          'browser-incompatible':'This browser cannot open a WebRTC channel.',
+          'webrtc':'The two computers could not connect. '+retry
+        }[err.type]
+        this.fail(why||'The lobby service is unreachable. '+retry)
+      })
+      peer.on('disconnected',()=>{
+        if(this.peer!==peer||!host)return
+        this.signallerDown=true;this.render()
+        clearTimeout(this.reconnect)
+        this.reconnect=setTimeout(()=>{
+          if(this.peer===peer&&peer.disconnected&&!peer.destroyed)try{peer.reconnect()}catch{}
+        },2300)
+      })
+    }catch(error){
+      if(this.generation===stamp)this.fail(direct?
+        error.message==='No route available.'?'No WebRTC route is available. Try another network or browser.':'Could not prepare a direct connection. Check browser WebRTC support and retry.':
+        'Could not create the lobby. Check your connection or use the manual option.')
+    }
+  }
+  async createDirect(host,config,stamp){
+    const pc=this.pc=new RTCPeerConnection(config)
+    pc.addEventListener('connectionstatechange',()=>{
+      if(this.pc===pc&&pc.connectionState==='failed'&&!this.connected)this.fail('No WebRTC route between these computers. Try another network.')
+    })
+    if(host){
+      const dc=pc.createDataChannel('ridgeline',{ordered:true})
+      this.bind(channelFor(dc))
+      const invite=await makeExchange(pc,await pc.createOffer())
+      if(this.generation===stamp)this.invite=invite
+    }else pc.ondatachannel=e=>{if(this.pc===pc&&e.channel.label==='ridgeline')this.bind(channelFor(e.channel))}
+    if(this.generation===stamp)this.render()
+  }
+  async acceptExchange(value){
+    const host=this.role==='host',pc=this.pc
+    if(!pc||this.busy||pc.remoteDescription)return
+    this.busy=true
+    try{
+      const desc=readExchange(value,host?'answer':'offer')
+      await pc.setRemoteDescription(desc)
+      if(!host){
+        const invite=await makeExchange(pc,await pc.createAnswer())
+        if(this.pc===pc){this.invite=invite;this.render()}
+      }else if(this.pc===pc&&this.stage==='exchange'){
+        this.stage='joining';this.render()
+        this.arm(22000,'No direct connection. Exchange a fresh offer and reply, or try a different network.')
+      }
+    }catch{
+      if(this.pc===pc){
+        if(pc.remoteDescription)this.fail('No WebRTC route could be established. Make a new offer and try again.')
+        else notice('Paste the complete '+(host?'reply':'offer')+' from your partner.')
+      }
+    }finally{if(this.pc===pc)this.busy=false}
+  }
+  bind(channel){
+    if(!channel)return
+    this.channels.add(channel)
+    if(this.role==='host'&&!this.direct)this.watch(channel,25000,()=>channel.close())
+    const open=()=>{
+      if(!this.channels.has(channel))return
+      if(this.role==='host'){
+        if(this.partner||this.pending){this.decline(channel,'full');return}
+        this.watch(channel,channel.relay?18000:8000,()=>channel.close())
+      }else{
+        if(this.partner&&this.partner!==channel){channel.close();return}
+        this.partner=channel
+        this.stage='requested';this.render()
+        this.arm(95000,'The host did not answer. Check with your partner and try again.')
+        send(channel,{t:'ask',v:VERSION,who:this.localName,ticket:this.ticket})
+      }
+    }
+    channel.on('data',raw=>{
+      if(!this.channels.has(channel)||this.denied.has(channel)||!channel.open||typeof raw!=='string'||raw.length>MAX_PACKET)return
+      let p
+      try{p=JSON.parse(raw)}catch{return}
+      if(!p||typeof p.t!=='string')return
+      this.receive(channel,p)
+    })
+    channel.on('close',()=>this.closed(channel))
+    channel.on('error',()=>{this.closed(channel);channel.close()})
+    if(channel.open)open()
+    else channel.on('open',open)
+  }
+  closed(channel){
+    if(!this.channels.delete(channel))return
+    this.watch(channel)
+    if(this.pending===channel){
+      this.pending=null;this.opponent='';this.ticket=''
+      if(this.direct)this.fail('The requester left. Create a fresh manual invitation.')
+      else this.render()
+      return
+    }
+    if(this.partner!==channel)return
+    this.partner=null;this.approved=false;this.opponent='';this.ready=false
+    clearInterval(this.heartbeat);clearTimeout(this.timeout)
+    if(this.role==='host'&&!this.direct&&(this.peer||this.relay)){
+      this.ticket='';this.stage='lobby';this.streaming=false
+      if(this.connected){
+        this.suspended=true;this.connected=false;this.app.waiting=false
+        this.app.radial?.close();this.app.show('online')
+      }
+      this.render();notice('Bravo disconnected. Your lobby is open for a new request.')
+      return
+    }
+    this.fail('The connection closed. Return to Online co-op to join a lobby.')
+  }
+  receive(channel,p){
+    const host=this.role==='host'
+    if(host&&p.t==='ask'){
+      if(channel===this.partner||channel===this.pending)return
+      if(this.partner||this.pending||this.connected){this.decline(channel,'full');return}
+      if(p.v!==VERSION||typeof p.ticket!=='string'||!/^\d{4}$/.test(p.ticket)){this.decline(channel,'version');return}
+      clearTimeout(this.timeout)
+      this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
+      this.stage='lobby';this.render();this.app.sound?.tick(true)
+      this.watch(channel,90000,()=>{if(this.pending===channel)this.reject('timeout')})
+      return
+    }
+    if(this.partner!==channel)return
+    if(!host&&p.t==='refuse'&&!this.approved){
+      this.fail(refusals[oneOf(p.reason,refusals,'declined')])
+      return
+    }
+    if(!host&&p.t==='manifest'&&!this.connected){this.manifest(p);return}
+    if(!host&&p.t==='chunk'&&this.transit&&!this.connected){this.receiveMap(p);return}
+    if(!this.approved)return
+    this.lastSeen=now()
+    if(this.streaming)this.app.waiting=false
+    if(p.t==='ping'){if(Number.isFinite(p.time))send(channel,{t:'pong',time:p.time});return}
+    if(p.t==='pong'&&Number.isFinite(p.time)){this.latency=Math.round(num(now()-p.time,0,9999));return}
+    if(host&&p.t==='ready'&&p.id===this.revision&&!this.connected){
+      this.ready=p.ready===true;this.render();this.app.sound?.tick(true);return
+    }
+    if(!host&&p.t==='start'&&p.id===this.revision&&Number.isSafeInteger(p.session)&&p.session>this.session){
+      // A Ready cancellation may cross a Deploy message. Keep both peers in the
+      // lobby instead of leaving the host waiting for a load that never starts.
+      if(!this.ready&&!this.connected){send(channel,{t:'cancel',session:p.session});return}
+      this.session=p.session;this.launch(1,p.resume===true)
+      if(this.connected)send(channel,{t:'loaded',session:this.session})
+      return
+    }
+    if(!this.connected||p.session!==this.session)return
+    if(host&&p.t==='cancel'&&!this.streaming){
+      clearTimeout(this.timeout)
+      this.connected=false;this.ready=false;this.suspended=this.resuming
+      this.stage='lobby';this.app.waiting=false
+      if(!this.suspended){this.app.sim=null;this.app.view?.clear()}
+      this.app.show('online')
+      notice('Bravo canceled ready. Wait for them to ready up again.')
+      return
+    }
+    if(host&&p.t==='loaded'&&!this.streaming){
+      clearTimeout(this.timeout);this.streaming=true;this.app.waiting=false
+      this.sendState();return
+    }
+    if(host&&this.streaming){
+      if(p.t==='input'){
+        const data=decodeInput(p.i)
+        if(data&&data.seq>this.lastSeq){
+          this.lastSeq=data.seq;this.queue.push(data)
+          if(this.queue.length>(this.relay?18:MAX_QUEUE)&&this.queue.shift().fire)this.queue[0].fire=true
+        }
+      }else if(p.t==='action'&&this.allowAction())applyCommand(this.app.sim,p.name,p.args)
+    }else if(!host){
+      if(p.t==='state'&&this.replica.accept(p)){
+        if(!this.streaming&&this.resuming)this.app.input.heading(this.app.sim.players[1])
+        clearTimeout(this.timeout);this.app.waiting=false;this.streaming=true
+      }else if(p.t==='event')this.receiveEvent(p.event,p.ack)
+    }
+  }
+  allowAction(){
+    const n=now()
+    if(n-this.tokenTime>1000){this.tokens=20;this.tokenTime=n}
+    if(this.tokens<=0)return false
+    this.tokens--
+    return true
+  }
+  accept(){
+    if(!this.pending?.open||this.partner)return
+    this.watch(this.pending)
+    this.partner=this.pending;this.pending=null;this.approved=true
+    this.keepAlive();this.offerMap();this.render()
+  }
+  reject(reason='declined'){
+    if(!this.pending)return
+    const channel=this.pending,stamp=this.generation
+    this.pending=null;this.ticket='';this.opponent=''
+    this.decline(channel,reason)
+    if(this.direct){
+      setTimeout(()=>{if(stamp===this.generation&&!this.pending&&!this.partner&&this.direct)this.back()},300)
+    }else this.render()
+  }
+  keepAlive(){
+    this.lastSeen=now()
+    clearInterval(this.heartbeat)
+    this.heartbeat=setInterval(()=>{
+      const silence=now()-this.lastSeen
+      if(this.partner&&silence>24000){
+        const ch=this.partner;this.closed(ch);ch.close();return
+      }
+      if(this.connected&&this.streaming)this.app.waiting=silence>3900
+      send(this.partner,{t:'ping',time:now()})
+    },2100)
+  }
+  offerMap(){
+    if(!this.partner?.open||this.role!=='host')return
+    this.ready=false
+    const text=JSON.stringify(this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
+    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,parts,who:this.localName})
+    for(let i=0;i<parts;i++)send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
+  }
+  manifest(p){
+    if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>Math.ceil(MAP_LIMIT/CHUNK))return
+    this.transit={id:p.id,parts:p.parts,index:0,who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:''}
+    this.ready=false
+    this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
+  }
+  receiveMap(p){
+    const t=this.transit
+    if(t.id!==p.id||p.i!==t.index||typeof p.data!=='string'||p.data.length>CHUNK)return
+    t.text+=p.data;t.index++
+    if(t.index!==t.parts)return
+    this.transit=null
+    try{this.map=checkMission(JSON.parse(t.text))}catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
+    this.opponent=t.who;this.level=t.level;this.revision=t.id
+    clearTimeout(this.timeout)
+    this.approved=true;this.stage='lobby';this.keepAlive();this.render();this.app.sound?.tick(true)
+  }
+  setReady(){
+    if(this.role!=='guest'||!this.approved||this.transit||this.connected)return
+    this.ready=!this.ready
+    send(this.partner,{t:'ready',id:this.revision,ready:this.ready});this.render()
+  }
+  start(){
+    if(this.role!=='host'||!this.approved||!this.partner?.open||!this.ready||this.connected)return
+    const resume=this.suspended
+    this.session++;this.launch(0,resume)
+    if(this.connected)send(this.partner,{t:'start',id:this.revision,session:this.session,resume})
+  }
+  restart(){
+    if(this.role!=='host'||!this.connected||!this.partner?.open)return
+    this.session++;this.launch(0,false)
+    if(this.connected)send(this.partner,{t:'start',id:this.revision,session:this.session,resume:false})
+  }
+  launch(side,resume){
+    const a=this.app,previous=a.sim
+    this.resuming=resume;this.suspended=false
+    a.waiting=true;this.connected=true;this.streaming=false;this.stage='playing'
+    this.ack=this.lastSeq=this.ticks=this.inactive=0
+    this.queue=[];this.remoteInput=null;this.tokens=20;this.tokenTime=now()
+    this.arm(25000,'Your partner did not finish loading. Open a fresh lobby and deploy again.')
+    a.radial?.close()
+    if(side===0&&resume&&previous){
+      const bravo=previous.players[1]
+      previous.inputs[1]={...neutral(),yaw:bravo.yaw,pitch:bravo.pitch,crouch:bravo.crouch}
+      a.input.heading(previous.players[0]);a.history=[];a.show(previous.status==='live'?'game':'debrief')
+      a.last=now();a.acc=0
+    }else{
+      // A remote message has no browser user activation for pointer lock.
+      // The first real click enters mouse look instead of firing a bullet.
+      const wasUnlocked=a.input.unlocked
+      if(side===1)a.input.unlocked=true
+      a.start(this.map,side,true,this.level)
+      a.input.unlocked=wasUnlocked
+      if(!a.sim||a.sim===previous){this.fail('Could not start multiplayer. Check WebGL support and try again.');return}
+    }
+    if(side===1){
+      this.replica=new Replica(a.sim)
+      if(!a.pad)notice('Bravo lead  /  Click to capture the mouse.',5000)
+    }else notice('Alpha lead  /  Waiting for Bravo to load…',1900)
+  }
+  command(type,args){
+    if(!this.connected||!this.streaming||this.role!=='guest'||!['reload','interact','order'].includes(type))return
+    send(this.partner,{t:'action',name:type,args,session:this.session})
+  }
+  sendState(){
+    const sim=this.app.sim
+    if(!sim||!this.partner)return
+    if(sim.status==='live'&&(this.partner.dataChannel?.bufferedAmount||0)>40000)return
+    send(this.partner,{...snapshot(sim,this.ack),session:this.session})
+  }
+  receiveEvent(e,ack){
+    const sim=this.app.sim
+    if(!sim||!e||typeof e.type!=='string')return
+    if(!['shot','damage','reload','msg','order','arrive','alarm','rescue','revive','ping'].includes(e.type))return
+    if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
+    if(e.type==='msg'&&(typeof e.text!=='string'||e.text.length>240))return
+    if(e.type==='order'&&!oneOf(e.cmd,actions,null))return
+    if(e.type==='shot'){
+      if(!sim.units[e.id]||![e.end?.x,e.end?.y,e.end?.z].every(Number.isFinite))return
+      const predicted=this.replica.predictedShots
+      if(e.id===sim.players[1].id&&Number.isSafeInteger(ack)&&predicted[0]<=ack){
+        predicted.shift()
+        return
+      }
+    }
+    if(sim.events.length<128)sim.events.push(e)
+  }
+  flushEvents(){
+    if(!this.connected||!this.streaming||this.role!=='host')return
+    // A command can arrive between fixed ticks. Also flush just before the HUD
+    // consumes events, marking each one once across catch-up and render frames.
+    for(const event of this.app.sim.events){
+      if(event.sent)continue
+      if(event.side!==0||['ping','rescue'].includes(event.type))send(this.partner,{t:'event',session:this.session,ack:this.ack,event})
+      event.sent=true
+    }
+  }
+  step(dt,input){
+    if(!this.connected||!this.streaming||this.app.waiting||!this.partner?.open)return
+    const sim=this.app.sim
+    if(sim.status!=='live')return
+    if(this.role==='guest'){
+      const i=this.replica.predict(input,dt)
+      if((this.partner.dataChannel?.bufferedAmount||0)<32000)send(this.partner,{t:'input',i,session:this.session})
+      return
+    }
+    // Use at most one remote input per fixed step. Bound jitter backlogs and
+    // release a stale fire/movement key rather than walking on after a drop.
+    if(this.queue.length){
+      let tap=false
+      while(this.queue.length>(this.relay?10:3))tap=this.queue.shift().fire||tap
+      this.remoteInput=this.queue.shift()
+      if(tap)this.remoteInput.fire=true
+      this.ack=this.remoteInput.seq;this.inactive=0
+    }else this.inactive+=dt
+    const last=this.remoteInput
+    if(last)sim.inputs[1]=this.inactive>.19?{...neutral(),yaw:last.yaw,pitch:last.pitch,crouch:last.crouch}:
+      this.inactive>0&&last.fire?{...last,fire:false}:last
+    sim.inputs[0]=input
+    sim.step(dt)
+    this.flushEvents()
+    if(++this.ticks%2===0||sim.status!=='live')this.sendState()
+  }
+
+
+  async copy(text,label){
+    try{
+      await navigator.clipboard.writeText(text)
+      notice(label+' copied')
+    }catch{
+      const tmp=document.createElement('textarea')
+      tmp.value=text;tmp.setAttribute('readonly','');tmp.style.cssText='position:fixed;left:-3000px;top:0'
+      document.body.append(tmp);tmp.select()
+      let ok=false
+      try{ok=document.execCommand('copy')}catch{}
+      tmp.remove()
+      if(ok)notice(label+' copied')
+      else{
+        const visible=$('#net-out')||$('#net-code')
+        if(visible){
+          if(visible.select)visible.select()
+          else{
+            const range=document.createRange();range.selectNodeContents(visible)
+            const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range)
+          }
+        }
+        notice('Copy the selected '+(visible?.id==='net-code'?'lobby code':'connection text')+' with Ctrl+C.')
+      }
+    }
+  }
+  action(id,button){
+    const app=this.app
+    const slots=[...document.querySelectorAll('.net-slot')]
+    const code=cleanCode(slots.length?slots.map(s=>s.value).join(''):$('#net-join-code')?.value)
+    if(this.stage==='entry'){
+      app.settings.callsign=callSign($('#net-name')?.value,'')
+      app.persist()
+    }
+    switch(id){
+      case 'net-host':this.open(true);break
+      case 'net-relay':this.open(true,'',false,true);break
+      case 'net-manual':{
+        const block=$('#net-manual-options')
+        block.hidden=!block.hidden
+        button.setAttribute('aria-expanded',String(!block.hidden))
+        if(!block.hidden)block.scrollIntoView({block:'nearest'})
+        break
+      }
+      case 'net-dial':
+        this.requestedCode=code;this.dial=!this.dial;this.render()
+        $('#net-join-code, .net-slot')?.focus()
+        break
+      case 'net-join':
+        if(!code){
+          notice('Enter the eight-character code from your host.')
+          const missing=slots.find(s=>!s.value)||$('#net-join-code')
+          missing?.focus()
+          return
+        }
+        this.open(false,code);break
+      case 'net-direct-host':this.open(true,'',true);break
+      case 'net-direct-join':this.open(false,'',true);break
+      case 'net-exchange':this.acceptExchange($('#net-in')?.value||'');break
+      case 'net-copy-exchange':this.copy(this.invite,this.role==='host'?'Offer':'Reply');break
+      case 'net-copy':this.copy(formatCode(this.code),'Lobby code');break
+      case 'net-link':{
+        const url=new URL(location.href)
+        url.hash='join='+formatCode(this.code)
+        this.copy(url.href,'Invitation link')
+        break
+      }
+      case 'net-accept':this.accept();break
+      case 'net-deny':this.reject();break
+      case 'net-ready':this.setReady();break
+      case 'net-launch':this.start();break
+      case 'net-cancel':this.back();break
+      case 'net-dismiss':if(this.partner){const c=this.partner;this.closed(c);c.close()}break
+      case 'net-reconnect':
+        if(this.peer?.disconnected&&!this.peer.destroyed){
+          try{this.peer.reconnect()}catch{notice('Close the lobby and create a fresh code.')}
+        }else notice('Close the lobby and create a fresh code.')
+        break
+    }
+  }
+  entryView(){
+    const invite=!!this.requestedCode
+    const dial=this.dial?`<div class="net-slots">${Array.from({length:8},(_,i)=>`<select class="net-slot" aria-label="Code character ${i+1}">
+      <option value="">–</option>${[...ALPHABET].map(c=>`<option ${c===this.requestedCode[i]?'selected':''}>${c}</option>`).join('')}
+    </select>`).join('')}</div><span class="net-pad-help">← → Change character &nbsp; ↑ ↓ Move to next slot</span>`:''
+    return `<section class="net-entry enters">
+      <div class="net-intro">
+        <div class="stack">
+          <div class="eyebrow row">${ico('lock',18)} Invite only &nbsp; / &nbsp; Two players</div>
+          <h2 class="hero">Private lobby</h2>
+          <p>Lead separate squads of four. Plan your approach together and bring the prisoner home.</p>
+        </div>
+        <label class="field net-name">Callsign <span>Optional</span>
+          <input id="net-name" type="text" maxlength="16" value="${esc(callSign(this.app.settings.callsign,''))}" placeholder="Use squad name" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+      ${this.lastError?`<div role="alert" class="net-alert row">${ico('alert',21)}<span>${esc(this.lastError)}</span></div>`:''}
+      <div class="net-options">
+        <section class="pane net-option">
+          <div class="row sea">${ico('radio',22)}<span class="cap">Alpha &nbsp; / &nbsp; Host</span></div>
+          <h2>Start a mission</h2>
+          <p>Pick a mission, share its private code and approve one partner.</p>
+          <div class="net-push"></div>
+          ${hasRelay()?btn('Host via site relay','net-relay','radio','wide slim'):''}
+          ${btn('Create lobby','net-host','plus','wide big '+(invite?'':'primary'))}
+        </section>
+        <section class="pane net-option">
+          <div class="row sky">${ico('group',22)}<span class="cap">Bravo &nbsp; / &nbsp; Guest</span></div>
+          <h2>Join a partner</h2>
+          <div class="field net-push">
+            <div class="row between"><span>Lobby code</span>
+              <button class="net-mode" data-do="net-dial">${ico(this.dial?'key':'pad',18)} ${this.dial?'Type code':'Use controller'}</button>
+            </div>
+            ${dial||`<input type="text" id="net-join-code" aria-label="Lobby code" data-enter="net-join" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${formatCode(this.requestedCode)}">`}
+          </div>
+          ${btn('Request to join','net-join','lock','wide big '+(invite?'primary':''))}
+        </section>
+      </div>
+      <div class="net-fine">
+        <p class="muted">${hasRelay()?'Direct play is faster and may share your network address. If blocked, host via site relay. It temporarily stores game updates and callsigns. Guests join by code either way.':'Only share your code with someone you trust. PeerJS pairs the browsers. WebRTC may share your network address with the other player.'}</p>
+        <div class="net-manual">
+          <button data-do="net-manual" aria-expanded="${!!this.lastError}" aria-controls="net-manual-options">Manual connection</button>
+          <div id="net-manual-options" ${this.lastError?'':'hidden'}><div class="row wrap">${btn('Make offer','net-direct-host','radio','slim')+btn('Use offer','net-direct-join','group','slim')}</div></div>
+        </div>
+      </div>
+    </section>`
+  }
+  waitingView(){
+    const waiting=this.stage==='requested'
+    const text=waiting?'Waiting for host':this.stage==='joining'?'Contacting partner':'Opening connection'
+    return `<section class="net-wait enters">
+      <div class="row eyebrow">${ico('radio')} ${this.role==='host'?'Alpha':'Bravo'} &nbsp; / &nbsp; ${this.direct?'Manual connection':formatCode(this.code)}</div>
+      <h2 class="hero">${text}</h2>
+      ${waiting?`<p>Tell your host to match this number before accepting your request.</p>
+        <div class="net-check"><span class="mono">Your check number</span><b>${this.ticket}</b></div>`:
+        '<p>Keep both windows open while the browsers connect.</p>'}
+      <div>${btn('Cancel','net-cancel','close')}</div>
+    </section>`
+  }
+  exchangeView(){
+    const host=this.role==='host',out=!!this.invite
+    return `<section class="net-exchange pane stack">
+      <div class="row eyebrow">${ico('lock',19)} Manual connection</div>
+      <h2>${host?'Create an offer':out?'Send a reply':'Join with an offer'}</h2>
+      <p>${host?'Send the offer to your partner, then paste their reply below. Keep this window open.':out?'Send this reply to the host and leave this screen open while you connect.':'Ask your partner to choose Make offer, then paste their offer here.'}</p>
+      <p class="muted">Connection text includes network addresses. Only exchange it privately with a trusted partner.</p>
+      ${host&&!out?'<p class="sea" role="status">Gathering connection details…</p>':''}
+      ${out?`<label class="field">Your ${host?'offer':'reply'}<textarea id="net-out" rows="2" readonly spellcheck="false">${esc(this.invite)}</textarea></label>
+        ${btn('Copy '+(host?'offer':'reply'),'net-copy-exchange','copy',host?'':'primary')}`:''}
+      ${host&&out||!host&&!out?`<label class="field">Partner’s ${host?'reply':'offer'}
+        <textarea id="net-in" rows="2" placeholder="Paste the complete connection text" spellcheck="false"></textarea></label>
+        ${btn(host?'Connect':'Make reply','net-exchange','radio','primary')}`:''}
+    </section>`
+  }
+  lobbyView(){
+    const host=this.role==='host',full=!!this.partner&&this.approved,app=this.app
+    const names=host?[this.localName,this.opponent]:[this.opponent,this.localName]
+    const roster=(side,sign,status)=>`<div class="net-roster">
+        <div class="net-lead ${side?'sky':'sea'}">${side?'B':'A'}</div>
+        <div class="grow"><span class="mono muted">${side?'Bravo':'Alpha'} &nbsp; / &nbsp; ${side?'Guest':'Host'}</span><b>${esc(sign)}${host===!side?'<small>YOU</small>':''}</b></div>
+        <span class="mono ${status==='Ready'?'sea':'muted'}">${status}</span>
+      </div>`
+    const invitation=host&&!this.direct&&!full?`<div class="net-invite">
+      <div><span class="mono">Private lobby code</span><strong id="net-code">${formatCode(this.code)}</strong></div>
+      <div class="row wrap">${btn('Copy code','net-copy','copy','slim')}
+      ${/^https?:$/.test(location.protocol)?btn('Copy link','net-link','radio','slim'):''}</div>
+    </div>`:''
+    const approval=host&&this.pending?`<div class="net-request stack" role="status">
+      <div class="row between"><strong>${esc(this.opponent)} wants to join</strong><b>${this.ticket}</b></div>
+      <p>Check this number with your partner before accepting.</p>
+      <div class="row">${btn('Decline','net-deny','close','slim danger')+btn('Accept','net-accept','check','slim primary grow')}</div>
+    </div>`:''
+    const issue=this.signallerDown&&host&&!full?`<div class="net-alert row wrap">Lobby service interrupted. ${btn('Reconnect','net-reconnect','radio','slim')}</div>`:''
+    const controls=host?btn(this.suspended?'Resume mission':'Deploy squads','net-launch','play','primary big wide',full&&this.ready?'':'disabled')
+      :btn(this.ready?'Cancel ready':'Ready up','net-ready',this.ready?'pause':'check',(this.ready?'':'primary ')+'big wide')
+    const maps=app.library.map((m,i)=>`<option value="${i}" ${i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')
+    const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
+    return `<div class="brief-layout net-lobby">
+      <section class="brief-panel">
+        <div class="row between"><div class="eyebrow row">${ico('lock',18)} ${this.relay?'Site relay':'Private lobby'}</div><span class="mono">${full?'2 / 2 · Locked':'1 / 2 · Invite only'}</span></div>
+        <h2 class="hero">${esc(this.map.name)}</h2>
+        ${this.suspended?'<p class="orange">The mission is paused until a partner rejoins.</p>':''}
+        ${invitation+issue}
+        ${host&&!this.suspended?`<div class="formRow">
+          <label class="field grow">Mission<select id="net-map">${maps}</select></label>
+          <label class="field">Difficulty<select id="net-level">${levels}</select></label>
+        </div>`:`<div class="cap muted">Rescue &nbsp; / &nbsp; ${LEVELS[this.level]}</div>`}
+        <div class="net-ranks">
+          ${roster(0,names[0],'Ready')}
+          ${full?roster(1,names[1],this.ready?'Ready':'Preparing'):approval||`<p class="row net-open">${ico('group',22)} Waiting for a join request</p>`}
+        </div>
+        <p class="muted net-status" aria-live="polite">${host?
+          full?this.ready?'Both squads are ready. Deploy when you are set.':'Your partner needs to ready up before deployment.':
+          this.pending?'Only accept the person you invited.':'Send your partner the code. They can join from Online co-op.':
+          this.ready?'Ready. Your host can now deploy both squads.':'Review the map, then ready up to join the rescue.'}</p>
+        ${controls}
+        ${host&&full?btn('Remove guest','net-dismiss','close','slim danger net-remove'):''}
+      </section>
+      <section class="brief-map">
+        <div class="chart-wrap"><canvas id="net-chart" aria-label="Map of the selected rescue mission"></canvas></div>
+        <div class="legend row wrap"><span class="orange">◇ Prisoner</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>
+        <p class="muted net-tip">Free the prisoner with <kbd>${app.pad?'A':'E'}</kbd>. Lead them into the green zone to extract.</p>
+      </section>
+    </div>`
+  }
+  render(){
+    if(this.app.screen!=='online'||typeof document==='undefined')return
+    const app=this.app,screen=$('#screen')
+    const html=this.stage==='entry'?this.entryView():this.stage==='lobby'?this.lobbyView():this.stage==='exchange'?this.exchangeView():this.waitingView()
+    const focus=document.activeElement?.id||'',action=document.activeElement?.dataset.do
+    screen.innerHTML=head('Online co-op','Two commanders')+html
+    const join=$('#net-join-code')
+    if(join){
+      join.oninput=()=>{
+        const code=cleanCode(join.value)
+        if(code)join.value=formatCode(code)
+        else join.value=join.value.toUpperCase().slice(0,96)
+      }
+      if(this.requestedCode&&!app.pad)join.focus({preventScroll:true})
+    }
+    const map=$('#net-map'),level=$('#net-level')
+    if(map)map.onchange=()=>{
+      app.choice=Number(map.value);this.map=app.library[app.choice];this.offerMap();this.render()
+    }
+    if(level)level.onchange=()=>{
+      app.settings.difficulty=this.level=oneOf(level.value,LEVELS,'regular')
+      app.persist();this.offerMap();this.render()
+    }
+    if($('#net-chart'))new Chart($('#net-chart'),this.map).draw()
+    if(focus==='net-map'||focus==='net-level')document.getElementById(focus)?.focus({preventScroll:true})
+    else if(app.pad){
+      const active=action&&[...screen.querySelectorAll('button:not(:disabled)')].find(b=>b.dataset.do===action)
+      const next=active||$('[data-do="net-deny"],#screen .primary:not(:disabled),[data-do="net-copy"],[data-do="net-ready"]')
+      next?.focus({preventScroll:true})
+    }
+  }
+}

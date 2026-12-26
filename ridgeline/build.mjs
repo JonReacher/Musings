@@ -1,0 +1,32 @@
+import asc from 'assemblyscript/asc'
+import * as esbuild from 'esbuild'
+import {readFile,writeFile} from 'node:fs/promises'
+import {deflateRawSync} from 'node:zlib'
+const qa=process.argv.includes('--qa')
+const uniforms={
+  name:'uniforms',
+  setup(build){
+    build.onLoad({filter:/\.glb$/},async a=>({contents:deflateRawSync(await readFile(a.path),{level:9}),loader:'binary'}))
+  }
+}
+const pixelsPlugin={
+  name:'pixel-kernel',
+  setup(build){
+    build.onResolve({filter:/pixels\.ts$/},args=>({path:args.path,namespace:'raster'}))
+    build.onLoad({filter:/.*/,namespace:'raster'},async()=>{
+      const result=await asc.compileString(await readFile('src/pixels.ts','utf8'),{optimizeLevel:3,runtime:'stub',noAssert:true})
+      if(result.error)throw Error(result.stderr.toString())
+      return {contents:result.binary,loader:'binary'}
+    })
+  }
+}
+const [markup,css,js]=await Promise.all([
+  readFile('src/template.html','utf8'),
+  esbuild.build({entryPoints:['src/style.css'],bundle:true,write:false,minify:true,loader:{'.webp':'dataurl','.woff2':'dataurl'}}),
+  esbuild.build({entryPoints:['src/main.js'],define:{__QA__:String(qa)},plugins:[pixelsPlugin,uniforms],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.mp3':'dataurl'}})
+])
+const licenses=await Promise.all(['three','fflate','peerjs','@fontsource/anton','@fontsource/ibm-plex-mono','@fontsource/barlow-condensed','@fontsource/barlow','@msgpack/msgpack','eventemitter3','peerjs-js-binarypack','webrtc-adapter'].map(async name=>name+'\n'+await readFile('node_modules/'+name+'/LICENSE'+(name==='webrtc-adapter'?'.md':''),'utf8')))
+licenses.unshift(await readFile('assets/CREDITS.txt','utf8'))
+const out=markup.replace('/*STYLE*/',()=>css.outputFiles[0].text).replace('/*CODE*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')).replace('<!--NOTICES-->',()=>'<!--\n'+licenses.join('\n\n').replaceAll('--','—')+'\n-->')
+await writeFile(qa?'tests/fixture.html':'index.html',out)
+console.log('Built standalone index.html  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')
