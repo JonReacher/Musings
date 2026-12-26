@@ -85,6 +85,25 @@ def check(browser, source, wasm):
             assert state["calls"] > 0 and state["triangles"] > 0, state
             if index != 3:
                 assert state["surface"] == 9*512*512, state
+        if wasm:
+            # Force both orders at the same pose and clock. Opaque hands can
+            # claim depth early, but the lens, dot and muzzle must still blend.
+            assert tab.evaluate('''()=>{
+              const v=testGame.view,r=v.renderer,p=v.sim.players[0]
+              for(const [aim,kick,reload] of [[0,0,0],[1,0,0],[.82,.9,0],[0,0,1.2]]){
+                v.aim=aim;v.kick=kick;p.reload=reload
+                const i={yaw:p.yaw,pitch:p.pitch,aim:!!aim}
+                r.moving=false;r.lastCam=''
+                v.render(0,i)
+                const original=r.rgb.slice()
+                r.previousKey='move';r.lastCam='';r.moving=true
+                v.render(0,i)
+                if(!r.depth.some(z=>z>64)||original.some((c,j)=>r.rgb[j]!==c))return false
+                v.render(0,i)
+                if(!r.lastCam)return false
+              }
+              return true
+            }''')
         assert not failures, failures
         print("WebAssembly" if wasm else "JavaScript", "passed. Camera, cache, materials, depth, counters and resize.")
     finally:

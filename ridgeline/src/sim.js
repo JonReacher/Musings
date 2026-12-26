@@ -95,9 +95,13 @@ export class Mission {
         this.squads[side].push(add('ally',side,j,this.world.safe(p)||start,leader.yaw))
       }
     }
+    // Plan the initial patrols while loading. Otherwise a dense editor map
+    // can ask for 20 long paths in the first live simulation tick.
+    this.firstPatrols=[]
     for(const o of map.items.filter(o=>actors.includes(o.k))){
       const g=add('guard',2,-1,o,o.to?bearing(o,o.to):o.r*PI/2)
       g.cool=this.random()*.4;g.focus=this.random()*10
+      if(g.patrol)this.firstPatrols[g.id]=this.world.nav.path(g,g.patrol)
       this.guards.push(g)
     }
     this.prisoner=add('vip',3,-1,at(map,'prisoner'),PI)
@@ -239,10 +243,13 @@ export class Mission {
   }
   steer(u,p,speed,dt,tolerance=.35,turn=true){
     const d=dist(u,p)
-    if(d<tolerance&&(d<.65||this.world.clear(u,p,.18))){u.path=[];return true}
+    if(d<tolerance&&(d<.65||this.world.clear(u,p,.18))){u.path.length=0;return true}
     if(u.routeTime<=0||!u.path.length){
       if(u.routeTime>0&&!u.path.length&&u.failed)return false
-      u.path=this.world.nav.path(u,p)
+      // A sound or alarm may have changed the target before the first step.
+      // Draw the seeded replan interval here, in the original simulation order.
+      const prepared=this.firstPatrols?.[u.id]
+      u.path=prepared&&p===u.patrol&&u.x===u.home.x&&u.z===u.home.z?prepared:this.world.nav.path(u,p)
       u.routeTime=.5+this.random()*.38;u.failed=!u.path.length
       if(u.failed)return false
     }
@@ -260,14 +267,14 @@ export class Mission {
   // Sight is directional and slower to acquire on a crouched or concealed squad.
   perceive(g,dt){
     let who=null,best=-1
+    const known=g.phase==='engage'||g.phase==='search'
     for(const u of this.friendlies){
       if(u.hp<=0)continue
       const d2=dist2(g,u)
       if(d2>52**2)continue
-      const d=Math.sqrt(d2),known=g.phase==='engage'||g.phase==='search'
-      const deg=Math.abs(diff(bearing(g,u),g.yaw))
+      const d=Math.sqrt(d2)
       const radius=(u.crouch?20:32)*(known?1.24:1)*(u.sprinting?1.25:1)*this.dials[0]*(u.hidden?(u.crouch?.4:.68):1)
-      if(d>radius||d>3.4&&deg>(known?1.42:.91))continue
+      if(d>radius||d>3.4&&Math.abs(diff(bearing(g,u),g.yaw))>(known?1.42:.91))continue
       if(!this.world.visible(g,u,eye(g),eye(u)-.15))continue
       const rating=(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)+(g.target===u.id?.23:0)
       if(rating>best){best=rating;who=u}
@@ -408,7 +415,16 @@ export class Mission {
     if(think)this.clock=0
     for(const u of this.units){
       u.moving=0
-      for(const name of ['cool','hit','flash','wait','look','noticed','stress','known','routeTime'])if(u[name]>0)u[name]=Math.max(0,u[name]-dt)
+      // Direct fields avoid dynamic property lookups across every unit at 30 Hz.
+      if(u.cool>0)u.cool=Math.max(0,u.cool-dt)
+      if(u.hit>0)u.hit=Math.max(0,u.hit-dt)
+      if(u.flash>0)u.flash=Math.max(0,u.flash-dt)
+      if(u.wait>0)u.wait=Math.max(0,u.wait-dt)
+      if(u.look>0)u.look=Math.max(0,u.look-dt)
+      if(u.noticed>0)u.noticed=Math.max(0,u.noticed-dt)
+      if(u.stress>0)u.stress=Math.max(0,u.stress-dt)
+      if(u.known>0)u.known=Math.max(0,u.known-dt)
+      if(u.routeTime>0)u.routeTime=Math.max(0,u.routeTime-dt)
       if(u.hp<=0)u.down+=dt
     }
     for(const p of this.players){
@@ -431,6 +447,7 @@ export class Mission {
       this.guardAI(g,dt)
       this.danger=Math.max(this.danger,g.alert)
     }
+    this.firstPatrols=null
     this.pings.forEach((p,i)=>{if(p&&(p.life-=dt)<=0)this.pings[i]=null})
     if(this.saved){
       const v=this.prisoner

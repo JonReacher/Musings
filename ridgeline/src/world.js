@@ -15,12 +15,42 @@ export function rng(seed){
 }
 const smooth=u=>u<=0?0:u>=1?1:u*u*(3-2*u)
 export function height(x,z){
-  const ax=Math.abs(x)
-  return 0.36*Math.sin(0.115*x+0.3)*Math.cos(0.12*z)+0.21*Math.sin(z*0.167+x*.045)
+  const ax=Math.abs(x),border=Math.max(Math.abs(z),ax)
+  let y=0.36*Math.sin(0.115*x+0.3)*Math.cos(0.12*z)+0.21*Math.sin(z*0.167+x*.045)
     + 9.3*smooth((z-13)/48) + 6.7*smooth((-z-33)/48) + 6.1*smooth((ax-31)/44)
-    + smooth((ax-20)/36)*(2.3*Math.sin(x*0.103+0.067*z)+.96*Math.cos(z*.168))
-    + smooth((z-18)/46)*1.6*Math.cos(x*.115+1.1)
-    + smooth((Math.max(Math.abs(z),ax)-76)/70)*(10+7*Math.sin(x*.051+z*.045))
+  // Skip hillside detail where its weight is zero.
+  if(ax>20)y+=smooth((ax-20)/36)*(2.3*Math.sin(x*0.103+0.067*z)+.96*Math.cos(z*.168))
+  if(z>18)y+=smooth((z-18)/46)*1.6*Math.cos(x*.115+1.1)
+  if(border>76)y+=smooth((border-76)/70)*(10+7*Math.sin(x*.051+z*.045))
+  return y
+}
+// Dense contour generation samples almost two million points at fixed x
+// coordinates. Use sin(a+b) to reuse the column and row factors rather than
+// evaluating every trigonometric term at every pixel. Gameplay uses height()
+// directly to keep its operation order and deterministic collision checks.
+export function heightRows(count,step,origin){
+  const columns=Array.from({length:count},(_,i)=>{
+    const x=origin+i*step,ax=Math.abs(x)
+    return {x,ax,wave:.36*Math.sin(.115*x+.3),lift:6.1*smooth((ax-31)/44),
+      slope:smooth((ax-20)/36),ridge:Math.cos(x*.115+1.1),
+      s:Math.sin(x*.045),c:Math.cos(x*.045),sideSin:Math.sin(x*.103),sideCos:Math.cos(x*.103)}
+  })
+  const row=new Float64Array(count)
+  return z=>{
+    const wave=Math.cos(.12*z),s=Math.sin(.167*z),c=Math.cos(.167*z)
+    const lift=9.3*smooth((z-13)/48)+6.7*smooth((-z-33)/48)
+    const ridge=smooth((z-18)/46)*1.6
+    const sideSin=Math.sin(.067*z),sideCos=Math.cos(.067*z),side=.96*Math.cos(z*.168)
+    for(let i=0;i<count;i++){
+      const q=columns[i],border=Math.max(Math.abs(z),q.ax)
+      let h=q.wave*wave+.21*(s*q.c+c*q.s)+lift+q.lift
+      h+=q.slope*(2.3*(q.sideSin*sideCos+q.sideCos*sideSin)+side)
+      h+=ridge*q.ridge
+      if(border>76)h+=smooth((border-76)/70)*(10+7*Math.sin(q.x*.051+z*.045))
+      row[i]=h
+    }
+    return row
+  }
 }
 // [display name, width, depth, height]. Terrain follows hills, roofs are solid.
 export const types={
@@ -136,7 +166,7 @@ export function cleanMap(raw){
 }
 export function makeShape(o){
   const {w,d,h}=size(o)
-  return {...o,y:height(o.x,o.z),w,d,h,left:o.x-w*.5,right:o.x+w*.5,top:o.z-d*.5,bottom:o.z+d*.5}
+  return {...o,y:height(o.x,o.z),w,d,h,left:o.x-w*.5,right:o.x+w*.5,top:o.z-d*.5,bottom:o.z+d*.5,_test:0}
 }
 // Slab intersection. Return the segment fraction of first contact, or 2 for clear.
 function hitBox(a,dx,dz,b,pad) {
@@ -149,16 +179,43 @@ function hitBox(a,dx,dz,b,pad) {
   return Math.max(l,t,0)
 }
 const CELL=8, C=24
-const cell=x=>clamp(Math.floor(x/CELL)+12,0,C-1)
+const cell=x=>clamp(Math.floor(x/CELL)+C/2,0,C-1)
+function addToCells(index,entry,x0,x1,z0,z1,intersects){
+  const endX=cell(x1),endZ=cell(z1)
+  for(let z=cell(z0);z<=endZ;z++)for(let x=cell(x0);x<=endX;x++){
+    if(intersects&&!intersects(entry,x,z))continue
+    (index[x+z*C]??=[]).push(entry)
+  }
+}
+const roadMargin=5
+// A long diagonal's bounding box may span the map. The half-diagonal of a
+// cell bounds how much closer any point in it can be than its centre.
+function nearSegment({a,b},x,z){
+  const cx=(x-C/2+.5)*CELL,cz=(z-C/2+.5)*CELL
+  return edgeDist(a,b,cx,cz)<=roadMargin+CELL*Math.SQRT1_2
+}
+function indexRoads(roads){
+  const index=new Array(C*C)
+  for(const line of roads)for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i]
+    addToCells(index,{a,b},Math.min(a.x,b.x)-roadMargin,Math.max(a.x,b.x)+roadMargin,
+      Math.min(a.z,b.z)-roadMargin,Math.max(a.z,b.z)+roadMargin,nearSegment)
+  }
+  return index
+}
+const safeOffsets=Array.from({length:16},(_,j)=>pos(Math.sin(j*PI/8),Math.cos(j*PI/8)))
 export class World {
   constructor(map){
     this.map=map
     this.solids=map.items.filter(o=>isSolid(o.k)).map(makeShape)
     this.trees=this.solids.filter(o=>o.k==='fir')
     this.bushes=map.items.filter(o=>o.k==='bush')
-    this.cells=Array.from({length:C*C},()=>[])
-    for(const s of this.solids) {
-      for(let x=cell(s.left-1);x<=cell(s.right+1);x++)for(let z=cell(s.top-1);z<=cell(s.bottom+1);z++)this.cells[x+z*C].push(s)
+    this.cells=new Array(C*C)
+    for(const s of this.solids)addToCells(this.cells,s,s.left-1,s.right+1,s.top-1,s.bottom+1)
+    this.brushCells=new Array(C*C)
+    for(const b of this.bushes){
+      const r=1.55*b.s
+      addToCells(this.brushCells,b,b.x-r,b.x+r,b.z-r,b.z+r)
     }
     this.seq=1
     this.nav=new Navigation(this)
@@ -166,12 +223,26 @@ export class World {
   blocked(x,z,pad=.36) {
     if(Math.max(Math.abs(x),Math.abs(z))>BOUND-pad)return true
     const q=this.cells[cell(x)+cell(z)*C]
+    if(!q)return false
     for(let i=0;i<q.length;i++){const s=q[i];if(x>s.left-pad&&x<s.right+pad&&z>s.top-pad&&z<s.bottom+pad)return true}
     return false
   }
-  brush(a){return this.bushes.some(o=>dist2(a,o)<(1.55*o.s)**2)}
-  // Broad-phase walk through spatial cells then narrow-phase against actual bounds.
-  trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false) {
+  brush(a){
+    const q=this.brushCells[cell(a.x)+cell(a.z)*C]
+    if(q)for(const b of q)if(dist2(a,b)<(1.55*b.s)**2)return true
+    return false
+  }
+  // Grass only needs the nearest trail up to 4.6 m. Defer the index until
+  // a scene is built so validating an edited mission never pays for it.
+  roadDistance(x,z){
+    this.roadCells??=indexRoads(this.map.roads)
+    const q=this.roadCells[cell(x)+cell(z)*C]
+    let distance=roadMargin
+    if(q)for(const segment of q)distance=Math.min(distance,edgeDist(segment.a,segment.b,x,z))
+    return distance
+  }
+  // Shots need the nearest hit. Visibility and path tests may return on any hit.
+  trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false) {
     const dx=b.x-a.x||1e-8,dz=b.z-a.z||1e-8
     const n=1+Math.floor(Math.max(Math.abs(dx),Math.abs(dz))/(CELL*.63))
     const stamp=++this.seq
@@ -183,19 +254,23 @@ export class World {
       if(last===i)continue
       last=i
       const q=this.cells[i]
+      if(!q)continue
       for(let v=0;v<q.length;v++){
         const s=q[v]
         if(s._test===stamp||ignoreFence&&s.k==='fence')continue
         s._test=stamp
         const f=hitBox(a,dx,dz,s,pad)
-        if(f<nearest&&(ya===null||lerp(ya,yb,f)<s.y+s.h))nearest=f
+        if(f<nearest&&(ya===null||lerp(ya,yb,f)<s.y+s.h)){
+          if(anyHit)return f
+          nearest=f
+        }
       }
     }
     return nearest
   }
-  clear(a,b,pad=.385){return this.trace(a,b,null,null,pad)>1}
+  clear(a,b,pad=.385){return this.trace(a,b,null,null,pad,false,true)>1}
   visible(a,b,ah=1.55,bh=1.31) {
-    return this.trace(a,b,height(a.x,a.z)+ah,height(b.x,b.z)+bh,0,true)>1
+    return this.trace(a,b,height(a.x,a.z)+ah,height(b.x,b.z)+bh,0,true,true)>1
   }
   move(a,dx,dz,r=.35){
     const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.25)||1
@@ -207,8 +282,8 @@ export class World {
   safe(p,r=.41){
     const x=clamp(p.x,-79,79),z=clamp(p.z,-79,79)
     if(!this.blocked(x,z,r))return pos(x,z)
-    for(let d=.6;d<18;d+=.55)for(let j=0;j<16;j++){
-      const a=x+Math.sin(j*PI/8)*d,b=z+Math.cos(j*PI/8)*d
+    for(let d=.6;d<18;d+=.55)for(const angle of safeOffsets){
+      const a=x+angle.x*d,b=z+angle.z*d
       if(!this.blocked(a,b,r))return pos(a,b)
     }
     return null
@@ -217,16 +292,68 @@ export class World {
 const cells=GRID*GRID,dirs=[1,-1,GRID,-GRID,GRID+1,GRID-1,-GRID+1,-GRID-1]
 const xyOf=i=>pos(i%GRID-BOUND+.5,Math.floor(i/GRID)-BOUND+.5)
 const idx=p=>clamp(Math.floor(p.x+BOUND),0,GRID-1)+GRID*clamp(Math.floor(p.z+BOUND),0,GRID-1)
+// Rasterise padded boxes into the navigation grid. Test the first/last metre
+// at its actual centre so a cell on a boundary matches World.blocked exactly.
+function gridEdge(value,lower){
+  const i=clamp(Math.floor(value+BOUND),0,GRID)
+  const centre=i-BOUND+.5
+  return i<GRID&&(centre<value||lower&&centre===value)?i+1:i
+}
+function navigationMask(solids){
+  const mask=new Uint8Array(cells)
+  for(const s of solids){
+    const x0=gridEdge(s.left-.4,true),x1=gridEdge(s.right+.4,false)
+    const z0=gridEdge(s.top-.4,true),z1=gridEdge(s.bottom+.4,false)
+    for(let row=z0*GRID;row<z1*GRID;row+=GRID)mask.fill(1,row+x0,row+x1)
+  }
+  return mask
+}
+// Diagonal steps require both cardinal neighbours to be open. A four-way
+// flood fill therefore gives exactly the same reachability as A*, without
+// constructing paths for every guard and objective on every editor change.
+function connectedAreas(mask){
+  const labels=new Uint16Array(cells),queue=new Uint16Array(cells)
+  let id=0,n=0
+  function visit(u){
+    if(mask[u]||labels[u])return
+    labels[u]=id;queue[n++]=u
+  }
+  for(let start=0;start<cells;start++){
+    if(mask[start]||labels[start])continue
+    n=0;id++;visit(start)
+    for(let at=0;at<n;at++){
+      const v=queue[at],x=v%GRID
+      if(x>0)visit(v-1)
+      if(x<GRID-1)visit(v+1)
+      if(v>=GRID)visit(v-GRID)
+      if(v<cells-GRID)visit(v+GRID)
+    }
+  }
+  return labels
+}
+// An immutable byte per grid cell stores the eight legal movement directions
+// in dirs order. Diagonals still require both adjacent cardinal steps.
+function directions(mask){
+  const links=new Uint8Array(cells)
+  for(let v=0;v<cells;v++){
+    if(mask[v])continue
+    const x=v%GRID
+    const east=x<GRID-1&&!mask[v+1],west=x>0&&!mask[v-1]
+    const south=v<cells-GRID&&!mask[v+GRID],north=v>=GRID&&!mask[v-GRID]
+    let open=(east?1:0)|(west?2:0)|(south?4:0)|(north?8:0)
+    if(south&&east&&!mask[v+GRID+1])open|=16
+    if(south&&west&&!mask[v+GRID-1])open|=32
+    if(north&&east&&!mask[v-GRID+1])open|=64
+    if(north&&west&&!mask[v-GRID-1])open|=128
+    links[v]=open
+  }
+  return links
+}
 class Navigation {
   constructor(world){
     this.world=world
-    this.mask=new Uint8Array(cells)
-    this.cost=new Float32Array(cells)
-    this.prev=new Int32Array(cells)
-    this.seen=new Int32Array(cells)
-    this.done=new Int32Array(cells)
+    this.mask=navigationMask(world.solids)
     this.run=0
-    for(let i=0;i<cells;i++){let p=xyOf(i);this.mask[i]=world.blocked(p.x,p.z,.4)?1:0}
   }
   closest(p) {
     let v=idx(p)
@@ -237,27 +364,44 @@ class Navigation {
     }
     return -1
   }
-  path(a,b){
+  endpoints(a,b){
     const goal=this.world.safe(b)
-    if(!goal)return []
-    if(this.world.clear(a,goal,.355))return [goal]
+    if(!goal)return null
+    if(this.world.clear(a,goal,.355))return {goal}
     const start=this.closest(a),end=this.closest(goal)
-    if(start<0||end<0)return []
-    const {cost,mask,seen,prev,done}=this,run=++this.run
+    if(start<0||end<0)return null
+    this.areas??=connectedAreas(this.mask)
+    return this.areas[start]===this.areas[end]?{start,end,goal}:null
+  }
+  reachable(a,b){return !!this.endpoints(a,b)}
+  path(a,b){
+    const endpoints=this.endpoints(a,b)
+    if(!endpoints)return []
+    const {start,end,goal}=endpoints
+    if(start===undefined)return [goal]
+    // Allocate the search workspace only for missions that need full paths.
+    // Reuse parallel arrays for the frontier to avoid allocating a pair on
+    // every relaxation. Keep full-precision scores and the existing tie order.
+    this.search??={links:directions(this.mask),cost:new Float32Array(cells),prev:new Int32Array(cells),
+      seen:new Int32Array(cells),done:new Int32Array(cells),nodes:[],scores:[]}
+    const {cost,seen,prev,done,nodes,scores,links}=this.search,run=++this.run
     cost[start]=0;seen[start]=run;prev[start]=-1
-    const heap=[[0,start]], ex=end%GRID,ez=Math.floor(end/GRID)
-    while(heap.length){
-      const v=heap[0][1],tail=heap.pop()
-      if(heap.length){
+    const ex=end%GRID,ez=Math.floor(end/GRID)
+    nodes[0]=start;scores[0]=0
+    let count=1
+    while(count){
+      const v=nodes[0]
+      if(--count){
+        const tail=nodes[count],score=scores[count]
         let j=0
         while(true){
           let c=j*2+1
-          if(c>=heap.length)break
-          if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++
-          if(tail[0]<=heap[c][0])break
-          heap[j]=heap[c];j=c
+          if(c>=count)break
+          if(c+1<count&&scores[c+1]<scores[c])c++
+          if(score<=scores[c])break
+          nodes[j]=nodes[c];scores[j]=scores[c];j=c
         }
-        heap[j]=tail
+        nodes[j]=tail;scores[j]=score
       }
       if(v===end){
         const route=[goal]
@@ -274,17 +418,21 @@ class Navigation {
       if(done[v]===run)continue
       done[v]=run
       for(let k=0;k<8;k++){
-        const u=v+dirs[k],x=u%GRID
-        if(u<0||u>=cells||mask[u]||done[u]===run||Math.abs(v%GRID-x)>1)continue
-        if(k>=4&&(mask[v+(x-v%GRID)]||mask[u-(x-v%GRID)]))continue
+        if(!(links[v]&(1<<k)))continue
+        const u=v+dirs[k]
+        if(done[u]===run)continue
         const g=cost[v]+(k<4?1:1.41421)
         if(seen[u]===run&&cost[u]<=g)continue
-        const dx=Math.abs(ex-x),dz=Math.abs(ez-Math.floor(u/GRID))
+        const dx=Math.abs(ex-u%GRID),dz=Math.abs(ez-Math.floor(u/GRID))
         const f=g+Math.max(dx,dz)+Math.min(dx,dz)*.41421
         prev[u]=v;cost[u]=g;seen[u]=run
-        let j=heap.length
-        while(j>0){let p=(j-1)>>1;if(heap[p][0]<=f)break;heap[j]=heap[p];j=p}
-        heap[j]=[f,u]
+        let j=count++
+        while(j>0){
+          const parent=(j-1)>>1
+          if(scores[parent]<=f)break
+          nodes[j]=nodes[parent];scores[j]=scores[parent];j=parent
+        }
+        nodes[j]=u;scores[j]=f
       }
     }
     return []
@@ -292,11 +440,21 @@ class Navigation {
 }
 export function checkMission(map){
   const m=cleanMap(map), w=new World(m)
-  const markers=m.items.filter(o=>singles.includes(o.k)||actors.includes(o.k))
-  for(const o of markers){
-    if(w.blocked(o.x,o.z,.4)||o.to&&w.blocked(o.to.x,o.to.z,.4))throw Error(types[o.k][0]+' is blocked. Move it onto open ground.')
-    if(o.to&&!w.nav.path(o,o.to).length)throw Error('A patrol cannot reach its endpoint.')
+  // Preserve the editor's marker reference so Locate needn't validate twice.
+  function invalid(message,o,end=false){
+    const original=map.items[m.items.indexOf(o)]
+    throw Object.assign(Error(message),{point:end?original.to:original})
   }
-  for(const k of ['alpha','bravo','extract'])if(!w.nav.path(at(m,k),at(m,'prisoner')).length)throw Error('No route from '+types[k][0]+' to the prisoner.')
+  for(const o of m.items){
+    if(!singles.includes(o.k)&&!actors.includes(o.k))continue
+    const blocked=w.blocked(o.x,o.z,.4)
+    if(blocked||o.to&&w.blocked(o.to.x,o.to.z,.4))invalid(types[o.k][0]+' is blocked. Move it onto open ground.',o,!blocked)
+    if(o.to&&!w.nav.reachable(o,o.to))invalid('A patrol cannot reach its endpoint.',o,true)
+  }
+  const prisoner=at(m,'prisoner')
+  for(const k of ['alpha','bravo','extract']){
+    const start=at(m,k)
+    if(!w.nav.reachable(start,prisoner))invalid('No route from '+types[k][0]+' to the prisoner.',start)
+  }
   return m
 }

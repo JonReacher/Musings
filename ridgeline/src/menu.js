@@ -103,7 +103,7 @@ export function settings(app,controls=false){
         <label class="pref">Render quality<select data-opt="quality">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}" ${k===s.quality?'selected':''}>${v}</option>`).join('')}</select></label>
         <label class="pref">Renderer<select data-opt="backend"><option value="auto" ${s.backend==='auto'?'selected':''}>Automatic</option><option value="gpu" ${s.backend==='gpu'?'selected':''}>WebGL 2</option><option value="cpu" ${s.backend==='cpu'?'selected':''}>Software</option></select></label>
         ${toggle('adaptive','Adaptive resolution')}
-        <p class="muted small">Balanced targets 720p. Performance reduces grass and shadows for faster response. High targets 1080p. The software renderer uses lower resolutions. Renderer changes apply on deployment.</p>
+        <p class="muted small">Balanced allows 720p in WebGL and 540p in Software. Adaptive resolution targets 60 FPS and switches to Software if WebGL stalls. To force WebGL, select it and turn adaptation off. Renderer changes apply on deployment.</p>
         ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon sway')+toggle('fps','Show performance')}
         <div class="eyebrow gap">Sound</div>
         ${range('volume','Volume',0,100,1,'%')+toggle('voice','Radio acknowledgments')+toggle('mute','Mute audio')}
@@ -133,6 +133,7 @@ export function pause(app){
     <h1 class="hero">${app.net?.connected?'Field menu':'Paused'}</h1>
     <div class="stack">${btn('Resume','resume','play','primary big')+btn('Command wheel','layout','wheel')+btn('Controls','controls','pad')+btn('Settings','settings','settings')}
     ${app.side===0?btn('Restart mission','restart','rotate'):''}
+    ${app.playtest?app.bench.playtestButton():''}
     ${btn(app.playtest?'Back to editor':'Leave mission','leave',app.playtest?'editor':'home','danger')}</div>
   </div>`
 }
@@ -144,6 +145,7 @@ export function debrief(app){
     <div class="results">${[['Mission time',clockText(s.time)],['Alarms raised',t.alarms],['Orders given',t.commands],['Guards down',t.neutralized],['Revives',t.revives],['Team accuracy',t.shots?Math.round(t.hits/t.shots*100)+'%':'—']].map(([k,n])=>`<div><span class="mono">${k}</span><b>${n}</b></div>`).join('')}</div>
     <div class="stack">
     ${app.side===0?btn('Replay mission','restart','rotate','primary big'):'<p class="sea">Waiting for the host to restart.</p>'}
+    ${app.playtest?app.bench.playtestButton():''}
     ${btn(app.playtest?'Return to editor':'Main menu','leave',app.playtest?'editor':'home')}</div></div>`
 }
 export function clockText(n){return Math.floor(n/60).toString().padStart(2,'0')+':'+Math.floor(n%60).toString().padStart(2,'0')}

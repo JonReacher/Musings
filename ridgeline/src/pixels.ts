@@ -28,8 +28,9 @@ export function init(w:i32,h:i32):i32{
 }
 export function tint(t:u32):void{haze=t}
 @inline function mix(a:u32,b:u32,t:u32):u32{
-  const u:u32=256-t
-  return 0xff000000|(((((a&0xff00ff)*u)+((b&0xff00ff)*t))>>8)&0xff00ff)|(((((a&0xff00)*u)+((b&0xff00)*t))>>8)&0xff00)
+  // Distribute the 256 term so each packed channel pair needs one multiply.
+  const rb=a&0xff00ff,g=a&0xff00
+  return 0xff000000|((((rb<<8)+((b&0xff00ff)-rb)*t)>>8)&0xff00ff)|((((g<<8)+((b&0xff00)-g)*t)>>8)&0xff00)
 }
 @inline function dim(col:u32,k:u32):u32{
   return 0xff000000|((((col&0xff00ff)*k)>>8)&0xff00ff)|((((col&0xff00)*k)>>8)&0xff00)
@@ -39,9 +40,7 @@ export function tint(t:u32):void{haze=t}
 @inline function rounded(q:f32):i32{
   return reinterpret<i32>(q+12582912.)-0x4b400000
 }
-@inline function screen(q:f32,n:i32):i32{
-  return max(0,min(n,rounded(q)))
-}
+
 // Downsample cutouts using only covered samples. Averaging in transparent
 // black would put dark fringes on the tree silhouettes.
 function mip(from:i32,to:i32,size:i32,cutout:bool):void{
@@ -112,45 +111,118 @@ export function prepare(id:i32,ao:bool):void{
 export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
   const cx:f32=f32(width)*.5,cy:f32=f32(height)*.5
   // Scratch storage in the first page, above the module's constants.
+  // Separate U indices and V scales allow consecutive four-column loads.
+  const coords=8192,factors=coords+width*4
   for(let x:i32=0;x<width;++x){
     const dx:f32=(f32(x)-cx)/scale
     const angle:f32=(yaw+Mathf.atan(dx))*.15915494+.24
     const u:f32=1.-Mathf.abs((angle-Mathf.floor(angle))*2.-1.)
-    store<i32>(8192+8*x,min(2047,i32(u*2047.)))
-    store<f32>(8196+8*x,2190.29/Mathf.sqrt(1.+dx*dx))
+    store<i32>(coords+4*x,min(2047,i32(u*2047.)))
+    store<f32>(factors+4*x,2190.29/Mathf.sqrt(1.+dx*dx))
   }
   for(let y:i32=0;y<height;++y){
     const el:f32=Mathf.atan((cy-f32(y))/scale)+inclination
     const sky=el>=-.22
-    for(let x:i32=0;x<width;++x){
-      const offset=(y*width+x)<<2
+    let i=0,row=y*width*4
+    if(ASC_FEATURE_SIMD){
+      for(;i+16<=4*width;i+=16){
+        const empty=i32x4.eq(v128.load(DEPTH+row+i),int4(0))
+        if(!v128.any_true(empty))continue
+        let col=int4(0xff7a837d)
+        if(sky){
+          const v=v128.load(factors+i)
+          const j=bounded4(round4(f32x4.sub(float4(1813.142),f32x4.mul(float4(el),v))),2047)
+          col=sample4(texel4(SKY,v128.load(coords+i),j,11))
+        }
+        v128.store(RGB+row+i,v128.bitselect(col,v128.load(RGB+row+i),empty))
+      }
+    }
+    for(;i<width*4;i+=4){
+      const offset=row+i
       if(load<f32>(DEPTH+offset)>0)continue
       if(!sky){store<u32>(RGB+offset,0xff7a837d);continue}
-      const v:f32=load<f32>(8196+8*x)
+      const v:f32=load<f32>(factors+i)
       const j:i32=min(2047,max(0,rounded(1813.142-el*v)))
-      const col:u32=load<u32>(SKY+((j*2048+load<i32>(8192+8*x))<<2))
+      const col:u32=load<u32>(SKY+((j*2048+load<i32>(coords+i))<<2))
       store<u32>(RGB+offset,col)
     }
   }
 }
+
+@inline function surface(mode:i32,color:u32,z:f32,u:f32,v:f32):u32{
+  const detail=z<.091?2:z<.25?1:0
+  const side=512>>detail
+  const page=SURFACE+((mode-6)<<20)+(detail==2?655360:detail==1?524288:0)
+  const s=f32(side)/z
+  const strength=detail<2?218:min(218,max(0,rounded(420.-s*.109375)))
+  const x=rounded(u*s)&(side-1),t=rounded(v*s)&(side-1)
+  const delta=((<i32>load<u16>(page+((t*side+x)<<1))-256)*strength)>>8
+  return delta>0?mix(color,0xffcadce6,delta>>1):dim(color,256+delta)
+}
+
+// Near a pixel center, check the edge in the original horizontal direction.
+// Inverting a steep slope can move a nearest-even tie across a shared edge.
+@inline function edgeY(x:i32,ax:f32,ay:f32,bx:f32,by:f32,sy:f32):i32{
+  const y=ay+(f32(x)+.5-ax)*sy
+  const row=rounded(y)
+  if(Mathf.abs(y-f32(row))<.49||sy==0)return row
+  const yi=i32(Mathf.floor(y))
+  const left=rounded(ax+(f32(yi)+.5-ay)*((bx-ax)/(by-ay)))<=x
+  return yi+i32(left==(sy>0))
+}
+
+// Tall, narrow faces often have dozens of rows but only one or two columns.
+// Scan across their shorter axis. Keep y interpolants relative to the original
+// vertex so a long vertical run never accumulates depth or UV drift.
+@inline function columns(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,cx:f32,cy:f32,
+    y0:i32,y1:i32,dzdx:f32,dzdy:f32,mode:i32=0,au:f32=0,av:f32=0,
+    dudx:f32=0,dudy:f32=0,dvdx:f32=0,dvdy:f32=0):bool{
+  const ix=rounded(ax),jx=rounded(bx),kx=rounded(cx)
+  const x0=max(0,min(ix,min(jx,kx))),x1=min(width,max(ix,max(jx,kx)))
+  if((x1-x0)*4>=y1-y0)return false
+  // A vertex on a column center can belong to two edges at once. Keep
+  // those faces on the horizontal path so both neighbors resolve it alike.
+  if(Mathf.abs(ax-f32(ix))==.5||Mathf.abs(bx-f32(jx))==.5||Mathf.abs(cx-f32(kx))==.5)return false
+  const sy1=(by-ay)/(bx-ax),sy2=(cy-ay)/(cx-ax),sy3=(cy-by)/(cx-bx)
+  for(let x=x0;x<x1;x++){
+    const dx=f32(x)+.5-ax
+    const a=(ix<=x)!=(jx<=x)?edgeY(x,ax,ay,bx,by,sy1):edgeY(x,ax,ay,cx,cy,sy2)
+    const b=(jx<=x)!=(kx<=x)?edgeY(x,bx,by,cx,cy,sy3):edgeY(x,ax,ay,cx,cy,sy2)
+    const top=max(y0,min(a,b)),bottom=min(y1,max(a,b))
+    for(let y=top;y<bottom;y++){
+      const i=(y*width+x)<<2,dy=f32(y)+.5-ay
+      const z=az+dy*dzdy+dx*dzdx
+      if(z<=load<f32>(DEPTH+i))continue
+      const lit=mode?surface(mode,color,z,au+dy*dudy+dx*dudx,av+dy*dvdy+dx*dvdx):color
+      store<f32>(DEPTH+i,z);store<u32>(RGB+i,lit)
+    }
+  }
+  return true
+}
+
 // The majority of submitted triangles are small opaque faces. A dedicated
 // depth-and-colour loop avoids computing texture gradients for them.
 function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f32,cz:f32,area:f32):void{
-  const y0=screen(min(ay,min(by,cy)),height),y1=screen(max(ay,max(by,cy)),height)
+  const iy=rounded(ay),jy=rounded(by),ky=rounded(cy)
+  const y0=max(0,min(iy,min(jy,ky))),y1=min(height,max(iy,max(jy,ky)))
   if(y0>=y1)return
   const dx1=bx-ax,dx2=cx-ax,dy1=by-ay,dy2=cy-ay
   const inv:f32=1./area
   const dzdx=((bz-az)*dy2-(cz-az)*dy1)*inv,dzdy=((cz-az)*dx1-(bz-az)*dx2)*inv
+  if(y1-y0>6&&columns(color,ax,ay,az,bx,by,cx,cy,y0,y1,dzdx,dzdy))return
   const sx1=dx1/dy1,sx2=dx2/dy2,sx3=(cx-bx)/(cy-by)
   const stride=width
   for(let y=y0;y<y1;y++){
     const ys=f32(y)+.5,offset=ys-ay
     let a:f32,b:f32
-    if((ay<=ys)!=(by<=ys)){
+    // Select edges using the same rounded endpoints as the loop bounds.
+    // Otherwise an odd half-pixel at the bottom may extrapolate an edge.
+    if((iy<=y)!=(jy<=y)){
       a=ax+offset*sx1
-      b=(ay<=ys)!=(cy<=ys)?ax+offset*sx2:bx+(ys-by)*sx3
+      b=(iy<=y)!=(ky<=y)?ax+offset*sx2:bx+(ys-by)*sx3
     }else{a=ax+offset*sx2;b=bx+(ys-by)*sx3}
-    const left=screen(min(a,b),stride),end=screen(max(a,b),stride)
+    const ix=rounded(a),jx=rounded(b)
+    const left=max(0,min(ix,jx)),end=min(stride,max(ix,jx))
     if(left>=end)continue
     let q=az+offset*dzdy+(f32(left)+.5-ax)*dzdx
     const stop=(y*stride+end)<<2
@@ -159,8 +231,109 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
     }
   }
 }
+
+// Four adjacent fragments, with exactly the same textures and lighting
+// rules as the scalar tail. ASC_FEATURE_SIMD removes these routines from
+// the fallback binary. Wasm SIMD has no gather instruction, so calculate
+// addresses in parallel and use four lane loads from the packed atlas.
+@inline function sample4(address:v128):v128{
+  let c=v128.load32_zero(i32x4.extract_lane(address,0))
+  c=v128.load32_lane(i32x4.extract_lane(address,1),c,1)
+  c=v128.load32_lane(i32x4.extract_lane(address,2),c,2)
+  return v128.load32_lane(i32x4.extract_lane(address,3),c,3)
+}
+@inline function int4(n:i32):v128{return i32x4.splat(n)}
+@inline function float4(n:f32):v128{return f32x4.splat(n)}
+@inline function span4(start:f32,step:f32):v128{
+  return f32x4.add(float4(start),f32x4.mul(f32x4(0,1,2,3),float4(step)))
+}
+@inline function round4(x:v128):v128{
+  return i32x4.sub(f32x4.add(x,float4(12582912.)),int4(0x4b400000))
+}
+@inline function bounded4(x:v128,n:i32):v128{
+  return i32x4.min_s(int4(n),i32x4.max_s(int4(0),x))
+}
+@inline function mul4(c:v128,k:v128,mask:i32):v128{
+  return i32x4.mul(v128.and(c,int4(mask)),k)
+}
+@inline function rgb4(rb:v128,g:v128):v128{
+  return v128.or(int4(0xff000000),v128.or(v128.and(i32x4.shr_u(rb,8),int4(0xff00ff)),v128.and(i32x4.shr_u(g,8),int4(0xff00))))
+}
+@inline function mix4(a:v128,b:v128,t:v128):v128{
+  const u=i32x4.sub(int4(256),t)
+  return rgb4(i32x4.add(mul4(a,u,0xff00ff),mul4(b,t,0xff00ff)),i32x4.add(mul4(a,u,0xff00),mul4(b,t,0xff00)))
+}
+@inline function dim4(a:v128,t:v128):v128{return rgb4(mul4(a,t,0xff00ff),mul4(a,t,0xff00))}
+@inline function texel4(tex:i32,x:v128,y:v128,logSize:i32):v128{
+  return i32x4.add(int4(tex),i32x4.shl(i32x4.add(i32x4.shl(y,logSize),x),2))
+}
+@inline function mirror4(a:v128):v128{
+  // Sign-extend bit 9 to flip every other 512-texel repeat.
+  return v128.and(v128.xor(a,i32x4.shr_s(i32x4.shl(a,22),31)),int4(511))
+}
+@inline function field4(q:v128,u:v128,v:v128):v128{
+  const d=f32x4.div(float4(1),q), scale=f32x4.mul(float4(83.59184),d)
+  const x=round4(f32x4.mul(u,scale)),t=round4(f32x4.mul(v,scale))
+  const sx=mirror4(x),sz=mirror4(t)
+  const near=texel4(GRASS,sx,sz,9)
+  const medium=texel4(TURF_HALF,i32x4.shr_u(sx,1),i32x4.shr_u(sz,1),8)
+  const far=texel4(TURF_QUARTER,i32x4.shr_u(sx,2),i32x4.shr_u(sz,2),7)
+  let col=sample4(v128.bitselect(near,v128.bitselect(medium,far,f32x4.lt(d,float4(14))),f32x4.lt(d,float4(6))))
+  const mx=bounded4(i32x4.add(int4(512),i32x4.shr_s(x,4)),1023)
+  const mz=bounded4(i32x4.add(int4(512),i32x4.shr_s(t,4)),1023)
+  const mask=sample4(texel4(COVER,mx,mz,10))
+  const brightness=v128.and(i32x4.shr_u(mask,8),int4(255)),road=v128.and(mask,int4(255))
+  if(v128.any_true(f32x4.gt(d,float4(16)))){
+    const farFade=bounded4(round4(f32x4.mul(f32x4.sub(d,float4(16)),float4(5))),212)
+    col=mix4(col,int4(0xff485b59),farFade)
+  }
+  if(v128.any_true(road)){
+    let path=int4(0xff526a84)
+    if(ready){
+      const tile=i32x4.add(near,int4(SURFACE+7*1048576-GRASS))
+      const amount=bounded4(i32x4.shl(i32x4.sub(road,int4(32)),1),256)
+      path=mix4(sample4(i32x4.add(tile,int4(1048576))),sample4(tile),amount)
+    }
+    col=mix4(col,path,road)
+  }
+  const fog=bounded4(round4(f32x4.mul(f32x4.sub(d,float4(4)),float4(.97))),176)
+  return mix4(dim4(col,brightness),int4(haze),fog)
+}
+@inline function surface4(q:v128,u:v128,v:v128,mode:i32,color:u32):v128{
+  const near=f32x4.ge(q,float4(.25)), far=f32x4.lt(q,float4(.091))
+  const side=v128.bitselect(int4(512),v128.bitselect(int4(128),int4(256),far),near)
+  const offset=v128.bitselect(int4(0),v128.bitselect(int4(655360),int4(524288),far),near)
+  const scale=f32x4.div(f32x4.convert_i32x4_s(side),q)
+  const mask=i32x4.sub(side,int4(1))
+  const x=v128.and(round4(f32x4.mul(u,scale)),mask),t=v128.and(round4(f32x4.mul(v,scale)),mask)
+  const page=i32x4.add(offset,int4(SURFACE+((mode-6)<<20)))
+  const addr=i32x4.add(page,i32x4.shl(i32x4.add(i32x4.mul(t,side),x),1))
+  // A packed mip ends inside its reserved 1 MiB page. Even its final
+  // 16-bit texel can be loaded as a word and masked.
+  const lum=v128.and(sample4(addr),int4(65535))
+  let strength=int4(218)
+  if(v128.any_true(far))strength=v128.bitselect(bounded4(round4(f32x4.sub(float4(420),f32x4.mul(scale,float4(.109375)))),218),int4(218),far)
+  const delta=i32x4.shr_s(i32x4.mul(i32x4.sub(lum,int4(256)),strength),8)
+  // Positive deltas mix toward the highlight, negative deltas only dim.
+  const add=i32x4.shr_u(i32x4.max_s(delta,int4(0)),1)
+  const mul=i32x4.sub(i32x4.add(int4(256),i32x4.min_s(delta,int4(0))),add)
+  return rgb4(i32x4.add(mul4(int4(color),mul,0xff00ff),i32x4.mul(int4(0xca00e6),add)),
+              i32x4.add(mul4(int4(color),mul,0xff00),i32x4.mul(int4(0xdc00),add)))
+}
+@inline function leaves4(q:v128,u:v128,v:v128,tex:i32,side:i32):v128{
+  const mul=f32x4.div(float4(f32(side)),q)
+  const x=bounded4(round4(f32x4.mul(u,mul)),side)
+  const y=bounded4(round4(f32x4.sub(float4(f32(side)),f32x4.mul(v,mul))),side)
+  return sample4(i32x4.add(int4(tex),i32x4.shl(i32x4.add(i32x4.mul(y,int4(side+1)),x),2)))
+}
+@inline function dot4(x:v128,y:v128,z:v128,a:f32,b:f32,c:f32,d:f32):v128{
+  const xy=f32x4.add(f32x4.mul(float4(a),x),f32x4.mul(float4(b),y))
+  return f32x4.add(f32x4.add(xy,f32x4.mul(float4(c),z)),float4(d))
+}
+
 export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32):void{
-  const y0=screen(min(ay,min(by,cy)),height),y1=screen(max(ay,max(by,cy)),height)
+  const iy=rounded(ay),jy=rounded(by),ky=rounded(cy)
+  const y0=max(0,min(iy,min(jy,ky))),y1=min(height,max(iy,max(jy,ky)))
   if(y0>=y1)return
   const dx1:f32=bx-ax,dx2:f32=cx-ax,dy1:f32=by-ay,dy2:f32=cy-ay,area:f32=dx1*dy2-dy1*dx2
   if(Mathf.abs(area)<.1)return
@@ -168,6 +341,8 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
   const dzdx:f32=((bz-az)*dy2-(cz-az)*dy1)*inv,dzdy:f32=((cz-az)*dx1-(bz-az)*dx2)*inv
   const dudx:f32=((bu-au)*dy2-(cu-au)*dy1)*inv,dudy:f32=((cu-au)*dx1-(bu-au)*dx2)*inv
   const dvdx:f32=((bv-av)*dy2-(cv-av)*dy1)*inv,dvdy:f32=((cv-av)*dx1-(bv-av)*dx2)*inv
+  if(mode>=6&&mode<13&&y1-y0>6&&
+      columns(color,ax,ay,az,bx,by,cx,cy,y0,y1,dzdx,dzdy,mode,au,av,dudx,dudy,dvdx,dvdy))return
   const sx1:f32=dx1/dy1,sx2:f32=dx2/dy2,sx3:f32=(cx-bx)/(cy-by)
   const pixels=focal*az
   const texSide:i32=mode==2?(pixels>32?1023:pixels>16?511:pixels>8?255:127):mode==15?511:255
@@ -176,16 +351,42 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
   for(let y:i32=y0;y<y1;y++){
     const yCtr:f32=f32(y)+.5,offset:f32=yCtr-ay
     let q1:f32,q2:f32
-    if((ay<=yCtr)!=(by<=yCtr)){
+    // Match the tie handling of opaque() for shared edges.
+    if((iy<=y)!=(jy<=y)){
       q1=ax+offset*sx1
-      q2=(ay<=yCtr)!=(cy<=yCtr)?ax+offset*sx2:bx+(yCtr-by)*sx3
+      q2=(iy<=y)!=(ky<=y)?ax+offset*sx2:bx+(yCtr-by)*sx3
     }else{q1=ax+offset*sx2;q2=bx+(yCtr-by)*sx3}
-    const left=screen(min(q1,q2),width),end=screen(max(q1,q2),width)
+    const ix=rounded(q1),jx=rounded(q2)
+    const left=max(0,min(ix,jx)),end=min(width,max(ix,jx))
     if(left>=end)continue
     const dx:f32=f32(left)+.5-ax
     let z:f32=az+offset*dzdy+dx*dzdx,u:f32=au+offset*dudy+dx*dudx,v:f32=av+offset*dvdy+dx*dvdx
     const stop:i32=(y*width+end)<<2
     let i:i32=(y*width+left)<<2
+    // Keep the tiny glass and shadow overlays scalar. Never read the
+    // next scanline to fill a vector, including at odd adaptive widths.
+    if(ASC_FEATURE_SIMD&&mode&&mode!=4&&mode!=5&&i+16<=stop){
+      let zz=span4(z,dzdx),uu=span4(u,dudx),vv=span4(v,dvdx)
+      const stepZ=float4(4*dzdx),stepU=float4(4*dudx),stepV=float4(4*dvdx)
+      for(;i+16<=stop;i+=16,zz=f32x4.add(zz,stepZ),uu=f32x4.add(uu,stepU),vv=f32x4.add(vv,stepV)){
+        const prev=v128.load(DEPTH+i)
+        let pass=f32x4.gt(zz,prev)
+        // Skip the entire shader for a hidden group. Mask partial groups
+        // again after alpha testing so transparent leaves never write depth.
+        if(!v128.any_true(pass))continue
+        let out:v128
+        if(mode==1)out=field4(zz,uu,vv)
+        else if(mode==2||mode==3||mode==15){
+          out=leaves4(zz,uu,vv,tex,texSide)
+          pass=v128.and(pass,i32x4.ne(out,int4(0)))
+          if(!v128.any_true(pass))continue
+          if(fog)out=mix4(out,int4(haze),int4(fog))
+        }else out=surface4(zz,uu,vv,mode,color)
+        v128.store(DEPTH+i,v128.bitselect(zz,prev,pass))
+        v128.store(RGB+i,v128.bitselect(out,v128.load(RGB+i),pass))
+      }
+      z=f32x4.extract_lane(zz,0);u=f32x4.extract_lane(uu,0);v=f32x4.extract_lane(vv,0)
+    }
     if(mode==0){
       for(;i<stop;i+=4,z+=dzdx)if(z>load<f32>(DEPTH+i)){store<f32>(DEPTH+i,z);store<u32>(RGB+i,color)}
     }else if(mode==2||mode==3||mode==15){
@@ -226,14 +427,7 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
     }else if(mode>=6){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
-        const detail=z<.091?2:z<.25?1:0
-        const side=512>>detail
-        const page=SURFACE+((mode-6)<<20)+(detail==2?655360:detail==1?524288:0)
-        const s=f32(side)/z
-        const strength=detail<2?218:min(218,max(0,rounded(420.-s*.109375)))
-        const x=rounded(u*s)&(side-1),t=rounded(v*s)&(side-1)
-        const delta=((<i32>load<u16>(page+((t*side+x)<<1))-256)*strength)>>8
-        const lit=delta>0?mix(color,0xffcadce6,delta>>1):dim(color,256+delta)
+        const lit=surface(mode,color,z,u,v)
         store<f32>(DEPTH+i,z);store<u32>(RGB+i,lit)
       }
     }else if(mode==5){
@@ -264,6 +458,50 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
   const bl:u32=min<u32>(255,u32(load<f32>(src+8)*(sky*1.055+spot*.56)*255+glint))
   return 0xff000000|(bl<<16)|(g<<8)|r
 }
+
+// Reuse the sky's scratch space while drawing large terrain and fir batches.
+// Each full 16x16 tile records the farthest visible inverse depth. Empty
+// pixels hold zero, so even one hole keeps a potentially visible face alive.
+// Nonnegative float depths preserve their order as unsigned integers.
+const TILES:i32=8192
+const TILE_SHIFT:i32=4
+const TILE_SIZE:i32=1<<TILE_SHIFT
+function depthTiles():i32{
+  const cols=width>>TILE_SHIFT,rows=height>>TILE_SHIFT
+  if(cols*rows>(SKY-TILES)/4)return 0
+  const stride=width<<2
+  let dest=TILES
+  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
+    let addr=DEPTH+((ty*width+tx)<<(TILE_SHIFT+2))
+    let d=int4(0x7f800000)
+    for(let y=0;y<TILE_SIZE;y++,addr+=stride){
+      const row=i32x4.min_u(v128.load(addr),v128.load(addr,16))
+      const next=i32x4.min_u(v128.load(addr,32),v128.load(addr,48))
+      d=i32x4.min_u(d,i32x4.min_u(row,next))
+    }
+    d=i32x4.min_u(d,i32x4.shuffle(d,d,2,3,0,1))
+    d=i32x4.min_u(d,i32x4.shuffle(d,d,1,0,3,2))
+    store<i32>(dest,i32x4.extract_lane(d,0));dest+=4
+  }
+  return cols
+}
+@inline function occluded(cols:i32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f32,cz:f32):bool{
+  const ix=rounded(ax),jx=rounded(bx),kx=rounded(cx)
+  const iy=rounded(ay),jy=rounded(by),ky=rounded(cy)
+  const x0=max(0,min(ix,min(jx,kx)))>>TILE_SHIFT,x1=(min(width,max(ix,max(jx,kx)))-1)>>TILE_SHIFT
+  const y0=max(0,min(iy,min(jy,ky)))>>TILE_SHIFT,y1=(min(height,max(iy,max(jy,ky)))-1)>>TILE_SHIFT
+  // Leave the partial right and bottom tiles to the regular depth test.
+  if(x1>=cols||y1>=(height>>TILE_SHIFT))return false
+  // Inverse depth is linear over a projected triangle. Pad the maximum
+  // vertex value to tolerate rounding in the fragment interpolator.
+  const q=max<f32>(az,max<f32>(bz,cz))+.0001
+  for(let y=y0;y<=y1;y++){
+    const row=TILES+((y*cols)<<2)
+    for(let x=x0;x<=x1;x++)if(load<f32>(row+(x<<2))<q)return false
+  }
+  return true
+}
+
 export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,near:f32,f:f32,grain:i32):i32{
   focal=f
   const uv:i32=start+n*12,indices:i32=uv+((mode==2||mode==3||mode==15)?n*8:0)
@@ -272,7 +510,36 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
   const m1=matrix(1),m5=matrix(5),m9=matrix(9),m13=matrix(13)
   const m2=matrix(2),m6=matrix(6),m10=matrix(10),m14=matrix(14)
   const midX:f32=f32(width)*.5,midY:f32=f32(height)*.5
-  for(let i:i32=0,src:i32=start,dest:i32=scratch;i<n;i++,src+=12,dest+=24){
+  let i=0
+  if(ASC_FEATURE_SIMD&&mode==0){
+    // Four consecutive xyz triples, transposed into lanes. The output uses
+    // 16-byte blocks (mask, x, y, 1/z) instead of reserving two unused UVs.
+    for(;i+4<=n;i+=4){
+      const src=start+i*12,dest=scratch+i*16
+      const a=v128.load(src),b=v128.load(src,16),c=v128.load(src,32)
+      const x=i32x4.shuffle(i32x4.shuffle(a,b,0,3,6,6),c,0,1,2,5)
+      const y=i32x4.shuffle(i32x4.shuffle(a,b,1,4,7,7),c,0,1,2,6)
+      const z=i32x4.shuffle(i32x4.shuffle(a,b,2,5,5,5),c,0,1,4,7)
+      const d=f32x4.neg(dot4(x,y,z,m2,m6,m10,m14))
+      const sx=f32x4.mul(dot4(x,y,z,m0,m4,m8,m12),float4(f))
+      const sy=f32x4.mul(dot4(x,y,z,m1,m5,m9,m13),float4(-f))
+      const hx=f32x4.mul(float4(midX),d),hy=f32x4.mul(float4(midY),d)
+      const maskX=v128.or(v128.and(f32x4.lt(sx,f32x4.neg(hx)),int4(1)),v128.and(f32x4.ge(sx,hx),int4(2)))
+      const maskY=v128.or(v128.and(f32x4.lt(sy,f32x4.neg(hy)),int4(4)),v128.and(f32x4.ge(sy,hy),int4(8)))
+      const mask=v128.or(v128.or(maskX,maskY),v128.and(f32x4.lt(d,float4(near)),int4(16)))
+      const q=f32x4.div(float4(1),d)
+      const xx=f32x4.add(float4(midX),f32x4.mul(sx,q)),yy=f32x4.add(float4(midY),f32x4.mul(sy,q))
+      const ab=i32x4.shuffle(mask,xx,0,4,1,5),cd=i32x4.shuffle(mask,xx,2,6,3,7)
+      const ef=i32x4.shuffle(yy,q,0,4,1,5),gh=i32x4.shuffle(yy,q,2,6,3,7)
+      v128.store(dest,i32x4.shuffle(ab,ef,0,1,4,5))
+      v128.store(dest,i32x4.shuffle(ab,ef,2,3,6,7),16)
+      v128.store(dest,i32x4.shuffle(cd,gh,0,1,4,5),32)
+      v128.store(dest,i32x4.shuffle(cd,gh,2,3,6,7),48)
+    }
+  }
+  // The clip list remains at scratch + n*24 in both formats.
+  const stride=mode?24:16
+  for(let src:i32=start+i*12,dest:i32=scratch+i*stride;i<n;i++,src+=12,dest+=stride){
     let x=load<f32>(src),y=load<f32>(src+4),z=load<f32>(src+8)
     const d:f32=-(m2*x+m6*y+m10*z+m14)
     if(mode==3){
@@ -299,13 +566,15 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       store<f32>(dest+16,x*q);store<f32>(dest+20,z*q)
     }
   }
+  // Small meshes cost less to draw directly than to scan the depth buffer.
+  const cols=ASC_FEATURE_SIMD&&(mode==1||mode==2)&&length>(width*height>>8)?depthTiles():0
   let clipped:i32=0
   const reverse=mode==1&&m10>0
   for(let j:i32=0;j<length;j+=3){
     const src=indices+((reverse?length-j-3:j)<<2)
     const vid=load<i32>(src)
-    if(mode==3&&load<i32>(scratch+24*vid)==32&&j%6==0){j+=3;continue}
-    const a=scratch+24*vid,b=scratch+24*load<i32>(src+4),c=scratch+24*load<i32>(src+8)
+    if(mode==3&&load<i32>(scratch+stride*vid)==32&&j%6==0){j+=3;continue}
+    const a=scratch+stride*vid,b=scratch+stride*load<i32>(src+4),c=scratch+stride*load<i32>(src+8)
     const af=load<i32>(a),bf=load<i32>(b),cf=load<i32>(c)
     if(af&bf&cf)continue
     const flags=af|bf|cf
@@ -318,6 +587,7 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     let shade:u32=0
     if(mode==0){
       if(rounded(y1)==rounded(y2)&&rounded(y2)==rounded(y3))continue
+      if(rounded(x1)==rounded(x2)&&rounded(x2)==rounded(x3))continue
       shade=kind?surfaceColor(kind,colors+12*vid,colors+12*(n+vid)):load<u32>(colors+(j/3)*4)
       if(kind!=2){
         const d:f32=3./(z1+z2+z3)
@@ -336,6 +606,7 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       opaque(shade,x1,y1,z1,x2,y2,z2,x3,y3,z3,area)
       continue
     }
+    if(cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
     triangle(mode,shade,x1,y1,z1,load<f32>(a+16),load<f32>(a+20),
       x2,y2,z2,load<f32>(b+16),load<f32>(b+20),x3,y3,z3,load<f32>(c+16),load<f32>(c+20))
   }

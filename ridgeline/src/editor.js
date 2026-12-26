@@ -131,7 +131,8 @@ export class Editor{
       <div id="ed-modal" hidden></div>`
     this.canvas=fieldName('map')
     this.frame=$('.ed-window')
-    this.chart=new Chart(this.canvas,this.map)
+    const chart=this.chart=new Chart(this.canvas,this.map)
+    this.displayedZoom=null
     for(const area of $('#screen').children)area.addEventListener('pointerdown',()=>{
       for(const el of $$('#screen .nav'))el.classList.remove('nav')
     })
@@ -139,14 +140,17 @@ export class Editor{
     this.canvas.onpointermove=e=>this.dragged(e)
     this.canvas.onpointerup=e=>this.up(e)
     this.canvas.onpointercancel=()=>this.abortDrag()
-    this.canvas.onpointerleave=()=>{if(!this.drag){delete this.canvas.dataset.hover;this.cursor=null;this.draw()}}
+    this.canvas.onpointerleave=()=>{if(!this.drag){delete this.canvas.dataset.hover;this.cursor=null;this.draw(true)}}
     this.canvas.onwheel=e=>{
       if(e.ctrlKey)return
       e.preventDefault()
       if(this.drag)return
-      const r=this.frame.getBoundingClientRect()
-      this.zoomAt(this.zoom*(e.deltaY>0?.8:1.25),(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)
-      this.cursor=cursorAt(this.chart.fromEvent(e),this.snap);this.draw()
+      // Wheel bursts transform the canvas, but the frame stays put.
+      const r=this.wheelRect??=this.frame.getBoundingClientRect()
+      const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height
+      this.zoomAt(this.zoom*(e.deltaY>0?.8:1.25),u,v)
+      this.cursor=cursorAt(pos((this.vx+u)*160/this.zoom-80,(this.vz+v)*160/this.zoom-80),this.snap)
+      this.requestDraw()
     }
     const name=fieldName('name')
     name.onchange=()=>this.rename()
@@ -158,7 +162,9 @@ export class Editor{
     }
     fieldName('file').onchange=e=>this.import(e.target)
     this.setView();this.refresh(false)
-    document.fonts?.ready.then(()=>{if(this.canvas?.isConnected)this.draw()})
+    document.fonts?.ready.then(()=>{
+      if(chart.canvas.isConnected){chart.editMap=null;this.draw()}
+    })
   }
   rename(){
     const label=fieldName('name')
@@ -205,7 +211,7 @@ export class Editor{
   }
   snapshot(){
     const ok=write('editorDraft',this.map)
-    const stored=this.app.library.slice(1).some(o=>JSON.stringify(o)===JSON.stringify(this.map))
+    const stored=this.app.library.some((o,i)=>i>0&&o.name===this.map.name&&JSON.stringify(o)===JSON.stringify(this.map))
     const el=fieldName('persist')
     el.classList.toggle('sea',stored)
     el.textContent=stored?'Saved in your mission list':ok?'Local draft · Save to play later':'Temporary draft · Export before closing'
@@ -281,6 +287,8 @@ export class Editor{
   setView(){
     this.vx=clamp(this.vx,0,this.zoom-1);this.vz=clamp(this.vz,0,this.zoom-1)
     this.canvas.style.transform=`translate(${-this.vx*100}%,${-this.vz*100}%) scale(${this.zoom})`
+    if(this.displayedZoom===this.zoom)return
+    this.displayedZoom=this.zoom
     button('fit').textContent=Math.round(this.zoom*100)+'%'
     button('in').disabled=this.zoom>=3
     button('out').disabled=this.zoom<=1
@@ -298,7 +306,24 @@ export class Editor{
     this.setView()
   }
 
-  draw(){
+  // Keep every brush point and drag endpoint, but paint only the most
+  // recent preview. A synchronous action (e.g. undo) supersedes it.
+  requestDraw(){
+    if(this.pendingPaint!=null)return
+    this.pendingPaint=requestAnimationFrame(()=>{
+      this.pendingPaint=null
+      if(!this.canvas.isConnected)return
+      if(!this.drag&&this.tool==='select'&&this.cursor){
+        const hovered=this.at(this.cursor)
+        const marker=hovered?.segment!=null?'line':hovered?'move':''
+        if(this.canvas.dataset.hover!==marker)this.canvas.dataset.hover=marker
+      }
+      this.draw(true)
+    })
+  }
+  draw(pointerOnly=false){
+    if(this.pendingPaint!=null){cancelAnimationFrame(this.pendingPaint);this.pendingPaint=null}
+    this.wheelRect=null
     const c=this.chart.ctx,sel=this.sel,o=objectAt(this.map,sel)
     const raw=this.cursor,k=this.tool
     const p=raw&&k!=='select'&&k!=='erase'?cursorAt(raw,this.snap):raw
@@ -306,6 +331,11 @@ export class Editor{
     const preview=p&&k!=='select'&&k!=='erase'?item(k,p.x,p.z,this.rotation,this.scale):null
     const ghost=preview||dragging&&o?.k&&!sel.end&&o
     const cursor=dragging?this.drag.to:p&&(preview||this.app.pad)?p:null
+    const q=dragging?cursor:p,readout=fieldName('pos')
+    const text=q?`${gridName(q)}   ${format(q.x)} / ${format(q.z)} m   ↑ ${format(height(q.x,q.z))} m`:'160 × 160 m'
+    if(readout.textContent!==text)readout.textContent=text
+    if(pointerOnly&&!cursor&&!this.hadCursor)return
+    this.hadCursor=!!cursor
     this.chart.draw({edit:true,selected:o?.k?o:null,cursor,ghost,draft:this.draft})
     const circle=(q,r,color,fill=null)=>{
       c.beginPath();c.arc(pixel(q.x),pixel(q.z),r,0,Math.PI*2)
@@ -346,10 +376,6 @@ export class Editor{
     }
     if(this.drag?.type==='brush')for(const q of this.drag.points)circle(q,(k==='fir'?14:9)*this.scale,'#a2c297','#345b48cb')
     if(this.breakpoint)circle(this.breakpoint,24,FOE,'#c648303b')
-    if(p){
-      const q=dragging?cursor:p
-      fieldName('pos').textContent=`${gridName(q)}   ${format(q.x)} / ${format(q.z)} m   ↑ ${format(height(q.x,q.z))} m`
-    }else fieldName('pos').textContent='160 × 160 m'
   }
   at(p){
     const tolerance=clamp(8*160/this.canvas.getBoundingClientRect().width,.85,2.9)
@@ -370,13 +396,12 @@ export class Editor{
     this.app.input?.device(false)
     this.canvas.focus({preventScroll:true})
     this.canvas.setPointerCapture(e.pointerId)
-    const p=this.chart.fromEvent(e)
     if(e.button===2||e.button===1){
-      this.drag={type:'pan',x:e.clientX,y:e.clientY,vx:this.vx,vz:this.vz}
+      this.drag={type:'pan',x:e.clientX,y:e.clientY,vx:this.vx,vz:this.vz,size:this.frame.getBoundingClientRect().width}
       this.canvas.classList.add('ed-panning')
       return
     }
-    this.begin(p)
+    this.begin(this.chart.fromEvent(e))
   }
   begin(p){
     this.cursor=p
@@ -412,19 +437,17 @@ export class Editor{
   dragged(e){
     const d=this.drag
     if(d?.type==='pan'){
-      const size=this.frame.getBoundingClientRect().width
-      this.vx=d.vx+(d.x-e.clientX)/size;this.vz=d.vz+(d.y-e.clientY)/size
+      this.vx=d.vx+(d.x-e.clientX)/d.size;this.vz=d.vz+(d.y-e.clientY)/d.size
       if(Math.abs(d.x-e.clientX)+Math.abs(d.y-e.clientY)>3)d.moved=true
       this.setView()
       return
     }
-    const p=this.chart.fromEvent(e)
-    if(!d&&this.tool==='select'){
-      const hovered=this.at(p)
-      const marker=hovered?.segment!=null?'line':hovered?'move':''
-      if(this.canvas.dataset.hover!==marker)this.canvas.dataset.hover=marker
+    const r=this.canvas.getBoundingClientRect()
+    if(d?.type==='brush'&&e.getCoalescedEvents){
+      for(const sample of e.getCoalescedEvents())this.follow(this.chart.fromEvent(sample,r))
     }
-    this.follow(p)
+    this.follow(this.chart.fromEvent(e,r))
+    this.requestDraw()
   }
   follow(p){
     this.cursor=p
@@ -437,7 +460,6 @@ export class Editor{
       const q=cursorAt(p,this.snap),spacing=(this.tool==='fir'?3.5:2.4)*this.scale
       if(d.points.length+this.map.items.length<MAX_ITEMS&&d.points.every(o=>dist(o,q)>=spacing))d.points.push(q)
     }
-    this.draw()
   }
   up(e){
     if(this.drag&&this.drag.type!=='pan')this.follow(this.chart.fromEvent(e))
@@ -446,12 +468,15 @@ export class Editor{
   }
   finish(){
     const d=this.drag
+    if(!d)return
     this.drag=null
-    if(d?.type==='pan'){
+    if(d.type==='pan'){
       this.canvas.classList.remove('ed-panning')
       if(!d.moved)this.choose('select')
-    }else if(d?.type==='move'&&d.moved)this.change(m=>move(m,this.sel,d.to),true)
-    else if(d?.type==='brush')this.change(m=>{for(const p of d.points)place(m,this.tool,p,0,this.scale)})
+      return
+    }
+    if(d.type==='move'&&d.moved&&this.change(m=>move(m,this.sel,d.to),true))return
+    if(d.type==='brush'&&this.change(m=>{for(const p of d.points)place(m,this.tool,p,0,this.scale)}))return
     this.draw()
   }
   abortDrag(){
@@ -522,8 +547,16 @@ export class Editor{
     if(this.currentFocus?.isConnected)this.currentFocus.focus({preventScroll:true})
     this.currentFocus=null
   }
-  openList(){
+  syncLibrary(){
+    // Another tab may have changed a mission. Revalidate the library only
+    // if storage differs from our already checked copies.
+    try{
+      if(localStorage.getItem('ridgeline.maps')===JSON.stringify(this.app.library.slice(1)))return
+    }catch{}
     this.app.reloadMaps()
+  }
+  openList(){
+    this.syncLibrary()
     const list=this.app.library
     const enemies=m=>{
       const count=m.items.filter(o=>actors.includes(o.k)).length
@@ -539,7 +572,7 @@ export class Editor{
   save(mode='ask'){
     if(!this.ready())return
     const app=this.app
-    app.reloadMaps()
+    this.syncLibrary()
     if(mode==='copy'||app.original.name.toLowerCase()===this.map.name.toLowerCase()){
       const name=uniqueName(this.map.name,app.library)
       this.change(m=>{m.name=name})
@@ -551,12 +584,12 @@ export class Editor{
         <div class="row wrap">${btn('Save a copy','ed-save-copy','copy')+btn('Update mission','ed-overwrite','save','primary')}</div>`)
       return
     }
-    if(index<0)maps.push(this.map)
-    else maps[index]=this.map
+    const saved=clone(this.map)
+    if(index<0)maps.push(saved)
+    else maps[index]=saved
     if(!write('maps',maps)){toast('No browser storage available. Export a JSON file instead.');return}
-    app.reloadMaps()
-    app.choice=app.library.findIndex(m=>m!==app.original&&m.name===this.map.name)
-    if(app.choice<0)app.choice=0
+    app.library=[app.original,...maps]
+    app.choice=app.library.indexOf(saved)
     this.snapshot()
     toast('Mission saved. Select it in Solo or Online co-op.')
   }
@@ -587,12 +620,13 @@ export class Editor{
         break
       }
       case 'ed-confirm-delete':{
-        app.reloadMaps()
+        this.syncLibrary()
         const maps=app.library.slice(1),chosen=app.library[app.choice]
         const i=maps.findIndex(o=>JSON.stringify(o)===JSON.stringify(this.removing))
         if(i<0){toast('The saved copy has changed. Open the list again.');this.close();break}
         maps.splice(i,1)
         if(!write('maps',maps)){toast('Could not update the mission list.');break}
+        app.library=[app.original,...maps]
         app.choice=Math.max(0,maps.indexOf(chosen)+1)
         this.close();this.openList();this.snapshot();break
       }
@@ -749,7 +783,7 @@ export class Editor{
       if(u<.07||u>.93||v<.07||v>.93){
         this.vx+=u-clamp(u,.07,.93);this.vz+=v-clamp(v,.07,.93);this.setView()
       }
-      this.follow(p)
+      this.follow(p);this.draw()
     }
     if(press(6)){
       this.insertPoint=cursorAt(this.cursor,this.snap)

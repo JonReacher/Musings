@@ -3,10 +3,30 @@ import {PI} from './world.js'
 
 // CPU batch builder. Static meshes share a single material, with colours in sRGB.
 const boxGeo=new T.BoxGeometry(), ball=new T.IcosahedronGeometry(1,0), sphere=new T.IcosahedronGeometry(1,1)
+// The paired faces of a box are ordered X, Y, Z. Reuse the subsets and
+// omit their unused vertices as well as the triangles.
+const boxes={7:boxGeo}
+function boxFaces(mask){
+  if(!boxes[mask]){
+    const part=new T.BufferGeometry(),indices=[]
+    for(const [key,attr] of Object.entries(boxGeo.attributes)){
+      const a=[]
+      for(let i=0;i<attr.count;i++)if(mask&(1<<(i>>3))){
+        for(let j=0;j<attr.itemSize;j++)a.push(attr.array[i*attr.itemSize+j])
+      }
+      part.setAttribute(key,new T.Float32BufferAttribute(a,attr.itemSize))
+    }
+    const n=part.attributes.position.count
+    for(let i=0;i<n;i+=4)indices.push(i,i+2,i+1,i+2,i+3,i+1)
+    part.setIndex(indices)
+    boxes[mask]=part
+  }
+  return boxes[mask]
+}
 const cyl=new Map()
-function cylinder(top,n){
-  const key=top*1000+n
-  if(!cyl.has(key))cyl.set(key,new T.CylinderGeometry(top,1,1,n))
+function cylinder(top,n,open=false){
+  const key=(open?-1:1)*(top*1000+n)
+  if(!cyl.has(key))cyl.set(key,new T.CylinderGeometry(top,1,1,n,1,open))
   return cyl.get(key)
 }
 const axis=new T.Vector3(0,1,0),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler(),t=new T.Matrix4()
@@ -35,14 +55,14 @@ export class Batch {
     }
     if(idx)for(let i=0;i<idx.count;i++)this.indices.push(start+idx.array[i])
   }
-  box(x,y,z,w,h,d,col,rx=0,ry=0,rz=0){this.put(boxGeo,x,y,z,w,h,d,col,rx,ry,rz)}
+  box(x,y,z,w,h,d,col,rx=0,ry=0,rz=0,mask=7){this.put(boxFaces(mask),x,y,z,w,h,d,col,rx,ry,rz)}
   oval(x,y,z,sx,sy,sz,col,detail=false,rx=0,ry=0,rz=0){this.put(detail?sphere:ball,x,y,z,sx,sy,sz,col,rx,ry,rz)}
   tube(x,y,z,r,h,col,top=1,n=8,rx=0,ry=0,rz=0){this.put(cylinder(top,n),x,y,z,r,h,r,col,rx,ry,rz)}
-  rod(x,y,z,u,v,w,r,col,top=1,n=7){
+  rod(x,y,z,u,v,w,r,col,top=1,n=7,open=false){
     const dir=c.set(u-x,v-y,w-z),len=dir.length()
     if(len<.0001)return
     const quat=q.setFromUnitVectors(axis,dir.normalize())
-    this.put(cylinder(top,n),(x+u)/2,(y+v)/2,(z+w)/2,r,len,r,col,0,0,0,quat)
+    this.put(cylinder(top,n,open),(x+u)/2,(y+v)/2,(z+w)/2,r,len,r,col,0,0,0,quat)
   }
   tri(ax,ay,az,bx,by,bz,cx,cy,cz,col){
     const start=this.positions.length/3

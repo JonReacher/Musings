@@ -64,7 +64,7 @@ class Ridgeline {
     if(this.radial.active)this.radial.close()
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
     switch(screen){
-      case 'menu':this.history=[];this.playtest=false;this.side=0;layer.innerHTML=home(this);break
+      case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.side=0;layer.innerHTML=home(this);break
       case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
       case 'layout':this.wheelEditor.show();break
@@ -73,7 +73,7 @@ class Ridgeline {
       case 'map':this.mapUI.show();break
       case 'pause':layer.innerHTML=pause(this);break
       case 'debrief':layer.innerHTML=debrief(this);break
-      case 'game':this.input.lock();break
+      case 'game':this.view?.budget.resetClock();this.bench.resetInterval();this.input.lock();break
     }
   }
   visit(screen){if(screen!==this.screen)this.history.push(this.screen);this.show(screen)}
@@ -146,11 +146,12 @@ class Ridgeline {
     this.bench.deployStart()
     try{
       map=checkMission(map)
-      if(this.view&&this.view.backend!==this.settings.backend){
+      const {backend,adaptive}=this.settings
+      if(this.view&&(this.view.backend!==backend||this.view.forced!==(backend==='gpu'&&!adaptive))){
         this.view.clear();this.view.renderer.dispose?.()
         const previous=$('#world');previous.replaceWith(previous.cloneNode(false));this.view=null
       }
-      const v=this.view??=new View($('#world'),this.settings.backend)
+      const v=this.view??=new View($('#world'),backend,adaptive)
       const sim=new Mission(map,{coop,difficulty})
       v.load(sim,side,this.settings)
       this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
@@ -178,7 +179,10 @@ class Ridgeline {
   leave(){
     this.radial?.close()
     this.net?.destroy();this.net=null
-    this.sim=null;this.view?.clear();this.history=[]
+    this.sim=null;this.history=[];this.bench.play=null
+    // Keep one reusable scene only for the round trip back to the editor.
+    // Returning to the menu or starting a different map disposes it.
+    if(this.view)this.view.sim=null
     this.input.unlock()
     this.show(this.playtest?'editor':'menu')
   }

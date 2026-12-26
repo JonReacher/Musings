@@ -6,6 +6,7 @@ import {lighting} from './light.js'
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
 // R = road coverage and rutting. G = low-end sun proxy. B = local contact AO.
 export function groundMask(map){
+  let samples
   const out=makeTexture(1024,1024,(ctx,w)=>{
     const scale=w/196
     const make=(white=false)=>{
@@ -75,9 +76,10 @@ export function groundMask(map){
       pixels[i+1]=Math.max(39,sun[i]*.84+contact[i]*.16)
       pixels[i+2]=contact[i];pixels[i+3]=255
     }
+    samples=pixels
     ctx.putImageData(combined,0,0)
   })
-  out.userData.samples=out.image.getContext('2d').getImageData(0,0,1024,1024).data
+  out.userData.samples=samples
   return out
 }
 
@@ -99,9 +101,10 @@ export function makeTerrain(uniforms,grass){
       uniform sampler2D ground;
       void main(){
         vec2 uv=wp.xz;
-        float d=length(cameraPosition-wp);
-        vec3 n=normalize(normalW);
-        float vis=sunlight(wp,n);
+        vec3 ray=cameraPosition-wp;
+        float d=max(.01,length(ray));
+        vec3 v=ray/d;
+        vec3 geom=normalize(normalW);
         vec3 scatter=texture2D(grainTex,uv*.037).rgb-.5;
         vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
         vec2 trail=uv+scatter.xy*.48+big.xy*.48;
@@ -114,19 +117,30 @@ export function makeTerrain(uniforms,grass){
         vec3 other=texture2D(ground,stretch*.105).rgb;
         vec3 field=mix(lawn,other,smoothstep(-.33,.57,big.r)*.68);
         field*=vec3(.84,.963,.73)*(.96+big.g*.38);
-        vec3 earthColor=texture(uPhoto,vec3(uv*.26,7.)).rgb;
-        earthColor=mix(vec3(dot(earthColor,vec3(.24,.6,.16))),earthColor,.76);
-        earthColor*=vec3(1.12,1.07,1.005)*(.84+.26*mask.r+.23*big.r);
         vec3 peat=texture(uPhoto,vec3(stretch*.31,8.)).rgb*vec3(1.43,1.56,1.39);
-        vec3 color=mix(mix(field,peat,litter),earthColor,earth);
-        vec3 bump=texture(relief,vec3(uv*.26,7.)).rgb;
+        vec3 color=mix(field,peat,litter);
+        // Off trail the grit comes entirely from scatter. Use the trail
+        // layer's mean cavity value there, keeping full sampling on High.
+        // Take the mip gradients before lanes diverge at trail edges.
+        vec2 trailUV=uv*.26;
+        vec2 dx=dFdx(trailUV),dy=dFdy(trailUV);
+        vec3 bump=vec3(.5,.5,.698);
+        if(earth>0.||detailLevel>1.5){
+          vec3 st=vec3(trailUV,7.);
+          vec3 dirt=textureGrad(uPhoto,st,dx,dy).rgb;
+          dirt=mix(vec3(dot(dirt,vec3(.24,.6,.16))),dirt,.76);
+          dirt*=vec3(1.12,1.07,1.005)*(.84+.26*mask.r+.23*big.r);
+          color=mix(color,dirt,earth);
+          bump=textureGrad(relief,st,dx,dy).rgb;
+        }
         float near=1.-smoothstep(10.,39.,d);
         vec2 grit=mix(scatter.xy*.84,bump.rg*2.-1.,earth);
-        n=normalize(n+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.34:.84));
+        vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.34:.84));
+        float vis=dot(n,lightDir)>0.?sunlight(wp,geom):0.;
         float ao=(.36+.64*mask.b)*(.89+.11*bump.b);
         color*=1.-.37*smoothstep(73.,132.,d);
-        vec3 light=shade(color,n,normalize(cameraPosition-wp),lightDir,vis,ao,mix(.92,.69,earth),.0);
-        gl_FragColor=vec4(haze(finish(light),wp),1.);
+        vec3 light=shade(linearize(color),n,v,lightDir,vis,ao,mix(.92,.69,earth),.0);
+        gl_FragColor=vec4(aerial(finish(light),d,v),1.);
       }`})
   mat.name='Meadow, verge and trail'
   return new T.Mesh(geo,mat)

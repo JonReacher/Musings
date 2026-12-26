@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {height, size, rng, TAU, PI, clamp, roadDist, dist2, types} from './world.js'
+import {height,rng,TAU,PI,types} from './world.js'
+import {staticBounds,CardOrder,Occluders} from './visibility.js'
 import {tint,makeTexture} from './mesh.js'
 import {Village,materials,boulder,BARK,ROCK,PLANK,PLASTER,STONE,TILE,SLATE,FLAT,GLASS,LAMP,STEEL} from './surfaces.js'
 import {groundMask,makeTerrain} from './ground.js'
@@ -16,6 +17,33 @@ export function preload(){
     if(files[name])continue
     const tex=files[name]=new T.TextureLoader().load(src)
     if(name==='grass'){tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.anisotropy=2}
+  }
+}
+
+// Keep narrow trim separate from the large surfaces of a tile. The CPU
+// colour cache and the sun bake both see immutable, whole meshes.
+const TRIM=.1
+class Scenery extends Village {
+  constructor(blockers){
+    super()
+    this.blockers=blockers
+    this.trim=new Village()
+  }
+  fine(){
+    this.trim.location.copy(this.location)
+    return this.trim.use(this.layer,this.repeat)
+  }
+  solid(x,y,z,w,h,d,col){
+    this.box(x,y,z,w,h,d,col)
+    // Mission items rotate only in quarter turns, so this is an exact box.
+    const box=new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2))
+    this.blockers.add(box.applyMatrix4(this.location))
+  }
+  box(x,y,z,w,h,d,col,rx=0,ry=0,rz=0){
+    const limit=TRIM/this.location.elements[5] // uniform scale before rotation
+    const keep=(h>limit&&d>limit?1:0)|(w>limit&&d>limit?2:0)|(w>limit&&h>limit?4:0)
+    if(keep)super.box(x,y,z,w,h,d,col,rx,ry,rz,keep)
+    if(keep!==7)this.fine().box(x,y,z,w,h,d,col,rx,ry,rz,7^keep)
   }
 }
 export function environment(scene,sim){
@@ -37,17 +65,19 @@ export function environment(scene,sim){
   sky.renderOrder=6
   scene.add(sky)
   const shadows=groundMask(sim.map)
-  const detail=grain()
+  // These three textures use fixed seeds. Share their CPU-side canvas data
+  // across drafts just like the artwork, even when GPU resources are freed.
+  const detail=files.grain??=grain()
   const {surface,relief}=materials()
   const uniform={...sunUniforms(),shadowTex:{value:shadows},grainTex:{value:detail},
     uPhoto:{value:surface},relief:{value:relief},panorama:{value:files.sky},lantern:{value:new T.Vector3(0,-500,0)}}
   const material=makeMaterial(uniform,'static'),mobile=makeMaterial(uniform,'mobile'),gun=makeMaterial(uniform,'gun')
   const terrain=makeTerrain(uniform,files.grass)
   scene.add(terrain)
-  const trees=[],bushes=[],tiles=new Map(),lights=[]
+  const trees=[],bushes=[],tiles=new Map(),lights=[],blockers=new Occluders()
   function tile(x,z){
-    const id=Math.floor((x+80)/32)+Math.floor((z+80)/32)*5
-    if(!tiles.has(id))tiles.set(id,new Village())
+    const id=Math.floor(x/27)+Math.floor(z/27)*16
+    if(!tiles.has(id))tiles.set(id,new Scenery(blockers))
     return tiles.get(id)
   }
   for(const o of sim.map.items){
@@ -56,10 +86,11 @@ export function environment(scene,sim){
     const batch=tile(x,z).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
     if(k==='fir'){
       trees.push({x,y,z,s,angle:random()*PI})
-      batch.use(BARK).tube(0,3.21,0,.323,7.6,0x735d4c,.48,8)
+      // The ends are buried in the terrain and the crown.
+      batch.use(BARK).rod(0,-.59,0,0,7.01,0,.323,0x735d4c,.48,8,true)
       for(let i=0;i<2;i++){
         const h=2+random()*3,az=random()*TAU
-        batch.rod(0,h,0,.62*Math.cos(az),h+.13,.62*Math.sin(az),.055,0x513d2d,.3,4)
+        batch.fine().rod(0,h,0,.62*Math.cos(az),h+.13,.62*Math.sin(az),.055,0x513d2d,.3,4,true)
       }
     }
     if(k==='bush')bushes.push(o)
@@ -72,13 +103,18 @@ export function environment(scene,sim){
     if(Math.max(Math.abs(x),Math.abs(z))<81)continue
     trees.push({x,z,y:height(x,z)-2.3,s:random()*.59+.66,angle:random()*PI})
   }
-  const extra=new Village()
-  addDetails(extra,sim,random)
+  addDetails(sim,random,tile)
   if(lights.length)uniform.lantern.value.copy(lights[0])
-  scene.add(extra.mesh(material))
-  for(const batch of tiles.values())scene.add(batch.mesh(material))
+  const scenery=[]
+  for(const main of tiles.values())for(const batch of [main,main.trim]){
+    if(!batch.indices.length)continue
+    const mesh=staticBounds(batch.mesh(material))
+    mesh.userData.trim=batch===main.trim?TRIM:0
+    scene.add(mesh)
+    scenery.push(mesh)
+  }
   const cover=foliage(scene,trees,bushes,sim,uniform,random)
-  return {uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {sky,scenery,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -92,7 +128,7 @@ function grain(){
   },true)
 }
 function foliage(scene,trees,bushes,sim,uniforms,random){
-  const grassTex=tufts(),scrubTex=scrubMap()
+  const grassTex=files.tufts??=tufts(),scrubTex=files.scrub??=scrubMap()
   function layer(map,grass){
     const p=[],uv=[],color=[],idx=[]
     function quad(x,y,z,w,h,r,l,u=1,v=1,bottom=0,u0=0){
@@ -103,41 +139,59 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
       uv.push(u0,bottom,u,bottom,u,v,u0,v);color.push(l*.62,l*.62,l,l)
       idx.push(k,k+1,k+2,k,k+2,k+3)
     }
+    // Preserve the UVs and projected size of the original card. Follow the
+    // painted crown past v=.62 to skip its transparent upper corners.
+    function pine(x,y,z,w,h,r,l){
+      const a=Math.cos(r)*w,b=Math.sin(r)*w,k=p.length/3
+      for(const [v,t] of [[.123,.4],[.62,.4],[1,.078]]){
+        const top=y+h*v-.18,light=l*(.62+.38*(v-.123)/.877)
+        p.push(x-a*t,top,z-b*t,x+a*t,top,z+b*t)
+        uv.push(.5-t,v,.5+t,v);color.push(light,light)
+      }
+      idx.push(k,k+1,k+3,k,k+3,k+2,k+2,k+3,k+5,k+2,k+5,k+4)
+    }
     function add(parent=scene,shared=null){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(p,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       g.setAttribute('light',new T.Float32BufferAttribute(color,1));g.setIndex(idx)
       const m=shared||new T.ShaderMaterial({side:T.DoubleSide,uniforms:{map:{value:map},...uniforms},
-        vertexShader:`attribute float light;varying vec2 vuv;varying float lum;varying vec3 wp;
+        vertexShader:`attribute float light;varying vec2 vuv;varying float lum;
+        varying vec4 mist;varying float rim;
+        ${fog}
         uniform float detailLevel;
         uniform float frameClock;
         uniform highp sampler2DShadow sunDepth;
         uniform mat4 sunMatrix;
         varying float key;
         void main(){
-          wp=position;
+          vec3 wp=position;
           lum=light;
           vuv=uv;
           ${grass?`
             float reach=detailLevel<.5?19.:detailLevel>1.5?46.:32.;
             float fade=smoothstep(reach*.56,reach,length(wp-cameraPosition));
-            if(fade>=1.){gl_Position=vec4(0.,0.,3.,1.);key=0.;return;}
+            if(fade>=1.){
+              gl_Position=vec4(0.,0.,3.,1.);
+              key=0.;rim=0.;mist=vec4(0.,0.,0.,1.);return;
+            }
             wp.y-=fade*.95;
             wp.x+=sin(frameClock*1.56+wp.z*.86+wp.x*1.93)*.025*(1.-uv.y);
           `:''}
           vec3 st=(sunMatrix*vec4(wp+vec3(0.,.16,0.),1.)).xyz*.5+.5;
           key=textureLod(sunDepth,st,0.);
+          vec3 ray=wp-cameraPosition;
+          float d=max(.01,length(ray));
+          rim=max(dot(ray/d,lightDir),0.);
+          mist=haze(wp.y,d,rim);
           gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
         }`,
-        fragmentShader:`varying vec2 vuv;varying vec3 wp;varying float lum;uniform sampler2D map;
-        varying float key;uniform sampler2D shadowTex;
-        ${fog}
+        fragmentShader:`varying vec2 vuv;varying float lum;uniform sampler2D map;
+        varying float key;varying vec4 mist;varying float rim;
         void main(){
           vec4 tex=texture2D(map,vuv);
           if(tex.a<${grass?'.316':'.41'})discard;
           vec3 rgb=tex.rgb*lum;
-          float rim=max(dot(normalize(wp-cameraPosition),lightDir),0.);
           float edge=(1.-tex.a)*rim*rim;
           ${grass?`
             rgb*=vec3(.46,.55,.63)+vec3(.81,.57,.35)*key;
@@ -146,19 +200,18 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
             rgb*=vec3(.57,.65,.73)+vec3(.49,.37,.21)*key;
             rgb+=vec3(.016,.029,.034)+vec3(.21,.14,.036)*(edge+.21)*(.24+.76*key);
           `}
-          gl_FragColor=vec4(haze(rgb,wp),1.);
+          gl_FragColor=vec4(rgb*mist.w+mist.rgb,1.);
         }`})
       const mesh=new T.Mesh(g,m)
       mesh.renderOrder=grass?4:3;parent.add(mesh)
       return mesh
     }
-    return {quad,add}
+    return {quad,pine,add}
   }
   const pines=layer(files.pine,false),meadows=new Map(),scrub=layer(scrubTex,false)
   for(const o of trees){
     const h=o.s*(.86+random()*.33)*12.7,w=h*(.38+random()*.115)
-    const vmin=.123
-    for(let j=0;j<2;j++)pines.quad(o.x,o.y+h*vmin-.18,o.z,w,h*(1-vmin),o.angle+j*PI*.5,.9+random()*.25,1,1,vmin)
+    for(let j=0;j<2;j++)pines.pine(o.x,o.y,o.z,w,h,o.angle+j*PI*.5,.9+random()*.25)
   }
   for(const o of bushes){
     for(let j=0;j<4;j++){
@@ -169,7 +222,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   // Keep grass geometry local to the play area. No individually animated meshes.
   for(let i=0;i<15500;i++){
     const x=random()*160-80,z=random()*160-80
-    const edge=roadDist(sim.map.roads,x,z)
+    const edge=sim.world.roadDistance(x,z)
     if(edge<1.63+random()*.41||sim.world.blocked(x,z,.05))continue
     const f=edge<4.6?.92:Math.abs(x)<30&&Math.abs(z)<22?.53:1.
     const s=(.28+random()*.28)*f*(.99+Math.sin(x*.31-z*.23)*.25)
@@ -182,12 +235,14 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   const grass=new T.Group()
   let shared
   for(const [key,tile] of meadows){
-    const mesh=tile.add(grass,shared)
+    const mesh=staticBounds(tile.add(grass,shared),1)
     mesh.userData.x=(key%8)*20-70;mesh.userData.z=Math.floor(key/8)*20-70
     shared=mesh.material
   }
   scene.add(grass)
-  return {pines:pines.add(),scrub:scrub.add(),grass,grassTex,scrubTex}
+  const forest=pines.add(),brush=scrub.add()
+  const orders=[new CardOrder(forest,24),new CardOrder(brush,24)]
+  return {pines:forest,scrub:brush,orders,grass,grassTex,scrubTex}
 }
 function prop(b,k,r){
   if(k==='fence'){
@@ -196,7 +251,7 @@ function prop(b,k,r){
     for(const h of [.44,.88])b.box(0,h,-.08,6.08,.205,.085,0x795c42)
   }else if(k==='wall'){
     b.use(STONE)
-    b.box(0,.426,0,5.985,1.876,.564,0x928775)
+    b.solid(0,.426,0,5.985,1.876,.564,0x928775)
     for(let j=0;j<7;j++)b.use(ROCK).box((j-3)*.862,1.429,0,.854,.154,.661,tint(0x9b9182,.9+r()*.17))
   }else if(k==='crate'){
     b.use(PLANK)
@@ -240,7 +295,7 @@ function building(b,k,r,lights,obj){
   const wood=0x503b2f, dark=0x302c29,glaze=0x29393e
   const tile=church?0x4c5659:[0x884d39,0x95523e,0x624c43,0x615554][Math.floor(r()*4)]
   b.use(STONE).box(0,-.4,0,w+.24,1.67,d+.26,0x766f62)
-  b.use(barn?PLANK:PLASTER).box(0,h*.5,0,w,h,d,wall)
+  b.use(barn?PLANK:PLASTER).solid(0,h*.5,0,w,h,d,wall)
   if(!barn)b.use(STONE).box(0,.43,0,w+.12,.62,d+.12,0x948c80)
   for(let s of [-1,1]){
     b.use(church?ROCK:PLANK)
@@ -386,24 +441,26 @@ function chapelFront(b,z,lintel,lights){
   for(let j=0;j<6;j++)b.use(PLANK).box(0,4.59,z+.234,1.251,.061,.062,0x5d5041,0,0,j*PI/6)
   b.use(ROCK).tube(0,4.59,z+.25,.153,.074,0xb4966d,1,12,PI/2)
 }
-function addDetails(b,sim,r){
-  b.at(0,0,0)
+function addDetails(sim,r,tile){
   for(const line of sim.map.roads.slice(0,4)){
     let last=null
     for(const p of line){
       const x=p.x+3.46,z=p.z+.4
       if(sim.world.blocked(x,z,.28))continue
-      const y=height(x,z)
+      const y=height(x,z),b=tile(x,z).at(0,0,0)
       b.use(PLANK).tube(x,y+2.9,z,.102,5.91,0x54483d,.84,6)
       b.box(x,y+5.6,z,1.39,.1,.11,0x635444)
       b.use(STEEL)
       for(const s of [-.56,.56]){
         b.tube(x+s,y+5.76,z,.051,.23,0xa59675,1,5)
         if(!last)continue
-        const parts=5
-        for(let i=0;i<parts;i++){
-          const at=t=>[x+s+(last.x-x)*t,y+5.82+(last.y-y)*t-.52*Math.sin(PI*t),z+(last.z-z)*t]
-          b.rod(...at(i/parts),...at((i+1)/parts),.018,0x252927,1,3)
+        const at=t=>[x+s+(last.x-x)*t,y+5.82+(last.y-y)*t-.52*Math.sin(PI*t),z+(last.z-z)*t]
+        let a=at(0)
+        for(let i=1;i<=5;i++){
+          const next=at(i/5)
+          const wire=tile((a[0]+next[0])*.5,(a[2]+next[2])*.5)
+          wire.at(0,0,0).use(STEEL).rod(...a,...next,.018,0x252927,1,3,true)
+          a=next
         }
       }
       last={x,y,z}
@@ -412,14 +469,14 @@ function addDetails(b,sim,r){
   const p=sim.extract
   for(const dx of [-3.28,3.28])for(const dz of [-3.28,3.28]){
     const x=p.x+dx,z=p.z+dz,y=height(x,z)
+    const b=tile(x,z).at(0,0,0).use(STEEL)
     b.tube(x,y+.44,z,.035,1.04,0x58513b)
     b.box(x,y+.84,z,.113,.24,.12,0x68efad)
     b.box(x,y+.79,z,.135,.063,.14,0xe9f8b6)
   }
-  b.use(ROCK)
   for(let i=0;i<500;i++){
     const x=r()*140-70,z=r()*140-70,y=height(x,z)
     const s=r()*.14+.028
-    b.oval(x,y,z,s*1.4,s*.65,s,tint(0x7d745c,r()*.72+.7))
+    tile(x,z).trim.at(0,0,0).use(ROCK).oval(x,y,z,s*1.4,s*.65,s,tint(0x7d745c,r()*.72+.7))
   }
 }

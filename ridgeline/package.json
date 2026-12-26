@@ -1,12 +1,15 @@
 {
   "name": "ridgeline",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Two-squad cooperative alpine rescue",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "build:qa": "node build.mjs --qa",
+    "benchmark": "python3 tests/run-benchmark.py",
+    "test:browser": "python3 tests/check-browser.py"
   },
   "dependencies": {
     "@fontsource/anton": "^5.2.5",
@@ -19,6 +22,7 @@
   },
   "devDependencies": {
     "assemblyscript": "0.28.21",
-    "esbuild": "^0.25.10"
+    "esbuild": "^0.25.10",
+    "playwright": "1.62.1"
   }
 }

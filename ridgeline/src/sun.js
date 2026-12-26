@@ -41,12 +41,21 @@ export function bakeSun(renderer,scene,env,quality){
     if(pine?!ready:node.material!==env.material&&node!==env.terrain)continue
     blockers.add(new T.Mesh(node.geometry,pine?tree:solid))
   }
+  // Culling keeps only visible cards in the draw range. A new bake also
+  // needs the hidden trees, which are still present at the end of the index.
+  const canopy=env.cover.pines.geometry
+  const {start,count}=canopy.drawRange
   const old=renderer.getRenderTarget()
   try{
+    canopy.setDrawRange(0,Infinity)
     renderer.setRenderTarget(atlas)
     renderer.clear()
     renderer.render(blockers,eye)
+  }catch(error){
+    atlas.dispose()
+    throw error
   }finally{
+    canopy.setDrawRange(start,count)
     renderer.setRenderTarget(old)
     solid.dispose();tree.dispose();blockers.clear()
   }

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 TARGET = Path(__file__).resolve().parents[1]/'index.html'
-ARTIFACTS = Path(os.environ.get("QA_DIR", "/workspace/scratch/test"))
+ARTIFACTS = Path(os.environ.get("QA_DIR", "reports/smoke"))
 ARTIFACTS.mkdir(parents=True,exist_ok=True)
 def test_browser(playwright):
     browser=playwright.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),headless=True,args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage'])

@@ -1,5 +1,6 @@
 import {$,btn,esc,head,toast,download} from './ui.js'
 import {neutral,up} from './sim.js'
+import {emulated} from './performance.js'
 import {pos,point,bearing,diff,dist,clamp,lerp,height} from './world.js'
 
 const STEP=1/30, DURATION=60, WARM=4
@@ -150,14 +151,14 @@ const dimensions=r=>r.width+' × '+r.height
 const pretty=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})
 function rendererDetails(view){
   const renderer=view.renderer
-  if(renderer.software)return {api:renderer.fast?'CPU · WebAssembly':'CPU · JavaScript',software:true,name:'Ridgeline software renderer'}
+  if(renderer.software)return {api:renderer.fast?'CPU · WebAssembly':'CPU · JavaScript',software:true,simd:!!renderer.simd,name:'Ridgeline software renderer',reason:renderer.fallbackReason||null}
   let name='Unavailable',vendor=null
   try{
     const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
     name=gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL||gl.RENDERER)||name
     vendor=gl.getParameter(ext?.UNMASKED_VENDOR_WEBGL||gl.VENDOR)||null
   }catch{}
-  return {api:'WebGL 2',name,vendor,software:/swiftshader|llvmpipe|software|lavapipe|warp\b/i.test(name)?true:null}
+  return {api:'WebGL 2',name,vendor,software:emulated(name)||null}
 }
 
 // Count shared attributes and textures only once, including shader uniforms,
@@ -266,12 +267,53 @@ export function summarizeFrames(frames){
   const span=frames.reduce((sum,f)=>sum+f.ms,0)
   return {frames:frames.length,observedSeconds:rounded(span/1000,3),
     medianFPS:rounded(1000/interval.median),averageFPS:rounded(1000*frames.length/span),
-    p95FrameMs:interval.p95,framesOver50ms:frames.filter(f=>f.ms>50).length,frameIntervalMs:interval,
+    p95FrameMs:interval.p95,p99FrameMs:rounded(frames.map(f=>f.ms).sort((a,b)=>a-b)[Math.ceil(frames.length*.99)-1],3),
+    framesOver34ms:frames.filter(f=>f.ms>34).length,framesOver50ms:frames.filter(f=>f.ms>50).length,frameIntervalMs:interval,
     cpuFrameMs:metric('cpu'),simulationMs:metric('simulation'),renderSubmitMs:metric('render'),
     drawCalls:metric('calls'),triangles:metric('triangles'),
-    internalResolution:{min:{width:min.width,height:min.height},max:{width:max.width,height:max.height},
+    internalResolution:{medianPixels:distribution(frames.map(f=>f.width*f.height)).median,min:{width:min.width,height:min.height},max:{width:max.width,height:max.height},
       final:{width:frames.at(-1).width,height:frames.at(-1).height}}}
 }
+// Bounded history for player-authored levels. Only editor playtests collect
+// this data. Build distributions when the game is paused, never mid-frame.
+export class PlaytestProfile {
+  constructor(){
+    this.frames=[];this.write=0;this.total=0;this.previous=null
+  }
+  sample(at,info,camera){
+    const last=this.previous
+    this.previous=at
+    if(last==null||at<=last)return
+    const ms=at-last
+    this.total+=ms
+    const {position,rotation}=camera
+    this.frames[this.write]={...info,ms,end:this.total,x:position.x,z:position.z,yaw:-rotation.y}
+    this.write=(this.write+1)%3600
+  }
+  report(){
+    const ring=this.frames
+    const recent=ring.slice(this.write).concat(ring.slice(0,this.write))
+    const frames=recent.filter(f=>this.total-f.end<60000)
+    if(!frames.length)return null
+    const windows=[]
+    let batch=[]
+    const flush=()=>{
+      if(!batch.length)return
+      const middle=batch[Math.floor(batch.length/2)]
+      windows.push({startSecond:rounded((batch[0].end-batch[0].ms)/1000),
+        camera:{x:rounded(middle.x),z:rounded(middle.z),headingDegrees:rounded((middle.yaw*180/Math.PI%360+360)%360,1)},
+        ...summarizeFrames(batch)})
+      batch=[]
+    }
+    for(const f of frames){
+      if(batch.length&&f.end-batch[0].end>=2000)flush()
+      batch.push(f)
+    }
+    flush()
+    return {...summarizeFrames(frames),windows}
+  }
+}
+
 const frameInfo=view=>{
   const info=view.renderer.info?.render
   return {...size(view),calls:info?.calls??null,triangles:info?.triangles??null}
@@ -296,16 +338,21 @@ export class Benchmark{
       a.view.event(e);a.sound.event(e);a.hud.event(e)
     }
     if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
-      this.prev=null;this.lastDiagDraw=0
+      this.prev=null;this.resetInterval()
       if(document.hidden&&this.mode==='run')this.interruptions++
     })
   }
   menuReady(){
     this.startup.menuReadyMs??=rounded(clock())
   }
+  resetInterval(){
+    this.lastDiagDraw=0
+    if(this.play)this.play.previous=null
+  }
   deployStart(){
+    this.play=this.app.playtest?new PlaytestProfile():null
     this.deployAt=clock();this.drawPending=true;this.lastDiagDraw=0
-    this.diagMemory=null;this.diagRenderer=null;this.recent=[];this.nextDiag=0
+    this.diagMemory=null;this.diagRenderer=null;this.diagSource=null;this.recent=[];this.nextDiag=0
   }
   rendered(){
     const a=this.app
@@ -320,8 +367,12 @@ export class Benchmark{
         requestAnimationFrame(()=>{this.startup.firstDeployToNextFrameMs=rounded(clock()-stamp)})
       }
     }
-    if(!this.diagnostics||!a.view?.sim)return
+    if((!this.diagnostics&&!this.play)||!a.view?.sim)return
     const at=clock(),v=a.view
+    if(this.play&&a.screen==='game'&&!document.hidden){
+      this.play.sample(at,{...frameInfo(v),cpu:at-this.frameStart,render:v.drawMs},v.camera)
+    }
+    if(!this.diagnostics)return
     if(this.lastDiagDraw&&at-this.lastDiagDraw<2000){
       this.recent.push({ms:at-this.lastDiagDraw,cpu:at-(this.frameStart??at)})
       if(this.recent.length>120)this.recent.shift()
@@ -329,21 +380,25 @@ export class Benchmark{
     this.lastDiagDraw=at
     if(this.nextDiag>at)return
     this.nextDiag=at+320
-    const r=this.diagRenderer??=rendererDetails(v)
+    if(this.diagSource!==v.renderer){
+      this.diagSource=v.renderer;this.diagRenderer=rendererDetails(v);this.diagMemory=null
+    }
+    const r=this.diagRenderer
     const s=distribution(this.recent.map(f=>f.ms)),cpu=distribution(this.recent.map(f=>f.cpu))
     const info=frameInfo(v)
+    const fps=this.recent.length?1000*this.recent.length/this.recent.reduce((t,f)=>t+f.ms,0):null
     if(!this.diagMemory||at>=this.nextMemory){
       this.diagMemory=sceneMemory(v)
       this.nextMemory=at+3000
     }
     const mem=this.diagMemory
     this.diag.textContent=[
-      (presets[a.settings.quality]||a.settings.quality)+'   /   '+r.api+'   /   '+dimensions(info),
-      'FPS '+pretty(s?1000/s.median:null)+'    P95 '+pretty(s?.p95)+' ms    CPU '+pretty(cpu?.median)+' ms',
+      (presets[a.settings.quality]||a.settings.quality)+'   /   '+r.api+(r.simd?' SIMD':'')+'   /   '+dimensions(info),
+      'FPS '+pretty(fps)+'    P95 '+pretty(s?.p95)+' ms    CPU '+pretty(cpu?.median)+' ms',
       'Draw calls '+pretty(info.calls)+'    Triangles '+pretty(info.triangles),
       'Textures ~'+pretty(mem.estimatedTextureMiB)+' MiB    Meshes '+pretty(mem.geometryBufferMiB)+' MiB',
       (heap()!=null?'JS heap '+pretty(heap())+' MiB    ':'')+'F3 to hide',
-      r.name
+      r.reason||r.name
     ].join('\n')
   }
   toggle(){
@@ -360,8 +415,28 @@ export class Benchmark{
       if(!this.app.sim)toast('Diagnostics enabled for the next deployment.')
     }
   }
+  playtestButton(){
+    const r=this.play?.report()
+    if(!r||r.observedSeconds<1)return ''
+    const label='Save stats · '+pretty(r.averageFPS)+' FPS · '+pretty(r.p95FrameMs)+' ms p95'
+    return btn(label,'bench-playtest','download','slim','title="Save frame times and camera locations from this playtest"')
+  }
+  savePlaytest(){
+    const a=this.app,r=this.play?.report()
+    if(!r||!a.playtest||!a.sim)return
+    const {map}=a.sim
+    const report={version:'ridgeline-playtest-1',createdUTC:new Date().toISOString(),
+      mission:map.name,objects:map.items.length,guards:a.sim.guards.length,trailNodes:map.roads.reduce((n,p)=>n+p.length,0),
+      renderer:rendererDetails(a.view),preset:presets[a.settings.quality],adaptive:!!a.settings.adaptive,
+      viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},...r,
+      notes:['Most recent 60 seconds or 3,600 completed frames of active play. Pauses and menus are excluded.',
+        'Windows give approximate camera coordinates in editor metres and clockwise degrees from north.',
+        'Intervals use completed draw submissions. CPU times do not measure GPU execution.']}
+    download('ridgeline-playtest.json',JSON.stringify(report,null,2))
+  }
   action(id){
     const op=id.slice(6)
+    if(op==='playtest')return this.savePlaytest()
     if(cameraViews.includes(op))return this.camera(op)
     if(op==='run')this.run()
     if(op==='stop')this.stop()
@@ -433,7 +508,7 @@ export class Benchmark{
         <div class="bench-track"><div id="bench-fill"></div></div>
       </section>`
     this.fill=$('#bench-fill');this.phase=$('#bench-phase');this.timer=$('#bench-time')
-    this.machine=rendererDetails(this.app.view)
+    this.initialRenderer=rendererDetails(this.app.view)
     this.selectPose('overlook')
     return true
   }
@@ -466,7 +541,7 @@ export class Benchmark{
     this.timer.textContent=warm?Math.ceil(duration-this.elapsed)+' s':Math.floor(this.elapsed)+' / 60 s'
   }
   frame(t){
-    if(!this.active&&!this.diagnostics)return false
+    if(!this.active&&!this.diagnostics&&!this.play)return false
     const started=this.frameStart=clock()
     if(!this.active)return false
     if(this.mode==='results')return true
@@ -516,7 +591,8 @@ export class Benchmark{
     this.report={
       version:'ridgeline-rescue-1',createdUTC:new Date().toISOString(),
       mission:s.map.name,durationSeconds:DURATION,
-      browser:navigator.userAgent,renderer:this.machine,
+      browser:navigator.userAgent,requestedBackend:a.settings.backend,initialRenderer:this.initialRenderer,
+      renderer:rendererDetails(a.view),
       preset:presets[a.settings.quality]||a.settings.quality,adaptive:!!a.settings.adaptive,
       fov:a.settings.fov,headMotion:!!a.settings.motion,
       startup:{...navigation(),...this.startup,currentDeployToDrawMs:this.runDeployMs},
@@ -543,24 +619,25 @@ export class Benchmark{
     const r=this.report,m=r.sceneMemory.at(-1),range=r.internalResolution
     const metric=(label,value)=>`<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`
     const win=r.missionResult.status==='won'
+    const slowest=r.windows.filter(w=>w.frames).sort((a,b)=>a.averageFPS-b.averageFPS)[0]
     $('#screen').innerHTML=head('Performance','60 s benchmark')+
       `<section class="bench-report stack enters">
         <div class="eyebrow">${esc(r.preset)} &nbsp; / &nbsp; ${esc(r.renderer.api)} &nbsp; / &nbsp; ${esc(dimensions(range.final))}</div>
         <h2>${win?'Rescue complete':'Route complete'}</h2>
-        <p class="muted">${esc(r.mission)} · Scout · ${esc(r.renderer.name)} · ${r.frames.toLocaleString()} frames after ${r.warmupSeconds} s of warm-up</p>
+        <p class="muted">${esc(r.mission)} · Scout · ${esc(r.renderer.name)}${r.renderer.reason?' ('+esc(r.renderer.reason)+')':''} · ${r.frames.toLocaleString()} frames after ${r.warmupSeconds} s of warm-up</p>
         <div class="bench-metrics">
-          ${metric('Median FPS',pretty(r.medianFPS))}
+          ${metric('Average FPS',pretty(r.averageFPS))}
           ${metric('95th percentile',pretty(r.p95FrameMs)+' ms')}
-          ${metric('Frames over 50 ms',pretty(r.framesOver50ms))}
+          ${metric('Slowest 10 s · FPS',pretty(slowest?.averageFPS))}
           ${metric('CPU median',pretty(r.cpuFrameMs?.median)+' ms')}
           ${metric('Draw calls · median',pretty(r.drawCalls?.median))}
           ${metric('Triangles · median',pretty(r.triangles?.median))}
           ${metric('Textures · estimated',pretty(m.estimatedTextureMiB)+' MiB')}
           ${metric('First deploy to draw',pretty(r.startup.firstDeployToDrawMs)+' ms')}
-          ${metric('Page to menu',pretty(r.startup.menuReadyMs)+' ms')}
+          ${metric('Median FPS',pretty(r.medianFPS))}
         </div>
-        <p class="muted">Internal resolution ranged from ${dimensions(range.min)} to ${dimensions(range.max)}.
-        ${r.renderer.software?'Software rendering was active. This result measures the current browser and CPU.':'These results apply to this browser and renderer.'}</p>
+        <p class="muted">${pretty(r.framesOver50ms)} frames over 50 ms. Slowest stretch at ${slowest?.startSecond}–${slowest?.startSecond+10} s.
+        Internal resolution ranged from ${dimensions(range.min)} to ${dimensions(range.max)}.</p>
         <div class="row wrap">
           ${btn('Copy results','bench-copy','copy','primary')}
           ${btn('Save JSON','bench-download','download')}

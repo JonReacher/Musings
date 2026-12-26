@@ -1,4 +1,4 @@
-import {height,at,types,size,PI,TAU,rng,actors,singles,clamp,pos,BOUND,dist} from './world.js'
+import {heightRows,at,types,size,PI,TAU,rng,actors,singles,clamp,pos,BOUND,dist} from './world.js'
 import {EXFIL,leaders} from './sim.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
 const N=960,S=N/160
@@ -34,20 +34,25 @@ function contours(){
   const canvas=ground=document.createElement('canvas')
   canvas.width=canvas.height=N
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(N,N),arr=image.data
-  const rand=rng(617)
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    const i=(y*N+x)*4,xx=x/S-80,zz=y/S-80
-    const h=height(xx,zz),slope=h-height(xx-.8,zz-.83)
-    const line=(h+.04)%1
-    let value=53+h*.72+rand()*7+slope*59
-    if(h>.6&&Math.abs(line)<.05)value+=Math.floor(h)%5?12:24
-    arr[i]=value*.81;arr[i+1]=value*1.08;arr[i+2]=value*.92;arr[i+3]=255
+  const rand=rng(617),elevation=heightRows(N,1/S,-80),offset=heightRows(N,1/S,-80.8)
+  for(let y=0;y<N;y++){
+    const z=y/S-80,heights=elevation(z),slopes=offset(z-.83)
+    for(let x=0;x<N;x++){
+      const i=(y*N+x)*4,h=heights[x],slope=h-slopes[x]
+      const line=(h+.04)%1
+      let value=53+h*.72+rand()*7+slope*59
+      if(h>.6&&Math.abs(line)<.05)value+=Math.floor(h)%5?12:24
+      arr[i]=value*.81;arr[i+1]=value*1.08;arr[i+2]=value*.92;arr[i+3]=255
+    }
   }
   ctx.putImageData(image,0,0)
   return canvas
 }
-function landscape(map){
+function mapCanvas(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=N
+  return canvas
+}
+function landscape(map,canvas=mapCanvas()){
   const c=canvas.getContext('2d');c.drawImage(contours(),0,0)
   c.lineJoin='round';c.lineCap='round'
   for(const r of map.roads){route(c,r,'#97886b70',23);route(c,r,'#ccb79162',16);route(c,r,'#d5c59f81',1.55,[6,6])}
@@ -106,13 +111,12 @@ export class Chart {
     this.canvas.style.touchAction='none'
     this.map=map;this.rebuild()
   }
-  rebuild(){this.base=landscape(this.map)}
-  fromEvent(e){
-    const r=this.canvas.getBoundingClientRect()
+  rebuild(){this.base=landscape(this.map,this.base);this.editMap=null}
+  fromEvent(e,r=this.canvas.getBoundingClientRect()){
     return pos(clamp((e.clientX-r.left)/r.width*160-80,-79,79),clamp((e.clientY-r.top)/r.height*160-80,-79,79))
   }
-  draw({sim=null,edit=false,side=0,group=0,selected=null,cursor=null,draft=null,ghost=null}={}){
-    const c=this.ctx,m=this.map
+  plot(c,sim,edit,side,group){
+    const m=this.map
     c.drawImage(this.base,0,0);c.lineCap='round'
     for(let i=0;i<8;i++){
       label(c,60+120*i,17,String.fromCharCode(65+i),'#d1dccc95','center','16px Mono',false)
@@ -163,6 +167,20 @@ export class Chart {
         if(ping)objective(c,ping,ping.kind.toUpperCase(),ping.kind==='danger'?FOE:col)
       })
     }
+  }
+  draw({sim=null,edit=false,side=0,group=0,selected=null,cursor=null,draft=null,ghost=null}={}){
+    const c=this.ctx
+    // MapEdits replaces the map on commit, undo and redo. Cache the fixed
+    // markers, routes and labels only when a preview starts, so keyboard
+    // nudges and other single paints don't need a second full canvas copy.
+    if(edit&&!sim&&(cursor||this.editMap===this.map)){
+      this.editLayer??=mapCanvas()
+      if(this.editMap!==this.map){
+        this.plot(this.editLayer.getContext('2d'),null,true)
+        this.editMap=this.map
+      }
+      c.drawImage(this.editLayer,0,0);c.lineCap='round'
+    }else this.plot(c,sim,edit,side,group)
     if(selected){
       const {w,d}=size(selected)
       const x=X(selected.x),z=X(selected.z),a=Math.max(w*S+10,28),b=Math.max(d*S+10,28)

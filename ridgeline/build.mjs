@@ -12,9 +12,12 @@ const uniforms={
 const pixelsPlugin={
   name:'pixel-kernel',
   setup(build){
-    build.onResolve({filter:/pixels\.ts$/},args=>({path:args.path,namespace:'raster'}))
-    build.onLoad({filter:/.*/,namespace:'raster'},async()=>{
-      const result=await asc.compileString(await readFile('src/pixels.ts','utf8'),{optimizeLevel:3,runtime:'stub',noAssert:true})
+    build.onResolve({filter:/pixels\.ts(\?simd)?$/},args=>({path:args.path,namespace:'raster'}))
+    build.onLoad({filter:/.*/,namespace:'raster'},async args=>{
+      // The same source produces an optimized SIMD kernel and a portable
+      // scalar kernel for WebAssembly implementations without SIMD.
+      const enable=args.path.endsWith('?simd')?['simd']:[]
+      const result=await asc.compileString(await readFile('src/pixels.ts','utf8'),{optimizeLevel:3,runtime:'stub',noAssert:true,enable})
       if(result.error)throw Error(result.stderr.toString())
       return {contents:result.binary,loader:'binary'}
     })

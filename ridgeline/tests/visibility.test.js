@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {Batch} from '../src/mesh.js'
+import {CardOrder,Occluders,cullEnvironment,staticBounds} from '../src/visibility.js'
+
+function camera(fov=70){
+  const cam=new T.PerspectiveCamera(fov,16/9,.055,400)
+  cam.updateMatrixWorld()
+  return cam
+}
+function cull(env,cam,pixels=360){
+  const matrix=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  cullEnvironment(env,cam,new T.Frustum().setFromProjectionMatrix(matrix),28,pixels)
+}
+function tile(depth){
+  const g=new T.BoxGeometry().translate(0,0,-depth)
+  return staticBounds(new T.Mesh(g))
+}
+const world=()=>({scenery:[],blockers:new Occluders(),cover:{orders:[],grass:new T.Group()}})
+
+test('splitting trim keeps every triangle, normal and winding without unused vertices',()=>{
+  function triangles(mask){
+    const b=new Batch().at(2,3,4,Math.PI*.5,1.3)
+    b.box(1,1,1,.08,2,3,0xaabbcc,.3,.2,.1,mask)
+    assert.equal(new Set(b.indices).size,b.positions.length/3)
+    const vertices=b.indices.map(i=>[...b.positions.slice(i*3,i*3+3),...b.normals.slice(i*3,i*3+3)])
+    const result=[]
+    for(let i=0;i<vertices.length;i+=3)result.push(JSON.stringify(vertices.slice(i,i+3)))
+    return result.sort()
+  }
+  const original=triangles(7)
+  for(const faces of [1,2,4])assert.deepEqual([...triangles(faces),...triangles(7^faces)].sort(),original)
+})
+
+test('a distant trim tile returns at higher resolution or while aiming, with fixed indices',()=>{
+  const env=world(),large=tile(46),trim=tile(45)
+  trim.userData.trim=.1
+  env.scenery.push(trim,large)
+  const original=trim.geometry.index.array.slice()
+  cull(env,camera())
+  assert.equal(trim.visible,false)
+  assert.equal(large.visible,true)
+  assert.equal(env.scenery[0],large)
+  cull(env,camera(20))
+  assert.equal(trim.visible,true)
+  cull(env,camera())
+  assert.equal(trim.visible,false)
+  cull(env,camera(),1080)
+  assert.equal(trim.visible,true)
+  assert.deepEqual(trim.geometry.index.array,original)
+  assert.deepEqual(trim.geometry.drawRange,{start:0,count:Infinity})
+})
+
+test('wall cones reject only fully covered bounds and skip near-plane intersections',()=>{
+  const env=world(),cam=camera(110)
+  const hidden=tile(10),front=tile(1),edge=tile(10),above=tile(10)
+  edge.geometry.boundingBox.translate(new T.Vector3(5,0,0))
+  above.geometry.boundingBox.translate(new T.Vector3(0,5,0))
+  env.scenery.push(hidden,front,edge,above)
+  env.blockers.add(new T.Box3(new T.Vector3(-1,-1,-3),new T.Vector3(1,1,-2)))
+  cull(env,cam)
+  assert.equal(hidden.visible,false)
+  for(const m of [front,edge,above])assert.equal(m.visible,true)
+  cam.position.z=-1.91
+  cam.updateMatrixWorld()
+  cull(env,cam)
+  assert.equal(hidden.visible,true)
+})
+
+test('culled cards remain in the shadow index and reappear when the view clears',()=>{
+  const env=world(),cam=camera(),g=new T.BufferGeometry()
+  const vertices=[],indices=[]
+  for(const x of [0,18]){
+    const i=vertices.length/3
+    vertices.push(x,-1,-20,x+1,-1,-20,x+1,1,-20,x,1,-20)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setIndex(indices)
+  env.cover.orders.push(new CardOrder(new T.Mesh(g),6))
+  env.blockers.add(new T.Box3(new T.Vector3(-1,-1,-3),new T.Vector3(1,1,-2)))
+  cull(env,cam)
+  assert.equal(g.drawRange.count,6)
+  assert.deepEqual([...g.index.array.slice(0,6)],indices.slice(6))
+  assert.deepEqual([...g.index.array].sort(),indices.slice().sort())
+  env.blockers=new Occluders()
+  cull(env,cam)
+  assert.equal(g.drawRange.count,12)
+})

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Benchmark,RescueTrack,cameraViews,placeCamera,distribution,summarizeFrames,sceneMemory} from '../src/benchmark.js'
+import {Benchmark,PlaytestProfile,RescueTrack,cameraViews,placeCamera,distribution,summarizeFrames,sceneMemory} from '../src/benchmark.js'
 import {Mission} from '../src/sim.js'
 import {checkMission,defaultMap,dist,diff} from '../src/world.js'
 
@@ -129,4 +129,29 @@ test('settings reached from play, editor or a lobby cannot replace the active mi
     assert.equal(b.camera('overlook'),false)
     assert.equal(b.active,false)
   }
+})
+
+test('playtest reports contain actual completed frames, local camera positions and bounded history',()=>{
+  const profile=new PlaytestProfile()
+  const info={width:960,height:540,triangles:31331,calls:41,render:6,cpu:8}
+  const camera={position:{x:15,z:-26},rotation:{y:Math.PI/2}}
+  assert.equal(profile.report(),null)
+  for(let i=0;i<=200;i++)profile.sample(i*20,info,camera)
+  profile.previous=null
+  for(let i=0;i<=100;i++)profile.sample(70000+i*20,info,camera)
+  const r=profile.report()
+  assert.equal(r.frames,300)
+  assert.equal(r.observedSeconds,6)
+  assert.equal(r.averageFPS,50)
+  assert.equal(r.framesOver34ms,0)
+  assert.equal(r.p99FrameMs,20)
+  assert.equal(r.internalResolution.medianPixels,960*540)
+  assert.equal(r.windows.length,3)
+  assert.deepEqual(r.windows[0].camera,{x:15,z:-26,headingDegrees:270})
+  for(let i=1;i<=7400;i++)profile.sample(72000+i*10,info,camera)
+  assert.equal(profile.frames.length,3600)
+  assert.equal(profile.report().observedSeconds,36)
+  for(let i=1;i<=1800;i++)profile.sample(146000+i*50,info,camera)
+  assert.equal(profile.report().observedSeconds,60)
+  assert.equal(profile.report().averageFPS,20)
 })

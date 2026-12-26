@@ -1,0 +1,17 @@
+"""Build the instrumented client, then run local browser regression checks."""
+from pathlib import Path
+import subprocess
+import sys
+
+root=Path(__file__).resolve().parents[1]
+
+def run(*cmd):
+    print(' '.join(cmd),flush=True)
+    subprocess.run(cmd,cwd=root,check=True)
+
+run('node','build.mjs')
+run('node','build.mjs','--qa')
+for name in ['browser','scene-check','software-browser','fallback-browser',
+             'wheel-browser','editor-browser','editor-performance','playtest-browser','network-browser']:
+    run(sys.executable,'tests/'+name+'.py')
+run('node','tests/benchmark-browser.mjs')

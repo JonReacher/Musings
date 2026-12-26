@@ -32,7 +32,7 @@ def exercise(tab):
     js("document.fonts.ready")
     # Isolate the editor from GPU and pointer-lock availability.
     js("""window.g=testGame; g.settings.mute=true; g.input.unlocked=true
-          g.view={backend:g.settings.backend,load(){},clear(){}}""")
+          g.view={backend:g.settings.backend,forced:false,budget:{resetClock(){}},load(){},clear(){}}""")
 
     def act(action):
         tab.locator(f'[data-do="{action}"]').first.click()

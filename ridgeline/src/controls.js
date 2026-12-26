@@ -14,7 +14,7 @@ export class Controls{
     window.addEventListener('keyup',e=>this.keyUp(e))
     document.addEventListener('pointerlockchange',()=>{
       const was=this.locked
-      this.locked=document.pointerLockElement===$('#world')
+      this.locked=document.pointerLockElement===$('#app')
       if(!this.locked&&was&&app.screen==='game'&&!this.releaseExpected&&!app.pad){
         app.pause()
       }
@@ -31,7 +31,7 @@ export class Controls{
       else if(app.screen==='map'&&e.target.closest?.('.tm-chart')){app.mapUI.cycle(Math.sign(e.deltaY));e.preventDefault()}
     },{passive:false})
     window.addEventListener('blur',()=>{this.reset();if(app.screen==='game'&&!app.net?.connected)app.pause()})
-    document.addEventListener('visibilitychange',()=>{app.sound.set();this.reset()})
+    document.addEventListener('visibilitychange',()=>{app.view?.budget.resetClock();app.sound.set();this.reset()})
     window.addEventListener('gamepaddisconnected',()=>{app.padConnected=false;this.was=[];this.reset();this.device(false);if(app.screen==='game')app.pause()})
     window.addEventListener('gamepadconnected',()=>{app.padConnected=true;this.device(true);this.updateLabels()})
   }
@@ -45,7 +45,8 @@ export class Controls{
     if(!force&&navigator.userActivation&&!navigator.userActivation.isActive)return
     this.unlocked=false
     try{
-      const c=$('#world')
+      // Keep pointer lock when Automatic replaces a stalled WebGL canvas.
+      const c=$('#app')
       if(c.requestPointerLock)c.requestPointerLock()?.catch(()=>this.fallback())
       else this.fallback()
     }catch{this.fallback()}
@@ -142,7 +143,7 @@ export class Controls{
       else if(e.button===0)app.radial.choose()
       return
     }
-    if(app.screen!=='game'||e.target!==$('#world'))return
+    if(app.screen!=='game'||(!this.locked&&e.target!==$('#world')))return
     app.sound.start()
     if(!this.locked&&!this.unlocked){this.lock();return}
     e.preventDefault()

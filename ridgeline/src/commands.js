@@ -14,7 +14,7 @@ function coverSpot(sim,origin,danger){
       const p=world.safe(point(s,h,d+.78))
       if(!p||world.visible(danger,p,1.65,.95))continue
       const ds=dist(origin,p)+dist(p,danger)*.045
-      if(ds<score&&world.nav.path(origin,p).length){score=ds;best=p}
+      if(ds<score&&world.nav.reachable(origin,p)){score=ds;best=p}
     }
   }
   return best
@@ -43,7 +43,7 @@ function addRoute(sim,group,o,cmd,loc,side,k,queue){
   if(list.length>6){sim.message('Six waypoints per pair',side);return false}
   let prev=start
   for(let i=append?o.points.length:0;i<list.length;i++){
-    if(!sim.world.nav.path(prev,list[i]).length){sim.message('No route to that position',side);return false}
+    if(!sim.world.nav.reachable(prev,list[i])){sim.message('No route to that position',side);return false}
     prev=list[i]
   }
   if(cmd==='slip'){o.sneak=true;o.roe='hold'}

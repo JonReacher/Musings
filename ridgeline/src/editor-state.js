@@ -1,4 +1,4 @@
-import {actors,at,checkMission,clamp,cleanMap,clone,dist,edgeDist,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types,World} from './world.js'
+import {actors,at,checkMission,clamp,cleanMap,dist,edgeDist,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types} from './world.js'
 
 // A complete brush stroke or drag is a single, reversible edit. The live map
 // never sees a partial patrol or an unfinished trail with just one handle.
@@ -9,7 +9,7 @@ export class MapEdits{
     this.future=[]
   }
   change(fn){
-    const draft=clone(this.map)
+    const draft=cleanMap(this.map)
     const result=fn(draft)
     const next=cleanMap(result?.version?result:draft)
     if(JSON.stringify(next)===JSON.stringify(this.map))return false
@@ -56,18 +56,7 @@ export function mapStatus(map){
   try{checkMission(map);return {ok:true,message:'Both squads can reach the prisoner and extraction.'}}
   catch(e){
     const problem={ok:false,message:e.message}
-    // Give the editor a concrete place to point to when a route is blocked.
-    const world=new World(map)
-    const blocked=p=>world.blocked(p.x,p.z,.4)
-    for(const o of map.items){
-      if(!singles.includes(o.k)&&!actors.includes(o.k))continue
-      if(blocked(o))return {...problem,point:o}
-      if(o.to&&(blocked(o.to)||!world.nav.path(o,o.to).length))return {...problem,point:o.to}
-    }
-    for(const k of ['alpha','bravo','extract']){
-      const p=at(map,k)
-      if(!world.nav.path(p,at(map,'prisoner')).length)return {...problem,point:p}
-    }
+    if(e.point)problem.point=e.point
     return problem
   }
 }

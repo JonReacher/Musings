@@ -42,9 +42,17 @@ Open **Mission Editor**. Edit the village or start a new map, place the start ma
 
 ## Graphics
 
-Settings default to **Balanced** with adaptive resolution. Choose **Performance** for reduced vegetation range, shadow resolution and effect cost. **High** allows up to 1080p in WebGL. The software fallback has a separate, lower pixel budget. Renderer changes apply on your next deployment.
+For the demo, leave **Renderer** on **Automatic** and **Adaptive resolution** enabled. Start on **Balanced**. The game detects software WebGL drivers and can recover from sustained rendering stalls during a mission. Forcing **WebGL 2** with adaptation off disables that safeguard and can be very slow without hardware acceleration. Choose **Performance** for reduced vegetation range, shadow resolution and effect cost. **High** allows up to 1080p in WebGL. The software fallback has a separate, lower pixel budget. Renderer changes apply on your next deployment.
 
 From the main menu, open **Settings**, then **Run 60 s benchmark**. Let the route finish with the tab in front. Choose **Copy results** or **Save JSON**. **Camera views** opens the three fixed inspection angles. Use **Hide UI** and click anywhere to restore the controls. Press **F3** for diagnostics during play.
+
+In an editor playtest, pause and choose **Save stats** to download performance data for the current map. The report includes recent frame times and approximate camera positions so you can revisit expensive views. It stays on your device.
+
+## Build and measure
+
+From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
+
+See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
 ## Character credits
 

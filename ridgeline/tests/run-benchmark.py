@@ -1,6 +1,6 @@
 """Run one or more real-time routes against the self-contained production file.
 
-python3 tests/run-benchmark.py --folder /workspace/results --quality medium --backend cpu
+python3 tests/run-benchmark.py --folder reports --quality medium --backend cpu
 Uses a fresh in-memory page origin and headless Chromium. No public service is contacted.
 """
 from pathlib import Path
@@ -11,6 +11,14 @@ parser.add_argument('--folder',type=Path,default=Path("reports"))
 parser.add_argument('--quality',default='medium',choices=['low','medium','high'])
 parser.add_argument('--backend',default='auto',choices=['auto','cpu','gpu'])
 parser.add_argument('--lock',action='store_true',help='disable adaptive resolution')
+parser.add_argument('--width',type=int,default=1920)
+parser.add_argument('--height',type=int,default=1080)
+parser.add_argument('--dpr',type=float,default=1)
+parser.add_argument('--no-wasm',action='store_true',help='exercise the JavaScript compatibility path')
+parser.add_argument('--no-webgl',action='store_true',help='exercise browsers without a WebGL context')
+parser.add_argument('--mask-driver',action='store_true',help='simulate browsers that omit the unmasked WebGL renderer string')
+parser.add_argument('--min-fps',type=float,help='require this average in every ten-second window as well as overall')
+parser.add_argument('--max-p95',type=float,help='limit the 95th percentile frame time in milliseconds')
 parser.add_argument('--repeat',type=int,default=1)
 parser.add_argument('--file',default='index.html',type=Path)
 args=parser.parse_args()
@@ -18,8 +26,19 @@ args.folder.mkdir(parents=True,exist_ok=True)
 production=args.file.read_text()
 assert 'globalThis.testGame' not in production
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM","/usr/bin/chromium"),headless=True,args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
-    tab=browser.new_page(viewport={'width':1920,'height':1080},accept_downloads=True)
+    flags=['--enable-unsafe-swiftshader','--disable-dev-shm-usage']
+    if args.no_webgl: flags.extend(['--disable-gpu','--disable-webgl'])
+    browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM","/usr/bin/chromium"),headless=True,args=flags)
+    tab=browser.new_page(viewport={'width':args.width,'height':args.height},device_scale_factor=args.dpr,accept_downloads=True)
+    if args.no_wasm:
+        tab.add_init_script("window.WebAssembly=undefined")
+    if args.mask_driver:
+        tab.add_init_script('''if(window.WebGL2RenderingContext){
+          const get=WebGL2RenderingContext.prototype.getExtension
+          WebGL2RenderingContext.prototype.getExtension=function(name){
+            return name==='WEBGL_debug_renderer_info'?null:get.call(this,name)
+          }
+        }''')
     errors=[]
     tab.on("pageerror",lambda ex:errors.append(str(ex)))
     tab.on("console",lambda x: errors.append(x.text[:850]) if x.type=='error' else None)
@@ -39,13 +58,19 @@ with sync_playwright() as p:
         tab.locator('.bench-report').wait_for(state='visible',timeout=170000)
         with tab.expect_download(timeout=20000) as download:
             action('bench-download')
-        dst=args.folder/(args.backend+'-'+args.quality+('-fixed' if args.lock else '-adaptive')+'-'+str(rep+1))
+        prefix=('js-' if args.no_wasm else '')+('nogl-' if args.no_webgl else '')+('masked-' if args.mask_driver else '')
+        dst=args.folder/(prefix+args.backend+'-'+args.quality+('-fixed' if args.lock else '-adaptive')+'-'+str(rep+1))
         download.value.save_as(dst.with_suffix('.json'))
         result=json.loads(dst.with_suffix('.json').read_text())
         tab.screenshot(path=dst.with_suffix('.jpg'),quality=91)
-        print(json.dumps({k:result[k] for k in ['preset','renderer','medianFPS','p95FrameMs','framesOver50ms','internalResolution','startup','missionResult']}),flush=True)
+        print(json.dumps({k:result[k] for k in ['preset','renderer','averageFPS','medianFPS','p95FrameMs','framesOver50ms','internalResolution','startup','missionResult']}),flush=True)
         assert result['missionResult']['status']=='won',result['missionResult']
         assert not result['hiddenInterruptions']
         assert result['frames']>0 and result['durationSeconds']==60
         assert not errors,errors
+        if args.min_fps is not None:
+            for part in [result, *result['windows']]:
+                assert part['averageFPS']>=args.min_fps, ('FPS below threshold',part.get('startSecond','overall'),part['averageFPS'])
+        if args.max_p95 is not None:
+            assert result['p95FrameMs']<=args.max_p95, ('p95 above threshold',result['p95FrameMs'])
     browser.close()

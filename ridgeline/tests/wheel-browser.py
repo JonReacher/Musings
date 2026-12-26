@@ -31,7 +31,7 @@ def test_commands(p):
     js('document.fonts.ready')
     # Exclude WebGL from this set of tests. Exercise both pointer modes using the real event handlers.
     js("""window.g=testGame;g.settings.mute=true;g.input.unlocked=true;
-        g.view={backend:g.settings.backend,load(){},clear(){},remember(){},render(){},event(){}}""")
+        g.view={backend:g.settings.backend,forced:false,budget:{resetClock(){}},load(){},clear(){},remember(){},render(){},event(){}}""")
     keys = tab.keyboard
     mouse = tab.mouse
 

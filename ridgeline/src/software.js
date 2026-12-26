@@ -3,7 +3,9 @@
 // Integer colours are little-endian RGBA. Depth stores reciprocal eye distance.
 import * as T from 'three'
 import kernel from './pixels.ts'
+import vectorKernel from './pixels.ts?simd'
 import {clamp,PI} from './world.js'
+import {emulated} from './performance.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
 const screen=(q,n)=>Math.min(n,Math.max(0,Math.ceil(q-.5)))
@@ -62,20 +64,34 @@ function clip(points,near,cx,cy,f){
   return out
 }
 
+// Apply the same winding rule to near-clipped walls as the fast batch.
+// Cutout cards and overlays remain two-sided.
+function clippedBack(a,b,c){
+  return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>=-.1
+}
+
 export class Software {
   constructor(canvas){
     this.domElement=canvas;this.software=true
-    try{this.fast=new WebAssembly.Instance(new WebAssembly.Module(kernel)).exports}catch{}
+    // Engines without SIMD still get the scalar Wasm rasterizer. The
+    // existing JS path remains available when Wasm itself is unavailable.
+    for(const binary of [vectorKernel,kernel]){
+      try{
+        this.fast=new WebAssembly.Instance(new WebAssembly.Module(binary)).exports
+        this.simd=binary===vectorKernel
+        break
+      }catch{}
+    }
     this.lastImage=[]
     this.ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
-    this.mv=new T.Matrix4();this.frustum=new T.Frustum()
+    this.handView=new T.Matrix4();this.mv=new T.Matrix4();this.frustum=new T.Frustum()
     this.matrix=new T.Matrix4()
     this.vp=new T.Matrix4()
     this.cache=new WeakMap()
     this.renderLists={dispose:()=>{
       this.cache=new WeakMap();this.lastCam=''
       // Keep the immutable panorama and photo library over mission restarts.
-      this.lastImage[2]=this.lastImage[4]=this.lastImage[6]=null
+      this.lastImage[2]=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
     }}
     this.info={render:{calls:0,triangles:0}}
@@ -102,7 +118,7 @@ export class Software {
     }
     this.baseColor=new Uint32Array(w*h);this.baseDepth=new Float32Array(w*h)
     this.colMap=new Int32Array(w);this.elevation=new Float32Array(w)
-    this.lastCam=''
+    this.lastCam=this.previousKey='';this.moving=false
   }
   refreshBuffers(){
     // Growing Wasm memory invalidates its previous ArrayBuffer, including the
@@ -118,7 +134,6 @@ export class Software {
     this.copyBytes=this.output.data.buffer===mem?null:bytes
   }
   clear(){
-    this.depth.fill(0)
     this.info.render.calls=0;this.info.render.triangles=0
   }
   clearDepth(){this.depth.fill(0)}
@@ -144,7 +159,7 @@ export class Software {
   }
   // One panorama lookup per column. Vertical mapping changes with pitch and FOV.
   skybox(camera){
-    const {w,h,f,cx,cy,sky,rgb,colMap,elevation}=this
+    const {w,h,f,cx,cy,sky,rgb,colMap,elevation,depth}=this
     if(!sky){rgb.fill(0xffc4c5c1);return}
     const yaw=-camera.rotation.y,pitch=camera.rotation.x
     if(this.fast){
@@ -160,9 +175,13 @@ export class Software {
     }
     for(let y=0;y<h;y++){
       const el=Math.atan((cy-y)/f)+pitch
-      if(el<-.22){rgb.fill(0xff7a837d,y*w,w*h);break}
+      if(el<-.22){
+        for(let i=y*w;i<w*h;i++)if(!depth[i])rgb[i]=0xff7a837d
+        break
+      }
       const base=y*w
       for(let x=0;x<w;x++){
+        if(depth[base+x])continue
         const j=Math.min(2047,Math.max(0,((.886-1.07*el*elevation[x])*2047)|0))
         rgb[base+x]=sky[(j<<11)+colMap[x]]
       }
@@ -192,9 +211,9 @@ export class Software {
     return .22+.78*((this.mask[i]>>>8)&255)/255
   }
   renderScene(view){
-    const env=view.env,ch=view.scene.children
-    this.sky=pixels(ch[0].material.uniforms.skyMap.value,2048)
-    this.turf=pixels(ch[1].material.uniforms.ground.value,512)||this.missing
+    const env=view.env
+    this.sky=pixels(env.sky.material.uniforms.skyMap.value,2048)
+    this.turf=pixels(env.terrain.material.uniforms.ground.value,512)||this.missing
     this.mask=pixels(env.shadows,1024)||this.missing
     this.ambient=!!env.surface
     const raw=env.surface?.userData.ready?env.surface.image.data:null
@@ -210,7 +229,9 @@ export class Software {
     this.f=this.cy*view.camera.projectionMatrix.elements[5]
     this.near=.09
     this.frustum.setFromProjectionMatrix(this.vp.multiplyMatrices(view.camera.projectionMatrix,inv))
-    view.scene.updateMatrixWorld()
+    // Scenery, terrain and cutout vertices already use world coordinates.
+    // Only moving meshes need their world matrices updated here.
+    if(view.beacon.visible)view.beacon.updateMatrixWorld()
     this.copyTextures()
     const sun=Math.max(0,Math.cos(-view.camera.rotation.y-.403))**4
     this.haze=pack(150+sun*66,164+sun*29,179-sun*10)
@@ -222,24 +243,39 @@ export class Software {
     // Reuse opaque terrain, trees and scenery while only actors move.
     const cam=view.camera
     const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0].map((n,i)=>Math.round(n*(i<3?140:1300))).join('/')
+    // While moving continuously, fill opaque hands and rifle first. Their
+    // depth rejects the scenery, grass and actors they cover. A still camera
+    // instead caches a complete backdrop, independent of weapon animation.
+    const moving=!!this.previousKey&&this.previousKey!==key
+    const early=view.gun.visible&&this.moving&&moving&&this.lastCam!==key
+    this.moving=moving;this.previousKey=key
     if(this.lastCam===key){
       this.rgb.set(this.baseColor);this.depth.set(this.baseDepth)
     }else{
-      if(!this.fast||!this.sky)this.skybox(view.camera)
-      for(let i=2;i<ch.length;i++){
-        const obj=ch[i]
-        if(obj.material===env.material)show(obj)
+      this.depth.fill(0)
+      if(!this.sky)this.skybox(view.camera)
+      if(early){
+        const f=this.f
+        this.weapon(view,'opaque')
+        this.f=f;this.near=.09
       }
-      show(ch[1],TERRAIN)
-      if(this.tree)show(env.cover.pines,FIR)
-      if(this.scrub&&env.cover.scrub)show(env.cover.scrub,SCRUB)
-      if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)show(card,TUFT)
-      if(this.fast&&this.sky)this.skybox(view.camera)
-      this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
-      if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
+      for(const obj of env.scenery){
+        if(!obj.visible)break
+        this.raster(obj,inv,FLAT,0)
+      }
+      this.raster(env.terrain,inv,TERRAIN,0)
+      if(this.tree)this.raster(env.cover.pines,inv,FIR,0)
+      if(this.scrub&&env.cover.scrub)this.raster(env.cover.scrub,inv,SCRUB,0)
+      if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)this.raster(card,inv,TUFT,0)
+      if(this.sky)this.skybox(view.camera)
+      if(!early){
+        this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
+        if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
+      }
     }
     for(const p of view.people){
       if(!p.root.visible||this.hidden(p.root,inv))continue
+      p.root.updateMatrixWorld()
       p.root.traverseVisible(mesh=>{if(mesh.isMesh)show(mesh,FLAT,1)})
     }
     for(let i=0;i<view.shadows.count;i++){
@@ -250,14 +286,27 @@ export class Software {
     const lines=view.tracer.drawRange.count
     if(lines)this.tracers(view,lines)
     if(view.gun.visible){
-      this.clearDepth()
-      this.f=this.cy*view.handcam.projectionMatrix.elements[5];this.near=.025
-      view.hands.updateMatrixWorld()
-      view.gun.traverseVisible(mesh=>{
-        if(mesh.isMesh)this.raster(mesh,view.handcam.matrixWorldInverse,mesh===view.gun.userData.optics?GLASS:FLAT,2)
-      })
+      if(!early)this.clearDepth()
+      this.weapon(view,early?'overlay':'full')
     }
     this.finish()
+  }
+  weapon(view,pass){
+    const inv=view.handcam.matrixWorldInverse
+    this.near=.025;this.f=this.cy*view.handcam.projectionMatrix.elements[5]
+    if(pass!=='overlay')view.hands.updateMatrixWorld()
+    if(pass!=='full'){
+      // Uniform power-of-two scaling leaves the perspective divide exact.
+      // Reserve reciprocal depths above 64 for the hands (far plane 3 m).
+      // World depths never exceed 1/.09. The lens still blends last.
+      this.handView.copy(inv).multiplyScalar(1/256)
+      this.near/=256
+    }
+    view.gun.traverseVisible(mesh=>{
+      if(!mesh.isMesh)return
+      if(pass!=='full'&&(pass==='opaque')!==(mesh.material===view.env.gun))return
+      this.raster(mesh,pass==='full'?inv:this.handView,mesh===view.gun.userData.optics?GLASS:FLAT,2)
+    })
   }
   tracers(view,count){
     for(let j=0;j<count*3;j+=6){
@@ -268,15 +317,15 @@ export class Software {
       const steps=Math.min(500,Math.ceil(Math.hypot(dx,dy)))
       for(let t=0;t<steps;t++){
         const i=~~(x+dx*t/steps),k=~~(y+dy*t/steps)
-        if(i>=0&&i<this.w&&k>=0&&k<this.h)this.rgb[i+k*this.w]=0xff98dcfe
+        if(i>=0&&i<this.w&&k>=0&&k<this.h&&this.depth[i+k*this.w]<64)this.rgb[i+k*this.w]=0xff98dcfe
       }
     }
   }
-  batch(data,mode,kind,attrs,idx,m,model){
-    const n=attrs.position.count,l=idx.length,mem=this.fast.memory
+  batch(data,mode,kind,attrs,index,l,m,model){
+    const n=attrs.position.count,mem=this.fast.memory
     const hasUV=mode===FIR||mode===TUFT||mode===SCRUB
     const start=data.start||this.arena
-    const indices=start+n*(hasUV?20:12),colors=indices+l*4
+    const indices=start+n*(hasUV?20:12),colors=indices+index.count*4
     const grain=attrs.grain?.array,grainStart=colors+(kind?n*24:data.rgb?.byteLength||0)
     const end=grainStart+(grain?.byteLength||0)
     const scratch=Math.max(this.arena,end),need=scratch+n*24+l/3*4
@@ -286,11 +335,14 @@ export class Software {
     }
     if(!data.start){
       if(hasUV)new Float32Array(mem.buffer,start+n*12,n*2).set(attrs.uv.array)
-      new Uint32Array(mem.buffer,indices,l).set(idx)
       if(data.rgb)new Int32Array(mem.buffer,colors,l/3).set(data.rgb)
       if(grain)new Float32Array(mem.buffer,grainStart,grain.length).set(grain)
       if(kind)new Float32Array(mem.buffer,colors,n*3).set(attrs.color.array)
       this.arena=end;data.start=start
+    }
+    if(data.indexVersion!==index.version){
+      new Uint32Array(mem.buffer,indices,index.count).set(index.array)
+      data.indexVersion=index.version
     }
     if(data.revision!==attrs.position.version){
       new Float32Array(mem.buffer,start,n*3).set(attrs.position.array)
@@ -307,7 +359,8 @@ export class Software {
   }
   raster(mesh,inv,mode,kind,model=mesh.matrixWorld){
     const g=mesh.geometry,attributes=g.attributes,p=attributes.position.array,idx=g.index?.array,colors=attributes.color?.array,normals=attributes.normal?.array
-    const n=p.length/3,l=idx?idx.length:n
+    const n=p.length/3,l=Math.min(idx?idx.length:n,g.drawRange.count)
+    if(!l)return
     const m=this.mv.multiplyMatrices(inv,model).elements
     const ct=mode===TERRAIN,texture=mode!==FLAT&&mode!==GLASS
     const uv=attributes.uv?.array,grain=this.surface&&attributes.grain?.array
@@ -341,7 +394,7 @@ export class Software {
       }
       this.cache.set(g,data)
     }
-    const clippedFaces=batched?this.batch(data,mode,kind,attributes,idx,m,model):null
+    const clippedFaces=batched?this.batch(data,mode,kind,attributes,g.index,l,m,model):null
     if(batched&&!clippedFaces)return
     const {x,y,z,u,v,flag}=data
     if(!batched)for(let i=0,a=0;i<n;i++,a+=3){
@@ -350,7 +403,12 @@ export class Software {
       if(mode===TUFT&&d>28){flag[i]=32;continue}
       const fade=mode===TUFT?Math.max(0,d-18)*.068:0
       const sx=m[0]*px+m[4]*py+m[8]*pz+m[12],sy=m[1]*px+m[5]*py+m[9]*pz+m[13]-fade
-      if(d<near){flag[i]=16;continue}
+      // Preserve side-plane flags behind the camera so a whole triangle
+      // outside the viewport needn't go through the near-plane clipper.
+      if(d<near){
+        flag[i]=16|(sx*f< -cx*d?1:0)|(sx*f>=cx*d?2:0)|(sy*f>cy*d?4:0)|(sy*f<= -cy*d?8:0)
+        continue
+      }
       const q=1/d,xx=cx+sx*f*q,yy=cy-sy*f*q
       x[i]=xx;y[i]=yy;z[i]=q
       flag[i]=(xx<0?1:xx>=w?2:0)|(yy<0?4:yy>=h?8:0)
@@ -372,7 +430,10 @@ export class Software {
         const clipped=clip([point(idx[j]),point(idx[j+1]),point(idx[j+2])],near,cx,cy,f)
         const color=data.rgb?data.rgb[j/3]:face?shade(colors,normals,idx[j]*3,model.elements,kind,illumination):0
         const which=grain&&grain[3*idx[j]+2]>=0?6+grain[3*idx[j]+2]:mode
-        for(let i=2;i<clipped.length;i++)this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
+        for(let i=2;i<clipped.length;i++){
+          if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
+          this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
+        }
       }
       return
     }
@@ -383,7 +444,10 @@ export class Software {
       if(flags&32)continue
       if(!(flags&16)){
         const area=(x[b]-x[a])*(y[c]-y[a])-(y[b]-y[a])*(x[c]-x[a])
-        if(face?area>=-.09:Math.abs(area)<.1)continue
+        if(face||ct?area>=-.09:Math.abs(area)<.1)continue
+        // Reject subpixel faces before lighting, haze and texture setup.
+        if(Math.ceil(y[a]-.5)===Math.ceil(y[b]-.5)&&Math.ceil(y[b]-.5)===Math.ceil(y[c]-.5))continue
+        if(Math.ceil(x[a]-.5)===Math.ceil(x[b]-.5)&&Math.ceil(x[b]-.5)===Math.ceil(x[c]-.5))continue
       }
       let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination):constant
       if(kind!==2&&mode===FLAT){
@@ -393,7 +457,10 @@ export class Software {
       const which=grain&&grain[3*a+2]>=0&&z[a]+z[b]+z[c]>.1?6+grain[3*a+2]:mode
       if(flags&16){
         const clipped=clip([point(a),point(b),point(c)],near,cx,cy,f)
-        for(let i=2;i<clipped.length;i++)this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
+        for(let i=2;i<clipped.length;i++){
+          if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
+          this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
+        }
       }else this.tri(which,color,x[a],y[a],z[a],u[a],v[a],x[b],y[b],z[b],u[b],v[b],x[c],y[c],z[c],u[c],v[c])
     }
   }
@@ -476,19 +543,38 @@ export class Software {
     }
   }
 }
-export function chooseRenderer(canvas,setting){
-  // Determine the renderer before binding a drawing context to the game canvas.
-  if(setting!=='cpu'){
-    const gl=document.createElement('canvas').getContext('webgl2',{antialias:false})
+export function softwareCanvas(canvas,reason){
+  // A canvas which has acquired a GL context cannot subsequently provide 2D.
+  // Input is attached to the stable game container, not to this canvas.
+  const next=canvas.cloneNode(false)
+  const renderer=new Software(next)
+  canvas.replaceWith(next)
+  renderer.fallbackReason=reason
+  return renderer
+}
+
+export function chooseRenderer(canvas,setting,adaptive=true){
+  if(setting==='cpu')return new Software(canvas)
+  const forced=setting==='gpu'&&!adaptive
+  const options={antialias:false,powerPreference:'high-performance',alpha:false,
+    stencil:false,failIfMajorPerformanceCaveat:!forced}
+  let gl,reason='WebGL 2 unavailable'
+  try{
+    // Inspect the actual drawing context. A separate probe can select a
+    // different graphics adapter or fail when the context limit is reached.
+    gl=canvas.getContext('webgl2',options)
     if(gl){
       const info=gl.getExtension('WEBGL_debug_renderer_info')
-      const name=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):''
-      const soft=/swiftshader|llvmpipe|software rasterizer/i.test(name)
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
-      if(!soft||setting==='gpu'){
-        try{return new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false,stencil:false})}catch{}
-      }
+      const name=gl.getParameter(info?.UNMASKED_RENDERER_WEBGL||gl.RENDERER)||''
+      if(forced||!emulated(name))return new T.WebGLRenderer({...options,canvas,context:gl})
+      reason='Emulated WebGL driver'
     }
+  }catch{reason='WebGL initialization failed'}
+  if(gl){
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return softwareCanvas(canvas,reason)
   }
-  return new Software(canvas)
+  const renderer=new Software(canvas)
+  renderer.fallbackReason=reason
+  return renderer
 }

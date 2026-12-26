@@ -34,9 +34,18 @@ export function uniforms(material){
       return mesh
     }
     const palette=new Float32Array(rig.size)
-    return {root,muzzle,rig,palette,from:palette.slice(),upper:palette.slice(),makeLevel,
-      levels:[],level:-1,elapsed:0,step:(u.id*.59)%1,transition:1,clip:'',lastTime:-1}
+    const actor={root,muzzle,rig,palette,from:palette.slice(),upper:palette.slice(),makeLevel,levels:[]}
+    resetActor(actor,u.id)
+    return actor
   }
+}
+// On a replay the pose buffers are reusable. Force a fresh pose the first
+// time each unit returns to the frustum, including downed or hidden units.
+export function resetActor(actor,id){
+  if(actor.level>=0)actor.levels[actor.level].visible=false
+  actor.muzzle.visible=false
+  Object.assign(actor,{level:-1,elapsed:0,step:(id*.59)%1,transition:1,clip:'',lastTime:-1,
+    aimUntil:0,x:undefined,z:undefined})
 }
 const phase=x=>x-Math.floor(x)
 export function animate(actor,u,dt,time,level){
