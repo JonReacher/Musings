@@ -22,6 +22,9 @@
 #exchangeBook :is(button:enabled:hover,button:focus-visible,select:focus-visible){outline:2px solid #eaca89;outline-offset:-2px;background:#714627}
 #exchangeBook [role=status]{margin:0;background:#2e3827;color:#eff2cf;padding:8px 24px}
 #exchangeBook .exchangeScroll{min-height:0;overflow:auto;padding:18px 24px;scrollbar-color:#967142 #18120e}
+#exchangeBook .exchangeLocal{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+#exchangeBook #visitForge{padding:6px 12px;background:#2c2116;color:#ffdf9f}
+#exchangeBook #visitForge:is(:hover,:focus-visible){background:#6c4324}
 #exchangeBook p{margin:.35em 0 .8em}
 #exchangeBook article{border-top:1px solid #d1ab6238;padding:12px 0}
 #exchangeBook article div{flex:1;min-width:0;overflow-wrap:anywhere}

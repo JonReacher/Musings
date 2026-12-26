@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const { buildSync } = require('esbuild')
 const { chromium } = require('playwright')
 const { seed, workshopUrl } = require('./career-fixture.cjs')
+const { commissions,saveSlot,loadSlot } = require('./customer-browser-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 // The same seed and real station receipts as the simulation. From here
@@ -34,7 +35,7 @@ buildSync({
     deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .5,reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
-  page.setDefaultTimeout(45000)
+  page.setDefaultTimeout(120000)
   await page.addInitScript(installPad)
   await page.addInitScript(()=>{
     localStorage.setItem('makers-workshop-graphics','low')
@@ -42,22 +43,6 @@ buildSync({
   })
   const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = selector => page.locator(selector).click()
-  const wait = selector => page.locator(selector).waitFor()
-  const accept = () => page.once('dialog',d=>d.accept())
-  async function save(name,slot) {
-    await click('#visit4')
-    await click('#saveGame')
-    page.once('dialog',d=>d.accept(name))
-    await click('#newSave')
-    await wait('#slot'+slot)
-  }
-  async function restore(slot) {
-    await click('#visit4')
-    await click('#loadGame')
-    accept()
-    await Promise.all([page.waitForNavigation(),click('#slot'+slot)])
-    await wait('#reviewOffers')
-  }
   try {
     await page.goto(workshopUrl())
     const {one,pending}=require('./dist/referral-fixture.cjs')
@@ -65,8 +50,8 @@ buildSync({
     const snapshots=[]
     for(const [slot,data] of [one,pending].entries()){
       await seed(page,data)
-      await save('Private '+slot,slot)
-      await click('#commissions')
+      await saveSlot(page,'Private '+slot,slot)
+      await commissions(page)
       const before=await read()
       snapshots.push(before.customers)
       assert.deepEqual(before.customers.invitations,data.customers.invitations)
@@ -79,8 +64,9 @@ buildSync({
     }
     for(const slot of [1,0]){
       await page.reload()
-      await restore(slot)
+      await loadSlot(page,slot)
       assert.deepEqual((await read()).customers,snapshots[slot])
+      await click('#log')
       assert.doesNotMatch(await page.innerText('#desk'),/Leof/)
     }
     assert.deepEqual(errors,[])

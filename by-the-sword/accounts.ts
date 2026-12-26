@@ -1,7 +1,11 @@
+import { industries, property, sites, type Building } from './works'
+import { contractAccount } from './contracts'
+import { hearthPrice } from './metallurgy'
+import { commercePrepaid } from './commerce'
 import { treatment } from './rare-stock'
 import { outstanding } from './returns'
 import { cargoValue } from './cargo'
-import { employed, wage, worker } from './assistants'
+import { employed, teamWages, worker } from './assistants'
 import { billet, billets, bundles, concessionPrice } from './billets'
 import { acceptedBriefs, type Career } from './career'
 import { benchPrice, openingBalance } from './cashbook'
@@ -42,6 +46,47 @@ function reservedInputs(s:Shop) {
   return value
 }
 
+export function propertyAccount(state:Career) {
+  const shop=state.shop!, house=state.house
+  let stock=0, freight=0, equipment=0, prepaid=0, rent=0, tonight=0, debt=0
+  for (const key of Object.keys(property) as Building[]) if (shop.grounds?.[key]) equipment+=property[key].price
+  for (const k of industries) {
+    const holding=house?.works?.[k]
+    if (!holding) continue
+    equipment+=sites[k].price
+    prepaid+=holding.order?.cost ?? 0
+  }
+  for (const b of house?.branches ?? []) {
+    stock+=b.stock.reduce((n,p)=>n+p.value,0)
+    prepaid+=b.batch?.cost??0
+    equipment+=b.price
+    debt+=b.debt??0
+    if (!b.shut) {
+      rent+=b.rent
+      if (b.paidThrough===shop.day) tonight+=b.rent
+    }
+  }
+  for (const w of house?.cargo ?? []) freight+=stockPrice(w.lot)
+  return {stock,freight,equipment,prepaid,rent,tonight,debt}
+}
+
+// Cash on hand before uncertain receipts or further sales. A shuttered
+// shop does not automatically collect arrears. Staff do collect back pay.
+export function midnightBills(c:Career) {
+  const s=c.shop!
+  const payroll=teamWages(s)+employed(s).reduce((n,a)=>n+(worker(s,a).debt||0),0)
+  const rent=(c.house?.branches ?? []).reduce((n,b)=>!b.shut && b.paidThrough===s.day?n+b.rent:n,0)
+  return {payroll,rent,total:payroll+rent}
+}
+
+export function spendingNote(c:Career,cost:number,extraRent=0) {
+  const {payroll,rent}=midnightBills(c)
+  const left=c.silver-cost, owing=payroll+rent+extraRent, gap=owing-left
+  if (left<0 || gap<=0) return ''
+  const detail=[payroll && payroll+' wages',rent+extraRent && rent+extraRent+' rent'].filter(Boolean).join(' + ')
+  return ' This leaves '+left+' silver. Due at midnight · '+detail+'. You will need '+gap+' more.'
+}
+
 export function accounts(state:Career) {
   const s = state.shop!
   const book = state.accounts ?? openingBalance(state)
@@ -49,8 +94,8 @@ export function accounts(state:Career) {
   const spent = -(book.supplies + book.hiring + book.wages + book.expenses + book.investments + book.refunds + (book.buybacks ?? 0))
   const yard = stable(s)
   const transport = yard.horses*stablePrices.horse + yard.wagons*stablePrices.wagon
-  const upgrades = (s.shift.tools ? benchPrice : 0) + (s.blackfen ? concessionPrice : 0)
-  let inWork = reservedInputs(s), prepaid = 0, cargo = 0, risk = 0, arrears = 0
+  const upgrades = (s.shift.tools ? benchPrice : 0) + (s.blackfen ? concessionPrice : 0) + (s.metallurgy?.hearth ? hearthPrice : 0)
+  let inWork = reservedInputs(s), prepaid = commercePrepaid(s), cargo = 0, risk = 0, arrears = 0
   const payroll = employed(s).map(person=>{
     const w = worker(s,person)
     arrears += w.debt
@@ -78,11 +123,14 @@ export function accounts(state:Career) {
   })
   const creditors = (state.buybacks ?? []).filter(outstanding)
   const credit = creditors.reduce((sum,b)=>sum+b.balance,0)
-  const debt = arrears+credit
+  const supply = contractAccount(state)
+  const property = propertyAccount(state)
+  const debt = arrears+credit+supply.debt+property.debt
   const stock = inventory(s) + (state.customers?.stalls ?? []).reduce((total,l)=>total+stockPrice(l.item),0)
-  const wages = payroll.length*wage
-  const assets = stock+inWork+transport+upgrades+prepaid+cargo+risk
+  const wages = teamWages(s)
+  const assets = stock+inWork+transport+upgrades+prepaid+cargo+risk+
+    property.stock+property.freight+property.equipment+property.prepaid
   const letters = acceptedBriefs(state).map(j=>({title:j.title,deposit:j.deposit,due:j.fee-j.deposit}))
   return {book,received,spent,change:received-spent,stock,inWork,yard,transport,upgrades,
-    payroll,wages,arrears,creditors,credit,debt,prepaid,cargo,risk,letters,netWorth:state.silver+assets-debt}
+    payroll,wages,arrears,creditors,credit,debt,prepaid,cargo,risk,letters,supply,property,netWorth:state.silver+assets+supply.receivable-debt}
 }

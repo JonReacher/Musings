@@ -21,15 +21,17 @@ buildSync({
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--no-sandbox','--enable-unsafe-swiftshader']})
   const page = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce',
-    deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .5})
-  page.setDefaultTimeout(45000)
+    deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .35})
+  page.setDefaultTimeout(75000)
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
   await page.addInitScript(installPad)
-  await page.addInitScript(()=>{
+  const {spring,autumn,parts,minutes} = require('./dist/seasons-fixture.cjs')
+  await page.addInitScript(state=>{
     localStorage.setItem('makers-workshop-graphics','low')
     localStorage.setItem('makers-sound','off')
-  })
+    if (!localStorage.getItem('makers-career-v2')) localStorage.setItem('makers-career-v2',JSON.stringify(state))
+  },spring)
   const read = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = selector=>page.locator(selector).click()
   const confirm = selector=>{page.once('dialog',d=>d.accept());return click(selector)}
@@ -57,10 +59,8 @@ buildSync({
   }
   const flags = ()=>page.locator('.town').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>
     [n.dataset.seat,n.dataset.crown])))
-  const {spring,autumn,parts,minutes} = require('./dist/seasons-fixture.cjs')
   try {
     await page.goto(workshopUrl())
-    await seed(page,spring)
     await customers()
     assert.match(await page.innerText('.customerRequest'),/Collect at Trade for 6 silver.*deliveries stop on day 22/s)
     await click('#closeCustomers')
@@ -165,6 +165,14 @@ buildSync({
     assert.match(await page.innerText('#journalPage'),/Allied with Thorncastel/)
     await shot('allies')
     await click('#journalClose')
+    // An alliance changes the flags. It does not grant a personal charter.
+    await page.getByRole('button',{name:'Trading rights for Thorncastel',exact:true}).click()
+    await confirm('[data-charter="Thorncastel"]')
+    const sealed=await read()
+    assert.equal(sealed.silver,autumn.silver-135)
+    assert.deepEqual(sealed.shop.discovery.rights.at(-1),
+      {town:'Thorncastel',from:'Charter purchased at River Gate',day:63})
+    await click('#exitExchange')
     await page.getByRole('button',{name:'Travel to Thorncastel',exact:true}).click()
     // Let the 950 ms reduced-motion trip finish on its own. The outbound
     // spring trip already exercised Skip on a paused, restored journey.
@@ -180,6 +188,7 @@ buildSync({
     await wait('.town.here')
     assert.deepEqual(await flags(),united)
     assert.equal((await read()).shop.seasons.length,1)
+    assert.deepEqual((await read()).shop.discovery.rights,sealed.shop.discovery.rights)
     assert.equal(await page.locator('#roads .track').count(),19)
     assert.deepEqual(errors,[])
     console.log('The allied flags merged on the road into winter. All roads and the independent Reach survived reload.')

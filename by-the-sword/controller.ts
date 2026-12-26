@@ -42,8 +42,18 @@ function tabs(scope: Scope, step: number, secondary = false) {
     return
   }
   if (secondary) return
+  if (scope.id === 'echoBook') {
+    scope.querySelector<HTMLButtonElement>(step<0?'#echoPrev':'#echoNext')?.click()
+    return
+  }
   if (scope.id === 'journal') {
     selector = '#townIndex,#logIndex'
+    selected = '[aria-pressed=true]'
+  } else if (scope.id === 'ironHouse') {
+    selector = '.houseTabs button'
+    selected = '[aria-pressed=true]'
+  } else if (scope.id === 'proofHearth' || scope.id === 'staffCareer') {
+    selector = '.proofTabs button,.staffTabs button'
     selected = '[aria-pressed=true]'
   } else if (scope.id === 'exchangeBook') {
     selector = '.exchangeTabs button'
@@ -63,7 +73,7 @@ function tabs(scope: Scope, step: number, secondary = false) {
 
 function move(scope: Scope, direction: number, select: boolean) {
   if (Math.abs(direction) === 2 && scope instanceof HTMLElement) {
-    const reading = scope.id === 'desk' && scope.querySelector('#recipeBook.lit,#accounts.lit') && active(scope)?.matches('.leafTitle')
+    const reading = scope.id === 'desk' && scope.querySelector('.weaponCosts,.ironRights') && active(scope)?.matches('.leafTitle')
     if (reading || scope instanceof HTMLDialogElement && scope.querySelector('#startSettings[hidden]'))
       return scrollPanel(scope,direction*38)
   }

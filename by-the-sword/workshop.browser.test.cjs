@@ -38,7 +38,8 @@ const fixture = buildSync({
   })
   try {
     const page = await browser.newPage({ deviceScaleFactor: .35, viewport: { width: 960, height: 620 } })
-    page.setDefaultTimeout(60000)
+    // Normal camera motion here, including on a software WebGL runner.
+    page.setDefaultTimeout(120000)
     const errors = []
     page.on('pageerror', error => { console.error(error); errors.push(error.message) })
     await page.addInitScript(require('./pad-fixture.cjs').installPad)
@@ -115,11 +116,23 @@ const fixture = buildSync({
     // centred stick must not resume it, open Trade or leave Walking visible.
     const axes = values => page.evaluate(v => window.sample('axes',v),values)
     const still = [0,0,0,0]
-    for (const action of ['d','ArrowLeft','Escape','left stick','right stick','B']) {
+    async function walkToTrade() {
+      // On software WebGL each cancellation can be several metres farther
+      // along the route. Restart from the gate before running out of road.
+      const [x,,z] = await position()
+      if(Math.hypot(x-3.28,z+2.18)<7){
+        await page.reload()
+        await page.waitForSelector('#walkCanvas')
+      }
       await click('bench')
       await click('visit2')
-      await page.waitForSelector('#use:disabled:visible')
-      assert.match(await page.innerText('#use'),/Walking to Trade/)
+      await page.waitForFunction(() => {
+        const use = document.querySelector('#use:disabled')
+        return use?.checkVisibility() && use.textContent.includes('Walking to Trade')
+      })
+    }
+    for (const action of ['d','ArrowLeft','Escape','left stick','right stick','B']) {
+      await walkToTrade()
       if (action === 'B') await tap('b')
       else if (action.endsWith('stick')) {
         await axes(action === 'left stick' ? [.8,0,0,0] : [0,0,.8,0])
@@ -136,12 +149,10 @@ const fixture = buildSync({
       })
       const [afterX,,afterZ] = await position()
       assert(Math.hypot(afterX-x,afterZ-z)<.04,action+' resumed a route')
-      assert.equal(await page.locator('#shop.reading').count(),0)
+      assert.equal(await page.locator('#shop.reading').count(),0,action+' failed to cancel the walk')
     }
     // Reload during a walk returns to the gate with the career intact.
-    await click('bench')
-    await click('visit2')
-    await page.waitForSelector('#use:disabled:visible')
+    await walkToTrade()
     const beforeWalkReload = await read()
     await page.reload()
     await page.waitForSelector('#walkCanvas')

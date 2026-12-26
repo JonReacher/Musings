@@ -1,4 +1,5 @@
 import { hasTrade } from './discovery'
+import { ironToll } from './commerce'
 import { post } from './cashbook'
 import { names, rebelSeat } from './atlas/roads'
 import { embargo, havenIron } from './seasons'
@@ -16,10 +17,11 @@ export function marketGoods(state: Career) {
   const town=trip?.destinations.at(-1)
   if (!town || !hasTrade(state,town) || !names.includes(town) || town==='Acworth' || trip.underway ||
       state.marketVisit === trip.destinations.length) return []
+  const toll=ironToll(state.shop!,town)
   return goods.filter(g=>{
     if (g.id==='blackfen') return town===rebelSeat && embargo(state.shop!) && fenUnclaimed(state.shop!)
     return g.id!=='wulfhamstead' || town==='Wulfhamstead'
-  })
+  }).map(g=>toll && 'metal' in g && g.metal?{...g,price:g.price+toll}:g)
 }
 export type Basket = Partial<Record<Product['id'],number>>
 
@@ -36,7 +38,7 @@ export function marketQuote(state: Career, basket: Basket) {
     const good = available.find(g => g.id === id)
     if (!good || !Number.isSafeInteger(count) || count < 0) return
     price += count * good.price
-    allowance.metal += count * ('metal' in good ? good.metal : 1)
+    allowance.metal += count * ('metal' in good ? good.metal : Number(id!=='blackfen'))
     allowance.fuel += count * ('fuel' in good ? good.fuel : 0)
   }
   price += scarcity(state.shop!,town,allowance.metal)

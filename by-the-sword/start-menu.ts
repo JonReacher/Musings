@@ -104,7 +104,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Esc or B closes the stall, offers the trip home on the map or pauses the wagon on the road. Skipping the ride still takes time. Leave at 07:00, spend 15 minutes buying ore and ride 3 hours 24 minutes each way to get home at <strong>14:03</strong>.</p>
 
 <h2 data-topic="Forge">Your first blade</h2>
-<p>At <strong>Refine</strong>, turn one ore into two crude iron, then those into two wrought iron bars. Each step burns one charcoal. Keep a third for the Forge. The guided route brings you to Smithing 5. Fill tool orders until Smithing 7 for knives or Smithing 10 for daggers. Each delivery restocks ore at Trade.</p>
+<p>At <strong>Refine</strong>, turn one ore into two crude iron, then those into two wrought iron bars. Each step burns one charcoal. Keep a third for the Forge. The guided route brings you to Smithing 5. Make tools for stock or orders until Smithing 7 for knives or Smithing 10 for daggers. Delivering a local tool order brings more ore to Trade.</p>
 <p><strong>Choose your mark</strong> at the anvil. This is your signature. Trace it once with the pointer or use A to follow the points. New weapons carry it automatically. Change it later with Mark. Earlier pieces keep their signatures.</p>
 <p>At Smithing 7, open <strong>Forge → Knife</strong> for Osric’s working knife. At Smithing 10, choose <strong>Forge → Dagger</strong> for Nell. Fit a blade, guard, grip and pommel (the weight at the end of the grip). Choose the simplest parts, marked Tier I, then select <strong>Forge Knife</strong> or <strong>Forge Dagger</strong>.</p>
 
@@ -158,7 +158,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2>Choosing a sword for the contest</h2>
 <p>Check the finished sword before selling. If the buyer asks for a grip or pommel, plan for the double cut. The time between cuts, called recovery, should be 372 milliseconds or less. For a blade or guard request, plan for the far cut and a length of at least 86 cm.</p>
-<p>Check <strong>Collection</strong> before arranging a resale. Passing the sword on before the contest gives its new owner a different plan. After a win, a witness who likes your work may offer a job. Open their request from the sword’s record.</p>
+<p>Check <strong>Collection</strong> before arranging a resale. Passing the sword on before the contest gives its new owner a different plan. After a win, a witness who likes your work may send a request to <strong>Trade → Commissions</strong>.</p>
 <p>To bring a blade home, open a reported sword, a named sword or either piece of a sold set in <strong>Collection</strong>. Pay the current owner in full or take credit for an extra 6 silver. Repay in <strong>Workshop → Accounts</strong>. Equip your heirloom or forge a companion with the same guard or pommel and pair them in <strong>Inventory → Matched sets</strong>.</p>
 
 <h2 data-topic="Career">Making a pair</h2>
@@ -194,11 +194,21 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>When working independently or after First Light, seasons last 21 days. Check <strong>Trade → Regional markets</strong> for the summer levy. One town reserves metal for its troops and pays more for swords or polearms. Agreed prices hold. During the embargo, use your own Blackfen iron, collect your weekly billet in person at <strong>Bastards Haven</strong> for 14 silver or wait for autumn. Ordinary iron still trades.</p>
 <p>On the atlas, allies keep separate flags. A union gives both castles the same flag. Bastards Reach stays independent. Your journeys, contacts and standing still belong to the same places.</p>
 
+<h2>What becomes of your work</h2>
+<p>Try keeping one favourite design. After your first weapon, choose <strong>Forge → Pattern book</strong>. Give the shape a name, trace it onto the bench and work every stage by hand. The book remembers your best example. Selling a signed piece can put the design in someone else’s story.</p>
+<p>Look in the journal for <strong>Echoes of the Forge</strong>. A buyer may write days or years later. Open a letter to see which part of your work mattered. A request waits fourteen days. Check the damage before accepting blame, or take a repair to the wheel. In <strong>Collection</strong>, search for the number on a receipt.</p>
+<p>At home, <strong>Refine → Proof hearth</strong> lets an independent smith study a signed piece from Smithing 8. Apprentices finish First Light first. Leave the piece loose, unequipped and out of sets. You can pay for fresh bars or sacrifice the original to improve your odds.</p>
+
+<h2>Keeping a house</h2>
+<p>After your first personal weapon, look under <strong>Workshop → Smithing house</strong>. At a town’s Craft exchange, visit the local forge. A good example can open a lesson. Customers and carters can vouch for you when you’re ready to rent a shop.</p>
+<p>Check <strong>Trade → Buy → Craft exchange → Carters’ post</strong> from day eight after going independent. The cheapest cart can arrive late. A supply order takes one place in the book. Put the advance aside until you can cover the work. If old enquiries fill the book, you can ask the clerk to return routine mail.</p>
+<p><strong>Assistants</strong> can earn a trade and attract rival offers. Wages and rent are due at midnight. Shop copies build the house’s reputation. To build your own, work at the anvil and let people see the result.</p>
+
 <h2>Succession</h2>
 <p>Working independently or finished First Light? To pass on the forge, buy back a named or reported sword in <strong>Collection</strong> and improve the bench at Trade. Open <strong>Workshop → Accounts → Review succession</strong>. Eadric takes the master’s hammer, the sword and all debts. Choose his mark or stay as smith. Load Game keeps the former career as a named save.</p>
 
 <h2 data-topic="Saves">Moving a saved game</h2>
-<p>Progress stays in this browser. To play on another computer, take a copy of your save as a JSON file. At <strong>Rest</strong>, choose Download current game. Or open <strong>Load Game</strong> on the title screen and choose Download JSON beside a save.</p>
+<p>Keep one game tab open. The active career and named saves stay in this browser. Download a copy before clearing site data. To play on another computer, take a copy of your save as a JSON file. At <strong>Rest</strong>, choose Download current game. Or open <strong>Load Game</strong> on the title screen and choose Download JSON beside a save.</p>
 <p>Look for the filename below the button. Check your browser’s downloads to make sure the file was saved. If the request fails, choose <strong>Retry download</strong>.</p>
 <p>Copy the .json save file to the other computer. Choose <strong>Load Game → Import JSON</strong> there. Check the name, day and silver before replacing that browser’s autosave. Named saves stay in the library.</p>
 

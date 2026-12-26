@@ -2,6 +2,7 @@ import type { Career } from './career'
 import type { Buyer } from './customers'
 import { value } from './craft'
 import { draw, knows } from './discovery'
+import { returningVisit, type Patronage } from './household'
 import { distinction, markRate, type Example } from './identity'
 import { profiles } from './roster'
 import { suits, treatment, treatments, type Treatment } from './rare-stock'
@@ -66,7 +67,7 @@ function collectorLesson(state:Career,type:number) {
 
 // Generate evidence before drawing the sender. Only the winning enquiry
 // gets saved. Nobody can look up an undiscovered buyer or request a lead.
-export function prospect(state:Career,b:Buyer,type:number,source:string,plainDraw:boolean) {
+export function prospect(state:Career,b:Buyer,type:number,source:string,plainDraw:boolean,prior?:Patronage) {
   const s=state.shop!, p=s.identity!, seed=state.customers!.seed
   const {traits:t,status,funds,influence,trusted,levy}=circumstances(state,b,type)
   const roll=(i:number)=>draw(seed,s.day,key(b.id)+i*10000)
@@ -121,5 +122,5 @@ export function prospect(state:Career,b:Buyer,type:number,source:string,plainDra
   const preference=plainDraw ? 1 : known ? 2.2 : wary ? .75 : noted ? 1.3 : 1
   const weight=preference*(1+trusted*t.loyalty/10+(collector?1.5:0)+(levy?1:0)+
     (influence?Math.min(1,p.prestige/50):0))
-  return {visit,weight}
+  return returningVisit(state,b,type,t,visit,weight,prior)
 }

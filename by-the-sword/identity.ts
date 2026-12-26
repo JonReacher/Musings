@@ -10,7 +10,8 @@ export type Example = {
   id:number; day:number; type:number; tier:number; parts:number[]
   treatment?:string; exceptional:boolean
 }
-type Discipline = { made:number; renown:number; ordinary:number; example?:Example }
+type ShopRecord={sold:number; fine:number; rough:number; confidence:number}
+type Discipline = { made:number; renown:number; ordinary:number; example?:Example; house?:ShopRecord }
 export type Identity = {
   overall:number; craft:number; reliability:number; prestige:number
   utility:number; families:Discipline[]
@@ -75,6 +76,24 @@ export function markRate(s:Shop,type:number) {
   return Math.min(4,Math.floor(p.overall/40))+Math.min(8,Math.floor(known/12))-doubt
 }
 
+// A delegated sale can establish the house's consistency. It cannot
+// train the founder or put a shop copy in the founder's portfolio.
+export const houseWork=(item:Piece)=>!!item.masterId ||
+  !!(item.results?.hammer?.assistant || item.results?.quench?.assistant || item.results?.grind?.assistant)
+export function houseRate(s:Shop,type:number) {
+  const confidence=s.identity?.families[type]?.house?.confidence ?? 0
+  return Math.min(9,Math.floor(markRate(s,type)/3)+Math.floor(confidence/5))
+}
+function scoreHouse(f:Discipline,delta:number,quality?:string) {
+  const h=f.house ??= {sold:0,rough:0,fine:0,confidence:0}
+  if (quality) {
+    h.sold++
+    if (quality==='Fine') h.fine++
+    if (quality==='Rough') h.rough++
+  }
+  h.confidence=Math.min(30,Math.max(-45,h.confidence+delta))
+}
+
 function note(s:Shop,reason:string,amount:number) {
   const p=s.identity!
   const change=Math.max(-p.overall,amount)
@@ -109,6 +128,13 @@ export function publicWork(state:Career,item:Piece,client?:string,order=false,la
   if (!family) return 0
   const who=client && profiles.get(client)
   const label=types[item.type].toLowerCase()+' #'+item.id+(who ? ' · '+who.name : '')
+  if (houseWork(item)) {
+    if (!['Rough','Common','Fine'].includes(item.quality!)) return 0
+    scoreHouse(family,item.quality==='Rough'?-10:item.quality==='Fine'?2:1,item.quality)
+    if (late) return brokenPromise(state,'Late · '+label)
+    if (order) p.reliability++
+    return 0
+  }
   if (late || item.quality==='Rough') {
     recognise(p,item.type,-2)
     if (item.quality==='Rough') p.craft=Math.max(0,p.craft-2)
@@ -134,6 +160,21 @@ export function publicWork(state:Career,item:Piece,client?:string,order=false,la
     exceptional,...(rare && {treatment:item.treatment})}
   const credit=[item.quality,rare?.name,advanced?'Tier '+tier:''].filter(Boolean).join(' · ')
   return note(s,credit+' '+label,base+quality+distinction+(order && !ordinary ? 2 : 0)+(personal ? patron : 0))
+}
+
+// Record only the net change once a report or a public response is settled.
+// No second sale, craft practice or guild point follows from a story.
+export function acclaim(state:Career,item:Piece,amount:number,label:string) {
+  if (!item.id || item.type==null || !amount) return 0
+  const p=restoreIdentity(state)
+  if (!p.families[item.type]) return 0
+  if (houseWork(item)) {
+    scoreHouse(p.families[item.type],amount)
+    return 0
+  }
+  recognise(p,item.type,Math.sign(amount)*Math.ceil(Math.abs(amount)/2))
+  if (Math.abs(amount)>=3) p.prestige=Math.max(0,p.prestige+Math.sign(amount))
+  return note(state.shop!,label+' · #'+item.id,amount)
 }
 
 // These are the existing one-shot reports, settled on the shared clock.

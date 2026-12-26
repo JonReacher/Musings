@@ -33,7 +33,7 @@ export const rankAt = (skill: number) => ranks.filter((r) => skill >= r.skill).l
 export type Signature = { m: number; initials: string }
 export type Piece = Signature &
   Partial<OrderRef> & {
-    id?: number; masterId?: number; type?: number; day?: number; parts?: number[]; excellent?:boolean; tier?:number; treatment?:string; cause?: string
+    id?: number; sketch?:number; masterId?: number; type?: number; day?: number; parts?: number[]; excellent?:boolean; tier?:number; material?:number; value?:number; treatment?:string; cause?: string
     merchant?: import('./consignment').MerchantSale
     firstOwner?: string; returnDeal?: string
     history?: ({kind:'regrind';day:number} | {day:number;owner:string;dealId:string})[]
@@ -44,6 +44,10 @@ export type Piece = Signature &
     results?: import('./workpiece').Workpiece['results']
   }
 export type Career = {
+  cashSales?:Piece[]
+  contracts?:import('./contracts').Contracts
+  echoes?:import('./echoes').Echoes
+  house?:import('./estates').House
   mail?:import('./commission-slots').Mail
   announced?:string[]
   succession?: import('./succession').Succession
@@ -203,7 +207,7 @@ const briefs = [
 type Brief = ReturnType<typeof offer> & {
   due: number
   attempt?: number
-  draft?: { parts: number[]; plan?: Plan; source?: string; treatment?: string }
+  draft?: { parts: number[]; plan?: Plan; source?: string; treatment?: string; sketch?:number }
 }
 // Older v14 saves may already have letter-<count> on the bench.
 function nextLetter(state) {

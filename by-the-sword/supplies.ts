@@ -1,8 +1,10 @@
 import { metalChange } from './seasons'
+import { publicStock } from './commerce'
+import type { Kingdom } from './atlas/roads'
 import { post } from './cashbook'
 import { firstWeapon } from './apprenticeship'
 import type { Career } from './career'
-import { assistants, worker, type Assistant } from './assistants'
+import { assistants, onNotice, worker, type Assistant } from './assistants'
 import { lots } from './craft'
 import { forgeCost, level, refiningCosts, type Shop } from './smithy'
 import { billets, bundles } from './billets'
@@ -51,17 +53,24 @@ export function fenUnclaimed(s:Shop) {
 // Acworth. Its public stalls and Nell’s own daily lot are separate.
 export function weeklyStock(s:Shop, town:string) {
   if (town === 'Acworth') return localStock(s)
-  if (town !== 'Wulfhamstead' || !s.independent) return
+  if (town !== 'Wulfhamstead') return publicStock(s,town as Kingdom)
+  if (!s.independent) return
   const week = Math.floor((s.day - 1) / 7)
   return s.woolfordStock?.week === week ? s.woolfordStock : {week,metal:3+metalChange(s,town),fuel:18}
 }
 
 export function reserveWeekly(s:Shop, town:string, order:Pick<WeeklyStock,'metal'|'fuel'>) {
+  if (![order.metal,order.fuel].every(n=>Number.isSafeInteger(n) && n>=0)) return false
   const stock = weeklyStock(s,town)
   if (!stock || (!order.metal && !order.fuel)) return true
   if (order.metal > stock.metal || order.fuel > stock.fuel) return false
-  s[town === 'Acworth' ? 'market' : 'woolfordStock'] =
-    {week:stock.week,metal:stock.metal-order.metal,fuel:stock.fuel-order.fuel}
+  const remaining={week:stock.week,metal:stock.metal-order.metal,fuel:stock.fuel-order.fuel}
+  if (town==='Acworth') s.market=remaining
+  else if (town==='Wulfhamstead') s.woolfordStock=remaining
+  else {
+    const book=s.commerce??={}
+    ;(book.stock??={})[town as Kingdom]=remaining
+  }
   return true
 }
 
@@ -150,7 +159,7 @@ export function supplyOffer(state, good: Supply, count = 1, person?: Assistant) 
   const energy = w ? pickupEnergy * count : 0
   const available = remaining(s, good)
   const allowed = Number.isSafeInteger(count) && count > 0 && count <= available &&
-    state.silver >= price && (!w || (w.hired && !w.debt && w.energy >= energy))
+    state.silver >= price && (!w || (w.hired && !w.debt && !onNotice(s,person!) && w.energy >= energy))
   return { price, energy, available, allowed }
 }
 

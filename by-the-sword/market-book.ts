@@ -1,4 +1,6 @@
 import { knows } from './discovery'
+import { marketHeadline, townCondition } from './commerce'
+import { cashBid } from './merchant'
 import { embargo, seasonName } from './seasons'
 import { seasonNews } from './season-news'
 import { towns, type Kingdom } from './atlas/roads'
@@ -80,7 +82,9 @@ export function marketBook(state:Career, changed:()=>boolean) {
         section.className = 'orderDetail'
         section.dataset.market = market.id
         const {paid,bonus,count,premium,recovery,closed,fee} = price
-        const reason = !price.remaining ? 'Market full · More on day '+(s.day+1) : closed ? 'Wagon closed · Reopens day '+(s.day+1) :
+        const report=townCondition(s,market.kingdom as Kingdom)
+        const direct=item && report?.kind===type && cashBid(state,item,market.id)
+        const reason = !price.remaining ? 'Market full · Check tomorrow' : closed ? 'Wagon closed · Reopens day '+(s.day+1) :
           paid < price.base ? 'Freight exceeds the bonus' : ''
         const verb = fee ? 'Export' : 'Sell locally'
         section.innerHTML = `<div class="marketHeading">
@@ -93,7 +97,9 @@ export function marketBook(state:Career, changed:()=>boolean) {
             ${usable(type,other)?shape(other)+' at the same value · <b>'+(alt.remaining ? alt.paid+' silver' : 'No bid')+'</b>':''}</div>
           <button class="orderPrimary" ${reason || !item ? 'disabled' : ''}>${reason || (item ? verb+' · #'+item.id : 'Sample quote')}</button>
           <div class="marketSupply"><small>Supplies · Restock day ${(stockLevel.week+1)*7+1}</small><br>
-          ${stockLevel.metal} metal ${stockLevel.metal===1?'lot':'lots'} · ${stockLevel.fuel} fuel</div>`
+          ${stockLevel.metal} metal ${stockLevel.metal===1?'lot':'lots'} · ${stockLevel.fuel} fuel</div>
+          ${report?'<div class="marketBulletin">'+marketHeadline(report)+
+            (direct && direct.price?' · At the stall today <b>'+direct.price+' silver</b>':'')+'</div>':''}`
         const button = section.querySelector('button')!
         if (quote && !button.disabled) button.onclick = () => {
           confirmAction('Sell #'+item.id+' to '+market.name+' traders for '+paid+' silver'+

@@ -1,0 +1,107 @@
+#atelier #aTop #myDrawings {
+  display:flex;align-items:center;gap:7px;font-size:13px;color:#f5d295;
+  padding-inline:14px;letter-spacing:.7px;
+}
+#atelier #myDrawings svg {width:23px;height:25px;stroke:currentColor;fill:none;stroke-width:1.6}
+#atelier #aTop #myDrawings[aria-pressed=true] {color:#fff6cf;background:#5b371fc2}
+#atelier #aTop #myDrawings:is(:hover,:focus-visible) {color:#311607;background:#ffe4ae}
+#atelier #captionA .drawingTitle {
+  display:block;margin-top:5px;max-width:23em;overflow-wrap:anywhere;
+  color:#f4d78a;letter-spacing:1px;font:600 clamp(13px,1.25vw,17px) Cinzel,serif
+}
+body > dialog#sketchBook {
+  width:min(1040px,96vw);max-width:none;max-height:94dvh;overflow:auto;
+  color:#ffedc1;background:linear-gradient(#160a04ba,#11070287),var(--hide);
+  padding:10px;box-shadow:var(--gold-rule),0 20px 62px #000a;border:1px solid #efbe75
+}
+#sketchBook::backdrop {background:#0d0702cc;backdrop-filter:none}
+#sketchBook::before,#sketchBook::after,#sketchBook button::before,#sketchBook button::after {display:none}
+#sketchBook header {
+  display:flex;justify-content:space-between;align-items:center;
+  margin:2px 6px 10px;gap:8px;letter-spacing:1px;font:600 clamp(15px,1.5vw,20px) Cinzel,serif;
+}
+#sketchBook :is(button,select) {
+  width:auto;margin:0;min-height:37px;height:auto;border:1px solid #ab753d;color:#ffeaac;
+  box-shadow:inset 0 0 0 2px #120a04ab;padding:8px 14px;
+  background:linear-gradient(#633b1a80,#271508e0),var(--hide);
+  font:600 13px/1.25 Cinzel,serif;letter-spacing:.3px
+}
+#sketchBook :is(button:hover:enabled,button:focus-visible,select:focus-visible),.usingPad #sketchBook :is(button,select):focus {
+  outline:2px solid #a9f7ff;box-shadow:0 0 0 5px #184354;filter:brightness(1.18)
+}
+#sketchBook .drawingSpread {
+  display:grid;grid-template-columns:minmax(0,48fr) minmax(0,52fr);
+  border:1px solid #93633d;overflow-wrap:anywhere;
+}
+#sketchBook .drawingPaper {
+  display:grid;padding:14px;background:linear-gradient(132deg,#283c44ed,#101f24eb),var(--hide)
+}
+#sketchBook .draftGrid {
+  position:relative;padding:28px 5px 20px;border:1px solid #f1d48f91;
+  background:linear-gradient(90deg,#fff1cf0e 1px,transparent 1px),linear-gradient(#fff1cf0e 1px,transparent 1px);
+  background-size:20px 20px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+#sketchBook .draftGrid::before {
+  position:absolute;inset:5px;content:"";border:1px solid #f1d48f4d;pointer-events:none;
+}
+#sketchBook .draftGrid span,#sketchBook label,#sketchBook h3 {
+  display:block;letter-spacing:1.5px;font:600 14px Cinzel,serif;
+}
+#sketchBook .draftGrid span {color:#e8c88f}
+#sketchBook h2 {
+  color:#fff0c5;margin:12px 8px;font:600 clamp(18px,2.1vw,27px)/1.18 Cinzel,serif;
+}
+#sketchBook .drawingModel {
+  position:relative;display:grid;place-items:center;flex:1;min-height:215px;width:100%;
+}
+#sketchBook .drawingModel img {
+  position:absolute;inset:2%;width:96%;height:96%;object-fit:contain;filter:drop-shadow(4px 6px 6px #0008);
+}
+#sketchBook .drawingPaper p {font:19px/1.2 'EB Garamond',serif;color:#f0d9ac;margin:10px 12px}
+#sketchBook .blankSheet {margin:30px 18px;font-size:21px}
+#sketchBook .drawingText {
+  min-height:380px;padding:20px clamp(16px,2.6vw,38px);
+  background:linear-gradient(90deg,#5e270c75,#f3deb022 7%,#ffdc9e38 90%,#793a135c),var(--vellum);
+  color:#351905;font:clamp(17px,1.44vw,20px)/1.18 'EB Garamond',serif
+}
+#sketchBook .drawingText p {color:inherit;font:inherit;margin:9px 0}
+#sketchBook label {margin-bottom:6px;color:#522a11}
+#sketchBook select {width:100%;font:18px 'EB Garamond',serif;letter-spacing:0}
+#sketchBook :is(option,optgroup) {color:#fcdeaa;background:#241609}
+#sketchBook dl {
+  margin:12px 0 0;display:grid;grid-template-columns:minmax(80px,1fr) minmax(0,2fr);
+  align-items:baseline;gap:4px 12px;padding-bottom:9px;border-bottom:1px solid #8b4e1582;
+}
+#sketchBook dd {text-align:right;margin:0}
+#sketchBook dt {font:600 13px Cinzel,serif;color:#723302}
+#sketchBook .drawingCost {font-size:.97em}
+#sketchBook .drawingRuns {margin:12px auto;color:#52200a}
+#sketchBook h3 {
+  color:#4c230a;border-block:3px double #833c076c;
+  text-align:center;margin:0;padding:6px 0 4px;
+}
+#sketchBook .drawingRuns small {font:600 12px Cinzel,serif;color:#653715;letter-spacing:1px}
+#sketchBook .drawingActions {display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+#sketchBook .drawingActions .keep {background:linear-gradient(#324147eb,#13262afa),var(--hide);flex:1}
+#sketchBook .drawingText .draftFoot {font-size:.89em;color:#623210}
+#sketchBook .drawingText [role=status] {padding:7px 10px;background:#7b410b22;color:#421a02}
+@media(max-width:850px) {
+  #atelier #aTop #myDrawings {font-size:11px;letter-spacing:.1px;gap:3px;padding:4px 6px}
+  #atelier #myDrawings svg {width:18px}
+}
+@media(max-width:650px) {
+  #atelier #aTop:has(#myDrawings) h2 {display:none}
+  #sketchBook .drawingSpread {grid-template-columns:100%}
+  #sketchBook .drawingPaper {padding:8px}
+  #sketchBook .draftGrid {padding:12px 5px}
+  #sketchBook .drawingModel {min-height:clamp(96px,16dvh,145px)}
+  #sketchBook .drawingPaper p {font-size:16px;margin:2px 8px}
+  #sketchBook h2 {margin:4px 6px}
+  #sketchBook .drawingText {min-height:0;padding:14px}
+  #sketchBook :is(button,select) {padding:7px 10px}
+}
+@media(max-width:410px) {
+  #atelier #aTop #myDrawings svg {display:none}
+  #atelier #aTop:has(#myDrawings) b {font-size:13px}
+}

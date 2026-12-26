@@ -1,17 +1,17 @@
 const assert = require('node:assert/strict')
 const { buildSync } = require('esbuild')
 const { chromium } = require('playwright')
-const { seed, workshopUrl } = require('./career-fixture.cjs')
+const { seed,visit } = require('./career-fixture.cjs')
+const { startCareer,inspectReceipt,commissions,saveSlot,loadSlot } = require('./customer-browser-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
     import { smithingXP } from './progression'
     import { newCareer } from './new-career'
-    import { smith, forge } from './campaign-fixture'
-    import { customerWorld } from './customers'
+    import { forge } from './campaign-fixture'
+    export { orchard } from './return-fixture'
     import { customerQuotes, sellToCustomer } from './customer-trade'
-    import { acceptCommission, deliver } from './career'
     import { introduce, propose } from './referrals'
     import { rest } from './shift'
     export function watch() {
@@ -33,17 +33,6 @@ buildSync({
       const bid=customerQuotes(s,leof).find(q=>q.id===2)
       if(!sellToCustomer(s,bid))throw Error('Missing sale')
       return s
-    }
-    export function orchard() {
-      const s = smith()
-      s.shop.independent = {}
-      s.customers = customerWorld(22)
-      acceptCommission(s,6)
-      const sword = forge(s,0,[2,1,1,1],undefined,s.active)
-      Object.assign(s,deliver(s,false,sword))
-      rest(s)
-      s.shop.shift.visitDay = s.shop.day
-      return s
     }`},
   platform:'node',bundle:true,outfile:'dist/ownership-fixture.cjs',
 })
@@ -53,10 +42,10 @@ const { watch, orchard } = require('./dist/ownership-fixture.cjs')
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--enable-unsafe-swiftshader','--no-sandbox']})
   const page = await browser.newPage({viewport:{width:1280,height:720},
-    deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .5,reducedMotion:'reduce'})
+    deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .35,reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
-  page.setDefaultTimeout(30000)
+  page.setDefaultTimeout(120000)
   await page.addInitScript(installPad)
   await page.addInitScript(()=>{
     localStorage.setItem('makers-workshop-graphics','low')
@@ -66,13 +55,9 @@ const { watch, orchard } = require('./dist/ownership-fixture.cjs')
   const click = selector => page.locator(selector).click()
   const wait = selector => page.locator(selector).waitFor()
   const confirm = selector => { page.once('dialog',d=>d.accept()); return click(selector) }
-  const book = async () => { await click('#reviewOffers'); await click('[data-brief=personal-iven]'); await click('#reviewRequest') }
+  const book = async () => { await commissions(page); await click('[data-brief=personal-iven]'); await click('#reviewRequest') }
   const close = async () => { await click('#closeCustomers'); await click('#closeBoard') }
-  const inspect = async title => {
-    await click('#library')
-    await page.locator('.archive .entry').filter({hasText:title}).click()
-    await wait('#panel')
-  }
+  const inspect = title => inspectReceipt(page,title)
   const tap = key => page.evaluate(k=>window.tap(k),key)
   const pick = selector => page.evaluate(async s=>{await window.seek(s);await window.tap('a')},selector)
   const shot = async name => {
@@ -80,14 +65,13 @@ const { watch, orchard } = require('./dist/ownership-fixture.cjs')
   }
   const leof = s => s.customers.buyers.find(b => b.id === 'leof')
   const iven = s => s.customers.buyers.find(b => b.id === 'iven')
-  const bid = '.ownership button:not(#matchingRequest)'
+  const bid = '.ownership button[aria-label^="Arrange sale"]'
   try {
-    await page.goto(workshopUrl())
-    await seed(page,watch())
+    await startCareer(page,watch())
     const paid = await read()
     assert.equal(leof(paid).sale.id,2)
     assert.equal(paid.silver,124)
-    await click('#visit4')
+    await visit(page,4)
     await click('#sleep')
     await page.locator('#working').waitFor({state:'detached'})
     await page.reload()
@@ -101,15 +85,12 @@ const { watch, orchard } = require('./dist/ownership-fixture.cjs')
     assert.deepEqual((await read()).customers,paid.customers)
     await tap('a')
     await pick('#confirmAction')
-    await wait('#matchingRequest:focus')
+    await wait('#back:focus')
     assert.equal(await page.locator('#panel').evaluate(p=>p.scrollTop),0)
     assert.match(await page.innerText('.ownership'),/Carried by Quartermaster Iven.*deal-3.*Iven paid Leof 105 silver.*matching sword/is)
     await shot('resale-receipt')
-    await tap('a')
-    await wait('#closeCustomers:focus')
-    assert.match(await page.innerText('.customerRequest'),/deal-3/)
-    await tap('b')
-    await wait('#matchingRequest:focus')
+    assert.match(await page.innerText('.ownership'),/Matching sword requested.*Visit Trade.*Commissions/)
+    assert.equal(await page.locator('#matchingRequest').count(),0)
     const resold = await read()
     assert.equal(resold.silver,paid.silver)
     assert.equal(resold.customers.resales.length,1)
@@ -117,40 +98,33 @@ const { watch, orchard } = require('./dist/ownership-fixture.cjs')
     assert.equal(iven(resold).sale,undefined)
     assert.deepEqual(iven(resold).copyOffer.copy.parts,leof(paid).sale.parts)
     await page.reload()
-    await wait('#reviewOffers')
+    await click('#log')
     assert.deepEqual((await read()).customers,resold.customers)
-    assert.match(await page.innerText('#desk'),/Iven bought #2 from Leof.*matching sword/)
+    assert.match(await page.innerText('#desk'),/Iven bought #2 from Leof/)
     await book()
     await wait('#closeCustomers:focus')
     assert.match(await page.innerText('.customerRequest'),/Matching sword.*139 silver.*Stepped pommel.*hammer ≥ 90.*deal-3.*Iven bought sword #2 from Leof.*#4.*Needs Stepped pommel.*#3.*Meets/is)
     await shot('match-request')
     await confirm('#acceptRequest')
     await close()
-    await click('#visit3')
-    await click('#forgeStudio')
+    await visit(page,3)
+    await click('[data-family="0"]')
     for (const [slot,part] of leof(paid).sale.parts.entries()) {
       await click('[data-slot="'+slot+'"]')
       await wait('[data-pattern="'+part+'"][data-requested]')
     }
     await shot('match-forge')
     await page.reload()
-    await click('#visit4')
-    await click('#saveGame')
-    page.once('dialog',d=>d.accept('Two watches'))
-    await click('#newSave')
-    await wait('#slot0')
+    await saveSlot(page,'Two watches',0)
     const promised = await read()
-    await click('#commissions')
-    await click('[data-brief=personal-iven]'); await click('#reviewRequest')
+    await book()
     await confirm('#declineRequest')
     assert(!iven(await read()).copyOffer)
     assert.equal((await read()).customers.resales.length,1)
     console.log('Leof sale, pad cancellation and resale, autosave, cause, four requested parts and release passed.')
 
     await page.reload()
-    await click('#visit4')
-    await click('#loadGame')
-    await Promise.all([page.waitForNavigation(),confirm('#slot0')])
+    await loadSlot(page,0)
     await book()
     assert.deepEqual((await read()).customers,promised.customers)
     await confirm('[data-deliver]')

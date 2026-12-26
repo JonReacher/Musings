@@ -122,8 +122,14 @@ function neighbor(scope: Scope, current: Control, direction: number) {
     return boxes[boxes.indexOf(current)+1] ?? choices(scope,'#meltNow')[0]
   }
   if (current.id==='meltNow'&&direction===-2)return choices(scope,'[data-melt]').at(-1)
-  if (direction === -1 && current.closest('#commissionBoard .orderDetail'))
-    return choices(scope,'[aria-expanded=true]')[0]
+  if (direction === -1 && current.closest('#commissionBoard .orderDetail')) {
+    if (current.closest('.supplyOptions,.supplyActions,.clerk')) {
+      const row=choices(current.parentElement!,'button')
+      const i=row.indexOf(current)
+      if (i>0) return row[i-1]
+    }
+    return choices(scope,'[aria-expanded=true],#allOrders')[0] ?? choices(scope,'[data-brief]')[0] ?? choices(scope,'#closeBoard')[0]
+  }
   if (direction === 1 && current.matches('#commissionBoard [data-brief]'))
     return choices(scope,'.orderDetail button')[0] ?? choices(scope,'#pastOrders')[0]
   const from = bounds(current), horizontal = Math.abs(direction) === 1

@@ -3,7 +3,8 @@ import type { Shop } from './smithy'
 
 export type WeaponSet = { id: number; name: string; members: [number,number] }
 export const reserved = (shop: Shop, id: number) =>
-  id && shop.sets?.find(set => set.members.includes(id))
+  id && (shop.sets?.find(set => set.members.includes(id)) ??
+    (shop.grounds?.display?.includes(id) ? {name:'Hall of blades'} : undefined))
 
 export function availableMember(s: Shop, item) {
   return Number.isSafeInteger(item.id) && item.id > 0 && item.parts?.length === 4 &&

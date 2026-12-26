@@ -26,10 +26,21 @@ const stages = require('./quench.cjs')
       d.signature=null
       return d
     }
-    await page.goto(workshopUrl())
-    await wait('#commissionNotice img[data-buyer-portrait=osric]')
-    assert.equal(await page.textContent('#commissionNotice'),'A new commission is available in Trade')
-    await page.waitForFunction(()=>document.querySelector('#commissionNotice img')?.naturalWidth>0)
+    // An introductory letter is optional on an open start. Restore an actual
+    // unannounced Osric letter to verify its one-shot portrait across reload.
+    await require('./career-fixture.cjs').legacyOpening(page,true,{day:1,letters:[{index:0,day:1}]})
+    // Retain the actual rendered notice even if a slow GPU is still
+    // uploading the first textures when the five-second toast expires.
+    await page.addInitScript(()=>{
+      new MutationObserver(()=>{
+        const img=document.querySelector('#commissionNotice img[data-buyer-portrait=osric]')
+        if (!img || window.firstToast) return
+        window.firstToast={text:img.parentElement.textContent,visible:!!img.offsetWidth,img}
+      }).observe(document,{subtree:true,childList:true})
+    })
+    await page.goto(workshopUrl(),{waitUntil:'commit'})
+    await page.waitForFunction(()=>window.firstToast?.img.naturalWidth>0)
+    assert.deepEqual(await page.evaluate(()=>[firstToast.text,firstToast.visible]),['A new commission is available in Trade',true])
     await world()
     await page.reload()
     await page.waitForTimeout(1100)
@@ -151,7 +162,7 @@ const stages = require('./quench.cjs')
     await wait('#world.testing')
     await click('#leaveTrial')
     await world()
-    await page.evaluate(()=>localStorage.removeItem('makers-career-v2'))
+    // Start a new apprenticeship from the title after the old career.
     await startGuided(page)
     await sellFirstNails(page)
     assert.equal((await read()).shop.shift.goods[0],0)

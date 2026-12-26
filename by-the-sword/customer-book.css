@@ -12,6 +12,11 @@
 }
 #customerBook .orderDetail h2 {margin:3px 0;font-size:24px}
 #customerBook .orderDetail p {margin:12px 0}
+#customerBook .patronWord {
+  margin:10px 0 0;padding-left:12px;border-left:2px solid #925621;
+  font:18px/1.2 'EB Garamond',serif;color:#643414;overflow-wrap:anywhere;
+}
+#customerBook .patronWord + .wish {margin-top:6px}
 .buyerHeading,.customerQuote {display:flex;align-items:center;gap:18px}
 .cameo {
   position:relative;

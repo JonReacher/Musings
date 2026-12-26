@@ -143,5 +143,5 @@ export function collection(state) {
   // Keep older entries stable when they predate deal numbers.
   const sequence = item => Number(item.dealId?.split('-')[1]) || 0
   const stockSales = state.customers?.buyers.flatMap(b => b.sale ? [b.sale,...(b.repeats ?? [])] : []) ?? []
-  return [...sets,...stockSales,...(state.customers?.marketSales ?? []),...state.archive].sort((a,b)=>sequence(b)-sequence(a))
+  return [...sets,...stockSales,...(state.customers?.marketSales ?? []),...(state.cashSales ?? []),...state.archive].sort((a,b)=>(b.day??0)-(a.day??0) || sequence(b)-sequence(a))
 }

@@ -2,7 +2,7 @@ import { hasTrade } from './discovery'
 import { delay, payout, ventureId } from './venture'
 import { destination } from './cargo'
 import { acceptedBriefs } from './career'
-import { courier, wage, worker, type Assistant } from './assistants'
+import { courier, dailyWage, worker, type Assistant } from './assistants'
 import { names, towns, type Kingdom } from './atlas/roads'
 import { finishTime } from './shift'
 import { dispatchTrip, horseLoad, lotLabel, marketOffers, selling, stable, tripQuote, wagonLoad } from './trade-trips'
@@ -111,7 +111,7 @@ export function planTrip(state, person: Assistant, sent: (message: string) => vo
         (delivery ? 'Hand over ' + finishTime(s,legMinutes,true) : minutes + ' min') +
         ' · Home ' + finishTime(s,minutes,true) +
         (venture ? ' or '+finishTime(s,minutes+delay,true) : '')+
-        '\nWages · '+wage+' silver at each midnight'
+        '\nWages · '+dailyWage(s,person)+' silver at each midnight'
       dialog.querySelector('.tripTotals')!.textContent =
         'Pay now · ' + cost + ' silver' + (preview.surcharge ? ' (includes 1 for final metal lot)' : '') + '   |   Receive on return · ' +
         (venture ? '0 or '+payout : income) + ' silver' +

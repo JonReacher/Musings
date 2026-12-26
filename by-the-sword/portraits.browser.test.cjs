@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 const stages = require('./quench.cjs')
 const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
+const { workshop, commissions } = require('./customer-browser-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -9,7 +10,9 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const page = await browser.newPage({ viewport:{width:1280,height:720} })
+    const page = await browser.newPage({ viewport:{width:1280,height:720},
+      deviceScaleFactor:process.env.PASS_SHOTS?1:.5,reducedMotion:'reduce' })
+    page.setDefaultTimeout(120000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
@@ -30,10 +33,19 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
       await page.locator('.conversation').waitFor({state:'detached'})
       await page.waitForSelector(selector+':focus')
     }
-    await page.addInitScript(()=>localStorage.setItem('makers-workshop-graphics','low'))
-    await require('./career-fixture.cjs').legacyOpening(page,true)
+    const overview = async () => {
+      await workshop(page)
+      await page.click('#bench')
+      await page.waitForSelector('#askMaster')
+    }
+    await page.addInitScript(()=>{
+      localStorage.setItem('makers-workshop-graphics','low')
+      localStorage.setItem('makers-sound','off')
+    })
+    const mail=index=>({day:1,letters:[{index,day:1}]})
+    await require('./career-fixture.cjs').legacyOpening(page,true,mail(0))
     await page.goto(workshopUrl())
-    await page.waitForSelector('#brief0')
+    await overview()
     const fresh = await read()
     await shot('opening')
     await page.click('#askMaster')
@@ -41,10 +53,13 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     await page.keyboard.press('Escape')
     await returned('#askMaster')
     assert.deepEqual(await read(),fresh)
-    await page.click('#brief0')
+    await commissions(page)
+    await page.click('[data-brief="0"]')
+    await page.click('#startOrder')
+    await overview()
     await page.click('#askMaster')
     assert.match(await page.innerText('.conversation'), /money out of Osric/)
-    await page.getByText('Back to journal',{exact:true}).click()
+    await page.getByText('Back to workshop',{exact:true}).click()
     await returned('#askMaster')
     const knife = await read()
     assert.equal(knife.silver,5)
@@ -54,26 +69,31 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     assert.deepEqual((await read()).shop.stock,knife.shop.stock)
 
     const sale = {patronId:'osric',title:'The working knife',referral:true,client:'Osric'}
-    const state = {...career(),version:14,count:1,archive:[sale]}
+    const state = {...career(),version:14,count:1,archive:[sale],mail:mail(1)}
     state.shop.xp = 120
     await seed(page,state)
-    await page.waitForSelector('#walkCanvas')
-    if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
-    assert.match(await page.innerText('#advice'),/Recommended by Osric/)
-    assert.doesNotMatch(await page.innerText('#advice'),/chestnut grip|30 silver/)
+    await overview()
     const before = await read()
     await page.click('#askMaster')
-    await page.locator('.conversation[open]').getByRole('button',{name:'Speak to Lady Mara',exact:true}).click()
+    const advice=await portrait('master','mara-advice')
+    assert.match(advice,/Lady Mara/)
+    assert.doesNotMatch(advice,/chestnut grip|30 silver/)
+    await page.keyboard.press('Escape')
+    await returned('#askMaster')
+    await commissions(page)
+    await page.click('[data-brief="1"]')
+    assert.match(await page.innerText('.orderDetail'),/Recommended by Osric/)
+    await page.click('#meetMara')
     await page.waitForSelector('.conversation[open] img[src$="mara.webp"]')
     assert.match(await portrait('mara'),/Lady Mara.*Marl Ford.*chestnut grip.*30 silver.*6 deposit/is)
     await page.getByText('Review later',{exact:true}).click()
-    await returned('#brief1')
+    await returned('#meetMara')
     assert.deepEqual(await read(),before)
     await page.route('**/portraits/mara.webp',route=>route.abort())
-    await page.click('#brief1')
+    await page.click('#meetMara')
     await page.waitForSelector('.conversation.textOnly')
     await page.click('.conversation .primary')
-    await page.waitForSelector('#brief1',{state:'detached'})
+    await page.waitForSelector('#commissionBoard',{state:'detached'})
     const accepted = await read()
     assert.equal(accepted.active.title,'Last Crossing')
     assert.equal(accepted.silver,before.silver+6)
@@ -95,8 +115,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     })
     const resetLessons = async () => {
       await seed(page,apprentice)
-      await page.waitForSelector('#walkCanvas')
-      if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
+      await overview()
     }
     const resources = ({silver,count,shop:s}) => [silver,count,s.stock,s.stamina,s.xp,
       s.day,s.shift.minute,s.shift.rep,s.items,s.serial,s.apprentice]
@@ -112,17 +131,18 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     })
     async function visitLesson(stage) {
       await page.click('#lesson-'+stage)
-      await page.waitForSelector('#forgeLesson')
-      assert.equal(await page.locator('.conversation[open],#atelier:visible').count(),0)
-      await page.click('#forgeLesson')
-      await page.waitForSelector('#atelier:visible')
+      await page.waitForSelector('#atelier.crafting:visible')
+      await page.waitForSelector('.conversation[open] .primary:focus')
     }
-    const overview = () => page.getByRole('button',{name:'Overview',exact:true}).click()
+    async function leftForge() {
+      await page.waitForSelector('#atelier',{state:'hidden'})
+      await page.waitForSelector('#walkCanvas')
+      assert.equal(await page.locator('dialog[open],#shop.reading').count(),0)
+    }
     async function lesson(stage,hit) {
       const hammer = stage === 'hammer'
       const art = hammer?'master-teaching':'master-edge'
       const id = hammer?'#anvil':'#grind'
-      const entry = '#forgeLesson'
       const before = await read()
       await visitLesson(stage)
       await portrait(art)
@@ -223,7 +243,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
         assert.equal(await practice.locator('.passed').count(),i+1)
         await advanceButton.click()
       }
-      await returned(entry)
+      await leftForge()
       before.shop.apprentice[stage] = true
       const earned = await read()
       assert.deepEqual(resources(earned),resources(before))
@@ -231,11 +251,12 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
         delete performance.now
         for(const key of ['keydown','keyup']) document.removeEventListener(key,window.markLesson,true)
       })
-      await page.click(entry)
+      await overview()
+      await visitLesson(stage)
       await page.getByRole('button',{name:'Practise again'}).click()
       await page.waitForSelector(id+'.training[open]')
       await page.keyboard.press('Escape')
-      await returned(entry)
+      await leftForge()
       assert.deepEqual(await read(),earned)
       await overview()
     }
@@ -260,7 +281,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
       ])
     }
     async function quenchLesson(fromForge=false) {
-      const entry = fromForge ? '#makeA' : '#forgeLesson'
+      const entry = '#makeA'
       const before = await read()
       const design = () => page.locator('#catalog [data-slot] span').allTextContents()
       const parts = await design()
@@ -311,7 +332,8 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
       await shot('quench-hit-'+width)
       await restoreClock()
       await dialog.locator('.lessonAction').click()
-      await returned(entry)
+      if (fromForge) await returned(entry)
+      else await leftForge()
       assert.equal(await page.locator('#heat').count(),0)
       assert.equal(await page.locator((fromForge?'#display':'main')+' > section #scene').count(),1)
       if(fromForge) {
@@ -326,7 +348,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     const beforeGuide = await read()
     await page.click('#benchGuide')
     const guide = page.locator('.conversation[open]')
-    for (const [i,line] of [/Day 8 · Smithing 10/,/24 hardwood · 24 charcoal · 24 wrought iron/,/Mark chosen/,/Lessons passed · 0 of 3/,/Inspect → Deliver/].entries()) {
+    for (const [i,line] of [/Day 8 · Smithing 10/,/24 hardwood · 24 charcoal · 24 wrought iron/,/Mark chosen/,/Lessons passed · 0 of 3/,/Trade → Commissions/].entries()) {
       await page.waitForSelector('.conversation[open] small:has-text("'+(i+1)+' of 5")')
       assert.match(await guide.innerText(),line)
       await guide.locator('img').evaluate(img=>img.decode())
@@ -377,7 +399,7 @@ const { career, seed, openForge, workshopUrl } = require('./career-fixture.cjs')
     // The workshop cue loads the teaching portrait before the conversation.
     await page.route('**/portraits/master-teaching.webp',r=>r.abort())
     await resetLessons()
-    await page.waitForSelector('#deskCue img[src$="/master.webp"]')
+    await page.locator('#trainingCue img[src$="/master.webp"]').evaluate(img=>img.decode())
     await visitLesson('hammer')
     await page.waitForSelector('.conversation[open] img[src$="/master.webp"]')
     await portrait('master')

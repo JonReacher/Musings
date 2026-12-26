@@ -28,7 +28,7 @@ export function successionLink(state:Career,action,review,trade) {
 
 function obligations(state:Career) {
   const s = state.shop!
-  const {yard,creditors,wages,arrears,debt,cargo,prepaid,risk,letters} = accounts(state)
+  const {yard,creditors,wages,arrears,debt,cargo,prepaid,risk,letters,supply,property} = accounts(state)
   const loans = creditors.map(b=>escape(b.from)+' · #'+b.itemId+' · '+b.balance+' silver').join('<br>')
   const staff = employed(s).map(a=>{
     const w = worker(s,a)
@@ -38,10 +38,20 @@ function obligations(state:Career) {
     return '<tr><th>'+a.name+(w.debt?' · '+w.debt+' owed':'')+'</th><td>'+escape((w.queue[0]?.copyId?'Copy ':'')+(tasks.join(' / ') || 'Idle'))+
       '</td><td>'+(minutes ? Math.ceil(minutes)+' min' : '')+'</td></tr>'
   }).join('')
-  const jobsOpen = letters.length+(state.pairOrder?1:0)+s.shift.orders.filter(o=>o.due).length+
+  const jobsOpen = letters.length+Number(!!supply.due)+(state.pairOrder?1:0)+s.shift.orders.filter(o=>o.due).length+
     state.customers!.buyers.filter(b=>b.accepted).length
+  const promises = [
+    property.rent && 'Shop rent · '+property.rent+' silver a week. Due tonight · '+property.tonight+'.',
+    property.debt && 'Unpaid rent · '+property.debt+' silver outstanding on shuttered shops.',
+    property.prepaid && 'Paid work in progress · '+property.prepaid+' silver.',
+    property.freight && 'Stock in transit between workshops · '+property.freight+' silver.',
+    supply.due && escape(supply.client!)+' · Next lot by day '+supply.due+' · '+supply.deposit+' silver advanced.',
+    supply.debt && 'Return '+supply.debt+' silver to '+escape(supply.client!)+' at Trade.',
+    supply.receivable && 'Supply invoices · '+supply.receivable+' silver due to the forge. Next payment day '+supply.paymentDay+'.',
+  ].filter(Boolean)
   return '<div class="obligations"><p><strong>'+state.silver+' silver in hand · '+debt+' owed</strong><br>'+
     (loans ? loans+'<br>' : '')+'Wages in arrears · '+arrears+' silver. Midnight payroll · '+wages+'.</p>'+
+    (promises.length ? '<p>'+promises.join('<br>')+'</p>' : '')+
     '<p>Open orders · '+jobsOpen+' &nbsp; Paid blanks · '+groups(s).flat().length+
     '<br>Free horses · '+yard.freeHorses+'/'+yard.horses+' &nbsp; Free wagons · '+yard.freeWagons+'/'+yard.wagons+'</p>'+
     (staff ? '<table><caption>Staff · Time remaining</caption><tbody>'+staff+'</tbody></table>'+

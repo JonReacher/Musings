@@ -1,16 +1,16 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
-const { seed, workshopUrl, resumeWork } = require('./career-fixture.cjs')
+const { visit, startCareer, resumeWork } = require('./career-fixture.cjs')
 const { buildSync } = require('esbuild')
 
 buildSync({
   stdin: { resolveDir: __dirname, contents: `
     import { smith, forge } from './campaign-fixture'
-    import { acceptPair } from './set-trade'
+    import { takePair } from './commission-fixture'
     import { beginWork, resolveStage, timed } from './workpiece'
     const state = smith(), s = state.shop
     state.regions = {woolford:4}
-    acceptPair(state,true)
+    if(!takePair(state,true))throw Error('Aldith did not accept the higher price')
     const parts = [1,1,1,1]
     forge(state,3,parts,[80,80,80])
     beginWork(s,3,parts,state.signature,1,()=>{})
@@ -26,13 +26,20 @@ const data = require('./dist/fit-fixture.cjs').default
 ;(async () => {
   const browser = await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox','--enable-unsafe-swiftshader']})
   try {
-    const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:.5})
+    const page = await browser.newPage({reducedMotion:'reduce',viewport:{width:1280,height:720},deviceScaleFactor:.5})
     page.setDefaultTimeout(90000)
     const errors = []
     page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
     page.on('dialog',d=>d.accept(d.type()==='prompt'?'Herons':undefined))
     await page.addInitScript(()=>{localStorage.setItem('makers-workshop-graphics','low');localStorage.setItem('makers-sound','off')})
-    const click = selector => page.locator(selector).evaluate(b=>b.click())
+    const click = selector => page.locator(selector).click()
+    const offers = async()=>{
+      await page.click('#leave')
+      await page.click('#commissions')
+      await page.click('[data-brief=pair]')
+      await page.click('#pairCommission')
+      await page.click('[data-review]')
+    }
     const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
     const pass = (i,rushed=false) => page.locator('#grind').evaluate((dialog,{i,rushed})=>{
       const start = performance.now()
@@ -46,8 +53,7 @@ const data = require('./dist/fit-fixture.cjs').default
       if (!rushed) send('keydown',i===1?'ArrowRight':'ArrowLeft',800)
       send('keyup',' ',rushed?540:1600)
     },{i,rushed})
-    await page.goto(workshopUrl())
-    await seed(page,data)
+    await startCareer(page,data)
     await resumeWork(page)
     await pass(0)
     await pass(1)
@@ -61,11 +67,11 @@ const data = require('./dist/fit-fixture.cjs').default
     await click('#manageSets')
     for (const id of [1,2]) await page.click('[data-member="'+id+'"]')
     await page.click('#nameSet')
-    await page.click('[data-review]')
+    await page.click('#closeSets')
+    await offers()
     assert(await page.isDisabled('[data-price="110"]'))
     await page.click('#closeSets')
-    await page.getByRole('button',{name:'Overview'}).click()
-    await click('#visit4')
+    await visit(page,4)
     await click('#saveGame')
     await click('#newSave')
     await page.waitForSelector('#slot0')
@@ -73,22 +79,21 @@ const data = require('./dist/fit-fixture.cjs').default
     await Promise.all([page.waitForEvent('load'),page.click('#slot0')])
     await click('#bag')
     const restored = await read()
-    await click('#stockStudio')
     await page.click('#regrind')
-    await page.waitForSelector('#forgeRework')
-    assert.equal(await page.locator('#grind,#atelier:visible').count(),0)
+    await page.waitForSelector('#grind .setAside')
+    assert(await page.isVisible('#atelier.crafting'))
+    await page.click('#grind .setAside')
+    assert.equal(await page.locator('#grind').count(),0)
     assert.deepEqual(await read(),restored)
+    await page.click('#leave')
     await click('#bag')
     await click('#manageSets')
     await page.click('[data-regrind="2"]')
-    await page.waitForSelector('#forgeRework')
-    assert.equal(await page.locator('#grind').count(),0)
-    await page.click('#forgeRework')
-    await page.click('#regrind')
+    await page.waitForSelector('#grind .setAside')
+    assert.deepEqual(await read(),restored)
     assert.match(await page.innerText('#grind [role=status]'),/Tip pass/)
     await pass(2)
-    await page.click('#viewSet')
-    await page.click('[data-review]')
+    await offers()
     assert(await page.isEnabled('[data-price="110"]'))
     const after = await read()
     assert.equal(after.shop.day,2)

@@ -18,6 +18,7 @@ export const sampleLetter = state => possibleLetters(state)[0]
 // Long comparisons deliberately book one specific job. Remove unrelated
 // random offers from the setup if all places filled while time advanced.
 export function clearUnsigned(state) {
+  if (state.contracts && !state.contracts.current?.terms) delete state.contracts.current
   const mail = state.mail
   if (mail) {
     mail.letters = []

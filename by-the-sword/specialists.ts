@@ -1,5 +1,5 @@
 import { learning } from './apprenticeship'
-import { assistants, employed, worker, type Assistant } from './assistants'
+import { assistants, employed, onNotice, stageTerms, worker, type Assistant } from './assistants'
 import { groups } from './commission-work'
 import { appraise, finish, stages, stageMinutes, type Stage, type StageResult, type Workpiece } from './workpiece'
 import { design, slots, type Shop } from './smithy'
@@ -26,8 +26,9 @@ function learn(s:Shop, person:Assistant, stage:Stage) {
 // and its own cap, even after a personal grind or an improved stock edge.
 function result(s:Shop, person:Assistant, stage:Stage):StageResult {
   const xp = specialty(s,person,stage)
-  return {assistant:person.id, score:Math.min(85,65+xp/2), reasons:['automatic'],
-    gradeCap:xp >= 40 ? 2 : 1, disposition:'continue'}
+  const {bonus,fine}=stageTerms(s,person,stage)
+  return {assistant:person.id, score:Math.min(85,65+xp/2+bonus), reasons:['automatic'],
+    gradeCap:xp >= fine ? 2 : 1, disposition:'continue'}
 }
 
 // The grinder holds the order through the final pass. Other workers may
@@ -49,9 +50,10 @@ export function lessonQuote(s:Shop, person:Assistant, p:Workpiece) {
   const {minutes,stamina} = p.challenges[p.stage]
   const xp = specialty(s,person,p.stage)
   const wait = w.queue.reduce((n,q)=>n+q.left,0)
-  const allowed = w.hired && !w.debt && w.energy >= stamina && !learning(s) && !benchJobs(s).length &&
+  const allowed = w.hired && !w.debt && !onNotice(s,person) && w.energy >= stamina && !learning(s) && !benchJobs(s).length &&
     groups(s).some(g=>g.length===1 && g[0]===p)
-  return {allowed,minutes,stamina,wait,xp,score:xp ? result(s,person,p.stage).score : 0}
+  return {allowed,minutes,stamina,wait,xp,score:xp ? result(s,person,p.stage).score : 0,
+    fine:stageTerms(s,person,p.stage).fine}
 }
 
 export function train(s:Shop, person:Assistant, id:number, stage:Stage) {
@@ -144,13 +146,17 @@ type Assignment = {person:Assistant; stage:Stage; energy:number; end:number; mar
 function planCrew(s:Shop, tier:number, energy:number, current?:number) {
   const team = employed(s).filter(person=>{
     const w = worker(s,person)
-    return !w.debt && (!w.queue.length || (current && w.queue.length===1 && w.queue[0].copyId===current))
+    return !w.debt && !onNotice(s,person) && (!w.queue.length || (current && w.queue.length===1 && w.queue[0].copyId===current))
   })
   const times = stageMinutes(tier)
-  let best:Assignment[]|undefined, high = -1
-  function place(crew:Assignment[], elapsed:number, score:number) {
+  let best:Assignment[]|undefined, high=-1, quality=-1
+  function place(crew:Assignment[], elapsed:number, score:number, cap:number) {
     if (crew.length===stages.length) {
-      if (score>high) { high = score; best = crew }
+      // One Common pass caps the whole copy. First aim for the best
+      // sale grade, then maximise the three stage scores within it.
+      if (cap>quality || (cap===quality && score>high)) {
+        quality=cap; high=score; best=crew
+      }
       return
     }
     const stage = stages[crew.length]
@@ -161,10 +167,10 @@ function planCrew(s:Shop, tier:number, energy:number, current?:number) {
       const used = crew.reduce((n,a)=>n+(a.person===person ? a.energy : 0),0)
       if (worker(s,person).energy<used+cost) continue
       const mark = result(s,person,stage)
-      place([...crew,{person,stage,energy:cost,end,mark}],end,score+mark.score)
+      place([...crew,{person,stage,energy:cost,end,mark}],end,score+mark.score,Math.min(cap,mark.gradeCap??2))
     }
   }
-  place([],0,0)
+  place([],0,0,2)
   return best
 }
 
@@ -180,7 +186,7 @@ export function copyQuote(s:Shop, pattern:Pattern) {
   const reason = waiting ? 'One copy is already waiting' :
     active?.q.lesson ? 'Training in progress' :
     learning(s) || missingSkills(s).length ? 'Train or rehire a specialist for each stage' :
-    !crew ? 'Check staff queues, stamina and overdue wages' :
+    !crew ? 'Check queues, stamina, overdue wages and staff notices' :
     source && !bundles(s,source) ? 'Need a fresh billet from '+billet(source)!.name :
     inputs.some(([i,n])=>s.stock[i]<n) ? 'Short of supplies' : ''
   const grade = crew && appraise({...pattern,results},2).quality

@@ -1,7 +1,7 @@
 import { shortBlade } from './craft'
 import * as T from 'three'
 import { appearance } from './provenance'
-import { sword, style } from './sword'
+import { displayTool, sun, sword, style } from './sword'
 
 // Submit each view while the shared model still has this item's parts. Only
 // pixel transfer and encoding may continue after the viewer changes weapons.
@@ -60,9 +60,88 @@ async function capture(renderer: T.WebGLRenderer, scene: T.Scene, item, slot: nu
   return canvas.toDataURL()
 }
 
+type StockPreview = () => { tool?: number, type?: number } | undefined
+type Row = { paint: (node: HTMLImageElement) => Promise<void> | undefined, preview: StockPreview }
+
+// Large inventories share a single rotatable model. Submit only the visible
+// rows, at most two reads at once. Restore the current selection before the
+// next paint or input, never in the asynchronous readback callback.
+function stockShelf() {
+  // Inventory builds the rack as one HTML string. In the next microtask
+  // bind each deferred request to its actual row. Replacing the list then
+  // releases the old requests along with their image elements.
+  const jobs = new WeakMap<HTMLImageElement, Row>()
+  const visible = new Set<HTMLImageElement>()
+  const batch: Row[] = []
+  let observer: IntersectionObserver, cleanup: MutationObserver
+  let pending = 0, scheduled = false
+  const shelf = '#atelier.inventory:not([hidden])'
+  function schedule() {
+    if (scheduled || pending >= 2 || !visible.size) return
+    scheduled = true
+    requestAnimationFrame(draw)
+  }
+  function draw() {
+    scheduled = false
+    if (!visible.size) return
+    const position = sword.position.clone(), rotation = sword.rotation.clone(), scale = sword.scale.clone()
+    let restore: StockPreview | undefined
+    for (const node of visible) {
+      if (pending >= 2) break
+      visible.delete(node)
+      if (!node.isConnected || !node.closest(shelf)) continue
+      const job = jobs.get(node)!
+      observer.unobserve(node)
+      jobs.delete(node)
+      delete node.dataset.shelf
+      const read = job.paint(node)
+      if (read) {
+        restore = job.preview
+        pending++
+        read.finally(() => { pending--; schedule() })
+      }
+    }
+    const item = restore?.()
+    if (!item) return
+    sword.position.copy(position)
+    sword.rotation.copy(rotation)
+    sword.scale.copy(scale)
+    if (item.tool != null) return displayTool(item.tool)
+    const d = appearance(item)
+    style(d.f, d.m, d.initials, d.wear, d.parts, d.type, d.values, d.treatment)
+  }
+  function observe() {
+    const root = document.querySelector(shelf)
+    observer ??= new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const node = entry.target as HTMLImageElement
+        if (entry.isIntersecting && jobs.has(node)) visible.add(node)
+        else visible.delete(node)
+      }
+      schedule()
+    })
+    const clear = () => { observer.disconnect(); visible.clear(); cleanup.disconnect() }
+    cleanup ??= new MutationObserver(() => { if (!document.querySelector(shelf)) clear() })
+    clear()
+    if (root) {
+      cleanup.observe(root, { attributeFilter: ['hidden', 'class'] })
+      for (const node of root.querySelectorAll<HTMLImageElement>('img[data-shelf]')) {
+        jobs.set(node, batch[Number(node.dataset.shelf)])
+        observer.observe(node)
+      }
+    }
+    batch.length = 0
+  }
+  return (row: Row) => {
+    if (!batch.length) queueMicrotask(observe)
+    return '<img alt="" data-shelf="' + (batch.push(row) - 1) + '">'
+  }
+}
+
 export function portraits(renderer: T.WebGLRenderer, scene: T.Scene) {
   const cache = new Map<string, string>()
   const pending = new Map<string, number>()
+  const lazyRow = stockShelf()
   type Request = { submit: () => Promise<void>, slot: number }
   const queue = new Map<string, Request>()
   let serial = 0
@@ -74,7 +153,7 @@ export function portraits(renderer: T.WebGLRenderer, scene: T.Scene) {
     for (const [key, request] of requests) {
       if (!queue.delete(key)) continue
       const journal = request.slot === -1 || request.slot === -3
-      const root = journal ? ':is(#shop.reading:not([hidden]), #setBook[open])' : '#atelier:not([hidden])'
+      const root = journal ? ':is(#shop.reading:not([hidden]), #setBook[open], #proofHearth[open], #ironHouse[open], #sketchBook[open], #echoBook[open])' : '#atelier:not([hidden])'
       const selector = root + ' img[data-portrait="' + pending.get(key) + '"]'
       if (!document.querySelector(selector) || document.querySelector('#anvil, #heat, #grind')) {
         pending.delete(key)
@@ -87,19 +166,11 @@ export function portraits(renderer: T.WebGLRenderer, scene: T.Scene) {
     scheduled = queue.size > 0
     if (scheduled) requestAnimationFrame(next)
   }
-  return (item, slot = -1, journal = false) => {
-    const values = slot === -2 ? item.plan?.values : appearance(item).values
-    const key = JSON.stringify([item.type, item.parts, item.wear, item.m, item.initials, item.f, slot, values, item.treatment])
-    const cached = cache.get(key)
-    if (cached) {
-      cache.delete(key)
-      cache.set(key, cached)
-      return '<img alt="" src="' + cached + '">'
-    }
-    const immediate = !journal && slot === -1
+  function request(key: string, item, slot: number, values: number[] | undefined, immediate: boolean) {
+    let transfer: Promise<void> | undefined
     if (immediate && queue.has(key)) {
       // Stock needs the same image. Submit before restoring the live model.
-      void queue.get(key)!.submit()
+      transfer = queue.get(key)!.submit()
       queue.delete(key)
     }
     if (!pending.has(key)) {
@@ -116,13 +187,41 @@ export function portraits(renderer: T.WebGLRenderer, scene: T.Scene) {
         }
       }).catch(error => console.warn('Weapon portrait unavailable', error))
         .finally(() => pending.delete(key))
-      if (immediate) void submit()
+      if (immediate) transfer = submit()
       else {
         queue.set(key, { submit, slot })
         if (!scheduled) requestAnimationFrame(next)
         scheduled = true
       }
     }
+    return transfer
+  }
+  return (item, slot = -1, journal = false, preview?: StockPreview) => {
+    const values = slot === -2 ? item.plan?.values : appearance(item).values
+    const key = JSON.stringify([item.type, item.parts, item.wear, item.m, item.initials, item.f, slot, values, item.treatment])
+    const cached = cache.get(key)
+    if (cached) {
+      cache.delete(key)
+      cache.set(key, cached)
+      return '<img alt="" src="' + cached + '">'
+    }
+    const immediate = !journal && slot === -1
+    if (preview && immediate && typeof IntersectionObserver !== 'undefined') return lazyRow({
+      preview, paint(node) {
+        const cached = cache.get(key)
+        if (cached) { node.src = cached; return }
+        // Scrolling an unvisited shelf after moving the gallery light must
+        // still produce the same standard portrait as opening a fresh rack.
+        const light = sun.value
+        try {
+          sun.value = 0
+          const transfer = request(key, item, slot, values, true)
+          node.dataset.portrait = String(pending.get(key))
+          return transfer
+        } finally { sun.value = light }
+      },
+    })
+    request(key, item, slot, values, immediate)
     return '<img alt="" data-portrait="' + pending.get(key) + '">'
   }
 }

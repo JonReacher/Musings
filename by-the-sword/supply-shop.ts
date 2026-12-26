@@ -1,4 +1,5 @@
 import type { Career } from './career'
+import { ironToll, marketHeadline, townCondition } from './commerce'
 import { buyMarket, marketGoods, marketQuote } from './market'
 import { buyBillet, buySupply, forecast, localQuote, type LocalGood } from './shift'
 import { type nellOrder, supplyQuantity, weeklyStock } from './supplies'
@@ -12,12 +13,15 @@ export function supplyShop(state: Career, parent: HTMLElement, paid: (receipt:st
     (g.id==='ore' && order.ore) || (g.id==='charcoal' && order.charcoal))
   if (!goods.length) return
   const town = local ? 'Acworth' : state.travel!.destinations.at(-1)!
+  const news=townCondition(state.shop!,town)
+  const toll=ironToll(state.shop!,town)
   const panel = document.createElement('dialog')
   panel.className = 'market'
   panel.setAttribute('aria-label',town+' market')
   panel.innerHTML = `<div class="marketHead"><h2>${town} · Supplies</h2>
     <button data-back>${local ? 'Cancel' : 'Back to map'}</button></div>
     <div class="marketRows">
+      ${!local && news ? '<p>'+marketHeadline(news)+'.'+(toll?' Ore and worn daggers include 1 silver road toll per lot.':'')+'</p>' : ''}
       ${!local && goods.some(g=>g.id==='blackfen') ? '<p><b>Bastards Reach</b> · Bring home one Blackfen billet on your weekly rights. The price includes carriage past the embargo.</p>' : ''}
       ${goods.map(g => `<div class="marketRow">
         <div><b>${supplyQuantity(g,1)}</b><br>${g.price} silver per lot</div>

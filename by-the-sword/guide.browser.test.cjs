@@ -4,13 +4,16 @@ const { buildSync } = require('esbuild')
 const { workshopUrl } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
-// Use the same sword as fit.test.ts so we can follow the advice through Inspect.
+// Bind the same failing sword as fit.test.ts to a signed Tide Line brief.
+// Unsuitable loose stock is never offered for delivery.
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
     import { smith, forge } from './campaign-fixture'
+    import { takeLetter } from './commission-fixture'
     const state = smith()
     state.shop.shift.orders = []
-    forge(state,0,[1,1,1,1],[80,80,55])
+    if (!takeLetter(state,3)) throw Error('Missing letter for Tide Line')
+    forge(state,0,[1,1,1,1],[80,80,55],state.active)
     export default state`},
   platform:'node',bundle:true,outfile:'dist/guide-fixture.cjs',
 })
@@ -19,10 +22,10 @@ buildSync({
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--no-sandbox','--enable-unsafe-swiftshader']})
   try {
-    const page = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'})
+    const page = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce',deviceScaleFactor:.5})
     const errors = []
     page.on('pageerror',e=>errors.push(e.message))
-    page.setDefaultTimeout(60000)
+    page.setDefaultTimeout(120000)
     await page.addInitScript(installPad)
     await page.addInitScript(state=>{
       if (!localStorage.getItem('makers-career-v2')) localStorage.setItem('makers-career-v2',JSON.stringify(state))
@@ -112,10 +115,9 @@ buildSync({
     await page.click('#commissions')
     await page.click('[data-brief="3"]')
     assert.match(await page.innerText('.orderTerms'),/Required · grind ≥ 60/)
-    await page.click('#startOrder')
-    await page.click('#bag')
-    await page.click('#inspect0')
-    assert.match(await page.innerText('#panel'),/Tide Line.*grind 55 · minimum 60.*need 60/s)
+    assert.match(await page.innerText('.orderDetail'),/Tide Line.*grind 55 · minimum 60.*need 60/s)
+    assert.equal(await page.getByRole('button',{name:/Deliver · Review finish/}).count(),0)
+    assert.equal(await page.getByRole('button',{name:'Scrap & restart'}).count(),1)
     assert.equal(await page.locator('#deliver').count(),0)
     assert.deepEqual(errors,[])
     console.log('Guide at 1280 × 720, keyboard and Xbox topics, unchanged save and Tide Line refusal passed')

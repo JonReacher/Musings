@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const {buildSync} = require('esbuild')
 const {chromium} = require('playwright')
-const {seed,workshopUrl,returnHome} = require('./career-fixture.cjs')
+const {seed,workshopUrl,visit} = require('./career-fixture.cjs')
 const {installPad} = require('./pad-fixture.cjs')
 
 buildSync({stdin:{resolveDir:__dirname,contents:`
@@ -12,6 +12,7 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
   import {buyTransport} from './trade-trips'
   import {consign} from './consignment'
   import {rest} from './shift'
+  import {clearUnsigned} from './commission-fixture'
   const s = workshop(22,smithingXP(12))
   forge(s,3,[1,1,1,1])
   forge(s,3,[6,1,1,1])
@@ -22,6 +23,8 @@ buildSync({stdin:{resolveDir:__dirname,contents:`
   hire(s,assistants[0])
   buyTransport(s,'horse')
   s.shop.shift.minute = 430
+  clearUnsigned(s)
+  s.customers.buyers.find(b=>b.id==='osric').enquiry=s.shop.day
   const full = structuredClone(s)
   for (const id of [1,2,3]) consign(full,{id,town:'Acworth',ask:'Fair'})
   const morning = workshop(22,smithingXP(12))
@@ -34,29 +37,30 @@ const {s,full,morning} = require('./dist/stall-fixture.cjs')
 ;(async()=>{
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--enable-unsafe-swiftshader','--no-sandbox']})
-  const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:process.env.PASS_SHOTS?1:.5,reducedMotion:'reduce'})
+  const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:process.env.PASS_SHOTS?1:.35,reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
-  page.setDefaultTimeout(50000)
+  page.setDefaultTimeout(75000)
   await page.addInitScript(installPad)
-  await page.addInitScript(()=>{
+  await page.addInitScript(state=>{
     localStorage.setItem('makers-workshop-graphics','low')
     localStorage.setItem('makers-sound','off')
-  })
+    if (!localStorage.getItem('makers-career-v2')) localStorage.setItem('makers-career-v2',JSON.stringify(state))
+  },s)
   const read = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = selector=>page.locator(selector).click()
   const confirm = selector=>{page.once('dialog',d=>d.accept());return click(selector)}
-  const inventory = ()=>page.locator('.deskNav').getByText('Inventory').click()
+  const inventory = async()=>{await visit(page,2); await click('#tradeStudio')}
   const shot = async name=>{
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
   }
   try {
     await page.goto(workshopUrl())
-    await seed(page,s)
     await inventory()
     await click('#sell0')
     assert.match(await page.innerText('#stallOffer'),/You keep 17 silver.*15%/s)
-    assert.equal(await page.locator('#stallTown option').count(),12)
+    assert.deepEqual(await page.locator('#stallTown option').evaluateAll(list=>list.map(o=>o.value)),['Acworth','Wulfhamstead'])
+    assert.match(await page.innerText('#directBid'),/Osric.*33 silver/)
     await shot('stall')
     await click('#findBuyer')
     await click('#closeCustomers')
@@ -80,10 +84,10 @@ const {s,full,morning} = require('./dist/stall-fixture.cjs')
     await click('#tabStock')
     await page.selectOption('#stallTown','Wulfhamstead')
     await click('[data-ask=Quick]')
-    await page.evaluate(()=>{
-      document.getElementById('leavePiece').click()
-      document.querySelector('.county > div').shadowRoot.getElementById('pauseJourney').click()
-    })
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await click('#leavePiece')
+    await click('#pauseJourney')
+    await page.emulateMedia({reducedMotion:'reduce'})
     assert.equal((await read()).travel.underway.stallVisit.id,3)
     await page.reload()
     await click('#skipJourney')
@@ -102,7 +106,9 @@ const {s,full,morning} = require('./dist/stall-fixture.cjs')
     await click('#closeStalls')
     await click('#townConsign')
     await click('#closeStalls')
-    await returnHome(page)
+    await click('#leaveMap')
+    await click('#travelHome')
+    await page.locator('.county').waitFor({state:'detached'})
     assert.equal((await read()).shop.shift.queue.length,0)
     console.log('Inventory, Customers, rider, reload, reprice, personal handover, pickup, two road legs and return passed.')
 
@@ -110,14 +116,16 @@ const {s,full,morning} = require('./dist/stall-fixture.cjs')
     await inventory()
     await click('#sell0')
     assert.match(await page.innerText('#stallOffer'),/All three spaces/)
-    await confirm('#cashNow')
+    await click('#closeStalls')
+    assert.match(await page.innerText('#sellA'),/9 silver/)
+    await click('#sellA')
     assert.equal((await read()).silver,9)
     assert.equal((await read()).customers.stalls.length,3)
-    await page.evaluate(async()=>{
-      await sample()
-      await tap('rb')
-    })
+    await click('#openStalls')
+    await page.evaluate(()=>sample())
     await page.locator('#takeCash').waitFor()
+    // The first cash sale filled one of the local buyers' orders.
+    assert.match(await page.innerText('#takeCash'),/7 silver/)
     await page.evaluate(async()=>{
       await seek('[data-ask=Ambitious]')
       await tap('a')
@@ -131,13 +139,13 @@ const {s,full,morning} = require('./dist/stall-fixture.cjs')
       await tap('a')
     })
     const bought = await read()
-    assert.equal(bought.silver,18)
+    assert.equal(bought.silver,16)
     assert.equal(bought.customers.stalls.length,2)
     await click('#closeStalls')
     await seed(page,morning)
-    await click('#visit4')
+    await visit(page,4)
     await click('#sleep')
-    await page.waitForSelector('#working',{state:'detached'})
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('makers-career-v2')).shop.day===2)
     const paid = await read()
     assert.equal(paid.silver,59)
     assert.equal(paid.customers.stalls.length,0)

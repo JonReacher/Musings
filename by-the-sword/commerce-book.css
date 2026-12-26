@@ -1,0 +1,48 @@
+#exchangeBook .exchangeTabs .cartDelayed::after {content:" ◆";color:#ff9a68}
+#exchangeBook .carters {font-size:18px;line-height:1.22}
+#exchangeBook .cartWord {
+  display:flex;align-items:center;gap:14px;margin-bottom:15px;
+  border-bottom:1px solid #a07b49;padding:0 4px 12px;color:#f2cf88;
+}
+#exchangeBook .cartWord .tripTown {display:block;flex:none}
+#exchangeBook .cartWord p {margin:4px 0 0;font-style:italic;color:#eddabf}
+#exchangeBook .cartPages {
+  display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+  gap:clamp(12px,2vw,20px);align-items:start;overflow-wrap:anywhere;
+}
+#exchangeBook .cartOffer {
+  padding:17px 20px 20px;background:var(--page);color:#432509;
+  border:1px solid #edce88;box-shadow:inset 0 0 0 4px #85461924,inset 0 0 0 5px #85461972;
+}
+#exchangeBook .cartOffer :is(h3,p,small){color:inherit;text-shadow:none}
+#exchangeBook .cartOffer small {font-size:13px;letter-spacing:.8px;color:#693813}
+#exchangeBook .cartOffer p {line-height:1.2;margin-bottom:9px}
+#exchangeBook .cartLoad {padding:8px 0;border-block:1px solid #7a3a0e88}
+#exchangeBook .carters :is(span,em) {display:block;font-size:17px;margin-top:4px}
+#exchangeBook .carters button {width:100%;margin-top:8px;white-space:pre-line}
+#exchangeBook .cartOffer button {color:#ffe8b8;background:linear-gradient(#624020,#3a200f);border-color:#784712}
+#exchangeBook .cartOffer button:disabled {color:#421d0d;background:#f5d99e4a;opacity:.82}
+#exchangeBook .cartOffer #cartParcel {color:#512707;background:#ffefc347}
+#exchangeBook .cartOffer #cartParcel[aria-pressed=true] {color:#ffefd2;background:#6b3417}
+#exchangeBook .cartOffer #cartParcel:focus-visible {outline:2px solid #542700;outline-offset:1px}
+#exchangeBook .cartRoad h3 {font-size:20px}
+#exchangeBook .cartRoad h4 {margin:16px 0 0;font:600 15px Cinzel,serif;color:#f1cf8f}
+#exchangeBook .cartRoad p {color:#dec8a9}
+#exchangeBook .cartPainting {
+  aspect-ratio:2.35;background:center 56%/cover;
+  border:1px solid #b08449;box-shadow:inset 0 0 0 3px #180a02a3,inset 0 0 15px 3px #180a02bb;
+}
+#exchangeBook .cartRumour {margin-top:14px;border-left:2px solid #b08449;padding:0 0 0 12px}
+#exchangeBook :is(.cartStatus,.cartReceipt) {margin-block:10px;padding-top:10px;border-top:1px solid #976d444f}
+#exchangeBook :is(.cartStatus,.cartReceipt) span {color:#ebd5bb}
+@media(max-width:670px) {
+  #exchangeBook .cartPages {grid-template-columns:minmax(0,1fr)}
+  #exchangeBook .cartOffer {padding:14px}
+  #exchangeBook .cartWord .tripTown {width:64px;height:56px}
+  #exchangeBook .cartPainting {display:none}
+}
+@media(max-width:490px) {
+  #exchangeBook .cartWord {flex-wrap:wrap;gap:7px}
+  #exchangeBook .cartWord .tripTown {display:none}
+  #exchangeBook .exchangeTabs:has(#exchangeTab3){display:grid;grid-template-columns:1fr 1fr}
+}

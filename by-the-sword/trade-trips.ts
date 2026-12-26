@@ -1,4 +1,5 @@
 import { hasTrade } from './discovery'
+import { ironToll, townCondition } from './commerce'
 import { consignments, deliveryMinutes, handOver, loadDelivery, unload, type Consignment, type Delivery } from './cargo'
 import { delay, finance, financeOffer, payout, settleVenture, ventureId, type Venture } from './venture'
 import { post } from './cashbook'
@@ -6,7 +7,7 @@ import { districts } from './roster'
 import { publicWork, utilityTrade } from './identity'
 import { recordDemand } from './demand'
 import { spreadWord } from './apprenticeship'
-import { assistants, worker, type Assistant } from './assistants'
+import { assistants, onNotice, worker, type Assistant } from './assistants'
 import { journeyMinutes, names, routeBetween, type Kingdom } from './atlas/roads'
 import { billets, bundles } from './billets'
 import { ironMerchant, orderLot, recordCharcoal, supplierOffer, supplierTown, type Seller } from './contacts'
@@ -60,10 +61,13 @@ export function marketOffers(state, town: Kingdom) {
   const s = state.shop
   if (!hasTrade(state,town)) return []
   const stockLevel = weeklyStock(s,town)
+  const event=townCondition(s,town), toll=ironToll(s,town)
+  const news=(kind:number)=>event?.kind===kind?' · '+event.title:''
   const offers: Offer[] = supplies.map(good => {
     const available = stockLevel ? remaining(s,good,stockLevel) : wagonLoad
     return {id:'supply-' + (good.material ?? good.id), label:good.label, supply:good,
-      price:good.price, size:good.count, limit:Math.min(wagonLoad,available), note:stockLevel ? available + ' available' : ''}
+      price:good.price+toll*good.metal, size:good.count, limit:Math.min(wagonLoad,available),
+      note:stockLevel ? available+' available'+(toll && good.metal?' · Road toll included':'') : ''}
   })
   for (const b of billets) if (b.name === town)
     offers.push({id:b.id, label:b.name + ' billet', billet:b.id, price:b.price, size:1,
@@ -81,13 +85,13 @@ export function marketOffers(state, town: Kingdom) {
     const bid = toolBid(s,i,1,region)
     const count = s.shift.goods[i]
     offers.push({id:'tool-' + i, label:tool.name, tool:i, price:bid.sale, size:tool.count,
-      limit:Math.min(bid.remaining,Math.floor(count / tool.count)), note:count + ' in stock · '+bid.remaining+' batches wanted'})
+      limit:Math.min(bid.remaining,Math.floor(count / tool.count)), note:count + ' in stock · '+bid.remaining+' batches wanted'+news(toolKind(i))})
   })
   for (const item of stock(state)) {
     if (item.id === (s.equipped?.id ?? s.equipped)) continue
     const bid = cashBid(state,item,region)
     offers.push({id:'item-' + item.id, itemId:item.id, label:item.name + ' #' + item.id,
-      size:1, limit:Number(!!bid.remaining), price:bid.price, note:item.quality+' · '+bid.remaining+' wanted'})
+      size:1, limit:Number(!!bid.remaining), price:bid.price, note:item.quality+' · '+bid.remaining+' wanted'+news(item.type)})
   }
   if (town==='Wulfhamstead') offers.push(financeOffer(s))
   return [...consignments(state,town),...offers]
@@ -181,6 +185,7 @@ export function tripQuote(state, person: Assistant, town: Kingdom, counts: Count
   const load = Math.max(out,back)
   const {freeHorses, freeWagons} = stable(s)
   const reason = !w.hired ? 'Hire this assistant first' : w.debt ? 'Pay overdue wages first' :
+    onNotice(s,person) ? person.name + ' has given notice. See Assistants.' :
     w.queue.length ? person.name + ' is busy' :
     freeHorses < 1 ? 'No horse available. Buy a horse at Trade or wait for one to return.' :
     w.energy < energy ? person.name + ' needs ' + energy + ' stamina. Rest or choose a closer market.' :

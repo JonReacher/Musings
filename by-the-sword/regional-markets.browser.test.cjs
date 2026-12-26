@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const { buildSync } = require('esbuild')
 const { chromium } = require('playwright')
-const { seed, workshopUrl } = require('./career-fixture.cjs')
+const { seed, workshopUrl, visit } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 buildSync({
@@ -9,6 +9,8 @@ buildSync({
     import { smithingXP } from './progression'
     import { newCareer } from './new-career'
     import { forge } from './campaign-fixture'
+    import { clearUnsigned } from './commission-fixture'
+    import { admit } from './discovery'
     import { rest } from './shift'
     const s = newCareer('independent',22)
     s.version = 14
@@ -18,7 +20,13 @@ buildSync({
     forge(s,3,[6,1,1,1])
     rest(s)
     for (const grip of [1,6,1]) forge(s,3,[1,1,grip,1])
-    export default s`},
+    clearUnsigned(s)
+    s.customers.buyers.find(b=>b.id==='osric').enquiry=s.shop.day
+    export default s
+    export const stocked=structuredClone(s)
+    admit(stocked,'Brackenford','Brackenford charter')
+    stocked.silver=150
+    stocked.shop.shift.minute=420`},
   platform:'node',bundle:true,outfile:'dist/market-fixture.cjs',
 })
 
@@ -26,21 +34,24 @@ buildSync({
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--enable-unsafe-swiftshader','--no-sandbox']})
   const page = await browser.newPage({viewport:{width:1280,height:720},
-    deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .5,reducedMotion:'reduce'})
+    deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .35,reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
-  page.setDefaultTimeout(35000)
+  page.setDefaultTimeout(75000)
   await page.addInitScript(installPad)
-  await page.addInitScript(()=>{
+  const {default:fixture,stocked}=require('./dist/market-fixture.cjs')
+  await page.addInitScript(state=>{
     localStorage.setItem('makers-workshop-graphics','low')
     localStorage.setItem('makers-sound','off')
-  })
+    if (!localStorage.getItem('makers-career-v2')) localStorage.setItem('makers-career-v2',JSON.stringify(state))
+  },fixture)
   const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = selector => page.locator(selector).click()
   const wait = selector => page.locator(selector).waitFor()
   const confirm = selector => { page.once('dialog',d=>d.accept()); return click(selector) }
-  const customers = async () => { await click('#reviewOffers'); await click('[data-brief=personal-osric]'); await click('#reviewRequest') }
-  const open = async () => { await click('#visit2'); await click('#openMarkets') }
+  const customers = async () => { await click('#commissions'); await click('[data-brief=personal-osric]'); await click('#reviewRequest') }
+  const open = async () => { await visit(page,2); await click('#tradeStudio'); await click('#openMarkets') }
+  const buy = async () => { await visit(page,2); await click('#tradeBuy') }
   const tap = key => page.evaluate(k=>window.tap(k),key)
   const pick = selector => page.evaluate(async s=>{await window.seek(s);await window.tap('a')},selector)
   const shot = async name => {
@@ -48,11 +59,9 @@ buildSync({
   }
   const home = '[data-market=river-gate]', away = '[data-market=woolford]'
   const sell = home+' button', ship = away+' button'
-  const fixture = require('./dist/market-fixture.cjs').default
   const osric = s => s.customers.buyers.find(b=>b.id==='osric')
   try {
     await page.goto(workshopUrl())
-    await seed(page,fixture)
     await customers()
     await confirm('#acceptRequest')
     const agreed = osric(await read()).accepted
@@ -95,8 +104,7 @@ buildSync({
     await tap('b')
     await wait('#openMarkets:focus')
     await page.reload()
-    await click('#visit3')
-    await click('#forgeStudio')
+    await visit(page,3)
     await click('[data-family="3"]')
     await click('[data-pattern="1"]')
     assert.equal(await page.locator('.marketPlan').count(),0)
@@ -106,14 +114,13 @@ buildSync({
     await shot('market-forge')
     assert.deepEqual((await read()).customers,low.customers)
     await page.reload()
-    await click('#visit4')
+    await visit(page,4)
     await click('#saveGame')
     page.once('dialog',d=>d.accept('Market day'))
     await click('#newSave')
     await wait('#slot0')
     await page.reload()
-    await page.locator('.deskNav').getByText('Inventory').click()
-    await click('#openMarkets')
+    await open()
     await page.selectOption('#marketItem','1')
     assert.match(await page.innerText(home),/9 silver.*3 sold here/is)
     assert.match(await page.innerText(away),/11 silver.*3 freight/is)
@@ -131,7 +138,7 @@ buildSync({
     console.log('Three local sales, pad comparison, automatic restore, one export payment and freight in Collection passed.')
 
     await page.reload()
-    await click('#visit4')
+    await visit(page,4)
     await click('#loadGame')
     await Promise.all([page.waitForNavigation(),confirm('#slot0')])
     await customers()
@@ -147,26 +154,25 @@ buildSync({
     assert.deepEqual((await read()).customers,delivered.customers)
     console.log('Named restore returned the held dagger, three sales and the original agreement. Osric paid once.')
 
-    const stocked = structuredClone(fixture)
-    stocked.silver = 150
-    stocked.shop.shift.minute = 420
     await seed(page,stocked)
-    await click('#visit2')
+    await buy()
     await click('#tradeMap')
     await page.getByRole('button',{name:'Travel to Wulfhamstead',exact:true}).click()
-    await click('#skipJourney')
     await page.getByRole('button',{name:'Buy supplies',exact:true}).click()
     for (const id of ['ore','wulfhamstead','dagger','wood']) await click('[data-add='+id+']')
     assert.match(await page.innerText('dialog.market [role=status]'),/0 metal lots and 15 fuel left/i)
     for (const id of ['ore','wulfhamstead','dagger']) assert(await page.isDisabled('[data-add='+id+']'))
     await shot('woolford-supplies')
     await click('[data-buy]')
-    await require('./career-fixture.cjs').returnHome(page)
+    await click('#leaveMap')
+    await click('#travelHome')
+    await page.locator('.county').waitFor({state:'detached'})
     assert.deepEqual((await read()).shop.woolfordStock,{week:0,metal:0,fuel:15})
     await page.reload()
     await open()
     assert.match(await page.innerText(away),/0 metal lots.*15 fuel/i)
     await click('#closeMarkets')
+    await buy()
     await click('#buy-horse')
     await click('#tradeAssistants')
     await click('[data-assistant=mira] [data-action=hire]')

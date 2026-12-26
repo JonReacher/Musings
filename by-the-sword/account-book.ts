@@ -21,10 +21,10 @@ const table = (title:string, rows:string) => '<table><caption>'+title+'</caption
 export function accountBook(state:Career, action, commit, trade:()=>void, review:()=>void) {
   const s = state.shop!
   const {book,stock,inWork,change,yard,transport,upgrades,payroll,wages,arrears,debt,creditors,credit,
-    prepaid,cargo,risk,letters,netWorth} = accounts(state)
-  const spare = state.silver-debt-wages
+    prepaid,cargo,risk,letters,supply,property,netWorth} = accounts(state)
+  const spare = state.silver-debt-wages-property.tonight
   const remaining = spare-concessionPrice
-  const after = credit ? ' after payroll and debts.' : ' after payroll.'
+  const after = property.tonight ? ' after payroll, rent and debts.' : credit || supply.debt || property.debt ? ' after payroll and debts.' : ' after payroll.'
   const funding = (remaining < 0 ? 'Short by '+money(-remaining) : money(remaining)+' left')+after
   const offers = state.customers?.buyers.flatMap(b=>{
     const job = masterworkOffer(state,b)
@@ -58,28 +58,40 @@ export function accountBook(state:Career, action, commit, trade:()=>void, review
   const balances = table('Silver · Since day '+book.day,
     row('Opening purse',book.opening)+row('Sales & final payments',book.sales)+
     row('Deposits received',book.deposits)+row('Supplies less refunds',book.supplies+book.refunds)+
-    row('Hiring',book.hiring)+row('Wages paid',book.wages)+row('Meals & carriage',book.expenses)+
+    row('Hiring',book.hiring)+row('Wages paid',book.wages)+row('Operating expenses',book.expenses)+
     row('Investments',book.investments)+(book.buybacks ? row('Buybacks & repayments',book.buybacks) : '')+
     row('Cash change',change,true)+row('In hand',state.silver,true))
   const promises = letters.map(j=>'<p>'+escape(j.title)+' · '+j.deposit+' deposit received · '+
     j.due+' fee still due, plus stock and any bonus.</p>').join('')
+  const supplyNote = (supply.due ? '<p>'+escape(supply.client!)+' · Next lot by day '+supply.due+
+    ' · Hold '+supply.deposit+' silver against the final delivery.</p>' : '')+
+    (supply.receivable ? '<p>Supply account · '+supply.receivable+' owed to you. Next payment on day '+supply.paymentDay+'.</p>' : '')+
+    (supply.debt ? '<p>Return '+supply.debt+' silver at Trade → Commissions to settle the broken agreement.</p>' : '')
   const recent = book.recent.map(e=>row('D'+e.day+' · '+e.label,e.amount)).join('')
   const assets = table('Assets & debts · Silver',
     row('In hand',state.silver)+row('Stock & supplies',stock)+row('Reserved inputs',inWork)+
     row('Horses × '+yard.horses+' · Wagons × '+yard.wagons,transport)+
     row('Bench upgrades & rights',upgrades)+row('Prepaid goods',prepaid)+
+    (property.equipment ? row('Grounds, leases & works',property.equipment) : '')+
+    (property.stock ? row('Shop shelves',property.stock) : '')+
+    (property.freight ? row('House freight',property.freight) : '')+
+    (property.prepaid ? row('Prepaid runs',property.prepaid) : '')+
+    (property.debt ? row('Rent in arrears',-property.debt) : '')+
     (risk ? row('Wool at risk',risk) : '')+
     row(payroll.some(w=>w.load)?'Weapons & sales on the road':'Sales on the road',cargo)+row('Overdue wages',-arrears)+
-    (credit ? row('Buyback debt',-credit) : '')+row('Estimated net worth',netWorth,true))
+    (credit ? row('Buyback debt',-credit) : '')+
+    (supply.receivable ? row('Delivered on account',supply.receivable) : '')+
+    (supply.debt ? row('Deposit to return',-supply.debt) : '')+row('Estimated net worth',netWorth,true))
   const staff = payroll.map(w=>'<p><strong>'+w.name+'</strong>'+(w.town?' · '+escape(w.town):'')+
     ' · '+w.debt+' owed'+(w.paid?' · '+w.paid+' prepaid':'')+
     (w.stake?' · '+w.stake+' at risk':'')+(w.load?' · '+w.load+' in weapons':'')+
     (w.proceeds?' · '+w.proceeds+' on return':'')+'</p>').join('')
   return spread(
-    ['Cashbook',balances+'<p>Midnight payroll · '+wages+' silver. After wages and '+(credit?'all debts':'arrears')+', <strong>'+
-      money(spare)+' silver</strong>.</p>'+staff+promises+(recent?table('Recent payments',recent):'')],
-    ['Workshop',assets+loans+successionLink(state,action,review,trade)+investment+'<p class="recipeNote">Stock uses quick sale prices and standard material costs. '+
-      'Equipment and rights use purchase prices. Deliveries count at stock value until accepted. Wool counts at cost until return. '+
+    ['Cashbook',balances+'<p>Midnight payroll · '+wages+' silver. '+(property.rent?'Weekly rent · '+property.rent+' silver, '+property.tonight+' due tonight. ':'')+
+      'After wages'+(property.tonight?', rent':'')+' and '+(credit||supply.debt||property.debt?'all debts':'arrears')+', <strong>'+
+      money(spare)+' silver</strong>.</p>'+staff+promises+supplyNote+(recent?table('Recent payments',recent):'')],
+    ['Workshop',assets+loans+successionLink(state,action,review,trade)+investment+'<p class="recipeNote">Weapons and shop shelves use appraisal. Materials use standard costs. '+
+      'Property, equipment and rights use purchase prices. Only cash pays rent. Deliveries count at stock value until accepted. Wool counts at cost until return. '+
       'Future fees and wages stay outside net worth.</p>'],
   )
 }

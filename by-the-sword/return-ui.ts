@@ -1,3 +1,4 @@
+import { bequest } from './echo-witness'
 import type { Career, Piece } from './career'
 import { entryFee } from './contests'
 import { confirmAction } from './pad-dialog'
@@ -9,7 +10,8 @@ export function returnPanel(box:HTMLElement, state:Career, piece:Piece, refresh:
   box.replaceChildren()
   const receipt = buybackFor(state,piece)
   const offer = returnOffer(state,piece)
-  const ownerDeal = resaleFor(state,piece)?.dealId ?? piece.dealId
+  const heir=bequest(state,piece)
+  const ownerDeal = heir?'heir-'+piece.id+'-'+heir.day:resaleFor(state,piece)?.dealId ?? piece.dealId
   const passed = state.passedReturns?.some(r=>r.itemId===piece.id && r.ownerDealId===ownerDeal)
   const pair = state.setSales?.find(s=>s.dealId===piece.dealId)
   box.hidden = !offer && !receipt && !passed && !pair
@@ -34,7 +36,8 @@ export function returnPanel(box:HTMLElement, state:Career, piece:Piece, refresh:
   const {itemId,price,from,reason} = offer
   const {paid,balance} = creditTerms(price)
   line('Bring #'+itemId+' home · '+state.silver+' silver in hand','strong')
-  line(reason==='pair' ? from+' will part with this piece at its individual value.' :
+  line(reason==='story' ? from+' asks '+price+' silver. The price includes the history of this piece.' :
+    reason==='pair' ? from+' will part with this piece at its individual value.' :
     reason==='win' ? from+' asks '+(price-entryFee)+' silver plus '+entryFee+' for the win.' :
     from+' asks '+price+' silver for '+(piece.honor?.name ?? 'the sword')+'.')
   line('Keep it to equip or pair. Heirlooms cannot be sold or smelted.')

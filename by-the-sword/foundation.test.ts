@@ -13,7 +13,7 @@ import { patronTerms } from './job-terms'
 import { supplyOffer, supplies } from './supplies'
 import { smithingXP } from './progression'
 import { level, refine } from './smithy'
-import { produce, sellGoods, toolQuote } from './toolGoods'
+import { produce, promisedTools, sellGoods, toolQuote } from './toolGoods'
 import { cashBid, marketRoom, toolBid, toolKind } from './merchant'
 import { regionalQuote, sellAtMarket } from './regional-markets'
 import { cashOut, consign, stallQuote } from './consignment'
@@ -176,9 +176,16 @@ assert(!acceptCommission(drawing,8))
 // paid order and ordinary purchases. No forced return orders or XP grants.
 const smith = newCareer('independent',42)
 const bench = smith.shop, order = bench.shift.orders[0]
-assert(acceptOrder(bench,order) && produce(bench,0,3))
-advanceWork(smith,135)
+assert(!promisedTools(bench,0))
+assert(acceptOrder(bench,order) && produce(bench,0,1))
+advanceWork(smith,45)
+assert.equal(promisedTools(bench,0)!.spare,-20)
+assert(produce(bench,0,2))
+advanceWork(smith,90)
+assert.equal(promisedTools(bench,0)!.spare,0)
+assert.match(toolQuote(bench,0,1).order,/Deliver in Commissions for 10 silver/)
 assert(deliverTools(smith,order))
+assert(!promisedTools(bench,0))
 assert.equal(occupied(smith),0)
 assert(produce(bench,0,3))
 advanceWork(smith,135)

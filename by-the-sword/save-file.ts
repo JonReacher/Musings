@@ -1,3 +1,10 @@
+import { validSketches } from './sketches'
+import { validHouse } from './house-save'
+import { validStaff } from './guild-staff'
+import { validEchoes } from './echo-save'
+import { validContracts } from './contracts'
+import { validMetallurgy } from './metallurgy'
+import { validCommerce } from './commerce'
 import { names as towns } from './atlas/roads'
 import { focusWindow } from './identity'
 import type { Visit } from './relationships'
@@ -100,7 +107,9 @@ function validIdentity(c:Career) {
       !records(p.recent) || p.recent.length>8 ||
       !p.recent.every(r=>date(r.day) && label(r.reason) && Number.isSafeInteger(r.change)) ||
       !records(p.families) || p.families.length!==slots.length || !p.families.every((f,type)=>{
-        const e=f.example
+        const e=f.example, h=f.house
+        if (h!==undefined && (!record(h) || ![h.sold,h.fine,h.rough].every(whole) || h.rough+h.fine>h.sold ||
+            !Number.isInteger(h.confidence) || h.confidence>30 || h.confidence< -45)) return false
         return [f.made,f.ordinary,f.renown].every(whole) && (e===undefined ||
           record(e) && whole(e.id) && e.id>0 && date(e.day) && e.type===type && typeof e.exceptional==='boolean' &&
           whole(e.tier) && e.tier>0 && e.tier<=5 && Array.isArray(e.parts) && e.parts.length===slots[type].length &&
@@ -138,6 +147,9 @@ function validEconomy(c:Career) {
       !records(mail.letters) || mail.letters.length>commissionLimit ||
       new Set(mail.letters.map(l=>l.index)).size!==mail.letters.length ||
       mail.letters.some(l=>!date(l.day) || !whole(l.index) || l.index>9) ||
+      (mail.returnAfter!==undefined && mail.returnAfter!==7 && mail.returnAfter!==14) ||
+      (mail.returned!==undefined && (!record(mail.returned) || !date(mail.returned.day) ||
+        mail.returned.day>mail.day || !whole(mail.returned.count) || mail.returned.count<1 || mail.returned.count>commissionLimit)) ||
       (mail.pair!==undefined && !date(mail.pair)))) return false
   if (c.customers?.buyers.some(b=>b.enquiry!==undefined && !date(b.enquiry))) return false
   const book=shop!.discovery
@@ -173,7 +185,7 @@ function validCareer(c:Career) {
       (c.customers !== undefined && !validNetwork(c.customers))) return false
   // The prototype collection predates the first workshop.
   if (c.shop === undefined) return c.version === undefined && c.archive.length > 0 && c.succession === undefined
-  return record(c.shop) && validShop(c.shop) && validIdentity(c) && validEconomy(c) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validReturns(c)
+  return record(c.shop) && validShop(c.shop) && validIdentity(c) && validEconomy(c) && validSeasons(c.shop) && validShowings(c) && validSpecialists(c.shop) && validCargo(c) && validHouse(c) && validSketches(c) && validMetallurgy(c) && validCommerce(c) && validContracts(c) && validStaff(c) && validEchoes(c) && validReturns(c)
 }
 
 export function parseSave(text:string):SaveSlot {
@@ -206,14 +218,18 @@ export function downloadSave(slot:SaveSlot) {
 // only that region keeps the save list, focus and storage warnings intact.
 export const downloadStatus = '<span class="downloadStatus" role="status" aria-atomic="true"></span>'
 
-export function onDownload(snapshot:()=>SaveSlot) {
+export function onDownload(snapshot:()=>SaveSlot|Promise<SaveSlot>) {
   let label: string
-  return function(this:HTMLButtonElement) {
+  return async function(this:HTMLButtonElement) {
     const status = this.nextElementSibling!
     label ??= this.textContent!
     this.focus({preventScroll:true})
     try {
-      const filename = downloadSave(snapshot())
+      const result=snapshot()
+      if (result instanceof Promise) status.textContent='Opening save…'
+      const slot=result instanceof Promise?await result:result
+      if (!this.isConnected) return
+      const filename = downloadSave(slot)
       this.textContent = label
       status.textContent = 'Download requested. Check your browser’s downloads.\n' + filename
     } catch {

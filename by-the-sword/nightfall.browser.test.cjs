@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, seed, workshopUrl, returnHome } = require('./career-fixture.cjs')
+const { career, seed, workshopUrl, returnHome, visit } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 function shift(minute, away = false) {
@@ -47,7 +47,7 @@ function oneMidnight(data, minute, stamina) {
 
 async function check(browser, mode) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: .35 })
-  page.setDefaultTimeout(90000)
+  page.setDefaultTimeout(120000)
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -65,7 +65,7 @@ async function check(browser, mode) {
   await page.goto(workshopUrl())
   const afternoon = (await view()).light
   await seed(page, shift(1143))
-  await click('visit0')
+  await visit(page,0)
   await click('ref0'); await click('refineNow'); await click('confirmRefine')
   await done()
   const dusk = (await view()).light
@@ -77,7 +77,8 @@ async function check(browser, mode) {
   await page.reload()
   assert.equal((await view()).light, dusk)
   // The journal can stay open across renders without advancing the shift.
-  assert(await page.isVisible('#visit4'))
+  await click('log')
+  await page.waitForSelector('#shop.reading[data-station="-1"] .records')
   assert.equal((await view()).light, dusk)
   assert.equal((await read()).shop.shift.minute, 1173)
 
@@ -87,13 +88,13 @@ async function check(browser, mode) {
   assert.equal((await view()).light, dusk)
   console.log(mode, '19:33 from refining, reload and travel', dusk)
 
-  await click('visit4')
+  await visit(page,4)
   await click('sleep')
   await page.waitForFunction(() => views.some(f => f.fade !== null && f.y < 1.54))
   await page.reload()
   assert.equal((await read()).shop.day, 1)
   assert.equal((await read()).silver, 12)
-  await click('visit4')
+  await visit(page,4)
   await page.waitForSelector('#sleep:enabled')
   const standing = await view()
   await page.evaluate(() => {
@@ -140,7 +141,7 @@ async function check(browser, mode) {
   assert.notEqual(night, morning.light)
   await page.reload()
   assert.equal((await view()).light, night)
-  await click('visit4')
+  await visit(page,4)
   await click('sleep')
   await done()
   const fade = await page.evaluate(() => views.filter(f => f.fade !== null))

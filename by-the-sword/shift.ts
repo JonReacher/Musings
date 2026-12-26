@@ -1,10 +1,18 @@
+import { advanceBranches } from './branches'
+import { advanceWorks } from './works'
+import { advanceStaff } from './guild-staff'
+import { advanceGuild } from './proving'
+import { advanceVisitors } from './visitors'
+import { advanceEchoes } from './echoes'
+import { advanceContracts } from './contracts'
+import { advanceCommerce } from './commerce'
 import { learn } from './discovery'
 import { arrivals } from './commission-arrivals'
 import { cancelCopy, finishSpecialist } from './specialists'
 import { post } from './cashbook'
 import { spareStock } from './opening'
 import { learning, nextTool } from './apprenticeship'
-import { assistants, wage, worker, type Assistant } from './assistants'
+import { assistants, dailyWage, onNotice, worker, type Assistant } from './assistants'
 import { finishTrip, visitBuyer } from './trade-trips'
 import { billet, billets, bundles, concessionPrice, fenIron } from './billets'
 import { scarcity, supplies, supplyOffer, supplyQuantity, fenUnclaimed, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
@@ -352,15 +360,19 @@ function advanceInterval(state, crew, minutes) {
     settlePatrol(state, calendarMinute(s))
     settleGifts(state)
     changeSeason(state)
+    advanceCommerce(state)
     for (const {person, w} of crew) {
       w.energy = 100
       if (!w.hired) continue
-      w.debt += wage
+      w.debt += dailyWage(s,person)
       const paid = Math.min(w.debt, state.silver)
       post(state,'wages',-paid,person.name+' · wages')
       w.debt -= paid
       x.message = person.name + ' received ' + paid + ' silver. Balance due ' + w.debt
     }
+    advanceStaff(state)
+    advanceWorks(state)
+    advanceBranches(state)
     const expired = new Set()
     x.orders = x.orders.filter((o) => {
       if (o.due && o.due <= s.day) {
@@ -375,6 +387,10 @@ function advanceInterval(state, crew, minutes) {
       return true
     })
     settleStalls(state)
+    advanceContracts(state)
+    advanceEchoes(state)
+    advanceVisitors(state)
+    advanceGuild(state)
     arrivals(state,expired)
   }
   x.minute += minutes
@@ -440,7 +456,7 @@ export function delegate(s, id, n, person: Assistant = assistants[0]) {
     a = id === 2 ? 0 : 2
   if (
     !j || id === 3 || // Legacy woodlot jobs can finish. New pickups use paid stock.
-    !w.hired ||
+    !w.hired || onNotice(s,person) ||
     w.debt ||
     !Number.isInteger(n) ||
     n < 1 ||
@@ -480,9 +496,13 @@ export function deliver(state, o) {
     [name] = visitors[i], n = orderCount(o)
   if (!x.orders.includes(o) || !(o.due > s.day)) return ''
   const items = []
+  let grade:number|undefined
   if (i < 2) {
     if (x.goods[i] < n) return ''
+    const grades=lots(s)[9+i].slice(0,n)
+    grade=Math.round(grades.reduce((total,q)=>total+q,0)/n)
     x.goods[i] -= n
+    lots(s)
   } else {
     const pieces = matching(s, i).slice(0, n)
     if (pieces.length < n) return ''
@@ -494,7 +514,7 @@ export function deliver(state, o) {
   const rep = awardStanding(state,o.regionId,orderReward(items))
   if (i<2) utilityTrade(state,1,true)
   else for (const item of items) publicWork(state,item,o.patronId,true)
-  x.deliveries.push({...o,items,day:s.day,standing:rep})
+  x.deliveries.push({...o,items,day:s.day,standing:rep,...(grade!=null && {grade})})
   x.relations[i]++
   x.orders.splice(x.orders.indexOf(o), 1)
   if (o.batches) {
@@ -669,7 +689,7 @@ export function assignments(s) {
 export function assign(s, task, person: Assistant = assistants[0]) {
   init(s)
   const w = worker(s, person)
-  if (!w.hired || w.debt || !task || w.xp < task.min*10 || w.energy < task.energy ||
+  if (!w.hired || w.debt || onNotice(s,person) || !task || w.xp < task.min*10 || w.energy < task.energy ||
       task.inputs.some(([i,n]) => spareStock(s,i) < n) ||
       (task.item && (task.item.id || !s.items.includes(task.item)))) return false
   if (task.item) s.items.splice(s.items.indexOf(task.item),1)

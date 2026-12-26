@@ -54,3 +54,22 @@ for (const [type,count] of [4,3,3,4,3,4].entries()) {
 }
 assert.deepEqual(fs.readdirSync(drawings).sort(),expected.sort())
 console.log('Blueprint cards:',expected.length)
+
+// The reader loads one illustrated plate at a time. Pin the file names
+// so missing or accidentally shipped full-resolution atlases fail here.
+let plateSize=0
+for(const [dir,stems] of Object.entries({
+  echoes:'bridge ford mill road ropes muster patrol hunt hall show heir mending ship flood tent song',
+  estates:'audience book charter estate gate mine proving pupil rivals school supper teaching',
+})) {
+  const expected=stems.split(' ').map(k=>k+'.webp')
+  assert.deepEqual(fs.readdirSync(path.join(root,dir)).sort(),expected.sort())
+  for (const name of expected) {
+    const plate=fs.readFileSync(path.join(root,dir,name))
+    assert.equal(plate.toString('ascii',8,12),'WEBP',name)
+    assert.equal(plate.readUInt32LE(4)+8,plate.length,name)
+    assert(plate.length<200000,name)
+    plateSize+=plate.length
+  }
+}
+console.log('Illustrated letters and house plates:',plateSize,'bytes')

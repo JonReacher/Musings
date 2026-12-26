@@ -1,0 +1,50 @@
+body>dialog:has(#archiveTools) {
+  width:min(690px,95vw);
+}
+#archiveTools,.archivePages {
+  display:flex;align-items:center;gap:10px;margin:8px 0;justify-content:space-between;
+}
+#archiveTools :is(input,select) {
+  min-width:0;width:auto;margin:0;font:500 18px 'EB Garamond',serif;
+  color:#351704;background:#fff2c282;
+  border:1px solid #834008;padding:7px 9px;line-height:1.1;
+  box-shadow:inset 0 0 6px #80370c50;
+}
+#archiveTools input {flex:1 1 57%}
+#archiveTools select {flex:1 1 37%}
+#archiveTools :focus-visible {outline:2px solid #236589;outline-offset:2px}
+.archivePages {font:600 16px 'EB Garamond',serif;text-align:center;color:#542409}
+.archivePages button {font-size:12px;margin:0;min-height:32px;width:auto;padding:5px 11px}
+#collectionShelf .entry {margin:0 0 5px;padding-block:12px;overflow-wrap:anywhere}
+#collectionShelf .entry svg {flex:none}
+body>dialog article.archive:has(#archiveTools)::before {display:none}
+@media(max-width:490px) {
+  body>dialog:has(#archiveTools) {padding-inline:18px}
+  #archiveTools {flex-wrap:wrap}
+  #archiveTools :is(input,select) {flex:1 1 140px}
+  #collectionShelf .entry {padding:10px;gap:10px;letter-spacing:.35px}
+  .archivePages {gap:4px}
+  .archivePages button {font-size:11px;padding:6px}
+}
+
+#desk .recordPages {
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:4px;font:600 15px 'EB Garamond',serif;
+}
+#desk .recordPages .link {width:auto;padding:5px 7px}
+body>dialog:has(#archiveTools) {height:min(810px,95dvh)}
+#collectionShelf .archivePages button {
+  color:#ffedc9;background:linear-gradient(#472511aa,#200d06c9),var(--hide);
+  border:1px solid #733b16;text-shadow:0 1px 2px #000;
+}
+#collectionShelf .archivePages button:disabled {
+  opacity:1;color:#674121;background:#b4712818;border-color:#8b54288a;text-shadow:none
+}
+#collectionShelf .archivePages button:enabled:is(:focus,:hover) {outline:2px solid #2b6074}
+#desk .records p:has(>img[data-buyer-portrait]) {
+  display:flex;align-items:center;text-align:left;gap:10px;
+}
+#desk .records p>img[data-buyer-portrait] {
+  float:none;flex:0 0 auto;margin:0;width:43px;height:54px;
+  object-fit:cover;border-radius:50%;
+}

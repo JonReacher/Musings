@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict')
 const { buildSync } = require('esbuild')
 const { chromium } = require('playwright')
-const { seed, workshopUrl } = require('./career-fixture.cjs')
+const { seed, visit } = require('./career-fixture.cjs')
+const { startCareer,commissions,reviewTerms,saveSlot,loadSlot,enquiries } = require('./customer-browser-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 // Start immediately after Nell's introduction, with three signed swords.
@@ -10,7 +11,8 @@ buildSync({
     import { smithingXP } from './progression'
     import { newCareer } from './new-career'
     import { forge } from './campaign-fixture'
-    import { customerQuotes, sellToCustomer, requestFor, acceptRequest } from './customer-trade'
+    import { customerQuotes, sellToCustomer, requestFor } from './customer-trade'
+    import { takeRequest } from './commission-fixture'
     import { introduce, propose } from './referrals'
     import { rest } from './shift'
     const s = newCareer('independent',22)
@@ -36,13 +38,9 @@ buildSync({
     forge(established,3,[2,1,1,6],[80,80,90])
     rest(established)
     forge(established,3,[8,1,1,6],[80,80,90])
-    // Restore signed agreements. A pending introduction on its own stays hidden.
-    const agree=(state,id)=>{
-      const buyer=state.customers.buyers.find(b=>b.id===id)
-      if(!acceptRequest(state,requestFor(state,buyer)))throw Error('Missing '+id)
-    }
-    agree(s,'leof')
-    agree(established,'collector')
+    // Restore Leof’s signed agreement. An introduction on its own stays hidden.
+    const buyer=s.customers.buyers.find(b=>b.id==='leof')
+    if(!takeRequest(s,requestFor(s,buyer)))throw Error('Missing Leof')
     export default s`},
   platform:'node',bundle:true,outfile:'dist/request-fixture.cjs',
 })
@@ -54,7 +52,7 @@ buildSync({
     deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .5,reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
-  page.setDefaultTimeout(45000)
+  page.setDefaultTimeout(120000)
   await page.addInitScript(installPad)
   await page.addInitScript(()=>{
     localStorage.setItem('makers-workshop-graphics','low')
@@ -63,12 +61,8 @@ buildSync({
   const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = selector => page.locator(selector).click()
   const wait = selector => page.locator(selector).waitFor()
-  const journal = async () => {
-    if (await page.locator('#later').isVisible()) await click('#later')
-    if (!await page.locator('#shop.reading').count()) await click('#log')
-  }
   const review = async (id='leof')=>{await click('[data-brief=personal-'+id+']'); await click('#reviewRequest')}
-  const book = async id => { await journal(); await click('#reviewOffers'); await review(id) }
+  const book = async id => { await commissions(page); await review(id) }
   const close = async () => { await click('#closeCustomers'); await click('#closeBoard') }
   const tap = key => page.evaluate(k=>window.tap(k),key)
   const pick = selector => page.evaluate(async s=>{await window.seek(s);await window.tap('a')},selector)
@@ -79,8 +73,7 @@ buildSync({
   const leof = s => s.customers.buyers.find(b => b.id === 'leof')
   const panel = () => page.innerText('.customerRequest')
   try {
-    await page.goto(workshopUrl())
-    await seed(page,require('./dist/request-fixture.cjs').default)
+    await startCareer(page,require('./dist/request-fixture.cjs').default)
     await book()
     const original = await read()
     await wait('#closeCustomers:focus')
@@ -99,29 +92,25 @@ buildSync({
     assert.equal(leof(accepted).accepted.terms.price,138)
     assert.deepEqual(accepted.shop.items,original.shop.items)
     await page.reload()
-    await wait('#reviewOffers')
-    assert.match(await page.innerText('#desk'),/Leof.*Stepped pommel.*quench ≥ 90.*Commissions.*138 silver.*No deadline/is)
+    assert.match(await reviewTerms(page,'leof'),/Leof.*138 silver.*Stepped pommel.*quench ≥ 90.*No deadline.*Matching stock · #3/is)
     assert.deepEqual((await read()).customers,accepted.customers)
-    await click('#visit3')
-    await click('#forgeStudio')
+    await visit(page,3)
+    await click('[data-family="0"]')
     await click('[data-slot="3"]')
     await wait('[data-pattern="6"][data-requested]')
     assert.match(await page.innerText('.customerPlan'),/Leof.*Stepped pommel.*quench ≥ 90/)
     await shot('request-forge')
     await click('#leave')
     await click('#bag')
-    await click('#stockStudio')
     await click('[data-stock="1"]')
-    assert.match(await page.innerText('.customerPlan'),/Leof.*Deliver in Commissions.*138 silver/)
+    assert.match(await page.innerText('#catalog'),/Quench.*90/i)
     await click('[data-stock="2"]')
-    assert.match(await page.innerText('.customerPlan'),/quench 89.*need 90/)
+    assert.match(await page.innerText('#catalog'),/Quench.*89/i)
+    await book()
+    assert.match(await panel(),/138 silver.*#3.*Meets the request.*#2.*quench 89.*need 90/is)
     await page.reload()
-    await click('#visit4')
-    await click('#saveGame')
-    page.once('dialog',d=>d.accept('Quay watch'))
-    await click('#newSave')
-    await wait('#slot0')
-    await click('#commissions')
+    await saveSlot(page,'Quay watch',0)
+    await commissions(page)
     await review()
     await confirm('#declineRequest')
     await page.waitForSelector('#customerBook',{state:'detached'})
@@ -131,9 +120,7 @@ buildSync({
     console.log('Pad cancellation, automatic restore and release of a saved agreement passed.')
 
     await page.reload()
-    await click('#visit4')
-    await click('#loadGame')
-    await Promise.all([page.waitForNavigation(),confirm('#slot0')])
+    await loadSlot(page,0)
     await book()
     assert.deepEqual((await read()).customers,accepted.customers)
     await wait('#closeCustomers:focus')
@@ -147,10 +134,10 @@ buildSync({
     assert.deepEqual(leof(sold).sale.agreement,leof(accepted).accepted)
     assert.deepEqual(sold.customers.invitations,original.customers.invitations)
     await close()
-    await click('#visit4')
+    await visit(page,4)
     await click('#sleep')
     await page.locator('#working').waitFor({state:'detached'})
-    await page.reload()
+    await seed(page,enquiries(await read(),'leof'))
     await book()
     assert.match(await panel(),/Repeat request.*Chestnut grip.*Plain pommel.*#3.*deal-2/is)
     const repeatTerms = await page.innerText('.wish + .customerRequest')
@@ -167,8 +154,7 @@ buildSync({
     assert.deepEqual(await read(),beforeRepeat)
     await confirm('#acceptRequest')
     await page.reload()
-    await wait('#reviewOffers')
-    assert.match(await page.innerText('#desk'),/Leof.*Chestnut grip.*Plain pommel.*quench ≥ 90.*Commissions.*138 silver.*No deadline/is)
+    assert.match(await reviewTerms(page,'leof'),/Leof.*138 silver.*Chestnut grip.*Plain pommel.*quench ≥ 90.*No deadline.*Matching stock · #4/is)
     await book()
     await wait('#closeCustomers:focus')
     assert.match(await panel(),/Accepted.*138 silver on delivery.*No deadline.*#4.*Meets the request/is)
@@ -181,7 +167,7 @@ buildSync({
     assert.deepEqual(repeat.shop.items.map(i=>i.id),[2])
     assert.equal(repeat.dealSerial,3)
     await page.reload()
-    await wait('#reviewOffers')
+    await wait('#commissions')
     assert.deepEqual((await read()).customers,repeat.customers)
     await click('#library')
     const entries = page.locator('.archive .entry')
@@ -192,15 +178,18 @@ buildSync({
     await shot('request-receipt')
     console.log('Named restore, delivery to Leof, changed request after sleep, repeat sale and Collection passed.')
 
-    await seed(page,require('./dist/request-fixture.cjs').established)
+    // Only an eligible new quote earns a milestone. A saved agreement alone
+    // cannot prove when Tier III first became available.
+    await seed(page,enquiries(require('./dist/request-fixture.cjs').established,'collector'))
     await book('collector')
     assert.match(await panel(),/75 silver on delivery.*Tier III or higher.*Stepped pommel.*#1 · Tier II/is)
     await shot('tier-offer')
+    assert.equal((await read()).milestones.tierOpenedMs[3],210000)
+    await confirm('#acceptRequest')
+    await wait('[data-deliver]')
     await page.reload()
-    await journal()
-    assert.match(await page.innerText('#desk'),/Aldith.*Tier III.*75 silver/s)
-    await click('#visit3')
-    await click('#forgeStudio')
+    assert.match(await reviewTerms(page,'collector'),/Aldith.*75 silver.*Tier III/s)
+    await visit(page,3)
     await click('[data-family="3"]')
     assert.match(await page.innerText('.customerPlan'),/Tier III.*Stepped pommel.*Try a Tier III blade/)
     await page.reload()

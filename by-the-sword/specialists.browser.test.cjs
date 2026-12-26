@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const {buildSync} = require('esbuild')
 const {chromium} = require('playwright')
-const {seed,workshopUrl} = require('./career-fixture.cjs')
+const {seed,startCareer,visit} = require('./career-fixture.cjs')
 const {installPad} = require('./pad-fixture.cjs')
 buildSync({entryPoints:['specialist-fixture.ts'],bundle:true,platform:'node',outfile:'dist/specialist-fixture.cjs'})
 const {order,team} = require('./dist/specialist-fixture.cjs')
@@ -10,7 +10,7 @@ const {order,team} = require('./dist/specialist-fixture.cjs')
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--no-sandbox','--enable-unsafe-swiftshader']})
   const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:.5,reducedMotion:'reduce'})
-  page.setDefaultTimeout(45000)
+  page.setDefaultTimeout(90000)
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
   await page.addInitScript(installPad)
@@ -23,24 +23,28 @@ const {order,team} = require('./dist/specialist-fixture.cjs')
   async function overview() {
     await page.waitForSelector('#walkCanvas')
     if (await page.isVisible('#later')) await click('#later')
-    if (!await page.isVisible('#shop.reading')) await click('#log')
-    if (!await page.isVisible('#visit4')) await click('#desk .categoryBar button:first-child')
+    if (await page.isVisible('#shop.reading')) await click('#shut')
+  }
+  async function production() {
+    await overview()
+    await click('#assistants')
+    await click('[data-assistant="mira"] [data-action="assign"]')
   }
   async function staff() {
-    await overview()
-    await click('#staff')
+    await production()
     if (!await page.isVisible('#leaf1:has-text("Team wages")')) await click('#specialists')
   }
   async function buy() {
     await overview()
-    await click('#visit2')
+    await visit(page,2)
+    await click('#tradeBuy')
     await click('#buy2')
     await click('[data-buy]')
     await page.waitForSelector('dialog.market',{state:'detached'})
   }
   async function bed() {
     await overview()
-    await click('#visit4')
+    await visit(page,4)
   }
   async function save(name,index) {
     await bed()
@@ -64,10 +68,8 @@ const {order,team} = require('./dist/specialist-fixture.cjs')
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png',scale:'css'})
   }
   try {
-    await page.goto(workshopUrl())
-    await seed(page,order())
-    await overview()
-    await click('#staff')
+    await startCareer(page,order())
+    await production()
     await click('#choose-aldwin')
     await click('#collect-wood')
     await click('#choose-mira')

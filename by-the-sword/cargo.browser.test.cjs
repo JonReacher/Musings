@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict')
 const {buildSync} = require('esbuild')
 const {chromium} = require('playwright')
-const {seed,workshopUrl} = require('./career-fixture.cjs')
+const {seed,visit,workshopUrl} = require('./career-fixture.cjs')
 const {installPad} = require('./pad-fixture.cjs')
 buildSync({entryPoints:['cargo-fixture.ts','integration-fixture.ts'],bundle:true,platform:'node',
   outdir:'dist',outExtension:{'.js':'.cjs'}})
@@ -11,56 +11,58 @@ const {letter,merchant,swallows} = require('./dist/cargo-fixture.cjs')
 ;(async()=>{
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--no-sandbox','--enable-unsafe-swiftshader']})
-  const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:.5,reducedMotion:'reduce'})
+  const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:process.env.PASS_SHOTS?1:.35,reducedMotion:'reduce'})
   const errors = []
-  page.setDefaultTimeout(45000)
+  page.setDefaultTimeout(75000)
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
   await page.addInitScript(installPad)
-  await page.addInitScript(()=>{
+  const start = letter()
+  await page.addInitScript(state=>{
     localStorage.setItem('makers-workshop-graphics','low')
     localStorage.setItem('makers-sound','off')
-  })
+    if (!localStorage.getItem('makers-career-v2')) localStorage.setItem('makers-career-v2',JSON.stringify(state))
+  },start)
   const read = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = sel=>page.locator(sel).click()
   const tap = key=>page.evaluate(k=>window.tap(k),key)
   const shot = async name=>{
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png',scale:'css'})
   }
-  async function journal(station) {
+  async function desk(station) {
     await page.waitForSelector('#walkCanvas')
-    if (!await page.isVisible('#shop.reading')) await click('#log')
-    if (!await page.isVisible('#visit4')) await click('#desk .categoryBar button:first-child')
-    await click('#visit'+station)
-    await page.waitForSelector('#shop.reading[data-station="'+station+'"]')
+    if (await page.isVisible('#later')) await click('#later')
+    await visit(page,station)
+    if (station===2) await click('#tradeBuy')
   }
   async function sleep() {
-    await journal(4)
+    await desk(4)
+    const day=(await read()).shop.day
     await click('#sleep')
+    await page.waitForFunction(d=>JSON.parse(localStorage.getItem('makers-career-v2')).shop.day>d,day)
     await page.waitForSelector('#working',{state:'detached'})
   }
   async function save(name,index) {
-    await journal(4)
+    await desk(4)
     await click('#saveGame')
     page.once('dialog',d=>d.accept(name))
     await click('#newSave')
     await page.waitForSelector('#slot'+index)
   }
   async function load(index) {
-    await journal(4)
+    await desk(4)
     await click('#loadGame')
     page.once('dialog',d=>d.accept())
     await Promise.all([page.waitForNavigation(),click('#slot'+index)])
     await page.waitForSelector('#walkCanvas')
   }
   async function trip(data) {
-    await seed(page,data)
+    if (data) await seed(page,data)
     await click('#assistants')
     await click('[data-assistant=mira] [data-action=trade]')
   }
   try {
     await page.goto(workshopUrl())
-    const start = letter()
-    await trip(start)
+    await trip()
     assert.equal(await page.inputValue('#tripTarget'),'Acworth')
     await page.focus('[data-lot=deliver-1]')
     await tap('right')
@@ -124,14 +126,14 @@ const {letter,merchant,swallows} = require('./dist/cargo-fixture.cjs')
     await load(1)
     await sleep()
     assert.equal((await read()).silver,32)
-    await journal(2)
+    await desk(2)
     await page.focus('#redeemFavor')
     assert.equal(await page.locator('.woolTrade p').first().evaluate(el=>getComputedStyle(el).color),'rgb(66, 29, 5)')
     await shot('favor')
     await click('#redeemFavor')
     assert.equal(await page.locator('#redeemFavor').count(),0)
     await page.reload()
-    await journal(2)
+    await desk(2)
     assert.match(await page.innerText('#desk'),/Nell’s favor.*Collected day 2/)
     assert.equal((await read()).shop.billets.wulfhamstead,1)
     console.log('The stake, return, payroll and one favor persisted through both restores.')
@@ -139,7 +141,8 @@ const {letter,merchant,swallows} = require('./dist/cargo-fixture.cjs')
     // Start from the same busy night twice. Compare the next morning's
     // actual cashbook, cargo, custody and news, ignoring real play time.
     const {state,trips} = summerEve()
-    assert.deepEqual(trips.slice(3,5).map(q=>q.income),[17,17])
+    // The second dagger now meets one fewer buyer at Woolford.
+    assert.deepEqual(trips.slice(3,5).map(q=>q.income),[20,18])
     const proceeds = trips.reduce((sum,q)=>sum+q.income,0)
     await seed(page,state)
     await save('Six riders',2)

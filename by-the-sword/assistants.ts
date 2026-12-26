@@ -1,4 +1,6 @@
 import { post } from './cashbook'
+import type { Shop } from './smithy'
+import type { Stage } from './workpiece'
 export const assistants = [
   { id: 'mira', name: 'Mira', role: 'Charcoal burner' },
   { id: 'aldwin', name: 'Aldwin', role: 'Ironworker' },
@@ -9,6 +11,33 @@ export const assistants = [
 ] as const
 export type Assistant = typeof assistants[number]
 export const hireCost = 30, wage = 4
+
+export function dailyWage(s:Shop,person:Assistant) {
+  const a=s.guildStaff?.[person.id]
+  return wage+(a?2*a.rank+a.raises:0)
+}
+
+export function teamWages(s:Shop) {
+  return employed(s).reduce((sum,p)=>sum+dailyWage(s,p),0)
+}
+
+// A kept promise is settled at the deadline. A week still on the books
+// after that is waiting for old work or back pay, never new assignments.
+export function onNotice(s:Shop,person:Assistant) {
+  const week=s.guildStaff?.[person.id]?.bid?.week
+  return !!week && s.day>=week.until
+}
+
+// A specialist can take another station, but their own trade comes more
+// easily. Personal Masterwork still belongs to the player at the Forge.
+export function stageTerms(s:Shop,person:Assistant,stage:Stage) {
+  const a=s.guildStaff?.[person.id]
+  const preferred=a?.stage===stage
+  return !a ? {bonus:0,fine:40} : {
+    bonus:a.rank*3+(preferred?2:0),
+    fine:40-10*(a.rank-1)-Number(preferred)*10,
+  }
+}
 
 // Mira's original fields remain authoritative, including in named saves.
 // Reading a candidate's profile never adds a record to the save.
@@ -32,7 +61,7 @@ export const employed = s => assistants.filter(person => worker(s, person).hired
 
 export function hire(state, person: Assistant) {
   const w = worker(state.shop, person)
-  if (w.hired || !(state.silver >= hireCost)) return false
+  if (w.hired || state.shop.guildStaff?.[person.id]?.away || !(state.silver >= hireCost)) return false
   post(state,'hiring',-hireCost,'Hire '+person.name)
   w.hired = true
   if (person.id !== 'mira') (state.shop.shift.staff ??= {})[person.id] = w
@@ -49,7 +78,7 @@ export function payArrears(state, person: Assistant) {
 
 export function fire(state, person: Assistant) {
   const w = worker(state.shop, person)
-  if (!w.hired || w.queue.length || w.debt) return false
+  if (!w.hired || w.queue.length || w.debt || state.shop.guildStaff?.[person.id]?.bid) return false
   w.hired = false
   return true
 }

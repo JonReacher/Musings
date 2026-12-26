@@ -1,4 +1,6 @@
 import type { Career } from './career'
+import { localCarrier, onTheRoad, postOpen } from './commerce'
+import { cartersPost } from './commerce-book'
 import { type Kingdom } from './atlas/roads'
 import { profiles } from './roster'
 import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
@@ -49,7 +51,7 @@ export function blueprint(d:Pattern, title:string, note:string) {
   return button
 }
 
-export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdom) {
+export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdom, visitForge?:(town:Kingdom)=>void) {
   const s=state.shop!, book=s.discovery!, town=localMarket(state)
   if (!town) return
   const {master,craft}=trades[town]
@@ -60,13 +62,19 @@ export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdo
   document.body.append(dialog)
   dialog.onclose=()=>dialog.remove()
   const tabs=['Local trade','Blueprint archive','Trading rights']
+  if (postOpen(s)) tabs.push('Carters’ post')
   const find=(id:string)=>dialog.querySelector<HTMLButtonElement>('#'+id)!
   function render(page:number,message='') {
-    dialog.innerHTML='<header>'+buyerPortrait(master)+'<div><span>'+town+' · Day '+s.day+'</span><h2 id="exchangeTitle">Craft exchange</h2></div>'+
+    const speaker=page===3 ? localCarrier(state,town)?.id ?? master : master
+    dialog.innerHTML='<header>'+buyerPortrait(speaker)+'<div><span>'+town+' · Day '+s.day+'</span><h2 id="exchangeTitle">Craft exchange</h2></div>'+
       '<strong>'+state.silver+' silver</strong><button id="exitExchange">Close</button></header>'+
       '<div class="exchangeTabs" role="group" aria-label="Exchange pages">'+tabs.map((tab,i)=>'<button id="exchangeTab'+i+'" aria-pressed="'+(i===page)+'">'+tab+'</button>').join('')+'</div>'+
       (message?'<p role="status">'+escape(message)+'</p>':'')+'<div class="exchangeScroll"></div>'
     loadBuyerPortraits(dialog)
+    if (postOpen(s) && onTheRoad(s).some(t=>s.commerce!.carriers![t]!.cargo!.delay)) {
+      find('exchangeTab3').className='cartDelayed'
+      find('exchangeTab3').setAttribute('aria-label','Carters’ post · Delayed cargo')
+    }
     find('exitExchange').onclick=()=>dialog.close()
     tabs.forEach((_,i)=>find('exchangeTab'+i).onclick=()=>render(i))
     const body=dialog.querySelector<HTMLElement>('.exchangeScroll')!
@@ -79,7 +87,24 @@ export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdo
       render(page,(save()===false?'Session only · ':'')+text)
     }
     if (page===0) {
-      body.innerHTML='<h3>'+artisan.name+' · '+craft+'</h3><p>Local merchants pay more for our advanced styles. Show a signed Fine weapon of your own for a lesson. Travelling stock changes at midnight.</p>'
+      body.innerHTML='<div class="exchangeLocal"><h3>'+artisan.name+' · '+craft+'</h3></div>'+
+        '<p>Local merchants pay more for our advanced styles. Show a signed Fine weapon of your own for a lesson. Travelling stock changes at midnight.</p>'
+      if (visitForge) {
+        const visit=document.createElement('button')
+        visit.id='visitForge'
+        visit.textContent='Visit the forge'
+        visit.setAttribute('aria-haspopup','dialog')
+        visit.onclick=()=>{
+          if (!dialog.open || !visit.isConnected || localMarket(state)!==town) return
+          // First restore focus to the map or desk. Only a person present
+          // at this counter may then meet the local smith.
+          dialog.addEventListener('close',()=>{
+            if (localMarket(state)===town) visitForge(town)
+          },{once:true})
+          dialog.close()
+        }
+        body.querySelector('.exchangeLocal')!.append(visit)
+      }
       const offers=localOffers(state)
       const spare=exchangeStock(state)
       if (!offers.length) body.insertAdjacentHTML('beforeend','<p>No new work on the counter today.</p>')
@@ -143,6 +168,8 @@ export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdo
       }
       filter.onchange=displayDrawings
       displayDrawings()
+    } else if (page===3) {
+      cartersPost(state,town,body,finish)
     } else {
       body.innerHTML='<h3>River Gate compact</h3><p>Acworth and Wulfhamstead honour your home seal. Beyond them, town wardens require a sponsor or a charter. A client can vouch for you, and the guild welcomes fine work. Buy charters at home.</p>'
       const towns=(Object.keys(fees) as Kingdom[]).sort((a,b)=>Number(b===target)-Number(a===target)||fees[a]-fees[b])

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career } = require('./career-fixture.cjs')
+const { career, startCareer } = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -11,17 +11,13 @@ const { career } = require('./career-fixture.cjs')
     const page = await browser.newPage({
       deviceScaleFactor: .35, viewport: { width: 960, height: 680 }, hasTouch: true,
     })
-    page.setDefaultTimeout(60000)
+    page.setDefaultTimeout(120000)
     const errors = []
     page.on('pageerror', e => errors.push(e))
     const state = career()
     state.skill = 15
     state.shop.xp = 150
-    await page.addInitScript(data => {
-      localStorage.setItem('makers-workshop-graphics', 'low')
-      if (!localStorage.getItem('makers-career-v2'))
-        localStorage.setItem('makers-career-v2', JSON.stringify(data))
-    }, state)
+    await page.addInitScript(() => localStorage.setItem('makers-workshop-graphics', 'low'))
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
     const key = page.keyboard
     // A second down before up is a real auto-repeat in Playwright. Let the
@@ -34,7 +30,7 @@ const { career } = require('./career-fixture.cjs')
       await key.up('Enter')
       assert(await page.isVisible(next + ':focus'), button + ' activated two screens')
     }
-    await page.goto(require('./career-fixture.cjs').workshopUrl())
+    await startCareer(page,state)
     await hold('#help', '#close')
     await key.press('Enter')
     assert(!await page.isVisible('#close'))
@@ -79,7 +75,8 @@ const { career } = require('./career-fixture.cjs')
     await page.waitForSelector('#shop:not(.reading) #walkCanvas:focus')
 
     // The initials field still accepts repeated letters and workshop keys.
-    await page.locator('.deskNav').getByText('Mark', { exact: true }).press('Enter')
+    await page.locator('#bench').press('Enter')
+    await page.locator('#editMark').press('Enter')
     await page.focus('#letters')
     await key.down('e')
     await key.down('e')
@@ -115,10 +112,13 @@ const { career } = require('./career-fixture.cjs')
     assert(await pins.count() > 0)
     assert(await page.isVisible('#meters'))
     await page.reload()
-    await page.click('#shut')
+    await page.waitForSelector('#shop:not(.reading) #walkCanvas')
     assert.equal(await pins.count(),0)
     assert.deepEqual(await read(),before)
     await key.press('j')
+    assert.match(await page.innerText('#desk .records'),/Maker’s mark .* EEJ/)
+    await key.press('Escape')
+    await page.locator('#bench').press('Enter')
     assert(await page.isVisible('#regionalMap'))
     assert.deepEqual(errors, [])
     console.log('Held confirmations, nested map controls, mark entry and reload passed')

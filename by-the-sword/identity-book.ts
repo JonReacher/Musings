@@ -1,6 +1,6 @@
 import type { Career } from './career'
 import { familyOrder } from './craft'
-import { distinction, focusWindow, markRate, practice } from './identity'
+import { distinction, focusWindow, houseRate, markRate, practice } from './identity'
 import { spread } from './journal'
 import { names } from './marks'
 import { types } from './smithy'
@@ -24,6 +24,11 @@ export function identityBook(state:Career,back:string) {
     return '<tr><th>'+types[type]+'</th><td>'+f.made+'</td><td>'+(rank===4?'Master':rank+'/4')+
       '</td><td>'+f.renown+'</td><td>'+signed(markRate(s,type))+'</td></tr>'
   }).join('')
+  const staff=familyOrder.map(type=>{
+    const h=p.families[type].house
+    return h?'<tr><th>'+types[type]+'</th><td>'+h.sold+'</td><td>'+h.fine+'</td><td>'+h.rough+
+      '</td><td>'+signed(houseRate(s,type))+'</td></tr>':''
+  }).join('')
   const entries=p.recent.map(r=>'<tr><td>'+r.day+'</td><th>'+escape(r.reason)+'</th><td>'+signed(r.change)+'</td></tr>').join('')
   const regions=districts.filter(d=>reputation(state,d.regionId)>0 || d.town==='Acworth')
     .map(d=>d.name+' '+reputation(state,d.regionId)).join(' · ')
@@ -38,5 +43,7 @@ export function identityBook(state:Career,back:string) {
     '<table id="disciplines"><caption>Personal work and public standing</caption><thead><tr><th>Family</th><th>Made</th><th>Practice</th><th>Renown</th><th>Mark</th></tr></thead><tbody>'+rows+'</tbody></table>'+
     '<p>Every four weapons finished by hand earn a practice rank. Each rank saves one stamina and widens timing windows by up to two Smithing levels.</p>'+
     '<p>Mark shows percentage points added to a merchant’s cash rate. Sell sound stock to build trust in an unfamiliar family. A full market still needs time to recover.</p>'+
+    (staff?'<table><caption>House work · Staff and branches</caption><thead><tr><th>Family</th><th>Sold</th><th>Fine</th><th>Rough</th><th>Mark</th></tr></thead><tbody>'+staff+'</tbody></table>'+
+      '<p>Each house sale builds or spends confidence in that line. Rough copies lower future bids. Only your own anvil work changes personal Craft.</p>':'')+
     '<p class="recipeNote">Your specialty follows your last '+focusWindow+' personal finishes. Buyers judge the last '+focusWindow+' public results. You keep mastery and can take other work.</p>'])
 }

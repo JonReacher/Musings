@@ -19,7 +19,8 @@ const views = {
 const directory = process.argv[2]
 
 async function enter(page) {
-  await page.locator('#shut').evaluate((button) => button.click())
+  await page.waitForSelector('#shop:not([hidden])')
+  if (await page.isVisible('#shut')) await page.click('#shut')
   await page.waitForFunction(
     () =>
       window.shot &&

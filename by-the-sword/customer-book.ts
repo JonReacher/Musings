@@ -186,7 +186,8 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
           <br>${area.name} ${b.regionId===river?'renown':'standing'} ${reputation(state,b.regionId)}/${standingLimit(s.handForged,s.priorStanding)} · +${earnedThisWeek(s,b.regionId)}/${weeklyLimit} this week</div></div>
         ${preferredItem==null?servicePanel(state,b,service,sourceDeal):''}
         <div class="requestWhy">Trust ${state.trust?.[b.id] ?? 0}${visit?' · '+escape(visit.reason)+' · Purse '+funds+' silver':''}${b.met?' · First approached on day '+b.met.day:''}</div>
-        ${wish ? '<p class="wish">“'+escape([visit?.line,wish].filter(Boolean).join(' '))+'”</p>' : ''}
+        ${wish && visit?.line ? '<div class="patronWord">“'+escape(visit.line)+'”</div>' : ''}
+        ${wish ? '<p class="wish">“'+escape(wish)+'”</p>' : ''}
         ${exchange}
         ${request && preferredItem==null ? requestPanel(state,b,request,fits,witness) : stockOffer}
         ${message ? '<div role="status">'+message+'</div>' : ''}
@@ -261,8 +262,10 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
       book.querySelector<HTMLButtonElement>('#closeCustomers')!.focus()
     }
     if (request && preferredItem==null) {
+      const gift=treatment(request.visit?.gift)
+      const price=request.price+' silver'+(gift?' and one lot of '+gift.name:'')
       const accept = book.querySelector<HTMLButtonElement>('#acceptRequest')
-      if (accept) accept.onclick = () => confirmAction('Accept '+b.name+'’s request for '+request.price+' silver? '+
+      if (accept) accept.onclick = () => confirmAction('Accept '+b.name+'’s request for '+price+'? '+
         family+' · '+requirements(request)+'. Make for stock. Payment on delivery, no deadline.'+
         (sale || request.copy ? '' : ' This replaces the stock offer.'), () => update(acceptRequest(state,request)))
       book.querySelector<HTMLButtonElement>('#declineRequest')!.onclick = () => confirmAction(
@@ -271,7 +274,7 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
           '? You keep your stock and other work.', () => update(declineRequest(state,request)))
       for (const el of book.querySelectorAll<HTMLButtonElement>('[data-deliver]')) el.onclick = () => {
         const fit = fits[Number(el.dataset.deliver)], guest = audience()
-        confirmAction('Deliver #'+fit.id+' to '+b.name+' for '+request.price+' silver? '+saleType(guest),
+        confirmAction('Deliver #'+fit.id+' to '+b.name+' for '+price+'? '+saleType(guest),
           () => sell(() => deliverRequest(state,fit,guest)))
       }
     }

@@ -1,4 +1,4 @@
-import { assistants, employed, wage, worker, type Assistant } from './assistants'
+import { assistants, dailyWage, employed, onNotice, teamWages, worker, type Assistant } from './assistants'
 import { billet } from './billets'
 import { jobById, type Career } from './career'
 import { groups } from './commission-work'
@@ -33,24 +33,24 @@ export function specialistBook(state:Career, person:Assistant, picker:string, ba
       }).join('')+'</tr>').join('')+'</tbody></table>'
   const lessons = groups(s).filter(g=>g.length===1).map(([piece])=>{
     const {id,stage,material,type,source} = piece
-    const {allowed,minutes,wait,stamina,xp,score} = lessonQuote(s,person,piece)
+    const {allowed,minutes,wait,stamina,xp,score,fine} = lessonQuote(s,person,piece)
     const job = jobById(state,piece.commission?.orderId)
     const name = job?.client ?? visitors[job?.id]?.[0] ?? 'Stock'
     const {bars,charcoal} = forgeCost(type,material-3,!!source)
     return '<p><b>'+types[type]+' #'+id+'</b> · '+name+
       '<br>Paid · '+inputs([[material,bars],[1,charcoal]],source)+'<br>'+
-      (xp ? 'Expected score '+score+' · '+(xp<40?'Common':'Fine')+' at best' :
+      (xp ? 'Expected score '+score+' · '+(xp<fine?'Common':'Fine')+' at best' :
         'First try needs correction. Retry or take over without spending more iron.')+'</p>'+
       action('Train '+person.name+' · '+stage+' #'+id+'<div class="by">'+stamina+' stamina · '+
         (wait ? 'After '+Math.ceil(wait)+' min · ' : '')+minutes+' min → '+finishTime(s,Math.ceil(wait+minutes),true)+'</div>',()=>{
         if (train(s,person,id,stage)) commit(person.name+' assigned to '+stage+' #'+id)
       },allowed,'train'+id)
   }).join('')
-  const training = back+picker+'<p><b>'+person.name+'</b> · '+w.energy+' stamina · '+wage+' silver/day'+
-    (w.debt?' · Pay '+w.debt+' overdue first':'')+'</p>'+
+  const training = back+picker+'<p><b>'+person.name+'</b> · '+w.energy+' stamina · '+dailyWage(s,person)+' silver/day'+
+    (w.debt?' · Pay '+w.debt+' overdue first':'')+(onNotice(s,person)?' · Notice given. See Assistants.':'')+'</p>'+
     (s.shift.benchNote?'<p>'+s.shift.benchNote+'</p>':'')+
     (lessons || '<p>Start a blade at the Forge. Choose <b>Set aside</b> at the stage you want to teach, then return here.</p>')+
-    ratings+'<p>Each attempt earns 10 stage XP. At 40 XP a worker can make Fine pieces.</p>'
+    ratings+'<p>Each attempt earns 10 stage XP. Apprentices can make Fine pieces at 40 XP. At 20 XP talk about advancement in Assistants.</p>'
   const serial = s.serial
   const patterns = (s.patterns ?? []).map(p=>{
     const {crew,inputs:bill,minutes,wait,grade,reason} = copyQuote(s,p)
@@ -83,7 +83,7 @@ export function specialistBook(state:Career, person:Assistant, picker:string, ba
         if (cancelCopy(s,q.copyId)) commit('Waiting copy cancelled · Supplies returned')
       },true,'cancelCopy')
   }
-  return spread(['Training',training],['Master patterns','<p>'+status+'<br>Team wages · '+team.length*wage+' silver at midnight</p>'+
+  return spread(['Training',training],['Master patterns','<p>'+status+'<br>Team wages · '+teamWages(s)+' silver at midnight</p>'+
     (missing.length ? '<p>Still needed · '+missing.join(', ')+'</p>' :
       action('Inventory → Designate as master',inventory,true,'chooseMaster'))+
     '<p>Save a blade you forged entirely by hand. Keep the original or sell it. Only hand work can earn Masterwork. One copy can wait behind another.</p>'+patterns])

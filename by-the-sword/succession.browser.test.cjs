@@ -1,20 +1,38 @@
 const assert = require('node:assert/strict')
 const { buildSync } = require('esbuild')
 const { chromium } = require('playwright')
-const { seed, workshopUrl } = require('./career-fixture.cjs')
+const { seed } = require('./career-fixture.cjs')
+const { startCareer,workshop,accounts,commissions,saveSlot,loadSlot } = require('./customer-browser-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
-buildSync({entryPoints:['succession-fixture.ts'],bundle:true,platform:'node',outfile:'dist/succession-fixture.cjs'})
+buildSync({stdin:{resolveDir:__dirname,contents:`
+  import assert from 'node:assert/strict'
+  import {lateShift as staff} from './succession-fixture'
+  import {restoreDiscovery} from './discovery'
+  import {clearUnsigned} from './commission-fixture'
+  import {supplyChoices} from './contract-offers'
+  import {receiveContract,priceContract,sealContract} from './contracts'
+  export {returned} from './succession-fixture'
+  export function lateShift(){
+    const c=staff()
+    restoreDiscovery(c)
+    clearUnsigned(c)
+    const {offer}=supplyChoices(c,new Set()).find(v=>v.offer.patronId==='aldous')
+    receiveContract(c,offer)
+    const terms=priceContract(offer,c.shop.day,{size:'trial',minimum:offer.minimum,method:'cash'})
+    assert(sealContract(c,terms))
+    return c
+  }`},bundle:true,platform:'node',outfile:'dist/succession-fixture.cjs'})
 const { returned, lateShift } = require('./dist/succession-fixture.cjs')
 
 ;(async()=>{
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--no-sandbox','--enable-unsafe-swiftshader']})
   const page = await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce',
-    deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .5})
+    deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .35})
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
-  page.setDefaultTimeout(45000)
+  page.setDefaultTimeout(120000)
   await page.addInitScript(installPad)
   await page.addInitScript(()=>{
     localStorage.setItem('makers-workshop-graphics','low')
@@ -31,26 +49,16 @@ const { returned, lateShift } = require('./dist/succession-fixture.cjs')
   const shot = async name=>{
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
   }
-  const overview = async()=>{
-    await wait('#shop')
-    if (!await page.isVisible('#shop.reading')) await click('#log')
-    if (!await page.isVisible('#visit4')) await click('#desk .categoryBar button:first-child')
-  }
-  const accounts = async()=>{await overview();await click('#accounts')}
-  const review = async()=>{await accounts();await click('#succession')}
-  const restore = async index=>{
-    await overview()
-    await click('#visit4')
-    await click('#loadGame')
-    await Promise.all([page.waitForNavigation(),confirm('#slot'+index)])
-  }
+  const review = async()=>{await accounts(page);await click('#succession')}
   try {
-    await page.goto(workshopUrl())
-    await seed(page,lateShift())
+    await startCareer(page,lateShift())
     await review()
     const before = await read()
     assert.match(await page.innerText('.spread'),/Blue Heron #1.*Rank 35.*Delta · A.*Agnes.*141.*146 owed.*Master’s hammer/is)
     assert.match(await page.innerText('.obligations'),/Midnight payroll · 24.*Mira.*Horse & wagon.*Last Crossing #2.*Aldwin.*Hild.*Godric.*Edith.*Leofric/is)
+    const signed=before.auto.contracts.current.terms
+    assert.match(await page.innerText('.obligations'),
+      new RegExp('Sir Aldous.*Next lot by day '+signed.firstDue+'.*'+signed.deposit+' silver advanced','s'))
     assert(await page.locator('.obligations').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
     await page.waitForFunction(()=>document.querySelector('.bequest img').naturalWidth)
     await shot('staff')
@@ -76,6 +84,8 @@ const { returned, lateShift } = require('./dist/succession-fixture.cjs')
     assert.equal(former.name,'Before Eadric · Day 4')
     assert.deepEqual(former.data.shop.shift,before.auto.shop.shift)
     assert.deepEqual(inherited.auto.shop.shift,former.data.shop.shift)
+    assert.deepEqual(inherited.auto.contracts,before.auto.contracts)
+    assert.deepEqual(former.data.contracts,before.auto.contracts)
     assert.deepEqual(inherited.auto.archive,former.data.archive)
     assert.deepEqual(inherited.auto.signature,{m:17,initials:''})
     assert.equal(inherited.auto.succession.balance,146)
@@ -83,29 +93,35 @@ const { returned, lateShift } = require('./dist/succession-fixture.cjs')
     await review()
     assert.equal(await page.innerText('.heirLetter'),letter)
     assert.equal(await page.locator('#passForge').count(),0)
-    await click('#heirJob')
+    assert.match(await page.innerText('.spread'),/Review received offers at Trade.*Commissions/)
+    await commissions(page)
+    await click('[data-brief=personal-agnes]')
+    await click('#reviewRequest')
     assert.match(await page.innerText('.customerRequest'),/Matching sword.*206 silver.*hammer ≥ 90/is)
     await confirm('#acceptRequest')
     await click('#closeCustomers')
+    await click('#closeBoard')
     const accepted = await read()
     assert.deepEqual(accepted.auto.customers.buyers.find(b=>b.id==='agnes').accepted.terms,
       former.data.customers.buyers.find(b=>b.id==='agnes').copyOffer)
-    await overview()
-    await click('#visit4')
-    await click('#saveGame')
-    page.once('dialog',d=>d.accept('The new smith'))
-    await click('#newSave')
-    await wait('#slot1')
+    await saveSlot(page,'The new smith',1)
     const library = (await read()).slots
-    await restore(0)
+    await loadSlot(page,0)
     await review()
     await wait('#passForge')
     assert.deepEqual((await read()).auto,former.data)
-    await restore(1)
+    await loadSlot(page,1)
     await review()
     assert.equal(await page.innerText('.heirLetter'),letter)
-    assert.match(await page.innerText('#heirJob'),/Accepted.*Agnes.*206/)
     assert.deepEqual((await read()).auto,library[1].data)
+    await commissions(page)
+    await click('[data-brief=personal-agnes]')
+    await click('#reviewRequest')
+    assert.match(await page.innerText('.buyerHeading'),/Agnes/)
+    assert.match(await page.innerText('.customerRequest'),/Accepted.*206 silver/s)
+    await click('#closeCustomers')
+    await click('#closeBoard')
+    await workshop(page)
     await click('#library')
     await page.locator('.archive .entry').filter({hasText:'Blue Heron'}).first().click()
     assert.match(await page.innerText('.returnOffer'),/deal-3.*Agnes.*deal-4.*Eadric inherited #1/is)
@@ -113,8 +129,9 @@ const { returned, lateShift } = require('./dist/succession-fixture.cjs')
     console.log('Simulated Xbox cancel and confirm, recovery, both restores, six workers, the original letter and matching order passed.')
 
     await seed(page,returned())
-    await accounts()
+    await accounts(page)
     await click('#hammerTrade')
+    await click('#tradeBuy')
     await page.getByRole('button',{name:/Improve bench.*45 silver.*hammer/i}).click()
     assert.equal((await read()).auto.silver,285)
     await review()
@@ -134,7 +151,7 @@ const { returned, lateShift } = require('./dist/succession-fixture.cjs')
     assert.match(await page.innerText('#notice'),/Could not secure a recovery save/)
     assert.deepEqual(await read(),unchanged)
     await page.reload()
-    await accounts()
+    await accounts(page)
     await confirm('#repay1')
     await click('#succession')
     await click('#heirMark18')

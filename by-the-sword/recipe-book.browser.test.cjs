@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, seed, workshopUrl } = require('./career-fixture.cjs')
+const { career, seed, startCareer, visit } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 ;(async () => {
@@ -9,7 +9,8 @@ const { installPad } = require('./pad-fixture.cjs')
     args:['--no-sandbox','--enable-unsafe-swiftshader'],
   })
   try {
-    const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:.5})
+    const page = await browser.newPage({reducedMotion:'reduce',viewport:{width:1280,height:720},deviceScaleFactor:.5})
+    page.setDefaultTimeout(90000)
     const errors = []
     page.on('pageerror',e=>errors.push(e.message))
     await page.addInitScript(installPad)
@@ -18,7 +19,7 @@ const { installPad } = require('./pad-fixture.cjs')
     const click = selector=>page.locator(selector).click()
     const journal = async ()=>{
       await page.waitForSelector('#walkCanvas')
-      if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
+      if (!await page.isVisible('#shop.reading')) await click('#bench')
       await page.waitForSelector('#recipeBook')
     }
     const tap = key=>page.evaluate(k=>window.tap(k),key)
@@ -27,12 +28,12 @@ const { installPad } = require('./pad-fixture.cjs')
     const state = career()
     state.shop.xp = 90
     state.shop.shift.visitDay = 1
-    await page.goto(workshopUrl())
-    await seed(page,state)
+    await startCareer(page,state)
     await journal()
     const before = await read()
-    await page.keyboard.press('q')
-    await page.waitForSelector('#recipeBook.lit')
+    await page.focus('#recipeBook')
+    await page.keyboard.press('Enter')
+    await page.waitForSelector('.weaponCosts')
     assert.deepEqual(await rows('.weaponCosts'),[
       ['I Wrought iron','40','60','80'],['II Iron','50','70','90'],
       ['III Steel','60','80','100'],['IV Fine steel','70','90','110'],
@@ -54,10 +55,10 @@ const { installPad } = require('./pad-fixture.cjs')
     await page.evaluate(()=>window.sample())
     await tap('lt')
     await page.waitForSelector('[aria-controls="leaf0"]:focus')
-    await tap('rb')
-    await page.waitForSelector('#advice')
-    await tap('lb')
-    await page.waitForSelector('#recipeBook.lit')
+    await tap('rt')
+    await page.waitForSelector('[aria-controls="leaf1"]:focus')
+    await tap('lt')
+    await page.waitForSelector('[aria-controls="leaf0"]:focus')
     for (const [width,height] of [[1280,720],[800,520],[390,844]]) {
       await page.setViewportSize({width,height})
       assert(await page.locator('.scrollDesk').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
@@ -74,12 +75,16 @@ const { installPad } = require('./pad-fixture.cjs')
     state.shop.billets = {acworth:1}
     await seed(page,state)
     await journal()
-    await click('#visit3')
     await click('#recipeBook')
     assert.equal((await rows('.refineCosts'))[0][0],'4 Charcoal')
     assert.match(await page.innerText('#leaf1'),/5 stamina/)
-    await page.getByRole('button',{name:'Forge',exact:true}).click()
-    await click('#forgeStudio')
+    await visit(page,2)
+    await page.evaluate(()=>window.sample())
+    await tap('rb')
+    await page.waitForSelector('#tradeBuy.lit')
+    await tap('lb')
+    await page.waitForSelector('#tradeInventory.lit')
+    await visit(page,3)
     await click('[data-family="0"]')
     for (let i=0;i<4;i++) await click('[data-pattern="1"]')
     assert(await page.isDisabled('#makeA'))

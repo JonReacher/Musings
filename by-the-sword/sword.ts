@@ -1,28 +1,11 @@
-import { treatment } from './rare-stock'
+import { treatment, type Technique } from './rare-stock'
 import { knifeType, shortBlade } from './craft'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-export const emblems=[
-[[10,22],[38,32],[50,49],[62,32],[90,22],[64,55],[50,81],[36,55],[10,22]],
-[[50,9],[60,40],[88,50],[60,60],[50,91],[40,60],[12,50],[40,40],[50,9]],
-[[19,77],[19,41],[35,55],[50,17],[65,55],[81,41],[81,77],[19,77]],
-[[12,70],[34,31],[45,50],[58,19],[88,70],[12,70]]]
+import { emblems } from './marks'
+export { emblems }
 export const sun={value:0}
 export { names } from './marks'
-emblems.push(...[
-'50,90 50,61 20,45 12,23 40,34 50,9 60,34 88,23 80,45 50,61 50,90',
-'61,9 17,56 44,56 34,91 83,39 55,39 61,9',
-'68,11 39,14 18,34 16,62 35,84 60,88 82,72 56,73 38,53 44,29 68,11',
-'10,14 43,33 57,33 90,14 79,61 50,89 21,61 10,14',
-'19,15 81,15 19,85 81,85 19,15',
-'50,8 62,27 84,25 74,47 91,65 64,67 50,91 36,67 9,65 26,47 16,25 38,27 50,8',
-'47,11 47,63 13,65 26,83 73,83 88,65 60,63 47,11',
-'50,8 84,39 50,90 16,39 50,8 50,90',
-'50,87 11,45 18,21 37,17 50,32 63,17 82,21 89,45 50,87',
-'50,9 23,45 36,45 13,76 44,76 50,92 56,76 87,76 64,45 77,45 50,9',
-'23,86 23,16 79,50 23,86 79,16 79,86',
-'50,83 18,66 10,32 36,48 50,12 64,48 90,32 82,66 50,83'
-].map(s=>s.split(' ').map(a=>a.split(',').map(Number))))
 // Tile of scuffs, pits and fine directional grain, fixed to the object.
 function wearMap(){
 const canvas=document.createElement('canvas');canvas.width=canvas.height=1024
@@ -40,11 +23,14 @@ ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rand()**4*160,y+(rand()-.5)*(i<2000
 let t=new T.CanvasTexture(canvas);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t}
 const wear={value:wearMap()}
 const age={value:0}
+const grain:Record<Technique,number>={braid:1,seam:2,shell:3,bands:4,lattice:5,twist:6,serpent:7,raven:8,river:9}
 function alloy(hex,mode=0){
-return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{age,tint:{value:new T.Color(hex)},sun,mode:{value:mode},wear},
-vertexShader:`varying vec3 n,p;void main(){
+return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{age,tint:{value:new T.Color(hex)},sun,mode:{value:mode},wear,grain:{value:0}},
+vertexShader:`varying vec3 n,p;varying float across;void main(){
+across=uv.y;
 n=normalMatrix*normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-fragmentShader:`varying vec3 n,p;uniform vec3 tint;uniform float sun,mode,age;uniform sampler2D wear;
+fragmentShader:`varying vec3 n,p;uniform vec3 tint;uniform float sun,mode,age,grain;uniform sampler2D wear;
+varying float across;
 float band(float x,float w){return exp(-x*x*w);}
 void main(){
 vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
@@ -62,6 +48,36 @@ if(mode==2.)v*=.82+.14*sin(p.y*380.+sin(p.x*21.));
 if(mode==3.)v*=.86+.21*sin(p.y*185.+sin(p.x*6.+sin(p.y*39.))*4.);
 vec3 col=tint*v*max(.12,1.+scuff*1.25)+vec3(1.,.31,.07)*fire;
 if(mode==1.)col=tint*(.32+.82*max(.0,N.y+.4))*(1.+scuff*2.9)+vec3(.11,.12,.13)*band(x-.45,13.)*(.45+scuff*2.)+vec3(.11,.033,.008)*fire;
+// All markings follow the object and share its existing draw call.
+// The transverse coordinate follows a curved blade, axe or spearhead.
+if(grain>0.){
+ float l=p.x, y=across, t=l*35., h=p.y*42.;
+ float cut=0.;
+ if(grain==1. || grain==5.) {
+   float crossed=max(cos(t+h),cos(t-h));
+   cut=grain==1. ? sin(t+sin(h)*3.) : crossed;
+   col=mix(col*.21,tint*(.47+v),smoothstep(-.36,.8,cut));
+ }else if(grain==2.){
+   float line=abs(y)-.186+.014*sin(l*10.)+.009*sin(l*23.);
+   col=col*(.66+.53*smoothstep(-.02,.02,line))+vec3(.42,.53,.62)*band(line,5200.);
+ }else if(grain==3.){
+   float flutes=cos(atan(p.z,l)*19.+p.y*3.);
+   col=col*(.74+.28*flutes)+tint*.44*smoothstep(.6,.93,flutes);
+ }else if(grain==4.){
+   float ring=abs(abs(p.y)-.14);
+   col=col*(1.-.82*smoothstep(.055,.078,ring))+tint*.5*band(ring-.066,5000.);
+ }else if(grain==8.){
+   float distance=abs(y-.12*sin(p.y*3.));
+   float feather=cos(abs(h)-5.3*distance+.4*sin(h));
+   col*=.14+smoothstep(-.56,.25,feather)*smoothstep(.034,.115,distance);
+   col+=tint*.23*band(distance-.082,820.);
+ }else{
+   if(grain==6.) cut=cos(l*16.+abs(y)*46.+.25*sin(t));
+   if(grain==7.) cut=cos(y*76.+5.*sin(l*5.)+.4*sin(t));
+   if(grain==9.) cut=cos(y*99.+6.*sin(l*3.+sin(y*22.))+1.5*sin(l*12.+y*65.));
+   col=col*(.85+.42*cut)+vec3(.61,.71,.85)*.37*smoothstep(.42,.98,cut);
+ }
+}
 float tarnish=clamp(.45+2.2*c+1.2*b+.14*sin(p.x*27.+sin(p.y*44.)),0.,1.);
 vec3 patina=mix(vec3(.103,.095,.085),vec3(.042,.021,.012),tarnish);
 if(mode!=1.)col=mix(col,(patina+.22*col)*(1.+scuff*1.9),age);
@@ -121,7 +137,7 @@ function profile(id:number,short=false,knife=false){
      const section=knife ? knifeCross : cross
      for(const [y,z] of [section[j],section[j+1]]){
        points.push([x,center+offset+y*span,z*face*s])
-       uv.push((.32-Math.abs(y))*scale,0)
+       uv.push((.32-Math.abs(y))*scale,y)
      }
    }
    const g=ribbon(points)
@@ -161,20 +177,23 @@ strip.push(x+u*.135,r*Math.cos(theta),r*Math.sin(theta))}}
 function grid(verts,n,m){
 let g=new T.BufferGeometry(),idx=[]
 for(let i=n;i<verts.length/3;i++)if(i%n)idx.push(i-n-1,i-1,i,i-n-1,i,i-n)
-g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();add(g,m)}
+g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals()
+add(g,m)}
 grid(strip,11,leather)
 for(let x of [-4.395,-2.536]){
 spun([[-.12,0],[-.12,.213],[-.09,.23],[-.074,.228],[-.068,.211],[.064,.205],[.079,.22],[.09,.22],[.105,.196],[.105,0]],silver,x)}
 const guardStart=sword.children.length
 const arc=y=>-2.37+.205*y*y
 const width=y=>.096+.134*Math.exp(-y*y*3.1)+.038*Math.pow(y/1.58,12)
-let guard=[]
+let guard=[],guardUV=[]
 for(let j=-90;j<=90;j++){
 let y=j*1.58/90,r=width(y),cap=Math.min(1,(90-Math.abs(j))*.46)
 for(let i=0;i<=48;i++){
 let t=i*Math.PI/24,curve=x=>Math.sign(x)*Math.pow(Math.abs(x),.52)
+guardUV.push(0,curve(Math.cos(t)))
 guard.push(arc(y)+r*curve(Math.cos(t))*cap,y,(r*.62+.048)*curve(Math.sin(t))*cap)}}
 grid(guard,49,silver)
+sword.children[guardStart].geometry.setAttribute('uv',new T.Float32BufferAttribute(guardUV,2))
 const wires:T.TubeGeometry[]=[]
 for(let f of [-1,1]){
 for(let side of [-1,1]){
@@ -194,11 +213,13 @@ const tex=new T.CanvasTexture(seal);tex.colorSpace=T.SRGBColorSpace
 for(let f of [-1,1]){
 ring(-4.7,0,.22*f,.219,.013,bright)
 const face=add(new T.CircleGeometry(.209,64),new T.MeshBasicMaterial({map:tex}),-4.7,0,.232*f)
-face.rotation.y=f===1?0:Math.PI;face.rotation.z=.53*f
+// Rotate the lettering inside the rim before stretching the pommel.
+face.geometry.rotateZ(.53*f)
+face.rotation.y=f===1?0:Math.PI
 }
 
 const originals=sword.children.slice()
-const accents=alloy(0xe2aa58),cloth=alloy(0x72241e,1)
+const accents=alloy(0xe2aa58),cloth=alloy(0x72241e,1),socket=alloy(0xb3c4bc)
 const hues=[0x49312b,0x783520,0x245451,0x674624,0x272343,0x98917b,0x343d20,0x171620,0x861e0e,0x224372]
 const trim=[0xbab9b6,0xb9ac99,0x859497,0xb39564,0xd7c294,0x988b77,0xbb7445,0x505a75,0xce7643,0xffd776]
 const faces=[0xc1c7ce,0x829595,0xa1b2bc,0xd6bf97,0xe6d5aa,0x989fa7,0xb8a388,0x565877,0xce9478,0xdadced]
@@ -259,19 +280,25 @@ if(classic){
  frontBand.position.x=front
  for(const o of originals.slice(sealStart)){
  o.position.x=knife?-3.3:short?-3.7:-4.7
- o.scale.y=.94+a*.06;o.material=o===originals[sealStart]?accents:o.material}
+ // The lathe is rotated onto its face. Stretch its height with the seal,
+ // keeping the signed disc clear of the metal on all ten pommels.
+ if(o===originals[sealStart]){o.scale.z=.94+a*.06;o.material=accents}
+ else o.scale.y=.94+a*.06}
  for(let i=1;i<=h%4;i++){
  const x=(front+rear)/2+(i-(h%4+1)/2)*.28
  ring(x,0,0,.2,.018,bright);sword.children.at(-1).rotation.y=1.57;sword.children.at(-1).userData.slot=2}
  if(g>1)for(const side of [-1,1]){
  oval(-2.37+.51*sweep-cut,side*guard.scale.y*1.56,0,.15,.13,.14,accents);sword.children.at(-1).userData.slot=1}
-}else buildRelic(type,b,g,h)
+}else buildRelic(type,b,g,h,extra==='bands')
 steel.uniforms.tint.value.set([faces[b-1],0x647589,0xb6aa94][finish])
 steel.uniforms.mode.value=[0,2,3][finish]
 const facing=treatment(extra)
+for(const material of [steel,leather,silver,accents,channel])material.uniforms.grain.value=0
 if(facing){
- const material={Edge:steel,Grip:leather,Guard:silver,Pommel:accents}[facing.use]
+ const material={Edge:steel,Head:socket,Grip:leather,Guard:silver,Pommel:accents}[facing.use]
  material.uniforms.tint.value.set(facing.tint)
+ if(extra&&Object.hasOwn(grain,extra))material.uniforms.grain.value=grain[extra as Technique]
+ if(classic&&material===steel&&extra!=='seam')channel.uniforms.grain.value=steel.uniforms.grain.value
 }
 const sealKey=JSON.stringify([mark,initials,parts[3]])
 if(lastSeal===sealKey)return
@@ -291,10 +318,9 @@ ctx.fillStyle='#eee2cc';ctx.font='bold 31px Georgia,serif';ctx.textAlign='center
 ctx.restore();tex.needsUpdate=true}
 
 // Keep prior symbol indices stable for pieces saved before the career update.
-emblems.push([[50,15],[86,79],[14,79],[50,15]],[[50,9],[81,50],[50,91],[19,50],[50,9]],[[18,80],[18,25],[82,25],[82,80],[18,80]])
 
 // Miniature fantasy props. Each mesh carries its gallery slot for isolated renders.
-function buildRelic(type,b,g,h){
+function buildRelic(type,b,g,h,banded=false){
  const staff=type===2
  const stem=staff?2.24:3.94
  function mesh(geo,m,x,y,slot,z=0){
@@ -311,19 +337,24 @@ function buildRelic(type,b,g,h){
  band((stem-4.82)/2,r,stem+4.82,leather)
  band(-4.79,r+.055,.27,silver)
  for(let i=0;i<g+1;i++)band(-4.38+i*.29,r+.018,.056,silver)
- for(const x of [-1.76,stem-.18])band(x,r+.065,.21,silver)
+ band(-1.76,r+.065,.21,silver)
+ if(banded)band(staff?1.78:type===1?2.78:2.16,r+.101,.50,socket,0)
+ else band(stem-.18,r+.065,.21,silver)
  // Loft paired faces between two outlines, with a separate highlight band.
  // All bands share exact boundary samples so they stay joined when rotated.
  function panel(sample,sections,materials,angle=0){
    const rows=Array.from({length:65},(_,i)=>sample(i/64))
    for(const face of [-1,1])for(let j=0;j<materials.length;j++){
-     const points=[]
+     const points=[],uv=[]
      for(const [x,y,X,Y,z] of rows){
        for(const [t,height] of [sections[j],sections[j+1]]){
          points.push([x+(X-x)*t,y+(Y-y)*t,face*z*height])
+         uv.push(0,t*.32)
        }
      }
-     mesh(ribbon(points),materials[j],0,0,0).rotation.x=angle
+     const surface=ribbon(points)
+     surface.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+     mesh(surface,materials[j],0,0,0).rotation.x=angle
    }
  }
  function cubic(a,b,c,d,t){

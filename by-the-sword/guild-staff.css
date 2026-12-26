@@ -1,0 +1,76 @@
+body>dialog#staffCareer {
+  width:min(918px,96vw);max-width:96vw;max-height:94dvh;overflow:auto;overflow-wrap:anywhere;
+  padding:7px;font:clamp(17px,1.46vw,21px)/1.23 "EB Garamond",Georgia,serif;
+  background:var(--case);color:#eedfc0;box-shadow:var(--gold-rule),0 18px 65px #0009;
+}
+body>dialog#staffCareer::backdrop {background:#0e0906c7;backdrop-filter:none}
+#staffCareer :is(h2,h3,small) {font-family:Cinzel,serif;margin:0;line-height:1.22}
+#staffCareer :is(h2,h3) {font-size:clamp(23px,2vw,29px)}
+#staffCareer small {font-size:13px;letter-spacing:1px;display:block}
+#staffCareer :is(button,select) {
+  font:600 17px/1.12 "EB Garamond",serif;min-width:0;min-height:40px;padding:9px 13px;
+  color:#ffebbf;background:#41291a;border:1px solid #997042;white-space:normal;cursor:pointer;
+}
+#staffCareer button:disabled {opacity:.56;cursor:default}
+#staffCareer :is(button:enabled:hover,select:hover) {filter:brightness(1.24)}
+#staffCareer :is(button,select):focus-visible {outline:2px solid #ffc767;outline-offset:-3px}
+#staffCareer :is(.staffHead,.staffTabs,.staffHero,.staffRatings) {display:flex;align-items:center}
+#staffCareer .staffHead {gap:18px;padding:8px 20px}
+#staffCareer .staffHead strong {margin-left:auto;color:#ffdc97}
+#staffCareer .staffTabs button {flex:1;background:#130e0c9c;border-inline:none;border-block-color:#967342}
+#staffCareer .staffTabs button[aria-pressed=true] {background:#51351fd9;box-shadow:inset 0 -3px #e5b15b}
+#staffCareer [role=status] {background:#343a21;color:#fff1c2;padding:8px 18px}
+#staffCareer .staffBody {display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr)}
+#staffCareer .staffBody>div {padding:clamp(16px,1.9vw,28px)}
+#staffCareer .staffLeft {background:linear-gradient(145deg,#463325bd,#19140ee8)}
+#staffCareer .staffLeft p {margin:.6em 0;color:#ecd7b6;text-wrap:pretty}
+#staffCareer .staffHero {gap:18px}
+#staffCareer .staffHero strong {font-size:38px;color:#fcda98}
+#staffCareer .staffHero p {margin:0;font-size:.94em}
+#staffCareer .staffPhoto {
+  position:relative;display:grid;place-items:center;aspect-ratio:4/5;width:min(52%,170px);
+  overflow:hidden;border:2px solid #352112;box-shadow:0 0 0 1px #eebb6a,0 3px 10px #0009;
+}
+#staffCareer .staffPhoto span {font:600 36px Cinzel,serif}
+#staffCareer .staffPhoto img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 24%}
+#staffCareer .staffRatings {margin-top:19px;text-align:center;gap:5px}
+#staffCareer .staffRatings div {flex:1;padding:7px 2px;border:1px solid #523827;background:#170f0b99}
+#staffCareer .staffRatings .preferred {color:#ffda95;border-color:#bd8d47;background:#503523}
+#staffCareer .staffRecord {font-size:.95em;border-top:1px solid #936e43;padding-top:9px}
+#staffCareer .staffTerms {color:#321805;background:var(--page);box-shadow:inset 0 0 26px #65350b96}
+#staffCareer .staffTerms small {color:#632e09;font-weight:700}
+#staffCareer .staffTerms p {color:inherit;margin:.7em 0;text-wrap:pretty}
+#staffCareer blockquote {font:italic 1.1em/1.2 "EB Garamond",serif;margin:.53em 0 .84em;padding-left:13px;border-left:2px solid #874417}
+#staffCareer .staffTerms :is(button,select) {width:100%;font-size:1em}
+#staffCareer .staffTerms button {background:linear-gradient(#664126,#331b11);border-color:#632d0a}
+#staffCareer .staffTerms label {display:block;margin:.8em 0 .24em}
+#staffCareer .staffTerms select {background:#ffe6ac96;color:#371604}
+#staffCareer .staffTerms select:focus-visible {outline-color:#4a2108}
+#staffCareer .staffTerms .staffReason {color:#721b08;font-weight:600}
+#staffCareer .staffTerms .staffNote {font-size:.94em;line-height:1.19;margin-bottom:0}
+#staffCareer .staffTerms .staffGain {font-size:1.16em;font-weight:600}
+#staffCareer .staffAnswers {display:grid;gap:7px;grid-template-columns:1fr 1fr}
+#staffCareer #releaseStaff {color:#671d0d;border-color:#8b361d;background:#ffdda380}
+@media (max-width:790px) {
+  #staffCareer .staffHead {gap:10px;padding:7px 13px}
+  #staffCareer .staffBody>div {padding:13px}
+  #staffCareer .staffRatings small {font-size:12px;letter-spacing:0}
+  #staffCareer .staffHero {gap:12px}
+  #staffCareer .staffAnswers button {font-size:16px;padding:8px}
+}
+@media (max-width:650px) {
+  #staffCareer .staffBody {grid-template-columns:minmax(0,1fr)}
+  #staffCareer .staffHead {flex-wrap:wrap;gap:5px}
+  #staffCareer .staffHead button {margin-left:auto}
+  #staffCareer .staffHead :is(span,strong) {order:1;font-size:16px}
+  #staffCareer .staffTabs button {min-height:50px;font-size:16px;padding:5px}
+  #staffCareer .staffPhoto {width:83px}
+  #staffCareer .staffHero {justify-content:center;gap:23px}
+  #staffCareer .staffHero strong {font-size:26px}
+  #staffCareer .staffLeft p {margin:7px 0 0}
+  #staffCareer .staffRatings {margin-top:12px}
+}
+@media (max-width:390px) {
+  #staffCareer .staffHead strong {width:100%;margin:0}
+  #staffCareer .staffAnswers {grid-template-columns:minmax(0,1fr)}
+}

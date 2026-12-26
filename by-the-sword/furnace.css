@@ -26,6 +26,11 @@ body:has(#shop.reading .furnace) > header {display:none}
 #desk .furnace #shut {justify-self:start;padding-inline:2vw}
 #desk .furnace .processOptions button {display:flex;align-items:center;gap:12px;text-align:left;justify-content:space-between;font:clamp(17px,1.35vw,23px)/1 'EB Garamond';padding:3px 10px}
 #desk .furnace .processOptions button span:nth-child(2) {margin-right:auto}
+#desk .furnace .recipeHeading {display:flex;align-items:center;justify-content:space-between;gap:5px}
+#desk .furnace #openHearth {
+  padding:6px 12px;background:linear-gradient(110deg,#773b22,#422413);
+  color:#ffe6ae;border-color:#d89d50;font:600 clamp(14px,1.1vw,18px) Cinzel,serif;
+}
 #desk .furnace .processOptions em {display:block;font:clamp(15px,1.1vw,20px)/1.12 'EB Garamond';color:#e1c7a3}
 #desk .furnace .processOptions .supplyIcon {--size:clamp(35px,3.1vw,54px)}
 #desk .furnace button.chosen {border-color:#e2b672;background:#503820;box-shadow:inset 4px 0 #f4c370}

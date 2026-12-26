@@ -167,7 +167,7 @@ export function resolveGrind(state, id: number, trace: Trace, save: () => void) 
 // challenge, three passes and cap. Missing traces never grant another retry.
 export function stockPass(shop: Shop, item) {
   const record = item?.edgePasses
-  if (!record || !shop.items.includes(item) || !item.results?.grind ||
+  if (!record || shop.grounds?.display?.includes(item.id) || !shop.items.includes(item) || !item.results?.grind ||
       item.results.grind.score >= 90 || record.passes?.length !== 3 ||
       !record.settings || !Number.isInteger(record.ceiling)) return
   const { settings, passes, ceiling } = record

@@ -6,11 +6,13 @@ import { quenchWindow } from './heat'
 import type { Practice } from './station-lesson'
 import { practiseHammer } from './hammer-ui'
 import { practiseWheel } from './grind-ui'
-import { forgeCost, level, ready, type Shop } from './smithy'
-import { localStock, forageOffer, nellOrder } from './supplies'
+import { forgeCost, level, ready, spend, type Shop } from './smithy'
+import { smithingXP } from './progression'
+import { localStock, forageOffer, nellOrder, supplies, supplyOffer } from './supplies'
+import { toolBid } from './merchant'
 import { billets, bundles } from './billets'
 import { jobs, offers, orderCount } from './shift'
-import { toolQuote } from './toolGoods'
+import { promisedTools, toolQuote } from './toolGoods'
 import { lessonTiming, stages } from './workpiece'
 import { pattern } from './hammer'
 import { wheelBands, sweepMs } from './grind'
@@ -61,6 +63,39 @@ export function workshopTask(s: Shop): [number,string] | undefined {
 }
 
 type Task = [number,string,string?]
+const sellStep = (i:number) => i===1 ? 'sellShoes' : 'sellBatch'
+
+// A quiet morning needn't wait on a letter. Price the shortest practice run
+// using today's stock, grades and XP, keeping the iron for the first knife.
+function knifePractice(state): Task | undefined {
+  const s:Shop = state.shop
+  if (!s.xpCurve || level(s) >= knifeDifficulty) return
+  const nails = jobs[0], trial = {...s}
+  spend(trial,nails.energy,nails.xp,true,nails.mastery)
+  const gain = trial.xp-s.xp
+  if (gain<=0) return
+  const batches = Math.ceil((smithingXP(knifeDifficulty)-s.xp)/gain)
+  const target = ' to reach Smithing '+knifeDifficulty+' for a knife.'
+  const now = Math.min(batches,Math.floor(s.stock[2]/nails.ore),Math.floor(s.stamina/nails.energy))
+  if (now) return [3,'Forge → Tools. Make '+now*nails.count+' nails'+
+    (now<batches?' now and '+(batches-now)*nails.count+' more later':'')+target,'nails']
+  const ore = Math.min(batches*nails.ore,localStock(s).metal)
+  if (!ore) return
+  const cost = supplyOffer(state,supplies[0],ore).price
+  const aim = ' Make '+batches*nails.count+' nails'+target
+  if (state.silver>=cost) return [2,'Buy '+ore+' iron ore at Trade for '+cost+' silver.'+aim,'ore']
+  // Prefer the nail rack. Edwin may be counting on those shoes.
+  if (s.apprentice?.edwin==='accepted' && s.shift.goods[1]>=jobs[1].count)
+    return [8,'Deliver Edwin’s horseshoes at Trade → Commissions to pay for more ore.']
+  for (const i of [0,1]) {
+    const job = jobs[i], room = toolBid(s,i,1).remaining
+    for (let n=1;n<=room && n*job.count<=s.shift.goods[i];n++) {
+      const {sale}=toolBid(s,i,n)
+      if (state.silver+sale>=cost) return [5,'Sell '+n*job.count+' '+job.name.toLowerCase()+
+        ' in Inventory for '+sale+' silver, then buy '+ore+' ore at Trade.'+aim,sellStep(i)]
+    }
+  }
+}
 
 // Project the next step from the actual workshop. Selling goods or restoring
 // a save should never erase a paid visit or a completed lesson.
@@ -79,9 +114,10 @@ export function apprenticeTask(state): Task | undefined {
   const batch = jobs[Number(shoes)]
   const crude = s.stock[3] >= 2
   const salvage = s.items.some(item=>!item.id)
+  const spare = () => s.shift.goods.findIndex((n,i)=>(promisedTools(s,i)?.spare??n)>=jobs[i].count && toolBid(s,i,1).sale)
   function buy(fuel=false,tools=false): Task {
-    if (!state.silver && s.shift.goods.some((n,i)=>n>=jobs[i].count && toolQuote(s,i,1).sale))
-      return [5,'Sell a spare batch in Inventory to pay for supplies.']
+    const lot = state.silver ? -1 : spare()
+    if (lot>=0) return [5,'Sell a spare batch in Inventory to pay for supplies.',sellStep(lot)]
     if (forageOffer(state).allowed) return [2,'Go foraging at Trade to gather supplies for your first blade.','forage']
     return fuel ? [2,'Buy charcoal at Trade. Keep one for the Forge.','coal'] :
       [2,'Buy iron ore at Trade for '+(tools ? 'Tools.' : 'your first blade.'),'ore']
@@ -102,6 +138,7 @@ export function apprenticeTask(state): Task | undefined {
   const small = offers(s).filter(o => o.batches)
   const delivery = small.find(o => o.due && s.shift.goods[o.id] >= orderCount(o))
   if (delivery) return [8,'Deliver the '+jobs[delivery.id].name.toLowerCase()+' at Trade → Commissions. Trade will restock the ore.']
+  if (a.edwin==='accepted' && s.shift.goods[1]>=4) return [8,'Deliver Edwin’s horseshoes at Trade → Commissions for nine silver.']
   if (s.stamina < jobs[0].energy) return rest
   const order = nellOrder(state)
   if (order) {
@@ -109,8 +146,8 @@ export function apprenticeTask(state): Task | undefined {
       'You’re short of '+order.list+' for your first blade. '
     if (state.silver < order.price) {
       const short = need+'You need '+(order.price-state.silver)+' more silver. '
-      const spare = jobs.slice(0,2).find((job,i)=>s.shift.goods[i]>=job.count && toolQuote(s,i,1).sale)
-      if (spare) return [5,short+'In Inventory, sell '+spare.count+' '+spare.name.toLowerCase()+' for the trip to Nell.','sellBatch']
+      const lot = spare()
+      if (lot>=0) return [5,short+'In Inventory, sell '+jobs[lot].count+' '+jobs[lot].name.toLowerCase()+' for the trip to Nell.',sellStep(lot)]
       if (s.shift.goods.some(Boolean)) return [4,short+'The market is full. Sell tomorrow or try another town.','rest']
       if (s.stock[2]) return [3,short+'Make ten nails at Forge → Tools and sell them.','nails']
       return [2,short+'Go foraging at Trade for the missing supplies.','forage']
@@ -130,6 +167,8 @@ export function apprenticeTask(state): Task | undefined {
       if (s.stock[2] < job.ore) return buy(false,true)
       return [3,'Make '+(orderCount(order)-s.shift.goods[order.id])+' '+job.name.toLowerCase()+' at Forge → Tools. Deliver at Trade → Commissions.',order.id ? 'shoes' : 'nails']
     }
+    const plan = knifePractice(state)
+    if (plan) return plan
   }
   if (practice) {
     if (s.stamina < batch.energy) return rest

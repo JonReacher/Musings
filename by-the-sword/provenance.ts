@@ -70,7 +70,19 @@ export function transferRecord(item, dealId: string, day: number, owner: string)
 
 export function restoreSerials(state) {
   const s = state.shop
-  const records = [...s.items, ...s.pending, ...(s.held ?? []).flat(), ...state.archive,
+  // Restore the finish on old v14 heirlooms from their immutable sale.
+  for (const item of s.items) if (item.returnDeal && !item.treatment) {
+    const receipt=state.buybacks?.find(b=>b.dealId===item.returnDeal && b.itemId===item.id)
+    if (!receipt) continue
+    const source=[...state.archive,...(state.setSales ?? []).flatMap(sale=>sale.items),
+      ...(state.customers?.buyers ?? []).flatMap(b=>[b.sale,...(b.repeats ?? [])])]
+      .find(p=>p?.id===item.id && p?.dealId===receipt.originalDealId)
+    if (source?.treatment) item.treatment=source.treatment
+  }
+  const records = [...s.items, ...s.pending, ...(s.held ?? []).flat(), ...state.archive, ...(state.cashSales ?? []),
+    ...(state.house?.cargo ?? []).map(g=>g.lot), ...(state.house?.branches ?? []).flatMap(b=>[
+      ...b.stock,...(b.batch?.ids ?? []).map(id=>({id}))
+    ]),
     ...(s.discovery?.exchanges ?? []).map(e=>e.weapon),
     ...(state.customers?.marketSales ?? []), ...(state.customers?.stalls ?? []).map(l=>l.item),
     ...(state.customers?.buyers ?? []).flatMap(b => [b.barter?.weapon,b.sale,...(b.repeats ?? [])]),
@@ -95,7 +107,7 @@ export function evidence(item) {
   const lines = []
   if (item.honor) lines.push(item.honor.name + ' · Rank ' + item.honor.rank)
   if (item.id) lines.push('#' + item.id + (materials[item.material] ? ' · ' + materials[item.material] : ''))
-  if (item.masterId) lines.push('Staff copy of #'+item.masterId)
+  if (item.masterId) lines.push((item.branch?item.branch+' · Workshop':'Staff')+' copy of #'+item.masterId)
   if (item.merchant) {
     const {town,gross,fee,ask,serviced} = item.merchant
     lines.push(town+' · '+ask+' · '+gross+' silver − '+fee+' commission · '+item.paid+' received')

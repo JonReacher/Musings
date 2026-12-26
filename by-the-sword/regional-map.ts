@@ -1,3 +1,4 @@
+import type { Kingdom } from './atlas/roads'
 import { exchangeBook } from './exchange-book'
 import { rumour } from './exchange'
 import './regional-map.css'
@@ -70,7 +71,7 @@ function deliveries(state, region: string) {
   )
 }
 
-export function openMap(state, save: () => boolean | void, refresh: () => void, localTrade: () => void, stallVisit?:Visit) {
+export function openMap(state, save: () => boolean | void, refresh: () => void, localTrade: () => void, stallVisit?:Visit, visitForge?:(town:Kingdom,back?:()=>void)=>void) {
   const dialog = document.createElement('dialog')
   dialog.className = 'county'
   // A browser close request can be non-cancelable. The atlas owns Escape.
@@ -98,11 +99,12 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
     post,
     stallVisit,
     exchange(returnTo,target) {
-      const sheet=exchangeBook(state,save,target)
-      sheet?.addEventListener('close',()=>{
+      const back=()=>{
         host.dispatchEvent(new Event('marketclose'))
         returnTo.focus({preventScroll:true})
-      })
+      }
+      const sheet=exchangeBook(state,save,target,visitForge && (town=>visitForge(town,back)))
+      sheet?.addEventListener('close',back)
     },
     openStalls(returnTo,visit) {
       const book = consignmentBook(state,()=>save()!==false,visit)

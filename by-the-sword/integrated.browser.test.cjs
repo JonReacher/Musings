@@ -1,6 +1,6 @@
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
-const { career, mara, seed, workshopUrl } = require('./career-fixture.cjs')
+const { career, mara, seed, startCareer, visit } = require('./career-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 function afterMara(outcome) {
@@ -14,6 +14,9 @@ function afterMara(outcome) {
   }
   if (outcome !== 'legacy') sale.referral = outcome === 'recommended'
   Object.assign(state, { version:14, count:2, skill:2, silver:70, trust:{mara:2}, archive:[sale] })
+  // Hold the same received letter constant. The old referral bit should
+  // change Iven’s words, never the price of the sword.
+  state.mail={day:5,letters:[{index:2,day:5}]}
   Object.assign(state.shop, {day:5, serial:2})
   return state
 }
@@ -24,31 +27,38 @@ function afterMara(outcome) {
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
   try {
-    const page = await browser.newPage({viewport:{width:1280,height:720}, deviceScaleFactor:.5})
-    page.setDefaultTimeout(30000)
+    const page = await browser.newPage({viewport:{width:1280,height:720}, reducedMotion:'reduce',
+      deviceScaleFactor:process.env.PASS_SHOTS?1:.35})
+    page.setDefaultTimeout(75000)
     const errors = []
     page.on('pageerror', e => { errors.push(e); console.error(e) })
     await page.addInitScript(installPad)
     await page.addInitScript(() => localStorage.setItem('makers-workshop-graphics','low'))
-    await page.goto(workshopUrl())
     const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('makers-career-v2')))
-    const journal = async () => {
-      await page.waitForSelector('#walkCanvas')
-      if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
-      await page.waitForSelector('#advice')
+    const board = async () => {
+      await page.click('#commissions')
+      await page.waitForSelector('#commissionBoard[open]')
     }
+    const letter='[data-brief="2"]'
     let terms
     for (const outcome of ['rough','late','legacy','recommended']) {
       const state = afterMara(outcome)
-      await seed(page, state)
-      await journal()
-      const invite = await page.innerText('#advice')
-      assert.equal(invite.includes('Recommended by Lady Mara'),outcome === 'recommended')
+      if (outcome==='rough') await startCareer(page,state)
+      else await seed(page, state)
+      await board()
+      const invite = await page.innerText('.orderList')
       assert.doesNotMatch(invite,/recommend you|Last Crossing|Blackthorn Wood|flax grip|42 silver|Choose four sword parts/i)
-      assert.match(invite,/Quartermaster Iven.*First Light/i)
+      assert.match(invite,/Quartermaster Iven.*First Light/is)
+      assert.equal(await page.locator('[data-brief]').count(),1)
+      const pending=await read()
+      assert.deepEqual(pending.mail,state.mail)
+      assert.equal(pending.archive[0].referral,state.archive[0].referral)
       if (process.env.PASS_SHOTS && outcome === 'recommended')
         await page.screenshot({path:process.env.PASS_SHOTS+'/invitation.png'})
-      await page.click('#brief2')
+      await page.click(letter)
+      const detail=await page.innerText('.orderDetail')
+      assert.equal(detail.includes('Recommended by Lady Mara'),outcome === 'recommended')
+      await page.click('#meetIven')
       const request = await page.innerText('.conversation blockquote')
       assert.equal(request.includes('Lady Mara wrote to me about Last Crossing, the sword you made for her brother.'), outcome === 'recommended')
       assert.match(request,/For my patrol in Blackthorn Wood/)
@@ -58,8 +68,9 @@ function afterMara(outcome) {
       assert.match(terms, /42 silver/)
       await page.getByRole('button',{name:'Review later'}).click()
       await page.locator('.conversation').waitFor({state:'detached'})
-      assert.equal(await page.innerText('#advice'),invite)
-      assert.deepEqual(await read(), state)
+      assert.equal(await page.innerText('.orderList'),invite)
+      assert.equal(await page.innerText('.orderDetail'),detail)
+      assert.deepEqual(await read(),pending)
     }
     console.log('First Light invitation hides the request. Four histories have the same terms in conversation.')
     const tap = key => page.evaluate(key => window.tap(key),key)
@@ -67,6 +78,18 @@ function afterMara(outcome) {
       await page.waitForSelector(selector)
       await page.evaluate(selector => window.seek(selector),selector)
       await tap('a')
+      await page.waitForSelector('#working',{state:'detached'})
+    }
+    const header = async id => {
+      if (await page.isVisible('#atelier')) await tap('b')
+      if (await page.isVisible('#shop.reading')) await tap('b')
+      await page.waitForSelector('#shop:not(.reading):not([hidden])')
+      await page.evaluate(()=>window.sample())
+      for (let i=0;i<10;i++) {
+        await tap('rb')
+        if (await page.isVisible('#'+id+':focus')) return tap('a')
+      }
+      throw Error('Could not reach '+id+' with the controller')
     }
     const shot = async name => {
       if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
@@ -77,7 +100,7 @@ function afterMara(outcome) {
       await page.locator(selector+':focus').waitFor()
     }
     const before = await read()
-    await page.click('#brief2')
+    await page.click('#meetIven')
     await page.locator('.conversation img').evaluate(img => img.decode())
     await shot('iven')
     const offer = await page.innerText('.conversation[open] .account')
@@ -95,7 +118,7 @@ function afterMara(outcome) {
     assert(layout,'Long text must scroll without hiding the actions')
     await page.setViewportSize({width:1280,height:720})
     await page.getByRole('button',{name:'Review later'}).click()
-    await backAt('#brief2')
+    await backAt('#meetIven')
     assert.deepEqual(await read(), before)
     await page.keyboard.down('Enter')
     await page.keyboard.down('Enter')
@@ -103,24 +126,24 @@ function afterMara(outcome) {
     await page.waitForSelector('.conversation .primary:focus')
     assert.equal(await page.innerText('.conversation[open] .account'),offer)
     await page.keyboard.press('Escape')
-    await backAt('#brief2')
-    await page.emulateMedia({reducedMotion:'reduce'})
+    await backAt('#meetIven')
     await page.route('**/portraits/iven.webp',r=>r.abort())
     await page.evaluate(()=>localStorage.setItem('makers-sound','off'))
     await page.reload()
-    await journal()
-    await page.click('#brief2')
+    await board()
+    await page.click(letter)
+    await page.click('#meetIven')
     await page.waitForSelector('.conversation.textOnly')
     await shot('fallback')
     assert.equal(await page.innerText('.conversation[open] .account'),offer)
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Enter')
-    await backAt('#brief2')
+    await backAt('#meetIven')
     assert.deepEqual(await read(),before)
     await page.keyboard.press('Enter')
     await page.waitForSelector('.conversation .primary:focus')
     await page.keyboard.press('Enter')
-    await page.waitForSelector('#releaseBrief')
+    await page.waitForSelector('#orderCue')
     const accepted = await read()
     assert.equal(accepted.active.due,7)
     assert.equal(accepted.active.fee,42)
@@ -131,24 +154,26 @@ function afterMara(outcome) {
     assert.deepEqual(accepted.trust,before.trust)
     assert.deepEqual(accepted.archive,[{...before.archive[0],client:'Lady Mara'}])
     await page.reload()
-    await journal()
+    await board()
+    await page.click(letter)
     assert.equal(await page.locator('#releaseBrief').count(),1)
-    assert.equal(await page.locator('#brief2').count(),0)
-    assert.match(await page.innerText('#advice'),/Blackthorn Wood.*flax grip.*42 silver/is)
+    assert.equal(await page.locator('#meetIven').count(),0)
+    assert.match(await page.innerText('.orderDetail'),/Blackthorn Wood.*flax grip.*42 silver/is)
+    assert.deepEqual((await read()).mail.letters,[])
     assert.deepEqual((await read()).active,accepted.active)
     await page.unroute('**/portraits/iven.webp')
     await seed(page,before)
     await page.waitForSelector('#walkCanvas')
-    await page.evaluate(()=>window.sample())
-    await tap('y')
-    await choose('#brief2')
+    await header('commissions')
+    await choose(letter)
+    await choose('#meetIven')
     await tap('b')
-    await backAt('#brief2')
+    await backAt('#meetIven')
     await page.evaluate(async()=>{await window.sample('a');await window.sample();await window.sample('a',0)})
     await page.waitForSelector('.conversation .primary:focus')
     assert.deepEqual(await read(),before)
     await tap('a')
-    await page.waitForSelector('#releaseBrief')
+    await page.waitForSelector('#orderCue')
     assert.deepEqual((await read()).active,accepted.active)
     console.log('Iven portrait, missing art, muted review, keyboard, held A, B and one acceptance passed')
     await page.emulateMedia({reducedMotion:'no-preference'})
@@ -163,7 +188,7 @@ function afterMara(outcome) {
     await escape()
     await travel('Wulfhamstead')
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('makers-career-v2')).travel?.underway)
-    await page.waitForTimeout(900)
+    await page.waitForSelector('#progress[aria-valuenow]:not([aria-valuenow="0"])')
     await page.click('#pauseJourney')
     const paused = (await read()).travel
     assert(paused.underway.paused && paused.underway.progress > 0)
@@ -189,6 +214,7 @@ function afterMara(outcome) {
     await escape()
     await here()
     await escape()
+    await page.waitForSelector('#stayHere')
     assert(await page.isVisible('#viewport'))
     await page.reload()
     assert.equal(await page.locator('.conversation').count(),0)
@@ -226,27 +252,33 @@ function afterMara(outcome) {
       Object.assign(old.shop,{xp:120,stock:[0,1,0,0,4,0,0,0,0]})
       await seed(page,old)
       const select = pad ? choose : selector => page.click(selector)
-      const reserve = async (extraCoal=0) => {
+      const station = async i=>{
         await page.waitForSelector('#walkCanvas')
         if (pad) {
-          await page.evaluate(()=>window.sample())
-          await tap('y')
-        } else await journal()
-        assert.match(await page.innerText('#advice'),/Lady Mara/i)
-        await select('#visit3')
-        await select('#forgeStudio')
+          await header('bench')
+          await choose('#visit'+i)
+          await page.waitForSelector(i===3?'#atelier.crafting:not([hidden])':'#shop.reading[data-station="'+i+'"]')
+        } else await visit(page,i)
+      }
+      const reserve = async (extraCoal=0) => {
+        await station(3)
+        assert.match(await page.innerText('#catalog .preferred'),/Last Crossing.*Lady Mara/i)
         for (let i=0;i<4;i++) await select('[data-pattern="1"]')
         await select('#makeA')
         await page.waitForSelector('#anvil')
-        assert.deepEqual((await read()).shop.stock,[0,extraCoal,0,0,0,0,0,0,0])
+        const blank=await read()
+        assert.deepEqual(blank.shop.stock,[0,extraCoal,0,0,0,0,0,0,0])
+        assert.deepEqual(blank.shop.pending[0].parts,[1,1,1,1])
+        assert.equal(blank.shop.pending[0].commission.orderId,old.active.orderId)
       }
       await reserve()
+      const paid=await read()
       await page.reload()
-      await page.waitForSelector('#resume')
-      if (pad) await page.evaluate(()=>window.sample())
-      await select('#resume')
-      await select('#forgeStudio')
+      await station(3)
+      await page.waitForSelector('#resumePiece')
+      assert.deepEqual((await read()).shop.pending,paid.shop.pending)
       await select('#resumePiece')
+      await page.waitForSelector('#anvil')
       if (pad) {
         await page.evaluate(async()=>{
           let now=performance.now()
@@ -273,18 +305,9 @@ function afterMara(outcome) {
       assert.equal(lost.shop.shift.minute,600)
       assert.equal(lost.silver,6)
       await page.reload()
-      const visit = async i => {
-        if (pad) await tap('y')
-        else {
-          if (!await page.isVisible('#shop.reading')) await page.keyboard.press('j')
-          await page.locator('.deskNav').getByText('Overview').click()
-        }
-        await select('#visit'+i)
-      }
-      await page.waitForSelector('#walkCanvas')
-      // After reload the poller must see a neutral pad before the first Y press.
-      if (pad) await page.evaluate(()=>window.sample())
-      await visit(2)
+      await station(2)
+      if (pad) await tap('rb')
+      else await select('#tradeBuy')
       await select('#buy-dagger')
       if (pad) await tap('right')
       else await page.fill('[data-count=dagger]','2')
@@ -292,10 +315,11 @@ function afterMara(outcome) {
       await select('#buy0')
       await select('[data-buy]')
       assert.equal((await read()).silver,0)
-      await visit(0)
+      assert.equal((await read()).shop.items.filter(i=>i.name==='Worn dagger').length,2)
+      await station(0)
       await select('#ref0'); await select('#refineNow'); await select('#confirmRefine')
       await page.locator('#working').waitFor({state:'detached'})
-      await visit(1)
+      await station(1)
       for (let i=0;i<2;i++) {
         await select('#smelt0')
         if(!pad)page.once('dialog',d=>d.accept())
@@ -303,7 +327,7 @@ function afterMara(outcome) {
         if (pad) await select('#confirmAction')
         await page.locator('#working').waitFor({state:'detached'})
       }
-      await visit(4)
+      await station(4)
       await select('#sleep')
       await page.waitForFunction(()=>JSON.parse(localStorage.getItem('makers-career-v2')).shop.stamina===120)
       await page.reload()

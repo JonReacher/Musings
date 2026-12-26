@@ -1,3 +1,4 @@
+import { storyOf } from './echo-witness'
 import { assistants, worker } from './assistants'
 import type { Career, Piece } from './career'
 import type { Buyer } from './customers'
@@ -26,10 +27,10 @@ export function firstOwnerId(piece:Piece) {
   return occasion?.owner===piece.firstOwner ? occasion?.ownerId : undefined
 }
 
-export function currentOwner(state:Career, piece:Piece) {
+export function currentOwner(state:Career, piece:Piece, history=storyOf(state,piece)) {
   if (state.succession && state.succession.itemId===piece.id) return state.succession.heir
   if (piece.returnDeal || buybackFor(state,piece)) return 'You'
-  return resaleFor(state,piece)?.to ?? piece.firstOwner
+  return history.find(e=>e.heir)?.heir ?? resaleFor(state,piece)?.to ?? piece.firstOwner
 }
 
 // The same entry credits the seller and debits the bidder. Each starts with
@@ -60,7 +61,9 @@ export function trackable(state:Career, piece:Piece):piece is Sword {
 // A receipt is evidence of a sale, never a second physical weapon.
 export function committedElsewhere(state:Career, id:number) {
   const s = state.shop!
-  return state.customers?.stalls?.some(l=>l.item.id===id) || s.pending?.some(p => p.id === id) || s.held?.some(group => group.some(p => p.id === id)) ||
+  return state.house?.branches?.some(b=>b.stock.some(p=>p.id===id) || b.batch?.ids.includes(id)) ||
+    state.house?.cargo?.some(g=>g.lot.id===id) ||
+    state.customers?.stalls?.some(l=>l.item.id===id) || s.pending?.some(p => p.id === id) || s.held?.some(group => group.some(p => p.id === id)) ||
     state.shipments?.some(g => g.item.id === id) || s.shift?.deliveries?.some(d => d.items?.some(p => p.id === id)) ||
     (s.shift && assistants.some(a=>worker(s,a).queue.some(q=>q.copyId===id || q.item?.id===id ||
       q.trade?.pieces.some(p=>p.id===id) || q.trade?.delivery?.pieces.some(p=>p.id===id))))

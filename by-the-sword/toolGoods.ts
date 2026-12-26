@@ -5,13 +5,23 @@ import { journeyState } from './atlas/roads'
 import { districts } from './roster'
 import { allowsToolBatch } from './opening'
 import { post } from './cashbook'
-import { firstWeapon, toolDay, toolTask } from './apprenticeship'
+import { firstWeapon, stablePay, toolDay, toolTask } from './apprenticeship'
 import { level, spend } from './smithy'
 import { jobs, init, duration, minutesPerSecond, orderCount, visitors, forecast, finishTime } from './shift'
 import { lots, record, roll, tally } from './craft'
 
 export const goodsIcon = (i: number) =>
   `<svg viewBox="0 0 180 120" aria-hidden="true"><defs><linearGradient id="iron${i}" x2=".8" y2="1"><stop stop-color="#656057"/><stop offset=".34" stop-color="#fbedd0"/><stop offset=".58" stop-color="#89867d"/><stop offset=".8" stop-color="#dfd5bb"/><stop offset="1" stop-color="#575349"/></linearGradient></defs><g fill="url(#iron${i})" stroke="#393229" stroke-width="1.4">${i === 0 ? [0, 1, 2].map((k) => `<g transform="translate(${48 + k * 36} 15) rotate(${12 - k * 13} 4 42)"><path d="M0 9H10L8 76L4 94L1 77Z"/><path d="M-7 4L0 0H12L17 4V12L10 15H-3L-7 12Z"/><path d="M-7 4L-2 8H11L17 4" fill="none"/></g>`).join('') : `<path d="M55 108Q33 72 43 43C58 -4 122 -4 137 43Q147 72 125 108L105 101C144 15 36 15 75 101Z"/><path fill="none" stroke="#655b4c" stroke-width="3" d="M62 96C5 -5 175 -5 118 96"/>${[0, 1].map((k) => [0, 1, 2].map((j) => `<circle fill="#211d18" cx="${90 + (k ? 1 : -1) * [32, 36, 32][j]}" cy="${41 + 21 * j}" r="3.8"/>`).join('')).join('')}`}</g></svg>`
+
+// Count the stock needed for a promise, without taking it off the market.
+// Edwin's first visit is a personal agreement outside the village book.
+export function promisedTools(s, i:number) {
+  const order=s.shift.orders.find(o=>o.id===i && o.due)
+  if (!order && !(i===1 && s.apprentice?.edwin==='accepted')) return
+  const count=order?orderCount(order):4
+  return {i, buyer:visitors[i][0], name:jobs[i].name.toLowerCase(), count,
+    pay:order?.pay ?? stablePay, due:order?order.due-1:undefined, spare:s.shift.goods[i]-count}
+}
 
 export function toolQuote(s, i, n) {
   const x = init(s),
@@ -27,7 +37,7 @@ export function toolQuote(s, i, n) {
     n <= 10 &&
     s.stamina >= energy &&
     s.stock[2] >= ore
-  const order = x.orders.find((o) => o.id === i && o.due)
+  const order = promisedTools(s,i)
   return {
     j,
     qty,
@@ -39,13 +49,9 @@ export function toolQuote(s, i, n) {
     stock: x.goods[i],
     ...bid,
     order: order
-      ? visitors[i][0] +
-        ' · ' +
-        x.goods[i] +
-        ' / ' +
-        orderCount(order) +
-        ' · Due day ' +
-        (order.due - 1)
+      ? order.buyer+' · '+x.goods[i]+' / '+order.count+
+        (order.due?' · Due day '+order.due:' · No deadline')+
+        (order.spare>=0?' · Deliver in Commissions for '+order.pay+' silver':'')
       : '',
   }
 }

@@ -43,7 +43,8 @@ export function unavailable(state:Career, buyer:Buyer) {
 // to replay when a different counter serves the customer first.
 export function openToWork(state:Career, id:string) {
   const s = state.shop!
-  return !state.customers?.buyers.some(b => b.id === id && (b.accepted || b.copyOffer)) &&
+  return state.contracts?.current?.patronId!==id &&
+    !state.customers?.buyers.some(b => b.id === id && (b.accepted || b.copyOffer)) &&
     !acceptedBriefs(state).some(j => j.patronId === id) &&
     !s.shift.orders.some(o => o.due && o.patronId === id) && state.pairOrder?.buyer !== id &&
     (firstBriefReturn(state,id) ?? 0) <= s.day

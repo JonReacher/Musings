@@ -1,3 +1,12 @@
+import {estateDisplay} from './estate-display'
+import {houseBook} from './house-book'
+import {accessHouse,notice as houseNotice,readyHouse} from './estates'
+import type {Kingdom} from './atlas/roads'
+import {staffNotice} from './guild-staff'
+import {echoBook,echoLabel} from './echo-book'
+import {newsCount} from './echo-stories'
+import {proofHearth} from './metallurgy-book'
+import {commerceNotice} from './commerce'
 import {partName} from './partNames'
 import {exchangeBook} from './exchange-book'
 import {incoming} from './commission-notices'
@@ -11,7 +20,7 @@ import { benchPrice, post } from './cashbook'
 import { firstWeapon, guidedLesson, learning, daggerWait, nextLesson, nextTool, trainingStep, type Lesson } from './apprenticeship'
 import {firstMorning,aside,apprenticeTask,supplyTrip,lessonLinks,benchGuide,bladeLessonsReady,lessonName,workshopTask} from './apprentice-ui'
 import {stages} from './workpiece'
-import { goodsIcon, inventoryCount, toolStock } from './toolGoods'
+import { goodsIcon, inventoryCount, promisedTools, toolStock } from './toolGoods'
 import {marketBook} from './market-book'
 import {setBook} from './set-book'
 import {reserved} from './sets'
@@ -38,7 +47,7 @@ import { incidentLabel } from './incident-ui'
 import {contacts,testLabel} from './assessment'
 import {sword,style,names} from './sword'
 import {best,market} from './exhibits'
-import { goal, offers, refreshment, snacks } from './shift'
+import { goal, jobs, offers, refreshment, snacks } from './shift'
 import {supplyIcon} from './atelier'
 import {supplyShop} from './supply-shop'
 import {localStock, supplies, supplyQuantity, forageOffer, forageMinutes} from './supplies'
@@ -85,7 +94,8 @@ function closeDesk(){
  station=tab=-1;expanded=false;desk.replaceChildren();buttons.clear();shop.classList.remove('reading');fp.pause()
  if(reading)queueMicrotask(()=>fp.restoreMouse())
 }
-$('log').onclick=()=>expanded?closeDesk():open()
+let recordPage=0
+$('log').onclick=()=>{recordPage=0;expanded?closeDesk():open()}
 $('bag').onclick=()=>inventory()
 $('bench').onclick=()=>shop.hidden?studio.exit():expanded?closeDesk():open(-2)
 $('commissions').onclick=()=>fp.go(2,undefined,commissions)
@@ -171,18 +181,31 @@ function next(): [number,string,string?] {
  if(s.pending?.length)return [3,'Open the Forge to resume your unfinished work. Materials are already paid.']
  if(state.active&&s.items.some(a=>a.id&&!reserved(s,a.id)&&evaluatePatron(job(),a,s.day).accepted))return [8,'Review the finish and deliver at Trade → Commissions.']
  const a=s.apprentice
+ const signed=[promisedTools(s,0),promisedTools(s,1)].filter(Boolean)
+ const filled=signed.find(o=>o.spare>=0)
+ if(filled)return [8,'Deliver '+filled.count+' '+filled.name+' to '+filled.buyer+' in Commissions for '+filled.pay+' silver.']
  if(s.independent){
-   if(!state.silver&&toolStock(s).some(t=>t.sale))return [5,'Sell a batch from Inventory to pay for more ore.']
+   const order=!state.active&&signed[0]
+   if(order){
+     const tool=jobs[order.i], need=order.buyer+' needs '+(-order.spare)+' more '+order.name+'. '
+     if(s.stamina<tool.energy)return [4,need+'Recover stamina at Rest.','rest']
+     if(s.stock[2]>=tool.ore)return [3,need+'Make them at Forge → Tools, then deliver in Commissions.']
+     if(localQuote(state,supplies[0],tool.ore-s.stock[2]).allowed)return [2,need+'Buy iron ore at Trade for the next batch.','ore']
+   }
+   if(!state.silver&&toolStock(s).some(t=>t.sale&&(promisedTools(s,t.i)?.spare??t.stock)>=t.count))
+     return [5,'Compare offers in Commissions before selling spare batches in Inventory.']
    if(ready(s)&&!state.signature)return [3,'Choose your mark and trace it at the Forge.','mark']
    if(level(s)<knifeLevel&&s.stock[2])
-     return s.stamina<8?[4,'Sleep to recover stamina.','rest']:[3,'Use Forge → Tools. Nails train to Smithing 10, horseshoes to 25. Sell either batch in Inventory.','nails']
+     return s.stamina<8?[4,'Sleep to recover stamina.','rest']:[3,'Use Forge → Tools. Nails train to Smithing 10, horseshoes to 25. Knives open at 7. Check Commissions before selling in Inventory.','nails']
    if(level(s)<knifeLevel)return forageOffer(state).allowed?
      [2,'Go foraging for tool supplies.','forage']:[2,'Buy ore for tools or wait for the weekly restock.','ore']
  }
+ if(learning(s)&&!state.active&&a.invitation!=null)
+   return [8,a.invitation==='shoes'?'Edwin is waiting. Accept or decline his horseshoes in Commissions.':
+     a.invitation===0?'Read the offer at Trade. Your five days start when you accept.':'Read the new letter in Commissions. The deadline starts when you accept.']
  if(forageOffer(state).allowed)
    return [2,'Go foraging at Trade for the missing supplies for a short blade.','forage']
  if(learning(s)&&!state.active){
-   if(a.edwin==='accepted'&&s.shift.goods[1]>=4)return [8,'Edwin’s shoes are ready at Trade → Commissions.']
    const shoes=a.edwin==='accepted'
    if(shoes&&(s.stock[2]<2||s.stamina<11)){
      if(s.stamina<11)return [4,'Rest to recover stamina.','rest']
@@ -192,7 +215,6 @@ function next(): [number,string,string?] {
      return [3,'Choose Tools → Horseshoes. Two ore make four shoes. Sell from Inventory or save them for Edwin.']
    if(a.first&&!a.sale&&s.items.some(item=>shortBlade(item.type)&&item.id&&!reserved(s,item.id)&&item.quality!=='Rough'))
      return [5,'Sell a marked knife or dagger of Common quality or better from Inventory to get your work seen.']
-   if(a.invitation===0)return [8,'Read the offer at Trade. Your five days start when you accept.']
    const lesson=nextLesson(s)
    if(lesson&&bladeLessonsReady(s))
      return [3,'Open the Forge to practise '+lessonName[lesson].toLowerCase()+' with the master before spending iron.','lesson']
@@ -234,7 +256,7 @@ function masterCue(){
  const a=s.apprentice
  const [i,text,step]=task
  const route=trip?map:step==='lesson'?()=>study(nextLesson(s)!):
-   i===8?()=>$('commissions').click():i===5?()=>inventory():i>=5?()=>open(i):()=>go(i)
+   i===8?()=>$('commissions').click():i===5?()=>inventory(step==='sellBatch'?0:step==='sellShoes'?1:undefined):i>=5?()=>open(i):()=>go(i)
  const label=trip?'Travel for supplies':
    i===8?'Walk to Trade':(i>=5?'Open ':'Walk to ')+panelNames[i]
  const progress=firstWeapon(s)?'<div class="goalLine">'+(level(s)>=10?'Dagger · Smithing 10 ✓':'Knife · Smithing '+(level(s)>=knifeLevel?knifeLevel+' ✓':level(s)+'/'+knifeLevel))+
@@ -275,11 +297,11 @@ function askMaster(){
      i===0?'Two pieces of hardwood. Let them char slowly. You’ll want fuel for the smelter and another charcoal for the forge.':
      i===1?'Smelt an old weapon with one charcoal. You’ll get two bars back. Mind which one you pick. It won’t be a weapon again.':
      i===2?'The merchant can supply two swords a week. Need more? Take the road to Wulfhamstead and ask Nell for supplies.':
-     i===8?'Osric needs nails for the mill. Fill his order and he’ll put in a word at the stable.':
+     i===8&&s.apprentice.invitation===0?'Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.':
+     i===8?'Check the order book before you sell from the rack. A promise is worth keeping.':
      i===4?'Leave the fire to me. I’d rather have you back in the morning with all your fingers.':
      step==='sellBatch'?'Those spares on the rack will pay for the iron. Leave the horse his shoes if you can.':
      i===5&&!state.active&&!s.apprentice.sale?'Sell a sound dagger from stock. Your mark goes with it, and so does your name.':
-     s.apprentice.invitation===0?'Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.':
      s.apprentice.edwin==='accepted'?'One horse. Four shoes. He’ll count them, mind.':
      state.active?'You’ve got the order book. Read their words again before you spend the iron.':
      invitation?'There’s a letter for you. Clean hands this time.':
@@ -319,34 +341,106 @@ function askMaster(){
    heading:'Next step',terms:[text],action:'Back to workshop',confirm(){}
  },$('askMaster'))
 }
+function plain(value:unknown){return String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')}
 function workshopPage(){
  const guide=link('From ore to sale',()=>benchGuide(state,$('benchGuide')),'benchGuide')
  const help=link('Ask the master',askMaster,'askMaster')
  return spread(['Walk to',landing()],['Workshop',
    '<p>'+next()[1]+'</p>'+guide+help+
    action('Accounts',()=>open(14),true,'accounts')+
+   (accessHouse(state)?action('Smithing house<div class="by">'+plain(houseNotice(state)||'Your workshop & land')+'</div>',()=>house(),true,'openHouse'):'')+
    action('Recipe book',()=>open(13),true,'recipeBook')+
    (state.signature?link('Change your mark',()=>edit(),'editMark'):'')+
    lessonLinks(s,action,study)])
 }
+function news(){
+ if(!$('log'))return
+ const offer=staffNotice(s)
+ $('assistants').title=offer || 'Manage your staff'
+ $('assistants').toggleAttribute('data-offer',!!offer)
+ const {unread,replies}=newsCount(state)
+ if(unread||replies)$('log').dataset.echo=unread?String(Math.min(unread,99)):'!'
+ else delete $('log').dataset.echo
+}
+function echoes(only?:number,done?:()=>void) {
+ const from=(document.activeElement as HTMLElement)?.id
+ const post=expanded&&station===2&&tab===2&&!shop.hidden
+ echoBook({
+   state,save,picture:studio.image,
+   walk(i,arrive){
+     if(shop.hidden)studio.exit()
+     if(available())fp.go(i,undefined,arrive)
+   },
+   done(){
+     news()
+     if(!shop.hidden&&expanded)render()
+     studio.refresh()
+     done?.()
+     if(from)$(from)?.focus({preventScroll:true})
+   }
+ },undefined,post,only)
+}
+function house(town?:Kingdom,hall=false,back?:()=>void){
+ const from=(document.activeElement as HTMLElement)?.id
+ houseBook({
+   state,save,tone,picture:studio.image,
+   walk:()=>fp.go(2,undefined,()=>visitForge('Acworth')),
+   done(){
+     if(!shop.hidden)render()
+     studio.refresh()
+     if(from)$(from)?.focus({preventScroll:true})
+     back?.()
+   }
+ },town,hall)
+}
+function visitForge(town:Kingdom,back?:()=>void){house(town,false,back)}
 function records(){
- const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;')
+ const label=echoLabel(state)
+ const dispatch=houseNotice(state)
  const progress=s.apprentice??s.independent
  const sale=progress?.sale
+ const receipts=new Map<string,string[]>()
+ for(const p of state.archive)if(p.dealId && p.id){
+   const list=receipts.get(p.dealId)??[]
+   list.push('#'+p.id);receipts.set(p.dealId,list)
+ }
+ const grouped=new Set<string>()
  const history=[
    ...(state.customers?.buyers??[]).flatMap(b=>b.barter?[{day:b.barter.day,id:b.id,name:b.name,detail:'Exchanged #'+b.barter.weapon.id+' for a drawing'}]:[]),
-   ...state.archive.map(p=>({day:p.day,id:p.patronId,name:p.client,detail:p.title??p.name})),
+   ...state.archive.flatMap(p=>{
+     const ids=p.dealId && receipts.get(p.dealId)
+     if(ids && grouped.has(p.dealId))return []
+     if(ids)grouped.add(p.dealId)
+     return [{day:p.day,id:p.patronId,name:p.client,detail:(p.title??p.name??'Delivered')+(ids?' · '+ids.join(', '):'')}]
+   }),
    ...(s.shift.deliveries??[]).map(o=>({day:o.day,id:o.patronId,name:client(o),detail:title(o)+' · '+o.pay+' silver'})),
    ...(state.setSales??[]).map(p=>({day:p.day,id:p.quote.buyer,name:p.client,detail:p.quote.name})),
    ...(state.customers?.buyers??[]).flatMap(b=>[b.sale,...(b.repeats??[])].filter(Boolean).map(p=>({
      day:p.day,id:b.id,name:b.name,detail:types[p.type]+' #'+p.id+' · '+p.paid+' silver'
    })))
  ].sort((a,b)=>(b.day??0)-(a.day??0))
- const entries=history.map(p=>'<p>'+buyerPortrait(p.id)+(p.day?'Day '+p.day+' · ':'')+escape(p.name??'Unrecorded')+' · '+escape(p.detail??'Delivered')+'</p>').join('')
- const warning=disputedSale(state)?'<p>'+escape(incidentLabel(state.incident))+' · See Collection</p>':''
- return spread(['My career','<div class="records"><p>Day '+s.day+' · '+seasonName(s.day)+' · River Gate</p>'+
-   '<p>'+s.handForged+' weapons forged by hand · '+state.count+' patron deliveries · '+state.skill+' guild points</p>'+
-   (state.signature?'<p>Maker’s mark · '+escape(names[state.signature.m]??'Signed')+' '+escape(state.signature.initials)+'</p>':'')+
+ const pages=Math.ceil(history.length/20)
+ recordPage=Math.min(recordPage,Math.max(0,pages-1))
+ const start=recordPage*20
+ function turn(step:number) {
+   recordPage+=step
+   open(-1)
+   const button=(id:string)=>document.querySelector<HTMLButtonElement>('#'+id+':enabled')
+   const newer=button('logNewer'), older=button('logOlder')
+   ;(step>0?older??newer:newer??older)?.focus()
+ }
+ const paging=pages>1?'<div class="recordPages">'+
+   action('← Newer',()=>turn(-1),recordPage>0,'logNewer','link')+
+   '<span>'+(recordPage+1)+' / '+pages+'</span>'+
+   action('Older →',()=>turn(1),recordPage<pages-1,'logOlder','link')+'</div>':''
+ const entries=history.slice(start,start+20).map(p=>'<p>'+buyerPortrait(p.id)+(p.day?'Day '+p.day+' · ':'')+plain(p.name??'Unrecorded')+' · '+plain(p.detail??'Delivered')+'</p>').join('')
+ const warning=disputedSale(state)?'<p>'+plain(incidentLabel(state.incident))+' · See Collection</p>':''
+ return spread(['My career','<div class="records">'+(label?action(label,()=>echoes(),true,'readEchoes'):'')+
+   (dispatch&&accessHouse(state)?action('Smithing house · '+plain(dispatch),()=>house(),true,'houseNews'):'')+
+   '<p>Day '+s.day+' · '+seasonName(s.day)+' · River Gate</p>'+
+   '<p>'+s.handForged+' weapon'+(s.handForged===1?'':'s')+' forged by hand · '+state.count+' patron '+(state.count===1?'delivery':'deliveries')+' · '+state.skill+' guild point'+(state.skill===1?'':'s')+'</p>'+
+   (state.contracts?.history.length?'<p>Supply contracts · '+state.contracts.history.filter(q=>q.outcome==='fulfilled').length+' fulfilled of '+state.contracts.history.length+' closed</p>':'')+
+   (state.signature?'<p>Maker’s mark · '+plain(names[state.signature.m]??'Signed')+' '+plain(state.signature.initials)+'</p>':'')+
    (s.apprentice?.edwin==='delivered'?'<p>Edwin received four horseshoes for nine silver.</p>':'')+
    (state.demonstration?'<p>Showed Wren the draw of dagger #'+state.demonstration.itemId+'.</p>':'')+
    (state.succession?'<p>Eadric took over the forge · '+dated(state.succession.minute)+'</p>':'')+
@@ -354,10 +448,10 @@ function records(){
    (state.milestones?.renown100Ms!=null?'<p>Reached 100 renown at River Gate</p>':'')+
    stages.filter(key=>progress?.[key]).map(key=>'<p>Lesson completed · '+lessonName[key]+'</p>').join('')+
    [s.apprentice?.first,s.apprentice?.second].filter(Boolean).map(edge=>
-     '<p>Practice blade #'+escape(edge.id)+' · Grinding '+escape(edge.grind)+'/100</p>').join('')+
+     '<p>Practice blade #'+plain(edge.id)+' · Grinding '+plain(edge.grind)+'/100</p>').join('')+
    (sale?'<p>Day '+sale.day+' · First public sale · '+types[sale.type??3]+' #'+sale.id+'</p>':'')+
    warning+patrolNote()+tradeNote(state)+customerNote(state)+'</div>'],
-   ['Customers & deliveries','<div class="records">'+(entries||'<p>Your first delivery will be recorded here.</p>')+'</div>'])
+   ['Customers & deliveries','<div class="records">'+paging+(entries||'<p>Your first delivery will be recorded here.</p>')+'</div>'])
 }
 function meetPatron(j,returnTo,accepted,stale,decline?:{label:string;choose:()=>void}){
  const day=s.day
@@ -397,10 +491,16 @@ function refreshments(){
  }).join('')+action('Return to work',closeDesk)
 }
 function exhibit(){
- return [false,true].map(small=>'<small>'+(small?'Short blades':'Wall rack')+'</small>'+(best(s.items,small).map(a=>'<p class="stockLine">'+studio.image(a)+a.name+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>Space for five pieces.</p>')).join('<hr>')+action('Inspect stock',()=>studio.browse())
+ const ids=s.grounds?.display
+ const wall=estateDisplay(state).wall ?? best(s.items,false)
+ const table=best(ids?s.items.filter(p=>!ids.includes(p.id)):s.items,true)
+ const rack=(items,empty)=>items.map(a=>'<p class="stockLine">'+studio.image(a)+(a.honor?.name??a.name)+' · #'+a.id+' · '+a.value+' silver</p>').join('')||'<p>'+empty+'</p>'
+ return (ids?action('Hall of blades →',()=>house(undefined,true),true,'displayHall'):'')+
+   '<small>'+(ids?'Private collection':'Wall rack')+'</small>'+rack(wall,ids?'Hang a piece in the Hall of blades.':'Space for five pieces.')+
+   '<hr><small>Short blades</small>'+rack(table,'Space for five pieces.')+action('Inspect stock',()=>studio.browse())
 }
 function hud(){
- $('log').title='Journal · J / Y · Day '+s.day+' · '+clock(s)
+ $('log').title='Journal · J / Y · Day '+s.day+' · '+clock(s)+($('log').dataset.echo?' · Echoes of the Forge':'')
  $('bag').title='Inventory · X · '+inventoryCount(s)+' in stock'
  if($('deskTime'))$('deskTime').textContent='D'+s.day+' · '+clock(s).slice(0,5)
 }
@@ -462,6 +562,8 @@ function refinePage(){
        return tally([q])+' · '+msg
      }}
    })
+ },()=>{
+   if(atFurnace(0))proofHearth(state,save,studio.image)?.addEventListener('close',()=>{render();$('openHearth')?.focus()})
  })
 }
 const selected=new Set<typeof s.items[number]>()
@@ -517,6 +619,7 @@ function trade(){
  const recovery=forageOffer(state)
  const found=[recovery.iron&&recovery.iron+' iron ore',recovery.coal&&recovery.coal+' charcoal'].filter(Boolean).join(' + ')
  const war=embargo(s)
+ const report=commerceNotice(state)
  const fen=s.blackfen?(war?'<p id="fenDetour"><b>Blackfen iron</b> · '+fenRoute(s)+'</p>':
    purchase(fenIron,'buy-blackfen','Separate supply')):''
  function purchase(good:LocalGood,id:string,hint=''){
@@ -527,7 +630,8 @@ function trade(){
    return action(label+' · '+price+' silver →<div class="by">'+terms+(hint?'<br>'+hint:'')+'</div>',
      ()=>supplyShop(state,document.body,commit,{local:good}),allowed,id)
  }
- return (s.independent?'<p class="realmNews">'+seasonNews(s)+'</p>':'')+fen+'<small>Acworth · Restock day '+reset+'</small>'+
+ return (s.independent?'<p class="realmNews">'+seasonNews(s)+'</p>':'')+
+ (report?'<p class="realmNews">'+report+'</p>':'')+fen+'<small>Acworth · Restock day '+reset+'</small>'+
  (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. '+(s.independent?'Check Regional markets before you travel.':'Take silver to Nell in Wulfhamstead. Buy everything in one visit.')+'</p>'+road:'')+
  '<p>'+(metalChange(s,'Acworth')?'':'Two swords a week · ')+stock.metal+(stock.metal===1?' metal lot and ':' metal lots and ')+stock.fuel+' charcoal available. '+(s.independent?'The last metal lot costs one extra silver. ':'')+'Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
  supplies.map(good=>{
@@ -535,8 +639,8 @@ function trade(){
    return purchase(good,'buy'+(good.material??'-dagger'),hint?hint+' → 2 wrought iron':'')
  }).join('')+
  purchase(local,'buy-'+local.id,'Replaces two bars')+
- action('Craft exchange →<div class="by">Local offers · Blueprint archive · Trading rights</div>',()=>{
-   exchangeBook(state,save)?.addEventListener('close',()=>{render();$('openExchange')?.focus()})
+ action('Craft exchange →<div class="by">Local offers · Blueprint archive · Trading rights'+(s.independent&&s.day>=8?' · Carters’ post':'')+'</div>',()=>{
+   exchangeBook(state,save,undefined,readyHouse(state)?visitForge:undefined)?.addEventListener('close',()=>{render();$('openExchange')?.focus()})
  },true,'openExchange')+
  '<hr><small>Further afield</small>'+(low?'':road)+
  action('Go foraging · '+forecast(s,forageMinutes)+'<div class="by">'+
@@ -634,7 +738,7 @@ function sales(){
 function openStalls(item?,page?) {
  const book=consignmentBook(state,()=>{save();render();studio.refresh();return stored()},
    item?{id:item.id,town:'Acworth',ask:'Fair'}:undefined,
-   visit=>{studio.close();home();openMap(state,save,render,()=>go(2),visit)},page)
+   visit=>{studio.close();home();openMap(state,save,render,()=>go(2),visit,readyHouse(state)?visitForge:undefined)},page)
  book.addEventListener('close',()=>$('openStalls')?.focus({preventScroll:true}))
 }
 function stallButton(){
@@ -644,11 +748,12 @@ function stallButton(){
  return action('Consignments · '+n+' / '+stallLimit+'<div class="by">'+stallNote(state)+'</div>',()=>openStalls(undefined,page),true,'openStalls')
 }
 function pack(){
+ const mail=tab===2&&newsCount(state).replies?action(echoLabel(state),()=>echoes(),true,'postEchoes'):''
  const board=tab===2?action('Commissions →<div class="by">'+incoming(state).size+' awaiting reply · Deliveries & past orders</div>',commissions,true,'reviewOffers','primary'):''
  const tools=toolStock(s).map(({i,stock,name,grades})=>
    '<div class="stockLine toolLot">'+goodsIcon(i)+'<div><b>'+name+' × '+stock+'</b><div class="by">'+grades+'</div></div></div>'+
    link('Inspect in 3D',()=>inventory(i))+'<hr>').join('')
- return spread(['Finished goods',board+action('Browse stock in 3D →',()=>inventory(),true,'stockStudio')+tools+
+ return spread(['Finished goods',board+mail+action('Browse stock in 3D →',()=>inventory(),true,'stockStudio')+tools+
  (s.items.map((a,i)=>'<p class="stockLine">'+studio.image(a)+(a.honor?.name??a.name)+' · Tier '+a.tier+(a.id&&a.parts?' · #'+a.id+' <b class="testStatus">'+testLabel(a)+'</b>':'')+(a.id===s.equipped?' · Equipped':'')+'</p><div class="row">'+
  (a.id&&a.parts&&equipped(9)?link(contacts(a)===3?'Practice':contacts(a)?'Continue test':'Test',()=>fp.go(9,a.id),'testPiece'+a.id):'')+
  (reserved(s,a.id)?'<span>Reserved · '+reserved(s,a.id).name+'</span>':
@@ -691,7 +796,7 @@ function accountsPage(){
 }
 function render(){
  buttons.clear()
- init(s);hud();if(!shop.hidden)fp.exhibit(s.items)
+ init(s);news();hud();if(!shop.hidden)fp.exhibit(s.items)
  shop.dataset.station=String(tab)
  $('meters').innerHTML='<span>'+state.silver+' silver</span><span>River Gate '+s.shift.rep+'/'+fullStanding+'</span>'
  const name=tab===-1?'Journal':tab===-2?'Workshop':panelNames[tab]
@@ -761,7 +866,7 @@ function map(){
  if(!available()||busy)return
  closeDesk()
  fp.pause()
- openMap(state,save,render,()=>go(2))
+ openMap(state,save,render,()=>go(2),undefined,readyHouse(state)?visitForge:undefined)
 }
 function arrive(){
  const {current,underway}=journeyState(state.travel)
@@ -771,5 +876,5 @@ function arrive(){
  closeDesk()
  firstMorning(state,save,render,arrive,()=>inventory(0))
 }
-return Object.assign(home,{arrive,aside:()=>aside(s,save),inventoryActions,visitWheel,dispose,map,pad:fp.pad,ready:fp.ready,listen:fp.listen,inventory})
+return Object.assign(home,{arrive,echoes,news,aside:()=>aside(s,save),inventoryActions,visitWheel,dispose,map,pad:fp.pad,ready:fp.ready,listen:fp.listen,inventory})
 }

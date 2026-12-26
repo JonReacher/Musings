@@ -1,18 +1,21 @@
 import { benchJobs } from './specialists'
 import { specialistBook } from './specialist-book'
 import { spareStock } from './opening'
-import { employed, payArrears, worker, wage, type Assistant } from './assistants'
+import { dailyWage, employed, onNotice, payArrears, teamWages, worker, type Assistant } from './assistants'
+import { staffNotice } from './guild-staff'
+import { toolBid } from './merchant'
 import { tripActivity } from './trade-trips'
 import { supplies, supplyOffer, supplyQuantity, collect, pickupMinutes } from './supplies'
 import { learning } from './apprenticeship'
 import {storage, careerKey, slotsKey, commissionDemo} from './storage'
-import {downloadStatus, onDownload, type SaveSlot} from './save-file'
+import {downloadStatus, onDownload} from './save-file'
+import {details, readSlot, writeLibrary, ShelfChanged, type ShelfEntry} from './save-library'
 import {spread} from './journal'
 import {confirmAction, nameSave} from './pad-dialog'
 import {saveVersion} from './career'
 import { tally, lots } from './craft'
 import { level, materials } from './smithy'
-import { assignments, assign, availability, cancelAssignment, forecast, restBlock, rest, jobs, clock, init, delegate } from './shift'
+import { assignments, assign, availability, cancelAssignment, forecast, restBlock, rest, jobs, init, delegate } from './shift'
 const escape = (name: string) =>
   name.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 export function ledger(state, action, commit, open, sleep, showAssistants) {
@@ -28,6 +31,7 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
     open(7)
   }
   function production(person?: Assistant) {
+    if (person && onNotice(s,person)) return '<p>'+person.name+' has given notice. See Assistants to settle the rival offer. Existing work will be finished.</p>'
     const w = person && worker(s, person)
     const x = init(s)
     return (
@@ -79,7 +83,7 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
             ' · ' +
             e +
             ' stamina' +
-            (j.price ? ' · Base sale ' + n * j.price + ' silver' : '') +
+            (j.price ? ' · Today’s base · ' + n * toolBid(s,i,1).base + ' silver before grade and demand' : '') +
             '</p>' +
             (person
               ? action(
@@ -131,7 +135,7 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
       '<img class="staffPortrait" src="textures/portraits/' + person.id + '.webp" alt="">' +
       '<b>' + person.name + ' · ' + person.role + '</b><p>Smithing ' +
       Math.floor(w.xp / 10) + ' · ' + w.xp + ' XP · ' + w.energy + ' stamina · ' +
-      wage + ' silver/day</p><div class="by">At Smithing 10 a batch yields four charcoal.</div>' +
+      dailyWage(s,person) + ' silver/day</p><div class="by">At Smithing 10 a batch yields four charcoal.</div>' +
       (w.debt ? action('Pay arrears · ' + w.debt, () => {
         if (payArrears(state, person)) commit('Wages settled')
       }, state.silver >= w.debt) : '') +
@@ -141,7 +145,7 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
         task.inputs.map(([a,n])=>n+' '+materials[a]).join(' + ')+' · '+task.energy+' stamina · '+task.minutes+' min'+
         (task.min?' · Smithing '+task.min:''),
         ()=>{if(assign(s,task,person))commit('Reserved supplies · '+task.name)},
-        !w.debt && w.xp>=task.min*10 && w.energy>=task.energy && task.inputs.every(([a,n])=>spareStock(s,a)>=n),'job'+i)).join('') +
+        !onNotice(s,person) && !w.debt && w.xp>=task.min*10 && w.energy>=task.energy && task.inputs.every(([a,n])=>spareStock(s,a)>=n),'job'+i)).join('') +
       '<div class="by">' + x.message + '</div>'], ['Production',production(person)]
     )
   }
@@ -152,23 +156,27 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
       true,
       'downloadGame',
     ) + downloadStatus
-    let slots:SaveSlot[] = []
+    let slots:ShelfEntry[] = [], before:string|null
     try {
-      slots = JSON.parse(storage.getItem(slotsKey) || '[]')
+      before=storage.getItem(slotsKey)
+      slots=JSON.parse(before || '[]')
       if (!Array.isArray(slots)) throw Error()
     } catch {
       return '<p>Save library unavailable</p>' + download
     }
-    function write(msg) {
+    async function write(msg:string) {
       try {
-        storage.setItem(slotsKey, JSON.stringify(slots))
+        await writeLibrary(before,[...slots])
         commit(msg)
-      } catch {
-        commit('Storage full · save failed')
+      } catch (e) {
+        commit(e instanceof ShelfChanged?'Save list changed. Review it before trying again.':'Storage full · save failed')
       }
     }
-    function load(data) {
+    async function load(slot:ShelfEntry) {
       try {
+        const file=readSlot(slot)
+        const {data}=file instanceof Promise?await file:file
+        if (state.loading || storage.getItem(slotsKey)!==before) throw Error('Changed')
         storage.setItem(careerKey, JSON.stringify(data))
         // The player already chose a save at Rest. Skip the title for this reload only.
         history.replaceState({...history.state, restoreCareer:true}, '')
@@ -187,11 +195,12 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
     }
     const x = init(s)
     const blocked = restBlock(s)
-    const payroll = employed(s).length * wage
+    const payroll = teamWages(s), staffNews=staffNotice(s)
     return spread(['Recovery',
       '<p>Morning at 07:00 · Stamina restored.' +
       (payroll ? ' Your assistants keep working while you sleep. Daily wages · ' + payroll + ' silver.' : '') +
-      '</p>' + (blocked ? '<p role="status">' + blocked + '</p>' : '') +
+      '</p>' + (staffNews ? '<p><strong>'+staffNews+'</strong></p>' : '') +
+      (blocked ? '<p role="status">' + blocked + '</p>' : '') +
       action(
         'Rest until morning',
         () =>
@@ -245,26 +254,13 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
       (mode
         ? slots
             .map((r, k) => {
-              const a = r.data.shop
+              const note='volume' in r?r.details:details(r.data)
               return (
                 '<hr><b>' +
                 escape(r.name) +
                 '</b><p>' +
                 new Date(r.date).toLocaleString() +
-                '<br>Day ' +
-                a.day +
-                ' · ' +
-                clock(a) +
-                '<br>Smithing ' +
-                level(a) +
-                ' · ' +
-                r.data.silver +
-                ' silver · Renown ' +
-                a.shift.rep +
-                '<br>' +
-                (r.data.succession ? 'Eadric · ' : '') + (a.shift.tools ? 'Improved' : 'Rented') +
-                ' bench · ' +
-                (employed(a).length ? 'Staff employed' : 'Solo') +
+                '<br>' + escape(note).replaceAll('\n','<br>') +
                 '</p>' +
                 action(
                   mode === 'save' ? 'Overwrite' : 'Load',
@@ -274,14 +270,14 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
                       if (mode === 'save') {
                         slots[k] = record(r.name)
                         write('Overwritten')
-                      } else load(r.data)
+                      } else load(r)
                     },
                   ),
                   true,
                   'slot' + k,
                 ) +
                 (commissionDemo ? '' : action(
-                  'Download JSON', onDownload(() => r), true, 'downloadSlot' + k, 'link',
+                  'Download JSON', onDownload(() => readSlot(r)), true, 'downloadSlot' + k, 'link',
                 ) + downloadStatus) +
                 action(
                   'Delete',
@@ -303,7 +299,7 @@ export function ledger(state, action, commit, open, sleep, showAssistants) {
 }
 function queue(s, person: Assistant, waitingId?:number) {
   const w = worker(s, person)
-  if (!w.queue.length) return availability(w)
+  if (!w.queue.length) return onNotice(s,person)?'Notice given · No new work':availability(w)
   return 'Finish · ' + forecast(s,Math.ceil(w.queue.reduce((sum,q)=>sum+q.left,0)),true) +
     ' · ' + w.queue.map((q,i)=>(i?'Next':waitingId && q.copyId===waitingId?'Waiting':'Working')+' · '+(q.trade ? tripActivity(q) : q.name || jobs[q.id].name)).join(' / ')
 }

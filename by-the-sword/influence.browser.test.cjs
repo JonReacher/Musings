@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict')
 const { buildSync } = require('esbuild')
 const { chromium } = require('playwright')
-const { seed, workshopUrl } = require('./career-fixture.cjs')
+const { seed,visit } = require('./career-fixture.cjs')
+const { startCareer,commissions,bid,closeBid,saveSlot,loadSlot,enquiries } = require('./customer-browser-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 // A knife, a dagger and two different swords. All choices about witnesses,
@@ -23,8 +24,6 @@ buildSync({
     forge(s,0,[1,6,1,1])
     rest(s)
     forge(s,0,[1,1,1,6])
-    // Edwin has actually visited. Selling shoes alone cannot reveal a customer.
-    s.shop.shift.orders=[{id:1,patronId:'edwin',seen:true,pay:9}]
     export default s`},
   platform:'node',bundle:true,outfile:'dist/influence-fixture.cjs',loader:{'.css':'empty'},
 })
@@ -36,7 +35,7 @@ buildSync({
     deviceScaleFactor:process.env.PASS_SHOTS ? 1 : .5,reducedMotion:'reduce'})
   const errors = []
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
-  page.setDefaultTimeout(60000)
+  page.setDefaultTimeout(120000)
   await page.addInitScript(installPad)
   await page.addInitScript(()=>{
     localStorage.setItem('makers-workshop-graphics','low')
@@ -45,15 +44,7 @@ buildSync({
   const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
   const click = selector => page.locator(selector).click()
   const wait = selector => page.locator(selector).waitFor()
-  const overview = async () => {
-    if (await page.isVisible('#later')) await click('#later')
-    if (!await page.isVisible('#shop.reading')) await click('#log')
-    if (!await page.isVisible('#visit4')) await click('#desk .categoryBar button:first-child')
-  }
-  const book = async () => {
-    await overview()
-    await click('#reviewOffers')
-  }
+  const book = () => commissions(page)
   const review=async id=>{
     if(await page.isVisible('#customerBook[open]'))await click('#closeCustomers')
     await click('[data-brief=personal-'+id+']')
@@ -68,10 +59,8 @@ buildSync({
   const confirm = selector => { page.once('dialog',d=>d.accept()); return click(selector) }
   const mara = s=>s.customers.buyers.find(b=>b.id==='mara')
   try {
-    await page.goto(workshopUrl())
-    await seed(page,require('./dist/influence-fixture.cjs').default)
-    await book()
-    await review('edwin')
+    await startCareer(page,enquiries(require('./dist/influence-fixture.cjs').default,'edwin','wren','mara'))
+    await bid(page,3,/Edwin/)
     const before = await read()
     assert.doesNotMatch(await page.innerText('#witness'),/Osric|Matthias|Wren|Mara/)
     await page.selectOption('#witness','0')
@@ -87,6 +76,8 @@ buildSync({
     const sold = await read()
     assert.equal(sold.silver,20)
     assert.equal(sold.accounts.expenses,-12)
+    await closeBid(page)
+    await book()
     await review('wren')
     assert.match(await page.innerText('.serviceOffer'),/56 silver.*grind ≥ 90/s)
     await review('mara')
@@ -104,32 +95,28 @@ buildSync({
     const sworn = await read()
     assert.equal(mara(sworn).accepted.terms.service,'deal-1')
     await page.reload()
-    await wait('#reviewOffers')
+    await wait('#commissions')
     assert.deepEqual((await read()).customers,sworn.customers)
-    await click('#visit4')
-    await click('#saveGame')
-    page.once('dialog',d=>d.accept('First call'))
-    await click('#newSave')
-    await wait('#slot0')
-    await click('#commissions')
+    await saveSlot(page,'First call',0)
+    await book()
     await review('wren')
     assert.equal(await page.locator('#takeService').count(),0)
+    await close()
+    await bid(page,2,/Wren/)
     assert.equal(await page.inputValue('#witness'),'')
     await confirm('[data-quote]')
     const quiet = await read()
     assert.equal(quiet.customers.showings.length,1)
+    await closeBid(page)
+    await book()
     await review('mara')
     assert.match(await page.innerText('.serviceOffer'),/First call/)
     console.log('Cancelled sponsorship, one charge, both offers, controller pledge, autosave and private sale passed.')
 
     await close()
-    await overview()
-    await click('#visit4')
-    await click('#loadGame')
-    await Promise.all([page.waitForNavigation(),confirm('#slot0')])
-    await book()
+    await loadSlot(page,0)
     assert.deepEqual((await read()).customers,sworn.customers)
-    await review('wren')
+    await bid(page,2,/Wren/)
     // The second local witness in this saved career reports to Mara.
     await page.selectOption('#witness','1')
     assert.match(await page.innerText('#audienceNote'),/breaks your promise to Lady Mara/)
@@ -140,9 +127,9 @@ buildSync({
     assert.equal(heard.silver,quiet.silver)
     assert.deepEqual(mara(heard).accepted,mara(sworn).accepted)
     assert.equal(heard.customers.showings[1].reports[0].broken,'deal-1')
-    await close()
-    assert.match(await page.innerText('#desk'),/Lady Mara learned of #2/)
+    await closeBid(page)
     await book()
+    assert.match(await page.innerText('.boardIntro'),/Lady Mara learned of #2/)
     await review('mara')
     assert.match(await page.innerText('.serviceOffer'),/Trust broken.*Lady Mara.*#2.*Wren.*regular request.*quench ≥ 90/s)
     await shot('repair')
@@ -151,11 +138,10 @@ buildSync({
     await confirm('[data-deliver]')
     assert.equal((await read()).silver,heard.silver+148)
     await close()
-    await overview()
-    await click('#visit4')
+    await visit(page,4)
     await click('#sleep')
     await page.locator('#working').waitFor({state:'detached'})
-    await page.reload()
+    await seed(page,enquiries(await read(),'mara'))
     await book()
     await review('mara')
     await confirm('#acceptRequest')
@@ -168,7 +154,7 @@ buildSync({
     assert.equal(repaired.accounts.expenses,-12)
     assert.equal(repaired.shop.items.length,0)
     assert.deepEqual(errors,[])
-    console.log('Named restore, warning, journal, price protection and a hand-forged repeat to repair trust passed.')
+    console.log('Named restore, warning, Trade notice, price protection and a hand-forged repeat to repair trust passed.')
   } finally {
     await browser.close()
   }

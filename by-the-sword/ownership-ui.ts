@@ -1,5 +1,8 @@
+import { bequest, storyOf, underRepair } from './echo-witness'
 import type { Career, Piece } from './career'
 import type { Buyer } from './customers'
+import { received } from './commission-slots'
+import { supplyReceipt } from './contract-board'
 import { contestFor, contestReport, courses, entryFee } from './contests'
 import { goodScore } from './referrals'
 import { detailName, requestFor } from './customer-trade'
@@ -11,8 +14,15 @@ import { dated } from './patrol'
 
 // Keep the original inspection and render in place when a bid is confirmed.
 export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, changed:()=>boolean) {
+  const invoice=supplyReceipt(state,piece)
+  if (invoice) {
+    const note=document.createElement('p')
+    note.className='by supplyInvoice'
+    note.textContent=invoice
+    panel.querySelector('.originalClient')!.after(note)
+  }
   const sword = trackable(state,piece)
-  if (!sword && !(state.customers && piece.dealId && state.setSales?.some(s=>s.dealId===piece.dealId))) return
+  if (!sword && !storyOf(state,piece).length && !(state.customers && piece.dealId && state.setSales?.some(s=>s.dealId===piece.dealId))) return
   const home = document.createElement('section')
   home.className = 'returnOffer'
   home.setAttribute('aria-live','polite')
@@ -29,7 +39,10 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
     box.replaceChildren()
     const returned = buybackFor(state,piece)
     line(returned ? 'Your heirloom · #'+piece.id : 'Carried by '+currentOwner(state,piece),'strong')
-    if (sword) line('Day '+piece.day+' · '+piece.client+' paid you '+piece.paid+' silver at handover.')
+    const heir=bequest(state,piece)
+    if (heir) line('Day '+heir.day+' · Passed to '+heir.heir+' in '+heir.town+'.')
+    if (underRepair(state,piece)) line('A letter awaits your reply in Echoes of the Forge.')
+    if (sword && !invoice) line('Day '+piece.day+' · '+piece.client+' paid you '+piece.paid+' silver at handover.')
     const sale = resaleFor(state,piece)
     const c = contestFor(state,piece)
     const news = c && contestReport(c)
@@ -50,7 +63,7 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
       }
     } else if (sword && !returned && piece.day === state.shop!.day) {
       line('Check for resale bids here tomorrow.')
-    } else if (sword && !returned) {
+    } else if (sword && !returned && !heir && !underRepair(state,piece)) {
       const bids = resaleBids(state,piece)
       if (bids.length) line('Resale bids','small')
       else line('No bids today.')
@@ -85,7 +98,8 @@ export function ownershipPanel(panel:HTMLElement, state:Career, piece:Piece, cha
         const evidence = buyer?.sale ? buyer.sale.agreement?.terms.evidence : buyer && requestFor(state,buyer)?.evidence
         if (buyer && evidence?.contest && evidence.dealId === c.dealId) {
           if (buyer.sale) line(witness.name+' ordered #'+buyer.sale.id+' · '+buyer.sale.dealId)
-          else line(witness.name+' sent a request · Visit Trade → Commissions.')
+          else if (received(buyer)) line(witness.name+' sent a request · Visit Trade → Commissions.')
+          else line(witness.name+' noticed your mark. A request may follow.')
         }
       }
     }

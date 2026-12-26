@@ -1,3 +1,4 @@
+import { bequest, underRepair } from './echo-witness'
 import { hasRoom } from './commission-slots'
 import type { Career, Piece } from './career'
 import { value } from './craft'
@@ -24,7 +25,7 @@ export function resaleBids(state:Career, piece:Pick<Piece,'id'|'dealId'>):Bid[] 
   const s = state.shop, world = state.customers
   if (!s || !world || !hasRoom(state) || !piece.id || !piece.dealId) return []
   const original = recordedSword(state,piece.id,piece.dealId)
-  if (!original || original.day >= s.day || world.resales?.some(r => r.itemId === piece.id)) return []
+  if (!original || underRepair(state,piece) || bequest(state,piece) || original.day >= s.day || world.resales?.some(r => r.itemId === piece.id)) return []
   const {firstOwner:from,parts,id} = original
   const fromId = firstOwnerId(original)
   if (!fromId) return []

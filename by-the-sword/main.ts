@@ -12,10 +12,11 @@ import {titleScreen} from './title-screen'
 import {soundEnabled as enabled, toggleSound} from './soundtrack'
 import {effectContext, stopForgeSound} from './forge-audio'
 import {comparison} from './specs-ui'
-import {collection} from './set-trade'
-import {returnListings} from './returns'
+import {echoLabel} from './echo-book'
+import {storyOf} from './echo-witness'
+import {contestFor,contestReport} from './contests'
+import {archiveBook,firstPage} from './archive-book'
 import {ownershipPanel} from './ownership-ui'
-import {buybackFor,resaleFor} from './sword-history'
 import {reserved} from './sets'
 import {appearance,evidence,naming,restoreSerials} from './provenance'
 import {offerReplay} from './commission-fights'
@@ -180,6 +181,7 @@ function save(){
    invite(state)
    recordMilestones(state)
    notices?.refresh()
+   room?.news()
    if(state.shop.pending.some(p=>p.type===0))state.firstSwordMs??=state.playMs
  }
  persistCareer()
@@ -291,18 +293,31 @@ function incidentButton(piece,announce=false){
  panel.insertBefore(button,$('back'))
  if(announce)open()
 }
+const bookmark=firstPage()
 $('library').onclick=()=>{
- const items=collection(state)
- const prices=returnListings(state,items)
- modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(items.length?items.map(d=>`<button class="entry">${icon(d.m)}<div>${d.honor?d.honor.name+' · ':''}${d.title||'Prototype'} · ${itemLabel(d)}<div class="by">${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</div></div></button>`).join(''):'<p>Deliver your first commission to display it here.</p>'),'archive')
- article.querySelectorAll<HTMLButtonElement>('.entry').forEach((b,i)=>b.onclick=()=>{
+ const news=echoLabel(state)
+ modal('<small>WORKSHOP ARCHIVE</small><h2>Collection</h2>'+(news?'<button id="archiveEchoes">'+news+'</button>':'')+'<section id="collectionShelf"></section>','archive')
+ if($('archiveEchoes'))$('archiveEchoes').onclick=()=>{
+   D.close()
+   room.echoes(undefined,()=>$('library').click())
+ }
+ archiveBook(article,state,bookmark,icon,d=>{
  D.close();current=null;view();reset()
- const d=items[i];show(d)
+ show(d)
  panel.innerHTML=`<small>COLLECTION · ${itemLabel(d)}</small><h1>${d.title||'Prototype'}</h1><p class="originalClient">${d.client||'From your original workshop'}</p><div class="by">${d.quality||''}</div>${d.setPrice?`<p>Set ${d.setMembers} sold together · ${d.setPrice} silver total</p>`:''}${evidence(d)}${d.unnamed?'<p>Unnamed · '+d.unnamed+'</p>':''}${comparison(d)}
  <div class="divider"></div><p>${finishes[d.f]??'Finish unrecorded'} · ${label(d)}</p>${d.paid?`<p>${d.paid} silver · +${d.gain} guild points${d.standing==null?(d.trustGain?' · +'+d.trustGain+' personal trust':''):`<br>${d.trustGain==null?'':'+'+d.trustGain+' trust · '}+${d.standing} standing in ${d.regionId}${d.referral?' · Referral':''}`}</p>`:''}
  <button class="primary" id="back">Return to workshop</button>`
  panel.scrollTop=0
  ownershipPanel(panel,state,d,()=>{save();return stored})
+ const contest=contestFor(state,d)
+ const letters=storyOf(state,d)
+ if(letters.length||contest&&contestReport(contest)||state.patrol?.standing!=null&&state.patrol.itemId===d.id){
+   const read=document.createElement('button')
+   read.id='pieceEchoes'
+   read.textContent='Echoes of the Forge · #'+d.id
+   read.onclick=()=>room.echoes(d.id,()=>show(d))
+   panel.insertBefore(read,$('back'))
+ }
  if(d.agreement){
    const {day,terms}=d.agreement
    const from=terms.evidence
@@ -320,14 +335,13 @@ $('library').onclick=()=>{
  }
  incidentButton(d)
  offerReplay(panel, d, D, article, ()=>enabled)
+ const shelf=document.createElement('button')
+ shelf.id='returnToCollection'
+ shelf.textContent='Back to collection'
+ shelf.onclick=()=>$('library').click()
+ panel.append(shelf)
  $('back').onclick=$('bench').onclick})
- article.querySelectorAll<HTMLButtonElement>('.entry').forEach((button,i)=>{
-   const sale=resaleFor(state,items[i])
-   const by=button.querySelector('.by')
-   if(buybackFor(state,items[i]))by.append(' · Your heirloom')
-   else if(sale)by.append(' · Carried by '+sale.to)
-   if(prices.has(items[i].id))by.append(' · Buy back for '+prices.get(items[i].id)+' silver')
- })
+ D.scrollTop=0
 }
 function complete(trial:boolean){
  const old=rank(),j=job()

@@ -29,6 +29,7 @@ body > dialog#marketBook {
 .marketSum b {font:600 24px Cinzel,serif}
 .marketSum span,.marketSupply,.marketHelp {font-size:18px}
 .marketSupply {border-top:1px solid #6b381766;margin-top:15px;padding-top:10px}
+.marketBulletin {font-size:17px;margin-top:8px;color:#63300c;line-height:1.12}
 .marketHelp {margin-top:14px;text-align:center}
 .marketBids button {margin-top:15px;width:100%}
 #marketBook .orderDetail {padding:18px 24px;font:19px/1.3 'EB Garamond',serif}
@@ -43,3 +44,10 @@ body > dialog#marketBook {
 }
 
 #marketBook .marketBids + .marketChoice {margin:14px 0 4px;flex-wrap:wrap}
+@media(max-width:670px) {
+  .marketBids {grid-template-columns:minmax(0,1fr)}
+  #marketBook .marketChoice {flex-wrap:wrap;gap:5px 10px}
+  #marketBook .marketChoice select {max-width:100%;min-width:112px}
+  #marketBook .boardHead {gap:8px;flex-wrap:wrap}
+  #marketBook .boardHead h2 {font-size:21px}
+}

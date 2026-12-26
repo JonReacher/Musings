@@ -1,3 +1,4 @@
+import { recordSketch, sameLayout, sketch } from './sketchwork'
 import { practice, personalFinish } from './identity'
 import { treatment, suits, treatedStats } from './rare-stock'
 import { trainer, type Assistant } from './assistants'
@@ -36,6 +37,7 @@ export type Workpiece = {
   material: number
   source?: string
   treatment?: string
+  sketch?:number
   stamp: Signature
   plan?: Plan
   commission?: OrderRef
@@ -55,9 +57,9 @@ export const timed: Scorer<void> = () => ({
   disposition: 'continue',
 })
 
-export function stageMinutes(tier: number) {
+export function stageMinutes(tier: number, powered=false) {
   const extra = (tier - 1) * 15
-  return {hammer: 95 + extra, quench: 85 + extra, grind: 90 + extra}
+  return {hammer: (powered ? 65 : 95) + extra, quench: 85 + extra, grind: 90 + extra}
 }
 
 const windows = [[0, .55], [10, .65], [25, .78], [40, .90], [50, 1]]
@@ -107,6 +109,7 @@ export function beginWork(
   source?: string,
   travel?: JourneyLog,
   extra?: string,
+  drawing?:number,
 ) {
   if (shortBlade(type) && (daggerWait(s,travel) || nextLesson(s))) return false
   if (!canForge(s, type, parts, stamp, count, source)) return false
@@ -117,7 +120,10 @@ export function beginWork(
   // All totals are multiples of ten. Freeze the 40/30/30 split in the save.
   const unit = energy / 10
   const experience = practice(s,type)
-  const minutes = stageMinutes(tier)
+  // Freeze the labour saving on the paid blank. Heating, striking and
+  // grinding windows remain exactly the same on hand and powered work.
+  const powered=(s.grounds?.belt ?? 0)>=count
+  const minutes = stageMinutes(tier,powered)
   const smithing = level(s)
   const challenge = (stage: Stage, stamina: number) => ({
     difficulty:d, ceiling:nominal(smithing,d), minutes:minutes[stage], stamina,
@@ -128,6 +134,12 @@ export function beginWork(
     orderId: order.orderId,
     regionId: order.regionId,
   }
+  const plan=measuredFamily(type) && fitPlan(type,parts,draft ?? preset(type,order?.request?.intent ?? (type===4?2:0)))
+  if (drawing!=null) {
+    const sheet=sketch(s,drawing)
+    if (count!==1 || !sheet || sheet.shelved || !sameLayout(sheet,
+      {type,parts,...(plan && {plan}),source,treatment:extra})) return false
+  }
   // Preserve group resolution for older saves.
   s.pending = Array.from({ length: count }, () => ({
     id: ++s.serial,
@@ -136,9 +148,8 @@ export function beginWork(
     material: mat,
     source,
     ...(extra && {treatment:extra}),
-    ...(measuredFamily(type) && {
-      plan: fitPlan(type, parts, draft ?? preset(type, order?.request?.intent ?? (type === 4 ? 2 : 0))),
-    }),
+    ...(drawing!=null && {sketch:drawing}),
+    ...(plan && {plan:structuredClone(plan)}),
     stamp: { ...stamp },
     commission,
     stage: 'hammer',
@@ -149,6 +160,7 @@ export function beginWork(
       grind: { ...challenge('grind',3 * unit), wideWheel:true },
     },
   }))
+  if (powered) s.grounds!.belt!-=count
   recordAttempt(s,s.pending[0])
   s.stock[1] -= charcoal * count
   s.stock[mat] -= bars * count
@@ -260,7 +272,10 @@ export function resolveStage<T>(
     // stage must not turn a single pass into a full weapon's training.
     const personal = !next && !trained && r.disposition === 'continue' &&
       stages.every(key => !p.results[key]?.assistant)
-    spend(s, p.challenges[stage].stamina, personal ? 28 + tier * 7 : 0, true, d + 50)
+    // The lot paid for at the forge raises the difficulty of the whole
+    // piece. It must keep teaching until that same design can be mastered.
+    const difficulty = d + (treatment(p.treatment)?.work ?? 0)
+    spend(s, p.challenges[stage].stamina, personal ? 28 + tier * 7 : 0, true, difficulty + 50)
     if (personal) {
       trained = true
       s.handForged++
@@ -273,7 +288,11 @@ export function resolveStage<T>(
     } else finished.push(p)
   })
   advanceWork(state, group.reduce((n, p) => n + p.challenges[stage].minutes, 0))
-  for (const p of finished) s.items.unshift(finish(p, s.day))
+  for (const p of finished) {
+    const item=finish(p,s.day)
+    if (group.length===1 && p.sketch) recordSketch(s,item,p.sketch)
+    s.items.unshift(item)
+  }
   for (const p of group) if (!s.pending.includes(p))
     finishAttempt(s,p,p.results[stage]!.disposition === 'scrap')
   save()

@@ -1,0 +1,171 @@
+/* The house uses a full-page woodcut facing a working ledger. Keep the
+   picture in place as the list of deeds or deliveries grows. */
+body > dialog#ironHouse {
+  width:min(1120px,96vw);height:min(790px,94dvh);max-height:calc(100dvh - 12px);
+  max-width:none;padding:8px;overflow:hidden;
+  color:#f6e6c5;background:linear-gradient(#110702ae,#130905ad),var(--hide);
+  border:1px solid #cd9856;box-shadow:var(--gold-rule),0 18px 70px #000d;
+}
+#ironHouse[open] {display:flex;flex-direction:column}
+#ironHouse::backdrop {background:#0a0604ce;backdrop-filter:none}
+#ironHouse::before,#ironHouse::after,#ironHouse button::before,#ironHouse button::after {display:none}
+#ironHouse :is(button,select) {
+  width:auto;height:auto;margin:0;
+  color:#ffe1a6;background:linear-gradient(#4a2915d6,#231208f5),var(--hide);outline:0;
+  border:1px solid #9f6e3b;box-shadow:inset 0 0 0 2px #1c0b0477;padding:7px 13px;
+  font:600 clamp(12px,1.04vw,15px)/1.24 Cinzel,serif;letter-spacing:.25px;min-height:36px;
+  cursor:pointer;
+}
+#ironHouse :is(button,select):disabled {cursor:default;opacity:.55}
+#ironHouse :is(button:hover:enabled:where(body:not(.usingPad) *),button[aria-pressed=true]) {
+  color:#291001;background:linear-gradient(#fff3b862,#c9760abb),var(--vellum);
+  box-shadow:inset 0 0 0 2px #6a290d9e;border-color:#edba6a;filter:none;
+}
+#ironHouse :is(button,select):focus-visible,:is(.usingPad,.usingKeys) #ironHouse :is(button,select):focus {
+  color:#291001;background:linear-gradient(#fff2d396,#f8c36cba),var(--vellum);
+  border-color:#fff1ce;outline:2px solid #aff6ff;box-shadow:inset 0 0 0 2px #733b18,0 0 0 4px #173745;
+}
+#ironHouse .houseTitle {
+  margin:5px 13px 10px;display:flex;align-items:center;gap:15px;flex:none;
+  font:600 clamp(13px,1.2vw,17px) Cinzel,serif;
+}
+#ironHouse .houseTitle strong {font-size:clamp(17px,1.8vw,23px);letter-spacing:1.6px;color:#f9dc9d}
+#ironHouse .houseTitle span {margin-left:auto}
+#ironHouse .houseTitle b {margin-left:1.4em;color:#ffe597;font-variant-numeric:tabular-nums}
+#ironHouse .houseTabs {display:flex;flex:none;gap:4px;justify-content:center;flex-wrap:wrap;margin:0 0 8px}
+#ironHouse .houseTabs button {flex:auto;max-width:196px}
+#ironHouse .houseScroll {
+  flex:1;overflow:auto;overscroll-behavior:contain;min-height:0;
+  border:1px solid #ae8148;scrollbar-color:#c39859 #200d04;
+}
+#ironHouse .housePaper {
+  display:grid;grid-template-columns:minmax(0,40fr) minmax(0,60fr);min-height:100%;
+  background:#1d1007;line-height:1.22;
+}
+#ironHouse .houseMargin {
+  position:sticky;top:0;min-width:0;align-self:start;height:100cqh;
+  display:flex;flex-direction:column;background:linear-gradient(#281102ad,#0e0805cd),var(--hide);
+  border-right:1px solid #45200a;
+}
+#ironHouse .houseScroll {container-type:size}
+#ironHouse figure {
+  min-height:0;flex:1;position:relative;margin:0;isolation:isolate;display:flex;align-items:end;
+  background:#271608;
+}
+#ironHouse figure img {position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover}
+#ironHouse figure::before {
+  content:"";position:absolute;z-index:-1;inset:0;
+  background:linear-gradient(transparent 36%,#150b0412 55%,#0c0805e6);
+}
+#ironHouse figure::after {
+  content:"";position:absolute;inset:9px;border:1px solid #e4bb75ab;
+  box-shadow:0 0 0 2px #0a050142;pointer-events:none;
+}
+#ironHouse figcaption {
+  width:100%;min-width:0;padding:26px 24px 9%;text-align:center;color:#fff1c9;
+  text-shadow:0 2px 6px #0c0503,1px 1px 2px #000;font-family:Cinzel,serif;
+}
+#ironHouse figcaption span {font-size:clamp(12px,1.18vw,16px);letter-spacing:1.6px;color:#f9d493}
+#ironHouse figcaption strong {display:block;margin-top:7px;font-size:clamp(19px,2vw,30px);line-height:1.16;overflow-wrap:anywhere}
+#ironHouse .houseSeal,#ironHouse .houseStatus {
+  text-align:center;color:#ffe3a6;font-size:clamp(16px,1.42vw,19px);line-height:1.18;
+  padding:12px 19px 9px;overflow-wrap:anywhere;
+}
+#ironHouse .houseStatus {padding:9px 8px 2px}
+#ironHouse .houseEntries {
+  background:linear-gradient(93deg,#63320c65,transparent 6%,#ffefc762 52%,#f9e3b653 90%,#74390044),var(--vellum);
+  color:#321805;padding:16px clamp(16px,2.5vw,36px) 32px;font-size:clamp(17px,1.48vw,21px);
+  min-width:0;overflow-wrap:anywhere;box-shadow:inset 0 0 15px #5d300a58;
+}
+#ironHouse .houseEntries :is(p,h3) {margin:0;line-height:inherit;color:inherit}
+#ironHouse .houseEntries h3 {
+  text-align:center;border-block:3px double #74410b8c;color:#472404;letter-spacing:1px;
+  padding:8px 0 6px;margin:15px 0 5px;font:600 clamp(15px,1.44vw,21px) Cinzel,serif;
+}
+#ironHouse .houseEntries h3:first-child {margin-top:0}
+#ironHouse .houseEntries p.houseIntro {margin:11px 0;font-size:1.04em}
+#ironHouse .houseNote {color:#5a2c08;margin:8px 0;text-align:center;font-size:.95em}
+#ironHouse .houseLine {
+  display:flex;align-items:center;justify-content:space-between;gap:11px;
+  padding:12px 0;border-bottom:1px solid #733d1077;min-width:0;
+}
+#ironHouse .houseLine strong {font-size:1.1em;color:#371701}
+#ironHouse .houseLine p {margin-top:4px}
+#ironHouse .houseDecide {display:flex;flex:none;flex-direction:column;gap:6px;max-width:44%}
+#ironHouse .houseEntries blockquote {margin:18px 4% 15px;font-size:1.18em;text-align:center}
+#ironHouse .houseEntries cite {display:block;font-size:.78em;margin-top:9px}
+#ironHouse .houseItem {
+  display:grid;align-items:center;grid-template-columns:clamp(64px,7vw,94px) minmax(0,1fr);
+  gap:12px;border-bottom:1px solid #733d1077;
+}
+#ironHouse .houseItem .houseLine {border:none}
+#ironHouse .houseItem img {
+  width:100%;aspect-ratio:1.45;object-fit:contain;border:1px solid #633713;
+  background:radial-gradient(#582f1294,#180901ed),var(--hide);box-shadow:inset 0 0 0 3px #cea25955;
+}
+#ironHouse .houseFields {display:flex;gap:10px}
+#ironHouse .shopJumps {display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+#ironHouse .shopJumps button {flex:auto;max-width:100%}
+#ironHouse label {
+  display:block;min-width:0;flex:1;margin:12px 0 3px;font:600 13px Cinzel,serif;color:#482400;
+}
+#ironHouse select {display:block;margin-top:5px;width:100%;font:18px 'EB Garamond',serif;letter-spacing:0}
+#ironHouse select option {background:#281709;color:#ffe5ad}
+#ironHouse .houseEntries p.houseRecord {
+  display:grid;grid-template-columns:4em 1fr;gap:5px;padding:9px 3px;border-bottom:1px solid #874c1a6b;
+}
+@media (max-width:850px) {
+  #ironHouse .housePaper {grid-template-columns:minmax(0,34fr) minmax(0,66fr)}
+  #ironHouse .houseLine {flex-wrap:wrap}
+  #ironHouse .houseDecide {max-width:100%;flex-direction:row;flex-wrap:wrap;flex-shrink:1}
+  #ironHouse .houseLine > div:first-child {flex:1 1 190px}
+  #ironHouse .houseTitle {gap:8px;margin:1px 3px 7px}
+  #ironHouse .houseTitle b {margin-left:10px}
+  #ironHouse .houseEntries {padding:12px 16px}
+}
+@media (max-width:660px),(max-height:420px) {
+  body > dialog#ironHouse {width:98vw;height:98dvh;padding:5px}
+  #ironHouse .houseTitle {flex-wrap:wrap;justify-content:space-between;gap:4px}
+  #ironHouse .houseTitle strong {font-size:15px;letter-spacing:.4px}
+  #ironHouse .houseTitle span {display:flex;justify-content:space-between;order:3;flex-basis:100%;margin:0}
+  #ironHouse .houseTabs {gap:2px;margin-bottom:4px}
+  #ironHouse button {padding:6px 9px;min-height:32px;font-size:12px}
+  #ironHouse .housePaper {display:block;background:var(--vellum)}
+  #ironHouse .houseMargin {position:relative;height:auto;min-height:0}
+  #ironHouse figure {flex:none;height:clamp(105px,21dvh,190px)}
+  #ironHouse figcaption {padding:22px 14px}
+  #ironHouse figcaption strong {font-size:19px}
+  #ironHouse .houseSeal,#ironHouse .houseStatus {font-size:16px;padding:7px}
+  #ironHouse .houseFields {flex-wrap:wrap}
+  #ironHouse label {flex-basis:135px}
+}
+#ironHouse .houseDyes {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:6px;margin:14px 0}
+#ironHouse .houseDyes button {
+  width:100%;background:linear-gradient(150deg,#fff1,transparent 60%,#0005),var(--dye);
+  border:1px solid #361603;box-shadow:inset 0 0 0 2px var(--dye),inset 0 0 0 3px var(--thread);
+  color:var(--thread);text-shadow:0 1px 2px #000e;font-size:13px;min-height:42px;
+}
+#ironHouse .houseDyes button[aria-pressed=true] {opacity:1;outline:2px solid #482008;outline-offset:1px}
+#ironHouse .houseDyes button:enabled:hover {filter:brightness(1.25)}
+
+#ironHouse .houseStandard {
+  position:absolute;top:8px;left:7.2%;width:clamp(57px,7.6vw,86px);
+  max-height:44%;color:var(--thread);fill:currentColor;
+  filter:drop-shadow(2px 5px 3px #150903ab);
+}
+#ironHouse .houseStandard text {font:600 18px Cinzel,serif;letter-spacing:2px}
+#ironHouse figcaption span {overflow-wrap:anywhere}
+@media(max-width:760px) {
+  #ironHouse .houseStandard {left:13px;top:10px;max-height:68%;width:44px}
+  #ironHouse .houseStandard + figcaption {padding-inline:62px 14px}
+}
+#ironHouse .guestPortrait {
+  display:grid;place-items:center;height:clamp(105px,21dvh,222px);
+  background:radial-gradient(#723d1f6b,#0d0705bb),var(--hide);
+  border:1px solid #8e652c;box-shadow:var(--gold-rule);margin:10px 0 4px;
+}
+#ironHouse .guestPortrait img {display:block;width:95%;height:100%;min-height:0;object-fit:contain}
+#ironHouse .guestPortrait + blockquote {font-size:1.06em;line-height:1.17;margin:11px 3%}
+#ironHouse .guestActions {display:flex;justify-content:center;gap:8px;margin:16px auto 4px}
+#ironHouse .guestPicker + h3 {margin-top:11px}
+#ironHouse .guestPicker label {margin:0;font-size:12px}

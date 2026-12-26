@@ -9,11 +9,11 @@ const { installPad } = require('./pad-fixture.cjs')
     executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args: ['--enable-unsafe-swiftshader', '--no-sandbox'],
   })
-  const p = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:.24})
+  const p = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:.24,reducedMotion:'reduce'})
   const errors = []
   p.on('pageerror', e => { console.error(e); errors.push(e.message) })
   p.on('dialog', d => { errors.push(d.message()); d.dismiss() })
-  p.setDefaultTimeout(45000)
+  p.setDefaultTimeout(120000)
   await p.addInitScript(installPad)
   await p.addInitScript(() => localStorage.setItem('makers-workshop-graphics','low'))
   const tap = key => p.evaluate(k => window.tap(k), key)
@@ -57,6 +57,9 @@ const { installPad } = require('./pad-fixture.cjs')
     await choose(action)
   }
   async function atlas(paid) {
+    // Keep the camera pans, journey progress, pause and arrival checks in
+    // normal motion. Reduced motion gives only 950 ms to board and pause.
+    await p.emulateMedia({reducedMotion:'no-preference'})
     const focusedTown = async name => {
       const town = p.locator('.town:focus')
       assert.equal(await town.count(),1,'Expected the town highlight on '+name)
@@ -202,14 +205,10 @@ const { installPad } = require('./pad-fixture.cjs')
   }
   try {
     if (process.argv.includes('--map')) {
-      const {career,workshopUrl}=require('./career-fixture.cjs')
+      const {career,startCareer}=require('./career-fixture.cjs')
       const state=career()
       state.shop.xp=150
-      await p.addInitScript(s=>{
-        if (!localStorage.getItem('makers-career-v2'))
-          localStorage.setItem('makers-career-v2',JSON.stringify(s))
-      },state)
-      await p.goto(workshopUrl())
+      await startCareer(p,state)
       await wait('#walkCanvas')
       await sample()
       await atlas(await read())

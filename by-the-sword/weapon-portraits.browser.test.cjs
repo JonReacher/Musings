@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, workshopUrl } = require('./career-fixture.cjs')
+const { career, visit, startCareer, seed } = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -8,8 +8,8 @@ const { career, workshopUrl } = require('./career-fixture.cjs')
     args: ['--no-sandbox', '--enable-unsafe-swiftshader'],
   })
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: .5 })
-    page.setDefaultTimeout(60000)
+    const page = await browser.newPage({reducedMotion:'reduce', viewport: { width: 1280, height: 720 }, deviceScaleFactor: .5 })
+    page.setDefaultTimeout(90000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     const data = career()
@@ -18,36 +18,68 @@ const { career, workshopUrl } = require('./career-fixture.cjs')
     data.shop.items = [1, 2, 1].map((guard, i) => ({
       id: i + 1, type: 0, parts: [1, guard, 1, 1], tier: 1, m: 16, name: 'Sword', value: 50,
     }))
-    await page.addInitScript(save => {
-      localStorage.setItem('makers-career-v2', JSON.stringify(save))
+    await page.addInitScript(() => {
       localStorage.setItem('makers-workshop-graphics', 'low')
       localStorage.setItem('makers-sound', 'off')
       window.__THREE_DEVTOOLS__ = new EventTarget()
       window.transfers = 0
       window.plans = 0
+      window.stockReads = window.stockActive = window.stockPeak = 0
+      window.portraitLights = []
       const hold = new Promise(resolve => { window.release = resolve })
       __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: renderer }) => {
         if (renderer.domElement?.id !== 'scene') return
+        const draw = renderer.render.bind(renderer)
+        renderer.render = (scene,camera) => {
+          // Compare the live mesh, including head, fittings and mark, after a
+          // batch of offscreen draws. A different geometry id is immaterial.
+          const model = scene.children[0]
+          const light = () => model.children.find(m => m.material?.uniforms?.sun).material.uniforms.sun.value
+          window.shape = () => [
+            light(), model.position.toArray(), model.scale.toArray(), model.rotation.toArray(),
+            ...model.children.filter(m => m.visible).map(m =>
+              [m.geometry.attributes.position.count,m.material.id,...m.position.toArray(),...m.scale.toArray()]),
+          ]
+          if (!renderer.getRenderTarget()) window.selected = window.shape()
+          else if (document.querySelector('#atelier.inventory:not([hidden])')) window.portraitLights.push(light())
+          return draw(scene,camera)
+        }
         const read = renderer.readRenderTargetPixelsAsync.bind(renderer)
         renderer.readRenderTargetPixelsAsync = async (...args) => {
           const first = ++window.transfers === 1
           if (args[0].width === 1280) window.plans++
-          const pixels = await read(...args)
-          if (first) await hold
-          return pixels
+          const stock = document.querySelector('#atelier.inventory:not([hidden])')
+          if (stock) {
+            window.stockReads++
+            window.stockPeak = Math.max(window.stockPeak, ++window.stockActive)
+          }
+          try {
+            const pixels = await read(...args)
+            if (first || stock && window.holdStock) await hold
+            return pixels
+          } finally { if (stock) window.stockActive-- }
         }
       })
-    }, data)
-    await page.goto(workshopUrl())
+    })
+    await startCareer(page,data)
     const click = selector => page.locator(selector).evaluate(b => b.click())
     // Leave before the first scheduled frame. No work for a closed desk.
+    await page.click('#bench')
     await page.evaluate(() => {
-      document.querySelector('#bag').click()
-      document.querySelector('#shut').click()
+      const desk = document.querySelector('#desk')
+      const watch = new MutationObserver(() => {
+        if (!desk.querySelector('#stockStudio')) return
+        watch.disconnect()
+        document.querySelector('#shut').click()
+        window.closedDesk = true
+      })
+      watch.observe(desk,{ childList:true, subtree:true })
+      document.querySelector('#visit2').click()
     })
+    await page.waitForFunction(() => window.closedDesk)
     await page.evaluate(() => new Promise(requestAnimationFrame))
     assert.equal(await page.evaluate(() => window.transfers), 0)
-    await click('#bag')
+    await visit(page,2)
     await page.waitForFunction(() => window.transfers === 1)
     await click('#stockStudio')
     // The second guard should load even while the first one is held back.
@@ -65,8 +97,9 @@ const { career, workshopUrl } = require('./career-fixture.cjs')
     assert.notEqual(urls[0], urls[1])
     assert.equal(await page.locator('[data-stock="1"].lit').count(), 1)
     // Pick four parts between paints. Only the last design should be drawn.
+    await visit(page,3)
     await page.evaluate(() => {
-      document.querySelector('#blueprint').click()
+      document.querySelector('[data-family="0"]').click()
       for (let i = 0; i < 4; i++) document.querySelector('[data-pattern="1"]').click()
     })
     await page.waitForFunction(() => !document.querySelector('#atelier img[data-portrait]'))
@@ -76,11 +109,65 @@ const { career, workshopUrl } = require('./career-fixture.cjs')
     })
     assert.deepEqual(size, [1280, 720, 1])
     const count = await page.evaluate(() => window.transfers)
-    await click('#leave')
-    await click('#bag')
+    await visit(page,2)
     assert.deepEqual(await page.locator('.stockLine img').evaluateAll(images => images.map(i => i.src)), urls)
     assert.equal(await page.evaluate(() => window.transfers), count)
-    assert.deepEqual(errors, [])
     console.log('Delayed portraits, skipped designs, shared images, stock selection and cache reuse passed')
+
+    // A full rack must not submit a read for every piece. Scroll, then switch
+    // to another family without losing either the selected model or the cache.
+    data.shop.xp = 2200
+    data.shop.serial = 48
+    data.shop.shift.goods[0] = 10
+    data.shop.items = Array.from({length:data.shop.serial}, (_,i) => ({
+      ...data.shop.items[0], id:i+1, wear:i/100,
+      ...(i%2 ? {type:1, name:'Axe', parts:[1,1,1]} : {}),
+    }))
+    await seed(page,data)
+    await page.evaluate(() => window.release())
+    await page.click('#bag')
+    const ready = async index => {
+      await page.waitForSelector('[data-stock="'+index+'"].lit img[src]')
+      await page.waitForFunction(() => !document.querySelector('.stockRow img[data-portrait]') && !window.stockActive)
+      assert.deepEqual(await page.evaluate(() => window.shape()), await page.evaluate(() => window.selected))
+      return page.locator('.stockRow.lit img').getAttribute('src')
+    }
+    const firstView = await ready(0)
+    assert(await page.locator('.stockRow img[data-shelf]').count() >= 38)
+    await page.click('[data-stock="35"]')
+    assert.notEqual(await ready(35), firstView)
+    await page.click('[data-stock="0"]')
+    assert.equal(await ready(0), firstView)
+    await page.click('[data-tool-stock="0"]')
+    await page.waitForSelector('.toolLot.lit')
+    await page.locator('#light').evaluate(input => {
+      input.value = '30'
+      input.dispatchEvent(new Event('input'))
+    })
+    await page.locator('[data-stock="18"]').scrollIntoViewIfNeeded()
+    await page.waitForSelector('[data-stock="18"] img[src]')
+    assert.deepEqual(await page.evaluate(() => window.shape()), await page.evaluate(() => window.selected))
+    assert(await page.evaluate(() => window.selected[0] > 0 && window.portraitLights.every(l => l === 0)))
+    assert.equal(await page.evaluate(() => window.stockPeak), 2)
+
+    // Leave while the first two reads are held. Finishing them at the anvil
+    // must not draw another row or change the model under the hammer.
+    await seed(page,data)
+    await page.evaluate(() => { window.holdStock = true })
+    await page.click('#bag')
+    await page.waitForFunction(() => window.stockActive === 2)
+    await visit(page,3)
+    await page.click('[data-family="0"]')
+    for (let i = 0; i < 4; i++) await page.click('[data-pattern="1"]')
+    await page.click('#makeA')
+    await page.waitForSelector('#anvil')
+    const atAnvil = await page.evaluate(() => window.shape())
+    await page.evaluate(() => window.release())
+    await page.waitForFunction(() => !window.stockActive)
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))))
+    assert.equal(await page.evaluate(() => window.stockReads), 2)
+    assert.deepEqual(await page.evaluate(() => window.shape()), atAnvil)
+    assert.deepEqual(errors, [])
+    console.log('Visible rows, two simultaneous reads, live selection and interrupted inventory passed')
   } finally { await browser.close() }
 })()

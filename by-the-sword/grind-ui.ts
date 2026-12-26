@@ -71,8 +71,10 @@ export function returnToWheel(state, item, changed: (message:string)=>void) {
   },()=>{},offer)
 }
 
+type SinglePass = Pick<NonNullable<ReturnType<typeof stockPass>>, 'settings'|'passes'|'section'> & {restoring?:true}
+
 export function wheel(shop: Shop, title: string, commit: (trace: Trace) => void, setAside: () => void,
-  retry?: ReturnType<typeof stockPass>) {
+  retry?: SinglePass) {
   openWheel({shop,commit,retry}, title, setAside)
 }
 
@@ -80,7 +82,7 @@ export function practiseWheel(lesson: Practice) {
   openWheel({lesson}, lesson.title, lesson.leave)
 }
 
-type WheelJob = {shop: Shop; commit: (trace: Trace) => void; retry?: ReturnType<typeof stockPass>} | {lesson: Practice}
+type WheelJob = {shop: Shop; commit: (trace: Trace) => void; retry?: SinglePass} | {lesson: Practice}
 
 function openWheel(job: WheelJob, title: string, setAside: () => void) {
   const lesson = 'lesson' in job ? job.lesson : undefined
@@ -174,7 +176,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
     rows[section].querySelector('span')!.textContent = drift(section) > 0 ? 'Drifts →' : '← Drifts'
     note.textContent = (trace.passes.length === sections.length ? 'Rework · ' : '') +
       sections[section] + ' pass · Adjust even while holding.'
-    if (retry) note.textContent += ' Lift commits this pass, even if worse.'
+    if (retry) note.textContent += retry.restoring ? ' Lift sends the work back to its owner.' : ' Lift commits this pass, even if worse.'
     guide()
     if (contact.disabled) (angle < 45 ? right : left).focus()
     else contact.focus()
@@ -295,7 +297,11 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   const aside = find('.setAside')
   if (!lesson) aside.onclick = () => {
     interrupt()
-    if (retry) return close()
+    if (retry) {
+      close()
+      if (retry.restoring) setAside()
+      return
+    }
     confirmAction('Set the piece aside? Your next attempt starts at the first grinding pass.', () => {
       close()
       setAside()
@@ -336,7 +342,7 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   }
   dialog.oncancel = e => {
     e.preventDefault()
-    if (lesson) aside.click()
+    if (lesson || retry?.restoring) aside.click()
   }
   dialog.onkeydown = e => {
     e.stopPropagation()
@@ -370,8 +376,8 @@ function openWheel(job: WheelJob, title: string, setAside: () => void) {
   document.body.append(dialog)
   dialog.showModal()
   if (retry) {
-    find('small').textContent = 'Grinding wheel · One extra pass'
-    aside.textContent = 'Cancel rework'
+    find('small').textContent = retry.restoring ? 'Restoration · One pass' : 'Grinding wheel · One extra pass'
+    aside.textContent = retry.restoring ? 'Return to letter' : 'Cancel rework'
     rows.forEach((row,i)=>row.querySelector('span')!.textContent = 'Kept')
   }
   if (lesson) rows.slice(0,lesson.start).forEach(row=>{

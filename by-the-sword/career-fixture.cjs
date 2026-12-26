@@ -41,6 +41,14 @@ exports.seed = async (page, data = exports.career()) => {
   await page.evaluate((c) => localStorage.setItem('makers-career-v2', JSON.stringify(c)), data)
   await page.reload()
 }
+// Enter a fresh browser in the test career without first mounting a throwaway
+// workshop. Reloads and named restores must keep the player's current save.
+exports.startCareer = async (page, data = exports.career()) => {
+  await page.addInitScript(c => {
+    if (!localStorage.getItem('makers-career-v2')) localStorage.setItem('makers-career-v2',JSON.stringify(c))
+  }, data)
+  await page.goto(exports.workshopUrl())
+}
 exports.visit = async (page,id) => {
   if(await page.isVisible('#atelier'))await page.click('#leave')
   if(await page.isVisible('#shop.reading'))await page.click('#shut')
@@ -107,6 +115,7 @@ exports.startGuided = async page => {
   title.searchParams.delete('career')
   await page.goto(title.href)
   await page.click('#newGame')
+  if (await page.isVisible('#confirmStart')) await page.click('#confirmStart')
   await page.click('#guided')
   await page.waitForSelector('.conversation[data-required]')
   await page.evaluate(href => history.replaceState(history.state,'',href),url.href)

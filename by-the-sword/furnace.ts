@@ -4,6 +4,7 @@ import {confirmAction} from './pad-dialog'
 import {materials,tiers,types,salvageMetal,level,skill,refiningCosts,type Shop} from './smithy'
 import {forecast} from './shift'
 import {refiningQuote} from './refining'
+import {canStudy} from './metallurgy'
 import './furnace.css'
 
 type Action=(label:string,run:()=>void,enabled?:boolean,id?:string,cls?:string)=>string
@@ -18,7 +19,7 @@ export function furnaceFrame(s:Shop,title:string,body:string,action:Action,close
     body+(notice?'<div role="status" id="notice">'+notice+'</div>':'')+'</div>'
 }
 
-export function refinery(s:Shop,i:number,icon:Icon,action:Action,select:(id:number)=>void,begin:(n:number)=>void) {
+export function refinery(s:Shop,i:number,icon:Icon,action:Action,select:(id:number)=>void,begin:(n:number)=>void,study?:()=>void) {
   const {recipe,stock,stamina,max,limits,yields}=refiningQuote(s,i)
   const {input:[a,n],output:[b,k],charcoal,energy,crude}=recipe
   const name=i===7?'Direct steel':materials[b]
@@ -41,7 +42,8 @@ export function refinery(s:Shop,i:number,icon:Icon,action:Action,select:(id:numb
     '<div class="conversion">'+product(a,n,'Input')+'<span>⟶</span>'+product(b,k,'Output')+'</div>'+
     '<p>'+(crude?'Also returns '+crude+' Crude iron. ':'')+(max?(level(s)>=30?'No Smithing XP at this level.':'Trains Smithing to 30.') :'Limited by '+limits)+'</p>'+
     '<h3>Raw materials · In stock</h3><div class="rawStock">'+stockList+'</div></div>'+
-    '<div class="processOptions"><h3>Recipes</h3>'+options+'</div>'+
+    '<div class="processOptions"><div class="recipeHeading"><h3>Recipes</h3>'+
+    (study&&canStudy(s)?action('Proof hearth →',study,true,'openHearth'):'')+'</div>'+options+'</div>'+
     '<div class="production">'+total(1)+action('Refine '+name,()=>quantity(name,max,limits,total,output,begin),max>0,'refineNow','produce')+'</div>'
 }
 

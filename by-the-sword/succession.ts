@@ -17,7 +17,7 @@ export function inheritance(d:Succession) {
 // personal custody. Equipment, display pairs and work in progress stay put.
 export function heirlooms(state:Career) {
   return state.shop!.items.filter(i=>i.type===0 && i.returnDeal &&
-    state.buybacks?.some(b=>b.dealId===i.returnDeal && b.itemId===i.id && (i.honor || b.reason==='win' || b.reason==='loss')))
+    state.buybacks?.some(b=>b.dealId===i.returnDeal && b.itemId===i.id && (i.honor || b.reason==='win' || b.reason==='loss' || b.reason==='story')))
 }
 
 export function marks(previous:Signature, blade:number) {

@@ -61,6 +61,17 @@ body > dialog#assistantRoster {
 .workerInfo .activity {font-weight:bold;color:#772709}
 .workerInfo .available {color:#25441e}
 .workerInfo .details {font-size:16px;margin-top:2px}
+#assistants[data-offer] {position:relative}
+#assistants[data-offer]::before {
+  content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;
+  background:#f1c269;border:1px solid #ffecab;transform:rotate(45deg);box-shadow:0 0 7px #f6a54b;
+}
+#assistantRoster .staffTalk {
+  padding:4px 8px;margin-top:5px;border:1px solid #8f6736;background:#eed49796;color:#4b2c15;
+  font:600 16px/1.15 "EB Garamond",serif;text-align:left;white-space:normal;
+}
+#assistantRoster .staffTalk.bid {background:#712617;color:#fff3cb;border-color:#7b2919}
+#assistantRoster .staffTalk:focus-visible {outline:2px solid #783813;outline-offset:1px}
 .workerActions {display:grid;grid-template-columns:104px 59px;justify-items:center;gap:3px}
 .workerActions button {
   grid-column:1/-1;
@@ -103,4 +114,7 @@ body > dialog#assistantRoster {
   .rosterHead .purse::before {display:none}
   .rosterFoot {flex-wrap:wrap}
   .rosterFoot span:empty {display:none}
+}
+@media(max-width:800px) {
+  #assistants[data-offer]::before {top:2px;right:0;width:5px;height:5px}
 }

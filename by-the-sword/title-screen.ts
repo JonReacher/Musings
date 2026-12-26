@@ -3,20 +3,10 @@ import { playMusic, stopMusic } from './soundtrack'
 import { requestStartFullscreen } from './start-menu'
 import { storage, slotsKey } from './storage'
 import { downloadStatus, maxSaveBytes, onDownload, parseSave } from './save-file'
-import { level } from './smithy'
+import { readSlot, summary, type BookCard, type ShelfEntry } from './save-library'
 import { emblem } from './journal'
 import { newCareer } from './new-career'
 import './title-screen.css'
-
-function summary(data:Career, date?:number) {
-  const s = data.shop
-  let text = s ? 'Day ' + s.day + ' · Smithing ' + level(s) + ' · ' + data.silver + ' silver' : 'Original collection'
-  if (data.succession) text += ' · Eadric'
-  else if (s?.independent) text += ' · Independent'
-  else if (s?.apprentice) text += ' · Apprenticeship'
-  if (date) text += '\n' + new Date(date).toLocaleString()
-  return text
-}
 
 function fade(element: HTMLElement, duration: number) {
   return element.animate([{opacity: 1}, {opacity: 0}], {
@@ -102,7 +92,7 @@ export function titleScreen(
         <span>Choose your own work and take free lessons whenever you like.</span></button>
       <button id="guided">${emblem('poster')}Learn with the master
         <span>Follow the apprenticeship from ten nails for the mill to your first blade.</span></button>
-      <p>Both paths open the same world of 150 buyers across twelve towns.</p>`
+      <p>Both paths lead to your own forge. News of your work travels with the people who use it.</p>`
     for (const route of ['independent','guided'] as const)
       document.getElementById(route)!.onclick = () => begin(newCareer(route))
     if (!dialog.open) dialog.showModal()
@@ -133,28 +123,40 @@ export function titleScreen(
       <input type="file" hidden accept=".json,application/json">
       <p role="alert"></p>`
     const list = article.querySelector('.saveList')!
-    function entry(name: string, data: Career, date?: number) {
+    function entry(name:string, data?:Career, date?:number, card?:BookCard) {
       const row = document.createElement('div')
       row.className = 'saveRow'
       const button = document.createElement('button')
       button.id = 'loadSave' + list.childElementCount
       button.textContent = name
       const detail = document.createElement('span')
-      detail.textContent = summary(data,date)
+      detail.textContent = card ? card.summary+'\n'+new Date(card.date).toLocaleString() : summary(data!,date)
       button.append(detail)
-      button.onclick = () => choose(data)
+      button.onclick = async () => {
+        if (!card) return choose(data)
+        button.disabled=true
+        try {
+          const slot=await readSlot(card)
+          if (dialog.open && button.isConnected) choose(slot.data)
+        } catch {
+          error.textContent='Could not read this save in browser storage. Try a different save or a downloaded copy.'
+        } finally {button.disabled=false}
+      }
       const download = document.createElement('button')
       download.textContent = 'Download JSON'
       download.setAttribute('aria-describedby',button.id)
-      download.onclick = onDownload(() => ({name, data, date:date ?? Date.now()}))
+      download.onclick = onDownload(() => card?readSlot(card):{name, data:data!, date:date ?? Date.now()})
       row.append(button,download)
       row.insertAdjacentHTML('beforeend',downloadStatus)
       list.append(row)
     }
     if (current) entry('Autosave', current)
     try {
-      const slots = JSON.parse(storage.getItem(slotsKey) || '[]')
-      for (const slot of slots) if (slot?.data?.shop) entry(slot.name, slot.data, slot.date)
+      const slots:ShelfEntry[] = JSON.parse(storage.getItem(slotsKey) || '[]')
+      for (const slot of slots) {
+        if (slot && 'volume' in slot) entry(slot.name,undefined,slot.date,slot)
+        else if (slot?.data?.shop) entry(slot.name,slot.data,slot.date)
+      }
       if (!list.childElementCount) list.innerHTML = '<p>No saved games yet.</p>'
     } catch {
       list.insertAdjacentHTML('beforeend','<p>Save library unavailable.</p>')

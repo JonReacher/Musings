@@ -14,13 +14,30 @@ export const treatments = {
   wire: {name:'Copper wire', use:'Grip', tint:0xcc7243, price:18, chance:.29, work:1, temper:0, mass:30, balance:-1},
   jet: {name:'Carved jet', use:'Pommel', tint:0x372f45, price:60, chance:.10, work:3, temper:0, mass:-40, balance:1},
 } as const
+// Goods belong to the merchants' and collectors' existing draw. These
+// methods can only be learnt at the proof hearth, never by opening a stall.
+export const workshopLots = {
+  braid:    {name:'Black iron braid',    use:'Grip',   tint:0x627582, price:22,  work:1,  temper:0,  mass:50,  balance:-2},
+  seam:     {name:'Frost line',          use:'Edge',   tint:0x99c8d9, price:32,  work:2,  temper:4,  mass:0,   balance:0},
+  shell:    {name:'Shell pommel',       use:'Pommel', tint:0xd1d4c3, price:42,  work:3,  temper:0,  mass:-70, balance:2},
+  bands:    {name:'Socket bands',       use:'Head',   tint:0xb3c4bc, price:56,  work:4,  temper:4,  mass:90,  balance:2},
+  lattice:  {name:'Copper lattice',     use:'Grip',   tint:0xd7814f, price:66,  work:3,  temper:0,  mass:70,  balance:-3},
+  twist:    {name:'Herringbone weld',   use:'Edge',   tint:0xa0b6a8, price:82,  work:6,  temper:7,  mass:40,  balance:1},
+  serpent:  {name:'Serpent weld',       use:'Edge',   tint:0x769bab, price:144, work:8,  temper:9,  mass:0,   balance:0},
+  raven:    {name:'Raven silver',       use:'Guard',  tint:0xd1d9e8, price:198, work:7,  temper:0,  mass:100, balance:-3},
+  river:    {name:'Midnight river',     use:'Edge',   tint:0x8799cf, price:340, work:10, temper:12, mass:0,   balance:0},
+} as const
+export type Technique = keyof typeof workshopLots
 export type Treatment = keyof typeof treatments
 export function treatment(id?:string) {
-  return id && Object.hasOwn(treatments,id) ? treatments[id as Treatment] : undefined
+  if (id && Object.hasOwn(treatments,id)) return treatments[id as Treatment]
+  if (id && Object.hasOwn(workshopLots,id)) return workshopLots[id as Technique]
 }
 export function suits(type:number,id:string) {
   const t=treatment(id)
-  return !!t && (t.use==='Grip' || [0,3,5].includes(type) || (t.use==='Edge' && type!==4))
+  if (!t || !Number.isInteger(type) || type<0 || type>5) return false
+  if (t.use==='Head') return [1,2,4].includes(type)
+  return t.use==='Grip' || [0,3,5].includes(type) || (t.use==='Edge' && type!==4)
 }
 export function treatedStats(stats:(string|number)[],id?:string) {
   const t=treatment(id)
@@ -33,8 +50,9 @@ export function treatedStats(stats:(string|number)[],id?:string) {
 }
 export function benefit(id:string,type?:number) {
   const t=treatment(id)!
-  return (t.temper ? '+'+t.temper+(type===undefined?' temper or damage':type===0?' temper':' damage') : (t.mass>0?'+':'')+t.mass+' g · '+Math.abs(t.balance)+' cm toward '+(t.balance<0?'hand':'tip'))+
-    ' · +'+t.work+' difficulty · +'+t.price+' silver at Common or better'
+  const edge=t.temper ? '+'+t.temper+(type===undefined?' temper or damage':type===0||type===4?' temper':' damage') : ''
+  const heft=t.mass ? (t.mass>0?'+':'')+t.mass+' g · '+Math.abs(t.balance)+' cm toward '+(t.balance<0?'hand':'tip') : ''
+  return [edge,heft,'+'+t.work+' difficulty','+'+t.price+' silver at Common or better'].filter(Boolean).join(' · ')
 }
 // Clients only supply their special stock once per house, even on release.
 export const patronLots:Record<number,Treatment> = {1:'bronze',4:'horn',8:'garnet'}

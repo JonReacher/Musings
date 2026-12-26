@@ -51,7 +51,7 @@ article{margin-top:10px}
 #trace{display:block;margin:auto;width:min(100%,260px);touch-action:none;cursor:crosshair}
 .entry{width:100%;display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding:14px;text-align:left}
 @media(max-width:900px){nav{position:static;transform:none;gap:12px}.brand{font-size:0;gap:0}#controls{gap:6px;padding:6px}#caption{font-size:19px}}
-@media(max-width:760px){header{height:62px;padding:0 12px}.brand svg{width:34px}nav button{font-size:12px}#tools{gap:6px}#tools button{width:28px;height:28px}main{display:block;height:auto;background:radial-gradient(ellipse at 50% 24%,#33494b,#101719 47%)}section{height:54dvh;min-height:345px}aside{margin:0 auto 20px;width:94%;max-width:450px}#caption{top:3%}#controls{bottom:3%}#controls span{font-size:15px}input{width:54px}}
+@media(max-width:760px){header{height:62px;padding:0 12px}.brand svg{width:34px}nav button{font-size:12px}#tools{gap:6px}#tools button{width:28px;height:28px}main{display:block;height:auto;background:radial-gradient(ellipse at 50% 24%,#33494b,#101719 47%)}main>section{height:54dvh;min-height:345px}aside{margin:0 auto 20px;width:94%;max-width:450px}#caption{top:3%}#controls{bottom:3%}#controls span{font-size:15px}input{width:54px}}
 #dust{mask-image:radial-gradient(ellipse at center,black 5%,#0009 55%,transparent 75%)}nav button{padding:0 10px} @media(max-width:900px){nav button{padding:0}}
 #trace text{pointer-events:none;user-select:none}
 main{background:#070605}

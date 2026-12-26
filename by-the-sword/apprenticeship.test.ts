@@ -1,4 +1,4 @@
-import { visit, possibleLetters, takeRequest, takePair } from './commission-fixture'
+import { clearUnsigned, visit, possibleLetters, takeRequest, takePair } from './commission-fixture'
 import assert from 'node:assert/strict'
 import { invite, daggerWait, decline, nextLesson, passSection, sellStock, stableWork, toolTask, trainingStep } from './apprenticeship'
 import { acceptCommission, commission, deliver, offers, recordCommissionWork, releaseBrief } from './career'
@@ -240,6 +240,42 @@ function trainLocally(state) {
   assert(rest(state))
 }
 
+// With no new work posted, the master quotes against the actual rack. The
+// first two Rough lots fund the ore even with only one silver left from Nell.
+function quietMorning(afterRefine) {
+  const c=reload(afterRefine), s=c.shop
+  clearUnsigned(c)
+  c.silver=1
+  s.lots[9].fill(0)
+  const original=reload(c)
+  assert.equal(apprenticeTask(c)[2],'sellBatch')
+  assert.match(apprenticeTask(c)[1],/Sell 20 nails.*3 silver.*buy 4 ore.*40 nails.*Smithing 7/)
+  assert.deepEqual(c,original)
+  const shoes=reload(c)
+  shoes.shop.shift.goods=[0,4]
+  assert.equal(apprenticeTask(shoes)[2],'sellShoes')
+  shoes.shop.apprentice.edwin='accepted'
+  assert.match(apprenticeTask(shoes)[1],/Deliver Edwin/)
+  const depleted=reload(c)
+  depleted.shop.market={week:0,metal:0,fuel:6}
+  assert.match(supplyTrip(depleted,apprenticeTask(depleted)),/out of metal/)
+  assert(sellGoods(c,0,2))
+  assert.equal(c.silver,4)
+  assert.match(apprenticeTask(c)[1],/Buy 4 iron ore.*4 silver/)
+  const part=reload(c)
+  assert(buySupply(part,'ore'))
+  assert.match(apprenticeTask(part)[1],/10 nails now and 30 more later/)
+  assert(buySupply(c,'ore',4))
+  c.signature=mark
+  for(let i=4;i;i--) {
+    assert.match(apprenticeTask(c)[1],new RegExp('Make '+i*10+' nails to reach Smithing 7'))
+    tools(c,0)
+  }
+  assert.equal(apprenticeTask(c)[2],'knife')
+  assert.equal(forge(c,5).type,5)
+  assert.deepEqual([s.day,s.shift.minute,s.stamina,s.xp],[3,468,28,165])
+}
+
 // The first supply run teaches one basket even with all four local lots.
 const trip=reload(opening)
 assert(rest(trip))
@@ -296,6 +332,7 @@ for (const count of [1,2]) {
   assert.deepEqual(run.shop.stock.slice(1,5),[1,count-1,0,2])
   assert.deepEqual([run.shop.day,run.shop.shift.minute,run.shop.stamina,run.shop.xp],[2,903,100,100])
   assert(!nellOrder(reload(run)))
+  if (count===1) quietMorning(run)
   trainLocally(run)
   assert.equal(apprenticeTask(run)[2],'mark')
   run.signature=mark

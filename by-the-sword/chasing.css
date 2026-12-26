@@ -1,0 +1,44 @@
+body > dialog#settingBoss {
+  width:min(945px,96vw);max-width:none;max-height:95dvh;overflow:auto;overscroll-behavior:contain;
+  color:#f8e5bd;background:linear-gradient(#1006017a,#160904bc),var(--hide);
+  border:1px solid #daae6c;box-shadow:var(--gold-rule),0 0 40px #100401dc;padding:16px;
+}
+#settingBoss::before,#settingBoss::after,#settingBoss button::after,#settingBoss button::before {display:none}
+#settingBoss::backdrop {background:#0e0603dd;backdrop-filter:none}
+#settingBoss .chaseTable {display:grid;grid-template-columns:1.14fr 1fr;align-items:center}
+#settingBoss .chaseBrass {
+  background:radial-gradient(#0a0605,transparent 71%);padding:4%;touch-action:manipulation;
+}
+#settingBoss svg {display:block;width:100%;max-height:80dvh;margin:auto;cursor:pointer;user-select:none}
+#settingBoss .aligned path {fill:white;stroke:#58ecff;stroke-width:3}
+#settingBoss .chaseControls {padding:6% 6% 3%;text-align:center;min-width:0;font:20px/1.22 'EB Garamond',serif}
+#settingBoss small,#settingBoss h2 {color:#f5d088;font:600 14px/1.2 Cinzel,serif;letter-spacing:1px}
+#settingBoss h2 {font-size:clamp(18px,2.1vw,28px);margin:10px auto}
+#settingBoss p {font:inherit;color:inherit;margin:12px auto}
+#settingBoss p:last-child {font-size:.86em;color:#e2ceb1}
+#settingRecord {color:#ffde94;border-block:1px solid #f9bd5b94;padding:9px 0}
+#settingBoss button {
+  width:auto;max-width:100%;margin:3px 4px;min-height:36px;
+  font:600 13px/1.2 Cinzel,serif;color:#f9e0af;background:#29190fe3;border:1px solid #ad7b48;padding:8px 13px;
+}
+#settingBoss #setPin {
+  display:block;width:100%;margin:14px 0 8px;font-size:18px;
+  background:linear-gradient(#ffeca34f,#9c4a0887),var(--vellum);color:#361800;padding:14px 0;
+}
+#settingBoss button:is(:focus-visible,:hover),body.usingPad #settingBoss button:focus {
+  outline:2px solid #b8f3ff;outline-offset:2px;filter:brightness(1.12);
+}
+@media (max-width:700px) {
+  #settingBoss .chaseTable {display:block}
+  #settingBoss .chaseControls {padding:6px;font-size:17px}
+  #settingBoss .chaseBrass {padding:0}
+  #settingBoss svg {max-height:37dvh}
+  #settingBoss small {font-size:12px}
+  #settingBoss h2,#settingBoss p {margin:6px auto}
+}
+@media (max-height:510px) and (min-width:620px) {
+  #settingBoss .chaseTable {display:grid;grid-template-columns:.9fr 1fr}
+  #settingBoss svg {max-height:76dvh}
+  #settingBoss .chaseControls {padding:2px;font-size:16px}
+  #settingBoss h2,#settingBoss p {margin:5px auto}
+}

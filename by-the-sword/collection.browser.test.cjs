@@ -1,15 +1,15 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { seed, workshopUrl } = require('./career-fixture.cjs')
+const { startCareer } = require('./career-fixture.cjs')
 const { buildSync } = require('esbuild')
 
 buildSync({
   stdin: { resolveDir: __dirname, contents: `
     import { smith, forge } from './campaign-fixture'
-    import { acceptCommission } from './career'
+    import { takeLetter } from './commission-fixture'
     export function orchard() {
       const s = smith()
-      acceptCommission(s,6)
+      if(!takeLetter(s,6))throw Error('Enid’s commission is missing')
       forge(s,0,[2,1,1,1],undefined,s.active)
       s.shop.shift.visitDay = s.shop.day
       return s
@@ -22,7 +22,8 @@ const { orchard } = require('./dist/collection-fixture.cjs')
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium',
     args:['--enable-unsafe-swiftshader','--no-sandbox'] })
   try {
-    const page = await browser.newPage({ viewport:{ width:1280,height:720 }, deviceScaleFactor:.5 })
+    const page = await browser.newPage({reducedMotion:'reduce', viewport:{ width:1280,height:720 }, deviceScaleFactor:.5 })
+    page.setDefaultTimeout(90000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     await page.addInitScript(() => {
@@ -38,20 +39,21 @@ const { orchard } = require('./dist/collection-fixture.cjs')
         }
       })
     })
-    await page.goto(workshopUrl())
-    await seed(page,orchard())
+    await startCareer(page,orchard())
     const click = selector => page.locator(selector).evaluate(b => b.click())
     const frame = async () => {
       await page.evaluate(() => new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
       await page.waitForFunction(() => window.frame?.length > 5000)
       return page.evaluate(() => window.frame)
     }
-    await click('#bag')
-    await click('#stockStudio')
+    await page.click('#bag')
     await frame()
+    await page.click('#leave')
     // Lock the viewport of the shared renderer across changes to the receipt panel.
     await page.addStyleTag({ content: 'main #scene {width:820px;height:590px}' })
-    await click('#commission')
+    await page.click('#commissions')
+    await page.click('[data-brief="6"]')
+    await page.getByRole('button',{ name:'Deliver · Review finish' }).click()
     await page.click('[title="Midnight"]')
     await page.click('#reset')
     const before = await frame()

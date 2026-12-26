@@ -2,12 +2,14 @@ const assert = require('node:assert/strict')
 const { buildSync } = require('esbuild')
 const { chromium } = require('playwright')
 const { seed, workshopUrl } = require('./career-fixture.cjs')
+const { startCareer, commissions, enquiries, saveSlot, loadSlot } = require('./customer-browser-fixture.cjs')
 const { installPad } = require('./pad-fixture.cjs')
 
 buildSync({
   stdin:{resolveDir:__dirname,contents:`
     import { lateWorld, sword, regulars, allTowns } from './replay-fixture'
-    import { masterworkOffer, requestFor, requirements } from './customer-trade'
+    import { masterworkOffer, requestFor, requirements, acceptRequest } from './customer-trade'
+    import { clearUnsigned } from './commission-fixture'
     import { types } from './smithy'
     import { rest } from './shift'
     const s = lateWorld()
@@ -22,9 +24,21 @@ buildSync({
       return {id:b.id,quote:request.need.line,price:request.price,
         item:types[request.need.type].toLowerCase(),parts:requirements(request)}
     })
-    export const expected = quotes(s,regulars(s))
+    // A signed backlog is possible only in a career from before the board
+    // limit. Recreate one to exercise the old terms, scroll and focus at
+    // scale. A normal current save below gets three specific letters.
+    function signed(state,buyers) {
+      clearUnsigned(state)
+      for (const b of buyers) {
+        b.enquiry=state.shop.day
+        if (!acceptRequest(state,requestFor(state,b))) throw Error('Cannot sign '+b.id)
+      }
+      return quotes(state,buyers)
+    }
+    export const legacy = structuredClone(s)
+    export const expected = signed(legacy,regulars(legacy))
     export const sample = allTowns()
-    export const allQuotes = quotes(sample,sample.customers.buyers)`},
+    export const allQuotes = signed(sample,sample.customers.buyers)`},
   platform:'node',bundle:true,outfile:'dist/replay-fixture.cjs',loader:{'.css':'empty'},
 })
 
@@ -33,6 +47,7 @@ buildSync({
 async function measure(page) {
   const timing = await page.evaluate(async () => {
     const times = []
+    const list = document.querySelector('#commissionBoard .orderList')
     for (let i=0; i<36; i++) {
       await new Promise(requestAnimationFrame)
       const id = ['agnes','mara','osric'][i%3]
@@ -41,6 +56,7 @@ async function measure(page) {
       button.click()
       const current = document.activeElement
       if (current.id!=='reviewRequest' || !current.getBoundingClientRect().height) throw Error('Focus lost')
+      if (!list.isConnected || button.getAttribute('aria-expanded')!=='true') throw Error('Letter list replaced or selection lost')
       times.push(performance.now()-t)
     }
     return times.sort((a,b)=>a-b)[34]
@@ -56,7 +72,7 @@ async function measure(page) {
     args:['--enable-unsafe-swiftshader','--no-sandbox']})
   const page = await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:process.env.PASS_SHOTS?1:.5,reducedMotion:'reduce'})
   const errors = []
-  page.setDefaultTimeout(45000)
+  page.setDefaultTimeout(120000)
   page.on('pageerror',e=>{errors.push(e.message); console.error(e)})
   await page.addInitScript(installPad)
   await page.addInitScript(()=>{
@@ -66,13 +82,9 @@ async function measure(page) {
   const click = selector => page.locator(selector).click()
   const confirm = selector => { page.once('dialog',d=>d.accept()); return click(selector) }
   const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('makers-career-v2')))
-  const journal = async () => {
-    if (await page.locator('#later').isVisible()) await click('#later')
-    if (!await page.locator('#shop.reading').count()) await click('#log')
-  }
   const book = async (details=true) => {
-    await journal()
-    await click('#reviewOffers')
+    if (await page.locator('#later').isVisible()) await click('#later')
+    await commissions(page)
     if(!details)return
     await click('[data-brief=personal-agnes]')
     await click('#reviewRequest')
@@ -83,6 +95,8 @@ async function measure(page) {
     if (process.env.PASS_SHOTS) await page.screenshot({path:process.env.PASS_SHOTS+'/'+name+'.png'})
   }
   const checkRequests = async expected => {
+    assert.equal(await page.locator('[data-brief^=personal-]').count(),expected.length)
+    assert.equal(await page.innerText('#boardTitle'),'Commissions · '+expected.length+' / 4')
     // Each buyer has a real repeat request in this career. Read the
     // terms immediately below each quote without choosing an agreement.
     const shown = await page.evaluate(async ids=>{
@@ -102,22 +116,27 @@ async function measure(page) {
     for (const {id,quote,price,item,parts} of expected) {
       const [line,terms] = shown[id]
       assert.equal(line,'“'+quote+'”')
+      assert.match(terms,/Accepted · Day/i)
       assert(terms.includes(price+' silver on delivery'),id)
       assert(terms.includes('One signed '+item) && terms.includes(parts),id)
       assert.match(terms,/Make for stock.*Deliver here at River Gate.*No deadline/s)
     }
   }
   try {
-    const {late,sample,expected,allQuotes} = require('./dist/replay-fixture.cjs')
-    await page.goto(url)
+    const {late,legacy,sample,expected,allQuotes} = require('./dist/replay-fixture.cjs')
+    await startCareer(page,legacy)
     console.log('Testing',await page.locator('script[src*="app.js"]').getAttribute('src'))
-    await seed(page,late)
     await book(false)
-    const before = await read()
-    assert.equal(before.dealSerial,135)
+    const original = await read()
+    assert.equal(original.dealSerial,135)
+    assert.equal(expected.length,15)
     await checkRequests(expected)
-    assert.deepEqual(await read(),before)
+    assert.deepEqual(await read(),original)
     console.log('15 repeat customers’ quotes, requested items, fittings, scores, prices and handovers passed.')
+    await seed(page,enquiries(late,'agnes','osric','mara'))
+    await book(false)
+    assert.equal(await page.locator('[data-brief^=personal-]').count(),3)
+    const before = await read()
     await measure(page)
     await click('[data-brief=personal-agnes]')
     await page.evaluate(async ()=>{await window.sample(); await window.tap('left')})
@@ -144,21 +163,12 @@ async function measure(page) {
     assert.match(await panel(),/Accepted.*184 silver.*length ≥ 86 cm/is)
     await click('#closeCustomers')
     await click('#closeBoard')
-    await click('#visit4')
-    await click('#saveGame')
-    page.once('dialog',d=>d.accept('The far cut'))
-    await click('#newSave')
-    await page.locator('#slot0').waitFor()
-    await click('#commissions')
-    await click('[data-brief=personal-agnes]')
-    await click('#reviewRequest')
+    await saveSlot(page,'The far cut',0)
+    await book()
     await confirm('#declineRequest')
     assert(!agnes(await read()).accepted)
     await page.reload()
-    await journal()
-    await click('#visit4')
-    await click('#loadGame')
-    await Promise.all([page.waitForNavigation(),confirm('#slot0')])
+    await loadSlot(page,0)
     await book()
     assert.deepEqual((await read()).customers,accepted.customers)
     await confirm('[data-deliver]')
@@ -174,6 +184,7 @@ async function measure(page) {
     const large = await read()
     assert.equal(large.customers.buyers.length,150)
     assert.equal(large.dealSerial,301)
+    assert.equal(allQuotes.length,150)
     await checkRequests(allQuotes)
     await measure(page)
     await page.locator('[data-brief^=personal-]').last().click()

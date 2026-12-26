@@ -4,6 +4,7 @@ import {spareStamina} from './opening'
 
 export function protectedPiece(s:Shop,item:Shop['items'][number]){
   if(item.returnDeal)return 'Heirloom · Kept at River Gate'
+  if(s.grounds?.display?.includes(item.id))return 'On display in the hall'
   if(reserved(s,item.id))return 'Reserved for a set'
   return ''
 }

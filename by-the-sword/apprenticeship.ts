@@ -1,3 +1,4 @@
+import { rememberMarket } from './echoes'
 import { hasTrade } from './discovery'
 import { hasRoom } from './commission-slots'
 import { journeyState, type JourneyLog } from './atlas/roads'
@@ -281,6 +282,7 @@ export function settleCash(state: Career, item, regionId:string) {
   post(state,'sales',value,item.name+(item.id ? ' #'+item.id : ''))
   recordDemand(state,regionId,item)
   const news = spreadWord(s,item) ? ' · +1 renown at River Gate' : ''
+  rememberMarket(state,item,regionId,value)
   const gain=publicWork(state,item)
   return 'Sold ' + item.name + ' · +' + value + ' silver' + news + (gain?' · Recognition '+(gain>0?'+':'')+gain:'')
 }

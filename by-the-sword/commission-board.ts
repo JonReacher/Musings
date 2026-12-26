@@ -1,4 +1,6 @@
 import { rumour } from './exchange'
+import { contractDesk } from './contract-board'
+import { clerkAvailable, returnDates, setReturnAfter } from './commission-arrivals'
 import { commissionLimit, occupied } from './commission-slots'
 import { showingNote } from './influence-ui'
 import { destination } from './cargo'
@@ -37,11 +39,18 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
   document.body.append(board)
   board.onclose = () => board.remove()
   const actions = new Map<string, () => void>()
-  function button(label, run, id = '', primary = false, enabled = true) {
+  function bind(root:HTMLElement) {
+    root.querySelectorAll<HTMLButtonElement>('[data-task]').forEach(b => b.onclick = actions.get(b.dataset.task!)!)
+    actions.clear()
+  }
+  function button(label, run, id = '', primary = false, enabled = true, pressed?:boolean) {
     const key = String(actions.size)
     actions.set(key, run)
-    return `<button data-task="${key}" ${id ? 'id="' + id + '"' : ''} class="${primary ? 'orderPrimary' : ''}" ${enabled ? '' : 'disabled'}>${label}</button>`
+    const toggle=pressed===undefined?'':'aria-pressed="'+pressed+'"'
+    return `<button data-task="${key}" ${id ? 'id="' + id + '"' : ''} class="${primary ? 'orderPrimary' : ''}" ${toggle} ${enabled ? '' : 'disabled'}>${label}</button>`
   }
+  let read:(key:string)=>void
+  const supply=contractDesk(state,board,button,changed,()=>begin(null),render,key=>read(key))
   function pending(job) {
     return groups(s).find(group => group[0].commission?.orderId === job.orderId)
   }
@@ -183,19 +192,21 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
     const rows:string[] = []
     const entry = (day,name,item,pay) => rows.push(`<p><b>${escape(name)}</b> · ${escape(item)}
       ${day?' · Day '+day:''}${pay!=null?' · '+pay+' silver':''}</p>`)
-    for (const piece of state.archive) entry(piece.day,piece.client??'Patron',piece.title??piece.name??'Delivery',piece.paid)
+    for (const piece of state.archive) if (!String(piece.orderId).startsWith('supply-'))
+      entry(piece.day,piece.client??'Patron',piece.title??piece.name??'Delivery',piece.paid)
     for (const o of s.shift.deliveries??[]) entry(o.day,client(o),title(o),o.pay)
     for (const b of state.customers?.buyers??[]) for (const piece of [b.sale,...(b.repeats??[])])
       if(piece)entry(piece.day,b.name,(piece.title??'Handover')+' #'+piece.id,piece.paid)
     for (const receipt of state.setSales??[]) entry(receipt.day,receipt.client,receipt.quote.name,receipt.quote.price)
     if (state.pairSale) entry(1+Math.floor(state.pairSale.minute/1440),'Wren','Pair of daggers',state.pairSale.paid)
     if (s.apprentice?.edwin==='delivered')entry(null,'Edwin','Four horseshoes',stablePay)
-    return '<h2>Past orders</h2>'+(rows.join('')||'<p>No completed orders yet.</p>')
+    return '<h2>Past orders</h2>'+supply.note()+(supply.history()+rows.join('')||'<p>No completed orders yet.</p>')
   }
   function render(selection = '', message = '') {
-    actions.clear()
     const current = forgeJob(state)
     const entries: {key:string,active:boolean,id:string,name:string,label:string,status:string,show:()=>string}[]=[]
+    const order=supply.entry()
+    if (order) entries.push(order)
     for(const job of [...briefs(state),...orders(s)]) {
       entries.push({key:String(job.index??job.orderId),active:!!job.due,id:job.patronId,
         name:client(job),label:title(job),status:(job===current?'Selected · ':'')+status(job),show:()=>detail(job)})
@@ -208,8 +219,9 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
       const progress=ready?'Matching stock · #'+ready.id:b.accepted?'Awaiting piece':'Personal request'
       entries.push({key,active:!!b.accepted,id:b.id,name:b.name,label,status:progress,show:()=>{
         const review=()=> {
-          const sheet=customerBook(state,changed,b)
-          sheet.addEventListener('close',()=>render(key),{once:true})
+          let updated=false
+          const sheet=customerBook(state,()=>{updated=true;return changed()},b)
+          sheet.addEventListener('close',()=>{if(updated)render(key)},{once:true})
         }
         return `<small>${escape(b.role)} · ${escape(b.town)}</small><h2>${escape(b.name)}</h2>
           <p>${request.visit?'<b>'+escape(request.visit.reason)+'</b><br>':''}“${escape([request.visit?.line,request.need.line].filter(Boolean).join(' '))}”</p><strong>${label} on delivery</strong>
@@ -253,36 +265,91 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
             render('','Pair declined')
           },'declinePair') : '')})
     }
-    const past=selection==='history'
-    const selected=past?undefined:entries.find(e=>e.key===selection)
-    const list=(active:boolean)=>{
-      const rows=entries.filter(e=>e.active===active).map(e=>{
-        const key=String(actions.size)
-        actions.set(key,()=>render(e.key))
-        return `<button data-task="${key}" data-brief="${escape(e.key)}" aria-expanded="${e===selected}">
-          ${buyerPortrait(e.id)||emblem('poster')}<span><b>${escape(e.name)}</b>${escape(e.label)}<br><em>${e.status}</em></span></button>`
-      })
-      return '<small>'+(active?'Accepted work':'Awaiting reply')+'</small>'+(rows.join('')||'<p>None at present</p>')
+    const places=occupied(state), full=places>=commissionLimit, dates=returnDates(state)
+    const returnDay=(key:string)=>dates.has(key)?'<br>Clerk returns day '+Math.max(s.day+1,dates.get(key)!):''
+    function clerk() {
+      if (!clerkAvailable(state)) return ''
+      const {returned,returnAfter}=state.mail
+      function option(days:0|7|14) {
+        const id='clerk'+days
+        return button(days?'After '+days+' days':'Keep',()=>{
+          if (!setReturnAfter(state,days)) return
+          render('',changed()===false?'Session only · Storage unavailable.':'')
+          board.querySelector<HTMLButtonElement>('#'+id)?.focus()
+        },id,false,true,(returnAfter??0)===days)
+      }
+      return '<div class="clerk"><small>Clerk · Unanswered mail</small>'+
+        '<p>Return ordinary unsigned letters, personal requests and pairs without penalty. Count from arrival. No new offers on return days.</p>'+
+        '<div role="group" aria-label="Return unanswered mail">'+option(0)+option(7)+option(14)+'</div>'+
+        (returned && s.day-returned.day<7?'<p>Day '+returned.day+' · The clerk returned '+returned.count+
+          ' unsigned offer'+(returned.count===1?'':'s')+'.</p>':'')+'</div>'
     }
+    const list=(active:boolean)=>{
+      const rows=entries.filter(e=>e.active===active).map(e=>
+        `<button data-brief="${escape(e.key)}" aria-expanded="false">
+          ${buyerPortrait(e.id)||emblem('poster')}<span><b>${escape(e.name)}</b>${escape(e.label)}<br><em>${e.status}${returnDay(e.key)}</em></span></button>`)
+      return '<small>'+(active?'Accepted work':full?'Book full · Awaiting reply':'Awaiting reply')+'</small>'+(rows.join('')||'<p>None at present</p>')
+    }
+    const heading=full?'Order book full':entries.length?'Choose a commission':'No current orders'
+    const advice=full?'Offers and accepted work share four places. Finish work or decline an offer to make room for new mail on later days.':
+      'Offers and work in hand share four places. New work may arrive on later days. Forge for stock and check local demand in Inventory.'
     const loose = groups(s).filter(g => !g[0].commission)
     const free = (current?button('Make for stock',()=>begin(null),'freeDesign'):'')+loose.map(group => trainer(s,group[0].id) ? '<p>Training · #'+group[0].id+' · See Staff</p>' : button('Resume stock #' + group[0].id, () => begin(null,true,group[0].id))).join('')
-    board.innerHTML = `<div class="boardHead"><button id="closeBoard">← Trade</button><h2 id="boardTitle">Commissions · ${occupied(state)} / ${commissionLimit}</h2>
-      ${button(past?'Current orders':'Past orders',()=>render(past?'':'history'),'pastOrders')}</div>
+    board.innerHTML = `<div class="boardHead"><button id="closeBoard">← Trade</button><h2 id="boardTitle">Commissions · ${places} / ${commissionLimit}</h2>
+      <button id="pastOrders">Past orders</button></div>
       <div class="boardBody"><div class="orderList">${list(false)}${list(true)}${free}</div>
-      ${selected||past ? '<button id="allOrders">‹ All commissions</button>' : ''}
-      <div class="orderDetail">${message ? '<div role="status">' + escape(message) + '</div>' : ''}
-      ${past?history():selected?buyerPortrait(selected.id)+selected.show():
-        '<div class="boardIntro">'+emblem('poster')+'<h2>'+(entries.length?'Choose a commission':'No current orders')+'</h2><p>Offers and work in hand share four places. New work may arrive on later days. Forge for stock and check local demand in Inventory.</p>'+(rumour(state,'Acworth')?'<p>'+escape(rumour(state,'Acworth'))+'</p>':'')+showingNote(state)+'</div>'}
-      ${selected?'<div class="orderHint">Walk to the Forge to start or resume crafting.</div>':''}</div></div>`
+      <div class="orderDetail"></div></div>`
+    bind(board)
     loadBuyerPortraits(board)
     board.querySelector<HTMLButtonElement>('#closeBoard')!.onclick = () => board.close()
-    board.querySelectorAll<HTMLButtonElement>('[data-task]').forEach(b => b.onclick = actions.get(b.dataset.task!)!)
-    const back = board.querySelector<HTMLButtonElement>('#allOrders')
-    if (back) back.onclick = () => render()
-    const focus = board.querySelector<HTMLButtonElement>(past?'#pastOrders':selected?'.orderDetail .orderPrimary:enabled':'[data-brief]') ??
-      board.querySelector<HTMLButtonElement>('.orderDetail button:enabled,[aria-expanded=true]')
-    focus?.focus({preventScroll:true})
-    board.querySelector('[aria-expanded=true]')?.scrollIntoView({block:'nearest'})
+
+    // The list, its portraits and the stock checks stay put while the
+    // smith reads letters. Transactions still rebuild the entire board.
+    const paper=board.querySelector<HTMLElement>('.orderDetail')!
+    const historyButton=board.querySelector<HTMLButtonElement>('#pastOrders')!
+    const rows=new Map<string,HTMLButtonElement>()
+    for(const row of board.querySelectorAll<HTMLButtonElement>('[data-brief]')) {
+      const key=row.dataset.brief!
+      rows.set(key,row)
+      row.onclick=()=>show(key)
+    }
+    let last:HTMLButtonElement|undefined
+    function show(key:string,notice='') {
+      const past=key==='history', selected=entries.find(e=>e.key===key)
+      const row=rows.get(key), previous=last
+      last?.setAttribute('aria-expanded','false')
+      row?.setAttribute('aria-expanded','true')
+      last=row
+      historyButton.textContent=past?'Current orders':'Past orders'
+      historyButton.onclick=()=>show(past?'':'history')
+      const back=board.querySelector<HTMLButtonElement>('#allOrders')
+      if (!selected&&!past) back?.remove()
+      else if (!back) {
+        const button=document.createElement('button')
+        button.id='allOrders'
+        button.textContent='‹ All commissions'
+        button.onclick=()=>show('')
+        paper.before(button)
+      }
+      paper.innerHTML=`${notice ? '<div role="status">' + escape(notice) + '</div>' : ''}
+        ${past?history():selected?buyerPortrait(selected.id)+selected.show():
+          '<div class="boardIntro">'+emblem('poster')+'<h2>'+heading+'</h2>'+supply.note()+'<p>'+advice+'</p>'+clerk()+
+            (rumour(state,'Acworth')?'<p>'+escape(rumour(state,'Acworth'))+'</p>':'')+showingNote(state)+'</div>'}
+        ${selected && selected!==order?'<div class="orderHint">Walk to the Forge to start or resume crafting.</div>':''}`
+      bind(paper)
+      loadBuyerPortraits(paper)
+      supply.mount()
+      paper.scrollTop=0
+      const focus=past?historyButton:selected?
+        paper.querySelector<HTMLButtonElement>('.supplyOptions button[aria-pressed=true]') ??
+        paper.querySelector<HTMLButtonElement>('.orderPrimary:enabled') ??
+        paper.querySelector<HTMLButtonElement>('button:enabled') ?? row :
+        previous ?? board.querySelector<HTMLButtonElement>('[data-brief],.orderDetail button:enabled')
+      focus?.focus({preventScroll:true})
+      if (!past) (row ?? previous)?.scrollIntoView({block:'nearest'})
+    }
+    read=show
+    show(selection,message)
   }
   render()
   board.showModal()
