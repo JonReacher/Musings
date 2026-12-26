@@ -49,8 +49,9 @@ export interface WorkshopDefinition {
 // A room owns its scene meshes. The object viewer's shared sword shader
 // uniforms stay with the viewer. Materials and texture maps may be reused.
 export function disposeScene(scene: T.Object3D) {
-  const resources = new Set<T.BufferGeometry | T.Material | T.Texture>()
+  const resources = new Set<T.BufferGeometry | T.Material | T.Texture | T.InstancedMesh>()
   scene.traverse(object => {
+    if (object instanceof T.InstancedMesh) resources.add(object)
     const { geometry, material } = object as T.Mesh
     if (geometry) resources.add(geometry)
     if (!material) return

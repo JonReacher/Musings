@@ -573,11 +573,26 @@ GitHub Pages serves the repository root on `main`, including the other projects.
 
 ### River Gate graphics
 
-Open **Menu → Settings**, change Workshop graphics, then reload. Automatic uses baked lighting on recognized software renderers, Balanced on touch-first devices, and High on capable desktops. Performance caps resolution and bakes diffuse lighting with animated hearth highlights. Balanced uses physical materials with bump maps and a fixed reflection probe where supported. High adds a higher pixel budget and a depth-aware HDR pass for contact shadows, bloom and highlight compression. Without floating-point render targets High falls back to Balanced. The setting is local to this browser and separate from career progress.
+Choose **Settings → Workshop graphics** on the title screen. Changes made during play take effect on reload. The browser remembers your choice separately from your career.
+
+| Setting | What you see |
+| --- | --- |
+| Automatic | On common Intel and AMD integrated graphics or when the browser hides the GPU name, start with Performance lighting. Increase resolution when walking stays smooth and lower it if frames take too long. Other devices use High where supported, Balanced on touch-first screens and baked lighting on recognized software renderers. |
+| Performance | For laptops. The iron hood, brick arch, shadows from the window bars, firelit steel and lanterns are all visible. Resolution adapts during movement up to 610,000 pixels on a GPU. |
+| Balanced | Adds the sculpted stone hearth, more detailed surfaces, shafts of light and a reflection probe where supported. |
+| High | Adds a larger drawing buffer, smoother edges, depth shading and a soft glow around bright light. Falls back to Balanced without floating-point render targets. |
+
+| River Gate before | The same view in Performance now |
+| --- | --- |
+| ![Iron hood, anvil and counter before the lighting pass](docs/river-gate/bench-before.webp) | ![Brick arch lit from within, with the window frame in shadow on the earth](docs/river-gate/bench-after.webp) |
+
+See [the gate, counter, weapon rack and night shift](docs/river-gate/workshop.md) for matching views and performance results.
 
 With the built game running on port 3000, run `node graphics.test.cjs` to check the high-quality path and preference control in Chromium. The test writes a reference capture to `/tmp/river-gate-high.png`.
 
-Run `node performance.cjs` for a cold start and three warm runs with ten weapons on display. The [performance review](docs/PERFORMANCE_REVIEW.md) explains the frame intervals, stall counts, design timing and GPU counters. Use `HEADED=1` on the target laptop and check the GPU name in the output. Each run loads the same test career in an isolated browser profile.
+Run `npm run bench:workshop` on a laptop. It builds the game, serves it on a temporary local port and opens a fresh browser profile with ten weapons on display. Leave the window in front for a cold run and three warm runs. Check the GPU name and the [active frame results](docs/river-gate/workshop.md#test-a-laptop). Player saves are untouched.
+
+### Pass 1 · Original lighting comparison
 
 These captures use the same interior camera in Chromium with software WebGL. The previous build selected its baked path automatically. The second capture forces High to show the new lighting and materials. Flame animation varies between frames.
 

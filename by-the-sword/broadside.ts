@@ -45,13 +45,14 @@ const svg =
   '</g></svg>'
 export const paper =
   'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
-export function hang(scene, at: readonly [number, number, number]) {
+export function hang(scene, at: readonly [number, number, number], tint:T.Color) {
   const map = new T.TextureLoader().load(paper)
   map.colorSpace = T.SRGBColorSpace
   const sheet = new T.Mesh(
     new T.PlaneGeometry(1.12, 1.63),
-    new T.MeshBasicMaterial({ map, color: 0xd9c7a5 }),
+    new T.MeshBasicMaterial({ map }),
   )
+  sheet.material.color = tint
   sheet.rotation.y = Math.PI / 2
   sheet.position.set(...at)
   scene.add(sheet)

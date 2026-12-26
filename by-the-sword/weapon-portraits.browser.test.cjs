@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
-const { career, workshopUrl } = require('./career-fixture.cjs')
+const { career, workshopUrl, visit } = require('./career-fixture.cjs')
 
 ;(async () => {
   const browser = await chromium.launch({
@@ -12,7 +12,7 @@ const { career, workshopUrl } = require('./career-fixture.cjs')
     page.setDefaultTimeout(60000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
-    const data = career()
+    const data = { ...career(), version: 14, count: 1, skill: 1 }
     data.shop.xp = 120
     data.shop.serial = 3
     data.shop.items = [1, 2, 1].map((guard, i) => ({
@@ -40,16 +40,25 @@ const { career, workshopUrl } = require('./career-fixture.cjs')
     }, data)
     await page.goto(workshopUrl())
     const click = selector => page.locator(selector).evaluate(b => b.click())
-    // Leave before the first scheduled frame. No work for a closed desk.
+    // Display queues the images. Inventory now opens the live viewer directly.
+    // Close Display on arrival, before the next animation frame can submit a read.
     await page.evaluate(() => {
-      document.querySelector('#bag').click()
-      document.querySelector('#shut').click()
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('#shop.reading[data-station="12"] .stockLine img')) return
+        observer.disconnect()
+        document.querySelector('#shut').click()
+        window.leftDisplay = true
+      })
+      observer.observe(document.querySelector('#desk'), { childList: true, subtree: true })
     })
+    await click('#bench')
+    await click('#visitDisplay')
+    await page.waitForFunction(() => window.leftDisplay)
     await page.evaluate(() => new Promise(requestAnimationFrame))
     assert.equal(await page.evaluate(() => window.transfers), 0)
-    await click('#bag')
+    await visit(page, 'Display')
     await page.waitForFunction(() => window.transfers === 1)
-    await click('#stockStudio')
+    await page.getByRole('button', { name: 'Inspect stock', exact: true }).click()
     // The second guard should load even while the first one is held back.
     await page.waitForSelector('[data-stock="1"] img[src]')
     await click('[data-stock="1"]')
@@ -64,9 +73,11 @@ const { career, workshopUrl } = require('./career-fixture.cjs')
     assert.equal(urls[0], urls[2])
     assert.notEqual(urls[0], urls[1])
     assert.equal(await page.locator('[data-stock="1"].lit').count(), 1)
+    await click('#leave')
+    await visit(page, 3)
     // Pick four parts between paints. Only the last design should be drawn.
     await page.evaluate(() => {
-      document.querySelector('#blueprint').click()
+      if (!document.querySelector('[data-family="0"].lit')) document.querySelector('[data-family="0"]').click()
       for (let i = 0; i < 4; i++) document.querySelector('[data-pattern="1"]').click()
     })
     await page.waitForFunction(() => !document.querySelector('#atelier img[data-portrait]'))
@@ -78,6 +89,7 @@ const { career, workshopUrl } = require('./career-fixture.cjs')
     const count = await page.evaluate(() => window.transfers)
     await click('#leave')
     await click('#bag')
+    await click('#manageInventory')
     assert.deepEqual(await page.locator('.stockLine img').evaluateAll(images => images.map(i => i.src)), urls)
     assert.equal(await page.evaluate(() => window.transfers), count)
     assert.deepEqual(errors, [])

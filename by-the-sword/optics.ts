@@ -57,9 +57,34 @@ export function optics(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
       float contact(float delta){
         return smoothstep(.008,.06,delta)*(1.-smoothstep(.08,.42,abs(delta)));
       }
+      // High resolves its single-sample HDR target here. Follow high
+      // contrast edges along the grain, leaving flat areas and the fine
+      // writing on the ledger alone. Work in a bounded luminance range.
+      float value(vec3 c){
+        float y = dot(c,vec3(.24,.67,.09));
+        return y/(.32+y);
+      }
+      vec3 edgeColour(vec2 uv){
+        vec3 centre=texture2D(frame,uv).rgb;
+        float nw=value(texture2D(frame,uv+pixel*vec2(-.6,.6)).rgb);
+        float ne=value(texture2D(frame,uv+pixel*vec2( .6,.6)).rgb);
+        float sw=value(texture2D(frame,uv+pixel*vec2(-.6,-.6)).rgb);
+        float se=value(texture2D(frame,uv+pixel*vec2( .6,-.6)).rgb);
+        float high=max(max(nw,ne),max(sw,se)), low=min(min(nw,ne),min(sw,se));
+        float range=high-low;
+        if(range<max(.055,high*.21))return centre;
+        vec2 along=vec2((nw+ne)-(sw+se),(nw+sw)-(ne+se));
+        vec2 d=pixel*along/(max(abs(along.x),abs(along.y))+.019);
+        vec3 nearPair=.5*(texture2D(frame,uv+d*.55).rgb+texture2D(frame,uv-d*.55).rgb);
+        vec3 farPair=.5*(texture2D(frame,uv+d*1.42).rgb+texture2D(frame,uv-d*1.42).rgb);
+        vec3 filtered=mix(nearPair,farPair,.37);
+        float mid=value(filtered);
+        if(mid<low||mid>high)filtered=nearPair;
+        return mix(centre,filtered,.82*smoothstep(.055,.21,range));
+      }
       void main(){
         float z=distanceAt(st);
-        vec3 color=texture2D(frame,st).rgb;
+        vec3 color=edgeColour(st);
         vec3 bloom=vec3(0.);
         float shade=0.;
         vec2 dir=vec2(1.,0.);
@@ -73,10 +98,15 @@ export function optics(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
           bloom+=min(max(tap-vec3(.85),vec3(0.)),vec3(4.));
           dir=mat2(-.737,.676,-.676,-.737)*dir;
         }
-        color*=1.-.057*shade;
+        // Transparent flames and lamp halos have no depth of their own.
+        // Keep joints in the wall behind them out of the luminous core.
+        float lit=smoothstep(.31,1.13,max(color.r,max(color.g,color.b)));
+        color*=1.-.057*shade*(1.-lit);
         color+=.036*bloom;
         color*=1.19-.54*dot(st-.5,st-.5);
-        color=max(color-.005,vec3(0.));
+        // Ease into the shadows. A hard black cutoff crushed all of
+        // the wicker fence and the underside of the anvil at dusk.
+        color*= (color+.005)/(color+.01);
         color=color*(1.+color*.16)/(1.+color*.69);
         gl_FragColor=vec4(color,1.);
         #include <colorspace_fragment>

@@ -1,14 +1,72 @@
 import * as T from 'three'
 import {cartRoads, wheelWear} from './cart-roads'
-import {cottage, shakes} from './cottages'
+import {cottage, paneColour, shakes} from './cottages'
 import {meadow,castMeadow,hamlet} from './meadow'
 import {canvasTex,seeded} from './surfaces'
+import {cartAt,cartAngle,leafDrifts,reedEave,timberCart,verges} from './yard'
 import type {Daylight} from './lighting'
+
+// The distant flues all burn the same fuel. Keep all eighteen puffs in
+// one billboard draw, reusing the glow falloff, daylight and distance fog.
+function chimneySmoke(scene: T.Group, stacks: T.Vector3[], glow: T.Texture, sun: Daylight) {
+  const p: number[] = [],
+    uv: number[] = [],
+    puff: number[] = [],
+    indices: number[] = []
+  stacks.forEach(({ x, y, z }, k) => {
+    for (let i = 0; i < 6; i++) {
+      const b = p.length / 3
+      for (let v = 0; v < 4; v++) {
+        p.push(x, y, z)
+        puff.push(i, k * 0.13)
+      }
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1)
+      indices.push(b, b + 1, b + 2, b, b + 2, b + 3)
+    }
+  })
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('puff', new T.Float32BufferAttribute(puff, 2))
+  geo.setIndex(indices)
+  const material = new T.MeshBasicMaterial({ map: glow, transparent: true, depthWrite: false, color: 0xc1b7a5 })
+  const time = { value: 0 }
+  material.onBeforeCompile = shader => {
+    shader.uniforms.drift = time
+    shader.vertexShader =
+      'attribute vec2 puff; uniform float drift; varying float fade;\n' +
+      shader.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+       float f=fract(puff.x/6.+drift*.095+puff.y);
+       vec3 wind=vec3(-f*f*1.75+sin(puff.x+drift)*.09, f*3.1, .11*cos(puff.x*drift));
+       vec4 mvPosition=modelViewMatrix*vec4(transformed+wind,1.);
+       mvPosition.xy+=(uv-.5)*(.86+3.61*f);
+       gl_Position=projectionMatrix*mvPosition;
+       fade=1.-f;
+     `,
+      )
+    shader.fragmentShader =
+      'varying float fade;\n' +
+      shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a*=fade;')
+  }
+  const smoke = new T.Mesh(geo, material)
+  // The shader moves the corners beyond the flues. Draw behind the
+  // nearer translucent lamp halos and sparks, still testing opaque depth.
+  smoke.frustumCulled = false
+  smoke.renderOrder = -1
+  scene.add(smoke)
+  return (t: number) => {
+    time.value = t
+    material.opacity = 0.65 * sun.windowLight.g
+  }
+}
 
 // The village uses its own daylight pass. Colour variation and ambient
 // occlusion are stored directly on the static geometry.
 export function village(scene,load,glow,software,sun:Daylight){
  const rng=seeded(117),tau=Math.PI*2,pi=Math.PI
+ const leaves=leafDrifts()
  const shade=canvasTex(1024,1024,c=>{
  c.fillStyle='#fff';c.fillRect(0,0,1024,1024)
  const pixelsPerMetre=16
@@ -35,8 +93,25 @@ export function village(scene,load,glow,software,sun:Daylight){
  cast(s*3.13-.22,4.74,3.6,.93,.61,2)
  cast(s*7.58,7.86,.63,7,.72,3)
  cast(s*4.92,0,.68,9,.62,4)}
- cast(4.04,7.58,2.34,2.62,.65,4,-.38);cast(4.38,7.1,2.2,1.22,.83,4,-.36)
+ cast(4.04,7.58,2.34,2.62,.54,4,cartAngle)
+ cast(4.46,7.07,1.63,2.2,.84,3,cartAngle)
+ for(const side of [-1,1]){
+   const wheel=cartAt(.91*side,0,0),shaft=cartAt(.6*side,0,1.62)
+   cast(wheel.x,wheel.z,.26,.51,.9,1,cartAngle)
+   cast(shaft.x,shaft.z,.16,1.28,.71,1,cartAngle)
+   cast(side*4.53,4.32,5.92,.24,.62,1)
+   cast(side*7.58,7.86,.17,7.25,.76,1)
+ }
  cast(0,11.8,16,.81,.76,3)
+ cast(0,11.53,15.3,.25,.67,1)
+ for(const x of [-.72,.76,2.24])cast(x,11.56,.32,.34,.84,1)
+ c.fillStyle='rgba(0,0,0,.44)'
+ c.beginPath()
+ for(const {x,z,radius:r,angle} of leaves){
+   c.moveTo(x-.01+r*Math.cos(angle),z+.014+r*Math.sin(angle))
+   c.ellipse(x-.01,z+.014,r,r*.58,angle,0,tau)
+ }
+ c.fill()
  castMeadow(c,cast)
  for(let i=0;i<550;i++){
  const x=rng()*26-13,z=rng()*27-13
@@ -52,13 +127,16 @@ export function village(scene,load,glow,software,sun:Daylight){
  const tex=[load('rough_woodDiffuse'),load('plastered_wall_03Diffuse'),load('reed_roof_04Diffuse'),load('old_stone_wallDiffuse'),null,tiles]
  const batch=()=>({p:[] as number[],uv:[] as number[],c:[] as number[],indices:[] as number[]})
  const groups=tex.map(batch)
+ // A little light behind the mullions at dusk. Vary the lit rooms,
+ // keeping the stored day, visibility and geometry completely independent.
+ const panes:number[]=[]
  // Keep long runs of wattle out of the village-wide timber mesh. Each run
  // can then be culled independently when looking away from the yard.
  const fences:ReturnType<typeof batch>[]=[]
  const V=T.Vector3,dir=new V(.56,.79,.24).normalize()
  let center=new V(),yaw=0
  function at(x,y,z){return new V(x*Math.cos(yaw)+z*Math.sin(yaw)+center.x,y,-x*Math.sin(yaw)+z*Math.cos(yaw)+center.z)}
- function quad(id,c,a,b,d,e,w=1,h=1,ao=1){
+ function quad(id,c,a,b,d,e,w=1,h=1,ao=1,alongGrain=false){
  const g=groups[id],normal=new V().crossVectors(b.clone().sub(a),e.clone().sub(a)).normalize()
  const light=.24+.92*Math.max(0,normal.dot(dir))+.1*normal.y
  const tint=new T.Color(c).multiplyScalar(light*(id===2?1:.81+rng()*.32))
@@ -68,10 +146,15 @@ export function village(scene,load,glow,software,sun:Daylight){
  if(d!==e)g.indices.push(base,base+2,base+3)
  for(let i=0;i<(d===e?3:4);i++){
  const pt=points[i],l=(i>1?ao:1)*(.6+.4*Math.min(1,Math.max(0,pt.y*3)))
- g.p.push(pt.x,pt.y,pt.z);g.uv.push(start+(i===1||i===2?w:0),i>1?h:0)
+ g.p.push(pt.x,pt.y,pt.z)
+ if(tex[id]){
+   const u=i===1||i===2?w:0,v=i>1?h:0
+   if(alongGrain)g.uv.push(start+v,u)
+   else g.uv.push(start+u,v)
+ }else panes.push(i===1||i===2?1:0,i>1?1:0,c===paneColour ? .31+start*.86 : 0)
  g.c.push(tint.r*l,tint.g*l,tint.b*l)}
  }
- function stick(a,b,r,c,faces=5,cap=false){
+ function stick(a,b,r,c,faces=5,cap=false,back?:number){
  const v=b.clone().sub(a).normalize()
  const u=new V().crossVectors(v,Math.abs(v.y)>.92?new V(0,0,1):new V(0,1,0)).normalize()
  const t=new V().crossVectors(v,u)
@@ -79,17 +162,24 @@ export function village(scene,load,glow,software,sun:Daylight){
  for(let i=0;i<faces;i++){
  const p=off(i),q=off(i+1)
  quad(0,c,a.clone().add(p),a.clone().add(q),b.clone().add(q),b.clone().add(p),r*2.5,a.distanceTo(b)*.86)}
- // The player looks down on the cut stakes. Close the exposed ends with
- // one continuous piece of end grain, using the same rim as the sides.
- if(!cap)return
- const g=groups[0],top=new T.Color(c).multiplyScalar(.92)
- const base=g.p.length/3
- for(let j=0;j<faces;j++){
- const d=off(j)
- g.p.push(b.x+d.x,b.y+d.y,b.z+d.z)
- g.uv.push(.5+d.dot(u),.5+d.dot(t))
- g.c.push(top.r,top.g,top.b)}
- for(let i=1;i<faces-1;i++)g.indices.push(base,base+i,base+i+1)
+ // Cut stakes show the top. The cart's load shows both ends. Close
+ // each exposed end with one piece of grain on the same rim as the bark.
+ function cut(point:T.Vector3,colour:number){
+   const g=groups[0],top=new T.Color(colour).multiplyScalar(.92)
+   const base=g.p.length/3
+   for(let j=0;j<faces;j++){
+     const d=off(j)
+     g.p.push(point.x+d.x,point.y+d.y,point.z+d.z)
+     g.uv.push(.5+d.dot(u),.5+d.dot(t))
+     g.c.push(top.r,top.g,top.b)
+   }
+   for(let i=1;i<faces-1;i++){
+     if(point===a)g.indices.push(base,base+i+1,base+i)
+     else g.indices.push(base,base+i,base+i+1)
+   }
+ }
+ if(cap)cut(b,c)
+ if(back!==undefined)cut(a,back)
  }
  function fence(x,z,length,angle,height=1){
  const timber=groups[0]
@@ -102,12 +192,28 @@ export function village(scene,load,glow,software,sun:Daylight){
  const a=at(j*gap,-.08,0),b=at(j*gap+rng()*.13-.065,h,rng()*.04)
  stick(a,b,end?.085:.043,0x967457,5,true)
  stick(b,b.clone().add(new V(.008,.05,0)),end?.066:.031,0xbaa384,5,true)}
+ // Split hazel winds around every other stake. Both sides run from a
+ // sunlit crown to a dark lower lip. The underside is below eye level
+ // throughout the yard; the end cuts disappear into the larger stakes.
  for(let k=0;k<Math.floor(height/.065);k++){
- let a
- for(let j=0;j<=count*2;j++){
- const b=at(j*gap/2,.044+k*.065+.021*Math.sin(j*.7+k*.26)+rng()*.012,.069*Math.cos(j*pi/2+k*pi)+rng()*.015)
- if(a)stick(a,b,.026+rng()*.012,[0xab8a66,0x947155,0x755e4a,0x9e866e][k%4],4)
- a=b}}
+   let prev
+   const bark=[0xa5815e,0x976d45,0x866449,0xb5956b,0x916e54][k%5]
+   for(let j=0;j<=count*2;j++){
+     const u=j*gap/2,y=.042+k*.065+.024*Math.sin(j*.7+k*.26)+rng()*.012
+     const v=(j===0||j===count*2 ? .026 : .077)*Math.cos(j*pi/2+k*pi)+rng()*.015
+     // Reinvest the old two hidden faces' random samples in a rough
+     // profile, keeping all subsequent village detail on the same seed.
+     const h=j ? .022+rng()*.012 : .027,depth=j ? .024+rng()*.019 : .033
+     const back=j ? .024+rng()*.008 : .027,front=j ? .022+rng()*.012 : .029
+     const tilt=j?(rng()-.5)*.016:0
+     const top=at(u,y+h,v+tilt),a=at(u,y-depth,v-back),b=at(u,y-depth,v+front)
+     if(prev){
+       quad(0,bark,top,prev.top,prev.b,b,gap*.35,.048,.29,true)
+       quad(0,bark,prev.top,top,a,prev.a,gap*.35,.048,.33,true)
+     }
+     prev={top,a,b}
+   }
+ }
  fences.push(groups[0])
  groups[0]=timber
  }
@@ -130,54 +236,22 @@ export function village(scene,load,glow,software,sun:Daylight){
  fence(5.08,-4.22,4.27,-pi/2,.86)
  fence(-1,-7.2,9,0,.83)
  const stacks=hamlet.map(home=>cottage(home,quad,stick)).filter(p=>p!==undefined)
- // Frayed reed bundles over the low front eave.
- center.set(0,0,0);yaw=0
- for(let i=0;i<42;i++){
- const x=-5.46+i*.26,y=3.86+.037*Math.cos(i*.81)
- quad(2,0x9f8353,at(x,y,5.22),at(x+.27,y,5.22),at(x+.27,4.31,5.11),at(x,4.31,5.11),.147,.34)
- for(let j=0;j<13;j++){
- const v=x+rng()*.26,tip=at(v,y-.043-rng()*.185,5.244)
- quad(4,0x87683d,tip,tip,at(v+.026,y+.05,5.23),at(v,y+.05,5.23))}}
- // A cart beside the entrance with spoked wheels, iron rims and a low bed.
- center.set(4.46,0,7.07);yaw=-.36
- for(let side of [-1,1]){
- const x=side*.91
- const hub=at(x,.62,0)
- for(let j=0;j<24;j++){
- const edge=(i,r)=>at(x,.62+r*Math.cos(i*tau/24),r*Math.sin(i*tau/24))
- stick(edge(j,.574),edge(j+1,.574),.058,0x8a623b)
- stick(edge(j,.624),edge(j+1,.624),.017,0x383536)
- if(j%2===0)stick(hub,edge(j,.57),.034,0xad8252)}
- stick(at(x-.19,.62,0),at(x+.19,.62,0),.12,0x876043,8)
- stick(at(x*.66,.68,-1.01),at(x*.66,.147,2.19),.057,0x705136)
- for(let k=0;k<5;k++){
- const Y=.64+.133*k
- const v=side*(.538+k*.048)
- quad(0,0x926f51,at(v,Y,-.92),at(v,Y,1.05),at(v+side*.04,Y+.113,1.05),at(v+side*.04,Y+.113,-.92),.88,.09)
- if(k<4)quad(0,0x926e4e,at(-.565,Y,side*.928),at(.565,Y,side*.928),at(.62,Y+.116,side*.928),at(-.62,Y+.116,side*.928),.8,.08)}
- for(let z of [-.79,.79])stick(at(.5*side,.53,z),at(.778*side,1.4,z),.046,0x74563e)}
- quad(0,0x795533,at(-.57,.61,-1),at(-.57,.61,1),at(.57,.61,1),at(.57,.61,-1))
- stick(at(-.94,.62,0),at(.94,.62,0),.082,0x523728)
- // Seed individual tufts along wattle, away from the worn route.
- for(let i=0;i<5900;i++){
- const x=rng()*28-14,z=rng()*26-13
- if(Math.abs(x)>8.8||z< -8||z>12.8||Math.abs(x)<5.28&&z<4.21&&z>-4.83)continue
- if(Math.abs(z-4.48)<.63&&Math.abs(x)>1.58||Math.abs(Math.abs(x)-7.6)<.57||Math.abs(z-11.56)<.81||Math.abs(x)>8||z<-6.8||z>11.2||z>5&&Math.abs(x)>3.4&&rng()<.24){
- if(wear(x+.08,z+.08)>.13)continue
- const h=.06+rng()**2*.32
- for(let j=0;j<8;j++){
- const a=new V(x+rng()*.16,-.01,z+rng()*.17),b=a.clone().add(new V(.016+rng()*.017,0,.014))
- const tip=a.clone().add(new V(rng()*.38-.14,h*(.54+rng()*.78),rng()*.27-.11))
- quad(4,[0x756835,0x746934,0x9f8541,0x60582d][j%4],a,b,tip,tip,1,1,2.05)}
- }}
+ reedEave(quad,stick)
+ timberCart(quad,stick)
+ verges(quad,leaves,wear)
  const grit=load('brown_mud_02Diffuse')
  function mesh(g:ReturnType<typeof batch>,mat:T.MeshBasicMaterial){
    const geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(g.p,3))
    geo.setAttribute('color',new T.Float32BufferAttribute(g.c,3))
    if(mat.map)geo.setAttribute('uv',new T.Float32BufferAttribute(g.uv,2))
+   else geo.setAttribute('pane',new T.Float32BufferAttribute(panes,3))
    geo.setIndex(g.indices)
-   scene.add(new T.Mesh(geo,mat))
+   const layer=new T.Mesh(geo,mat)
+   // Give the opaque shed first use of the depth buffer before texturing
+   // the distant cottages. The soil, meadow and sky already render later.
+   layer.renderOrder=2
+   scene.add(layer)
  }
  groups.forEach((g,i)=>{
  const mat=new T.MeshBasicMaterial({vertexColors:true,map:tex[i],side:T.DoubleSide})
@@ -199,15 +273,19 @@ export function village(scene,load,glow,software,sun:Daylight){
  ${i===2?'diffuseColor.rgb*=clamp(.04+1.74*stain+1.49*speck,.4,1.42);':''}
  ${i===1?'diffuseColor.rgb*=.67+.44*smoothstep(.02,.83,sin(wPos.y*1.64+stain*1.13));':''}
  `)}}
+ if (!tex[i]) mat.onBeforeCompile=shader=>{
+   shader.vertexShader='attribute vec3 pane; varying vec3 windowPane;\n'+shader.vertexShader.replace(
+     '#include <begin_vertex>','#include <begin_vertex>\nwindowPane=pane;')
+   shader.fragmentShader='varying vec3 windowPane;\n'+shader.fragmentShader.replace(
+     '#include <color_fragment>',`
+     #include <color_fragment>
+     vec2 d=windowPane.xy-vec2(.44,.26);
+     float dim=1.-smoothstep(.14,.56,diffuse.g);
+     float light=smoothstep(.36,.94,windowPane.z)*dim*(.18+.73*exp(-5.*dot(d,d)));
+     diffuseColor.rgb+=vec3(1.,.427,.099)*light;
+   `)
+ }
  if(i===0)for(const fence of fences)mesh(fence,mat)
  mesh(g,mat)})
- const smoke=stacks.flatMap((p,k)=>Array.from({length:6},(_,i)=>{
- const o=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,color:0xc1b7a5}))
- scene.add(o);return {p,k,i,o}}))
- return {shade,grit,update(t){
- for(const {p,k,i,o} of smoke){
- const f=(i/6+t*.095+k*.13)%1
- o.position.set(p.x-f*f*1.75+Math.sin(i+t)*.09,p.y+f*3.1,p.z+.11*Math.cos(i*t))
- o.scale.setScalar(.86+3.61*f);o.material.opacity=.65*(1-f)*sun.windowLight.g}
- }}
+ return {shade,grit,update:chimneySmoke(scene,stacks,glow,sun)}
 }

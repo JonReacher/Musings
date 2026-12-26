@@ -10,6 +10,7 @@
     "test:sim": "bash simulations.sh",
     "dev": "bash build.sh --watch --servedir=dist --serve=127.0.0.1:3100",
     "build": "bash build.sh",
+    "bench:workshop": "npm run build && node performance.cjs --laptop",
     "test:trial": "npm run build && node trial.test.cjs"
   }
 }

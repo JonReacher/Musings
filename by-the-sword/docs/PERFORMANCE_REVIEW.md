@@ -1,5 +1,7 @@
 # By The Sword performance review
 
+See the [26 December workshop comparison](river-gate/workshop.md) for the later lighting, display and resolution changes. The measurements below cover the earlier build.
+
 **River Gate · 19 December 2026 · baseline `e6452bb` on `work`**
 
 The stocked gate dropped from **961 to 267 draws** for the same ten weapons. On the walk to Display the worst warm pause fell from **1.83 seconds to 326 ms**. Warm workshop entry took **31% less time**. Ordinary walking frames improved much less, and the [33.3 ms frame target](CAMPAIGN_ROADMAP.md#performance-check) remains open on the intended integrated GPU.

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { Daylight } from './lighting'
-import { seeded } from './surfaces'
+import { seeded, workshopImage } from './surfaces'
 
 // Metres from the smithy. These sit entirely outside the River Gate floor.
 // The verge, contact shadows and walls all use the same local frame.
@@ -108,8 +108,8 @@ export function castMeadow(
   }
 }
 
-function valley(scene: T.Scene, sun: Daylight) {
-  const map = new T.TextureLoader().load('textures/vale.png')
+function valley(scene: T.Group, sun: Daylight) {
+  const map = workshopImage('vale.png', '#b9ad96')
   map.colorSpace = T.SRGBColorSpace
   const sky = new T.MeshBasicMaterial({ map, side: T.BackSide, fog: false })
   // Feather the last 11% of the painting over the first 11%. Separate UV
@@ -144,7 +144,7 @@ function valley(scene: T.Scene, sun: Daylight) {
   }
 }
 
-export function meadow(scene: T.Scene, wear: (x: number, z: number) => number, sun: Daylight) {
+export function meadow(scene: T.Group, wear: (x: number, z: number) => number, sun: Daylight) {
   valley(scene, sun)
   const rng = seeded(716)
   const positions: number[] = [],
@@ -280,7 +280,7 @@ export function meadow(scene: T.Scene, wear: (x: number, z: number) => number, s
   geometry.setAttribute('color', new T.Float32BufferAttribute(colours, 4))
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
   geometry.setIndex(indices)
-  const map = new T.TextureLoader().load('textures/meadow.webp')
+  const map = workshopImage('meadow.webp', 'transparent')
   map.colorSpace = T.SRGBColorSpace
   const material = new T.MeshBasicMaterial({
     map,

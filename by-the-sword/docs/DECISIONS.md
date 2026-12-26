@@ -757,3 +757,11 @@ The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-
 ## 2026-12-26 · Collector illustrations
 
 Use the [same preview](../exchange-book.ts) for a collector’s lesson, a regional drawing and an owned style. A preview must leave the offer, silver, weapon and drawing ownership untouched. Successful barter files the exact style in the existing archive.
+
+## 2026-12-26 · River Gate graphics and laptop frame times
+
+- Keep the [farrier’s shed](GAME_DESIGN.md#13-a-working-farriers-shed) recognizable from the gate and the apprentice’s bench. Use the hearth, sunlight on the earth and lights at work surfaces to guide the eye. Keep a complete iron hood and brick firebox on Performance and during a failed masonry load.
+- Bake static lighting when the room opens. Keep the fire, lamps and sky separate so the saved hour still changes the room. Limit [outdoor drawing](../workshop-view.ts) only when walls bound the view. Test the resulting pixels against the whole landscape.
+- Use the smith’s real patterns on the [display](../rack-geometry.ts). Simplify fittings only on the stand, where ten full models used to dominate the opening view. Preserve the detailed models in hand and in inspection.
+- Choose the lighting path at entry. Change only the [drawing resolution](../graphics-scale.ts) during ordinary movement. Automatic can use spare time on integrated graphics. Keep explicit presets, control sizes, timing windows and saves independent of the adaptation.
+- Dim the design behind the three timed Forge panels with a still gradient. A full-screen blur cost frames even when the covered workshop drew nothing. Check [the four walks and the three timed stages](river-gate/workshop.md#test-a-laptop) separately. Only hardware measurements can close the laptop target.

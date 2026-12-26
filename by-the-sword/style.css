@@ -134,7 +134,7 @@ body:has(.first:not([hidden])) header{height:62px;background:linear-gradient(#17
 .reading #lookHelp,.testing #lookHelp,.usingPad #lookHelp{display:none}
 @media(max-width:1120px){#lookHelp{top:72px;font-size:14px}}
 @media(pointer:coarse){#lookHelp{display:none}}
-.edges{position:absolute;inset:0;background:radial-gradient(ellipse,#0000 46%,#0c07022c 75%,#0603048c),linear-gradient(#0604038a,transparent 18%,transparent 82%,#080502ac);pointer-events:none}
+.edges{position:absolute;inset:0;background:radial-gradient(ellipse,#0000 53%,#0c070219 80%,#06030458),linear-gradient(#06040355,transparent 14%,transparent 86%,#08050278);pointer-events:none}
 .first #desk{position:absolute;z-index:5;right:16px;top:16px;max-height:calc(100% - 32px);width:min(410px,calc(100% - 32px));box-shadow:0 0 65px #000b}
 #desk #shut{display:block;margin:0 0 12px auto}
 .first #meters,.first #log{position:absolute;top:18px;display:flex;align-items:center;gap:23px;background:#110d09ba;padding:9px 17px;border:1px solid #bb97545c;border-radius:3px;margin:0;font-size:16px;min-height:43px}

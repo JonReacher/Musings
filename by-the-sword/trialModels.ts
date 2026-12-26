@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { seeded } from './surfaces'
 
 function part(parent, geometry, material, x = 0, y = 0, z = 0) {
   const obj = new T.Mesh(geometry, material)
@@ -9,7 +10,8 @@ function part(parent, geometry, material, x = 0, y = 0, z = 0) {
 }
 const leather = (color) =>
   new T.MeshStandardMaterial({ color, roughness: 0.85 })
-const ball = new T.SphereGeometry(1, 16, 12)
+// A stitch is a few millimetres thick even at the closest camera distance.
+const ball = new T.SphereGeometry(1, 7, 5)
 function pad(parent, m, x, y, z, w, h, d) {
   const obj = part(parent, ball, m, x, y, z)
   obj.scale.set(w, h, d)
@@ -20,27 +22,34 @@ function band(parent, m, y, r, h, b = r) {
 }
 
 // Pack fixed details (including individual threads and stalks) by material.
-function batch(group) {
-  const batches = new Map()
+function batch(group: T.Group, palette?: Map<T.Material, T.Material>) {
+  const batches = new Map<T.Material, T.BufferGeometry[]>()
   for (const o of group.children) {
+    if (!(o instanceof T.Mesh)) continue
     o.updateMatrix()
-    if (!batches.has(o.material)) batches.set(o.material, [])
+    const material = palette?.get(o.material) ?? o.material
+    if (!batches.has(material)) batches.set(material, [])
     const geo = o.geometry.clone().applyMatrix4(o.matrix)
-    batches.get(o.material).push(geo)
+    if (material !== o.material) {
+      const colors = new Float32Array(geo.attributes.position.count * 3)
+      for (let i = 0; i < colors.length; i += 3) o.material.color.toArray(colors, i)
+      geo.setAttribute('color', new T.BufferAttribute(colors, 3))
+    }
+    batches.get(material)!.push(geo)
   }
   group.clear()
   for (const [m, list] of batches) part(group, mergeGeometries(list), m)
 }
 
-export function effigy(stand) {
+export function effigy(stand:T.Group, wood:T.Texture) {
+  const rand = seeded(194)
   const body = new T.Group()
   stand.add(body)
-  const oak = leather(0xb48b61),
+  const oak = leather(0x896044),
     hide = leather(0x562b1b),
     thread = leather(0xf8d48f),
     dark = leather(0x301c15)
-  oak.map = new T.TextureLoader().load('textures/oak.png')
-  oak.map.colorSpace = T.SRGBColorSpace
+  oak.map = wood
   const cloth = document.createElement('canvas')
   cloth.width = cloth.height = 256
   const c = cloth.getContext('2d')!
@@ -53,7 +62,15 @@ export function effigy(stand) {
   }
   for (let i = 0; i < 9000; i++) {
     c.fillStyle = i % 2 ? '#27150840' : '#ffffff55'
-    c.fillRect(Math.random() * 256, Math.random() * 256, 1, 4)
+    c.fillRect(rand() * 256, rand() * 256, 1, 4)
+  }
+  for (let i=0; i<90; i++) {
+    const x=rand()*256, y=rand()*256
+    const stain=c.createRadialGradient(x,y,0,x,y,3+rand()**3*31)
+    stain.addColorStop(0,'#36211646')
+    stain.addColorStop(1,'#48231400')
+    c.fillStyle=stain
+    c.fillRect(x-35,y-35,70,70)
   }
   const weave = new T.CanvasTexture(cloth)
   weave.wrapS = weave.wrapT = T.RepeatWrapping
@@ -68,9 +85,9 @@ export function effigy(stand) {
   const flax = fabric(0xe7b675),
     red = fabric(0xb13b29),
     gold = leather(0xce893a)
-  for (const side of [-1, 1])
-    part(stand, new T.BoxGeometry(1, 0.12, 0.14), oak, 0, 0.06).rotation.y =
-      side * 0.8
+  const feet = [-1,1].map(side=>new T.BoxGeometry(1,.12,.14)
+    .rotateY(side*.8).translate(0,.061+side*.001,0))
+  part(stand,mergeGeometries(feet),oak)
   part(body, new T.BoxGeometry(0.15, 1.68, 0.16), oak, 0, 0.84)
   part(body, new T.BoxGeometry(1.55, 0.12, 0.12), oak, 0, 1.36)
   function sack(m, profile, y, depth) {
@@ -139,6 +156,13 @@ export function effigy(stand) {
     band(body, red, y, 0.204 - (y - 1.49), 0.039)
   for (const y of [0.83, 0.88, 1.04])
     band(body, hide, y, y > 1 ? 0.31 : 0.27, 0.048).scale.z = 0.81
+  // Twine ties at the neck and belt, cinched across the sack.
+  for (const y of [1.51,1.537,.836,.862,.89]) {
+    const r = y>1 ? .2-(y-1.5) : .273
+    const loop = new T.TorusGeometry(r,.013,5,24)
+    loop.rotateX(Math.PI/2).scale(1,1,y>1 ? 1 : .81)
+    part(body,loop,gold,0,y)
+  }
   for (const side of [-1, 1]) {
     for (const [x, r, h, m] of [
       [0.485, 0.132, 0.34, flax],
@@ -213,8 +237,8 @@ export function effigy(stand) {
   for (let i = 0; i < 360; i++) {
     const a = i * 2.4,
       s = i % 2 ? 1 : -1,
-      l = 0.065 + Math.random() * 0.13
-    const stem = new T.CylinderGeometry(0.001, 0.004, l, 4)
+      l = 0.065 + rand() * 0.13
+    const stem = new T.CylinderGeometry(.001, .004, l, 3, 1, true)
     if (i < 180)
       part(
         body,
@@ -234,8 +258,74 @@ export function effigy(stand) {
         0.102 * Math.cos(a),
       ).rotation.z = -s * (1.64 + 0.32 * Math.sin(a))
   }
-  batch(body)
+  // Body parts flex together. Only the wood, linen and hide need different
+  // surface properties. Bake each thread and stalk's tint into the vertices.
+  const dyed = fabric(0xffffff),
+    plain = leather(0xffffff)
+  dyed.vertexColors = plain.vertexColors = true
+  batch(
+    body,
+    new Map([
+      [flax, dyed],
+      [red, dyed],
+      [thread, plain],
+      [gold, plain],
+      [dark, plain],
+      [hide, plain],
+      [straw[2], plain],
+    ]),
+  )
   return body
+}
+
+// Two instanced draws for the scattered straw and chaff. The same 42
+// trajectories and rotations work for all three strikes.
+export function strawBurst(stand: T.Group) {
+  const group = new T.Group()
+  const material = new T.MeshBasicMaterial()
+  const bits = [
+    new T.InstancedMesh(new T.SphereGeometry(0.007, 5, 4), material, 14),
+    new T.InstancedMesh(new T.BoxGeometry(0.005, 0.047, 0.006), material, 28),
+  ]
+  const piece = new T.Object3D(),
+    tint = new T.Color()
+  const indices = [0, 0]
+  const parts = Array.from({ length: 42 }, (_, i) => {
+    const kind = i % 3 ? 1 : 0,
+      mesh = bits[kind],
+      index = indices[kind]++
+    mesh.setColorAt(index, tint.setHex(i % 2 ? 0xffdfa0 : 0xca883d))
+    return { mesh, index }
+  })
+  for (const mesh of bits) {
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    // The bounds move with the fragments. Only submit during a visible hit.
+    mesh.frustumCulled = false
+    group.add(mesh)
+  }
+  group.visible = false
+  stand.add(group)
+  return {
+    clear() {
+      group.visible = false
+    },
+    scatter(f: number, side: number, lift: number) {
+      group.visible = f < 1
+      if (!group.visible) return
+      piece.scale.setScalar(1 - f)
+      parts.forEach(({ mesh, index }, i) => {
+        piece.position.set(
+          f * (0.55 * Math.sin(i * 7) - side * 0.47),
+          1.28 + f * (0.98 + Math.cos(i * 7) - lift * 0.68) - 1.64 * f * f,
+          0.32 + f * (i % 7) * 0.093,
+        )
+        piece.rotation.set(f * 11, i, i + f * 9)
+        piece.updateMatrix()
+        mesh.setMatrixAt(index, piece.matrix)
+      })
+      for (const mesh of bits) mesh.instanceMatrix.needsUpdate = true
+    },
+  }
 }
 
 // Swept glove panels. Each station specifies the centre and two radii in mm.

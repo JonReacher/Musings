@@ -1,9 +1,76 @@
 import assert from 'node:assert/strict'
-import { Line3, Vector3 } from 'three'
+import { Group, InstancedMesh, Line3, Matrix4, Vector3 } from 'three'
+import { bevel } from './bevel'
 import { centreLine, lanes } from './cart-roads'
 import { cottage } from './cottages'
 import { elevation, hamlet, trees } from './meadow'
 import { soilGeometry } from './terrain'
+import { disposeScene } from './room'
+import { strawBurst } from './trialModels'
+
+// A hit scatters 42 pieces in two draws. Check the central trajectory,
+// interruption, recovery and the lifetime of both GPU instance buffers.
+{
+  const scene = new Group()
+  const burst = strawBurst(scene)
+  const capture = () => {
+    const bits: InstancedMesh[] = []
+    scene.traverseVisible(mesh => {
+      if (mesh instanceof InstancedMesh) bits.push(mesh)
+    })
+    return bits
+  }
+  assert.equal(capture().length, 0)
+  burst.scatter(0.5, 1, 0)
+  const [dust, straw] = capture()
+  assert.deepEqual(
+    capture().map(mesh => mesh.count),
+    [14, 28],
+  )
+  const matrix = new Matrix4()
+  dust.getMatrixAt(0, matrix)
+  const mid = new Vector3().setFromMatrixPosition(matrix)
+  assert(mid.distanceTo(new Vector3(-0.235, 1.86, 0.32)) < 1e-6)
+  burst.clear()
+  assert.equal(capture().length, 0)
+  burst.scatter(0.5, -1, -1)
+  dust.getMatrixAt(0, matrix)
+  assert(new Vector3().setFromMatrixPosition(matrix).distanceTo(new Vector3(0.235, 2.2, 0.32)) < 1e-6)
+  burst.scatter(1, 0, 1)
+  assert.equal(capture().length, 0)
+  let disposed = 0
+  for (const mesh of [dust, straw]) mesh.addEventListener('dispose', () => disposed++)
+  disposeScene(scene)
+  assert.equal(disposed, 2)
+}
+
+// The same chamfer index is reused on rafters and tiny iron fittings.
+// Every face must remain non-degenerate and face away from the centre.
+for (const [w, h, d, radius] of [
+  [0.19, 3.65, 0.24, 0.009],
+  [0.011, 0.009, 0.04, 0.01],
+]) {
+  const box = bevel(w, h, d, radius)
+  const p = box.attributes.position,
+    index = box.index!
+  assert.equal(p.count, 24)
+  assert.equal(index.count, 44 * 3)
+  const point = (i: number) => new Vector3().fromBufferAttribute(p, index.getX(i))
+  const edges = new Map<string, number>()
+  for (let i = 0; i < index.count; i += 3) {
+    const a = point(i),
+      b = point(i + 1),
+      c = point(i + 2)
+    assert(b.sub(a).cross(c.sub(a)).dot(a) > 0, 'Chamfer faces out')
+    for (let j = 0; j < 3; j++) {
+      const u = index.getX(i + j),
+        v = index.getX(i + ((j + 1) % 3))
+      const edge = Math.min(u, v) + ':' + Math.max(u, v)
+      edges.set(edge, 1 + (edges.get(edge) || 0))
+    }
+  }
+  for (const n of edges.values()) assert.equal(n, 2, 'No gaps or duplicate chamfer faces')
+}
 
 // Check the triangles under the actual walls. The outer grid stretches,
 // so evaluating the hill at a single point can miss a gap between vertices.

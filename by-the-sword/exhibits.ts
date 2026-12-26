@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { rackDetail } from './rack-geometry'
+import { contacts } from './contact-shadows'
 import { disposeScene } from './room'
 import { jobs } from './shift'
 import { knifeType, priceFactor, ranks, shortBlade, value } from './craft'
@@ -27,93 +29,17 @@ ${[['Goods', 'Rough', 'Common', 'Fine', 'Master'], ...rows].map((r, i) => r.map(
 <text x="370" y="793" font-size="30">Prices in silver · Tier I · Masterwork at right</text>
 <text x="370" y="846" font-size="29">Sell batches at Production, pieces from Stock.</text></g></svg>`)
 
-function hangMarket(scene, at: readonly [number, number, number]) {
+export function hangMarket(scene, at: readonly [number, number, number], tint:T.Color) {
   const board = new T.TextureLoader().load(market)
   board.colorSpace = T.SRGBColorSpace
   const sheet = new T.Mesh(
     new T.PlaneGeometry(1.23, 1.53),
-    new T.MeshBasicMaterial({ map: board, color: 0xe8d2b0 }),
+    new T.MeshBasicMaterial({ map: board }),
   )
+  sheet.material.color = tint
   sheet.rotation.y = Math.PI / 2
   sheet.position.set(...at)
   scene.add(sheet)
-}
-export function furnishings(scene, marketAt?: readonly [number, number, number]) {
-  if (marketAt) hangMarket(scene, marketAt)
-  const solid = (geometry, color, x, y, z) => {
-    const mesh = new T.Mesh(geometry, new T.MeshLambertMaterial({ color }))
-    mesh.position.set(x, y, z)
-    scene.add(mesh)
-    return mesh
-  }
-  const lamp = new T.PointLight(0xffce87, 1.9, 2.25)
-  lamp.position.set(-3.83, 1.81, 0.34)
-  scene.add(lamp)
-  const brass = 0xb28945
-  for (let i = 0; i < 5; i++) {
-    const z = 0.49 + i * 0.57
-    for (const y of [1.52, 2.12])
-      solid(
-        new T.CylinderGeometry(0.024, 0.024, 0.21, 10),
-        brass,
-        4.88,
-        y,
-        z,
-      ).rotation.z = Math.PI / 2
-  }
-  // A clay cup and handle, a trencher, bread and cheese.
-  const cup = (r, b, h, color, y) =>
-    solid(new T.CylinderGeometry(r, b, h, 24), color, -4.55, y, 0.23)
-  cup(0.104, 0.075, 0.155, 0xa35430, 1.01)
-  cup(0.093, 0.093, 0.01, 0x291009, 1.088)
-  solid(
-    new T.TorusGeometry(0.055, 0.014, 8, 20),
-    0xad5933,
-    -4.55,
-    1.02,
-    0.119,
-  ).rotation.y = Math.PI / 2
-  solid(
-    new T.CylinderGeometry(0.227, 0.18, 0.048, 32),
-    0xc49961,
-    -4.55,
-    0.96,
-    0.78,
-  )
-  solid(
-    new T.SphereGeometry(0.144, 16, 12),
-    0xc18038,
-    -4.59,
-    1.022,
-    0.75,
-  ).scale.set(0.79, 0.64, 1.24)
-  solid(
-    new T.CylinderGeometry(0.106, 0.106, 0.07, 3),
-    0xffd481,
-    -4.435,
-    1.02,
-    0.83,
-  )
-  const steam = Array.from({ length: 3 }, (_, i) => {
-    const o = solid(
-      new T.SphereGeometry(0.026, 8, 6),
-      0xffedcf,
-      -4.55,
-      1.13,
-      0.23,
-    )
-    o.material.transparent = true
-    o.material.depthWrite = false
-    return o
-  })
-  return (t) =>
-    steam.forEach((o, i) => {
-      const u = (t * 0.57 + i / 3) % 1
-      o.position.y = 1.13 + u * 0.28
-      o.position.z = 0.23 + 0.04 * Math.sin(7 * u + i)
-      o.scale.set(0.6, 1 + u, 0.7)
-      o.material.opacity = 0.21 * (1 - u)
-    })
 }
 export function best(items, small) {
   return items
@@ -121,21 +47,27 @@ export function best(items, small) {
     .sort((a, b) => b.value - a.value || b.id - a.id)
     .slice(0, 5)
 }
-export function showcase(scene, sword, style) {
+export function showcase(scene, sword, style, windowLight: T.Color) {
   let last = ''
-  const rack = new T.Group()
-  scene.add(rack)
+  const rack = new T.Group(), shade = new T.Group()
+  scene.add(rack, shade)
   return (items) => {
     const wall = best(items, false),
       table = best(items, true),
       key = JSON.stringify([...wall, null, ...table].map(item => item &&
-        [item.type, item.parts, item.m, item.initials, item.wear, item.f]))
+        [item.type, item.parts, item.m, item.initials, item.wear, item.f, item.treatment]))
     if (last === key) return
     last = key
     disposeScene(rack)
+    disposeScene(shade)
+    if (!wall.length && !table.length) return
+    const shadow = contacts(shade)
     const shapes = new Map<T.BufferGeometry, Shape>()
+    const fittings = new Map<T.BufferGeometry, T.BufferGeometry>()
+    const marks = new Map<string, T.CanvasTexture>()
     function display(item, i, small) {
-      const { frame, size } = copyPiece(item, sword, style, shapes)
+      const { frame, size } = copyPiece(item, sword, style, shapes, marks)
+      rackDetail(frame, fittings, small, windowLight)
       frame.scale.setScalar(
         Math.min(
           (small ? 0.65 : 1.48) / size.x,
@@ -146,27 +78,40 @@ export function showcase(scene, sword, style) {
         frame.rotation.set(-Math.PI / 2, 0, Math.PI / 2)
         frame.position.set(
           2.95 + i * 0.39,
-          0.96 + (size.z * frame.scale.x) / 2,
+          0.951 + (size.z * frame.scale.x) / 2,
           2.9,
         )
+        const x = frame.position.x
+        shadow.patch(x, .95, 2.89, .115, .747, .87)
+        shadow.patch(x, .95, 3.024, .216, .123)
       } else {
         frame.rotation.set(0, -Math.PI / 2, -Math.PI / 2, 'YXZ')
-        frame.position.set(4.78, 1.84, 0.49 + i * 0.57)
+        frame.position.set(4.523, 1.84, 0.49 + i * 0.57)
+        for (const y of [1.52, 2.12])
+          shadow.patch(4.648, y, frame.position.z, .25, .134, .71, -Math.PI / 2, 0)
       }
       rack.add(frame)
     }
     wall.forEach((a, i) => display(a, i, false))
     table.forEach((a, i) => display(a, i, true))
+    shadow.finish()
   }
 }
 
 type Shape = { version: number, geometry: T.BufferGeometry }
 
-export function copyPiece(item, sword, style, shapes = new Map<T.BufferGeometry, Shape>()) {
+export function copyPiece(
+  item,
+  sword,
+  style,
+  shapes = new Map<T.BufferGeometry, Shape>(),
+  marks = new Map<string, T.CanvasTexture>(),
+) {
+  const mark = item.m ?? 16, initials = item.initials || ''
   style(
     item.f || 0,
-    item.m ?? 16,
-    item.initials || '',
+    mark,
+    initials,
     item.wear || 0,
     item.parts,
     item.type,
@@ -175,7 +120,7 @@ export function copyPiece(item, sword, style, shapes = new Map<T.BufferGeometry,
   )
   const model = new T.Group(),
     materials = new Map()
-  let seal: T.CanvasTexture | undefined
+  const sealKey = JSON.stringify([mark, initials, item.parts?.[3]])
   for (const o of sword.children) {
     if (!o.visible) continue
     const mesh = o.clone()
@@ -193,7 +138,9 @@ export function copyPiece(item, sword, style, shapes = new Map<T.BufferGeometry,
       if (mesh.material.uniforms?.wear)
         mesh.material.uniforms.wear.value = o.material.uniforms.wear.value
       if (o.material.map?.image instanceof HTMLCanvasElement) {
-        // The two faces of a pommel carry the same mark.
+        // Share identical stamps on this rack without retaining the viewer's
+        // mutable drawing canvas or reusing a texture after the rack is cleared.
+        let seal = marks.get(sealKey)
         if (!seal) {
           const src = o.material.map.image, c = document.createElement('canvas')
           c.width = src.width
@@ -201,6 +148,7 @@ export function copyPiece(item, sword, style, shapes = new Map<T.BufferGeometry,
           c.getContext('2d').drawImage(src, 0, 0)
           seal = new T.CanvasTexture(c)
           seal.colorSpace = T.SRGBColorSpace
+          marks.set(sealKey, seal)
         }
         mesh.material.map = seal
       }

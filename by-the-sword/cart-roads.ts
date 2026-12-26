@@ -143,14 +143,17 @@ export function cartRoads(c: CanvasRenderingContext2D) {
 }
 
 // Read the finished mask once during construction. Thin the grass in the
-// same wheel prints the ground shader uses, even at forks and tight bends.
+// same wheel prints the ground shader uses and tint it with the same shade.
 export function wheelWear(canvas: HTMLCanvasElement) {
   const { width, height } = canvas
   const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height)
-  return (x: number, z: number) => {
+  const sample = (x: number, z: number, channel: 0 | 2) => {
     const col = Math.floor((0.5 + x / 64) * width),
       row = Math.floor((0.5 + z / 64) * height)
     if (col < 0 || col >= width || row < 0 || row >= height) return 0
-    return data[(row * width + col) * 4 + 2] / 255
+    return data[(row * width + col) * 4 + channel] / 255
   }
+  const wear = (x: number, z: number) => sample(x, z, 2)
+  wear.light = (x: number, z: number) => sample(x, z, 0)
+  return wear
 }
