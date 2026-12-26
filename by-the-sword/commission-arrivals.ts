@@ -1,11 +1,14 @@
+import { distinction, restoreIdentity } from './identity'
+import { prospect } from './relationships'
+import { nextNeed } from './customers'
 import { draw } from './discovery'
 import { daggerWait, invite, learning } from './apprenticeship'
 import { acceptedBriefs, eligibleLetters, introductionFor, type Career } from './career'
 import { commissionLimit, occupied, hasRoom, received } from './commission-slots'
 import { witnessedWin } from './contests'
-import { requestFor } from './customer-trade'
+import { access, requestFor } from './customer-trade'
 import { approach } from './influence'
-import { introduce, invited, propose } from './referrals'
+import { introduce, invited, propose, unavailable } from './referrals'
 import { canOfferPair } from './set-trade'
 import { addVisit, offers as village, visitorChoices } from './shift'
 import { level } from './smithy'
@@ -22,10 +25,11 @@ export function restoreMail(state:Career) {
   const old = village(s)
   x.orders = old.filter(o=>o.due)
   const unsigned = state.customers?.buyers.filter(b=>!b.accepted && received(b)) ?? []
-  const pending = unsigned.map(b=>({b,copy:b.copyOffer,day:b.enquiry}))
+  const pending = unsigned.map(b=>({b,copy:b.copyOffer,day:b.enquiry,visit:b.visit}))
   for (const b of unsigned) {
     delete b.copyOffer
     delete b.enquiry
+    delete b.visit
   }
   const letters = state.mail.letters.splice(0)
   const pair = state.mail.pair
@@ -36,9 +40,12 @@ export function restoreMail(state:Career) {
     delete a.invitation
     if (hasRoom(state)) a.invitation = invitation
   }
-  for (const {b,copy,day} of pending) if (hasRoom(state)) {
+  for (const {b,copy,day,visit} of pending) if (hasRoom(state)) {
     if (copy) b.copyOffer = copy
-    else if (day) b.enquiry = day
+    else if (day) {
+      b.enquiry = day
+      if (visit) b.visit = visit
+    }
   }
   for (const o of old) if (!o.due && hasRoom(state)) x.orders.push(o)
   for (const letter of letters) if (hasRoom(state)) state.mail.letters.push(letter)
@@ -59,6 +66,7 @@ export function pruneOffers(state:Career) {
   for (const b of state.customers?.buyers ?? []) {
     if (!b.accepted && received(b) && !requestFor(state,b)) {
       delete b.enquiry
+      delete b.visit
       delete b.copyOffer
     }
   }
@@ -80,22 +88,26 @@ export function arrivals(state:Career, expired:Set<number>) {
     if (!state.active && occupied(state)>=commissionLimit-1) return
   }
   const x = s.shift!, world = state.customers, seed = world?.seed ?? 21
-  const chance = .36 + Math.min(.16,x.rep*.008) + Math.min(.08,(x.deliveries?.length ?? 0)*.02)
+  const p=restoreIdentity(state)
+  const chance = .36 + Math.min(.06,p.reliability*.003) + Math.min(.04,p.overall*.0004) + Math.min(.16,x.rep*.008) + Math.min(.08,(x.deliveries?.length ?? 0)*.02)
   if (draw(seed,s.day,1) >= chance) return
-  const choices:{weight:number; send:()=>void}[] = []
+  const broad=draw(seed,s.day,3)<1/3
+  const lead=distinction(s,'renown')
+  type Choice={weight:number; type?:number; send:()=>void}
+  const choices:Choice[] = []
   const busy = new Set(acceptedBriefs(state).map(j=>j.patronId))
   for (const o of x.orders) busy.add(o.patronId)
   if (state.pairOrder || mail.pair) busy.add('collector')
   for (const b of world?.buyers ?? []) if (received(b)) busy.add(b.id)
   const letters = learning(s) ? [] : eligibleLetters(state)
   for (const j of letters) if (mail.letters.some(l=>l.index===j.index)) busy.add(j.patronId)
-  function add(id:string, weight:number, send:()=>void) {
-    if (!busy.has(id)) choices.push({weight:weight+Math.min(3,state.trust?.[id] ?? 0),send})
+  function add(id:string, weight:number, send:()=>void, type?:number) {
+    if (!busy.has(id)) choices.push({type,weight:weight+Math.min(3,state.trust?.[id] ?? 0),send})
   }
   for (const o of visitorChoices(s)) {
     if (expired.has(o.id)) continue
     const id = ['osric','edwin','matthias','agnes'][o.id]
-    add(id, (o.batches ? 5 : 2) + Math.min(3,Math.max(0,x.relations[o.id])),()=>addVisit(s,o))
+    add(id, (o.batches ? 5 : 2) + Math.min(3,Math.max(0,x.relations[o.id])),()=>addVisit(s,o),o.id===2?3:o.id===3?0:undefined)
   }
   // A patron who has seen exceptional high-tier or embellished work can
   // bring more household business. Preserve eligibility and the daily roll.
@@ -103,15 +115,15 @@ export function arrivals(state:Career, expired:Set<number>) {
   for (const job of letters) {
     const referral = introductionFor(state,job.index)
     add(job.patronId,referral || job.cause ? 9 : job.tier>1 ? (noted ? 9 : 6) : 3,
-      ()=>mail.letters.push({index:job.index,day:s.day}))
+      ()=>mail.letters.push({index:job.index,day:s.day}),job.type)
   }
-  if (canOfferPair(state)) add('collector',2,()=>mail.pair=s.day)
+  if (canOfferPair(state)) add('collector',2,()=>mail.pair=s.day,3)
   if (world && level(s)>=7 && !daggerWait(s,state.travel)) {
     const known = new Set<string>((x.deliveries ?? []).map(o=>o.patronId))
     for (const p of state.archive) if (p.patronId) known.add(p.patronId)
     const introductions = new Map<string,ReturnType<typeof propose>>()
     for (const b of world.buyers) {
-      if (!b.sale?.agreement && !b.repeats?.some(r=>r.agreement) &&
+      if (!b.sale &&
           !state.archive.some(p=>p.patronId===b.id && p.referral)) continue
       for (const target of b.contacts) {
         if (busy.has(target) || introductions.has(target)) continue
@@ -119,21 +131,54 @@ export function arrivals(state:Career, expired:Set<number>) {
         if (word) introductions.set(target,word)
       }
     }
+    const personal:Choice[]=[]
     for (const b of world.buyers) {
-      if (busy.has(b.id)) continue
+      if (busy.has(b.id) || unavailable(state,b)) continue
       const word = introductions.get(b.id)
-      if (!word && !b.sale && !known.has(b.id) && !invited(state,b.id) && !approach(state,b.id) &&
-          !witnessedWin(state,b) && !(b.town==='Acworth' && world.toolDays)) continue
-      const request = requestFor(state,b,!!word)
-      if (!request) continue
-      add(b.id,word ? 6 : b.sale ? 4 : 1,()=>{
+      const regular=known.has(b.id) || b.sale
+      const source=word ? 'Recommended by '+world.buyers.find(v=>v.id===word.source)!.name+' · #'+word.itemId :
+        regular ? 'Returning customer' : b.met ? 'Met before' : invited(state,b.id) ? 'Introduction' :
+        approach(state,b.id) ? 'Witnessed handover' : witnessedWin(state,b) ? 'Cutting contest' :
+        state.shipments?.some(g=>g.patronId===b.id && g.status==='answered') ? 'Gift reply' :
+        state.travel?.destinations.includes(b.town) ? 'Met at market in '+b.town :
+        world.toolDays && (b.town==='Acworth' || b.id==='cenric' || b.id==='ulf') ? 'Tool trade' : ''
+      // A distant enquiry grants access to this buyer alone. Preserve
+      // story gates, refusals, the supplier and private introductions.
+      if (!word && (['wren','wulfric','osric','iven','mara','nell'].includes(b.id) ||
+          source==='Tool trade') && access(state,b)) continue
+      const {type}=nextNeed(b)
+      const offer=prospect(state,b,type,source,broad)
+      if (!offer || !requestFor(state,{...b,visit:offer.visit},true)) continue
+      const {weight,visit}=offer
+      // Leave space for first meetings. Merely reading an enquiry
+      // shouldn't swamp the next day's pool with the same few names.
+      const priority=word ? 9 : regular ? 4 : b.met ? 1 : broad ? 4 : 2
+      personal.push({type,weight:weight*priority,send:()=>{
         if (word && !introduce(state,word)) return
-        b.enquiry = s.day
-      })
+        b.enquiry=s.day
+        b.visit=visit
+        b.met ??= {day:s.day,reason:visit.reason}
+      }})
     }
+    // Even with 150 regulars, village and named work must still appear.
+    const scale=Math.max(1,personal.reduce((n,c)=>n+c.weight,0)/28)
+    for (const c of personal) choices.push({...c,weight:c.weight/scale})
   }
-  let ticket = draw(seed,s.day,2)*choices.reduce((sum,o)=>sum+o.weight,0)
-  for (const option of choices) if ((ticket-=option.weight)<0) {
+  // Reserve a third of successful draws for variety when possible.
+  // Keep every feasible job if the proposed pool would be empty.
+  let pool=choices
+  if (broad) {
+    const other=choices.filter(c=>c.type!=null && c.type!==lead)
+    const types=[...new Set(other.map(c=>c.type))]
+    if (types.length) {
+      const type=types[Math.floor(draw(seed,s.day,4)*types.length)]
+      pool=other.filter(c=>c.type===type)
+    }
+  } else if (lead!=null) {
+    for (const c of choices) if (c.type===lead) c.weight*=1.8
+  }
+  let ticket = draw(seed,s.day,2)*pool.reduce((sum,o)=>sum+o.weight,0)
+  for (const option of pool) if ((ticket-=option.weight)<0) {
     option.send()
     break
   }

@@ -1,3 +1,4 @@
+import { restoreIdentity } from './identity'
 import type { Career } from './career'
 import { requestFor, requestTier } from './customer-trade'
 import { designLevels, fullStanding, orderStanding } from './progression'
@@ -17,6 +18,7 @@ export type Milestones = {
 
 export function restoreProgress(state:Career) {
   const s = state.shop!
+  restoreIdentity(state)
   if (s.xpCurve) {
     migrate(s)
     if (s.shift) recordMilestones(state)

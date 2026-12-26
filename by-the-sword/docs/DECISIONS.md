@@ -741,7 +741,19 @@ The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-
 - Separate [daily stock](../exchange.ts), conversation and commission draws. Stable daily opportunities make saving and returning fair. A tale can be true even if the goods have already left. Record successful exchanges and paid claims, with no queue of missed goods.
 - Keep [special material](../rare-stock.ts) optional. Standard recipes still work on a quiet week. Transfer the lot’s cost from inventory to the blank when work begins. A failed attempt spends it and a staff pattern cannot multiply it. [Tests](../discovery.test.ts) compare keeping, selling and consuming the same lot.
 
+## 2026-12-25 · Professional identity and a change of trade
+
+- Keep lifetime practice and public recognition separate. Only a personal finish trains the hand. Make each rank useful on the next reservation without raising the grade ceiling or changing a paid attempt. A smith can master several weapons without losing earlier skills.
+- Use the last 32 personal finishes and last 32 public weapon results for the two specialty labels. Lifetime ratios made a late change of direction too slow. Preserve lifetime totals for retained skill and the price of established work. Two ordinary sound sales in a fresh family cover the four-point uncertainty discount.
+- Protect variety within the existing four places. Set aside one third of successful draws for a feasible family outside the commercial lead when available. Weight first meetings and limit the combined personal pool so old patrons, new senders and everyday work can compete. Compare exposure across [seven histories](CAREER_PACING.md#phase-3-with-different-manufacturing-histories) before adjusting the odds.
+- Keep regional pacing, personal trust and overall recognition independent. Give utility work a finite contribution and pay prestige for demonstrated workmanship. The workshop owns the value of the mark through a change of stamp. A visitor can cite a real public example without acquiring a second copy of the weapon.
+- Derive circumstances from a separate stream and lock the visitor’s purse on arrival. Never announce prospective senders. A collector trade needs an explicit decision because it removes an exceptional piece and ends the request. Store the surrendered weapon once, protect the towns’ exclusive drawings and retain the paid alternative until the player chooses.
+
 ## 2026-12-26 · Illustrated blueprints
 
 - Use the weapon, component and exact style as the [image key](../exchange-book.ts). Both variants of each tier need distinct illustrations. The regional seal belongs to the design. Use the career record for the actual seller or teacher, date and ownership so a gift and a purchase can share the same art.
 - Load drawings on demand and derive training cards from existing knowledge. This keeps images out of saves and lets older careers retain their dated training records. Separate inspection from the purchase control so the smith can examine a drawing even when short of silver.
+
+## 2026-12-26 · Collector illustrations
+
+Use the [same preview](../exchange-book.ts) for a collector’s lesson, a regional drawing and an owned style. A preview must leave the offer, silver, weapon and drawing ownership untouched. Successful barter files the exact style in the existing archive.

@@ -4,6 +4,7 @@ import { journeyState, type JourneyLog } from './atlas/roads'
 import { creditLessons, openingNailBatches } from './opening'
 import { post } from './cashbook'
 import type { Career } from './career'
+import { publicWork } from './identity'
 import { recordDemand } from './demand'
 import { awardStanding, river } from './transactions'
 import { groups } from './commission-work'
@@ -280,5 +281,6 @@ export function settleCash(state: Career, item, regionId:string) {
   post(state,'sales',value,item.name+(item.id ? ' #'+item.id : ''))
   recordDemand(state,regionId,item)
   const news = spreadWord(s,item) ? ' · +1 renown at River Gate' : ''
-  return 'Sold ' + item.name + ' · +' + value + ' silver' + news
+  const gain=publicWork(state,item)
+  return 'Sold ' + item.name + ' · +' + value + ' silver' + news + (gain?' · Recognition '+(gain>0?'+':'')+gain:'')
 }

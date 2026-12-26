@@ -1,3 +1,4 @@
+import { publicWork } from './identity'
 import { marketRoom, absorb } from './merchant'
 import { courier } from './assistants'
 import { post } from './cashbook'
@@ -120,6 +121,7 @@ export function recordSetSale(state, now:Quote, pieces, rider?:string) {
     standing, dealId, day:s.day, ...(rider && {rider}), client:buyer.name, regionId:buyer.region, quote:now,
     items:pieces.map(item=>transferRecord(item,dealId,s.day,buyer.name)),
   }
+  for (const piece of pieces) publicWork(state,piece,now.buyer,!!now.orderId)
   if (now.orderId) delete state.pairOrder
   else for (const item of pieces) absorb(s,buyer.region,item.type)
   state.dealSerial = serial

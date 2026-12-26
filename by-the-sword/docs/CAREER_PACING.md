@@ -10,6 +10,24 @@ Levels 1–12 cost 20 XP each. Levels 13–30 cost 30 XP each, levels 31–70 co
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Cumulative XP | 100 | 140 | 200 | 480 | 780 | 1,280 | 1,780 | 2,780 | 7,430 |
 
+### Phase 3 with different manufacturing histories
+
+[Run the comparison](../identity.test.ts) with `npm run test:sim`. In world 22, three [workshops](../identity-fixture.ts) made and sold 24 signed Tier I Masterworks with 95 at every station. Each began measurement at 10:00 on day 32 with Smithing 150, 15,180 XP, 1,000 silver, identical stock, 100 River Gate standing and 216 overall recognition. The fixture supplies the veteran’s standing, XP, materials and stamina, pauses mail during manufacture and equalises cash afterward. It quotes the same two pieces with recovered demand.
+
+| Manufacturing history | Sword / axe renown | Sword / axe cash bid | Personal requests by family¹ | Distinct personal customers | Collector offers |
+| --- | --- | --- | --- | ---: | ---: |
+| 24 swords | 216 / 0 | 105 / 31 | 38, 9, 19, 2, 5, 1 | 41 | 33 |
+| 24 axes | 0 / 216 | 85 / 38 | 14, 17, 21, 8, 10, 1 | 47 | 31 |
+| Four of each | 36 / 36 | 97 / 35 | 17, 16, 13, 10, 11, 1 | 42 | 27 |
+
+¹ Sword, axe, polearm, dagger, mace, knife. All three received 105 total offers in 180 days, including village and named work. Collector offers are a subset of personal requests. For this measurement each day uses the real midnight draw. The test clears unsigned work between samples so answers, declining a job or a full board cannot bias the next day. These numbers measure exposure, not income or the wait in a normal playthrough.
+
+The second comparison follows all six single-family histories and the varied workshop for 90 days each in worlds 21–28. Each history received 411 offers across its eight runs. The specialists averaged 22–24.4 distinct personal customers per world and the generalist averaged 24.1. Each specialty drew more personal requests for its weapon than the generalist. None exceeded 55% of personal requests across the eight worlds. Knife requests are uncommon among personal visitors in these mature workshops. The mill letter is counted separately.
+
+A change of direction also works late. After 74 swords, selling 22 personal Masterwork axes shifted both specialties to axes. The smith retained sword mastery and the full sword premium. Two ordinary axe sales alone cleared the unfamiliar-work discount in a separate run.
+
+**Player check.** Try both starts. Keep three places occupied, then compare the variety in the fourth after a run of similar jobs. Record the first unfamiliar enquiry, repeat buyer, referral, rare lot and barter. Try declining a collector and timing a switch when a merchant runs out of demand. Check whether variety, difficulty and the value of learning multiple families feel worthwhile over a long career.
+
 ### Phase 2 with a limited purse
 
 The [exchange test](../discovery.browser.test.cjs) gives a Smithing 12 independent smith 120 silver on a day when Acworth receives copper wire. A Brackenford charter, knife drawing and wire cost 36, 22 and 18, leaving 44. The same smith with 40 silver could buy the drawing and wire or pay for the road. In the test the drawing was readable immediately. The Forge offered just the starting pair until Smithing 50, then added one specific blade. The test supplies silver and changes XP to isolate access. It does not time the earnings or practice.

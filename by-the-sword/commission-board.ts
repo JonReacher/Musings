@@ -212,7 +212,7 @@ export function commissionBoard(state, { start, test, inspect, changed, meetPatr
           sheet.addEventListener('close',()=>render(key),{once:true})
         }
         return `<small>${escape(b.role)} · ${escape(b.town)}</small><h2>${escape(b.name)}</h2>
-          <p>“${escape(request.need.line)}”</p><strong>${label} on delivery</strong>
+          <p>${request.visit?'<b>'+escape(request.visit.reason)+'</b><br>':''}“${escape([request.visit?.line,request.need.line].filter(Boolean).join(' '))}”</p><strong>${label} on delivery</strong>
           <div class="orderTerms"><small>Requirements</small><br>One signed ${types[request.need.type].toLowerCase()} · Common or better
           <br>${escape(requirements(request))}<br>Unequipped, outside sets and orders · Value up to ${request.price} silver.
           <br>Hand over at River Gate · No deadline</div><p>${progress}</p>`+

@@ -1,3 +1,4 @@
+import { markRate } from './identity'
 import { priceFactor, toolBatches } from './craft'
 import { trades } from './traditions'
 import { fullRoster } from './roster'
@@ -43,9 +44,10 @@ export function cashBid(state, item, region=river, prior=0) {
   const regional = region===river ? 0 : room.interest>=5 ? 8 : room.interest<3 ? -6 : 2
   const custom = customs.get(region)!
   const local = item.type===custom.type && item.parts?.[custom.slot]>=7 ? 10 : 0
-  const rate = 45+standing+regional+local+(item.source==='blackfen'?8:0)-6*(room.sold+prior)
+  const mark = item.m==null || item.quality==='Rough' ? 0 : markRate(state.shop,item.type)
+  const rate = 45+mark+standing+regional+local+(item.source==='blackfen'?8:0)-6*(room.sold+prior)
   const price = remaining ? Math.max(1,Math.round((item.value || 5)*rate/100)) : 0
-  return {remaining,price,rate}
+  return {remaining,price,rate,mark}
 }
 
 export function toolBid(s:Shop, i:number, n:number, region=river) {

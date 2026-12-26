@@ -1,4 +1,5 @@
-import { learn, welcomeClient, patronDrawing } from './discovery'
+import { publicWork } from './identity'
+import { knows, learn, welcomeClient, patronDrawing } from './discovery'
 import { fenIron, fenPremium } from './billets'
 import { answer, recordShowing, serviceTerms, validAudience, type Audience } from './influence'
 import { post } from './cashbook'
@@ -30,7 +31,7 @@ export function access(state:Career, buyer:Buyer) {
   const id = buyer.id
   const locked = unavailable(state,buyer)
   if (locked) return locked
-  if (buyer.sale || buyer.accepted || buyer.copyOffer || invited(state,id)) return ''
+  if (buyer.sale || buyer.accepted || buyer.copyOffer || (buyer.visit && buyer.enquiry) || invited(state,id)) return ''
   if (witnessedWin(state,buyer) && openToWork(state,id)) return ''
   if (id === 'wren') return state.demonstration ? '' : 'Show Wren a dagger in Inventory.'
   if (id === 'wulfric') return !state.supplier ? 'Ask Wren after her pair sale or buy Nell’s charcoal on two days.' :
@@ -59,7 +60,7 @@ export function access(state:Career, buyer:Buyer) {
 // private meeting without revealing it to other customers.
 export function acquaintance(state:Career, buyer:Buyer) {
   const id = buyer.id
-  return served(state,id) ||
+  return !!buyer.met || served(state,id) ||
     (id === 'wren' && !!state.demonstration) || (id === 'nell' && !!state.woolfordTrade) ||
     (id === 'wulfric' && state.ironPurchase != null)
 }
@@ -95,8 +96,9 @@ export function customerQuotes(state:Career, buyer:Buyer) {
     const extras = (fitting ? partBonus : 0) + (score >= goodScore ? stageBonus : 0)
     const {discount,recovery} = buyer.id === 'wren' ? {discount:0,recovery:0} :
       demand(state,buyer.regionId,type,item.parts[0],extras)
-    const bid = item.value + extras - discount
-    const paid = Math.min(buyer.budget, bid)
+    const premium=buyer.visit?.premium ?? 0
+    const bid = item.value + extras - discount + premium
+    const paid = Math.min(buyer.visit?.funds ?? buyer.budget, bid)
     return [{id:item.id, patronId:buyer.id, value:item.value, style, fitting, score, discount, recovery, paid, bid}]
   })
 }
@@ -155,7 +157,8 @@ export function tierOptions(state:Career, buyer:Buyer, job:CustomerRequest) {
     const smithing = Math.max(skill(need.type,tier),designLevels[tier])
     const learned = !!tierSlot(state,job,tier)
     const ready = smith >= smithing && renown >= standing && learned
-    options.push({tier,price:requestPrice(need.type,tier,minimum,budget),smithing,standing,learned,ready})
+    const price=Math.min(budget,requestPrice(need.type,tier,minimum,budget)+(job.visit?.premium ?? 0))
+    options.push({tier,price,smithing,standing,learned,ready})
   }
   return options
 }
@@ -195,7 +198,8 @@ export function requestFor(state:Career, buyer:Buyer, referral = false):Customer
     return level(state.shop) >= forgeLevel(state.shop,copy.need.type,requestTier(copy)) ? copy : undefined
   }
   if (state.shop.day < returnDay(buyer) || (!referral && access(state,buyer))) return
-  const {id,stage,budget} = buyer
+  const {id,stage,visit} = buyer
+  const budget=visit?.funds ?? buyer.budget
   const need = nextNeed(buyer)
   // An early trade contact can be known before their weapon is available.
   if (level(state.shop) < forgeLevel(state.shop,need.type,1)) return
@@ -209,8 +213,9 @@ export function requestFor(state:Career, buyer:Buyer, referral = false):Customer
     word ? {source:word.source,itemId:word.itemId,dealId:word.dealId,score:word.score} :
     contest ? {source:id,itemId:contest.itemId,dealId:contest.dealId,score:contestReport(contest)!.witness.score,contest:true} : undefined
   const minimum = (evidence?.score ?? 0) >= distantScore ? distantScore : goodScore
-  const price = requestPrice(need.type,1,minimum,budget)
+  const price = Math.min(budget,requestPrice(need.type,1,minimum,budget)+(visit?.premium ?? 0))
   const terms:CustomerRequest = {patronId:id,need:{...need},stage,minimum,tier:1,price,budget}
+  if (visit) terms.visit = visit
   if (evidence) terms.evidence = evidence
   const contrast = differentDetail(buyer,need)
   if (contrast) terms.contrast = contrast
@@ -228,7 +233,7 @@ export function requestFor(state:Career, buyer:Buyer, referral = false):Customer
 export function masterworkOffer(state:Career, buyer:Buyer, job = requestFor(state,buyer)):CustomerRequest | undefined {
   const base = value(0,1,3)
   if (!job || job.need.type !== 0 || job.minimum !== distantScore ||
-      !buyer.sale || buyer.accepted || buyer.copyOffer || buyer.budget <= base ||
+      !buyer.sale || buyer.accepted || buyer.copyOffer || job.budget <= base ||
       nominal(level(state.shop!),skill(0,1)) < 3) return
   // The contest alternative is quoted for a Tier I Masterwork. Blackfen
   // can only replace wrought iron, even if the ordinary job asks for steel.
@@ -263,9 +268,32 @@ export function acceptRequest(state:Career, terms:CustomerRequest) {
   if (!buyer || buyer.accepted || (!buyer.enquiry && !buyer.copyOffer)) return false
   if (terms.service && !answer(state,buyer.id,terms.service,'accepted')) return false
   delete buyer.enquiry
+  delete buyer.visit
   terms.copy?.parts.forEach((part,slot)=>learn(state.shop!,terms.need.type,slot,part,buyer.name+' · matching copy'))
   buyer.accepted = {terms:structuredClone(terms),day:state.shop!.day}
   delete buyer.declinedUntil
+  return true
+}
+
+export function barterStock(state:Career,b:Buyer) {
+  const d=b.visit?.lesson
+  if (!d || b.accepted || b.barter || !b.enquiry || !requestFor(state,b) ||
+      knows(state.shop!,d.type,d.slot,d.part)) return []
+  return availableStock(state,d.type).filter(i=>i.quality==='Masterwork' && !i.masterId && i.origin &&
+    ['hammer','quench','grind'].every(k=>i.results?.[k]?.score>=90 && !i.results[k].assistant))
+}
+
+export function barterRequest(state:Career,terms:CustomerRequest,id:number) {
+  const buyer=currentBuyer(state,terms), d=buyer?.visit?.lesson
+  if (!buyer || !d || !barterStock(state,buyer).some(i=>i.id===id)) return false
+  const s=state.shop!
+  const item=claimItem(s,id)!
+  learn(s,d.type,d.slot,d.part,buyer.name+' · Exchanged for #'+id)
+  buyer.barter={day:s.day,weapon:item}
+  delete buyer.visit
+  delete buyer.enquiry
+  buyer.declinedUntil=s.day+refusalDays
+  welcomeClient(state,buyer.id)
   return true
 }
 
@@ -274,6 +302,7 @@ export function declineRequest(state:Career, terms:CustomerRequest) {
   if (!buyer) return false
   if (terms.service && !buyer.accepted) return answer(state,buyer.id,terms.service,'declined')
   delete buyer.enquiry
+  delete buyer.visit
   delete buyer.accepted
   if (terms.copy) delete buyer.copyOffer
   else buyer.declinedUntil = state.shop!.day + refusalDays
@@ -348,7 +377,7 @@ function purchase(state:Career, buyer:Buyer, id:number, paid:number, audience?:A
   if (audience && !validAudience(state,buyer,audience)) return false
   const s = state.shop!
   const item = s.items.find(i => i.id === id)
-  const budget = buyer.accepted?.terms.budget ?? buyer.budget
+  const budget = buyer.accepted?.terms.budget ?? buyer.visit?.funds ?? buyer.budget
   if (!item || !Number.isSafeInteger(paid) || paid < item.value || paid > budget) return false
   if (!claimItem(s,id)) return false
   recordPurchase(state,buyer,item,paid,audience)
@@ -357,7 +386,7 @@ function purchase(state:Career, buyer:Buyer, id:number, paid:number, audience?:A
 
 // Both the rack and the merchant must release the physical item first.
 // A merchant earns a commission and introduces a customer. Only a
-// first-hand stock sale earns personal trust at the counter.
+// personal transaction builds trust. Resale copies retain their own terms.
 export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, audience?:Audience, merchant?:Piece['merchant']) {
   const s = state.shop!
   const serial = state.dealSerial = (state.dealSerial ?? 0) + 1
@@ -365,12 +394,16 @@ export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, aud
   post(state,'sales',paid,buyer.name+' · #'+item.id+(merchant ? ' via '+merchant.town+' · net' : ''))
   const title = merchant ? 'Consignment' : buyer.copyOffer ? 'Matching sword' : buyer.sale ? 'Repeat work' : buyer.accepted ? 'Request' : 'Stock sale'
   const direct = !merchant && !buyer.accepted
-  if (direct) (state.trust ??= {})[buyer.id] = (state.trust[buyer.id] ?? 0)+1
+  const trusted=direct || !!buyer.accepted && !buyer.copyOffer
+  if (trusted) (state.trust ??= {})[buyer.id] = (state.trust[buyer.id] ?? 0)+1
   const regionId = merchant?.regionId ?? buyer.regionId
   if (buyer.accepted) {
     welcomeClient(state,buyer.id)
+    const gift=buyer.accepted.terms.visit?.gift
+    if (gift && s.discovery) s.discovery.supplies[gift]=(s.discovery.supplies[gift] ?? 0)+1
     if (item.quality==='Masterwork') patronDrawing(s,item,buyer.name)
   }
+  publicWork(state,item,buyer.id,!!buyer.accepted)
   if (merchant) absorb(s,regionId,item.type)
   // The first public dagger is still news at home, including on an
   // away sale. Count it toward the grade award if both are local.
@@ -378,14 +411,15 @@ export function recordPurchase(state:Career, buyer:Buyer, item, paid:number, aud
   const mark = first && regionId === river ? 1 : 0
   const reward = item.quality === 'Masterwork' ? 2 : item.quality === 'Fine' ? 1 : 0
   const standing = mark + awardStanding(state,regionId,Math.max(0,reward-mark))
-  const receipt = {...record, standing, ...(merchant && {merchant}), ...(direct && {trustGain:1}), patronId:buyer.id, regionId, client:buyer.name,
+  const receipt = {...record, standing, ...(merchant && {merchant}), ...(trusted && {trustGain:1}), patronId:buyer.id, regionId, client:buyer.name,
     day:s.day, title:title+' · '+buyer.name, paid, gain:0,
     ...(buyer.accepted && {agreement:buyer.accepted})}
-  if (item.type === 0 && hasMeasurements(item)) planContest(state,buyer,record,buyer.accepted?.terms ?? {need:nextNeed(buyer),budget:buyer.budget,stage:buyer.stage})
+  if (item.type === 0 && hasMeasurements(item)) planContest(state,buyer,record,buyer.accepted?.terms ?? {need:nextNeed(buyer),budget:buyer.visit?.funds ?? buyer.budget,stage:buyer.stage})
   recordShowing(state,buyer,receipt,audience)
   if (buyer.sale) (buyer.repeats ??= []).push(receipt)
   else buyer.sale = receipt
   delete buyer.enquiry
+  delete buyer.visit
   delete buyer.accepted
   delete buyer.copyOffer
   // Selling from stock can fill a need whose fixed request was declined.

@@ -5,7 +5,7 @@ Send **“Continue By The Sword.”** Use the current number and title for the c
 
 ## Gameplay expansion
 
-Use the [four-phase brief](GAMEPLAY_EXPANSION.md) and [current handoff](SESSION_HANDOFF.md). Each expansion session covers one phase. Read the current rules and [save interfaces](CAREER_INTERFACES.md), compare two choices from the same career, check a reload and record the result before moving on. The completed sandbox numbering stays at 36.
+Use the [four-phase brief](GAMEPLAY_EXPANSION.md) and [current handoff](SESSION_HANDOFF.md). Each expansion session covers one phase. Read the current rules and [save interfaces](CAREER_INTERFACES.md), compare two choices from the same career, check a reload and record the result before moving on. The completed sandbox numbering stays at 36. Through Phase 3, rerun the [manufacturing comparison](CAREER_PACING.md#phase-3-with-different-manufacturing-histories) and the [collector journey](../identity.browser.test.cjs) when changing ordinary arrivals, ownership or recognition.
 
 ## UX improvement sessions
 

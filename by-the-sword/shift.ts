@@ -10,6 +10,7 @@ import { billet, billets, bundles, concessionPrice, fenIron } from './billets'
 import { scarcity, supplies, supplyOffer, supplyQuantity, fenUnclaimed, localStock, reserveLocal, receive, refundPickup, forageOffer, forageMinutes, type Supply } from './supplies'
 import { reserved } from './sets'
 import { settleGifts } from './gifts'
+import {brokenPromise,publicWork,utilityTrade} from './identity'
 import {river,transferItem,awardStanding,orderReward,calendarMinute} from './transactions'
 import { changeSeason, embargo } from './seasons'
 import { settleStalls } from './consignment'
@@ -367,6 +368,7 @@ function advanceInterval(state, crew, minutes) {
         expired.add(o.id)
         x.rep = Math.max(0, x.rep - 1)
         x.relations[o.id]--
+        brokenPromise(state,visitors[o.id][0]+' · missed deadline')
         x.message = visitors[o.id][0] + ' left disappointed. −1 renown'
         return false
       }
@@ -490,6 +492,8 @@ export function deliver(state, o) {
   post(state,'sales',o.pay,name+' · village order')
   x.deliveries ??= []
   const rep = awardStanding(state,o.regionId,orderReward(items))
+  if (i<2) utilityTrade(state,1,true)
+  else for (const item of items) publicWork(state,item,o.patronId,true)
   x.deliveries.push({...o,items,day:s.day,standing:rep})
   x.relations[i]++
   x.orders.splice(x.orders.indexOf(o), 1)

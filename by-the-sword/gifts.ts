@@ -1,3 +1,4 @@
+import { publicWork } from './identity'
 import { admit } from './discovery'
 import {
   advanceShipments,
@@ -159,6 +160,7 @@ export function settleGifts(state) {
     gift.recognition = reputation(state,gift.regionId)-before
     if (good) {
       gift.displayed = true
+      publicWork(state,gift.item,d.patron)
       admit(state,d.kingdom,d.contact+' · displayed gift')
     }
     if (linked) {

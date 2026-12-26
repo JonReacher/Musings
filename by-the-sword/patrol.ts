@@ -1,3 +1,4 @@
+import { witnessedResult } from './identity'
 import type { Career } from './career'
 import { partName } from './partNames'
 import { calendarMinute, changeReputation, reputation, river } from './transactions'
@@ -40,6 +41,7 @@ export function patrolSale(state: Career) {
 export function settlePatrol(state: Career, through: number) {
   const report = state.patrol
   if (!report || report.standing != null || report.due > through || !patrolSale(state)) return
+  witnessedResult(state,report.itemId,report.win,'Patrol')
   const before = reputation(state,river)
   report.standing = changeReputation(state,river,report.win ? 1 : -1) - before
 }

@@ -1,3 +1,8 @@
+import { knows } from './discovery'
+import { drawingName } from './exchange'
+import { blueprint } from './exchange-book'
+import { treatment } from './rare-stock'
+import { barterRequest, barterStock } from './customer-trade'
 import { received } from './commission-slots'
 import { fenRoute } from './season-news'
 import { refusalDays, type Career } from './career'
@@ -9,7 +14,7 @@ import { districts } from './roster'
 import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
 import { contrastPurchase, latestPurchase, type Buyer, type CustomerRequest } from './customers'
 import { access, acceptRequest, customerQuotes, declineRequest, deliverRequest, detailName,
-  fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requestTier, requirements, returnDay, sellToCustomer, stageBonus, styleName, tierOptions } from './customer-trade'
+  fenOffer, masterworkOffer, partBonus, requestFits, requestFor, requestPrice, requestTier, requirements, returnDay, sellToCustomer, stageBonus, styleName, tierOptions } from './customer-trade'
 import { distantScore, goodScore } from './referrals'
 import { need as skill } from './craft'
 import { audiences, grievance, serviceTerms } from './influence'
@@ -61,6 +66,11 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
   const change = contrast && prior?.parts && prior.type === terms.need.type ?
     'From #'+prior.id+' · '+detailName(prior.type,{slot:contrast.slot,part:prior.parts[contrast.slot]})+
     ' → '+detailName(prior.type,contrast) : ''
+  const gift=treatment(terms.visit?.gift)
+  const bonus=terms.visit && !terms.masterwork && !terms.service ?
+    price-requestPrice(terms.need.type,requestTier(terms),minimum,terms.budget) : 0
+  const rewards=(bonus>0 ? '<div class="requestWhy">Includes '+bonus+' extra silver for your mark.</div>' : '')+
+    (gift ? '<div class="requestWhy">Also on delivery · One lot of '+gift.name+'</div>' : '')
   const history = [cause || sighting || previous,change,why].filter(Boolean).join('<br>')
   const heading = b.accepted ? 'Accepted · Day '+b.accepted.day : terms.masterwork ? 'Masterwork request' :
     terms.copy ? 'Matching sword' : last ? 'Repeat request' : 'Personal request'
@@ -81,7 +91,7 @@ function requestPanel(state:Career, b:Buyer, terms:CustomerRequest, fits:ReturnT
     '<strong>'+requestItem(terms)+'<br>'+requirements(terms)+'</strong>'+
     '<div>Forge → Make for stock (Smithing '+forgeLevel(state.shop!,terms.need.type,tier)+'). Deliver here at River Gate. No deadline.</div>'+
     '<div class="requestWhy">Unequipped, outside sets and orders · '+price+' silver or less.</div>'+
-    (history ? '<div class="requestWhy">'+history+'</div>' : '')+
+    rewards+(history ? '<div class="requestWhy">'+history+'</div>' : '')+
     (terms.source ? '<div class="requestWhy">'+fenRoute(state.shop!)+' At the Forge choose the Blackfen billet and two wrought iron bars.</div>' : '')+
     (terms.masterwork && !inspection ? '<div class="requestWhy">Forge a signed sword for stock. Aim for 90 or more at all three stations.</div>' : '')+
     (b.accepted ? picker : '')+inspection+
@@ -127,9 +137,17 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
     const wish = reason || (sale && !request) ? '' : request?.need.line ?? customerLine(state.customers!.seed,b,need)
     const quotes = preferredItem==null?[]:customerQuotes(state,b).filter(q=>q.id===preferredItem)
     const handover = quotes.some(q=>q.paid>=q.value) || (b.accepted && fits.some(f=>!f.reason))
+    const lesson=b.visit?.lesson
+    const exchange=lesson && !knows(s,lesson.type,lesson.slot,lesson.part) && request && !premium && preferredItem==null ?
+      '<section class="customerRequest collectorLesson"><div><b>Instead of payment · '+drawingName(lesson.type,lesson.slot,lesson.part)+'</b>'+
+      '<div>Give up one signed '+types[lesson.type].toLowerCase()+' Masterwork of your own. This closes the request.</div>'+
+      (barterStock(state,b).map(item=>'<button data-barter="'+item.id+'">Trade #'+item.id+' · '+item.value+' silver value</button>').join('') ||
+        '<div class="requestWhy">Bring a free, unequipped piece. You can still take the paid job.</div>')+'</div></section>' : ''
     const choices = handover ? audiences(state,b) : []
     const witness = handover ? witnessPicker(state,b,choices) : ''
     const name = escape(b.name)
+    const visit=request?.visit
+    const funds=visit?.funds ?? b.budget
     const family = types[type]
     const style = detailName(type,need)
     const title = reason ? (sale ? 'Next request' : 'How to meet') : sale && !request ? 'Sold · '+types[sale.type!] :
@@ -143,8 +161,9 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
       const details = [q.value+' silver', styleName(type,slot,q.style)+(q.fitting ? ' (+'+partBonus+')' : ''),
         stage+' '+(q.score ?? '—')+(q.score >= goodScore ? ' (+'+stageBonus+')' : ''),
         q.discount ? 'Local demand −'+q.discount+' · Recovers from day '+q.recovery : '',
+        visit?.premium ? 'Mark and patron +'+visit.premium : '',
         q.bid > q.paid ? 'Budget limit' : '',
-        type === 0 && q.paid >= q.value ? (b.budget-q.paid >= entryFee ? (b.budget-q.paid)+' silver left to enter' : 'Too little left for entry') : ''].filter(Boolean)
+        type === 0 && q.paid >= q.value ? (funds-q.paid >= entryFee ? (funds-q.paid)+' silver left to enter' : 'Too little left for entry') : ''].filter(Boolean)
       return '<div class="customerQuote"><span><b>#'+q.id+' · '+family+'</b><br>'+details.join(' · ')+'</span>'+
         (q.value > q.paid ? '<b>Over budget</b>' :
           '<button class="orderPrimary" data-quote="'+i+'">Sell · '+q.paid+' silver</button>')+'</div>'
@@ -153,7 +172,7 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
       sale ? '<p class="buyerNote">Day '+sale.day+' · Bought #'+sale.id+' for '+(sale.merchant?.gross ?? sale.paid)+' silver. See Collection.'+
         (reason ? '<br>'+reason : '')+'</p>' :
       reason ? '' :
-      '<div class="orderTerms"><b>'+(request ? 'Sell from stock' : 'Stock sale')+' · Up to '+b.budget+' silver total</b><br>'+
+      '<div class="orderTerms"><b>'+(request ? 'Sell from stock' : 'Stock sale')+' · Up to '+funds+' silver total</b><br>'+
       'Sell one signed '+family.toLowerCase()+' here, Common or better. Gain 1 personal trust. No deadline.<br>'+
       'Stock value · Optional +'+partBonus+' for '+style.toLowerCase()+' · +'+stageBonus+' for '+stage+' ≥ '+goodScore+
       (b.id === 'wren' ? '' : '. Local demand can reduce these bonuses.')+'</div>'+
@@ -166,7 +185,9 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
           <div><small>${title}</small><h2>${name}</h2>${escape(b.role)} · ${escape(b.faction)} · ${escape(b.town)}
           <br>${area.name} ${b.regionId===river?'renown':'standing'} ${reputation(state,b.regionId)}/${standingLimit(s.handForged,s.priorStanding)} · +${earnedThisWeek(s,b.regionId)}/${weeklyLimit} this week</div></div>
         ${preferredItem==null?servicePanel(state,b,service,sourceDeal):''}
-        ${wish ? '<p class="wish">“'+escape(wish)+'”</p>' : ''}
+        <div class="requestWhy">Trust ${state.trust?.[b.id] ?? 0}${visit?' · '+escape(visit.reason)+' · Purse '+funds+' silver':''}${b.met?' · First approached on day '+b.met.day:''}</div>
+        ${wish ? '<p class="wish">“'+escape([visit?.line,wish].filter(Boolean).join(' '))+'”</p>' : ''}
+        ${exchange}
         ${request && preferredItem==null ? requestPanel(state,b,request,fits,witness) : stockOffer}
         ${message ? '<div role="status">'+message+'</div>' : ''}
         ${masterwork && alternative ? '<button id="compareRequest">'+
@@ -180,8 +201,17 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
         ${!request && !reason && returnDay(b) > state.shop!.day ?
           '<p class="requestWhy">Next request on day '+returnDay(b)+'.</p>' : ''}
       </div>`
+    if (exchange && lesson) {
+      const title=drawingName(lesson.type,lesson.slot,lesson.part)
+      book.querySelector('.collectorLesson')!.prepend(blueprint(lesson,title,'Offered by '+b.name+' in exchange for a Masterwork'))
+    }
     loadBuyerPortraits(book)
     book.querySelector<HTMLButtonElement>('#closeCustomers')!.onclick = () => book.close()
+    for (const button of book.querySelectorAll<HTMLButtonElement>('[data-barter]')) button.onclick=()=>{
+      const id=Number(button.dataset.barter)
+      confirmAction('Give #'+id+' to '+b.name+' for the drawing? This closes the request without pay.',
+        ()=>update(barterRequest(state,ordinary!,id)))
+    }
     const iron = book.querySelector<HTMLButtonElement>('#compareIron')
     if (iron) iron.onclick = () => {
       show(b,'',true,!fen)
@@ -226,7 +256,8 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
           receipt?.standing && receipt.regionId !== river && '+'+receipt.standing+' standing in '+b.town+'.'
         ].filter(Boolean).join(' ')
       book.querySelector('.orderDetail')!.textContent=(stored?'':'Session only · Storage unavailable. ')+
-        'Delivered to '+b.name+' · '+(receipt?.paid ?? 0)+' silver. '+news
+        'Delivered to '+b.name+' · '+(receipt?.paid ?? 0)+' silver. '+news+
+        (receipt?.agreement?.terms.visit?.gift?' Received '+treatment(receipt.agreement.terms.visit.gift)!.name+'.':'')
       book.querySelector<HTMLButtonElement>('#closeCustomers')!.focus()
     }
     if (request && preferredItem==null) {

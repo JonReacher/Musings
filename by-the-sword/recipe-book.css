@@ -1,26 +1,26 @@
 /* A pair of ruled vellum pages within the journal's existing binding. */
-#shop:is([data-station="13"],[data-station="14"]) #desk .leaf {
+#shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf {
   background:var(--page);
   color:#341702;
   box-shadow:var(--gold-rule),inset 0 0 32px 6px #6c2a0085;
   min-width:0;
 }
-#shop:is([data-station="13"],[data-station="14"]) #desk .leaf .leafTitle {
+#shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf .leafTitle {
   color:#572203;
   border-color:#935523;
   text-shadow:none;
 }
-#shop:is([data-station="13"],[data-station="14"]) #desk .leaf .leafBody {
+#shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf .leafBody {
   --size:28px;
   font-size:clamp(16px,1.38vw,19px);
   line-height:1.1;
   color:#341702;
 }
-#shop:is([data-station="13"],[data-station="14"]) #desk .leaf .leafBody p {
+#shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf .leafBody p {
   margin:5px 0 10px;
   color:inherit;
 }
-#shop:is([data-station="13"],[data-station="14"]) #desk .leaf .leafBody .recipeNote {
+#shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf .leafBody .recipeNote {
   margin:7px 0 9px;
   font-style:italic;
 }
@@ -60,15 +60,15 @@
 #desk .tierMetal b {width:23px;text-align:center;color:#76300d;font-size:.82em}
 #desk .refineCosts small {display:block;padding-left:calc(var(--size) + 5px);color:#762b0a;font:inherit;letter-spacing:0;text-transform:none}
 @media (min-width:851px) and (max-height:799px) {
-  #shop:is([data-station="13"],[data-station="14"]) #desk .leaf {padding-bottom:12px}
-  #shop:is([data-station="13"],[data-station="14"]) #desk .leaf .leafTitle {margin-bottom:3px;min-height:33px}
-  #shop:is([data-station="13"],[data-station="14"]) #desk .leaf .leafBody {--size:24px;font-size:17px}
-  #shop:is([data-station="13"],[data-station="14"]) #desk .leaf .leafBody p {margin:5px 0 7px}
+  #shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf {padding-bottom:12px}
+  #shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf .leafTitle {margin-bottom:3px;min-height:33px}
+  #shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf .leafBody {--size:24px;font-size:17px}
+  #shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf .leafBody p {margin:5px 0 7px}
   #desk .leafBody :is(th,td) {padding-block:2px}
   #desk .weaponCosts :is(th,td) {padding-block:1px}
 }
 @media (max-width:980px) {
-  #shop:is([data-station="13"],[data-station="14"]) #desk .leaf .leafBody {--size:22px;font-size:16px}
+  #shop:is([data-station="13"],[data-station="14"],[data-station="15"]) #desk .leaf .leafBody {--size:22px;font-size:16px}
   #desk .leafBody caption {font-size:13px}
 }
 @media (max-width:850px) {
@@ -78,4 +78,8 @@
   #desk .ingredient .supplyIcon {display:none}
   #desk .refineCosts small {padding:0}
   #desk .leafBody thead th {font-size:14px}
+}
+#shop[data-station="15"] .leafBody strong {
+  color:#4c2108;
+  font:600 1em Cinzel,serif;
 }

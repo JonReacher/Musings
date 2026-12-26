@@ -73,7 +73,7 @@ export function restoreSerials(state) {
   const records = [...s.items, ...s.pending, ...(s.held ?? []).flat(), ...state.archive,
     ...(s.discovery?.exchanges ?? []).map(e=>e.weapon),
     ...(state.customers?.marketSales ?? []), ...(state.customers?.stalls ?? []).map(l=>l.item),
-    ...(state.customers?.buyers ?? []).flatMap(b => [b.sale,...(b.repeats ?? [])]),
+    ...(state.customers?.buyers ?? []).flatMap(b => [b.barter?.weapon,b.sale,...(b.repeats ?? [])]),
     ...(state.pairSale?.items ?? []), ...(state.setSales ?? []).flatMap(sale=>sale.items),
     ...(state.shipments ?? []).map(g => g.item), ...(s.shift?.deliveries ?? []).flatMap(d => d.items ?? [])]
   for (const pattern of s.patterns ?? []) s.serial = Math.max(s.serial,pattern.id)

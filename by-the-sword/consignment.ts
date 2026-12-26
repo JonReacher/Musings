@@ -1,3 +1,4 @@
+import { markRate } from './identity'
 import { treatment } from './rare-stock'
 import { hasTrade } from './discovery'
 import { marketRoom, cashBid } from './merchant'
@@ -129,7 +130,7 @@ export function stallQuote(state:Career, item:Weapon, town:Kingdom, ask:Ask) {
   const quality = .9 + (ranks.indexOf(item.quality)-1)*.15
   const {remaining} = marketRoom(state.shop!,regionId,item.type)
   const chance = hasTrade(state,town) && remaining && buyers.length ? Math.max(1,Math.min(94,Math.round(
-    {Quick:49,Fair:27,Ambitious:12}[ask] * traffic * quality * (levy ? 1.65 : 1) /
+    {Quick:49,Fair:27,Ambitious:12}[ask] * traffic * quality * (1+markRate(state.shop!,item.type)/50) * (levy ? 1.65 : 1) /
     (1 + sold*.32 + count*.28)))) : 0
   return {remaining,ask,gross,fee,net,chance,buyers,locals,balked:interested.length-buyers.length,
     taste,suited,levy,sold,recovery,regionId}

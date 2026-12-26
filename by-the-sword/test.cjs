@@ -4,6 +4,7 @@ for (const script of [
   'received-work.browser.test.cjs',
   'foundation.browser.test.cjs',
   'discovery.browser.test.cjs',
+  'identity.browser.test.cjs',
   'furnace.browser.test.cjs',
   'save-file.browser.test.cjs',
   'freedom.browser.test.cjs',

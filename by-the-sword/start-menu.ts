@@ -123,7 +123,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 
 <h2 data-topic="Jobs">Reading a brief</h2>
 <p>A brief describes the job a customer is offering. Open <strong>Commissions</strong> to see what to make, what the customer will pay and when it’s due. Read the terms below their words before you accept.</p>
-<p><strong>Preferred</strong> means the customer values that work. Lady Mara likes an even shape and well-hardened steel. For Last Crossing, high hammer and quench scores help earn a recommendation, but she sets no minimum.</p>
+<p><strong>Preferred</strong> means the customer values that work. A customer who prefers even shaping and well-hardened steel may recommend you for high hammer and quench scores without setting a minimum.</p>
 <p><strong>Required</strong> sets the lowest score the customer will accept in each listed stage. Tide Line needs a grind score of at least <strong>60</strong> for the edge. A grind of <strong>55</strong> falls <strong>five points short</strong>. Even 80 in both hammer and quench can’t make up the difference.</p>
 
 <h2>Delivering a commission</h2>
@@ -136,6 +136,8 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p><strong>Personal requests.</strong> Open <strong>Commissions</strong> from either start. Check the required parts, grade and scores. Compare the fixed price with the separate offer to buy from stock. Choose <strong>Make for stock</strong> at the Forge and leave the piece unequipped and outside any set. Deliver it in Commissions for the agreed total. There’s no deadline.</p>
 <p><strong>Renown and standing.</strong> A village delivery or a Fine customer sale earns one point, Masterwork two. Consignments earn standing where the piece sells. Personal trust stays with the buyer. Each region can gain 14 points a week, up to 100.</p>
 <p>Your first ten points are open. After that, your limit is five plus one for every two weapons forged entirely by hand. Check your limit in <strong>Perks</strong>. A sale at the limit still pays.</p>
+<p><strong>Perks → Maker’s mark.</strong> Each four weapons you finish by hand in a family make it easier to work in that family. Sell signed work for recognition. These separate records let you master several trades or change direction. A strong name earns better bids and brings more requests for that weapon. Buyers still come for other work.</p>
+<p><strong>Customers.</strong> A sale or a recommendation can lead to another visit. Collectors may remember the number of a rare piece. Check their terms before accepting. Some offer materials on delivery or a separate trade of a drawing for a Masterwork. Trading closes the request without silver.</p>
 <p><strong>Trading rights.</strong> The River Gate compact covers Acworth and Wulfhamstead. Select a town on the map to check its seal. Clients, sponsors and guild craftsmen can open other markets. At home you can also buy charters under <strong>Trade → Buy → Craft exchange</strong>.</p>
 <p><strong>Local drawings.</strong> Visit a town and open its <strong>Craft exchange</strong> on the map. Buy a drawing, trade a signed weapon for a lesson or watch for special stock. The <strong>Blueprint archive</strong> shows what you own and when you can use it. Smithing alone teaches no new fitting.</p>
 <p><strong>Special materials.</strong> Keep a lot, sell it at an exchange or add it to a compatible weapon at the Forge. It adds difficulty and is spent as work begins, even if you scrap the piece. Common or better work earns a higher appraisal.</p>
@@ -144,8 +146,8 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>Received requests appear under <strong>Awaiting reply</strong>. Agreements and unfinished pieces stay with you after First Light. Past orders show completed transactions.</p>
 
 <h2>Who sees the sale?</h2>
-<p>Choose a witness in <strong>Inventory</strong> for a bid or at <strong>Trade</strong> for a delivery. Invite a local guest for free or spend 12 silver to have Matthias host the buyer’s circle. Word of a witnessed sale may spread. Wren allows one guest. Leave her sale private to keep it between you.</p>
-<p>Lady Mara watches the quench. Wren cares about the grind. Score 75 in their stage, or 90 for a distant introduction. Show Wren a dagger in Inventory before taking her work. Compare <strong>Service</strong> with a regular request. You can turn down both patrons and keep trading.</p>
+<p>Choose a witness in <strong>Inventory</strong> for a bid or at <strong>Trade</strong> for a delivery. Invite a local guest for free or spend 12 silver to host a showing. Word of a witnessed sale may spread. Some buyers prefer privacy.</p>
+<p>Score 75 in a patron’s preferred stage, or 90 for a distant introduction. A witnessed sale may bring a <strong>Service</strong> offer. Compare it with the regular request. You can decline and keep trading.</p>
 <p>Pledge one job to earn the higher fee. Forge it yourself and reach 90 in their stage. Selling to the rival in Commissions first can cost you the faction’s trust if word reaches your patron. Your fee stands. Earn trust back with a regular request forged by hand at 90 or better in the same stage.</p>
 
 <h2 data-topic="Contests">Cutting contests</h2>

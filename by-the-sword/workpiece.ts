@@ -1,3 +1,4 @@
+import { practice, personalFinish } from './identity'
 import { treatment, suits, treatedStats } from './rare-stock'
 import { trainer, type Assistant } from './assistants'
 import { daggerWait, finishAttempt, nextLesson, recordAttempt } from './apprenticeship'
@@ -115,11 +116,12 @@ export function beginWork(
   if (extra && (!suits(type,extra) || level(s)<d || (s.discovery?.supplies[extra]??0)<count)) return false
   // All totals are multiples of ten. Freeze the 40/30/30 split in the save.
   const unit = energy / 10
+  const experience = practice(s,type)
   const minutes = stageMinutes(tier)
   const smithing = level(s)
   const challenge = (stage: Stage, stamina: number) => ({
     difficulty:d, ceiling:nominal(smithing,d), minutes:minutes[stage], stamina,
-    timing:lessonTiming(type, smithing-d, !!(s.apprentice ?? s.independent)?.[stage]),
+    timing:lessonTiming(type, smithing-d+2*experience, !!(s.apprentice ?? s.independent)?.[stage]),
   })
   const commission = order && {
     patronId: order.patronId,
@@ -142,7 +144,7 @@ export function beginWork(
     stage: 'hammer',
     results: {},
     challenges: {
-      hammer: challenge('hammer',4 * unit),
+      hammer: challenge('hammer',4 * unit - experience),
       quench: challenge('quench',3 * unit),
       grind: { ...challenge('grind',3 * unit), wideWheel:true },
     },
@@ -262,6 +264,7 @@ export function resolveStage<T>(
     if (personal) {
       trained = true
       s.handForged++
+      personalFinish(state,p.type)
     }
     if (r.disposition === 'scrap') return
     if (next) {

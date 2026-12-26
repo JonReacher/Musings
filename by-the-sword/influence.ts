@@ -1,3 +1,4 @@
+import { brokenPromise } from './identity'
 import type { Career, Piece } from './career'
 import { post } from './cashbook'
 import { value } from './craft'
@@ -131,6 +132,7 @@ export function recordShowing(state:Career, buyer:Buyer, piece:Piece, audience?:
     }
     return report
   })
+  if (reports.some(r=>r.broken)) brokenPromise(state,'Broken pledge · #'+piece.id)
   post(state,'expenses',-fee,'Showing · #'+piece.id)
   ;(world.showings ??= []).push({buyer:buyer.id,itemId:piece.id!,dealId:piece.dealId!,
     minute:calendarMinute(state.shop),witnesses:[...witnesses],fee,reports})
