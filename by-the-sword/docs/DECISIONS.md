@@ -782,3 +782,10 @@ Keep the [source sheets and export order](portrait-sheets/README.md) together un
 - Let costs matter without trapping a failed business. Missed rent stops further rent while the shutters are down. Free personal collection and paid freight are separate routes. Aggregate only quoted shop copies. Never automatically sell an original.
 - Keep synchronous autosave for exit. Use immutable named volumes, a lightweight index and portable validated JSON. Never retire a previous volume until the new index commits.
 - Integrate the workshop from `ed3edfe`. Keep its lighting, station positions, frame scaling and batched rack. Carry treatment coordinates and finish through the batch so opening Inventory does not change the appearance of a piece.
+
+## 2026-12-26 · First pay, workshop history and new art
+
+- Let either merchant close the first lesson. A valid sale is final even if the player leaves through the atlas. A recovery must never pay twice.
+- Derive the Collection view from records already held. Keep one payment per deal and one history per numbered piece. Reserve public guild evidence for public work. Keep the hand-forged premium for personal effort at every stage.
+- A later grind can lower the best grade as well as raise it. Preserve just the competing impressions needed for that decision and keep previously earned invitations.
+- Keep rivals and pupils separate from the 150 buyers. Draw their portrait when the player actually meets them. Match the established dialogue sheets and keep source art, alternate poses and speculative scenes outside the playable build.

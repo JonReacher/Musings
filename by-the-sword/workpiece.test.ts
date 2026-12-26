@@ -1,11 +1,15 @@
-import { sampleLetter } from './commission-fixture'
+import { sampleLetter, visit } from './commission-fixture'
+import { workshop } from './identity-fixture'
+import { restoreProgress } from './milestones'
+import { availableStock } from './customer-trade'
+import { portable } from './echo-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
 import { fresh, migrate } from './smithy'
 import { beginWork, resolveStage, abandon, timed, remainingEnergy } from './workpiece'
 import { quench } from './heat'
-import { init, advance } from './shift'
-import { evaluatePatron } from './career'
+import { init, advance, advanceMinutes, acceptOrder } from './shift'
+import { evaluatePatron, selectJob } from './career'
 import { dispatchGift, answerGift, reputation, claimItem, calendarMinute } from './transactions'
 
 const stamp = { m: 16, initials: '' },
@@ -61,6 +65,36 @@ assert.equal(s.stock[4], 0)
 assert.equal(s.items.length, 1)
 assert.equal(s.pending.length, 0)
 console.log('Stage order, replay, caps, costs and abandonment passed')
+
+// Crossing closing on the final grind used to hide the piece from expiry.
+for (const hour of [17,18,20]) {
+  const c=workshop(), bench=c.shop, order=visit(bench,2)
+  assert(acceptOrder(bench,order))
+  selectJob(c,order)
+  advanceMinutes(c,(order.due-1-bench.day)*1440+hour*60-bench.shift.minute)
+  assert(beginWork(bench,3,parts,c.signature!,1,()=>{},order))
+  const id=bench.pending[0].id
+  for (const stage of ['hammer','quench','grind'] as const)
+    assert(resolveStage(c,id,stage,timed,undefined,()=>{}))
+  const copy=portable(c), item=copy.shop!.items[0]
+  if (hour===17) {
+    restoreProgress(copy)
+    assert.equal(item.commission.orderId,order.orderId)
+    assert(!availableStock(copy).length)
+    continue
+  }
+  assert(!item.commission)
+  assert.equal(availableStock(copy)[0].id,id)
+  if (hour===18) {
+    assert.equal(item.origin.commission.orderId,order.orderId)
+    item.commission=structuredClone(item.origin.commission)
+    restoreProgress(copy)
+    assert(!item.commission)
+    assert.equal(item.origin.commission.orderId,order.orderId)
+    assert.equal(availableStock(portable(copy))[0].id,id)
+  }
+}
+console.log('Village deadlines before, during and after the final stage preserve provenance and release expired stock')
 
 s.equipped = 1
 assert.equal(dispatchGift(state, 1, 'iven', 'guild', 11, 720), null)

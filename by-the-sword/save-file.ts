@@ -198,6 +198,10 @@ export function parseSave(text:string):SaveSlot {
 
 export function downloadSave(slot:SaveSlot) {
   const blob = new Blob([serializeSave(slot)], {type:'application/json'})
+  // Leave a backup available even if this version cannot reopen it.
+  if (blob.size > maxSaveBytes && !window.confirm(
+    'This save exceeds the 10 MiB import limit. You can keep a copy, but this version cannot load it. Download for archival use?'
+  )) return
   const link = document.createElement('a')
   const slug = slot.name.replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'') || 'save'
   const day = slot.data.shop?.day
@@ -231,7 +235,7 @@ export function onDownload(snapshot:()=>SaveSlot|Promise<SaveSlot>) {
       if (!this.isConnected) return
       const filename = downloadSave(slot)
       this.textContent = label
-      status.textContent = 'Download requested. Check your browser’s downloads.\n' + filename
+      status.textContent = !filename ? 'Download cancelled. The save exceeds the 10 MiB import limit.' : 'Download requested. Check your browser’s downloads.\n' + filename
     } catch {
       this.textContent = 'Retry download'
       status.textContent = 'Could not request the download. Try again.'

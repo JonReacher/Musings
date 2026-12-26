@@ -28,7 +28,7 @@ export function validGuild(c:Career) {
         !id(a.witness) || !publicWork.has(a.no+'-'+a.witness) || !hasTrade(c,a.town) || won.has(a.no) ||
         a.studied!==undefined && !dates(a.studied,a.day,Math.min(s.day,a.through))) return false
     const page=sketch(s,a.no)
-    if (!page || !dates(page.day,1,a.day) || page.good<2 || !page.master) return false
+    if (!page || !dates(page.day,1,a.day) || (page.peakGood??page.good)<2 || !page.master) return false
     next=a.day+2*term
     return true
   }

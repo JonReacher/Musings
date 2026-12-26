@@ -14,6 +14,7 @@ import {
   fit,
   known,
   letters,
+  namedContact,
   nextCourier,
   place,
   sendGift,
@@ -45,7 +46,15 @@ function deliveries(state, region: string) {
     .slice(-3)
     .reverse()
   const pairs = (state.setSales ?? []).filter(sale=>sale.regionId===region).slice(0,3)
-  const commissions = state.archive.filter((p) => p.regionId === region).slice(0, 3)
+  // A supply lot has one archive entry per piece, but earns standing and trust once.
+  const seen = new Set<string>()
+  const commissions = []
+  for (const p of state.archive) {
+    if (p.regionId !== region || (p.dealId && seen.has(p.dealId))) continue
+    if (p.dealId) seen.add(p.dealId)
+    commissions.push(p)
+    if (commissions.length === 3) break
+  }
   return (
     local
       .map((o) => {
@@ -63,7 +72,7 @@ function deliveries(state, region: string) {
         (p) => `<p>${escape(p.client || p.patronId)} ·
     ${escape(p.title || p.orderId)} delivered here${
       p.standing != null
-        ? ' · +' + p.standing + ' standing · +' + p.trustGain + ' personal trust'
+        ? ' · +' + p.standing + ' standing' + (p.trustGain == null ? '' : ' · +' + p.trustGain + ' personal trust')
         : ''
     }</p>`,
       )
@@ -210,10 +219,7 @@ export function openMap(state, save: () => boolean | void, refresh: () => void, 
           ? 'Insufficient silver for this courier.'
           : ''
     const addressed = mail.filter((g) => g.regionId === d.id)
-    const contact=addressed.some(g=>g.status==='answered') || mail.some(g=>g.introduction===d.id) ||
-      state.customers?.buyers.some(b=>b.id===d.patron && (b.met || b.sale || b.accepted)) ||
-      state.archive.some(p=>p.patronId===d.patron) || state.active?.patronId===d.patron ?
-      d.contact : 'the '+d.name+' office'
+    const contact=namedContact(state,d) ?? 'the '+d.name+' office'
     const history = addressed
       .map(
         (

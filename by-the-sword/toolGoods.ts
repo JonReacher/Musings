@@ -1,13 +1,14 @@
 import { utilityTrade } from './identity'
+import type { Career } from './career'
 import { hasTrade } from './discovery'
 import { absorb, toolBid, toolKind } from './merchant'
 import { journeyState } from './atlas/roads'
 import { districts } from './roster'
-import { allowsToolBatch } from './opening'
+import { allowsToolBatch, finishFirstPay } from './opening'
 import { post } from './cashbook'
 import { firstWeapon, stablePay, toolDay, toolTask } from './apprenticeship'
 import { level, spend } from './smithy'
-import { jobs, init, duration, minutesPerSecond, orderCount, visitors, forecast, finishTime } from './shift'
+import { toolJobs, init, duration, minutesPerSecond, orderCount, visitors, forecast, finishTime } from './shift'
 import { lots, record, roll, tally } from './craft'
 
 export const goodsIcon = (i: number) =>
@@ -19,14 +20,14 @@ export function promisedTools(s, i:number) {
   const order=s.shift.orders.find(o=>o.id===i && o.due)
   if (!order && !(i===1 && s.apprentice?.edwin==='accepted')) return
   const count=order?orderCount(order):4
-  return {i, buyer:visitors[i][0], name:jobs[i].name.toLowerCase(), count,
+  return {i, buyer:visitors[i][0], name:toolJobs[i].name.toLowerCase(), count,
     pay:order?.pay ?? stablePay, due:order?order.due-1:undefined, spare:s.shift.goods[i]-count}
 }
 
 export function toolQuote(s, i, n) {
   const x = init(s),
     bid = toolBid(s,i,n),
-    j = jobs[i],
+    j = toolJobs[i],
     qty = n * j.count,
     energy = n * j.energy,
     ore = n * j.ore
@@ -73,6 +74,16 @@ export function produce(s, i, n) {
   if (s.apprentice?.morning === 'forge') s.apprentice.morning = 'pay'
   return msg + ' · ' + tally(grades) + ' · Added ' + qty + ' ' + j.name
 }
+// Both the merchant and a returning rider settle their own stock and silver.
+export function recordToolSale(state: Career, tool: number, batches: number) {
+  utilityTrade(state,batches)
+  if (state.customers) {
+    const days = state.customers.toolDays ??= {}
+    days[tool] ??= state.shop!.day
+  }
+  if (tool === 0) finishFirstPay(state.shop!)
+}
+
 export function sellGoods(user, i, n) {
   const s = user.shop
   const {current,underway} = journeyState(user.travel)
@@ -80,18 +91,13 @@ export function sellGoods(user, i, n) {
   if (!region || underway || !hasTrade(user,current) || (i!==0 && i!==1)) return ''
   const {sale} = toolBid(s,i,n,region)
   if (!sale) return ''
-  const qty = jobs[i].count*n
+  const qty = toolJobs[i].count*n
   absorb(s,region,toolKind(i),n)
   s.shift.goods[i] -= qty
   lots(s)
-  post(user,'sales',sale,jobs[i].name+' × '+qty)
-  utilityTrade(user,n)
-  const paid = 'Sold ' + qty + ' · +' + sale + ' silver'
-  if (user.customers && !user.customers.toolDays?.[i]) {
-    const days = user.customers.toolDays ??= {}
-    days[i] = s.day
-  }
-  return paid
+  post(user,'sales',sale,toolJobs[i].name+' × '+qty)
+  recordToolSale(user,i,n)
+  return 'Sold ' + qty + ' · +' + sale + ' silver'
 }
 // Keep tools in their graded production lots. Weapons have individual IDs.
 export function inventoryCount(s) {
@@ -99,7 +105,7 @@ export function inventoryCount(s) {
 }
 
 export function toolStock(s) {
-  return jobs.slice(0,2).flatMap((j,i) => {
+  return toolJobs.flatMap((j,i) => {
     const { stock, sale, remaining } = toolQuote(s,i,1)
     return stock ? [{ i, stock, sale, remaining, name:j.name, count:j.count, grades:tally(lots(s)[9+i]) }] : []
   })
@@ -119,9 +125,7 @@ export function toolView(s, i, n, msg) {
       : task || 'Local demand · Up to ' + remaining + ' more batches. Unsold goods stay in stock.'
   return {
     drawing: '<div id="drawing" class="toolArt">' + goodsIcon(i) + '</div>',
-    list: `<div class="eyebrow">Tools <span>In stock</span></div><div class="toolKinds">${jobs
-      .slice(0, 2)
-      .map(
+    list: `<div class="eyebrow">Tools <span>In stock</span></div><div class="toolKinds">${toolJobs.map(
         (a, k) =>
           `<button data-good="${k}" class="${i === k ? 'lit' : ''}" ${(mill || last) && k ? 'disabled' : ''}>${goodsIcon(k)}${a.name} · ${s.shift.goods[k]}</button>`,
       )

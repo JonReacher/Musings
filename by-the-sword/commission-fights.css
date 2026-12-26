@@ -130,3 +130,9 @@ body > dialog:has(article.encounter) {
     margin-top: 9px;
   }
 }
+
+.encounter .boutResult [data-buyer-portrait] {
+  float:left;width:clamp(54px,8vw,90px);aspect-ratio:3/4;margin:3px 14px 7px 0;
+  border:1px solid #cb9f65;
+}
+.encounter .boutResult:not([hidden]) {display:flow-root}

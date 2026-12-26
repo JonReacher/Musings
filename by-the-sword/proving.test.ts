@@ -2,19 +2,25 @@ import assert from 'node:assert/strict'
 import { sellStock } from './apprenticeship'
 import { production, manage, management } from './branches'
 import type { Career } from './career'
+import { guardOf, pairQuote, sellPair, showDraw } from './contacts'
+import { customerQuotes, sellToCustomer } from './customer-trade'
 import { knows } from './discovery'
+import { sources } from './echoes'
 import { district } from './estates'
 import { lease } from './estate-fixture'
 import { endowment, entryFee, panel, premium, privilege, term, verdict } from './guild-record'
 import { history } from './identity-fixture'
 import { cashBid } from './merchant'
 import { ceremony, fair, portable, repeat, ride, student } from './proving-fixture'
-import { entry, examples, graduate, grant, inspectPanel, parcel, present, shareParcel, teach } from './proving'
+import { entry, examples, graduate, grant, inspectPanel, parcel, present, shareParcel, teach, witnesses } from './proving'
 import { validGuild } from './proving-save'
-import { advanceMinutes } from './shift'
-import { inscribe, fold } from './sketches'
+import { collection, quoteSet, sellSet } from './set-trade'
+import { assemble } from './sets'
+import { acceptOrder, advanceMinutes, deliver } from './shift'
+import { inscribe, fold, following } from './sketches'
 import { shape } from './sketch-fixture'
 import { occupied } from './commission-slots'
+import { witness } from './visitors'
 
 const advance=(c:Career,n:number)=>advanceMinutes(c,n*1440)
 function unchanged(c:Career,op:()=>unknown) {
@@ -59,6 +65,74 @@ function invalid(c:Career,...edits:((z:Career,g:NonNullable<NonNullable<Career['
   assert.equal(g.proofs.length,0)
   assert(portable(c))
   console.log('A private or shelved sketch never drew a proving. A public example prompted one dated, optional invitation.')
+}
+{
+  const c=history(3)
+  assert(inscribe(c.shop,shape(3),'Fen Lights'))
+  const a=repeat(c), b=repeat(c)
+  const cash=c.silver
+  const publicPair=portable(c)
+  const pair=assemble(publicPair.shop!,[a.id,b.id],'The Herons')!
+  const offer=quoteSet(publicPair,pair.id,'collector',false)!
+  assert(sellSet(publicPair,offer))
+  const restored=portable(publicPair), sale=restored.setSales![0]
+  assert.equal(restored.silver,cash+offer.price)
+  assert.equal(restored.setSales!.length,1)
+  const signed=collection(restored).slice(0,2), rows=sources(restored)
+  assert.deepEqual(signed.map(p=>p.id),[a.id,b.id])
+  for (const p of signed) {
+    assert.deepEqual([p.day,p.regionId,p.patronId,p.dealId],[c.shop.day,'woolford','collector',sale.dealId])
+    assert.equal(witness(p,p.day+4)?.patron,'collector')
+    assert.equal(rows.get(sale.dealId+'/'+p.id)?.town,'Wulfhamstead')
+  }
+  assert(witnesses(restored).has(1))
+  advance(restored,30)
+  assert(portable(restored))
+
+  assert(showDraw(c,a.id,guardOf(a)))
+  const single=portable(c)
+  const wren=single.customers!.buyers.find(p=>p.id==='wren')!
+  assert(sellToCustomer(single,customerQuotes(single,wren)[0]))
+  assert(sellPair(c,pairQuote(c)!))
+  for (const privateWork of [single,c]) {
+    const saved=portable(privateWork)
+    assert.equal(following(saved,1).signed.length,saved.pairSale?2:1)
+    assert(!witnesses(saved).has(1))
+    assert(![...sources(saved).values()].some(r=>r.item?.sketch===1))
+    advance(saved,120)
+    assert(!portable(saved).house?.guild)
+  }
+  console.log('Aldith’s two receipts shared a date and payment. Wren’s private purchases stayed out of Echoes and guild invitations.')
+}
+{
+  const c=history(3), s=c.shop
+  assert(inscribe(s,shape(3),'By the Ford'))
+  const order={id:2}
+  s.shift.orders.push(order)
+  assert(acceptOrder(s,order))
+  const ids=[repeat(c).id,repeat(c).id,repeat(c).id]
+  const cash=c.silver
+  assert(deliver(c,order))
+  assert(!deliver(c,order))
+  const {orderId,day,pay}=s.shift.deliveries.at(-1)
+  const saved=portable(c)
+  assert.equal(saved.silver,cash+pay)
+  const {signed,customers}=following(saved,1)
+  assert.equal(customers,1)
+  assert.deepEqual(signed.map(p=>p.id).sort(),ids)
+  assert(signed.every(p=>p.dealId===orderId && p.day===day && p.patronId==='matthias' && !p.paid))
+  assert(ids.includes(witnesses(saved).get(1)))
+  assert.equal([...sources(saved).values()].filter(r=>r.ref===orderId).length,3)
+  advance(saved,30)
+  const later=portable(saved), events=later.echoes!.letters.filter(e=>e.ref===orderId)
+  assert(events.length && new Set(events.map(e=>e.id)).size===events.length)
+  assert.deepEqual(following(later,1).stories,events)
+  assert(ids.includes(later.house!.guild!.call!.witness))
+  // A second view of a handover must not duplicate the weapon or its accounts.
+  later.archive.push(...signed)
+  assert.equal(following(later,1).signed.length,3)
+  assert.deepEqual(following(later,1).stories,events)
+  console.log('Three village daggers shared one payment. Each numbered handover matched its stories and could witness a proving.')
 }
 const clean=fair(22)
 {

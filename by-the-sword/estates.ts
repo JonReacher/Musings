@@ -13,7 +13,7 @@ import { collection } from './set-trade'
 import { advanceWork } from './shift'
 import { grade } from './smithy'
 import { validPattern, type Pattern } from './specialists'
-import { claimItem, reputation } from './transactions'
+import { claimItem, reputation, type OrderRef } from './transactions'
 import { trades } from './traditions'
 import { stages } from './workpiece'
 import type { Works } from './works'
@@ -22,7 +22,7 @@ export type Hand={
   won?:number; help?:number; day?:number; taught?:number
 }
 export type Lot=Piece & Required<Pick<Piece,'id'|'type'|'parts'|'value'|'quality'|'material'|'tier'>> & {
-  origin?:{day:number; forge:string}; name:string; branch?:Kingdom
+  origin?:{day:number; forge:string}; name:string; branch?:Kingdom; commission?:OrderRef
 }
 export type Batch={
   ordered:number; due:number; drawing:Pattern; ids:number[]

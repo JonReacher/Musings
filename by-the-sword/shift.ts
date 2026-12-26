@@ -35,7 +35,7 @@ function identifyOrders(x) {
 import { emblem, knifeType, roll, ranks, record, lots, toolBatches, charcoalBatch } from './craft'
 import { forgeLevel, level, materials, recipes } from './smithy'
 export const minutesPerSecond = 15
-export const jobs = [
+export const toolJobs = [
   {
     ...toolBatches[0],
     activity: 'Making nails',
@@ -50,6 +50,9 @@ export const jobs = [
     seconds: 4,
     xp: 22,
   },
+] as const
+export const jobs = [
+  ...toolJobs,
   {
     name: 'Charcoal',
     activity: 'Making charcoal',
@@ -70,7 +73,7 @@ export const jobs = [
     price: 0,
     xp: 6,
   },
-]
+] as const
 export function availability(w) {
   if (!w.hired) return 'Available for hire'
   if (w.debt) return 'Wages overdue'
@@ -373,7 +376,7 @@ function advanceInterval(state, crew, minutes) {
     advanceStaff(state)
     advanceWorks(state)
     advanceBranches(state)
-    const expired = new Set()
+    const expired = new Set<number>()
     x.orders = x.orders.filter((o) => {
       if (o.due && o.due <= s.day) {
         unlink(s, o.orderId)

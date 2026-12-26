@@ -222,6 +222,14 @@ export function finish(p: Workpiece, day: number) {
   }
 }
 
+// At closing, the last stage can be between the bench and Inventory when
+// the village unlinks an expired order. Keep the stamp's original history.
+export function releaseExpiredVillagePiece(s:Shop,item) {
+  const id=item.commission?.orderId
+  if (s.shift && /^village-\d+$/.test(id) && !s.shift.orders.some(o=>o.orderId===id && o.due>s.day))
+    delete item.commission
+}
+
 // Callbacks carry the original ID and stage, never the current selection.
 export function resolveStage<T>(
   state,
@@ -290,7 +298,8 @@ export function resolveStage<T>(
   advanceWork(state, group.reduce((n, p) => n + p.challenges[stage].minutes, 0))
   for (const p of finished) {
     const item=finish(p,s.day)
-    if (group.length===1 && p.sketch) recordSketch(s,item,p.sketch)
+    releaseExpiredVillagePiece(s,item)
+    if (group.length===1 && p.sketch) recordSketch(state,item,p.sketch)
     s.items.unshift(item)
   }
   for (const p of group) if (!s.pending.includes(p))

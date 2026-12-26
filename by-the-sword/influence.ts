@@ -1,4 +1,4 @@
-import { brokenPromise } from './identity'
+import { brokenPromise, personalWork } from './identity'
 import type { Career, Piece } from './career'
 import { post } from './cashbook'
 import { value } from './craft'
@@ -113,7 +113,7 @@ export function recordShowing(state:Career, buyer:Buyer, piece:Piece, audience?:
   const lead = approach(state,buyer.id)
   if (lead) answer(state,buyer.id,lead.event.dealId,'passed')
   const hurt = grievance(state,buyer.id)
-  if (hurt && terms && !terms.service && !terms.copy && !piece.masterId &&
+  if (hurt && terms && !terms.service && !terms.copy && personalWork(piece) &&
       (piece.results?.[buyer.stage]?.score ?? 0) >= distantScore) hurt.report.repairedBy = piece.dealId
   if (!audience) return
 
@@ -178,6 +178,7 @@ export function validShowings(state:Career) {
       }
       if (r.broken!==undefined && (!accepted.has(to+'/'+r.broken) || b.id!==rival(to))) return false
       if (r.repairedBy!==undefined) {
+        // Honour completed repairs in saves from when any non-copy qualified.
         const repair = receipts.get(r.repairedBy)
         const job = repair?.agreement?.terms
         if (!r.broken || !job || job.service || job.copy || repair?.patronId!==to || repair.masterId ||

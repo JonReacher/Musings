@@ -1,4 +1,6 @@
 import { publicWork } from './identity'
+import type { Kingdom } from './atlas/roads'
+import type { Stage } from './workpiece'
 import { admit } from './discovery'
 import {
   advanceShipments,
@@ -13,7 +15,11 @@ import { reserved } from './sets'
 import { types } from './smithy'
 
 // The market and guild accept unsolicited parcels. A letter opens the next address.
-export const destinations = [
+export type Destination = {
+  id:string; name:string; kingdom:Kingdom; kind:string; patron:string; contact:string
+  type:number; stage:Stage; taste:string; fee:number; minutes:number; refers?:string; via?:string
+}
+export const destinations: Destination[] = [
   {
     id: river,
     name: 'River Gate',
@@ -84,7 +90,6 @@ export const destinations = [
     via: 'bellminster',
   },
 ]
-export type Destination = (typeof destinations)[number]
 export const place = (id: string) => destinations.find((d) => d.id === id)
 export type Letter = Shipment & { recognition?: number; introduction?: string; linkedStanding?: number; displayed?:boolean }
 export const letters = (state): Letter[] => state.shipments ?? []
@@ -92,6 +97,14 @@ export const known = (state, d: Destination) =>
   !d.via ||
   state.archive?.some((p) => p.patronId === d.patron) ||
   letters(state).some((g) => g.introduction === d.id || g.patronId === d.patron)
+
+// An address may accept parcels before the patron introduces themselves.
+export function namedContact(state, d:Destination) {
+  return letters(state).some(g=>g.introduction===d.id || (g.regionId===d.id && g.status==='answered')) ||
+    state.customers?.buyers.some(b=>b.id===d.patron && (b.met || b.sale || b.accepted)) ||
+    state.archive?.some(p=>p.patronId===d.patron) || state.active?.patronId===d.patron
+    ? d.contact : undefined
+}
 
 export function stock(state) {
   const sent = new Set(letters(state).map((g) => g.item.id))

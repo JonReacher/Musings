@@ -4,7 +4,9 @@ import { consignments, deliveryMinutes, handOver, loadDelivery, unload, type Con
 import { delay, finance, financeOffer, payout, settleVenture, ventureId, type Venture } from './venture'
 import { post } from './cashbook'
 import { districts } from './roster'
-import { publicWork, utilityTrade } from './identity'
+import { publicWork } from './identity'
+import { rememberMarket } from './echoes'
+import { recordToolSale } from './toolGoods'
 import { recordDemand } from './demand'
 import { spreadWord } from './apprenticeship'
 import { assistants, onNotice, worker, type Assistant } from './assistants'
@@ -274,7 +276,7 @@ export function visitBuyer(state, person:Assistant, q) {
 export function finishTrip(state, person: Assistant, trade: Trade) {
   const s = state.shop
   for (const line of trade.lines) {
-    if (line.tool != null) utilityTrade(state,line.quantity/line.size)
+    if (line.tool != null) recordToolSale(state,line.tool,line.quantity/line.size)
     if (line.supply) receive(s,line.supply,line.quantity / line.size)
     if (line.material != null) s.stock[line.material] += line.quantity
     if (line.billet) (s.billets ??= {})[line.billet] = bundles(s,line.billet) + line.quantity
@@ -292,6 +294,10 @@ export function finishTrip(state, person: Assistant, trade: Trade) {
   if (region) for (const item of trade.pieces) {
     if (!trade.reserved) absorb(s,region,item.type)
     recordDemand(state,region,item)
+    // Several pieces can share a trip. The manifest includes the reduced
+    // bid for each further weapon, while the return pays once for the lot.
+    const line = trade.lines.find(l=>l.itemId===item.id)
+    if (line?.total) rememberMarket(state,item,region,line.total)
     publicWork(state,item)
   }
   const news = trade.pieces.some(item => spreadWord(s,item))

@@ -1,3 +1,4 @@
+import { supportingPortrait, loadBuyerPortraits } from './buyer-portraits'
 import { commissionDemo } from './storage'
 import { pauseMusicFor } from './soundtrack'
 import { Matrix3, Vector3, type Mesh, type ShaderMaterial } from 'three'
@@ -143,6 +144,10 @@ export function offerReplay(
       audio.setAttribute('aria-pressed', String(on))
     }
     function finish() {
+      if (witness && report.hidden && !report.querySelector('img')) {
+        quote.insertAdjacentHTML('afterbegin',supportingPortrait('scout'))
+        loadBuyerPortraits(report)
+      }
       report.hidden = false
       run.textContent = 'Replay'
       if (match.maraDemo) report.scrollIntoView({ block: 'nearest' })

@@ -2,7 +2,7 @@ import { offers as letters, type Career } from './career'
 import { offers as village } from './shift'
 import { receivedRequests } from './customer-book'
 import { pairAvailable } from './set-trade'
-import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
+import { buyerPortrait, loadBuyerPortraits, supportingPortrait } from './buyer-portraits'
 import { client, orderId, windowFor } from './contracts'
 
 // Unaccepted letters share a provisional serial. Accepting an unrelated
@@ -57,7 +57,7 @@ export function commissionNotices(state:Career,persist:()=>void) {
       }
     }
     const post=state.mail?.returned
-    if (post?.day===day) add('clerk-'+day,'','Your clerk returned '+post.count+' unsigned offer'+(post.count===1?'':'s')+'. No new mail today.')
+    if (post?.day===day) add('clerk-'+day,'clerk','Your clerk returned '+post.count+' unsigned offer'+(post.count===1?'':'s')+'. No new mail today.')
     for (const [key,id] of incoming(state)) add(key,id,key.startsWith('supply-')?
       'A supply contract awaits your reply at Trade':'A new commission is available in Trade')
   }
@@ -69,7 +69,7 @@ export function commissionNotices(state:Career,persist:()=>void) {
     if(!visible || showing || !queue.size)return
     const [key,{id,line}]=queue.entries().next().value!
     queue.delete(key)
-    const portrait=buyerPortrait(id)
+    const portrait=id==='clerk'?supportingPortrait('clerk'):buyerPortrait(id)
     if(id && !portrait)return
     showing=document.createElement('div')
     showing.id='commissionNotice'

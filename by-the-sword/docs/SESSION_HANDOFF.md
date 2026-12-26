@@ -1,4 +1,17 @@
 # By The Sword · Current handoff
+## River Gate repairs and supporting cast · 2026-12-26
+
+Started from main `0a33a0f` on local `work` for `by-the-sword/river-gate-repairs`. Last verified numbered session **36 · Integration**. The sandbox sequence remains complete. This is a follow-up to Lives of Steel. No numbered session is active.
+
+| Scope | Current state |
+| --- | --- |
+| Opening and orders | Both first-sale routes advance. Old paid openings and expired village reservations can recover on load. Stock swords retain the guided checkout requirement. [Player notes](../README.md#following-your-work). |
+| Career | Regrinds, rider and set sales and village handovers retain weapon history. Private sales and personal work have explicit rules. [Version 14 compatibility](CAREER_INTERFACES.md#career-repairs-and-house-portraits--2026-12-26) preserves earlier decisions. Historical lost rider manifests cannot be reconstructed. |
+| Art | [190 portraits](portrait-sheets/README.md) and [20 house scenes](house-art/README.md). Pupil introductions follow the letter. Buyers keep their existing IDs. |
+| Checks | [Development log](DEVELOPMENT_LOG.md#2026-12-26--river-gate-repairs-and-supporting-cast) covers the build, 61 simulation suites, assets, gamepad units, type check, review regressions and targeted Chromium checks. No known release blocker. |
+| Open checks | Use one active tab per career. Historical browser batch, long human pacing, physical pad and target laptop measurements remain open. |
+| Next action | On the target integrated laptop run `npm ci` and `npm run bench:workshop` from `by-the-sword/`. Then use the controller to sell Osric’s first nails through the map, reload and continue to horseshoes. |
+
 ## Lives of Steel · Gameplay and River Gate · 2026-12-26
 
 Started from `b8cf464` on `by-the-sword/lives-of-steel`. Includes the portrait release `4bf4450`, gameplay `e965592` and the River Gate lighting branch `ed3edfe`. Last verified sandbox session **36 · Integration**. The numbered sequence is complete. This is an expansion pass covering phases 4–7.

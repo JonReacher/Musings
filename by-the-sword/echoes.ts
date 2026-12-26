@@ -4,7 +4,7 @@ import type { Stage } from './workpiece'
 import { draw } from './discovery'
 import { districts, profiles } from './roster'
 import { treatment } from './rare-stock'
-import { collection } from './set-trade'
+import { collection, privateSale } from './set-trade'
 import { seasonDays, embargo } from './seasons'
 import { resaleFor, buybackFor, currentOwner } from './sword-history'
 import { contestFor, contestReport } from './contests'
@@ -78,20 +78,19 @@ export function sources(state:Career) {
   const add=(row:Source)=>rows.set(keyOf(row),row)
   const world=state.customers!, histories=storyIndex(state)
   for (const p of collection(state)) {
-    if (!signed(p) || !p.dealId || !p.day || !p.firstOwner || p.patronId==='wren' || p.client==='Wren') continue
+    if (!signed(p) || !p.dealId || !p.day || !p.firstOwner || privateSale(p)) continue
     const sold=p.day, sale=resaleFor(state,p)
     const patron=sale?.toId ?? p.patronId
-    const town=(sale && profiles.get(sale.toId)?.town) ??
+    const town=(sale ? profiles.get(sale.toId)?.town : undefined) ??
       districts.find(d=>d.regionId===p.regionId)?.town ?? profiles.get(patron)?.town ?? 'Acworth'
     add({ref:p.dealId,id:p.id,sold,town,owner:currentOwner(state,p,histories(p)) ?? p.firstOwner,patron,item:p})
   }
   for (const v of state.shop!.shift?.deliveries ?? []) {
-    if (!v.orderId || !v.day) continue
+    if (v.id>=2 || !v.orderId || !v.day) continue
     const patron=v.patronId, owner=profiles.get(patron)?.name
     if (!owner) continue
     const base={ref:v.orderId,sold:v.day,town:'Acworth' as const,owner,patron}
-    if (v.id<2) add({...base,tool:v.id,count:v.batches ? v.batches*toolBatches[v.id].count : v.id ? 24 : 100,grade:v.grade})
-    else for (const item of v.items ?? []) if (signed(item)) add({...base,item,id:item.id})
+    add({...base,tool:v.id,count:v.batches ? v.batches*toolBatches[v.id].count : v.id ? 24 : 100,grade:v.grade})
   }
   for (const tool of [0,1]) {
     const sold=world.toolDays?.[tool]

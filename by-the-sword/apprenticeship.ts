@@ -66,7 +66,9 @@ export function learning(s: Shop) {
 
 export function firstWeapon(s: Shop) {
   const a = s.apprentice
-  return !!a && !a.morning && !a.first && !a.forged && !a.firstLightDelivered
+  // A stock sword can precede the first short blade. Keep Nell's unpaid
+  // lesson available even if that sword has already left the workshop.
+  return !!a && !a.morning && !a.first && !a.firstLightDelivered && (!a.forged || a.nellVisit === 0)
 }
 
 export function guidedLesson(s: Shop): Lesson | undefined {
@@ -81,7 +83,7 @@ export function daggerWait(s: Shop, travel?: JourneyLog) {
   if (!a || a.firstLightDelivered || a.first || a.replacement) return ''
   if (a.morning || a.training) return 'Finish the master’s lessons first.'
   if (!a.shoes) return 'Make four horseshoes at Forge → Tools.'
-  if (a.nellVisit == null || a.forged) return ''
+  if (a.nellVisit == null) return ''
   const { completed, current, underway } = journeyState(travel)
   if (!a.nellVisit || completed[a.nellVisit-1] !== 'Wulfhamstead')
     return 'Buy supplies from Nell in Wulfhamstead, then return to Acworth.'

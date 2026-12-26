@@ -17,6 +17,11 @@ const sheets = [
   'iven mara nell wren wulfric master',
   'mira aldwin hild godric edith leofric',
   'master-teaching master-proud master-wry master-edge master-edge-proud master-edge-wry',
+  'rival-hemma rival-cuthred rival-una rival-alwyn rival-sigrun rival-wiga',
+  'rival-burga rival-dene rival-frida rival-godwine rival-orri rival-eadgyth',
+  'pupil-bess pupil-gytha pupil-arve pupil-osgar pupil-idis pupil-leofrun',
+  'pupil-wistan pupil-mildred pupil-ebbe pupil-elfric pupil-svala pupil-winne',
+  'eadric clerk scout', // Only the first row is used in game.
 ]
 
 // A later appearance on sheet 9 replaces the earlier pose.
@@ -25,12 +30,15 @@ sheets.forEach((sheet, i) => {
   const number = i + 1
   const columns = number <= 9 ? 6 : 3
   const ids = sheet.split(' ')
-  assert.equal(ids.length, number <= 8 ? 18 : 6)
+  assert.equal(ids.length, number <= 8 ? 18 : number === 17 ? 3 : 6)
   ids.forEach((id, j) => {
     const col = j % columns
     const row = Math.floor(j / columns)
     // Keep the 3:4 frame inside the thin dividers on both sheet formats.
-    const crop = columns === 6
+    // Sheet 14 has its centre divider at y=578. Take a slightly tighter 3:4 crop.
+    const crop = number === 14
+      ? `429x572+${443 * col + 7}+${row ? 583 : 3}`
+      : columns === 6
       ? `252x336+${256 * col + 2}+${341 * row + 3}`
       : `438x584+${443 * col + 3}+${591 * row + 4}`
     portraits.set(id, { number, crop })
@@ -39,13 +47,16 @@ sheets.forEach((sheet, i) => {
 for (const { id, portraitBasis } of buyers) {
   assert.equal('Sheet ' + portraits.get(id)?.number, portraitBasis, id)
 }
-assert.equal(portraits.size, buyers.length + 6 + 7)
+assert.equal(portraits.size, buyers.length + 6 + 7 + 12 + 12 + 3)
 
+let count=0
 for (const [id, { number, crop }] of portraits) {
+  if (process.argv.includes('--house') && number < 13) continue
+  count++
   const source = path.join(__dirname, 'Sheet-' + String(number).padStart(2, '0') + '.png')
   const target = path.join(__dirname, '../../textures/portraits', id + '.webp')
   const resize = number >= 10 ? ['-resize', '540x720'] : []
   execFileSync('magick', [source, '-crop', crop, '+repage', ...resize, '-strip',
     '-quality', '90', '-define', 'webp:method=6', target])
 }
-console.log('Exported', portraits.size, 'portraits')
+console.log('Exported', count, 'portraits')

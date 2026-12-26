@@ -1,3 +1,4 @@
+import { supportingPortrait } from './buyer-portraits'
 import type { Kingdom } from './atlas/roads'
 import type { Career } from './career'
 import { atHome, visiting, type Lot } from './estates'
@@ -117,11 +118,13 @@ export function guildBook(c:Career,local:Kingdom|undefined,{button,sign,select,i
     const at=visiting(c,town)
     let html=head(town+' · '+d.name)+line('A free school since day '+h.began+' · Guild seal won with #'+p.id)
     if (s.day<h.letter) return html+intro('Smoke is rising above the new roof. The first class has taken your drawing to the bench. A pupil will write to you in a few weeks.')
+    const student=supportingPortrait(`pupil-${name.toLowerCase()}`)
+    const message=(text:string,by:string)=>'<div class="houseSpeaker">'+student+quote(text,by)+'</div>'
     if (f) {
       const effect=f.path==='teacher'?'Teaches '+family+' work. Your local crew gains '+taughtBonus+' training on that family.':
         'Keeps a competing bench. Local '+family+' bids fall four points. Visit to ask about occasional parcels.'
       html+='<div class="pupilMark"><svg viewBox="0 0 100 100" aria-hidden="true"><polyline points="'+emblems[h.stamp].join(' ')+'"/></svg></div>'+
-        quote(who.answer,name+' · The '+names[h.stamp]+' mark · Day '+f.day)+row(name+' of '+town,effect)
+        message(who.answer,name+' · The '+names[h.stamp]+' mark · Day '+f.day)+row(name+' of '+town,effect)
       if (f.drawing) html+=line('New drawing · '+partName(d.type,f.drawing.slot,f.drawing.part)+' · See your archive.')
       if (f.path==='trader' && at) {
         const r=parcel(c,no)
@@ -135,14 +138,14 @@ export function guildBook(c:Career,local:Kingdom|undefined,{button,sign,select,i
       html+=row('Day '+h.study.day+' · '+(h.study.model?'A lesson with #'+h.study.model:'A chest of supplies'),
         'The class will be ready from day '+h.study.ready+'.')
       if (s.day<h.study.ready || !at) return html+intro(destination(town)+' The school will wait until you can come.')
-      return html+quote('I saved you a place at the anvil. Will you stand with me when I strike my own mark?',name)+
+      return html+message('I saved you a place at the anvil. Will you stand with me when I strike my own mark?',name)+
         line('One permanent appointment · Two hours')+
         row('Offer the teaching bench','Your local crew gains '+taughtBonus+' training in '+family+' work. Your pupil may bring back a new fitting.',
           sign('appointTeacher','Teach here','Invite '+name+' to teach at the school and forgo a separate counter?',()=>graduate(c,no,'teacher')))+
         row('Give your blessing','A new competitor. Local '+family+' bids fall four points. Your pupil can put aside rare local stock for you.',
           sign('appointTrader','Open a shop','Support '+name+' in opening a competing bench instead of taking up teaching?',()=>graduate(c,no,'trader')))
     }
-    html+=quote(who.letter,name+' · Day '+h.letter)+intro('Two ways to help. The letter stays open until you answer.')
+    html+=message(who.letter,name+' · Day '+h.letter)+intro('Two ways to help. The letter stays open until you answer.')
     const fresh=examples(c,no,h.letter)
     if (at && fresh.length) {
       const {p,html:picker}=selectExample(fresh,'lessonModel','Bring for the lesson')

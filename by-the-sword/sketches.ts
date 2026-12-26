@@ -2,6 +2,7 @@ import { billet, bundles } from './billets'
 import type { Career } from './career'
 import { ranks } from './craft'
 import { knows } from './discovery'
+import { storyIndex } from './echo-witness'
 import { legalName } from './estates'
 import { fitPlan, measuredFamily } from './forge-specs'
 import { suits, treatment } from './rare-stock'
@@ -83,8 +84,7 @@ export function costText(d:Layout) {
 
 export function following(c:Career,no:number) {
   const signed=collection(c).filter(p=>p.sketch===no)
-  const ids=new Set(signed.map(p=>p.id))
-  const stories=c.echoes?.letters.filter(e=>ids.has(e.id)) ?? []
+  const stories=signed.flatMap(storyIndex(c)).sort((a,b)=>a.day-b.day)
   return {signed,customers:new Set(signed.map(p=>p.client)).size,stories}
 }
 
@@ -106,6 +106,10 @@ export function validSketches(c:Career) {
         p.made<p.good || p.good<p.master || (p.made?!id(p.first!) || !result(p.best) || !result(p.last) ||
           p.best!.day<p.day || p.last!.day<p.best!.day :
           p.first!==undefined || p.best!==undefined || p.last!==undefined)) return false
+    if (p.peakGood!==undefined && (!count(p.peakGood) || p.peakGood<=p.good || p.peakGood>p.made)) return false
+    if (p.alternates!==undefined && (!Array.isArray(p.alternates) || p.alternates.length>=p.made ||
+        !p.alternates.every(v=>result(v) && v.day>=p.day && v.day<=p.last!.day && v.id!==p.best!.id) ||
+        new Set(p.alternates.map(v=>v.id)).size!==p.alternates.length)) return false
     const key=JSON.stringify(layout(p))
     if (forms.has(key)) return false
     forms.add(key)

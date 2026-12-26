@@ -6,7 +6,7 @@ import { blankCareer, newCareer } from './new-career'
 import { rest, restBlock } from './shift'
 import { beginWork, resolveStage, timed } from './workpiece'
 import { saveVersion } from './career'
-import { parseSave, serializeSave } from './save-file'
+import { downloadSave, maxSaveBytes, parseSave, serializeSave } from './save-file'
 
 const name = 'Mill & <oak>'
 const date = Date.now()
@@ -68,3 +68,22 @@ for (const change of [
   assert.throws(()=>parseSave(JSON.stringify(file)))
 }
 console.log('Portable saves preserved legacy, guided, cargo and late careers and rejected invalid files.')
+
+// Count encoded bytes, even when the JSON contains non-ASCII text. The
+// warning must come before a download URL or link can be created.
+{
+  let warned = false
+  const original = Object.getOwnPropertyDescriptor(globalThis,'window')
+  try {
+    Object.defineProperty(globalThis,'window',{configurable:true,value:{confirm(message:string) {
+      assert.match(message,/10 MiB import limit/)
+      warned = true
+      return false
+    }}})
+    assert.equal(downloadSave({name:'é'.repeat(maxSaveBytes/2),date,data:guided}),undefined)
+    assert(warned)
+  } finally {
+    if (original) Object.defineProperty(globalThis,'window',original)
+    else Reflect.deleteProperty(globalThis,'window')
+  }
+}

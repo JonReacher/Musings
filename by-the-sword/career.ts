@@ -385,7 +385,7 @@ function unlocked(state) {
   if (state.royal || courtProof(state).ready) indices.unshift(8)
   return indices.map((i) => offer(state, i))
 }
-export function offers(state) {
+export function offers(state): (ReturnType<typeof offer> & {due?:number})[] {
   const accepted = acceptedBriefs(state)
   return [...accepted, ...available(state).filter(j => !accepted.some(a => a.index === j.index))]
 }

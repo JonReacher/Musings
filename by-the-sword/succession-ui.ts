@@ -1,3 +1,4 @@
+import { supportingPortrait } from './buyer-portraits'
 import { accounts } from './accounts'
 import { employed, worker } from './assistants'
 import type { Career, Signature } from './career'
@@ -72,7 +73,7 @@ export function successionPage(state:Career, choice:Selection, action, image, re
     (b.balance?' up front. '+(outstanding(b)?b.balance+' owed.':'Balance paid · '+b.balance+'.'):' in full.')+'</p>'
   const tool = '<p><strong>Master’s hammer</strong> · Improved bench<br>Routine work stays 10% faster.</p>'
   if (d) {
-    return spread(['Eadric’s forge',portrait+tool+
+    return spread(['Eadric’s forge',supportingPortrait('eadric')+tool+portrait+
       '<p>'+dated(d.minute)+' · '+d.dealId+'<br>Former mark · '+stamp(d.previous)+'<br>Eadric’s first mark · '+names[d.mark]+'</p>'+
       receipt+action('Back to Accounts',back,true,'backAccounts')],
       ['First letter · '+from,'<div class="heirLetter"><p>'+escape(firstLetter(state))+'</p><b>— '+from+'</b></div>'+
@@ -101,7 +102,7 @@ export function successionPage(state:Career, choice:Selection, action, image, re
       const result = handOver(state,shown)
       review({itemId:item.id,mark},result.message)
     })
-  return spread(['Succession', '<p>Your former apprentice <strong>Eadric</strong> can take over River Gate. '+(swords.length>1?'Choose his sword and mark.':'Choose his mark for new work.')+'</p>'+
+  return spread(['Succession', supportingPortrait('eadric')+'<p>Your former apprentice <strong>Eadric</strong> can take over River Gate. '+(swords.length>1?'Choose his sword and mark.':'Choose his mark for new work.')+'</p>'+
     choose+portrait+receipt+tool+'<div class="heirChoices">'+symbols+'</div>'+
     '<p>Blanks and patterns keep their marks. Skills, standing, stock and promises carry over.</p>'+
     '<p class="recipeNote">We’ll save your career first. Restore it from Load Game. The handover costs no time or silver.</p>'],

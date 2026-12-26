@@ -1,10 +1,27 @@
 import { smithingXP } from './progression'
 import { charcoalBatch, need, toolBatches } from './craft'
+import type { Career } from './career'
 import type { Shop } from './smithy'
 
 export const openingNailBatches = 3 // Osric and two batches for the rack.
 const [nails, shoes] = toolBatches
 export const lessonXP = 22
+
+export function finishFirstPay(s: Shop) {
+  const a = s.apprentice
+  if (a?.morning !== 'pay') return
+  delete a.morning
+  a.training = 'tools'
+}
+
+// Older map sales paid for Osric's batch but left the opening on "pay".
+// Restore only the lesson. The sale, recognition and cash are already saved.
+export function restoreFirstPay(state: Career) {
+  const s = state.shop
+  const sold = state.customers?.toolDays?.[0] ?? 0
+  if (s?.apprentice?.morning === 'pay' && s.practice > 0 && s.shift?.goods[0] === 0 &&
+      Number.isSafeInteger(sold) && sold > 0 && sold <= s.day) finishFirstPay(s)
+}
 
 // The three guided stations earn one fixed award. Further tool orders
 // bridge the gap between the lessons and a first blade.
