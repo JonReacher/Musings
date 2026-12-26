@@ -18,6 +18,7 @@ Things I build for fun. Every project in this repo runs in the browser, with not
 | [La Bella Finca](la-bella-finca/) | A cigar business simulator: grow, cure and roll tobacco, build a brand, then open a flagship shop in the city and take it global | [jonragland.com/la-bella-finca](https://jonragland.com/la-bella-finca/) |
 | [By The Sword](by-the-sword/) | Run a medieval smithy in first person and build a reputation through commissions | [jonragland.com/by-the-sword](https://jonragland.com/by-the-sword/) |
 | [Ghost Commander](ridgeline/) | Lead a mountain rescue solo or with a friend, or build your own mission | [jonragland.com/ridgeline](https://jonragland.com/ridgeline/) |
+| [Earthshift](earthshift/) | Restore a lunar relay station in first person and explore the Moon by rover | [jonragland.com/earthshift](https://jonragland.com/earthshift/) |
 
 Each project's folder has its own README with more detail.
 
