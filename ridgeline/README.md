@@ -6,11 +6,17 @@
 
 Connect the controller by USB or Bluetooth. With the game tab active, press **Y** on the title screen to open Controls. Use the **D-pad** or **left stick** to navigate, **A** to select, **B** to go back and the **right stick** to scroll. In Settings, use left and right to adjust stick sensitivity and the dead zone. Raise the dead zone if your view drifts.
 
+**Try a split advance.** Press **D-pad left** for Pair 1. Aim at the trail and **click the right stick** to send them to the spot shown. Press **D-pad right** for Pair 2 and **down** to hold the ridge. Press right again to command all four. The arrows on the squad cards show which pair each direction selects.
+
+The quick-order prompt shows the recipient, action and range before you press. Aim at a visible casualty to send a medic. Aim at a guard to focus fire. If either selected pair has **Hold fire** or **On my shot**, or nobody has a shot, the order changes to **Watch guard**. Aim at sky or blocked terrain and the prompt explains why the squad cannot move there. **RB** still marks a target without ordering an attack.
+
+**Settings → Squad orders** lets you swap quick order and mark in the field, restore cycling with the D-pad, require explicit wheel confirmation, disable solo slow time, or adjust vibration. Vibration depends on the controller and browser. See the [controller design notes and playtest checklist](XBOX_COMMANDS.md).
+
 You can switch between controller and keyboard during a mission. If the active pad disconnects, solo play pauses. In co-op the field menu opens and the mission continues. Reconnect and press **Menu** to resume. If controller access is unavailable, open the game directly in a browser that supports the Gamepad API.
 
 ## Play with one partner
 
-1. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
+1. Both leaders should load the same build. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. The guest selects **Ready**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
@@ -37,27 +43,39 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 | Aim and fire | Right and left click | LT and RT |
 | Crouch and sprint | C and Shift | B and press LS |
 | Reload and interact | R and E | X and A |
+| Quick order in the field | — | Press RS |
 | Orders | Q | LB |
-| All four, pair 1 or pair 2 | 1, 2, 3 | D-pad left or right |
+| Pair 1 or Pair 2 | 2 or 3 | D-pad left or right |
+| All four | 1 | Repeat the selected direction |
 | Hold or follow | H | D-pad down |
 | Change fire rule | T | D-pad up |
 | Mark | F | RB |
 | Map | Tab | View |
-| Execute staged orders | G | Y |
+| Stage highlighted order | Choose Stand by first | RB on the wheel |
+| Execute staged orders | G | Y in the field |
 | Pause or field menu | Esc or P | Menu |
 
-Aim first, hold the wheel button, point with the mouse or right stick, then release. A tap keeps the wheel open. Use R or Y to cycle pages. Switch pairs with the scroll wheel or D-pad. Use the Command Wheel menu to assign any order to any slot, swap by dragging, or apply a preset. Each browser stores its own layout.
+### Command wheel
+
+Aim first. Opening the wheel captures that target. Solo play runs at quarter speed while the wheel is open by default. Co-op stays live.
+
+- **Hold and release.** Hold **LB**, point with the right stick, then release **LB**. Flick out and back on a category with three dots to open it. For example, on the default wheel, hold LB, flick right and center, then point down and release LB for **Hold fire**.
+- **Tap and confirm.** Tap **LB** to keep the wheel open. Point with the right stick or step through all eight slots with **D-pad up/down**. The selection stays highlighted as you move your thumb to **A**. Press **A** or **LB** to select, **B** to go back or cancel, and **Y** to change pages.
+- **Change recipients.** On the wheel, flick the left stick left for Pair 1, right for Pair 2 or up for all four. The D-pad still selects pairs. If a stick was already turning or moving when you opened the wheel, center it before pointing.
+- **Stage an order.** Press **RB** when the Stage prompt appears. The order waits while you set up the other pair. In the field, **Y** executes all staged orders for both leaders. Use **Coordination → Cancel standby** to discard the selected plan.
+
+On keyboard, hold **Q**, point with the mouse and release, or tap **Q** and click. **R** changes pages and the scroll wheel switches recipients. Open **Command Wheel** or press **X** on the Xbox wheel to reassign slots and apply presets. Existing layouts are preserved.
 
 ### Plan a route
 
 1. Open the map with **Tab** or **View**. Select Pair 1 and give **Hold position** if you want them stationary while you plan.
 2. **Shift-click** or press **X** at each stop. You can also choose **Add waypoint** on the wheel. Plan up to six stops per pair. Alpha’s pins are mint and Bravo’s are blue. Dashed lines show plans. The pair keeps its current orders until you send it.
 3. Choose **Move route**, press **R** on the map or click the left stick. The pair follows the solid line, clears each pin on arrival and holds at the end. **Pause route** keeps the remaining stops. **Hold position** cancels them.
-4. To change your plan, use **Undo last** (also **Backspace** on the map) or **Clear draft**. **Move here** sends the pair straight to a marker and leaves its draft intact.
+4. To change your plan, choose **Undo last** (**Backspace** or press **RS** on the map) or **Clear draft**. **Move here** sends the pair straight to a marker and leaves its draft intact.
 
-For a coordinated start, choose **Stand by** and then **Move route**. This freezes a copy of the route. Either leader can choose **Execute** to send all staged orders together. Drafts stay put. **Cancel standby** removes the staged order.
+For a coordinated start, highlight **Move route** on the wheel and press **RB**, or choose **Stand by** then **Move route**. This freezes a copy of the route. Either leader can choose **Execute** to send all staged orders together. Editing a draft after staging keeps the new draft separate. **Cancel standby** removes the staged order.
 
-On Xbox, move the map cursor with the left stick, press **A** for the selected tool and **Y** to cycle tools. The D-pad still selects pairs, changes the fire rule and toggles hold or follow. Existing custom wheels are preserved. Select **Use defaults** in the wheel editor to try the new quick orders.
+On Xbox, move the map cursor with the left stick and fine-tune it with the right. **LT** and **RT** step through tools in either direction. **Y** also advances to the next tool. **A** uses the selected tool, **RB** marks and **LB** opens all orders at the cursor. The D-pad still selects pairs, changes the fire rule and toggles hold or follow. Press **View** or **B** to close the map.
 
 ## Make a mission
 

@@ -1,11 +1,29 @@
-import {actions,targeted,draftEdits,MAX_STOPS,sameRoute} from './orders.js'
-import {groups,leaders,sanitizePoint,formations,roes,cycle,groupOf,eye} from './sim.js'
+import {actions,targeted,draftEdits,MAX_STOPS,sameRoute,canStage,stagedLabel} from './orders.js'
+import {groups,leaders,names,sanitizePoint,formations,roes,cycle,groupOf,eye,seesGuard,focusShot} from './sim.js'
 import {pos,dist2} from './world.js'
 import {coverSpot,flankPoint,waypoint} from './tactics.js'
 
 const moves=['move','moveRoute','slip','push','flankL','flankR','cover']
 const replaces=[...moves,'hold','follow','watch','suppress','focus']
 const copyRoute=points=>points.map(p=>pos(p.x,p.z))
+export function liveSoldiers(sim,side,group){
+  return sim.squads[side].filter(a=>a.hp>0&&(!group||groupOf(a)===group-1))
+}
+export function livePairs(sim,side,group){
+  return sim.teams[side].filter((_,k)=>(!group||group===k+1)&&
+    sim.squads[side].some(a=>groupOf(a)===k&&a.hp>0))
+}
+export function holdOrder(sim,side,group){
+  const live=liveSoldiers(sim,side,group)
+  return live.length&&live.every(a=>sim.teams[side][groupOf(a)].mode==='hold')?'follow':'hold'
+}
+
+export function quickFocus(sim,side,live,g){
+  // A protected pair must never fire because the other pair can shoot.
+  return !live.some(a=>['hold','sync'].includes(sim.teams[side][groupOf(a)].roe))&&
+    live.some(a=>focusShot(sim.world,a,g))
+}
+
 function reachable(w,actors,points){
   return points.length&&actors.every(a=>w.nav.reachable(a,points[0]))&&
     points.every((p,i)=>i===0||w.nav.reachable(points[i-1],p))
@@ -26,30 +44,36 @@ function editDraft(w,o,actors,cmd,loc){
   return ''
 }
 
-function startMove(sim,o,actors,cmd,loc,staged){
+// Check a replacement before overwriting a valid standby order. Recheck on
+// Execute because the soldiers and their available cover may have changed.
+function planMove(sim,o,actors,cmd,loc,staged){
   const w=sim.world,from=actors[0],spots=[]
   let list=[]
   if(cmd==='moveRoute'){
     list=copyRoute(staged?.points||o.draft)
-    if(!list.length)return 'Add a waypoint first'
+    if(!list.length)return {error:'Add a waypoint first'}
   }else if(cmd==='cover'){
     for(const a of actors){
       const spot=coverSpot(sim,a,loc,17,spots)
       spots.push(spot)
     }
     const first=spots.find(Boolean)
-    if(!first)return 'No nearby cover from that direction'
+    if(!first)return {error:'No nearby cover from that direction'}
     list=[first]
   }else{
     const goal=w.safe(loc)
-    if(!goal)return 'That position is blocked'
+    if(!goal)return {error:'That position is blocked'}
     if(cmd==='flankL'||cmd==='flankR'){
       const via=flankPoint(w,from,goal,cmd==='flankR')
       if(via)list.push(via)
     }
     list.push(goal)
   }
-  if(!reachable(w,actors,list))return 'No route to that position'
+  if(!reachable(w,actors,list))return {error:'No route to that position'}
+  return {list,spots}
+}
+
+function startMove(o,actors,cmd,{list,spots}){
   if(cmd==='moveRoute'&&sameRoute(o.draft,list))o.draft=[]
   if(cmd==='slip'){o.sneak=true;o.roe='hold'}
   if(cmd==='push'){o.sneak=false;o.roe='free'}
@@ -58,58 +82,134 @@ function startMove(sim,o,actors,cmd,loc,staged){
   // If only one position is protected, leave the second soldier in place
   // instead of stacking both character models on the same spot.
   actors.forEach((a,i)=>{a.coverOrder=cmd==='cover'?spots[i]||pos(a.x,a.z):null})
-  return ''
 }
 
-function sendMedic(sim,side,selected){
-  const available=sim.squads[side].filter(a=>a.hp>0&&selected.includes(groupOf(a)))
-  const wounded=sim.friendlies.filter(a=>a.hp<=0)
+function sendMedic(sim,side,group,p){
+  const available=liveSoldiers(sim,side,group)
+  if(!available.length){
+    sim.message((group?groups[group]:'Squad')+'  /  No soldier available',side)
+    return false
+  }
+  let wounded=sim.friendlies.filter(a=>a.hp<=0)
+  // A stale aimed order must not redirect a medic to a different casualty.
+  if(p?.id!=null){
+    const lead=sim.players[side],target=wounded.find(u=>u.id===p.id)
+    if(!target||!sanitizePoint(p)||dist2(target,p)>3**2||!sim.world.visible(lead,target,eye(lead),eye(target))){
+      sim.message('Aim at a visible wounded teammate',side)
+      return false
+    }
+    wounded=[target]
+  }
   let rescuer,casualty,best=Infinity
   for(const a of available)for(const v of wounded)if(dist2(a,v)<best){
     rescuer=a;casualty=v;best=dist2(a,v)
   }
-  if(!casualty)return available.length?'No wounded teammates':'No soldier available'
+  if(!casualty){sim.message('No wounded teammates',side);return false}
+  const who=casualty.role==='leader'?leaders[casualty.side]+' lead':names[casualty.side][casualty.slot]
+  const assisting=available.find(a=>a.rescue===casualty.id)
+  if(assisting){
+    sim.message(names[side][assisting.slot]+' already assisting '+who,side)
+    return true
+  }
   rescuer.rescue=casualty.id;rescuer.routeTime=0;rescuer.medTime=0;rescuer.shelter=null
-  return ''
+  sim.message(names[side][rescuer.slot]+' moving to revive '+who,side)
+  sim.emit('order',{side,cmd:'help',group:groupOf(rescuer)+1})
+  sim.stats.commands++
+  return true
 }
 
-export function issue(sim,side,group,cmd,p=null,queue=false,executing=null){
+export function focusTarget(sim,lead,loc){
+  if(!loc)return null
+  let target=null,nearest=8**2
+  for(const g of sim.guards){
+    // A point order picks the nearest guard. An identified target must never
+    // jump to another guard, including when a staged order is executed later.
+    if(loc.id!=null&&g.id!==loc.id)continue
+    const d=dist2(loc,g)
+    if(g.hp>0&&d<=nearest&&(g.known>0||seesGuard(sim.world,lead,g))){target=g;nearest=d}
+  }
+  return target
+}
+
+// Resolve intent in the authoritative simulation. A guest can press Down
+// twice or change fire rules before the first state update arrives.
+export const commandTypes=['reload','interact','order','standby','quick','toggleHold']
+export function applyCommand(sim,side,type,args){
+  if(sim.status!=='live'||!Array.isArray(args)||!commandTypes.includes(type))return
+  if(type==='reload'){sim.reload(side);return}
+  if(type==='interact'){sim.interact(side);return}
+  const [group,id,p,queue]=args
+  if(![0,1,2].includes(group))return
+  if(type==='toggleHold')return sim.order(side,group,holdOrder(sim,side,group))
+  const point=sanitizePoint(p)
+  if(p?.id!=null){
+    if(!point||!Number.isSafeInteger(p.id))return
+    point.id=p.id
+  }
+  return sim.order(side,group,id,point,queue===true,type)
+}
+
+export function issue(sim,side,group,cmd,p=null,queue=false,intent='order'){
   const lead=sim.players[side],loc=sanitizePoint(p)
-  if(!lead||lead.hp<=0||![0,1,2].includes(group)||typeof cmd!=='string'||!Object.hasOwn(actions,cmd)||cmd.startsWith('@'))return false
+  if(!lead||![0,1,2].includes(group)||typeof cmd!=='string'||!Object.hasOwn(actions,cmd)||cmd.startsWith('@'))return false
   if(targeted.includes(cmd)&&!loc)return false
+  if(lead.hp<=0){sim.message('Wait for a revive to issue orders',side);return false}
+  if(cmd==='focus'&&Number.isInteger(p.id))loc.id=p.id
   if(cmd==='move'&&queue)cmd='route'
-  const selected=group?[group-1]:[0,1],teams=sim.teams[side]
-  const rule=cycle(Object.keys(roes),teams[selected[0]].roe)
-  let label=actions[cmd][0]
+  if(intent==='standby'&&!canStage(cmd))return false
+  if(intent==='quick'&&(!['focus','move','help','watch'].includes(cmd)||!loc||
+    cmd!=='move'&&!Number.isSafeInteger(p.id)))return false
   if(['mark','danger','rally','ready'].includes(cmd)){
     if(cmd==='ready'){sim.message(leaders[side]+' in position  /  Ready');sim.emit('ping',{side});return true}
     sim.ping(side,p,cmd);return true
   }
+  if(cmd==='help')return sendMedic(sim,side,group,p)
   if(cmd==='go'){
     let count=0
+    const blocked=[]
     for(const leader of sim.players)for(const [k,t] of sim.teams[leader.side].entries()){
       const order=t.staged
       if(!order)continue
-      if(issue(sim,leader.side,k+1,order.cmd,order.p,false,order)){
+      const result=leader.hp>0?applyOrder(sim,leader.side,k+1,order.cmd,order.p,{executing:order,quick:order.quick}):{text:groups[k+1]+' · Leader down'}
+      if(result.voice){
         t.staged=null;t.ready=false;count++
-      }
+      }else blocked.push(leaders[leader.side]+' '+result.text)
     }
-    if(!count){sim.message('No staged orders ready. Use Move route for planned stops.',side);return false}
-    sim.message(leaders[side]+'  /  Execute · '+count+(count===1?' pair':' pairs'))
+    if(!count&&!blocked.length){
+      const teams=sim.teams[side]
+      const hint=teams.some(o=>o.ready)?'Give the waiting pair an order.':
+        teams.some(o=>o.draft.length)?'Use Move route for drafts.':'Use Stand by before an order.'
+      sim.message('Nothing staged. '+hint,side)
+      return false
+    }
+    const status=count?leaders[side]+'  /  Execute · '+count+(count===1?' pair':' pairs'):'Cannot execute'
+    sim.message(status+(blocked.length?'  /  '+blocked[0]+(blocked.length>1?' +'+(blocked.length-1):''):''))
+    if(!count)return false
     sim.emit('order',{side:-1,cmd:'go',group:0});return true
   }
-  if(cmd==='help'){
-    const error=sendMedic(sim,side,selected)
-    if(error){sim.message(error,side);return false}
-    sim.message('Medic heading to casualty',side);sim.emit('order',{side,cmd,group});sim.stats.commands++;return true
-  }
-  const changed=[],failures=[]
-  const resume=selected.some(k=>teams[k].mode==='move'&&teams[k].paused)
-  let staging=false
+  const result=applyOrder(sim,side,group,cmd,loc,{standby:intent==='standby',quick:intent==='quick'})
+  if(result.voice)sim.emit('order',{side,group:result.recipient,cmd:result.voice})
+  sim.message(result.text,side)
+  return !!result.voice
+}
+
+function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
+  const selected=group?[group-1]:[0,1],teams=sim.teams[side]
+  const alive=liveSoldiers(sim,side,group)
+  const rule=cmd==='roe'&&alive.length?cycle(Object.keys(roes),teams[groupOf(alive[0])].roe):null
+  const resume=alive.some(a=>teams[groupOf(a)].mode==='move'&&teams[groupOf(a)].paused)
+  const target=cmd==='focus'?focusTarget(sim,sim.players[side],loc):null
+  if(quick&&target&&!quickFocus(sim,side,alive,target))cmd='watch'
+  const results=[]
   for(const k of selected){
-    const o=teams[k],actors=sim.squads[side].filter(a=>groupOf(a)===k&&a.hp>0)
-    const reject=reason=>failures.push((group?'':'Pair '+(k+1)+' · ')+reason)
-    if(!actors.length){reject('No soldier available');continue}
+    const o=teams[k],actors=alive.filter(a=>groupOf(a)===k)
+    let label=actions[cmd][0],voice=cmd
+    const reject=reason=>results.push({k,label:reason})
+    if(!actors.length&&cmd!=='clear'){reject('No soldier available');continue}
+    if(cmd==='focus'&&!target){reject('Aim at a visible or marked guard');continue}
+    if(cmd==='pauseRoute'&&(o.mode!=='move'||!o.points.length)){reject('No active route');continue}
+    const move=moves.includes(cmd)?planMove(sim,o,actors,cmd,loc,executing):null
+    if(move?.error){reject(move.error);continue}
     // Planning, staging and cancelling never reset a path, target or medic job.
     if(draftEdits.includes(cmd)){
       const error=editDraft(sim.world,o,actors,cmd,loc)
@@ -119,43 +219,41 @@ export function issue(sim,side,group,cmd,p=null,queue=false,executing=null){
       o.ready=true;o.staged=null;label='Next order waits for Execute'
     }else if(cmd==='clear'){
       o.ready=false;o.staged=null;label='Standby cleared'
-    }else if(o.ready&&!executing){
-      if(cmd==='moveRoute'&&!o.draft.length){reject('Add a waypoint first');continue}
-      o.staged={cmd,p:targeted.includes(cmd)?loc:null}
-      if(cmd==='moveRoute')o.staged.points=copyRoute(o.draft)
-      o.ready=false;label=actions[cmd][0]+' on standby';staging=true
+    }else if((o.ready||standby)&&!executing){
+      // Freeze the decision for All four together. Execute runs per pair,
+      // so toggling again then could send the two pairs opposite orders.
+      const resolved=cmd==='roe'?(rule==='hold'?'silent':rule):cmd
+      o.staged={cmd:resolved,p:targeted.includes(cmd)?loc:null}
+      if(cmd==='moveRoute')o.staged.points=move.list
+      if(cmd==='pauseRoute')o.staged.paused=!resume
+      if(cmd==='focus'){
+        o.staged.p={x:target.x,z:target.z,id:target.id}
+        if(quick)o.staged.quick=true
+      }
+      o.ready=false;label=stagedLabel(o.staged)+' on standby';voice='stage'
     }else if(cmd==='pauseRoute'){
-      if(o.mode!=='move'||!o.points.length){reject('No active route');continue}
-      o.paused=executing?!o.paused:!resume
+      o.paused=executing?.paused??!resume
       label=o.paused?'Route paused':'Route resumed'
       for(const a of actors)a.routeTime=0
     }else{
-      if(moves.includes(cmd)){
-        const error=startMove(sim,o,actors,cmd,loc,executing)
-        if(error){reject(error);continue}
-      }else switch(cmd){
+      if(move)startMove(o,actors,cmd,move)
+      else switch(cmd){
         case 'follow':case 'hold':
           o.mode=cmd;o.points=[];o.mark=null;o.staged=null;o.ready=false;break
         case 'watch':case 'suppress':
           o.mode=cmd;o.points=[];o.mark=loc;o.until=sim.time+7;label=cmd==='watch'?'Watching sector':'Suppressing for 7 s';break
-        case 'focus':{
-          let target=null,nearest=8**2
-          for(const g of sim.guards){
-            const d=dist2(loc,g)
-            if(g.hp>0&&d<=nearest&&(g.known>0||sim.world.visible(lead,g,eye(lead)))){target=g;nearest=d}
-          }
-          if(!target){reject('Aim at a visible or marked guard');continue}
+        case 'focus':
           o.mode='focus';o.target=target.id;o.mark=pos(target.x,target.z);o.points=[];o.roe='hold';target.known=10
           break
-        }
         case 'roe':case 'free':case 'return':case 'silent':case 'sync':
           o.roe=cmd==='roe'?rule:cmd==='silent'?'hold':cmd;label=roes[o.roe]
+          voice=o.roe==='hold'?'silent':o.roe
           if(o.mode==='focus'||o.mode==='suppress'){o.mode='hold';o.mark=null}
           break
         case 'line':case 'column':case 'wedge':o.formation=cmd;label=formations[cmd]+' on follow';break
         case 'tight':case 'normal':case 'spread':o.spacing=cmd==='tight'?.64:cmd==='normal'?1:1.55;break
         case 'sneak':case 'match':o.sneak=cmd==='sneak';break
-        default:return false
+        default:reject('Order unavailable');continue
       }
       if(replaces.includes(cmd)){
         o.paused=false;o.completed=0
@@ -171,15 +269,16 @@ export function issue(sim,side,group,cmd,p=null,queue=false,executing=null){
         }
       }
     }
-    changed.push(k)
+    results.push({k,label,voice})
   }
-  for(const reason of failures)sim.message(reason,side)
-  if(!changed.length)return false
-  sim.stats.commands++
-  if(!executing){
-    const recipient=changed.length===2?0:changed[0]+1
-    sim.emit('order',{side,group:recipient,cmd:staging?'stage':cmd})
-    sim.message((recipient?groups[recipient]:'Squad')+'  /  '+label,side)
-  }
-  return true
+  // The map has a single notification slot. Report partial success and split
+  // standby orders together, prioritizing the immediate action on the radio.
+  const changed=results.filter(r=>r.voice)
+  const voice=(changed.find(r=>r.voice!=='stage')||changed[0])?.voice
+  const recipient=changed.length===1?changed[0].k+1:group
+  const text=results.every(r=>r.label===results[0].label)?
+    (group?groups[group]:'Squad')+'  /  '+results[0].label:
+    results.map(r=>groups[r.k+1]+' · '+r.label).join('  /  ')
+  if(voice)sim.stats.commands++
+  return {text,voice,recipient}
 }

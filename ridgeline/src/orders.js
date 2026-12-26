@@ -69,6 +69,13 @@ export function assign(layout,page,slot,id){
 export const MAX_STOPS=6
 export const draftEdits=['route','undoPoint','clearDraft']
 export const selectedPairs=(teams,group)=>group?[teams[group-1]]:teams
+export const stagedLabel=o=>o.cmd==='pauseRoute'&&o.paused===false?'Resume route':actions[o.cmd][0]
+// Signals, draft edits and rescue requests take effect immediately. Only
+// orders that Stand by can hold may use the wheel's one-press shortcut.
+export function canStage(id){
+  return typeof id==='string'&&Object.hasOwn(actions,id)&&!id.startsWith('@')&&!draftEdits.includes(id)&&
+    !['mark','danger','rally','ready','stage','go','clear','help'].includes(id)
+}
 
 export function unavailable(id,pairs){
   if(['moveRoute','undoPoint','clearDraft'].includes(id)&&!pairs.some(o=>o.draft.length))return 'Add a waypoint first.'
@@ -100,4 +107,19 @@ export function squadRoutes(teams){
     else list.push({...r,pair:k+1})
   }
   return list
+}
+
+// A single staged target is a place to watch, attack or move to, not a
+// numbered route stop. Keep the pair identifier on split assignments.
+export function fieldPins(teams){
+  const pins=squadRoutes(teams)
+  for(const [k,o] of teams.entries()){
+    const order=o.staged
+    if(!order?.p)continue
+    const points=[order.p]
+    const shared=pins.find(pin=>pin.order?.cmd===order.cmd&&sameRoute(pin.points,points))
+    if(shared)shared.pair=0
+    else pins.push({kind:'staged',points,order,pair:k+1})
+  }
+  return pins
 }

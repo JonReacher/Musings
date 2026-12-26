@@ -228,6 +228,23 @@ def test_commands(p):
     pad(10)
     assert js('g.sim.teams[0][1].points.length') == 2
     assert js('g.sim.teams[0][1].mode') == 'move'
+    # Controller views have no spare scrolling stick. Keep the chart, route
+    # controls, receipt and held-wheel shortcuts visible together.
+    js('g.mapUI.feedback("Pair 1 · Move here on standby  /  Pair 2 · No route to that position")')
+    poll([4], [0,0,0,-1])
+    js('document.fonts.ready')
+    for w, h in [(1920,1080),(1366,768),(1280,720),(1024,640),(960,540),(860,580),(800,600),(640,360)]:
+        tab.set_viewport_size({'width':w, 'height':h})
+        clipped = js("""[...document.querySelectorAll(
+          '#tm-canvas,.tm-hints,.tm-control,.tm-routing,.tm-plan,.tm-receipt,.rw-dock,.rw-disc,.rw-help'
+        )].filter(el=>{
+          const r=el.getBoundingClientRect()
+          return r.left<0||r.top<0||r.right>innerWidth+1||r.bottom>innerHeight+1||
+            el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1
+        }).map(el=>el.className)""")
+        assert not clipped, (w,h,clipped)
+    tab.set_viewport_size({'width':1366,'height':768})
+    pad(1)
     pad(1)
     assert js('g.screen') == 'game'
     print('Map passed. Co-op, pair orders, waypoint, tag, standby, execute, target retention and Xbox.')

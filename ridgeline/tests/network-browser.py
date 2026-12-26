@@ -146,7 +146,35 @@ def check(browser):
         flush(a, b)
     for page in (a, b):
         assert page.evaluate("testGame.sim.teams[1][0].points.length===3 && !testGame.sim.teams[1][0].draft.length")
-    print("Invitation, controller code, approval, readiness, launch and shared route planning passed.")
+    # Guest and host use the same pad input path. Neither wheel may slow the
+    # simulation. Only one action packet may be sent for the two-bumper gesture.
+    for page in (a, b):
+        page.evaluate("""()=>{
+          let pad
+          Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+          window.samplePad=(buttons=[],axes=[0,0,0,0])=>{
+            pad={index:0,id:'Xbox',mapping:'standard',connected:true,axes,
+              buttons:Array.from({length:17},(_,i)=>({pressed:buttons.includes(i)}))}
+            testGame.input.poll(1/30)
+          }
+        }""")
+    b.evaluate("samplePad([15]);samplePad();samplePad([4],[0,0,-1,0])")
+    assert b.evaluate("testGame.radial.active && !testGame.radial.slow && testGame.group===2")
+    b.evaluate("samplePad([4,5],[0,0,-1,0]);samplePad()")
+    assert b.evaluate("outbox.map(p=>JSON.parse(p)).filter(p=>p.t==='action').map(p=>p.name)") == ['standby']
+    flush(a, b)
+    a.evaluate("advance()")
+    flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("testGame.sim.teams[1][1].staged.cmd==='hold' && testGame.sim.teams[1][1].mode==='follow'")
+    a.evaluate("samplePad([4]);samplePad()")
+    assert a.evaluate("testGame.radial.active && !testGame.radial.slow")
+    a.evaluate("samplePad([1]);samplePad();samplePad([3]);samplePad();advance()")
+    flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("testGame.sim.teams[1][1].mode==='hold' && !testGame.sim.teams[1][1].staged")
+        assert page.evaluate("testGame.sim.teams[1][0].mode==='move'")
+    print("Invitation, controller code, approval, readiness, shared routes and Xbox standby/execute passed.")
 
 
 if __name__ == "__main__":

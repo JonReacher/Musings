@@ -3,7 +3,8 @@ import {clamp,PI} from './world.js'
 import {neutral} from './sim.js'
 import {sector} from './orders.js'
 import {hints,padStatus} from './menu.js'
-import {readPad} from './gamepad.js'
+import {readPad,dpadPress,padGroup,padBindings,pulse} from './gamepad.js'
+import {quickOrder} from './command-target.js'
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyQ','Tab','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlLeft','ControlRight'])
 export class Controls{
   constructor(app){
@@ -45,7 +46,7 @@ export class Controls{
     })
   }
   resetPad(){
-    this.padSprint=false;this.sticks=[0,0,0,0];this.padButtons=[]
+    this.padSprint=false;this.sticks=[0,0,0,0];this.previousAxes=this.sticks;this.padButtons=[]
     this.padWait=0;this.padDir=''
   }
   reset(){
@@ -65,7 +66,7 @@ export class Controls{
   disconnect(){
     const app=this.app
     this.cancelPadAction()
-    this.padIndex=null;this.was=[];this.waitNeutral=false;this.resetPad()
+    this.padIndex=null;this.hardware=null;this.was=[];this.waitNeutral=app.pad;this.resetPad()
     app.padConnected=false
     if(app.pad){
       app.tapFire=false;this.device(false)
@@ -207,6 +208,8 @@ export class Controls{
   }
   mouseMove(e){
     const app=this.app
+    // A mouse nudged on the desk cannot steal a gamepad's held order.
+    if(app.pad&&app.radial?.active&&app.radial.source==='pad')return
     if(e.movementX||e.movementY)this.device(false)
     if(app.radial?.active){app.radial.pointer(e,this.locked);return}
     if(app.screen!=='game'||(!this.locked&&!this.drag))return
@@ -228,9 +231,10 @@ export class Controls{
       const p=this.padButtons
       i.x=clamp(k('KeyD')-k('KeyA')+x,-1,1)
       i.z=clamp(k('KeyW')-k('KeyS')-z,-1,1)
-      i.fire=!!(this.mouseFire||k('Space')||p[7]&&!this.fireBlocked);i.aim=!!(this.mouseAim||p[6])
+      i.fire=!!(this.mouseFire||k('Space')||p[7]&&!this.fireBlocked)
+      i.aim=!!(this.mouseAim||p[6]&&!this.aimBlocked)
       if(i.z<.1)this.padSprint=false
-      else if(p[10])this.padSprint=true
+      else if(p[10]&&!this.moveBlocked)this.padSprint=true
       i.sprint=!!(k('ShiftLeft')||k('ShiftRight')||this.padSprint)
       const gain=(i.aim?.48:1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
       this.look((turn(h)*2.83*app.settings.pad+(k('ArrowRight')-k('ArrowLeft'))*1.95)*gain,
@@ -303,59 +307,87 @@ export class Controls{
     if(this.padIndex!==p.index){
       this.resetPad();this.was=[];this.padIndex=p.index
     }
+    this.hardware=pads[p.index]
     return p
+  }
+  rumble(confirm=false){
+    if(this.app.pad&&!this.blurred&&!document.hidden)pulse(this.hardware,this.app.settings.rumble,confirm)
+  }
+  selectPair(direction){
+    const app=this.app
+    app.setGroup(padGroup(app.group,direction,app.settings.cyclePairs))
+    this.rumble()
+  }
+  quick(){
+    const {sim,side,group}=this.app
+    return quickOrder(sim,side,group,this.yaw,this.pitch)
+  }
+  fieldPad(press,direction){
+    const app=this.app,{quick,mark}=padBindings(app.settings)
+    if(press(1))this.crouch=!this.crouch
+    if(press(0))app.command('interact')
+    if(press(2))app.command('reload')
+    if(press(7)&&!this.fireBlocked)app.shotTap()
+    if(press(3))app.order('go')
+    else if(press(mark))app.order('mark')
+    else if(press(quick)){
+      const order=this.quick()
+      if(order.reason)app.feedback(order.reason)
+      else app.command('quick',app.group,order.id,order.point)
+    }else if(direction===12)app.order('roe')
+    else if(direction===13)app.hold()
   }
   poll(dt){
     if(this.blurred||document.hidden)return
     const app=this.app,p=this.controller()
     if(!p)return
-    const {buttons:b,axes}=p
+    const {buttons:b,axes}=p,prior=this.previousAxes,direction=dpadPress(b,this.was)
+    this.previousAxes=axes
     const press=i=>b[i]&&!this.was[i],off=i=>!b[i]&&this.was[i]
     if(p.active){
       if(!app.pad||b.some((_,i)=>press(i)))app.sound.start()
       this.device(true)
     }
     const live=app.screen==='game',map=app.screen==='map'
-    // A trigger or stick used in a menu must return to rest before it can
-    // fire or turn the player, including the frame that closes the wheel.
-    const inField=live&&!app.radial?.active&&!app.waiting
+    // Ignore held controls on exit, including the exact frame we close the
+    // wheel or map. LS click starts a route on the map and sprints in play.
+    const free=!app.radial?.active&&!press(4)&&!app.waiting
+    const inField=live&&free,inMap=map&&free
+    this.mapLeftBlocked=Math.hypot(axes[0],axes[1])>.1&&(!inMap||this.mapLeftBlocked)
+    this.mapRightBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inMap||this.mapRightBlocked)
     this.fireBlocked=b[7]&&(!inField||this.fireBlocked)
+    // LT already held to aim can resume. A tool change begun on the map
+    // must not raise the rifle when the player closes the map.
+    this.aimBlocked=b[6]&&(this.aimBlocked||!inField&&press(6))
     this.lookBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inField||this.lookBlocked)
-    this.padButtons=b;this.sticks=this.lookBlocked?[axes[0],axes[1],0,0]:axes
+    this.moveBlocked=(b[10]||Math.hypot(axes[0],axes[1])>.1)&&(!inField||this.moveBlocked)
+    this.padButtons=b
+    this.sticks=[this.moveBlocked?0:axes[0],this.moveBlocked?0:axes[1],this.lookBlocked?0:axes[2],this.lookBlocked?0:axes[3]]
+    if(!inField)this.padSprint=false
     if((live||map)&&press(9))app.pause()
+    else if((live||map)&&app.waiting){if(app.radial.active)app.radial.close()}
     else if(app.radial?.active){
-      if(press(1))app.radial.back()
-      else if(press(3))app.radial.nextPage()
-      else if(press(14)||press(15))app.groupBy(press(14)?-1:1)
-      else if(press(2))app.radial.configure()
-      else{
-        if(app.pad)app.radial.stick(axes[2],axes[3])
-        if(press(0)||press(4))app.radial.choose()
-        if(off(4))app.radial.release('pad')
-      }
+      if(app.pad)app.radial.pad(axes,press,off,direction,dt)
+      else if(off(4))app.radial.release('pad')
     }else if(live||map){
       if(press(8)||map&&press(1))app.toggleMap()
       else if(press(4)){
-        app.radial.toggle('pad')
-        app.radial.stick(axes[2],axes[3])
-      }
-      else{
-        if(press(14)||press(15))app.groupBy(press(14)?-1:1)
-        if(press(5))app.order('mark')
-        if(press(12))app.order('roe')
-        if(press(13))app.hold()
+        app.radial.toggle('pad',prior)
+        // Include a simultaneous recipient, cancel or Stage. The opening LB
+        // itself must not be interpreted as a second press to confirm.
+        if(app.radial.active)app.radial.pad(axes,i=>i!==4&&press(i),off,direction)
+      }else{
+        if(direction===14||direction===15)this.selectPair(direction)
         if(map){
-          app.mapUI.move(axes,dt)
-          if(press(10))app.order('moveRoute')
-          if(press(0)||press(2))app.mapUI.issue(press(2))
-          if(press(3))app.mapUI.cycle(1)
-        }else{
-          if(press(1))this.crouch=!this.crouch
-          if(press(0))app.command('interact')
-          if(press(2))app.command('reload')
-          if(press(3))app.order('go')
-          if(press(7)&&!this.fireBlocked)app.shotTap()
-        }
+          app.mapUI.move(axes,dt,this.mapLeftBlocked,this.mapRightBlocked)
+          if(press(5))app.order('mark')
+          else if(press(10))app.order('moveRoute')
+          else if(press(11))app.order('undoPoint')
+          else if(press(0)||press(2))app.mapUI.issue(press(2))
+          else if(press(3)||press(7)||press(6))app.mapUI.cycle(press(6)?-1:1)
+          else if(direction===12)app.order('roe')
+          else if(direction===13)app.hold()
+        }else this.fieldPad(press,direction)
       }
     }else if(app.screen==='layout'&&app.wheelEditor.pad?.(axes,b,press,off,dt)){
       this.was=b;return

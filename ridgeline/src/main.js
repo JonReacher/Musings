@@ -8,8 +8,9 @@ import {defaultMap,checkMission,clamp,clone} from './world.js'
 import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
 import {View} from './view.js'
 import {Controls} from './controls.js'
+import {applyCommand} from './commands.js'
 import {defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
-import {validLayout} from './orders.js'
+import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {preload} from './landscape.js'
 import {Benchmark} from './benchmark.js'
@@ -128,19 +129,23 @@ class GhostCommander {
     return lookPoint(this.sim,this.sim.players[this.side],this.input.yaw,this.input.pitch)
   }
   hold(){
-    const o=this.sim.teams[this.side][Math.max(this.group-1,0)]
-    this.order(o.mode==='hold'?'follow':'hold')
+    this.command('toggleHold',this.group)
   }
-  order(cmd,p=null,queue=false){
-    if(!this.sim)return
-    this.command('order',this.group,cmd,p||this.target(),queue)
+  order(cmd,p=null,queue=false,standby=false){
+    if(!this.sim||this.waiting)return
+    // One ordered network action. A disconnected or older host must never
+    // receive a live order when the player only asked to put it on standby.
+    const point=p??(targeted.includes(cmd)?this.target():null)
+    this.command(standby?'standby':'order',this.group,cmd,point,queue)
   }
   command(type,...args){
-    if(!this.sim||this.sim.status!=='live')return
+    if(!this.sim||this.sim.status!=='live'||this.waiting)return
     if(this.side===1){this.net?.command(type,args);return}
-    if(type==='order')this.sim.order(0,...args)
-    if(type==='reload')this.sim.reload(0)
-    if(type==='interact')this.sim.interact(0)
+    applyCommand(this.sim,0,type,args)
+  }
+  feedback(text){
+    if(this.screen==='map')this.mapUI.feedback(text)
+    else this.hud.event({type:'msg',text,side:this.side})
   }
   shotTap(){this.tapFire=true}
   start(map,side=0,coop=false,difficulty=this.settings.difficulty){
@@ -194,7 +199,7 @@ class GhostCommander {
     const active=['game','map'].includes(this.screen)
     if(!active&&(!this.net?.connected||this.screen==='debrief'))return
     const i=this.input.sample(dt)
-    this.acc+=dt
+    this.acc+=this.radial.slow?dt*.25:dt
     const h=1/30
     sim.inputs[this.side]=i
     const sustainedFire=i.fire
@@ -213,14 +218,15 @@ class GhostCommander {
     const events=sim.events.splice(0)
     for(const e of events){
       this.view.event(e);this.sound.event(e)
+      if(this.pad&&(e.side===this.side||e.side===-1)&&(e.type==='order'||e.type==='ping'))this.input.rumble(true)
       this.hud.event(e)
-      if(this.screen==='map'&&e.type==='msg'&&(e.side===-1||e.side===this.side))toast(e.text,1700)
+      if(this.screen==='map'&&e.type==='msg'&&(e.side===-1||e.side===this.side))this.mapUI.feedback(e.text)
     }
     if(this.screen==='map')this.mapUI.frame(dt)
     if(this.screen==='game'){
       this.view.render(elapsed,i,this.input.mouseX,this.input.mouseY,this.acc/h)
       this.sound.frame(sim.players[this.side],dt);this.hud.draw(dt);this.bench.rendered()
-    }
+    }else this.hud.advance(dt) // Old map receipts should not reappear in the field.
     if(sim.status!=='live'&&this.screen!=='debrief'){this.radial?.close();this.show('debrief')}
   }
   loop(t){

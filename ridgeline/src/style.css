@@ -165,6 +165,7 @@ b,strong{font-weight:600}
 .goals strong{font:600 1.31rem var(--cond);text-transform:uppercase;letter-spacing:.02em}
 .goals p{color:var(--muted)}
 .brief-hint{justify-content:center;color:var(--muted);font-size:.78rem}
+.brief-hint>span{display:inline-flex;gap:.5rem;align-items:center;margin-left:.52rem}
 .formRow{display:flex;gap:1rem;flex-wrap:wrap}.field{display:flex;flex-direction:column;gap:.53rem;font:400 .82rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .field input,.field select{font:600 1.056rem var(--body);color:var(--ink);text-transform:none;letter-spacing:0;min-height:44px;width:100%}
 .field.grow{min-width:162px}.field>select{max-width:100%;text-overflow:ellipsis}
@@ -184,6 +185,7 @@ b,strong{font-weight:600}
 .gap{margin-top:.72rem}
 .keyGrid{grid-template-columns:minmax(300px,.85fr) 1.4fr}
 .keyGrid>.pane{position:sticky;top:20px;color:#d6dfd9;line-height:1.5}
+@media(max-height:1010px){.using-pad .keyGrid>.pane{position:static}}
 .keyGrid h2{color:#fff}
 .bind-head,.binding{display:grid;grid-template-columns:1fr 1fr .85fr;padding:.54rem .45rem;gap:.5rem;border-bottom:1px solid var(--line)}
 .bind-head{color:#e4e9e1;font:400 .84rem var(--mono);text-transform:uppercase;letter-spacing:.08em;position:sticky;top:0;background:#101918;z-index:1;padding-block:1rem}

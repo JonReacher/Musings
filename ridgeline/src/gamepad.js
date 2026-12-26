@@ -37,3 +37,45 @@ export function readPad(pads,index,deadzone=17){
   }
   return active||current||first
 }
+
+// One intention per push, even when rolling across two contacts on the
+// physical cross. Prefer changing recipients to changing their fire rule.
+export function dpadPress(b,previous){
+  if(previous[12]||previous[13]||previous[14]||previous[15])return 0
+  if(!!b[14]!==!!b[15])return b[14]?14:15
+  if(!!b[12]!==!!b[13])return b[12]?12:13
+  return 0
+}
+
+export function padGroup(group,direction,cycle){
+  if(cycle)return (group+(direction===14?2:1))%3
+  const pair=direction===14?1:2
+  return group===pair?0:pair
+}
+
+// The stick has already passed the player's radial dead zone. Use separate
+// thresholds on the way out and back, and a small detent at sector borders.
+export function wheelDirection(x,y,previous=-1){
+  const length=Math.hypot(x,y)
+  if(length<.2)return -1
+  if(length<.38)return previous
+  const angle=Math.atan2(x,-y)*4/Math.PI
+  if(previous>=0&&Math.abs((angle-previous+12)%8-4)<.62)return previous
+  return (Math.round(angle)+8)%8
+}
+
+export function padBindings(settings){
+  const bumper=settings.quickButton==='rb'
+  return {quick:bumper?5:11,mark:bumper?11:5,quickKey:bumper?'RB':'Press RS',markKey:bumper?'Press RS':'RB'}
+}
+
+// Gamepad vibration is optional, can be denied, and can disappear mid-frame.
+export function pulse(pad,strength,confirm){
+  const motor=pad?.vibrationActuator
+  if(!motor?.playEffect||!['light','strong'].includes(strength))return
+  const scale=strength==='strong'?1:.45
+  try{
+    motor.playEffect('dual-rumble',{startDelay:0,duration:confirm?78:32,
+      strongMagnitude:confirm?.39*scale:0,weakMagnitude:(confirm?.66:.34)*scale})?.catch?.(()=>{})
+  }catch{}
+}

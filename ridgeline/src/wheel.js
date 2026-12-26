@@ -1,6 +1,9 @@
 import {$,$$,key,head,btn,ico,write,toast,esc} from './ui.js'
-import {actions,pages,presets,defaults,validLayout,assign,sector,selectedPairs,unavailable} from './orders.js'
-import {leaders,groups,roes,groupOf} from './sim.js'
+import {actions,pages,presets,defaults,validLayout,assign,sector,canStage} from './orders.js'
+import {wheelDirection} from './gamepad.js'
+import {aimedCasualty,orderProblem} from './command-target.js'
+import {liveSoldiers,livePairs} from './commands.js'
+import {leaders,groups,roes,seesGuard} from './sim.js'
 import {dist,PI,TAU} from './world.js'
 
 const pageNames=Object.keys(pages)
@@ -70,10 +73,12 @@ export function dial(ids,{edit=false,selection=-1}={}){
           <g transform="translate(-16 ${multi?-38:-30})">${ico(icon,32)}</g>
           ${lines.map((s,k)=>`<text font-size="${size}" y="${(multi?16:28)+k*22}">${s.toUpperCase()}</text>`).join('')}
         </g>
+        ${edit||menu?'':`<g class="rw-lock" transform="translate(${labelAt(i,268)})"><g transform="translate(-8 -8)">${ico('lock',16)}</g></g>`}
         ${menu?`<g class="rw-menu-dots" transform="rotate(${45*i} 300 300)"><circle cx="293" cy="33" r="2.2"/><circle cx="300" cy="33" r="2.2"/><circle cx="307" cy="33" r="2.2"/></g>`:''}
       </g>`
     }).join('')}
-    <circle cx="300" cy="300" r="113" class="rw-center-bg"/>
+    ${edit?'<circle cx="300" cy="300" r="113" class="rw-center-bg"/>':
+      '<path class="rw-center-bg" fill-rule="evenodd" d="M300 187a113 113 0 1 0 0 226a113 113 0 1 0 0-226 M300 261a39 39 0 1 1 0 78a39 39 0 1 1 0-78"/>'}
     <path class="rw-indicator" d="M291 187L300 173L309 187Z" hidden/>
   </svg>
   <div class="rw-center"></div>
@@ -90,10 +95,14 @@ function selectSector(disc,slot){
   if(slot>=0)tip.setAttribute('transform',`rotate(${slot*45} 300 300)`)
 }
 export function groupButtons(app,prefix){
+  const stick=prefix==='rw'&&app.pad
+  const direct=stick||app.pad&&!app.settings.cyclePairs
+  const directions=[stick?'↑':'','←','→']
   return `<div class="rw-pairs" role="group" aria-label="Recipients">
-    ${groups.map((label,i)=>{
+    ${(direct?[1,0,2]:[0,1,2]).map(i=>{
       const active=app.group===i
-      return `<button data-do="${prefix}-group" data-group="${i}" class="rw-pair ${active?'chosen':''}" aria-pressed="${active}">${app.pad?'':key(i+1)}<span>${label}</span></button>`
+      const shortcut=!app.pad?key(i+1):direct&&directions[i]?key(directions[i]):''
+      return `<button data-do="${prefix}-group" data-group="${i}" class="rw-pair ${active?'chosen':''}" aria-pressed="${active}">${shortcut}<span>${groups[i]}</span></button>`
     }).join('')}
     </div>`
 }
@@ -102,11 +111,13 @@ export function slotAt(e,box,relative=false){
   const d=Math.hypot(x,y)
   return d>(relative?.57:.505)?-1:sector(x,y,relative?.105:.20)
 }
-const statusOf=o=>o.ready?'Next on standby':o.staged?'On standby':o.draft.length?o.draft.length+' planned':o.paused?'Paused':roes[o.roe]
+const statusOf=o=>o.ready?'Next on standby':o.staged?'On standby':o.draft.length?o.draft.length+' planned':
+  o.paused?'Paused':o.mode==='focus'?'Target only':o.mode==='suppress'?'Suppressing':roes[o.roe]
 const aimName=(app,p)=>{
   const sim=app.sim,g=sim.units[p.id]
   if(g?.role==='guard'&&g.hp>0)return 'Guard'
-  if(dist(p,sim.prisoner)<=1.75)return 'Prisoner'
+  if(p.offMap)return 'Off map'
+  if(dist(p,sim.prisoner)<=1.75)return sim.map.teamRescue?'Scout':'Prisoner'
   if(dist(p,sim.extract)<=4.8)return 'Extraction'
   return app.screen==='map'?'Map point':'Target'
 }
@@ -129,31 +140,42 @@ export class Radial {
       }
     })
   }
-  toggle(source){
+  get slow(){
+    const app=this.app
+    return this.active&&app.settings.wheelSlow&&!app.sim.coop&&!app.net?.connected
+  }
+  toggle(source,prior=[0,0,0,0]){
     const app=this.app
     if(this.active){this.choose();return}
     if(!['game','map'].includes(app.screen)||!app.sim||app.waiting)return
-    if(app.sim.players[app.side].hp<=0){toast('Wait for a revive to issue orders.');return}
+    if(app.sim.players[app.side].hp<=0){app.feedback('Wait for a revive to issue orders.');return}
     this.active=true;this.source=source
     this.held=true;this.latched=app.settings.toggle||source==='click'
     this.page='main';this.stack=[];this.target={...app.target()}
+    this.casualty=app.screen==='game'?aimedCasualty(app.sim,app.side,app.input.yaw,app.input.pitch,this.target):null
     this.timer=0;this.clearInput()
+    // Ignore the turn or stride that preceded LB, while accepting a fresh
+    // same-frame flick. Both sticks become independent after centering.
+    this.waitCentered=source==='pad'&&Math.hypot(prior[2],prior[3])>.2
+    this.waitPair=source==='pad'&&Math.hypot(prior[0],prior[1])>.2
     app.input.mouseFire=false;app.input.drag=null;app.tapFire=false
     this.root.classList.add('on');this.paint();app.sound.tick()
   }
   clearInput(){
-    this.index=-1;this.dx=0;this.dy=0;this.lastStick=-1;this.stickAt=0
-    this.waitCentered=false;this.moved=false
+    this.index=-1;this.dx=0;this.dy=0;this.lastStick=-1;this.rest=0
+    this.waitCentered=false;this.moved=false;this.strongFlick=false;this.stageBlocked=false
   }
   release(source){
     if(!this.active||this.source!==source||!this.held)return
     this.held=false
     if(this.latched)return
-    if(this.index<0&&source==='pad'&&this.lastStick>=0&&performance.now()-this.stickAt<100)this.hover(this.lastStick)
     if(this.index>=0){this.choose();return}
     // A key tap must latch even when a long render frame delays keyup.
     if(this.moved){this.close();return}
-    this.latched=true;this.instructions()
+    this.latch()
+  }
+  latch(){
+    this.latched=true;this.instructions();this.describe()
   }
   close(){
     // Space is also the fire key once control returns to first person.
@@ -184,23 +206,34 @@ export class Radial {
     // A submenu reached on key release stays up until explicitly confirmed.
     this.latched=!this.held||this.latched
     this.page=page;this.clearInput()
-    this.waitCentered=this.app.pad
+    const axes=this.app.input.previousAxes
+    this.waitCentered=this.app.pad&&Math.hypot(axes[2],axes[3])>.2
     this.paint();this.app.sound.tick(true)
   }
-  choose(){
+  problem(id){
+    const {sim,side,group}=this.app
+    if(id==='help'&&this.casualty&&sim.units[this.casualty.point.id]?.hp>0)return 'Teammate already revived.'
+    return orderProblem(sim,side,group,id,this.target)
+  }
+  choose(standby=false){
     if(!this.active)return
-    if(this.index<0&&this.app.pad&&this.lastStick>=0&&performance.now()-this.stickAt<100)this.hover(this.lastStick)
+    if(this.app.waiting){this.close();return}
     if(this.index===-1){this.close();return}
     const app=this.app,cmd=app.layout[this.page][this.index]
     if(cmd.startsWith('@')){this.openPage(cmd.slice(1));return}
     const queue=cmd==='move'&&(app.input.keys.has('ShiftLeft')||app.input.keys.has('ShiftRight'))
-    const why=unavailable(queue?'route':cmd,selectedPairs(app.sim.teams[app.side],app.group))
-    if(why){this.close();toast(why,1900);return}
+    const why=this.problem(queue?'route':cmd)
+    if(why){
+      if(standby||this.latched){this.latch();return}
+      this.close();app.feedback(why);return
+    }
     let dest=this.target
     const g=app.sim.units[dest.id]
-    if(g?.hp>0&&g.role==='guard'&&['mark','focus'].includes(cmd))dest={x:g.x,z:g.z,id:g.id}
+    if(g?.hp>0&&g.role==='guard'&&['mark','focus'].includes(cmd)&&
+      (g.known>0||seesGuard(app.sim.world,app.sim.players[app.side],g)))dest={x:g.x,z:g.z,id:g.id}
+    if(cmd==='help')dest=this.casualty?.point??null
     this.close()
-    app.order(cmd,dest,queue)
+    app.order(cmd,dest,queue,standby)
   }
   pointer(e,locked){
     if(!this.active)return
@@ -214,17 +247,71 @@ export class Radial {
       this.hover(slotAt(e,this.disc.getBoundingClientRect(),true))
     }
   }
-  stick(x,y){
+  pad(axes,press,off,direction,dt=0){
+    // Only time that passed *after* a spring return counts as neutral.
+    if(this.rest>0&&(this.rest-=dt)<=0)this.hover(-1)
+    if(press(1))this.back()
+    else if(press(2))this.configure()
+    else if(press(3))this.nextPage()
+    else{
+      this.aimSticks(axes)
+      if(direction===14||direction===15)this.app.input.selectPair(direction)
+      // Digital alternative to pointing at an octant. A latched choice has
+      // no time limit, including the trip from the stick to the A button.
+      if(direction===12||direction===13){
+        const step=direction===12?-1:1
+        this.hover(this.index<0?0:(this.index+step+8)%8)
+        this.waitCentered||=this.lastStick>=0;this.lastStick=-1;this.rest=0
+      }
+      const cmd=this.app.layout[this.page][this.index]
+      if(press(5)){
+        if(canStage(cmd))this.choose(true)
+        // A failed attempt to stage must never turn into a live action on
+        // LB release, even if both bumpers change in the same sample.
+        else{this.stageBlocked=true;this.latch()}
+      }
+      else if(press(0)||press(4))this.choose()
+    }
+    // Page changes and recipient changes can coincide with the release.
+    // Never leave an open wheel expecting a second release of the same LB.
+    if(off(4))this.release('pad')
+  }
+  aimSticks([x,y,h,v]){
     if(!this.active)return
-    const n=sector(x,y,.29)
-    if(this.waitCentered){if(n===-1)this.waitCentered=false;return}
-    if(n>=0){this.lastStick=n;this.stickAt=performance.now()}
-    this.hover(n)
+    const length=Math.hypot(x,y)
+    if(length<.25)this.waitPair=false
+    if(!this.waitPair&&length>.62){
+      this.waitPair=true
+      // Only the three advertised directions select a recipient. Backing
+      // away as LB opens must not expand a pair's order to the whole squad.
+      const pair=Math.abs(y)>Math.abs(x)?(y<0?0:this.app.group):x<0?1:2
+      if(pair!==this.app.group){this.app.setGroup(pair);this.app.input.rumble()}
+    }
+    if(this.waitCentered){
+      if(Math.hypot(h,v)<.2){this.waitCentered=false;this.describe()}
+      return
+    }
+    const n=wheelDirection(h,v,this.lastStick),returning=n<0&&this.lastStick>=0
+    this.lastStick=n
+    if(n>=0){
+      if(n!==this.index)this.strongFlick=false
+      if(Math.hypot(h,v)>.62)this.strongFlick=true
+      this.rest=0;this.hover(n)
+    }else if(returning&&this.held&&!this.latched){
+      // Out and back on a category drills in without lifting either thumb.
+      // Never auto-issue an order. A short spring return still counts on LB up.
+      const cmd=this.app.layout[this.page][this.index]
+      if(this.strongFlick&&cmd?.startsWith('@'))this.openPage(cmd.slice(1))
+      else this.rest=.16
+    }
   }
   hover(index){
     if(!this.active||index===this.index)return
-    this.index=index
-    if(index!==-1){this.moved=true;this.app.sound.tick()}
+    this.index=index;this.stageBlocked=false
+    if(index!==-1){
+      this.moved=true;this.app.sound.tick()
+      if(this.app.pad)this.app.input.rumble()
+    }
     selectSector(this.disc,index)
     this.describe()
   }
@@ -233,7 +320,7 @@ export class Radial {
     this.timer+=dt
     if(this.timer<.12)return
     this.timer=0
-    if(!this.app.sim||this.app.sim.players[this.app.side].hp<=0){this.close();return}
+    if(!this.app.sim||this.app.waiting||this.app.sim.players[this.app.side].hp<=0){this.close();return}
     this.status()
     if(this.index>=0)this.describe()
   }
@@ -243,10 +330,11 @@ export class Radial {
     this.root.innerHTML=`<section class="rw-layer" aria-label="Command wheel">
       <div class="rw-dock">
         <div class="rw-bar">
+          <span class="rw-switch">${key(app.pad?'LS':'Scroll')} <span>Squad</span></span>
           ${groupButtons(app,'rw')}
-          <span class="rw-switch">${key(app.pad?'D-pad':'Scroll')} <span>Switch pair</span></span>
+          <span class="rw-speed ${this.slow?'slow':''}">${this.slow?'25% speed':'Live'}</span>
         </div>
-        <div class="rw-pages">${pageNames.map(id=>`<button class="${this.page===id?'current':''}" data-do="rw-page" data-page="${id}" aria-pressed="${this.page===id}">${pages[id]}</button>`).join('')}</div>
+        <div class="rw-pages">${app.pad?key('Y'):''}${pageNames.map(id=>`<button class="${this.page===id?'current':''}" data-do="rw-page" data-page="${id}" aria-pressed="${this.page===id}">${pages[id]}</button>`).join('')}</div>
       </div>
       ${dial(app.layout[this.page],{selection:this.index})}
       <div class="rw-help">
@@ -260,50 +348,77 @@ export class Radial {
     this.hints=this.root.querySelector('.rw-keys')
     this.lastStatus=''
     selectSector(this.disc,this.index)
-    this.status();this.describe();this.instructions()
+    this.status();this.instructions();this.describe()
   }
   instructions(){
     const pad=this.app.pad
-    this.hints.innerHTML=`<span>${key(pad?'RS':'Mouse')} Point</span><span>${this.latched?key(pad?'A':'Click'):'Release '+key(pad?'LB':'Q')} Select</span>
-      <span>${key(pad?'Y':'R')} Page</span><button data-do="rw-setup">${key(pad?'X':'V')} Edit wheel</button>
-      <button data-do="rw-back">${key(pad?'B':'RMB')} ${this.stack.length?'Back':'Cancel'}</button>`
+    if(pad){
+      this.hints.innerHTML=`<span>${key('RS')} Point</span><span>${key('↑ ↓')} Step</span>
+        <span class="rw-send${this.latched?' confirm':''}">${this.latched?key('A'):'Release '+key('LB')} Select</span>
+        <span class="rw-stage">${key('RB')} Stage</span>
+        <button data-do="rw-setup">${key('X')} Edit</button>
+        <button data-do="rw-back">${key('B')} ${this.stack.length?'Back':'Cancel'}</button>`
+      this.stageHint=this.hints.querySelector('.rw-stage')
+      this.stageHint.hidden=true
+      return
+    }
+    this.stageHint=null
+    this.hints.innerHTML=`<span>${key('Mouse')} Point</span><span>${this.latched?key('Click'):'Release '+key('Q')} Select</span>
+      <span>${key('R')} Page</span><button data-do="rw-setup">${key('V')} Edit wheel</button>
+      <button data-do="rw-back">${key('RMB')} ${this.stack.length?'Back':'Cancel'}</button>`
   }
   describe(){
     const app=this.app
     const id=app.layout[this.page][this.index]
-    if(!id){
-      this.info.innerHTML=`<span class="rw-order-title">${pages[this.page]}</span> <span>Point at an order or open a submenu with three dots.</span>`
+    if(this.stageBlocked){
+      this.info.innerHTML='<span class="rw-order-title">Cannot stage</span><span>Point to an order with a Stage prompt and press RB.</span>'
       return
     }
-    const pairs=selectedPairs(app.sim.teams[app.side],app.group)
+    if(!id){
+      if(this.stageHint)this.stageHint.hidden=true
+      const hasMenu=app.layout[this.page].some(cmd=>cmd.startsWith('@'))
+      const help=app.pad&&this.waitCentered?'Center the right stick to select a new order.':
+        app.pad&&this.latched?'Point with RS or step with D-pad up and down.':
+        app.pad&&hasMenu?'Flick RS out and back on a category to open it.':
+        app.pad?'Point with RS and release LB to give an order.':
+        hasMenu?'Point at an order or open a submenu with three dots.':'Point at an order to see its effect.'
+      this.info.innerHTML=`<span class="rw-order-title">${pages[this.page]}</span> <span>${help}</span>`
+      return
+    }
+    const pairs=livePairs(app.sim,app.side,app.group)
     const [label,,hint]=actions[id]
-    const name=id==='pauseRoute'&&pairs.some(o=>o.paused)?'Resume route':label
+    const name=id==='pauseRoute'&&pairs.some(o=>o.paused)?'Resume route':
+      id==='help'&&this.casualty?this.casualty.label:label
     const sub=id.startsWith('@')
     const queue=id==='move'&&(app.input.keys.has('ShiftLeft')||app.input.keys.has('ShiftRight'))
-    const why=unavailable(queue?'route':id,pairs)
+    const why=this.problem(queue?'route':id)
     const help=sub?app.layout[id.slice(1)].slice(0,3).map(k=>actions[k][0]).join(' · ')+' and more':queue?actions.route[2]:hint
-    const html=`<span class="rw-order-title">${sub?'Submenu':queue?'Add waypoint':name}</span> <span>${why||help}</span>`
+    const stage=canStage(id)&&!queue&&!why
+    if(this.stageHint)this.stageHint.hidden=!stage
+    const waiting=stage&&pairs.some(o=>o.ready)
+    const prefix=waiting?(pairs.every(o=>o.ready)?'Stage · ':'Split · '):''
+    const html=`<span class="rw-order-title ${why?'red':''}">${sub?name:queue?'Add waypoint':prefix+name}</span> <span>${why||help}</span>`
     if(this.info.innerHTML!==html)this.info.innerHTML=html
   }
   status(){
     const {sim,side,group}=this.app
-    const pairs=selectedPairs(sim.teams[side],group)
+    const pairs=livePairs(sim,side,group)
     for(const node of this.disc.querySelectorAll('.rw-sector')){
       const id=this.app.layout[this.page][node.dataset.slot]
-      const disabled=!!unavailable(id,pairs)
+      const disabled=!!this.problem(id)
       if(node.getAttribute('aria-disabled')!==String(disabled))node.setAttribute('aria-disabled',String(disabled))
       if(id==='pauseRoute'){
         const text=node.querySelector('text'),word=pairs.some(o=>o.paused)?'RESUME':'PAUSE'
         if(text.textContent!==word)text.textContent=word
       }
     }
-    const live=sim.squads[side].filter(a=>a.hp>0&&(!group||groupOf(a)===group-1))
-    const mode=pairs.every(o=>statusOf(o)===statusOf(pairs[0]))?statusOf(pairs[0]):'Split orders'
+    const live=liveSoldiers(sim,side,group)
+    const mode=!pairs.length?'Unavailable':pairs.every(o=>statusOf(o)===statusOf(pairs[0]))?statusOf(pairs[0]):'Split orders'
     const target=aimName(this.app,this.target)
-    const range=Math.round(dist(this.target,sim.players[side]))
+    const range=target==='Off map'?'':' · '+Math.round(dist(this.target,sim.players[side]))+' m'
     const html=`<div class="rw-recipients"><small>${leaders[side]} · ${live.length} up</small><strong>${groups[group]}</strong></div>
       <div class="rw-mark"><i></i></div>
-      <div class="rw-position"><b class="${target==='Guard'?'red':''}">${target} · ${range} m</b><small>${live.length?mode:'Unavailable'}</small></div>`
+      <div class="rw-position"><b class="${target==='Guard'?'red':''}">${target}${range}</b><small>${live.length?mode:'Unavailable'}</small></div>`
     if(this.lastStatus!==html){this.center.innerHTML=html;this.lastStatus=html}
   }
 }

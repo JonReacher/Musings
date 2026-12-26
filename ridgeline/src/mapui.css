@@ -2,6 +2,9 @@
 #app[data-screen=map] #screen:has(.tm-layout){background:linear-gradient(95deg,#0a1413f6,#091816e6 38%,#071310ed);backdrop-filter:none}
 #app[data-screen=map] .tm-header{min-height:clamp(58px,8.5vh,94px)}
 .tm-header .bar-sub{max-width:34vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm-header:has(.tm-receipt:not(:empty)) .bar-sub,.tm-receipt:empty{display:none}
+.tm-receipt{flex:1;min-width:0;font:600 1.1rem/1.12 var(--cond);color:var(--warm);text-align:center;overflow-wrap:anywhere}
+.tm-header h1,.tm-header .row{white-space:nowrap}
 .tm-live{padding-inline:.73rem;color:var(--sea)}
 .tm-live:before{content:"";display:inline-block;vertical-align:middle;width:.46rem;height:.46rem;background:currentColor;margin-right:.6rem;border-radius:50%;box-shadow:0 0 .6rem #71e2ac88}
 .tm-live:has(.red){color:var(--red)}.tm-live:has(.red):before{box-shadow:0 0 .6rem #ff7f7588}
@@ -44,6 +47,11 @@
 .tm-tools .tm-order.btn.slim .icon{height:22px;width:22px}
 .tm-quick,.tm-sync-buttons{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tm-routing{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.using-pad .tm-routing{grid-template-columns:1.3fr 1.2fr .95fr .95fr}
+.using-pad .tm-routing .icon{display:none}
+.using-pad .tm-order kbd,.tm-plan kbd{font-size:.7rem;letter-spacing:0}
+.using-pad .tm-routing .tm-order.btn.slim{flex-wrap:wrap;gap:.18rem .4rem}
+.using-pad .tm-routing [data-cmd=moveRoute]:enabled kbd{border-color:#112d26a3}
 .tm-routing .tm-order.btn.slim{padding:.34rem .2rem;text-align:center;min-height:35px;gap:.3rem}
 .tm-routing [data-cmd=moveRoute]:enabled{background:var(--sea);border-color:var(--sea);color:#101d1a}
 .using-pad .tm-routing [data-cmd=moveRoute]:enabled{outline:1px solid currentColor;outline-offset:-4px}
@@ -83,6 +91,8 @@
   .tm-layout{--map-gap:clamp(16px,3vw,50px)}
 }
 @media(max-width:1150px){
+  .using-pad .tm-routing .tm-order.btn.slim{font-size:.93rem}
+  .using-pad .tm-order kbd{font-size:.64rem;padding-inline:.2rem}
   .tm-routing .tm-order .icon{display:none}
   .tm-layout{--map-gap:22px}
   .tm-pair{gap:.55rem}
@@ -112,6 +122,8 @@
   .tm-grid{font-size:.74rem}
 }
 @media(max-width:850px){
+  .tm-receipt{font-size:1rem}
+  .tm-header:has(.tm-receipt:not(:empty)) .bar-title{display:none}
   .tm-layout{display:flex;flex-direction:column;min-height:max-content;flex:none;margin-block:0;justify-content:flex-start}
   .tm-map .tm-chart{width:min(100%,540px,max(68vh,370px))}
   .tm-control{max-width:none;overflow:visible;justify-content:flex-start;padding-bottom:24px}
@@ -125,4 +137,61 @@
   .tm-order.btn.slim .icon{width:16px}
   .tm-order.btn.slim{font-size:.94rem;gap:.3rem}
   .tm-tools .tm-order.btn.slim{font-size:.9rem}
+}
+
+/* Give both sticks to the live chart. In tight windows keep the controller
+   shortcuts in view, with the full set of orders available through LB. */
+@media(max-height:710px),(max-width:1199px) and (max-height:780px){
+  .using-pad .tm-sync h3,.using-pad .tm-sync-buttons{display:none}
+  .using-pad .tm-sync{padding-top:5px}
+}
+@media(max-height:620px),(max-width:940px){
+  #app.using-pad[data-screen=map]{--margin:clamp(10px,2.2vw,22px)}
+  .using-pad .tm-layout{gap:16px;padding-block:10px}
+  .using-pad .tm-control{gap:4px;padding:1px}
+  .using-pad .tm-quick .tm-order.btn.slim,.using-pad .tm-groups .rw-pair,.using-pad .tm-pair{min-height:29px;padding:.18rem .22rem}
+  .using-pad .tm-routing{grid-template-columns:1fr 1fr}
+  .using-pad .tm-routing button:nth-child(n+3),.using-pad .tm-tools .tm-order.btn.slim .icon{display:none}
+  .using-pad .tm-routing .tm-order.btn.slim{min-height:31px}
+  .using-pad .tm-routing [data-cmd=moveRoute]:enabled{outline:none}
+  .using-pad .tm-tools .tm-order.btn.slim{min-height:32px;font-size:.94rem;padding:.21rem .08rem}
+  .using-pad .tm-title{padding-top:0}
+  .using-pad .tm-objective{min-height:30px;padding:.24rem .5rem}
+  .using-pad .tm-objective strong,.using-pad .tm-title h3,.using-pad .tm-other b{font-size:1.08rem}
+  .using-pad .tm-pair,.using-pad .tm-mode,.using-pad .tm-plan,.using-pad .tm-description,.using-pad .tm-other{font-size:.9rem}
+  .using-pad .tm-sync h3,.using-pad .tm-sync-buttons{display:none}
+  .using-pad .tm-map{gap:9px}
+  .using-pad .tm-hints{gap:.23rem .51rem}
+  .using-pad .tm-hints kbd{padding-inline:.18rem}
+}
+@media(min-width:640px) and (max-width:850px){
+  .using-pad .tm-layout{display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .using-pad .tm-map .tm-chart{width:min(100%,calc(100vh - 140px))}
+  .using-pad .tm-control{justify-content:safe center}
+}
+@media(max-height:525px),(max-width:775px){
+  #app.using-pad[data-screen=map] .tm-header{min-height:48px;padding-block:3px;gap:.4rem}
+  .using-pad .tm-header .bar-title h1{font-size:1.44rem}
+  .using-pad .tm-header .btn.slim{min-height:32px;padding:.32rem .67rem}
+  .using-pad .tm-description,.using-pad .tm-title .tm-pad-pair,.using-pad .tm-hp{display:none}
+  .using-pad .tm-member,.using-pad .tm-members,.using-pad .tm-pair{gap:.35rem}
+  .using-pad .tm-mode,.using-pad .tm-pair{font-size:.84rem}
+  .using-pad .tm-quick .tm-order.btn.slim,.using-pad .tm-routing .tm-order.btn.slim{font-size:.88rem;gap:.24rem}
+  .using-pad .tm-objective{gap:.46rem}
+  .using-pad .tm-tools,.using-pad .tm-routing,.using-pad .tm-quick{gap:4px}
+  .using-pad .tm-other{padding-top:.15rem;gap:.48rem}
+}
+@media(max-height:465px),(max-width:639px){
+  .using-pad .tm-tools{display:block}
+  .using-pad .tm-tools .tm-order.btn.slim:not(.selected),.using-pad .tm-objective{display:none}
+  .using-pad .tm-tools .tm-order.btn.slim.selected{width:100%}
+  .using-pad .tm-layout{gap:8px;padding-block:5px}
+  .using-pad .tm-control{gap:3px}
+  .using-pad .tm-pair,.using-pad .tm-groups .rw-pair,.using-pad .tm-quick .tm-order.btn.slim,
+  .using-pad .tm-tools .tm-order.btn.slim,.using-pad .tm-routing .tm-order.btn.slim{min-height:25px;padding-block:2px}
+  .using-pad .tm-plan{font-size:.84rem}
+}
+@media(max-width:639px){
+  .using-pad .tm-map .tm-chart{width:min(100%,max(220px,calc(100vh - 428px)))}
+  .using-pad .tm-header .bar-title .logo{display:none}
 }

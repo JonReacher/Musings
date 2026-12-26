@@ -1,13 +1,14 @@
 import {$,btn,head,esc,ico,toast,key} from './ui.js'
 import {checkMission,clamp,diff,lerp,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint} from './sim.js'
-import {actions,targeted,MAX_STOPS} from './orders.js'
+import {actions,canStage,MAX_STOPS} from './orders.js'
+import {applyCommand,commandTypes} from './commands.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-const VERSION=2,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const VERSION=3,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9
 const refusals={
@@ -86,19 +87,6 @@ export function decodeInput(data){
   return {seq,x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
     pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8)}
 }
-function applyCommand(sim,cmd,args){
-  // Accept order targets, never actor positions, outcomes or arbitrary calls.
-  if(sim.status!=='live'||!Array.isArray(args))return
-  if(cmd==='reload'){sim.reload(1);return}
-  if(cmd==='interact'){sim.interact(1);return}
-  if(cmd!=='order')return
-  const [group,id,p,queue]=args
-  if(![0,1,2].includes(group)||!oneOf(id,actions,null)||id.startsWith('@'))return
-  const pt=sanitizePoint(p)
-  if(!pt&&targeted.includes(id))return
-  if(pt&&Number.isSafeInteger(p.id))pt.id=p.id
-  sim.order(1,group,id,pt,queue===true)
-}
 const quant=(v,s=100)=>Math.round((v||0)*s)
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
@@ -122,9 +110,14 @@ function readOrders(raw){
   o.mark=sanitizePoint(raw.mark);o.until=num(raw.until,0,1e8)
   o.points=readStops(raw.points);o.draft=readStops(raw.draft)
   o.completed=Math.floor(num(raw.completed,0,MAX_STOPS))
-  if(raw.staged&&oneOf(raw.staged.cmd,actions,null)){
+  if(raw.staged&&canStage(raw.staged.cmd)){
     o.staged={cmd:raw.staged.cmd,p:sanitizePoint(raw.staged.p)}
+    if(o.staged.cmd==='focus'&&o.staged.p){
+      if(Number.isSafeInteger(raw.staged.p.id))o.staged.p.id=raw.staged.p.id
+      if(raw.staged.quick===true)o.staged.quick=true
+    }
     if(o.staged.cmd==='moveRoute')o.staged.points=readStops(raw.staged.points)
+    if(o.staged.cmd==='pauseRoute')o.staged.paused=!!raw.staged.paused
   }
   if(Number.isInteger(raw.target))o.target=raw.target
   return o
@@ -525,7 +518,7 @@ export class Online {
           this.lastSeq=data.seq;this.queue.push(data)
           if(this.queue.length>(this.relay?18:MAX_QUEUE)&&this.queue.shift().fire)this.queue[0].fire=true
         }
-      }else if(p.t==='action'&&this.allowAction())applyCommand(this.app.sim,p.name,p.args)
+      }else if(p.t==='action'&&this.allowAction())applyCommand(this.app.sim,1,p.name,p.args)
     }else if(!host){
       if(p.t==='state'&&this.replica.accept(p)){
         if(!this.streaming&&this.resuming)this.app.input.heading(this.app.sim.players[1])
@@ -635,7 +628,7 @@ export class Online {
     }else notice('Alpha lead  /  Waiting for Bravo to load…',1900)
   }
   command(type,args){
-    if(!this.connected||!this.streaming||this.role!=='guest'||!['reload','interact','order'].includes(type))return
+    if(!this.connected||!this.streaming||this.role!=='guest'||!commandTypes.includes(type))return
     send(this.partner,{t:'action',name:type,args,session:this.session})
   }
   sendState(){

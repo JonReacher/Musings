@@ -53,11 +53,19 @@ export function acquire(sim,p,yaw=p.yaw,pitch=p.pitch,extra=0) {
   const {hit,head,t}=contact(sim.world,from,to,sim.guards,extra)
   return hit?{hit,head,d:145*t}:null
 }
+// Identification can use an exposed head (as in assisted contact). A shot
+// needs the same lower line of sight that engage() checks before firing.
+export const seesGuard=(world,u,g)=>world.visible(u,g,eye(u),eye(g)-.1)
+export const focusShot=(world,u,g)=>g?.hp>0&&dist2(u,g)<60**2&&world.visible(u,g,eye(u),eye(g)-.32)
 export function lookPoint(sim,p,yaw=p.yaw,pitch=p.pitch){
   const found=acquire(sim,p,yaw,pitch,.43)
   if(found)return {...pos(found.hit.x,found.hit.z),id:found.hit.id}
   const r=aimRay(sim.world,p,yaw,pitch,95)
-  return pos(clamp(r.x,-79,79),clamp(r.z,-79,79))
+  const mark=pos(clamp(r.x,-79,79),clamp(r.z,-79,79))
+  // Keep a bearing for Watch and the map, but distinguish it from an
+  // actual destination. Looking into the sky must not send a pair 95 m.
+  if(r.range>=95||mark.x!==r.x||mark.z!==r.z)mark.offMap=true
+  return mark
 }
 const offset=(p,rgt,back,h)=>pos(p.x+Math.cos(h)*rgt-Math.sin(h)*back,p.z+Math.sin(h)*rgt+Math.cos(h)*back)
 function formationPoint(p,j,f,advance=false) {
@@ -184,7 +192,7 @@ export class Mission {
     const loc=sanitizePoint(p),leader=this.players[side]
     if(!loc||!leader||leader.hp<=0)return
     let g=this.units[p.id]
-    const valid=g&&g.role==='guard'&&g.hp>0&&dist2(g,p)<9&&this.world.visible(leader,g,eye(leader))
+    const valid=g&&g.role==='guard'&&g.hp>0&&dist2(g,p)<9&&seesGuard(this.world,leader,g)
     if(valid)g.known=14
     this.pings[side]={...loc,kind,life:12,id:valid?g.id:null}
     this.emit('ping',{side,enemy:!!valid});this.message(leaders[side]+(kind==='danger'?' marked danger':kind==='rally'?' set a rally point':valid?' marked a guard':' marked a position'))
@@ -425,7 +433,7 @@ export class Mission {
   squadTarget(a,o){
     if(o.mode==='focus'){
       const g=this.units[o.target]
-      return g?.hp>0&&dist2(a,g)<60**2&&this.world.visible(a,g,eye(a),eye(g)-.2)?g:null
+      return focusShot(this.world,a,g)?g:null
     }
     if(o.mode!=='suppress'&&(o.roe==='hold'||o.roe==='sync'||o.roe==='return'&&this.time-this.lastFire[a.side]>7))return null
     let best=Infinity,which=null

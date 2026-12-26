@@ -171,6 +171,71 @@ test('online commands include synchronized execution across both leaders and spl
   }
 })
 
+test('an Xbox standby is one ordered action, never a transient live move or primed pair',t=>{
+  const [h,g]=deploy(t),point=pos(12,40),s=h.app.sim
+  const start=g.partner.packets.length
+  g.command('standby',[2,'move',point,false])
+  const sent=g.partner.packets.slice(start)
+  assert.equal(sent.length,1)
+  assert.equal(sent[0].name,'standby')
+  ticks(h,g,3)
+  for(const client of [h,g]){
+    const [one,two]=client.app.sim.teams[1]
+    assert.deepEqual(two.staged,{cmd:'move',p:point})
+    assert(!two.ready&&!one.staged&&!one.ready)
+    assert.equal(two.mode,'follow')
+    assert.deepEqual(two.points,[])
+  }
+  g.command('standby',[2,'go'])
+  g.command('standby',[2,'move',pos(13,44),true])
+  g.command('standby',[2,'help'])
+  g.command('quick',[0,'go'])
+  g.command('quick',[2,'focus',{...point,id:'abc'}])
+  g.command('quick',[2,'help',{...point,id:3.5}])
+  assert.equal(s.stats.commands,1)
+  assert.deepEqual(s.teams[1][1].staged,{cmd:'move',p:point})
+  assert(s.order(0,0,'go'))
+  ticks(h,g,3)
+  for(const client of [h,g]){
+    const o=client.app.sim.teams[1][1]
+    assert.equal(o.mode,'move')
+    assert.deepEqual(o.points,[point])
+    assert.equal(o.staged,null)
+  }
+})
+
+test('rapid guest Hold and quick Focus respect all newer host orders before a snapshot',t=>{
+  const map=emptyMap()
+  map.items.push(item('guard',12,40))
+  const [h,g]=deploy(t,map),s=h.app.sim,guest=g.app.sim
+  const o=s.teams[1][0],v=s.guards[0],target={x:v.x,z:v.z,id:v.id}
+  g.command('toggleHold',[1])
+  assert.equal(o.mode,'hold')
+  g.command('toggleHold',[1])
+  assert.equal(o.mode,'follow')
+  g.command('order',[1,'free'])
+  h.sendState()
+  g.command('order',[1,'roe'])
+  assert.equal(guest.teams[1][0].roe,'free')
+  assert.equal(o.roe,'sync')
+  g.command('quick',[1,'focus',target])
+  assert.equal(o.mode,'watch')
+  assert.equal(o.roe,'sync')
+  g.command('order',[1,'free'])
+  g.command('order',[1,'stage'])
+  g.command('quick',[1,'focus',target])
+  h.sendState()
+  assert.deepEqual(guest.teams[1][0].staged,{cmd:'focus',p:target,quick:true})
+  g.command('order',[1,'silent'])
+  assert(s.order(0,0,'go'))
+  assert.equal(o.mode,'watch')
+  assert.equal(o.roe,'hold')
+  g.command('order',[1,'focus',target])
+  assert.equal(o.mode,'focus','A deliberate wheel order can engage a specific guard')
+  assert.equal(o.target,target.id)
+  assert.equal(s.teams[0][0].mode,'follow')
+})
+
 test('the host owns shots, ammo, reloads and casualties while Bravo predicts immediate feedback',t=>{
   const [h,g]=deploy(t)
   g.step(dt,{...neutral(),fire:true})
