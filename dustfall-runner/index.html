@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#182632"><link rel="icon" href="data:,"><title>Dustfall · Khepri Basin</title>
+<style>
+@font-face{font-family:Orbitron;src:url(./assets/Orbitron.ttf)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#16212d;color:#fffaf0;font:14px Arial,sans-serif;user-select:none;touch-action:none;overscroll-behavior:none}
+canvas,#hud,#load{position:fixed;inset:0;width:100%;height:100%}canvas{cursor:grab}canvas:active{cursor:grabbing}
+#hud{--pad:clamp(20px,3vw,46px);pointer-events:none;background:linear-gradient(#07151e69,transparent 19%,transparent 74%,#180d0a87),radial-gradient(ellipse at center,transparent 59%,#12091822);text-shadow:0 2px 7px #100e0e82}
+.brand,nav,#keys,.keyset,#progress,#speed,.readout{display:flex;align-items:center}
+.brand,nav,#heading{position:absolute;top:calc(var(--pad) * .8 + env(safe-area-inset-top));height:44px}
+.brand{left:var(--pad);gap:14px}.brand svg{width:49px;color:#ffac69;filter:drop-shadow(0 2px 6px #2223)}
+h1{font:22px/1 Orbitron,sans-serif;letter-spacing:4px;margin:0}
+small{display:block;font: bold 10px/1.1 Arial,sans-serif;letter-spacing:3.4px;margin-top:7px;color:#ffefe2}
+nav{right:var(--pad);gap:12px}button{background:#1019204d;backdrop-filter:blur(9px);border:1px solid #fff6;cursor:pointer;display:grid;place-items:center;color:#fff;border-radius:50%;width:44px;height:44px;pointer-events:auto}
+button:hover{background:#ffffff43}button:active,button.on{background:#cc763c9c}svg{width:20px;height:auto;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.65;fill:none}
+#heading{width:min(31vw,420px);left:50%;transform:translateX(-50%);overflow:hidden;mask-image:linear-gradient(90deg,transparent,black 20%,black 80%,transparent)}
+#heading b{position:absolute;top:0;left:50%;transform:translateX(-50%);font:600 12px monospace;text-align:center;min-width:6px}
+#heading b:after{display:block;content:"";position:absolute;top:20px;height:5px;width:1px;background:#fff9;left:50%}
+#heading b.major:after{height:10px;background:white}
+#heading i{position:absolute;top:34px;left:50%;transform:translateX(-50%);width:0;border:5px solid transparent;border-top:0;border-bottom:7px solid #ffac69}
+#heading em{position:absolute;top:18px;left:50%;width:7px;height:7px;transform:rotate(45deg);background:#8dffff;box-shadow:0 0 8px #5cecfb}
+#keys,#progress,#speed{position:absolute;bottom:calc(var(--pad) * .85 + env(safe-area-inset-bottom));height:46px}
+#keys{left:50%;transform:translateX(-50%);gap:clamp(14px,2vw,34px);white-space:nowrap}
+.keyset{gap:9px;font-weight:500;font-size:14px}
+.keys{display:flex;gap:4px}
+kbd{display:grid;place-items:center;border-radius:5px;font:bold 12px Arial;min-width:26px;height:27px;padding:0 6px;background:#1e171250;border:1px solid #ffffff91;box-shadow:0 1px 2px #0002}
+kbd.on{background:#ffb078;color:#382420;text-shadow:none}
+#progress{left:var(--pad);gap:13px}
+#progress svg{width:26px;color:#a5faff;filter:drop-shadow(0 0 9px #00e5ff99)}
+.label{font:bold 10px Arial;letter-spacing:2.7px;text-transform:uppercase}
+.readout{font:17px Orbitron;letter-spacing:2px;gap:7px;margin-top:4px}.dim{opacity:.67;font:14px monospace}
+#speed{right:var(--pad);flex-direction:column;align-items:flex-end;justify-content:center;gap:8px}
+#speed .readout{margin:0}#speed .dim{font:bold 10px Arial;opacity:.9;letter-spacing:1.5px}
+#bar{width:92px;height:5px;mask-image:repeating-linear-gradient(to right,black 0,black 4px,transparent 4px,transparent 6px);background:#fffcfc55}
+#fill{width:4px;height:100%;background:#ffb06b}
+#toast{position:absolute;bottom:22%;left:50%;transform:translate(-50%,10px);text-align:center;width:max-content;opacity:0;transition:.35s;font:14px Orbitron;letter-spacing:3px;text-transform:uppercase;background:linear-gradient(90deg,transparent,#15263499 30%,#15263499 70%,transparent);padding:16px 55px}
+#toast.visible{opacity:1;transform:translate(-50%,0)}
+#load{display:grid;place-content:center;gap:16px;text-align:center;background:#142530;transition:.3s;letter-spacing:2px}#load.done{opacity:0;pointer-events:none}
+#touch{display:none}#stick,#run{bottom:calc(30px + env(safe-area-inset-bottom));position:absolute;pointer-events:auto}
+#stick{width:114px;height:114px;left:30px;border:1px solid #fff8;border-radius:50%;background:#26242b26;display:grid;place-items:center}
+#nub{height:47px;width:47px;border-radius:50%;border:1px solid white;background:#ffffff54}
+#run{right:30px;width:72px;height:72px;margin-bottom:15px}#run svg{width:32px}
+@media(max-width:1020px){#keys{gap:14px}.keyset:last-child{display:none}h1{font-size:18px}.brand svg{width:40px}small{font-size:9px;letter-spacing:2.5px}}
+@media(pointer:coarse),(max-width:760px){#touch{display:block}#keys,#speed{display:none}#progress{top:calc(80px + env(safe-area-inset-top));height:24px;gap:8px;left:var(--pad)}#progress>div{display:flex;gap:8px;align-items:center}#progress .readout{margin:0;font-size:13px}#progress svg{width:18px}#toast{bottom:32%;font-size:12px}}
+@media(max-width:650px){#heading{display:none}h1{font-size:15px;letter-spacing:2.8px}small{letter-spacing:2px;font-size:8px}.brand{gap:9px}.brand svg{width:35px}nav{gap:7px}button{width:38px;height:38px}}
+</style></head>
+<body><canvas id="world" aria-label="Dustfall. Walk with WASD or arrow keys, hold Shift to run, drag to look around and scroll to zoom."></canvas>
+<div id="hud">
+<div class="brand">
+<svg viewBox="0 0 52 48" stroke="none" style="stroke:none" fill="none"><path fill="currentColor" d="M0 42 24 2h5l9 15-6 4-6-10-18 31zm13 0 13-22 5 8-9 14z"/><path fill="#fff4dc" d="M26 42l13-22 13 22H41l-3-6 3-4-2-3-8 13z"/></svg>
+<div><h1>DUSTFALL</h1><small>KHEPRI BASIN</small></div></div>
+<div id="heading" aria-hidden="true"><i></i></div>
+<nav>
+<button id="sound" aria-label="Enable sound" title="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
+<button id="full" title="Fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path id="corners" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
+</nav>
+<div id="progress"><div><div class="label">Movement</div><div id="state" class="readout">Idle</div></div></div>
+<div id="keys"><div class="keyset"><span class="keys"><kbd id="KeyW">W</kbd><kbd id="KeyA">A</kbd><kbd id="KeyS">S</kbd><kbd id="KeyD">D</kbd></span>Walk</div><div class="keyset"><kbd id="shift">Shift</kbd>Run</div>
+<div class="keyset"><svg viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="7"/><path d="M12 2v8H5m7 0h7"/><path fill="currentColor" d="M6 9q0-6 6-6v6z"/></svg>Drag to look</div>
+<div class="keyset"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path stroke-width="2.6" d="M12 7v4"/></svg>Zoom</div></div>
+<div id="speed"><div class="readout"><span id="value">0.0</span><span class="dim">M/S</span></div><div id="bar"><div id="fill"></div></div></div>
+<div id="touch"><div id="stick" aria-label="Move"><div id="nub"></div></div><button id="run" aria-label="Toggle run"><svg viewBox="0 0 24 24"><circle cx="15" cy="4" r="2"/><path d="m5 10 4-3 5 1 2 4 5 1m-7-5-4 7 5 2-1 5M3 19l5-1 2-3"/></svg></button></div>
+<div id="toast" role="status"></div></div>
+<div id="load"><h1>DUSTFALL</h1><small id="status">ENTERING KHEPRI BASIN</small></div>
+<!-- Character and asset credits in README.md -->
+<script type="module" src="./game.js"></script></body></html>
