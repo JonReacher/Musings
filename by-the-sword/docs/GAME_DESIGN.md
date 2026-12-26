@@ -121,23 +121,23 @@ Before approving a brief, ask who pays, who will carry the weapon and what gives
 
 ### Meeting someone
 
-**Quartermaster Iven sets the portrait style.** Give every character the look of a sculpted 3D game model. Build the brow, cheeks and jaw from broad planes of light and shade. Group hair into shaped locks. Let a raised eyebrow or the set of a mouth carry the expression. Keep pores, individual hairs, fine wrinkles and fabric grain subdued. Give the old smith his years through a heavy brow, a crooked finger and the way he studies an edge over the end of his nose.
+**[Sheet 1](portrait-sheets/Sheet-01.png) sets the portrait style.** Give each customer a reason to be at the forge. Earl rests his weight on a grain sack while he asks about a knife. Sir Beran catches his breath behind a battered shield. Keep the sculpted faces expressive in natural light. Let work and station show in posture, grooming, hands, tools and repairs. A trained fighter can have a crooked nose and cropped, sweat-flattened hair. A noble can wear fine cloth and look her age. Vary expressions and sight lines across the [full sheets](portrait-sheets/README.md). Avoid modern haircuts, glamour poses and uniform grime.
 
-| Quartermaster Iven · approved reference | Nell the factor · approved portrait |
+| Quartermaster Iven | Nell the factor |
 | --- | --- |
-| <img src="../textures/portraits/iven.webp" alt="Quartermaster Iven with sculpted brown hair and a mail collar" width="240"> | <img src="../textures/portraits/nell.webp" alt="Nell with sculpted copper curls, a raised brow and brass scales" width="240"> |
+| <img src="../textures/portraits/iven.webp" alt="Quartermaster Iven with damp brown hair and a mail collar" width="240"> | <img src="../textures/portraits/nell.webp" alt="Nell with sculpted copper curls, a raised brow and brass scales" width="240"> |
 
-| Master blacksmith · approved portrait | Lady Mara · approved portrait |
+| Master blacksmith | Lady Mara |
 | --- | --- |
 | <img src="../textures/portraits/master.webp" alt="The old smith holding his hammer by the hearth" width="240"> | <img src="../textures/portraits/mara.webp" alt="Lady Mara in a blue cloak holding a sealed letter" width="240"> |
 
-| Wren · approved portrait | Iven · approved reference | Wulfric · approved portrait |
+| Wren | Iven | Wulfric |
 | --- | --- | --- |
 | <img src="../textures/portraits/wren.webp" alt="Wren showing a tear in her green cloak" width="240"> | <img src="../textures/portraits/iven.webp" alt="Iven in a mail collar" width="240"> | <img src="../textures/portraits/wulfric.webp" alt="Wulfric looking directly at the player with two cut iron bars in hand" width="240"> |
 
-Use these approved portraits in [the Wharf playtest](../README.md#wren-wulfric-and-second-watch). Wren’s torn cloak explains why the outlaw cares about the guard. Wulfric, the iron merchant, shows the two iron bars he offers at Hrafnaburh.
+Use these portraits in [the Wharf playtest](../README.md#wren-wulfric-and-second-watch). Wren’s torn cloak explains why the outlaw cares about the guard. Wulfric, the iron merchant, shows the two iron bars he offers at Hrafnaburh.
 
-Compare new portraits with Iven at dialogue size. Vary where each person looks. Wulfric meets the player’s eyes as he offers the iron. Save an upward glance for a moment when something draws the speaker’s attention. Nell’s raised brow and brass scales tell us she’s weighing an offer. The master studies the apprentice with one eye half shut, hammer still in hand. Mara holds a sealed letter close to her chest. Keep the same degree of stylization across ages, occupations and social ranks.
+Compare new portraits with Sheet 1 at dialogue size. Vary where each person looks. Wulfric meets the player’s eyes as he offers the iron. Save an upward glance for a moment when something draws the speaker’s attention. Nell looks down at her brass scales as she weighs an offer. The master studies the apprentice with one eye half shut, hammer still in hand. Mara holds a sealed letter close to her chest. Keep the same degree of stylization across ages, occupations and social ranks.
 
 Check the [buyer portraits](CHARACTERS.md#buyer-portraits) in two crops. The circular frame in Customers needs a clear silhouette and expression. The full portrait can tell the rest of the story. Osric brings a carpenter’s square to inspect the nails. Maud watches the hooded hawk on her glove. Wystan studies his old sword belt.
 

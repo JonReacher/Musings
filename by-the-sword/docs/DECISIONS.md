@@ -183,6 +183,8 @@ Save a pending visit in the same write as the [wagon’s arrival](../atlas/map.j
 
 ## 2026-12-20 · Let the conversation reveal the work
 
+**Art direction superseded by [12 portrait sheets](#2026-12-26--12-portrait-sheets).** The conversation decisions still apply.
+
 The player chose the sculpted 3D portrait sample for Iven and Nell. Use the same approach for later still portraits. The journal and board should introduce Iven, credit Lady Mara when the archive supports it and let him describe the job himself. An accepted letter keeps the details for reference.
 
 Let Iven inspect the sword once at handover. Save his praise for the successful patrol report. Reading or skipping the report cannot change the settlement. Keep the full technical diagnosis in inspection. For the [apprenticeship proposal](GAME_DESIGN.md#river-gate-apprenticeship), let an honest week of tool work and a few dagger sales establish the smith before offering a sword commission. Specific days and quantities need playtesting.
@@ -757,3 +759,9 @@ The owner selected the [open-book Guild Ledger](ux-examples/reference-images/UX-
 ## 2026-12-26 · Collector illustrations
 
 Use the [same preview](../exchange-book.ts) for a collector’s lesson, a regional drawing and an owned style. A preview must leave the offer, silver, weapon and drawing ownership untouched. Successful barter files the exact style in the existing archive.
+
+## 2026-12-26 · 12 portrait sheets
+
+[Sheet 1](portrait-sheets/Sheet-01.png) replaces Iven as the visual reference for the entire cast, including the five story portraits the December 20 decisions originally preserved. The player chose Earl leaning on his sack. Posture, grooming, age and tools should help a smith understand who is asking for work. Keep the varied expressions and natural wear in the [portrait guide](GAME_DESIGN.md#meeting-someone).
+
+Keep the [source sheets and export order](portrait-sheets/README.md) together under docs. The [game portraits](../textures/portraits/) retain their IDs and dimensions so that the same people appear in existing careers. The master keeps his six distinct lesson reactions. Check both fallback paths with the [portrait test](../portrait-assets.browser.test.cjs).

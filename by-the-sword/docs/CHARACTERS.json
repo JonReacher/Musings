@@ -2556,7 +2556,7 @@
       "status": "Repeat buyer",
       "scriptName": "Nell the factor",
       "keep": "Preserve the guided ore purchase, Market day dagger, Ashwick introduction and charcoal purchases on two days as a route to Wulfric.",
-      "portrait": "Copper curls, raised brow and brass scales.",
+      "portrait": "Copper curls under linen and brass scales.",
       "sources": [
         "customers.ts",
         "career.ts",
@@ -2609,7 +2609,7 @@
         "Dagger"
       ],
       "sex": "Female",
-      "portraitBasis": "Approved",
+      "portraitBasis": "Sheet 10",
       "buyingFor": "Cloth stall and tools for opening bales"
     },
     {
@@ -3051,7 +3051,7 @@
         "Dagger"
       ],
       "sex": "Male",
-      "portraitBasis": "Approved",
+      "portraitBasis": "Sheet 10",
       "buyingFor": "Iron crates, samples and his crew"
     },
     {
@@ -3500,7 +3500,7 @@
       "status": "Repeat buyer",
       "scriptName": "Quartermaster Iven",
       "keep": "First Light favours reach, straight blade, short guard, flax and stepped pommel. Preserve the patrol report, Tide Line and Second Watch. Match set tiers and keep paired daggers within 0.05 kg.",
-      "portrait": "Sculpted brown hair and mail collar.",
+      "portrait": "Damp brown hair and mail collar.",
       "sources": [
         "customers.ts",
         "career.ts",
@@ -3551,7 +3551,7 @@
         "Sword"
       ],
       "sex": "Male",
-      "portraitBasis": "Approved",
+      "portraitBasis": "Sheet 10",
       "buyingFor": "River guard patrol and relief"
     },
     {
@@ -5196,7 +5196,7 @@
         "Dagger"
       ],
       "sex": "Female",
-      "portraitBasis": "Approved",
+      "portraitBasis": "Sheet 10",
       "buyingFor": "Private boot knives and a matched pair"
     },
     {
@@ -5770,7 +5770,7 @@
         "Sword"
       ],
       "sex": "Female",
-      "portraitBasis": "Approved",
+      "portraitBasis": "Sheet 10",
       "buyingFor": "Her brother, family and escort"
     },
     {
