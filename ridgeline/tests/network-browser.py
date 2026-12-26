@@ -126,9 +126,27 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("testGame.sim.teams[1][0].mode==='hold'")
         assert page.evaluate("testGame.sim.teams[1][1].mode==='follow'")
-        assert page.evaluate("testGame.sim.players[1].z<55")
+        assert page.evaluate("testGame.sim.players[1].z<testGame.sim.players[1].home.z-1")
     assert b.evaluate("testGame.hud.log.some(m=>m.text.includes('Hold fire'))")
-    print("Invitation, controller code, approval, readiness, launch and two-player orders passed.")
+    b.evaluate("""()=>{
+      const g=testGame
+      g.input.keys.clear()
+      for(const [x,z] of [[23,59.5],[26,54],[25,49]])g.order("route",{x,z})
+    }""")
+    flush(a, b)
+    for page in (a, b):
+        page.evaluate("advance()")
+        flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("testGame.sim.teams[1][0].draft.length===3 && testGame.sim.teams[1][0].mode==='hold'")
+    b.evaluate("testGame.order('moveRoute')")
+    flush(a, b)
+    for page in (a, b):
+        page.evaluate("advance()")
+        flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("testGame.sim.teams[1][0].points.length===3 && !testGame.sim.teams[1][0].draft.length")
+    print("Invitation, controller code, approval, readiness, launch and shared route planning passed.")
 
 
 if __name__ == "__main__":

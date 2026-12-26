@@ -28,19 +28,32 @@ function walk(s,side,goal,r=.18,crouch=true){
   assert.ok(s.status==='won'||dist(p,goal)<Math.max(.22,r))
 }
 
-test('First Light remains solvable in full stealth without firing or teleporting',()=>{
+test('First Light requires help and can be completed silently with one pair',()=>{
   const s=new Mission(firstLight)
   s.order(0,0,'hold')
   s.order(0,0,'silent')
   s.inputs[0].crouch=true
-  run(s,11.25)
+  run(s,11)
+  s.order(0,1,'tight')
+  s.order(0,1,'column')
+  s.order(0,1,'follow')
   const approach=[[-48,35],[-54,14],[-52,-28],[-38,-49],[-12,-52],[0,-35],
     [1.5,-24],[4.5,-20.6],[4.6,-16.1]]
   for(const [x,z] of approach)walk(s,0,pos(x,z))
   walk(s,0,s.prisoner,3.2)
+  assert.equal(s.nextInteraction(0)?.action,'needHelp')
+  s.interact(0)
+  assert.equal(s.saved,false)
+  s.order(0,1,'slip',pos(5.1,-14.65))
+  run(s,1.5)
   assert.equal(s.nextInteraction(0)?.action,'vip')
   s.interact(0)
+  assert.equal(s.release.helper,s.squads[0][0].id)
+  run(s,1)
+  assert.equal(s.saved,false)
+  run(s,1)
   assert.equal(s.saved,true)
+  s.order(0,1,'follow')
   for(const [x,z] of approach.slice(0,-1).reverse())walk(s,0,pos(x,z))
   walk(s,0,s.extract)
   run(s,4)
@@ -54,7 +67,7 @@ test('First Light remains solvable in full stealth without firing or teleporting
 })
 
 test('Two leaders each get four soldiers. Bravo can rescue and hand over the escort to Alpha',()=>{
-  const s=new Mission(quiet(),{coop:true})
+  const s=new Mission({...quiet(),teamRescue:false},{coop:true})
   assert.deepEqual(s.squads.map(pair=>pair.length),[4,4])
   assert.equal(s.friendlies.length,10)
   for(let side=0;side<2;side++)s.order(side,0,'hold')
@@ -141,6 +154,9 @@ test('Aimed shots, guard tags and reloads respect line of sight, head height and
   assert.equal(s.teams[0][0].roe,'return')
   assert.equal(s.teams[0][1].roe,'free')
   assert.equal(p.ammo,29)
+  s.inputs[0].fire=false
+  assert.equal(s.rounds.length,1)
+  s.step(step)
   assert.equal(g.hp,0)
   assert.equal(s.stats.hits,1)
   s.inputs[0].fire=false
@@ -174,7 +190,11 @@ test('Squads keep independent plans until either leader gives Execute',()=>{
   assert.equal(b[0].mode,'hold')
   assert.equal(b[1].points.length,2)
   assert.ok(b[1].points[0].x>23)
+  s.order(0,1,'route',dest)
   s.order(0,1,'route',second)
+  assert.deepEqual(a[0].points,[dest])
+  assert.deepEqual(a[0].draft,[dest,second])
+  assert.equal(s.order(0,1,'moveRoute'),true)
   assert.equal(a[0].points.length,2)
   run(s,24)
   for(const [side,k,pos] of [[0,0,second],[1,1,other]]){
@@ -193,6 +213,10 @@ test('Six-stop route cap, cancel and unsupported orders leave the active route i
   s.order(0,1,'clear')
   s.order(0,0,'go')
   assert.equal(o.staged,null)
+  assert.equal(o.points.length,0)
+  assert.equal(o.draft.length,6)
+  assert.equal(s.order(0,1,'moveRoute'),true)
+  assert.equal(o.draft.length,0)
   assert.equal(o.points.length,6)
   assert.equal(s.order(0,-1,'hold'),false)
   assert.equal(s.order(0,1,'@movement'),false)
@@ -260,4 +284,113 @@ test('Navigation around obstacles and formation spacing keep live actors on pass
     assert.ok(nodes.length)
     for(const q of nodes){assert.ok(s.world.clear(a,q,.349));a=q}
   }
+})
+
+test('Both covered starts hide every friendly from every guard',()=>{
+  const s=new Mission(firstLight,{coop:true})
+  for(const u of s.friendlies)for(const g of s.guards){
+    assert(!s.world.visible(u,g,u.crouch?1.05:1.62,1.62),u.id+' exposed to guard '+g.id)
+  }
+})
+
+test('The opening route waits for Move route, pauses in place, then reaches each stop in sequence',()=>{
+  const s=new Mission(firstLight),o=s.teams[0][0]
+  const start=s.squads[0].map(u=>pos(u.x,u.z))
+  s.order(0,0,'hold')
+  const stops=[pos(-6,60),pos(-.6,57),pos(-.6,51)]
+  for(const p of stops)assert(s.order(0,1,'route',p))
+  assert(!s.order(0,1,'route',pos(-7,-16)),'the chapel is blocked')
+  assert.deepEqual(o.draft,stops)
+  assert(!s.order(0,0,'go'))
+  run(s,5)
+  assert(s.squads[0].every((u,i)=>!dist(u,start[i])))
+  assert(s.order(0,0,'moveRoute',pos(14,9)))
+  assert.deepEqual(o.points,stops)
+  assert(!o.draft.length)
+  run(s,1)
+  s.order(0,1,'pauseRoute')
+  const frozen=s.squads[0].map(u=>pos(u.x,u.z))
+  run(s,2)
+  assert(s.squads[0].every((u,i)=>!dist(u,frozen[i])))
+  s.order(0,1,'pauseRoute')
+  let completed=0
+  for(let i=0;i<270;i++){
+    s.step(step)
+    if(o.completed!==completed){
+      assert.equal(o.completed,completed+1)
+      assert(s.squads[0].slice(0,2).every(u=>dist(u,stops[completed])<2.1))
+      completed++
+    }
+  }
+  assert.equal(completed,3)
+  assert.equal(o.mode,'hold')
+  assert(s.squads[0].slice(2).every((u,i)=>!dist(u,start[i+2])))
+})
+
+test('Planning preserves a medic task, active path, fire rule and an independent standby copy',()=>{
+  const s=field([],{coop:true}),o=s.teams[0][0]
+  const first=pos(0,30),second=pos(0,22)
+  s.order(0,1,'silent')
+  s.order(0,1,'move',first)
+  s.squads[0][3].hp=0
+  s.order(0,1,'help')
+  const medic=s.squads[0].find(a=>a.rescue!=null)
+  assert(medic)
+  run(s,.1)
+  const previous=medic.path
+  s.order(0,1,'stage')
+  s.order(0,1,'move',first,true)
+  s.order(0,1,'route',second)
+  assert(o.ready)
+  s.order(0,1,'moveRoute')
+  s.order(0,1,'undoPoint')
+  assert.deepEqual(o.staged.points,[first,second])
+  assert.equal(medic.rescue,s.squads[0][3].id)
+  assert.equal(previous,medic.path)
+  assert.deepEqual(o.points,[first])
+  assert(s.order(1,0,'go'))
+  assert.deepEqual(o.points,[first,second])
+  assert.deepEqual(o.draft,[first])
+  assert.equal(o.roe,'hold')
+  s.order(0,1,'hold')
+  assert.deepEqual(o.draft,[first])
+  assert(!o.points.length)
+  s.order(0,1,'clearDraft')
+  assert(!o.draft.length)
+})
+
+test('A downed helper or a leader leaving range interrupts release. Revive and retry succeed',()=>{
+  const m=emptyMap()
+  m.teamRescue=true
+  const s=new Mission(m)
+  s.order(0,0,'hold')
+  const p=s.players[0],a=s.squads[0][0]
+  Object.assign(p,pos(2,-12))
+  Object.assign(a,pos(1,-13))
+  s.interact(0);run(s,.75)
+  assert.equal(s.release.helper,a.id)
+  s.damage(p,a,100);s.step(step)
+  assert(!s.release&&!s.saved)
+  assert.equal(s.nextInteraction(0).action,'revive')
+  s.interact(0);s.interact(0)
+  run(s,1.2)
+  p.z=-9;s.step(step)
+  assert(!s.release&&!s.saved)
+  p.z=-12;s.interact(0)
+  run(s,1.5);s.interact(0)
+  assert(!s.saved)
+  run(s,.5)
+  assert(s.saved&&s.escort===0)
+  assert.equal(s.events.filter(e=>e.type==='rescue').length,1)
+})
+
+test('A helper behind a wall is out of reach even inside the interaction radius',()=>{
+  const m=emptyMap()
+  m.teamRescue=true;m.items.push(item('wall',2,-15))
+  const s=new Mission(m)
+  Object.assign(s.players[0],pos(2,-12.5))
+  Object.assign(s.squads[0][0],pos(2,-16))
+  assert.equal(s.nextInteraction(0).action,'needHelp')
+  s.interact(0)
+  assert(!s.saved&&!s.release)
 })

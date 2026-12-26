@@ -1,4 +1,4 @@
-# Ridgeline performance audit
+# Ghost Commander performance audit
 
 For a demo, use **Automatic**, **Balanced** and **Adaptive resolution**. If the machine still struggles, try **Performance**. Press **F3** to inspect the active renderer, frame rate and internal resolution.
 

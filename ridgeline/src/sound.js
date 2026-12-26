@@ -5,7 +5,7 @@ import reload from '../assets/reload.mp3'
 import foot from '../assets/foot.mp3'
 import radio from '../assets/radio.mp3'
 import {dist,bearing,diff,clamp} from './world.js'
-const radioLines={move:0,route:0,slip:0,push:0,hold:1,follow:2,arrive:3,free:4,silent:5,return:6,sync:7,watch:8,suppress:9,flankL:10,flankR:11,sneak:12,stage:13,go:14,cover:16,help:17,focus:18,rescue:19,alarm:20,revive:21}
+const radioLines={move:0,moveRoute:0,slip:0,push:0,hold:1,follow:2,arrive:3,free:4,silent:5,return:6,sync:7,watch:8,suppress:9,flankL:10,flankR:11,sneak:12,stage:13,go:14,cover:16,help:17,focus:18,rescue:19,alarm:20,revive:21}
 const offsets=[.02,.23,.19,.13,.12,.19,.16,.21,.14,.51,.34,.36,.07,.18,.18,.6,.46,.19,.31,.41,.66,.42]
 export class Sound {
   constructor(app){this.app=app;this.buffers={};this.walk=0;this.voicing=0}
@@ -59,7 +59,7 @@ export class Sound {
   event(e){
     const {sim,side}=this.app
     if(e.side!=null&&e.side!==-1&&e.side!==side&&e.type!=='ping'&&e.type!=='rescue')return
-    if(e.type==='order'){this.tick(true);this.voice(e.cmd);return}
+    if(e.type==='order'){this.tick(true);if(!['route','undoPoint','clearDraft','pauseRoute'].includes(e.cmd))this.voice(e.cmd);return}
     if(e.type==='ping')this.tick(true)
     if(['arrive','rescue','alarm'].includes(e.type))this.voice(e.type)
     const u=sim.units[e.id],p=sim.players[side]

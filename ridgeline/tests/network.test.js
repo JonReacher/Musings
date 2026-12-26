@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot} from '../src/network.js'
-import {Mission,neutral} from '../src/sim.js'
-import {checkMission,defaultMap,emptyMap,dist} from '../src/world.js'
+import {Mission,neutral,up} from '../src/sim.js'
+import {checkMission,defaultMap,emptyMap,dist,item,at,pos} from '../src/world.js'
 
 // An in-memory, ordered transport exercises the same lobby, map, packet,
 // prediction and simulation code as each remote WebRTC data channel.
@@ -139,7 +139,8 @@ test('two simultaneous private lobbies have separate maps, actors, orders and re
     const {teams,pings}=n.app.sim
     assert.equal(teams[0][0].mode,'follow')
     assert.equal(teams[1][0].mode,'hold');assert.equal(teams[1][0].roe,'hold')
-    assert.equal(teams[1][1].mode,'move');assert.equal(teams[1][1].points.length,2)
+    assert.equal(teams[1][1].mode,'move');assert.deepEqual(teams[1][1].points,[{x:3,z:22}])
+    assert.deepEqual(teams[1][1].draft,[{x:3,z:10}])
     assert.equal(pings[1].kind,'rally');assert.equal(pings[1].x,8)
   }
   for(const n of [h2,g2]){
@@ -318,4 +319,69 @@ test('a custom map cannot bypass editor validation during the transfer',t=>{
   assert.match(g.lastError,/invalid mission/)
   assert.equal(h.partner,null)
   assert(!g.approved&&!h.approved)
+})
+
+test('Guest sees one predicted shot and exactly one later impact and hit from the host',t=>{
+  const m=emptyMap()
+  m.items.push(item('guard',12,-44))
+  const [host,guest]=deploy(t,m)
+  const s=host.app.sim,g=guest.app.sim
+  const p=s.players[1],target=s.guards[0]
+  const pitch=Math.atan2(up(target)-.4-up(p),dist(p,target))
+  ticks(host,guest,1,{...neutral(),pitch,aim:true,fire:true})
+  assert.equal(s.stats.hits,0)
+  assert.equal(g.events.filter(e=>e.type==='shot'&&e.predicted).length,1)
+  assert.equal(s.rounds.length,1)
+  ticks(host,guest,7)
+  assert.equal(g.rounds.length,0)
+  assert.equal(g.stats.hits,1)
+  assert.equal(g.guards[0].hp,32)
+  for(const type of ['shot','impact','damage'])assert.equal(g.events.filter(e=>e.type===type).length,1,type)
+  assert.equal(g.events.find(e=>e.type==='damage').by,p.id)
+})
+
+test('Co-op leaders can free the scout together and see the same progress',t=>{
+  const m=emptyMap()
+  m.teamRescue=true
+  Object.assign(at(m,'alpha'),pos(0,2.5))
+  Object.assign(at(m,'bravo'),pos(0,-2.5))
+  Object.assign(at(m,'prisoner'),pos(0,0))
+  const [host,guest]=deploy(t,m)
+  host.app.sim.order(0,0,'hold')
+  guest.command('order',[0,'hold'])
+  guest.command('interact',[])
+  ticks(host,guest,30)
+  for(const {app:{sim}} of [host,guest]){
+    assert(!sim.saved)
+    assert.equal(sim.release.helper,sim.players[0].id)
+    assert.equal(sim.release.side,1)
+    assert(Math.abs(sim.release.elapsed-1)<.001)
+  }
+  ticks(host,guest,30)
+  for(const {app:{sim}} of [host,guest]){
+    assert.equal(sim.release,null)
+    assert(sim.saved&&sim.escort===1)
+  }
+})
+
+test('Rejoining restores a paused route, a frozen standby plan and a newer draft independently',t=>{
+  const [h,g]=deploy(t)
+  const first=pos(12,30),second=pos(14,24),third=pos(17,24)
+  for(const [cmd,p] of [['move',first],['pauseRoute'],['route',second],['stage'],['moveRoute'],['route',third]]){
+    g.command('order',[1,cmd,p])
+  }
+  ticks(h,g,4)
+  g.destroy()
+  const fresh=join(t,h)
+  h.accept();fresh.setReady();h.start()
+  const state=()=>fresh.app.sim.teams[1][0]
+  assert(state().paused)
+  assert.deepEqual(state().points,[first])
+  assert.deepEqual(state().staged.points,[second])
+  assert.deepEqual(state().draft,[second,third])
+  h.app.sim.order(0,0,'go')
+  ticks(h,fresh,2)
+  assert(!state().paused)
+  assert.deepEqual(state().points,[second])
+  assert.deepEqual(state().draft,[second,third])
 })

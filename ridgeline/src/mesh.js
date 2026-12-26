@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {PI} from './world.js'
 
 // CPU batch builder. Static meshes share a single material, with colours in sRGB.
 const boxGeo=new T.BoxGeometry(), ball=new T.IcosahedronGeometry(1,0), sphere=new T.IcosahedronGeometry(1,1)
@@ -30,7 +29,7 @@ function cylinder(top,n,open=false){
   return cyl.get(key)
 }
 const axis=new T.Vector3(0,1,0),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),q=new T.Quaternion(),e=new T.Euler(),t=new T.Matrix4()
-export const rad=n=>n*PI/180
+export const rad=n=>n*Math.PI/180
 export const tint=(rgb,k)=>(Math.min(255,(rgb>>16)*k)<<16)|(Math.min(255,((rgb>>8)&255)*k)<<8)|Math.min(255,(rgb&255)*k)|0
 export class Batch {
   constructor(){

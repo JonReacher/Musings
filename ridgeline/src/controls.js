@@ -155,6 +155,8 @@ export class Controls{
     }
     if(code==='Tab'||code==='KeyM'){app.toggleMap();return}
     if(!live){
+      if(code==='KeyR')app.order('moveRoute')
+      if(code==='Backspace'){e.preventDefault();app.order('undoPoint')}
       if(code==='KeyG')app.order('go')
       if(code==='KeyT')app.order('roe')
       if(code==='KeyH')app.hold()
@@ -344,6 +346,7 @@ export class Controls{
         if(press(13))app.hold()
         if(map){
           app.mapUI.move(axes,dt)
+          if(press(10))app.order('moveRoute')
           if(press(0)||press(2))app.mapUI.issue(press(2))
           if(press(3))app.mapUI.cycle(1)
         }else{

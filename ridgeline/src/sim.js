@@ -1,30 +1,35 @@
 import {World, at, actors, clamp, lerp, height, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
 
 import {issue} from './commands.js'
+import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
+import {coverSpot,peekSpot} from './tactics.js'
+export {eye,base,up}
 export const leaders=['Alpha','Bravo']
 export const names=[['Vega','Pike','Sato','Reed'],['Vale','Knox','Moss','Dunn']]
+const callSign=u=>u.role==='leader'?leaders[u.side]+' lead':names[u.side][u.slot]
 export const groups=['All four','Pair 1','Pair 2']
 export const modes={follow:'Follow',hold:'Hold',move:'Move',watch:'Watch',suppress:'Suppress',focus:'Focus'}
 export const roes={hold:'Hold fire',return:'Return fire',free:'Weapons free',sync:'On my shot'}
 export const formations={wedge:'Wedge',line:'Line',column:'Column'}
 export const RELOAD=2.15, EXFIL=4.8
-export const eye=u=>u.hp<=0?.46:u.crouch?1.05:1.62
-export const base=u=>height(u.x,u.z)
-export const up=u=>base(u)+eye(u)
 export const cycle=(choices,value)=>choices[(choices.indexOf(value)+1)%choices.length]
 export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false})
 export const groupOf=(unit)=>Math.floor(unit.slot/2)
 const pairsFor=g=>g===0?[0,1]:[g-1]
-export const orders=()=>({mode:'follow',roe:'return',formation:'wedge',spacing:1,sneak:false,staged:null,ready:false,points:[],mark:null,until:0})
+export const orders=()=>({mode:'follow',roe:'return',formation:'wedge',spacing:1,sneak:false,staged:null,ready:false,points:[],draft:[],completed:0,paused:false,assault:false,mark:null,until:0})
 export const LEVELS={scout:'Scout',regular:'Regular',veteran:'Veteran'}
 export const sanitizePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?pos(clamp(p.x,-79,79),clamp(p.z,-79,79)):null
 export const VITALS={scout:[.75,.65,.75],regular:[1,1,1],veteran:[1.22,1.4,1.35]}
+
+const turn=(u,yaw,dt,speed=120*PI/180)=>{u.yaw+=clamp(diff(yaw,u.yaw),-speed*dt,speed*dt)}
+function lowerRifle(u){u.aim=false;u.aimTarget=null;u.settle=0}
 
 function unit(id,role,side,slot,p,yaw){
   return {id,role,side,slot,x:p.x,z:p.z,yaw,pitch:0,hp:100,ammo:30,reserve:150,
     reload:0,cool:0,flash:0,hit:0,hurtAngle:0,crouch:false,moving:0,aim:false,sprinting:false,down:0,revive:0,
     alert:0,stress:0,noticed:0,known:0,firedUntil:0,target:null,phase:'idle',last:null,home:pos(p.x,p.z),heading:yaw,patrol:p.to||null,patrolOut:true,
-    path:[],routeTime:0,look:0,focus:0,wait:0,step:0}
+    path:[],routeTime:0,look:0,focus:0,wait:0,step:0,aimTarget:null,settle:0,
+    shelter:null,coverAfter:0,threat:null,sighted:false}
 }
 // Shared deterministic movement is also used for guest-side input prediction.
 export function movePlayer(world,p,i,dt){
@@ -40,25 +45,13 @@ export function movePlayer(world,p,i,dt){
 export function aimRay(world,p,yaw=p.yaw,pitch=p.pitch,range=130) {
   const a=point(p,yaw,range)
   const ya=up(p),yb=ya+Math.tan(pitch)*range
-  let t=Math.min(world.trace(p,a,ya,yb,0,true),1)
-  for(let u=1/range;u<t;u+=1/range){
-    if(lerp(ya,yb,u)<=height(lerp(p.x,a.x,u),lerp(p.z,a.z,u))){t=u;break}
-  }
+  const t=Math.min(world.trace(p,a,ya,yb),1)
   return {x:lerp(p.x,a.x,t),z:lerp(p.z,a.z,t),y:lerp(ya,yb,t),range:range*t}
 }
 export function acquire(sim,p,yaw=p.yaw,pitch=p.pitch,extra=0) {
-  const s=Math.sin(yaw), c=Math.cos(yaw),sy=Math.tan(pitch),y0=up(p)
-  let min=145,hit=null,head=false
-  for(const g of sim.guards){
-    if(g.hp<=0)continue
-    const x=g.x-p.x,z=g.z-p.z,d=x*s-z*c
-    if(d<.12||d>min||Math.abs(x*c+z*s)>(.39+extra))continue
-    const y=y0+sy*d-base(g)
-    if(y<-.04-extra||y>eye(g)+.26+extra)continue
-    if(!sim.world.visible(p,g,eye(p),y))continue
-    min=d;hit=g;head=y>eye(g)-.22
-  }
-  return hit?{hit,head,d:min}:null
+  const from={x:p.x,z:p.z,y:up(p)},to={...point(p,yaw,145),y:from.y+Math.tan(pitch)*145}
+  const {hit,head,t}=contact(sim.world,from,to,sim.guards,extra)
+  return hit?{hit,head,d:145*t}:null
 }
 export function lookPoint(sim,p,yaw=p.yaw,pitch=p.pitch){
   const found=acquire(sim,p,yaw,pitch,.43)
@@ -82,8 +75,8 @@ export class Mission {
     this.players=[];this.squads=[[],[]];this.guards=[];this.units=[];this.teams=[[orders(),orders()],[orders(),orders()]]
     this.inputs=[neutral(),neutral()];this.pings=[null,null];this.lastFire=[-100,-100]
     this.stats={shots:0,hits:0,neutralized:0,alarms:0,revives:0,commands:0}
-    this.events=[];this.alertUntil=0;this.danger=0;this.noise=0;this.seen=false
-    this.extract=at(map,'extract');this.saved=false;this.escort=null;this.progress=0
+    this.events=[];this.rounds=[];this.alertUntil=0;this.danger=0;this.noise=0;this.seen=false
+    this.extract=at(map,'extract');this.saved=false;this.escort=null;this.progress=0;this.release=null
     const add=(...args)=>{const u=unit(this.units.length,...args);this.units.push(u);return u}
     for(let side=0;side<(coop?2:1);side++){
       const start=at(map,side===0?'alpha':'bravo')
@@ -114,29 +107,67 @@ export class Mission {
   emit(type,data={}){this.events.push({type,...data});if(this.events.length>160)this.events.shift()}
   message(text,side=-1){this.emit('msg',{text,side})}
   objective(){return this.saved?this.extract:this.prisoner}
+  inReach(person,other){
+    return person?.hp>0&&dist2(person,other)<3.35**2&&this.world.visible(person,other,eye(person),.7)
+  }
+  canHelp(u){
+    return u&&u.side<2&&u.rescue==null&&this.inReach(u,this.prisoner)
+  }
+  releaseLabel(){
+    const u=this.units[this.release.helper]
+    return callSign(u)+' freeing scout · '+Math.min(100,Math.floor(this.release.elapsed*50))+'%'
+  }
   nextInteraction(side){
     const p=this.players[side]
     if(!p||p.hp<=0)return null
-    const close=u=>dist2(p,u)<3.35**2&&this.world.visible(p,u,eye(p),.7)
-    const other=this.friendlies.find(u=>u.hp<=0&&close(u))
-    if(other)return {action:'revive',u:other,label:'Revive '+(other.role==='leader'?leaders[other.side]+' lead':names[other.side][other.slot])}
+    const other=this.friendlies.find(u=>u.hp<=0&&this.inReach(p,u))
+    if(other)return {action:'revive',u:other,label:'Revive '+callSign(other)}
     const v=this.prisoner
-    if(close(v))return {action:'vip',u:v,label:!this.saved?'Free prisoner':this.escort===side?'Ask prisoner to wait':'Lead prisoner'}
-    return null
+    if(!this.inReach(p,v))return null
+    if(!this.saved&&this.map.teamRescue){
+      if(this.release)return {action:'busy',label:this.releaseLabel()}
+      let helper=null
+      for(const u of this.friendlies){
+        if(u!==p&&this.canHelp(u)&&(!helper||dist2(u,v)<dist2(helper,v)))helper=u
+      }
+      if(!helper)return {action:'needHelp',label:'Bring a teammate to the scout'}
+      return {action:'vip',u:v,helper,label:'Free scout with '+callSign(helper)+' · 2 s'}
+    }
+    return {action:'vip',u:v,label:!this.saved?'Free prisoner':this.escort===side?'Ask prisoner to wait':'Lead prisoner'}
+  }
+  releaseScout(side){
+    this.release=null;this.saved=true;this.escort=side
+    this.prisoner.crouch=false;this.prisoner.routeTime=0
+    this.message('Prisoner free  /  Reach extraction together')
+    this.emit('rescue',{side})
+  }
+  updateRelease(dt){
+    const r=this.release
+    if(!r)return
+    const helper=this.units[r.helper]
+    if(!this.inReach(this.players[r.side],this.prisoner)||!this.canHelp(helper)){
+      this.release=null
+      this.message('Release interrupted  /  Regroup at the scout and try again')
+      return
+    }
+    r.elapsed+=dt
+    if(r.elapsed>=2-1e-8)this.releaseScout(r.side)
   }
   interact(side){
     const action=this.nextInteraction(side)
     if(!action){this.message('Move closer to a casualty or the prisoner',side);return}
     if(action.action==='revive'){this.revive(action.u);return}
+    if(action.action==='needHelp'){this.message('Move a pair to the scout, then try again',side);return}
+    if(action.action==='busy')return
     if(!this.saved){
-      this.saved=true;this.escort=side;this.prisoner.crouch=false
-      this.message('Prisoner free  /  Reach extraction together')
-      this.emit('rescue',{side})
+      if(!action.helper){this.releaseScout(side);return}
+      this.release={side,helper:action.helper.id,elapsed:0}
+      this.message(callSign(action.helper)+' helping  /  Stay close and cover the scout')
     }else{
       this.escort=this.escort===side?null:side
       this.message(this.escort===null?'Prisoner waiting here':'Prisoner following '+leaders[side])
+      this.prisoner.routeTime=0
     }
-    this.prisoner.routeTime=0
   }
   revive(u){
     u.hp=65;u.hit=0;u.down=0;u.cool=.55;u.revive=0;this.stats.revives++
@@ -172,6 +203,9 @@ export class Mission {
   damage(from,u,amount){
     if(u.hp<=0||this.status!=='live')return
     u.hp=Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
+    if(u.role!=='leader'){
+      u.threat=pos(from.x,from.z);u.stress=1.6
+    }
     if(u.side===2){
       u.known=4.5
       if(u.hp>0)this.alarm(u,from)
@@ -179,6 +213,7 @@ export class Mission {
     this.emit('damage',{id:u.id,by:from.id,down:u.hp===0})
     if(u.hp===0){
       u.moving=0;u.path=[];u.target=null;u.reload=0;u.sprinting=false;u.flash=0
+      u.shelter=null;u.threat=null;lowerRifle(u)
       if(u.side===2){this.stats.neutralized++;return}
       if(u.role==='leader')this.message(leaders[u.side]+' lead down  /  Medic responding')
       else this.message(names[u.side][u.slot]+' down  /  Move close to revive',u.side)
@@ -193,14 +228,8 @@ export class Mission {
     this.stats.shots++;this.noise=1
     const spread=(p.aim?.00125:.006)*(p.crouch?.64:1)*(p.moving>2?2.15:1)
     const yaw=p.yaw+(this.random()-.5)*spread*2,pitch=p.pitch+(this.random()-.5)*spread*2
-    const found=acquire(this,p,yaw,pitch)
-    const end=found?{x:found.hit.x,z:found.hit.z,y:up(p)+Math.tan(pitch)*found.d}:aimRay(this.world,p,yaw,pitch)
-    this.emit('shot',{id:p.id,end,hit:!!found})
-    if(found){
-      this.stats.hits++
-      this.damage(p,found.hit,found.head?120:68)
-    }
-    this.soundAt(p,12);this.soundAt(end,6)
+    launch(this,p,yaw,pitch)
+    this.soundAt(p,12)
     if(p.ammo===0&&p.reserve>0)this.reload(side)
   }
   alarm(g,u){
@@ -222,26 +251,22 @@ export class Mission {
     }
   }
   fireAI(u,v,pointTarget=null){
-    const guard=u.side===2
-    const mark=pointTarget||v
-    const d=dist(u,mark)
-    const steady=u.moving<.35
-    const accuracy=guard?clamp((.8-d*.011)*(u.stress>0?.46:1)*this.dials[1],.09,.9)
-      :clamp(.79-.012*d,.18,.78)
-    const hit=!!v&&this.random()<accuracy*(steady?1:guard?.8:.56)*(v.crouch?.78:1)*(v.sprinting?.81:1)
-    const end={x:mark.x,z:mark.z,y:v?up(v)-.32:base(mark)+1.1}
-    if(!hit){end.x+=this.random()*2-1;end.z+=this.random()*2-1;end.y+=this.random()*.86-.2}
-    const t=this.world.trace(u,end,up(u),end.y,0,true)
-    if(t<1){end.x=lerp(u.x,end.x,t);end.z=lerp(u.z,end.z,t);end.y=lerp(up(u),end.y,t)}
+    const guard=u.side===2,mark=pointTarget||v,d=dist(u,mark)
+    // Launch error is angular. Motion, pressure and experience affect the
+    // shot, then the same physics as the leader's rifle decides what it hits.
+    // Residual sway prevents point-perfect tracking even at close range.
+    const spread=(guard?(.018+Math.atan2(.16,d))/this.dials[1]:.014)*
+      (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)
+    const error=v?spread:Math.atan2(1.8,d)
+    const yaw=bearing(u,mark)+(this.random()*2-1)*error
+    const pitch=Math.atan2((v?up(v)-.32:base(mark)+1.1)-up(u),d)+(this.random()*2-1)*error*.74
     u.cool=guard?(.45+this.random()*.48)/this.dials[1]:(.49+this.random()*.42)
-    u.yaw=bearing(u,mark);u.flash=.085
-    this.emit('shot',{id:u.id,end,hit})
+    u.flash=.085
+    launch(this,u,yaw,pitch)
     if(guard){this.lastFire[0]=this.time;this.lastFire[1]=this.time;u.known=Math.max(u.known,2.6);u.firedUntil=this.time+5}
-    if(!guard)for(const g of this.guards)if(g.hp>0&&dist2(g,end)<36)g.stress=1.4
     this.soundAt(u,guard?24:11)
-    if(hit&&t>1)this.damage(u,v,guard?Math.round(28*this.dials[2]):48)
   }
-  steer(u,p,speed,dt,tolerance=.35,turn=true){
+  steer(u,p,speed,dt,tolerance=.35,facePath=true){
     const d=dist(u,p)
     if(d<tolerance&&(d<.65||this.world.clear(u,p,.18))){u.path.length=0;return true}
     if(u.routeTime<=0||!u.path.length){
@@ -257,7 +282,7 @@ export class Mission {
     while(next&&dist2(next,u)<.22**2){u.path.shift();next=u.path[0]}
     if(!next)return d<tolerance+.3
     const yaw=bearing(u,next)
-    if(turn)u.yaw+=diff(yaw,u.yaw)*Math.min(1,dt*9)
+    if(facePath)turn(u,yaw,dt)
     const step=Math.min(dist(u,next),speed*dt),x=u.x,z=u.z
     this.world.move(u,Math.sin(yaw)*step,-Math.cos(yaw)*step)
     u.moving=Math.hypot(u.x-x,u.z-z)/dt
@@ -279,39 +304,123 @@ export class Mission {
       const rating=(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)+(g.target===u.id?.23:0)
       if(rating>best){best=rating;who=u}
     }
+    g.sighted=!!who
     if(who){
       g.alert=clamp(g.alert+dt*best*this.dials[0]*(g.stress>0?.55:1),0,1)
       g.noticed=.23
       if(g.alert>=1||dist2(g,who)<2.8**2||g.phase==='engage')this.alarm(g,who)
-      else if(g.alert>.4)g.yaw+=diff(bearing(g,who),g.yaw)*.35
+      else if(g.alert>.4)g.interest=bearing(g,who)
     }else{
       g.alert=clamp(g.alert-dt*(g.look>0?.095:.31),0,1)
-      if(g.phase==='engage'&&g.noticed<=0){g.phase='search';g.target=null;g.routeTime=0}
+      g.interest=null
+      if(g.phase==='engage'){g.phase='search';g.target=null;g.routeTime=0}
     }
   }
+  // Turning, settling onto a target, and the interval between shots are
+  // independent. Changing targets or breaking sight costs a fresh aim.
+  engage(u,v,dt,prepared=false,mark=null){
+    const target=v||mark
+    if(!target||v&&(!v.hp||!this.world.visible(u,v,eye(u),eye(v)-.32))){
+      lowerRifle(u)
+      return false
+    }
+    const dir=bearing(u,target)
+    turn(u,dir,dt)
+    if(Math.abs(diff(dir,u.yaw))>.085){
+      lowerRifle(u)
+      return true
+    }
+    const id=v?.id??-1
+    if(u.aimTarget!==id){
+      u.aimTarget=id;u.aim=true
+      u.settle=u.side===2?(.55+this.random()*.35)/this.dials[1]:
+        prepared?.21+this.random()*.14:.37+this.random()*.25
+    }
+    u.settle=Math.max(0,u.settle-dt*(u.stress>0?.63:1))
+    if(!u.settle&&!u.cool)this.fireAI(u,v,mark)
+    return true
+  }
+  // Reserve a protected position only briefly. Reconsider when the angle
+  // changes, or when a long detour would pull a follower away from the lead.
+  findShelter(u,range){
+    if(!u.threat||this.time<u.coverAfter)return
+    const spot=coverSpot(this,u,u.threat,range)
+    u.coverAfter=this.time+1.6
+    if(spot){
+      u.shelter={spot,danger:u.threat,phase:'move',until:this.time+(u.side===2?4:2.2)}
+      u.routeTime=0
+    }
+  }
+  shelter(u,dt,assault=false){
+    const guard=u.side===2
+    if(!u.shelter&&u.stress>0)this.findShelter(u,guard?12:4)
+    const s=u.shelter
+    if(!s)return false
+    const leave=()=>{
+      u.shelter=null;u.routeTime=0;u.coverAfter=this.time+1.8
+      return false
+    }
+    if(!guard&&!assault&&dist2(s.spot,this.players[u.side])>10**2)return leave()
+    if(s.phase==='peek'){
+      if(this.time<s.until){
+        u.crouch=false
+        if(!this.steer(u,s.peek,2.9,dt,.19,false)){
+          lowerRifle(u);turn(u,bearing(u,s.danger),dt)
+          return true
+        }
+        return false
+      }
+      if(!u.stress)return leave()
+      s.phase='move';s.until=this.time+1.8;u.routeTime=0
+    }
+    lowerRifle(u)
+    if(s.phase==='move'){
+      if(this.time>s.until)return leave()
+      if(!this.steer(u,s.spot,4.35,dt,.21))return true
+      s.phase='duck';s.until=this.time+.65+this.random()*.45;u.routeTime=0
+    }
+    u.crouch=true
+    turn(u,bearing(u,s.danger),dt)
+    if(this.time<s.until)return true
+    if(u.stress>.65&&this.time<s.until+1.9)return true
+    s.peek=peekSpot(this.world,u,s.danger)
+    if(!s.peek)return leave()
+    s.phase='peek';s.until=this.time+2.5
+    return true
+  }
   guardAI(g,dt){
+    g.crouch=false
+    if(this.shelter(g,dt))return
     const target=this.units[g.target]
-    if(g.phase==='engage'&&target&&target.hp>0&&g.noticed>0){
-      g.yaw+=diff(bearing(g,target),g.yaw)*Math.min(1,dt*11)
-      if(g.cool<=0&&this.world.visible(g,target,eye(g),eye(target)-.2))this.fireAI(g,target)
-    }else if(g.look>0&&g.last){
+    if(g.phase==='engage'&&g.sighted&&target?.hp>0&&g.noticed>0){
+      if(this.engage(g,target,dt))return
+      g.phase='search';g.target=null;g.routeTime=0
+    }
+    lowerRifle(g)
+    if(g.sighted&&g.interest!=null){
+      turn(g,g.interest,dt)
+      return
+    }
+    if(g.look>0&&g.last){
       g.phase='search'
       if(g.patrol||dist2(g.last,g.home)<9**2){
         const there=this.steer(g,g.last,g.stress>0?1.1:2.65,dt,2)
         if(there)g.yaw+=dt*1.2
-      }else{
-        const dir=bearing(g,g.last)+Math.sin(this.time*1.8+g.focus)*.38
-        g.yaw+=diff(dir,g.yaw)*Math.min(1,dt*6)
-      }
-    }else{
-      g.phase='idle';g.target=null
-      const p=g.patrol&&g.patrolOut?g.patrol:g.home
-      if(g.wait<=0&&this.steer(g,p,1.34,dt,.52)){
-        if(g.patrol){g.patrolOut=!g.patrolOut;g.wait=2.6+this.random()*2;g.routeTime=0}
-        else{const angle=g.heading+Math.sin(this.time*.55+g.focus)*.49;g.yaw+=diff(angle,g.yaw)*Math.min(1,dt*3)}
-      }
-      if(g.wait>0)g.yaw+=Math.sin(this.time*2)*dt*.56
+      }else turn(g,bearing(g,g.last)+Math.sin(this.time*1.8+g.focus)*.38,dt)
+      return
     }
+    g.phase='idle';g.target=null
+    const p=g.patrol&&g.patrolOut?g.patrol:g.home
+    const scan=Math.sin(this.time*.91+g.focus)*.7+Math.sin(this.time*1.7+g.focus*.37)*.3
+    if(g.wait>0){
+      turn(g,g.pauseHeading+scan*.95,dt,1.2)
+      return
+    }
+    if(this.steer(g,p,1.34,dt,.52,false)){
+      if(g.patrol){
+        g.patrolOut=!g.patrolOut;g.wait=2.6+this.random()*2;g.routeTime=0;g.pauseHeading=g.yaw
+      }else turn(g,g.heading+scan*.69,dt,.86)
+    }else if(g.path.length)turn(g,bearing(g,g.path[0])+scan*.4,dt)
   }
   squadTarget(a,o){
     if(o.mode==='focus'){
@@ -347,8 +456,15 @@ export class Mission {
         const a=squad[j]
         if(a.hp<=0)continue
         if(a.startLow&&dist2(a,a.home)>.35)a.startLow=false
-        a.crouch=!!(o.sneak||p.crouch||a.startLow)
+        a.crouch=!!(o.sneak||!o.assault&&(p.crouch||a.startLow))
+        if(this.release?.helper===a.id){
+          a.crouch=true;a.shelter=null;a.target=null;lowerRifle(a)
+          turn(a,bearing(a,this.prisoner),dt)
+          arrived=false
+          continue
+        }
         if(a===medic){
+          lowerRifle(a);a.shelter=null;a.target=null;arrived=false
           if(this.steer(a,p,4.5,dt,1.6)&&this.world.visible(a,p,eye(a),.6)){
             a.crouch=true;p.revive+=dt
             if(p.revive>3.4)this.revive(p)
@@ -359,6 +475,7 @@ export class Mission {
           const v=this.units[a.rescue]
           if(!v||v.hp>0)a.rescue=null
           else{
+            lowerRifle(a);a.shelter=null;a.target=null;arrived=false
             if(this.steer(a,v,4.45,dt,1.35)&&this.world.visible(a,v,eye(a),.55)){
               a.crouch=true;a.medTime+=dt
               if(a.medTime>=2.25){this.revive(v);a.rescue=null}
@@ -367,43 +484,49 @@ export class Mission {
           }
         }
         live++
-        if(think){
-          const v=this.squadTarget(a,o)
-          if(v&&v.id!==a.target){
-            const ready=o.mode==='watch'||o.mode==='focus'||o.mode==='suppress'
-            a.cool=Math.max(a.cool,ready?.22:.43+this.random()*.32)
-          }
-          a.target=v?v.id:null
-        }
-        const target=this.units[a.target],combat=target&&target.hp>0
-        const face=combat?target:o.mode==='watch'||o.mode==='suppress'?o.mark:null
+        if((o.mode==='follow'||a.shelter)&&this.shelter(a,dt,o.mode==='hold'))continue
+        if(think)a.target=this.squadTarget(a,o)?.id??null
+        const target=this.units[a.target],combat=target?.hp>0
+        const watch=o.mode==='watch'||o.mode==='suppress'||o.mode==='focus'
         const speed=a.crouch?2.65:4.35
-        if(o.mode==='follow'){
+        if(o.mode==='follow'&&!a.shelter){
           const q=!o.deployed&&o.formation==='wedge'&&o.spacing===1&&dist2(p,p.home)<.75?a.home:formationPoint(p,j,o.formation)
           if(q!==a.home)o.deployed=true
           const dest=this.world.safe(pos(lerp(p.x,q.x,o.spacing),lerp(p.z,q.z,o.spacing)))||p
           this.steer(a,dest,dist(a,p)>8&&!a.crouch?6.85:speed,dt,.68,!combat)
-          if(!combat&&a.moving<.1)a.yaw+=diff(p.yaw+(j<2?-1:1)*(j%2===0?.31:1.02),a.yaw)*Math.min(1,dt*4)
-        }else if(o.mode==='move'){
+          if(!combat&&a.moving<.1)turn(a,p.yaw+(j<2?-1:1)*(j%2===0?.31:1.02),dt)
+        }else if(o.mode==='move'&&!o.paused){
           const goal=o.points[0]
           if(goal){
-            const mult=o.cover?.43:o.spacing
-            const dest=this.world.safe(pos(goal.x+(j%2===0?-1.18:1.18)*mult,goal.z+(k===0?-.88:.88)*mult))||goal
-            if(!this.steer(a,dest,speed,dt,.55,!combat))arrived=false
+            // Keep formation offsets on the same side of cover as the pin.
+            let dest=a.coverOrder
+            if(!dest){
+              const q=pos(goal.x+(j%2===0?-1.18:1.18)*o.spacing,goal.z+(k===0?-.88:.88)*o.spacing)
+              const open=this.world.safe(q)
+              dest=open&&this.world.clear(goal,open,.35)?open:goal
+            }
+            if(!this.steer(a,dest,speed,dt,o.cover?.1:.55,!combat))arrived=false
           }
         }
-        if(o.mode==='focus'&&!combat&&o.mark)a.yaw+=diff(bearing(a,o.mark),a.yaw)*Math.min(1,dt*7)
-        if(face){
-          a.yaw+=diff(bearing(a,face),a.yaw)*Math.min(1,dt*11)
-          if(a.cool<=0&&Math.abs(diff(bearing(a,face),a.yaw))<.17){
-            if(combat&&this.world.visible(a,target,eye(a),eye(target)-.22))this.fireAI(a,target)
-            else if(o.mode==='suppress')this.fireAI(a,null,o.mark)
-          }
+        if(combat)this.engage(a,target,dt,watch)
+        else if(o.mode==='suppress')this.engage(a,null,dt,true,o.mark)
+        else{
+          lowerRifle(a)
+          if(watch&&o.mark)turn(a,bearing(a,o.mark),dt)
+          else if(a.shelter)turn(a,bearing(a,a.shelter.danger),dt)
         }
       }
-      if(live&&arrived&&o.mode==='move'){
-        o.points.shift()
-        if(!o.points.length){o.mode='hold';this.emit('arrive',{side,group:k+1});this.message('Pair '+(k+1)+' in position',side)}
+      if(live&&arrived&&o.mode==='move'&&!o.paused){
+        o.points.shift();o.completed++
+        if(!o.points.length){
+          if(o.assault)for(const a of squad)if(groupOf(a)===k&&a.hp>0){
+            const enemy=this.units[a.target]
+            if(enemy?.hp>0)a.threat=pos(enemy.x,enemy.z)
+            if(enemy?.hp>0||a.stress)this.findShelter(a,5)
+          }
+          o.mode='hold';o.assault=false
+          this.emit('arrive',{side,group:k+1});this.message('Pair '+(k+1)+' in position',side)
+        }
         for(const a of squad)if(groupOf(a)===k)a.routeTime=0
       }
     }
@@ -414,6 +537,8 @@ export class Mission {
     const think=this.clock>=.12,interval=this.clock
     if(think)this.clock=0
     for(const u of this.units){
+      u.previous??=pos(u.x,u.z)
+      u.previous.x=u.x;u.previous.z=u.z
       u.moving=0
       // Direct fields avoid dynamic property lookups across every unit at 30 Hz.
       if(u.cool>0)u.cool=Math.max(0,u.cool-dt)
@@ -447,6 +572,8 @@ export class Mission {
       this.guardAI(g,dt)
       this.danger=Math.max(this.danger,g.alert)
     }
+    advanceRounds(this,dt)
+    this.updateRelease(dt)
     this.firstPatrols=null
     this.pings.forEach((p,i)=>{if(p&&(p.life-=dt)<=0)this.pings[i]=null})
     if(this.saved){

@@ -74,7 +74,8 @@ export class RescueTrack{
     if(t<9.8){
       const pan=t<5?0:t<6.6?mixAngle(0,-.65,(t-5)/1.6):t<7.2?mixAngle(-.65,.6,(t-6.6)/.6):mixAngle(.6,0,(t-7.2)/2.6)
       const center=lerp(cameras.valley.yaw,.06,smooth((t-4.8)/1.8))
-      return [center+pan,cameras.valley.pitch+.045*Math.sin((t-3.8)*Math.PI/3)]
+      const settle=smooth((t-7.4)/1.35)
+      return [mixAngle(center+pan,cameras.valley.yaw,settle),cameras.valley.pitch+(1-settle)*.045*Math.sin((t-3.8)*Math.PI/3)]
     }
     if(t<23.7)return [.115+.16*Math.sin((t-9.8)*.9),-.12+.07*smooth((t-10)/10)]
     if(t<26.5)return [mixAngle(.09,-.645,(t-23.7)/.8),-.055]
@@ -97,6 +98,7 @@ export class RescueTrack{
     if(k===357)order('wedge')
     if(k===555)order('line')
     if(k===626)order('follow',1)
+    if(k===735)order('move',1,sim.prisoner)
     if(k===793)order('tight')
     if(k===990)order('follow')
     if(k===1365)order('spread')
@@ -118,12 +120,10 @@ export class RescueTrack{
     }
     if(k===624)sim.reload(0)
     this.drive(t,i)
-    if(t>=29&&!sim.saved&&dist(p,sim.prisoner)<3.3){
-      sim.interact(0)
-      if(sim.saved)this.events.rescueAt=rounded(t)
-    }
+    if(t>=29&&!sim.saved&&!sim.release&&sim.nextInteraction(0)?.action==='vip')sim.interact(0)
     this.input=sim.inputs[0]=i
     sim.step(STEP)
+    if(sim.saved&&this.events.rescueAt==null)this.events.rescueAt=rounded(sim.time)
     if(sim.status==='won'&&this.events.extractedAt==null)this.events.extractedAt=rounded(sim.time)
     return i
   }
@@ -151,7 +151,7 @@ const dimensions=r=>r.width+' × '+r.height
 const pretty=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})
 function rendererDetails(view){
   const renderer=view.renderer
-  if(renderer.software)return {api:renderer.fast?'CPU · WebAssembly':'CPU · JavaScript',software:true,simd:!!renderer.simd,name:'Ridgeline software renderer',reason:renderer.fallbackReason||null}
+  if(renderer.software)return {api:renderer.fast?'CPU · WebAssembly':'CPU · JavaScript',software:true,simd:!!renderer.simd,name:'Ghost Commander software renderer',reason:renderer.fallbackReason||null}
   let name='Unavailable',vendor=null
   try{
     const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
@@ -432,7 +432,7 @@ export class Benchmark{
       notes:['Most recent 60 seconds or 3,600 completed frames of active play. Pauses and menus are excluded.',
         'Windows give approximate camera coordinates in editor metres and clockwise degrees from north.',
         'Intervals use completed draw submissions. CPU times do not measure GPU execution.']}
-    download('ridgeline-playtest.json',JSON.stringify(report,null,2))
+    download('ghost-commander-playtest.json',JSON.stringify(report,null,2))
   }
   action(id){
     const op=id.slice(6)
@@ -442,7 +442,7 @@ export class Benchmark{
     if(op==='stop')this.stop()
     if(op==='clean'||op==='show')this.camera(this.viewKey,op==='clean')
     if(op==='copy')this.copy()
-    if(op==='download'&&this.report)download('ridgeline-benchmark.json',JSON.stringify(this.report,null,2))
+    if(op==='download'&&this.report)download('ghost-commander-benchmark.json',JSON.stringify(this.report,null,2))
   }
   open(mode){
     const a=this.app

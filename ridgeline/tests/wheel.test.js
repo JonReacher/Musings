@@ -28,11 +28,13 @@ test('Each annular sector, mouse position and controller direction select the sa
   }
 })
 
-test('Every command is accessible by default and assignable to every slot on every page',()=>{
+test('The default wheel has no duplicates and all commands are assignable on every page',()=>{
   const commands=Object.keys(actions).filter(id=>!id.startsWith('@'))
-  assert.equal(commands.length,33)
+  assert.equal(commands.length,37)
   assert.equal(Object.keys(pages).length,5)
-  assert.deepEqual(new Set(Object.values(defaults).flat()),new Set(Object.keys(actions)))
+  const slots=Object.values(defaults).flat()
+  assert.equal(new Set(slots).size,40)
+  assert.deepEqual(new Set(slots),new Set(Object.keys(actions).filter(id=>id!=='roe')))
   for(const page of Object.keys(pages)){
     for(let slot=0;slot<8;slot++)for(const id of Object.keys(actions)){
       const layout=validLayout(null)
@@ -74,14 +76,17 @@ test('Flank and movement previews include the actual nodes used by both squads',
       for(const mark of pair.points)assert.ok(path.some(p=>p.x===mark.x&&p.z===mark.z))
     }
     const route=previewRoute(sim,side,k,next,'route')
-    assert.deepEqual(route[0],pair.points.at(-1))
+    const soldier=sim.squads[side][2*k]
+    assert.deepEqual(route[0],pos(soldier.x,soldier.z))
     sim.order(side,k+1,'route',next,true)
-    assert.deepEqual(route.at(-1),pair.points.at(-1))
+    assert.deepEqual(route.at(-1),pair.draft.at(-1))
+    assert.deepEqual(pair.points.at(-1),dest)
+    assert.deepEqual(previewRoute(sim,side,k,dest,'route')[0],pair.draft.at(-1))
   }
   sim.squads[0][0].hp=sim.squads[0][1].hp=0
   assert.deepEqual(previewRoute(sim,0,0,dest,'move'),[])
   const team=sim.teams[1][0]
-  while(team.points.length<6)team.points.push(next)
+  while(team.draft.length<6)team.draft.push(next)
   assert.deepEqual(previewRoute(sim,1,0,dest,'route'),[])
   assert.ok(previewRoute(sim,1,0,dest,'move').length)
 })

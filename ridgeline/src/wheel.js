@@ -1,16 +1,22 @@
 import {$,$$,key,head,btn,ico,write,toast,esc} from './ui.js'
-import {actions,pages,presets,defaults,validLayout,assign,sector} from './orders.js'
+import {actions,pages,presets,defaults,validLayout,assign,sector,selectedPairs,unavailable} from './orders.js'
 import {leaders,groups,roes,groupOf} from './sim.js'
 import {dist,PI,TAU} from './world.js'
 
 const pageNames=Object.keys(pages)
 const compass=['Top','Upper right','Right','Lower right','Bottom','Lower left','Left','Upper left']
 const filters={movement:'Move',contact:'Engage',formation:'Formation',signals:'Coordinate',menus:'Submenus'}
-// All nine movement options fit on a laptop. Retain the long descriptions on hover.
+// Short catalog copy for laptop screens. Retain the full hints on hover.
 const summaries={
+  move:'Go now. Keep your draft.',
   hold:'Stop. Keep the current fire rule.',
   follow:'Form up and follow me.',
-  route:'Add a stop. Up to six per pair.',
+  route:'Plan a stop without moving.',
+  moveRoute:'Start the planned route.',
+  undoPoint:'Remove the last planned stop.',
+  clearDraft:'Erase all planned stops.',
+  pauseRoute:'Pause or resume movement.',
+  mark:'Share a location or guard.',
   flankL:'Take a wide arc to the left.',
   flankR:'Take a wide arc to the right.',
   slip:'Advance low and hold fire.',
@@ -96,7 +102,7 @@ export function slotAt(e,box,relative=false){
   const d=Math.hypot(x,y)
   return d>(relative?.57:.505)?-1:sector(x,y,relative?.105:.20)
 }
-const statusOf=order=>order.ready?'Next on standby':order.staged?'On standby':roes[order.roe]
+const statusOf=o=>o.ready?'Next on standby':o.staged?'On standby':o.draft.length?o.draft.length+' planned':o.paused?'Paused':roes[o.roe]
 const aimName=(app,p)=>{
   const sim=app.sim,g=sim.units[p.id]
   if(g?.role==='guard'&&g.hp>0)return 'Guard'
@@ -188,6 +194,8 @@ export class Radial {
     const app=this.app,cmd=app.layout[this.page][this.index]
     if(cmd.startsWith('@')){this.openPage(cmd.slice(1));return}
     const queue=cmd==='move'&&(app.input.keys.has('ShiftLeft')||app.input.keys.has('ShiftRight'))
+    const why=unavailable(queue?'route':cmd,selectedPairs(app.sim.teams[app.side],app.group))
+    if(why){this.close();toast(why,1900);return}
     let dest=this.target
     const g=app.sim.units[dest.id]
     if(g?.hp>0&&g.role==='guard'&&['mark','focus'].includes(cmd))dest={x:g.x,z:g.z,id:g.id}
@@ -227,7 +235,7 @@ export class Radial {
     this.timer=0
     if(!this.app.sim||this.app.sim.players[this.app.side].hp<=0){this.close();return}
     this.status()
-    if(this.app.layout[this.page][this.index]==='move')this.describe()
+    if(this.index>=0)this.describe()
   }
   paint(){
     if(!this.active)return
@@ -267,15 +275,28 @@ export class Radial {
       this.info.innerHTML=`<span class="rw-order-title">${pages[this.page]}</span> <span>Point at an order or open a submenu with three dots.</span>`
       return
     }
-    const [name,,hint]=actions[id]
+    const pairs=selectedPairs(app.sim.teams[app.side],app.group)
+    const [label,,hint]=actions[id]
+    const name=id==='pauseRoute'&&pairs.some(o=>o.paused)?'Resume route':label
     const sub=id.startsWith('@')
     const queue=id==='move'&&(app.input.keys.has('ShiftLeft')||app.input.keys.has('ShiftRight'))
-    const html=`<span class="rw-order-title">${sub?'Submenu':queue?'Add waypoint':name}</span> <span>${sub?app.layout[id.slice(1)].slice(0,3).map(k=>actions[k][0]).join(' · ')+' and more':queue?actions.route[2]:hint}</span>`
+    const why=unavailable(queue?'route':id,pairs)
+    const help=sub?app.layout[id.slice(1)].slice(0,3).map(k=>actions[k][0]).join(' · ')+' and more':queue?actions.route[2]:hint
+    const html=`<span class="rw-order-title">${sub?'Submenu':queue?'Add waypoint':name}</span> <span>${why||help}</span>`
     if(this.info.innerHTML!==html)this.info.innerHTML=html
   }
   status(){
     const {sim,side,group}=this.app
-    const pairs=sim.teams[side].filter((_,k)=>!group||group===k+1)
+    const pairs=selectedPairs(sim.teams[side],group)
+    for(const node of this.disc.querySelectorAll('.rw-sector')){
+      const id=this.app.layout[this.page][node.dataset.slot]
+      const disabled=!!unavailable(id,pairs)
+      if(node.getAttribute('aria-disabled')!==String(disabled))node.setAttribute('aria-disabled',String(disabled))
+      if(id==='pauseRoute'){
+        const text=node.querySelector('text'),word=pairs.some(o=>o.paused)?'RESUME':'PAUSE'
+        if(text.textContent!==word)text.textContent=word
+      }
+    }
     const live=sim.squads[side].filter(a=>a.hp>0&&(!group||groupOf(a)===group-1))
     const mode=pairs.every(o=>statusOf(o)===statusOf(pairs[0]))?statusOf(pairs[0]):'Split orders'
     const target=aimName(this.app,this.target)
@@ -312,7 +333,7 @@ export class WheelEditor {
     this.filter=actions[app.layout[this.page][this.slot]][3]
     $('#screen').innerHTML=`${head('Command wheel','Customize orders',
       btn('Undo','wh-undo','undo','slim',this.history.length?'':'disabled')+
-      btn('Reset all','wh-reset','rotate','slim'))}
+      btn('Use defaults','wh-reset','rotate','slim'))}
       <div class="wh-wrap enters">
         <nav class="wh-pages" aria-label="Wheel page">${pageNames.map(id=>`<button data-do="wh-page" data-page="${id}" aria-pressed="${this.page===id}">${ico(id==='main'?'wheel':actions['@'+id][1])}<span>${pages[id]}</span></button>`).join('')}</nav>
         <div class="wh-work">

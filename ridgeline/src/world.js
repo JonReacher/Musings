@@ -1,3 +1,5 @@
+import {makeSurfaces,surfaceTrace} from './collision.js'
+
 // Ground coordinates are metres. North is -Z, headings increase clockwise.
 export const BOUND = 80, GRID = 160, PI = Math.PI, TAU = 2*PI
 export const clamp = (x,a,b)=>Math.max(a,Math.min(b,x))
@@ -142,13 +144,30 @@ export function defaultMap(){
     if(list.some(o=>dist2(o,{x,z})<(o.k==='fir'?3.1:o.k==='rock'?4.1:o.k==='extract'?7.2:6.5)**2))continue
     add(k,x,z,0,round(.71+random()*.77))
   }
+  // Keep the seeded forest stable. The two approaches thread around the
+  // rock shelves after the vegetation pass, without changing editor starts.
+  m.teamRescue=true
+  Object.assign(at(m,'alpha'),pos(-14,63))
+  Object.assign(at(m,'bravo'),pos(14,63))
+  m.roads[0].splice(2,1,pos(-14,63),pos(-6,60),pos(-.6,57),pos(-.6,51))
+  m.roads[3].splice(0,1,pos(14,63),pos(23,59.5),pos(26,54),pos(25,49))
+  const scatter=(kind,places)=>{for(const [x,z,s] of places)add(kind,x,z,0,s)}
+  scatter('rock',[
+    [-19.65,54.1,1.52],[-16.4,53.45,1.72],[-12.1,53.5,2],[-8,53,1.65],[-4.85,55.3,1.48],
+    [4.85,54.8,1.61],[8.3,53.4,1.44],[12.5,52.8,1.94],[16.4,54.7,1.72],[20.8,52.5,1.3]
+  ])
+  scatter('fir',[[-14.7,56.4,1.41],[-19,58,.88],[-6.3,56.55,1.15],[13.5,56.2,1.39],
+    [7.65,56.1,1.17],[5.3,57.8,.74],[21,56,1.28]])
+  scatter('bush',[[-12.7,57.6,1.23],[-15,57,1.27],[-7.7,56.6,.76],[-19,58.4,1.1],
+    [-4.8,57.4,1.17],[13.5,56.6,1.13],[9,56.4,.67],[6.7,57.3,1.24],[19,57.6,1.16]])
   return m
 }
 export function cleanMap(raw){
-  if(!raw||raw.version!==1||!Array.isArray(raw.items)||raw.items.length>MAX_ITEMS||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ridgeline mission file.')
+  if(!raw||raw.version!==1||!Array.isArray(raw.items)||raw.items.length>MAX_ITEMS||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=79)=>pos(number(o?.x,max),number(o?.z,max))
   const m={version:1,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
+  if(raw.teamRescue===true)m.teamRescue=true
   for(const o of raw.items) {
     if(!o||!Object.hasOwn(types,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
@@ -243,13 +262,20 @@ export class World {
   }
   // Shots need the nearest hit. Visibility and path tests may return on any hit.
   trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false) {
+    if(ya!==null){
+      if(!this.surfaces){
+        const cells=new Array(C*C)
+        makeSurfaces(this.map,(obj,...bounds)=>addToCells(cells,obj,...bounds))
+        this.surfaces={cells,cell,width:C,size:CELL}
+      }
+      return surfaceTrace(this,a,b,ya,yb,anyHit)
+    }
     const dx=b.x-a.x||1e-8,dz=b.z-a.z||1e-8
     const n=1+Math.floor(Math.max(Math.abs(dx),Math.abs(dz))/(CELL*.63))
     const stamp=++this.seq
     let last=-1,nearest=2
     for(let j=0;j<=n;j++){
       const u=j/n
-      if(ya!==null&&j>0&&j<n&&height(a.x+dx*u,a.z+dz*u)>lerp(ya,yb,u))return Math.min(u,nearest)
       const i=cell(a.x+dx*u)+cell(a.z+dz*u)*C
       if(last===i)continue
       last=i
@@ -260,7 +286,7 @@ export class World {
         if(s._test===stamp||ignoreFence&&s.k==='fence')continue
         s._test=stamp
         const f=hitBox(a,dx,dz,s,pad)
-        if(f<nearest&&(ya===null||lerp(ya,yb,f)<s.y+s.h)){
+        if(f<nearest){
           if(anyHit)return f
           nearest=f
         }

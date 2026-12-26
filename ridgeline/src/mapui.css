@@ -43,6 +43,10 @@
 .tm-tools .tm-order.btn.slim{flex-direction:column;gap:.37rem;font-size:1.05rem;text-align:center;padding:.46rem .24rem;min-height:59px}
 .tm-tools .tm-order.btn.slim .icon{height:22px;width:22px}
 .tm-quick,.tm-sync-buttons{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tm-routing{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tm-routing .tm-order.btn.slim{padding:.34rem .2rem;text-align:center;min-height:35px;gap:.3rem}
+.tm-routing [data-cmd=moveRoute]:enabled{background:var(--sea);border-color:var(--sea);color:#101d1a}
+.using-pad .tm-routing [data-cmd=moveRoute]:enabled{outline:1px solid currentColor;outline-offset:-4px}
 .tm-wheel.hint{font-size:.82rem;letter-spacing:.023em;cursor:pointer;color:var(--warm)}
 .tm-wheel kbd{color:var(--ink)}
 .tm-wheel:hover{color:#ffe8c1}
@@ -60,12 +64,13 @@
   .tm-description,.tm-plan,.tm-mode{font-size:1.07rem}
 }
 @media(max-height:815px){
-  .tm-control{gap:8px}
+  .tm-control{gap:6px}
+  .tm-routing .tm-order.btn.slim{min-height:32px;padding-block:4px}
   .tm-objective{min-height:40px;padding:.36rem .73rem}
   .tm-quick .tm-order.btn.slim,.tm-sync-buttons .tm-order.btn.slim{min-height:35px}
   .tm-pair{min-height:33px}
   .tm-title h3,.tm-sync h3{font-size:1.27rem}
-  .tm-tools .tm-order.btn.slim{min-height:55px;gap:.16rem}
+  .tm-tools .tm-order.btn.slim{min-height:49px;gap:.16rem;padding-block:.27rem}
   .tm-groups .rw-pair{min-height:35px;padding-block:.34rem}
 }
 @media(max-height:710px){
@@ -78,6 +83,7 @@
   .tm-layout{--map-gap:clamp(16px,3vw,50px)}
 }
 @media(max-width:1150px){
+  .tm-routing .tm-order .icon{display:none}
   .tm-layout{--map-gap:22px}
   .tm-pair{gap:.55rem}
   .tm-members{gap:.72rem}
@@ -91,7 +97,7 @@
   .tm-groups .rw-pair{padding-inline:.51rem}
   .tm-order.btn.slim{font-size:1rem}
 }
-@media(max-height:600px) and (min-width:851px){
+@media(max-height:680px) and (min-width:851px){
   .tm-control{gap:5px}
   .tm-objective{min-height:33px}
   .tm-pair,.tm-groups .rw-pair{min-height:29px;padding-block:.19rem}

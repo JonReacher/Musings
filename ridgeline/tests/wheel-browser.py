@@ -78,9 +78,9 @@ def test_commands(p):
     mouse.down()
     mouse.move(*slot(4), steps=8)
     mouse.up()
-    assert js('[g.layout.main[0],g.layout.main[4]]') == ['follow','move']
+    assert js('[g.layout.main[0],g.layout.main[4]]') == ['moveRoute','move']
     keys.press('Control+z')
-    assert js('[g.layout.main[0],g.layout.main[4]]') == ['move','follow']
+    assert js('[g.layout.main[0],g.layout.main[4]]') == ['move','moveRoute']
     click('[data-do=wh-reset]')
     click('[data-preset=Stealth]')
     assert js('g.layout.main[0]') == 'slip'
@@ -144,10 +144,11 @@ def test_commands(p):
     assert js('[g.screen,g.wheelEditor.page,g.wheelEditor.slot]') == ['layout','movement',3]
     keys.press('Escape')
     assert js('g.screen') == 'game'
+    js("g.order('route',{x:-6,z:60})")
     poll([4])
     poll([4], [0,0,0,1])
     poll([], [0,0,0,1])
-    assert js('!g.radial.active && g.sim.teams[0][0].mode==="follow"')
+    assert js('!g.radial.active && g.sim.teams[0][0].mode==="move" && !g.sim.teams[0][0].draft.length')
     pad(4)
     pad(15)
     assert js('g.radial.active && g.group===2')
@@ -166,7 +167,7 @@ def test_commands(p):
     assert js('!g.radial.active && g.sim.teams[0][1].mode==="hold"')
     js('g.settings.toggle=false')
     keys.press('q')
-    keys.press('ArrowDown')
+    keys.press('ArrowLeft')
     keys.down('Space')
     assert js('!g.radial.active && !g.input.sample(.02).fire')
     keys.up('Space')
@@ -185,9 +186,18 @@ def test_commands(p):
     mouse.click(cx,cy+140)
     assert js('g.sim.teams[0].map(o=>o.mode)') == ['move', 'follow']
     keys.down('Shift')
-    mouse.click(cx-50,cy+60)
+    for x,z in [(-6,60),(-.6,57),(-.6,51)]:
+        mouse.click(cx+scale*x,cy+scale*z)
     keys.up('Shift')
-    assert js('g.sim.teams[0][0].points.length') == 2
+    assert js('[g.sim.teams[0][0].points.length,g.sim.teams[0][0].draft.length]') == [1,3]
+    click('[data-cmd=undoPoint]')
+    assert js('g.sim.teams[0][0].draft.length') == 2
+    click('[data-cmd=moveRoute]')
+    assert js('[g.sim.teams[0][0].points.length,g.sim.teams[0][0].draft.length]') == [2,0]
+    click('[data-cmd=pauseRoute]')
+    assert js('g.sim.teams[0][0].paused')
+    click('[data-cmd=pauseRoute]')
+    assert not js('g.sim.teams[0][0].paused')
     mouse.click(cx-50,cy+60,button='right')
     assert js('g.sim.pings[0].kind') == 'mark'
     click('[data-group="2"]')
@@ -204,14 +214,20 @@ def test_commands(p):
     mouse.click(*slot(6))
     assert js('g.sim.teams[0][1].mode') == 'watch'
     assert js('[g.sim.teams[0][1].mark.x,g.sim.teams[0][1].mark.z]') == target
+    click('[data-cmd=move]')
     old_x = js('g.mapUI.cursor.x')
     poll([], [1,0,0,0])
     assert js('g.mapUI.cursor.x') > old_x
     pad(3)
     pad(0)
-    assert js('g.sim.teams[0][1].mode') == 'move'
+    assert js('g.sim.teams[0][1].mode') == 'watch'
+    assert js('g.sim.teams[0][1].draft.length') == 1
+    poll([], [0,1,0,0])
     pad(2)
+    assert js('g.sim.teams[0][1].draft.length') == 2, js('[g.mapUI.cursor,g.sim.teams[0][1],g.sim.events.slice(-2)]')
+    pad(10)
     assert js('g.sim.teams[0][1].points.length') == 2
+    assert js('g.sim.teams[0][1].mode') == 'move'
     pad(1)
     assert js('g.screen') == 'game'
     print('Map passed. Co-op, pair orders, waypoint, tag, standby, execute, target retention and Xbox.')

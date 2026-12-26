@@ -155,3 +155,27 @@ test('playtest reports contain actual completed frames, local camera positions a
   assert.equal(profile.report().observedSeconds,60)
   assert.equal(profile.report().averageFPS,20)
 })
+
+test('A coordinated assault can rescue the scout on Regular under covering fire',()=>{
+  const sim=new Mission(checkMission(defaultMap()),{difficulty:'regular'})
+  const track=new RescueTrack(sim)
+  let coveringShots=0
+  const count=e=>{
+    if(e.type==='shot'&&[3,4].includes(e.id))coveringShots++
+  }
+  track.advance(8.4)
+  assert(sim.order(0,2,'suppress',{x:1,z:16}))
+  assert(sim.order(0,1,'push',{x:0,z:12}))
+  track.advance(15,count)
+  assert(coveringShots>0)
+  assert(sim.order(0,2,'follow'))
+  track.advance(24.6)
+  assert(sim.order(0,2,'suppress',{x:2,z:-16}))
+  assert(sim.order(0,1,'push',sim.prisoner))
+  track.advance(30)
+  assert(sim.release&&sim.release.helper!==sim.players[0].id)
+  track.advance(60)
+  assert.equal(sim.status,'won')
+  assert(sim.stats.alarms>0)
+  assert(sim.stats.shots>0)
+})

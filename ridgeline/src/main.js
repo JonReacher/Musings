@@ -14,7 +14,7 @@ import {Sound} from './sound.js'
 import {preload} from './landscape.js'
 import {Benchmark} from './benchmark.js'
 
-class Ridgeline {
+class GhostCommander {
   constructor(){
     this.settings={...defaults,...read('options',{})}
     if(!['low','medium','high'].includes(this.settings.quality))this.settings.quality='medium'
@@ -231,5 +231,5 @@ class Ridgeline {
     requestAnimationFrame(v=>this.loop(v))
   }
 }
-const game=new Ridgeline()
+const game=new GhostCommander()
 if(__QA__)globalThis.testGame=game

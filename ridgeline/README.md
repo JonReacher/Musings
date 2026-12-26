@@ -1,6 +1,6 @@
-# Ridgeline
+# Ghost Commander
 
-[Play Ridgeline](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a first-person alpine rescue. Download `index.html` for offline solo play and mission editing.
+[Play Ghost Commander](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a first-person alpine rescue. Download `index.html` for offline solo play and mission editing.
 
 ## Play with an Xbox controller
 
@@ -21,7 +21,15 @@ Keep the host tab open and active. The game continues while online menus are ope
 
 ## First Light
 
-A scout is held east of the chapel. Use cover, observe patrols and bring the scout to the green extraction circle. One leader must stay in the zone with the prisoner for 1.5 seconds. To trade escort duties, the other leader can interact with the prisoner.
+You start behind rocks above the village. Follow the trail to the right of Alpha for a view of the valley. The scout is held in the courtyard east of the chapel.
+
+**Bring a teammate.** Send a pair into the courtyard with **Move here** or **Infiltrate**. When you and a soldier or another leader are within 3.35 m of the scout and can reach them, press **E** or **A** once. Cover the scout for two seconds. If someone goes down or moves away, revive or regroup and try again. The other pair can watch the road, suppress a position or hold fire for a quiet rescue.
+
+Escort the scout to the green extraction circle. Stay in the circle together for 1.5 seconds. A second leader can take over the escort by interacting with the scout. Custom missions keep their existing one-person release.
+
+**Lead moving targets.** Rounds travel at 800 m/s and drop under gravity. At 100 m, a guard running across your view at 4 m/s moves half a metre before a round arrives. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
+
+### Controls
 
 | Action | Mouse and keyboard | Xbox |
 |---|---|---|
@@ -40,7 +48,16 @@ A scout is held east of the chapel. Use cover, observe patrols and bring the sco
 
 Aim first, hold the wheel button, point with the mouse or right stick, then release. A tap keeps the wheel open. Use R or Y to cycle pages. Switch pairs with the scroll wheel or D-pad. Use the Command Wheel menu to assign any order to any slot, swap by dragging, or apply a preset. Each browser stores its own layout.
 
-On the tactical map, click to order a move and Shift-click to append up to six stops per pair. On Xbox, use LS to point, A to order, X to append and Y to cycle. The D-pad still selects pairs, changes the fire rule and toggles hold or follow. For a coordinated maneuver, choose **Stand by** before your next order. When both players are ready, either can use **Execute**.
+### Plan a route
+
+1. Open the map with **Tab** or **View**. Select Pair 1 and give **Hold position** if you want them stationary while you plan.
+2. **Shift-click** or press **X** at each stop. You can also choose **Add waypoint** on the wheel. Plan up to six stops per pair. Alpha’s pins are mint and Bravo’s are blue. Dashed lines show plans. The pair keeps its current orders until you send it.
+3. Choose **Move route**, press **R** on the map or click the left stick. The pair follows the solid line, clears each pin on arrival and holds at the end. **Pause route** keeps the remaining stops. **Hold position** cancels them.
+4. To change your plan, use **Undo last** (also **Backspace** on the map) or **Clear draft**. **Move here** sends the pair straight to a marker and leaves its draft intact.
+
+For a coordinated start, choose **Stand by** and then **Move route**. This freezes a copy of the route. Either leader can choose **Execute** to send all staged orders together. Drafts stay put. **Cancel standby** removes the staged order.
+
+On Xbox, move the map cursor with the left stick, press **A** for the selected tool and **Y** to cycle tools. The D-pad still selects pairs, changes the fire rule and toggles hold or follow. Existing custom wheels are preserved. Select **Use defaults** in the wheel editor to try the new quick orders.
 
 ## Make a mission
 
@@ -58,13 +75,13 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
-For a controller check, run `npm run build:qa` and `node tests/gamepad-browser.mjs` with Chromium installed. The test simulates Xbox input through a short rescue, including controller loss and reconnection.
+For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor and a scripted rescue. Use `npm run benchmark -- --min-fps 30` for a real-time 60-second run of the packaged game.
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
 ## Character credits
 
-Ridgeline field uniform
+Ghost Commander field uniform
 
 Based on the character supplied at https://jonragland.com/browser-game-character/browser-game-character.glb
 MakeHuman and MPFB body, CC0. Original idle. Walk and run adapted from Adobe Mixamo motion via Three.js Soldier.glb.
@@ -72,5 +89,5 @@ https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
 
 M_Swimming_trunks_01 by Mindfront (Sweden), http://www.makehumancommunity.org/node/329
 Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Originally fitted, recolored, converted and rigged. Ridgeline refits this clothing as the upper section of the cargo trousers, simplifies its geometry, remaps weights and adds camouflage.
+Originally fitted, recolored, converted and rigged. Ghost Commander refits this clothing as the upper section of the cargo trousers, simplifies its geometry, remaps weights and adds camouflage.
 The field uniform adds boots, armor, clothing, equipment and a carbine. The adapted rig includes new ready, kneeling, aiming and movement poses.

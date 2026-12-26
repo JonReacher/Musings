@@ -1,8 +1,9 @@
 import {$,btn,ico,key,logo,esc} from './ui.js'
 import {Chart,ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
 import {modes,leaders,names,roes,groups,groupOf,lookPoint} from './sim.js'
-import {dist,dist2,pos,point,bearing,clamp,PI} from './world.js'
-import {actions} from './orders.js'
+import {dist,dist2,pos,bearing,clamp,PI} from './world.js'
+import {actions,selectedPairs,unavailable,MAX_STOPS} from './orders.js'
+import {flankPoint,waypoint} from './tactics.js'
 import {groupButtons} from './wheel.js'
 
 const tools=['move','route','watch','suppress','flankL','flankR','slip','push']
@@ -23,9 +24,11 @@ function unitNames(sim,side,k){
   }).join('')
 }
 function unitOrders(o){
-  if(o.ready)return `<span class="orange">Stage next order</span>`
-  if(o.staged)return `<span class="orange">${actions[o.staged.cmd]?.[0]||'Order'} · Staged</span>`
-  return `${modes[o.mode]}${o.mode==='move'?' × '+o.points.length:''} · ${roes[o.roe]}`
+  const plan=o.draft.length?' · '+o.draft.length+' planned':''
+  if(o.ready)return `<span class="orange">Stand by${plan}</span>`
+  if(o.staged)return `<span class="orange">${actions[o.staged.cmd][0]} · Staged</span>`
+  const order=o.mode==='move'?(o.paused?'Paused':o.assault?'Assault':'Move')+' × '+o.points.length:modes[o.mode]
+  return order+plan+' · '+roes[o.roe]
 }
 function ordersPanel(sim,side,group){
   return sim.teams[side].map((o,k)=>`<button class="tm-pair ${!group||group===k+1?'tm-current':''}" data-do="map-group" data-group="${k+1}" aria-label="Select pair ${k+1}">
@@ -48,8 +51,8 @@ function orderBtn(id,which='map-now'){
   return btn(label,which,icon,'slim tm-order',`data-cmd="${id}" title="${esc(desc)}"`)
 }
 function mapHints(pad){
-  const entries=pad?[['LS','Aim'],['A','Order'],['X','Add stop'],['RB','Mark'],['Y','Cycle']]:
-    [['Click','Order'],['Shift + click','Add stop'],['RMB','Mark'],['Scroll','Cycle']]
+  const entries=pad?[['LS','Aim'],['A','Order'],['X','Add stop'],['Press LS','Move route'],['Y','Cycle']]:
+    [['Click','Order'],['Shift + click','Add stop'],['R','Move route'],['Scroll','Cycle']]
   return entries.map(([k,v])=>`<span class="hint">${key(k)} ${v}</span>`).join('')
 }
 function routeLine(c,route,color){
@@ -98,15 +101,14 @@ export function previewRoute(sim,side,k,dest,tool){
   const o=sim.teams[side][k]
   const first=sim.squads[side].find(a=>groupOf(a)===k&&a.hp>0)
   if(!first)return []
-  if(tool==='route'&&o.mode==='move'&&o.points.length>=6)return []
-  const from=tool==='route'&&o.mode==='move'&&o.points.length?o.points.at(-1):pos(first.x,first.z)
-  const goal=sim.world.safe(dest)
+  if(tool==='route'&&o.draft.length>=MAX_STOPS)return []
+  const from=tool==='route'&&o.draft.length?o.draft.at(-1):pos(first.x,first.z)
+  const goal=tool==='route'?waypoint(sim.world,dest):sim.world.safe(dest)
   if(!goal)return []
+  if(tool==='route'&&o.draft.length&&dist2(from,goal)<.25)return []
   let waypoints=[]
   if(tool==='flankL'||tool==='flankR'){
-    const yaw=bearing(from,goal),d=dist(from,goal)
-    const midway=point(from,yaw,d*.52)
-    const via=sim.world.safe(point(midway,yaw+(tool==='flankR'?1:-1)*PI*.5,clamp(d*.41,7,21)))
+    const via=flankPoint(sim.world,from,goal,tool==='flankR')
     if(via)waypoints=[via]
   }
   const route=[from]
@@ -156,6 +158,7 @@ export class MapUI{
           </div>
           <div class="tm-tools">${tools.map(id=>orderBtn(id,'map-tool')).join('')}</div>
           <div class="tm-description"></div>
+          <div class="tm-routing">${['moveRoute','undoPoint','clearDraft','pauseRoute'].map(id=>orderBtn(id)).join('')}</div>
           <div class="tm-sync">
             <h3>Coordinate</h3>
             <div class="tm-sync-buttons">${['stage','go','clear'].map(id=>orderBtn(id)).join('')}</div>
@@ -174,6 +177,7 @@ export class MapUI{
     this.live=$('.tm-live')
     this.description=$('.tm-description')
     this.toolButtons=[...document.querySelectorAll('.tm-tools button')]
+    this.routeButtons=[...document.querySelectorAll('.tm-routing button')]
     this.cache={}
     canvas.addEventListener('pointermove',e=>{
       if(app.radial.active)return
@@ -251,13 +255,24 @@ export class MapUI{
     this.html('summary',ordersPanel(sim,side,group))
     this.html('ally',partnerPanel(sim,side))
     const player=sim.players[side],goal=sim.objective()
-    const objective=!sim.saved?'Free the prisoner':sim.escort===null?'Collect the prisoner':'Reach extraction'
+    const objective=sim.release?sim.releaseLabel():!sim.saved?(sim.map.teamRescue?'Free scout with a teammate':'Free the prisoner'):sim.escort===null?'Collect the prisoner':'Reach extraction'
     const distance=Math.round(dist(player,sim.saved&&sim.escort===null?sim.prisoner:goal))
     this.html('objective',`${ico(sim.saved&&sim.escort!==null?'flag':'target',22)}<strong>${objective}</strong><b class="mono">${distance} m</b>`)
     this.html('live',!alive?'<b class="red">Leader down</b>':sim.alertUntil>sim.time?'<b class="red">Contact</b>':'Live')
     const pairs=sim.teams.slice(0,sim.players.length).flat()
+    const chosen=selectedPairs(sim.teams[side],group)
+    for(const b of this.routeButtons){
+      const id=b.dataset.cmd,err=unavailable(id,chosen)
+      b.disabled=!alive||!!err
+      b.title=err||actions[id][2]
+      if(id==='pauseRoute'){
+        const text=b.querySelector('span'),label=chosen.some(o=>o.paused)?'Resume route':'Pause route'
+        if(text.textContent!==label)text.textContent=label
+      }
+    }
     const primed=pairs.filter(o=>o.ready).length,count=pairs.filter(o=>o.staged).length
-    this.html('plan',primed||count?`<span class="orange">${count} staged · ${primed} awaiting an order</span> &nbsp; Execute starts all staged orders.`:'Select Stand by before an order. Execute starts all staged orders.')
+    this.html('plan',primed||count?`<span class="orange">${count} staged · ${primed} on standby</span> &nbsp; Execute starts staged orders only.`:
+      chosen.some(o=>o.draft.length)?'Dashed lines show plans. Use Move route to start.':'Stand by stages your next order. Execute starts staged orders only.')
     const cursor=this.cursor
     this.chart.draw({sim,side,group,cursor})
     const c=this.chart.ctx
@@ -265,7 +280,7 @@ export class MapUI{
     const q=this.app.input.keys,append=q.has('ShiftLeft')||q.has('ShiftRight')
     const tool=append?'route':tools[this.tool]
     const selected=this.pickPair(append)
-    const unavailable=[]
+    const blocked=[]
     for(let i=0;i<sim.players.length;i++)for(let k=0;k<2;k++){
       const o=sim.teams[i][k],u=sim.squads[i].find(a=>groupOf(a)===k&&a.hp>0)
       if(!u)continue
@@ -278,16 +293,16 @@ export class MapUI{
         c.fillStyle=FOE+'25';c.fill()
         continue
       }
-      const key=[tool,Math.round(cursor.x*2),Math.round(cursor.z*2),Math.round(u.x),Math.round(u.z),o.points.length,o.points.at(-1)?.x,o.points.at(-1)?.z].join('/')
+      const key=[tool,Math.round(cursor.x*2),Math.round(cursor.z*2),Math.round(u.x),Math.round(u.z),o.draft.length,o.draft.at(-1)?.x,o.draft.at(-1)?.z].join('/')
       if(this.preview[k]?.key!==key)this.preview[k]={key,path:previewRoute(sim,side,k,cursor,tool)}
-      if(!this.preview[k].path.length)unavailable.push(k+1)
+      if(!this.preview[k].path.length)blocked.push(k+1)
       routeLine(c,this.preview[k].path,GOLD)
     }
     if(show&&alive&&!this.app.radial.active){
       let text=selected>=0?'Select '+groups[selected]:actions[tool][0]
-      if(unavailable.length){
-        const pair=unavailable.length===1?'Pair '+unavailable[0]+' · ':''
-        const full=tool==='route'&&unavailable.every(k=>sim.teams[side][k-1].points.length>=6)
+      if(blocked.length){
+        const pair=blocked.length===1?'Pair '+blocked[0]+' · ':''
+        const full=tool==='route'&&blocked.every(k=>sim.teams[side][k-1].draft.length>=MAX_STOPS)
         text=pair+(full?'Route full':'No route')
       }
       text=text.toUpperCase()
@@ -295,7 +310,7 @@ export class MapUI{
       const w=c.measureText(text).width+22,x=clamp(px(cursor.x),w/2+4,956-w/2)
       const y=labelHeight(cursor,sim,x,w)
       c.fillStyle='#0b1514ea';c.fillRect(x-w*.5,y-15,w,30)
-      c.fillStyle=unavailable.length?FOE:selected>=0?(side?BRAVO:ALPHA):GOLD;c.fillText(text,x,y)
+      c.fillStyle=blocked.length?FOE:selected>=0?(side?BRAVO:ALPHA):GOLD;c.fillText(text,x,y)
     }
   }
   html(slot,html){

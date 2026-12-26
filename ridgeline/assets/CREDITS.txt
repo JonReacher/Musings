@@ -1,4 +1,4 @@
-Ridgeline field uniform
+Ghost Commander field uniform
 
 Based on the character supplied at https://jonragland.com/browser-game-character/browser-game-character.glb
 MakeHuman and MPFB body, CC0. Original idle. Walk and run adapted from Adobe Mixamo motion via Three.js Soldier.glb.
@@ -6,7 +6,7 @@ https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
 
 M_Swimming_trunks_01 by Mindfront (Sweden), http://www.makehumancommunity.org/node/329
 Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Originally fitted, recolored, converted and rigged. Ridgeline refits this clothing as the upper section of the cargo trousers, simplifies its geometry, remaps weights and adds camouflage.
+Originally fitted, recolored, converted and rigged. Ghost Commander refits this clothing as the upper section of the cargo trousers, simplifies its geometry, remaps weights and adds camouflage.
 The field uniform adds boots, armor, clothing, equipment and a carbine. The adapted rig includes new ready, kneeling, aiming and movement poses.
 
 Surface maps
@@ -21,4 +21,4 @@ Roof Slates 02 by Rob Tuytel · https://polyhaven.com/a/roof_slates_02
 Rocky Trail 02 by Amal Kumar · https://polyhaven.com/a/rocky_trail_02
 Stony Dirt Path by eye-candy.xyz · https://polyhaven.com/a/stony_dirt_path
 
-The title illustration, sky, ground and pine artwork were made for this game with OpenAI image generation. The environment audio, radio acknowledgements and effects were created for this game with Sound. Scenery, weapon and terrain meshes were authored for Ridgeline.
+The title illustration, sky, ground and pine artwork were made for this game with OpenAI image generation. The environment audio, radio acknowledgements and effects were created for this game with Sound. Scenery, weapon and terrain meshes were authored for Ghost Commander.

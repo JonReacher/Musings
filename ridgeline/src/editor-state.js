@@ -148,6 +148,6 @@ export function insertBend(map,{line,segment},p){
 }
 export function importMap(text){
   let raw
-  try{raw=JSON.parse(text)}catch{throw Error('Choose a valid JSON file exported by Ridgeline.')}
+  try{raw=JSON.parse(text)}catch{throw Error('Choose a valid JSON file exported by Ghost Commander.')}
   return cleanMap(raw)
 }

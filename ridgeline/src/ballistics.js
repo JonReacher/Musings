@@ -1,0 +1,101 @@
+import {height,lerp,clamp} from './world.js'
+
+export const SPEED=800,GRAVITY=9.81
+export const eye=u=>u.hp<=0?.46:u.crouch?1.05:1.62
+export const base=u=>height(u.x,u.z)
+export const up=u=>base(u)+eye(u)
+
+export function flight(start,velocity,seconds){
+  return {x:start.x+velocity.x*seconds,z:start.z+velocity.z*seconds,
+    y:start.y+velocity.y*seconds-.5*GRAVITY*seconds*seconds}
+}
+
+// Swept vertical cylinders for the chest and head, in target-relative space.
+// Intersect the horizontal chord with the interval in the body's height band.
+function cylinder(x,z,y,dx,dz,dy,radius,low,high){
+  const d=dx*dx+dz*dz,b=x*dx+z*dz,c=x*x+z*z-radius*radius
+  let enter=0,exit=1
+  if(d<1e-12){
+    if(c>0)return 2
+  }else{
+    const discr=b*b-d*c
+    if(discr<0)return 2
+    const s=Math.sqrt(discr)
+    enter=Math.max(enter,(-b-s)/d)
+    exit=Math.min(exit,(-b+s)/d)
+    if(enter>exit)return 2
+  }
+  if(Math.abs(dy)<1e-10)return y>=low&&y<=high?enter:2
+  const lo=(low-y)/dy,hi=(high-y)/dy
+  enter=Math.max(enter,Math.min(lo,hi))
+  return enter<=Math.min(exit,Math.max(lo,hi))?enter:2
+}
+
+export function contact(world,from,to,targets,extra=0,moving=false){
+  let t=world.trace(from,to,from.y,to.y),hit=null,head=false
+  const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y
+  for(const u of targets){
+    if(u.hp<=0)continue
+    const prev=moving&&u.previous||u
+    const x=from.x-prev.x,z=from.z-prev.z,vx=dx+prev.x-u.x,vz=dz+prev.z-u.z
+    const r=.335+extra
+    if(Math.min(x,x+vx)>r||Math.max(x,x+vx)<-r||Math.min(z,z+vz)>r||Math.max(z,z+vz)<-r)continue
+    const h=base(prev),y=from.y-h,vy=dy+h-base(u),top=eye(u)
+    const body=cylinder(x,z,y,vx,vz,vy,r,-extra,top-.2+extra)
+    const skull=cylinder(x,z,y,vx,vz,vy,.19+extra,top-.2-extra,top+.2+extra)
+    const nearest=Math.min(body,skull)
+    if(nearest>=t)continue
+    // Bigger selection bounds are only for tagging a visible guard.
+    if(extra&&!world.visible(from,u,from.y-base(from),top-.1))continue
+    hit=u;t=nearest;head=skull<body
+  }
+  return {t,hit,head}
+}
+
+export function launch(sim,shooter,yaw,pitch){
+  const start={x:shooter.x,y:up(shooter),z:shooter.z},speed=SPEED*Math.cos(pitch)
+  const velocity={x:Math.sin(yaw)*speed,y:SPEED*Math.sin(pitch),z:-Math.cos(yaw)*speed}
+  sim.rounds.push({shooter,start,pos:start,velocity,age:0})
+  sim.emit('shot',{id:shooter.id})
+}
+
+function suppress(targets,from,to,source){
+  const dx=to.x-from.x,dz=to.z-from.z
+  for(const u of targets){
+    if(u.hp<=0||u.role==='leader')continue
+    const t=clamp(((u.x-from.x)*dx+(u.z-from.z)*dz)/(dx*dx+dz*dz||1),0,1)
+    const x=from.x+dx*t,z=from.z+dz*t
+    if((u.x-x)**2+(u.z-z)**2>2.55**2)continue
+    const y=lerp(from.y,to.y,t)
+    if(Math.abs(y-up(u))>1.85)continue
+    // Near misses and strikes on the face of a nearby piece of cover count.
+    u.stress=Math.max(u.stress,1.4)
+    u.threat=source
+  }
+}
+
+export function advanceRounds(sim,dt){
+  let keep=0
+  for(const shot of sim.rounds){
+    const {shooter,start,pos,velocity}=shot,guard=shooter.side===2
+    const targets=guard?sim.friendlies:sim.guards
+    shot.age+=dt
+    const next=flight(start,velocity,shot.age)
+    const {hit,head,t}=contact(sim.world,pos,next,targets,0,true)
+    const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
+    suppress(targets,pos,end,start)
+    if(t>1&&shot.age<.32&&Math.max(Math.abs(end.x),Math.abs(end.z))<98){
+      shot.pos=end
+      sim.rounds[keep++]=shot
+      continue
+    }
+    sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit})
+    if(hit){
+      if(shooter.role==='leader')sim.stats.hits++
+      const damage=guard?Math.round(28*sim.dials[2]):shooter.role==='ally'?48:head?120:68
+      sim.damage(shooter,hit,damage)
+    }
+    if(!guard&&t<=1)sim.soundAt(end,6)
+  }
+  sim.rounds.length=keep
+}

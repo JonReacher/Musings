@@ -1,5 +1,6 @@
 import {heightRows,at,types,size,PI,TAU,rng,actors,singles,clamp,pos,BOUND,dist} from './world.js'
 import {EXFIL,leaders} from './sim.js'
+import {squadRoutes} from './orders.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
 const N=960,S=N/160
 const X=n=>S*(80+n)
@@ -148,13 +149,30 @@ export class Chart {
         const col=i===0?ALPHA:BRAVO
         for(let j=0;j<2;j++){
           const o=sim.teams[i][j],who=sim.squads[i][2*j]
-          const selected=side===i&&(!group||group===j+1)
-          if(o.mode==='move'){
-            route(c,[who,...o.points],col,selected?3:1.6,[7,5])
-            o.points.forEach((q,k)=>{ring(c,X(q.x),X(q.z),10,col,2,'#0d1715');label(c,X(q.x),X(q.z),k+1,col,'center','15px Mono',false)})
-          }
           if(o.mark)route(c,[who,o.mark],o.mode==='suppress'?FOE:col,2,[3,6])
           if(o.staged?.p){route(c,[who,o.staged.p],GOLD,2,[10,8]);ring(c,X(o.staged.p.x),X(o.staged.p.z),9,GOLD,2)}
+        }
+        for(const {pair,kind,points,first} of squadRoutes(sim.teams[i])){
+          const selected=side===i&&(!pair||!group||group===pair)
+          const draft=kind==='draft',staged=kind==='staged',paused=kind==='paused'
+          c.save()
+          c.globalAlpha=selected?1:.78
+          for(const j of pair?[pair-1]:[0,1]){
+            const who=sim.squads[i][2*j]
+            const origin=who.hp?who:sim.squads[i][2*j+1]
+            if(origin.hp)route(c,[origin,...points],col,selected?3.4:2,draft?[8,6]:staged?[3,6]:[])
+          }
+          points.forEach((q,k)=>{
+            const x=X(q.x),y=X(q.z)
+            ring(c,x,y,12,staged||paused?GOLD:col,2.5,draft||staged?'#0c1718':col)
+            label(c,x,y+.6,first+k,draft||staged?col:'#10201e','center','600 20px Condensed',false)
+            if(!k){
+              const id=(i?'B':'A')+pair
+              label(c,clamp(x,56,N-56),y<43?y+28:y-28,
+                (pair?id:leaders[i].toUpperCase())+(paused?' Ⅱ':staged?' · WAIT':''),col)
+            }
+          })
+          c.restore()
         }
         for(const a of sim.squads[i]){
           const x=X(a.x),z=X(a.z)

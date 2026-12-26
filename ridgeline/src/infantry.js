@@ -54,7 +54,7 @@ export function animate(actor,u,dt,time,level){
   root.rotation.y=-u.yaw
   const live=u.hp>0,speed=u.moving,walking=speed>.14,low=u.crouch
   if(u.flash>0)actor.aimUntil=time+.48
-  const aim=u.aim||u.target!=null||time<actor.aimUntil
+  const aim=u.aim||time<actor.aimUntil
   const idle=low?'Crouch':'Idle',aimPose=low?'Low aim':'Aim'
   const name=!live?'Down':walking?low?'Creep':u.sprinting||speed>4.3?'Run':'Walk':aim?aimPose:idle
   const changed=name!==actor.clip,culled=actor.lastTime<0||time-actor.lastTime>Math.max(.24,dt*2)

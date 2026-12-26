@@ -102,7 +102,7 @@ def exercise(tab):
     original = js("g.editor.map")
     with tab.expect_download() as export:
         act("ed-export")
-    assert export.value.suggested_filename == "ridgeline-two-passes.json"
+    assert export.value.suggested_filename == "ghost-commander-two-passes.json"
     assert json.loads(export.value.path().read_text()) == original
     act("ed-new")
     tab.locator("#ed-file").set_input_files({

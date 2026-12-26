@@ -88,7 +88,7 @@ export class Editor{
     this.app=app
     const draft=read('editorDraft',null)
     if(draft){try{this.state=new MapEdits(draft)}catch{}}
-    if(!this.state)this.state=new MapEdits({...app.original,name:uniqueName(app.original.name,app.library)})
+    if(!this.state)this.state=new MapEdits({...app.original,teamRescue:false,name:uniqueName(app.original.name,app.library)})
     this.reset()
   }
   get map(){return this.state.map}
@@ -520,7 +520,7 @@ export class Editor{
     if(!file)return
     input.value=''
     try{
-      if(file.size>512*1024)throw Error('This file is too large for a Ridgeline map.')
+      if(file.size>512*1024)throw Error('This file is too large for a Ghost Commander map.')
       const map=importMap(await file.text())
       if(!input.isConnected)return
       this.replace(map)
@@ -608,7 +608,7 @@ export class Editor{
       case 'ed-open':this.openList();break
       case 'ed-load':{
         const m=clone(app.library[slot])
-        if(!slot)m.name=uniqueName(m.name,app.library)
+        if(!slot){delete m.teamRescue;m.name=uniqueName(m.name,app.library)}
         this.close();this.replace(m);break
       }
       case 'ed-forget':{
@@ -635,7 +635,7 @@ export class Editor{
         this.rename()
         if(this.ready()){
           const name=this.map.name.replace(/[^\w.-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'').toLowerCase()||'mission'
-          download('ridgeline-'+name+'.json',JSON.stringify(this.map,null,2))
+          download('ghost-commander-'+name+'.json',JSON.stringify(this.map,null,2))
         }
         break
       }

@@ -1,9 +1,13 @@
 // Slot identifiers are stable across saves. Angles run clockwise from twelve o'clock.
 export const actions={
-  move:['Move here','move','Move to the marker, then hold.','movement'],
-  hold:['Hold position','stop','Stop now. Keep the current fire rule.','movement'],
+  move:['Move here','move','Go straight to this marker. Keep any planned stops.','movement'],
+  hold:['Hold position','stop','End the active route and hold here. Keep the draft.','movement'],
   follow:['Regroup','group','Return to formation and follow me.','movement'],
-  route:['Add waypoint','route','Append a stop to this route. Up to six per pair.','movement'],
+  route:['Add waypoint','route','Plan a stop without moving. Use Move route to start.','movement'],
+  moveRoute:['Move route','march','Follow the planned stops in order, then hold.','movement'],
+  undoPoint:['Undo last','undo','Remove the last planned stop.','movement'],
+  clearDraft:['Clear draft','bin','Erase planned stops. Active orders continue.','movement'],
+  pauseRoute:['Pause route','pause','Pause or resume an active route without losing stops.','signals'],
   flankL:['Flank left','left','Approach the marker by a wide arc to the left.','movement'],
   flankR:['Flank right','right','Approach the marker by a wide arc to the right.','movement'],
   slip:['Infiltrate','quiet','Crouch and hold fire while moving to the marker.','movement'],
@@ -25,23 +29,23 @@ export const actions={
   tight:['Close up','tight','Use close spacing for routes and formations.','formation'],
   spread:['Spread out','spread','Use wide spacing between soldiers.','formation'],
   normal:['Reset spacing','normal','Use standard spacing between soldiers.','formation'],
-  mark:['Mark target','pin','Share this location or tag a visible enemy for both squads.','signals'],
+  mark:['Mark target','pin','Share this location or tag a visible enemy for both squads.','contact'],
   danger:['Danger','alert','Warn your partner about this position.','signals'],
   rally:['Rally point','flag','Suggest a rendezvous to your partner.','signals'],
   ready:['Ready','check','Tell the other squad you are in position.','signals'],
   stage:['Stand by','pause','Queue your next order for a synchronized start.','signals'],
   go:['Execute','play','Both squads carry out all orders on standby.','signals'],
-  clear:['Cancel plan','close','Discard staged orders for this selection.','signals'],
+  clear:['Cancel standby','close','Clear standby for this selection. Keep planned stops.','signals'],
   help:['Medic','med','Send the nearest selected soldier to revive a downed ally.','signals']
 }
 export const pages={main:'Quick orders',movement:'Movement',contact:'Engagement',formation:'Formation',signals:'Coordination'}
 for(const k of Object.keys(pages))if(k!=='main')actions['@'+k]=[pages[k],{movement:'route',contact:'cross',formation:'wedge',signals:'radio'}[k],'Open '+pages[k].toLowerCase()+' orders.','menus']
 export const defaults={
-  main:['move','watch','@contact','@signals','follow','@formation','hold','@movement'],
-  movement:['move','flankR','push','cover','follow','slip','route','flankL'],
-  contact:['free','focus','suppress','sync','silent','return','watch','roe'],
+  main:['move','route','@contact','@signals','moveRoute','@formation','hold','@movement'],
+  movement:['undoPoint','flankR','push','cover','follow','slip','clearDraft','flankL'],
+  contact:['free','focus','suppress','sync','silent','return','watch','mark'],
   formation:['wedge','line','spread','match','column','sneak','tight','normal'],
-  signals:['go','ready','mark','rally','stage','clear','help','danger']
+  signals:['go','ready','pauseRoute','rally','stage','clear','help','danger']
 }
 export const presets={Balanced:defaults.main,Stealth:['slip','watch','sync','@signals','follow','sneak','silent','@movement'],Assault:['push','flankR','suppress','free','follow','cover','help','flankL']}
 export const targeted=['move','route','watch','suppress','flankL','flankR','push','slip','cover','focus','mark','danger','rally']
@@ -60,4 +64,40 @@ export function assign(layout,page,slot,id){
   const prev=layout[page].indexOf(id)
   if(prev!==-1)layout[page][prev]=layout[page][slot]
   layout[page][slot]=id
+}
+
+export const MAX_STOPS=6
+export const draftEdits=['route','undoPoint','clearDraft']
+export const selectedPairs=(teams,group)=>group?[teams[group-1]]:teams
+
+export function unavailable(id,pairs){
+  if(['moveRoute','undoPoint','clearDraft'].includes(id)&&!pairs.some(o=>o.draft.length))return 'Add a waypoint first.'
+  if(id==='pauseRoute'&&!pairs.some(o=>o.mode==='move'&&o.points.length))return 'No active route to pause.'
+  if(id==='route'&&pairs.every(o=>o.draft.length===MAX_STOPS))return 'Six waypoints per pair.'
+  return ''
+}
+
+export function sameRoute(a,b){
+  return a.length===b.length&&a.every((p,i)=>p.x===b[i].x&&p.z===b[i].z)
+}
+// Both map and HUD show the same numbered stops. A frozen standby copy
+// gets its own markers only once the player changes the working draft.
+export function routes(o){
+  const list=[]
+  if(o.mode==='move'&&o.points.length)list.push({kind:o.paused?'paused':'active',points:o.points,first:o.completed+1})
+  const waiting=o.staged?.points
+  if(waiting?.length)list.push({kind:'staged',points:waiting,first:1})
+  if(o.draft.length&&(!waiting||!sameRoute(o.draft,waiting)))list.push({kind:'draft',points:o.draft,first:1})
+  return list
+}
+
+// When All four share a route, draw a single set of pins for both pairs.
+export function squadRoutes(teams){
+  const list=[]
+  for(let k=0;k<2;k++)for(const r of routes(teams[k])){
+    const shared=list.find(t=>t.kind===r.kind&&t.first===r.first&&sameRoute(t.points,r.points))
+    if(shared)shared.pair=0
+    else list.push({...r,pair:k+1})
+  }
+  return list
 }

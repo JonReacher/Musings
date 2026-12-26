@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {Batch} from './mesh.js'
-import {height,clamp} from './world.js'
+import {BARK,PLANK,TILE,SLATE,FLAT} from './scenery.js'
+import {clamp} from './world.js'
 import photo from '../assets/surfaces.webp'
 import normal from '../assets/relief.webp'
 
@@ -37,8 +38,6 @@ let library
 export const materials=()=>library??={surface:sheet(photo,512,false),relief:sheet(normal,256,true)}
 // World-space textile directions are in metres. An explicit layer within a
 // surface group overrides the usual defaults for timber or painted trim.
-export const BARK=0,ROCK=1,PLANK=2,PLASTER=3,STONE=4,TILE=5,SLATE=6
-export const FLAT=-1,GLASS=-2,LAMP=-3,STEEL=-4,BEAM=-5
 const metres=[2,2.15,1.84,3.5,2.14,2.8,3.7,2.5,2.7]
 export class Village extends Batch{
   constructor(){super();this.grain=[];this.layer=FLAT}
@@ -84,40 +83,4 @@ export class Village extends Batch{
     g.setAttribute('grain',new T.Float32BufferAttribute(this.grain,3))
     return g
   }
-}
-
-// Reuse this small collection of creased boulder shapes throughout the valley.
-const forms=[]
-function outcrop(seed){
-  if(forms[seed])return forms[seed]
-  const g=new T.IcosahedronGeometry(1,1)
-  const v=g.attributes.position
-  for(let i=0;i<v.count;i++){
-    const x=v.getX(i),y=v.getY(i),z=v.getZ(i)
-    const d=1+.105*Math.sin(x*8+z*5+seed*2)+.054*Math.sin(y*13+z*4+seed)
-    v.setXYZ(i,x*d+.14*y,Math.min(.79+.11*x-.07*z,y*d),z*d)
-  }
-  g.computeVertexNormals()
-  const normals=g.attributes.normal
-  const smooth=new T.Vector3(),face=new T.Vector3()
-  for(let j=0;j<v.count;j++){
-    face.fromBufferAttribute(normals,j)
-    smooth.fromBufferAttribute(v,j).normalize().lerp(face,.63).normalize()
-    normals.setXYZ(j,smooth.x,smooth.y,smooth.z)
-  }
-  forms[seed]=g
-  return g
-}
-export function boulder(b,r,tint){
-  const col=[0x9c9689,0x7e8074,0x7d817e,0xa49c8f][Math.floor(r()*4)]
-  b.use(ROCK)
-  const seed=Math.floor((Math.abs(b.location.elements[12])+71)%6)
-  b.put(outcrop(seed),0,.49,0,1.88,1.94,1.51,col,.06+r()*.27,r()*2,.13+r()*.26)
-  b.put(outcrop((seed+1)%6),.91,.31,.63,1.03,1.23,.96,tint(col,.88),.15,.31,.63)
-  b.put(outcrop((seed+3)%6),-.78,.17,-.71,.99,1.42,.92,tint(col,.95),.4,.8,.1)
-  for(let i=0;i<6;i++){
-    const a=r()*Math.PI*2
-    b.oval(Math.sin(a)*1.7,.04,Math.cos(a)*1.64,.15+r()*.35,.14+r()*.4,.22+r()*.39,tint(col,.7+r()*.5))
-  }
-  b.use(FLAT)
 }

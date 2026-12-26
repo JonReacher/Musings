@@ -1,7 +1,7 @@
 import {height,dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
 import {roes,names,leaders,modes,groups,eye,up,groupOf,RELOAD} from './sim.js'
 import {ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
-import {actions} from './orders.js'
+import {actions,squadRoutes} from './orders.js'
 import {clockText} from './menu.js'
 const white='#f6f5ee',light='#c8d0cb',mint='#97f4c9',dark='rgba(7,16,16,.77)',amber='#ffb75d'
 const font=(size=14,mono=false)=>mono?size+'px Mono':('600 '+size+'px Condensed')
@@ -62,7 +62,8 @@ function keyHint(c,x,y,key,str){
 }
 function pairCard(c,x,y,j,o,a,b,focused,accent,compact){
   const w=compact?191:241
-  const lbl=o.ready?'STAND BY':o.staged?'PLAN · '+actions[o.staged.cmd][0].toUpperCase():o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
+  const active=o.paused?'PAUSED':o.assault&&o.mode==='move'?'ASSAULT':o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
+  const lbl=o.ready?'STAND BY':o.staged?'WAIT · '+actions[o.staged.cmd][0].toUpperCase():active+(o.draft.length?' · '+o.draft.length+' PLANNED':'')
   const state=roes[o.roe].toUpperCase()
   rect(c,x,y,w,44,focused?'#0c1919c9':'#0b1513a3')
   rect(c,x,y,3,44,focused?accent:'#a3b0a96d')
@@ -81,6 +82,38 @@ function arcAlert(c,x,y,direction,r,alpha){
   c.save();c.translate(x,y);c.rotate(direction);c.globalAlpha=alpha
   c.strokeStyle=FOE;c.lineWidth=4;c.beginPath();c.arc(0,0,r,-PI*.64,-PI*.36);c.stroke()
   c.restore()
+}
+function drawWaypoints(c,sim,project,side,group,w,h){
+  const used=[]
+  for(const {side:i} of sim.players)for(const track of squadRoutes(sim.teams[i])){
+    const {kind,points,first,pair}=track
+    const col=i?BRAVO:ALPHA,draft=kind==='draft'||kind==='staged'
+    const chosen=i===side&&(!pair||!group||pair===group)
+    c.save()
+    c.globalAlpha=chosen?.96:.62
+    for(let j=0;j<points.length;j++){
+      const p=points[j],v=project(p,.23)
+      if(!v||v.x<38||v.x>w-38||v.y<110||v.y>h-32)continue
+      const x=v.x
+      let y=v.y-26
+      if(Math.abs(x-w/2)<32&&Math.abs(y-h/2)<35)y=h/2-42
+      while(used.some(q=>Math.abs(x-q.x)<57&&Math.abs(y-q.y)<26))y-=27
+      if(y<80)continue
+      used.push({x,y})
+      if(draft)c.setLineDash([4,3])
+      line(c,x,v.y,x,y,col,1.6)
+      c.setLineDash([])
+      dot(c,x,v.y,2.7,col)
+      const id=(i?'B':'A')+(pair||'')
+      rect(c,x-26,y-10,52,20,dark)
+      text(c,x-11,y,id,col,13,'center',true)
+      rect(c,x+3,y-10,23,20,draft?dark:col)
+      c.strokeStyle=kind==='staged'||kind==='paused'?GOLD:col
+      c.lineWidth=1.5;c.strokeRect(x+3,y-10,23,20)
+      text(c,x+14.5,y,String(first+j),draft?col:dark,16,'center')
+    }
+    c.restore()
+  }
 }
 export class HUD {
   constructor(app,canvas){this.app=app;this.canvas=canvas;this.ctx=canvas.getContext('2d');this.reset()}
@@ -127,6 +160,7 @@ export class HUD {
       diamond(c,x,y,7,colour);text(c,x,y-21,caption,colour,15,'center',false,true)
     }
     if(!wheel){
+      if(view.aim<.55)drawWaypoints(c,s,project,side,group,w,h)
       if(distance>3.35)mark(objective,Math.round(distance)+' M',s.saved?ALPHA:GOLD,s.saved?2.35:3.4,true)
       if(s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
       for(const u of s.friendlies){
@@ -174,17 +208,20 @@ export class HUD {
     if(w>800)compass(c,mx,34,input.yaw,clamp(w-685,190,485))
     if(w>800&&Math.abs(dir)<.95)diamond(c,mx+dir*180/PI*3.8,59,4.2,s.saved?ALPHA:GOLD)
     if(!wheel){
-      const objectiveTitle=s.saved?'ESCORT TO EXTRACTION':'FREE THE PRISONER'
+      const objectiveTitle=s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
       diamond(c,left+10,39,7,s.saved?ALPHA:GOLD)
       text(c,left+32,39,objectiveTitle,white,22,'left',false,true)
-      const status=clockText(s.time)+'   /   '+Math.round(distance)+' M'
+      const status=clockText(s.time)+'   /   '+Math.round(distance)+' M'+(s.map.teamRescue&&!s.saved?'   /   2 NEEDED':'')
       text(c,left+32,64,status,light,13,'left',true,true)
       text(c,right,36,obs,tint,20,'right',false,true)
       const d=clamp(s.danger,0,1)
       for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
       if(settings.fps)text(c,right,78,view.fps+' FPS   '+(view.renderer.software?'CPU  ':'GPU  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height,white,12,'right',true,true)
       const interaction=s.nextInteraction(side)
-      if(interaction)tag(c,mx,my+81,(pad?'[A]  ':'[E]  ')+interaction.label.toUpperCase(),GOLD,21)
+      if(interaction){
+        const prompt=['busy','needHelp'].includes(interaction.action)?'':pad?'[A]  ':'[E]  '
+        tag(c,mx,my+81,prompt+interaction.label.toUpperCase(),GOLD,21)
+      }
       else if(s.progress>0)tag(c,mx,my+81,'EXTRACTING  '+Math.min(100,Math.round(s.progress*66.67))+'%',mint,21)
       else if(s.saved&&distance<5)tag(c,mx,my+81,'WAIT FOR PRISONER',GOLD,18)
       else if(s.saved&&s.escort===null)tag(c,mx,my+81,'PRISONER WAITING  /  RETURN TO ESCORT',GOLD,17)

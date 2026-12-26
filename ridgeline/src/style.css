@@ -104,9 +104,10 @@ b,strong{font-weight:600}
 .top-tools .iconBtn{background:#0814117d;border:1px solid #e6eddf45;box-shadow:0 2px 12px #0001}
 .top-tools .iconBtn:hover{background:#0f1917bd;border-color:var(--ink)}
 .menu-block{position:absolute;top:47.7%;transform:translateY(-50%);left:var(--indent)}
-.title-wrap{width:max-content;margin-bottom:clamp(28px,6.3vh,75px)}
-.title-wrap h1{font:400 clamp(4rem,min(10vw,16.2vh),12.75rem)/1.12 var(--wide);letter-spacing:.012em;position:relative;color:#f4f2e9;left:-.026em;filter:drop-shadow(1px 3px 10px #04090845)}
+.title-wrap{width:max-content;margin-bottom:clamp(20px,4.1vh,58px)}
+.title-wrap h1{font:400 min(11.8vw,15.8vh,13rem)/1.04 var(--wide);letter-spacing:.012em;position:relative;color:#f4f2e9;left:-.026em;filter:drop-shadow(1px 3px 10px #04090845)}
 .title-wrap h1 span{display:block;-webkit-mask-image:var(--grain);mask-image:var(--grain)}
+.title-wrap h1 span+span{font-size:.47em;letter-spacing:.072em;color:#ffb660;margin-top:.12em}
 .overline{display:flex;align-items:center;color:var(--warm);gap:1rem;margin:0 0 .7rem .13rem}
 .overline .logo{width:clamp(40px,3.6vw,64px)}
 .overline .cap{font-family:var(--cond);font-weight:600;letter-spacing:.28em;font-size:clamp(.92rem,1.35vw,1.35rem)}
@@ -131,7 +132,7 @@ b,strong{font-weight:600}
 @media(max-width:850px){
   .bar-sub{display:none}.bar-title{gap:.65rem}.bar-title .logo{width:32px}
   .menu-option{font-size:1.35rem}
-  .title-wrap h1{font-size:min(15vw,14vh)}
+  .title-wrap h1{font-size:min(15vw,13.2vh)}
   .build-text:before{display:none}
   .menu-footer .row{gap:.9rem}
 }
@@ -146,7 +147,7 @@ b,strong{font-weight:600}
   #art{background-position:67% center}#app[data-screen=menu] #backdrop{background:linear-gradient(0deg,#071110e8,#05100f40 76%,transparent)}
   .menu-footer .row{display:none}.menu-footer{justify-content:center}
   .menu-block{top:auto;bottom:12%;transform:none}.menu-list{width:min(82vw,335px)}
-  .title-wrap h1{font-size:min(19vw,14vh)}.title-wrap{margin-bottom:3.8vh}
+  .title-wrap h1{font-size:min(23vw,13.8vh)}.title-wrap{margin-bottom:3.8vh}
   .menu-option{height:clamp(44px,6.9vh,63px);background-color:#0b14148c}
   .flare-label{display:none}
   .top-tools{right:var(--indent)}.bar{flex-wrap:wrap;padding:13px 0;gap:.5rem}.bar-title h1{font-size:1.53rem}

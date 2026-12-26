@@ -9,7 +9,7 @@ import {weapon,positionWeapon,soldierModels,pose} from './models.js'
 import {resetActor} from './infantry.js'
 import {makeTexture,disposeTree} from './mesh.js'
 import {clamp,lerp,dist2,PI,TAU,height} from './world.js'
-import {up,eye,RELOAD} from './sim.js'
+import {eye} from './sim.js'
 
 const screenVec=new T.Vector3()
 export const PRESETS={low:'Performance',medium:'Balanced',high:'High'}
@@ -144,11 +144,16 @@ export class View {
     if(this.env)this.env.cover.grass.visible=k!=='low'||!this.renderer.software
   }
   event(e){
-    if(e.type!=='shot'||!this.sim)return
-    const who=this.sim.units[e.id]
-    if(who===this.sim.players[this.side]){this.kick=1;return}
-    if(!who||!e.end)return
-    this.particles.push({a:[who.x,up(who)-.25,who.z],b:[e.end.x,e.end.y,e.end.z],ttl:.093})
+    if(!this.sim)return
+    const local=e.id===this.sim.players[this.side].id
+    if(e.type==='shot'&&local)this.kick=1
+    if(e.type!=='impact')return
+    const {start,end}=e
+    if(local){
+      if(!e.solid)return
+      // A brief impact fleck at the actual point of contact.
+      this.particles.push({a:[end.x-.045,end.y,end.z],b:[end.x+.045,end.y+.15,end.z],ttl:.093})
+    }else this.particles.push({a:[start.x,start.y,start.z],b:[end.x,end.y,end.z],ttl:.093})
     if(this.particles.length>32)this.particles.shift()
   }
   project(x,y,z){
@@ -185,12 +190,13 @@ export class View {
     this.crouch=lerp(this.crouch,alive?(p.crouch?1:0):1.94,1-Math.exp(-dt*14))
     this.step+=dt*p.moving*2.48
     const bob=this.walk*(1-this.aim*.82)*motion
+    // Keep the reticle on the firing ray through recoil and stance changes.
+    // Recoil and step motion still animate the weapon.
     const previous=this.people[p.id]
-    const interp=(previous.prevX-p.x)**2+(previous.prevZ-p.z)**2<.25?alpha:1
+    const interp=input.fire||input.aim||p.flash>0||(previous.prevX-p.x)**2+(previous.prevZ-p.z)**2>.25?1:alpha
     const px=lerp(previous.prevX,p.x,interp),pz=lerp(previous.prevZ,p.z,interp)
-    const eyeHeight=height(px,pz)+1.62-.57*this.crouch
-    cam.position.set(px,eyeHeight+Math.sin(this.step*2)*.021*bob,pz)
-    cam.rotation.set(input.pitch+this.kick*.016,input.yaw*-1,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
+    cam.position.set(px,height(px,pz)+eye(p),pz)
+    cam.rotation.set(input.pitch,input.yaw*-1,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
     let fov=lerp(this.settings.fov||67,34,this.aim)
     if(this.w<this.h)fov=Math.min(102,fov+19)
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}

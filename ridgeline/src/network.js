@@ -1,18 +1,18 @@
 import {$,btn,head,esc,ico,toast,key} from './ui.js'
 import {checkMission,clamp,diff,lerp,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint} from './sim.js'
-import {actions,targeted} from './orders.js'
+import {actions,targeted,MAX_STOPS} from './orders.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-const VERSION=1,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const VERSION=2,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9
 const refusals={
   full:'This lobby already has two players or a request in progress.',
-  version:'Load the same version of Ridgeline as the host.',
+  version:'Load the same version of Ghost Commander as the host.',
   timeout:'The request expired. Ask the host to approve a new one.',
   declined:'The host declined the request.'
 }
@@ -109,18 +109,23 @@ function packUnit(u){
 }
 export function snapshot(sim,ack){
   return {t:'state',ack,time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
-    teams:sim.teams,pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),
+    teams:sim.teams,pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     alert:quant(sim.alertUntil),danger:quant(sim.danger),seen:sim.seen,noise:quant(sim.noise)}
 }
+const readStops=v=>Array.isArray(v)?v.slice(0,MAX_STOPS).map(sanitizePoint).filter(Boolean):[]
 function readOrders(raw){
   const o=orders()
   if(!raw)return o
   o.mode=oneOf(raw.mode,modes,'hold');o.formation=oneOf(raw.formation,formations,'wedge')
   o.roe=oneOf(raw.roe,roes,'return');o.spacing=num(raw.spacing,.5,2,1)
-  for(const key of ['sneak','ready','cover','deployed'])o[key]=!!raw[key]
+  for(const key of ['sneak','ready','cover','deployed','assault','paused'])o[key]=!!raw[key]
   o.mark=sanitizePoint(raw.mark);o.until=num(raw.until,0,1e8)
-  if(Array.isArray(raw.points))o.points=raw.points.slice(0,6).map(sanitizePoint).filter(Boolean)
-  if(raw.staged&&oneOf(raw.staged.cmd,actions,null))o.staged={cmd:raw.staged.cmd,p:sanitizePoint(raw.staged.p),queue:!!raw.staged.queue}
+  o.points=readStops(raw.points);o.draft=readStops(raw.draft)
+  o.completed=Math.floor(num(raw.completed,0,MAX_STOPS))
+  if(raw.staged&&oneOf(raw.staged.cmd,actions,null)){
+    o.staged={cmd:raw.staged.cmd,p:sanitizePoint(raw.staged.p)}
+    if(o.staged.cmd==='moveRoute')o.staged.points=readStops(raw.staged.points)
+  }
   if(Number.isInteger(raw.target))o.target=raw.target
   return o
 }
@@ -172,6 +177,10 @@ export class Replica {
     sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
     sim.seen=!!data.seen;sim.saved=!!data.saved;sim.escort=[0,1].includes(data.escort)?data.escort:null
     sim.progress=num(data.progress,0,200)/100
+    const r=data.release
+    sim.release=!sim.saved&&sim.map.teamRescue&&r&&[0,1].includes(r.side)&&Number.isSafeInteger(r.helper)&&
+      sim.units[r.helper]?.side<2&&sim.players[r.side].id!==r.helper?
+      {side:r.side,helper:r.helper,elapsed:num(r.elapsed,0,2)}:null
     for(const key of Object.keys(sim.stats))sim.stats[key]=num(data.stats?.[key],0,1e9)
     sim.teams=sim.teams.map((side,n)=>side.map((_,j)=>readOrders(data.teams?.[n]?.[j])))
     sim.pings=[0,1].map(j=>{
@@ -638,12 +647,13 @@ export class Online {
   receiveEvent(e,ack){
     const sim=this.app.sim
     if(!sim||!e||typeof e.type!=='string')return
-    if(!['shot','damage','reload','msg','order','arrive','alarm','rescue','revive','ping'].includes(e.type))return
+    if(!['shot','impact','damage','reload','msg','order','arrive','alarm','rescue','revive','ping'].includes(e.type))return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
     if(e.type==='msg'&&(typeof e.text!=='string'||e.text.length>240))return
     if(e.type==='order'&&!oneOf(e.cmd,actions,null))return
+    if(e.type==='impact'&&(!sim.units[e.id]||![e.start,e.end].every(p=>[p?.x,p?.y,p?.z].every(Number.isFinite))))return
     if(e.type==='shot'){
-      if(!sim.units[e.id]||![e.end?.x,e.end?.y,e.end?.z].every(Number.isFinite))return
+      if(!sim.units[e.id])return
       const predicted=this.replica.predictedShots
       if(e.id===sim.players[1].id&&Number.isSafeInteger(ack)&&predicted[0]<=ack){
         predicted.shift()
@@ -890,7 +900,7 @@ export class Online {
       <section class="brief-map">
         <div class="chart-wrap"><canvas id="net-chart" aria-label="Map of the selected rescue mission"></canvas></div>
         <div class="legend row wrap"><span class="orange">◇ Prisoner</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>
-        <p class="muted net-tip">Free the prisoner with ${key('E','A')}. Lead them into the green zone to extract.</p>
+        <p class="muted net-tip">${this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.'} Escort them into the green zone.</p>
       </section>
     </div>`
   }
