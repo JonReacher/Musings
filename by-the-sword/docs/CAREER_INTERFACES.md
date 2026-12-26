@@ -380,3 +380,12 @@ Run `npm run test:sim`. With the local server on port 3000, run `node test.cjs` 
 ## Session 15 · Fit and rework
 
 `fitReport` reads `evaluatePatron` for the selected brief. `finishTime` and `forecast` use the same closed hours as `advanceWork`. `resolveGrind` retains optional `edgePasses` on stock with an unused pass. `stockPass` and `reworkStock` use the original challenge and `appraise` to update one piece in place. The player pays half the saved grind time and stamina rounded up. The extra pass gives no XP. The dated history records the section and both scores. A fresh quote is required after a change.
+
+## Lives of Steel · 2026-12-26
+
+- `shift.advanceMinutes` owns day boundaries. Payroll, staff, property, deliveries, contracts, reports, guests, guild calls and incoming work run once per boundary. Browsing and loading never resample a price or event. Dated enquiries share four places with accepted work.
+- `shop.sketches` owns named layouts. A paid blank may reference a page. Only personal finishes create impressions. A previous blank can finish after a newer serial. A treatment travels with the item. Crew drawings inherit geometry and the mark. They require fresh inputs.
+- `echoes` stores dated decisions referenced by receipt and item. `cashSales` retains the first sale per family and exceptional or named work. Collection is a view. A record, an exhibit and a ledger line never confer custody.
+- `house` owns branches, freight, works, guest pages and guild judgements. `shop.grounds` keeps display IDs, the mill, belt and estate. `estateDisplay(state)` supplies a read-only view for the room. A missing wall permits an automatic display. An empty array means leave it empty. Preserve the lighting branch’s rack batching and finish attributes.
+- `shop.commerce`, `shop.metallurgy` and `shop.guildStaff` store commitments and learning. `contracts` owns signed terms and balances. Use the relevant quotation function again before taking payment. Cash goes through `post`. Unpaid balances and stock appraisals do not fill the purse.
+- Portable files remain version 14 JSON with optional validated records. The active snapshot uses browser storage, with compression at 1,536 Ki characters or on quota pressure. A library over 384 Ki characters uses IndexedDB records in `by-the-sword/careers` plus local cards. Write new volumes before replacing the index. Import and restore validate before use. File backups stay portable. Simultaneous tabs can replace the same autosave.

@@ -1,19 +1,22 @@
 # By The Sword · Gameplay expansion
 
-This four-phase plan follows [sandbox session 36](CAMPAIGN_ROADMAP.md#sandbox-development). Implement and verify one phase at a time. The [game design](GAME_DESIGN.md#current-career--v014) describes the current build. The brief below records the full proposal, including future work. The [handoff](SESSION_HANDOFF.md) records what was tested.
+This seven-phase plan follows [sandbox session 36](CAMPAIGN_ROADMAP.md#sandbox-development). Implement and verify one phase at a time. The [game design](GAME_DESIGN.md#current-career--v014) describes the current build. The original brief below covers the first four phases. The later enterprise and legacy goals follow the expanded December brief. The [handoff](SESSION_HANDOFF.md) records what was tested.
 
 | Phase | Status | Player decision and evidence to collect |
 | --- | --- | --- |
 | 1 · [Economic foundation](#phase-1--economic-foundation) | Implemented, balance awaiting player feedback | Take a job, speculate on stock or save the iron. Compare a saturated market with a second town, then reload both routes. |
 | 2 · [Exploration and technical discovery](#phase-2--exploration--technical-discovery) | Implemented, balance awaiting player feedback | Start with two trading locations. Earn access through people or events. Check every route to trade, including staff. Verify that new drawings and rare stock can change what the smith knows without revealing undiscovered designs. |
 | 3 · [Reputation and professional identity](#phase-3--reputation--professional-identity) | Implemented, balance awaiting player feedback | [Compare seven histories](CAREER_PACING.md#phase-3-with-different-manufacturing-histories). Check mark premiums, collectors, repeat work and changing specialties. Reserve room for variety within the same four places. |
-| 4 · [Living world and weapon outcomes](#phase-4--living-world--weapon-outcomes) | Next, pending | Follow one marked weapon through a delayed report, a change of owner and a response. Compare timelines across a reload and check the history against the actual weapon. |
+| 4 · [Living world and weapon outcomes](#phase-4--living-world--weapon-outcomes) | Implemented, player testing open | Follow one marked weapon through a delayed report, a change of owner and a response. Compare timelines across a reload and check the history against the actual weapon. |
+| 5 · Workshop and business expansion | Implemented | Compare hand forging for a regular buyer with a signed quantity, balance owed, crew and running costs. |
+| 6 · Regional economy | Implemented | Compare a carter’s delay with local supplies, a failed experiment with preserving a specimen, and a rival hire with a raise. |
+| 7 · Empire and legacy | Implemented, long playtest open | Keep one forge or operate distant shops. Bring back a blade, receive a patron, prove a personal design and decide who may learn it. |
 
 ### Current boundaries
 
 - The [River Gate compact](GAME_DESIGN.md#exploration-and-technical-discovery) gives new smiths in both openings two markets. Earlier saves retain their established trade and designs. The 150 customers can still meet a smith through personal contacts.
 - The Craft exchange records rights and drawings. Stock, teaching and shipments require a visit. The Forge lists only usable designs. Test [different choices in one world](../discovery.test.ts) and [the trip to a new market](../discovery.browser.test.cjs).
-- [Phase 3](GAME_DESIGN.md#reputation-and-professional-identity) adds lifetime recognition and six personal practice records. Recent work guides specialty and customer interest. The existing patrol and witnessed contest can change recognition. New illustrated outcomes belong to Phase 4.
+- [Phase 3](GAME_DESIGN.md#reputation-and-professional-identity) adds lifetime recognition and six personal practice records. Recent work guides specialty and customer interest. The existing patrol and witnessed contest can change recognition. [Lives of Steel](GAME_DESIGN.md#lives-of-steel) connects later outcomes to working conditions and the actual receipt.
 - The [identity simulation](../identity.test.ts) checks earned practice, different offers, commercial recovery, migration and single settlement. [Chromium](../identity.browser.test.cjs) covers the record, received offers, collector choices and reload.
 - See [career pacing](CAREER_PACING.md#first-blade) for the distinction between a controlled run with scheduled orders and an actual first week. Treat prices and odds as tuning values. Keep the four-place limit fixed.
 

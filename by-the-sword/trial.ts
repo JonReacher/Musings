@@ -2,7 +2,7 @@ import { contacts } from './assessment'
 import * as T from 'three'
 import { copyPiece } from './exhibits'
 import { disposeScene } from './room'
-import { effigy, gauntlet } from './trialModels'
+import { effigy, gauntlet, strawBurst } from './trialModels'
 
 // Poses use camera-space hand positions followed by wrist angles in radians.
 // Each clip travels through its own contact orientation and follow-through.
@@ -48,6 +48,8 @@ export function strawKnight(
   sound,
   save,
   knightMark: readonly [number, number, number],
+  wood: T.Texture,
+  outside: T.Color,
 ) {
   const stand = new T.Group(),
     rig = new T.Group(),
@@ -58,21 +60,13 @@ export function strawKnight(
   camera.add(rig)
   rig.add(pivot)
   pivot.add(socket)
-  const fill = new T.PointLight(0xffe5cc, 2.3, 2.7)
-  fill.position.set(-0.4, 1.87, 1.34)
+  const fill = new T.PointLight(0xffe5cc, 3.3, 3.6)
+  fill.position.set(.82, 2.43, 1.29)
   stand.add(fill)
-  const body = effigy(stand),
+  const body = effigy(stand, wood),
     flex = gauntlet(pivot)
   rig.visible = false
-  const chips = new T.Group()
-  stand.add(chips)
-  const straw = new T.BoxGeometry(0.005, 0.047, 0.006),
-    dust = new T.SphereGeometry(0.007, 5, 4)
-  const pale = new T.MeshBasicMaterial({ color: 0xffdfa0 }),
-    amber = new T.MeshBasicMaterial({ color: 0xca883d })
-  for (let i = 0; i < 42; i++)
-    chips.add(new T.Mesh(i % 3 ? straw : dust, i % 2 ? pale : amber))
-  chips.visible = false
+  const chips = strawBurst(stand)
   const hud = document.createElement('div')
   hud.id = 'trial'
   hud.hidden = true
@@ -106,7 +100,8 @@ export function strawKnight(
     body.position.y = 0
     body.scale.y = 1
     body.rotation.set(0, 0, 0)
-    chips.visible = rig.visible = false
+    chips.clear()
+    rig.visible = false
     start = null
     controls.forEach((b) => b.classList.remove('acting'))
     hud.ariaBusy = 'false'
@@ -203,6 +198,8 @@ export function strawKnight(
       show()
     },
     update(ms) {
+      // Match the yard after dusk while keeping the assessment readable.
+      fill.intensity = hud.hidden ? .15 + 3.15*outside.g : 3.3
       if (hud.hidden || !items.length) return
       const { duration, side, lift, name, impact, ready, touch, finish } =
         action
@@ -296,16 +293,7 @@ export function strawKnight(
         body.position.y = -lift * 0.12 * bounce
         body.scale.y = 1 - Math.max(lift, 0) * 0.045 * bounce
         pivot.position.z += 0.08 * bounce
-        chips.visible = f < 1
-        chips.children.forEach((o, i) => {
-          o.position.set(
-            f * (0.55 * Math.sin(i * 7) - side * 0.47),
-            1.28 + f * (0.98 + Math.cos(i * 7) - lift * 0.68) - 1.64 * f * f,
-            0.32 + f * (i % 7) * 0.093,
-          )
-          o.rotation.set(f * 11, i, i + f * 9)
-          o.scale.setScalar(1 - f)
-        })
+        chips.scatter(f, side, lift)
       }
       if (t >= 1) {
         start = null

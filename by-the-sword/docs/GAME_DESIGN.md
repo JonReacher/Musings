@@ -8,7 +8,7 @@ Build a single-player smithing career that can hold someone’s interest for **1
 
 ## Sandbox career
 
-The [gameplay expansion](GAMEPLAY_EXPANSION.md) follows the completed sandbox sequence. [Phase 1](#economic-foundation) changes how the smith finds work and earns silver. [Phase 2](#exploration-and-technical-discovery) gives the smith trading rights, local teachers and individual drawings. [Phase 3](#reputation-and-professional-identity) lets the smith build a professional identity across several trades. New illustrated outcomes remain planned.
+The [gameplay expansion](GAMEPLAY_EXPANSION.md) follows the completed sandbox sequence. [Phase 1](#economic-foundation) changes how the smith finds work and earns silver. [Phase 2](#exploration-and-technical-discovery) gives the smith trading rights, local teachers and individual drawings. [Phase 3](#reputation-and-professional-identity) lets the smith build a professional identity across several trades. [Lives of Steel](#lives-of-steel) follows the work into other hands, through regional markets and back to the forge.
 
 **The player chooses what being a great smith means.** Make a sword by hand, put a mark on it and find out who carries it years later. Build a name in several kingdoms, sell to nobles and infamous figures, or make a fortune serving one town. A master with six employees and a full treasury should still have a reason to shape the next blade personally.
 
@@ -1006,3 +1006,15 @@ Visit the straw knight in the yard using Workshop or walk up and press E. The tr
 Three contacts complete the assessment. Progress belongs to the individual piece and survives changing items and reloading. Further actions are practice and keep the assessment at 100%. Inventory and the 3D stockroom show each piece’s status. Select Test, Continue test or Practice from Inventory to visit the yard with that piece without changing your equipment. Leave or Escape returns to walking. The trial awards no XP, silver or renown and costs no stamina or stock.
 
 Personal work grants half the former base XP, rounded after Endurance. The [current curve](CAREER_PACING.md#first-blade) uses the stored personal XP total. Restart to test the new pacing. Nails cost 8 stamina per batch and teach up to Smithing 10. Horseshoes cost 11 and teach up to 25. Refining and salvage teach to 30. A personal completion teaches up to 50 levels above the design difficulty. See the current [stamina costs](#recipe-book). Mastered work still produces saleable goods. The separate introduction lends Smithing 5 for signing and 100 for its commission.
+
+## Lives of Steel
+
+A specialist can make a living on personal work. Tracing a pattern repeats the plan, while the shape, temper, finish and stamp on each weapon belong to that piece. The smith can sell a first example, keep another, listen for news and take a favourite design to a proving. Only the maker’s own finishes advance personal practice. Paid treatments raise the learning ceiling with the actual difficulty of the work.
+
+**A life beyond delivery.** Echoes draws from real receipts and illustrated scenes. The job, the owner, the town and the state of the realm affect selection. A good temper can survive a lost crossing. A fault and an accident give different reasons to offer a repair. Ownership, invitations, commercial introductions and the player’s answer stay with the record. A bulk shipment has one potential correspondent.
+
+**An expanding house.** Keep deposits liquid, invest them in material or risk them on growth. A supplier, pupil, assistant or retiring rival can move the business in a different direction. Regional copies compete for shared supplies and the same bids as personal sales. An unaffordable rent shutters that branch. Stock can still be carried away in person. Several staffed workshops need separate decisions about wear, stock and demand.
+
+**A legacy at one bench.** Public Fine and Masterwork examples can lead to a proving even for a lifelong knife maker. The invitation asks for a specific pattern. Compare the actual work to three judges and choose what to defend. A win can earn a cash premium, fund a school or simply remain a distinction. Teaching the next class personally takes a fresh example. Sending supplies takes longer. A graduate can help a town’s workshop or open a competing bench.
+
+For playtesting, compare the same seed with a single speciality, an independent contractor and several branches. Track idle days, moments of surprise, the ability to recover from a bad order, hours spent forging and whether the player can identify a favourite piece after a season away.

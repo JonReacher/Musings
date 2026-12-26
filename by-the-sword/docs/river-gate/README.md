@@ -1,5 +1,7 @@
 # River Gate from the yard
 
+For the later interior and lighting work, see [Inside the River Gate workshop](workshop.md).
+
 ![View from inside the field gate, with the red masonry cottage on the right and the lane curving up into the meadow](south.jpg)
 
 Turn around at the workshop entrance. The two tracks pass under the gate and separate at the rise. The house to the right takes its long shingled roof, projecting porch, divided windows and round loft vent from the supplied autumn reference. The ground rises slightly under each house. Dark footings continue below the grass.

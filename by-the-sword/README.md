@@ -12,9 +12,23 @@ Run `npm ci`, then `bash build.sh` and `python -m http.server 3000 -d dist`. Ope
 
 **Development direction · A replayable smithing sandbox.** Forge by hand, build a name across regions and follow the lives of your weapons. Customers, their contacts and changing markets create opportunities. Staying at River Gate is a complete career. Other workshops are optional. Read the [design](docs/GAME_DESIGN.md#sandbox-career), [replayability checks](docs/GAME_DESIGN.md#replayability-tests) and [current handoff](docs/SESSION_HANDOFF.md) before continuing.
 
-**Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Both lead into the same sandbox with [150 buyers across twelve towns](#customers-across-twelve-towns). Choose a station in the journal or use WASD and E. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
+**Development build · v0.14.** At River Gate choose [Work independently](#work-independently) or [Learn with the master](#first-shift). Both lead into the same sandbox with [150 buyers across twelve towns](#customers-across-twelve-towns). Choose a station in Workshop or use WASD and E. See the [current career rules](docs/GAME_DESIGN.md#current-career--v014). The save stays under makers-career-v2 on the current origin.
 
-Run all 47 simulation suites with `npm run test:sim`. See the [gameplay expansion](docs/GAMEPLAY_EXPANSION.md) for the four phases. Run `node discovery.browser.test.cjs` for charters, drawings, materials and travel. Run `node foundation.browser.test.cjs` against the served build for the commission board and market limits. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+Run all 61 simulation suites with `npm run test:sim`. See the [gameplay expansion](docs/GAMEPLAY_EXPANSION.md) for the seven phases. Run `node discovery.browser.test.cjs` for charters, drawings, materials and travel. Run `node foundation.browser.test.cjs` against the served build for the commission board and market limits. Use `node regional-map.browser.test.cjs` with the local server to check full-screen travel, pause and resume, and gifts across sleep and reload. Set `MAKERS_URL` if serving the build on a different port. The browser test uses a fresh profile.
+
+### Lives of Steel
+
+**A career at the anvil.** Learn with the master for guided practice, or choose Work independently and take Osric’s nail order at Commissions. Keep the promised nails for delivery. Selling spare stock earns quick cash, but each town only wants so much. There are four places in the book. A quiet day is a good time to forge something you want to make.
+
+**Keep a pattern.** After your first personal weapon, choose a shape in Forge → Pattern book. Name it and use the drawing at the bench. Supply the metal and finish all three stages yourself to put the name on that piece. Keep a second good example when you sell one. For the temper and fittings, try Refine → Proof hearth once independent and at Smithing 8. You can keep your specimen or risk destroying it for a better chance to learn.
+
+**Watch for a letter.** Look under Journal → Echoes of the Forge. The carrier’s luck and the quality of your work get separate verdicts. You can examine a fault before taking responsibility. A request stays open for fourteen days. Use Collection to find a weapon by number or name and see who holds it. A strong pattern can attract a guild invitation. Look in Smithing house → Guild for the place and date. Test a loose entry on the straw knight beforehand.
+
+**Build a business if you want one.** Look for the local forge at Trade → Buy → Craft exchange. In another town visit its Craft exchange on arrival. Earn backing, compare a deed with a lesson, and check your cash after rent and payroll. The carters take advance orders from day eight. A signed supply agreement still takes only one place. Its deposit can become a debt. The clerk keeps mail unless you choose a return period.
+
+**Make the place yours.** Open Workshop → Smithing house. Name your house and hang a favourite piece in the hall. With an estate, you can meet past customers and save a signed illustrated page. A guild winner can keep a pattern exclusive or give a pupil a start. A pupil with a counter of their own may compete with you.
+
+On a laptop start with **Automatic** graphics. Try **Performance** if movement is uneven. Play one tab at a time. Longer careers use a local IndexedDB library for named saves and can compress the active game with [fflate](docs/licenses/fflate.txt). [Download a JSON backup](#move-a-saved-game-to-another-computer) before changing browser, device or address.
 
 ### Trading rights and the Craft exchange
 
@@ -575,11 +589,26 @@ GitHub Pages serves the repository root on `main`, including the other projects.
 
 ### River Gate graphics
 
-Open **Menu → Settings**, change Workshop graphics, then reload. Automatic uses baked lighting on recognized software renderers, Balanced on touch-first devices, and High on capable desktops. Performance caps resolution and bakes diffuse lighting with animated hearth highlights. Balanced uses physical materials with bump maps and a fixed reflection probe where supported. High adds a higher pixel budget and a depth-aware HDR pass for contact shadows, bloom and highlight compression. Without floating-point render targets High falls back to Balanced. The setting is local to this browser and separate from career progress.
+Choose **Settings → Workshop graphics** on the title screen. Changes made during play take effect on reload. The browser remembers your choice separately from your career.
+
+| Setting | What you see |
+| --- | --- |
+| Automatic | On common Intel and AMD integrated graphics or when the browser hides the GPU name, start with Performance lighting. Increase resolution when walking stays smooth and lower it if frames take too long. Other devices use High where supported, Balanced on touch-first screens and baked lighting on recognized software renderers. |
+| Performance | For laptops. The iron hood, brick arch, shadows from the window bars, firelit steel and lanterns are all visible. Resolution adapts during movement up to 610,000 pixels on a GPU. |
+| Balanced | Adds the sculpted stone hearth, more detailed surfaces, shafts of light and a reflection probe where supported. |
+| High | Adds a larger drawing buffer, smoother edges, depth shading and a soft glow around bright light. Falls back to Balanced without floating-point render targets. |
+
+| River Gate before | The same view in Performance now |
+| --- | --- |
+| ![Iron hood, anvil and counter before the lighting pass](docs/river-gate/bench-before.webp) | ![Brick arch lit from within, with the window frame in shadow on the earth](docs/river-gate/bench-after.webp) |
+
+See [the gate, counter, weapon rack and night shift](docs/river-gate/workshop.md) for matching views and performance results.
 
 With the built game running on port 3000, run `node graphics.test.cjs` to check the high-quality path and preference control in Chromium. The test writes a reference capture to `/tmp/river-gate-high.png`.
 
-Run `node performance.cjs` for a cold start and three warm runs with ten weapons on display. The [performance review](docs/PERFORMANCE_REVIEW.md) explains the frame intervals, stall counts, design timing and GPU counters. Use `HEADED=1` on the target laptop and check the GPU name in the output. Each run loads the same test career in an isolated browser profile.
+Run `npm run bench:workshop` on a laptop. It builds the game, serves it on a temporary local port and opens a fresh browser profile with ten weapons on display. Leave the window in front for a cold run and three warm runs. Check the GPU name and the [active frame results](docs/river-gate/workshop.md#test-a-laptop). Player saves are untouched.
+
+### Pass 1 · Original lighting comparison
 
 These captures use the same interior camera in Chromium with software WebGL. The previous build selected its baked path automatically. The second capture forces High to show the new lighting and materials. Flame animation varies between frames.
 

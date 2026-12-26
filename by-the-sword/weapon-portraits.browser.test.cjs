@@ -12,7 +12,7 @@ const { career, visit, startCareer, seed } = require('./career-fixture.cjs')
     page.setDefaultTimeout(90000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
-    const data = career()
+    const data = { ...career(), version: 14, count: 1, skill: 1 }
     data.shop.xp = 120
     data.shop.serial = 3
     data.shop.items = [1, 2, 1].map((guard, i) => ({
@@ -63,25 +63,25 @@ const { career, visit, startCareer, seed } = require('./career-fixture.cjs')
     })
     await startCareer(page,data)
     const click = selector => page.locator(selector).evaluate(b => b.click())
-    // Leave before the first scheduled frame. No work for a closed desk.
-    await page.click('#bench')
+    // Display queues the images. Inventory now opens the live viewer directly.
+    // Close Display on arrival, before the next animation frame can submit a read.
     await page.evaluate(() => {
-      const desk = document.querySelector('#desk')
-      const watch = new MutationObserver(() => {
-        if (!desk.querySelector('#stockStudio')) return
-        watch.disconnect()
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('#shop.reading[data-station="12"] .stockLine img')) return
+        observer.disconnect()
         document.querySelector('#shut').click()
-        window.closedDesk = true
+        window.leftDisplay = true
       })
-      watch.observe(desk,{ childList:true, subtree:true })
-      document.querySelector('#visit2').click()
+      observer.observe(document.querySelector('#desk'), { childList: true, subtree: true })
     })
-    await page.waitForFunction(() => window.closedDesk)
+    await click('#bench')
+    await click('#visitDisplay')
+    await page.waitForFunction(() => window.leftDisplay)
     await page.evaluate(() => new Promise(requestAnimationFrame))
     assert.equal(await page.evaluate(() => window.transfers), 0)
-    await visit(page,2)
+    await visit(page, 'Display')
     await page.waitForFunction(() => window.transfers === 1)
-    await click('#stockStudio')
+    await page.getByRole('button', { name: 'Inspect stock', exact: true }).click()
     // The second guard should load even while the first one is held back.
     await page.waitForSelector('[data-stock="1"] img[src]')
     await click('[data-stock="1"]')
@@ -96,10 +96,11 @@ const { career, visit, startCareer, seed } = require('./career-fixture.cjs')
     assert.equal(urls[0], urls[2])
     assert.notEqual(urls[0], urls[1])
     assert.equal(await page.locator('[data-stock="1"].lit').count(), 1)
+    await click('#leave')
+    await visit(page, 3)
     // Pick four parts between paints. Only the last design should be drawn.
-    await visit(page,3)
     await page.evaluate(() => {
-      document.querySelector('[data-family="0"]').click()
+      if (!document.querySelector('[data-family="0"].lit')) document.querySelector('[data-family="0"]').click()
       for (let i = 0; i < 4; i++) document.querySelector('[data-pattern="1"]').click()
     })
     await page.waitForFunction(() => !document.querySelector('#atelier img[data-portrait]'))
@@ -109,7 +110,9 @@ const { career, visit, startCareer, seed } = require('./career-fixture.cjs')
     })
     assert.deepEqual(size, [1280, 720, 1])
     const count = await page.evaluate(() => window.transfers)
-    await visit(page,2)
+    await click('#leave')
+    await click('#bag')
+    await click('#manageInventory')
     assert.deepEqual(await page.locator('.stockLine img').evaluateAll(images => images.map(i => i.src)), urls)
     assert.equal(await page.evaluate(() => window.transfers), count)
     console.log('Delayed portraits, skipped designs, shared images, stock selection and cache reuse passed')

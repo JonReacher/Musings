@@ -25,14 +25,46 @@ const wear={value:wearMap()}
 const age={value:0}
 const grain:Record<Technique,number>={braid:1,seam:2,shell:3,bands:4,lattice:5,twist:6,serpent:7,raven:8,river:9}
 function alloy(hex,mode=0){
-return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{age,tint:{value:new T.Color(hex)},sun,mode:{value:mode},wear,grain:{value:0}},
-vertexShader:`varying vec3 n,p;varying float across;void main(){
-across=uv.y;
-n=normalMatrix*normal;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-fragmentShader:`varying vec3 n,p;uniform vec3 tint;uniform float sun,mode,age,grain;uniform sampler2D wear;
-varying float across;
+return new T.ShaderMaterial({side:T.DoubleSide,userData:{rackFinish:true},uniforms:{age,tint:{value:new T.Color(hex)},sun,mode:{value:mode},wear,grain:{value:0}},
+vertexShader:`varying vec3 n,p;varying float across;
+#ifdef ON_RACK
+uniform vec3 rackLamp;
+varying vec3 lampRay;
+#endif
+#ifdef RACK_BATCH
+attribute vec4 partPosition;
+attribute vec4 partFinish;
+varying vec4 finish;
+#endif
+void main(){
+n=normalMatrix*normal;
+#ifdef ON_RACK
+lampRay=mat3(viewMatrix)*(rackLamp-(modelMatrix*vec4(position,1.)).xyz);
+#endif
+#ifdef RACK_BATCH
+p=partPosition.xyz;across=partPosition.w;finish=partFinish;
+#else
+p=position;across=uv.y;
+#endif
+gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+fragmentShader:`varying vec3 n,p;varying float across;uniform float sun,age;uniform sampler2D wear;
+#ifdef ON_RACK
+uniform vec3 windowLight;
+varying vec3 lampRay;
+#endif
+#ifdef RACK_BATCH
+varying vec4 finish;
+#else
+uniform vec3 tint;uniform float mode,grain;
+#endif
 float band(float x,float w){return exp(-x*x*w);}
 void main(){
+#ifdef RACK_BATCH
+vec3 tint=finish.rgb;
+float packedFinish=floor(finish.a+.5);
+float mode=mod(packedFinish,4.);
+float grain=floor(packedFinish*.25);
+#endif
 vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
 vec2 uv=(p.xy+p.z*vec2(.23,.71));
 float a=texture2D(wear,uv*.54).r-.5;
@@ -81,6 +113,13 @@ if(grain>0.){
 float tarnish=clamp(.45+2.2*c+1.2*b+.14*sin(p.x*27.+sin(p.y*44.)),0.,1.);
 vec3 patina=mix(vec3(.103,.095,.085),vec3(.042,.021,.012),tarnish);
 if(mode!=1.)col=mix(col,(patina+.22*col)*(1.+scuff*1.9),age);
+#ifdef ON_RACK
+col*=windowLight*vec3(.54,.63,.73)+vec3(.14,.072,.039);
+vec3 L=normalize(lampRay);
+float glint=mode==1. ? .024 : .92*band(1.-dot(R,L),59.)*(1.-age*.76);
+vec3 brassLight=tint*.31*max(0.,dot(N,L))+glint;
+col+=vec3(1.,.39,.093)*brassLight/(.61+.82*dot(lampRay,lampRay));
+#endif
 gl_FragColor=vec4(max(col,vec3(0.)),1.);
 #include <colorspace_fragment>
 }`})}
@@ -153,6 +192,7 @@ function profile(id:number,short=false,knife=false){
  lastProfile=key
 }
 // Measure cosmetic wear from the actual outline, including flares and bends.
+edge.userData.rackFinish=false
 edge.vertexShader='varying float margin;\n'+edge.vertexShader.replace('n=normalMatrix','margin=uv.x;n=normalMatrix')
 edge.fragmentShader='varying float margin;\n'+edge.fragmentShader.replace('vec3 N=',`
  float notch=max(0.,1.-abs(fract(p.x*1.51+sign(p.y)*.29)-.5)*13.);
@@ -174,12 +214,13 @@ let t=i/880,x=-4.4+t*1.87,theta=t*Math.PI*28
 for(let j=0;j<=10;j++){
 let u=j/10,r=.156+.038*t+.015*Math.sin(u*Math.PI)+.003*Math.sin(theta*3.7)
 strip.push(x+u*.135,r*Math.cos(theta),r*Math.sin(theta))}}
-function grid(verts,n,m){
+function grid(verts,n,m,across,along,caps=0){
 let g=new T.BufferGeometry(),idx=[]
 for(let i=n;i<verts.length/3;i++)if(i%n)idx.push(i-n-1,i-1,i,i-n-1,i,i-n)
-g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals()
-add(g,m)}
-grid(strip,11,leather)
+// The wall display can sample a coarser grid from the shaped fitting.
+g.userData.rackGrid={width:n,height:verts.length/3/n,across,along,caps}
+g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();add(g,m)}
+grid(strip,11,leather,2,168)
 for(let x of [-4.395,-2.536]){
 spun([[-.12,0],[-.12,.213],[-.09,.23],[-.074,.228],[-.068,.211],[.064,.205],[.079,.22],[.09,.22],[.105,.196],[.105,0]],silver,x)}
 const guardStart=sword.children.length
@@ -192,8 +233,8 @@ for(let i=0;i<=48;i++){
 let t=i*Math.PI/24,curve=x=>Math.sign(x)*Math.pow(Math.abs(x),.52)
 guardUV.push(0,curve(Math.cos(t)))
 guard.push(arc(y)+r*curve(Math.cos(t))*cap,y,(r*.62+.048)*curve(Math.sin(t))*cap)}}
-grid(guard,49,silver)
-sword.children[guardStart].geometry.setAttribute('uv',new T.Float32BufferAttribute(guardUV,2))
+grid(guard,49,silver,12,24,3)
+;(sword.children[guardStart] as T.Mesh).geometry.setAttribute('uv',new T.Float32BufferAttribute(guardUV,2))
 const wires:T.TubeGeometry[]=[]
 for(let f of [-1,1]){
 for(let side of [-1,1]){
@@ -206,6 +247,8 @@ wires.push(new T.TubeGeometry(path,pts.length*5,.005,7,false))}
 }
 const engraving=add(mergeGeometries(wires),dark)
 engraving.userData.engraving=true
+const {radialSegments,tubularSegments}=wires[0].parameters
+engraving.geometry.userData.rackGrid={width:radialSegments+1,height:tubularSegments+1,across:3,along:4}
 const sealStart=sword.children.length
 spun([[-.23,0],[-.225,.21],[-.203,.255],[-.13,.308],[0,.331],[.13,.308],[.203,.255],[.225,.21],[.23,0]],silver,-4.7,0,true)
 const seal=document.createElement('canvas');seal.width=seal.height=512
@@ -218,7 +261,7 @@ face.geometry.rotateZ(.53*f)
 face.rotation.y=f===1?0:Math.PI
 }
 
-const originals=sword.children.slice()
+const originals=sword.children.slice() as T.Mesh[]
 const accents=alloy(0xe2aa58),cloth=alloy(0x72241e,1),socket=alloy(0xb3c4bc)
 const hues=[0x49312b,0x783520,0x245451,0x674624,0x272343,0x98917b,0x343d20,0x171620,0x861e0e,0x224372]
 const trim=[0xbab9b6,0xb9ac99,0x859497,0xb39564,0xd7c294,0x988b77,0xbb7445,0x505a75,0xce7643,0xffd776]
@@ -232,7 +275,7 @@ export function style(finish,mark,initials='',wearAmount=0,parts=[1,1,1,1],type=
 age.value=wearAmount
 const [b,g,h,a=1]=parts,knife=type===knifeType,short=shortBlade(type),classic=!type||short
 while(sword.children.length>originals.length){
- const obj=sword.children.at(-1);sword.remove(obj);obj.geometry.dispose()}
+ const obj=sword.children.at(-1) as T.Mesh;sword.remove(obj);obj.geometry.dispose()}
 for(const [i,o] of originals.entries()){
  o.visible=classic
  o.userData.slot=i<bladeEnd?0:i<guardStart?2:i<sealStart?1:3
@@ -293,7 +336,7 @@ if(classic){
 steel.uniforms.tint.value.set([faces[b-1],0x647589,0xb6aa94][finish])
 steel.uniforms.mode.value=[0,2,3][finish]
 const facing=treatment(extra)
-for(const material of [steel,leather,silver,accents,channel])material.uniforms.grain.value=0
+for(const material of [steel,leather,silver,accents,channel,socket])material.uniforms.grain.value=0
 if(facing){
  const material={Edge:steel,Head:socket,Grip:leather,Guard:silver,Pommel:accents}[facing.use]
  material.uniforms.tint.value.set(facing.tint)

@@ -50,6 +50,12 @@ body>dialog:not(.county),body #panel {
   scrollbar-width:thin;scrollbar-color:#a67842 #1b0b03;
 }
 body>dialog:not(.county,#working,.couriers)::backdrop {background:#0d0703b8;backdrop-filter:blur(3px)}
+/* The timing cues move every frame. Dim the design behind them without
+   blurring the entire viewport while the smith works. */
+body>dialog:is(#anvil,#heat,#grind)[open]::backdrop {
+  background:radial-gradient(ellipse,#291206ce,#140a04e8 50%,#070504f7);
+  backdrop-filter:none;
+}
 body>dialog:not(.county) :is(h1,h2),#panel h1 {color:#ffe2a6;text-shadow:0 2px 4px #0d0401}
 body>dialog:not(.county) p,#panel p {color:#f4dfbf}
 body>dialog:not(.county) .primary,#anvil .accept,#panel .primary,.padSheet #confirmAction {

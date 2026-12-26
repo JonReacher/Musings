@@ -26,12 +26,20 @@ function observe({ mode, data }) {
     renderer.render = (scene, camera) => {
       draw(scene, camera)
       if (!scene.fog || !camera.isPerspectiveCamera) return
+      const ground = scene.children.find(o => o.material?.map?.image?.src?.endsWith('/dirt_floorDiffuse.jpg'))
+      if (!ground) return
+      // Inspect the actual ground draw. The clock changes the skylight
+      // uniform while the contact, window and lamp mask stays on the GPU.
+      const { uniforms } = renderer.properties.get(ground.material)
       const curtain = document.querySelector('#working.dawn')
       const sky = scene.background.getHexString()
       const fog = scene.fog.color.getHexString()
+      const outside = uniforms.outside.value
+      const mask = uniforms.localLight.value
       const { x, y, z } = camera.position
       const { x: pitch, y: yaw } = camera.rotation
-      views.push({ x, y, z, pitch, yaw, light: sky + '/' + fog,
+      views.push({ x, y, z, pitch, yaw, light: sky + '/' + fog + '/' + outside.getHexString(),
+        daylight: outside.g, mask: [mask.uuid, mask.version],
         fade: curtain ? Number(getComputedStyle(curtain).opacity) : null,
         day: JSON.parse(localStorage.getItem('makers-career-v2')).shop.day })
     }
@@ -49,7 +57,7 @@ async function check(browser, mode) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: .35 })
   page.setDefaultTimeout(120000)
   const errors = []
-  page.on('pageerror', e => errors.push(e.message))
+  page.on('pageerror', e => { console.error(e); errors.push(e.message) })
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.addInitScript(installPad)
   await page.addInitScript(observe, { mode, data: shift(780) })
@@ -65,10 +73,14 @@ async function check(browser, mode) {
   await page.goto(workshopUrl())
   const afternoon = (await view()).light
   await seed(page, shift(1143))
-  await visit(page,0)
+  await visit(page, 0)
+  const beforeWork = await view()
   await click('ref0'); await click('refineNow'); await click('confirmRefine')
   await done()
-  const dusk = (await view()).light
+  const afterWork = await view()
+  const dusk = afterWork.light
+  assert.ok(afterWork.daylight < beforeWork.daylight)
+  assert.deepEqual(afterWork.mask, beforeWork.mask)
   assert.notEqual(dusk, afternoon)
   const worked = await read()
   assert.equal(worked.shop.shift.minute, 1173)
@@ -76,9 +88,13 @@ async function check(browser, mode) {
   assert.equal(await page.locator('#world').evaluate(el => getComputedStyle(el).filter), 'none')
   await page.reload()
   assert.equal((await view()).light, dusk)
-  // The journal can stay open across renders without advancing the shift.
+  // Reading the Journal is separate from choosing a route in Workshop.
+  await click('bench')
+  assert(await page.isVisible('#visit4'))
+  await click('shut')
   await click('log')
   await page.waitForSelector('#shop.reading[data-station="-1"] .records')
+  assert.equal(await page.innerText('#deskTime'), 'D1 · 19:33')
   assert.equal((await view()).light, dusk)
   assert.equal((await read()).shop.shift.minute, 1173)
 
@@ -88,13 +104,13 @@ async function check(browser, mode) {
   assert.equal((await view()).light, dusk)
   console.log(mode, '19:33 from refining, reload and travel', dusk)
 
-  await visit(page,4)
+  await visit(page, 4)
   await click('sleep')
   await page.waitForFunction(() => views.some(f => f.fade !== null && f.y < 1.54))
   await page.reload()
   assert.equal((await read()).shop.day, 1)
   assert.equal((await read()).silver, 12)
-  await visit(page,4)
+  await visit(page, 4)
   await page.waitForSelector('#sleep:enabled')
   const standing = await view()
   await page.evaluate(() => {
@@ -118,6 +134,8 @@ async function check(browser, mode) {
   assert.notEqual(dawn.light, afternoon)
   assert(motion.some(f => f.day === 2 && f.y > dawn.y && f.fade > 0 && f.fade < 1))
   assert.equal(morning.light, dawn.light)
+  assert.ok(morning.daylight > standing.daylight)
+  assert.deepEqual(morning.mask, standing.mask)
   assert.deepEqual([morning.x, morning.y, morning.z], [2.68, 1.59, 1.19])
   assert(morning.yaw > .8 && morning.yaw < 1.6)
   oneMidnight(await read(), 420, 120)
@@ -141,7 +159,7 @@ async function check(browser, mode) {
   assert.notEqual(night, morning.light)
   await page.reload()
   assert.equal((await view()).light, night)
-  await visit(page,4)
+  await visit(page, 4)
   await click('sleep')
   await done()
   const fade = await page.evaluate(() => views.filter(f => f.fade !== null))

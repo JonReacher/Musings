@@ -765,3 +765,20 @@ Use the [same preview](../exchange-book.ts) for a collector’s lesson, a region
 [Sheet 1](portrait-sheets/Sheet-01.png) replaces Iven as the visual reference for the entire cast, including the five story portraits the December 20 decisions originally preserved. The player chose Earl leaning on his sack. Posture, grooming, age and tools should help a smith understand who is asking for work. Keep the varied expressions and natural wear in the [portrait guide](GAME_DESIGN.md#meeting-someone).
 
 Keep the [source sheets and export order](portrait-sheets/README.md) together under docs. The [game portraits](../textures/portraits/) retain their IDs and dimensions so that the same people appear in existing careers. The master keeps his six distinct lesson reactions. Check both fallback paths with the [portrait test](../portrait-assets.browser.test.cjs).
+
+## 2026-12-26 · River Gate graphics and laptop frame times
+
+- Keep the [farrier’s shed](GAME_DESIGN.md#13-a-working-farriers-shed) recognizable from the gate and the apprentice’s bench. Use the hearth, sunlight on the earth and lights at work surfaces to guide the eye. Keep a complete iron hood and brick firebox on Performance and during a failed masonry load.
+- Bake static lighting when the room opens. Keep the fire, lamps and sky separate so the saved hour still changes the room. Limit [outdoor drawing](../workshop-view.ts) only when walls bound the view. Test the resulting pixels against the whole landscape.
+- Use the smith’s real patterns on the [display](../rack-geometry.ts). Simplify fittings only on the stand, where ten full models used to dominate the opening view. Preserve the detailed models in hand and in inspection.
+- Choose the lighting path at entry. Change only the [drawing resolution](../graphics-scale.ts) during ordinary movement. Automatic can use spare time on integrated graphics. Keep explicit presets, control sizes, timing windows and saves independent of the adaptation.
+- Dim the design behind the three timed Forge panels with a still gradient. A full-screen blur cost frames even when the covered workshop drew nothing. Check [the four walks and the three timed stages](river-gate/workshop.md#test-a-laptop) separately. Only hardware measurements can close the laptop target.
+
+## 2026-12-26 · Lives of Steel
+
+- A signed sale, a copy and a design are different records. Otherwise a large house can train its owner without a single stroke or wipe out a master’s skill with its rough copies. Track commercial confidence separately.
+- Model one owner’s report per shipment. Base the piece’s performance on its real construction. Give its bearer independent luck. An illustrated page stays available without running a simulation on every frame.
+- Give one-bench players late decisions. A proving needs repeated good work and an example in public. Founding a school and reserving the pattern are mutually exclusive. Neither requires running a regional chain.
+- Let costs matter without trapping a failed business. Missed rent stops further rent while the shutters are down. Free personal collection and paid freight are separate routes. Aggregate only quoted shop copies. Never automatically sell an original.
+- Keep synchronous autosave for exit. Use immutable named volumes, a lightweight index and portable validated JSON. Never retire a previous volume until the new index commits.
+- Integrate the workshop from `ed3edfe`. Keep its lighting, station positions, frame scaling and batched rack. Carry treatment coordinates and finish through the batch so opening Inventory does not change the appearance of a piece.

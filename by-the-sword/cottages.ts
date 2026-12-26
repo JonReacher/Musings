@@ -2,6 +2,9 @@ import * as T from 'three'
 import { canvasTex, seeded } from './surfaces'
 import { elevation, hamlet } from './meadow'
 
+// Window faces share the untextured village batch with the door recesses.
+export const paneColour = 0x44505b
+
 // Staggered courses of split oak. Bake the end grain, lips and dark gaps
 // into a small repeating tile so a whole pitch only needs two triangles.
 export function shakes() {
@@ -160,7 +163,7 @@ export function cottage(home: (typeof hamlet)[number], quad: Quad, stick: Stick)
   }
   function window(at: Frame, u: number, d: number) {
     panel(at, u - 0.58, u + 0.58, 0.62, 2.03, d + 0.055, wood, trim)
-    panel(at, u - 0.46, u + 0.46, 0.78, 1.91, d + 0.09, plain, 0x44505b, 0.55)
+    panel(at, u - 0.46, u + 0.46, 0.78, 1.91, d + 0.09, plain, paneColour, 0.55)
     for (let i = -1; i <= 1; i++)
       stick(at(u + i * 0.24, 0.77, d + 0.12), at(u + i * 0.24, 1.93, d + 0.12), 0.025, timber, 4)
     for (const v of [0.72, 1.32, 1.96])

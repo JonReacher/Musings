@@ -23,6 +23,7 @@ const { chromium } = require('playwright'),
     })
     p.on('console', (m) => {
       if (m.type() === 'error') console.log(m.text().slice(0, 280))
+      if (/THREE\.WebGLProgram|WebGL: INVALID_/.test(m.text())) errors.push(m.text())
     })
     p.setDefaultTimeout(70000)
     const click = (id) => p.locator('#' + id).evaluate((el) => el.click())
@@ -36,9 +37,11 @@ const { chromium } = require('playwright'),
       read = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), key)
     await require('./career-fixture.cjs').legacyOpening(p)
     await p.goto(require('./career-fixture.cjs').workshopUrl(`http://127.0.0.1:${port}/`))
-    assert.match(await p.innerText('#desk'), /Smithing 30/)
-    await click('orders')
-    assert.equal(await p.locator('#accept0').count(), 0)
+    // A starting smith has no bulk nail order. The current Commissions
+    // button walks to Trade before presenting the available briefs.
+    await click('commissions')
+    await wait('#commissionBoard[open]')
+    assert.match(await p.innerText('#commissionBoard'), /No current orders/i)
     await p.evaluate((k) => {
       const items = [0, 1, 2, 4, 0, 0, 3, 3, 3, 3, 3, 3].map((type, i) => ({
         id: i + 1,
@@ -64,6 +67,8 @@ const { chromium } = require('playwright'),
           shop: {
             stamina: 48,
             end: 2,
+            xpCurve: 1,
+            handForged: 0,
             xp: 295,
             stock: [8, 0, 5, 0, 0, 0, 0, 0, 0],
             practice: 1,
@@ -83,7 +88,7 @@ const { chromium } = require('playwright'),
     await p.reload()
     assert.equal(await p.locator('dialog[open]').count(), 0)
     const before = await read()
-    if(!await p.locator('#shop.reading').count())await click('log')
+    await click('bench')
     await click('visitKnight')
     await wait('#swing')
     await p.waitForTimeout(1400)
@@ -155,8 +160,8 @@ const { chromium } = require('playwright'),
       [3, 3],
     )
     await p.reload()
-    if(!await p.locator('#shop.reading').count())await click('log')
-    await p.locator('.deskNav').getByText('Inventory', { exact: true }).click()
+    await click('bag')
+    await click('manageInventory')
     await p.waitForSelector('#testPiece1')
     assert.equal(await p.innerText('#testPiece1'), 'Practice')
     assert.equal(await p.innerText('#testPiece3'), 'Test')

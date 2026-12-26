@@ -1,4 +1,5 @@
 import {optics,quality,workshopProbe} from './optics'
+import {workshopGraphics} from './graphics-scale'
 import {ambience} from './ambience'
 import {playMusic,stopMusic} from './soundtrack'
 import * as T from 'three'
@@ -10,7 +11,7 @@ import {bedtime} from './dawn'
 
 export {navigation}
 
-export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,close,enabled,sword,style,player,save){
+export function firstPerson(room:WorkshopDefinition,root:HTMLElement,arrive,active,opened,close,enabled,sword,style,player,save){
  const {spawn,equipment}=room
  const {swayRadius,clear:walkable,route}=navigation(room)
  const marks=stations.map(station=>equipment[station.id])
@@ -35,9 +36,8 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  const gl=document.querySelector<HTMLCanvasElement>('#scene').getContext('webgl2')
  const ext=gl?.getExtension('WEBGL_debug_renderer_info')
  const mode=quality()
- let enhanced=false, draw
- const emulated=ext&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
- const software=mode==='low'||(mode==='auto'&&emulated)
+ let enhanced=false, draw, nativePixels=0
+ const {baked:software,emulated,scale}=workshopGraphics(mode,ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'')
  const pos=new T.Vector3(...spawn.position),point=new T.Vector3()
  let lastRender=0,yaw=spawn.yaw,pitch=spawn.pitch,previous=0,raf=0,stride=.5,sway=0,nearest=-1
  let walk:{station:number, itemId?:number, onArrival?:()=>void, advance:ReturnType<typeof follow>} | undefined
@@ -61,10 +61,13 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    if(!renderer)return
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h)return
-   const budget=software?(emulated?240000:610000):enhanced?3300000:1650000
-   const ratio=Math.min(devicePixelRatio,1.55,Math.sqrt(budget/(w*h)))
+   const budget=software?(scale?.pixels??240000):enhanced?3300000:1650000
+   const limit=Math.min(devicePixelRatio,1.55)
+   nativePixels=w*h*limit*limit
+   const ratio=Math.min(limit,Math.sqrt(budget/(w*h)))
    renderer.getSize(size)
    if(size.x===w&&size.y===h&&renderer.getPixelRatio()===ratio&&camera.aspect===w/h)return
+   scale?.reset()
    camera.aspect=w/h
    camera.fov=clamp(89-17*w/h,56,82)
    camera.updateProjectionMatrix()
@@ -115,7 +118,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
    await new Promise(requestAnimationFrame)
  }
  function stopWalk(){walk=undefined;dirty=true}
- function clear(){stopWalk();padX=padZ=0;keys.clear();drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
+ function clear(){scale?.reset();stopWalk();padX=padZ=0;keys.clear();drag=null;joyX=joyZ=0;(stick.firstElementChild as HTMLElement).style.transform=''}
  let requesting=false, resumeLook=false
  const locked=()=>document.pointerLockElement===canvas
  const canLook=()=>running && active() && !opened() && !trial?.active && !walk
@@ -262,7 +265,12 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  let moving=false,finish=false,walked=0
  // A new shift minute needs its own sky even behind an idle journal.
  const minute=player()?.shift?.minute
- if(software&&minute===lastMinute&&!trial?.active&&!dirty&&!walk&&!keys.size&&!joyX&&!joyZ&&!padX&&!padZ&&ms-lastRender<(opened()?1500:160))return
+ const inMotion=walk||keys.size||x||z||camera.rotation.x!==pitch||camera.rotation.y!==yaw
+ if(scale){
+   if(!inMotion||opened()||trial?.active||document.hidden||!document.hasFocus())scale.reset()
+   else if(scale.sample(ms,nativePixels))resize()
+ }
+ if(software&&minute===lastMinute&&!trial?.active&&!dirty&&!inMotion&&ms-lastRender<(opened()?1500:emulated?160:32))return
  lastMinute=minute
  lastRender=ms
  if(trial?.active && equipment.knight){
@@ -350,6 +358,7 @@ export function firstPerson(room:WorkshopDefinition,root,arrive,active,opened,cl
  e.preventDefault();keys.add(k);stopWalk()}},{signal})
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()),{signal})
  window.addEventListener('blur',()=>{resumeLook=false;release();clear()},{signal})
+ if(scale)document.addEventListener('visibilitychange',scale.reset,{signal})
  canvas.oncontextmenu=e=>{if(trial?.active)e.preventDefault()}
  canvas.onpointerdown=e=>{
  if(trial?.active){trial.swing(e.button===2?1:e.button===1?2:0);return}
