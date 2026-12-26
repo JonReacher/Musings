@@ -60,18 +60,4 @@ class FieldPrint {
         }
         p.restore();
     }
-    mount(locked) {
-        $('#print').append(this.canvas);
-        if (locked) return;
-        const field = $('#pen');
-        field.value = this.ink;
-        field.addEventListener('input', () => this.inscribe(field.value));
-        field.addEventListener('keydown', (event) => {
-            event.stopPropagation();
-            if (!event.isComposing && (event.key === 'Escape' || event.key === 'Enter')) {
-                event.preventDefault();
-                field.blur();
-            }
-        });
-    }
 }

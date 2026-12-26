@@ -11,7 +11,7 @@ void terminal(int r) {
     char first[40], second[40], title[40];
     readings(r, first, second);
     const char *lines[3] = {first, second,
-                            !arc.fixed[r] ? "CRC / ARC-9"
+                            !arc.fixed[r] ? "ROM / CRC ERR"
                             : restored(r) ? "SEAL READY"
                                           : "SEAL INHIBITED"};
     const char *pages[] = {"STAT", "NET", "LOG"};
@@ -26,20 +26,20 @@ void terminal(int r) {
                    : !done(RELAY)  ? "03 BUS OPEN"
                    : done(TUNE)    ? "03 PHASE LOCK"
                                    : "03 NO LOCK";
-        lines[2] = !linked() ? "REF OFFLINE" : r == 0 ? "REF 143.6 MHz" : "REF / 01 NET";
+        lines[2] = !linked() ? "REF OFFLINE" : r == 0 ? "REF 143.6 MHz" : "CLK / EXT";
     } else if (g.page[r] == 2) {
-        const char *logs[][3] = {{"02 MAR 1996", "DUST IN BUS", "24 A / NO AUX"},
-                                 {"12 NOV 1998", "CHANGE B LAST", "P2 UNION LOOSE"},
-                                 {"19 MAY 2001", "REF AT DOCK", "01 / NET KEY"}};
+        const char *logs[][3] = {{"02 MAR 1996", "28.1 V  24.0 A", "PM10  003 ug/m3"},
+                                 {"12 NOV 1998", "F2  dP 031 Pa", "P2  67 kPa"},
+                                 {"19 MAY 2001", "RX   -83 dBm", "CLK   10 MHz"}};
         for (int j = 0; j < 3; j++)
             lines[j] = logs[r][j];
         if (done(START)) {
-            lines[0] = "EARTH / RX 09";
-            lines[1] = g.choice == 1 ? "SEND SEED LIST" : "GOOD CARRIER";
-            lines[2] = "THANK YOU / M";
+            lines[0] = "04  /  UPLINK";
+            lines[1] = g.choice == 1 ? "BIO  240 kPa" : "RF   -83 dBm";
+            lines[2] = "CRC   0000";
         }
     } else if (restored(r))
-        lines[2] = done(GATE0 + r) ? "HATCH OPEN" : "RELEASE READY";
+        lines[2] = done(GATE0 + r) ? "HATCH OPEN" : "SEAL NOMINAL";
     if (g.boot[r] > 0) {
         strcpy(title, "LRS BIOS  3.8");
         lines[0] = "256K RAM OK";
@@ -64,18 +64,13 @@ void terminal(int r) {
     gate.slab(0, 0, -.119, .381, .425, .176, iron);
     gate.dial(0, 0, -.062, .122, .085 - .04 * g.slide[r], black);
     gate.dial(0, 0, -.048, .094, .075 - .04 * g.slide[r], restored(r) ? mint : amber, 3, 24);
-    gate.sign(0, -.027, .031 - .04 * g.slide[r],
-              done(GATE0 + r) ? "OK"
-              : restored(r)   ? "GO"
-                              : "X",
-              .071, ink, 1, 4);
+    gate.sign(0, -.027, .031 - .04 * g.slide[r], number[r + 1], .071, ink, 1, 4);
     gate.sign(0, .137, -.028, "HATCH", .065, white, 2, 4);
 }
 // Each pushbutton has a rubber boot, a steel collar and a travelling lamp.
 void button(Rack p, float x, float y, float z, float radius, int job, bool on) {
     float progress = g.pct[job];
     bool busy = progress > 0 && progress < 1;
-    bool aim = g.aim == job;
     float press = pressDepth(job);
     float d = z + .082f - .052f * press;
     p.dial(x, y, z - .012, radius * 1.42, .041, black, 0, 24);
@@ -83,23 +78,21 @@ void button(Rack p, float x, float y, float z, float radius, int job, bool on) {
     p.dial(x, y, z + .048, radius * 1.124, .011, ink, 0, 24);
     p.dial(x, y, z + .052, radius, .052 - .043f * press, on ? iron : stripe, 0, 24);
     V glow = on ? mint : busy ? ice : enabled(job) ? amber : iron * .38;
-    p.dial(x, y, d + .023, radius * .87, .008, glow * (aim ? 1.22f : .74f), 3, 24);
-    p.dial(x, y, d + .032, radius * .675, .004, glow * (aim ? .42f : .21f), 3, 24);
+    p.dial(x, y, d + .023, radius * .87, .008, glow * .74f, 3, 24);
+    p.dial(x, y, d + .032, radius * .675, .004, glow * .21f, 3, 24);
     p.face(x, y, d + .037, radius * .103, radius * .48, glow * 1.34f, 3);
     for (int t : signs) {
         p.slab(x + t * radius * 1.64, y, z + .023, .031, radius * 2.48, .122, steel);
-        p.face(x + t * radius * 1.64, y, z + .085, .017, radius * .97, aim ? ice : ink, 3);
+        p.face(x + t * radius * 1.64, y, z + .085, .017, radius * .97, ink, 3);
     }
 }
-// Optical pickup lines run on the hardware itself. A healthy link
-// loses its interference and the instrument drops the search signal.
+// The checksum fault and the optical port are on the same assembly.
 void device(int r) {
     if (r >= 3)
         return;
     auto &d = devices[r];
     Rack p(d.center, X);
-    bool bad = !arc.fixed[r], tracking = here() == r && kit.shown == ARC && !kit.open && body.total < .48f,
-         lock = arc.target == r;
+    bool bad = !arc.fixed[r];
     float w = d.halfW, h = d.halfH;
     if (r == 1) {
         p.panel(0, 0, -.103, 1.21, .74, steel);
@@ -140,10 +133,23 @@ void device(int r) {
                    .004 + (i % 3) * .003, i % 3 ? ice * .4 : porcelain * .8, 3);
         }
     }
-    if (tracking && bad)
-        p.face(0, .88f * h * sinf(clockS * 3.41f), .007, w * 1.83, .006, lock ? ice : amber, 3);
+    // Optical bootstrap socket. The IR diode and its bezel are fixed
+    // geometry. Only an actual reply changes the state of the pilot lamp.
+    Rack link(d.lens(), X);
+    link.slab(.072, -.106, -.127, .329, .184, .153, iron);
+    link.slab(.077, 0, -.094, .472, .24, .125, steel);
+    link.slab(.077, 0, -.025, .453, .22, .025, ink);
+    link.dial(0, 0, -.018, .099, .019, nickel, 0, 24);
+    link.dial(0, 0, .001, .087, .007, black, 0, 24);
+    link.dial(0, 0, .008, .066, .003, rgb(0x571f18), 0, 22);
+    link.dial(0, 0, .011, .043, .004, rgb(0x221921), 0, 18);
+    link.dial(-.016, .023, .015, .012, .001, stripe, 3, 8);
+    link.sign(.19, .025, -.01, "IR-09", .053, white, 1);
+    link.sign(.193, -.065, -.01, "ROM", .046, nickel, 1);
+    link.dial(.26, -.005, -.012, .016, .009, bad ? amber : mint, 3, 12);
 }
 void instruments(int r) {
+    optical::loose(r);
     serviceMotion(r);
     device(r);
     terminal(r);
@@ -151,7 +157,7 @@ void instruments(int r) {
         Rack bus({-2.718, 0, 4.78}, Z);
         bus.slab(0, .698, .247, 1.83, .191, .085, black);
         char line[40];
-        snprintf(line, 40, "LOAD   %02d / 24 A", amps());
+        snprintf(line, 40, "DC 28V   %02d A", amps());
         bus.sign(0, .662, .295, line, .142, amps() == 24 ? mint : ice, 1, 4);
         for (int j = 0; j < 3; j++) {
 
@@ -163,14 +169,14 @@ void instruments(int r) {
         wheel.slab(0, .755, .244, 1.46, .322, .12, black);
         char pressure[30];
         snprintf(pressure, sizeof pressure, "O2  %02d kPa   /   %s", int(valveSetting() * 100),
-                 done(VALVE) ? "HOLD" : "55-79");
+                 done(VALVE) ? "REG" : "P2");
         wheel.sign(0, .635, .308, pressure, .085, done(VALVE) ? mint : enamel, 1, 4);
         for (int j = 0; j < 40; j++) {
             float f = (j + .5) / 40;
             wheel.face((f - .5) * 1.29, .813, .307, .028, .097, (f > .55 && f < .79) ? mint : iron, 3);
         }
         wheel.face((valveSetting() - .5) * 1.29, .813, .315, .027, .163, porcelain, 3);
-        wheel.face(0, 1.972, .304, .381, .029, g.aim == VALVE ? ice : ink, 3);
+        wheel.face(0, 1.972, .304, .381, .029, ink, 3);
         for (int k : signs) {
             V p = wheel.pt(k * .698, 1.728, .316);
             float a = 3.86f - (valveSetting() * 4.6f) + k * .12f;
@@ -202,7 +208,7 @@ void instruments(int r) {
         p.sign(0, 1.482, .266, done(RELAY) ? "BUS ONLINE" : "BUS OPEN", .083, done(RELAY) ? mint : amber, 1,
                4);
         for (int k : signs)
-            p.face(.39 * k, 1.513, .266, .076, .036, g.aim == RELAY ? ice : done(RELAY) ? mint : amber, 3);
+            p.face(.39 * k, 1.513, .266, .076, .036, done(RELAY) ? mint : amber, 3);
         for (int k = 0; k < 2; k++) {
             Rack terminal({-2.601, 0, 19.15f + 1.82f * k}, Z);
             button(terminal, 0, .858, .324, .121, GARDEN + k, done(GARDEN + k));
@@ -211,7 +217,7 @@ void instruments(int r) {
                           : enabled(GARDEN + k) ? "RDY"
                                                 : "---",
                           .095, enabled(GARDEN + k) ? amber : mint, 1, 4);
-            terminal.sign(0, .54, .33, done(TUNE) ? "MODULE BUS" : "AWAIT RF LOCK", .071,
+            terminal.sign(0, .54, .33, done(TUNE) ? "MODULE BUS" : "K4   0 V", .071,
                           done(TUNE) ? mint : amber, 1, 4);
         }
     } else {
@@ -219,15 +225,15 @@ void instruments(int r) {
         button(p, 0, 1.078, .492, .107, START, done(START));
         p.face(0, 1.45, .344, 1.274, .481, navy, 12);
         p.sign(0, 1.498, .351,
-               done(START)     ? "SHIFT COMPLETE"
+               done(START)     ? "04  /  ONLINE"
                : g.choice == 1 ? "GROW LAMPS"
                                : "EARTH LINK",
                .117, phosphor, 2, 4, .004);
         p.sign(0, 1.37, .353,
-               done(START)        ? "ALL BAYS ONLINE"
+               done(START)        ? "BUS   28.0 V"
                : done(COMMISSION) ? "STANDBY"
-               : g.choice == 1    ? "LEFT / H2O FEED"
-                                  : "LEFT / COUPLER",
+               : g.choice == 1    ? "P4   0 kPa"
+                                  : "RX   --- dBm",
                .095, white, 1, 4);
         p.face(0, 1.279, .35, 1.07, .009, done(START) ? mint : amber, 3);
     }

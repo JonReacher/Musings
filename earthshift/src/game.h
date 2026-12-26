@@ -25,21 +25,17 @@ enum Sound {
     NSOUNDS
 };
 void play(Sound s);
-void captureMouse(bool on);
-void toggleFull();
 enum Mode { TITLE, PLAY, PAUSE };
 Mode mode = TITLE;
-bool running = true, muted = false, mouseLock = false, controller = false, torch = false, reduced = false,
-     vibration = true;
-int selection = 0;
+bool muted = false, torch = false, reduced = false, vibration = true;
 float sens = 1, volume = .8f, analog = 1, bobScale = .65f;
 int fov = 68, renderLimit = 0;
 float baseFocal() {
     return 1.f / tanf(fov * PI / 360);
 }
 struct Input {
-    float x, z, dx, dy, turn, tilt, mx, my;
-    bool use, accept, stats, back, next, prev, minus, plus, flash, kit, preset, full, click, move;
+    float x, z, dx, dy, turn, tilt;
+    bool use, accept, back, next, prev, minus, plus, flash, kit, click;
     bool scan, stow, swap, crouch, fast, runToggle, pause;
     int cycle, quick;
     float focus;
@@ -134,7 +130,10 @@ struct Kit {
         return -1;
     }
 } kit;
+bool onCartridge();
 Item needed(int task) {
+    if (task == CASSETTE && onCartridge())
+        return VACUUM;
 #ifdef __wasm__
     if (task == FUSE || task == GROUND)
         return task == FUSE ? DRIVER : WRENCH;
@@ -149,32 +148,73 @@ Item needed(int task) {
         return WRENCH;
     return EMPTY;
 }
-// Anchors also define the bounds used for the ARC receiver's ray test.
-// All three displays face towards the entrance of their bay.
+// Each controller has a recessed infrared boot port above its CRT. The
+// position used by the optical train is also the lens on the physical unit.
 struct Device {
     V center;
     float halfW, halfH;
-    const char *name;
+    V lens() const { return center + V{center.x > 0 ? -.218f : .218f, halfH + .164f, -.081f}; }
 };
-const Device devices[] = {{{2.39, 1.61, 7.434}, .53, .395, "TERM 01"},
-                          {{-2.37, 1.57, 15.356}, .59, .34, "ROUTER 02"},
-                          {{1.87, 1.973, 21.563}, .55, .33, "DISH 03"}};
+const Device devices[] = {
+    {{2.39, 1.61, 7.434}, .53, .395}, {{-2.37, 1.57, 15.356}, .59, .34}, {{1.87, 1.973, 21.563}, .55, .33}};
+// Loose packs share their geometry, obstacles and interaction tests.
+// An installed cell and one belt pocket are the entire inventory.
+struct Store {
+    V cell, obstruction, half;
+};
+constexpr Store stores[] = {
+    {{2.882f, .774f, 2.65f}, {2.594f, .891f, 2.437f}, {.16f, .162f, .173f}},
+    {{2.762f, 1.221f, 9.358f}, {2.472f, 1.327f, 9.265f}, {.108f, .154f, .125f}},
+    {{2.672f, .048f, 17.853f}, {2.312f, .812f, 17.93f}, {.031f, .125f, .61f}},
+};
+int spareCharge(int bay, unsigned layout) {
+    constexpr int capacity[] = {3, 3, 2, 4, 3};
+    return capacity[(layout + 2 * bay) % 5];
+}
 struct Receiver {
+    static constexpr float stowTime = .97f, reloadTime = .83f;
     bool fixed[3] = {};
-    int target = -1, hit = -1;
-    V end;
-    float cool = 0, flash = 0, ack = 0;
+    int target = -1, hit = -1, pack = -1, lifted = -1;
+    int charge = 4, spare = 0;
+    unsigned collected = 0, layout = 0;
+    float cool = 0, flash = 0, ack = 0, exchange = 0, lift = 0;
 } arc;
-// Joint targets are evaluated continuously, independent of an input edge.
-// The weight of each target follows its proximity to the body and gaze.
+// Control poses are driven by physical contact. The glove never points
+// out a usable switch just because the player looked at it.
 struct Body {
     float reach[NTASK] = {}, travel[3] = {}, depth[3] = {};
-    float total = 0;
+    float total = 0, dwell = 0;
     int engaged = -1;
 } body;
+// The channels run front-to-back. The vacuum shoe spans several folds
+// along Z. Contact time belongs to each fold, not to the drawer motor.
+struct Cartridge {
+    static constexpr int folds = 16;
+    static constexpr float pitch = .037f, stroke = .397f;
+    bool open;
+    float travel, clean[folds];
+    V nozzle;
+    float center(int i) const { return (i - .5f * (folds - 1)) * pitch; }
+    unsigned mask() const {
+        unsigned bits = 0;
+        for (int i = 0; i < folds; ++i)
+            if (clean[i] >= 1)
+                bits |= 1u << i;
+        return bits;
+    }
+    bool clear() const { return mask() == (1u << folds) - 1; }
+    float load() const {
+        float sum = 0;
+        for (float x : clean)
+            sum += 1 - x;
+        return sum / folds;
+    }
+    bool moving() const { return travel != float(open); }
+};
 struct State {
+    Cartridge filter;
     V pos, vel;
-    float yaw, pitch, move, step, tool, pct[NTASK], power[4], door[3], noticeT, shift, holdTime, valveSet;
+    float yaw, pitch, move, step, tool, pct[NTASK], power[4], door[3], shift, holdTime, valveSet;
     int choice, aim;
     int runningTask, lastBay;
     bool hadUse, working, valveHeld, crouching, runningFast;
@@ -184,8 +224,15 @@ struct State {
     bool screenAim;
     bool dragging, leverHeld, valveReverse;
     float haptic, hapticFine;
-    const char *notice;
 } g;
+bool onCartridge() {
+    return g.filter.open && kit.chosen == VACUUM;
+}
+int pressureDrop() {
+    // Differential pressure across the pre-screens and the pleated medium (Pa).
+    float load = 3 - g.pct[FILTER1] - g.pct[FILTER2] - g.pct[FILTER3];
+    return int((31 + 39 * load + 153 * g.filter.load()) * (1 - g.filter.travel));
+}
 #ifdef __wasm__
 namespace eva {
 bool outside = false;
@@ -277,16 +324,12 @@ bool enabled(int i) {
     if (i == FILTER2)
         return done(COVER) && g.shutter >= 1 && !done(i);
     if (i == CASSETTE)
-        return cleaned(FILTER1) == 3 && g.pct[i] == 0;
+        return !done(i) && !g.filter.moving();
     if (i == PLUG || i == COMMISSION)
         return g.pct[i] == 0;
     if (i == TUNE)
         return done(RELAY) && arc.fixed[2] && !done(TUNE);
     return !done(i);
-}
-void announce(const char *text, float time = 3.1f) {
-    g.notice = text;
-    g.noticeT = time;
 }
 void cancelWork() {
     g.working = g.valveHeld = false;
@@ -300,8 +343,6 @@ void cancelWork() {
 }
 void change(Mode m) {
     mode = m;
-    selection = 0;
-    captureMouse(m == PLAY);
     cancelWork();
     if (m == TITLE) {
         arc = {};
@@ -374,8 +415,10 @@ void movePlayer(V step) {
         p.x = -1.72f;
     if (p.z > 10.84f && p.z < 14.33f)
         p.x = hi(-1.74f, p.x);
-    if (p.z > 12.06f && p.z < 13.25f)
+    if (p.z > 12.06f && p.z < 13.25f) {
         p.x = lo(1.84f, p.x);
+        p.x = hi(-1.74f + .255f * smooth(g.filter.travel), p.x);
+    }
     if (p.z > 18.23f && p.z < 20.1f)
         p.x = lo(1.77f, p.x);
     if (p.z > 24.93f && p.z < 30.81f)
@@ -404,7 +447,7 @@ V surfaceNormal(int t) {
 }
 float slideOut(int t) {
     float p = g.pct[t];
-    return t == CASSETTE ? .227f * sinf(PI * p) : t == PLUG ? -.126f * smooth(p) : 0;
+    return t == CASSETTE ? Cartridge::stroke * smooth(g.filter.travel) : t == PLUG ? -.126f * smooth(p) : 0;
 }
 float keyX(int key) {
     return (key - 1) * .306f;
@@ -447,12 +490,30 @@ bool inReach(int t, bool retaining = false) {
     }
     return (point - shoulder).len() < range;
 }
+V cartridgeBed() {
+    return fixture(CASSETTE) + V{-.215f, .116f, 0};
+}
+bool overFilter() {
+    if (!onCartridge() || g.filter.travel < 1 || forward.y > -.09f)
+        return false;
+    V bed = cartridgeBed();
+    float depth = (bed.y - eye.y) / forward.y;
+    if (depth <= 0 || depth > 1.53f)
+        return false;
+    V point = eye + forward * depth;
+    if (fabsf(point.x - bed.x) > .21f || fabsf(point.z - bed.z) > .37f)
+        return false;
+    g.filter.nozzle = bed + Z * clamp(point.z - bed.z, -.302f, .302f);
+    return true;
+}
 int findAim() {
+    if (localTask(CASSETTE) && overFilter())
+        return CASSETTE;
     int best = -1;
     float score = 2;
     for (int i = 0; i < NTASK; i++) {
         auto &q = jobs[i];
-        if (!localTask(i) || !enabled(i))
+        if (!localTask(i) || !enabled(i) || (i == CASSETTE && onCartridge()))
             continue;
         if (consoleKey(i)) {
             if (forward.z < .08f)
@@ -640,9 +701,18 @@ void mechanisms() {
     }
     if (done(COVER) && g.contact < .32f)
         g.shutter = clamp(g.shutter + dt * 3.5f);
+    if (g.filter.moving()) {
+        auto &f = g.filter;
+        f.travel = clamp(f.travel + dt * (f.open ? 1.96f : -2.38f));
+        if (!f.moving()) {
+            play(LATCH);
+            if (!f.open && f.clear())
+                complete(CASSETTE);
+        }
+    }
     g.dial += (g.channel - g.dial) * (1 - expf(-dt * 13));
     for (int t = RELAY; t <= COMMISSION; t++) {
-        if (serviceTool(t) || t == TUNE || (t == RELAY && g.leverHeld))
+        if (serviceTool(t) || t == CASSETTE || t == TUNE || (t == RELAY && g.leverHeld))
             continue;
         if (g.pct[t] <= 0 || done(t))
             continue;
@@ -654,6 +724,7 @@ void mechanisms() {
 void turnValve();
 void touch(int a) {
     body.engaged = a;
+    body.dwell = .184f;
     pulse(.18, .23);
 #ifdef __wasm__
     if (a == EGRESS || a == INGRESS) {
@@ -661,6 +732,11 @@ void touch(int a) {
         return;
     }
 #endif
+    if (a == CASSETTE) {
+        g.filter.open = !g.filter.open;
+        play(PULL);
+        return;
+    }
     if (consoleKey(a)) {
         int r = a - TERM0;
         g.page[r] = g.key = g.nextKey;
@@ -752,6 +828,7 @@ void pullLever() {
     }
 }
 void updateBody(bool locked) {
+    body.dwell = hi(0, body.dwell - dt);
     for (int i = 0; i < 3; i++) {
         float &x = body.travel[i], &y = body.depth[i];
         x += clamp(g.pct[SIX + i] - x, -dt * 5.8f, dt * 5.8f);
@@ -762,21 +839,20 @@ void updateBody(bool locked) {
     int e = body.engaged;
     if (e >= 0) {
         // Let go freely on a turn, a step back, or a change of equipment.
-        bool moving = consoleKey(e) ? g.keyTime[e - TERM0] > 0
-                      : hatch(e)    ? g.slide[e - GATE0] < .99f
-                      : e == TUNE   ? fabsf(g.channel - g.dial) > .02f
-                      : e >= COVER  ? (g.pct[e] > 0 && !done(e))
-                      : breaker(e)  ? fabsf(g.pct[e] - breakerTravel(e)) > .001f
-                      : e == RELAY  ? !done(e) && g.pct[e] > 0
-                      : e == VALVE  ? g.valveHeld
-                                    : pressDepth(e) > 0;
-        if (locked || !inReach(e, true) || (!moving && !in.use))
+        bool moving = consoleKey(e)   ? g.keyTime[e - TERM0] > 0
+                      : hatch(e)      ? g.slide[e - GATE0] < .99f
+                      : e == TUNE     ? fabsf(g.channel - g.dial) > .02f
+                      : e == CASSETTE ? g.filter.moving()
+                      : e >= COVER    ? (g.pct[e] > 0 && !done(e))
+                      : breaker(e)    ? fabsf(g.pct[e] - breakerTravel(e)) > .001f
+                      : e == RELAY    ? !done(e) && g.pct[e] > 0
+                      : e == VALVE    ? g.valveHeld
+                                      : pressDepth(e) > 0;
+        if (locked || !inReach(e, true) || (!moving && !in.use && !body.dwell))
             body.engaged = -1;
     }
-    int target = body.engaged >= 0 ? body.engaged : g.aim;
-    if (consoleKey(target) && g.screenAim && body.engaged < 0)
-        target = -1;
-    if (locked || needed(target) != EMPTY || arc.target >= 0)
+    int target = body.engaged;
+    if (locked || needed(target) != EMPTY || (kit.chosen == ARC && in.focus > .1f))
         target = -1;
     float old = body.total;
     body.total = 0;
@@ -797,40 +873,110 @@ void updateBody(bool locked) {
     if (old < .18f && body.total >= .18f)
         play(SLIP);
 }
-// Exact rectangle intersection keeps the receiver from repairing an off-axis
-// device through the back of the panel or through a closed bulkhead.
+// Test the real obstruction in front of a cell. A narrow end of a pack
+// can be visible from the side without granting a grab through a cabinet.
+bool occluded(V from, V to, V center, V half) {
+    float near = 0, far = 1;
+    auto slab = [&](float p, float d, float h) {
+        if (fabsf(d) < .0001f)
+            return fabsf(p) < h;
+        float a = (-h - p) / d, b = (h - p) / d;
+        near = hi(near, lo(a, b));
+        far = lo(far, hi(a, b));
+        return near < far;
+    };
+    V d = to - from, p = from - center;
+    return slab(p.x, d.x, half.x) && slab(p.y, d.y, half.y) && slab(p.z, d.z, half.z);
+}
+int reachableCell() {
+#ifdef __wasm__
+    if (eva::outside)
+        return -1;
+#endif
+    int r = here();
+    if (r >= 3 || arc.spare || arc.exchange > 0 || (arc.collected & (1u << r)) || (r == 2 && g.low < .68f))
+        return -1;
+    const auto &s = stores[r];
+    V d = s.cell - eye;
+    float range = d.dot(forward);
+    if (range <= 0 || d.len() > (r == 2 ? 1.38f : 1.22f) || (d - forward * range).len() > .113f)
+        return -1;
+    if (occluded(eye, s.cell, s.obstruction, s.half))
+        return -1;
+    if (r == 2) {
+        for (int k : signs)
+            if (occluded(eye, s.cell, {2.666f, .473f, 17.93f + k * .521f}, {.282f, .455f, .04f}))
+                return -1;
+    }
+    return r;
+}
+void collectCell(int r) {
+    arc.spare = spareCharge(r, arc.layout);
+    arc.collected |= 1u << r;
+    arc.lifted = r;
+    arc.lift = Receiver::stowTime;
+    play(LATCH);
+    pulse(.14f, .19f);
+}
+void exchangeCell() {
+    if (arc.charge || !arc.spare || arc.cool > 0 || arc.exchange > 0 || kit.shown != ARC ||
+        kit.chosen != ARC || g.tool < .85f || kit.open)
+        return;
+    // Commit at the latch edge. Pausing, saving or stowing during the
+    // mechanical stroke cannot duplicate or destroy a pack.
+    arc.charge = arc.spare;
+    arc.spare = 0;
+    arc.lift = 0;
+    arc.exchange = Receiver::reloadTime;
+    arc.ack = 0;
+    play(COUPLE);
+    pulse(.19f, .14f);
+}
+#ifdef __wasm__
+namespace lighting {
+bool obstructed(V start, V ray, float distance);
+}
+#endif
 int acquire() {
 #ifdef __wasm__
     if (eva::outside)
         return -1;
 #endif
     int r = here();
-    if (r >= 3 || kit.shown != ARC || kit.chosen != ARC || kit.open || g.valveHeld || forward.z < .035f)
+    if (r >= 3 || kit.shown != ARC || kit.chosen != ARC || kit.open || g.valveHeld || g.tool < .93f ||
+        g.focus < .86f || in.focus < .5f || arc.exchange > 0 || forward.z < .35f)
         return -1;
-    auto &p = devices[r];
-    float dist = (p.center.z - eye.z) / forward.z;
-    if (dist < 0 || dist > 8.5f)
+    V lens = devices[r].lens();
+    float distance = (lens.z - eye.z) / forward.z;
+    if (distance < .21f || distance > 6.25f)
         return -1;
-    V diff = eye + forward * dist - p.center;
-    return fabsf(diff.x) < p.halfW && fabsf(diff.y) < p.halfH ? r : -1;
+    V diff = eye + forward * distance - lens;
+    if (diff.dot(diff) > sq(.107f))
+        return -1;
+#ifdef __wasm__
+    if (lighting::obstructed(eye, forward, distance))
+        return -1;
+#endif
+    return r;
 }
 void fire() {
-    if (arc.cool > 0 || g.tool < .85f)
+    if (arc.cool > 0 || g.tool < .93f || in.focus < .5f || g.focus < .86f || arc.exchange > 0)
         return;
+    if (!arc.charge) {
+        play(TICK);
+        return;
+    }
+    --arc.charge;
     arc.hit = arc.target;
     arc.flash = .205f;
     arc.cool = .41f;
-    arc.end = eye + forward * 2.8f;
-    if (arc.hit >= 0) {
-        float dist = (devices[arc.hit].center.z - eye.z) / forward.z;
-        arc.end = eye + forward * (dist - .018f);
-        if (!arc.fixed[arc.hit]) {
-            arc.fixed[arc.hit] = true;
-            g.boot[arc.hit] = 1.38f;
-            arc.ack = 1.55f;
-            play(RESTORE);
-            g.lampDip = .34f;
-        }
+    arc.ack = 0;
+    if (arc.hit >= 0 && !arc.fixed[arc.hit]) {
+        arc.fixed[arc.hit] = true;
+        g.boot[arc.hit] = 1.38f;
+        arc.ack = 1.55f;
+        play(RESTORE);
+        g.lampDip = .34f;
     }
     play(PULSE);
     pulse(.43, .58);
@@ -847,7 +993,9 @@ void interact() {
         return;
     }
 #endif
-    if (g.leverHeld)
+    if ((in.swap || in.accept) && kit.chosen == ARC)
+        exchangeCell();
+    else if (g.leverHeld)
         pullLever();
     else if (g.valveHeld)
         turnValve();
@@ -858,18 +1006,16 @@ void interact() {
             survey::report(specimen);
         else
 #endif
-        if (kit.chosen == ARC && kit.shown == ARC && (arc.target >= 0 || a < 0 || needed(a) != EMPTY))
+            if (kit.chosen == ARC && kit.shown == ARC && in.focus > .1f)
             fire();
+        else if (arc.pack >= 0)
+            collectCell(arc.pack);
         else if (a >= 0) {
             if (needed(a) == EMPTY)
                 touch(a);
             else if (!ready(a)) {
                 play(ERROR_BEEP);
                 pulse(0, .18);
-                announce(needed(a) == DRIVER   ? "PH2 CAPTIVE"
-                         : needed(a) == WRENCH ? "19 MM UNION"
-                         : needed(a) == VACUUM ? "LUNAR DUST"
-                                               : "FILTER BLOCKED");
             } else if (g.runningTask == a)
                 cancelWork();
             else
@@ -879,6 +1025,20 @@ void interact() {
     if (g.runningTask >= 0) {
         int t = g.runningTask;
         g.working = true;
+        if (t == CASSETTE) {
+            auto &f = g.filter;
+            float z = f.nozzle.z - cartridgeBed().z;
+            for (int i = 0; i < f.folds; ++i) {
+                float weight = smooth((.097f - fabsf(z - f.center(i))) / .045f);
+                f.clean[i] = clamp(f.clean[i] + weight * dt * 6.6f);
+            }
+            if (f.clear()) {
+                g.runningTask = -1;
+                g.working = false;
+            }
+            g.hadUse = in.use;
+            return;
+        }
         if (serviceTool(t)) {
             if (g.pct[t] == 0)
                 play(needed(t) == DRIVER ? THREAD : RATCHET);
@@ -934,7 +1094,6 @@ void update() {
         }
     if (!done(START))
         g.shift += dt;
-    g.noticeT = hi(0, g.noticeT - dt);
     if (in.flash) {
         torch = !torch;
         play(TICK);
@@ -949,8 +1108,18 @@ void update() {
     arc.cool = hi(0, arc.cool - dt);
     arc.flash = hi(0, arc.flash - dt);
     arc.ack = hi(0, arc.ack - dt);
+    arc.lift = hi(0, arc.lift - dt);
+    if (arc.exchange > 0) {
+        arc.exchange = hi(0, arc.exchange - dt);
+        if (arc.exchange == 0) {
+            play(LATCH);
+            pulse(.18f, .26f);
+        }
+    }
     kitInput();
     animateKit();
+    if (kit.open || (kit.chosen != EMPTY && in.focus > .1f))
+        arc.lift = 0;
     bool locked = kit.open || wasOpen || kit.lift > .02f;
     if (!locked && in.crouch)
         g.crouching = !g.crouching;
@@ -1039,12 +1208,10 @@ void update() {
     up = forward.cross(right);
     int old = stage();
     g.aim = locked ? -1 : g.leverHeld ? RELAY : g.valveHeld ? VALVE : findAim();
-    int oldTarget = arc.target;
-    arc.target = acquire();
-    if (arc.target >= 0 && arc.fixed[arc.target] && consoleKey(g.aim))
-        arc.target = -1;
-    if (arc.target >= 0 && arc.target != oldTarget && !arc.fixed[arc.target])
-        play(SCAN);
+    arc.target = locked ? -1 : acquire();
+    arc.pack = locked ? -1 : reachableCell();
+    if (kit.chosen == ARC && in.focus > .1f)
+        g.aim = -1;
     if (locked)
         g.hadUse = in.use;
     else

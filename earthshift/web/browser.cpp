@@ -12,18 +12,14 @@
 #include "keepsake.h"
 #include "survey.h"
 #include "cabin.h"
+#include "windows.h"
+#include "terminal.h"
 
 PLATFORM(void, panic, const char *)
 void fail(const char *message) {
     panic(message);
     __builtin_trap();
 }
-void captureMouse(bool enabled) {
-    mouseLock = enabled;
-}
-void toggleFull() {
-}
-
 bool webPhoto = false;
 void webDetails(int room) {
     if (!room) {
@@ -34,6 +30,8 @@ void webDetails(int room) {
 void webPrint(int room) {
     if (!room)
         keepsakes::face();
+    glazing::glass();
+    cabin::sediment(room);
     cabin::air(room);
 }
 
@@ -46,9 +44,65 @@ MixState sound;
 EXPOSE(init) int initialize() {
     initRenderer();
     buildStation();
+    eva::buildSurface();
+    glazing::init();
     if (!targets.enabled)
         fail("Framebuffer unavailable");
     return sizeof(MixState);
+}
+
+// Short-lived state for a replacement WebGL context. Both reactors come
+// from the SAME compiled module. Only the simulation crosses over, never
+// GPU names, pointers into allocated meshes or data from a save file.
+struct Region {
+    void *address;
+    unsigned length;
+    Region() : address(nullptr), length(0) {}
+    template <class T> Region(T &data) : address(&data), length(sizeof(data)) {}
+};
+EXPOSE(regions) Region *regions() {
+    static Region list[] = {g,
+                            kit,
+                            body,
+                            arc,
+                            checkpoint,
+                            mode,
+                            clockS,
+                            torch,
+                            eye,
+                            forward,
+                            right,
+                            up,
+                            focal,
+                            photo,
+                            photoZoom,
+                            eva::outside,
+                            eva::cycle,
+                            eva::leaving,
+                            eva::flight,
+                            eva::boundary,
+                            eva::shutter,
+                            eva::car,
+                            eva::track,
+                            eva::prints,
+                            eva::cursor,
+                            eva::tread,
+                            eva::receivers,
+                            eva::contacts,
+                            eva::destination,
+                            eva::meterReads,
+                            eva::meterSite,
+                            eva::meteredAt,
+                            eva::alignment,
+                            eva::active,
+                            eva::ease,
+                            eva::dial,
+                            eva::release,
+                            eva::arrival::saluted,
+                            eva::arrival::turn,
+                            survey::record,
+                            {}};
+    return list;
 }
 EXPOSE(config)
 void configure(int preset, int limit, float sensitivity, int angle, float bob, float tape, bool motor) {
@@ -76,7 +130,7 @@ bool acceptable() {
         return false;
     if (has(FILTER2) && !has(COVER))
         return false;
-    if (has(CASSETTE) && !(has(FILTER1) && has(FILTER2) && has(FILTER3)))
+    if (has(GATE1) && !(has(FILTER1) && has(FILTER2) && has(FILTER3)))
         return false;
     if (has(GATE1) &&
         (!has(GATE0) || !fixed(1) || !has(PLUG) || !has(CASSETTE) || !has(FITTING) || !has(VALVE)))
@@ -97,15 +151,17 @@ bool acceptable() {
         return false;
     return true;
 }
-EXPOSE(start) void start(bool resume, float elapsed) {
+EXPOSE(start) void start(bool resume, float elapsed, unsigned seed) {
     photo = false;
     photoZoom = 0;
     eva::arrival::saluted = -10;
     if (resume && acceptable()) {
         checkpoint.resume();
         eva::resume(elapsed);
-    } else
+    } else {
         newShift();
+        arc.layout = seed % 5;
+    }
     survey::record = 0;
     pad.reset();
     validHistory = false;
@@ -115,6 +171,11 @@ EXPOSE(pause) void pause(bool on) {
     change(on ? PAUSE : PLAY);
     pad.reset();
     validHistory = false;
+}
+EXPOSE(title) void title() {
+    newShift();
+    change(TITLE);
+    validHistory = photo = false;
 }
 EXPOSE(setPhoto) void setPhoto(bool enabled, int zoom) {
     if (enabled != photo) {
@@ -128,6 +189,9 @@ EXPOSE(setPhoto) void setPhoto(bool enabled, int zoom) {
 
 // Use the game's own checkpoint format. The browser validates both the
 // binary length and task dependencies before accepting storage data.
+EXPOSE(upgradePoint) void upgradePoint() {
+    checkpoint.upgrade();
+}
 EXPOSE(checkpointSize) int checkpointSize() {
     return sizeof(Checkpoint);
 }
@@ -237,12 +301,25 @@ EXPOSE(step) void step(float elapsed) {
 EXPOSE(draw) int drawFrame(int w, int h, float ms) {
     W = w;
     H = h;
+    if (mode == TITLE) {
+        camera({-.52f, 1.43f, 2.19f}, 1.02f, -.075f);
+        focal = baseFocal();
+        g.exposure = 1;
+    }
     resolution.sample(ms);
     if (eva::outside)
         eva::render();
-    else
+    else {
+        // A shift may resume indoors with the rover parked by a port.
+        if (eva::car.started)
+            eva::vehicleShadow();
         renderWorld();
-    post();
+    }
+    if (mode != PLAY)
+        fieldTerminal::draw();
+    else if (eva::cycle)
+        fieldTerminal::shutters();
+    post(fieldTerminal::rasterTime);
     return rh;
 }
 

@@ -48,12 +48,13 @@ async function benchmark({ eco, frames }) {
             // Synthetic Glasshouse save, serialized as src/checkpoint.h.
             // Complete all 26 tasks except the 6 A breaker and radio choice.
             // Keep the real load validation and never patch live game state.
-            if (game.checkpointSize() !== 44) throw Error('Update benchmark checkpoint format');
+            if (game.checkpointSize() !== 52) throw Error('Update benchmark checkpoint format');
             const room = scene === 'Air plant' ? 1 : 0;
             const p = game.save();
             const tasks = ((1 << 26) - 1) & ~(1 << 3) & ~(1 << 12);
             new Uint32Array(game.memory.buffer, p, 4).set([tasks, 7, 4, room]);
             new Float32Array(game.memory.buffer, p + 16, 1)[0] = 0.65;
+            game.upgradePoint();
             if (game.checkpointRoom() !== room) throw Error('Rejected benchmark checkpoint');
             game.start(true);
             if (room) {

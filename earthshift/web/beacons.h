@@ -13,7 +13,7 @@ void lockActuator(Rack r, bool active) {
     r.dial(0, 0, .10, .114, .016, steel, 14, 24);
     r.dial(0, 0, .113, .094, .04f + depth, active ? mint * .68 : safety * .72, 0, 24);
     r.dial(0, 0, .154f + depth, .079, .004, active ? mint : safety, 3, 24);
-    r.sign(0, -.016, .161f + depth, active ? "GO" : "X", .065, ink, 2);
+    r.sign(0, -.016, .161f + depth, "09", .065, ink, 2);
 }
 void dock() {
     bool open = done(START);
@@ -91,10 +91,10 @@ void gear() {
     }
     r.dial(-.62, 0, .108, .135, .036, iron, 14, 18);
     r.dial(-.62, 0, .14, .103, .042, blacktop, 14, 18);
-    r.sign(-.62, -.228, .111, "PH2", .076, white);
+    r.sign(-.62, -.228, .111, "F1", .076, white);
     r.dial(0, 0, .108, .147, .033, blacktop, 0, 18);
     r.dial(0, 0, .138, .104, .011, safety, 0, 16);
-    r.sign(0, -.225, .111, "19 MM", .065, white);
+    r.sign(0, -.225, .111, "PE", .065, white);
     r.dial(.62, 0, .103, .156, .044, blacktop, 0, 20);
     r.dial(.62, 0, .148, .13, .022, alloy, 14, 20);
     for (int i : signs) {

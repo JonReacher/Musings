@@ -1,8 +1,14 @@
 #pragma once
-// A visor may identify a component outside arm's reach. Only the simulation's
-// actual ray tests above may grant contact or a successful ARC pulse.
+// Projection probes for the headless routes. No on-screen reticle,
+// instructions or automatic choice of equipment depends on this data.
 constexpr int ARC_TARGET = 32;
 V marker(int task) {
+    if (task >= 51)
+        return cartridgeBed() + Z * g.filter.center(task - 51);
+    if (task == 50)
+        return cartridgeBed();
+    if (task >= 47)
+        return stores[task - 47].cell;
     if (task == 46)
         return eva::welcome + Y * 1.29f;
     if (task >= 43)
@@ -14,7 +20,7 @@ V marker(int task) {
     if (task == 35)
         return eva::craft() + Y * 3;
     if (task >= ARC_TARGET)
-        return devices[task - ARC_TARGET].center;
+        return devices[task - ARC_TARGET].lens();
     if (task >= DUST1 && task <= DUST3)
         return jobs[task].p;
     if (task >= FILTER1 && task <= FILTER3)
@@ -23,47 +29,9 @@ V marker(int task) {
         return jobs[task].p;
     return fixture(task);
 }
-int sight() {
-    if (kit.open || photo || eva::operating())
-        return -1;
-    if (arc.target >= 0 && !arc.fixed[arc.target])
-        return ARC_TARGET + arc.target;
-    if (g.aim >= 0) {
-        if (consoleKey(g.aim) && !arc.fixed[here()] && g.screenAim)
-            return ARC_TARGET + here();
-        return g.aim;
-    }
-    int room = here();
-    if (!eva::outside && room < 3 && !arc.fixed[room] && forward.z > .035f) {
-        const Device &device = devices[room];
-        float h = (device.center.z - eye.z) / forward.z;
-        V d = eye + forward * h - device.center;
-        if (h > 0 && fabsf(d.x) < device.halfW && fabsf(d.y) < device.halfH)
-            return ARC_TARGET + room;
-    }
-    float score = 1;
-    int best = -1;
-    for (int i = 0; i < NTASK; ++i) {
-        if (!localTask(i) || (done(i) && !(breaker(i) && enabled(i))) ||
-            (!enabled(i) && !hatch(i) && i != GARDEN && i != RADIO && i != TUNE && i != CASSETTE &&
-             i != START && i != EGRESS && i != GROUND && i != BEACON))
-            continue;
-        V d = marker(i) - eye;
-        float h = d.dot(forward);
-        if (h < 0 || h > 7 || (i >= SIX && d.dot(surfaceNormal(i)) > -.05f))
-            continue;
-        float closeness = (d - forward * h).len() / (jobs[i].radius + h * .039f);
-        if (closeness < score) {
-            best = i;
-            score = closeness;
-        }
-    }
-    return best;
-}
-
 EXPOSE(project) float *project(int task) {
     static float point[4];
-    if (task < 0 || (task >= NTASK && task < ARC_TARGET) || task > 46)
+    if (task < 0 || (task >= NTASK && task < ARC_TARGET) || task > 66)
         return nullptr;
     V d = marker(task) - eye;
     float z = d.dot(forward);
@@ -74,19 +42,17 @@ EXPOSE(project) float *project(int task) {
     return point;
 }
 
-// Compact, read-only snapshot for the DOM. Keep this in lockstep with
+// Compact, read-only snapshot for the browser. Keep this in lockstep with
 // telemetry() in engine.js. Task progress and tool order follow the header.
 EXPOSE(status) float *status() {
-    static float values[118];
-    int target = sight();
-    int hint = target < 0 ? EMPTY : target >= ARC_TARGET ? ARC : needed(target);
+    static float values[129];
     V motors = rumble();
     float meta[] = {float(here()),
                     float(stage()),
                     float(g.choice),
                     float(g.aim),
-                    float(target),
-                    float(hint),
+                    float(arc.charge),
+                    float(arc.spare),
                     float(arc.target),
                     float(amps()),
                     valveSetting(),
@@ -115,8 +81,8 @@ EXPOSE(status) float *status() {
                     g.pos.z,
                     g.yaw,
                     g.pitch,
-                    g.noticeT,
-                    float(target >= 0 && (target >= ARC_TARGET || enabled(target))),
+                    float(arc.collected),
+                    float(arc.pack),
                     float(arc.ack),
                     float(kit.shown),
                     float(body.engaged),
@@ -160,10 +126,20 @@ EXPOSE(status) float *status() {
                                    eva::receivers[eva::active].target(eva::active);
     values[111] = blip.x;
     values[112] = blip.y;
-    values[113] = eva::replay;
-    values[114] = eva::replaySite;
+    values[113] = eva::meterReads;
+    values[114] = eva::meterSite;
     values[115] = car.brake;
     values[116] = eva::rangeOpen();
     values[117] = eva::ease;
+    values[118] = g.filter.travel;
+    values[119] = g.filter.mask();
+    values[120] = pressureDrop();
+    values[121] = arc.exchange;
+    values[122] = arc.layout;
+    values[123] = g.filter.nozzle.x;
+    values[124] = g.filter.nozzle.z;
+    values[125] = arc.flash;
+    for (int i = 0; i < 3; ++i)
+        values[126 + i] = spareCharge(i, arc.layout);
     return values;
 }

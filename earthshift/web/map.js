@@ -1,55 +1,9 @@
-// The chart lives entirely in the paused work order. Each elevation comes
-// from the same surface sampled by the wheels, including the graded pads.
-function chartMenu(s) {
-    const entries = siteNames.map((name, i) => {
-        const recovered = i < 3 && !!(s.contacts & (1 << i));
-        const iconLabel = recovered ? icon('check') : i === 3 ? '09' : two(i + 1);
-        return (
-            '<div><button data-do="route:' +
-            i +
-            '" class="waypoint' +
-            (s.destination === i ? ' chosen' : '') +
-            '" data-row>' +
-            '<b>' +
-            iconLabel +
-            '</b><span>' +
-            name +
-            '</span><small>' +
-            Math.round(siteDistance(s, i)) +
-            ' m</small></button>' +
-            (recovered
-                ? '<button data-do="play:' +
-                  i +
-                  '" data-row class="tape" aria-label="Replay ' +
-                  name +
-                  ' tape">' +
-                  icon('play') +
-                  '</button>'
-                : '') +
-            '</div>'
-        );
-    });
-    return (
-        '<div class="chart"><canvas id="topo" width="912" height="816" aria-label="Survey range. North is up. Pick a numbered station or use the destination list to set a bearing."></canvas>' +
-        '<div class="map-list"><h3>Set bearing</h3>' +
-        entries.join('') +
-        '<p>' +
-        (s.contacts === 7
-            ? s.portrait
-                ? 'You can play any of the three tapes again. Your crew is at LARK 07.'
-                : 'Meet the new arrival at LARK 07, south of the dock, for a crew photograph.'
-            : 'Orange marks the selected site. Align the receiver at each aerial to recover Lin’s recordings.') +
-        '</p>' +
-        '<button class="pickup" data-do="recover" data-row>' +
-        icon('arrow') +
-        ' Return to base with Pip</button>' +
-        '</div></div>'
-    );
-}
-
-function plotRange(game, s, trail, select) {
-    const c = $('#topo'),
-        ctx = c.getContext('2d');
+// The terminal chart uses the terrain sampled by the rover suspension.
+function plotRange(game, s, trail) {
+    const c = document.createElement('canvas');
+    c.width = 912;
+    c.height = 816;
+    const ctx = c.getContext('2d');
     const w = 134,
         h = 119;
     const data = new Float32Array(game.memory.buffer, game.topography(), w * h);
@@ -203,25 +157,5 @@ function plotRange(game, s, trail, select) {
     ctx.fillStyle = white;
     ctx.fill();
     ctx.restore();
-    // The chart may be letterboxed on a short laptop or phone. Map pointer
-    // coordinates through object-fit: contain before testing the four rings.
-    const nearest = (event) => {
-        const rect = c.getBoundingClientRect();
-        const scale = Math.min(rect.width / c.width, rect.height / c.height);
-        const x = (event.clientX - rect.x - rect.width / 2) / scale + c.width / 2;
-        const y = (event.clientY - rect.y - rect.height / 2) / scale + c.height / 2;
-        return terrainMarks.findIndex((coords) => {
-            const [u, v] = point(...coords);
-            return Math.hypot(x - u, y - v) < Math.max(48, 16 / scale);
-        });
-    };
-    c.onpointermove = (event) => {
-        const i = nearest(event);
-        c.style.cursor = i < 0 ? '' : 'pointer';
-        c.title = siteNames[i] || '';
-    };
-    c.onclick = (event) => {
-        const i = nearest(event);
-        if (i >= 0) select(i);
-    };
+    return c;
 }

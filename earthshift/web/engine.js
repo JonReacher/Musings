@@ -150,6 +150,7 @@ function createBridge(gl, photos) {
         'RenderbufferStorage',
         'CheckFramebufferStatus',
         'ClearColor',
+        'ClearDepth',
         'Viewport',
         'Enable',
         'Disable',
@@ -190,7 +191,7 @@ function decode64(data) {
         : Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 }
 
-async function initEngine(canvas) {
+async function initEngine(canvas, previous = null) {
     const gl = canvas.getContext('webgl2', {
         alpha: false,
         antialias: false,
@@ -212,7 +213,7 @@ async function initEngine(canvas) {
     const [mare, hardware, compiled] = await Promise.all([
         load('mare'),
         load('hardware'),
-        WebAssembly.compile(decode64(embedded.game)),
+        previous?.compiled || WebAssembly.compile(decode64(embedded.game)),
     ]);
     const photos = [mare, null, hardware];
     const bridge = createBridge(gl, photos);
@@ -237,7 +238,36 @@ async function initEngine(canvas) {
         gl.activeTexture(gl.TEXTURE0);
         game.pin(image.width / image.height);
     }
-    return { game, gl, soundSize, pin };
+    if (previous) {
+        const old = previous.game;
+        const source = new Uint32Array(old.memory.buffer, old.regions());
+        const target = new Uint32Array(game.memory.buffer, game.regions());
+        for (let i = 0; source[i + 1]; i += 2) {
+            const size = source[i + 1];
+            if (target[i + 1] !== size) throw Error('Incompatible station state');
+            new Uint8Array(game.memory.buffer, target[i], size).set(
+                new Uint8Array(old.memory.buffer, source[i], size)
+            );
+        }
+    }
+    // A flat raster supplied to the service terminal's glass in terminal.h.
+    // Unit 10 is reserved for the CRT. Upload only when its contents change.
+    let display;
+    function terminal(source) {
+        gl.activeTexture(gl.TEXTURE10);
+        const first = !display;
+        display ??= gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, display);
+        if (first) {
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.activeTexture(gl.TEXTURE0);
+    }
+    return { game, gl, soundSize, pin, compiled, terminal };
 }
 
 // Task IDs are shared with game.h. The telemetry points into WASM memory
@@ -250,8 +280,8 @@ function telemetry(game) {
         'stage',
         'choice',
         'aim',
-        'target',
-        'needed',
+        'charge',
+        'spare',
         'arcTarget',
         'amps',
         'pressure',
@@ -280,8 +310,8 @@ function telemetry(game) {
         'z',
         'yaw',
         'pitch',
-        'notice',
-        'enabled',
+        'collected',
+        'pack',
         'ack',
         'shown',
         'engaged',
@@ -294,7 +324,8 @@ function telemetry(game) {
         },
         refresh() {
             if (data?.buffer === game.memory.buffer) return;
-            data = new Float32Array(game.memory.buffer, ptr, 118);
+            data = new Float32Array(game.memory.buffer, ptr, 129);
+            this.packs = data.subarray(126, 129);
             this.tasks = data.subarray(40, 72);
             this.slots = data.subarray(72, 78);
             this.fixed = data.subarray(78, 81);
@@ -338,11 +369,19 @@ function telemetry(game) {
         'alignment',
         'blipX',
         'blipY',
-        'replay',
-        'replaySite',
+        'meterReads',
+        'meterSite',
         'braking',
         'rangeOpen',
         'approach',
+        'drawer',
+        'folds',
+        'deltaP',
+        'exchange',
+        'layout',
+        'shoeX',
+        'shoeZ',
+        'pulse',
     ].forEach((name, i) => Object.defineProperty(view, name, { get: () => data[i + 90] }));
     view.update();
     return view;

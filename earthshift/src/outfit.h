@@ -67,18 +67,34 @@ void dockDetail() {
     Rack card({-2.752f, 1.412f, 2.001f}, Z);
     card.face(0, 0, 0, .331, .413, rgb(0xb7c1c4));
     card.face(0, .198, .004, .182, .041, steel);
-    card.sign(0, .114, .005, "SHIFT  12", .046, ink, 1);
-    card.sign(0, .028, .005, "VAC FIRST", .045, ink, 1);
-    card.sign(0, -.04, .005, "AUX OFF", .045, ink, 1);
-    card.sign(0, -.135, .005, "- LIN", .038, ink, 1);
+    card.sign(0, .114, .005, "EVA   12", .046, ink, 1);
+    card.sign(0, .028, .005, "LOT  219", .045, ink, 1);
+    card.sign(0, -.04, .005, "MASS 12kg", .045, ink, 1);
+    card.sign(0, -.135, .005, "B / 17", .038, ink, 1);
     for (int i = 0; i < 2; i++) {
-        V p = {2.591f, .756f + i * .059f, 2.47f + i * .057f};
+        V p = {2.594f, .94f + i * .059f, 2.437f + i * .057f};
         box(p, .348, .054, .276, i ? navy : cobalt);
         box(p - X * .006, .352, .032, .254, enamel);
     }
+    const auto &bin = stores[0];
+    crate(bin.obstruction - Y * .078f, .316, .169, .34, iron);
     mug({2.549, .734, 3.444}, Z);
 }
 void airDetail() {
+    // Sample rack with an instrument in front of the spare.
+    Rack shelf({2.73f, 1.15f, 9.376f}, -Z);
+    shelf.slab(0, 0, 0, .918, .056, .857, steel);
+    for (int k : signs) {
+        shelf.slab(.436f * k, .158, -.354, .042, .432, .063, ink);
+        shelf.slab(.436f * k, -.049, -.103, .04, .057, .632, iron);
+    }
+    const auto &bin = stores[1];
+    casting(bin.obstruction, X * .216, Y * .308, Z * .25, .017, enamel);
+    Rack sample(bin.obstruction, -Z);
+    sample.vents(0, -.049, .104, .214, .132);
+    sample.face(0, .062, .11, .193, .051, cobalt);
+    sample.sign(0, .051, .113, "O2 / L", .033, white, 1);
+    rod({2.644f, 1.178f, 9.075f}, {2.644f, 1.404f, 9.075f}, .085f, nickel);
     for (int k : signs) {
         // Heavy external exhaust trunks flanking the two lamps.
         float x = k * 1.034;
@@ -125,6 +141,8 @@ void operationsDetail() {
     // Work surface below the window, with field logs and a thermal printer.
     V desk = {2.666, .946, 17.93};
     box(desk, .743, .087, 1.318, enamel);
+    box(stores[2].obstruction, .062, .25, 1.22, iron);
+    box(stores[2].obstruction - X * .034, .009, .035, 1.16, cobalt);
     for (int k : signs)
         box(desk + Z * (.521 * k) - Y * .473, .563, .91, .079, iron);
     Rack printer(desk + Y * .129 + Z * .261, -Z);
@@ -134,8 +152,8 @@ void operationsDetail() {
     printer.slab(0, .127, .031, .375, .064, .19, ink);
     printer.face(0, .286, .075, .303, .287, enamel);
     printer.sign(0, .382, .078, "EARTH / 04", .035, ink, 1);
-    printer.sign(0, .322, .078, "SEEDS ON", .032, ink, 1);
-    printer.sign(0, .278, .078, "NEXT LIFT", .032, ink, 1);
+    printer.sign(0, .322, .078, "BIO / 218", .032, ink, 1);
+    printer.sign(0, .278, .078, "14 JAN 96", .032, ink, 1);
     for (int j = 0; j < 3; j++)
         printer.face(0, .232 - .027 * j, .079, .21 - j * .035, .006, iron);
     mug(desk + Y * .044 - Z * .36, Z);

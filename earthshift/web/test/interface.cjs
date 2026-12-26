@@ -1,50 +1,33 @@
-// Run after `python3 web/build.py`. Requires Playwright and Chromium.
-// Exercise the release file as shipped. Use only browser inputs and visible
-// responses, with the browser's audio graph and localStorage as extra checks.
+// The released single file has no test hooks. Exercise it through the
+// actual terminal, keyboard, mouse and standard pad. Inspect browser
+// downloads and saves, never the live station's memory.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
-const { chromium } = require('playwright');
+const { launch, releasePage, play, panel, press, frames, advance, key } = require('./release.cjs');
 
-async function exercise(page) {
-    const click = (action) => page.locator('[data-do="' + action + '"]').click();
-    const key = (value) => page.keyboard.press(value);
-    const see = (selector, hasText) => page.locator(selector).filter({ hasText }).waitFor();
-    const option = (name) => '[data-do="set:' + name + '"] b';
-    const save = () => page.evaluate(() => JSON.parse(localStorage.getItem('earthshift.relay09.shift.v1')));
+async function exercise(browser) {
+    const { page, open, close, saved } = await releasePage(browser, 'Dock');
+    // Keep picker interception enabled throughout. Registering only on the
+    // same tick as a keyboard press can miss Chromium's native dialog.
+    page.on('filechooser', () => {});
     const prefs = () => page.evaluate(() => JSON.parse(localStorage.getItem('earthshift.relay09.prefs.v1')));
-    const hasPrint = () =>
-        page.evaluate(() =>
-            JSON.parse(localStorage.getItem('earthshift.relay09.locker.v1'))?.startsWith(
-                'data:image/jpeg;base64,'
-            )
-        );
-    const begin = '[data-do="begin"]';
-    const file = path.resolve(__dirname, '../../index.html');
-    if (!fs.existsSync(file)) throw Error('Build the release file with python3 web/build.py first.');
-    const url = 'http://localhost/earthshift/';
-    // The virtual origin gives Web Audio and storage their normal secure
-    // context, without running a server or allowing asset fetches.
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    page.on('console', (m) => {
-        if (m.type() === 'error') errors.push(m.text());
-    });
-    await page.route('**/*', (r) => {
-        if (r.request().url() === url)
-            return r.fulfill({
-                path: file,
-                contentType: 'text/html',
-                headers: { 'Permissions-Policy': 'fullscreen=()' },
-            });
-        errors.push('External request: ' + r.request().url().slice(0, 120));
-        return r.abort();
-    });
-
-    // An array view over the simulation heap can accidentally copy tens
-    // of megabytes per frame when it crosses the audio thread boundary.
+    const title = () => panel(page, 'Selected Begin shift');
+    const pin = () => page.evaluate(() => JSON.parse(localStorage.getItem('earthshift.relay09.locker.v1')));
+    const keys = (...args) => press(page, ...args);
+    const drag = async (x, y, u, v) => {
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(u, v);
+        await page.mouse.up();
+        await frames(page);
+    };
     await page.addInitScript(() => {
+        if (!localStorage.getItem('earthshift.relay09.prefs.v1'))
+            localStorage.setItem(
+                'earthshift.relay09.prefs.v1',
+                JSON.stringify({ interference: 0.34, voice: 1, touch: true, guide: true })
+            );
         const post = MessagePort.prototype.postMessage;
         window.mixPacket = 0;
         MessagePort.prototype.postMessage = function (data, ...args) {
@@ -52,338 +35,280 @@ async function exercise(page) {
                 window.mixPacket = Math.max(window.mixPacket, data.buffer.byteLength);
             return post.call(this, data, ...args);
         };
+        window.bufferSources = 0;
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) {
+            if (this.buffer?.duration > 1) window.bufferSources++;
+            return start.apply(this, args);
+        };
     });
-    // Observe actual connections in Chromium. No substitute AudioContext
-    // or instrumentation inside the application is needed.
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('WebAudio.enable');
-    const nodes = new Map();
-    const connected = new Set();
-    cdp.on('WebAudio.audioNodeCreated', ({ node }) => nodes.set(node.nodeId, node.nodeType));
-    cdp.on('WebAudio.nodesConnected', ({ sourceId }) => connected.add(nodes.get(sourceId)));
-
-    await page.goto(url);
-    await see(begin, /Begin shift/i);
-    assert.equal(await save(), null);
-    await click('settings');
-    assert.ok(await page.locator('[data-do="set:display"]').isDisabled());
-    for (let i = 0; i < 3; ++i) await key('ArrowDown');
-    await see('#help', /Vertical angle/);
-    await key('ArrowRight');
-    await see(option('fov'), /70°/);
-    await key('ArrowLeft');
-    await see(option('fov'), /68°/);
-    await click('tab:3');
-    assert.ok(await page.locator('[data-do="backup"]').isDisabled());
-    await key('Escape');
-    await click('manual');
-    await see('#panel h2', /Field manual/i);
-    await key('ArrowRight');
-    await see('#panel .controls', /W A S D/);
-    await key('ArrowRight');
-    await see('#panel .controls', /Right stick/i);
-    await key('ArrowRight');
-    await see('#panel .tools', /Vacuum/i);
-    await key('ArrowRight');
-    await see('#panel .brief', /Field receivers/i);
-    await key('Escape');
-
-    // Start with a light graphics preset and drag controls, so the pointer
-    // travel to the first patch of dust is independent of pointer lock.
-    await click('settings');
-    await click('set:quality');
-    await see(option('quality'), /Eco/i);
-    await click('set:cap');
-    await see(option('cap'), /360p/i);
-    await click('set:pace');
-    await click('set:pace');
-    await see(option('pace'), /30 FPS/);
-    await click('set:meter');
-    await click('tab:1');
-    await click('set:drag');
-    await see(option('drag'), /On/);
-    await click('tab:2');
-    await key('m');
-    await see(option('mute'), /On/);
-    await key('m');
-    await see(option('mute'), /Off/);
-    const volume = await page.locator(option('volume')).textContent();
-    await click('set:volume');
-    assert.notEqual(await page.locator(option('volume')).textContent(), volume);
-    await key('Escape');
-    await key('m');
-    assert.equal((await prefs()).mute, true);
-    await key('m');
+    await open();
+    await title();
+    assert.equal(await saved(), null);
+    await page.mouse.click(10, 10);
+    await title();
+    // Use the left edge of the physical terminal, away from the bezel.
+    await page.mouse.click(358, 277);
+    await panel(page, 'Selected Display');
+    await keys('Enter');
+    await panel(page, 'VHS / CRT 105%');
+    await keys(
+        'ArrowRight',
+        'ArrowDown',
+        'ArrowRight',
+        'ArrowDown',
+        'ArrowRight',
+        'ArrowRight',
+        'ArrowDown',
+        'ArrowRight'
+    );
+    await panel(page, 'Selected Field of view 70°');
+    await keys('ArrowLeft', 'Escape', 'ArrowDown', 'Enter');
+    await panel(page, 'Selected Look speed');
+    await keys('ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter');
+    await panel(page, 'Drag to look On');
+    await keys('Escape', 'ArrowDown', 'ArrowDown', 'Enter');
+    await panel(page, 'Selected Master level');
+    await keys('ArrowLeft', 'm');
+    await panel(page, 'Mute On');
+    await keys('m', 'Escape', 'Escape');
+    await title();
     const settings = await prefs();
-    assert.ok(!settings.mute && settings.meter && settings.drag);
-    console.log('Field manual, display, suit and audio settings passed.');
+    assert.ok(settings.drag && !settings.mute && settings.fov === 68 && settings.volume < 0.82);
+    assert.equal(settings.quality, 0);
+    assert.equal(settings.cap, 1);
+    assert.equal(settings.pace, 2);
+    assert.ok(!('touch' in settings) && !('guide' in settings) && !('voice' in settings));
+    console.log('Terminal mouse hit, graphics, audio, input and preferences passed.');
 
-    await click('begin');
-    await see('#meter', /Eco\s+360p/i);
-    await see('#job', /0\s*\/\s*3/);
-    const initial = await save();
-    assert.ok(initial.point.length > 0);
-    await key('q');
-    await see('#readout', /Scanner/i);
-    await see('#range', /m/);
-    await key('Tab');
-    await see('#kit-caption', /Equip/i);
-    await key('2');
-    await see('#kit-caption b', /dust/i);
-    await key('Enter');
-    await see('#readout', /Vacuum/i);
-    await see('#caption', /LIN/i);
-    const mixPacket = await page.evaluate(() => window.mixPacket);
-    assert.ok(mixPacket > 0 && mixPacket <= 256, 'Mixer control packet size: ' + mixPacket);
-    console.log('Audio thread controls use ' + mixPacket + ' bytes per update.');
+    await page.mouse.click(380, 233);
+    await play(page, false);
+    const initial = await saved();
+    assert.equal(initial.point.length, 52);
+    assert.equal(initial.point[44], 4);
+    assert.ok(!('seen' in initial));
+    await keys('F1', 'h', 'j');
+    await play(page, false);
+    // No contextual shortcut. Empty hands at the first dust patch
+    // must not run a vacuum, even after a second interact press.
+    await drag(480, 270, 445, 376);
+    await keys('e');
+    await advance(page, 1.2);
+    await keys('e', 'k');
+    await panel(page, 'Selected Resume');
+    assert.deepEqual((await saved()).point, initial.point);
+    await play(page);
+    await keys('q');
+    await advance(page, 0.34);
+    await keys('Tab');
+    await advance(page, 0.5);
+    await play(page, false);
+    await keys('2');
+    await frames(page, 2);
+    await keys('Enter');
+    await advance(page, 0.64);
+    await page.mouse.click(445, 376);
+    await page.waitForFunction((k) => JSON.parse(localStorage.getItem(k)).point[0] & 1, key);
+    const packet = await page.evaluate(() => window.mixPacket);
+    assert.ok(packet > 0 && packet <= 256, 'Incorrect audio packet ' + packet);
+    assert.equal(await page.evaluate(() => window.bufferSources), 0, 'unexpected recorded audio');
+    assert.equal(await page.locator('#view').getAttribute('aria-label'), 'Earthshift · Lunar Relay 09');
+    console.log('Manual tool choice, physical case, cleaning and stereo worklet passed.');
 
-    // Starting position, default sensitivity. Drag down and slightly left
-    // and require actual contact before the separate click to run the tool.
-    await page.mouse.move(480, 270);
-    await page.mouse.down();
-    await page.mouse.move(445, 376);
-    await page.mouse.up();
-    await see('#hint span', /^Vacuum$/i);
-    // In drag mode, releasing the click starts work. Allow the 200 ms
-    // tool-raising animation to finish even on fast displays.
-    await page.mouse.click(445, 376, { delay: 200 });
-    await see('#job', /1\s*\/\s*3/);
-    await key('j');
-    await see('#panel .tasks li.next', /1\s*\/\s*3/);
-    assert.notDeepEqual((await save()).point, initial.point);
-    assert.ok(connected.has('AudioWorklet'), 'station mixer did not connect');
-    assert.ok(connected.has('AudioBufferSource'), 'recording did not connect');
-    await click('tab:4');
-    await see('#transcript', /in my tea/i);
-    await click('listen:0');
-    await see('body.play #job', /1\s*\/\s*3/);
-    await see('#caption', /tools are in the case/i);
-    console.log('Scanner, case, radio, AudioWorklet, vacuum and work order passed.');
-
-    await key('p');
-    await see('#photo-frame b', /1\.00/);
-    await page.mouse.wheel(0, -100);
-    await see('#photo-frame b', /1\.65/);
-    await key('Enter');
-    const print = page.locator('#print canvas');
-    await print.waitFor();
-    const [width, height, contrast] = await print.evaluate((canvas) => {
-        const { width: w, height: h } = canvas;
-        // Sample inside the image, excluding the paper border and legend.
-        const pixels = canvas.getContext('2d').getImageData(w / 4, h / 4, w / 2, h / 3).data;
-        let min = 255,
-            max = 0;
-        for (let i = 1; i < pixels.length; i += 4) {
-            min = Math.min(min, pixels[i]);
-            max = Math.max(max, pixels[i]);
-        }
-        return [w, h, max - min];
-    });
-    const [viewWidth, viewHeight] = await page.locator('#view').evaluate((c) => [c.width, c.height]);
-    assert.ok(width > viewWidth && height > viewHeight && contrast > 30, 'empty or unframed photograph');
-    // Text on the photographic border becomes part of the exported pixels.
-    // Typing M, J or spaces in the field must never operate the game.
-    const ink = () =>
-        print.evaluate((c) => {
-            const pixels = c
-                .getContext('2d')
-                .getImageData(c.width * 0.3, c.height - c.width * 0.086, c.width * 0.4, c.width * 0.04).data;
-            let blue = 0;
-            for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 2] - pixels[i] > 32) blue++;
-            return blue;
-        });
-    await page.locator('#pen').focus();
-    const plain = await ink();
+    // A photograph is a new physical print. Typing on its terminal
+    // must never toggle M, J, the camera, or the use key.
+    await keys('p', '=', '-', 'Enter');
+    await panel(page, 'Selected Inscription');
+    await keys('Enter');
     await page.keyboard.type('Mare 94 // Just passing through');
-    await key('Enter');
-    assert.ok((await ink()) > plain + 15, 'message missing from the print');
-    assert.deepEqual(await prefs(), settings);
-    const [download] = await Promise.all([page.waitForEvent('download'), click('export')]);
-    assert.match(download.suggestedFilename(), /^Earthshift-.*\.png$/i);
-    const png = fs.readFileSync(await download.path());
-    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
-    assert.equal(png.readUInt32BE(16), width);
-    assert.equal(png.readUInt32BE(20), height);
-    await click('pin');
-    await see('[data-do="pin"]', /Unpin/i);
-    assert.ok(!(await page.locator('#pen').count()), 'editing must stop after pinning');
-    assert.ok(await hasPrint(), 'no photograph in locker');
-    await click('return');
-    await see('body.play #photo-frame b', /1\.65/);
-    await key('p');
-    await see('#job', /1\s*\/\s*3/);
-    await key('k');
-    await click('end');
-    await see(begin, /Continue/i);
-    const completed = await save();
-    console.log('Field photograph and PNG export passed at ' + width + ' × ' + height + '.');
+    await panel(page, 'Mare 94 // Just passing through_');
+    await keys('Enter', 'ArrowDown');
+    const [download] = await Promise.all([page.waitForEvent('download'), keys('Enter')]);
+    assert.match(download.suggestedFilename(), /^Earthshift-.*Service-dock\.png$/);
+    const image = fs.readFileSync(await download.path());
+    assert.equal(image.toString('ascii', 1, 4), 'PNG');
+    const width = image.readUInt32BE(16),
+        height = image.readUInt32BE(20);
+    assert.ok(width > 1280 && height > 720 && image.length > 30000);
+    await keys('ArrowDown', 'Enter');
+    await panel(page, 'Selected Pinned');
+    const print = await pin();
+    assert.match(print, /^data:image\/jpeg;base64,/);
+    assert.equal((await prefs()).mute, false);
+    await keys('ArrowDown', 'Enter');
+    await play(page, false);
+    await keys('p', 'k');
+    await panel(page, 'Selected Resume');
+    const before = await saved();
+    await keys('ArrowDown', 'ArrowDown', 'Enter');
+    await panel(page, 'Selected Export shift');
+    const [file] = await Promise.all([page.waitForEvent('download'), keys('Enter')]);
+    const bytes = fs.readFileSync(await file.path());
+    const backup = JSON.parse(bytes);
+    assert.deepEqual(backup.shift, before);
+    assert.equal(backup.locker, print);
+    assert.equal(backup.version, 2);
+    console.log('Inscribed photograph, ' + width + '×' + height + ' PNG, locker pin and export passed.');
 
-    await page.reload();
-    await see(begin, /Continue/i);
-    assert.match(await page.locator('#slot-info').textContent(), /Service dock/i);
-    await click('new');
-    await page.locator('[data-do="back"][data-row]').click();
-    assert.deepEqual(await save(), completed);
-    assert.ok(await hasPrint(), 'lost photograph after reload');
-    assert.deepEqual(await prefs(), settings);
-
-    // Strafe left until the second patch of dust is 4.2 m or more
-    // away. The locator makes this walk independent of frame rate.
-    await click('begin');
-    await see('#meter', /Eco\s+360p/i);
-    await key('h');
-    await see('#range', /3\.5 m/);
-    await page.keyboard.down('Shift');
-    await page.keyboard.down('a');
-    await see('#range', /4\.[23] m/);
-    await page.keyboard.up('a');
-    await page.keyboard.up('Shift');
-    await page.mouse.move(700, 208);
-    await page.mouse.down();
-    await page.mouse.move(268, 346);
-    await page.mouse.up();
-    await see('#hint span', /View photograph/i);
-    await page.mouse.click(268, 346);
-    await see('#panel h2', /Locker B/i);
-    await page.locator('#print img').waitFor();
-    await click('return');
-    await see('body.play #hint span', /View photograph/i);
-    // A drag away from a print should turn toward the recording above
-    // it. Opening the print on mousedown used to trap the camera here.
-    await page.mouse.move(268, 346);
-    await page.mouse.down();
-    await page.mouse.move(268, 217);
-    await page.mouse.up();
-    await see('body.play #hint span', /Play recording/i);
-    await page.mouse.click(268, 217);
-    await see('#caption', /antenna crew|middle|three sizes/i);
-    await key('k');
-    await click('end');
-    await see(begin, /Continue/i);
-    console.log('Locker photograph, drag controls and recording passed.');
-
-    await click('settings');
-    await see(option('quality'), /Eco/i);
-    await see(option('cap'), /360p/i);
-    await click('tab:1');
-    await see(option('drag'), /On/);
-    await click('set:drag');
-    await key('Escape');
-    await click('begin');
-    await see('#meter', /Eco\s+360p/i);
-    await see('#job', /1\s*\/\s*3/);
-    await page.waitForFunction(() => document.pointerLockElement === document.querySelector('#view'));
-
-    // A quick direct-panel close and pause used to leave the mouse trapped
-    // over the pause menu. Verify an actual click works after this sequence.
-    await key('j');
-    await key('Escape');
-    await key('k');
-    await page.locator('body.paused:not(.panel) [data-do="end"]').waitFor();
-    await page.waitForFunction(() => !document.pointerLockElement);
-    await click('end');
-    await see(begin, /Continue/i);
-    assert.deepEqual((await save()).point, completed.point);
-    assert.deepEqual(errors, []);
-    console.log('Save, locker pin, reload, continue and pointer lock release passed.');
-
-    const files = async () => {
-        await click('settings');
-        await click('tab:3');
-        await see('#panel .brief', /Windows save/i);
-    };
-    const open = async (buffer, name) => {
-        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), click('restore')]);
+    async function upload(buffer, name = 'shift.json') {
+        const [chooser] = await Promise.all([page.waitForEvent('filechooser'), keys('Enter')]);
         await chooser.setFiles({ name, buffer, mimeType: 'application/octet-stream' });
-    };
-    const before = await save();
-    await files();
-    const [backup] = await Promise.all([page.waitForEvent('download'), click('backup')]);
-    const json = fs.readFileSync(await backup.path());
-    const archive = JSON.parse(json.toString('utf8'));
-    assert.deepEqual(archive.shift, before);
-    assert.ok(archive.locker.startsWith('data:image/jpeg;base64,'));
-    // Bad files and even a well-formed but impossible task combination
-    // must leave the live slot intact.
-    archive.shift.point[1] |= 32;
-    await open(Buffer.from(JSON.stringify(archive)), 'bad.json');
-    await see('#notice.show', /damaged/i);
-    assert.deepEqual(await save(), before);
-    const native = path.resolve(__dirname, '../../build/airplant.dat');
-    if (fs.existsSync(native)) {
-        const profile = fs.readFileSync(native);
-        await open(profile, 'relay09.dat');
-        await see('#panel .sheet-head', /Windows save.*Air plant/i);
-        assert.deepEqual(await save(), before);
-        await click('decline');
-        await open(profile, 'relay09.dat');
-        await click('accept');
-        await see('body.play #job', /Air plant/i);
-        assert.deepEqual((await save()).point, [...profile.subarray(4, 48)]);
-        await key('k');
-        await click('end');
-        await files();
-        console.log('Native air plant checkpoint loaded.');
     }
-    await open(json, 'Earthshift.json');
-    await see('#panel .sheet-head', /Browser save.*Service dock/i);
-    await click('accept');
-    await see('body.play #job', /1\s*\/\s*3/);
-    assert.deepEqual((await save()).point, before.point);
-    assert.ok(await hasPrint());
-    assert.deepEqual(errors, []);
-    console.log('Backup, preview, rejection, photo and restoration passed.');
+    await keys('ArrowDown');
+    await panel(page, 'Selected Load file');
+    // A bogus charge, 1-pulse spare, impossible stage and broken file
+    // must all leave the active shift unchanged.
+    for (const [i, v] of [
+        [44, 5],
+        [45, 1],
+        [1, 32],
+        [51, 0],
+    ]) {
+        const bad = JSON.parse(bytes);
+        bad.shift.point[i] = v;
+        await upload(Buffer.from(JSON.stringify(bad)));
+        await panel(page, 'damaged shift');
+        assert.deepEqual(await saved(), before);
+        await keys('ArrowUp', 'ArrowDown');
+        await panel(page, 'Selected Load file');
+    }
+    await upload(Buffer.from('{'));
+    await panel(page, 'damaged shift');
+    const legacy = JSON.parse(bytes);
+    legacy.shift.point.length = 44;
+    await keys('ArrowUp', 'ArrowDown');
+    await panel(page, 'Selected Load file');
+    await upload(Buffer.from(JSON.stringify(legacy)));
+    await panel(page, 'damaged shift');
+    assert.deepEqual(await saved(), before);
+    legacy.version = 1;
+    await upload(Buffer.from(JSON.stringify(legacy)));
+    await panel(page, 'Load shift?');
+    await keys('Enter');
+    await panel(page, 'Selected Export shift');
+    await keys('ArrowDown');
+    const old = Buffer.alloc(84);
+    old.writeUInt32LE(0x45530901);
+    Buffer.from(before.point.slice(0, 44)).copy(old, 4);
+    await upload(old, 'relay09.dat');
+    await panel(page, 'Load shift?');
+    await keys('Enter');
+    await panel(page, 'Selected Export shift');
+    assert.deepEqual(await saved(), before);
+    await keys('ArrowDown');
+    await upload(bytes);
+    await panel(page, 'Load shift?');
+    await keys('ArrowDown', 'Enter');
+    await play(page, false);
+    assert.deepEqual((await saved()).point, before.point);
+    assert.equal(await pin(), print);
+    await page.reload();
+    await panel(page, 'Selected Continue');
+    await keys('ArrowDown', 'Enter');
+    await panel(page, 'Replace shift?');
+    await keys('Enter');
+    await panel(page, 'Selected Continue');
+    await play(page);
+    assert.deepEqual((await saved()).point, before.point);
+    assert.equal(await pin(), print);
+    console.log('Save validation, Windows import, preview, cancellation and local reload passed.');
 
-    // Drop from a moving gamepad to the keyboard between two frames.
-    // The native input packet must receive released sticks, even if the
-    // user returns to the same pad and the same button immediately.
-    await page.evaluate(() => {
-        const buttons = Array.from({ length: 17 }, () => ({ value: 0, pressed: false }));
-        window.testPad = { index: 0, connected: true, mapping: 'standard', axes: [0, -0.82, 0, 0], buttons };
-        Object.defineProperty(navigator, 'getGamepads', { value: () => [window.testPad] });
+    // Approach B/16 from the clear starting aisle. Dragging moves the
+    // camera and a separate click opens the print in the locker.
+    await page.keyboard.down('a');
+    await advance(page, 1.25);
+    await page.keyboard.up('a');
+    await advance(page, 0.41);
+    await drag(625, 180, 221, 310);
+    await page.mouse.click(221, 310);
+    await panel(page, 'Locker B / 16');
+    await keys('Enter');
+    await play(page, false);
+    assert.equal(await pin(), null);
+    await keys('k');
+    await panel(page, 'Selected Resume');
+    await keys('ArrowUp', 'Enter');
+    await panel(page, 'Selected Continue');
+    await close();
+    console.log('Mounted locker photo, removal and shift shutdown passed.');
+}
+
+async function migrate(browser) {
+    const { page, open, close, saved } = await releasePage(browser, 'Surface');
+    await open();
+    await panel(page, 'Selected Continue');
+    const original = await saved();
+    assert.equal(original.point.length, 44);
+    await press(page, 'ArrowUp', 'Enter');
+    await panel(page, 'Selected Export shift');
+    const [download] = await Promise.all([page.waitForEvent('download'), press(page, 'Enter')]);
+    const upgraded = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
+    assert.deepEqual(await saved(), original);
+    assert.equal(upgraded.version, 2);
+    assert.equal(upgraded.shift.point.length, 52);
+    assert.equal(upgraded.shift.point[44], 1); // Three existing links
+    assert.deepEqual(upgraded.shift.point.slice(48), [255, 255, 0, 2]); // Sealed and clean
+    assert.ok(!('seen' in upgraded.shift));
+    assert.deepEqual(upgraded.shift.point.slice(0, 44), original.point);
+    await close();
+    console.log('Legacy browser export before Continue preserved the original shift.');
+}
+
+async function gamepad(browser) {
+    const { page, open, close } = await releasePage(browser, 'Dock');
+    await page.addInitScript(() => {
+        window.pad = {
+            index: 0,
+            connected: true,
+            mapping: 'standard',
+            axes: [0, 0, 0, 0],
+            buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+        };
+        Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] });
     });
-    await see('#shortcuts', /View/);
-    await page.evaluate(() => {
-        window.testPad.axes[1] = 0;
-        for (const type of ['keydown', 'keyup'])
-            document.dispatchEvent(
-                new KeyboardEvent(type, { code: 'KeyH', bubbles: true, cancelable: true })
-            );
-    });
-    await see('#shortcuts', /Tab/);
-    await see('#range', / m/);
-    await page.waitForTimeout(920);
-    const rest = await page.locator('#range').textContent();
-    await page.waitForTimeout(850);
-    assert.equal(await page.locator('#range').textContent(), rest, 'Controller kept walking after switching');
-    await page.evaluate(() => {
-        window.testPad.buttons[3] = { value: 1, pressed: true };
-    });
-    await see('#shortcuts', /View/);
-    await page.evaluate(() => {
-        window.testPad = null;
-    });
-    await see('body.paused #root', /Resume/);
-    assert.deepEqual(errors, []);
-    console.log('Standard controller, switch to keyboard, return and unplug passed.');
+    const edge = async (index, down) => {
+        await page.evaluate(
+            ([index, down]) => {
+                Object.assign(pad.buttons[index], { pressed: down, value: +down });
+            },
+            [index, down]
+        );
+        await frames(page);
+    };
+    await open();
+    await edge(13, true);
+    await panel(page, 'Selected Settings');
+    await edge(13, false);
+    await press(page, 'ArrowUp');
+    await panel(page, 'Selected Begin shift');
+    await edge(7, true);
+    await play(page, false);
+    await edge(7, false);
+    await edge(9, true);
+    await panel(page, 'Selected Resume');
+    await edge(9, false);
+    await edge(0, true);
+    await play(page, false);
+    await edge(0, false);
+    await page.evaluate(() => (window.pad = null));
+    await frames(page, 4);
+    await play(page, false);
+    await press(page, 'k');
+    await panel(page, 'Selected Resume');
+    await close();
+    console.log('Pad navigation, keyboard switch, held confirm and unplug passed.');
 }
 
 (async () => {
-    const executablePath =
-        process.env.CHROMIUM_PATH || [chromium.executablePath(), '/usr/bin/chromium'].find(fs.existsSync);
-    const browser = await chromium.launch({
-        executablePath,
-        args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
-    });
+    const browser = await launch();
     try {
-        const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-        page.setDefaultTimeout(30000);
-        await exercise(page);
-        console.log('Production interface passed in Chromium ' + browser.version());
+        await exercise(browser);
+        await migrate(browser);
+        await gamepad(browser);
     } finally {
         await browser.close();
     }
-})().catch((error) => {
-    console.error(error);
+})().catch((e) => {
+    console.error(e);
     process.exitCode = 1;
 });

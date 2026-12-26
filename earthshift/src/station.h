@@ -91,11 +91,25 @@ void crate(V p, float w, float h, float l, V color) {
     r.face(0, -.14 * h, .015, .32, .076, enamel);
     r.sign(0, -.14 * h - .017, .018, "LRS   /   094", .048, ink, 1);
 }
-void window(V p, V a, float w, float h) {
+struct Viewport {
+    V p, a;
+    float w, h;
+};
+const Viewport ports[] = {
+    {{3.06, 1.689, 3.224}, -Z, 3.11, 1.557},
+    {{3.04, 1.66, 19.14}, -Z, 3.73, 1.68},
+    {{0, 1.856, 31.82}, X, 5.72, 2.347},
+};
+void window(const Viewport &port) {
+    V p = port.p, a = port.a;
+    float w = port.w, h = port.h;
     Rack r(p, a);
-    r.slab(0, 0, -.092, w + .26, h + .26, .17, ink);
-    r.face(0, 0, .031, w, h, white, 8);
     for (int s : signs) {
+        // Deep reveals and the compression seal. Leave the aperture open.
+        r.slab(0, s * (h * .5f + .065f), -.243, w + .28, .13, .68, ink);
+        r.slab(s * (w * .5f + .065f), 0, -.243, .13, h, .68, iron);
+        r.slab(0, s * (h * .5f - .008f), -.405, w, .049, .041, steel);
+        r.slab(s * (w * .5f - .008f), 0, -.405, .049, h, .041, steel);
         r.slab(0, s * h * .51, .083, w + .28, .129, .19, steel);
         r.slab(s * w * .51, 0, .086, .15, h, .19, iron);
         r.slab(0, s * h * .483, .1, w, .038, .12, black);
@@ -162,8 +176,27 @@ void portal(int i) {
 void wall(int s, float z, int i, int room) {
     V a = Z * (-s);
     Rack r({3.34f * s, 0, z}, a);
-    r.panel(0, 1.64, 0, 1.96, 3.06, (i + room) % 2 ? enamel : steel);
-    r.slab(0, 1.62, .073, 2, .213, .027, room == 1 ? navy : cobalt);
+    V color = (i + room) % 2 ? enamel : steel;
+    bool span = s > 0 && (room == 0 || room == 2);
+    const auto &port = ports[room == 2];
+    float offset = z - port.p.z, half = port.w * .5f;
+    if (span && fabsf(offset) < half + 1) {
+        // The wall panels and their painted stripe terminate at the frame.
+        float sill = port.p.y - port.h * .5f, lintel = port.p.y + port.h * .5f;
+        r.slab(0, sill * .5f, 0, 2, sill, .16, color);
+        r.slab(0, (lintel + 3.38f) * .5f, 0, 2, 3.38f - lintel, .16, color);
+        for (int k : signs) {
+            float width = hi(0.f, 1 + k * offset - half);
+            if (width <= 0)
+                continue;
+            float at = -k * (1 - .5f * width);
+            r.slab(at, port.p.y, 0, width, port.h, .16, color);
+            r.slab(at, 1.62, .089, width, .213, .027, cobalt);
+        }
+    } else {
+        r.panel(0, 1.64, 0, 1.96, 3.06, color);
+        r.slab(0, 1.62, .073, 2, .213, .027, room == 1 ? navy : cobalt);
+    }
     r.slab(0, .25, .1, 1.99, .41, .18, iron);
     r.vents(0, .34, .215, 1.8, .2);
     for (int j = 0; j < 3; j++) {
@@ -175,7 +208,8 @@ void wall(int s, float z, int i, int room) {
     r.slab(0, .134, .24, 1.91, .13, .12, black);
     r.face(0, .134, .304, 1.34, .03, room == 1 ? mint : porcelain, 3);
     // Rib frame and angled shoulders
-    r.slab(-.96 * s, 1.49, .155, .115, 3.06, .23, ink);
+    if (!span || fabsf(offset + .96f) > half)
+        r.slab(-.96 * s, 1.49, .155, .115, 3.06, .23, ink);
     solid(r.pt(-.96 * s, 2.956, .659), a * .15, (Y + r.b) * .89, (Y - r.b) * .155, iron);
     r.slab(-.96 * s, 3.348, 2.052, .16, .193, 2.72, ink);
     if (i == 1 || i == 2) {
@@ -252,8 +286,11 @@ void shell(int r) {
     if (r < 3)
         portal(r + 1);
     else {
-        box({0, 1.72f, 32}, 6.82, 3.55, .17, iron);
-        window({0, 1.856f, 31.82f}, X, 5.72, 2.347);
+        box({0, .316f, 32}, 6.82, .733, .17, iron);
+        box({0, 3.27f, 32}, 6.82, .481, .17, iron);
+        for (int s : signs)
+            box({s * 3.135f, 1.856f, 32}, .55, 2.347, .17, iron);
+        window(ports[2]);
         for (int s : signs) {
             box({s * 1.92f, 1.9f, 31.605f}, .114, 2.45, .23, ink);
             box({s * 2.82f, 1.9f, 31.57f}, .094, 2.76, .23, steel);
@@ -268,6 +305,8 @@ void dock() {
     p.slab(0, 2.179, .196, 2.35, .33, .093, ink);
     p.sign(0, 2.118, .251, "01    /    POWER BUS", .182, porcelain, 0, 4, .009);
     p.vents(0, .423, .197, 2.24, .307);
+    p.face(0, .397, .222, 1.18, .147, black);
+    p.sign(0, .372, .224, "NOM  28 VDC   24 A", .079, enamel, 1);
     for (int j = -1; j < 2; j++) {
         p.panel(j * .56, 1.34, .19, .535, 1.049, iron);
         p.slab(j * .56, 1.42, .263, .15, .441, .029, black);
@@ -278,7 +317,7 @@ void dock() {
         p.slab(j * 1.086, 1.331, .21, .105, 1.364, .09, cobalt, 5);
     locker(Rack({-2.855f, 0, 1.57}, Z), 1);
     locker(Rack({2.85, 0, 6.23}, -Z), 0);
-    window({3.06, 1.689, 3.224}, -Z, 3.11, 1.557);
+    window(ports[0]);
     for (int i = 0; i < 3; i++)
         crate({2.678f, .371f, 2.52f + i * .882f}, .854, .68, .8, i == 1 ? cobalt : steel);
     crate({-2.477f, .402f, 6.498}, .835, .753, .804, cobalt);
@@ -333,7 +372,7 @@ void air() {
     }
 }
 void ops() {
-    window({3.04, 1.66, 19.14}, -Z, 3.73, 1.68);
+    window(ports[1]);
     Rack t({1.87, 0, 21.79}, X);
     t.slab(0, .798, -.36, 1.218, 1.556, .95, iron);
     t.panel(0, 1.082, .139, 1.121, .928, enamel);
@@ -479,25 +518,10 @@ void animated(int r) {
                 p.face(x + t * .03, 1.337 + k * .197 + .034, .414, .012, .013, black);
             p.face(x, 1.337 + k * .197, .418, .19, .022, white, 3);
             p.face(x, 1.729, .268, .267, .059, k ? mint : amber, 3);
-            V q = jobs[j].p;
-            seed = j + 8712;
-            for (int i = 0; i < 34; i++) {
-                float dx = rnd() - .5, dz = rnd() - .5, l = .25 + rnd() * .36;
-                if (i < g.pct[j] * 34)
-                    continue;
-                plane(q + X * dx + Z * (dz * .86) - Y * (.025 - i * .00037), X * l, Z * (l * .78),
-                      i % 3 ? rgb(0x666e77) : rgb(0x363d45), 6);
-            }
         }
     } else if (r == 1) {
         if (here() == 1)
             fans();
-        for (int j = FILTER1; j <= FILTER3; j++) {
-            float h = 1 - g.pct[j];
-            if (h > 0)
-                plane(jobs[j].p + X * .176 + Y * ((h - 1) * .465), Z * .708, Y * (.984 * h), rgb(0x9ca6b0),
-                      6);
-        }
         V q = jobs[VALVE].p - X * .11;
         ring(q, Z, Y, .39, .046, cobalt, 0, 32);
         V knob = spinner();
@@ -585,23 +609,14 @@ void drawHatch(int i, bool depthOnly) {
 }
 #ifdef __wasm__
 extern bool webPhoto;
+void webExterior(int last);
 void webDetails(int room);
 void webPrint(int room);
 #endif
-void renderWorld() {
-    beginWorld();
-    liveGeometry = true;
-    int room = bay(eye.z);
-    int last = stage();
-    for (int i = 0; i < 3; i++)
-        if (g.door[i] <= 0) {
-            last = i;
-            break;
-        }
+// Render the pressure bays for either side of the glazing. Exterior
+// views keep the surface depth buffer, with room groups culled to the ports.
+void drawBays(int room, int last, bool fromOutside) {
     bool visible[4] = {};
-#ifdef __wasm__
-    visibility::view.prepare(eye, forward, right, up, focal / aspect, focal);
-#endif
     use(depthP);
     viewUniforms();
     glColorMask(0, 0, 0, 0);
@@ -632,11 +647,15 @@ void renderWorld() {
     glDepthFunc(515);
     // Separate the solid pass from the cutouts so early depth rejection
     // can skip shading occluded surfaces on compatibility drivers.
-    worldUniforms(quality ? solidP : solidEcoP, g.power, torch, g.choice);
+    worldUniforms(quality ? solidP : solidEcoP, g.power, torch && !fromOutside, g.choice);
+    if (fromOutside)
+        uni("outside", 0);
     for (int i = 0; i < 4; i++)
         if (visible[i])
             draw(shells[i], true);
-    worldUniforms(quality ? worldP : ecoP, g.power, torch, g.choice);
+    worldUniforms(quality ? worldP : ecoP, g.power, torch && !fromOutside, g.choice);
+    if (fromOutside)
+        uni("outside", 0);
     for (int i = 0; i < 4; i++) {
         if (!visible[i])
             continue;
@@ -660,6 +679,22 @@ void renderWorld() {
     webDetails(room);
 #endif
     flushWorld(false);
+}
+void renderWorld() {
+    beginWorld();
+    liveGeometry = true;
+    int room = bay(eye.z);
+    int last = stage();
+    for (int i = 0; i < 3; i++)
+        if (g.door[i] <= 0) {
+            last = i;
+            break;
+        }
+#ifdef __wasm__
+    visibility::view.prepare(eye, forward, right, up, focal / aspect, focal);
+    webExterior(last);
+#endif
+    drawBays(room, last, false);
 #ifdef __wasm__
     webPrint(room);
 #endif
@@ -673,8 +708,10 @@ void renderWorld() {
         uni("closeUp", 1);
         suit::begin();
         carryTool();
-        if (mode == PLAY)
+        if (mode == PLAY) {
+            optical::collect();
             suit::drawBody();
+        }
         flushWorld(true);
     }
 #ifdef __wasm__

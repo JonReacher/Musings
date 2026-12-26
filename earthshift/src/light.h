@@ -14,13 +14,13 @@ varying vec3 P,N,C,T;
 void main(){
  P=position; N=normal; C=tint; T=coord;
  vec3 d=P-eye; float z=dot(d,fo);
- gl_Position=vec4(dot(d,ri)*scale.x,dot(d,up)*scale.y,z*1.0018-.18,z);
+ gl_Position=vec4(dot(d,ri)*scale.x,dot(d,up)*scale.y,z*1.00034-.168,z);
 }
 )GLSL";
 const char *worldFS = R"GLSL(#version 120
 varying vec3 P,N,C,T;
 uniform vec3 eye,fo;
-uniform sampler2D noiseT,fontT,skyT,materialT;
+uniform sampler2D noiseT,fontT,materialT;
 uniform float closeUp,tape;
 uniform float time,rich,torch,branch,powerDip;
 uniform vec4 power;
@@ -61,17 +61,6 @@ void main(){
   vec3 cathode=C*(1.12-.3*curve+tape*(scan+.42*flyback))+.064*sheen;
   gl_FragColor=vec4(mix(cathode,vec3(.008,.013,.014),bevel),1.);return;
  }
- if(m==8.){
-  vec2 sky=(uv-.5)*vec2(1.,abs(n.z)>.5?.63:.79)+.5;
-  sky+=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)*.062;
-  vec3 env=texture2D(skyT,clamp(sky,.001,.999)).rgb;
-  vec3 film=texture2D(noiseT,uv*vec2(2.,1.)).rgb;
-  float scratches=(1.-smoothstep(.015,.12,film.b))*.21;
-  float rim=max(abs(uv.x-.5),abs(uv.y-.5))*2.;
-  float frost=.14*rim*rim*rim*rim*rim;
-  gl_FragColor=vec4(env*vec3(.97,1.01,1.05)+vec3(.006,.013,.017)+
-       vec3(.62,.73,.79)*(scratches+frost*film.r+.033*film.r),1);return;
- }
 #ifndef OPAQUE
  if(m==4.||m==9.){
   float a=texture2D(fontT,uv).r;if(a<.30)discard;
@@ -96,14 +85,6 @@ void main(){
  float scuff=grain.z-.5;
  float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
  float oc=1.;
-#ifndef OPAQUE
- if(m==6.){
-  vec2 t=(uv-.5)*2.;
-  float d=length(t)+grime*.87+.16*fine;
-  if(d>.87)discard;
-  albedo*=.52+fine*.65+grime*.39+abs(d-.4)*.85;
- }
-#endif
 
  if(m==5.)albedo*=mix(1.,.11,step(.5,fract((surface.x+surface.y)*6.)));
  // The four padded regions are enamel, deck plate, access hatch and intake.
@@ -205,7 +186,6 @@ void main(){
  float arch=abs(mod(z+1.,2.)-1.);
  oc*=1.-.38*(1.-smoothstep(0.,.22,arch))*(1.-smoothstep(0.,.6,min(wall,3.4-P.y)));
  if(an.z<.6)oc*=.6+.4*smoothstep(.07,.85,min(z,8.-z));
- if(m==6.)gloss=vec3(0.);
  // Vertical reflections break up in the brushed metal floor finish.
  if(m==1.&&rich>0.){
   vec3 refl=reflect(-v,n);
@@ -247,7 +227,6 @@ void main(){
     oc*=.985-.10*fold*fold*fold*fold;
     spec=.035;
  }
- if(m==6.)spec=0.;
  vec3 lit=(albedo*diffuse+gloss*spec+lampTint*fresnel*(.014+.045*metal))*oc;
  lit=mix(lit,lampTint*.24,dist/(83.+dist));
  if(rich>.5){
@@ -263,7 +242,7 @@ void main(){
 const char *ecoFS = R"GLSL(#version 120
 varying vec3 P,N,C,T;
 uniform vec3 eye,fo;
-uniform sampler2D noiseT,fontT,skyT,materialT;
+uniform sampler2D noiseT,fontT,materialT;
 uniform float closeUp,torch,powerDip,time,tape;
 uniform vec4 power;
 void main(){
@@ -286,20 +265,9 @@ void main(){
  }
  vec3 v=normalize(eye-P);
  vec3 n=normalize(N);if(dot(n,v)<0.)n=-n;
- if(m==8.){
-   vec2 st=(uv-.5)*vec2(1.,abs(n.z)>.5?.63:.79)+.5;
-   gl_FragColor=vec4(texture2D(skyT,st+vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)*.062).rgb,1.);return;
- }
  vec2 surf=abs(n.y)>.7?P.xz:abs(n.x)>.7?P.zy:P.xy;
-#ifndef OPAQUE
- if(m==6.){
-   float r=length(uv-.5)+(texture2D(noiseT,surf*.69).x-.5)*.435;
-   if(r>.435)discard;
-   c*=.63+r*.73;
- }
-#endif
  if(m==5.) c*=mix(1.,.11,step(.5,fract((surf.x+surf.y)*6.)));
- else if(m!=6.&&m!=9.&&m!=15.){
+ else if(m!=9.&&m!=15.){
    vec2 at=m==1.?vec2(.5,0.):m==2.?vec2(.5):m==13.?vec2(0.,.5):vec2(0.);
    vec3 paint=texture2D(materialT,at+.005+.49*uv).rgb;
    c*=paint*(m==1.?1.96:m==2.?2.45:1.47);
@@ -358,89 +326,57 @@ uniform float time,rich,still,disturbance;
 uniform vec2 px,turn;
 varying vec3 T;
 void main(){
- vec2 q=T.xy-.5;
- float r=dot(q,q);
- vec2 uv=.5+q*(1.+tape*(-.024+.083*r));
- vec2 row=gl_FragCoord.xy;
- float field=floor(time*30.);
- vec2 jitter=fract(field*vec2(.23457,.39783));
- vec2 grit=texture2D(noiseT,row/512.+jitter).ga-.5;
- float band=abs(fract(uv.y+.131*time)-.5);
- float tracking=1.-smoothstep(.003,.037,band);
- float gain=tape*(1.-.74*still);
- if(rich<.5){
-    vec2 wave=texture2D(noiseT,vec2(jitter.x,(floor(row.y*.5)+.5)/512.)).ga-.5;
-    uv.x+=px.x*gain*(wave.x*(.83+6.*tracking+disturbance*4.));
-    vec3 src=texture2D(scene,uv).rgb;
-    src.r=mix(src.r,texture2D(scene,uv-px*vec2(1.,0.)).r,.33*gain);
-    src*=exposure*(1.13-.74*r)*(1.+gain*(.115*(step(.5,fract(row.y*.5))*2.-1.)+.13*tracking));
-    src+=gain*(grit.x*(.15+.16*tracking)+grit.y*.05+wave.x*.034);
-    gl_FragColor=vec4(src,1.);return;
- }
- // Independent, raster-locked line noise and vertical sync drift.
- vec2 line=texture2D(noiseT,vec2(jitter.x,(floor(row.y*.5)+.5)/512.)).ga-.5;
- float streak=1.-smoothstep(.0002,.006,abs(fract(uv.y-time*.071+line.y*.004)-.09));
- // Tracking loss sweeps through raster-locked tape scars.
-
- float scar=step(.452,line.x)*smoothstep(.03,.41,grit.x);
- float head=smoothstep(.935,1.,1.-uv.y)*(.61+.39*sin(field*.31));
- float drift=line.x*(1.21+tracking*5.46+disturbance*3.15+head*7.8)
-         +streak*(2.1+line.y*2.)+scar*2.2;
- drift+=.24*sin(uv.y*115.+field*.51);
-
- float tear=step(.925,fract(field*.137))*tracking;
- uv.x+=px.x*gain*(drift+tear*(4.+disturbance*7.));
- vec2 sweep=turn*(1.-.58*still);
- // Two side taps serve the chroma bleed, motion and soft focus.
- vec2 fringe=px*gain*(q*(3.4+2.7*r)+vec2(.72+tracking*3.8,.07))*(1.-still*.5)+sweep*.64;
- vec3 center=texture2D(scene,uv).rgb;
- vec3 a=texture2D(scene,uv-fringe).rgb;
- vec3 b=texture2D(scene,uv+fringe).rgb;
- vec3 c=center*vec3(.57,.72,.54)+a*vec3(.36,.16,.07)+b*vec3(.07,.12,.39);
- c+=texture2D(blur,uv).rgb*bloomStrength;
- vec3 old=texture2D(history,uv-px*vec2(2.,0.)).rgb;
- c+=max(old-c,vec3(0.))*vec3(.093,.17,.107)*persist*gain;
- float y=dot(c,vec3(.26,.65,.09));
- c=mix(c,vec3(y),.138)*exposure;
- c=mix(c,sqrt(max(c,vec3(0.))),.235)*vec3(1.01,1.012,1.026);
- c=c*(1.086-r*.86)+vec3(-.032,-.024,-.015);
- float raster=step(.5,fract(row.y*.5))*2.-1.;
- vec3 mask=vec3(1.)-step(vec3(.33334),fract((row.x+vec3(0.,1.,2.))/3.));
- float drop=step(.454,line.y)*smoothstep(.21,.47,grit.y);
- c*=1.+gain*(.128*raster+.074*(mask-.333)+.186*tracking+.05*line.y);
- c+=gain*(grit.x*(.119+disturbance*.15)+grit.y*.026+line.x*.039+grit.y*(.053+.26*tracking+.32*head)
-       +drop*(.31+tracking*.5)+scar*.126+streak*(.07+.25*grit.y));
- gl_FragColor=vec4(c,1.);
-}
-)GLSL";
-const char *hudVS = R"GLSL(#version 120
-attribute vec3 position,tint,coord;
-uniform float span;
-varying vec3 C,T;
-varying float alpha;
-void main(){
- gl_Position=vec4(position.x*2./span-1.,1.-position.y/360.,0.,1.);
- C=tint;T=coord;alpha=position.z;
-}
-)GLSL";
-const char *hudFS = R"GLSL(#version 120
-uniform sampler2D fontT,backdrop;
-uniform vec2 crop;
-varying vec3 C,T;
-varying float alpha;
-void main(){
- if(T.z>11.){
-   vec2 st=(T.xy-.5)*crop+.5;
-   vec3 photo=texture2D(backdrop,st).rgb;
-   photo=mix(photo,vec3(dot(photo,vec3(.24,.64,.12))),.38)*vec3(.91,1.,1.05);
-   gl_FragColor=vec4(photo*vec3(.84,.86,.94)*(.51+.49*smoothstep(.34,.61,T.x))+vec3(.014,.012,.023),1.);
-   return;
- }
- float a=alpha;
- if(T.z>3.5)a*=texture2D(fontT,T.xy).r;
- else if(T.z>1.5)a*=max(0.,1.-length(T.xy*2.-1.));
- else if(T.z>.5)a*=1.-T.x;
- gl_FragColor=vec4(C,a);
+    // Independent snow per pixel, time-base error per scanline. Snap to
+    // texel centres so the interference survives the adaptive resolution.
+    vec2 q=T.xy-.5;
+    float r=dot(q,q);
+    vec2 row=floor(gl_FragCoord.xy);
+    float field=floor(time*30.);
+    vec2 phase=mod(field*vec2(193.,101.),512.);
+#if __VERSION__ >= 300
+    ivec2 noiseAt=ivec2(row+phase)&ivec2(511);
+    vec2 grain=texelFetch(noiseT,noiseAt,0).ga-.5;
+    vec2 line=texelFetch(noiseT,ivec2(int(phase.x),noiseAt.y),0).ga-.5;
+#else
+    vec2 grain=texture2D(noiseT,(row+phase+.5)/512.).ga-.5;
+    vec2 line=texture2D(noiseT,(vec2(phase.x,row.y+phase.y)+.5)/512.).ga-.5;
+#endif
+    float gain=tape*(1.-.45*still);
+    float tracking=1.-smoothstep(.002,.046,abs(fract(T.y+time*.112)-.51));
+    float streak=1.-smoothstep(.0001,.0042,abs(fract(T.y-time*.046+line.y*.002)-.17));
+    float head=(1.-smoothstep(0.,.048,T.y))*(.68+.32*sin(1.71*field));
+    float tear=step(.87,fract(field*.1737))*tracking;
+    float jump=tracking*4.8+head*12.+disturbance*6.;
+    float crawl=sin(T.y*67.+field*.395)*.22+.24*cos(field*1.33-.97*T.y);
+    float skew=line.x*(1.15+jump)+crawl+tear*4.8+head*3.2+streak*(2.1+line.y);
+    vec2 uv=.5+q*(1.+gain*(-.027+.083*r));
+    uv.x+=px.x*gain*skew;
+    vec2 fringe=px*gain*(q*(3.4+2.7*r)+vec2(1.26+tracking*4.8+head*6.,.07));
+    fringe+=turn*.55;
+    vec3 c=texture2D(scene,uv).rgb;
+    vec3 a=texture2D(scene,uv-fringe).rgb;
+    if(rich>1.5){
+        vec3 b=texture2D(scene,uv+fringe).rgb;
+        c=c*vec3(.56,.73,.53)+a*vec3(.37,.16,.06)+b*vec3(.07,.11,.41);
+        vec3 old=texture2D(history,uv-px*vec2(3.,0.)).rgb;
+        c+=max(old-c,vec3(0.))*vec3(.109,.166,.114)*persist*gain;
+    }else c=mix(c,a,vec3(.44,.13,.045));
+    if(rich>.5){
+        c+=texture2D(blur,uv).rgb*bloomStrength;
+        c=mix(c,vec3(dot(c,vec3(.26,.65,.09))),.12)*exposure;
+        c=mix(c,sqrt(max(c,vec3(0.))),.235)*vec3(1.01,1.012,1.026);
+        c=c*(1.086-r*.86)-vec3(.032,.024,.015);
+    }else c*=exposure*(1.16-.74*r);
+    // Worn oxide leaves bright short dropouts and thin horizontal scars.
+    // Concentrate larger excursions at the head switch, below the image.
+    float scan=mod(row.y,2.)*2.-1.;
+    float scar=step(.479,line.x)*smoothstep(.02,.42,grain.x);
+    float dropout=step(.466,line.y)*smoothstep(.16,.48,grain.y);
+    float snow=grain.x*(.219+.15*disturbance)+grain.y*(.097+.28*tracking+.27*head);
+    c*=1.+gain*(.128*scan+.127*tracking+.08*line.y-.21*head);
+    c+=gain*(snow+.047*line.x+dropout*(.265+tracking*.51)+scar*.186+
+        streak*(.112+.29*grain.y)+.064*head);
+    gl_FragColor=vec4(c,1.);
 }
 )GLSL";
 const char *depthFS = R"GLSL(#version 120
@@ -455,10 +391,9 @@ void main(){gl_FragColor=texture2D(src,T.xy);}
 #ifdef __wasm__
 struct MaterialPasses { U solid, cutout; };
 MaterialPasses fineMaterials, balancedMaterials;
-U fastGradeP;
 #endif
 U solidP, solidEcoP;
-U depthP, worldP, ecoP, bloomP, softP, gradeP, hudP, copyP, sceneT, bloomT, tempT, outputT;
+U depthP, worldP, ecoP, bloomP, softP, gradeP, copyP, sceneT, bloomT, tempT, outputT;
 U historyT;
 bool validHistory;
 int outputW, outputH;
@@ -485,7 +420,6 @@ void initRenderer() {
                          program(fastLight::balancedVS, fastLight::balancedFS)};
     ecoP = program(fastLight::ecoVS, fastLight::ecoFS);
     solidEcoP = program(fastLight::ecoVS, fastLight::ecoFS, true);
-    fastGradeP = program(screenVS, fastLight::gradeFS);
 #else
     worldP = program(worldVS, worldFS);
     solidP = program(worldVS, worldFS, true);
@@ -496,7 +430,6 @@ void initRenderer() {
     bloomP = program(screenVS, bloomFS);
     softP = program(screenVS, softFS);
     gradeP = program(screenVS, gradeFS);
-    hudP = program(hudVS, hudFS);
     copyP = program(screenVS, copyFS);
     glClearColor(.008, .012, .019, 1);
 }
@@ -575,7 +508,12 @@ void beginWorld() {
     if (renderLimit)
         target = int(lo(H, limits[renderLimit]));
     int h = quality == 2 ? resolution.height(target) : target;
-    int w = int(lo(W, h * aspect + .5f));
+#ifdef __wasm__
+    // The portable terminal is only up when simulation is suspended.
+    if (mode != PLAY)
+        h = int(lo(H, 900));
+#endif
+    int w = int(hi(1, lo(W, h * aspect + .5f)));
     int bw = int(hi(1, w / 6)), bh = int(hi(1, h / 6));
     if (rw != w || rh != h) {
         rw = w;
@@ -601,14 +539,12 @@ void worldUniforms(U pass, float *power, bool torch, int branch) {
 #endif
     bind(0, noiseT);
     bind(1, fontT);
-    bind(2, skyT);
     bind(3, materialT);
     glUniform1i(loc("materialT"), 3);
     uni("closeUp", 0);
     uni("tape", analog);
     glUniform1i(loc("noiseT"), 0);
     glUniform1i(loc("fontT"), 1);
-    glUniform1i(loc("skyT"), 2);
     viewUniforms();
     glUniform4f(loc("power"), power[0], power[1], power[2], power[3]);
     float brownout = sinf(clamp(g.lampDip / 1.24f) * PI);
@@ -618,7 +554,7 @@ void worldUniforms(U pass, float *power, bool torch, int branch) {
     uni("time", clockS);
     uni("rich", quality > 0);
 }
-// Alpha-tested glyphs and dust are a small fraction of the suit and
+// Alpha-tested glyphs are a small fraction of the suit and
 // equipment. Keep the expensive discard shader off their solid housings.
 void flushWorld(bool foreground) {
     if (!count)
@@ -643,7 +579,7 @@ void screen() {
     flush();
 #endif
 }
-void post() {
+void post(float terminalTime = 0) {
     flush();
     glDisable(DEPTH);
     targets.source(0, sceneT, rw, rh);
@@ -675,21 +611,17 @@ void post() {
     }
     targets.target(outH < H ? targets.effects : 0, outputT);
     glViewport(0, 0, outW, outH);
-#ifdef __wasm__
-    use(quality == 2 ? gradeP : fastGradeP);
-#else
     use(gradeP);
-#endif
     bind(0, sceneT);
     bind(1, bloomT);
     bind(2, noiseT);
     bind(3, validHistory ? historyT : sceneT);
     glUniform1i(loc("history"), 3);
     static float lastFrame;
-    uni("persist", validHistory ? clamp(1.3f - 7.5f * (clockS - lastFrame)) : 0);
+    uni("persist", mode == PLAY && validHistory ? clamp(1.3f - 7.5f * (clockS - lastFrame)) : 0);
     lastFrame = clockS;
-    uni("tape", analog);
-    uni("exposure", g.exposure);
+    uni("tape", mode == PLAY ? analog : .39f * analog);
+    uni("exposure", mode == PLAY ? g.exposure : 1.f);
 #ifdef __wasm__
     uni("bloomStrength", eva::outside ? .19f : .57f);
 #else
@@ -697,18 +629,18 @@ void post() {
 #endif
     glUniform1i(loc("blur"), 1);
     glUniform1i(loc("noiseT"), 2);
-    uni("rich", quality > 0);
-    uni("time", clockS);
+    uni("rich", quality);
+    uni("time", mode == PLAY ? clockS : terminalTime);
     float blur = mode == PLAY && !reduced ? .00155f * analog * (1.f - .8f * g.focus) * (1.f - kit.lift) : 0;
     glUniform2f(loc("turn"), g.turnSpeed * blur / aspect, g.tiltSpeed * blur);
     uni("still", hi(kit.lift, g.focus));
-    uni("disturbance", reduced ? 0 : clamp(g.lampDip));
+    uni("disturbance", mode != PLAY || reduced ? 0 : clamp(g.lampDip + 6 * arc.flash));
     glUniform2f(loc("px"), 1.f / rw, 1.f / rh);
     screen();
     U old = historyT;
     historyT = sceneT;
     sceneT = old;
-    validHistory = true;
+    validHistory = mode == PLAY;
     if (outH < H) {
         targets.source(0, outputT, outW, outH);
         targets.target(0, 0);

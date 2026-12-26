@@ -1,4 +1,4 @@
-// Keyboard, mouse, standard gamepad and touch all feed a single Input packet.
+// Keyboard, mouse, and standard gamepad all feed a single Input packet.
 // Hold state is cleared on focus changes. Press/release pairs between two
 // presents are still delivered to the simulation as a single edge.
 class Controls {
@@ -11,7 +11,6 @@ class Controls {
         this.lastRumble = 0;
         this.stickHeld = false;
         this.usingPad = false;
-        this.touch = matchMedia('(pointer:coarse) and (hover:none)').matches;
         this.pointerAvailable = true;
         this.clear();
         const canvas = app.canvas;
@@ -19,19 +18,13 @@ class Controls {
         window.addEventListener('keyup', (e) => {
             this.keys.delete(e.code);
         });
-        document.addEventListener(
-            'pointerdown',
-            (e) => {
-                if (e.pointerType === 'touch') this.touchMode(true);
-                else if (e.pointerType === 'mouse') this.touchMode(false);
-                this.padMode(false);
-            },
-            true
-        );
+        canvas.addEventListener('pointerdown', (e) => {
+            if (e.pointerType === 'mouse') this.padMode(false);
+        });
         document.addEventListener('pointerlockchange', () => {
             if (document.pointerLockElement === canvas) {
-                // A late grant can arrive after the player opened their work order.
-                if (app.mode !== 'play' || app.settings.drag) {
+                // A late grant can arrive after a pause or loss of focus.
+                if (app.mode !== 'play' || app.settings.drag || app.inactive) {
                     this.locked = false;
                     document.exitPointerLock();
                     return;
@@ -39,8 +32,9 @@ class Controls {
                 this.locked = true;
                 this.dx = this.dy = 0;
             } else if (this.locked) {
-                this.locked = false;
-                if (app.mode === 'play') app.pause();
+                // Browsers may withdraw capture on their own. Never treat
+                // that event as a command to open the terminal.
+                this.clear();
             }
         });
         document.addEventListener('pointerlockerror', () => this.rejectLock());
@@ -60,24 +54,18 @@ class Controls {
         document.addEventListener('mousemove', (e) => this.mouseMove(e));
         document.addEventListener('mouseup', (e) => this.mouseUp(e));
         canvas.addEventListener('auxclick', (e) => e.preventDefault());
-        this.installTouch();
     }
     clear() {
         this.keys.clear();
         this.dx = this.dy = this.slot = this.flags = this.cycle = this.buttons = 0;
-        this.touchX = this.touchZ = 0;
-        this.touchHold = this.touchFocus = false;
         this.drag = null;
-        this.touchLook = this.joystick = null;
         this.pad = null;
         this.locked = false;
         this.rtInhibit = true;
-        for (const el of document.querySelectorAll('#touch .down')) el.classList.remove('down');
-        const stick = $('#move-stick');
-        if (stick) stick.style.transform = '';
+        this.releasePad = true;
     }
     enter() {
-        if (this.touch || this.usingPad || this.app.settings.drag || !this.pointerAvailable) return;
+        if (this.usingPad || this.app.settings.drag || !this.pointerAvailable) return;
         const c = this.app.canvas;
         if (document.pointerLockElement === c) {
             this.locked = true;
@@ -93,73 +81,17 @@ class Controls {
     rejectLock() {
         if (this.app.mode !== 'play' || this.locked || !this.pointerAvailable) return;
         this.pointerAvailable = false;
-        this.app.notify('Drag to look · Click to use · Arrow keys also turn', 4600);
     }
     padMode(value) {
         if (value === this.usingPad) return;
         this.usingPad = value;
-        if (value) this.touchMode(false);
-        else {
+        if (!value) {
             // Clear the stick axes immediately and send a release to the
             // native edge detector before the same button is used again.
             this.pad = null;
             this.releasePad = true;
             this.stickHeld = false;
         }
-        this.app.menu.hints();
-    }
-    touchMode(value) {
-        if (this.touch === value) return;
-        this.touch = value;
-        $('#touch').hidden = !value || this.app.mode !== 'play';
-        this.app.menu.hints();
-    }
-    layout() {
-        const a = this.app,
-            s = a.s;
-        const mode = a.photo
-            ? 'camera'
-            : s.caseOpen
-              ? 'kit'
-              : s.tuning >= 0
-                ? 'dial'
-                : s.driving
-                  ? 'rover'
-                  : 'suit';
-        if (mode === this.layoutMode && this.layoutRange === s.rangeOpen) return;
-        this.layoutMode = mode;
-        this.layoutRange = s.rangeOpen;
-        const menu = $('#touch');
-        menu.dataset.mode = mode;
-        const set = (id, img, label) => {
-            const b = $('#ts-' + id);
-            b.innerHTML = icon(img);
-            b.setAttribute('aria-label', label);
-        };
-        set(
-            'case',
-            a.photo ? 'plus' : s.caseOpen ? 'close' : s.driving ? 'list' : 'case',
-            a.photo ? 'Zoom in' : s.caseOpen ? 'Close case' : s.driving ? 'Survey map' : 'Open tool case'
-        );
-        set(
-            'scan',
-            a.photo ? 'minus' : 'scan',
-            a.photo ? 'Zoom out' : s.driving ? 'Next destination' : 'Scanner'
-        );
-        set('photo', a.photo ? 'close' : 'photo', a.photo ? 'Close camera' : 'Camera');
-        set(
-            'act',
-            a.photo ? 'photo' : s.tuning >= 0 ? 'exit' : 'use',
-            a.photo
-                ? 'Take photograph'
-                : s.tuning >= 0
-                  ? 'Exit receiver'
-                  : s.driving
-                    ? 'Brake or step out'
-                    : 'Use'
-        );
-        set('low', s.driving ? 'target' : 'low', s.driving ? 'Center view' : 'Toggle crouch');
-        set('work', 'list', s.outside && s.rangeOpen ? 'Survey map' : 'Work order');
     }
     contextual() {
         const a = this.app,
@@ -173,40 +105,28 @@ class Controls {
             return false;
         }
         if (a.inspect()) return false;
-        if (s.specimen >= 0 && s.tool !== 1) {
-            this.flags |= 32;
-            return false;
-        }
-        if (s.needed && s.tool !== s.needed) {
-            this.slot = s.slot(s.needed);
-            return false;
-        }
         this.flags |= 2;
         return true;
     }
     keyboard(e) {
-        // The menu may have resumed play earlier in this same event.
         if (e.defaultPrevented || e.isComposing) return;
         const a = this.app,
             code = e.code;
         if (e.metaKey || e.altKey || (e.ctrlKey && !code.startsWith('Control') && a.mode !== 'play')) return;
-        if (!e.repeat && (code === 'F11' || code === 'KeyM' || code === 'F2' || code === 'F3')) {
+        if (a.inactive) return;
+        if (a.mode !== 'play' && a.menu.typing) return a.menu.type(e);
+        if (!e.repeat && ['F11', 'KeyM', 'F2'].includes(code)) {
             e.preventDefault();
             if (code === 'F11') a.fullscreen();
             if (code === 'KeyM') a.mute();
             if (code === 'F2') {
                 a.settings.quality = (a.settings.quality + 1) % 4;
                 a.apply();
-                a.notify('Graphics · ' + qualityNames[a.settings.quality]);
-            }
-            if (code === 'F3') {
-                a.settings.meter = !a.settings.meter;
-                a.apply();
             }
             return;
         }
-        if (a.mode !== 'play') return;
-        if (!(code.startsWith('F') && code.length < 4)) e.preventDefault();
+        if (a.mode !== 'play') return a.menu.keyboard(e);
+        if (!/^F[0-9]+$/.test(code) || code === 'F1') e.preventDefault();
         if (e.repeat) return;
         this.padMode(false);
         this.keys.add(code);
@@ -217,21 +137,12 @@ class Controls {
             else a.pause();
             return;
         }
-        if (code === 'KeyJ') {
-            a.pause('order');
-            return;
-        }
-        if (code === 'F1') {
-            e.preventDefault();
-            a.pause('manual');
+        if (code === 'KeyJ' && s.outside && s.rangeOpen) {
+            a.pause('chart');
             return;
         }
         if (code === 'KeyP') {
             a.camera(!a.photo);
-            return;
-        }
-        if (code === 'KeyH') {
-            a.hud.locate();
             return;
         }
         if (code === 'KeyE' || code === 'Space') {
@@ -245,8 +156,8 @@ class Controls {
         }
         const num = Number(code.replace(/^(Digit|Numpad)/, ''));
         if (num >= 1 && num <= 6) this.slot = num;
+        if (code === 'KeyX') this.flags |= 512;
         if (s.caseOpen) {
-            if (code === 'KeyX') this.flags |= 512;
             if (['KeyW', 'ArrowUp'].includes(code)) this.flags |= 1024;
             if (['KeyS', 'ArrowDown'].includes(code)) this.flags |= 2048;
             if (['KeyA', 'ArrowLeft'].includes(code)) this.flags |= 4096;
@@ -266,9 +177,10 @@ class Controls {
             }[code] || 0;
     }
     mouseDown(e) {
+        if (e.defaultPrevented) return;
         const a = this.app,
             s = a.s;
-        if (a.mode !== 'play' || this.touch) return;
+        if (a.mode !== 'play' || a.inactive) return;
         e.preventDefault();
         this.padMode(false);
         if (!this.locked && this.pointerAvailable && !a.settings.drag) {
@@ -282,12 +194,12 @@ class Controls {
             else this.buttons |= 4;
         }
         if (e.button !== 0) return;
-        if (!this.locked && !s.caseOpen && s.aim !== 9 && s.aim !== 10) {
+        if (!this.locked && !s.caseOpen && s.aim !== 9 && s.aim !== 10 && !(this.buttons & 4)) {
             this.drag = { x: e.clientX, y: e.clientY, moved: false };
             return;
         }
-        if (a.inspect()) return;
         if (a.photo) a.photograph();
+        else if (a.inspect()) return;
         else {
             this.flags |= 2;
             this.buttons |= 1;
@@ -295,12 +207,12 @@ class Controls {
     }
     mouseMove(e) {
         const a = this.app;
-        if (a.mode !== 'play' || this.touch) return;
+        if (a.mode !== 'play' || a.inactive) return;
         if (!this.locked) {
             if (a.s.caseOpen) return this.caseSlot(e.clientX, e.clientY);
             if (this.drag) {
                 if (Math.hypot(e.clientX - this.drag.x, e.clientY - this.drag.y) > 4) this.drag.moved = true;
-            } else if (!(this.buttons & 1)) return;
+            } else if (!(this.buttons & 5)) return;
         }
         const gain = this.locked ? 1 : 1.8;
         this.dx += e.movementX * gain;
@@ -342,7 +254,7 @@ class Controls {
         if (!pads) return;
         let pad = pads[this.padIndex];
         if (!pad && this.padIndex >= 0) {
-            if (this.usingPad && a.mode === 'play') a.pause();
+            if (this.usingPad) this.clear();
             this.padMode(false);
             this.padIndex = -1;
             this.padButtons = 0;
@@ -378,8 +290,6 @@ class Controls {
                 y = axes[1] || 0;
             if (just(1) || just(9)) nav('back');
             else if (just(0) || just(7)) nav('yes');
-            else if (just(4)) nav('tabBack');
-            else if (just(5)) nav('tabNext');
             else if (just(12)) nav('up');
             else if (just(13)) nav('down');
             else if (just(14)) nav('left');
@@ -396,10 +306,10 @@ class Controls {
             return;
         }
         if (rt < 0.1) this.rtInhibit = false;
-        if (just(7) && !this.rtInhibit && a.inspect()) return;
+        if (!a.photo && just(7) && !this.rtInhibit && a.inspect()) return;
         if (!a.s.caseOpen) {
-            if (just(12)) {
-                a.pause('order');
+            if (just(12) && a.s.outside && a.s.rangeOpen) {
+                a.pause('chart');
                 return;
             }
             if (just(13) || (a.photo && just(1))) {
@@ -450,14 +360,14 @@ class Controls {
     feed() {
         const { game } = this.app;
         const down = (k) => Number(this.keys.has(k));
-        const hold = down('KeyE') || down('Space') || this.touchHold;
+        const hold = down('KeyE') || down('Space');
         const fast = down('ShiftLeft') || down('ShiftRight');
-        const focus = this.touchFocus || down('KeyZ');
+        const focus = down('KeyZ');
         const flags = this.flags | this.buttons | (hold ? 1 : 0) | (focus ? 4 : 0) | (fast ? 8 : 0);
         const ySign = this.lookSign();
         game.input(
-            down('KeyD') - down('KeyA') + this.touchX,
-            down('KeyW') - down('KeyS') + this.touchZ,
+            down('KeyD') - down('KeyA'),
+            down('KeyW') - down('KeyS'),
             this.dx,
             this.dy * ySign,
             down('ArrowRight') - down('ArrowLeft'),
@@ -472,113 +382,5 @@ class Controls {
         }
         if (this.pad && this.usingPad) game.gamepad(...this.pad);
         this.slot = this.cycle = this.dx = this.dy = this.flags = 0;
-    }
-    installTouch() {
-        const a = this.app,
-            panel = $('#touch');
-        panel.innerHTML =
-            '<div id="pad"><div id="move-stick"></div></div>' +
-            [
-                ['pause', 'pause'],
-                ['work', 'list'],
-                ['torch', 'lamp'],
-                ['scan', 'scan'],
-                ['case', 'case'],
-                ['focus', 'target'],
-                ['act', 'use'],
-                ['low', 'low'],
-                ['photo', 'photo'],
-            ]
-                .map(
-                    ([id, img]) =>
-                        '<button aria-label="' +
-                        id +
-                        '" id="ts-' +
-                        id +
-                        '" data-tap="' +
-                        id +
-                        '">' +
-                        icon(img) +
-                        '</button>'
-                )
-                .join('');
-        const on = (e, cmd) => {
-            e.preventDefault();
-            e.currentTarget?.setPointerCapture(e.pointerId);
-            if (cmd === 'pause') a.pause();
-            if (cmd === 'work') a.pause('order');
-            if (cmd === 'photo') a.camera(!a.photo);
-            if (cmd === 'low') this.flags |= 16;
-            if (cmd === 'act') this.touchHold = this.contextual();
-            if (cmd === 'focus') this.touchFocus = true;
-            if (cmd === 'case') {
-                if (a.photo) a.magnify(1);
-                else if (a.s.driving) a.pause('order');
-                else this.flags |= 256;
-            }
-            if (cmd === 'scan') {
-                if (a.photo) a.magnify(-1);
-                else this.flags |= 32;
-            }
-            if (cmd === 'torch') this.flags |= 128;
-        };
-        for (const b of panel.querySelectorAll('button')) {
-            b.onpointerdown = (e) => {
-                b.classList.add('down');
-                on(e, b.dataset.tap);
-            };
-            b.onlostpointercapture = () => {
-                b.classList.remove('down');
-                if (b.dataset.tap === 'act') this.touchHold = false;
-                if (b.dataset.tap === 'focus') this.touchFocus = false;
-            };
-        }
-        const p = $('#pad');
-        p.onpointerdown = (e) => {
-            e.preventDefault();
-            this.joystick = e.pointerId;
-            p.setPointerCapture(e.pointerId);
-            move(e);
-        };
-        const move = (e) => {
-            const r = p.getBoundingClientRect(),
-                dx = e.clientX - r.x - r.width / 2,
-                dy = e.clientY - r.y - r.height / 2;
-            const scale = Math.max(r.width * 0.34, Math.hypot(dx, dy));
-            this.touchX = dx / scale;
-            this.touchZ = -dy / scale;
-            $('#move-stick').style.transform =
-                'translate(' + this.touchX * 75 + '%,' + -this.touchZ * 75 + '%)';
-        };
-        p.onpointermove = (e) => {
-            if (this.joystick === e.pointerId) move(e);
-        };
-        p.onlostpointercapture = () => {
-            this.touchX = this.touchZ = 0;
-            this.joystick = null;
-            $('#move-stick').style.transform = '';
-        };
-        a.canvas.addEventListener('pointerdown', (e) => {
-            if (e.pointerType !== 'touch' || a.mode !== 'play') return;
-            e.preventDefault();
-            if (a.s.caseOpen) {
-                this.caseSlot(e.clientX, e.clientY);
-                if (this.slot) this.flags |= 2;
-                return;
-            }
-            this.touchLook = { id: e.pointerId, x: e.clientX, y: e.clientY };
-            a.canvas.setPointerCapture(e.pointerId);
-        });
-        a.canvas.addEventListener('pointermove', (e) => {
-            if (this.touchLook?.id !== e.pointerId) return;
-            const k = 1500 / innerWidth;
-            this.dx += (e.clientX - this.touchLook.x) * k;
-            this.dy += (e.clientY - this.touchLook.y) * k;
-            this.touchLook.x = e.clientX;
-            this.touchLook.y = e.clientY;
-        });
-        a.canvas.onlostpointercapture = () => {
-            this.touchLook = null;
-        };
     }
 }

@@ -58,7 +58,7 @@ async function launch(software = true, headless = true) {
 
 async function releasePage(browser, scene, options = {}) {
     if (!fs.existsSync(game)) throw Error('Build index.html first.');
-    const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, ...options });
+    const page = await browser.newPage({ viewport: { width: 960, height: 540 }, ...options });
     const errors = [];
     page.setDefaultTimeout(60000);
     page.on('pageerror', (e) => errors.push(e.message));
@@ -79,7 +79,7 @@ async function releasePage(browser, scene, options = {}) {
     const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
     const open = async () => {
         await page.goto(url);
-        await page.locator('[data-do=begin],#failure pre').first().waitFor();
+        await page.locator('body.title #view,#failure pre').first().waitFor();
         if (await page.locator('#failure').isVisible())
             throw Error(await page.locator('#failure').textContent());
     };
@@ -90,4 +90,45 @@ async function releasePage(browser, scene, options = {}) {
     };
     return { page, saved, open, close };
 }
-module.exports = { launch, releasePage, key };
+// The terminal renders into an offscreen raster. Its accessible name
+// describes the currently selected physical row. During a shift the only
+// visible element is the actual WebGL viewport.
+async function panel(page, label) {
+    await page.waitForFunction(
+        (text) =>
+            !document.getElementById('failure').hidden ||
+            document.getElementById('view').ariaLabel?.includes(text),
+        label
+    );
+    const error = await page.locator('#failure').textContent();
+    if (error) throw Error(error);
+}
+async function press(page, ...keys) {
+    for (const code of keys) await page.keyboard.press(code);
+}
+async function play(page, start = true) {
+    if (start) await press(page, 'Enter');
+    await page.locator('body.play #view').waitFor();
+    const ui = await page.evaluate(() =>
+        [...document.body.children].filter((e) => e.getClientRects().length > 0).map((e) => e.id)
+    );
+    if (ui.join() !== 'view') throw Error('Unexpected overlays in play: ' + ui);
+}
+async function frames(page, n = 2) {
+    await page.evaluate(async (n) => {
+        for (let i = 0; i < n; ++i) await new Promise(requestAnimationFrame);
+    }, n);
+}
+// Key and tool animations advance by at most 150 ms per presented
+// browser tick. Wait in simulated time across slow and fast machines.
+async function advance(page, seconds) {
+    await page.evaluate(async (ms) => {
+        let t = await new Promise(requestAnimationFrame);
+        while (ms > 0) {
+            const now = await new Promise(requestAnimationFrame);
+            ms -= Math.min(150, now - t);
+            t = now;
+        }
+    }, seconds * 1000);
+}
+module.exports = { launch, releasePage, key, panel, press, play, frames, advance, surfaceSave };
