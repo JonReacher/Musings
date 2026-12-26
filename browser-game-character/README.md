@@ -1,6 +1,8 @@
-# Dustfall Runner
+# Browser Game Character
 
-The playable demo loads `Dustfall-Runner.glb` directly. Serve this folder over HTTP and open `index.html`. Use WASD or the arrow keys to walk, hold Shift to run, drag to orbit and scroll to zoom. On touchscreens, use the joystick and the run button.
+[Playable demo](https://jonragland.com/browser-game-character/) · [Direct GLB](https://jonragland.com/browser-game-character/browser-game-character.glb)
+
+The playable demo loads `browser-game-character.glb` directly. Serve this folder over HTTP and open `index.html`. Use WASD or the arrow keys to walk, hold Shift to run, drag to orbit and scroll to zoom. On touchscreens, use the joystick and the run button.
 
 ## Use the character in another Three.js game
 
@@ -19,7 +21,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const { scene: runner, animations } =
-  await new GLTFLoader().loadAsync('./Dustfall-Runner.glb');
+  await new GLTFLoader().loadAsync('https://jonragland.com/browser-game-character/browser-game-character.glb');
 scene.add(runner);
 const mixer = new THREE.AnimationMixer(runner);
 const actions = Object.fromEntries(
@@ -37,7 +39,7 @@ Keep the shorts credit in your game's credits. Use the adapted motion in games a
 
 - Body, skin, hair, eyes, eyebrows and rig weights from [MakeHuman and MPFB](https://www.makehumancommunity.org/) under CC0.
 - [M_Swimming_trunks_01](http://www.makehumancommunity.org/node/329) by Mindfront (Sweden), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fitted, recolored, converted and rigged for this character.
-- Original idle animation for Dustfall. Walk and run adapted from Adobe Mixamo motion via the [Three.js animation example](https://threejs.org/examples/webgl_animation_skinning_blending.html).
+- Original idle animation for Browser Game Character. Walk and run adapted from Adobe Mixamo motion via the [Three.js animation example](https://threejs.org/examples/webgl_animation_skinning_blending.html).
 
 ## Demo credits
 

@@ -417,7 +417,7 @@ function animate(now){
  $('state').textContent=speed<.1?'Idle':speed<2.45?'Walk':'Run';
  compass();renderer.render(scene,camera);restoreLegs();requestAnimationFrame(animate);
 }
-new GLTFLoader().loadAsync('./Dustfall-Runner.glb').then(g=>{
+new GLTFLoader().loadAsync('./browser-game-character.glb').then(g=>{
  player.add(g.scene);rigFeet(g.scene);g.scene.traverse(m=>{
   if(!m.isMesh)return;
   m.castShadow=m.receiveShadow=true;m.frustumCulled=false;

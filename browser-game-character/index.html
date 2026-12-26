@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#182632"><link rel="icon" href="data:,"><title>Dustfall · Khepri Basin</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover"><meta name="theme-color" content="#182632"><link rel="icon" href="data:,"><title>Browser Game Character</title>
 <style>
 @font-face{font-family:Orbitron;src:url(./assets/Orbitron.ttf)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -42,12 +42,15 @@ kbd.on{background:#ffb078;color:#382420;text-shadow:none}
 @media(max-width:1020px){#keys{gap:14px}.keyset:last-child{display:none}h1{font-size:18px}.brand svg{width:40px}small{font-size:9px;letter-spacing:2.5px}}
 @media(pointer:coarse),(max-width:760px){#touch{display:block}#keys,#speed{display:none}#progress{top:calc(80px + env(safe-area-inset-top));height:24px;gap:8px;left:var(--pad)}#progress>div{display:flex;gap:8px;align-items:center}#progress .readout{margin:0;font-size:13px}#progress svg{width:18px}#toast{bottom:32%;font-size:12px}}
 @media(max-width:650px){#heading{display:none}h1{font-size:15px;letter-spacing:2.8px}small{letter-spacing:2px;font-size:8px}.brand{gap:9px}.brand svg{width:35px}nav{gap:7px}button{width:38px;height:38px}}
+.brand h1{font-size:clamp(12px,1.55vw,21px);letter-spacing:.13em}
+.brand small{letter-spacing:.44em}
+@media(max-width:365px){.brand svg{display:none}}
 </style></head>
-<body><canvas id="world" aria-label="Dustfall. Walk with WASD or arrow keys, hold Shift to run, drag to look around and scroll to zoom."></canvas>
+<body><canvas id="world" aria-label="Browser Game Character. Walk with WASD or arrow keys, hold Shift to run, drag to look around and scroll to zoom."></canvas>
 <div id="hud">
 <div class="brand">
 <svg viewBox="0 0 52 48" stroke="none" style="stroke:none" fill="none"><path fill="currentColor" d="M0 42 24 2h5l9 15-6 4-6-10-18 31zm13 0 13-22 5 8-9 14z"/><path fill="#fff4dc" d="M26 42l13-22 13 22H41l-3-6 3-4-2-3-8 13z"/></svg>
-<div><h1>DUSTFALL</h1><small>KHEPRI BASIN</small></div></div>
+<div><h1>BROWSER GAME</h1><small>CHARACTER</small></div></div>
 <div id="heading" aria-hidden="true"><i></i></div>
 <nav>
 <button id="sound" aria-label="Enable sound" title="Enable sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Z"/><path id="waves" d="M17 10l5 5m0-5-5 5"/></svg></button>
@@ -60,6 +63,6 @@ kbd.on{background:#ffb078;color:#382420;text-shadow:none}
 <div id="speed"><div class="readout"><span id="value">0.0</span><span class="dim">M/S</span></div><div id="bar"><div id="fill"></div></div></div>
 <div id="touch"><div id="stick" aria-label="Move"><div id="nub"></div></div><button id="run" aria-label="Toggle run"><svg viewBox="0 0 24 24"><circle cx="15" cy="4" r="2"/><path d="m5 10 4-3 5 1 2 4 5 1m-7-5-4 7 5 2-1 5M3 19l5-1 2-3"/></svg></button></div>
 <div id="toast" role="status"></div></div>
-<div id="load"><h1>DUSTFALL</h1><small id="status">ENTERING KHEPRI BASIN</small></div>
+<div id="load"><h1>BROWSER GAME CHARACTER</h1><small id="status">ENTERING KHEPRI BASIN</small></div>
 <!-- Character and asset credits in README.md -->
 <script type="module" src="./game.js"></script></body></html>
