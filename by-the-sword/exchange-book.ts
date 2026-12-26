@@ -3,13 +3,51 @@ import { type Kingdom } from './atlas/roads'
 import { profiles } from './roster'
 import { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
 import { confirmAction } from './pad-dialog'
+import { familyOrder } from './craft'
 import { level, slots, types } from './smithy'
-import { buyCharter, fees, hasTrade, knows } from './discovery'
+import { buyCharter, fees, hasTrade, knows, type Drawing } from './discovery'
 import { benefit, treatment } from './rare-stock'
 import { drawingLevel, drawingName, exchangeStock, localMarket, localOffers, rumour, sellMaterial, tradeLocal, trades } from './exchange'
 import './exchange-book.css'
 
 const escape=(s:unknown)=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+
+type Pattern = Pick<Drawing,'type'|'slot'|'part'>
+
+// Use the saved style ID, not its tier. The same tier has two distinct drawings.
+function blueprint(d:Pattern, title:string, note:string) {
+  const button=document.createElement('button')
+  button.className='blueprint'
+  button.setAttribute('aria-label','Enlarge '+title+' · '+note)
+  button.setAttribute('aria-haspopup','dialog')
+  const img=document.createElement('img')
+  img.width=384
+  img.height=341
+  img.alt=''
+  img.loading='lazy'
+  img.onerror=()=>{
+    img.remove()
+    button.removeAttribute('aria-haspopup')
+    button.disabled=true
+    button.prepend('Drawing unavailable')
+  }
+  img.src='textures/blueprints/'+d.type+'-'+d.slot+'-'+d.part+'.webp'
+  button.append(img)
+  button.onclick=()=>{
+    const view=document.createElement('dialog')
+    view.className='blueprintView'
+    view.setAttribute('aria-label',title)
+    view.innerHTML='<button autofocus>Close</button><b>'+escape(title)+'</b><p>'+escape(note)+'</p>'
+    const full=img.cloneNode() as HTMLImageElement
+    full.loading='eager'
+    view.prepend(full)
+    view.querySelector('button')!.onclick=()=>view.close()
+    view.onclose=()=>view.remove()
+    document.body.append(view)
+    view.showModal()
+  }
+  return button
+}
 
 export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdom) {
   const s=state.shop!, book=s.discovery!, town=localMarket(state)
@@ -32,8 +70,9 @@ export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdo
     find('exitExchange').onclick=()=>dialog.close()
     tabs.forEach((_,i)=>find('exchangeTab'+i).onclick=()=>render(i))
     const body=dialog.querySelector<HTMLElement>('.exchangeScroll')!
-    function row(title:string,note:string,action='') {
+    function row(title:string,note:string,action='',drawing?:Pattern) {
       body.insertAdjacentHTML('beforeend','<article><div><b>'+escape(title)+'</b><span>'+escape(note)+'</span></div>'+action+'</article>')
+      if (drawing) body.lastElementChild!.prepend(blueprint(drawing,title,note))
     }
     function finish(ok:boolean,text:string) {
       if (!ok) return render(page,'The terms have changed. Check the offer again.')
@@ -54,7 +93,7 @@ export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdo
         const pick=q.barter && spare.length ? '<select id="lessonWeapon" aria-label="Weapon to barter">'+spare.map(i=>
           '<option value="'+i.id+'">#'+i.id+' · '+escape(i.name)+' · '+i.value+' silver</option>').join('')+'</select>' : ''
         const disabled=q.barter?!spare.length:state.silver<q.price
-        row(title,note,pick+'<button id="offer-'+q.key+'" '+(disabled?'disabled':'')+'>'+label+'</button>')
+        row(title,note,pick+'<button id="offer-'+q.key+'" '+(disabled?'disabled':'')+'>'+label+'</button>',d)
         find('offer-'+q.key).onclick=()=>{
           const id=q.barter ? Number((dialog.querySelector('#lessonWeapon') as HTMLSelectElement).value) : undefined
           confirmAction((id?'Give up weapon #'+id:'Pay '+q.price+' silver')+' for '+title+'?',()=>{
@@ -75,18 +114,35 @@ export function exchangeBook(state:Career, save:()=>void|boolean, target?:Kingdo
           ()=>finish(sellMaterial(state,id),'Sold '+lot.name+' · +'+price+' silver'))
       }
     } else if (page===1) {
-      body.innerHTML='<h3>Workshop drawings</h3><p>Only usable parts appear at the Forge. Drawings stay here until your hands are ready.</p>'
-      for (const d of [...book.drawings].reverse()) {
+      body.innerHTML='<div class="archiveHeading"><h3>Workshop drawings</h3>'+
+        '<select aria-label="Filter drawings by weapon"><option value="">All weapons</option>'+
+        familyOrder.map(t=>'<option value="'+t+'">'+types[t]+'</option>').join('')+'</select></div>'+
+        '<p>Select a drawing to enlarge it. Only ready parts appear at the Forge.</p><div class="drawingGrid"></div>'
+      const filter=body.querySelector('select')!
+      const grid=body.querySelector<HTMLElement>('.drawingGrid')!
+      const skill=level(s)
+      function showDrawing(d:Pattern,source:string) {
+        if (filter.value && filter.value!==String(d.type)) return
+        const title=drawingName(d.type,d.slot,d.part)
         const needed=drawingLevel(state,d)
-        row(drawingName(d.type,d.slot,d.part),'Day '+d.day+' · '+d.from,
-          '<em>'+(level(s)>=needed?'Ready':'Smithing '+needed)+'</em>')
+        const status=skill>=needed?'Ready':'Smithing '+needed
+        const card=blueprint(d,title,source+' · '+status)
+        card.insertAdjacentHTML('beforeend','<b>'+escape(title)+'</b><span>'+escape(source)+'</span>'+
+          '<em class="'+(skill>=needed?'ready':'')+'">'+status+'</em>')
+        grid.append(card)
       }
-      for (const [type,family] of slots.entries()) {
-        const basics=family.flatMap((_,slot)=>[1,6].filter(part=>knows(s,type,slot,part)).map(part=>
-          drawingName(type,slot,part).split(' · ')[0]))
-        if (basics.length && !book.drawings.some(d=>d.type===type && d.part===1))
-          row(types[type]+' · River Gate training',basics.join(' · '),'<em>Smithing '+drawingLevel(state,{type,part:1})+'</em>')
+      function displayDrawings() {
+        grid.replaceChildren()
+        body.scrollTop=0
+        for (const d of [...book.drawings].reverse()) showDrawing(d,'Day '+d.day+' · '+d.from)
+        // Old careers may already have dated records for the training pair.
+        for (const type of familyOrder) for (const slot of slots[type].keys()) for (const part of [1,6]) {
+          if (knows(s,type,slot,part) && !book.drawings.some(d=>d.type===type && d.slot===slot && d.part===part))
+            showDrawing({type,slot,part},'River Gate training')
+        }
       }
+      filter.onchange=displayDrawings
+      displayDrawings()
     } else {
       body.innerHTML='<h3>River Gate compact</h3><p>Acworth and Wulfhamstead honour your home seal. Beyond them, town wardens require a sponsor or a charter. A client can vouch for you, and the guild welcomes fine work. Buy charters at home.</p>'
       const towns=(Object.keys(fees) as Kingdom[]).sort((a,b)=>Number(b===target)-Number(a===target)||fees[a]-fees[b])

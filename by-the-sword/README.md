@@ -22,7 +22,7 @@ Both openings start with the River Gate compact. Your seal covers **Acworth** an
 
 - For a route through people, buy charcoal from Nell on two different days. She can introduce you at Hrafnaburh. A client can also vouch for you after a gift, a referral or a delivery.
 - At home, open **Trade → Buy → Craft exchange**. On the road, open **Craft exchange** after arriving. Compare a drawing with the cost of supplies. A signed Fine or Masterwork weapon you made yourself can pay for private instruction. Free it from orders, equipment and sets first. The teacher keeps the weapon.
-- Buy a drawing early and find it under **Blueprint archive**. The Forge shows it when your skill is high enough. Learning a fitting teaches that exact style. Look for other drawings from commissions, gifts and Smelt.
+- Select a drawing to enlarge it for free. Choose **Study** to buy that exact style. Open **Blueprint archive** to browse your River Gate training drawings and newly learned designs by weapon. Each card shows when you can use the part at the Forge. Look for other drawings from commissions, gifts and Smelt.
 - A shipment can last just one day. Keep a lot, sell it at an exchange or add it to a suitable weapon at the Forge. It raises difficulty and changes the weapon’s appearance and performance. Starting work spends the lot, even if you scrap the piece. Common or better craftsmanship raises its appraisal. A rumour may describe something a trader saw weeks ago.
 
 Earlier careers keep all their previous trading rights and paired styles. Read the [design notes](docs/GAME_DESIGN.md#exploration-and-technical-discovery) for the rules.
