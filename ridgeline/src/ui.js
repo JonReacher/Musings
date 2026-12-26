@@ -68,7 +68,7 @@ const paths={
 }
 export const ico=(k,n=22)=>`<svg class="icon" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[k]||paths.cross}"/></svg>`
 export const logo=`<svg aria-hidden="true" class="logo" viewBox="0 0 70 41" fill="currentColor"><path d="M0 38 26 0l12 17-5.4 7.7L26 15 10 38zM24 38 47 5l23 33H59L47 20 35 38z"/><path d="M15 38 26 22l3.2 4.8L21.5 38zM40 38l7-10 7 10z"/></svg>`
-export const key=(t)=>`<kbd>${t}</kbd>`
+export const key=(t,pad)=>pad?`<kbd class="keyboard-key">${t}</kbd><kbd class="pad-key">${pad}</kbd>`:`<kbd>${t}</kbd>`
 export const iconBtn=(k,id,label,attr='')=>`<button class="iconBtn" data-do="${id}" title="${esc(label)}" aria-label="${esc(label)}" ${attr}>${ico(k)}</button>`
 export const btn=(label,id,icon='',cls='',attr='')=>`<button class="btn ${cls}" data-do="${id}" ${attr}>${icon?ico(icon):''}<span>${esc(label)}</span></button>`
-export const head=(title,sub='',actions='')=>`<header class="bar"><div class="bar-title"><span class="orange">${logo}</span><h1>${esc(title)}</h1>${sub?`<span class="muted bar-sub">${esc(sub)}</span>`:''}</div><div class="row">${actions}<button class="btn slim back" data-do="back"><kbd>Esc</kbd> Back</button></div></header>`
+export const head=(title,sub='',actions='')=>`<header class="bar"><div class="bar-title"><span class="orange">${logo}</span><h1>${esc(title)}</h1>${sub?`<span class="muted bar-sub">${esc(sub)}</span>`:''}</div><div class="row">${actions}<button class="btn slim back" data-do="back">${key('Esc','B')} Back</button></div></header>`

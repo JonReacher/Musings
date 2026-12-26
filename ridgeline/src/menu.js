@@ -3,7 +3,12 @@ import {LEVELS} from './sim.js'
 import {rng} from './world.js'
 import {Chart} from './cartography.js'
 import {PRESETS} from './view.js'
-export const defaults={quality:'medium',adaptive:true,backend:'auto',motion:true,fov:67,volume:72,voice:true,sens:1,pad:1,invert:false,fps:false,toggle:false,mute:false,difficulty:'regular',callsign:''}
+export const defaults={quality:'medium',adaptive:true,backend:'auto',motion:true,fov:67,volume:72,voice:true,sens:1,pad:1,deadzone:17,invert:false,fps:false,toggle:false,mute:false,difficulty:'regular',callsign:''}
+export function padStatus(app){
+  if(app.padUnavailable)return 'Controller access unavailable'
+  if(app.padConnected)return app.pad?'Xbox controls active':'Controller connected'
+  return 'Xbox · Press a button'
+}
 const items=[['cross','Solo mission','solo'],['group','Online co-op','online'],['editor','Mission editor','editor'],['wheel','Command wheel','layout'],['settings','Settings','settings']]
 function distressed(){
   const c=document.createElement('canvas')
@@ -24,7 +29,8 @@ export function home(app){
   if(!document.documentElement.style.getPropertyValue('--grain'))distressed()
   const sound=app.settings.mute?'mute':'volume'
   const full=document.fullscreenElement
-  return `<div class="top-tools">${iconBtn(sound,'mute',sound==='mute'?'Enable audio':'Mute audio')}${iconBtn(full?'shrink':'full','full',full?'Exit fullscreen':'Fullscreen')}</div>
+  return `<div class="top-tools"><div class="hint pad-status">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
+    ${iconBtn(sound,'mute',sound==='mute'?'Enable audio':'Mute audio')}${iconBtn(full?'shrink':'full','full',full?'Exit fullscreen':'Fullscreen')}</div>
   <div class="menu-block">
     <div class="title-wrap">
       <div class="overline">${logo}<span class="cap">Tactical co-op</span></div>
@@ -52,7 +58,7 @@ export function briefing(app){
         <h2 class="hero">${esc(map.name)}</h2>
         <p class="brief-desc">${app.choice===0&&!app.playtest?'A captured scout is being held in the courtyard east of the chapel. The road is watched. Use the pines on either flank for a quieter approach.':'Reach the captive and lead them back to the extraction zone. You can complete the rescue without eliminating every guard.'}</p>
         <div class="goals">
-          <div class="row">${ico('target')}<div><strong>Free the prisoner</strong><p>Get close and press ${key(app.pad?'A':'E')} to free them.</p></div></div>
+          <div class="row">${ico('target')}<div><strong>Free the prisoner</strong><p>Get close and press ${key('E','A')} to free them.</p></div></div>
           <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner.</p></div></div>
         </div>
         <div class="formRow">
@@ -60,7 +66,7 @@ export function briefing(app){
           <label class="field">Difficulty<select id="difficulty">${levels(app.settings.difficulty)}</select></label>
         </div>
         ${btn(app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
-        <div class="hint brief-hint">${key(app.pad?'LB':'Q')} Orders &nbsp; ${key(app.pad?'View':'Tab')} Map &nbsp; ${key(app.pad?'B':'C')} Crouch</div>
+        <div class="hint brief-hint">${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map &nbsp; ${key('C','B')} Crouch</div>
       </div>
       <div class="brief-map">
         <div class="chart-wrap"><canvas id="tactical" aria-label="Overview of the rescue area"></canvas></div>
@@ -79,7 +85,7 @@ const binds=[
   ['Squad','Command wheel','Q','LB'],['','All, pair 1, pair 2','1 / 2 / 3','D-pad ← →'],['','Mark guard or location','F / Middle click','RB'],['','Toggle hold and follow','H','D-pad ↓'],['','Cycle fire rule','T','D-pad ↑'],['','Tactical map','Tab / M','View'],['','Execute staged orders','G','Y'],
   ['Wheel','Select sector','Mouse','Right stick'],['','Confirm','Release Q / Click','Release LB / A'],['','Change page','R','Y'],['','Back or cancel','Right click','B'],['','Switch pair','Scroll','D-pad ← →'],
   ['Map','Move cursor','Mouse','Left stick'],['','Issue order','Click','A'],['','Add waypoint','Shift + click','X'],['','Mark','Right click','RB'],['','Change order','Scroll','Y'],['','All wheel orders','Q','LB'],
-  ['General','Pause or resume','Esc','Menu'],['','Navigate menus','↑ ↓ / Enter','D-pad / A'],['','Go back','Esc','B']
+  ['General','Pause or resume','Esc','Menu'],['','Navigate menus','↑ ↓ / Enter','D-pad / A'],['','Scroll menus','Mouse wheel','Right stick'],['','Go back','Esc','B']
 ]
 export function settings(app,controls=false){
   const s=app.settings
@@ -87,14 +93,16 @@ export function settings(app,controls=false){
   const toggle=(key,label)=>`<label class="pref"><span>${label}</span><input data-opt="${key}" type="checkbox" ${s[key]?'checked':''}></label>`
   return `${head(controls?'Controls':'Settings','Preferences',btn('Edit wheel','layout','wheel','slim'))}
     <div class="page settings-page">
-    <div class="bind-tabs row">${btn('Settings','settings','sliders',controls?'':'selected')+btn('Controls','controls','pad',controls?'selected':'')}</div>
+    <div class="bind-tabs row">${btn('Settings','settings','sliders',controls?'':'selected')+btn('Controls','controls','pad',controls?'selected':'')}
+      <span class="hint pad-key">${key('RS')} Scroll</span></div>
     ${controls?`<div class="keyGrid enters">
       <section class="pane stack"><h2>Leading the squad</h2>
-      <p>Point at a destination, hold ${key(app.pad?'LB':'Q')} and highlight an order. Release to confirm. A category opens a second wheel. Tap the wheel button to keep it open.</p>
+      <p>Point at a destination, hold ${key('Q','LB')} and highlight an order. Release to confirm. A category opens a second wheel. Tap the wheel button to keep it open.</p>
       <p>Use pair 1 to watch a sector and send pair 2 around the flank. On the map, queue up to six stops per pair.</p>
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
       <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your squad starts on <b>Return fire</b>. Use <b>Hold fire</b> for a quiet rescue.</p>
-      <p>Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Space. Press L to retry capture. Press a controller button to activate an Xbox pad.</p>
+      <p>Adjust stick sensitivity and the dead zone in Settings.</p>
+      <p>Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Space. Press L to retry capture.</p>
       </section>
       <div class="bindings"><div class="bind-head"><span>Action</span><span>Mouse & keys</span><span>Xbox</span></div>
         ${binds.map(([title,thing,k,p])=>`${title?`<h3>${title}</h3>`:''}<div class="binding"><span>${thing}</span><b>${k}</b><b>${p}</b></div>`).join('')}</div>
@@ -109,10 +117,10 @@ export function settings(app,controls=false){
         ${range('volume','Volume',0,100,1,'%')+toggle('voice','Radio acknowledgments')+toggle('mute','Mute audio')}
       </section>
       <section class="pane stack"><div class="eyebrow">Input</div>
-        ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+toggle('invert','Invert look Y')+toggle('toggle','Tap to keep wheel open')}
+        ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1,'%')+toggle('invert','Invert look Y')+toggle('toggle','Tap to keep wheel open')}
         <div class="line"></div>
-        <div class="row">${ico('pad')}<span id="pad-state">${app.padConnected?'Controller connected':'Press a controller button to connect'}</span></div>
-        <p class="muted small">Switch between keyboard and controller at any time. Each computer stores its own controls and wheel layout.</p>
+        <div class="row">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
+        <p class="muted small">Switch between keyboard and controller at any time. If you move or turn with the sticks at rest, raise the dead zone.</p>
         <div class="row wrap">${btn('Fullscreen','full','full','slim')+btn('Reset settings','resetSettings','rotate','slim')}</div>
         ${!app.sim&&!app.net&&!app.playtest?`<div class="eyebrow gap">Graphics test</div>
         <div class="row wrap">${btn('Run 60 s benchmark','bench-run','play')+btn('Camera views','bench-overlook','eye')}</div>
@@ -124,7 +132,7 @@ export function bindPreferences(app){
   for(const elem of $$('[data-opt]'))elem.oninput=()=>{
     const k=elem.dataset.opt
     let value=elem.type==='checkbox'?elem.checked:elem.type==='range'?+elem.value:elem.value
-    if(elem.type==='range')elem.parentElement.querySelector('output').textContent=value+({volume:'%',fov:'°'}[k]||'')
+    if(elem.type==='range')elem.parentElement.querySelector('output').textContent=value+({volume:'%',deadzone:'%',fov:'°'}[k]||'')
     app.settings[k]=value;app.persist()
   }
 }

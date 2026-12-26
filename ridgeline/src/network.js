@@ -1,4 +1,4 @@
-import {$,btn,head,esc,ico,toast} from './ui.js'
+import {$,btn,head,esc,ico,toast,key} from './ui.js'
 import {checkMission,clamp,diff,lerp,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint} from './sim.js'
 import {actions,targeted} from './orders.js'
@@ -890,7 +890,7 @@ export class Online {
       <section class="brief-map">
         <div class="chart-wrap"><canvas id="net-chart" aria-label="Map of the selected rescue mission"></canvas></div>
         <div class="legend row wrap"><span class="orange">◇ Prisoner</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>
-        <p class="muted net-tip">Free the prisoner with <kbd>${app.pad?'A':'E'}</kbd>. Lead them into the green zone to extract.</p>
+        <p class="muted net-tip">Free the prisoner with ${key('E','A')}. Lead them into the green zone to extract.</p>
       </section>
     </div>`
   }
