@@ -2,12 +2,18 @@
 
 [Play Ridgeline](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a first-person alpine rescue. Download `index.html` for offline solo play and mission editing.
 
+## Play with an Xbox controller
+
+Connect the controller by USB or Bluetooth. With the game tab active, press **Y** on the title screen to open Controls. Use the **D-pad** or **left stick** to navigate, **A** to select, **B** to go back and the **right stick** to scroll. In Settings, use left and right to adjust stick sensitivity and the dead zone. Raise the dead zone if your view drifts.
+
+You can switch between controller and keyboard during a mission. If the active pad disconnects, solo play pauses. In co-op the field menu opens and the mission continues. Reconnect and press **Menu** to resume. If controller access is unavailable, open the game directly in a browser that supports the Gamepad API.
+
 ## Play with one partner
 
 1. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
-4. Choose the mission and difficulty. The guest selects **Ready**, then the host deploys. Click the game to capture the mouse.
+4. Choose the mission and difficulty. The guest selects **Ready**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
 
 If direct connections are blocked, open the [relay-enabled version](https://ridgeline-coop.congenialhoney8.chatgpt.site/), choose **Host via site relay** and share the new invitation. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
 
@@ -34,7 +40,7 @@ A scout is held east of the chapel. Use cover, observe patrols and bring the sco
 
 Aim first, hold the wheel button, point with the mouse or right stick, then release. A tap keeps the wheel open. Use R or Y to cycle pages. Switch pairs with the scroll wheel or D-pad. Use the Command Wheel menu to assign any order to any slot, swap by dragging, or apply a preset. Each browser stores its own layout.
 
-On the tactical map, click to order a move and Shift-click to append up to six stops per pair. On Xbox, use LS to point, A to order, X to append and Y to cycle. For a coordinated maneuver, choose **Stand by** before your next order. When both players are ready, either can use **Execute**.
+On the tactical map, click to order a move and Shift-click to append up to six stops per pair. On Xbox, use LS to point, A to order, X to append and Y to cycle. The D-pad still selects pairs, changes the fire rule and toggles hold or follow. For a coordinated maneuver, choose **Stand by** before your next order. When both players are ready, either can use **Execute**.
 
 ## Make a mission
 
@@ -51,6 +57,8 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 ## Build and measure
 
 From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
+
+For a controller check, run `npm run build:qa` and `node tests/gamepad-browser.mjs` with Chromium installed. The test simulates Xbox input through a short rescue, including controller loss and reconnection.
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 

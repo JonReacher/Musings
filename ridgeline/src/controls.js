@@ -2,13 +2,14 @@ import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
 import {neutral} from './sim.js'
 import {sector} from './orders.js'
-import {hints} from './menu.js'
+import {hints,padStatus} from './menu.js'
+import {readPad} from './gamepad.js'
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyQ','Tab','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlLeft','ControlRight'])
-function axis(v,dead=.17){return Math.abs(v)>dead?Math.sign(v)*(Math.abs(v)-dead)/(1-dead):0}
 export class Controls{
   constructor(app){
     this.app=app;this.keys=new Set();this.yaw=0;this.pitch=0;this.mouseX=0;this.mouseY=0
-    this.crouch=false;this.locked=false;this.was=[];this.sticks=[0,0,0,0];this.padButtons=[]
+    this.crouch=false;this.locked=false;this.was=[];this.padIndex=null
+    this.resetPad()
     this.mouseFire=false;this.mouseAim=false;this.drag=null;this.unlocked=false
     window.addEventListener('keydown',e=>this.keyDown(e))
     window.addEventListener('keyup',e=>this.keyUp(e))
@@ -30,14 +31,49 @@ export class Controls{
       if(app.radial?.active){app.groupBy(Math.sign(e.deltaY));e.preventDefault()}
       else if(app.screen==='map'&&e.target.closest?.('.tm-chart')){app.mapUI.cycle(Math.sign(e.deltaY));e.preventDefault()}
     },{passive:false})
-    window.addEventListener('blur',()=>{this.reset();if(app.screen==='game'&&!app.net?.connected)app.pause()})
-    document.addEventListener('visibilitychange',()=>{app.view?.budget.resetClock();app.sound.set();this.reset()})
-    window.addEventListener('gamepaddisconnected',()=>{app.padConnected=false;this.was=[];this.reset();this.device(false);if(app.screen==='game')app.pause()})
-    window.addEventListener('gamepadconnected',()=>{app.padConnected=true;this.device(true);this.updateLabels()})
+    window.addEventListener('blur',()=>{
+      this.blurred=true;this.suspend()
+      if(app.screen==='game'&&!app.net?.connected)app.pause()
+    })
+    window.addEventListener('focus',()=>{this.blurred=false})
+    document.addEventListener('visibilitychange',()=>{
+      app.view?.budget.resetClock();app.sound.set()
+      if(document.hidden)this.suspend()
+    })
+    window.addEventListener('gamepaddisconnected',e=>{
+      if(e.gamepad?.index===this.padIndex)this.disconnect()
+    })
+  }
+  resetPad(){
+    this.padSprint=false;this.sticks=[0,0,0,0];this.padButtons=[]
+    this.padWait=0;this.padDir=''
   }
   reset(){
     this.keys.clear();this.mouseFire=false;this.mouseAim=false;this.drag=null
-    this.mouseX=this.mouseY=0;this.padSprint=false;this.sticks=[0,0,0,0];this.padButtons=[]
+    this.mouseX=this.mouseY=0;this.resetPad()
+  }
+  suspend(){
+    this.reset();this.app.tapFire=false
+    this.waitNeutral=this.padIndex!=null
+    this.cancelPadAction()
+  }
+  cancelPadAction(){
+    const app=this.app
+    if(app.radial?.active&&app.radial.source==='pad')app.radial.close()
+    if(app.screen==='editor'&&app.pad&&app.editor.drag)app.editor.abortDrag()
+  }
+  disconnect(){
+    const app=this.app
+    this.cancelPadAction()
+    this.padIndex=null;this.was=[];this.waitNeutral=false;this.resetPad()
+    app.padConnected=false
+    if(app.pad){
+      app.tapFire=false;this.device(false)
+      if(app.screen==='game'||app.screen==='map'){
+        app.pause()
+        toast('Controller disconnected. Reconnect or use the keyboard and mouse.')
+      }
+    }else this.updatePadStatus()
   }
   heading(p){this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch;this.reset()}
   lock(force=false){
@@ -62,14 +98,21 @@ export class Controls{
   }
   device(isPad){
     if(isPad===this.app.pad)return
-    this.app.pad=isPad;this.updateLabels()
+    this.app.pad=isPad
+    $('#app').classList.toggle('using-pad',isPad)
+    this.updateLabels()
   }
   updateLabels(){
     if(this.app.radial?.active)this.app.radial.paint()
     if(this.app.screen==='map')this.app.mapUI?.update()
+    if(this.app.screen==='layout')this.app.wheelEditor.hints()
+    if(this.app.screen==='editor'){this.app.editor.inspect();this.app.editor.draw()}
     const el=$('#inputs')
     if(el)el.innerHTML=hints(this.app.pad)
-    const pad=$('#pad-state');if(pad)pad.textContent=this.app.padConnected?'Controller connected':'Press a controller button to connect'
+    this.updatePadStatus()
+  }
+  updatePadStatus(){
+    const pad=$('#pad-state');if(pad)pad.textContent=padStatus(this.app)
   }
   keyDown(e){
     if(e.metaKey||e.altKey)return
@@ -183,8 +226,9 @@ export class Controls{
       const p=this.padButtons
       i.x=clamp(k('KeyD')-k('KeyA')+x,-1,1)
       i.z=clamp(k('KeyW')-k('KeyS')-z,-1,1)
-      i.fire=!!(this.mouseFire||k('Space')||p[7]);i.aim=!!(this.mouseAim||p[6])
+      i.fire=!!(this.mouseFire||k('Space')||p[7]&&!this.fireBlocked);i.aim=!!(this.mouseAim||p[6])
       if(i.z<.1)this.padSprint=false
+      else if(p[10])this.padSprint=true
       i.sprint=!!(k('ShiftLeft')||k('ShiftRight')||this.padSprint)
       const gain=(i.aim?.48:1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
       this.look((turn(h)*2.83*app.settings.pad+(k('ArrowRight')-k('ArrowLeft'))*1.95)*gain,
@@ -234,18 +278,50 @@ export class Controls{
     list.forEach(b=>b.classList.toggle('nav',b===next))
     next.focus({preventScroll:true});next.scrollIntoView({block:'nearest',inline:'nearest'});app.sound.tick()
   }
-  poll(dt){
+  controller(){
     const app=this.app
-    let p
-    try{p=Array.from(navigator.getGamepads?.()||[]).find(Boolean)}catch{}
+    let pads
+    try{pads=navigator.getGamepads?.()}catch{} // Browser or iframe can deny access.
+    const p=pads&&readPad(pads,this.padIndex,app.settings.deadzone)
+    if(this.padIndex!=null&&p?.index!==this.padIndex){
+      // A disconnected pad can disappear from the list before its event.
+      const previous=pads?.[this.padIndex]
+      if(!previous||previous.connected===false||!p)this.disconnect()
+      else this.cancelPadAction()
+    }
+    const connected=!!p,unavailable=!pads
+    if(app.padConnected!==connected||app.padUnavailable!==unavailable){
+      app.padConnected=connected;app.padUnavailable=unavailable;this.updatePadStatus()
+    }
     if(!p)return
-    app.padConnected=true
-    const b=p.buttons.map(t=>t.pressed||t.value>.45),axes=[0,1,2,3].map(i=>axis(p.axes[i]||0))
+    if(this.waitNeutral){
+      if(p.active)return
+      this.was=[];this.waitNeutral=false
+    }
+    if(this.padIndex!==p.index){
+      this.resetPad();this.was=[];this.padIndex=p.index
+    }
+    return p
+  }
+  poll(dt){
+    if(this.blurred||document.hidden)return
+    const app=this.app,p=this.controller()
+    if(!p)return
+    const {buttons:b,axes}=p
     const press=i=>b[i]&&!this.was[i],off=i=>!b[i]&&this.was[i]
-    if(b.some((v,i)=>v&&!this.was[i])||axes.some(v=>Math.abs(v)>.09)){this.device(true);app.sound.start()}
-    this.padButtons=b;this.sticks=axes
+    if(p.active){
+      if(!app.pad||b.some((_,i)=>press(i)))app.sound.start()
+      this.device(true)
+    }
     const live=app.screen==='game',map=app.screen==='map'
-    if(app.radial?.active){
+    // A trigger or stick used in a menu must return to rest before it can
+    // fire or turn the player, including the frame that closes the wheel.
+    const inField=live&&!app.radial?.active&&!app.waiting
+    this.fireBlocked=b[7]&&(!inField||this.fireBlocked)
+    this.lookBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inField||this.lookBlocked)
+    this.padButtons=b;this.sticks=this.lookBlocked?[axes[0],axes[1],0,0]:axes
+    if((live||map)&&press(9))app.pause()
+    else if(app.radial?.active){
       if(press(1))app.radial.back()
       else if(press(3))app.radial.nextPage()
       else if(press(14)||press(15))app.groupBy(press(14)?-1:1)
@@ -256,12 +332,16 @@ export class Controls{
         if(off(4))app.radial.release('pad')
       }
     }else if(live||map){
-      if(press(9)){if(map)app.toggleMap();else app.pause()}
-      else if(press(8)||map&&press(1))app.toggleMap()
-      else if(press(4))app.radial.toggle('pad')
+      if(press(8)||map&&press(1))app.toggleMap()
+      else if(press(4)){
+        app.radial.toggle('pad')
+        app.radial.stick(axes[2],axes[3])
+      }
       else{
         if(press(14)||press(15))app.groupBy(press(14)?-1:1)
         if(press(5))app.order('mark')
+        if(press(12))app.order('roe')
+        if(press(13))app.hold()
         if(map){
           app.mapUI.move(axes,dt)
           if(press(0)||press(2))app.mapUI.issue(press(2))
@@ -271,10 +351,7 @@ export class Controls{
           if(press(0))app.command('interact')
           if(press(2))app.command('reload')
           if(press(3))app.order('go')
-          if(press(7))app.shotTap()
-          if(press(10))this.padSprint=true
-          if(press(12))app.order('roe')
-          if(press(13))app.hold()
+          if(press(7)&&!this.fireBlocked)app.shotTap()
         }
       }
     }else if(app.screen==='layout'&&app.wheelEditor.pad?.(axes,b,press,off,dt)){
@@ -288,6 +365,7 @@ export class Controls{
       else if(press(3)&&app.screen==='menu')app.action('controls')
       else if(app.screen==='layout'&&Math.hypot(axes[2],axes[3])>.5)app.wheelEditor.padPick(sector(axes[2],axes[3]))
       else{
+        if(axes[3])$('#screen').scrollTop+=axes[3]*dt*800
         const d=b[12]||axes[1]<-.58?'Up':b[13]||axes[1]>.58?'Down':b[14]||axes[0]<-.58?'Left':b[15]||axes[0]>.58?'Right':''
         if(d&&(!this.padWait||this.padDir!==d)){this.nav(d);this.padWait=this.padDir===d?.14:.35}
         this.padDir=d

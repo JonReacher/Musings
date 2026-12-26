@@ -361,7 +361,6 @@ export class WheelEditor {
       <span class="hint">${key(this.usingPad?'Y':'R')} Cycle pages</span>
       ${this.usingPad?'<span class="hint">'+key('X')+' Undo</span>':''}
       <span class="wh-tip">Assigning a command already on this page swaps its position.</span>`
-    $('.bar .back kbd').textContent=this.usingPad?'B':'Esc'
   }
   get current(){return this.app.layout[this.page]}
   draw(){

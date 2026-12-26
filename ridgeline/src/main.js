@@ -31,8 +31,9 @@ class Ridgeline {
       this.sound.start();this.sound.tick(true)
       this.action(b.dataset.do,b)
     })
-    $('#screen').addEventListener('pointerover',e=>{
-      const b=e.target.closest('.menu-option');if(!b)return
+    $('#screen').addEventListener('pointermove',e=>{
+      if(this.screen!=='menu')return
+      const b=e.target.closest('.menu-option');if(!b||b.classList.contains('active'))return
       if(e.pointerType==='mouse'){
         this.selected=$$('.menu-option').indexOf(b)
         $$('.menu-option').forEach(o=>o.classList.toggle('active',o===b))
@@ -165,7 +166,7 @@ class Ridgeline {
     if(this.side===0)this.start(map,0,false,this.sim.difficulty)
   }
   pause(){
-    if(!this.sim||this.screen!=='game')return
+    if(!this.sim||!['game','map'].includes(this.screen))return
     this.radial?.close();this.input.reset();this.show('pause')
   }
   resume(){
