@@ -37,6 +37,18 @@ for(const {id,portraitBasis} of buyers){
 }
 console.log('Buyer portraits:',buyers.filter(b=>portraits.has(b.id+'.webp')).length)
 
+const cast = [
+  ...'hemma cuthred una alwyn sigrun wiga burga dene frida godwine orri eadgyth'.split(' ').map(n=>'rival-'+n),
+  ...'bess gytha arve osgar idis leofrun wistan mildred ebbe elfric svala winne'.split(' ').map(n=>'pupil-'+n),
+  'eadric', 'clerk', 'scout',
+]
+for (const id of cast) {
+  const img=fs.readFileSync(path.join(root,'portraits',id+'.webp'))
+  assert.equal(img.toString('ascii',8,12),'WEBP',id)
+  assert.equal(img.readUInt32LE(4)+8,img.length,id)
+}
+console.log('Supporting portraits:',cast.length)
+
 // Each family, slot and style has its own file, including both Tier I variants.
 const {partName} = require('./partNames.ts')
 const drawings = path.join(root,'blueprints')
@@ -60,7 +72,7 @@ console.log('Blueprint cards:',expected.length)
 let plateSize=0
 for(const [dir,stems] of Object.entries({
   echoes:'bridge ford mill road ropes muster patrol hunt hall show heir mending ship flood tent song',
-  estates:'audience book charter estate gate mine proving pupil rivals school supper teaching',
+  estates:'audience book charter estate gate mine proving pupil rivals school supper teaching bloomery carriage coppice hall hammer ledger shops yard',
 })) {
   const expected=stems.split(' ').map(k=>k+'.webp')
   assert.deepEqual(fs.readdirSync(path.join(root,dir)).sort(),expected.sort())

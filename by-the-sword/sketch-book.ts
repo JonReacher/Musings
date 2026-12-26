@@ -3,6 +3,7 @@ import { proven } from './guild-record'
 import { practice } from './identity'
 import { confirmAction, typeText } from './pad-dialog'
 import { partName } from './partNames'
+import { privateSale } from './set-trade'
 import { costText, exemplars, fold, following, inscribe, sameDrawing, sketchReason, tracing,
   type Layout, type Sketch } from './sketches'
 import { layout } from './sketchwork'
@@ -39,7 +40,7 @@ export function sketchBook(c:Career,type:number,draft:Layout|undefined,selected:
     const proof=proven(c,page.no), call=c.house?.guild?.call
     const report=proof?(proof.school?'Free school':proof.exclusive?'Sole privilege':'Guild seal')+' · '+proof.call.town+' · #'+proof.id:
       call?.no===page.no?'Guild proving in '+call.town+' through day '+call.through+'. See the Smithing house.':
-      page.master && page.good>=2 && signed.some(i=>i.quality==='Fine'||i.quality==='Masterwork')?
+      page.master && page.good>=2 && signed.some(i=>!privateSale(i) && (i.quality==='Fine'||i.quality==='Masterwork'))?
       'The guild sometimes asks a recognised smith to prove a pattern. Keep a good example to hand.':''
     const note=(title:string,record:NonNullable<typeof best>)=>'<p><b>'+title+' · #'+record.id+'</b> '+esc(record.quality)+
       ' · '+record.scores.join(' / ')+'</p>'

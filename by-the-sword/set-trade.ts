@@ -5,6 +5,7 @@ import { post } from './cashbook'
 import { learning, spreadWord } from './apprenticeship'
 import { forgeLevel, level } from './smithy'
 import { ranks } from './craft'
+import { profiles } from './roster'
 import { dismantle, members, memberWeight, pairing, reserved, setValue } from './sets'
 import { awardStanding, claimItem, orderReward, reputation, river } from './transactions'
 import { transferRecord } from './provenance'
@@ -129,19 +130,40 @@ export function recordSetSale(state, now:Quote, pieces, rider?:string) {
   if (!rider) post(state,'sales',now.price,buyer.name+' · matched set')
 }
 
+export const privateSale=(p:import('./career').Piece)=>p.patronId==='wren' || p.client==='Wren'
+
 export function collection(state) {
   const sets = (state.setSales ?? []).flatMap(sale=>sale.items.map(item=>({
     ...item, title:sale.quote.name, client:sale.client, setPrice:sale.quote.price,
+    day:sale.day, regionId:sale.regionId, patronId:sale.quote.buyer,
     setMembers:sale.items.map(piece=>'#'+piece.id).join(' & '), orderId:sale.quote.orderId,
   })))
   // Wren buys loose stock. Her receipt stays separate from the public set market.
   const pair = state.pairSale
   if (pair) for (const item of pair.items) sets.push({
-    ...item, title:'The matched pair', client:'Wren', setPrice:pair.paid,
+    ...item, title:'The matched pair', client:'Wren', patronId:'wren', setPrice:pair.paid,
     setMembers:pair.ids.map(id=>'#'+id).join(' & '),
   })
   // Keep older entries stable when they predate deal numbers.
   const sequence = item => Number(item.dealId?.split('-')[1]) || 0
   const stockSales = state.customers?.buyers.flatMap(b => b.sale ? [b.sale,...(b.repeats ?? [])] : []) ?? []
-  return [...sets,...stockSales,...(state.customers?.marketSales ?? []),...(state.cashSales ?? []),...state.archive].sort((a,b)=>(b.day??0)-(a.day??0) || sequence(b)-sequence(a))
+  const sales = [...sets,...stockSales,...(state.customers?.marketSales ?? []),...(state.cashSales ?? []),...state.archive]
+  // Village orders already hold the numbered weapons and the single payment.
+  // Project each handover under the same order and item IDs as earlier Echoes.
+  const deliveries = state.shop?.shift?.deliveries ?? []
+  if (deliveries.length) {
+    const seen = new Set(sales.map(p=>p.dealId+'/'+p.id))
+    for (const {id,orderId,day,patronId,regionId,items} of deliveries) {
+      const client = profiles.get(patronId)?.name
+      if (id<2 || !orderId || !day || !client) continue
+      for (const item of items ?? []) {
+        const key = orderId+'/'+item.id
+        if (!item.id || seen.has(key)) continue
+        seen.add(key)
+        sales.push({...transferRecord(item,orderId,day,client),orderId,day,client,patronId,
+          regionId:regionId ?? river,title:'Village order'})
+      }
+    }
+  }
+  return sales.sort((a,b)=>(b.day??0)-(a.day??0) || sequence(b)-sequence(a))
 }

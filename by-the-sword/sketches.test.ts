@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { bench, begin, complete, named, portable, shape } from './sketch-fixture'
 import { exemplars, fold, following, inscribe, sameLayout, sketchReason, tracing, validSketches } from './sketches'
-import { beginWork, resolveStage } from './workpiece'
+import { beginWork, resolveStage, timed } from './workpiece'
+import { resolveGrind, reworkStock, sweepMs } from './grind'
+import { restoreProgress } from './milestones'
 import { sellStock } from './apprenticeship'
 import { advanceMinutes, rest } from './shift'
 import { houseRate, publicWork } from './identity'
 import { familyOrder } from './craft'
-import { workshop } from './identity-fixture'
+import { history, workshop } from './identity-fixture'
 import { selectJob, type Career } from './career'
 import { takeLetter } from './commission-fixture'
 
@@ -15,6 +17,67 @@ const invalid=(c:Career,tweak:(s:Career)=>void)=>{
   tweak(copy)
   assert(!validSketches(copy))
   assert.throws(()=>portable(copy))
+}
+{
+  function wheel(c:Career) {
+    const s=c.shop!
+    s.stamina=120
+    assert(begin(c,1))
+    const p=s.pending[0]
+    for (const stage of ['hammer','quench'] as const)
+      assert(resolveStage(c,p.id,stage,timed,undefined,()=>{}))
+    const sweep=sweepMs(p.challenges.grind)
+    const pass=(dir=1,lift=sweep/2)=>({angle:50-dir*5,turns:[{at:sweep/4,delta:-dir*5}],lift})
+    const passes=[pass(),pass(-1),pass(1,sweep*.32)]
+    assert(resolveGrind(c,p.id,{passes},()=>{}))
+    assert.equal(s.items[0].results.grind.score,85)
+    return pass()
+  }
+  const c=bench(), s=c.shop!, page=inscribe(s,shape(3),'Dagger of Light')!
+  const perfect=wheel(c), blade=s.items[0], previous=structuredClone(page)
+  const count=s.handForged, xp=s.xp
+  assert(reworkStock(c,blade,perfect))
+  assert.equal(blade.name,'Dagger of Light · Masterwork Dagger')
+  assert.deepEqual([page.made,page.good,page.master,s.handForged,s.xp],[1,1,1,count,xp])
+  assert.deepEqual(page.best!.scores,[100,100,97])
+  assert.deepEqual(page.last,page.best)
+  assert(!reworkStock(c,blade,perfect))
+  const old=portable(c)
+  old.shop!.sketches![0]=previous
+  old.shop!.items[0].name='Masterwork Dagger'
+  restoreProgress(old)
+  restoreProgress(old)
+  assert.equal(old.shop!.items[0].name,blade.name)
+  assert.deepEqual(portable(old).shop!.sketches![0],page)
+
+  const worse={angle:0,turns:[],lift:0}
+  const series=bench()
+  assert(inscribe(series.shop!,shape(3),'River Rose'))
+  assert(begin(series,1))
+  const first=complete(series,81)
+  wheel(series)
+  const middle=series.shop!.items[0].id
+  series.shop!.stamina=120
+  assert(begin(series,1))
+  const latest=complete(series,80)
+  const copy=portable(series), book=copy.shop!.sketches![0]
+  assert.equal(book.best!.id,middle)
+  assert(reworkStock(copy,copy.shop!.items.find(i=>i.id===middle),worse))
+  assert.deepEqual([book.best!.id,book.last!.id,book.good,book.made],[first.id,latest.id,2,3])
+  assert(portable(copy))
+  const called=history(0)
+  assert(inscribe(called.shop,shape(3),'Black Mill'))
+  called.shop.stamina=120
+  assert(begin(called,1))
+  complete(called)
+  assert(sellStock(called,0))
+  wheel(called)
+  for (let days=0;days<100 && !called.house?.guild?.call;days++) advanceMinutes(called,1440)
+  assert(called.house?.guild?.call)
+  assert(reworkStock(called,called.shop.items[0],worse))
+  assert.equal(called.shop.sketches![0].good,1)
+  assert(portable(called).house?.guild?.call)
+  console.log('Deferred rework, older saved grades, best and latest examples and existing proving invitations passed')
 }
 {
   const fresh=workshop(), opening=bench()

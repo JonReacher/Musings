@@ -80,6 +80,8 @@ export function markRate(s:Shop,type:number) {
 // train the founder or put a shop copy in the founder's portfolio.
 export const houseWork=(item:Piece)=>!!item.masterId ||
   !!(item.results?.hammer?.assistant || item.results?.quench?.assistant || item.results?.grind?.assistant)
+export const personalWork=(item:Piece)=>!houseWork(item) &&
+  ['hammer','quench','grind'].every(k=>Number.isFinite(item.results?.[k]?.score))
 export function houseRate(s:Shop,type:number) {
   const confidence=s.identity?.families[type]?.house?.confidence ?? 0
   return Math.min(9,Math.floor(markRate(s,type)/3)+Math.floor(confidence/5))
@@ -142,7 +144,7 @@ export function publicWork(state:Career,item:Piece,client?:string,order=false,la
   }
   if (!['Common','Fine','Masterwork'].includes(item.quality!)) return 0
   const tier=item.tier ?? 1
-  const personal=!item.masterId && ['hammer','quench','grind'].every(k=>item.results?.[k] && !item.results[k].assistant)
+  const personal=personalWork(item)
   const exceptional=personal && item.quality==='Masterwork'
   const rare=treatment(item.treatment)
   const advanced=tier>=3

@@ -858,7 +858,7 @@ function dispose(){
  clearInterval(clockTimer)
  visibility.disconnect()
  $('log').onclick=null
- shop.querySelectorAll('button[data-act]').forEach(button=>button.onclick=null)
+ shop.querySelectorAll<HTMLButtonElement>('button[data-act]').forEach(button=>button.onclick=null)
  buttons.clear()
  fp.dispose()
 }

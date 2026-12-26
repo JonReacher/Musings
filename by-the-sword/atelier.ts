@@ -384,7 +384,7 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
  })
  return '<button class="'+(p[j]===v?'lit':'')+'" data-pattern="'+v+'" '+(requested?'data-requested ':'')+'aria-label="'+partName(t,j,v)+' '+row[j]+(requested?' requested':'')+'"><i>'+roman[grade(v)-1]+'</i>'+image(sample(t,q),j)+'<span>'+partName(t,j,v)+'</span></button>'}).join('')+'</div>'
  list.innerHTML+=stats?
- '<div class="eyebrow">'+('Smithing '+l+' / Difficulty '+d.d+(experience?' · Practice '+experience+'/4':''))+'<span>'+(l<required?'Locked':'Max · '+ranks[normal])+'</span></div>'+(draft?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*stats[i]/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):''
+ '<div class="eyebrow">'+('Smithing '+l+' / Difficulty '+d.d+(experience?' · Practice '+experience+'/4':''))+'<span>'+(l<required?'Locked':'Max · '+ranks[normal])+'</span></div>'+(draft?'':'<div class="ratings">'+['Damage','Speed','Handling','Length','Weight','Balance'].map((n,i)=>'<div>'+n+' <b>'+Number((+stats[i]).toFixed(2))+'</b><div><div style="width:'+Math.min(100,100*Number(stats[i])/[65,75,70,150,4,70][i])+'%"></div></div></div>').join('')+'</div>'):''
  if(billets.some(b=>b.material===d.mat)){
    const extra=forgeCost(t,1,true).bars
    const bars=forgeCost(t,1).bars
@@ -468,13 +468,10 @@ export function atelier(state,save,preview,image,home,inventoryActions,tone,rese
    else if(a.stock!=null){idx=+a.stock;selectedTool=undefined}
    else if(b.id==='regrind')return visitWheel(s.items[idx].id)
    else if(b.id==='sellTools'&&selectedTool!=null){
+     const firstPay=selectedTool===0&&s.apprentice?.morning==='pay'
      msg=sellGoods(state,selectedTool,Number($('saleBatches')?.value??1))
      if(!msg)return
-     if(!selectedTool&&s.apprentice?.morning==='pay'){
-       delete s.apprentice.morning
-       s.apprentice.training='tools'
-       save();home();return
-     }
+     if(firstPay){save();home();return}
      tone(740);save()
    }else if(b.id==='sellA'&&s.items[idx]){
      msg=sellStock(state,idx)

@@ -1,6 +1,6 @@
 import type { Career, Piece } from './career'
 import { allowance, goodsFor, privateStyle, warrants } from './contract-offers'
-import { client, fits, priceContract, replyBy, settlementDay, windowFor, type Contract } from './contracts'
+import { client, fits, priceContract, replyBy, settlementDay, windowFor, type Closed, type Contract } from './contracts'
 import { value } from './craft'
 import { knows } from './discovery'
 import { houses } from './houses'
@@ -73,7 +73,8 @@ export function validContracts(state:Career) {
     before=c.day
   }
   const issued=new Set<string>()
-  for (const q of book.current?[book.current,...book.history]:book.history) {
+  const contracts: (Contract | Closed)[] = book.current?[book.current,...book.history]:book.history
+  for (const q of contracts) {
     if (!validOffer(state,q)) return false
     if (q.pattern) {
       if (issued.has(q.patronId)) return false

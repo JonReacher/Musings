@@ -7,7 +7,9 @@ const { buyers } = require('./docs/CHARACTERS.json')
 
 const source = buildSync({
   stdin: { resolveDir: __dirname, contents: `
-    export { buyerPortrait, loadBuyerPortraits } from './buyer-portraits'
+    export { houses } from './houses'
+    export { pupils } from './guild-record'
+    export { buyerPortrait, loadBuyerPortraits, supportingPortrait } from './buyer-portraits'
     export { loadPortrait } from './conversation'
     export { assistants } from './assistants'
   ` },
@@ -50,9 +52,17 @@ const source = buildSync({
         art.loadPortrait(root, id)
         await check(root.firstElementChild, id, 540)
       }
+      const roles=[
+        ...Object.values(art.houses).map(h=>'rival-'+h.smith.toLowerCase()),
+        ...Object.values(art.pupils).map(p=>'pupil-'+p.name.toLowerCase()),
+        'clerk','scout','eadric',
+      ]
+      root.innerHTML = roles.map(art.supportingPortrait).join('')
+      art.loadBuyerPortraits(root)
+      await Promise.all(roles.map((id,i)=>check(root.children[i], id, 540)))
       return seen.size
     }, buyers.map(({id, portraitBasis}) => ({id, portraitBasis})))
-    assert.equal(count, 163)
+    assert.equal(count, 190)
 
     // A fresh document cannot reuse decoded images from the successful loads.
     await page.reload()
@@ -68,7 +78,7 @@ const source = buildSync({
     await page.waitForFunction(() =>
       !document.querySelector('[data-buyer-portrait]') &&
       document.querySelector('main img[src$="/master.webp"]')?.naturalWidth === 540)
-    console.log('All 163 character portraits decoded at the expected sizes. Both fallbacks passed.')
+    console.log('All 190 character portraits decoded at the expected sizes. Both fallbacks passed.')
   } finally {
     await browser.close()
   }

@@ -132,10 +132,16 @@ for (const matches of [true,false]) {
   assert.equal(home.silver,paid(home))
   assert.equal(stable(home.shop).freeWagons,1)
   assert.equal(home.shop!.items.filter(i=>!i.id).length,2)
+  // Both loose blades pay. Only the first ordinary dagger gets a receipt,
+  // even when the separate order for the matched pair is refused.
+  const rows = collection(portable(home))
+  assert.equal(rows.length,matches ? 3 : 1)
+  assert.deepEqual(rows.filter(i=>i.dealId?.startsWith('cash-')).map(i=>[i.id,i.paid,i.regionId,i.day]),
+    [[3,heavy.lines.find(l=>l.itemId===3)!.total,'woolford',home.shop!.day]])
   if (matches) {
     assert(!home.pairOrder)
     assert.equal(home.setSales!.length,1)
-    assert.deepEqual(collection(home).map(i=>i.id),[1,2])
+    assert.deepEqual(rows.filter(i=>i.dealId===home.setSales![0].dealId).map(i=>i.id),[1,2])
     assert.equal(home.regions!.woolford,1)
   } else {
     assert.deepEqual(home.pairOrder,order)

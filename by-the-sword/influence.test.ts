@@ -1,6 +1,9 @@
 import { takeRequest } from './commission-fixture'
 import { smithingXP } from './progression'
 import assert from 'node:assert/strict'
+import { assistants, hire } from './assistants'
+import { train } from './specialists'
+import { beginWork, resolveStage, stages } from './workpiece'
 import { guardOf, showDraw } from './contacts'
 import { advanceMinutes, rest } from './shift'
 import { parseSave, serializeSave } from './save-file'
@@ -106,6 +109,29 @@ assert(!takeRequest(pending,lady) && !service(pending,'mara'))
 const sworn = reload(both)
 assert(takeRequest(sworn,lady) && !takeRequest(sworn,outlaw))
 assert(!service(sworn,'wren') && pledged(sworn)?.id==='mara')
+function withHelp(state,terms) {
+  const s=reload(state), shop=s.shop
+  s.silver=200
+  if (!shop.shift.justWoke) assert(rest(s))
+  assert(hire(s,assistants[0]))
+  assert(beginWork(shop,terms.need.type,drawing(terms),s.signature,1,()=>{}))
+  const p=shop.pending[0]
+  for (let i=0;i<2;i++) {
+    assert(train(shop,assistants[0],p.id,'hammer'))
+    advanceMinutes(s,p.challenges.hammer.minutes)
+  }
+  assert.equal(p.results.hammer.assistant,'mira')
+  assert.equal(p.results.hammer.score,70)
+  for (const key of ['quench','grind'] as const)
+    assert(resolveStage(s,p.id,key,()=>({score:90,reasons:[],disposition:'continue'}),undefined,()=>{}))
+  return file(s)
+}
+const assisted=withHelp(sworn,lady)
+const blocked=requestFits(assisted,lady)[0]
+assert.match(blocked.reason,/Forge by hand/)
+const unchanged=reload(assisted)
+assert(!deliverRequest(assisted,{...blocked,reason:''}))
+assert.deepEqual(assisted,unchanged)
 const released = reload(sworn)
 assert(declineRequest(released,lady) && !pledged(released))
 assert(!takeRequest(released,lady) && service(released,'wren'))
@@ -145,6 +171,11 @@ function finish(s,terms,hammer=90) {
     item.masterId = 1
     assert(!deliverRequest(s,fit))
     delete item.masterId
+    for (const stage of stages) {
+      item.results[stage].assistant='mira'
+      assert(!deliverRequest(s,fit))
+      delete item.results[stage].assistant
+    }
   }
   const cash = s.silver
   assert(deliverRequest(s,fit) && !deliverRequest(s,fit))
@@ -164,6 +195,9 @@ spread(hurt)
 assert(!service(hurt,'mara'))
 const next = job(publicWord,'mara')
 assert(takeRequest(publicWord,next))
+const ordinaryHelp=withHelp(publicWord,next)
+assert(deliverRequest(ordinaryHelp,requestFits(ordinaryHelp,next)[0]))
+assert(grievance(file(ordinaryHelp),'mara'))
 finish(publicWord,next)
 assert(!grievance(file(publicWord),'mara'))
 assert.equal(failure.report.repairedBy,undefined)

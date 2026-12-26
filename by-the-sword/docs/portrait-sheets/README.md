@@ -21,11 +21,18 @@ Read left to right, then down. The first nine sheets have six columns. The last 
 | [10 · Story](Sheet-10.png) | Iven, Lady Mara, Nell | Wren, Wulfric, master blacksmith |
 | [11 · Assistants](Sheet-11.png) | Mira, Aldwin, Hild | Godric, Edith, Leofric |
 | [12 · Lessons](Sheet-12.png) | Hammer demonstration, proud, wry | Dagger inspection, proud, wry |
+| [13 · Local forges](Sheet-13.png) | Hemma, Cuthred, Una | Alwyn, Sigrun, Wiga |
+| [14 · Local forges](Sheet-14.png) | Burga, Dene, Frida | Godwine, Orri, Eadgyth |
+| [15 · Guild pupils](Sheet-15.png) | Bess, Gytha, Arve | Osgar, Idis, Leofrun |
+| [16 · Guild pupils](Sheet-16.png) | Wistan, Mildred, Ebbe | Elfric, Svala, Winne |
+| [17 · Story](Sheet-17.png) | Eadric, clerk, surviving scout | Studies only · Tournament knight, patrolman, Lady Mara examining Last Crossing |
+
+The 12 rivals use `rival-` IDs and the 12 pupils use `pupil-` IDs. This keeps names such as Frida and Bess separate from the existing buyers. Eadric is the former apprentice. King Edric, Wystan and Beorn retain their original portraits. The lower row of Sheet 17 is reference art. See also [the house scenes and concept studies](../house-art/README.md).
 
 ## Export the portraits
 
 The game loads individual [WebPs](../../textures/portraits/) by saved ID. The full PNGs stay here for reference. Sheet 9’s first row supplies Meriel and replaces the earlier poses for Adela, Alys, Guthlac, Sir Lucan and Sir Everard. The two other rows are alternatives for future use.
 
-From `by-the-sword/`, run `node docs/portrait-sheets/export.cjs` with ImageMagick 7 installed to regenerate all 163 WebPs. The [export script](export.cjs) lists IDs in sheet order and checks buyer assignments against [CHARACTERS.json](../CHARACTERS.json) before writing. If the grid changes, check the dividers before exporting.
+From `by-the-sword/`, run `node docs/portrait-sheets/export.cjs` with ImageMagick 7 installed to regenerate all 190 WebPs. Add `--house` to export only Sheets 13–17. The [export script](export.cjs) lists IDs in sheet order and checks buyer assignments against [CHARACTERS.json](../CHARACTERS.json) before writing. If the grid changes, check the dividers before exporting.
 
-Sheets 1–9 use 252 × 336 crops. Sheets 10–12 use 438 × 584 crops resized to the existing 540 × 720 dialogue and workshop format. Run `node assets.test.cjs` and rebuild the game after an export. With the build served on port 3000, run `node portrait-assets.browser.test.cjs` to check all 163 portraits and both missing-image paths.
+Sheets 1–9 use 252 × 336 crops. Sheets 10–17 use 438 × 584 crops (429 × 572 on Sheet 14 to clear the divider) resized to the existing 540 × 720 dialogue and workshop format. Run `node assets.test.cjs` and rebuild the game after an export. With the build served on port 3000, run `node portrait-assets.browser.test.cjs` to check all 190 portraits and both missing-image paths.

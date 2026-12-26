@@ -7,6 +7,8 @@ import { introduce, propose } from './referrals'
 import { parseSave, serializeSave } from './save-file'
 import { nextMorning, reload } from './campaign-fixture'
 import { newCareer } from './new-career'
+import { restoreProgress } from './milestones'
+import { canOfferPair, pairAvailable } from './set-trade'
 import { smithingXP } from './progression'
 import { fresh, level, migrate, refine, smelt } from './smithy'
 import { acceptOrder, deliver as deliverTools, offers as toolOffers, advanceMinutes, advanceWork, assign, assignments, delegate, forage, init, rest, restBlock, buySupply } from './shift'
@@ -22,6 +24,17 @@ import { grind, inspectPass } from './grind'
 
 const mark = {m:16,initials:''}
 const plain = [1,1,1,1]
+
+// Reaching dagger skill makes an independent smith eligible. Only an
+// invitation in the post adds Aldith's commission to the board.
+{
+  const smith = newCareer('independent',22)
+  assert(!canOfferPair(smith))
+  smith.shop.xp = smithingXP(10)
+  assert(canOfferPair(smith) && !pairAvailable(smith))
+  assert(pairAvailable({...smith,mail:{...smith.mail,pair:smith.shop.day}}))
+}
+
 function start(legacy = false) {
   const state = newCareer('guided',22)
   const s = state.shop
@@ -40,9 +53,13 @@ function start(legacy = false) {
   tools(state,0)
   assert.equal(s.apprentice.morning,'pay')
   assert(!produce(s,0,1))
+  assert(!sellGoods(state,0,2))
+  assert.equal(s.apprentice.morning,'pay')
   assert(sellGoods(state,0,1))
+  assert.equal(s.apprentice.morning,undefined)
+  assert.equal(s.apprentice.training,'tools')
+  assert.equal(state.customers.toolDays?.[0],s.day)
   assert(!sellGoods(state,0,1))
-  delete s.apprentice.morning
   assert.equal(state.shop.shift.rep,0)
   assert.equal(state.count,0)
   return reload(state)
@@ -90,7 +107,25 @@ function handOver(state,item) {
 // can still work freely and retain their original lesson progress.
 const opening = start()
 const shop = opening.shop
-shop.apprentice.training = 'tools'
+
+// The old map merchant recorded the sale and saved before advancing Osric.
+// Restoring that save must produce the same career as a normal sale.
+{
+  const stale = reload(opening)
+  stale.shop.apprentice.morning = 'pay'
+  delete stale.shop.apprentice.training
+  const noSale = reload(stale)
+  delete noSale.customers.toolDays
+  restoreProgress(noSale)
+  assert.equal(noSale.shop.apprentice.morning,'pay')
+  const repaired = parseSave(serializeSave({name:'Market',date:1,data:stale})).data
+  const paid = reload(opening)
+  restoreProgress(paid)
+  restoreProgress(repaired)
+  restoreProgress(repaired)
+  assert.deepEqual(reload(repaired),paid)
+  assert(produce(repaired.shop,0,1))
+}
 assert.equal(toolTask(shop),'2 batches of nails and 4 horseshoes')
 assert(!trainingStep(shop,'rest'))
 assert(!trainingStep(shop,'ref0'))
@@ -415,6 +450,26 @@ for (const i of [1,2]) {
 }
 local.signature=mark
 assert.match(apprenticeTask(local)[1],/spare charcoal.*Nell/)
+// A sword earns its usual credit but cannot complete Nell's checkout.
+{
+  const smith = reload(local), s = smith.shop
+  s.xp = smithingXP(13)
+  s.stock[4] = 6
+  s.stock[1] = 2
+  assert.equal(forge(smith,0).type,0)
+  assert(rest(smith))
+  const c = reload(smith)
+  restoreProgress(c)
+  assert.equal(c.shop.apprentice.nellVisit,0)
+  assert.equal(apprenticeTask(c)[2],'nell')
+  assert.match(daggerWait(c.shop,c.travel),/Nell/)
+  for (const type of [3,5]) assert(!beginWork(c.shop,type,plain,mark,1,assert.fail))
+  c.travel = {destinations:['Wulfhamstead']}
+  assert(buyMarket(c,{charcoal:1},calendarMinute(c.shop)))
+  assert.match(daggerWait(c.shop,c.travel),/home to Acworth/)
+  c.travel.destinations.push('Acworth')
+  assert.equal(forge(c,5).type,5)
+}
 const prior=reload(local)
 delete prior.shop.apprentice.lessonCredit
 migrate(prior.shop)
@@ -450,6 +505,7 @@ forge(local,3)
 console.log('Local supplies, earlier graduate and optional Edwin with no shoes left passed')
 
 const idle = start()
+delete idle.shop.apprentice.training // Existing apprentice before the guided shifts.
 until(idle,20)
 assert.deepEqual(offers(idle),[])
 assert(!acceptCommission(idle,0))
@@ -467,6 +523,7 @@ assert.equal(idle.count,0)
 
 // The old shop already owns two relics and extra ore and wood.
 const run = start(true)
+delete run.shop.apprentice.training
 run.shop.xp += smithingXP(5) // Established apprentice with prior tool work.
 assert(refine(run.shop,0))
 assert(smelt(run.shop,0))
@@ -702,8 +759,10 @@ assert(acceptCommission(run))
 const order = requestFor(run,person(run,'earl'))!
 assert(takeRequest(run,order))
 const savedBook = reload(run.customers)
+assert(!canOfferPair(run))
 handOver(run,forge(run,0))
 assert(run.shop.apprentice.firstLightDelivered && run.shop.independent)
+assert(canOfferPair(run) && !pairAvailable(run))
 assert.deepEqual(run.customers,savedBook)
 assert.deepEqual(requestFor(run,person(run,'earl')),order)
 assert.equal(run.customers.buyers.length,150)

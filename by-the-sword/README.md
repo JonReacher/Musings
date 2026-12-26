@@ -30,6 +30,14 @@ Run all 61 simulation suites with `npm run test:sim`. See the [gameplay expansio
 
 On a laptop start with **Automatic** graphics. Try **Performance** if movement is uneven. Play one tab at a time. Longer careers use a local IndexedDB library for named saves and can compress the active game with [fflate](docs/licenses/fflate.txt). [Download a JSON backup](#move-a-saved-game-to-another-computer) before changing browser, device or address.
 
+### Following your work
+
+On the first morning, sell the ten nails through Inventory or the Acworth merchant. Either sale starts the next lesson. After the scrap lessons, make the guided purchase from Nell and come home before your first knife or dagger, even if you have already made a sword.
+
+A rider’s first tool sale can introduce a customer. Named work sold by a rider keeps the same record as a personal cash sale. Check Collection for village weapons and both members of a sold set. Reworking a named weapon changes its recorded grade without adding another piece to the Pattern book. A private sale to Wren stays private. For a guild example, sell publicly. For a first-call pledge or to repair a broken pledge, do all three stages yourself.
+
+Visit the local forge to meet a [rival smith](docs/portrait-sheets/README.md). A pupil introduces themselves in a letter after you endow a school. Open the [house ledger](docs/house-art/README.md) to see each holding and plan a shipment. When visiting a branch, choose River Gate under **Carriage → From** to send stock to that branch.
+
 ### Trading rights and the Craft exchange
 
 Both openings start with the River Gate compact. Your seal covers **Acworth** and **Wulfhamstead**. Press **M** and select another town to see its terms. The trading rights page records which markets recognise you and who vouched for you. At home you can pay for a charter. Assistants and consignment merchants use the same rights.
@@ -57,7 +65,9 @@ See the [current rules](docs/GAME_DESIGN.md#buying-supplies) and [supply tests](
 
 ### Collecting and selling sets in the development build
 
-Immediately in independent play, or after delivering First Light in an apprenticeship, open **Commissions → Matched sets** to take Aldith’s two-dagger order for 100 silver. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload. For an unsolicited offer, leave the order open for consideration and compare bids on your own stock.
+Once you can forge a dagger (normally Smithing 10), Aldith may send an order for two daggers with matching guards. Apprentices must also deliver First Light. When the offer arrives, open **Trade → Inventory → Commissions**, select **Aldith** and choose **Review matched sets**. She pays 100 silver for two Common or better daggers. At four Woolford standing you can agree on 110 for Fine or better on both. Her terms survive a reload.
+
+You can compare bids on your own stock in **Inventory → Matched sets** without waiting for a commission.
 
 1. Compare an Acworth billet at Trade (8 silver, 45 minutes) with one at Nell’s market in Wulfhamstead (12 silver, 15 minutes plus travel). At Forge either replaces two wrought iron bars on a Tier I design. Material choices appear when you own a billet. The cost shows how many extra bars the design needs. Use the usual charcoal.
 2. Choose **Make for stock** at the Forge. Make two daggers or a sword and dagger with a shared guard or pommel. Under **Inventory → Matched sets**, select the two cards, name the set and review the offers. Aldith wants matching guards. Iven wants the same tier and consistent dagger weights.
@@ -109,7 +119,7 @@ Run `node nightfall.browser.test.cjs` on the served build to compare the same ho
 3. Copy the `.json` file to the other computer. Open [By The Sword](https://jonragland.com/by-the-sword/) and choose **Load Game → Import JSON**.
 4. Check the name, day and silver. Choose **Load Game** to replace the autosave on this computer, or **Cancel** to leave it alone. Named saves stay in the library. To keep a named copy of the imported game, save it at Rest.
 
-Files that contain a customer book must include all 150 buyers. A browser save with a smaller book fills in the missing buyers when you resume play.
+The import limit is 10 MiB. An oversized download asks for confirmation because it can only serve as an archive. Files that contain a customer book must include all 150 buyers. A browser save with a smaller book fills in the missing buyers when you resume play.
 
 Each file carries one snapshot. The two computers keep separate progress and settings. Use files you trust and keep the original until you’ve reloaded the game on the new computer. Run `node save-file.browser.test.cjs` against the served build to test a transfer between two fresh browser profiles.
 

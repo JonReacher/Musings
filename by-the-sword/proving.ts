@@ -13,7 +13,7 @@ import { seats } from './houses'
 import { acclaim, houseWork } from './identity'
 import { names } from './marks'
 import { treatment } from './rare-stock'
-import { collection } from './set-trade'
+import { collection, privateSale } from './set-trade'
 import { advanceWork } from './shift'
 import { sketch, type Sketch } from './sketchwork'
 import { trades } from './traditions'
@@ -30,7 +30,7 @@ export function witnesses(c:Career) {
   const examples=new Map<number,number>()
   const add=p=>{if (p?.sketch && !houseWork(p) && sound(p)) examples.set(p.sketch,p.id)}
   for (const p of c.house?.visitors?.pages ?? []) add(p.exhibit)
-  for (const p of collection(c)) add(p)
+  for (const p of collection(c)) if (!privateSale(p)) add(p)
   return examples
 }
 export function advanceGuild(c:Career) {

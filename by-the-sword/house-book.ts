@@ -1,3 +1,4 @@
+import { buyerPortrait, loadBuyerPortraits, supportingPortrait } from './buyer-portraits'
 import { chase } from './chasing'
 import { saveLeaf } from './folio'
 import { emblems } from './marks'
@@ -121,21 +122,26 @@ export function houseBook({state:c,save,picture,tone,walk,done}:Options,local?:K
     return head('House colours')+line('Repaint the sign'+(s.grounds?.estate?' and dye the banners':'')+' · '+silver(dyeCost))+
       '<div class="houseDyes">'+choices+'</div>'
   }
+  const siteArt={pit:'mine',burn:'coppice',mill:'bloomery'}
+  const homeArt={mill:'hammer',depot:'yard',hall:'hall',estate:'estate'}
+  const illustrated=(art:string,text:string)=>'<div class="houseDeed"><img alt="" loading="lazy" src="textures/estates/'+art+'.webp">'+text+'</div>'
   function grounds() {
     const g=s.grounds, plans=buildingPlans(c), spare=staffSpare(s)
-    const home=(Object.keys(property) as Building[]).flatMap(k=>{
+    const home=(Object.keys(property) as Building[]).filter(k=>g?.[k] || plans.includes(k)).map(k=>{
+      return illustrated(homeArt[k],details(k))
+    })
+    function details(k:Building) {
       const a=property[k]
       if (g?.[k]) {
-        if (k==='mill') return [row(a.name,spare && !g.belt?spare.name+' prepared a spare. Free fitting at midnight, or spend 45 minutes now.':g.belt?'Belt · '+g.belt+' blanks left. Thirty minutes saved per new blank. '+(spare?spare.name+' left a spare with the miller.':'A promoted assistant can prepare a spare.'):'Belt worn out. The hand forge is still available.',
-          !g.belt && spare?commit('houseBelt','Fit spare','Fit the spare in 45 minutes now?',()=>newBelt(c)):!g.belt?commit('houseBelt','Refit · '+silver(beltFee),'Buy a belt for '+silver(beltFee)+' and fit it in 45 minutes?',()=>newBelt(c),beltFee):'')]
-        if (k==='hall') return [row(a.name,g.display!.length+' of '+wallSize(s)+' places used.',
-          button('houseWall','Hang work →',()=>go('hall')))]
-        return [row(a.name+' · Day '+g[k],a.body)]
+        if (k==='mill') return row(a.name,spare && !g.belt?spare.name+' prepared a spare. Free fitting at midnight, or spend 45 minutes now.':g.belt?'Belt · '+g.belt+' blanks left. Thirty minutes saved per new blank. '+(spare?spare.name+' left a spare with the miller.':'A promoted assistant can prepare a spare.'):'Belt worn out. The hand forge is still available.',
+          !g.belt && spare?commit('houseBelt','Fit spare','Fit the spare in 45 minutes now?',()=>newBelt(c)):!g.belt?commit('houseBelt','Refit · '+silver(beltFee),'Buy a belt for '+silver(beltFee)+' and fit it in 45 minutes?',()=>newBelt(c),beltFee):'')
+        if (k==='hall') return row(a.name,g.display!.length+' of '+wallSize(s)+' places used.',
+          button('houseWall','Hang work →',()=>go('hall')))
+        return row(a.name+' · Day '+g[k],a.body)
       }
-      if (!plans.includes(k)) return []
-      return [row(a.name,a.body,commit('build-'+k,'Build · '+silver(a.price),
-        'Spend '+silver(a.price)+' and three hours on '+a.name.toLowerCase()+'? '+a.body,()=>improve(c,k),a.price))]
-    })
+      return row(a.name,a.body,commit('build-'+k,'Build · '+silver(a.price),
+        'Spend '+silver(a.price)+' and three hours on '+a.name.toLowerCase()+'? '+a.body,()=>improve(c,k),a.price))
+    }
     return head('The home workshop')+
       row(houseName(c),s.handForged+' made by your hand · '+(s.identity?.overall??0)+' recognition',
         button('nameHouse','Name the house',name))+guildNotice()+
@@ -150,7 +156,8 @@ export function houseBook({state:c,save,picture,tone,walk,done}:Options,local?:K
     const bid=localSmith(c,t)!, q=premises(c,t)!, {other:o,teach}=bid
     const type=types[o.type].toLowerCase(), drawing=(part:number)=>partName(o.type,trades[t].slot,part)
     let text=guildNotice()+head(o.name)+(o.owned?intro('The old sign still hangs outside. Inside, the hearth is yours.'):
-      '<blockquote>“'+esc(o.saying)+'”<cite>'+esc(o.smith)+' · '+esc(t)+'</cite></blockquote>'+
+      '<div class="houseSpeaker">'+supportingPortrait(`rival-${o.smith.toLowerCase()}`)+
+      '<blockquote>“'+esc(o.saying)+'”<cite>'+esc(o.smith)+' · '+esc(t)+'</cite></blockquote></div>'+
       line('Local craft · '+type+' · '+o.prestige+' standing'+(o.help?' · '+o.help+' exchanges':'')+
         (o.won?' · '+o.won+' contracts won':'')+(o.retiring?' · Seeking a buyer':o.busy?' · Rush of orders':'')))
     if (!o.owned && !bid.free) text+=intro(o.smith+' is busy until day '+(o.term*14+15)+'.')
@@ -299,8 +306,9 @@ export function houseBook({state:c,save,picture,tone,walk,done}:Options,local?:K
   }
   function routes() {
     const all=[homeBase,...c.house!.branches!.map(b=>b.town)] as Depot[]
-    if (local && from!==local && to!==local) {from=local;to=homeBase}
-    if (!all.includes(from)) from=all[0]
+    if (!all.includes(from)) from=local ?? homeBase
+    // A branch must be one end of the route. Keep the chosen origin.
+    if (local && from!==local) to=local
     const choices=all.filter(t=>t!==from && (!local || from===local || t===local))
     if (!choices.includes(to)) to=choices[0]
     let text=head('The carters')+'<div class="houseFields">'+
@@ -328,7 +336,7 @@ export function houseBook({state:c,save,picture,tone,walk,done}:Options,local?:K
       const w=c.house?.works?.[key], site=sites[key]
       if (!w) continue
       const r=w.receipt, q=w.order
-      text+=head(site.name)+line(site.town+' · '+w.runs+' runs · '+silver(w.costs)+' paid · Maintenance after '+cycleLimit+' runs')
+      text+=illustrated(siteArt[key],'<div>'+head(site.name)+line(site.town+' · '+w.runs+' runs · '+silver(w.costs)+' paid · Maintenance after '+cycleLimit+' runs')+'</div>')
       if (r) text+=line('Day '+r.day+' · '+r.count+' '+materials[r.material].toLowerCase()+(r.poor?' after a bad run':' delivered'))
       if (q) text+=row('In transit',silver(q.cost)+' advanced · Due day '+q.due+(q.insured?' · Guaranteed':''))
       else if (s.day<w.next) text+=intro('The crew can work again on day '+w.next+'.')
@@ -420,7 +428,8 @@ export function houseBook({state:c,save,picture,tone,walk,done}:Options,local?:K
     const result=['+'+l.fame+' recognition',l.trust?'+'+l.trust+' trust':'',l.sketch?
       partName(p.type,l.sketch.slot,l.sketch.part)+' drawing':'',l.score!=null?'Lesson '+l.score+'/100':''].filter(Boolean).join(' · ')
     return head(p.name+' · #'+p.id)+line(caption)+portrait(p)+
-      '<blockquote>“'+esc(leafNote(l))+'”<cite>'+esc(g.person)+' · '+esc(g.town)+'</cite></blockquote>'+
+      '<div class="houseSpeaker">'+buyerPortrait(g.patron ?? '')+
+      '<blockquote>“'+esc(leafNote(l))+'”<cite>'+esc(g.person)+' · '+esc(g.town)+'</cite></blockquote></div>'+
       line('Bought #'+g.purchase+' on day '+g.sold+' · '+result)+
       (benefit?line('+'+benefit+' training for shops making '+types[p.type].toLowerCase()+'s while #'+p.id+' is on the wall. '+
         (active && wallLesson(c,p.type)===benefit?'In use.':active?'A stronger lesson is in use.':'Off display.')):'')+
@@ -459,7 +468,7 @@ export function houseBook({state:c,save,picture,tone,walk,done}:Options,local?:K
       const greeting=meal.reunion?'“I had heard it came home to you. May I hold it again?”':
         meal.matched?'“We know your '+types[g.type].toLowerCase()+' work. Which one did you keep for yourself?”':
         '“Show us a piece you could not bear to sell.”'
-      text+=intro(greeting)+select('chooseExhibit','Bring down a piece',eligible.map(k=>k.id),p.id,
+      text+='<div class="houseSpeaker">'+buyerPortrait(g.patron ?? '')+intro(greeting)+'</div>'+select('chooseExhibit','Bring down a piece',eligible.map(k=>k.id),p.id,
         id=>{const k=eligible.find(j=>j.id===id)!;return '#'+id+' · '+(k.honor?.name ?? k.name)},n=>{show=n;title=''})+
         row(p.honor?.name || title || p.name,'For the book · The maker’s original seal and any earned honours stay with the work.',
           p.honor?'':button('nameExhibit',title?'Change name':'Give a name',nameExhibit))+
@@ -506,7 +515,13 @@ export function houseBook({state:c,save,picture,tone,walk,done}:Options,local?:K
     const content=register?register.html:tab==='guests'?visits():tab==='hall'?wall():tab==='shop'?shop(shops):tab==='routes'?routes():tab==='works'?works():
       tab==='ledger'?ledger():local?neighbour(local):grounds()
     const page=tab==='guests'?leaf():undefined
-    const art=register?register.art:tab==='guests'?(page?page.strikes?'teaching':'supper':guestBook()?.guest?'audience':'book'):tab==='smith'?'rivals':tab==='works'?'mine':tab==='hall'||(tab==='gate'&&s.grounds?.estate)?'estate':'gate'
+    const plates={
+      gate:s.grounds?.estate?'estate':'gate', smith:'rivals', shop:'shops', routes:'carriage', hall:'hall', ledger:'ledger',
+      works:siteArt[industries.find(k=>c.house?.works?.[k]) ?? 'pit'],
+      guests:page?page.strikes?'teaching':'supper':guestBook()?.guest?'audience':'book',
+      guild:register?.art ?? 'proving',
+    }
+    const art=plates[tab]
     const signal=local?'':notice(c)
     const branchName=local?localSmith(c,local)!.other.name:houseName(c)
     const plate=register?register.title:tab==='guests'?(page?heading(page):guestBook()?.guest?'A caller at the gate':'The visitors’ book'):tab==='smith'?branchName:tab==='shop'?town!:tab==='works'?'The works':
@@ -521,6 +536,7 @@ export function houseBook({state:c,save,picture,tone,walk,done}:Options,local?:K
       (display?standard(display):'')+'<figcaption><span>'+esc(summary)+'</span><strong>'+esc(plate)+'</strong></figcaption></figure>'+
       (signal && tab!=='guests' && !register?'<div class="houseSeal">'+esc(signal)+'</div>':'')+'</div><div class="houseEntries">'+content+'</div></div></div>'+
       (message?'<div class="houseStatus" role="status">'+esc(message)+'</div>':'')
+    loadBuyerPortraits(dialog)
     for (const b of dialog.querySelectorAll('button')) {
       const run=actions.get(b.id)!
       b.onclick=()=>{

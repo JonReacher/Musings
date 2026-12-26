@@ -1,4 +1,5 @@
 import { spareStamina } from './opening'
+import { recordSketch } from './sketchwork'
 import { advanceWork, forecast } from './shift'
 import { spend, type Shop } from './smithy'
 import { appraise, forgiveness, resolveStage, type Challenge, type Scorer } from './workpiece'
@@ -189,6 +190,7 @@ export function reworkStock(state, item, pass: Pass) {
   if (!offer?.eligible) return false
   const { settings, passes, section, ceiling, stamina, minutes } = offer
   const before = item.results.grind.score
+  const previous = item.quality
   const result = grind(item,settings,{ passes, rework:pass })
   const results = { ...item.results, grind:result }
   const revised = appraise({ ...item, results },ceiling)
@@ -196,6 +198,7 @@ export function reworkStock(state, item, pass: Pass) {
   advanceWork(state,minutes)
   Object.assign(item,revised,{ results })
   delete item.edgePasses
+  if (item.sketch) recordSketch(state,item,item.sketch,previous)
   ;(item.history ??= []).push({
     kind:'regrind', day:shop.day, section:sections[section], before, after:result.score,
   })

@@ -5,7 +5,7 @@ import './controller.css'
 
 const byId = (id: string) => document.getElementById(id)!
 function currentScope(): Scope {
-  const modal = Array.from(document.querySelectorAll('dialog[open]')).at(-1)
+  const modal = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).at(-1)
   if (modal?.classList.contains('county')) {
     const atlas = modal.querySelector('div')!.shadowRoot!
     return atlas.querySelector<HTMLDialogElement>('dialog[open]') ?? atlas
@@ -218,9 +218,10 @@ export function controller(getRoom: () => ReturnType<typeof workshop>,
       if (press === 'y' && scope.querySelector('#doneKey')) return byId('doneKey').click()
     } else {
       if (press === 'menu') return byId('help').click()
-      if ((id === 'world' || id === 'desk') && !scope.classList.contains('testing') && press === 'view') return room.map()
+      const testing = scope instanceof HTMLElement && scope.classList.contains('testing')
+      if ((id === 'world' || id === 'desk') && !testing && press === 'view') return room.map()
       if (id === 'world') {
-        if (scope.classList.contains('testing')) {
+        if (testing) {
           highlight()
           return room.pad(input,sensitivity())
         } else if (press === 'lb' || press === 'rb') {

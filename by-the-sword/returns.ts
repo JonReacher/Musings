@@ -136,7 +136,7 @@ function heirloom(state:Career, piece, receipt:Buyback) {
   if (heir) history.push({day:heir.day,owner:heir.heir,dealId:receipt.ownerDealId})
   history.push({day:day(receipt.minute),owner:'You',dealId:receipt.dealId})
   if (state.succession?.buyback===receipt.dealId) history.push(inheritance(state.succession))
-  const item = {returnDeal:receipt.dealId,history}
+  const item:Partial<Piece> = {returnDeal:receipt.dealId,history}
   for (const key of ['id','type','tier','parts','name','quality','value','stats','wear','f','m','initials',
     'appearanceVersion','origin','material','source','treatment','plan','finished','results','masterId','firstOwner','honor'])
     if (piece[key]!==undefined) item[key] = piece[key]
@@ -178,13 +178,15 @@ export function validReturns(state:Career) {
   if (!Array.isArray(buybacks) || !Array.isArray(passedReturns) || items.length!==buybacks.length) return false
   if (!buybacks.length && !passedReturns.length) return !state.accounts?.buybacks && state.succession===undefined
   if (!state.customers || !s.shift) return false
-  if (buybacks.some(b=>!b?.dealId) || passedReturns.some(r=>!r || typeof r!=='object' || 'dealId' in r)) return false
+  if (buybacks.some(b=>typeof b?.dealId!=='string' || !b.dealId) ||
+      passedReturns.some(r=>!r || typeof r!=='object' || 'dealId' in r)) return false
   const date = t=>Number.isFinite(t) && t>=0 && t<=calendarMinute(s)
   const archive = collection(state)
   const deals = new Set([...archive,...(state.customers.resales ?? [])].map(p=>p.dealId))
   const seen = new Set<string>()
   let paid = 0
-  for (const r of [...passedReturns,...buybacks]) {
+  const decisions: (Refusal | Buyback)[] = [...passedReturns,...buybacks]
+  for (const r of decisions) {
     if (!r || !date(r.minute) || !positive(r.itemId)) return false
     const key = r.itemId+'-'+r.ownerDealId
     if (seen.has(key)) return false

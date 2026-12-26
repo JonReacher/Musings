@@ -154,8 +154,9 @@ export function titleScreen(
     try {
       const slots:ShelfEntry[] = JSON.parse(storage.getItem(slotsKey) || '[]')
       for (const slot of slots) {
-        if (slot && 'volume' in slot) entry(slot.name,undefined,slot.date,slot)
-        else if (slot?.data?.shop) entry(slot.name,slot.data,slot.date)
+        if (!slot) continue
+        if ('volume' in slot) entry(slot.name,undefined,slot.date,slot)
+        else if (slot.data?.shop) entry(slot.name,slot.data,slot.date)
       }
       if (!list.childElementCount) list.innerHTML = '<p>No saved games yet.</p>'
     } catch {

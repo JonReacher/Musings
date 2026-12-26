@@ -8,7 +8,7 @@ import { advanceMinutes, finishTime } from '../shift'
 import { alliance, banners, embargo, havenIron, realmName, seasonDays, seasonName } from '../seasons'
 import { banner, provinces, drawTerritories, drawNames } from './illustration'
 import { mapMusic } from './music'
-import { destinations, letters } from '../gifts'
+import { destinations, letters, namedContact } from '../gifts'
 import { nellOrder } from '../supplies'
 import { ironMerchant, wharf } from '../contacts'
 
@@ -827,8 +827,6 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
     button.className = 'post-office'
     button.dataset.stop = stop.id
     button.innerHTML = icon('mail')
-    button.title = stop.name + ' · ' + stop.contact + ' · Gifts and letters'
-    button.setAttribute('aria-label', button.title)
     button.onclick = () => {
       if (performance.now() >= ignoreClickUntil) showPost(stop)
     }
@@ -846,6 +844,8 @@ export function mountAtlas(host, { state, save, dialog, post, openPost, visitNel
   }
   function updatePost() {
     for (const { stop, button } of offices) {
+      button.title = [stop.name, namedContact(state, stop), 'Gifts and letters'].filter(Boolean).join(' · ')
+      button.setAttribute('aria-label', button.title)
       const pending = letters(state).some((g) => g.regionId === stop.id && g.status !== 'answered')
       button.classList.toggle('pending', pending)
     }

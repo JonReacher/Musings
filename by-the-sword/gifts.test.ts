@@ -4,7 +4,7 @@ import { fresh, migrate } from './smithy'
 import { beginWork, resolveStage, timed } from './workpiece'
 import { init, advance, minutesPerSecond } from './shift'
 import { calendarMinute, claimItem, reputation, river } from './transactions'
-import { fit, known, place, sendGift, settleGifts, stock } from './gifts'
+import { fit, known, namedContact, place, sendGift, settleGifts, stock } from './gifts'
 
 const shop = fresh()
 Object.assign(shop, { xp: smithingXP(160), stamina: 160, end: 8, practice: 1 })
@@ -31,6 +31,8 @@ const [piece, other, repeat, reserved] = stock(state)
 reserved.commission = { orderId: 'letter-1' }
 shop.equipped = piece.id
 assert(!known(state, estate))
+assert.equal(namedContact(state, market), undefined)
+assert.equal(namedContact(state, estate), undefined)
 assert(!fit({ ...piece, results: { grind: { score: 69 } } }, market).good)
 writes = 0
 assert(!sendGift(state, piece.id, estate.id, save))
@@ -42,6 +44,7 @@ assert.equal(writes, 0)
 state.silver = 20
 const sent = sendGift(state, piece.id, market.id, save)!
 assert.equal(sent.item, piece)
+assert.equal(namedContact(state, market), undefined)
 assert.equal(shop.equipped, null)
 assert.equal(state.silver, 17)
 assert(!claimItem(shop, piece.id))
@@ -70,6 +73,8 @@ assert(!settleGifts(state))
 assert.equal(reputation(state, market.id), 2)
 assert.equal(reputation(state, estate.id), 1)
 assert(known(state, estate))
+assert.equal(namedContact(state, market), market.contact)
+assert.equal(namedContact(state, estate), estate.contact)
 assert.equal(state.shipments[0].patronId, 'nell')
 assert.match(state.shipments[0].reply, /Lady Enid/)
 assert.equal(state.shipments[1].status, 'sent')

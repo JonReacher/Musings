@@ -1,8 +1,11 @@
 import { restoreIdentity } from './identity'
+import { restoreFirstPay } from './opening'
+import { releaseExpiredVillagePiece } from './workpiece'
+import { recordSketch, sketch } from './sketchwork'
 import type { Career } from './career'
 import { requestFor, requestTier } from './customer-trade'
 import { designLevels, fullStanding, orderStanding } from './progression'
-import { forgeLevel, level, migrate } from './smithy'
+import { forgeLevel, level, migrate, types } from './smithy'
 import { reputation, river } from './transactions'
 
 // Times are visible play in milliseconds. Missing = not reached, null =
@@ -19,6 +22,21 @@ export type Milestones = {
 export function restoreProgress(state:Career) {
   const s = state.shop!
   restoreIdentity(state)
+  restoreFirstPay(state)
+  for (const item of s.items) {
+    releaseExpiredVillagePiece(s,item)
+    // Earlier Inventory regrinds replaced the pattern name with a plain
+    // appraisal. Repair only a documented pass on a surviving original.
+    const page=sketch(s,item.sketch)
+    if (!page?.last || item.name!==item.quality+' '+types[item.type] || !Array.isArray(item.history)) continue
+    const pass=item.history.find(h=>h.kind==='regrind' && h.after===item.results?.grind?.score)
+    if (!pass) continue
+    const prior=[page.best,page.last].find(v=>v?.id===item.id)
+    // A rise to Masterwork requires at least 78 on the first pass. A
+    // missing lower grade may have been capped by skill. Never guess it.
+    const previous=prior?.quality ?? (item.quality==='Masterwork' && pass.before>=78 ? 'Fine' : item.quality)
+    recordSketch(state,item,page.no,previous)
+  }
   if (s.xpCurve) {
     migrate(s)
     if (s.shift) recordMilestones(state)

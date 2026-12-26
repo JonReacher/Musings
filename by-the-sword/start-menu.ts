@@ -162,7 +162,7 @@ const guide = `<h2 data-topic="Start">Your first shift</h2>
 <p>To bring a blade home, open a reported sword, a named sword or either piece of a sold set in <strong>Collection</strong>. Pay the current owner in full or take credit for an extra 6 silver. Repay in <strong>Workshop → Accounts</strong>. Equip your heirloom or forge a companion with the same guard or pommel and pair them in <strong>Inventory → Matched sets</strong>.</p>
 
 <h2 data-topic="Career">Making a pair</h2>
-<p>Open <strong>Commissions → Matched sets</strong> to agree a price with Aldith for two daggers with matching guards. As an apprentice, deliver First Light to unlock sets.</p>
+<p>Once you can forge daggers (normally Smithing 10), Aldith may order two with matching guards. Apprentices must also deliver First Light. When her offer arrives, select <strong>Aldith</strong> in <strong>Trade → Inventory → Commissions</strong> and choose <strong>Review matched sets</strong>.</p>
 <p>To make a pair for stock, give two daggers or a sword and dagger matching guards or pommels. Select both in <strong>Inventory → Matched sets</strong> to compare offers. Your reputation in the buyer’s region is your standing there. At four standing, ask for more if both pieces are Fine or better.</p>
 <p>To improve a weak edge, look for <strong>Rework</strong> in Stock or Matched sets. Open the Forge and check the cost before confirming. One extra pass replaces the weakest section. You can gain up to 12 points or lose ground.</p>
 

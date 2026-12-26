@@ -1,4 +1,4 @@
-import { publicWork } from './identity'
+import { personalWork, publicWork } from './identity'
 import { knows, learn, welcomeClient, patronDrawing } from './discovery'
 import { fenIron, fenPremium } from './billets'
 import { answer, recordShowing, serviceTerms, validAudience, type Audience } from './influence'
@@ -352,7 +352,7 @@ export function requestFits(state:Career, terms:CustomerRequest) {
       if (item.quality !== 'Masterwork') faults.push('Needs Masterwork quality')
       if (!result || !result.suited) faults.push('Needs '+courses[terms.masterwork].target)
     }
-    if (terms.service && item.masterId) faults.push('Forge by hand for service')
+    if (terms.service && !personalWork(item)) faults.push('Forge by hand for service')
     if (terms.source && item.source !== terms.source) faults.push('Needs a Blackfen billet')
     if (terms.copy && item.id === terms.evidence?.itemId) faults.push('Bring a different sword')
     for (const fit of parts) {

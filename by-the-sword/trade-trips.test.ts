@@ -5,6 +5,15 @@ import { apprentice } from './apprenticeship'
 import { assistants, fire, hire, worker } from './assistants'
 import { names } from './atlas/roads'
 import { forge } from './campaign-fixture'
+import { access } from './customer-trade'
+import { sources } from './echoes'
+import { workshop } from './identity-fixture'
+import { witnesses } from './proving'
+import { repeat, portable } from './proving-fixture'
+import { collection } from './set-trade'
+import { shape } from './sketch-fixture'
+import { inscribe } from './sketches'
+import { produce } from './toolGoods'
 import { post } from './cashbook'
 import { buyLot, lotOffer, wharf } from './contacts'
 import { lots } from './craft'
@@ -163,6 +172,44 @@ assert.equal(sale.silver,15)
 advanceMinutes(sale,20)
 assert.equal(sale.silver,15)
 console.log('Protected stock, exact weapon, graded tool lots, fatigue, arrears, prepaid purchases and one sale passed')
+
+{
+  const c=workshop()
+  assert(hire(c,mira) && buyTransport(c,'horse') && buyTransport(c,'wagon'))
+  forge(c,3,[1,1,1,1])
+  assert(inscribe(c.shop,shape(3),'Two Rivers'))
+  const a=repeat(c), b=repeat(c)
+  assert(produce(c.shop,1,2))
+  const order=tripQuote(c,mira,'Acworth',{['item-'+a.id]:1,['item-'+b.id]:1,'tool-1':1})!
+  const before=c.silver
+  assert(dispatchTrip(c,order))
+  advanceMinutes(c,order.minutes-1)
+  assert(!c.cashSales && !c.customers.toolDays)
+  const saved=portable(c)
+  advanceMinutes(saved,1)
+  const after=portable(saved), day=after.shop!.day
+  assert.equal(after.silver,before+order.income)
+  const receipts=collection(after).filter(p=>p.sketch===1)
+  assert.equal(receipts.length,2)
+  assert.notEqual(order.lines[0].total,order.lines[1].total)
+  for (const line of order.lines.filter(l=>l.itemId)) {
+    const p=receipts.find(p=>p.id===line.itemId)!
+    assert.deepEqual([p.paid,p.day,p.client],[line.total,day,'Acworth traders'])
+    assert(sources(after).has(p.dealId+'/'+p.id))
+  }
+  assert(witnesses(after).has(1))
+  assert.equal(access(after,after.customers!.buyers.find(b=>b.id==='edwin')!),'')
+  assert.equal(after.customers!.toolDays![1],day)
+  assert.equal(after.shop!.identity!.utility,1)
+  assert(sources(after).has('first-lot-1/0'))
+  advanceMinutes(after,1440)
+  const again=tripQuote(after,mira,'Acworth',{'tool-1':1})!
+  assert(dispatchTrip(after,again))
+  advanceMinutes(after,again.minutes)
+  assert.equal(after.customers!.toolDays![1],day)
+  assert.equal(after.cashSales!.length,2)
+  console.log('A mixed rider sale retained each discounted weapon bid, the first horseshoe sale and one payment across reload')
+}
 
 for (const hour of [1424,1425,1426]) {
   const paid = start()

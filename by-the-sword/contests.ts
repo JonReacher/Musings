@@ -85,7 +85,7 @@ function resolve(state:Career, c:Contest):Result {
     b && b !== owner && b.id !== 'wren' && (b.id !== 'beorn' || patrolmanHome(state)) &&
     b.town === c.town && b.stage === stage)
   const mark = sword.results?.[stage]?.score
-  const witness = local && mark != null && Number.isFinite(mark) && mark >= 0 && mark <= 100 ?
+  const witness:Witness | undefined = local && mark != null && Number.isFinite(mark) && mark >= 0 && mark <= 100 ?
     {id:local.id,name:local.name,stage,score:mark} : undefined
   return {outcome,spent:entryFee,score,length:values[0],recovery,...(witness && {witness})}
 }
