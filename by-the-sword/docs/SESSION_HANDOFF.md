@@ -1,7 +1,7 @@
 # By The Sword · Current handoff
-## Gameplay expansion · Phase 3 · Reputation and professional identity · 2026-12-25
+## Gameplay expansion · Phase 3 · Reputation and professional identity · 2026-12-26
 
-Started `phase-3-professional-identity` from main at `f922f13`. The last verified numbered session remains **36 · Integration**. [Phase 3](GAME_DESIGN.md#reputation-and-professional-identity) is the current expansion change. No numbered sandbox, UX or debug session is active. The branch is local and unpublished.
+Started `phase-3-professional-identity` from main at `f922f13`. The last verified numbered session remains **36 · Integration**. [Phase 3](GAME_DESIGN.md#reputation-and-professional-identity) is the current expansion change. No numbered sandbox, UX or debug session is active. The Phase 3 release integrates `32f9a65` with [illustrated blueprints](https://github.com/JonReacher/Musings/pull/79) from main at `c2575c7`.
 
 | Progress | Current state |
 | --- | --- |
@@ -10,10 +10,21 @@ Started `phase-3-professional-identity` from main at `f922f13`. The last verifie
 | People | The same 150 people can meet either smith. Referrals, visits, weekly means, trust, examples and events can change who approaches. A collector may attach material to a delivery or offer a drawing for a different Masterwork. Only received business and past transactions are visible. |
 | Saves | [Version 14](CAREER_INTERFACES.md#reputation-and-professional-identity--2026-12-25) preserves agreements, hands in progress, prices, market rights and designs. Seed overall recognition from earlier regional standing. Historical craft and family totals start empty. |
 | Verification | Build, all 48 simulations, assets, controller units and nine focused Chromium scripts passed. The [comparison](CAREER_PACING.md#phase-3-with-different-manufacturing-histories) covers 56 histories across eight seeds. [Browser checks](../identity.browser.test.cjs) cover the record, collector exchange, acceptance and reload. See the [log](DEVELOPMENT_LOG.md#2026-12-25--gameplay-expansion-phase-3--reputation-and-professional-identity--f922f13). |
+| Illustrated work | The Craft exchange, archive and Phase 3 collector offers share 210 exact-style illustrations. Enlarge a drawing for free before committing to an exchange. |
 | Remaining checks | No known blocker. Balance with players, physical controllers and the full historical browser catalogue remain open. Watch ordinary knife requests in mature workshops and how often collectors bring rare stock. |
-| Next action | Keep the branch unmerged and unpublished pending review. For balance feedback, run the [three-occupied-places comparison](CAREER_PACING.md#phase-3-with-different-manufacturing-histories) in both starts. When [Phase 4](GAMEPLAY_EXPANSION.md#phase-4--living-world--weapon-outcomes) is requested, first trace one delivered weapon’s item and deal IDs from [provenance](../provenance.ts) through an existing [contest](../contests.ts) and reload. Check for exactly one report and award before adding outcomes. |
+| Next action | For balance feedback, run the [three-occupied-places comparison](CAREER_PACING.md#phase-3-with-different-manufacturing-histories) in both starts. When [Phase 4](GAMEPLAY_EXPANSION.md#phase-4--living-world--weapon-outcomes) is requested, first trace one delivered weapon’s item and deal IDs from [provenance](../provenance.ts) through an existing [contest](../contests.ts) and reload. Check for exactly one report and award before adding outcomes. |
 
-## Previous pass · Phase 2 · Exploration and technical discovery · 2026-12-25
+## Previous pass · Illustrated blueprints · 2026-12-26
+
+Started from `f922f13` on `by-the-sword/illustrated-blueprints`. Last verified numbered session **36 · Integration**. No numbered session is active. This presentation update left [expansion](GAMEPLAY_EXPANSION.md) progress at Phase 2.
+
+| Progress | Current state |
+| --- | --- |
+| Craft exchange | Inspect a local drawing, visiting offer or private lesson for free. Buying and trading still require confirmation. |
+| Blueprint archive | Browse known styles by weapon, including both training variants. Newest acquisitions appear first. Each drawing shows its source and readiness. Save format and Forge rules are unchanged. |
+| Verification | Build, 47 simulation suites, assets, controller units and focused Chromium checks passed. Verified 210 distinct images in a restored archive and layouts down to 320 px. No known blocker. Physical phones, controllers and player feedback remain open. |
+
+## Previous pass · Gameplay expansion · Phase 2 · Exploration and technical discovery · 2026-12-25
 
 Started on `work` at `7840ab0`. Last verified numbered session **36 · Integration**. The [expansion](GAMEPLAY_EXPANSION.md) is a separate sequence. This pass covers [Phase 2](GAME_DESIGN.md#exploration-and-technical-discovery) only. No numbered sandbox, UX or debug session is active.
 
@@ -23,7 +34,7 @@ Started on `work` at `7840ab0`. Last verified numbered session **36 · Integrati
 | Discovery | Buy a drawing before you can use it, give up a signed weapon for instruction or keep silver for a rare shipment. Only usable known parts appear at the Forge. The archive records acquisition. A rumour gives no appointment or marker. |
 | Saves | [Version 14](CAREER_INTERFACES.md#exploration-and-technical-discovery--2026-12-25) retains old trading rights, paired styles, travel and paid work. New careers save each style, grant, barter and claim. A lot moves from stock into reserved work once. |
 | Verification | Build, 47 simulation suites, assets, controller units and five focused Chromium journeys passed. [Simulation](../discovery.test.ts) and [Chromium](../discovery.browser.test.cjs) cover earned rights, one-lot offers, early drawings, reloading and the journey to a new market. See the [log](DEVELOPMENT_LOG.md#2026-12-25--gameplay-expansion-phase-2--exploration-and-technical-discovery--7840ab0) for the checks. No known blocker. Human pacing and physical controller checks remain open. |
-| Follow-up | [Phase 3](#gameplay-expansion--phase-3--reputation-and-professional-identity--2026-12-25) builds on the four places and earned rights. |
+| Follow-up | [Phase 3](#gameplay-expansion--phase-3--reputation-and-professional-identity--2026-12-26) builds on the four places and earned rights. |
 
 ### Phase 2 playtest still open
 

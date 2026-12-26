@@ -36,3 +36,21 @@ for(const {id,portraitBasis} of buyers){
   assert.equal(portraits.has(id+'.webp'),portraitBasis!=='Proposed','Check portrait assignment for '+id)
 }
 console.log('Buyer portraits:',buyers.filter(b=>portraits.has(b.id+'.webp')).length)
+
+// Each family, slot and style has its own file, including both Tier I variants.
+const {partName} = require('./partNames.ts')
+const drawings = path.join(root,'blueprints')
+const expected = []
+for (const [type,count] of [4,3,3,4,3,4].entries()) {
+  for (let slot=0; slot<count; slot++) for (let part=1; part<=10; part++) {
+    const name = [type,slot,part].join('-')+'.webp'
+    assert(partName(type,slot,part),name)
+    const image = fs.readFileSync(path.join(drawings,name))
+    assert.equal(image.toString('ascii',0,4),'RIFF',name)
+    assert.equal(image.toString('ascii',8,12),'WEBP',name)
+    assert.equal(image.readUInt32LE(4)+8,image.length,name)
+    expected.push(name)
+  }
+}
+assert.deepEqual(fs.readdirSync(drawings).sort(),expected.sort())
+console.log('Blueprint cards:',expected.length)

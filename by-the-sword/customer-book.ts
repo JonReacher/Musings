@@ -1,5 +1,6 @@
 import { knows } from './discovery'
 import { drawingName } from './exchange'
+import { blueprint } from './exchange-book'
 import { treatment } from './rare-stock'
 import { barterRequest, barterStock } from './customer-trade'
 import { received } from './commission-slots'
@@ -138,10 +139,10 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
     const handover = quotes.some(q=>q.paid>=q.value) || (b.accepted && fits.some(f=>!f.reason))
     const lesson=b.visit?.lesson
     const exchange=lesson && !knows(s,lesson.type,lesson.slot,lesson.part) && request && !premium && preferredItem==null ?
-      '<section class="customerRequest"><b>Instead of payment · '+drawingName(lesson.type,lesson.slot,lesson.part)+'</b>'+
+      '<section class="customerRequest collectorLesson"><div><b>Instead of payment · '+drawingName(lesson.type,lesson.slot,lesson.part)+'</b>'+
       '<div>Give up one signed '+types[lesson.type].toLowerCase()+' Masterwork of your own. This closes the request.</div>'+
       (barterStock(state,b).map(item=>'<button data-barter="'+item.id+'">Trade #'+item.id+' · '+item.value+' silver value</button>').join('') ||
-        '<div class="requestWhy">Bring a free, unequipped piece. You can still take the paid job.</div>')+'</section>' : ''
+        '<div class="requestWhy">Bring a free, unequipped piece. You can still take the paid job.</div>')+'</div></section>' : ''
     const choices = handover ? audiences(state,b) : []
     const witness = handover ? witnessPicker(state,b,choices) : ''
     const name = escape(b.name)
@@ -200,6 +201,10 @@ export function customerBook(state:Career, changed:()=>boolean, start:Buyer, pre
         ${!request && !reason && returnDay(b) > state.shop!.day ?
           '<p class="requestWhy">Next request on day '+returnDay(b)+'.</p>' : ''}
       </div>`
+    if (exchange && lesson) {
+      const title=drawingName(lesson.type,lesson.slot,lesson.part)
+      book.querySelector('.collectorLesson')!.prepend(blueprint(lesson,title,'Offered by '+b.name+' in exchange for a Masterwork'))
+    }
     loadBuyerPortraits(book)
     book.querySelector<HTMLButtonElement>('#closeCustomers')!.onclick = () => book.close()
     for (const button of book.querySelectorAll<HTMLButtonElement>('[data-barter]')) button.onclick=()=>{

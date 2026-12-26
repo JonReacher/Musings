@@ -40,3 +40,69 @@
   #exchangeBook article div{flex-basis:100%}
   #exchangeBook button,#exchangeBook select{padding:7px;max-width:100%}
 }
+
+/* The drawing is a separate control so even an unaffordable offer can be inspected. */
+:is(#exchangeBook,#customerBook) button.blueprint {
+  display:flex;flex-direction:column;align-items:stretch;min-width:0;padding:0;
+  border:0;background:transparent;cursor:zoom-in;text-align:left;overflow-wrap:anywhere;
+}
+:is(#exchangeBook,#customerBook) .blueprint img,.blueprintView img {
+  display:block;width:100%;height:auto;aspect-ratio:384/341;object-fit:contain;
+}
+#customerBook .collectorLesson {
+  display:grid;grid-template-columns:min(24%,144px) minmax(0,1fr);
+  align-items:center;gap:14px;overflow-wrap:anywhere;
+}
+#customerBook .collectorLesson button.blueprint {align-self:start}
+#customerBook .collectorLesson [data-barter] {max-width:100%;white-space:normal}
+@media(max-width:540px){
+  #customerBook .collectorLesson {grid-template-columns:1fr;gap:8px}
+  #customerBook .collectorLesson button.blueprint {width:min(144px,100%);justify-self:center}
+}
+#exchangeBook article .blueprint{flex:0 0 144px}
+#exchangeBook article:has(.blueprint) select{max-width:26%}
+#exchangeBook .blueprint:is(:hover,:focus-visible){outline-offset:2px}
+#exchangeBook .archiveHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#exchangeBook .archiveHeading select{max-width:100%}
+#exchangeBook .drawingGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 14px;padding:4px}
+#exchangeBook .drawingGrid button{
+  padding-bottom:10px;background:#17130f;border:1px solid #715432;
+  font:17px/1.2 "EB Garamond",Georgia,serif;
+}
+#exchangeBook .drawingGrid :is(b,span,em){padding:0 10px}
+#exchangeBook .drawingGrid b{margin:9px 0 4px;color:#ffe4b1;font-size:19px}
+#exchangeBook .drawingGrid span{flex:1;color:#d1bea4}
+#exchangeBook .drawingGrid em{margin-top:6px}
+#exchangeBook .drawingGrid .ready{color:#bfda9c}
+dialog.blueprintView{
+  width:min(416px,94vw);max-height:94dvh;overflow:auto;box-sizing:border-box;
+  background:#211b14;color:#f4dfbc;border:1px solid #b68b52;padding:15px;
+  font:19px/1.25 "EB Garamond",Georgia,serif;overflow-wrap:anywhere;
+}
+.blueprintView::backdrop{background:#080503ce}
+.blueprintView img{max-height:60dvh;margin-bottom:14px}
+.blueprintView p{margin:5px 0 0;color:#dac3a0}
+.blueprintView button{
+  float:right;margin:0 0 8px 10px;padding:10px 16px;border:1px solid #ad874f;
+  background:#46301d;color:#ffe4b1;font:inherit;cursor:pointer;
+}
+@media(max-width:760px){
+  #exchangeBook .drawingGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+  #exchangeBook article:has(.blueprint){display:grid;grid-template-columns:36% minmax(0,1fr);gap:8px 12px}
+  #customerBook .collectorLesson {
+  display:grid;grid-template-columns:min(24%,144px) minmax(0,1fr);
+  align-items:center;gap:14px;overflow-wrap:anywhere;
+}
+#customerBook .collectorLesson button.blueprint {align-self:start}
+#customerBook .collectorLesson [data-barter] {max-width:100%;white-space:normal}
+@media(max-width:540px){
+  #customerBook .collectorLesson {grid-template-columns:1fr;gap:8px}
+  #customerBook .collectorLesson button.blueprint {width:min(144px,100%);justify-self:center}
+}
+#exchangeBook article .blueprint{grid-row:1 / span 3;align-self:center}
+  #exchangeBook article:has(.blueprint) select{max-width:100%}
+  #exchangeBook article:has(.blueprint) :not(.blueprint):is(button,select){grid-column:2}
+  #exchangeBook .drawingGrid :is(b,span,em){padding:0 6px}
+  #exchangeBook .drawingGrid b{font-size:17px}
+  #exchangeBook .drawingGrid button{font-size:16px}
+}
