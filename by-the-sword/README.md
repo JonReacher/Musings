@@ -181,7 +181,9 @@ Try the tab-local saves at `/recommended.html` and `/first-light.html` on the de
 
 Open **World map & gifts** and travel from Acworth to Wulfhamstead. Nell greets you at her Woolford stall. During the buying lesson, choose **Other business** for her regular stall. **Gifts & letters** shows the courier terms. The journey takes 3 hours 24 minutes. Talking costs no extra time. Select Wulfhamstead again while there to see Nell or use the satchel to choose another town. Escape or B backs out one layer at a time.
 
-Run `node portraits.browser.test.cjs` for the master and Lady Mara. It checks the [six lesson portraits](docs/GAME_DESIGN.md#the-master-blacksmith), walks through **From ore to sale**, replays all three lessons and compares the controls and timing targets with a paid dagger at the same Smithing level. Set `PASS_SHOTS` to a local directory to save the comparisons. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
+See the [full portrait sheets](docs/portrait-sheets/README.md) for the cast and export instructions. Run `node portrait-assets.browser.test.cjs` to check every character image and the missing-art fallbacks.
+
+The historical `node portraits.browser.test.cjs` covers the master and Lady Mara. It checks the [six lesson portraits](docs/GAME_DESIGN.md#the-master-blacksmith), walks through **From ore to sale**, replays all three lessons and compares the controls and timing targets with a paid dagger at the same Smithing level. Set `PASS_SHOTS` to a local directory to save the comparisons. Run `node integrated.browser.test.cjs` for Iven, Nell, interrupted travel and recovery from a lost sword. See the [River Gate measurements](docs/INTEGRATED_PASS.md) for the laptop check.
 
 ### Wren, Wulfric and Second Watch
 

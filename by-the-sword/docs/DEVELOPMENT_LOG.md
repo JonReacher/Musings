@@ -1532,3 +1532,11 @@ Integrated the Phase 3 branch with the main release containing [illustrated blue
 - The combined build, 48 simulations, workshop asset checks including 210 blueprints and 150 portraits, and gamepad units passed.
 - [Discovery](../discovery.browser.test.cjs) passed in Chromium, including narrow layouts, variant ownership and free enlargement. [Professional identity](../identity.browser.test.cjs) checked free viewing of a collector’s exact offer, cancelling and confirming the exchange, and the same drawing in the archive after reload.
 - The main workflow builds and publishes the release. Check the deployment revision and the public game, including both openings and a fully learned archive. Physical-device checks and player feedback remain open.
+
+## 2026-12-26 · Character portraits
+
+Started at `b8cf464` on `by-the-sword/medieval-portraits`. Replaced all 163 files in [textures/portraits](../textures/portraits/) and kept the [12 full sheets and export instructions](portrait-sheets/README.md). The first nine cover 145 buyers. Sheet 10 adds Iven, Mara, Nell, Wren, Wulfric and the master. Sheet 11 covers the six assistants. Sheet 12 follows the hammer and dagger lessons through instruction, success and a miss. Updated the roster, artwork references and guide. No change to game logic, saves or numbered progress.
+
+**Passed.** Build, 48 simulations, asset and gamepad checks, whitespace checks, [portrait browser test](../portrait-assets.browser.test.cjs) and [received work](../received-work.browser.test.cjs). Confirmed every WebP differs from the starting revision, has its previous dimensions and matches the copy in dist. Checked 163 unique images, both missing-image paths and the unmodified nine approved sheets. Viewed the assistant roster, Osric on the commission board, the master’s opening and his workshop cue in Chromium.
+
+**Outstanding.** Five older browser scripts timed out waiting for navigation. Dialogue looked for `#reviewOffers` on entry, assistants for Perks under `.deskNav`, contacts and integrated for `#advice`, and portraits for `#brief0`. These tests do not cover the full current workflow. The focused checks used Assistants, Commissions and the guided opening. Hardware playtesting remains open. For future art, start by comparing the new subject to Earl on Sheet 1 and checking the small and full portraits in game.

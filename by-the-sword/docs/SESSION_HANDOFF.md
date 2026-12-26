@@ -1,4 +1,16 @@
 # By The Sword · Current handoff
+## Character portraits · 2026-12-26
+
+Started `by-the-sword/medieval-portraits` at `b8cf464` after the Phase 3 publication. Last verified numbered session **36 · Integration**. This art update leaves Phase 3 current. No numbered session is active.
+
+| Progress | Current state |
+| --- | --- |
+| Artwork | [12 full sheets](portrait-sheets/README.md) supply 150 buyers, six assistants and seven views of the master. Preserve the file IDs and Sheet 9’s first-row choices. |
+| Scope | Replaced 163 WebPs. The game still requests one portrait per appearance. Save version 14, controls and gameplay are unchanged. |
+| Checks | Build, 48 simulations, asset and controller checks, [portrait decoding and fallbacks](../portrait-assets.browser.test.cjs) and [received work](../received-work.browser.test.cjs) passed. Verified portraits in both openings. |
+| Remaining checks | Five older browser scripts still wait for earlier menu controls. See the [log](DEVELOPMENT_LOG.md#2026-12-26--character-portraits). No known portrait blocker. |
+| Next action | For portrait review, start Learn with the master and compare the opening and first teaching cue against Sheets 10 and 12. For the next expansion, follow the Phase 4 trace below. |
+
 ## Gameplay expansion · Phase 3 · Reputation and professional identity · 2026-12-26
 
 Started `phase-3-professional-identity` from main at `f922f13`. The last verified numbered session remains **36 · Integration**. [Phase 3](GAME_DESIGN.md#reputation-and-professional-identity) is the current expansion change. No numbered sandbox, UX or debug session is active. The Phase 3 release integrates `32f9a65` with [illustrated blueprints](https://github.com/JonReacher/Musings/pull/79) from main at `c2575c7`.

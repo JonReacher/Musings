@@ -37,7 +37,7 @@ For example, Earl may need a straight knife to open grain sacks. On another visi
 
 ## Buyer portraits
 
-In **Commissions → Customers**, all 150 buyers have portraits. [Iven](../textures/portraits/iven.webp), [Lady Mara](../textures/portraits/mara.webp), [Nell](../textures/portraits/nell.webp), [Wren](../textures/portraits/wren.webp) and [Wulfric](../textures/portraits/wulfric.webp) keep their original artwork. The sheets below each read left to right, six across. Select a name to see the full portrait.
+In **Commissions → Customers**, all 150 buyers have portraits. Browse the [full sheets](portrait-sheets/README.md) or select a name below for the individual game portrait. [Sheet 10](portrait-sheets/Sheet-10.png) shows [Iven](../textures/portraits/iven.webp), [Lady Mara](../textures/portraits/mara.webp), [Nell](../textures/portraits/nell.webp), [Wren](../textures/portraits/wren.webp) and [Wulfric](../textures/portraits/wulfric.webp) with the master blacksmith. Sheets 1–9 below read left to right, six across.
 
 | No. | Sheet 1 | Occupation | Sheet 2 | Occupation |
 | --- | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ Sheet 9 supplies Meriel and the current portraits of Adela, Alys, Guthlac, Sir L
 
 Look for Beorn as **Iven’s patrolman**, Wystan as **Mara’s brother** and Hereward as **Royal Steward**. All three keep their story names. King Edric of Eorlstan and King Markus of Thornburh are different buyers.
 
-The [roster](../roster.ts) uses `portraitBasis` from [the profiles](CHARACTERS.json). The five original portraits are marked `Approved`. Each later portrait records its sheet number. Every WebP uses the saved buyer ID as its filename. Use the [portrait guide](GAME_DESIGN.md#meeting-someone) for the next sheet.
+The [roster](../roster.ts) uses `portraitBasis` from [the profiles](CHARACTERS.json). Each profile records the sheet number for the active portrait. Every WebP uses the saved buyer ID as its filename. Use the [portrait guide](GAME_DESIGN.md#meeting-someone) for the next sheet.
 
 ## Farm and woodland (12)
 
