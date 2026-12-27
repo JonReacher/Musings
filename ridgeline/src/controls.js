@@ -1,7 +1,6 @@
 import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
 import {neutral} from './sim.js'
-import {sector} from './orders.js'
 import {hints,padStatus} from './menu.js'
 import {readPad,dpadPress,padGroup,padBindings,pulse} from './gamepad.js'
 import {quickOrder} from './command-target.js'
@@ -47,6 +46,7 @@ export class Controls{
   }
   resetPad(){
     this.padSprint=false;this.sticks=[0,0,0,0];this.previousAxes=this.sticks;this.padButtons=[]
+    this.runWindow=0;this.runReady=false;this.clearHold=null
     this.padWait=0;this.padDir=''
   }
   reset(){
@@ -55,11 +55,13 @@ export class Controls{
   }
   suspend(){
     this.reset();this.app.tapFire=false
+    this.app.mapUI?.cancelFlick()
     this.waitNeutral=this.padIndex!=null
     this.cancelPadAction()
   }
   cancelPadAction(){
     const app=this.app
+    app.mapUI?.cancelFlick()
     if(app.radial?.active&&app.radial.source==='pad')app.radial.close()
     if(app.screen==='editor'&&app.pad&&app.editor.drag)app.editor.abortDrag()
   }
@@ -144,9 +146,11 @@ export class Controls{
     }
     if(movement.has(code)||code.startsWith('Key')||code.startsWith('Digit'))e.preventDefault()
     if(e.repeat)return
-    if(!app.radial?.active||code!=='Space')this.keys.add(code)
+    // Map confirmation and wheel shortcuts must not turn into a shot,
+    // sidestep or camera movement if still held when the overlay closes.
+    if(live&&!app.radial?.active||code.startsWith('Shift'))this.keys.add(code)
     if(/^Digit[123]$/.test(code)){app.setGroup(+code.at(-1)-1);return}
-    if(code==='KeyQ'){app.radial.toggle('key');return}
+    if(code==='KeyQ'){if(live)app.radial.toggle('key');else app.mapUI.nextPage();return}
     if(app.radial?.active){
       if(code==='KeyR')app.radial.nextPage()
       else if(code==='KeyV')app.radial.configure()
@@ -156,13 +160,17 @@ export class Controls{
     }
     if(code==='Tab'||code==='KeyM'){app.toggleMap();return}
     if(!live){
-      if(code==='KeyR')app.order('moveRoute')
-      if(code==='Backspace'){e.preventDefault();app.order('undoPoint')}
-      if(code==='KeyG')app.order('go')
-      if(code==='KeyT')app.order('roe')
-      if(code==='KeyH')app.hold()
+      const ui=app.mapUI
+      if(code==='KeyR')ui.issue('moveRoute')
+      if(code==='KeyX')ui.issue('route')
+      if(code==='Backspace'){e.preventDefault();ui.issue('undoPoint')}
+      if(code==='KeyG')ui.issue('go')
+      if(code==='KeyV')ui.issue('stage')
       if(code==='KeyF')app.order('mark')
-      if(code==='Space'||code==='Enter'){e.preventDefault();app.mapUI.issue(e.shiftKey)}
+      if(code==='KeyY')ui.nextPage()
+      if(code==='KeyZ')ui.toggleZoom()
+      if(code.startsWith('Arrow'))ui.select({ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3}[code])
+      if(code==='Space'||code==='Enter'){e.preventDefault();ui.issue(e.shiftKey?'route':undefined)}
       return
     }
     if(code==='KeyC'||code==='ControlLeft'||code==='ControlRight')this.crouch=!this.crouch
@@ -172,6 +180,8 @@ export class Controls{
     if(code==='KeyT')app.order('roe')
     if(code==='KeyG')app.order('go')
     if(code==='KeyF')app.order('mark')
+    if(code==='KeyZ')this.identify()
+    if(code==='Backspace'){e.preventDefault();app.command('clearSync',app.group)}
     if(code==='KeyP')app.pause()
     if(code==='KeyL')this.lock(true)
   }
@@ -234,7 +244,6 @@ export class Controls{
       i.fire=!!(this.mouseFire||k('Space')||p[7]&&!this.fireBlocked)
       i.aim=!!(this.mouseAim||p[6]&&!this.aimBlocked)
       if(i.z<.1)this.padSprint=false
-      else if(p[10]&&!this.moveBlocked)this.padSprint=true
       i.sprint=!!(k('ShiftLeft')||k('ShiftRight')||this.padSprint)
       const gain=(i.aim?.48:1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
       this.look((turn(h)*2.83*app.settings.pad+(k('ArrowRight')-k('ArrowLeft'))*1.95)*gain,
@@ -322,13 +331,45 @@ export class Controls{
     const {sim,side,group}=this.app
     return quickOrder(sim,side,group,this.yaw,this.pitch)
   }
-  fieldPad(press,direction){
+  identify(){
+    const app=this.app,point=app.target()
+    if(point.id==null)return app.feedback('Aim at a visible guard to assign an ID')
+    app.command('identify',app.group,'identify',point)
+  }
+  // Sprint requires two deliberate forward pushes. A missed ID or a single
+  // push out of cover can never turn into an accidental sprint.
+  stride(z,dt){
+    this.runWindow=Math.max(0,this.runWindow-dt)
+    if(z>-.25)this.runReady=true
+    if(z>-.1)this.padSprint=false
+    if(this.runReady&&z<-.77){
+      this.padSprint=this.runWindow>0
+      this.runWindow=this.padSprint?0:.36
+      this.runReady=false
+    }
+  }
+  fieldPad(press,direction,dt){
     const app=this.app,{quick,mark}=padBindings(app.settings)
+    this.stride(this.sticks[1],dt)
+    if(this.clearHold!=null){
+      if(!this.padButtons[10]||direction||press(7))this.clearHold=null
+      else if((this.clearHold+=dt)>=.55){
+        this.clearHold=null
+        app.command('clearSync',app.group)
+      }
+    }
     if(press(1))this.crouch=!this.crouch
     if(press(0))app.command('interact')
     if(press(2))app.command('reload')
     if(press(7)&&!this.fireBlocked)app.shotTap()
-    if(press(3))app.order('go')
+    if(press(10)){
+      const plan=app.sim.sync[app.side]
+      if(app.target().id==null&&plan.targets.some(t=>t.mask & (app.group||3))){
+        this.clearHold=0
+        app.feedback('Hold LS off target to clear selected IDs')
+      }else this.identify()
+    }
+    else if(press(3))app.order('go')
     else if(press(mark))app.order('mark')
     else if(press(quick)){
       const order=this.quick()
@@ -350,20 +391,20 @@ export class Controls{
     }
     const live=app.screen==='game',map=app.screen==='map'
     // Ignore held controls on exit, including the exact frame we close the
-    // wheel or map. LS click starts a route on the map and sprints in play.
-    const free=!app.radial?.active&&!press(4)&&!app.waiting
+    // wheel or map. The map's planning wheel is permanently on screen.
+    const free=!app.radial?.active&&!(live&&press(4))&&!app.waiting
     const inField=live&&free,inMap=map&&free
     this.mapLeftBlocked=Math.hypot(axes[0],axes[1])>.1&&(!inMap||this.mapLeftBlocked)
     this.mapRightBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inMap||this.mapRightBlocked)
     this.fireBlocked=b[7]&&(!inField||this.fireBlocked)
-    // LT already held to aim can resume. A tool change begun on the map
+    // LT already held to aim can resume. Fine aiming begun on the map
     // must not raise the rifle when the player closes the map.
     this.aimBlocked=b[6]&&(this.aimBlocked||!inField&&press(6))
     this.lookBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inField||this.lookBlocked)
-    this.moveBlocked=(b[10]||Math.hypot(axes[0],axes[1])>.1)&&(!inField||this.moveBlocked)
+    this.moveBlocked=Math.hypot(axes[0],axes[1])>.1&&(!inField||this.moveBlocked)
     this.padButtons=b
     this.sticks=[this.moveBlocked?0:axes[0],this.moveBlocked?0:axes[1],this.lookBlocked?0:axes[2],this.lookBlocked?0:axes[3]]
-    if(!inField)this.padSprint=false
+    if(!inField){this.padSprint=false;this.runReady=false;this.runWindow=0;this.clearHold=null}
     if((live||map)&&press(9))app.pause()
     else if((live||map)&&app.waiting){if(app.radial.active)app.radial.close()}
     else if(app.radial?.active){
@@ -371,23 +412,17 @@ export class Controls{
       else if(off(4))app.radial.release('pad')
     }else if(live||map){
       if(press(8)||map&&press(1))app.toggleMap()
-      else if(press(4)){
+      else if(map){
+        if(direction===14||direction===15)this.selectPair(direction)
+        app.mapUI.pad(axes,b,press,off,direction,dt,this.mapLeftBlocked,this.mapRightBlocked)
+      }else if(press(4)){
         app.radial.toggle('pad',prior)
         // Include a simultaneous recipient, cancel or Stage. The opening LB
         // itself must not be interpreted as a second press to confirm.
         if(app.radial.active)app.radial.pad(axes,i=>i!==4&&press(i),off,direction)
       }else{
         if(direction===14||direction===15)this.selectPair(direction)
-        if(map){
-          app.mapUI.move(axes,dt,this.mapLeftBlocked,this.mapRightBlocked)
-          if(press(5))app.order('mark')
-          else if(press(10))app.order('moveRoute')
-          else if(press(11))app.order('undoPoint')
-          else if(press(0)||press(2))app.mapUI.issue(press(2))
-          else if(press(3)||press(7)||press(6))app.mapUI.cycle(press(6)?-1:1)
-          else if(direction===12)app.order('roe')
-          else if(direction===13)app.hold()
-        }else this.fieldPad(press,direction)
+        this.fieldPad(press,direction,dt)
       }
     }else if(app.screen==='layout'&&app.wheelEditor.pad?.(axes,b,press,off,dt)){
       this.was=b;return
@@ -398,7 +433,6 @@ export class Controls{
       if(press(1)||press(9)&&app.screen==='pause')app.back()
       else if(press(0))this.pressNav()
       else if(press(3)&&app.screen==='menu')app.action('controls')
-      else if(app.screen==='layout'&&Math.hypot(axes[2],axes[3])>.5)app.wheelEditor.padPick(sector(axes[2],axes[3]))
       else{
         if(axes[3])$('#screen').scrollTop+=axes[3]*dt*800
         const d=b[12]||axes[1]<-.58?'Up':b[13]||axes[1]>.58?'Down':b[14]||axes[0]<-.58?'Left':b[15]||axes[0]>.58?'Right':''

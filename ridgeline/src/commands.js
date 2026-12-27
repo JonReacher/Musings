@@ -1,11 +1,12 @@
-import {actions,targeted,draftEdits,MAX_STOPS,sameRoute,canStage,stagedLabel} from './orders.js'
+import {actions,targeted,draftEdits,MAX_STOPS,sameRoute,canStage,stagedLabel,hasRoute,routeRule,canChangeStop} from './orders.js'
+import {identify,clearSync,dropSyncPair} from './sync.js'
 import {groups,leaders,names,sanitizePoint,formations,roes,cycle,groupOf,eye,seesGuard,focusShot} from './sim.js'
 import {pos,dist2} from './world.js'
 import {coverSpot,flankPoint,waypoint} from './tactics.js'
 
 const moves=['move','moveRoute','slip','push','flankL','flankR','cover']
 const replaces=[...moves,'hold','follow','watch','suppress','focus']
-const copyRoute=points=>points.map(p=>pos(p.x,p.z))
+const copyRoute=points=>points.map(({x,z,recon})=>recon?{x,z,recon:true}:{x,z})
 export function liveSoldiers(sim,side,group){
   return sim.squads[side].filter(a=>a.hp>0&&(!group||groupOf(a)===group-1))
 }
@@ -30,17 +31,24 @@ function reachable(w,actors,points){
 }
 
 function editDraft(w,o,actors,cmd,loc){
-  if(cmd==='route'){
-    if(o.draft.length>=MAX_STOPS)return 'Six waypoints per pair'
+  if(cmd==='route'||cmd==='recon'){
     const stop=waypoint(w,loc)
     if(!stop)return 'That position is blocked'
     const prev=o.draft.at(-1)
+    if(canChangeStop(o,cmd,stop)){
+      if(cmd==='recon')prev.recon=true
+      else delete prev.recon
+      return ''
+    }
+    if(o.draft.length>=MAX_STOPS)return 'Six waypoints per pair'
     if(prev&&dist2(prev,stop)<.25)return 'Choose a different waypoint'
     if(!reachable(w,prev?[prev]:actors,[stop]))return 'No route to that position'
+    if(cmd==='recon')stop.recon=true
+    o.draftRoe=routeRule(o)
     o.draft.push(stop)
-  }else if(!o.draft.length)return 'No planned stops'
+  }else if(!o.draft.length&&!(cmd==='clearDraft'&&o.draftRoe))return 'No planned stops'
   else if(cmd==='undoPoint')o.draft.pop()
-  else o.draft=[]
+  else{o.draft=[];o.draftRoe=null}
   return ''
 }
 
@@ -70,11 +78,17 @@ function planMove(sim,o,actors,cmd,loc,staged){
     list.push(goal)
   }
   if(!reachable(w,actors,list))return {error:'No route to that position'}
-  return {list,spots}
+  return {list,spots,roe:staged?.roe??routeRule(o)}
 }
 
-function startMove(o,actors,cmd,{list,spots}){
-  if(cmd==='moveRoute'&&sameRoute(o.draft,list))o.draft=[]
+function startMove(o,actors,cmd,{list,spots,roe}){
+  if(cmd==='moveRoute'){
+    // An edited plan survives the execution of an older frozen copy, even
+    // if the only change was the travel rule or a recon stop.
+    if(sameRoute(o.draft,list)&&routeRule(o)===roe){o.draft=[];o.draftRoe=null}
+    if(o.preSync!=null)o.preSync=roe
+    else o.roe=roe
+  }
   if(cmd==='slip'){o.sneak=true;o.roe='hold'}
   if(cmd==='push'){o.sneak=false;o.roe='free'}
   if(cmd==='cover')o.sneak=true
@@ -133,19 +147,32 @@ export function focusTarget(sim,lead,loc){
 
 // Resolve intent in the authoritative simulation. A guest can press Down
 // twice or change fire rules before the first state update arrives.
-export const commandTypes=['reload','interact','order','standby','quick','toggleHold']
+export const commandTypes=['reload','interact','order','standby','quick','toggleHold','identify','clearSync','planRoe']
 export function applyCommand(sim,side,type,args){
   if(sim.status!=='live'||!Array.isArray(args)||!commandTypes.includes(type))return
   if(type==='reload'){sim.reload(side);return}
   if(type==='interact'){sim.interact(side);return}
   const [group,id,p,queue]=args
-  if(![0,1,2].includes(group))return
+  if(![0,1,2].includes(group)||!sim.players[side])return
   if(type==='toggleHold')return sim.order(side,group,holdOrder(sim,side,group))
+  if(type==='clearSync')return clearSync(sim,side,group)
+  if(type==='planRoe'){
+    if(typeof id!=='string'||!Object.hasOwn(roes,id))return false
+    if(!sim.players[side].hp){sim.message('Wait for a revive to plan orders',side);return false}
+    const pairs=livePairs(sim,side,group)
+    if(!pairs.length){sim.message('No soldier available',side);return false}
+    for(const o of pairs)o.draftRoe=id
+    const who=pairs.length===2?'Squad':groups[sim.teams[side].indexOf(pairs[0])+1]
+    sim.message(who+'  /  Travel · '+roes[id]+(pairs.some(o=>o.staged)?' · Staged orders unchanged':''),side)
+    sim.emit('ping',{side})
+    return true
+  }
   const point=sanitizePoint(p)
   if(p?.id!=null){
     if(!point||!Number.isSafeInteger(p.id))return
     point.id=p.id
   }
+  if(type==='identify')return identify(sim,side,group,point)
   return sim.order(side,group,id,point,queue===true,type)
 }
 
@@ -197,7 +224,7 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
   const selected=group?[group-1]:[0,1],teams=sim.teams[side]
   const alive=liveSoldiers(sim,side,group)
   const rule=cmd==='roe'&&alive.length?cycle(Object.keys(roes),teams[groupOf(alive[0])].roe):null
-  const resume=alive.some(a=>teams[groupOf(a)].mode==='move'&&teams[groupOf(a)].paused)
+  const resume=alive.some(a=>hasRoute(teams[groupOf(a)])&&teams[groupOf(a)].paused)
   const target=cmd==='focus'?focusTarget(sim,sim.players[side],loc):null
   if(quick&&target&&!quickFocus(sim,side,alive,target))cmd='watch'
   const results=[]
@@ -207,14 +234,14 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
     const reject=reason=>results.push({k,label:reason})
     if(!actors.length&&cmd!=='clear'){reject('No soldier available');continue}
     if(cmd==='focus'&&!target){reject('Aim at a visible or marked guard');continue}
-    if(cmd==='pauseRoute'&&(o.mode!=='move'||!o.points.length)){reject('No active route');continue}
+    if(cmd==='pauseRoute'&&!hasRoute(o)){reject('No active route');continue}
     const move=moves.includes(cmd)?planMove(sim,o,actors,cmd,loc,executing):null
     if(move?.error){reject(move.error);continue}
     // Planning, staging and cancelling never reset a path, target or medic job.
     if(draftEdits.includes(cmd)){
       const error=editDraft(sim.world,o,actors,cmd,loc)
       if(error){reject(error);continue}
-      label=o.draft.length?o.draft.length+' planned · Move route to start':'Draft cleared'
+      label=o.draft.length?o.draft.length+' planned'+(cmd==='recon'?' · Recon':'')+' · '+roes[routeRule(o)]:cmd==='undoPoint'?'Last stop removed':'Draft cleared'
     }else if(cmd==='stage'){
       o.ready=true;o.staged=null;label='Next order waits for Execute'
     }else if(cmd==='clear'){
@@ -224,19 +251,29 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
       // so toggling again then could send the two pairs opposite orders.
       const resolved=cmd==='roe'?(rule==='hold'?'silent':rule):cmd
       o.staged={cmd:resolved,p:targeted.includes(cmd)?loc:null}
-      if(cmd==='moveRoute')o.staged.points=move.list
+      if(cmd==='moveRoute'){o.staged.points=move.list;o.staged.roe=move.roe}
       if(cmd==='pauseRoute')o.staged.paused=!resume
       if(cmd==='focus'){
         o.staged.p={x:target.x,z:target.z,id:target.id}
         if(quick)o.staged.quick=true
       }
       o.ready=false;label=stagedLabel(o.staged)+' on standby';voice='stage'
+      if(cmd==='moveRoute')label+=' · '+roes[move.roe]
     }else if(cmd==='pauseRoute'){
       o.paused=executing?.paused??!resume
       label=o.paused?'Route paused':'Route resumed'
       for(const a of actors)a.routeTime=0
     }else{
-      if(move)startMove(o,actors,cmd,move)
+      // Confirming On my shot must not turn an assigned volley into open fire.
+      const keepIDs=o.preSync!=null&&(cmd==='sync'||cmd==='roe'&&rule==='sync')
+      if(!keepIDs&&['roe','free','return','silent','slip','push','suppress','focus'].includes(cmd))dropSyncPair(sim,side,k)
+      if(move){
+        startMove(o,actors,cmd,move)
+        if(cmd==='moveRoute'){
+          label+=' · '+roes[move.roe]
+          if(o.staged?.cmd==='moveRoute'&&!executing)o.staged=null
+        }
+      }
       else switch(cmd){
         case 'follow':case 'hold':
           o.mode=cmd;o.points=[];o.mark=null;o.staged=null;o.ready=false;break
@@ -247,6 +284,7 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
           break
         case 'roe':case 'free':case 'return':case 'silent':case 'sync':
           o.roe=cmd==='roe'?rule:cmd==='silent'?'hold':cmd;label=roes[o.roe]
+          if(o.mode==='recon'&&!keepIDs)o.reconRule=o.roe
           voice=o.roe==='hold'?'silent':o.roe
           if(o.mode==='focus'||o.mode==='suppress'){o.mode='hold';o.mark=null}
           break
@@ -256,7 +294,7 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
         default:reject('Order unavailable');continue
       }
       if(replaces.includes(cmd)){
-        o.paused=false;o.completed=0
+        o.paused=false;o.completed=0;o.reconRule=null;o.reconUntil=0
         if(o.mode!=='move')o.cover=o.assault=false
       }
       if(o.mode==='move'||['follow','column','line','wedge','tight','normal','spread'].includes(cmd))o.deployed=true

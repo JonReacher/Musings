@@ -15,12 +15,12 @@ export function orderProblem(sim,side,group,id,point){
   const pairs=livePairs(sim,side,group)
   if(!pairs.length)return 'No soldier available. Select another pair.'
   if(id==='help'&&!sim.friendlies.some(a=>a.hp<=0))return 'No wounded teammates.'
-  if(point?.offMap&&['move','route','slip','push','flankL','flankR','suppress','focus'].includes(id))return 'Aim inside the mission area.'
+  if(point?.offMap&&['move','route','recon','slip','push','flankL','flankR','suppress','focus'].includes(id))return 'Aim inside the mission area.'
   const guard=sim.units[point?.id]
   if(id==='focus'&&(!point||!focusTarget(sim,sim.players[side],guard?.role==='guard'?guard:point))){
     return 'Aim at a visible or marked guard.'
   }
-  return unavailable(id,pairs)
+  return unavailable(id,pairs,point&&(id==='route'||id==='recon')?waypoint(sim.world,point):null)
 }
 
 // A small, visibility-tested cone helps with prone casualties and the scout.

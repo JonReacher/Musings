@@ -55,13 +55,13 @@ export function padGroup(group,direction,cycle){
 
 // The stick has already passed the player's radial dead zone. Use separate
 // thresholds on the way out and back, and a small detent at sector borders.
-export function wheelDirection(x,y,previous=-1){
+export function wheelDirection(x,y,previous=-1,count=8){
   const length=Math.hypot(x,y)
   if(length<.2)return -1
   if(length<.38)return previous
-  const angle=Math.atan2(x,-y)*4/Math.PI
-  if(previous>=0&&Math.abs((angle-previous+12)%8-4)<.62)return previous
-  return (Math.round(angle)+8)%8
+  const angle=Math.atan2(x,-y)*count/(2*Math.PI)
+  if(previous>=0&&Math.abs((angle-previous+count*1.5)%count-count*.5)<.5+.015*count)return previous
+  return (Math.round(angle)+count)%count
 }
 
 export function padBindings(settings){

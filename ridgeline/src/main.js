@@ -14,6 +14,7 @@ import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {preload} from './landscape.js'
 import {Benchmark} from './benchmark.js'
+import {practiceMap} from './practice.js'
 
 class GhostCommander {
   constructor(){
@@ -50,9 +51,13 @@ class GhostCommander {
     this.bench.menuReady()
     preload()
     if(/^#join=/i.test(location.hash))this.visit('online')
+    else if(new URLSearchParams(location.search).has('practice')){
+      this.practice=practiceMap(this.original)
+      this.visit('brief')
+    }
     requestAnimationFrame(t=>this.loop(t))
   }
-  get map(){return this.sim?.map||this.playtest&&this.editor?.map||this.library[this.choice]||this.original}
+  get map(){return this.sim?.map||this.playtest&&this.editor?.map||this.practice||this.library[this.choice]||this.original}
   persist(){write('options',this.settings);this.sound.set()}
   reloadMaps(){
     this.library=[this.original]
@@ -66,7 +71,7 @@ class GhostCommander {
     if(this.radial.active)this.radial.close()
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
     switch(screen){
-      case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.side=0;layer.innerHTML=home(this);break
+      case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.practice=null;this.side=0;layer.innerHTML=home(this);break
       case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
       case 'layout':this.wheelEditor.show();break

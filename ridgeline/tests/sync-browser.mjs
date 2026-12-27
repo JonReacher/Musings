@@ -1,0 +1,134 @@
+// Deploy a normal, selectable mission. Drive aim, IDs and trigger through the
+// browser Gamepad API and inspect the text the HUD actually sends to canvas.
+import assert from 'node:assert/strict'
+import {fileURLToPath} from 'node:url'
+import {chromium} from 'playwright'
+
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
+try{
+  const page=await browser.newPage({viewport:{width:1280,height:720}})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  await page.addInitScript(()=>{
+    localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',mute:true}))
+    const frames=[]
+    window.requestAnimationFrame=f=>frames.push(f)
+    let pad
+    Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
+    const draw=CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText=function(value,x,y,...rest){
+      if(this.canvas.id==='hud')paint.push({text:String(value),x,y,color:this.fillStyle})
+      if(this.canvas.id==='tm-canvas')pins.push(String(value))
+      return draw.call(this,value,x,y,...rest)
+    }
+    window.paint=[];window.pins=[]
+    window.tick=(down=[],axes=[0,0,0,0],n=1)=>{
+      pad={id:'Xbox Controller',mapping:'standard',connected:true,index:0,axes,
+        buttons:Array.from({length:17},(_,i)=>({pressed:down.includes(i),value:Number(down.includes(i))}))}
+      for(let i=0;i<n;i++){
+        paint.length=0
+        for(const f of frames.splice(0))f(testGame.last+34)
+      }
+    }
+    window.tap=b=>{tick([b]);tick()}
+    window.aimAt=i=>{
+      const g=testGame.sim.guards[i]
+      for(let n=0;n<32;n++){
+        if(testGame.target().id===g.id){tick();return}
+        const p=testGame.sim.players[0]
+        const delta=Math.atan2(g.x-p.x,p.z-g.z)-testGame.input.yaw
+        tick([],[0,0,Math.sign(delta)*(Math.abs(delta)>.11?.92:.57),0])
+      }
+      throw Error('Could not line up sentry '+i)
+    }
+    window.plotAt=(x,z)=>{
+      for(let n=0;n<90;n++){
+        const p=testGame.mapUI.cursor,dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)
+        if(d<.29){tick();return}
+        tick(d<3?[6]:[],[0,0,dx/d,dz/d])
+      }
+      throw Error('Map cursor failed to reach '+x+', '+z)
+    }
+  })
+  const path=fileURLToPath(new URL('./fixture.html',import.meta.url))
+  await page.route('https://ridgeline.test/**',r=>r.fulfill({path,contentType:'text/html'}))
+  await page.goto('https://ridgeline.test/?practice=1')
+  await page.evaluate('document.fonts.ready')
+  const js=code=>page.evaluate(code)
+  const snapshot=async name=>{
+    if(process.env.SYNC_SCREENSHOTS)await page.screenshot({path:process.env.SYNC_SCREENSHOTS+'/'+name+'.png'})
+  }
+  await js('window.g=testGame;tick();tap(10)')
+  assert.deepEqual(await js('[g.screen,g.map.name,g.library.length]'),['brief','Four Pines',1])
+  await snapshot('practice')
+  await js('tap(0);tick();window.s=g.sim;window.plan=s.sync[0]')
+  assert.deepEqual(await js('[g.screen,g.pad,g.group,s.guards.length]'),['game',true,0,4])
+  await snapshot('sightlines')
+  const layouts=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
+  const names=['VEGA','PIKE','SATO','REED']
+  for(const [i,expected] of layouts.entries()){
+    await js('aimAt('+i+')')
+    assert(await js('paint.some(t=>t.text.includes("PRESS LS")&&t.text.includes("ID TARGET"))'))
+    await js('tap(10)')
+    assert.deepEqual(await js('plan.assignments'),expected)
+    const drawn=await js('paint')
+    const digits=drawn.filter(t=>t.color==='#ff625c'&&/^[1-4]$/.test(t.text))
+    for(const [slot,name] of names.entries()){
+      const at=drawn.find(t=>t.text===name&&t.y>550)
+      assert(at,'Missing squad member '+name)
+      const label=digits.find(t=>Math.abs(t.y-at.y)<3&&t.x>at.x&&t.x<at.x+63)
+      assert.equal(label?.text,String(expected[slot]),name+' assignment')
+    }
+    const heads=digits.filter(t=>t.y<550)
+    assert.deepEqual(heads.map(t=>+t.text).sort(),[...new Set(expected)])
+    assert(drawn.some(t=>t.text.includes('ON MY SHOT')&&t.text.includes('4 READY')))
+    assert(await js('s.teams[0].every(o=>o.roe==="sync") && !s.stats.shots'))
+    await snapshot('id'+(i+1))
+  }
+  await js('tick([],[0,0,-.8,0],7);tick()')
+  await snapshot('all-ids')
+  await js('tap(8);tick([],undefined,3)')
+  assert(await js('g.screen==="map" && [1,2,3,4].every(n=>pins.includes(String(n)))'))
+  await snapshot('id-map')
+  await js('tap(1);tick([7]);tick()')
+  assert.equal(await js('s.stats.shots'),1)
+  assert.deepEqual(await js('plan.assignments'),[0,0,0,0])
+  assert.deepEqual(await js('s.teams[0].map(o=>o.roe)'),['return','return'])
+  assert.deepEqual(await js('s.guards.map(u=>u.hp)'),[0,0,0,0])
+  assert(await js('!paint.some(t=>t.color==="#ff625c"&&/^[1-4]$/.test(t.text))'))
+  await snapshot('volley')
+  // A second run exercises removal, clearing off target and a complete
+  // travel + recon plan. No writes to live game state or command handlers.
+  await js('tap(9);for(let n=0;n<4;n++)tap(13);tap(0);s=g.sim;plan=s.sync[0]')
+  assert.deepEqual(await js('[g.screen,s.stats.shots,plan.targets.length]'),['game',0,0])
+  await js('tap(14);aimAt(1);tap(10)')
+  assert.deepEqual(await js('plan.assignments'),[1,1,0,0])
+  await js('tap(10)')
+  assert.deepEqual(await js('plan.assignments'),[0,0,0,0])
+  await js('tap(10);tick([],[0,0,.75,0],3);tick()')
+  assert(await js('g.target().id==null'))
+  await js('tick([10],undefined,12)')
+  assert.deepEqual(await js('plan.assignments'),[1,1,0,0])
+  await js('tick([10],undefined,6);tick()')
+  assert.deepEqual(await js('plan.assignments'),[0,0,0,0])
+  await js('tap(8);plotAt(-3,25);tap(2);plotAt(-5,20);tick([],[1,0,0,0]);tap(0);tap(3);tick([],[0,1,0,0]);tap(0)')
+  assert(await js('g.screen==="map" && s.teams[0][0].draft[1].recon && pins.includes("R2")'))
+  await snapshot('fire-rule')
+  await js('tap(3);tap(3);tick([],[0,1,0,0]);tap(0);window.pair=s.teams[0][0]')
+  assert.deepEqual(await js('[pair.mode,pair.roe,s.teams[0][1].mode]'),['move','hold','follow'])
+  await js('pins.length=0;tick([],undefined,135)')
+  assert.deepEqual(await js('[pair.mode,pair.reconUntil,s.reports.filter(r=>r.kind==="guard").length]'),['recon',0,4])
+  assert.match(await page.locator('.tm-pair').first().innerText(),/Recon · Defend only/i)
+  assert(await js('pins.includes("PRISONER · SEEN") && pins.includes("EXTRACT · SEEN")'))
+  await js('plotAt(-2.45,12);tick([],undefined,3)')
+  assert(await js('pins.some(t=>t.includes("A1 · GUARD · IN SIGHT"))'))
+  await snapshot('recon-reports')
+  await js('tick([7]);tick([7],undefined,3)')
+  assert.equal(await js('g.mapUI.zoom'),2)
+  await snapshot('recon-close')
+  await js('tick([1,7]);tick([7],undefined,2);tick()')
+  assert.equal(await js('s.stats.shots'),0,'A held zoom trigger must never fire on return to the field')
+  assert(await js('paint.some(t=>t.text==="DEFEND ONLY")'))
+  assert.deepEqual(errors,[])
+  console.log('Controller practice passed. Four HUD layouts, volley, clear, travel, recon and reported contact pins.')
+}finally{await browser.close()}

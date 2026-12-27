@@ -73,7 +73,7 @@ def check(browser):
         press(page, "net-manual")
         assert not page.locator('[data-do="net-direct-host"]').is_visible()
 
-    b.evaluate("testGame.pad=true")
+    b.evaluate("testGame.input.device(true)")
     press(b, "net-dial")
     typed = b.evaluate("""()=>{
       const n=testGame.net,i=testGame.input,original=n.open
@@ -157,24 +157,63 @@ def check(browser):
               buttons:Array.from({length:17},(_,i)=>({pressed:buttons.includes(i)}))}
             testGame.input.poll(1/30)
           }
+          window.padTap=button=>{samplePad([button]);samplePad()}
         }""")
-    b.evaluate("samplePad([15]);samplePad();samplePad([4],[0,0,-1,0])")
-    assert b.evaluate("testGame.radial.active && !testGame.radial.slow && testGame.group===2")
-    b.evaluate("samplePad([4,5],[0,0,-1,0]);samplePad()")
+    b.evaluate("padTap(15);samplePad([4],[0,0,-1,0])")
+    assert b.evaluate("testGame.radial.active && !testGame.radial.slow && testGame.group===2 && testGame.radial.index===-1")
+    b.evaluate("samplePad([4,5],[-1,0,1,0]);samplePad()")
     assert b.evaluate("outbox.map(p=>JSON.parse(p)).filter(p=>p.t==='action').map(p=>p.name)") == ['standby']
     flush(a, b)
     a.evaluate("advance()")
     flush(a, b)
     for page in (a, b):
         assert page.evaluate("testGame.sim.teams[1][1].staged.cmd==='hold' && testGame.sim.teams[1][1].mode==='follow'")
-    a.evaluate("samplePad([4]);samplePad()")
+    a.evaluate("padTap(4)")
     assert a.evaluate("testGame.radial.active && !testGame.radial.slow")
-    a.evaluate("samplePad([1]);samplePad();samplePad([3]);samplePad();advance()")
+    a.evaluate("padTap(1);padTap(3);advance()")
     flush(a, b)
     for page in (a, b):
         assert page.evaluate("testGame.sim.teams[1][1].mode==='hold' && !testGame.sim.teams[1][1].staged")
         assert page.evaluate("testGame.sim.teams[1][0].mode==='move'")
-    print("Invitation, controller code, approval, readiness, shared routes and Xbox standby/execute passed.")
+
+    # Bravo plans with LS and Y. Wait for the host's copy of the draft
+    # before using Stage, then let Alpha execute that exact route.
+    b.evaluate("""()=>{
+      const ui=testGame.mapUI
+      padTap(8)
+      ui.aim({x:23,z:59.5});padTap(0)
+      ui.aim({x:26,z:54});samplePad([],[1,0,0,0]);padTap(0)
+      padTap(3);samplePad([],[1,0,0,0]);padTap(0)
+    }""")
+    assert b.evaluate("testGame.screen==='map' && testGame.mapUI.tool==='sync'")
+    flush(a, b)
+    a.evaluate("advance()")
+    flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("""()=>{
+          const order=testGame.sim.teams[1][1]
+          return order.mode==='hold' && order.roe==='return' && order.draftRoe==='sync'
+            && order.draft.length===2 && !order.draft[0].recon && order.draft[1].recon
+        }""")
+    b.evaluate("padTap(3);samplePad([],[1,0,0,0]);padTap(0)")
+    assert b.evaluate("testGame.mapUI.tool==='stage'")
+    flush(a, b)
+    a.evaluate("advance()")
+    flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("""()=>{
+          const order=testGame.sim.teams[1][1]
+          return order.mode==='hold' && order.staged?.roe==='sync' && order.staged.points[1].recon
+        }""")
+    a.evaluate("padTap(3);advance()")
+    flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("""()=>{
+          const order=testGame.sim.teams[1][1]
+          return order.mode==='move' && order.roe==='sync' && order.points[1].recon
+            && !order.staged && !order.draft.length && !order.draftRoe
+        }""")
+    print("Invitation, controller code, approval, readiness, shared routes, Xbox standby/execute and staged recon passed.")
 
 
 if __name__ == "__main__":

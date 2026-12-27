@@ -3,14 +3,16 @@ import {checkMission,clamp,diff,lerp,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint} from './sim.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
+import {REPORT_SECONDS} from './recon.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-const VERSION=3,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const VERSION=4,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
-const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9
+const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9,MAX_ACTIONS=20
+const SHOT_STEPS=4 // A leader's 128 ms cooldown spans four 30 Hz inputs.
 const refusals={
   full:'This lobby already has two players or a request in progress.',
   version:'Load the same version of Ghost Commander as the host.',
@@ -87,6 +89,24 @@ export function decodeInput(data){
   return {seq,x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
     pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8)}
 }
+// Keep the whole trigger sample, including aim and actions that followed it.
+// Shed stale movement first, then samples taken inside a firing interval.
+// Even a held trigger can become a valid shot partway through that hold.
+function trimInputs(queue,limit,shot){
+  while(queue.length>limit){
+    const last=queue.length-1
+    let j=queue.findIndex((i,k)=>k<last&&!i.fire)
+    if(j<0){
+      let ready=shot?shot.seq+SHOT_STEPS:0
+      j=queue.findIndex((i,k)=>{
+        if(i.seq>=ready){ready=i.seq+SHOT_STEPS;return false}
+        return k<last&&!i.after
+      })
+    }
+    if(j<0)break
+    queue.splice(j,1)
+  }
+}
 const quant=(v,s=100)=>Math.round((v||0)*s)
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
@@ -98,14 +118,55 @@ function packUnit(u){
 export function snapshot(sim,ack){
   return {t:'state',ack,time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     teams:sim.teams,pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
+    sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     alert:quant(sim.alertUntil),danger:quant(sim.danger),seen:sim.seen,noise:quant(sim.noise)}
 }
-const readStops=v=>Array.isArray(v)?v.slice(0,MAX_STOPS).map(sanitizePoint).filter(Boolean):[]
+// Send the observed position, never a reference to the moving unit. The
+// short rows keep a complete set of sightings and four full route plans
+// within a single relay packet. The mission determines each object's kind.
+function readReports(sim,rows){
+  const reports=[]
+  if(!Array.isArray(rows))return reports
+  for(const row of rows.slice(0,sim.guards.length+2)){
+    if(!Array.isArray(row)||row.length!==6||!row.every(Number.isFinite))continue
+    const [id,x,z,time,side,group]=row,u=sim.units[id]
+    const kind=id===-1?'extract':id===sim.prisoner.id&&!sim.saved?'scout':u?.role==='guard'&&u.hp>0?'guard':null
+    if(!kind||!sim.players[side]||![1,2].includes(group)||Math.abs(x)>80||Math.abs(z)>80||
+      time<0||time>sim.time+.005||time<sim.time-REPORT_SECONDS-.005||reports.some(r=>r.id===id))continue
+    reports.push({id,kind,x,z,time,side,group})
+  }
+  return reports
+}
+function readSync(sim,side,raw){
+  const targets=[]
+  if(Array.isArray(raw?.targets))for(const t of raw.targets.slice(0,4)){
+    if(!Number.isSafeInteger(t?.id))continue
+    const g=sim.units[t.id]
+    if(g?.role!=='guard'||g.hp<=0||![1,2,3,4].includes(t.number)||
+      ![1,2,3].includes(t.mask)||targets.some(v=>v.id===t.id||v.number===t.number))continue
+    targets.push({id:t.id,number:t.number,mask:t.mask})
+  }
+  const ids=Array.isArray(raw?.assignments)?raw.assignments:[]
+  const assignments=sim.squads[side].map((a,i)=>{
+    const number=ids[i]
+    return a.hp>0&&targets.some(t=>t.number===number&&(t.mask&(i<2?1:2)))?number:0
+  })
+  return {targets,assignments}
+}
+const readStops=v=>Array.isArray(v)?v.slice(0,MAX_STOPS).map(p=>{
+  const stop=sanitizePoint(p)
+  if(stop&&p.recon===true)stop.recon=true
+  return stop
+}).filter(Boolean):[]
 function readOrders(raw){
   const o=orders()
   if(!raw)return o
   o.mode=oneOf(raw.mode,modes,'hold');o.formation=oneOf(raw.formation,formations,'wedge')
   o.roe=oneOf(raw.roe,roes,'return');o.spacing=num(raw.spacing,.5,2,1)
+  o.draftRoe=oneOf(raw.draftRoe,roes,null)
+  if(o.roe==='sync'&&oneOf(raw.preSync,roes,null))o.preSync=raw.preSync
+  o.reconUntil=o.mode==='recon'?num(raw.reconUntil,0,1e8):0
+  o.reconRule=o.mode==='recon'?oneOf(raw.reconRule,roes,null):null
   for(const key of ['sneak','ready','cover','deployed','assault','paused'])o[key]=!!raw[key]
   o.mark=sanitizePoint(raw.mark);o.until=num(raw.until,0,1e8)
   o.points=readStops(raw.points);o.draft=readStops(raw.draft)
@@ -116,7 +177,10 @@ function readOrders(raw){
       if(Number.isSafeInteger(raw.staged.p.id))o.staged.p.id=raw.staged.p.id
       if(raw.staged.quick===true)o.staged.quick=true
     }
-    if(o.staged.cmd==='moveRoute')o.staged.points=readStops(raw.staged.points)
+    if(o.staged.cmd==='moveRoute'){
+      o.staged.points=readStops(raw.staged.points)
+      o.staged.roe=oneOf(raw.staged.roe,roes,null)
+    }
     if(o.staged.cmd==='pauseRoute')o.staged.paused=!!raw.staged.paused
   }
   if(Number.isInteger(raw.target))o.target=raw.target
@@ -209,6 +273,9 @@ export class Replica {
         if(this.initial)p.yaw=next.yaw
       }
     }
+    // Validate IDs and soldier slots against this snapshot's health values.
+    sim.sync=sim.squads.map((_,side)=>readSync(sim,side,data.sync?.[side]))
+    sim.reports=readReports(sim,data.reports)
     this.initial=false
     return true
   }
@@ -516,9 +583,18 @@ export class Online {
         const data=decodeInput(p.i)
         if(data&&data.seq>this.lastSeq){
           this.lastSeq=data.seq;this.queue.push(data)
-          if(this.queue.length>(this.relay?18:MAX_QUEUE)&&this.queue.shift().fire)this.queue[0].fire=true
+          const limit=this.relay?18:MAX_QUEUE
+          trimInputs(this.queue,limit,this.remoteShot)
+          if(this.queue.length>limit)this.queue.pop() // Hard bound even under sustained overload.
         }
-      }else if(p.t==='action'&&this.allowAction())applyCommand(this.app.sim,1,p.name,p.args)
+      }else if(p.t==='action'&&commandTypes.includes(p.name)&&Array.isArray(p.args)&&this.allowAction()){
+        const trigger=this.queue.findLast(i=>i.fire)
+        if(!trigger)applyCommand(this.app.sim,1,p.name,p.args)
+        else{
+          trigger.after??=[]
+          if(trigger.after.length<MAX_ACTIONS)trigger.after.push(p)
+        }
+      }
     }else if(!host){
       if(p.t==='state'&&this.replica.accept(p)){
         if(!this.streaming&&this.resuming)this.app.input.heading(this.app.sim.players[1])
@@ -528,7 +604,7 @@ export class Online {
   }
   allowAction(){
     const n=now()
-    if(n-this.tokenTime>1000){this.tokens=20;this.tokenTime=n}
+    if(n-this.tokenTime>1000){this.tokens=MAX_ACTIONS;this.tokenTime=n}
     if(this.tokens<=0)return false
     this.tokens--
     return true
@@ -605,7 +681,8 @@ export class Online {
     this.resuming=resume;this.suspended=false
     a.waiting=true;this.connected=true;this.streaming=false;this.stage='playing'
     this.ack=this.lastSeq=this.ticks=this.inactive=0
-    this.queue=[];this.remoteInput=null;this.tokens=20;this.tokenTime=now()
+    this.queue=[];this.remoteInput=null;this.remoteShot=null;this.triggerHeld=false
+    this.tokens=MAX_ACTIONS;this.tokenTime=now()
     this.arm(25000,'Your partner did not finish loading. Open a fresh lobby and deploy again.')
     a.radial?.close()
     if(side===0&&resume&&previous){
@@ -671,23 +748,41 @@ export class Online {
     if(sim.status!=='live')return
     if(this.role==='guest'){
       const i=this.replica.predict(input,dt)
-      if((this.partner.dataChannel?.bufferedAmount||0)<32000)send(this.partner,{t:'input',i,session:this.session})
+      // The host may be ready before a delayed snapshot shows it. Keep every
+      // trigger press and predicted shot even when throttling movement.
+      const press=input.fire&&!this.triggerHeld
+      this.triggerHeld=input.fire
+      const shot=this.replica.predictedShots.at(-1)===i[0]
+      if(press||shot||(this.partner.dataChannel?.bufferedAmount||0)<32000)send(this.partner,{t:'input',i,session:this.session})
       return
     }
     // Use at most one remote input per fixed step. Bound jitter backlogs and
     // release a stale fire/movement key rather than walking on after a drop.
-    if(this.queue.length){
-      let tap=false
-      while(this.queue.length>(this.relay?10:3))tap=this.queue.shift().fire||tap
+    trimInputs(this.queue,this.relay?10:3,this.remoteShot)
+    const bravo=sim.players[1],cool=bravo.cool,alive=bravo.hp>0,next=this.queue[0],shot=this.remoteShot
+    // A legal second tap can arrive just behind the first when intermediate
+    // movement was dropped. Wait out the host cooldown without accelerating
+    // the rifle or turning a tap made during cooldown into a delayed shot.
+    const early=next?.fire&&shot&&next.seq-shot.seq<SHOT_STEPS
+    const defer=next?.fire&&shot&&!early&&cool>dt&&cool<=shot.cool
+    if(next&&!defer){
       this.remoteInput=this.queue.shift()
-      if(tap)this.remoteInput.fire=true
       this.ack=this.remoteInput.seq;this.inactive=0
     }else this.inactive+=dt
     const last=this.remoteInput
-    if(last)sim.inputs[1]=this.inactive>.19?{...neutral(),yaw:last.yaw,pitch:last.pitch,crouch:last.crouch}:
-      this.inactive>0&&last.fire?{...last,fire:false}:last
+    if(last){
+      if(defer||this.inactive>.19)sim.inputs[1]={...neutral(),yaw:last.yaw,pitch:last.pitch,crouch:last.crouch}
+      else if(early||this.inactive>0&&last.fire)sim.inputs[1]={...last,fire:false}
+      else sim.inputs[1]=last
+    }
     sim.inputs[0]=input
     sim.step(dt)
+    if(!alive||!bravo.hp)this.remoteShot=null
+    else if(last&&sim.inputs[1].fire&&bravo.cool>cool)this.remoteShot={seq:last.seq,cool:bravo.cool}
+    if(last?.after){
+      for(const p of last.after)applyCommand(sim,1,p.name,p.args)
+      last.after=null
+    }
     this.flushEvents()
     if(++this.ticks%2===0||sim.status!=='live')this.sendState()
   }

@@ -1,13 +1,39 @@
-import {$,btn,ico,key,logo,esc} from './ui.js'
+import {$,ico,key,logo,esc} from './ui.js'
 import {Chart,ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
-import {modes,leaders,names,roes,groups,groupOf,lookPoint} from './sim.js'
+import {modes,leaders,names,roes,groups,groupOf,lookPoint,activeRule} from './sim.js'
 import {dist,dist2,pos,bearing,clamp,PI} from './world.js'
-import {actions,unavailable,MAX_STOPS,canStage,stagedLabel} from './orders.js'
-import {holdOrder,livePairs} from './commands.js'
+import {actions,unavailable,MAX_STOPS,routeRule,stagedLabel,sameRoute,selectedPairs,squadRoutes,canChangeStop} from './orders.js'
+import {livePairs} from './commands.js'
 import {flankPoint,waypoint} from './tactics.js'
-import {groupButtons} from './wheel.js'
+import {groupButtons,dial,selectSector} from './wheel.js'
 
-const tools=['move','route','watch','suppress','flankL','flankR','slip','push']
+import {wheelDirection} from './gamepad.js'
+import {RECON_SECONDS} from './recon.js'
+
+export const planPages=[
+  {label:'Movement',ids:['route','recon','moveRoute','undoPoint']},
+  {label:'Engagement',ids:['free','sync','silent','return']},
+  {label:'Coordination',ids:['go','stage','clear','clearDraft']}
+]
+const planText={
+  route:{label:'Waypoint',verb:'Add stop',help:'Plot a stop. Set the travel fire rule in Engagement, then use Move route.'},
+  recon:{verb:'Add recon',help:'Scan for '+RECON_SECONDS+' s en route or stay at the last stop. Report sightings and defend only.'},
+  moveRoute:{verb:'Send',help:'Start the route with its travel rule. A final recon point stays on watch.'},
+  undoPoint:{verb:'Undo',help:'Remove the last planned point. Staged routes stay intact.'},
+  free:{verb:'Set rule',help:'Travel rule · Engage visible threats on the way. Recon stops defend only.'},
+  sync:{verb:'Set rule',help:'Travel rule · Wait for your shot. ID guards in the field for assigned shots.'},
+  silent:{verb:'Set rule',help:'Travel rule · Stay silent even under fire on the way. Recon stops defend only.'},
+  return:{verb:'Set rule',help:'Travel rule · Fire back only after the enemy shoots. Recon stops defend only.'},
+  go:{verb:'Execute',help:'Send all staged orders for both leaders together. Unstaged drafts stay put.'},
+  stage:{label:'Stage route',verb:'Stage',help:'Save a copy of the stops and fire rule. Use Execute to send it later.'},
+  clear:{label:'Unstage',verb:'Unstage',help:'Cancel standby for this selection. Keep the planned stops.'},
+  clearDraft:{verb:'Clear',help:'Remove draft stops and the travel rule. Keep active and staged orders.'}
+}
+const travelKeys={free:'free',sync:'sync',silent:'hold',return:'return'}
+const routeEdit=id=>id==='route'||id==='recon'
+const ruleName=o=>roes[routeRule(o)]
+const commandName=id=>planText[id].label||actions[id][0]
+const countStops=n=>n+(n===1?' stop':' stops')
 const mapScale=960/160,px=v=>(v+80)*mapScale
 export function gridRef(p){
   return String.fromCharCode(65+clamp(Math.floor((p.x+80)/20),0,7))+(clamp(Math.floor((p.z+80)/20),0,7)+1)
@@ -21,23 +47,9 @@ function unitNames(sim,side,k){
   return names[side].slice(k*2,k*2+2).map((name,i)=>{
     const hp=clamp(sim.squads[side][2*k+i].hp,0,100)
     const color=hp<35?'low':hp<65?'mid':''
-    return `<span class="tm-member ${color}">${name} <span class="tm-hp" aria-label="${hp} health"><i style="width:${hp}%"></i></span>${hp<=0?ico('med',13):''}</span>`
+    const id=sim.sync[side].assignments[2*k+i]
+    return `<span class="tm-member ${color}">${name}${id?`<b class="tm-id">${id}</b>`:''} <span class="tm-hp" aria-label="${hp} health"><i style="width:${hp}%"></i></span>${hp<=0?ico('med',13):''}</span>`
   }).join('')
-}
-function unitOrders(o){
-  const plan=o.draft.length?' · '+o.draft.length+' planned':''
-  if(o.ready)return `<span class="orange">Stand by${plan}</span>`
-  if(o.staged)return `<span class="orange">${stagedLabel(o.staged)} · Staged</span>`
-  const order=o.mode==='move'?(o.paused?'Paused':o.assault?'Assault':'Move')+' × '+o.points.length:modes[o.mode]
-  const rule=o.mode==='focus'?'Target only':o.mode==='suppress'?'Firing':roes[o.roe]
-  return order+plan+' · '+rule
-}
-function ordersPanel(sim,side,group){
-  return sim.teams[side].map((o,k)=>`<button class="tm-pair ${!group||group===k+1?'tm-current':''}" data-do="map-group" data-group="${k+1}" aria-label="Select pair ${k+1}">
-    <span class="tm-number">${k+1}</span>
-    <span class="tm-members">${unitNames(sim,side,k)}</span>
-    <span class="tm-mode">${unitOrders(o)}</span>
-  </button>`).join('')
 }
 function partnerPanel(sim,side){
   if(sim.players.length<2)return ''
@@ -48,32 +60,28 @@ function partnerPanel(sim,side){
     ${lead.hp<=0?'<span class="red">Leader down</span>':sim.teams[other].map((o,k)=>`<span>${k+1} · ${o.ready?'Stand by':o.staged?'Staged':modes[o.mode]}</span>`).join('')}
   </div>`
 }
-function orderBtn(id,which='map-now'){
-  const [label,icon,desc]=actions[id]
-  return btn(label,which,icon,'slim tm-order',`data-cmd="${id}" title="${esc(desc)}"`)
-}
-function mapHints(pad){
-  const entries=pad?[['LS','Aim'],['RS','Fine'],['A','Order'],['X','Add stop'],['LT / RT','Tool']]:
-    [['Click','Order'],['Shift + click','Add stop'],['R','Move route'],['Scroll','Cycle']]
-  return entries.map(([k,v])=>`<span class="hint">${key(k)} ${v}</span>`).join('')
-}
 function routeLine(c,route,color){
   c.beginPath()
   for(const q of route)c.lineTo(px(q.x),px(q.z))
   c.strokeStyle=color;c.lineWidth=2.7;c.setLineDash([9,7]);c.stroke();c.setLineDash([])
 }
-function labelHeight(cursor,sim,x,w){
+function labelHeight(cursor,sim,x,w,top,bottom){
   // Leave the prisoner and extraction text legible when aiming at the village.
   const z=px(cursor.z)
   const occupied=[
     [px(sim.prisoner.x),px(sim.prisoner.z)+(px(sim.prisoner.z)<44?32:-29)],
     [px(sim.extract.x),px(sim.extract.z)+(px(sim.extract.z)>900?-48:47)]
   ]
-  for(const offset of [43,-43,72,-72]){
-    const y=z+offset
-    if(y>=21&&y<=939&&occupied.every(([u,v])=>Math.abs(x-u)>w/2+64||Math.abs(y-v)>29))return y
+  for(const o of sim.teams)for(const {points} of squadRoutes(o)){
+    for(const p of points)occupied.push([px(p.x),px(p.z)])
   }
-  return z+(z>890?-43:43)
+  for(const p of sim.reports)occupied.push([px(p.x),px(p.z)])
+  for(const p of sim.friendlies)occupied.push([px(p.x),px(p.z)])
+  for(const offset of [43,-43,72,-72,101,-101]){
+    const y=z+offset
+    if(y>=top+21&&y<=bottom-21&&occupied.every(([u,v])=>Math.abs(x-u)>w/2+28||Math.abs(y-v)>29))return y
+  }
+  return z+(z>bottom-70?-43:43)
 }
 function fan(c,origin,mark,color){
   const angle=bearing(origin,mark)-Math.PI*.5
@@ -108,11 +116,11 @@ export function previewRoute(sim,side,k,dest,tool){
   const o=sim.teams[side][k]
   const first=sim.squads[side].find(a=>groupOf(a)===k&&a.hp>0)
   if(!first)return []
-  if(tool==='route'&&o.draft.length>=MAX_STOPS)return []
-  const from=tool==='route'&&o.draft.length?o.draft.at(-1):pos(first.x,first.z)
-  const goal=tool==='route'?waypoint(sim.world,dest):sim.world.safe(dest)
+  if(routeEdit(tool)&&o.draft.length>=MAX_STOPS)return []
+  const from=routeEdit(tool)&&o.draft.length?o.draft.at(-1):pos(first.x,first.z)
+  const goal=routeEdit(tool)?waypoint(sim.world,dest):sim.world.safe(dest)
   if(!goal)return []
-  if(tool==='route'&&o.draft.length&&dist2(from,goal)<.25)return []
+  if(routeEdit(tool)&&o.draft.length&&dist2(from,goal)<.25)return []
   let waypoints=[]
   if(tool==='flankL'||tool==='flankR'){
     const via=flankPoint(sim.world,from,goal,tool==='flankR')
@@ -127,228 +135,356 @@ export function previewRoute(sim,side,k,dest,tool){
   return route
 }
 
+// The immediate field order, an editable route and a frozen standby order
+// can coexist. Show which plan a change affects before the player commits.
+function pairPlan(o,time){
+  const live=o.mode==='recon'?'Recon'+(o.reconUntil?' '+Math.max(0,Math.ceil(o.reconUntil-time))+'s':''):
+    o.mode==='move'?(o.paused?'Paused':'Moving')+' · '+countStops(o.points.length):modes[o.mode]
+  const draft=o.draft.length?countStops(o.draft.length)+(o.draft.some(p=>p.recon)?' · Recon':''):'Draft'
+  const staged=o.staged
+  if(staged){
+    const saved=staged.points?countStops(staged.points.length)+' · '+roes[staged.roe]:stagedLabel(staged)
+    const fresh=staged.points&&sameRoute(o.draft,staged.points)&&routeRule(o)===staged.roe
+    return '<span class="orange">Staged · '+saved+'</span>'+(!fresh&&(o.draft.length||o.draftRoe)?' <i>Draft changed</i>':'')
+  }
+  if(o.draft.length||o.draftRoe)return (o.ready?'Standby · ':'')+draft+' · '+ruleName(o)
+  return (o.ready?'Standby':live)+' · '+activeRule(o)
+}
+function ordersPanel(sim,side,group){
+  return sim.teams[side].map((o,k)=>`<button class="tm-pair ${!group||group===k+1?'tm-current':''}" data-do="map-group" data-group="${k+1}" aria-label="Select pair ${k+1}">
+    <span class="tm-number">0${k+1}</span>
+    <span class="tm-members">${unitNames(sim,side,k)}</span>
+    <span class="tm-mode">${pairPlan(o,sim.time)}</span>
+  </button>`).join('')
+}
+function hints(entries){
+  return entries.map(([shortcut,label])=>`<span class="hint tm-${shortcut.toLowerCase().replace(/[^a-z]/g,"")}">${key(shortcut)} ${label}</span>`).join('')
+}
+function shared(pairs,fn,mixed='Mixed'){
+  const values=pairs.map(fn)
+  return values.every(n=>n===values[0])?values[0]:mixed
+}
+
 export class MapUI{
-  constructor(app){this.app=app;this.tool=0;this.cursor=pos(0,0);this.timer=0}
+  constructor(app){this.app=app;this.cursor=pos(0,0)}
+  get ids(){return planPages[this.page].ids}
+  get tool(){return this.ids[this.slot]}
   show(){
     const app=this.app,{sim,side}=app
     if(this.currentSim!==sim){
-      this.currentSim=sim;this.cursor=lookPoint(sim,sim.players[side])
+      this.currentSim=sim;this.cursor=lookPoint(sim,sim.players[side],app.input.yaw,app.input.pitch)
     }
-    const name=esc(sim.map.name)
-    this.tool=0;this.pointerInside=false;this.preview=[null,null];this.timer=0
+    this.page=0;this.slot=0;this.axis=-1;this.waitCenter=false;this.cancelFlick()
+    this.zoom=1;this.focus=pos(0,0)
+    this.pointerInside=false;this.preview=[null,null];this.timer=0
     $('#screen').innerHTML=`
       <header class="bar tm-header">
-        <div class="bar-title"><span class="orange">${logo}</span><h1>Tactical map</h1><span class="muted bar-sub">${name}</span></div>
+        <div class="bar-title"><span class="orange">${logo}</span><h1>Tactical map</h1><span class="muted bar-sub">${esc(sim.map.name)}</span></div>
         <span class="tm-receipt" role="status"></span>
         <div class="row"><span class="tm-live mono"></span>
-        <button data-do="map-resume" class="btn slim"><kbd id="tm-back-key">${app.pad?'View':'Tab'}</kbd> Close map</button></div>
+        <button data-do="map-resume" class="btn slim"><kbd id="tm-back-key"></kbd> Close map</button></div>
       </header>
       <div class="tm-layout">
-        <div class="tm-map">
-          <div class="chart-wrap tm-chart">
-            <canvas id="tm-canvas" aria-label="Live tactical map. Click a location to give the selected order."></canvas>
+        <section class="tm-map">
+          <div class="tm-heading"><div class="tm-objective"></div><span class="tm-grid mono"></span>
+            <button class="tm-zoom hint" data-do="map-zoom"></button>
           </div>
+          <div class="tm-surface"><div class="chart-wrap tm-chart">
+            <canvas id="tm-canvas" aria-label="Live tactical map. Select a route point or a pair."></canvas>
+          </div></div>
           <div class="tm-hints"></div>
-        </div>
-        <div class="tm-control">
-          <div class="tm-objective"></div>
-          <div class="tm-title row between">
-            <h3 class="${side?'sky':'sea'}">${leaders[side]} squad</h3>
-            <span class="tm-pad-pair hint">${key('D-pad')} Switch pair</span>
-            <span class="tm-grid mono"></span>
-          </div>
-          <div class="tm-groups"></div>
           <div class="tm-orders"></div>
-          <div class="tm-quick"></div>
-          <div class="tm-title row between">
-            <h3>Map orders</h3>
-            <button class="hint tm-wheel" data-do="map-wheel">${key(app.pad?'LB':'Q')} All orders ${ico('wheel',18)}</button>
-          </div>
-          <div class="tm-tools">${tools.map(id=>orderBtn(id,'map-tool')).join('')}</div>
-          <div class="tm-description"></div>
-          <div class="tm-routing">${['moveRoute','undoPoint','clearDraft','pauseRoute'].map(id=>orderBtn(id)).join('')}</div>
-          <div class="tm-sync">
-            <h3>Coordinate</h3>
-            <div class="tm-sync-buttons">${['stage','go','clear'].map(id=>orderBtn(id)).join('')}</div>
-            <div class="tm-plan"></div>
-          </div>
           <div class="tm-partner"></div>
-        </div>
+        </section>
+        <section class="tm-control" aria-label="Plan squad orders">
+          <div class="tm-groupbar"><div class="tm-groups"></div><span class="tm-pad-pair hint"></span></div>
+          <div class="tm-pages rw-pages" role="group" aria-label="Planning menus">
+            ${planPages.map((p,i)=>`<button data-do="map-page" data-page="${i}">${p.label}</button>`).join('')}
+            <button class="tm-next" data-do="map-next"></button>
+          </div>
+          <div class="tm-plan"></div>
+          <div class="tm-dial"></div>
+          <div class="tm-detail" aria-live="polite"></div>
+          <div class="tm-keys"></div>
+        </section>
       </div>`
     const canvas=$('#tm-canvas')
     this.chart=new Chart(canvas,sim.map)
     this.cursorLabel=$('.tm-grid')
     this.receipt=$('.tm-receipt');this.receiptTime=0
-    this.summary=$('.tm-orders')
-    this.shortcuts=$('.tm-quick')
-    this.ally=$('.tm-partner')
-    this.plan=$('.tm-plan')
-    this.objective=$('.tm-objective')
-    this.live=$('.tm-live')
-    this.description=$('.tm-description')
-    this.toolButtons=[...document.querySelectorAll('.tm-tools button')]
-    this.routeButtons=[...document.querySelectorAll('.tm-routing button')]
+    this.summary=$('.tm-orders');this.ally=$('.tm-partner')
+    this.plan=$('.tm-plan');this.objective=$('.tm-objective');this.live=$('.tm-live')
+    this.detail=$('.tm-detail');this.keys=$('.tm-keys');this.dial=$('.tm-dial')
     this.cache={}
     canvas.addEventListener('pointermove',e=>{
-      if(app.radial.active)return
-      this.pointerInside=true;this.aim(this.chart.fromEvent(e))
+      this.pointerInside=true;this.pointOnMap(e)
     })
-    canvas.addEventListener('pointerleave',()=>{if(!app.radial.active)this.pointerInside=false})
+    canvas.addEventListener('pointerleave',()=>{this.pointerInside=false})
     canvas.addEventListener('pointerdown',e=>{
-      if(app.radial.active)return
       e.preventDefault()
-      this.pointerInside=true;this.aim(this.chart.fromEvent(e))
-      if(e.button===0)this.issue(e.shiftKey)
-      else if(e.button===2||e.button===1)app.order('mark',this.cursor)
+      this.pointerInside=true;this.pointOnMap(e)
+      if(e.button===2||e.button===1){app.order('mark',this.cursor);return}
+      if(e.button!==0)return
+      const group=this.pickPair(e.shiftKey)
+      if(group>=0){app.setGroup(group);return}
+      this.issue(e.shiftKey?'route':this.tool==='recon'?'recon':'route')
     })
-    this.update()
+    this.dial.addEventListener('pointermove',e=>{
+      const node=e.target.closest('[data-slot]')
+      if(node&&e.pointerType==='mouse')this.select(+node.dataset.slot,false)
+    })
+    this.paintWheel();this.update()
   }
   update(){
-    if(this.app.screen!=='map'||!this.chart)return
     const app=this.app
+    if(app.screen!=='map'||!this.chart)return
     $('.tm-groups').innerHTML=groupButtons(app,'map')
-    $('.tm-hints').innerHTML=mapHints(app.pad)
-    const pairHint=$('.tm-pad-pair')
-    pairHint.hidden=!app.pad
-    if(app.pad)pairHint.innerHTML=key('← →')+(app.settings.cyclePairs?'Cycle':'Repeat for all')
-    $('#tm-back-key').textContent=app.pad?'View':'Tab'
-    $('.tm-wheel kbd').textContent=app.pad?'LB':'Q'
-    this.toolButtons.forEach((b,n)=>{
-      b.classList.toggle('selected',n===this.tool)
-      b.setAttribute('aria-pressed',String(n===this.tool))
-    })
-    this.description.textContent=actions[tools[this.tool]][2]
-    for(const b of this.routeButtons){
-      const shortcut={moveRoute:'Press LS',undoPoint:'Press RS'}[b.dataset.cmd]
-      if(!shortcut)continue
-      b.querySelector('kbd')?.remove()
-      if(app.pad)b.insertAdjacentHTML('afterbegin',key(shortcut))
-    }
+    $('.tm-hints').innerHTML=hints(app.pad?
+      [['RS','Cursor'],['LT','Fine'],['X','Waypoint'],['Press RS','Undo']]:
+      [['Click','Plot stop'],['Shift + click','Waypoint'],['Right click','Mark']])
+    $('.tm-pad-pair').innerHTML=app.pad?(app.settings.cyclePairs?key('← →')+' Cycle pairs':'Repeat for all'):''
+    $('.tm-next').innerHTML=key(app.pad?'Y':'Q')+' Next menu'
+    this.zoomLabel()
+    $('#tm-back-key').textContent=app.pad?'B':'Tab'
     this.frame(.1)
+  }
+  paintWheel(){
+    for(const button of document.querySelectorAll('.tm-pages [data-page]')){
+      const current=+button.dataset.page===this.page
+      button.classList.toggle('current',current)
+      button.setAttribute('aria-pressed',String(current))
+    }
+    this.dial.innerHTML=dial(this.ids,{planning:planText,selection:this.slot})
+    this.center=this.dial.querySelector('.rw-center')
+    this.sectors=[...this.dial.querySelectorAll('.rw-sector')]
+    this.cache.center=null
+    selectSector(this.dial,this.slot)
   }
   action(id,b){
     switch(id){
       case 'map-group':this.app.setGroup(+b.dataset.group);break
       case 'map-resume':this.app.toggleMap();break
-      case 'map-wheel':this.app.radial.toggle('click');break
-      case 'map-now':this.app.order(b.dataset.cmd,this.cursor);this.update();break
-      case 'map-tool':
-        this.tool=Math.max(0,tools.indexOf(b.dataset.cmd));this.update()
-        break
+      case 'map-page':this.nextPage(+b.dataset.page);break
+      case 'map-next':this.nextPage();break
+      case 'map-zoom':this.toggleZoom();break
+      case 'map-confirm':this.issue();break
+      case 'map-order':this.select(+b.dataset.slot,false);this.issue();break
     }
   }
-  cycle(delta){
-    this.tool=(this.tool+delta+tools.length)%tools.length
-    this.app.sound.tick()
-    this.update()
+  nextPage(page=(this.page+1)%planPages.length){
+    this.cancelFlick()
+    this.waitCenter||=this.axis>=0
+    this.page=page;this.slot=0
+    const {sim,side,group}=this.app,pairs=livePairs(sim,side,group)
+    if(page===1&&pairs.length)this.slot=Math.max(0,this.ids.findIndex(id=>travelKeys[id]===routeRule(pairs[0])))
+    if(page===2&&!sim.teams.some(team=>team.some(o=>o.staged)))this.slot=1
+    this.paintWheel();this.app.sound.tick();this.frame(.1)
+  }
+  select(slot,rumble=true){
+    if(!this.ids[slot]||slot===this.slot)return
+    this.slot=slot;this.app.sound.tick()
+    if(rumble)this.app.input.rumble()
+    selectSector(this.dial,slot)
+    this.frame(.1)
+  }
+  cycle(delta){this.select((this.slot+delta+4)%4)}
+  pointOnMap(e){
+    const p=this.chart.fromEvent(e)
+    this.aim(pos(this.focus.x+p.x/this.zoom,this.focus.z+p.z/this.zoom))
+  }
+  zoomLabel(){
+    const button=$('.tm-zoom')
+    button.innerHTML=key(this.app.pad?'RT':'Z')+(this.zoom===1?' Zoom in':' Zoom out')
+    button.setAttribute('aria-pressed',String(this.zoom>1))
+  }
+  toggleZoom(){
+    this.zoom=this.zoom===1?2:1
+    this.focus=this.zoom===1?pos(0,0):pos(clamp(this.cursor.x,-40,40),clamp(this.cursor.z,-40,40))
+    this.zoomLabel();this.app.sound.tick();this.frame(.1)
   }
   aim(p){
+    if(this.cursor.x!==p.x||this.cursor.z!==p.z)this.moved=true
     this.cursor=nearestGuard(this.app.sim,p)
+    // In the close view keep a generous margin for the cursor and its
+    // label. Analog precision stays constant in screen pixels per second.
+    if(this.zoom>1&&this.app.pad)for(const axis of ['x','z']){
+      this.focus[axis]=clamp(clamp(this.focus[axis],p[axis]-25,p[axis]+25),-40,40)
+    }
     if(this.chart)this.cursorLabel.textContent=gridRef(p)+'  /  '+Math.round(dist(this.app.sim.players[this.app.side],p))+' m'
   }
-  move([x,z,h,v],dt,blockLeft=false,blockRight=false){
-    // The fine stick takes over instead of summing two drifting axes.
-    if(!blockRight&&(h||v))this.aim(stickMove(this.cursor,h,v,dt*.16))
-    else if(!blockLeft&&(x||z))this.aim(stickMove(this.cursor,x,z,dt))
+  cancelFlick(){this.holding=false;this.flick=false}
+  pad([x,y,h,v],b,press,off,direction,dt,blockLeft,blockRight){
+    // The open dial is latched by default. LB is an optional hold / release
+    // shortcut. It must never send a highlighted item left over from a tap.
+    if(press(7))this.toggleZoom()
+    if(!blockRight&&(h||v))this.aim(stickMove(this.cursor,h,v,dt*(b[6]?.16:1)/this.zoom))
+    if(press(3)){
+      this.waitCenter||=Math.hypot(x,y)>.2
+      this.nextPage();return
+    }
+    if(press(4)&&!this.app.settings.toggle){this.holding=true;this.flick=false}
+    if(Math.hypot(x,y)<.2)this.waitCenter=false
+    const previous=this.axis
+    this.axis=blockLeft||this.waitCenter?-1:wheelDirection(x,y,this.axis,4)
+    if(this.axis>=0&&this.axis!==previous){
+      this.flick=this.holding
+      if(this.axis===this.slot&&this.flick)this.frame(.1)
+      else this.select(this.axis)
+    }
+    if(direction===12||direction===13){
+      this.waitCenter||=this.axis>=0;this.flick=this.holding
+      this.cycle(direction===12?-1:1)
+    }
+    if(press(5))this.issue('stage')
+    else if(press(11))this.issue('undoPoint')
+    else if(press(2))this.issue('route')
+    else if(press(0)||off(4)&&this.flick)this.issue()
+    if(off(4))this.cancelFlick()
   }
   pickPair(add){
-    if(add||this.tool!==0||this.app.pad||!this.pointerInside||this.cursor.id!=null)return -1
+    if(add||this.app.pad||!this.pointerInside||this.cursor.id!=null)return -1
     return friendlyIcon(this.app.sim,this.app.side,this.cursor)
   }
-  issue(add=false){
-    if(this.app.radial.active)return
-    const pair=this.pickPair(add)
-    if(pair!==-1){this.app.setGroup(pair);return}
-    const id=add?'route':tools[this.tool]
-    this.app.order(id,this.cursor,add)
+  problem(id,pairs){
+    const {sim,side,group}=this.app
+    if(!sim.players[side].hp)return 'Wait for a revive.'
+    if(id==='go')return sim.teams.some(team=>team.some(o=>o.staged))?'':'Stage an order first.'
+    if(id==='clear')return selectedPairs(sim.teams[side],group).some(o=>o.ready||o.staged)?'':'Nothing on standby.'
+    if(!pairs.length)return 'No soldier available. Select another pair.'
+    return unavailable(id==='stage'?'moveRoute':id,pairs,routeEdit(id)?waypoint(sim.world,this.cursor):null)
+  }
+  issue(id=this.tool){
+    this.cancelFlick()
+    const app=this.app,{sim,side,group}=app
+    if(app.waiting)return
+    const pairs=livePairs(sim,side,group)
+    const why=this.problem(id,pairs)
+    if(why){this.feedback(why);this.frame(.1);return}
+    if(Object.hasOwn(travelKeys,id))app.command('planRoe',group,travelKeys[id])
+    else if(id==='stage')app.order('moveRoute',null,false,true)
+    else app.order(id,routeEdit(id)?this.cursor:null)
+    if(id==='moveRoute'&&this.tool===id&&!pairs.some(o=>o.ready)){
+      this.waitCenter||=this.axis>=0
+      this.slot=0;selectSector(this.dial,0)
+    }
     this.frame(.1)
   }
   feedback(message){
     this.receipt.textContent=message
-    this.receiptTime=2.4
+    this.receiptTime=2.7
+  }
+  describe(sim,side,group,pad,pairs){
+    const staged=sim.teams.flat().filter(o=>o.staged).length
+    const travel=pairs.length?shared(pairs,ruleName):'Unavailable'
+    const steps=pairs.length?shared(pairs,o=>countStops(o.draft.length)+(o.draft.some(p=>p.recon)?' · '+o.draft.filter(p=>p.recon).length+' recon':''),'Split routes'):'—'
+    this.html('plan',`<span>${ico('route',18)} ${steps}</span><span>Travel <b>${travel}</b></span><span class="${staged?'orange':''}">${staged} staged</span>`)
+    const id=this.tool,choice=planText[id]
+    for(const [i,node] of this.sectors.entries()){
+      const cmd=this.ids[i],disabled=!!this.problem(cmd,pairs)
+      if(node.getAttribute('aria-disabled')!==String(disabled))node.setAttribute('aria-disabled',String(disabled))
+      node.classList.toggle('tm-applied',this.page===1&&pairs.some(o=>routeRule(o)===travelKeys[cmd]))
+    }
+    const ready=pairs.filter(o=>o.ready).length
+    const why=this.problem(id,pairs)
+    const changing=routeEdit(id)&&pairs.length&&pairs.every(o=>canChangeStop(o,id,waypoint(sim.world,this.cursor)))
+    let verb=why?'Locked':choice.verb
+    if(!why&&changing)verb='Change'
+    if(!why&&id==='moveRoute'&&ready)verb=ready===pairs.length?'Stage':'Split'
+    const heading=commandName(id)
+    const confirm=pad?this.flick?'LB':'A':'Enter'
+    this.html('center',`<button class="tm-${confirm.toLowerCase()}" data-do="map-confirm" aria-label="${esc(verb+' · '+heading)}" ${why?'disabled':''}>
+      <small>${groups[group]}</small>${why?ico('lock',26):key(confirm)}<strong>${this.flick&&!why?'Release':verb}</strong></button>`)
+    let hint=why||choice.help
+    if(!why&&changing)hint=id==='recon'?'Turn the last waypoint into a recon point. Keep its place in the route.':
+      'Turn the last recon point into a regular waypoint. The pair will pass through.'
+    if(!why&&id==='moveRoute'){
+      if(ready)hint=ready===pairs.length?'On standby. This route will wait for Execute.':'Split orders. Only the pair on standby will wait.'
+      else if(pairs.some(o=>o.staged?.points))hint='Start this draft now. It replaces the staged route for this selection.'
+    }
+    this.html('detail',`<strong class="${why?'muted':''}">${heading}</strong><span>${hint}</span>`)
+    this.html('keys',hints(pad?[
+      ['LS','Select'],['↑ ↓','Step'],['A',why?'Confirm':verb],
+      ['RB','Stage route'],...this.app.settings.toggle?[]:[['LB',this.flick?'Release':'Flick LS']]
+    ]:[['Arrows','Select'],['Enter','Confirm'],['V','Stage route'],['R','Move route']]))
   }
   frame(dt){
     if(!this.chart||!this.app.sim||this.app.screen!=='map')return
     if(this.receiptTime>0&&(this.receiptTime-=dt)<=0)this.receipt.textContent=''
     this.timer+=dt
-    if(this.timer<1/15)return
+    if(this.timer<1/15&&!this.moved)return
+    this.moved=false
     this.timer=0
     const {sim,side,group,pad}=this.app
-    const alive=sim.players[side].hp>0
+    const player=sim.players[side],pairs=livePairs(sim,side,group)
     this.aim(pos(this.cursor.x,this.cursor.z))
     this.html('summary',ordersPanel(sim,side,group))
     this.html('ally',partnerPanel(sim,side))
-    const player=sim.players[side],goal=sim.objective()
-    const objective=sim.release?sim.releaseLabel():!sim.saved?(sim.map.teamRescue?'Free scout with a teammate':'Free the prisoner'):sim.escort===null?'Collect the prisoner':'Reach extraction'
-    const distance=Math.round(dist(player,sim.saved&&sim.escort===null?sim.prisoner:goal))
-    this.html('objective',`${ico(sim.saved&&sim.escort!==null?'flag':'target',22)}<strong>${objective}</strong><b class="mono">${distance} m</b>`)
-    this.html('live',!alive?'<b class="red">Leader down</b>':sim.alertUntil>sim.time?'<b class="red">Contact</b>':'Live')
-    const pairs=sim.teams.slice(0,sim.players.length).flat()
-    const chosen=livePairs(sim,side,group)
-    if(pad){
-      const stop=holdOrder(sim,side,group)
-      this.html('shortcuts',[[stop,'↓',stop==='hold'?'Hold':'Regroup'],['roe','↑','Fire rule'],['mark','RB','Mark']].map(([id,k,label])=>
-        `<button class="btn slim tm-order" data-do="map-now" data-cmd="${id}">${key(k)} ${label}</button>`).join(''))
-    }else this.html('shortcuts',['hold','follow','roe'].map(id=>orderBtn(id)).join(''))
-    for(const b of this.routeButtons){
-      const id=b.dataset.cmd,err=chosen.length?unavailable(id,chosen):'No soldier available.'
-      b.disabled=!alive||!!err
-      b.title=err||actions[id][2]
-      if(id==='pauseRoute'){
-        const text=b.querySelector('span'),label=chosen.some(o=>o.paused)?'Resume route':'Pause route'
-        if(text.textContent!==label)text.textContent=label
-      }
-    }
-    const primed=chosen.filter(o=>o.ready).length,count=pairs.filter(o=>o.staged).length
-    const armed=primed===chosen.length?'Next order waits for Execute.':'Split orders · Only the pair on standby waits.'
-    this.html('plan',pad?(primed?armed:count?`<span class="orange">${count} staged</span> · Close the map and press ${key('Y')} to execute.`:
-      `On the ${key('LB')} wheel, press ${key('RB')} to stage the highlighted order.`):
-      primed||count?`<span class="orange">${count} staged · ${primed} on standby</span> &nbsp; Execute starts staged orders only.`:
-      chosen.some(o=>o.draft.length)?'Dashed lines show plans. Use Move route to start.':'Stand by stages your next order. Execute starts staged orders only.')
-    const cursor=this.cursor
+    const objective=sim.release?sim.releaseLabel():!sim.saved?(sim.map.teamRescue?'Free the scout':'Free the prisoner'):sim.escort===null?'Collect prisoner':'Reach extraction'
+    const distance=Math.round(dist(player,sim.saved&&sim.escort===null?sim.prisoner:sim.objective()))
+    const guards=sim.reports.filter(r=>r.kind==='guard').length
+    this.html('objective',`${ico(sim.saved&&sim.escort!==null?'flag':'target',19)}<strong>${objective} · ${distance} m</strong>${sim.reports.length?`<span class="tm-intel">${ico('eye',17)} ${guards} seen</span>`:''}`)
+    this.html('live',!player.hp?'<b class="red">Leader down</b>':sim.alertUntil>sim.time?'<b class="red">Contact</b>':'Live')
+    this.describe(sim,side,group,pad,pairs)
+    this.drawChart(sim,side,group,pad,pairs)
+  }
+  drawChart(sim,side,group,pad,pairs){
+    const c=this.chart.ctx,z=this.zoom
+    const left=px(this.focus.x)-480/z,top=px(this.focus.z)-480/z
+    c.save()
+    c.setTransform(z,0,0,z,-left*z,-top*z)
+    this.drawView(sim,side,group,pad,pairs,left,top)
+    c.restore()
+  }
+  drawView(sim,side,group,pad,pairs,left,top){
+    const cursor=this.cursor,tool=this.tool
     this.chart.draw({sim,side,group,cursor})
     const c=this.chart.ctx
-    const show=this.pointerInside||pad||this.app.radial.active
-    const q=this.app.input.keys,append=q.has('ShiftLeft')||q.has('ShiftRight')
-    const tool=append?'route':tools[this.tool]
-    const selected=this.pickPair(append)
+    const selected=this.pickPair(this.app.input.keys.has('ShiftLeft')||this.app.input.keys.has('ShiftRight'))
     const blocked=[]
+    const plot=routeEdit(tool)||this.pointerInside&&!pad
     for(let i=0;i<sim.players.length;i++)for(let k=0;k<2;k++){
       const o=sim.teams[i][k],u=sim.squads[i].find(a=>groupOf(a)===k&&a.hp>0)
       if(!u)continue
       if(o.mode==='watch'&&o.mark)fan(c,u,o.mark,i?BRAVO:ALPHA)
-      if(i!==side||group&&group!==k+1||!show||!alive||this.app.radial.active||selected>=0)continue
-      if(tool==='watch'){fan(c,u,cursor,GOLD);continue}
-      if(tool==='suppress'){
-        c.beginPath();c.arc(px(cursor.x),px(cursor.z),mapScale*9,0,PI*2)
-        c.lineWidth=2.5;c.strokeStyle=FOE;c.stroke()
-        c.fillStyle=FOE+'25';c.fill()
-        continue
-      }
-      const key=[tool,Math.round(cursor.x*2),Math.round(cursor.z*2),Math.round(u.x),Math.round(u.z),o.draft.length,o.draft.at(-1)?.x,o.draft.at(-1)?.z].join('/')
-      if(this.preview[k]?.key!==key)this.preview[k]={key,path:previewRoute(sim,side,k,cursor,tool)}
+      if(i!==side||group&&group!==k+1||!plot||selected>=0)continue
+      const key=[Math.round(cursor.x*4),Math.round(cursor.z*4),Math.round(u.x),Math.round(u.z),o.draft.length,o.draft.at(-1)?.x,o.draft.at(-1)?.z].join('/')
+      if(this.preview[k]?.key!==key)this.preview[k]={key,path:previewRoute(sim,side,k,cursor,'route')}
       if(!this.preview[k].path.length)blocked.push(k+1)
       routeLine(c,this.preview[k].path,GOLD)
     }
-    if(show&&alive&&!this.app.radial.active){
-      let text=selected>=0?'Select '+groups[selected]:actions[tool][0]
-      if(blocked.length){
-        const pair=blocked.length===1?'Pair '+blocked[0]+' · ':''
-        const full=tool==='route'&&blocked.every(k=>sim.teams[side][k-1].draft.length>=MAX_STOPS)
-        text=pair+(full?'Route full':'No route')
-      }
-      if(!chosen.length&&selected<0)text='No soldier available'
-      else if(pad&&!blocked.length){
-        const waiting=canStage(tool)&&chosen.some(o=>o.ready)
-        text=groups[group]+' · '+(waiting?(chosen.every(o=>o.ready)?'Stage ':'Split · '):'')+text
-      }
-      text=text.toUpperCase()
-      c.font='600 20px Condensed';c.textAlign='center';c.textBaseline='middle'
-      const w=c.measureText(text).width+22,x=clamp(px(cursor.x),w/2+4,956-w/2)
-      const y=labelHeight(cursor,sim,x,w)
-      c.fillStyle='#0b1514ea';c.fillRect(x-w*.5,y-15,w,30)
-      c.fillStyle=blocked.length?FOE:selected>=0?(side?BRAVO:ALPHA):GOLD;c.fillText(text,x,y)
+    if(!sim.players[side].hp||!this.pointerInside&&!pad)return
+    let report=null,best=4*4
+    for(const r of sim.reports){
+      const d=dist2(cursor,r)
+      if(d<best){report=r;best=d}
     }
+    if(!plot&&!report)return
+    const label=tool==='recon'?'Recon point':'Waypoint'
+    let text=selected>=0?'Select '+groups[selected]:groups[group]+' · '+label
+    let color=selected>=0?(side?BRAVO:ALPHA):GOLD
+    if(blocked.length){
+      const full=blocked.every(k=>sim.teams[side][k-1].draft.length>=MAX_STOPS)
+      const goal=waypoint(sim.world,cursor)
+      const duplicate=blocked.every(k=>{const p=sim.teams[side][k-1].draft.at(-1);return p&&goal&&dist2(goal,p)<.25})
+      const changing=blocked.every(k=>canChangeStop(sim.teams[side][k-1],tool,goal))
+      color=duplicate?ALPHA:FOE
+      text=(blocked.length===1?'Pair '+blocked[0]+' · ':'')+(changing?'Set '+label:duplicate?'Stop plotted':full?'Route full':'No route')
+    }
+    if(!pairs.length&&selected<0)text='No soldier available'
+    if(report&&selected<0){
+      const age=Math.max(0,Math.floor(sim.time-report.time))
+      const kind=report.kind==='scout'&&!sim.map.teamRescue?'prisoner':report.kind
+      text=(report.side?'B':'A')+report.group+' · '+kind+' · '+(age?age+'s ago':'In sight')
+      color=report.kind==='guard'?FOE:ALPHA
+    }
+    text=text.toUpperCase()
+    const size=this.zoom>1?16:22,span=960/this.zoom
+    c.font='600 '+size+'px Condensed';c.textAlign='center';c.textBaseline='middle'
+    const w=c.measureText(text).width+size,x=clamp(px(cursor.x),left+w/2+4,left+span-w/2-4)
+    const y=labelHeight(cursor,sim,x,w,top,top+span)
+    c.fillStyle='#0b1514ea';c.fillRect(x-w*.5,y-size*.73,w,size*1.46)
+    c.fillStyle=color
+    c.fillText(text,x,y)
   }
   html(slot,html){
     if(this.cache[slot]===html)return

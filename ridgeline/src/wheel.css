@@ -122,6 +122,8 @@
   .wh-catalog:has(:nth-child(9)){row-gap:4px}
   .wh-catalog:has(:nth-child(9)) .wh-choice{padding-block:2px;gap:2px}
   .wh-catalog:has(:nth-child(9)) .wh-choice>span:last-child{font-size:.87rem}
+  .wh-catalog:has(:nth-child(13)) .wh-choice{padding-block:1px;gap:1px}
+  .wh-catalog:has(:nth-child(13)) .wh-key strong{font-size:1.1rem}
 }
 .wh-help{flex:none;display:flex;align-items:center;gap:1rem;color:var(--muted)}
 .wh-help .hint{font-size:.77rem}

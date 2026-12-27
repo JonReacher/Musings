@@ -15,7 +15,7 @@ import {createRequire} from 'node:module'
 import {setTimeout as wait} from 'node:timers/promises'
 import {Online} from '../src/network.js'
 import {Mission,neutral} from '../src/sim.js'
-import {checkMission,defaultMap,emptyMap,dist} from '../src/world.js'
+import {checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
 
 const mode=process.argv[2]
 if(!['--direct','--broker'].includes(mode)){
@@ -76,7 +76,11 @@ async function deploy(h,g){
   assert.equal(h.app.side,0);assert.equal(g.app.side,1)
 }
 async function direct(){
-  const h=client('Birch'),g=client('Ash')
+  // Four uncovered sentries in front of Bravo, facing away from the pair.
+  const map=emptyMap()
+  Object.assign(at(map,'bravo'),pos(0,12))
+  for(const x of [-9,-3,3,9])map.items.push(item('guard',x,-8))
+  const h=client('Birch',map),g=client('Ash')
   for(const [n,role] of [[h,'host'],[g,'guest']]){
     Object.assign(n,{role,stage:'exchange',direct:true,localName:n.app.settings.callsign,ticket:'0218',
       map:role==='host'?n.app.library[0]:null})
@@ -99,6 +103,47 @@ async function direct(){
   await until(()=>g.app.sim.teams[1][1].mode==='hold')
   assert(!g.app.sim.teams[1][1].staged)
   console.log('Manual offer, answer, approval, deployment, Hold/Regroup, standby and Execute passed.')
+  await planAndSync(h,g)
+}
+async function planAndSync(h,g){
+  const s=h.app.sim,guest=g.app.sim,pair=()=>guest.teams[1][0],dt=1/30
+  g.command('planRoe',[1,'hold'])
+  g.command('order',[1,'recon',pos(0,8)])
+  g.command('order',[1,'route',pos(0,-1)])
+  g.command('standby',[1,'moveRoute'])
+  g.command('planRoe',[1,'free'])
+  await until(()=>s.teams[1][0].draftRoe==='free')
+  h.sendState()
+  await until(()=>pair().draftRoe==='free')
+  assert.equal(pair().staged.roe,'hold')
+  assert(pair().staged.points[0].recon)
+  assert(s.order(0,0,'go'))
+  // Advance the host to arrival without flooding the channel with states.
+  for(let n=0;n<180&&s.teams[1][0].mode!=='recon';n++)s.step(dt)
+  assert.equal(s.teams[1][0].mode,'recon')
+  h.flushEvents();h.sendState()
+  await until(()=>pair().mode==='recon')
+  assert.equal(pair().roe,'hold')
+  assert.deepEqual(guest.reports,s.reports)
+  assert.equal(guest.reports.filter(r=>r.kind==='guard').length,4)
+  const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
+  for(const [i,{id,x,z}] of guest.guards.entries()){
+    g.command('identify',[0,'identify',{x,z,id}])
+    await until(()=>s.sync[1].targets.length===i+1)
+    h.sendState()
+    await until(()=>guest.sync[1].targets.length===i+1)
+    assert.deepEqual(guest.sync[1].assignments,plans[i])
+  }
+  g.step(dt,{...neutral(),fire:true,pitch:.5})
+  await until(()=>h.queue.some(i=>i.fire))
+  h.step(dt,neutral());h.sendState()
+  await until(()=>guest.stats.shots===1)
+  for(const sim of [s,guest]){
+    const shots=sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].side===1)
+    assert.deepEqual(shots.map(e=>e.id),[sim.players[1].id,...sim.squads[1].map(a=>a.id)])
+    assert.equal(sim.sync[1].targets.length,0)
+  }
+  console.log('Staged travel fire rule, recon reports, four guest IDs and synchronized volley passed.')
 }
 async function broker(){
   const a=client('Oak'),b=client('Ash')

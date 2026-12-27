@@ -1,6 +1,8 @@
 import {heightRows,at,types,size,PI,TAU,rng,actors,singles,clamp,pos,BOUND,dist} from './world.js'
 import {EXFIL,leaders} from './sim.js'
 import {squadRoutes} from './orders.js'
+import {visibleID} from './sync.js'
+import {REPORT_SECONDS} from './recon.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
 const N=960,S=N/160
 const X=n=>S*(80+n)
@@ -106,6 +108,47 @@ function guard(c,g,dir,patrol=false){
   c.beginPath();c.moveTo(0,-10);c.lineTo(8,6);c.lineTo(-8,6);c.closePath();c.fill();c.stroke()
   c.restore()
 }
+// Recon uses the recorded position, never the hidden actor's current
+// position or heading. A hollow symbol means the sighting has gone stale.
+function intel(c,sim,side){
+  const seen=new Set()
+  for(const g of sim.guards){
+    if(!g.hp)continue
+    const tag=visibleID(sim,side,g)
+    if(!tag&&!g.known)continue
+    seen.add(g.id)
+    if(!tag){guard(c,g,g.yaw);continue}
+    const x=X(g.x),z=X(g.z)
+    c.save()
+    c.fillStyle='#22090eee';c.strokeStyle='#ff625c';c.lineWidth=3
+    if(!tag.ready)c.setLineDash([5,4])
+    c.fillRect(x-12,z-13,24,26);c.strokeRect(x-12,z-13,24,26)
+    label(c,x,z+.5,tag.number,'#ff726a','center','600 26px Condensed',false)
+    c.restore()
+  }
+  for(const r of sim.reports){
+    if(r.kind!=='guard'||seen.has(r.id))continue
+    const age=sim.time-r.time
+    c.save();c.translate(X(r.x),X(r.z));c.rotate(PI/4)
+    c.globalAlpha=clamp(1.1-age/REPORT_SECONDS,.45,1)
+    c.fillStyle='#210e10ef';c.strokeStyle=FOE;c.lineWidth=3
+    c.fillRect(-10,-10,20,20);c.strokeRect(-10,-10,20,20)
+    if(age<=1){c.fillStyle=FOE;c.fillRect(-5,-5,10,10)}
+    c.restore()
+  }
+}
+function routeStop(c,p,n,col,waiting,draft){
+  const x=X(p.x),z=X(p.z),edge=waiting?GOLD:col
+  const ink=draft?col:'#10201e',bg=draft?'#091617':col
+  if(p.recon){
+    // An eye and R prefix survive downscaling and distinguish a scan
+    // from a move even when its colour is shared by both pairs.
+    c.beginPath();c.moveTo(x-28,z)
+    c.quadraticCurveTo(x,z-36,x+28,z);c.quadraticCurveTo(x,z+36,x-28,z)
+    c.fillStyle=bg;c.fill();c.lineWidth=3;c.strokeStyle=edge;c.stroke()
+  }else ring(c,x,z,14,edge,2.75,bg)
+  label(c,x,z+.6,(p.recon?'R':'')+n,ink,'center','600 23px Condensed',false)
+}
 export class Chart {
   constructor(canvas,map){
     this.canvas=canvas;canvas.width=canvas.height=N;this.ctx=canvas.getContext('2d')
@@ -129,9 +172,10 @@ export class Chart {
     label(c,94,917,'20 M','#e1e4d8','center','16px Mono',false)
     const extract=at(m,'extract'),vip=sim?sim.prisoner:at(m,'prisoner')
     ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
-    if(!edit)label(c,clamp(X(extract.x),74,887),X(extract.z)>900?X(extract.z)-48:X(extract.z)+47,'EXTRACT',ALPHA,'center','600 20px Condensed')
+    const verified=kind=>sim?.reports.some(r=>r.kind===kind)?' · SEEN':''
+    if(!edit)label(c,clamp(X(extract.x),74,887),X(extract.z)>900?X(extract.z)-48:X(extract.z)+47,'EXTRACT'+verified('extract'),ALPHA,'center','600 20px Condensed')
     else label(c,X(extract.x),X(extract.z),'LZ',ALPHA)
-    objective(c,vip,sim?.saved?'ESCORT':'PRISONER',GOLD,edit)
+    objective(c,vip,sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout'),GOLD,edit)
     if(!sim){
       for(const [i,name] of ['alpha','bravo'].entries()){
         const p=at(m,name),col=i===0?ALPHA:BRAVO
@@ -144,11 +188,21 @@ export class Chart {
         guard(c,o,o.to?Math.atan2(o.to.x-o.x,o.z-o.to.z):o.r*PI/2,!!o.to)
       }
     }else{
-      for(const u of sim.guards)if(u.hp>0&&u.known>0)guard(c,u,u.yaw)
       sim.players.forEach((p,i)=>{
         const col=i===0?ALPHA:BRAVO
         for(let j=0;j<2;j++){
           const o=sim.teams[i][j],who=sim.squads[i][2*j]
+          if(o.mode==='recon'){
+            const partner=sim.squads[i][2*j+1],center=who.hp?who:partner
+            if(center.hp){
+              c.save()
+              const x=X(center.x),z=X(center.z)
+              c.setLineDash([7,7]);ring(c,x,z,38,col,2.4,col+'14')
+              c.restore()
+              const direction=x<140||j&&x<N-140?1:-1
+              label(c,x+direction*87,clamp(z,16,N-16),(i?'B':'A')+(j+1)+' · RECON',col)
+            }
+          }
           if(o.mark)route(c,[who,o.mark],o.mode==='suppress'?FOE:col,2,[3,6])
           if(o.staged?.p){route(c,[who,o.staged.p],GOLD,2,[10,8]);ring(c,X(o.staged.p.x),X(o.staged.p.z),9,GOLD,2)}
         }
@@ -164,11 +218,10 @@ export class Chart {
           }
           points.forEach((q,k)=>{
             const x=X(q.x),y=X(q.z)
-            ring(c,x,y,12,staged||paused?GOLD:col,2.5,draft||staged?'#0c1718':col)
-            label(c,x,y+.6,first+k,draft||staged?col:'#10201e','center','600 20px Condensed',false)
+            routeStop(c,q,first+k,col,staged||paused,draft||staged)
             if(!k){
               const id=(i?'B':'A')+pair
-              label(c,clamp(x,56,N-56),y<43?y+28:y-28,
+              label(c,clamp(x,56,N-56),y<48?y+34:y-34,
                 (pair?id:leaders[i].toUpperCase())+(paused?' Ⅱ':staged?' · WAIT':''),col)
             }
           })
@@ -184,6 +237,7 @@ export class Chart {
         const ping=sim.pings[i]
         if(ping)objective(c,ping,ping.kind.toUpperCase(),ping.kind==='danger'?FOE:col)
       })
+      intel(c,sim,side)
     }
   }
   draw({sim=null,edit=false,side=0,group=0,selected=null,cursor=null,draft=null,ghost=null}={}){

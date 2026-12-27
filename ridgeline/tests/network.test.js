@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot} from '../src/network.js'
 import {Mission,neutral,up} from '../src/sim.js'
-import {checkMission,defaultMap,emptyMap,dist,item,at,pos} from '../src/world.js'
+import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS} from '../src/world.js'
+import {MAX_STOPS} from '../src/orders.js'
 
 // An in-memory, ordered transport exercises the same lobby, map, packet,
 // prediction and simulation code as each remote WebRTC data channel.
@@ -69,6 +70,267 @@ function ticks(host,guest,count,remote=neutral()){
     host.step(dt,neutral())
   }
 }
+
+function sightLines(){
+  const m=emptyMap()
+  Object.assign(at(m,'bravo'),pos(0,12))
+  for(const x of [-9,-3,3,9])m.items.push(item('guard',x,-8))
+  return m
+}
+
+test('the planning protocol rejects version 3 before sharing a map',t=>{
+  const h=create(t,'host','Birch')
+  const previous=new EventEmitter(),packets=[]
+  Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
+  h.bind(previous)
+  previous.emit('data',JSON.stringify({t:'ask',v:3,who:'Ash',ticket:'1000'}))
+  assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  assert(!h.pending&&!h.approved)
+})
+
+test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,4)
+  const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
+  for(const [i,{x,z,id}] of sim.guards.entries()){
+    g.command('identify',[0,'identify',{x,z,id}])
+    h.sendState()
+    assert.deepEqual(remote.sync[1],sim.sync[1])
+    assert.deepEqual(remote.sync[1].assignments,plans[i])
+    assert(remote.teams[1].every(o=>o.roe==='sync'&&o.preSync==='return'))
+    assert(!remote.sync[0].targets.length)
+  }
+  h.step(dt,{...neutral(),pitch:.5,fire:true})
+  assert.equal(sim.sync[1].targets.length,4)
+  ticks(h,g,1,{...neutral(),pitch:.5,fire:true})
+  ticks(h,g,2)
+  for(const s of [sim,remote]){
+    assert(!s.sync[1].targets.length)
+    assert.deepEqual(s.sync[1].assignments,[0,0,0,0])
+    const rifles=s.squads[1].map(a=>a.id)
+    assert.deepEqual(s.events.filter(e=>e.type==='shot'&&rifles.includes(e.id)).map(e=>e.id),rifles)
+  }
+})
+
+test('a delayed trigger tap cannot release an ID acquired after the shot',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim,{id,x,z}=sim.guards[1]
+  // Start with a pending shot, then tag two guards and clear just Pair 2.
+  // The input backlog is long enough for the host to drop surplus movement.
+  g.step(dt,{...neutral(),pitch:.5,fire:true})
+  g.command('identify',[0,'identify',{x,z,id}])
+  const next=sim.guards[2]
+  g.command('identify',[0,'identify',{x:next.x,z:next.z,id:next.id}])
+  g.command('clearSync',[2])
+  for(let i=0;i<16;i++)g.step(dt,neutral())
+  for(let i=0;i<16;i++)h.step(dt,neutral())
+  for(const s of [sim,g.app.sim]){
+    assert.equal(s.stats.shots,1)
+    assert.deepEqual(s.sync[1].assignments,[1,2,0,0])
+    assert.equal(s.teams[1][1].roe,'return')
+    assert(!s.events.some(e=>e.type==='shot'&&s.units[e.id]?.role==='ally'))
+  }
+  ticks(h,g,1,{...neutral(),pitch:.5,fire:true})
+  ticks(h,g,1)
+  assert.deepEqual(g.app.sim.sync[1].assignments,[0,0,0,0])
+  assert.equal(sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].role==='ally').length,2)
+})
+
+test('a congested guest channel still transmits the shot that triggers a volley',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim,{id,x,z}=sim.guards[0]
+  g.command('identify',[1,'identify',{id,x,z}])
+  g.partner.dataChannel={bufferedAmount:41000}
+  const start=g.partner.packets.length
+  g.step(dt,{...neutral(),pitch:.5,fire:true})
+  g.step(dt,neutral())
+  // Keep throttling ordinary movement. A missing release cannot hold RT.
+  assert.equal(g.partner.packets.length-start,1)
+  for(let i=0;i<12;i++)h.step(dt,neutral())
+  for(const s of [sim,g.app.sim]){
+    assert.equal(s.stats.shots,1)
+    assert.equal(s.sync[1].targets.length,0)
+    assert.equal(s.events.filter(e=>e.type==='shot'&&s.units[e.id].side===1).length,3)
+  }
+})
+
+test('dropping guest movement keeps the aim from the trigger sample',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim,{id,x,z}=sim.guards[0]
+  g.command('identify',[1,'identify',{id,x,z}])
+  g.step(dt,{...neutral(),pitch:.65,fire:true})
+  for(let i=0;i<12;i++)g.step(dt,{...neutral(),pitch:-.7})
+  for(let i=0;i<12;i++)h.step(dt,neutral())
+  const impact=sim.events.find(e=>e.type==='impact'&&e.id===sim.players[1].id)
+  assert(impact.end.y>impact.start.y,'The leader fired into the sky before lowering their aim')
+  assert.equal(sim.stats.shots,1)
+  assert.equal(sim.sync[1].targets.length,0)
+})
+
+test('a stale guest cooldown cannot discard a fresh trigger press under congestion',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim,{id,x,z}=sim.guards[0]
+  g.command('identify',[1,'identify',{id,x,z}])
+  g.partner.dataChannel={bufferedAmount:41000}
+  g.app.sim.players[1].cool=.1
+  g.step(dt,{...neutral(),pitch:.5,fire:true})
+  assert.equal(g.replica.predictedShots.length,0)
+  for(let i=0;i<8;i++)h.step(dt,neutral())
+  assert.equal(sim.stats.shots,1)
+  assert.equal(sim.sync[1].targets.length,0)
+  assert.equal(g.app.sim.events.filter(e=>e.type==='shot'&&e.id===sim.players[1].id).length,1)
+})
+
+test('compressed movement between legal guest shots cannot swallow a numbered volley',t=>{
+  for(const congested of [false,true]){
+    const [h,g]=deploy(t,sightLines()),sim=h.app.sim,{id,x,z}=sim.guards[0]
+    if(congested)g.partner.dataChannel={bufferedAmount:41000}
+    g.step(dt,{...neutral(),pitch:.5,fire:true})
+    g.command('identify',[1,'identify',{id,x,z}])
+    for(let i=0;i<8;i++)g.step(dt,neutral())
+    g.step(dt,{...neutral(),pitch:.5,fire:true})
+    const frames=[]
+    for(let i=0;i<14;i++){
+      h.step(dt,neutral())
+      if(sim.stats.shots>frames.length)frames.push(i)
+    }
+    assert.equal(frames.length,2)
+    assert(frames[1]-frames[0]>=4,'Host cooldown must still apply')
+    for(const s of [sim,g.app.sim]){
+      assert.equal(s.sync[1].targets.length,0)
+      assert.equal(s.events.filter(e=>e.type==='shot'&&s.units[e.id].side===1).length,4)
+    }
+  }
+})
+
+test('a guest tap inside the weapon cooldown cannot become a later volley',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim,{id,x,z}=sim.guards[0]
+  g.step(dt,{...neutral(),pitch:.5,fire:true})
+  g.command('identify',[1,'identify',{id,x,z}])
+  g.step(dt,neutral())
+  g.step(dt,{...neutral(),pitch:.5,fire:true})
+  for(let i=0;i<12;i++)g.step(dt,neutral())
+  for(let i=0;i<14;i++)h.step(dt,neutral())
+  assert.equal(sim.stats.shots,1)
+  assert.deepEqual(sim.sync[1].assignments,[1,1,0,0])
+})
+
+test('a delayed held trigger keeps the first sample that clears cooldown',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim,{id,x,z}=sim.guards[0]
+  g.step(dt,{...neutral(),pitch:.5,fire:true})
+  g.command('identify',[1,'identify',{id,x,z}])
+  for(const fire of [false,false,true,true,false])g.step(dt,{...neutral(),pitch:.5,fire})
+  for(let i=0;i<10;i++)h.step(dt,neutral())
+  assert.equal(sim.stats.shots,2)
+  assert.equal(sim.sync[1].targets.length,0)
+  assert.equal(sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].role==='ally').length,2)
+})
+
+test('Bravo can stage a recon route with its own fire rule and rejoin during the scan',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim
+  const first=pos(0,8),last=pos(0,-1)
+  g.command('planRoe',[1,'hold'])
+  g.command('order',[1,'recon',first])
+  g.command('order',[1,'route',last])
+  g.command('standby',[1,'moveRoute'])
+  g.command('planRoe',[1,'free'])
+  h.sendState()
+  for(const s of [sim,g.app.sim]){
+    const o=s.teams[1][0]
+    assert.equal(o.roe,'return')
+    assert.equal(o.draftRoe,'free')
+    assert.equal(o.staged.roe,'hold')
+    assert.deepEqual(o.staged.points,[{...first,recon:true},last])
+    assert.deepEqual(o.draft,o.staged.points)
+  }
+  sim.order(0,0,'go')
+  ticks(h,g,120)
+  const live=sim.teams[1][0]
+  assert.equal(live.mode,'recon')
+  assert(live.reconUntil>sim.time)
+  assert(sim.reports.some(r=>r.kind==='guard'&&r.side===1&&r.group===1))
+  assert(sim.reports.some(r=>r.kind==='scout'))
+  g.destroy()
+  const fresh=join(t,h)
+  h.accept();fresh.setReady();h.start()
+  const copy=fresh.app.sim.teams[1][0]
+  assert.equal(copy.mode,'recon')
+  assert.equal(copy.roe,'hold')
+  assert.equal(copy.draftRoe,'free')
+  assert.deepEqual(copy.draft,[{...first,recon:true},last])
+  assert.equal(copy.reconUntil,live.reconUntil)
+  assert.deepEqual(copy.points,[last])
+  assert.deepEqual(fresh.app.sim.reports,sim.reports)
+  const remaining=live.reconUntil-sim.time
+  ticks(h,fresh,Math.ceil(remaining/dt)+2)
+  assert.equal(fresh.app.sim.teams[1][0].mode,'move')
+  assert.equal(fresh.app.sim.teams[1][0].roe,'hold')
+})
+
+test('all reports, IDs and 72 high-precision recon stops fit one ordered state packet',t=>{
+  const map=emptyMap()
+  for(let j=0;j<MAX_GUARDS;j++)map.items.push(item('guard',j*4-38,0))
+  const [h,g]=deploy(t,map),sim=h.app.sim,remote=g.app.sim
+  const route=()=>Array.from({length:MAX_STOPS},(_,j)=>({x:-Math.PI/(j+1),z:-Math.E*(j+1),recon:true}))
+  sim.time=13456.652323232384
+  for(const o of sim.teams.flat())Object.assign(o,{
+    mode:'recon',roe:'sync',preSync:'return',paused:true,reconRule:'return',reconUntil:sim.time+6,
+    points:route(),draft:route(),draftRoe:'return',staged:{cmd:'moveRoute',p:null,points:route(),roe:'return'}
+  })
+  sim.sync=sim.players.map((_,side)=>({
+    targets:sim.guards.slice(4*side,4*side+4).map((v,j)=>({id:v.id,mask:3,number:j+1})),assignments:[1,2,3,4]
+  }))
+  sim.reports=[...sim.guards,sim.prisoner,{id:-1}].map(({id,role})=>({
+    id,x:-Math.PI,z:Math.E,time:sim.time,side:1,group:2,kind:id===-1?'extract':role==='vip'?'scout':'guard'
+  }))
+  const before=h.partner.packets.length
+  h.sendState()
+  assert.equal(h.partner.packets.length,before+1)
+  assert(Buffer.byteLength(JSON.stringify(h.partner.packets.at(-1)))<15900)
+  assert.deepEqual(remote.reports,sim.reports)
+  assert.deepEqual(remote.sync,sim.sync)
+  for(const o of remote.teams.flat()){
+    assert.equal(o.reconRule,'return')
+    assert.equal(o.reconUntil,sim.time+6)
+    for(const points of [o.staged.points,o.points,o.draft])assert.deepEqual(points,route())
+  }
+})
+
+test('replicas discard malformed IDs, cross-pair assignments and expired observations',()=>{
+  const s=new Mission(sightLines(),{coop:true}),copy=new Mission(sightLines(),{coop:true})
+  const replica=new Replica(copy),[one,two,three,four]=s.guards
+  s.time=42
+  s.squads[1][0].hp=four.hp=0
+  const data=snapshot(s,0)
+  data.sync[1]={targets:[
+    {id:one.id,number:1,mask:1},
+    {id:two.id,number:1,mask:2},
+    {id:three.id,number:2,mask:7},
+    {id:four.id,number:3,mask:2}
+  ],assignments:[1,1,1,3]}
+  data.reports=[
+    [one.id,9,4,42,1,2],   // A sighting stores a position, not a live guard.
+    [two.id,8,6,1,1,1],    // Expired
+    [three.id,6,2,50,0,2], // Future
+    [four.id,3,5,42,0,2],  // Dead this frame
+    [0,0,0,42,0,2],        // A leader is not an objective.
+    [-1,'1',0,42,0,1]
+  ]
+  Object.assign(data.teams[1][0],{
+    draftRoe:'constructor',reconRule:'free',points:[null,{x:0,z:1,recon:'true'}],
+    staged:{cmd:'moveRoute',points:[{x:2,z:3,recon:true}],roe:'invalid'}
+  })
+  assert(replica.accept(data))
+  assert.deepEqual(copy.sync[1],{targets:[{id:one.id,number:1,mask:1}],assignments:[0,1,0,0]})
+  assert.deepEqual(copy.reports,[{kind:'guard',id:one.id,x:9,z:4,time:42,side:1,group:2}])
+  const o=copy.teams[1][0]
+  assert.equal(o.draftRoe,null)
+  assert.equal(o.reconRule,null)
+  assert.equal(o.staged.roe,null)
+  assert.deepEqual(o.points,[{x:0,z:1}])
+  assert.deepEqual(o.staged.points,[{x:2,z:3,recon:true}])
+  data.sync[1]={targets:[{id:{toString:null}}]}
+  data.reports=null
+  assert(replica.accept(data))
+  assert.deepEqual(copy.sync[1],{targets:[],assignments:[0,0,0,0]})
+  assert.deepEqual(copy.reports,[])
+})
 
 test('invites use a non-ambiguous alphabet and accept a pasted link or code',()=>{
   const codes=new Set(Array.from({length:128},inviteCode))

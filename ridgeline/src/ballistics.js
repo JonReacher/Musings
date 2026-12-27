@@ -52,10 +52,10 @@ export function contact(world,from,to,targets,extra=0,moving=false){
   return {t,hit,head}
 }
 
-export function launch(sim,shooter,yaw,pitch){
+export function launch(sim,shooter,yaw,pitch,precisionTarget=null){
   const start={x:shooter.x,y:up(shooter),z:shooter.z},speed=SPEED*Math.cos(pitch)
   const velocity={x:Math.sin(yaw)*speed,y:SPEED*Math.sin(pitch),z:-Math.cos(yaw)*speed}
-  sim.rounds.push({shooter,start,pos:start,velocity,age:0})
+  sim.rounds.push({shooter,start,pos:start,velocity,age:0,precisionTarget})
   sim.emit('shot',{id:shooter.id})
 }
 
@@ -75,6 +75,10 @@ function suppress(targets,from,to,source){
 }
 
 export function advanceRounds(sim,dt){
+  if(!sim.rounds.length)return
+  // Resolve all contacts before applying casualties. The first lethal hit
+  // in a volley cannot make the target disappear for the other bullets.
+  const impacts=[]
   let keep=0
   for(const shot of sim.rounds){
     const {shooter,start,pos,velocity}=shot,guard=shooter.side===2
@@ -89,13 +93,19 @@ export function advanceRounds(sim,dt){
       sim.rounds[keep++]=shot
       continue
     }
+    impacts.push({shooter,start,end,guard,t,hit,head,precisionTarget:shot.precisionTarget})
+  }
+  sim.rounds.length=keep
+  for(const {shooter,start,end,guard,t,hit,head,precisionTarget} of impacts){
     sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit})
     if(hit){
       if(shooter.role==='leader')sim.stats.hits++
-      const damage=guard?Math.round(28*sim.dials[2]):shooter.role==='ally'?48:head?120:68
+      // Only a real head hit on the assigned guard gets the leader's
+      // headshot damage. Body hits and ordinary squad fire are unchanged.
+      const precision=head&&precisionTarget===hit.id
+      const damage=guard?Math.round(28*sim.dials[2]):shooter.role==='ally'&&!precision?48:head?120:68
       sim.damage(shooter,hit,damage)
     }
     if(!guard&&t<=1)sim.soundAt(end,6)
   }
-  sim.rounds.length=keep
 }

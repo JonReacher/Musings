@@ -59,7 +59,7 @@ export class Sound {
   event(e){
     const {sim,side}=this.app
     if(e.side!=null&&e.side!==-1&&e.side!==side&&e.type!=='ping'&&e.type!=='rescue')return
-    if(e.type==='order'){this.tick(true);if(!['route','undoPoint','clearDraft','pauseRoute'].includes(e.cmd))this.voice(e.cmd);return}
+    if(e.type==='order'){this.tick(true);if(!e.silent&&!['route','recon','undoPoint','clearDraft','pauseRoute'].includes(e.cmd))this.voice(e.cmd);return}
     if(e.type==='ping')this.tick(true)
     if(['arrive','rescue','alarm'].includes(e.type))this.voice(e.type)
     const u=sim.units[e.id],p=sim.players[side]

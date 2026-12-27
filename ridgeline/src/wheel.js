@@ -3,7 +3,7 @@ import {actions,pages,presets,defaults,validLayout,assign,sector,canStage} from 
 import {wheelDirection} from './gamepad.js'
 import {aimedCasualty,orderProblem} from './command-target.js'
 import {liveSoldiers,livePairs} from './commands.js'
-import {leaders,groups,roes,seesGuard} from './sim.js'
+import {leaders,groups,activeRule,seesGuard} from './sim.js'
 import {dist,PI,TAU} from './world.js'
 
 const pageNames=Object.keys(pages)
@@ -15,6 +15,7 @@ const summaries={
   hold:'Stop. Keep the current fire rule.',
   follow:'Form up and follow me.',
   route:'Plan a stop without moving.',
+  recon:'Scan a stop and report contacts.',
   moveRoute:'Start the planned route.',
   undoPoint:'Remove the last planned stop.',
   clearDraft:'Erase all planned stops.',
@@ -30,19 +31,20 @@ const pagesAfter=p=>pageNames[(pageNames.indexOf(p)+1)%pageNames.length]
 const round=x=>Math.round(x*100)/100
 const polar=(theta,r)=>[round(300+r*Math.sin(theta)),round(300-r*Math.cos(theta))]
 const labelAt=(direction,radius)=>polar(direction*PI/4,radius)
-function slice(i,outer,inner,gap=2.4){
-  const lo=(i-.5)*PI/4,hi=(i+.5)*PI/4
+function slice(i,outer,inner,gap=2.4,step=PI/4){
+  const lo=(i-.5)*step,hi=(i+.5)*step
   const start=polar(lo+gap/outer,outer),end=polar(hi-gap/outer,outer)
   const a=polar(hi-gap/inner,inner),b=polar(lo+gap/inner,inner)
   return `M${start}A${outer} ${outer} 0 0 1 ${end}L${a}A${inner} ${inner} 0 0 0 ${b}Z`
 }
-function ringSegment(i,radius){
-  const a=polar((i-.5)*PI/4+0.02,radius),b=polar((i+.5)*PI/4-0.02,radius)
+function ringSegment(i,radius,step=PI/4){
+  const a=polar((i-.5)*step+0.02,radius),b=polar((i+.5)*step-0.02,radius)
   return `M${a}A${radius} ${radius} 0 0 1 ${b}`
 }
-// The editor and the live wheel share direction conventions, text and hit areas.
-export function dial(ids,{edit=false,selection=-1}={}){
-  const root=edit?'wh':'rw'
+// Planning uses four generous cardinal sectors. The field and editor share
+// the same compass, annular hit areas and selection marker with eight slots.
+export function dial(ids,{edit=false,selection=-1,planning=null}={}){
+  const root=planning?'tm':edit?'wh':'rw',step=TAU/ids.length
   return `<div class="rw-disc ${edit?'rw-preview':''}">
   <svg class="rw-dial" viewBox="0 0 600 600" role="group" aria-label="${edit?'Command slots':'Orders'}">
     <defs>
@@ -59,32 +61,34 @@ export function dial(ids,{edit=false,selection=-1}={}){
     <circle class="rw-circle" cx="300" cy="300" r="120"/>
     <g class="rw-index">${Array.from({length:80},(_,i)=>`<path d="M${polar(i*TAU/80,294)}L${polar(i*TAU/80,i%10===0?284:290)}"/>`).join('')}</g>
     ${ids.map((id,i)=>{
-      const [label,icon]=actions[id]
-      const [x,y]=labelAt(i,210)
-      const multi=label.includes(' ')&&(label.length>10||id==='flankL')
-      const lines=multi?label.split(' '):[label]
-      const size=multi?21:label.length>11?18:label.length>=10?20:22
+      const label=planning?.[id]?.label||actions[id][0],icon=actions[id][1]
+      const direction=i*8/ids.length
+      const [x,y]=labelAt(direction,planning?205:210)
+      const multi=label.includes(' ')&&(planning||label.length>10||id==='flankL')
+      const lines=multi?label.split(/ (?=[^ ]+$)/):[label]
+      const size=planning?29:multi?21:label.length>11?18:label.length>=10?20:22
       const menu=id.startsWith('@')
-      return `<g data-slot="${i}" class="rw-sector ${selection===i?'is-picked':''} ${menu?'rw-sub':''}" role="button" aria-label="${compass[i]} · ${label}" aria-pressed="${selection===i}" ${edit?'data-do="wh-slot" tabindex="0"':''}>
-        <path class="rw-plate" d="${slice(i,283,128)}" fill="url(#${root}-base)"/>
-        <path class="rw-selection" d="${slice(i,283,128)}" fill="url(#${root}-pick)"/>
-        <path class="rw-accent" d="${ringSegment(i,287)}"/>
+      const attributes=planning?`data-do="map-order" data-cmd="${id}" tabindex="0"`:edit?'data-do="wh-slot" tabindex="0"':''
+      return `<g data-slot="${i}" class="rw-sector ${selection===i?'is-picked':''} ${menu?'rw-sub':''}" role="button" aria-label="${compass[direction]} · ${label}" aria-pressed="${selection===i}" ${attributes}>
+        <path class="rw-plate" d="${slice(i,283,128,2.4,step)}" fill="url(#${root}-base)"/>
+        <path class="rw-selection" d="${slice(i,283,128,2.4,step)}" fill="url(#${root}-pick)"/>
+        <path class="rw-accent" d="${ringSegment(i,287,step)}"/>
         <g class="rw-label" transform="translate(${x} ${y})">
-          <g transform="translate(-16 ${multi?-38:-30})">${ico(icon,32)}</g>
-          ${lines.map((s,k)=>`<text font-size="${size}" y="${(multi?16:28)+k*22}">${s.toUpperCase()}</text>`).join('')}
+          <g transform="translate(${planning?-20:-16} ${planning?(multi?-54:-42):multi?-38:-30})">${ico(icon,planning?40:32)}</g>
+          ${lines.map((s,k)=>`<text font-size="${size}" y="${(multi?16:28)+k*(planning?29:22)}">${s.toUpperCase()}</text>`).join('')}
         </g>
-        ${edit||menu?'':`<g class="rw-lock" transform="translate(${labelAt(i,268)})"><g transform="translate(-8 -8)">${ico('lock',16)}</g></g>`}
+        ${edit||menu?'':`<g class="rw-lock" transform="translate(${labelAt(direction,268)})"><g transform="translate(-8 -8)">${ico('lock',16)}</g></g>`}
         ${menu?`<g class="rw-menu-dots" transform="rotate(${45*i} 300 300)"><circle cx="293" cy="33" r="2.2"/><circle cx="300" cy="33" r="2.2"/><circle cx="307" cy="33" r="2.2"/></g>`:''}
       </g>`
     }).join('')}
-    ${edit?'<circle cx="300" cy="300" r="113" class="rw-center-bg"/>':
+    ${edit||planning?'<circle cx="300" cy="300" r="113" class="rw-center-bg"/>':
       '<path class="rw-center-bg" fill-rule="evenodd" d="M300 187a113 113 0 1 0 0 226a113 113 0 1 0 0-226 M300 261a39 39 0 1 1 0 78a39 39 0 1 1 0-78"/>'}
     <path class="rw-indicator" d="M291 187L300 173L309 187Z" hidden/>
   </svg>
   <div class="rw-center"></div>
   </div>`
 }
-function selectSector(disc,slot){
+export function selectSector(disc,slot){
   for(const node of disc.querySelectorAll('.rw-sector')){
     const selected=Number(node.dataset.slot)===slot
     node.classList.toggle('is-picked',selected)
@@ -92,12 +96,11 @@ function selectSector(disc,slot){
   }
   const tip=disc.querySelector('.rw-indicator')
   tip.toggleAttribute('hidden',slot===-1)
-  if(slot>=0)tip.setAttribute('transform',`rotate(${slot*45} 300 300)`)
+  if(slot>=0)tip.setAttribute('transform',`rotate(${slot*360/disc.querySelectorAll('.rw-sector').length} 300 300)`)
 }
 export function groupButtons(app,prefix){
-  const stick=prefix==='rw'&&app.pad
-  const direct=stick||app.pad&&!app.settings.cyclePairs
-  const directions=[stick?'↑':'','←','→']
+  const direct=app.pad&&!app.settings.cyclePairs
+  const directions=['','←','→']
   return `<div class="rw-pairs" role="group" aria-label="Recipients">
     ${(direct?[1,0,2]:[0,1,2]).map(i=>{
       const active=app.group===i
@@ -112,7 +115,7 @@ export function slotAt(e,box,relative=false){
   return d>(relative?.57:.505)?-1:sector(x,y,relative?.105:.20)
 }
 const statusOf=o=>o.ready?'Next on standby':o.staged?'On standby':o.draft.length?o.draft.length+' planned':
-  o.paused?'Paused':o.mode==='focus'?'Target only':o.mode==='suppress'?'Suppressing':roes[o.roe]
+  o.paused?'Paused':o.mode==='focus'?'Target only':o.mode==='suppress'?'Suppressing':activeRule(o)
 const aimName=(app,p)=>{
   const sim=app.sim,g=sim.units[p.id]
   if(g?.role==='guard'&&g.hp>0)return 'Guard'
@@ -147,17 +150,15 @@ export class Radial {
   toggle(source,prior=[0,0,0,0]){
     const app=this.app
     if(this.active){this.choose();return}
-    if(!['game','map'].includes(app.screen)||!app.sim||app.waiting)return
+    if(app.screen!=='game'||!app.sim||app.waiting)return
     if(app.sim.players[app.side].hp<=0){app.feedback('Wait for a revive to issue orders.');return}
     this.active=true;this.source=source
     this.held=true;this.latched=app.settings.toggle||source==='click'
     this.page='main';this.stack=[];this.target={...app.target()}
     this.casualty=app.screen==='game'?aimedCasualty(app.sim,app.side,app.input.yaw,app.input.pitch,this.target):null
     this.timer=0;this.clearInput()
-    // Ignore the turn or stride that preceded LB, while accepting a fresh
-    // same-frame flick. Both sticks become independent after centering.
-    this.waitCentered=source==='pad'&&Math.hypot(prior[2],prior[3])>.2
-    this.waitPair=source==='pad'&&Math.hypot(prior[0],prior[1])>.2
+    // A stride already in progress must never become an order.
+    this.waitCentered=source==='pad'&&Math.hypot(prior[0],prior[1])>.2
     app.input.mouseFire=false;app.input.drag=null;app.tapFire=false
     this.root.classList.add('on');this.paint();app.sound.tick()
   }
@@ -207,7 +208,7 @@ export class Radial {
     this.latched=!this.held||this.latched
     this.page=page;this.clearInput()
     const axes=this.app.input.previousAxes
-    this.waitCentered=this.app.pad&&Math.hypot(axes[2],axes[3])>.2
+    this.waitCentered=this.app.pad&&Math.hypot(axes[0],axes[1])>.2
     this.paint();this.app.sound.tick(true)
   }
   problem(id){
@@ -276,17 +277,8 @@ export class Radial {
     // Never leave an open wheel expecting a second release of the same LB.
     if(off(4))this.release('pad')
   }
-  aimSticks([x,y,h,v]){
+  aimSticks([h,v]){
     if(!this.active)return
-    const length=Math.hypot(x,y)
-    if(length<.25)this.waitPair=false
-    if(!this.waitPair&&length>.62){
-      this.waitPair=true
-      // Only the three advertised directions select a recipient. Backing
-      // away as LB opens must not expand a pair's order to the whole squad.
-      const pair=Math.abs(y)>Math.abs(x)?(y<0?0:this.app.group):x<0?1:2
-      if(pair!==this.app.group){this.app.setGroup(pair);this.app.input.rumble()}
-    }
     if(this.waitCentered){
       if(Math.hypot(h,v)<.2){this.waitCentered=false;this.describe()}
       return
@@ -330,7 +322,7 @@ export class Radial {
     this.root.innerHTML=`<section class="rw-layer" aria-label="Command wheel">
       <div class="rw-dock">
         <div class="rw-bar">
-          <span class="rw-switch">${key(app.pad?'LS':'Scroll')} <span>Squad</span></span>
+          <span class="rw-switch">${key(app.pad?'← →':'Scroll')} <span>${app.pad&&app.settings.cyclePairs?'Cycle':'Squad'}</span></span>
           ${groupButtons(app,'rw')}
           <span class="rw-speed ${this.slow?'slow':''}">${this.slow?'25% speed':'Live'}</span>
         </div>
@@ -353,7 +345,7 @@ export class Radial {
   instructions(){
     const pad=this.app.pad
     if(pad){
-      this.hints.innerHTML=`<span>${key('RS')} Point</span><span>${key('↑ ↓')} Step</span>
+      this.hints.innerHTML=`<span>${key('LS')} Point</span><span>${key('↑ ↓')} Step</span>
         <span class="rw-send${this.latched?' confirm':''}">${this.latched?key('A'):'Release '+key('LB')} Select</span>
         <span class="rw-stage">${key('RB')} Stage</span>
         <button data-do="rw-setup">${key('X')} Edit</button>
@@ -377,10 +369,10 @@ export class Radial {
     if(!id){
       if(this.stageHint)this.stageHint.hidden=true
       const hasMenu=app.layout[this.page].some(cmd=>cmd.startsWith('@'))
-      const help=app.pad&&this.waitCentered?'Center the right stick to select a new order.':
-        app.pad&&this.latched?'Point with RS or step with D-pad up and down.':
-        app.pad&&hasMenu?'Flick RS out and back on a category to open it.':
-        app.pad?'Point with RS and release LB to give an order.':
+      const help=app.pad&&this.waitCentered?'Center the left stick to select a new order.':
+        app.pad&&this.latched?'Point with LS or step with D-pad up and down.':
+        app.pad&&hasMenu?'Flick LS out and back on a category to open it.':
+        app.pad?'Point with LS and release LB to give an order.':
         hasMenu?'Point at an order or open a submenu with three dots.':'Point at an order to see its effect.'
       this.info.innerHTML=`<span class="rw-order-title">${pages[this.page]}</span> <span>${help}</span>`
       return
@@ -492,7 +484,7 @@ export class WheelEditor {
   }
   hints(){
     this.usingPad=this.app.pad
-    $('.wh-intro').textContent=this.usingPad?'Pick a slot with the right stick. Choose an order with the D-pad and A.':'Pick a wheel slot, then choose an order below. Drag two slots to swap them.'
+    $('.wh-intro').textContent=this.usingPad?'Pick a slot with the left stick. Choose an order with the D-pad and A.':'Pick a wheel slot, then choose an order below. Drag two slots to swap them.'
     $('.wh-help').innerHTML=`<span class="hint">${this.usingPad?key('LB')+key('RB')+' Category':key('Q')+' Open in mission'}</span>
       <span class="hint">${key(this.usingPad?'Y':'R')} Cycle pages</span>
       ${this.usingPad?'<span class="hint">'+key('X')+' Undo</span>':''}
@@ -589,10 +581,10 @@ export class WheelEditor {
       this.drawCatalog();this.followFocus('.wh-choice:first-child')
       return true
     }
-    if(Math.hypot(axes[2],axes[3])>.5)this.padPick(sector(axes[2],axes[3]))
+    if(Math.hypot(axes[0],axes[1])>.5)this.padPick(sector(axes[0],axes[1]))
     if(press(0))return false
     this.padWait=Math.max(0,(this.padWait||0)-dt)
-    const dir=b[12]||axes[1]<-.58?'Up':b[13]||axes[1]>.58?'Down':b[14]||axes[0]<-.58?'Left':b[15]||axes[0]>.58?'Right':''
+    const dir=b[12]?'Up':b[13]?'Down':b[14]?'Left':b[15]?'Right':''
     if(dir&&(!this.padWait||dir!==this.padDir)){
       this.navigate(dir)
       this.padWait=this.padDir===dir?.15:.38
