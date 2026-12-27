@@ -7,7 +7,7 @@ import {RELOAD} from './sim.js'
 import {KNIFE_TIME} from './combat.js'
 
 const black=0x252b2c,steel=0x525957,oxide=0x34393b,ink=0x121719,edge=0x757b76
-const alloy=0x464949,bronze=0x6a6250,white=0xcac4a7
+const alloy=0x464949,bronze=0x8e7b50,white=0xcac4a7
 const smooth=(x,a,b)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 
 // The muzzle points down -Z. Keep real dimensions throughout, including
@@ -102,12 +102,13 @@ class Hardware extends Batch{
 }
 
 function upper(b){
-  b.finish(.48,.66)
-  // Receiver and barrel shroud in bead-blasted bronze with dark furniture.
-  b.block(0,-.093,-.293,.076,.081,.448,0x55574d,.013)
-  b.block(0,-.117,-.294,.073,.05,.407,0x474b43,.007)
-  b.block(0,-.138,-.426,.074,.064,.132,0x52534a,.006)
-  b.block(0,-.166,-.427,.078,.014,.141,0x373a34,.004)
+  b.finish(.52,.5)
+  // Same sand finish as the squad carbine. Keep the rail, optic and
+  // controls dark. The larger view model catches more of the sky.
+  b.block(0,-.093,-.293,.076,.081,.448,0x948055,.013)
+  b.block(0,-.117,-.294,.073,.05,.407,0x736446,.007)
+  b.block(0,-.138,-.426,.074,.064,.132,0x80704a,.006)
+  b.block(0,-.166,-.427,.078,.014,.141,0x504a36,.004)
   b.block(0,-.083,-.076,.068,.071,.172,black,.017)
   b.block(0,-.076,-.167,.083,.047,.031,oxide,.009)
   b.block(0,-.066,-.144,.093,.019,.018,0x2e3634,.005)
@@ -130,16 +131,28 @@ function upper(b){
   b.block(0,-.085,-.638,.072,.067,.258,bronze,.016)
   b.barrel(0,-.085,-.639,.033,.267,ink)
   for(const sign of [-1,1]){
-    b.block(sign*.036,-.085,-.637,.003,.027,.246,0x393c36,.001)
+    b.block(sign*.036,-.085,-.637,.003,.027,.246,0x393b32,.001)
     for(let i=0;i<7;i++){
       const z=-.536-i*.034
       b.block(sign*.038,-.082,z,.002,.012,.023,ink,.001)
       b.box(sign*.025,-.053,z,.012,.0025,.022,black,0,0,-sign*.54)
     }
   }
+  // The milled bevels around the side covers carry a few bright nicks
+  // where the support glove rubs the paint during a reload.
+  b.block(-.038,-.083,-.419,.002,.024,.128,0x706243,.0008)
+  b.block(-.039,-.083,-.419,.0015,.02,.118,0x86754d,.0004)
+  b.box(-.04,-.074,-.424,.001,.0013,.066,0xb2a679)
+  for(const z of [-.374,-.464]){
+    b.tube(-.04,-.083,z,.004,.003,oxide,1,10,0,0,PI/2)
+    b.tube(-.0418,-.083,z,.0018,.001,ink,1,6,0,0,PI/2)
+  }
+  for(const [z,w] of [[-.164,.006],[-.238,.012],[-.307,.008],[-.363,.016],[-.483,.01]]){
+    b.box(-.0382,-.066,z,.0007,.0017,w,0xb9a875)
+  }
   // Recessed plate on the left side of the magazine well.
   b.block(-.038,-.136,-.429,.003,.032,.078,0x343832,.001)
-  b.box(-.040,-.136,-.429,.001,.022,.065,0x50544a)
+  b.box(-.040,-.136,-.429,.001,.022,.065,0x776e54)
   for(let i=0;i<9;i++){
     const w=i%3===1?.003:.0016
     b.box(-.041,-.133,-.447+i*.0044,.0006,.008,w,0x242927)
