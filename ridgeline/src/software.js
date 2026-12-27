@@ -6,17 +6,22 @@ import kernel from './pixels.ts'
 import vectorKernel from './pixels.ts?simd'
 import {clamp,PI} from './world.js'
 import {emulated} from './performance.js'
+import {TerrainIndex} from './visibility.js'
+import {Background} from './background.js'
+import {cableRadius} from './cables.js'
+import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
 const screen=(q,n)=>Math.min(n,Math.max(0,Math.ceil(q-.5)))
 const SUN={x:.3564,y:.1892,z:-.9149}
 const FLAT=0,TERRAIN=1,FIR=2,TUFT=3,SHADOW=4,GLASS=5,SCRUB=15
 const means=[87,157,66,106,105,100,134,109,57]
-const images=new WeakMap()
-function pixels(tex,size,card=false){
+const images=new WeakMap(),sprites=new WeakMap()
+function pixels(tex,size,card=false,shade=0){
+  const cache=shade?sprites:images
   if(!tex?.image?.width)return null
-  if(images.has(tex))return images.get(tex)
-  if(tex.userData?.samples?.length===size*size*4){
+  if(cache.has(tex))return cache.get(tex)
+  if(!shade&&tex.userData?.samples?.length===size*size*4){
     const a=tex.userData.samples,buffer=new Uint32Array(a.buffer,a.byteOffset,size*size)
     images.set(tex,buffer);return buffer
   }
@@ -27,28 +32,43 @@ function pixels(tex,size,card=false){
   // has flipY disabled while a loaded photograph defaults to flipY enabled.
   if(card&&!tex.flipY){ctx.translate(0,size);ctx.scale(1,-1)}
   ctx.drawImage(tex.image,0,0,size,size)
-  const data=ctx.getImageData(0,0,size,size).data
-  const buffer=new Uint32Array(data.buffer)
+  const buffer=new Uint32Array(ctx.getImageData(0,0,size,size).data.buffer)
+  if(shade){
+    // Without WebAssembly, use the browser's premultiplied 2:1 resampling.
+    // Bake the cutout and tint after filtering to keep thin branches.
+    const levels=[buffer]
+    ctx.resetTransform()
+    ctx.globalCompositeOperation='copy'
+    for(let n=size;n>size/32;n>>=1){
+      ctx.drawImage(tmp,0,0,n,n,0,0,n/2,n/2)
+      levels.push(new Uint32Array(ctx.getImageData(0,0,n/2,n/2).data.buffer))
+    }
+    for(const mip of levels){
+      for(let i=0;i<mip.length;i++)mip[i]=(mip[i]>>>24)<109?0:light(mip[i],shade)
+    }
+    sprites.set(tex,levels)
+    return levels
+  }
   images.set(tex,buffer)
   return buffer
 }
 function rgbHex(n){const c=n.getHex();return pack(c>>16,(c>>8)&255,c&255)}
 function mix(a,b,t){
   t=t|0
-  const u=256-t
-  return 0xff000000|((((a&0xff00ff)*u+(b&0xff00ff)*t)>>>8)&0xff00ff)|((((a&0xff00)*u+(b&0xff00)*t)>>>8)&0xff00)
+  const rb=a&0xff00ff,g=a&0xff00
+  return 0xff000000|((((rb<<8)+((b&0xff00ff)-rb)*t)>>>8)&0xff00ff)|((((g<<8)+((b&0xff00)-g)*t)>>>8)&0xff00)
 }
 function light(col,k){
   k=k|0
   return 0xff000000|((((col&0xff00ff)*k)>>>8)&0xff00ff)|((((col&0xff00)*k)>>>8)&0xff00)
 }
-function shade(colors,normals,i,m,kind,illumination=1){
+function shade(colors,normals,i,m,kind,illumination=1,sun=SUN){
   const a=normals[i],b=normals[i+1],c=normals[i+2]
   const nx=m[0]*a+m[4]*b+m[8]*c,ny=m[1]*a+m[5]*b+m[9]*c,nz=m[2]*a+m[6]*b+m[10]*c
-  const l=Math.max(0,kind===2?-.49*nx+.76*ny-.52*nz:SUN.x*nx+SUN.y*ny+SUN.z*nz)
-  const sky=.52+ny*.19+(kind===1?.19:kind===2?.13:0),spot=.85*l*illumination+.075
-  const glint=kind===2?4:0
-  return pack(colors[i]*(sky*.84+spot)*255+glint,colors[i+1]*(sky*.935+spot*.787)*255+glint,colors[i+2]*(sky*1.055+spot*.56)*255+glint)
+  const l=Math.max(0,sun.x*nx+sun.y*ny+sun.z*nz)
+  const sky=(kind===0?.55:kind===1?.74:.68)+ny*.19,spot=.91*l*illumination+.075
+  const glint=kind===2?5+Math.max(0,ny)*(9+18*illumination):0
+  return pack(colors[i]*(sky*.79+spot)*255+glint,colors[i+1]*(sky*.927+spot*.75)*255+glint,colors[i+2]*(sky*1.13+spot*.50)*255+glint)
 }
 // Clip triangles crossing the near plane, including the player's weapon.
 function clip(points,near,cx,cy,f){
@@ -77,7 +97,8 @@ export class Software {
     // existing JS path remains available when Wasm itself is unavailable.
     for(const binary of [vectorKernel,kernel]){
       try{
-        this.fast=new WebAssembly.Instance(new WebAssembly.Module(binary)).exports
+        this.module=new WebAssembly.Module(binary)
+        this.fast=new WebAssembly.Instance(this.module).exports
         this.simd=binary===vectorKernel
         break
       }catch{}
@@ -89,7 +110,8 @@ export class Software {
     this.vp=new T.Matrix4()
     this.cache=new WeakMap()
     this.renderLists={dispose:()=>{
-      this.cache=new WeakMap();this.lastCam=''
+      this.background?.close();this.background=undefined
+      this.cache=new WeakMap();this.lastCam='';this.terrainIndex=null
       // Keep the immutable panorama and photo library over mission restarts.
       this.lastImage[2]=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
@@ -102,8 +124,10 @@ export class Software {
     const canvas=this.domElement;canvas.width=w;canvas.height=h
     if(this.fast&&w<6900){
       this.rgbStart=this.fast.init(w,h)
-      // A change in resolution within the usual range needs no mesh uploads.
-      const limit=this.rgbStart+8*Math.max(w*h,960000)
+      // Keep the mesh addresses stable across adaptive steps. Reserve the
+      // second tier only above 720p, with room for aspect-ratio rounding.
+      const pixels=w*h>960000?Math.max(w*h,1920*1080+4096):960000
+      const limit=this.rgbStart+8*pixels
       if(!this.arenaStart||this.arenaStart<limit){
         this.arenaStart=this.arena=limit
         this.cache=new WeakMap()
@@ -111,6 +135,7 @@ export class Software {
       this.refreshBuffers()
       this.tri=this.fast.triangle
     }else{
+      this.background?.close();this.background=null;this.simd=false
       this.fast=null;this.depth=new Float32Array(w*h);this.cache=new WeakMap()
       delete this.tri
       this.output=this.ctx.createImageData(w,h)
@@ -118,7 +143,7 @@ export class Software {
     }
     this.baseColor=new Uint32Array(w*h);this.baseDepth=new Float32Array(w*h)
     this.colMap=new Int32Array(w);this.elevation=new Float32Array(w)
-    this.lastCam=this.previousKey='';this.moving=false
+    this.lastCam=this.previousKey='';this.moving=this.reusedScene=false
   }
   refreshBuffers(){
     // Growing Wasm memory invalidates its previous ArrayBuffer, including the
@@ -138,6 +163,7 @@ export class Software {
   }
   clearDepth(){this.depth.fill(0)}
   finish(){
+    this.fast?.resolve()
     if(this.fast&&this.copyBytes)this.output.data.set(this.copyBytes)
     this.ctx.putImageData(this.output,0,0)
   }
@@ -210,21 +236,33 @@ export class Software {
     const i=(clamp((512+z*5.22449)|0,0,1023)<<10)+clamp((512+x*5.22449)|0,0,1023)
     return .22+.78*((this.mask[i]>>>8)&255)/255
   }
-  renderScene(view){
+  backgroundMeshes(env,draw){
+    for(const obj of env.scenery){
+      if(!obj.visible)break
+      draw(obj,FLAT,obj.geometry.index)
+    }
+    draw(env.terrain,TERRAIN,this.terrainIndex)
+    if(this.tree)draw(env.cover.pines,FIR,env.cover.pines.geometry.index)
+    if(this.scrub&&env.cover.scrub)draw(env.cover.scrub,SCRUB,env.cover.scrub.geometry.index)
+    if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)draw(card,TUFT,card.geometry.index)
+  }
+  renderScene(view,parallel=false){
     const env=view.env
+    this.parallelFrame=false
     this.sky=pixels(env.sky.material.uniforms.skyMap.value,2048)
     this.turf=pixels(env.terrain.material.uniforms.ground.value,512)||this.missing
     this.mask=pixels(env.shadows,1024)||this.missing
     this.ambient=!!env.surface
+    this.lantern=env.uniforms.lantern.value
     const raw=env.surface?.userData.ready?env.surface.image.data:null
     if(raw&&this.surface?.buffer!==raw.buffer){
       this.surface=new Uint32Array(raw.buffer,raw.byteOffset,raw.byteLength/4)
       this.lastCam=''
     }
     if(!raw)this.surface=null
-    this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true)
-    this.tuft=pixels(env.cover.grassTex,256,true)
-    this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true)
+    this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true,this.fast?0:205)
+    this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
+    this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true,this.fast?0:192)
     const inv=view.camera.matrixWorldInverse
     this.f=this.cy*view.camera.projectionMatrix.elements[5]
     this.near=.09
@@ -234,12 +272,15 @@ export class Software {
     if(view.beacon.visible)view.beacon.updateMatrixWorld()
     this.copyTextures()
     const sun=Math.max(0,Math.cos(-view.camera.rotation.y-.403))**4
-    this.haze=pack(150+sun*66,164+sun*29,179-sun*10)
+    this.haze=pack(119+sun*88,145+sun*22,182-sun*40)
+    this.handSun=env.uniforms.handSun.value
+    this.handShade=env.uniforms.handShade.value
     this.sun=sun;this.fast?.tint(this.haze)
-    const show=(mesh,mode=FLAT,kind=0)=>{
-      if(!mesh.visible||!this.frustum.intersectsObject(mesh))return
-      this.raster(mesh,inv,mode,kind)
+    if(parallel&&this.simd&&this.background===undefined&&this.sky&&this.tree&&this.surface&&this.tuft&&this.scrub&&this.turf!==this.missing){
+      try{this.background=new Background(this)}catch{this.background=null}
     }
+    const worker=parallel&&this.background?.ready?this.background:null
+    const rows=worker?Math.round(this.h*worker.share):0
     // Reuse opaque terrain, trees and scenery while only actors move.
     const cam=view.camera
     const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0].map((n,i)=>Math.round(n*(i<3?140:1300))).join('/')
@@ -249,40 +290,84 @@ export class Software {
     const moving=!!this.previousKey&&this.previousKey!==key
     const early=view.gun.visible&&this.moving&&moving&&this.lastCam!==key
     this.moving=moving;this.previousKey=key
-    if(this.lastCam===key){
+    this.reusedScene=this.lastCam===key
+    if(this.reusedScene){
+      // Upload the starting view while the player is still. This result
+      // only warms the worker, it never replaces a newer camera view.
+      if(rows&&!worker.primed)worker.submit(this,view,rows)
       this.rgb.set(this.baseColor);this.depth.set(this.baseDepth)
     }else{
       this.depth.fill(0)
       if(!this.sky)this.skybox(view.camera)
+      const terrain=this.terrainIndex??=new TerrainIndex(env.terrain.geometry)
+      terrain.update(env.blockers)
+      const task=rows&&worker.submit(this,view,rows)
+      const start=task&&performance.now()
       if(early){
         const f=this.f
         this.weapon(view,'opaque')
         this.f=f;this.near=.09
       }
-      for(const obj of env.scenery){
-        if(!obj.visible)break
-        this.raster(obj,inv,FLAT,0)
-      }
-      this.raster(env.terrain,inv,TERRAIN,0)
-      if(this.tree)this.raster(env.cover.pines,inv,FIR,0)
-      if(this.scrub&&env.cover.scrub)this.raster(env.cover.scrub,inv,SCRUB,0)
-      if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)this.raster(card,inv,TUFT,0)
+      if(task){this.split=rows;this.fast.rows(rows,this.h)}
+      this.backgroundMeshes(env,(obj,mode,index)=>{
+        const upload=task&&!this.cache.has(obj.geometry)
+        if(upload){this.split=0;this.fast.rows(0,this.h)}
+        this.raster(obj,inv,mode,0,obj.matrixWorld,index)
+        if(upload){this.split=rows;this.fast.rows(rows,this.h)}
+      })
       if(this.sky)this.skybox(view.camera)
-      if(!early){
-        this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
-        if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
+      if(task){
+        this.split=0;this.fast.rows(0,this.h)
+        // During a turn the actors can draw into the foreground depth
+        // buffer now. A still view needs a clean backdrop for later reuse.
+        if(early)this.actors(view)
+        worker.draw=performance.now()-start
+        const frame=view.frame,buffer=this.output,sim=view.sim
+        return task.then(packet=>{
+          if(view.frame!==frame||view.sim!==sim||view.env!==env||this.output!==buffer)return
+          if(!packet){
+            this.clear();this.lastCam=''
+            return this.renderScene(view,false)
+          }
+          const memory=this.fast.memory,n=this.w*rows*2
+          const need=this.arena+n*4
+          if(need>memory.buffer.byteLength){
+            memory.grow(Math.ceil((need-memory.buffer.byteLength)/65536)+16)
+            this.refreshBuffers()
+          }
+          new Uint32Array(memory.buffer,this.arena,n).set(packet.subarray(0,n))
+          this.fast.composite(this.arena,this.w*rows)
+          this.parallelFrame=true
+          this.foreground(view,early,key)
+        })
       }
     }
+    this.foreground(view,early,key)
+  }
+  actors(view){
+    const inv=view.camera.matrixWorldInverse
     for(const p of view.people){
       if(!p.root.visible||this.hidden(p.root,inv))continue
       p.root.updateMatrixWorld()
-      p.root.traverseVisible(mesh=>{if(mesh.isMesh)show(mesh,FLAT,1)})
+      p.root.traverseVisible(mesh=>{if(mesh.isMesh&&this.frustum.intersectsObject(mesh))this.raster(mesh,inv,FLAT,1)})
     }
+  }
+  foreground(view,early,key){
+    if(!early&&!this.reusedScene){
+      this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
+      if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
+    }
+    if(!early||!this.parallelFrame)this.actors(view)
+    const inv=view.camera.matrixWorldInverse
+    // Blend partially covered wires over the complete opaque scene,
+    // including any character visible behind the wire.
+    if(view.env.wires)this.cables(view.env.wires.geometry,inv)
     for(let i=0;i<view.shadows.count;i++){
       view.shadows.getMatrixAt(i,this.matrix)
       this.raster(view.shadows,inv,SHADOW,0,this.matrix)
     }
-    if(view.beacon.visible)show(view.beacon.children[0])
+    const beacon=view.beacon.children[0]
+    if(view.beacon.visible&&beacon.visible&&this.frustum.intersectsObject(beacon))this.raster(beacon,inv,FLAT,0)
     const lines=view.tracer.drawRange.count
     if(lines)this.tracers(view,lines)
     if(view.gun.visible){
@@ -290,6 +375,40 @@ export class Software {
       this.weapon(view,early?'overlay':'full')
     }
     this.finish()
+  }
+  // Scan along the major axis of each span and blend the length covered
+  // in the other axis.
+  cables(geometry,inv){
+    const {w,h,cx,cy,f,near,rgb,depth}=this
+    const p=geometry.attributes.position,indices=geometry.index.array
+    const a=cableA,b=cableB
+    for(let j=0;j<indices.length;j+=6){
+      a.fromBufferAttribute(p,indices[j]).applyMatrix4(inv)
+      b.fromBufferAttribute(p,indices[j+2]).applyMatrix4(inv)
+      if(a.z>=-near&&b.z>=-near)continue
+      if(a.z> -near)a.lerp(b,(-near-a.z)/(b.z-a.z))
+      if(b.z> -near)b.lerp(a,(-near-b.z)/(a.z-b.z))
+      const q=-1/a.z,t=-1/b.z
+      const x=cx+a.x*f*q,y=cy-a.y*f*q,dx=cx+b.x*f*t-x,dy=cy-b.y*f*t-y
+      const steep=Math.abs(dy)>Math.abs(dx)
+      const u=steep?y:x,v=steep?x:y,du=steep?dy:dx,dv=steep?dx:dy
+      const start=screen(Math.min(u,u+du),steep?h:w),end=screen(Math.max(u,u+du),steep?h:w)
+      if(start>=end)continue
+      const slope=dv/du,radius=cableRadius*f*Math.sqrt(1+slope*slope)
+      const color=mix(0xff272725,this.haze,Math.min(158,1.74/(q+t)))
+      for(let k=start;k<end;k++){
+        const d=k+.5-u,center=v+d*slope,z=q+(t-q)*d/du
+        const left=center-radius*z,right=center+radius*z
+        const stop=Math.min(steep?w:h,Math.ceil(right))
+        for(let i=Math.max(0,Math.floor(left));i<stop;i++){
+          const addr=steep?k*w+i:i*w+k
+          if(z<=depth[addr])continue
+          const coverage=Math.min(i+1,right)-Math.max(i,left)
+          rgb[addr]=mix(rgb[addr],color,coverage*256)
+          if(coverage===1)depth[addr]=z
+        }
+      }
+    }
   }
   weapon(view,pass){
     const inv=view.handcam.matrixWorldInverse
@@ -305,8 +424,29 @@ export class Software {
     view.gun.traverseVisible(mesh=>{
       if(!mesh.isMesh)return
       if(pass!=='full'&&(pass==='opaque')!==(mesh.material===view.env.gun))return
-      this.raster(mesh,pass==='full'?inv:this.handView,mesh===view.gun.userData.optics?GLASS:FLAT,2)
+      const camera=pass==='full'?inv:this.handView
+      if(mesh===view.gun.userData.red)this.sightDot(mesh,camera)
+      else this.raster(mesh,camera,mesh===view.gun.userData.optics?GLASS:FLAT,2)
     })
+  }
+  // The centre of the emitter always lies on the firing ray. Its triangle
+  // fan can lose the centre row at odd resolutions. Evaluate the same core
+  // and halo as the WebGL emitter over just the few pixels the dot covers.
+  sightDot(mesh,inv){
+    const {w,h,cx,cy,f,depth,rgb}=this
+    const z=-1/this.mv.multiplyMatrices(inv,mesh.matrixWorld).elements[14]
+    const radius=Math.max(2.25,mesh.geometry.parameters.radius*f*z*inv.elements[15])
+    for(let y=Math.max(0,Math.floor(cy-radius));y<Math.min(h,cy+radius);y++){
+      for(let x=Math.max(0,Math.floor(cx-radius));x<Math.min(w,cx+radius);x++){
+        const i=y*w+x
+        if(z<=depth[i])continue
+        const dx=x+.5-cx,dy=y+.5-cy,r=Math.sqrt(dx*dx+dy*dy)/radius
+        if(r>=1)continue
+        const a=1-T.MathUtils.smoothstep(r,.37,.57)
+        const halo=.45*(1-T.MathUtils.smoothstep(r,.17,1))
+        rgb[i]=mix(rgb[i],pack(255,22+71*a,7+20*a),Math.min(1,a+halo)*256)
+      }
+    }
   }
   tracers(view,count){
     for(let j=0;j<count*3;j+=6){
@@ -325,9 +465,10 @@ export class Software {
     const n=attrs.position.count,mem=this.fast.memory
     const hasUV=mode===FIR||mode===TUFT||mode===SCRUB
     const start=data.start||this.arena
-    const indices=start+n*(hasUV?20:12),colors=indices+index.count*4
+    const indices=start+n*(hasUV?20:12),colors=indices+index.array.length*4
     const grain=attrs.grain?.array,grainStart=colors+(kind?n*24:data.rgb?.byteLength||0)
-    const end=grainStart+(grain?.byteLength||0)
+    const lighting=grainStart+(grain?.byteLength||0)
+    const end=lighting+(data.stops?.byteLength||0)
     const scratch=Math.max(this.arena,end),need=scratch+n*24+l/3*4
     if(need>mem.buffer.byteLength){
       mem.grow(Math.ceil((need-mem.buffer.byteLength)/65536)+32)
@@ -337,11 +478,14 @@ export class Software {
       if(hasUV)new Float32Array(mem.buffer,start+n*12,n*2).set(attrs.uv.array)
       if(data.rgb)new Int32Array(mem.buffer,colors,l/3).set(data.rgb)
       if(grain)new Float32Array(mem.buffer,grainStart,grain.length).set(grain)
+      if(data.stops)new Uint32Array(mem.buffer,lighting,data.stops.length).set(data.stops)
       if(kind)new Float32Array(mem.buffer,colors,n*3).set(attrs.color.array)
       this.arena=end;data.start=start
+      data.end=end;data.indices=indices
+      data.grain=grain?grainStart:0;data.lighting=data.stops?lighting:0
     }
     if(data.indexVersion!==index.version){
-      new Uint32Array(mem.buffer,indices,index.count).set(index.array)
+      new Uint32Array(mem.buffer,indices,index.count).set(index.count===index.array.length?index.array:index.array.subarray(0,index.count))
       data.indexVersion=index.version
     }
     if(data.revision!==attrs.position.version){
@@ -352,17 +496,21 @@ export class Software {
     this.matrices.set(m)
     if(kind){
       this.matrices.set(model.elements,16)
-      this.matrices[31]=kind===1?this.sunlight(model.elements[12],model.elements[14]):1
+      // Spare components in the affine matrix carry the light direction
+      // in the same space as the normals. The weapon has its own camera.
+      const sun=kind===2?this.handSun:SUN
+      this.matrices[19]=sun.x;this.matrices[23]=sun.y;this.matrices[27]=sun.z
+      this.matrices[31]=kind===1?this.sunlight(model.elements[12],model.elements[14]):this.handShade
     }
-    const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0)
+    const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0,data.stops?lighting:0)
     return count?new Int32Array(mem.buffer,scratch+n*24,count):null
   }
-  raster(mesh,inv,mode,kind,model=mesh.matrixWorld){
-    const g=mesh.geometry,attributes=g.attributes,p=attributes.position.array,idx=g.index?.array,colors=attributes.color?.array,normals=attributes.normal?.array
-    const n=p.length/3,l=Math.min(idx?idx.length:n,g.drawRange.count)
+  raster(mesh,inv,mode,kind,model=mesh.matrixWorld,index=mesh.geometry.index){
+    const g=mesh.geometry,attributes=g.attributes,p=attributes.position.array,idx=index?.array,colors=attributes.color?.array,normals=attributes.normal?.array
+    const n=p.length/3,l=Math.min(index?.count??n,g.drawRange.count)
     if(!l)return
     const m=this.mv.multiplyMatrices(inv,model).elements
-    const ct=mode===TERRAIN,texture=mode!==FLAT&&mode!==GLASS
+    const ct=mode===TERRAIN,texture=mode!==FLAT
     const uv=attributes.uv?.array,grain=this.surface&&attributes.grain?.array
     const w=this.w,h=this.h,cx=this.cx,cy=this.cy,f=this.f,near=this.near
     this.info.render.calls++
@@ -378,8 +526,33 @@ export class Software {
           const sun=this.ambient?.54+.46*this.sunlight(p[i],p[i+2]):1
           let c=shade(colors,normals,i,model.elements,0,sun)
           const layer=attributes.grain?.array[i+2]
-          if(layer===-3)c=mix(c,0xff82cbff,175)
-          if(layer===-2)c=mix(c,0xff62544a,74)
+          if(layer===LAMP)c=mix(c,0xff82cbff,175)
+          if(layer===PANE)c=mix(c,0xff62544a,74)
+          // Bake the chapel lantern into the cached colour of nearby trim.
+          // A broad wall must not light up from one corner touching the lamp.
+          if(idx&&layer!==LAMP&&Math.abs(p[i]-this.lantern.x)<3){
+            const a=idx[j+1]*3,b=idx[j+2]*3
+            const x=this.lantern.x-(p[i]+p[a]+p[b])/3
+            const y=this.lantern.y-(p[i+1]+p[a+1]+p[b+1])/3
+            const z=this.lantern.z-(p[i+2]+p[a+2]+p[b+2])/3
+            const d=x*x+y*y+z*z
+            if(d<4){
+              const facing=Math.max(0,x*normals[i]+y*normals[i+1]+z*normals[i+2])
+              c=mix(c,0xff63adff,Math.min(117,57*(.25+facing)*(1-d*.25)/(.32+d)))
+            }
+          }
+          // Keep the face average for distant rocks. For curved faces also
+          // pack three corner brightnesses to shade the close texture.
+          if(layer===ROCK&&idx){
+            const v=idx[j+1]*3,w=idx[j+2]*3
+            const b=shade(colors,normals,v,model.elements,0,.54+.46*this.sunlight(p[v],p[v+2]))
+            const d=shade(colors,normals,w,model.elements,0,.54+.46*this.sunlight(p[w],p[w+2]))
+            if(batched&&(normals[i]!==normals[v]||normals[i+1]!==normals[v+1]||normals[i+2]!==normals[v+2])){
+              data.stops??=new Uint32Array(l/3)
+              data.stops[j/3]=(c>>8&255)|(b&0xff00)|((d&0xff00)<<8)
+            }
+            c=mix(mix(b,d,128),c,85)
+          }
           // Box faces share a diagonal. Sampling only the first corner of
           // each triangle would split the wall into two different exposures.
           if(idx&&j>=3&&idx[j]===idx[j-2]&&idx[j+2]===idx[j-1]){
@@ -394,7 +567,7 @@ export class Software {
       }
       this.cache.set(g,data)
     }
-    const clippedFaces=batched?this.batch(data,mode,kind,attributes,g.index,l,m,model):null
+    const clippedFaces=batched?this.batch(data,mode,kind,attributes,index,l,m,model):null
     if(batched&&!clippedFaces)return
     const {x,y,z,u,v,flag}=data
     if(!batched)for(let i=0,a=0;i<n;i++,a+=3){
@@ -424,17 +597,22 @@ export class Software {
       return [m[0]*X+m[4]*Y+m[8]*Z+m[12],m[1]*X+m[5]*Y+m[9]*Z+m[13],-(m[2]*X+m[6]*Y+m[10]*Z+m[14]),ct?X:grain?grain[a]:uv?.[i*2]||0,ct?Z:grain?grain[a+1]:uv?.[i*2+1]||0]
     }
     const face=mode===FLAT&&!!colors
-    const illumination=kind===1?this.sunlight(model.elements[12],model.elements[14]):1
+    const illumination=kind===1?this.sunlight(model.elements[12],model.elements[14]):this.handShade
+    const sun=kind===2?this.handSun:SUN
     if(batched){
+      if(this.split)this.fast.rows(0,this.h)
       for(const j of clippedFaces){
         const clipped=clip([point(idx[j]),point(idx[j+1]),point(idx[j+2])],near,cx,cy,f)
-        const color=data.rgb?data.rgb[j/3]:face?shade(colors,normals,idx[j]*3,model.elements,kind,illumination):0
+        const corner=idx[j]*3
+        const color=mode===TUFT?this.fast.tuftShade(p[corner],p[corner+2])
+          :data.rgb?data.rgb[j/3]:face?shade(colors,normals,corner,model.elements,kind,illumination,sun):0
         const which=grain&&grain[3*idx[j]+2]>=0?6+grain[3*idx[j]+2]:mode
         for(let i=2;i<clipped.length;i++){
           if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
           this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
         }
       }
+      if(this.split)this.fast.rows(this.split,this.h)
       return
     }
     for(let j=0;j<l;j+=3){
@@ -449,7 +627,7 @@ export class Software {
         if(Math.ceil(y[a]-.5)===Math.ceil(y[b]-.5)&&Math.ceil(y[b]-.5)===Math.ceil(y[c]-.5))continue
         if(Math.ceil(x[a]-.5)===Math.ceil(x[b]-.5)&&Math.ceil(x[b]-.5)===Math.ceil(x[c]-.5))continue
       }
-      let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination):constant
+      let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination,sun):constant
       if(kind!==2&&mode===FLAT){
         const depth=3/(z[a]+z[b]+z[c]||1)
         color=mix(color,this.haze,Math.min(158,Math.max(0,~~((depth-2)*.87))))
@@ -475,9 +653,15 @@ export class Software {
     const dvdx=((bv-av)*dy2-(cv-av)*dy1)*inv,dvdy=((cv-av)*dx1-(bv-av)*dx2)*inv
     const sx1=dx1/dy1,sx2=dx2/dy2,sx3=(cx-bx)/(cy-by)
     const w=this.w,buf=this.rgb,depth=this.depth
-    const tex=mode===FIR?this.tree:mode===SCRUB?this.scrub:this.tuft,shade=this.haze,mask=this.mask,turf=this.turf
+    const shade=this.haze,mask=this.mask,turf=this.turf
     const foliage=mode===FIR||mode===TUFT||mode===SCRUB
-    const texSide=mode===FIR?1023:mode===SCRUB?511:255
+    let tex,texSide
+    if(foliage){
+      const density=this.f*az*(mode===FIR?2.5:mode===SCRUB?.8:1.14)
+      const level=density>100?0:density>50?1:density>25?2:density>12.5?3:density>6.25?4:5
+      tex=(mode===FIR?this.tree:mode===SCRUB?this.scrub:this.tuft)[level]
+      texSide=((mode===FIR?1024:mode===SCRUB?512:256)>>level)-1
+    }
     const fog=mode===FIR||mode===SCRUB?Math.min(149,~~(3.4/(az+bz+cz+0.001))):0
     for(let y=y0;y<y1;y++){
       const yCtr=y+.5,offset=yCtr-ay
@@ -491,17 +675,20 @@ export class Software {
       const left=screen(Math.min(q1,q2),w),end=screen(Math.max(q1,q2),w)
       if(left>=end)continue
       const dx=left+.5-ax
-      let z=az+offset*dzdy+dx*dzdx,u=au+offset*dudy+dx*dudx,v=av+offset*dvdy+dx*dvdx
+      let z=az+offset*dzdy+dx*dzdx
       const stop=y*w+end
       let i=y*w+left
       if(mode===FLAT){
         for(;i<stop;i++,z+=dzdx)if(z>depth[i]){depth[i]=z;buf[i]=color}
-      }else if(foliage){
+        continue
+      }
+      let u=au+offset*dudy+dx*dudx,v=av+offset*dvdy+dx*dvdx
+      if(foliage){
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
           const mult=texSide/z,src=tex[((texSide-v*mult)|0)*(texSide+1)+((u*mult)|0)]
-          if((src>>>24)<105)continue
-          depth[i]=z;buf[i]=mix(light(src,mode===FIR?205:mode===SCRUB?192:162),shade,fog)
+          if(!src)continue
+          depth[i]=z;buf[i]=fog?mix(src,shade,fog):src
         }
       }else if(mode===TERRAIN){
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
@@ -532,7 +719,13 @@ export class Software {
           buf[i]=d>0?mix(color,0xffcadce6,d>>1):light(color,256+d);depth[i]=z
         }
       }else if(mode===GLASS){
-        for(;i<stop;i++,z+=dzdx)if(z>depth[i])buf[i]=mix(buf[i],color,23)
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
+          if(z<=depth[i])continue
+          const x=2*u/z-1,y=2*v/z-1
+          const rim=Math.max(0,x*x+y*y-.38)
+          const band=Math.max(0,1-Math.abs(y-.26*x-.48)*2.7)
+          buf[i]=mix(buf[i],mix(0xff281b0c,0xffa89556,255*v/z),11+Math.min(68,rim*62+band*27))
+        }
       }else if(mode===SHADOW){
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
@@ -543,6 +736,7 @@ export class Software {
     }
   }
 }
+const cableA=new T.Vector3(),cableB=new T.Vector3()
 export function softwareCanvas(canvas,reason){
   // A canvas which has acquired a GL context cannot subsequently provide 2D.
   // Input is attached to the stable game container, not to this canvas.
@@ -558,21 +752,29 @@ export function chooseRenderer(canvas,setting,adaptive=true){
   const forced=setting==='gpu'&&!adaptive
   const options={antialias:false,powerPreference:'high-performance',alpha:false,
     stencil:false,failIfMajorPerformanceCaveat:!forced}
-  let gl,reason='WebGL 2 unavailable'
+  let gl,driver,reason='WebGL 2 unavailable'
   try{
     // Inspect the actual drawing context. A separate probe can select a
     // different graphics adapter or fail when the context limit is reached.
     gl=canvas.getContext('webgl2',options)
     if(gl){
       const info=gl.getExtension('WEBGL_debug_renderer_info')
-      const name=gl.getParameter(info?.UNMASKED_RENDERER_WEBGL||gl.RENDERER)||''
-      if(forced||!emulated(name))return new T.WebGLRenderer({...options,canvas,context:gl})
+      const generic=gl.getParameter(gl.RENDERER)
+      driver=(info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL))||generic||''
+      if(forced||!emulated(driver)){
+        const renderer=new T.WebGLRenderer({...options,canvas,context:gl})
+        renderer.driver=driver
+        renderer.namedGPU=!!driver&&driver!==generic&&!emulated(driver)
+        return renderer
+      }
       reason='Emulated WebGL driver'
     }
   }catch{reason='WebGL initialization failed'}
   if(gl){
     gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return softwareCanvas(canvas,reason)
+    const next=softwareCanvas(canvas,reason)
+    next.previousDriver=driver
+    return next
   }
   const renderer=new Software(canvas)
   renderer.fallbackReason=reason

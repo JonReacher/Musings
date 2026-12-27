@@ -111,10 +111,18 @@ export function dress(rig,level,side){
   const map=rig.channels.map(k=>k==='id'||k==='patch2'?markers[side]:patterns[side][k])
   for(let i=0,k=0;i<colors.length;i+=3,k+=4){
     const dye=map[source.dyes[k]]
-    if(dye===undefined)continue
-    colors[i]=(dye>>16)/255
-    colors[i+1]=(dye>>8&255)/255
-    colors[i+2]=(dye&255)/255
+    if(dye!==undefined){
+      colors[i]=(dye>>16)/255
+      colors[i+1]=(dye>>8&255)/255
+      colors[i+2]=(dye&255)/255
+    }
+    // Apply the baked light once to each palette, preserving team IDs.
+    // The unpackaged GLB has no lighting in the spare kit channel.
+    if(dye===markers[side]||!source.dyes[k+1])continue
+    const gain=source.dyes[k+1]/64
+    colors[i]*=gain
+    colors[i+1]*=gain
+    colors[i+2]*=gain
   }
   return colors
 }

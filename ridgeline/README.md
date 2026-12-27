@@ -119,9 +119,15 @@ Open **Mission Editor**. Edit the village or start a new map, place the start ma
 
 ## Graphics
 
-For the demo, leave **Renderer** on **Automatic** and **Adaptive resolution** enabled. Start on **Balanced**. The game detects software WebGL drivers and can recover from sustained rendering stalls during a mission. Forcing **WebGL 2** with adaptation off disables that safeguard and can be very slow without hardware acceleration. Choose **Performance** for reduced vegetation range, shadow resolution and effect cost. **High** allows up to 1080p in WebGL. The software fallback has a separate, lower pixel budget. Renderer changes apply on your next deployment.
+If WebGL freezes or the picture gets blurry while turning, open the game with `?profile=laptop`. This selects **High · Fast**, **Software** and **Adaptive resolution**. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.
 
-From the main menu, open **Settings**, then **Run 60 s benchmark**. Let the route finish with the tab in front. Choose **Copy results** or **Save JSON**. **Camera views** opens the three fixed inspection angles. Use **Hide UI** and click anywhere to restore the controls. Press **F3** for diagnostics during play.
+For a fixed-resolution comparison, open `?profile=native`. It selects **High · Fast** and **Automatic** with adaptation off. Both renderers allow up to 1920 × 1080 pixels. The game preserves the window aspect ratio and keeps the same resolution if WebGL stalls. Both trial links show FPS and leave your saved preferences intact unless you explicitly change an option.
+
+**High** keeps more detailed shading in WebGL and allows up to 720p in Software. **Balanced** with adaptation enabled trades resolution for frame rate. **Performance** also reduces vegetation range and shadow detail. Selecting **WebGL 2** with adaptation off forces WebGL even when the browser emulates it. Renderer changes apply on your next deployment.
+
+From the main menu, open **Settings**, then **Run 60 s benchmark**. Let the route finish with the tab in front. Choose **Copy results** or **Save JSON**. **Camera views** opens the three fixed inspection angles. Use **Hide UI** and click anywhere to restore the controls. During play press **F3**, stand still for a few seconds, then walk, turn and aim. The overlay compares the two rates using the last 15 seconds of play. Counts in parentheses show how many frames went into each rate.
+
+To compare builds, use the same viewport, renderer, quality and adaptation settings in fresh tabs. Check **Moving or aiming**, **Slowest 10 s** and the median resolution alongside the overall FPS. The report says when WebGL switched to Software and names the driver if the browser exposes it. To keep the pixel count fixed, select **Software** and turn adaptation off in both builds.
 
 In an editor playtest, pause and choose **Save stats** to download performance data for the current map. The report includes recent frame times and approximate camera positions so you can revisit expensive views. It stays on your device.
 

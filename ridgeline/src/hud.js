@@ -412,7 +412,7 @@ export class HUD {
       text(c,right,36,obs,tint,20,'right',false,true)
       const d=clamp(s.danger,0,1)
       for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
-      if(settings.fps)text(c,right,78,view.fps+' FPS   '+(view.renderer.software?'CPU  ':'GPU  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height,white,12,'right',true,true)
+      if(settings.fps)text(c,right,78,view.fps+' FPS   '+(view.renderer.software?'CPU  ':'WebGL 2  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height,white,12,'right',true,true)
       if(p.hp&&!p.zoom&&s.sync[side].targets.length)syncBanner(c,s.sync[side],mx,pad,s.execution)
       if(p.hp>0&&!p.zoom&&!p.vault&&!p.melee){
         const interaction=s.nextInteraction(side)

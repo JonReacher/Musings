@@ -1,5 +1,7 @@
 // AssemblyScript inner loop. Addresses are offsets into this module's own
-// linear memory. One region per texture followed by RGBA and inverse depth.
+// linear memory. Sky projection, texture setup and the final filter run
+// at different times, so they can share the same first page.
+const SCRATCH:i32=7168
 const SKY:i32=65536
 const PINE:i32=SKY+2048*2048*4
 const COVER:i32=PINE+1024*1024*4
@@ -7,26 +9,123 @@ const GRASS:i32=COVER+1024*1024*4
 const TUFT:i32=GRASS+512*512*4
 const SURFACE:i32=TUFT+256*256*4
 const SCRUB:i32=SURFACE+9*512*512*4
-const FIR_HALF:i32=SCRUB+512*512*4
-const FIR_QUARTER:i32=FIR_HALF+512*512*4
-const FIR_EIGHTH:i32=FIR_QUARTER+256*256*4
-const TURF_HALF:i32=FIR_EIGHTH+128*128*4
-const TURF_QUARTER:i32=TURF_HALF+256*256*4
-const RGB:i32=TURF_QUARTER+128*128*4
+// Each chain holds /2, /4, /8, /16 and /32, packed largest first.
+const CHAIN:i32=256+64+16+4+1
+const FIR_MIPS:i32=SCRUB+512*512*4
+const SCRUB_MIPS:i32=FIR_MIPS+32*32*4*CHAIN
+const TUFT_MIPS:i32=SCRUB_MIPS+16*16*4*CHAIN
+const TURF_MIPS:i32=TUFT_MIPS+8*8*4*CHAIN
+// A 1080p frame needs 32,400 depth tiles. Keep the table after the mip
+// chains so the fixed texture upload offsets remain unchanged.
+const TILES:i32=TURF_MIPS+16*16*4*CHAIN
+const RGB:i32=TILES+128*1024
+// A 196 m light map, with 32 grain texels across each of its 1024 cells.
+const GRAIN_RATE:f32=167.18368
 let DEPTH:i32=0
 let width:i32=0
 let height:i32=0
+let firstRow:i32=0
+let endRow:i32=0
 let haze:u32=0
 let ready:bool=false
+// Static scenery is submitted near to far. After the foreground has
+// established coverage, a conservative depth summary can be reused across
+// later meshes because depth only increases within the same pass.
+let staticIndices:i32=0
+let staticCols:i32=0
+@inline function resetTiles():void{staticIndices=staticCols=0}
+
+let terrainDirty:bool=false
 let focal:f32=400
-export function materials(v:bool):void{ready=v}
+export function materials(v:bool):void{
+  if(v==ready&&!terrainDirty)return
+  ready=v;terrainDirty=false
+  // Pack grass and both soil photographs into one lookup. Preserve the
+  // source green channel when a photograph finishes loading out of order.
+  for(let i=0;i<512*512*4;i+=4){
+    const g=load<u8>(GRASS+i+1)
+    const grass=min<i32>(174,i32(g)+21)
+    const dirt=ready?i32(load<u8>(SURFACE+7*1048576+i+1)):108
+    const peat=ready?i32(load<u8>(SURFACE+8*1048576+i+1)):53
+    const trail=min(174,max(64,dirt+20+((peat-53)>>2)))
+    store<u32>(GRASS+i,grass|(i32(g)<<8)|(trail<<16))
+  }
+  mipChain(GRASS,TURF_MIPS,512,0)
+}
 export function init(w:i32,h:i32):i32{
-  width=w;height=h;DEPTH=RGB+4*w*h
+  resetTiles()
+  width=w;height=h;firstRow=0;endRow=h;DEPTH=RGB+4*w*h
   let pages:i32=((DEPTH+w*h*4+65535)>>16)-memory.size()
   if(pages>0)memory.grow(pages)
   return RGB
 }
-export function tint(t:u32):void{haze=t}
+// tint marks the start of a fresh world frame, even when the sky colour
+// did not change. Never carry the previous camera's occluders across it.
+export function tint(t:u32):void{haze=t;resetTiles()}
+// Both halves use the same projection, interpolation and mip decisions.
+// Only the rows we visit change. Near-clipped faces and the weapon can
+// still cross the split on the main thread.
+export function rows(first:i32,end:i32):void{
+  firstRow=first;endRow=end
+}
+export function composite(source:i32,count:i32):void{
+  const z=source+count*4
+  let i=0
+  if(ASC_FEATURE_SIMD){
+    for(;i+16<=count*4;i+=16){
+      const a=v128.load(DEPTH+i),b=v128.load(z+i)
+      const nearer=f32x4.ge(b,a)
+      v128.store(DEPTH+i,v128.bitselect(b,a,nearer))
+      v128.store(RGB+i,v128.bitselect(v128.load(source+i),v128.load(RGB+i),nearer))
+    }
+  }
+  for(;i<count*4;i+=4){
+    if(load<f32>(z+i)>=load<f32>(DEPTH+i)){
+      store<f32>(DEPTH+i,load<f32>(z+i))
+      store<u32>(RGB+i,load<u32>(source+i))
+    }
+  }
+}
+@inline function average(a:u32,b:u32):u32{
+  return (a|b)-(((a^b)&0xfefefefe)>>1)
+}
+
+// Smooth high-contrast steps after all opaque and transparent fragments.
+// Two rows of original pixels fit in the sky scratch space (width < 6900).
+// The still cache, inverse depth and full-resolution HUD stay untouched.
+export function resolve():void{
+  resetTiles()
+  if(width<3||height<3)return
+  const stride=width*4
+  let up=SCRATCH,mid=up+stride
+  memory.copy(up,RGB,stride)
+  for(let y=1;y<height-1;y++){
+    const row=RGB+y*stride
+    memory.copy(mid,row,stride)
+    let x=4
+    if(ASC_FEATURE_SIMD){
+      for(;x+16<=stride-4;x+=16){
+        const c=v128.load(mid+x)
+        const h=i8x16.avgr_u(v128.load(mid+x-4),v128.load(mid+x+4))
+        const v=i8x16.avgr_u(v128.load(up+x),v128.load(row+stride+x))
+        const mean=i8x16.avgr_u(h,v)
+        // Green dominates perceived brightness. Testing just that byte
+        // gives all four lanes an edge decision without unpacking RGB.
+        const delta=i8x16.sub(i8x16.max_u(c,mean),i8x16.min_u(c,mean))
+        const edge=i32x4.gt_u(v128.and(delta,int4(0xff00)),int4(5<<8))
+        v128.store(row+x,v128.bitselect(i8x16.avgr_u(mean,c),c,edge))
+      }
+    }
+    for(;x<stride-4;x+=4){
+      const c=load<u32>(mid+x)
+      const h=average(load<u32>(mid+x-4),load<u32>(mid+x+4))
+      const v=average(load<u32>(up+x),load<u32>(row+stride+x))
+      const mean=average(h,v)
+      if(abs(i32(c&0xff00)-i32(mean&0xff00))>(5<<8))store<u32>(row+x,average(mean,c))
+    }
+    const saved=up;up=mid;mid=saved
+  }
+}
 @inline function mix(a:u32,b:u32,t:u32):u32{
   // Distribute the 256 term so each packed channel pair needs one multiply.
   const rb=a&0xff00ff,g=a&0xff00
@@ -41,52 +140,78 @@ export function tint(t:u32):void{haze=t}
   return reinterpret<i32>(q+12582912.)-0x4b400000
 }
 
-// Downsample cutouts using only covered samples. Averaging in transparent
-// black would put dark fringes on the tree silhouettes.
-function mip(from:i32,to:i32,size:i32,cutout:bool):void{
-  for(let row=0;row<size;row++)for(let x=0;x<size;x++){
-    const i=from+row*size*16+x*8,j=i+size*8
-    const a=load<u32>(i),b=load<u32>(i+4),c=load<u32>(j),d=load<u32>(j+4)
-    const n=cutout?u32(a!=0)+u32(b!=0)+u32(c!=0)+u32(d!=0):4
-    let color:u32=0
-    if(n>=2){
-      const r=((a&255)+(b&255)+(c&255)+(d&255))/n
-      const g=(((a>>8)&255)+((b>>8)&255)+((c>>8)&255)+((d>>8)&255))/n
-      const bl=(((a>>16)&255)+((b>>16)&255)+((c>>16)&255)+((d>>16)&255))/n
-      color=0xff000000|(bl<<16)|(g<<8)|r
+// Accumulate the original alpha through the whole chain. Thresholding
+// each intermediate level would thicken or erase the most distant needles.
+@inline function levelAddress(full:i32,tail:i32,side:i32,level:i32):i32{
+  if(!level)return full
+  // 1 + 1/4 + ... + 1/4^(level-2), in bytes of half-sized pixels.
+  const bytes=side*side
+  return tail+((bytes-(bytes>>((level-1)*2)))*4/3)
+}
+function mipChain(full:i32,tail:i32,side:i32,lighting:u32):void{
+  let from=full
+  for(let level=0;level<=5;level++){
+    const size=side>>level, to=levelAddress(full,tail,side,level+1)
+    if(level<5)for(let y=0;y<size;y+=2)for(let x=0;x<size;x+=2){
+      const i=from+(y*size+x)*4, j=i+size*4
+      const a=load<u32>(i),b=load<u32>(i+4),c=load<u32>(j),d=load<u32>(j+4)
+      let color:u32
+      if(lighting){
+        const p=a>>24,q=b>>24,r=c>>24,s=d>>24,n=p+q+r+s
+        color=0
+        if(n){
+          const red=((a&255)*p+(b&255)*q+(c&255)*r+(d&255)*s)/n
+          const green=((a>>8&255)*p+(b>>8&255)*q+(c>>8&255)*r+(d>>8&255)*s)/n
+          const blue=((a>>16&255)*p+(b>>16&255)*q+(c>>16&255)*r+(d>>16&255)*s)/n
+          color=(((n+2)>>2)<<24)|(blue<<16)|(green<<8)|red
+        }
+      }else{
+        const sum=(a&0xff00ff)+(b&0xff00ff)+(c&0xff00ff)+(d&0xff00ff)
+        color=((sum+0x20002)>>2)&0xff00ff
+      }
+      store<u32>(to+y*size+x*2,color)
     }
-    store<u32>(to+(row*size+x)*4,color)
+    // This level is now safe to bake. A zero texel never writes depth.
+    if(lighting)for(let y=0;y<size;y++){
+      const begin=from+y*size*4
+      const k=lighting+25-u32(y*53/size)
+      for(let i=begin;i<begin+size*4;i+=4){
+        const c=load<u32>(i)
+        store<u32>(i,c>>24<109?0:dim(c,k))
+      }
+    }
+    from=to
   }
 }
 // Convert once at texture upload instead of decoding every sampled pixel.
 export function prepare(id:i32,ao:bool):void{
+  resetTiles()
   if(id==2){
+    // Low-frequency colour variation across the valley. Tabulate the
+    // waves once using the workspace also used by skybox and resolve.
+    for(let t=0;t<3072;t++)store<i32>(SCRATCH+t*4,i32(12.*Mathf.sin(f32(t)*.101)+7.*Mathf.sin(f32(t)*.26)))
     for(let i=COVER;i<GRASS;i+=4){
-      const k=load<u32>(i),road=k&255,sun=k>>8&255,ambient=ao?k>>16&255:255
-      const light=((110+sun*115/255)*(166+ambient*90/255))>>8
-      store<u32>(i,(road>10?road*205>>8:0)|(light<<8)|(sun<<16)|(ambient<<24))
+      // Bake the fixed light and colour once per map, including the cool
+      // sky in shadow and warm sunlit verges. Alpha selects the grain.
+      const k=load<u32>(i),sun=k>>8&255,ambient=ao?k>>16&255:255
+      const road=u32(min(255,max(0,(i32(k&255)-36)*3/2)))
+      const x=((i-COVER)>>2)&1023,y=(i-COVER)>>12
+      const wave=load<i32>(SCRATCH+4*(x+y*2))+load<i32>(SCRATCH+4*(1023+x-y))
+      const verge=mix(0xff457968,0xff4c8499,128+wave*3)
+      const grass=mix(0xff393226,verge,sun)
+      const earth=mix(0xff555353,0xff698ba8,sun)
+      const ridge=min(112,max(0,max(abs(x-512),abs(y-512))-393))
+      const color=dim(mix(grass,earth,road),159+ambient*95/255+(wave>>1)-ridge)
+      store<u32>(i,(color&0xffffff)|(road<<24))
     }
   }
-  if(id==1||id==4||id==6){
-    const stop=id==1?COVER:id==4?SURFACE:FIR_HALF
-    const lighting:u32=id==1?205:id==4?162:192
-    for(let i=id==1?PINE:id==4?TUFT:SCRUB;i<stop;i+=4){
-      const c=load<u32>(i)
-      store<u32>(i,c>>24<105?0:dim(c,lighting))
-    }
-    if(id==1){
-      mip(PINE,FIR_HALF,512,true)
-      mip(FIR_HALF,FIR_QUARTER,256,true)
-      mip(FIR_QUARTER,FIR_EIGHTH,128,true)
-    }
-  }
-  if(id==3){
-    mip(GRASS,TURF_HALF,256,false)
-    mip(TURF_HALF,TURF_QUARTER,128,false)
-  }
+  if(id==1)mipChain(PINE,FIR_MIPS,1024,198)
+  if(id==4)mipChain(TUFT,TUFT_MIPS,256,198)
+  if(id==6)mipChain(SCRUB,SCRUB_MIPS,512,186)
+  if(id==3||id==5)terrainDirty=true
   if(id==5){
-    // Convert photo luminance to a multiplier around each layer's measured
-    // mean. The freed high half of each RGB layer holds two smaller mipmaps.
+    // Reclaim half of each photo for three smaller mipmaps. Store the
+    // finished light and shade factors together in each 16-bit texel.
     for(let j=0;j<7;j++){
       const addr=SURFACE+(j<<20)
       const mean=<i32>load<u8>(4256+j)
@@ -96,7 +221,7 @@ export function prepare(id:i32,ao:bool):void{
         store<u16>(addr+(i<<1),min(480,max(55,y/mean)))
       }
       let base=addr
-      for(let size=256;size>=128;size>>=1){
+      for(let size=256;size>=64;size>>=1){
         const next=base+size*size*8
         for(let y=0;y<size;y++)for(let x=0;x<size;x++){
           const i=base+y*size*8+x*4,j=i+size*4
@@ -105,14 +230,22 @@ export function prepare(id:i32,ao:bool):void{
         }
         base=next
       }
+      // Worn plaster has lower contrast than stone, timber and tile.
+      const strength=j==3?110:j==1?172:202
+      for(let i=addr;i<base+64*64*2;i+=2){
+        const delta=((i32(load<u16>(i))-256)*strength)>>8
+        const add=max(delta,0)>>1
+        store<u16>(i,(add<<8)|(add-min(0,delta)))
+      }
     }
   }
 }
 export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
+  resetTiles()
   const cx:f32=f32(width)*.5,cy:f32=f32(height)*.5
   // Scratch storage in the first page, above the module's constants.
   // Separate U indices and V scales allow consecutive four-column loads.
-  const coords=8192,factors=coords+width*4
+  const coords=SCRATCH,factors=coords+width*4
   for(let x:i32=0;x<width;++x){
     const dx:f32=(f32(x)-cx)/scale
     const angle:f32=(yaw+Mathf.atan(dx))*.15915494+.24
@@ -120,7 +253,7 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
     store<i32>(coords+4*x,min(2047,i32(u*2047.)))
     store<f32>(factors+4*x,2190.29/Mathf.sqrt(1.+dx*dx))
   }
-  for(let y:i32=0;y<height;++y){
+  for(let y:i32=firstRow;y<endRow;++y){
     const el:f32=Mathf.atan((cy-f32(y))/scale)+inclination
     const sky=el>=-.22
     let i=0,row=y*width*4
@@ -149,15 +282,26 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
   }
 }
 
-@inline function surface(mode:i32,color:u32,z:f32,u:f32,v:f32):u32{
-  const detail=z<.091?2:z<.25?1:0
-  const side=512>>detail
-  const page=SURFACE+((mode-6)<<20)+(detail==2?655360:detail==1?524288:0)
+// Per-fragment mip selection keeps long walls continuous at triangle
+// boundaries. Zoom and adaptive resolution change the texel footprint.
+@inline function densityScale(mode:i32):f32{
+  return focal*(mode==9||mode>=11?1.45:1.)
+}
+@inline function mipSize(density:f32):i32{
+  return density>=144?512:density>=72?256:density>=36?128:64
+}
+@inline function mipOffset(side:i32):i32{
+  return side==512?0:side==256?524288:side==128?655360:688128
+}
+@inline function surface(mode:i32,color:u32,z:f32,u:f32,v:f32,fixed:i32=0):u32{
+  const side=fixed?fixed:mipSize(densityScale(mode)*z)
+  const page=SURFACE+((mode-6)<<20)+mipOffset(side)
   const s=f32(side)/z
-  const strength=detail<2?218:min(218,max(0,rounded(420.-s*.109375)))
   const x=rounded(u*s)&(side-1),t=rounded(v*s)&(side-1)
-  const delta=((<i32>load<u16>(page+((t*side+x)<<1))-256)*strength)>>8
-  return delta>0?mix(color,0xffcadce6,delta>>1):dim(color,256+delta)
+  const light=u32(load<u16>(page+((t*side+x)<<1)))
+  const k=z<.034?max(0,rounded((z-.024)*25600.)):256
+  const add=((light>>8)*k)>>8
+  return light>>8?mix(color,0xffcadce6,add):dim(color,256-((light*k)>>8))
 }
 
 // Near a pixel center, check the edge in the original horizontal direction.
@@ -188,7 +332,7 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
     const dx=f32(x)+.5-ax
     const a=(ix<=x)!=(jx<=x)?edgeY(x,ax,ay,bx,by,sy1):edgeY(x,ax,ay,cx,cy,sy2)
     const b=(jx<=x)!=(kx<=x)?edgeY(x,bx,by,cx,cy,sy3):edgeY(x,ax,ay,cx,cy,sy2)
-    const top=max(y0,min(a,b)),bottom=min(y1,max(a,b))
+    const top=max(firstRow,max(y0,min(a,b))),bottom=min(endRow,min(y1,max(a,b)))
     for(let y=top;y<bottom;y++){
       const i=(y*width+x)<<2,dy=f32(y)+.5-ay
       const z=az+dy*dzdy+dx*dzdx
@@ -212,7 +356,7 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   if(y1-y0>6&&columns(color,ax,ay,az,bx,by,cx,cy,y0,y1,dzdx,dzdy))return
   const sx1=dx1/dy1,sx2=dx2/dy2,sx3=(cx-bx)/(cy-by)
   const stride=width
-  for(let y=y0;y<y1;y++){
+  for(let y=max(firstRow,y0),last=min(endRow,y1);y<last;y++){
     const ys=f32(y)+.5,offset=ys-ay
     let a:f32,b:f32
     // Select edges using the same rounded endpoints as the loop bounds.
@@ -260,8 +404,10 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   return v128.or(int4(0xff000000),v128.or(v128.and(i32x4.shr_u(rb,8),int4(0xff00ff)),v128.and(i32x4.shr_u(g,8),int4(0xff00))))
 }
 @inline function mix4(a:v128,b:v128,t:v128):v128{
-  const u=i32x4.sub(int4(256),t)
-  return rgb4(i32x4.add(mul4(a,u,0xff00ff),mul4(b,t,0xff00ff)),i32x4.add(mul4(a,u,0xff00),mul4(b,t,0xff00)))
+  // As in mix(), fold the weight of the first colour into the delta.
+  const rb=v128.and(a,int4(0xff00ff)),g=v128.and(a,int4(0xff00))
+  return rgb4(i32x4.add(i32x4.shl(rb,8),i32x4.mul(i32x4.sub(v128.and(b,int4(0xff00ff)),rb),t)),
+              i32x4.add(i32x4.shl(g,8),i32x4.mul(i32x4.sub(v128.and(b,int4(0xff00)),g),t)))
 }
 @inline function dim4(a:v128,t:v128):v128{return rgb4(mul4(a,t,0xff00ff),mul4(a,t,0xff00))}
 @inline function texel4(tex:i32,x:v128,y:v128,logSize:i32):v128{
@@ -271,52 +417,46 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   // Sign-extend bit 9 to flip every other 512-texel repeat.
   return v128.and(v128.xor(a,i32x4.shr_s(i32x4.shl(a,22),31)),int4(511))
 }
-@inline function field4(q:v128,u:v128,v:v128):v128{
-  const d=f32x4.div(float4(1),q), scale=f32x4.mul(float4(83.59184),d)
+@inline function field4(q:v128,u:v128,v:v128,page:i32,level:i32):v128{
+  const d=f32x4.div(float4(1),q), scale=f32x4.mul(float4(GRAIN_RATE),d)
   const x=round4(f32x4.mul(u,scale)),t=round4(f32x4.mul(v,scale))
-  const sx=mirror4(x),sz=mirror4(t)
-  const near=texel4(GRASS,sx,sz,9)
-  const medium=texel4(TURF_HALF,i32x4.shr_u(sx,1),i32x4.shr_u(sz,1),8)
-  const far=texel4(TURF_QUARTER,i32x4.shr_u(sx,2),i32x4.shr_u(sz,2),7)
-  let col=sample4(v128.bitselect(near,v128.bitselect(medium,far,f32x4.lt(d,float4(14))),f32x4.lt(d,float4(6))))
-  const mx=bounded4(i32x4.add(int4(512),i32x4.shr_s(x,4)),1023)
-  const mz=bounded4(i32x4.add(int4(512),i32x4.shr_s(t,4)),1023)
+  const mx=bounded4(i32x4.add(int4(512),i32x4.shr_s(x,5)),1023)
+  const mz=bounded4(i32x4.add(int4(512),i32x4.shr_s(t,5)),1023)
   const mask=sample4(texel4(COVER,mx,mz,10))
-  const brightness=v128.and(i32x4.shr_u(mask,8),int4(255)),road=v128.and(mask,int4(255))
-  if(v128.any_true(f32x4.gt(d,float4(16)))){
-    const farFade=bounded4(round4(f32x4.mul(f32x4.sub(d,float4(16)),float4(5))),212)
-    col=mix4(col,int4(0xff485b59),farFade)
-  }
-  if(v128.any_true(road)){
-    let path=int4(0xff526a84)
-    if(ready){
-      const tile=i32x4.add(near,int4(SURFACE+7*1048576-GRASS))
-      const amount=bounded4(i32x4.shl(i32x4.sub(road,int4(32)),1),256)
-      path=mix4(sample4(i32x4.add(tile,int4(1048576))),sample4(tile),amount)
-    }
-    col=mix4(col,path,road)
-  }
+  const sx=i32x4.shr_u(mirror4(x),level),sz=i32x4.shr_u(mirror4(t),level)
+  const tile=sample4(texel4(page,sx,sz,9-level))
+  const grass=v128.and(tile,int4(255)),trail=v128.and(i32x4.shr_u(tile,16),int4(255))
+  const blend=i32x4.mul(i32x4.sub(trail,grass),i32x4.shr_u(mask,24))
+  const col=dim4(mask,i32x4.add(i32x4.shl(grass,1),i32x4.shr_s(blend,7)))
   const fog=bounded4(round4(f32x4.mul(f32x4.sub(d,float4(4)),float4(.97))),176)
-  return mix4(dim4(col,brightness),int4(haze),fog)
+  return mix4(col,int4(haze),fog)
 }
-@inline function surface4(q:v128,u:v128,v:v128,mode:i32,color:u32):v128{
-  const near=f32x4.ge(q,float4(.25)), far=f32x4.lt(q,float4(.091))
-  const side=v128.bitselect(int4(512),v128.bitselect(int4(128),int4(256),far),near)
-  const offset=v128.bitselect(int4(0),v128.bitselect(int4(655360),int4(524288),far),near)
+@inline function surface4(q:v128,u:v128,v:v128,mode:i32,color:u32,fixed:i32,pageBase:i32):v128{
+  let side:v128,offset:v128
+  if(fixed){
+    side=int4(fixed)
+    offset=int4(pageBase)
+  }else{
+    const p=f32x4.mul(q,float4(densityScale(mode)))
+    const near=f32x4.ge(p,float4(144)),middle=f32x4.ge(p,float4(72)),far=f32x4.ge(p,float4(36))
+    side=v128.bitselect(int4(512),v128.bitselect(int4(256),v128.bitselect(int4(128),int4(64),far),middle),near)
+    offset=v128.bitselect(int4(0),v128.bitselect(int4(524288),v128.bitselect(int4(655360),int4(688128),far),middle),near)
+  }
   const scale=f32x4.div(f32x4.convert_i32x4_s(side),q)
   const mask=i32x4.sub(side,int4(1))
   const x=v128.and(round4(f32x4.mul(u,scale)),mask),t=v128.and(round4(f32x4.mul(v,scale)),mask)
   const page=i32x4.add(offset,int4(SURFACE+((mode-6)<<20)))
   const addr=i32x4.add(page,i32x4.shl(i32x4.add(i32x4.mul(t,side),x),1))
-  // A packed mip ends inside its reserved 1 MiB page. Even its final
-  // 16-bit texel can be loaded as a word and masked.
-  const lum=v128.and(sample4(addr),int4(65535))
-  let strength=int4(218)
-  if(v128.any_true(far))strength=v128.bitselect(bounded4(round4(f32x4.sub(float4(420),f32x4.mul(scale,float4(.109375)))),218),int4(218),far)
-  const delta=i32x4.shr_s(i32x4.mul(i32x4.sub(lum,int4(256)),strength),8)
-  // Positive deltas mix toward the highlight, negative deltas only dim.
-  const add=i32x4.shr_u(i32x4.max_s(delta,int4(0)),1)
-  const mul=i32x4.sub(i32x4.add(int4(256),i32x4.min_s(delta,int4(0))),add)
+  // The final 16-bit texel is still inside its 1 MiB layer when read as a word.
+  const light=sample4(addr)
+  let sub=v128.and(light,int4(255))
+  let add=v128.and(i32x4.shr_u(light,8),int4(255))
+  if(v128.any_true(f32x4.lt(q,float4(.034)))){
+    const k=bounded4(round4(f32x4.mul(f32x4.sub(q,float4(.024)),float4(25600))),256)
+    sub=i32x4.shr_u(i32x4.mul(sub,k),8)
+    add=i32x4.shr_u(i32x4.mul(add,k),8)
+  }
+  const mul=i32x4.sub(int4(256),sub)
   return rgb4(i32x4.add(mul4(int4(color),mul,0xff00ff),i32x4.mul(int4(0xca00e6),add)),
               i32x4.add(mul4(int4(color),mul,0xff00),i32x4.mul(int4(0xdc00),add)))
 }
@@ -331,7 +471,43 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   return f32x4.add(f32x4.add(xy,f32x4.mul(float4(c),z)),float4(d))
 }
 
+// AssemblyScript emits a separate loop for each of these type arguments.
+// The tags are compile-time constants, with no allocations. Dispatch once
+// per triangle so the inner loops keep only one shader's inputs live.
+class Ground{}
+class Cutout{}
+class Photo{}
+class Boulder{}
+class Overlay{}
+// Curved rocks share the standard material sampler. Only their close faces
+// interpolate baked lighting. Offsets are signed RGB steps about the mean.
+@inline function offsetColor(c:u32,d:i32):u32{
+  const r=min(255,max(0,i32(c&255)+d))
+  const g=min(255,max(0,i32(c>>8&255)+d))
+  const b=min(255,max(0,i32(c>>16&255)+d))
+  return 0xff000000|(b<<16)|(g<<8)|r
+}
+// Lens UV is in [0,1]. Keep the sight line clear and pick up a soft
+// reflection toward the upper edge, without a second image or scene pass.
+@inline function coatedGlass(base:u32,u:f32,v:f32):u32{
+  const x=u*2.-1.,y=v*2.-1.
+  const rim=max<f32>(0.,x*x+y*y-.38)
+  const band=max<f32>(0.,1.-Mathf.abs(y-.26*x-.48)*2.7)
+  const sky=mix(0xff281b0c,0xffa89556,u32(v*255.))
+  return mix(base,sky,11+u32(min<f32>(68.,rim*62.+band*27.)))
+}
 export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32):void{
+  if(mode==1)return raster<Ground>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
+  if(mode==2||mode==3||mode==15)return raster<Cutout>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
+  if(mode>=6)return raster<Photo>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
+  raster<Overlay>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
+}
+function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32,stops:u32=0):void{
+  const ground=idof<T>()==idof<Ground>()
+  const card=idof<T>()==idof<Cutout>()
+  const curved=idof<T>()==idof<Boulder>()
+  const photo=idof<T>()==idof<Photo>()||curved
+  const overlay=idof<T>()==idof<Overlay>()
   const iy=rounded(ay),jy=rounded(by),ky=rounded(cy)
   const y0=max(0,min(iy,min(jy,ky))),y1=min(height,max(iy,max(jy,ky)))
   if(y0>=y1)return
@@ -341,14 +517,48 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
   const dzdx:f32=((bz-az)*dy2-(cz-az)*dy1)*inv,dzdy:f32=((cz-az)*dx1-(bz-az)*dx2)*inv
   const dudx:f32=((bu-au)*dy2-(cu-au)*dy1)*inv,dudy:f32=((cu-au)*dx1-(bu-au)*dx2)*inv
   const dvdx:f32=((bv-av)*dy2-(cv-av)*dy1)*inv,dvdy:f32=((cv-av)*dx1-(bv-av)*dx2)*inv
-  if(mode>=6&&mode<13&&y1-y0>6&&
+  if(photo&&!curved&&mode<13&&y1-y0>6&&
       columns(color,ax,ay,az,bx,by,cx,cy,y0,y1,dzdx,dzdy,mode,au,av,dudx,dudy,dvdx,dvdy))return
+  let light:f32=0,lx:f32=0,ly:f32=0
+  if(curved){
+    const a=f32(stops&255),b=f32(stops>>8&255),c=f32(stops>>16&255)
+    const mean=(a+b+c)/3.
+    // Fade into the distant flat shade along with the texture.
+    const strength=min<f32>(.86,max<f32>(0.,(az+bz+cz-.1)*9.))
+    light=(a-mean)*strength*az
+    const l1=(b-mean)*strength*bz-light,l2=(c-mean)*strength*cz-light
+    lx=(l1*dy2-l2*dy1)*inv;ly=(l2*dx1-l1*dx2)*inv
+  }
   const sx1:f32=dx1/dy1,sx2:f32=dx2/dy2,sx3:f32=(cx-bx)/(cy-by)
-  const pixels=focal*az
-  const texSide:i32=mode==2?(pixels>32?1023:pixels>16?511:pixels>8?255:127):mode==15?511:255
-  const fog:u32=(mode==2||mode==15)?min<u32>(148,u32(3.3/(az+bz+cz+.001))):0
-  const tex:i32=mode==2?(texSide==1023?PINE:texSide==511?FIR_HALF:texSide==255?FIR_QUARTER:FIR_EIGHTH):mode==15?SCRUB:TUFT
-  for(let y:i32=y0;y<y1;y++){
+  // Select once per face in projected pixels per metre. The first vertex
+  // is shared by both halves of a card, even when looking along the plane.
+  let page=0,level=0,tex=0,texSide=0,fog:u32=0
+  // Inverse depth is affine. If both extrema lie in the same mip, the
+  // whole face can share it. Pad the range for floating point drift and
+  // retain per-pixel selection on faces crossing a transition.
+  let fixed=0,pageBase=0
+  if(photo){
+    const d=densityScale(mode)
+    const lo=mipSize(min<f32>(az,min<f32>(bz,cz))*d-.1)
+    const hi=mipSize(max<f32>(az,max<f32>(bz,cz))*d+.1)
+    if(lo==hi){fixed=lo;pageBase=mipOffset(lo)}
+  }
+  if(ground){
+    const density=focal*(az+bz+cz)/3.
+    level=density>180?0:density>90?1:density>45?2:density>22.5?3:density>11?4:5
+    page=levelAddress(GRASS,TURF_MIPS,512,level)
+  }else if(card){
+    const scale=focal*az*(mode==2?2.5:mode==15?.8:1.14)
+    level=scale>100?0:scale>50?1:scale>25?2:scale>12.5?3:scale>6.25?4:5
+    const size=mode==2?1024:mode==15?512:256
+    const source=mode==2?PINE:mode==15?SCRUB:TUFT
+    const tail=mode==2?FIR_MIPS:mode==15?SCRUB_MIPS:TUFT_MIPS
+    tex=levelAddress(source,tail,size,level)
+    texSide=(size>>level)-1
+    fog=mode==3?color:min<u32>(158,u32(3.65/(az+bz+cz+.001)))
+  }
+  const air=mode==3?0xff2b2619:haze
+  for(let y=max(firstRow,y0),last=min(endRow,y1);y<last;y++){
     const yCtr:f32=f32(y)+.5,offset:f32=yCtr-ay
     let q1:f32,q2:f32
     // Match the tie handling of opaque() for shared edges.
@@ -365,7 +575,7 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
     let i:i32=(y*width+left)<<2
     // Keep the tiny glass and shadow overlays scalar. Never read the
     // next scanline to fill a vector, including at odd adaptive widths.
-    if(ASC_FEATURE_SIMD&&mode&&mode!=4&&mode!=5&&i+16<=stop){
+    if(ASC_FEATURE_SIMD&&!overlay&&i+16<=stop){
       let zz=span4(z,dzdx),uu=span4(u,dudx),vv=span4(v,dvdx)
       const stepZ=float4(4*dzdx),stepU=float4(4*dudx),stepV=float4(4*dvdx)
       for(;i+16<=stop;i+=16,zz=f32x4.add(zz,stepZ),uu=f32x4.add(uu,stepU),vv=f32x4.add(vv,stepV)){
@@ -375,64 +585,66 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
         // again after alpha testing so transparent leaves never write depth.
         if(!v128.any_true(pass))continue
         let out:v128
-        if(mode==1)out=field4(zz,uu,vv)
-        else if(mode==2||mode==3||mode==15){
+        if(ground)out=field4(zz,uu,vv,page,level)
+        else if(card){
           out=leaves4(zz,uu,vv,tex,texSide)
           pass=v128.and(pass,i32x4.ne(out,int4(0)))
           if(!v128.any_true(pass))continue
-          if(fog)out=mix4(out,int4(haze),int4(fog))
-        }else out=surface4(zz,uu,vv,mode,color)
+          if(fog)out=mix4(out,int4(air),int4(fog))
+        }else{
+          out=surface4(zz,uu,vv,mode,color,fixed,pageBase)
+          if(curved){
+            const l=light+offset*ly+(f32(i>>2)-f32(y*width)+.5-ax)*lx
+            const d=round4(f32x4.div(span4(l,lx),zz))
+            const add=i32x4.mul(i32x4.max_s(int4(0),d),int4(0x010101))
+            const sub=i32x4.mul(i32x4.max_s(int4(0),i32x4.neg(d)),int4(0x010101))
+            out=i8x16.sub_sat_u(i8x16.add_sat_u(out,add),sub)
+          }
+        }
         v128.store(DEPTH+i,v128.bitselect(zz,prev,pass))
         v128.store(RGB+i,v128.bitselect(out,v128.load(RGB+i),pass))
       }
       z=f32x4.extract_lane(zz,0);u=f32x4.extract_lane(uu,0);v=f32x4.extract_lane(vv,0)
     }
-    if(mode==0){
+    if(overlay&&mode==0){
       for(;i<stop;i+=4,z+=dzdx)if(z>load<f32>(DEPTH+i)){store<f32>(DEPTH+i,z);store<u32>(RGB+i,color)}
-    }else if(mode==2||mode==3||mode==15){
+    }else if(card){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
         const mult:f32=f32(texSide)/z
         const sx:i32=max(0,min(texSide,rounded(u*mult))),sy:i32=max(0,min(texSide,rounded(f32(texSide)-v*mult)))
         const src:u32=load<u32>(tex+((sy*(texSide+1)+sx)<<2))
         if(!src)continue
-        store<f32>(DEPTH+i,z);store<u32>(RGB+i,fog?mix(src,haze,fog):src)
+        store<f32>(DEPTH+i,z);store<u32>(RGB+i,fog?mix(src,air,fog):src)
       }
-    }else if(mode==1){
+    }else if(ground){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
-        const d:f32=1./z,scale:f32=83.59184*d
+        const d:f32=1./z,scale:f32=GRAIN_RATE*d
         const x=rounded(u*scale),t=rounded(v*scale)
-        const sx=(x^(-((x>>9)&1)))&511,sz=(t^(-((t>>9)&1)))&511
-        const index=(sz<<9)+sx
-        const field=d<6?load<u32>(GRASS+(index<<2)):d<14?load<u32>(TURF_HALF+((((sz>>1)<<8)+(sx>>1))<<2)):load<u32>(TURF_QUARTER+((((sz>>2)<<7)+(sx>>2))<<2))
-        const mx=max(0,min(512+(x>>4),1023)),mz=max(0,min(512+(t>>4),1023))
+        const mx=max(0,min(512+(x>>5),1023)),mz=max(0,min(512+(t>>5),1023))
         const k=load<u32>(COVER+(((mz<<10)+mx)<<2))
-        const brightness:u32=k>>8&255,road:u32=k&255
-        let c:u32=field
-        if(d>16)c=mix(c,0xff485b59,min<u32>(rounded((d-16.)*5.),212))
-        if(road){
-          let path:u32=0xff526a84
-          if(ready){
-            const tile=SURFACE+((7*262144+index)<<2)
-            const amount=min<i32>(256,max<i32>(0,(i32(road)-32)*2))
-            path=mix(load<u32>(tile+1048576),load<u32>(tile),amount)
-          }
-          c=mix(c,path,road)
-        }
-        c=dim(c,brightness)
+        const sx=((x^(-((x>>9)&1)))&511)>>level,sz=((t^(-((t>>9)&1)))&511)>>level
+        const tile=load<u32>(page+(((sz<<(9-level))+sx)<<2))
+        const grass=i32(tile&255),trail=i32(tile>>16&255)
+        const c=dim(k,grass*2+(((trail-grass)*i32(k>>24))>>7))
         store<u32>(RGB+i,mix(c,haze,min<u32>(176,rounded(max<f32>(0,(d-4.)*.97)))))
         store<f32>(DEPTH+i,z)
       }
-    }else if(mode>=6){
+    }else if(photo){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
-        const lit=surface(mode,color,z,u,v)
+        let lit=surface(mode,color,z,u,v,fixed)
+        if(curved)lit=offsetColor(lit,rounded((light+offset*ly+(f32(i>>2)-f32(y*width)+.5-ax)*lx)/z))
         store<f32>(DEPTH+i,z);store<u32>(RGB+i,lit)
       }
-    }else if(mode==5){
-      for(;i<stop;i+=4,z+=dzdx)if(z>load<f32>(DEPTH+i))store<u32>(RGB+i,mix(load<u32>(RGB+i),color,23))
-    }else if(mode==4){
+    }else if(overlay&&mode==5){
+      for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
+        if(z<=load<f32>(DEPTH+i))continue
+        const inv:f32=1./z
+        store<u32>(RGB+i,coatedGlass(load<u32>(RGB+i),u*inv,v*inv))
+      }
+    }else if(overlay&&mode==4){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
         const xx:f32=u/z-.5,yy:f32=v/z-.5,t:f32=xx*xx+yy*yy
@@ -440,6 +652,15 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
       }
     }
   }
+}
+
+// Intact and near-clipped tufts share a corner. Match the cool shadow or
+// warm verge beneath it using the ground colour already in memory.
+export function tuftShade(wx:f32,wz:f32):u32{
+  const x=min(1023,max(0,512+rounded(wx*5.22449)))
+  const y=min(1023,max(0,512+rounded(wz*5.22449)))
+  const green=i32(load<u8>(COVER+((y*1024+x)<<2)+1))
+  return max(0,220-2*green)
 }
 
 // One cached draw buffer per mesh, a shared projection buffer at its tail.
@@ -450,40 +671,37 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
   const x=matrix(16)*a+matrix(20)*b+matrix(24)*c
   const y=matrix(17)*a+matrix(21)*b+matrix(25)*c
   const z=matrix(18)*a+matrix(22)*b+matrix(26)*c
-  const l:f32=max<f32>(0,kind==2?-.49*x+.76*y-.52*z:.3564*x+.1892*y-.9149*z)
-  const sky:f32=(kind==2?.65:.71)+y*.19,spot:f32=.85*l*matrix(31)+.075
-  const glint:f32=kind==2?4:0
-  const r:u32=min<u32>(255,u32(load<f32>(src)*(sky*.84+spot)*255+glint))
-  const g:u32=min<u32>(255,u32(load<f32>(src+4)*(sky*.935+spot*.787)*255+glint))
-  const bl:u32=min<u32>(255,u32(load<f32>(src+8)*(sky*1.055+spot*.56)*255+glint))
+  const l:f32=max<f32>(0,matrix(19)*x+matrix(23)*y+matrix(27)*z)
+  const sky:f32=(kind==2?.68:.74)+y*.19,spot:f32=.91*l*matrix(31)+.075
+  const glint:f32=kind==2?5+max<f32>(0,y)*(9+18*matrix(31)):0
+  const r:u32=min<u32>(255,u32(load<f32>(src)*(sky*.79+spot)*255+glint))
+  const g:u32=min<u32>(255,u32(load<f32>(src+4)*(sky*.927+spot*.75)*255+glint))
+  const bl:u32=min<u32>(255,u32(load<f32>(src+8)*(sky*1.13+spot*.5)*255+glint))
   return 0xff000000|(bl<<16)|(g<<8)|r
 }
 
-// Reuse the sky's scratch space while drawing large terrain and fir batches.
-// Each full 16x16 tile records the farthest visible inverse depth. Empty
-// pixels hold zero, so even one hole keeps a potentially visible face alive.
-// Nonnegative float depths preserve their order as unsigned integers.
-const TILES:i32=8192
-const TILE_SHIFT:i32=4
+// A full 8x8 tile records the farthest visible inverse depth. Summarize
+// only tiles touched by candidate faces, avoiding multiple full reads of
+// a large depth buffer. Empty pixels hold zero, so a single hole keeps a
+// face alive. Nonnegative float depths preserve their order as integers.
+const TILE_SHIFT:i32=3
 const TILE_SIZE:i32=1<<TILE_SHIFT
 function depthTiles():i32{
   const cols=width>>TILE_SHIFT,rows=height>>TILE_SHIFT
-  if(cols*rows>(SKY-TILES)/4)return 0
-  const stride=width<<2
-  let dest=TILES
-  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
-    let addr=DEPTH+((ty*width+tx)<<(TILE_SHIFT+2))
-    let d=int4(0x7f800000)
-    for(let y=0;y<TILE_SIZE;y++,addr+=stride){
-      const row=i32x4.min_u(v128.load(addr),v128.load(addr,16))
-      const next=i32x4.min_u(v128.load(addr,32),v128.load(addr,48))
-      d=i32x4.min_u(d,i32x4.min_u(row,next))
-    }
-    d=i32x4.min_u(d,i32x4.shuffle(d,d,2,3,0,1))
-    d=i32x4.min_u(d,i32x4.shuffle(d,d,1,0,3,2))
-    store<i32>(dest,i32x4.extract_lane(d,0));dest+=4
-  }
+  if(cols*rows>(RGB-TILES)/4)return 0
+  memory.fill(TILES,255,cols*rows*4) // -1 means this tile has not been visited.
   return cols
+}
+function tileDepth(x:i32,y:i32):i32{
+  const stride=width<<2
+  let addr=DEPTH+((y*width+x)<<(TILE_SHIFT+2))
+  let d=int4(0x7f800000)
+  for(let row=0;row<TILE_SIZE;row++,addr+=stride){
+    d=i32x4.min_u(d,i32x4.min_u(v128.load(addr),v128.load(addr,16)))
+  }
+  d=i32x4.min_u(d,i32x4.shuffle(d,d,2,3,0,1))
+  d=i32x4.min_u(d,i32x4.shuffle(d,d,1,0,3,2))
+  return i32x4.extract_lane(d,0)
 }
 @inline function occluded(cols:i32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f32,cz:f32):bool{
   const ix=rounded(ax),jx=rounded(bx),kx=rounded(cx)
@@ -497,12 +715,20 @@ function depthTiles():i32{
   const q=max<f32>(az,max<f32>(bz,cz))+.0001
   for(let y=y0;y<=y1;y++){
     const row=TILES+((y*cols)<<2)
-    for(let x=x0;x<=x1;x++)if(load<f32>(row+(x<<2))<q)return false
+    for(let x=x0;x<=x1;x++){
+      const addr=row+(x<<2)
+      let farthest=load<i32>(addr)
+      if(farthest<0){
+        farthest=tileDepth(x,y)
+        store<i32>(addr,farthest)
+      }
+      if(farthest<reinterpret<i32>(q))return false
+    }
   }
   return true
 }
 
-export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,near:f32,f:f32,grain:i32):i32{
+export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,near:f32,f:f32,grain:i32,lighting:i32):i32{
   focal=f
   const uv:i32=start+n*12,indices:i32=uv+((mode==2||mode==3||mode==15)?n*8:0)
   const colors:i32=indices+length*4,clip:i32=scratch+n*24
@@ -511,9 +737,9 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
   const m2=matrix(2),m6=matrix(6),m10=matrix(10),m14=matrix(14)
   const midX:f32=f32(width)*.5,midY:f32=f32(height)*.5
   let i=0
-  if(ASC_FEATURE_SIMD&&mode==0){
-    // Four consecutive xyz triples, transposed into lanes. The output uses
-    // 16-byte blocks (mask, x, y, 1/z) instead of reserving two unused UVs.
+  if(ASC_FEATURE_SIMD&&mode!=3){
+    // All but the distance-faded grass use the same four-vertex transform.
+    // Defer UV projection until after the frustum, facing and depth tests.
     for(;i+4<=n;i+=4){
       const src=start+i*12,dest=scratch+i*16
       const a=v128.load(src),b=v128.load(src,16),c=v128.load(src,32)
@@ -537,17 +763,18 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       v128.store(dest,i32x4.shuffle(cd,gh,2,3,6,7),48)
     }
   }
-  // The clip list remains at scratch + n*24 in both formats.
-  const stride=mode?24:16
+  // The clip list still starts at scratch + n*24 for the calling code.
+  const stride=16
   for(let src:i32=start+i*12,dest:i32=scratch+i*stride;i<n;i++,src+=12,dest+=stride){
-    let x=load<f32>(src),y=load<f32>(src+4),z=load<f32>(src+8)
+    const x=load<f32>(src),z=load<f32>(src+8)
+    let y=load<f32>(src+4)
     const d:f32=-(m2*x+m6*y+m10*z+m14)
     if(mode==3){
       // Grass uses groups of four unshared vertices. Reject distant cards
       // together and progressively lower the remaining ones into the ground.
       if((i&3)==0&&i+3<n&&(d>30.||d< -2.)){
-        store<i32>(dest,32);store<i32>(dest+24,32);store<i32>(dest+48,32);store<i32>(dest+72,32)
-        i+=3;src+=36;dest+=72;continue
+        store<i32>(dest,32);store<i32>(dest+16,32);store<i32>(dest+32,32);store<i32>(dest+48,32)
+        i+=3;src+=36;dest+=48;continue
       }
       if(d>28.){store<i32>(dest,32);continue}
       y-=max<f32>(0,d-18.)*.068
@@ -561,13 +788,25 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     const q:f32=1./d
     store<i32>(dest,mask)
     store<f32>(dest+4,midX+sx*q);store<f32>(dest+8,midY+sy*q);store<f32>(dest+12,q)
-    if(mode){
-      if(mode!=1){x=load<f32>(uv+i*8);z=load<f32>(uv+i*8+4)}
-      store<f32>(dest+16,x*q);store<f32>(dest+20,z*q)
+  }
+  // Small meshes cost less to draw directly than to prepare a tile table.
+  let cols=0
+  if(ASC_FEATURE_SIMD){
+    if(mode==0&&kind==0){
+      // Amortize at most two tile resets over the village. The first
+      // ~5k faces are usually the closest rocks and trees. Refresh once
+      // more at ~15k faces to include the buildings just behind them.
+      const refresh=staticIndices<3*15000&&staticIndices+length>=3*15000
+      if((!staticCols&&staticIndices>=3*5000)||refresh)staticCols=depthTiles()
+      staticIndices+=length
+      cols=staticCols
+    }else{
+      resetTiles()
+      // A 720p-sized forest still pays for its table at 1080p because
+      // the projected trees cover more pixels and we scan only touched tiles.
+      if((mode==1||mode==2)&&length>min(3600,width*height>>8))cols=depthTiles()
     }
   }
-  // Small meshes cost less to draw directly than to scan the depth buffer.
-  const cols=ASC_FEATURE_SIMD&&(mode==1||mode==2)&&length>(width*height>>8)?depthTiles():0
   let clipped:i32=0
   const reverse=mode==1&&m10>0
   for(let j:i32=0;j<length;j+=3){
@@ -581,6 +820,8 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     if(flags&32)continue
     if(flags&16){store<i32>(clip+clipped*4,reverse?length-j-3:j);clipped++;continue}
     const x1=load<f32>(a+4),y1=load<f32>(a+8),x2=load<f32>(b+4),y2=load<f32>(b+8),x3=load<f32>(c+4),y3=load<f32>(c+8)
+    if(firstRow&&y1<f32(firstRow)&&y2<f32(firstRow)&&y3<f32(firstRow))continue
+    if(endRow<height&&y1>=f32(endRow)&&y2>=f32(endRow)&&y3>=f32(endRow))continue
     const area:f32=(x2-x1)*(y3-y1)-(y2-y1)*(x3-x1)
     if(mode<=1?area>=-.1:Mathf.abs(area)<.1)continue
     const z1=load<f32>(a+12),z2=load<f32>(b+12),z3=load<f32>(c+12)
@@ -588,16 +829,21 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     if(mode==0){
       if(rounded(y1)==rounded(y2)&&rounded(y2)==rounded(y3))continue
       if(rounded(x1)==rounded(x2)&&rounded(x2)==rounded(x3))continue
+      if(ASC_FEATURE_SIMD&&cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
       shade=kind?surfaceColor(kind,colors+12*vid,colors+12*(n+vid)):load<u32>(colors+(j/3)*4)
       if(kind!=2){
         const d:f32=3./(z1+z2+z3)
         shade=mix(shade,haze,min<u32>(158,u32(max<f32>(0,(d-2.)*.87))))
-        if(grain&&ready&&d<30.){
+        if(grain&&ready&&(d<30.||(area< -16.&&max<f32>(z1,max<f32>(z2,z3))>.024))){
           const va=grain+12*vid
           const layer=<i32>load<f32>(va+8)
           if(layer>=0&&layer<7){
             const vb=grain+12*load<i32>(src+4),vc=grain+12*load<i32>(src+8)
-            triangle(6+layer,shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
+            const stops=lighting&&layer==1&&d<30.?load<u32>(lighting+(j/3)*4):0
+            if(stops){
+              raster<Boulder>(7,shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
+                x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+4)*z2,x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3,stops)
+            }else triangle(6+layer,shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
               x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+4)*z2,x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3)
             continue
           }
@@ -606,9 +852,16 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       opaque(shade,x1,y1,z1,x2,y2,z2,x3,y3,z3,area)
       continue
     }
-    if(cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
-    triangle(mode,shade,x1,y1,z1,load<f32>(a+16),load<f32>(a+20),
-      x2,y2,z2,load<f32>(b+16),load<f32>(b+20),x3,y3,z3,load<f32>(c+16),load<f32>(c+20))
+    if(ASC_FEATURE_SIMD&&cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
+    if(mode==3){
+      const v=start+12*vid
+      shade=tuftShade(load<f32>(v),load<f32>(v+8))
+    }
+    // The terrain uses world x/z. Cards use a separate packed UV array.
+    const ground=mode==1, ubase=ground?start:uv, step=ground?12:8, off=ground?8:4
+    const va=ubase+step*vid,vb=ubase+step*load<i32>(src+4),vc=ubase+step*load<i32>(src+8)
+    triangle(mode,shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+off)*z1,
+      x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+off)*z2,x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+off)*z3)
   }
   return clipped
 }

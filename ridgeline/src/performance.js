@@ -4,9 +4,12 @@ export function emulated(name){
   return /swiftshader|llvmpipe|lavapipe|softpipe|swrast|software (?:renderer|rasterizer|adapter)|microsoft basic render|\bwarp\b/i.test(name)
 }
 
+export const PRESETS={low:'Performance',medium:'Balanced',high:'High',native:'High · Fast'}
+// High · Fast retains the same pixel ceiling even after switching renderers.
+// At 1920 × 974 and DPR 1 a locked run draws one pixel per CSS pixel.
 export const pixels={
-  webgl:{low:960*540,medium:1280*720,high:1920*1080},
-  software:{low:768*432,medium:960*540,high:1280*720}
+  webgl:{low:960*540,medium:1280*720,high:1920*1080,native:1920*1080},
+  software:{low:768*432,medium:960*540,high:1280*720,native:1920*1080}
 }
 
 // Scale the pixel budget before applying the native-resolution ceiling.
@@ -18,42 +21,115 @@ export function renderScale(width,height,dpr,budget,factor){
 // A steady 20 ms workload can produce a mix of 16.7 and 33.3 ms intervals.
 // Use time over a window, plus draw time on the synchronous CPU path.
 export class FrameBudget {
-  constructor(){this.reset()}
+  constructor(namedGPU=false){this.namedGPU=namedGPU;this.reset()}
   reset(){
-    this.factor=1
+    this.factor=1;this.detail=this.simple=false
     this.resetClock()
   }
-  resetClock(){
-    this.frames=0;this.time=0;this.work=0;this.fastWindows=0
-    this.stalls=0;this.slow=0;this.overloaded=0;this.warm=true
+  // High · Fast on Wasm spends spare time on detail above a playable
+  // 30 FPS, including after Automatic hands a stalled WebGL scene to it.
+  // Seed by pixel area so wide and tall windows get the same workload.
+  configure(settings,software,hasWasm){
+    const adaptive=!!(software&&settings?.adaptive&&settings.quality==='native')
+    const detail=adaptive&&hasWasm,simple=adaptive&&!hasWasm
+    if(this.detail!==detail||this.simple!==simple){
+      this.detail=detail
+      this.simple=simple
+      // A sandbox that disallows Wasm should not start the JavaScript
+      // compatibility renderer at a full two million pixels.
+      this.factor=detail?896/1920:simple?512/1920:1
+      this.resetClock()
+    }
   }
-  sample(seconds,renderMs,settings,software,hasWasm=true){
+  resetClock(){
+    this.frames=0;this.time=0;this.work=0;this.fastWindows=0;this.expensive=0
+    this.stalls=0;this.slow=0;this.late=0;this.overloaded=0;this.warm=true
+  }
+  sampleDetail(seconds,renderMs,reusedScene){
+    // Cached backdrops are not a useful estimate of turning or walking
+    // cost. A still camera must never keep ratcheting up the resolution.
+    if(reusedScene)return
+    this.frames++
+    this.time+=Math.min(.06,seconds)
+    this.work+=Math.min(60,renderMs)
+    if(renderMs>30)this.expensive++
+    if(this.time<.5||this.frames<10)return
+    const interval=this.time*1000/this.frames,work=this.work/this.frames
+    const missed=this.expensive>=this.frames*.2
+    const steady=this.expensive<this.frames*.1
+    this.frames=this.time=this.work=this.expensive=0
+    // Widths refer to equivalent 16:9 areas. Step between stable levels
+    // instead of chasing each individual 16.7 / 33.3 ms display interval.
+    const width=Math.round(this.factor*1920)
+    let next=width
+    // The simulation, HUD and browser can push the total interval well
+    // past budget even if the world alone takes slightly under 30 ms.
+    const pressure=work>24&&interval>38
+    if(pressure||missed&&(work>26&&interval>34||width>896&&work>24&&interval>31)){
+      this.fastWindows=0
+      if(width>832){
+        next=Math.max(832,width-(work>42?256:work>32?128:64))
+      }else if(work>33&&interval>40){
+        // Only give up the normal detail floor under sustained overload.
+        if(++this.overloaded>=2)next=Math.max(512,width-64)
+      }else this.overloaded=0
+    }else{
+      this.overloaded=0
+      const recover=width<896
+      const limit=width<832?26:recover?24:18
+      if(work<limit&&interval<35&&(recover?!missed:steady)){
+        if(++this.fastWindows>=(recover?2:3))next=Math.min(1920,width+(work<12?128:64))
+      }else this.fastWindows=0
+    }
+    if(next!==width){
+      this.factor=next/1920
+      this.fastWindows=this.overloaded=0
+      this.warm=true // discard the first sample after reallocating the canvas
+    }
+  }
+  sample(seconds,renderMs,settings,software,hasWasm=true,reusedScene=false){
+    this.configure(settings,software,hasWasm)
     if(!settings.adaptive)this.factor=1
     if(this.warm||seconds<=0){
       this.warm=false
       return false
     }
+    if(this.detail){
+      this.sampleDetail(seconds,renderMs,reusedScene)
+      return false
+    }
+    if(this.simple&&reusedScene)return false
     // Ignore initial compilation and isolated pauses. A fixed WebGL request
     // is an explicit override for inspection and renderer comparisons.
     const canSwitch=!software&&(settings.backend==='auto'||settings.adaptive)
     if(canSwitch){
       this.stalls=seconds>.25?this.stalls+1:0
       this.slow=seconds>.085?this.slow+1:0
-      if(this.stalls>=2||this.slow>=6)return true
+      this.late=seconds>.038?this.late+1:0
+      // Expensive first uploads can queue several slow presents. Try a
+      // smaller framebuffer before abandoning an otherwise usable GPU.
+      // Keep the short escape for a masked, CPU-emulated WebGL context.
+      if(this.stalls>=(settings.adaptive&&this.namedGPU?4:2)||this.slow>=6)return true
+      if(settings.adaptive&&this.factor>.65&&(this.slow===2||this.late===4)){
+        this.factor=this.slow>=2?.65:Math.max(.65,this.factor-.22)
+        this.frames=this.time=this.work=this.fastWindows=0
+        return false
+      }
     }
     if(!settings.adaptive&&!canSwitch)return false
     this.frames++
     this.time+=Math.min(.12,seconds)
     this.work+=Math.min(100,renderMs)
-    // For a moving view that's already missing 30 Hz, spend no more than a
-    // handful of expensive frames at the old size. An isolated stall can't
-    // trigger this shortcut. Recovery uses the longer, normal windows.
-    const heavy=software&&this.work/this.frames>27&&this.time/this.frames>.034
+    // Downscale early only if both CPU work and presentation are slow.
+    // One expensive upload cannot trigger the shortcut. Recovery still
+    // uses the longer, normal windows.
+    if(software&&renderMs>18)this.expensive++
+    const heavy=this.expensive>=4&&this.work/this.frames>19.5&&this.time/this.frames>.023
     if(this.frames<(heavy?6:8)||(!heavy&&this.time<.6))return false
     const interval=this.time*1000/this.frames
     const cpu=this.work/this.frames
-    this.frames=this.time=this.work=0
-    const floor=software?(settings.quality==='high'?.625:settings.quality==='low'?.75:2/3):.65
+    this.frames=this.time=this.work=this.expensive=0
+    const floor=this.simple?512/1920:software?(settings.quality==='high'?.625:settings.quality==='low'?.75:2/3):.65
     // Give resolution scaling a chance first. At the floor, recover from
     // prolonged sub-25 FPS even if this driver didn't hit the stall limits.
     const atLimit=!settings.adaptive||this.factor<=floor

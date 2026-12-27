@@ -1,5 +1,5 @@
 import {chooseRenderer,softwareCanvas} from './software.js'
-import {FrameBudget,pixels,renderScale} from './performance.js'
+import {FrameBudget,pixels,PRESETS,renderScale} from './performance.js'
 import * as T from 'three'
 import {cullEnvironment} from './visibility.js'
 import {environment,preload} from './landscape.js'
@@ -12,9 +12,8 @@ import {clamp,lerp,dist2,PI,TAU,height} from './world.js'
 import {eye} from './sim.js'
 
 const screenVec=new T.Vector3()
-export const PRESETS={low:'Performance',medium:'Balanced',high:'High'}
 // Frame sizes refer to a 16:9 canvas. The HUD is always a separate full-DPI canvas.
-export {pixels}
+export {pixels,PRESETS}
 export class View {
   constructor(canvas,backend,adaptive=true){
     this.backend=backend
@@ -32,7 +31,7 @@ export class View {
     this.scene=new T.Scene();this.hands=new T.Scene()
     this.camera=new T.PerspectiveCamera(67,1,.055,420)
     this.handcam=new T.PerspectiveCamera(53,1,.025,3)
-    this.budget=new FrameBudget();this.drawMs=0
+    this.budget=new FrameBudget(this.renderer.namedGPU);this.drawMs=0
     this.frame=0;this.fps=0;this._frames=0;this.fpstime=0
     this.quality='medium';this.scale=0
     this.sparks=[];this.kick=0;this.aim=0;this.step=0;this.walk=0;this.crouch=0;this.clock=0
@@ -74,6 +73,9 @@ export class View {
     const env=this.env=environment(this.scene,sim)
     this.people=soldierModels(sim,env.mobile)
     this.gun=weapon(env.gun,side);this.hands.add(this.gun)
+    // Glass, the sight dot and flash blend over the finished world. Put
+    // them on their own hand-camera layer, with no duplicate geometry.
+    for(const mesh of this.gun.children)if(mesh.material?.transparent)mesh.layers.set(1)
     this.createShadows()
     this.matrix=new T.Matrix4()
     for(const p of this.people)this.scene.add(p.root)
@@ -105,6 +107,7 @@ export class View {
     // Keep the mission, animation, timers, camera, inputs and scene meshes.
     // Only renderer resources and the shape of the foot shadows differ.
     const next=softwareCanvas(this.canvas,reason)
+    next.previousDriver=this.renderer.driver
     this.scene.remove(this.shadows)
     this.shadows.geometry.dispose();this.shadows.material.dispose();this.shadows.dispose()
     this.resolve?.dispose();this.resolve=null
@@ -116,6 +119,9 @@ export class View {
     this.renderer=next;this.canvas=next.domElement
     this.createShadows();this.scene.add(this.shadows)
     this.budget.reset();this.drawMs=0
+    // Avoid a second full-resolution spike while the new renderer fills
+    // its texture and mesh caches. Fast frames restore the normal ceiling.
+    if(this.settings.adaptive)this.budget.factor=.85
     this.resize(true)
   }
   clear(){
@@ -133,10 +139,26 @@ export class View {
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
     const k=PRESETS[this.settings?.quality]?this.settings.quality:'medium'
     if(k!==this.quality)this.budget.reset()
+    this.budget.configure(this.settings,this.renderer.software,!!this.renderer.fast)
     const budget=(this.renderer.software?pixels.software:pixels.webgl)[k]
     const scale=renderScale(w,h,devicePixelRatio,budget,this.budget.factor)
     if(!force&&w===this.w&&h===this.h&&Math.abs(scale-this.scale)<.008&&k===this.quality)return
+    if(k!=='native'&&this.renderer.background){
+      this.renderer.background.close()
+      this.renderer.background=undefined
+    }
     this.quality=k;this.scale=scale;this.w=w;this.h=h
+    if(!this.renderer.software&&this.env){
+      const env=this.env,fast=k==='native'
+      // Index a separate shader program, keeping these branches out of
+      // the hot path. A freshly loaded scene may reuse the same quality.
+      for(const mat of [env.terrain.material,env.material,env.mobile,env.gun]){
+        if(Boolean(mat.defines.NATIVE_FAST)===fast)continue
+        if(fast)mat.defines.NATIVE_FAST=1
+        else delete mat.defines.NATIVE_FAST
+        mat.needsUpdate=true
+      }
+    }
     if(k==='low'&&this.resolve){this.resolve.dispose();this.resolve=null}
     if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve()
     this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
@@ -169,17 +191,21 @@ export class View {
       mesh.prevX=u.x;mesh.prevZ=u.z
     }
   }
-  render(elapsed,input,swayX=0,swayY=0,alpha=1){
+  render(elapsed,input,swayX=0,swayY=0,alpha=1,parallel=false){
     const dt=Math.min(.2,elapsed)
     if(!this.sim)return
     this.frame++
     const sim=this.sim,p=sim.players[this.side],cam=this.camera
     this.clock+=dt
     this.fpstime+=elapsed;this._frames++
-    if(this.fpstime>.62){this.fps=Math.round(this._frames/this.fpstime);this.fpstime=0;this._frames=0}
+    if(this.fpstime>.62){
+      const rate=this._frames/this.fpstime
+      this.fps=rate<10?Math.round(10*rate)/10:Math.round(rate)
+      this._frames=0;this.fpstime=0
+    }
     const hasWasm=this.renderer.software?!!this.renderer.fast:typeof WebAssembly!=='undefined'
     if(this.lost&&!this.renderer.software)this.useSoftware('WebGL context lost')
-    else if(this.budget.sample(elapsed,this.drawMs,this.settings,this.renderer.software,hasWasm)){
+    else if(this.budget.sample(elapsed,this.drawMs,this.settings,this.renderer.software,hasWasm,this.renderer.reusedScene)){
       this.useSoftware('Sustained WebGL stalls')
     }
     const started=performance.now()
@@ -205,13 +231,11 @@ export class View {
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}
     cam.updateMatrixWorld()
     const grassRange=this.renderer.software?28:this.quality==='high'?46:this.quality==='low'?19:32
-    if(!this.renderer.software){
-      bakeSun(this.renderer,this.scene,this.env,this.quality)
-      prepareLight(this.env,cam,p,this.clock,dt)
-    }
+    if(!this.renderer.software)bakeSun(this.renderer,this.scene,this.env,this.quality)
+    prepareLight(this.env,cam,p,this.clock,dt)
     const m=this.matrix
     actorFrustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-    cullEnvironment(this.env,cam,actorFrustum,grassRange,this.canvas.height)
+    cullEnvironment(this.env,cam,actorFrustum,grassRange,this.canvas.height,!this.renderer.software)
     // Keep the close uniform and aiming detail. When adaptive software
     // rendering is under pressure, cap model complexity by projected height.
     const scaleByHeight=this.renderer.software&&this.settings.adaptive&&this.budget.factor<.95
@@ -266,12 +290,29 @@ export class View {
     this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height)
     this.renderer.clear()
     if(this.renderer.software){
-      this.renderer.renderScene(this);this.drawMs=performance.now()-started
+      const job=this.renderer.renderScene(this,parallel&&this.quality==='native'&&navigator.hardwareConcurrency>=4)
+      if(job)return job.then(()=>{if(this.sim===sim)this.drawMs=performance.now()-started})
+      this.drawMs=performance.now()-started
       return
     }
-    this.renderer.render(this.scene,cam)
-    this.renderer.clearDepth()
-    if(alive)this.renderer.render(this.hands,this.handcam)
+    if(alive){
+      // Split depth ranges so the opaque rifle rejects hidden world
+      // fragments even when facing a wall. Keep the original FOV of each
+      // camera and leave the sight aperture open to the world pass.
+      const gl=this.renderer.getContext()
+      try{
+        gl.depthRange(0,.125)
+        this.renderer.render(this.hands,this.handcam)
+        gl.depthRange(.125,1)
+        this.renderer.render(this.scene,cam)
+        gl.depthRange(0,.125)
+        this.handcam.layers.set(1)
+        this.renderer.render(this.hands,this.handcam)
+      }finally{
+        this.handcam.layers.set(0)
+        gl.depthRange(0,1)
+      }
+    }else this.renderer.render(this.scene,cam)
     this.resolve?.draw(this.renderer)
     this.drawMs=performance.now()-started
   }

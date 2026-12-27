@@ -32,7 +32,7 @@ with sync_playwright() as p:
       window.mission=g.sim;window.oldCanvas=g.view.canvas;window.environment=g.view.env
       g.update(.033,.033);g.update(.033,.62)
       g.input.yaw=.214;g.input.pitch=-.105
-      return {api:!!g.view.renderer.isWebGLRenderer,screen:g.screen,locked:g.input.locked}
+      return {api:!!g.view.renderer.isWebGLRenderer,screen:g.screen,locked:g.input.locked,driver:g.view.renderer.driver}
     }""")
     assert pre['api'] and pre['screen']=='game',pre
     post=tab.evaluate("""()=>{
@@ -40,6 +40,7 @@ with sync_playwright() as p:
       g.bench.toggle();g.update(.033,.016)
       const v=g.view
       return {cpu:!!v.renderer.software,wasm:!!v.renderer.fast,reason:v.renderer.fallbackReason,
+        driver:v.renderer.previousDriver,size:[v.canvas.width,v.canvas.height],
         preserved:g.sim===mission&&v.env===environment&&g.sim.time>.1&&g.screen==='game',
         yaw:v.camera.rotation.y,pitch:v.camera.rotation.x,locked:g.input.locked,
         swapped:!oldCanvas.isConnected&&document.querySelector('#world')===v.canvas,
@@ -47,6 +48,7 @@ with sync_playwright() as p:
         info:document.querySelector('#bench-diag').textContent}
     }""")
     assert post['cpu'] and post['wasm'] and post['preserved'] and post['swapped'] and post['shadow'],post
+    assert post['driver']==pre['driver'] and post['size']==[816,459],post
     assert abs(post['yaw']+.214)<1e-5 and abs(post['pitch']+.105)<1e-5,post
     assert 'CPU' in post['info'] and post['reason'] in post['info'],post
     assert pre['locked']==post['locked'],(pre,post)

@@ -1,3 +1,4 @@
+import {bakeUniform} from './bake-uniform.mjs'
 import asc from 'assemblyscript/asc'
 import * as esbuild from 'esbuild'
 import {readFile,writeFile} from 'node:fs/promises'
@@ -6,7 +7,10 @@ const qa=process.argv.includes('--qa')
 const uniforms={
   name:'uniforms',
   setup(build){
-    build.onLoad({filter:/\.glb$/},async a=>({contents:deflateRawSync(await readFile(a.path),{level:9}),loader:'binary'}))
+    build.onLoad({filter:/alpine-soldier\.glb$/},async a=>{
+      const uniform=bakeUniform(await readFile(a.path))
+      return {contents:deflateRawSync(uniform,{level:9}),loader:'binary'}
+    })
   }
 }
 const pixelsPlugin={

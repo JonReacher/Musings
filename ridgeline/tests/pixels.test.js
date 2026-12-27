@@ -13,7 +13,8 @@ const blank=0xff112233
 async function compile(simd){
   const result=await asc.compileString(source,{optimizeLevel:3,runtime:'stub',noAssert:true,enable:simd?['simd']:[]})
   if(result.error)throw Error(result.stderr.toString())
-  const wasm=new WebAssembly.Instance(new WebAssembly.Module(result.binary)).exports
+  const module=new WebAssembly.Module(result.binary)
+  const wasm=new WebAssembly.Instance(module).exports
   const start=wasm.init(width,height),mem=wasm.memory.buffer
   const rgb=new Uint32Array(mem,start,count),depth=new Float32Array(mem,start+count*4,count)
   // Synthetic textures with distinct texels and nonuniform alpha.
@@ -23,7 +24,7 @@ async function compile(simd){
   for(let i=0;i<7;i++)wasm.prepare(i,true)
   wasm.materials(true)
   wasm.tint(0xff948474)
-  return {wasm,mem,rgb,depth,end:start+count*8}
+  return {module,wasm,mem,rgb,depth,end:start+count*8}
 }
 const scalar=await compile(false),vector=await compile(true)
 const kernels=[scalar,vector]
@@ -31,6 +32,30 @@ function compare(){
   assert.deepEqual(vector.rgb,scalar.rgb)
   assert.deepEqual(vector.depth,scalar.depth)
 }
+
+test('edge resolve reads original neighbours, including odd row tails, and leaves depth alone',()=>{
+  const dark=0xff101010,white=0xffffffff
+  for(const {wasm,rgb,depth} of kernels){
+    rgb.fill(dark)
+    for(let i=0;i<count;i++)depth[i]=i/256
+    const before=depth.slice()
+    const specks=[width*3+3,width*3+width-2]
+    for(const i of specks)rgb[i]=white
+    // A subtle texture fluctuation should survive the edge test.
+    rgb[width*2+8]=0xff141414
+    const expected=rgb.slice()
+    for(const i of specks){
+      expected[i]=0xff888888
+      for(const offset of [-width,width,-1,1]){
+        if((i+offset)%width!==width-1)expected[i+offset]=0xff2e2e2e
+      }
+    }
+    wasm.resolve()
+    assert.deepEqual(rgb,expected)
+    assert.deepEqual(depth,before)
+  }
+  compare()
+})
 
 test('Wasm spans preserve coverage and depth across mip boundaries and odd row ends',()=>{
   for(const mode of [1,2,3,6,7,8,9,10,11,12,15]){
@@ -81,7 +106,7 @@ test('batched opaque projection accepts a scalar tail and returns crossing faces
     ])
     new Uint32Array(mem,indices,9).set([0,1,2, 0,1,3, 4,5,6])
     new Uint32Array(mem,colors,3).set([0xff556677,0xff888888,0xff123456])
-    assert.equal(wasm.batch(0,0,end,n,9,scratch,.09,1,0),1)
+    assert.equal(wasm.batch(0,0,end,n,9,scratch,.09,1,0,0),1)
     assert.equal(new Uint32Array(mem,scratch+n*24,1)[0],3)
     assert(rgb.includes(0xff556677))
     assert(rgb.includes(0xff123456))
@@ -104,7 +129,7 @@ test('a bottom vertex on a pixel center never extends the opposite edge across t
     matrix[0]=matrix[5]=matrix[10]=matrix[15]=1
     new Float32Array(mem,end,9).set([.5,3.5,-1, -5.5,-2,-1, 3.5,2.5,-1])
     new Uint32Array(mem,end+36,4).set([0,1,2,0xff998855])
-    wasm.batch(0,0,end,3,3,end+52,.09,1,0)
+    wasm.batch(0,0,end,3,3,end+52,.09,1,0,0)
     assert(depth.includes(1))
     assert(depth.subarray(width*5).every(z=>z===0))
   }
@@ -166,7 +191,7 @@ test('batched terrain preserves holes in occluders and the partial edge tiles',(
       ids[i]=i
     }
     try{
-      const draw=()=>wasm.batch(1,0,base,n,n,scratch,.09,1,0)
+      const draw=()=>wasm.batch(1,0,base,n,n,scratch,.09,1,0,0)
       depth.fill(2)
       const holes=[2*w+18,2*w+32,32*w+2]
       for(const i of holes)depth[i]=0
@@ -180,5 +205,237 @@ test('batched terrain preserves holes in occluders and the partial edge tiles',(
     }finally{
       wasm.init(width,height)
     }
+  }
+})
+
+test('batched cutouts preserve UV coverage across a rejected card, a clipped face and a scalar tail',()=>{
+  for(const mode of [2,3,15]){
+    for(const {wasm,mem,rgb,depth,end} of kernels){
+      const matrix=new Float32Array(mem,4096,16)
+      matrix.fill(0)
+      matrix[0]=matrix[5]=matrix[10]=matrix[15]=1
+      const n=9,uv=end+n*12,indices=uv+n*8,scratch=indices+12*4
+      const positions=new Float32Array(mem,end,n*3)
+      for(let i=0;i<4;i++)positions.set([0,0,-31],i*3)
+      const v=(x,y)=>[(x-width/2)/16,(height/2-y)/16,-1]
+      positions.set([...v(0,0),...v(0,16),...v(1,1),0,0,.125,...v(16,0)],12)
+      new Float32Array(mem,uv,n*2).set([0,1, 0,0, 0,0, 0,0, 1,1],8)
+      new Uint32Array(mem,indices,12).set([0,1,2, 0,2,3, 4,5,8, 4,8,7])
+      rgb.fill(blank);depth.fill(0)
+      assert.equal(wasm.batch(mode,0,end,n,12,scratch,.09,16,0,0),1)
+      assert.equal(new Int32Array(mem,scratch+24*n,1)[0],9)
+      const coverage=depth.slice(),colors=rgb.slice()
+      rgb.fill(blank);depth.fill(0)
+      const shade=mode===3?wasm.tuftShade(positions[12],positions[14]):0
+      wasm.triangle(mode,shade,0,0,1,0,1,0,16,1,0,0,16,0,1,1,1)
+      assert(coverage.includes(1)&&coverage.includes(0))
+      assert.deepEqual(coverage,depth)
+      assert.deepEqual(rgb,colors)
+    }
+    compare()
+  }
+})
+
+test('minified leaves keep covered colour and preserve holes after repeated downsampling',()=>{
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    const card=new Uint32Array(mem,tuft,256**2)
+    // A transparent magenta background would tint the opaque green if
+    // uncovered colours leaked into the lower mip levels.
+    for(const spacing of [2,4]){
+      for(let i=0;i<card.length;i++)card[i]=i%spacing?0x00ff00ff:0xff00c800
+      wasm.prepare(4,true)
+      wasm.batch(3,0,end,0,0,end,.09,400,0,0)
+      rgb.fill(blank);depth.fill(0)
+      const q=1/64
+      wasm.triangle(3,0,0,0,q,0,0,32,0,q,q,0,0,32,q,0,q)
+      if(spacing===2){
+        assert(depth.every(z=>z===q))
+        assert(rgb.every(c=>(c&0xff00ff)===0&&(c>>>8&255)>120&&c>>>24===255))
+      }else{
+        assert(depth.every(z=>z===0))
+        assert(rgb.every(c=>c===blank))
+      }
+    }
+  }
+  compare()
+})
+
+test('late road photographs rebuild the terrain grain without rebaking the source grass',()=>{
+  for(const {wasm,mem} of kernels){
+    const field=new Uint8Array(mem,grass,512**2*4)
+    const loaded=field.slice()
+    wasm.materials(false)
+    assert(field.some((x,i)=>i%4===2&&x!==loaded[i]))
+    wasm.materials(true)
+    assert.deepEqual(field,loaded)
+  }
+})
+
+test('single-mip material faces and transitions select the same texels at every depth',()=>{
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    const mips=[0,524288,655360,688128].map(offset=>new Uint16Array(mem,surface+offset,1))
+    const previous=mips.map(tex=>tex[0])
+    try{
+      // The first texel of each mip has a distinct darkening factor.
+      mips.forEach((tex,i)=>{tex[0]=32*(i+1)})
+      wasm.batch(1,0,end,0,0,end,.09,256,0,0)
+      for(const q of [1,1/2,1/4,1/8,1/16]){
+        const slope=q===1/16?1/16:0
+        rgb.fill(blank);depth.fill(0)
+        wasm.triangle(6,0xff808080,0,0,q,0,0,32,0,q+32*slope,0,0,0,32,q,0,0)
+        for(let i=0;i<count;i++){
+          const density=256*(q+(i%width+.5)*slope)
+          const shade=density>=144?112:density>=72?96:density>=36?80:64
+          assert.equal(rgb[i],0xff000000+shade*0x010101)
+        }
+      }
+    }finally{
+      mips.forEach((tex,i)=>{tex[0]=previous[i]})
+      wasm.batch(1,0,end,0,0,end,.09,400,0,0)
+    }
+  }
+  compare()
+})
+
+test('scenery tiles preserve depth holes, closer faces and visibility after a frame reset',()=>{
+  const w=19,h=11
+  for(const {wasm,mem} of kernels){
+    const start=wasm.init(w,h),depth=new Float32Array(mem,start+4*w*h,w*h)
+    const matrix=new Float32Array(mem,4096,16)
+    matrix.fill(0)
+    matrix[0]=matrix[5]=matrix[10]=matrix[15]=1
+    const base=start+8*w*h,n=6,indices=base+12*n,length=3*256
+    const positions=new Float32Array(mem,base,3*n)
+    for(const x of [0,8]){
+      positions.set([x-w/2,h/2,-1, x-w/2,h/2-8,-1, x+8-w/2,h/2,-1],x?9:0)
+    }
+    const ids=new Uint32Array(mem,indices,length),colors=indices+4*length
+    for(let j=0;j<length;j++)ids[j]=j%3
+    new Uint32Array(mem,colors,length/3).fill(0xff773355)
+    const draw=()=>wasm.batch(0,0,base,n,length,colors+4*length/3,.09,1,0,0)
+    try{
+      // Prime both scenery depth snapshots with a fully covered tile
+      // and a second tile containing just one hole.
+      const hole=w+9
+      depth.fill(2);depth[hole]=0
+      for(let i=0;i<64;i++)draw()
+      ids.set([3,4,5])
+      draw()
+      assert.equal(depth[hole],1)
+      assert.equal(depth[w+1],2)
+      matrix[0]=matrix[5]=matrix[10]=.25
+      draw()
+      assert.equal(depth[w+1],4)
+      matrix[0]=matrix[5]=matrix[10]=1
+      depth.fill(0)
+      wasm.tint(0xff948474)
+      draw()
+      assert.equal(depth[w+1],1)
+    }finally{
+      wasm.init(width,height)
+    }
+  }
+})
+
+test('glass preserves the sight line and depth while shading its rim and upper reflection',()=>{
+  const base=0xffb0c8e0
+  for(const {wasm,rgb,depth} of kernels){
+    rgb.fill(base);depth.fill(0)
+    depth[1]=1
+    const before=depth.slice()
+    // The sight is translucent at depth .5. The foreground covers pixel 1.
+    wasm.triangle(5,0,0,0,.5,0,0,32,0,.5,1,0,0,32,.5,0,2)
+    assert.equal(rgb[1],base)
+    assert.deepEqual(depth,before)
+    const dimming=(x,y)=>(base&255)-(rgb[y*width+x]&255)
+    const center=dimming(7,3)
+    assert(center>0&&center<=10)
+    assert(dimming(14,3)>center)
+    assert(dimming(7,5)>center)
+  }
+  compare()
+})
+
+test('a close rock face interpolates baked light across SIMD spans and scalar tails',()=>{
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    const matrix=new Float32Array(mem,4096,16)
+    matrix.fill(0)
+    matrix[0]=matrix[5]=matrix[10]=matrix[15]=1
+    const n=3,indices=end+n*12,grain=indices+16,lighting=grain+36
+    // A triangle spanning the panel with constant UVs and depth.
+    const vertex=(x,y)=>[(x-width/2)/256,(height/2-y)/256,-1]
+    new Float32Array(mem,end,9).set([...vertex(0,0),...vertex(0,32),...vertex(32,0)])
+    new Uint32Array(mem,indices,4).set([0,1,2,0xff808080])
+    new Float32Array(mem,grain,9).set([0,0,1,0,0,1,0,0,1])
+    const draw=light=>{
+      new Uint32Array(mem,lighting,1)[0]=light
+      rgb.fill(blank);depth.fill(0)
+      wasm.batch(0,0,end,n,3,lighting+4,.09,256,grain,lighting)
+      assert(depth.every(z=>z===1))
+      assert(rgb.every(c=>(c>>>24)===255))
+    }
+    draw(0)
+    assert(rgb.every(c=>c===rgb[0]))
+    draw(72|(72<<8)|(184<<16))
+    for(let i=1;i<width;i++)assert((rgb[i]&255)>(rgb[i-1]&255))
+  }
+  compare()
+})
+
+test('split rows keep foreground depth, bring in sky, handle odd tails and stop at the seam',()=>{
+  const split=width*3
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    wasm.init(width,height)
+    rgb.fill(blank);depth.fill(0)
+    wasm.rows(3,height)
+    wasm.backdrop(-2,10,0)
+    assert(rgb.every((c,i)=>i<split?c===blank:c!==blank))
+    const incoming=new Uint32Array(mem,end,split),z=new Float32Array(mem,end+split*4,split)
+    for(let i=0;i<split;i++){
+      incoming[i]=0xff314a7b
+      z[i]=i%3===0?0:1
+      depth[i]=i%3===2?2:0
+    }
+    const below=rgb.slice(split)
+    wasm.composite(end,split)
+    assert.deepEqual(rgb.slice(split),below)
+    for(let i=0;i<split;i++){
+      assert.equal(rgb[i],i%3===2?blank:incoming[i])
+      assert.equal(depth[i],i%3)
+    }
+    wasm.init(width,height)
+  }
+  compare()
+})
+
+test('1080p depth tiles cover the last complete tile without touching textures or frame pixels',()=>{
+  // Grow a separate instance so the small fixtures keep their typed views.
+  const wasm=new WebAssembly.Instance(vector.module).exports
+  for(const h of [1080,974]){
+    const w=1920,start=wasm.init(w,h),base=start+w*h*8
+    wasm.memory.grow(1)
+    const mem=wasm.memory.buffer
+    const pos=new Float32Array(mem,base,9),ids=new Uint32Array(mem,base+36,3*3000)
+    const m=new Float32Array(mem,4096,16)
+    m[0]=m[5]=m[10]=m[15]=1
+    const tileBottom=h-(h%8),y=h/2-tileBottom+8
+    pos.set([w/2-8,y,-1, w/2-8,y-8,-1, w/2,y,-1])
+    for(let i=0;i<ids.length;i++)ids[i]=i%3
+    const tiles=new Float32Array(mem,start-128*1024,(w>>3)*(h>>3))
+    const rgb=new Uint32Array(mem,start,w*h),depth=new Float32Array(mem,start+4*w*h,w*h)
+    const panorama=new Uint32Array(mem,sky,2048**2)
+    panorama[0]=panorama[1024]=blank
+    rgb.fill(blank);depth.fill(2)
+    const draw=()=>wasm.batch(1,0,base,3,ids.length,base+36+ids.byteLength,.09,1,0,0)
+    draw()
+    assert.equal(tiles.at(-1),2)
+    assert.equal(rgb[0],blank)
+    const hole=w*(tileBottom-6)+w-6
+    depth[hole]=0
+    draw()
+    assert.equal(tiles.at(-1),0)
+    assert.equal(depth[hole],1)
+    assert.equal(panorama[0],blank)
+    assert.equal(panorama[1024],blank)
   }
 })
