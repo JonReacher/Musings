@@ -15,8 +15,8 @@ const {sin,cos}=Math
 export function resetMotion(a,id){
   Object.assign(a,{level:-1,elapsed:0,step:phase(id*.59),clip:'',lastTime:-1,
     x:0,z:0,yaw:0,dx:0,dz:-1,heading:0,pivot:1,pivotTo:0,atRest:false,
-    move:0,speed:0,low:0,raise:0,pitch:0,aimUntil:0,flash:0,recoil:0,
-    fall:0,dead:0,work:0,rescue:0,optics:0,landing:0,lift:0,unarmed:0,
+    move:0,speed:0,low:0,raise:0,hipFire:0,pitch:0,aimUntil:0,flash:0,recoil:0,discharge:0,flare:0,
+    fall:0,dead:0,work:0,rescue:0,optics:0,landing:0,lift:0,jump:0,unarmed:0,relaxed:0,
     vault:0,melee:0,reload:0,lunge:0,tuck:0,draw:0,rack:0})
 }
 
@@ -44,17 +44,36 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
   if(cut){
     a.yaw=a.heading=a.pivotTo=u.yaw
     a.pivot=1;a.dx=0;a.dz=-1;a.speed=0
-    a.aimUntil=a.recoil=a.flash=a.landing=a.vault=a.melee=a.reload=0
+    a.aimUntil=a.recoil=a.flash=a.discharge=a.flare=a.landing=a.vault=a.melee=a.reload=0
   }
   if(u.flash>0){
     a.aimUntil=time+.42
-    if(u.flash>a.flash)a.recoil=1
+    if(u.flash>a.flash)a.discharge=u.flash
   }
   const aim=aiming&&(u.aim||time<a.aimUntil)
   const low=!!(u.crouch||tending)
   const change=cut?1:dt
   a.low=approach(a.low,+low,change*2.65)
-  a.raise=approach(a.raise,+aim,change*(u.flash?9:5))
+  // A co-op partner can fire on the same tick as the trigger press.
+  // Match their first-person carry and ease into it on a soldier switch.
+  const partner=active&&u.role==='leader'&&a.sim?.coop===true
+  a.hipFire=approach(a.hipFire,+partner,change*4)
+  // Keep the quick raise alive briefly after a short flash. Ordinary aim
+  // and lowering the rifle retain the slower two-tenths transition.
+  const snapAim=aim&&time<a.aimUntil-.32
+  a.raise=approach(a.raise,+aim,change*(snapAim?11.2:5))
+  // A trigger press during a soldier switch can arrive with the rifle
+  // still across the chest. Let the bore come forward before showing
+  // third-person gas and recoil. An already prepared shot is immediate.
+  if(a.flare)a.flare=Math.max(0,a.flare-dt)
+  if(a.discharge){
+    if(!snapAim)a.discharge=0
+    else if(Math.max(a.hipFire,a.raise)>=.89){
+      a.recoil=1
+      a.flare=a.discharge
+      a.discharge=0
+    }
+  }
   a.work=approach(a.work,+tending,change*3)
   a.rescue=approach(a.rescue,+(a.sim?.release?.helper===u.id),change*3)
   a.optics=approach(a.optics,+(active&&!tending&&!u.reload&&!u.vault&&!!u.zoom),change*3.8)
@@ -72,10 +91,11 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
   a.vault=u.vault?lerp(a.vault,unit(u.vault.elapsed/VAULT_TIME),action):a.tuck?a.vault:0
   a.reload=u.reload?lerp(a.reload,unit(1-u.reload/RELOAD),action):a.rack?a.reload:0
   a.melee=u.melee?lerp(a.melee,unit(1-u.melee/KNIFE_TIME),action):a.draw?a.melee:0
+  a.jump=(ease(0,.4,a.vault)-ease(.57,1,a.vault))*smooth(a.tuck)
   a.landing=u.vault?ease(.76,.99,a.vault):Math.max(0,a.landing-dt*3.6)
   a.lift=lerp(a.lift,u.lift||0,action)
   a.lunge=(ease(.15,.42,a.melee)-ease(.52,.84,a.melee))*smooth(a.draw)
-  a.flash=u.flash
+  a.flash=u.flash||0
   a.recoil*=Math.exp(-dt*14)
   const follow=cut?1:1-Math.exp(-dt*19)
   a.pitch=lerp(a.pitch,clamp(aimPitch(a,u),-.82,.85),follow)
@@ -96,9 +116,10 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
       if(starting)a.step=phase((a.dz>.12?.49:0)+.048*a.step)
     }
   }
-  const slow=1.03+.25*a.speed,fast=1.09+.36*a.speed
-  a.stride=lerp(fast,slow,smooth(a.low))*(1-.22*Math.abs(a.dx))
-  a.run=ease(1.95,4.7,a.speed)*(1-smooth(a.low))
+  const depth=smooth(a.low)
+  const slow=1.05+.188*Math.min(a.speed,2.75),fast=1.09+.36*a.speed
+  a.stride=lerp(fast,slow,depth)*(1-(.22+.134*depth)*Math.abs(a.dx))
+  a.run=ease(1.95,4.7,a.speed)*(1-depth)
   if(walking&&!cut)a.step=phase(a.step+Math.min(d,dt*8.5)/(a.stride*a.root.scale.x))
   // Small scans turn the chest over planted feet. Larger changes of
   // direction step the boots around in sequence, following the leading foot.
@@ -179,12 +200,17 @@ function terrain(a,flat){
 // Traverse a straight, constant-speed stance phase, then carry the boot
 // forward on a curved recovery. Step lengths are in model space and match
 // displacement, including strafes, backing up and slow tactical movement.
-function foot(a,body,j,side,low,move,run,roll){
+function foot(a,body,j,side,low,move,run,roll,advance){
   const t=phase(a.step+(side>0?.5:0)),rear=side>0
   const lateral=Math.abs(a.dx)
-  const duty=Math.min(.56,(.8-.484*lateral-.069*low)/a.stride)
+  // A low step briefly overlaps the opposite plant.
+  const duty=lerp(Math.min(.56,(.8-.484*lateral)/a.stride),.516,low)
   const swing=unit((t-duty)/(1-duty))
-  const along=(duty*.5-t+smooth(swing))*a.stride*move
+  // Let the weight settle first, then bring the rear boot through a
+  // little faster at mid-swing. The support foot stays on its line.
+  const delay=.51*low*Math.abs(a.dz)+advance*(.161-.41*swing)
+  const carry=swing-delay*swing*(1-swing)
+  const along=(duty*.5-t+smooth(carry))*a.stride*move
   const across=swing?lerp(along,(smooth(swing)-.5)*duty*a.stride*move,.8*lateral):along
   const lift=sin(Math.PI*swing)**2
   const turn=diff(a.pivotTo,a.heading)
@@ -192,27 +218,30 @@ function foot(a,body,j,side,low,move,run,roll){
   const yaw=diff(a.yaw,a.heading)-turn*smooth(pivot)
   const turnLift=sin(pivot*Math.PI)**2
   const set=rear?ease(.05,.88,a.low):low
-  // Open the stance by half the lateral stride so planted feet can
-  // pass without crossing or dragging one another sideways.
-  const offset=lerp(.163,.111+.43*duty*a.stride*lateral+.021*low,move)
+  // In a full sideways shuffle the boots are staggered front-to-back.
+  // Allow the trailing foot closer in to avoid an exaggerated split.
+  const sideStep=low*ease(.89,.995,lateral)
+  const offset=lerp(.163,.111+.43*duty*a.stride*lateral+.011*low+.024*advance-.116*sideStep,move)
   const stance=rear?.162+set*.635:-.173
-  const travel=.048+.112*lateral*side+low*(.188+.026*side)+.04*run
-  let x=side*Math.max(.08,offset+side*across*a.dx),z=lerp(stance,travel,move)+along*a.dz
-  let raise=turnLift*.048+(rear?.088*sin(Math.PI*set):0)*(1-move)+lift*(.069+.115*run)*(1-.52*lateral)*move
+  const travel=.048+.112*lateral*side+low*(.145+.071*side)+advance*(.073-.029*side)+.04*run
+  let x=side*Math.max(.08-.124*sideStep,offset+side*across*a.dx),z=lerp(stance,travel,move)+along*a.dz
+  let raise=turnLift*.048+(rear?.088*sin(Math.PI*set):0)*(1-move)+lift*(.069+.115*run-.028*low)*(1-.52*lateral)*move
   // Heel strike, sole plant, toe release. The trailing boot stays up on
   // its ball in a low stance, letting the knee face forward under the hip.
   const f=a.dz<0?t:1-phase(t+1-duty)
   const toe=ease(duty*.67,duty+.08,f)-ease(duty+.15,.93,f)
   const heel=1-ease(0,.12,f)+ease(.81,1,f)
   let pitch=move*(.22*heel-(.55+.47*run)*toe)*Math.abs(a.dz)*(1-low)
-  pitch-=low*lerp(rear?.816:0,.91*ease(.07,.47,z)+.35*lift,move)
+  // Keep the lead sole flat, then roll over the toe as the knee passes.
+  const push=ease(.371,.501,f)-ease(.714-.028*advance,.896-.036*advance,f)
+  pitch-=low*lerp(rear?.816:0,(.791-.087*advance)*push*Math.abs(a.dz)+.071*lift,move)
   if(!rear){
     x-=.083*smooth(a.work)
     z-=.247*a.lunge*(1-low)
     raise+=.073*sin(Math.PI*a.lunge)*(1-low)+.028*sin(Math.PI*a.work)
   }else pitch-=.44*a.lunge*(1-low)
-  if(a.vault){
-    const tuck=(ease(0,.45,a.vault)-ease(.59,1,a.vault))*smooth(a.tuck)
+  if(a.jump){
+    const tuck=a.jump
     x=lerp(x,side*.18,tuck);z=lerp(z,rear?.44:-.12,tuck)
     raise+=tuck*(rear?.21:.43)
     pitch=lerp(pitch,rear?-1.03:-.29,tuck)
@@ -235,18 +264,26 @@ function foot(a,body,j,side,low,move,run,roll){
 }
 
 function legs(a,body,low,move,run,work,roll,cycle){
-  foot(a,body,16,-1,low,move,run,roll)
-  foot(a,body,20,1,low,move,run,roll)
+  // Moving forward from a low stance, keep the hips over the front
+  // boot and the knees apart as the other leg passes underneath.
+  const advance=low*ease(.5,.95,-a.dz)
+  foot(a,body,16,-1,low,move,run,roll,advance)
+  foot(a,body,20,1,low,move,run,roll,advance)
   const drop=ease(0,.72,a.fall)
   const breathe=.003*sin(cycle)
   const sway=sin(TAU*a.step)*move
   let hips=lerp(.972,.715,low)-work*.085+breathe
-  hips+=move*(-.021-.052*run+.039*low+(.016+run*.017)*cos((a.step-.22-.135*run)*TAU*2))
+  hips+=move*(-.021-.052*run+.047*low+.031*advance+(.016+run*.017-.01*low)*cos((a.step-.22-.135*run)*TAU*2))
   hips-=a.landing*.084+a.lunge*.085*(1-low)
-  const shift=.013+.252*low+.071*run+.049*low*move-.086*a.pitch-.125*a.lunge*(1-low)
-  position[0].set(-.012-.035*low-.024*sway,lerp(hips,.225,drop),shift)
+  // Keep the hips over the planted boot and the sight picture level.
+  const shift=.013+.252*low+.071*run-(.005*low+.003*advance)*move-.086*a.pitch-.125*a.lunge*(1-low)
+  position[0].set(-.012-.035*low*(1-move)-(.024+.012*low)*sway,lerp(hips,.225,drop),shift)
+  // In the resting carry the weight settles on the rear leg, with a
+  // small opposing bank of the shoulders. Both feet stay planted.
+  if(a.relaxed)position[0].addScaledVector(v.set(.046,-.009,.018),a.relaxed)
   if(roll)position[0].lerp(v.set(.012,.257,.04).applyQuaternion(slope),roll)
-  angles(rotation[0],-.05-.33*low,-.17*(1-move)-.11*low-.13*move*cos(TAU*a.step)-.23*move*a.dx+.19*a.lunge,.032*sway)
+  const twist=-.17*(1-move)-.04*a.relaxed-.11*low-.13*move*cos(TAU*a.step)-.23*move*a.dx+.19*a.lunge
+  angles(rotation[0],-.05-.33*low,twist,.032*sway-.042*a.relaxed)
   if(roll)rotation[0].slerp(angles(q,0,-.12,1.47,'ZXY').premultiply(slope),roll)
   // Lower the pelvis for a long plant. On steep grades, shorten the
   // downhill step in the terrain plane instead of buckling the hips.
@@ -271,7 +308,7 @@ function legs(a,body,low,move,run,work,roll,cycle){
       v.setLength(Math.sqrt(Math.max(0,reach*reach-rise*rise)))
       ankle.copy(hip).addScaledVector(floorNormal,rise).add(v)
     }
-    const spread=lerp(.145,j===18?-.028:.079,low)+.12*Math.abs(a.dx)*move+.19*work
+    const spread=lerp(.145,j===18?-.028:.079,low)+(.12*Math.abs(a.dx)+.08*advance)*move+.19*work
     pole.set(s*spread+a.dx*.22*move,.025,-1)
     if(roll)pole.lerp(v.set(.05,.24,-1).applyQuaternion(slope),roll)
     limb(body,j,pole)
@@ -288,10 +325,10 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
   const breath=sin(cycle),step=TAU*a.step,sway=move*sin(step)
   const stress=u.hit>0&&(u.hp>0)?sin(Math.PI*u.hit/.55)*Math.exp((u.hit-.55)*7):0
   const hit=diff(u.hurtAngle||0,u.yaw)
-  const pitch=-.124-low*.633-run*.267-move*.04-aim*.092+.25*a.pitch+
+  const pitch=-.124+.043*a.relaxed-.267*a.jump-low*.633-run*.267-move*(.04-.109*low)-aim*.092+.25*a.pitch+
     .014*breath+.015*move*cos(step*2)+.15*stress*cos(hit)-work*.15-a.landing*.2-a.lunge*.234*(1-low)
-  const yaw=-.265-.07*low+.115*sway+.59*a.lunge
-  const tilt=.03*sway-.068*move*a.dx+.15*stress*sin(hit)+.046*aim
+  const yaw=-.265+.094*a.relaxed-.141*a.jump-.07*low+.115*sway+.59*a.lunge
+  const tilt=.03*sway+.073*a.relaxed-.068*move*a.dx+.15*stress*sin(hit)+.046*aim
   const dead=smooth(a.dead),pulse=(1-dead)*breath
   for(let j=1;j<=3;j++){
     join(body,j,j-1)
@@ -314,13 +351,14 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
   for(let j=6;j<=10;j+=4){
     join(body,j,3)
     rotation[j].copy(rotation[3])
+    if(a.relaxed)rotation[j].multiply(angles(q,0,0,(j===10?-.188:.088)*a.relaxed))
     if(j===10)rotation[j].multiply(angles(q,0,0,.21*aim*(1-roll)))
     join(body,j+1,j)
   }
 }
 
 const gunQ=Q(),eyePoint=V(),carbine=V()
-function rifle(a,body,low,move,run,aim,work,roll,cycle,level){
+function rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire){
   const handOff=Math.max(work,smooth(a.optics))
   const step=TAU*a.step
   const breath=sin(cycle),sway=move*sin(step)
@@ -328,27 +366,41 @@ function rifle(a,body,low,move,run,aim,work,roll,cycle,level){
   const reload=a.reload
   const rack=(ease(0,.2,reload)-ease(.79,1,reload))*smooth(a.rack)
   const sling=sin(Math.PI*a.melee)*smooth(a.draw)
-  const elevation=-.525+.425*ready+.07*run+.019*breath+.036*move*cos(step*2)
-  const yaw=.575-.47*ready+.078*sway+.17*run
-  const cant=-.038+.04*sway
+  // The whole body clears the obstacle. Brace the rifle in both hands
+  // and tuck the muzzle above the lead knee during flight.
+  const elevation=-.525-.079*a.relaxed+.28*a.jump+.425*ready+.07*run+.019*breath+.036*move*cos(step*2)
+  const yaw=.575+.512*a.relaxed+.155*a.jump-.47*ready+.078*sway+.17*run
+  const cant=-.038-.06*a.relaxed+.04*sway
   angles(gunQ,lerp(elevation,-.68,sling),lerp(yaw,1.1,sling),lerp(cant,-.07,sling))
-  carbine.set(-.076,.002-.078*sling+.03*run,-.123-.084*sling).applyQuaternion(rotation[3]).add(position[11])
+  carbine.set(-.076+.024*a.relaxed,.002-.022*a.relaxed-.078*sling+.03*run,-.123-.123*a.relaxed-.084*sling)
+    .applyQuaternion(rotation[3]).add(position[11])
+  // Carry the rifle above the knee, within the support arm’s reach.
+  if(sling){carbine.y+=.094*sling;carbine.z-=.042*sling}
   if(rack){
     gunQ.slerp(angles(q,.04,.38,-.43),rack)
     carbine.lerp(v.set(-.09,-.047,-.189).add(position[11]),rack)
   }
   if(handOff){
-    // Sling outside the right upper arm while both hands are occupied.
-    gunQ.slerp(angles(q,-.96,-.49,1.16),handOff)
-    carbine.lerp(v.set(.128,-.044,.039).add(position[11]),handOff)
+    // Gravity draws the muzzle below the strap. Shorten the sling and
+    // tip the barrel forward when kneeling beside a casualty.
+    const height=ease(.96,1.46,position[11].y)
+    angles(q,-.83-.54*height+.037*sway,-.44,1.16)
+    v.set(.13,-.039-.146*height,.016).add(position[11])
+    const tip=w.set(0,0,-.929).applyQuaternion(q).add(v)
+    v.y+=Math.max(0,(.069-tip.dot(floorNormal))/floorNormal.y)
+    gunQ.slerp(q,handOff)
+    carbine.lerp(v,handOff)
   }
   // Anchor the optic axis to the right eye. During recoil the rifle
   // pivots a few degrees at the stock without losing either wrist.
   if(aim){
     angles(q,a.pitch+.002*breath,0,cantAngle)
     eyePoint.set(.0315,1.724,-.154).sub(body.bind[5]).applyQuaternion(rotation[5]).add(position[5])
+    // Hip fire keeps the bore forward. Drop the stock in rifle space
+    // to clear the cheek even when looking down a steep grade.
+    if(hipFire)carbine.add(v.set(0,-.05*hipFire,0).applyQuaternion(q))
     carbine.lerp(v.set(.0025,-.082,.178).applyQuaternion(q).add(eyePoint),aim)
-    gunQ.slerp(q,aim)
+    gunQ.slerp(q,Math.max(aim,hipFire))
   }
   if(a.recoil){
     gunQ.multiply(angles(q,.055*a.recoil,0,.012*a.recoil))
@@ -394,9 +446,9 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
     position[23].copy(v)
     // Roll the glove a quarter turn from the horizontal fore-end to
     // wrap the vertical magazine. Let the fingers arc around the well.
-    w.set(-.091-.154*(1-reach),-.106,-.067).applyQuaternion(gunQ).add(v)
+    w.set(-.1207-.154*(1-reach),-.112,-.0363).applyQuaternion(gunQ).add(v)
     position[9].lerp(w,reach)
-    rotation[9].slerp(angles(q,Math.PI/2,0,0).premultiply(gunQ).multiply(body.gun),reach)
+    rotation[9].slerp(angles(q,Math.PI/2+.07,.469,0).premultiply(gunQ).multiply(body.gun),reach)
   }
   if(a.draw){
     const t=a.melee
@@ -416,17 +468,17 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
       blade.position.copy(position[13]).add(v).sub(w)
     }
   }
-  if(a.vault){
-    const reach=(ease(0,.2,a.vault)-ease(.48,.77,a.vault))*smooth(a.tuck)
-    position[9].lerp(v.set(-.1,-.364,-.25).add(position[7]),reach)
-  }
-  const watch=smooth(a.optics)
+  // Meet at chest height before lifting the binoculars. Both gloves
+  // stay locked to that frame from pickup to release.
+  const watch=ease(0,.52,a.optics)
   if(watch){
     v.set(0,1.725,-.24).sub(body.bind[5]).applyQuaternion(rotation[5]).add(position[5])
-    if(a.binoculars&&level<2){
+    const drop=1-smooth(a.optics)
+    v.y-=.283*drop
+    v.z-=.133*drop
+    if(a.binoculars&&level<2&&watch===1){
       const b=a.binoculars
       b.visible=true;b.position.copy(v)
-      b.position.y-=.32*(1-watch)
       b.quaternion.copy(rotation[5])
     }
   }
@@ -438,10 +490,12 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
       // Opposite arm and leg lead, with more elbow flex on the run.
       hand.set(side*.052,-.483+.181*run+(.037+.115*run)*swing,-.074-.228*swing-.079*run)
         .add(shoulder)
-      hand.lerp(w.set(.035*side,-.165,-.371).add(position[3]),.965*smooth(a.unarmed))
+      hand.lerp(w.set(.05*side,-.165,-.371+.039*side).add(position[3]),.965*smooth(a.unarmed))
     }else if(watch){
-      hand.lerp(w.set(.114*side,-.065,.051).applyQuaternion(rotation[5]).add(v),watch)
-      rotation[j].slerp(q.copy(rotation[5]).multiply(body.gun),watch)
+      if(side<0){w.set(-.118,-.046,.082);angles(q,-.333,.238,-.123)}
+      else{w.set(.106,-.017,.016);angles(q,-1.43,0,0)}
+      hand.lerp(w.applyQuaternion(rotation[5]).add(v),watch)
+      rotation[j].slerp(q.premultiply(rotation[5]).multiply(body.gun),watch)
     }
     if(work){
       const free=smooth(a.rescue)
@@ -456,7 +510,7 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
   }
   for(let j=7;j<=11;j+=4){
     const side=j===7?-1:1
-    const bend=pole.set(side*.465,-1,.26)
+    const bend=pole.set(side*(.465+(side>0?.58:.211)*a.relaxed),-1,.26-(side>0?.93:.32)*a.relaxed)
     if(side<0&&work)bend.lerp(v.set(-.95,.08,-.34),work)
     if(u.side===3)bend.set(side*.46,-.23,.78)
     if(roll)bend.lerp(v.set(-.92,.019,.31).applyQuaternion(slope),roll)
@@ -469,18 +523,21 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
 // instead of matrices avoids shortening limbs halfway through a stance change.
 export function solvePose(a,u,time,level,flat=false){
   const body=skeleton(a.rig),palette=a.palette
-  const low=smooth(a.low),move=smooth(a.move),work=smooth(a.work)
+  const low=smooth(a.low)*(1-.72*a.jump),move=smooth(a.move),work=smooth(a.work)
   const lowered=Math.max(work,smooth(a.optics),sin(Math.PI*a.melee)*smooth(a.draw),
     (ease(0,.18,a.reload)-ease(.82,1,a.reload))*smooth(a.rack),
     (ease(0,.3,a.vault)-ease(.68,1,a.vault))*smooth(a.tuck))
-  const ready=u.side===3?0:low*.77*(1-lowered)
-  const aim=lerp(ready,1,smooth(a.raise))
   const run=a.run*move,roll=ease(.16,.94,a.fall)
+  const hipFire=smooth(a.hipFire)*(1-lowered)
+  const ready=u.side===3?0:Math.max(low*.77*(1-lowered),(.58-.18*run)*hipFire)
+  const aim=lerp(ready,1,smooth(a.raise))
   const cycle=TAU*(time/4+u.id*.413)
+  // Fade the diagonal carry before either hand needs to leave its grip.
+  a.relaxed=u.side===3?0:(1-low)*(1-move)*(1-aim)*(1-ease(0,.86,lowered))*(1-a.landing)*(1-smooth(a.fall))
   terrain(a,flat)
   legs(a,body,low,move,run,work,roll,cycle)
   torso(a,body,u,low,move,run,aim,work,roll,cycle)
-  rifle(a,body,low,move,run,aim,work,roll,cycle,level)
+  rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire)
   hands(a,body,u,move,run,work,roll,cycle,level)
   for(let i=0;i<24;i++){
     const m=matrix.makeRotationFromQuaternion(rotation[i]).elements,k=i*12

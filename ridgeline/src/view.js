@@ -4,10 +4,10 @@ import * as T from 'three'
 import {cullEnvironment} from './visibility.js'
 import {environment,preload} from './landscape.js'
 import {bakeSun,prepareLight,footShadows} from './sun.js'
-import {castOperators} from './actor-shadows.js'
+import {castOperators,createContacts,addContacts} from './actor-shadows.js'
 import {createResolve} from './resolve.js'
 import {weapon,positionWeapon,soldierModels,pose} from './models.js'
-import {resetActor} from './infantry.js'
+import {resetActor,useLaptopModels} from './infantry.js'
 import {makeTexture,disposeTree} from './mesh.js'
 import {clamp,lerp,dist2,PI,TAU,height} from './world.js'
 import {eye} from './sim.js'
@@ -78,7 +78,7 @@ export class View {
   }
   buildScene(sim,side){
     const env=this.env=environment(this.scene,sim)
-    this.people=soldierModels(sim,env.mobile)
+    this.people=soldierModels(sim,env.mobile,!!this.renderer.software)
     this.gun=weapon(env.gun,side);this.hands.add(this.gun)
     // Glass, the sight dot and flash blend over the finished world. Put
     // them on their own hand-camera layer, with no duplicate geometry.
@@ -86,7 +86,8 @@ export class View {
     this.createShadows()
     this.matrix=new T.Matrix4()
     for(const p of this.people)this.scene.add(p.root)
-    this.scene.add(this.shadows)
+    this.contacts=createContacts(this.people.length,this.shade)
+    this.scene.add(this.shadows,this.contacts)
     this.beacon=new T.Group()
     const ring=new T.Mesh(new T.RingGeometry(4.68,4.78,54),new T.MeshBasicMaterial({color:0x7ef7cd,side:T.DoubleSide,transparent:true,opacity:.68}))
     ring.rotation.x=-PI/2
@@ -114,8 +115,7 @@ export class View {
     this.shadows.frustumCulled=false
   }
   useSoftware(reason){
-    // Keep the mission, animation, timers, camera, inputs and scene meshes.
-    // Only renderer resources and the shape of the foot shadows differ.
+    // Keep the mission, animation, timers, camera and inputs.
     const next=softwareCanvas(this.canvas,reason)
     next.previousDriver=this.renderer.driver
     this.scene.remove(this.shadows)
@@ -129,6 +129,7 @@ export class View {
     if(!this.lost)this.renderer.forceContextLoss()
     this.lost=false
     this.renderer=next;this.canvas=next.domElement
+    useLaptopModels(this.people)
     this.createShadows();this.scene.add(this.shadows)
     this.budget.reset();this.drawMs=0
     // Avoid a second full-resolution spike while the new renderer fills
@@ -143,7 +144,7 @@ export class View {
     this.env.casters?.dispose()
     this.resolve?.dispose();this.resolve=null
     this.env.shadows.dispose();this.env.detail.dispose();this.env.cover.grassTex.dispose();this.env.cover.scrubTex.dispose()
-    this.shadows.dispose()
+    this.shadows.dispose();this.contacts.dispose();this.contacts=null
     this.env=null;this.sceneKey=null;this.sim=null;this.people=null;this.gun=null;this.shadows=null
     this.beacon=null;this.tracer=null;this.paths=null;this.particles=null
     this.renderer.renderLists.dispose()
@@ -264,6 +265,7 @@ export class View {
     actorFrustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     cullEnvironment(this.env,cam,actorFrustum,grassRange,this.canvas.height,!this.renderer.software)
     let shadows=0
+    this.contacts.count=0
     const cpu=this.renderer.software
     operatorRanges(this.canvas.height,cam.fov,cpu,this.quality,this.ranges)
     const shadowBounds=cpu?shortShadow:longShadow
@@ -285,12 +287,14 @@ export class View {
       if(!actorFrustum.intersectsSphere(shadowBounds))continue
       m.makeRotationZ(Math.atan2(height(x+.5,z)-height(x-.5,z),1))
       m.multiply(tmpRot.makeRotationX(Math.atan2(height(x,z-.5)-height(x,z+.5),1)))
+      if(obj.root.visible&&obj.level===0)addContacts(this.contacts,obj,m.setPosition(x,y,z))
       if(!cpu)m.multiply(shadowAngle)
       m.setPosition(x,y+.065,z)
       obj.shadowSlot=shadows
       this.shadows.setMatrixAt(shadows++,m)
     }
     this.shadows.count=shadows
+    if(this.contacts.count&&!cpu)this.contacts.instanceMatrix.needsUpdate=true
     if(shadows&&!cpu)this.shadows.instanceMatrix.needsUpdate=true
     this.beacon.visible=sim.saved
     let j=0

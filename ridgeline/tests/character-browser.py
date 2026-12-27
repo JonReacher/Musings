@@ -24,9 +24,9 @@ READY = """()=>{
     env.sky.material.uniforms.skyMap.value.image?.width
 }"""
 
-SETUP = """({backend,studio})=>{
+SETUP = """({backend,quality,studio})=>{
   const g=testGame
-  Object.assign(g.settings,{backend,quality:'high',adaptive:false,motion:false,mute:true,fov:67})
+  Object.assign(g.settings,{backend,quality,adaptive:false,motion:false,mute:true,fov:67})
   g.input.unlocked=true
   g.start(g.original,0,true)
   const {view:v,sim:s}=g,r=v.renderer,p=s.players[0]
@@ -40,10 +40,13 @@ SETUP = """({backend,studio})=>{
       const raster=r.raster.bind(r)
       r.raster=(mesh,inv,mode,kind,...rest)=>{if(kind===1)raster(mesh,inv,mode,kind,...rest)}
       r.skybox=()=>r.rgb.fill(0xff6e7476)
+      r.cables=()=>{}
     }else{
       const actors=new Set(v.people.map(a=>a.root))
       const render=r.render.bind(r)
-      r.setClearColor(0x76746e)
+      // Three converts this sRGB value to linear before the high-quality
+      // resolve pass. Match the CPU backdrop after conversion.
+      r.setClearColor(0xb5b3af)
       r.render=(scene,...rest)=>{
         if(scene===v.scene)for(const obj of scene.children)if(!actors.has(obj))obj.visible=false
         render(scene,...rest)
@@ -66,7 +69,7 @@ SETUP = """({backend,studio})=>{
     v.load(s,0,g.settings)
     // Preserve projected standing height across test resolutions. The
     // game chooses the level before applying the inspection lens.
-    const yaw=angle*Math.PI/180,d=[4.4,13,32][lod]*v.canvas.height/800
+    const yaw=angle*Math.PI/180,d=[quality==='native'?4:4.4,13,32][lod]*v.canvas.height/800
     Object.assign(u,{x:0,z:14.5,yaw},poses[pose])
     // Remaining timers are in game seconds. The arc is the parabolic lift
     // used by advanceVault. Keep the camera centred on the current frame.
@@ -169,6 +172,8 @@ def main():
     arg.add_argument('--file', type=Path, default=Path(__file__).with_name('fixture.html'))
     arg.add_argument('--folder', type=Path, default=Path('reports/characters'))
     arg.add_argument('--backend', choices=['cpu','gpu'], default='cpu')
+    arg.add_argument('--quality', choices=['native','high'], default='high',
+        help='native for High · Fast or high for High. Both keep a fixed pixel count.')
     arg.add_argument('--field', action='store_true', help='keep the game environment')
     arg.add_argument('--teams', default='alpha', help='comma-separated alpha,bravo,guard,scout')
     arg.add_argument('--poses', default='idle,low',
@@ -198,7 +203,7 @@ def main():
         page.add_init_script('window.requestAnimationFrame=()=>0')
         page.route('https://ridgeline.test/', lambda r: r.fulfill(body=args.file.read_text(),content_type='text/html;charset=utf-8'))
         page.goto('https://ridgeline.test/')
-        page.evaluate(SETUP,dict(backend=args.backend,studio=not args.field))
+        page.evaluate(SETUP,dict(backend=args.backend,quality=args.quality,studio=not args.field))
         page.wait_for_function(READY,polling=50)
         for team, pose, angle in product(args.teams.split(','), args.poses.split(','), angles):
             label = f'{team}-{pose}-{angle:g}'

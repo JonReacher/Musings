@@ -29,26 +29,29 @@ def print_dye():
 
     # A common irregular bias on the cutting table makes the overprint
     # break up the large panels without turning the pattern into pixels.
-    dx = x + .041*field(5, 7) + .008*field(16, 18)
-    dy = y + .046*field(4, 4) + .012*field(10, 13)
+    dx = x + .042*field(6, 7) + .009*field(18, 21)
+    dy = y + .046*field(5, 4) + .017*field(12, 15)
+    # Stagger the cuts and stretch the dye along the twill. Keep some
+    # large uninterrupted shapes for legibility at squad distances.
+    dy += .145*x+.105*y
     base = field(5, 7, dx, dy) + .42*field(12, 14, dx, dy)
     olive = field(7, 9, dx, dy) + .38*field(13, 21, dx, dy)
     reed = field(6, 13, dx, dy) + .43*field(11, 20, dx, dy)
     umber = field(6, 11, dx, dy) + .37*field(13, 22, dx, dy)
-    fleck = .16*field(33, 39, dx, dy) + .045*field(75, 74)
-    art = np.full((512, 512, 3), [108., 119., 79.])
+    fleck = .172*field(33, 39, dx, dy) + .066*field(75, 74)
+    art = np.full((512, 512, 3), [89., 104., 74.])
 
     def plate(mask, color):
         amount = smooth(.5 + mask*7)
         art[:] += (color-art)*amount[:, :, None]
 
-    plate(base+fleck, [67, 96, 70])
-    plate(olive+fleck-.38, [119, 103, 76])
-    plate(umber-.61-.42*fleck, [56, 65, 53])
-    plate(reed-.94-.54*fleck, [166, 159, 117])
-    plate(olive-1.15+fleck, [78, 68, 54])
-    plate(field(8, 22, dx, dy)+.5*fleck-1.16, [38, 47, 40])
-    cotton = 1 + .064*field(12, 14) + .048*field(38, 42) + .057*rng.normal(size=x.shape)
+    plate(base+fleck, [51, 82, 63])
+    plate(olive+fleck-.39, [105, 87, 68])
+    plate(umber-.60-.42*fleck, [51, 58, 48])
+    plate(reed-.96-.54*fleck, [155, 148, 112])
+    plate(olive-1.13+fleck, [66, 56, 49])
+    plate(field(8, 22, dx, dy)+.5*fleck-1.11, [30, 39, 35])
+    cotton = 1 + .076*field(12, 14) + .052*field(38, 42) + .061*rng.normal(size=x.shape)
     cotton += np.where(((x*512 % 7) < 1) | ((y*512 % 7) < 1), .043, -.016)
     # Brushed peaks and fine herringbone sit within the dyed cloth.
     cotton += .033*np.sin(2*np.pi*(y*211 + x*122*np.sign(np.sin(y*101))))
@@ -110,8 +113,12 @@ def canvas_weave():
     y, x = np.mgrid[:512, :512]
     nap = gaussian_filter(rng.standard_normal(x.shape), [2., .32])
     cord = .5+.5*np.sin(x*1.9)*np.sin(y*2.47)
-    lum = 242 - 18*cord + nap*18 + 5*rng.standard_normal(x.shape)
-    lum += 67*gaussian_filter(rng.standard_normal(x.shape), 3.3)
+    lum = 232 - 19*cord + nap*27 + 6*rng.standard_normal(x.shape)
+    lum += 89*gaussian_filter(rng.standard_normal(x.shape), 3.3)
+    lum += 112*gaussian_filter(rng.standard_normal(x.shape), [1.6,14.])
+    # Occasional faded warp, dark weft and transverse bar tacks.
+    lum += np.where(y%21==0,9,0) - np.where(y%21==1,15,0)
+    lum += np.where((x%27<2)&(y%6<4),18,0)
     lum[480:, 480:] = 255
     return np.tile(np.clip(lum, 0, 255)[..., None].astype('u1'), (1, 1, 3))
 

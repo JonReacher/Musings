@@ -9,15 +9,15 @@ from scipy.spatial.transform import Rotation
 # stand-alone glTF preview and custom in-game packed material attributes.
 FABRICS = {
     'camo': (0xffffff, .91, 0), 'pine': (0x3d493a, .89, 0), 'lichen': (0xa69e79, .89, 0),
-    'bark': (0x584839, .89, 0), 'moss': (0x647251, .89, 0), 'strap': (0x777757, .85, 0),
-    'pad': (0x474b39, .72, .02), 'rig': (0x676d50, .87, 0), 'rim': (0x929072, .8, 0),
+    'bark': (0x584839, .89, 0), 'moss': (0x647251, .89, 0), 'strap': (0x646b4f, .85, 0),
+    'pad': (0x444a38, .72, .02), 'rig': (0x576648, .87, 0), 'rim': (0x7e8164, .8, 0),
     'dark': (0x32362b, .76, 0), 'boot': (0x605749, .71, .01), 'rubber': (0x242724, .71, 0),
     'glove': (0x5c5946, .82, .01), 'seam': (0x494639, .85, 0), 'gun': (0x292f2e, .55, .6),
     'rail': (0x434946, .52, .62), 'iron': (0x5d625b, .46, .74), 'metal': (0x85887d, .38, .78),
     'lens': (0x223a40, .19, .43), 'id': (0x7dc4a0, .79, 0), 'patch': (0x273b34, .88, 0),
     'paper': (0xcdcbaa, .8, 0), 'light': (0xebe8d4, .48, .2), 'amber': (0xb47f43, .54, .18),
     'face': (0xb9896c, .69, 0), 'skin': (0xb0876a, .72, 0), 'hair': (0x312620, .91, 0),
-    'white': (0xd8c6af, .53, 0), 'eye': (0x4a3424, .24, 0), 'harness': (0x50563e, .84, 0),
+    'white': (0xd8c6af, .53, 0), 'eye': (0x4a3424, .24, 0), 'harness': (0x424e38, .84, 0),
     'patch2': (0x68b097, .8, 0), 'ceramic': (0x444943, .6, .07), 'bronze': (0x98885e, .65, .14),
     'decal': (0xffffff, .84, 0), 'cloth': (0x626346, .87, 0), 'rescue': (0xc15c23, .85, 0),
     'trousers': (0xffffff, .91, 0),
@@ -67,6 +67,27 @@ def srgb(color):
     return np.array([color >> 16, (color >> 8) & 255, color & 255]) / 255.
 
 
+def edge_wear(p, f, n, channel, color):
+    """Burnish exposed edges and darken recessed folds in bind space."""
+    if channel not in ('camo','trousers','rig','strap','harness','glove','boot','bronze',
+                       'rail','gun','ceramic','rubber','cloth','rescue','pad'):
+        return
+    a = f.ravel()
+    b = f[:,[1,2,0]].ravel()
+    direction = unit(p[a]-p[b])
+    bend = np.bincount(a,(direction*n[a]).sum(1),minlength=len(p))
+    bend -= np.bincount(b,(direction*n[b]).sum(1),minlength=len(p))
+    bend /= np.maximum(1,2*np.bincount(a,minlength=len(p)))
+    x,y,z = p.T
+    fleck = .55+.24*np.sin(143*x-67*y+83*z)+.21*np.sin(228*z+287*y-54*x)
+    gain = .31 if channel in ('bronze','gun','rail','ceramic','rubber') else .19
+    worn = fleck*smooth((bend-.074)/.31)
+    color *= (1.+gain*worn-.22*smooth(-bend/.17))[:,None]
+    if channel in ('trousers','boot','ceramic'):
+        dust = smooth((.612-y)/.49)*(.017+.075*fleck+.096*worn)
+        color += (srgb(0x806e54)-color)*dust[:,None]
+
+
 def skin_weights(bone, n):
     joints = np.zeros((n, 4), 'u1')
     weights = np.zeros_like(joints)
@@ -114,6 +135,7 @@ class Mesh:
         if np.isscalar(color):
             color = srgb(int(color))
         color = np.broadcast_to(color, p.shape).copy()
+        edge_wear(p,f,norm,channel,color)
         texture = 0
         if channel == 'face' and uv is not None:
             texture = 2
@@ -160,7 +182,8 @@ class Mesh:
         f = np.stack((a, b, c, a, c, d), axis=2).reshape(-1, 3)
         if caps:
             ends = []
-            for k in range(1, cols-1):
+            # An unwrapped ring already repeats the first point at the end.
+            for k in range(1, cols-1-int(seam)):
                 ends.extend([[ids[0, 0], ids[0, k], ids[0, k+1]],
                              [ids[-1, 0], ids[-1, k+1], ids[-1, k]]])
             f = np.concatenate((f, ends))

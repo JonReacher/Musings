@@ -8,6 +8,7 @@ import {clamp,PI} from './world.js'
 import {emulated} from './performance.js'
 import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
+import {plume} from './flash.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
 
@@ -315,11 +316,7 @@ export class Software {
       terrain.update(env.blockers)
       const task=rows&&worker.submit(this,view,rows)
       const start=task&&performance.now()
-      if(early){
-        const f=this.f
-        this.weapon(view,'opaque')
-        this.f=f;this.near=.09
-      }
+      if(early)this.opaqueWeapon(view)
       if(task){this.split=rows;this.fast.rows(rows,this.h)}
       this.backgroundMeshes(env,(obj,mode,index)=>{
         const upload=task&&!this.cache.has(obj.geometry)
@@ -358,13 +355,25 @@ export class Software {
   }
   actors(view){
     const inv=view.camera.matrixWorldInverse
+    const flashes=this.flashes??=[]
+    flashes.length=0
     for(const p of view.people){
       if(!p.root.visible||this.hidden(p.root,inv))continue
       p.root.updateMatrixWorld()
-      p.root.traverseVisible(mesh=>{if(mesh.isMesh&&this.frustum.intersectsObject(mesh))this.raster(mesh,inv,FLAT,1)})
+      p.root.traverseVisible(mesh=>{
+        if(!mesh.isMesh||!this.frustum.intersectsObject(mesh))return
+        if(mesh===p.muzzle)flashes.push(mesh)
+        else this.raster(mesh,inv,FLAT,1)
+      })
     }
   }
   foreground(view,early,key){
+    // A cache hit has already restored the clean backdrop. Claim the
+    // rifle's depth before drawing the squad, leaving the lens for last.
+    if(this.reusedScene&&view.gun.visible){
+      this.opaqueWeapon(view)
+      early=true
+    }
     if(!early&&!this.reusedScene){
       this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
       if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
@@ -378,10 +387,16 @@ export class Software {
       view.shadows.getMatrixAt(i,this.matrix)
       this.raster(view.shadows,inv,SHADOW,0,this.matrix)
     }
+    for(let i=0;i<view.contacts.count;i++){
+      view.contacts.getMatrixAt(i,this.matrix)
+      this.raster(view.contacts,inv,SHADOW,0,this.matrix)
+    }
     const beacon=view.beacon.children[0]
     if(view.beacon.visible&&beacon.visible&&this.frustum.intersectsObject(beacon))this.raster(beacon,inv,FLAT,0)
     const lines=view.tracer.drawRange.count
     if(lines)this.tracers(view,lines)
+    // Add gas only after the parallel scenery depth has been combined.
+    for(const mesh of this.flashes)this.flash(mesh,inv)
     if(view.gun.visible){
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
@@ -422,6 +437,11 @@ export class Software {
       }
     }
   }
+  opaqueWeapon(view){
+    const f=this.f,near=this.near
+    this.weapon(view,'opaque')
+    this.f=f;this.near=near
+  }
   weapon(view,pass){
     const inv=view.handcam.matrixWorldInverse
     this.near=.025;this.f=this.cy*view.handcam.projectionMatrix.elements[5]
@@ -438,8 +458,34 @@ export class Software {
       if(pass!=='full'&&(pass==='opaque')!==(mesh.material===view.env.gun))return
       const camera=pass==='full'?inv:this.handView
       if(mesh===view.gun.userData.red)this.sightDot(mesh,camera)
+      else if(mesh===view.gun.userData.flare)this.flash(mesh,camera)
       else this.raster(mesh,camera,mesh===view.gun.userData.optics?GLASS:FLAT,2)
     })
+  }
+  flash(mesh,inv){
+    const {f,cx,cy,w,h,depth,rgb}=this
+    const m=this.mv.multiplyMatrices(inv,mesh.matrixWorld).elements
+    const size=f*Math.hypot(m[0],m[1],m[2])
+    for(const [x,y,z,r,red,green,blue] of plume){
+      const d=-(x*m[2]+y*m[6]+z*m[10]+m[14])
+      if(d<this.near)continue
+      const q=1/d,rx=cx+f*q*(x*m[0]+y*m[4]+z*m[8]+m[12])
+      const ry=cy-f*q*(x*m[1]+y*m[5]+z*m[9]+m[13])
+      const radius=r*size*q
+      const a=Math.max(0,Math.floor(rx-radius)),b=Math.min(w,Math.ceil(rx+radius))
+      const stop=Math.min(h,Math.ceil(ry+radius))
+      for(let j=Math.max(0,Math.floor(ry-radius));j<stop;j++){
+        const v=(j+.5-ry)/radius
+        for(let i=a;i<b;i++){
+          const k=j*w+i
+          if(depth[k]>=q)continue
+          const u=(i+.5-rx)/radius,t=1-u*u-v*v
+          if(t<=0)continue
+          const gain=255*t*t*t,c=rgb[k]
+          rgb[k]=pack((c&255)+red*gain,(c>>8&255)+green*gain,(c>>16&255)+blue*gain)
+        }
+      }
+    }
   }
   // The centre of the emitter always lies on the firing ray. Its triangle
   // fan can lose the centre row at odd resolutions. Evaluate the same core

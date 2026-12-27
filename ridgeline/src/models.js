@@ -2,6 +2,7 @@ import * as T from 'three'
 import {PI,TAU,lerp,clamp} from './world.js'
 import {Batch,tint} from './mesh.js'
 import {uniforms,animate} from './infantry.js'
+import {muzzleFlash} from './flash.js'
 import {RELOAD} from './sim.js'
 import {KNIFE_TIME} from './combat.js'
 
@@ -549,7 +550,7 @@ export function weapon(mat,side=0){
   const main=body.mesh(mat),hand=support.mesh(mat),box=mag.mesh(mat)
   const optics=glass(),red=emitter()
   red.visible=false
-  const flare=new T.Mesh(new T.IcosahedronGeometry(.022),new T.MeshBasicMaterial({color:0xffce84,transparent:true,opacity:.74,depthWrite:false}))
+  const flare=muzzleFlash()
   flare.position.set(0,-.085,-1.084)
   flare.visible=false
   const knife=combatKnife(mat,side)
@@ -628,8 +629,8 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY){
   }
 }
 
-export function soldierModels(sim,material){
-  const soldier=uniforms(material)
+export function soldierModels(sim,material,laptop){
+  const soldier=uniforms(material,laptop)
   return sim.units.map(u=>{
     const actor=soldier(u)
     actor.sim=sim

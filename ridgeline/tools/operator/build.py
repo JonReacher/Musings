@@ -18,6 +18,7 @@ from equipment import build_kit
 from glb import TYPES
 from head import build_head, build_cap, skin_texture
 from mesh import CHANNELS, Mesh, X, Y, unit, srgb
+from props import GEAR
 from textiles import atlas
 from uniform import build_uniform
 
@@ -156,7 +157,7 @@ class Export:
         streams.append(desc)
         return len(streams)-1
 
-    def geometry(self, data, shared=None):
+    def geometry(self, data, shared=None, rigid=False):
         p,f,n,col,uv,j,w,kit = data
         assert len(p)<65535 and f.max()<len(p) and f.min()>=0
         assert np.allclose(np.linalg.norm(n,axis=1),1.) and (w.sum(axis=1)==255).all()
@@ -167,11 +168,11 @@ class Export:
             'TEXCOORD_0':self.stream(np.rint(uv*65535),'VEC2',5123,True,target=34962)}
         if shared:
             return {**shared,'attributes':{**shared['attributes'],**attrs}}
-        attrs.update({
-            'POSITION':self.stream(p,'VEC3',bounds=True,target=34962),
-            'NORMAL':self.stream(n,'VEC3',target=34962),
-            'JOINTS_0':self.stream(j,'VEC4',5121,target=34962),
-            'WEIGHTS_0':self.stream(w,'VEC4',5121,True,target=34962)})
+        attrs['POSITION'] = self.stream(p,'VEC3',bounds=True,target=34962)
+        attrs['NORMAL'] = self.stream(n,'VEC3',target=34962)
+        if not rigid:
+            attrs['JOINTS_0'] = self.stream(j,'VEC4',5121,target=34962)
+            attrs['WEIGHTS_0'] = self.stream(w,'VEC4',5121,True,target=34962)
         return {'attributes':attrs,'indices':self.stream(f.ravel(),'SCALAR',5123,target=34963),'material':0}
 
     def kit(self, primitive, data):
@@ -234,6 +235,28 @@ class Export:
                 self.doc['nodes'].append(node)
                 self.doc['meshes'].append({'name':label,'primitives':level[index]})
 
+    def equipment(self, samples):
+        self.gear = {}
+        for name,make in GEAR.items():
+            mesh = Mesh(BIND,0)
+            make(mesh)
+            data = mesh.pack('body')
+            bake([data],samples)
+            piece = self.geometry(data,rigid=True)
+            self.kit(piece,data)
+            index = len(self.doc['nodes'])
+            self.gear[name] = index
+            node = {'name':name,'mesh':len(self.doc['meshes'])}
+            if name in ('empty','stowed'):
+                node['translation'] = (-BIND[18]).tolist()
+                self.doc['nodes'][18]['children'].append(index)
+            else:
+                self.doc['scenes'][0]['nodes'].append(index)
+            if name!='stowed':
+                node['scale'] = [0,0,0]
+            self.doc['nodes'].append(node)
+            self.doc['meshes'].append({'name':name,'primitives':[piece]})
+
     def animate(self, clip):
         # Solver matrices already include inverse bind. Restore object
         # transforms and make each joint local before exporting its tracks.
@@ -243,22 +266,48 @@ class Export:
         global_pose[:,:,:3] = frames
         global_pose[:,:,:3,3] += np.einsum('fbxy,by->fbx',frames[:,:,:,:3],BIND)
         channels, samplers = [], []
+        offset = self.doc['skins'][int(clip['scout'])]['skeleton']
+        def track(i,path,values,step=False):
+            values = np.array(values)
+            node = self.doc['nodes'][i]
+            default = node.get(path,{'rotation':[0,0,0,1],'scale':[1,1,1],'translation':[0,0,0]}[path])
+            if path=='rotation':
+                # Choose the short arc even in viewers without antipodal handling.
+                for j in range(1,len(values)):
+                    if values[j-1]@values[j]<0:
+                        values[j] *= -1
+            if clip['name'] in ('Idle','Scout idle'):
+                default = node[path] = values[0].tolist()
+            if np.max(np.abs(values-default))<1e-5:
+                return
+            channels.append({'sampler':len(samplers),'target':{'node':i,'path':path}})
+            sampler = {'input':times,'output':self.stream(values,'VEC'+str(values.shape[1]))}
+            if step:
+                sampler['interpolation'] = 'STEP'
+            samplers.append(sampler)
+
         for i,(_,parent,*_) in enumerate(SKELETON):
             local = global_pose[:,i]
             if parent>=0:
                 local = np.linalg.inv(global_pose[:,parent])@local
-            q = Rotation.from_matrix(local[:,:3,:3]).as_quat()
-            # Choose the short arc even in viewers without antipodal handling.
-            for j in range(1,len(q)):
-                if q[j-1]@q[j]<0:
-                    q[j] *= -1
-            for path,values,default in [
-                    ('translation',local[:,:3,3],self.doc['nodes'][i]['translation']),
-                    ('rotation',q,[0,0,0,1])]:
-                if np.max(np.abs(values-default))<1e-5:
-                    continue
-                channels.append({'sampler':len(samplers),'target':{'node':i,'path':path}})
-                samplers.append({'input':times,'output':self.stream(values,'VEC'+str(values.shape[1]))})
+            track(i+offset,'translation',local[:,:3,3])
+            track(i+offset,'rotation',Rotation.from_matrix(local[:,:3,:3]).as_quat())
+        # Handheld objects share the rig controller's exact transforms.
+        # Hide them with a step at pickup and release to avoid shrinking.
+        for name,states in clip['gear'].items():
+            visible = np.array([s is not None for s in states])
+            if not visible.any():
+                continue
+            ids = np.flatnonzero(visible)
+            nearest = [states[ids[np.argmin(abs(ids-i))]] for i in range(len(states))]
+            for path in ['translation','rotation','scale']:
+                v = np.array([s[path] for s in nearest])
+                if path=='scale':
+                    v[~visible] = 0
+                track(self.gear[name],path,v,path=='scale' and name!='sling')
+            if name=='blade':
+                for part,show in [('stowed',~visible),('empty',visible)]:
+                    track(self.gear[part],'scale',np.repeat(show[:,None],3,axis=1),True)
         self.doc.setdefault('animations',[]).append({'name':clip['name'],'channels':channels,'samplers':samplers})
 
     def save(self, path):
@@ -277,6 +326,7 @@ if __name__ == '__main__':
     settings = args.parse_args()
     export = Export()
     export.characters(settings.samples)
+    export.equipment(settings.samples)
     with tempfile.TemporaryDirectory(dir=settings.output.parent) as tmp:
         rest_path = Path(tmp)/'rest.glb'
         export.save(rest_path)

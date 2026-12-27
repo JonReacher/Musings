@@ -25,7 +25,7 @@ export function renderScale(width,height,dpr,budget,factor){
 export function operatorRanges(height,fov,software,quality,out){
   const pixels=height*.88/Math.tan(fov*Math.PI/360)
   const budget=quality==='low'?.84:quality==='high'?1.10:1
-  out.near=(pixels*budget/(software?214:176))**2
+  out.near=(pixels*budget/(software?246:176))**2
   out.mid=(pixels*budget/(software?59:48))**2
   return out
 }

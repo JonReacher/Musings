@@ -1,14 +1,17 @@
 import {bakeUniform} from './bake-uniform.mjs'
+import {packUniform} from './pack-uniform.mjs'
 import asc from 'assemblyscript/asc'
 import * as esbuild from 'esbuild'
 import {readFile,writeFile} from 'node:fs/promises'
 import {deflateRawSync} from 'node:zlib'
 const qa=process.argv.includes('--qa')
+const inspector=process.argv.includes('--inspector')
+const output=inspector?'tests/inspector.html':qa?'tests/fixture.html':'index.html'
 const uniforms={
   name:'uniforms',
   setup(build){
     build.onLoad({filter:/alpine-soldier\.glb$/},async a=>{
-      const uniform=bakeUniform(await readFile(a.path))
+      const uniform=await packUniform(bakeUniform(await readFile(a.path)))
       return {contents:deflateRawSync(uniform,{level:9}),loader:'binary'}
     })
   }
@@ -28,12 +31,12 @@ const pixelsPlugin={
   }
 }
 const [markup,css,js]=await Promise.all([
-  readFile('src/template.html','utf8'),
-  esbuild.build({entryPoints:['src/style.css'],bundle:true,write:false,minify:true,loader:{'.webp':'dataurl','.woff2':'dataurl'}}),
-  esbuild.build({entryPoints:['src/main.js'],define:{__QA__:String(qa)},plugins:[pixelsPlugin,uniforms],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.mp3':'dataurl'}})
+  readFile(inspector?'tools/operator/inspect.html':'src/template.html','utf8'),
+  esbuild.build({entryPoints:[inspector?'tools/operator/inspect.css':'src/style.css'],bundle:true,write:false,minify:true,loader:{'.webp':'dataurl','.woff2':'dataurl'}}),
+  esbuild.build({entryPoints:[inspector?'tools/operator/inspect.js':'src/main.js'],define:{__QA__:String(qa)},plugins:[pixelsPlugin,uniforms],format:'iife',platform:'browser',target:'es2020',bundle:true,minify:true,write:false,legalComments:'inline',loader:{'.webp':'dataurl','.mp3':'dataurl'}})
 ])
 const licenses=await Promise.all(['three','fflate','peerjs','@fontsource/anton','@fontsource/ibm-plex-mono','@fontsource/barlow-condensed','@fontsource/barlow','@msgpack/msgpack','eventemitter3','peerjs-js-binarypack','webrtc-adapter'].map(async name=>name+'\n'+await readFile('node_modules/'+name+'/LICENSE'+(name==='webrtc-adapter'?'.md':''),'utf8')))
 licenses.unshift(await readFile('assets/CREDITS.txt','utf8'))
 const out=markup.replace('/*STYLE*/',()=>css.outputFiles[0].text).replace('/*CODE*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')).replace('<!--NOTICES-->',()=>'<!--\n'+licenses.join('\n\n').replaceAll('--','—')+'\n-->')
-await writeFile(qa?'tests/fixture.html':'index.html',out)
-console.log('Built standalone index.html  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')
+await writeFile(output,out)
+console.log('Built standalone '+output+'  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')

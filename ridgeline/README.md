@@ -139,15 +139,12 @@ For the browser checks, run `npm run test:browser` with Playwright and Chromium 
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
-## Character credits
+## Field characters
 
-Ghost Commander field uniform
+To inspect the characters locally, run `npm run build:inspector` and open `tests/inspector.html`. Choose a squad member, guard or scout, then select an action. Drag to rotate and scroll to zoom. The viewer uses the game’s level, light and character controller. Its controls are separate from the playable game.
 
-Based on the character supplied at https://jonragland.com/browser-game-character/browser-game-character.glb
-MakeHuman and MPFB body, CC0. Original idle. Walk and run adapted from Adobe Mixamo motion via Three.js Soldier.glb.
-https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
+The [character model](assets/alpine-soldier.glb) includes a woodland operator, an unarmed scout and 17 animation clips. Squadmates carry the rifle diagonally at rest. A player in co-op keeps it facing forward for hip fire. Crouching brings the rifle to the shoulder, plants the forward boot and rolls the trailing foot onto its toe. The support hand stays with the magazine during reloads. Alpha, Bravo and the patrols use separate dyes, shoulder marks and face variations.
 
-M_Swimming_trunks_01 by Mindfront (Sweden), http://www.makehumancommunity.org/node/329
-Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Originally fitted, recolored, converted and rigged. Ghost Commander refits this clothing as the upper section of the cargo trousers, simplifies its geometry, remaps weights and adds camouflage.
-The field uniform adds boots, armor, clothing, equipment and a carbine. The adapted rig includes new ready, kneeling, aiming and movement poses.
+In the game, movement follows terrain and travel speed. The GLB includes in-place clips for inspection in a standard glTF viewer. See the [character authoring guide](tools/operator/README.md) for the rebuild steps, scene list, pose capture commands and renderer details.
+
+The head and skin use CC0 MakeHuman and MPFB anatomy from [Browser Game Character](../browser-game-character/). The [credits](assets/CREDITS.txt) include attribution for the earlier uniform and source rig.

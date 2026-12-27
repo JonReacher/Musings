@@ -44,6 +44,33 @@ def _tan(rgb):
     return (rgb/255.-.5) * [.938, .975, .973] + [.318, .345, .367]
 
 
+# The crown sits underneath the helmet and the scout cap, leaving
+# space on the portrait page to unwrap the neck without downsampling
+# the visible face. Resolution peaks just under the jaw.
+NECK_ROWS = [1.43, 1.526, 1.54, 1.573, 1.60, 1.624, 1.65, 1.678]
+NECK_PIXELS = [4, 6, 10, 31, 49, 65, 77, 82]
+
+
+def _neck_texture(noise, smudge):
+    v, u = np.indices(noise.shape)+.5
+    height = np.interp(u, NECK_PIXELS, NECK_ROWS)
+    angle = np.abs(v-256.)/87.
+    # Account for the difference in texel density around and along the neck.
+    grain = gaussian_filter(noise, (1.22, .3))
+    salt = np.maximum(0, grain-.45)**1.3
+    # Short whiskers turn under the jaw and fade toward the hollow
+    # of the throat. A few oblique folds sit below the larynx.
+    beard = _ease(1.590, 1.627, height-.013*angle+.004*smudge)*_ease(1.57, .94, angle)
+    pore = .013*noise+.041*grain+.019*smudge-(salt-.026)*(.102+.25*beard)
+    fold = height-.009*angle+.001*smudge
+    crease = np.zeros_like(fold)
+    for h in [1.55, 1.559, 1.585]:
+        crease += .045*_bell((fold-h)/.00195)-.024*_bell((fold-h+.002)/.0016)
+    pore -= crease*_ease(1.45, .2, angle)
+    fade = _ease(1.52, 1.549, height)*_ease(1.657, 1.618, height)*_ease(2.64, 2.12, angle)
+    return .82 + (fade*pore)[..., None]
+
+
 @cache
 def skin_texture():
     """Bake a short beard, brows and creases onto the CC0 skin."""
@@ -108,18 +135,32 @@ def skin_texture():
         corner = _bell((x-183-slope*(side-92))/1.8)*_bell((side-105)/14)
         albedo -= (.071*corner)[..., None]
 
+    # Weathered cheek planes and the fold beneath the lower lip.
+    groove = x-347+.011*(side-4)**2
+    albedo += (_bell(side/34)*(.029*_bell((groove-6)/3.)-.084*_bell(groove/4.)))[..., None]
+    albedo -= (.064*_bell((x-253-.35*(side-76))/23)*_bell((side-109)/48))[..., None]
     # Each brow follows the orbital ridge. A softly broken edge keeps the
     # stern expression without requiring translucent hair cards.
     ridge = np.interp(side, [16, 32, 63, 92, 108, 130], [163, 158, 151, 150, 154, 167])
     ridge += 1.9*np.sign(y)*_bell((side-73)/41)
-    width = np.interp(side, [15, 28, 60, 105, 132], [3, 6.8, 6.5, 4, .6])
+    width = np.interp(side, [15, 28, 60, 105, 132], [3, 6.5, 6.2, 4.5, .6])
     hair = np.sin(2.6*y + np.sign(y)*(x-ridge)*(.5+side*.015))
     brow = _ease(11, 28, side)*_ease(135, 115, side)
     brow *= _ease(1.46, .4, np.abs(x-ridge+1.6*grain+.56*hair)/width)
-    amount = np.clip(brow*(.90+.14*noise+.125*hair), 0, .98)
+    nick = y+91+.29*(x-153)+.66*noise
+    scar = _bell(nick/2.)*_bell((x-152)/15.)
+    albedo += (.028*scar-.018*_bell((nick-1.8)/.75)*_bell((x-154)/14.))[..., None]
+    amount = np.clip(brow*(.90+.14*noise+.125*hair)*(1.-.41*scar), 0, .98)
     albedo += (np.array([.103, .075, .055])-albedo)*amount[..., None]
     fade = _ease(250, 182, side) * _ease(480, 428, x) * _ease(0, 105, x)
+    # Blend the edge under the jaw into the neck. Let only the finer
+    # pores fade here so the edge does not outline the UV island.
+    border = np.interp(side, [0, 45, 106, 175, 217, 246], [463, 475, 442, 410, 390, 360])
+    blurred = gaussian_filter(albedo, (2., 2., 0.))
+    softness = _ease(border-28, border+8, x)
+    albedo += (blurred-albedo)*softness[..., None]
     albedo = base+(albedo-base)*fade[..., None]
+    albedo[:, :88] = _neck_texture(noise[:, :88], smudge[:, :88])
     return Image.fromarray(np.clip(albedo*255+.5, 0, 255).astype(np.uint8))
 
 
@@ -163,6 +204,9 @@ def _complexion(p, uv, image):
     albedo = _tan(image[tuple((uv[:, ::-1]*2048).astype(int).T)])
     pixels = uv*2048-SKIN_ORIGIN
     valid = np.all((pixels >= 0) & (pixels < SKIN_SIZE), axis=1)
+    # Coarse triangles span the brow and reach underneath the helmet.
+    # Keep their UVs on the forehead with a gutter before the neck strip.
+    pixels[valid, 0] = np.maximum(pixels[valid, 0], 98.)
     soft = gaussian_filter(np.asarray(skin_texture(), float), (1., 1., 0.))
     albedo[valid] = soft[tuple(pixels[valid, ::-1].astype(int).T)] / 255.
     # Close buzz cut at the temples and nape, also visible below a knit cap.
@@ -170,7 +214,7 @@ def _complexion(p, uv, image):
     hair = _ease(-.102, -.078, z)*_ease(1.690-.46*(z+.048), 1.721-.46*(z+.048), y)
     hair *= _ease(.088, .075, np.abs(x))
     albedo += (np.array([.087, .068, .047])-albedo)*hair[:, None]
-    pixels[hair > 0] = -1
+    pixels[(hair > 0) | ~valid] = -1
     return np.clip(albedo, .014, 1.), pixels / SKIN_SIZE
 
 
@@ -221,29 +265,56 @@ def _anatomy():
     p[ring] = np.stack((.064*np.sin(theta), .5*(p[ring, 1]+1.59), -.024-.059*np.cos(theta)), axis=1)
     base_tint = col[ring].mean(axis=0)
     p, f = _neck_rows(p, f, ring, lookup, theta, [
-        (1.577, .062, .058, -.021), (1.562, .061, .059, -.018),
-        (1.545, .0625, .062, -.015), (1.527, .066, .066, -.013),
+        (1.583, .062, .057, -.022), (1.576, .061, .056, -.021),
+        (1.568, .0605, .056, -.019), (1.559, .061, .057, -.018),
+        (1.548, .063, .059, -.016), (1.538, .065, .062, -.014),
+        (1.526, .067, .065, -.013),
         (1.491, .077, .079, -.008), (1.43, .085, .086, .002)])
     extra = len(p)-len(col)
     col = np.vstack((col, np.tile(base_tint, (extra, 1))))
     uv = np.vstack((uv, np.full((extra, 2), -1.)))
-    # Follow the sternocleidomastoids from behind each ear to the clavicle,
-    # either side of the throat. Soften the transition under the jaw and
-    # suggest the collar shadow, including when turning toward the rifle.
+    # The sternocleidomastoid passes behind the ear and divides
+    # into a sternal and a clavicular head at its base.
     x, y, z = p.T
-    t = np.arctan2(x, -z-.024)
-    neck = _ease(1.49, 1.55, y)*_ease(1.636, 1.599, y)*_ease(-.115, -.085, z)
-    delta = np.abs(t)-(1.18+9.3*(y-1.58))
-    ridge = _bell(delta/.265)
-    groove = _bell((delta+.35)/.225)
-    throat = _bell(t/.27)*_bell((y-1.575)/.024)
-    offset = neck*(.0064*ridge-.0034*groove+.0048*throat)
+    t = np.arctan2(x, -z-.023)
+    a = np.abs(t)
+    neck = _ease(1.49, 1.538, y)*_ease(1.638, 1.594, y)*_ease(-.113, -.085, z)
+    tendon = a-(.878+11.4*(y-1.58)+.014*np.sign(t))
+    split = _ease(1.584, 1.53, y)
+    ridge = _bell(tendon/(.225-.11*split))
+    ridge += (.2+.59*split)*_bell((tendon-.30)/.17)
+    groove = _bell((tendon+.258)/.161)
+    hollow = _bell((tendon-.56)/.24)
+    # Taper the thyroid cartilage into the trachea with a shallower
+    # hyoid ridge above it and a soft hollow on each side.
+    throat = _bell(t/.245)*_bell((y-1.572)/.012)
+    throat += .41*_bell(t/.27)*_bell((y-1.564)/.032)
+    throat += .33*_bell(t/.29)*_bell((y-1.589)/.0044)
+    offset = neck*(.0064*ridge-.0025*groove-.0024*hollow+.0059*throat)
+    # The paired muscles of the nape meet along a shallow central groove.
+    back = np.pi-a
+    nuchal = _bell(back/.136)
+    pairs = _bell((back-.36-2.9*(1.59-y))/.246)
+    offset += neck*(.0048*pairs-.0028*nuchal)
     x += offset*np.sin(t)
     z -= offset*np.cos(t)
-    shade = .25*_ease(1.621, 1.54, y)+neck*(.21*groove-.068*ridge)
-    shade += .18*_ease(1.57, 1.505, y) + .15*neck*_bell((np.abs(t)-2.27)/.46)
-    shade += .13*neck*_bell((y-1.596)/.014)*_ease(-.031, -.091, z)
-    shade += .095*_ease(1.64, 1.60, y)*_ease(-.018, -.088, z)
+    shade = .20*_ease(1.621, 1.54, y)+.225*_ease(1.571, 1.511, y)
+    shade += neck*(.189*groove-.084*ridge+.115*hollow)
+    shade += neck*(.108*_bell((y-1.558)/.006)*_bell(t/.36)-.046*throat)
+    shade += neck*(.116*nuchal-.056*pairs)
+    shade += .141*neck*_bell((a-2.28)/.44)
+    shade += .125*neck*_bell((y-1.598)/.015)*_ease(-.035, -.083, z)
+    shade += .04*_ease(1.64, 1.60, y)*_ease(-.018, -.088, z)
+    # Soften stubble where it crosses from the painted face to the neck.
+    shadow = _ease(1.581, 1.615, y)*_ease(1.654, 1.62, y)*_ease(1.56, .63, a)
+    bare = uv[:, 0] < 0
+    col[bare] -= shadow[bare, None]*[.064, .048, .033]
+    # No intensity jump at the boundary of the painted jaw.
+    shade *= _ease(-.112, -.083, z)
+    shade[np.all(uv > 0, axis=1)] = 0.
+    # Taper the short haircut over the occipital ridge.
+    hairline = 1.627+.026*(np.pi-a)+.0026*np.sin(16*t)
+    shade += .19*_ease(1.48, 2.38, a)*_ease(hairline, hairline+.028, y)
     col *= (1.-shade)[:, None]
     return p, f, col, uv
 
@@ -255,7 +326,7 @@ def _face(mesh, lod):
         # Keep regular neck rings below the pivot. Unconstrained
         # simplification can stretch triangles from the jaw to the shirt.
         keep, index = np.unique(f[np.all(p[f, 1] >= 1.584, axis=1)], return_inverse=True)
-        p_low, f = fast_simplification.simplify(p[keep], index.reshape(-1, 3), target_count=832)
+        p_low, f = fast_simplification.simplify(p[keep], index.reshape(-1, 3), target_count=824, agg=3.9)
         edges = _edges(f)
         cut = edges[p_low[edges[:, 0], 1] < 1.61]
         ring, lookup = np.unique(cut, return_inverse=True)
@@ -282,15 +353,24 @@ def _face(mesh, lod):
     weight = spine + _ease(1.57, 1.607+.078*nape, y)
     joint = np.where(weight < 1., 3, 4)
     textured = np.all((uv[f] > .005) & (uv[f] < .995), axis=(1, 2))
-    for use_uv in [False, True]:
-        part = f[textured == use_uv]
+    angle = np.arctan2(p[:, 0], -z-.023)
+    near_neck = (np.abs(angle) < 2.72) & (y < 1.651) & (z > -.142)
+    throat = ~textured & near_neck[f].all(axis=1)
+    # Unwrap a little of the underside of the jaw with the throat.
+    height = y+.52*np.maximum(-z-.092, 0.)
+    neck_uv = np.column_stack((np.interp(height, NECK_ROWS, NECK_PIXELS), 256+87*angle))/512.
+    for mask, mapping in [(~(textured | throat), None), (textured, uv), (throat, neck_uv)]:
+        part = f[mask]
         if not len(part):
             continue
         ids, rev = np.unique(part, return_inverse=True)
         base = joint[ids]
         bones = (base, base+1, weight[ids]-(base-3))
-        mesh.add(p[ids], rev.reshape(-1, 3), bones, 'face' if use_uv else 'skin',
-                 color=col[ids], normals=n[ids], uv=uv[ids] if use_uv else None)
+        mesh.add(p[ids], rev.reshape(-1, 3), bones, 'face' if mapping is not None else 'skin',
+                 color=col[ids], normals=n[ids], uv=mapping[ids] if mapping is not None else None)
+        if mapping is neck_uv:
+            # Retain the sculpted neck tones under the fine-grain layer.
+            mesh.parts[mesh.outfit][-1][3][:] = np.clip(col[ids]/.82, 0., 1.)
 
 
 def _eyes(mesh, lod):
@@ -402,10 +482,16 @@ def _helmet(mesh, lod):
     mesh.grid(edge*.001, HEAD, 'harness', wrap=True)
     shroud([0, -.007, -.016], [.021, .025, .004], 'rubber', .001)
     shroud([0, -.021, -.018], [.027, .006, .007], 'iron', .001)
+    # Recessed release shoe. The upper catch and lower lip stand proud.
+    shroud([0, .009, -.018], [.022, .003, .004], 'rail', 0)
+    shroud([0, -.002, -.018], [.011, .006, .002], 'gun', 0)
+    shroud([0, -.011, -.018], [.019, .003, .003], 'iron', 0)
     for side in (-1, 1):
         shift = side*.015
         shroud([shift, -.002, -.015], [.005, .031, .004], 'rail', 0)
-        shroud([shift, .023, -.009], [.005, .005, .002], 'metal', 0)
+        bolt = center + base @ [shift, .022, -.008]
+        mesh.pipe([bolt, bolt-base[:, 2]*.0037], [.0046, .0032], HEAD, 'iron', sides=7)
+        shroud([shift, .022, -.012], [.0037, .0012, .001], 'rubber', 0)
         # Dark suspension mounts with paired bolts above the ear cups.
         r = rot(y=side*.075)
         mesh.block([side*.101, 1.775, -.063], [.016, .03, .087], HEAD, 'harness', radius=.004, basis=r)
@@ -481,6 +567,10 @@ def _comms(mesh, lod):
                   HEAD, 'rubber', basis=axis, power=.85, sides=14)
         mesh.loft(center, [(.092, .051, .04), (.099, .051, .04), (.107, .047, .038), (.117, .039, .03),
                            (.119, .037, .028)], HEAD, 'rig', basis=axis, power=.76, sides=14)
+        # Moulded lip around the hard shell, leading to the ear cushion.
+        mesh.loft(center, [(.104, .0493, .0393), (.106, .049, .039),
+                           (.108, .046, .037)], HEAD, 'pad', basis=axis,
+                  power=.76, sides=14, caps=False)
         # Spring yoke and pivots. Keep the lower jaw free for the rifle stock.
         for j in (-1, 1):
             path = np.array([[106, 1771, -46+j*9], [116, 1742, -42+j*15],
@@ -499,15 +589,24 @@ def _comms(mesh, lod):
         wire = np.array([[106, 1703, -8], [106, 1716, 10], [99, 1727, 18],
                          [91, 1743, 17], [87, 1756, 8]])*[s, 1, 1]
         mesh.pipe(wire*.001, .003, HEAD, 'rubber', sides=5)
-    boom = np.array([[-109, 1669, -57], [-111, 1663, -87], [-100, 1652, -125],
-                     [-81, 1645, -160], [-57, 1644, -180], [-24, 1646, -187]])*.001
+    boom = np.array([[-109, 1669, -57], [-86, 1664, -90], [-69, 1655, -127],
+                     [-61, 1648, -159], [-51, 1644, -180], [-24, 1646, -187]])*.001
     mesh.pipe(boom, .0031, HEAD, 'gun', sides=4 if lod else 7)
     if not lod:
         mesh.pipe([[-.099, 1.669, -.058], [-.117, 1.669, -.058]], .011, HEAD, 'dark', sides=10)
         mesh.pipe(boom[:2], .0052, HEAD, 'rubber', sides=8)
-    mesh.loft([-.023, 1.646, -.187], [(-.015, .007, .007), (-.01, .011, .011),
-                                      (.012, .011, .011), (.016, .007, .007)], HEAD, 'rubber',
-              basis=frame([1, .05, -.18], Y), sides=5 if lod else 9)
+    mic = np.array([-.023, 1.646, -.187])
+    axis = frame([1, .05, -.18], Y)
+    if not lod:
+        # Wind shield, a short collar and inset grille.
+        mesh.loft(mic, [(-.016, .0081, .0081), (-.012, .0097, .0097)],
+                  HEAD, 'rail', basis=axis, sides=9, caps=False)
+        for i in (-1, 0, 1):
+            mesh.panel(mic+axis@[0., .001+.0045*i, .0112], axis[:, 0]*.009,
+                       axis[:, 1]*.0021, HEAD, 'gun', 0x111617)
+    mesh.loft(mic, [(-.015, .007, .007), (-.01, .011, .011),
+                    (.012, .011, .011), (.016, .007, .007)],
+              HEAD, 'rubber', basis=axis, sides=5 if lod else 9)
 
 
 def build_head(mesh, lod):

@@ -101,6 +101,11 @@ def check(browser, source, wasm):
                 if(!r.depth.some(z=>z>64)||original.some((c,j)=>r.rgb[j]!==c))return false
                 v.render(0,i)
                 if(!r.lastCam)return false
+                // The next still frame restores the clean backdrop first.
+                // Its opaque rifle may reject hidden actors, but the final
+                // colour must match the full draw including the lens.
+                v.render(0,i)
+                if(!r.reusedScene||!r.depth.some(z=>z>64)||original.some((c,j)=>r.rgb[j]!==c))return false
               }
               return true
             }''')

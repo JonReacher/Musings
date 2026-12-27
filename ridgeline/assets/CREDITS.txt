@@ -1,13 +1,17 @@
-Ghost Commander field uniform
+Ghost Commander field operators and rescued scout
 
-Based on the character supplied at https://jonragland.com/browser-game-character/browser-game-character.glb
-MakeHuman and MPFB body, CC0. Original idle. Walk and run adapted from Adobe Mixamo motion via Three.js Soldier.glb.
-https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
+The head and skin use the MakeHuman and MPFB anatomy from Browser Game Character, CC0.
+https://www.makehumancommunity.org/
+https://jonragland.com/browser-game-character/browser-game-character.glb
 
+The field rig retains the original game's bind pivots. The face, neck, gloves, woodland print, uniform, equipment, scout outfit and action poses were authored for Ghost Commander. The viewer animation tracks are generated from the game's live controller.
+
+Earlier character sources
 M_Swimming_trunks_01 by Mindfront (Sweden), http://www.makehumancommunity.org/node/329
 Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Originally fitted, recolored, converted and rigged. Ghost Commander refits this clothing as the upper section of the cargo trousers, simplifies its geometry, remaps weights and adds camouflage.
-The field uniform adds boots, armor, clothing, equipment and a carbine. The adapted rig includes new ready, kneeling, aiming and movement poses.
+The earlier field uniform adapted the fitted, recolored and rigged shorts. The current trousers use a new mesh.
+Browser Game Character included an original idle and walk and run adapted from Adobe Mixamo motion via Three.js Soldier.glb.
+https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
 
 Surface maps
 The surface and relief texture arrays were downsampled and packed from these CC0 Poly Haven sets. License at https://polyhaven.com/license

@@ -41,6 +41,94 @@ function sole(a,i,z=0){
   return joint(a,i,p.set(p.x,0,p.z+z))
 }
 
+test('the diagonal resting carry rises quickly on a surprise shot without releasing either grip',()=>{
+  const a=pose()
+  const bore=()=>joint(a,22,new Vector3(...rig.muzzle)).sub(joint(a,22)).normalize()
+  const rest=bore(),forward=new Vector3(0,0,-1)
+  assert(rest.x<-.65&&rest.y<-.45&&rest.z<0&&rest.z>-.5)
+  const feet=[sole(a,16),sole(a,20)]
+  let error=rest.angleTo(forward)
+  for(let frame=0;frame<5;frame++){
+    const hands=[joint(a,9),joint(a,13)]
+    next(a,{flash:Math.max(0,.065-frame/60)},frame/60)
+    for(const [i,j] of [9,13].entries()){
+      assert(joint(a,j).distanceTo(joint(a,22,bind(j)))<1e-5)
+      assert(joint(a,j).distanceTo(hands[i])<.13)
+      assert(sole(a,i?20:16).distanceTo(feet[i])<1e-5)
+    }
+    assert(bore().angleTo(forward)<error)
+    error=bore().angleTo(forward)
+  }
+  assert(error<.05)
+})
+
+test('a co-op partner fires on target from the first frame, including a sprint exit',()=>{
+  for(const [moving,crouch] of [[0,false],[3.95,false],[6.4,false],[0,true],[2.25,true]]){
+    for(const pitch of [-.82,0,.85]){
+      const a=pose({moving,crouch,pitch})
+      a.sim.coop=true
+      for(let f=1;f<=24;f++)next(a,{sprinting:moving>4,z:-moving*f/60},f/60)
+      const speed=Math.min(3.95,moving)
+      next(a,{flash:.065,sprinting:false,moving:speed,z:-(24*moving+speed)/60},25/60)
+      assert.equal(a.flare,.065)
+      const bore=joint(a,22,new Vector3(...rig.muzzle)).sub(joint(a,22))
+      // Allow the normal recoil on the frame of the shot.
+      assert(bore.angleTo(new Vector3(0,Math.sin(pitch),-Math.cos(pitch)))<.05)
+      for(const j of [9,13])assert(joint(a,j).distanceTo(joint(a,22,bind(j)))<1e-5)
+      checkBones(a)
+    }
+  }
+})
+
+test('an immediate shot on a co-op switch shows one flash when the bore faces forward',()=>{
+  for(const rate of [24,30,60,90,120,144])for(const pitch of [-.82,0,.85]){
+    const a=pose({role:'ally',pitch})
+    const u=a.sim.units[0],forward=new Vector3(0,Math.sin(pitch),-Math.cos(pitch))
+    a.sim.coop=true
+    u.role='leader'
+    let shots=0
+    for(let f=0;f<rate/3;f++){
+      const t=f/rate,last=a.flare
+      u.flash=Math.max(0,.065-t)
+      advanceMotion(a,u,1/rate,t,false,0,0)
+      solvePose(a,u,t,0,true)
+      if(a.flare>last){
+        ++shots
+        assert(t<=.09)
+      }
+      if(a.flare){
+        const bore=joint(a,22,new Vector3(...rig.muzzle)).sub(joint(a,22))
+        assert(bore.angleTo(forward)<.08)
+      }
+    }
+    assert.equal(shots,1)
+    assert.equal(a.flare,0)
+  }
+  const a=pose({role:'ally'})
+  next(a,{flash:.065},0)
+  assert(a.discharge>0&&!a.flare)
+  next(a,{hp:0,flash:0},1/60)
+  assert(!a.discharge&&!a.flare)
+})
+
+test('a co-op soldier switch blends the carry without changing foot placement or gait',()=>{
+  for(const moving of [0,1.35,3.95]){
+    const props={moving,role:'ally',side:1,crouch:moving===1.35,pitch:.64}
+    const a=pose(props),control=pose(props)
+    a.sim.coop=control.sim.coop=true
+    for(let f=1;f<=80;f++){
+      const t=f/60,z=-t*moving,leading=f>=16&&f<48
+      const muzzle=joint(a,22,new Vector3(...rig.muzzle))
+      next(a,{z,role:leading?'leader':'ally'},t)
+      next(control,{z},t)
+      assert(muzzle.distanceTo(joint(a,22,new Vector3(...rig.muzzle)))<.18)
+      for(const j of [16,20])assert(joint(a,j).distanceTo(joint(control,j))<1e-5)
+      if(f===42)assert(joint(a,9).distanceTo(joint(control,9))>.01)
+    }
+    assert.deepEqual(a.palette,control.palette)
+  }
+})
+
 test('low ready and aimed crouch lead with a planted foot, weight forward and trailing heel up',()=>{
   for(const aim of [false,true]){
     const a=pose({crouch:true,aim}),hip=joint(a,0),head=joint(a,5)
@@ -131,6 +219,38 @@ test('the support glove travels with the removed magazine while the firing hand 
   }
 })
 
+test('both gloves move with the binoculars throughout pickup, use and release',()=>{
+  for(const crouch of [false,true])for(const pitch of [-.65,.65]){
+    const a=pose({crouch,pitch})
+    let grip,low=Infinity,high=-Infinity
+    for(let frame=1;frame<=80;frame++){
+      const t=frame/60
+      next(a,{zoom:t<.8?3:0,moving:1.25,z:-1.25*t},t)
+      const b=a.binoculars
+      if(!b.visible)continue
+      b.updateMatrix()
+      low=Math.min(low,b.position.y)
+      high=Math.max(high,b.position.y)
+      const hands=[9,13].map(j=>b.matrix.clone().invert().multiply(skin(a,j)))
+      if(grip)hands.forEach((m,i)=>assert(m.elements.every((v,k)=>Math.abs(v-grip[i].elements[k])<1e-5)))
+      grip=hands
+    }
+    assert(high-low>.08&&!a.binoculars.visible)
+  }
+})
+
+test('vaulting keeps both grips and a knife strike keeps the support hand on the rifle',()=>{
+  for(const crouch of [false,true])for(const knife of [false,true]){
+    const a=pose({crouch})
+    for(let frame=1;frame<=60;frame++){
+      const t=frame/60
+      next(a,knife?{melee:Math.max(0,KNIFE_TIME-t),moving:1.25,z:-1.25*t}:
+        {vault:t<VAULT_TIME?{elapsed:t}:null},t)
+      for(const j of knife?[9]:[9,13])assert(joint(a,j).distanceTo(joint(a,22,bind(j)))<1e-5)
+    }
+  }
+})
+
 test('actions, vault touchdown, falling and recovery blend without a one-frame joint jump',()=>{
   const a=pose()
   const seen=new Set()
@@ -211,5 +331,36 @@ test('medic and rescue gestures sling the rifle clear of the lead knee',()=>{
     assert(muzzle.y>.04&&Math.min(muzzle.x,joint(a,22).x)-knee.x>.32)
     assert(joint(a,9).distanceTo(joint(a,13))<.24)
     assert(joint(a,8).distanceTo(knee)>.14)
+  }
+})
+
+test('crouched movement rolls one foot at a time and keeps a planted sole through the pass',()=>{
+  for(const speed of [1.35,2.25,2.65]){
+    const a=pose({crouch:true,moving:speed,aim:speed===1.35})
+    let low=Infinity,high=-Infinity,passes=0
+    for(let i=0;i<120;i++){
+      a.step=i/120
+      solvePose(a,a.sim.units[0],0,0,true)
+      const left=sole(a,16,-.226),right=sole(a,20,-.226)
+      const heelL=sole(a,16,.094),heelR=sole(a,20,.094)
+      assert(Math.abs(Math.min(left.y,right.y))<.001)
+      assert(Math.min(heelL.y,heelR.y)<.03)
+      const body=joint(a,0)
+      assert(body.z<.27&&body.y>.7)
+      low=Math.min(low,body.y)
+      high=Math.max(high,body.y)
+      if(Math.abs(left.z-right.z)<.11){
+        assert(Math.max(heelL.y,heelR.y)>.044)
+        assert(Math.min(heelL.y,heelR.y)<.024)
+        // The pelvis leads the ankles as the trailing boot passes.
+        const ankleL=joint(a,16),ankleR=joint(a,20)
+        assert(body.y>.75&&body.z<(ankleL.z+ankleR.z)*.5)
+        assert(ankleR.x-ankleL.x>.27)
+        assert(Math.max(heelL.y,heelR.y)<.20)
+        passes++
+      }
+    }
+    assert(passes>=6)
+    assert(high-low<.028)
   }
 })

@@ -94,3 +94,46 @@ export function castOperators(renderer,env,actors,camera,quality){
   u.castTexel.value.set(1/w,1/h,Math.max(sx,sy))
   u.castDepth.value=casters.target.depthTexture
 }
+
+// Ambient occlusion just under each boot. Follow the contact patch from
+// heel strike through toe-off instead of pinning a dark oval to the hips.
+export function createContacts(count,shade){
+  const geometry=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
+  const material=new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,opacity:.76})
+  const feet=new T.InstancedMesh(geometry,material,2*count)
+  feet.frustumCulled=false
+  feet.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  feet.count=0
+  return feet
+}
+const sole=new T.Matrix4(),heel=new T.Vector3(),toe=new T.Vector3()
+const normal=new T.Vector3(),back=new T.Vector3(),right=new T.Vector3(),anchor=new T.Vector3()
+function solePoint(a,foot,z,out){
+  const {rig,palette:m,root}=a,b=foot*12,x=rig.bind[foot*3]
+  z+=rig.bind[foot*3+2]
+  return out.set(m[b]*x+m[b+2]*z+m[b+3],m[b+4]*x+m[b+6]*z+m[b+7],
+    m[b+8]*x+m[b+10]*z+m[b+11]).applyMatrix4(root.matrix)
+}
+export function addContacts(contacts,a,ground){
+  a.root.updateMatrix()
+  normal.setFromMatrixColumn(ground,1)
+  anchor.setFromMatrixPosition(ground)
+  const plane=normal.dot(anchor)
+  for(let j=16;j<=20;j+=4){
+    solePoint(a,j,.078,heel)
+    solePoint(a,j,-.219,toe)
+    const h=normal.dot(heel)-plane,t=normal.dot(toe)-plane
+    const weight=1-T.MathUtils.smoothstep(Math.min(t,h),.008,.156)
+    if(weight<.03)continue
+    const pivot=T.MathUtils.clamp(.5+(t-h)*2.6,.046,.954)
+    back.subVectors(heel,toe)
+    right.crossVectors(normal,back).normalize()
+    back.crossVectors(right,normal)
+    right.multiplyScalar(.264*weight)
+    back.multiplyScalar((.516-.64*Math.abs(pivot-.5))*weight)
+    toe.lerp(heel,pivot)
+    toe.addScaledVector(normal,.025+plane-normal.dot(toe))
+    sole.makeBasis(right,normal,back).setPosition(toe)
+    contacts.setMatrixAt(contacts.count++,sole)
+  }
+}

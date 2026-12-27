@@ -7,7 +7,7 @@ const streamTypes={5121:Uint8Array,5123:Uint16Array,5126:Float32Array}
 const counts={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}
 const srgb=c=>c<.0031308?12.92*c:1.055*Math.pow(c,1/2.4)-.055
 
-export function decodeUniform(input){
+export function decodeUniform(input,{laptop=false,shared=true}={}){
   const bytes=input.byteOffset%4?new Uint8Array(input):input
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   if(view.getUint32(0,true)!==0x46546c67||view.getUint32(8,true)!==bytes.length)throw Error('Invalid uniform file')
@@ -21,13 +21,13 @@ export function decodeUniform(input){
   }
   // A garment and its equipment share a palette and are rendered as one
   // indexed draw. The unarmed scout reuses the body with a separate cap.
-  function combine({primitives}){
+  function combine({primitives,extras}){
     const n=primitives.reduce((s,p)=>s+accessors[p.attributes.POSITION].count,0)
     const position=new Float32Array(n*3),normals=new Float32Array(n*3)
     const colors=new Float32Array(n*3),uv=new Float32Array(n*2)
     const bones=new Uint8Array(n*4),weights=new Uint8Array(n*4)
     // The exporter keeps these adjacent so bake-uniform can write the
-    // exposure into the GLB directly. The data stays shared in the game.
+    // exposure into the GLB directly. The game can drop the backing bytes.
     const first=stream(primitives[0].attributes._KIT)
     const dyes=new Uint8Array(first.buffer,first.byteOffset,n*4)
     const indices=new Uint16Array(primitives.reduce((s,p)=>s+accessors[p.indices].count,0))
@@ -35,8 +35,10 @@ export function decodeUniform(input){
     for(const {indices:index,attributes:a} of primitives){
       position.set(stream(a.POSITION),start*3)
       normals.set(stream(a.NORMAL),start*3)
-      bones.set(stream(a.JOINTS_0),start*4)
-      weights.set(stream(a.WEIGHTS_0),start*4)
+      if(a.JOINTS_0!==undefined){
+        bones.set(stream(a.JOINTS_0),start*4)
+        weights.set(stream(a.WEIGHTS_0),start*4)
+      }
       if(stream(a._KIT).byteOffset!==dyes.byteOffset+start*4)throw Error('Invalid uniform layout')
       const color=stream(a.COLOR_0),tex=stream(a.TEXCOORD_0)
       for(let i=0,k=0;i<color.length;i+=4,k++){
@@ -49,7 +51,17 @@ export function decodeUniform(input){
       for(let i=0;i<ids.length;i++)indices[face++]=ids[i]+start
       start+=accessors[a.POSITION].count
     }
-    return {position,normals,colors,indices,bones,weights,dyes,uv}
+    const mesh={position,normals,colors,bones,weights,dyes,uv,indices}
+    if(extras?.laptop!==undefined){
+      const i=extras.laptop
+      const ids=new Uint16Array(bytes.buffer,offset(i),bufferViews[i].byteLength/2)
+      if(laptop)return compactMesh(mesh,ids)
+      // Keep only the alternate index for an Automatic fallback, without
+      // retaining the whole decompression buffer or building two rigs.
+      mesh.laptopIndices=ids.slice()
+    }
+    if(!shared)mesh.dyes=dyes.slice()
+    return mesh
   }
   const {joints,inverseBindMatrices}=skins[0],matrices=stream(inverseBindMatrices)
   // Rest joint axes are aligned with the model. Only the inverse
@@ -60,7 +72,30 @@ export function decodeUniform(input){
   const atlas=new Uint8Array(bytes.buffer,offset(page),bufferViews[page].byteLength).slice()
   const base={size:joints.length*12,bind,channels:asset.extras.channels,muzzle:asset.extras.muzzle,
     gun:joints.find(i=>nodes[i].name==='Carbine')}
-  return {...base,atlas,lods:meshes.slice(0,3).map(combine),scout:{...base,lods:meshes.slice(3,6).map(combine)}}
+  const props=Object.fromEntries(meshes.slice(6).map(m=>[m.name,combine(m)]))
+  return {...base,atlas,props,lods:meshes.slice(0,3).map(combine),
+    scout:{...base,lods:meshes.slice(3,6).map(combine)}}
+}
+
+export function compactMesh(mesh,ids=mesh.laptopIndices){
+  const {indices,laptopIndices,...streams}=mesh
+  const n=mesh.position.length/3
+  // Only skin, light and upload vertices the smaller index uses.
+  const used=new Uint16Array(n),order=[],index=new Uint16Array(ids.length)
+  for(let k=0;k<ids.length;k++){
+    const j=ids[k]
+    if(!used[j])used[j]=order.push(j)
+    index[k]=used[j]-1
+  }
+  for(const [key,src] of Object.entries(streams)){
+    const stride=src.length/n,out=new src.constructor(stride*order.length)
+    for(let k=0,j=0;k<order.length;k++){
+      const start=order[k]*stride
+      for(let t=0;t<stride;t++)out[j++]=src[start+t]
+    }
+    streams[key]=out
+  }
+  return {...streams,indices:index}
 }
 
 // Most vertices are rigid attachments. Touch a second matrix only at a seam.
