@@ -1,4 +1,15 @@
 # By The Sword · Current handoff
+## Acworth opening stock · 2026-12-27
+
+Started on work from main `59dbae8`. Last verified session **36 · Integration**. The sequence is complete. No numbered session is active.
+
+| Scope | Current state |
+| --- | --- |
+| Both openings | Acworth starts with 20 ore and 20 charcoal for sale. Existing saves retain their balances. Normal restocking resumes on day 8. |
+| Choices | Spend early earnings on supplies for local work or save them for travel. Demand still limits repeated sales. |
+| Checks | See the development log for automated coverage. Human pacing and controller checks remain open. No known blocker. |
+| Next action | Start an independent career and open Trade → Buy to check the opening quantities with a controller. |
+
 ## River Gate repairs and supporting cast · 2026-12-26
 
 Started from main `0a33a0f` on local `work` for `by-the-sword/river-gate-repairs`. Last verified numbered session **36 · Integration**. The sandbox sequence remains complete. This is a follow-up to Lives of Steel. No numbered session is active.

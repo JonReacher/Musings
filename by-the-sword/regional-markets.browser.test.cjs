@@ -70,7 +70,7 @@ buildSync({
     await click('#closeBoard')
     await open()
     await wait('#marketItem:focus')
-    assert.match(await page.innerText(home),/15 silver.*4 metal lots.*10 fuel/is)
+    assert.match(await page.innerText(home),/15 silver.*20 metal lots.*20 fuel/is)
     assert.match(await page.innerText(away),/11 silver.*3 freight.*3 metal lots.*18 fuel/is)
     await shot('opening')
     await page.evaluate(()=>sample())

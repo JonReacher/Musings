@@ -311,11 +311,11 @@ function quietMorning(afterRefine) {
   assert.deepEqual([s.day,s.shift.minute,s.stamina,s.xp],[3,468,28,165])
 }
 
-// The first supply run teaches one basket even with all four local lots.
+// The first supply run teaches one basket even with all twenty local lots.
 const trip=reload(opening)
 assert(rest(trip))
 const plan=apprenticeTask(trip)!
-assert.equal(localStock(trip.shop).metal,4)
+assert.equal(localStock(trip.shop).metal,20)
 assert.match(supplyTrip(trip,plan) ?? '',/1 iron ore.*Nell.*Wulfhamstead/)
 const broke=reload(trip)
 // Isolate a last-coin purchase. Fine nails and a good shoe sale can
