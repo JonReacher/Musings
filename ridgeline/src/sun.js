@@ -4,6 +4,7 @@ import * as T from 'three'
 export const direction=new T.Vector3(.3564,.1892,-.9149).normalize()
 export function sunUniforms(){
   return {lightDir:{value:direction},sunMatrix:{value:new T.Matrix4()},sunDepth:{value:null},
+    castMatrix:{value:new T.Matrix4()},castDepth:{value:null},castTexel:{value:new T.Vector3()},
     shadowStep:{value:new T.Vector2()},detailLevel:{value:1},handSun:{value:new T.Vector3()},
     handShade:{value:1},handRight:{value:new T.Matrix3()},frameClock:{value:0}}
 }
@@ -86,11 +87,12 @@ export function footShadows(uniforms){
     vertexShader:`
       uniform highp sampler2DShadow sunDepth;
       uniform mat4 sunMatrix;
+      attribute float direct;
       varying vec2 d;varying float visibility;
       void main(){
         vec4 foot=instanceMatrix*vec4(0.,0.,0.,1.);
         vec3 uvw=(sunMatrix*(foot+vec4(0.,.31,0.,0.))).xyz*.5+.5;
-        visibility=textureLod(sunDepth,uvw,0.);
+        visibility=direct*textureLod(sunDepth,uvw,0.);
         d=position.xz;
         gl_Position=projectionMatrix*viewMatrix*(instanceMatrix*vec4(position,1.));
       }`,

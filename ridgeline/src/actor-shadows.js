@@ -1,0 +1,96 @@
+import * as T from 'three'
+import {direction} from './sun.js'
+
+// The world atlas is baked once and cannot resolve the brim of a helmet.
+// Fit a separate, small orthographic projection to the closest visible
+// operators. Reuse their already posed positions for one depth-only pass.
+const focus=new T.Vector3(),size=new T.Vector2()
+function create(){
+  const scene=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,1,359)
+  eye.position.copy(direction).multiplyScalar(180)
+  eye.lookAt(0,0,0);eye.updateMatrixWorld()
+  const material=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide})
+  return {eye,material,scene,candidates:[],dispose(){
+    this.target?.dispose()
+    material.dispose()
+    scene.clear()
+  }}
+}
+
+function surface(w,h){
+  const depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType)
+  depthTexture.name='Operator shadows'
+  depthTexture.compareFunction=T.LessEqualCompare
+  depthTexture.magFilter=depthTexture.minFilter=T.LinearFilter
+  return new T.WebGLRenderTarget(w,h,{depthTexture,depthBuffer:true,stencilBuffer:false,
+    format:T.RedFormat,type:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,
+    generateMipmaps:false})
+}
+
+export function castOperators(renderer,env,actors,camera,quality){
+  const u=env.uniforms
+  u.castTexel.value.set(0,0,0)
+  u.castDepth.value=u.sunDepth.value
+  for(const actor of actors)actor.casting=false
+  if(quality==='low'){
+    env.casters?.dispose()
+    env.casters=null
+    return
+  }
+  const high=quality==='high',limit=high?4:2
+  const casters=env.casters??=create()
+  const {scene,eye,material,candidates}=casters
+  candidates.length=0
+  for(const a of actors){
+    if(!a.root.visible||a.level!==0)continue
+    a.distance=a.root.position.distanceToSquared(camera.position)
+    if(a.distance<(high?16:9)**2)candidates.push(a)
+  }
+  const count=Math.min(candidates.length,limit)
+  if(!count)return
+  if(candidates.length>limit)candidates.sort((a,b)=>a.distance-b.distance)
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(let i=0;i<Math.max(scene.children.length,count);i++){
+    let proxy=scene.children[i]
+    if(i>=count){proxy.visible=false;continue}
+    const a=candidates[i],g=a.levels[0].geometry
+    a.casting=true
+    if(!proxy){
+      proxy=new T.Mesh(g,material)
+      proxy.frustumCulled=proxy.matrixAutoUpdate=false
+      scene.add(proxy)
+    }
+    proxy.visible=true
+    proxy.geometry=g
+    a.root.updateMatrix()
+    proxy.matrix.copy(a.root.matrix)
+    proxy.matrixWorldNeedsUpdate=true
+    focus.copy(a.root.position);focus.y+=.87
+    focus.applyMatrix4(eye.matrixWorldInverse)
+    x0=Math.min(x0,focus.x);x1=Math.max(x1,focus.x)
+    y0=Math.min(y0,focus.y);y1=Math.max(y1,focus.y)
+  }
+  const w=Math.min(renderer.capabilities.maxTextureSize,high?1152:768),h=high?w*3>>2:w*2/3|0
+  if(!casters.target||casters.target.width!==w){
+    casters.target?.dispose()
+    casters.target=surface(w,h)
+  }
+  // Snap the origin to the light's texel grid. Walking or turning the
+  // observer alone doesn't move the shadow across a stationary face.
+  size.set(Math.ceil((x1-x0+3.2)*4)*.25,Math.ceil((y1-y0+2.65)*4)*.25)
+  const sx=size.x/w,sy=size.y/h
+  eye.left=Math.floor(((x0+x1-size.x)*.5)/sx)*sx;eye.right=eye.left+size.x
+  eye.bottom=Math.floor(((y0+y1-size.y)*.5)/sy)*sy;eye.top=eye.bottom+size.y
+  eye.updateProjectionMatrix()
+  const previous=renderer.getRenderTarget()
+  try{
+    renderer.setRenderTarget(casters.target)
+    renderer.clear(false,true,false)
+    renderer.render(scene,eye)
+  }finally{
+    renderer.setRenderTarget(previous)
+  }
+  u.castMatrix.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse)
+  u.castTexel.value.set(1/w,1/h,Math.max(sx,sy))
+  u.castDepth.value=casters.target.depthTexture
+}

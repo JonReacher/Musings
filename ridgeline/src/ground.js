@@ -137,9 +137,10 @@ export function makeTerrain(uniforms,grass){
         vec2 grit=mix(scatter.xy*.84,bump.rg*2.-1.,earth);
         vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.34:.84));
         float vis=dot(n,lightDir)>0.?sunlight(wp,geom):0.;
+        if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.36+.64*mask.b)*(.89+.11*bump.b);
         color*=1.-.37*smoothstep(73.,132.,d);
-        vec3 light=shade(linearize(color),n,v,lightDir,vis,ao,mix(.92,.69,earth),.0);
+        vec3 light=shade(linearize(color),n,v,lightDir,vis,ao,mix(.92,.69,earth),.0,1.);
         gl_FragColor=vec4(aerial(finish(light),d,v),1.);
       }`})
   mat.name='Meadow, verge and trail'

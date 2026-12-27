@@ -11,6 +11,9 @@ const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clam
 const screen=(q,n)=>Math.min(n,Math.max(0,Math.ceil(q-.5)))
 const SUN={x:.3564,y:.1892,z:-.9149}
 const FLAT=0,TERRAIN=1,FIR=2,TUFT=3,SHADOW=4,GLASS=5,SCRUB=15
+// 16 draws plain kit, 17..22 sample the six field textures.
+const OUTFIT=16
+const dyes=[0xff49695c,0xff585e50,0xff4e6881,0xff5c7aa9,0xff3b524f,0xffe8e8e8]
 const means=[87,157,66,106,105,100,134,109,57]
 const images=new WeakMap()
 function pixels(tex,size,card=false){
@@ -42,13 +45,13 @@ function light(col,k){
   k=k|0
   return 0xff000000|((((col&0xff00ff)*k)>>>8)&0xff00ff)|((((col&0xff00)*k)>>>8)&0xff00)
 }
-function shade(colors,normals,i,m,kind,illumination=1){
+function shade(colors,normals,i,m,kind,illumination=1,gain=255){
   const a=normals[i],b=normals[i+1],c=normals[i+2]
   const nx=m[0]*a+m[4]*b+m[8]*c,ny=m[1]*a+m[5]*b+m[9]*c,nz=m[2]*a+m[6]*b+m[10]*c
   const l=Math.max(0,kind===2?-.49*nx+.76*ny-.52*nz:SUN.x*nx+SUN.y*ny+SUN.z*nz)
   const sky=.52+ny*.19+(kind===1?.19:kind===2?.13:0),spot=.85*l*illumination+.075
   const glint=kind===2?4:0
-  return pack(colors[i]*(sky*.84+spot)*255+glint,colors[i+1]*(sky*.935+spot*.787)*255+glint,colors[i+2]*(sky*1.055+spot*.56)*255+glint)
+  return pack(colors[i]*(sky*.84+spot)*gain+glint,colors[i+1]*(sky*.935+spot*.787)*gain+glint,colors[i+2]*(sky*1.055+spot*.56)*gain+glint)
 }
 // Clip triangles crossing the near plane, including the player's weapon.
 function clip(points,near,cx,cy,f){
@@ -222,6 +225,15 @@ export class Software {
       this.lastCam=''
     }
     if(!raw)this.surface=null
+    const cloth=env.uniforms.fieldAtlas?.value
+    const field=cloth?.userData.ready?cloth.image.data:null
+    if(field&&this.field?.buffer!==field.buffer){
+      this.field=new Uint32Array(field.buffer,field.byteOffset,field.byteLength/4)
+      if(this.fast){
+        new Uint32Array(this.fast.memory.buffer,this.fast.fieldAddress(),this.field.length).set(this.field)
+        this.fast.prepareField()
+      }
+    }
     this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true)
     this.tuft=pixels(env.cover.grassTex,256,true)
     this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true)
@@ -363,7 +375,8 @@ export class Software {
     if(!l)return
     const m=this.mv.multiplyMatrices(inv,model).elements
     const ct=mode===TERRAIN,texture=mode!==FLAT&&mode!==GLASS
-    const uv=attributes.uv?.array,grain=this.surface&&attributes.grain?.array
+    const uv=attributes.uv?.array,grain=(kind||this.surface)&&attributes.grain?.array
+    const outfit=kind&&grain
     const w=this.w,h=this.h,cx=this.cx,cy=this.cy,f=this.f,near=this.near
     this.info.render.calls++
     this.info.render.triangles+=l/3
@@ -429,7 +442,7 @@ export class Software {
       for(const j of clippedFaces){
         const clipped=clip([point(idx[j]),point(idx[j+1]),point(idx[j+2])],near,cx,cy,f)
         const color=data.rgb?data.rgb[j/3]:face?shade(colors,normals,idx[j]*3,model.elements,kind,illumination):0
-        const which=grain&&grain[3*idx[j]+2]>=0?6+grain[3*idx[j]+2]:mode
+        const which=outfit?OUTFIT+1+grain[3*idx[j]+2]:grain&&grain[3*idx[j]+2]>=0?6+grain[3*idx[j]+2]:mode
         for(let i=2;i<clipped.length;i++){
           if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
           this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
@@ -449,22 +462,27 @@ export class Software {
         if(Math.ceil(y[a]-.5)===Math.ceil(y[b]-.5)&&Math.ceil(y[b]-.5)===Math.ceil(y[c]-.5))continue
         if(Math.ceil(x[a]-.5)===Math.ceil(x[b]-.5)&&Math.ceil(x[b]-.5)===Math.ceil(x[c]-.5))continue
       }
-      let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination):constant
-      if(kind!==2&&mode===FLAT){
+      const smooth=outfit&&!this.fast
+      let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination,smooth?128:255):constant
+      if(kind!==2&&mode===FLAT&&!smooth){
         const depth=3/(z[a]+z[b]+z[c]||1)
         color=mix(color,this.haze,Math.min(158,Math.max(0,~~((depth-2)*.87))))
       }
-      const which=grain&&grain[3*a+2]>=0&&z[a]+z[b]+z[c]>.1?6+grain[3*a+2]:mode
+      const which=outfit?OUTFIT+1+grain[3*a+2]:grain&&grain[3*a+2]>=0&&z[a]+z[b]+z[c]>.1?6+grain[3*a+2]:mode
       if(flags&16){
         const clipped=clip([point(a),point(b),point(c)],near,cx,cy,f)
         for(let i=2;i<clipped.length;i++){
           if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
           this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
         }
+      }else if(smooth){
+        const cb=shade(colors,normals,b*3,model.elements,kind,illumination,128)
+        const cc=shade(colors,normals,c*3,model.elements,kind,illumination,128)
+        this.tri(which,color,x[a],y[a],z[a],u[a],v[a],x[b],y[b],z[b],u[b],v[b],x[c],y[c],z[c],u[c],v[c],cb,cc)
       }else this.tri(which,color,x[a],y[a],z[a],u[a],v[a],x[b],y[b],z[b],u[b],v[b],x[c],y[c],z[c],u[c],v[c])
     }
   }
-  tri(mode,color, ax,ay,az,au,av, bx,by,bz,bu,bv, cx,cy,cz,cu,cv){
+  tri(mode,color, ax,ay,az,au,av, bx,by,bz,bu,bv, cx,cy,cz,cu,cv, cb=color,cc=color){
     const y0=screen(Math.min(ay,by,cy),this.h),y1=screen(Math.max(ay,by,cy),this.h)
     if(y0>=y1)return
     const dx1=bx-ax,dx2=cx-ax,dy1=by-ay,dy2=cy-ay,area=dx1*dy2-dy1*dx2
@@ -520,6 +538,26 @@ export class Software {
           }
           c=light(c,Math.min(235,110+brightness*.45)*(this.ambient?.65+.35*(k>>16&255)/255:1))
           buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z
+        }
+      }else if(mode>=OUTFIT){
+        const layer=mode-OUTFIT-1,map=layer>=0&&this.field
+        const haze=clamp((3/(az+bz+cz)-2)*.87,0,158)
+        const ar=color&255,ag=color>>8&255,ab=color>>16&255
+        let t=dyes[layer]??0xffffffff
+        let b=(dx*dy2-offset*dx2)*inv,c=(offset*dx1-dx*dy1)*inv
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx,b+=dy2*inv,c-=dy1*inv){
+          if(z<=depth[i])continue
+          if(map){
+            const s=512/z
+            t=map[layer*262144+(clamp(v*s|0,0,511)<<9)+clamp(u*s|0,0,511)]
+          }
+          const a=1-b-c
+          const red=ar*a+(cb&255)*b+(cc&255)*c
+          const green=ag*a+(cb>>8&255)*b+(cc>>8&255)*c
+          const blue=ab*a+(cb>>16&255)*b+(cc>>16&255)*c
+          const pixel=pack((t&255)*red/128,(t>>8&255)*green/128,(t>>16&255)*blue/128)
+          buf[i]=haze?mix(pixel,shade,haze):pixel
+          depth[i]=z
         }
       }else if(mode>=6){
         const strength=clamp((30-3/(az+bz+cz+.0001))*14,0,218)

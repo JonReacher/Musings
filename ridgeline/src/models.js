@@ -2,10 +2,8 @@ import * as T from 'three'
 import {PI,TAU,lerp,clamp} from './world.js'
 import {Batch,tint} from './mesh.js'
 import {uniforms,animate} from './infantry.js'
-import {markers} from './rig.js'
 import {RELOAD} from './sim.js'
 import {KNIFE_TIME} from './combat.js'
-import {outfit} from './scout.js'
 
 const black=0x252b2c,steel=0x525957,oxide=0x34393b,ink=0x121719,edge=0x757b76
 const alloy=0x464949,bronze=0x6a6250,white=0xcac4a7
@@ -14,15 +12,25 @@ const smooth=(x,a,b)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 // The muzzle points down -Z. Keep real dimensions throughout, including
 // the clear bore of the optic, so the inner wall occludes at oblique angles.
 class Hardware extends Batch{
-  constructor(){super();this.surface=[];this.finish(.48,.76)}
+  constructor(){super();this.surface=[];this.grain=[];this.finish(.48,.76)}
   finish(r,m){
     while(this.surface.length*3<this.positions.length*2)this.surface.push(this.rough,this.metal)
     this.rough=r;this.metal=m
     return this
   }
+  // The material expects UV and atlas layer in a single attribute. Only
+  // meshes carrying fabric need this buffer. Untouched hardware stays plain.
+  map(u,v,layer){
+    while(this.grain.length+3<this.positions.length)this.grain.push(0,0,-1)
+    this.grain.push(u,v,layer)
+  }
   geometry(){
     this.finish(1,0)
     const g=super.geometry()
+    if(this.grain.length){
+      while(this.grain.length<this.positions.length)this.grain.push(0,0,-1)
+      g.setAttribute('grain',new T.Float32BufferAttribute(this.grain,3))
+    }
     g.setAttribute('surface',new T.Float32BufferAttribute(this.surface,2))
     return g
   }
@@ -305,167 +313,196 @@ function emitter(){
   return red
 }
 
-function sleeve(b,side){
-  const cloth=side?[0x5a6859,0x33453e,0x8b9279,0x4d5043,0x4e6656]:
-    [0x767858,0x3b4937,0x978f69,0x624d3b,0x5d6947]
-  const a=new T.Vector3(-.398,-.294,-.087),w=new T.Vector3(-.115,-.14,-.501)
-  const axis=w.clone().sub(a).normalize(),u=axis.clone().cross(new T.Vector3(0,1,0)).normalize(),v=axis.clone().cross(u)
-  const N=20,M=25,grid=[]
-  b.finish(.89,.01)
-  // Tailored sleeve with slant folds. Split colours at the dye boundaries,
-  // keeping continuous normals so each fold catches light as one surface.
-  for(let j=0;j<=M;j++)for(let i=0;i<N;i++){
-    const t=j/M,angle=i*TAU/N
-    const wave=t*29+Math.sin(angle*2+5*t)*1.74
-    const r=.101-t*.037+.005*Math.sin(wave)+.0026*Math.sin(7*angle+11*t)-.0026*Math.cos(1.9*wave)-.014*smooth(t,.72,.94)
-    const p=a.clone().lerp(w,t).addScaledVector(u,r*Math.cos(angle)).addScaledVector(v,r*.96*Math.sin(angle))
-    grid.push(p)
-  }
-  const get=(i,j)=>grid[(i+N)%N+clamp(j,0,M)*N]
-  const normals=grid.map((_,k)=>{
-    const i=k%N,j=Math.floor(k/N)
-    return get(i+1,j).clone().sub(get(i-1,j)).cross(get(i,j+1).clone().sub(get(i,j-1))).normalize()
-  })
-  const id=(i,j)=>(i+N)%N+j*N
-  for(let i=0;i<N;i++)for(let j=0;j<M;j++){
-    const noise=Math.sin(i*1.24+Math.sin(j*.68)*1.87)+Math.cos(j*.82+i*.89)+Math.sin(i*2.71-j*.87)*.58
-    const color=cloth[noise>1.23?2:noise<-.98?1:noise<-.45?3:noise>.4?0:4]
-    const start=b.positions.length/3
-    for(const k of [id(i,j),id(i+1,j),id(i+1,j+1),id(i,j+1)]){
-      const p=grid[k],n=normals[k]
-      b.positions.push(p.x,p.y,p.z);b.normals.push(n.x,n.y,n.z)
-      const strength=.95+.05*Math.sin(i*2+j*1.3)-.22*smooth(j,21,25)
-      b.colors.push((color>>16)*strength/255,(color>>8&255)*strength/255,(color&255)*strength/255)
+// Generate one indexed strip per panel. The duplicated UV seam is under the
+// arm, but both sides use the same wrapped tangent so it lights continuously.
+function loft(b,rows,n,layer,sample,color,closed=false){
+  const first=b.positions.length/3
+  const grid=rows.map((row,j)=>Array.from({length:n},(_,i)=>sample(row,TAU*i/n+PI/2,j)))
+  const at=(j,i)=>grid[clamp(j,0,rows.length-1)][(i+n)%n]
+  for(let j=0;j<rows.length;j++)for(let i=0;i<=n;i++){
+    const p=at(j,i),normal=at(j,i+1).clone().sub(at(j,i-1))
+    normal.cross(at(j+1,i).clone().sub(at(j-1,i))).normalize()
+    const rgb=color(rows[j],i%n,j)
+    b.positions.push(p.x,p.y,p.z)
+    b.normals.push(normal.x,normal.y,normal.z)
+    b.colors.push((rgb>>16)/255,(rgb>>8&255)/255,(rgb&255)/255)
+    b.map(.14+.72*i/n,.1+.79*j/(rows.length-1),layer)
+    if(i<n&&j+1<rows.length){
+      const k=first+j*(n+1)+i
+      b.indices.push(k,k+1,k+n+2,k,k+n+2,k+n+1)
     }
-    b.indices.push(start,start+1,start+2,start,start+2,start+3)
   }
-  const band=(lo,hi,r,c,end=1)=>{
-    const l=a.clone().lerp(w,lo),h=a.clone().lerp(w,hi)
-    b.rod(l.x,l.y,l.z,h.x,h.y,h.z,r,c,end,18)
+  if(closed){
+    const last=first+(rows.length-1)*(n+1)
+    for(let i=1;i<n-1;i++)b.indices.push(first,first+i+1,first+i,last,last+i,last+i+1)
   }
-  b.finish(.79,0)
-  band(.78,.88,.076,0x3c4231,.94)
-  band(.793,.806,.076,tint(cloth[2],.86))
-  band(.852,.866,.073,0x9c916f)
-  band(.88,.999,.069,0x282b25,.93)
-  band(.89,.915,.069,0x4f5344)
-  band(.928,.942,.069,markers[side])
-  band(.97,.986,.066,0x4c5140)
-  band(.983,1.092,.058,0x3a3c31,.91)
-  // A tab stitched to the upper surface of the cuff.
-  b.location.makeBasis(u,v,axis).setPosition(a.clone().lerp(w,.833))
-  b.box(0,-.0725,0,.047,.008,.023,0x403e31)
-  b.box(0,-.076,0,.039,.003,.016,0x66634b)
-  b.finish(.69,.08)
-  b.box(-.013,-.078,0,.006,.001,.01,0x262c25)
-  b.box(.004,-.078,0,.015,.001,.002,0x383b32)
+  return (j,i,depth)=>{
+    const k=3*(first+j*(n+1)+i)
+    return new T.Vector3().fromArray(b.positions,k).addScaledVector(new T.Vector3().fromArray(b.normals,k),depth)
+  }
+}
+
+const canvas=0x7c745b,suede=0x665f48,guard=0x444536,welt=0x36382e
+// Transport the cross-section down a bent finger. Rows give the centre,
+// width, optional thickness and colour of each successive knuckle.
+function glovePart(b,rows,color,n=9,axis=[0,0,1]){
+  const points=rows.map(row=>new T.Vector3().fromArray(row))
+  let cross=new T.Vector3(...axis)
+  const frames=points.map((p,j)=>{
+    const dir=points[Math.min(j+1,points.length-1)].clone().sub(points[Math.max(0,j-1)]).normalize()
+    const up=dir.clone().cross(cross).normalize()
+    cross=up.clone().cross(dir)
+    return [cross,up]
+  })
+  return loft(b,rows,n,5,(row,a,j)=>{
+    const [x,y]=frames[j]
+    return points[j].clone().addScaledVector(x,row[3]*Math.cos(a)).addScaledVector(y,(row[4]??row[3])*Math.sin(a))
+  },row=>row[5]??color,true)
+}
+
+function stitching(b,path,r,color){
+  for(let i=1;i<path.length;i++){
+    const p=path[i-1],q=path[i]
+    b.rod(p.x,p.y,p.z,q.x,q.y,q.z,r,color,1,5,true)
+  }
+}
+
+// The face uses the same atlas inset and orientation as the field uniform.
+function watch(b,center,forward,normal){
+  const right=forward.clone().cross(normal)
+  b.location.makeBasis(right,forward,normal).setPosition(center)
+  b.finish(.65,.24)
+  b.box(0,0,.002,.044,.051,.012,0x353930)
+  b.box(0,0,.008,.04,.048,.006,0x484c3c)
+  b.tube(0,0,.011,.023,.009,0x242a25,.965,24,PI/2)
+  b.finish(.45,.3)
+  b.tube(0,0,.015,.021,.002,0x656756,1,24,PI/2)
+  for(const sign of [-1,1]){
+    b.tube(sign*.022,.008,.006,.0038,.004,steel,1,8,0,0,PI/2)
+    b.box(0,sign*.025,0,.03,.003,.008,0x222820)
+    for(const x of [-.017,.017]){
+      b.tube(x,sign*.021,.011,.002,.0014,0x898978,1,6,PI/2)
+    }
+  }
+  const first=b.positions.length/3
+  b.finish(.24,.1)
+  for(let i=0;i<24;i++){
+    const x=Math.cos(i*TAU/24),y=Math.sin(i*TAU/24)
+    const p=new T.Vector3(x*.0198,y*.0198,.0162).applyMatrix4(b.location)
+    b.positions.push(p.x,p.y,p.z);b.normals.push(normal.x,normal.y,normal.z)
+    b.colors.push(1,1,1)
+    b.map((422.5+70*x)/512,(425.5-70*y)/512,4)
+    if(i>1)b.indices.push(first,first+i-1,first+i)
+  }
   b.location.identity()
 }
 
-// Loft the glove from wrist to knuckles. Neighbouring profiles share their
-// shading normals, with separate dye boundaries for suede and rubber panels.
-function leather(b,rows,N,colors){
-  const points=[]
-  for(const [x,y,z,w,d] of rows)for(let i=0;i<N;i++){
-    const a=TAU*i/N
-    points.push(new T.Vector3(x+w*Math.cos(a),y+d*Math.sin(a),z))
+function sleeve(b,side,start,end,left=false){
+  const elbow=new T.Vector3(...start),wrist=new T.Vector3(...end)
+  const axis=wrist.clone().sub(elbow),length=axis.length()
+  axis.normalize()
+  const u=axis.clone().cross(new T.Vector3(0,1,0)).normalize(),v=axis.clone().cross(u)
+  const point=(d,a,r)=>wrist.clone().addScaledVector(axis,d).addScaledVector(u,r*Math.cos(a)).addScaledVector(v,r*.93*Math.sin(a))
+  // Draw the cloth into the cuff, stacking diagonal folds above the strap.
+  const steps=left?22:10,sides=left?16:10
+  const rows=Array.from({length:steps},(_,i)=>1-(1-i/(steps-1))**1.23)
+  b.finish(.9,0)
+  loft(b,rows,sides,side,(t,a)=>{
+    const wave=34*t+1.58*Math.sin(2*a+5*t)+.64*Math.sin(3*a-6*t)
+    const fold=.0054*Math.sin(wave)-.0021*Math.sin(2*wave+.4)+.0025*Math.cos(6*a-7*t)
+    const r=.083-.024*t+fold*(1-.87*smooth(t,.77,.936))+.006*Math.sin(t*PI)-.013*smooth(t,.8,.98)
+    return point((t-1)*length-.064,a,r)
+  },(t,i)=>tint(0xffffff,.916+.05*Math.cos(2*i+13*t)-.22*smooth(t,.84,1)))
+  b.finish(.83,0)
+  const band=[
+    [-.09,.055,guard],[-.086,.061,welt],[-.081,.061,suede],[-.076,.059,suede],
+    [-.073,.059,guard],[-.07,.056,welt],[-.067,.057,guard],[-.041,.055,guard],
+    [-.038,.054,welt],[-.035,.053,0x282b24],[-.012,.05,welt],[-.007,.051,guard],
+    [.003,.051,guard],[.007,.047,welt],[.01,.039,welt]
+  ]
+  loft(b,band,sides,5,([d,r],a)=>point(d,a,r),row=>row[2],true)
+  if(left){
+    const n=u.clone().multiplyScalar(.43).addScaledVector(v,-.903).normalize()
+    watch(b,wrist.clone().addScaledVector(axis,-.054).addScaledVector(n,.05),axis,n)
   }
-  const index=(i,j)=>clamp(j,0,rows.length-1)*N+(i+N)%N
-  const get=(i,j)=>points[index(i,j)]
-  const norm=points.map((p,k)=>{
-    const i=k%N,j=Math.floor(k/N)
-    return get(i,j+1).clone().sub(get(i,j-1)).cross(get(i+1,j).clone().sub(get(i-1,j))).normalize()
-  })
-  for(let j=0;j<rows.length-1;j++)for(let i=0;i<N;i++){
-    const start=b.positions.length/3
-    const [col,type]=colors(i,j)
-    const r=(col>>16)/255,g=(col>>8&255)/255,a=(col&255)/255
-    for(const k of [index(i,j),index(i,j+1),index(i+1,j+1),index(i+1,j)]){
-      const p=points[k],n=norm[k]
-      b.positions.push(p.x,p.y,p.z);b.normals.push(n.x,n.y,n.z)
-      b.colors.push(r,g,a)
-      b.surface.push(type,.015)
-    }
-    b.indices.push(start,start+1,start+2,start,start+2,start+3)
-  }
-  return (i,j,offset=.0006)=>get(i,j).clone().addScaledVector(norm[index(i,j)],offset)
+  b.finish(.8,.01)
 }
+
 function glove(b,side){
-  sleeve(b,side)
-  const fabric=0x766c55,rubber=0x363730,hide=0x615942,seam=0x9d906d
-  b.finish(.8,.02)
-  const palm=leather(b,[
-    [-.128,-.149,-.46,.05,.051],
-    [-.115,-.138,-.492,.062,.058],
-    [-.103,-.126,-.511,.064,.058],
-    [-.098,-.119,-.523,.063,.058],
-    [-.09,-.114,-.535,.062,.055],
-    [-.084,-.111,-.549,.059,.054],
-    [-.076,-.113,-.564,.058,.052],
-    [-.068,-.113,-.581,.053,.047],
-    [-.063,-.116,-.594,.051,.045],
-    [-.056,-.119,-.614,.047,.039],
-    [-.049,-.121,-.635,.042,.031],
-    [-.041,-.122,-.65,.024,.016],
-    [-.04,-.122,-.654,.001,.001]
-  ],20,(i,j)=>{
-    if(j<2)return [0x353832,.77]
-    if(i<3||i>12)return [hide,.76]
-    if(j===2||j===8||i>9)return [0x39392f,.69]
-    if(j>3&&j<8&&i>=6&&i<=8)return [0x474b3b,.87]
-    return [0x69654d,.89]
-  })
-  const thumb=leather(b,[
-    [-.102,-.116,-.487,.018,.01],
-    [-.094,-.099,-.499,.024,.024],
-    [-.087,-.085,-.517,.029,.031],
-    [-.079,-.074,-.535,.031,.031],
-    [-.072,-.066,-.552,.029,.028],
-    [-.067,-.061,-.565,.026,.025],
-    [-.063,-.058,-.578,.023,.022],
-    [-.059,-.055,-.586,.023,.021],
-    [-.055,-.052,-.594,.02,.02],
-    [-.05,-.05,-.606,.019,.019],
-    [-.043,-.048,-.622,.019,.016],
-    [-.036,-.046,-.633,.014,.013],
-    [-.033,-.045,-.64,.005,.007],
-    [-.032,-.045,-.641,.0001,.0001]
-  ],16,(i,j)=>{
-    if(i<2||i>7)return [0x474437,.71]
-    if(j>9||j===7)return [0x414437,.69]
-    if(i===7||i===2)return [0x554e3a,.79]
-    return [j<4?0x786f50:0x75684a,.81]
-  })
-  const stitch=(a,c,r,col)=>b.rod(a.x,a.y,a.z,c.x,c.y,c.z,r,col,1,5)
-  for(let j=3;j<9;j++){
-    stitch(thumb(6,j),thumb(6,j+1),.00065,seam)
-    stitch(palm(9,j),palm(9,j+1),.00085,seam)
+  sleeve(b,side,[-.348,-.221,-.179],[-.106,-.131,-.509],true)
+  // Cupped palm against the left side of the fore-end.
+  glovePart(b,[
+    [-.123,-.138,-.486,.041,.042,welt],[-.107,-.13,-.507,.045,.044,guard],
+    [-.096,-.125,-.524,.043,.044,suede],[-.085,-.12,-.538,.038,.045],
+    [-.072,-.115,-.557,.034,.046],[-.065,-.111,-.579,.028,.044],
+    [-.061,-.111,-.602,.024,.041],[-.057,-.114,-.621,.022,.037],
+    [-.051,-.118,-.638,.016,.026],[-.046,-.124,-.649,.005,.008]
+  ],canvas,16,[1,0,0])
+  glovePart(b,[
+    [-.067,-.127,-.542,.014,.01],[-.048,-.133,-.551,.023,.014],
+    [-.039,-.137,-.565,.031,.016],[-.036,-.138,-.595,.037,.017],
+    [-.031,-.137,-.628,.033,.015],[-.033,-.134,-.643,.014,.008]
+  ],suede,10,[1,0,0])
+  // Articulated thumb hooked over the bevel, with a rubber tip and
+  // a raised knuckle panel. Keep the top edge below the sight line.
+  const thumb=glovePart(b,[
+    [-.104,-.104,-.52,.015,.018],[-.096,-.093,-.528,.023,.022],
+    [-.086,-.08,-.539,.024,.025],[-.077,-.07,-.55,.022,.024],
+    [-.066,-.062,-.563,.019,.02],[-.058,-.057,-.578,.018,.018],
+    [-.052,-.055,-.589,.016,.016,suede],[-.046,-.052,-.602,.015,.015,suede],
+    [-.041,-.05,-.612,.014,.013,guard],[-.035,-.048,-.621,.012,.012,guard],
+    [-.032,-.048,-.626,.008,.009,welt],[-.031,-.048,-.629,.002,.002,welt]
+  ],canvas,13,[1,0,0])
+  // Reinforcement runs along the outside of the thumb. Leave a flexible
+  // gap across the joint, with short protective ribs above the crease.
+  b.finish(.66,.02)
+  for(const i of [4,8])stitching(b,[1,2,3,4,5,6,7,8].map(j=>thumb(j,i,.0006)),.00082,0xaaa083)
+  for(const j of [2,3,4,7]){
+    stitching(b,[4,5,6,7,8].map(i=>thumb(j,i,.001)),.0027,j===7?welt:guard)
   }
-  for(let i=3;i<6;i++)for(const j of [5,6,7]){
-    stitch(thumb(i,j),thumb(i+1,j),.00135,0x4b4534)
-  }
-  b.finish(.66,.018)
-  for(const j of [4,5,6])for(let i=6;i<9;i++){
-    stitch(palm(i,j,.00095),palm(i+1,j,.00095),.0023,0x292e26)
-  }
+  b.finish(.78,0)
+  glovePart(b,[
+    [-.126,-.115,-.529,.009,.003],[-.118,-.105,-.543,.023,.007],
+    [-.104,-.102,-.558,.023,.008],[-.093,-.101,-.579,.019,.006],
+    [-.087,-.101,-.589,.011,.003]
+  ],guard,10,[0,1,0])
   for(let i=0;i<4;i++){
-    const z=-.642+.028*i,y=-.135+.003*Math.cos(i*1.31)
-    b.rod(-.055,y,z,.021,y+.006,z+.003,.0147,fabric,.92,8)
-    b.rod(.021,y+.006,z+.003,.042,-.109,z+.004,.0138,hide,.96,8)
-    b.rod(.042,-.109,z+.004,.041,-.082,z+.002,.013,0x484337,.93,8)
-    b.oval(.04,-.081,z+.002,.012,.014,.012,rubber,true)
+    const z=-.633+i*.024,tip=[-.087,-.081,-.089,-.101][i]
+    glovePart(b,[
+      [-.045,-.136,z,.011],[-.017,-.14,z,.013],[.003,-.136,z,.0126],
+      [.019,-.132,z+.001,.012], [.031,-.125,z+.002,.0128,null,suede],
+      [.039,-.118,z+.004,.011,null,guard],[.045,tip-.012,z+.006,.011,null,guard],
+      [.046,tip,z+.007,.009,null,welt],[.045,tip+.006,z+.007,.003,null,welt]
+    ],canvas)
   }
 }
-function grip(b){
-  b.finish(.79,.03)
-  b.rod(.073,-.181,-.186,.215,-.312,.044,.065,0x454738,1.26,10)
-  b.oval(.048,-.168,-.205,.058,.072,.062,0x615941,true,-.2)
-  b.oval(.061,-.165,-.222,.05,.052,.052,0x3c3c30,true)
-  b.rod(.023,-.142,-.211,-.017,-.149,-.232,.022,0x675e48,.8,9)
-  for(let i=0;i<3;i++){
-    const y=-.165-i*.024
-    b.rod(.039,y,-.234,-.028,y-.003,-.239,.013,0x605640,.9,8)
-    b.rod(-.028,y-.003,-.239,-.027,y,-.206,.012,0x494638,.9,8)
+
+// The pistol grip and the blade both close in the right palm. Keep the
+// index finger separate on the rifle and curl all four around the hilt.
+function grip(b,side,knife=false){
+  if(knife)sleeve(b,side,[.275,-.345,-.109],[.065,-.035,.035])
+  else sleeve(b,side,[.228,-.334,.106],[.068,-.184,-.168])
+  const y=knife?0:-.183,z=knife?0:-.223,w=knife?.02:.024
+  const part=(rows,c,n,dir)=>glovePart(b,rows.map(([x,h,d,...r])=>[x,y+h,z+d,...r]),c,n,dir)
+  part([knife?[.079,-.055,.026,.036,.038,welt]:[.073,0,.057,.04,.042,welt],
+    [.062,knife?-.023:-.005,.036,.038,.042,suede],[.057,-.007,.03,.042,.045],
+    [.044,0,.006,.031,.052],[.037,0,-.013,.026,.049],[.027,0,-.024,.015,.04]
+  ],suede,12,[1,0,0])
+  const thumb=part([[.052,.001,.024,.016],[.04,.019,.033,.019],[.022,.029,.033,.017],
+    [.004,.037,.029,.016],[-.014,.037,.019,.014,null,guard],
+    [-.024,.03,.007,.011,null,guard],[-.025,.028,.003,.004]],canvas,9,[0,1,0])
+  if(knife){
+    for(const j of [1,2,3])stitching(b,[3,4,5,6].map(i=>thumb(j,i,.001)),.002,guard)
+  }
+  if(!knife)part([[.044,.026,-.013,.013],[.036,.034,-.033,.013],[.023,.042,-.047,.011],
+    [.006,.044,-.047,.01],[-.006,.041,-.042,.008,null,guard]],suede,8,[0,1,0])
+  for(let j=knife?0:1;j<4;j++){
+    const h=.033-j*.023,d=knife?0:h*.24
+    part([[.045,h,-.011+d,.01],[.031,h,-.024+d,.012],[.016,h,-w-.008+d,.012],
+      [-.005,h,-w-.01+d,.012],[-w,h,-.022+d,.011],[-w-.007,h,-.008+d,.011,null,suede],
+      [-w-.006,h,.011+d,.01,null,guard],[-w+.001,h,.022+d,.009,null,guard],
+      [-w+.007,h,.025+d,.003,null,guard]
+    ],canvas,8,[0,1,0])
   }
 }
 
@@ -487,23 +524,17 @@ function combatKnife(mat,side){
   b.finish(.75,.04)
   b.tube(0,-.004,0,.019,.128,0x303328)
   b.tube(0,-.074,0,.022,.014,oxide)
-  // Glove, curled fingers and sleeve stay on the hilt throughout the draw.
-  b.rod(.047,-.046,.01,.176,-.196,.151,.051,0x434637,1.25,12)
-  b.rod(.082,-.087,.05,.094,-.101,.061,.059,markers[side],1,12)
-  b.oval(.028,-.009,.009,.046,.061,.043,0x585540,true)
-  for(let j=0;j<4;j++){
-    const y=.031-j*.024
-    b.rod(-.017,y,.019,.033,y-.006,.036,.013,0x746d52,.94,9)
-    b.rod(-.017,y,.019,-.014,y-.001,-.015,.012,0x474739,.88,8)
-  }
-  b.rod(.04,.009,.039,-.014,.04,.028,.016,0x615d48,.85,10)
+  grip(b,side,true)
   return b.mesh(mat)
 }
 
 export function weapon(mat,side=0){
-  const group=new T.Group(),body=new Hardware(),support=new Hardware(),mag=new Hardware()
-  upper(body);optic(body);grip(body)
-  glove(support,side);magazine(mag)
+  const group=new T.Group(),rifle=new T.Group()
+  const body=new Hardware(),trigger=new Hardware(),support=new Hardware(),mag=new Hardware()
+  // Batching the grip with the receiver would send the entire weapon
+  // through the textured software path. Only the gloves need the atlas.
+  upper(body);optic(body);magazine(mag)
+  grip(trigger,side);glove(support,side)
   const main=body.mesh(mat),hand=support.mesh(mat),box=mag.mesh(mat)
   const optics=glass(),red=emitter()
   red.visible=false
@@ -512,36 +543,42 @@ export function weapon(mat,side=0){
   flare.visible=false
   const knife=combatKnife(mat,side)
   knife.visible=false
-  group.add(main,hand,box,optics,red,flare,knife)
-  group.userData={main,knife,flare,optics,red,hand,box,sprint:0,previous:0,followX:0,followY:0}
+  rifle.add(main,trigger.mesh(mat),hand,box,optics,red,flare)
+  group.add(rifle,knife)
+  group.userData={rifle,main,knife,flare,optics,red,hand,box,low:0,sprint:0,previous:0,followX:0,followY:0}
   return group
 }
 
 const eyeRay=new T.Vector3(),inverse=new T.Quaternion()
-export function positionWeapon(g,aim,kick,walk,t,p,time,swayX,swayY){
-  const state=g.userData,{main,knife,red,hand,box,flare,optics}=state
+const foreEnd=new T.Vector3(0,-.076,-.604),magWell=new T.Vector3(0,-.233,-.427)
+export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY){
+  const state=group.userData,{rifle:g,knife,red,hand,box,flare}=state
   const dt=clamp(time-state.previous,0,.2)
+  const low=p.crouch?1:0
+  state.low=state.previous?lerp(state.low,low,1-Math.exp(-dt*11)):low
   state.previous=time
   knife.visible=p.melee>0
-  main.visible=hand.visible=box.visible=optics.visible=!knife.visible
+  let lower=0
   if(knife.visible){
-    red.visible=flare.visible=false
     const phase=1-p.melee/KNIFE_TIME
-    const draw=smooth(phase,0,.23)*(1-smooth(phase,.71,1))
-    const drive=smooth(phase,.24,.48)*(1-smooth(phase,.48,.82))
-    g.position.set(.19-.115*drive,-.37+.26*draw+.05*drive,-.39-.21*drive)
-    g.rotation.set(-.23-.81*drive,-.24,.42+.39*drive,'YXZ')
-    return
+    // Drop the carbine out of the way before the wrist rises. Both
+    // exchanges happen below the frame, with no one-frame equipment cut.
+    lower=smooth(phase,0,.2)*(1-smooth(phase,.79,1))
+    const draw=smooth(phase,.008,.29)*(1-smooth(phase,.69,.981))
+    const drive=smooth(phase,.28,.49)*(1-smooth(phase,.51,.79))
+    knife.position.set(.205-.115*drive,-.536+.399*draw+.054*drive,-.338-.264*drive)
+    knife.rotation.set(-.22-1.01*drive,.07+.2*drive,.24-.056*drive,'YXZ')
   }
+  g.visible=lower<1
   state.sprint=lerp(state.sprint,p.sprinting?clamp(p.moving/5,0,1):0,1-Math.exp(-dt*11))
   state.followX=lerp(state.followX,swayX||0,1-Math.exp(-dt*21))
   state.followY=lerp(state.followY,swayY||0,1-Math.exp(-dt*21))
   const hip=1-aim,sprint=state.sprint*hip
-  const pace=walk*(hip+.035),breath=hip*Math.sin(time*1.93)
+  const pace=walk*(hip+.035)*(1-.22*state.low),breath=hip*Math.sin(time*1.93)
   const phase=clamp(1-(p.reload||0)/RELOAD,0,1)
   const reload=p.reload>0?smooth(phase,0,.24)*(1-smooth(phase,.74,1)):0
-  const release=smooth(phase,.16,.33)*(1-smooth(phase,.67,.88))
-  const draw=smooth(phase,.28,.46)*(1-smooth(phase,.53,.705))
+  const release=smooth(phase,.105,.305)*(1-smooth(phase,.72,.91))
+  const draw=smooth(phase,.306,.46)*(1-smooth(phase,.55,.697))
   const reach=Math.sin(PI*release)
   const seat=Math.exp(-Math.pow((phase-.71)*35,2))
   const mx=state.followX*hip,my=state.followY*hip
@@ -550,23 +587,29 @@ export function positionWeapon(g,aim,kick,walk,t,p,time,swayX,swayY){
   const rear=kick*kick, lift=kick*(1.57-.57*kick)-.23*(Math.sqrt(kick)-kick)
   const step=Math.sin(t),heel=Math.cos(2*t-.3)
   g.position.set(
-    .176*hip+.011*step*pace+.013*sprint-.021*reload+mx*.00012,
-    -.126*hip+.006*heel*pace-.0025*breath-.028*sprint+.036*reload+.008*draw+my*.00011+.006*lift-.005*seat,
-    -.053*hip+.093*aim+.035*rear+.021*reload+.004*pace*heel)
+    .176*hip+.011*step*pace+.013*sprint+.009*reload+mx*.00012,
+    (-.126+.009*state.low)*hip+.006*heel*pace-.0025*breath-.028*sprint+.062*reload+.008*draw+my*.00011+.006*lift-.005*seat-.51*lower,
+    -.053*hip+.093*aim+.035*rear-.025*reload+.004*pace*heel)
   g.rotation.set(
-    .033*hip+.03*lift+.049*reload-.085*sprint-.005*heel*pace+my*.00013+.005*seat,
+    .033*hip+.03*lift+.049*reload-.085*sprint-.005*heel*pace+my*.00013+.005*seat-.26*lower,
     .104*hip+.009*step*pace+.35*sprint+.34*reload-.016*draw+mx*.00014+.004*lift,
-    -.116*hip-.013*Math.cos(t)*pace-.93*reload-.34*sprint-.092*aim*hip-.003*breath+.008*lift,'YXZ')
+    -.116*hip-.013*Math.cos(t)*pace-.84*reload-.34*sprint-.092*aim*hip-.003*breath+.008*lift-.3*lower,'YXZ')
   if(p.lift){g.position.y-=p.lift*.056;g.rotation.z-=p.lift*.35}
-  hand.position.set(-.008*release-.021*draw-.032*reach,-.076*release-.193*draw+.012*seat-.042*reach,.141*release+.013*draw)
-  hand.rotation.z=.128*release
   box.position.set(-.021*draw,-.193*draw+.01*seat,.013*draw)
-  flare.visible=kick>.57
+  // Rotate around the grasp point rather than the weapon origin. The
+  // support glove tracks the magazine through extraction and reseating.
+  hand.rotation.set(PI*.5*release,0,-.12*reach)
+  hand.position.copy(foreEnd).applyQuaternion(hand.quaternion).negate()
+    .addScaledVector(foreEnd,1-release).addScaledVector(magWell,release)
+    .addScaledVector(box.position,release)
+  hand.position.x-=.117*reach
+  hand.position.y-=.103*reach
+  flare.visible=kick>.57&&!knife.visible
   if(flare.visible)flare.scale.setScalar(.81+kick*.27)
   // A collimated dot follows the camera axis, while the tube and lens are
   // free to move. Let the dot appear only when the eye is inside the bore.
   red.visible=false
-  if(aim>.77){
+  if(aim>.77&&!knife.visible){
     eyeRay.set(0,0,sightZ+.023).applyQuaternion(g.quaternion).add(g.position)
     eyeRay.x=eyeRay.y=0
     red.position.copy(eyeRay).sub(g.position).applyQuaternion(inverse.copy(g.quaternion).invert())
@@ -576,8 +619,12 @@ export function positionWeapon(g,aim,kick,walk,t,p,time,swayX,swayY){
 
 export function soldierModels(sim,material){
   const soldier=uniforms(material)
-  return sim.units.map(u=>u.side===3?outfit(soldier(u),material):soldier(u))
+  return sim.units.map(u=>{
+    const actor=soldier(u)
+    actor.sim=sim
+    return actor
+  })
 }
-export function pose(model,u,dt,time,level){
-  animate(model,u,dt,time,level)
+export function pose(model,u,dt,time,level,x,z){
+  animate(model,u,dt,time,level,x,z)
 }

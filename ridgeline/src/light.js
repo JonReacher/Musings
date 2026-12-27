@@ -22,6 +22,9 @@ export const atmosphere=`
 `
 export const lighting=atmosphere+`
   uniform highp sampler2DShadow sunDepth;
+  uniform highp sampler2DShadow castDepth;
+  uniform mat4 castMatrix;
+  uniform vec3 castTexel;
   uniform mat4 sunMatrix;
   uniform vec2 shadowStep;
   uniform float detailLevel;
@@ -73,6 +76,20 @@ export const lighting=atmosphere+`
     s+=textureLod(sunDepth,uv-y,0.);
     return s*.2;
   }
+  // Short normal offset prevents a grazing surface from shadowing itself.
+  // Hardware comparisons blend four depth texels at each sample.
+  float castLight(vec3 p,vec3 n){
+    if(castTexel.z==0.)return 1.;
+    vec3 uv=(castMatrix*vec4(p+n*castTexel.z*1.23,1.)).xyz*.5+.5;
+    if(any(lessThan(uv.xy,vec2(.003)))||any(greaterThan(uv.xy,vec2(.997))))return 1.;
+    uv.z-=.0017*castTexel.z+.000002;
+    vec3 du=vec3(castTexel.xy*vec2(.74,.17),0.);
+    vec3 dv=vec3(castTexel.xy*vec2(-.16,.68),0.);
+    float shade=textureLod(castDepth,uv+du,0.)+
+                textureLod(castDepth,uv-du*.5+dv,0.)+
+                textureLod(castDepth,uv-du*.5-dv,0.);
+    return .12+.88*shade/3.;
+  }
   vec3 probe(vec3 r,float roughness){
     // A blurred panorama supplies the mountains and cloud line reflected in
     // the windows, with a diffuse lower hemisphere for the ground.
@@ -89,11 +106,11 @@ export const lighting=atmosphere+`
       +vec3(.042,.053,.06)*(1.-abs(n.y));
   }
   const vec3 sunColor=vec3(3.92,2.34,1.13);
-  vec3 shade(vec3 albedo,vec3 n,vec3 v,vec3 sun,float visible,float ao,float rough,float metal){
+  vec3 shade(vec3 albedo,vec3 n,vec3 v,vec3 sun,float visible,float ao,float rough,float metal,float scatter){
     float nl=max(0.,dot(n,sun)),nv=clamp(dot(n,v),.015,1.);
     vec3 f0=mix(vec3(.037),max(albedo,vec3(.088)),metal);
     vec3 rim=f0+(max(vec3(1.-rough),f0)-f0)*fifth(1.-nv);
-    vec3 diffuse=(albedo+rim*(1.-rough*.87))*skyIrradiance(n)*ao;
+    vec3 diffuse=(albedo+rim*((1.-rough*.87)*scatter))*skyIrradiance(n)*ao;
     // Both microfacet and diffuse direct light vanish in full shade.
     if(nl*visible<=0.)return diffuse;
     vec3 halfv=normalize(v+sun);
@@ -123,7 +140,17 @@ export function makeMaterial(uniforms,variant='static'){
     uniforms,side:fixed?T.FrontSide:T.DoubleSide,
     vertexShader:`
       attribute vec3 color;
-      ${moving?'attribute vec3 bindPoint;varying vec3 cloth;':''}
+      ${moving?`
+        attribute vec3 bindPoint;
+        attribute vec4 kit;
+        uniform float skinChannel,eyeChannel;
+        varying vec3 cloth;
+      `:''}
+      ${moving||gun?`
+        attribute vec3 grain;
+        varying vec4 clothMap;
+        flat out float fabric;
+      `:''}
       ${gun?'attribute vec2 surface;varying vec2 alloy;':''}
       ${fixed?'attribute vec3 grain;varying vec2 tile;flat out float layer;':''}
       varying vec3 tint;
@@ -133,14 +160,23 @@ export function makeMaterial(uniforms,variant='static'){
         wp=(modelMatrix*vec4(position,1.)).xyz;
         normalW=normalize(mat3(modelMatrix)*normal);
         tint=color;
-        ${moving?'cloth=bindPoint;':''}
-        ${gun?'alloy=surface;':''}
+        ${moving?`
+          cloth=bindPoint;
+          clothMap=vec4(grain.xy,kit.zw);
+          fabric=abs(kit.x-skinChannel)<.001?-2.:abs(kit.x-eyeChannel)<.001?-3.:grain.z;
+        `:''}
+        ${gun?'alloy=surface;clothMap=vec4(grain.xy,0.,0.);fabric=grain.z;':''}
         ${fixed?'tile=grain.xy;layer=grain.z;':''}
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
       }`,
     fragmentShader:lighting+`
       varying vec3 tint;
       ${moving?'varying vec3 cloth;':''}
+      ${moving||gun?`
+        varying vec4 clothMap;
+        flat in float fabric;
+        uniform highp sampler2DArray fieldAtlas;
+      `:''}
       ${gun?'varying vec2 alloy;uniform vec3 handSun;uniform float handShade;uniform mat3 handRight;':''}
       ${fixed?'varying vec2 tile;flat in float layer;':''}
       void main(){
@@ -154,6 +190,13 @@ export function makeMaterial(uniforms,variant='static'){
           vec3 wear=texture2D(grainTex,st*2.75).rgb-.5;
           vec3 wide=texture2D(grainTex,st*.31).rgb-.5;
           float grain=wear.x*.13+wide.y*.083;
+          if(fabric>=0.){
+            c*=texture(fieldAtlas,vec3(clothMap.xy,fabric)).rgb;
+            if(fabric!=4.){
+              rough=max(.78,rough);
+              n=normalize(n+wear*.084);
+            }
+          }
           c*=1.+grain;
           n=normalize(n+wear*(.026+.037*(1.-metal)));
           vec3 sun=handSun;
@@ -161,7 +204,7 @@ export function makeMaterial(uniforms,variant='static'){
           vec3 r=handRight*reflect(-v,n);
           float edge=cube(1.-sat(dot(n,v)));
           vec3 albedo=linearize(c);
-          vec3 lit=shade(albedo,n,v,sun,handShade,.99,rough,metal);
+          vec3 lit=shade(albedo,n,v,sun,handShade,.99,rough,metal,1.);
           vec3 sky=probe(r,rough);
           lit+=sky*(.019+.085*edge+metal*(.048+edge*.16))*(1.14-rough)*(.41+.59*handShade);
           lit+=albedo*(.16+.33*sat(n.y));
@@ -205,19 +248,42 @@ export function makeMaterial(uniforms,variant='static'){
             // when the final (normal-mapped) surface can see the sun.
             float vis=dot(n,lightDir)>0.?sunlight(wp,geom):0.;
           `:`
-            // Small warm edge transmission on fabric, with cool fill on shaded troops.
-            float vis=sunlight(wp,n);
+
+            // Patches, camouflage and portrait have separate mip chains.
+            // Fine grain is in bind space, so folds carry it with the cloth.
+            float vis=sunlight(wp,n)*castLight(wp,n);
+            bool skin=fabric==3.||fabric<-1.5;
             float rim=cube(1.-sat(dot(n,v)));
-            glow=vec3(.115,.065,.024)*rim*vis*max(.0,dot(v,-lightDir));
-            rough=.8;ao=mix(.88,1.,ao);c=tint*1.04;
-            // Bind-space yarn and dye keep the fabric grain attached to the rig.
-            vec2 tex=vec2(cloth.x+.69*cloth.z,cloth.y-.55*cloth.z);
-            vec3 fiber=texture2D(grainTex,tex*1.29).rgb-.5;
-            vec3 dye=texture2D(grainTex,tex*.32).rgb-.5;
-            c*=1.+fiber.y*.32+dye.x*.21;
-            n=normalize(n+.102*fiber);
+            float nearDetail=1.-smoothstep(3.,13.,d);
+            vec2 st=vec2(cloth.x+.69*cloth.z,cloth.y-.55*cloth.z);
+            vec3 fiber=texture2D(grainTex,st*2.62).rgb-.5;
+            vec3 wash=texture2D(grainTex,st*.22).rgb-.5;
+            vec3 surfaceColor=fabric<-.5?vec3(1.):texture(fieldAtlas,vec3(clothMap.xy,fabric)).rgb;
+            c=tint*surfaceColor;
+            rough=clothMap.z;metal=clothMap.w;
+            ao=mix(.82,1.,ao);
+            float clothWeight=smoothstep(.60,.91,rough);
+            float detail=nearDetail*(skin?.27:.38+.62*clothWeight);
+            c*=1.+detail*(fiber.y*.20+wash.x*.17);
+            n=normalize(n+(.032+.118*clothWeight)*fiber*detail);
+            if(fabric<-2.5){
+              vis*=.36;
+              ao*=.7;
+            }else if(skin){
+              // Warm diffuse scatter in shadow, kept off the eye glints.
+              glow+=linearize(c)*vec3(.20,.093,.056)*(.64+.36*rim);
+              vis*=.55;
+            }else{
+              float sheen=(.036+.162*max(.0,dot(v,-lightDir)))*vis+.020;
+              glow+=vec3(1.,.9,.78)*rim*sheen*clothWeight*(.18+dot(c,vec3(.36)));
+              vis*=mix(.84,.62,clothWeight);
+              if(rough<.56){
+                vec3 r=reflect(-v,n);
+                glow+=probe(r,rough)*(.022+.1*metal+rim*.24)*(1.-rough)*(.46+.54*vis);
+              }
+            }
           `}
-          vec3 radiance=shade(linearize(c),n,v,lightDir,vis,ao,rough,metal)+glow;
+          vec3 radiance=shade(linearize(c),n,v,lightDir,vis,ao,rough,metal,${moving?'skin?.13:1.':'1.'})+glow;
           vec3 toLamp=lantern-wp;
           float fall=dot(toLamp,toLamp);
           if(fall<6.25){
@@ -228,6 +294,10 @@ export function makeMaterial(uniforms,variant='static'){
         `}
       }`
   })
+  if(moving||gun){
+    mat.defaultAttributeValues.grain=[0,0,-1]
+  }
+  if(moving)mat.defaultAttributeValues.kit=[0,0,.55,.27]
   mat.name='First light · '+variant
   return mat
 }

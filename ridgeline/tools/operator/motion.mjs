@@ -1,0 +1,46 @@
+// Bake the live controller for GLB viewers. The game solves these poses on
+// demand, with a variable gait and per-foot terrain contact. Here the ground
+// is level, the walk cycles are in place and the loop boundaries coincide.
+import {readFileSync} from 'node:fs'
+import {decodeUniform} from '../../src/rig.js'
+import {resetMotion,advanceMotion,solvePose} from '../../src/motion.js'
+import {KNIFE_TIME,RELOAD,VAULT_TIME} from '../../src/combat.js'
+
+const rig=decodeUniform(new Uint8Array(readFileSync(process.argv[2])))
+const actor={rig,palette:new Float32Array(rig.size),root:{scale:{x:.956}}}
+const clips=[]
+function bake(name,count,seconds,props={},action=null){
+  const u={id:0,role:'leader',side:0,x:0,z:0,hp:60,hit:0,flash:0,moving:0,yaw:0,pitch:0,lift:0,...props}
+  const patient={reviver:null}
+  actor.sim={units:[u],friendlies:[u,patient]}
+  resetMotion(actor,0)
+  advanceMotion(actor,u,0,0,true,0,0)
+  if(u.moving)seconds=actor.stride*actor.root.scale.x/u.moving
+  const fps=count/seconds,frames=[]
+  for(let i=0;i<=count;i++){
+    const t=i/fps
+    action?.(u,t,patient)
+    if(i)advanceMotion(actor,u,1/fps,t,false,0,0)
+    if(u.moving)actor.step=i/count
+    solvePose(actor,u,u.moving?0:t,2,true)
+    if(!actor.palette.every(Number.isFinite))throw Error('Invalid '+name+' frame '+i)
+    frames.push([...actor.palette])
+  }
+  if(!action)frames[count]=frames[0]
+  clips.push({name,fps,frames})
+}
+
+bake('Idle',48,8)
+bake('Walk',32,0,{moving:1.34})
+bake('Run',24,0,{moving:6.4,sprinting:true})
+bake('Crouch',32,8,{crouch:true})
+bake('Creep',28,0,{crouch:true,moving:2.25})
+bake('Aim',24,4,{aim:true})
+bake('Low aim',24,4,{crouch:true,aim:true})
+bake('Down',28,.9,{},u=>{u.hp=0})
+bake('Reload',44,RELOAD,{},(u,t)=>{u.reload=Math.max(0,RELOAD-t)})
+bake('Vault',30,1,{},(u,t)=>{u.vault=t<VAULT_TIME?{elapsed:t}:null})
+bake('Melee',20,KNIFE_TIME,{},(u,t)=>{u.melee=Math.max(0,KNIFE_TIME-t)})
+bake('Optics',22,1.6,{},(u,t)=>{u.zoom=t<1.2?3:0})
+bake('Medic',40,2.4,{},(u,t,p)=>{p.reviver=t<1.9?u.id:null})
+process.stdout.write(JSON.stringify(clips))

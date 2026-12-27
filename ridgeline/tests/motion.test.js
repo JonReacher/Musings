@@ -1,0 +1,215 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {Group,Matrix4,Vector3} from 'three'
+import {decodeUniform} from '../src/rig.js'
+import {resetMotion,advanceMotion,solvePose} from '../src/motion.js'
+import {eye,KNIFE_TIME,RELOAD,VAULT_TIME} from '../src/combat.js'
+import {height} from '../src/world.js'
+
+const rig=decodeUniform(readFileSync(new URL('../assets/alpine-soldier.glb',import.meta.url)))
+const bind=i=>new Vector3().fromArray(rig.bind,i*3)
+const skin=(a,i)=>new Matrix4().set(...a.palette.subarray(i*12,i*12+12),0,0,0,1)
+const joint=(a,i,v=bind(i))=>v.applyMatrix4(skin(a,i))
+const scale=.956
+
+function pose(props={},flat=true){
+  const u={id:0,hp:60,side:0,role:'leader',x:0,z:0,yaw:0,pitch:0,moving:0,...props}
+  const a={rig,palette:new Float32Array(rig.size),root:new Group(),sim:{units:[u],friendlies:[u]},
+    blade:new Group(),sling:new Group(),binoculars:new Group()}
+  a.root.scale.setScalar(scale)
+  resetMotion(a,0)
+  advanceMotion(a,u,0,0,true,u.x,u.z)
+  solvePose(a,u,0,0,flat)
+  return a
+}
+function next(a,props,t,flat=true){
+  const u=Object.assign(a.sim.units[0],props)
+  advanceMotion(a,u,1/60,t,false,u.x,u.z)
+  solvePose(a,u,t,0,flat)
+}
+function checkBones(a){
+  assert(a.palette.every(Number.isFinite))
+  for(let i=0;i<a.palette.length/12;i++)assert(Math.abs(skin(a,i).determinant()-1)<1e-5)
+  for(const i of [7,8,11,12,14,15,18,19]){
+    const length=bind(i).distanceTo(bind(i+1))
+    assert(Math.abs(joint(a,i).distanceTo(joint(a,i+1))-length)<1e-5,'bone '+i)
+  }
+}
+function sole(a,i,z=0){
+  const p=bind(i)
+  return joint(a,i,p.set(p.x,0,p.z+z))
+}
+
+test('low ready and aimed crouch lead with a planted foot, weight forward and trailing heel up',()=>{
+  for(const aim of [false,true]){
+    const a=pose({crouch:true,aim}),hip=joint(a,0),head=joint(a,5)
+    assert(hip.y>.65&&hip.y<.8)
+    assert(head.z<hip.z-.36)
+    assert(joint(a,20).z-joint(a,16).z>.68)
+    assert(joint(a,15).y-joint(a,19).y>.16)
+    assert(joint(a,19).y>.19)
+    assert(Math.abs(sole(a,16).y)<1e-5)
+    assert(Math.abs(sole(a,20,-.226).y)<1e-5)
+    assert(sole(a,20,.094).y>.12)
+    assert(Math.abs(head.y*scale-eye(a.sim.units[0]))<.18)
+    assert(Math.hypot(head.x,head.z)*scale<.19)
+  }
+})
+
+test('both wrists follow the carbine and the aiming eye stays on the optic axis',()=>{
+  const back=bind(22).sub(new Vector3(...rig.muzzle)).normalize()
+  const right=new Vector3(0,1,0).cross(back).normalize()
+  const optic=bind(22).addScaledVector(back.clone().cross(right),.082).addScaledVector(back,-.325)
+  for(const crouch of [false,true])for(const pitch of [-.64,0,.68]){
+    const a=pose({aim:true,pitch,crouch,moving:crouch?1.35:2.25})
+    for(let frame=0;frame<48;frame++){
+      a.step=frame/48
+      solvePose(a,a.sim.units[0],frame/60,0,true)
+      for(const i of [9,13])assert(joint(a,i).distanceTo(joint(a,22,bind(i)))<1e-5)
+      const muzzle=joint(a,22,new Vector3(...rig.muzzle)),stock=joint(a,22)
+      const bore=muzzle.sub(stock).normalize()
+      assert(bore.angleTo(new Vector3(0,Math.sin(pitch),-Math.cos(pitch)))<.004)
+      const pupil=joint(a,5,new Vector3(.0315,1.724,-.154))
+      assert(pupil.sub(joint(a,22,optic.clone())).cross(bore).length()<.004)
+      checkBones(a)
+    }
+  }
+})
+
+test('forward, backward, side and diagonal strides keep planted boots still and knees separate',()=>{
+  for(const angle of [0,Math.PI,Math.PI/2,-Math.PI/2,.8,-.8])for(const crouch of [false,true]){
+    const speed=1.35,a=pose({moving:speed,crouch})
+    let last=null,checks=0
+    for(let i=1;i<=210;i++){
+      const t=i/60,x=t*speed*Math.sin(angle),z=-t*speed*Math.cos(angle)
+      next(a,{x,z},t)
+      assert(joint(a,15).distanceTo(joint(a,19))>.16)
+      assert(joint(a,16).distanceTo(joint(a,20))>.13)
+      const planted=i>60&&a.step>.08&&a.step<.18
+      const origin=new Vector3(x,0,z)
+      const toe=sole(a,16,-.226).multiplyScalar(scale).add(origin)
+      const heel=sole(a,16,.094).multiplyScalar(scale).add(origin)
+      if(planted&&last){
+        // The heel rocks down first. Once flat, the boot rolls onto the toe.
+        const drift=Math.min(toe.distanceTo(last.toe),heel.distanceTo(last.heel))
+        assert(Math.abs(Math.min(toe.y,heel.y))<.001)
+        assert(drift<.001,'stance drift '+drift)
+        checks++
+      }
+      last=planted?{toe,heel}:null
+    }
+    assert(checks>4)
+  }
+})
+
+test('boots meet sloping terrain at every mesh detail and changing detail preserves posture',()=>{
+  for(const [x,z,yaw] of [[-3,14,.4],[35,34,1.6],[-51,-42,-.9],[52,31,2.8]]){
+    const a=pose({x,z,yaw,crouch:true},false)
+    for(const p of [sole(a,16),sole(a,20,-.226)]){
+      p.multiplyScalar(scale).applyAxisAngle(new Vector3(0,1,0),-yaw)
+      assert(Math.abs(height(x+p.x,z+p.z)-height(x,z)-p.y)<.027)
+    }
+    const before=a.palette.slice()
+    solvePose(a,a.sim.units[0],0,2)
+    assert.deepEqual(a.palette,before)
+  }
+})
+
+test('the support glove travels with the removed magazine while the firing hand stays on the grip',()=>{
+  for(const crouch of [false,true]){
+    let grip
+    for(const t of [.21,.35,.42,.5,.66,.79]){
+      const a=pose({reload:RELOAD*(1-t),crouch})
+      const delta=skin(a,23).invert().multiply(skin(a,9))
+      if(grip)assert(delta.elements.every((v,i)=>Math.abs(v-grip.elements[i])<1e-5))
+      grip=delta
+      assert(joint(a,13).distanceTo(joint(a,22,bind(13)))<1e-5)
+      const travel=joint(a,23).distanceTo(joint(a,22,bind(23)))
+      assert(t>.3&&t<.7?travel>.1:travel<.001)
+    }
+  }
+})
+
+test('actions, vault touchdown, falling and recovery blend without a one-frame joint jump',()=>{
+  const a=pose()
+  const seen=new Set()
+  let prev
+  for(let f=0;f<600;f++){
+    const t=f/60
+    const vault=t>=3&&t<3+VAULT_TIME?{elapsed:t-3}:null
+    next(a,{crouch:t<1||t>=8,aim:t>=.4&&t<1.3,zoom:t>1.6&&t<2.6?3:0,
+      vault,melee:t>=4?Math.max(0,KNIFE_TIME+4-t):0,hp:t>=5&&t<7?0:60},t)
+    checkBones(a)
+    if(a.blade.visible)seen.add('Melee')
+    if(a.binoculars.visible&&a.sling.visible)seen.add('Optics')
+    const points=Array.from({length:24},(_,j)=>joint(a,j))
+    if(prev)points.forEach((p,i)=>assert(p.distanceTo(prev[i])<.125,'joint '+i+' at '+t))
+    prev=points
+  }
+  assert.deepEqual([...seen],['Optics','Melee'])
+  assert(!a.blade.visible&&!a.binoculars.visible&&!a.sling.visible)
+})
+
+test('a casualty interrupts a partially completed action without snapping the limbs to rest',()=>{
+  for(const action of [{reload:RELOAD*.5,crouch:true},{melee:KNIFE_TIME*.5},{vault:{elapsed:VAULT_TIME*.5}}]){
+    const a=pose(action)
+    let prev=Array.from({length:24},(_,j)=>joint(a,j))
+    for(let frame=1;frame<=55;frame++){
+      next(a,{hp:0,dead:true,melee:0,reload:0,vault:null},frame/60)
+      const points=prev.map((p,j)=>joint(a,j))
+      assert(points.every((v,j)=>v.distanceTo(prev[j])<.12))
+      prev=points
+    }
+    assert(joint(a,5).y<.4)
+  }
+})
+
+test('the freed scout unfolds their arms into an opposing arm swing',()=>{
+  const a=pose({side:3,crouch:true})
+  assert(joint(a,9).distanceTo(joint(a,13))<.14)
+  a.sim.saved=true
+  for(let f=1;f<65;f++)next(a,{crouch:false,moving:3.95,z:-3.95*f/60},f/60)
+  for(const t of [0,.5]){
+    a.step=t
+    solvePose(a,a.sim.units[0],1,0,true)
+    const arms=joint(a,9).z-joint(a,13).z,legs=joint(a,16).z-joint(a,20).z
+    assert(arms*legs<0)
+    checkBones(a)
+  }
+})
+
+test('small stationary scans turn above planted feet, then both feet follow a large turn',()=>{
+  const a=pose({crouch:true}),up=new Vector3(0,1,0)
+  const foot=i=>joint(a,i).applyAxisAngle(up,-a.yaw)
+  const left=foot(16),right=foot(20)
+  for(let frame=1;frame<=120;frame++){
+    const previous=foot(20)
+    next(a,{yaw:frame<30?.29:Math.PI},frame/60)
+    assert(foot(20).distanceTo(previous)<.18)
+    if(frame<30){
+      assert(foot(16).distanceTo(left)<1e-5)
+      assert(foot(20).distanceTo(right)<1e-5)
+    }
+  }
+  assert(foot(16).z>.08&&foot(20).z<-.45)
+})
+
+test('medic and rescue gestures sling the rifle clear of the lead knee',()=>{
+  const a=pose()
+  const patient={reviver:0}
+  a.sim.friendlies.push(patient)
+  for(let frame=1;frame<=100;frame++){
+    if(frame===51){
+      patient.reviver=null
+      a.sim.release={helper:0}
+    }
+    next(a,{},frame/60)
+    if(frame<35)continue
+    assert(a.sling.visible&&a.sling.scale.y>.04)
+    const muzzle=joint(a,22,new Vector3(...rig.muzzle)),knee=joint(a,15)
+    assert(muzzle.y>.04&&Math.min(muzzle.x,joint(a,22).x)-knee.x>.32)
+    assert(joint(a,9).distanceTo(joint(a,13))<.24)
+    assert(joint(a,8).distanceTo(knee)>.14)
+  }
+})

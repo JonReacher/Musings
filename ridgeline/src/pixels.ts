@@ -12,7 +12,24 @@ const FIR_QUARTER:i32=FIR_HALF+512*512*4
 const FIR_EIGHTH:i32=FIR_QUARTER+256*256*4
 const TURF_HALF:i32=FIR_EIGHTH+128*128*4
 const TURF_QUARTER:i32=TURF_HALF+256*256*4
-const RGB:i32=TURF_QUARTER+128*128*4
+// The six field atlas pages follow the scenery mip chains. Keep their
+// mipmaps independent so a receding face never samples the next uniform.
+const FIELD:i32=TURF_QUARTER+128*128*4
+const FIELD_MIP:i32=FIELD+6*512*512*4
+const PAGE_MIP:i32=(256*256+128*128+64*64+32*32)*4
+const RGB:i32=FIELD_MIP+6*PAGE_MIP
+let fieldReady:bool=false
+export function fieldAddress():i32{return FIELD}
+export function prepareField():void{
+  for(let layer=0;layer<6;layer++){
+    let src=FIELD+(layer<<20),dst=FIELD_MIP+layer*PAGE_MIP
+    for(let n=256;n>=32;n>>=1){
+      mip(src,dst,n,false)
+      src=dst;dst+=n*n*4
+    }
+  }
+  fieldReady=true
+}
 let DEPTH:i32=0
 let width:i32=0
 let height:i32=0
@@ -331,12 +348,88 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   return f32x4.add(f32x4.add(xy,f32x4.mul(float4(c),z)),float4(d))
 }
 
+// Interpolate display-space vertex lighting across cloth and skin instead
+// of assigning a whole triangle the first corner's colour. The channel
+// weights use 128 for white, leaving room for sunlit fabric above unity.
+@inline function illuminate(tex:u32,r:f32,g:f32,b:f32):u32{
+  const red=min<u32>(255,((tex&255)*u32(r))>>7)
+  const green=min<u32>(255,((tex>>8&255)*u32(g))>>7)
+  const blue=min<u32>(255,((tex>>16&255)*u32(b))>>7)
+  return 0xff000000|red|(green<<8)|(blue<<16)
+}
+
+function dressed(layer:i32,ca:u32,cb:u32,cc:u32,
+    ax:f32,ay:f32,az:f32,au:f32,av:f32,bx:f32,by:f32,bz:f32,bu:f32,bv:f32,
+    cx:f32,cy:f32,cz:f32,cu:f32,cv:f32,area:f32,fog:u32):void{
+  const iy=rounded(ay),jy=rounded(by),ky=rounded(cy)
+  const y0=max(0,min(iy,min(jy,ky))),y1=min(height,max(iy,max(jy,ky)))
+  if(y0>=y1)return
+  const dx1=bx-ax,dx2=cx-ax,dy1=by-ay,dy2=cy-ay
+  const inv:f32=1./area
+  const ux=dy2*inv,vx=-dy1*inv,uy=-dx2*inv,vy=dx1*inv
+  const dzdx=(bz-az)*ux+(cz-az)*vx,dzdy=(bz-az)*uy+(cz-az)*vy
+  const dudx=(bu-au)*ux+(cu-au)*vx,dudy=(bu-au)*uy+(cu-au)*vy
+  const dvdx=(bv-av)*ux+(cv-av)*vx,dvdy=(bv-av)*uy+(cv-av)*vy
+  const ar=f32(ca&255),ag=f32(ca>>8&255),ab=f32(ca>>16&255)
+  const br=f32(cb&255)-ar,bg=f32(cb>>8&255)-ag,bb=f32(cb>>16&255)-ab
+  const cr=f32(cc&255)-ar,cg=f32(cc>>8&255)-ag,bl=f32(cc>>16&255)-ab
+  const rx=br*ux+cr*vx,gx=bg*ux+cg*vx,bxStep=bb*ux+bl*vx
+  const ry=br*uy+cr*vy,gy=bg*uy+cg*vy,byStep=bb*uy+bl*vy
+  const sx1=dx1/dy1,sx2=dx2/dy2,sx3=(cx-bx)/(cy-by)
+  const textured=layer>=0&&layer<6&&fieldReady
+  let page:i32=0,size:i32=1
+  let swatch:u32=0xffffffff
+  if(textured){
+    // Estimate the UV footprint from the local gradients at vertex A.
+    const d:f32=1./az
+    const footprint=max(max(Mathf.abs(dudx-au*d*dzdx),Mathf.abs(dudy-au*d*dzdy)),
+      max(Mathf.abs(dvdx-av*d*dzdx),Mathf.abs(dvdy-av*d*dzdy)))*d*512.
+    const shift=footprint<1.8?0:footprint<3.6?1:footprint<7.2?2:footprint<14.4?3:4
+    size=512>>shift
+    page=shift==0?FIELD+(layer<<20):FIELD_MIP+layer*PAGE_MIP+
+         (shift==1?0:shift==2?262144:shift==3?327680:344064)
+  }else if(layer>=0){
+    swatch=layer==0?0xff49695c:layer==1?0xff585e50:layer==2?0xff4e6881:
+      layer==3?0xff5c7aa9:layer==4?0xff3b524f:0xffe8e8e8
+  }
+  for(let y=y0;y<y1;y++){
+    const ys=f32(y)+.5,dy=ys-ay
+    let a:f32,b:f32
+    if((iy<=y)!=(jy<=y)){
+      a=ax+dy*sx1;b=(iy<=y)!=(ky<=y)?ax+dy*sx2:bx+(ys-by)*sx3
+    }else{a=ax+dy*sx2;b=bx+(ys-by)*sx3}
+    const ix=rounded(a),jx=rounded(b)
+    const left=max(0,min(ix,jx)),end=min(width,max(ix,jx))
+    if(left>=end)continue
+    const dx=f32(left)+.5-ax,stop=(y*width+end)<<2
+    let z=az+dy*dzdy+dx*dzdx,u=au+dy*dudy+dx*dudx,v=av+dy*dvdy+dx*dvdx
+    let r=ar+dx*rx+dy*ry,g=ag+dx*gx+dy*gy,blue=ab+dx*bxStep+dy*byStep
+    for(let i=(y*width+left)<<2;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx,r+=rx,g+=gx,blue+=bxStep){
+      if(z<=load<f32>(DEPTH+i))continue
+      if(textured){
+        const scale=f32(size)/z
+        const s=min(size-1,max(0,i32(u*scale))),t=min(size-1,max(0,i32(v*scale)))
+        swatch=load<u32>(page+((s+t*size)<<2))
+      }
+      const color=illuminate(swatch,r,g,blue)
+      store<f32>(DEPTH+i,z)
+      store<u32>(RGB+i,fog?mix(color,haze,fog):color)
+    }
+  }
+}
+
 export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32):void{
   const iy=rounded(ay),jy=rounded(by),ky=rounded(cy)
   const y0=max(0,min(iy,min(jy,ky))),y1=min(height,max(iy,max(jy,ky)))
   if(y0>=y1)return
   const dx1:f32=bx-ax,dx2:f32=cx-ax,dy1:f32=by-ay,dy2:f32=cy-ay,area:f32=dx1*dy2-dy1*dx2
   if(Mathf.abs(area)<.1)return
+  if(mode>=16){
+    // Only near-plane clipped triangles enter here from the JS wrapper.
+    const tint=(color&0xfefefe)>>1
+    dressed(mode-17,tint,tint,tint,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv,area,0)
+    return
+  }
   const inv:f32=1./area
   const dzdx:f32=((bz-az)*dy2-(cz-az)*dy1)*inv,dzdy:f32=((cz-az)*dx1-(bz-az)*dx2)*inv
   const dudx:f32=((bu-au)*dy2-(cu-au)*dy1)*inv,dudy:f32=((cu-au)*dx1-(bu-au)*dx2)*inv
@@ -445,7 +538,7 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
 // One cached draw buffer per mesh, a shared projection buffer at its tail.
 // The CPU side owns the memory and sends only changed animation buffers.
 @inline function matrix(col:i32):f32{return load<f32>(4096+(col<<2))}
-@inline function surfaceColor(kind:i32,src:i32,normal:i32):u32{
+@inline function surfaceColor(kind:i32,src:i32,normal:i32,gain:f32=255):u32{
   const a=load<f32>(normal),b=load<f32>(normal+4),c=load<f32>(normal+8)
   const x=matrix(16)*a+matrix(20)*b+matrix(24)*c
   const y=matrix(17)*a+matrix(21)*b+matrix(25)*c
@@ -453,9 +546,9 @@ export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32,
   const l:f32=max<f32>(0,kind==2?-.49*x+.76*y-.52*z:.3564*x+.1892*y-.9149*z)
   const sky:f32=(kind==2?.65:.71)+y*.19,spot:f32=.85*l*matrix(31)+.075
   const glint:f32=kind==2?4:0
-  const r:u32=min<u32>(255,u32(load<f32>(src)*(sky*.84+spot)*255+glint))
-  const g:u32=min<u32>(255,u32(load<f32>(src+4)*(sky*.935+spot*.787)*255+glint))
-  const bl:u32=min<u32>(255,u32(load<f32>(src+8)*(sky*1.055+spot*.56)*255+glint))
+  const r:u32=min<u32>(255,u32(load<f32>(src)*(sky*.84+spot)*gain+glint))
+  const g:u32=min<u32>(255,u32(load<f32>(src+4)*(sky*.935+spot*.787)*gain+glint))
+  const bl:u32=min<u32>(255,u32(load<f32>(src+8)*(sky*1.055+spot*.56)*gain+glint))
   return 0xff000000|(bl<<16)|(g<<8)|r
 }
 
@@ -566,6 +659,15 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       store<f32>(dest+16,x*q);store<f32>(dest+20,z*q)
     }
   }
+  // Field vertices share the existing projection scratch. The SIMD flat
+  // projection uses 16 of the 24 bytes per vertex, including scalar tails.
+  const field=mode==0&&kind!=0&&grain!=0
+  const lights=scratch+n*16
+  if(field){
+    for(let k=0;k<n;k++){
+      store<u32>(lights+k*4,surfaceColor(kind,colors+12*k,colors+12*(n+k),128))
+    }
+  }
   // Small meshes cost less to draw directly than to scan the depth buffer.
   const cols=ASC_FEATURE_SIMD&&(mode==1||mode==2)&&length>(width*height>>8)?depthTiles():0
   let clipped:i32=0
@@ -588,6 +690,16 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     if(mode==0){
       if(rounded(y1)==rounded(y2)&&rounded(y2)==rounded(y3))continue
       if(rounded(x1)==rounded(x2)&&rounded(x2)==rounded(x3))continue
+      if(field){
+        const ib=load<i32>(src+4),ic=load<i32>(src+8)
+        const va=grain+12*vid,vb=grain+12*ib,vc=grain+12*ic
+        const fog=kind==2?0:min<i32>(158,max(0,rounded((3./(z1+z2+z3)-2.)*.87)))
+        dressed(i32(load<f32>(va+8)),load<u32>(lights+vid*4),load<u32>(lights+ib*4),load<u32>(lights+ic*4),
+          x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
+          x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+4)*z2,
+          x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3,area,fog)
+        continue
+      }
       shade=kind?surfaceColor(kind,colors+12*vid,colors+12*(n+vid)):load<u32>(colors+(j/3)*4)
       if(kind!=2){
         const d:f32=3./(z1+z2+z3)
