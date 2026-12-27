@@ -76,9 +76,14 @@ SETUP = """({backend,quality,studio})=>{
     if(pose==='reload')u.reload=2.15*(1-phase)
     if(pose==='melee')u.melee=.72*(1-phase)
     if(pose==='hit')u.hit=.55*(1-phase)
-    if(pose==='vault'){
-      u.vault={start:{x:0,z:15.5},end:{x:0,z:13.5},elapsed:.7*phase,lift:.67}
-      u.lift=.67*4*phase*(1-phase)
+    if(pose==='vault'&&phase<1){
+      // Rotate a real crossing around the subject so the field camera and
+      // lighting match the other poses at any angle and point in the arc.
+      const path=s.world.vaultPath({x:7.35,z:15.81},0)
+      const progress=phase*phase*(3-2*phase),distance=path.start.z-path.end.z
+      const point=t=>({x:u.x+Math.sin(yaw)*t*distance,z:u.z-Math.cos(yaw)*t*distance})
+      u.vault={start:point(-progress),end:point(1-progress),elapsed:.7*phase,lift:path.lift}
+      u.lift=path.lift*4*phase*(1-phase)
     }
     s.release=pose==='rescue'?{helper:u.id,side:0,elapsed:phase*2}:null
     if(pose==='medic')Object.assign(p,{reviver:u.id,revive:phase*5})

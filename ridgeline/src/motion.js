@@ -19,7 +19,7 @@ export function resetMotion(a,id){
     x:0,z:0,yaw:0,dx:0,dz:-1,heading:0,pivot:1,pivotTo:0,atRest:false,
     move:0,speed:0,low:0,raise:0,hipFire:0,pitch:0,aimUntil:0,flash:0,recoil:0,discharge:0,flare:0,
     fall:0,dead:0,work:0,rescue:0,optics:0,landing:0,lift:0,jump:0,unarmed:0,relaxed:0,
-    vault:0,melee:0,reload:0,lunge:0,tuck:0,draw:0,rack:0})
+    vault:0,climb:0,cross:0,ledge:0,melee:0,reload:0,lunge:0,tuck:0,draw:0,rack:0})
 }
 
 function helping(sim,u){
@@ -63,6 +63,74 @@ function changeStep(a,low,starting){
   if(starting)a.step=(swing?0:.5)+feet.offset
   feet.start=starting
   feet.low=low
+}
+
+// A real path crosses a single wall or fence. Cache the obstacle frame
+// once, also for a replica assembled from a fresh snapshot every tick.
+function beginVault(a,path,cut){
+  const {start,end,lift}=path
+  const dx=end.x-start.x,dz=end.z-start.z,d=Math.hypot(dx,dz)
+  const x=dx/d,z=dz/d
+  let across=Math.abs(x)>Math.abs(z),wall=lift>1.51,half=wall?.29:.13
+  let cap=Math.min(height(start.x,start.z),height(end.x,end.z))+lift-.2
+  let rail=cap
+  for(const o of a.sim?.world?.solids||[]){
+    if(o.k!=='wall'&&o.k!=='fence')continue
+    const side=o.w<o.d,n=side?x:z
+    if(Math.abs(n)<.65)continue
+    const r=(side?o.w:o.d)*.5
+    const delta=side?end.x-o.x:end.z-o.z
+    const along=(side?end.z-o.z:end.x-o.x)-delta*(side?z:x)/n
+    if(Math.abs(delta*Math.sign(n)-r-.68)>.035||Math.abs(along)>(side?o.d:o.w)*.5+.03)continue
+    across=side;wall=o.k==='wall';half=r
+    // Match the rendered coping, rail and post heights in scenery.js.
+    const scale=o.s||1
+    cap=rail=o.y+(wall?1.506:1.21)*scale
+    if(!wall){
+      const foot=along-.17*a.root.scale.x/(side?x:-z)
+      const repeat=1.5*scale
+      const gap=Math.abs(foot-Math.round(foot/repeat)*repeat)
+      if(gap>.065*scale+.083+.17*Math.abs((side?z:x)/n))rail=o.y+.9825*scale
+    }
+    break
+  }
+  a.endX=end.x;a.endZ=end.z
+  a.climb=lift;a.cross=cut?a.vault:unit(path.elapsed/VAULT_TIME-.1)
+  a.vaultTop=cap;a.stepTop=rail;a.highWall=wall
+  a.vaultYaw=Math.atan2(x,-z)
+  const normal=Math.abs(across?x:z)
+  a.toEdge=(half+.68)/normal
+  a.closeTakeoff=1-ease(.365,.73,d*normal-2*half-.68)
+}
+
+function crossing(a,u,x,z,dt,cut){
+  const path=u.vault
+  if(path?.start&&path.end&&path.lift>0&&dist(path.start,path.end)>.35){
+    if(cut||!a.climb||Math.abs(a.endX-path.end.x)+Math.abs(a.endZ-path.end.z)>.1)beginVault(a,path,cut)
+    // Run continuously between 15 Hz snapshots, bounded by the reported
+    // phase so this also follows slow-motion input and delayed packets.
+    else a.cross=unit(clamp(a.cross+dt/VAULT_TIME,path.elapsed/VAULT_TIME-.11,path.elapsed/VAULT_TIME+.04))
+  }else if(a.climb){
+    if(a.cross>=.72)a.cross=unit(a.cross+dt/VAULT_TIME)
+    if(path||cut||a.cross>=1||!a.tuck)a.climb=a.lift=a.jump=a.vault=0
+  }
+  if(a.climb){
+    const f=a.cross
+    // Keep the authoritative lift in the simulation. The visible hips
+    // follow a lower arc while bent knees carry the boots over the top.
+    a.vaultWeight=!path&&f<.72?smooth(a.tuck):1
+    a.setback=.26*a.closeTakeoff*(ease(0,.11,f)-ease(.25,.45,f))*a.vaultWeight
+    const along=(x-a.endX)*sin(a.vaultYaw)-(z-a.endZ)*cos(a.vaultYaw)
+    a.plant=(along+a.toEdge)/a.root.scale.x+.056
+    a.ledge=ease(.59,.76,f)
+    const arc=sin(Math.PI*f)**1.18+.053*sin(TAU*f)**2
+    a.lift=(a.climb-.29)*arc*a.vaultWeight
+    a.jump=(ease(0,.39,f)-ease(.57,1,f))*a.vaultWeight
+    a.landing=ease(.78,1,f)
+  }else if(a.ledge){
+    const room=Math.hypot(x-a.endX,z-a.endZ)
+    a.ledge=1-ease(.025,.30,room)
+  }
 }
 
 // Advance even when skipping a distant mesh update. In particular, starting
@@ -124,6 +192,7 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
   a.jump=(ease(0,.4,a.vault)-ease(.57,1,a.vault))*smooth(a.tuck)
   a.landing=u.vault?ease(.76,.99,a.vault):Math.max(0,a.landing-dt*3.6)
   a.lift=lerp(a.lift,u.lift||0,action)
+  if(a.climb||a.ledge||u.vault?.start)crossing(a,u,x,z,dt,cut)
   a.lunge=(ease(.15,.42,a.melee)-ease(.52,.84,a.melee))*smooth(a.draw)
   a.flash=u.flash||0
   a.recoil*=Math.exp(-dt*14)
@@ -132,7 +201,7 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
   // A remote heading update can span a half-turn. Limit pivot speed
   // while the trailing boot is a full step away from the body.
   const turnLimit=dt*lerp(13.5,9.1,smooth(a.low))
-  a.yaw+=clamp(diff(u.yaw,a.yaw)*follow,-turnLimit,turnLimit)
+  a.yaw+=clamp(diff(a.climb?a.vaultYaw:u.yaw,a.yaw)*follow,-turnLimit,turnLimit)
   const c=cos(a.yaw),s=sin(a.yaw)
   const vx=x-a.x,vz=z-a.z,d=Math.sqrt(vx*vx+vz*vz)
   if(walking){
@@ -240,6 +309,7 @@ function terrain(a,flat){
   const dx=(height(a.x+.25,a.z)-h)*4
   const dz=(height(a.x,a.z+.25)-h)*4
   floorNormal.set(-dx*c-dz*s,1,dx*s-dz*c).normalize()
+  if(a.climb)floorNormal.lerp(up,a.jump).normalize()
   slope.setFromUnitVectors(up,floorNormal)
 }
 
@@ -291,7 +361,28 @@ function foot(a,body,j,side,low,move,run,roll,advance){
     z-=.247*a.lunge*(1-low)
     raise+=.073*sin(Math.PI*a.lunge)*(1-low)+.028*sin(Math.PI*a.work)
   }else pitch-=.44*a.lunge*(1-low)
-  if(a.jump){
+  if(rear&&a.ledge){
+    z-=.245*low*a.ledge*(1-ease(.35,1.14,Math.abs(diff(a.yaw-yaw,a.vaultYaw))))
+    raise+=.115*a.ledge*smooth(a.landing)
+  }
+  if(a.climb){
+    const f=a.cross
+    const tuck=(ease(0,.25,f)-ease(.69,1,f))*a.vaultWeight
+    const forward=rear?.34-.41*ease(.46,.76,f):.12-.30*ease(.25,.47,f)
+    x=lerp(x,side*.17,tuck);z=lerp(z,forward,tuck)
+    pitch=lerp(pitch,rear?-.64:-.16,tuck)
+    // Hold the lead sole on the obstacle as the body passes over it.
+    const plant=rear?0:(ease(.23,.42,f)-ease(.506,.64,f))*a.vaultWeight
+    if(plant){
+      z=lerp(z,clamp(a.plant,-.30,.25),plant)
+      pitch*=1-plant
+    }
+    z+=a.setback
+    const step=ease(.015,rear?.43:.30,f)-ease(rear?.706:.666,1,f)
+    const surface=(rear?a.vaultTop+.085:a.stepTop+.064-.062*plant)-height(a.x,a.z)
+    // Reach slightly below the root when planting on a downhill rail.
+    raise=Math.max(raise*(1-tuck)-.12*plant,(surface*step*a.vaultWeight-a.lift)/a.root.scale.x)
+  }else if(a.jump){
     const tuck=a.jump
     x=lerp(x,side*.18,tuck);z=lerp(z,rear?.44:-.12,tuck)
     raise+=tuck*(rear?.21:.43)
@@ -361,6 +452,7 @@ function legs(a,body,low,move,run,work,roll,cycle){
   // Keep the hips over the planted boot and the sight picture level.
   const shift=.013+.252*low+.071*run-(.005*low+.003*advance)*move-.086*a.pitch-.125*a.lunge*(1-low)-.092*transfer
   position[0].set(-.012-.035*low*(1-move)-(.024+.012*low)*sway,lerp(hips,.225,drop),shift)
+  if(a.climb)position[0].z+=a.setback
   // In the resting carry the weight settles on the rear leg, with a
   // small opposing bank of the shoulders. Both feet stay planted.
   if(a.relaxed)position[0].addScaledVector(v.set(.046,-.009,.018),a.relaxed)
@@ -485,6 +577,11 @@ function rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire){
     carbine.lerp(v.set(.0025,-.082,.178).applyQuaternion(q).add(eyePoint),aim)
     gunQ.slerp(q,Math.max(aim,hipFire))
   }
+  if(a.climb&&a.highWall&&a.cross<.34){
+    // Briefly tip the bore over the wall with both hands still on it.
+    const check=(ease(0,.10,a.cross)-ease(.13,.34,a.cross))*a.vaultWeight
+    gunQ.premultiply(angles(q,.31*check,.14*check,0))
+  }
   if(a.recoil){
     gunQ.multiply(angles(q,.055*a.recoil,0,.012*a.recoil))
     carbine.z+=.03*a.recoil
@@ -606,7 +703,8 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
 // instead of matrices avoids shortening limbs halfway through a stance change.
 export function solvePose(a,u,time,level,flat=false){
   const body=skeleton(a.rig),palette=a.palette
-  const low=smooth(a.low)*(1-.72*a.jump),move=smooth(a.move),work=smooth(a.work)
+  const low=a.climb?lerp(smooth(a.low),.48,a.jump):smooth(a.low)*(1-.72*a.jump)
+  const move=smooth(a.move),work=smooth(a.work)
   const lowered=Math.max(work,smooth(a.optics),sin(Math.PI*a.melee)*smooth(a.draw),
     (ease(0,.18,a.reload)-ease(.82,1,a.reload))*smooth(a.rack),
     (ease(0,.3,a.vault)-ease(.68,1,a.vault))*smooth(a.tuck))

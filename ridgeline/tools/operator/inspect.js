@@ -1,8 +1,9 @@
 import {View} from '../../src/view.js'
 import {defaultMap,height,clamp,lerp} from '../../src/world.js'
 import {Mission} from '../../src/sim.js'
-import {eye,RELOAD,VAULT_TIME,KNIFE_TIME} from '../../src/combat.js'
+import {advanceVault,eye,RELOAD,VAULT_TIME,KNIFE_TIME} from '../../src/combat.js'
 import {resetActor} from '../../src/infantry.js'
+import {advanceMotion,solvePose} from '../../src/motion.js'
 import {Vector3} from 'three'
 
 const $=s=>document.getElementById(s)
@@ -22,6 +23,10 @@ const actions=[
 let turn=46,tilt=10,zoom=1,focus=0,orbit=false,paused=false,speed=1,elapsed=0
 let mode='low',actor,u,live=false,dirty=true,drag=null,showUI=!testing,last=0
 const home={x:0,z:14.5},input={yaw:Math.PI,pitch:0,aim:false}
+// The second crossing starts exactly where the first one ends. Both use the
+// First Light fence and the same clearance and travel time as the mission.
+const north=s.world.vaultPath({x:7.35,z:15.81},0)
+const south=s.world.vaultPath(north.end,Math.PI)
 const clean={x:-79,z:-79,lift:0,moving:0,crouch:false,pitch:0,yaw:0,hit:0,flash:0,aim:false,melee:0,zoom:0,vault:null,reload:0,sprinting:false,dead:false,hp:100,reviver:null}
 for(const x of s.units)Object.assign(x,clean)
 s.saved=false
@@ -69,6 +74,10 @@ function roster(who){
 }
 function pose(key){
  if(!buttons[key]||buttons[key].disabled)return
+ if(key==='vault'||mode==='vault'){
+  resetActor(actor,u.id)
+  Object.assign(u,home)
+ }
  mode=key
  elapsed=0
  if(paused){
@@ -85,13 +94,19 @@ function apply(t){
    reload:a==='reload'?Math.max(0,RELOAD-t%(RELOAD+.94)):0,melee:a==='knife'?Math.max(0,KNIFE_TIME-t%(KNIFE_TIME+.69)):0,
    hp:a==='down'?0:70,hit:a==='hit'?Math.max(0,.55-t%1.55):0,hurtAngle:u.yaw+.45,
    flash:a==='fire'&&t%1.85<.54?Math.max(0,.084-t%1.85%.156):0})
- const vt=t%(VAULT_TIME+1.04)
- u.vault=a==='vault'&&vt<VAULT_TIME?{elapsed:vt,lift:.67}:null
- u.lift=u.vault?.67*4*vt/VAULT_TIME*(1-vt/VAULT_TIME):0
+ u.vault=null
+ u.lift=0
  s.release=a==='rescue'?{helper:u.id,side:0,elapsed:t%2}:null
  p.reviver=a==='medic'?u.id:null
  p.revive=t%5
  s.saved=u.side===3&&a!=='crouch'
+}
+function crossing(t){
+ const duration=VAULT_TIME+1.95,pass=Math.floor(t/duration),time=t%duration
+ u.vault={...(pass%2?south:north)}
+ advanceVault(u,time)
+ const rotate=clamp((time-VAULT_TIME-.38)/1.08,0,1)
+ u.yaw=(pass+rotate*rotate*(3-2*rotate))*Math.PI
 }
 const head=new Vector3()
 let cy=0,closer=0,off=0,sight=1
@@ -114,18 +129,23 @@ function render(dt,opts){
   if(orbit&&!paused)turn=(turn+dt*21)%360
   elapsed+=dt
  }
- const yaw=u.yaw=(opts?.heading??turn)*Math.PI/180
- const pan=yaw-turn*Math.PI/180
+ const vault=mode==='vault'&&!opts?.state
+ u.yaw=(opts?.heading??turn)*Math.PI/180
+ apply(elapsed)
+ if(vault)crossing(elapsed)
+ if(opts?.state)Object.assign(u,opts.state)
+ const yaw=u.yaw,pan=(vault?0:yaw)-turn*Math.PI/180
  input.yaw=Math.PI+pan
  const elevation=tilt*Math.PI/180
- apply(elapsed)
- if(opts?.state)Object.assign(u,opts.state)
- // Orbit only the model. Leave posture, hands and interactions to the game.
- actor.yaw=actor.heading=actor.pivotTo=yaw
- actor.pivot=1
+ // At the fence the character turns on planted boots and the camera orbits
+ // the whole scene. In the open the ground stays still under a rotating rig.
+ if(!vault){
+  actor.yaw=actor.heading=actor.pivotTo=yaw
+  actor.pivot=1
+ }
  // Give the solver the travelled distance even when previewing in place.
  // A tracking shot already moves the unit through the world.
- if(!opts?.track){
+ if(!vault&&!opts?.track){
   const travel=opts?.phase==null?u.moving*dt:0
   const feet=actor.feet,s=Math.sin(yaw),c=Math.cos(yaw)
   actor.x=feet.x=u.x-s*travel
@@ -140,21 +160,30 @@ function render(dt,opts){
    feet.startYaw=yaw
   }
  }
- const d=opts?.distance??Math.max(1.33,4.18*v.canvas.height/800)
- const low=mode==='down'?.43:mode==='medic'||mode==='rescue'?.66:u.crouch?.735:mode==='vault'?1.05:.912
+ const d=opts?.distance??(vault?3.04:Math.max(1.33,4.18*v.canvas.height/800))
+ const low=mode==='down'?.43:mode==='medic'||mode==='rescue'?.66:u.crouch?.735:vault?1.31:.912
  let fx=0,fy=low,fz=0
+ // During a crossing the helmet can travel further than the portrait lens
+ // sees in a single frame. Solve its position before placing the camera.
+ // Rendering at the same timestamp avoids advancing the animation twice.
+ if(focus&&vault){
+  v.clock+=dt
+  advanceMotion(actor,u,dt,v.clock,snap,u.x,u.z)
+  solvePose(actor,u,v.clock,0)
+  dt=0
+ }
  if(focus&&actor.lastTime>=0){
   const j=15,b=60,m=actor.palette,bind=actor.rig.bind
   for(let r=0;r<3;r++)head.setComponent(r,m[b+4*r]*bind[j]+m[b+4*r+1]*bind[j+1]+m[b+4*r+2]*bind[j+2]+m[b+4*r+3])
   head.multiplyScalar(actor.root.scale.x)
-  fx=head.x*Math.cos(yaw)-head.z*Math.sin(yaw)
-  fz=head.z*Math.cos(yaw)+head.x*Math.sin(yaw)
-  fy=head.y+(focus===2?.026:-.232)
+  fx=head.x*Math.cos(actor.yaw)-head.z*Math.sin(actor.yaw)
+  fz=head.z*Math.cos(actor.yaw)+head.x*Math.sin(actor.yaw)
+  fy=head.y+(focus===2?.026:-.232)+(vault?actor.lift:0)
  }
  const mobile=showUI&&innerWidth<=820
  const display=showUI?(mobile?.85:.944):1
  const aspect=Math.min(1,v.camera.aspect/(focus===2?.94:focus===1?.91:.885))
- const framing=mode==='vault'?2.85:mode==='down'?2.83:u.crouch?1.93:2.33
+ const framing=vault?3.24:mode==='down'?2.83:u.crouch?1.93:2.33
  const target=opts?.span??((focus===0?framing:focus===1?1.15:.51)/zoom/display/aspect)
  if(opts?.center!=null)fy=opts.center
  if(opts?.offset!=null)fx=opts.offset
@@ -162,9 +191,10 @@ function render(dt,opts){
    const lean=opts?.lead??(u.crouch?.218:.056)
    fx=Math.sin(yaw)*lean;fz=-Math.cos(yaw)*lean
  }
- cy=lerp(cy,fy,update)
- off=lerp(off,fx,update)
- closer=lerp(closer,fz,update)
+ const follow=focus&&vault?1:update
+ cy=lerp(cy,fy,follow)
+ off=lerp(off,fx,follow)
+ closer=lerp(closer,fz,follow)
  sight=lerp(sight,target,update)
  const shift=showUI&&!mobile?Math.max(0,.5*285/innerHeight):0
  p.x=u.x+off+shift*sight*Math.cos(pan)+d*Math.sin(pan)

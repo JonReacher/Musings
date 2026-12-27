@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs'
 import {Group,Matrix4,Vector3} from 'three'
 import {decodeUniform} from '../src/rig.js'
 import {resetMotion,advanceMotion,solvePose} from '../src/motion.js'
-import {eye,KNIFE_TIME,RELOAD,VAULT_TIME} from '../src/combat.js'
-import {height} from '../src/world.js'
+import {advanceVault,eye,KNIFE_TIME,RELOAD,VAULT_TIME} from '../src/combat.js'
+import {defaultMap,height,World} from '../src/world.js'
 
 const rig=decodeUniform(readFileSync(new URL('../assets/alpine-soldier.glb',import.meta.url)))
 const bind=i=>new Vector3().fromArray(rig.bind,i*3)
@@ -249,6 +249,46 @@ test('vaulting keeps both grips and a knife strike keeps the support hand on the
       for(const j of knife?[9]:[9,13])assert(joint(a,j).distanceTo(joint(a,22,bind(j)))<1e-5)
     }
   }
+})
+
+test('First Light vaults plant the lead boot on the wall, fence rail or post, then land on it',()=>{
+  const world=new World(defaultMap())
+  // At the same fence a northbound left foot lands on a rail. The
+  // reverse crossing puts that boot directly above the taller post.
+  for(const [x,z,yaw,top] of [
+    [7,7.08,0,height(7,6)+1.506],
+    [7.35,15.81,0,height(9,15)+.9825],
+    [7.35,14.19,Math.PI,height(9,15)+1.21]
+  ]){
+    const a=pose({x,z,yaw},false),u=a.sim.units[0]
+    a.sim.world=world
+    a.sim.coop=true
+    const path=u.vault=world.vaultPath(u,yaw)
+    assert(path)
+    let planted
+    for(let f=0;f<=48;f++){
+      if(f&&u.vault)advanceVault(u,1/60)
+      const lift=u.lift
+      next(a,{},f/60,false)
+      assert.equal(u.lift,lift)
+      for(const j of [9,13])assert(joint(a,j).distanceTo(joint(a,22,bind(j)))<1e-5)
+      if(f>=19&&f<=21){
+        const solePoint=sole(a,16,-.055).multiplyScalar(scale).applyAxisAngle(new Vector3(0,1,0),-a.yaw)
+        solePoint.add(new Vector3(u.x,height(u.x,u.z)+.005+a.lift,u.z))
+        assert(solePoint.y>=top&&solePoint.y<top+.025)
+        if(planted)assert(solePoint.distanceTo(planted)<.002)
+        planted=solePoint
+      }
+      if(f===42){
+        assert(a.lift<.01&&sole(a,16).y<.02)
+        assert(sole(a,20,-.226).y>.05)
+      }
+    }
+    assert.equal(u.vault,null)
+    assert.equal(u.z,path.end.z)
+  }
+  const p={x:7,z:7.08}
+  checkBones(pose({vault:{start:p,end:p,elapsed:.31,lift:1}}))
 })
 
 test('actions, vault touchdown, falling and recovery blend without a one-frame joint jump',()=>{

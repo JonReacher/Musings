@@ -5,10 +5,12 @@ import {readFileSync} from 'node:fs'
 import {Object3D} from 'three'
 import {decodeUniform} from '../../src/rig.js'
 import {resetMotion,advanceMotion,solvePose} from '../../src/motion.js'
-import {KNIFE_TIME,RELOAD,VAULT_TIME} from '../../src/combat.js'
+import {advanceVault,KNIFE_TIME,RELOAD} from '../../src/combat.js'
+import {World,defaultMap} from '../../src/world.js'
 
 const rig=decodeUniform(new Uint8Array(readFileSync(process.argv[2])))
 const actor={rig,palette:new Float32Array(rig.size),root:{scale:{x:.956}}}
+const world=new World(defaultMap())
 for(const name of ['blade','binoculars','sling'])actor[name]=new Object3D()
 const clips=[]
 function bake(name,count,seconds,props={},action=null){
@@ -16,15 +18,15 @@ function bake(name,count,seconds,props={},action=null){
   const patient={reviver:null}
   const scout=u.side===3,gear=scout?{}:{blade:[],binoculars:[],sling:[]}
   actor.root.scale.x=scout?.937:.956
-  actor.sim={units:[u],friendlies:[u,patient],saved:!props.waiting}
+  actor.sim={world,units:[u],friendlies:[u,patient],saved:!props.waiting}
   resetMotion(actor,0)
-  advanceMotion(actor,u,0,0,true,0,0)
+  advanceMotion(actor,u,0,0,true,u.x,u.z)
   if(u.moving)seconds=actor.stride*actor.root.scale.x/u.moving
   const fps=count/seconds,frames=[]
   for(let i=0;i<=count;i++){
     const t=i/fps
     action?.(u,t,patient)
-    if(i)advanceMotion(actor,u,1/fps,t,false,0,0)
+    if(i)advanceMotion(actor,u,1/fps,t,false,u.x,u.z)
     if(u.moving)actor.step=i/count
     solvePose(actor,u,u.moving?0:t,0,true)
     for(const [name,states] of Object.entries(gear)){
@@ -48,7 +50,13 @@ bake('Aim',24,4,{aim:true})
 bake('Low aim',24,4,{crouch:true,aim:true})
 bake('Down',28,.9,{},u=>{u.hp=0})
 bake('Reload',44,RELOAD,{},(u,t)=>{u.reload=Math.max(0,RELOAD-t)})
-bake('Vault',30,1,{},(u,t)=>{u.vault=t<VAULT_TIME?{elapsed:t}:null})
+// Sample one pass over the inspector fence. As with the locomotion clips,
+// keep the moving root outside the exported joint transforms.
+const path=world.vaultPath({x:7.35,z:15.81},0)
+bake('Vault',30,1,{...path.start,vault:path},(u,t)=>{
+  u.vault={...path}
+  advanceVault(u,t)
+})
 bake('Melee',20,KNIFE_TIME,{},(u,t)=>{u.melee=Math.max(0,KNIFE_TIME-t)})
 bake('Optics',22,1.6,{},(u,t)=>{u.zoom=t<1.2?3:0})
 bake('Medic',40,2.4,{},(u,t,p)=>{p.reviver=t<1.9?u.id:null})

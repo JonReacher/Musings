@@ -37,6 +37,16 @@ def check(browser):
     assert step != still and step == frame()
     tab.keyboard.press('.')
     assert frame() != step
+    tab.get_by_role('button', name='Vault', exact=True).click()
+    crossing = frame()
+    assert len(crossing) > 10000 and crossing == frame()
+    tab.click('#step')
+    assert frame() != crossing
+    tab.get_by_role('button', name='Face', exact=True).click()
+    close = frame()
+    assert len(close) > 10000 and close == frame()
+    tab.click('#step')
+    assert frame() != close
     tab.select_option('#unit', label='Rescued scout')
     expect(tab.get_by_role('button', name='Reload')).to_be_disabled()
     expect(tab.locator('#status')).to_contain_text('Ready')
