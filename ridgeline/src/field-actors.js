@@ -3,7 +3,7 @@ import {animate} from './infantry.js'
 import {makeTexture} from './mesh.js'
 import {castOperators,addContacts} from './actor-shadows.js'
 import {footShadows} from './sun.js'
-import {operatorRanges,operatorLevel} from './performance.js'
+import {operatorRanges,operatorLevel} from './operator-detail.js'
 import {dist2,height,lerp,PI} from './world.js'
 
 export function createShade(){

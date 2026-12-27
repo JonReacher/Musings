@@ -1,10 +1,16 @@
-// A positive match avoids compiling the WebGL programs on emulated drivers.
-// Some browsers omit the name. Measure actual frames as a second check.
-export function emulated(name){
-  return /swiftshader|llvmpipe|lavapipe|softpipe|swrast|software (?:renderer|rasterizer|adapter)|microsoft basic render|\bwarp\b/i.test(name)
+// Each caller gets its own settings. Choosing a profile and persisting
+// preferences are separate decisions for the host game.
+export function graphicsProfile(name){
+  switch(name){
+    case 'laptop':return {quality:'native',backend:'cpu',adaptive:true,fps:true}
+    case 'native':return {quality:'native',backend:'auto',adaptive:false,fps:true}
+    case 'high':
+    case 'enhanced':return {quality:name,backend:'gpu',adaptive:false,fps:true}
+    default:return null
+  }
 }
 
-export const PRESETS={low:'Performance',medium:'Balanced',high:'High',native:'High · Fast',enhanced:'Enhanced'}
+export const PRESETS=Object.freeze({low:'Performance',medium:'Balanced',high:'High',native:'High · Fast',enhanced:'Enhanced'})
 // Enhanced uses WebGL shaders. If recovery changes backends, keep the
 // software detail budget, worker and HUD in sync without rewriting options.
 export function effectiveQuality(quality,software){
@@ -13,32 +19,15 @@ export function effectiveQuality(quality,software){
 }
 // High · Fast retains the same pixel ceiling even after switching renderers.
 // At 1920 × 974 and DPR 1 a locked run draws one pixel per CSS pixel.
-export const pixels={
-  webgl:{low:960*540,medium:1280*720,high:1920*1080,native:1920*1080,enhanced:1920*1080},
-  software:{low:768*432,medium:960*540,high:1280*720,native:1920*1080}
-}
+export const pixels=Object.freeze({
+  webgl:Object.freeze({low:960*540,medium:1280*720,high:1920*1080,native:1920*1080,enhanced:1920*1080}),
+  software:Object.freeze({low:768*432,medium:960*540,high:1280*720,native:1920*1080})
+})
 
 // Scale the pixel budget before applying the native-resolution ceiling.
 // A small window already under budget should stay at full resolution.
 export function renderScale(width,height,dpr,budget,factor){
   return Math.min(dpr,Math.sqrt(budget/Math.max(1,width*height))*factor)
-}
-
-// Project a standing operator at the live lens and internal resolution.
-// A narrow field of view (sight or binoculars) brings back the fine mesh.
-// Different entry and exit distances keep a planted unit from changing
-// meshes repeatedly as the camera bobs or the frame budget adjusts.
-export function operatorRanges(height,fov,software,quality,out){
-  const pixels=height*.88/Math.tan(fov*Math.PI/360)
-  const budget=quality==='low'?.84:quality==='high'||quality==='enhanced'?1.10:1
-  out.near=(pixels*budget/(software?246:176))**2
-  out.mid=(pixels*budget/(software?59:48))**2
-  return out
-}
-
-export function operatorLevel(range2,previous,ranges){
-  if(range2<ranges.near*(previous===0?1.16:previous<0?1:.93))return 0
-  return range2<ranges.mid*(previous<0?1:previous<=1?1.16:.93)?1:2
 }
 
 // A steady 20 ms workload can produce a mix of 16.7 and 33.3 ms intervals.
@@ -110,6 +99,8 @@ export class FrameBudget {
       this.warm=true // discard the first sample after reallocating the canvas
     }
   }
+  // One sample per submitted frame. Return true to ask the host to switch
+  // to software. The caller owns the renderer, canvas and simulation.
   sample(seconds,renderMs,settings,software,hasWasm=true,reusedScene=false){
     this.configure(settings,software,hasWasm)
     if(!settings.adaptive)this.factor=1

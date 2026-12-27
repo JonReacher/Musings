@@ -1,4 +1,4 @@
-// Nearest-rank p95, matching the rescue benchmark. Never turn missing
+// Nearest-rank p95, matching the frame benchmark. Never turn missing
 // measurements into zeroes or substitute a CPU duration for a GPU sample.
 export function summarizeMs(values=[]){
   const sorted=Array.from(values).filter(v=>Number.isFinite(v)&&v>=0).sort((a,b)=>a-b)

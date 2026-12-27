@@ -1,6 +1,6 @@
 import {chooseRenderer,softwareCanvas} from './software.js'
 import {graphicsRecovery} from './recovery.js'
-import {FrameBudget,pixels,PRESETS,renderScale,effectiveQuality} from './performance.js'
+import {FrameBudget,pixels,renderScale,effectiveQuality} from 'ghostengine'
 import {configureMaterials} from './quality.js'
 import * as T from 'three'
 import {cullEnvironment} from './visibility.js'
@@ -19,7 +19,6 @@ import {FieldEffects} from './field-effects.js'
 
 const screenVec=new T.Vector3()
 // Frame sizes refer to a 16:9 canvas. The HUD is always a separate full-DPI canvas.
-export {pixels,PRESETS}
 export class View {
   constructor(canvas,backend,adaptive=true){
     this.backend=backend

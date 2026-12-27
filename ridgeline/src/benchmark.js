@@ -1,8 +1,7 @@
 import {$,btn,esc,head,toast,download} from './ui.js'
 import {neutral,eye,up} from './sim.js'
 import {clearShot} from './combat.js'
-import {emulated,PRESETS as presets} from './performance.js'
-import {GpuTimer} from './diagnostic-timing.js'
+import {emulated,PRESETS as presets,GpuTimer} from 'ghostengine'
 import {pos,point,bearing,diff,dist,clamp,lerp} from './world.js'
 
 const STEP=1/30, DURATION=60, WARM=4

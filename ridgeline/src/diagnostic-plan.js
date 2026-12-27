@@ -1,4 +1,4 @@
-import {summarizeMs} from './diagnostic-timing.js'
+import {summarizeMs} from 'ghostengine'
 
 // Match the camera path and buffer size whenever adding one feature. The
 // cube ladder isolates pixel load before compiling any game shaders.
