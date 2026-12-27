@@ -5,13 +5,14 @@ import {OPTICS,takedownTarget} from './combat.js'
 import {KITS,TOOLS,weaponFor} from './kits.js'
 import {toolPreview} from './equipment.js'
 import {hints,padStatus} from './menu.js'
-import {readPad,dpadPress,padGroup,padBindings,pulse} from './gamepad.js'
+import {readPad,dpadPress,padGroup,padBindings,pulse,advancePulse,stopPulse} from './gamepad.js'
 import {quickOrder} from './command-target.js'
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyQ','Tab','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlLeft','ControlRight'])
 export class Controls{
   constructor(app){
     this.app=app;this.keys=new Set();this.yaw=0;this.pitch=0;this.mouseX=0;this.mouseY=0
     this.crouch=false;this.locked=false;this.was=[];this.padIndex=null
+    this.vibration={}
     this.zoom=0;this.reviveId=null;this.tool=false
     this.resetPad()
     this.mouseFire=false;this.mouseAim=false;this.drag=null;this.unlocked=false
@@ -55,6 +56,7 @@ export class Controls{
     this.padWait=0;this.padDir=''
   }
   reset(){
+    this.stopRumble()
     this.keys.clear();this.mouseFire=false;this.mouseAim=false;this.drag=null
     this.zoom=0;this.reviveId=null;this.tool=false
     this.mouseX=this.mouseY=0;this.resetPad()
@@ -67,6 +69,7 @@ export class Controls{
   }
   cancelPadAction(){
     const app=this.app
+    this.stopRumble()
     app.mapUI?.cancelFlick()
     if(app.radial?.active&&app.radial.source==='pad')app.radial.close()
     if(app.screen==='editor'&&app.pad&&app.editor.drag)app.editor.abortDrag()
@@ -90,7 +93,7 @@ export class Controls{
   }
   // The tool is a local aiming mode. Only one deliberate trigger edge sends
   // a use command. Never convert a held launcher trigger into rifle fire.
-  setTool(ready){
+  setTool(ready,used=false){
     const app=this.app,p=app.sim?.players[app.side]
     this.xHeld=null
     if(ready){
@@ -100,7 +103,7 @@ export class Controls{
     this.tool=ready;this.padSprint=false;this.clearHold=null
     this.mouseFire=false;this.drag=null;this.keys.delete('Enter');app.tapFire=false
     if(this.padButtons[7])this.fireBlocked=true
-    app.sound.tick()
+    if(!used)app.weapons.ready(KITS[p.kit].tool,ready)
   }
   useTool(){
     const app=this.app,p=app.sim.players[app.side]
@@ -110,7 +113,7 @@ export class Controls{
     const at=toolPreview(app.sim,p,this.yaw,this.pitch)
     if(at.reason){app.feedback(at.reason);return}
     app.command('tool',this.yaw,this.pitch)
-    this.setTool(false)
+    this.setTool(false,true)
   }
   optics(on){
     const p=this.app.sim.players[this.app.side]
@@ -159,6 +162,7 @@ export class Controls{
   }
   device(isPad){
     if(isPad===this.app.pad)return
+    if(!isPad)this.stopRumble()
     this.app.pad=isPad
     $('#app').classList.toggle('using-pad',isPad)
     this.updateLabels()
@@ -406,8 +410,11 @@ export class Controls{
     this.hardware=pads[p.index]
     return p
   }
-  rumble(confirm=false){
-    if(this.app.pad&&!this.blurred&&!document.hidden)pulse(this.hardware,this.app.settings.rumble,confirm)
+  stopRumble(){stopPulse(this.vibration)}
+  rumble(action=false,amount=1,source){
+    const app=this.app
+    if(app.pad&&!this.blurred&&!this.waitNeutral&&!document.hidden&&!app.waiting)
+      pulse(this.hardware,app.settings.rumble,action,amount,this.vibration,source)
   }
   selectPair(direction){
     const app=this.app
@@ -504,6 +511,7 @@ export class Controls{
     if(this.blurred||document.hidden)return
     const app=this.app,p=this.controller()
     if(!p)return
+    if(this.vibration.tail)advancePulse(this.vibration)
     const {buttons:b,axes}=p,prior=this.previousAxes,direction=dpadPress(b,this.was)
     this.previousAxes=axes
     const press=i=>b[i]&&!this.was[i],off=i=>!b[i]&&this.was[i]
@@ -511,6 +519,14 @@ export class Controls{
       if(!app.pad||b.some((_,i)=>press(i)))app.sound.start()
       this.device(true)
     }
+    // A gamepad button alone may not count as a browser audio gesture.
+    if(app.pad&&!this.audioHint&&app.sound.ctx?.state==='suspended'&&!app.settings.mute&&app.settings.volume){
+      this.silentTime=(this.silentTime||0)+dt
+      if(this.silentTime>1){
+        this.audioHint=true
+        toast('Click the game or press a key once to enable audio.',5000)
+      }
+    }else this.silentTime=0
     const live=app.screen==='game',map=app.screen==='map'
     // Ignore held controls on exit, including the exact frame we close the
     // wheel or map. The map's planning wheel is permanently on screen.
