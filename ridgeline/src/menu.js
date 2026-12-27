@@ -6,6 +6,7 @@ import {Chart} from './cartography.js'
 import {practiceMap,practiceName,depotMap,depotName} from './practice.js'
 import {PRESETS} from './view.js'
 import {setupButton,kitDebrief} from './setup.js'
+import {recoveryPanel} from './diagnostics.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
 export const defaults={...defaultGraphics,motion:true,fov:67,volume:72,voice:true,sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
@@ -34,6 +35,7 @@ export function home(app){
   const sound=app.settings.mute?'mute':'volume'
   const full=document.fullscreenElement
   return `<div class="top-tools"><div class="hint pad-status">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
+    ${btn('GPU diagnostics','gpu-open','gpu','slim gpu-launch','aria-label="GPU diagnostics" title="GPU diagnostics"')}
     ${iconBtn(sound,'mute',sound==='mute'?'Enable audio':'Mute audio')}${iconBtn(full?'shrink':'full','full',full?'Exit fullscreen':'Fullscreen')}</div>
   <div class="menu-block">
     <div class="title-wrap">
@@ -159,7 +161,8 @@ export function settings(app,controls=false){
         <label class="pref">Render quality<select data-opt="quality">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}" ${k===s.quality?'selected':''}>${v}</option>`).join('')}</select></label>
         <label class="pref">Renderer<select data-opt="backend"><option value="auto" ${s.backend==='auto'?'selected':''}>Automatic</option><option value="gpu" ${s.backend==='gpu'?'selected':''}>WebGL 2</option><option value="cpu" ${s.backend==='cpu'?'selected':''}>Software</option></select></label>
         ${toggle('adaptive','Adaptive resolution')}
-        <p class="muted small">The default High · Fast preset uses Software with adaptive resolution to keep movement smooth. Turn off adaptation for a fixed resolution up to 1080p. Renderer changes apply on deployment.</p>
+        <p class="muted small">High · Fast supports up to 1080p in Software. Turning off adaptation fixes the resolution. If WebGL fails, Software takes over. Renderer changes apply on deployment.</p>
+        ${recoveryPanel(app)}
         ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon sway')+toggle('fps','Show performance')}
         <div class="eyebrow gap">Sound</div>
         ${range('volume','Volume',0,100,1,'%')+toggle('voice','Radio acknowledgments')+toggle('mute','Mute audio')}
@@ -176,7 +179,7 @@ export function settings(app,controls=false){
         <p class="muted small">Switch between keyboard and controller at any time. If you move or turn with the sticks at rest, raise the dead zone.</p>
         <div class="row wrap">${btn('Fullscreen','full','full','slim')+btn('Reset settings','resetSettings','rotate','slim')}</div>
         ${!app.sim&&!app.net&&!app.playtest?`<div class="eyebrow gap">Graphics test</div>
-        <div class="row wrap">${btn('Run 60 s benchmark','bench-run','play')+btn('Camera views','bench-overlook','eye')}</div>
+        <div class="row wrap">${btn('GPU diagnostics','gpu-open','gpu')+btn('Run 60 s benchmark','bench-run','play')+btn('Camera views','bench-overlook','eye')}</div>
         <p class="muted small">Press F3 in a mission to inspect frame timing and resolution.</p>`:''}
       </section></div>`}
     </div>`

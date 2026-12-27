@@ -99,9 +99,15 @@ export class FrameBudget {
       return false
     }
     if(this.simple&&reusedScene)return false
-    // Ignore initial compilation and isolated pauses. A fixed WebGL request
-    // is an explicit override for inspection and renderer comparisons.
-    const canSwitch=!software&&(settings.backend==='auto'||settings.adaptive)
+    // Honor fixed WebGL even on slower devices. Only abandon it after
+    // repeated near-freezes or four continuous seconds at 10 FPS or worse.
+    // Cap each interval so that a single long upload cannot trip the guard.
+    if(!software&&!settings.adaptive&&settings.backend==='gpu'){
+      this.stalls=seconds>=.75?this.stalls+1:0
+      this.time=seconds>=.1?this.time+Math.min(seconds,1):0
+      return this.stalls>=3||this.time>=4
+    }
+    const canSwitch=!software
     if(canSwitch){
       this.stalls=seconds>.25?this.stalls+1:0
       this.slow=seconds>.085?this.slow+1:0

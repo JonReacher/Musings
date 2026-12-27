@@ -61,6 +61,9 @@ export const lighting=atmosphere+`
     return color*mist.w+mist.rgb;
   }
   float sunlight(vec3 p,vec3 n){
+    #ifdef NO_SUN
+    return 1.;
+    #else
     vec4 P=sunMatrix*vec4(p+n*shadowStep.x*186.,1.);
     vec3 uv=P.xyz*.5+.5;
     uv.z-=shadowStep.x*.84;
@@ -87,6 +90,7 @@ export const lighting=atmosphere+`
     s+=textureLod(sunDepth,uv+y,0.);
     s+=textureLod(sunDepth,uv-y,0.);
     return s*.2;
+    #endif
     #endif
   }
   vec3 probe(vec3 r,float roughness){

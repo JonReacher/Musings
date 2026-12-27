@@ -14,6 +14,7 @@ import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {preload} from './landscape.js'
 import {Benchmark} from './benchmark.js'
+import {Diagnostics} from './diagnostics.js'
 import {practiceMap,depotMap} from './practice.js'
 import {DEFAULT_SQUAD,validSquad} from './kits.js'
 import {SquadSetup} from './setup.js'
@@ -61,10 +62,12 @@ class GhostCommander {
     document.addEventListener('visibilitychange',()=>{this.last=performance.now()})
     window.addEventListener('pagehide',()=>this.net?.destroy())
     this.bench=new Benchmark(this)
+    this.gpu=new Diagnostics(this)
     this.show('menu')
     this.bench.menuReady()
     preload()
     if(/^#join=/i.test(location.hash))this.visit('online')
+    else if(new URLSearchParams(location.search).has('diagnostics'))this.gpu.open()
     else if(new URLSearchParams(location.search).has('practice')){
       this.practice=new URLSearchParams(location.search).get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')
@@ -92,6 +95,7 @@ class GhostCommander {
       case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload();break
       case 'setup':this.setup.show();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
+      case 'diagnostics':this.gpu.show();break
       case 'layout':this.wheelEditor.show();break
       case 'online':(this.net??=new Online(this)).show();break
       case 'editor':(this.editor??=new Editor(this)).show();break
@@ -103,6 +107,7 @@ class GhostCommander {
   }
   visit(screen){if(screen!==this.screen)this.history.push(this.screen);this.show(screen)}
   action(id,b){
+    if(id.startsWith('gpu-'))return this.gpu.action(id)
     if(id.startsWith('bench-'))return this.bench.action(id)
     if(id.startsWith('ed-'))return this.editor.action(id,b)
     if(id.startsWith('map-'))return this.mapUI.action(id,b)
@@ -131,6 +136,7 @@ class GhostCommander {
     }
   }
   back(){
+    if(this.gpu.active){this.gpu.active.stop();return}
     if(this.bench.active){this.bench.stop();return}
     if(this.radial?.active){this.radial.back();return}
     if(this.screen==='game'&&this.input.zoom){this.input.optics(false);return}
@@ -187,14 +193,21 @@ class GhostCommander {
     this.hud.hit=0
     return true
   }
+  disposeView(){
+    if(!this.view)return
+    this.view.dispose()
+    this.reportedRenderer=null
+    const previous=$('#world')
+    previous.replaceWith(previous.cloneNode(false))
+    this.view=null
+  }
   start(map,side=0,coop=false,difficulty=this.settings.difficulty,squads=[this.squad]){
     this.bench.deployStart()
     try{
       map=checkMission(map)
       const {backend,adaptive}=this.settings
       if(this.view&&(this.view.backend!==backend||this.view.forced!==(backend==='gpu'&&!adaptive))){
-        this.view.clear();this.view.renderer.dispose?.()
-        const previous=$('#world');previous.replaceWith(previous.cloneNode(false));this.view=null
+        this.disposeView()
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
       const sim=new Mission(map,{coop,difficulty,squads})
@@ -270,6 +283,11 @@ class GhostCommander {
     let job
     if(this.screen==='game'){
       job=this.view.render(elapsed,i,this.input.mouseX,this.input.mouseY,this.acc/h,true)
+      const renderer=this.view.renderer
+      if(renderer?.fallbackReason&&renderer!==this.reportedRenderer){
+        this.reportedRenderer=renderer
+        toast(renderer.fallbackReason+'. Using Software.',5500)
+      }
       this.sound.frame(sim.players[this.side],dt)
       const finish=()=>{
         if(this.sim!==sim||this.screen!=='game')return

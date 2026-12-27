@@ -84,19 +84,19 @@ export function footShadows(uniforms){
   return new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,
     vertexShader:`
-      uniform highp sampler2DShadow sunDepth;
       uniform mat4 sunMatrix;
-      varying vec2 d;varying float visibility;
+      varying vec2 d;varying vec3 sunCoord;
       void main(){
         vec4 foot=instanceMatrix*vec4(0.,0.,0.,1.);
-        vec3 uvw=(sunMatrix*(foot+vec4(0.,.31,0.,0.))).xyz*.5+.5;
-        visibility=textureLod(sunDepth,uvw,0.);
+        sunCoord=(sunMatrix*(foot+vec4(0.,.31,0.,0.))).xyz*.5+.5;
         d=position.xz;
         gl_Position=projectionMatrix*viewMatrix*(instanceMatrix*vec4(position,1.));
       }`,
     fragmentShader:`
-      varying vec2 d;varying float visibility;
+      uniform highp sampler2DShadow sunDepth;
+      varying vec2 d;varying vec3 sunCoord;
       void main(){
+        float visibility=textureLod(sunDepth,sunCoord,0.);
         vec2 a=d*vec2(1.27,1.09);
         float contact=1.-smoothstep(.013,.94,dot(a,a));
         float s=clamp(d.y/3.32,0.,1.);

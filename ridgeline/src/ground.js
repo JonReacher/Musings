@@ -128,24 +128,12 @@ export function makeTerrain(uniforms,grass){
   const mat=new T.ShaderMaterial({
     uniforms:{...uniforms,ground:{value:grass}},
     vertexShader:`varying vec3 wp;varying vec3 normalW;
-      #ifdef NATIVE_FAST
-        uniform sampler2D grainTex;
-        varying vec3 fieldNoise;
-      #endif
       void main(){
         wp=position;normalW=normal;
-        #ifdef NATIVE_FAST
-          // One broad colour texel spans 9.3 m. Inside the playable area
-          // this field already has vertices every two metres.
-          fieldNoise=textureLod(grainTex,position.xz*.00042,0.).rgb-.5;
-        #endif
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader:lighting+`
       uniform sampler2D ground;
-      #ifdef NATIVE_FAST
-        varying vec3 fieldNoise;
-      #endif
       void main(){
         vec2 uv=wp.xz;
         vec3 ray=cameraPosition-wp;
@@ -153,11 +141,7 @@ export function makeTerrain(uniforms,grass){
         vec3 v=ray/d;
         vec3 geom=normalize(normalW);
         vec3 scatter=texture2D(grainTex,uv*.037).rgb-.5;
-        #ifdef NATIVE_FAST
-          vec3 big=fieldNoise;
-        #else
-          vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
-        #endif
+        vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
         vec2 trail=uv+scatter.xy*.35+big.xy*.58;
         vec3 mask=texture2D(shadowTex,trail/196.+.5).rgb;
         float earth=smoothstep(.18,.91,mask.r+scatter.z*.53);

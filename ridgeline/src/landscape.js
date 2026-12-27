@@ -162,11 +162,10 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
         uniforms:{map:{value:map},...uniforms},
         vertexShader:`${grass?'attribute vec4 tuft;':'attribute float light;'}
         varying vec2 vuv;
-        varying vec3 sun;varying vec3 air;varying float rim;
+        varying vec3 sunCoord;varying vec4 mist;varying vec2 cardLight;
         ${fog}
         uniform float detailLevel;
         uniform float frameClock;
-        uniform highp sampler2DShadow sunDepth;
         uniform mat4 sunMatrix;
         ${brush?'varying float facing;':''}
         void main(){
@@ -181,35 +180,25 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
             // Allow 20 cm for the terrain grid, hillside slope and sway.
             if(sink>=tuft.z*(1./16384.)+.20){
               gl_Position=vec4(0.,0.,3.,1.);
-              rim=0.;air=vec3(0.);sun=vec3(0.);return;
+              mist=vec4(0.);cardLight=vec2(0.);sunCoord=vec3(0.);return;
             }
             float light=tuft.w*(1./16384.);
             wp.y-=sink;
             wp.x+=sin(frameClock*1.56+wp.z*.86+wp.x*1.93)*.025*(1.-uv.y);
           `:''}
-          vec3 st=(sunMatrix*vec4(wp+vec3(0.,.16,0.),1.)).xyz*.5+.5;
-          float key=textureLod(sunDepth,st,0.);
+          // Keep comparison samplers out of the ANGLE D3D11 vertex program.
+          sunCoord=(sunMatrix*vec4(wp+vec3(0.,.16,0.),1.)).xyz*.5+.5;
           vec3 ray=wp-cameraPosition;
           float d=max(.01,length(ray));
           ${brush?'facing=smoothstep(.045,.27,abs(dot(normal,ray))/d);':''}
           float forward=max(dot(ray/d,lightDir),0.);
-          vec4 mist=haze(wp.y,d,forward);
-          // Pre-light the cards at their vertices, retaining only the
-          // texture lookup and transmission through leaf edges per pixel.
-          ${grass?`
-            sun=(vec3(.57,.65,.72)+vec3(.75,.52,.29)*key)*(light*mist.w);
-            air=mist.rgb+vec3(.28,.158,.055)*(.11*key*mist.w);
-            rim=forward*forward*key*mist.w;
-          `:`
-            sun=(vec3(.57,.65,.73)+vec3(.46,.34,.19)*key)*(light*mist.w);
-            float exposure=(.24+.76*key)*mist.w;
-            air=mist.rgb+vec3(.016,.028,.033)*mist.w+vec3(.19,.125,.038)*(.17*exposure);
-            rim=forward*forward*exposure;
-          `}
+          mist=haze(wp.y,d,forward);
+          cardLight=vec2(light*mist.w,forward*forward);
           gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
         }`,
         fragmentShader:`varying vec2 vuv;uniform sampler2D map;
-        varying vec3 sun;varying vec3 air;varying float rim;
+        varying vec3 sunCoord;varying vec4 mist;varying vec2 cardLight;
+        uniform highp sampler2DShadow sunDepth;
         ${brush?'varying float facing;':''}
         void main(){
           vec4 tex=texture2D(map,vuv);
@@ -222,8 +211,24 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
             // Hide the narrow vertical slice from an edge-on scrub card.
             ${brush?'cover*=facing;if(cover<.04)discard;':''}
           `}
-          vec3 edge=${grass?'vec3(.28,.158,.055)':'vec3(.19,.125,.038)'};
-          vec3 rgb=tex.rgb*(sun/tex.a)+air+edge*((1.-tex.a)*rim);
+          // Reject empty texels before sampling the shadow atlas.
+          #ifdef NO_SUN
+          float key=1.;
+          #else
+          float key=textureLod(sunDepth,sunCoord,0.);
+          #endif
+          ${grass?`
+            vec3 sun=vec3(.57,.65,.72)+vec3(.75,.52,.29)*key;
+            float exposure=key*mist.w;
+            vec3 edge=vec3(.28,.158,.055);
+            vec3 air=mist.rgb+edge*(.11*exposure);
+          `:`
+            vec3 sun=vec3(.57,.65,.73)+vec3(.46,.34,.19)*key;
+            float exposure=(.24+.76*key)*mist.w;
+            vec3 edge=vec3(.19,.125,.038);
+            vec3 air=mist.rgb+vec3(.016,.028,.033)*mist.w+edge*(.17*exposure);
+          `}
+          vec3 rgb=tex.rgb*sun*(cardLight.x/tex.a)+air+edge*((1.-tex.a)*cardLight.y*exposure);
           gl_FragColor=vec4(rgb,cover);
         }`})
       const mesh=new T.Mesh(g,m)
