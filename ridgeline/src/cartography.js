@@ -1,13 +1,14 @@
-import {heightRows,at,types,size,PI,TAU,rng,actors,singles,clamp,pos,BOUND,dist} from './world.js'
+import {heightRows,at,fieldTypes,size,PI,TAU,rng,actors,clamp,pos,alpine} from './world.js'
 import {EXFIL,leaders} from './sim.js'
 import {squadRoutes} from './orders.js'
 import {visibleID} from './sync.js'
 import {REPORT_SECONDS} from './recon.js'
+import {SEARCH_SECONDS} from './intel.js'
 import {TOOLS,VEHICLES} from './kits.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
-const N=960,S=N/160
-const X=n=>S*(80+n)
-const route=(c,points,style,width,dash=[])=>{
+export const CHART_SIZE=960
+const N=CHART_SIZE
+const route=(c,X,points,style,width,dash=[])=>{
   c.beginPath()
   for(const p of points)c.lineTo(X(p.x),X(p.z))
   c.strokeStyle=style;c.lineWidth=width;c.setLineDash(dash);c.stroke();c.setLineDash([])
@@ -32,17 +33,30 @@ function arrow(c,x,y,yaw,color,scale){
   c.fillStyle=color;c.strokeStyle='#0a1713';c.lineWidth=1.7
   c.beginPath();c.moveTo(0,-12);c.lineTo(8,9);c.lineTo(0,6);c.lineTo(-8,9);c.closePath();c.fill();c.stroke();c.restore()
 }
-let ground
-function contours(){
-  if(ground)return ground
-  const canvas=ground=document.createElement('canvas')
-  canvas.width=canvas.height=N
+// Each authored terrain owns its contour sheet. The menu, editor and
+// live operations can have charts of different scales open at once.
+const sheets=new WeakMap()
+function contours(terrain,S){
+  if(sheets.has(terrain))return sheets.get(terrain)
+  const {bound,height,arid}=terrain
+  const canvas=mapCanvas()
+  sheets.set(terrain,canvas)
   const ctx=canvas.getContext('2d'),image=ctx.createImageData(N,N),arr=image.data
-  const rand=rng(617),elevation=heightRows(N,1/S,-80),offset=heightRows(N,1/S,-80.8)
+  const rand=rng(617),elevation=heightRows(N,1/S,-bound,height),offset=heightRows(N,1/S,-bound-.8,height)
   for(let y=0;y<N;y++){
-    const z=y/S-80,heights=elevation(z),slopes=offset(z-.83)
+    const z=y/S-bound,heights=elevation(z),slopes=offset(z-.83)
     for(let x=0;x<N;x++){
       const i=(y*N+x)*4,h=heights[x],slope=h-slopes[x]
+      if(arid){
+        // Two-metre contours, a heavier index every ten metres and
+        // north-west lighting to keep the reverse slopes readable.
+        const level=Math.round(h/2),diff=Math.abs(h-level*2)
+        const line=level&&diff<.04+Math.abs(slope)*.14?(level%5?16:32):0
+        const light=clamp(slope*48,-40,50)+rand()*7+line
+        const lift=clamp(h*1.35,0,52)
+        arr[i]=43+light+lift*1.18;arr[i+1]=58+light+lift*.76;arr[i+2]=51+light*.78+lift*.36;arr[i+3]=255
+        continue
+      }
       const line=(h+.04)%1
       let value=53+h*.72+rand()*7+slope*59
       if(h>.6&&Math.abs(line)<.05)value+=Math.floor(h)%5?12:24
@@ -56,13 +70,77 @@ function mapCanvas(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=N
   return canvas
 }
-function landscape(map,canvas=mapCanvas()){
-  const c=canvas.getContext('2d');c.drawImage(contours(),0,0)
+// Orthographic footprints follow the same scale and quarter turns as the
+// scene. Roof ridges, canvas tents and the church cross are navigational
+// landmarks even where several buildings run together at village scale.
+function drySymbol(c,o,x,z,w,d,h,S){
+  const k=o.k
+  if(k==='sign')return
+  if(k==='bush'||k==='cactus'||k==='palm'){
+    const r=(k==='palm'?2.2:k==='bush'?1.52:.68)*o.s*S
+    ring(c,x+1.2,z+2,r,'#232c20',.7,'#12241f88')
+    ring(c,x,z,r,'#1f3121',.9,k==='cactus'?'#809464':'#50623d')
+    if(k==='palm'){
+      for(let i=0;i<6;i++){
+        const a=i*PI/3
+        ring(c,x+.6*r*Math.cos(a),z+.6*r*Math.sin(a),.34*r,'#304832',.65,'#9dba75')
+      }
+    }else ring(c,x-.23*r,z-.24*r,r*.55,'',0,'#81905e')
+    return
+  }
+  if(k==='rock'||k==='fountain'||k==='kiln'){
+    const r=w*S*.5
+    ring(c,x+1,z+1.6,r,'',0,'#18211dbb')
+    ring(c,x,z,r,k==='fountain'?'#eee3bd':'#34382c',1.1,k==='fountain'?'#58a5ba':k==='kiln'?'#a45f43':'#8b856e')
+    ring(c,x-r*.19,z-r*.22,r*.56,'',0,k==='kiln'?'#40352b':'#fff6cf46')
+    return
+  }
+  const a=fieldTypes[k][1]*o.s*S,b=fieldTypes[k][2]*o.s*S
+  c.save()
+  c.translate(x,z)
+  const shadow=Math.min(h,8)
+  c.fillStyle='#151b18ab';c.fillRect(-w*S/2+shadow*.45,-d*S/2+shadow*.84,w*S,d*S)
+  c.rotate(o.r*PI/2)
+  const roof=['casa','bodega','iglesia','posada'].includes(k)
+  const color=roof?'#be704f':k==='tent'?'#88936a':k==='armor'?'#656949':k==='truck'?'#bdbeaa':'#ccaa77'
+  const light=roof?'#f0ac76':k==='tent'?'#ced6a1':'#edd9ac'
+  c.fillStyle=color;c.fillRect(-a/2,-b/2,a,b)
+  if(roof||k==='tent'){
+    const long=a>b
+    c.fillStyle=light;c.fillRect(-a/2,-b/2,long?a:a/2,long?b/2:b)
+    c.fillStyle='#7e553c';c.fillRect(long?-a/2:-.5,long?-.5:-b/2,long?a:1,long?1:b)
+    if(k==='iglesia'){
+      c.fillStyle='#fff6d6';c.fillRect(-2,-11,4,22);c.fillRect(-8,-5,16,4)
+    }
+  }else if(k==='truck'||k==='armor'){
+    c.fillStyle='#2c302b';c.fillRect(-a*.46,-b*.27,a*.92,b*.17)
+    c.fillStyle='#737767';c.fillRect(-a*.36,0,a*.72,b*.45)
+    if(k==='armor')ring(c,0,0,a*.29,'#22302b',.85,'#bbc095')
+  }else if(k==='mast'){
+    ring(c,0,0,a*.74,'#efce96',1.25,'#181f1f')
+    ring(c,0,0,a*.31,'',0,'#f3ce92')
+  }
+  c.strokeStyle='#26251d';c.lineWidth=Math.min(1.25,b*.26,a*.26)
+  c.strokeRect(-a/2,-b/2,a,b)
+  c.restore()
+}
+function landscape({map,X,S,terrain},canvas=mapCanvas()){
+  // Resolve narrow walls and passages in the 3× planning view.
+  const resolution=terrain.arid?2:1
+  if(canvas.width!==N*resolution)canvas.width=canvas.height=N*resolution
+  const c=canvas.getContext('2d');c.setTransform(resolution,0,0,resolution,0,0)
+  c.drawImage(contours(terrain,S),0,0)
   c.lineJoin='round';c.lineCap='round'
-  for(const r of map.roads){route(c,r,'#97886b70',23);route(c,r,'#ccb79162',16);route(c,r,'#d5c59f81',1.55,[6,6])}
+  if(terrain.arid){
+    for(const r of map.roads)route(c,X,r,'#201e177d',4.1*S)
+    for(const r of map.roads)route(c,X,r,'#aa926c',3*S)
+    for(const r of map.roads)route(c,X,r,'#e7d4a7a8',1.4*S)
+  }else for(const r of map.roads){route(c,X,r,'#97886b70',23);route(c,X,r,'#ccb79162',16);route(c,X,r,'#d5c59f81',1.55,[6,6])}
   for(const o of map.items){
     const x=X(o.x),z=X(o.z),{w,d,h}=size(o)
-    if(o.k==='fir'||o.k==='bush'){
+    if(terrain.arid){
+      if(h)drySymbol(c,o,x,z,w,d,h,S)
+    }else if(o.k==='fir'||o.k==='bush'){
       const r=(o.k==='fir'?14:9)*o.s
       ring(c,x-3,z+5,r,'#253b30',1,'#12251dd6')
       ring(c,x,z,r*.76,'#5c766040',1,'#38533d')
@@ -72,7 +150,7 @@ function landscape(map,canvas=mapCanvas()){
       c.beginPath();c.ellipse(x,z,w*S*.58,d*S*.52,.27,0,TAU);c.fill();c.stroke()
     }else if(h){
       c.save();c.translate(x,z);c.rotate(o.r*PI/2)
-      const a=types[o.k][1]*S*o.s,b=types[o.k][2]*S*o.s
+      const a=fieldTypes[o.k][1]*S*o.s,b=fieldTypes[o.k][2]*S*o.s
       c.fillStyle='#111e19aa';c.fillRect(-a/2-h*1.14,-b/2+h*1.95,a,b)
       c.fillStyle=h>=3?'#ab9f86':'#98947e';c.strokeStyle='#2e342e';c.lineWidth=1.6
       c.fillRect(-a/2,-b/2,a,b);c.strokeRect(-a/2,-b/2,a,b)
@@ -95,7 +173,7 @@ function landscape(map,canvas=mapCanvas()){
       c.restore()
     }
   }
-  c.strokeStyle='#dfe7d623';c.lineWidth=1
+  c.strokeStyle=terrain.arid?'#f1ebd13c':'#dfe7d623';c.lineWidth=1
   for(let i=1;i<32;i++){
     c.globalAlpha=i%4?.33:1
     c.beginPath();c.moveTo(i*30,0);c.lineTo(i*30,N);c.moveTo(0,i*30);c.lineTo(N,i*30);c.stroke()
@@ -103,15 +181,121 @@ function landscape(map,canvas=mapCanvas()){
   c.globalAlpha=1
   return canvas
 }
-function objective(c,p,name,color,hide=false){
+// Bring names out into the open margins so the order cursor can follow
+// every lane. These callouts identify fixed terrain, never patrols.
+function villagePlaces(c,X){
+  c.save()
+  c.lineJoin='round'
+  const ink='#f3ebd2'
+  function place(x,z,offset,name,kind){
+    const u=X(x),v=X(z),a=u+offset,d=Math.sign(offset)
+    c.strokeStyle='#0e1815eb';c.lineWidth=4
+    c.beginPath();c.moveTo(u+8*d,v);c.lineTo(a-10*d,v);c.stroke()
+    c.strokeStyle='#d6ceb2';c.lineWidth=1.8;c.stroke()
+    c.font='600 24px Condensed';c.textBaseline='middle';c.textAlign=d>0?'left':'right'
+    c.strokeStyle='#14221eee';c.lineWidth=7;c.strokeText(name,a,v)
+    c.fillStyle=ink;c.fillText(name,a,v)
+    c.save();c.translate(u,v)
+    c.strokeStyle='#202820';c.lineWidth=3;c.fillStyle=ink
+    if(kind==='post'){
+      c.fillRect(-12,-5,24,10);c.strokeRect(-12,-5,24,10)
+      c.beginPath()
+      for(const i of [-8,0,8]){c.moveTo(i-3,4);c.lineTo(i+3,-4)}
+      c.stroke()
+    }else{
+      c.beginPath();c.moveTo(0,-10);c.lineTo(11,8);c.lineTo(-11,8);c.closePath();c.fill();c.stroke()
+      if(kind==='camp'){
+        c.beginPath();c.moveTo(-3,8);c.lineTo(0,2);c.lineTo(3,8);c.stroke()
+      }else ring(c,0,2,2.3,'',0,'#202820')
+    }
+    c.restore()
+  }
+  place(28,-138,89,'FINAL POST','post')
+  place(8,-102,-103,'NORTH PASS','post')
+  place(-4,34,103,'SOUTH GATE','post')
+  place(-34,86,-123,'WEST CAMP','camp')
+  place(39,68,120,'EAST CAMP','camp')
+  place(-102,42,-38,'WEST MESA','high')
+  place(102,7,38,'EAST SPUR','high')
+  place(-20,133,-138,'SOUTH RIDGE','high')
+  place(32,136,115,'EAST CREST','high')
+  c.restore()
+}
+function floorPlans(c,{map,X,S},zoom){
+  // Every shape comes from a world-oriented collision box. Omitted
+  // stretches of the wall are the actual walkable doors of this room.
+  const rect=({x,z,w,d},color,min=0)=>{
+    const width=Math.max(w*S,min),depth=Math.max(d*S,min)
+    c.fillStyle=color
+    c.fillRect(X(x)-width/2,X(z)-depth/2,width,depth)
+  }
+  for(const room of map.rooms){
+    const {w,d}=size(room)
+    rect({x:room.x,z:room.z,w,d},room.k==='tent'?'#384533':'#422f29')
+    for(const block of room.plan.solids){
+      if(block.kind==='wall'||block.kind==='partition')rect(block,'#ffe4b8',2/zoom)
+      else rect(block,block.h>1.8?'#cc9062':'#a76947')
+    }
+    for(const {x,z,w,dx} of room.plan.doors){
+      // Green thresholds remain visible even on the thinnest tent walls.
+      rect({x,z,w:dx?.64:w,d:dx?w:.64},'#82c7a5')
+    }
+  }
+  for(const o of map.items)if(o.k==='desk')rect({...o,...size(o)},GOLD)
+}
+function caseMarker(c,X,site,zoom){
+  const x=X(site.x),y=X(site.z),dir=site.x<0?-1:1
+  const {search,done}=site
+  const color=done?ALPHA:search?.blocked?FOE:GOLD
+  const status=done?'COPIED':!search?site.file.toUpperCase():search.blocked?'EXPOSED':Math.floor(search.elapsed/SEARCH_SECONDS*100)+'%'
+  const name=site.name.toUpperCase()
+  c.save();c.translate(x,y)
+  if(zoom===1){
+    const edge=dir*(site.code==='C'?163:122)
+    c.strokeStyle=color;c.lineWidth=2
+    c.beginPath();c.moveTo(0,0);c.lineTo(edge,0);c.stroke()
+    c.font='600 31px Condensed'
+    const width=Math.max(c.measureText(name).width,109)+24
+    const left=dir<0?edge-width:edge
+    c.fillStyle='#0c1616ee';c.fillRect(left,-32,width,64)
+    c.fillStyle=color;c.fillRect(edge,-32,3*dir,64)
+    const center=left+width/2
+    label(c,center,-12,name,'#f9f0d9','center','600 31px Condensed',false)
+    label(c,center,15,site.code+' · '+status,color,'center','600 23px Condensed',false)
+  }else if(search)label(c,0,-46,status,color,'center','600 24px Condensed')
+  c.save();c.rotate(PI/4);c.fillStyle='#101e1a';c.fillRect(-20,-20,40,40)
+  c.fillStyle=color;c.fillRect(-17,-17,34,34);c.restore()
+  label(c,0,0,site.code,'#0d1d1c','center','600 30px Condensed',false)
+  c.restore()
+}
+function scaleAndGrid(c,S,zoom,arid){
+  // Put the grid letters at the visible top and left on zoom as well.
+  const {e,f}=c.getTransform(),cell=N/8*zoom
+  c.save();c.resetTransform()
+  const gridColor=arid?'#e2e5d7c9':'#d1dccc95',font=arid?'600 21px Condensed':'16px Mono'
+  for(let i=0;i<8;i++){
+    const center=offset=>(clamp(offset+cell*i,0,N)+clamp(offset+cell*(i+1),0,N))/2
+    const x=center(e),y=center(f)
+    if(x>20&&x<N-20)label(c,x,17,String.fromCharCode(65+i),gridColor,'center',font,false)
+    if(y>28&&y<N-28)label(c,16,y,i+1,gridColor,'center',font,false)
+  }
+  c.fillStyle='#dbe7d4';c.beginPath();c.moveTo(913,32);c.lineTo(903,65);c.lineTo(913,57);c.lineTo(923,65);c.fill()
+  label(c,913,82,'N','#f4f5df','center','600 21px Condensed',false)
+  const metres=arid?(zoom>1?60/zoom:50):20/zoom,length=metres*S*zoom
+  c.fillStyle='#03140a99';c.fillRect(23,904,length+24,40)
+  c.fillStyle='#d0d7c8';c.fillRect(34,928,length,3);c.fillRect(34,920,3,9);c.fillRect(31+length,920,3,9)
+  label(c,34+length/2,917,metres+' M','#e1e4d8','center',font,false)
+  c.restore()
+}
+function objective(c,X,p,name,color,hide=false,limit=N){
   const x=X(p.x),z=X(p.z)
   c.save();c.translate(x,z);c.rotate(PI*.25)
   c.lineWidth=2.7;c.strokeStyle=color;c.fillStyle='#14201ad9'
   c.fillRect(-11,-11,22,22);c.strokeRect(-11,-11,22,22)
   c.fillStyle=color;c.fillRect(-5,-5,10,10);c.restore()
-  if(!hide)label(c,clamp(x,67,891),z<44?z+32:z-29,name,color,'center','600 20px Condensed')
+  if(!hide)label(c,clamp(x,67,limit-69),z<44?z+32:z-29,name,color,'center','600 20px Condensed')
 }
-function guard(c,g,dir,patrol=false){
+function guard(c,X,g,dir,patrol=false){
   const x=X(g.x),z=X(g.z)
   c.save();c.translate(x,z);c.rotate(dir)
   c.fillStyle='#ff705637'
@@ -122,7 +306,7 @@ function guard(c,g,dir,patrol=false){
 }
 // Recon uses the recorded position, never the hidden actor's current
 // position or heading. A hollow symbol means the sighting has gone stale.
-function intel(c,sim,side){
+function intel(c,X,sim,side){
   const seen=new Set()
   for(const g of sim.guards){
     if(!g.hp)continue
@@ -130,7 +314,7 @@ function intel(c,sim,side){
     if(!tag&&!g.known)continue
     seen.add(g.id)
     if(sim.execution?.id===g.id)ring(c,X(g.x),X(g.z),22,sim.execution.pinned?GOLD:FOE,4)
-    if(!tag){guard(c,g,g.yaw);continue}
+    if(!tag){guard(c,X,g,g.yaw);continue}
     const x=X(g.x),z=X(g.z)
     c.save()
     c.fillStyle='#22090eee';c.strokeStyle='#ff625c';c.lineWidth=3
@@ -150,7 +334,7 @@ function intel(c,sim,side){
     c.restore()
   }
 }
-function routeStop(c,p,n,col,waiting,draft){
+function routeStop(c,X,p,n,col,waiting,draft){
   const x=X(p.x),z=X(p.z),edge=waiting?GOLD:col
   const ink=draft?col:'#10201e',bg=draft?'#091617':col
   if(p.recon){
@@ -168,21 +352,48 @@ export class Chart {
     this.canvas.style.touchAction='none'
     this.map=map;this.rebuild()
   }
-  rebuild(){this.base=landscape(this.map,this.base);this.editMap=null}
-  fromEvent(e,r=this.canvas.getBoundingClientRect()){
-    return pos(clamp((e.clientX-r.left)/r.width*160-80,-79,79),clamp((e.clientY-r.top)/r.height*160-80,-79,79))
+  rebuild(){
+    this.terrain=this.map.terrain??alpine
+    const {bound}=this.terrain,S=N/(2*bound)
+    this.S=S;this.bound=bound;this.X=v=>(bound+v)*S
+    this.base=landscape(this,this.base)
+    this.legs=new Map()
+    this.editMap=null
   }
-  plot(c,sim,edit,side,group){
-    const m=this.map
-    c.drawImage(this.base,0,0);c.lineCap='round'
-    for(let i=0;i<8;i++){
-      label(c,60+120*i,17,String.fromCharCode(65+i),'#d1dccc95','center','16px Mono',false)
-      label(c,16,60+i*120,i+1,'#d1dccc95','center','16px Mono',false)
+  fromEvent(e,r=this.canvas.getBoundingClientRect(),focus=null,zoom=1){
+    const b=this.bound
+    const coord=(f,center=0)=>clamp(center+(f*(2*b)-b)/zoom,1-b,b-1)
+    return pos(coord((e.clientX-r.left)/r.width,focus?.x),coord((e.clientY-r.top)/r.height,focus?.z))
+  }
+  // Reuse the same navigation as the command preview. A line between
+  // pins would otherwise advertise shortcuts straight through walls.
+  plannedPath(world,origin,points){
+    const path=[origin]
+    for(const to of points){
+      const from=path.at(-1)
+      const key=[Math.floor(from.x),Math.floor(from.z),to.x,to.z].join('/')
+      let leg=this.legs.get(key)
+      if(!leg||!world.clear(from,leg[0],.354)){
+        leg=world.nav.path(from,to)
+        if(!leg.length)break
+        if(this.legs.size>=96)this.legs.delete(this.legs.keys().next().value)
+        this.legs.set(key,leg)
+      }
+      path.push(...leg)
     }
-    c.fillStyle='#dbe7d4';c.beginPath();c.moveTo(913,32);c.lineTo(903,65);c.lineTo(913,57);c.lineTo(923,65);c.fill()
-    label(c,913,82,'N','#f4f5df','center','600 21px Condensed',false)
-    c.fillStyle='#03140a60';c.fillRect(23,904,158,40);c.fillStyle='#d0d7c8';c.fillRect(34,928,120,3);c.fillRect(34,920,3,9);c.fillRect(151,920,3,9)
-    label(c,94,917,'20 M','#e1e4d8','center','16px Mono',false)
+    return path
+  }
+  plot(c,sim,edit,side,group,zoom=1){
+    const m=this.map,arid=this.terrain.arid
+    c.drawImage(this.base,0,0,N,N);c.lineCap='round'
+    if(zoom>1&&m.rooms)floorPlans(c,this,zoom)
+    scaleAndGrid(c,this.S,zoom,arid)
+    if(arid&&zoom===1)villagePlaces(c,this.X)
+    // Keep individual soldiers, reference marks and contacts legible
+    // without covering whole courtyards under a magnified icon.
+    const factor=arid?zoom:1,limit=N*factor,S=this.S*factor
+    const X=factor===1?this.X:v=>this.X(v)*factor
+    c.save();c.scale(1/factor,1/factor)
     const extract=at(m,'extract'),vip=sim?sim.prisoner:at(m,'prisoner')
     if(sim){
       for(const t of sim.vehicles)if(t.integrity<VEHICLES[t.k].integrity){
@@ -202,19 +413,27 @@ export class Chart {
     }
     ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
     const verified=kind=>sim?.reports.some(r=>r.kind===kind)?' · SEEN':''
-    if(!edit)label(c,clamp(X(extract.x),74,887),X(extract.z)>900?X(extract.z)-48:X(extract.z)+47,'EXTRACT'+verified('extract'),ALPHA,'center','600 20px Condensed')
-    else label(c,X(extract.x),X(extract.z),'LZ',ALPHA)
-    objective(c,vip,sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout'),GOLD,edit)
+    if(m.intel){
+      const x=X(extract.x),z=X(extract.z)
+      ring(c,x,z,EXFIL*S+5,ALPHA,1.5)
+      label(c,x-33-EXFIL*S,z,'EXTRACT',ALPHA,'right','600 28px Condensed')
+      for(const site of sim?.intel??m.intel)caseMarker(c,X,site,zoom)
+    }else{
+      if(!edit)label(c,clamp(X(extract.x),74,887),X(extract.z)>900?X(extract.z)-48:X(extract.z)+47,'EXTRACT'+verified('extract'),ALPHA,'center','600 20px Condensed')
+      else label(c,X(extract.x),X(extract.z),'LZ',ALPHA)
+      objective(c,X,vip,sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout'),GOLD,edit)
+    }
     if(!sim){
       for(const [i,name] of ['alpha','bravo'].entries()){
         const p=at(m,name),col=i===0?ALPHA:BRAVO
-        arrow(c,X(p.x),X(p.z),0,col,1.37)
-        label(c,clamp(X(p.x),60,900),X(p.z)>900?X(p.z)-28:X(p.z)+29,name.toUpperCase(),col)
+        arrow(c,X(p.x),X(p.z),p.heading??0,col,arid?1.88:1.37)
+        if(arid)label(c,X(p.x)+(i?30:-30),X(p.z),name.toUpperCase(),col,i?'left':'right','600 28px Condensed')
+        else label(c,clamp(X(p.x),60,900),X(p.z)>900?X(p.z)-28:X(p.z)+29,name.toUpperCase(),col)
       }
       if(edit)for(const o of m.items){
         if(!actors.includes(o.k))continue
-        if(o.to){route(c,[o,o.to],FOE,2,[7,6]);ring(c,X(o.to.x),X(o.to.z),5,FOE,2)}
-        guard(c,o,o.to?Math.atan2(o.to.x-o.x,o.z-o.to.z):o.r*PI/2,!!o.to)
+        if(o.to){route(c,X,[o,o.to],FOE,2,[7,6]);ring(c,X(o.to.x),X(o.to.z),5,FOE,2)}
+        guard(c,X,o,o.to?Math.atan2(o.to.x-o.x,o.z-o.to.z):o.r*PI/2,!!o.to)
       }
     }else{
       sim.players.forEach((p,i)=>{
@@ -228,12 +447,12 @@ export class Chart {
               const x=X(center.x),z=X(center.z)
               c.setLineDash([7,7]);ring(c,x,z,38,col,2.4,col+'14')
               c.restore()
-              const direction=x<140||j&&x<N-140?1:-1
-              label(c,x+direction*87,clamp(z,16,N-16),(i?'B':'A')+(j+1)+' · RECON',col)
+              const direction=x<140||j&&x<limit-140?1:-1
+              label(c,x+direction*87,clamp(z,16,limit-16),(i?'B':'A')+(j+1)+' · RECON',col)
             }
           }
-          if(o.mark)route(c,[who,o.mark],o.mode==='suppress'?FOE:col,2,[3,6])
-          if(o.staged?.p){route(c,[who,o.staged.p],GOLD,2,[10,8]);ring(c,X(o.staged.p.x),X(o.staged.p.z),9,GOLD,2)}
+          if(o.mark)route(c,X,[who,o.mark],o.mode==='suppress'?FOE:col,2,[3,6])
+          if(o.staged?.p){route(c,X,[who,o.staged.p],GOLD,2,[10,8]);ring(c,X(o.staged.p.x),X(o.staged.p.z),9,GOLD,2)}
         }
         for(const {pair,kind,points,first} of squadRoutes(sim.teams[i])){
           const selected=side===i&&(!pair||!group||group===pair)
@@ -243,14 +462,17 @@ export class Chart {
           for(const j of pair?[pair-1]:[0,1]){
             const who=sim.squads[i][2*j]
             const origin=who.hp?who:sim.squads[i][2*j+1]
-            if(origin.hp)route(c,[origin,...points],col,selected?3.4:2,draft?[8,6]:staged?[3,6]:[])
+            if(origin.hp){
+              const path=arid?this.plannedPath(sim.world,origin,points):[origin,...points]
+              route(c,X,path,col,selected?3.4:2,draft?[8,6]:staged?[3,6]:[])
+            }
           }
           points.forEach((q,k)=>{
             const x=X(q.x),y=X(q.z)
-            routeStop(c,q,first+k,col,staged||paused,draft||staged)
+            routeStop(c,X,q,first+k,col,staged||paused,draft||staged)
             if(!k){
               const id=(i?'B':'A')+pair
-              label(c,clamp(x,56,N-56),y<48?y+34:y-34,
+              label(c,clamp(x,56,limit-56),y<48?y+34:y-34,
                 (pair?id:leaders[i].toUpperCase())+(paused?' Ⅱ':staged?' · WAIT':''),col)
             }
           })
@@ -264,13 +486,14 @@ export class Chart {
         if(side===i)ring(c,X(p.x),X(p.z),20,col,2)
         arrow(c,X(p.x),X(p.z),p.yaw,col,1.37)
         const ping=sim.pings[i]
-        if(ping)objective(c,ping,ping.kind.toUpperCase(),ping.kind==='danger'?FOE:col)
+        if(ping)objective(c,X,ping,ping.kind.toUpperCase(),ping.kind==='danger'?FOE:col,false,limit)
       })
-      intel(c,sim,side)
+      intel(c,X,sim,side)
     }
+    c.restore()
   }
-  draw({sim=null,edit=false,side=0,group=0,selected=null,cursor=null,draft=null,ghost=null}={}){
-    const c=this.ctx
+  draw({sim=null,edit=false,side=0,group=0,selected=null,cursor=null,draft=null,ghost=null,zoom=1}={}){
+    const {ctx:c,X,S}=this
     // MapEdits replaces the map on commit, undo and redo. Cache the fixed
     // markers, routes and labels only when a preview starts, so keyboard
     // nudges and other single paints don't need a second full canvas copy.
@@ -281,7 +504,7 @@ export class Chart {
         this.editMap=this.map
       }
       c.drawImage(this.editLayer,0,0);c.lineCap='round'
-    }else this.plot(c,sim,edit,side,group)
+    }else this.plot(c,sim,edit,side,group,zoom)
     if(selected){
       const {w,d}=size(selected)
       const x=X(selected.x),z=X(selected.z),a=Math.max(w*S+10,28),b=Math.max(d*S+10,28)
@@ -289,10 +512,22 @@ export class Chart {
     }
     if(cursor){
       const x=X(cursor.x),z=X(cursor.z)
-      if(draft)route(c,[draft,cursor],GOLD,3,[8,6])
+      if(draft)route(c,X,[draft,cursor],GOLD,3,[8,6])
       if(ghost){const {w,d}=size(ghost);c.fillStyle='#ffcf884d';c.fillRect(x-w*S/2,z-d*S/2,w*S,d*S)}
-      ring(c,x,z,14,'#ffcc75',2);c.strokeStyle='#ffcc75';c.lineWidth=2
-      c.beginPath();c.moveTo(x-25,z);c.lineTo(x+25,z);c.moveTo(x,z-25);c.lineTo(x,z+25);c.stroke()
+      c.save();c.translate(x,z)
+      if(this.terrain.arid)c.scale(1/zoom,1/zoom)
+      if(cursor.code){
+        // Snapped to a case. Keep the site letter or route number clear.
+        c.strokeStyle='#ffdb94';c.lineWidth=4
+        for(let i=0;i<4;i++){
+          c.beginPath();c.moveTo(-28,-13);c.lineTo(-28,-28);c.lineTo(-13,-28);c.stroke()
+          c.rotate(PI/2)
+        }
+      }else{
+        ring(c,0,0,14,'#ffcc75',2);c.strokeStyle='#ffcc75';c.lineWidth=2
+        c.beginPath();c.moveTo(-25,0);c.lineTo(25,0);c.moveTo(0,-25);c.lineTo(0,25);c.stroke()
+      }
+      c.restore()
     }
   }
 }

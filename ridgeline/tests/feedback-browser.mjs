@@ -32,15 +32,29 @@ try{
   const path=fileURLToPath(new URL('./fixture.html',import.meta.url))
   await page.route('https://ridgeline.test/',route=>route.fulfill({path,contentType:'text/html'}))
   await page.goto('https://ridgeline.test/')
+  // A modifier alone may not grant activation. A player who pressed
+  // one first must still be able to start the mixer with the keyboard.
   await page.keyboard.press('Shift')
+  await page.keyboard.press('KeyW')
   await page.evaluate(async()=>{
     const s=testGame.sound
     for(let i=0;i<250;i++){
-      if(s.audible&&Object.keys(s.buffers).length===8)return
+      if(s.audible&&Object.keys(s.buffers).length===9)return
       await new Promise(resolve=>setTimeout(resolve,25))
     }
     throw Error('Sound failed to start. '+s.ctx?.state+' / '+Object.keys(s.buffers))
   })
+  assert.deepEqual(await page.evaluate(()=>{
+    const s=testGame.sound,source=s.loop
+    s.ambience(true)
+    const desert=s.loop
+    s.ambience(true,1)
+    s.ambience(true,2)
+    const sheltered=s.shelter===2&&s.loop===desert
+    s.ambience(false)
+    return [source.buffer===s.buffers.forest,desert.buffer===s.buffers.siesta,desert.loop,
+      Math.round(desert.buffer.duration),sheltered,s.loop.buffer===s.buffers.forest,s.shelter]
+  }),[true,true,true,32,true,true,0])
   const clips=JSON.parse(await readFile(new URL('../assets/weapon-cues.json',import.meta.url)))
   const decoded=await page.evaluate(clips=>{
     const {buffers}=testGame.sound
@@ -202,7 +216,7 @@ try{
     window.AudioContext=function(){return ctx}
     const s=new g.sound.constructor({settings:{...g.settings,weaponVolume:100}})
     try{s.start()}finally{window.AudioContext=Audio}
-    for(let i=0;i<250&&Object.keys(s.buffers).length<8;i++)await new Promise(resolve=>setTimeout(resolve,25))
+    for(let i=0;i<250&&Object.keys(s.buffers).length<9;i++)await new Promise(resolve=>setTimeout(resolve,25))
     s.loop.stop()
     // An offline context is suspended until the graph has been built.
     Object.defineProperty(s,'audible',{value:true})

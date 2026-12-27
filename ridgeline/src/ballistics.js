@@ -40,13 +40,13 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,s
     const x=from.x-prev.x,z=from.z-prev.z,vx=dx+prev.x-u.x,vz=dz+prev.z-u.z
     const r=.335+extra
     if(Math.min(x,x+vx)>r||Math.max(x,x+vx)<-r||Math.min(z,z+vz)>r||Math.max(z,z+vz)<-r)continue
-    const h=base(prev)+(prev.lift||0),y=from.y-h,vy=dy+h-base(u)-(u.lift||0),top=eye(u)-(u.lift||0)
+    const h=world.height(prev.x,prev.z)+(prev.lift||0),y=from.y-h,vy=dy+h-base(u)-(u.lift||0),top=eye(u)-(u.lift||0)
     const body=cylinder(x,z,y,vx,vz,vy,r,-extra,top-.2+extra)
     const skull=cylinder(x,z,y,vx,vz,vy,.19+extra,top-.2-extra,top+.2+extra)
     const nearest=Math.min(body,skull)
     if(nearest>=t)continue
     // Bigger selection bounds are only for tagging a visible guard.
-    if(extra&&!world.visible(from,u,from.y-base(from),top-.1))continue
+    if(extra&&!world.visible(from,u,from.y-world.height(from.x,from.z),top-.1))continue
     hit=u;t=nearest;head=skull<body
   }
   return {t,hit,head}
@@ -112,7 +112,7 @@ export function advanceRounds(sim,dt){
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
     suppress(opponents,pos,end,start,weapon.suppression)
     flyby(sim,shot,pos,end,hit)
-    if(t>1&&shot.age<.32&&Math.max(Math.abs(end.x),Math.abs(end.z))<98){
+    if(t>1&&shot.age<.32&&Math.max(Math.abs(end.x),Math.abs(end.z))<sim.world.bound+18){
       shot.pos=end
       sim.rounds[keep++]=shot
       continue

@@ -1,6 +1,6 @@
 import {bearing,dist2} from './world.js'
 import {contact,up} from './ballistics.js'
-import {clearShot} from './combat.js'
+import {clearShot,assisting} from './combat.js'
 import {focusShot,groupOf,groups,seesGuard} from './sim.js'
 
 // Numbers belong to a leader, not to a guard's global unit ID. Bit 0 is
@@ -33,7 +33,7 @@ export function visibleID(sim,side,g){
 }
 
 function sightLine(sim,a,g){
-  if(!a.hp||a.rescue!=null||a.attending!=null||a.id===sim.release?.helper||
+  if(!a.hp||a.rescue!=null||a.attending!=null||assisting(sim,a)||
     a.cool>0||a.reload>0||!a.ammo||a.melee||a.vault||a.zoom)return null
   if(!focusShot(sim.world,a,g))return null
   // Require a clear firing lane before choosing a precise aim point.
@@ -147,7 +147,7 @@ export function identify(sim,side,group,point){
   if(!p.hp)return fail('Wait for a revive to issue orders')
   const g=Number.isSafeInteger(point?.id)&&sim.units[point.id]
   if(!liveGuard(g)||!Number.isFinite(point.x)||!Number.isFinite(point.z)||dist2(g,point)>9||
-    dist2(p,g)>145**2||!seesGuard(sim.world,p,g))return fail('Aim at a visible guard to assign an ID')
+    dist2(p,g)>sim.world.sight**2||!seesGuard(sim.world,p,g))return fail('Aim at a visible guard to assign an ID')
   updateSync(sim,side)
   const mask=liveMask(sim,side,group),plan=sim.sync[side]
   if(!mask)return fail('No soldier available')

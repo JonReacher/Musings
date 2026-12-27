@@ -1,4 +1,5 @@
 import {actions,targeted,draftEdits,MAX_STOPS,sameRoute,canStage,stagedLabel,hasRoute,routeRule,canChangeStop} from './orders.js'
+import {nearCase} from './intel.js'
 import {identify,clearSync,dropSyncPair} from './sync.js'
 import {groups,leaders,sanitizePoint,formations,roes,cycle,groupOf,eye,seesGuard,focusShot} from './sim.js'
 import {pos,dist2,clamp,PI} from './world.js'
@@ -109,7 +110,7 @@ function sendMedic(sim,side,group,p){
   // A stale aimed order must not redirect a medic to a different casualty.
   if(p?.id!=null){
     const lead=sim.players[side],target=wounded.find(u=>u.id===p.id)
-    if(!target||!sanitizePoint(p)||dist2(target,p)>3**2||!sim.world.visible(lead,target,eye(lead),eye(target))){
+    if(!target||!sanitizePoint(p,sim.world.bound)||dist2(target,p)>3**2||!sim.world.visible(lead,target,eye(lead),eye(target))){
       sim.message('Aim at a visible wounded teammate',side)
       return false
     }
@@ -186,7 +187,7 @@ export function applyCommand(sim,side,type,args){
     sim.emit('ping',{side})
     return true
   }
-  const point=sanitizePoint(p)
+  const point=sanitizePoint(p,sim.world.bound)
   if(p?.id!=null){
     if(!point||!Number.isSafeInteger(p.id))return
     point.id=p.id
@@ -196,7 +197,7 @@ export function applyCommand(sim,side,type,args){
 }
 
 export function issue(sim,side,group,cmd,p=null,queue=false,intent='order'){
-  const lead=sim.players[side],loc=sanitizePoint(p)
+  const lead=sim.players[side],loc=sanitizePoint(p,sim.world.bound)
   if(!lead||![0,1,2].includes(group)||typeof cmd!=='string'||!Object.hasOwn(actions,cmd)||cmd.startsWith('@'))return false
   if(targeted.includes(cmd)&&!loc)return false
   if(lead.hp<=0){sim.message('Wait for a revive to issue orders',side);return false}
@@ -258,7 +259,8 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
     if(move?.error){reject(move.error);continue}
     // Planning, staging and cancelling never reset a path, target or medic job.
     if(draftEdits.includes(cmd)){
-      const error=editDraft(sim.world,o,actors,cmd,loc)
+      const pin=cmd==='recon'?nearCase(sim,loc,4)??loc:loc
+      const error=editDraft(sim.world,o,actors,cmd,pin)
       if(error){reject(error);continue}
       label=o.draft.length?o.draft.length+' planned'+(cmd==='recon'?' · Recon':'')+' · '+roes[routeRule(o)]:cmd==='undoPoint'?'Last stop removed':'Draft cleared'
     }else if(cmd==='stage'){
@@ -300,6 +302,8 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
           o.mode=cmd;o.points=[];o.mark=loc;o.until=sim.time+7;label=cmd==='watch'?'Watching sector':'Suppressing for 7 s';break
         case 'focus':
           o.mode='focus';o.target=target.id;o.mark=pos(target.x,target.z);o.points=[];o.roe='hold';target.known=Math.max(target.known,10)
+          if(sim.intel&&!actors.some(a=>focusShot(sim.world,a,target)&&clearShot(sim,a,target,up(target)-.32)))
+            label='Focus · Waiting for a clear shot'
           break
         case 'roe':case 'free':case 'return':case 'silent':case 'sync':
           o.roe=cmd==='roe'?rule:cmd==='silent'?'hold':cmd;label=roes[o.roe]

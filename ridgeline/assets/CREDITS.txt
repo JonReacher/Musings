@@ -27,5 +27,9 @@ Stony Dirt Path by eye-candy.xyz · https://polyhaven.com/a/stony_dirt_path
 
 The title illustration, sky, ground and pine artwork were made for this game with OpenAI image generation. The environment audio, radio acknowledgements and effects were created for this game with Sound. Scenery, weapon and terrain meshes were authored for Ghost Commander.
 
+Siesta Village
+The Sonoran sky and soil were created for Ghost Commander with OpenAI image generation. The briefing background is an in-game view from the southern ridge. The buildings, furnishings and desert plants are original procedural meshes.
+Sound generated the desert morning ambience. The recording was filtered, levelled and crossfaded into a 32-second stereo loop for the village.
+
 Weapon audio
 Original Sound effects were edited, layered and mastered at 48 kHz for Ghost Commander. The weapon banks contain separate takes of the four primary weapons, launcher reports, explosions, bullet passes, surface impacts, equipment handling and stereo valley reflections.

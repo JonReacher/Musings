@@ -66,14 +66,14 @@ export function scrubMap(){
 
 // Each WebGL grass card needs one distance decision for all four corners.
 // Pack the root XZ, height and original vertex light in eight bytes. Position
-// and UV arrays remain unchanged for software rendering. The full 160 m map
-// fits at 1/256 m, and heights and light are both in [0,2).
-export function tuftData(positions,lights){
+// and UV arrays remain unchanged for software rendering. Use 1/128 m roots
+// on the wider map. Heights and light are both in [0,2).
+export function tuftData(positions,lights,precision=256){
   const data=new Int16Array(lights.length*4)
   for(let i=0;i<lights.length;i+=4){
     const p=i*3
-    const x=Math.round((positions[p]+positions[p+3])*128)
-    const z=Math.round((positions[p+2]+positions[p+5])*128)
+    const x=Math.round((positions[p]+positions[p+3])*precision/2)
+    const z=Math.round((positions[p+2]+positions[p+5])*precision/2)
     const h=Math.round((positions[p+7]-positions[p+4])*16384)
     for(let j=i;j<i+4;j++){
       data[4*j]=x;data[4*j+1]=z;data[4*j+2]=h;data[4*j+3]=Math.round(lights[j]*16384)

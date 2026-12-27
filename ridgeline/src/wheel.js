@@ -120,7 +120,9 @@ const aimName=(app,p)=>{
   const sim=app.sim,g=sim.units[p.id]
   if(g?.role==='guard'&&g.hp>0)return 'Guard'
   if(p.offMap)return 'Off map'
-  if(dist(p,sim.prisoner)<=1.75)return sim.map.teamRescue?'Scout':'Prisoner'
+  const site=sim.intel?.find(site=>dist(p,site)<4)
+  if(site)return site.name+(site.done?' · Secured':' · Intel')
+  if(sim.prisoner&&dist(p,sim.prisoner)<=1.75)return sim.map.teamRescue?'Scout':'Prisoner'
   if(dist(p,sim.extract)<=4.8)return 'Extraction'
   return app.screen==='map'?'Map point':'Target'
 }

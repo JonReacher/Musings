@@ -43,6 +43,8 @@ b,strong{font-weight:600}
 #art,#backdrop,#world,#hud,#screen,#wheel{position:absolute;inset:0;width:100%;height:100%}
 #art{background:#14241f url(../assets/dawn.webp) 59% center/cover no-repeat}
 #backdrop{background:linear-gradient(105deg,#07100ff5,#0d1818e6 51%,#121914d1),linear-gradient(0deg,#080f0f99,transparent)}
+#app[data-operation=siesta] #art{background:#492916 url(../assets/siesta-vista.webp) center/cover no-repeat}
+#app[data-operation=siesta] #backdrop{background:linear-gradient(102deg,#0b1614f5,#171913dc 42%,#39211966 84%),linear-gradient(0deg,#080f0ec2,transparent 45%,#1c160c50)}
 #world,#hud,#wheel{display:none}
 #world{background:#101613;touch-action:none}
 #hud{pointer-events:none}
@@ -181,6 +183,7 @@ b,strong{font-weight:600}
 .brief-layout{flex:1;display:flex;align-items:center;justify-content:space-between;gap:clamp(22px,5.8vw,120px);padding:3vh var(--margin) 5vh;max-width:1730px;margin:auto;width:100%}
 .brief-panel{flex:1;display:flex;flex-direction:column;gap:clamp(12px,2.3vh,29px);max-width:610px;min-width:300px}
 .brief-panel .hero{font-size:clamp(3rem,6.2vw,5.8rem)}
+[data-operation=siesta] .brief-panel .hero{font-size:clamp(2.35rem,min(5.19vw,9.6vh),5.2rem)}
 .brief-desc{font-size:clamp(1rem,1.28vw,1.28rem);color:#d7ddd7;max-width:51ch}
 .goals{display:flex;flex-direction:column;gap:1rem;border-block:1px solid var(--line);padding-block:clamp(14px,2vh,24px)}
 .goals .row{gap:1.2rem}.goals .row .icon{width:1.7rem;height:1.7rem;color:var(--warm)}.goals .row:nth-child(2) .icon{color:var(--sea)}
@@ -238,6 +241,15 @@ b,strong{font-weight:600}
 }
 @media(max-width:950px){
  .brief-layout{gap:1.7rem}.brief-map{width:43vw}.prefs{grid-template-columns:1fr}.prefs .pane{gap:.9rem}.pref input[type=range]{width:23vw}
+}
+@media(min-width:781px) and (max-width:1150px){
+  #app[data-screen=brief][data-operation=siesta] .brief-layout{gap:2.6vw;padding-block:1.1vh}
+}
+@media(min-width:781px) and (max-height:710px){
+  #app[data-screen=brief][data-operation=siesta] .brief-panel{gap:clamp(5px,3vh - 11px,9px)}
+  #app[data-screen=brief][data-operation=siesta] :is(.brief-desc,.goals p){font-size:.94rem;line-height:1.22}
+  #app[data-screen=brief][data-operation=siesta] .brief-layout{padding-block:6px}
+  #app[data-screen=brief][data-operation=siesta] .goals{padding-block:6px}
 }
 @media(max-width:780px){
   .brief-layout,.keyGrid{display:flex;flex-direction:column}.brief-panel{width:100%;min-width:0}.brief-map{width:min(87vw,530px);min-width:0}.keyGrid>.pane{position:static}.pref{flex-wrap:wrap}.bindings{width:100%}.brief-hint{flex-wrap:wrap}

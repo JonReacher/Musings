@@ -27,6 +27,8 @@
 .tm-objective strong,.tm-other b{font:600 1.3em/1.1 var(--cond);text-transform:uppercase;letter-spacing:.034em;color:var(--ink)}
 .tm-intel{font:600 1em/1.1 var(--cond);gap:.32em;color:var(--sea);white-space:nowrap;text-transform:uppercase}
 .tm-grid{font-size:.88em;letter-spacing:.05em;color:var(--muted);white-space:nowrap;margin-left:auto}
+.tm-village .tm-heading,.tm-village .tm-objective{gap:.54em}
+.tm-village .tm-objective:has(.tm-intel) strong{font-size:1.16em;letter-spacing:.02em;text-wrap:balance}
 .tm-heading .tm-zoom{min-height:var(--row);padding:0 .54em;background:#081412cc;border:1px solid var(--line)}
 .tm-heading .tm-zoom[aria-pressed=true]{color:var(--warm);border-color:var(--warm)}
 .tm-zoom:hover{color:var(--ink);background:#31413d}

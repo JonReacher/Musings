@@ -3,7 +3,7 @@
 import {Vector3,Quaternion,Matrix4,Euler} from 'three'
 import {height,clamp,lerp,diff,dist,TAU} from './world.js'
 import {weaponFor} from './kits.js'
-import {eye,KNIFE_TIME,VAULT_TIME} from './combat.js'
+import {eye,assisting,KNIFE_TIME,VAULT_TIME} from './combat.js'
 import {finishJoints} from './rig.js'
 
 const unit=x=>clamp(x,0,1)
@@ -25,7 +25,7 @@ export function resetMotion(a,id){
 
 function helping(sim,u){
   if(!sim||u.side>=2||u.hp<=0)return false
-  if(sim.release?.helper===u.id)return true
+  if(assisting(sim,u))return true
   for(const other of sim.friendlies)if(other.reviver===u.id)return true
   return false
 }
@@ -34,7 +34,8 @@ function aimPitch(a,u){
   if(u.role==='leader')return u.pitch||0
   const target=a.sim?.units[u.aimTarget??u.target]
   if(!u.aim||!target)return u.pitch||0
-  const dy=height(target.x,target.z)+eye(target)-.26-height(u.x,u.z)-eye(u)
+  const ground=a.sim?.world?.height??height
+  const dy=ground(target.x,target.z)+eye(target)-.26-ground(u.x,u.z)-eye(u)
   return Math.atan2(dy,dist(u,target))
 }
 
@@ -73,7 +74,8 @@ function beginVault(a,path,cut){
   const dx=end.x-start.x,dz=end.z-start.z,d=Math.hypot(dx,dz)
   const x=dx/d,z=dz/d
   let across=Math.abs(x)>Math.abs(z),wall=lift>1.51,half=wall?.29:.13
-  let cap=Math.min(height(start.x,start.z),height(end.x,end.z))+lift-.2
+  const ground=a.sim?.world?.height??height
+  let cap=Math.min(ground(start.x,start.z),ground(end.x,end.z))+lift-.2
   let rail=cap
   for(const o of a.sim?.world?.solids||[]){
     if(o.k!=='wall'&&o.k!=='fence')continue
@@ -174,7 +176,7 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
     }
   }
   a.work=approach(a.work,+tending,change*3)
-  a.rescue=approach(a.rescue,+(a.sim?.release?.helper===u.id),change*3)
+  a.rescue=approach(a.rescue,+(!!a.sim&&assisting(a.sim,u)),change*3)
   a.optics=approach(a.optics,+(active&&!tending&&!u.reload&&!u.vault&&!!u.zoom),change*3.8)
   a.fall=approach(a.fall,+!active,change*(active?1.15:1.42))
   a.dead=approach(a.dead,+!!u.dead,change*2)
@@ -306,9 +308,10 @@ function limb(body,j,bend){
 const floorNormal=V()
 function terrain(a,flat){
   if(flat){floorNormal.copy(up);slope.identity();return}
-  const h=height(a.x,a.z),s=sin(a.yaw),c=cos(a.yaw)
-  const dx=(height(a.x+.25,a.z)-h)*4
-  const dz=(height(a.x,a.z+.25)-h)*4
+  const ground=a.sim?.world?.height??height
+  const h=ground(a.x,a.z),s=sin(a.yaw),c=cos(a.yaw)
+  const dx=(ground(a.x+.25,a.z)-h)*4
+  const dz=(ground(a.x,a.z+.25)-h)*4
   floorNormal.set(-dx*c-dz*s,1,dx*s-dz*c).normalize()
   if(a.climb)floorNormal.lerp(up,a.jump).normalize()
   slope.setFromUnitVectors(up,floorNormal)
@@ -380,7 +383,7 @@ function foot(a,body,j,side,low,move,run,roll,advance){
     }
     z+=a.setback
     const step=ease(.015,rear?.43:.30,f)-ease(rear?.706:.666,1,f)
-    const surface=(rear?a.vaultTop+.085:a.stepTop+.064-.062*plant)-height(a.x,a.z)
+    const surface=(rear?a.vaultTop+.085:a.stepTop+.064-.062*plant)-(a.sim?.world?.height??height)(a.x,a.z)
     // Reach slightly below the root when planting on a downhill rail.
     raise=Math.max(raise*(1-tuck)-.12*plant,(surface*step*a.vaultWeight-a.lift)/a.root.scale.x)
   }else if(a.jump){

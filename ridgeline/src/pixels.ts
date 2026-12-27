@@ -33,8 +33,13 @@ export function prepareField():void{
   }
   fieldReady=true
 }
-// A 196 m light map, with 32 grain texels across each of its 1024 cells.
-const GRAIN_RATE:f32=167.18368
+// Keep 32 grain texels across each of the 1024 light-map cells.
+let grainRate:f32=167.18368
+let arid:bool=false
+export function terrainSpan(m:f32):void{
+  grainRate=32768./m
+  arid=m>200.
+}
 let DEPTH:i32=0
 let width:i32=0
 let height:i32=0
@@ -58,10 +63,12 @@ export function materials(v:bool):void{
   // source green channel when a photograph finishes loading out of order.
   for(let i=0;i<512*512*4;i+=4){
     const g=load<u8>(GRASS+i+1)
-    const grass=min<i32>(174,i32(g)+21)
+    // The packed multiplier wraps at 256. Reserve headroom for the hotter
+    // highlights of Sonora's sand and the brightest baked sun texels.
+    const grass=arid?min<i32>(160,48+((i32(g)*5)>>3)):min<i32>(174,i32(g)+21)
     const dirt=ready?i32(load<u8>(SURFACE+7*1048576+i+1)):108
     const peat=ready?i32(load<u8>(SURFACE+8*1048576+i+1)):53
-    const trail=min(174,max(64,dirt+20+((peat-53)>>2)))
+    const trail=min(arid?142:174,max(64,dirt+20+((peat-53)>>2)))
     store<u32>(GRASS+i,grass|(i32(g)<<8)|(trail<<16))
   }
   mipChain(GRASS,TURF_MIPS,512,0)
@@ -232,10 +239,10 @@ export function prepare(id:i32,ao:bool):void{
       const road=u32(min(255,max(0,(i32(k&255)-36)*3/2)))
       const x=((i-COVER)>>2)&1023,y=(i-COVER)>>12
       const wave=load<i32>(SCRATCH+4*(x+y*2))+load<i32>(SCRATCH+4*(1023+x-y))
-      const verge=mix(0xff457968,0xff4c8499,128+wave*3)
-      const grass=mix(0xff393226,verge,sun)
-      const earth=mix(0xff555353,0xff698ba8,sun)
-      const ridge=min(112,max(0,max(abs(x-512),abs(y-512))-393))
+      const verge=arid?mix(0xff517fa2,0xff76a3bd,128+wave*3):mix(0xff457968,0xff4c8499,128+wave*3)
+      const grass=mix(arid?0xff534752:0xff393226,verge,sun)
+      const earth=arid?mix(0xff756a6a,0xff97bcd6,sun):mix(0xff555353,0xff698ba8,sun)
+      const ridge=min(112,max(0,max(abs(x-512),abs(y-512))-(arid?468:393)))
       const color=dim(mix(grass,earth,road),159+ambient*95/255+(wave>>1)-ridge)
       store<u32>(i,(color&0xffffff)|(road<<24))
     }
@@ -453,7 +460,7 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   return v128.and(v128.xor(a,i32x4.shr_s(i32x4.shl(a,22),31)),int4(511))
 }
 @inline function field4(q:v128,u:v128,v:v128,page:i32,level:i32):v128{
-  const d=f32x4.div(float4(1),q), scale=f32x4.mul(float4(GRAIN_RATE),d)
+  const d=f32x4.div(float4(1),q), scale=f32x4.mul(float4(grainRate),d)
   const x=round4(f32x4.mul(u,scale)),t=round4(f32x4.mul(v,scale))
   const mx=bounded4(i32x4.add(int4(512),i32x4.shr_s(x,5)),1023)
   const mz=bounded4(i32x4.add(int4(512),i32x4.shr_s(t,5)),1023)
@@ -801,7 +808,7 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
     }else if(ground){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
-        const d:f32=1./z,scale:f32=GRAIN_RATE*d
+        const d:f32=1./z,scale:f32=grainRate*d
         const x=rounded(u*scale),t=rounded(v*scale)
         const mx=max(0,min(512+(x>>5),1023)),mz=max(0,min(512+(t>>5),1023))
         const k=load<u32>(COVER+(((mz<<10)+mx)<<2))
@@ -854,8 +861,8 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
 // Intact and near-clipped tufts share a corner. Match the cool shadow or
 // warm verge beneath it using the ground colour already in memory.
 export function tuftShade(wx:f32,wz:f32):u32{
-  const x=min(1023,max(0,512+rounded(wx*5.22449)))
-  const y=min(1023,max(0,512+rounded(wz*5.22449)))
+  const x=min(1023,max(0,512+rounded(wx*(grainRate/32.))))
+  const y=min(1023,max(0,512+rounded(wz*(grainRate/32.))))
   const green=i32(load<u8>(COVER+((y*1024+x)<<2)+1))
   return max(0,220-2*green)
 }

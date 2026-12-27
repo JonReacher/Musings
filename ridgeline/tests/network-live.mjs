@@ -16,6 +16,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {Online} from '../src/network.js'
 import {Mission,neutral,movePlayer} from '../src/sim.js'
 import {checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
+import {siestaMap} from '../src/siesta.js'
 
 const mode=process.argv[2]
 if(!['--direct','--broker'].includes(mode)){
@@ -105,6 +106,11 @@ async function direct(){
   const map=emptyMap()
   Object.assign(at(map,'bravo'),pos(0,12))
   for(const x of [-9,-3,3,9])map.items.push(item('guard',x,-8))
+  const [h,g]=await connectDirect(map)
+  await directOrders(h,g)
+  await village()
+}
+async function connectDirect(map){
   const h=client('Birch',map),g=client('Ash')
   for(const [n,role] of [[h,'host'],[g,'guest']]){
     Object.assign(n,{role,stage:'exchange',direct:true,localName:n.app.settings.callsign,ticket:'0218',
@@ -114,6 +120,43 @@ async function direct(){
   await g.acceptExchange(h.invite)
   await h.acceptExchange(g.invite)
   await deploy(h,g)
+  return [h,g]
+}
+async function village(){
+  const [h,g]=await connectDirect(siestaMap())
+  const s=h.app.sim,remote=g.app.sim
+  assert.equal(remote.map.rooms.length,s.map.rooms.length)
+  assert.equal(remote.world.bound,192)
+  for(const guard of s.guards)guard.hp=0
+  for(const side of [0,1])s.order(side,0,'hold')
+  function position(side,site){
+    Object.assign(s.players[side],pos(site.x,site.z+.6))
+    Object.assign(s.squads[side][0],pos(site.x-.82,site.z+.3))
+  }
+  const advance=n=>{
+    for(let i=0;i<n;i++)s.step(1/30)
+    h.flushEvents();h.sendState()
+  }
+  position(0,s.intel[0]);position(1,s.intel[1])
+  h.sendState()
+  await until(()=>remote.nextInteraction(1)?.action==='intel')
+  g.command('interact',[])
+  h.app.sim.interact(0)
+  await until(()=>s.intel[1].search)
+  advance(45)
+  await until(()=>remote.intel[1].search?.elapsed>1)
+  assert.equal(remote.intel[0].search.side,0)
+  advance(45)
+  await until(()=>remote.intel[0].done&&remote.intel[1].done)
+  position(0,s.intel[2]);s.interact(0)
+  advance(90)
+  await until(()=>remote.saved)
+  Object.assign(s.players[1],pos(s.extract.x,s.extract.z))
+  advance(45)
+  await until(()=>remote.status==='won')
+  console.log('Siesta Village local transfer, simultaneous searches and Bravo extraction passed.')
+}
+async function directOrders(h,g){
   g.command('order',[1,'hold'])
   await until(()=>h.app.sim.teams[1][0].mode==='hold')
   g.command('toggleHold',[1])

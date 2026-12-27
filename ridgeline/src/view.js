@@ -12,7 +12,7 @@ import {createResolve} from './resolve.js'
 import {weapon,positionWeapon} from './models.js'
 import {resetActor,useLaptopModels,soldierModels} from './infantry.js'
 import {disposeTree} from './mesh.js'
-import {clamp,lerp,PI,height} from './world.js'
+import {clamp,lerp,PI} from './world.js'
 import {eye} from './sim.js'
 import {weaponFor} from './kits.js'
 import {FieldEffects} from './field-effects.js'
@@ -62,6 +62,12 @@ export class View {
     const key=JSON.stringify([side,seed,items,roads,sim.units.map(u=>u.side)])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
+    // Prepare the village's detailed sight and bullet geometry during deploy,
+    // before the player crests the ridge. Replays share only static surfaces.
+    if(sim.intel){
+      if(reuse)sim.world.surfaces=this.sim?.world.surfaces
+      sim.world.prepareSurfaces()
+    }
     this.sim=sim;this.side=side;this.settings=settings
     this.scoped=false;this.observer=-1
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
@@ -112,7 +118,7 @@ export class View {
     this.beacon=new T.Group()
     const ring=new T.Mesh(new T.RingGeometry(4.68,4.78,54),new T.MeshBasicMaterial({color:0x7ef7cd,side:T.DoubleSide,transparent:true,opacity:.68}))
     ring.rotation.x=-PI/2
-    for(const a of [ring.geometry.attributes.position])for(let i=0;i<a.count;i++)a.setZ(i,height(sim.extract.x+a.getX(i),sim.extract.z-a.getY(i))+.067)
+    for(const a of [ring.geometry.attributes.position])for(let i=0;i<a.count;i++)a.setZ(i,sim.world.height(sim.extract.x+a.getX(i),sim.extract.z-a.getY(i))+.067)
     this.beacon.position.set(sim.extract.x,0,sim.extract.z)
     this.beacon.add(ring)
     this.scene.add(this.beacon)
@@ -290,7 +296,7 @@ export class View {
       this.eyeSpeed=(this.eyeSpeed-rate*speed*dt)*t
       if(Math.abs(this.eyeHeight-base)<.0006){this.eyeHeight=base;this.eyeSpeed=0}
     }
-    cam.position.set(px,height(px,pz)+this.eyeHeight+lift,pz)
+    cam.position.set(px,this.sim.world.height(px,pz)+this.eyeHeight+lift,pz)
     cam.rotation.set(input.pitch,input.yaw*-1,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
     const spec=weaponFor(p),tool=input.tool&&!!p.kit
     this.scoped=spec.id==='sniper'&&this.aim>=.8&&!tool&&!zoom&&alive&&!treating&&!p.melee&&!p.vault&&!p.reload

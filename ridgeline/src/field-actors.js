@@ -4,7 +4,7 @@ import {makeTexture} from './mesh.js'
 import {castOperators,addContacts} from './actor-shadows.js'
 import {footShadows} from './sun.js'
 import {operatorRanges,operatorLevel} from './performance.js'
-import {dist2,height,lerp,PI} from './world.js'
+import {dist2,lerp,PI} from './world.js'
 
 export function createShade(){
   return makeTexture(64,64,(ctx)=>{
@@ -38,7 +38,7 @@ export function poseActors(view,p,frustum,dt,alpha=1,zoomed=false){
   const {sim,people,renderer,camera,quality,ranges,contacts,shadows,matrix:m,clock}=view
   let count=0
   contacts.count=0
-  const cpu=renderer.software
+  const cpu=renderer.software,{height,sight}=sim.world
   operatorRanges(renderer.domElement.height,camera.fov,cpu,quality,ranges)
   const shadowBounds=cpu?shortShadow:longShadow
   for(const u of sim.units){
@@ -48,7 +48,7 @@ export function poseActors(view,p,frustum,dt,alpha=1,zoomed=false){
     const x=blend===1?u.x:lerp(obj.prevX,u.x,blend),z=blend===1?u.z:lerp(obj.prevZ,u.z,blend)
     const y=height(x,z)
     bounds.center.set(x,y+.83+u.lift,z)
-    obj.root.visible=u!==p&&range2<=(zoomed?145:112)**2&&frustum.intersectsSphere(bounds)
+    obj.root.visible=u!==p&&range2<=(zoomed?sight:Math.max(112,sight-33))**2&&frustum.intersectsSphere(bounds)
     if(obj.root.visible){
       animate(obj,u,dt,clock,operatorLevel(range2,obj.level,ranges),x,z)
     }
