@@ -14,7 +14,7 @@ parser.add_argument('reference',type=Path,help='fixture.html built from the base
 parser.add_argument('--candidate',type=Path,default=Path(__file__).with_name('fixture.html'))
 parser.add_argument('--folder',type=Path,default=Path('reports/views'))
 parser.add_argument('--backend',choices=['cpu','gpu'],default='cpu')
-parser.add_argument('--quality',choices=['low','medium','high'],default='medium')
+parser.add_argument('--quality',choices=['low','medium','high','native'],default='medium')
 parser.add_argument('--views',default='overlook,detail,valley,5,10,15,20,25,30,35,40,45,50,55')
 parser.add_argument('--pan',action='store_true',help='also measure flicker over eight subpixel yaw steps')
 parser.add_argument('--max-mae',type=float,help='optional limit per view, in 8-bit RGB units')

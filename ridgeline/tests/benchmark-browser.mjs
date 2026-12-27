@@ -43,6 +43,7 @@ export async function checkBenchmark(html,shots=false){
     await p.keyboard.press('F3')
     await p.evaluate('stepFrame(2400)')
     assert(await p.locator('#bench-diag').isVisible())
+    assert.match(await p.locator('#bench-diag').textContent(),/Move\/aim .*Still/)
     await p.keyboard.press('F3')
     assert(!await p.locator('#bench-diag').isVisible())
     for(const at of [3700,5000,8800,19840,26700,34000,41000,50100,59000,65000]){
@@ -53,6 +54,8 @@ export async function checkBenchmark(html,shots=false){
     await click(p,'bench-copy')
     const r=await p.evaluate('JSON.parse(copied)')
     assert.equal(r.durationSeconds,60);assert.equal(r.missionResult.status,'won')
+    assert.equal(r.framesAtLeast1s,r.frames)
+    assert.match(await p.locator('.bench-report').textContent(),/Longest gap/)
     assert(r.missionResult.rescueAt>0&&r.missionResult.extractedAt>r.missionResult.rescueAt)
     assert(r.drawCalls.median>0&&r.triangles.median>0)
     assert(r.sceneMemory.every(m=>m.estimatedTextureMiB>0&&m.geometryBufferMiB>0))

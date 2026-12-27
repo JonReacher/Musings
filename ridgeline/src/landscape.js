@@ -7,7 +7,7 @@ import {populate,ROCK,PLANK,STEEL} from './scenery.js'
 import {groundMask,makeTerrain} from './ground.js'
 import {sunUniforms} from './sun.js'
 import {cables} from './cables.js'
-import {tufts,scrubMap} from './undergrowth.js'
+import {tufts,scrubMap,tuftData} from './undergrowth.js'
 import {atmosphere as fog,makeMaterial} from './light.js'
 import skySrc from '../assets/alps.webp'
 import pineSrc from '../assets/fir.webp'
@@ -153,12 +153,15 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(p,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-      g.setAttribute('light',new T.Float32BufferAttribute(color,1));g.setIndex(idx)
+      if(grass)g.setAttribute('tuft',new T.BufferAttribute(tuftData(p,color),4))
+      else g.setAttribute('light',new T.Float32BufferAttribute(color,1))
+      g.setIndex(idx)
       if(brush)g.computeVertexNormals()
       const m=shared||new T.ShaderMaterial({
         side:T.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:true,
         uniforms:{map:{value:map},...uniforms},
-        vertexShader:`attribute float light;varying vec2 vuv;
+        vertexShader:`${grass?'attribute vec4 tuft;':'attribute float light;'}
+        varying vec2 vuv;
         varying vec3 sun;varying vec3 air;varying float rim;
         ${fog}
         uniform float detailLevel;
@@ -171,12 +174,17 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
           vuv=uv;
           ${grass?`
             float reach=detailLevel<.5?19.:detailLevel>1.5?46.:32.;
-            float fade=smoothstep(reach*.56,reach,length(wp-cameraPosition));
-            if(fade>=1.){
+            // Collapse a whole tuft together. Moving a single corner to
+            // the clip plane stretches a triangle across the viewport.
+            vec2 root=tuft.xy*(1./256.);
+            float sink=.95*smoothstep(reach*.56,reach,length(root-cameraPosition.xz));
+            // Allow 20 cm for the terrain grid, hillside slope and sway.
+            if(sink>=tuft.z*(1./16384.)+.20){
               gl_Position=vec4(0.,0.,3.,1.);
               rim=0.;air=vec3(0.);sun=vec3(0.);return;
             }
-            wp.y-=fade*.95;
+            float light=tuft.w*(1./16384.);
+            wp.y-=sink;
             wp.x+=sin(frameClock*1.56+wp.z*.86+wp.x*1.93)*.025*(1.-uv.y);
           `:''}
           vec3 st=(sunMatrix*vec4(wp+vec3(0.,.16,0.),1.)).xyz*.5+.5;

@@ -1,6 +1,6 @@
 // AssemblyScript inner loop. Addresses are offsets into this module's own
-// linear memory. Sky projection, occlusion, texture setup and the final
-// filter run at different times, so they can share the same first page.
+// linear memory. Sky projection, texture setup and the final filter run
+// at different times, so they can share the same first page.
 const SCRATCH:i32=7168
 const SKY:i32=65536
 const PINE:i32=SKY+2048*2048*4
@@ -15,7 +15,10 @@ const FIR_MIPS:i32=SCRUB+512*512*4
 const SCRUB_MIPS:i32=FIR_MIPS+32*32*4*CHAIN
 const TUFT_MIPS:i32=SCRUB_MIPS+16*16*4*CHAIN
 const TURF_MIPS:i32=TUFT_MIPS+8*8*4*CHAIN
-const RGB:i32=TURF_MIPS+16*16*4*CHAIN
+// A 1080p frame needs 32,400 depth tiles. Keep the table after the mip
+// chains so the fixed texture upload offsets remain unchanged.
+const TILES:i32=TURF_MIPS+16*16*4*CHAIN
+const RGB:i32=TILES+128*1024
 // A 196 m light map, with 32 grain texels across each of its 1024 cells.
 const GRAIN_RATE:f32=167.18368
 let DEPTH:i32=0
@@ -651,30 +654,28 @@ export function tuftShade(wx:f32,wz:f32):u32{
   return 0xff000000|(bl<<16)|(g<<8)|r
 }
 
-// The first page has room for 14,592 tiles, including all of 1280x720.
-// Each full 8x8 tile records the farthest visible inverse depth. Empty
-// pixels hold zero, so even one hole keeps a potentially visible face alive.
-// Nonnegative float depths preserve their order as unsigned integers.
-const TILES:i32=SCRATCH
+// A full 8x8 tile records the farthest visible inverse depth. Summarize
+// only tiles touched by candidate faces, avoiding multiple full reads of
+// a large depth buffer. Empty pixels hold zero, so a single hole keeps a
+// face alive. Nonnegative float depths preserve their order as integers.
 const TILE_SHIFT:i32=3
 const TILE_SIZE:i32=1<<TILE_SHIFT
 function depthTiles():i32{
   const cols=width>>TILE_SHIFT,rows=height>>TILE_SHIFT
-  if(cols*rows>(SKY-TILES)/4)return 0
-  const stride=width<<2
-  let dest=TILES
-  for(let ty=0;ty<rows;ty++)for(let tx=0;tx<cols;tx++){
-    let addr=DEPTH+((ty*width+tx)<<(TILE_SHIFT+2))
-    let d=int4(0x7f800000)
-    for(let y=0;y<TILE_SIZE;y++,addr+=stride){
-      const row=i32x4.min_u(v128.load(addr),v128.load(addr,16))
-      d=i32x4.min_u(d,row)
-    }
-    d=i32x4.min_u(d,i32x4.shuffle(d,d,2,3,0,1))
-    d=i32x4.min_u(d,i32x4.shuffle(d,d,1,0,3,2))
-    store<i32>(dest,i32x4.extract_lane(d,0));dest+=4
-  }
+  if(cols*rows>(RGB-TILES)/4)return 0
+  memory.fill(TILES,255,cols*rows*4) // -1 means this tile has not been visited.
   return cols
+}
+function tileDepth(x:i32,y:i32):i32{
+  const stride=width<<2
+  let addr=DEPTH+((y*width+x)<<(TILE_SHIFT+2))
+  let d=int4(0x7f800000)
+  for(let row=0;row<TILE_SIZE;row++,addr+=stride){
+    d=i32x4.min_u(d,i32x4.min_u(v128.load(addr),v128.load(addr,16)))
+  }
+  d=i32x4.min_u(d,i32x4.shuffle(d,d,2,3,0,1))
+  d=i32x4.min_u(d,i32x4.shuffle(d,d,1,0,3,2))
+  return i32x4.extract_lane(d,0)
 }
 @inline function occluded(cols:i32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f32,cz:f32):bool{
   const ix=rounded(ax),jx=rounded(bx),kx=rounded(cx)
@@ -688,7 +689,15 @@ function depthTiles():i32{
   const q=max<f32>(az,max<f32>(bz,cz))+.0001
   for(let y=y0;y<=y1;y++){
     const row=TILES+((y*cols)<<2)
-    for(let x=x0;x<=x1;x++)if(load<f32>(row+(x<<2))<q)return false
+    for(let x=x0;x<=x1;x++){
+      const addr=row+(x<<2)
+      let farthest=load<i32>(addr)
+      if(farthest<0){
+        farthest=tileDepth(x,y)
+        store<i32>(addr,farthest)
+      }
+      if(farthest<reinterpret<i32>(q))return false
+    }
   }
   return true
 }
@@ -754,11 +763,11 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     store<i32>(dest,mask)
     store<f32>(dest+4,midX+sx*q);store<f32>(dest+8,midY+sy*q);store<f32>(dest+12,q)
   }
-  // Small meshes cost less to draw directly than to scan the depth buffer.
+  // Small meshes cost less to draw directly than to prepare a tile table.
   let cols=0
   if(ASC_FEATURE_SIMD){
     if(mode==0&&kind==0){
-      // Amortize at most two depth scans over the village. The first
+      // Amortize at most two tile resets over the village. The first
       // ~5k faces are usually the closest rocks and trees. Refresh once
       // more at ~15k faces to include the buildings just behind them.
       const refresh=staticIndices<3*15000&&staticIndices+length>=3*15000
@@ -767,7 +776,9 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       cols=staticCols
     }else{
       resetTiles()
-      if((mode==1||mode==2)&&length>(width*height>>8))cols=depthTiles()
+      // A 720p-sized forest still pays for its table at 1080p because
+      // the projected trees cover more pixels and we scan only touched tiles.
+      if((mode==1||mode==2)&&length>min(3600,width*height>>8))cols=depthTiles()
     }
   }
   let clipped:i32=0
@@ -790,7 +801,7 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     if(mode==0){
       if(rounded(y1)==rounded(y2)&&rounded(y2)==rounded(y3))continue
       if(rounded(x1)==rounded(x2)&&rounded(x2)==rounded(x3))continue
-      if(cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
+      if(ASC_FEATURE_SIMD&&cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
       shade=kind?surfaceColor(kind,colors+12*vid,colors+12*(n+vid)):load<u32>(colors+(j/3)*4)
       if(kind!=2){
         const d:f32=3./(z1+z2+z3)
@@ -813,7 +824,7 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       opaque(shade,x1,y1,z1,x2,y2,z2,x3,y3,z3,area)
       continue
     }
-    if(cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
+    if(ASC_FEATURE_SIMD&&cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
     if(mode==3){
       const v=start+12*vid
       shade=tuftShade(load<f32>(v),load<f32>(v+8))

@@ -4,9 +4,9 @@ import {MapUI} from './mapui.js'
 import {Radial,WheelEditor} from './wheel.js'
 import {HUD} from './hud.js'
 import {$,$$,read,write,ico,btn,head,logo,esc,toast} from './ui.js'
-import {defaultMap,checkMission,clamp,clone} from './world.js'
+import {defaultMap,checkMission,clone} from './world.js'
 import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
-import {View} from './view.js'
+import {View,PRESETS} from './view.js'
 import {Controls} from './controls.js'
 import {defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
 import {validLayout} from './orders.js'
@@ -17,7 +17,14 @@ import {Benchmark} from './benchmark.js'
 class GhostCommander {
   constructor(){
     this.settings={...defaults,...read('options',{})}
-    if(!['low','medium','high'].includes(this.settings.quality))this.settings.quality='medium'
+    if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality='medium'
+    // The test link opens a full-resolution trial without rewriting the
+    // player's display preferences when they change unrelated settings.
+    if(new URLSearchParams(location.search).get('profile')==='native'){
+      const trial={quality:'native',adaptive:false,backend:'auto',fps:true}
+      this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
+      Object.assign(this.settings,trial)
+    }
     this.layout=validLayout(read('wheel',null))
     this.original=defaultMap();this.choice=0;this.group=0;this.side=0
     this.selected=0;this.pad=false;this.playtest=false;this.history=[]
@@ -43,7 +50,7 @@ class GhostCommander {
     window.addEventListener('pointerdown',()=>this.sound.start(),{once:true})
     window.addEventListener('keydown',()=>this.sound.start(),{once:true})
     document.addEventListener('fullscreenchange',()=>{if(this.screen==='menu')this.show('menu')})
-    document.addEventListener('visibilitychange',()=>this.view?.budget.resetClock())
+    document.addEventListener('visibilitychange',()=>{this.last=performance.now()})
     window.addEventListener('pagehide',()=>this.net?.destroy())
     this.bench=new Benchmark(this)
     this.show('menu')
@@ -53,7 +60,10 @@ class GhostCommander {
     requestAnimationFrame(t=>this.loop(t))
   }
   get map(){return this.sim?.map||this.playtest&&this.editor?.map||this.library[this.choice]||this.original}
-  persist(){write('options',this.settings);this.sound.set()}
+  persist(changed){
+    if(this.beforeTrial&&changed)delete this.beforeTrial[changed]
+    write('options',{...this.settings,...this.beforeTrial});this.sound.set()
+  }
   reloadMaps(){
     this.library=[this.original]
     const list=read('maps',[])
@@ -103,7 +113,7 @@ class GhostCommander {
         else if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>toast('Fullscreen is unavailable in this window.'))
         else toast('Use the fullscreen command in your browser.')
         break
-      case 'resetSettings':Object.assign(this.settings,defaults);this.persist();this.show('settings');break
+      case 'resetSettings':this.beforeTrial=null;Object.assign(this.settings,defaults);this.persist();this.show('settings');break
     }
   }
   back(){
@@ -225,7 +235,9 @@ class GhostCommander {
     if(sim.status!=='live'&&this.screen!=='debrief'){this.radial?.close();this.show('debrief')}
   }
   loop(t){
-    const dt=clamp((t-this.last)/1000,.001,2)
+    // Count the full display interval in the performance HUD. The simulation
+    // and controls already apply their own time limits below.
+    const dt=Math.max(.001,(t-this.last)/1000)
     this.last=t
     this.input.poll(Math.min(.15,dt))
     if(!this.bench.frame(t)&&this.sim)this.update(Math.min(.25,dt),dt)

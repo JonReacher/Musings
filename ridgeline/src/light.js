@@ -35,13 +35,23 @@ export const lighting=atmosphere+`
   varying vec3 wp;
   varying vec3 normalW;
   vec3 linearize(vec3 c){
+    #ifdef NATIVE_FAST
+    // Cubic sRGB approximation for the texture and dye inputs.
+    return c*(c*(c*.305306+.682171)+.012523);
+    #else
     return mix(c/12.92,pow(max((c+.055)/1.055,vec3(.0)),vec3(2.4)),step(.04045,c));
+    #endif
   }
   vec3 finish(vec3 v){
     // Gentle highlight shoulder, with a readable floor in deep shade.
     v=max(v,vec3(0.));
     v=v*(1.38+.14*v)/(1.+1.26*v);
+    #ifdef NATIVE_FAST
+    vec3 a=sqrt(v),b=sqrt(a);
+    v=mix(v*12.92,.662002*a+.684122*b-.323584*sqrt(b)-.02254*v,step(.0031308,v));
+    #else
     v=mix(v*12.92,1.055*pow(v,vec3(1./2.4))-.055,step(.0031308,v));
+    #endif
     return clamp(v,0.,1.);
   }
   float cube(float t){return t*t*t;}
@@ -55,6 +65,10 @@ export const lighting=atmosphere+`
     vec3 uv=P.xyz*.5+.5;
     uv.z-=shadowStep.x*.84;
     if(any(lessThan(uv.xy,vec2(.001)))||any(greaterThan(uv.xy,vec2(.999))))return 1.;
+    #ifdef NATIVE_FAST
+    // Keep bilinear comparison in the same stationary shadow atlas.
+    return textureLod(sunDepth,uv,0.);
+    #else
     if(detailLevel<.5)return textureLod(sunDepth,uv,0.);
     vec2 d=shadowStep*.84;
     vec3 x=vec3(d.x,d.y*.32,0.),y=vec3(-d.x*.36,d.y,0.);
@@ -73,6 +87,7 @@ export const lighting=atmosphere+`
     s+=textureLod(sunDepth,uv+y,0.);
     s+=textureLod(sunDepth,uv-y,0.);
     return s*.2;
+    #endif
   }
   vec3 probe(vec3 r,float roughness){
     // A blurred panorama supplies the mountains and cloud line reflected in
@@ -95,6 +110,11 @@ export const lighting=atmosphere+`
     vec3 f0=mix(vec3(.037),max(albedo,vec3(.088)),metal);
     vec3 rim=f0+(max(vec3(1.-rough),f0)-f0)*fifth(1.-nv);
     vec3 diffuse=(albedo+rim*(1.-rough*.87))*skyIrradiance(n)*ao;
+    #ifdef NATIVE_FAST
+    // Plaster, cloth, wood and rock are matte. Reserve the full specular
+    // model for metal and polished glass, including the sight.
+    if(rough>=.57&&metal==0.)return diffuse+(albedo+.006)*(nl*visible)*sunColor;
+    #endif
     // Both microfacet and diffuse direct light vanish in full shade.
     if(nl*visible<=0.)return diffuse;
     vec3 halfv=normalize(v+sun);
@@ -157,17 +177,25 @@ export function makeMaterial(uniforms,variant='static'){
           float metal=alloy.y,rough=clamp(alloy.x+min(.2,dot(turn,turn)*.9),.15,.98);
           vec2 st=vec2(wp.z+.83*wp.x,wp.y+.47*wp.x);
           vec3 wear=texture2D(grainTex,st*2.75).rgb-.5;
+          #ifdef NATIVE_FAST
+          float grain=wear.x*.105;
+          #else
           vec3 wide=texture2D(grainTex,st*.31).rgb-.5;
           float grain=wear.x*.105+wide.y*.094;
+          #endif
           c*=1.+grain;
           n=normalize(n+wear*(.026+.037*(1.-metal)));
           vec3 sun=handSun;
           // The hands are rendered against a different FOV but reflect the world.
-          vec3 r=handRight*reflect(-v,n);
           float edge=cube(1.-sat(dot(n,v)));
           vec3 albedo=linearize(c);
           vec3 lit=shade(albedo,n,v,sun,handShade,.99,rough,metal);
+          vec3 r=handRight*reflect(-v,n);
+          #ifdef NATIVE_FAST
+          vec3 sky=mix(vec3(.074,.059,.037),vec3(.39,.5,.66),smoothstep(-.21,.65,r.y));
+          #else
           vec3 sky=probe(r,rough);
+          #endif
           lit+=sky*(.021+.095*edge+metal*(.044+edge*.18))*(1.14-rough)*(.41+.59*handShade);
           lit+=albedo*(.12+.29*sat(n.y));
           lit*=.87+.13*smoothstep(-.16,.026,wp.y);
@@ -229,8 +257,12 @@ export function makeMaterial(uniforms,variant='static'){
             // Bind-space yarn and dye keep the fabric grain attached to the rig.
             vec2 tex=vec2(cloth.x+.69*cloth.z,cloth.y-.55*cloth.z);
             vec3 fiber=texture2D(grainTex,tex*1.29).rgb-.5;
+            #ifdef NATIVE_FAST
+            c*=1.+fiber.y*.22;
+            #else
             vec3 dye=texture2D(grainTex,tex*.32).rgb-.5;
             c*=1.+fiber.y*.22+dye.x*.19;
+            #endif
             n=normalize(n+.081*fiber);
           `}
           vec3 radiance=shade(linearize(c),n,v,lightDir,vis,ao,rough,metal)+glow;

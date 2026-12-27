@@ -1,11 +1,10 @@
 import {$,btn,esc,head,toast,download} from './ui.js'
 import {neutral,up} from './sim.js'
-import {emulated} from './performance.js'
+import {emulated,PRESETS as presets} from './performance.js'
 import {pos,point,bearing,diff,dist,clamp,lerp,height} from './world.js'
 
 const STEP=1/30, DURATION=60, WARM=4
 const clock=()=>performance.now()
-const presets={low:'Performance',medium:'Balanced',high:'High'}
 const rounded=(v,places=2)=>Number.isFinite(v)?Number(v.toFixed(places)):null
 const smooth=u=>{u=clamp(u,0,1);return u*u*(3-2*u)}
 const mixAngle=(a,b,u)=>a+diff(b,a)*smooth(u)
@@ -288,32 +287,52 @@ export function summarizeFrames(frames){
     rendererSubmissions:Array.from(paths,([api,pixels])=>({api,frames:pixels.length,medianPixels:distribution(pixels).median})),
     medianFPS:rounded(1000/interval.median),averageFPS:rounded(1000*frames.length/span),
     p95FrameMs:interval.p95,p99FrameMs:rounded(frames.map(f=>f.ms).sort((a,b)=>a-b)[Math.ceil(frames.length*.99)-1],3),
-    framesOver34ms:frames.filter(f=>f.ms>34).length,framesOver50ms:frames.filter(f=>f.ms>50).length,frameIntervalMs:interval,
+    framesOver34ms:frames.filter(f=>f.ms>34).length,framesOver50ms:frames.filter(f=>f.ms>50).length,
+    framesAtLeast1s:frames.filter(f=>f.ms>=1000).length,frameIntervalMs:interval,
     cpuFrameMs:metric('cpu'),simulationMs:metric('simulation'),renderSubmitMs:metric('render'),
     drawCalls:metric('calls'),triangles:metric('triangles'),
     internalResolution:{medianPixels:distribution(frames.map(f=>f.width*f.height)).median,min:{width:min.width,height:min.height},max:{width:max.width,height:max.height},
       final:{width:frames.at(-1).width,height:frames.at(-1).height}}}
 }
-// Bounded history for player-authored levels. Only editor playtests collect
-// this data. Build distributions when the game is paused, never mid-frame.
+// Compare consecutive rendered views, including turns without walking. A
+// scoped view counts as aiming even if the player holds the sight steady.
+function cameraActivity(frames){
+  const movingOrAiming={frames:0,ms:0},still={frames:0,ms:0}
+  for(const f of frames){
+    const group=f.active?movingOrAiming:still
+    group.frames++;group.ms+=f.ms
+  }
+  const stats=({frames,ms})=>({frames,observedSeconds:rounded(ms/1000,3),averageFPS:ms?rounded(1000*frames/ms):null})
+  return {movingOrAiming:stats(movingOrAiming),still:stats(still)}
+}
+// Bounded history for editor playtests and the optional F3 overlay.
 export class PlaytestProfile {
   constructor(){
     this.frames=[];this.write=0;this.total=0;this.previous=null
   }
-  sample(at,info,camera){
+  sample(at,info,camera,aim=0){
+    const {position,rotation,fov}=camera
+    const frame={...info,at,x:position.x,y:position.y,z:position.z,yaw:-rotation.y,pitch:rotation.x,fov}
     const last=this.previous
-    this.previous=at
-    if(last==null||at<=last)return
-    const ms=at-last
-    this.total+=ms
-    const {position,rotation}=camera
-    this.frames[this.write]={...info,ms,end:this.total,x:position.x,z:position.z,yaw:-rotation.y}
+    this.previous=frame
+    if(!last||at<=last.at)return
+    // After walking stops the head-bob offset eases toward zero. Ignore
+    // its subpixel tail so a stationary player registers as still.
+    frame.active=aim>=.5||frame.x!==last.x||Math.abs(frame.y-last.y)>.0001||frame.z!==last.z||
+      frame.yaw!==last.yaw||Math.abs(frame.pitch-last.pitch)>.00001||fov!==last.fov
+    frame.ms=at-last.at
+    this.total+=frame.ms
+    frame.end=this.total
+    this.frames[this.write]=frame
     this.write=(this.write+1)%3600
   }
-  report(){
+  recent(ms){
     const ring=this.frames
     const recent=ring.slice(this.write).concat(ring.slice(0,this.write))
-    const frames=recent.filter(f=>this.total-f.end<60000)
+    return recent.filter(f=>this.total-f.end<ms)
+  }
+  report(){
+    const frames=this.recent(60000)
     if(!frames.length)return null
     const windows=[]
     let batch=[]
@@ -330,7 +349,7 @@ export class PlaytestProfile {
       batch.push(f)
     }
     flush()
-    return {...summarizeFrames(frames),windows}
+    return {...summarizeFrames(frames),cameraActivity:cameraActivity(frames),windows}
   }
 }
 
@@ -352,7 +371,7 @@ export class Benchmark{
   constructor(app){
     this.app=app;this.active=false;this.report=null;this.mode='idle'
     this.startup={menuReadyMs:null,firstDeployToDrawMs:null,firstDeployToNextFrameMs:null}
-    this.diagnostics=false;this.recent=[]
+    this.diagnostics=false;this.live=null
     this.event=e=>{
       const a=this.app
       a.view.event(e);a.sound.event(e);a.hud.event(e)
@@ -366,13 +385,13 @@ export class Benchmark{
     this.startup.menuReadyMs??=rounded(clock())
   }
   resetInterval(){
-    this.lastDiagDraw=0
+    if(this.live)this.live.previous=null
     if(this.play)this.play.previous=null
   }
   deployStart(){
     this.play=this.app.playtest?new PlaytestProfile():null
-    this.deployAt=clock();this.drawPending=true;this.lastDiagDraw=0
-    this.diagMemory=null;this.diagRenderer=null;this.diagSource=null;this.recent=[];this.nextDiag=0
+    this.deployAt=clock();this.drawPending=true;this.live=null
+    this.diagMemory=null;this.diagRenderer=null;this.diagSource=null;this.nextDiag=0
   }
   rendered(){
     const a=this.app
@@ -387,26 +406,28 @@ export class Benchmark{
         requestAnimationFrame(()=>{this.startup.firstDeployToNextFrameMs=rounded(clock()-stamp)})
       }
     }
-    if((!this.diagnostics&&!this.play)||!a.view?.sim)return
+    if((!this.diagnostics&&!this.play)||!a.view?.sim||document.hidden)return
     const at=clock(),v=a.view
-    if(this.play&&a.screen==='game'&&!document.hidden){
-      this.play.sample(at,{...frameInfo(v),cpu:at-this.frameStart,render:v.drawMs},v.camera)
+    if(this.play&&a.screen==='game'){
+      this.play.sample(at,{...frameInfo(v),cpu:at-this.frameStart,render:v.drawMs},v.camera,v.aim)
     }
     if(!this.diagnostics)return
-    if(this.lastDiagDraw&&at-this.lastDiagDraw<2000){
-      this.recent.push({ms:at-this.lastDiagDraw,cpu:at-(this.frameStart??at)})
-      if(this.recent.length>120)this.recent.shift()
-    }
-    this.lastDiagDraw=at
+    // Only actual pauses and tab changes break the clock. Even multi-second
+    // stalls count toward the displayed rate, just as they do on the route.
+    this.live??=new PlaytestProfile()
+    this.live.sample(at,{cpu:at-(this.frameStart??at)},v.camera,v.aim)
     if(this.nextDiag>at)return
     this.nextDiag=at+320
     if(this.diagSource!==v.renderer){
       this.diagSource=v.renderer;this.diagRenderer=rendererDetails(v);this.diagMemory=null
     }
     const r=this.diagRenderer
-    const s=distribution(this.recent.map(f=>f.ms)),cpu=distribution(this.recent.map(f=>f.cpu))
+    const history=this.live.recent(15000),recent=history.slice(-120)
+    const {movingOrAiming,still}=cameraActivity(history)
+    const rate=g=>g.frames?pretty(g.averageFPS)+' ('+g.frames+'f)':'—'
+    const s=distribution(recent.map(f=>f.ms)),cpu=distribution(recent.map(f=>f.cpu))
     const info=frameInfo(v)
-    const fps=this.recent.length?1000*this.recent.length/this.recent.reduce((t,f)=>t+f.ms,0):null
+    const fps=recent.length?1000*recent.length/recent.reduce((t,f)=>t+f.ms,0):null
     if(!this.diagMemory||at>=this.nextMemory){
       this.diagMemory=sceneMemory(v)
       this.nextMemory=at+3000
@@ -415,6 +436,7 @@ export class Benchmark{
     this.diag.textContent=[
       (presets[a.settings.quality]||a.settings.quality)+'   /   '+r.api+(r.simd?' SIMD':'')+'   /   '+dimensions(info),
       'FPS '+pretty(fps)+'    P95 '+pretty(s?.p95)+' ms    CPU '+pretty(cpu?.median)+' ms',
+      '15 s FPS   Move/aim '+rate(movingOrAiming)+'   Still '+rate(still),
       'Draw calls '+pretty(info.calls)+'    Triangles '+pretty(info.triangles),
       'Textures ~'+pretty(mem.estimatedTextureMiB)+' MiB    Meshes '+pretty(mem.geometryBufferMiB)+' MiB',
       (heap()!=null?'JS heap '+pretty(heap())+' MiB    ':'')+'F3 to hide',
@@ -423,7 +445,7 @@ export class Benchmark{
   }
   toggle(){
     this.diagnostics=!this.diagnostics
-    this.nextDiag=0;this.recent=[];this.lastDiagDraw=0;this.diagMemory=null
+    this.nextDiag=0;this.live=null;this.diagMemory=null
     if(!this.diag){
       this.diag=document.createElement('pre')
       this.diag.id='bench-diag'
@@ -450,6 +472,7 @@ export class Benchmark{
       renderer:rendererDetails(a.view),preset:presets[a.settings.quality],adaptive:!!a.settings.adaptive,
       viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},...r,
       notes:['Most recent 60 seconds or 3,600 completed frames of active play. Pauses and menus are excluded.',
+        'Move/aim includes camera translation, turning, zoom changes and holding the sight up. Still covers the remaining draws.',
         'Windows give approximate camera coordinates in editor metres and clockwise degrees from north.',
         'Intervals use completed draw submissions. CPU times do not measure GPU execution.']}
     download('ghost-commander-playtest.json',JSON.stringify(report,null,2))
@@ -651,7 +674,7 @@ export class Benchmark{
       `<section class="bench-report stack enters">
         <div class="eyebrow">${esc(r.preset)} &nbsp; / &nbsp; ${esc(r.renderer.api)} &nbsp; / &nbsp; ${esc(dimensions(range.final))} final</div>
         <h2>${win?'Rescue complete':'Route complete'}</h2>
-        <p class="muted">${esc(r.mission)} · Scout · ${r.frames.toLocaleString()} frames after ${r.warmupSeconds} s of warm-up<br>${esc(rendererLabel(r))}</p>
+        <p class="muted">${esc(r.mission)} · Scout · ${r.frames.toLocaleString()} frames in ${pretty(r.observedSeconds)} s after ${r.warmupSeconds} s of warm-up<br>${esc(rendererLabel(r))}</p>
         <div class="bench-metrics">
           ${metric('Average FPS',pretty(r.averageFPS))}
           ${metric('95th percentile',pretty(r.p95FrameMs)+' ms')}
@@ -664,6 +687,7 @@ export class Benchmark{
           ${metric('Median FPS',pretty(r.medianFPS))}
         </div>
         <p class="muted">${pretty(r.framesOver50ms)} frames over 50 ms. Slowest stretch at ${slowest?.startSecond}–${slowest?.startSecond+10} s.
+        ${r.framesAtLeast1s?`<br>Gaps of at least 1 s · ${r.framesAtLeast1s}. Longest gap · ${pretty(r.frameIntervalMs.max/1000)} s. CPU time excludes waits between frames.<br>`:''}
         Internal resolution ranged from ${dimensions(range.min)} to ${dimensions(range.max)} with a median of ${pretty(range.medianPixels)} pixels.</p>
         <div class="row wrap">
           ${btn('Copy results','bench-copy','copy','primary')}

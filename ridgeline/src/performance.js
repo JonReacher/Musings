@@ -4,9 +4,12 @@ export function emulated(name){
   return /swiftshader|llvmpipe|lavapipe|softpipe|swrast|software (?:renderer|rasterizer|adapter)|microsoft basic render|\bwarp\b/i.test(name)
 }
 
+export const PRESETS={low:'Performance',medium:'Balanced',high:'High',native:'High · Fast'}
+// High · Fast retains the same pixel ceiling even after switching renderers.
+// At 1920 × 974 and DPR 1 a locked run draws one pixel per CSS pixel.
 export const pixels={
-  webgl:{low:960*540,medium:1280*720,high:1920*1080},
-  software:{low:768*432,medium:960*540,high:1280*720}
+  webgl:{low:960*540,medium:1280*720,high:1920*1080,native:1920*1080},
+  software:{low:768*432,medium:960*540,high:1280*720,native:1920*1080}
 }
 
 // Scale the pixel budget before applying the native-resolution ceiling.

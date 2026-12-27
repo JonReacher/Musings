@@ -13,7 +13,8 @@ const blank=0xff112233
 async function compile(simd){
   const result=await asc.compileString(source,{optimizeLevel:3,runtime:'stub',noAssert:true,enable:simd?['simd']:[]})
   if(result.error)throw Error(result.stderr.toString())
-  const wasm=new WebAssembly.Instance(new WebAssembly.Module(result.binary)).exports
+  const module=new WebAssembly.Module(result.binary)
+  const wasm=new WebAssembly.Instance(module).exports
   const start=wasm.init(width,height),mem=wasm.memory.buffer
   const rgb=new Uint32Array(mem,start,count),depth=new Float32Array(mem,start+count*4,count)
   // Synthetic textures with distinct texels and nonuniform alpha.
@@ -23,7 +24,7 @@ async function compile(simd){
   for(let i=0;i<7;i++)wasm.prepare(i,true)
   wasm.materials(true)
   wasm.tint(0xff948474)
-  return {wasm,mem,rgb,depth,end:start+count*8}
+  return {module,wasm,mem,rgb,depth,end:start+count*8}
 }
 const scalar=await compile(false),vector=await compile(true)
 const kernels=[scalar,vector]
@@ -379,4 +380,36 @@ test('a close rock face interpolates baked light across SIMD spans and scalar ta
     for(let i=1;i<width;i++)assert((rgb[i]&255)>(rgb[i-1]&255))
   }
   compare()
+})
+
+test('1080p depth tiles cover the last complete tile without touching textures or frame pixels',()=>{
+  // Grow a separate instance so the small fixtures keep their typed views.
+  const wasm=new WebAssembly.Instance(vector.module).exports
+  for(const h of [1080,974]){
+    const w=1920,start=wasm.init(w,h),base=start+w*h*8
+    wasm.memory.grow(1)
+    const mem=wasm.memory.buffer
+    const pos=new Float32Array(mem,base,9),ids=new Uint32Array(mem,base+36,3*3000)
+    const m=new Float32Array(mem,4096,16)
+    m[0]=m[5]=m[10]=m[15]=1
+    const tileBottom=h-(h%8),y=h/2-tileBottom+8
+    pos.set([w/2-8,y,-1, w/2-8,y-8,-1, w/2,y,-1])
+    for(let i=0;i<ids.length;i++)ids[i]=i%3
+    const tiles=new Float32Array(mem,start-128*1024,(w>>3)*(h>>3))
+    const rgb=new Uint32Array(mem,start,w*h),depth=new Float32Array(mem,start+4*w*h,w*h)
+    const panorama=new Uint32Array(mem,sky,2048**2)
+    panorama[0]=panorama[1024]=blank
+    rgb.fill(blank);depth.fill(2)
+    const draw=()=>wasm.batch(1,0,base,3,ids.length,base+36+ids.byteLength,.09,1,0,0)
+    draw()
+    assert.equal(tiles.at(-1),2)
+    assert.equal(rgb[0],blank)
+    const hole=w*(tileBottom-6)+w-6
+    depth[hole]=0
+    draw()
+    assert.equal(tiles.at(-1),0)
+    assert.equal(depth[hole],1)
+    assert.equal(panorama[0],blank)
+    assert.equal(panorama[1024],blank)
+  }
 })

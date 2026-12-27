@@ -1,5 +1,5 @@
 import {chooseRenderer,softwareCanvas} from './software.js'
-import {FrameBudget,pixels,renderScale} from './performance.js'
+import {FrameBudget,pixels,PRESETS,renderScale} from './performance.js'
 import * as T from 'three'
 import {cullEnvironment} from './visibility.js'
 import {environment,preload} from './landscape.js'
@@ -12,9 +12,8 @@ import {clamp,lerp,dist2,PI,TAU,height} from './world.js'
 import {eye} from './sim.js'
 
 const screenVec=new T.Vector3()
-export const PRESETS={low:'Performance',medium:'Balanced',high:'High'}
 // Frame sizes refer to a 16:9 canvas. The HUD is always a separate full-DPI canvas.
-export {pixels}
+export {pixels,PRESETS}
 export class View {
   constructor(canvas,backend,adaptive=true){
     this.backend=backend
@@ -74,6 +73,9 @@ export class View {
     const env=this.env=environment(this.scene,sim)
     this.people=soldierModels(sim,env.mobile)
     this.gun=weapon(env.gun,side);this.hands.add(this.gun)
+    // Glass, the sight dot and flash blend over the finished world. Put
+    // them on their own hand-camera layer, with no duplicate geometry.
+    for(const mesh of this.gun.children)if(mesh.material?.transparent)mesh.layers.set(1)
     this.createShadows()
     this.matrix=new T.Matrix4()
     for(const p of this.people)this.scene.add(p.root)
@@ -141,6 +143,17 @@ export class View {
     const scale=renderScale(w,h,devicePixelRatio,budget,this.budget.factor)
     if(!force&&w===this.w&&h===this.h&&Math.abs(scale-this.scale)<.008&&k===this.quality)return
     this.quality=k;this.scale=scale;this.w=w;this.h=h
+    if(!this.renderer.software&&this.env){
+      const env=this.env,fast=k==='native'
+      // Index a separate shader program, keeping these branches out of
+      // the hot path. A freshly loaded scene may reuse the same quality.
+      for(const mat of [env.terrain.material,env.material,env.mobile,env.gun]){
+        if(Boolean(mat.defines.NATIVE_FAST)===fast)continue
+        if(fast)mat.defines.NATIVE_FAST=1
+        else delete mat.defines.NATIVE_FAST
+        mat.needsUpdate=true
+      }
+    }
     if(k==='low'&&this.resolve){this.resolve.dispose();this.resolve=null}
     if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve()
     this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
@@ -180,7 +193,11 @@ export class View {
     const sim=this.sim,p=sim.players[this.side],cam=this.camera
     this.clock+=dt
     this.fpstime+=elapsed;this._frames++
-    if(this.fpstime>.62){this.fps=Math.round(this._frames/this.fpstime);this.fpstime=0;this._frames=0}
+    if(this.fpstime>.62){
+      const rate=this._frames/this.fpstime
+      this.fps=rate<10?Math.round(10*rate)/10:Math.round(rate)
+      this._frames=0;this.fpstime=0
+    }
     const hasWasm=this.renderer.software?!!this.renderer.fast:typeof WebAssembly!=='undefined'
     if(this.lost&&!this.renderer.software)this.useSoftware('WebGL context lost')
     else if(this.budget.sample(elapsed,this.drawMs,this.settings,this.renderer.software,hasWasm)){
@@ -268,9 +285,24 @@ export class View {
       this.renderer.renderScene(this);this.drawMs=performance.now()-started
       return
     }
-    this.renderer.render(this.scene,cam)
-    this.renderer.clearDepth()
-    if(alive)this.renderer.render(this.hands,this.handcam)
+    if(alive){
+      // Split depth ranges so the opaque rifle rejects hidden world
+      // fragments even when facing a wall. Keep the original FOV of each
+      // camera and leave the sight aperture open to the world pass.
+      const gl=this.renderer.getContext()
+      try{
+        gl.depthRange(0,.125)
+        this.renderer.render(this.hands,this.handcam)
+        gl.depthRange(.125,1)
+        this.renderer.render(this.scene,cam)
+        gl.depthRange(0,.125)
+        this.handcam.layers.set(1)
+        this.renderer.render(this.hands,this.handcam)
+      }finally{
+        this.handcam.layers.set(0)
+        gl.depthRange(0,1)
+      }
+    }else this.renderer.render(this.scene,cam)
     this.resolve?.draw(this.renderer)
     this.drawMs=performance.now()-started
   }

@@ -3,6 +3,22 @@ import assert from 'node:assert/strict'
 import {FrameBudget,emulated,renderScale,pixels} from '../src/performance.js'
 
 const settings={quality:'medium',backend:'auto',adaptive:true}
+test('High · Fast holds native laptop resolution across an automatic renderer switch',()=>{
+  const s={...settings,quality:'native',adaptive:false}
+  const b=new FrameBudget(true)
+  for(const size of [[1920,974],[1920,1080],[1280,720]]){
+    for(const path of ['webgl','software']){
+      assert.equal(renderScale(...size,1,pixels[path].native,b.factor),1)
+      assert.equal(renderScale(3840,2160,1,pixels[path].native,b.factor),.5)
+    }
+  }
+  b.sample(0,0,s,false)
+  assert.equal(b.sample(1.7,16,s,false),false)
+  assert.equal(b.sample(1.7,16,s,false),true)
+  b.reset()
+  for(let i=0;i<200;i++)assert.equal(b.sample(.059,48,s,true),false)
+  assert.equal(b.factor,1)
+})
 test('adaptive WebGL reduces work while a named GPU recovers from startup stalls',()=>{
   const b=new FrameBudget(true)
   for(const t of [0,.33,.41])assert.equal(b.sample(t,2,settings,false),false)

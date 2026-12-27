@@ -1,6 +1,26 @@
 # Ghost Commander performance audit
 
-Start with **Automatic**, **Balanced** and **Adaptive resolution**. If the machine still struggles, try **Performance**. Press **F3** to see the active renderer, frame rate and internal resolution. The **Run 60 s benchmark** button in Settings measures the same rescue on your computer.
+## Full-resolution laptop test
+
+Use **High · Fast** with **Automatic** and **Adaptive resolution** off, or open the game with `?profile=native`. On a 1920 × 974 browser viewport at device scale 1, both renderers draw 1,870,080 pixels. The usual 1920 × 1080 pixel ceiling also applies on larger screens. Setting the renderer explicitly to WebGL 2 with adaptive resolution off removes the automatic stall recovery.
+
+High · Fast keeps the five-sample edge filter and texture mipmaps in WebGL. It uses a 3072 × 1536 sun atlas with one hardware-filtered shadow lookup, simpler matte lighting, fewer ground texture samples and a 32 m grass range. High retains its 4096 × 2048 atlas, five shadow lookups and 46 m grass range. Both draw opaque weapon surfaces first and blend the lens, dot and muzzle flash after the world. Grass blades now fade out as complete cards. Software uses the existing WebAssembly edge filter and checks only the depth tiles touched by candidate faces. The full-resolution tile table adds 128 KiB.
+
+Press **F3** and compare movement and aiming with standing still. The software renderer can reuse scenery when the view stays still. The overlay counts long gaps as well as short frames. Pausing or hiding the tab breaks the timing interval. The route report gives the observed duration, including any overshoot on its final frame. CPU time measures submission work and excludes the wait for the next frame. A driver name ending in “or similar” cannot identify a physical GPU reliably.
+
+Run `npm run benchmark -- --width 1920 --height 974 --quality native --backend auto --lock` for a full-resolution comparison. Check the reported renderer and pixel count as well as frame rate.
+
+These development runs used the same 60-second rescue on a shared Linux host running Chromium at 1920 × 974 with adaptation off. This machine has SwiftShader for WebGL. It cannot measure performance on an Intel or Radeon GPU. Every run kept the same 1,870,080 pixels. The previous build is `3394136`.
+
+| Preset | Renderer | Average FPS | Slowest 10 s FPS | Frame time p95 |
+|---|---|---:|---:|---:|
+| Previous High | Forced WebGL 2 | 1.19 | 1.02 | 1116.6 ms |
+| High, two runs | Forced WebGL 2 | 1.04, 1.33 | 0.81, 1.15 | 1333.3, 966.6 ms |
+| High · Fast | Forced WebGL 2 | 1.63 | 1.24 | 883.4 ms |
+| Previous High with software pixel ceiling raised for this test | WebAssembly SIMD | 29.34 | 24.36 | 50.1 ms |
+| High · Fast | Automatic, selected WebAssembly SIMD | 30.64 | 25.20 | 50.1 ms |
+
+The main gain on this host came from avoiding emulated WebGL. The automatic run still had 106 frames over 50 ms. The previous software test raised only the ceiling to allow a like-for-like comparison. A separate controlled test forced a stall after deployment and checked for a centred sight dot, a return to the default depth range, and a 1920 × 974 image on both sides of the switch.
 
 ## Testing graphics and performance together
 

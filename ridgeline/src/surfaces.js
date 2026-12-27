@@ -18,14 +18,16 @@ function sheet(url,size,isNormal){
   const img=new Image()
   img.onload=()=>{
     const sheet=document.createElement('canvas')
-    sheet.width=sheet.height=size
+    // Stack the nine flipped tiles in layer order so one canvas read
+    // supplies the texture array directly, without nine readbacks and
+    // another full-size copy during first deployment.
+    sheet.width=size;sheet.height=size*9
     const ctx=sheet.getContext('2d',{alpha:false,willReadFrequently:true})
-    ctx.translate(0,size);ctx.scale(1,-1)
-    const data=new Uint8Array(9*size*size*4)
+    ctx.scale(1,-1)
     for(let j=0;j<9;j++){
-      ctx.drawImage(img,j%3*size,Math.floor(j/3)*size,size,size,0,0,size,size)
-      data.set(ctx.getImageData(0,0,size,size).data,j*size*size*4)
+      ctx.drawImage(img,j%3*size,Math.floor(j/3)*size,size,size,0,-(j+1)*size,size,size)
     }
+    const data=new Uint8Array(ctx.getImageData(0,0,size,sheet.height).data.buffer)
     tex.dispose()
     tex.image={width:size,height:size,depth:9,data}
     tex.userData.ready=true;tex.needsUpdate=true

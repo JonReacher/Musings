@@ -101,6 +101,47 @@ test('a mixed run counts submitted frames and median pixels on each renderer',()
   ])
 })
 
+test('long frame gaps count in full even when the last one crosses the route deadline',()=>{
+  const samples=[...Array(34).fill(1600),3531,5000]
+  const r=summarizeFrames(samples.map(ms=>({ms,cpu:16,width:1920,height:974})))
+  assert.equal(r.observedSeconds,62.931)
+  assert.equal(r.framesAtLeast1s,36)
+  assert.equal(r.frameIntervalMs.max,5000)
+  assert.equal(r.averageFPS,.57)
+  assert.equal(r.p95FrameMs,3531)
+  assert.equal(r.cpuFrameMs.median,16)
+})
+
+test('live camera rates include long hitches, panning, zoom and held aim while excluding pauses',()=>{
+  const profile=new PlaytestProfile(),info={width:960,height:540}
+  const camera={position:{x:0,y:1,z:0},rotation:{x:0,y:0},fov:67}
+  profile.sample(0,info,camera)
+  camera.position.y+=.00002
+  camera.rotation.x+=.000001
+  profile.sample(20,info,camera)
+  assert.equal(profile.report().cameraActivity.movingOrAiming.averageFPS,null)
+  camera.position.x=1
+  profile.sample(80,info,camera)
+  camera.rotation.y=.5
+  profile.sample(120,info,camera)
+  camera.fov=57
+  profile.sample(160,info,camera)
+  profile.sample(220,info,camera,.9)
+  profile.sample(3200,info,camera)
+  profile.previous=null
+  profile.sample(21000,info,camera)
+  profile.sample(21020,info,camera)
+  const r=profile.report()
+  assert.equal(r.frames,7)
+  assert.equal(r.framesAtLeast1s,1)
+  assert.equal(r.observedSeconds,3.22)
+  assert.deepEqual(r.cameraActivity.movingOrAiming,{frames:4,observedSeconds:.2,averageFPS:20})
+  assert.deepEqual(r.cameraActivity.still,{frames:3,observedSeconds:3.02,averageFPS:.99})
+  assert.deepEqual(profile.recent(15000).map(f=>f.ms),[20,60,40,40,60,2980,20])
+  profile.sample(36020,info,camera)
+  assert.deepEqual(profile.recent(15000).map(f=>f.ms),[15000])
+})
+
 test('a renderer switch retains the time of its first CPU draw in the correct phase',()=>{
   for(const phase of ['warmup','run']){
     const view={renderer:{},render(){this.renderer={software:true,fallbackReason:'Sustained WebGL stalls'}}}

@@ -128,9 +128,24 @@ export function makeTerrain(uniforms,grass){
   const mat=new T.ShaderMaterial({
     uniforms:{...uniforms,ground:{value:grass}},
     vertexShader:`varying vec3 wp;varying vec3 normalW;
-      void main(){wp=position;normalW=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+      #ifdef NATIVE_FAST
+        uniform sampler2D grainTex;
+        varying vec3 fieldNoise;
+      #endif
+      void main(){
+        wp=position;normalW=normal;
+        #ifdef NATIVE_FAST
+          // One broad colour texel spans 9.3 m. Inside the playable area
+          // this field already has vertices every two metres.
+          fieldNoise=textureLod(grainTex,position.xz*.00042,0.).rgb-.5;
+        #endif
+        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      }`,
     fragmentShader:lighting+`
       uniform sampler2D ground;
+      #ifdef NATIVE_FAST
+        varying vec3 fieldNoise;
+      #endif
       void main(){
         vec2 uv=wp.xz;
         vec3 ray=cameraPosition-wp;
@@ -138,40 +153,47 @@ export function makeTerrain(uniforms,grass){
         vec3 v=ray/d;
         vec3 geom=normalize(normalW);
         vec3 scatter=texture2D(grainTex,uv*.037).rgb-.5;
-        vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
+        #ifdef NATIVE_FAST
+          vec3 big=fieldNoise;
+        #else
+          vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
+        #endif
         vec2 trail=uv+scatter.xy*.35+big.xy*.58;
         vec3 mask=texture2D(shadowTex,trail/196.+.5).rgb;
         float earth=smoothstep(.18,.91,mask.r+scatter.z*.53);
         float thin=smoothstep(.06,.49,mask.r+scatter.x*.18)*(1.-earth);
         float litter=clamp((1.-mask.b)*1.45+thin*.67+max(0.,big.b-.11)*1.15,0.,1.);
         vec2 stretch=mat2(.885,-.465,.465,.885)*uv;
-        vec3 lawn=texture2D(ground,uv*.213+big.xy*.13).rgb;
-        vec3 other=texture2D(ground,stretch*.105).rgb;
+        vec3 color=texture2D(ground,uv*.213+big.xy*.13).rgb;
         float meadow=smoothstep(-.25,.36,big.r);
-        vec3 field=mix(lawn,other,meadow*.68);
-        field*=mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow)*(.97+big.g*.48);
-        // Most of the meadow and the entire path hide this material.
-        // Take gradients before branching so distant verges keep their mip.
+        #ifndef NATIVE_FAST
+          vec3 other=texture2D(ground,stretch*.105).rgb;
+          color=mix(color,other,meadow*.68);
+        #endif
+        color*=mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow)*(.97+big.g*.48);
+        // Only fetch peat and dirt where visible. Take gradients before
+        // branching so distant verges keep their mip at path boundaries.
         vec2 peatUV=stretch*.31,px=dFdx(peatUV),py=dFdy(peatUV);
-        vec3 color=field;
+        vec2 trailUV=uv*.26,dx=dFdx(trailUV),dy=dFdy(trailUV);
         if(litter>0.&&earth<1.){
           vec3 peat=textureGrad(uPhoto,vec3(peatUV,8.),px,py).rgb*vec3(1.48,1.54,1.32);
-          color=mix(field,peat,litter);
+          color=mix(color,peat,litter);
         }
-        // Off trail the grit comes entirely from scatter. Use the trail
-        // layer's mean cavity value there, keeping full sampling on High.
-        // Take the mip gradients before lanes diverge at trail edges.
-        vec2 trailUV=uv*.26;
-        vec2 dx=dFdx(trailUV),dy=dFdy(trailUV);
-        vec3 bump=vec3(.5,.5,.698);
-        if(earth>0.||detailLevel>1.5){
-          vec3 st=vec3(trailUV,7.);
+        vec3 st=vec3(trailUV,7.);
+        if(earth>0.){
           vec3 dirt=textureGrad(uPhoto,st,dx,dy).rgb;
           dirt=mix(vec3(dot(dirt,vec3(.24,.6,.16))),dirt,.86);
           dirt*=vec3(1.12,1.035,.956)*(.81+.27*mask.r+.26*big.r);
           color=mix(color,dirt,earth);
-          bump=textureGrad(relief,st,dx,dy).rgb;
         }
+        #ifdef NATIVE_FAST
+          // Recover grit from the same mip-filtered scatter as the verge.
+          vec3 bump=vec3(.5+.18*scatter.xy,.698);
+        #else
+          // High still uses the full cavity map even off the path.
+          vec3 bump=vec3(.5,.5,.698);
+          if(earth>0.||detailLevel>1.5)bump=textureGrad(relief,st,dx,dy).rgb;
+        #endif
         float near=1.-smoothstep(7.,29.,d);
         vec2 grit=mix(scatter.xy*.71,bump.rg*2.-1.,earth);
         vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.31:.72));
