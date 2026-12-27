@@ -24,6 +24,11 @@ with sync_playwright() as p:
       HTMLCanvasElement.prototype.getContext=function(type,...options){
         if(type!=='webgl2')return context.call(this,type,...options)
         contexts++
+        window.gpuOptions=options[0]
+        if(mode==='caveat'){
+          this.dispatchEvent(new WebGLContextEvent('webglcontextcreationerror',{statusMessage:'major performance caveat'}))
+          return null
+        }
         if(mode==='denied'){
           this.dispatchEvent(new WebGLContextEvent('webglcontextcreationerror',{statusMessage:'disabled private driver detail'}))
           return null
@@ -64,6 +69,8 @@ with sync_playwright() as p:
     click('gpu-run')
     denied = result('unavailable')
     assert denied['contextError']=='blocked or disabled' and denied['stage']=='context'
+    assert tab.evaluate('contexts===1 && gpuOptions.failIfMajorPerformanceCaveat')
+    assert not tab.locator('[data-do=gpu-direct]').count()
     click('gpu-copy')
     assert json.loads(tab.locator('#gpu-copy-text').input_value())==denied
     with tab.expect_download() as info:
@@ -75,14 +82,24 @@ with sync_playwright() as p:
     click('gpu-open')
     click('gpu-last')
     assert result('unavailable')==denied
+    tab.evaluate("mode='caveat'")
+    click('gpu-run')
+    assert result('unavailable')['contextError']=='performance caveat'
+    assert tab.evaluate('contexts===2 && gpuOptions.failIfMajorPerformanceCaveat')
+    click('gpu-direct')
+    assert result('unavailable')['initialAttempt']['contextError']=='performance caveat'
+    assert tab.evaluate('contexts===3 && !gpuOptions.failIfMajorPerformanceCaveat')
+    assert not tab.locator('[data-do=gpu-direct]').count()
     tab.evaluate("mode='emulated'")
     click('gpu-run')
     assert result('emulated')['adapter']['emulated']
+    assert tab.evaluate('gpuOptions.failIfMajorPerformanceCaveat')
     tab.evaluate("mode='masked'")
     click('gpu-run')
     tab.wait_for_function("document.querySelector('#gpu-now')?.textContent==='Rotating cube'")
     snapshot = tab.evaluate("JSON.parse(sessionStorage.getItem('ridgeline.gpu-pending'))")
     assert snapshot['status']=='running' and snapshot['stage']=='cube360'
+    assert tab.evaluate("JSON.parse(localStorage.getItem('ridgeline.gpu-report'))")==snapshot
     assert not snapshot['adapter']['driverInfoExposed'] and not snapshot['timerAvailable']
     tab.keyboard.press('Escape')
     cancelled = result('cancelled')
@@ -97,6 +114,12 @@ with sync_playwright() as p:
     }""")
     result('hidden')
     assert tab.evaluate("!localStorage.getItem('ridgeline.webgl-recovery')")
+    # A new tab can read the local copy without declaring that a concurrent
+    # run in another tab crashed. It must never automatically probe WebGL.
+    tab.evaluate("r=>localStorage.setItem('ridgeline.gpu-report',JSON.stringify(r))",snapshot)
+    tab.reload()
+    assert tab.locator('.gpu-results h2').text_content()=='Last checkpoint'
+    assert tab.evaluate("contexts===0 && !localStorage.getItem('ridgeline.webgl-recovery')")
     # Restore a real checkpoint without giving the previous run a chance to finish.
     tab.evaluate("r=>sessionStorage.setItem('ridgeline.gpu-pending',JSON.stringify(r))",snapshot)
     tab.reload()
@@ -124,6 +147,15 @@ with sync_playwright() as p:
         assert tab.locator('.gpu-recovery').is_visible()
         click('gpu-retry')
         assert tab.evaluate("!localStorage.getItem('ridgeline.webgl-recovery') && testContext.isContextLost()")
+    # A main thread that resumes inside rAF must still notice the timeout.
+    tab.evaluate("""()=>{
+      const now=performance.now.bind(performance)
+      window.mode='masked'
+      document.querySelector('[data-do=gpu-run]').click()
+      performance.now=()=>now()+8100
+    }""")
+    assert result('timeout')['stopPhase']=='context'
+    assert tab.evaluate("!!localStorage.getItem('ridgeline.webgl-recovery')")
     # Private browsing may block both local storage APIs. Keep the in-memory report.
     tab.add_init_script("""
       for(const key of ['localStorage','sessionStorage'])

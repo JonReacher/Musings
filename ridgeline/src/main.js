@@ -15,6 +15,7 @@ import {Sound} from './sound.js'
 import {preload} from './landscape.js'
 import {Benchmark} from './benchmark.js'
 import {Diagnostics} from './diagnostics.js'
+import {graphicsRecovery} from './recovery.js'
 import {practiceMap,depotMap} from './practice.js'
 import {DEFAULT_SQUAD,validSquad} from './kits.js'
 import {SquadSetup} from './setup.js'
@@ -72,6 +73,8 @@ class GhostCommander {
       this.practice=new URLSearchParams(location.search).get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')
     }
+    if(this.screen==='menu'&&graphicsRecovery.reason&&this.settings.backend!=='cpu')
+      toast('Software protection active. Open Settings to allow WebGL again.',6500)
     requestAnimationFrame(t=>this.loop(t))
   }
   get map(){return this.sim?.map||this.playtest&&this.editor?.map||this.practice||this.library[this.choice]||this.original}

@@ -141,7 +141,17 @@ The game remembers your settings on later visits. Open `?profile=laptop` to try 
 
 For a fixed-resolution comparison, open `?profile=native`. It selects **High · Fast** and **Automatic** with adaptation off. Both renderers allow up to 1920 × 1080 pixels. The game preserves the window aspect ratio and keeps the same resolution if WebGL stalls. Both trial links show FPS and leave your saved preferences intact unless you explicitly change an option.
 
-**High** keeps more detailed shading in WebGL and allows up to 720p in Software. **Balanced** with adaptation enabled trades resolution for frame rate. **Performance** also reduces vegetation range and shadow detail. Selecting **WebGL 2** with adaptation off forces WebGL even when the browser emulates it. Renderer changes apply on your next deployment.
+**High** keeps more detailed shading in WebGL and allows up to 720p in Software. **Balanced** with adaptation enabled trades resolution for frame rate. **Performance** also reduces vegetation range and shadow detail. Selecting **WebGL 2** with adaptation off requests a fixed WebGL buffer. Even in this mode, a lost context, shader failure, drawing error or sustained freeze can move the mission to Software. Renderer changes apply on your next deployment.
+
+### GPU diagnostics
+
+Open **GPU diagnostics** from the main menu or Settings, or use `?diagnostics=1`. Select **Run GPU diagnostics** and leave the tab visible for about 30 seconds. The test starts with a cube at three resolutions, then draws the same valley with more of the game enabled at each step. It can skip heavy stages or stop early. The WebGL test never mixes in Software results. **Stop test** or **Esc** keeps a partial report.
+
+Use **Save JSON** or **Copy results** in each browser. The report includes the browser, viewport, reported graphics adapter, stage timings and error categories. It stays in your browser until you share it. A blank GPU time means the browser provided no usable timer samples. If a tab closes unexpectedly, reopen diagnostics to see the most recent checkpoint when browser storage is available.
+
+If the initial context request fails, **Test fixed WebGL** may be offered. It uses the same context options as fixed WebGL gameplay. An unstable driver can freeze the tab, so save the first report before trying it. **Software protection active** means a previous failure is preventing further WebGL mission launches. **Allow WebGL again** in Settings clears that protection without changing your renderer preference.
+
+### Gameplay benchmark
 
 From the main menu, open **Settings**, then **Run 60 s benchmark**. Let the route finish with the tab in front. Choose **Copy results** or **Save JSON**. **Camera views** opens the three fixed inspection angles. Use **Hide UI** and click anywhere to restore the controls. During play press **F3**, stand still for a few seconds, then walk, turn and aim. The overlay compares the two rates using the last 15 seconds of play. Counts in parentheses show how many frames went into each rate.
 

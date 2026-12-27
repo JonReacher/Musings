@@ -18,6 +18,7 @@ const notices={
   gpuError:['Rendering error','WebGL returned an error while drawing this stage. Keep the report for troubleshooting.'],
   hidden:['Test interrupted','The tab left the foreground. Run again with this tab visible for accurate timings.'],
   interrupted:['Test interrupted','The previous session ended during a graphics test. This report contains the last saved checkpoint.'],
+  checkpoint:['Last checkpoint','This partial report shows the last saved stage. If another tab is still testing, wait for its final results there.'],
   cancelled:['Test stopped','The partial report includes only frames measured before you stopped.'],
   size:['Resolution unavailable','The browser could not create a drawing buffer at the requested resolution.'],
   timeout:['No frame received','The browser stopped delivering frames. The test ended to avoid a longer stall.'],
@@ -25,11 +26,18 @@ const notices={
 }
 
 function instructions(report){
+  if(report.status==='unavailable'&&report.initialAttempt)
+    return ['WebGL 2 unavailable','The browser declined both the standard and fixed WebGL 2 requests. Use Software for missions.']
   if(report.status!=='complete')return notices[report.status]||notices.error
   const change=report.biggestChange
   if(!change)return ['Test complete','No single layer added a clear delay in the 720p sweep. Compare the full scene at both resolutions below.']
   const unit=change.metric==='gpu'?'GPU time':'frame interval'
   return ['Test complete',change.label+' added the most time at 720p. Median '+unit+' increased by '+fmt(change.increaseMs)+' ms.']
+}
+
+function allowDirectTest(report){
+  return report?.status==='unavailable'&&report.contextOptions?.failIfMajorPerformanceCaveat===true&&
+    report.contextError!=='blocked or disabled'
 }
 
 function valid(r){
@@ -41,6 +49,9 @@ function valid(r){
 // Write only at stage boundaries. A process crash can prevent any final
 // JavaScript from running. Session storage identifies this tab on reload.
 function checkpoint(report){
+  // Preserve a copy if a failed process also takes the original tab with
+  // it. Another tab can read the copy without activating its recovery guard.
+  write(key,report)
   try{sessionStorage.setItem(pendingKey,JSON.stringify(report))}catch{}
 }
 function finish(report){
@@ -63,7 +74,8 @@ export class Diagnostics {
     this.app=app
     if(__QA__)this.stages=stages // Exercise the full sequence with small test buffers.
     this.last=read(key,null)
-    if(!valid(this.last)||this.last.status==='running')this.last=null
+    if(!valid(this.last))this.last=null
+    else if(this.last.status==='running')this.last.status='checkpoint'
     try{
       const pending=JSON.parse(sessionStorage.getItem(pendingKey))
       if(valid(pending)&&pending.status==='running'){
@@ -80,7 +92,7 @@ export class Diagnostics {
   }
   show(){
     const last=this.last
-    if(last?.status==='interrupted')return this.results(last)
+    if(last?.status==='interrupted'||last?.status==='checkpoint')return this.results(last)
     $('#screen').innerHTML=`${head('Ghost Commander','Graphics test')}
       <section class="gpu-intro enters">
         <div class="gpu-callout">
@@ -108,10 +120,11 @@ export class Diagnostics {
     if(id==='gpu-retry'&&!this.app.sim&&!this.active){
       graphicsRecovery.retry()
       if(!graphicsRecovery.reason){
-        if(this.app.view?.renderer.fallbackReason)this.app.disposeView()
+        if(this.app.view?.renderer?.fallbackReason)this.app.disposeView()
         toast('WebGL allowed. Your renderer selection applies on deployment.')
       }
-      this.app.show(this.app.screen)
+      if(this.app.screen==='diagnostics'&&this.last&&$('.gpu-results'))this.results(this.last)
+      else this.app.show(this.app.screen)
       return
     }
     if(this.app.screen!=='diagnostics')return
@@ -120,6 +133,7 @@ export class Diagnostics {
       return
     }
     if(id==='gpu-run')return this.run()
+    if(id==='gpu-direct'&&allowDirectTest(this.last))return this.run(this.last)
     if(id==='gpu-last'&&this.last)return this.results(this.last)
     if(id==='gpu-save'&&this.last)return download('ghost-commander-gpu.json',JSON.stringify(this.last,null,2))
     if(id==='gpu-copy'&&this.last)return this.copy()
@@ -136,7 +150,7 @@ export class Diagnostics {
       toast('Use your browser’s Copy command or Save JSON.')
     }
   }
-  async run(){
+  async run(declined=null){
     const app=this.app
     if(this.active||app.sim||app.net||app.playtest||app.bench.active)return
     // Free any idle gameplay context before allocating the independent probe.
@@ -182,7 +196,7 @@ export class Diagnostics {
       $('#gpu-reading').textContent='Stage '+(i+1)+' / '+stages.length+'  ·  '+reading
       $('#gpu-progress').style.transform='scaleX('+((i+Math.min(sample.ms/sampleTime,1))/stages.length)+')'
     }
-    this.active=new DiagnosticRun($('#gpu-test'),app.original,update,checkpoint)
+    this.active=new DiagnosticRun($('#gpu-test'),app.original,update,checkpoint,declined)
     const report=await this.active.run()
     this.active=null
     this.last=report
@@ -218,6 +232,11 @@ export class Diagnostics {
           <p>${esc(summary+detail)}</p>
           ${driver?`<div class="gpu-caption">${esc(driver)}</div>`:''}
         </div>
+        ${allowDirectTest(report)?`<div class="gpu-recovery">
+          <strong>Optional fixed WebGL test</strong>
+          <p>This requests the same context as WebGL 2 with adaptation off. An unstable driver could freeze the tab. The test still starts with a small cube.</p>
+          ${btn('Test fixed WebGL','gpu-direct','gpu','slim')}
+        </div>`:''}
         <textarea id="gpu-copy-text" hidden readonly aria-label="GPU report JSON"></textarea>
         ${rows.length?`<div class="gpu-table-wrap">
           <table class="gpu-table">

@@ -65,9 +65,10 @@ export const recoveryReasons={
 }
 
 // The diagnostic context is intentionally independent of the game View.
-// Never silently time CPU fallback or force a context the browser declined.
+// Never include Software play in WebGL measurements. A second attempt
+// with the game's fixed WebGL settings requires a separate user action.
 export class DiagnosticRun {
-  constructor(canvas,map,progress,checkpoint){
+  constructor(canvas,map,progress,checkpoint,declined=null){
     this.canvas=canvas
     this.map=map
     this.progress=progress
@@ -77,7 +78,8 @@ export class DiagnosticRun {
     this.report={
       version:reportVersion,createdUTC:new Date().toISOString(),status:'running',stage:'context',
       browser:navigator.userAgent,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},
-      contextOptions,adapter:null,timerAvailable:false,stages:[],
+      contextOptions:{...contextOptions,failIfMajorPerformanceCaveat:!declined},
+      adapter:null,timerAvailable:false,stages:[],
       notes:[
         'The cube uses one draw call. Game layers replay the same valley camera sweep. Full scene adds units, contact shadows and the weapon.',
         'The scene uses High · Fast except for the last High pass. Buffer sizes are fixed. Gameplay simulation, matchmaking and HUD are excluded.',
@@ -85,6 +87,8 @@ export class DiagnosticRun {
         'First draws and warm-up are excluded from FPS. Skipped passes protect against escalating load. Adapter labels may be generic.'
       ]
     }
+    if(declined)this.report.initialAttempt={status:declined.status,contextMs:declined.contextMs,
+      contextError:declined.contextError??null,failIfMajorPerformanceCaveat:true}
   }
   stop(reason='cancelled'){
     if(!this.signal.aborted)this.controller.abort(reason)
@@ -114,14 +118,17 @@ export class DiagnosticRun {
   connect(){
     const {canvas,report}=this
     const start=clock()
-    const gl=this.gl=canvas.getContext('webgl2',contextOptions)
+    const options=report.contextOptions
+    try{this.gl=canvas.getContext('webgl2',options)}
+    catch{report.contextError='context creation exception'}
+    const gl=this.gl
     report.contextMs=round(clock()-start)
     if(!gl)throw 'unavailable'
     this.check()
     report.adapter=adapterInfo(gl)
     report.contextAttributes=gl.getContextAttributes()
     if(report.adapter.emulated)throw 'emulated'
-    const r=this.renderer=new T.WebGLRenderer({canvas,context:gl,...contextOptions})
+    const r=this.renderer=new T.WebGLRenderer({canvas,context:gl,...options})
     r.setClearColor(0x0d1b19)
     r.autoClear=false
     r.info.autoReset=false

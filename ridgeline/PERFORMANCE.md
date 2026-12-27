@@ -2,6 +2,27 @@
 
 The built-in v0.6 benchmark runs the same First Light rescue with five carbines on every device. Saved role preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
+## Isolating WebGL failures
+
+Open `?diagnostics=1` and select **Run GPU diagnostics**. Opening the screen alone does no WebGL work. The diagnostic canvas is independent of the mission canvas. It requests a high-performance WebGL 2 context with the browser's performance check enabled. After a refusal, the optional fixed-mode test can retry without that check. Both paths reject known emulated adapters. A generic renderer label can conceal the actual model.
+
+| Pass | Drawing buffer | What changes |
+| --- | --- | --- |
+| Cube | 640 × 360, 1280 × 720, 1920 × 1080 | One draw and 12 triangles at three pixel counts |
+| Valley | 1280 × 720 | Add terrain and sky, structures and rocks, foliage, sun shadows, then the edge filter |
+| Full scene | 1280 × 720, 1920 × 1080 | Add units, contact shadows and first-person weapon with the High · Fast preset |
+| High | 1920 × 1080 | Compare the full High preset at the same resolution |
+
+Each pass warms up for at least 500 ms and three frames, then measures two seconds of frame intervals. Setup and the first draw are reported separately. The camera repeats the same sweep without gameplay simulation or HUD work. CPU submission time includes preparing and issuing draws. GPU samples come only from asynchronous `EXT_disjoint_timer_query_webgl2` queries. Every sixth measured frame is eligible, up to four queries can be pending, and disjoint results are discarded. A missing value is reported as `null`. The largest 720p change uses GPU medians when every matched pass has at least three samples, otherwise it compares frame intervals. Presentation limits can hide GPU cost.
+
+The test skips a 1080p pass when its predecessor was skipped, ran below 24 FPS, had P95 over 75 ms or had a measured interval of at least 250 ms. It stops after two consecutive 250 ms gaps, five consecutive 100 ms gaps, a five-second warm-up gap or a two-second measured gap. Leaving the foreground stops the test. A watchdog detects missing callbacks once the browser lets JavaScript run again.
+
+The game keeps depth comparisons and terrain texture reads out of vertex shaders for ANGLE compatibility. It checks link failures, context loss and drawing errors when new programs first draw. Fixed WebGL tolerates individual slow frames but switches to Software after three consecutive intervals of at least 750 ms or four seconds of intervals of at least 100 ms, counting at most one second per interval. When JavaScript survives, the mission, inputs and HUD continue on a replacement canvas.
+
+A launch marker protects the first 120 WebGL draws. A clean exit releases it. A failed launch or serious WebGL error can keep future missions on Software until **Allow WebGL again** is selected. No preference is rewritten. Diagnostics save stage checkpoints separately so an interrupted test can be inspected after reload. Storage restrictions can prevent recovery across visits. A browser process crash cannot preserve a live in-memory mission.
+
+The browser regression suite uses faults injected into the packaged build and a QA-only run of the real shader programs with small buffers and a controlled clock. Those checks verify behaviour. Use the unmodified packaged build on the target device for performance measurements.
+
 ## Testing motion on laptops that stall in WebGL
 
 The regular game link defaults to **High · Fast**, **Software**, **Adaptive resolution** and **Show performance**. This avoids the initial WebGL probe. If you have saved other settings, `?profile=laptop` applies the default graphics for one session. Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.
@@ -43,7 +64,7 @@ The new build averaged 37.00 FPS moving or aiming and 55.09 FPS still. Software 
 
 ### Earlier full-resolution tests
 
-Use **High · Fast** with **Automatic** and **Adaptive resolution** off, or open the game with `?profile=native`. On a 1920 × 974 browser viewport at device scale 1, both renderers draw 1,870,080 pixels. The usual 1920 × 1080 pixel ceiling also applies on larger screens. Setting the renderer explicitly to WebGL 2 with adaptive resolution off removes the automatic stall recovery.
+Use **High · Fast** with **Automatic** and **Adaptive resolution** off, or open the game with `?profile=native`. On a 1920 × 974 browser viewport at device scale 1, both renderers draw 1,870,080 pixels. The usual 1920 × 1080 pixel ceiling also applies on larger screens. Fixed WebGL uses the more tolerant stall thresholds described above.
 
 High · Fast keeps the five-sample edge filter and texture mipmaps in WebGL. It uses a 3072 × 1536 sun atlas with one hardware-filtered shadow lookup, simpler matte lighting, fewer ground texture samples and a 32 m grass range. High retains its 4096 × 2048 atlas, five shadow lookups and 46 m grass range. Both draw opaque weapon surfaces first and blend the lens, dot and muzzle flash after the world. Grass blades now fade out as complete cards. Software uses the existing WebAssembly edge filter and checks only the depth tiles touched by candidate faces. The full-resolution tile table adds 128 KiB.
 
@@ -181,7 +202,7 @@ The Balanced run with the driver identified had a 59.88 FPS median and averaged 
 
 ### What changed
 
-- **Renderer selection.** Automatic checks for emulation and watches real frame intervals. Repeated severe WebGL stalls or context loss can transfer a running mission to software with the camera, controls and simulation intact. Forcing WebGL 2 with adaptation off bypasses this protection.
+- **Renderer selection.** Automatic checks for emulation and watches real frame intervals. Repeated severe WebGL stalls or context loss can transfer a running mission to software with the camera, controls and simulation intact. The fixed WebGL setting also retains emergency recovery.
 - **Rendering.** Group static geometry spatially, reject obscured scenery and off-camera shadows, order foliage for early depth rejection and reuse light calculations. Software rendering uses vectorized WebAssembly when supported, with scalar WebAssembly and JavaScript fallbacks. It reuses texture data and avoids shading pixels behind the weapon.
 - **Image quality.** Existing artwork, material textures, lighting and preset ceilings remain. Automatic scaling changes world resolution independently of the HUD. Balanced software normally ranges from 640 × 360 to 960 × 540 at 16∶9. Sustained pressure can reduce this to 480 × 270, or 384 × 216 without WebAssembly. At smaller sizes, distant actors use simpler meshes. Tiny trim can disappear.
 - **Editor.** Coalesce redundant repaints while retaining input events. Reuse contours and a single scene for unchanged playtests. The dense village restarted in 33.7 ms versus 886 ms and redeployed in 17.4 ms versus 1,041 ms. A changed trail invalidates the scene and leaving for the main menu frees it. First deployment still pays for world construction.
