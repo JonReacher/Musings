@@ -11,7 +11,7 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
   for(const o of map.items){
     const {k,x,z,s}=o
     const y=height(x,z)
-    const batch=tile(x,z).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
+    const batch=tile(x,z,k).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
     if(k==='fir'){
       trees.push({x,y,z,s,angle:random()*PI})
       // The ends are buried in the terrain and the crown.
@@ -23,6 +23,7 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
     }
     if(k==='bush')bushes.push(o)
     if(k==='rock')boulder(batch,random)
+    if(k==='armor')carrier(batch)
     if(['wall','fence','crate','truck'].includes(k))prop(batch,k,random)
     if(['chapel','cabin','barn','shed'].includes(k))building(batch,k,random,lights)
   }
@@ -110,6 +111,69 @@ function prop(b,k,r){
       for(let j=0;j<4;j++)b.box(s*1.17,1.76,-.53+j, .031,1.54,.06,0x363b36)
     }
     b.box(0,1.18,-2.918,.85,.44,.04,0x212823)
+  }
+}
+
+// The sloped plates are shared by collision, scenery and the charred
+// overlay. Each horizontal profile runs from the nose (-Z) to the ramp.
+export function carrierHull(b,burnt=false){
+  const plate=burnt?0x282325:0x616e58,trim=burnt?0x342e2b:0x738065
+  const panel=(a,c,d,e,color)=>{
+    b.tri(...a,...c,...d,color)
+    b.tri(...a,...d,...e,color)
+  }
+  const ring=(x,y,f,r)=>[[-x,y,f],[x,y,f],[x,y,r],[-x,y,r]]
+  let row=ring(1.08,.48,-2.69,2.97)
+  panel(...row,0x303630)
+  for(const [next,color] of [[ring(1.56,1.15,-3.23,3.16),burnt?0x232123:0x424b40],
+    [ring(1.56,1.47,-3.19,3.1),plate],[ring(1.205,1.95,-1.91,2.88),trim]]){
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4
+      panel(row[i],next[i],next[j],row[j],color)
+    }
+    row=next
+  }
+  panel(...row.reverse(),plate)
+  // Low closed cupola, sensor hood and commander's hatch.
+  b.tube(0,1.98,-.46,.79,.115,0x353c34,1,12)
+  b.tube(0,2.195,-.46,.706,.36,plate,.77,10)
+  b.tube(0,2.39,-.46,.446,.081,trim,1,12)
+  b.box(.22,2.464,-.57,.26,.172,.35,plate)
+  b.box(-.08,2.228,-1.11,.42,.28,.43,trim)
+  b.rod(-.08,2.23,-1.27,-.08,2.28,-2.23,.091,0x2e3433,.84,8)
+}
+function carrier(b){
+  b.use(STEEL)
+  carrierHull(b)
+  b.box(0,1.2,3.132,1.76,1.31,.092,0x424b40)
+  b.box(0,1.2,3.186,1.52,1.12,.026,0x5a6453)
+  b.box(0,1.452,3.202,.85,.16,.048,0x272e2b)
+  b.box(0,1.452,3.227,.694,.078,.018,0x485655)
+  b.box(0,.61,3.196,1.89,.148,.108,0x2f342e)
+  b.use(GLASS).box(.22,2.488,-.756,.206,.074,.03,0x263739)
+  for(const s of [-1,1]){
+    b.use(FLAT)
+    for(const z of [-2.25,-.79,.79,2.25]){
+      b.tube(s*1.31,.617,z,.617,.556,0x222521,1,12,0,0,PI/2)
+      b.tube(s*1.573,.617,z,.344,.086,0x505843,1,10,0,0,PI/2)
+      b.box(s*1.607,.617,z,.036,.202,.202,0x333a33,PI/4)
+    }
+    b.use(STEEL)
+    for(let i=0;i<4;i++){
+      const z=-2.25+i*1.5
+      b.box(s*1.577,1.335,z,.09,.265,1.436,0x485245)
+      if(i)b.box(s*1.389,1.714,z-.14,.082,.485,1.33,i===2?0x56624c:0x646e56,0,0,s*.637)
+    }
+    for(const z of [-1.13,-.869])b.box(s*1.431,1.745,z,.012,.319,.131,0xccc6a3,0,0,s*.637)
+    b.box(s*.594,1.835,-2.34,.89,.073,.395,0x383e37,-.36)
+    b.use(GLASS).box(s*.594,1.872,-2.356,.741,.048,.27,0x243038,-.36)
+    b.use(STEEL).box(s*1.08,1.32,-3.201,.415,.174,.08,0x393f36)
+    b.box(s*1.08,1.32,-3.24,.294,.092,.018,0xd2c6a4)
+    b.box(s*1.154,1.3,3.138,.23,.126,.069,0xab4931)
+    b.box(s*.56,.69,3.187,.305,.193,.122,0x333a32)
+    b.box(s*.635,1.21,3.212,.084,.299,.044,0x393e36)
+    b.box(s*.54,1.971,1.75,.86,.08,1.51,0x4d5746)
+    for(let j=0;j<4;j++)b.box(s*.54,2.014,1.26+.31*j,.727,.037,.115,0x373f37)
   }
 }
 

@@ -3,22 +3,24 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot} from '../src/network.js'
 import {Mission,neutral,up} from '../src/sim.js'
-import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS} from '../src/world.js'
+import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,MAX_ITEMS} from '../src/world.js'
 import {MAX_STOPS} from '../src/orders.js'
+import {KITS,weaponFor} from '../src/kits.js'
+import {toolPreview} from '../src/equipment.js'
 
 // An in-memory, ordered transport exercises the same lobby, map, packet,
 // prediction and simulation code as each remote WebRTC data channel.
 const dt=1/30
 const app=()=>({
   screen:'online',input:{heading(){}},history:[],settings:{},choice:0,
-  start(map,side,coop,difficulty){
-    this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty});this.screen='game'
+  start(map,side,coop,difficulty,squads){
+    this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty,squads});this.screen='game'
   },
   show(name){this.screen=name},
   leave(){this.net.destroy();this.screen='menu';this.sim=null}
 })
-function create(t,role,localName,map=emptyMap()){
-  const client=new Online(app())
+function create(t,role,localName,map=emptyMap(),squad){
+  const client=new Online({...app(),squad})
   client.app.net=client
   Object.assign(client,{role,localName,peer:{destroy(){}},stage:role==='host'?'lobby':'joining'})
   if(role==='host')Object.assign(client,{code:inviteCode(),map})
@@ -26,8 +28,8 @@ function create(t,role,localName,map=emptyMap()){
   t.after(()=>client.destroy())
   return client
 }
-function join(t,host,name='Ash'){
-  const guest=create(t,'guest',name)
+function join(t,host,name='Ash',squad){
+  const guest=create(t,'guest',name,undefined,squad)
   guest.code=host.code
   const channels=[new EventEmitter(),new EventEmitter()]
   const queue=[]
@@ -55,8 +57,8 @@ function join(t,host,name='Ash'){
   for(const flush of queue)flush()
   return guest
 }
-function deploy(t,map){
-  const host=create(t,'host','Birch',map),guest=join(t,host)
+function deploy(t,map,alpha,bravo){
+  const host=create(t,'host','Birch',map,alpha),guest=join(t,host,'Ash',bravo)
   host.accept()
   guest.setReady()
   host.start()
@@ -78,9 +80,9 @@ function sightLines(){
   return m
 }
 
-test('the combined protocol rejects combat-only and planning-only clients before sharing a map',t=>{
+test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4]){
+  for(const v of [3,4,5]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -90,9 +92,564 @@ test('the combined protocol rejects combat-only and planning-only clients before
   }
 })
 
+const five=kit=>Array(5).fill(kit)
+// Hold ordered messages in flight so both commanders can edit independently.
+function delay(channel){
+  const publish=channel.send,queued=[]
+  channel.send=raw=>queued.push(raw)
+  return ()=>{
+    channel.send=publish
+    for(const message of queued)publish(message)
+  }
+}
+
+test('approved commanders see live five-person squads, including duplicates, without a new map transfer',t=>{
+  const h=create(t,'host','Birch',emptyMap(),five('support'))
+  h.editing=true
+  const g=join(t,h,'Ash',five('recon'))
+  assert(!h.editing&&h.pending)
+  assert(!g.setSquad(five('support')))
+  assert(h.setSquad(five('miner')))
+  assert.deepEqual(h.pending.packets,[])
+  assert.equal(h.squads[1],null)
+  h.accept()
+  assert.deepEqual(h.squads,[five('miner'),five('recon')])
+  assert.deepEqual(h.squads,g.squads)
+  const start=h.partner.packets.length
+  g.setReady()
+  assert(!h.setSquad(five('miner')))
+  assert(h.ready&&g.ready)
+  const alpha=['support','miner','engineer','grenadier','recon']
+  const bravo=five('support')
+  h.editing=g.editing=true
+  const flushA=delay(h.partner),flushB=delay(g.partner)
+  assert(g.setSquad(bravo));assert(h.setSquad(alpha))
+  assert(!h.ready&&!g.ready)
+  flushB();flushA()
+  for(const n of [h,g]){
+    assert(n.editing)
+    assert.deepEqual(n.squads,[alpha,bravo])
+    assert(!n.ready)
+  }
+  assert.deepEqual(h.partner.packets.slice(start).map(p=>p.t),['squad'])
+  alpha[0]='rifleman';bravo[0]='rifleman'
+  assert.equal(h.squads[0][0],'support')
+  assert.equal(g.squads[1][0],'support')
+  g.setReady()
+  h.setSquad(five('grenadier'))
+  assert(!h.ready&&!g.ready)
+  g.setReady()
+  g.setSquad(five('engineer'))
+  assert(!h.ready&&!g.ready)
+  h.start()
+  assert(!h.connected&&!g.connected)
+})
+
+test('a partner can follow the active slot without resetting Ready or changing either squad',t=>{
+  const h=create(t,'host','Birch'),g=join(t,h)
+  const publish=(slot,id=h.revision)=>g.partner.send(JSON.stringify({t:'selecting',id,slot}))
+  publish(4)
+  assert.equal(h.partnerSlot,-1)
+  h.accept()
+  g.setReady()
+  const rosters=structuredClone(h.squads)
+  g.app.setup={slot:3,highlight(){}}
+  g.editing=true;g.publishSlot()
+  assert.equal(h.partnerSlot,3)
+  for(const slot of [5,-2,1.5,'1',null,[]])publish(slot)
+  publish(2,h.revision-1)
+  assert.equal(h.partnerSlot,3)
+  g.back()
+  assert.equal(h.partnerSlot,-1)
+  assert(h.ready&&g.ready)
+  assert.deepEqual(h.squads,rosters)
+  h.start()
+  publish(1)
+  assert.equal(h.partnerSlot,-1)
+})
+
+test('a map transfer cannot leave the host watching a closed guest setup',t=>{
+  const h=create(t,'host','Birch'),g=join(t,h)
+  h.accept()
+  g.app.setup={slot:4,highlight(){}}
+  g.editing=true;g.publishSlot()
+  assert.equal(h.partnerSlot,4)
+  h.offerMap()
+  assert.equal(h.partnerSlot,4)
+  const finishTransfer=delay(h.partner)
+  h.offerMap()
+  g.back() // This close belongs to the previous revision.
+  finishTransfer()
+  assert(!g.editing)
+  assert.equal(h.partnerSlot,-1)
+})
+
+test('invalid, stale and pre-approval squad messages cannot take another seat or enable Deploy',t=>{
+  const h=create(t,'host','Birch'),g=join(t,h)
+  const send=fields=>g.partner.send(JSON.stringify({t:'squad',id:h.revision,seq:99,kits:five('miner'),...fields}))
+  send()
+  assert.equal(h.squads[1],null)
+  h.accept()
+  const previous=g.partner.packets.at(-1)
+  g.setSquad(five('support'))
+  g.setReady()
+  const ready=g.partner.packets.at(-1)
+  for(const kits of [null,['support'],[...five('miner'),'support'],five(1),five('constructor'),five(['recon']),five('__proto__')]){
+    send({kits})
+    assert(!h.setSquad(kits))
+  }
+  send(previous);send({seq:2.5});send({id:h.revision-1})
+  assert(h.ready)
+  assert.deepEqual(h.squads,[five('rifleman'),five('support')])
+  send({side:0})
+  assert.deepEqual(h.squads,[five('rifleman'),five('miner')])
+  send(ready)
+  assert(!h.ready)
+})
+
+test('a Ready or a map transfer crossing an edit preserves the latest pair of lineups',t=>{
+  const h=create(t,'host','Birch'),g=join(t,h)
+  h.accept()
+  const flushGuest=delay(g.partner)
+  g.setReady()
+  h.setSquad(five('support'))
+  flushGuest()
+  assert(!h.ready&&!g.ready)
+  const flushMap=delay(h.partner)
+  h.map=defaultMap();h.offerMap()
+  g.setSquad(five('engineer'))
+  h.setSquad(five('miner'))
+  flushMap()
+  assert(!h.ready&&!g.ready)
+  assert.deepEqual(h.squads,[five('miner'),five('engineer')])
+  assert.deepEqual(g.squads,h.squads)
+  g.setReady()
+  assert(h.ready&&g.ready)
+})
+
+test('rapid edits crossing Deploy cancel stale starts in either direction, even after another Ready',t=>{
+  for(const guestFirst of [true,false]){
+    const h=create(t,'host','Birch'),g=join(t,h)
+    h.accept();g.setReady()
+    const flushHost=delay(h.partner),flushGuest=delay(g.partner)
+    h.start()
+    // Bravo can still be looking at the editor when Deploy is in flight.
+    g.editing=true
+    assert(g.ready)
+    for(const kit of ['miner','support','engineer','grenadier','rifleman','recon']){
+      assert(g.setSquad(five(kit)))
+      assert(!g.ready)
+    }
+    g.back();g.setReady()
+    assert(h.ready&&g.ready)
+    h.step(dt,neutral())
+    assert(!h.streaming&&!g.streaming)
+    if(guestFirst){flushGuest();flushHost()}
+    else{flushHost();flushGuest()}
+    for(const n of [h,g]){
+      assert.equal(n.stage,'lobby')
+      assert(!n.ready&&!n.connected&&!n.app.waiting&&!n.app.sim)
+      assert.deepEqual(n.squads[1],five('recon'))
+    }
+    // Looking at a squad without changing a slot keeps Ready intact.
+    g.setReady();g.editing=true
+    h.start()
+    for(const n of [h,g]){
+      assert(n.streaming&&!n.editing)
+      assert.deepEqual(n.app.sim.rosters[1].map(u=>u.kit),five('recon'))
+    }
+  }
+})
+
+test('a disconnect during an unconfirmed deploy cannot lock a stale squad into the next invitation',t=>{
+  const h=create(t,'host','Birch'),g=join(t,h)
+  h.accept();g.setReady()
+  delay(h.partner);delay(g.partner)
+  g.editing=true
+  g.setSquad(five('support'))
+  h.start()
+  const session=h.session
+  h.receive(h.partner,{t:'loaded',id:g.revision,session,a:g.edits[0],b:g.edits[1]})
+  h.restart()
+  assert.equal(h.session,session)
+  assert(!h.streaming)
+  g.destroy()
+  assert(!h.suspended&&!h.connected&&!h.app.sim)
+  assert.equal(h.squads[1],null)
+  const replacement=join(t,h,'Beech',five('grenadier'))
+  h.accept();replacement.setReady();h.start()
+  for(const n of [h,replacement]){
+    assert(n.streaming)
+    assert.deepEqual(n.app.sim.rosters[1].map(u=>u.kit),five('grenadier'))
+  }
+})
+
+test('every guest primary uses the same cooldown and magazine on both peers, including prediction',t=>{
+  for(const kit of ['rifleman','support','recon','engineer']){
+    const [h,g]=deploy(t,emptyMap(),undefined,five(kit))
+    const leader=h.app.sim.players[1],gun=weaponFor(leader)
+    const period=Math.ceil(gun.cool/dt)
+    // Press three times, including the earliest legal second and third shots.
+    const frames=2*period+2
+    ticks(h,g,frames,{...neutral(),fire:true,pitch:.55})
+    for(const n of [h,g]){
+      const s=n.app.sim,p=s.players[1]
+      assert.equal(p.kit,kit)
+      assert.equal(p.ammo,gun.mag-3,gun.name)
+      assert.equal(p.reserve,gun.reserve)
+      assert.equal(s.stats.shots,3,gun.name)
+      const shots=s.events.filter(e=>e.type==='shot'&&e.id===p.id)
+      assert.equal(shots.length,3,gun.name)
+      if(n===g)assert(shots.every(e=>e.predicted),gun.name)
+    }
+    g.command('reload',[])
+    h.sendState()
+    assert.equal(g.app.sim.players[1].reload,gun.reload)
+    ticks(h,g,Math.ceil(gun.reload/dt)+2)
+    h.sendState()
+    for(const n of [h,g]){
+      assert.equal(n.app.sim.players[1].ammo,gun.mag)
+      assert.equal(n.app.sim.players[1].reserve,gun.reserve-3)
+    }
+  }
+})
+
+test('compressed guest trigger taps use the current kit’s cooldown, even across a scanner action',t=>{
+  const shot={...neutral(),fire:true,pitch:.65}
+  for(const kit of ['support','recon','engineer']){
+    const [h,g]=deploy(t,sightLines(),undefined,five(kit)),sim=h.app.sim,p=sim.players[1]
+    const period=Math.ceil(weaponFor(p).cool/dt)
+    // Two legal shots reach the host together while movement is throttled.
+    g.partner.dataChannel={bufferedAmount:41000}
+    g.step(dt,shot)
+    for(let i=1;i<period;i++)g.step(dt,neutral())
+    g.step(dt,shot)
+    for(let i=0;i<period;i++)h.step(dt,neutral())
+    assert.equal(sim.stats.shots,1)
+    h.step(dt,neutral())
+    assert.equal(sim.stats.shots,2,kit)
+    if(kit!=='recon')continue
+    ticks(h,g,period)
+    g.command('tool',[0,0])
+    h.step(dt,neutral()) // The tool flushes the latest throttled pose first.
+    assert.equal(p.charges,KITS.recon.charges-1)
+    // The previous shot has cooled. This new lockout belongs to the scope.
+    h.sendState();ticks(h,g,1,shot);ticks(h,g,15)
+    assert.equal(sim.stats.shots,2,'A tap during the scan must not fire after it ends')
+  }
+})
+
+function wallAndTruck(){
+  const map=emptyMap()
+  Object.assign(at(map,'bravo'),pos(0,10))
+  Object.assign(at(map,'prisoner'),pos(40,-25))
+  map.items.push(item('wall',0,8),item('truck',0,-8))
+  return map
+}
+
+test('Bravo can stand and launch over a wall before the next host step, even under congestion',t=>{
+  for(const congested of [false,true]){
+    const [h,g]=deploy(t,wallAndTruck(),undefined,five('engineer')),s=h.app.sim,copy=g.app.sim
+    const p=s.players[1],start=p.hp,aim=[0,-.018]
+    p.crouch=true;h.sendState()
+    assert(toolPreview(copy,copy.players[1],...aim).warning)
+    g.partner.dataChannel={bufferedAmount:congested?41000:0}
+    g.step(dt,{...neutral(),pitch:aim[1]})
+    const preview=toolPreview(copy,copy.players[1],...aim)
+    assert(!preview.warning&&preview.range>14)
+    g.command('tool',aim)
+    g.command('order',[1,'hold'])
+    assert.equal(s.shells.length,0)
+    assert.equal(s.teams[1][0].mode,'follow')
+    // Force both the receive and simulation queues to shed movement.
+    g.partner.dataChannel.bufferedAmount=0
+    for(let i=0;i<22;i++)g.step(dt,{...neutral(),crouch:true})
+    h.step(dt,neutral())
+    assert(!p.crouch)
+    assert.equal(s.teams[1][0].mode,'hold')
+    assert.equal(s.shells.length,1)
+    for(let i=0;i<13;i++)h.step(dt,neutral())
+    for(const sim of [s,copy]){
+      assert.equal(sim.players[1].hp,start)
+      assert.equal(sim.players[1].charges,1)
+      assert.equal(sim.vehicles[0].integrity,0)
+      assert.deepEqual(sim.events.filter(e=>e.type==='blast').map(e=>e.kind),['truck'])
+    }
+  }
+})
+
+test('a saturated queue rejects a tool whose stance was dropped, then accepts a fresh sample',t=>{
+  const [h,g]=deploy(t,wallAndTruck(),undefined,five('engineer')),s=h.app.sim
+  const p=s.players[1]
+  // Unusable commands still occupy ordered slots until the host checks them.
+  for(let i=0;i<12;i++){
+    g.step(dt,{...neutral(),crouch:true})
+    g.command('tool',[0,null])
+  }
+  g.step(dt,{...neutral(),pitch:-.018})
+  g.command('tool',[0,-.018])
+  assert(h.queue.length<=9)
+  for(let i=0;i<12;i++)h.step(dt,neutral())
+  assert.equal(p.charges,2)
+  assert.equal(s.shells.length,0)
+  g.step(dt,{...neutral(),pitch:-.018})
+  g.command('tool',[0,-.018])
+  h.step(dt,neutral())
+  assert.equal(p.charges,1)
+  assert.equal(s.shells.length,1)
+})
+
+test('a correction replays unacknowledged crouch, sprint, zoom and aim for the guest tool preview',t=>{
+  const [h,g]=deploy(t,wallAndTruck(),undefined,five('engineer')),s=h.app.sim,copy=g.app.sim
+  const p=copy.players[1],preview=()=>toolPreview(copy,p,0,-.018)
+  assert(preview().range>14)
+  g.step(dt,{...neutral(),crouch:true,pitch:-.018})
+  const unsafe=preview()
+  assert(unsafe.warning&&unsafe.range<2)
+  h.sendState() // The guest's crouch has not reached the simulation yet.
+  assert(p.crouch&&preview().warning&&preview().range<2)
+  h.step(dt,neutral())
+  assert(toolPreview(s,s.players[1],0,-.018).warning)
+  for(const input of [{sprint:true,z:1},{zoom:3},{aim:true}]){
+    g.step(dt,{...neutral(),...input})
+    const reason=preview().reason
+    h.sendState()
+    assert.equal(p.sprinting,!!input.sprint)
+    assert.equal(p.zoom,input.zoom||0)
+    assert.equal(p.aim,!!input.aim)
+    assert.equal(preview().reason,reason)
+    h.step(dt,neutral())
+  }
+})
+
+test('a queued tool follows the move that placed it and cannot cross a handoff',t=>{
+  for(const change of ['none','host','guest']){
+    const [h,g]=deploy(t,emptyMap(),undefined,five('miner')),s=h.app.sim,copy=g.app.sim
+    g.step(dt,{...neutral(),x:1})
+    const placement=toolPreview(copy,copy.players[1],0,0)
+    g.command('tool',[0,0])
+    if(change==='guest')g.command('switch',[])
+    if(change==='host')s.switchSoldier(1)
+    h.step(dt,neutral())
+    if(change==='none'){
+      assert.equal(s.mines.length,1)
+      assert.equal(s.mines[0].x,placement.x)
+      assert.equal(s.mines[0].z,placement.z)
+    }else{
+      assert.equal(s.mines.length,0)
+      assert(s.rosters[1].every(u=>u.charges===KITS.miner.charges))
+    }
+  }
+})
+
+test('Bravo tools use host range, cooldown, ownership and visibility checks across both squads',t=>{
+  for(const kit of ['rifleman','support','recon','miner']){
+    const map=emptyMap()
+    Object.assign(at(map,'alpha'),pos(10,56))
+    map.items.push(item('guard',12,40))
+    const [h,g]=deploy(t,map,undefined,five(kit)),s=h.app.sim
+    const [alpha,bravo]=s.players
+    alpha.hp=28;alpha.reserve=0
+    g.command('tool',[0,0,'rocket']);g.command('tool',[99,0]);g.command('tool',[0,null])
+    assert.equal(bravo.charges,KITS[kit].charges)
+    g.command('tool',[0,0]);g.command('tool',[0,0])
+    h.flushEvents();h.flushEvents();h.sendState()
+    for(const n of [h,g]){
+      const sim=n.app.sim,[a,b]=sim.players
+      assert.equal(b.charges,KITS[kit].charges-1)
+      assert.equal(sim.stats.shots,0)
+      assert.equal(sim.events.filter(e=>e.type==='tool'&&e.id===bravo.id&&e.kind===KITS[kit].tool).length,1)
+      if(kit==='rifleman')assert.equal(a.hp,58)
+      if(kit==='support')assert.equal(a.reserve,90)
+      if(kit==='recon')assert.equal(sim.guards[0].tagged,18)
+      if(kit==='miner')assert.deepEqual(sim.mines,[{owner:b.id,x:12,z:54.6,arm:1.5}])
+    }
+  }
+})
+
+test('an armed Bravo mine detonates on the host after a handoff and both squads see the result',t=>{
+  const map=emptyMap()
+  map.items.push(item('guard',12,10))
+  const [h,g]=deploy(t,map,undefined,['miner','recon','support','engineer','grenadier'])
+  const s=h.app.sim,miner=s.players[1]
+  g.command('tool',[0,0])
+  g.command('switch',[])
+  ticks(h,g,46)
+  assert.equal(g.app.sim.players[1].kit,'recon')
+  assert.equal(g.app.sim.mines[0].arm,0)
+  Object.assign(s.guards[0],pos(12,54.6))
+  ticks(h,g,2)
+  for(const n of [h,g]){
+    const sim=n.app.sim
+    assert(!sim.mines.length)
+    assert.deepEqual(sim.events.filter(e=>e.type==='blast').map(e=>[e.id,e.kind]),[[miner.id,'mine']])
+    assert.equal(sim.units[miner.id].hp,miner.hp)
+    assert.equal(sim.guards[0].hp,0)
+  }
+})
+
+test('engineer launches show an airborne projectile, one authoritative blast and the vehicle result',t=>{
+  for(const [kit,target] of [['engineer','truck'],['heavy','truck'],['heavy','armor'],['grenadier','truck']]){
+    const map=emptyMap()
+    map.items.push(item(target,12,37))
+    const [h,g]=deploy(t,map,undefined,five(kit))
+    const s=h.app.sim,p=s.players[1],vehicle=s.vehicles[0]
+    const aim=kit==='grenadier'?-.33:Math.atan2(vehicle.y+1.35-up(p),dist(p,vehicle))
+    g.command('tool',[0,aim])
+    ticks(h,g,2)
+    for(const n of [h,g]){
+      const shells=n.app.sim.shells
+      assert.equal(shells.length,1)
+      assert.equal(shells[0].kind,KITS[kit].tool)
+      assert.equal(shells[0].owner,p.id)
+      assert.equal(n.app.sim.players[1].charges,KITS[kit].charges-1)
+    }
+    ticks(h,g,12)
+    for(const n of [h,g]){
+      const sim=n.app.sim
+      assert(!sim.shells.length)
+      assert.equal(sim.vehicles[0].integrity,kit==='grenadier'?1:0)
+      assert.deepEqual(sim.events.filter(e=>e.type==='blast').map(e=>e.kind),[kit==='grenadier'?'grenade':target])
+    }
+  }
+})
+
+test('mixed vehicles keep partial damage and launcher charges when Bravo rejoins, then reset on restart',t=>{
+  const map=emptyMap()
+  map.items.push(item('armor',12,37),item('truck',-9,37),item('armor',29,30),item('truck',36,47))
+  const [h,g]=deploy(t,map,five('heavy'),five('engineer')),s=h.app.sim
+  const [armor,truck]=s.vehicles,[a,b]=s.players
+  const aim=(u,v)=>Math.atan2(v.y+1.35-up(u),dist(u,v))
+  const integrity=sim=>sim.vehicles.map(v=>v.integrity)
+  assert.deepEqual(integrity(g.app.sim),[2,1,2,1])
+  assert(s.useTool(0,0,aim(a,truck)))
+  g.command('tool',[0,aim(b,armor)])
+  ticks(h,g,14)
+  for(const sim of [s,g.app.sim]){
+    assert.deepEqual(integrity(sim),[1,0,2,1])
+    assert.deepEqual(sim.players.map(u=>u.charges),[0,1])
+    assert.deepEqual(sim.events.filter(e=>e.type==='blast').map(e=>e.kind).sort(),['rocket','truck'])
+  }
+  g.destroy()
+  const fresh=join(t,h,'Ash',five('grenadier'))
+  h.accept();fresh.setReady();h.start()
+  const copy=fresh.app.sim
+  assert.deepEqual(integrity(copy),[1,0,2,1])
+  assert.deepEqual(copy.players.map(u=>[u.kit,u.charges]),[['heavy',0],['engineer',1]])
+  ticks(h,fresh,65)
+  assert(!s.useTool(0,0,aim(a,truck)))
+  fresh.command('tool',[0,aim(b,armor)])
+  ticks(h,fresh,14)
+  for(const sim of [s,copy]){
+    assert.deepEqual(integrity(sim),[0,0,2,1])
+    assert.deepEqual(sim.players.map(u=>u.charges),[0,0])
+    assert.equal(sim.events.filter(e=>e.type==='blast'&&e.kind==='armor').length,1)
+  }
+  h.restart()
+  for(const n of [h,fresh]){
+    assert.deepEqual(integrity(n.app.sim),[2,1,2,1])
+    assert.deepEqual(n.app.sim.players.map(u=>u.charges),[1,2])
+  }
+})
+
+test('vehicle snapshots reject invalid integrity digits atomically and blasts require the right launcher',t=>{
+  const map=emptyMap()
+  map.items.push(item('armor',12,37),item('truck',-9,37))
+  const [h,g]=deploy(t,map,five('heavy'),five('grenadier')),s=h.app.sim,copy=g.app.sim
+  const data=snapshot(s,0)
+  data.units[0][26]=0
+  data.shells=[[0,150,320,180],[0,170,320,180]]
+  for(const vehicles of [null,[0,1],0,'','0','000','-1',' 1','0x','02','30']){
+    assert(!g.replica.accept({...data,vehicles}))
+    assert.deepEqual(copy.vehicles.map(v=>v.integrity),[2,1])
+    assert.equal(copy.units[0].charges,1)
+  }
+  assert(g.replica.accept({...data,vehicles:'10'}))
+  assert.equal(copy.units[0].charges,0)
+  assert.deepEqual(copy.shells,[{owner:0,kind:'heavyrocket',x:1.5,z:3.2,y:1.8}])
+  const blast={type:'blast',id:0,kind:'heavyrocket',x:12,y:1.2,z:33}
+  for(const invalid of [{kind:'rocket'},{kind:'armor',id:5},{kind:'truck',id:5},{kind:'armor',type:'tool'},
+    {kind:['armor']},{kind:'constructor'},{x:null},{id:999}]){
+    g.receiveEvent({...blast,...invalid})
+  }
+  assert.deepEqual(copy.events,[])
+  g.receiveEvent(blast)
+  assert.deepEqual(copy.events,[blast])
+})
+
+test('restart keeps chosen kits while rejoin restores spent gear, permanent mine owners and both handoffs',t=>{
+  const alpha=['miner','support','grenadier','recon','engineer']
+  const bravo=['recon','miner','engineer','grenadier','support']
+  const map=emptyMap()
+  map.items.push(item('truck',23,21))
+  const [h,g]=deploy(t,map,alpha,bravo)
+  const s=h.app.sim
+  assert(!g.setSquad(five('miner')))
+  g.partner.send(JSON.stringify({t:'squad',kits:five('miner'),id:h.revision,seq:99}))
+  assert.deepEqual(h.squads,[alpha,bravo])
+  s.switchSoldier(0);s.switchSoldier(1)
+  const miner=s.players[1]
+  Object.assign(miner,{charges:1,toolCool:.84,ammo:34})
+  s.mines=[{owner:miner.id,x:9.5,z:52.75,arm:1.2}]
+  s.shells=[{owner:2,kind:'grenade',x:-6.5,y:12.13,z:23}]
+  s.vehicles[0].integrity=0
+  h.sendState()
+  g.destroy()
+  const fresh=join(t,h,'Ash',five('support'))
+  h.accept()
+  assert(fresh.suspended&&h.suspended)
+  assert.deepEqual(fresh.squads,[alpha,bravo])
+  assert.deepEqual(fresh.app.squad,five('support')) // Rejoin cannot rewrite local preferences.
+  assert(!fresh.setSquad(five('support'))&&!h.setSquad(five('recon')))
+  fresh.partner.send(JSON.stringify({t:'squad',kits:five('support'),id:h.revision,seq:100}))
+  fresh.setReady();h.start()
+  const restored=fresh.app.sim
+  assert.equal(restored.players[0].kit,'support')
+  assert.equal(restored.players[1].kit,'miner')
+  assert.equal(restored.players[1].charges,1)
+  assert.equal(restored.players[1].toolCool,.84)
+  assert.equal(restored.players[1].ammo,34)
+  assert.deepEqual(restored.mines,s.mines)
+  assert.deepEqual(restored.shells,s.shells)
+  assert.equal(restored.vehicles[0].integrity,0)
+  h.restart()
+  for(const n of [h,fresh]){
+    const sim=n.app.sim
+    assert.deepEqual(sim.rosters.map(r=>r.map(u=>u.kit)),[alpha,bravo])
+    assert.deepEqual(sim.players.map(u=>u.kit),['miner','recon'])
+    assert(sim.friendlies.every(u=>u.charges===KITS[u.kit].charges))
+    assert(!sim.mines.length&&!sim.shells.length&&sim.vehicles[0].integrity===1)
+  }
+})
+
+test('invalid kit IDs fail atomically, while equipment counters and effects are bounded by the catalog',()=>{
+  const host=new Mission(emptyMap(),{coop:true,squads:[five('miner'),five('recon')]})
+  const guest=new Mission(emptyMap(),{coop:true})
+  const replica=new Replica(guest)
+  host.switchSoldier(1)
+  const data=snapshot(host,0),miner=host.players[0]
+  const last=data.units[9],kit=last[25]
+  last[25]=999
+  assert(!replica.accept(data))
+  assert.equal(guest.players[1].id,5)
+  assert.equal(guest.players[0].kit,'rifleman')
+  last[25]=kit
+  const row=data.units[miner.id]
+  row[13]=row[14]=row[26]=999
+  data.mines=[[9,200,0,0],[-1,2,0,0],[0,0,0,200],[0,99999,0,0],null,[0,200,100,50]]
+  data.shells=[[9,0,0,0],[0,0,0,0],{x:0}]
+  assert(replica.accept(data))
+  const p=guest.players[0]
+  assert.equal(p.charges,KITS.miner.charges)
+  assert.equal(p.ammo,weaponFor(p).mag)
+  assert.equal(p.reserve,weaponFor(p).reserve)
+  assert.deepEqual(guest.mines,[{owner:0,x:2,z:1,arm:.5}])
+  assert.deepEqual(guest.shells,[])
+})
+
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,5)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,6)
   const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
@@ -265,10 +822,18 @@ test('Bravo can stage a recon route with its own fire rule and rejoin during the
   assert.equal(fresh.app.sim.teams[1][0].roe,'hold')
 })
 
-test('all reports, IDs and 72 high-precision recon stops fit one ordered state packet',t=>{
+test('two all-miner squads, maximum map, reports, IDs and 72 high-precision stops fit one state packet',t=>{
   const map=emptyMap()
   for(let j=0;j<MAX_GUARDS;j++)map.items.push(item('guard',j*4-38,0))
-  const [h,g]=deploy(t,map),sim=h.app.sim,remote=g.app.sim
+  for(let row=-11;row<=11;row++)for(const side of [-1,1])for(let j=0;j<14&&map.items.length<MAX_ITEMS;j++)
+    map.items.push(item('truck',side*(41+j*2.8),row*6.5))
+  const [h,g]=deploy(t,map,five('miner'),five('miner')),sim=h.app.sim,remote=g.app.sim
+  assert.equal(map.items.length,MAX_ITEMS)
+  sim.vehicles.forEach((v,i)=>v.integrity=i%2)
+  for(const u of sim.friendlies){
+    for(let j=0;j<u.charges;j++)sim.mines.push({owner:u.id,x:-40+u.id,z:-60+j,arm:1.5})
+    u.charges=0;u.toolCool=1.5
+  }
   const route=()=>Array.from({length:MAX_STOPS},(_,j)=>({x:-Math.PI/(j+1),z:-Math.E*(j+1),recon:true}))
   sim.time=13456.652323232384
   for(const o of sim.teams.flat())Object.assign(o,{
@@ -285,6 +850,9 @@ test('all reports, IDs and 72 high-precision recon stops fit one ordered state p
   h.sendState()
   assert.equal(h.partner.packets.length,before+1)
   assert(Buffer.byteLength(JSON.stringify(h.partner.packets.at(-1)))<15900)
+  assert.equal(remote.mines.length,30)
+  assert.deepEqual(remote.mines,sim.mines)
+  assert.deepEqual(remote.vehicles.map(o=>o.integrity),sim.vehicles.map(o=>o.integrity))
   assert.deepEqual(remote.reports,sim.reports)
   assert.deepEqual(remote.sync,sim.sync)
   for(const o of remote.teams.flat()){

@@ -6,7 +6,8 @@ import {MapEdits,addTrail,cursorAt,gridName,hit,importMap,insertBend,mapStatus,m
 const categories=[
   ['Mission',singles],
   ['Enemies',actors],
-  ['Structures',['cabin','barn','chapel','shed','wall','fence','crate','truck']],
+  ['Structures',['cabin','barn','chapel','shed','wall','fence','crate']],
+  ['Vehicles',['truck','armor']],
   ['Terrain',['fir','rock','bush','road']]
 ]
 const symbols={
@@ -26,6 +27,7 @@ const symbols={
   fence:'M3 21V6l2-3 2 3v15m10 0V6l2-3 2 3v15M7 9h10M7 16h10',
   crate:'M3 5h14v14H3zM3 5l14 14M3 19 17 5m3-2h1v14',
   truck:'M2 16V6h12v10h-4m4-6h4l4 4v2h-2M7 16H2m12 0h2M6 18a2 2 0 1 1 4 0 2 2 0 1 1-4 0Zm10 0a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z',
+  armor:'M3 15 1 10h5l3-4h6l3 4h2l3 5H3ZM4 15a3 3 0 0 0 3 5h10a3 3 0 0 0 3-5M13 6V3h5M8 17v1m4-1v1m4-1v1',
   fir:'M12 2 5 12h3l-5 7h18l-5-7h3ZM12 19v3',
   rock:'M2 18 6 8l8-4 8 8-2 7H6zM6 8l7 3 1-7m-1 7 7 8',
   bush:'M7 19a5 5 0 1 1-1-10 6 6 0 1 1 12 0 5 5 0 1 1-1 10zM12 19v-8m-4 2 4 3 3-3',
@@ -47,17 +49,18 @@ const tips={
   wall:'Stone blocks a crouched soldier’s line of sight.',
   fence:'Stops movement while leaving a clear view through the rails.',
   crate:'A low stack provides cover for crouching soldiers.',
-  truck:'A parked truck provides solid cover along a road.',
+  truck:'Unarmored, parked. One AT hit disables it. The wreck remains solid cover.',
+  armor:'Parked armored carrier. Two light AT hits or one heavy AT hit disable it. The wreck remains cover.',
   fir:'Drag to plant a row of trees. Each trunk blocks movement.',
   rock:'A boulder gives solid cover on approaches to the village.',
   bush:'Drag to paint brush. Crouching inside reduces visibility.',
   road:'Draw a trail point by point. Choose Finish trail or tap the last point again to stop.'
 }
-const toolName=k=>k==='select'?'Select':k==='erase'?'Erase':types[k][0]
+const toolName=k=>k==='select'?'Select':k==='erase'?'Erase':k==='armor'?'Armor':types[k][0]
 const glyph=(k,px=20)=>`<svg aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="ed-svg ed-${k}"><path d="${symbols[k]}"/></svg>`
 const toolButton=k=>`<button class="ed-tool" data-do="ed-tool" data-kind="${k}" aria-pressed="false" title="${esc(tips[k])}">${glyph(k)}<span>${toolName(k)}</span></button>`
-const scalable=k=>['cabin','barn','chapel','shed','wall','fence','crate','truck','fir','rock','bush'].includes(k)
-const rotatable=k=>['guard','cabin','barn','chapel','shed','wall','fence','crate','truck','rock'].includes(k)
+const scalable=k=>['cabin','barn','chapel','shed','wall','fence','crate','truck','armor','fir','rock','bush'].includes(k)
+const rotatable=k=>['guard','cabin','barn','chapel','shed','wall','fence','crate','truck','armor','rock'].includes(k)
 const brush=k=>k==='fir'||k==='bush'
 const direction=['North','East','South','West']
 const pixel=n=>(n+80)*6
@@ -66,7 +69,7 @@ const statusIcon=(valid)=>ico(valid?'check':'alert',19)
 function palette(){
   return `<aside class="ed-palette" aria-label="Map tools">
     <div class="ed-tools">${toolButton('select')}${toolButton('erase')}</div>
-    ${categories.map(([label,items])=>`<section>
+    ${categories.map(([label,items])=>`<section style="--rows:${Math.ceil(items.length/2)}">
       <div class="cap">${label}${items===actors?'<span id="ed-enemies"></span>':''}</div>
       <div class="ed-tools">${items.map(toolButton).join('')}</div>
     </section>`).join('')}

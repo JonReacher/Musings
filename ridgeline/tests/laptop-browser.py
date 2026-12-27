@@ -50,6 +50,17 @@ def check(browser, denied):
         assert tab.locator('[data-opt=adaptive]').is_checked() == adaptive
         assert tab.locator('[data-opt=fps]').is_checked() == fps
 
+    def change_kit(specialty):
+        # Squad setup has separate storage, even during a temporary graphics trial.
+        options = tab.evaluate("localStorage.getItem('ridgeline.options')")
+        click('setup')
+        tab.locator('.sq-own [data-slot="4"]').click()
+        tab.locator(f'.sq-special [data-id="{specialty}"]').click()
+        click('sq-done')
+        assert tab.evaluate("JSON.parse(localStorage.getItem('ridgeline.squad'))[4]") == specialty
+        assert tab.evaluate("localStorage.getItem('ridgeline.options')") == options
+
+    change_kit('heavy')
     click('settings')
     check_graphics()
     if denied:
@@ -59,7 +70,10 @@ def check(browser, denied):
         tab.locator('[data-opt=backend]').select_option('gpu')
         tab.locator('[data-opt=adaptive]').uncheck()
         tab.locator('[data-opt=fps]').uncheck()
+        click('back')
+        change_kit('miner')
         tab.goto(url + '?profile=laptop')
+        change_kit('grenadier')
         click('settings')
         check_graphics()
         tab.locator('[data-opt=mute]').check()
@@ -70,6 +84,7 @@ def check(browser, denied):
         click('resetSettings')
         check_graphics()
         tab.reload()
+        assert tab.evaluate("JSON.parse(localStorage.getItem('ridgeline.squad'))[4]") == 'grenadier'
         click('settings')
         check_graphics()
     click('back')

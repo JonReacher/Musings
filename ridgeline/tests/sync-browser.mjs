@@ -107,6 +107,12 @@ try{
   }
   await js('tick([],[0,0,-.8,0],5);tick()')
   await snapshot('all-ids')
+  await js('tick([2],undefined,16);tick()')
+  assert(await js('g.input.tool && paint.some(t=>t.text.includes("STOW EQUIPMENT"))'))
+  assert(await js('!paint.some(t=>t.text.includes("[ RT ]   ON MY SHOT"))'))
+  await js('tap(1)')
+  assert(await js('!g.input.tool && paint.some(t=>t.text.includes("[ RT ]   ON MY SHOT"))'))
+  assert.deepEqual(await js('plan.assignments'),layouts[3])
   await js('tap(8);tick([],undefined,3)')
   assert(await js('g.screen==="map" && [1,2,3,4].every(n=>pins.includes(String(n)))'))
   await snapshot('id-map')

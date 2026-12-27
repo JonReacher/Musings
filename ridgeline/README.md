@@ -1,6 +1,19 @@
 # Ghost Commander
 
-[Play Ghost Commander](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a first-person alpine rescue. Download `index.html` for offline solo play and mission editing.
+[Play Ghost Commander v0.6](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a first-person alpine rescue. Download `index.html` for offline solo play and mission editing.
+
+## Set up your squad
+
+Open **Squad setup** at the title screen, briefing, editor playtest briefing or co-op lobby. Choose your own soldier or any of the four squad members. Every seat can use any role. Five snipers, five identical Engineers or any mix are all valid. **Apply to all** copies the selected kit, including an Engineer’s specialty. **Undo** reverses changes. Edits save immediately on this device when browser storage is available. In co-op, each player can see which soldier their partner is editing and watch the lineup change.
+
+| Role | Primary | Equipment |
+| --- | --- | --- |
+| Rifleman | A7 Carbine | Treat yourself and nearby allies |
+| Support | M58 Sentinel light machine gun | Share spare magazines with either squad |
+| Recon | S90 Alpine sniper rifle | Tag visible guards for both squads |
+| Engineer | K12 Compact | Choose light AT, heavy AT, a grenade launcher or proximity mines |
+
+**Try the equipment.** Select **Motor Pool · Kit practice** under Mission in solo or co-op. For the solo briefing you can also open `?practice=kit`. Set the lead to **Engineer → Anti-vehicle** and another soldier to **Engineer → Anti-armor**. Alpha starts looking at a parked truck with an armored carrier off to the right. Press **X** on the keyboard or hold **X** on Xbox. Check the impact marker and warning, then click or pull **RT**. Switch to another soldier to try their kit. [Field guide, co-op rules and design sources](SQUAD_SETUP.md).
 
 ## Play with an Xbox controller
 
@@ -21,9 +34,9 @@ You can switch between controller and keyboard during a mission. If the active p
 1. Both leaders should load the same build. Choose **Online co-op** then **Create lobby**. Share your private invitation link or eight-character code directly with your partner.
 2. Your partner opens the invite or chooses **Online co-op**, enters the code and requests to join.
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
-4. Choose the mission and difficulty. The guest selects **Ready**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
+4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
 
-If direct connections are blocked, open the [relay-enabled version](https://ridgeline-coop.congenialhoney8.chatgpt.site/), choose **Host via site relay** and share the new invitation. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
+If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check its title screen for v0.6 before using squad setup. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
 
 Keep the host tab open and active. The game continues while online menus are open. For a dropped guest, request the same code again. PeerJS introduces browsers and WebRTC carries game data. Manual pairing can help when the signaling service is unavailable. Some networks block WebRTC. Only share connection details with trusted people. Peer connections may expose your network address to the other player.
 
@@ -35,11 +48,11 @@ You start behind rocks above the village. Follow the trail to the right of Alpha
 
 Escort the scout to the green extraction circle. Stay in the circle together for 1.5 seconds. A second leader can take over the escort by interacting with the scout. Custom missions keep their existing one-person release.
 
-**Lead moving targets.** Rounds travel at 800 m/s and drop under gravity. At 100 m, a guard running across your view at 4 m/s moves half a metre before a round arrives. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
+**Lead moving targets.** Bullet speed depends on the weapon. Carbine rounds travel at 800 m/s and drop under gravity. At 100 m, a guard running across your view at 4 m/s moves half a metre before a carbine round arrives. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
 
 **Surviving contact.** Soldiers have 60 HP and no passive healing. Carbine body hits deal 25 damage within 8 m, falling to 14 at 50 m and beyond. Three close hits or five distant hits put a full-health soldier down. Friendly fire counts. Headshots kill guards instantly and down friendly soldiers, including either player. Difficulty changes enemy perception and accuracy.
 
-**Switching and reviving.** Tap **Y** or press **Z** without aiming to cycle through your standing soldiers, even while down. You can also press 4–7 for the four current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Health, ammo and position stay with each soldier. The pair keeps its orders.
+**Switching and reviving.** Tap **Y** or press **Z** without aiming to cycle through your standing soldiers, even while down. You can also press 4–7 for the four current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Role, equipment charges, health, ammo and position stay with each soldier. The pair keeps its orders.
 
 A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. The squad sends a medic for a downed leader when it can. Use **Coordination → Medic** to send someone to another casualty. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
 
@@ -57,7 +70,10 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
 | Clear selected IDs | Backspace | While aiming with LT, hold LS off target |
 | Release numbered shots | Fire | RT |
-| Reload and interact | R and E | X and A |
+| Reload and interact | R and E | Tap X and A |
+| Ready role equipment | X | Hold X |
+| Use equipment or fire launcher | Click or Enter | RT |
+| Stow equipment | X or Esc | X or B |
 | Quick order in the field | — | Press RS |
 | Revive nearby casualty | Hold E for 5 s | Hold A for 5 s |
 | Switch soldier | Z without aiming or 4–7 | Tap Y |
@@ -138,6 +154,10 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
 For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor and a scripted rescue. Use `npm run benchmark -- --min-fps 30` for a real-time 60-second run of the packaged game.
+
+For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. These checks use local connections without a public broker.
+
+Run `npm run export:equipment` for all 12 editable reference models. [The replacement guide](assets/equipment/README.md) explains the GLB import format, pivots, magazines and separate third-person rig.
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 

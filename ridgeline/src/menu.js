@@ -3,8 +3,9 @@ import {LEVELS} from './sim.js'
 import {padBindings} from './gamepad.js'
 import {rng} from './world.js'
 import {Chart} from './cartography.js'
-import {practiceMap,practiceName} from './practice.js'
+import {practiceMap,practiceName,depotMap,depotName} from './practice.js'
 import {PRESETS} from './view.js'
+import {setupButton,kitDebrief} from './setup.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
 export const defaults={...defaultGraphics,motion:true,fov:67,volume:72,voice:true,sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
@@ -12,7 +13,7 @@ export function padStatus(app){
   if(app.padConnected)return app.pad?'Xbox controls active':'Controller connected'
   return 'Xbox · Press a button'
 }
-const items=[['cross','Solo mission','solo'],['group','Online co-op','online'],['editor','Mission editor','editor'],['wheel','Command wheel','layout'],['settings','Settings','settings']]
+const items=[['cross','Solo mission','solo'],['group','Online co-op','online'],['shield','Squad setup','setup'],['editor','Mission editor','editor'],['wheel','Command wheel','layout'],['settings','Settings','settings']]
 function distressed(){
   const c=document.createElement('canvas')
   c.width=670;c.height=164
@@ -44,7 +45,7 @@ export function home(app){
     </nav>
   </div>
   <div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>
-  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.5</div></footer>`
+  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.6</div></footer>`
 }
 export function hints(pad){
   return `<div class="hint">${pad?key('D-pad'):key('↑')+key('↓')} Navigate</div><div class="hint">${key(pad?'A':'Enter')} Select</div><button class="hint" data-do="controls">${key(pad?'Y':'F1')} Controls</button>`
@@ -54,20 +55,27 @@ export const levels=setting=>Object.entries(LEVELS).map(([id,n])=>`<option value
 export const legend=`<div class="legend row wrap"><span class="orange">◇ Prisoner</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
 export function briefing(app){
   const map=app.map
+  const depot=app.practice?.name===depotName
   return `${head('Mission briefing',app.playtest?'Editor test':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
     <div class="brief-layout enters">
       <div class="brief-panel">
         <div class="eyebrow row">${ico('sun',18)} 05:40 &nbsp; / &nbsp; Karska Pass</div>
         <h2 class="hero">${esc(map.name)}</h2>
-        <p class="brief-desc">${app.practice?
+        <p class="brief-desc${app.practice?' practice':''}">${depot?
+          'Set up an Engineer. Try Anti-vehicle on the truck or Anti-armor on the carrier to its right. Equip with '+key('X','Hold X')+' and fire with '+key('Click','RT')+'.':
+          app.practice?
           'Four sentries face away. Hold '+key('Right click','LT')+' to aim and press '+key('Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
           map.teamRescue?'A scout is held east of the chapel. Follow the trail right through the rocks or slip through the trees. Send one pair to watch the road while the other moves in.':'Reach the captive and lead them back to the extraction zone. You can complete the rescue without eliminating every guard.'}</p>
         <div class="goals">
           <div class="row">${ico('target')}<div><strong>${map.teamRescue?'Free the scout together':'Free the prisoner'}</strong><p>${map.teamRescue?'Bring a teammate close. Press '+key('E','A')+' and stay for 2 seconds.':'Get close and press '+key('E','A')+' to free them.'}</p></div></div>
           <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner.</p></div></div>
         </div>
+        ${setupButton(app.squad)}
         <div class="formRow">
-          ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}<option value="practice" ${app.practice?'selected':''}>${practiceName} · Practice</option></select></label>`:''}
+          ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
+            <option value="practice" ${app.practice&&!depot?'selected':''}>${practiceName} · Practice</option>
+            <option value="kit" ${depot?'selected':''}>${depotName} · Kit practice</option>
+          </select></label>`:''}
           <label class="field">Difficulty<select id="difficulty">${levels(app.settings.difficulty)}</select></label>
         </div>
         ${btn(app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
@@ -83,7 +91,7 @@ export function drawBrief(app){
   const chart=new Chart($('#tactical'),app.map);chart.draw()
   $('#maps')?.addEventListener('change',e=>{
     const value=e.target.value
-    app.practice=value==='practice'?practiceMap(app.original):null
+    app.practice=value==='practice'?practiceMap(app.original):value==='kit'?depotMap(app.original):null
     if(!app.practice)app.choice=+value
     app.show('brief')
   })
@@ -94,8 +102,11 @@ function bindings(settings){
   return [
   ['Movement','Move','W A S D','Left stick'],['','Look','Mouse','Right stick'],['','Sprint','Hold Shift','Press LS moving forward'],['','Toggle crouch','C / Ctrl','B'],
   ['','Vault low wall or fence','Space','A near wall'],
-  ['Combat','Fire','Left click / Enter','RT'],['','Aim down sight','Right click','LT'],['','Reload','R','X'],['','Interact','E','A'],
+  ['Combat','Fire','Left click / Enter','RT'],['','Aim down sight','Right click','LT'],['','Reload','R','Tap X'],['','Interact','E','A'],
   ['','Revive for 5 seconds','Hold E','Hold A'],['','Knife takedown','V','Press RS at prompt'],
+  ['Equipment','Ready role equipment','X','Hold X'],['','Use or launch','Left click / Enter','RT'],['','Stow equipment','X / Esc','X / B'],
+  ['Squad setup','Choose soldier','↑ ↓','D-pad ↑ ↓'],['','Assign role','← →','D-pad ← →'],['','Engineer specialty','E','X'],
+  ['','Apply to all / Reset','Click button','LB / RB'],['','Undo change','Ctrl + Z','Y'],['','Finish setup','Esc','A / B'],
   ['Binoculars','Raise or stow','B','Hold ↑ / B to stow'],['','Change zoom','Scroll / Right click','LT'],['','Tag a guard','Left click / F','RT / RB'],
   ['Squad','Switch soldier','Z without aim / 4–7','Tap Y'],['','Quick order','—',quickKey],['','Command wheel','Q','LB'],
   ['','Pair 1 / Pair 2','2 / 3',settings.cyclePairs?'Cycle ← / →':'D-pad ← / →'],['','All four','1',settings.cyclePairs?'Cycle to All':'Same side again'],
@@ -123,16 +134,19 @@ export function settings(app,controls=false){
       <span class="hint pad-key">${key('RS')} Scroll</span></div>
     ${controls?`<div class="keyGrid enters">
       <section class="pane stack"><h2>Leading the squad</h2>
+      <p><b>Squad setup.</b> Give any role to each of your five soldiers, including yourself. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
+      <p><b>Role equipment.</b> Press ${key('X','Hold X')} to ready it. Check the target and use ${key('Click','RT')} to activate. Riflemen treat wounds and Support shares ammunition across both squads. Every role can revive.</p>
       <p class="pad-key"><b>Choose a pair.</b> ${s.cyclePairs?'Cycle with D-pad left or right.':'Use D-pad left for Pair 1, right for Pair 2. Press the same side again for all four.'} Down stops the selection or regroups a pair already holding.</p>
       <p class="pad-key"><b>Quick order.</b> ${key(padBindings(s).quickKey)} sends the order shown. Aim at ground to move, a casualty to send a medic or a guard to focus fire. Hold Fire, On My Shot or a blocked shot changes that to Watch.</p>
       <p><b>Command wheel.</b> Tap ${key('Q','LB')}, point with ${key('Mouse','LS')} and press ${key('Click','A')}. ${s.toggle?'':'Or hold the wheel button and release on an order.'}</p>
       <p><b>Sync shots.</b> Hold ${key('Right click','LT')} to aim down sights, then press ${key('Z','LS')} on a guard. Each red number pairs a rifle with a guard. Mark up to four. Your next shot releases all clear rifles. Press again to remove an ID.</p>
       <p><b>Plan a route.</b> Open the map with ${key('Tab','View')}. Move the cursor with ${key('Mouse','RS')} and add up to six stops with ${key('X')}. Select <b>Recon point</b> to scan for six seconds or keep watch at the final stop. Scouts report sightings and defend themselves.</p>
       <p>Use ${key('Q','Y')} for <b>Engagement</b>. Set a travel fire rule with ${key('Enter','A')}. Return to <b>Movement</b> and select <b>Move route</b> to start, or stage the route with ${key('V','RB')}. Use ${key('G','Hold Y')} in the field to execute.</p>
-      <p>Use <b>Watch sector</b> to cover a crossing or <b>Suppress</b> to pin guards. <b>Assault</b> keeps the pair advancing under fire. Lead moving targets and allow for bullet drop.</p>
+      <p>Use <b>Watch sector</b> to cover a crossing and have Recon tag guards. <b>Suppress</b> pins enemies. Engineers may fire rockets at marked vehicles or grenades at visible guards if allies are clear. Switch to a soldier carrying mines to place one. Only guards trigger mines. All blasts can hurt your squad.</p>
+      <p><b>Assault</b> keeps the pair advancing under fire. Lead moving targets and allow for bullet drop.</p>
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
       <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your squad starts on <b>Return fire</b>. Use <b>Hold fire</b> for a quiet rescue.</p>
-      <p>Switch to a standing squadmate with ${key('Z without aim','Tap Y')}. Your previous soldier takes their place in the pair. Each keeps their own health and ammo.</p>
+      <p>Switch to a standing squadmate with ${key('Z without aim','Tap Y')}. Your previous soldier takes their place in the pair.</p>
       <p>Soldiers have 60 HP. Friendly fire counts. Headshots kill guards and down friendlies. Hold ${key('E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
       <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. If the scout is threatened, suppress or stop the marked guard and move to cover.</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
@@ -190,6 +204,7 @@ export function debrief(app){
     <h1 class="hero">${won?'Extracted':s.prisoner.dead?'Prisoner lost':'Squad down'}</h1>
     <p>${won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':s.prisoner.dead?'A guard killed the scout. Break their line of sight or stop them before the countdown ends.':'No one is standing to complete the rescue.'}</p>
     <div class="results">${[['Mission time',clockText(s.time)],['Alarms raised',t.alarms],['Orders given',t.commands],['Guards down',t.neutralized],['Revives',t.revives],['Team accuracy',t.shots?Math.round(t.hits/t.shots*100)+'%':'—']].map(([k,n])=>`<div><span class="mono">${k}</span><b>${n}</b></div>`).join('')}</div>
+    ${kitDebrief(s)}
     <div class="stack">
     ${app.side===0?btn('Replay mission','restart','rotate','primary big'):'<p class="sea">Waiting for the host to restart.</p>'}
     ${app.playtest?app.bench.playtestButton():''}

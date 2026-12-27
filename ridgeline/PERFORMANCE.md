@@ -1,5 +1,7 @@
 # Ghost Commander performance audit
 
+The built-in v0.6 benchmark runs the same First Light rescue with five carbines on every device. Saved role preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
+
 ## Testing motion on laptops that stall in WebGL
 
 The regular game link defaults to **High · Fast**, **Software**, **Adaptive resolution** and **Show performance**. This avoids the initial WebGL probe. If you have saved other settings, `?profile=laptop` applies the default graphics for one session. Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.

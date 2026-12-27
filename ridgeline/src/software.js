@@ -10,6 +10,7 @@ import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
+import {scopeRadius} from './kits.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
 const screen=(q,n)=>Math.min(n,Math.max(0,Math.ceil(q-.5)))
@@ -162,6 +163,19 @@ export class Software {
     this.info.render.calls=0;this.info.render.triangles=0
   }
   clearDepth(){this.depth.fill(0)}
+  scopeMask(){
+    // Skip shading and texture fetches behind the opaque scope housing.
+    // Leave two internal pixels past the edge for filtering when upscaled.
+    const {w,h,cx,cy,depth,rgb}=this,r=scopeRadius(w,h)+2
+    rgb.fill(0xff070805)
+    for(let row=0;row<h;row++){
+      const dy=row+.5-cy
+      const edge=Math.floor(cx-Math.sqrt(Math.max(0,r*r-dy*dy)))
+      if(edge<=0)continue
+      depth.fill(64,row*w,row*w+edge)
+      depth.fill(64,(row+1)*w-edge,(row+1)*w)
+    }
+  }
   finish(){
     this.fast?.resolve()
     if(this.fast&&this.copyBytes)this.output.data.set(this.copyBytes)
@@ -283,7 +297,7 @@ export class Software {
     const rows=worker?Math.round(this.h*worker.share):0
     // Reuse opaque terrain, trees and scenery while only actors move.
     const cam=view.camera
-    const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0].map((n,i)=>Math.round(n*(i<3?140:1300))).join('/')
+    const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0,view.scoped?1:0].map((n,i)=>Math.round(n*(i<3?140:1300))).join('/')
     // While moving continuously, fill opaque hands and rifle first. Their
     // depth rejects the scenery, grass and actors they cover. A still camera
     // instead caches a complete backdrop, independent of weapon animation.
@@ -298,6 +312,7 @@ export class Software {
       this.rgb.set(this.baseColor);this.depth.set(this.baseDepth)
     }else{
       this.depth.fill(0)
+      if(view.scoped)this.scopeMask()
       if(!this.sky)this.skybox(view.camera)
       const terrain=this.terrainIndex??=new TerrainIndex(env.terrain.geometry)
       terrain.update(env.blockers)
@@ -351,6 +366,11 @@ export class Software {
       p.root.updateMatrixWorld()
       p.root.traverseVisible(mesh=>{if(mesh.isMesh&&this.frustum.intersectsObject(mesh))this.raster(mesh,inv,FLAT,1)})
     }
+    const {solids}=view.effects
+    if(solids.visible){
+      solids.updateMatrixWorld()
+      for(const part of solids.children)if(part.visible&&this.frustum.intersectsObject(part))this.raster(part,inv,FLAT,1)
+    }
   }
   foreground(view,early,key){
     if(!early&&!this.reusedScene){
@@ -368,6 +388,8 @@ export class Software {
     }
     const beacon=view.beacon.children[0]
     if(view.beacon.visible&&beacon.visible&&this.frustum.intersectsObject(beacon))this.raster(beacon,inv,FLAT,0)
+    const {cloud}=view.effects
+    if(cloud.visible)this.billboards(cloud.geometry,inv)
     const lines=view.tracer.drawRange.count
     if(lines)this.tracers(view,lines)
     if(view.gun.visible){
@@ -375,6 +397,30 @@ export class Software {
       this.weapon(view,early?'overlay':'full')
     }
     this.finish()
+  }
+  billboards(geometry,inv){
+    const {w,h,f,cx,cy,rgb,depth}=this,m=inv.elements
+    const p=geometry.attributes.centerSize.array,c=geometry.attributes.tone.array
+    this.info.render.calls++;this.info.render.triangles+=2*geometry.instanceCount
+    for(let i=0;i<4*geometry.instanceCount;i+=4){
+      const x=p[i],y=p[i+1],z=p[i+2]
+      const d=-(x*m[2]+y*m[6]+z*m[10]+m[14])
+      if(d<this.near)continue
+      const q=1/d,r=f*q*p[i+3]
+      const u=cx+f*q*(x*m[0]+y*m[4]+z*m[8]+m[12])
+      const v=cy-f*q*(x*m[1]+y*m[5]+z*m[9]+m[13])
+      const x0=screen(u-r,w),x1=screen(u+r,w),y0=screen(v-r,h),y1=screen(v+r,h)
+      if(x0>=x1||y0>=y1)continue
+      const color=pack(c[i]*255,c[i+1]*255,c[i+2]*255),opacity=c[i+3]*256,scale=1/r
+      for(let row=y0;row<y1;row++){
+        const edge=1-((row+.5-v)*scale)**2
+        for(let col=x0,at=row*w+x0;col<x1;col++,at++){
+          if(depth[at]>=q)continue
+          const weight=edge-((col+.5-u)*scale)**2
+          if(weight>0)rgb[at]=mix(rgb[at],color,weight*weight*opacity)
+        }
+      }
+    }
   }
   // Scan along the major axis of each span and blend the length covered
   // in the other axis.

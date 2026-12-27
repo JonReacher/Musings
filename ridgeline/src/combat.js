@@ -1,10 +1,12 @@
 import {bearing,clamp,diff,dist,dist2,height,lerp} from './world.js'
+import {WEAPONS} from './kits.js'
 
-// All combatants use the same carbine. Difficulty changes guard awareness
-// and accuracy, never the damage of a bullet or the size of a health bar.
-export const MAX_HP=60, BLEED_OUT=20, REVIVE_TIME=5, RELOAD=2.15
+// Difficulty changes guard awareness and accuracy. Damage depends on the
+// weapon carried by the soldier, even after a change of commander.
+export const MAX_HP=60, BLEED_OUT=20, REVIVE_TIME=5, RELOAD=WEAPONS.carbine.reload
 export const OPTICS=[3,6,9], TAG_TIME=25, KNIFE_TIME=.72, VAULT_TIME=.7
-export const rifleDamage=range=>Math.round(lerp(25,14,clamp((range-8)/42,0,1)))
+export const weaponDamage=(w,range)=>Math.round(lerp(w.near,w.far,clamp((range-8)/(w.falloff-8),0,1)))
+export const rifleDamage=range=>weaponDamage(WEAPONS.carbine,range)
 export const downed=u=>u?.side<2&&u.hp<=0&&!u.dead
 export const secondsLeft=u=>Math.max(0,Math.ceil(BLEED_OUT-u.down-1e-8))
 export const eye=u=>u.hp<=0?.46:(u.crouch?1.05:1.62)+(u.lift||0)

@@ -1,4 +1,5 @@
 import {makeSurfaces,surfaceTrace} from './collision.js'
+import {VEHICLES} from './kits.js'
 
 // Ground coordinates are metres. North is -Z, headings increase clockwise.
 export const BOUND = 80, GRID = 160, PI = Math.PI, TAU = 2*PI
@@ -60,7 +61,7 @@ export const types={
   guard:['Guard',1,1,0],patrol:['Patrol',1,1,0],
   cabin:['Chalet',8,6,5.8],barn:['Barn',11,7,6.8],chapel:['Chapel',7,11,9.5],
   shed:['Hut',4.6,4,3.9],wall:['Stone wall',6,.58,1.51],fence:['Fence',6,.26,1.07],
-  crate:['Crates',2.15,1.45,1.42],truck:['Truck',2.55,5.8,2.55],
+  crate:['Crates',2.15,1.45,1.42],truck:[VEHICLES.truck.name,2.55,5.8,2.55],armor:[VEHICLES.armor.name,3.25,6.5,2.55],
   fir:['Pine',.62,.62,11],rock:['Boulder',3.5,3.1,2.3],bush:['Thicket',2.9,2.9,1.45],
   road:['Trail',4,4,0]
 }
@@ -261,14 +262,14 @@ export class World {
     return distance
   }
   // Shots need the nearest hit. Visibility and path tests may return on any hit.
-  trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false) {
+  trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false,surface=null) {
     if(ya!==null){
       if(!this.surfaces){
         const cells=new Array(C*C)
         makeSurfaces(this.map,(obj,...bounds)=>addToCells(cells,obj,...bounds))
         this.surfaces={cells,cell,width:C,size:CELL}
       }
-      return surfaceTrace(this,a,b,ya,yb,anyHit)
+      return surfaceTrace(this,a,b,ya,yb,anyHit,surface)
     }
     const dx=b.x-a.x||1e-8,dz=b.z-a.z||1e-8
     const n=1+Math.floor(Math.max(Math.abs(dx),Math.abs(dz))/(CELL*.63))
