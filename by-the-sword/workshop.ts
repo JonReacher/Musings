@@ -296,7 +296,7 @@ function askMaster(){
      step==='ref2'?'One more charcoal and those two lumps will give you two wrought bars. Save a charcoal for the forge.':
      i===0?'Two pieces of hardwood. Let them char slowly. You’ll want fuel for the smelter and another charcoal for the forge.':
      i===1?'Smelt an old weapon with one charcoal. You’ll get two bars back. Mind which one you pick. It won’t be a weapon again.':
-     i===2?'The merchant can supply two swords a week. Need more? Take the road to Wulfhamstead and ask Nell for supplies.':
+     i===2?'The merchant restocks every week. Need more? Take the road to Wulfhamstead and ask Nell for supplies.':
      i===8&&s.apprentice.invitation===0?'Get a deposit. Last time he paid me in flour. I was shaking it out of my apron till Easter.':
      i===8?'Check the order book before you sell from the rack. A promise is worth keeping.':
      i===4?'Leave the fire to me. I’d rather have you back in the morning with all your fingers.':
@@ -633,7 +633,7 @@ function trade(){
  return (s.independent?'<p class="realmNews">'+seasonNews(s)+'</p>':'')+
  (report?'<p class="realmNews">'+report+'</p>':'')+fen+'<small>Acworth · Restock day '+reset+'</small>'+
  (low?'<p><b>Master Blacksmith</b> · Acworth is out of '+(!stock.metal&&!stock.fuel?'metal and fuel':!stock.metal?'metal':'fuel')+'. '+(s.independent?'Check Regional markets before you travel.':'Take silver to Nell in Wulfhamstead. Buy everything in one visit.')+'</p>'+road:'')+
- '<p>'+(metalChange(s,'Acworth')?'':'Two swords a week · ')+stock.metal+(stock.metal===1?' metal lot and ':' metal lots and ')+stock.fuel+' charcoal available. '+(s.independent?'The last metal lot costs one extra silver. ':'')+'Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
+ '<p>'+(stock.week===0 || metalChange(s,'Acworth')?'':'Two swords a week · ')+stock.metal+(stock.metal===1?' metal lot and ':' metal lots and ')+stock.fuel+' charcoal available. '+(s.independent?'The last metal lot costs one extra silver. ':'')+'Each ore, worn dagger or billet uses one metal lot. Each bundle of hardwood counts as three charcoal.</p>'+
  supplies.map(good=>{
    const hint=good.id==='dagger'?'Smelt with 1 charcoal':good.id==='ore'?'Refine with 2 charcoal':''
    return purchase(good,'buy'+(good.material??'-dagger'),hint?hint+' → 2 wrought iron':'')

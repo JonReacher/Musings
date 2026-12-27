@@ -7,6 +7,19 @@ import { advanceMinutes, assign, assignments, buyBillet, buySupply, cancelAssign
 import { canForge, forgeCost, refine, smelt } from './smithy'
 import { calendarMinute } from './transactions'
 import { journeyMinutes, names, routeBetween } from './atlas/roads'
+import { newCareer } from './new-career'
+
+for (const route of ['guided','independent'] as const) {
+  const opening = newCareer(route,22)
+  assert.deepEqual(localStock(opening.shop),{week:0,metal:20,fuel:20})
+  opening.silver = 100
+  assert(buySupply(opening,'ore',20))
+  assert(buySupply(opening,'charcoal',20))
+  const spent = reload(opening)
+  assert.deepEqual(localStock(spent.shop),{week:0,metal:0,fuel:0})
+  spent.shop.day = 8
+  assert.deepEqual(localStock(spent.shop),{week:1,metal:4,fuel:10})
+}
 
 function empty(silver = 100) {
   const state = smith()

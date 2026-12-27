@@ -1,8 +1,167 @@
 # Ghost Commander performance audit
 
-For a demo, use **Automatic**, **Balanced** and **Adaptive resolution**. If the machine still struggles, try **Performance**. Press **F3** to inspect the active renderer, frame rate and internal resolution.
+## Testing motion on laptops that stall in WebGL
 
-## Findings
+Open `?profile=laptop` or select **High · Fast**, **Software** and **Adaptive resolution**. This avoids the initial WebGL probe. The profile changes only this session. Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.
+
+The reference laptop's Automatic run switched to WebAssembly 3.05 seconds into the timed route. It averaged 32.81 FPS, with 21.11 FPS in the slowest ten seconds and two gaps of at least one second. Its 451,584 median pixels equal 896 × 504 at 16:9. The last frame was 819 × 461. The new adaptive software preset starts at that median area and changes it in small steps based on redraws. It ignores cached scenery when deciding how much detail to add. It normally protects 832 × 468 pixels and allows a lower emergency budget under sustained overload. Dimensions here assume a 16:9 viewport large enough for the chosen budget.
+
+High · Fast uses one extra worker on browsers with WebAssembly SIMD and at least four reported logical processors. Each frame uses one camera pose. The worker draws upper scenery rows while the main thread draws the lower rows and foreground. A depth comparison combines those parts before the existing edge filter and HUD. The split adjusts to the measured cost of each part. The worker keeps its own texture and mesh data. If the browser blocks workers or a reply times out, the same renderer can draw the entire image locally. If WebAssembly itself is unavailable, adaptive JavaScript rendering starts at 512 × 288.
+
+### High · Fast measurements
+
+Each row below is a 60-second rescue in Chromium 156 on the same Linux host, at 1920 × 1080, device scale 1, Software and adaptive resolution. The earlier build is `aee9ec3`. The first two rows use Chromium’s 2× CPU slowdown. The remaining rows restrict Chromium to two virtual CPUs without slowing them down. Chromium reported two logical processors in that test. In the last row the test harness changed only the reported count to four to exercise the worker with the same two CPUs available.
+
+| Test | Build | Average FPS | Moving or aiming FPS | Slowest 10 s FPS | Median pixels |
+|---|---|---:|---:|---:|---:|
+| 2× slowdown | Earlier | 37.02 | — | 30.75 | 249,084 |
+| 2× slowdown | Laptop | 40.29 | 38.69 | 37.26 | 451,584 |
+| Two CPUs | Earlier | 42.77 | — | 37.20 | 921,600 |
+| Two CPUs | Laptop, single thread | 44.69 | 41.16 | 39.90 | 921,600 |
+| Two CPUs | Laptop, worker active | 50.55 | 48.05 | 49.35 | 921,600 |
+
+There were no one-second gaps in these runs. Under the 2× slowdown the new build ranged from 832 × 468 to 1024 × 576, with a 35.5 ms p95 interval. The worker’s WebAssembly heap was 62.3 MiB at the end, in addition to the main heap. The new report measures motion between completed submissions. With the worker active the game samples time at loop entry because a pending draw can delay the next update beyond its animation timestamp. CPU slowdown and affinity tests help compare builds on one machine. Scheduling, memory bandwidth, thermal limits and browser behaviour can differ on a laptop.
+
+To repeat the stress test, use `npm run build` then `npm run benchmark -- --quality native --backend cpu --cpu-throttle 2`. Add `--no-worker` to isolate the single-threaded path. Remove `--cpu-throttle 2` for normal speed. Choose a separate `--folder` for each build.
+
+For the two-CPU test on Linux, run `taskset --cpu-list 0,1 npm run benchmark -- --quality native --backend cpu` with two available CPU IDs. Append `--reported-cores 4` to enable the worker under the same restriction. That option changes only the value returned by `navigator.hardwareConcurrency`.
+
+The browser regression tests compare colour and depth from both paths at identical poses and exercise worker denial, timeout and restart. A separate comparison against `aee9ec3` at fixed 960 × 540 Balanced software quality gave essentially unchanged mean flicker scores across 14 slow pans (9.765 before and 9.756 after). The largest mean absolute difference in the still views was 0.00006 in 8-bit RGB units.
+
+## Fixed-resolution comparison
+
+To test the same worker at full resolution, start with `?profile=laptop` and turn off **Adaptive resolution** before deploying. Leave **Software** selected. In two further runs on the same host, with no CPU throttling or affinity restrictions, the image stayed at 1920 × 974 throughout. Use `npm run benchmark -- --width 1920 --height 974 --quality native --backend cpu --lock`.
+
+| High · Fast, Software | Average FPS | Slowest 10 s FPS | Median CPU | Frames over 50 ms |
+|---|---:|---:|---:|---:|
+| Earlier (`aee9ec3`) | 31.38 | 26.06 | 32.5 ms | 105 |
+| Laptop | 40.19 | 35.80 | 24.5 ms | 11 |
+
+The new build averaged 37.00 FPS moving or aiming and 55.09 FPS still. Software results cannot predict the speed of a forced WebGL run.
+
+### Earlier full-resolution tests
+
+Use **High · Fast** with **Automatic** and **Adaptive resolution** off, or open the game with `?profile=native`. On a 1920 × 974 browser viewport at device scale 1, both renderers draw 1,870,080 pixels. The usual 1920 × 1080 pixel ceiling also applies on larger screens. Setting the renderer explicitly to WebGL 2 with adaptive resolution off removes the automatic stall recovery.
+
+High · Fast keeps the five-sample edge filter and texture mipmaps in WebGL. It uses a 3072 × 1536 sun atlas with one hardware-filtered shadow lookup, simpler matte lighting, fewer ground texture samples and a 32 m grass range. High retains its 4096 × 2048 atlas, five shadow lookups and 46 m grass range. Both draw opaque weapon surfaces first and blend the lens, dot and muzzle flash after the world. Grass blades now fade out as complete cards. Software uses the existing WebAssembly edge filter and checks only the depth tiles touched by candidate faces. The full-resolution tile table adds 128 KiB.
+
+Press **F3** and compare movement and aiming with standing still. The software renderer can reuse scenery when the view stays still. The overlay counts long gaps as well as short frames. Pausing or hiding the tab breaks the timing interval. The route report gives the observed duration, including any overshoot on its final frame. CPU time measures submission work and excludes the wait for the next frame. A driver name ending in “or similar” cannot identify a physical GPU reliably.
+
+Run `npm run benchmark -- --width 1920 --height 974 --quality native --backend auto --lock` for a full-resolution comparison. Check the reported renderer and pixel count as well as frame rate.
+
+These development runs used the same 60-second rescue on a shared Linux host running Chromium at 1920 × 974 with adaptation off. This machine has SwiftShader for WebGL. It cannot measure performance on an Intel or Radeon GPU. Every run kept the same 1,870,080 pixels. The previous build is `3394136`.
+
+| Preset | Renderer | Average FPS | Slowest 10 s FPS | Frame time p95 |
+|---|---|---:|---:|---:|
+| Previous High | Forced WebGL 2 | 1.19 | 1.02 | 1116.6 ms |
+| High, two runs | Forced WebGL 2 | 1.04, 1.33 | 0.81, 1.15 | 1333.3, 966.6 ms |
+| High · Fast | Forced WebGL 2 | 1.63 | 1.24 | 883.4 ms |
+| Previous High with software pixel ceiling raised for this test | WebAssembly SIMD | 29.34 | 24.36 | 50.1 ms |
+| High · Fast | Automatic, selected WebAssembly SIMD | 30.64 | 25.20 | 50.1 ms |
+
+The main gain on this host came from avoiding emulated WebGL. The automatic run still had 106 frames over 50 ms. The previous software test raised only the ceiling to allow a like-for-like comparison. A separate controlled test forced a stall after deployment and checked for a centred sight dot, a return to the default depth range, and a 1920 × 974 image on both sides of the switch.
+
+## Testing graphics and performance together
+
+The Balanced ceilings are unchanged from both the original game and the graphics update. WebGL can draw up to 921,600 pixels and software up to 518,400 before rounding to the window aspect ratio. A run can include both. The final resolution alone says little about the time spent at each size.
+
+The benchmark now distinguishes a fallback at startup, one inherited from an earlier deployment, and a switch during warm-up or the timed route. The report includes the original WebGL driver when available. In the saved JSON, `rendererSubmissions` counts the draws and median pixels for each renderer in the whole run and in each ten-second window. The frame interval comes from the preceding animation timestamp, so the first interval on the new renderer can include a wait for the previous one.
+
+- Adaptive WebGL tries fewer pixels after repeated late frames. If the browser identifies a non-emulated adapter, it allows two extra frames to recover from severe upload stalls. A masked driver still has the short escape path. When switching to software, adaptive High · Fast starts at the area described above. Other adaptive presets start at 85% of their software width and height. Fixed resolution, explicit renderer selection and context-loss recovery remain available.
+- Software rendering skips hidden terrain cells and uses conservative 8 × 8 depth tiles to reject scenery behind solid cover. Faces contained in one mip level reuse that choice. The lighting pass bakes slope exposure, stone colour and lantern spill. Nearby boulders interpolate light across each textured face. The optic gets a soft upper reflection while its centre remains clear.
+- WebGL skips invisible soil texture samples and uses point sampling for the existing five pixel-centred filter taps. The anti-aliasing pass, foliage mipmaps and full-resolution HUD remain enabled on Balanced.
+
+### Comparison with the previous builds
+
+Each row is one 60-second run of the packaged game on the same Linux host, using Chromium 156 at 1816 × 890, device scale 1 and Balanced quality. Selecting Software kept the renderer on WebAssembly SIMD for the full route. These runs show the effect of the changes on this host. Laptop thermals, browser scheduling and GPU drivers can change the result.
+
+| Build | Resolution | Average FPS | Slowest 10 s FPS | Frame time p95 | Median CPU | Median pixels |
+|---|---|---:|---:|---:|---:|---:|
+| Main (`6be0079`) | Adaptive | 56.95 | 54.10 | 33.2 ms | 12.6 ms | 331,669 |
+| Graphics (`5beb6d2`) | Adaptive | 57.00 | 53.61 | 16.8 ms | 12.2 ms | 438,944 |
+| This branch | Adaptive | 57.50 | 55.00 | 16.8 ms | 13.1 ms | 462,672 |
+| Graphics (`5beb6d2`) | 1028 × 504 | 54.12 | 51.20 | 33.3 ms | 14.6 ms | 518,112 |
+| This branch | 1028 × 504 | 56.75 | 54.10 | 33.3 ms | 13.6 ms | 518,112 |
+
+At fixed resolution, the median triangle count fell from 98,382 to 85,057. With adaptive resolution the new build drew 5.4% more pixels at the median than the graphics build, with similar frame rates. Small differences can vary between runs.
+
+In a separate Automatic run, `--mask-driver` hid the SwiftShader name to exercise stall recovery. This build switched to WebAssembly 2.45 seconds into warm-up. All 3,472 measured frames used software. It averaged 57.85 FPS with 56.30 FPS in the slowest ten seconds and a median of 458,358 pixels. The graphics build in the same scenario averaged 56.52 FPS with 55.50 FPS in the slowest ten seconds and a median of 410,835 pixels. This scenario exercises the transition on an emulated driver. A switch during the timed route could give a different result.
+
+At a fixed 960 × 540, the mean software flicker score across 14 slow pans was 17.28 on main, 9.79 on the graphics branch and 9.77 here. The three builds used the same poses and turn speed. In WebGL at 1280 × 720, the graphics branch and this branch both scored 4.49. SwiftShader ran the WebGL image checks, so these tests cannot predict hardware GPU frame rates. The test below describes the measure and its limits.
+
+To reproduce the software runs, use `npm run benchmark -- --backend cpu --width 1816 --height 890` in each build. Append `--lock` for the fixed run. Use the same window dimensions and keep the browser in front when testing manually.
+
+## Graphics refinement
+
+The graphics update keeps the same pixel budgets, adaptive settings and full-resolution HUD. In Balanced and High, the WebGL edge filter uses five samples per pixel, down from up to seven. Performance still skips that pass. Both renderers blend thin cables based on how much of a pixel they cover and use alpha-weighted mipmaps for foliage. Wider metal highlights and 572 fewer triangles on the rifle reduce glints on the sight and rail.
+
+WebGL draws foliage groups from back to front. Within 48 metres, it also orders the pines in each visible group and draws the broader face of each tree first. This keeps bright sky from showing through overlapping branches. The order is cached, and the whole canopy still uses one draw call. The software renderer draws opaque foliage near to far to skip hidden pixels.
+
+The build bakes ambient occlusion into a spare byte of each uniform vertex in the packaged model. This brings out folds, seams and equipment in shadow. The game applies that shading once when it prepares each team palette, leaving identification patches unchanged. The original model stays intact.
+
+The software renderer precomputes texture levels and lighting, then chooses detail based on zoom and render size. The sight dot uses pixel coverage to keep its center visible at odd resolutions. WebAssembly filters the finished world image using two rows of existing scratch space. Its SIMD and scalar paths share the same rules. The JavaScript compatibility path uses the browser's canvas to prepare foliage levels and skips the full-frame filter.
+
+The extra foliage and terrain mip levels reserve 467 KiB more in WebAssembly. Building mipmaps for walls and roofs reuses space inside the existing surface textures. The JavaScript fallback uses about 1.75 MiB for its smaller foliage images when WebAssembly is unavailable. The standalone HTML grew by 39,738 bytes (0.8%).
+
+### Slow turns
+
+These measurements compare the same poses against `b4fdd5a` in Chromium 156 at fixed Balanced quality. Each cell shows the original and updated values. Lower values indicate steadier edges.
+
+| View | WebGL 1280 × 720 | WebAssembly 960 × 540 |
+|---|---:|---:|
+| Overlook | 4.77 → 2.90 | 15.31 → 9.25 |
+| Chapel door | 6.34 → 5.87 | 14.82 → 9.50 |
+| Valley | 5.01 → 3.99 | 16.81 → 9.12 |
+| First Light, 5 s | 4.43 → 3.58 | 14.11 → 8.33 |
+| First Light, 10 s | 5.06 → 4.12 | 16.92 → 9.26 |
+| First Light, 15 s | 4.70 → 4.17 | 14.67 → 8.16 |
+| First Light, 20 s | 5.74 → 5.09 | 18.20 → 9.63 |
+| First Light, 25 s | 6.82 → 6.13 | 19.20 → 11.41 |
+| First Light, 30 s | 3.26 → 3.19 | 12.30 → 6.12 |
+| First Light, 35 s | 7.39 → 6.24 | 20.91 → 12.38 |
+| First Light, 40 s | 7.08 → 5.49 | 21.96 → 12.30 |
+| First Light, 45 s | 5.51 → 3.81 | 18.59 → 10.33 |
+| First Light, 50 s | 6.36 → 4.35 | 20.23 → 11.42 |
+| First Light, 55 s | 4.87 → 3.91 | 17.89 → 9.82 |
+
+The camera turns by 0.24 pixels per frame at screen center for eight frames with the simulation clock paused. The test measures the root mean square of the second frame difference in 8-bit luminance, excluding the weapon and image borders. Averaging the percentage reduction in each of the 14 views gives 18.5% less measured flicker in WebGL and 43.4% less in WebAssembly. The measure also responds to changes in contrast, so check the paired PNGs for lost detail.
+
+Build `tests/fixture.html` in a separate checkout of `b4fdd5a` using `npm ci` and `npm run build:qa`. Then run these commands here to save the comparisons under `reports/views/`.
+
+```sh
+npm run build:qa
+python3 tests/compare-views.py /path/to/reference/tests/fixture.html --backend gpu --pan
+python3 tests/compare-views.py /path/to/reference/tests/fixture.html --backend cpu --pan
+```
+
+### First Light rescue
+
+We timed the standalone game against `b4fdd5a` on a CPU-only Linux host in headless Chromium 156 at 1920 × 1080, device scale 1. For each setting we ran the original, the update twice, then the original again. Each trial used a fresh browser and the same 60-second route with movement, combat, rescue and extraction. All eight runs reached extraction without a tab interruption.
+
+Each cell compares the two-run averages. Render time is the median time spent preparing and drawing a frame. Frame p95 is the 95th percentile of frame intervals. Lower times are better.
+
+| Balanced quality | Average FPS | Render time | Frame p95 |
+|---|---:|---:|---:|
+| Automatic, adaptive | 39.8 → 41.2 | 15.00 → 14.35 ms | 50.00 → 49.95 ms |
+| Software, fixed 960 × 540 | 29.5 → 33.4 | 24.38 → 21.80 ms | 66.65 → 50.05 ms |
+
+Automatic selected the WebAssembly SIMD renderer. The two adaptive runs had median pixel counts of 199,325 and 190,896 in the original. The update rendered 230,400 pixels at the median in both runs, 18% more than the average of the two original medians. The slowest ten-second window in the update averaged 27.16 FPS at fixed resolution and 36.08 FPS with adaptation enabled.
+
+Startup varied with machine load. Across the four fresh browser launches for each version, time from deployment to the first draw averaged 1.72 seconds in the original and 1.81 seconds in the update. A separate check with eight fresh tabs per version in one browser gave medians of 1.23 and 1.20 seconds respectively. That check used the fixed Software preset with audio muted.
+
+These are short runs on a shared machine. Results will vary with hardware and load. WebGL image comparisons used SwiftShader. A physical GPU and the target laptop were unavailable for timing.
+
+To repeat one run of each setting, use the following commands in both checkouts. Run them one at a time.
+
+```sh
+npm run build
+npm run benchmark
+npm run benchmark -- --backend cpu --lock
+```
+
+## Earlier performance audit
+
+### Findings
 
 The worst slowdown came from running WebGL on a CPU driver when the browser hid its identity. Forcing WebGL 2 at 720p on this machine averaged 1.66 FPS. Browsers that exposed the driver name already selected software rendering. The results below separate those two cases.
 
@@ -18,7 +177,7 @@ Representative real-time runs during optimization used the original Musings rele
 
 The Balanced run with the driver identified had a 59.88 FPS median and averaged 36.5 FPS in its slowest ten seconds, up from 24.7. A 60 FPS average remains a target. Individual frames can exceed 33.3 ms. Concurrent heavy workloads also caused dips below 30 FPS. Physical GPU performance still needs measurement on the target machine.
 
-## What changed
+### What changed
 
 - **Renderer selection.** Automatic checks for emulation and watches real frame intervals. Repeated severe WebGL stalls or context loss can transfer a running mission to software with the camera, controls and simulation intact. Forcing WebGL 2 with adaptation off bypasses this protection.
 - **Rendering.** Group static geometry spatially, reject obscured scenery and off-camera shadows, order foliage for early depth rejection and reuse light calculations. Software rendering uses vectorized WebAssembly when supported, with scalar WebAssembly and JavaScript fallbacks. It reuses texture data and avoids shading pixels behind the weapon.
@@ -26,7 +185,7 @@ The Balanced run with the driver identified had a 59.88 FPS median and averaged 
 - **Editor.** Coalesce redundant repaints while retaining input events. Reuse contours and a single scene for unchanged playtests. The dense village restarted in 33.7 ms versus 886 ms and redeployed in 17.4 ms versus 1,041 ms. A changed trail invalidates the scene and leaving for the main menu frees it. First deployment still pays for world construction.
 - **Simulation.** Index trails and obstacles, reuse navigation storage and plan initial patrols during setup. In five Node runs on the 640-object co-op scenario, median validation fell from 16.1 to 1.1 ms and 1,800 simulation ticks from 853 to 525 ms. Setup increased from 2.4 to 11.1 ms as work moved out of the first tick. Simulation still advances at 30 Hz with interpolation between ticks.
 
-## Verification
+### Verification
 
 Both editor missions contain 640 objects, 20 guards and 240 trail points. The browser tests check editor input, saving, changing a draft, restarting, co-op, controls, renderer recovery and successful extraction. Pause an editor playtest and select **Save stats** to locate slow sections in your own mission.
 

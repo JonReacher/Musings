@@ -789,3 +789,7 @@ Keep the [source sheets and export order](portrait-sheets/README.md) together un
 - Derive the Collection view from records already held. Keep one payment per deal and one history per numbered piece. Reserve public guild evidence for public work. Keep the hand-forged premium for personal effort at every stage.
 - A later grind can lower the best grade as well as raise it. Preserve just the competing impressions needed for that decision and keep previously earned invitations.
 - Keep rivals and pupils separate from the 150 buyers. Draw their portrait when the player actually meets them. Match the established dialogue sheets and keep source art, alternate poses and speculative scenes outside the playable build.
+
+## 2026-12-27 · Acworth opening stock
+
+Seed the shared Acworth market in newCareer for both routes. The first week offers 20 ore and 20 charcoal to support more local work. Using the existing market record preserves purchases on reload and leaves older careers, workshop inventory and later weekly allowances unchanged.

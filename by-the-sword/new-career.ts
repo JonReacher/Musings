@@ -23,6 +23,7 @@ export function newCareer(route: 'independent' | 'guided' = 'independent', seed?
     shop.stock[2] = 6
     shop.independent = {}
   }
+  shop.market = {week:0, metal:20, fuel:20}
   init(shop)
   if (route === 'independent') addVisit(shop,{id:0,batches:3})
   const customers = customerWorld(seed ?? Math.floor(Math.random() * 2**32))

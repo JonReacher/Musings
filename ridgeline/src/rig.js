@@ -25,7 +25,11 @@ export function decodeUniform(input){
     const n=primitives.reduce((s,p)=>s+accessors[p.attributes.POSITION].count,0)
     const position=new Float32Array(n*3),normals=new Float32Array(n*3)
     const colors=new Float32Array(n*3),uv=new Float32Array(n*2)
-    const bones=new Uint8Array(n*4),weights=new Uint8Array(n*4),dyes=new Uint8Array(n*4)
+    const bones=new Uint8Array(n*4),weights=new Uint8Array(n*4)
+    // The exporter keeps these adjacent so bake-uniform can write the
+    // exposure into the GLB directly. The data stays shared in the game.
+    const first=stream(primitives[0].attributes._KIT)
+    const dyes=new Uint8Array(first.buffer,first.byteOffset,n*4)
     const indices=new Uint16Array(primitives.reduce((s,p)=>s+accessors[p.indices].count,0))
     let start=0,face=0
     for(const {indices:index,attributes:a} of primitives){
@@ -33,10 +37,10 @@ export function decodeUniform(input){
       normals.set(stream(a.NORMAL),start*3)
       bones.set(stream(a.JOINTS_0),start*4)
       weights.set(stream(a.WEIGHTS_0),start*4)
-      dyes.set(stream(a._KIT),start*4)
+      if(stream(a._KIT).byteOffset!==dyes.byteOffset+start*4)throw Error('Invalid uniform layout')
       const color=stream(a.COLOR_0),tex=stream(a.TEXCOORD_0)
       for(let i=0,k=0;i<color.length;i+=4,k++){
-        const j=start+k,page=dyes[4*j+1]-1
+        const j=start+k,page=(dyes[4*j+3]>>5)-1
         for(let c=0;c<3;c++)colors[3*j+c]=srgb(color[i+c]/65535)
         uv[2*j]=tex[2*k]*(2/65535)-(page&1)
         uv[2*j+1]=tex[2*k+1]*(2/65535)-(page>>1)
@@ -96,24 +100,35 @@ const palettes=[
   {}
 ]
 export function dress(rig,level,side){
-  const {colors:base,dyes,uv}=rig.lods[level]
-  const colors=base.slice(),grain=new Float32Array(base.length)
+  const {colors:base,dyes}=rig.lods[level]
+  const colors=base.slice()
   const map=rig.channels.map(name=>palettes[side][name])
-  for(let i=0,k=0,t=0;i<colors.length;i+=3,k+=4,t+=2){
-    const channel=rig.channels[dyes[k]],page=dyes[k+1]
+  for(let i=0,k=0;i<colors.length;i+=3,k+=4){
+    const channel=rig.channels[dyes[k]]
     const tint=map[dyes[k]]
-    let layer=page===0?-1:page===1?side:page+1
     if(channel==='id'||channel==='patch2'){
       const dye=thread[side]
       colors[i]*=(dye>>16)/125
       colors[i+1]*=(dye>>8&255)/196
       colors[i+2]*=(dye&255)/160
-    }else if(tint){
-      for(let j=0;j<3;j++)colors[i+j]*=tint[j]
+    }else{
+      // Retain the game build's diffuse exposure. Close contact shadows
+      // are already in the GLB, so soften the extra screen-scale bake.
+      const gain=dyes[k+1]?1+(dyes[k+1]/64-1)*.67:1
+      for(let j=0;j<3;j++)colors[i+j]*=gain*(tint?tint[j]:1)
     }
+  }
+  return colors
+}
+
+export function fabric(rig,level,side){
+  const {dyes,uv}=rig.lods[level],grain=new Float32Array(uv.length*1.5)
+  for(let i=0,k=0,t=0;i<grain.length;i+=3,k+=4,t+=2){
+    const page=dyes[k+3]>>5
+    const layer=page===0?-1:page===1?side:page+1
     grain[i]=uv[t];grain[i+1]=uv[t+1];grain[i+2]=layer
   }
-  return {colors,grain}
+  return grain
 }
 
 // Rigid kneecaps and elbow panels should wrap the joint as it bends. A

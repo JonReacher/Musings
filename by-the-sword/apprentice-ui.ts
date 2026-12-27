@@ -225,7 +225,7 @@ export function benchGuide(state, opener: HTMLElement) {
       heading:'Fuel and iron', portrait:'master',
       message:'A worn dagger can give you two good bars. Save a piece of charcoal for the forge.',
       terms:[
-        'Buy supplies at Trade. Local stock covers two swords each week. For more, travel to Wulfhamstead.',
+        'Buy supplies at Trade. Acworth restocks every week. For more, travel to Wulfhamstead.',
         'Refine two hardwood into charcoal. Smelt a worn dagger with one charcoal for two wrought bars, or refine ore twice with a charcoal each time.',
         'On hand · '+s.stock[0]+' hardwood · '+s.stock[1]+' charcoal · '+s.stock[4]+' wrought iron',
       ],

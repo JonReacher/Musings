@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {inflateSync} from 'fflate'
 import compressed from '../assets/alpine-soldier.glb'
-import {decodeUniform,dress,skin} from './rig.js'
+import {decodeUniform,dress,fabric,skin} from './rig.js'
 import {resetMotion,advanceMotion,solvePose} from './motion.js'
 import {height} from './world.js'
 import {Batch} from './mesh.js'
@@ -102,7 +102,7 @@ function wardrobe(rig){
     teams:[],
     outfit(team){
       if(!this.teams[team]){
-        const {colors,grain}=dress(rig,i,team)
+        const colors=dress(rig,i,team),grain=fabric(rig,i,team)
         this.teams[team]={color:new T.BufferAttribute(colors,3),grain:new T.BufferAttribute(grain,3)}
       }
       return this.teams[team]

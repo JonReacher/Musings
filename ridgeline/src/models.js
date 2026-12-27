@@ -35,11 +35,12 @@ class Hardware extends Batch{
     return g
   }
   // A turned profile. Each row runs around a section of the part, with
-  // independent face normals for milled steps and polished bevels.
+  // independent face normals for milled steps and polished bevels. An
+  // optional final gain grades the metal along the length of the section.
   turn(x,y,z,rows,n=24,axis=2,knurl=0){
     const pos=this.positions,nor=this.normals,cols=this.colors,ids=this.indices
     for(let j=1;j<rows.length;j++){
-      const [r0,d0]=rows[j-1],[r1,d1,col=oxide,rough,metal=.82]=rows[j]
+      const [r0,d0]=rows[j-1],[r1,d1,col=oxide,rough,metal=.82,fade=1]=rows[j]
       const baseR=this.rough,baseM=this.metal
       const dr=r1-r0,dd=d1-d0,l=Math.hypot(dr,dd)
       if(!l)continue
@@ -54,7 +55,8 @@ class Hardware extends Batch{
           if(axis===2){pos.push(x+c*r,y+s*r,z+d);nor.push(nx,ny,nz)}
           else if(axis===1){pos.push(x+c*r,y+d,z-s*r);nor.push(nx,nz,-ny)}
           else{pos.push(x+d,y+s*r,z-c*r);nor.push(nz,ny,-nx)}
-          cols.push((col>>16)*wear/255,(col>>8&255)*wear/255,(col&255)*wear/255)
+          const gain=(k?fade:1)*wear/255
+          cols.push((col>>16)*gain,(col>>8&255)*gain,(col&255)*gain)
         }
         const a0=start+i*2,b0=start+(i+1)%n*2
         ids.push(a0,b0,b0+1,a0,b0+1,a0+1)
@@ -63,7 +65,7 @@ class Hardware extends Batch{
     }
   }
   // Extrude an octagonal cross-section, leaving a small chamfer for highlights.
-  block(x,y,z,w,h,d,c,r=.003){
+  block(x,y,z,w,h,d,c,r=.003,rolled=false){
     const a=w/2,t=h/2,l=z-d/2,f=z+d/2
     r=Math.min(r,a*.85,t*.85)
     const row=[[a-r,t],[-a+r,t],[-a,t-r],[-a,-t+r],[-a+r,-t],[a-r,-t],[a,-t+r],[a,t-r]]
@@ -73,8 +75,15 @@ class Hardware extends Batch{
       const dx=v[0]-u[0],dy=v[1]-u[1],inv=1/Math.hypot(dx,dy)
       const col=i%2?tint(c,1.18):c
       for(const [p,b] of [[u,l],[v,l],[v,f],[u,f]]){
-        this.positions.push(x+p[0],y+p[1],b);this.normals.push(dy*inv,-dx*inv,0)
-        this.colors.push((col>>16)/255,(col>>8&255)/255,(col&255)/255)
+        this.positions.push(x+p[0],y+p[1],b)
+        // Roll the top highlight toward the eye on the worn rail teeth.
+        // The millimetre-wide ridge fits between pixels when sighting.
+        if(rolled&&i===0){
+          const angle=b===f?.38:.21
+          this.normals.push(0,Math.cos(angle),Math.sin(angle))
+        }else this.normals.push(dy*inv,-dx*inv,0)
+        const gain=(rolled&&i===0&&b===l?.84:1)/255
+        this.colors.push((col>>16)*gain,(col>>8&255)*gain,(col&255)*gain)
       }
       const k=st+4*i
       this.indices.push(k,k+1,k+2,k,k+2,k+3)
@@ -124,8 +133,7 @@ function upper(b){
     for(let i=0;i<7;i++){
       const z=-.536-i*.034
       b.block(sign*.038,-.082,z,.002,.012,.023,ink,.001)
-      b.box(sign*.025,-.053,z,.012,.0025,.023,black,0,0,-sign*.54)
-      b.box(sign*.026,-.0535,z+.012,.013,.002,.001,0x8d8678,0,0,-sign*.54)
+      b.box(sign*.025,-.053,z,.012,.0025,.022,black,0,0,-sign*.54)
     }
   }
   // Recessed plate on the left side of the magazine well.
@@ -137,13 +145,12 @@ function upper(b){
   }
   b.box(-.041,-.141,-.429,.0006,.0014,.045,0x85836e)
   // Interrupted rail with machined shoulders and teeth worn at the corners.
-  b.finish(.56,.54)
-  b.block(0,-.052,-.458,.036,.014,.612,0x242826)
+  b.finish(.66,.45)
+  b.block(0,-.051,-.458,.036,.014,.612,0x272d2d)
   for(let i=0;i<32;i++){
     const z=-.166-i*.019
     if((z<-.285&&z>-.398)||(z<-.176&&z>-.232))continue
-    b.block(0,-.044,z,.045,.01,.0108,i%4===1?0x404541:0x393d3c,.0029)
-    b.box(0,-.0391,z+.0046,.037,.00055,.00145,i%3?0x696f67:0x585f59)
+    b.block(0,-.044,z,.045,.01,.0118,i%4===1?0x464c49:0x414746,.0031,true)
   }
   // A folded backup sight. The hinge, serrated plate and two fasteners
   // are close to the eye in ADS, so broad surfaces get restrained glints.
@@ -170,15 +177,18 @@ function upper(b){
   }
   // The suppressor uses a single continuous profile, including a dark
   // attachment collar and thin, raised welds on the outer sleeve.
-  b.finish(.53,.64)
+  b.finish(.565,.56)
   const tube=[[.013,-1.073],[.023,-1.073,ink],[.026,-1.069,steel],[.0265,-1.063,oxide]]
   for(let j=0;j<4;j++){
     const end=-1.028+j*.039
-    tube.push([.0265,end,0x303433],[.027,end+.0012,0x464946],[.027,end+.003,oxide],[.0265,end+.004,ink])
+    // Use a shallow roll and a continuous heat stain. A sharp 1 mm
+    // step disappears between pixels as the sleeve moves across the view.
+    tube.push([.0265,end,0x303433],[.02672,end+.006,0x303433,.56,.56,.7],
+      [.0265,end+.012,0x222424,.56,.56,1.41])
   }
   tube.push([.0265,-.884,0x363937],[.026,-.88,steel],[.023,-.878,black],[.014,-.877,ink],[.014,-.748,0x242628])
   b.turn(0,-.085,0,tube,16)
-  b.turn(0,-.085,0,[[.019,-.882],[.023,-.878,steel],[.023,-.852,black],[.021,-.85,0x777865],[.014,-.85,oxide]],24,2,.001)
+  b.turn(0,-.085,0,[[.019,-.882],[.023,-.878,steel],[.023,-.852,black],[.021,-.85,0x777865],[.014,-.85,oxide]],24,2,.00065)
   b.barrel(0,-.085,-.785,.019,.034,0x282c2b)
   b.finish(.78,.12)
   b.box(0,-.195,-.218,.047,.14,.053,black,.245)
@@ -213,29 +223,30 @@ function optic(b){
     b.barrel(s*.029,-.041,z+.052,.0038,.004,edge,12)
     b.barrel(s*.029,-.041,z+.0546,.0022,.0014,ink,6)
   }
-  b.finish(.43,.78)
+  b.finish(.465,.72)
   // Hollow annulus. The diagonal interior wall expands toward the target.
   b.turn(0,0,z,[
     [.037,-.036],[.040,-.036,black],[.0415,-.034,edge],[.0415,-.029,oxide],
     [.0408,-.028,ink],[.0408,.016,0x30363a],[.0419,.017,0x555c60],[.042,.021,black],
     [.0408,.022,ink],[.0408,.023,steel],[.042,.024,0x626967],[.042,.029,0x393f40],
-    [.0404,.0308,0x7d827b,.33],[.0365,.0308,0x3b4143],[.0353,.0293,black],
-    [.0353,.027,ink,.72,.29],[.034,.0267,0x525960],[.0335,.024,0x182226,.67,.37],
+    [.0402,.0308,0x777c77,.47,.69],[.0365,.0308,0x3b4143],[.0353,.0293,black],
+    [.0353,.027,ink,.72,.29],[.034,.0267,0x454b50,.58,.48],[.0335,.024,0x182226,.67,.37],
     [.0339,.020,0x131c21,.81,.17],[.036,-.014,0x171e22,.85,.13],[.036,-.016,black,.81,.17],[.037,-.036,ink,.84,.15]
   ],44)
   // Small elevation and windage caps with a milled grip and recessed seals.
   b.block(0,.039,z-.004,.039,.009,.035,black,.002)
   b.block(.04,0,z-.004,.011,.035,.037,0x2b3235,.004)
+  b.finish(.51,.57)
   for(const axis of [0,1]){
     b.turn(0,0,z-.004,[[.014,.042],[.0165,.043,edge],[.0165,.045,0x394045],[.014,.046,ink],[.014,.048,ink]],24,axis)
-    b.turn(0,0,z-.004,[[.0138,.047],[.016,.048,steel],[.016,.055,0x383e40],[.014,.056,steel],[0,.056,0x2c3337]],24,axis,.00115)
+    b.turn(0,0,z-.004,[[.0138,.047],[.016,.048,steel],[.016,.055,0x383e40],[.014,.056,steel],[0,.056,0x2c3337]],24,axis,.00083)
   }
   b.box(0,.0565,z-.004,.019,.0009,.0027,ink)
   b.box(.0565,0,z-.004,.001,.003,.018,ink)
   // A protected brightness dial faces the player on the left flank.
   b.finish(.57,.51)
   b.turn(0,0,z,[[.014,-.057],[.014,-.05,oxide],[.017,-.048,0x4c5358],[.017,-.043,black],[.013,-.043,steel],[.013,-.037,oxide]],20,0)
-  b.turn(0,0,z,[[0,-.064],[.016,-.064,0x303538],[.018,-.062,steel],[.018,-.051,0x383e42],[.016,-.05,alloy]],30,0,.00097)
+  b.turn(0,0,z,[[0,-.064],[.016,-.064,0x303538],[.018,-.062,steel],[.018,-.051,0x383e42],[.016,-.05,alloy]],30,0,.00078)
   b.turn(0,0,z,[[0,-.0649],[.013,-.0649,0x1d2529],[.013,-.064,oxide]],20,0)
   b.box(-.0653,0,z,.001,.004,.017,0x474e50)
   b.box(-.0654,0,z,.001,.017,.004,0x474e50)
@@ -244,16 +255,16 @@ function optic(b){
   b.box(-.045,.0005,z+.0173,.003,.0014,.001,0xd6d0bd)
   for(let i=-3;i<=3;i++){
     const a=i*.36
-    b.box(i===0?0:.016*Math.sin(a),.0439,z-.004+.016*Math.cos(a),.00086,.0018,.001,i?white:0xe6a655,0,a)
+    b.box(i===0?0:.016*Math.sin(a),.0439,z-.004+.016*Math.cos(a),.0011,.00165,.001,i?0xa19e93:0xe6a655,0,a)
   }
   // Engraved witness marks on the rear bezel, with a tiny alpine crest.
   for(const sign of [-1,1]){
     for(let j=0;j<4;j++){
       const a=sign*(.24+.125*j)
-      b.box(Math.sin(a)*.0385,Math.cos(a)*.0385,z+.0311,.00062,j===3?.0026:.0015,.00034,0xd0ccb2,0,0,-a)
+      b.box(Math.sin(a)*.0385,Math.cos(a)*.0385,z+.0311,.00087,j===3?.0027:.00175,.00034,0xbcb9a2,0,0,-a)
     }
-    b.box(.0011*sign,.0386,z+.0311,.0008,.0035,.00042,white,0,0,sign*.65)
-    b.box(sign*.0384,0,z+.03103,.0024,.00077,.0005,0xaaa993)
+    b.box(.0011*sign,.0386,z+.0311,.00093,.0035,.00042,white,0,0,sign*.65)
+    b.box(sign*.0384,0,z+.03103,.0025,.00093,.0005,0x9f9e88)
   }
   b.box(0,-.038,z+.0558,.013,.0012,.0007,black)
   b.box(0,-.038,z+.0563,.0058,.00086,.0007,0xa4735a)

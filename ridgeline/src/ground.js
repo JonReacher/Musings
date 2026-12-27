@@ -1,11 +1,29 @@
 import * as T from 'three'
-import {TAU,height,size} from './world.js'
+import {TAU,height,heightRows,size} from './world.js'
 import {makeTexture} from './mesh.js'
 import {lighting} from './light.js'
+import {direction} from './sun.js'
+
+// The software renderer samples a single light map. Bake the grazing
+// sunrise into it so the two sides of a ridge no longer light identically.
+// Sample at roughly the mesh spacing, then interpolate over the 196 m map.
+let slope
+export function slopeLight(){
+  if(slope)return slope
+  const n=128,step=196/n,row=heightRows(n+3,step,-98-step)
+  const grid=Array.from({length:n+3},(_,i)=>row(-98+(i-1)*step).slice())
+  const light=new Float32Array((n+1)**2)
+  for(let j=1;j<=n+1;j++)for(let i=1;i<=n+1;i++){
+    const dx=grid[j][i+1]-grid[j][i-1],dz=grid[j+1][i]-grid[j-1][i]
+    const incidence=direction.y-(direction.x*dx+direction.z*dz)/(2*step)
+    light[(j-1)*(n+1)+i-1]=Math.min(1,.49+2.35*Math.max(0,incidence))
+  }
+  return slope=light
+}
 
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
 // R = road coverage and rutting. G = low-end sun proxy. B = local contact AO.
-export function groundMask(map){
+export function groundMask(map,poles=[]){
   let samples
   const out=makeTexture(1024,1024,(ctx,w)=>{
     const scale=w/196
@@ -66,14 +84,28 @@ export function groundMask(map){
       }
       ao.restore();shade.restore()
     }
+    // Soft contact at the foot of each post. The software map also gets
+    // a narrow shadow along the same bearing as the WebGL sun.
+    ao.fillStyle='rgba(0,0,0,.82)'
+    shade.strokeStyle='rgba(0,0,0,.68)';shade.lineWidth=.205
+    const reach=5.82/direction.y
+    shade.beginPath()
+    for(const line of poles)for(const {x,z} of line){
+      ao.fillRect(x-.35,z-.35,.7,.7)
+      shade.moveTo(x,z);shade.lineTo(x-direction.x*reach,z-direction.z*reach)
+    }
+    shade.stroke()
     const read=(g,k)=>{
       ctx.filter='blur('+k+'px)';ctx.drawImage(g.canvas,0,0)
       return ctx.getImageData(0,0,w,w)
     }
     const combined=read(road,1.0),pixels=combined.data
     const sun=read(shade,1.45).data,contact=read(ao,1.3).data
-    for(let i=0;i<pixels.length;i+=4){
-      pixels[i+1]=Math.max(39,sun[i]*.84+contact[i]*.16)
+    const slope=slopeLight()
+    for(let y=0,i=0;y<w;y++)for(let x=0;x<w;x++,i+=4){
+      const k=(y>>3)*129+(x>>3),u=((x&7)+.5)/8,v=((y&7)+.5)/8
+      const near=slope[k]*(1-u)+slope[k+1]*u,far=slope[k+129]*(1-u)+slope[k+130]*u
+      pixels[i+1]=Math.max(39,sun[i]*.84*(near+(far-near)*v)+contact[i]*.16)
       pixels[i+2]=contact[i];pixels[i+3]=255
     }
     samples=pixels
@@ -96,9 +128,24 @@ export function makeTerrain(uniforms,grass){
   const mat=new T.ShaderMaterial({
     uniforms:{...uniforms,ground:{value:grass}},
     vertexShader:`varying vec3 wp;varying vec3 normalW;
-      void main(){wp=position;normalW=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+      #ifdef NATIVE_FAST
+        uniform sampler2D grainTex;
+        varying vec3 fieldNoise;
+      #endif
+      void main(){
+        wp=position;normalW=normal;
+        #ifdef NATIVE_FAST
+          // One broad colour texel spans 9.3 m. Inside the playable area
+          // this field already has vertices every two metres.
+          fieldNoise=textureLod(grainTex,position.xz*.00042,0.).rgb-.5;
+        #endif
+        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      }`,
     fragmentShader:lighting+`
       uniform sampler2D ground;
+      #ifdef NATIVE_FAST
+        varying vec3 fieldNoise;
+      #endif
       void main(){
         vec2 uv=wp.xz;
         vec3 ray=cameraPosition-wp;
@@ -106,41 +153,60 @@ export function makeTerrain(uniforms,grass){
         vec3 v=ray/d;
         vec3 geom=normalize(normalW);
         vec3 scatter=texture2D(grainTex,uv*.037).rgb-.5;
-        vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
-        vec2 trail=uv+scatter.xy*.48+big.xy*.48;
+        #ifdef NATIVE_FAST
+          vec3 big=fieldNoise;
+        #else
+          vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
+        #endif
+        vec2 trail=uv+scatter.xy*.35+big.xy*.58;
         vec3 mask=texture2D(shadowTex,trail/196.+.5).rgb;
         float earth=smoothstep(.18,.91,mask.r+scatter.z*.53);
         float thin=smoothstep(.06,.49,mask.r+scatter.x*.18)*(1.-earth);
-        float litter=clamp((1.-mask.b)*1.64+thin*.83+max(0.,big.b-.11)*1.31,0.,1.);
+        float litter=clamp((1.-mask.b)*1.45+thin*.67+max(0.,big.b-.11)*1.15,0.,1.);
         vec2 stretch=mat2(.885,-.465,.465,.885)*uv;
-        vec3 lawn=texture2D(ground,uv*.213+big.xy*.13).rgb;
-        vec3 other=texture2D(ground,stretch*.105).rgb;
-        vec3 field=mix(lawn,other,smoothstep(-.33,.57,big.r)*.68);
-        field*=vec3(.84,.963,.73)*(.96+big.g*.38);
-        vec3 peat=texture(uPhoto,vec3(stretch*.31,8.)).rgb*vec3(1.43,1.56,1.39);
-        vec3 color=mix(field,peat,litter);
-        // Off trail the grit comes entirely from scatter. Use the trail
-        // layer's mean cavity value there, keeping full sampling on High.
-        // Take the mip gradients before lanes diverge at trail edges.
-        vec2 trailUV=uv*.26;
-        vec2 dx=dFdx(trailUV),dy=dFdy(trailUV);
-        vec3 bump=vec3(.5,.5,.698);
-        if(earth>0.||detailLevel>1.5){
-          vec3 st=vec3(trailUV,7.);
-          vec3 dirt=textureGrad(uPhoto,st,dx,dy).rgb;
-          dirt=mix(vec3(dot(dirt,vec3(.24,.6,.16))),dirt,.76);
-          dirt*=vec3(1.12,1.07,1.005)*(.84+.26*mask.r+.23*big.r);
-          color=mix(color,dirt,earth);
-          bump=textureGrad(relief,st,dx,dy).rgb;
+        vec3 color=texture2D(ground,uv*.213+big.xy*.13).rgb;
+        float meadow=smoothstep(-.25,.36,big.r);
+        #ifndef NATIVE_FAST
+          vec3 other=texture2D(ground,stretch*.105).rgb;
+          color=mix(color,other,meadow*.68);
+        #endif
+        color*=mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow)*(.97+big.g*.48);
+        // Only fetch peat and dirt where visible. Take gradients before
+        // branching so distant verges keep their mip at path boundaries.
+        vec2 peatUV=stretch*.31,px=dFdx(peatUV),py=dFdy(peatUV);
+        vec2 trailUV=uv*.26,dx=dFdx(trailUV),dy=dFdy(trailUV);
+        if(litter>0.&&earth<1.){
+          vec3 peat=textureGrad(uPhoto,vec3(peatUV,8.),px,py).rgb*vec3(1.48,1.54,1.32);
+          color=mix(color,peat,litter);
         }
-        float near=1.-smoothstep(10.,39.,d);
-        vec2 grit=mix(scatter.xy*.84,bump.rg*2.-1.,earth);
-        vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.34:.84));
-        float vis=dot(n,lightDir)>0.?sunlight(wp,geom):0.;
+        vec3 st=vec3(trailUV,7.);
+        if(earth>0.){
+          vec3 dirt=textureGrad(uPhoto,st,dx,dy).rgb;
+          dirt=mix(vec3(dot(dirt,vec3(.24,.6,.16))),dirt,.86);
+          dirt*=vec3(1.12,1.035,.956)*(.81+.27*mask.r+.26*big.r);
+          color=mix(color,dirt,earth);
+        }
+        #ifdef NATIVE_FAST
+          // Recover grit from the same mip-filtered scatter as the verge.
+          vec3 bump=vec3(.5+.18*scatter.xy,.698);
+        #else
+          // High still uses the full cavity map even off the path.
+          vec3 bump=vec3(.5,.5,.698);
+          if(earth>0.||detailLevel>1.5)bump=textureGrad(relief,st,dx,dy).rgb;
+        #endif
+        float near=1.-smoothstep(7.,29.,d);
+        vec2 grit=mix(scatter.xy*.71,bump.rg*2.-1.,earth);
+        vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.31:.72));
+        float nl=max(dot(n,lightDir),0.);
+        float vis=nl>0.?sunlight(wp,geom):0.;
         if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.36+.64*mask.b)*(.89+.11*bump.b);
         color*=1.-.37*smoothstep(73.,132.,d);
-        vec3 light=shade(linearize(color),n,v,lightDir,vis,ao,mix(.92,.69,earth),.0,1.);
+        // Broad grazing sheen for matte verges and worn paths. Avoid the
+        // narrow metal highlight and microfacet work on every ground pixel.
+        vec3 albedo=linearize(color);
+        float sheen=.007+fifth(max(0.,dot(-v,lightDir)))*mix(.018,.042,earth);
+        vec3 light=(albedo+.006)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         gl_FragColor=vec4(aerial(finish(light),d,v),1.);
       }`})
   mat.name='Meadow, verge and trail'

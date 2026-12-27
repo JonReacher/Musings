@@ -89,7 +89,7 @@ def bake(parts, count):
             ray = r*(np.cos(a)*tangent+np.sin(a)*other) + np.sqrt(1-r*r)*n
             hit = scene.run(start,ray.astype('f'),query='DISTANCE')
             shade += np.maximum(0,1-np.sqrt(np.minimum(1,hit/.114)))
-        c *= np.clip(1-.93*shade[:,None]/count,.42,1.)
+        c *= np.clip(1-.81*shade[:,None]/count,.48,1.)
 
 
 def rescue_coat(body):
@@ -164,8 +164,7 @@ class Export:
         linear = np.column_stack([c,np.ones(len(p))])
         attrs = {
             'COLOR_0':self.stream(np.rint(np.clip(linear,0,1)*65535),'VEC4',5123,True,target=34962),
-            'TEXCOORD_0':self.stream(np.rint(uv*65535),'VEC2',5123,True,target=34962),
-            '_KIT':self.stream(kit,'VEC4',5121,target=34962)}
+            'TEXCOORD_0':self.stream(np.rint(uv*65535),'VEC2',5123,True,target=34962)}
         if shared:
             return {**shared,'attributes':{**shared['attributes'],**attrs}}
         attrs.update({
@@ -174,6 +173,14 @@ class Export:
             'JOINTS_0':self.stream(j,'VEC4',5121,target=34962),
             'WEIGHTS_0':self.stream(w,'VEC4',5121,True,target=34962)})
         return {'attributes':attrs,'indices':self.stream(f.ravel(),'SCALAR',5123,target=34963),'material':0}
+
+    def kit(self, primitive, data):
+        # Save the second byte for the game's build-time lighting pass.
+        # The top three bits of the final byte select the material page.
+        kit = data[7].copy()
+        kit[:,3] = (kit[:,1]<<5) | np.rint(kit[:,3]*31./255).astype('u1')
+        kit[:,1] = 0
+        primitive['attributes']['_KIT'] = self.stream(kit,'VEC4',5121,target=34962)
 
     def characters(self, samples):
         levels = []
@@ -194,8 +201,14 @@ class Export:
             bake([unarmed,rescue],samples)
             print('LOD',lod,'operator',len(body[1])+len(combat[1]),'scout',len(body[1])+len(rescue[1]),'triangles')
             common = self.geometry(body)
-            levels.append([[common,self.geometry(combat)],
-                           [self.geometry(unarmed,common),self.geometry(rescue)]])
+            meshes = [[common,self.geometry(combat)],
+                      [self.geometry(unarmed,common),self.geometry(rescue)]]
+            # Adjacent body and kit attributes let the lighting pass modify
+            # one typed array spanning both primitives, without repacking.
+            for pair, outfits in zip(meshes, [(body,combat),(unarmed,rescue)]):
+                for primitive, outfit in zip(pair, outfits):
+                    self.kit(primitive, outfit)
+            levels.append(meshes)
         # Share body streams between the field uniform and unarmed rescue
         # outfit. Both are ordinary glTF scenes with three detail levels.
         for index,name in enumerate(['Operator','Scout']):

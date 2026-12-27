@@ -38,7 +38,7 @@ init(reloaded.shop)
 invite(reloaded)
 assert.equal(reloaded.silver,pay-1)
 assert.deepEqual(reloaded.shop.stock,s.stock)
-assert.equal(localStock(reloaded.shop).metal,3)
+assert.equal(localStock(reloaded.shop).metal,19)
 assert.deepEqual(offers(reloaded),[])
 console.log('Independent opening, ordinary pay, paid restock and reload passed')
 
@@ -224,7 +224,7 @@ assert.deepEqual(resumed.shop.shift.relations,[1,0,0,0])
 assert.deepEqual(localOrders(resumed.shop),[])
 assert.equal(resumed.silver,10)
 assert(buySupply(resumed,'ore',7))
-assert.equal(resumed.silver,2)
+assert.equal(resumed.silver,3)
 
 // Declining a job on the board removes it for the day. Reloading and
 // filling Edwin's order must not immediately bring Osric back.
@@ -272,6 +272,7 @@ console.log('Empty market, novice recovery with and without refined iron, and pa
 
 const shoes = newCareer('independent',22)
 for (let i=0;i<8;i++) {
+  if (i) nextMorning(shoes)
   if (!shoes.shop.stock[2]) {
     while(localStock(shoes.shop).metal<2) nextMorning(shoes)
     assert(buySupply(shoes,'ore'))
@@ -310,6 +311,7 @@ console.log('Shoes without nail credit, optional lesson progress, legacy and gui
 // Stay home and specialise in shoes. Save two ore for a first sword, with
 // only the wheel lesson earned. No dagger, nail batch, letter or free reload.
 for(let i=0;i<8;i++){
+  nextMorning(lesson) // Let local demand for horseshoes recover between sales.
   while(localStock(lesson.shop).metal<2) nextMorning(lesson)
   assert(buySupply(lesson,'ore') && buySupply(lesson,'ore'))
   assert(produce(lesson.shop,1,1))
