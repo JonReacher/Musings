@@ -1,11 +1,11 @@
-"""Exercise the shipped laptop link and real animation loop with and without workers."""
+"""Exercise the shipped defaults on a fresh visit, with saved options and with workers blocked."""
 import os
 import re
 from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 game = (Path(__file__).resolve().parents[1] / 'index.html').read_text()
-url = 'https://ridgeline.test/?profile=laptop'
+url = 'https://ridgeline.test/ridgeline/'
 
 
 def check(browser, denied):
@@ -13,13 +13,9 @@ def check(browser, denied):
     errors = []
     tab.on('pageerror', lambda e: errors.append(str(e)))
     tab.on('console', lambda m: errors.append(m.text[:500]) if m.type == 'error' else None)
-    tab.route(url, lambda r: r.fulfill(body=game, content_type='text/html; charset=utf-8'))
+    tab.route(url + '*', lambda r: r.fulfill(body=game, content_type='text/html; charset=utf-8'))
     tab.add_init_script("""
         Object.defineProperty(navigator, 'hardwareConcurrency', {value: 4})
-        // The trial must also override a saved, forced WebGL configuration.
-        localStorage.setItem('ridgeline.options', JSON.stringify({
-          quality:'high', backend:'gpu', adaptive:false, fps:false, mute:true
-        }))
         window.glRequests = window.worldFrames = window.blocked = 0
         const context = HTMLCanvasElement.prototype.getContext
         HTMLCanvasElement.prototype.getContext = function(id, ...args) {
@@ -43,15 +39,39 @@ def check(browser, denied):
         """)
     tab.goto(url)
     assert tab.evaluate("typeof testGame === 'undefined'")
+    assert tab.evaluate("localStorage.getItem('ridgeline.options') === null")
 
     def click(action):
         tab.locator(f'[data-do="{action}"]').first.click()
 
+    def check_graphics(quality='native', backend='cpu', adaptive=True, fps=True):
+        assert tab.locator('[data-opt=quality]').input_value() == quality
+        assert tab.locator('[data-opt=backend]').input_value() == backend
+        assert tab.locator('[data-opt=adaptive]').is_checked() == adaptive
+        assert tab.locator('[data-opt=fps]').is_checked() == fps
+
     click('settings')
-    assert tab.locator('[data-opt=quality]').input_value() == 'native'
-    assert tab.locator('[data-opt=backend]').input_value() == 'cpu'
-    assert tab.locator('[data-opt=adaptive]').is_checked()
-    assert tab.locator('[data-opt=fps]').is_checked()
+    check_graphics()
+    if denied:
+        # Returning players keep their choices. The old trial URL temporarily
+        # overrides them, and Reset settings restores the new defaults.
+        tab.locator('[data-opt=quality]').select_option('high')
+        tab.locator('[data-opt=backend]').select_option('gpu')
+        tab.locator('[data-opt=adaptive]').uncheck()
+        tab.locator('[data-opt=fps]').uncheck()
+        tab.goto(url + '?profile=laptop')
+        click('settings')
+        check_graphics()
+        tab.locator('[data-opt=mute]').check()
+        tab.goto(url)
+        click('settings')
+        check_graphics('high', 'gpu', False, False)
+        assert tab.locator('[data-opt=mute]').is_checked()
+        click('resetSettings')
+        check_graphics()
+        tab.reload()
+        click('settings')
+        check_graphics()
     click('back')
     click('solo')
     click('deploy')
@@ -84,7 +104,7 @@ def check(browser, denied):
     tab.wait_for_function('before => worldFrames >= before+3', arg=previous)
     assert tab.evaluate("glRequests === 0 && document.querySelector('#app').dataset.screen === 'game'")
     assert not errors, errors
-    print('Laptop production trial passed with worker', 'denied' if denied else 'enabled')
+    print('Default graphics on the regular game link passed with worker', 'denied' if denied else 'enabled')
     tab.close()
 
 

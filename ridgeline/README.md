@@ -119,7 +119,9 @@ Open **Mission Editor**. Edit the village or start a new map, place the start ma
 
 ## Graphics
 
-If WebGL freezes or the picture gets blurry while turning, open the game with `?profile=laptop`. This selects **High · Fast**, **Software** and **Adaptive resolution**. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.
+On a first visit the game starts with **High · Fast**, **Software**, **Adaptive resolution** and **Show performance** enabled. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.
+
+The game remembers your settings on later visits. Open `?profile=laptop` to try the default graphics for one session while keeping your saved preferences.
 
 For a fixed-resolution comparison, open `?profile=native`. It selects **High · Fast** and **Automatic** with adaptation off. Both renderers allow up to 1920 × 1080 pixels. The game preserves the window aspect ratio and keeps the same resolution if WebGL stalls. Both trial links show FPS and leave your saved preferences intact unless you explicitly change an option.
 
