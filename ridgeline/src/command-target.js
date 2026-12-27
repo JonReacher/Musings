@@ -1,5 +1,6 @@
 import {dist,dist2,pos} from './world.js'
-import {eye,groupOf,leaders,lookPoint,names,up} from './sim.js'
+import {eye,groupOf,lookPoint,up} from './sim.js'
+import {downed} from './combat.js'
 import {actions,canStage,selectedPairs,unavailable} from './orders.js'
 import {waypoint} from './tactics.js'
 import {focusTarget,livePairs,liveSoldiers,quickFocus} from './commands.js'
@@ -14,7 +15,7 @@ export function orderProblem(sim,side,group,id,point){
   if(id==='clear')return selectedPairs(sim.teams[side],group).some(o=>o.ready||o.staged)?'':'Nothing on standby.'
   const pairs=livePairs(sim,side,group)
   if(!pairs.length)return 'No soldier available. Select another pair.'
-  if(id==='help'&&!sim.friendlies.some(a=>a.hp<=0))return 'No wounded teammates.'
+  if(id==='help'&&!sim.friendlies.some(downed))return 'No wounded teammates.'
   if(point?.offMap&&['move','route','recon','slip','push','flankL','flankR','suppress','focus'].includes(id))return 'Aim inside the mission area.'
   const guard=sim.units[point?.id]
   if(id==='focus'&&(!point||!focusTarget(sim,sim.players[side],guard?.role==='guard'?guard:point))){
@@ -39,12 +40,12 @@ export function aimedCasualty(sim,side,yaw,pitch,target){
   const p=sim.players[side]
   let casualty=null
   for(const u of sim.friendlies){
-    if(u.hp>0||!aimedAt(sim,p,u,yaw,pitch))continue
+    if(!downed(u)||!aimedAt(sim,p,u,yaw,pitch))continue
     if(!casualty||dist2(p,u)<dist2(p,casualty))casualty=u
   }
   if(!casualty||target.id!=null&&dist2(p,casualty)>=dist2(p,target))return null
-  const {role,side:team,slot,x,z,id}=casualty
-  return {point:{x,z,id},label:'Revive '+(role==='leader'?leaders[team]:names[team][slot])}
+  const {name,x,z,id}=casualty
+  return {point:{x,z,id},label:'Revive '+name}
 }
 
 // A quick order and its HUD preview share the same recipient, target and
@@ -67,7 +68,7 @@ export function quickOrder(sim,side,group,yaw,pitch){
     return quickFocus(sim,side,live,g)?result('focus',target):result('watch',target,'Watch guard')
   }
   const scout=sim.prisoner
-  const assist=sim.map.teamRescue&&!sim.saved&&
+  const assist=sim.map.teamRescue&&!sim.saved&&scout.hp>0&&
     (aimedAt(sim,p,scout,yaw,pitch)||sim.nextInteraction(side)?.action==='needHelp')
   if(!assist&&target.offMap)return {reason:'Aim at terrain'}
   const goal=assist?pos(scout.x,scout.z):waypoint(sim.world,target)

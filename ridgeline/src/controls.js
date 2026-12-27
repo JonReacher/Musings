@@ -1,6 +1,7 @@
 import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
 import {neutral} from './sim.js'
+import {OPTICS,takedownTarget} from './combat.js'
 import {hints,padStatus} from './menu.js'
 import {readPad,dpadPress,padGroup,padBindings,pulse} from './gamepad.js'
 import {quickOrder} from './command-target.js'
@@ -9,6 +10,7 @@ export class Controls{
   constructor(app){
     this.app=app;this.keys=new Set();this.yaw=0;this.pitch=0;this.mouseX=0;this.mouseY=0
     this.crouch=false;this.locked=false;this.was=[];this.padIndex=null
+    this.zoom=0;this.reviveId=null
     this.resetPad()
     this.mouseFire=false;this.mouseAim=false;this.drag=null;this.unlocked=false
     window.addEventListener('keydown',e=>this.keyDown(e))
@@ -29,6 +31,7 @@ export class Controls{
     window.addEventListener('contextmenu',e=>{if(['game','map','editor'].includes(app.screen))e.preventDefault()})
     window.addEventListener('wheel',e=>{
       if(app.radial?.active){app.groupBy(Math.sign(e.deltaY));e.preventDefault()}
+      else if(app.screen==='game'&&this.zoom){this.magnify(-Math.sign(e.deltaY));e.preventDefault()}
       else if(app.screen==='map'&&e.target.closest?.('.tm-chart')){app.mapUI.cycle(Math.sign(e.deltaY));e.preventDefault()}
     },{passive:false})
     window.addEventListener('blur',()=>{
@@ -46,11 +49,12 @@ export class Controls{
   }
   resetPad(){
     this.padSprint=false;this.sticks=[0,0,0,0];this.previousAxes=this.sticks;this.padButtons=[]
-    this.runWindow=0;this.runReady=false;this.clearHold=null
+    this.clearHold=null;this.yHeld=null;this.upHeld=null
     this.padWait=0;this.padDir=''
   }
   reset(){
     this.keys.clear();this.mouseFire=false;this.mouseAim=false;this.drag=null
+    this.zoom=0;this.reviveId=null
     this.mouseX=this.mouseY=0;this.resetPad()
   }
   suspend(){
@@ -78,7 +82,33 @@ export class Controls{
       }
     }else this.updatePadStatus()
   }
-  heading(p){this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch;this.reset()}
+  heading(p){
+    this.actor=p.id;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
+    this.fireBlocked=!!this.padButtons[7];this.aimBlocked=!!this.padButtons[6];this.reset()
+  }
+  optics(on){
+    const p=this.app.sim.players[this.app.side]
+    if(on&&(p.hp<=0||p.vault||p.melee))return
+    this.zoom=on?OPTICS[0]:0;this.padSprint=false;this.clearHold=null
+    this.keys.delete('Enter')
+    this.mouseFire=false;this.mouseAim=false;this.app.tapFire=false;this.reviveId=null
+    if(this.padButtons[7])this.fireBlocked=true
+    this.app.sound.tick()
+  }
+  magnify(direction){
+    if(!this.zoom)return
+    const n=OPTICS.indexOf(this.zoom)
+    this.zoom=OPTICS[direction==null?(n+1)%OPTICS.length:clamp(n+direction,0,OPTICS.length-1)]
+    this.app.sound.tick()
+  }
+  interact(vault=false){
+    const app=this.app,action=app.sim.nextInteraction(app.side)
+    if(this.zoom||app.waiting)return
+    if(action?.action==='revive'){
+      this.reviveId=action.u.id;this.padSprint=false
+    }else if(!action&&vault)app.command('vault',this.yaw)
+    else app.command('interact')
+  }
   lock(force=false){
     if(this.locked||this.app.pad||this.unlocked&&!force)return
     if(!force&&navigator.userActivation&&!navigator.userActivation.isActive)return
@@ -144,7 +174,7 @@ export class Controls{
       }
       return
     }
-    if(movement.has(code)||code.startsWith('Key')||code.startsWith('Digit'))e.preventDefault()
+    if(movement.has(code)||code==='Enter'||code.startsWith('Key')||code.startsWith('Digit'))e.preventDefault()
     if(e.repeat)return
     // Map confirmation and wheel shortcuts must not turn into a shot,
     // sidestep or camera movement if still held when the overlay closes.
@@ -173,20 +203,30 @@ export class Controls{
       if(code==='Space'||code==='Enter'){e.preventDefault();ui.issue(e.shiftKey?'route':undefined)}
       return
     }
+    if(code==='KeyZ'){
+      if(this.aiming())this.identify()
+      else app.command('switch')
+      return
+    }
+    if(/^Digit[4-7]$/.test(code)){app.command('switch',app.sim.squads[app.side][+code.at(-1)-4].id);return}
     if(code==='KeyC'||code==='ControlLeft'||code==='ControlRight')this.crouch=!this.crouch
-    if(code==='KeyR')app.command('reload')
-    if(code==='KeyE')app.command('interact')
+    if(code==='KeyB')this.optics(!this.zoom)
+    if(code==='KeyR'&&!this.zoom)app.command('reload')
+    if(code==='KeyE')this.interact()
+    if(code==='Space'&&!this.zoom)app.command('vault',this.yaw)
+    if(code==='KeyV'&&!this.zoom)app.command('takedown',this.yaw)
+    if(code==='Enter')app.shotTap()
     if(code==='KeyH')app.hold()
     if(code==='KeyT')app.order('roe')
     if(code==='KeyG')app.order('go')
-    if(code==='KeyF')app.order('mark')
-    if(code==='KeyZ')this.identify()
+    if(code==='KeyF')this.zoom?app.shotTap():app.order('mark')
     if(code==='Backspace'){e.preventDefault();app.command('clearSync',app.group)}
     if(code==='KeyP')app.pause()
     if(code==='KeyL')this.lock(true)
   }
   keyUp(e){
     this.keys.delete(e.code)
+    if(e.code==='KeyE')this.reviveId=null
     if(e.code==='KeyQ')this.app.radial?.release('key')
   }
   down(e){
@@ -205,9 +245,11 @@ export class Controls{
     e.preventDefault()
     if(e.button===0){
       if(this.unlocked)this.drag={x:e.clientX,y:e.clientY,travel:0}
-      else{this.mouseFire=true;app.shotTap()}
-    }else if(e.button===2)this.mouseAim=true
-    else if(e.button===1)app.order('mark')
+      else{this.mouseFire=!this.zoom;app.shotTap()}
+    }else if(e.button===2){
+      if(this.zoom)this.magnify()
+      else this.mouseAim=true
+    }else if(e.button===1)this.zoom?app.shotTap():app.order('mark')
   }
   up(e){
     if(e.button===0){
@@ -227,7 +269,7 @@ export class Controls{
     if(this.drag){x=e.clientX-this.drag.x;y=e.clientY-this.drag.y;this.drag.x=e.clientX;this.drag.y=e.clientY;this.drag.travel+=Math.abs(x)+Math.abs(y)}
     if(Math.abs(x)>1200||Math.abs(y)>1200)return
     this.mouseX=clamp(this.mouseX+x,-70,70);this.mouseY=clamp(this.mouseY+y,-70,70)
-    const gain=.00218*app.settings.sens*(this.mouseAim?.52:1)
+    const gain=.00218*app.settings.sens*(this.zoom?1/this.zoom:this.mouseAim?.52:1)
     this.look(x*gain,-y*gain)
   }
   look(x,y){
@@ -236,16 +278,23 @@ export class Controls{
   sample(dt){
     const i=neutral(),k=code=>Number(this.keys.has(code))
     const app=this.app,live=app.screen==='game'&&!app.radial?.active&&!app.waiting
-    if(live){
+    const down=app.sim?.players[app.side].hp<=0
+    if(down){
+      this.zoom=0;this.reviveId=null;this.mouseFire=false;this.keys.delete('Enter')
+      app.tapFire=false
+    }
+    if(live&&!down){
       const [x,z,h,v]=this.sticks
       const p=this.padButtons
       i.x=clamp(k('KeyD')-k('KeyA')+x,-1,1)
       i.z=clamp(k('KeyW')-k('KeyS')-z,-1,1)
-      i.fire=!!(this.mouseFire||k('Space')||p[7]&&!this.fireBlocked)
-      i.aim=!!(this.mouseAim||p[6]&&!this.aimBlocked)
-      if(i.z<.1)this.padSprint=false
+      i.zoom=this.zoom
+      i.fire=!i.zoom&&!!(this.mouseFire||k('Enter')||p[7]&&!this.fireBlocked)
+      i.aim=this.aiming()
+      if(this.reviveId!=null&&(k('KeyE')||p[0]))i.revive=this.reviveId
+      if(i.z<.1||i.aim||i.zoom)this.padSprint=false
       i.sprint=!!(k('ShiftLeft')||k('ShiftRight')||this.padSprint)
-      const gain=(i.aim?.48:1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
+      const gain=(i.zoom?1/i.zoom:i.aim?.48:1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
       this.look((turn(h)*2.83*app.settings.pad+(k('ArrowRight')-k('ArrowLeft'))*1.95)*gain,
         (-turn(v)*2.24*app.settings.pad+(k('ArrowUp')-k('ArrowDown'))*1.3)*gain)
     }
@@ -331,52 +380,76 @@ export class Controls{
     const {sim,side,group}=this.app
     return quickOrder(sim,side,group,this.yaw,this.pitch)
   }
+  // Use the current input sample so LT and LS can arrive together. Optics
+  // and a trigger held through the map never count as rifle aim.
+  aiming(){
+    const {sim,side}=this.app,p=sim.players[side]
+    return p.hp>0&&!this.zoom&&!p.melee&&!p.vault&&!!(this.mouseAim||this.padButtons[6]&&!this.aimBlocked)
+  }
+  knife(){
+    const {sim,side}=this.app
+    return !this.zoom&&this.reviveId==null&&takedownTarget(sim,sim.players[side],this.yaw)
+  }
   identify(){
+    if(!this.aiming())return
     const app=this.app,point=app.target()
     if(point.id==null)return app.feedback('Aim at a visible guard to assign an ID')
     app.command('identify',app.group,'identify',point)
   }
-  // Sprint requires two deliberate forward pushes. A missed ID or a single
-  // push out of cover can never turn into an accidental sprint.
-  stride(z,dt){
-    this.runWindow=Math.max(0,this.runWindow-dt)
-    if(z>-.25)this.runReady=true
-    if(z>-.1)this.padSprint=false
-    if(this.runReady&&z<-.77){
-      this.padSprint=this.runWindow>0
-      this.runWindow=this.padSprint?0:.36
-      this.runReady=false
-    }
-  }
   fieldPad(press,direction,dt){
-    const app=this.app,{quick,mark}=padBindings(app.settings)
-    this.stride(this.sticks[1],dt)
+    const app=this.app,b=this.padButtons,{quick,mark}=padBindings(app.settings)
+    // Tap actions fire on release. Completing a hold consumes the gesture.
+    // Changing soldiers remains available while downed.
+    if(press(3))this.yHeld=0
+    else if(this.yHeld!=null){
+      if(!b[3]){this.yHeld=null;app.command('switch');return}
+      if((this.yHeld+=dt)>=.5-1e-8){this.yHeld=null;app.order('go')}
+    }
+    if(app.sim.players[app.side].hp<=0)return
+    if(direction===12)this.upHeld=0
+    else if(this.upHeld!=null){
+      if(b[13]||b[14]||b[15])this.upHeld=null
+      else if(!b[12]){
+        this.upHeld=null
+        if(this.zoom)this.optics(false)
+        else app.order('roe')
+      }else if((this.upHeld+=dt)>=.5-1e-8){
+        this.upHeld=null;this.optics(!this.zoom);return
+      }
+    }
+    if(this.zoom){
+      if(press(1)){this.upHeld=null;this.optics(false)}
+      else if(press(6))this.magnify()
+      else if(press(7)||press(5))app.shotTap()
+      return
+    }
+    const aiming=this.aiming()
     if(this.clearHold!=null){
-      if(!this.padButtons[10]||direction||press(7))this.clearHold=null
+      if(!aiming||!b[10]||direction||b[7]||app.target().id!=null)this.clearHold=null
       else if((this.clearHold+=dt)>=.55){
         this.clearHold=null
         app.command('clearSync',app.group)
       }
     }
     if(press(1))this.crouch=!this.crouch
-    if(press(0))app.command('interact')
+    if(press(0))this.interact(true)
     if(press(2))app.command('reload')
     if(press(7)&&!this.fireBlocked)app.shotTap()
-    if(press(10)){
+    if(press(10)&&aiming){
       const plan=app.sim.sync[app.side]
       if(app.target().id==null&&plan.targets.some(t=>t.mask & (app.group||3))){
         this.clearHold=0
-        app.feedback('Hold LS off target to clear selected IDs')
+        app.feedback('Keep aiming and hold LS off target to clear IDs')
       }else this.identify()
     }
-    else if(press(3))app.order('go')
+    else if(press(10)&&!b[6]&&!this.moveBlocked)this.padSprint=this.sticks[1]<-.1
+    else if(press(11)&&this.knife())app.command('takedown',this.yaw)
     else if(press(mark))app.order('mark')
     else if(press(quick)){
       const order=this.quick()
       if(order.reason)app.feedback(order.reason)
       else app.command('quick',app.group,order.id,order.point)
-    }else if(direction===12)app.order('roe')
-    else if(direction===13)app.hold()
+    }else if(direction===13)app.hold()
   }
   poll(dt){
     if(this.blurred||document.hidden)return
@@ -396,15 +469,18 @@ export class Controls{
     const inField=live&&free,inMap=map&&free
     this.mapLeftBlocked=Math.hypot(axes[0],axes[1])>.1&&(!inMap||this.mapLeftBlocked)
     this.mapRightBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inMap||this.mapRightBlocked)
-    this.fireBlocked=b[7]&&(!inField||this.fireBlocked)
+    const canAct=inField&&app.sim?.players[app.side].hp>0
+    this.fireBlocked=b[7]&&(!canAct||this.zoom>0||this.fireBlocked)
     // LT already held to aim can resume. Fine aiming begun on the map
     // must not raise the rifle when the player closes the map.
-    this.aimBlocked=b[6]&&(this.aimBlocked||!inField&&press(6))
+    this.aimBlocked=b[6]&&(this.aimBlocked||this.zoom>0||!canAct&&(inField||press(6)))
     this.lookBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inField||this.lookBlocked)
     this.moveBlocked=Math.hypot(axes[0],axes[1])>.1&&(!inField||this.moveBlocked)
     this.padButtons=b
     this.sticks=[this.moveBlocked?0:axes[0],this.moveBlocked?0:axes[1],this.lookBlocked?0:axes[2],this.lookBlocked?0:axes[3]]
-    if(!inField){this.padSprint=false;this.runReady=false;this.runWindow=0;this.clearHold=null}
+    if(off(0)&&!this.keys.has('KeyE'))this.reviveId=null
+    if(!inField)this.yHeld=null
+    if(!canAct){this.padSprint=false;this.clearHold=null;this.upHeld=null}
     if((live||map)&&press(9))app.pause()
     else if((live||map)&&app.waiting){if(app.radial.active)app.radial.close()}
     else if(app.radial?.active){

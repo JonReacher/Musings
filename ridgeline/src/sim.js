@@ -1,45 +1,53 @@
-import {World, at, actors, clamp, lerp, height, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
+import {World, at, actors, clamp, lerp, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
 
 import {issue} from './commands.js'
 import {createSync,assignedGuard,updateSync,releaseSync} from './sync.js'
 import {beginRecon,updateRecon,reconHeading,reconTarget,recordIncoming,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
 import {coverSpot,peekSpot} from './tactics.js'
-export {eye,base,up}
+import {MAX_HP,BLEED_OUT,REVIVE_TIME,RELOAD,KNIFE_TIME,OPTICS,TAG_TIME,downed,
+  takedownTarget,canTreat,advanceVault,interruptVault,chooseMedic,clearShot} from './combat.js'
+export {eye,base,up,RELOAD}
 export const leaders=['Alpha','Bravo']
 export const names=[['Vega','Pike','Sato','Reed'],['Vale','Knox','Moss','Dunn']]
-const callSign=u=>u.role==='leader'?leaders[u.side]+' lead':names[u.side][u.slot]
+const callSign=u=>u.name
 export const groups=['All four','Pair 1','Pair 2']
 export const modes={follow:'Follow',hold:'Hold',move:'Move',recon:'Recon',watch:'Watch',suppress:'Suppress',focus:'Focus'}
 export const roes={hold:'Hold fire',return:'Return fire',free:'Weapons free',sync:'On my shot'}
 export const activeRule=o=>o.mode==='recon'&&o.preSync==null?o.reconRule?roes[o.reconRule]:'Defend only':roes[o.roe]
 export const formations={wedge:'Wedge',line:'Line',column:'Column'}
-export const RELOAD=2.15, EXFIL=4.8
+export const EXFIL=4.8
 export const cycle=(choices,value)=>choices[(choices.indexOf(value)+1)%choices.length]
-export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false})
+export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false,revive:null,zoom:0})
 export const groupOf=(unit)=>Math.floor(unit.slot/2)
 const pairsFor=g=>g===0?[0,1]:[g-1]
 export const orders=()=>({mode:'follow',roe:'return',formation:'wedge',spacing:1,sneak:false,staged:null,ready:false,points:[],draft:[],draftRoe:null,completed:0,paused:false,assault:false,mark:null,until:0,reconRule:null,reconUntil:0})
 export const LEVELS={scout:'Scout',regular:'Regular',veteran:'Veteran'}
 export const sanitizePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?pos(clamp(p.x,-79,79),clamp(p.z,-79,79)):null
-export const VITALS={scout:[.75,.65,.75],regular:[1,1,1],veteran:[1.22,1.4,1.35]}
+export const VITALS={scout:[.75,.65],regular:[1,1],veteran:[1.22,1.4]}
 
 const turn=(u,yaw,dt,speed=120*PI/180)=>{u.yaw+=clamp(diff(yaw,u.yaw),-speed*dt,speed*dt)}
 function lowerRifle(u){u.aim=false;u.aimTarget=null;u.settle=0}
 
 function unit(id,role,side,slot,p,yaw){
-  return {id,role,side,slot,x:p.x,z:p.z,yaw,pitch:0,hp:100,ammo:30,reserve:150,
+  const name=role==='leader'?leaders[side]:role==='ally'?names[side][slot]:role==='vip'?'Prisoner':'Guard'
+  return {id,name,role,side,slot,x:p.x,z:p.z,yaw,pitch:0,hp:MAX_HP,ammo:30,reserve:150,
+    knife:role!=='vip',melee:0,zoom:0,vault:null,lift:0,dead:false,reviver:null,treatedAt:-1,
+    rescue:null,attending:null,
     reload:0,cool:0,flash:0,hit:0,hurtAngle:0,crouch:false,moving:0,aim:false,sprinting:false,down:0,revive:0,
-    alert:0,stress:0,noticed:0,known:0,firedUntil:0,target:null,phase:'idle',last:null,home:pos(p.x,p.z),heading:yaw,patrol:p.to||null,patrolOut:true,
+    alert:0,stress:0,noticed:0,known:0,tagged:0,firedUntil:0,target:null,phase:'idle',last:null,home:pos(p.x,p.z),heading:yaw,patrol:p.to||null,patrolOut:true,
     path:[],routeTime:0,look:0,focus:0,wait:0,step:0,aimTarget:null,settle:0,
     shelter:null,coverAfter:0,threat:null,sighted:false}
 }
 // Shared deterministic movement is also used for guest-side input prediction.
 export function movePlayer(world,p,i,dt){
-  p.yaw=i.yaw;p.pitch=i.pitch;p.crouch=i.crouch;p.aim=i.aim
+  p.yaw=i.yaw;p.pitch=i.pitch
+  if(p.vault){advanceVault(p,dt);return}
+  p.zoom=OPTICS.includes(i.zoom)&&!p.melee?i.zoom:0
+  p.crouch=i.crouch;p.aim=i.aim&&!p.zoom&&!p.melee
   const l=Math.max(1,Math.hypot(i.x,i.z))
-  p.sprinting=i.sprint&&!p.crouch&&!p.aim&&!i.fire&&i.z>0
-  const speed=(p.crouch?(i.aim?1.35:2.25):p.sprinting?6.4:i.aim?2.25:3.95)
+  p.sprinting=i.sprint&&!p.crouch&&!p.aim&&!p.zoom&&!p.melee&&!i.fire&&i.z>0
+  const speed=p.zoom||p.melee?1.25:(p.crouch?(i.aim?1.35:2.25):p.sprinting?6.4:i.aim?2.25:3.95)
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw)
   const x=p.x,z=p.z
   world.move(p,(s*i.z+c*i.x)*speed*dt/l,(-c*i.z+s*i.x)*speed*dt/l)
@@ -86,9 +94,9 @@ export class Mission {
     this.players=[];this.squads=[[],[]];this.guards=[];this.units=[];this.teams=[[orders(),orders()],[orders(),orders()]]
     this.inputs=[neutral(),neutral()];this.pings=[null,null];this.lastFire=[-100,-100]
     this.sync=[createSync(),createSync()];this.reports=[]
-    this.stats={shots:0,hits:0,neutralized:0,alarms:0,revives:0,commands:0}
+    this.stats={shots:0,hits:0,neutralized:0,takedowns:0,alarms:0,revives:0,commands:0}
     this.events=[];this.rounds=[];this.alertUntil=0;this.danger=0;this.noise=0;this.seen=false
-    this.extract=at(map,'extract');this.saved=false;this.escort=null;this.progress=0;this.release=null
+    this.extract=at(map,'extract');this.saved=false;this.escort=null;this.progress=0;this.release=null;this.execution=null
     const add=(...args)=>{const u=unit(this.units.length,...args);this.units.push(u);return u}
     for(let side=0;side<(coop?2:1);side++){
       const start=at(map,side===0?'alpha':'bravo')
@@ -112,6 +120,8 @@ export class Mission {
     this.prisoner=add('vip',3,-1,at(map,'prisoner'),PI)
     this.prisoner.crouch=true
     this.friendlies=this.units.filter(u=>u.side<2)
+    this.rosters=this.players.map(p=>this.friendlies.filter(u=>u.side===p.side))
+    this.combatants=[...this.friendlies,...this.guards]
     this.friendsWithVip=[...this.friendlies,this.prisoner]
     this.clock=0
     for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
@@ -119,11 +129,78 @@ export class Mission {
   emit(type,data={}){this.events.push({type,...data});if(this.events.length>160)this.events.shift()}
   message(text,side=-1){this.emit('msg',{text,side})}
   objective(){return this.saved?this.extract:this.prisoner}
+  // Bodies, callsigns and equipment stay put. Only the command slot changes.
+  // The roster is in stable ID order so repeated switches visit every survivor.
+  switchSoldier(side,id=null){
+    const p=this.players[side],roster=this.rosters[side]
+    if(!p||this.status!=='live')return false
+    let next
+    if(id==null){
+      const start=roster.indexOf(p)
+      for(let i=1;i<roster.length;i++){
+        const candidate=roster[(start+i)%roster.length]
+        if(candidate.hp>0){next=candidate;break}
+      }
+    }else if(Number.isInteger(id))next=this.units[id]
+    if(!next||next.side!==side||next.role!=='ally'||next.hp<=0||next.dead){
+      if(!p.dead)this.message('No standing soldier available',side)
+      return false
+    }
+    const slot=next.slot
+    const r=this.release
+    if(r&&(r.side===side||r.helper===p.id||r.helper===next.id)){
+      this.release=null
+      this.message('Release interrupted  /  Regroup at the scout and try again')
+    }
+    p.coverOrder=next.coverOrder;next.coverOrder=null
+    this.squads[side][slot]=p;this.players[side]=next
+    p.role='ally';p.slot=slot;next.role='leader';next.slot=-1
+    for(const u of [p,next]){
+      interruptVault(u)
+      lowerRifle(u);u.zoom=0;u.sprinting=false;u.startLow=false
+      u.target=null;u.rescue=null;u.attending=null;u.path=[];u.routeTime=0;u.shelter=null;u.coverAfter=0
+      for(const v of this.friendlies)if(v.reviver===u.id)this.stopTreatment(v)
+    }
+    for(const team of this.teams[side])if(team.mode==='follow')team.deployed=true
+    this.inputs[side]={...neutral(),yaw:next.yaw,pitch:next.pitch,crouch:next.crouch}
+    // A pair keeps its IDs, but the old leader now fills the vacated slot.
+    // Recheck its firing lanes before a same-frame trigger can release them.
+    updateSync(this,side)
+    this.message('Controlling '+next.name,side)
+    return true
+  }
+  vault(side,yaw){
+    const p=this.players[side]
+    if(!p||p.hp<=0||p.vault||p.melee||p.zoom||this.status!=='live')return false
+    const path=this.world.vaultPath(p,yaw??p.yaw)
+    if(!path){this.message('Face a low wall or fence with a clear landing',side);return false}
+    p.vault=path;p.aim=false;p.sprinting=false
+    return true
+  }
+  takedown(side,yaw){
+    const p=this.players[side]
+    if(!p||this.status!=='live')return false
+    const g=takedownTarget(this,p,yaw)
+    if(!g){this.message('Approach an unaware guard from behind',side);return false}
+    p.melee=KNIFE_TIME;p.cool=KNIFE_TIME;p.aim=false
+    this.stats.takedowns++
+    this.damage(p,g,MAX_HP)
+    this.message('Silent takedown',side)
+    return true
+  }
+  tag(side,yaw,pitch){
+    const p=this.players[side]
+    if(!p||p.hp<=0||this.status!=='live'||!p.zoom)return false
+    const target=acquire(this,p,yaw,pitch,.12)
+    if(!target){this.message('Center a visible guard to tag',side);return false}
+    this.ping(side,target.hit,'mark',true)
+    return true
+  }
   inReach(person,other){
     return person?.hp>0&&dist2(person,other)<3.35**2&&this.world.visible(person,other,eye(person),.7)
   }
   canHelp(u){
-    return u&&u.side<2&&u.rescue==null&&this.inReach(u,this.prisoner)
+    return u&&u.side<2&&!u.vault&&!u.melee&&u.rescue==null&&u.attending==null&&this.inReach(u,this.prisoner)
   }
   releaseLabel(){
     const u=this.units[this.release.helper]
@@ -131,11 +208,14 @@ export class Mission {
   }
   nextInteraction(side){
     const p=this.players[side]
-    if(!p||p.hp<=0)return null
-    const other=this.friendlies.find(u=>u.hp<=0&&this.inReach(p,u))
-    if(other)return {action:'revive',u:other,label:'Revive '+callSign(other)}
+    if(!p||p.hp<=0||p.vault||p.zoom||p.melee)return null
+    let other=null
+    for(const u of this.friendlies){
+      if(canTreat(this.world,p,u)&&(!other||dist2(p,u)<dist2(p,other)))other=u
+    }
+    if(other)return {action:'revive',u:other,label:'Revive '+other.name}
     const v=this.prisoner
-    if(!this.inReach(p,v))return null
+    if(v.hp<=0||!this.inReach(p,v))return null
     if(!this.saved&&this.map.teamRescue){
       if(this.release)return {action:'busy',label:this.releaseLabel()}
       let helper=null
@@ -148,7 +228,7 @@ export class Mission {
     return {action:'vip',u:v,label:!this.saved?'Free prisoner':this.escort===side?'Ask prisoner to wait':'Lead prisoner'}
   }
   releaseScout(side){
-    this.release=null;this.saved=true;this.escort=side
+    this.release=null;this.execution=null;this.saved=true;this.escort=side
     this.prisoner.crouch=false;this.prisoner.routeTime=0
     this.message('Prisoner free  /  Reach extraction together')
     this.emit('rescue',{side})
@@ -168,7 +248,7 @@ export class Mission {
   interact(side){
     const action=this.nextInteraction(side)
     if(!action){this.message('Move closer to a casualty or the prisoner',side);return}
-    if(action.action==='revive'){this.revive(action.u);return}
+    if(action.action==='revive')return
     if(action.action==='needHelp'){this.message('Move a pair to the scout, then try again',side);return}
     if(action.action==='busy')return
     if(!this.saved){
@@ -181,23 +261,36 @@ export class Mission {
       this.prisoner.routeTime=0
     }
   }
-  revive(u){
-    u.hp=65;u.hit=0;u.down=0;u.cool=.55;u.revive=0;this.stats.revives++
-    this.message((u.role==='leader'?leaders[u.side]+' lead':names[u.side][u.slot])+' back on their feet')
-    this.emit('revive',{id:u.id})
+  stopTreatment(u){
+    u.reviver=null;u.revive=0;u.treatedAt=-1
   }
-  reload(side){
-    const p=this.players[side]
-    if(!p||p.hp<=0||p.reload>0||p.ammo===30||p.reserve===0)return
+  treat(medic,u,dt){
+    if(!canTreat(this.world,medic,u)||u.treatedAt===this.time)return false
+    if(u.reviver!==medic.id){u.revive=0;u.reviver=medic.id}
+    u.treatedAt=this.time;u.revive+=dt
+    medic.aim=false;medic.sprinting=false;medic.reload=0
+    if(u.revive+1e-8<REVIVE_TIME)return true
+    this.stopTreatment(u)
+    u.hp=MAX_HP;u.hit=0;u.down=0;u.cool=.55;this.stats.revives++
+    this.message(u.name+' back on their feet')
+    this.emit('revive',{id:u.id})
+    return true
+  }
+  reload(side){this.reloadRifle(this.players[side])}
+  reloadRifle(p){
+    if(!p||p.hp<=0||p.reload>0||p.ammo===30||p.reserve===0||p.zoom||p.melee||p.vault)return
     p.reload=RELOAD
     this.emit('reload',{id:p.id})
   }
-  ping(side,p,kind='mark'){
+  ping(side,p,kind='mark',tagged=false){
     const loc=sanitizePoint(p),leader=this.players[side]
     if(!loc||!leader||leader.hp<=0)return
     let g=this.units[p.id]
-    const valid=g&&g.role==='guard'&&g.hp>0&&dist2(g,p)<9&&seesGuard(this.world,leader,g)
-    if(valid)g.known=14
+    const valid=g&&g.role==='guard'&&g.hp>0&&dist2(g,p)<9&&(tagged||seesGuard(this.world,leader,g))
+    if(valid){
+      if(tagged)g.tagged=TAG_TIME
+      g.known=Math.max(g.known,tagged?TAG_TIME:14)
+    }
     this.pings[side]={...loc,kind,life:12,id:valid?g.id:null}
     this.emit('ping',{side,enemy:!!valid});this.message(leaders[side]+(kind==='danger'?' marked danger':kind==='rally'?' set a rally point':valid?' marked a guard':' marked a position'))
   }
@@ -212,29 +305,37 @@ export class Mission {
       g.look=Math.max(g.look,5);g.alert=Math.max(g.alert,.32)
     }
   }
-  damage(from,u,amount){
+  damage(from,u,amount,head=false){
     if(u.hp<=0||this.status!=='live')return
     if(from.side===2)recordIncoming(this,from,u)
-    u.hp=Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
+    u.hp=head?0:Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
+    if(u.side===2){
+      u.known=Math.max(4.5,u.known)
+      if(u.hp>0)this.alarm(u,from)
+    }
     if(u.role!=='leader'){
       u.threat=pos(from.x,from.z);u.stress=1.6
     }
-    if(u.side===2){
-      u.known=4.5
-      if(u.hp>0)this.alarm(u,from)
-    }
-    this.emit('damage',{id:u.id,by:from.id,down:u.hp===0})
+    this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head})
     if(u.hp===0){
+      interruptVault(u)
       u.moving=0;u.path=[];u.target=null;u.reload=0;u.sprinting=false;u.flash=0
-      u.shelter=null;u.threat=null;lowerRifle(u)
+      lowerRifle(u);u.melee=0;u.zoom=0;u.rescue=null;u.attending=null;u.down=0
+      u.shelter=null;u.threat=null
+      u.dead=u.side>=2
+      if(u.role==='vip'){
+        this.status='lost';this.execution=null;this.release=null;this.progress=0
+        this.message('Prisoner killed')
+        return
+      }
       if(u.side===2){this.stats.neutralized++;return}
-      if(u.role==='leader')this.message(leaders[u.side]+' lead down  /  Medic responding')
-      else this.message(names[u.side][u.slot]+' down  /  Move close to revive',u.side)
+      for(const patient of this.friendlies)if(patient.reviver===u.id)this.stopTreatment(patient)
+      this.message(u.name+' down  /  '+BLEED_OUT+' s to revive')
     }
   }
   shoot(side){
     const p=this.players[side]
-    if(!p||p.hp<=0||p.cool>0||p.reload>0)return
+    if(!p||p.hp<=0||p.cool>0||p.reload>0||p.vault||p.melee||p.zoom)return
     if(!p.ammo){this.reload(side);return}
     p.ammo--;p.cool=.128;p.flash=.065;p.sprinting=false
     // Numbered targets have a one-volley trigger. The plain On my shot
@@ -271,7 +372,13 @@ export class Mission {
     }
   }
   fireAI(u,v,pointTarget=null,syncAim=null){
-    const guard=u.side===2,mark=pointTarget||v,d=dist(u,mark)
+    const guard=u.side===2
+    if(u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
+    if(!u.ammo){this.reloadRifle(u);return false}
+    const mark=pointTarget||v
+    const targetHeight=v?up(v)-(syncAim==='head'?0:.32):base(mark)+1.1
+    if(!guard&&!clearShot(this,u,mark,targetHeight))return false
+    const d=dist(u,mark)
     // Launch error is angular. Motion, pressure and experience affect the
     // shot, then the same physics as the leader's rifle decides what it hits.
     // Residual sway prevents point-perfect tracking even at close range.
@@ -279,14 +386,14 @@ export class Mission {
       (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)
     const error=v?spread:Math.atan2(1.8,d)
     const yaw=bearing(u,mark)+(this.random()*2-1)*error
-    const targetHeight=v?up(v)-(syncAim==='head'?0:.32):base(mark)+1.1
     const pitch=Math.atan2(targetHeight-up(u),d)+(this.random()*2-1)*error*.74
     u.cool=guard?(.45+this.random()*.48)/this.dials[1]:(.49+this.random()*.42)
-    u.flash=.085
-    launch(this,u,yaw,pitch,syncAim==='head'?v.id:null)
+    u.flash=.085;u.ammo--
+    launch(this,u,yaw,pitch)
     if(guard&&v)recordIncoming(this,u,v)
     if(guard){this.lastFire[0]=this.time;this.lastFire[1]=this.time;u.known=Math.max(u.known,2.6);u.firedUntil=this.time+5}
     this.soundAt(u,guard?24:11)
+    return true
   }
   steer(u,p,speed,dt,tolerance=.35,facePath=true){
     const d=dist(u,p)
@@ -321,7 +428,7 @@ export class Mission {
       if(d2>52**2)continue
       const d=Math.sqrt(d2)
       const radius=(u.crouch?20:32)*(known?1.24:1)*(u.sprinting?1.25:1)*this.dials[0]*(u.hidden?(u.crouch?.4:.68):1)
-      if(d>radius||d>3.4&&Math.abs(diff(bearing(g,u),g.yaw))>(known?1.42:.91))continue
+      if(d>radius||(d>3.4||u.crouch&&!known)&&Math.abs(diff(bearing(g,u),g.yaw))>(known?1.42:.91))continue
       if(!this.world.visible(g,u,eye(g),eye(u)-.15))continue
       const rating=(1.45-d/radius)*(u.crouch?.67:1)*(u.sprinting?1.5:1)*(u.hidden?.52:1)+(g.target===u.id?.23:0)
       if(rating>best){best=rating;who=u}
@@ -405,6 +512,13 @@ export class Mission {
     turn(u,bearing(u,s.danger),dt)
     if(this.time<s.until)return true
     if(u.stress>.65&&this.time<s.until+1.9)return true
+    if(!guard){
+      const o=this.teams[u.side][groupOf(u)]
+      if(u.hp<=25||o.roe==='hold'||o.roe==='sync'){
+        if(u.stress>0)return true
+        return leave()
+      }
+    }
     s.peek=peekSpot(this.world,u,s.danger)
     if(!s.peek)return leave()
     s.phase='peek';s.until=this.time+2.5
@@ -412,6 +526,10 @@ export class Mission {
   }
   guardAI(g,dt){
     g.crouch=false
+    if(this.execution?.id===g.id&&this.execution.remaining<1&&!g.stress){
+      turn(g,bearing(g,this.prisoner),dt);lowerRifle(g)
+      return
+    }
     if(this.shelter(g,dt))return
     const target=this.units[g.target]
     if(g.phase==='engage'&&g.sighted&&target?.hp>0&&g.noticed>0){
@@ -469,8 +587,7 @@ export class Mission {
   }
   squadAI(side,dt,think){
     const p=this.players[side],squad=this.squads[side]
-    let medic=null
-    if(p.hp<=0)for(const a of squad)if(a.hp>0&&(!medic||dist2(a,p)<dist2(medic,p)))medic=a
+    const medic=chooseMedic(this,p,squad)
     for(let k=0;k<2;k++){
       const o=this.teams[side][k]
       if(o.mode==='recon')updateRecon(this,side,k,dt)
@@ -488,28 +605,35 @@ export class Mission {
           arrived=false
           continue
         }
-        if(a===medic){
-          lowerRifle(a);a.shelter=null;a.target=null;arrived=false
-          if(this.steer(a,p,4.5,dt,1.6)&&this.world.visible(a,p,eye(a),.6)){
-            a.crouch=true;p.revive+=dt
-            if(p.revive>3.4)this.revive(p)
-          }else p.revive=0
+        if(a.rescue!=null&&!downed(this.units[a.rescue]))a.rescue=null
+        let patient=a===medic?p:this.units[a.rescue]
+        if(patient&&patient.treatedAt!==this.time){
+          const exposed=a.stress>0&&a.threat&&this.world.visible(a.threat,a,1.62,1.05)
+            ||this.guards.some(g=>g.hp>0&&g.stress<=0&&g.firedUntil>this.time+3.5&&
+              dist2(g,patient)<28**2&&this.world.visible(g,patient,eye(g),1.05))
+          if(exposed)patient=null
+        }else patient=null
+        // Paths to a patient and paths to an order are never interchangeable.
+        const attending=patient?.id??null
+        if(a.attending!==attending){
+          a.attending=attending;a.routeTime=0;a.path=[];a.shelter=null
+        }
+        if(patient){
+          a.target=null;lowerRifle(a)
+          if(canTreat(this.world,a,patient)){
+            a.crouch=true;a.yaw=bearing(a,patient)
+            this.treat(a,patient,dt)
+          }else this.steer(a,patient,4.5,dt,1.25)
+          arrived=false
           continue
         }
-        if(a.rescue!=null){
-          const v=this.units[a.rescue]
-          if(!v||v.hp>0)a.rescue=null
-          else{
-            lowerRifle(a);a.shelter=null;a.target=null;arrived=false
-            if(this.steer(a,v,4.45,dt,1.35)&&this.world.visible(a,v,eye(a),.55)){
-              a.crouch=true;a.medTime+=dt
-              if(a.medTime>=2.25){this.revive(v);a.rescue=null}
-            }else a.medTime=0
-            continue
-          }
-        }
         live++
+        // Assigned rifles wait without calling fireAI, which normally reloads
+        // an empty magazine. Let them prepare while the leader aims.
+        if(o.preSync!=null&&!a.ammo)this.reloadRifle(a)
+        // A directed move takes priority. Hold and Watch can duck in place.
         if((o.mode==='follow'||a.shelter)&&this.shelter(a,dt,o.mode==='hold'))continue
+        if(a.stress>0&&!a.shelter&&!o.assault)a.crouch=true
         const assigned=o.preSync!=null?assignedGuard(this,a):null
         if(think||o.preSync!=null)a.target=this.squadTarget(a,o)?.id??null
         const target=this.units[a.target],combat=!!assigned||target?.hp>0
@@ -563,6 +687,39 @@ export class Mission {
       }
     }
   }
+  prisonerRisk(dt){
+    const v=this.prisoner,escort=this.players[this.escort]
+    const abandoned=this.saved&&(!escort||escort.hp<=0||dist2(escort,v)>12**2)
+    const contact=this.alertUntil>this.time
+    const eligible=g=>g?.hp>0&&(g.ammo||g.reserve)&&dist2(g,v)<(this.saved?23:16)**2&&
+      ((contact&&g.phase!=='idle')||(abandoned&&Math.abs(diff(bearing(g,v),g.yaw))<.91))&&
+      this.world.visible(g,v,eye(g),eye(v)-.15)
+    let guard=this.units[this.execution?.id]
+    if(!eligible(guard)){
+      this.execution=null
+      if(!contact&&!abandoned)return
+      guard=this.guards.find(eligible)
+      if(!guard)return
+      this.execution={id:guard.id,remaining:this.saved?6:12}
+      this.message(this.saved?'Prisoner exposed  /  Get to cover':'Prisoner in danger  /  Stop the guard')
+    }
+    // Suppression buys time. Breaking sight, rescuing the captive or
+    // neutralizing this particular guard stops their countdown.
+    guard.known=Math.max(guard.known,1)
+    this.execution.pinned=guard.stress>0
+    if(this.execution.pinned)return
+    if(!guard.ammo){
+      if(!guard.reload){guard.reload=RELOAD;this.emit('reload',{id:guard.id})}
+      return
+    }
+    this.execution.remaining-=dt
+    if(this.execution.remaining>1e-8)return
+    guard.yaw=bearing(guard,v);guard.flash=.085;guard.ammo--
+    // Use a real round. A soldier can intercept it, and cover can stop it.
+    guard.cool=.75
+    launch(this,guard,guard.yaw,Math.atan2(up(v)-up(guard),dist(guard,v)),true)
+    this.execution=null
+  }
   step(dt){
     if(this.status!=='live')return
     this.time+=dt;this.clock+=dt;this.noise=Math.max(0,this.noise-dt*2.3)
@@ -570,7 +727,7 @@ export class Mission {
     if(think)this.clock=0
     for(const u of this.units){
       u.previous??=pos(u.x,u.z)
-      u.previous.x=u.x;u.previous.z=u.z
+      u.previous.x=u.x;u.previous.z=u.z;u.previous.lift=u.lift
       u.moving=0
       // Direct fields avoid dynamic property lookups across every unit at 30 Hz.
       if(u.cool>0)u.cool=Math.max(0,u.cool-dt)
@@ -581,21 +738,32 @@ export class Mission {
       if(u.noticed>0)u.noticed=Math.max(0,u.noticed-dt)
       if(u.stress>0)u.stress=Math.max(0,u.stress-dt)
       if(u.known>0)u.known=Math.max(0,u.known-dt)
+      if(u.tagged>0)u.tagged=Math.max(0,u.tagged-dt)
       if(u.routeTime>0)u.routeTime=Math.max(0,u.routeTime-dt)
-      if(u.hp<=0)u.down+=dt
+      if(u.melee>0)u.melee=Math.max(0,u.melee-dt)
+      if(u.reload>0){
+        u.reload=Math.max(0,u.reload-dt)
+        if(!u.reload){const n=Math.min(30-u.ammo,u.reserve);u.ammo+=n;u.reserve-=n}
+      }
+      if(downed(u)){
+        u.down+=dt
+        if(u.down+1e-8>=BLEED_OUT){
+          u.down=BLEED_OUT;u.dead=true;this.stopTreatment(u)
+          this.message(u.name+' died')
+        }
+      }
     }
+    for(const p of this.players)if(p.dead&&this.squads[p.side].some(a=>a.hp>0))this.switchSoldier(p.side)
     for(const p of this.players){
       const i=this.inputs[p.side]
       if(p.hp<=0)continue
       movePlayer(this.world,p,i,dt)
-      if(p.reload>0){
-        p.reload=Math.max(0,p.reload-dt)
-        if(!p.reload){const n=Math.min(30-p.ammo,p.reserve);p.ammo+=n;p.reserve-=n}
-      }
       if(i.fire)this.shoot(p.side)
+      else if(i.revive!=null&&!p.sprinting)this.treat(p,this.units[i.revive],dt)
       if(think&&p.sprinting&&p.moving>0)this.soundAt(p,11)
     }
     for(const p of this.players)this.squadAI(p.side,dt,think)
+    for(const u of this.friendlies)if(u.reviver!=null&&u.treatedAt!==this.time)this.stopTreatment(u)
     if(think)for(const u of this.friendlies)u.hidden=this.world.brush(u)
     this.danger=0
     for(const g of this.guards){
@@ -605,17 +773,20 @@ export class Mission {
       this.danger=Math.max(this.danger,g.alert)
     }
     advanceRounds(this,dt)
+    if(this.status!=='live')return
+    this.updateRelease(dt)
     for(const p of this.players)updateSync(this,p.side)
     if(this.reports.length)expireReports(this)
-    this.updateRelease(dt)
     this.firstPatrols=null
     this.pings.forEach((p,i)=>{if(p&&(p.life-=dt)<=0)this.pings[i]=null})
+    this.prisonerRisk(dt)
+    if(this.status!=='live')return
     if(this.saved){
       const v=this.prisoner
       let lead=this.players[this.escort]
       if(lead&&lead.hp<=0){
-        lead=this.players.find(p=>p.hp>0&&dist2(v,p)<100)||lead
-        this.escort=lead.side
+        lead=this.players.find(p=>p.hp>0&&dist2(v,p)<100)
+        if(lead){this.escort=lead.side;v.routeTime=0}
       }
       if(lead){
         v.crouch=lead.crouch
@@ -625,6 +796,6 @@ export class Mission {
       this.progress=inZone?this.progress+dt:0
       if(this.progress>=1.5)this.status='won'
     }
-    if(this.players.every(p=>p.hp<=0&&(p.down>23||!this.squads[p.side].some(a=>a.hp>0))))this.status='lost'
+    if(this.friendlies.every(u=>u.hp<=0))this.status='lost'
   }
 }

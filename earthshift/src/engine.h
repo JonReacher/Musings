@@ -237,12 +237,12 @@ void upload(Batch &b, bool stream = false, bool partition = false) {
 #endif
     b.count = count;
     b.solid = count;
-    // Partition world batches by coverage. Printed letters and dust have alpha
+    // Partition world batches by coverage. Printed letters have alpha
     // cutouts, so only the solid range belongs in the depth prepass.
     if (!stream || partition)
         for (int i = 0; i < b.solid;) {
             int m = int(verts[i].uv.z);
-            if (m != 4 && m != 6 && m != 9) {
+            if (m != 4 && m != 9) {
                 i += 3;
                 continue;
             }
@@ -362,6 +362,10 @@ void flush() {
 void quad(V a, V b, V c, V d, V n, V col, int mat = 0, float u = 0, float v = 0, float r = 1, float s = 1) {
     if (count + 6 > MAXV)
         fail("Scene vertex limit");
+    // Ink is valid only for one glyph rectangle. A solid model with a
+    // stray text ID must never project the entire type atlas onto a face.
+    if ((mat == 4 || mat == 9) && (r - u > .125f || s - v > .125f))
+        mat = mat == 4 ? 3 : 0;
     float m = float(mat);
     Vertex A = {a, n, col, {u, v, m}}, D = {d, n, col, {u, s, m}}, C = {c, n, col, {r, s, m}};
     verts[count++] = A;
@@ -516,7 +520,7 @@ float noise(float x, float y, int m) {
     return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) +
            (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
 }
-U fontT, noiseT, skyT, backdropT, materialT;
+U fontT, noiseT, skyT, materialT;
 void loadAssets() {
     static B atlas[1024 * 1024], steel[512 * 512 * 4];
     memcpy(glyph, faceData, sizeof(glyph));
@@ -556,9 +560,6 @@ void loadAssets() {
     noiseT = texture(512, 512, RGBA, steel, true, true);
     glPixelStorei(3317, 1);
     skyT = texture(1536, 1024, RGB, pixels(0, 1536, 1024), false, true);
-#ifndef __wasm__
-    backdropT = texture(1672, 941, RGB, pixels(1, 1672, 941), false, true);
-#endif
     materialT = texture(1254, 1254, RGB, pixels(2, 1254, 1254), false, true);
     glPixelStorei(3317, 4);
 }

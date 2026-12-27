@@ -4,6 +4,7 @@
 // actuator, so a checkpoint can never strand the player in the transfer.
 namespace eva {
 constexpr V padCenter{6.f, 0, -34.f};
+constexpr V sensors[] = {{8.1f, 0, 4.36f}, {2.95f, 0, 38.5f}};
 constexpr V welcome{6.f, 0, -29.35f};
 constexpr V parking{8.3f, 0, -5.76f};
 // Three hilltop survey sites from before the pressure hull was erected.
@@ -48,7 +49,7 @@ void transfer(bool toSurface) {
     g.vel = {};
     g.move = g.step = g.lateral = g.turnSpeed = g.tiltSpeed = 0;
     g.crouching = false;
-    g.low = g.focus = g.roll = g.contact = g.noticeT = 0;
+    g.low = g.focus = g.roll = g.contact = 0;
     body.total = 0;
     for (float &v : body.reach)
         v = 0;
@@ -173,6 +174,8 @@ bool constrain(V &p, float radius, bool rover = false) {
         V q = lampPoint(i);
         avoid(q.x, q.z, .08f);
     }
+    for (V post : sensors)
+        avoid(post.x, post.z, .58f);
     // Arrays, radio dish, feed conduit and independent northern array.
     avoid(-13.986f, 17.355f, 2.31f);
     avoid(-28.697f, 13.957f, 1.31f);

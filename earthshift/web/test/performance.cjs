@@ -2,7 +2,7 @@
 // the machine. Use --headed on a physical laptop, --software in CI. Each
 // sample uses an isolated profile, the production file and normal rAF timing.
 'use strict';
-const { launch, releasePage } = require('./release.cjs');
+const { launch, releasePage, play, frames } = require('./release.cjs');
 const argv = process.argv.slice(2);
 const option = (name, fallback) =>
     argv.find((v) => v.startsWith('--' + name + '='))?.split('=')[1] ?? fallback;
@@ -22,7 +22,7 @@ if (
 async function sample(browser, scene) {
     const { page, open, close } = await releasePage(browser, scene, { viewport: { width, height } });
     await page.addInitScript((quality) => {
-        localStorage.setItem('earthshift.relay09.prefs.v1', JSON.stringify({ quality, meter: true }));
+        localStorage.setItem('earthshift.relay09.prefs.v1', JSON.stringify({ quality }));
     }, quality);
     const start = Date.now();
     await open();
@@ -33,8 +33,8 @@ async function sample(browser, scene) {
         return gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
     });
     const begin = Date.now();
-    await page.click('[data-do=begin]');
-    await page.waitForFunction(() => document.getElementById('job').textContent.length > 4);
+    await play(page);
+    await frames(page);
     const startMs = Date.now() - begin;
     await page.waitForTimeout(2500);
     if (scene === 'Pip') await page.keyboard.down('w');
@@ -52,7 +52,8 @@ async function sample(browser, scene) {
         } while (t - start < seconds * 1000);
         spans.sort((a, b) => a - b);
         const pct = (n) => +spans[Math.floor(spans.length * n)].toFixed(1);
-        const mode = document.querySelector('#meter').textContent.trim().split(/\s+/).slice(0, 2).join(' ');
+        const view = document.getElementById('view');
+        const mode = view.width + 'x' + view.height;
         return {
             mode,
             frames: spans.length,
@@ -85,7 +86,7 @@ async function sample(browser, scene) {
         }
         console.table(rows);
         console.log(
-            'Browser frame intervals with game, audio and visor. Dock and surface at rest. Pip driving forward.'
+            'Browser frame intervals include audio and the VHS pass. Dock and surface at rest. Pip driving forward.'
         );
     } finally {
         await b.close();

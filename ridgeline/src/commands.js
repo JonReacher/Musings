@@ -1,7 +1,8 @@
 import {actions,targeted,draftEdits,MAX_STOPS,sameRoute,canStage,stagedLabel,hasRoute,routeRule,canChangeStop} from './orders.js'
 import {identify,clearSync,dropSyncPair} from './sync.js'
-import {groups,leaders,names,sanitizePoint,formations,roes,cycle,groupOf,eye,seesGuard,focusShot} from './sim.js'
-import {pos,dist2} from './world.js'
+import {groups,leaders,sanitizePoint,formations,roes,cycle,groupOf,eye,seesGuard,focusShot} from './sim.js'
+import {pos,dist2,clamp,PI} from './world.js'
+import {chooseMedic,clearShot,downed,up} from './combat.js'
 import {coverSpot,flankPoint,waypoint} from './tactics.js'
 
 const moves=['move','moveRoute','slip','push','flankL','flankR','cover']
@@ -22,7 +23,7 @@ export function holdOrder(sim,side,group){
 export function quickFocus(sim,side,live,g){
   // A protected pair must never fire because the other pair can shoot.
   return !live.some(a=>['hold','sync'].includes(sim.teams[side][groupOf(a)].roe))&&
-    live.some(a=>focusShot(sim.world,a,g))
+    live.some(a=>focusShot(sim.world,a,g)&&clearShot(sim,a,g,up(g)-.32))
 }
 
 function reachable(w,actors,points){
@@ -104,7 +105,7 @@ function sendMedic(sim,side,group,p){
     sim.message((group?groups[group]:'Squad')+'  /  No soldier available',side)
     return false
   }
-  let wounded=sim.friendlies.filter(a=>a.hp<=0)
+  let wounded=sim.friendlies.filter(downed)
   // A stale aimed order must not redirect a medic to a different casualty.
   if(p?.id!=null){
     const lead=sim.players[side],target=wounded.find(u=>u.id===p.id)
@@ -114,19 +115,20 @@ function sendMedic(sim,side,group,p){
     }
     wounded=[target]
   }
+  if(!wounded.length){sim.message('No wounded teammates',side);return false}
   let rescuer,casualty,best=Infinity
-  for(const a of available)for(const v of wounded)if(dist2(a,v)<best){
-    rescuer=a;casualty=v;best=dist2(a,v)
+  for(const v of wounded){
+    const a=chooseMedic(sim,v,available)
+    if(a&&dist2(a,v)<best){rescuer=a;casualty=v;best=dist2(a,v)}
   }
-  if(!casualty){sim.message('No wounded teammates',side);return false}
-  const who=casualty.role==='leader'?leaders[casualty.side]+' lead':names[casualty.side][casualty.slot]
+  if(!casualty){sim.message('No soldier can reach the casualty in time',side);return false}
   const assisting=available.find(a=>a.rescue===casualty.id)
   if(assisting){
-    sim.message(names[side][assisting.slot]+' already assisting '+who,side)
+    sim.message(assisting.name+' already assisting '+casualty.name,side)
     return true
   }
-  rescuer.rescue=casualty.id;rescuer.routeTime=0;rescuer.medTime=0;rescuer.shelter=null
-  sim.message(names[side][rescuer.slot]+' moving to revive '+who,side)
+  rescuer.rescue=casualty.id;rescuer.routeTime=0;rescuer.shelter=null
+  sim.message(rescuer.name+' moving to revive '+casualty.name,side)
   sim.emit('order',{side,cmd:'help',group:groupOf(rescuer)+1})
   sim.stats.commands++
   return true
@@ -147,13 +149,25 @@ export function focusTarget(sim,lead,loc){
 
 // Resolve intent in the authoritative simulation. A guest can press Down
 // twice or change fire rules before the first state update arrives.
-export const commandTypes=['reload','interact','order','standby','quick','toggleHold','identify','clearSync','planRoe']
+export const commandTypes=['reload','interact','order','standby','quick','toggleHold','identify','clearSync','planRoe',
+  'switch','vault','takedown','tag']
 export function applyCommand(sim,side,type,args){
-  if(sim.status!=='live'||!Array.isArray(args)||!commandTypes.includes(type))return
+  const lead=sim.players[side]
+  if(!lead||sim.status!=='live'||!Array.isArray(args)||!commandTypes.includes(type))return
   if(type==='reload'){sim.reload(side);return}
   if(type==='interact'){sim.interact(side);return}
+  if(type==='switch'){
+    if(args[0]==null||Number.isSafeInteger(args[0]))return sim.switchSoldier(side,args[0])
+    return false
+  }
+  if(type==='vault'||type==='takedown'||type==='tag'){
+    const yaw=Number.isFinite(args[0])?clamp(args[0],-2*PI,2*PI):lead.yaw
+    if(type==='vault')return sim.vault(side,yaw)
+    if(type==='takedown')return sim.takedown(side,yaw)
+    return sim.tag(side,yaw,Number.isFinite(args[1])?clamp(args[1],-1.37,1.29):lead.pitch)
+  }
   const [group,id,p,queue]=args
-  if(![0,1,2].includes(group)||!sim.players[side])return
+  if(![0,1,2].includes(group))return
   if(type==='toggleHold')return sim.order(side,group,holdOrder(sim,side,group))
   if(type==='clearSync')return clearSync(sim,side,group)
   if(type==='planRoe'){
@@ -280,7 +294,7 @@ function applyOrder(sim,side,group,cmd,loc,{standby,executing,quick}){
         case 'watch':case 'suppress':
           o.mode=cmd;o.points=[];o.mark=loc;o.until=sim.time+7;label=cmd==='watch'?'Watching sector':'Suppressing for 7 s';break
         case 'focus':
-          o.mode='focus';o.target=target.id;o.mark=pos(target.x,target.z);o.points=[];o.roe='hold';target.known=10
+          o.mode='focus';o.target=target.id;o.mark=pos(target.x,target.z);o.points=[];o.roe='hold';target.known=Math.max(target.known,10)
           break
         case 'roe':case 'free':case 'return':case 'silent':case 'sync':
           o.roe=cmd==='roe'?rule:cmd==='silent'?'hold':cmd;label=roes[o.roe]

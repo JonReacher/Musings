@@ -35,7 +35,7 @@ with sync_playwright() as pw:
             data = tab.evaluate("""([x,target,low])=>{
               const p=g.sim.players[0],guard=g.sim.guards[0],cam=g.view.camera
               Object.assign(p,{x,z:4,cool:0})
-              Object.assign(guard,{x:target,z:-4,hp:100})
+              Object.assign(guard,{x:target,z:-4,hp:60})
               Object.assign(g.input,{yaw:0,pitch:low?-.065:-.115,crouch:low,mouseAim:true})
               g.hud.hit=0
               g.update(1/30,1/30)
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
               return {hp:guard.hp,marker:g.hud.hit>0,kick:g.view.kick,y:height,
                 pitch:cam.rotation.x,expected:g.input.pitch,drift:cam.position.y-height}
             }""", [x, target, low])
-            assert data["hp"] == (32 if hit else 100) and data["marker"] == hit, data
+            assert data["hp"] == (35 if hit else 60) and data["marker"] == hit, data
             assert data["kick"] > 0 and data["drift"] == 0, data
             assert abs(data["pitch"] - data["expected"]) < 1e-8, data
             if x == .55 and not low:

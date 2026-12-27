@@ -1,9 +1,8 @@
-import {height,lerp,clamp} from './world.js'
+import {lerp,clamp} from './world.js'
+import {eye,base,up,rifleDamage} from './combat.js'
+export {eye,base,up}
 
 export const SPEED=800,GRAVITY=9.81
-export const eye=u=>u.hp<=0?.46:u.crouch?1.05:1.62
-export const base=u=>height(u.x,u.z)
-export const up=u=>base(u)+eye(u)
 
 export function flight(start,velocity,seconds){
   return {x:start.x+velocity.x*seconds,z:start.z+velocity.z*seconds,
@@ -31,16 +30,16 @@ function cylinder(x,z,y,dx,dz,dy,radius,low,high){
   return enter<=Math.min(exit,Math.max(lo,hi))?enter:2
 }
 
-export function contact(world,from,to,targets,extra=0,moving=false){
+export function contact(world,from,to,targets,extra=0,moving=false,ignore=null){
   let t=world.trace(from,to,from.y,to.y),hit=null,head=false
   const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y
   for(const u of targets){
-    if(u.hp<=0)continue
+    if(u===ignore||u.hp<=0)continue
     const prev=moving&&u.previous||u
     const x=from.x-prev.x,z=from.z-prev.z,vx=dx+prev.x-u.x,vz=dz+prev.z-u.z
     const r=.335+extra
     if(Math.min(x,x+vx)>r||Math.max(x,x+vx)<-r||Math.min(z,z+vz)>r||Math.max(z,z+vz)<-r)continue
-    const h=base(prev),y=from.y-h,vy=dy+h-base(u),top=eye(u)
+    const h=base(prev)+(prev.lift||0),y=from.y-h,vy=dy+h-base(u)-(u.lift||0),top=eye(u)-(u.lift||0)
     const body=cylinder(x,z,y,vx,vz,vy,r,-extra,top-.2+extra)
     const skull=cylinder(x,z,y,vx,vz,vy,.19+extra,top-.2-extra,top+.2+extra)
     const nearest=Math.min(body,skull)
@@ -52,10 +51,11 @@ export function contact(world,from,to,targets,extra=0,moving=false){
   return {t,hit,head}
 }
 
-export function launch(sim,shooter,yaw,pitch,precisionTarget=null){
+export function launch(sim,shooter,yaw,pitch,execution=false){
   const start={x:shooter.x,y:up(shooter),z:shooter.z},speed=SPEED*Math.cos(pitch)
   const velocity={x:Math.sin(yaw)*speed,y:SPEED*Math.sin(pitch),z:-Math.cos(yaw)*speed}
-  sim.rounds.push({shooter,start,pos:start,velocity,age:0,precisionTarget})
+  // The soldier may change roles before this round lands.
+  sim.rounds.push({shooter,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0})
   sim.emit('shot',{id:shooter.id})
 }
 
@@ -81,30 +81,31 @@ export function advanceRounds(sim,dt){
   const impacts=[]
   let keep=0
   for(const shot of sim.rounds){
-    const {shooter,start,pos,velocity}=shot,guard=shooter.side===2
-    const targets=guard?sim.friendlies:sim.guards
+    const {shooter,player,execution,start,pos,velocity}=shot,guard=shooter.side===2
+    const opponents=guard?sim.friendlies:sim.guards
+    const targets=execution?sim.friendsWithVip:player?sim.combatants:opponents
     shot.age+=dt
     const next=flight(start,velocity,shot.age)
-    const {hit,head,t}=contact(sim.world,pos,next,targets,0,true)
+    const {hit,head,t}=contact(sim.world,pos,next,targets,0,true,shooter)
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
-    suppress(targets,pos,end,start)
+    suppress(opponents,pos,end,start)
     if(t>1&&shot.age<.32&&Math.max(Math.abs(end.x),Math.abs(end.z))<98){
       shot.pos=end
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,start,end,guard,t,hit,head,precisionTarget:shot.precisionTarget})
+    impacts.push({shooter,player,start,end,guard,t,hit,head})
   }
   sim.rounds.length=keep
-  for(const {shooter,start,end,guard,t,hit,head,precisionTarget} of impacts){
+  for(const {shooter,player,start,end,guard,t,hit,head} of impacts){
     sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit})
     if(hit){
-      if(shooter.role==='leader')sim.stats.hits++
-      // Only a real head hit on the assigned guard gets the leader's
-      // headshot damage. Body hits and ordinary squad fire are unchanged.
-      const precision=head&&precisionTarget===hit.id
-      const damage=guard?Math.round(28*sim.dials[2]):shooter.role==='ally'&&!precision?48:head?120:68
-      sim.damage(shooter,hit,damage)
+      if(player){
+        if(hit.side===2)sim.stats.hits++
+        else sim.message('Friendly fire  /  '+hit.name,shooter.side)
+      }
+      const range=Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z)
+      sim.damage(shooter,hit,rifleDamage(range),head)
     }
     if(!guard&&t<=1)sim.soundAt(end,6)
   }

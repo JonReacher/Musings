@@ -37,7 +37,7 @@ export const actions={
   stage:['Stand by','pause','Queue your next order for a synchronized start.','signals'],
   go:['Execute','play','Both squads carry out all orders on standby.','signals'],
   clear:['Cancel standby','close','Clear standby for this selection. Keep planned stops.','signals'],
-  help:['Medic','med','Send the nearest selected soldier to revive a downed ally.','signals']
+  help:['Medic','med','Send a selected soldier who can reach a downed ally in time.','signals']
 }
 export const pages={main:'Quick orders',movement:'Movement',contact:'Engagement',formation:'Formation',signals:'Coordination'}
 for(const k of Object.keys(pages))if(k!=='main')actions['@'+k]=[pages[k],{movement:'route',contact:'cross',formation:'wedge',signals:'radio'}[k],'Open '+pages[k].toLowerCase()+' orders.','menus']

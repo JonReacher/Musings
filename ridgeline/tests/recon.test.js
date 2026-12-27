@@ -71,6 +71,23 @@ test('Overlapping teams share a single map contact and stop reporting casualties
   assert.deepEqual(s.reports,[])
 })
 
+test('The only standing observer stops scanning while attending the leader',()=>{
+  const s=observation(),[a,b]=s.squads[0]
+  beginRecon(s,0,0)
+  const contact=s.reports.find(r=>r.kind==='guard')
+  s.players[0].hp=0
+  a.attending=s.players[0].id
+  b.hp=0
+  s.guards[0].x=-2
+  scanFor(s,1)
+  assert.equal(contact.x,0)
+  assert.equal(contact.time,0)
+  a.attending=null
+  scanFor(s,1)
+  assert.equal(contact.x,-2)
+  assert(contact.time>1)
+})
+
 test('New sightings update the map immediately on scan with limited radio chatter',()=>{
   const s=observation()
   beginRecon(s,0,0)

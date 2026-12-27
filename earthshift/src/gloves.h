@@ -62,10 +62,16 @@ struct Pose {
 struct Mount {
     Pose pose;
     bool valid;
+    // Temporary grip while transferring a cell to or from a tool.
+    Pose transfer;
+    float weight;
 };
 Mount mounts[2];
 void begin() {
-    mounts[0].valid = mounts[1].valid = false;
+    for (auto &m : mounts) {
+        m.valid = false;
+        m.weight = 0;
+    }
 }
 Pose blend(Pose p, const Pose &goal, float weight) {
     if (weight <= 0)
@@ -109,7 +115,14 @@ Pose handlePose(V center, V top, V out, V curl, float radius, float k, float clo
 }
 void grip(V center, V top, V out, V curl, float radius, int side, float scale = 1, float closed = 1,
           float trigger = 0) {
-    mounts[side > 0] = {handlePose(center, top, out, curl, radius, scale, closed, trigger), true};
+    auto &m = mounts[side > 0];
+    m.pose = handlePose(center, top, out, curl, radius, scale, closed, trigger);
+    m.valid = true;
+}
+void transfer(int side, Pose pose, float weight) {
+    auto &m = mounts[side > 0];
+    m.transfer = pose;
+    m.weight = weight;
 }
 // The resting hands follow the torso with small counter-swings at each step.
 // Lowering the gaze brings the back of the gloves into view.
@@ -325,6 +338,8 @@ void drawBody() {
                 p = blend(p, controlPose(t), w / sum);
             }
         }
+        if (m.weight > 0)
+            p = blend(p, m.transfer, m.weight);
         draw(p, side);
     }
 }

@@ -4,7 +4,7 @@
 const char *interiorFS = R"GLSL(#version 300 es
 varying vec3 P,N,C,T;
 uniform vec3 eye,fo;
-uniform sampler2D noiseT,fontT,skyT,materialT;
+uniform sampler2D noiseT,fontT,materialT;
 uniform highp sampler3D volumeT;
 uniform float closeUp,tape,outside,time,rich,torch,branch,powerDip;
 uniform vec4 power;
@@ -95,19 +95,6 @@ void main(){
     if(dot(n,v)<0.)n=-n;
     nv=clamp(dot(n,v),0.,1.);
     vec3 an=abs(n);
-    if(m==8.){
-        vec2 sky=(uv-.5)*vec2(1.,an.z>.5?.63:.79)+.5;
-        sky+=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)*.062;
-        vec3 env=texture(skyT,clamp(sky,.001,.999)).rgb;
-        vec3 film=texture(noiseT,uv*vec2(2.,1.)).rgb;
-        float rim=max(abs(uv.x-.5),abs(uv.y-.5))*2.;
-        float scratches=.18*(1.-smoothstep(.012,.109,film.b));
-        float frost=.17*pow4(rim)*rim;
-        float streak=.11*pow4(1.-nv)*smoothstep(.16,.58,film.r);
-        gl_FragColor=vec4(env*vec3(.95,1.,1.03)+vec3(.003,.008,.015)+
-             vec3(.58,.73,.88)*(scratches+frost*film.r+.021*film.r+streak),1.);
-        return;
-    }
     float focus=torch*smoothstep(.844,.974,dot(-v,fo))/(.69+.28*dist*dist);
     if(m==21.||m==22.){
         gl_FragColor=vec4(crop(m,uv,live,focus),1.);
@@ -118,13 +105,6 @@ void main(){
     vec3 grain=texture(noiseT,st*.69).rgb-.5;
     float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
     float oc=1.;
-#ifndef OPAQUE
-    if(m==6.){
-        float r=length((uv-.5)*2.)+.92*grain.x+.18*grain.g;
-        if(r>.88)discard;
-        c*=.66+grain.g*.69+grain.x*.51+abs(r-.38)*.94;
-    }
-#endif
     if(m==5.)c*=mix(1.,.11,step(.5,fract((st.x+st.y)*6.)));
     vec2 region=m==1.?vec2(.5,0.):m==2.?vec2(.5):m==13.?vec2(0.,.5):vec2(0.);
     vec2 at=uv;
@@ -247,7 +227,6 @@ void main(){
         oc*=.985-.107*pow4(fold);
         spec=.048;
     }
-    if(m==6.)spec=0.;
     vec3 color=shoulder((c*light+specular*spec+tint*rim*(.014+.041*paint.g))*oc);
     float z0=8.*floor(eye.z/8.);
     color=mix(color,tint*.231,dist/(85.+dist));

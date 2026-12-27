@@ -1,6 +1,7 @@
 import {$,ico,key,logo,esc} from './ui.js'
 import {Chart,ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
-import {modes,leaders,names,roes,groups,groupOf,lookPoint,activeRule} from './sim.js'
+import {MAX_HP} from './combat.js'
+import {modes,leaders,roes,groups,groupOf,lookPoint,activeRule} from './sim.js'
 import {dist,dist2,pos,bearing,clamp,PI} from './world.js'
 import {actions,unavailable,MAX_STOPS,routeRule,stagedLabel,sameRoute,selectedPairs,squadRoutes,canChangeStop} from './orders.js'
 import {livePairs} from './commands.js'
@@ -44,11 +45,11 @@ export function stickMove(p,x,z,dt){
   return pos(clamp(p.x+x*speed,-79,79),clamp(p.z+z*speed,-79,79))
 }
 function unitNames(sim,side,k){
-  return names[side].slice(k*2,k*2+2).map((name,i)=>{
-    const hp=clamp(sim.squads[side][2*k+i].hp,0,100)
-    const color=hp<35?'low':hp<65?'mid':''
-    const id=sim.sync[side].assignments[2*k+i]
-    return `<span class="tm-member ${color}">${name}${id?`<b class="tm-id">${id}</b>`:''} <span class="tm-hp" aria-label="${hp} health"><i style="width:${hp}%"></i></span>${hp<=0?ico('med',13):''}</span>`
+  return sim.squads[side].slice(k*2,k*2+2).map(({name,hp,dead,slot})=>{
+    const percent=100*clamp(hp/MAX_HP,0,1)
+    const color=percent<35?'low':percent<65?'mid':''
+    const id=hp>0&&sim.sync[side].assignments[slot]
+    return `<span class="tm-member ${color}">${esc(name)}${id?`<b class="tm-id">${id}</b>`:''} <span class="tm-hp" aria-label="${hp} health"><i style="width:${percent}%"></i></span>${dead?'KIA':hp<=0?ico('med',13):''}</span>`
   }).join('')
 }
 function partnerPanel(sim,side){
@@ -106,6 +107,7 @@ export function nearestGuard(sim,p){
 export function friendlyIcon(sim,side,p){
   let nearest=1.62**2,group=-1
   for(const u of sim.squads[side]){
+    if(u.dead)continue
     const d=dist2(u,p)
     if(d<nearest){nearest=d;group=groupOf(u)+1}
   }
@@ -422,7 +424,13 @@ export class MapUI{
     const objective=sim.release?sim.releaseLabel():!sim.saved?(sim.map.teamRescue?'Free the scout':'Free the prisoner'):sim.escort===null?'Collect prisoner':'Reach extraction'
     const distance=Math.round(dist(player,sim.saved&&sim.escort===null?sim.prisoner:sim.objective()))
     const guards=sim.reports.filter(r=>r.kind==='guard').length
-    this.html('objective',`${ico(sim.saved&&sim.escort!==null?'flag':'target',19)}<strong>${objective} · ${distance} m</strong>${sim.reports.length?`<span class="tm-intel">${ico('eye',17)} ${guards} seen</span>`:''}`)
+    // Planning runs in real time. Keep the scout's warning visible while
+    // a route is being drawn, even if a command receipt fills the header.
+    const risk=sim.execution
+    if(risk){
+      const warning=risk.pinned?'Guard pinned':sim.map.teamRescue?'Scout at risk':'Prisoner at risk'
+      this.html('objective',`${ico('target',19)}<strong><span class="${risk.pinned?'orange':'red'}">${warning} · ${Math.ceil(risk.remaining-1e-8)} s</span></strong>`)
+    }else this.html('objective',`${ico(sim.saved&&sim.escort!==null?'flag':'target',19)}<strong>${objective} · ${distance} m</strong>${sim.reports.length?`<span class="tm-intel">${ico('eye',17)} ${guards} seen</span>`:''}`)
     this.html('live',!player.hp?'<b class="red">Leader down</b>':sim.alertUntil>sim.time?'<b class="red">Contact</b>':'Live')
     this.describe(sim,side,group,pad,pairs)
     this.drawChart(sim,side,group,pad,pairs)

@@ -117,6 +117,7 @@ function intel(c,sim,side){
     const tag=visibleID(sim,side,g)
     if(!tag&&!g.known)continue
     seen.add(g.id)
+    if(sim.execution?.id===g.id)ring(c,X(g.x),X(g.z),22,sim.execution.pinned?GOLD:FOE,4)
     if(!tag){guard(c,g,g.yaw);continue}
     const x=X(g.x),z=X(g.z)
     c.save()
@@ -230,7 +231,7 @@ export class Chart {
         for(const a of sim.squads[i]){
           const x=X(a.x),z=X(a.z)
           ring(c,x,z,8,'#081c1b',2,a.hp?col:FOE)
-          label(c,x,z+.5,a.hp?Math.floor(a.slot/2)+1:'+','#0c1717','center','600 15px Condensed',false)
+          label(c,x,z+.5,a.dead?'×':a.hp?Math.floor(a.slot/2)+1:'+','#0c1717','center','600 15px Condensed',false)
         }
         if(side===i)ring(c,X(p.x),X(p.z),20,col,2)
         arrow(c,X(p.x),X(p.z),p.yaw,col,1.37)

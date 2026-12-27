@@ -35,7 +35,7 @@ function stroke(overrides, expected) {
     controls.dy = 9;
     controls.poll(0);
     controls.feed();
-    assert.equal(original[3], expected * 9, 'mouse or touch moved in the wrong direction');
+    assert.equal(original[3], expected * 9, 'mouse moved in the wrong direction');
     assert.equal(original[5], expected, 'arrow key moved in the wrong direction');
     assert.equal(controller[4], -32767 * expected, 'right stick moved in the wrong direction');
 }
@@ -48,3 +48,18 @@ for (const invert of [true, false]) {
     for (let tuning = 0; tuning < 3; ++tuning) stroke({ tuning }, 1);
 }
 console.log('Inverted camera, isolator, receiver and case axes passed.');
+// A browser without pointer lock still needs a live, aimable viewfinder.
+app.settings.drag = true;
+app.s = {};
+controls.clear();
+controls.mouseDown({ button: 2, preventDefault() {} });
+controls.mouseMove({ movementX: 5, movementY: 10 });
+controls.feed();
+assert.equal(original[6], 4);
+assert.deepEqual(original.slice(2, 4), [9, 18]);
+controls.mouseUp({ button: 2 });
+controls.mouseMove({ movementX: 2, movementY: 3 });
+controls.feed();
+assert.equal(original[6], 0);
+assert.deepEqual(original.slice(2, 4), [0, 0]);
+console.log('Rear sight drag and release without pointer lock passed.');

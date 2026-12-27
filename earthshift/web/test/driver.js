@@ -6,6 +6,16 @@ window.shiftEngineForTests = async function () {
     return { ...engine, canvas, state: telemetry(engine.game) };
 };
 
+const specimens = [
+    ['Sweet basil', 'Chives', 'Strawberry · Seascape', 'Strawberry · Tristar', 'Spearmint', 'Calendula'],
+    ['', 'Cygnus', 'Ursa Major', 'Orion', 'Cassiopeia', 'Lyra'],
+];
+const catalogue = (s) => specimens[s.choice - 1] || [];
+const surveyName = (s) => (s.choice === 1 ? 'Seed list' : 'Sky survey');
+const listCount = (s) => catalogue(s).filter((n, i) => n && s.survey & (1 << i)).length;
+const surveyTotal = (s) => (s.choice === 1 ? 6 : 5);
+const surveyCount = (s) => listCount(s) + ' / ' + surveyTotal(s);
+
 // Advance the real game through its browser input API. No teleporting,
 // fixture activation calls or writes to game memory.
 window.runShiftTests = async function (capture) {
@@ -67,7 +77,8 @@ window.runShiftTests = async function (capture) {
             stage: state.stage,
             position: [state.x, state.y, state.z],
             look: [state.yaw, state.pitch],
-            target: state.target,
+            battery: [state.charge, state.spare, state.pack, state.collected],
+            filter: [state.drawer, state.folds, state.shoeX, state.shoeZ],
             aim: state.aim,
             tool: state.tool,
             work: state.work,
@@ -107,14 +118,12 @@ window.runShiftTests = async function (capture) {
     async function checkWorklet(rate) {
         const ctx = new OfflineAudioContext(2, rate / 4, rate);
         if (rate === 32000) {
-            // Survey replies, touchdown, locker, rover and recovered tapes.
-            for (let id = 7; id <= 15; id++) {
-                const clip = await ctx.decodeAudioData(decode64(embedded['lin' + id]).buffer);
-                check(
-                    clip.duration > 1 && clip.getChannelData(0).some((v) => Math.abs(v) > 0.01),
-                    'empty radio clip ' + id
-                );
-            }
+            check(!Object.keys(embedded).some((name) => /^lin[0-9]/.test(name)), 'narration included');
+            const score = await ctx.decodeAudioData(decode64(embedded.approach).buffer);
+            check(
+                score.duration > 1 && score.getChannelData(0).some((x) => Math.abs(x) > 0.01),
+                'landing score unavailable'
+            );
         }
         const url = URL.createObjectURL(new Blob([embedded.worklet], { type: 'text/javascript' }));
         try {
@@ -167,7 +176,7 @@ window.runShiftTests = async function (capture) {
         if (canvas.width !== w) canvas.width = w;
         if (canvas.height !== h) canvas.height = h;
         const rendered = name === 'crew-photo' ? game.crewPhoto(w, h) : game.draw(w, h, 0);
-        // Preparing the surface can grow WASM memory on first use.
+        // A first draw can grow WASM memory.
         state.refresh();
         check(Number.isFinite(state.x) && state.tasks.length, name + ' lost telemetry');
         check(rendered === expectedHeight, name + ' render height was ' + rendered);
@@ -189,7 +198,7 @@ window.runShiftTests = async function (capture) {
         frameCount++;
     }
 
-    // Aim by feedback from visor projection, with stick dead zones and inertia
+    // Aim by feedback from world-space projection, with stick dead zones and inertia
     // left intact. Keep gamepad steering separate from relative mouse motion.
     function steer(task) {
         const stick = (d) => Math.sign(d) * Math.min(1, 0.13 + 3 * Math.abs(d));
@@ -230,13 +239,16 @@ window.runShiftTests = async function (capture) {
         }
         check(distance(x, z) < 0.1, 'could not walk to ' + x + ', ' + z);
     }
-    // The same checklist drives the scanner and the visor. A route may
-    // service equipment out of order or choose either expansion.
-    function guide(...expected) {
-        const { target, title, text } = nextJob(state);
-        check(expected.includes(target) && title && text, 'locator ' + target + ', expected ' + expected);
-        const p = state.project(target);
-        check(p && p.every(Number.isFinite) && p[3] > 0, 'invalid locator bearing for ' + target);
+    // Marker IDs are used only by this driver. There is no checklist,
+    // on-screen reticle, automatic tool selection or next-task oracle.
+    function checkGeometry(...objects) {
+        for (const id of objects) {
+            const point = state.project(id);
+            check(
+                point && point.every(Number.isFinite) && point[3] > 0,
+                'invalid physical position for ' + id
+            );
+        }
     }
     function aim(task) {
         look(task);
@@ -255,13 +267,23 @@ window.runShiftTests = async function (capture) {
         wait(0.5);
         check(state.tool === id && state.shown === id, 'failed to equip ' + id);
     }
+    const sight = { flags: key.focus, lt: 255 };
+    const trigger = { flags: key.focus | key.use, lt: 255, rt: 230 };
     function repair(bay) {
         tool(ARC);
         look(32 + bay);
-        check(!state.fixed[bay] && state.arcTarget === bay, 'no ARC lock in bay ' + bay);
-        if (!controller && !bay) frame('arc-lock');
+        check(!state.fixed[bay] && state.arcTarget === -1, 'hip fire acquired a receiver');
+        const before = state.charge;
         tap();
-        check(state.fixed[bay] && state.ack > 0, 'failed ARC pulse in bay ' + bay);
+        check(state.charge === before && !state.fixed[bay], 'hip fire discharged');
+        if (!controller && !bay) frame('arc-low');
+        wait(0.52, sight);
+        check(state.arcTarget === bay, 'no optical contact in bay ' + bay);
+        if (!controller) frame('arc-' + bay);
+        tick(trigger);
+        check(state.fixed[bay] && state.ack > 0 && state.charge === before - 1, 'failed IR pulse ' + bay);
+        wait(0.55, trigger);
+        check(state.charge === before - 1, 'held trigger repeated a pulse');
         wait(0.5);
         tool(0);
     }
@@ -311,7 +333,7 @@ window.runShiftTests = async function (capture) {
     }
 
     function serviceDock() {
-        game.config(2, 0, 1, 68, 0.65, 0.4, true);
+        game.config(2, 0, 1, 68, 0.65, 1.05, true);
         game.start(false, 0);
         state.portrait = false;
         wait(0.4);
@@ -331,9 +353,9 @@ window.runShiftTests = async function (capture) {
         if (!controller) {
             game.config(0, 0, 1, 68, 0, 0, false);
             frame('eco', 480);
-            game.config(1, 1, 1, 68, 0.65, 0.4, true);
+            game.config(1, 1, 1, 68, 0.65, 1.05, true);
             frame('balanced', 360, 900, 620);
-            game.config(2, 0, 1, 68, 0.65, 0.4, true);
+            game.config(2, 0, 1, 68, 0.65, 1.05, true);
             frame('dock');
             wait(3.6, { z: 1 });
             check(state.bay === 0 && state.z <= 7.41, 'walked through sealed hatch');
@@ -372,16 +394,19 @@ window.runShiftTests = async function (capture) {
             check(state.tool === SCANNER, 'next tool failed to wrap');
             tool(0);
         }
-        guide(DUST1);
+        checkGeometry(DUST1);
         locked(EGRESS);
         check(!state.cycle && !state.outside, 'airlock bypassed station interlock');
         aim(DUST1);
         tap();
-        check(!state.tasks[DUST1] && state.notice > 0, 'dust cleared without vacuum');
+        check(!state.tasks[DUST1] && !state.working, 'dust cleared without vacuum');
         tool(ARC);
         aim(DUST1);
         tap();
-        check(!state.fixed.some(Boolean) && !state.tasks[DUST1], 'ARC miss changed equipment');
+        check(
+            !state.fixed.some(Boolean) && !state.tasks[DUST1] && state.charge === 4,
+            'ARC fired without using the rear sight'
+        );
         tool(0);
 
         tap({ flags: key.kit, button: pad.view });
@@ -416,19 +441,19 @@ window.runShiftTests = async function (capture) {
         tap();
         check(state.amps === 0, 'breaker operated out of reach');
         operate(DUST1);
-        guide(DUST2);
+        checkGeometry(DUST2);
         walk(0, 2.58);
         operate(DUST2);
-        guide(DUST3);
+        checkGeometry(DUST3);
         walk(0, 4.73);
         operate(DUST3);
-        guide(TEN);
+        checkGeometry(TEN);
 
         walk(-1.55, 4.78);
         aim(SIX);
         game.setPhoto(true, 1);
         tap();
-        check(!state.amps && state.target < 0, 'photo mode operated equipment');
+        check(!state.amps && !state.working, 'photo mode operated equipment');
         if (!controller) frame('viewfinder');
         game.setPhoto(false, 0);
         wait(0.35);
@@ -450,28 +475,38 @@ window.runShiftTests = async function (capture) {
         operate(TEN);
         operate(FOURTEEN);
         check(state.amps === 30 && !state.stage, 'overload passed');
-        guide(SIX);
+        checkGeometry(SIX);
         aim(SIX);
         tap();
         check(state.amps === 24 && !state.stage, 'power interlock failed');
-        guide(32); // Dock terminal receiver
+        checkGeometry(32); // Dock terminal receiver
         walk(0, 5.36);
         repair(0);
         check(state.stage === 1, 'dock not restored');
-        guide(GATE0);
+        checkGeometry(GATE0);
         hatch(0);
     }
 
     function airPlant() {
+        walk(0, 9.73);
+        walk(1.912, 9.78);
+        look(48);
+        check(state.pack === 1, 'shelf cell inaccessible');
+        if (!controller) frame('battery-shelf');
+        remember();
+        tap();
+        check(state.collected === 2 && state.spare === state.packs[1], 'shelf pickup failed');
+        resume(1);
+        check(!state.spare && !state.collected, 'uncommitted cell leaked into earlier shift');
         walk(0, 12.37);
-        guide(COVER);
+        checkGeometry(COVER);
         look(FILTER1);
         check(state.aim !== FILTER1, 'intake in reach across aisle');
         walk(-1.33, 12.64);
         aim(COVER);
         tap();
         wait(0.3);
-        check(!state.tasks[COVER] && state.notice > 0, 'cover opened without driver');
+        check(!state.tasks[COVER] && !state.working, 'cover opened without driver');
         tool(DRIVER);
         aim(COVER);
         tap();
@@ -486,20 +521,70 @@ window.runShiftTests = async function (capture) {
         operate(COVER);
         tool(BRUSH);
         for (const task of [FILTER1, FILTER2, FILTER3]) {
-            guide(task);
+            checkGeometry(task);
             operate(task);
         }
         tool(0);
         walk(-1.56, 12.64);
-        guide(CASSETTE);
+        checkGeometry(CASSETTE);
+        aim(CASSETTE);
+        tap();
+        wait(2.5);
+        check(
+            state.drawer === 1 && !state.done(CASSETTE) && state.folds === 0,
+            'an open drawer cleaned or shut itself'
+        );
+        look(50);
+        if (!controller) frame('filter-open');
+        aim(CASSETTE);
+        tap();
+        wait(0.7);
+        check(!state.drawer && !state.done(CASSETTE) && state.deltaP > 150, 'dirty cartridge passed');
+        aim(CASSETTE);
+        tap();
+        wait(0.7);
+        tool(VACUUM);
+        look(51);
+        tap();
+        wait(0.9);
+        const cleaned = state.folds;
+        check(cleaned > 0 && cleaned < 16 && state.working, 'stationary nozzle cleared too much');
+        if (!controller) frame('filter-suction');
+        look(57);
+        wait(0.25);
+        tool(0);
+        look(50);
+        if (!controller) frame('filter-partial');
+        check(state.folds > cleaned && state.folds < 65535 && !state.working, 'nozzle did not move');
+        const partialFilter = state.folds;
+        remember();
+        resume(1);
+        check(state.folds === partialFilter && state.drawer === 1, 'lost open filter on resume');
+        walk(0, 12.64);
+        walk(-1.42, 12.64);
+        tool(VACUUM);
+        look(51);
+        tap();
+        for (let i = 0; i < 16; i += 3) {
+            look(51 + i);
+            wait(0.28);
+        }
+        check(
+            state.folds === 65535 && !state.working && !state.done(CASSETTE),
+            'incomplete sweep or automatic latching'
+        );
+        tool(0);
+        look(50);
+        if (!controller) frame('filter-clear');
         operate(CASSETTE);
+        check(!state.drawer && state.deltaP === 31, 'sealed clean filter pressure');
         walk(1.38, 12.61);
         tool(WRENCH);
-        guide(FITTING);
+        checkGeometry(FITTING);
         operate(FITTING);
         tool(0);
         walk(1.25, 11.1);
-        guide(VALVE);
+        checkGeometry(VALVE);
         aim(VALVE);
         wait(0.28, { flags: key.use, rt: 230 });
         const before = state.yaw;
@@ -527,7 +612,7 @@ window.runShiftTests = async function (capture) {
         walk(-1.84, 14.62);
         operate(PLUG);
         check(state.stage === 1, 'LAN connected with failed router');
-        guide(33); // Air plant router
+        checkGeometry(33); // Air plant router
         walk(0, 12.36);
         repair(1);
         check(state.stage === 2, 'air plant not restored');
@@ -553,14 +638,27 @@ window.runShiftTests = async function (capture) {
         check(state.pages[0] === 2, 'LOG did not open');
         walk(0, 6.85);
         walk(0, 13.42);
-        guide(GATE0 + 1);
+        checkGeometry(GATE0 + 1);
         hatch(1);
     }
 
     function operations() {
+        walk(0, 17.93);
+        walk(1.95, 17.9);
+        look(49);
+        tap();
+        check(state.pack < 0 && !state.spare, 'collected a cell through the desk');
+        tap({ flags: key.crouch, button: pad.crouch });
+        wait(0.6);
+        look(49);
+        check(state.pack === 2, 'desk cell out of reach when crouched');
+        if (!controller) frame('battery-desk');
+        tap();
+        check(state.collected === 4 && state.spare === state.packs[2], 'desk pickup failed');
+        tap({ flags: key.crouch, button: pad.crouch });
         walk(0, 20.11);
         walk(-1.48, 19.15);
-        guide(34); // Operations antenna
+        checkGeometry(34); // Operations antenna
         look(GARDEN);
         tap();
         wait(1.6);
@@ -573,7 +671,7 @@ window.runShiftTests = async function (capture) {
         check(!state.tasks[RELAY], 'short dragged stroke closed isolator');
         operate(RELAY);
         repair(2);
-        guide(TUNE);
+        checkGeometry(TUNE);
         walk(1.43, 19.15);
         for (let i = 1; i <= 4; ++i) {
             aim(TUNE);
@@ -591,7 +689,7 @@ window.runShiftTests = async function (capture) {
             }
         }
         check(state.done(TUNE) && state.stage === 2, 'no carrier lock');
-        guide(GARDEN, RADIO);
+        checkGeometry(GARDEN, RADIO);
         if (!controller) frame('lock');
         const choice = controller ? 2 : 1;
         const selected = controller ? RADIO : GARDEN;
@@ -607,14 +705,14 @@ window.runShiftTests = async function (capture) {
             'selection was reversible'
         );
         walk(0, 23);
-        guide(GATE0 + 2);
+        checkGeometry(GATE0 + 2);
         hatch(2);
     }
 
     function expansion() {
         const choice = controller ? 2 : 1;
         walk(0, 28.49);
-        guide(COMMISSION);
+        checkGeometry(COMMISSION);
         tool(SCANNER);
         look(FIELD + 1);
         tap();
@@ -627,12 +725,12 @@ window.runShiftTests = async function (capture) {
         walk(0, 26.28);
         walk(-1.28, 25.98);
         operate(COMMISSION);
-        guide(START);
+        checkGeometry(START);
         walk(0, 26.28);
         walk(0, 28.49);
         operate(START);
         check(state.stage === 4 && state.complete, 'shift incomplete');
-        guide(EGRESS);
+        checkGeometry(EGRESS);
         remember();
         walk(0, 25.28);
         look(START);
@@ -678,7 +776,7 @@ window.runShiftTests = async function (capture) {
         tap();
         check(!state.survey && state.specimen === 3, 'transmitted without scanner');
         tool(SCANNER);
-        guide(FIELD + first);
+        checkGeometry(FIELD + first);
         game.setPhoto(true, 0);
         tap();
         check(state.specimen === -1 && !state.survey, 'photograph counted as observation');
@@ -705,18 +803,18 @@ window.runShiftTests = async function (capture) {
         }
         for (let i = first; i < 6; i++) {
             if (i === 3) continue;
-            guide(FIELD + i);
+            checkGeometry(FIELD + i);
             record(i);
         }
         check(state.survey === (garden ? 63 : 62) && listCount(state) === total, 'incomplete catalogue');
-        guide(EGRESS);
+        checkGeometry(EGRESS);
         remember();
         resume(3);
     }
 
     function locked(task) {
         look(task);
-        check(state.target === task && !state.enabled && state.aim !== task, 'bad interlock ' + task);
+        check(state.aim !== task, 'bad interlock ' + task);
         tap();
         check(!state.tasks[task], 'operated locked equipment ' + task);
     }
@@ -788,7 +886,7 @@ window.runShiftTests = async function (capture) {
             walk(4.8, -4);
             walk(0, -2.2);
         }
-        guide(FUSE);
+        checkGeometry(FUSE);
         walk(2, -11.75);
         look(GROUND);
         if (!controller) frame('rack', 720, 1280, 720);
@@ -801,7 +899,7 @@ window.runShiftTests = async function (capture) {
         walk(2.55, -12.04);
         aim(FUSE);
         tap();
-        check(!state.tasks[FUSE] && state.notice > 0, 'opened cover without driver');
+        check(!state.tasks[FUSE] && !state.working, 'opened cover without driver');
         tool(DRIVER);
         aim(FUSE);
         tap();
@@ -810,7 +908,7 @@ window.runShiftTests = async function (capture) {
         remember();
         resume(0);
         check(state.outside && !state.tasks[FUSE] && !state.shield && !state.flight, 'unsafe EVA checkpoint');
-        guide(FUSE);
+        checkGeometry(FUSE);
         walk(2, -11.74);
         walk(2.52, -12.04);
         tool(DRIVER);
@@ -822,15 +920,15 @@ window.runShiftTests = async function (capture) {
         check(state.shield > 0 && state.shield < 1, 'shield skipped travel');
         wait(0.6);
         check(state.shield === 1, 'shield failed to open');
-        guide(GROUND);
+        checkGeometry(GROUND);
 
         walk(2, -12.04);
         aim(GROUND);
         tap();
-        check(!state.tasks[GROUND] && state.notice > 0, 'ground accepted driver');
+        check(!state.tasks[GROUND] && !state.working, 'ground accepted driver');
         tool(WRENCH);
         operate(GROUND);
-        guide(BEACON);
+        checkGeometry(BEACON);
         tool(0);
         walk(1.43, -12.04);
         aim(BEACON);
@@ -844,7 +942,7 @@ window.runShiftTests = async function (capture) {
         tap();
         wait(0.5);
         check(state.flight > 0.5 && state.aim !== BEACON, 'beacon retriggered');
-        guide(CRAFT);
+        checkGeometry(CRAFT);
         remember();
         game.pause(true);
         wait(0.6);
@@ -871,7 +969,7 @@ window.runShiftTests = async function (capture) {
         return m;
     }
     function landing() {
-        guide(CRAFT);
+        checkGeometry(CRAFT);
         walk(1.5, -10.45);
         walk(4.2, -10.45);
         walk(4.6, -16.2);
@@ -891,13 +989,13 @@ window.runShiftTests = async function (capture) {
         if (!controller) frame('descent', 720, 1280, 720);
         followCraft(34);
         check(!state.rangeOpen, 'early range clearance');
-        guide(INGRESS);
+        checkGeometry(INGRESS);
         check(state.motor > 0 && lastSound & (1 << 14), 'no touchdown feedback');
         wait(1.2);
         if (hz === 15) {
-            game.config(0, 1, 1, 68, 0.65, 0.4, true);
+            game.config(0, 1, 1, 68, 0.65, 1.05, true);
             frame('landed-eco', 360, 640, 360);
-            game.config(2, 0, 1, 68, 0.65, 0.4, true);
+            game.config(2, 0, 1, 68, 0.65, 1.05, true);
         }
         game.setPhoto(false, 0);
         check(state.rangeOpen, 'range stayed closed after landing');
@@ -935,7 +1033,7 @@ window.runShiftTests = async function (capture) {
         tap();
         wait(0.6);
         check(state.driving && state.departed && !state.tool && !state.speed, 'failed to board Pip');
-        guide(driveTarget(state.destination));
+        checkGeometry(state.destination === 3 ? INGRESS : RIM + state.destination);
     }
 
     // Follow clear approaches between boulders. Steer toward the next
@@ -993,7 +1091,7 @@ window.runShiftTests = async function (capture) {
             tap();
             wait(0.5);
             check(state.tuning === i && state.approach === 1, 'did not reach console');
-            check(nextJob(state).target === -1, 'locator obscures receiver');
+            check(state.aim === -1 && !state.tool, 'equipment obscures receiver');
         }
         enter();
         if (!controller) frame(['bright-rim', 'split-peak', 'keel-basin'][i]);
@@ -1003,7 +1101,7 @@ window.runShiftTests = async function (capture) {
             remember();
             tap();
             wait(0.45);
-            check(state.tuning < 0 && !state.contacts, 'cancelled alignment earned a tape');
+            check(state.tuning < 0 && !state.contacts, 'cancelled alignment acquired a link');
             enter();
             wait(0.24, { x: 1 });
             check(state.blipX > dial + 0.1, 'dial did not move');
@@ -1040,16 +1138,16 @@ window.runShiftTests = async function (capture) {
         wait(1.3);
         check(state.tuning < 0 && !state.approach, 'stuck at console');
         look(task);
-        const previous = state.replay;
+        const previous = state.meterReads;
         tap();
         check(
-            state.replay === previous + 1 && state.replaySite === i && state.tuning < 0,
-            'tape replay failed'
+            state.meterReads === previous + 1 && state.meterSite === i && state.tuning < 0,
+            'receiver measurement failed'
         );
     }
 
     function roverTrip() {
-        guide(PIP);
+        checkGeometry(PIP);
         walk(5.1, -8);
         look(PIP);
         tap();
@@ -1070,9 +1168,9 @@ window.runShiftTests = async function (capture) {
         }
         board();
         tap({ flags: key.scan, button: pad.scan });
-        guide(RIM + 1);
+        checkGeometry(RIM + 1);
         for (let i = 0; i < 3; i++) tap({ flags: key.scan, button: pad.scan });
-        guide(RIM);
+        checkGeometry(RIM);
 
         wait(0.6, { z: -1 });
         check(state.speed < -1, 'reverse failed');
@@ -1113,7 +1211,7 @@ window.runShiftTests = async function (capture) {
         ];
         for (let i = 0; i < 3; i++) {
             drive(legs[i]);
-            guide(RIM + i);
+            checkGeometry(RIM + i);
             const exit = [state.x, state.z];
             // Walk around the front wheel to the station-facing panel.
             const nose = [state.x + 2.5 * Math.sin(state.heading), state.z + 2.5 * Math.cos(state.heading)];
@@ -1128,17 +1226,17 @@ window.runShiftTests = async function (capture) {
             if (i === 1) {
                 remember();
                 resume(0);
-                check(fieldCount(state) === 2, 'lost recovered tapes');
+                check(state.contacts === 3, 'lost calibrated receivers');
             }
-            guide(PIP);
+            checkGeometry(PIP);
             walk(...nose);
             walk(...exit);
             board();
         }
-        guide(INGRESS);
+        checkGeometry(INGRESS);
         drive(legs[3]);
-        check(state.distance > 420 && fieldCount(state) === 3, 'incomplete rover circuit');
-        guide(CREW);
+        check(state.distance > 420 && state.contacts === 7, 'incomplete rover circuit');
+        checkGeometry(CREW);
         walk(-4.6, -2.2);
         walk(-4.6, -10.35);
         walk(0.9, -10.35);
@@ -1158,7 +1256,7 @@ window.runShiftTests = async function (capture) {
         );
         state.portrait = true;
         walk(4.65, -17);
-        guide(INGRESS);
+        checkGeometry(INGRESS);
         walk(4.2, -10.35);
         walk(1.5, -10.35);
         walk(0.25, -7);
@@ -1218,17 +1316,160 @@ window.runShiftTests = async function (capture) {
                 state.doors.every((v) => v === 1),
             'station lost power after EVA'
         );
-        guide(EGRESS);
-        for (let section = 0; section <= 4; ++section)
-            check(
-                work(state, section).every((row) => row[0]),
-                'unfinished checklist in section ' + section
-            );
+        checkGeometry(EGRESS);
+        for (const id of [
+            DUST1,
+            DUST2,
+            DUST3,
+            TEN,
+            FOURTEEN,
+            FILTER1,
+            FILTER2,
+            FILTER3,
+            VALVE,
+            RELAY,
+            state.choice === 1 ? GARDEN : RADIO,
+            START,
+            COVER,
+            CASSETTE,
+            FITTING,
+            PLUG,
+            TUNE,
+            COMMISSION,
+            GATE0,
+            GATE0 + 1,
+            GATE0 + 2,
+            FUSE,
+            GROUND,
+            BEACON,
+        ])
+            check(state.done(id), 'incomplete machinery ' + id);
+        check(
+            state.fixed.every(Boolean) && state.contacts === 7 && state.folds === 65535,
+            'lost controller, radio or filter state'
+        );
         if (!controller) frame('home');
         // Footfalls, tool rejection, thread, ratchet, touchdown and beacon.
         for (const id of [1, 7, 11, 12, 14, 19]) check(outdoorEvents & (1 << id), 'missing EVA sound ' + id);
     }
 
+    function batteries(padOnly) {
+        controller = padOnly;
+        hz = padOnly ? 15 : 30;
+        route = 'Spare packs ' + (padOnly ? 'gamepad' : 'mouse');
+        events = outdoorEvents = peak = 0;
+        game.config(2, 0, 1, 68, 0.55, 1.05, true);
+        const capacities = [0, 0, 0, 0, 0];
+        for (let i = 0; i < 5; ++i) {
+            game.start(false, 0, i);
+            tick();
+            for (const n of state.packs) capacities[n]++;
+        }
+        check(capacities.join() === '0,0,3,9,3', 'bad charge distribution');
+        game.start(false, 0, 0);
+        wait(0.5);
+        frame('battery-start');
+        check(state.charge === 4 && !state.spare && !state.collected, 'starting cell');
+        walk(1.93, 2.38);
+        tap({ flags: key.crouch, button: pad.crouch });
+        wait(0.6);
+        look(47);
+        tap();
+        check(state.pack === -1 && !state.spare, 'collected through an obstruction');
+        walk(1.93, 3.08);
+        look(47);
+        check(state.pack === 0, 'dock spare out of reach');
+        if (!controller) frame('battery-dock');
+        tap();
+        check(state.spare === 3 && state.collected === 1 && state.charge === 4, 'failed pickup');
+        wait(0.42);
+        if (!controller) frame('battery-in-hand');
+        wait(0.56);
+        tap({ flags: key.crouch, button: pad.crouch });
+        tool(ARC);
+        tap({ flags: key.swap, button: pad.accept });
+        check(state.charge === 4 && state.spare === 3 && !state.exchange, 'discarded a live cell');
+        for (let i = 3; i >= 0; --i) {
+            wait(0.44, sight);
+            wait(0.58, trigger);
+            check(state.charge === i && !state.fixed[0], 'incorrect charge after missed pulse ' + i);
+        }
+        wait(0.45);
+        if (!controller) frame('battery-empty');
+        remember();
+        resume(0);
+        check(!state.charge && state.spare === 3 && state.collected === 1, 'restored spent charge');
+        walk(0, 4.72);
+        tool(ARC);
+        look(32);
+        wait(0.48, sight);
+        tick(trigger);
+        check(!state.fixed[0] && !state.pulse && !state.charge, 'fifth shot from empty pack');
+        tick();
+        tap({ flags: key.swap, button: pad.accept });
+        wait(0.11);
+        if (!controller) frame('battery-swap');
+        check(state.charge === 3 && !state.spare && state.exchange > 0, 'pack exchange failed');
+        wait(0.37, sight);
+        tick(trigger);
+        check(!state.fixed[0] && state.charge === 3, 'fired during exchange');
+        wait(0.5, sight);
+        tick(trigger);
+        check(state.fixed[0] && state.charge === 2, 'replacement pack did not work');
+        wait(0.48, sight);
+        // A second pulse at an already restored port still drains a cell.
+        tick(trigger);
+        check(state.charge === 1 && state.fixed[0], 'spent pulse returned to pack');
+        wait(0.48, sight);
+        tick(trigger);
+        wait(0.48, sight);
+        tick(trigger);
+        check(!state.charge && !state.pulse, 'three-use replacement exceeded its rating');
+        tool(0);
+        walk(1.93, 3.08);
+        tap({ flags: key.crouch, button: pad.crouch });
+        wait(0.55);
+        look(47);
+        tap();
+        check(state.pack < 0 && !state.spare, 'collected the same cell twice');
+        for (const [layout, capacity] of [
+            [2, 2],
+            [3, 4],
+        ]) {
+            game.start(false, 0, layout);
+            wait(0.5);
+            walk(1.93, 3.08);
+            tap({ flags: key.crouch, button: pad.crouch });
+            wait(0.55);
+            look(47);
+            tap();
+            check(state.spare === capacity, 'pickup lost its partial charge');
+            tool(ARC);
+            const drain = (n) => {
+                for (let i = n; i > 0; --i) {
+                    wait(0.49, sight);
+                    tick(trigger);
+                    check(state.charge === i - 1 && state.pulse > 0, 'bad pulse count');
+                }
+                wait(0.49, sight);
+                tick(trigger);
+                check(!state.charge && !state.pulse, 'pulse on a dead pack');
+                tick();
+            };
+            drain(4);
+            tap({ flags: key.swap, button: pad.accept });
+            check(state.exchange > 0, 'latch did not release');
+            remember();
+            resume(0);
+            check(
+                state.charge === capacity && !state.spare && state.collected === 1,
+                'mid-exchange save duplicated a pack or a pulse'
+            );
+            tool(ARC);
+            drain(capacity);
+        }
+        console.log(route + ' passed, 2/3/4 usable pulses, no extra pulse or duplicate cell');
+    }
     function play(padOnly, rate) {
         controller = padOnly;
         hz = rate;
@@ -1253,17 +1494,19 @@ window.runShiftTests = async function (capture) {
                 surveyCount(state) +
                 ', EVA, landing, ' +
                 Math.round(state.distance) +
-                ' m drive, 3 tapes, checkpoints, stereo PCM peak ' +
+                ' m drive, 3 calibrated receivers, checkpoints, stereo PCM peak ' +
                 peak
         );
     }
     check(game.checkpointRoom() === -1, 'unexpected initial checkpoint');
     // Glasshouse is driven by keyboard/mouse, Observatory by gamepad packets.
+    batteries(false);
+    batteries(true);
     play(false, 30);
     play(true, 15);
     play(true, 60);
     console.log(frameCount + ' nonblank WebGL frames checked. Input rates are not rendering benchmarks.');
     for (const rate of [32000, 44100, 48000]) await checkWorklet(rate);
-    console.log('Stereo AudioWorklet passed at 32, 44.1 and 48 kHz. Radio clips 7–15 decoded.');
+    console.log('Stereo AudioWorklet passed at 32, 44.1 and 48 kHz. Score decoded, no voice assets.');
     return frames;
 };

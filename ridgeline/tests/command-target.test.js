@@ -2,9 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bearing,dist,item,emptyMap,pos} from '../src/world.js'
 import {Mission,acquire,up,lookPoint} from '../src/sim.js'
+import {MAX_HP,REVIVE_TIME} from '../src/combat.js'
 import {holdOrder,applyCommand} from '../src/commands.js'
 import {quickOrder,orderProblem} from '../src/command-target.js'
-import {nearestGuard} from '../src/mapui.js'
+import {MapUI,nearestGuard} from '../src/mapui.js'
 import {stagedLabel,fieldPins} from '../src/orders.js'
 
 function field(...items){
@@ -116,14 +117,63 @@ test('a second Medic press preserves progress and the same casualty is actually 
   assert.equal(q.point.id,a.id)
   assert(send(s,1,q))
   assert.equal(medic.rescue,a.id)
-  for(let i=0;i<75;i++){
+  for(let i=0;i<REVIVE_TIME*30;i++){
     if(i===30||i===60)assert(send(s,1,q))
     s.step(1/30)
   }
-  assert.equal(a.hp,65)
+  assert.equal(a.hp,MAX_HP)
   assert.equal(s.stats.revives,1)
   assert.equal(s.stats.commands,1)
   assert(!send(s,1,q))
+})
+
+test('Quick Medic follows the soldier’s name through takeover and never sends help to the dead',()=>{
+  const s=field(),old=s.players[0],[next,,medic,partner]=s.squads[0]
+  assert(applyCommand(s,0,'switch',[next.id]))
+  Object.assign(old,pos(next.x,next.z-5),{hp:0})
+  Object.assign(medic,pos(old.x+1,old.z))
+  const q=quickOrder(s,0,2,...aim(s,old))
+  assert.equal(q.label,'Revive Alpha')
+  assert.equal(q.point.id,old.id)
+  old.dead=true
+  assert.match(orderProblem(s,0,2,'help'),/No wounded/)
+  assert.notEqual(quickOrder(s,0,2,...aim(s,old)).id,'help')
+  partner.hp=0
+  assert(!send(s,2,q),'A stale target cannot redirect to a different casualty')
+  assert.equal(medic.rescue,null)
+  assert(s.order(0,2,'help'))
+  assert.equal(medic.rescue,partner.id)
+})
+
+test('Quick focus changes to Watch when a teammate blocks every selected rifle',()=>{
+  const s=field(item('guard',-9,40)),g=s.guards[0],[a,b,blocker]=s.squads[0]
+  Object.assign(a,pos(-9.2,51))
+  Object.assign(b,pos(-8.8,51))
+  Object.assign(blocker,pos(-9,45))
+  const target=aim(s,g)
+  assert.equal(quickOrder(s,0,1,...target).id,'watch')
+  blocker.x+=2
+  assert.equal(quickOrder(s,0,1,...target).id,'focus')
+})
+
+test('Map pair cards follow the current roster, health and numbered assignments on either side',()=>{
+  for(const side of [0,1]){
+    const sim=new Mission(emptyMap(),{coop:true}),[next,partner]=sim.squads[side],lead=sim.players[side]
+    assert(applyCommand(sim,side,'switch',[next.id]))
+    lead.hp=MAX_HP/2
+    partner.hp=0;partner.dead=true
+    sim.sync[side].assignments=[1,2,0,0]
+    const ui=new MapUI({screen:'map',sim,side,group:1,pad:true})
+    const output={}
+    // Capture the actual map summary without needing a canvas or a browser.
+    Object.assign(ui,{chart:{},timer:0,cursorLabel:{},describe(){},drawChart(){},html(k,v){output[k]=v}})
+    ui.frame(.1)
+    assert(output.summary.includes(lead.name+'<b class="tm-id">1</b>'))
+    assert(!output.summary.includes(next.name))
+    assert(output.summary.includes('width:50%'))
+    assert(output.summary.includes('KIA'))
+    assert(!output.summary.includes('<b class="tm-id">2</b>'))
+  }
 })
 
 test('the team rescue prompt can call a pair in, then the player can free the scout',()=>{

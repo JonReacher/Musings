@@ -34,11 +34,11 @@ struct Receiver {
     }
 };
 Receiver receivers[3];
-int active = -1, replay, replaySite, contacts, destination;
-float alignment, release, ease, dial;
+int active = -1, meterReads, meterSite, contacts, destination;
+float alignment, release, ease, dial, meteredAt;
 void resetReceivers() {
-    contacts = destination = replay = 0;
-    active = replaySite = -1;
+    contacts = destination = meterReads = 0;
+    active = meterSite = -1;
     alignment = release = ease = dial = 0;
     receivers[0] = {.75f, -.54f};
     receivers[1] = {-.73f, .55f};
@@ -63,8 +63,9 @@ int receiverTarget() {
 }
 void tune(int i) {
     if (contacts & (1 << i)) {
-        ++replay;
-        replaySite = i;
+        ++meterReads;
+        meteredAt = clockS;
+        meterSite = i;
         play(KEYCAP);
         return;
     }

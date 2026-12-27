@@ -1,5 +1,5 @@
 // Deploy a normal, selectable mission. Drive aim, IDs and trigger through the
-// browser Gamepad API and inspect the text the HUD actually sends to canvas.
+// browser input APIs and inspect the text the HUD actually sends to canvas.
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
@@ -31,6 +31,7 @@ try{
       }
     }
     window.tap=b=>{tick([b]);tick()}
+    window.pressID=()=>{tick([6]);tick([6,10]);tick([6])}
     window.aimAt=i=>{
       const g=testGame.sim.guards[i]
       for(let n=0;n<32;n++){
@@ -58,6 +59,10 @@ try{
   const snapshot=async name=>{
     if(process.env.SYNC_SCREENSHOTS)await page.screenshot({path:process.env.SYNC_SCREENSHOTS+'/'+name+'.png'})
   }
+  const restart=async()=>{
+    await js('tap(9);for(let n=0;n<4;n++)tap(13);tap(0);s=g.sim;plan=s.sync[0]')
+    assert.deepEqual(await js('[g.screen,s.stats.shots,plan.targets.length]'),['game',0,0])
+  }
   await js('window.g=testGame;tick();tap(10)')
   assert.deepEqual(await js('[g.screen,g.map.name,g.library.length]'),['brief','Four Pines',1])
   await snapshot('practice')
@@ -68,8 +73,23 @@ try{
   const names=['VEGA','PIKE','SATO','REED']
   for(const [i,expected] of layouts.entries()){
     await js('aimAt('+i+')')
+    const hip=await js('paint.map(t=>t.text)')
+    assert(hip.some(t=>/\bLT\b/.test(t)&&t.includes('ID TARGET')),'A guard under the reticle should prompt LT')
+    assert(!hip.some(t=>t.includes('PRESS LS')&&t.includes('ID TARGET')))
+    if(i===0){
+      await js('tick([10])')
+      assert.deepEqual(await js('[s.players[0].sprinting,plan.targets.length]'),[false,0])
+      await js('tick()')
+    }
+    await js('tick([6])')
+    assert(await js('s.players[0].aim'))
     assert(await js('paint.some(t=>t.text.includes("PRESS LS")&&t.text.includes("ID TARGET"))'))
-    await js('tap(10)')
+    await js('tick([6,10]);tick([6])')
+    assert(await js('paint.some(t=>t.text.includes("REMOVE ID '+(i+1)+'"))'))
+    await js('tick([],undefined,5)')
+    // At the far right sentry the first ID falls just outside the horizontal
+    // field of view. Pan back two frames so all four heads are on screen.
+    if(i===3)await js('tick([],[0,0,-.8,0],2);tick()')
     assert.deepEqual(await js('plan.assignments'),expected)
     const drawn=await js('paint')
     const digits=drawn.filter(t=>t.color==='#ff625c'&&/^[1-4]$/.test(t.text))
@@ -85,7 +105,7 @@ try{
     assert(await js('s.teams[0].every(o=>o.roe==="sync") && !s.stats.shots'))
     await snapshot('id'+(i+1))
   }
-  await js('tick([],[0,0,-.8,0],7);tick()')
+  await js('tick([],[0,0,-.8,0],5);tick()')
   await snapshot('all-ids')
   await js('tap(8);tick([],undefined,3)')
   assert(await js('g.screen==="map" && [1,2,3,4].every(n=>pins.includes(String(n)))'))
@@ -99,18 +119,24 @@ try{
   await snapshot('volley')
   // A second run exercises removal, clearing off target and a complete
   // travel + recon plan. No writes to live game state or command handlers.
-  await js('tap(9);for(let n=0;n<4;n++)tap(13);tap(0);s=g.sim;plan=s.sync[0]')
-  assert.deepEqual(await js('[g.screen,s.stats.shots,plan.targets.length]'),['game',0,0])
-  await js('tap(14);aimAt(1);tap(10)')
+  await restart()
+  await js('tap(14);aimAt(1);pressID();tick();tap(10)')
   assert.deepEqual(await js('plan.assignments'),[1,1,0,0])
-  await js('tap(10)')
+  await js('pressID();tick()')
   assert.deepEqual(await js('plan.assignments'),[0,0,0,0])
-  await js('tap(10);tick([],[0,0,.75,0],3);tick()')
+  await js('pressID();tick([],[0,0,.75,0],3);tick()')
   assert(await js('g.target().id==null'))
-  await js('tick([10],undefined,12)')
+  await js('tick([10],undefined,18);tick()')
+  assert.deepEqual(await js('plan.assignments'),[1,1,0,0],'Hip LS cannot clear IDs')
+  await js('tick([6]);tick([6,10],undefined,8);tick([10],undefined,12);tick()')
+  assert.deepEqual(await js('plan.assignments'),[1,1,0,0],'Releasing LT must cancel the clear gesture')
+  await js('tick([6]);tick([6,10],undefined,12)')
   assert.deepEqual(await js('plan.assignments'),[1,1,0,0])
-  await js('tick([10],undefined,6);tick()')
+  assert(await js('paint.some(t=>t.text.includes("HOLD TO CLEAR"))'))
+  await js('tick([6,10],undefined,6);tick()')
   assert.deepEqual(await js('plan.assignments'),[0,0,0,0])
+  await js('pressID();tick()')
+  assert.equal(await js('plan.targets.length'),0,'Off-target LS must not acquire another guard')
   await js('tap(8);plotAt(-3,25);tap(2);plotAt(-5,20);tick([],[1,0,0,0]);tap(0);tap(3);tick([],[0,1,0,0]);tap(0)')
   assert(await js('g.screen==="map" && s.teams[0][0].draft[1].recon && pins.includes("R2")'))
   await snapshot('fire-rule')
@@ -129,6 +155,37 @@ try{
   await js('tick([1,7]);tick([7],undefined,2);tick()')
   assert.equal(await js('s.stats.shots'),0,'A held zoom trigger must never fire on return to the field')
   assert(await js('paint.some(t=>t.text==="DEFEND ONLY")'))
+
+  // Moving without LT uses LS for sprint. Keyboard Z changes soldier unless
+  // the player is aiming with the right mouse button.
+  await restart()
+  await js('aimAt(1);tick([10],[0,-1,0,0])')
+  assert.deepEqual(await js('[s.players[0].sprinting,plan.targets.length]'),[true,0])
+  await js('tick();aimAt(1);tick()')
+  await page.mouse.move(640,360)
+  await page.keyboard.press('l')
+  await page.waitForFunction('g.input.locked||g.input.unlocked',null,{polling:50,timeout:3000})
+  await page.mouse.down({button:'right'})
+  await js('tick()')
+  assert(await js('!g.pad && s.players[0].aim && g.target().id===s.guards[1].id'))
+  assert(await js('paint.some(t=>t.text.includes("[ Z ]")&&t.text.includes("ID TARGET"))'))
+  await page.keyboard.press('z')
+  await js('tick()')
+  assert.deepEqual(await js('[s.players[0].name,plan.assignments]'),['Alpha',[1,1,1,1]])
+  assert(await js('paint.some(t=>t.text.includes("[ Z ]")&&t.text.includes("REMOVE ID 1"))'))
+  await page.keyboard.press('z')
+  await page.mouse.up({button:'right'})
+  await js('tick()')
+  assert.deepEqual(await js('[s.players[0].name,plan.targets.length]'),['Alpha',0])
+  await page.keyboard.press('z')
+  await js('tick()')
+  assert.equal(await js('s.players[0].name'),'Vega')
+  for(const key of [4,5,6,7]){
+    const id=await js('s.squads[0]['+(key-4)+'].id')
+    await page.keyboard.press(String(key))
+    await js('tick()')
+    assert.deepEqual(await js('[s.players[0].id,g.input.actor,plan.targets.length,s.stats.shots]'),[id,id,0,0])
+  }
   assert.deepEqual(errors,[])
-  console.log('Controller practice passed. Four HUD layouts, volley, clear, travel, recon and reported contact pins.')
+  console.log('Practice passed. ADS IDs, four HUD layouts, volley, clear, travel, recon, sprint and keyboard switching.')
 }finally{await browser.close()}

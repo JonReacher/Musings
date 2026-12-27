@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
-import {emptyMap} from '../src/world.js'
+import {emptyMap,item} from '../src/world.js'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
@@ -42,6 +42,12 @@ try{
       testGame.input.poll(dt)
     }
     window.push=i=>{poll([i]);poll()}
+    // A press starts the timer at zero. Advance to just before the 500 ms
+    // threshold, then cross it explicitly in the test.
+    window.hold490=button=>{
+      poll([button])
+      for(let n=0;n<5;n++)poll([button],undefined,.098)
+    }
   },mission)
   const path=fileURLToPath(new URL('./fixture.html',import.meta.url))
   await page.route('https://ridgeline.test/',route=>route.fulfill({path,contentType:'text/html'}))
@@ -60,18 +66,36 @@ try{
   assert.match(await page.locator('.brief-hint').innerText(),/LB/)
   await js('tick();tap(12);tap(12);tap(15);tap(0)')
   assert.deepEqual(await js('[g.choice,g.screen,g.pad,g.input.locked]'),[1,'game',true,false])
-  // Clicking LS in an empty lane asks for a target. Only a second forward
-  // push should break into a sprint.
-  await js('window.player=g.sim.players[0];tick([10],[0,-1,0,0])')
-  assert(await js('!player.sprinting && !g.sim.sync[0].targets.length && g.hud.log.some(m=>/visible guard/.test(m.text))'))
-  await js('tick();tick([],[0,-1,0,0],5)')
+  // Two forward pushes are still walking. Clicking LS during a stride
+  // sprints, while LT + LS in an empty lane requests a visible target.
+  await js('window.player=g.sim.players[0];window.forward=[0,-1,0,0];tick([],forward);tick();tick([],forward)')
+  assert(await js('!player.sprinting && player.moving>0'))
+  await js('tick([10],forward)')
+  assert(await js('player.sprinting && !g.hud.log.some(m=>/visible guard/.test(m.text))'))
+  await js('tick([],forward,4)')
   assert.ok(await js('player.sprinting && player.z<7'))
+  await js('tick();tick([6]);tick([6,10],forward)')
+  assert(await js('player.aim && !player.sprinting && !g.sim.sync[0].targets.length && g.hud.log.some(m=>/visible guard/.test(m.text))'))
+  await js('tick([],forward)')
+  assert(await js('!player.sprinting'),'An aimed ID attempt must not start a sprint when LT comes up')
   await js('tick();tap(0);tick([1],undefined,3)')
   assert.ok(await js('g.sim.saved && player.crouch && !player.sprinting'))
   await js('tick();tap(1);tap(14);tap(13);tap(5)')
   assert.deepEqual(await js('[g.group,g.sim.teams[0][0].mode,g.sim.pings[0].kind]'),[1,'hold','mark'])
-  await js('tap(12);tap(13)')
+  await js('tick([12])')
+  assert.deepEqual(await js('[g.sim.teams[0][0].roe,player.zoom]'),['return',0])
+  await js('tick();tap(13)')
   assert.deepEqual(await js('[g.sim.teams[0][0].roe,g.sim.teams[0][0].mode]'),['free','follow'])
+  await js('hold490(12)')
+  assert.deepEqual(await js('[g.input.zoom,g.sim.teams[0][0].roe]'),[0,'free'])
+  await js('poll([12],undefined,.01)')
+  assert.equal(await js('g.input.zoom'),3)
+  await js('tick([12],undefined,6);tick()')
+  assert.deepEqual(await js('[player.zoom,g.sim.teams[0][0].roe]'),[3,'free'])
+  await js('tap(1)')
+  assert.deepEqual(await js('[player.zoom,player.crouch]'),[0,false])
+  await js('tick([12],undefined,6);tick();tap(12)')
+  assert.deepEqual(await js('[player.zoom,g.sim.teams[0][0].roe]'),[0,'free'])
   await js('tick([4]);tick([4,7],[-1,0,1,0]);tick([7],[-1,0,1,0],2)')
   assert.deepEqual(await js('[g.radial.active,player.yaw,player.ammo]'),[false,0,30])
   await js('tick();tick([6,7],[0,0,.5,-.5])')
@@ -98,14 +122,34 @@ try{
   await js('window.denyPads=true;tick()')
   await page.keyboard.press('Escape')
   assert.match(await page.locator('#pad-state').innerText(),/unavailable/i)
+  await fieldChecks(js)
   await squadChecks(js)
   assert.deepEqual(errors,[])
-  console.log('Xbox menus, deployment, rescue, LS wheel, recon routes, staged fire rules, combat, reconnect and extraction passed.')
+  console.log('Xbox sprint, IDs, switching, optics, knife, LS wheel, recon routes, staged orders, reconnect and rescue passed.')
 }finally{await browser.close()}
 
+async function fieldChecks(js){
+  const encounter=emptyMap()
+  encounter.items.push(item('guard',-9,54.2))
+  await js(`window.denyPads=false;tick();g.start(${JSON.stringify(encounter)})
+    window.lead=g.sim.players[0];window.nextSoldier=g.sim.squads[0][0];window.enemy=g.sim.guards[0]
+    g.input.yaw=0;g.input.pitch=-.12;poll();poll([10],forward)`)
+  assert(await js('g.input.sample(.02).sprint && !g.sim.sync[0].targets.length'))
+  await js('poll();g.input.sample(.02);poll([6]);poll([6,10],forward)')
+  assert(await js('!g.input.sample(.02).sprint && g.sim.sync[0].targets[0]?.id===enemy.id'))
+  // Resolve this encounter before the guard has time to notice the player.
+  // A knife opportunity takes priority over the usual RS quick order.
+  await js('poll();window.beforeKnife=g.sim.stats.commands;push(11)')
+  assert(await js('enemy.dead && g.sim.stats.takedowns===1 && g.sim.stats.commands===beforeKnife'))
+  await js('tick([3])')
+  assert(await js('g.sim.players[0]===lead'))
+  await js('tick()')
+  assert(await js('g.sim.players[0]===nextSoldier && g.input.actor===nextSoldier.id'))
+}
+
 async function squadChecks(js){
-  await js(`window.denyPads=false;tick();g.start(g.library[1])
-    window.i=g.input;window.r=g.radial;window.team=g.sim.teams[0]
+  await js(`g.start(g.library[1])
+    window.i=g.input;window.r=g.radial;window.team=g.sim.teams[0];window.commander=g.sim.players[0]
     window.orders=()=>g.sim.stats.commands
     window.north=[0,-1,0,0];window.south=[0,1,0,0];window.west=[-1,0,0,0];window.east=[1,0,0,0]
     i.pitch=-.52;poll();effects.length=0`)
@@ -175,8 +219,17 @@ async function squadChecks(js){
   await js(`push(1);g.layout.main[0]='go';poll([4],north);poll([5],north);poll()`)
   assert.match(await js('r.info.textContent'),/Cannot stage/)
   assert.equal(await js('team[1].mode'),'hold')
-  await js(`push(1);g.layout.main[0]='move';push(3)`)
+  await js(`push(1);g.layout.main[0]='move'
+    poll([3]);poll([3,8]);poll([3]);poll([3,1]);poll()
+    poll([12]);poll([12,4]);poll([12,1]);poll()`)
+  assert.deepEqual(await js('[g.screen,r.active,g.sim.players[0]===commander,team[1].roe,i.zoom,orders()]'),
+    ['game',false,true,'hold',0,6],'Opening the map or wheel must cancel pending field taps')
+  await js('hold490(3)')
+  assert.deepEqual(await js('[team[1].mode,team[1].staged.cmd,orders()]'),['hold','move',6])
+  await js('poll([3],undefined,.01)')
   assert.deepEqual(await js('[team[1].mode,team[1].staged,orders()]'),['move',null,7])
+  await js('poll([3],undefined,.1);poll()')
+  assert(await js('g.sim.players[0]===commander && orders()===7'),'Releasing Execute must not switch soldiers')
 
   await js(`g.settings.toggle=true;poll([4],west);poll();poll()
     dispatchEvent(new MouseEvent('mousemove',{movementX:91,movementY:8}))`)
@@ -210,11 +263,15 @@ async function squadChecks(js){
     medicWheel()`)
   assert.equal(await js('i.quick().label'),'Revive Reed')
   assert.match(await js('r.info.textContent'),/Revive Reed/)
-  await js('unit[3].hp=65;r.frame(.2)')
+  await js('unit[3].hp=60;r.frame(.2)')
   assert.match(await js('r.info.textContent'),/already revived/)
   await js('poll([],west);poll()')
   assert(await js('unit.every(u=>u.rescue==null)'))
-  await js('unit[3].hp=0;medicWheel();poll([],west);poll()')
+  await js('unit[3].hp=0;medicWheel();unit[3].dead=true;r.frame(.2)')
+  assert.match(await js('r.info.textContent'),/Teammate lost/)
+  await js('poll([],west);poll()')
+  assert(await js('unit.every(u=>u.rescue==null)'))
+  await js('unit[3].dead=false;medicWheel();poll([],west);poll()')
   assert.deepEqual(await js('unit.filter(u=>u.rescue!=null).map(u=>u.rescue)'),[await js('unit[3].id')])
 
   // A replacement pad with a button held cannot accept Resume on disconnect.

@@ -61,7 +61,7 @@ export class Sound {
     if(e.side!=null&&e.side!==-1&&e.side!==side&&e.type!=='ping'&&e.type!=='rescue')return
     if(e.type==='order'){this.tick(true);if(!e.silent&&!['route','recon','undoPoint','clearDraft','pauseRoute'].includes(e.cmd))this.voice(e.cmd);return}
     if(e.type==='ping')this.tick(true)
-    if(['arrive','rescue','alarm'].includes(e.type))this.voice(e.type)
+    if(['arrive','rescue','revive','alarm'].includes(e.type))this.voice(e.type)
     const u=sim.units[e.id],p=sim.players[side]
     if(e.type==='shot'&&u){
       const pan=Math.sin(diff(bearing(p,u),p.yaw))

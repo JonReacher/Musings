@@ -34,8 +34,6 @@ EXPOSE(inspect) int inspect() {
     V p = eye + forward * t - pin;
     if (t <= 0 || t >= 2.4f)
         return 0;
-    if (fabsf(p.z) < .193f && fabsf(p.y - .537f) < .187f)
-        return 2;
     return aspect && fabsf(horizontal.dot(p)) < width() * .5f + .048f &&
            fabsf(vertical.dot(p)) < height() * .5f + .048f;
 }

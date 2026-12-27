@@ -159,7 +159,8 @@ export class Radial {
     this.timer=0;this.clearInput()
     // A stride already in progress must never become an order.
     this.waitCentered=source==='pad'&&Math.hypot(prior[0],prior[1])>.2
-    app.input.mouseFire=false;app.input.drag=null;app.tapFire=false
+    app.input.mouseFire=false;app.input.mouseAim=false;app.input.padSprint=false
+    app.input.drag=null;app.input.reviveId=null;app.tapFire=false
     this.root.classList.add('on');this.paint();app.sound.tick()
   }
   clearInput(){
@@ -179,8 +180,10 @@ export class Radial {
     this.latched=true;this.instructions();this.describe()
   }
   close(){
-    // Space is also the fire key once control returns to first person.
-    if(this.active)this.app.input.keys.delete('Space')
+    if(this.active){
+      this.app.input.keys.delete('Space')
+      this.app.input.keys.delete('Enter')
+    }
     this.active=false;this.held=false;this.stack=[]
     this.root.classList.remove('on');this.root.replaceChildren()
     this.clearInput()
@@ -213,7 +216,11 @@ export class Radial {
   }
   problem(id){
     const {sim,side,group}=this.app
-    if(id==='help'&&this.casualty&&sim.units[this.casualty.point.id]?.hp>0)return 'Teammate already revived.'
+    if(id==='help'&&this.casualty){
+      const patient=sim.units[this.casualty.point.id]
+      if(!patient||patient.dead)return 'Teammate lost. Select another casualty.'
+      if(patient.hp>0)return 'Teammate already revived.'
+    }
     return orderProblem(sim,side,group,id,this.target)
   }
   choose(standby=false){

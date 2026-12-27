@@ -104,11 +104,13 @@ async function direct(){
   assert(!g.app.sim.teams[1][1].staged)
   console.log('Manual offer, answer, approval, deployment, Hold/Regroup, standby and Execute passed.')
   await planAndSync(h,g)
+  await handoff(h,g)
 }
 async function planAndSync(h,g){
   const s=h.app.sim,guest=g.app.sim,pair=()=>guest.teams[1][0],dt=1/30
   g.command('planRoe',[1,'hold'])
-  g.command('order',[1,'recon',pos(0,8)])
+  // Send the scouts left of center, outside the second pair's firing lanes.
+  g.command('order',[1,'recon',pos(-3,8)])
   g.command('order',[1,'route',pos(0,-1)])
   g.command('standby',[1,'moveRoute'])
   g.command('planRoe',[1,'free'])
@@ -144,6 +146,22 @@ async function planAndSync(h,g){
     assert.equal(sim.sync[1].targets.length,0)
   }
   console.log('Staged travel fire rule, recon reports, four guest IDs and synchronized volley passed.')
+}
+async function handoff(h,g){
+  const host=h.app.sim,guest=g.app.sim
+  g.command('order',[1,'hold'])
+  g.command('switch',[])
+  await until(()=>host.players[1].name==='Vale')
+  h.sendState()
+  await until(()=>guest.players[1].name==='Vale')
+  const casualty=host.players[1]
+  host.damage(host.guards[0],casualty,0,true)
+  casualty.down=19.97
+  h.step(1/30,neutral());h.step(1/30,neutral())
+  await until(()=>guest.players[1].name==='Knox')
+  assert.equal(guest.units[casualty.id].dead,true)
+  assert.equal(guest.teams[1][0].mode,'hold')
+  console.log('Bravo handoff and automatic reassignment after bleed-out passed.')
 }
 async function broker(){
   const a=client('Oak'),b=client('Ash')

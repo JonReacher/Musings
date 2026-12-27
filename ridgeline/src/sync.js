@@ -1,5 +1,6 @@
 import {bearing,dist2} from './world.js'
 import {contact,up} from './ballistics.js'
+import {clearShot} from './combat.js'
 import {focusShot,groupOf,groups,seesGuard} from './sim.js'
 
 // Numbers belong to a leader, not to a guard's global unit ID. Bit 0 is
@@ -8,10 +9,10 @@ export const createSync=()=>({targets:[],assignments:[0,0,0,0]})
 const selected=group=>group===0?3:group
 const feedback=(sim,side,text)=>sim.emit('msg',{text,side,topic:'sync'})
 const liveGuard=g=>g?.role==='guard'&&g.hp>0
-function liveMask(sim,side){
+export function liveMask(sim,side,group=0){
   let mask=0
   if(sim.players[side]?.hp>0)for(const a of sim.squads[side])if(a.hp>0)mask|=1<<groupOf(a)
-  return mask
+  return mask&selected(group)
 }
 
 export function assignedGuard(sim,a){
@@ -32,7 +33,8 @@ export function visibleID(sim,side,g){
 }
 
 function sightLine(sim,a,g){
-  if(!a.hp||a.rescue!=null||a.id===sim.release?.helper||a.cool>0||a.reload>0||!a.ammo)return null
+  if(!a.hp||a.rescue!=null||a.attending!=null||a.id===sim.release?.helper||
+    a.cool>0||a.reload>0||!a.ammo||a.melee||a.vault||a.zoom)return null
   if(!focusShot(sim.world,a,g))return null
   // Require a clear firing lane before choosing a precise aim point.
   // A second guard can cross the lane even when the terrain is clear.
@@ -40,7 +42,8 @@ function sightLine(sim,a,g){
   if(contact(sim.world,from,to,sim.guards).hit!==g)return null
   to.y=up(g)
   const impact=contact(sim.world,from,to,sim.guards)
-  return impact.hit===g&&impact.head?'head':'body'
+  if(impact.hit===g&&impact.head&&clearShot(sim,a,g,to.y))return 'head'
+  return clearShot(sim,a,g,to.y-.32)?'body':null
 }
 
 // At most 4^4 combinations. Maximize distinct targets covered, then
@@ -146,7 +149,7 @@ export function identify(sim,side,group,point){
   if(!liveGuard(g)||!Number.isFinite(point.x)||!Number.isFinite(point.z)||dist2(g,point)>9||
     dist2(p,g)>145**2||!seesGuard(sim.world,p,g))return fail('Aim at a visible guard to assign an ID')
   updateSync(sim,side)
-  const mask=selected(group)&liveMask(sim,side),plan=sim.sync[side]
+  const mask=liveMask(sim,side,group),plan=sim.sync[side]
   if(!mask)return fail('No soldier available')
   let tag=plan.targets.find(t=>t.id===g.id)
   if(tag && (tag.mask & mask)===mask){
@@ -184,8 +187,7 @@ export function releaseSync(sim,side){
     const g=assignedGuard(sim,a),aim=g&&sightLine(sim,a,g)
     if(!aim)continue
     a.yaw=bearing(a,g)
-    sim.fireAI(a,g,null,aim)
-    fired++
+    if(sim.fireAI(a,g,null,aim))fired++
   }
   remove(sim,side,3)
   feedback(sim,side,fired?'Sync shot  /  '+fired+(fired===1?' rifle':' rifles'):'Sync shot  /  No clear shot')

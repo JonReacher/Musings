@@ -28,8 +28,10 @@ struct Profile {
 void skin(V a, V b, V c, V d, V color, int mat = 14) {
     quad(a, b, c, d, (b - a).cross(d - a).unit(), color, mat);
 }
-void join(const Profile &a, const Profile &b, V color, int mat = 14) {
+void join(const Profile &a, const Profile &b, V color, int mat = 14, int opening = -1) {
     for (int i = 0; i < 8; ++i) {
+        if (i == opening)
+            continue;
         int j = (i + 1) & 7;
         skin(a.p[i], a.p[j], b.p[j], b.p[i], color, mat);
     }
@@ -757,10 +759,20 @@ void entrance() {
     jambs();
     fascia();
 }
-void viewport(Rack side, float w, float h) {
-    bezel(side, 0, 0, .008f, w + .407f, h + .425f, .307f, .076f, .168f, alloy, graphite);
-    bezel(side, 0, 0, .177f, w + .2f, h + .196f, .211f, .061f, .04f, frost, rubber);
-    bezel(side, 0, 0, .224f, w + .032f, h + .022f, .157f, .038f, .037f, rubber, glass, 18);
+void viewport(Rack side, const Viewport &port) {
+    // Nested open rings return all the way to the same aperture as the
+    // interior reveal. An ordinary filled bezel would blind the window.
+    float w = port.w, h = port.h;
+    auto rim = [&](float d, float extra, float cut) {
+        return Profile(side.pt(0, 0, d), side.a, Y, w + extra, h + extra, cut);
+    };
+    Profile outer = rim(-.06f, .447f, .32f), face = rim(.176f, .255f, .26f);
+    Profile lip = rim(.217f, .078f, .163f), edge = rim(.26f, -.055f, .118f);
+    Profile inside(port.p, side.a, Y, w - .055f, h - .055f, .08f);
+    join(outer, face, alloy);
+    join(face, lip, frost);
+    join(lip, edge, rubber);
+    join(edge, inside, graphite);
     for (int s : signs) {
         side.slab(0, s * (h * .5f + .14f), .243f, w - .264f, .117f, .14f, frost);
         side.face(0, s * (h * .5f + .136f), .317f, w - .534f, .041f, lapis);
@@ -812,22 +824,43 @@ void utilityBay(Rack r, int bay) {
 void moduleSide(int bay, int s) {
     float z = 4 + 8 * bay;
     Rack r({3.64f * s, 0, z}, Z * s);
+    const Viewport *port = s == 1 && (bay == 0 || bay == 2) ? &ports[bay == 2] : nullptr;
+    float x0 = port ? port->p.z - z - port->w * .5f : 0;
+    float x1 = port ? x0 + port->w : 0;
+    float y0 = port ? port->p.y - port->h * .5f : 0;
+    float y1 = port ? y0 + port->h : 0;
+    // Split the pressure jacket and each overlapping enamel sheet at
+    // construction time. These openings also apply to the lunar shadows.
+    auto sheet = [&](float x, float y, float d, float w, float h, V color) {
+        float l = x - .5f * w, b = y - .5f * h, t = b + h, e = l + w;
+        if (!port || e <= x0 || l >= x1 || b >= y1 || t <= y0)
+            return r.face(x, y, d, w, h, color);
+        if (b < y0)
+            r.face(x, (b + y0) * .5f, d, w, y0 - b, color);
+        if (t > y1)
+            r.face(x, (t + y1) * .5f, d, w, t - y1, color);
+        float height = lo(t, y1) - hi(b, y0);
+        float mid = hi(b, y0) + height * .5f;
+        if (l < x0)
+            r.face((l + x0) * .5f, mid, d, x0 - l, height, color);
+        if (e > x1)
+            r.face((e + x1) * .5f, mid, d, e - x1, height, color);
+    };
+    if (port)
+        sheet(0, 1.87f, 0, 7.876f, 3.02f, frost);
     for (int j = 0; j < 4; j++) {
         float x = j * 2.f - 3;
-        r.face(x, 1.904f, .006f, 1.969f, 2.839f, (bay + j) % 3 ? snow : ceramic, 0);
+        sheet(x, 1.904f, .006f, 1.969f, 2.839f, (bay + j) % 3 ? snow : ceramic);
         r.face(x, 2.941f, .012f, 1.971f, .456f, lapis);
         r.face(x, 2.618f, .012f, 1.971f, .062f, azure);
-        r.face(x, .787f, .012f, 1.973f, .104f, lapis);
+        sheet(x, .787f, .012f, 1.973f, .104f, lapis);
         r.slab(x, .431f, .024f, 1.946f, .245f, .15f, graphite);
         r.face(x, .435f, .108f, 1.787f, .128f, alloy, 2);
-        if (j < 3)
+        if (j < 3 && (!port || x + 1 < x0 || x + 1 > x1))
             r.slab(x + 1, 1.82f, .022f, .054f, 2.923f, .05f, alloy);
     }
-    bool port = s == 1 && (bay == 0 || bay == 2);
     if (port) {
-        float x = bay == 0 ? -.776f : -.86f;
-        viewport(Rack(r.pt(x, bay == 0 ? 1.689f : 1.66f, .05f), r.a), bay == 0 ? 3.11f : 3.73f,
-                 bay == 0 ? 1.557f : 1.68f);
+        viewport(Rack(r.pt(port->p.z - z, port->p.y, .05f), r.a), *port);
     } else {
         servicePanel(Rack(r.pt(-s * 1.201f, 0, .04f), r.a), bay, s);
         utilityBay(Rack(r.pt(s * 1.02f, 0, .04f), r.a), bay);
@@ -885,15 +918,17 @@ void hoop(float z) {
 void bays() {
     for (int i = 0; i < 4; i++) {
         float z = 8 * i;
-        join(hull(z + .063f), hull(z + 7.939f), frost, 0);
+        join(hull(z + .063f), hull(z + 7.939f), frost, 0, i == 0 || i == 2 ? 2 : -1);
         for (int s : signs)
             moduleSide(i, s);
         if (i)
             hoop(z);
     }
     hoop(31.771f);
-    lid(hull(31.941f), ceramic);
-    viewport(Rack({0, 1.856f, 31.946f}, -X), 5.72f, 2.347f);
+    auto &p = ports[2];
+    V rear{0, p.p.y, 31.946f};
+    join(hull(31.941f), Profile(rear, X, Y, p.w, p.h, .114f), ceramic);
+    viewport(Rack(rear, -X), p);
 }
 // Cast bronze dedication by the dock window. The date and carrier come
 // from the crew log and the reference plate inside the service dock.
@@ -1175,7 +1210,29 @@ void solar(V origin, V axis) {
     beam(0, 0, -.011f, .167f, 5.73f, .174f, frost);
     beam(0, 0, .064f, .346f, .361f, .156f, alloy);
 }
+void sensor(V base) {
+    for (int k : signs) {
+        V foot = base + X * (k * .46f);
+        tube(foot - Y * .22f, base + Y * .84f, .042f, alloy);
+        box(foot, .36f, .12f, .45f, graphite);
+    }
+    tower(base, 2.34f, .214f, 3);
+    tube(base + Y * 1.97f, base + Y * 3.06f, .047, alloy);
+    for (int k = 0; k < 5; ++k)
+        rod(base + Y * (2.37f + .118f * k), base + Y * (2.49f + .118f * k), .061, k % 2 ? scarlet : frost, 14,
+            8);
+    V pivot = base + Y * 2.09f;
+    box(pivot, .43f, .24f, .32f, hazard);
+    tube(pivot - X * .18f, pivot - X * .39f, .094, rubber);
+    tube(pivot - X * .391f, pivot - X * .402f, .069, glass);
+    tube(pivot, pivot - Z * .35f, .082, graphite);
+    box(base + Y * .88f, .55f, .52f, .4f, frost);
+    for (int j = 0; j < 6; j++)
+        box(base + V{-.28f, .802f + j * .043f, 0}, .018f, .024f, .34f, graphite);
+}
 void powerField() {
+    for (V p : eva::sensors)
+        sensor(p);
     V axis = {.292f, .476f, -.835f};
     V row = axis.cross(Y).unit();
     V first = {9.433f, 0, 14.255f};
@@ -1213,6 +1270,5 @@ void base() {
     handholds();
     roof();
     earthLink();
-    powerField();
 }
 } // namespace lunar_models

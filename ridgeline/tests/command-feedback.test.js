@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mission} from '../src/sim.js'
+import {BLEED_OUT,TAG_TIME} from '../src/combat.js'
 import {actions,canStage} from '../src/orders.js'
 import {emptyMap,item,pos} from '../src/world.js'
 
@@ -149,24 +150,42 @@ test('A stale or obstructed casualty request cannot redirect a medic or interrup
   Object.assign(hidden,pos(-9,34))
   assert(s.order(0,2,'help'))
   assert.equal(a.rescue,near.id)
-  a.medTime=1
+  near.reviver=a.id;near.revive=1
   for(const target of [hidden,a,s.guards[0],{...near,x:near.x+4},{...near,id:999},{id:near.id}]){
     assert(!s.order(0,2,'help',target))
-    assert.equal(a.medTime,1)
+    assert.equal(near.revive,1)
+    assert.equal(near.reviver,a.id)
     assert.equal(a.rescue,near.id)
   }
+})
+
+test('Medic orders use the new roster and reject soldiers who cannot arrive before bleed-out',()=>{
+  const s=field(),lead=s.players[0],[next,dead,casualty]=s.squads[0]
+  assert(s.switchSoldier(0,next.id))
+  s.events.length=0
+  dead.hp=0;dead.dead=true
+  casualty.hp=0;casualty.down=BLEED_OUT-1
+  assert(!s.order(0,1,'help'))
+  assert.match(receipt(s),/in time/)
+  casualty.down=0
+  assert(s.order(0,1,'help'))
+  assert.equal(lead.rescue,casualty.id)
+  assert.equal(dead.rescue,null)
+  assert.match(receipt(s,'help'),/Alpha.*Sato/)
 })
 
 test('Focus tracks an identified guard when another guard crosses its staged position',()=>{
   const s=field(item('guard',-9,30),item('guard',-7,30))
   const [target,other]=s.guards,[a]=s.teams[0]
   s.order(0,1,'stage')
+  target.known=TAG_TIME
   assert(s.order(0,1,'focus',target))
   assert.equal(a.staged.p.id,target.id)
   other.x=target.x
   target.x+=3
   assert(s.order(1,0,'go'))
   assert.equal(a.target,target.id)
+  assert.equal(target.known,TAG_TIME)
   assert(s.order(0,1,'focus',pos(other.x,other.z)))
   assert.equal(a.target,other.id,'A plain point still targets the nearest guard')
 })

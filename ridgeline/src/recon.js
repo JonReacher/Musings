@@ -8,7 +8,7 @@ const SCAN_INTERVAL=.5,REPLY_SECONDS=5
 // assignment to the same pair starts a new observation, even at the same pin.
 const posts=new WeakMap()
 const pairName=(s,side,k)=>(s.coop?leaders[side]+' ':'Pair ')+(k+1)
-const available=(s,a)=>a.hp>0&&a.rescue==null&&s.release?.helper!==a.id
+const available=(s,a)=>a.hp>0&&a.rescue==null&&a.attending==null&&s.release?.helper!==a.id
 
 // Save observations, not the live unit. Losing sight freezes the contact on
 // the map, without granting the squad a target through a wall via g.known.
@@ -33,7 +33,7 @@ function scan(s,side,k,post,arriving=false){
   }
   let count=0
   for(const g of s.guards)if(g.hp>0&&report(g,'guard'))count++
-  const scout=!s.saved&&report(s.prisoner,'scout')
+  const scout=!s.saved&&s.prisoner.hp>0&&report(s.prisoner,'scout')
   const extract=report(s.extract,'extract',-1)
   if(!arriving&&(!post.fresh||s.time<post.radio))return
   post.fresh=false
@@ -111,7 +111,7 @@ export function reconTarget(s,a){
 export function expireReports(s){
   for(let i=s.reports.length-1;i>=0;i--){
     const r=s.reports[i]
-    if(s.time-r.time>=REPORT_SECONDS||r.kind==='guard'&&!s.units[r.id]?.hp||r.kind==='scout'&&s.saved)
+    if(s.time-r.time>=REPORT_SECONDS||r.kind==='guard'&&!s.units[r.id]?.hp||r.kind==='scout'&&(s.saved||!s.prisoner.hp))
       s.reports.splice(i,1)
   }
 }

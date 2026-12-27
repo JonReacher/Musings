@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mission} from '../src/sim.js'
+import {REVIVE_TIME} from '../src/combat.js'
 import {applyCommand} from '../src/commands.js'
 import {routeRule,routes,squadRoutes,unavailable} from '../src/orders.js'
 import {emptyMap,item,pos} from '../src/world.js'
@@ -249,7 +250,11 @@ test('A live pair with one survivor can route while an unavailable pair keeps it
   assert.deepEqual(a,prior)
   assert.deepEqual(b.points,[watch])
   assert.equal(b.roe,'hold')
-  s.revive(s.squads[0][0])
+  const patient=s.squads[0][0],lead=s.players[0]
+  Object.assign(patient,pos(lead.x+1,lead.z))
+  s.inputs[0].revive=patient.id
+  run(s,REVIVE_TIME)
+  assert(patient.hp>0)
   assert(s.order(0,0,'go'))
   assert.deepEqual(a.points,[last])
   assert.equal(a.roe,'free')

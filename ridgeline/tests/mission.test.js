@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mission,neutral,up,acquire,lookPoint,EXFIL,RELOAD} from '../src/sim.js'
+import {MAX_HP} from '../src/combat.js'
 import {actors,bearing,checkMission,defaultMap,dist,emptyMap,item,pos,rng} from '../src/world.js'
 
 const step=1/30
@@ -62,7 +63,7 @@ test('First Light requires help and can be completed silently with one pair',()=
   assert.equal(s.stats.shots,0)
   assert.equal(s.stats.neutralized,0)
   assert.equal(s.guards.length,13)
-  assert.ok(s.friendlies.every(u=>u.hp===100))
+  assert.ok(s.friendlies.every(u=>u.hp===MAX_HP))
   assert.ok(dist(s.prisoner,s.extract)<EXFIL)
 })
 
@@ -99,7 +100,7 @@ test('No spawn detection for planning at any difficulty, even after a hold order
     assert.equal(s.seen,false,difficulty)
     assert.equal(s.danger,0,difficulty)
     assert.equal(s.stats.shots,0)
-    assert.ok(s.friendlies.every(a=>a.hp===100))
+    assert.ok(s.friendlies.every(a=>a.hp===MAX_HP))
   }
 })
 
@@ -236,7 +237,7 @@ test('Watch, focused fire and suppression use the chosen sector and stop when co
   assert.equal(s.squadTarget(a,o),front)
   run(s,9)
   assert.equal(front.hp,0)
-  assert.equal(left.hp,100)
+  assert.equal(left.hp,MAX_HP)
   assert.equal(o.mode,'hold')
   assert.equal(o.roe,'hold')
   s.order(0,1,'suppress',pos(-5,43))
@@ -253,11 +254,11 @@ test('A medic can bring back a soldier and a leader. Losing every rescuer ends t
   s.damage(p,unit,100)
   assert.equal(s.order(0,2,'help'),true)
   run(s,7)
-  assert.equal(unit.hp,65)
+  assert.equal(unit.hp,MAX_HP)
   s.damage(unit,p,100)
   assert.equal(s.order(0,0,'free'),false)
   run(s,7)
-  assert.equal(p.hp,65)
+  assert.equal(p.hp,MAX_HP)
   assert.equal(s.stats.revives,2)
   for(const u of s.friendlies)s.damage(p,u,100)
   s.step(step)
@@ -372,7 +373,11 @@ test('A downed helper or a leader leaving range interrupts release. Revive and r
   s.damage(p,a,100);s.step(step)
   assert(!s.release&&!s.saved)
   assert.equal(s.nextInteraction(0).action,'revive')
-  s.interact(0);s.interact(0)
+  s.inputs[0].revive=a.id
+  run(s,5)
+  assert.equal(a.hp,MAX_HP)
+  s.inputs[0].revive=null
+  s.interact(0)
   run(s,1.2)
   p.z=-9;s.step(step)
   assert(!s.release&&!s.saved)

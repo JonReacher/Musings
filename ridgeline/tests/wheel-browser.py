@@ -169,11 +169,12 @@ def test_commands(p):
     mouse.click(*slot(6))
     assert js('!g.radial.active && g.sim.teams[0][1].mode==="hold"')
     js('g.settings.toggle=false')
-    keys.press('q')
-    keys.press('ArrowLeft')
-    keys.down('Space')
-    assert js('!g.radial.active && !g.input.sample(.02).fire')
-    keys.up('Space')
+    for confirm in ['Space', 'Enter']:
+        keys.press('q')
+        keys.press('ArrowLeft')
+        keys.down(confirm)
+        assert js('!g.radial.active && !g.input.sample(.02).fire && !g.tapFire')
+        keys.up(confirm)
     print('Radial passed. Latch, hold, submenus, relative and absolute pointing, edit and Xbox.')
 
     js('g.start(g.map,0,true)')
@@ -274,11 +275,14 @@ def test_commands(p):
         assert not clipped, (w,h,clipped)
     tab.set_viewport_size({'width':1366,'height':768})
     poll()
-    keys.down('Space')
-    keys.press('Tab')
-    assert js('g.screen') == 'game'
-    assert js('!g.input.sample(.02).fire')
-    keys.up('Space')
+    for confirm in ['Space', 'Enter']:
+        if js('g.screen') == 'game':
+            keys.press('Tab')
+        keys.down(confirm)
+        keys.press('Tab')
+        assert js('g.screen') == 'game'
+        assert js('!g.input.sample(.02).fire && !g.tapFire')
+        keys.up(confirm)
     print('Map passed. Co-op, planning wheel, recon, travel rules, frozen staging, execute and Xbox.')
     browser.close()
     assert not errors, errors

@@ -6,11 +6,11 @@
 
 Connect the controller by USB or Bluetooth. With the game tab active, press **Y** on the title screen to open Controls. Use the **D-pad** or **left stick** to navigate, **A** to select, **B** to go back and the **right stick** to scroll. In Settings, use left and right to adjust stick sensitivity and the dead zone. Raise the dead zone if your view drifts.
 
-**Try sync shots.** Choose **Solo mission → Four Pines · Practice** or open the game with `?practice=1`. Four sentries face away from your team. Sweep the reticle across them with the right stick and press **LS** on each. Watch the red numbers beside your four soldiers change. Press **RT** once to fire together.
+**Try sync shots.** Choose **Solo mission → Four Pines · Practice** or open the game with `?practice=1`. Four sentries face away from your team. Hold **LT** to aim down sights. Use the right stick to line up each sentry, then click **LS** once per target. Watch the red numbers beside your four soldiers change. Press **RT** once to fire together.
 
 **Try a split advance.** Press **D-pad left** for Pair 1. Aim at the trail and **click the right stick** to send them to the spot shown. Press **D-pad right** for Pair 2 and **down** to hold the ridge. Press right again to command all four. The arrows on the squad cards show which pair each direction selects.
 
-The quick-order prompt shows the recipient, action and range before you press. Aim at a visible casualty to send a medic. Aim at a guard to focus fire. If either selected pair has **Hold fire** or **On my shot**, or nobody has a shot, the order changes to **Watch guard**. Aim at sky or blocked terrain and the prompt explains why the squad cannot move there. **RB** still marks a target without ordering an attack.
+The quick-order prompt shows the recipient, action and range before you press. When **Silent takedown** appears, **RS** uses your knife instead. Aim at a visible casualty to send a medic. Aim at a guard to focus fire. If either selected pair has **Hold fire** or **On my shot**, or nobody has a shot, the order changes to **Watch guard**. Aim at sky or blocked terrain and the prompt explains why the squad cannot move there. **RB** still marks a target without ordering an attack.
 
 **Settings → Squad orders** lets you swap quick order and mark in the field, restore cycling with the D-pad, require explicit wheel confirmation, disable solo slow time, or adjust vibration. Vibration depends on the controller and browser. See the [controller design notes and playtest checklist](XBOX_COMMANDS.md).
 
@@ -37,27 +37,44 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 **Lead moving targets.** Rounds travel at 800 m/s and drop under gravity. At 100 m, a guard running across your view at 4 m/s moves half a metre before a round arrives. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
 
+**Surviving contact.** Soldiers have 60 HP and no passive healing. Carbine body hits deal 25 damage within 8 m, falling to 14 at 50 m and beyond. Three close hits or five distant hits put a full-health soldier down. Friendly fire counts. Headshots kill guards instantly and down friendly soldiers, including either player. Difficulty changes enemy perception and accuracy.
+
+**Switching and reviving.** Tap **Y** or press **Z** without aiming to cycle through your standing soldiers, even while down. You can also press 4–7 for the four current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Health, ammo and position stay with each soldier. The pair keeps its orders.
+
+A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. The squad sends a medic for a downed leader when it can. Use **Coordination → Medic** to send someone to another casualty. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
+
+**Recon and stealth.** Use binoculars to tag visible guards for both squads for 25 seconds. Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall or fence with room to land.
+
+**Protect the scout.** A nearby alerted guard with a clear shot can kill the captive after 12 seconds. Once the scout is free, the warning period drops to 6 seconds. Leaving them waiting in sight of a guard or moving more than 12 m away can also put them at risk. Watch the countdown and the marked guard. Suppression buys time. Break their line of sight, free the captive or stop the guard before time runs out.
+
 ### Controls
 
 | Action | Mouse and keyboard | Xbox |
 |---|---|---|
 | Move and look | WASD and mouse | Left and right sticks |
 | Aim and fire | Right and left click | LT and RT |
-| Crouch and sprint | C and Shift | B and two forward pushes of LS, holding the second |
-| ID a guard or remove their number | Z | Press LS on target |
-| Clear selected IDs | Backspace | Hold LS off target |
+| Crouch and sprint | C and Shift | B and click LS while moving forward without aiming |
+| ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
+| Clear selected IDs | Backspace | While aiming with LT, hold LS off target |
 | Release numbered shots | Fire | RT |
 | Reload and interact | R and E | X and A |
 | Quick order in the field | — | Press RS |
+| Revive nearby casualty | Hold E for 5 s | Hold A for 5 s |
+| Switch soldier | Z without aiming or 4–7 | Tap Y |
+| Vault low wall or fence | Space | A near a wall |
+| Stealth takedown | V | Press RS at the prompt |
+| Raise or stow binoculars | B | Hold D-pad up, B to stow |
+| Zoom 3×, 6× or 9× | Scroll or right click | Tap LT |
+| Tag in binoculars | Left click or F | RT or RB |
 | Orders | Q | LB |
 | Pair 1 or Pair 2 | 2 or 3 | D-pad left or right |
 | All four | 1 | Repeat the selected direction |
 | Hold or follow | H | D-pad down |
-| Change fire rule | T | D-pad up |
+| Change fire rule | T | Tap D-pad up in the field |
 | Mark | F | RB |
 | Map | Tab | View |
 | Stage highlighted order | Choose Stand by first | RB on the wheel |
-| Execute staged orders | G | Y in the field |
+| Execute staged orders | G | Hold Y in the field |
 | Pause or field menu | Esc or P | Menu |
 
 ### Command wheel
@@ -67,7 +84,7 @@ Aim first. The field wheel saves that target when it opens. Solo time slows to a
 - **Tap and confirm.** Tap **LB**, point with **LS** and confirm with **A** or **LB**. The highlight stays put when you center the stick. You can also step with **D-pad up/down**. **Y** changes pages and **B** goes back or cancels.
 - **Hold and release.** Hold **LB**, point with **LS**, then release **LB**. To enter a category with three dots, flick out and back while holding LB. On the default wheel, flick right and center, then point down and release LB for **Hold fire**.
 - **Change recipients.** Press **D-pad left/right** to change pairs. Repeat the same direction for all four. When opening the wheel mid-stride, center LS first.
-- **Stage an order.** Press **RB** when Stage appears. In the field, **Y** executes all staged orders for both leaders. Use **Coordination → Cancel standby** to discard the selected order.
+- **Stage an order.** Press **RB** when Stage appears. In the field, hold **Y** for half a second to execute both leaders’ staged orders. A short tap switches soldiers. Use **Coordination → Cancel standby** to discard the selected order.
 
 On keyboard, hold **Q**, point with the mouse and release, or tap **Q** and click. **R** changes pages and scrolling switches recipients. Open **Command wheel** or press **X** on the Xbox field wheel to reassign slots. Use **LS** to pick a slot, then the D-pad and **A** to choose an order. Saved layouts stay intact.
 
@@ -83,7 +100,7 @@ The tactical map stays live. Use **View** to open it and **B** or **View** to cl
 
 1. **Plot.** Move the cursor with **RS**. Hold **LT** for fine movement or tap **RT** for 2× zoom. Press **X** to add a waypoint from any menu. Select **Movement → Recon point** and press **A** at an observation stop. To change the last stop between waypoint and recon, select the other type without moving the cursor. Mix up to six stops per pair. Press **RS** to undo the last stop.
 2. **Set the travel rule.** On **Engagement**, pick a rule with **LS** and press **A**, before or after placing stops. Check the **Travel** readout. It applies when that route starts. The field wheel can still change the pair's current rule immediately.
-3. **Send or stage.** Select **Movement → Move route** to send the draft now. **RB** stages a copy of its stops and rule. Stage the other pair, then choose **Coordination → Execute** or press **Y** in the field. Either leader can execute both leaders’ staged orders.
+3. **Send or stage.** Select **Movement → Move route** to send the draft now. **RB** stages a copy of its stops and rule. Stage the other pair, then choose **Coordination → Execute** or hold **Y** in the field. Either leader can execute both leaders’ staged orders.
 4. **Revise.** Editing a draft leaves the staged copy intact. **Unstage** keeps the draft. **Clear draft** keeps active and staged orders. Sending the edited route directly replaces that pair's staged route. A pair already on **Stand by** waits for Execute.
 
 **Recon.** Eye-shaped R pins are observation points. At an intermediate pin the pair watches for six seconds and resumes its travel rule. At the final pin it stays on watch. The pair reports guards and objectives in sight within 60 m to both maps. Red diamonds turn hollow when sight is lost. Hover over a report to see the pair and age. Reports expire after 18 seconds. Observers fire only on attackers engaging their pair or on a direct command. Hold, Regroup and other immediate orders remain in the field.
@@ -92,9 +109,9 @@ The tactical map stays live. Use **View** to open it and **B** or **View** to cl
 
 ### Numbered sync shots
 
-Aim at a visible guard and press **LS** (**Z** on keyboard). The selected pair or squad goes to **On my shot**. A red ID appears above the guard and beside each assigned shooter. With four clear rifles the assignments progress from **1111** to **1122**, **1123** and **1234**. Each guard keeps its number even when cover forces a reassignment. A dashed outline means nobody currently has that shot. **RB** in the field still places an ordinary shared mark by default.
+Hold **LT** to aim down sights and click **LS** on a visible guard. On keyboard and mouse, hold **right click** and press **Z**. The selected pair or squad goes to **On my shot**. A red ID appears above the guard and beside each assigned shooter. With four clear rifles the assignments progress from **1111** to **1122**, **1123** and **1234**. Each guard keeps its number even when cover forces a reassignment. A dashed outline means nobody currently has that shot. **RB** in the field still places an ordinary shared mark by default.
 
-Press **LS** on a numbered guard to remove that assignment for the current selection. Hold **LS** off target to clear that selection's IDs. Your next actual shot releases all your numbered orders together, even if you switch pairs. A blocked, wounded or busy soldier holds fire. The shooters use real bullets and aim for exposed heads when clear. Body hits use normal squad damage. The pairs then resume their previous fire rules. Plain **On my shot** without numbers releases fire as before.
+While aiming, click **LS** on a numbered guard to remove that assignment for the current selection. Keep **LT** held, aim away from guards and hold **LS** to clear that selection’s IDs. Your next actual shot releases all your numbered orders together, even if you switch pairs. A blocked, wounded or busy soldier holds fire. The shooters use real bullets and aim for exposed heads when clear. Body hits use normal squad damage. The pairs then resume their previous fire rules. Plain **On my shot** without numbers releases fire as before.
 
 ## Make a mission
 

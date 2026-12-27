@@ -107,7 +107,6 @@ EXPOSE(catalogue) void restore(unsigned stored) {
 }
 void report(int i) {
     record |= 1u << i;
-    announce("EARTH / TX OK", 1.4f);
     play(SCAN);
     pulse(.13, .36);
 }
@@ -115,7 +114,7 @@ void readings(char *title, char *first, char *second) {
     int i = target();
     if (i < 0) {
         strcpy(title, g.choice == 1 ? "04  /  BOTANY" : "04  /  SURVEY");
-        strcpy(first, g.choice == 1 ? "ACQUIRE BED" : "ACQUIRE FIELD");
+        strcpy(first, g.choice == 1 ? "PAR   ---" : "RA   --:--");
         snprintf(second, 40, "EARTH  TX   %d/%d", __builtin_popcount(record), g.choice == 1 ? 6 : 5);
     } else {
         snprintf(title, 40, "%s  /  %s", botany::labels[i].id, name(i));
@@ -168,7 +167,7 @@ void chart(Rack screen, int i, float live) {
         line(p[j[0] - '0'], p[j[1] - '0'], .004, c * .54f);
     screen.sign(.351, .1, .01, gaze.reference, .065, porcelain, 1, 4);
     screen.sign(.356, -.013, .01, "143.6 MHz", .052, c, 1, 4);
-    screen.sign(.36, -.219, .01, record & (1u << i) ? "TX OK" : "TRACK", .062,
+    screen.sign(.36, -.219, .01, record & (1u << i) ? "TX OK" : "LOCAL", .062,
                 record & (1u << i) ? mint : amber, 2, 4);
     for (int j = 0; j < 25; ++j) {
         float wave = sinf(clockS * 3.8f + j * .423f + i * 2) * cosf(clockS * 2.3f - j * .275f);

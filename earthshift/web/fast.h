@@ -4,7 +4,7 @@
 namespace fastLight {
 
 // Eco computes illumination and atlas coordinates at the vertices. Only
-// materials that need a texture (deck, panel, intake, window, ink and dust)
+// materials that need a texture (deck, panel, intake and ink)
 // sample one. The integer tag is constant across the whole primitive.
 const char *const ecoVS = R"GLSL(#version 300 es
 invariant gl_Position;
@@ -18,7 +18,7 @@ varying vec2 uv;
 flat out int kind;
 void main(){
     vec3 d=position-eye; float z=dot(d,fo);
-    gl_Position=vec4(dot(d,ri)*scale.x,dot(d,up)*scale.y,z*1.0018-.18,z);
+    gl_Position=vec4(dot(d,ri)*scale.x,dot(d,up)*scale.y,z*1.00034-.168,z);
     int m=int(coord.z+.5);
     int bay=int(floor(position.z*.125));
     float live=bay<1?power.x:bay==1?power.y:bay==2?power.z:power.w;
@@ -33,11 +33,6 @@ void main(){
     if(m==4){kind=5;return;}
     vec3 v=normalize(-d);
     vec3 n=dot(v,normal)<0.?-normal:normal;
-    if(m==8){
-        uv=(coord.xy-.5)*vec2(1.,abs(n.z)>.5?.63:.79)+.5;
-        uv+=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)*.062;
-        kind=3;return;
-    }
     // Two ceiling fixtures in each bay. Add a little reflected skylight
     // under the window and a rim to the polished hardware and suit.
     float line=1.-.5*abs(mod(position.z,4.)-2.);
@@ -48,7 +43,7 @@ void main(){
     float fres=1.-max(0.,dot(n,v));
     if(torch>0.)light+=smoothstep(.76,.97,dot(-v,fo));
     if(closeUp>.5)light=light*.42+vec3(.2,.214,.23)*(1.25-.5*fres)+vec3(.095)*max(0.,n.y);
-    if((bay==0||bay==2)&&(m==1||m==6||m==11)){
+    if((bay==0||bay==2)&&(m==1||m==11)){
         float stripe=1.-smoothstep(1.,1.75,abs(mod(position.z,8.)+.4*position.x-4.5));
         light+=vec3(.27,.39,.57)*stripe;
     }
@@ -71,31 +66,25 @@ void main(){
         kind=4;
         uv=abs(n.y)>.7?position.xz:abs(n.x)>.7?position.zy:position.xy;
     } else if(m==9)kind=5;
-    else if(m==6)kind=6;
 }
 )GLSL";
 const char *const ecoFS = R"GLSL(#version 300 es
 varying vec3 lightColor;
 varying vec2 uv;
 flat in int kind;
-uniform sampler2D materialT,skyT,fontT,noiseT;
+uniform sampler2D materialT,fontT;
 void main(){
     vec3 c=lightColor;
     if(kind==1){
         vec2 edge=min(uv,1.-uv);
         c*=.68+min(.32,13.*min(edge.x,edge.y));
     } else if(kind==2) c*=texture(materialT,uv).rgb;
-    else if(kind==3) c=texture(skyT,uv).rgb;
     else if(kind==4) c*=1.-.89*step(.5,fract((uv.x+uv.y)*6.));
 #ifndef OPAQUE
     else if(kind==5) {
         float a=texture(fontT,uv).r;
         if(a<.292)discard;
         c*=.34+.66*a;
-    } else if(kind==6){
-        float r=length(uv-.5)+(texture(noiseT,uv*.66).x-.5)*.435;
-        if(r>.435)discard;
-        c*=.63+r*.73;
     }
 #endif
     gl_FragColor=vec4(c,1.);
@@ -137,7 +126,7 @@ float haze(vec3 source,float dist){
 }
 void main(){
     vec3 d=position-eye; float z=dot(d,fo);
-    gl_Position=vec4(dot(d,ri)*scale.x,dot(d,up)*scale.y,z*1.0018-.18,z);
+    gl_Position=vec4(dot(d,ri)*scale.x,dot(d,up)*scale.y,z*1.00034-.168,z);
     int m=int(coord.z+.5);
     mode=m;
     uvFx=vec4(coord.xy,position.xz);
@@ -158,11 +147,6 @@ void main(){
     n=normalize(normal);
     if(dot(n,v)<0.)n=-n;
     nv=clamp(dot(n,v),0.,1.);
-    if(m==8){
-        uvFx.xy=(coord.xy-.5)*vec2(1.,abs(n.z)>.5?.63:.79)+.5;
-        uvFx.xy+=vec2(dot(v,vec3(n.z,0.,-n.x)),v.y)*.062;
-        return;
-    }
     if(m==5)uvFx.zw=abs(n.y)>.7?position.xz:abs(n.x)>.7?position.zy:position.xy;
     float rim=(1.-nv)*(1.-nv);
     if(outside>.5){
@@ -218,7 +202,7 @@ void main(){
     if(abs(n.x)<.75)oc*=.66+.34*smoothstep(0.,.86,3.28-abs(p.x));
     if(abs(n.y)<.75)oc*=.71+.29*smoothstep(0.,.61,min(p.y,3.45-p.y));
     if(abs(n.z)<.74)oc*=.84+.16*smoothstep(.14,.7,min(local,8.-local));
-    float spec=m==14?.29:m==6?0.:.17;
+    float spec=m==14?.29:.17;
     if(closeUp>.5){
         light+=vec3(.302,.324,.341)*(.36+.64*nv);
         gloss+=vec3(.51,.56,.6)*rim;
@@ -248,7 +232,7 @@ const char *const balancedFS = R"GLSL(#version 300 es
 flat in int mode;
 varying vec3 baseLight,reflection;
 varying vec4 uvFx;
-uniform sampler2D noiseT,fontT,skyT,materialT;
+uniform sampler2D noiseT,fontT,materialT;
 uniform float tape,time;
 
 // Keep the hard edge of the sun and the window rails in the pixel stage.
@@ -278,7 +262,7 @@ void main(){
             float seam=1.-smoothstep(.001,.024,min(edge.x,edge.y));
             c=mix(c,c*.57+vec3(.033,.037,.041)*paint.g,seam);
         }
-    }else if(m==1||m==6||m==11){
+    }else if(m==1||m==11){
         vec2 deck=uvFx.zw;
         float sun=castLight(deck);
         vec3 grain=texture(noiseT,deck*.69).rgb-.5;
@@ -298,21 +282,12 @@ void main(){
                 c*=.32+.68*smoothstep(0.,.45,length(gap));
             }
         }
-#ifndef OPAQUE
-        else if(m==6){
-            float r=length((uv-.5)*2.)+.92*grain.x+.18*grain.g;
-            if(r>.88)discard;
-            c=(c+sun*vec3(.103,.124,.14))*(.66+grain.g*.69+grain.x*.51+abs(r-.38)*.94);
-        }
-#endif
         else c+=sun*(vec3(.069,.084,.115)+c*.73);
         c*=1.+dot(grain,vec3(.52,.19,.22));
     }else if(m==2||m==13){
         c*=texture(materialT,vec2(m==2?.505:.005,.505)+.49*uv).rgb*(m==2?2.09:1.46);
     }else if(m==5){
         c*=1.-.89*step(.5,fract((uvFx.z+uvFx.w)*6.));
-    }else if(m==8){
-        c=texture(skyT,clamp(uv,.001,.999)).rgb*vec3(.95,1.,1.03)+vec3(.014,.022,.027);
     }else if(m==10||m==12){
         vec2 q=2.*uv-1.;
         c*=1.17-.31*dot(q,q)+tape*.15*sin(uv.y*518.+time*11.);
@@ -338,46 +313,7 @@ void main(){
 #endif
     c+=reflection;
     vec3 over=max(c-.54,0.);
-    if(m!=3&&m!=4&&m!=8&&m!=16)c=min(c,vec3(.54))+over/(1.+over*2.55);
-    gl_FragColor=vec4(c,1.);
-}
-)GLSL";
-
-// One full-resolution scene sample on Eco. Balanced adds one offset sample
-// for chroma and movement, plus the existing one-sixth resolution bloom.
-const char *const gradeFS = R"GLSL(#version 300 es
-uniform sampler2D scene,blur;
-uniform float tape,exposure,rich,still,disturbance,time,bloomStrength;
-uniform vec2 px,turn;
-varying vec3 T;
-void main(){
-    vec2 p=T.xy-.5;
-    float r=dot(p,p);
-    vec2 row=gl_FragCoord.xy;
-    float gain=tape*(1.-.74*still);
-    float field=floor(time*30.);
-    float grain=fract(52.982*fract(dot(row,vec2(.06711056,.00583715))+.01127*field))-.5;
-    float scan=fract(row.y*.5)-.5;
-    float track=clamp(1.-32.*abs(fract(T.y+.131*time)-.5),0.,1.);
-    vec2 uv=T.xy;
-    if(rich<.5){
-        uv.x+=px.x*gain*(track*2.2+disturbance*3.)*scan;
-        vec3 c=texture(scene,uv).rgb;
-        c*=exposure*(1.16-r*.74+gain*.44*scan);
-        gl_FragColor=vec4(c+grain*(.163*gain),1.);
-        return;
-    }
-    uv=.5+p*(1.+tape*(-.024+.083*r));
-    uv.x+=px.x*gain*(track*2.2+disturbance)*scan;
-    vec2 offset=px*gain*(p*(3.4+2.7*r)+vec2(.72+track*3.8,.07))+turn*.64;
-    vec3 c=texture(scene,uv).rgb;
-    c=mix(c,texture(scene,uv-offset).rgb,vec3(.35,.13,.047));
-    c+=texture(blur,uv).rgb*bloomStrength;
-    c=mix(c,vec3(dot(c,vec3(.26,.65,.09))),.138)*exposure;
-    c=mix(c,sqrt(max(c,vec3(0.))),.235)*vec3(1.01,1.012,1.026);
-    c=c*(1.086-.86*r)-vec3(.032,.024,.015);
-    c*=1.+gain*(.498*scan+.16*track);
-    c+=gain*(.148+.14*track)*grain;
+    if(m!=3&&m!=4&&m!=16)c=min(c,vec3(.54))+over/(1.+over*2.55);
     gl_FragColor=vec4(c,1.);
 }
 )GLSL";

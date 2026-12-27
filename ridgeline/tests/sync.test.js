@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Mission,lookPoint,up} from '../src/sim.js'
-import {advanceRounds,launch} from '../src/ballistics.js'
+import {advanceRounds} from '../src/ballistics.js'
+import {MAX_HP,RELOAD,rifleDamage} from '../src/combat.js'
 import {bearing,dist,emptyMap,item,pos} from '../src/world.js'
 import {applyCommand} from '../src/commands.js'
 import {assignedGuard,clearSync,createSync,identify,releaseSync,updateSync,visibleID} from '../src/sync.js'
@@ -45,21 +46,29 @@ test('four clear rifles split 4, 2+2, 2+1+1, then 1+1+1+1 and fire on the real l
   s.shoot(0)
   assert.deepEqual(shots(s),[s.players[0].id,...team.map(a=>a.id)])
   assert.equal(s.rounds.length,5)
-  assert(s.guards.every(g=>g.hp===100))
+  assert(s.guards.every(g=>g.hp===MAX_HP))
+  assert(team.every(a=>a.ammo===29))
   advanceRounds(s,step)
   // The leader aimed high. Four actual head hits, no damage to guard 5.
-  assert.deepEqual(s.guards.map(g=>g.hp),[0,0,0,0,100])
+  assert.deepEqual(s.guards.map(g=>g.hp),[0,0,0,0,MAX_HP])
+  assert.equal(s.events.filter(e=>e.type==='damage'&&e.head).length,4)
+  assert.equal(s.stats.hits,0)
   assert.deepEqual(s.sync[0],createSync())
   assert.deepEqual(rules(s),['hold','return'])
   assert.equal(releaseSync(s,0),0)
 })
 
-test('a sync bullet needs an actual head hit on its assigned guard to gain precision damage',()=>{
-  for(const [target,y,remaining] of [[1,0,0],[1,-.32,52],[2,0,52],[null,0,52]]){
+test('a coordinated shot uses the same range curve and head hit detection as every rifle',()=>{
+  for(const aim of ['body','head'])for(const range of [7,30,55]){
     const s=field(),a=s.squads[0][1],g=s.guards[1]
-    launch(s,a,bearing(a,g),Math.atan2(up(g)+y-up(a),dist(a,g)),s.guards[target]?.id)
-    advanceRounds(s,step)
-    assert.equal(g.hp,remaining)
+    Object.assign(g,pos(a.x,a.z-range))
+    assert(s.fireAI(a,g,null,aim))
+    for(let i=0;i<3;i++)advanceRounds(s,step)
+    const {start,end}=s.events.find(e=>e.type==='impact')
+    const damage=rifleDamage(Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z))
+    assert.equal(s.events.find(e=>e.type==='damage').head,aim==='head')
+    assert.equal(g.hp,aim==='head'?0:MAX_HP-damage)
+    assert.equal(a.ammo,29)
   }
 })
 
@@ -90,6 +99,78 @@ test('reloading, an empty magazine and a cooldown do not trigger the volley',()=
   assert.deepEqual(s.sync[0],createSync())
 })
 
+test('an empty supporting rifle reloads while waiting for the signal, without firing on its own',()=>{
+  const s=field(),[a,b]=s.squads[0]
+  a.ammo=b.ammo=0;a.reserve=3;b.reserve=0
+  assert(tag(s,0,1))
+  assert.deepEqual(s.sync[0].assignments,[0,0,0,0])
+  s.step(step)
+  assert.equal(a.reload,RELOAD)
+  assert.equal(b.reload,0)
+  for(let i=0;i<Math.ceil(RELOAD/step);i++)s.step(step)
+  assert.equal(a.ammo,3)
+  assert.equal(a.reserve,0)
+  assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
+  assert.deepEqual(shots(s),[])
+  s.shoot(0)
+  assert.deepEqual(shots(s),[s.players[0].id,a.id])
+  assert.equal(a.ammo,2)
+})
+
+test('a teammate, the other leader or the scout can block a firing lane before and after assignment',()=>{
+  for(const role of ['ally','partner','scout']){
+    const s=field({coop:true}),[a,b,c]=s.squads[0],g=s.guards[1]
+    const crossing=role==='ally'?c:role==='partner'?s.players[1]:s.prisoner
+    for(const u of s.rosters[1])u.x+=25
+    a.x=g.x;b.x=-5
+    Object.assign(crossing,pos(g.x,-1),{crouch:false})
+    assert(tag(s,1,1))
+    assert.deepEqual(s.sync[0].assignments,[0,1,0,0])
+    crossing.x=7;updateSync(s,0)
+    assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
+    crossing.x=g.x
+    s.players[0].pitch=.45
+    s.shoot(0)
+    assert.deepEqual(shots(s),[s.players[0].id,b.id])
+    assert.equal(a.ammo,30)
+    assert.equal(b.ammo,29)
+    assert.match(s.events.findLast(e=>e.type==='msg').text,/1 rifle$/)
+    advanceRounds(s,step)
+    assert.equal(g.hp,0)
+    assert.equal(crossing.hp,MAX_HP)
+  }
+})
+
+test('switching to an assigned soldier rechecks the replacement in the same slot, keeping both pairs’ IDs',()=>{
+  const s=field(),p=s.players[0],[a,b,c,d]=s.squads[0]
+  assert(tag(s,0,1));assert(tag(s,3,2))
+  const ids=structuredClone(s.sync[0].targets)
+  assert.deepEqual(s.sync[0].assignments,[1,1,2,2])
+  p.reload=1
+  assert(s.switchSoldier(0,a.id))
+  assert.equal(s.players[0],a)
+  assert.equal(s.squads[0][0],p)
+  assert.deepEqual(s.sync[0].targets,ids)
+  assert.deepEqual(s.sync[0].assignments,[0,1,2,2])
+  assert.equal(assignedGuard(s,a),null)
+  a.pitch=.45;s.shoot(0)
+  assert.deepEqual(shots(s),[a.id,b.id,c.id,d.id])
+  assert.equal(p.ammo,30)
+  assert.deepEqual(s.sync[0],createSync())
+  assert.deepEqual(rules(s),['return','return'])
+})
+
+test('an empty pair after takeover drops only its own IDs, even before the next tick',()=>{
+  const s=field(),p=s.players[0],[a,b]=s.squads[0]
+  s.order(0,1,'silent')
+  assert(tag(s,0,1));assert(tag(s,3,2))
+  s.damage(s.guards[0],b,MAX_HP);s.damage(s.guards[0],p,MAX_HP)
+  assert(s.switchSoldier(0,a.id))
+  assert.deepEqual(s.sync[0].targets,[{id:s.guards[3].id,number:2,mask:2}])
+  assert.deepEqual(s.sync[0].assignments,[0,0,2,2])
+  assert.deepEqual(rules(s),['hold','sync'])
+})
+
 test('a guard killed in a volley still blocks the remaining rounds in that same tick',()=>{
   const s=field(),[front,behind]=s.guards
   Object.assign(front,pos(0,-7));Object.assign(behind,pos(0,-10))
@@ -100,7 +181,7 @@ test('a guard killed in a volley still blocks the remaining rounds in that same 
   s.shoot(0)
   advanceRounds(s,step)
   assert.equal(front.hp,0)
-  assert.equal(behind.hp,100)
+  assert.equal(behind.hp,MAX_HP)
   assert.equal(s.stats.neutralized,1)
   assert.equal(s.events.filter(e=>e.type==='impact'&&e.hit).length,4)
 })
@@ -163,7 +244,7 @@ test('a blocked pair never changes targets on the trigger frame, even with a pri
   s.step(step)
   assert.deepEqual(shots(s),[s.players[0].id,c.id,d.id])
   assert.deepEqual(rules(s),['free','sync'])
-  assert.equal(s.guards[0].hp,100)
+  assert.equal(s.guards[0].hp,MAX_HP)
   assert.equal(s.guards[3].hp,0)
   assert.deepEqual(s.sync[0],createSync())
 })
@@ -312,7 +393,7 @@ test('a recon pair stays on its assigned ID under fire, then returns to observat
   s.inputs[0].pitch=.45;s.inputs[0].fire=true
   s.step(step)
   assert.equal(target.hp,0)
-  assert.equal(attacker.hp,100)
+  assert.equal(attacker.hp,MAX_HP)
   assert.equal(o.mode,'recon')
   assert.equal(o.roe,'hold')
   assert.equal(s.squadTarget(b,o),attacker)
@@ -325,8 +406,8 @@ test('only living, visible guard IDs with a current position and living recipien
   }
   s.players[0].hp=0
   assert(!identify(s,0,1,g))
-  s.players[0].hp=100
-  g.hp=0;assert(!identify(s,0,1,g));g.hp=100
+  s.players[0].hp=MAX_HP
+  g.hp=0;assert(!identify(s,0,1,g));g.hp=MAX_HP
   for(const a of s.squads[0].slice(0,2))a.hp=0
   assert(!identify(s,0,1,g))
   assert(identify(s,0,0,g))
