@@ -546,8 +546,9 @@ export class Benchmark{
     const a=this.app,v=a.view
     this.viewKey=id
     this.poseInput=placeCamera(this.scene,id,this.initial)
-    // The reference camera jumps in space and restarts the animation clock.
-    for(const actor of v.people)actor.lastTime=-1
+    // Camera cuts restart motion and detail selection. Carrying the previous
+    // viewing distance across a cut changes which mesh the comparison shows.
+    v.resetActors()
     a.input.heading(this.scene.players[0])
     v.kick=0;v.walk=0;v.step=0;v.crouch=0;v.aim=Number(this.poseInput.aim);v.clock=0
   }

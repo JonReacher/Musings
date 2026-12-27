@@ -67,11 +67,7 @@ export class View {
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
     if(reuse){
       this.effects.reset()
-      for(const u of sim.units){
-        const actor=this.people[u.id]
-        actor.sim=sim
-        resetActor(actor,u.id)
-      }
+      this.resetActors()
       this.env.uniforms.handShade.value=1
       Object.assign(this.gun.userData,{sprint:0,previous:0,followX:0,followY:0})
       this.gun.visible=true
@@ -93,6 +89,13 @@ export class View {
       if(this.lost||graphicsRecovery.reason)return this.recoverWebGL()
     }
     this.resize(!reuse)
+  }
+  resetActors(){
+    for(const u of this.sim.units){
+      const actor=this.people[u.id]
+      actor.sim=this.sim
+      resetActor(actor,u.id)
+    }
   }
   buildScene(sim,side){
     const env=this.env=environment(this.scene,sim)

@@ -35,6 +35,26 @@ export async function checkBenchmark(html,shots=false){
       assert(!await p.locator('#hud').isVisible())
       if(shots)await p.screenshot({path:'tests/benchmark-preview-'+id+'.png'})
     }
+    // A soldier in the valley sits close to the detail threshold at 1080p.
+    // Visiting a closer view first must not affect the pose or mesh.
+    await p.setViewportSize({width:1920,height:1080})
+    const [direct,viaChapel]=await p.evaluate(()=>{
+      const {view,bench}=testGame
+      view.settings.quality='native'
+      const valley=()=>{
+        bench.camera('valley',true)
+        return view.people.filter(a=>a.root.visible).map(a=>[a.level,a.yaw,...a.palette])
+      }
+      const direct=valley()
+      bench.camera('overlook',true)
+      bench.camera('detail',true)
+      const viaChapel=valley()
+      view.settings.quality='medium'
+      return [direct,viaChapel]
+    })
+    assert(direct.length)
+    assert.deepEqual(viaChapel,direct)
+    await p.setViewportSize({width:960,height:540})
     await p.keyboard.press('Escape')
     assert.equal(await p.evaluate('testGame.screen'),'settings')
     assert.equal(await p.evaluate('testGame.sim'),null)
