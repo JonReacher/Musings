@@ -1,9 +1,11 @@
 import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast} from './ui.js'
 import {LEVELS} from './sim.js'
+import {padBindings} from './gamepad.js'
 import {rng} from './world.js'
 import {Chart} from './cartography.js'
+import {practiceMap,practiceName} from './practice.js'
 import {PRESETS} from './view.js'
-export const defaults={quality:'medium',adaptive:true,backend:'auto',motion:true,fov:67,volume:72,voice:true,sens:1,pad:1,deadzone:17,invert:false,fps:false,toggle:false,mute:false,difficulty:'regular',callsign:''}
+export const defaults={quality:'medium',adaptive:true,backend:'auto',motion:true,fov:67,volume:72,voice:true,sens:1,pad:1,deadzone:17,invert:false,fps:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
   if(app.padUnavailable)return 'Controller access unavailable'
   if(app.padConnected)return app.pad?'Xbox controls active':'Controller connected'
@@ -51,22 +53,24 @@ export const levels=setting=>Object.entries(LEVELS).map(([id,n])=>`<option value
 export const legend=`<div class="legend row wrap"><span class="orange">◇ Prisoner</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>`
 export function briefing(app){
   const map=app.map
-  return `${head('Mission briefing',app.playtest?'Editor test':'Solo operation',btn('Controls','controls','pad','slim'))}
+  return `${head('Mission briefing',app.playtest?'Editor test':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
     <div class="brief-layout enters">
       <div class="brief-panel">
         <div class="eyebrow row">${ico('sun',18)} 05:40 &nbsp; / &nbsp; Karska Pass</div>
         <h2 class="hero">${esc(map.name)}</h2>
-        <p class="brief-desc">${map.teamRescue?'A scout is held east of the chapel. Follow the trail right through the rocks or slip through the trees. Send one pair to watch the road while the other moves in.':'Reach the captive and lead them back to the extraction zone. You can complete the rescue without eliminating every guard.'}</p>
+        <p class="brief-desc">${app.practice?
+          'Four sentries face away. Hold '+key('Right click','LT')+' to aim and press '+key('Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
+          map.teamRescue?'A scout is held east of the chapel. Follow the trail right through the rocks or slip through the trees. Send one pair to watch the road while the other moves in.':'Reach the captive and lead them back to the extraction zone. You can complete the rescue without eliminating every guard.'}</p>
         <div class="goals">
           <div class="row">${ico('target')}<div><strong>${map.teamRescue?'Free the scout together':'Free the prisoner'}</strong><p>${map.teamRescue?'Bring a teammate close. Press '+key('E','A')+' and stay for 2 seconds.':'Get close and press '+key('E','A')+' to free them.'}</p></div></div>
           <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner.</p></div></div>
         </div>
         <div class="formRow">
-          ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.choice)}</select></label>`:''}
+          ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}<option value="practice" ${app.practice?'selected':''}>${practiceName} · Practice</option></select></label>`:''}
           <label class="field">Difficulty<select id="difficulty">${levels(app.settings.difficulty)}</select></label>
         </div>
         ${btn(app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
-        <div class="hint brief-hint">${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map &nbsp; ${key('C','B')} Crouch</div>
+        <div class="hint brief-hint">${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(app.settings).quickKey)} Quick order</span></div>
       </div>
       <div class="brief-map">
         <div class="chart-wrap"><canvas id="tactical" aria-label="Overview of the rescue area"></canvas></div>
@@ -76,22 +80,40 @@ export function briefing(app){
 }
 export function drawBrief(app){
   const chart=new Chart($('#tactical'),app.map);chart.draw()
-  $('#maps')?.addEventListener('change',e=>{app.choice=+e.target.value;app.show('brief')})
+  $('#maps')?.addEventListener('change',e=>{
+    const value=e.target.value
+    app.practice=value==='practice'?practiceMap(app.original):null
+    if(!app.practice)app.choice=+value
+    app.show('brief')
+  })
   $('#difficulty').onchange=e=>{app.settings.difficulty=e.target.value;app.persist()}
 }
-const binds=[
-  ['Movement','Move','W A S D','Left stick'],['','Look','Mouse','Right stick'],['','Sprint','Hold Shift','Press LS'],['','Toggle crouch','C / Ctrl','B'],
-  ['','Vault low wall or fence','Space','A'],
+function bindings(settings){
+  const {quickKey,markKey}=padBindings(settings)
+  return [
+  ['Movement','Move','W A S D','Left stick'],['','Look','Mouse','Right stick'],['','Sprint','Hold Shift','Press LS moving forward'],['','Toggle crouch','C / Ctrl','B'],
+  ['','Vault low wall or fence','Space','A near wall'],
   ['Combat','Fire','Left click / Enter','RT'],['','Aim down sight','Right click','LT'],['','Reload','R','X'],['','Interact','E','A'],
-  ['','Revive for 5 seconds','Hold E','Hold A'],['','Knife takedown','V','Press RS'],
-  ['Binoculars','Raise or stow','B','D-pad ↑ / B to stow'],['','Change zoom','Scroll / Right click','LT'],['','Tag a guard','Left click / F','RT / RB'],
-  ['Squad','Switch soldier','Z or slots 4–7','Tap Y'],['','Command wheel','Q','LB'],['','All, pair 1, pair 2','1 / 2 / 3','D-pad ← →'],['','Mark guard or location','F / Middle click','RB'],['','Toggle hold and follow','H','D-pad ↓'],['','Cycle fire rule','T','Map · D-pad ↑'],['','Tactical map','Tab / M','View'],['','Execute in the field','G','Hold Y'],
-  ['Wheel','Select sector','Mouse','Left stick'],['','Confirm','Release Q / Click','Release LB / A'],['','Change page','R','Y'],['','Back or cancel','Right click','B'],['','Switch pair','Scroll','D-pad ← →'],
-  ['Map','Move cursor','Mouse','Left stick'],['','Issue order','Click','A'],['','Add waypoint','Shift + click','X'],['','Move route','R','Press LS'],['','Mark','Right click','RB'],['','Change order','Scroll','Y'],['','All wheel orders','Q','LB'],
+  ['','Revive for 5 seconds','Hold E','Hold A'],['','Knife takedown','V','Press RS at prompt'],
+  ['Binoculars','Raise or stow','B','Hold ↑ / B to stow'],['','Change zoom','Scroll / Right click','LT'],['','Tag a guard','Left click / F','RT / RB'],
+  ['Squad','Switch soldier','Z without aim / 4–7','Tap Y'],['','Quick order','—',quickKey],['','Command wheel','Q','LB'],
+  ['','Pair 1 / Pair 2','2 / 3',settings.cyclePairs?'Cycle ← / →':'D-pad ← / →'],['','All four','1',settings.cyclePairs?'Cycle to All':'Same side again'],
+  ['','ID or remove a guard','Right click + Z','Hold LT + press LS'],['','Clear IDs off target','Backspace','Hold LT + hold LS'],['','Release sync shots','Fire','RT'],
+  ['','Mark guard or location','F / Middle click',markKey],['','Toggle hold and follow','H','D-pad ↓'],['','Cycle fire rule','T','Tap ↑'],['','Tactical map','Tab / M','View'],['','Execute staged orders','G','Hold Y'],
+  ['Wheel','Choose order','Mouse','LS or D-pad ↑ ↓'],['','Confirm',settings.toggle?'Click / Enter':'Release Q / Click',settings.toggle?'A / LB':'Release LB / A'],
+  ['','Pair 1 / All / Pair 2','Scroll','D-pad ← →'],['','Stage highlighted order','Stand by first','RB'],['','Change page','R','Y'],['','Back or cancel','Right click','B'],['','Edit wheel','V','X'],
+  ['Map','Move cursor','Mouse','RS · LT for fine'],['','Zoom in or out','Z','RT'],['','Select squad','1 / 2 / 3','D-pad ← →'],
+  ['','Next menu','Q or Y','Y'],['','Choose order','Arrows or scroll','LS or D-pad ↑ ↓'],['','Confirm','Enter / click',settings.toggle?'A':'A / Release LB'],
+  ['','Add waypoint','X / Shift + click','X'],['','Add recon point','Movement → Enter','Movement → A'],
+  ['','Set travel fire rule','Engagement · Enter','Engagement · A'],['','Move route now','R','Movement ↓ A'],
+  ['','Undo last stop','Backspace','Press RS'],['','Stage route','V','RB'],['','Execute','G','Coordination ↑ A'],
+  ['','Close map','Tab / M','View / B'],
   ['General','Pause or resume','Esc','Menu'],['','Navigate menus','↑ ↓ / Enter','D-pad / A'],['','Scroll menus','Mouse wheel','Right stick'],['','Go back','Esc','B']
-]
+  ]
+}
 export function settings(app,controls=false){
   const s=app.settings
+  const choice=(id,label,values)=>`<label class="pref"><span>${label}</span><select data-opt="${id}">${Object.entries(values).map(([value,text])=>`<option value="${value}" ${s[id]===value?'selected':''}>${text}</option>`).join('')}</select></label>`
   const range=(key,label,min,max,step,unit='')=>`<label class="pref"><span>${label}</span><div class="row"><input type="range" data-opt="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}"><output>${s[key]}${unit}</output></div></label>`
   const toggle=(key,label)=>`<label class="pref"><span>${label}</span><input data-opt="${key}" type="checkbox" ${s[key]?'checked':''}></label>`
   return `${head(controls?'Controls':'Settings','Preferences',btn('Edit wheel','layout','wheel','slim'))}
@@ -100,19 +122,23 @@ export function settings(app,controls=false){
       <span class="hint pad-key">${key('RS')} Scroll</span></div>
     ${controls?`<div class="keyGrid enters">
       <section class="pane stack"><h2>Leading the squad</h2>
-      <p>Aim at a destination, hold ${key('Q','LB')} and highlight an order with the mouse or left stick. Release to confirm. A category opens a second wheel. Tap the wheel button to keep it open.</p>
-      <p><b>Add waypoint</b> plans up to six stops per pair. <b>Move route</b> starts the numbered route. <b>Move here</b> sends the pair directly to your marker and keeps the draft.</p>
+      <p class="pad-key"><b>Choose a pair.</b> ${s.cyclePairs?'Cycle with D-pad left or right.':'Use D-pad left for Pair 1, right for Pair 2. Press the same side again for all four.'} Down stops the selection or regroups a pair already holding.</p>
+      <p class="pad-key"><b>Quick order.</b> ${key(padBindings(s).quickKey)} sends the order shown. Aim at ground to move, a casualty to send a medic or a guard to focus fire. Hold Fire, On My Shot or a blocked shot changes that to Watch.</p>
+      <p><b>Command wheel.</b> Tap ${key('Q','LB')}, point with ${key('Mouse','LS')} and press ${key('Click','A')}. ${s.toggle?'':'Or hold the wheel button and release on an order.'}</p>
+      <p><b>Sync shots.</b> Hold ${key('Right click','LT')} to aim down sights, then press ${key('Z','LS')} on a guard. Each red number pairs a rifle with a guard. Mark up to four. Your next shot releases all clear rifles. Press again to remove an ID.</p>
+      <p><b>Plan a route.</b> Open the map with ${key('Tab','View')}. Move the cursor with ${key('Mouse','RS')} and add up to six stops with ${key('X')}. Select <b>Recon point</b> to scan for six seconds or keep watch at the final stop. Scouts report sightings and defend themselves.</p>
+      <p>Use ${key('Q','Y')} for <b>Engagement</b>. Set a travel fire rule with ${key('Enter','A')}. Return to <b>Movement</b> and select <b>Move route</b> to start, or stage the route with ${key('V','RB')}. Use ${key('G','Hold Y')} in the field to execute.</p>
       <p>Use <b>Watch sector</b> to cover a crossing or <b>Suppress</b> to pin guards. <b>Assault</b> keeps the pair advancing under fire. Lead moving targets and allow for bullet drop.</p>
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
       <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your squad starts on <b>Return fire</b>. Use <b>Hold fire</b> for a quiet rescue.</p>
-      <p>Switch to a standing squadmate with ${key('Z','Y')}. Your previous soldier takes their place in the pair. Each keeps their own health and ammo.</p>
+      <p>Switch to a standing squadmate with ${key('Z without aim','Tap Y')}. Your previous soldier takes their place in the pair. Each keeps their own health and ammo.</p>
       <p>Soldiers have 60 HP. Friendly fire counts. Headshots kill guards and down friendlies. Hold ${key('E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
-      <p>Order <b>Hold fire</b>, crouch and approach from behind for a knife takedown. Use binoculars to tag guards. If the scout is threatened, suppress or stop the marked guard and move to cover.</p>
+      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. If the scout is threatened, suppress or stop the marked guard and move to cover.</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
-      <p>Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Enter. Press L to retry capture.</p>
+      <p class="keyboard-key">Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Enter. Press L to retry capture.</p>
       </section>
       <div class="bindings"><div class="bind-head"><span>Action</span><span>Mouse & keys</span><span>Xbox</span></div>
-        ${binds.map(([title,thing,k,p])=>`${title?`<h3>${title}</h3>`:''}<div class="binding"><span>${thing}</span><b>${k}</b><b>${p}</b></div>`).join('')}</div>
+        ${bindings(s).map(([title,thing,k,p])=>`${title?`<h3>${title}</h3>`:''}<div class="binding"><span>${thing}</span><b>${k}</b><b>${p}</b></div>`).join('')}</div>
       </div>`:`<div class="prefs enters">
       <section class="pane stack"><div class="eyebrow">Display</div>
         <label class="pref">Render quality<select data-opt="quality">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}" ${k===s.quality?'selected':''}>${v}</option>`).join('')}</select></label>
@@ -124,7 +150,12 @@ export function settings(app,controls=false){
         ${range('volume','Volume',0,100,1,'%')+toggle('voice','Radio acknowledgments')+toggle('mute','Mute audio')}
       </section>
       <section class="pane stack"><div class="eyebrow">Input</div>
-        ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1,'%')+toggle('invert','Invert look Y')+toggle('toggle','Tap to keep wheel open')}
+        ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1,'%')+toggle('invert','Invert look Y')}
+        <div class="eyebrow gap">Squad orders</div>
+        ${choice('quickButton','Quick order in the field',{rs:'Press RS',rb:'RB'})}
+        <p class="muted small">The other button marks locations. A knife prompt takes priority on RS. Hold LT and press LS to assign sync shots. On the map, RB stages the route.</p>
+        ${toggle('cyclePairs','Cycle pairs with D-pad left / right')+toggle('toggle','Always confirm wheel orders')+toggle('wheelSlow','Slow time on the solo wheel')}
+        ${choice('rumble','Order vibration',{off:'Off',light:'Light',strong:'Strong'})}
         <div class="line"></div>
         <div class="row">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
         <p class="muted small">Switch between keyboard and controller at any time. If you move or turn with the sticks at rest, raise the dead zone.</p>

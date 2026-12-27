@@ -30,11 +30,12 @@ test('Each annular sector, mouse position and controller direction select the sa
 
 test('The default wheel has no duplicates and all commands are assignable on every page',()=>{
   const commands=Object.keys(actions).filter(id=>!id.startsWith('@'))
-  assert.equal(commands.length,37)
+  assert.equal(commands.length,38)
   assert.equal(Object.keys(pages).length,5)
   const slots=Object.values(defaults).flat()
   assert.equal(new Set(slots).size,40)
-  assert.deepEqual(new Set(slots),new Set(Object.keys(actions).filter(id=>id!=='roe')))
+  // Recon lives on the map by default and can be assigned to a field slot.
+  assert.deepEqual(new Set(slots),new Set(Object.keys(actions).filter(id=>!['roe','recon'].includes(id))))
   for(const page of Object.keys(pages)){
     for(let slot=0;slot<8;slot++)for(const id of Object.keys(actions)){
       const layout=validLayout(null)

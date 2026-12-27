@@ -18,12 +18,21 @@ try{
   await page.addInitScript(()=>{
     const frames=[]
     window.requestAnimationFrame=cb=>frames.push(cb)
+    window.hudLabels=[]
+    const draw=CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText=function(value,...args){
+      if(this.canvas.id==='hud')hudLabels.push(String(value))
+      return draw.call(this,value,...args)
+    }
     const pad={index:0,id:'Xbox',connected:true,mapping:'standard',axes:[0,0,0,0],buttons:[]}
     Object.defineProperty(navigator,'getGamepads',{value:()=>[pad]})
     window.tick=(down=[],axes=[0,0,0,0],count=1,ms=100)=>{
       pad.axes=axes
       pad.buttons=Array.from({length:17},(_,i)=>({pressed:down.includes(i),value:+down.includes(i)}))
-      for(let j=0;j<count;j++)for(const cb of frames.splice(0))cb(testGame.last+ms)
+      for(let j=0;j<count;j++){
+        hudLabels.length=0
+        for(const cb of frames.splice(0))cb(testGame.last+ms)
+      }
     }
     window.tap=n=>{tick([n]);tick()}
     window.begin=map=>{
@@ -100,7 +109,7 @@ try{
 
   await start(item('guard',-9,30))
   await js(`window.enemy=s.guards[0];g.input.yaw=0
-    g.input.pitch=-.19;tap(12);tap(6);tap(6)`)
+    g.input.pitch=-.19;tick([12],undefined,6);tick();tap(6);tap(6)`)
   assert.ok(await js('lead.zoom===9&&g.view.camera.fov<10&&!g.view.gun.visible'))
   await js(`g.input.pitch=Math.atan2(${height(-9,30)+1.44}-g.view.camera.position.y,26);tick();tap(7)`)
   assert.ok(await js('enemy.known>20&&s.stats.shots===0&&lead.ammo===30'))
@@ -119,11 +128,16 @@ try{
   assert.ok(await js('enemy.dead&&lead.ammo===29&&s.stats.shots===1'))
 
   await start(item('guard',-9,54.2))
-  await js('g.input.yaw=0;tap(1);tick([11],undefined,2)')
+  await js('g.input.yaw=0;tap(1);tick()')
+  assert.ok(await js('!!g.input.knife()'))
+  assert.deepEqual(await js('hudLabels.filter(t=>t.includes("PRESS RS"))'),['[ PRESS RS ]  SILENT TAKEDOWN'])
+  await snap('knife-prompt')
+  await js('tick([11],undefined,2)')
   assert.ok(await js('s.stats.takedowns===1&&s.stats.alarms===0&&g.view.gun.userData.knife.visible'))
   await snap('knife')
   await js('tick([],undefined,7)')
   assert.ok(await js('!g.view.gun.userData.knife.visible&&g.view.gun.userData.main.visible'))
+  assert.ok(await js('hudLabels.includes("PRESS RS")&&!hudLabels.some(t=>t.includes("TAKEDOWN"))'))
   await start(item('wall',-9,55))
   await js('g.input.yaw=0;tick();tick([0],undefined,3)')
   assert.ok(await js('lead.lift>1.5'))
@@ -139,8 +153,13 @@ try{
   await js('s.saved=true;tick()')
   assert.ok(await js('s.execution?.remaining>5'))
   await snap('warning')
+  await js('tap(8)')
+  assert.match(await page.locator('.tm-objective').innerText(),/prisoner at risk.*[56] s/i)
+  await snap('map-warning')
   await js('s.guards[0].stress=2;tick([],undefined,18)')
   assert.ok(await js('s.execution.pinned'))
+  assert.match(await page.locator('.tm-objective').innerText(),/guard pinned/i)
+  await js('tap(1)')
   await js('tick([],undefined,61)')
   assert.deepEqual(await js('[g.screen,s.status,s.prisoner.dead]'),['debrief','lost',true])
   assert.match(await page.locator('.debrief').innerText(),/Prisoner lost/i)

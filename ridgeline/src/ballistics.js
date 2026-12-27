@@ -75,6 +75,10 @@ function suppress(targets,from,to,source){
 }
 
 export function advanceRounds(sim,dt){
+  if(!sim.rounds.length)return
+  // Resolve all contacts before applying casualties. The first lethal hit
+  // in a volley cannot make the target disappear for the other bullets.
+  const impacts=[]
   let keep=0
   for(const shot of sim.rounds){
     const {shooter,player,execution,start,pos,velocity}=shot,guard=shooter.side===2
@@ -90,6 +94,10 @@ export function advanceRounds(sim,dt){
       sim.rounds[keep++]=shot
       continue
     }
+    impacts.push({shooter,player,start,end,guard,t,hit,head})
+  }
+  sim.rounds.length=keep
+  for(const {shooter,player,start,end,guard,t,hit,head} of impacts){
     sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit})
     if(hit){
       if(player){
@@ -101,5 +109,4 @@ export function advanceRounds(sim,dt){
     }
     if(!guard&&t<=1)sim.soundAt(end,6)
   }
-  sim.rounds.length=keep
 }

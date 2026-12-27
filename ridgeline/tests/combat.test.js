@@ -4,6 +4,7 @@ import {Mission,up,neutral} from '../src/sim.js'
 import {MAX_HP,rifleDamage,downed,secondsLeft,takedownTarget} from '../src/combat.js'
 import {emptyMap,item,pos,dist,bearing} from '../src/world.js'
 import {launch,advanceRounds} from '../src/ballistics.js'
+import {applyCommand} from '../src/commands.js'
 
 function threaten(u,g){
   u.stress=1.6
@@ -70,6 +71,40 @@ test('human and AI headshots are lethal to guards and down friendlies, including
   }
 })
 
+test('a player round keeps friendly fire after the shooter hands off command in flight',()=>{
+  const s=field(),p=place(s.players[0],0,25)
+  const [a,b]=s.squads[0]
+  place(b,0,-15)
+  aim(p,b);s.shoot(0)
+  advanceRounds(s,1/30)
+  assert.equal(s.rounds.length,1)
+  assert(applyCommand(s,0,'switch',[a.id]))
+  resolveShot(s)
+  assert(downed(b))
+  assert.equal(s.stats.hits,0)
+  assert(s.events.some(e=>e.type==='msg'&&e.text==='Friendly fire  /  '+b.name))
+})
+
+test('taking over a rifle during a sync shot cannot turn its round into player friendly fire',()=>{
+  const s=field([item('guard',0,-20)]),g=s.guards[0],p=place(s.players[0],5,28)
+  const [a,b,c]=s.squads[0]
+  place(a,0,28);b.ammo=b.reserve=0
+  assert(applyCommand(s,0,'identify',[1,null,g]))
+  assert.deepEqual(s.sync[0].assignments,[1,0,0,0])
+  p.pitch=.5;s.shoot(0)
+  advanceRounds(s,1/30)
+  assert(s.rounds.some(r=>r.shooter===a))
+  assert(applyCommand(s,0,'switch',[a.id]))
+  place(c,0,-10);c.crouch=false
+  resolveShot(s)
+  assert.equal(c.hp,MAX_HP)
+  assert.equal(g.hp,0)
+  assert.equal(a.ammo,29)
+  assert.equal(s.stats.shots,1)
+  assert.equal(s.stats.hits,0)
+  assert.equal(s.stats.neutralized,1)
+})
+
 test('a human revival needs 150 continuous fixed ticks on the same patient, in reach',()=>{
   const s=field(),p=s.players[0],u=place(s.squads[0][0],p.x,p.z-1)
   s.damage(p,u,60)
@@ -112,6 +147,25 @@ test('the automatic medic and an ordered medic both take five seconds at the cas
     ticks(s,149);assert.equal(u.hp,0);assert.ok(u.revive>4.9)
     ticks(s,1);assert.equal(u.hp,60)
   }
+})
+
+test('a medic stays off the numbered firing line through treatment and rejoins on recovery',()=>{
+  const s=field([item('guard',-9,18)]),p=s.players[0]
+  const [a,b,c]=s.squads[0]
+  place(a,-13,54);place(b,-4,54);place(c,-14,54)
+  assert(applyCommand(s,0,'identify',[1,null,s.guards[0]]))
+  assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
+  s.damage(p,c,MAX_HP)
+  assert(s.order(0,1,'help',c))
+  ticks(s,149)
+  assert.equal(a.attending,c.id)
+  assert.equal(c.reviver,a.id)
+  assert.deepEqual(s.sync[0].assignments,[0,1,0,0])
+  ticks(s,2)
+  assert.equal(c.hp,MAX_HP)
+  assert.equal(a.attending,null)
+  assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
+  assert.equal(s.events.filter(e=>e.type==='shot').length,0)
 })
 
 test('followers separate under cover, stay silent and resume formation after contact',()=>{
@@ -317,6 +371,34 @@ test('binocular tags are independent, visible only and cannot fire live rounds',
   ticks(s,331);assert.equal(a.tagged,0);assert.equal(b.tagged,0)
 })
 
+test('binocular marks and a silent takedown leave the remaining numbered shot armed',()=>{
+  const s=field([item('guard',-9,54.5),item('guard',5,32)])
+  const [close,far]=s.guards,p=s.players[0],[a,b]=s.squads[0]
+  place(a,-13,54);place(b,-4,54)
+  assert(applyCommand(s,0,'identify',[1,null,close]))
+  assert(applyCommand(s,0,'identify',[1,null,far]))
+  p.zoom=6;aim(p,far)
+  assert(applyCommand(s,0,'tag',[p.yaw,p.pitch]))
+  assert(far.tagged>0)
+  s.shoot(0)
+  assert.equal(s.sync[0].targets.length,2)
+  p.zoom=0
+  assert(applyCommand(s,0,'takedown',[bearing(p,close)]))
+  s.shoot(0)
+  ticks(s,1)
+  assert.equal(s.stats.shots,0)
+  assert.equal(s.stats.takedowns,1)
+  assert.equal(s.stats.alarms,0)
+  assert.deepEqual(s.sync[0].targets,[{id:far.id,number:2,mask:1}])
+  assert.deepEqual(s.sync[0].assignments,[2,2,0,0])
+  assert.equal(s.teams[0][0].roe,'sync')
+  ticks(s,22)
+  p.pitch=.5;s.shoot(0);resolveShot(s)
+  assert.equal(s.stats.shots,1)
+  assert.equal(far.hp,0)
+  assert.equal(s.teams[0][0].roe,'return')
+})
+
 test('crouching behind an unaware guard allows a silent knife takedown, only from the rear',()=>{
   const s=field([item('guard',-9,52)])
   const p=s.players[0],g=s.guards[0]
@@ -349,6 +431,23 @@ test('vaults cross one low obstacle in an arc and never clip through blocked lan
     const s=field(blocked)
     assert.equal(s.vault(0,0),false)
   }
+})
+
+test('a trigger pulled during a vault cannot release or consume a numbered shot',()=>{
+  const s=field([item('fence',-9,55),item('guard',-16,36)])
+  const [a,b]=s.squads[0]
+  place(a,-16,53);place(b,-12,53)
+  assert(applyCommand(s,0,'identify',[1,null,s.guards[0]]))
+  assert(applyCommand(s,0,'vault',[0]))
+  s.inputs[0].fire=true;ticks(s,10)
+  s.inputs[0].fire=false;ticks(s,12)
+  assert.equal(s.players[0].vault,null)
+  assert.equal(s.stats.shots,0)
+  assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
+  s.inputs[0].fire=true;s.inputs[0].pitch=.5;ticks(s,1)
+  assert.equal(s.stats.shots,1)
+  assert.equal(s.sync[0].targets.length,0)
+  assert.equal(s.guards[0].hp,0)
 })
 
 test('a vault works across a grid boundary and an interrupted jump resolves onto clear ground',()=>{

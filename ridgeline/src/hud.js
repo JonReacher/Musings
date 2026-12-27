@@ -1,8 +1,11 @@
 import {height,dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
-import {roes,leaders,modes,groups,eye,groupOf,aimRay,acquire,RELOAD} from './sim.js'
-import {MAX_HP,REVIVE_TIME,secondsLeft,takedownTarget} from './combat.js'
+import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire,RELOAD} from './sim.js'
+import {MAX_HP,REVIVE_TIME,secondsLeft} from './combat.js'
 import {ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
-import {actions,squadRoutes} from './orders.js'
+import {stagedLabel,fieldPins} from './orders.js'
+import {padBindings} from './gamepad.js'
+import {holdOrder} from './commands.js'
+import {liveMask,visibleID} from './sync.js'
 import {clockText} from './menu.js'
 const white='#f6f5ee',light='#c8d0cb',mint='#97f4c9',dark='rgba(7,16,16,.77)',amber='#ffb75d'
 const font=(size=14,mono=false)=>mono?size+'px Mono':('600 '+size+'px Condensed')
@@ -107,25 +110,150 @@ function keyHint(c,x,y,key,str){
   text(c,x+w+7,y,t,white,15,'left',false,true)
   return w+24+c.measureText(t).width
 }
-function pairCard(c,x,y,j,o,a,b,focused,accent,compact){
+const redID='#ff625c'
+function idBadge(c,x,y,number,r,ready=true){
+  const bg='#1b090bf5'
+  rect(c,x-r,y-r,r*2,r*2,bg)
+  c.strokeStyle=redID;c.lineWidth=r>9?2:1.4
+  if(!ready)c.setLineDash([4,3])
+  c.strokeRect(x-r,y-r,r*2,r*2)
+  if(!ready)c.setLineDash([])
+  text(c,x,y+.4,String(number),redID,Math.round(r*1.94),'center')
+}
+function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments){
   const w=compact?191:241
-  const active=o.paused?'PAUSED':o.assault&&o.mode==='move'?'ASSAULT':o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
-  const lbl=o.ready?'STAND BY':o.staged?'WAIT · '+actions[o.staged.cmd][0].toUpperCase():active+(o.draft.length?' · '+o.draft.length+' PLANNED':'')
-  const state=roes[o.roe].toUpperCase()
+  const active=o.paused?'PAUSED':o.mode==='recon'&&o.reconUntil?'RECON · '+Math.ceil(o.reconUntil-time)+' S':
+    o.assault&&o.mode==='move'?'ASSAULT':o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
+  const lbl=o.ready?'STAND BY':o.staged?'WAIT · '+stagedLabel(o.staged).toUpperCase():active+(o.draft.length?' · '+o.draft.length+' PLANNED':'')
+  const state=a.rescue!=null||b.rescue!=null?'MEDIC OUT':o.mode==='suppress'?'FIRING · '+Math.max(0,Math.ceil(o.until-time))+' S':
+    o.mode==='focus'?'TARGET ONLY':activeRule(o).toUpperCase()
   rect(c,x,y,w,44,focused?'#0c1919c9':'#0b1513a3')
   rect(c,x,y,3,44,focused?accent:'#a3b0a96d')
-  text(c,x+14,y+13,'0'+(j+1),focused?accent:light,12,'left',true)
+  text(c,x+14,y+13,(direct?(j?'→ ':'← '):'')+'0'+(j+1),focused?accent:light,12,'left',true)
   const cols=compact?57:68
   for(const [ii,u] of [a,b].entries()){
     const xx=x+13+ii*cols
     const col=u.hp>0?u.hp>25?accent:GOLD:FOE
     const call=u.name.toUpperCase()+(u.dead?' ×':!u.hp?' '+secondsLeft(u)+'s':'')
     text(c,xx,y+29,call,u.dead?'#95a19d':u.hp?white:FOE,!u.hp||compact?12:15)
+    if(u.hp&&assignments[u.slot])idBadge(c,xx+cols-(compact?17:21),y+28,assignments[u.slot],compact?7:8)
     rect(c,xx,y+38,cols-12,2,'#acb1aa53');rect(c,xx,y+38,(cols-12)*u.hp/MAX_HP,2,col)
     if(u.revive>0)rect(c,xx,y+38,(cols-12)*u.revive/REVIVE_TIME,2,mint)
   }
   text(c,x+w-10,y+13,lbl,o.staged||o.ready?GOLD:focused?white:light,14,'right')
-  text(c,x+w-10,y+30,state,o.roe==='free'?GOLD:light,compact?11.5:13,'right')
+  text(c,x+w-10,y+30,state,o.preSync!=null?redID:state==='WEAPONS FREE'?GOLD:light,compact?11.5:13,'right')
+}
+
+// Keep every digit clear of the head and reticle. Offset overlapping tags
+// up the screen, with a short leader line back to the actual target.
+function drawGuardIDs(c,s,side,project,w,h){
+  const used=[]
+  for(const u of s.guards){
+    if(!u.hp)continue
+    const id=visibleID(s,side,u),danger=s.execution?.id===u.id
+    if(!id&&!danger&&!(u.known>0))continue
+    const v=project(u,eye(u)+.46)
+    if(!v||v.x<0||v.x>w||v.y<0||v.y>h)continue
+    if(!id){
+      c.globalAlpha=clamp(u.known,.25,1);diamond(c,v.x,v.y,5,FOE,false);c.globalAlpha=1
+      if(danger)tag(c,v.x,v.y-23,'STOP GUARD',FOE)
+      continue
+    }
+    const x=clamp(v.x,15,w-15)
+    let y=v.y-19
+    if(Math.abs(x-w/2)<30&&Math.abs(y-h/2)<38)y=h/2-38
+    while(used.some(q=>Math.abs(x-q.x)<30&&Math.abs(y-q.y)<31))y-=32
+    if(y<16)continue
+    used.push({x,y})
+    line(c,x,y+12,v.x,v.y,'#1a0809',4)
+    line(c,x,y+12,v.x,v.y,redID,2)
+    idBadge(c,x,y,id.number,12,id.ready)
+    if(danger)tag(c,x,y-28,'STOP GUARD',FOE)
+  }
+}
+function syncBanner(c,plan,mx,pad,danger){
+  const ready=plan.assignments.filter(Boolean),count=new Set(ready).size
+  const button=pad?'RT':'LMB'
+  const text=ready.length?'[ '+button+' ]   ON MY SHOT   /   '+ready.length+' READY   /   '+count+' OF '+plan.targets.length+' COVERED':
+    'ON MY SHOT   /   NO CLEAR SHOT'
+  tag(c,mx,(mx>400?88:53)+(danger?32:0),text,count<plan.targets.length?GOLD:white,mx>400?17:14)
+}
+
+function idHint(c,mx,y,button,app,guardId){
+  const {sim,side,group}=app
+  const mask=liveMask(sim,side,group)
+  if(!mask)return
+  const target=sim.sync[side].targets.find(t=>t.id===guardId)
+  const action=!target?'ID TARGET':(target.mask&mask)===mask?'REMOVE ID '+target.number:'JOIN ID '+target.number
+  tag(c,mx,y,'[ '+button+' ]   '+action,redID,18)
+}
+
+// Keep the sight clear for ordinary movement. Bring an identified task
+// closer to the reticle, where a change of verb matters before committing.
+function padOrders(c,app,mx,h,accent){
+  const {sim,side,group,input,settings,view}=app
+  const {quickKey,markKey}=padBindings(settings)
+  const staged=sim.teams.reduce((n,team)=>n+team.filter(o=>o.staged).length,0)
+  const aiming=input.aiming()
+  // Show what a hold will do before it commits, without obscuring the sight.
+  const seconds=input.yHeld??input.upHeld??input.clearHold
+  if(seconds!=null&&seconds>=.08){
+    const switching=input.yHeld!=null,optic=input.upHeld!=null
+    const caption=switching?'Y   /   RELEASE TO SWITCH   ·   HOLD TO EXECUTE':
+      optic?'↑   /   RELEASE FOR FIRE RULE   ·   HOLD FOR OPTICS':'LS   /   HOLD TO CLEAR IDs'
+    tag(c,mx,h-83,caption,white,16)
+    rect(c,mx-111,h-67,222,4,dark)
+    const duration=switching||optic ? .5 : .55
+    rect(c,mx-111,h-67,222*clamp(seconds/duration,0,1),4,accent)
+    return
+  }
+  const order=input.quick()
+  const identified=order.point?.id!=null&&sim.units[order.point.id]?.role==='guard'
+  const narrow=mx<425
+  const y=identified&&view.aim<.5?Math.min(h/2+126,h-89):h-89
+  const recipient=groups[group].toUpperCase()
+  const action=(order.reason||order.label).toUpperCase()
+  const tint=order.reason?light:order.id==='focus'?FOE:order.id==='help'?GOLD:accent
+  const range=order.reason||narrow?'':order.range+' M'
+  c.font=font(13,true)
+  const keyW=c.measureText(quickKey.toUpperCase()).width+15
+  const distanceW=range?c.measureText(range).width+18:0
+  c.font=font(16)
+  const whoW=narrow?0:c.measureText(recipient).width+22
+  c.font=font(19)
+  const width=keyW+whoW+c.measureText(action).width+distanceW+31
+  const x=mx-width/2
+  rect(c,x,y-18,width,36,'#071514eb')
+  rect(c,x,y-18,3,36,tint)
+  rect(c,x+10,y-11,keyW,22,order.reason?'#34413d':tint)
+  text(c,x+10+keyW/2,y,quickKey.toUpperCase(),order.reason?white:'#0b1817',13,'center',true)
+  if(!narrow){
+    text(c,x+keyW+whoW/2+10,y,recipient,accent,16,'center')
+    line(c,x+keyW+whoW+10,y-8,x+keyW+whoW+10,y+8,'#bcc9c276')
+  }
+  text(c,x+keyW+whoW+20,y,action,order.reason?light:white,19)
+  if(range)text(c,x+width-11,y,range,tint,13,'right',true)
+  if(identified){
+    idHint(c,mx,y+35,aiming?'PRESS LS':'HOLD LT + LS',app,order.point.id)
+    if(staged&&y<h-115)tag(c,mx,h-42,'[ HOLD Y ]   EXECUTE · '+staged,GOLD)
+    return
+  }
+  const armed=sim.sync[side].targets.some(t=>t.mask&(group||3))
+  if(view.aim>.55&&!staged&&!armed)return
+  const hints=[['LB','Orders']]
+  if(armed&&aiming)hints.push(['Hold LS','Clear IDs'])
+  else if(!narrow)hints.push(['LT + LS','ID'])
+  if(!narrow&&mx>=565)hints.push([markKey,'Mark'],['Hold ↑','Optics'])
+  hints.push(['View','Map'],staged?['Hold Y','Execute · '+staged]:['Y','Switch'])
+  if(narrow&&armed&&aiming)hints.shift()
+  let left=mx
+  for(const [button,desc] of hints){
+    c.font=font(12,true)
+    const keyW=Math.max(c.measureText(button.toUpperCase()).width+12,22)
+    c.font=font(15)
+    left-=(keyW+24+c.measureText(desc.toUpperCase()).width)/2
+  }
+  for(const [button,desc] of hints)left+=keyHint(c,left+8,h-42,button,desc)
 }
 function arcAlert(c,x,y,direction,r,alpha){
   c.save();c.translate(x,y);c.rotate(direction);c.globalAlpha=alpha
@@ -134,32 +262,41 @@ function arcAlert(c,x,y,direction,r,alpha){
 }
 function drawWaypoints(c,sim,project,side,group,w,h){
   const used=[]
-  for(const {side:i} of sim.players)for(const track of squadRoutes(sim.teams[i])){
-    const {kind,points,first,pair}=track
+  for(const {side:i} of sim.players)for(const track of fieldPins(sim.teams[i])){
+    const {kind,points,first,pair,order}=track
     const col=i?BRAVO:ALPHA,draft=kind==='draft'||kind==='staged'
     const chosen=i===side&&(!pair||!group||pair===group)
     c.save()
     c.globalAlpha=chosen?.96:.62
+    const id=(i?'B':'A')+(pair||'')
+    const caption=order?id+' · '+stagedLabel(order).toUpperCase():''
+    c.font=font(15)
+    const half=order?c.measureText(caption).width/2+17:26
     for(let j=0;j<points.length;j++){
       const p=points[j],v=project(p,.23)
       if(!v||v.x<38||v.x>w-38||v.y<110||v.y>h-32)continue
-      const x=v.x
-      let y=v.y-26
-      if(Math.abs(x-w/2)<32&&Math.abs(y-h/2)<35)y=h/2-42
-      while(used.some(q=>Math.abs(x-q.x)<57&&Math.abs(y-q.y)<26))y-=27
+      const x=clamp(v.x,half+6,w-half-6)
+      let y=Math.min(v.y-26,h-136)
+      if(Math.abs(x-w/2)<half+12&&Math.abs(y-h/2)<35)y=h/2-42
+      while(used.some(q=>Math.abs(x-q.x)<half+q.half+5&&Math.abs(y-q.y)<26))y-=27
       if(y<80)continue
-      used.push({x,y})
+      used.push({x,y,half})
       if(draft)c.setLineDash([4,3])
-      line(c,x,v.y,x,y,col,1.6)
+      line(c,v.x,v.y,x,y,col,1.6)
       c.setLineDash([])
-      dot(c,x,v.y,2.7,col)
-      const id=(i?'B':'A')+(pair||'')
+      dot(c,v.x,v.y,2.7,col)
+      if(order){
+        rect(c,x-half,y-11,2*half,22,'#101b18ed')
+        for(const dx of [6,12])rect(c,x-half+dx,y-5,3,10,GOLD)
+        text(c,x+6,y,caption,GOLD,15,'center')
+        continue
+      }
       rect(c,x-26,y-10,52,20,dark)
       text(c,x-11,y,id,col,13,'center',true)
       rect(c,x+3,y-10,23,20,draft?dark:col)
       c.strokeStyle=kind==='staged'||kind==='paused'?GOLD:col
       c.lineWidth=1.5;c.strokeRect(x+3,y-10,23,20)
-      text(c,x+14.5,y,String(first+j),draft?col:dark,16,'center')
+      text(c,x+14.5,y,(p.recon?'R':'')+(first+j),draft?col:dark,16,'center')
     }
     c.restore()
   }
@@ -171,9 +308,14 @@ export class HUD {
     const {sim,side}=this.app
     if(e.type==='damage'&&e.by===sim.players[side].id){this.hit=.32;this.kill=e.down}
     if(e.type==='msg'&&(e.side===-1||e.side===side)){
+      if(e.topic==='sync')this.log=this.log.filter(m=>m.topic!=='sync')
       if(this.log.at(-1)?.text===e.text)return
-      this.log.push({text:e.text,life:3.5});this.log=this.log.slice(-3)
+      this.log.push({text:e.text,topic:e.topic,life:3.5});this.log=this.log.slice(-3)
     }
+  }
+  advance(dt){
+    this.hit=Math.max(0,this.hit-dt)
+    this.log=this.log.filter(m=>(m.life-=dt)>0)
   }
   draw(dt){
     const {sim:s,input,net,side,view,settings,pad,group,radial}=this.app
@@ -184,7 +326,7 @@ export class HUD {
     const p=s.players[side],c=this.ctx,col=side?BRAVO:ALPHA
     if(canvas.width!==Math.round(W*pr)||canvas.height!==Math.round(H*pr)){canvas.width=Math.round(W*pr);canvas.height=Math.round(H*pr)}
     c.setTransform(scale*pr,0,0,scale*pr,0,0);c.clearRect(0,0,w,h)
-    this.hit=Math.max(0,this.hit-dt);this.log=this.log.filter(m=>(m.life-=dt)>0)
+    this.advance(dt)
     // Vignettes keep fine white marks readable against the sky.
     const fade=c.createLinearGradient(0,0,0,115)
     fade.addColorStop(0,'#050c0c8e');fade.addColorStop(1,'#050c0c00');rect(c,0,0,w,115,fade)
@@ -197,6 +339,7 @@ export class HUD {
     }
     const wheel=radial?.active
     const treating=s.friendlies.find(u=>u.reviver===p.id)
+    const knife=!wheel&&!this.app.waiting&&input.knife()
     const project=(o,offset)=>{const q=view.project(o.x,height(o.x,o.z)+offset,o.z);return q&&{x:q.x/scale,y:q.y/scale}}
     const objective=s.objective(),distance=dist(p,objective)
     const dir=diff(bearing(p,objective),input.yaw)
@@ -228,13 +371,7 @@ export class HUD {
         }
         c.globalAlpha=1
       }
-      for(const u of s.guards)if(u.hp>0&&u.known>0){
-        const v=project(u,eye(u)+.58)
-        if(v){
-          c.globalAlpha=clamp(u.known,.25,1);diamond(c,v.x,v.y,5,FOE,false);c.globalAlpha=1
-          if(s.execution?.id===u.id)tag(c,v.x,v.y-23,'STOP GUARD',FOE)
-        }
-      }
+      drawGuardIDs(c,s,side,project,w,h)
       for(const [j,ping] of s.pings.entries())if(ping&&ping.id===null)mark(ping,leaders[j].toUpperCase()+' · '+ping.kind.toUpperCase(),ping.kind==='danger'?FOE:j===0?ALPHA:BRAVO,1.65,true)
       if(!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
       if(p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
@@ -259,12 +396,12 @@ export class HUD {
     const alerted=s.alertUntil>s.time
     const obs=alerted?'IN CONTACT':s.danger>.12?'SUSPICIOUS':p.hidden?'CONCEALED':s.seen?'ALL CLEAR':'UNDETECTED'
     const tint=alerted?FOE:s.danger>.12?GOLD:mint
-    if(w>800)compass(c,mx,34,input.yaw,clamp(w-685,190,485))
-    if(w>800&&Math.abs(dir)<.95)diamond(c,mx+dir*180/PI*3.8,59,4.2,s.saved?ALPHA:GOLD)
-    if(s.execution){
+    if(!wheel&&w>800)compass(c,mx,34,input.yaw,clamp(w-685,190,485))
+    if(!wheel&&w>800&&Math.abs(dir)<.95)diamond(c,mx+dir*180/PI*3.8,59,4.2,s.saved?ALPHA:GOLD)
+    if(!wheel&&s.execution){
       const {pinned,remaining}=s.execution
       const label=pinned?'GUARD PINNED   /   COUNTDOWN PAUSED':'PRISONER IN DANGER'
-      tag(c,mx,92,label+'   /   '+Math.ceil(remaining-1e-8)+' s',pinned?GOLD:FOE,21)
+      tag(c,mx,w>800?88:53,label+'   /   '+Math.ceil(remaining-1e-8)+' s',pinned?GOLD:FOE,21)
     }
     if(!wheel){
       const objectiveTitle=s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
@@ -276,12 +413,13 @@ export class HUD {
       const d=clamp(s.danger,0,1)
       for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
       if(settings.fps)text(c,right,78,view.fps+' FPS   '+(view.renderer.software?'CPU  ':'GPU  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height,white,12,'right',true,true)
+      if(p.hp&&!p.zoom&&s.sync[side].targets.length)syncBanner(c,s.sync[side],mx,pad,s.execution)
       if(p.hp>0&&!p.zoom&&!p.vault&&!p.melee){
         const interaction=s.nextInteraction(side)
         const command=['busy','needHelp'].includes(interaction?.action)?'':pad?'[A]  ':'[E]  '
         if(treating)reviveBar(c,mx,my+87,treating,'REVIVING '+treating.name.toUpperCase())
+        else if(knife)tag(c,mx,my+81,(pad?'[ PRESS RS ]':'[V]')+'  SILENT TAKEDOWN',mint,20)
         else if(interaction?.action==='revive')tag(c,mx,my+81,'HOLD '+command+interaction.label.toUpperCase()+'  ·  '+REVIVE_TIME+' s',GOLD,19)
-        else if(takedownTarget(s,p,input.yaw))tag(c,mx,my+81,(pad?'[RS]':'[V]')+'  SILENT TAKEDOWN',mint,20)
         else if(interaction)tag(c,mx,my+81,command+interaction.label.toUpperCase(),GOLD,21)
         else if(s.world.vaultPath(p,input.yaw))tag(c,mx,my+81,(pad?'[A]':'[SPACE]')+'  VAULT',white,18)
         else if(s.progress>0)tag(c,mx,my+81,'EXTRACTING  '+Math.min(100,Math.round(s.progress*66.67))+'%',mint,21)
@@ -301,8 +439,16 @@ export class HUD {
     }
     if(!wheel||w>1220){
       const squad=s.squads[side],orders=s.teams[side]
-      text(c,left,h-139,p.name.toUpperCase()+'   /   '+groups[group].toUpperCase(),col,18,'left',false,true)
-      for(let j=0;j<2;j++)pairCard(c,left,h-122+j*48,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact)
+      const commands=pad&&!wheel&&!p.zoom&&p.hp>0&&!this.app.waiting
+      const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+groups[group].toUpperCase()
+      text(c,left,h-139,heading,col,18,'left',false,true)
+      if(commands){
+        const verb=holdOrder(s,side,group)==='follow'?'REGROUP':'HOLD'
+        text(c,left+(compact?191:241),h-139,'↑ FIRE RULE   ↓ '+verb,white,compact?13:14,'right',false,true)
+        const select=settings.cyclePairs?'← →   CYCLE PAIRS':group?'SAME SIDE AGAIN FOR ALL':'← →   SELECT PAIR'
+        text(c,left+3,h-15,select,light,13,'left',true,true)
+      }
+      for(let j=0;j<2;j++)pairCard(c,left,h-122+j*48,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact,s.time,commands&&!settings.cyclePairs,s.sync[side].assignments)
       if(net?.connected){
         const other=s.players[1-side]
         const state=other.dead?'KIA':other.hp>0?Math.round(dist(p,other))+' M':'DOWN '+secondsLeft(other)+'s'
@@ -324,11 +470,17 @@ export class HUD {
     }else if(p.ammo<=8)text(c,right,h-134,p.reserve?'RELOAD  ['+(pad?'X':'R')+']':'NO RESERVE',FOE,16,'right',false,true)
     text(c,right,h-51,(p.vault?'VAULT':p.melee?'KNIFE':p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND')+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
     for(let j=0;j<10;j++)rect(c,right-141+j*14.4,h-35,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:'#b0bbb658')
-    if(w>835&&view.aim<.4){
-      const hints=[[pad?'LB':'Q','Orders'],[pad?'View':'Tab','Map'],[pad?'RB':'F','Mark']]
-      if(w>1055)hints.push([pad?'↑':'B','Optics'],[pad?'Y':'Z','Switch'])
-      let x=mx-(pad?142:130)-(w>1055?92:0)
-      for(const [button,desc] of hints)x+=keyHint(c,x,h-42,button,desc)
+    if(pad&&w>680&&!knife&&!p.melee&&!p.vault&&!treating&&!this.app.waiting)padOrders(c,this.app,mx,h,col)
+    else if(!pad&&w>835){
+      if(input.aiming()){
+        const point=this.app.target()
+        if(point.id!=null)idHint(c,mx,h-60,'Z',this.app,point.id)
+      }else if(view.aim<.4){
+        let x=mx-(compact?184:266)
+        const hints=[['Q','Orders'],['Tab','Map'],['RMB + Z','ID'],['Z','Switch']]
+        if(!compact)hints.push(['F','Mark'],['B','Optics'])
+        for(const [button,desc] of hints)x+=keyHint(c,x,h-42,button,desc)
+      }
     }
   }
 }

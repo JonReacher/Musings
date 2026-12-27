@@ -1,9 +1,10 @@
 import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
 import {neutral} from './sim.js'
-import {OPTICS} from './combat.js'
+import {OPTICS,takedownTarget} from './combat.js'
 import {hints,padStatus} from './menu.js'
-import {readPad} from './gamepad.js'
+import {readPad,dpadPress,padGroup,padBindings,pulse} from './gamepad.js'
+import {quickOrder} from './command-target.js'
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyQ','Tab','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlLeft','ControlRight'])
 export class Controls{
   constructor(app){
@@ -47,8 +48,9 @@ export class Controls{
     })
   }
   resetPad(){
-    this.padSprint=false;this.sticks=[0,0,0,0];this.padButtons=[]
-    this.padWait=0;this.padDir='';this.yHeld=null;this.lsActive=false
+    this.padSprint=false;this.sticks=[0,0,0,0];this.previousAxes=this.sticks;this.padButtons=[]
+    this.clearHold=null;this.yHeld=null;this.upHeld=null
+    this.padWait=0;this.padDir=''
   }
   reset(){
     this.keys.clear();this.mouseFire=false;this.mouseAim=false;this.drag=null
@@ -57,18 +59,20 @@ export class Controls{
   }
   suspend(){
     this.reset();this.app.tapFire=false
+    this.app.mapUI?.cancelFlick()
     this.waitNeutral=this.padIndex!=null
     this.cancelPadAction()
   }
   cancelPadAction(){
     const app=this.app
+    app.mapUI?.cancelFlick()
     if(app.radial?.active&&app.radial.source==='pad')app.radial.close()
     if(app.screen==='editor'&&app.pad&&app.editor.drag)app.editor.abortDrag()
   }
   disconnect(){
     const app=this.app
     this.cancelPadAction()
-    this.padIndex=null;this.was=[];this.waitNeutral=false;this.resetPad()
+    this.padIndex=null;this.hardware=null;this.was=[];this.waitNeutral=app.pad;this.resetPad()
     app.padConnected=false
     if(app.pad){
       app.tapFire=false;this.device(false)
@@ -80,12 +84,13 @@ export class Controls{
   }
   heading(p){
     this.actor=p.id;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
-    this.fireBlocked=!!this.padButtons[7];this.reset()
+    this.fireBlocked=!!this.padButtons[7];this.aimBlocked=!!this.padButtons[6];this.reset()
   }
   optics(on){
     const p=this.app.sim.players[this.app.side]
     if(on&&(p.hp<=0||p.vault||p.melee))return
-    this.zoom=on?OPTICS[0]:0;this.padSprint=false
+    this.zoom=on?OPTICS[0]:0;this.padSprint=false;this.clearHold=null
+    this.keys.delete('Enter')
     this.mouseFire=false;this.mouseAim=false;this.app.tapFire=false;this.reviveId=null
     if(this.padButtons[7])this.fireBlocked=true
     this.app.sound.tick()
@@ -171,11 +176,11 @@ export class Controls{
     }
     if(movement.has(code)||code==='Enter'||code.startsWith('Key')||code.startsWith('Digit'))e.preventDefault()
     if(e.repeat)return
-    // Map and wheel shortcuts must not turn into movement or a held shot
-    // when the overlay closes before the corresponding key is released.
-    if(live&&!app.radial?.active||code==='ShiftLeft'||code==='ShiftRight')this.keys.add(code)
+    // Map confirmation and wheel shortcuts must not turn into a shot,
+    // sidestep or camera movement if still held when the overlay closes.
+    if(live&&!app.radial?.active||code.startsWith('Shift'))this.keys.add(code)
     if(/^Digit[123]$/.test(code)){app.setGroup(+code.at(-1)-1);return}
-    if(code==='KeyQ'){app.radial.toggle('key');return}
+    if(code==='KeyQ'){if(live)app.radial.toggle('key');else app.mapUI.nextPage();return}
     if(app.radial?.active){
       if(code==='KeyR')app.radial.nextPage()
       else if(code==='KeyV')app.radial.configure()
@@ -185,16 +190,24 @@ export class Controls{
     }
     if(code==='Tab'||code==='KeyM'){app.toggleMap();return}
     if(!live){
-      if(code==='KeyR')app.order('moveRoute')
-      if(code==='Backspace'){e.preventDefault();app.order('undoPoint')}
-      if(code==='KeyG')app.order('go')
-      if(code==='KeyT')app.order('roe')
-      if(code==='KeyH')app.hold()
+      const ui=app.mapUI
+      if(code==='KeyR')ui.issue('moveRoute')
+      if(code==='KeyX')ui.issue('route')
+      if(code==='Backspace'){e.preventDefault();ui.issue('undoPoint')}
+      if(code==='KeyG')ui.issue('go')
+      if(code==='KeyV')ui.issue('stage')
       if(code==='KeyF')app.order('mark')
-      if(code==='Space'||code==='Enter'){e.preventDefault();app.mapUI.issue(e.shiftKey)}
+      if(code==='KeyY')ui.nextPage()
+      if(code==='KeyZ')ui.toggleZoom()
+      if(code.startsWith('Arrow'))ui.select({ArrowUp:0,ArrowRight:1,ArrowDown:2,ArrowLeft:3}[code])
+      if(code==='Space'||code==='Enter'){e.preventDefault();ui.issue(e.shiftKey?'route':undefined)}
       return
     }
-    if(code==='KeyZ'){app.command('switch');return}
+    if(code==='KeyZ'){
+      if(this.aiming())this.identify()
+      else app.command('switch')
+      return
+    }
     if(/^Digit[4-7]$/.test(code)){app.command('switch',app.sim.squads[app.side][+code.at(-1)-4].id);return}
     if(code==='KeyC'||code==='ControlLeft'||code==='ControlRight')this.crouch=!this.crouch
     if(code==='KeyB')this.optics(!this.zoom)
@@ -207,6 +220,7 @@ export class Controls{
     if(code==='KeyT')app.order('roe')
     if(code==='KeyG')app.order('go')
     if(code==='KeyF')this.zoom?app.shotTap():app.order('mark')
+    if(code==='Backspace'){e.preventDefault();app.command('clearSync',app.group)}
     if(code==='KeyP')app.pause()
     if(code==='KeyL')this.lock(true)
   }
@@ -246,6 +260,8 @@ export class Controls{
   }
   mouseMove(e){
     const app=this.app
+    // A mouse nudged on the desk cannot steal a gamepad's held order.
+    if(app.pad&&app.radial?.active&&app.radial.source==='pad')return
     if(e.movementX||e.movementY)this.device(false)
     if(app.radial?.active){app.radial.pointer(e,this.locked);return}
     if(app.screen!=='game'||(!this.locked&&!this.drag))return
@@ -274,10 +290,9 @@ export class Controls{
       i.z=clamp(k('KeyW')-k('KeyS')-z,-1,1)
       i.zoom=this.zoom
       i.fire=!i.zoom&&!!(this.mouseFire||k('Enter')||p[7]&&!this.fireBlocked)
-      i.aim=!i.zoom&&!!(this.mouseAim||p[6]&&!this.aimBlocked)
+      i.aim=this.aiming()
       if(this.reviveId!=null&&(k('KeyE')||p[0]))i.revive=this.reviveId
-      if(i.z<.1)this.padSprint=false
-      else if(p[10])this.padSprint=true
+      if(i.z<.1||i.aim||i.zoom)this.padSprint=false
       i.sprint=!!(k('ShiftLeft')||k('ShiftRight')||this.padSprint)
       const gain=(i.zoom?1/i.zoom:i.aim?.48:1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
       this.look((turn(h)*2.83*app.settings.pad+(k('ArrowRight')-k('ArrowLeft'))*1.95)*gain,
@@ -350,81 +365,140 @@ export class Controls{
     if(this.padIndex!==p.index){
       this.resetPad();this.was=[];this.padIndex=p.index
     }
+    this.hardware=pads[p.index]
     return p
+  }
+  rumble(confirm=false){
+    if(this.app.pad&&!this.blurred&&!document.hidden)pulse(this.hardware,this.app.settings.rumble,confirm)
+  }
+  selectPair(direction){
+    const app=this.app
+    app.setGroup(padGroup(app.group,direction,app.settings.cyclePairs))
+    this.rumble()
+  }
+  quick(){
+    const {sim,side,group}=this.app
+    return quickOrder(sim,side,group,this.yaw,this.pitch)
+  }
+  // Use the current input sample so LT and LS can arrive together. Optics
+  // and a trigger held through the map never count as rifle aim.
+  aiming(){
+    const {sim,side}=this.app,p=sim.players[side]
+    return p.hp>0&&!this.zoom&&!p.melee&&!p.vault&&!!(this.mouseAim||this.padButtons[6]&&!this.aimBlocked)
+  }
+  knife(){
+    const {sim,side}=this.app
+    return !this.zoom&&this.reviveId==null&&takedownTarget(sim,sim.players[side],this.yaw)
+  }
+  identify(){
+    if(!this.aiming())return
+    const app=this.app,point=app.target()
+    if(point.id==null)return app.feedback('Aim at a visible guard to assign an ID')
+    app.command('identify',app.group,'identify',point)
+  }
+  fieldPad(press,direction,dt){
+    const app=this.app,b=this.padButtons,{quick,mark}=padBindings(app.settings)
+    // Tap actions fire on release. Completing a hold consumes the gesture.
+    // Changing soldiers remains available while downed.
+    if(press(3))this.yHeld=0
+    else if(this.yHeld!=null){
+      if(!b[3]){this.yHeld=null;app.command('switch');return}
+      if((this.yHeld+=dt)>=.5-1e-8){this.yHeld=null;app.order('go')}
+    }
+    if(app.sim.players[app.side].hp<=0)return
+    if(direction===12)this.upHeld=0
+    else if(this.upHeld!=null){
+      if(b[13]||b[14]||b[15])this.upHeld=null
+      else if(!b[12]){
+        this.upHeld=null
+        if(this.zoom)this.optics(false)
+        else app.order('roe')
+      }else if((this.upHeld+=dt)>=.5-1e-8){
+        this.upHeld=null;this.optics(!this.zoom);return
+      }
+    }
+    if(this.zoom){
+      if(press(1)){this.upHeld=null;this.optics(false)}
+      else if(press(6))this.magnify()
+      else if(press(7)||press(5))app.shotTap()
+      return
+    }
+    const aiming=this.aiming()
+    if(this.clearHold!=null){
+      if(!aiming||!b[10]||direction||b[7]||app.target().id!=null)this.clearHold=null
+      else if((this.clearHold+=dt)>=.55){
+        this.clearHold=null
+        app.command('clearSync',app.group)
+      }
+    }
+    if(press(1))this.crouch=!this.crouch
+    if(press(0))this.interact(true)
+    if(press(2))app.command('reload')
+    if(press(7)&&!this.fireBlocked)app.shotTap()
+    if(press(10)&&aiming){
+      const plan=app.sim.sync[app.side]
+      if(app.target().id==null&&plan.targets.some(t=>t.mask & (app.group||3))){
+        this.clearHold=0
+        app.feedback('Keep aiming and hold LS off target to clear IDs')
+      }else this.identify()
+    }
+    else if(press(10)&&!b[6]&&!this.moveBlocked)this.padSprint=this.sticks[1]<-.1
+    else if(press(11)&&this.knife())app.command('takedown',this.yaw)
+    else if(press(mark))app.order('mark')
+    else if(press(quick)){
+      const order=this.quick()
+      if(order.reason)app.feedback(order.reason)
+      else app.command('quick',app.group,order.id,order.point)
+    }else if(direction===13)app.hold()
   }
   poll(dt){
     if(this.blurred||document.hidden)return
     const app=this.app,p=this.controller()
     if(!p)return
-    const {buttons:b,axes}=p
+    const {buttons:b,axes}=p,prior=this.previousAxes,direction=dpadPress(b,this.was)
+    this.previousAxes=axes
     const press=i=>b[i]&&!this.was[i],off=i=>!b[i]&&this.was[i]
     if(p.active){
       if(!app.pad||b.some((_,i)=>press(i)))app.sound.start()
       this.device(true)
     }
     const live=app.screen==='game',map=app.screen==='map'
-    // A trigger or stick used in a menu must return to rest before it can
-    // fire or turn the player, including the frame that closes the wheel.
-    const inField=live&&!app.radial?.active&&!app.waiting
+    // Ignore held controls on exit, including the exact frame we close the
+    // wheel or map. The map's planning wheel is permanently on screen.
+    const free=!app.radial?.active&&!(live&&press(4))&&!app.waiting
+    const inField=live&&free,inMap=map&&free
+    this.mapLeftBlocked=Math.hypot(axes[0],axes[1])>.1&&(!inMap||this.mapLeftBlocked)
+    this.mapRightBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inMap||this.mapRightBlocked)
     const canAct=inField&&app.sim?.players[app.side].hp>0
     this.fireBlocked=b[7]&&(!canAct||this.zoom>0||this.fireBlocked)
-    this.aimBlocked=b[6]&&(!canAct||this.zoom>0||this.aimBlocked)
-    const wasMoving=this.lsActive
-    this.lsActive=Math.hypot(axes[0],axes[1])>.29
+    // LT already held to aim can resume. Fine aiming begun on the map
+    // must not raise the rifle when the player closes the map.
+    this.aimBlocked=b[6]&&(this.aimBlocked||this.zoom>0||!canAct&&(inField||press(6)))
     this.lookBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inField||this.lookBlocked)
     this.moveBlocked=Math.hypot(axes[0],axes[1])>.1&&(!inField||this.moveBlocked)
     this.padButtons=b
-    this.sticks=[this.moveBlocked?0:axes[0],this.moveBlocked?0:axes[1],
-      this.lookBlocked?0:axes[2],this.lookBlocked?0:axes[3]]
-    if(off(0))this.reviveId=null
+    this.sticks=[this.moveBlocked?0:axes[0],this.moveBlocked?0:axes[1],this.lookBlocked?0:axes[2],this.lookBlocked?0:axes[3]]
+    if(off(0)&&!this.keys.has('KeyE'))this.reviveId=null
     if(!inField)this.yHeld=null
+    if(!canAct){this.padSprint=false;this.clearHold=null;this.upHeld=null}
     if((live||map)&&press(9))app.pause()
+    else if((live||map)&&app.waiting){if(app.radial.active)app.radial.close()}
     else if(app.radial?.active){
-      if(press(1))app.radial.back()
-      else if(press(3))app.radial.nextPage()
-      else if(press(14)||press(15))app.groupBy(press(14)?-1:1)
-      else if(press(2))app.radial.configure()
-      else{
-        if(app.pad)app.radial.stick(axes[0],axes[1])
-        if(press(0)||press(4))app.radial.choose()
-        if(off(4))app.radial.release('pad')
-      }
+      if(app.pad)app.radial.pad(axes,press,off,direction,dt)
+      else if(off(4))app.radial.release('pad')
     }else if(live||map){
       if(press(8)||map&&press(1))app.toggleMap()
-      else if(press(4)){
-        app.radial.toggle('pad',wasMoving)
-        app.radial.stick(axes[0],axes[1])
-      }
-      else{
-        if(press(14)||press(15))app.groupBy(press(14)?-1:1)
-        if(press(5))this.zoom?app.shotTap():app.order('mark')
-        if(press(13))app.hold()
-        if(map){
-          if(press(12))app.order('roe')
-          app.mapUI.move(axes,dt)
-          if(press(10))app.order('moveRoute')
-          if(press(0)||press(2))app.mapUI.issue(press(2))
-          if(press(3))app.mapUI.cycle(1)
-        }else{
-          if(!canAct){this.zoom=0;this.reviveId=null}
-          else if(press(12))this.optics(!this.zoom)
-          else if(this.zoom){
-            if(press(1))this.optics(false)
-            else if(press(6))this.magnify()
-            else if(press(7))app.shotTap()
-          }else{
-            if(press(1))this.crouch=!this.crouch
-            if(press(0))this.interact(true)
-            if(press(2))app.command('reload')
-            if(press(11))app.command('takedown',this.yaw)
-            if(press(7)&&!this.fireBlocked)app.shotTap()
-          }
-          if(press(3))this.yHeld=0
-          if(this.yHeld!=null){
-            if(off(3)){app.command('switch');this.yHeld=null}
-            else if((this.yHeld+=dt)>=.5){app.order('go');this.yHeld=null}
-          }
-        }
+      else if(map){
+        if(direction===14||direction===15)this.selectPair(direction)
+        app.mapUI.pad(axes,b,press,off,direction,dt,this.mapLeftBlocked,this.mapRightBlocked)
+      }else if(press(4)){
+        app.radial.toggle('pad',prior)
+        // Include a simultaneous recipient, cancel or Stage. The opening LB
+        // itself must not be interpreted as a second press to confirm.
+        if(app.radial.active)app.radial.pad(axes,i=>i!==4&&press(i),off,direction)
+      }else{
+        if(direction===14||direction===15)this.selectPair(direction)
+        this.fieldPad(press,direction,dt)
       }
     }else if(app.screen==='layout'&&app.wheelEditor.pad?.(axes,b,press,off,dt)){
       this.was=b;return
