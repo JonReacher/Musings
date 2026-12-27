@@ -2,6 +2,67 @@
 
 The built-in v0.6 benchmark runs the same First Light rescue with five carbines on every device. Saved role preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
+## GhostEngine baseline
+
+The first [GhostEngine](../GhostEngine/) build (`71cbb5b`) was compared with the
+[standalone release after PR #93](https://github.com/JonReacher/Musings/commit/d0d6d3187caeab3f9ff026a31cb412f13aa5d179).
+In Chromium 156, eight fixed 1920 × 1080 views matched byte for byte as PNGs
+on each of three paths. These were High · Fast in software, High in WebGL 2
+and Enhanced in WebGL 2. All eight software pan measurements also matched.
+The WebGL comparisons used SwiftShader and a stopped clock. They check image
+quality only. Use the live hardware procedure below for frame timing.
+
+To repeat a comparison, build a reference checkout and the candidate with
+`npm ci` and `npm run build:qa` in each `ridgeline/` directory. From the
+candidate directory, point `reference` to the other checkout's QA build.
+
+```sh
+reference=/path/to/reference/ridgeline/tests/fixture.html
+views=overlook,detail,valley,sight,5,15,25,45
+python3 tests/compare-views.py "$reference" --views "$views" --backend cpu --quality native --pan --max-mae 0
+python3 tests/compare-views.py "$reference" --views "$views" --backend gpu --quality high --max-mae 0
+python3 tests/compare-views.py "$reference" --views "$views" --backend gpu --quality enhanced --max-mae 0
+```
+
+The image metric rounds the mean difference. For an exact check, run
+`cmp` on the saved files as well. Use fresh output folders for each comparison.
+
+```sh
+for folder in reports/views/cpu-native reports/views/gpu-high reports/views/gpu-enhanced; do
+  for before in "$folder"/before-*.png; do
+    cmp "$before" "$folder/after-${before##*/before-}" || exit 1
+  done
+done
+```
+
+### First Light on the shared Linux host
+
+Each row is a 60-second run of the production HTML in Chromium 156 with
+High · Fast, WebAssembly SIMD and device scale 1. All six runs reached
+extraction without a renderer switch, tab interruption or one-second gap.
+The adaptive runs used a 1920 × 1080 viewport. The fixed pair used the
+profile's initial 896 × 504 budget throughout.
+
+| Run order | Build | Median resolution | Average FPS | Moving or aiming FPS | Slowest 10 s FPS | P95 frame interval |
+|---|---|---|---:|---:|---:|---:|
+| Adaptive 1 | PR #93 | 704 × 396 | 25.86 | 25.19 | 22.51 | 64.4 ms |
+| Adaptive 2 | GhostEngine | 640 × 360 | 26.11 | 25.15 | 23.62 | 66.3 ms |
+| Adaptive 3 | GhostEngine | 704 × 396 | 28.03 | 27.22 | 21.96 | 63.6 ms |
+| Adaptive 4 | PR #93 | 576 × 324 | 24.37 | 23.52 | 16.85 | 76.0 ms |
+| Fixed 1 | PR #93 | 896 × 504 | 28.83 | 26.44 | 23.28 | 56.2 ms |
+| Fixed 2 | GhostEngine | 896 × 504 | 28.93 | 27.22 | 24.26 | 60.1 ms |
+
+The fixed runs differed by 0.10 FPS on average and 3.9 ms at P95. The
+adaptive runs varied in both resolution and frame pacing. This small sample
+cannot establish a speed gain or predict performance on a physical GPU.
+
+Run each build separately. Choose a unique `--folder` for each trial.
+
+```sh
+npm run benchmark -- --quality native --backend cpu --folder reports/adaptive-1
+npm run benchmark -- --quality native --backend cpu --width 896 --height 504 --lock --folder reports/fixed-1
+```
+
 ## Enhanced at 1080p
 
 Open `?profile=high` and `?profile=enhanced` in turn on the same display and browser. Go fullscreen and run **60 s benchmark** from each menu. Keep the tab visible, alternate the order across runs and check the saved JSON. For a valid fixed 1080p result all measured frames must use WebGL 2 and the minimum and maximum buffer sizes must both be 1920 × 1080. Exclude runs with a renderer switch or a hidden tab. Compare moving or aiming, the slowest ten seconds, and P95 frame intervals as well as the average. At 60 Hz each refresh is about 16.67 ms.
