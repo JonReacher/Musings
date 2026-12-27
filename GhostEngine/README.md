@@ -4,6 +4,9 @@ GhostEngine is the shared graphics and performance code for browser games in thi
 [Ghost Commander](../ridgeline/) is the first game using it. The starting point is the
 [live game at d0d6d318](https://github.com/JonReacher/Musings/commit/d0d6d3187caeab3f9ff026a31cb412f13aa5d179).
 
+See the [development history](DEVELOPMENT_HISTORY.md) for the last Ghost Commander
+review, what moved into the engine and where to resume the next review.
+
 ## Use it in a game
 
 From a sibling game directory, run `npm install ../GhostEngine`. This adds a local
