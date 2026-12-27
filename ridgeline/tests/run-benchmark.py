@@ -20,6 +20,7 @@ parser.add_argument('--no-wasm',action='store_true',help='exercise the JavaScrip
 parser.add_argument('--no-worker',action='store_true',help='exercise single-threaded software rendering')
 parser.add_argument('--no-webgl',action='store_true',help='exercise browsers without a WebGL context')
 parser.add_argument('--mask-driver',action='store_true',help='simulate browsers that omit the unmasked WebGL renderer string')
+parser.add_argument('--require-webgl-1080p',action='store_true',help='reject renderer changes, adaptation or any measured resolution other than 1920 × 1080')
 parser.add_argument('--min-fps',type=float,help='require this average in every ten-second window as well as overall')
 parser.add_argument('--max-p95',type=float,help='limit the 95th percentile frame time in milliseconds')
 parser.add_argument('--repeat',type=int,default=1)
@@ -29,6 +30,8 @@ if not 1<=args.cpu_throttle<=100:
     parser.error('CPU throttle must be between 1 and 100')
 if args.reported_cores is not None and args.reported_cores<1:
     parser.error('Reported cores must be positive')
+if args.require_webgl_1080p and (not args.lock or args.backend=='cpu' or args.no_webgl):
+    parser.error('--require-webgl-1080p needs --lock and a WebGL-capable backend')
 args.folder.mkdir(parents=True,exist_ok=True)
 production=args.file.read_text()
 assert 'globalThis.testGame' not in production
@@ -81,11 +84,18 @@ with sync_playwright() as p:
         download.value.save_as(dst.with_suffix('.json'))
         result=json.loads(dst.with_suffix('.json').read_text())
         tab.screenshot(path=dst.with_suffix('.jpg'),quality=91)
-        print(json.dumps({k:result[k] for k in ['preset','renderer','averageFPS','medianFPS','p95FrameMs','framesOver50ms','internalResolution','startup','missionResult']}),flush=True)
+        print(json.dumps({k:result.get(k) for k in ['requestedPreset','preset','renderer','rendererFallback','averageFPS','medianFPS','p95FrameMs','gpuFrameMs','framesOver50ms','internalResolution','startup','missionResult']}),flush=True)
         assert result['missionResult']['status']=='won',result['missionResult']
         assert not result['hiddenInterruptions']
         assert result['frames']>0 and result['durationSeconds']==60
         assert not errors,errors
+        if args.require_webgl_1080p:
+            assert not result['adaptive'] and not result['rendererFallback'],result['rendererFallback']
+            assert result['renderer']['api']=='WebGL 2',result['renderer']
+            assert sum(r['frames'] for r in result['rendererSubmissions'] if r['api']=='WebGL 2')==result['frames'],result['rendererSubmissions']
+            assert result['preset']==result.get('requestedPreset',result['preset']),result['preset']
+            size=result['internalResolution']
+            assert size['min']==size['max']=={'width':1920,'height':1080},size
         if args.min_fps is not None:
             for part in [result, *result['windows']]:
                 assert part['averageFPS']>=args.min_fps, ('FPS below threshold',part.get('startSecond','overall'),part['averageFPS'])

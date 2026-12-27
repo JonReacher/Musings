@@ -29,7 +29,7 @@ export async function checkBenchmark(html,shots=false){
     await click(p,'bench-overlook')
     assert.equal(await p.evaluate('testGame.bench.mode'),'camera')
     await p.waitForTimeout(250)
-    for(const id of ['overlook','detail','valley']){
+    for(const id of ['overlook','detail','valley','sight']){
       await p.evaluate(id=>testGame.bench.camera(id,true),id)
       assert(await p.locator('#world').isVisible())
       assert(!await p.locator('#hud').isVisible())
@@ -67,6 +67,8 @@ export async function checkBenchmark(html,shots=false){
     assert.equal(r.rendererFallback,null)
     assert.deepEqual(r.rendererSubmissions,[{api:r.renderer.api,frames:r.frames,medianPixels:960*540}])
     assert.equal(r.preset,'Balanced')
+    assert.equal(r.requestedPreset,'Balanced')
+    assert(!r.gpuFrameMs)
     assert.equal(r.startup.firstDeploySource,'camera')
     if(shots)await p.screenshot({path:'tests/benchmark-preview-results.png'})
     await click(p,'bench-run')
@@ -76,7 +78,7 @@ export async function checkBenchmark(html,shots=false){
     await p.keyboard.press('Escape')
     assert.equal(await p.evaluate('testGame.screen'),'menu')
     assert.deepEqual(errors,[])
-    console.log('Three cameras, F3, slow-frame simulation, release, extraction, clipboard report, stop and return passed.')
+    console.log('Four cameras, F3, slow-frame simulation, release, extraction, clipboard report, stop and return passed.')
   }catch(e){console.log('Page errors',errors);throw e}
   finally{await browser.close()}
 }

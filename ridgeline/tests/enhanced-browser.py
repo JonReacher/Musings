@@ -43,8 +43,13 @@ with sync_playwright() as p:
           c.scrub.material,...c.grass.children.map(m=>m.material)]
         const data=new Uint8Array(128*128*4)
         gl.readPixels(900,420,128,128,gl.RGBA,gl.UNSIGNED_BYTE,data)
+        // The left pine is transparent vegetation over solid terrain and sky.
+        // Its colour alpha masks out the card's depth in the contact filter.
+        const needles=new Uint8Array(240*300*4)
+        v.renderer.readRenderTargetPixels(v.resolve.target,36,664,240,300,needles)
         return {
           quality:v.quality, enhanced:v.resolve.enhanced, depth:!!v.resolve.target.depthTexture,
+          foliageMask:needles.some((n,i)=>i%4===3 && n===0),
           flags:mats.every(m=>!!m.defines.ENHANCED===v.resolve.enhanced&&!m.defines.NATIVE_FAST),
           size:[v.canvas.width,v.canvas.height], sameAtlas:e.atlas===window.atlas,
           calls:v.renderer.info.render.calls, triangles:v.renderer.info.render.triangles,
@@ -66,7 +71,8 @@ with sync_playwright() as p:
     for shot, enabled in [(first, True), (high, False)]:
         assert shot['size'] == [1920,1080] and shot['range'] == [0,1] and shot['error'] == 0, shot
         assert shot['quality'] == ('enhanced' if enabled else 'high'), shot
-        assert shot['enhanced'] == shot['depth'] == enabled and shot['flags'] and shot['sameAtlas'], shot
+        assert shot['enhanced'] == shot['depth'] == shot['foliageMask'] == enabled, shot
+        assert shot['flags'] and shot['sameAtlas'], shot
         assert (shot['calls'], shot['triangles']) == (high['calls'], high['triangles'])
     tab.locator('[data-do=bench-show]').evaluate('b=>b.click()')
     tab.locator('[data-do=bench-sight]').evaluate('b=>b.click()')

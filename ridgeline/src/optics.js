@@ -70,7 +70,8 @@ export const lensFragment=`
     vec2 world=step(vec2(handLens.x),z);
     weight*=hand?1.-world:world;
     vec2 grad=delta*slope;
-    return max(0.,dot(grad*inversesqrt(1.+grad*grad),weight)-.09);
+    vec2 arc=grad*inversesqrt(1.+grad*grad);
+    return max(0.,arc.x+arc.y-.09)*min(weight.x,weight.y);
   }
 
   float contact(float z,vec4 lens,float distanceToEye,bool hand){
@@ -84,7 +85,7 @@ export const lensFragment=`
                +crease(vec2(0.,unit),z,slope,cutoff,hand);
     float wide=crease(vec2(unit,unit)*2.,z,slope*.35355,cutoff,hand)
               +crease(vec2(-unit,unit)*2.,z,slope*.35355,cutoff,hand);
-    return 1.-min(.29,(local*.087+wide*.071)*nearField);
+    return 1.-min(.24,(local*.071+wide*.056)*nearField);
   }
 
   // Integrate forward-scattered light through the static sun atlas. The
@@ -104,12 +105,13 @@ export const lensFragment=`
     return gain*gain*lit*.014;
   }
 
-  vec3 develop(vec3 c){
+  vec3 develop(vec3 c,float surface){
     float z=texelFetch(sceneZ,ivec2(gl_FragCoord.xy),0).x;
     bool hand=z<handLens.x;
     vec4 lens=hand?handLens:worldLens;
     float d=lens.z/(lens.x-z+lens.y);
-    c*=contact(z,lens,d,hand);
+    // Colour alpha distinguishes vegetation (0), terrain (.5) and solids (1).
+    if(surface>.75)c*=contact(z,lens,d,hand);
     if(!hand)c+=vec3(1.,.52,.155)*scatter(d)*(1.-c);
     // A fixed, gentle S-curve leaves the reticle and window lights intact.
     float y=toneOf(c);

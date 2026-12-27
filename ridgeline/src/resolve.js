@@ -39,7 +39,9 @@ const edgeResolve=`
           // A small symmetric component keeps one-pixel lines and glints
           // stable when neither side has a clear direction.
           float residual=abs(E-(A+B+C+D)*.25)/span;
-          float soft=.22+.21*min(1.,2.*residual);
+          // Thin leaves change coverage faster than a wall. Stabilise them
+          // separately so the rifle sight and architectural edges stay crisp.
+          float soft=mix(.46+.27*min(1.,2.*residual),.26+.23*min(1.,2.*residual),step(.25,surface));
           vec3 filtered=mix(base,(a+b+c+d)*.25,soft);
           filtered+=(other-base)*max(0.,coverage-soft*residual);
           base=mix(base,filtered,clamp((span-threshold)/threshold,0.,1.));
@@ -69,12 +71,15 @@ export function createResolve(enhanced=false){
       uniform vec2 pixel;
       varying vec2 st;
       float toneOf(vec3 c){return dot(c,vec3(.264,.659,.077));}
-      vec3 sampleAt(vec2 d){return textureLod(frame,st+pixel*d,0.).rgb;}
+      vec4 rgbaAt(vec2 d){return textureLod(frame,st+pixel*d,0.);}
+      vec3 sampleAt(vec2 d){return rgbaAt(d).rgb;}
       ${enhanced?lensFragment:''}
       void main(){
-        vec3 base=texelFetch(frame,ivec2(gl_FragCoord.xy),0).rgb;
-        vec3 a=sampleAt(vec2(-1.,0.)),b=sampleAt(vec2(1.,0.)),
-             c=sampleAt(vec2(0.,-1.)),d=sampleAt(vec2(0.,1.));
+        vec4 raw=texelFetch(frame,ivec2(gl_FragCoord.xy),0);
+        vec4 left=rgbaAt(vec2(-1.,0.)),right=rgbaAt(vec2(1.,0.)),
+             down=rgbaAt(vec2(0.,-1.)),up=rgbaAt(vec2(0.,1.));
+        vec3 base=raw.rgb,a=left.rgb,b=right.rgb,c=down.rgb,d=up.rgb;
+        ${enhanced?'float surface=min(raw.a,min(min(left.a,right.a),min(down.a,up.a)));':''}
         float A=toneOf(a),B=toneOf(b),C=toneOf(c),D=toneOf(d),E=toneOf(base);
         float hi=max(E,max(max(A,B),max(C,D))),lo=min(E,min(min(A,B),min(C,D)));
         float span=hi-lo,threshold=.010+.050*hi;
@@ -89,7 +94,7 @@ export function createResolve(enhanced=false){
         // Fixed optical falloff. No exposure variation or temporal grain.
         vec2 v=(st-.5)*vec2(1.1,1.);
         float vignette=1.-.30*dot(v,v);
-        ${enhanced?'base=develop(base);':'base=base*1.04-vec3(.014,.013,.012);'}
+        ${enhanced?'base=develop(base,surface);':'base=base*1.04-vec3(.014,.013,.012);'}
         gl_FragColor=vec4(max(base,vec3(.008))*vignette,1.);
       }`
   })

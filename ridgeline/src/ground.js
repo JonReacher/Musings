@@ -252,7 +252,14 @@ export function makeTerrain(uniforms,grass){
         float sheen=.007+fifth(max(0.,dot(-v,lightDir)))*mix(.018,.042,earth);
         vec3 light=(albedo+.006)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         #endif
+        #ifdef ENHANCED
+        // Terrain already carries baked contact occlusion in the ground mask.
+        // Tag it in the resolve target so nearby foliage cannot outline a
+        // transparent tuft on the ground and the depth kernel can skip it.
+        gl_FragColor=vec4(aerial(finish(light),d,v),.5);
+        #else
         gl_FragColor=vec4(aerial(finish(light),d,v),1.);
+        #endif
       }`})
   mat.name='Meadow, verge and trail'
   return new T.Mesh(geo,mat)

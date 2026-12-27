@@ -8,9 +8,19 @@ Open `?profile=high` and `?profile=enhanced` in turn on the same display and bro
 
 The benchmark samples WebGL draws with the same asynchronous timer used by GPU diagnostics. `gpuFrameMs` describes only measured 3D submissions, excluding the HUD and browser presentation. Browsers may withhold timing. Null fields mean there were no valid samples. The camera comparison, normal missions and Software draws start no timing queries.
 
+For an automated run, use `npm run benchmark -- --backend gpu --lock --quality enhanced --require-webgl-1080p`. The check saves the report first, then rejects any renderer fallback or resolution change. Inspect the adapter name too. A browser may implement WebGL in software.
+
 Enhanced keeps High's geometry, vegetation distance, 4096 × 2048 shadow atlas and pass count. The final pass samples the existing depth attachment for local contact shadows and uses the sunlight atlas for forward scattering. It handles the weapon and world projections independently. Stationary tent filtering uses four bilinear depth comparisons. The edge filter takes five colour reads in flat regions and up to thirteen at edges. Terrain and material shaders use the existing texture arrays. No previous-frame buffers, jitter, supersampling or automatic resolution changes are needed for the fixed trial.
 
-Run `npm run build:qa`, then `python3 tests/enhanced-browser.py` to check the full-size programs, comparison, fallback and saved preferences. `node tests/resolve-browser.mjs` compares line coverage over subpixel motion to exact pixel areas. To compare the presets in the same build, run `python3 tests/compare-views.py tests/fixture.html --backend gpu --reference-quality high --quality enhanced --views overlook,detail,valley,sight --pan`. Stopped-clock captures measure image changes only. Motion differences also respond to changes in texture detail and contrast.
+Run `npm run build:qa`, then `python3 tests/enhanced-browser.py` to check the full-size programs, comparison, fallback and saved preferences. `node tests/resolve-browser.mjs` compares line coverage over subpixel motion to exact pixel areas. The edge filter uses the existing colour alpha channel to identify leaves and grass. This keeps their supporting planes out of the contact filter and lets them receive stronger smoothing than the rifle sight. Terrain uses its baked occlusion.
+
+To compare fixed 1080p views within the same build, run the following after the QA build.
+
+```sh
+python3 tests/compare-views.py tests/fixture.html --backend gpu --reference-quality high --quality enhanced --views overlook,detail,valley,sight,5,15,25,45 --pan
+```
+
+In Chromium with SwiftShader, both presets drew 90 calls and 151,695 triangles in the valley. Across eight views, Enhanced reduced the RMS second difference of luminance by 7.8% on average, with reductions from 1.4% to 15.0% per view. The test pans in eight frames at 0.24 pixels per step near the centre, excluding the weapon and borders. This measures one indicator of shimmer. Texture detail and contrast also affect the result. The stopped clock cannot measure frame rate.
 
 ## Isolating WebGL failures
 

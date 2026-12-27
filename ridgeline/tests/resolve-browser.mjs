@@ -33,7 +33,8 @@ try{
         const d=(vertical?u-slope*v:v-slope*u)-(phase-7.5)/16
         const col=phase*size+x+row*size*w,i=col+y*w
         // Two flat swatches calibrate for each shader's grade and vignette.
-        atlas.fill(y>=27||y>=5&&Math.abs(d)<r?210:36,4*i,4*i+4)
+        atlas.fill(y>=27||y>=5&&Math.abs(d)<r?210:36,4*i,4*i+3)
+        atlas[4*i+3]=255
         if(Math.abs(u)<7&&Math.abs(v)<7)checks.push({i,col,phase,truth:area(d+r)-area(d-r)})
       }
     })

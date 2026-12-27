@@ -180,6 +180,10 @@ test('Enhanced programs replace High and Fast, including shared grass, only when
       assert.equal(m.defines.KEEP,1)
       assert.equal(!!m.defines.ENHANCED,key==='enhanced')
       assert.equal(!!m.defines.NATIVE_FAST,key==='native'&&i<4)
+      const masked=key==='enhanced'&&i>=4
+      assert.equal(m.blending,masked?T.CustomBlending:T.NormalBlending)
+      assert.equal(m.blendSrcAlpha,masked?T.ZeroFactor:null)
+      assert.equal(m.blendDstAlpha,masked?T.ZeroFactor:null)
       assert.equal(m.version,revisions[i])
     }
   }

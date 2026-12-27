@@ -201,6 +201,17 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
           mist=haze(wp.y,d,forward);
           cardLight=vec2(light*mist.w,forward*forward);
           gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+          ${!grass&&!brush?`
+          #ifdef ENHANCED
+          // Both crown planes cross the centre of the solid trunk. Bring
+          // the needles forward by one branch in depth only, or the top
+          // of the trunk sticks out in front of every branch. Ease out
+          // near the eye to preserve near-plane clipping.
+          float depth=gl_Position.w;
+          float branch=.62*uv.y*smoothstep(1.,4.,depth);
+          gl_Position.z+=projectionMatrix[3].z*branch/max(.1,depth-branch);
+          #endif
+          `:''}
         }`,
         fragmentShader:`varying vec2 vuv;uniform sampler2D map;
         varying vec3 sunCoord;varying vec4 mist;varying vec2 cardLight;

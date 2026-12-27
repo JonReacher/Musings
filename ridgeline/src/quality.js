@@ -1,3 +1,5 @@
+import {CustomBlending,NormalBlending,ZeroFactor} from 'three'
+
 // Select variants when the scene or preset changes. Gameplay and diagnostics
 // must exercise the same programs, including on a cached mission restart.
 export function define(material,name,on){
@@ -16,6 +18,12 @@ export function configureMaterials(env,quality){
   const {pines,scrub,grass}=env.cover
   // All meadow tiles share a single program.
   for(const mat of [pines.material,scrub.material,grass.children[0]?.material]){
-    if(mat)define(mat,'ENHANCED',enhanced)
+    if(!mat)continue
+    define(mat,'ENHANCED',enhanced)
+    // Preserve RGB coverage blending, but mark cutouts with zero alpha in
+    // the existing colour buffer. Their depth is the whole supporting card,
+    // which would otherwise create solid dark outlines around thin blades.
+    mat.blending=enhanced?CustomBlending:NormalBlending
+    mat.blendSrcAlpha=mat.blendDstAlpha=enhanced?ZeroFactor:null
   }
 }

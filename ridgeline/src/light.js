@@ -399,7 +399,11 @@ export function makeMaterial(uniforms,variant='static'){
               c*=1.+mottling*(idx==1.?.72:.32)+(idx==3.?.1:.17)*grain;
               ao*=1.-pit*.36;
               strength*=1.24;
-              if(idx==1.){
+              if(idx==0.){
+                // The bark turns into deep shade inside the lower crown.
+                // Prevent the sawn-off top of the stem catching the sun.
+                c*=mix(vec3(1.),vec3(.33,.46,.50),smoothstep(1.13,3.57,tile.y));
+              }else if(idx==1.){
                 // Weathered iron and lichen collect on exposed ledges.
                 float ledge=smoothstep(.13,.78,geom.y);
                 float stain=smoothstep(.035,.24,mottling-.31*grain)*ledge;
