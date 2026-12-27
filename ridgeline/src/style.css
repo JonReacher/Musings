@@ -5,12 +5,7 @@
 @import './editor.css';
 @import './wheel.css';
 @import './setup.css';
-@font-face{font-family:Anton;src:url(../node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2)}
-@font-face{font-family:Condensed;font-weight:600;src:url(../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2)}
-@font-face{font-family:Condensed;font-weight:700;src:url(../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2)}
-@font-face{font-family:Barlow;font-weight:400;src:url(../node_modules/@fontsource/barlow/files/barlow-latin-400-normal.woff2)}
-@font-face{font-family:Barlow;font-weight:600;src:url(../node_modules/@fontsource/barlow/files/barlow-latin-600-normal.woff2)}
-@font-face{font-family:Mono;src:url(../node_modules/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2)}
+@import './fonts.css';
 :root{
   color-scheme:dark;--ink:#f1f0e9;--muted:#b1bcb9;--warm:#ffad54;--hot:#ff9941;
   --dull:#1d2826;--panel:#121c1be8;--line:#a6c1b833;--line2:#b0bab963;--sea:#79e8bf;--sky:#85ceff;--red:#ff8670;

@@ -4,6 +4,7 @@ import * as T from 'three'
 export const direction=new T.Vector3(.3564,.1892,-.9149).normalize()
 export function sunUniforms(){
   return {lightDir:{value:direction},sunMatrix:{value:new T.Matrix4()},sunDepth:{value:null},
+    castMatrix:{value:new T.Matrix4()},castDepth:{value:null},castTexel:{value:new T.Vector3()},
     shadowStep:{value:new T.Vector2()},detailLevel:{value:1},handSun:{value:new T.Vector3()},
     handShade:{value:1},handRight:{value:new T.Matrix3()},frameClock:{value:0}}
 }
@@ -85,18 +86,20 @@ export function footShadows(uniforms){
     uniforms,transparent:true,depthWrite:false,
     vertexShader:`
       uniform mat4 sunMatrix;
-      varying vec2 d;varying vec3 sunCoord;
+      attribute float direct;
+      varying vec2 d;varying vec3 sunCoord;varying float strength;
       void main(){
         vec4 foot=instanceMatrix*vec4(0.,0.,0.,1.);
         sunCoord=(sunMatrix*(foot+vec4(0.,.31,0.,0.))).xyz*.5+.5;
+        strength=direct;
         d=position.xz;
         gl_Position=projectionMatrix*viewMatrix*(instanceMatrix*vec4(position,1.));
       }`,
     fragmentShader:`
       uniform highp sampler2DShadow sunDepth;
-      varying vec2 d;varying vec3 sunCoord;
+      varying vec2 d;varying vec3 sunCoord;varying float strength;
       void main(){
-        float visibility=textureLod(sunDepth,sunCoord,0.);
+        float visibility=strength*textureLod(sunDepth,sunCoord,0.);
         vec2 a=d*vec2(1.27,1.09);
         float contact=1.-smoothstep(.013,.94,dot(a,a));
         float s=clamp(d.y/3.32,0.,1.);

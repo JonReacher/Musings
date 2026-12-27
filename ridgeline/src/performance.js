@@ -24,6 +24,23 @@ export function renderScale(width,height,dpr,budget,factor){
   return Math.min(dpr,Math.sqrt(budget/Math.max(1,width*height))*factor)
 }
 
+// Project a standing operator at the live lens and internal resolution.
+// A narrow field of view (sight or binoculars) brings back the fine mesh.
+// Different entry and exit distances keep a planted unit from changing
+// meshes repeatedly as the camera bobs or the frame budget adjusts.
+export function operatorRanges(height,fov,software,quality,out){
+  const pixels=height*.88/Math.tan(fov*Math.PI/360)
+  const budget=quality==='low'?.84:quality==='high'||quality==='enhanced'?1.10:1
+  out.near=(pixels*budget/(software?246:176))**2
+  out.mid=(pixels*budget/(software?59:48))**2
+  return out
+}
+
+export function operatorLevel(range2,previous,ranges){
+  if(range2<ranges.near*(previous===0?1.16:previous<0?1:.93))return 0
+  return range2<ranges.mid*(previous<0?1:previous<=1?1.16:.93)?1:2
+}
+
 // A steady 20 ms workload can produce a mix of 16.7 and 33.3 ms intervals.
 // Use time over a window, plus draw time on the synchronous CPU path.
 export class FrameBudget {
@@ -156,7 +173,7 @@ export class FrameBudget {
     // Dip below the normal floor only under sustained pressure, e.g. when
     // a policy disables Wasm. Restore the regular budget once load eases.
     if(software&&this.overloaded>=2&&cpu>25){
-      const budget=pixels.software[settings.quality]||pixels.software.medium
+      const budget=pixels.software[effectiveQuality(settings.quality,true)]
       const minimum=Math.sqrt((hasWasm?480*270:384*216)/budget)
       this.factor=Math.max(minimum,this.factor-(hasWasm?.07:.12))
       this.fastWindows=0

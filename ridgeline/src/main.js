@@ -14,6 +14,7 @@ import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {WeaponFeedback} from './weapon-feedback.js'
 import {preload} from './landscape.js'
+import {prepareOutfit} from './infantry.js'
 import {Benchmark} from './benchmark.js'
 import {Diagnostics} from './diagnostics.js'
 import {graphicsRecovery} from './recovery.js'
@@ -74,6 +75,7 @@ class GhostCommander {
     this.show('menu')
     this.bench.menuReady()
     preload()
+    prepareOutfit(this.settings)
     if(/^#join=/i.test(location.hash))this.visit('online')
     else if(params.has('diagnostics'))this.gpu.open()
     else if(this.graphicsTrial&&params.has('compare'))this.bench.camera('valley')

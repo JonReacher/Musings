@@ -30,7 +30,7 @@ with sync_playwright() as p:
     tab.locator('[data-do=bench-valley]').evaluate('b=>b.click()')
     tab.wait_for_function("""()=>{
       const e=testGame.view.env
-      return e.surface.userData.ready && e.relief.userData.ready &&
+      return e.surface.userData.ready && e.relief.userData.ready && e.uniforms.fieldAtlas.value.userData.ready &&
         e.cover.pines.material.uniforms.map.value.image?.width && e.sky.material.uniforms.skyMap.value.image?.width
     }""", polling=100)
     tab.evaluate("""()=>{
@@ -49,6 +49,8 @@ with sync_playwright() as p:
         v.renderer.readRenderTargetPixels(v.resolve.target,36,664,240,300,needles)
         return {
           quality:v.quality, enhanced:v.resolve.enhanced, depth:!!v.resolve.target.depthTexture,
+          operators:v.people.filter(a=>a.casting && a.level===0 && a.levels[0].visible).length,
+          castWidth:e.casters.target.width, contacts:v.contacts.count,
           foliageMask:needles.some((n,i)=>i%4===3 && n===0),
           flags:mats.every(m=>!!m.defines.ENHANCED===v.resolve.enhanced&&!m.defines.NATIVE_FAST),
           size:[v.canvas.width,v.canvas.height], sameAtlas:e.atlas===window.atlas,
@@ -73,6 +75,7 @@ with sync_playwright() as p:
         assert shot['quality'] == ('enhanced' if enabled else 'high'), shot
         assert shot['enhanced'] == shot['depth'] == shot['foliageMask'] == enabled, shot
         assert shot['flags'] and shot['sameAtlas'], shot
+        assert shot['operators'] > 0 and shot['castWidth'] == 1152 and shot['contacts'] > 0, shot
         assert (shot['calls'], shot['triangles']) == (high['calls'], high['triangles'])
     tab.locator('[data-do=bench-show]').evaluate('b=>b.click()')
     tab.locator('[data-do=bench-sight]').evaluate('b=>b.click()')

@@ -177,7 +177,8 @@ export class DiagnosticRun {
     else{
       this.world??=await createDiagnosticScene(renderer,this.map,this.signal)
       this.check()
-      this.world.prepare(mode,width,height)
+      await this.world.prepare(mode,width,height)
+      this.check()
     }
     const workload=mode==='cube'?this.cube:this.world
     sample.setupMs=round(clock()-start)

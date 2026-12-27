@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ghost Commander · Character inspection</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23111916' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23fca94c' d='M0 24 15 5l7 10 3-5 7 14H22l-7-9-7 9z'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style>
+<body>
+<canvas id="world" aria-label="Drag to rotate the character, scroll to zoom"></canvas>
+<div id="screen">
+<div id="shading"></div>
+<header>
+<svg class="mark" viewBox="0 0 48 54" fill="none" stroke="#ffb460"><path d="M2 8 24 2 46 8 42 34 24 51 6 34Z" stroke-width="3"/><path d="M7 33 19 15 29 28 34 20 42 33 34 27 29 35 19 23 11 35Z" fill="#ffb460" stroke="none"/><path d="M16 38 24 42 32 38" stroke-width="2"/></svg>
+<div><h1>GHOST COMMANDER</h1><div class="small">Character inspection</div></div>
+</header>
+<aside>
+<label class="small" for="unit">Field roster</label>
+<select id="unit" aria-label="Field roster"></select>
+<div class="label small">Movement &amp; actions</div>
+<div id="actions" class="actions"></div>
+</aside>
+<div class="cam" id="camera"><button>Full body</button><button>Gear</button><button>Face</button></div>
+<footer>
+<div class="info"><div id="status" aria-live="polite"></div><div class="small">Drag to rotate &nbsp; / &nbsp; Scroll to zoom</div></div>
+<div class="row">
+<button id="pause"></button>
+<button id="speed" title="Change playback speed">1×</button>
+<button id="step" title="Advance 1/60 second (.)" hidden>Step</button>
+<button id="orbit" aria-pressed="false"><svg viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.5" fill="none"><path d="M5 5.4C-1 7-1 11 5 12.6s12 .5 12-3.6c0-3-3.4-4.5-8-4.5M12 1.3 8.5 4.5 12 7.8"/></svg>Rotate</button>
+<button id="hide" title="Toggle controls with H">Hide UI</button>
+</div>
+</footer>
+</div>
+<button id="show" hidden>Controls</button>
+<div id="loading"><div>Preparing operator</div></div>
+<script>/*CODE*/</script>
+<!--NOTICES-->
+</body></html>

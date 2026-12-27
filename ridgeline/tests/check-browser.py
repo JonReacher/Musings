@@ -23,3 +23,5 @@ for name in ['browser','scene-check','contact-browser','software-browser','fallb
              'wheel-browser','editor-browser','editor-performance','playtest-browser','network-browser']:
     run(sys.executable,'tests/'+name+'.py')
 run('node','tests/benchmark-browser.mjs')
+run('node','build.mjs','--inspector')
+run(sys.executable,'tests/inspector-browser.py')

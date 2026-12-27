@@ -75,4 +75,4 @@ These reviews informed the equipment and communication choices.
 | [Apex Legends, PC Gamer](https://www.pcgamer.com/apex-legends-review/) | Context-sensitive pings communicate useful information without voice chat. | Shared spotting, live selection highlights, contextual order hints and vehicle labels make intentions visible. |
 | [Helldivers 2, PC Gamer](https://www.pcgamer.com/helldivers-2-review/) | Choosing equipment before landing and managing the danger to teammates create memorable co-op moments. | Players can coordinate kits before deploying, preview blast risk and see each other’s mines. |
 
-For editable model files, run `npm run export:equipment`. The [equipment handoff](assets/equipment/README.md) explains how to replace individual meshes and preserve the reload motion. The current third-person soldier rig is unchanged.
+For editable model files, run `npm run export:equipment`. The [equipment handoff](assets/equipment/README.md) explains how to move the first-person hand and reload markers for each replacement. The third-person character uses a separate rig with a shared carbine.

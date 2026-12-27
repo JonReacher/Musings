@@ -397,13 +397,37 @@ test('split rows keep foreground depth, bring in sky, handle odd tails and stop 
       depth[i]=i%3===2?2:0
     }
     const below=rgb.slice(split)
-    wasm.composite(end,split)
+    wasm.composite(end,split,0)
     assert.deepEqual(rgb.slice(split),below)
     for(let i=0;i<split;i++){
       assert.equal(rgb[i],i%3===2?blank:incoming[i])
       assert.equal(depth[i],i%3)
     }
     wasm.init(width,height)
+  }
+  compare()
+})
+
+test('worker merge skips the clear prefix and preserves foreground at any packet offset',()=>{
+  const n=width*3
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    const incoming=new Uint32Array(mem,end,n),z=new Float32Array(mem,end+n*4,n)
+    for(let i=0;i<n;i++){
+      incoming[i]=0xff314a00+i
+      z[i]=i%2
+    }
+    for(const first of [0,1,15,16,17,31,32,n-1,n]){
+      rgb.fill(blank);depth.fill(0)
+      depth[first]=2 // At n this is the first pixel below the split.
+      for(let i=first+1;i<n;i++)depth[i]=z[i] // Worker wins ties, including sky.
+      assert.equal(wasm.cleanPrefix(n),first)
+      wasm.composite(end,n,first)
+      for(let i=0;i<=n;i++){
+        const copied=i>first&&i<n
+        assert.equal(rgb[i],copied?incoming[i]:blank)
+        assert.equal(depth[i],copied?z[i]:i===first?2:0)
+      }
+    }
   }
   compare()
 })
@@ -437,5 +461,217 @@ test('1080p depth tiles cover the last complete tile without touching textures o
     assert.equal(depth[hole],1)
     assert.equal(panorama[0],blank)
     assert.equal(panorama[1024],blank)
+  }
+})
+
+test('near operators reuse opaque depth but refresh their tiles for each draw',()=>{
+  // Fill the first 8 × 8 tile. Opening a single pixel must expose cloth
+  // there, even after a previous actor was completely hidden by the tile.
+  const w=24,h=16,length=6001*3
+  const results=[]
+  for(const kernel of kernels){
+    const wasm=new WebAssembly.Instance(kernel.module).exports
+    const start=wasm.init(w,h),base=start+w*h*8,idx=base+36,colors=idx+length*4
+    const grain=colors+72,scratch=grain+36
+    wasm.memory.grow(2)
+    const mem=wasm.memory.buffer,m=new Float32Array(mem,4096,32)
+    m.fill(0)
+    m[0]=m[5]=m[10]=m[15]=m[16]=m[21]=m[26]=m[31]=1
+    new Float32Array(mem,base,9).set([-12,8,-1,-12,0,-1,-4,8,-1])
+    const ids=new Uint32Array(mem,idx,length)
+    for(let j=0;j<ids.length;j++)ids[j]=j%3
+    new Float32Array(mem,colors,18).set([.3,.8,.2,.5,.3,.1,.6,.1,.2,0,1,0,0,1,0,0,1,0])
+    new Float32Array(mem,grain,9).set([0,0,-1,0,0,-1,0,0,-1])
+    const rgb=new Uint32Array(mem,start,w*h),depth=new Float32Array(mem,start+4*w*h,w*h)
+    const draw=()=>wasm.batch(0,1,base,3,length,scratch,.09,1,grain,0)
+    rgb.fill(blank);depth.fill(2)
+    assert.equal(draw(),0)
+    assert(rgb.every(c=>c===blank))
+    depth[w+1]=0
+    assert.equal(draw(),0)
+    assert.notEqual(rgb[w+1],blank)
+    assert.equal(depth[w+1],1)
+    assert.equal(rgb.filter(c=>c!==blank).length,1)
+    results.push({rgb,depth})
+  }
+  assert.deepEqual(results[0],results[1])
+})
+
+test('operator albedo keeps RGB on each mip and respects row splits, depth, and page boundaries',()=>{
+  const swatches=[0xff42ac31,0xff989053,0xff325998,0xff4f76b6,0xff5d793f,0xffdfdfdf]
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const atlas=new Uint32Array(mem,wasm.fieldAddress(),6*512**2)
+    swatches.forEach((v,i)=>atlas.fill(v,i*512**2,(i+1)*512**2))
+    wasm.prepareField()
+    for(const [layer,texel] of swatches.entries()){
+      for(const density of [0,1,2,4,8,16,32]){
+        rgb.fill(blank);depth.fill(0);depth[width*4+1]=2
+        wasm.rows(2,6)
+        const uv=density/16
+        wasm.triangle(17+layer,0xffffffff,0,0,1,0,0,32,0,1,uv,0,0,32,1,0,uv)
+        for(let i=0;i<count;i++){
+          if(i<width*2||i>=width*6||i===width*4+1){
+            assert.equal(rgb[i],blank)
+            continue
+          }
+          assert.equal(depth[i],1)
+          for(let shift=0;shift<=16;shift+=8){
+            assert.equal(rgb[i]>>shift&255,((texel>>shift&255)*127)>>7)
+          }
+        }
+      }
+    }
+    wasm.rows(0,height)
+  }
+  compare()
+})
+
+test('operator batches interpolate vertex light with spare projection space and return near-plane clips',()=>{
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    const n=5,idx=end+12*n,colors=idx+9*4,grain=colors+24*n,scratch=grain+12*n
+    const m=new Float32Array(mem,4096,32)
+    m.fill(0)
+    m[0]=m[5]=m[10]=m[15]=m[16]=m[21]=m[26]=m[31]=1
+    new Float32Array(mem,end,3*n).set([-9,-5,-1,9,-5,-1,-9,6,-1,9,6,-1,0,0,.1])
+    new Uint32Array(mem,idx,9).set([0,1,2,1,3,2,0,3,4])
+    new Float32Array(mem,colors,3*n).set([.2,.3,.9, 1,.3,.2, .2,.3,.9, 1,.3,.2, 1,1,1])
+    new Float32Array(mem,colors+n*12,3*n).set(Array.from({length:n},()=>[0,1,0]).flat())
+    new Float32Array(mem,grain,3*n).set(Array.from({length:n},()=>[.28,.36,-1]).flat())
+    rgb.fill(blank);depth.fill(0)
+    assert.equal(wasm.batch(0,1,end,n,9,scratch,.09,1,grain,0),1)
+    assert.equal(new Uint32Array(mem,scratch+n*24,1)[0],6)
+    const row=rgb.subarray(3*width,4*width)
+    assert(depth.every(z=>z===1))
+    for(let i=1;i<width;i++){
+      assert((row[i]&255)>(row[i-1]&255))
+      assert((row[i]>>16&255)<(row[i-1]>>16&255))
+    }
+    assert(row.every(c=>(c&0xff00)===(row[0]&0xff00)))
+  }
+  compare()
+})
+
+test('operator and first-person lighting agree across SIMD lanes, rotated normals and an odd tail',()=>{
+  // Three complete groups and a three-vertex tail. Each triangle crosses a
+  // different part of the screen so that every lane contributes to the image.
+  const n=15
+  const positions=[],colors=[],normals=[]
+  for(let j=0;j<n;j+=3){
+    const x=j-width/2
+    positions.push(x,-4,-1, x+3,-4,-1, x+1.5,4,-1)
+  }
+  for(let i=0;i<n;i++){
+    const t=2*Math.PI*i/n
+    normals.push(Math.cos(t)*.8,Math.sin(t)*.8,i%2?.6:-.6)
+    colors.push((i%5+1)/5,(i%7+2)/8,(i%3+2)/4)
+  }
+  for(const kind of [1,2])for(const sunlight of [.12,.63,1]){
+    for(const {wasm,mem,rgb,depth,end} of kernels){
+      const idx=end+12*n,base=idx+4*n,grain=base+24*n
+      const m=new Float32Array(mem,4096,32)
+      m.fill(0)
+      m[0]=m[5]=m[10]=m[15]=1
+      m.set([.8,.6,0,.36, -.6,.8,0,.8, 0,0,1,-.48, 0,0,0,sunlight],16)
+      new Float32Array(mem,end,3*n).set(positions)
+      new Uint32Array(mem,idx,n).set(Array.from({length:n},(_,i)=>i))
+      new Float32Array(mem,base,6*n).set([...colors,...normals])
+      new Float32Array(mem,grain,3*n).set(Array.from({length:n},()=>[0,0,-1]).flat())
+      rgb.fill(blank);depth.fill(0)
+      assert.equal(wasm.batch(0,kind,end,n,n,grain+12*n,.09,1,grain,0),0)
+      assert(rgb.slice(-width).every(pixel=>pixel!==blank))
+    }
+    compare()
+  }
+})
+
+test('a projected silhouette blends once per pixel, respects foreground depth and clears between actors',()=>{
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const p=wasm.shadowAddress()
+    new Float32Array(mem,p,8).set([16,16,48,16,48,112,16,112])
+    // A second triangle on top of the first must not darken it twice.
+    new Uint16Array(mem,p+32,9).set([0,1,2,2,3,0,0,1,2])
+    wasm.castShadow(4,9,90,0,0,0,0,0)
+    const sample=(u,v)=>{
+      rgb.fill(0xffffffff)
+      depth.fill(0);depth[2]=2
+      const before=depth.slice()
+      wasm.triangle(-1,0,0,0,1,u,v,32,0,1,u,v,0,32,1,u,v)
+      assert.equal(rgb[2],0xffffffff)
+      assert.deepEqual(depth,before)
+      return rgb[0]&255
+    }
+    assert.equal(sample(.5,.5),165)
+    assert.equal(sample(.67,.3),165)
+    assert.equal(sample(.25,.5),210)
+    assert.equal(sample(.1,.5),255)
+    assert.equal(sample(1,1),255)
+    wasm.castShadow(4,0,0,0,0,0,0,0)
+    assert.equal(sample(.5,.5),255)
+  }
+  compare()
+})
+
+test('operator atlas samples truncate fractional texels and clamp to the page',()=>{
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const atlas=new Uint32Array(mem,wasm.fieldAddress(),512**2)
+    atlas.fill(0xff000000)
+    wasm.prepareField()
+    for(const [x,y] of [[-.125,-.25],[3.875,7.75],[510.625,511.25],[512,512]]){
+      const s=Math.max(0,Math.min(511,Math.floor(x)))
+      const t=Math.max(0,Math.min(511,Math.floor(y)))
+      atlas[t*512+s]=0xff406080
+      rgb.fill(blank);depth.fill(0)
+      const u=x/512,v=y/512
+      wasm.triangle(17,0xffffffff,0,0,1,u,v,32,0,1,u,v,0,32,1,u,v)
+      assert(rgb.every(c=>c===0xff3f5f7f))
+      atlas[t*512+s]=0xff000000
+    }
+  }
+  compare()
+})
+
+test('operator spans preserve perspective, light and depth after occluded groups and at row tails',()=>{
+  const outside=i=>i<width||i>=count-width
+  const blocked=i=>{
+    const x=i%width
+    return (x>=4&&x<8)||x===9||x===13
+  }
+  for(const {wasm,mem} of kernels){
+    const page=new Uint32Array(mem,wasm.fieldAddress()+5*512**2*4,512**2)
+    for(let i=0;i<page.length;i++)page[i]=0xff000000|Math.imul(i,0x95873f)
+    wasm.prepareField()
+  }
+  // Nonuniform depth and oblique UVs exercise the repeated additions. A
+  // four-pixel jump can otherwise change the last bits of depth or UVs.
+  for(const kind of [1,2])for(const page of [-1,5]){
+    for(const {wasm,mem,rgb,depth,end} of kernels){
+      const n=4,idx=end+12*n,base=idx+12,grain=base+24*n
+      const matrix=new Float32Array(mem,4096,32)
+      matrix.fill(0)
+      matrix[0]=matrix[5]=matrix[10]=matrix[15]=matrix[16]=matrix[21]=matrix[26]=1
+      matrix[19]=.36;matrix[23]=.8;matrix[27]=-.48;matrix[31]=.91
+      const vertex=(x,y,d)=>[(x-width/2)*d/256,(height/2-y)*d/256,-d]
+      new Float32Array(mem,end,n*3).set([
+        ...vertex(-1,-1,3.1),...vertex(-1,34,5.3),...vertex(34,-1,7.9),0,0,-1
+      ])
+      new Uint32Array(mem,idx,3).set([0,1,2])
+      new Float32Array(mem,base,6*n).set([
+        1,.3,.87, .13,.72,.42, .71,.98,.11, 0,0,0,
+        .6,.8,0, 0,1,0, 0,.6,-.8, 0,0,1
+      ])
+      new Float32Array(mem,grain,3*n).set([.06,.1,page, .21,.7,page, .91,.02,page, 0,0,page])
+      rgb.fill(blank)
+      for(let i=0;i<count;i++)depth[i]=blocked(i)?2:0
+      wasm.rows(1,height-1)
+      assert.equal(wasm.batch(0,kind,end,n,3,grain+12*n,.09,256,grain,0),0)
+      wasm.rows(0,height)
+      for(let i=0;i<count;i++){
+        assert.equal(rgb[i]===blank,outside(i)||blocked(i))
+        if(outside(i)||blocked(i))assert.equal(depth[i],blocked(i)?2:0)
+        else assert(depth[i]>0&&depth[i]<1)
+      }
+      assert(new Set(rgb).size>width)
+    }
+    compare()
   }
 })

@@ -91,6 +91,30 @@ with sync_playwright() as p:
       g.update(.034,.034)
       return !localStorage.getItem(key).includes('private')&&recovered()
     }""") == 'WebGL rendering failed'
+    # Fail after posing a nearby squadmate. The compact mesh must already
+    # be present in the first software frame, with no second animation tick.
+    fresh_gpu()
+    assert tab.evaluate("""()=>{
+      g.settings.quality='enhanced'
+      const u=g.sim.squads[0][0],p=g.sim.players[0],actor=v.people[u.id]
+      u.x=p.x;u.z=p.z-2
+      v.remember()
+      const draw=v.renderer.render.bind(v.renderer)
+      let before
+      v.renderer.render=(scene,cam)=>{
+        if(scene===v.env.casters?.scene){
+          before={mesh:actor.levels[0],pose:actor.palette.slice(),time:actor.lastTime}
+          throw Error('operator shadow pass failed')
+        }
+        return draw(scene,cam)
+      }
+      v.render(.033,{yaw:0,pitch:0})
+      const body=actor.levels[actor.level]
+      return !!before&&actor.level===0&&actor.root.visible&&body.visible&&body.parent===actor.root&&
+        body.geometry.index.count<before.mesh.geometry.index.count&&actor.lastTime===before.time&&
+        actor.palette.every((v,i)=>v===before.pose[i])&&body.geometry.attributes.position.array.some(n=>n>0)&&
+        !v.env.casters&&!v.env.uniforms.castDepth.value&&v.quality==='native'&&recovered()
+    }""") == 'WebGL rendering failed'
     fresh_gpu()
     assert tab.evaluate("""()=>{
       Object.defineProperty(document,'hidden',{value:true,configurable:true})

@@ -1,6 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FrameBudget,emulated,renderScale,pixels,effectiveQuality} from '../src/performance.js'
+import {FrameBudget,emulated,renderScale,pixels,effectiveQuality,operatorRanges,operatorLevel} from '../src/performance.js'
+
+test('operator detail tracks sight magnification and resolution without flapping between levels',()=>{
+  const ranges=operatorRanges(540,67,true,'medium',{})
+  assert.deepEqual(operatorRanges(1080,67,false,'high',{}),operatorRanges(1080,67,false,'enhanced',{}))
+  const {near,mid}=ranges
+  assert(near>0&&mid>near)
+  for(const [boundary,inside] of [[near,0],[mid,1]]){
+    assert.equal(operatorLevel(boundary*.99,-1,ranges),inside)
+    assert.equal(operatorLevel(boundary*1.01,-1,ranges),inside+1)
+    assert.equal(operatorLevel(boundary*1.10,inside,ranges),inside)
+    assert.equal(operatorLevel(boundary*.96,inside+1,ranges),inside+1)
+    assert.equal(operatorLevel(boundary*1.2,inside,ranges),inside+1)
+    assert.equal(operatorLevel(boundary*.8,inside+1,ranges),inside)
+  }
+  assert.equal(operatorRanges(1080,67,true,'medium',{}).near,near*4)
+  assert(operatorRanges(540,67,false,'medium',{}).near>near)
+  assert.equal(operatorLevel(near*6,1,operatorRanges(540,23,true,'medium',{})),0)
+  assert.equal(operatorLevel(mid*6,2,operatorRanges(540,23,true,'medium',{})),1)
+})
 
 const settings={quality:'medium',backend:'auto',adaptive:true}
 
@@ -22,6 +41,10 @@ test('Enhanced honours fixed 1080p and selects the High Fast workload only on So
   assert.equal(b.factor,896/1920)
   assert(b.detail)
   assert.equal(fixed.quality,'enhanced')
+  const adaptive={...fixed,adaptive:true}
+  b.configure(adaptive,true,false)
+  for(let i=0;i<80;i++)b.sample(.05,45,adaptive,true,false)
+  assert.equal(Math.round(b.factor*1920),384)
 })
 const laptop={quality:'native',backend:'cpu',adaptive:true}
 test('adaptive High · Fast starts at a playable area and sizes for movement, not a cached view',()=>{

@@ -1,13 +1,16 @@
 import * as T from 'three'
 import {Mission,eye} from './sim.js'
-import {dist2,height} from './world.js'
+import {height} from './world.js'
 import {placeCamera} from './benchmark.js'
 import {environment} from './landscape.js'
 import {cullEnvironment} from './visibility.js'
-import {bakeSun,prepareLight,footShadows} from './sun.js'
+import {bakeSun,prepareLight} from './sun.js'
 import {createResolve} from './resolve.js'
 import {configureMaterials,define} from './quality.js'
-import {weapon,positionWeapon,soldierModels,pose} from './models.js'
+import {weapon,positionWeapon} from './models.js'
+import {soldierModels,resetActor} from './infantry.js'
+import {createContacts} from './actor-shadows.js'
+import {createShade,createShadows,poseActors,drawActorShadows} from './field-actors.js'
 import {weaponFor} from './kits.js'
 import {disposeTree} from './mesh.js'
 
@@ -16,12 +19,10 @@ const stages=['terrain','buildings','foliage','lighting','resolve','full','high'
 // Wait for actual artwork before timing anything. The game's texture cache
 // is shared. Give this renderer private handles over the same decoded pixels
 // so disposing a run neither invalidates game textures nor retains GL listeners.
-async function artwork(env,materials,textures,check){
-  const uniforms=new Set(materials.flatMap(m=>Object.values(m.uniforms)))
-  const sheets=[env.surface,env.relief],deadline=performance.now()+10000
-  for(const u of uniforms)if(u.value?.isTexture&&u.value!==env.shadows)textures.set(u.value,null)
-  const files=[...textures.keys()]
-  while(sheets.some(t=>!t.userData.ready)||files.some(t=>!t.image?.width)){
+async function artwork(uniforms,sheets,textures,check){
+  const deadline=performance.now()+10000
+  const files=new Set(uniforms.map(u=>u.value).filter(t=>t?.isTexture))
+  while(sheets.some(t=>!t.userData.ready)||[...files].some(t=>!t.image?.width)){
     if(sheets.some(t=>t.userData.failed)||performance.now()>deadline)throw Error('Diagnostic artwork unavailable')
     await new Promise(done=>setTimeout(done,20))
     check()
@@ -46,12 +47,14 @@ export async function createDiagnosticScene(renderer,map,signal){
   const env=environment(scene,sim),{cover}=env
   const vegetation=[cover.pines.material,cover.scrub.material,cover.grass.children[0]?.material].filter(Boolean)
   const village={...env,cover:{orders:[],grass:{visible:false}}}
-  const frustum=new T.Frustum(),bounds=new T.Sphere(),matrix=new T.Matrix4(),slope=new T.Matrix4()
-  const angle=new T.Matrix4().makeRotationY(-.371)
+  const frustum=new T.Frustum(),matrix=new T.Matrix4()
+  const actors={sim,env,renderer,camera,matrix,ranges:{}}
   const textures=new Map(),autoReset=renderer.info.autoReset,autoClear=renderer.autoClear
-  let active,previous=0,resolve,people,feet,gun
+  let active,previous=0,resolve,gun
   try{
-    await artwork(env,[env.terrain.material,env.sky.material,...vegetation],textures,check)
+    const materials=[env.terrain.material,env.sky.material,...vegetation]
+    const uniforms=materials.flatMap(m=>Object.values(m.uniforms)).filter(u=>u.value!==env.shadows)
+    await artwork(uniforms,[env.surface,env.relief],textures,check)
     check()
     renderer.autoClear=renderer.info.autoReset=false
     return {prepare,draw,dispose}
@@ -60,7 +63,7 @@ export async function createDiagnosticScene(renderer,map,signal){
     throw error
   }
 
-  function prepare(id,width,height){
+  async function prepare(id,width,height){
     check()
     const index=stages.indexOf(id)
     if(index<0)throw Error('Unknown diagnostic stage')
@@ -72,46 +75,34 @@ export async function createDiagnosticScene(renderer,map,signal){
     if(env.wires)env.wires.visible=active.buildings
     cover.pines.visible=cover.scrub.visible=cover.grass.visible=active.foliage
     for(const mat of [env.terrain.material,env.material,...vegetation])define(mat,'NO_SUN',!active.lighting)
-    configureMaterials(env,active.enhanced?'enhanced':active.high?'high':'native')
+    actors.quality=active.enhanced?'enhanced':active.high?'high':'native'
+    configureMaterials(env,actors.quality)
     env.uniforms.detailLevel.value=active.high?2:1
     // Allocate the post pass and decode the rig only once the earlier
     // stages have passed the controller's safety checks.
     if(resolve&&resolve.enhanced!==active.enhanced){resolve.dispose();resolve=null}
     if(active.resolve)resolve??=createResolve(active.enhanced)
-    if(active.full&&!people){
+    if(active.full&&!actors.people){
       gun=weapon(env.gun,0,weaponFor(p).id)
       hands.add(gun)
-      for(const mesh of gun.children)if(mesh.material?.transparent)mesh.layers.set(1)
-      people=soldierModels(sim,env.mobile)
-      for(const model of people)scene.add(model.root)
-      const plane=new T.PlaneGeometry(1.65,4.36).rotateX(-Math.PI/2).translate(0,0,1.18)
-      feet=new T.InstancedMesh(plane,footShadows(env.uniforms),people.length)
-      feet.frustumCulled=false
-      scene.add(feet)
+      gun.traverse(mesh=>{if(mesh.material?.transparent)mesh.layers.set(1)})
+      actors.people=soldierModels(sim,env.mobile,false)
+      for(const model of actors.people)scene.add(model.root)
+      actors.shade=createShade()
+      actors.contacts=createContacts(actors.people.length,actors.shade)
+      actors.shadows=createShadows(actors)
+      scene.add(actors.shadows,actors.contacts)
+      const atlas=env.uniforms.fieldAtlas
+      await artwork([atlas],[atlas.value],textures,check)
     }
-    if(people){
-      feet.visible=active.full
-      for(const model of people)model.root.visible=false
+    if(actors.people){
+      actors.shadows.visible=actors.contacts.visible=active.full
+      for(const u of sim.units){
+        const model=actors.people[u.id]
+        model.root.visible=false
+        resetActor(model,u.id)
+      }
     }
-  }
-
-  function actors(time,dt){
-    let count=0
-    for(const u of sim.units){
-      const {x,z}=u,y=height(x,z),model=people[u.id],d=dist2(p,u)
-      bounds.center.set(x,y+.83+u.lift,z);bounds.radius=1.77
-      model.root.visible=u!==p&&d<112**2&&frustum.intersectsSphere(bounds)
-      if(model.root.visible)pose(model,u,dt,time,d<12**2?0:d<29**2?1:2)
-      bounds.center.set(x,y+.065,z);bounds.radius=3.47
-      if(!frustum.intersectsSphere(bounds))continue
-      matrix.makeRotationZ(Math.atan2(height(x+.5,z)-height(x-.5,z),1))
-      matrix.multiply(slope.makeRotationX(Math.atan2(height(x,z-.5)-height(x,z+.5),1)))
-      matrix.multiply(angle).setPosition(bounds.center)
-      feet.setMatrixAt(count++,matrix)
-    }
-    feet.count=count
-    feet.instanceMatrix.needsUpdate=true
-    positionWeapon(gun,0,0,.4,time*5,p,time,0,0)
   }
 
   function draw(time){
@@ -125,11 +116,19 @@ export async function createDiagnosticScene(renderer,map,signal){
     camera.rotation.set(pitch+.035*Math.sin(time*2),-yaw-.32*Math.sin(time*1.5),0,'YXZ')
     camera.updateMatrixWorld()
     renderer.info.reset()
-    if(active.lighting)bakeSun(renderer,scene,env,active.high?'high':'native')
+    if(active.lighting)bakeSun(renderer,scene,env,actors.quality)
     prepareLight(env,camera,p,time,dt)
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     if(active.buildings)cullEnvironment(active.foliage?env:village,camera,frustum,active.high?46:32,renderer.domElement.height,true)
-    if(active.full)actors(time,dt)
+    if(active.full){
+      actors.clock=time
+      poseActors(actors,p,frustum,dt)
+      drawActorShadows(actors)
+      positionWeapon(gun,0,0,.4,time*5,p,time,0,0)
+    }else{
+      env.uniforms.castDepth.value=env.uniforms.sunDepth.value
+      env.uniforms.castTexel.value.set(0,0,0)
+    }
     if(active.resolve)resolve.start(renderer,renderer.domElement.width,renderer.domElement.height,camera,active.full?handcam:null,env)
     renderer.clear()
     if(!active.full)renderer.render(scene,camera)
@@ -163,7 +162,10 @@ export async function createDiagnosticScene(renderer,map,signal){
     env.shadows.dispose()
     for(const tex of textures.values())tex?.dispose()
     textures.clear()
-    feet?.dispose()
+    env.casters?.dispose()
+    actors.shadows?.dispose()
+    actors.contacts?.dispose()
+    actors.shade?.dispose()
     disposeTree(scene);disposeTree(hands)
     renderer.renderLists.dispose()
   }

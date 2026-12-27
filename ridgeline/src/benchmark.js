@@ -218,13 +218,17 @@ export function sceneMemory(view){
   }
   texture(view.shade,'actorShade')
   for(const [key,u] of Object.entries(env.uniforms||{}))texture(u?.value,'shader.'+key)
-  // bakeSun owns two attachments. Its depth texture is also a shader uniform,
-  // so replace both aliases with the actual depth + R8 allocation just once.
-  const shadowBytes=env.shadowBytes||0
-  if(shadowBytes){
-    textures.delete(env.uniforms?.sunDepth?.value)
-    textures.delete(env.atlas?.depthTexture)
-    textures.delete(env.atlas?.texture)
+  // Both shadow maps use depth + R8. Count each target once, including
+  // a retained actor map when no near unit is currently casting a shadow.
+  const shadows=[]
+  if(env.shadowBytes)shadows.push(['env.atlas',env.atlas,env.shadowBytes])
+  const caster=env.casters?.target
+  if(caster)shadows.push(['env.casters.target',caster,caster.width*caster.height*5])
+  let shadowBytes=0
+  for(const [,target,amount] of shadows){
+    textures.delete(target?.depthTexture)
+    textures.delete(target?.texture)
+    shadowBytes+=amount
   }
   const inventory=[]
   let bytes=0,geometryBytes=0,unknown=0
@@ -245,12 +249,12 @@ export function sceneMemory(view){
       layers:images[0]?.depth||images.length,
       mipmaps:!!t.generateMipmaps,estimatedMiB:mib(bytes-before)})
   }
-  if(shadowBytes){
-    for(const [name,fraction] of [['env.atlas.depthTexture',.8],['env.atlas.texture',.2]]){
-      inventory.push({name,width:env.atlas?.width??null,height:env.atlas?.height??null,layers:1,
-        mipmaps:false,estimatedMiB:mib(shadowBytes*fraction)})
+  for(const [prefix,target,amount] of shadows){
+    for(const [suffix,fraction] of [['depthTexture',.8],['texture',.2]]){
+      inventory.push({name:prefix+'.'+suffix,width:target?.width??null,height:target?.height??null,layers:1,
+        mipmaps:false,estimatedMiB:mib(amount*fraction)})
     }
-    bytes+=shadowBytes
+    bytes+=amount
   }
   if(view.resolve){
     const {width,height}=view.resolve.target
@@ -542,6 +546,8 @@ export class Benchmark{
     const a=this.app,v=a.view
     this.viewKey=id
     this.poseInput=placeCamera(this.scene,id,this.initial)
+    // The reference camera jumps in space and restarts the animation clock.
+    for(const actor of v.people)actor.lastTime=-1
     a.input.heading(this.scene.players[0])
     v.kick=0;v.walk=0;v.step=0;v.crouch=0;v.aim=Number(this.poseInput.aim);v.clock=0
   }

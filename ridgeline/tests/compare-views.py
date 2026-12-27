@@ -48,6 +48,7 @@ def capture(browser,fixture,label,quality):
       if(!!v.renderer.software!==(backend==='cpu'))throw Error('Requested renderer unavailable')
     }""",[args.backend,quality])
     tab.wait_for_function("""()=>v.env.surface.userData.ready&&v.env.relief.userData.ready&&
+        (!v.env.uniforms.fieldAtlas||v.env.uniforms.fieldAtlas.value.userData.ready)&&
         v.env.cover.pines.material.uniforms.map.value.image?.width&&
         v.env.terrain.material.uniforms.ground.value.image?.width&&
         (v.env.sky||v.scene.children[0]).material.uniforms.skyMap.value.image?.width""",polling=50)
