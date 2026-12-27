@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 import json, argparse, os, time
 parser=argparse.ArgumentParser()
 parser.add_argument('--folder',type=Path,default=Path("reports"))
-parser.add_argument('--quality',default='medium',choices=['low','medium','high','native'])
+parser.add_argument('--quality',default='medium',choices=['low','medium','high','native','enhanced'])
 parser.add_argument('--backend',default='auto',choices=['auto','cpu','gpu'])
 parser.add_argument('--lock',action='store_true',help='disable adaptive resolution')
 parser.add_argument('--width',type=int,default=1920)

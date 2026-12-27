@@ -14,7 +14,9 @@ parser.add_argument('reference',type=Path,help='fixture.html built from the base
 parser.add_argument('--candidate',type=Path,default=Path(__file__).with_name('fixture.html'))
 parser.add_argument('--folder',type=Path,default=Path('reports/views'))
 parser.add_argument('--backend',choices=['cpu','gpu'],default='cpu')
-parser.add_argument('--quality',choices=['low','medium','high','native'],default='medium')
+qualities=['low','medium','high','native','enhanced']
+parser.add_argument('--quality',choices=qualities,default='medium')
+parser.add_argument('--reference-quality',choices=qualities,help='compare two presets at matching sizes')
 parser.add_argument('--views',default='overlook,detail,valley,5,10,15,20,25,30,35,40,45,50,55')
 parser.add_argument('--pan',action='store_true',help='also measure flicker over eight subpixel yaw steps')
 parser.add_argument('--max-mae',type=float,help='optional limit per view, in 8-bit RGB units')
@@ -22,13 +24,13 @@ args=parser.parse_args()
 folder=args.folder/(args.backend+'-'+args.quality)
 folder.mkdir(exist_ok=True,parents=True)
 views=args.views.split(',')
-if not all(v in ['overlook','detail','valley'] or v.isdigit() and 0<=int(v)<=60 for v in views):
+if not all(v in ['overlook','detail','valley','sight'] or v.isdigit() and 0<=int(v)<=60 for v in views):
     parser.error('Views must be named camera positions or integer route seconds')
 seconds=[int(v) for v in views if v.isdigit()]
 if seconds!=sorted(seconds) or any(not v.isdigit() for v in views[len(views)-len(seconds):]):
     parser.error('Use named cameras first and then route seconds in ascending order')
 
-def capture(browser,fixture,label):
+def capture(browser,fixture,label,quality):
     tab=browser.new_page(viewport={'width':1920,'height':1080})
     errors=[]
     tab.on('pageerror',lambda e:errors.append(str(e)))
@@ -44,7 +46,7 @@ def capture(browser,fixture,label):
       window.v=g.view
       window.b=g.bench
       if(!!v.renderer.software!==(backend==='cpu'))throw Error('Requested renderer unavailable')
-    }""",[args.backend,args.quality])
+    }""",[args.backend,quality])
     tab.wait_for_function("""()=>v.env.surface.userData.ready&&v.env.relief.userData.ready&&
         v.env.cover.pines.material.uniforms.map.value.image?.width&&
         v.env.terrain.material.uniforms.ground.value.image?.width&&
@@ -86,6 +88,7 @@ def capture(browser,fixture,label):
         }""",[name,args.pan])
         (folder/(label+'-'+name+'.png')).write_bytes(b64decode(result['png']))
         if args.pan: motion[name]=round(result['rms'],4)
+        assert tab.evaluate('!!v.renderer.software')==(args.backend=='cpu'), 'Renderer changed during capture'
         assert not errors,errors
     tab.close()
     return motion
@@ -93,8 +96,8 @@ def capture(browser,fixture,label):
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),headless=True,
                                args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
-    before=capture(browser,args.reference,'before')
-    after=capture(browser,args.candidate,'after')
+    before=capture(browser,args.reference,'before',args.reference_quality or args.quality)
+    after=capture(browser,args.candidate,'after',args.quality)
     browser.close()
 
 results={}

@@ -16,6 +16,7 @@ test('reference views reset to the exact starting pose and keep the squad clear 
     if(saved.has(id))assert.deepEqual(pose,saved.get(id))
     else saved.set(id,pose)
     assert.equal(i.yaw,lead.yaw);assert.equal(i.pitch,lead.pitch)
+    assert.equal(i.aim,id==='sight')
     if(id==='overlook')assert.deepEqual(pose,base)
     for(const u of sim.friendlies)assert(!sim.world.blocked(u.x,u.z,.4),'actor inside a solid')
     for(const g of sim.guards)assert.deepEqual(pose[g.id],base[g.id])

@@ -13,7 +13,8 @@ export const stages=[
   ['resolve','Edge smoothing',1280],
   ['full','Full scene',1280],
   ['full1080','Full scene',1920,'full'],
-  ['high','Full scene · High',1920]
+  ['high','Full scene · High',1920],
+  ['enhanced','Full scene · Enhanced',1920]
 ].map(([id,label,width,mode=id])=>({id,label,width,height:width*9/16,mode}))
 
 export const sampleTime=2000,warmTime=500

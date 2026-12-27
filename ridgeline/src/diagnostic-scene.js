@@ -6,18 +6,12 @@ import {environment} from './landscape.js'
 import {cullEnvironment} from './visibility.js'
 import {bakeSun,prepareLight,footShadows} from './sun.js'
 import {createResolve} from './resolve.js'
+import {configureMaterials,define} from './quality.js'
 import {weapon,positionWeapon,soldierModels,pose} from './models.js'
 import {weaponFor} from './kits.js'
 import {disposeTree} from './mesh.js'
 
-const stages=['terrain','buildings','foliage','lighting','resolve','full','high']
-
-function define(material,name,on){
-  if(Boolean(material.defines[name])===on)return
-  if(on)material.defines[name]=1
-  else delete material.defines[name]
-  material.needsUpdate=true
-}
+const stages=['terrain','buildings','foliage','lighting','resolve','full','high','enhanced']
 
 // Wait for actual artwork before timing anything. The game's texture cache
 // is shared. Give this renderer private handles over the same decoded pixels
@@ -78,11 +72,12 @@ export async function createDiagnosticScene(renderer,map,signal){
     if(env.wires)env.wires.visible=active.buildings
     cover.pines.visible=cover.scrub.visible=cover.grass.visible=active.foliage
     for(const mat of [env.terrain.material,env.material,...vegetation])define(mat,'NO_SUN',!active.lighting)
-    for(const mat of [env.terrain.material,env.material,env.mobile,env.gun])define(mat,'NATIVE_FAST',!active.high)
+    configureMaterials(env,active.enhanced?'enhanced':active.high?'high':'native')
     env.uniforms.detailLevel.value=active.high?2:1
     // Allocate the post pass and decode the rig only once the earlier
     // stages have passed the controller's safety checks.
-    if(active.resolve)resolve??=createResolve()
+    if(resolve&&resolve.enhanced!==active.enhanced){resolve.dispose();resolve=null}
+    if(active.resolve)resolve??=createResolve(active.enhanced)
     if(active.full&&!people){
       gun=weapon(env.gun,0,weaponFor(p).id)
       hands.add(gun)
@@ -135,7 +130,7 @@ export async function createDiagnosticScene(renderer,map,signal){
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     if(active.buildings)cullEnvironment(active.foliage?env:village,camera,frustum,active.high?46:32,renderer.domElement.height,true)
     if(active.full)actors(time,dt)
-    if(active.resolve)resolve.start(renderer,renderer.domElement.width,renderer.domElement.height)
+    if(active.resolve)resolve.start(renderer,renderer.domElement.width,renderer.domElement.height,camera,active.full?handcam:null,env)
     renderer.clear()
     if(!active.full)renderer.render(scene,camera)
     else{

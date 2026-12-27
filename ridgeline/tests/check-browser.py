@@ -11,6 +11,7 @@ def run(*cmd):
 
 run('node','build.mjs')
 run('node','build.mjs','--qa')
+run('node','tests/resolve-browser.mjs')
 run('node','tests/gamepad-browser.mjs')
 run('node','tests/feedback-browser.mjs')
 run('node','tests/sync-browser.mjs')
@@ -18,7 +19,7 @@ run('node','tests/field-browser.mjs')
 run('node','tests/setup-browser.mjs')
 run('node','tests/squad-browser.mjs')
 for name in ['browser','scene-check','contact-browser','software-browser','fallback-browser','recovery-browser',
-             'diagnostic-browser','diagnostic-scene-browser','native-browser','laptop-browser',
+             'diagnostic-browser','diagnostic-scene-browser','enhanced-browser','native-browser','laptop-browser',
              'wheel-browser','editor-browser','editor-performance','playtest-browser','network-browser']:
     run(sys.executable,'tests/'+name+'.py')
 run('node','tests/benchmark-browser.mjs')

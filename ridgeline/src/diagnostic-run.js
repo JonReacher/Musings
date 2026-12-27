@@ -82,7 +82,7 @@ export class DiagnosticRun {
       adapter:null,timerAvailable:false,stages:[],
       notes:[
         'The cube uses one draw call. Game layers replay the same valley camera sweep. Full scene adds units, contact shadows and the weapon.',
-        'The scene uses High · Fast except for the last High pass. Buffer sizes are fixed. Gameplay simulation, matchmaking and HUD are excluded.',
+        'The scene uses High · Fast before the High and Enhanced passes. Buffer sizes are fixed. Gameplay simulation, matchmaking and HUD are excluded.',
         'Frame intervals use foreground animation callbacks. Submit time measures CPU work to queue a draw. GPU time uses sparse EXT_disjoint_timer_query_webgl2 samples only.',
         'First draws and warm-up are excluded from FPS. Skipped passes protect against escalating load. Adapter labels may be generic.'
       ]

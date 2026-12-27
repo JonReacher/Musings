@@ -6,6 +6,8 @@ import {tint} from './mesh.js'
 
 export const BARK=0,ROCK=1,PLANK=2,PLASTER=3,STONE=4,TILE=5,SLATE=6
 export const FLAT=-1,GLASS=-2,LAMP=-3,STEEL=-4,BEAM=-5
+// Visual finishes only. Keep STEEL as the surface for impact sounds.
+export const CARGO=-6,FLAP=-7,TAILGATE=-8,LASHING=-9
 
 export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
   for(const o of map.items){
@@ -98,17 +100,20 @@ function prop(b,k,r){
     b.use(STEEL)
     b.box(0,2.09,-1.65,2.36,.11,1.82,0x596145)
     b.box(0,1.25,-2.47,2.29,.52,.85,0x565c3b)
-    b.box(0,1.59,1,2.31,1.82,3.6,0x515448)
+    b.use(STEEL,1,CARGO).box(0,1.59,1,2.31,1.82,3.6,0x515448)
     b.box(0,2.46,1,1.98,.32,3.59,0x5b6050)
-    b.box(0,1.75,2.818,1.9,1.44,.065,0x282e2b)
-    b.box(0,1.03,2.85,2.3,.69,.087,0x50543d)
+    b.use(STEEL,1,FLAP).box(0,1.75,2.818,1.9,1.44,.065,0x282e2b)
+    b.use(STEEL,1,TAILGATE).box(0,1.03,2.85,2.3,.69,.087,0x50543d)
+    b.use(STEEL)
     for(const s of [-1,1]){
       b.box(s*.77,1.23,-2.91,.33,.183,.06,0xcebc8a)
       for(const z of [-1.99,.97,2.08]){
         b.tube(s*1.06,.52,z,.54,.39,0x202421,1,12,0,0,PI/2)
         b.tube(s*1.258,.52,z,.263,.084,0x494b42,1,12,0,0,PI/2)
       }
+      b.use(STEEL,1,LASHING)
       for(let j=0;j<4;j++)b.box(s*1.17,1.76,-.53+j, .031,1.54,.06,0x363b36)
+      b.use(STEEL)
     }
     b.box(0,1.18,-2.918,.85,.44,.04,0x212823)
   }

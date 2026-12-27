@@ -5,11 +5,11 @@ import {StageSamples,biggestChange,shouldSkip,stages} from '../src/diagnostic-pl
 const draw={cpu:2.5,calls:4,triangles:150}
 const target=id=>stages.find(s=>s.id===id)
 
-test('GPU tests isolate size, cumulative layers and the final High preset',()=>{
+test('GPU tests isolate size, cumulative layers and matched High and Enhanced passes',()=>{
   assert.deepEqual(stages.slice(0,3).map(s=>[s.mode,s.height]),[['cube',360],['cube',720],['cube',1080]])
   assert.deepEqual(stages.slice(3,9).map(s=>s.mode),['terrain','buildings','foliage','lighting','resolve','full'])
   assert(stages.slice(3,9).every(s=>s.width===1280&&s.height===720))
-  assert.deepEqual(stages.slice(-2).map(s=>[s.mode,s.height]),[['full',1080],['high',1080]])
+  assert.deepEqual(stages.slice(-3).map(s=>[s.mode,s.height]),[['full',1080],['high',1080],['enhanced',1080]])
 })
 
 test('GPU tests separate setup and first draws from measured intervals and submission times',()=>{
@@ -62,6 +62,8 @@ test('a slow 720p pass skips harder 1080p work without losing matched 720p compa
   assert(shouldSkip(target('full1080'),[{status:'complete',fps:28,frame:{p95Ms:17,maxMs:900}}]))
   assert(shouldSkip(target('high'),[{status:'skipped'}]))
   assert(!shouldSkip(target('high'),pass(24,75)))
+  assert(shouldSkip(target('enhanced'),pass(21,55)))
+  assert(!shouldSkip(target('enhanced'),pass(59.5,17)))
 })
 
 test('layer comparison uses consistent metrics, excludes cubes and missing or skipped samples',()=>{

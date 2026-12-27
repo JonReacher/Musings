@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 fixture = Path(__file__).with_name('fixture.html').read_text()
 url = 'https://ridgeline.test/?diagnostics'
 stages = ['cube360', 'cube720', 'cube1080', 'terrain', 'buildings', 'foliage',
-          'lighting', 'resolve', 'full', 'full1080', 'high']
+          'lighting', 'resolve', 'full', 'full1080', 'high', 'enhanced']
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
@@ -61,6 +61,7 @@ with sync_playwright() as p:
     assert all(r['medianDrawCalls'] == 1 and r['medianTriangles'] == 12 for r in rows[:3])
     calls = [r['medianDrawCalls'] for r in rows]
     assert 1 < calls[3] < calls[4] < calls[5] == calls[6] < calls[7] < min(calls[8:]), calls
+    assert calls[-1] == calls[-2] and rows[-1]['medianTriangles'] == rows[-2]['medianTriangles']
     assert tab.locator('.gpu-table tbody tr').count() == len(stages)
     assert tab.evaluate("""()=>{
       const g=testGame,r=run.renderer
@@ -83,5 +84,5 @@ with sync_playwright() as p:
         r.info.render.triangles>0 && r.getContext().getError()===0
     }"""), errors
     assert not errors, errors
-    print('All 11 real WebGL stages, shader checks, cleanup and subsequent gameplay passed.')
+    print(f'All {len(stages)} real WebGL stages, shader checks, cleanup and subsequent gameplay passed.')
     browser.close()

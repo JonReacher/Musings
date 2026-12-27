@@ -147,13 +147,19 @@ On a first visit the game starts with **High · Fast**, **Software**, **Adaptive
 
 The game remembers your settings on later visits. Open `?profile=laptop` to try the default graphics for one session while keeping your saved preferences.
 
+**Enhanced** adds sunlight through the trees, contact shading, more detailed paths, rocks, buildings and equipment, and a directional edge filter. Open `?profile=enhanced` to try it with **WebGL 2**, **Adaptive resolution** off and **Show performance** on. Use `?profile=high` for the same setup with **High**. Both links keep your saved display settings unless you deliberately change them.
+
+Use fullscreen on a 1080p display and check the actual pixel count. The renderer fits the window up to the area of 1920 × 1080. Smaller windows keep their native pixel count. **Compare views** opens a fixed camera. Click **High** or **Enhanced** or press **C** to switch, even with the controls hidden. The comparison applies only to that camera. Press **Esc** to return, then **60 s benchmark** to time the selected preset. Add `&compare` to either trial link to open the valley directly.
+
+Selecting Enhanced with Software selected switches the renderer setting to WebGL 2 for your next deployment. If you choose Software again or WebGL recovery takes over, the game uses High · Fast. The benchmark records both requested and final presets.
+
 For a fixed-resolution comparison, open `?profile=native`. It selects **High · Fast** and **Automatic** with adaptation off. Both renderers allow up to 1920 × 1080 pixels. The game preserves the window aspect ratio and keeps the same resolution if WebGL stalls. Both trial links show FPS and leave your saved preferences intact unless you explicitly change an option.
 
 **High** keeps more detailed shading in WebGL and allows up to 720p in Software. **Balanced** with adaptation enabled trades resolution for frame rate. **Performance** also reduces vegetation range and shadow detail. Selecting **WebGL 2** with adaptation off requests a fixed WebGL buffer. Even in this mode, a lost context, shader failure, drawing error or sustained freeze can move the mission to Software. Renderer changes apply on your next deployment.
 
 ### GPU diagnostics
 
-Open **GPU diagnostics** from the main menu or Settings, or use `?diagnostics=1`. Select **Run GPU diagnostics** and leave the tab visible for about 30 seconds. The test starts with a cube at three resolutions, then draws the same valley with more of the game enabled at each step. It can skip heavy stages or stop early. The WebGL test never mixes in Software results. **Stop test** or **Esc** keeps a partial report.
+Open **GPU diagnostics** from the main menu or Settings, or use `?diagnostics=1`. Select **Run GPU diagnostics** and leave the tab visible for about 35 seconds. The test starts with a cube at three resolutions, then draws the same valley with more of the game enabled at each step. The final two stages compare High and Enhanced at 1080p. The test can skip heavy stages or stop early. The WebGL test never mixes in Software results. **Stop test** or **Esc** keeps a partial report.
 
 Use **Save JSON** or **Copy results** in each browser. The report includes the browser, viewport, reported graphics adapter, stage timings and error categories. It stays in your browser until you share it. A blank GPU time means the browser provided no usable timer samples. If a tab closes unexpectedly, reopen diagnostics to see the most recent checkpoint when browser storage is available.
 
@@ -161,7 +167,7 @@ If the initial context request fails, **Test fixed WebGL** may be offered. It us
 
 ### Gameplay benchmark
 
-From the main menu, open **Settings**, then **Run 60 s benchmark**. Let the route finish with the tab in front. Choose **Copy results** or **Save JSON**. **Camera views** opens the three fixed inspection angles. Use **Hide UI** and click anywhere to restore the controls. During play press **F3**, stand still for a few seconds, then walk, turn and aim. The overlay compares the two rates using the last 15 seconds of play. Counts in parentheses show how many frames went into each rate.
+From the main menu, open **Settings**, then **Run 60 s benchmark**. Let the route finish with the tab in front. Choose **Copy results** or **Save JSON**. When the browser supports GPU timing, the report includes median and 95th-percentile WebGL draw times. **Camera views** opens four fixed inspection angles, including the rifle sight. Use **Hide UI** and click anywhere to restore the controls. During play press **F3**, stand still for a few seconds, then walk, turn and aim. The overlay compares the two rates using the last 15 seconds of play. Counts in parentheses show how many frames went into each rate.
 
 To compare builds, use the same viewport, renderer, quality and adaptation settings in fresh tabs. Check **Moving or aiming**, **Slowest 10 s** and the median resolution alongside the overall FPS. The report says when WebGL switched to Software and names the driver if the browser exposes it. To keep the pixel count fixed, select **Software** and turn adaptation off in both builds.
 

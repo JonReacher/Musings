@@ -11,6 +11,17 @@ export const atmosphere=`
     float f2=forward*forward;
     float warm=f2*f2*f2*forward;
     float f8=warm*forward,f24=f8*f8*f8;
+    #ifdef ENHANCED
+    // A cool, shallow layer in the pass. Leave the first few metres clear
+    // so a soldier in shade stays distinct against a sunlit building.
+    float floorMist=1.-smoothstep(1.,16.,y);
+    float path=max(0.,d-5.);
+    float distant=smoothstep(28.,128.,d);
+    float scatter=1.-exp(-path*(.00195+.0018*floorMist+.0018*distant));
+    vec3 sky=mix(vec3(.39,.54,.73),vec3(.96,.64,.427),warm*.74);
+    float glow=f24*(.09+.23*f24)*smoothstep(3.,88.,d);
+    return vec4(sky*scatter+vec3(1.,.52,.16)*glow,1.-scatter);
+    #else
     float a=1.-exp(-max(0.,d-2.)*(.0038+.0023*warm));
     float ground=sat((15.-y)*.072);
     float valley=ground*smoothstep(12.,98.,d);
@@ -19,6 +30,7 @@ export const atmosphere=`
     // A tight forward lobe catches backlit silhouettes through the mist.
     float glare=f24*f24*(.23*f24+.77*smoothstep(2.,72.,d));
     return vec4(sky*scatter+vec3(.205,.097,.026)*glare,1.-scatter);
+    #endif
   }
 `
 export const lighting=atmosphere+`
@@ -71,6 +83,18 @@ export const lighting=atmosphere+`
     #ifdef NATIVE_FAST
     // Keep bilinear comparison in the same stationary shadow atlas.
     return textureLod(sunDepth,uv,0.);
+    #elif defined(ENHANCED)
+    // Integrate a tent over four rows and columns using four hardware
+    // bilinear comparisons. Follow the sub-texel position of the receiver
+    // so a fine branch stays soft as the camera moves across it.
+    vec2 f=fract(uv.xy/shadowStep-.5);
+    vec2 a=3.-2.*f,b=1.+2.*f;
+    vec2 lo=uv.xy-shadowStep*(f+(1.-f)/a);
+    vec2 hi=uv.xy+shadowStep*(1.-f+f/b);
+    return (a.y*(a.x*textureLod(sunDepth,vec3(lo,uv.z),0.)
+                +b.x*textureLod(sunDepth,vec3(hi.x,lo.y,uv.z),0.))
+           +b.y*(a.x*textureLod(sunDepth,vec3(lo.x,hi.y,uv.z),0.)
+                +b.x*textureLod(sunDepth,vec3(hi,uv.z),0.)))*(1./16.);
     #else
     if(detailLevel<.5)return textureLod(sunDepth,uv,0.);
     vec2 d=shadowStep*.84;
@@ -105,10 +129,20 @@ export const lighting=atmosphere+`
   vec3 skyIrradiance(vec3 n){
     float h=n.y*.5+.5;
     // Upper sky, horizon and ground bounce. Preserve cool penumbras.
+    #ifdef ENHANCED
+    float east=sat(dot(n,lightDir)*.65+.35);
+    return mix(vec3(.16,.101,.067),vec3(.346,.52,.86),h)
+      +mix(vec3(.029,.043,.062),vec3(.22,.103,.035),east)*(1.-abs(n.y));
+    #else
     return mix(vec3(.184,.131,.093),vec3(.39,.55,.81),h)
       +vec3(.054,.047,.046)*(1.-abs(n.y));
+    #endif
   }
+  #ifdef ENHANCED
+  const vec3 sunColor=vec3(4.65,2.75,1.31);
+  #else
   const vec3 sunColor=vec3(3.92,2.34,1.13);
+  #endif
   vec3 shade(vec3 albedo,vec3 n,vec3 v,vec3 sun,float visible,float ao,float rough,float metal){
     float nl=max(0.,dot(n,sun)),nv=clamp(dot(n,v),.015,1.);
     vec3 f0=mix(vec3(.037),max(albedo,vec3(.088)),metal);
@@ -144,6 +178,11 @@ export const lighting=atmosphere+`
 
 export function makeMaterial(uniforms,variant='static'){
   const gun=variant==='gun',moving=variant==='mobile',fixed=variant==='static'
+  const item=gun?`
+      #ifdef ENHANCED
+      varying vec4 part;
+      #endif
+  `:''
   const mat=new T.ShaderMaterial({
     // These are closed meshes, including the inner wall of the sight.
     uniforms,side:T.FrontSide,
@@ -151,6 +190,7 @@ export function makeMaterial(uniforms,variant='static'){
       attribute vec3 color;
       ${moving?'attribute vec3 bindPoint;varying vec3 cloth;':''}
       ${gun?'attribute vec2 surface;varying vec2 alloy;':''}
+      ${item}
       ${fixed?'attribute vec3 grain;varying vec2 tile;flat out float layer;':''}
       varying vec3 tint;
       varying vec3 wp;
@@ -160,7 +200,15 @@ export function makeMaterial(uniforms,variant='static'){
         normalW=normalize(mat3(modelMatrix)*normal);
         tint=color;
         ${moving?'cloth=bindPoint;':''}
-        ${gun?'alloy=surface;':''}
+        ${gun?`
+        alloy=surface;
+        #ifdef ENHANCED
+        // Keep the finish locked to the part through recoil and reloads.
+        // Inward faces near the optical axis receive less ambient light.
+        float inward=clamp(-dot(position.xy,normal.xy)*29.,0.,1.);
+        part=vec4(position,inward*(1.-smoothstep(.047,.078,length(position.xy))));
+        #endif
+        `:''}
         ${fixed?'tile=grain.xy;layer=grain.z;':''}
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
       }`,
@@ -168,7 +216,88 @@ export function makeMaterial(uniforms,variant='static'){
       varying vec3 tint;
       ${moving?'varying vec3 cloth;':''}
       ${gun?'varying vec2 alloy;uniform vec3 handSun;uniform float handShade;uniform mat3 handRight;':''}
-      ${fixed?'varying vec2 tile;flat in float layer;':''}
+      ${item}
+      ${fixed?`
+      varying vec2 tile;flat in float layer;
+      #ifdef ENHANCED
+      // Cargo markings are on the original box faces. Filter the edges in
+      // face space so the hardware stays legible through a slow camera pan.
+      float panel(vec2 p,float w,float h,vec2 aa){
+        vec2 m=1.-smoothstep(-aa,aa,abs(p)-vec2(w,h));
+        return m.x*m.y;
+      }
+      vec3 truck(inout vec3 n,out float rough,out float metal,out vec3 glow){
+        vec2 aa=max(vec2(.001),fwidth(tile)*.68);
+        vec2 p=vec2(abs(tile.x-.5),tile.y);
+        vec3 dirt=texture2D(grainTex,tile*vec2(.47,.21)).rgb-.46;
+        float detail=1.-smoothstep(.012,.068,max(aa.x,aa.y));
+        glow=vec3(0.);
+        if(layer==-9.){
+          rough=.8;metal=.09;
+          float stitch=panel(p-vec2(.357,.5),.047,.49,aa);
+          float cinch=panel(p-vec2(0.,.283),.5,.025,aa);
+          return vec3(.17,.178,.137)*(.89+.12*dirt.x+.61*stitch)+.23*cinch;
+        }
+        if(layer==-8.){
+          // Four stamped steel recesses with a raised lower bevel.
+          rough=.68;metal=.34;
+          vec2 bay=vec2(abs(p.x-.19)-.089,p.y-.535);
+          float press=panel(bay,.076,.262,aa);
+          float lip=panel(bay+vec2(0.,.021),.079,.27,aa)-press;
+          vec3 paint=vec3(.339,.36,.27)*(.83+.24*p.y-.21*press+.26*lip+.12*dirt.x);
+          paint*=.68+.32*panel(p-vec2(0.,.54),.49,.425,aa);
+          // Capped hinge barrels and a clasp above each rear lamp.
+          float hinge=panel(p-vec2(.28,.102),.048,.062,aa);
+          float latch=panel(p-vec2(.394,.887),.021,.108,aa);
+          paint=mix(paint,vec3(.17,.172,.14)+.32*smoothstep(.065,.154,p.y),hinge);
+          paint*=1.-.58*latch;
+          paint+=.24*panel(p-vec2(.394,.906),.016,.026,aa);
+          vec2 lamp=p-vec2(.431,.326);
+          paint=mix(paint,vec3(.09,.102,.094),panel(lamp,.056,.121,aa));
+          float lens=panel(lamp,.047,.081,aa);
+          float amber=smoothstep(.013-aa.x,.013+aa.x,lamp.x);
+          vec3 lensColor=mix(vec3(.61,.069,.046),vec3(.83,.45,.088),amber);
+          paint=mix(paint,lensColor,lens);
+          glow=lensColor*lens*(.023+.11*smoothstep(.008,.068,lamp.y));
+          float reflector=panel(p-vec2(.439,.677),.031,.046,aa);
+          return mix(paint,vec3(.71,.68,.53),reflector);
+        }
+
+        // Heavy waxed canvas sags between the roof hoops. The rear flap
+        // has two webbing straps. The side tarps meet a ribbed bed panel.
+        bool rear=layer==-7.;
+        float count=rear?6.:10.;
+        float span=tile.x*count;
+        float bow=sin(6.283*span);
+        float drape=sin(3.7*span+1.6*p.y+.63*bow);
+        float fold=sin(9.4*span+2.1*drape-6.*p.y);
+        float hem=min(.5-p.x,min(p.y,1.-p.y));
+        float sag=sin(17.*(p.y-.54*p.x*p.x)+1.13*drape);
+        float shade=.93+.12*drape+.067*fold+.046*sag+.129*dirt.g;
+        shade*=.71+.29*smoothstep(.018,.12,hem);
+        shade*=1.-.28*panel(vec2(hem-.055,0.),.005,1.,aa);
+        vec3 cloth=(rear?vec3(.326,.347,.245):vec3(.359,.38,.277))*shade;
+        n=reliefNormal(n,tile,vec2(.105*bow+.074*fold,.052*drape),detail);
+        rough=.87;metal=.01;
+        vec2 strap=vec2(p.x-.31,p.y-.24);
+        float web=panel(strap,.016,.85,aa);
+        float buckle=panel(strap,.024,.045,aa)-panel(strap,.017,.028,aa);
+        if(rear){
+          cloth*=1.-.48*web;
+          cloth+=vec3(.231,.216,.171)*buckle*detail;
+        }else{
+          float rib=panel(vec2(0.,fract(p.y*5.)-.5),1.,.083,aa*5.);
+          cloth=mix(vec3(.26,.283,.211)*(.93+.14*dirt.r-.24*rib),cloth,smoothstep(-aa.y,aa.y,p.y));
+        }
+        // Reinforced eyelets and the tie-downs at the bottom of each flap.
+        vec2 tie=vec2((fract(span)-.5)*.33,p.y-.09);
+        float width=max(aa.x*count*.33,aa.y);
+        float ring=1.-smoothstep(.007-min(.007,width),.011+width,abs(length(tie)-.024));
+        cloth*=1.-.65*panel(tie+vec2(0.,.043),.009,.052,aa*vec2(count*.33,1.))*detail;
+        return cloth+vec3(.26,.245,.199)*ring*detail;
+      }
+      #endif
+      `:''}
       void main(){
         vec3 n=normalize(normalW),ray=cameraPosition-wp;
         float d=max(.01,length(ray));
@@ -179,6 +308,25 @@ export function makeMaterial(uniforms,variant='static'){
           // several normals in a single pixel. Keep broad panels polished.
           vec3 turn=fwidth(normalW);
           float metal=alloy.y,rough=clamp(alloy.x+min(.2,dot(turn,turn)*.9),.15,.98);
+          #ifdef ENHANCED
+          float cloth=1.-smoothstep(.07,.29,metal);
+          vec2 along=vec2(part.z+.83*part.x,part.y-.61*part.x);
+          vec2 fabric=vec2(dot(part.xyz,vec3(.54,.29,-.79)),dot(part.xyz,vec3(.79,-.31,.43)));
+          // Longitudinal brushing on the receiver, soft dye variation on
+          // suede and webbing. Both use the existing mipmapped grain.
+          vec2 st=mix(along,fabric,cloth);
+          vec3 wear=texture2D(grainTex,st*mix(vec2(.57,3.75),vec2(2.36),cloth)).rgb-vec3(.51,.45,.45);
+          vec3 wide=texture2D(grainTex,st*.18).rgb-vec3(.51,.45,.45);
+          // Fade each direction of the weave before the thread pitch
+          // reaches two pixels, including along a foreshortened sleeve.
+          vec2 yarn=fabric*vec2(436.,392.);
+          vec2 fade=1.-smoothstep(vec2(.14),vec2(.43),fwidth(yarn));
+          vec2 ribs=(smoothstep(vec2(.07),vec2(.43),abs(fract(yarn)-.5))-.5)*fade;
+          float weave=cloth*(ribs.x+ribs.y+.6*ribs.x*ribs.y);
+          c*=1.+wide.y*.18+wear.x*.29+weave*.108;
+          rough=clamp(rough+metal*(wide.x*.13+wear.y*.18-.081),.34,.97);
+          n=normalize(n+wear*(.092-.058*metal));
+          #else
           vec2 st=vec2(wp.z+.83*wp.x,wp.y+.47*wp.x);
           vec3 wear=texture2D(grainTex,st*2.75).rgb-.5;
           #ifdef NATIVE_FAST
@@ -189,6 +337,7 @@ export function makeMaterial(uniforms,variant='static'){
           #endif
           c*=1.+grain;
           n=normalize(n+wear*(.026+.037*(1.-metal)));
+          #endif
           vec3 sun=handSun;
           // The hands are rendered against a different FOV but reflect the world.
           float edge=cube(1.-sat(dot(n,v)));
@@ -200,8 +349,19 @@ export function makeMaterial(uniforms,variant='static'){
           #else
           vec3 sky=probe(r,rough);
           #endif
+          #ifdef ENHANCED
+          // Blue sky on rolled edges and a warm grazing reflection on the
+          // milled faces. Keep sight interiors dark even in full sun.
+          float open=smoothstep(-.57,.76,n.y);
+          float exposure=.65+.43*open;
+          vec3 horizon=vec3(.22,.115,.045)*handShade*fifth(sat(dot(r,lightDir)));
+          lit+=(sky+horizon)*(.014+.092*edge+metal*(.087+edge*.31))*(1.09-rough)*(.48+.52*handShade);
+          lit+=albedo*(.056+.19*open+cloth*.15*edge);
+          lit*=exposure*(1.-.74*metal*part.w);
+          #else
           lit+=sky*(.021+.095*edge+metal*(.044+edge*.18))*(1.14-rough)*(.41+.59*handShade);
           lit+=albedo*(.12+.29*sat(n.y));
+          #endif
           lit*=.87+.13*smoothstep(-.16,.026,wp.y);
           gl_FragColor=vec4(finish(lit),1.);
         `:`
@@ -214,6 +374,10 @@ export function makeMaterial(uniforms,variant='static'){
             // Interpolating an ID can switch the plaster/dye formulas
             // between adjacent pixels on the very same triangle.
             float idx=layer;
+            #ifdef ENHANCED
+            if(idx< -5.5)c=truck(n,rough,metal,glow);
+            else
+            #endif
             if(idx>-.5){
               vec3 st=vec3(tile,idx);
               vec3 albedo=texture(uPhoto,st).rgb;
@@ -224,9 +388,37 @@ export function makeMaterial(uniforms,variant='static'){
               c=clamp(c*mix(vec3(1.),clamp(dye/mean,.17,2.05),amt),.014,.974);
               vec3 pbr=texture(relief,st).rgb;
               float strength=(1.-smoothstep(9.,46.,d))*(detailLevel<.5?.53:.91);
+              #ifdef ENHANCED
+              // A second mineral scale breaks up repeated wall courses and
+              // stays continuous across the UV seams of adjacent boulders.
+              vec2 rock=vec2(wp.x+.57*wp.z,wp.y+wp.z*.64-wp.x*.31);
+              vec2 weatherUV=idx==1.?rock*1.23:idx==2.?tile*vec2(1.4,5.7):rock*2.65;
+              float mottling=texture(uPhoto,vec3(weatherUV,1.)).g-.62;
+              float pit=1.-smoothstep(.49,.95,pbr.b);
+              float grain=lum/mean-1.;
+              c*=1.+mottling*(idx==1.?.72:.32)+(idx==3.?.1:.17)*grain;
+              ao*=1.-pit*.36;
+              strength*=1.24;
+              if(idx==1.){
+                // Weathered iron and lichen collect on exposed ledges.
+                float ledge=smoothstep(.13,.78,geom.y);
+                float stain=smoothstep(.035,.24,mottling-.31*grain)*ledge;
+                c*=mix(vec3(.92,.96,1.01),vec3(1.09,1.05,.96),ledge);
+                c*=mix(vec3(1.),vec3(.85,.95,.65),stain);
+                c+=vec3(.037,.019,.003)*smoothstep(.055,.18,albedo.r-albedo.b);
+                ao*=.91+.09*ledge;
+              }else if(idx==3.){
+                // A cooler undercoat where flaking limewash exposes the wall.
+                c=mix(c,c.ggg*vec3(.94,.89,.84),.36*smoothstep(.08,.37,-grain));
+              }
+              #endif
               n=reliefNormal(n,st.xy,pbr.xy*2.-1.,(idx==4.||idx==1.?1.48:1.07)*strength);
               ao*=.48+.53*pbr.b;
               rough=clamp(pbr.b-.028,.57,.97);
+              #ifdef ENHANCED
+              // Slate and fired clay catch more of the low sun than plaster.
+              rough=clamp(rough+mottling*.31-(idx>4.5?.23:idx==2.?.13:.042),.53,.96);
+              #endif
               if(idx==1.||idx==0.)c*=mix(vec3(.70,.735,.70),vec3(1.),local.b);
             }else if(idx< -1.5&&idx> -3.5){
               vec3 r=reflect(-v,n);
@@ -234,12 +426,33 @@ export function makeMaterial(uniforms,variant='static'){
               float f=.13+.42*edge*edge*edge*edge;
               glow=probe(r,.18)*f;
               vec2 border=min(tile,1.-tile);
+              #ifdef ENHANCED
+              // The reflected sky falls away in the recess behind each
+              // sash. Filter against the pane footprint at a distance.
+              vec2 pane=abs(tile-vec2(.5,.595));
+              vec2 clearance=min(border,pane);
+              vec2 reveal=smoothstep(vec2(0.),vec2(.115,.09)+fwidth(tile),clearance);
+              glow*=.36+1.16*reveal.x*reveal.y;
+              #endif
               if(idx< -2.5){
                 // Let the light drop toward each wooden frame. Widen just
                 // the penumbra as the frame shrinks below a pixel.
                 vec2 rail=abs(tile-vec2(.5,.595))-vec2(.012,.008);
                 vec2 open=smoothstep(vec2(0.),vec2(.089,.061)+fwidth(tile),min(border,rail));
                 float energy=.084+(.92+.27*tile.y)*open.x*open.y;
+                #ifdef ENHANCED
+                float center=1.-sat(dot(tile-.5,tile-.5)*2.6);
+                energy*=.44+.83*center;
+                glow+=vec3(.21,.12,.04)*center*energy;
+                // The lantern is a closed cylinder with the light at its
+                // centre. Concentrate the glow away from its iron caps.
+                vec3 delta=wp-lantern;
+                if(dot(delta,delta)<.05){
+                  float core=1.-smoothstep(.0,.14,abs(delta.y+.011));
+                  energy=.24+.94*core;
+                  glow+=vec3(.68,.62,.46)*core;
+                }
+                #endif
                 glow+=vec3(1.95,1.14,.48)*tint*energy;
               }else{
                 // A dark recess and soft skylight through the upper pane.
@@ -248,7 +461,15 @@ export function makeMaterial(uniforms,variant='static'){
                 glow=(glow+vec3(.006,.016,.029)*sky)*(.27+.92*inset);
               }
               c=vec3(.096,.146,.156);metal=.12;rough=.24;
-            }else if(idx< -3.5){rough=.47;metal=.6;}
+            }else if(idx< -3.5){
+              rough=.47;metal=.6;
+              #ifdef ENHANCED
+              // Brass handles and ironwork reflect a broad horizon band.
+              float horizon=1.-sat(abs(reflect(-v,n).y-.12)*1.65);
+              float brass=sat((c.r-c.b)*3.);
+              glow=mix(vec3(.049,.059,.067),vec3(.32,.18,.06),brass)*cube(horizon);
+              #endif
+            }
             // Compare the atlas using the original receiver bias, and only
             // when the final (normal-mapped) surface can see the sun.
             float vis=dot(n,lightDir)>0.?sunlight(wp,geom):0.;
@@ -266,6 +487,15 @@ export function makeMaterial(uniforms,variant='static'){
             #else
             vec3 dye=texture2D(grainTex,tex*.32).rgb-.5;
             c*=1.+fiber.y*.22+dye.x*.19;
+            #endif
+            #ifdef ENHANCED
+            // Cloth catches a soft skylight rim with a warmer transmitted
+            // edge when the soldier is silhouetted against the sunrise.
+            float up=sat(n.y*.68+.52);
+            float back=sat(dot(v,-lightDir));
+            glow+=rim*(vec3(.026,.04,.067)*up+vec3(.31,.142,.045)*back*vis);
+            ao*=.79+.23*up;
+            c*=1.+fiber.z*.14;
             #endif
             n=normalize(n+.081*fiber);
           `}

@@ -1,6 +1,7 @@
 import {chooseRenderer,softwareCanvas} from './software.js'
 import {graphicsRecovery} from './recovery.js'
-import {FrameBudget,pixels,PRESETS,renderScale} from './performance.js'
+import {FrameBudget,pixels,PRESETS,renderScale,effectiveQuality} from './performance.js'
+import {configureMaterials} from './quality.js'
 import * as T from 'three'
 import {cullEnvironment} from './visibility.js'
 import {environment,preload} from './landscape.js'
@@ -187,7 +188,7 @@ export class View {
   }
   resize(force=false){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
-    const k=PRESETS[this.settings?.quality]?this.settings.quality:'medium'
+    const k=effectiveQuality(this.settings?.quality,this.renderer.software)
     if(k!==this.quality)this.budget.reset()
     this.budget.configure(this.settings,this.renderer.software,!!this.renderer.fast)
     const budget=(this.renderer.software?pixels.software:pixels.webgl)[k]
@@ -198,20 +199,13 @@ export class View {
       this.renderer.background=undefined
     }
     this.quality=k;this.scale=scale;this.w=w;this.h=h
-    if(!this.renderer.software&&this.env){
-      const env=this.env,fast=k==='native'
-      // Index a separate shader program, keeping these branches out of
-      // the hot path. A freshly loaded scene may reuse the same quality.
-      for(const mat of [env.terrain.material,env.material,env.mobile,env.gun]){
-        if(Boolean(mat.defines.NATIVE_FAST)===fast)continue
-        if(fast)mat.defines.NATIVE_FAST=1
-        else delete mat.defines.NATIVE_FAST
-        mat.needsUpdate=true
-      }
-    }
+    if(!this.renderer.software&&this.env)configureMaterials(this.env,k)
     try{
-      if(k==='low'&&this.resolve){this.resolve.dispose();this.resolve=null}
-      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve()
+      const enhanced=k==='enhanced'
+      if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
+        this.resolve.dispose();this.resolve=null
+      }
+      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced)
       this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
     }catch(error){
       if(this.renderer.software)throw error
@@ -293,7 +287,7 @@ export class View {
       try{bakeSun(this.renderer,this.scene,this.env,this.quality)}
       catch{this.recoverWebGL()}
     }
-    const grassRange=this.renderer.software?28:this.quality==='high'?46:this.quality==='low'?19:32
+    const grassRange=this.renderer.software?28:this.quality==='high'||this.quality==='enhanced'?46:this.quality==='low'?19:32
     prepareLight(this.env,cam,p,this.clock,dt)
     const m=this.matrix
     actorFrustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
@@ -368,7 +362,7 @@ export class View {
   drawWebGL(alive){
     const cam=this.camera
     this.renderer.info.reset()
-    this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height)
+    this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height,cam,alive?this.handcam:null,this.env)
     this.renderer.clear()
     if(alive){
       // Split depth ranges so the opaque rifle rejects hidden world

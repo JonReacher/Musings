@@ -4,11 +4,17 @@ export function emulated(name){
   return /swiftshader|llvmpipe|lavapipe|softpipe|swrast|software (?:renderer|rasterizer|adapter)|microsoft basic render|\bwarp\b/i.test(name)
 }
 
-export const PRESETS={low:'Performance',medium:'Balanced',high:'High',native:'High · Fast'}
+export const PRESETS={low:'Performance',medium:'Balanced',high:'High',native:'High · Fast',enhanced:'Enhanced'}
+// Enhanced uses WebGL shaders. If recovery changes backends, keep the
+// software detail budget, worker and HUD in sync without rewriting options.
+export function effectiveQuality(quality,software){
+  if(software&&quality==='enhanced')return 'native'
+  return Object.hasOwn(PRESETS,quality)?quality:'medium'
+}
 // High · Fast retains the same pixel ceiling even after switching renderers.
 // At 1920 × 974 and DPR 1 a locked run draws one pixel per CSS pixel.
 export const pixels={
-  webgl:{low:960*540,medium:1280*720,high:1920*1080,native:1920*1080},
+  webgl:{low:960*540,medium:1280*720,high:1920*1080,native:1920*1080,enhanced:1920*1080},
   software:{low:768*432,medium:960*540,high:1280*720,native:1920*1080}
 }
 
@@ -30,7 +36,7 @@ export class FrameBudget {
   // 30 FPS, including after Automatic hands a stalled WebGL scene to it.
   // Seed by pixel area so wide and tall windows get the same workload.
   configure(settings,software,hasWasm){
-    const adaptive=!!(software&&settings?.adaptive&&settings.quality==='native')
+    const adaptive=!!(software&&settings?.adaptive&&effectiveQuality(settings.quality,true)==='native')
     const detail=adaptive&&hasWasm,simple=adaptive&&!hasWasm
     if(this.detail!==detail||this.simple!==simple){
       this.detail=detail

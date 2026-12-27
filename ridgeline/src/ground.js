@@ -142,6 +142,67 @@ export function makeTerrain(uniforms,grass){
         vec3 geom=normalize(normalW);
         vec3 scatter=texture2D(grainTex,uv*.037).rgb-.5;
         vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
+        #ifdef ENHANCED
+        // Metre-scale hummocks break up the broad fields. Filter the small
+        // relief by its projected footprint, preserving detail through a scope.
+        vec2 dx=dFdx(uv),dy=dFdy(uv);
+        float footprint=max(dot(dx,dx),dot(dy,dy));
+        float detail=1.-smoothstep(.001,.024,footprint);
+        vec3 patchNoise=texture2D(grainTex,uv*.0031).rgb-.5;
+        vec2 path=(uv+.19*patchNoise.xy+.08*scatter.xy)/196.+.5;
+        vec3 mask=textureGrad(shadowTex,path,dx/196.,dy/196.).rgb;
+        float wear=mask.r+.18*patchNoise.x+.21*scatter.z;
+        float tread=smoothstep(.37,.87,wear);
+        float roots=1.-smoothstep(.22,.96,mask.b);
+        float verge=smoothstep(.135,.68,wear);
+        float gravel=max(verge,sat(roots*1.35+max(0.,patchNoise.y+.7*big.b-.19)));
+
+        // A rotated second layer keeps the grass from repeating. Cooler
+        // clumps survive close to the roots and ochre tufts on exposed banks.
+        mat2 turn=mat2(.8,-.6,.6,.8);
+        vec2 bend=big.xy*.32+patchNoise.yz*.043;
+        vec3 field=texture2D(ground,uv*.225+bend).rgb;
+        vec3 straw=texture2D(ground,turn*uv*.122-bend.yx).rgb;
+        float dry=smoothstep(-.25,.27,big.r+.38*patchNoise.g-.34*roots);
+        vec3 color=mix(field,straw,.19+.57*dry);
+        color*=mix(vec3(.63,.85,.72),vec3(1.04,1.02,.75),dry)*(.98+.51*big.g+.22*patchNoise.b);
+        vec2 grit=scatter.xy*.48+patchNoise.zx*.12;
+        float cavity=1.+scatter.b*.10;
+        if(gravel>0.){
+          // Stony soil catches in the verge and gives way to a dark, damp
+          // forest floor under the pines. Rotate its tangent normal back.
+          vec3 st=vec3(turn*uv*.34+bend,8.);
+          vec2 px=turn*dx*.34,py=turn*dy*.34;
+          vec3 soil=textureGrad(uPhoto,st,px,py).rgb;
+          vec3 bump=textureGrad(relief,st,px,py).rgb;
+          soil=soil*mix(vec3(1.27,1.29,1.19),vec3(.76,.89,.82),roots)+vec3(.092,.081,.069);
+          color=mix(color,soil,gravel);
+          grit=mix(grit,(bump.xy*2.-1.)*turn,gravel);
+          cavity=mix(cavity,.29+.78*bump.b,gravel);
+        }
+        float bank=0.;
+        if(tread>0.){
+          vec3 st=vec3(uv*.41-bend.yx,7.);
+          vec3 dirt=textureGrad(uPhoto,st,dx*.41,dy*.41).rgb;
+          vec3 bump=textureGrad(relief,st,dx*.41,dy*.41).rgb;
+          dirt*=vec3(.97,.99,1.07)*(.92+.20*big.r+.15*patchNoise.b);
+          color=mix(color,dirt,tread*.81);
+          grit=mix(grit,bump.xy*2.-1.,tread);
+          cavity=mix(cavity,.25+.98*bump.b,tread);
+          // The red profile peaks in two wheel ruts. A short difference
+          // along the sun gives the opposing lips light and shade.
+          float toward=textureGrad(shadowTex,path+lightDir.xz*.001,dx/196.,dy/196.).r;
+          bank=(toward-mask.r)*.52*verge*sat(5.*tread);
+        }
+        vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*detail);
+        float nl=max(0.,dot(n,lightDir)+bank);
+        float vis=nl>0.?sunlight(wp,geom):0.;
+        float ao=(.26+.74*mask.b)*cavity;
+        color*=1.-.37*smoothstep(73.,132.,d);
+        vec3 albedo=linearize(color);
+        float sheen=.004+fifth(max(0.,dot(-v,lightDir)))*mix(.021,.055,tread);
+        vec3 light=(albedo+.004)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
+        #else
         vec2 trail=uv+scatter.xy*.35+big.xy*.58;
         vec3 mask=texture2D(shadowTex,trail/196.+.5).rgb;
         float earth=smoothstep(.18,.91,mask.r+scatter.z*.53);
@@ -190,6 +251,7 @@ export function makeTerrain(uniforms,grass){
         vec3 albedo=linearize(color);
         float sheen=.007+fifth(max(0.,dot(-v,lightDir)))*mix(.018,.042,earth);
         vec3 light=(albedo+.006)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
+        #endif
         gl_FragColor=vec4(aerial(finish(light),d,v),1.);
       }`})
   mat.name='Meadow, verge and trail'

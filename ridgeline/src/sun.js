@@ -13,7 +13,7 @@ export function sunUniforms(){
 export function bakeSun(renderer,scene,env,quality){
   if(renderer.software)return
   const uniforms=env.uniforms
-  const q=quality==='low'?0:quality==='high'?2:1
+  const q=quality==='low'?0:quality==='high'||quality==='enhanced'?2:1
   const leaves=env.cover.pines.material.uniforms.map.value
   const ready=!!leaves.image?.width
   if(env.atlas&&env.bake===q&&env.cutouts===ready)return

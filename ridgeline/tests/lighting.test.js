@@ -6,6 +6,7 @@ import {bakeUniform} from '../bake-uniform.mjs'
 import {decodeUniform,dress} from '../src/rig.js'
 import {bakeSun,sunUniforms} from '../src/sun.js'
 import {createResolve} from '../src/resolve.js'
+import {configureMaterials} from '../src/quality.js'
 import {cables} from '../src/cables.js'
 import {slopeLight} from '../src/ground.js'
 
@@ -105,7 +106,7 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
   assert.equal(released,1)
   assert.equal(uniforms.sunDepth.value,env.atlas.depthTexture)
   assert.equal(uniforms.detailLevel.value,1)
-  for(const [quality,level] of [['low',0],['high',2]]){
+  for(const [quality,level] of [['low',0],['high',2],['enhanced',2],['high',2]]){
     bakeSun(renderer,scene,env,quality)
     bakeSun(renderer,scene,env,quality)
     assert.equal(uniforms.detailLevel.value,level)
@@ -124,7 +125,7 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
   saved.dispose()
 })
 
-test('each resolve reads colour at the current size and discards only the transient depth attachment',()=>{
+test('High resolves colour at the current size and discards only transient depth',()=>{
   const resolve=createResolve(),{target}=resolve
   assert.equal(target.texture.minFilter,T.NearestFilter)
   assert.equal(target.texture.magFilter,T.NearestFilter)
@@ -162,4 +163,54 @@ test('each resolve reads colour at the current size and discards only the transi
   assert.equal(disposals,2)
   resolve.dispose()
   assert.equal(disposals,3)
+})
+
+test('Enhanced programs replace High and Fast, including shared grass, only when the preset changes',()=>{
+  const surface=()=>new T.ShaderMaterial({defines:{KEEP:1}})
+  const mesh=()=>({material:surface()})
+  const env={terrain:mesh(),material:surface(),mobile:surface(),gun:surface(),
+    cover:{pines:mesh(),scrub:mesh(),grass:{children:[mesh()]}}}
+  const all=[env.terrain.material,env.material,env.mobile,env.gun,
+    env.cover.pines.material,env.cover.scrub.material,env.cover.grass.children[0].material]
+  for(const key of ['native','enhanced','high','enhanced','low','native']){
+    configureMaterials(env,key)
+    const revisions=all.map(m=>m.version)
+    configureMaterials(env,key)
+    for(const [i,m] of all.entries()){
+      assert.equal(m.defines.KEEP,1)
+      assert.equal(!!m.defines.ENHANCED,key==='enhanced')
+      assert.equal(!!m.defines.NATIVE_FAST,key==='native'&&i<4)
+      assert.equal(m.version,revisions[i])
+    }
+  }
+  env.cover.grass.children.length=0
+  configureMaterials(env,'enhanced')
+})
+
+test('Enhanced reuses the scene depth with the correct rifle and world projections through a resize',()=>{
+  const world=new T.PerspectiveCamera(67,16/9,.055,420)
+  const hand=new T.PerspectiveCamera(53,16/9,.025,3)
+  const pass=createResolve(true),env={uniforms:sunUniforms()}
+  const renderer={setRenderTarget(){},render(mesh){this.u=mesh.material.uniforms}}
+  function check(lens,camera,lo,hi,h){
+    const {x,y,z,w}=lens.value
+    assert.equal(x,hi)
+    assert.equal(w,h*.5*camera.projectionMatrix.elements[5])
+    for(const d of [camera.near,camera.near*8,camera.far]){
+      const ndc=new T.Vector3(0,0,-d).applyMatrix4(camera.projectionMatrix).z
+      const depth=lo+(ndc+1)*.5*(hi-lo)
+      assert(Math.abs(z/(x-depth+y)-d)<1e-8)
+    }
+  }
+  for(const [w,h,rifle] of [[1920,1080,hand],[832,468,null],[1280,720,hand]]){
+    pass.start(renderer,w,h,world,rifle,env)
+    pass.draw(renderer)
+    const u=renderer.u
+    assert.equal(u.sceneZ.value,pass.target.depthTexture)
+    assert.equal(u.sceneZ.value.compareFunction,null)
+    check(u.worldLens,world,rifle ? .125 : 0,1,h)
+    if(rifle)check(u.handLens,hand,0,.125,h)
+    else assert.equal(u.handLens.value.x,0)
+  }
+  pass.dispose()
 })

@@ -27,9 +27,12 @@ class GhostCommander {
     if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality=defaults.quality
     // Trial links leave saved display preferences alone, even if the
     // player changes unrelated options during a test.
-    const profile=new URLSearchParams(location.search).get('profile')
-    if(profile==='native'||profile==='laptop'){
-      const trial=profile==='laptop'?defaultGraphics:{quality:'native',adaptive:false,backend:'auto',fps:true}
+    const params=new URLSearchParams(location.search),profile=params.get('profile')
+    this.graphicsTrial=profile==='enhanced'||profile==='high'
+    if(this.graphicsTrial||profile==='native'||profile==='laptop'){
+      const trial=profile==='laptop'?defaultGraphics:this.graphicsTrial?
+        {quality:profile,adaptive:false,backend:'gpu',fps:true}:
+        {quality:'native',adaptive:false,backend:'auto',fps:true}
       this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
       Object.assign(this.settings,trial)
     }
@@ -72,9 +75,10 @@ class GhostCommander {
     this.bench.menuReady()
     preload()
     if(/^#join=/i.test(location.hash))this.visit('online')
-    else if(new URLSearchParams(location.search).has('diagnostics'))this.gpu.open()
-    else if(new URLSearchParams(location.search).has('practice')){
-      this.practice=new URLSearchParams(location.search).get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
+    else if(params.has('diagnostics'))this.gpu.open()
+    else if(this.graphicsTrial&&params.has('compare'))this.bench.camera('valley')
+    else if(params.has('practice')){
+      this.practice=params.get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')
     }
     if(this.screen==='menu'&&graphicsRecovery.reason&&this.settings.backend!=='cpu')

@@ -1,6 +1,7 @@
 /* The 3D view and native-resolution HUD remain the normal gameplay surfaces. */
 #app[data-screen=benchmark] :is(#world,#hud){display:block}
 #app[data-screen=benchmark] :is(#art,#backdrop){display:none}
+#app[data-bench=camera] #hud,
 #app[data-bench=clean] :is(#hud,#notice,#bench-diag),
 #app[data-bench=results] :is(#hud,#bench-diag){display:none!important}
 #app[data-bench=results] #screen{background:linear-gradient(105deg,#07100ffe,#0a1513ee 62%,#0b1816cf);backdrop-filter:blur(6px)}
@@ -11,7 +12,14 @@
  position:absolute;bottom:12%;left:50%;transform:translateX(-50%);max-width:95vw;
  padding:.6rem .8rem;border:1px solid var(--line2);background:#0c1715ed;box-shadow:0 .4rem 2rem #0003;
 }
-.bench-camera.row{width:max-content;justify-content:center;gap:.5rem}
+.bench-camera.row{width:max-content;justify-content:center;gap:.5rem;bottom:4%}
+.bench-camera .bench-presets{padding-right:.85rem;gap:2px;border-right:1px solid var(--line2);margin-right:.35rem}
+.bench-camera .bench-presets kbd{margin-left:.4rem;color:var(--muted)}
+.bench-camera .bench-presets .btn.selected{color:#081712;background:var(--sea);border-color:var(--sea)}
+@media(max-width:850px){
+ .bench-camera .bench-presets{width:100%;justify-content:center;border:0}
+ .bench-camera .btn.slim{min-height:32px;font-size:.95rem;padding:0 .55rem}
+}
 .bench-progress{width:min(27rem,52vw);bottom:11.5%;padding:.3rem .75rem .55rem}
 .bench-progress .btn.slim{border:0;min-height:31px;background:none;padding:0 .2rem;color:var(--muted)}
 .bench-progress #bench-phase{font:600 1.07rem/1 var(--cond);color:var(--ink);text-transform:uppercase;letter-spacing:.045em}

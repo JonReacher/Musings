@@ -29,6 +29,12 @@ function instructions(report){
   if(report.status==='unavailable'&&report.initialAttempt)
     return ['WebGL 2 unavailable','The browser declined both the standard and fixed WebGL 2 requests. Use Software for missions.']
   if(report.status!=='complete')return notices[report.status]||notices.error
+  const high=report.stages.find(s=>s.id==='high'),enhanced=report.stages.find(s=>s.id==='enhanced')
+  if(high?.status==='complete'&&enhanced?.status==='complete'){
+    const gpu=[high,enhanced].every(s=>s.gpu?.samples>=3&&Number.isFinite(s.gpu.medianMs))
+    const time=s=>fmt(s.fps)+' FPS'+(gpu?' ('+fmt(s.gpu.medianMs)+' ms GPU)':'')
+    return ['Test complete','At 1080p, High averaged '+time(high)+' and Enhanced averaged '+time(enhanced)+'.']
+  }
   const change=report.biggestChange
   if(!change)return ['Test complete','No single layer added a clear delay in the 720p sweep. Compare the full scene at both resolutions below.']
   const unit=change.metric==='gpu'?'GPU time':'frame interval'
@@ -96,7 +102,7 @@ export class Diagnostics {
     $('#screen').innerHTML=`${head('Ghost Commander','Graphics test')}
       <section class="gpu-intro enters">
         <div class="gpu-callout">
-          <div class="eyebrow gpu-kicker">${ico('gpu')} WebGL 2 &nbsp; / &nbsp; About 30 seconds</div>
+          <div class="eyebrow gpu-kicker">${ico('gpu')} WebGL 2 &nbsp; / &nbsp; About 35 seconds</div>
           <h2 class="hero">GPU <span>diagnostics</span></h2>
           <p>Find out how your graphics card handles the valley, from a single cube to the full scene at 1080p.</p>
           <div class="row wrap">
@@ -110,7 +116,7 @@ export class Diagnostics {
           <div class="eyebrow">Test sequence</div>
           <div>${ico('cube')}<span><b>Resolution</b>360p, 720p and 1080p</span></div>
           <div>${ico('layers')}<span><b>Scene layers</b>Terrain, village, trees, lighting and edges</span></div>
-          <div>${ico('cross')}<span><b>Full scene</b>High · Fast and High</span></div>
+          <div>${ico('cross')}<span><b>Full scene</b>High · Fast, High and Enhanced</span></div>
           <p>Heavy stages are skipped if WebGL struggles. Your game settings stay unchanged.</p>
         </div>
       </section>`
