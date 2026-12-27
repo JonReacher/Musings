@@ -2,7 +2,7 @@
 
 ## Testing motion on laptops that stall in WebGL
 
-Open `?profile=laptop` or select **High · Fast**, **Software** and **Adaptive resolution**. This avoids the initial WebGL probe. The profile changes only this session. Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.
+The regular game link defaults to **High · Fast**, **Software**, **Adaptive resolution** and **Show performance**. This avoids the initial WebGL probe. If you have saved other settings, `?profile=laptop` applies the default graphics for one session. Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.
 
 The reference laptop's Automatic run switched to WebAssembly 3.05 seconds into the timed route. It averaged 32.81 FPS, with 21.11 FPS in the slowest ten seconds and two gaps of at least one second. Its 451,584 median pixels equal 896 × 504 at 16:9. The last frame was 819 × 461. The new adaptive software preset starts at that median area and changes it in small steps based on redraws. It ignores cached scenery when deciding how much detail to add. It normally protects 832 × 468 pixels and allows a lower emergency budget under sustained overload. Dimensions here assume a 16:9 viewport large enough for the chosen budget.
 

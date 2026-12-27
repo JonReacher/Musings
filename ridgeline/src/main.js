@@ -9,7 +9,7 @@ import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
 import {View,PRESETS} from './view.js'
 import {Controls} from './controls.js'
 import {applyCommand} from './commands.js'
-import {defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
+import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
 import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {preload} from './landscape.js'
@@ -19,13 +19,12 @@ import {practiceMap} from './practice.js'
 class GhostCommander {
   constructor(){
     this.settings={...defaults,...read('options',{})}
-    if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality='medium'
+    if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality=defaults.quality
     // Trial links leave saved display preferences alone, even if the
     // player changes unrelated options during a test.
     const profile=new URLSearchParams(location.search).get('profile')
     if(profile==='native'||profile==='laptop'){
-      const laptop=profile==='laptop'
-      const trial={quality:'native',adaptive:laptop,backend:laptop?'cpu':'auto',fps:true}
+      const trial=profile==='laptop'?defaultGraphics:{quality:'native',adaptive:false,backend:'auto',fps:true}
       this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
       Object.assign(this.settings,trial)
     }
