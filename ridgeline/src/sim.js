@@ -189,7 +189,7 @@ export class Mission {
     if(!g){this.message('Approach an unaware guard from behind',side);return false}
     p.melee=KNIFE_TIME;p.cool=KNIFE_TIME;p.aim=false
     this.stats.takedowns++
-    this.damage(p,g,MAX_HP)
+    this.damage(p,g,MAX_HP,false,'knife')
     this.message('Silent takedown',side)
     return true
   }
@@ -312,7 +312,7 @@ export class Mission {
       g.look=Math.max(g.look,5);g.alert=Math.max(g.alert,.32)
     }
   }
-  damage(from,u,amount,head=false){
+  damage(from,u,amount,head=false,cause='shot'){
     if(u.hp<=0||this.status!=='live')return
     if(from.side===2)recordIncoming(this,from,u)
     u.hp=head?0:Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
@@ -323,7 +323,7 @@ export class Mission {
     if(u.role!=='leader'){
       u.threat=pos(from.x,from.z);u.stress=1.6
     }
-    this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head})
+    this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
     if(u.hp===0){
       interruptVault(u)
       u.moving=0;u.path=[];u.target=null;u.reload=0;u.sprinting=false;u.flash=0

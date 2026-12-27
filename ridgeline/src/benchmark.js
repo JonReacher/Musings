@@ -391,7 +391,7 @@ export class Benchmark{
     this.diagnostics=false;this.live=null
     this.event=e=>{
       const a=this.app
-      a.view.event(e);a.sound.event(e);a.hud.event(e)
+      a.view.event(e);a.sound.event(e);a.weapons.event(e);a.hud.event(e)
     }
     if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
       this.prev=null;this.resetInterval()
@@ -592,7 +592,10 @@ export class Benchmark{
     if(!this.rendererFallback&&a.view.renderer.fallbackReason&&this.mode!=='camera'){
       this.rendererFallback={phase:this.mode,second:rounded(this.elapsed,3)}
     }
-    if(!clean&&this.mode==='run')a.sound.frame(this.scene.players[0],Math.min(.25,dt))
+    if(!clean&&this.mode==='run'){
+      a.weapons.frame(this.scene.players[0],Math.min(.25,dt))
+      a.sound.frame(this.scene.players[0],Math.min(.25,dt))
+    }
     const scene=this.scene
     const finish=()=>{
       if(this.scene!==scene)return

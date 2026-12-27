@@ -1,0 +1,212 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {Mission,up} from '../src/sim.js'
+import {emptyMap,item,pos,height} from '../src/world.js'
+import {weaponFor} from '../src/kits.js'
+import {KNIFE_TIME} from '../src/combat.js'
+import {advanceRounds,launch} from '../src/ballistics.js'
+import {advanceEquipment,ARM_SECONDS} from '../src/equipment.js'
+import {WeaponFeedback,spatial} from '../src/weapon-feedback.js'
+
+function field(...objects){
+  const map=emptyMap()
+  map.items.push(...objects)
+  const sim=new Mission(map)
+  const p=sim.players[0],cues=[],motors=[]
+  Object.assign(p,pos(0,0),{yaw:0})
+  p.previous={...p}
+  const app={sim,side:0,screen:'game',input:{rumble:(...args)=>motors.push(args)},
+    sound:{ctx:{currentTime:1},weaponsAudible:true,stopWeapons(){},cue:(...args)=>cues.push(args)}}
+  const feedback=new WeaponFeedback(app)
+  const emit=(type,data={})=>feedback.event({type,id:p.id,...data})
+  return {sim,p,app,feedback,emit,cues,motors}
+}
+
+test('local reports follow the body kit, separate catch-up rounds and leave squad fire off the motors',()=>{
+  for(const [kit,id] of [['rifleman','carbine'],['support','lmg'],['recon','sniper'],['engineer','pdw']]){
+    const {p,sim,app,emit,cues,motors}=field()
+    const buddy=sim.squads[0][0]
+    p.kit=buddy.kit=kit
+    emit('shot')
+    assert.equal(cues[0][0],id)
+    assert.equal(cues[0][2].delay,0)
+    if(id!=='sniper'){
+      emit('shot')
+      const next=cues.filter(([name])=>name===id)[1]
+      assert(Math.abs(next[2].delay-weaponFor(p).cool)<1e-6)
+    }
+    assert(cues.some(([name])=>name==='brass'))
+    assert(cues.some(([name])=>name==='valley'))
+    assert.equal(cues.some(([name])=>name==='links'),id==='lmg')
+    assert.equal(motors[0][0],id)
+    cues.length=motors.length=0
+    emit('shot',{id:buddy.id})
+    assert.equal(cues[0][0],id)
+    assert(cues[0][2].delay>0)
+    assert(!cues.some(([name])=>name==='brass'))
+    assert.equal(motors.length,0)
+    app.sound.weaponsAudible=false
+    cues.length=0
+    emit('shot')
+    assert.equal(cues.length,0)
+    assert.equal(motors[0][0],id)
+  }
+})
+
+test('a world source stays at the muzzle, follows sound travel and is muffled behind cover',()=>{
+  const {sim,p}=field(item('wall',0,-3))
+  p.crouch=true
+  const world=sim.world,y=up(p),source={x:0,y,z:-7}
+  const behind=spatial(world,p,source,true)
+  assert(behind.blocked)
+  assert.equal(behind.delay,7/343)
+  Object.assign(source,{x:7,z:0})
+  const clear=spatial(world,p,source,true)
+  assert(!clear.blocked)
+  assert(clear.cutoff>behind.cutoff)
+  assert.equal(clear.pan,1)
+  assert.deepEqual(behind.at,pos(0,-7))
+  p.yaw=Math.PI
+  assert.equal(spatial(world,p,source).pan,-1)
+})
+
+test('the discharge position and direction survive a move before the event is played',()=>{
+  const {sim,feedback,cues}=field()
+  const buddy=sim.squads[0][0]
+  Object.assign(buddy,pos(0,10))
+  launch(sim,buddy,0,0);launch(sim,buddy,Math.PI,0)
+  Object.assign(buddy,pos(10,-1))
+  feedback.event(sim.events[0]);feedback.event(sim.events[1])
+  const [toward,away]=cues.filter(c=>c[0]==='carbine')
+  assert.deepEqual(toward[2].at,pos(0,10))
+  assert(toward[1]>away[1]&&toward[2].cutoff>away[2].cutoff)
+})
+
+test('a nearby wall adds a timed reflection and repeated shots reuse the acoustic survey',()=>{
+  const {sim,p,emit,cues,app}=field(item('wall',0,-4))
+  p.crouch=true
+  const world=sim.world,trace=world.trace.bind(world)
+  let probes=0
+  world.trace=(...args)=>{probes++;return trace(...args)}
+  emit('shot')
+  const first=cues.find(c=>c[0]==='report')
+  assert(first[2].delay>.018&&first[2].delay<.025)
+  const survey=probes
+  assert(survey>0)
+  app.sound.ctx.currentTime++
+  emit('shot')
+  assert.equal(probes,survey)
+  app.sound.ctx.currentTime++
+  p.z=5;emit('shot')
+  assert(probes>survey)
+})
+
+test('the nearest visible part selects wood, masonry, metal, glass or soil on the original ray',()=>{
+  for(const [kind,x,y,material] of [['wall',0,1,'stone'],['crate',.38,.38,'wood'],
+    ['fir',0,1.4,'wood'],['truck',0,1.75,'glass'],['truck',0,1.13,'metal'],['armor',0,1.1,'metal']]){
+    const {sim,emit,cues}=field(item(kind,0,0))
+    const h=height(0,0)+y,surface={}
+    assert(sim.world.trace(pos(x,-6),pos(x,6),h,h,0,false,false,surface)<=1)
+    assert.equal(surface.material,material)
+    assert.equal(surface.vehicle,['truck','armor'].includes(kind)?0:null)
+    emit('impact',{solid:true,end:{x,y:h,z:-1},material:surface.material})
+    emit('impact',{solid:false,end:{x,y:h,z:-1}})
+    assert.deepEqual(cues.map(c=>c[0]),[material])
+  }
+  const {sim,p}=field()
+  launch(sim,p,0,-.7)
+  advanceRounds(sim,1/30)
+  assert.equal(sim.events.find(e=>e.type==='impact').material,'dirt')
+})
+
+test('a round cracks once at the closest approach, never on a hit or past its stopping point',()=>{
+  for(const [x,wall,expected] of [[.53,false,1],[1.6,false,1],[3,false,0],[0,false,0],[.53,true,0]]){
+    const {sim,p,feedback,cues,motors}=field(item('guard',x,9),...wall?[item('wall',0,4,0,2)]:[])
+    const guard=sim.guards[0]
+    launch(sim,guard,0,Math.atan2(up(p)-up(guard),9))
+    for(let i=0;i<7;i++)advanceRounds(sim,1/240)
+    const passes=sim.events.filter(e=>e.type==='pass')
+    assert.equal(passes.length,expected)
+    if(expected){
+      feedback.event({...passes[0],side:1})
+      feedback.event(passes[0])
+      assert.equal(cues.length,1)
+      assert.equal(cues[0][0],'pass')
+      assert(cues[0][2].pan>.9)
+      assert.equal(motors.length,x<1?1:0)
+    }else if(!x)assert(sim.events.some(e=>e.type==='damage'&&e.cause==='shot'))
+    else if(wall)assert(sim.events.some(e=>e.type==='impact'&&e.material==='stone'))
+  }
+})
+
+test('seating, belt handling and bolt sounds obey phase, corrections, handoffs and cancellation',()=>{
+  for(const kit of ['rifleman','engineer','recon','support']){
+    const {p,emit,feedback,cues,motors}=field()
+    p.kit=kit;p.ammo=0
+    const frame=phase=>{p.reload=weaponFor(p).reload*(1-phase);feedback.frame(p,1/60)}
+    emit('reload')
+    for(const phase of [.09,.2,.3,.55,.64,.70])frame(phase)
+    assert(!motors.some(m=>m[0]==='seat'))
+    for(const phase of [.72,.68,.74,.9,.95])frame(phase)
+    assert.equal(motors.filter(m=>m[0]==='seat').length,1)
+    assert.equal(cues.filter(c=>c[0]==='lock').length,1)
+    assert.equal(cues.some(c=>c[0]==='links'),kit==='support')
+    assert.equal(cues.some(c=>c[0]==='rack'),kit==='support'||kit==='recon')
+    p.ammo=4;frame(1)
+    cues.length=0
+    emit('reload');frame(.4);frame(1);frame(.76)
+    assert(!cues.some(c=>['seat','boxIn','lock'].includes(c[0])))
+    feedback.reset();frame(.76)
+    assert(!cues.some(c=>['seat','boxIn'].includes(c[0])))
+  }
+})
+
+test('the Alpine cycles between rounds, the knife makes contact at full extension, and a dry pull clicks',()=>{
+  const {p,feedback,emit,cues,motors,sim}=field()
+  p.kit='recon'
+  emit('shot')
+  const dt=weaponFor(p).cool/10
+  for(let i=0;i<12;i++)feedback.frame(p,dt)
+  assert.deepEqual(motors.map(m=>m[0]),['sniper','bolt','bolt'])
+  cues.length=motors.length=0
+  emit('damage',{id:sim.squads[0][0].id,cause:'knife',by:p.id})
+  for(const phase of [.1,.25,.47]){
+    p.melee=KNIFE_TIME*(1-phase);feedback.frame(p,dt)
+  }
+  assert.deepEqual(cues.map(c=>c[0]),['draw','swipe'])
+  p.melee=KNIFE_TIME*.51;feedback.frame(p,dt)
+  assert.equal(cues.at(-1)[0],'stab')
+  p.ammo=p.reserve=0;feedback.dry(p)
+  p.melee=0;feedback.dry(p)
+  assert.deepEqual(motors.map(m=>m[0]),['draw','stab','dry'])
+})
+
+test('launchers, mine arming and detonations use the local action and actual impact location',()=>{
+  const {sim,p,emit,feedback,cues,motors,app}=field()
+  for(const kind of ['rocket','heavyrocket','grenade','mine']){
+    emit('tool',{kind})
+    assert.equal(motors.at(-1)[0],kind==='mine'?'place':kind)
+    assert(cues.some(c=>c[0]===motors.at(-1)[0]))
+  }
+  sim.mines.push({owner:p.id,x:0,z:-1,arm:ARM_SECONDS})
+  for(let i=0;i<90;i++)advanceEquipment(sim,1/30)
+  const armed=sim.events.filter(e=>e.type==='armed')
+  assert.equal(armed.length,1)
+  feedback.event(armed[0])
+  assert.equal(motors.at(-1)[0],'arm')
+  for(const kind of ['rocket','heavyrocket','grenade','mine','truck','armor']){
+    const blast=x=>emit('blast',{kind,x,y:up(p),z:0})
+    cues.length=motors.length=0
+    blast(4);blast(17);blast(42)
+    assert.equal(cues[0][0],['armor','truck'].includes(kind)?'wreck':'pressure')
+    assert.equal(motors.length,2)
+    assert(motors[0][1]>motors[1][1])
+    assert.equal(motors[0][2].delay,4/343)
+  }
+  emit('damage',{cause:'blast',angle:-Math.PI/2})
+  assert.equal(motors.at(-1)[0],'wound')
+  assert.equal(motors.at(-1)[2].pan,-1)
+  assert(cues.at(-1)[2].pan<0)
+  app.screen='map';emit('shot')
+  assert.equal(motors.at(-1)[0],'wound')
+})

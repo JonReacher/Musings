@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch} from './mesh.js'
-import {populate} from './scenery.js'
+import {populate,BARK,PLANK,GLASS,LAMP,STEEL,FLAT} from './scenery.js'
 import {height,rng} from './world.js'
 import {VEHICLES} from './kits.js'
 
@@ -14,7 +14,13 @@ class Surfaces extends Batch {
     this.parts=[]
     this.stamp=0
   }
-  use(){return this}
+  // Keep the finish of the exact struck part (e.g. glass, frame or plaster
+  // on the same chalet). This adds no second raycast for impact sounds.
+  use(type){
+    this.material=type===BARK||type===PLANK?'wood':type===GLASS||type===LAMP?'glass':
+      type===STEEL||type===FLAT?'metal':'stone'
+    return this
+  }
   fine(){return this}
   solid(...args){this.box(...args)}
   box(x,y,z,w,h,d,col,rx,ry,rz){
@@ -23,13 +29,13 @@ class Surfaces extends Batch {
     const bounds=new T.Box3(new T.Vector3(x-w/2,y-h/2,z-d/2),new T.Vector3(x+w/2,y+h/2,z+d/2))
     bounds.applyMatrix4(this.location)
     this.bounds.union(bounds)
-    this.parts.push({bounds})
+    this.parts.push({bounds,material:this.material})
   }
   collect(start){
     const bounds=new T.Box3()
     for(let i=start;i<this.indices.length;i++)bounds.expandByPoint(a.fromArray(this.positions,3*this.indices[i]))
     this.bounds.union(bounds)
-    this.parts.push({bounds,start,end:this.indices.length})
+    this.parts.push({bounds,material:this.material,start,end:this.indices.length})
   }
   put(...args){
     const start=this.indices.length
@@ -41,20 +47,26 @@ class Surfaces extends Batch {
     super.tri(...args)
     this.collect(start)
   }
-  trace(limit,anyHit){
+  trace(limit,anyHit,surface){
     if(enter(this.bounds)>limit)return 2
     let nearest=2
     for(const part of this.parts){
       const t=enter(part.bounds)
       if(t>limit||t>=nearest)continue
-      if(part.start==null)nearest=t
+      if(part.start==null){
+        nearest=t
+        if(surface)surface.material=part.material
+      }
       else for(let i=part.start;i<part.end;i+=3){
         a.fromArray(this.positions,this.indices[i]*3)
         b.fromArray(this.positions,this.indices[i+1]*3)
         c.fromArray(this.positions,this.indices[i+2]*3)
         if(!ray.intersectTriangle(a,b,c,false,p))continue
         const u=p.sub(ray.origin).dot(ray.direction)*invLength2
-        if(u<=limit&&u<nearest)nearest=u
+        if(u<=limit&&u<nearest){
+          nearest=u
+          if(surface)surface.material=part.material
+        }
         if(anyHit&&nearest<=limit)return nearest
       }
       if(anyHit&&nearest<=limit)return nearest
@@ -133,7 +145,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
   ray.direction.set(dx,dy,dz)
   invLength2=1/(ray.direction.lengthSq()||1)
   let nearest=2
-  if(surface)surface.vehicle=null
+  if(surface){surface.vehicle=null;surface.material=null}
   const stamp=++world.seq
   // Visit every crossed cell, including short clips across a cell corner.
   const {cells,cell,width,size}=world.surfaces
@@ -145,7 +157,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
     if(group)for(const obj of group){
       if(obj.stamp===stamp)continue
       obj.stamp=stamp
-      const f=obj.trace(Math.min(nearest,1),anyHit)
+      const f=obj.trace(Math.min(nearest,1),anyHit,surface)
       if(f<nearest){
         if(surface)surface.vehicle=obj.vehicle??null
         if(anyHit)return f
@@ -158,6 +170,6 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
     t=next
   }
   const terrain=groundHit(from.x,from.z,y,dx,dz,dy,Math.min(nearest,1))
-  if(surface&&terrain<nearest)surface.vehicle=null
+  if(surface&&terrain<nearest){surface.vehicle=null;surface.material='dirt'}
   return Math.min(nearest,terrain)
 }

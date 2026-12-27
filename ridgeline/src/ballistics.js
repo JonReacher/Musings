@@ -57,8 +57,8 @@ export function launch(sim,shooter,yaw,pitch,execution=false){
   const start={x:shooter.x,y:up(shooter),z:shooter.z}
   const velocity={x:Math.sin(yaw)*speed,y:weapon.speed*Math.sin(pitch),z:-Math.cos(yaw)*speed}
   // The soldier may change roles before this round lands.
-  sim.rounds.push({shooter,weapon,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0})
-  sim.emit('shot',{id:shooter.id})
+  sim.rounds.push({shooter,weapon,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0})
+  sim.emit('shot',{id:shooter.id,start,yaw})
 }
 
 function suppress(targets,from,to,source,radius){
@@ -76,6 +76,25 @@ function suppress(targets,from,to,source,radius){
   }
 }
 
+// Test only the segment the round actually traversed this step. Waiting for
+// the final impact would put a supersonic crack behind the distant report.
+function flyby(sim,shot,a,b,hit){
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length2=dx*dx+dy*dy+dz*dz
+  if(!length2)return
+  for(const p of sim.players){
+    const mask=1<<p.side
+    if(p===shot.shooter||p===hit||p.hp<=0||shot.passed&mask)continue
+    const ear=up(p),t=((p.x-a.x)*dx+(ear-a.y)*dy+(p.z-a.z)*dz)/length2
+    if(t<=0||t>1)continue
+    shot.passed|=mask
+    const x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t
+    if((x-p.x)**2+(y-ear)**2+(z-p.z)**2>2.7**2)continue
+    if((shot.start.x-x)**2+(shot.start.z-z)**2<3**2)continue
+    if(sim.world.trace(p,{x,z},ear,y,0,false,true)<=1)continue
+    sim.emit('pass',{id:p.id,side:p.side,x,y,z})
+  }
+}
+
 export function advanceRounds(sim,dt){
   if(!sim.rounds.length)return
   // Resolve all contacts before applying casualties. The first lethal hit
@@ -88,19 +107,21 @@ export function advanceRounds(sim,dt){
     const targets=execution?sim.friendsWithVip:player?sim.combatants:opponents
     shot.age+=dt
     const next=flight(start,velocity,shot.age)
-    const {hit,head,t}=contact(sim.world,pos,next,targets,0,true,shooter)
+    const surface={}
+    const {hit,head,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface)
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
     suppress(opponents,pos,end,start,weapon.suppression)
+    flyby(sim,shot,pos,end,hit)
     if(t>1&&shot.age<.32&&Math.max(Math.abs(end.x),Math.abs(end.z))<98){
       shot.pos=end
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,weapon,player,start,end,guard,t,hit,head})
+    impacts.push({shooter,weapon,player,start,end,guard,t,hit,head,material:surface.material})
   }
   sim.rounds.length=keep
-  for(const {shooter,weapon,player,start,end,guard,t,hit,head} of impacts){
-    sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit})
+  for(const {shooter,weapon,player,start,end,guard,t,hit,head,material} of impacts){
+    sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material})
     if(hit){
       if(player){
         if(hit.side===2)sim.stats.hits++

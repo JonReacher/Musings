@@ -2,22 +2,73 @@ import forest from '../assets/forest.mp3'
 import rifle from '../assets/rifle.mp3'
 import crack from '../assets/crack.mp3'
 import reload from '../assets/reload.mp3'
+import ordnance from '../assets/ordnance.mp3'
+import valley from '../assets/valley.mp3'
+import clips from '../assets/weapon-cues.json'
 import foot from '../assets/foot.mp3'
 import radio from '../assets/radio.mp3'
-import {dist,bearing,diff,clamp} from './world.js'
-import {weaponFor} from './kits.js'
-const pitch={carbine:1,lmg:.86,sniper:.71,pdw:1.21}
+import {bearing,clamp} from './world.js'
 const radioLines={move:0,moveRoute:0,slip:0,push:0,hold:1,follow:2,arrive:3,free:4,silent:5,return:6,sync:7,watch:8,suppress:9,flankL:10,flankR:11,sneak:12,stage:13,go:14,cover:16,help:17,focus:18,rescue:19,alarm:20,revive:21}
 const offsets=[.02,.23,.19,.13,.12,.19,.16,.21,.14,.51,.34,.36,.07,.18,.18,.6,.46,.19,.31,.41,.66,.42]
+// Preserve ordinary transients and leave headroom for a simultaneous squad
+// volley. One soft ceiling on the complete mix adds no look-ahead latency.
+function mixBus(ctx,master){
+  const bus=ctx.createGain(),limit=ctx.createWaveShaper()
+  bus.gain.value=.25
+  limit.curve=Float32Array.from({length:4097},(_,i)=>{
+    const v=i/512-4,a=Math.abs(v)
+    return a<.7?v:Math.sign(v)*(.7+.24*Math.tanh((a-.7)/.24))
+  })
+  bus.connect(limit);limit.connect(master)
+  return bus
+}
+
+// A source can play only once. Its gain, filter and panner can serve
+// another shot after it ends, without reconnecting the entire chain.
+function channel(ctx,bus,filtered,stereo){
+  const input=ctx.createGain()
+  let output=input,pan,frequency
+  if(filtered){
+    const filter=ctx.createBiquadFilter()
+    filter.type='lowpass';filter.Q.value=-3;frequency=filter.frequency
+    output.connect(filter);output=filter
+  }
+  if(stereo&&ctx.createStereoPanner){
+    const mixer=ctx.createStereoPanner()
+    output.connect(mixer);output=mixer;pan=mixer.pan
+  }
+  output.connect(bus)
+  return {input,output,pan,frequency}
+}
+
 export class Sound {
-  constructor(app){this.app=app;this.buffers={};this.walk=0;this.voicing=0}
+  constructor(app){
+    this.app=app;this.buffers={};this.walk=0;this.voicing=0
+    this.voices=new Set();this.last={}
+    this.direct=[];this.filtered=[]
+  }
   start(){
-    if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume().catch(()=>{});return}
-    if(!window.AudioContext)return
-    const ctx=this.ctx=new AudioContext()
+    if(this.ctx){
+      if(this.ctx.state==='suspended'&&navigator.userActivation?.hasBeenActive!==false)
+        this.ctx.resume().catch(()=>{})
+      return
+    }
+    const Audio=window.AudioContext||window.webkitAudioContext
+    if(!Audio)return
+    try{this.ctx=new Audio({latencyHint:'interactive'})}catch{return}
+    const ctx=this.ctx
     this.master=ctx.createGain();this.master.connect(ctx.destination)
+    this.master.gain.value=0
+    this.bus=mixBus(ctx,this.master)
+    // Give the radio a little space around consonants while a line plays.
+    // Keep the low end of gunfire intact and the forest at its usual level.
+    this.effects=ctx.createGain()
+    this.presence=ctx.createBiquadFilter()
+    this.presence.type='peaking';this.presence.frequency.value=2150
+    this.presence.Q.value=.62;this.presence.gain.value=0
+    this.effects.connect(this.presence);this.presence.connect(this.bus)
     this.set()
-    for(const [name,url] of Object.entries({forest,rifle,crack,reload,foot,radio})){
+    for(const [name,url] of Object.entries({rifle,reload,crack,ordnance,valley,forest,foot,radio})){
       const raw=atob(url.split(',')[1]),data=new Uint8Array(raw.length)
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i)
       ctx.decodeAudioData(data.buffer).then(buffer=>{
@@ -28,62 +79,122 @@ export class Sound {
   }
   set(){
     const s=this.app.settings
-    if(this.ctx)this.master.gain.setTargetAtTime(s.mute||document.hidden?0:s.volume/100,this.ctx.currentTime,.03)
+    const level=s.mute||document.hidden?0:clamp(s.volume/100,0,1)
+    if(!this.ctx)return
+    const now=this.ctx.currentTime
+    this.master.gain.setTargetAtTime(level,now,.015)
+    this.effects.gain.setTargetAtTime(clamp(s.weaponVolume/100,0,1),now,.015)
+    if(!level||!s.weaponVolume)this.stopWeapons()
+    if(this.speaker&&(!level||!s.voice)){
+      this.speaker.stop();this.speaker=null;this.voicing=0
+      this.presence.gain.cancelScheduledValues(now)
+      this.presence.gain.setTargetAtTime(0,now,.02)
+    }
   }
-  play(name,gain,rate=1,pan=0,offset=0,duration=null,loop=false){
+  get audible(){
+    const s=this.app.settings
+    return this.ctx?.state==='running'&&!document.hidden&&!s.mute&&s.volume>0
+  }
+  get weaponsAudible(){return this.audible&&this.app.settings.weaponVolume>0}
+  stopVoice(v){
+    const now=this.ctx.currentTime
+    v.gain.setTargetAtTime(0,now,.003)
+    v.source.stop(now+.015)
+    this.voices.delete(v)
+  }
+  stopWeapons(){
+    for(const v of this.voices)this.stopVoice(v)
+  }
+  // Each row is [bank, first offset ms, take length ms, take count, gap ms].
+  // Pick without immediate repeats. Never draw from the simulation's RNG.
+  cue(name,gain,options={}){
+    const {ctx}=this
+    if(!this.weaponsAudible||gain<.004||!Object.hasOwn(clips,name))return
+    const [bank,first,length,count,gap]=clips[name]
+    if(!this.buffers[bank])return
+    const now=ctx.currentTime,priority=options.priority??1
+    if(this.voices.size>=48){
+      let quiet,score=priority+gain
+      for(const v of this.voices){
+        const value=v.priority+v.level*Math.min(1,Math.max(0,v.end-now)/.25)
+        if(value<score){quiet=v;score=value}
+      }
+      if(!quiet)return
+      this.stopVoice(quiet)
+    }
+    const last=this.last[name]
+    const i=last==null?Math.floor(Math.random()*count):(last+1+Math.floor(Math.random()*(count-1)))%count
+    this.last[name]=i
+    const offset=(first+i*(length+gap))/1000
+    return this.play(bank,gain,options.rate??1,options.pan??0,offset,length/1000,false,options)
+  }
+  play(name,gain,rate=1,pan=0,offset=0,duration=null,loop=false,options=null){
     const ctx=this.ctx,buf=this.buffers[name]
     if(!buf||!ctx)return
-    const source=ctx.createBufferSource(),fader=ctx.createGain()
-    fader.gain.value=gain;source.buffer=buf;source.playbackRate.value=rate;source.loop=loop
-    source.connect(fader)
-    if(pan&&ctx.createStereoPanner){
-      const mixer=ctx.createStereoPanner();mixer.pan.value=clamp(pan,-1,1);fader.connect(mixer);mixer.connect(this.master)
-    }else fader.connect(this.master)
-    if(duration)source.start(0,offset,duration)
-    else source.start(0,offset)
+    const source=ctx.createBufferSource(),when=ctx.currentTime+(options?.delay||0)
+    const filtered=options?.cutoff&&options.cutoff<ctx.sampleRate*.45
+    const pool=options&&(filtered?this.filtered:this.direct)
+    const strip=pool?.pop()??channel(ctx,pool?this.effects:this.bus,filtered,options||pan)
+    const {input,pan:balance,frequency}=strip
+    input.gain.value=gain
+    if(frequency)frequency.value=options.cutoff
+    if(balance)balance.value=clamp(pan,-1,1)
+    source.buffer=buf;source.playbackRate.value=rate;source.loop=loop
+    source.connect(input)
+    if(options){
+      const v={source,gain:input.gain,level:gain,priority:options.priority??1,end:when+duration/rate,
+        pan:balance,target:pan,at:options.at,width:options.width??1}
+      this.voices.add(v)
+      source.onended=()=>{
+        source.disconnect()
+        // Interrupted channels have a fade in progress. Discard those and
+        // clear any position automation before reusing a finished channel.
+        if(this.voices.delete(v)&&pool.length<24){
+          balance?.cancelScheduledValues(0)
+          pool.push(strip)
+        }else strip.output.disconnect()
+      }
+    }
+    if(duration)source.start(when,offset,duration)
+    else source.start(when,offset)
     return source
   }
   tick(big=false){
-    if(!this.ctx||this.ctx.state!=='running'||this.app.settings.mute)return
+    if(!this.audible)return
     const now=this.ctx.currentTime,osc=this.ctx.createOscillator(),g=this.ctx.createGain()
     osc.type='sine';osc.frequency.setValueAtTime(big?720:1350,now);osc.frequency.exponentialRampToValueAtTime(big?350:810,now+.033)
     g.gain.setValueAtTime(.025,now);g.gain.exponentialRampToValueAtTime(.0001,now+(big?.125:.047))
-    osc.connect(g);g.connect(this.master);osc.start(now);osc.stop(now+.14)
+    osc.connect(g);g.connect(this.bus);osc.start(now);osc.stop(now+.14)
   }
   voice(id){
-    if(!this.ctx||!this.app.settings.voice)return
+    if(!this.audible||!this.app.settings.voice||!this.buffers.radio)return
     const n=radioLines[id]??15,now=this.ctx.currentTime
     if(now<this.voicing&&(id==='arrive'||id==='revive'||n===15))return
     if(this.speaker){try{this.speaker.stop()}catch{}}
-    this.speaker=this.play('radio',.76,1.09,0,n*2+offsets[n],1.63-offsets[n])
+    this.speaker=this.play('radio',.91,1.09,0,n*2+offsets[n],1.63-offsets[n])
+    const gain=this.presence.gain
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(-7.5,now,.012)
+    gain.setTargetAtTime(0,now+(1.4-offsets[n])/1.09,.092)
     this.voicing=now+1.34
   }
   event(e){
-    const {sim,side}=this.app
+    const {side}=this.app
     if(e.side!=null&&e.side!==-1&&e.side!==side&&e.type!=='ping'&&e.type!=='rescue')return
     if(e.type==='order'){this.tick(true);if(!e.silent&&!['route','recon','undoPoint','clearDraft','pauseRoute'].includes(e.cmd))this.voice(e.cmd);return}
     if(e.type==='ping')this.tick(true)
     if(['arrive','rescue','revive','alarm'].includes(e.type))this.voice(e.type)
-    const u=sim.units[e.id],p=sim.players[side]
-    if(e.type==='blast'){
-      // Place the impact at the shell or mine, even after switching bodies.
-      const pan=Math.sin(diff(bearing(p,e),p.yaw)),gain=.85/(1+dist(p,e)*.045)
-      this.play('crack',gain,e.kind==='truck'||e.kind==='armor'?.45:.62,pan)
-      this.play('foot',gain*.9,.4,pan,.06,.47)
-    }else if(e.type==='tool'&&u){
-      const pan=u===p?0:Math.sin(diff(bearing(p,u),p.yaw)),gain=.58/(1+dist(p,u)*.1)
-      if(['rocket','heavyrocket','grenade'].includes(e.kind))this.play('rifle',gain,e.kind==='grenade'?.79:e.kind==='rocket'?.63:.51,pan)
-      else if(e.kind==='scanner'){if(u===p)this.tick(true)}
-      else this.play('reload',gain*.75,e.kind==='mine'?.83:1.17,pan,.13,.62)
-    }else if(e.type==='shot'&&u){
-      const pan=Math.sin(diff(bearing(p,u),p.yaw))
-      const rate=pitch[weaponFor(u).id]*(.96+Math.random()*.11)
-      this.play(u.side===2?'crack':'rifle',u===p?.62:.51/(1+dist(p,u)*.078),rate,u===p?0:pan)
-    }else if(e.type==='reload'&&u===p)this.play('reload',.58,2.34/weaponFor(p).reload)
-    else if(e.type==='damage'&&u===p)this.play('foot',.89,.52,0,.1,.34)
-    else if(e.type==='damage'&&e.by===p.id)this.tick(false)
   }
   frame(p,dt){
+    if(!this.audible)return
+    // Delayed reports and long decays stay fixed in the world as you turn.
+    for(const v of this.voices)if(v.at&&v.pan){
+      const pan=Math.sin(bearing(p,v.at)-p.yaw)*v.width
+      if(Math.abs(pan-v.target)>.02){
+        v.target=pan
+        v.pan.setTargetAtTime(pan,this.ctx.currentTime,.012)
+      }
+    }
     this.walk+=p.moving*dt
     if(this.walk>(p.sprinting?1.92:1.51)){
       this.walk=0
