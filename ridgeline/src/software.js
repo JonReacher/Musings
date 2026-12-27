@@ -9,13 +9,14 @@ import {emulated} from './performance.js'
 import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
 import {plume} from './flash.js'
+import {projectShadow} from './actor-shadows.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
 const screen=(q,n)=>Math.min(n,Math.max(0,Math.ceil(q-.5)))
 const SUN={x:.3564,y:.1892,z:-.9149}
-const FLAT=0,TERRAIN=1,FIR=2,TUFT=3,SHADOW=4,GLASS=5,SCRUB=15
+const SILHOUETTE=-1,FLAT=0,TERRAIN=1,FIR=2,TUFT=3,SHADOW=4,GLASS=5,SCRUB=15
 // 16 draws plain kit, 17..22 sample the six field textures.
 const OUTFIT=16
 const dyes=[0xff49695c,0xff585e50,0xff4e6881,0xff5c7aa9,0xff3b524f,0xffe8e8e8]
@@ -338,20 +339,34 @@ export class Software {
             this.clear();this.lastCam=''
             return this.renderScene(view,false)
           }
-          const memory=this.fast.memory,n=this.w*rows*2
-          const need=this.arena+n*4
-          if(need>memory.buffer.byteLength){
-            memory.grow(Math.ceil((need-memory.buffer.byteLength)/65536)+16)
-            this.refreshBuffers()
-          }
-          new Uint32Array(memory.buffer,this.arena,n).set(packet.subarray(0,n))
-          this.fast.composite(this.arena,this.w*rows)
+          this.mergeBackdrop(packet,rows)
           this.parallelFrame=true
           this.foreground(view,early,key)
         })
       }
     }
     this.foreground(view,early,key)
+  }
+  mergeBackdrop(packet,rows){
+    // The worker returns colours followed by depths. Only the part from
+    // the first locally drawn pixel needs a scratch copy and a depth test.
+    const count=this.w*rows,first=this.fast.cleanPrefix(count)
+    if(first){
+      this.rgb.set(packet.subarray(0,first))
+      this.depth.set(new Float32Array(packet.buffer,packet.byteOffset+count*4,first))
+      if(first===count)return
+    }
+    const memory=this.fast.memory,need=this.arena+8*count
+    if(need>memory.buffer.byteLength){
+      memory.grow(Math.ceil((need-memory.buffer.byteLength)/65536)+16)
+      this.refreshBuffers()
+    }
+    const temp=new Uint32Array(memory.buffer,this.arena,2*count)
+    if(first){
+      temp.set(packet.subarray(first,count),first)
+      temp.set(packet.subarray(count+first,2*count),count+first)
+    }else temp.set(packet.subarray(0,2*count))
+    this.fast.composite(this.arena,count,first)
   }
   actors(view){
     const inv=view.camera.matrixWorldInverse
@@ -383,8 +398,17 @@ export class Software {
     // Blend partially covered wires over the complete opaque scene,
     // including any character visible behind the wire.
     if(view.env.wires)this.cables(view.env.wires.geometry,inv)
-    for(let i=0;i<view.shadows.count;i++){
-      view.shadows.getMatrixAt(i,this.matrix)
+    for(const a of view.people){
+      if(a.shadowSlot<0)continue
+      view.shadows.getMatrixAt(a.shadowSlot,this.matrix)
+      if(this.fast&&view.quality!=='low'&&a.root.visible&&a.level<2){
+        const p=a.root.position,range2=view.camera.position.distanceToSquared(p)
+        const grid=this.receiver??=new T.Mesh(new T.PlaneGeometry(1,1,2,5))
+        if(range2<81&&projectShadow(this.fast,a,this.matrix,this.sunlight(p.x,p.z),grid,range2)){
+          this.raster(grid,inv,SILHOUETTE,0)
+          continue
+        }
+      }
       this.raster(view.shadows,inv,SHADOW,0,this.matrix)
     }
     for(let i=0;i<view.contacts.count;i++){
@@ -574,7 +598,7 @@ export class Software {
     const w=this.w,h=this.h,cx=this.cx,cy=this.cy,f=this.f,near=this.near
     this.info.render.calls++
     this.info.render.triangles+=l/3
-    const batched=this.fast&&(mode<=TUFT||mode===SCRUB)&&idx&&(mode!==FLAT||colors)
+    const batched=this.fast&&((mode>=FLAT&&mode<=TUFT)||mode===SCRUB)&&idx&&(mode!==FLAT||colors)
     let data=this.cache.get(g)
     if(!data){
       data=batched?{}:{x:new Float32Array(n),y:new Float32Array(n),z:new Float32Array(n),u:new Float32Array(n),v:new Float32Array(n),flag:new Uint8Array(n)}

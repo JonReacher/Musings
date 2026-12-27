@@ -9,10 +9,29 @@ import {fieldAtlas} from './field-atlas.js'
 import {muzzleFlash} from './flash.js'
 
 let shared
+function unpack(bytes,laptop){
+  shared=decodeUniform(bytes,{laptop,shared:false,filtered:true})
+  shared.laptop=laptop
+}
+
+// Start decoding the embedded model and its JPEG in the menu. Deployment
+// never waits for this stream. A quick start or an older browser uses
+// the synchronous path below, which also handles switching renderers.
+export async function prepareOutfit(settings){
+  if(shared||typeof DecompressionStream!=='function')return
+  let raw
+  try{
+    const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
+    raw=await new Response(stream).arrayBuffer()
+  }catch{return}
+  if(shared)return
+  unpack(new Uint8Array(raw),settings.backend==='cpu')
+  fieldAtlas(shared.atlas)
+}
+
 function uniform(laptop){
   if(!shared||shared.laptop&&!laptop){
-    shared=decodeUniform(inflateSync(compressed),{laptop,shared:false})
-    shared.laptop=laptop
+    unpack(inflateSync(compressed),laptop)
   }else if(laptop&&!shared.laptop){
     const lighter=rig=>({...rig,lods:[compactMesh(rig.lods[0]),...rig.lods.slice(1)]})
     shared={...lighter(shared),scout:lighter(shared.scout),laptop:true}

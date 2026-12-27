@@ -397,13 +397,37 @@ test('split rows keep foreground depth, bring in sky, handle odd tails and stop 
       depth[i]=i%3===2?2:0
     }
     const below=rgb.slice(split)
-    wasm.composite(end,split)
+    wasm.composite(end,split,0)
     assert.deepEqual(rgb.slice(split),below)
     for(let i=0;i<split;i++){
       assert.equal(rgb[i],i%3===2?blank:incoming[i])
       assert.equal(depth[i],i%3)
     }
     wasm.init(width,height)
+  }
+  compare()
+})
+
+test('worker merge skips the clear prefix and preserves foreground at any packet offset',()=>{
+  const n=width*3
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    const incoming=new Uint32Array(mem,end,n),z=new Float32Array(mem,end+n*4,n)
+    for(let i=0;i<n;i++){
+      incoming[i]=0xff314a00+i
+      z[i]=i%2
+    }
+    for(const first of [0,1,15,16,17,31,32,n-1,n]){
+      rgb.fill(blank);depth.fill(0)
+      depth[first]=2 // At n this is the first pixel below the split.
+      for(let i=first+1;i<n;i++)depth[i]=z[i] // Worker wins ties, including sky.
+      assert.equal(wasm.cleanPrefix(n),first)
+      wasm.composite(end,n,first)
+      for(let i=0;i<=n;i++){
+        const copied=i>first&&i<n
+        assert.equal(rgb[i],copied?incoming[i]:blank)
+        assert.equal(depth[i],copied?z[i]:i===first?2:0)
+      }
+    }
   }
   compare()
 })
@@ -558,6 +582,33 @@ test('operator and first-person lighting agree across SIMD lanes, rotated normal
     }
     compare()
   }
+})
+
+test('a projected silhouette blends once per pixel, respects foreground depth and clears between actors',()=>{
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const p=wasm.shadowAddress()
+    new Float32Array(mem,p,8).set([16,16,48,16,48,112,16,112])
+    // A second triangle on top of the first must not darken it twice.
+    new Uint16Array(mem,p+32,9).set([0,1,2,2,3,0,0,1,2])
+    wasm.castShadow(4,9,90,0,0,0,0,0)
+    const sample=(u,v)=>{
+      rgb.fill(0xffffffff)
+      depth.fill(0);depth[2]=2
+      const before=depth.slice()
+      wasm.triangle(-1,0,0,0,1,u,v,32,0,1,u,v,0,32,1,u,v)
+      assert.equal(rgb[2],0xffffffff)
+      assert.deepEqual(depth,before)
+      return rgb[0]&255
+    }
+    assert.equal(sample(.5,.5),165)
+    assert.equal(sample(.67,.3),165)
+    assert.equal(sample(.25,.5),210)
+    assert.equal(sample(.1,.5),255)
+    assert.equal(sample(1,1),255)
+    wasm.castShadow(4,0,0,0,0,0,0,0)
+    assert.equal(sample(.5,.5),255)
+  }
+  compare()
 })
 
 test('operator atlas samples truncate fractional texels and clamp to the page',()=>{

@@ -12,8 +12,10 @@ const phase=t=>t-Math.floor(t)
 const approach=(x,target,step)=>x+clamp(target-x,-step,step)
 const {sin,cos}=Math
 
+const contact=()=>({point:new Vector3(),from:new Vector3()})
 export function resetMotion(a,id){
   Object.assign(a,{level:-1,elapsed:0,step:phase(id*.59),clip:'',lastTime:-1,
+    feet:{left:contact(),right:contact(),placed:false,changing:false,walking:false},
     x:0,z:0,yaw:0,dx:0,dz:-1,heading:0,pivot:1,pivotTo:0,atRest:false,
     move:0,speed:0,low:0,raise:0,hipFire:0,pitch:0,aimUntil:0,flash:0,recoil:0,discharge:0,flare:0,
     fall:0,dead:0,work:0,rescue:0,optics:0,landing:0,lift:0,jump:0,unarmed:0,relaxed:0,
@@ -33,6 +35,34 @@ function aimPitch(a,u){
   if(!u.aim||!target)return u.pitch||0
   const dy=height(target.x,target.z)+eye(target)-.26-height(u.x,u.z)-eye(u)
   return Math.atan2(dy,dist(u,target))
+}
+
+// Keep the last contact frame even if a halt is interrupted. Recover the
+// airborne boot first and allow a little double support between steps.
+function changeStep(a,low,starting){
+  const feet=a.feet,{left,right}=feet
+  feet.changing=true
+  feet.ox=feet.x;feet.oz=feet.z;feet.startYaw=feet.yaw
+  feet.time=feet.travel=0
+  feet.fade=1
+  const air=left.point.y-right.point.y
+  const lead=Math.abs(a.dx)>.52?a.dx>0:a.dz<=0
+  const swing=Math.abs(air)>.006?air<0:starting?lead:a.step<.5
+  feet.first=swing?right:left
+  const second=swing?left:right
+  for(let i=0;i<2;i++){
+    const f=i?second:feet.first
+    f.from.copy(f.point)
+    f.takeoff=f.pitch;f.angle=f.turn
+    f.begin=i?feet.first.end+.012:0
+    const goal=f===right?.162+(low?.635:0):-.173
+    f.distance=Math.hypot(f.point.x+(f===right?-.163:.163),f.point.z-goal)
+    f.end=f.begin+.15+Math.min(.13,.135*f.distance)
+  }
+  feet.offset=low?.18*Math.abs(a.dx):.155/a.stride
+  if(starting)a.step=(swing?0:.5)+feet.offset
+  feet.start=starting
+  feet.low=low
 }
 
 // Advance even when skipping a distant mesh update. In particular, starting
@@ -79,7 +109,7 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
   a.optics=approach(a.optics,+(active&&!tending&&!u.reload&&!u.vault&&!!u.zoom),change*3.8)
   a.fall=approach(a.fall,+!active,change*(active?1.15:1.42))
   a.dead=approach(a.dead,+!!u.dead,change*2)
-  const starting=walking&&!a.move
+  const feet=a.feet,starting=walking&&!a.move
   a.move=approach(a.move,+walking,change*(walking?4.6:3.4))
   a.unarmed=approach(a.unarmed,+(u.side===3&&!a.sim?.saved),change*2.5)
   const action=cut?1:1-Math.exp(-dt*35)
@@ -111,16 +141,32 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
       const turn=starting?1:1-Math.exp(-dt*6.4)
       a.dx=lerp(a.dx,(vx*c+vz*s)/d,turn)
       a.dz=lerp(a.dz,(vz*c-vx*s)/d,turn)
-      // Begin on the foot that's already in front. Keep the same phase
-      // when changing gait or reversing mid-stride.
-      if(starting)a.step=phase((a.dz>.12?.49:0)+.048*a.step)
     }
   }
   const depth=smooth(a.low)
   const slow=1.05+.188*Math.min(a.speed,2.75),fast=1.09+.36*a.speed
   a.stride=lerp(fast,slow,depth)*(1-(.22+.134*depth)*Math.abs(a.dx))
   a.run=ease(1.95,4.7,a.speed)*(1-depth)
-  if(walking&&!cut)a.step=phase(a.step+Math.min(d,dt*8.5)/(a.stride*a.root.scale.x))
+  const interrupt=!active||tending||u.melee||u.vault
+  const retarget=feet.changing&&!walking&&feet.low!==low
+  if(cut)feet.placed=feet.changing=false
+  else if(feet.placed&&(feet.walking!==walking||retarget)&&(!interrupt||feet.changing))changeStep(a,low,starting)
+  feet.walking=walking
+  const progress=walking&&!cut?Math.min(d,dt*8.5)/(a.stride*a.root.scale.x):0
+  if(progress)a.step=phase(a.step+progress)
+  if(feet.changing){
+    // Transform the stored footprints back into the moving actor's frame.
+    feet.time+=dt;feet.travel+=progress||(walking?dt*a.speed/(a.stride*a.root.scale.x):0)
+    const dx=feet.ox-x,dz=feet.oz-z
+    feet.tx=(dx*c+dz*s)/a.root.scale.x
+    feet.tz=(dz*c-dx*s)/a.root.scale.x
+    feet.turn=diff(a.yaw,feet.startYaw)
+    feet.c=cos(feet.turn);feet.s=sin(feet.turn)
+    if(interrupt||feet.fade<1)feet.fade=Math.max(0,feet.fade-dt*4.4)
+    feet.weight=smooth(feet.fade)*(1-ease(.03,.72,Math.abs(feet.turn)))
+    const complete=walking?feet.travel>=.78||feet.time>=.91:feet.time>=Math.max(.39,feet.left.end,feet.right.end)
+    if(complete||!feet.weight)feet.changing=false
+  }
   // Small scans turn the chest over planted feet. Larger changes of
   // direction step the boots around in sequence, following the leading foot.
   if(walking){
@@ -202,6 +248,10 @@ function terrain(a,flat){
 // displacement, including strafes, backing up and slow tactical movement.
 function foot(a,body,j,side,low,move,run,roll,advance){
   const t=phase(a.step+(side>0?.5:0)),rear=side>0
+  const feet=a.feet,boot=rear?feet.right:feet.left
+  const settle=feet.changing&&!feet.walking?feet.weight:0
+  move*=1-settle
+  run*=1-settle
   const lateral=Math.abs(a.dx)
   // A low step briefly overlaps the opposite plant.
   const duty=lerp(Math.min(.56,(.8-.484*lateral)/a.stride),.516,low)
@@ -217,7 +267,8 @@ function foot(a,body,j,side,low,move,run,roll,advance){
   const pivot=unit(a.pivot*2-(turn*side<0?1:0))
   const yaw=diff(a.yaw,a.heading)-turn*smooth(pivot)
   const turnLift=sin(pivot*Math.PI)**2
-  const set=rear?ease(.05,.88,a.low):low
+  let set=rear?ease(.05,.88,a.low):low
+  if(rear&&settle)set=lerp(set,+feet.low,settle)
   // In a full sideways shuffle the boots are staggered front-to-back.
   // Allow the trailing foot closer in to avoid an exaggerated split.
   const sideStep=low*ease(.89,.995,lateral)
@@ -246,9 +297,36 @@ function foot(a,body,j,side,low,move,run,roll,advance){
     raise+=tuck*(rear?.21:.43)
     pitch=lerp(pitch,rear?-1.03:-.29,tuck)
   }
-  const sole=body.bind[j].y,tip=pitch<0?-.226:.094
   v.set(x,raise,z).applyAxisAngle(up,yaw)
-  const toeYaw=yaw-side*.13-.24*a.dx*move
+  let toeYaw=yaw-side*.13-.24*a.dx*move
+  if(feet.changing){
+    const {from}=boot,first=boot===feet.first
+    const step=Math.max(feet.travel,feet.time*.86)
+    // At launch, roll off the support toe on gait time. A sidestep
+    // releases some of that hold to keep the knees from crossing.
+    let release=ease(boot.begin,boot.end,feet.time),follow=1
+    if(feet.walking){
+      release=first?ease(0,.14,step):ease(duty-.023,duty+.24,step+feet.offset)
+      if(!feet.start)release=ease(0,.111,feet.time)
+      follow=feet.start&&!first?1-.71*ease(.1,.51,lateral):0
+    }
+    const hold=(1-release)*feet.weight*(1-roll)
+    v.x=lerp(v.x,feet.tx*follow+from.x*feet.c+from.z*feet.s,hold)
+    v.z=lerp(v.z,feet.tz*follow+from.z*feet.c-from.x*feet.s,hold)
+    toeYaw+=diff(boot.angle+feet.turn,toeYaw)*hold
+    if(feet.walking){
+      const blend=1-ease(0,.14,step)
+      v.y=lerp(v.y,from.y,blend)
+      pitch=lerp(pitch,boot.takeoff,blend)
+    }else{
+      // Land the swinging foot before lifting the supporting one.
+      const start=first?from.y:from.y*(1-ease(0,.08,feet.time))
+      v.y=lerp(v.y,start,hold)+Math.min(.091,boot.distance*.15)*sin(release*Math.PI)*feet.weight
+      pitch=lerp(pitch,boot.takeoff,hold)
+    }
+  }
+  boot.point.copy(v);boot.pitch=pitch;boot.turn=toeYaw
+  const sole=body.bind[j].y,tip=pitch<0?-.226:.094
   w.set(0,sole,-tip).applyQuaternion(angles(q,pitch,toeYaw,0))
   w.add(dir.set(0,0,tip).applyAxisAngle(up,toeYaw))
   // Tilt the sole around its contact point, without moving that point
@@ -269,14 +347,19 @@ function legs(a,body,low,move,run,work,roll,cycle){
   const advance=low*ease(.5,.95,-a.dz)
   foot(a,body,16,-1,low,move,run,roll,advance)
   foot(a,body,20,1,low,move,run,roll,advance)
+  const feet=a.feet
+  feet.placed=true;feet.x=a.x;feet.z=a.z;feet.yaw=a.yaw
   const drop=ease(0,.72,a.fall)
   const breathe=.003*sin(cycle)
   const sway=sin(TAU*a.step)*move
   let hips=lerp(.972,.715,low)-work*.085+breathe
   hips+=move*(-.021-.052*run+.047*low+.031*advance+(.016+run*.017-.01*low)*cos((a.step-.22-.135*run)*TAU*2))
   hips-=a.landing*.084+a.lunge*.085*(1-low)
+  const transfer=feet.changing?low*feet.weight*(1-move)*
+    (1-ease(.13,.64,Math.abs(position[16].z-position[20].z))):0
+  hips+=.055*transfer
   // Keep the hips over the planted boot and the sight picture level.
-  const shift=.013+.252*low+.071*run-(.005*low+.003*advance)*move-.086*a.pitch-.125*a.lunge*(1-low)
+  const shift=.013+.252*low+.071*run-(.005*low+.003*advance)*move-.086*a.pitch-.125*a.lunge*(1-low)-.092*transfer
   position[0].set(-.012-.035*low*(1-move)-(.024+.012*low)*sway,lerp(hips,.225,drop),shift)
   // In the resting carry the weight settles on the rear leg, with a
   // small opposing bank of the shoulders. Both feet stay planted.

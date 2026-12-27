@@ -7,12 +7,33 @@ const streamTypes={5121:Uint8Array,5123:Uint16Array,5126:Float32Array}
 const counts={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}
 const srgb=c=>c<.0031308?12.92*c:1.055*Math.pow(c,1/2.4)-.055
 
-export function decodeUniform(input,{laptop=false,shared=true}={}){
-  const bytes=input.byteOffset%4?new Uint8Array(input):input
+// Only the embedded copy is filtered. The exporter writes one packed
+// attribute per view, plus two alternate 16-bit index buffers in extras.
+// Leave the JPEG, skeleton and padding intact.
+export function geometryStreams(doc,visit){
+  const {accessors,bufferViews,meshes}=doc
+  for(const a of accessors){
+    const v=bufferViews[a.bufferView]
+    if(v.target)visit(v,v.byteLength/a.count)
+  }
+  for(const m of meshes)if(m.extras?.laptop!==undefined)visit(bufferViews[m.extras.laptop],2)
+}
+
+export function decodeUniform(input,{laptop=false,shared=true,filtered=false}={}){
+  const bytes=filtered||input.byteOffset%4?new Uint8Array(input):input
   const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   if(view.getUint32(0,true)!==0x46546c67||view.getUint32(8,true)!==bytes.length)throw Error('Invalid uniform file')
   const end=20+view.getUint32(12,true)
   const doc=JSON.parse(new TextDecoder().decode(bytes.subarray(20,end)))
+  if(filtered)geometryStreams(doc,({byteOffset=0,byteLength},stride)=>{
+    // Reassemble interleaved components from separate byte-delta planes.
+    const start=end+8+byteOffset
+    let k=start
+    for(let c=0;c<stride;c++){
+      let value=0
+      for(let i=start+c;i<start+byteLength;i+=stride)bytes[i]=value+=input[k++]
+    }
+  })
   const {accessors,bufferViews,nodes,meshes,skins,asset}=doc
   const offset=i=>bytes.byteOffset+end+8+(bufferViews[i].byteOffset||0)
   const stream=i=>{

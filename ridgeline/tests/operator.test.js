@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {deflateRawSync,inflateRawSync} from 'node:zlib'
 import * as T from 'three'
-import {packUniform} from '../pack-uniform.mjs'
+import {packUniform,filterUniform} from '../pack-uniform.mjs'
 import {decodeUniform,compactMesh,dress,fabric,skin} from '../src/rig.js'
 import {populateIdentity} from '../src/identity.js'
-import {createContacts,addContacts,castOperators} from '../src/actor-shadows.js'
+import {createContacts,addContacts,castOperators,projectShadow} from '../src/actor-shadows.js'
 import {sunUniforms} from '../src/sun.js'
+import {height} from '../src/world.js'
 
 const file=readFileSync(new URL('../assets/alpine-soldier.glb',import.meta.url))
 const header=bytes=>JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)))
@@ -110,6 +112,13 @@ test('packed stream keeps all field vertices and only references authored vertic
   assert.equal(header(bytes).animations,undefined)
   assert(bytes.length<file.length)
   const full=decodeUniform(bytes,{shared:false}),fast=decodeUniform(bytes,{laptop:true,shared:false})
+  const payload=deflateRawSync(filterUniform(bytes),{level:9})
+  assert(payload.length<.85*deflateRawSync(bytes,{level:9}).length)
+  const encoded=Buffer.concat([Buffer.alloc(3),inflateRawSync(payload)]).subarray(3)
+  const restored=decodeUniform(encoded,{filtered:true})
+  assert.deepEqual(Buffer.from(restored.lods[0].dyes.buffer),bytes)
+  assert.deepEqual(restored,full)
+  assert.deepEqual(decodeUniform(encoded,{filtered:true,laptop:true}),fast)
   for(const [gpu,cpu] of [[full,fast],[full.scout,fast.scout]]){
     assert.notEqual(gpu.lods[0].laptopIndices.buffer,bytes.buffer)
     assert.deepEqual(compactMesh(gpu.lods[0]),cpu.lods[0])
@@ -238,6 +247,34 @@ test('the boot shadow follows the contacting end of the sole and vanishes in the
   addContacts(feet,a,ground)
   assert.equal(feet.count,0)
   feet.geometry.dispose();feet.material.dispose();feet.dispose()
+})
+
+test('software shadow masks follow the terrain and fade to contact without touching the sky texture',()=>{
+  const grid=new T.Mesh(new T.PlaneGeometry(1,1,2,5))
+  const buffer=new ArrayBuffer(65536),start=7168+16384
+  for(const source of [rig,rig.scout]){
+    const low=source.lods[2],actor={root:new T.Group(),palette:identity(),rig:source}
+    let projected
+    const kernel={memory:{buffer},shadowAddress:()=>start,castShadow(...args){projected=args}}
+    actor.root.position.set(9,height(9,25),25)
+    const floor=()=>new T.Matrix4().makeTranslation(9,actor.root.position.y+.065,25)
+    for(const range of [2,6,9]){
+      actor.root.rotation.y=range
+      assert(projectShadow(kernel,actor,floor(),1,grid,range**2))
+      const [n,indices,alpha,contact]=projected
+      assert.equal(n,low.position.length/3)
+      assert.equal(indices,low.indices.length)
+      assert.equal(alpha===0,range===9)
+      assert(contact>0)
+      assert(new Float32Array(buffer,start,2*n).every((v,i)=>v>0&&v<(i%2?128:64)))
+      assert.deepEqual(new Uint16Array(buffer,start+8*n,indices),low.indices)
+      const p=grid.geometry.attributes.position
+      for(let i=0;i<p.count;i++)nearly(p.getY(i),height(p.getX(i),p.getZ(i))+.037)
+    }
+    kernel.shadowAddress=()=>65536-32
+    assert(!projectShadow(kernel,actor,floor(),1,grid,4))
+  }
+  grid.geometry.dispose();grid.material.dispose()
 })
 
 test('near shadows use the nearest actors, reuse depth and restore the renderer on failure',()=>{

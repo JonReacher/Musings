@@ -37,7 +37,7 @@ footer{bottom:26px;left:3.25vw;right:3.25vw;display:flex;align-items:end;justify
 .row button[aria-pressed=true]{color:var(--amber);border-color:#ffc47999}
 .row button:hover{background:#27332e}
 #pause svg,#orbit svg{width:15px;height:15px}
-#speed{min-width:72px}
+#speed,#step{min-width:72px}
 #show{position:fixed;bottom:22px;right:28px;font-size:15px;background:#101a1755;opacity:.22}
 #show:hover,#show:focus-visible{opacity:1}
 [hidden]{display:none!important}
@@ -58,7 +58,7 @@ footer{bottom:26px;left:3.25vw;right:3.25vw;display:flex;align-items:end;justify
  .actions{display:flex;gap:5px;overflow:auto;margin:0;scrollbar-width:thin;padding-bottom:3px}
  .actions button{font-size:16px;min-height:36px;justify-content:center}
  footer{bottom:16px;left:14px;right:14px;align-items:center;justify-content:center}
- .row{width:100%}.row button{flex:1;padding:0 10px;font-size:16px}#speed{min-width:50px}
+ .row{width:100%}.row button{flex:1;padding:0 10px;font-size:16px}#speed,#step{min-width:50px}
  .info{display:none}
 }
 @media(max-width:460px){.mark{display:none}h1{font-size:19px}.cam button{font-size:13px;padding:6px 8px}}

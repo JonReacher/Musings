@@ -82,9 +82,24 @@ export function tint(t:u32):void{haze=t;resetTiles()}
 export function rows(first:i32,end:i32):void{
   firstRow=first;endRow=end
 }
-export function composite(source:i32,count:i32):void{
-  const z=source+count*4
+// Worker depth wins ties, so an untouched prefix can be copied straight
+// into the framebuffer, including the sky at depth zero.
+export function cleanPrefix(count:i32):i32{
   let i=0
+  if(ASC_FEATURE_SIMD){
+    for(;i+16<=count;i+=16){
+      const p=DEPTH+(i<<2)
+      const a=v128.or(v128.load(p),v128.load(p,16))
+      const b=v128.or(v128.load(p,32),v128.load(p,48))
+      if(v128.any_true(v128.or(a,b)))break
+    }
+  }
+  while(i<count&&load<u32>(DEPTH+(i<<2))==0)i++
+  return i
+}
+export function composite(source:i32,count:i32,first:i32):void{
+  const z=source+count*4
+  let i=first*4
   if(ASC_FEATURE_SIMD){
     for(;i+16<=count*4;i+=16){
       const a=v128.load(DEPTH+i),b=v128.load(z+i)
@@ -810,6 +825,22 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
         const inv:f32=1./z
         store<u32>(RGB+i,coatedGlass(load<u32>(RGB+i),u*inv,v*inv))
       }
+    }else if(overlay&&mode==-1){
+      // Sample two adjacent pairs at the same 8-bit fractional offset.
+      // Alpha only affects colour. Keep opaque depth for later overlays.
+      for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
+        if(z<=load<f32>(DEPTH+i))continue
+        const factor:f32=16384./z
+        const x=rounded(u*factor)-128,y=rounded(v*factor*2.)-128
+        if(u32(x)>=63*256||u32(y)>=127*256)continue
+        const p=SCRATCH+((y>>8)<<6)+(x>>8)
+        const a=i32(load<u16>(p)),b=i32(load<u16>(p+64))
+        if(!(a|b))continue
+        const tx=x&255,ty=y&255
+        const l=(a&255)*(256-tx)+(a>>8)*tx
+        const h=(b&255)*(256-tx)+(b>>8)*tx
+        store<u32>(RGB+i,dim(load<u32>(RGB+i),256-((l*(256-ty)+h*ty+32768)>>16)))
+      }
     }else if(overlay&&mode==4){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
@@ -1086,4 +1117,41 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+off)*z2,x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+off)*z3)
   }
   return clipped
+}
+
+// A 64 by 128 single-channel mask fits in the page used by the sky pass.
+export function shadowAddress():i32{return SCRATCH+16384}
+export function castShadow(n:i32,count:i32,strength:i32,contact:f32,u:f32,v:f32,du:f32,dv:f32):void{
+  const p=shadowAddress(),idx=p+n*8,t=SCRATCH+8192
+  memory.fill(t,0,8192)
+  for(let i=idx;i<idx+2*count;i+=6){
+    const a=p+8*i32(load<u16>(i)),b=p+8*i32(load<u16>(i+2)),c=p+8*i32(load<u16>(i+4))
+    const ax=load<f32>(a),ay=load<f32>(a+4),bx=load<f32>(b),by=load<f32>(b+4),cx=load<f32>(c),cy=load<f32>(c+4)
+    const ia=rounded(ay),ib=rounded(by),ic=rounded(cy)
+    const lo=max(0,min(ia,min(ib,ic))),hi=min(128,max(ia,max(ib,ic)))
+    if(lo>=hi)continue
+    const ab=(bx-ax)/(by-ay),ac=(cx-ax)/(cy-ay),bc=(cx-bx)/(cy-by)
+    for(let k=lo;k<hi;k++){
+      const y=f32(k)+.5
+      const l=(ay<=y)!=(by<=y)?ax+(y-ay)*ab:bx+(y-by)*bc
+      const r=(ay<=y)!=(cy<=y)?ax+(y-ay)*ac:bx+(y-by)*bc
+      const q=rounded(l),s=rounded(r)
+      const x0=max(0,min(q,s)),x1=min(64,max(q,s))
+      for(let j=t+(k<<6)+x0;j<t+(k<<6)+x1;j++)store<u8>(j,strength)
+    }
+  }
+  // Blur the union of all triangles once, then add contact occlusion.
+  // This keeps the shadow continuous under overlapping limbs.
+  memory.fill(SCRATCH,0,8192)
+  for(let j=1;j<127;j++){
+    const y=v-(f32(j)+.5)*dv
+    for(let k=1;k<63;k++){
+      const i=(j<<6)+k,a=t+i
+      const sum=i32(load<u8>(a-65))+i32(load<u8>(a-64))+i32(load<u8>(a-63))+
+        i32(load<u8>(a-1))+i32(load<u8>(a))+i32(load<u8>(a+1))+
+        i32(load<u8>(a+63))+i32(load<u8>(a+64))+i32(load<u8>(a+65))
+      const x=u+(f32(k)+.5)*du
+      store<u8>(SCRATCH+i,max(sum/9,rounded(contact*(1.-x*x-y*y))))
+    }
+  }
 }

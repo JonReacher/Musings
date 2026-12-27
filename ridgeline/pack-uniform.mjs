@@ -2,7 +2,28 @@
 // in the downloadable GLB, and use their place in the embedded copy for
 // a leaner index stream for close-up characters on the laptop renderer.
 import {MeshoptSimplifier} from 'meshoptimizer'
-import {decodeUniform} from './src/rig.js'
+import {decodeUniform,geometryStreams} from './src/rig.js'
+
+// Adjacent vertex attributes and indices often change by only a few
+// low bits. Separate the byte lanes and store differences modulo 256
+// so deflate can compress them without quantizing or changing the GLB.
+export function filterUniform(bytes){
+  const end=20+bytes.readUInt32LE(12),doc=JSON.parse(bytes.toString('utf8',20,end))
+  const output=Buffer.from(bytes)
+  geometryStreams(doc,({byteOffset=0,byteLength},stride)=>{
+    if(!Number.isInteger(stride)||stride<=0)throw Error('Invalid uniform stride')
+    const start=end+8+byteOffset
+    let k=start
+    for(let c=0;c<stride;c++){
+      let last=0
+      for(let i=start+c;i<start+byteLength;i+=stride){
+        output[k++]=bytes[i]-last
+        last=bytes[i]
+      }
+    }
+  })
+  return output
+}
 
 async function laptopIndices(rig){
   await MeshoptSimplifier.ready

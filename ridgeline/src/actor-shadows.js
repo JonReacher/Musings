@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {direction} from './sun.js'
+import {skin} from './rig.js'
+import {height} from './world.js'
 
 // The world atlas is baked once and cannot resolve the brim of a helmet.
 // Fit a separate, small orthographic projection to the closest visible
@@ -136,4 +138,54 @@ export function addContacts(contacts,a,ground){
     sole.makeBasis(right,normal,back).setPosition(toe)
     contacts.setMatrixAt(contacts.count++,sole)
   }
+}
+
+// Software projection uses a posed copy of the smallest rig. Fit the
+// mask to the silhouette and keep the projected feet on the ground.
+const space=new T.Matrix4(),castAxis=new T.Matrix4().makeRotationY(Math.atan2(-direction.x,-direction.z))
+const node=new T.Vector3()
+const projected=new Float32Array(2048*3),scratchNormals=new Float32Array(projected.length)
+export function projectShadow(fast,a,floor,sun,ground,range2){
+  const low=a.rig.lods[2],ids=low.indices,n=low.position.length/3
+  // The silhouette, blur, xy positions and indices share the first
+  // WebAssembly page between the sky pass and the final edge filter.
+  const start=fast.shadowAddress()
+  if(n*3>projected.length||start+n*8+ids.byteLength>65536)return false
+  const xy=new Float32Array(fast.memory.buffer,start,n*2)
+  new Uint16Array(xy.buffer,start+xy.byteLength,ids.length).set(ids)
+  skin(low,a.palette,projected,scratchNormals)
+  a.root.updateMatrix()
+  // In this frame +Z lies along the projected sunlight. Shorten the
+  // low sun's reach to keep the mask local to the operator.
+  floor.multiply(castAxis)
+  const m=space.copy(floor).invert().multiply(a.root.matrix).elements
+  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
+  for(let i=0,k=0;i<xy.length;i+=2,k+=3){
+    const x=projected[k],y=projected[k+1],z=projected[k+2]
+    const h=m[1]*x+m[5]*y+m[9]*z+m[13]+.065
+    const u=xy[i]=m[0]*x+m[4]*y+m[8]*z+m[12]
+    const v=xy[i+1]=m[2]*x+m[6]*y+m[10]*z+m[14]+h*1.71
+    x0=Math.min(x0,u);x1=Math.max(x1,u)
+    z0=Math.min(z0,v);z1=Math.max(z1,v)
+  }
+  // Blend into the usual oval between 5 and 9 metres.
+  const fade=T.MathUtils.smoothstep(range2,25,81)
+  const radius=.49+.34*fade
+  x0=Math.min(x0,-radius);x1=Math.max(x1,radius)
+  z0=Math.min(z0,-radius*1.16);z1=Math.max(z1,radius*1.16)
+  const w=x1-x0+.28,d=z1-z0+.32
+  for(let i=0;i<xy.length;i+=2){
+    xy[i]=(xy[i]-x0+.14)*(64/w)
+    xy[i+1]=(z1+.16-xy[i+1])*(128/d)
+  }
+  // Bend the receiving grid along the terrain. A single plane would
+  // cut through the uphill half of a long shadow.
+  const {position,uv}=ground.geometry.attributes
+  for(let i=0;i<uv.count;i++){
+    node.set(x0-.14+uv.getX(i)*w,0,z1+.16-uv.getY(i)*d).applyMatrix4(floor)
+    position.setXYZ(i,node.x,height(node.x,node.z)+.037,node.z)
+  }
+  fast.castShadow(n,ids.length,(46+sun*57)*(1-fade),38+101*fade,
+    (x0-.14)/radius,(z1+.16)/(1.16*radius),w/(64*radius),d/(128*1.16*radius))
+  return true
 }

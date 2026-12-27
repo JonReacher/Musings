@@ -17,7 +17,7 @@ from carbine import build_carbine, cradle, MUZZLE
 from equipment import build_kit
 from glb import TYPES
 from head import build_head, build_cap, skin_texture
-from mesh import CHANNELS, Mesh, X, Y, unit, srgb
+from mesh import CHANNELS, Mesh, X, Y, frame, normals_at, srgb, unit
 from props import GEAR
 from textiles import atlas
 from uniform import build_uniform
@@ -60,16 +60,57 @@ BIND = np.array([s[2:] for s in SKELETON])
 
 
 def distance_head(mesh):
+    # Five eight-point rings from collar to brow. Mirror the right profile
+    # about the nose and nape, keeping the near rig's joint pivots.
     mesh.outfit = 'body'
-    mesh.loft([0,0,-.052], [(1.501,.074,.068,0,.036),(1.584,.066,.068,0,.027),
-                            (1.645,.074,.097,0,-.021),(1.731,.085,.109,0,-.009),
-                            (1.799,.079,.091)],np.repeat([3,4,5,5,5],7),'skin',0xa97d65,sides=7)
-    mesh.outfit = 'kit'
-    mesh.loft([0,0,-.051],[(1.72,.109,.134),(1.797,.116,.135),(1.861,.07,.09)],
-              5,'camo',sides=7)
-    mesh.outfit = 'scout'
-    mesh.loft([0,0,-.051],[(1.733,.096,.122),(1.811,.092,.113),(1.854,.056,.064)],
-              5,'cloth',0x3d423e,sides=7)
+    half = np.array([
+        [[0,1501,-84], [44,1501,-70], [71,1501,-36], [65,1501,18], [0,1501,54]],
+        [[0,1584,-87], [38,1584,-73], [62,1584,-41], [57,1584,7], [0,1584,43]],
+        [[0,1610,-165], [31,1619,-147], [64,1635,-91], [65,1641,-19], [0,1642,45]],
+        [[0,1686,-181], [31,1688,-154], [70,1687,-108], [79,1688,-22], [0,1686,58]],
+        [[0,1770,-160], [32,1770,-155], [68,1771,-115], [77,1762,-26], [0,1760,60]],
+    ], float)
+    p = np.concatenate((half, half[:, -2:0:-1]*[-1,1,1]), axis=1).reshape(-1,3)*.001
+    rings = np.arange(len(p)).reshape(-1,8)
+    a = rings[:-1].ravel()
+    b = np.roll(rings[:-1], -1, axis=1).ravel()
+    f = np.column_stack((a,a+8,b+8,a,b+8,b)).reshape(-1,3)
+    n = normals_at(p,f)
+    bones = np.repeat([3,4,5,5,5],8)
+
+    # The sideways portrait occupies sixteen triangles from jaw to brow.
+    # Share normals across the UV seam. Fade the temples into the buzz cut.
+    portrait = np.repeat((a >= 16) & np.isin(a%8, [6,7,0,1]), 2)
+    front = rings[2:, [-2,-1,0,1,2]]
+    u = [[369,397,423,397,369], [254,255,249,255,254], [110,105,104,105,110]]
+    v = [[45,206,256,306,467], [58,198,256,314,454], [101,194,256,318,411]]
+    uv = np.zeros((len(p),2))
+    uv[front] = np.stack((u,v),axis=2)/512.
+    shade = np.interp(p[:,1], [1.5,1.584,1.644,1.678,1.74], [.55,.79,.94,1.,.83])
+    shade *= 1.-.69*np.clip((p[:,2]+.099)/.069,0,1)*np.clip((p[:,1]-1.63)/.055,0,1)
+    for painted in (False,True):
+        ids, rev = np.unique(f[portrait == painted], return_inverse=True)
+        mesh.add(p[ids],rev.reshape(-1,3),bones[ids],'face' if painted else 'skin',
+                 color=None if painted else shade[ids,None]*srgb(0xb18368),
+                 normals=n[ids],uv=uv[ids] if painted else None)
+
+    # The dark rim and ear cups remain visible at a few pixels per head.
+    t = np.arange(8)*np.pi/4
+    for field in (True,False):
+        mesh.outfit = 'kit' if field else 'scout'
+        cut = 1727+25*np.cos(t) if field else 1746+11*np.cos(t)
+        width, depth = (107,134) if field else (93,126)
+        height = 1868 if field else 1856
+        rows = [(cut,1.), (cut+14,1.02), (np.full(8,1814),.95), (np.full(8,height),.59)]
+        q = np.array([np.stack((width*r*np.sin(t), y, -54-depth*r*np.cos(t)), axis=1)
+                      for y,r in rows])*.001
+        dye = np.ones(3) if field else srgb(0x3f443e)
+        tint = np.repeat([.27,1.,.97,.9],8)[:,None]*dye
+        mesh.grid(q,5,'camo' if field else 'cloth',tint,wrap=True,caps=True)
+        if field:
+            for side in (-1,1):
+                mesh.loft([0,1.696,-.041],[(.063,.074,.058),(.115,.055,.042)],5,
+                          'pad',basis=frame(side*X,Y),sides=4,turn=.78)
 
 
 def bake(parts, count):

@@ -1,5 +1,5 @@
 import {bakeUniform} from './bake-uniform.mjs'
-import {packUniform} from './pack-uniform.mjs'
+import {packUniform,filterUniform} from './pack-uniform.mjs'
 import asc from 'assemblyscript/asc'
 import * as esbuild from 'esbuild'
 import {readFile,writeFile} from 'node:fs/promises'
@@ -12,7 +12,7 @@ const uniforms={
   setup(build){
     build.onLoad({filter:/alpine-soldier\.glb$/},async a=>{
       const uniform=await packUniform(bakeUniform(await readFile(a.path)))
-      return {contents:deflateRawSync(uniform,{level:9}),loader:'binary'}
+      return {contents:deflateRawSync(filterUniform(uniform),{level:9}),loader:'binary'}
     })
   }
 }

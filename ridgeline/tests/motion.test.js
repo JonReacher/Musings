@@ -364,3 +364,51 @@ test('crouched movement rolls one foot at a time and keeps a planted sole throug
     assert(high-low<.028)
   }
 })
+
+test('a low advance pushes off a planted toe and settles one step at a time on release',()=>{
+  for(const moving of [1.35,2.25,2.65]){
+    const a=pose({crouch:true})
+    const toe=i=>sole(a,i,-.226).multiplyScalar(scale).add(new Vector3(a.x,0,a.z))
+    const plant=toe(16)
+    for(let f=1;f<=12;f++){
+      next(a,{moving,z:-moving*f/60},f/60)
+      assert(toe(16).distanceTo(plant)<.001)
+    }
+    for(const phase of [0,.23,.5,.78])for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+      const b=pose({crouch:true,moving})
+      b.dx=Math.sin(angle);b.dz=-Math.cos(angle);b.step=phase
+      advanceMotion(b,b.sim.units[0],0,0,false,0,0)
+      solvePose(b,b.sim.units[0],0,0,true)
+      for(let f=1;f<=36;f++){
+        const left=sole(b,16,-.226),right=sole(b,20,-.226)
+        next(b,{moving:0},f/60)
+        const l=sole(b,16,-.226),r=sole(b,20,-.226)
+        assert(Math.abs(Math.min(l.y,r.y))<.001)
+        assert(Math.min(l.distanceTo(left),r.distanceTo(right))<.001)
+        assert(joint(b,15).distanceTo(joint(b,19))>.2)
+      }
+      assert(sole(b,20,.094).y>.12&&joint(b,20).z-joint(b,16).z>.68)
+    }
+  }
+})
+
+test('a recovery step blends into standing, reversing, vaulting, helping or falling',()=>{
+  for(const action of ['stand','reverse','vault','medic','down']){
+    const a=pose({crouch:true,moving:2.25})
+    a.step=.5
+    solvePose(a,a.sim.units[0],0,0,true)
+    for(let f=1;f<=48;f++){
+      const t=(f-8)/60,props={moving:0}
+      if(t>0){
+        if(action==='stand')props.crouch=false
+        if(action==='reverse')Object.assign(props,{moving:2.25,z:t*2.25})
+        if(action==='vault')props.vault={elapsed:t}
+        if(action==='medic'&&f===9)a.sim.friendlies.push({reviver:0})
+        if(action==='down')props.hp=0
+      }
+      const bones=[0,5,15,16,19,20],before=bones.map(i=>joint(a,i))
+      next(a,props,f/60)
+      assert(bones.every((i,k)=>joint(a,i).distanceTo(before[k])<.14),action+' frame '+f)
+    }
+  }
+})

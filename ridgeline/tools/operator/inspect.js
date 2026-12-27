@@ -19,7 +19,7 @@ const actions=[
   ['fire','Fire'],['reload','Reload'],['optic','Optics'],['knife','Knife'],
   ['medic','First aid'],['rescue','Rescue'],['hit','Impact'],['down','Downed']
 ]
-let turn=46,tilt=10,zoom=1,focus=0,orbit=false,paused=false,speed=1,phase=0,elapsed=0
+let turn=46,tilt=10,zoom=1,focus=0,orbit=false,paused=false,speed=1,elapsed=0
 let mode='low',actor,u,live=false,dirty=true,drag=null,showUI=!testing,last=0
 const home={x:0,z:14.5},input={yaw:Math.PI,pitch:0,aim:false}
 const clean={x:-79,z:-79,lift:0,moving:0,crouch:false,pitch:0,yaw:0,hit:0,flash:0,aim:false,melee:0,zoom:0,vault:null,reload:0,sprinting:false,dead:false,hp:100,reviver:null}
@@ -48,6 +48,8 @@ function status(){
  }
  $('pause').innerHTML=paused?'<svg viewBox="0 0 18 18" fill="currentColor"><path d="M3 1 17 9 3 17Z"/></svg>Play':'<svg viewBox="0 0 18 18" fill="currentColor"><path d="M3 2H7V16H3ZM11 2H15V16H11Z"/></svg>Pause'
  $('speed').textContent=speed+'×'
+ $('speed').hidden=paused
+ $('step').hidden=!paused
  $('orbit').setAttribute('aria-pressed',String(orbit))
  all.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===focus)))
  $('screen').hidden=!showUI
@@ -62,7 +64,7 @@ function roster(who){
  $('unit').value=u.id
  resetActor(actor,u.id)
  if((u.side===3&&!basic.includes(mode))||(u.side===2&&['optic','medic','rescue'].includes(mode)))mode='ready'
- phase=elapsed=0
+ elapsed=0
  status()
 }
 function pose(key){
@@ -72,7 +74,7 @@ function pose(key){
  if(paused){
   resetActor(actor,u.id)
   elapsed=({reload:RELOAD*.47,vault:VAULT_TIME*.45,knife:KNIFE_TIME*.46,hit:.14})[key]||0
-  phase=.22
+  actor.step=.22
  }
  status()
 }
@@ -100,11 +102,12 @@ function render(dt,opts){
  const update=snap||!dt?1:1-Math.exp(-dt*12)
  if(opts){
   if(opts.unit!=null&&ids[opts.unit]!==u)roster(ids[opts.unit].id)
-  if(opts.cut){resetActor(actor,u.id);phase=0}
+  if(opts.cut){resetActor(actor,u.id);actor.step=0}
   if(opts.pose)mode=opts.pose
   turn=opts.turn??turn;tilt=opts.tilt??tilt
   focus=opts.focus??focus;zoom=opts.zoom??zoom
-  phase=opts.phase??phase;elapsed=opts.time??elapsed
+  actor.step=opts.phase??actor.step
+  elapsed=opts.time??elapsed
   if(opts.x!=null)u.x=opts.x
   if(opts.z!=null)u.z=opts.z
  }else{
@@ -116,13 +119,27 @@ function render(dt,opts){
  input.yaw=Math.PI+pan
  const elevation=tilt*Math.PI/180
  apply(elapsed)
+ if(opts?.state)Object.assign(u,opts.state)
  // Orbit only the model. Leave posture, hands and interactions to the game.
  actor.yaw=actor.heading=actor.pivotTo=yaw
  actor.pivot=1
- actor.x=u.x;actor.z=u.z
- if(u.moving&&opts?.phase==null)phase=(phase+dt*u.moving/((actor.stride||1.46)*actor.root.scale.x))%1
- actor.step=phase
- if(opts?.state)Object.assign(u,opts.state)
+ // Give the solver the travelled distance even when previewing in place.
+ // A tracking shot already moves the unit through the world.
+ if(!opts?.track){
+  const travel=opts?.phase==null?u.moving*dt:0
+  const feet=actor.feet,s=Math.sin(yaw),c=Math.cos(yaw)
+  actor.x=feet.x=u.x-s*travel
+  actor.z=feet.z=u.z+c*travel
+  feet.yaw=yaw
+  // Carry the last planted point with the moving ground. Rotating the
+  // viewer during a transition must not twist a boot or release it.
+  if(feet.changing){
+   const distance=feet.tz*actor.root.scale.x
+   feet.ox=actor.x-s*distance
+   feet.oz=actor.z+c*distance
+   feet.startYaw=yaw
+  }
+ }
  const d=opts?.distance??Math.max(1.33,4.18*v.canvas.height/800)
  const low=mode==='down'?.43:mode==='medic'||mode==='rescue'?.66:u.crouch?.735:mode==='vault'?1.05:.912
  let fx=0,fy=low,fz=0
@@ -186,6 +203,7 @@ function capture(){
 }
 $('unit').onchange=()=>roster(+$('unit').value)
 $('pause').onclick=()=>{paused=!paused;status()}
+$('step').onclick=()=>{if(paused)render(1/60)}
 $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;status()}
 $('orbit').onclick=()=>{orbit=!orbit;paused=false;status()}
 $('hide').onclick=$('show').onclick=()=>{showUI=!showUI;status()}
@@ -194,6 +212,7 @@ onresize=()=>dirty=true
 onkeydown=e=>{
  if(e.target.tagName==='SELECT'||(e.code==='Space'&&e.target.tagName==='BUTTON'&&e.target.matches(':focus-visible')))return
  if(e.key==='h'||e.key==='H')$('hide').click()
+ if(e.key==='.'&&paused)$('step').click()
  if(e.code==='Space'){e.preventDefault();$('pause').click()}
  if(e.code==='ArrowRight'||e.code==='ArrowLeft'){turn+=e.code==='ArrowRight'?15:-15;dirty=true}
 }

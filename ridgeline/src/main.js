@@ -13,6 +13,7 @@ import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrie
 import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {preload} from './landscape.js'
+import {prepareOutfit} from './infantry.js'
 import {Benchmark} from './benchmark.js'
 import {practiceMap} from './practice.js'
 
@@ -59,6 +60,7 @@ class GhostCommander {
     this.show('menu')
     this.bench.menuReady()
     preload()
+    prepareOutfit(this.settings)
     if(/^#join=/i.test(location.hash))this.visit('online')
     else if(new URLSearchParams(location.search).has('practice')){
       this.practice=practiceMap(this.original)
