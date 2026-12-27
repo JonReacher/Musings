@@ -7,6 +7,7 @@ import vectorKernel from './pixels.ts?simd'
 import {clamp,PI} from './world.js'
 import {emulated} from './performance.js'
 import {TerrainIndex} from './visibility.js'
+import {Background} from './background.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
 
@@ -96,7 +97,8 @@ export class Software {
     // existing JS path remains available when Wasm itself is unavailable.
     for(const binary of [vectorKernel,kernel]){
       try{
-        this.fast=new WebAssembly.Instance(new WebAssembly.Module(binary)).exports
+        this.module=new WebAssembly.Module(binary)
+        this.fast=new WebAssembly.Instance(this.module).exports
         this.simd=binary===vectorKernel
         break
       }catch{}
@@ -108,6 +110,7 @@ export class Software {
     this.vp=new T.Matrix4()
     this.cache=new WeakMap()
     this.renderLists={dispose:()=>{
+      this.background?.close();this.background=undefined
       this.cache=new WeakMap();this.lastCam='';this.terrainIndex=null
       // Keep the immutable panorama and photo library over mission restarts.
       this.lastImage[2]=null
@@ -121,8 +124,10 @@ export class Software {
     const canvas=this.domElement;canvas.width=w;canvas.height=h
     if(this.fast&&w<6900){
       this.rgbStart=this.fast.init(w,h)
-      // A change in resolution within the usual range needs no mesh uploads.
-      const limit=this.rgbStart+8*Math.max(w*h,960000)
+      // Keep the mesh addresses stable across adaptive steps. Reserve the
+      // second tier only above 720p, with room for aspect-ratio rounding.
+      const pixels=w*h>960000?Math.max(w*h,1920*1080+4096):960000
+      const limit=this.rgbStart+8*pixels
       if(!this.arenaStart||this.arenaStart<limit){
         this.arenaStart=this.arena=limit
         this.cache=new WeakMap()
@@ -130,6 +135,7 @@ export class Software {
       this.refreshBuffers()
       this.tri=this.fast.triangle
     }else{
+      this.background?.close();this.background=null;this.simd=false
       this.fast=null;this.depth=new Float32Array(w*h);this.cache=new WeakMap()
       delete this.tri
       this.output=this.ctx.createImageData(w,h)
@@ -137,7 +143,7 @@ export class Software {
     }
     this.baseColor=new Uint32Array(w*h);this.baseDepth=new Float32Array(w*h)
     this.colMap=new Int32Array(w);this.elevation=new Float32Array(w)
-    this.lastCam=this.previousKey='';this.moving=false
+    this.lastCam=this.previousKey='';this.moving=this.reusedScene=false
   }
   refreshBuffers(){
     // Growing Wasm memory invalidates its previous ArrayBuffer, including the
@@ -230,8 +236,19 @@ export class Software {
     const i=(clamp((512+z*5.22449)|0,0,1023)<<10)+clamp((512+x*5.22449)|0,0,1023)
     return .22+.78*((this.mask[i]>>>8)&255)/255
   }
-  renderScene(view){
+  backgroundMeshes(env,draw){
+    for(const obj of env.scenery){
+      if(!obj.visible)break
+      draw(obj,FLAT,obj.geometry.index)
+    }
+    draw(env.terrain,TERRAIN,this.terrainIndex)
+    if(this.tree)draw(env.cover.pines,FIR,env.cover.pines.geometry.index)
+    if(this.scrub&&env.cover.scrub)draw(env.cover.scrub,SCRUB,env.cover.scrub.geometry.index)
+    if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)draw(card,TUFT,card.geometry.index)
+  }
+  renderScene(view,parallel=false){
     const env=view.env
+    this.parallelFrame=false
     this.sky=pixels(env.sky.material.uniforms.skyMap.value,2048)
     this.turf=pixels(env.terrain.material.uniforms.ground.value,512)||this.missing
     this.mask=pixels(env.shadows,1024)||this.missing
@@ -259,10 +276,11 @@ export class Software {
     this.handSun=env.uniforms.handSun.value
     this.handShade=env.uniforms.handShade.value
     this.sun=sun;this.fast?.tint(this.haze)
-    const show=(mesh,mode=FLAT,kind=0)=>{
-      if(!mesh.visible||!this.frustum.intersectsObject(mesh))return
-      this.raster(mesh,inv,mode,kind)
+    if(parallel&&this.simd&&this.background===undefined&&this.sky&&this.tree&&this.surface&&this.tuft&&this.scrub&&this.turf!==this.missing){
+      try{this.background=new Background(this)}catch{this.background=null}
     }
+    const worker=parallel&&this.background?.ready?this.background:null
+    const rows=worker?Math.round(this.h*worker.share):0
     // Reuse opaque terrain, trees and scenery while only actors move.
     const cam=view.camera
     const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0].map((n,i)=>Math.round(n*(i<3?140:1300))).join('/')
@@ -272,43 +290,84 @@ export class Software {
     const moving=!!this.previousKey&&this.previousKey!==key
     const early=view.gun.visible&&this.moving&&moving&&this.lastCam!==key
     this.moving=moving;this.previousKey=key
-    if(this.lastCam===key){
+    this.reusedScene=this.lastCam===key
+    if(this.reusedScene){
+      // Upload the starting view while the player is still. This result
+      // only warms the worker, it never replaces a newer camera view.
+      if(rows&&!worker.primed)worker.submit(this,view,rows)
       this.rgb.set(this.baseColor);this.depth.set(this.baseDepth)
     }else{
       this.depth.fill(0)
       if(!this.sky)this.skybox(view.camera)
+      const terrain=this.terrainIndex??=new TerrainIndex(env.terrain.geometry)
+      terrain.update(env.blockers)
+      const task=rows&&worker.submit(this,view,rows)
+      const start=task&&performance.now()
       if(early){
         const f=this.f
         this.weapon(view,'opaque')
         this.f=f;this.near=.09
       }
-      for(const obj of env.scenery){
-        if(!obj.visible)break
-        this.raster(obj,inv,FLAT,0)
-      }
-      const terrain=this.terrainIndex??=new TerrainIndex(env.terrain.geometry)
-      terrain.update(env.blockers)
-      this.raster(env.terrain,inv,TERRAIN,0,env.terrain.matrixWorld,terrain)
-      if(this.tree)this.raster(env.cover.pines,inv,FIR,0)
-      if(this.scrub&&env.cover.scrub)this.raster(env.cover.scrub,inv,SCRUB,0)
-      if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)this.raster(card,inv,TUFT,0)
+      if(task){this.split=rows;this.fast.rows(rows,this.h)}
+      this.backgroundMeshes(env,(obj,mode,index)=>{
+        const upload=task&&!this.cache.has(obj.geometry)
+        if(upload){this.split=0;this.fast.rows(0,this.h)}
+        this.raster(obj,inv,mode,0,obj.matrixWorld,index)
+        if(upload){this.split=rows;this.fast.rows(rows,this.h)}
+      })
       if(this.sky)this.skybox(view.camera)
-      if(env.wires)this.cables(env.wires.geometry,inv)
-      if(!early){
-        this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
-        if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
+      if(task){
+        this.split=0;this.fast.rows(0,this.h)
+        // During a turn the actors can draw into the foreground depth
+        // buffer now. A still view needs a clean backdrop for later reuse.
+        if(early)this.actors(view)
+        worker.draw=performance.now()-start
+        const frame=view.frame,buffer=this.output,sim=view.sim
+        return task.then(packet=>{
+          if(view.frame!==frame||view.sim!==sim||view.env!==env||this.output!==buffer)return
+          if(!packet){
+            this.clear();this.lastCam=''
+            return this.renderScene(view,false)
+          }
+          const memory=this.fast.memory,n=this.w*rows*2
+          const need=this.arena+n*4
+          if(need>memory.buffer.byteLength){
+            memory.grow(Math.ceil((need-memory.buffer.byteLength)/65536)+16)
+            this.refreshBuffers()
+          }
+          new Uint32Array(memory.buffer,this.arena,n).set(packet.subarray(0,n))
+          this.fast.composite(this.arena,this.w*rows)
+          this.parallelFrame=true
+          this.foreground(view,early,key)
+        })
       }
     }
+    this.foreground(view,early,key)
+  }
+  actors(view){
+    const inv=view.camera.matrixWorldInverse
     for(const p of view.people){
       if(!p.root.visible||this.hidden(p.root,inv))continue
       p.root.updateMatrixWorld()
-      p.root.traverseVisible(mesh=>{if(mesh.isMesh)show(mesh,FLAT,1)})
+      p.root.traverseVisible(mesh=>{if(mesh.isMesh&&this.frustum.intersectsObject(mesh))this.raster(mesh,inv,FLAT,1)})
     }
+  }
+  foreground(view,early,key){
+    if(!early&&!this.reusedScene){
+      this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
+      if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
+    }
+    if(!early||!this.parallelFrame)this.actors(view)
+    const inv=view.camera.matrixWorldInverse
+    // Blend partially covered wires over the complete opaque scene,
+    // including any character visible behind the wire.
+    if(view.env.wires)this.cables(view.env.wires.geometry,inv)
     for(let i=0;i<view.shadows.count;i++){
       view.shadows.getMatrixAt(i,this.matrix)
       this.raster(view.shadows,inv,SHADOW,0,this.matrix)
     }
-    if(view.beacon.visible)show(view.beacon.children[0])
+    const beacon=view.beacon.children[0]
+    if(view.beacon.visible&&beacon.visible&&this.frustum.intersectsObject(beacon))this.raster(beacon,inv,FLAT,0)
     const lines=view.tracer.drawRange.count
     if(lines)this.tracers(view,lines)
     if(view.gun.visible){
@@ -318,7 +377,7 @@ export class Software {
     this.finish()
   }
   // Scan along the major axis of each span and blend the length covered
-  // in the other axis. Like the sky, the result is part of the still cache.
+  // in the other axis.
   cables(geometry,inv){
     const {w,h,cx,cy,f,near,rgb,depth}=this
     const p=geometry.attributes.position,indices=geometry.index.array
@@ -422,6 +481,8 @@ export class Software {
       if(data.stops)new Uint32Array(mem.buffer,lighting,data.stops.length).set(data.stops)
       if(kind)new Float32Array(mem.buffer,colors,n*3).set(attrs.color.array)
       this.arena=end;data.start=start
+      data.end=end;data.indices=indices
+      data.grain=grain?grainStart:0;data.lighting=data.stops?lighting:0
     }
     if(data.indexVersion!==index.version){
       new Uint32Array(mem.buffer,indices,index.count).set(index.count===index.array.length?index.array:index.array.subarray(0,index.count))
@@ -539,6 +600,7 @@ export class Software {
     const illumination=kind===1?this.sunlight(model.elements[12],model.elements[14]):this.handShade
     const sun=kind===2?this.handSun:SUN
     if(batched){
+      if(this.split)this.fast.rows(0,this.h)
       for(const j of clippedFaces){
         const clipped=clip([point(idx[j]),point(idx[j+1]),point(idx[j+2])],near,cx,cy,f)
         const corner=idx[j]*3
@@ -550,6 +612,7 @@ export class Software {
           this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
         }
       }
+      if(this.split)this.fast.rows(this.split,this.h)
       return
     }
     for(let j=0;j<l;j+=3){

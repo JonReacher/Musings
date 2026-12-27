@@ -65,13 +65,15 @@ Open **Mission Editor**. Edit the village or start a new map, place the start ma
 
 ## Graphics
 
-For a sharp picture on a 1080p laptop, select **High · Fast**, **Automatic**, then turn off **Adaptive resolution**. Both renderers allow up to 1920 × 1080 pixels in this preset. The game preserves the window aspect ratio and keeps the same resolution if WebGL stalls. The test link with `?profile=native` selects these settings and shows FPS at launch. Opening it leaves your saved settings intact.
+If WebGL freezes or the picture gets blurry while turning, open the game with `?profile=laptop`. This selects **High · Fast**, **Software** and **Adaptive resolution**. It skips WebGL entirely. At 16:9 the WebAssembly renderer starts at 896 × 504, then adjusts the picture using the cost of redrawing the scene in motion. On supported browsers a second thread helps draw the same frame. The HUD stays at display resolution.
+
+For a fixed-resolution comparison, open `?profile=native`. It selects **High · Fast** and **Automatic** with adaptation off. Both renderers allow up to 1920 × 1080 pixels. The game preserves the window aspect ratio and keeps the same resolution if WebGL stalls. Both trial links show FPS and leave your saved preferences intact unless you explicitly change an option.
 
 **High** keeps more detailed shading in WebGL and allows up to 720p in Software. **Balanced** with adaptation enabled trades resolution for frame rate. **Performance** also reduces vegetation range and shadow detail. Selecting **WebGL 2** with adaptation off forces WebGL even when the browser emulates it. Renderer changes apply on your next deployment.
 
 From the main menu, open **Settings**, then **Run 60 s benchmark**. Let the route finish with the tab in front. Choose **Copy results** or **Save JSON**. **Camera views** opens the three fixed inspection angles. Use **Hide UI** and click anywhere to restore the controls. During play press **F3**, stand still for a few seconds, then walk, turn and aim. The overlay compares the two rates using the last 15 seconds of play. Counts in parentheses show how many frames went into each rate.
 
-To compare builds on a laptop, start each one in a fresh tab at the same window size with **Automatic**, **Balanced** and **Adaptive resolution**. Check the slowest ten seconds and the median pixel count alongside average FPS. The report says when WebGL switched to software and names the driver if the browser exposes it. For a comparison that keeps the renderer and pixel count fixed, select **Software** and turn adaptation off in both builds. Restore your usual settings after the test.
+To compare builds, use the same viewport, renderer, quality and adaptation settings in fresh tabs. Check **Moving or aiming**, **Slowest 10 s** and the median resolution alongside the overall FPS. The report says when WebGL switched to Software and names the driver if the browser exposes it. To keep the pixel count fixed, select **Software** and turn adaptation off in both builds.
 
 In an editor playtest, pause and choose **Save stats** to download performance data for the current map. The report includes recent frame times and approximate camera positions so you can revisit expensive views. It stays on your device.
 

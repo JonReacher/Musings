@@ -3,6 +3,72 @@ import assert from 'node:assert/strict'
 import {FrameBudget,emulated,renderScale,pixels} from '../src/performance.js'
 
 const settings={quality:'medium',backend:'auto',adaptive:true}
+const laptop={quality:'native',backend:'cpu',adaptive:true}
+test('adaptive High · Fast starts at a playable area and sizes for movement, not a cached view',()=>{
+  const b=new FrameBudget()
+  const width=()=>Math.round(b.factor*1920)
+  const run=(n,ms,cost,reuse=false)=>{for(let i=0;i<n;i++)b.sample(ms/1000,cost,laptop,true,true,reuse)}
+  b.configure(laptop,true,true)
+  assert.equal(width(),896)
+  for(const [w,h] of [[1920,1080],[1920,974],[900,1600]]){
+    const scale=renderScale(w,h,1,pixels.software.native,b.factor)
+    assert(Math.abs(w*h*scale*scale-451584)<.01)
+  }
+  assert.equal(renderScale(720,360,1,pixels.software.native,b.factor),1)
+  run(500,16,4,true)
+  assert.equal(width(),896)
+  run(1,1700,120)
+  run(250,33.33,25)
+  assert.equal(width(),896)
+  run(80,38,31)
+  assert.equal(width(),832)
+  run(300,28.57,25)
+  assert.equal(width(),832)
+  run(150,32,22)
+  assert.equal(width(),896)
+  // A short glimpse at the sky between buildings cannot raise the budget.
+  run(65,16.67,12)
+  assert.equal(width(),896)
+  run(240,16.67,10)
+  assert(width()>896)
+  const moving=width()
+  run(2400,16,2,true)
+  assert.equal(width(),moving)
+  b.sample(.033,20,{...laptop,adaptive:false},true)
+  assert.equal(b.factor,1)
+})
+test('High · Fast preserves detail through brief pressure and recovers from sustained overload',()=>{
+  const b=new FrameBudget()
+  const run=(n,ms,cost)=>{for(let i=0;i<n;i++)b.sample(ms/1000,cost,laptop,true)}
+  run(20,50,43)
+  assert.equal(Math.round(b.factor*1920),832)
+  run(150,50,43)
+  assert.equal(Math.round(b.factor*1920),512)
+  run(300,33.33,22)
+  assert.equal(Math.round(b.factor*1920),896)
+  run(1600,16.67,8)
+  assert.equal(b.factor,1)
+  b.reset()
+  b.sample(.02,6,{...laptop,backend:'auto'},false)
+  assert.equal(b.factor,1)
+  b.sample(.02,6,laptop,true)
+  assert.equal(Math.round(b.factor*1920),896)
+  b.sample(.02,6,settings,true)
+  assert.equal(b.factor,1)
+})
+test('High · Fast accounts for slow presentation and for disabled WebAssembly',()=>{
+  const b=new FrameBudget()
+  for(let i=0;i<90;i++)b.sample(.045,29,laptop,true,true)
+  assert.equal(Math.round(b.factor*1920),832)
+  b.configure(laptop,true,false)
+  assert.equal(Math.round(b.factor*1920),512)
+  for(let i=0;i<200;i++)b.sample(1/60,7,laptop,true,false,true)
+  assert.equal(Math.round(b.factor*1920),512)
+  for(let i=0;i<80;i++)b.sample(.05,45,laptop,true,false)
+  assert.equal(Math.round(b.factor*1920),384)
+  b.sample(.05,45,{...laptop,adaptive:false},true,false)
+  assert.equal(b.factor,1)
+})
 test('High · Fast holds native laptop resolution across an automatic renderer switch',()=>{
   const s={...settings,quality:'native',adaptive:false}
   const b=new FrameBudget(true)

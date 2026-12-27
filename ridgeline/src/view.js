@@ -139,9 +139,14 @@ export class View {
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
     const k=PRESETS[this.settings?.quality]?this.settings.quality:'medium'
     if(k!==this.quality)this.budget.reset()
+    this.budget.configure(this.settings,this.renderer.software,!!this.renderer.fast)
     const budget=(this.renderer.software?pixels.software:pixels.webgl)[k]
     const scale=renderScale(w,h,devicePixelRatio,budget,this.budget.factor)
     if(!force&&w===this.w&&h===this.h&&Math.abs(scale-this.scale)<.008&&k===this.quality)return
+    if(k!=='native'&&this.renderer.background){
+      this.renderer.background.close()
+      this.renderer.background=undefined
+    }
     this.quality=k;this.scale=scale;this.w=w;this.h=h
     if(!this.renderer.software&&this.env){
       const env=this.env,fast=k==='native'
@@ -186,7 +191,7 @@ export class View {
       mesh.prevX=u.x;mesh.prevZ=u.z
     }
   }
-  render(elapsed,input,swayX=0,swayY=0,alpha=1){
+  render(elapsed,input,swayX=0,swayY=0,alpha=1,parallel=false){
     const dt=Math.min(.2,elapsed)
     if(!this.sim)return
     this.frame++
@@ -200,7 +205,7 @@ export class View {
     }
     const hasWasm=this.renderer.software?!!this.renderer.fast:typeof WebAssembly!=='undefined'
     if(this.lost&&!this.renderer.software)this.useSoftware('WebGL context lost')
-    else if(this.budget.sample(elapsed,this.drawMs,this.settings,this.renderer.software,hasWasm)){
+    else if(this.budget.sample(elapsed,this.drawMs,this.settings,this.renderer.software,hasWasm,this.renderer.reusedScene)){
       this.useSoftware('Sustained WebGL stalls')
     }
     const started=performance.now()
@@ -282,7 +287,9 @@ export class View {
     this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height)
     this.renderer.clear()
     if(this.renderer.software){
-      this.renderer.renderScene(this);this.drawMs=performance.now()-started
+      const job=this.renderer.renderScene(this,parallel&&this.quality==='native'&&navigator.hardwareConcurrency>=4)
+      if(job)return job.then(()=>{if(this.sim===sim)this.drawMs=performance.now()-started})
+      this.drawMs=performance.now()-started
       return
     }
     if(alive){

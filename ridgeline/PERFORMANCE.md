@@ -1,6 +1,45 @@
 # Ghost Commander performance audit
 
-## Full-resolution laptop test
+## Testing motion on laptops that stall in WebGL
+
+Open `?profile=laptop` or select **High · Fast**, **Software** and **Adaptive resolution**. This avoids the initial WebGL probe. The profile changes only this session. Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.
+
+The reference laptop's Automatic run switched to WebAssembly 3.05 seconds into the timed route. It averaged 32.81 FPS, with 21.11 FPS in the slowest ten seconds and two gaps of at least one second. Its 451,584 median pixels equal 896 × 504 at 16:9. The last frame was 819 × 461. The new adaptive software preset starts at that median area and changes it in small steps based on redraws. It ignores cached scenery when deciding how much detail to add. It normally protects 832 × 468 pixels and allows a lower emergency budget under sustained overload. Dimensions here assume a 16:9 viewport large enough for the chosen budget.
+
+High · Fast uses one extra worker on browsers with WebAssembly SIMD and at least four reported logical processors. Each frame uses one camera pose. The worker draws upper scenery rows while the main thread draws the lower rows and foreground. A depth comparison combines those parts before the existing edge filter and HUD. The split adjusts to the measured cost of each part. The worker keeps its own texture and mesh data. If the browser blocks workers or a reply times out, the same renderer can draw the entire image locally. If WebAssembly itself is unavailable, adaptive JavaScript rendering starts at 512 × 288.
+
+### High · Fast measurements
+
+Each row below is a 60-second rescue in Chromium 156 on the same Linux host, at 1920 × 1080, device scale 1, Software and adaptive resolution. The earlier build is `aee9ec3`. The first two rows use Chromium’s 2× CPU slowdown. The remaining rows restrict Chromium to two virtual CPUs without slowing them down. Chromium reported two logical processors in that test. In the last row the test harness changed only the reported count to four to exercise the worker with the same two CPUs available.
+
+| Test | Build | Average FPS | Moving or aiming FPS | Slowest 10 s FPS | Median pixels |
+|---|---|---:|---:|---:|---:|
+| 2× slowdown | Earlier | 37.02 | — | 30.75 | 249,084 |
+| 2× slowdown | Laptop | 40.29 | 38.69 | 37.26 | 451,584 |
+| Two CPUs | Earlier | 42.77 | — | 37.20 | 921,600 |
+| Two CPUs | Laptop, single thread | 44.69 | 41.16 | 39.90 | 921,600 |
+| Two CPUs | Laptop, worker active | 50.55 | 48.05 | 49.35 | 921,600 |
+
+There were no one-second gaps in these runs. Under the 2× slowdown the new build ranged from 832 × 468 to 1024 × 576, with a 35.5 ms p95 interval. The worker’s WebAssembly heap was 62.3 MiB at the end, in addition to the main heap. The new report measures motion between completed submissions. With the worker active the game samples time at loop entry because a pending draw can delay the next update beyond its animation timestamp. CPU slowdown and affinity tests help compare builds on one machine. Scheduling, memory bandwidth, thermal limits and browser behaviour can differ on a laptop.
+
+To repeat the stress test, use `npm run build` then `npm run benchmark -- --quality native --backend cpu --cpu-throttle 2`. Add `--no-worker` to isolate the single-threaded path. Remove `--cpu-throttle 2` for normal speed. Choose a separate `--folder` for each build.
+
+For the two-CPU test on Linux, run `taskset --cpu-list 0,1 npm run benchmark -- --quality native --backend cpu` with two available CPU IDs. Append `--reported-cores 4` to enable the worker under the same restriction. That option changes only the value returned by `navigator.hardwareConcurrency`.
+
+The browser regression tests compare colour and depth from both paths at identical poses and exercise worker denial, timeout and restart. A separate comparison against `aee9ec3` at fixed 960 × 540 Balanced software quality gave essentially unchanged mean flicker scores across 14 slow pans (9.765 before and 9.756 after). The largest mean absolute difference in the still views was 0.00006 in 8-bit RGB units.
+
+## Fixed-resolution comparison
+
+To test the same worker at full resolution, start with `?profile=laptop` and turn off **Adaptive resolution** before deploying. Leave **Software** selected. In two further runs on the same host, with no CPU throttling or affinity restrictions, the image stayed at 1920 × 974 throughout. Use `npm run benchmark -- --width 1920 --height 974 --quality native --backend cpu --lock`.
+
+| High · Fast, Software | Average FPS | Slowest 10 s FPS | Median CPU | Frames over 50 ms |
+|---|---:|---:|---:|---:|
+| Earlier (`aee9ec3`) | 31.38 | 26.06 | 32.5 ms | 105 |
+| Laptop | 40.19 | 35.80 | 24.5 ms | 11 |
+
+The new build averaged 37.00 FPS moving or aiming and 55.09 FPS still. Software results cannot predict the speed of a forced WebGL run.
+
+### Earlier full-resolution tests
 
 Use **High · Fast** with **Automatic** and **Adaptive resolution** off, or open the game with `?profile=native`. On a 1920 × 974 browser viewport at device scale 1, both renderers draw 1,870,080 pixels. The usual 1920 × 1080 pixel ceiling also applies on larger screens. Setting the renderer explicitly to WebGL 2 with adaptive resolution off removes the automatic stall recovery.
 
@@ -28,7 +67,7 @@ The Balanced ceilings are unchanged from both the original game and the graphics
 
 The benchmark now distinguishes a fallback at startup, one inherited from an earlier deployment, and a switch during warm-up or the timed route. The report includes the original WebGL driver when available. In the saved JSON, `rendererSubmissions` counts the draws and median pixels for each renderer in the whole run and in each ten-second window. The frame interval comes from the preceding animation timestamp, so the first interval on the new renderer can include a wait for the previous one.
 
-- Adaptive WebGL tries fewer pixels after repeated late frames. If the browser identifies a non-emulated adapter, it allows two extra frames to recover from severe upload stalls. A masked driver still has the short escape path. A transfer starts at 85% of the software preset's width and height with adaptation on, then responds to measured work. Fixed resolution, explicit renderer selection and context-loss recovery remain available.
+- Adaptive WebGL tries fewer pixels after repeated late frames. If the browser identifies a non-emulated adapter, it allows two extra frames to recover from severe upload stalls. A masked driver still has the short escape path. When switching to software, adaptive High · Fast starts at the area described above. Other adaptive presets start at 85% of their software width and height. Fixed resolution, explicit renderer selection and context-loss recovery remain available.
 - Software rendering skips hidden terrain cells and uses conservative 8 × 8 depth tiles to reject scenery behind solid cover. Faces contained in one mip level reuse that choice. The lighting pass bakes slope exposure, stone colour and lantern spill. Nearby boulders interpolate light across each textured face. The optic gets a soft upper reflection while its centre remains clear.
 - WebGL skips invisible soil texture samples and uses point sampling for the existing five pixel-centred filter taps. The anti-aliasing pass, foliage mipmaps and full-resolution HUD remain enabled on Balanced.
 

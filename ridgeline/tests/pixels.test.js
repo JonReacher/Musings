@@ -382,6 +382,32 @@ test('a close rock face interpolates baked light across SIMD spans and scalar ta
   compare()
 })
 
+test('split rows keep foreground depth, bring in sky, handle odd tails and stop at the seam',()=>{
+  const split=width*3
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    wasm.init(width,height)
+    rgb.fill(blank);depth.fill(0)
+    wasm.rows(3,height)
+    wasm.backdrop(-2,10,0)
+    assert(rgb.every((c,i)=>i<split?c===blank:c!==blank))
+    const incoming=new Uint32Array(mem,end,split),z=new Float32Array(mem,end+split*4,split)
+    for(let i=0;i<split;i++){
+      incoming[i]=0xff314a7b
+      z[i]=i%3===0?0:1
+      depth[i]=i%3===2?2:0
+    }
+    const below=rgb.slice(split)
+    wasm.composite(end,split)
+    assert.deepEqual(rgb.slice(split),below)
+    for(let i=0;i<split;i++){
+      assert.equal(rgb[i],i%3===2?blank:incoming[i])
+      assert.equal(depth[i],i%3)
+    }
+    wasm.init(width,height)
+  }
+  compare()
+})
+
 test('1080p depth tiles cover the last complete tile without touching textures or frame pixels',()=>{
   // Grow a separate instance so the small fixtures keep their typed views.
   const wasm=new WebAssembly.Instance(vector.module).exports

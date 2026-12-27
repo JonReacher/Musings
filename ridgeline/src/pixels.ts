@@ -24,6 +24,8 @@ const GRAIN_RATE:f32=167.18368
 let DEPTH:i32=0
 let width:i32=0
 let height:i32=0
+let firstRow:i32=0
+let endRow:i32=0
 let haze:u32=0
 let ready:bool=false
 // Static scenery is submitted near to far. After the foreground has
@@ -52,7 +54,7 @@ export function materials(v:bool):void{
 }
 export function init(w:i32,h:i32):i32{
   resetTiles()
-  width=w;height=h;DEPTH=RGB+4*w*h
+  width=w;height=h;firstRow=0;endRow=h;DEPTH=RGB+4*w*h
   let pages:i32=((DEPTH+w*h*4+65535)>>16)-memory.size()
   if(pages>0)memory.grow(pages)
   return RGB
@@ -60,6 +62,30 @@ export function init(w:i32,h:i32):i32{
 // tint marks the start of a fresh world frame, even when the sky colour
 // did not change. Never carry the previous camera's occluders across it.
 export function tint(t:u32):void{haze=t;resetTiles()}
+// Both halves use the same projection, interpolation and mip decisions.
+// Only the rows we visit change. Near-clipped faces and the weapon can
+// still cross the split on the main thread.
+export function rows(first:i32,end:i32):void{
+  firstRow=first;endRow=end
+}
+export function composite(source:i32,count:i32):void{
+  const z=source+count*4
+  let i=0
+  if(ASC_FEATURE_SIMD){
+    for(;i+16<=count*4;i+=16){
+      const a=v128.load(DEPTH+i),b=v128.load(z+i)
+      const nearer=f32x4.ge(b,a)
+      v128.store(DEPTH+i,v128.bitselect(b,a,nearer))
+      v128.store(RGB+i,v128.bitselect(v128.load(source+i),v128.load(RGB+i),nearer))
+    }
+  }
+  for(;i<count*4;i+=4){
+    if(load<f32>(z+i)>=load<f32>(DEPTH+i)){
+      store<f32>(DEPTH+i,load<f32>(z+i))
+      store<u32>(RGB+i,load<u32>(source+i))
+    }
+  }
+}
 @inline function average(a:u32,b:u32):u32{
   return (a|b)-(((a^b)&0xfefefefe)>>1)
 }
@@ -227,7 +253,7 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
     store<i32>(coords+4*x,min(2047,i32(u*2047.)))
     store<f32>(factors+4*x,2190.29/Mathf.sqrt(1.+dx*dx))
   }
-  for(let y:i32=0;y<height;++y){
+  for(let y:i32=firstRow;y<endRow;++y){
     const el:f32=Mathf.atan((cy-f32(y))/scale)+inclination
     const sky=el>=-.22
     let i=0,row=y*width*4
@@ -306,7 +332,7 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
     const dx=f32(x)+.5-ax
     const a=(ix<=x)!=(jx<=x)?edgeY(x,ax,ay,bx,by,sy1):edgeY(x,ax,ay,cx,cy,sy2)
     const b=(jx<=x)!=(kx<=x)?edgeY(x,bx,by,cx,cy,sy3):edgeY(x,ax,ay,cx,cy,sy2)
-    const top=max(y0,min(a,b)),bottom=min(y1,max(a,b))
+    const top=max(firstRow,max(y0,min(a,b))),bottom=min(endRow,min(y1,max(a,b)))
     for(let y=top;y<bottom;y++){
       const i=(y*width+x)<<2,dy=f32(y)+.5-ay
       const z=az+dy*dzdy+dx*dzdx
@@ -330,7 +356,7 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   if(y1-y0>6&&columns(color,ax,ay,az,bx,by,cx,cy,y0,y1,dzdx,dzdy))return
   const sx1=dx1/dy1,sx2=dx2/dy2,sx3=(cx-bx)/(cy-by)
   const stride=width
-  for(let y=y0;y<y1;y++){
+  for(let y=max(firstRow,y0),last=min(endRow,y1);y<last;y++){
     const ys=f32(y)+.5,offset=ys-ay
     let a:f32,b:f32
     // Select edges using the same rounded endpoints as the loop bounds.
@@ -532,7 +558,7 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
     fog=mode==3?color:min<u32>(158,u32(3.65/(az+bz+cz+.001)))
   }
   const air=mode==3?0xff2b2619:haze
-  for(let y:i32=y0;y<y1;y++){
+  for(let y=max(firstRow,y0),last=min(endRow,y1);y<last;y++){
     const yCtr:f32=f32(y)+.5,offset:f32=yCtr-ay
     let q1:f32,q2:f32
     // Match the tie handling of opaque() for shared edges.
@@ -794,6 +820,8 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     if(flags&32)continue
     if(flags&16){store<i32>(clip+clipped*4,reverse?length-j-3:j);clipped++;continue}
     const x1=load<f32>(a+4),y1=load<f32>(a+8),x2=load<f32>(b+4),y2=load<f32>(b+8),x3=load<f32>(c+4),y3=load<f32>(c+8)
+    if(firstRow&&y1<f32(firstRow)&&y2<f32(firstRow)&&y3<f32(firstRow))continue
+    if(endRow<height&&y1>=f32(endRow)&&y2>=f32(endRow)&&y3>=f32(endRow))continue
     const area:f32=(x2-x1)*(y3-y1)-(y2-y1)*(x3-x1)
     if(mode<=1?area>=-.1:Mathf.abs(area)<.1)continue
     const z1=load<f32>(a+12),z2=load<f32>(b+12),z3=load<f32>(c+12)

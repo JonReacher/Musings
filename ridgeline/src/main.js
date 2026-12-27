@@ -18,10 +18,12 @@ class GhostCommander {
   constructor(){
     this.settings={...defaults,...read('options',{})}
     if(!Object.hasOwn(PRESETS,this.settings.quality))this.settings.quality='medium'
-    // The test link opens a full-resolution trial without rewriting the
-    // player's display preferences when they change unrelated settings.
-    if(new URLSearchParams(location.search).get('profile')==='native'){
-      const trial={quality:'native',adaptive:false,backend:'auto',fps:true}
+    // Trial links leave saved display preferences alone, even if the
+    // player changes unrelated options during a test.
+    const profile=new URLSearchParams(location.search).get('profile')
+    if(profile==='native'||profile==='laptop'){
+      const laptop=profile==='laptop'
+      const trial={quality:'native',adaptive:laptop,backend:laptop?'cpu':'auto',fps:true}
       this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
       Object.assign(this.settings,trial)
     }
@@ -228,11 +230,20 @@ class GhostCommander {
       if(this.screen==='map'&&e.type==='msg'&&(e.side===-1||e.side===this.side))toast(e.text,1700)
     }
     if(this.screen==='map')this.mapUI.frame(dt)
+    let job
     if(this.screen==='game'){
-      this.view.render(elapsed,i,this.input.mouseX,this.input.mouseY,this.acc/h)
-      this.sound.frame(sim.players[this.side],dt);this.hud.draw(dt);this.bench.rendered()
+      job=this.view.render(elapsed,i,this.input.mouseX,this.input.mouseY,this.acc/h,true)
+      this.sound.frame(sim.players[this.side],dt)
+      const finish=()=>{
+        if(this.sim!==sim||this.screen!=='game')return
+        this.hud.draw(dt)
+        this.bench.rendered()
+      }
+      if(job)job=job.then(finish)
+      else finish()
     }
     if(sim.status!=='live'&&this.screen!=='debrief'){this.radial?.close();this.show('debrief')}
+    return job
   }
   loop(t){
     // Count the full display interval in the performance HUD. The simulation
@@ -240,8 +251,15 @@ class GhostCommander {
     const dt=Math.max(.001,(t-this.last)/1000)
     this.last=t
     this.input.poll(Math.min(.15,dt))
-    if(!this.bench.frame(t)&&this.sim)this.update(Math.min(.25,dt),dt)
-    requestAnimationFrame(v=>this.loop(v))
+    const job=this.bench.frame(t)||(this.sim&&this.update(Math.min(.25,dt),dt))
+    // Request the next tick immediately, but advance the camera only when
+    // the previous job has released the scene. During parallel rendering
+    // use actual loop entry time on both moving and cached frames. The
+    // animation timestamp can be long out of date by the time a job ends.
+    if(job?.then){
+      const done=job.catch(e=>console.error(e))
+      requestAnimationFrame(()=>done.then(()=>this.loop(performance.now())))
+    }else requestAnimationFrame(v=>this.loop(this.view?.renderer.background?.ready?performance.now():v))
   }
 }
 const game=new GhostCommander()

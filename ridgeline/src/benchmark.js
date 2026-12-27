@@ -259,6 +259,7 @@ export function sceneMemory(view){
     rendererTextures:tracked?.textures??null,rendererGeometries:tracked?.geometries??null,
     wasmArenaBytes:renderer.fast?.memory?.buffer?.byteLength??null,
     wasmHeapMiB:renderer.fast?.memory?.buffer?mib(renderer.fast.memory.buffer.byteLength):null,
+    workerHeapMiB:renderer.background?.bytes?mib(renderer.background.bytes):null,
     usedJSHeapMiB:heap()}
 }
 
@@ -274,6 +275,9 @@ export function summarizeFrames(frames){
   const interval=metric('ms')
   const min=frames.reduce((a,b)=>a.width*a.height<b.width*b.height?a:b)
   const max=frames.reduce((a,b)=>a.width*a.height>b.width*b.height?a:b)
+  const medianPixels=distribution(frames.map(f=>f.width*f.height)).median
+  // The midpoint of two different resolutions need not be a real frame.
+  const typical=frames.find(f=>f.width*f.height===medianPixels)
   const span=frames.reduce((sum,f)=>sum+f.ms,0)
   // Classify the draw that produced these dimensions. Its preceding display
   // interval may still include time spent waiting on the previous renderer.
@@ -284,6 +288,7 @@ export function summarizeFrames(frames){
     paths.get(api).push(width*height)
   }
   return {frames:frames.length,observedSeconds:rounded(span/1000,3),
+    parallelFrames:frames.filter(f=>f.parallel).length,
     rendererSubmissions:Array.from(paths,([api,pixels])=>({api,frames:pixels.length,medianPixels:distribution(pixels).median})),
     medianFPS:rounded(1000/interval.median),averageFPS:rounded(1000*frames.length/span),
     p95FrameMs:interval.p95,p99FrameMs:rounded(frames.map(f=>f.ms).sort((a,b)=>a-b)[Math.ceil(frames.length*.99)-1],3),
@@ -291,16 +296,25 @@ export function summarizeFrames(frames){
     framesAtLeast1s:frames.filter(f=>f.ms>=1000).length,frameIntervalMs:interval,
     cpuFrameMs:metric('cpu'),simulationMs:metric('simulation'),renderSubmitMs:metric('render'),
     drawCalls:metric('calls'),triangles:metric('triangles'),
-    internalResolution:{medianPixels:distribution(frames.map(f=>f.width*f.height)).median,min:{width:min.width,height:min.height},max:{width:max.width,height:max.height},
+    internalResolution:{medianPixels,median:typical?{width:typical.width,height:typical.height}:null,
+      min:{width:min.width,height:min.height},max:{width:max.width,height:max.height},
       final:{width:frames.at(-1).width,height:frames.at(-1).height}}}
 }
 // Compare consecutive rendered views, including turns without walking. A
 // scoped view counts as aiming even if the player holds the sight steady.
+function cameraPose({position,rotation,fov}){
+  return {x:position.x,y:position.y,z:position.z,yaw:-rotation.y,pitch:rotation.x,fov}
+}
+function movingOrAiming(frame,last,aim){
+  // Ignore the subpixel tail of head bob when the player stops.
+  return aim>=.5||frame.x!==last.x||Math.abs(frame.y-last.y)>.0001||frame.z!==last.z||
+    frame.yaw!==last.yaw||Math.abs(frame.pitch-last.pitch)>.00001||frame.fov!==last.fov
+}
 function cameraActivity(frames){
   const movingOrAiming={frames:0,ms:0},still={frames:0,ms:0}
   for(const f of frames){
     const group=f.active?movingOrAiming:still
-    group.frames++;group.ms+=f.ms
+    group.frames++;group.ms+=f.completedMs??f.ms
   }
   const stats=({frames,ms})=>({frames,observedSeconds:rounded(ms/1000,3),averageFPS:ms?rounded(1000*frames/ms):null})
   return {movingOrAiming:stats(movingOrAiming),still:stats(still)}
@@ -311,15 +325,11 @@ export class PlaytestProfile {
     this.frames=[];this.write=0;this.total=0;this.previous=null
   }
   sample(at,info,camera,aim=0){
-    const {position,rotation,fov}=camera
-    const frame={...info,at,x:position.x,y:position.y,z:position.z,yaw:-rotation.y,pitch:rotation.x,fov}
+    const frame={...info,at,...cameraPose(camera)}
     const last=this.previous
     this.previous=frame
     if(!last||at<=last.at)return
-    // After walking stops the head-bob offset eases toward zero. Ignore
-    // its subpixel tail so a stationary player registers as still.
-    frame.active=aim>=.5||frame.x!==last.x||Math.abs(frame.y-last.y)>.0001||frame.z!==last.z||
-      frame.yaw!==last.yaw||Math.abs(frame.pitch-last.pitch)>.00001||fov!==last.fov
+    frame.active=movingOrAiming(frame,last,aim)
     frame.ms=at-last.at
     this.total+=frame.ms
     frame.end=this.total
@@ -355,7 +365,8 @@ export class PlaytestProfile {
 
 const frameInfo=view=>{
   const info=view.renderer.info?.render
-  return {...size(view),api:rendererAPI(view.renderer),calls:info?.calls??null,triangles:info?.triangles??null}
+  return {...size(view),api:rendererAPI(view.renderer),parallel:!!view.renderer.parallelFrame,
+    calls:info?.calls??null,triangles:info?.triangles??null}
 }
 function navigation(){
   const n=performance.getEntriesByType('navigation')[0]
@@ -434,7 +445,7 @@ export class Benchmark{
     }
     const mem=this.diagMemory
     this.diag.textContent=[
-      (presets[a.settings.quality]||a.settings.quality)+'   /   '+r.api+(r.simd?' SIMD':'')+'   /   '+dimensions(info),
+      (presets[a.settings.quality]||a.settings.quality)+'   /   '+r.api+(r.simd?' SIMD':'')+(info.parallel?' + worker':'')+'   /   '+dimensions(info),
       'FPS '+pretty(fps)+'    P95 '+pretty(s?.p95)+' ms    CPU '+pretty(cpu?.median)+' ms',
       '15 s FPS   Move/aim '+rate(movingOrAiming)+'   Still '+rate(still),
       'Draw calls '+pretty(info.calls)+'    Triangles '+pretty(info.triangles),
@@ -570,15 +581,19 @@ export class Benchmark{
     const a=this.app
     a.input.yaw=input.yaw;a.input.pitch=input.pitch;a.input.crouch=input.crouch
     const alpha=this.mode==='run'&&this.track.tick?clamp(this.elapsed*30-this.track.tick,0,1):1
-    a.view.render(dt,input,0,0,alpha)
+    const job=a.view.render(dt,input,0,0,alpha,this.mode!=='camera')
     if(!this.rendererFallback&&a.view.renderer.fallbackReason&&this.mode!=='camera'){
       this.rendererFallback={phase:this.mode,second:rounded(this.elapsed,3)}
     }
-    if(!clean){
-      a.hud.draw(Math.min(.25,dt))
-      if(this.mode==='run')a.sound.frame(this.scene.players[0],Math.min(.25,dt))
+    if(!clean&&this.mode==='run')a.sound.frame(this.scene.players[0],Math.min(.25,dt))
+    const scene=this.scene
+    const finish=()=>{
+      if(this.scene!==scene)return
+      if(!clean)a.hud.draw(Math.min(.25,dt))
+      this.rendered()
     }
-    this.rendered()
+    if(job)return job.then(finish)
+    finish()
   }
   progress(){
     const tenth=Math.floor(this.elapsed*10)
@@ -608,32 +623,49 @@ export class Benchmark{
         const id=this.elapsed<WARM/3?'overlook':this.elapsed<2*WARM/3?'detail':'valley'
         if(id!==this.viewKey)this.selectPose(id)
         this.warmFrames++
-        this.draw(dt,this.poseInput)
+        const job=this.draw(dt,this.poseInput)
         this.progress()
-        return true
+        return job||true
       }
       this.warmElapsed=this.elapsed
       this.begin()
-      this.draw(0,this.track.input)
+      const job=this.draw(0,this.track.input)
+      this.lastPose=cameraPose(this.app.view.camera)
       this.progress()
+      const route=this.track
+      const mark=()=>{if(route===this.track)this.lastSubmission=clock()}
+      if(job)return job.then(mark)
+      mark()
       return true
     }
     const input=this.track.advance(this.elapsed,this.event,this.app.view)
     const afterSim=clock()
-    this.draw(dt,input);this.progress()
+    const job=this.draw(dt,input);this.progress()
+    if(job){
+      const route=this.track
+      return job.then(()=>{if(route===this.track)this.measured(ms,started,afterSim)})
+    }
+    this.measured(ms,started,afterSim)
+    return true
+  }
+  measured(ms,started,afterSim){
     const submitted=clock()
-    if(ms>0)this.frames.push({second:this.elapsed,ms,simulation:afterSim-started,render:submitted-afterSim,
+    const pose=cameraPose(this.app.view.camera)
+    if(ms>0)this.frames.push({second:this.elapsed,ms,completedMs:submitted-this.lastSubmission,
+      simulation:afterSim-started,render:submitted-afterSim,
+      active:movingOrAiming(pose,this.lastPose,this.app.view.aim),
       cpu:submitted-started,...frameInfo(this.app.view)})
+    this.lastPose=pose
+    this.lastSubmission=submitted
     if(this.elapsed>=30&&this.memory.length===1)this.memory.push({second:rounded(this.elapsed),...sceneMemory(this.app.view)})
     if(this.elapsed>=DURATION)this.finish()
-    return true
   }
   finish(){
     const a=this.app,s=this.scene
     const summary=summarizeFrames(this.frames)
     this.memory.push({second:60,...sceneMemory(a.view)})
     const changes={}
-    for(const key of ['textureCount','estimatedTextureMiB','geometryCount','geometryBufferMiB','usedJSHeapMiB','wasmHeapMiB']){
+    for(const key of ['textureCount','estimatedTextureMiB','geometryCount','geometryBufferMiB','usedJSHeapMiB','wasmHeapMiB','workerHeapMiB']){
       const first=this.memory[0][key],last=this.memory.at(-1)[key]
       changes[key]=first==null||last==null?null:rounded(last-first,3)
     }
@@ -646,6 +678,7 @@ export class Benchmark{
       fov:a.settings.fov,headMotion:!!a.settings.motion,
       startup:{...navigation(),...this.startup,currentDeployToDrawMs:this.runDeployMs},
       ...this.measurement,...summary,
+      cameraActivity:cameraActivity(this.frames),
       finalViewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},
       hiddenInterruptions:this.interruptions,diagnosticsVisible:this.diagnostics,
       missionResult:{difficulty:s.difficulty,status:s.status,...this.track.events,...s.stats},
@@ -653,9 +686,11 @@ export class Benchmark{
       windows:Array.from({length:6},(_,i)=>({startSecond:i*10,...summarizeFrames(
         this.frames.filter(f=>f.second>i*10&&(i===5||f.second<=(i+1)*10)))})),
       notes:[
-        'The route advances in 1,800 fixed simulation steps. Frame intervals use animation timestamps after warm-up.',
+        'The route advances in 1,800 fixed simulation steps. Frame intervals use animation timestamps after warm-up, sampled at loop entry when a worker is active.',
+        'Camera activity uses intervals between completed submissions. Moving or aiming includes walking, turning, zoom changes and holding the sight up.',
         'Renderer submissions count measured draws only. Fallback seconds are relative to the indicated phase. Previous means the run reused an earlier fallback.',
-        'CPU timings include simulation, HUD and rendering submission. GPU execution time is not inferred.',
+        'CPU timings include simulation, HUD, rendering submission and any wait for the raster worker. GPU execution time is not inferred.',
+        'Parallel frames combine two parts of a single software draw. Worker memory is reported separately in workerHeapMiB.',
         'Texture estimates include RGBA8 images, all array layers and generated mip levels, plus the directional shadow atlas (depth + R8). The WebAssembly arena is separate. No total device memory estimate is implied.',
         'Memory changes compare the final sample to the warm scene. Lazy allocation and garbage collection can move these readings.',
         'Startup is measured once per page. Browser caches may be warm. Hidden-tab time is excluded from the route.'
@@ -672,9 +707,9 @@ export class Benchmark{
     const slowest=r.windows.filter(w=>w.frames).sort((a,b)=>a.averageFPS-b.averageFPS)[0]
     $('#screen').innerHTML=head('Performance','60 s benchmark')+
       `<section class="bench-report stack enters">
-        <div class="eyebrow">${esc(r.preset)} &nbsp; / &nbsp; ${esc(r.renderer.api)} &nbsp; / &nbsp; ${esc(dimensions(range.final))} final</div>
+        <div class="eyebrow">${esc(r.preset)} &nbsp; / &nbsp; ${esc(r.renderer.api)} &nbsp; / &nbsp; ${range.median?dimensions(range.median):pretty(range.medianPixels)+' px'} median</div>
         <h2>${win?'Rescue complete':'Route complete'}</h2>
-        <p class="muted">${esc(r.mission)} · Scout · ${r.frames.toLocaleString()} frames in ${pretty(r.observedSeconds)} s after ${r.warmupSeconds} s of warm-up<br>${esc(rendererLabel(r))}</p>
+        <p class="muted">${esc(r.mission)} · Scout · ${r.frames.toLocaleString()} frames in ${pretty(r.observedSeconds)} s after ${r.warmupSeconds} s of warm-up<br>${esc(rendererLabel(r))}${r.parallelFrames?' · '+pretty(r.parallelFrames)+' frames drawn in parallel':''}</p>
         <div class="bench-metrics">
           ${metric('Average FPS',pretty(r.averageFPS))}
           ${metric('95th percentile',pretty(r.p95FrameMs)+' ms')}
@@ -686,9 +721,10 @@ export class Benchmark{
           ${metric('First deploy to draw',pretty(r.startup.firstDeployToDrawMs)+' ms')}
           ${metric('Median FPS',pretty(r.medianFPS))}
         </div>
-        <p class="muted">${pretty(r.framesOver50ms)} frames over 50 ms. Slowest stretch at ${slowest?.startSecond}–${slowest?.startSecond+10} s.
+        <p class="muted">Moving or aiming · ${pretty(r.cameraActivity.movingOrAiming.averageFPS)} FPS (${pretty(r.cameraActivity.movingOrAiming.frames)} frames) &nbsp; / &nbsp; Still · ${pretty(r.cameraActivity.still.averageFPS)} FPS (${pretty(r.cameraActivity.still.frames)} frames)<br>
+        ${pretty(r.framesOver50ms)} frames over 50 ms. Slowest stretch at ${slowest?.startSecond}–${slowest?.startSecond+10} s.
         ${r.framesAtLeast1s?`<br>Gaps of at least 1 s · ${r.framesAtLeast1s}. Longest gap · ${pretty(r.frameIntervalMs.max/1000)} s. CPU time excludes waits between frames.<br>`:''}
-        Internal resolution ranged from ${dimensions(range.min)} to ${dimensions(range.max)} with a median of ${pretty(range.medianPixels)} pixels.</p>
+        Internal resolution ranged from ${dimensions(range.min)} to ${dimensions(range.max)} and finished at ${dimensions(range.final)}.</p>
         <div class="row wrap">
           ${btn('Copy results','bench-copy','copy','primary')}
           ${btn('Save JSON','bench-download','download')}

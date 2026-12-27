@@ -86,6 +86,8 @@ test('median, nearest-rank p95, strictly over 50 ms and actual resolution range'
   assert.equal(stats.internalResolution.min.width,960)
   assert.equal(stats.internalResolution.max.width,1280)
   assert.equal(stats.internalResolution.final.height,720)
+  assert.deepEqual(stats.internalResolution.median,{width:1280,height:720})
+  assert.equal(summarizeFrames(frames.slice(3,5)).internalResolution.median,null)
 })
 
 test('a mixed run counts submitted frames and median pixels on each renderer',()=>{

@@ -112,7 +112,7 @@ export function settings(app,controls=false){
         <label class="pref">Render quality<select data-opt="quality">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}" ${k===s.quality?'selected':''}>${v}</option>`).join('')}</select></label>
         <label class="pref">Renderer<select data-opt="backend"><option value="auto" ${s.backend==='auto'?'selected':''}>Automatic</option><option value="gpu" ${s.backend==='gpu'?'selected':''}>WebGL 2</option><option value="cpu" ${s.backend==='cpu'?'selected':''}>Software</option></select></label>
         ${toggle('adaptive','Adaptive resolution')}
-        <p class="muted small">High · Fast uses lighter shading and allows up to 1080p on either renderer. Turn off adaptive resolution to keep the pixel count fixed. Automatic can still switch to Software if WebGL stalls. Renderer changes apply on deployment.</p>
+        <p class="muted small">If WebGL freezes, try High · Fast with Software and adaptive resolution. It adjusts detail while you move and aims to stay above 30 FPS. Turn off adaptation for a fixed resolution up to 1080p. Renderer changes apply on deployment.</p>
         ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon sway')+toggle('fps','Show performance')}
         <div class="eyebrow gap">Sound</div>
         ${range('volume','Volume',0,100,1,'%')+toggle('voice','Radio acknowledgments')+toggle('mute','Mute audio')}

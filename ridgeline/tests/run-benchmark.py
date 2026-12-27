@@ -14,7 +14,10 @@ parser.add_argument('--lock',action='store_true',help='disable adaptive resoluti
 parser.add_argument('--width',type=int,default=1920)
 parser.add_argument('--height',type=int,default=1080)
 parser.add_argument('--dpr',type=float,default=1)
+parser.add_argument('--cpu-throttle',type=float,default=1,help='Chromium CPU slowdown factor for stress testing, e.g. 2')
+parser.add_argument('--reported-cores',type=int,help='override the logical processor count exposed to the game without changing affinity')
 parser.add_argument('--no-wasm',action='store_true',help='exercise the JavaScript compatibility path')
+parser.add_argument('--no-worker',action='store_true',help='exercise single-threaded software rendering')
 parser.add_argument('--no-webgl',action='store_true',help='exercise browsers without a WebGL context')
 parser.add_argument('--mask-driver',action='store_true',help='simulate browsers that omit the unmasked WebGL renderer string')
 parser.add_argument('--min-fps',type=float,help='require this average in every ten-second window as well as overall')
@@ -22,6 +25,10 @@ parser.add_argument('--max-p95',type=float,help='limit the 95th percentile frame
 parser.add_argument('--repeat',type=int,default=1)
 parser.add_argument('--file',default='index.html',type=Path)
 args=parser.parse_args()
+if not 1<=args.cpu_throttle<=100:
+    parser.error('CPU throttle must be between 1 and 100')
+if args.reported_cores is not None and args.reported_cores<1:
+    parser.error('Reported cores must be positive')
 args.folder.mkdir(parents=True,exist_ok=True)
 production=args.file.read_text()
 assert 'globalThis.testGame' not in production
@@ -30,8 +37,16 @@ with sync_playwright() as p:
     if args.no_webgl: flags.extend(['--disable-gpu','--disable-webgl'])
     browser=p.chromium.launch(executable_path=os.environ.get("CHROMIUM","/usr/bin/chromium"),headless=True,args=flags)
     tab=browser.new_page(viewport={'width':args.width,'height':args.height},device_scale_factor=args.dpr,accept_downloads=True)
+    if args.cpu_throttle>1 or args.reported_cores:
+        session=tab.context.new_cdp_session(tab)
+        if args.reported_cores:
+            session.send('Emulation.setHardwareConcurrencyOverride',{'hardwareConcurrency':args.reported_cores})
+        if args.cpu_throttle>1:
+            session.send('Emulation.setCPUThrottlingRate',{'rate':args.cpu_throttle})
     if args.no_wasm:
         tab.add_init_script("window.WebAssembly=undefined")
+    if args.no_worker:
+        tab.add_init_script("window.Worker=undefined")
     if args.mask_driver:
         tab.add_init_script('''if(window.WebGL2RenderingContext){
           const get=WebGL2RenderingContext.prototype.getExtension
@@ -59,6 +74,9 @@ with sync_playwright() as p:
         with tab.expect_download(timeout=20000) as download:
             action('bench-download')
         prefix=('js-' if args.no_wasm else '')+('nogl-' if args.no_webgl else '')+('masked-' if args.mask_driver else '')
+        if args.cpu_throttle>1: prefix+='slow'+format(args.cpu_throttle,'g').replace('.','p')+'-'
+        if args.reported_cores: prefix+=str(args.reported_cores)+'cores-'
+        if args.no_worker: prefix+='single-'
         dst=args.folder/(prefix+args.backend+'-'+args.quality+('-fixed' if args.lock else '-adaptive')+'-'+str(rep+1))
         download.value.save_as(dst.with_suffix('.json'))
         result=json.loads(dst.with_suffix('.json').read_text())
