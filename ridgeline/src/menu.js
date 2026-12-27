@@ -7,7 +7,7 @@ import {practiceMap,practiceName,depotMap,depotName} from './practice.js'
 import {PRESETS} from './view.js'
 import {setupButton,kitDebrief} from './setup.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
-export const defaults={...defaultGraphics,motion:true,fov:67,volume:72,voice:true,sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
+export const defaults={...defaultGraphics,motion:true,fov:67,volume:72,weaponVolume:100,voice:true,sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
   if(app.padUnavailable)return 'Controller access unavailable'
   if(app.padConnected)return app.pad?'Xbox controls active':'Controller connected'
@@ -162,15 +162,17 @@ export function settings(app,controls=false){
         <p class="muted small">The default High · Fast preset uses Software with adaptive resolution to keep movement smooth. Turn off adaptation for a fixed resolution up to 1080p. Renderer changes apply on deployment.</p>
         ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon sway')+toggle('fps','Show performance')}
         <div class="eyebrow gap">Sound</div>
-        ${range('volume','Volume',0,100,1,'%')+toggle('voice','Radio acknowledgments')+toggle('mute','Mute audio')}
+        ${range('volume','Master volume',0,100,1,'%')+range('weaponVolume','Weapon volume',0,100,1,'%')}
+        ${toggle('voice','Radio acknowledgments')+toggle('mute','Mute audio')}
       </section>
       <section class="pane stack"><div class="eyebrow">Input</div>
         ${range('sens','Mouse sensitivity',.2,3,.1)+range('pad','Stick sensitivity',.3,2.5,.1)+range('deadzone','Stick dead zone',5,40,1,'%')+toggle('invert','Invert look Y')}
+        ${choice('rumble','Controller vibration',{off:'Off',light:'Light',strong:'Strong'})}
+        <p class="muted small">Feel recoil, reloads, hits, nearby blasts and orders on supported controllers. Vibration works with audio muted.</p>
         <div class="eyebrow gap">Squad orders</div>
         ${choice('quickButton','Quick order in the field',{rs:'Press RS',rb:'RB'})}
         <p class="muted small">The other button marks locations. A knife prompt takes priority on RS. Hold LT and press LS to assign sync shots. On the map, RB stages the route.</p>
         ${toggle('cyclePairs','Cycle pairs with D-pad left / right')+toggle('toggle','Always confirm wheel orders')+toggle('wheelSlow','Slow time on the solo wheel')}
-        ${choice('rumble','Order vibration',{off:'Off',light:'Light',strong:'Strong'})}
         <div class="line"></div>
         <div class="row">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
         <p class="muted small">Switch between keyboard and controller at any time. If you move or turn with the sticks at rest, raise the dead zone.</p>
@@ -185,8 +187,12 @@ export function bindPreferences(app){
   for(const elem of $$('[data-opt]'))elem.oninput=()=>{
     const k=elem.dataset.opt
     let value=elem.type==='checkbox'?elem.checked:elem.type==='range'?+elem.value:elem.value
-    if(elem.type==='range')elem.parentElement.querySelector('output').textContent=value+({volume:'%',deadzone:'%',fov:'°'}[k]||'')
+    if(elem.type==='range')elem.parentElement.querySelector('output').textContent=value+({volume:'%',weaponVolume:'%',deadzone:'%',fov:'°'}[k]||'')
     app.settings[k]=value;app.persist(k)
+    if(k==='rumble'){
+      app.input.stopRumble()
+      if(value!=='off')app.input.rumble('carbine')
+    }
   }
 }
 export function pause(app){

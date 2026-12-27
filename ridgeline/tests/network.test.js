@@ -284,6 +284,45 @@ test('a disconnect during an unconfirmed deploy cannot lock a stale squad into t
   }
 })
 
+test('the final K12 round makes one sound even when the acknowledgement precedes the ammo snapshot',t=>{
+  const [h,g]=deploy(t,emptyMap(),undefined,five('engineer'))
+  const p=g.app.sim.players[1],trigger={...neutral(),fire:true,pitch:.3}
+  p.ammo=h.app.sim.players[1].ammo=1
+  const heard=()=>g.app.sim.events.filter(e=>e.type==='shot'&&e.id===p.id)
+  for(let i=0;i<4;i++)g.step(dt,trigger)
+  assert.equal(heard().length,1)
+  assert(heard()[0].predicted)
+  h.step(dt,neutral())
+  assert.equal(g.replica.predictedShots.length,0)
+  assert.equal(p.ammo,1)
+  for(let i=0;i<4;i++)g.step(dt,trigger)
+  assert.equal(heard().length,1)
+  h.sendState()
+  assert.equal(p.ammo,0)
+  assert(p.reload>0)
+})
+
+test('only Bravo receives its own near miss, valid mine cues and material contacts',t=>{
+  const [h,g]=deploy(t,emptyMap(),five('miner'))
+  const sim=h.app.sim,{id}=sim.players[1],mine=sim.players[0].id
+  const position={x:3,y:1,z:2},pass={side:1,id,...position}
+  sim.emit('pass',pass)
+  sim.emit('pass',{...pass,side:0,id:mine})
+  sim.emit('armed',{id:mine,...position})
+  sim.emit('impact',{id:mine,solid:true,material:'metal',start:position,end:position})
+  const events=g.app.sim.events
+  events.length=0
+  h.flushEvents();h.flushEvents()
+  assert.deepEqual(events.map(e=>e.type),['pass','armed','impact'])
+  assert.equal(events.at(-1).material,'metal')
+  for(const e of [{type:'pass',...pass,x:Infinity},{type:'pass',...pass,id:mine},
+    {type:'armed',id,...position},{type:'armed',id:mine,...position,y:null},
+    {type:'impact',id,start:position,end:position,material:{}},{type:'impact',id,start:position,end:{}},
+    {type:'shot',id,start:{},yaw:0},{type:'shot',id,start:position,yaw:NaN}])
+    g.receiveEvent(e)
+  assert.equal(events.length,3)
+})
+
 test('every guest primary uses the same cooldown and magazine on both peers, including prediction',t=>{
   for(const kit of ['rifleman','support','recon','engineer']){
     const [h,g]=deploy(t,emptyMap(),undefined,five(kit))
