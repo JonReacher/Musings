@@ -59,7 +59,7 @@ try{
   assert.deepEqual(await js('[g.group,g.sim.teams[0][0].mode,g.sim.pings[0].kind]'),[1,'hold','mark'])
   await js('tap(8);tap(12);tap(13)')
   assert.deepEqual(await js('[g.screen,g.sim.teams[0][0].roe,g.sim.teams[0][0].mode]'),['map','free','follow'])
-  await js('tap(1);tick([4]);tick([4,7],[0,0,-1,0]);tick([7],[0,0,-1,0],2)')
+  await js('tap(1);tick([4]);tick([4,7],[-1,0,0,0]);tick([7],[-1,0,0,0],2)')
   assert.deepEqual(await js('[g.radial.active,player.yaw,player.ammo]'),[false,0,30])
   await js('tick();tick([6,7],[0,0,.5,-.5])')
   assert.ok(await js('player.aim && player.ammo===29 && player.yaw>0 && player.pitch>-.115'))

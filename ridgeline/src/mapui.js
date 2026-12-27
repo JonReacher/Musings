@@ -1,6 +1,7 @@
 import {$,btn,ico,key,logo,esc} from './ui.js'
 import {Chart,ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
-import {modes,leaders,names,roes,groups,groupOf,lookPoint} from './sim.js'
+import {MAX_HP} from './combat.js'
+import {modes,leaders,roes,groups,groupOf,lookPoint} from './sim.js'
 import {dist,dist2,pos,bearing,clamp,PI} from './world.js'
 import {actions,selectedPairs,unavailable,MAX_STOPS} from './orders.js'
 import {flankPoint,waypoint} from './tactics.js'
@@ -17,10 +18,10 @@ export function stickMove(p,x,z,dt){
   return pos(clamp(p.x+x*speed,-79,79),clamp(p.z+z*speed,-79,79))
 }
 function unitNames(sim,side,k){
-  return names[side].slice(k*2,k*2+2).map((name,i)=>{
-    const hp=clamp(sim.squads[side][2*k+i].hp,0,100)
-    const color=hp<35?'low':hp<65?'mid':''
-    return `<span class="tm-member ${color}">${name} <span class="tm-hp" aria-label="${hp} health"><i style="width:${hp}%"></i></span>${hp<=0?ico('med',13):''}</span>`
+  return sim.squads[side].slice(k*2,k*2+2).map(({name,hp,dead})=>{
+    const percent=100*clamp(hp/MAX_HP,0,1)
+    const color=percent<35?'low':percent<65?'mid':''
+    return `<span class="tm-member ${color}">${name} <span class="tm-hp" aria-label="${hp} health"><i style="width:${percent}%"></i></span>${dead?'KIA':hp<=0?ico('med',13):''}</span>`
   }).join('')
 }
 function unitOrders(o){

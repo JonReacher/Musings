@@ -81,9 +81,12 @@ export function drawBrief(app){
 }
 const binds=[
   ['Movement','Move','W A S D','Left stick'],['','Look','Mouse','Right stick'],['','Sprint','Hold Shift','Press LS'],['','Toggle crouch','C / Ctrl','B'],
-  ['Combat','Fire','Left click','RT'],['','Aim down sight','Right click','LT'],['','Reload','R','X'],['','Interact or revive','E','A'],
-  ['Squad','Command wheel','Q','LB'],['','All, pair 1, pair 2','1 / 2 / 3','D-pad ← →'],['','Mark guard or location','F / Middle click','RB'],['','Toggle hold and follow','H','D-pad ↓'],['','Cycle fire rule','T','D-pad ↑'],['','Tactical map','Tab / M','View'],['','Execute staged orders','G','Y'],
-  ['Wheel','Select sector','Mouse','Right stick'],['','Confirm','Release Q / Click','Release LB / A'],['','Change page','R','Y'],['','Back or cancel','Right click','B'],['','Switch pair','Scroll','D-pad ← →'],
+  ['','Vault low wall or fence','Space','A'],
+  ['Combat','Fire','Left click / Enter','RT'],['','Aim down sight','Right click','LT'],['','Reload','R','X'],['','Interact','E','A'],
+  ['','Revive for 5 seconds','Hold E','Hold A'],['','Knife takedown','V','Press RS'],
+  ['Binoculars','Raise or stow','B','D-pad ↑ / B to stow'],['','Change zoom','Scroll / Right click','LT'],['','Tag a guard','Left click / F','RT / RB'],
+  ['Squad','Switch soldier','Z or slots 4–7','Tap Y'],['','Command wheel','Q','LB'],['','All, pair 1, pair 2','1 / 2 / 3','D-pad ← →'],['','Mark guard or location','F / Middle click','RB'],['','Toggle hold and follow','H','D-pad ↓'],['','Cycle fire rule','T','Map · D-pad ↑'],['','Tactical map','Tab / M','View'],['','Execute in the field','G','Hold Y'],
+  ['Wheel','Select sector','Mouse','Left stick'],['','Confirm','Release Q / Click','Release LB / A'],['','Change page','R','Y'],['','Back or cancel','Right click','B'],['','Switch pair','Scroll','D-pad ← →'],
   ['Map','Move cursor','Mouse','Left stick'],['','Issue order','Click','A'],['','Add waypoint','Shift + click','X'],['','Move route','R','Press LS'],['','Mark','Right click','RB'],['','Change order','Scroll','Y'],['','All wheel orders','Q','LB'],
   ['General','Pause or resume','Esc','Menu'],['','Navigate menus','↑ ↓ / Enter','D-pad / A'],['','Scroll menus','Mouse wheel','Right stick'],['','Go back','Esc','B']
 ]
@@ -97,13 +100,16 @@ export function settings(app,controls=false){
       <span class="hint pad-key">${key('RS')} Scroll</span></div>
     ${controls?`<div class="keyGrid enters">
       <section class="pane stack"><h2>Leading the squad</h2>
-      <p>Point at a destination, hold ${key('Q','LB')} and highlight an order. Release to confirm. A category opens a second wheel. Tap the wheel button to keep it open.</p>
+      <p>Aim at a destination, hold ${key('Q','LB')} and highlight an order with the mouse or left stick. Release to confirm. A category opens a second wheel. Tap the wheel button to keep it open.</p>
       <p><b>Add waypoint</b> plans up to six stops per pair. <b>Move route</b> starts the numbered route. <b>Move here</b> sends the pair directly to your marker and keeps the draft.</p>
       <p>Use <b>Watch sector</b> to cover a crossing or <b>Suppress</b> to pin guards. <b>Assault</b> keeps the pair advancing under fire. Lead moving targets and allow for bullet drop.</p>
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
       <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your squad starts on <b>Return fire</b>. Use <b>Hold fire</b> for a quiet rescue.</p>
+      <p>Switch to a standing squadmate with ${key('Z','Y')}. Your previous soldier takes their place in the pair. Each keeps their own health and ammo.</p>
+      <p>Soldiers have 60 HP. Friendly fire counts. Headshots kill guards and down friendlies. Hold ${key('E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
+      <p>Order <b>Hold fire</b>, crouch and approach from behind for a knife takedown. Use binoculars to tag guards. If the scout is threatened, suppress or stop the marked guard and move to cover.</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
-      <p>Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Space. Press L to retry capture.</p>
+      <p>Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Enter. Press L to retry capture.</p>
       </section>
       <div class="bindings"><div class="bind-head"><span>Action</span><span>Mouse & keys</span><span>Xbox</span></div>
         ${binds.map(([title,thing,k,p])=>`${title?`<h3>${title}</h3>`:''}<div class="binding"><span>${thing}</span><b>${k}</b><b>${p}</b></div>`).join('')}</div>
@@ -149,8 +155,8 @@ export function pause(app){
 export function debrief(app){
   const s=app.sim,t=s.stats,won=s.status==='won'
   return `<div class="small-menu debrief enters"><div class="eyebrow">After action &nbsp; / &nbsp; ${esc(app.map.name)}</div>
-    <h1 class="hero">${won?'Extracted':'Squad down'}</h1>
-    <p>${won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':'All squad leaders are down. The rescue is incomplete.'}</p>
+    <h1 class="hero">${won?'Extracted':s.prisoner.dead?'Prisoner lost':'Squad down'}</h1>
+    <p>${won?t.alarms===0?'The prisoner is safe. No alarms were raised.':'The prisoner is safe at extraction.':s.prisoner.dead?'A guard killed the scout. Break their line of sight or stop them before the countdown ends.':'No one is standing to complete the rescue.'}</p>
     <div class="results">${[['Mission time',clockText(s.time)],['Alarms raised',t.alarms],['Orders given',t.commands],['Guards down',t.neutralized],['Revives',t.revives],['Team accuracy',t.shots?Math.round(t.hits/t.shots*100)+'%':'—']].map(([k,n])=>`<div><span class="mono">${k}</span><b>${n}</b></div>`).join('')}</div>
     <div class="stack">
     ${app.side===0?btn('Replay mission','restart','rotate','primary big'):'<p class="sea">Waiting for the host to restart.</p>'}

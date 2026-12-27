@@ -295,6 +295,34 @@ export class World {
     return nearest
   }
   clear(a,b,pad=.385){return this.trace(a,b,null,null,pad,false,true)>1}
+  vaultPath(a,yaw){
+    // Approach the broad face of one low wall or fence. Check the whole
+    // swept corridor, including the landing, against every other solid.
+    const x=Math.sin(yaw),z=-Math.cos(yaw)
+    // Solids are indexed with a one-metre margin. Sample just ahead so
+    // the whole approach range is covered even on a cell boundary.
+    const nearby=this.cells[cell(a.x+x*.4)+cell(a.z+z*.4)*C]
+    if(!nearby)return null
+    for(const s of nearby){
+      if((s.k!=='wall'&&s.k!=='fence')||s.h>1.62)continue
+      const across=s.w<s.d,dir=across?x:z
+      if(Math.abs(dir)<.67)continue
+      const half=(across?s.w:s.d)*.5
+      const center=(across?s.x-a.x:s.z-a.z)/dir
+      const edge=center-half/Math.abs(dir)
+      if(edge<0||edge>1.18)continue
+      const along=across?a.z+z*center-s.z:a.x+x*center-s.x
+      if(Math.abs(along)>(across?s.d:s.w)*.5)continue
+      const end=point(a,yaw,center+(half+.68)/Math.abs(dir))
+      if(this.blocked(end.x,end.z,.4))continue
+      const climb=s.y+s.h-Math.min(height(a.x,a.z),height(end.x,end.z))
+      if(climb>1.85)continue
+      const dx=end.x-a.x||1e-8,dz=end.z-a.z||1e-8
+      if(this.solids.some(other=>other!==s&&hitBox(a,dx,dz,other,.35)<=1))continue
+      return {start:pos(a.x,a.z),end,lift:Math.max(.8,climb+.2),elapsed:0}
+    }
+    return null
+  }
   visible(a,b,ah=1.55,bh=1.31) {
     return this.trace(a,b,height(a.x,a.z)+ah,height(b.x,b.z)+bh,0,true,true)>1
   }

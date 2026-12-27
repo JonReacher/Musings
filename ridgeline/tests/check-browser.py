@@ -12,6 +12,7 @@ def run(*cmd):
 run('node','build.mjs')
 run('node','build.mjs','--qa')
 run('node','tests/gamepad-browser.mjs')
+run('node','tests/field-browser.mjs')
 for name in ['browser','scene-check','contact-browser','software-browser','fallback-browser',
              'wheel-browser','editor-browser','editor-performance','playtest-browser','network-browser']:
     run(sys.executable,'tests/'+name+'.py')

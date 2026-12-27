@@ -1,6 +1,7 @@
 import {actions,targeted,draftEdits,MAX_STOPS,sameRoute} from './orders.js'
 import {groups,leaders,sanitizePoint,formations,roes,cycle,groupOf,eye} from './sim.js'
 import {pos,dist2} from './world.js'
+import {chooseMedic,downed} from './combat.js'
 import {coverSpot,flankPoint,waypoint} from './tactics.js'
 
 const moves=['move','moveRoute','slip','push','flankL','flankR','cover']
@@ -63,13 +64,15 @@ function startMove(sim,o,actors,cmd,loc,staged){
 
 function sendMedic(sim,side,selected){
   const available=sim.squads[side].filter(a=>a.hp>0&&selected.includes(groupOf(a)))
-  const wounded=sim.friendlies.filter(a=>a.hp<=0)
+  const wounded=sim.friendlies.filter(downed)
+  if(!wounded.length)return 'No wounded teammates'
   let rescuer,casualty,best=Infinity
-  for(const a of available)for(const v of wounded)if(dist2(a,v)<best){
-    rescuer=a;casualty=v;best=dist2(a,v)
+  for(const v of wounded){
+    const a=chooseMedic(sim,v,available)
+    if(a&&dist2(a,v)<best){rescuer=a;casualty=v;best=dist2(a,v)}
   }
-  if(!casualty)return available.length?'No wounded teammates':'No soldier available'
-  rescuer.rescue=casualty.id;rescuer.routeTime=0;rescuer.medTime=0;rescuer.shelter=null
+  if(!casualty)return 'No soldier can reach the casualty in time'
+  rescuer.rescue=casualty.id;rescuer.routeTime=0;rescuer.shelter=null
   return ''
 }
 
@@ -145,7 +148,7 @@ export function issue(sim,side,group,cmd,p=null,queue=false,executing=null){
             if(g.hp>0&&d<=nearest&&(g.known>0||sim.world.visible(lead,g,eye(lead)))){target=g;nearest=d}
           }
           if(!target){reject('Aim at a visible or marked guard');continue}
-          o.mode='focus';o.target=target.id;o.mark=pos(target.x,target.z);o.points=[];o.roe='hold';target.known=10
+          o.mode='focus';o.target=target.id;o.mark=pos(target.x,target.z);o.points=[];o.roe='hold';target.known=Math.max(target.known,10)
           break
         }
         case 'roe':case 'free':case 'return':case 'silent':case 'sync':

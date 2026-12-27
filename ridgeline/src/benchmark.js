@@ -1,7 +1,8 @@
 import {$,btn,esc,head,toast,download} from './ui.js'
-import {neutral,up} from './sim.js'
+import {neutral,eye,up} from './sim.js'
+import {clearShot} from './combat.js'
 import {emulated} from './performance.js'
-import {pos,point,bearing,diff,dist,clamp,lerp,height} from './world.js'
+import {pos,point,bearing,diff,dist,clamp,lerp} from './world.js'
 
 const STEP=1/30, DURATION=60, WARM=4
 const clock=()=>performance.now()
@@ -105,20 +106,25 @@ export class RescueTrack{
     if(k===1554)order('watch',2,this.captive)
     const [yaw,pitch]=this.heading(t)
     const i={...neutral(),yaw,pitch}
-    if(k===275||k===282||k===473||k===481||k===490)i.fire=true
-    if(k>=350&&k<710){
-      let enemy=null,d=34
+    // Clear the approach before the two-person release. Follow moving
+    // targets through the sights, withholding fire when a teammate crosses.
+    if(k>=265&&k<855||k>=990&&k<1300){
+      let enemy=null,best=Infinity
       for(const g of sim.guards){
         const range=dist(p,g)
-        if(!g.hp||range>d||Math.abs(diff(bearing(p,g),yaw))>1.12||!sim.world.visible(p,g,1.62,1.2))continue
-        enemy=g;d=range
+        if(!g.hp||range>39||!sim.world.visible(p,g,eye(p),eye(g))||!clearShot(sim,p,g,up(g)))continue
+        if(g.phase!=='engage'&&Math.abs(diff(bearing(p,g),yaw))>1.3)continue
+        const priority=g.id===sim.execution?.id ? .38 : g.phase==='engage' ? .72 : 1
+        const score=range*priority
+        if(score<best){enemy=g;best=score}
       }
       const desired=enemy?bearing(p,enemy):yaw
-      i.yaw=mixAngle(this.input.yaw,desired,.42)
-      i.pitch=lerp(this.input.pitch,enemy?Math.atan2(height(enemy.x,enemy.z)+1.29-up(p),d):pitch,.4)
-      if(enemy&&Math.abs(diff(desired,i.yaw))<.025&&k%7===0)i.fire=true
+      const elevation=enemy?Math.atan2(up(enemy)-up(p),dist(p,enemy)):pitch
+      i.yaw=mixAngle(this.input.yaw,desired,.59)
+      i.pitch=lerp(this.input.pitch,elevation,.66)
+      if(enemy&&Math.abs(diff(desired,i.yaw))<.014&&Math.abs(elevation-i.pitch)<.012)i.fire=true
     }
-    if(k===624)sim.reload(0)
+    if(k===855||k===1270)sim.reload(0)
     this.drive(t,i)
     if(t>=29&&!sim.saved&&!sim.release&&sim.nextInteraction(0)?.action==='vip')sim.interact(0)
     this.input=sim.inputs[0]=i

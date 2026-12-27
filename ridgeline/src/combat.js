@@ -1,0 +1,80 @@
+import {bearing,clamp,diff,dist,dist2,height,lerp} from './world.js'
+
+// All combatants use the same carbine. Difficulty changes guard awareness
+// and accuracy, never the damage of a bullet or the size of a health bar.
+export const MAX_HP=60, BLEED_OUT=20, REVIVE_TIME=5, RELOAD=2.15
+export const OPTICS=[3,6,9], TAG_TIME=25, KNIFE_TIME=.72, VAULT_TIME=.7
+export const rifleDamage=range=>Math.round(lerp(25,14,clamp((range-8)/42,0,1)))
+export const downed=u=>u?.side<2&&u.hp<=0&&!u.dead
+export const secondsLeft=u=>Math.max(0,Math.ceil(BLEED_OUT-u.down-1e-8))
+export const eye=u=>u.hp<=0?.46:(u.crouch?1.05:1.62)+(u.lift||0)
+export const base=u=>height(u.x,u.z)
+export const up=u=>base(u)+eye(u)
+
+export function takedownTarget(sim,p,yaw=p.yaw){
+  if(!p.knife||p.hp<=0||p.zoom||p.vault||p.sprinting||p.melee>0||p.reload>0||p.cool>0)return null
+  let target=null,best=2.1**2
+  for(const g of sim.guards){
+    const d=dist2(p,g)
+    if(g.hp<=0||g.phase==='engage'||g.alert>=.75||d>best)continue
+    const approach=bearing(p,g)
+    if(Math.abs(diff(yaw,approach))>.78||Math.abs(diff(g.yaw,approach))>1.15)continue
+    if(!sim.world.clear(p,g,.06)||!sim.world.visible(p,g,eye(p),1.15))continue
+    target=g;best=d
+  }
+  return target
+}
+
+export function canTreat(world,medic,patient){
+  return medic.hp>0&&!medic.vault&&!medic.zoom&&medic.melee<=0&&downed(patient)&&
+    dist2(medic,patient)<2.65**2&&world.clear(medic,patient,.05)&&world.visible(medic,patient,eye(medic),.48)
+}
+
+// A vault has a fixed, pre-checked destination. It never disables ordinary
+// collision for a frame of walking, even during guest input replay.
+export function advanceVault(p,dt){
+  const v=p.vault
+  v.elapsed=Math.min(VAULT_TIME,v.elapsed+dt)
+  const t=v.elapsed/VAULT_TIME
+  const f=t*t*(3-2*t)
+  p.x=lerp(v.start.x,v.end.x,f);p.z=lerp(v.start.z,v.end.z,f)
+  p.lift=v.lift*4*t*(1-t)
+  p.aim=false;p.sprinting=false;p.moving=0
+  if(t>=1-1e-8){p.x=v.end.x;p.z=v.end.z;p.vault=null;p.lift=0}
+}
+export function interruptVault(p){
+  if(!p.vault)return
+  const v=p.vault,ground=v.elapsed<VAULT_TIME*.5?v.start:v.end
+  p.x=ground.x;p.z=ground.z;p.vault=null;p.lift=0
+}
+
+// Don't put a burst through a crossing teammate or the scout. Aim at the
+// torso, leaving room for a standing soldier's weapon and shoulders.
+export function clearShot(sim,a,mark,aimHeight){
+  const dx=mark.x-a.x,dz=mark.z-a.z,d=dx*dx+dz*dz
+  if(d<.01)return false
+  const y=up(a)
+  for(const u of sim.units){
+    if(u===a||u.side===2||u.dead)continue
+    const t=((u.x-a.x)*dx+(u.z-a.z)*dz)/d
+    if(t<=0||t>1)continue
+    if((u.x-a.x-dx*t)**2+(u.z-a.z-dz*t)**2>.48**2)continue
+    const top=up(u),h=y+(aimHeight-y)*t
+    if(h<top+.23&&h>top-eye(u)-.1)return false
+  }
+  return true
+}
+
+export function chooseMedic(sim,patient,candidates){
+  if(!downed(patient))return null
+  let best=Infinity,medic=null
+  for(const a of candidates){
+    if(a.hp<=0||a.melee||a.vault||a.id===sim.release?.helper)continue
+    if(patient.reviver===a.id)return a
+    const distance=dist(a,patient)
+    if(distance/4.5+REVIVE_TIME>BLEED_OUT-patient.down+.5)continue
+    const cost=distance+(a.stress>0?10:0)+(a.hp<=25?4:0)
+    if(cost<best&&sim.world.nav.reachable(a,patient)){medic=a;best=cost}
+  }
+  return medic
+}

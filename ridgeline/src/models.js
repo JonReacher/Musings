@@ -4,6 +4,7 @@ import {Batch,tint} from './mesh.js'
 import {uniforms,animate} from './infantry.js'
 import {markers} from './rig.js'
 import {RELOAD} from './sim.js'
+import {KNIFE_TIME} from './combat.js'
 import {outfit} from './scout.js'
 
 const black=0x252b2c,steel=0x525957,oxide=0x34393b,ink=0x121719,edge=0x757b76
@@ -468,6 +469,37 @@ function grip(b){
   }
 }
 
+function combatKnife(mat,side){
+  const b=new Hardware()
+  // A double bevel, spine and dropped point, with a short fuller.
+  b.finish(.32,.8)
+  for(const sign of [1,-1]){
+    const bevel=.004*sign
+    b.tri(-.018,.068,0,.003,.068,bevel,.003,.205,bevel,0x858d8b)
+    b.tri(-.018,.068,0,.003,.205,bevel,-.017,.18,0,0xc4c9b9)
+    b.tri(-.017,.18,0,.003,.205,bevel,.009,.251,0,0xced1c9)
+    b.tri(.003,.068,bevel,.017,.068,0,.017,.216,0,0x4b5556)
+    b.tri(.003,.068,bevel,.017,.216,0,.003,.205,bevel,0x58605f)
+    b.tri(.003,.205,bevel,.017,.216,0,.009,.251,0,0x9ea8a6)
+    b.box(.005,.138,.0036*sign,.003,.098,.001,0x303a3b)
+  }
+  b.block(0,.064,0,.087,.013,.029,black)
+  b.finish(.75,.04)
+  b.tube(0,-.004,0,.019,.128,0x303328)
+  b.tube(0,-.074,0,.022,.014,oxide)
+  // Glove, curled fingers and sleeve stay on the hilt throughout the draw.
+  b.rod(.047,-.046,.01,.176,-.196,.151,.051,0x434637,1.25,12)
+  b.rod(.082,-.087,.05,.094,-.101,.061,.059,markers[side],1,12)
+  b.oval(.028,-.009,.009,.046,.061,.043,0x585540,true)
+  for(let j=0;j<4;j++){
+    const y=.031-j*.024
+    b.rod(-.017,y,.019,.033,y-.006,.036,.013,0x746d52,.94,9)
+    b.rod(-.017,y,.019,-.014,y-.001,-.015,.012,0x474739,.88,8)
+  }
+  b.rod(.04,.009,.039,-.014,.04,.028,.016,0x615d48,.85,10)
+  return b.mesh(mat)
+}
+
 export function weapon(mat,side=0){
   const group=new T.Group(),body=new Hardware(),support=new Hardware(),mag=new Hardware()
   upper(body);optic(body);grip(body)
@@ -478,16 +510,29 @@ export function weapon(mat,side=0){
   const flare=new T.Mesh(new T.IcosahedronGeometry(.022),new T.MeshBasicMaterial({color:0xffce84,transparent:true,opacity:.74,depthWrite:false}))
   flare.position.set(0,-.085,-1.084)
   flare.visible=false
-  group.add(main,hand,box,optics,red,flare)
-  group.userData={flare,optics,red,hand,box,sprint:0,previous:0,followX:0,followY:0}
+  const knife=combatKnife(mat,side)
+  knife.visible=false
+  group.add(main,hand,box,optics,red,flare,knife)
+  group.userData={main,knife,flare,optics,red,hand,box,sprint:0,previous:0,followX:0,followY:0}
   return group
 }
 
 const eyeRay=new T.Vector3(),inverse=new T.Quaternion()
 export function positionWeapon(g,aim,kick,walk,t,p,time,swayX,swayY){
-  const state=g.userData,{red,hand,box,flare}=state
+  const state=g.userData,{main,knife,red,hand,box,flare,optics}=state
   const dt=clamp(time-state.previous,0,.2)
   state.previous=time
+  knife.visible=p.melee>0
+  main.visible=hand.visible=box.visible=optics.visible=!knife.visible
+  if(knife.visible){
+    red.visible=flare.visible=false
+    const phase=1-p.melee/KNIFE_TIME
+    const draw=smooth(phase,0,.23)*(1-smooth(phase,.71,1))
+    const drive=smooth(phase,.24,.48)*(1-smooth(phase,.48,.82))
+    g.position.set(.19-.115*drive,-.37+.26*draw+.05*drive,-.39-.21*drive)
+    g.rotation.set(-.23-.81*drive,-.24,.42+.39*drive,'YXZ')
+    return
+  }
   state.sprint=lerp(state.sprint,p.sprinting?clamp(p.moving/5,0,1):0,1-Math.exp(-dt*11))
   state.followX=lerp(state.followX,swayX||0,1-Math.exp(-dt*21))
   state.followY=lerp(state.followY,swayY||0,1-Math.exp(-dt*21))
@@ -512,6 +557,7 @@ export function positionWeapon(g,aim,kick,walk,t,p,time,swayX,swayY){
     .033*hip+.03*lift+.049*reload-.085*sprint-.005*heel*pace+my*.00013+.005*seat,
     .104*hip+.009*step*pace+.35*sprint+.34*reload-.016*draw+mx*.00014+.004*lift,
     -.116*hip-.013*Math.cos(t)*pace-.93*reload-.34*sprint-.092*aim*hip-.003*breath+.008*lift,'YXZ')
+  if(p.lift){g.position.y-=p.lift*.056;g.rotation.z-=p.lift*.35}
   hand.position.set(-.008*release-.021*draw-.032*reach,-.076*release-.193*draw+.012*seat-.042*reach,.141*release+.013*draw)
   hand.rotation.z=.128*release
   box.position.set(-.021*draw,-.193*draw+.01*seat,.013*draw)

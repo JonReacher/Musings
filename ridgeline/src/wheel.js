@@ -129,7 +129,7 @@ export class Radial {
       }
     })
   }
-  toggle(source){
+  toggle(source,waitCentered=false){
     const app=this.app
     if(this.active){this.choose();return}
     if(!['game','map'].includes(app.screen)||!app.sim||app.waiting)return
@@ -137,8 +137,9 @@ export class Radial {
     this.active=true;this.source=source
     this.held=true;this.latched=app.settings.toggle||source==='click'
     this.page='main';this.stack=[];this.target={...app.target()}
-    this.timer=0;this.clearInput()
-    app.input.mouseFire=false;app.input.drag=null;app.tapFire=false
+    this.timer=0;this.clearInput();this.waitCentered=waitCentered
+    app.input.mouseFire=false;app.input.mouseAim=false;app.input.padSprint=false
+    app.input.drag=null;app.input.reviveId=null;app.tapFire=false
     this.root.classList.add('on');this.paint();app.sound.tick()
   }
   clearInput(){
@@ -156,8 +157,10 @@ export class Radial {
     this.latched=true;this.instructions()
   }
   close(){
-    // Space is also the fire key once control returns to first person.
-    if(this.active)this.app.input.keys.delete('Space')
+    if(this.active){
+      this.app.input.keys.delete('Space')
+      this.app.input.keys.delete('Enter')
+    }
     this.active=false;this.held=false;this.stack=[]
     this.root.classList.remove('on');this.root.replaceChildren()
     this.clearInput()
@@ -217,7 +220,10 @@ export class Radial {
   stick(x,y){
     if(!this.active)return
     const n=sector(x,y,.29)
-    if(this.waitCentered){if(n===-1)this.waitCentered=false;return}
+    if(this.waitCentered){
+      if(n===-1){this.waitCentered=false;this.describe()}
+      return
+    }
     if(n>=0){this.lastStick=n;this.stickAt=performance.now()}
     this.hover(n)
   }
@@ -264,7 +270,7 @@ export class Radial {
   }
   instructions(){
     const pad=this.app.pad
-    this.hints.innerHTML=`<span>${key(pad?'RS':'Mouse')} Point</span><span>${this.latched?key(pad?'A':'Click'):'Release '+key(pad?'LB':'Q')} Select</span>
+    this.hints.innerHTML=`<span>${key(pad?'LS':'Mouse')} Point</span><span>${this.latched?key(pad?'A':'Click'):'Release '+key(pad?'LB':'Q')} Select</span>
       <span>${key(pad?'Y':'R')} Page</span><button data-do="rw-setup">${key(pad?'X':'V')} Edit wheel</button>
       <button data-do="rw-back">${key(pad?'B':'RMB')} ${this.stack.length?'Back':'Cancel'}</button>`
   }
@@ -272,7 +278,8 @@ export class Radial {
     const app=this.app
     const id=app.layout[this.page][this.index]
     if(!id){
-      this.info.innerHTML=`<span class="rw-order-title">${pages[this.page]}</span> <span>Point at an order or open a submenu with three dots.</span>`
+      const tip=app.pad&&this.waitCentered?'Center the left stick, then point at an order.':'Point at an order or open a submenu with three dots.'
+      this.info.innerHTML=`<span class="rw-order-title">${pages[this.page]}</span> <span>${tip}</span>`
       return
     }
     const pairs=selectedPairs(app.sim.teams[app.side],app.group)
@@ -377,7 +384,7 @@ export class WheelEditor {
   }
   hints(){
     this.usingPad=this.app.pad
-    $('.wh-intro').textContent=this.usingPad?'Pick a slot with the right stick. Choose an order with the D-pad and A.':'Pick a wheel slot, then choose an order below. Drag two slots to swap them.'
+    $('.wh-intro').textContent=this.usingPad?'Pick a slot with the left stick. Choose an order with the D-pad and A.':'Pick a wheel slot, then choose an order below. Drag two slots to swap them.'
     $('.wh-help').innerHTML=`<span class="hint">${this.usingPad?key('LB')+key('RB')+' Category':key('Q')+' Open in mission'}</span>
       <span class="hint">${key(this.usingPad?'Y':'R')} Cycle pages</span>
       ${this.usingPad?'<span class="hint">'+key('X')+' Undo</span>':''}
@@ -474,10 +481,10 @@ export class WheelEditor {
       this.drawCatalog();this.followFocus('.wh-choice:first-child')
       return true
     }
-    if(Math.hypot(axes[2],axes[3])>.5)this.padPick(sector(axes[2],axes[3]))
+    if(Math.hypot(axes[0],axes[1])>.5)this.padPick(sector(axes[0],axes[1]))
     if(press(0))return false
     this.padWait=Math.max(0,(this.padWait||0)-dt)
-    const dir=b[12]||axes[1]<-.58?'Up':b[13]||axes[1]>.58?'Down':b[14]||axes[0]<-.58?'Left':b[15]||axes[0]>.58?'Right':''
+    const dir=b[12]?'Up':b[13]?'Down':b[14]?'Left':b[15]?'Right':''
     if(dir&&(!this.padWait||dir!==this.padDir)){
       this.navigate(dir)
       this.padWait=this.padDir===dir?.15:.38
