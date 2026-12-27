@@ -1,291 +1,17 @@
 import * as T from 'three'
 import {PI,TAU,lerp,clamp} from './world.js'
-import {Batch,tint} from './mesh.js'
-import {uniforms,animate} from './infantry.js'
+import {tint} from './mesh.js'
+import {Hardware,sightZ,itemModel} from './weapon-models.js'
 import {muzzleFlash} from './flash.js'
-import {RELOAD} from './sim.js'
+import {KITS,weaponFor} from './kits.js'
 import {KNIFE_TIME} from './combat.js'
 
-const black=0x252b2c,steel=0x525957,oxide=0x34393b,ink=0x121719,edge=0x757b76
-const alloy=0x464949,bronze=0x8e7b50,white=0xcac4a7
+const steel=0x525957
 const smooth=(x,a,b)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 
-// The muzzle points down -Z. Keep real dimensions throughout, including
-// the clear bore of the optic, so the inner wall occludes at oblique angles.
-class Hardware extends Batch{
-  constructor(){super();this.surface=[];this.grain=[];this.finish(.48,.76)}
-  finish(r,m){
-    while(this.surface.length*3<this.positions.length*2)this.surface.push(this.rough,this.metal)
-    this.rough=r;this.metal=m
-    return this
-  }
-  // The material expects UV and atlas layer in a single attribute. Only
-  // meshes carrying fabric need this buffer. Untouched hardware stays plain.
-  map(u,v,layer){
-    while(this.grain.length+3<this.positions.length)this.grain.push(0,0,-1)
-    this.grain.push(u,v,layer)
-  }
-  geometry(){
-    this.finish(1,0)
-    const g=super.geometry()
-    if(this.grain.length){
-      while(this.grain.length<this.positions.length)this.grain.push(0,0,-1)
-      g.setAttribute('grain',new T.Float32BufferAttribute(this.grain,3))
-    }
-    g.setAttribute('surface',new T.Float32BufferAttribute(this.surface,2))
-    return g
-  }
-  // A turned profile. Each row runs around a section of the part, with
-  // independent face normals for milled steps and polished bevels. An
-  // optional final gain grades the metal along the length of the section.
-  turn(x,y,z,rows,n=24,axis=2,knurl=0){
-    const pos=this.positions,nor=this.normals,cols=this.colors,ids=this.indices
-    for(let j=1;j<rows.length;j++){
-      const [r0,d0]=rows[j-1],[r1,d1,col=oxide,rough,metal=.82,fade=1]=rows[j]
-      const baseR=this.rough,baseM=this.metal
-      const dr=r1-r0,dd=d1-d0,l=Math.hypot(dr,dd)
-      if(!l)continue
-      if(rough!=null)this.finish(rough,metal)
-      const start=pos.length/3
-      for(let i=0;i<n;i++){
-        const a=TAU*i/n,s=Math.sin(a),c=Math.cos(a)
-        const nx=c*dd/l,ny=s*dd/l,nz=-dr/l
-        const wear=1+Math.sin(i*9.7+3*j)*.032+(knurl?(i%2?-.09:.066):0)
-        for(let k=0;k<2;k++){
-          const r=(k?r1:r0)+(i%2?knurl:0),d=k?d1:d0
-          if(axis===2){pos.push(x+c*r,y+s*r,z+d);nor.push(nx,ny,nz)}
-          else if(axis===1){pos.push(x+c*r,y+d,z-s*r);nor.push(nx,nz,-ny)}
-          else{pos.push(x+d,y+s*r,z-c*r);nor.push(nz,ny,-nx)}
-          const gain=(k?fade:1)*wear/255
-          cols.push((col>>16)*gain,(col>>8&255)*gain,(col&255)*gain)
-        }
-        const a0=start+i*2,b0=start+(i+1)%n*2
-        ids.push(a0,b0,b0+1,a0,b0+1,a0+1)
-      }
-      if(rough!=null)this.finish(baseR,baseM)
-    }
-  }
-  // Extrude an octagonal cross-section, leaving a small chamfer for highlights.
-  block(x,y,z,w,h,d,c,r=.003,rolled=false){
-    const a=w/2,t=h/2,l=z-d/2,f=z+d/2
-    r=Math.min(r,a*.85,t*.85)
-    const row=[[a-r,t],[-a+r,t],[-a,t-r],[-a,-t+r],[-a+r,-t],[a-r,-t],[a,-t+r],[a,t-r]]
-    const st=this.positions.length/3
-    for(let i=0;i<8;i++){
-      const u=row[i],v=row[(i+1)%8]
-      const dx=v[0]-u[0],dy=v[1]-u[1],inv=1/Math.hypot(dx,dy)
-      const col=i%2?tint(c,1.18):c
-      for(const [p,b] of [[u,l],[v,l],[v,f],[u,f]]){
-        this.positions.push(x+p[0],y+p[1],b)
-        // Roll the top highlight toward the eye on the worn rail teeth.
-        // The millimetre-wide ridge fits between pixels when sighting.
-        if(rolled&&i===0){
-          const angle=b===f?.38:.21
-          this.normals.push(0,Math.cos(angle),Math.sin(angle))
-        }else this.normals.push(dy*inv,-dx*inv,0)
-        const gain=(rolled&&i===0&&b===l?.84:1)/255
-        this.colors.push((col>>16)*gain,(col>>8&255)*gain,(col&255)*gain)
-      }
-      const k=st+4*i
-      this.indices.push(k,k+1,k+2,k,k+2,k+3)
-    }
-    for(const k of [-1,1]){
-      const start=this.positions.length/3
-      for(const p of row){
-        this.positions.push(x+p[0],y+p[1],k===1?f:l);this.normals.push(0,0,k)
-        this.colors.push((c>>16)/255,(c>>8&255)/255,(c&255)/255)
-      }
-      for(let j=1;j<7;j++)this.indices.push(start,start+j+(k<0?1:0),start+j+(k<0?0:1))
-    }
-  }
-  barrel(x,y,z,r,d,c,n=16){this.tube(x,y,z,r,d,c,1,n,PI/2)}
-}
-
-function upper(b){
-  b.finish(.52,.5)
-  // Same sand finish as the squad carbine. Keep the rail, optic and
-  // controls dark. The larger view model catches more of the sky.
-  b.block(0,-.093,-.293,.076,.081,.448,0x948055,.013)
-  b.block(0,-.117,-.294,.073,.05,.407,0x736446,.007)
-  b.block(0,-.138,-.426,.074,.064,.132,0x80704a,.006)
-  b.block(0,-.166,-.427,.078,.014,.141,0x504a36,.004)
-  b.block(0,-.083,-.076,.068,.071,.172,black,.017)
-  b.block(0,-.076,-.167,.083,.047,.031,oxide,.009)
-  b.block(0,-.066,-.144,.093,.019,.018,0x2e3634,.005)
-  b.block(0,-.066,-.132,.051,.015,.008,ink,.004)
-  for(const sign of [-1,1]){
-    b.block(sign*.037,-.088,-.259,.009,.022,.15,0x2d3131,.003)
-    b.block(sign*.041,-.088,-.25,.003,.014,.111,ink,.001)
-    b.block(sign*.042,-.089,-.267,.004,.012,.064,edge,.001)
-    b.block(sign*.04,-.114,-.304,.006,.011,.316,0x31352f,.001)
-    b.block(sign*.039,-.067,-.337,.005,.012,.116,black,.001)
-    b.block(sign*.045,-.069,-.158,.032,.018,.03,black,.004)
-    for(let i=0;i<4;i++)b.box(sign*.059,-.069,-.148-i*.006,.006,.014,.002,steel)
-    for(let i=0;i<3;i++){
-      const z=-.194-i*.138
-      b.tube(sign*.04,-.12,z,.0065,.008,black,1,10,0,0,PI/2)
-      b.tube(sign*.044,-.12,z,.0046,.001,steel,1,10,0,0,PI/2)
-      b.tube(sign*.0446,-.12,z,.0023,.001,ink,1,6,0,0,PI/2)
-    }
-  }
-  b.block(0,-.085,-.638,.072,.067,.258,bronze,.016)
-  b.barrel(0,-.085,-.639,.033,.267,ink)
-  for(const sign of [-1,1]){
-    b.block(sign*.036,-.085,-.637,.003,.027,.246,0x393b32,.001)
-    for(let i=0;i<7;i++){
-      const z=-.536-i*.034
-      b.block(sign*.038,-.082,z,.002,.012,.023,ink,.001)
-      b.box(sign*.025,-.053,z,.012,.0025,.022,black,0,0,-sign*.54)
-    }
-  }
-  // The milled bevels around the side covers carry a few bright nicks
-  // where the support glove rubs the paint during a reload.
-  b.block(-.038,-.083,-.419,.002,.024,.128,0x706243,.0008)
-  b.block(-.039,-.083,-.419,.0015,.02,.118,0x86754d,.0004)
-  b.box(-.04,-.074,-.424,.001,.0013,.066,0xb2a679)
-  for(const z of [-.374,-.464]){
-    b.tube(-.04,-.083,z,.004,.003,oxide,1,10,0,0,PI/2)
-    b.tube(-.0418,-.083,z,.0018,.001,ink,1,6,0,0,PI/2)
-  }
-  for(const [z,w] of [[-.164,.006],[-.238,.012],[-.307,.008],[-.363,.016],[-.483,.01]]){
-    b.box(-.0382,-.066,z,.0007,.0017,w,0xb9a875)
-  }
-  // Recessed plate on the left side of the magazine well.
-  b.block(-.038,-.136,-.429,.003,.032,.078,0x343832,.001)
-  b.box(-.040,-.136,-.429,.001,.022,.065,0x776e54)
-  for(let i=0;i<9;i++){
-    const w=i%3===1?.003:.0016
-    b.box(-.041,-.133,-.447+i*.0044,.0006,.008,w,0x242927)
-  }
-  b.box(-.041,-.141,-.429,.0006,.0014,.045,0x85836e)
-  // Interrupted rail with machined shoulders and teeth worn at the corners.
-  b.finish(.66,.45)
-  b.block(0,-.051,-.458,.036,.014,.612,0x272d2d)
-  for(let i=0;i<32;i++){
-    const z=-.166-i*.019
-    if((z<-.285&&z>-.398)||(z<-.176&&z>-.232))continue
-    b.block(0,-.044,z,.045,.01,.0118,i%4===1?0x464c49:0x414746,.0031,true)
-  }
-  // A folded backup sight. The hinge, serrated plate and two fasteners
-  // are close to the eye in ADS, so broad surfaces get restrained glints.
-  b.finish(.58,.43)
-  b.block(0,-.039,-.205,.052,.01,.063,0x252a2c,.002)
-  b.block(0,-.034,-.206,.046,.008,.049,0x343937,.003)
-  b.finish(.69,.31)
-  b.block(0,-.0304,-.204,.027,.003,.037,ink,.001)
-  b.block(0,-.0292,-.206,.019,.0026,.029,0x3c403e,.001)
-  for(let i=0;i<5;i++){
-    b.block(0,-.0279,-.198-i*.0045,.017,.0015,.0019,0x545850,.00065)
-  }
-  b.finish(.44,.72)
-  b.tube(0,-.032,-.18,.0046,.047,black,1,14,0,0,PI/2)
-  for(const s of [-1,1]){
-    b.tube(s*.009,-.032,-.18,.00486,.0098,0x3d4241,1,14,0,0,PI/2)
-    b.tube(s*.016,-.032,-.18,.00496,.0023,0x202425,1,14,0,0,PI/2)
-    b.block(s*.018,-.03,-.205,.008,.005,.037,0x404646,.0017)
-    b.tube(s*.018,-.027,-.199,.0033,.0016,0x555b58,1,12)
-    b.tube(s*.018,-.0261,-.199,.0018,.0005,0x212525,1,6)
-    b.barrel(.019*s,-.036,-.174,.0028,.002,steel,12)
-    b.barrel(.019*s,-.036,-.172,.0015,.002,ink,6)
-    b.box(.009*s,-.0375,-.1732,.005,.00065,.0005,0x99957a)
-  }
-  // The suppressor uses a single continuous profile, including a dark
-  // attachment collar and thin, raised welds on the outer sleeve.
-  b.finish(.565,.56)
-  const tube=[[.013,-1.073],[.023,-1.073,ink],[.026,-1.069,steel],[.0265,-1.063,oxide]]
-  for(let j=0;j<4;j++){
-    const end=-1.028+j*.039
-    // Use a shallow roll and a continuous heat stain. A sharp 1 mm
-    // step disappears between pixels as the sleeve moves across the view.
-    tube.push([.0265,end,0x303433],[.02672,end+.006,0x303433,.56,.56,.7],
-      [.0265,end+.012,0x222424,.56,.56,1.41])
-  }
-  tube.push([.0265,-.884,0x363937],[.026,-.88,steel],[.023,-.878,black],[.014,-.877,ink],[.014,-.748,0x242628])
-  b.turn(0,-.085,0,tube,16)
-  b.turn(0,-.085,0,[[.019,-.882],[.023,-.878,steel],[.023,-.852,black],[.021,-.85,0x777865],[.014,-.85,oxide]],24,2,.00065)
-  b.barrel(0,-.085,-.785,.019,.034,0x282c2b)
-  b.finish(.78,.12)
-  b.box(0,-.195,-.218,.047,.14,.053,black,.245)
-  b.block(0,-.161,-.29,.017,.009,.119,black)
-  b.block(0,-.148,-.348,.017,.037,.012,black)
-  b.box(0,-.144,-.27,.011,.027,.014,ink,-.24)
-}
-function magazine(b){
-  b.finish(.74,.15)
-  b.block(0,-.218,-.427,.052,.15,.111,0x303431,.006)
-  b.block(0,-.295,-.427,.059,.016,.118,black)
-  for(const s of [-1,1])for(let i=0;i<3;i++){
-    b.block(s*.026,-.232,-.398-.03*i,.004,.104,.012,0x454843,.002)
-  }
-}
-
-const sightZ=-.348
-function optic(b){
-  const z=sightZ
-  b.finish(.52,.69)
-  b.block(0,-.041,z,.07,.017,.104,black,.004)
-  b.block(0,-.0345,z,.065,.009,.074,0x40443e,.003)
-  b.block(0,-.038,z+.047,.047,.009,.017,0x181e1c,.003)
-  for(const s of [-1,1]){
-    b.box(s*.031,-.027,z,.009,.027,.045,0x363c3d,0,0,-s*.41)
-    b.block(s*.033,-.045,z,.012,.019,.089,oxide,.003)
-    for(const x of [-.026,.026]){
-      b.tube(s*.04,-.045,z+x,.009,.006,ink,1,10,0,0,PI/2)
-      b.tube(s*.043,-.045,z+x,.0068,.003,0x6c6f65,1,10,0,0,PI/2)
-      b.tube(s*.045,-.045,z+x,.0039,.001,ink,1,6,0,0,PI/2)
-    }
-    b.barrel(s*.029,-.041,z+.052,.0038,.004,edge,12)
-    b.barrel(s*.029,-.041,z+.0546,.0022,.0014,ink,6)
-  }
-  b.finish(.465,.72)
-  // Hollow annulus. The diagonal interior wall expands toward the target.
-  b.turn(0,0,z,[
-    [.037,-.036],[.040,-.036,black],[.0415,-.034,edge],[.0415,-.029,oxide],
-    [.0408,-.028,ink],[.0408,.016,0x30363a],[.0419,.017,0x555c60],[.042,.021,black],
-    [.0408,.022,ink],[.0408,.023,steel],[.042,.024,0x626967],[.042,.029,0x393f40],
-    [.0402,.0308,0x777c77,.47,.69],[.0365,.0308,0x3b4143],[.0353,.0293,black],
-    [.0353,.027,ink,.72,.29],[.034,.0267,0x454b50,.58,.48],[.0335,.024,0x182226,.67,.37],
-    [.0339,.020,0x131c21,.81,.17],[.036,-.014,0x171e22,.85,.13],[.036,-.016,black,.81,.17],[.037,-.036,ink,.84,.15]
-  ],44)
-  // Small elevation and windage caps with a milled grip and recessed seals.
-  b.block(0,.039,z-.004,.039,.009,.035,black,.002)
-  b.block(.04,0,z-.004,.011,.035,.037,0x2b3235,.004)
-  b.finish(.51,.57)
-  for(const axis of [0,1]){
-    b.turn(0,0,z-.004,[[.014,.042],[.0165,.043,edge],[.0165,.045,0x394045],[.014,.046,ink],[.014,.048,ink]],24,axis)
-    b.turn(0,0,z-.004,[[.0138,.047],[.016,.048,steel],[.016,.055,0x383e40],[.014,.056,steel],[0,.056,0x2c3337]],24,axis,.00083)
-  }
-  b.box(0,.0565,z-.004,.019,.0009,.0027,ink)
-  b.box(.0565,0,z-.004,.001,.003,.018,ink)
-  // A protected brightness dial faces the player on the left flank.
-  b.finish(.57,.51)
-  b.turn(0,0,z,[[.014,-.057],[.014,-.05,oxide],[.017,-.048,0x4c5358],[.017,-.043,black],[.013,-.043,steel],[.013,-.037,oxide]],20,0)
-  b.turn(0,0,z,[[0,-.064],[.016,-.064,0x303538],[.018,-.062,steel],[.018,-.051,0x383e42],[.016,-.05,alloy]],30,0,.00078)
-  b.turn(0,0,z,[[0,-.0649],[.013,-.0649,0x1d2529],[.013,-.064,oxide]],20,0)
-  b.box(-.0653,0,z,.001,.004,.017,0x474e50)
-  b.box(-.0654,0,z,.001,.017,.004,0x474e50)
-  b.finish(.63,.22)
-  b.box(-.054,.0005,z+.0193,.005,.0019,.001,0xd0b36d)
-  b.box(-.045,.0005,z+.0173,.003,.0014,.001,0xd6d0bd)
-  for(let i=-3;i<=3;i++){
-    const a=i*.36
-    b.box(i===0?0:.016*Math.sin(a),.0439,z-.004+.016*Math.cos(a),.0011,.00165,.001,i?0xa19e93:0xe6a655,0,a)
-  }
-  // Engraved witness marks on the rear bezel, with a tiny alpine crest.
-  for(const sign of [-1,1]){
-    for(let j=0;j<4;j++){
-      const a=sign*(.24+.125*j)
-      b.box(Math.sin(a)*.0385,Math.cos(a)*.0385,z+.0311,.00087,j===3?.0027:.00175,.00034,0xbcb9a2,0,0,-a)
-    }
-    b.box(.0011*sign,.0386,z+.0311,.00093,.0035,.00042,white,0,0,sign*.65)
-    b.box(sign*.0384,0,z+.03103,.0025,.00093,.0005,0x9f9e88)
-  }
-  b.box(0,-.038,z+.0558,.013,.0012,.0007,black)
-  b.box(0,-.038,z+.0563,.0058,.00086,.0007,0xa4735a)
-}
 // The same glass geometry is recognized by the software renderer. The GPU
 // shades a low-contrast AR coating, with its sky reflection strongest off-axis.
-function glass(){
+function glass(rectangular=false){
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     vertexShader:`
@@ -310,7 +36,7 @@ function glass(){
       }`
   })
   mat.color=new T.Color(0x568f97)
-  const lens=new T.Mesh(new T.CircleGeometry(.035,48),mat)
+  const lens=new T.Mesh(rectangular?new T.PlaneGeometry(.07,.053):new T.CircleGeometry(.035,48),mat)
   lens.position.z=sightZ+.018
   lens.renderOrder=1
   return lens
@@ -422,14 +148,14 @@ function watch(b,center,forward,normal){
   b.location.identity()
 }
 
-function sleeve(b,side,start,end,left=false){
+function sleeve(b,side,start,end,detailed=false,showWatch=false){
   const elbow=new T.Vector3(...start),wrist=new T.Vector3(...end)
   const axis=wrist.clone().sub(elbow),length=axis.length()
   axis.normalize()
   const u=axis.clone().cross(new T.Vector3(0,1,0)).normalize(),v=axis.clone().cross(u)
   const point=(d,a,r)=>wrist.clone().addScaledVector(axis,d).addScaledVector(u,r*Math.cos(a)).addScaledVector(v,r*.93*Math.sin(a))
   // Draw the cloth into the cuff, stacking diagonal folds above the strap.
-  const steps=left?22:10,sides=left?16:10
+  const steps=detailed?22:10,sides=detailed?16:10
   const rows=Array.from({length:steps},(_,i)=>1-(1-i/(steps-1))**1.23)
   b.finish(.9,0)
   loft(b,rows,sides,side,(t,a)=>{
@@ -446,15 +172,15 @@ function sleeve(b,side,start,end,left=false){
     [.003,.051,guard],[.007,.047,welt],[.01,.039,welt]
   ]
   loft(b,band,sides,5,([d,r],a)=>point(d,a,r),row=>row[2],true)
-  if(left){
+  if(showWatch){
     const n=u.clone().multiplyScalar(.43).addScaledVector(v,-.903).normalize()
     watch(b,wrist.clone().addScaledVector(axis,-.054).addScaledVector(n,.05),axis,n)
   }
   b.finish(.8,.01)
 }
 
-function glove(b,side){
-  sleeve(b,side,[-.348,-.221,-.179],[-.106,-.131,-.509],true)
+function glove(b,side,showWatch=true){
+  sleeve(b,side,[-.348,-.221,-.179],[-.106,-.131,-.509],true,showWatch)
   // Cupped palm against the left side of the fore-end.
   glovePart(b,[
     [-.123,-.138,-.486,.041,.042,welt],[-.107,-.13,-.507,.045,.044,guard],
@@ -531,57 +257,118 @@ function grip(b,side,knife=false){
   }
 }
 
+// Author the fingers around their grasp point. The replacement model
+// supplies the placement and rotation of that point, never the sleeve.
+const foreEnd=new T.Vector3(0,-.076,-.604),pistolGrip=new T.Vector3(0,-.183,-.223)
+const offset=new T.Vector3(),turn=new T.Quaternion()
+function fit(hand,anchor,centre){
+  hand.quaternion.fromArray(anchor,3)
+  hand.position.fromArray(anchor)
+  if(centre)hand.position.sub(offset.copy(centre).applyQuaternion(hand.quaternion))
+}
 function combatKnife(mat,side){
-  const b=new Hardware()
-  // A double bevel, spine and dropped point, with a short fuller.
-  b.finish(.32,.8)
-  for(const sign of [1,-1]){
-    const bevel=.004*sign
-    b.tri(-.018,.068,0,.003,.068,bevel,.003,.205,bevel,0x858d8b)
-    b.tri(-.018,.068,0,.003,.205,bevel,-.017,.18,0,0xc4c9b9)
-    b.tri(-.017,.18,0,.003,.205,bevel,.009,.251,0,0xced1c9)
-    b.tri(.003,.068,bevel,.017,.068,0,.017,.216,0,0x4b5556)
-    b.tri(.003,.068,bevel,.017,.216,0,.003,.205,bevel,0x58605f)
-    b.tri(.003,.205,bevel,.017,.216,0,.009,.251,0,0x9ea8a6)
-    b.box(.005,.138,.0036*sign,.003,.098,.001,0x303a3b)
-  }
-  b.block(0,.064,0,.087,.013,.029,black)
-  b.finish(.75,.04)
-  b.tube(0,-.004,0,.019,.128,0x303328)
-  b.tube(0,-.074,0,.022,.014,oxide)
+  const knife=itemModel('knife',mat),b=new Hardware()
   grip(b,side,true)
-  return b.mesh(mat)
+  const hand=b.mesh(mat)
+  fit(hand,knife.userData.grips.GripRight)
+  knife.add(hand)
+  return knife
 }
 
-export function weapon(mat,side=0){
-  const group=new T.Group(),rifle=new T.Group()
-  const body=new Hardware(),trigger=new Hardware(),support=new Hardware(),mag=new Hardware()
-  // Batching the grip with the receiver would send the entire weapon
-  // through the textured software path. Only the gloves need the atlas.
-  upper(body);optic(body);magazine(mag)
-  grip(trigger,side);glove(support,side)
-  const main=body.mesh(mat),hand=support.mesh(mat),box=mag.mesh(mat)
-  const optics=glass(),red=emitter()
-  red.visible=false
+// Keep one copy of each model used on this map. Inactive meshes stay
+// hidden under gear so disposeTree can release them on exit. In software
+// the opaque models must be traversed before the glass and emitter.
+export function weapon(mat,side=0,id='carbine'){
+  const group=new T.Group(),rifle=new T.Group(),gear=new T.Group(),support=new Hardware(),right=new Hardware()
+  glove(support,side);grip(right,side)
+  const hand=support.mesh(mat),trigger=right.mesh(mat)
+  const round=glass(),panel=glass(true),red=emitter()
   const flare=muzzleFlash()
-  flare.position.set(0,-.085,-1.084)
-  flare.visible=false
   const knife=combatKnife(mat,side)
-  knife.visible=false
-  rifle.add(main,trigger.mesh(mat),hand,box,optics,red,flare)
+  knife.visible=red.visible=flare.visible=round.visible=panel.visible=false
+  rifle.add(gear,hand,trigger,round,panel,red,flare)
   group.add(rifle,knife)
-  group.userData={rifle,main,knife,flare,optics,red,hand,box,low:0,sprint:0,previous:0,followX:0,followY:0}
+  group.userData={rifle,gear,side,low:0,models:new Map(),knife,flare,round,panel,red,hand,trigger,sprint:0,previous:0,followX:0,followY:0}
+  equip(group,id)
   return group
+}
+function equip(g,id){
+  const state=g.userData
+  if(id===state.id)return
+  if(state.main)state.main.visible=false
+  state.round.visible=state.panel.visible=state.red.visible=state.flare.visible=false
+  state.id=id
+  if(!state.models.has(id)){
+    const model=itemModel(id,state.hand.material)
+    state.models.set(id,model)
+    state.gear.add(model)
+  }
+  state.main=state.models.get(id)
+  state.main.visible=true
+  const {handheld,lens,muzzle,grips}=state.main.userData
+  state.box=state.main.getObjectByName('Magazine')
+  if(muzzle)state.flare.position.set(0,id==='sniper'?-.092:-.085,muzzle)
+  state.optics=state[lens]
+  if(state.optics)state.optics.visible=true
+  if(handheld&&!state.other){
+    // Mirror a bare cuff so only the left wrist carries a watch. Both
+    // renderers expect positive winding, including the reflected glove.
+    const right=new Hardware()
+    glove(right,state.side,false)
+    const geometry=right.geometry().scale(-1,1,1),idx=geometry.index.array
+    for(let i=0;i<idx.length;i+=3){
+      const previous=idx[i];idx[i]=idx[i+1];idx[i+1]=previous
+    }
+    state.other=new T.Mesh(geometry,state.hand.material)
+    state.rifle.add(state.other)
+  }
+  fit(state.hand,grips.GripLeft,foreEnd)
+  if(handheld)fit(state.other,grips.GripRight,foreEnd)
+  else fit(state.trigger,grips.GripRight,pistolGrip)
 }
 
 const eyeRay=new T.Vector3(),inverse=new T.Quaternion()
-const foreEnd=new T.Vector3(0,-.076,-.604),magWell=new T.Vector3(0,-.233,-.427)
-export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY){
-  const state=group.userData,{rifle:g,knife,red,hand,box,flare}=state
-  const dt=clamp(time-state.previous,0,.2)
+
+// Stow a tool or a primary below the camera before exchanging meshes.
+// Reversing the command mid-draw retraces the arc. Switching soldiers,
+// firing and reduced motion all bypass the visual delay.
+function exchange(group,id,dt,animate){
+  const state=group.userData
+  let down=state.down||0
+  if(!animate){
+    down=0
+    equip(group,id)
+  }else if(state.id!==id){
+    const stow=(1-down)*.08
+    if(dt<stow)down+=dt/.08
+    else{
+      equip(group,id)
+      down=Math.max(0,1-(dt-stow)/.14)
+    }
+  }else down=Math.max(0,down-dt/.14)
+  if(down||state.down){
+    const bend=smooth(down,0,1)
+    group.position.y=-.4*bend
+    group.rotation.set(-.26*bend,0,-.17*bend)
+    state.red.visible=state.flare.visible=false
+  }
+  state.down=down
+  return state.id===id
+}
+export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false){
+  const spec=weaponFor(p),id=tool?KITS[p.kit].tool:spec.id
+  const {previous,owner}=group.userData
+  const dt=clamp(time-previous,0,.2)
+  const animate=motion&&previous&&owner===p.id&&!p.melee&&kick<.04&&dt>0
+  group.userData.owner=p.id
+  group.userData.previous=time
+  if(!exchange(group,id,dt,animate))return
+  const state=group.userData,{rifle:g,main,knife,red,hand,box,flare,optics,other,trigger}=state
+  const handheld=main.userData.handheld
+  trigger.visible=!handheld
+  if(other)other.visible=handheld
   const low=p.crouch?1:0
-  state.low=state.previous?lerp(state.low,low,1-Math.exp(-dt*11)):low
-  state.previous=time
+  state.low=previous&&owner===p.id?lerp(state.low,low,1-Math.exp(-dt*11)):low
   knife.visible=p.melee>0
   let lower=0
   if(knife.visible){
@@ -598,9 +385,17 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY){
   state.sprint=lerp(state.sprint,p.sprinting?clamp(p.moving/5,0,1):0,1-Math.exp(-dt*11))
   state.followX=lerp(state.followX,swayX||0,1-Math.exp(-dt*21))
   state.followY=lerp(state.followY,swayY||0,1-Math.exp(-dt*21))
+  if(handheld){
+    g.position.set(.188-.047*aim+.009*Math.sin(t)*walk,-.155+.022*aim+.007*Math.cos(2*t)*walk-.51*lower,-.578-.047*aim)
+    g.rotation.set(-.24,-.24,-.09+.012*Math.sin(time*1.93),'YXZ')
+    return
+  }
+  // The launcher uses the projected impact point on the HUD. Keep the
+  // sight housing below that point even with the aim trigger held.
+  if(tool){aim*=.24;kick=0}
   const hip=1-aim,sprint=state.sprint*hip
   const pace=walk*(hip+.035)*(1-.22*state.low),breath=hip*Math.sin(time*1.93)
-  const phase=clamp(1-(p.reload||0)/RELOAD,0,1)
+  const phase=tool?1:clamp(1-(p.reload||0)/spec.reload,0,1)
   const reload=p.reload>0?smooth(phase,0,.24)*(1-smooth(phase,.74,1)):0
   const release=smooth(phase,.105,.305)*(1-smooth(phase,.72,.91))
   const draw=smooth(phase,.306,.46)*(1-smooth(phase,.55,.697))
@@ -620,36 +415,28 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY){
     .104*hip+.009*step*pace+.35*sprint+.34*reload-.016*draw+mx*.00014+.004*lift,
     -.116*hip-.013*Math.cos(t)*pace-.84*reload-.34*sprint-.092*aim*hip-.003*breath+.008*lift-.3*lower,'YXZ')
   if(p.lift){g.position.y-=p.lift*.056;g.rotation.z-=p.lift*.35}
-  box.position.set(-.021*draw,-.193*draw+.01*seat,.013*draw)
+  if(box)box.position.set(-.021*draw,-.193*draw+.01*seat,.013*draw)
   // Rotate around the grasp point rather than the weapon origin. The
   // support glove tracks the magazine through extraction and reseating.
-  hand.rotation.set(PI*.5*release,0,-.12*reach)
-  hand.position.copy(foreEnd).applyQuaternion(hand.quaternion).negate()
-    .addScaledVector(foreEnd,1-release).addScaledVector(magWell,release)
-    .addScaledVector(box.position,release)
-  hand.position.x-=.117*reach
-  hand.position.y-=.103*reach
-  flare.visible=kick>.57&&!knife.visible
+  const {GripLeft,GripReload}=main.userData.grips
+  if(release&&GripReload){
+    hand.quaternion.fromArray(GripLeft,3).slerp(turn.fromArray(GripReload,3),release)
+    hand.rotateZ(-.12*reach)
+    hand.position.fromArray(GripLeft).lerp(offset.fromArray(GripReload),release)
+    hand.position.sub(offset.copy(foreEnd).applyQuaternion(hand.quaternion))
+    if(box)hand.position.addScaledVector(box.position,release)
+    hand.position.x-=(.117+Math.abs(GripReload[0]-GripLeft[0])*.51)*reach
+    hand.position.y-=.103*reach
+  }else fit(hand,GripLeft,foreEnd)
+  flare.visible=!!main.userData.muzzle&&kick>.57&&!knife.visible
   if(flare.visible)flare.scale.setScalar(.81+kick*.27)
   // A collimated dot follows the camera axis, while the tube and lens are
   // free to move. Let the dot appear only when the eye is inside the bore.
   red.visible=false
-  if(aim>.77&&!knife.visible){
+  if(optics&&aim>.77&&!knife.visible&&!state.down){
     eyeRay.set(0,0,sightZ+.023).applyQuaternion(g.quaternion).add(g.position)
     eyeRay.x=eyeRay.y=0
     red.position.copy(eyeRay).sub(g.position).applyQuaternion(inverse.copy(g.quaternion).invert())
     red.visible=red.position.x**2+red.position.y**2<.029**2
   }
-}
-
-export function soldierModels(sim,material,laptop){
-  const soldier=uniforms(material,laptop)
-  return sim.units.map(u=>{
-    const actor=soldier(u)
-    actor.sim=sim
-    return actor
-  })
-}
-export function pose(model,u,dt,time,level,x,z){
-  animate(model,u,dt,time,level,x,z)
 }

@@ -14,6 +14,8 @@ run('node','build.mjs','--qa')
 run('node','tests/gamepad-browser.mjs')
 run('node','tests/sync-browser.mjs')
 run('node','tests/field-browser.mjs')
+run('node','tests/setup-browser.mjs')
+run('node','tests/squad-browser.mjs')
 for name in ['browser','scene-check','contact-browser','software-browser','fallback-browser','native-browser','laptop-browser',
              'wheel-browser','editor-browser','editor-performance','playtest-browser','network-browser']:
     run(sys.executable,'tests/'+name+'.py')

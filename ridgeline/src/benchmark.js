@@ -516,7 +516,8 @@ export class Benchmark{
       side:a.side,group:a.group,choice:a.choice}
     this.mode=mode;this.active=true;this.prev=null;this.runDeployMs=null
     a.input.unlocked=true
-    a.start(a.original,0,false,'scout')
+    // Keep captures comparable regardless of the player's saved squad.
+    a.start(a.original,0,false,'scout',[])
     if(!a.sim){this.stop();return false}
     this.scene=a.sim
     this.initial=a.sim.units.map(poseOf)

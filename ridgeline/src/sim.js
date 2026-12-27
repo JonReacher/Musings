@@ -4,6 +4,8 @@ import {issue} from './commands.js'
 import {createSync,assignedGuard,updateSync,releaseSync} from './sync.js'
 import {beginRecon,updateRecon,reconHeading,reconTarget,recordIncoming,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
+import {WEAPONS,weaponFor} from './kits.js'
+import {issueEquipment,advanceEquipment,aidTeam,supportFire,vehicleTarget,useTool} from './equipment.js'
 import {coverSpot,peekSpot} from './tactics.js'
 import {MAX_HP,BLEED_OUT,REVIVE_TIME,RELOAD,KNIFE_TIME,OPTICS,TAG_TIME,downed,
   takedownTarget,canTreat,advanceVault,interruptVault,chooseMedic,clearShot} from './combat.js'
@@ -27,11 +29,12 @@ export const sanitizePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?pos(
 export const VITALS={scout:[.75,.65],regular:[1,1],veteran:[1.22,1.4]}
 
 const turn=(u,yaw,dt,speed=120*PI/180)=>{u.yaw+=clamp(diff(yaw,u.yaw),-speed*dt,speed*dt)}
+const countdown=(value,dt)=>value<=dt+1e-8?0:value-dt
 function lowerRifle(u){u.aim=false;u.aimTarget=null;u.settle=0}
 
 function unit(id,role,side,slot,p,yaw){
   const name=role==='leader'?leaders[side]:role==='ally'?names[side][slot]:role==='vip'?'Prisoner':'Guard'
-  return {id,name,role,side,slot,x:p.x,z:p.z,yaw,pitch:0,hp:MAX_HP,ammo:30,reserve:150,
+  return {id,name,role,side,slot,x:p.x,z:p.z,yaw,pitch:0,hp:MAX_HP,ammo:WEAPONS.carbine.mag,reserve:WEAPONS.carbine.reserve,
     knife:role!=='vip',melee:0,zoom:0,vault:null,lift:0,dead:false,reviver:null,treatedAt:-1,
     rescue:null,attending:null,
     reload:0,cool:0,flash:0,hit:0,hurtAngle:0,crouch:false,moving:0,aim:false,sprinting:false,down:0,revive:0,
@@ -67,7 +70,7 @@ export function acquire(sim,p,yaw=p.yaw,pitch=p.pitch,extra=0) {
 // Identification can use an exposed head (as in assisted contact). A shot
 // needs the same lower line of sight that engage() checks before firing.
 export const seesGuard=(world,u,g)=>world.visible(u,g,eye(u),eye(g)-.1)
-export const focusShot=(world,u,g)=>g?.hp>0&&dist2(u,g)<60**2&&world.visible(u,g,eye(u),eye(g)-.32)
+export const focusShot=(world,u,g)=>g?.hp>0&&dist2(u,g)<weaponFor(u).range**2&&world.visible(u,g,eye(u),eye(g)-.32)
 export function lookPoint(sim,p,yaw=p.yaw,pitch=p.pitch){
   const found=acquire(sim,p,yaw,pitch,.43)
   if(found)return {...pos(found.hit.x,found.hit.z),id:found.hit.id}
@@ -87,14 +90,15 @@ function formationPoint(p,j,f,advance=false) {
 }
 
 export class Mission {
-  constructor(map,{coop=false,difficulty='regular'}={}){
+  constructor(map,{coop=false,difficulty='regular',squads}={}){
     this.world=new World(map);this.map=map;this.coop=coop;this.difficulty=Object.hasOwn(LEVELS,difficulty)?difficulty:'regular'
     this.dials=VITALS[this.difficulty]
     this.time=0;this.status='live';this.random=rng(map.seed+713)
     this.players=[];this.squads=[[],[]];this.guards=[];this.units=[];this.teams=[[orders(),orders()],[orders(),orders()]]
     this.inputs=[neutral(),neutral()];this.pings=[null,null];this.lastFire=[-100,-100]
     this.sync=[createSync(),createSync()];this.reports=[]
-    this.stats={shots:0,hits:0,neutralized:0,takedowns:0,alarms:0,revives:0,commands:0}
+    this.stats={shots:0,hits:0,neutralized:0,takedowns:0,alarms:0,revives:0,commands:0,
+      healedHP:0,roundsShared:0,scanTags:0,blastKills:0}
     this.events=[];this.rounds=[];this.alertUntil=0;this.danger=0;this.noise=0;this.seen=false
     this.extract=at(map,'extract');this.saved=false;this.escort=null;this.progress=0;this.release=null;this.execution=null
     const add=(...args)=>{const u=unit(this.units.length,...args);this.units.push(u);return u}
@@ -123,6 +127,7 @@ export class Mission {
     this.rosters=this.players.map(p=>this.friendlies.filter(u=>u.side===p.side))
     this.combatants=[...this.friendlies,...this.guards]
     this.friendsWithVip=[...this.friendlies,this.prisoner]
+    issueEquipment(this,squads)
     this.clock=0
     for(const a of this.friendlies)if(a.slot===0||a.slot===2)a.crouch=a.startLow=true
   }
@@ -277,9 +282,11 @@ export class Mission {
     return true
   }
   reload(side){this.reloadRifle(this.players[side])}
+  useTool(side,yaw,pitch){return useTool(this,side,yaw,pitch)}
   reloadRifle(p){
-    if(!p||p.hp<=0||p.reload>0||p.ammo===30||p.reserve===0||p.zoom||p.melee||p.vault)return
-    p.reload=RELOAD
+    const w=weaponFor(p)
+    if(!p||p.hp<=0||p.reload>0||p.ammo>=w.mag||p.reserve===0||p.zoom||p.melee||p.vault)return
+    p.reload=w.reload
     this.emit('reload',{id:p.id})
   }
   ping(side,p,kind='mark',tagged=false){
@@ -337,7 +344,8 @@ export class Mission {
     const p=this.players[side]
     if(!p||p.hp<=0||p.cool>0||p.reload>0||p.vault||p.melee||p.zoom)return
     if(!p.ammo){this.reload(side);return}
-    p.ammo--;p.cool=.128;p.flash=.065;p.sprinting=false
+    const w=weaponFor(p)
+    p.ammo--;p.cool=w.cool;p.flash=.065;p.sprinting=false
     // Numbered targets have a one-volley trigger. The plain On my shot
     // rule still opens fire, except while a pair is quietly observing.
     for(const o of this.teams[side])if(o.roe==='sync'&&o.preSync==null&&
@@ -346,11 +354,11 @@ export class Mission {
       if(o.mode==='recon')o.reconRule='free'
     }
     this.stats.shots++;this.noise=1
-    const spread=(p.aim?.00125:.006)*(p.crouch?.64:1)*(p.moving>2?2.15:1)
+    const spread=(p.aim?w.ads:w.spread)*(p.crouch?.64:1)*(p.moving>2?2.15:1)
     const yaw=p.yaw+(this.random()-.5)*spread*2,pitch=p.pitch+(this.random()-.5)*spread*2
     launch(this,p,yaw,pitch)
     releaseSync(this,side)
-    this.soundAt(p,12)
+    this.soundAt(p,w.noise)
     if(p.ammo===0&&p.reserve>0)this.reload(side)
   }
   alarm(g,u){
@@ -372,8 +380,8 @@ export class Mission {
     }
   }
   fireAI(u,v,pointTarget=null,syncAim=null){
-    const guard=u.side===2
-    if(u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
+    const guard=u.side===2,w=weaponFor(u)
+    if(!guard&&u.cool>0||u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
     if(!u.ammo){this.reloadRifle(u);return false}
     const mark=pointTarget||v
     const targetHeight=v?up(v)-(syncAim==='head'?0:.32):base(mark)+1.1
@@ -382,17 +390,17 @@ export class Mission {
     // Launch error is angular. Motion, pressure and experience affect the
     // shot, then the same physics as the leader's rifle decides what it hits.
     // Residual sway prevents point-perfect tracking even at close range.
-    const spread=syncAim?.0015:(guard?(.018+Math.atan2(.16,d))/this.dials[1]:.014)*
+    const spread=syncAim?Math.min(.0015,w.ads*1.2):(guard?(.018+Math.atan2(.16,d))/this.dials[1]:w.aiSpread)*
       (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)
     const error=v?spread:Math.atan2(1.8,d)
     const yaw=bearing(u,mark)+(this.random()*2-1)*error
     const pitch=Math.atan2(targetHeight-up(u),d)+(this.random()*2-1)*error*.74
-    u.cool=guard?(.45+this.random()*.48)/this.dials[1]:(.49+this.random()*.42)
+    u.cool=guard?(.45+this.random()*.48)/this.dials[1]:Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
     u.flash=.085;u.ammo--
     launch(this,u,yaw,pitch)
     if(guard&&v)recordIncoming(this,u,v)
     if(guard){this.lastFire[0]=this.time;this.lastFire[1]=this.time;u.known=Math.max(u.known,2.6);u.firedUntil=this.time+5}
-    this.soundAt(u,guard?24:11)
+    this.soundAt(u,guard?24:w.noise-1)
     return true
   }
   steer(u,p,speed,dt,tolerance=.35,facePath=true){
@@ -447,7 +455,7 @@ export class Mission {
   }
   // Turning, settling onto a target, and the interval between shots are
   // independent. Changing targets or breaking sight costs a fresh aim.
-  engage(u,v,dt,prepared=false,mark=null){
+  engage(u,v,dt,prepared=false,mark=null,order=null){
     const target=v||mark
     if(!target||v&&(!v.hp||!this.world.visible(u,v,eye(u),eye(v)-.32))){
       lowerRifle(u)
@@ -466,7 +474,7 @@ export class Mission {
         prepared?.21+this.random()*.14:.37+this.random()*.25
     }
     u.settle=Math.max(0,u.settle-dt*(u.stress>0?.63:1))
-    if(!u.settle&&!u.cool)this.fireAI(u,v,mark)
+    if(!u.settle&&!u.cool&&!supportFire(this,u,order,v))this.fireAI(u,v,mark)
     return true
   }
   // Reserve a protected position only briefly. Reconsider when the angle
@@ -571,11 +579,12 @@ export class Mission {
     }
     if(o.mode!=='suppress'&&(o.roe==='hold'||o.roe==='sync'||o.roe==='return'&&this.time-this.lastFire[a.side]>7))return null
     let best=Infinity,which=null
+    const reach=weaponFor(a).range,direct=o.mode==='suppress'||o.mode==='watch'
     for(const g of this.guards){
       if(g.hp<=0)continue
       let d=dist2(a,g)
-      const direct=o.mode==='suppress'||o.mode==='watch'
-      if(d>(direct||g.known>5?52:38)**2||o.mode==='watch'&&Math.abs(diff(bearing(a,g),bearing(a,o.mark)))>1.02||o.mode==='suppress'&&dist2(g,o.mark)>9**2)continue
+      const range=reach*(direct||g.known>5?52/60:38/60)
+      if(d>range**2||o.mode==='watch'&&Math.abs(diff(bearing(a,g),bearing(a,o.mark)))>1.02||o.mode==='suppress'&&dist2(g,o.mark)>9**2)continue
       if(o.mode!=='suppress'&&o.roe==='return'&&g.phase!=='engage'&&g.firedUntil<this.time)continue
       if(!direct&&d>10**2&&g.phase!=='engage'&&g.known<=0&&Math.abs(diff(bearing(a,g),a.yaw))>1.88)continue
       if(g.phase==='engage')d*=.65
@@ -635,7 +644,10 @@ export class Mission {
         if((o.mode==='follow'||a.shelter)&&this.shelter(a,dt,o.mode==='hold'))continue
         if(a.stress>0&&!a.shelter&&!o.assault)a.crouch=true
         const assigned=o.preSync!=null?assignedGuard(this,a):null
-        if(think||o.preSync!=null)a.target=this.squadTarget(a,o)?.id??null
+        const vehicle=vehicleTarget(this,a,o)
+        if(vehicle)a.target=null
+        else if(think||o.preSync!=null)a.target=this.squadTarget(a,o)?.id??null
+        if(think)aidTeam(this,a,o)
         const target=this.units[a.target],combat=!!assigned||target?.hp>0
         const watch=o.mode==='watch'||o.mode==='suppress'||o.mode==='focus'
         const speed=a.crouch?2.65:4.35
@@ -662,8 +674,8 @@ export class Mission {
           const dir=bearing(a,assigned)
           turn(a,dir,dt)
           a.aim=Math.abs(diff(dir,a.yaw))<.085;a.aimTarget=assigned.id
-        }else if(combat)this.engage(a,target,dt,watch)
-        else if(o.mode==='suppress')this.engage(a,null,dt,true,o.mark)
+        }else if(combat)this.engage(a,target,dt,watch,null,o)
+        else if(o.mode==='suppress')this.engage(a,null,dt,true,vehicle||o.mark,o)
         else{
           lowerRifle(a)
           if(o.mode==='recon')turn(a,reconHeading(this,a),dt)
@@ -730,7 +742,8 @@ export class Mission {
       u.previous.x=u.x;u.previous.z=u.z;u.previous.lift=u.lift
       u.moving=0
       // Direct fields avoid dynamic property lookups across every unit at 30 Hz.
-      if(u.cool>0)u.cool=Math.max(0,u.cool-dt)
+      if(u.cool>0)u.cool=countdown(u.cool,dt)
+      if(u.toolCool>0)u.toolCool=countdown(u.toolCool,dt)
       if(u.hit>0)u.hit=Math.max(0,u.hit-dt)
       if(u.flash>0)u.flash=Math.max(0,u.flash-dt)
       if(u.wait>0)u.wait=Math.max(0,u.wait-dt)
@@ -742,8 +755,8 @@ export class Mission {
       if(u.routeTime>0)u.routeTime=Math.max(0,u.routeTime-dt)
       if(u.melee>0)u.melee=Math.max(0,u.melee-dt)
       if(u.reload>0){
-        u.reload=Math.max(0,u.reload-dt)
-        if(!u.reload){const n=Math.min(30-u.ammo,u.reserve);u.ammo+=n;u.reserve-=n}
+        u.reload=countdown(u.reload,dt)
+        if(!u.reload){const n=Math.min(weaponFor(u).mag-u.ammo,u.reserve);u.ammo+=n;u.reserve-=n}
       }
       if(downed(u)){
         u.down+=dt
@@ -774,6 +787,7 @@ export class Mission {
     }
     advanceRounds(this,dt)
     if(this.status!=='live')return
+    advanceEquipment(this,dt)
     this.updateRelease(dt)
     for(const p of this.players)updateSync(this,p.side)
     if(this.reports.length)expireReports(this)

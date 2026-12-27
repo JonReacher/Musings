@@ -2,6 +2,8 @@
 
 [Controls and quick start](README.md#play-with-an-xbox-controller) · [Route planning](README.md#plan-a-route)
 
+In [Squad setup](SQUAD_SETUP.md), move up or down to choose a soldier and left or right to assign a role. X cycles Engineer specialties, LB applies the kit to all five soldiers, RB resets the squad and Y undoes an edit. A or B returns. In the field, tap X to reload or hold it for 0.45 seconds to ready equipment. RT uses it. B or X stows it. X still adds a waypoint on the map and edits the open wheel.
+
 The common decision in Ghost Commander is “who should do what at the spot I’m looking at?” The field HUD answers that question before the button press. One click handles a common task, the wheel handles deliberate orders, and the map handles routes and timing. All three use the same pair selection.
 
 ## What informed the design
@@ -30,7 +32,7 @@ The Xbox accessibility guidelines on [input](https://docs.xbox.com/build/game-pr
 
 ## Verification
 
-Run `npm test` and `npm run test:browser` from this directory. The command tests use the actual simulator, including an occlusion wall, a cooperative rescue and a downed teammate. The browser tests inject Xbox axes and button transitions through the Gamepad API and check the running game. Two connected tabs exchange real game packets over a local ordered queue. Co-op protocol 5 requires the same build on both ends. It carries soldier handoffs, health, revive progress, route fire rules, recon reports and numbered assignments. The direct WebRTC check exercises a guest-triggered volley, a switch to a squadmate and a casualty bleeding out.
+Run `npm test` and `npm run test:browser` from this directory. The command tests use the actual simulator, including an occlusion wall, a cooperative rescue and a downed teammate. The browser tests inject Xbox axes and button transitions through the Gamepad API and check the running game. Two connected tabs exchange real game packets over a local ordered queue. Co-op protocol 6 requires the same build on both ends. It carries live squad edits, equipment, vehicle damage, soldier handoffs, health, revive progress, route fire rules, recon reports and numbered assignments. The [direct WebRTC checks](README.md#build-and-measure) exercise guest equipment use, a volley, a switch to a squadmate and a casualty bleeding out.
 
 ### Hands-on controller checks
 
@@ -44,3 +46,5 @@ Use a standard Xbox pad for these checks. They cover thumb travel, vibration and
 6. **Check feedback.** Compare Light, Strong and Off. On a supported device, an accepted command should feel stronger than a slot change. Confirm that turning vibration and radio off leaves the text and markers sufficient to give an order.
 7. **Check assignments.** Deploy Four Pines in Solo mission. Hold LT and click LS on each of the four sentries. The HUD should show four red 1s, then 1122, 1123 and 1234. Test removing one number, joining that ID from another pair and clearing just the selected pair. Fire once and check the previous fire rules return.
 8. **Follow a recon route.** Plot a waypoint, a recon point and a final recon point. Check the countdown, return to the travel rule and final Defend only state. Tap RT to zoom and inspect a marker, then close the map with RT held. The rifle must remain silent.
+9. **Coordinate a loadout.** Open Squad setup on both machines. Pick an Engineer with the D-pad and cycle specialties with X. Watch the selection move on the other screen. Press LB for five identical kits, Y to undo and RB to reset. Moving between soldiers keeps Ready. Changing a kit clears it.
+10. **Try both launchers.** In Motor Pool, start with an Anti-vehicle Engineer. Assign Anti-armor to a partner in Pair 2. Hold X to raise the launcher, aim at the truck and press RT once. Keep RT held through the switch back to the primary. Check that its ammo count stays full. Order Pair 2 to Suppress the armored carrier and check its status on both maps.

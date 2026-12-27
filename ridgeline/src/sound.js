@@ -5,6 +5,8 @@ import reload from '../assets/reload.mp3'
 import foot from '../assets/foot.mp3'
 import radio from '../assets/radio.mp3'
 import {dist,bearing,diff,clamp} from './world.js'
+import {weaponFor} from './kits.js'
+const pitch={carbine:1,lmg:.86,sniper:.71,pdw:1.21}
 const radioLines={move:0,moveRoute:0,slip:0,push:0,hold:1,follow:2,arrive:3,free:4,silent:5,return:6,sync:7,watch:8,suppress:9,flankL:10,flankR:11,sneak:12,stage:13,go:14,cover:16,help:17,focus:18,rescue:19,alarm:20,revive:21}
 const offsets=[.02,.23,.19,.13,.12,.19,.16,.21,.14,.51,.34,.36,.07,.18,.18,.6,.46,.19,.31,.41,.66,.42]
 export class Sound {
@@ -63,10 +65,21 @@ export class Sound {
     if(e.type==='ping')this.tick(true)
     if(['arrive','rescue','revive','alarm'].includes(e.type))this.voice(e.type)
     const u=sim.units[e.id],p=sim.players[side]
-    if(e.type==='shot'&&u){
+    if(e.type==='blast'){
+      // Place the impact at the shell or mine, even after switching bodies.
+      const pan=Math.sin(diff(bearing(p,e),p.yaw)),gain=.85/(1+dist(p,e)*.045)
+      this.play('crack',gain,e.kind==='truck'||e.kind==='armor'?.45:.62,pan)
+      this.play('foot',gain*.9,.4,pan,.06,.47)
+    }else if(e.type==='tool'&&u){
+      const pan=u===p?0:Math.sin(diff(bearing(p,u),p.yaw)),gain=.58/(1+dist(p,u)*.1)
+      if(['rocket','heavyrocket','grenade'].includes(e.kind))this.play('rifle',gain,e.kind==='grenade'?.79:e.kind==='rocket'?.63:.51,pan)
+      else if(e.kind==='scanner'){if(u===p)this.tick(true)}
+      else this.play('reload',gain*.75,e.kind==='mine'?.83:1.17,pan,.13,.62)
+    }else if(e.type==='shot'&&u){
       const pan=Math.sin(diff(bearing(p,u),p.yaw))
-      this.play(u.side===2?'crack':'rifle',u===p?.62:.51/(1+dist(p,u)*.078),.96+Math.random()*.11,u===p?0:pan)
-    }else if(e.type==='reload'&&u===p)this.play('reload',.58,1.09)
+      const rate=pitch[weaponFor(u).id]*(.96+Math.random()*.11)
+      this.play(u.side===2?'crack':'rifle',u===p?.62:.51/(1+dist(p,u)*.078),rate,u===p?0:pan)
+    }else if(e.type==='reload'&&u===p)this.play('reload',.58,2.34/weaponFor(p).reload)
     else if(e.type==='damage'&&u===p)this.play('foot',.89,.52,0,.1,.34)
     else if(e.type==='damage'&&e.by===p.id)this.tick(false)
   }

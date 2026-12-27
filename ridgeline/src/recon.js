@@ -1,5 +1,6 @@
 import {dist2,PI,TAU} from './world.js'
 import {eye,focusShot,groupOf,leaders,roes} from './sim.js'
+import {TOOLS} from './kits.js'
 
 export const RECON_SECONDS=6,REPORT_SECONDS=18,RECON_RANGE=60
 const SCAN_INTERVAL=.5,REPLY_SECONDS=5
@@ -18,7 +19,8 @@ function scan(s,side,k,post,arriving=false){
   if(!pair.length)return
   function report(u,kind,id=u.id){
     const height=kind==='extract'?.55:eye(u)-.1
-    if(!pair.some(a=>dist2(a,u)<=RECON_RANGE**2&&s.world.visible(a,u,eye(a),height)))return false
+    if(!pair.some(a=>dist2(a,u)<=(a.kit==='recon'?TOOLS.scanner.radius:RECON_RANGE)**2&&
+      s.world.visible(a,u,eye(a),height)))return false
     let pin=s.reports.find(r=>r.id===id)
     if(!pin){
       pin={kind,id}

@@ -1,6 +1,7 @@
 import {$,ico,key,logo,esc} from './ui.js'
 import {Chart,ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
 import {MAX_HP} from './combat.js'
+import {KITS,TOOLS,VEHICLES,kitCode,kitName} from './kits.js'
 import {modes,leaders,roes,groups,groupOf,lookPoint,activeRule} from './sim.js'
 import {dist,dist2,pos,bearing,clamp,PI} from './world.js'
 import {actions,unavailable,MAX_STOPS,routeRule,stagedLabel,sameRoute,selectedPairs,squadRoutes,canChangeStop} from './orders.js'
@@ -44,12 +45,19 @@ export function stickMove(p,x,z,dt){
   const speed=dt*(23+55*d)
   return pos(clamp(p.x+x*speed,-79,79),clamp(p.z+z*speed,-79,79))
 }
+function equipment(u){
+  const kit=KITS[u.kit]
+  return `${kitName(kit)} · ${TOOLS[kit.tool].name} ×${u.charges}`
+}
 function unitNames(sim,side,k){
-  return sim.squads[side].slice(k*2,k*2+2).map(({name,hp,dead,slot})=>{
+  return sim.squads[side].slice(k*2,k*2+2).map(u=>{
+    const {name,hp,dead,slot}=u
     const percent=100*clamp(hp/MAX_HP,0,1)
     const color=percent<35?'low':percent<65?'mid':''
     const id=hp>0&&sim.sync[side].assignments[slot]
-    return `<span class="tm-member ${color}">${esc(name)}${id?`<b class="tm-id">${id}</b>`:''} <span class="tm-hp" aria-label="${hp} health"><i style="width:${percent}%"></i></span>${dead?'KIA':hp<=0?ico('med',13):''}</span>`
+    return `<span class="tm-member ${color}" title="${equipment(u)}">${esc(name)}${id?`<b class="tm-id">${id}</b>`:''}
+      <span class="tm-kit">${kitCode(u)}${hp>0?'·'+u.charges:''}</span>
+      <span class="tm-hp" aria-label="${hp} health"><i style="width:${percent}%"></i></span>${dead?'KIA':hp<=0?ico('med',13):''}</span>`
   }).join('')
 }
 function partnerPanel(sim,side){
@@ -57,7 +65,7 @@ function partnerPanel(sim,side){
   const other=1-side
   const lead=sim.players[other]
   return `<div class="tm-other ${other?'sky':'sea'}">
-    ${ico('radio',19)} <b>${leaders[other]}</b>
+    ${ico('radio',19)} <b title="${equipment(lead)}">${leaders[other]} · ${kitCode(lead)}</b>
     ${lead.hp<=0?'<span class="red">Leader down</span>':sim.teams[other].map((o,k)=>`<span>${k+1} · ${o.ready?'Stand by':o.staged?'Staged':modes[o.mode]}</span>`).join('')}
   </div>`
 }
@@ -104,15 +112,19 @@ export function nearestGuard(sim,p){
   }
   return guard?{...p,id:guard.id}:p
 }
-export function friendlyIcon(sim,side,p){
-  let nearest=1.62**2,group=-1
+function soldierAt(sim,side,p){
+  let nearest=1.62**2,soldier=null
   for(const u of sim.squads[side]){
     if(u.dead)continue
     const d=dist2(u,p)
-    if(d<nearest){nearest=d;group=groupOf(u)+1}
+    if(d<nearest){nearest=d;soldier=u}
   }
-  if(group<0&&dist2(sim.players[side],p)<2.1**2)group=0
-  return group
+  if(!soldier&&dist2(sim.players[side],p)<2.1**2)soldier=sim.players[side]
+  return soldier
+}
+export function friendlyIcon(sim,side,p){
+  const u=soldierAt(sim,side,p)
+  return u?u.role==='leader'?0:groupOf(u)+1:-1
 }
 export function previewRoute(sim,side,k,dest,tool){
   const o=sim.teams[side][k]
@@ -466,7 +478,10 @@ export class MapUI{
       const d=dist2(cursor,r)
       if(d<best){report=r;best=d}
     }
-    if(!plot&&!report)return
+    const soldier=soldierAt(sim,side,cursor)||(sim.coop&&soldierAt(sim,1-side,cursor))
+    const mine=sim.mines.find(m=>dist2(m,cursor)<1.55**2)
+    const vehicle=sim.vehicles.find(t=>cursor.x>=t.left&&cursor.x<=t.right&&cursor.z>=t.top&&cursor.z<=t.bottom)
+    if(!plot&&!report&&!soldier&&!mine&&!vehicle)return
     const label=tool==='recon'?'Recon point':'Waypoint'
     let text=selected>=0?'Select '+groups[selected]:groups[group]+' · '+label
     let color=selected>=0?(side?BRAVO:ALPHA):GOLD
@@ -479,20 +494,30 @@ export class MapUI{
       text=(blocked.length===1?'Pair '+blocked[0]+' · ':'')+(changing?'Set '+label:duplicate?'Stop plotted':full?'Route full':'No route')
     }
     if(!pairs.length&&selected<0)text='No soldier available'
-    if(report&&selected<0){
+    if(soldier&&(selected>=0||!report)){
+      text=(selected>=0?'Select '+groups[selected]+'  /  ':'')+soldier.name+' · '+equipment(soldier)
+      color=soldier.side?BRAVO:ALPHA
+    }else if(report){
       const age=Math.max(0,Math.floor(sim.time-report.time))
       const kind=report.kind==='scout'&&!sim.map.teamRescue?'prisoner':report.kind
       text=(report.side?'B':'A')+report.group+' · '+kind+' · '+(age?age+'s ago':'In sight')
       color=report.kind==='guard'?FOE:ALPHA
+    }else if(mine){
+      text=leaders[sim.units[mine.owner].side]+' mine · '+(mine.arm?'Arming':'Armed')+' · '+TOOLS.mine.radius+' m blast'
+      color=GOLD
+    }else if(vehicle){
+      const spec=VEHICLES[vehicle.k]
+      text=spec.name+' · '+(!vehicle.integrity?'Disabled · Cover':vehicle.integrity<spec.integrity?'Damaged':'AT target')
+      color=GOLD
     }
     text=text.toUpperCase()
     const size=this.zoom>1?16:22,span=960/this.zoom
     c.font='600 '+size+'px Condensed';c.textAlign='center';c.textBaseline='middle'
-    const w=c.measureText(text).width+size,x=clamp(px(cursor.x),left+w/2+4,left+span-w/2-4)
+    const w=Math.min(span-8,c.measureText(text).width+size),x=clamp(px(cursor.x),left+w/2+4,left+span-w/2-4)
     const y=labelHeight(cursor,sim,x,w,top,top+span)
     c.fillStyle='#0b1514ea';c.fillRect(x-w*.5,y-size*.73,w,size*1.46)
     c.fillStyle=color
-    c.fillText(text,x,y)
+    c.fillText(text,x,y,w-size)
   }
   html(slot,html){
     if(this.cache[slot]===html)return

@@ -38,6 +38,8 @@
 .tm-current .tm-number{color:var(--warm)}
 .tm-members{display:flex;align-items:center;gap:.92em}
 .tm-member{display:inline-flex;align-items:center;font-weight:600;gap:.4em}
+.tm-kit{font:400 .8em var(--mono);color:var(--sea);white-space:nowrap}
+.tm-member.low .tm-kit,.tm-member.mid .tm-kit{color:inherit}
 .tm-id{border:1px solid currentColor;color:#ff726a;background:#1b090bf5;text-align:center;min-width:1.14em;font:600 1em/1.05 var(--cond)}
 .tm-member.low{color:var(--red)}
 .tm-member.mid{color:var(--warm)}

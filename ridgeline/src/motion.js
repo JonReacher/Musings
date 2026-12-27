@@ -2,7 +2,8 @@
 // the displayed actor only. Simulation and network hit volumes stay authoritative.
 import {Vector3,Quaternion,Matrix4,Euler} from 'three'
 import {height,clamp,lerp,diff,dist,TAU} from './world.js'
-import {eye,RELOAD,KNIFE_TIME,VAULT_TIME} from './combat.js'
+import {weaponFor} from './kits.js'
+import {eye,KNIFE_TIME,VAULT_TIME} from './combat.js'
 import {finishJoints} from './rig.js'
 
 const unit=x=>clamp(x,0,1)
@@ -187,7 +188,7 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
   a.rack=approach(a.rack,+!!u.reload,change*(u.reload?12:4))
   a.draw=approach(a.draw,+!!u.melee,change*(u.melee?12:4))
   a.vault=u.vault?lerp(a.vault,unit(u.vault.elapsed/VAULT_TIME),action):a.tuck?a.vault:0
-  a.reload=u.reload?lerp(a.reload,unit(1-u.reload/RELOAD),action):a.rack?a.reload:0
+  a.reload=u.reload?lerp(a.reload,unit(1-u.reload/weaponFor(u).reload),action):a.rack?a.reload:0
   a.melee=u.melee?lerp(a.melee,unit(1-u.melee/KNIFE_TIME),action):a.draw?a.melee:0
   a.jump=(ease(0,.4,a.vault)-ease(.57,1,a.vault))*smooth(a.tuck)
   a.landing=u.vault?ease(.76,.99,a.vault):Math.max(0,a.landing-dt*3.6)

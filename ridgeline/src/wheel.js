@@ -1,7 +1,7 @@
 import {$,$$,key,head,btn,ico,write,toast,esc} from './ui.js'
 import {actions,pages,presets,defaults,validLayout,assign,sector,canStage} from './orders.js'
 import {wheelDirection} from './gamepad.js'
-import {aimedCasualty,orderProblem} from './command-target.js'
+import {aimedCasualty,orderProblem,specialistHint} from './command-target.js'
 import {liveSoldiers,livePairs} from './commands.js'
 import {leaders,groups,activeRule,seesGuard} from './sim.js'
 import {dist,PI,TAU} from './world.js'
@@ -391,7 +391,8 @@ export class Radial {
     const sub=id.startsWith('@')
     const queue=id==='move'&&(app.input.keys.has('ShiftLeft')||app.input.keys.has('ShiftRight'))
     const why=this.problem(queue?'route':id)
-    const help=sub?app.layout[id.slice(1)].slice(0,3).map(k=>actions[k][0]).join(' · ')+' and more':queue?actions.route[2]:hint
+    const help=sub?app.layout[id.slice(1)].slice(0,3).map(k=>actions[k][0]).join(' · ')+' and more':
+      queue?actions.route[2]:specialistHint(app.sim,app.side,app.group,id,this.target)||hint
     const stage=canStage(id)&&!queue&&!why
     if(this.stageHint)this.stageHint.hidden=!stage
     const waiting=stage&&pairs.some(o=>o.ready)

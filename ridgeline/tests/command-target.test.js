@@ -4,7 +4,7 @@ import {bearing,dist,item,emptyMap,pos} from '../src/world.js'
 import {Mission,acquire,up,lookPoint} from '../src/sim.js'
 import {MAX_HP,REVIVE_TIME} from '../src/combat.js'
 import {holdOrder,applyCommand} from '../src/commands.js'
-import {quickOrder,orderProblem} from '../src/command-target.js'
+import {quickOrder,orderProblem,specialistHint} from '../src/command-target.js'
 import {MapUI,nearestGuard} from '../src/mapui.js'
 import {stagedLabel,fieldPins} from '../src/orders.js'
 
@@ -13,6 +13,38 @@ function field(...items){
   m.items.push(...items)
   return new Mission(m)
 }
+
+test('wheel hints depend on the selected pair, equipment left and exact truck target',()=>{
+  const map=emptyMap()
+  map.items.push(item('truck',0,0))
+  const s=new Mission(map,{squads:[['recon','engineer','grenadier','recon','support']]})
+  const hint=(group,cmd,p=pos(0,0))=>specialistHint(s,0,group,cmd,p)
+  assert.match(hint(1,'suppress'),/^AT rocket/)
+  assert.match(hint(2,'suppress'),/No AT/)
+  assert.match(hint(0,'suppress',pos(7,0)),/grenade/)
+  assert.match(hint(2,'watch'),/Recon/)
+  assert.equal(hint(1,'watch'),'')
+  s.squads[0][0].charges=0
+  assert.match(hint(0,'suppress'),/No AT/)
+  s.vehicles[0].integrity=0
+  s.squads[0][1].hp=0
+  assert.equal(hint(0,'suppress'),'')
+})
+test('the suppress hint follows the preferred launcher as armor takes damage',()=>{
+  const map=emptyMap()
+  map.items.push(item('armor',0,0))
+  const s=new Mission(map,{squads:[['recon','engineer','heavy','recon','support']]})
+  const hint=()=>specialistHint(s,0,1,'suppress',pos(0,0))
+  assert.match(hint(),/Heavy AT/)
+  s.squads[0][1].charges=0
+  assert.match(hint(),/Two hits/)
+  s.squads[0][1].charges=1
+  s.vehicles[0].integrity=1
+  assert.match(hint(),/One light/)
+  s.squads[0][0].hp=0
+  assert.match(hint(),/Heavy AT/)
+})
+
 function aim(sim,target,height=-.15){
   const p=sim.players[0]
   return [bearing(p,target),Math.atan2(up(target)-up(p)+height,dist(p,target))]

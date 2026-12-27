@@ -14,7 +14,7 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {setTimeout as wait} from 'node:timers/promises'
 import {Online} from '../src/network.js'
-import {Mission,neutral} from '../src/sim.js'
+import {Mission,neutral,movePlayer} from '../src/sim.js'
 import {checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
 
 const mode=process.argv[2]
@@ -49,7 +49,7 @@ if(mode==='--broker'){
 const clients=[]
 function client(name,map=defaultMap()){
   const game={screen:'online',settings:{callsign:name},library:[map],choice:0,input:{heading(){}},
-    start(map,side,coop,difficulty){this.sim=new Mission(checkMission(map),{coop,difficulty});this.screen='game';this.side=side},
+    start(map,side,coop,difficulty,squads){this.sim=new Mission(checkMission(map),{coop,difficulty,squads});this.screen='game';this.side=side},
     show(screen){this.screen=screen},
     leave(){this.net.destroy();this.screen='menu';this.sim=null}}
   game.net=new Online(game)
@@ -61,7 +61,7 @@ async function until(predicate){
   const errors=clients.map(c=>c.lastError).filter(Boolean).join(' ')
   assert(predicate(),errors||'Timed out waiting for peer state')
 }
-async function deploy(h,g){
+async function deploy(h,g,edit=false){
   await until(()=>h.pending)
   assert.equal(h.ticket,g.ticket)
   assert.equal(h.opponent,g.localName)
@@ -69,11 +69,36 @@ async function deploy(h,g){
   h.accept()
   await until(()=>g.stage==='lobby')
   assert.deepEqual(g.map,checkMission(h.map))
+  if(edit){
+    await until(()=>h.squads[1])
+    const alpha=['support','rifleman','recon','heavy','miner']
+    const bravo=Array(5).fill('engineer')
+    for(const [n,slot] of [[h,3],[g,0]]){
+      n.app.setup={slot,highlight(){}}
+      n.editing=true
+      n.publishSlot()
+    }
+    assert(h.setSquad(alpha))
+    assert(g.setSquad(bravo))
+    await until(()=>h.partnerSlot===0&&g.partnerSlot===3&&h.squads[1][0]==='engineer'&&g.squads[0][0]==='support')
+    for(const n of [h,g]){
+      assert.deepEqual(n.squads,[alpha,bravo])
+      n.editing=false
+      n.publishSlot()
+    }
+    g.setReady()
+    await until(()=>h.ready)
+    assert(h.setSquad(['support','rifleman','recon','grenadier','miner']))
+    assert(!h.ready)
+    await until(()=>!g.ready&&g.squads[0][3]==='grenadier'&&g.partnerSlot===-1&&h.partnerSlot===-1)
+    console.log('Both lobby selections, simultaneous unrestricted edits and Ready invalidation passed.')
+  }
   g.setReady()
   await until(()=>h.ready)
   h.start()
   await until(()=>h.streaming&&g.streaming)
   assert.equal(h.app.side,0);assert.equal(g.app.side,1)
+  for(const n of [h,g])assert.deepEqual(n.app.sim.rosters.map(team=>team.map(u=>u.kit)),h.squads)
 }
 async function direct(){
   // Four uncovered sentries in front of Bravo, facing away from the pair.
@@ -171,7 +196,7 @@ async function broker(){
   await until(()=>a.stage==='lobby'&&c.stage==='lobby')
   assert.notEqual(a.code,c.code)
   await Promise.all([b.open(false,a.code),d.open(false,c.code)])
-  await Promise.all([deploy(a,b),deploy(c,d)])
+  await Promise.all([deploy(a,b,true),deploy(c,d)])
   assert.equal(b.map.name,'First Light');assert.equal(d.map.name,'Signal station')
   console.log('Two independent rooms deployed to different missions.')
   await extra.open(false,a.code)
@@ -180,9 +205,15 @@ async function broker(){
   console.log('A third player was denied with no mission transfer.')
   b.command('order',[2,'silent'])
   d.command('order',[1,'free'])
+  // First Light starts Bravo at z=63 behind cover. Compare both networked
+  // paths with local movement from the real spawn, including collisions.
+  const forward={...a.app.sim.players[1]},right={...c.app.sim.players[1]}
   for(let step=0;step<60;step++){
-    b.step(1/30,{...neutral(),z:1,fire:step===8})
-    d.step(1/30,{...neutral(),x:1})
+    const north={...neutral(),z:1,fire:step===8},east={...neutral(),x:1}
+    movePlayer(a.app.sim.world,forward,north,1/30)
+    movePlayer(c.app.sim.world,right,east,1/30)
+    b.step(1/30,north)
+    d.step(1/30,east)
     await wait(15)
     a.step(1/30,neutral());c.step(1/30,neutral())
     await wait(18)
@@ -193,9 +224,9 @@ async function broker(){
   assert.equal(c.app.sim.teams[1][0].roe,'free')
   assert.equal(a.app.sim.stats.shots,1);assert.equal(c.app.sim.stats.shots,0)
   assert.equal(b.app.sim.stats.shots,1);assert.equal(d.app.sim.stats.shots,0)
-  assert(a.app.sim.players[1].z<50)
-  assert(c.app.sim.players[1].x>18)
-  for(const [h,g] of [[a,b],[c,d]]){
+  for(const [h,g,expected] of [[a,b,forward],[c,d,right]]){
+    assert(dist(at(h.map,'bravo'),expected)>5)
+    assert(dist(h.app.sim.players[1],expected)<.2)
     const error=dist(h.app.sim.players[1],g.app.sim.players[1])
     assert(error<.2)
     console.log(h.app.sim.map.name,'position difference in metres',error.toFixed(3))

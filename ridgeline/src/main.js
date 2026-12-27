@@ -15,7 +15,9 @@ import {Sound} from './sound.js'
 import {preload} from './landscape.js'
 import {prepareOutfit} from './infantry.js'
 import {Benchmark} from './benchmark.js'
-import {practiceMap} from './practice.js'
+import {practiceMap,depotMap} from './practice.js'
+import {DEFAULT_SQUAD,validSquad} from './kits.js'
+import {SquadSetup} from './setup.js'
 
 class GhostCommander {
   constructor(){
@@ -30,6 +32,9 @@ class GhostCommander {
       Object.assign(this.settings,trial)
     }
     this.layout=validLayout(read('wheel',null))
+    const squad=read('squad',null)
+    this.squad=validSquad(squad)?squad:DEFAULT_SQUAD.slice()
+    this.setup=new SquadSetup(this)
     this.original=defaultMap();this.choice=0;this.group=0;this.side=0
     this.selected=0;this.pad=false;this.playtest=false;this.history=[]
     this.sound=new Sound(this);this.input=new Controls(this)
@@ -63,7 +68,7 @@ class GhostCommander {
     prepareOutfit(this.settings)
     if(/^#join=/i.test(location.hash))this.visit('online')
     else if(new URLSearchParams(location.search).has('practice')){
-      this.practice=practiceMap(this.original)
+      this.practice=new URLSearchParams(location.search).get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')
     }
     requestAnimationFrame(t=>this.loop(t))
@@ -87,6 +92,7 @@ class GhostCommander {
     switch(screen){
       case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.practice=null;this.side=0;layer.innerHTML=home(this);break
       case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload();break
+      case 'setup':this.setup.show();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
       case 'layout':this.wheelEditor.show();break
       case 'online':(this.net??=new Online(this)).show();break
@@ -104,8 +110,9 @@ class GhostCommander {
     if(id.startsWith('map-'))return this.mapUI.action(id,b)
     if(id.startsWith('net-'))return this.net.action(id,b)
     if(id.startsWith('wh-'))return this.wheelEditor.action(id,b)
+    if(id.startsWith('sq-'))return this.setup.action(id,b)
     switch(id){
-      case 'editor':case 'online':case 'layout':this.visit(id);break
+      case 'editor':case 'online':case 'layout':case 'setup':this.visit(id);break
       case 'solo':this.playtest=false;this.visit('brief');break
       case 'deploy':this.start(this.map);break
       case 'resume':this.resume();break
@@ -129,6 +136,7 @@ class GhostCommander {
     if(this.bench.active){this.bench.stop();return}
     if(this.radial?.active){this.radial.back();return}
     if(this.screen==='game'&&this.input.zoom){this.input.optics(false);return}
+    if(this.screen==='game'&&this.input.tool){this.input.setTool(false);return}
     if(this.screen==='online'){this.net.back();return}
     if(this.screen==='editor'){this.editor.back();return}
     if(this.screen==='game'){this.pause();return}
@@ -168,7 +176,8 @@ class GhostCommander {
     else this.hud.event({type:'msg',text,side:this.side})
   }
   shotTap(){
-    if(this.input.zoom)this.command('tag',this.input.yaw,this.input.pitch)
+    if(this.input.tool)this.input.useTool()
+    else if(this.input.zoom)this.command('tag',this.input.yaw,this.input.pitch)
     else this.tapFire=true
   }
   checkControl(){
@@ -180,7 +189,7 @@ class GhostCommander {
     this.hud.hit=0
     return true
   }
-  start(map,side=0,coop=false,difficulty=this.settings.difficulty){
+  start(map,side=0,coop=false,difficulty=this.settings.difficulty,squads=[this.squad]){
     this.bench.deployStart()
     try{
       map=checkMission(map)
@@ -190,7 +199,7 @@ class GhostCommander {
         const previous=$('#world');previous.replaceWith(previous.cloneNode(false));this.view=null
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
-      const sim=new Mission(map,{coop,difficulty})
+      const sim=new Mission(map,{coop,difficulty,squads})
       v.load(sim,side,this.settings)
       this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
       this.hud.reset();this.input.heading(sim.players[side])

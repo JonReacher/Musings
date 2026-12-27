@@ -70,6 +70,15 @@ function wardrobe(rig){
   }))
 }
 
+export function soldierModels(sim,material,laptop){
+  const soldier=uniforms(material,laptop)
+  return sim.units.map(u=>{
+    const actor=soldier(u)
+    actor.sim=sim
+    return actor
+  })
+}
+
 // Each actor gets writable position/normal buffers only for levels it
 // actually uses. Neither outfits nor equipment add per-part draw calls.
 export function uniforms(material,laptop){

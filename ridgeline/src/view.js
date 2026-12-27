@@ -6,11 +6,13 @@ import {environment,preload} from './landscape.js'
 import {bakeSun,prepareLight,footShadows} from './sun.js'
 import {castOperators,createContacts,addContacts} from './actor-shadows.js'
 import {createResolve} from './resolve.js'
-import {weapon,positionWeapon,soldierModels,pose} from './models.js'
-import {resetActor,useLaptopModels} from './infantry.js'
+import {weapon,positionWeapon} from './models.js'
+import {resetActor,useLaptopModels,soldierModels,animate} from './infantry.js'
 import {makeTexture,disposeTree} from './mesh.js'
 import {clamp,lerp,dist2,PI,TAU,height} from './world.js'
 import {eye} from './sim.js'
+import {weaponFor} from './kits.js'
+import {FieldEffects} from './field-effects.js'
 
 const screenVec=new T.Vector3()
 // Frame sizes refer to a 16:9 canvas. The HUD is always a separate full-DPI canvas.
@@ -53,9 +55,10 @@ export class View {
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
     this.sim=sim;this.side=side;this.settings=settings
-    this.observer=-1
+    this.scoped=false;this.observer=-1
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
     if(reuse){
+      this.effects.reset()
       for(const u of sim.units){
         const actor=this.people[u.id]
         actor.sim=sim
@@ -63,6 +66,8 @@ export class View {
       }
       this.env.uniforms.handShade.value=1
       Object.assign(this.gun.userData,{sprint:0,previous:0,followX:0,followY:0})
+      this.gun.visible=true
+      positionWeapon(this.gun,0,0,0,0,sim.players[side],0,0,0)
       this.budget.resetClock()
     }else{
       this.buildScene(sim,side)
@@ -79,7 +84,7 @@ export class View {
   buildScene(sim,side){
     const env=this.env=environment(this.scene,sim)
     this.people=soldierModels(sim,env.mobile,!!this.renderer.software)
-    this.gun=weapon(env.gun,side);this.hands.add(this.gun)
+    this.gun=weapon(env.gun,side,weaponFor(sim.players[side]).id);this.hands.add(this.gun)
     // Glass, the sight dot and flash blend over the finished world. Put
     // them on their own hand-camera layer, with no duplicate geometry.
     this.gun.traverse(mesh=>{if(mesh.material?.transparent)mesh.layers.set(1)})
@@ -102,6 +107,8 @@ export class View {
     this.paths=new T.LineSegments(this.tracer,new T.LineBasicMaterial({color:0xffdd99,transparent:true,opacity:.59,depthWrite:false}))
     this.paths.frustumCulled=false
     this.scene.add(this.paths)
+    this.effects=new FieldEffects(env.mobile)
+    this.scene.add(this.effects.solids,this.effects.cloud)
   }
   createShadows(){
     const cpu=this.renderer.software
@@ -146,7 +153,7 @@ export class View {
     this.env.shadows.dispose();this.env.detail.dispose();this.env.cover.grassTex.dispose();this.env.cover.scrubTex.dispose()
     this.shadows.dispose();this.contacts.dispose();this.contacts=null
     this.env=null;this.sceneKey=null;this.sim=null;this.people=null;this.gun=null;this.shadows=null
-    this.beacon=null;this.tracer=null;this.paths=null;this.particles=null
+    this.beacon=null;this.tracer=null;this.paths=null;this.particles=null;this.effects=null
     this.renderer.renderLists.dispose()
   }
   resize(force=false){
@@ -182,7 +189,8 @@ export class View {
   event(e){
     if(!this.sim)return
     const local=e.id===this.sim.players[this.side].id
-    if(e.type==='shot'&&local)this.kick=1
+    if(e.type==='shot'&&local)this.kick=weaponFor(this.sim.players[this.side]).kick
+    if(e.type==='blast')this.effects.blast(e,this.clock)
     if(e.type!=='impact')return
     const {start,end}=e
     if(local){
@@ -253,7 +261,9 @@ export class View {
     }
     cam.position.set(px,height(px,pz)+this.eyeHeight+lift,pz)
     cam.rotation.set(input.pitch,input.yaw*-1,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
-    let fov=lerp(this.settings.fov||67,34,this.aim)
+    const spec=weaponFor(p),tool=input.tool&&!!p.kit
+    this.scoped=spec.id==='sniper'&&this.aim>=.8&&!tool&&!zoom&&alive&&!treating&&!p.melee&&!p.vault&&!p.reload
+    let fov=lerp(this.settings.fov||67,tool?44:spec.fov,this.aim)
     if(this.w<this.h)fov=Math.min(102,fov+19)
     if(zoom)fov=360/PI*Math.atan(Math.tan((this.settings.fov||67)*PI/360)/zoom)
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}
@@ -276,9 +286,9 @@ export class View {
       const x=lerp(obj.prevX,u.x,blend),z=lerp(obj.prevZ,u.z,blend)
       const y=height(x,z)
       bounds.center.set(x,y+.83+u.lift,z)
-      obj.root.visible=u!==p&&range2<(zoom?145:112)**2&&actorFrustum.intersectsSphere(bounds)
+      obj.root.visible=u!==p&&range2<=(zoom||this.scoped?145:112)**2&&actorFrustum.intersectsSphere(bounds)
       if(obj.root.visible){
-        pose(obj,u,dt,this.clock,operatorLevel(range2,obj.level,this.ranges),x,z)
+        animate(obj,u,dt,this.clock,operatorLevel(range2,obj.level,this.ranges),x,z)
       }
       // A shadow can still cross the screen after its owner has left it.
       // The bounds include its full length and the slope rotations.
@@ -309,8 +319,9 @@ export class View {
     }
     if(j){this.tracer.attributes.position.needsUpdate=true;this.particles=this.particles.filter(a=>a.ttl>0)}
     this.tracer.setDrawRange(0,2*j)
-    positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion)
-    this.gun.visible=alive&&!zoom&&!treating
+    this.effects.update(sim,this.clock)
+    positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion)
+    this.gun.visible=alive&&!zoom&&!treating&&!this.scoped
     this.kick*=Math.exp(-dt*19)
     this.renderer.info.reset?.()
     if(!cpu){

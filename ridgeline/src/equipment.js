@@ -1,0 +1,287 @@
+import {bearing,BOUND,clamp,diff,dist,dist2,lerp,point} from './world.js'
+import {base,eye,up,MAX_HP} from './combat.js'
+import {contact,GRAVITY} from './ballistics.js'
+import {KITS,TOOLS,VEHICLES,normalizeSquad,weaponFor} from './kits.js'
+
+export const MEDICAL_HP=30,AMMO_MAGS=3,SCAN_SECONDS=18,ARM_SECONDS=1.5
+const speed={rocket:90,heavyrocket:78,grenade:32},step=1/30
+const center=u=>({x:u.x,y:up(u),z:u.z})
+
+// Equipment belongs to the original body, never to the command slot. Keep
+// the map and the selected squads immutable across restarts and playtests.
+export function issueEquipment(sim,squads){
+  for(const [side,roster] of sim.rosters.entries()){
+    const choices=normalizeSquad(squads?.[side])
+    for(const [i,u] of roster.entries()){
+      u.kit=choices[i]
+      const weapon=weaponFor(u)
+      u.ammo=weapon.mag;u.reserve=weapon.reserve
+      u.charges=KITS[u.kit].charges;u.toolCool=0
+    }
+  }
+  sim.vehicles=sim.world.solids.filter(s=>Object.hasOwn(VEHICLES,s.k))
+  for(const vehicle of sim.vehicles)vehicle.integrity=VEHICLES[vehicle.k].integrity
+  sim.mines=[];sim.shells=[]
+}
+
+function shell(u,kind,yaw,pitch){
+  const v=speed[kind]*Math.cos(pitch)
+  return {...center(u),owner:u.id,player:u.role==='leader',kind,age:0,
+    vx:v*Math.sin(yaw),vz:-v*Math.cos(yaw),vy:speed[kind]*Math.sin(pitch)}
+}
+
+// The reticle forecasts in fixed steps against the current scene. Only the
+// host resolves flight, including anyone who steps into the path afterward.
+function fly(sim,s,dt,moving){
+  const gravity=s.kind==='grenade'?GRAVITY:0
+  const next={x:s.x+s.vx*dt,z:s.z+s.vz*dt,y:s.y+(s.vy-.5*gravity*dt)*dt}
+  const surface={}
+  const {hit,t}=contact(sim.world,s,next,sim.units,0,moving,sim.units[s.owner],surface)
+  s.vy-=gravity*dt;s.age+=dt
+  // Start blast visibility just outside the impact face. Otherwise the wall
+  // or ground can block the very first centimetre in every direction.
+  const f=t<=1?Math.max(0,t-.025/(speed[s.kind]*dt)):1
+  s.x=lerp(s.x,next.x,f);s.z=lerp(s.z,next.z,f);s.y=lerp(s.y,next.y,f)
+  if(Math.max(Math.abs(s.x),Math.abs(s.z))>BOUND)return {miss:true}
+  if(t<=1){
+    const damage=TOOLS[s.kind].vehicleDamage
+    const vehicle=!hit&&damage&&sim.vehicles[surface.vehicle]
+    if(vehicle?.integrity>0)return {vehicle,remaining:Math.max(0,vehicle.integrity-damage)}
+    return {}
+  }
+  if(s.age>=4)return {miss:true}
+}
+
+// A disabled vehicle burns along its hull. It remains solid cover. Check
+// visibility from the nearest exterior face so an intervening wall still
+// protects someone on the opposite side of the road.
+function exposure(sim,at,hull,u,radius){
+  const from=hull?{x:clamp(u.x,hull.left-.12,hull.right+.12),
+    z:clamp(u.z,hull.top-.12,hull.bottom+.12),y:hull.y+hull.s*1.25}:at
+  if(dist2(from,u)>=radius*radius)return 0
+  const y=up(u)-.28,d=Math.hypot(dist(from,u),y-from.y)
+  if(d>=radius||sim.world.trace(from,u,from.y,y,0,false,true)<=1)return 0
+  return 1-d/radius
+}
+
+function blast(sim,at,kind,{vehicle,remaining}={}){
+  const owner=sim.units[at.owner],radius=TOOLS[kind].radius
+  const source={id:owner.id,side:owner.side,x:at.x,z:at.z}
+  // Only a disabling hit ignites the hull. Partial hits explode at the
+  // impact point and the vehicle still shields the far side.
+  const hull=remaining===0?vehicle:null
+  if(vehicle){
+    vehicle.integrity=remaining
+    sim.message(owner.name+'  /  '+VEHICLES[vehicle.k].name+(hull?' disabled':' damaged'))
+  }
+  sim.emit('blast',{id:owner.id,kind:hull?.k||kind,x:at.x,y:at.y,z:at.z})
+  sim.soundAt(at,40)
+  // Use the same friendly-fire policy as bullets even if control switched
+  // while a round was airborne. Only guards can kill the captive.
+  const targets=at.player||kind==='mine'?sim.combatants:sim.guards
+  for(const u of targets){
+    if(!u.hp)continue
+    const hit=exposure(sim,at,hull,u,radius)
+    if(!hit)continue
+    if(u.side<2)sim.message('Friendly fire  /  '+u.name,owner.side)
+    sim.damage(source,u,Math.ceil((hull?120:105)*hit))
+    if(u.side===2&&!u.hp)sim.stats.blastKills++
+  }
+}
+
+export function advanceEquipment(sim,dt){
+  for(let i=sim.shells.length-1;i>=0;i--){
+    const shot=sim.shells[i],end=fly(sim,shot,dt,true)
+    if(!end)continue
+    sim.shells.splice(i,1)
+    if(!end.miss)blast(sim,shot,shot.kind,end)
+  }
+  for(let i=sim.mines.length-1;i>=0;i--){
+    const mine=sim.mines[i]
+    mine.arm=Math.max(0,mine.arm-dt)
+    if(mine.arm>1e-8)continue
+    mine.arm=0
+    if(!sim.guards.some(g=>g.hp>0&&dist2(mine,g)<1.8**2&&sim.world.visible(mine,g,.18,.72)))continue
+    const at={...mine,y:base(mine)+.18}
+    if(exposure(sim,at,null,sim.prisoner,TOOLS.mine.radius))continue
+    sim.mines.splice(i,1)
+    blast(sim,at,'mine')
+  }
+}
+
+function recipients(sim,u,kind,radius){
+  return sim.friendlies.filter(v=>v.hp>0&&(kind==='medkit'?v.hp<MAX_HP:v.reserve<weaponFor(v).reserve)&&
+    dist2(v,u)<=radius**2&&(u===v||sim.world.clear(v,u,.03)&&sim.world.visible(u,v,eye(u),eye(v)-.25)))
+}
+
+function problem(sim,u){
+  if(!u?.hp||u.side>1||sim.status!=='live')return 'Soldier unavailable'
+  if(!u.charges)return 'No charges left'
+  if(u.toolCool>0)return 'Ready in '+(Math.ceil(u.toolCool*10)/10).toFixed(1)+' s'
+  if(u.reload)return 'Reloading'
+  if(u.vault||u.zoom||u.melee||u.sprinting||u.cool||u.attending!=null||u.rescue!=null||
+    sim.release?.helper===u.id||sim.friendlies.some(v=>v.reviver===u.id))return 'Soldier busy'
+  return ''
+}
+
+function checkBlast(sim,u,plan,hull=null){
+  const {preview:p,kind}=plan
+  if(exposure(sim,p,hull,sim.prisoner,p.radius))p.reason='Scout in blast area'
+  else if(sim.friendlies.some(v=>v.hp>0&&(kind!=='mine'||v!==u)&&exposure(sim,p,hull,v,p.radius)))
+    p.warning='Friendly in blast area'
+}
+
+// Presentation and use share one plan. Callers only send view angles; the
+// host chooses the tool, eligible recipients, launch point and all impacts.
+function planTool(sim,u,yaw,pitch,draw=false){
+  const kind=KITS[u?.kit]?.tool,radius=TOOLS[kind]?.radius||0
+  const p={x:u?.x??0,y:u?base(u)+.18:0,z:u?.z??0,range:0,radius,label:TOOLS[kind]?.name||''}
+  const plan={kind,preview:p}
+  const reason=problem(sim,u)
+  if(reason){p.reason=reason;return plan}
+  if(!Number.isFinite(yaw)||!Number.isFinite(pitch)){p.reason='Invalid aim';return plan}
+  if(kind==='medkit'||kind==='ammo'){
+    const list=plan.targets=recipients(sim,u,kind,radius)
+    if(!list.length)p.reason=kind==='medkit'?'No wounded soldiers in reach':'Nearby reserves full'
+    else{
+      p.label=(kind==='medkit'?'Treat ':'Resupply ')+list.length+(list.length===1?' soldier':' soldiers')
+      if(draw)p.recipients=list.map(v=>v===u?'You':v.name)
+    }
+  }else if(kind==='scanner'){
+    const list=plan.targets=sim.guards.filter(g=>g.hp>0&&g.tagged<SCAN_SECONDS-1&&dist2(g,u)<=radius**2&&
+      Math.abs(diff(bearing(u,g),yaw))<=1.01&&sim.world.visible(u,g,eye(u),eye(g)-.1))
+    p.range=radius
+    if(!list.length)p.reason='No new guards in sight'
+    else p.label='Tag '+list.length+(list.length===1?' guard':' guards')
+  }else if(kind==='mine'){
+    p.range=1.4
+    Object.assign(p,point(u,yaw,p.range));p.y=base(p)+.18
+    if(!sim.world.clear(u,p,.15)||sim.world.blocked(p.x,p.z,.22))p.reason='Placement blocked'
+    else if(sim.mines.some(m=>dist2(m,p)<.75**2))p.reason='Mine already here'
+    else checkBlast(sim,u,plan)
+  }else{
+    const shot=shell(u,kind,yaw,pitch)
+    if(draw)p.path=[center(u)]
+    for(let i=0;;i++){
+      const end=fly(sim,shot,step,false)
+      if(draw&&(i%4===3||end))p.path.push({x:shot.x,y:shot.y,z:shot.z})
+      if(!end)continue
+      Object.assign(p,{x:shot.x,y:shot.y,z:shot.z,range:dist(u,shot)})
+      if(end.miss)p.reason='Aim inside mission area'
+      else{
+        plan.vehicle=end.vehicle
+        if(end.vehicle)p.label=(end.remaining?'Damage ':'Disable ')+end.vehicle.k
+        checkBlast(sim,u,plan,end.remaining===0?end.vehicle:null)
+      }
+      break
+    }
+    plan.shot=shell(u,kind,yaw,pitch)
+  }
+  return plan
+}
+
+export function toolPreview(sim,u,yaw=u?.yaw,pitch=u?.pitch){
+  return planTool(sim,u,yaw,pitch,true).preview
+}
+
+function commit(sim,u,{kind,targets,preview:p,shot}){
+  if(p.reason){
+    if(u.role==='leader')sim.message(p.reason,u.side)
+    return false
+  }
+  u.charges--;u.toolCool=TOOLS[kind].cool;u.cool=shot ? .65 : .4
+  sim.emit('tool',{id:u.id,kind})
+  let label
+  if(kind==='medkit'||kind==='ammo'){
+    for(const v of targets){
+      if(kind==='medkit'){
+        const added=Math.min(MAX_HP-v.hp,MEDICAL_HP)
+        v.hp+=added;sim.stats.healedHP+=added
+      }else{
+        const w=weaponFor(v)
+        const added=Math.min(w.reserve-v.reserve,w.mag*AMMO_MAGS)
+        v.reserve+=added;sim.stats.roundsShared+=added
+      }
+    }
+    const who=targets.length>2?targets.length+' soldiers':targets.map(v=>v.name).join(', ')
+    label=(kind==='medkit'?'Treated ':'Resupplied ')+who
+  }else if(kind==='scanner'){
+    for(const g of targets)g.known=g.tagged=Math.max(SCAN_SECONDS,g.known,g.tagged)
+    sim.stats.scanTags+=targets.length
+    label='Tagged '+targets.length+(targets.length===1?' guard':' guards')
+  }else if(kind==='mine'){
+    sim.mines.push({owner:u.id,x:p.x,z:p.z,arm:ARM_SECONDS})
+    label='Mine placed  /  Clear the blast area'
+  }else{
+    sim.shells.push(shot);sim.soundAt(u,23)
+    label=kind==='grenade'?'Grenade out':'Rocket away'
+  }
+  sim.message(u.name+'  /  '+label)
+  return true
+}
+
+export function useTool(sim,side,yaw,pitch){
+  const u=sim.players[side]
+  if(!u?.hp||sim.status!=='live')return false
+  return commit(sim,u,planTool(sim,u,yaw??u.yaw,pitch??u.pitch))
+}
+
+// Watch and Suppress may use one appropriate gadget per marker. An order
+// to all four shares its marker across pairs, including repeated roles.
+const spent=new WeakSet()
+export function aidTeam(sim,u,o){
+  if(!u.charges||u.toolCool||u.cool||u.reload||u.stress||o.preSync!=null||u.shelter)return
+  const scanner=u.kit==='recon'&&o.mode==='watch'&&o.mark&&!spent.has(o.mark)&&Math.abs(diff(u.yaw,bearing(u,o.mark)))<.25
+  const medical=u.kit==='rifleman',supply=u.kit==='support'
+  if(!scanner){
+    if(!medical&&!supply||u.target!=null||o.mode!=='hold'&&o.mode!=='follow'&&o.mode!=='watch')return
+    if(medical&&sim.alertUntil>sim.time)return
+    if(!sim.friendlies.some(v=>v.hp>0&&(medical?v.hp<=25:v.reserve<=weaponFor(v).mag)))return
+  }
+  const plan=planTool(sim,u,scanner?bearing(u,o.mark):u.yaw,u.pitch)
+  if(plan.preview.reason||!scanner&&!plan.targets.some(v=>medical?v.hp<=25:v.reserve<=weaponFor(v).mag))return
+  if(commit(sim,u,plan)&&scanner)spent.add(o.mark)
+}
+
+export function vehicleAt(sim,m){
+  return m&&sim.vehicles.find(t=>t.integrity>0&&m.x>=t.left-.35&&m.x<=t.right+.35&&m.z>=t.top-.35&&m.z<=t.bottom+.35)
+}
+
+const vehicleDamage=u=>TOOLS[KITS[u.kit].tool].vehicleDamage
+
+// When an order points at a vehicle, the AT soldier turns toward it even
+// if a guard in the same sector has drawn the other soldier's attention.
+export function vehicleTarget(sim,u,o){
+  return o.mode==='suppress'&&u.charges&&vehicleDamage(u)&&!spent.has(o.mark)&&vehicleAt(sim,o.mark)
+}
+
+function supportPlan(sim,u,aim){
+  const yaw=bearing(u,aim),range=dist(u,aim)
+  if(u.stress||range<9)return null
+  const vehicle=!!vehicleDamage(u)
+  const y=vehicle?aim.y+aim.s*1.35:up(aim)-.45+.5*GRAVITY*(range/speed.grenade)**2
+  const plan=planTool(sim,u,yaw,Math.atan2(y-up(u),range))
+  const p=plan.preview
+  if(p.reason||p.warning||sim.friendsWithVip.some(v=>v.hp>0&&dist2(v,p)<(p.radius+2)**2))return null
+  if(vehicle?plan.vehicle!==aim:!exposure(sim,p,null,aim,p.radius*.65))return null
+  return plan
+}
+
+export function supportFire(sim,u,o,target){
+  if(o?.mode!=='suppress'||!o.mark||spent.has(o.mark)||u.stress||!u.charges||u.toolCool||u.reload)return false
+  const damage=vehicleDamage(u),vehicle=vehicleAt(sim,o.mark)
+  if(vehicle?!damage:u.kit!=='grenadier'||!target?.hp)return false
+  const aim=vehicle||target
+  if(Math.abs(diff(bearing(u,aim),u.yaw))>.2)return false
+  const plan=supportPlan(sim,u,aim)
+  if(!plan)return false
+  // Let the best-matched launcher finish turning, but only if its operator
+  // has the same order, a ready charge and a clear, safe line to this hull.
+  if(vehicle&&damage!==vehicle.integrity&&sim.squads[u.side].some((other,i)=>{
+    const order=sim.teams[u.side][Math.floor(i/2)]
+    return order.mode==='suppress'&&order.mark===o.mark&&vehicleDamage(other)===vehicle.integrity&&
+      supportPlan(sim,other,vehicle)
+  }))return false
+  spent.add(o.mark)
+  return commit(sim,u,plan)
+}

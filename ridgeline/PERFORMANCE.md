@@ -1,5 +1,7 @@
 # Ghost Commander performance audit
 
+The built-in v0.6 benchmark runs the same First Light rescue with five carbines on every device. Saved role preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
+
 ## Field character performance
 
 Each pair shows **graphics update → field characters**. The 27 December 2026 comparison used the packaged `ridgeline/index.html` from `8967f28` (#89, including #88) and `82413e7`. Both ran the built-in 60-second First Light rescue at Scout difficulty in Chromium 156 on the same Linux host with a four-core CPU quota. The viewport was 1920 × 1080 except for the 1920 × 974 laptop test. Both builds used device scale 1, a 67° field of view and head motion.

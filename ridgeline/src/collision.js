@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Batch} from './mesh.js'
 import {populate} from './scenery.js'
 import {height,rng} from './world.js'
+import {VEHICLES} from './kits.js'
 
 // Walking uses broad, padded footprints. Sights and rounds instead intersect
 // the rendered solids. Capture boxes directly and keep the actual triangles
@@ -72,8 +73,11 @@ function enter(box){
 
 export function makeSurfaces(map,add){
   const objects=[]
-  populate(map,rng(map.seed),()=>{
+  let index=0
+  populate(map,rng(map.seed),(x,z,kind)=>{
     const o=new Surfaces()
+    // Matches world.solids order, but uses exact hulls and wheel gaps.
+    if(Object.hasOwn(VEHICLES,kind))o.vehicle=index++
     objects.push(o)
     return o
   })
@@ -123,12 +127,13 @@ function groundHit(x,z,y,dx,dz,dy,limit){
   return 2
 }
 
-export function surfaceTrace(world,from,to,y,endY,anyHit){
+export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
   const dx=to.x-from.x,dz=to.z-from.z,dy=endY-y
   ray.origin.set(from.x,y,from.z)
   ray.direction.set(dx,dy,dz)
   invLength2=1/(ray.direction.lengthSq()||1)
   let nearest=2
+  if(surface)surface.vehicle=null
   const stamp=++world.seq
   // Visit every crossed cell, including short clips across a cell corner.
   const {cells,cell,width,size}=world.surfaces
@@ -142,6 +147,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit){
       obj.stamp=stamp
       const f=obj.trace(Math.min(nearest,1),anyHit)
       if(f<nearest){
+        if(surface)surface.vehicle=obj.vehicle??null
         if(anyHit)return f
         nearest=f
       }
@@ -151,5 +157,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit){
     if(tz===next)tz+=sz
     t=next
   }
-  return Math.min(nearest,groundHit(from.x,from.z,y,dx,dz,dy,Math.min(nearest,1)))
+  const terrain=groundHit(from.x,from.z,y,dx,dz,dy,Math.min(nearest,1))
+  if(surface&&terrain<nearest)surface.vehicle=null
+  return Math.min(nearest,terrain)
 }
