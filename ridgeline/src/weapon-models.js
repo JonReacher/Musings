@@ -6,20 +6,30 @@ import {PI,TAU} from './world.js'
 import {Batch,tint} from './mesh.js'
 
 const black=0x252b2c,steel=0x525957,oxide=0x34393b,ink=0x121719,edge=0x757b76
-const alloy=0x464949,bronze=0x6a6250,white=0xcac4a7
+const alloy=0x464949,bronze=0x8e7b50,white=0xcac4a7
 
 // The muzzle points down -Z. Keep real dimensions throughout, including
 // the clear bore of the optic, so the inner wall occludes at oblique angles.
 export class Hardware extends Batch{
-  constructor(){super();this.surface=[];this.finish(.48,.76)}
+  constructor(){super();this.surface=[];this.grain=[];this.finish(.48,.76)}
   finish(r,m){
     while(this.surface.length*3<this.positions.length*2)this.surface.push(this.rough,this.metal)
     this.rough=r;this.metal=m
     return this
   }
+  // The material expects UV and atlas layer in a single attribute. Only
+  // meshes carrying fabric need this buffer. Untouched hardware stays plain.
+  map(u,v,layer){
+    while(this.grain.length+3<this.positions.length)this.grain.push(0,0,-1)
+    this.grain.push(u,v,layer)
+  }
   geometry(){
     this.finish(1,0)
     const g=super.geometry()
+    if(this.grain.length){
+      while(this.grain.length<this.positions.length)this.grain.push(0,0,-1)
+      g.setAttribute('grain',new T.Float32BufferAttribute(this.grain,3))
+    }
     g.setAttribute('surface',new T.Float32BufferAttribute(this.surface,2))
     return g
   }
@@ -90,12 +100,13 @@ export class Hardware extends Batch{
 }
 
 function upper(b){
-  b.finish(.48,.66)
-  // Receiver and barrel shroud in bead-blasted bronze with dark furniture.
-  b.block(0,-.093,-.293,.076,.081,.448,0x55574d,.013)
-  b.block(0,-.117,-.294,.073,.05,.407,0x474b43,.007)
-  b.block(0,-.138,-.426,.074,.064,.132,0x52534a,.006)
-  b.block(0,-.166,-.427,.078,.014,.141,0x373a34,.004)
+  b.finish(.52,.5)
+  // Same sand finish as the squad carbine. Keep the rail, optic and
+  // controls dark. The larger view model catches more of the sky.
+  b.block(0,-.093,-.293,.076,.081,.448,0x948055,.013)
+  b.block(0,-.117,-.294,.073,.05,.407,0x736446,.007)
+  b.block(0,-.138,-.426,.074,.064,.132,0x80704a,.006)
+  b.block(0,-.166,-.427,.078,.014,.141,0x504a36,.004)
   b.block(0,-.083,-.076,.068,.071,.172,black,.017)
   b.block(0,-.076,-.167,.083,.047,.031,oxide,.009)
   b.block(0,-.066,-.144,.093,.019,.018,0x2e3634,.005)
@@ -118,16 +129,28 @@ function upper(b){
   b.block(0,-.085,-.638,.072,.067,.258,bronze,.016)
   b.barrel(0,-.085,-.639,.033,.267,ink)
   for(const sign of [-1,1]){
-    b.block(sign*.036,-.085,-.637,.003,.027,.246,0x393c36,.001)
+    b.block(sign*.036,-.085,-.637,.003,.027,.246,0x393b32,.001)
     for(let i=0;i<7;i++){
       const z=-.536-i*.034
       b.block(sign*.038,-.082,z,.002,.012,.023,ink,.001)
       b.box(sign*.025,-.053,z,.012,.0025,.022,black,0,0,-sign*.54)
     }
   }
+  // The milled bevels around the side covers carry a few bright nicks
+  // where the support glove rubs the paint during a reload.
+  b.block(-.038,-.083,-.419,.002,.024,.128,0x706243,.0008)
+  b.block(-.039,-.083,-.419,.0015,.02,.118,0x86754d,.0004)
+  b.box(-.04,-.074,-.424,.001,.0013,.066,0xb2a679)
+  for(const z of [-.374,-.464]){
+    b.tube(-.04,-.083,z,.004,.003,oxide,1,10,0,0,PI/2)
+    b.tube(-.0418,-.083,z,.0018,.001,ink,1,6,0,0,PI/2)
+  }
+  for(const [z,w] of [[-.164,.006],[-.238,.012],[-.307,.008],[-.363,.016],[-.483,.01]]){
+    b.box(-.0382,-.066,z,.0007,.0017,w,0xb9a875)
+  }
   // Recessed plate on the left side of the magazine well.
   b.block(-.038,-.136,-.429,.003,.032,.078,0x343832,.001)
-  b.box(-.040,-.136,-.429,.001,.022,.065,0x50544a)
+  b.box(-.040,-.136,-.429,.001,.022,.065,0x776e54)
   for(let i=0;i<9;i++){
     const w=i%3===1?.003:.0016
     b.box(-.041,-.133,-.447+i*.0044,.0006,.008,w,0x242927)
@@ -660,6 +683,36 @@ function mine(b){
 }
 
 function carbine(b){upper(b);optic(b);stock(b,0x55574d)}
+// Provisional first-person grips. The optional empties in a replacement
+// GLB override individual points. Each uses model-space metres and an
+// XYZW rotation from the glove's neutral grasp, with no inherited scale.
+const hold=(x,y,z)=>[x,y,z,0,0,0,1]
+const reloadAt=(x,y,z)=>[x,y,z,Math.SQRT1_2,0,0,Math.SQRT1_2]
+const handholds={
+  carbine:{GripReload:reloadAt(0,-.233,-.427)},
+  lmg:{GripReload:reloadAt(-.124,-.223,-.398)},
+  sniper:{GripReload:reloadAt(0,-.183,-.419)},
+  pdw:{GripReload:reloadAt(0,-.213,-.397)},
+  rocket:{GripLeft:hold(-.021,-.101,-.614)},
+  heavyrocket:{GripLeft:hold(-.045,-.127,-.679)},
+  grenade:{GripLeft:hold(-.007,-.092,-.628)}
+}
+function gripPoints(id,handheld,custom){
+  let points
+  if(id==='knife')points={GripRight:hold(0,0,0)}
+  else if(handheld){
+    // Both thumbs turn in towards the near corners of the case.
+    const palm=side=>{
+      const rotation=new T.Quaternion().setFromEuler(new T.Euler(.13,side*.45,0))
+      const p=new T.Vector3(0,-.076,-.604).applyQuaternion(rotation)
+      return [p.x+side*.18,p.y-.014,p.z+.555,...rotation.toArray()]
+    }
+    points={GripLeft:palm(1),GripRight:palm(-1)}
+  }else points={GripLeft:hold(0,-.076,-.604),GripRight:hold(0,-.183,-.223),...handholds[id]}
+  for(const name of Object.keys(points))points[name]=(custom?.[name]??points[name]).slice()
+  return points
+}
+
 // Replacement point for the whole arsenal. Distances are in model space.
 // Shoulder pieces face -Z, hand-held items face +Z. Sights align to (0,0).
 // Meshes use the supplied material and position, normal, color, surface
@@ -680,10 +733,11 @@ const custom=typeof __EQUIPMENT__==='undefined'?null:__EQUIPMENT__
 export function itemModel(id,material=new T.MeshBasicMaterial({vertexColors:true})){
   if(!Object.hasOwn(items,id))throw Error('Unknown equipment model')
   const {draw,mag,lens,muzzle,handheld}=items[id]
-  let model,box
+  let model,box,grips
   if(custom?.[id]){
     const bytes=Uint8Array.from(atob(custom[id]),c=>c.charCodeAt(0))
     const mesh=JSON.parse(strFromU8(inflateSync(bytes)))
+    grips=mesh.grips
     const loader=new T.BufferGeometryLoader()
     model=new T.Mesh(loader.parse({data:mesh.body}),material)
     if(mesh.mag)box=new T.Mesh(loader.parse({data:mesh.mag}),material)
@@ -700,6 +754,6 @@ export function itemModel(id,material=new T.MeshBasicMaterial({vertexColors:true
   if(box){box.name='Magazine';model.add(box)}
   // Keep exported metadata serializable. The moving child is named so an
   // imported replacement can preserve the reload animation.
-  model.userData={lens,muzzle,handheld:!!handheld}
+  model.userData={lens,muzzle,handheld:!!handheld,grips:gripPoints(id,handheld,grips)}
   return model
 }

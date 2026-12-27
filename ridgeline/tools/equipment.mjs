@@ -9,6 +9,27 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {WEAPONS,TOOLS} from '../src/kits.js'
 
 export const ids=[...Object.keys(WEAPONS),...Object.keys(TOOLS),'knife']
+const gripNames=new Set(['GripLeft','GripRight','GripReload'])
+
+// Convert the marker to the same model frame as the baked mesh. Keep
+// only its orientation and origin. A scaled parent never scales a glove.
+function gripPose(node,def){
+  if(def.mesh!=null||def.camera!=null||node.isLight||node.children.length)
+    throw Error(def.name+' must be an empty node without children.')
+  for(const [field,n] of [['translation',3],['rotation',4],['scale',3],['matrix',16]]){
+    const values=def[field]
+    if(values!==undefined&&(!Array.isArray(values)||values.length!==n||!values.every(Number.isFinite)))
+      throw Error(def.name+' has invalid '+field+'.')
+  }
+  if(def.rotation&&Math.abs(Math.hypot(...def.rotation)-1)>.0001)
+    throw Error(def.name+' needs a unit rotation quaternion.')
+  const p=new T.Vector3(),q=new T.Quaternion()
+  node.matrixWorld.decompose(p,q,new T.Vector3())
+  const pose=[...p.toArray(),...q.normalize().toArray()]
+  if(!node.matrixWorld.determinant()||!pose.every(Number.isFinite))
+    throw Error(def.name+' needs a finite transform with nonzero scale.')
+  return pose
+}
 
 function geometry(mesh){
   const {material,matrixWorld}=mesh,src=mesh.geometry.clone()
@@ -57,10 +78,18 @@ export async function convertItem(bytes,id){
     throw Error('Export uncompressed geometry.')
   if(doc.skins?.length||doc.animations?.length||doc.meshes?.some(m=>m.primitives.some(p=>p.targets||p.mode!=null&&p.mode!==4)))
     throw Error('Export static triangle meshes without a rig, animations or shape keys.')
-  const {scene}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'')
+  const {scene,parser}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'')
   scene.updateMatrixWorld()
-  const body=[],mag=[]
+  const body=[],mag=[],grips={}
   scene.traverseVisible(node=>{
+    // GLTFLoader appends suffixes to duplicate names. Check the authored
+    // name so an ambiguous grip fails the build instead of silently winning.
+    const def=doc.nodes?.[parser.associations.get(node)?.nodes]
+    if(gripNames.has(def?.name)){
+      if(Object.hasOwn(grips,def.name))throw Error('Duplicate '+def.name+' marker.')
+      grips[def.name]=gripPose(node,def)
+      return
+    }
     if(!node.isMesh)return
     if(node.isInstancedMesh)throw Error('Apply instances before export.')
     let part=node
@@ -70,7 +99,7 @@ export async function convertItem(bytes,id){
   })
   if(!body.length)throw Error('The model needs a visible body mesh.')
   // Only data is needed. Excluding random Three.js UUIDs keeps builds stable.
-  return {body:mergeGeometries(body).toJSON().data,mag:mag.length?mergeGeometries(mag).toJSON().data:null}
+  return {body:mergeGeometries(body).toJSON().data,mag:mag.length?mergeGeometries(mag).toJSON().data:null,grips}
 }
 
 export async function replacements(dir='assets/equipment'){

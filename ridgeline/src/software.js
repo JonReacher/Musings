@@ -8,6 +8,8 @@ import {clamp,PI} from './world.js'
 import {emulated} from './performance.js'
 import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
+import {plume} from './flash.js'
+import {projectShadow} from './actor-shadows.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
 import {scopeRadius} from './kits.js'
@@ -15,7 +17,10 @@ import {scopeRadius} from './kits.js'
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
 const screen=(q,n)=>Math.min(n,Math.max(0,Math.ceil(q-.5)))
 const SUN={x:.3564,y:.1892,z:-.9149}
-const FLAT=0,TERRAIN=1,FIR=2,TUFT=3,SHADOW=4,GLASS=5,SCRUB=15
+const SILHOUETTE=-1,FLAT=0,TERRAIN=1,FIR=2,TUFT=3,SHADOW=4,GLASS=5,SCRUB=15
+// 16 draws plain kit, 17..22 sample the six field textures.
+const OUTFIT=16
+const dyes=[0xff49695c,0xff585e50,0xff4e6881,0xff5c7aa9,0xff3b524f,0xffe8e8e8]
 const means=[87,157,66,106,105,100,134,109,57]
 const images=new WeakMap(),sprites=new WeakMap()
 function pixels(tex,size,card=false,shade=0){
@@ -63,13 +68,13 @@ function light(col,k){
   k=k|0
   return 0xff000000|((((col&0xff00ff)*k)>>>8)&0xff00ff)|((((col&0xff00)*k)>>>8)&0xff00)
 }
-function shade(colors,normals,i,m,kind,illumination=1,sun=SUN){
+function shade(colors,normals,i,m,kind,illumination=1,sun=SUN,gain=255){
   const a=normals[i],b=normals[i+1],c=normals[i+2]
   const nx=m[0]*a+m[4]*b+m[8]*c,ny=m[1]*a+m[5]*b+m[9]*c,nz=m[2]*a+m[6]*b+m[10]*c
   const l=Math.max(0,sun.x*nx+sun.y*ny+sun.z*nz)
   const sky=(kind===0?.55:kind===1?.74:.68)+ny*.19,spot=.91*l*illumination+.075
-  const glint=kind===2?5+Math.max(0,ny)*(9+18*illumination):0
-  return pack(colors[i]*(sky*.79+spot)*255+glint,colors[i+1]*(sky*.927+spot*.75)*255+glint,colors[i+2]*(sky*1.13+spot*.50)*255+glint)
+  const glint=kind===2?(5+Math.max(0,ny)*(9+18*illumination))*gain/255:0
+  return pack(colors[i]*(sky*.79+spot)*gain+glint,colors[i+1]*(sky*.927+spot*.75)*gain+glint,colors[i+2]*(sky*1.13+spot*.50)*gain+glint)
 }
 // Clip triangles crossing the near plane, including the player's weapon.
 function clip(points,near,cx,cy,f){
@@ -274,6 +279,15 @@ export class Software {
       this.lastCam=''
     }
     if(!raw)this.surface=null
+    const cloth=env.uniforms.fieldAtlas?.value
+    const field=cloth?.userData.ready?cloth.image.data:null
+    if(field&&this.field?.buffer!==field.buffer){
+      this.field=new Uint32Array(field.buffer,field.byteOffset,field.byteLength/4)
+      if(this.fast){
+        new Uint32Array(this.fast.memory.buffer,this.fast.fieldAddress(),this.field.length).set(this.field)
+        this.fast.prepareField()
+      }
+    }
     this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true,this.fast?0:205)
     this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
     this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true,this.fast?0:192)
@@ -318,11 +332,7 @@ export class Software {
       terrain.update(env.blockers)
       const task=rows&&worker.submit(this,view,rows)
       const start=task&&performance.now()
-      if(early){
-        const f=this.f
-        this.weapon(view,'opaque')
-        this.f=f;this.near=.09
-      }
+      if(early)this.opaqueWeapon(view)
       if(task){this.split=rows;this.fast.rows(rows,this.h)}
       this.backgroundMeshes(env,(obj,mode,index)=>{
         const upload=task&&!this.cache.has(obj.geometry)
@@ -344,14 +354,7 @@ export class Software {
             this.clear();this.lastCam=''
             return this.renderScene(view,false)
           }
-          const memory=this.fast.memory,n=this.w*rows*2
-          const need=this.arena+n*4
-          if(need>memory.buffer.byteLength){
-            memory.grow(Math.ceil((need-memory.buffer.byteLength)/65536)+16)
-            this.refreshBuffers()
-          }
-          new Uint32Array(memory.buffer,this.arena,n).set(packet.subarray(0,n))
-          this.fast.composite(this.arena,this.w*rows)
+          this.mergeBackdrop(packet,rows)
           this.parallelFrame=true
           this.foreground(view,early,key)
         })
@@ -359,12 +362,39 @@ export class Software {
     }
     this.foreground(view,early,key)
   }
+  mergeBackdrop(packet,rows){
+    // The worker returns colours followed by depths. Only the part from
+    // the first locally drawn pixel needs a scratch copy and a depth test.
+    const count=this.w*rows,first=this.fast.cleanPrefix(count)
+    if(first){
+      this.rgb.set(packet.subarray(0,first))
+      this.depth.set(new Float32Array(packet.buffer,packet.byteOffset+count*4,first))
+      if(first===count)return
+    }
+    const memory=this.fast.memory,need=this.arena+8*count
+    if(need>memory.buffer.byteLength){
+      memory.grow(Math.ceil((need-memory.buffer.byteLength)/65536)+16)
+      this.refreshBuffers()
+    }
+    const temp=new Uint32Array(memory.buffer,this.arena,2*count)
+    if(first){
+      temp.set(packet.subarray(first,count),first)
+      temp.set(packet.subarray(count+first,2*count),count+first)
+    }else temp.set(packet.subarray(0,2*count))
+    this.fast.composite(this.arena,count,first)
+  }
   actors(view){
     const inv=view.camera.matrixWorldInverse
+    const flashes=this.flashes??=[]
+    flashes.length=0
     for(const p of view.people){
       if(!p.root.visible||this.hidden(p.root,inv))continue
       p.root.updateMatrixWorld()
-      p.root.traverseVisible(mesh=>{if(mesh.isMesh&&this.frustum.intersectsObject(mesh))this.raster(mesh,inv,FLAT,1)})
+      p.root.traverseVisible(mesh=>{
+        if(!mesh.isMesh||!this.frustum.intersectsObject(mesh))return
+        if(mesh===p.muzzle)flashes.push(mesh)
+        else this.raster(mesh,inv,FLAT,1)
+      })
     }
     const {solids}=view.effects
     if(solids.visible){
@@ -373,6 +403,12 @@ export class Software {
     }
   }
   foreground(view,early,key){
+    // A cache hit has already restored the clean backdrop. Claim the
+    // rifle's depth before drawing the squad, leaving the lens for last.
+    if(this.reusedScene&&view.gun.visible){
+      this.opaqueWeapon(view)
+      early=true
+    }
     if(!early&&!this.reusedScene){
       this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
       if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
@@ -382,9 +418,22 @@ export class Software {
     // Blend partially covered wires over the complete opaque scene,
     // including any character visible behind the wire.
     if(view.env.wires)this.cables(view.env.wires.geometry,inv)
-    for(let i=0;i<view.shadows.count;i++){
-      view.shadows.getMatrixAt(i,this.matrix)
+    for(const a of view.people){
+      if(a.shadowSlot<0)continue
+      view.shadows.getMatrixAt(a.shadowSlot,this.matrix)
+      if(this.fast&&view.quality!=='low'&&a.root.visible&&a.level<2){
+        const p=a.root.position,range2=view.camera.position.distanceToSquared(p)
+        const grid=this.receiver??=new T.Mesh(new T.PlaneGeometry(1,1,2,5))
+        if(range2<81&&projectShadow(this.fast,a,this.matrix,this.sunlight(p.x,p.z),grid,range2)){
+          this.raster(grid,inv,SILHOUETTE,0)
+          continue
+        }
+      }
       this.raster(view.shadows,inv,SHADOW,0,this.matrix)
+    }
+    for(let i=0;i<view.contacts.count;i++){
+      view.contacts.getMatrixAt(i,this.matrix)
+      this.raster(view.contacts,inv,SHADOW,0,this.matrix)
     }
     const beacon=view.beacon.children[0]
     if(view.beacon.visible&&beacon.visible&&this.frustum.intersectsObject(beacon))this.raster(beacon,inv,FLAT,0)
@@ -392,6 +441,8 @@ export class Software {
     if(cloud.visible)this.billboards(cloud.geometry,inv)
     const lines=view.tracer.drawRange.count
     if(lines)this.tracers(view,lines)
+    // Add gas only after the parallel scenery depth has been combined.
+    for(const mesh of this.flashes)this.flash(mesh,inv)
     if(view.gun.visible){
       if(!early)this.clearDepth()
       this.weapon(view,early?'overlay':'full')
@@ -456,6 +507,11 @@ export class Software {
       }
     }
   }
+  opaqueWeapon(view){
+    const f=this.f,near=this.near
+    this.weapon(view,'opaque')
+    this.f=f;this.near=near
+  }
   weapon(view,pass){
     const inv=view.handcam.matrixWorldInverse
     this.near=.025;this.f=this.cy*view.handcam.projectionMatrix.elements[5]
@@ -472,8 +528,34 @@ export class Software {
       if(pass!=='full'&&(pass==='opaque')!==(mesh.material===view.env.gun))return
       const camera=pass==='full'?inv:this.handView
       if(mesh===view.gun.userData.red)this.sightDot(mesh,camera)
+      else if(mesh===view.gun.userData.flare)this.flash(mesh,camera)
       else this.raster(mesh,camera,mesh===view.gun.userData.optics?GLASS:FLAT,2)
     })
+  }
+  flash(mesh,inv){
+    const {f,cx,cy,w,h,depth,rgb}=this
+    const m=this.mv.multiplyMatrices(inv,mesh.matrixWorld).elements
+    const size=f*Math.hypot(m[0],m[1],m[2])
+    for(const [x,y,z,r,red,green,blue] of plume){
+      const d=-(x*m[2]+y*m[6]+z*m[10]+m[14])
+      if(d<this.near)continue
+      const q=1/d,rx=cx+f*q*(x*m[0]+y*m[4]+z*m[8]+m[12])
+      const ry=cy-f*q*(x*m[1]+y*m[5]+z*m[9]+m[13])
+      const radius=r*size*q
+      const a=Math.max(0,Math.floor(rx-radius)),b=Math.min(w,Math.ceil(rx+radius))
+      const stop=Math.min(h,Math.ceil(ry+radius))
+      for(let j=Math.max(0,Math.floor(ry-radius));j<stop;j++){
+        const v=(j+.5-ry)/radius
+        for(let i=a;i<b;i++){
+          const k=j*w+i
+          if(depth[k]>=q)continue
+          const u=(i+.5-rx)/radius,t=1-u*u-v*v
+          if(t<=0)continue
+          const gain=255*t*t*t,c=rgb[k]
+          rgb[k]=pack((c&255)+red*gain,(c>>8&255)+green*gain,(c>>16&255)+blue*gain)
+        }
+      }
+    }
   }
   // The centre of the emitter always lies on the firing ray. Its triangle
   // fan can lose the centre row at odd resolutions. Evaluate the same core
@@ -557,11 +639,12 @@ export class Software {
     if(!l)return
     const m=this.mv.multiplyMatrices(inv,model).elements
     const ct=mode===TERRAIN,texture=mode!==FLAT
-    const uv=attributes.uv?.array,grain=this.surface&&attributes.grain?.array
+    const uv=attributes.uv?.array,grain=(kind||this.surface)&&attributes.grain?.array
+    const outfit=kind&&grain
     const w=this.w,h=this.h,cx=this.cx,cy=this.cy,f=this.f,near=this.near
     this.info.render.calls++
     this.info.render.triangles+=l/3
-    const batched=this.fast&&(mode<=TUFT||mode===SCRUB)&&idx&&(mode!==FLAT||colors)
+    const batched=this.fast&&((mode>=FLAT&&mode<=TUFT)||mode===SCRUB)&&idx&&(mode!==FLAT||colors)
     let data=this.cache.get(g)
     if(!data){
       data=batched?{}:{x:new Float32Array(n),y:new Float32Array(n),z:new Float32Array(n),u:new Float32Array(n),v:new Float32Array(n),flag:new Uint8Array(n)}
@@ -652,7 +735,7 @@ export class Software {
         const corner=idx[j]*3
         const color=mode===TUFT?this.fast.tuftShade(p[corner],p[corner+2])
           :data.rgb?data.rgb[j/3]:face?shade(colors,normals,corner,model.elements,kind,illumination,sun):0
-        const which=grain&&grain[3*idx[j]+2]>=0?6+grain[3*idx[j]+2]:mode
+        const which=outfit?OUTFIT+1+grain[3*idx[j]+2]:grain&&grain[3*idx[j]+2]>=0?6+grain[3*idx[j]+2]:mode
         for(let i=2;i<clipped.length;i++){
           if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
           this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
@@ -673,22 +756,27 @@ export class Software {
         if(Math.ceil(y[a]-.5)===Math.ceil(y[b]-.5)&&Math.ceil(y[b]-.5)===Math.ceil(y[c]-.5))continue
         if(Math.ceil(x[a]-.5)===Math.ceil(x[b]-.5)&&Math.ceil(x[b]-.5)===Math.ceil(x[c]-.5))continue
       }
-      let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination,sun):constant
-      if(kind!==2&&mode===FLAT){
+      const smooth=outfit&&!this.fast
+      let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination,sun,smooth?128:255):constant
+      if(kind!==2&&mode===FLAT&&!smooth){
         const depth=3/(z[a]+z[b]+z[c]||1)
         color=mix(color,this.haze,Math.min(158,Math.max(0,~~((depth-2)*.87))))
       }
-      const which=grain&&grain[3*a+2]>=0&&z[a]+z[b]+z[c]>.1?6+grain[3*a+2]:mode
+      const which=outfit?OUTFIT+1+grain[3*a+2]:grain&&grain[3*a+2]>=0&&z[a]+z[b]+z[c]>.1?6+grain[3*a+2]:mode
       if(flags&16){
         const clipped=clip([point(a),point(b),point(c)],near,cx,cy,f)
         for(let i=2;i<clipped.length;i++){
           if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
           this.tri(which,color,...clipped[0],...clipped[i-1],...clipped[i])
         }
+      }else if(smooth){
+        const cb=shade(colors,normals,b*3,model.elements,kind,illumination,sun,128)
+        const cc=shade(colors,normals,c*3,model.elements,kind,illumination,sun,128)
+        this.tri(which,color,x[a],y[a],z[a],u[a],v[a],x[b],y[b],z[b],u[b],v[b],x[c],y[c],z[c],u[c],v[c],cb,cc)
       }else this.tri(which,color,x[a],y[a],z[a],u[a],v[a],x[b],y[b],z[b],u[b],v[b],x[c],y[c],z[c],u[c],v[c])
     }
   }
-  tri(mode,color, ax,ay,az,au,av, bx,by,bz,bu,bv, cx,cy,cz,cu,cv){
+  tri(mode,color, ax,ay,az,au,av, bx,by,bz,bu,bv, cx,cy,cz,cu,cv, cb=color,cc=color){
     const y0=screen(Math.min(ay,by,cy),this.h),y1=screen(Math.max(ay,by,cy),this.h)
     if(y0>=y1)return
     const dx1=bx-ax,dx2=cx-ax,dy1=by-ay,dy2=cy-ay,area=dx1*dy2-dy1*dx2
@@ -753,6 +841,26 @@ export class Software {
           }
           c=light(c,Math.min(235,110+brightness*.45)*(this.ambient?.65+.35*(k>>16&255)/255:1))
           buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z
+        }
+      }else if(mode>=OUTFIT){
+        const layer=mode-OUTFIT-1,map=layer>=0&&this.field
+        const haze=clamp((3/(az+bz+cz)-2)*.87,0,158)
+        const ar=color&255,ag=color>>8&255,ab=color>>16&255
+        let t=dyes[layer]??0xffffffff
+        let b=(dx*dy2-offset*dx2)*inv,c=(offset*dx1-dx*dy1)*inv
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx,b+=dy2*inv,c-=dy1*inv){
+          if(z<=depth[i])continue
+          if(map){
+            const s=512/z
+            t=map[layer*262144+(clamp(v*s|0,0,511)<<9)+clamp(u*s|0,0,511)]
+          }
+          const a=1-b-c
+          const red=ar*a+(cb&255)*b+(cc&255)*c
+          const green=ag*a+(cb>>8&255)*b+(cc>>8&255)*c
+          const blue=ab*a+(cb>>16&255)*b+(cc>>16&255)*c
+          const pixel=pack((t&255)*red/128,(t>>8&255)*green/128,(t>>16&255)*blue/128)
+          buf[i]=haze?mix(pixel,shade,haze):pixel
+          depth[i]=z
         }
       }else if(mode>=6){
         const strength=clamp((30-3/(az+bz+cz+.0001))*14,0,218)

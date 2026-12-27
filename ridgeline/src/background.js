@@ -43,7 +43,6 @@ export class Background {
   constructor(r){
     const url=URL.createObjectURL(new Blob(['(',backgroundThread.toString(),')()'],{type:'text/javascript'}))
     try{this.worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
-    this.loaded=new WeakMap()
     this.share=.5;this.reset()
     this.worker.onmessage=({data})=>{
       if(data===null)this.ready=true
@@ -57,7 +56,8 @@ export class Background {
     this.worker.onerror=e=>{e.preventDefault();this.close()}
     this.worker.onmessageerror=()=>this.close()
     try{
-      const textures=new Uint8Array(r.fast.memory.buffer,65536,r.rgbStart-65536).slice()
+      // The worker only shades scenery. Character maps stay on the main thread.
+      const textures=new Uint8Array(r.fast.memory.buffer,65536,r.fast.fieldAddress()-65536).slice()
       this.worker.postMessage({module:r.module,textures},[textures.buffer])
     }catch{this.close()}
   }
@@ -90,32 +90,47 @@ export class Background {
     if(this.resolve)return
     const updates=[],commands=[],transfer=[]
     const mem=r.fast.memory.buffer
-    let capacity=r.arena
+    // Only scenery is copied. Use the space reserved for character maps
+    // on the main thread, then pack overflow after this worker's buffers.
+    // Rebase the cached offsets when the adaptive framebuffer grows.
+    if(this.cache!==r.cache){
+      this.cache=r.cache
+      this.loaded=new WeakMap()
+      this.free=r.fast.fieldAddress()
+      this.limit=r.fast.fieldLimit()
+      this.arena=r.arenaStart
+    }
+    let scratch=0
     // New meshes are drawn in full on their first local upload.
     r.backgroundMeshes(view.env,(obj,mode,index)=>{
       const g=obj.geometry,d=r.cache.get(g),length=Math.min(index.count,g.drawRange.count)
       if(!length)return
       if(!d?.start)return
-      const last=this.loaded.get(d)
-      if(last===undefined){
-        const bytes=new Uint8Array(mem,d.start,d.end-d.start).slice()
-        updates.push(d.start,bytes)
+      let slot=this.loaded.get(d)
+      if(!slot){
+        const size=d.end-d.start
+        const start=this.free+size<=this.limit?this.free:this.arena
+        if(start===this.free)this.free+=size
+        else this.arena+=size
+        slot={start,version:d.indexVersion}
+        this.loaded.set(d,slot)
+        const bytes=new Uint8Array(mem,d.start,size).slice()
+        updates.push(start,bytes)
         transfer.push(bytes.buffer)
       }
-      if(last!==index.version){
-        if(last!==undefined||d.indexVersion!==index.version){
-          const list=index.array.slice(0,index.count)
-          updates.push(d.indices,list)
-          transfer.push(list.buffer)
-        }
-        this.loaded.set(d,index.version)
+      const offset=slot.start-d.start
+      if(slot.version!==index.version){
+        const list=index.array.slice(0,index.count)
+        updates.push(d.indices+offset,list)
+        transfer.push(list.buffer)
+        slot.version=index.version
       }
       const n=g.attributes.position.count
-      commands.push(mode,d.start,n,length,d.grain,d.lighting)
-      capacity=Math.max(capacity,r.arena+n*24+length/3*4)
+      commands.push(mode,slot.start,n,length,d.grain?d.grain+offset:0,d.lighting?d.lighting+offset:0)
+      scratch=Math.max(scratch,n*24+length/3*4)
     })
     if(!commands.length)return
-    const {w,h,arena,haze}=r,cam=view.camera
+    const {w,h,haze}=r,cam=view.camera,arena=this.arena,capacity=arena+scratch
     const matrix=cam.matrixWorldInverse.elements
     const packet=this.packet?.length>=2*rows*w?this.packet:null
     if(packet)transfer.push(packet.buffer)

@@ -161,7 +161,9 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
-For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor and a scripted rescue. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/feedback-browser.mjs`. Use `npm run benchmark -- --min-fps 30` for a real-time 60-second run of the packaged game.
+For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer and a scripted rescue. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/feedback-browser.mjs`.
+
+Use `npm run benchmark -- --quality native --backend cpu --min-fps 30` for a real-time 60-second run with the default High · Fast software settings.
 
 For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. These checks use local connections without a public broker.
 
@@ -169,15 +171,12 @@ Run `npm run export:equipment` for all 12 editable reference models. [The replac
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
-## Character credits
+## Field characters
 
-Ghost Commander field uniform
+To inspect the characters locally, run `npm run build:inspector` and open `tests/inspector.html`. Choose a squad member, guard or scout, then select an action. Drag to rotate and scroll to zoom. The viewer uses the game’s level, light and character controller. Its controls are separate from the playable game.
 
-Based on the character supplied at https://jonragland.com/browser-game-character/browser-game-character.glb
-MakeHuman and MPFB body, CC0. Original idle. Walk and run adapted from Adobe Mixamo motion via Three.js Soldier.glb.
-https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html
+The [character model](assets/alpine-soldier.glb) includes a woodland operator, an unarmed scout and 17 animation clips. Squadmates carry the rifle diagonally at rest. A player in co-op keeps it facing forward for hip fire. Crouching brings the rifle to the shoulder, plants the forward boot and rolls the trailing foot onto its toe. The support hand stays with the magazine during reloads. Alpha, Bravo and the patrols use separate dyes, shoulder marks and face variations.
 
-M_Swimming_trunks_01 by Mindfront (Sweden), http://www.makehumancommunity.org/node/329
-Licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
-Originally fitted, recolored, converted and rigged. Ghost Commander refits this clothing as the upper section of the cargo trousers, simplifies its geometry, remaps weights and adds camouflage.
-The field uniform adds boots, armor, clothing, equipment and a carbine. The adapted rig includes new ready, kneeling, aiming and movement poses.
+In the game, movement follows terrain and travel speed. The GLB includes in-place clips for inspection in a standard glTF viewer. See the [character authoring guide](tools/operator/README.md) for the rebuild steps, scene list, pose capture commands and renderer details.
+
+The head and skin use CC0 MakeHuman and MPFB anatomy from [Browser Game Character](../browser-game-character/). The [credits](assets/CREDITS.txt) include attribution for the earlier uniform and source rig.

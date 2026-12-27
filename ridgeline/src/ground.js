@@ -199,6 +199,7 @@ export function makeTerrain(uniforms,grass){
         vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.31:.72));
         float nl=max(dot(n,lightDir),0.);
         float vis=nl>0.?sunlight(wp,geom):0.;
+        if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.36+.64*mask.b)*(.89+.11*bump.b);
         color*=1.-.37*smoothstep(73.,132.,d);
         // Broad grazing sheen for matte verges and worn paths. Avoid the

@@ -2,6 +2,47 @@
 
 The built-in v0.6 benchmark runs the same First Light rescue with five carbines on every device. Saved role preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
+## Field characters with v0.6 squad setup
+
+The 27 December 2026 follow-up compares **squad setup → squad setup with field characters**. Both builds include the graphics updates in #88 and #89. The test used the packaged game files from `23e1f54` (#90) and `5ad1262` with a 1920 × 1080 viewport. These 12 runs are separate from the 22 runs against the original graphics update below.
+
+| Test | Average FPS | Moving or aiming FPS | Slowest 10 s FPS | Frame p95, ms | Median pixels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| High · Fast, default adaptive | 49.79 → 50.50 | 47.93 → 48.73 | 46.13 → 48.26 | 28.5 → 29.4 | 1,115,136 → 1,016,064 |
+| High · Fast, fixed 1920 × 1080 | 36.67 → 35.38 | 33.61 → 32.84 | 31.92 → 31.25 | 40.8 → 43.4 | 2,073,600 → 2,073,600 |
+| Balanced, Automatic, adaptive | 56.69 → 56.66 | 54.40 → 54.50 | 54.41 → 54.35 | 25.1 → 25.1 | 400,363 → 379,302 |
+
+With the new characters, default average FPS was 1.4% higher. The mean of the two median pixel counts was 8.9% lower. At fixed 1080p, average FPS was 3.5% lower and the slowest ten-second window across both character runs averaged 30.99 FPS. None of the 12 runs had a one-second stall.
+
+Balanced averaged 56.66 FPS with the new characters and 56.69 FPS on #90. The mean of the two median pixel counts was 5.3% lower with the new characters. Each build recorded one 16.8 ms and one 33.3 ms 95th-percentile frame interval. The table shows the mean of those two readings.
+
+All 12 runs rescued the scout at 31.00 seconds and extracted at 58.57 seconds. Each software setting used two fresh browsers per build, reversing the order on the second pass. These measurements use the same host, Chromium version, WebAssembly SIMD renderer and calculation method as the graphics comparison. To reproduce them, substitute the v0.6 revisions above in the commands below.
+
+## Field characters on the merged graphics update
+
+Each pair shows **graphics update → field characters**. The 27 December 2026 comparison used the packaged `ridgeline/index.html` from `8967f28` (#89, including #88) and `82413e7`. Both ran the built-in 60-second First Light rescue at Scout difficulty in Chromium 156 on the same Linux host with a four-core CPU quota. The viewport was 1920 × 1080 except for the 1920 × 974 laptop test. Both builds used device scale 1, a 67° field of view and head motion.
+
+| Test | Average FPS | Moving or aiming FPS | Slowest 10 s FPS | Frame p95, ms | Median pixels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| High · Fast, default adaptive | 50.30 → 50.46 | 48.21 → 48.52 | 45.85 → 47.47 | 28.8 → 29.0 | 1,065,600 → 1,166,976 |
+| High · Fast, fixed 1920 × 1080 | 37.85 → 35.42 | 34.88 → 32.89 | 33.21 → 31.65 | 39.4 → 42.9 | 2,073,600 → 2,073,600 |
+| High · Fast, fixed 1920 × 974 | 38.95 → 38.40 | 35.95 → 35.61 | 35.29 → 34.42 | 39.1 → 39.1 | 1,870,080 → 1,870,080 |
+| Balanced, Automatic, adaptive | 57.03 → 56.55 | 54.71 → 54.55 | 53.85 → 53.60 | 16.8 → 33.3 | 420,936 → 375,380 |
+| High · Fast, adaptive, 2× CPU slowdown | 39.95 → 38.44 | 38.55 → 37.21 | 37.23 → 33.23 | 35.3 → 39.1 | 451,584 → 451,584 |
+| High · Fast, fixed, emulated WebGL 2 | 1.75 → 1.66 | 1.75 → 1.66 | 1.40 → 1.37 | 800.0 → 916.6 | 2,073,600 → 2,073,600 |
+
+On the default High · Fast software setting, the 0.16 FPS difference was smaller than the variation between passes. The mean of the two median pixel counts rose 9.5% on the new build. With adaptive resolution off, average FPS fell 6.4% at 1080p and 1.4% at the original 1920 × 974 laptop viewport. The slowest ten-second window in either fixed 1080p run with the new characters averaged 31.02 FPS.
+
+On Balanced, both builds had a median of 59.88 FPS and a 99th-percentile frame interval of 33.4 ms in each run. The 95th percentile shifted from 16.8 ms to 33.3 ms with the new characters, while the median CPU time remained within 0.1 ms of the earlier build.
+
+Under a 2× CPU slowdown, the first ten seconds were the slowest part of both character runs, averaging 32.33 and 34.12 FPS. All 20 WebAssembly runs averaged at least 30 FPS in every ten-second window. None had a one-second stall.
+
+Every run used a fresh Chromium process and at least four seconds of warmup. Software results average two runs per build with the order reversed on the second pass. The table shows the mean of each metric, including each run’s median pixel count and lowest ten-second frame rate. Automatic chose WebAssembly SIMD for Balanced. All other software tests explicitly selected the software renderer. The forced WebGL test used one run per build on SwiftShader, which cannot predict performance on a physical GPU. All 22 runs rescued the scout at 31.00 s and extracted at 58.57 s with the tab visible throughout.
+
+At fixed 1080p, the median draw count changed from 47.0 to 49.5. Estimated texture storage changed from 46.7 to 54.7 MiB and the geometry buffers from 18.9 to 20.1 MiB. The packaged game grew from 4.69 to 5.88 MiB. The downloadable GLB includes animation clips that the game omits because it animates the rig directly.
+
+To repeat a pair from `ridgeline/`, use `git show 8967f28:ridgeline/index.html > /tmp/graphics.html` and `git show 82413e7:ridgeline/index.html > /tmp/operators.html`. Run `npm run benchmark -- --file /tmp/graphics.html --folder reports/graphics --quality native --backend cpu`, then use the second file and a separate output folder. Add `--lock` for fixed 1080p, `--lock --height 974` for the laptop viewport or `--cpu-throttle 2` for the slowdown. Use `--quality medium --backend auto` for Balanced or `--quality native --backend gpu --lock` for the WebGL check.
+
 ## Testing motion on laptops that stall in WebGL
 
 The regular game link defaults to **High · Fast**, **Software**, **Adaptive resolution** and **Show performance**. This avoids the initial WebGL probe. If you have saved other settings, `?profile=laptop` applies the default graphics for one session. Use **F3** while playing, or run the 60-second benchmark from Settings. Look at the moving or aiming rate, the slowest ten seconds, and the median resolution. Each includes the cost of waiting for software rendering to finish. A stationary camera can reuse the scenery, so its frame rate can be higher.

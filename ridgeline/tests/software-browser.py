@@ -58,7 +58,9 @@ def check(browser, source, wasm):
     failures = []
     tab.on("pageerror", lambda e: failures.append(str(e)))
     try:
-        setup = SETUP + ("" if wasm else "window.WebAssembly = undefined;")
+        # The synchronous uniform loader must also work on browsers
+        # without a native stream decoder or WebAssembly.
+        setup = SETUP + ("" if wasm else "window.WebAssembly = window.DecompressionStream = undefined;")
         tab.set_content(source.replace("<head>", "<head><script>"+setup+"</script>", 1))
         tab.evaluate("""()=>{
           const g=testGame
@@ -69,7 +71,8 @@ def check(browser, source, wasm):
         }""")
         tab.wait_for_function("""()=>{
           const v=testGame.view
-          return !!(v?.env?.surface.userData.ready && v.env.cover.pines.material.uniforms.map.value.image?.width &&
+          return !!(v?.env?.surface.userData.ready && v.env.uniforms.fieldAtlas.value.userData.ready &&
+            v.env.cover.pines.material.uniforms.map.value.image?.width &&
             v.scene.children[0].material.uniforms.skyMap.value.image?.width &&
             v.scene.children[1].material.uniforms.ground.value.image?.width)
         }""", polling=50, timeout=30000)
@@ -101,6 +104,11 @@ def check(browser, source, wasm):
                 if(!r.depth.some(z=>z>64)||original.some((c,j)=>r.rgb[j]!==c))return false
                 v.render(0,i)
                 if(!r.lastCam)return false
+                // The next still frame restores the clean backdrop first.
+                // Its opaque rifle may reject hidden actors, but the final
+                // colour must match the full draw including the lens.
+                v.render(0,i)
+                if(!r.reusedScene||!r.depth.some(z=>z>64)||original.some((c,j)=>r.rgb[j]!==c))return false
               }
               return true
             }''')

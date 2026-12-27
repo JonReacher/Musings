@@ -14,6 +14,7 @@ import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {WeaponFeedback} from './weapon-feedback.js'
 import {preload} from './landscape.js'
+import {prepareOutfit} from './infantry.js'
 import {Benchmark} from './benchmark.js'
 import {practiceMap,depotMap} from './practice.js'
 import {DEFAULT_SQUAD,validSquad} from './kits.js'
@@ -68,6 +69,7 @@ class GhostCommander {
     this.show('menu')
     this.bench.menuReady()
     preload()
+    prepareOutfit(this.settings)
     if(/^#join=/i.test(location.hash))this.visit('online')
     else if(new URLSearchParams(location.search).has('practice')){
       this.practice=new URLSearchParams(location.search).get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)

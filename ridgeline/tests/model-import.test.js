@@ -34,7 +34,8 @@ function fixture(edit=()=>{}){
 
 test('model import bakes reflections, material colors and magazine transforms into portable geometry',async()=>{
   const bytes=fixture()
-  const {body,mag}=await convertItem(bytes,'pdw')
+  const {body,mag,grips}=await convertItem(bytes,'pdw')
+  assert.deepEqual(grips,{})
   assert.deepEqual(body.index.array,[1,0,2])
   assert.equal(body.attributes.position.array[3],-1)
   assert.equal(mag.attributes.position.array[1],.5)
@@ -47,16 +48,55 @@ test('model import bakes reflections, material colors and magazine transforms in
   assert.equal(tool.body.index.array.length,6)
 })
 
+test('optional grip empties follow the model and magazine transforms without adding geometry',async()=>{
+  const bytes=fixture(d=>{
+    d.scenes[0].nodes.push(3)
+    d.nodes[1].children.push(5)
+    d.nodes.push(
+      {translation:[.1,.2,0],rotation:[0,1,0,0],scale:[2,2,2],children:[4]},
+      {name:'GripLeft',translation:[.05,0,.1],rotation:[1,0,0,0]},
+      {name:'GripReload',translation:[0,-.1,-.4]}
+    )
+  })
+  const {body,mag,grips}=await convertItem(bytes,'carbine')
+  assert.deepEqual(Object.keys(grips).sort(),['GripLeft','GripReload'])
+  assert.deepEqual(grips.GripLeft.slice(0,3),[0,.2,-.2])
+  assert.equal(Math.abs(grips.GripLeft[5]),1)
+  assert.equal(Math.hypot(...grips.GripLeft.slice(3)),1)
+  assert.deepEqual(grips.GripReload,[0,.4,-.4,0,0,0,1])
+  assert.equal(body.index.array.length,3)
+  assert.equal(mag.index.array.length,3)
+})
+
+test('ambiguous or invalid grip markers give the artist a specific correction',async()=>{
+  for(const [nodes,reason] of [
+    [[{},{}],/Duplicate GripRight/],
+    [[{mesh:0}],/GripRight must be an empty node/],
+    [[{rotation:[0,0,0,0]}],/GripRight needs a unit rotation/],
+    [[{scale:[1,0,1]}],/GripRight.*nonzero scale/],
+    [[{translation:[null,.1,0]}],/GripRight.*translation/]
+  ]){
+    const bytes=fixture(d=>{
+      for(const data of nodes)d.scenes[0].nodes.push(d.nodes.push({name:'GripRight',...data})-1)
+    })
+    await assert.rejects(convertItem(bytes,'sniper'),reason)
+  }
+})
+
 test('model replacements are optional, deterministic and limited to known equipment IDs',async t=>{
   const dir=await mkdtemp(join(tmpdir(),'ghost-commander-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))
   assert.equal(await replacements(dir),null)
-  await writeFile(join(dir,'sniper.glb'),fixture())
+  await writeFile(join(dir,'sniper.glb'),fixture(d=>{
+    d.scenes[0].nodes.push(3)
+    d.nodes.push({name:'GripRight',translation:[.005,-.2,-.3]})
+  }))
   const files=await replacements(dir)
   assert.deepEqual(files,await replacements(dir))
   assert.deepEqual(Object.keys(files),['sniper'])
   const mesh=JSON.parse(inflateRawSync(Buffer.from(files.sniper,'base64')).toString())
   assert.deepEqual(mesh.mag.index.array,[0,1,2])
+  assert.deepEqual(mesh.grips,{GripRight:[.005,-.2,-.3,0,0,0,1]})
   await writeFile(join(dir,'Sniper.glb'),fixture())
   await assert.rejects(replacements(dir),/Unknown equipment file Sniper.glb/)
 })
