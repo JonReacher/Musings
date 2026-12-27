@@ -1,8 +1,7 @@
 import * as T from 'three'
-import {emulated} from './performance.js'
+import {emulated,webglOptions,GpuTimer} from 'ghostengine'
 import {createDiagnosticScene} from './diagnostic-scene.js'
 import {stages,round,StageSamples,shouldSkip,biggestChange} from './diagnostic-plan.js'
-import {GpuTimer} from './diagnostic-timing.js'
 
 // One draw call, no shadows or texture reads. Keep the same camera, framing
 // and shading while increasing only the size of the drawing buffer.
@@ -53,7 +52,6 @@ function adapterInfo(gl){
 export const reportVersion='ghost-commander-gpu-1'
 const clock=()=>performance.now()
 const watchdogMs=8000
-const contextOptions={alpha:false,antialias:false,stencil:false,powerPreference:'high-performance',failIfMajorPerformanceCaveat:true}
 
 export const recoveryReasons={
   loss:'WebGL context lost during diagnostics',
@@ -78,7 +76,7 @@ export class DiagnosticRun {
     this.report={
       version:reportVersion,createdUTC:new Date().toISOString(),status:'running',stage:'context',
       browser:navigator.userAgent,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},
-      contextOptions:{...contextOptions,failIfMajorPerformanceCaveat:!declined},
+      contextOptions:webglOptions(!!declined),
       adapter:null,timerAvailable:false,stages:[],
       notes:[
         'The cube uses one draw call. Game layers replay the same valley camera sweep. Full scene adds units, contact shadows and the weapon.',

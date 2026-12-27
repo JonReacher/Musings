@@ -175,7 +175,9 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 ## Build and measure
 
-From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
+Keep [GhostEngine](../GhostEngine/) beside `ridgeline/` in the source checkout. From `ridgeline/` with Node 24, run `npm ci` to link the shared package, then `npm test` to run the engine and game tests. Ghost Commander uses the engine's laptop profile by default and owns the scene, renderers, controls and saved preferences.
+
+Run `npm run build` to bundle the game, GhostEngine and the assets into one offline `index.html`. Run `npm run check:build` to check that this file matches the current sources without overwriting it. The separate QA build is local only.
 
 For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer and a scripted rescue. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/feedback-browser.mjs`.
 

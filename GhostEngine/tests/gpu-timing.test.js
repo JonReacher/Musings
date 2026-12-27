@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {GpuTimer,summarizeMs} from '../src/diagnostic-timing.js'
+import {GpuTimer,summarizeMs} from 'ghostengine'
 
 const ext={TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2,QUERY_COUNTER_BITS_EXT:3}
 function driver(){

@@ -40,5 +40,14 @@ const [markup,css,js]=await Promise.all([
 const licenses=await Promise.all(['three','fflate','peerjs','@fontsource/anton','@fontsource/ibm-plex-mono','@fontsource/barlow-condensed','@fontsource/barlow','@msgpack/msgpack','eventemitter3','peerjs-js-binarypack','webrtc-adapter'].map(async name=>name+'\n'+await readFile('node_modules/'+name+'/LICENSE'+(name==='webrtc-adapter'?'.md':''),'utf8')))
 licenses.unshift(await readFile('assets/CREDITS.txt','utf8'))
 const out=markup.replace('/*STYLE*/',()=>css.outputFiles[0].text).replace('/*CODE*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')).replace('<!--NOTICES-->',()=>'<!--\n'+licenses.join('\n\n').replaceAll('--','—')+'\n-->')
-await writeFile(output,out)
-console.log('Built standalone '+output+'  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')
+if(process.argv.includes('--check')){
+  // Rebuild in memory so a stale release cannot be hidden by the check.
+  const published=await readFile(output)
+  if(!published.equals(Buffer.from(out))){
+    throw new Error(output+' is out of date. Rebuild it with npm run '+(inspector?'build:inspector':qa?'build:qa':'build'))
+  }
+  console.log(output+' matches this game and GhostEngine byte for byte.')
+}else{
+  await writeFile(output,out)
+  console.log('Built standalone '+output+'  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')
+}

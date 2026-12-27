@@ -4,10 +4,10 @@ import {padBindings} from './gamepad.js'
 import {rng} from './world.js'
 import {Chart} from './cartography.js'
 import {practiceMap,practiceName,depotMap,depotName} from './practice.js'
-import {PRESETS} from './view.js'
+import {PRESETS,graphicsProfile} from 'ghostengine'
 import {setupButton,kitDebrief} from './setup.js'
 import {recoveryPanel} from './diagnostics.js'
-export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
+const defaultGraphics=graphicsProfile('laptop')
 export const defaults={...defaultGraphics,motion:true,fov:67,volume:72,weaponVolume:100,voice:true,sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
   if(app.padUnavailable)return 'Controller access unavailable'

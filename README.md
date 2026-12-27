@@ -22,6 +22,8 @@ Things I build for fun. Every project in this repo runs in the browser, with not
 
 Each project's folder has its own README with more detail.
 
+[GhostEngine](GhostEngine/) provides the shared graphics profiles, adaptive resolution, GPU timing and WebGL recovery used by Ghost Commander. Its README explains how to use the same code in another game.
+
 ## How the site works
 
 This repo is published with GitHub Pages at [jonragland.com](https://jonragland.com). The `index.html` at the root is the home page that links to each project, and every project folder is served at `jonragland.com/<folder-name>/`.

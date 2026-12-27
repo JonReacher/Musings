@@ -5,7 +5,7 @@ import * as T from 'three'
 import kernel from './pixels.ts'
 import vectorKernel from './pixels.ts?simd'
 import {clamp,PI} from './world.js'
-import {emulated} from './performance.js'
+import {emulated,webglOptions} from 'ghostengine'
 import {graphicsRecovery} from './recovery.js'
 import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
@@ -911,8 +911,7 @@ export function chooseRenderer(canvas,setting,adaptive=true){
     return renderer
   }
   const forced=setting==='gpu'&&!adaptive
-  const options={antialias:false,powerPreference:'high-performance',alpha:false,
-    stencil:false,failIfMajorPerformanceCaveat:!forced}
+  const options=webglOptions(forced)
   let gl,driver,reason='WebGL 2 unavailable'
   try{
     // Inspect the actual drawing context. A separate probe can select a

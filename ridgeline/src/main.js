@@ -6,10 +6,11 @@ import {HUD} from './hud.js'
 import {$,$$,read,write,ico,btn,head,logo,esc,toast} from './ui.js'
 import {defaultMap,checkMission,clone} from './world.js'
 import {Mission,neutral,groups,leaders,lookPoint} from './sim.js'
-import {View,PRESETS} from './view.js'
+import {PRESETS,graphicsProfile} from 'ghostengine'
+import {View} from './view.js'
 import {Controls} from './controls.js'
 import {applyCommand} from './commands.js'
-import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
+import {defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
 import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
 import {WeaponFeedback} from './weapon-feedback.js'
@@ -30,10 +31,8 @@ class GhostCommander {
     // player changes unrelated options during a test.
     const params=new URLSearchParams(location.search),profile=params.get('profile')
     this.graphicsTrial=profile==='enhanced'||profile==='high'
-    if(this.graphicsTrial||profile==='native'||profile==='laptop'){
-      const trial=profile==='laptop'?defaultGraphics:this.graphicsTrial?
-        {quality:profile,adaptive:false,backend:'gpu',fps:true}:
-        {quality:'native',adaptive:false,backend:'auto',fps:true}
+    const trial=graphicsProfile(profile)
+    if(trial){
       this.beforeTrial=Object.fromEntries(Object.keys(trial).map(k=>[k,this.settings[k]]))
       Object.assign(this.settings,trial)
     }
