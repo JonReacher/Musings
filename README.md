@@ -22,7 +22,7 @@ Things I build for fun. Every project in this repo runs in the browser, with not
 
 Each project's folder has its own README with more detail.
 
-[GhostEngine](GhostEngine/) provides the shared graphics profiles, adaptive resolution, GPU timing and WebGL recovery used by Ghost Commander. Its README explains how to use the same code in another game.
+[GhostEngine](GhostEngine/) provides the shared graphics profiles, adaptive resolution, GPU timing and WebGL recovery used by Ghost Commander. Its [browser dashboard](GhostEngine/index.html) lets you try graphics profiles and benchmark a repeatable 3D flyby. See the [instructions](GhostEngine/README.md#open-the-dashboard) for setup and comparisons.
 
 ## How the site works
 

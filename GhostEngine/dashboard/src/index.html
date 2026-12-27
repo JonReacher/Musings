@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101113">
+  <title>GhostEngine · Dashboard</title>
+  <!-- css -->
+</head>
+<body>
+  <header class="mast">
+    <div class="bar wrap">
+      <a class="brand" href="#dashboard" aria-label="GhostEngine dashboard">
+        <svg class="logo" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M3 30.5V16a15 15 0 0 1 30 0v15.7c0 1.7-1.25 2.3-2.53 1.58l-5.65-3.48-5.83 4.53a1.58 1.58 0 0 1-1.94 0l-5.84-4.53-5.39 3.3C4.12 34.15 3 33.1 3 30.5ZM9 13.2l6.6 2.87V21c-4.75-.26-7.14-3.5-6.6-7.8Zm18 0-6.6 2.87V21c4.75-.26 7.14-3.5 6.6-7.8Z"/>
+        </svg>
+        GhostEngine
+      </a>
+      <span id="version" class="version mono"></span>
+      <nav aria-label="Main">
+        <a href="#dashboard" aria-current="page"><i data-icon="LayoutDashboard"></i>Dashboard</a>
+        <a href="#benchmarks"><i data-icon="ChartColumn"></i>Benchmarks</a>
+        <a href="#system"><i data-icon="Cpu"></i>System</a>
+      </nav>
+      <div class="actions">
+        <button id="help" class="icon-btn" aria-label="Help and shortcuts" title="Help and shortcuts (?)"><i data-icon="CircleHelp"></i></button>
+        <button id="run" class="primary"><i data-icon="Play"></i><span>Run benchmark</span></button>
+      </div>
+    </div>
+  </header>
+
+  <noscript>Enable JavaScript to run the GhostEngine dashboard.</noscript>
+  <main class="wrap">
+    <section id="dashboard" aria-label="Dashboard">
+      <section class="stage" id="stage" aria-label="Interactive scene">
+        <div id="scene" tabindex="0" role="application" aria-label="3D scene. Drag or use the arrow keys to orbit, plus and minus to zoom, R to reset."><canvas></canvas></div>
+        <div class="overlay top">
+          <label class="scene-picker glass">
+            <i data-icon="Mountain"></i><span id="sceneTitle"></span><i data-icon="ChevronDown"></i>
+            <select id="whichScene" aria-label="Test scene"></select>
+          </label>
+          <div class="glass tools">
+            <button id="motion" aria-label="Pause animation" title="Pause animation (Space)"><i data-icon="Pause"></i></button>
+            <button id="home" aria-label="Reset camera" title="Reset camera (R)"><i data-icon="Focus"></i></button>
+            <button id="shot" aria-label="Save screenshot" title="Save screenshot (P)"><i data-icon="Camera"></i></button>
+            <button id="full" aria-label="Full screen" title="Full screen (F)"><i data-icon="Maximize"></i></button>
+          </div>
+        </div>
+        <div class="overlay bottom">
+          <div id="hints" class="hints">
+            <span><i data-icon="Move"></i>Drag to orbit</span>
+            <span class="pointer"><i data-icon="Mouse"></i>Scroll to zoom</span>
+            <span class="touch"><i data-icon="Hand"></i>Pinch to zoom</span>
+          </div>
+          <canvas id="axes" width="180" height="180" aria-hidden="true"></canvas>
+        </div>
+        <div id="progress" class="glass" hidden>
+          <div class="progress-copy"><strong id="phase"></strong><span id="countdown" class="mono"></span></div>
+          <progress id="meter" max="1" value="0" aria-label="Benchmark progress"></progress>
+          <button id="stop" class="secondary">Cancel</button>
+        </div>
+      </section>
+      <aside class="panel inspector" aria-label="Inspector">
+        <div class="panel-title">
+          <h2><i data-icon="SlidersHorizontal"></i>Inspector</h2>
+          <button id="reset" class="text-btn"><i data-icon="RotateCcw"></i>Reset</button>
+        </div>
+        <fieldset id="settings">
+          <div class="group">
+            <h3>Rendering</h3>
+            <label class="row">Profile
+              <span class="select"><select id="profile"><option value="laptop">Laptop</option><option value="native">High · Fast</option><option value="high">High</option><option value="enhanced">Enhanced</option><option value="custom" disabled>Custom</option></select><i data-icon="ChevronDown"></i></span>
+            </label>
+            <label class="row">Renderer
+              <span class="select"><select id="backend"><option value="cpu">Software</option><option value="auto">Automatic</option><option value="gpu">WebGL 2</option></select><i data-icon="ChevronDown"></i></span>
+            </label>
+            <label class="row">Quality
+              <span class="select"><select id="quality"></select><i data-icon="ChevronDown"></i></span>
+            </label>
+            <label class="row toggle">Adaptive resolution<input type="checkbox" role="switch" id="adaptive"></label>
+            <div id="reason" hidden><span id="reasonText"></span> <button id="retry" type="button">Retry WebGL</button></div>
+          </div>
+          <div class="group">
+            <h3>Environment</h3>
+            <div class="time">
+              <span id="timeTitle">Time of day</span>
+              <div class="day" role="radiogroup" aria-labelledby="timeTitle">
+                <label><input type="radio" name="time" value="dawn"><i data-icon="Sunrise"></i>Dawn</label>
+                <label><input type="radio" name="time" value="day"><i data-icon="Sun"></i>Day</label>
+                <label><input type="radio" name="time" value="dusk"><i data-icon="Sunset"></i>Dusk</label>
+                <label><input type="radio" name="time" value="night"><i data-icon="Moon"></i>Night</label>
+              </div>
+            </div>
+            <label class="slider"><span>Fog density <output for="fog" id="fogValue"></output></span>
+              <input id="fog" type="range" min="0" max="100">
+            </label>
+            <label class="slider"><span>Tree density <output for="trees" id="treesValue"></output></span>
+              <input id="trees" type="range" min="0" max="100">
+            </label>
+          </div>
+          <div class="group">
+            <h3>Viewport</h3>
+            <label class="row toggle">Auto orbit<input type="checkbox" role="switch" id="orbit"></label>
+            <label class="row toggle">Wireframe<input type="checkbox" role="switch" id="wire"></label>
+          </div>
+        </fieldset>
+      </aside>
+      <section class="panel performance" aria-label="Performance">
+        <div class="panel-title">
+          <h2><i data-icon="Activity"></i>Performance</h2>
+          <span class="live" id="live">Live</span>
+          <div class="chart-options">
+            <span class="select"><select id="metric" aria-label="Graph metric">
+              <option value="fps">Frame rate</option><option value="frame">Frame time</option><option value="cpu">CPU render</option>
+            </select><i data-icon="ChevronDown"></i></span>
+            <span class="select"><select id="range" aria-label="Graph time window">
+              <option value="10">10s</option><option value="30">30s</option><option value="60">60s</option>
+            </select><i data-icon="ChevronDown"></i></span>
+          </div>
+        </div>
+        <div class="measurements">
+          <div>Frame rate<strong id="fps"></strong></div>
+          <div>Frame time<strong id="frame"></strong></div>
+          <div>CPU render<strong id="cpu"></strong></div>
+          <div id="triangleBox">Triangles<strong id="tris"></strong></div>
+          <div>Resolution<strong id="res"></strong></div>
+        </div>
+        <div class="plot"><canvas id="graph" role="img" aria-label="Recent frame rate"></canvas></div>
+      </section>
+    </section>
+    <section id="benchmarks" class="subpage" aria-labelledby="benchTitle" hidden>
+      <div class="page-title">
+        <div><h1 id="benchTitle">Benchmarks</h1><p>Compare runs of the same camera route on this device.</p></div>
+        <button class="secondary" id="clear"><i data-icon="Trash2"></i>Clear history</button>
+      </div>
+      <div id="empty" class="panel empty">
+        <i data-icon="ChartSpline"></i><h2>No benchmarks yet</h2>
+        <p>Choose a scene and graphics settings on the dashboard, then run a timed flyby to measure frame rate and rendering cost.</p>
+        <a class="secondary" href="#dashboard"><i data-icon="SlidersHorizontal"></i>Configure scene</a>
+      </div>
+      <div id="results" hidden>
+        <section class="panel details">
+          <div class="panel-title">
+            <h2><i data-icon="Gauge"></i><span id="runTitle"></span></h2>
+            <div class="actions">
+              <button id="load" class="secondary"><i data-icon="RotateCcw"></i>Load settings</button>
+              <button id="export" class="secondary"><i data-icon="Download"></i>Export JSON</button>
+            </div>
+          </div>
+          <div id="runSummary"></div>
+          <div id="resultMetrics" class="measurements"></div>
+          <div class="plot"><canvas id="runChart" role="img" aria-label="Benchmark frame rate"></canvas></div>
+          <div id="compare" class="note"></div>
+        </section>
+        <section class="panel history">
+          <div class="panel-title"><h2><i data-icon="History"></i>Run history</h2><span id="historyCount" class="muted"></span></div>
+          <div class="table-scroll"><table>
+            <thead><tr><th>Date and time</th><th>Scene</th><th>Renderer</th><th>Quality</th><th>Duration</th><th>Avg FPS</th><th>P95</th><th></th></tr></thead>
+            <tbody id="records"></tbody>
+          </table></div>
+        </section>
+      </div>
+      <p id="storageNote" class="note"></p>
+    </section>
+    <section id="system" class="subpage" aria-labelledby="systemTitle" hidden>
+      <div class="page-title"><div><h1 id="systemTitle">System</h1><p>Browser capabilities and the active GhostEngine configuration.</p></div>
+        <a class="secondary" href="#dashboard"><i data-icon="SlidersHorizontal"></i>Adjust settings</a>
+      </div>
+      <div class="system-grid">
+        <section class="panel"><h2><i data-icon="Monitor"></i>Device</h2><dl id="device"></dl></section>
+        <section class="panel"><h2><i data-icon="Layers"></i>Renderer</h2><dl id="engine"></dl></section>
+        <section class="panel"><h2><i data-icon="Gauge"></i>Frame budget</h2><dl id="budget"></dl></section>
+        <section class="panel"><h2><i data-icon="Cpu"></i>WebGL diagnostics</h2><dl id="diagnostic"></dl>
+          <button class="secondary" id="probe"><i data-icon="RefreshCw"></i>Test WebGL 2</button>
+          <p id="probeResult" class="note" role="status"></p>
+        </section>
+      </div>
+    </section>
+    <div id="status" class="status-strip">
+      <span><i data-icon="Cpu"></i><span id="engineState"></span></span>
+      <span id="runtime"></span>
+      <span id="gpuTime"></span>
+      <span class="shortcut"><i data-icon="Keyboard"></i><button id="keys">Keyboard shortcuts</button><kbd>?</kbd></span>
+    </div>
+  </main>
+
+  <dialog id="setup" aria-labelledby="setupTitle">
+    <div class="panel-title"><h2 id="setupTitle"><i data-icon="Gauge"></i>Run benchmark</h2><button class="icon-btn close" aria-label="Close"><i data-icon="X"></i></button></div>
+    <p>After a 2-second warm-up, the camera follows a fixed route. Keep this tab visible and the window size unchanged.</p>
+    <dl id="plan"></dl>
+    <label class="row target">Render target
+      <span class="select"><select id="target">
+        <option value="viewport">Current viewport</option>
+        <option value="720p">1280 × 720</option>
+        <option value="1080p">1920 × 1080</option>
+      </select><i data-icon="ChevronDown"></i></span>
+    </label>
+    <p id="targetNote">Quality limits and adaptive resolution can reduce the rendered size.</p>
+    <div class="duration" role="radiogroup" aria-label="Duration">
+      <label><input type="radio" name="duration" value="15" checked>15 seconds</label>
+      <label><input type="radio" name="duration" value="30">30 seconds</label>
+      <label><input type="radio" name="duration" value="60">60 seconds</label>
+    </div>
+    <div class="actions"><button class="secondary close">Cancel</button><button class="primary" id="start"><i data-icon="Play"></i>Start benchmark</button></div>
+  </dialog>
+  <dialog id="shortcuts" aria-labelledby="helpTitle">
+    <div class="panel-title"><h2 id="helpTitle"><i data-icon="Keyboard"></i>Controls &amp; shortcuts</h2><button class="icon-btn close" aria-label="Close"><i data-icon="X"></i></button></div>
+    <dl>
+      <dt>Orbit</dt><dd>Drag or arrow keys</dd>
+      <dt>Zoom</dt><dd>Scroll, pinch or <kbd>+</kbd> <kbd>−</kbd></dd>
+      <dt>Reset camera</dt><dd><kbd>R</kbd></dd>
+      <dt>Pause or resume animation</dt><dd><kbd>Space</kbd></dd>
+      <dt>Full screen</dt><dd><kbd>F</kbd></dd>
+      <dt>Save screenshot</dt><dd><kbd>P</kbd></dd>
+      <dt>Benchmark setup</dt><dd><kbd>B</kbd></dd>
+      <dt>Cancel a benchmark</dt><dd><kbd>Esc</kbd></dd>
+    </dl>
+    <p>Frame time measures browser animation intervals. CPU render measures work on the main thread. GPU timing is shown separately when the driver supports it.</p>
+    <p>Stationary software views reuse the landscape. Use a benchmark to compare moving scenes.</p>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="clearTitle">
+    <h2 id="clearTitle">Clear benchmark history?</h2>
+    <p>This removes all saved runs for this dashboard in this browser.</p>
+    <div class="actions"><button class="secondary close">Cancel</button><button id="erase" class="primary">Clear history</button></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <!-- js -->
+  <!-- licenses -->
+</body>
+</html>

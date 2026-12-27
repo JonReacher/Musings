@@ -30,6 +30,32 @@ commits, decisions and verification results. After a complete review, update
 both the checkpoint link and `reviewed` to the last commit covered, even if
 nothing moved. A review of selected PRs should leave any gaps open.
 
+## 2026-12-27 · v0.1.0 · Dashboard and test scenes
+
+Built the [standalone dashboard](index.html) on the foundation from
+[`776f8fb`](https://github.com/JonReacher/Musings/commit/776f8fb78b510d807e7633fdf38c01c4b74e305f).
+This change adds a second consumer of the public API. The shared engine and
+Ghost Commander are unchanged. The game review checkpoint remains at PR #93.
+
+- The dashboard uses shared graphics profiles, pixel limits, frame budgeting,
+  recovery, timing and statistics. It has separate browser storage keys.
+- Keep the inspector, procedural terrain, sky, landmarks, software rasterizer,
+  WebGL draws and flyby in [the dashboard](dashboard/src/). The landscape uses
+  a flat triangle list. Ghost Commander's indexed terrain and character shaders
+  remain specific to that game.
+- Use the [comparison steps](README.md#compare-two-profiles) to test a profile
+  change. Verify the game separately before promoting a dashboard result to a
+  new default. The benchmark schema identifies the workload and report format.
+
+### Dashboard verification
+
+The dashboard's 15 unit tests and Chromium suite passed, including a fixed 720p
+run, a 1080p buffer check, forced WebGL loss and retry, restricted browser
+capabilities, JSON export and local history. The suite observed no external
+requests. WebGL used SwiftShader. Physical GPU performance needs a local run.
+All 373 existing tests passed, including the 29 engine tests, and Ghost
+Commander's checked-in HTML matched a fresh build byte for byte.
+
 ## 2026-12-27 · v0.1.0 · Graphics foundation
 
 Ghost Commander v0.6 became the first consumer of the local
