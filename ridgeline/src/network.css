@@ -44,10 +44,12 @@
 .net-exchange.pane{width:min(100% - var(--margin)*2,640px);padding:clamp(1.1rem,3vw,2rem);margin-block:auto}
 .net-exchange textarea{width:100%;font:400 .91rem/1.5 var(--mono);text-transform:none;letter-spacing:0;resize:vertical}
 .net-lobby.brief-layout{gap:clamp(28px,5vw,100px)}
-.net-lobby .hero{font-size:clamp(2.75rem,min(5.2vw,10vh),5.1rem);overflow-wrap:anywhere}
+.net-lobby .brief-panel .hero{font-size:clamp(2.6rem,min(5.2vw,8.5vh),5.1rem)}
+.net-lobby .brief-panel .hero.net-long-title{font-size:clamp(1.45rem,min(3.1vw,4.5vh),2.55rem)}
 .net-lobby .brief-panel{gap:clamp(12px,1.85vh,21px)}
 .net-lobby .brief-map{width:min(44vw,62vh)}
 .net-lobby .brief-map .net-tip{text-align:center}
+.net-lineup{display:contents}
 .net-invite,.net-request{padding:.8rem 1rem;background:#16251dd1;border-left:3px solid var(--sea)}
 .net-invite{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
 .net-invite .mono{color:#c3cec6}
@@ -57,7 +59,7 @@
 .net-lead{display:grid;place-items:center;width:39px;aspect-ratio:1;border:1px solid currentColor;
   font:600 1.5rem var(--cond);background:#1e302c80}
 .net-roster b{display:flex;align-items:center;gap:.6rem;line-height:1.2;font-size:1.13rem;overflow-wrap:anywhere}
-.net-roster small{font:400 .75rem var(--mono);color:var(--muted);letter-spacing:.06em}
+.net-roster small{flex:none;font:400 .75rem var(--mono);color:var(--muted);letter-spacing:.06em}
 .net-open{color:var(--muted);border-block:1px solid var(--line);padding-block:1rem}
 .net-open .icon{color:var(--sky);margin-inline:.5rem}
 .net-request.stack{background:#352c1eb0;border-color:var(--warm);gap:.47rem}
@@ -67,6 +69,9 @@
 .net-remove.btn:hover{color:var(--red);background:none}
 @media(max-width:1010px){
  .net-lobby .brief-map{width:40vw;min-width:310px}.net-invite .btn.slim{padding-inline:.55rem}
+ .net-roster b{font-size:.95rem;gap:.4rem}.net-roster{gap:.58rem}
+ .net-invite .mono{font-size:.72rem}
+ .net-invite .btn.slim .icon{display:none}
 }
 @media(max-width:780px){
  .net-lobby .brief-map{width:min(87vw,530px);min-width:0}
@@ -82,7 +87,18 @@
  .net-entry,.net-wait{padding-block:18px;gap:1.1rem}
  .net-entry .net-option{gap:.68rem;padding:1.2rem 1.45rem}
  .net-entry .net-option h2{font-size:1.9rem}
- .net-lobby .brief-panel{gap:10px}.net-lobby .hero{font-size:3.15rem}
+ .net-lobby .brief-panel{gap:10px}
  .net-roster{padding-block:.5rem}.net-invite{padding:.6rem .9rem}
  .net-open{padding-block:.7rem}
+}
+@media(max-height:655px){
+ .net-lobby .brief-panel{gap:7px}
+}
+@media(max-height:575px) and (min-width:781px){
+ #app #screen:has(.net-lobby) .bar{min-height:48px}
+ .net-lobby.brief-layout{padding-block:7px}
+ .net-lobby .brief-map{width:min(39vw,65vh);gap:12px}
+ .net-lobby .brief-panel .hero{font-size:2.25rem}
+ .net-lobby .net-roster{padding-block:.32rem}
+ .net-lobby .net-kits{padding-block:6px}
 }

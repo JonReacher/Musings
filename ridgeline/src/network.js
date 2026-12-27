@@ -1,19 +1,24 @@
 import {$,btn,head,esc,ico,toast,key} from './ui.js'
-import {checkMission,clamp,diff,lerp,PI} from './world.js'
+import {BOUND,checkMission,clamp,diff,lerp,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint} from './sim.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
 import {REPORT_SECONDS} from './recon.js'
 import {MAX_HP,BLEED_OUT,REVIVE_TIME,OPTICS,TAG_TIME,VAULT_TIME,KNIFE_TIME} from './combat.js'
+import {KITS,TOOLS,VEHICLES,normalizeSquad,validSquad,weaponFor} from './kits.js'
+import {ARM_SECONDS} from './equipment.js'
+import {depotMap,depotName} from './practice.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-const VERSION=5,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const VERSION=6,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9,MAX_ACTIONS=20
-const SHOT_STEPS=4 // A leader's 128 ms cooldown spans four 30 Hz inputs.
+const shotSteps=u=>Math.ceil(weaponFor(u).cool*30-1e-8)
+const kits=Object.keys(KITS)
+const launchesShell=tool=>tool==='grenade'||!!TOOLS[tool].vehicleDamage
 const refusals={
   full:'This lobby already has two players or a request in progress.',
   version:'Load the same version of Ghost Commander as the host.',
@@ -91,17 +96,18 @@ export function decodeInput(data){
     actor,revive:revive>=0&&revive<10?revive:null,zoom:OPTICS.includes(zoom)?zoom:0,
     pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8)}
 }
-// Keep the whole trigger sample, including aim and actions that followed it.
+// Keep each trigger or tool sample, including the actions that followed it.
 // Shed stale movement first, then samples taken inside a firing interval.
 // Even a held trigger can become a valid shot partway through that hold.
-function trimInputs(queue,limit,shot){
+function trimInputs(queue,limit,shot,steps){
   while(queue.length>limit){
     const last=queue.length-1
-    let j=queue.findIndex((i,k)=>k<last&&!i.fire)
+    let j=queue.findIndex((i,k)=>k<last&&!i.fire&&!i.after)
     if(j<0){
-      let ready=shot?shot.seq+SHOT_STEPS:0
+      let ready=shot?shot.seq+steps:0
       j=queue.findIndex((i,k)=>{
-        if(i.seq>=ready){ready=i.seq+SHOT_STEPS;return false}
+        if(!i.fire)return false
+        if(i.seq>=ready){ready=i.seq+steps;return false}
         return k<last&&!i.after
       })
     }
@@ -112,22 +118,48 @@ function trimInputs(queue,limit,shot){
 const quant=(v,s=100)=>Math.round((v||0)*s)
 // Send the same fields for both human and AI soldiers,
 // since either may be controlled at the next authoritative snapshot.
-const BASIC_FIELDS=12,SOLDIER_FIELDS=25,VAULT_FIELDS=6,SLOT_INDEX=20
+const BASIC_FIELDS=12,SOLDIER_FIELDS=28,VAULT_FIELDS=6,SLOT_INDEX=20,KIT_INDEX=25
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
     (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0),
     quant(u.moving,10),quant(u.known,10),quant(u.alert),quant(u.flash),quant(u.hit),
     u.target??-1,u.rescue??-1,
-    ...(u.side<2?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload),quant(u.cool),quant(u.hurtAngle,1000),
-      quant(u.revive),quant(u.down),u.slot,u.reviver??-1,u.zoom,quant(u.melee),quant(u.lift)]:[]),
+    ...(u.side<2?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload,1000),quant(u.cool,1000),quant(u.hurtAngle,1000),
+      quant(u.revive),quant(u.down),u.slot,u.reviver??-1,u.zoom,quant(u.melee),quant(u.lift),
+      kits.indexOf(u.kit),u.charges,quant(u.toolCool,1000)]:[]),
     ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed)]:[])]
 }
 export function snapshot(sim,ack){
   return {t:'state',ack,time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
+    mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
+    shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
+    vehicles:sim.vehicles.map(v=>v.integrity).join(''),
     teams:sim.teams,pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
     alert:quant(sim.alertUntil),danger:quant(sim.danger),seen:sim.seen,noise:quant(sim.noise)}
+}
+// Only the host simulates detonation and damage. Recreate the guest's visual
+// state from the owner's kit, including mines laid before a soldier handoff.
+function readEquipment(sim,rows,mines){
+  const out=[]
+  if(!Array.isArray(rows)||!rows.length)return out
+  const remaining=sim.friendlies.map(u=>KITS[u.kit].charges)
+  for(const row of rows.slice(0,remaining.reduce((total,n)=>total+n,0))){
+    if(!Array.isArray(row)||row.length!==4||!row.every(Number.isSafeInteger))continue
+    const [owner,x,z,value]=row
+    if(!remaining[owner]||Math.abs(x)>BOUND*100||Math.abs(z)>BOUND*100)continue
+    const kind=KITS[sim.units[owner].kit].tool
+    if(mines){
+      if(kind!=='mine'||value<0||value>ARM_SECONDS*100)continue
+      out.push({owner,x:x/100,z:z/100,arm:value/100})
+    }else{
+      if(!launchesShell(kind)||Math.abs(value)>30000)continue
+      out.push({owner,kind,x:x/100,z:z/100,y:value/100})
+    }
+    remaining[owner]--
+  }
+  return out
 }
 // Send the observed position, never a reference to the moving unit. The
 // short rows keep a complete set of sightings and four full route plans
@@ -198,7 +230,7 @@ function readOrders(raw){
 // Guests predict only their own input and replay unacknowledged steps on correction.
 export class Replica {
   constructor(sim){
-    this.sim=sim;this.seq=0;this.pending=[];this.targets=[];this.age=0;this.shotAt=-1;this.initial=true
+    this.sim=sim;this.seq=0;this.pending=[];this.targets=[];this.age=0;this.shotAt=-Infinity;this.initial=true
     this.predictedShots=[]
     this.correction={x:0,z:0}
   }
@@ -219,10 +251,10 @@ export class Replica {
         u.x=lerp(u.x,target.x,mix);u.z=lerp(u.z,target.z,mix)
         u.yaw+=diff(target.yaw,u.yaw)*mix
       }
-      for(const k of ['flash','hit','cool','reload','melee'])if(u[k]>0)u[k]=Math.max(0,u[k]-dt)
+      for(const k of ['flash','hit','cool','reload','melee','toolCool'])if(u[k]>0)u[k]=u[k]<=dt+1e-8?0:u[k]-dt
     }
     this.age+=dt
-    if(p.hp>0&&p.ammo>0&&!p.zoom&&!p.melee&&!p.vault&&p.reload<=0&&p.cool<=0&&local.fire&&this.age-this.shotAt>=.126){
+    if(p.hp>0&&p.ammo>0&&!p.zoom&&!p.melee&&!p.vault&&p.reload<=0&&p.cool<=0&&local.fire&&this.age-this.shotAt+1e-8>=weaponFor(p).cool){
       // Recoil and audio happen now. Only server hits, damage and ammo are accepted.
       this.shotAt=this.age
       this.predictedShots.push(local.seq)
@@ -234,11 +266,16 @@ export class Replica {
   accept(data){
     const sim=this.sim,previous=sim.players[1]
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
+    // One digit per vehicle in map order. A damaged carrier and an intact
+    // truck both send 1, but only a carrier can send 2.
+    if(typeof data.vehicles!=='string'||data.vehicles.length!==sim.vehicles.length||/\D/.test(data.vehicles)||
+      sim.vehicles.some((v,i)=>Number(data.vehicles[i])>VEHICLES[v.k].integrity))return false
     for(let j=0;j<sim.units.length;j++){
       const vals=data.units[j]
       if(!Array.isArray(vals)||!vals.every(Number.isFinite))return false
       if(sim.units[j].side<2){
         if(vals.length!==SOLDIER_FIELDS&&vals.length!==SOLDIER_FIELDS+VAULT_FIELDS)return false
+        if(!Number.isInteger(vals[KIT_INDEX])||!kits[vals[KIT_INDEX]])return false
       }else if(vals.length!==BASIC_FIELDS)return false
     }
     // Validate both slot permutations before mutating either squad. A guest
@@ -249,13 +286,14 @@ export class Replica {
     }
     for(const u of sim.friendlies){
       u.slot=data.units[u.id][SLOT_INDEX]
+      u.kit=kits[data.units[u.id][KIT_INDEX]]
       u.role=u.slot===-1?'leader':'ally'
       if(u.slot===-1)sim.players[u.side]=u
       else sim.squads[u.side][u.slot]=u
     }
     const p=sim.players[1],changed=p!==previous
     if(changed){
-      this.pending=[];this.predictedShots=[];this.correction={x:0,z:0};this.shotAt=-1
+      this.pending=[];this.predictedShots=[];this.correction={x:0,z:0};this.shotAt=-Infinity
     }
     sim.time=num(data.time,0,1e10)/100;sim.status=data.state
     sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
@@ -280,7 +318,7 @@ export class Replica {
     this.predictedShots=this.predictedShots.filter(seq=>seq>data.ack)
     for(const u of sim.units){
       const [x,z,yaw,hp,b,moving,known,alert,flash,hit,target,rescue,pitch,ammo,reserve,reload,cool,hurt,revive,down,
-        ,reviver,zoom,melee,lift,sx,sz,ex,ez,peak,elapsed]=data.units[u.id]
+        ,reviver,zoom,melee,lift,,charges,toolCool,sx,sz,ex,ez,peak,elapsed]=data.units[u.id]
       const next={x:num(x,-8000,8000)/100,z:num(z,-8000,8000)/100,yaw:yaw/1000}
       u.dead=!!(b&16);u.hp=u.dead?0:num(hp,0,MAX_HP)
       u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
@@ -291,8 +329,10 @@ export class Replica {
       const wasVaulting=!!u.vault
       if(u.side<2){
         if(u!==p||this.initial||changed)u.pitch=num(pitch,-1500,1500)/1000
-        u.ammo=num(ammo,0,30);u.reserve=num(reserve,0,150)
-        u.reload=num(reload,0,400)/100;u.cool=num(cool,0,400)/100;u.hurtAngle=hurt/1000
+        const gun=weaponFor(u),kit=KITS[u.kit]
+        u.ammo=Math.floor(num(ammo,0,gun.mag));u.reserve=Math.floor(num(reserve,0,gun.reserve))
+        u.charges=Math.floor(num(charges,0,kit.charges));u.toolCool=num(toolCool,0,TOOLS[kit.tool].cool*1000)/1000
+        u.reload=num(reload,0,gun.reload*1000)/1000;u.cool=num(cool,0,4000)/1000;u.hurtAngle=hurt/1000
         u.revive=num(revive,0,REVIVE_TIME*100)/100;u.down=num(down,0,BLEED_OUT*100)/100
         u.reviver=sim.units[reviver]?.side<2&&reviver!==u.id?reviver:null;u.zoom=OPTICS.includes(zoom)?zoom:0
         u.melee=num(melee,0,KNIFE_TIME*100)/100;u.lift=num(lift,0,250)/100
@@ -303,19 +343,26 @@ export class Replica {
         if(this.initial||u.hp===0||Math.hypot(next.x-u.x,next.z-u.z)>3.2)Object.assign(u,next)
         this.targets[u.id]=next
       }else{
-        next.vault=u.vault;next.lift=u.lift;next.melee=u.melee
-        if(u.hp>0)for(const tick of this.pending)movePlayer(sim.world,next,tick.input,tick.dt)
-        p.vault=next.vault;p.lift=next.lift
-        const dx=next.x-p.x,dz=next.z-p.z
-        if(this.initial||changed||wasVaulting||p.vault||u.hp===0||Math.abs(dx)+Math.abs(dz)>1.1){
-          p.x=next.x;p.z=next.z;this.correction={x:0,z:0}
-        }else this.correction={x:dx,z:dz}
+        // Replay the complete pose. The launcher preview depends on eye
+        // height and availability as well as position. Only smooth x/z.
+        const x=p.x,z=p.z
+        p.x=next.x;p.z=next.z
         if(this.initial||changed)p.yaw=next.yaw
+        if(p.hp>0)for(const tick of this.pending)movePlayer(sim.world,p,tick.input,tick.dt)
+        const dx=p.x-x,dz=p.z-z
+        if(this.initial||changed||wasVaulting||p.vault||!p.hp||Math.abs(dx)+Math.abs(dz)>1.1){
+          this.correction={x:0,z:0}
+        }else{
+          p.x=x;p.z=z;this.correction={x:dx,z:dz}
+        }
       }
     }
     // Validate IDs and soldier slots against this snapshot's health values.
     sim.sync=sim.squads.map((_,side)=>readSync(sim,side,data.sync?.[side]))
     sim.reports=readReports(sim,data.reports)
+    sim.mines=readEquipment(sim,data.mines,true)
+    sim.shells=readEquipment(sim,data.shells,false)
+    sim.vehicles.forEach((v,i)=>v.integrity=Number(data.vehicles[i]))
     this.initial=false
     return true
   }
@@ -333,6 +380,8 @@ export class Online {
     this.generation=0;this.ready=false;this.revision=0;this.lastSeen=0
     this.map=null;this.level='regular';this.lastError='';this.direct=false
     this.invite='';this.requestedCode='';this.session=0;this.suspended=false
+    this.squads=[normalizeSquad(app.squad),null];this.edits=[0,0];this.editing=false
+    this.partnerSlot=-1
     if(typeof location!=='undefined'&&/^#join=/i.test(location.hash)){
       this.requestedCode=cleanCode(location.hash)
       if(!this.requestedCode)this.lastError='This invite needs the full eight-character lobby code.'
@@ -344,8 +393,9 @@ export class Online {
     this.render()
   }
   back(){
+    if(this.editing){this.editing=false;this.publishSlot();this.render();return}
     if(this.stage!=='entry'){
-      if(this.suspended){this.app.leave();return}
+      if(this.suspended&&this.role==='host'){this.app.leave();return}
       const code=this.role==='guest'?this.code:this.requestedCode
       this.reset();this.requestedCode=code;this.render()
       return
@@ -368,13 +418,15 @@ export class Online {
   reset(){
     this.destroy()
     this.stage='entry';this.role='';this.lastError='';this.opponent='';this.ready=false
-    this.map=null;this.code='';this.direct=false;this.invite='';this.latency=0;this.transit=null;this.ticket=''
+    this.map=null;this.depot=false;this.code='';this.direct=false;this.invite='';this.latency=0;this.transit=null;this.ticket=''
     this.suspended=false;this.ticks=0;this.streaming=false;this.signallerDown=false
     this.session=0;this.revision=0;this.busy=false
+    this.squads=[normalizeSquad(this.app.squad),null];this.edits=[0,0];this.editing=false
+    this.partnerSlot=-1
   }
   fail(message){
     const retry=this.role==='guest'?this.code:''
-    if(this.connected||this.suspended){
+    if(this.connected||this.suspended&&this.role==='host'){
       this.app.leave()
       notice(message,6500)
       return
@@ -403,6 +455,7 @@ export class Online {
   }
   async open(host,code='',direct=false,viaSite=false){
     this.reset()
+    if(!host)this.squads.reverse()
     const relayed=!direct&&hasRelay()&&(host?viaSite:code[0]==='Z')
     this.role=host?'host':'guest';this.code=host&&!direct?(relayed?'Z'+letterCode(7):inviteCode()):code
     this.localName=callSign(this.app.settings.callsign,host?'Alpha':'Bravo')
@@ -556,18 +609,28 @@ export class Online {
       return
     }
     if(this.partner!==channel)return
-    this.partner=null;this.approved=false;this.opponent='';this.ready=false
+    this.partner=null;this.approved=false;this.opponent='';this.ready=false;this.partnerSlot=-1
     clearInterval(this.heartbeat);clearTimeout(this.timeout)
     if(this.role==='host'&&!this.direct&&(this.peer||this.relay)){
-      this.ticket='';this.stage='lobby';this.streaming=false
-      if(this.connected){
-        this.suspended=true;this.connected=false;this.app.waiting=false
-        this.app.radial?.close();this.app.show('online')
+      this.ticket=''
+      if(this.connected)this.returnToLobby(!this.provisional)
+      else{
+        if(!this.suspended)this.squads[1]=null
+        this.render()
       }
-      this.render();notice('Bravo disconnected. Your lobby is open for a new request.')
+      notice('Bravo disconnected. Your lobby is open for a new request.')
       return
     }
     this.fail('The connection closed. Return to Online co-op to join a lobby.')
+  }
+  returnToLobby(suspended){
+    this.connected=false;this.streaming=false;this.ready=false;this.suspended=suspended
+    this.stage='lobby';this.app.waiting=false;this.app.radial?.close()
+    if(!suspended){
+      if(!this.partner)this.squads[1]=null
+      this.app.sim=null;this.app.view?.clear()
+    }
+    this.app.show('online')
   }
   receive(channel,p){
     const host=this.role==='host'
@@ -577,6 +640,7 @@ export class Online {
       if(p.v!==VERSION||typeof p.ticket!=='string'||!/^\d{4}$/.test(p.ticket)){this.decline(channel,'version');return}
       clearTimeout(this.timeout)
       this.pending=channel;this.ticket=p.ticket;this.opponent=callSign(p.who,'Bravo')
+      this.editing=false // Bring the request and its check number into view.
       this.stage='lobby';this.render();this.app.sound?.tick(true)
       this.watch(channel,90000,()=>{if(this.pending===channel)this.reject('timeout')})
       return
@@ -593,29 +657,46 @@ export class Online {
     if(this.streaming)this.app.waiting=false
     if(p.t==='ping'){if(Number.isFinite(p.time))send(channel,{t:'pong',time:p.time});return}
     if(p.t==='pong'&&Number.isFinite(p.time)){this.latency=Math.round(num(now()-p.time,0,9999));return}
-    if(host&&p.t==='ready'&&p.id===this.revision&&!this.connected){
-      this.ready=p.ready===true;this.render();this.app.sound?.tick(true);return
+    if(p.t==='selecting'&&this.stage==='lobby'&&!this.suspended&&!this.transit&&p.id===this.revision){
+      if(Number.isInteger(p.slot)&&p.slot>=-1&&p.slot<5&&p.slot!==this.partnerSlot){
+        this.partnerSlot=p.slot
+        if(this.app.screen==='online')this.app.setup?.highlight(this)
+      }
+      return
+    }
+    if(p.t==='squad'&&p.id===this.revision&&!this.connected&&!this.suspended&&!this.transit){
+      const other=host?1:0
+      if(!Number.isSafeInteger(p.seq)||p.seq<=this.edits[other]||!validSquad(p.kits))return
+      this.edits[other]=p.seq;this.squads[other]=p.kits.slice()
+      this.squadChanged()
+      return
+    }
+    if(host&&p.t==='ready'&&p.id===this.revision&&!this.connected&&this.matches(p)){
+      this.ready=p.ready===true;this.refreshLobby();this.app.sound?.tick(true);return
     }
     if(!host&&p.t==='start'&&p.id===this.revision&&Number.isSafeInteger(p.session)&&p.session>this.session){
-      // A Ready cancellation may cross a Deploy message. Keep both peers in the
-      // lobby instead of leaving the host waiting for a load that never starts.
-      if(!this.ready&&!this.connected){send(channel,{t:'cancel',session:p.session});return}
+      // An edit may cross Deploy, even when Bravo readies again immediately.
+      // The host ignores edits during launch. Repeat the last one after Cancel.
+      if(!this.connected&&(!this.ready||!this.matches(p)||this.suspended!==p.resume)){
+        this.ready=false
+        send(channel,{t:'cancel',session:p.session})
+        this.publishSquad();this.refreshLobby()
+        return
+      }
       this.session=p.session;this.launch(1,p.resume===true)
-      if(this.connected)send(channel,{t:'loaded',session:this.session})
+      if(this.connected)send(channel,{t:'loaded',id:this.revision,a:this.edits[0],b:this.edits[1],session:this.session})
       return
     }
     if(!this.connected||p.session!==this.session)return
     if(host&&p.t==='cancel'&&!this.streaming){
       clearTimeout(this.timeout)
-      this.connected=false;this.ready=false;this.suspended=this.resuming
-      this.stage='lobby';this.app.waiting=false
-      if(!this.suspended){this.app.sim=null;this.app.view?.clear()}
-      this.app.show('online')
+      this.returnToLobby(this.resuming)
       notice('Bravo canceled ready. Wait for them to ready up again.')
       return
     }
     if(host&&p.t==='loaded'&&!this.streaming){
-      clearTimeout(this.timeout);this.streaming=true;this.app.waiting=false
+      if(this.provisional&&(p.id!==this.revision||!this.matches(p)))return
+      clearTimeout(this.timeout);this.provisional=false;this.streaming=true;this.app.waiting=false
       this.sendState();return
     }
     if(host&&this.streaming){
@@ -625,17 +706,20 @@ export class Online {
         if(data&&data.actor===bravo.id&&data.seq>this.lastSeq){
           this.lastSeq=data.seq;this.queue.push(data)
           const limit=this.relay?18:MAX_QUEUE
-          trimInputs(this.queue,limit,this.remoteShot)
-          if(this.queue.length>limit)this.queue.pop() // Hard bound even under sustained overload.
+          trimInputs(this.queue,limit,this.remoteShot,shotSteps(bravo))
+          this.droppedInput=this.queue.length>limit
+          if(this.droppedInput)this.queue.pop() // Hard bound even under sustained overload.
         }
       }else if(p.t==='action'&&p.actor===bravo.id&&commandTypes.includes(p.name)&&Array.isArray(p.args)&&this.allowAction()){
         // A handoff cancels the previous soldier's buffered input immediately.
-        // Other actions follow any earlier trigger so it cannot release new IDs.
-        const trigger=p.name!=='switch'&&this.queue.findLast(i=>i.fire)
-        if(!trigger)applyCommand(sim,1,p.name,p.args)
+        // A tool needs the exact preceding movement and stance. Don't use
+        // an older pose if overload forced that sample out of the queue.
+        if(p.name==='tool'&&this.droppedInput)return
+        const prior=p.name==='switch'?null:p.name==='tool'?this.queue.at(-1):this.queue.findLast(i=>i.fire||i.after)
+        if(!prior)applyCommand(sim,1,p.name,p.args)
         else{
-          trigger.after??=[]
-          if(trigger.after.length<MAX_ACTIONS)trigger.after.push(p)
+          prior.after??=[]
+          if(prior.after.length<MAX_ACTIONS)prior.after.push(p)
         }
       }
     }else if(!host){
@@ -652,7 +736,7 @@ export class Online {
   remoteLeader(){
     const leader=this.app.sim.players[1]
     if(this.remoteActor!==leader){
-      this.remoteActor=leader;this.queue=[];this.remoteInput=null;this.remoteShot=null;this.inactive=0
+      this.remoteActor=leader;this.queue=[];this.remoteInput=null;this.remoteShot=null;this.inactive=0;this.droppedInput=false
     }
     return leader
   }
@@ -692,14 +776,20 @@ export class Online {
   }
   offerMap(){
     if(!this.partner?.open||this.role!=='host')return
-    this.ready=false
+    this.ready=false;this.edits=[0,0]
+    // A close from Bravo may be in flight under the old revision. The
+    // guest republishes their current slot after loading if still editing.
+    this.partnerSlot=-1
     const text=JSON.stringify(this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
-    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,parts,who:this.localName})
+    send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,parts,who:this.localName,
+      alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts;i++)send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
   }
   manifest(p){
     if(p.v!==VERSION||!Number.isSafeInteger(p.id)||p.id<=this.revision||!Number.isSafeInteger(p.parts)||p.parts<1||p.parts>Math.ceil(MAP_LIMIT/CHUNK))return
-    this.transit={id:p.id,parts:p.parts,index:0,who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:''}
+    if(!validSquad(p.alpha)||p.locked!==null&&!validSquad(p.locked))return
+    this.transit={id:p.id,parts:p.parts,index:0,who:callSign(p.who,'Alpha'),level:oneOf(p.level,LEVELS,'regular'),text:'',
+      alpha:p.alpha,locked:p.locked}
     this.ready=false
     this.arm(22000,'The mission transfer stopped. Ask the host to re-open the room.')
   }
@@ -711,28 +801,64 @@ export class Online {
     this.transit=null
     try{this.map=checkMission(JSON.parse(t.text))}catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
     this.opponent=t.who;this.level=t.level;this.revision=t.id
+    this.suspended=!!t.locked
+    this.squads=[t.alpha,t.locked||this.squads[1]||normalizeSquad(this.app.squad)]
+    this.edits=[0,this.suspended?0:1]
     clearTimeout(this.timeout)
-    this.approved=true;this.stage='lobby';this.keepAlive();this.render();this.app.sound?.tick(true)
+    this.approved=true;this.stage='lobby';this.keepAlive();this.publishSquad();this.render();this.app.sound?.tick(true)
+    if(this.editing)this.publishSlot()
+  }
+  // Selection is ephemeral. Browsing another soldier never changes Ready or
+  // a saved lineup. A new map can arrive while Bravo is still browsing.
+  publishSlot(){
+    if(!this.approved||this.stage!=='lobby'||this.transit||this.suspended)return
+    const slot=this.editing?this.app.setup?.slot:-1
+    send(this.partner,{t:'selecting',id:this.revision,slot})
+  }
+  // Both peers can edit at the same time. Order only the sender's five
+  // slots, and bind Ready and Deploy to both revisions of the current map.
+  publishSquad(){
+    if(!this.approved||this.transit||this.suspended||this.connected)return
+    const side=this.role==='host'?0:1
+    send(this.partner,{t:'squad',id:this.revision,seq:this.edits[side],kits:this.squads[side]})
+  }
+  matches(p){
+    return p.a===this.edits[0]&&p.b===this.edits[1]&&(this.suspended||p.b>0)&&this.squads.every(validSquad)
+  }
+  setSquad(kits){
+    if(this.stage!=='lobby'||this.connected||this.suspended||!validSquad(kits))return false
+    const side=this.role==='host'?0:1
+    if(kits.every((id,i)=>id===this.squads[side]?.[i]))return false
+    this.squads[side]=kits.slice();this.edits[side]++
+    this.publishSquad();this.squadChanged()
+    return true
+  }
+  squadChanged(){
+    if(this.ready)notice(this.role==='host'?'Squad changed. Waiting for Bravo to ready up again.':'Squad changed. Ready up again to deploy.')
+    this.ready=false;this.refreshLobby()
   }
   setReady(){
-    if(this.role!=='guest'||!this.approved||this.transit||this.connected)return
+    if(this.role!=='guest'||!this.approved||this.transit||this.connected||!this.squads.every(validSquad))return
     this.ready=!this.ready
-    send(this.partner,{t:'ready',id:this.revision,ready:this.ready});this.render()
+    send(this.partner,{t:'ready',id:this.revision,a:this.edits[0],b:this.edits[1],ready:this.ready});this.refreshLobby()
   }
   start(){
-    if(this.role!=='host'||!this.approved||!this.partner?.open||!this.ready||this.connected)return
+    if(this.role!=='host'||!this.approved||!this.partner?.open||!this.ready||this.connected||!this.squads.every(validSquad))return
     const resume=this.suspended
     this.session++;this.launch(0,resume)
-    if(this.connected)send(this.partner,{t:'start',id:this.revision,session:this.session,resume})
+    if(this.connected)send(this.partner,{t:'start',id:this.revision,a:this.edits[0],b:this.edits[1],session:this.session,resume})
   }
   restart(){
-    if(this.role!=='host'||!this.connected||!this.partner?.open)return
+    if(this.role!=='host'||!this.connected||!this.streaming||!this.partner?.open)return
     this.session++;this.launch(0,false)
     if(this.connected)send(this.partner,{t:'start',id:this.revision,session:this.session,resume:false})
   }
   launch(side,resume){
     const a=this.app,previous=a.sim
-    this.resuming=resume;this.suspended=false
+    // Only a fresh deployment needs Bravo to confirm both squad revisions.
+    // Until then a dropped connection must not lock in a stale roster.
+    this.provisional=side===0&&!resume&&!this.connected
+    this.resuming=resume;this.suspended=false;this.editing=false;this.partnerSlot=-1
     a.waiting=true;this.connected=true;this.streaming=false;this.stage='playing'
     this.ack=this.lastSeq=this.ticks=0
     this.remoteActor=null;this.triggerHeld=false
@@ -749,20 +875,27 @@ export class Online {
       // The first real click enters mouse look instead of firing a bullet.
       const wasUnlocked=a.input.unlocked
       if(side===1)a.input.unlocked=true
-      a.start(this.map,side,true,this.level)
+      a.start(this.map,side,true,this.level,this.squads)
       a.input.unlocked=wasUnlocked
       if(!a.sim||a.sim===previous){this.fail('Could not start multiplayer. Check WebGL support and try again.');return}
     }
-    if(side===1){
-      this.replica=new Replica(a.sim)
-      if(!a.pad)notice('Bravo lead  /  Click to capture the mouse.',5000)
-    }else{
-      this.remoteLeader()
-      notice('Alpha lead  /  Waiting for Bravo to load…',1900)
-    }
+    // The HUD tracks waiting and mouse capture live. Timed notices can
+    // outlast a fast restart or disappear while a slow partner still loads.
+    if(side===1)this.replica=new Replica(a.sim)
+    else this.remoteLeader()
+  }
+  sendInput(i){
+    if(!send(this.partner,{t:'input',i,session:this.session}))return false
+    this.lastSeq=i[0]
+    return true
   }
   command(type,args){
     if(!this.connected||!this.streaming||this.role!=='guest'||!commandTypes.includes(type))return
+    // Movement can be throttled, but never skip the pose a tool was aimed from.
+    if(type==='tool'){
+      const i=this.replica.pending.at(-1)?.input
+      if(i&&i.seq>this.lastSeq&&!this.sendInput(inputPacket(i,i.seq,i.actor)))return
+    }
     send(this.partner,{t:'action',name:type,args,actor:this.app.sim.players[1].id,session:this.session})
   }
   sendState(){
@@ -774,8 +907,17 @@ export class Online {
   receiveEvent(e,ack){
     const sim=this.app.sim
     if(!sim||!e||typeof e.type!=='string')return
-    if(!['shot','impact','damage','reload','msg','order','arrive','alarm','rescue','revive','ping'].includes(e.type))return
+    if(!['shot','impact','damage','reload','msg','order','arrive','alarm','rescue','revive','ping','tool','blast'].includes(e.type))return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
+    if(e.type==='tool'||e.type==='blast'){
+      const owner=sim.units[e.id]
+      if(!owner||owner.side>=2)return
+      const tool=KITS[owner.kit].tool
+      const vehicle=e.type==='blast'&&typeof e.kind==='string'&&Object.hasOwn(VEHICLES,e.kind)
+      if(vehicle?!TOOLS[tool].vehicleDamage:e.kind!==tool)return
+      if(e.type==='blast'&&(tool!=='mine'&&!launchesShell(tool)||
+        ![e.x,e.y,e.z].every(v=>Number.isFinite(v)&&Math.abs(v)<300)))return
+    }
     if(e.type==='msg'&&(typeof e.text!=='string'||e.text.length>240))return
     if(e.type==='order'&&!oneOf(e.cmd,actions,null))return
     if(e.type==='impact'&&(!sim.units[e.id]||![e.start,e.end].every(p=>[p?.x,p?.y,p?.z].every(Number.isFinite))))return
@@ -795,7 +937,7 @@ export class Online {
     // consumes events, marking each one once across catch-up and render frames.
     for(const event of this.app.sim.events){
       if(event.sent)continue
-      if(event.side!==0||['ping','rescue'].includes(event.type))send(this.partner,{t:'event',session:this.session,ack:this.ack,event})
+      if(event.side!==0||['ping','rescue','tool','blast'].includes(event.type))send(this.partner,{t:'event',session:this.session,ack:this.ack,event})
       event.sent=true
     }
   }
@@ -810,19 +952,21 @@ export class Online {
       const press=input.fire&&!this.triggerHeld
       this.triggerHeld=input.fire
       const shot=this.replica.predictedShots.at(-1)===i[0]
-      if(press||shot||(this.partner.dataChannel?.bufferedAmount||0)<32000)send(this.partner,{t:'input',i,session:this.session})
+      if(press||shot||(this.partner.dataChannel?.bufferedAmount||0)<32000)this.sendInput(i)
       return
     }
     // Use at most one remote input per fixed step. Bound jitter backlogs and
     // release a stale fire/movement key rather than walking on after a drop.
     const bravo=this.remoteLeader()
-    trimInputs(this.queue,this.relay?10:3,this.remoteShot)
+    const steps=shotSteps(bravo)
+    trimInputs(this.queue,this.relay?10:3,this.remoteShot,steps)
     const cool=bravo.cool,alive=bravo.hp>0,next=this.queue[0],shot=this.remoteShot
     // A legal second tap can arrive just behind the first when intermediate
     // movement was dropped. Wait out the host cooldown without accelerating
-    // the rifle or turning a tap made during cooldown into a delayed shot.
-    const early=next?.fire&&shot&&next.seq-shot.seq<SHOT_STEPS
-    const defer=next?.fire&&shot&&!early&&cool>dt&&cool<=shot.cool
+    // the weapon or turning a tap made during cooldown into a delayed shot.
+    // Only the same shot's lockout counts. A later tool can set a fresh one.
+    const early=next?.fire&&shot&&next.seq-shot.seq<steps
+    const defer=next?.fire&&shot&&!early&&cool>dt+1e-8&&Math.abs(sim.time+cool-shot.until)<1e-8
     if(next&&!defer){
       this.remoteInput=this.queue.shift()
       this.ack=this.remoteInput.seq;this.inactive=0
@@ -836,7 +980,7 @@ export class Online {
     sim.inputs[0]=input
     sim.step(dt)
     if(!alive||!bravo.hp)this.remoteShot=null
-    else if(last&&sim.inputs[1].fire&&bravo.cool>cool)this.remoteShot={seq:last.seq,cool:bravo.cool}
+    else if(last&&sim.inputs[1].fire&&bravo.cool>cool)this.remoteShot={seq:last.seq,until:sim.time+bravo.cool}
     if(last?.after&&last.actor===sim.players[1].id){
       for(const p of last.after)applyCommand(sim,1,p.name,p.args)
       last.after=null
@@ -913,6 +1057,9 @@ export class Online {
         break
       }
       case 'net-accept':this.accept();break
+      case 'net-setup':
+        if(this.stage==='lobby'&&!this.suspended){this.editing=true;this.render();this.publishSlot()}
+        break
       case 'net-deny':this.reject();break
       case 'net-ready':this.setReady();break
       case 'net-launch':this.start();break
@@ -999,7 +1146,7 @@ export class Online {
         ${btn(host?'Connect':'Make reply','net-exchange','radio','primary')}`:''}
     </section>`
   }
-  lobbyView(){
+  lobbyLineup(){
     const host=this.role==='host',full=!!this.partner&&this.approved,app=this.app
     const names=host?[this.localName,this.opponent]:[this.opponent,this.localName]
     const roster=(side,sign,status)=>`<div class="net-roster">
@@ -1007,40 +1154,46 @@ export class Online {
         <div class="grow"><span class="mono muted">${side?'Bravo':'Alpha'} &nbsp; / &nbsp; ${side?'Guest':'Host'}</span><b>${esc(sign)}${host===!side?'<small>YOU</small>':''}</b></div>
         <span class="mono ${status==='Ready'?'sea':'muted'}">${status}</span>
       </div>`
-    const invitation=host&&!this.direct&&!full?`<div class="net-invite">
-      <div><span class="mono">Private lobby code</span><strong id="net-code">${formatCode(this.code)}</strong></div>
-      <div class="row wrap">${btn('Copy code','net-copy','copy','slim')}
-      ${/^https?:$/.test(location.protocol)?btn('Copy link','net-link','radio','slim'):''}</div>
-    </div>`:''
     const approval=host&&this.pending?`<div class="net-request stack" role="status">
       <div class="row between"><strong>${esc(this.opponent)} wants to join</strong><b>${this.ticket}</b></div>
-      <p>Check this number with your partner before accepting.</p>
+      <p>Confirm this number with your partner.</p>
       <div class="row">${btn('Decline','net-deny','close','slim danger')+btn('Accept','net-accept','check','slim primary grow')}</div>
     </div>`:''
-    const issue=this.signallerDown&&host&&!full?`<div class="net-alert row wrap">Lobby service interrupted. ${btn('Reconnect','net-reconnect','radio','slim')}</div>`:''
-    const controls=host?btn(this.suspended?'Resume mission':'Deploy squads','net-launch','play','primary big wide',full&&this.ready?'':'disabled')
+    const controls=!full?'':host?btn(this.suspended?'Resume mission':'Deploy squads','net-launch','play','primary big wide',this.ready?'':'disabled')
       :btn(this.ready?'Cancel ready':'Ready up','net-ready',this.ready?'pause':'check',(this.ready?'':'primary ')+'big wide')
-    const maps=app.library.map((m,i)=>`<option value="${i}" ${i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')
-    const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
-    return `<div class="brief-layout net-lobby">
-      <section class="brief-panel">
-        <div class="row between"><div class="eyebrow row">${ico('lock',18)} ${this.relay?'Site relay':'Private lobby'}</div><span class="mono">${full?'2 / 2 · Locked':'1 / 2 · Invite only'}</span></div>
-        <h2 class="hero">${esc(this.map.name)}</h2>
-        ${this.suspended?'<p class="orange">The mission is paused until a partner rejoins.</p>':''}
-        ${invitation+issue}
-        ${host&&!this.suspended?`<div class="formRow">
-          <label class="field grow">Mission<select id="net-map">${maps}</select></label>
-          <label class="field">Difficulty<select id="net-level">${levels}</select></label>
-        </div>`:`<div class="cap muted">Rescue &nbsp; / &nbsp; ${LEVELS[this.level]}</div>`}
-        <div class="net-ranks">
+    return `<div class="net-ranks">
           ${roster(0,names[0],'Ready')}
           ${full?roster(1,names[1],this.ready?'Ready':'Preparing'):approval||`<p class="row net-open">${ico('group',22)} Waiting for a join request</p>`}
         </div>
         <p class="muted net-status" aria-live="polite">${host?
           full?this.ready?'Both squads are ready. Deploy when you are set.':'Your partner needs to ready up before deployment.':
-          this.pending?'Only accept the person you invited.':'Send your partner the code. They can join from Online co-op.':
+          this.pending?'Only accept the person you invited.':'Share the code to invite a Bravo commander.':
           this.ready?'Ready. Your host can now deploy both squads.':'Review the map, then ready up to join the rescue.'}</p>
-        ${controls}
+        <div class="net-kits">${app.setup.lobby(this)}</div>
+        ${controls}`
+  }
+  lobbyView(){
+    const host=this.role==='host',full=!!this.partner&&this.approved,app=this.app
+    const invitation=host&&!this.direct&&!full&&!this.pending?`<div class="net-invite">
+      <div><span class="mono">Private lobby code</span><strong id="net-code">${formatCode(this.code)}</strong></div>
+      <div class="row wrap">${btn('Copy code','net-copy','copy','slim')}
+      ${/^https?:$/.test(location.protocol)?btn('Copy link','net-link','radio','slim'):''}</div>
+    </div>`:''
+    const issue=this.signallerDown&&host&&!full?`<div class="net-alert row wrap">Lobby service interrupted. ${btn('Reconnect','net-reconnect','radio','slim')}</div>`:''
+    const maps=app.library.map((m,i)=>`<option value="${i}" ${!this.depot&&i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')+
+      `<option value="kit" ${this.depot?'selected':''}>${depotName} · Kit practice</option>`
+    const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
+    return `<div class="brief-layout net-lobby">
+      <section class="brief-panel">
+        <div class="row between"><div class="eyebrow row">${ico('lock',18)} ${this.relay?'Site relay':'Private lobby'}</div><span class="mono">${full?'2 / 2 · Locked':'1 / 2 · Invite only'}</span></div>
+        <h2 class="hero${this.map.name.length>12?' net-long-title':''}">${esc(this.map.name)}</h2>
+        ${this.suspended?'<p class="orange">The mission is paused. Both squads keep their field kits.</p>':''}
+        ${invitation+issue}
+        ${host&&!this.suspended?`<div class="formRow">
+          <label class="field grow">Mission<select id="net-map">${maps}</select></label>
+          <label class="field">Difficulty<select id="net-level">${levels}</select></label>
+        </div>`:`<div class="cap muted">Rescue &nbsp; / &nbsp; ${LEVELS[this.level]}</div>`}
+        <div class="net-lineup">${this.lobbyLineup()}</div>
         ${host&&full?btn('Remove guest','net-dismiss','close','slim danger net-remove'):''}
       </section>
       <section class="brief-map">
@@ -1050,9 +1203,27 @@ export class Online {
       </section>
     </div>`
   }
+  // Keep the chart, map selectors, and other focused controls alive when
+  // only a squad or Ready status changes on the partner's screen.
+  refreshLobby(){
+    if(this.app.screen!=='online'||typeof document==='undefined')return
+    const panel=$('.net-lineup')
+    if(this.editing||!panel){this.render();return}
+    const focus=document.activeElement
+    const action=panel.contains(focus)&&focus.dataset.do
+    panel.innerHTML=this.lobbyLineup()
+    this.app.setup.highlight(this)
+    if(action){
+      const buttons=[...panel.querySelectorAll('button:not(:disabled)')]
+      const next=buttons.find(b=>b.dataset.do===action)||buttons.find(b=>b.dataset.do==='net-setup')
+      if(focus.classList.contains('nav'))next?.classList.add('nav')
+      next?.focus({preventScroll:true})
+    }
+  }
   render(){
     if(this.app.screen!=='online'||typeof document==='undefined')return
     const app=this.app,screen=$('#screen')
+    if(this.stage==='lobby'&&this.editing){app.setup.show(this);return}
     const html=this.stage==='entry'?this.entryView():this.stage==='lobby'?this.lobbyView():this.stage==='exchange'?this.exchangeView():this.waitingView()
     const focus=document.activeElement?.id||'',action=document.activeElement?.dataset.do
     screen.innerHTML=head('Online co-op','Two commanders')+html
@@ -1067,17 +1238,23 @@ export class Online {
     }
     const map=$('#net-map'),level=$('#net-level')
     if(map)map.onchange=()=>{
-      app.choice=Number(map.value);this.map=app.library[app.choice];this.offerMap();this.render()
+      this.depot=map.value==='kit'
+      if(this.depot)this.map=depotMap(app.original)
+      else{app.choice=Number(map.value);this.map=app.library[app.choice]}
+      this.offerMap();this.render()
     }
     if(level)level.onchange=()=>{
       app.settings.difficulty=this.level=oneOf(level.value,LEVELS,'regular')
       app.persist();this.offerMap();this.render()
     }
-    if($('#net-chart'))new Chart($('#net-chart'),this.map).draw()
+    if($('#net-chart')){
+      new Chart($('#net-chart'),this.map).draw()
+      app.setup.highlight(this)
+    }
     if(focus==='net-map'||focus==='net-level')document.getElementById(focus)?.focus({preventScroll:true})
     else if(app.pad){
       const active=action&&[...screen.querySelectorAll('button:not(:disabled)')].find(b=>b.dataset.do===action)
-      const next=active||$('[data-do="net-deny"],#screen .primary:not(:disabled),[data-do="net-copy"],[data-do="net-ready"]')
+      const next=active||$('[data-do="net-deny"],#screen .primary:not(:disabled),[data-do="net-copy"],[data-do="net-ready"]')||$('[data-do="net-setup"]')
       next?.focus({preventScroll:true})
     }
   }

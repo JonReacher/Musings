@@ -3,6 +3,7 @@ import {EXFIL,leaders} from './sim.js'
 import {squadRoutes} from './orders.js'
 import {visibleID} from './sync.js'
 import {REPORT_SECONDS} from './recon.js'
+import {TOOLS,VEHICLES} from './kits.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
 const N=960,S=N/160
 const X=n=>S*(80+n)
@@ -80,6 +81,17 @@ function landscape(map,canvas=mapCanvas()){
         c.fillStyle='#534833';c.fillRect(-6,b/2-3,12,4)
       }
       if(o.k==='chapel'){c.fillStyle='#655738';c.fillRect(-2,-12,4,25);c.fillRect(-9,-5,18,4)}
+      if(o.k==='truck'){
+        c.fillStyle='#28342c';c.fillRect(-a*.6,-b*.37,a*1.2,b*.75)
+        c.fillStyle='#e2bf80';c.fillRect(-a*.45,-b*.45,a*.9,b*.28)
+        c.fillStyle='#9ea58a';c.fillRect(-a*.44,-b*.08,a*.88,b*.55)
+      }
+      if(o.k==='armor'){
+        c.fillStyle='#13201d';c.fillRect(-a*.58,-b*.48,a*1.16,b*.96)
+        c.fillStyle='#878f6d';c.fillRect(-a*.4,-b*.46,a*.8,b*.92)
+        c.fillStyle='#e0bd81';c.fillRect(-a*.27,-b*.4,a*.54,b*.11)
+        ring(c,0,0,a*.28,'#24312b',2,'#c2c4a2')
+      }
       c.restore()
     }
   }
@@ -172,6 +184,22 @@ export class Chart {
     c.fillStyle='#03140a60';c.fillRect(23,904,158,40);c.fillStyle='#d0d7c8';c.fillRect(34,928,120,3);c.fillRect(34,920,3,9);c.fillRect(151,920,3,9)
     label(c,94,917,'20 M','#e1e4d8','center','16px Mono',false)
     const extract=at(m,'extract'),vip=sim?sim.prisoner:at(m,'prisoner')
+    if(sim){
+      for(const t of sim.vehicles)if(t.integrity<VEHICLES[t.k].integrity){
+        const x=X(t.x),z=X(t.z)
+        ring(c,x,z,11,t.integrity?GOLD:'#978e7b',2,'#18211fee')
+        label(c,x,z,t.integrity?'!':'×',t.integrity?GOLD:'#d2c5aa','center','600 24px Condensed',false)
+      }
+      for(const mine of sim.mines){
+        const x=X(mine.x),z=X(mine.z),col=sim.units[mine.owner].side?BRAVO:ALPHA
+        c.save()
+        if(mine.arm)c.setLineDash([6,5])
+        ring(c,x,z,TOOLS.mine.radius*S,GOLD,2,GOLD+'22')
+        c.restore()
+        ring(c,x,z,10,col,2,'#0c1717')
+        label(c,x,z+.4,'M',col,'center','600 17px Condensed',false)
+      }
+    }
     ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
     const verified=kind=>sim?.reports.some(r=>r.kind===kind)?' · SEEN':''
     if(!edit)label(c,clamp(X(extract.x),74,887),X(extract.z)>900?X(extract.z)-48:X(extract.z)+47,'EXTRACT'+verified('extract'),ALPHA,'center','600 20px Condensed')

@@ -55,7 +55,7 @@ def exercise(tab):
 
     act("editor")
     assert js("g.editor.map.name !== g.original.name")
-    for width, height in [(1366, 768), (1280, 720), (1024, 768)]:
+    for width, height in [(1920, 1080), (1440, 900), (1366, 768), (1280, 720), (1024, 768), (1024, 600)]:
         tab.set_viewport_size({"width": width, "height": height})
         for query in ["#screen", ".ed-palette", ".ed-inspector"]:
             assert tab.locator(query).evaluate("el => el.scrollHeight === el.clientHeight && el.scrollWidth === el.clientWidth"), (width, query)
@@ -97,6 +97,15 @@ def exercise(tab):
     act("ed-insert")
     drag(0, 40, -8, 40)
     assert js("g.editor.map.roads[0][1].x") == -8
+    # Both static targets survive save, JSON round-trip and a real playtest.
+    tool("truck")
+    mouse.click(*point(-30, -5))
+    tool("armor")
+    key("r")
+    key("]")
+    mouse.click(*point(32, 6))
+    assert js("g.editor.map.items.at(-1).k === 'armor' && g.editor.map.items.at(-1).r === 1 && g.editor.map.items.at(-1).s > 1")
+    assert js("g.editor.status.ok")
     act("ed-save")
     assert js("g.choice === 1 && g.library.length === 2")
     original = js("g.editor.map")
@@ -130,6 +139,7 @@ def exercise(tab):
     act("deploy")
     assert js("g.screen") == "game"
     assert js("g.sim.map") == current
+    assert js("g.sim.vehicles.map(v => [v.k,v.integrity])") == [["truck", 1], ["armor", 2]]
     key("Escape")
     act("leave")
     assert js("g.screen") == "editor"

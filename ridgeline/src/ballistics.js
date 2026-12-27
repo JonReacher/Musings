@@ -1,8 +1,9 @@
 import {lerp,clamp} from './world.js'
-import {eye,base,up,rifleDamage} from './combat.js'
+import {eye,base,up,weaponDamage} from './combat.js'
+import {WEAPONS,weaponFor} from './kits.js'
 export {eye,base,up}
 
-export const SPEED=800,GRAVITY=9.81
+export const SPEED=WEAPONS.carbine.speed,GRAVITY=9.81
 
 export function flight(start,velocity,seconds){
   return {x:start.x+velocity.x*seconds,z:start.z+velocity.z*seconds,
@@ -30,8 +31,8 @@ function cylinder(x,z,y,dx,dz,dy,radius,low,high){
   return enter<=Math.min(exit,Math.max(lo,hi))?enter:2
 }
 
-export function contact(world,from,to,targets,extra=0,moving=false,ignore=null){
-  let t=world.trace(from,to,from.y,to.y),hit=null,head=false
+export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,surface=null){
+  let t=world.trace(from,to,from.y,to.y,0,false,false,surface),hit=null,head=false
   const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y
   for(const u of targets){
     if(u===ignore||u.hp<=0)continue
@@ -52,20 +53,21 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null){
 }
 
 export function launch(sim,shooter,yaw,pitch,execution=false){
-  const start={x:shooter.x,y:up(shooter),z:shooter.z},speed=SPEED*Math.cos(pitch)
-  const velocity={x:Math.sin(yaw)*speed,y:SPEED*Math.sin(pitch),z:-Math.cos(yaw)*speed}
+  const weapon=weaponFor(shooter),speed=weapon.speed*Math.cos(pitch)
+  const start={x:shooter.x,y:up(shooter),z:shooter.z}
+  const velocity={x:Math.sin(yaw)*speed,y:weapon.speed*Math.sin(pitch),z:-Math.cos(yaw)*speed}
   // The soldier may change roles before this round lands.
-  sim.rounds.push({shooter,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0})
+  sim.rounds.push({shooter,weapon,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0})
   sim.emit('shot',{id:shooter.id})
 }
 
-function suppress(targets,from,to,source){
+function suppress(targets,from,to,source,radius){
   const dx=to.x-from.x,dz=to.z-from.z
   for(const u of targets){
     if(u.hp<=0||u.role==='leader')continue
     const t=clamp(((u.x-from.x)*dx+(u.z-from.z)*dz)/(dx*dx+dz*dz||1),0,1)
     const x=from.x+dx*t,z=from.z+dz*t
-    if((u.x-x)**2+(u.z-z)**2>2.55**2)continue
+    if((u.x-x)**2+(u.z-z)**2>radius**2)continue
     const y=lerp(from.y,to.y,t)
     if(Math.abs(y-up(u))>1.85)continue
     // Near misses and strikes on the face of a nearby piece of cover count.
@@ -81,23 +83,23 @@ export function advanceRounds(sim,dt){
   const impacts=[]
   let keep=0
   for(const shot of sim.rounds){
-    const {shooter,player,execution,start,pos,velocity}=shot,guard=shooter.side===2
+    const {shooter,weapon,player,execution,start,pos,velocity}=shot,guard=shooter.side===2
     const opponents=guard?sim.friendlies:sim.guards
     const targets=execution?sim.friendsWithVip:player?sim.combatants:opponents
     shot.age+=dt
     const next=flight(start,velocity,shot.age)
     const {hit,head,t}=contact(sim.world,pos,next,targets,0,true,shooter)
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
-    suppress(opponents,pos,end,start)
+    suppress(opponents,pos,end,start,weapon.suppression)
     if(t>1&&shot.age<.32&&Math.max(Math.abs(end.x),Math.abs(end.z))<98){
       shot.pos=end
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,player,start,end,guard,t,hit,head})
+    impacts.push({shooter,weapon,player,start,end,guard,t,hit,head})
   }
   sim.rounds.length=keep
-  for(const {shooter,player,start,end,guard,t,hit,head} of impacts){
+  for(const {shooter,weapon,player,start,end,guard,t,hit,head} of impacts){
     sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit})
     if(hit){
       if(player){
@@ -105,7 +107,7 @@ export function advanceRounds(sim,dt){
         else sim.message('Friendly fire  /  '+hit.name,shooter.side)
       }
       const range=Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z)
-      sim.damage(shooter,hit,rifleDamage(range),head)
+      sim.damage(shooter,hit,weaponDamage(weapon,range),head)
     }
     if(!guard&&t<=1)sim.soundAt(end,6)
   }

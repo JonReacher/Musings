@@ -4,6 +4,27 @@ import {downed} from './combat.js'
 import {actions,canStage,selectedPairs,unavailable} from './orders.js'
 import {waypoint} from './tactics.js'
 import {focusTarget,livePairs,liveSoldiers,quickFocus} from './commands.js'
+import {vehicleAt} from './equipment.js'
+
+// The wheel can promise a type of support, never a guaranteed hit. The host
+// checks sight, danger and movement again when the soldier actually fires.
+export function specialistHint(sim,side,group,id,point){
+  if(id!=='watch'&&id!=='suppress')return ''
+  const live=liveSoldiers(sim,side,group)
+  const has=kit=>live.some(a=>a.kit===kit&&a.charges>0)
+  if(id==='watch')return has('recon')?'Recon can tag visible guards across this 116° sector.':''
+  const vehicle=point&&vehicleAt(sim,point)
+  if(vehicle){
+    if(!has('engineer')&&!has('heavy'))return 'No AT rocket in this selection. Suppress for 7 s.'
+    if(vehicle.k==='armor'){
+      if(vehicle.integrity===1&&has('engineer'))return 'One light rocket can disable the damaged carrier.'
+      return has('heavy')?'Heavy AT can disable this carrier if the area is clear.':
+        'A light rocket can damage this carrier. Two hits disable it.'
+    }
+    return 'AT rocket at this truck if clear. Suppress for 7 s.'
+  }
+  return has('grenadier')?'May fire a grenade at a visible guard if allies are clear.':''
+}
 
 // Match the host's selection rules. A mark, Execute and team signals are
 // still useful when the selected pair is down. Partial orders remain legal.

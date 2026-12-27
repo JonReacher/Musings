@@ -1,5 +1,7 @@
 import {height,dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
-import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire,RELOAD} from './sim.js'
+import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire} from './sim.js'
+import {KITS,ROLES,TOOLS,weaponFor,kitCode,scopeRadius} from './kits.js'
+import {toolPreview} from './equipment.js'
 import {MAX_HP,REVIVE_TIME,secondsLeft} from './combat.js'
 import {ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
 import {stagedLabel,fieldPins} from './orders.js'
@@ -30,8 +32,9 @@ function chevron(c,x,y,r,color){
   c.beginPath();c.moveTo(x-r,y-r*.56);c.lineTo(x,y+r*.08);c.lineTo(x+r,y-r*.56);c.lineTo(x,y+r*.73)
   c.closePath();c.lineWidth=1.6;c.strokeStyle='#091915cf';c.stroke();c.fillStyle=color;c.fill()
 }
-function tag(c,x,y,str,col=white,size=15){
+function tag(c,x,y,str,col=white,size=15,viewport=0){
   c.font=font(size);const w=c.measureText(str).width
+  if(viewport)x=clamp(x,w/2+10,viewport-w/2-10)
   rect(c,x-w*.5-7,y-size*.5-4,w+14,size+8,dark)
   text(c,x,y,str,col,size,'center')
 }
@@ -81,6 +84,70 @@ function binoculars(c,w,h,s,p,input,pad){
   c.restore()
   tag(c,x,h-43,pad?'[LT]  ZOOM     [RT]  TAG     [B]  STOW':'[WHEEL]  ZOOM     [CLICK]  TAG     [B]  STOW',mint,16)
 }
+function sniperSight(c,w,h,s,p,input){
+  const x=w/2,y=h/2,r=scopeRadius(w,h)
+  const range=acquire(s,p,input.yaw,input.pitch)?.d??aimRay(s.world,p,input.yaw,input.pitch,145).range
+  c.save()
+  c.beginPath();c.rect(0,0,w,h);c.arc(x,y,r,0,TAU);c.fillStyle='#050807';c.fill('evenodd')
+  c.beginPath();c.arc(x,y,r,0,TAU);c.clip()
+  const rim=c.createRadialGradient(x,y,r*.68,x,y,r)
+  rim.addColorStop(0,'#05100a00');rim.addColorStop(.91,'#05110a66');rim.addColorStop(1,'#111c19fa')
+  rect(c,0,0,w,h,rim)
+  const ink='#080d0df1'
+  for(const dir of [-1,1]){
+    line(c,x+dir*r,y,x+dir*r*.42,y,ink,4)
+    line(c,x+dir*r*.42,y,x+dir*5,y,ink,1.25)
+    line(c,x,y+dir*r,x,y+dir*5,ink,1.3)
+    for(let n=1;n<=6;n++){
+      const offset=dir*n*r*.053,len=n%2?3:6
+      line(c,x+offset,y-len,x+offset,y+len,ink,1.4)
+      line(c,x-len,y+offset,x+len,y+offset,ink,1.4)
+    }
+  }
+  dot(c,x,y,2.5,ink);dot(c,x,y,1.55,'#ff6f40')
+  tag(c,x,y+r*.59,range>=145?'145+ M':Math.round(range)+' M',mint,15)
+  c.restore()
+}
+function toolSight(c,app,p,mx,my,h,scale){
+  const {view,sim,input,pad}=app,kit=KITS[p.kit]
+  const preview=toolPreview(sim,p,input.yaw,input.pitch)
+  const {path,reason,warning,label,range}=preview
+  const accent=reason?light:warning?FOE:mint
+  const project=q=>{
+    const v=view.project(q.x,q.y,q.z)
+    return v&&{x:v.x/scale,y:v.y/scale}
+  }
+  if(path){
+    let last=null
+    c.save();c.setLineDash([4,5])
+    for(const q of path){
+      const pt=project(q)
+      if(last&&pt)line(c,last.x,last.y,pt.x,pt.y,accent,1.8)
+      last=pt
+    }
+    c.restore()
+  }
+  if((path||kit.tool==='mine')&&range){
+    const impact=project(preview)
+    if(impact)diamond(c,impact.x,impact.y,7,accent)
+  }
+  for(const sign of [-1,1])for(const [t,size] of [['#051111b8',3.5],[accent,1.5]]){
+    line(c,mx+sign*10,my,mx+sign*19,my,t,size)
+    line(c,mx,my+sign*10,mx,my+sign*19,t,size)
+  }
+  dot(c,mx,my,1.8,accent)
+  const reach=path?Math.round(range)+' m  /  '+preview.radius+' m blast':
+    kit.tool==='mine'?preview.radius+' m blast':kit.tool==='scanner'?'Up to '+range+' m':preview.radius+' m radius'
+  const hint=(reason||label+'  ·  '+reach).toUpperCase()
+  tag(c,mx,my+61,hint,accent,17)
+  if(warning)tag(c,mx,my+92,warning.toUpperCase(),FOE,17)
+  if(preview.recipients){
+    const list=preview.recipients
+    const names=list.slice(0,4).join(' · ')+(list.length>4?'  +'+(list.length-4):'')
+    tag(c,mx,my+92,names.toUpperCase(),white,16)
+  }
+  tag(c,mx,h-47,pad?'[ RT ]  USE    [ B ]  STOW':'[ CLICK ]  USE    [ X ]  STOW',white,16)
+}
 function stroke(c,x,y,r){
   c.lineWidth=1.2;c.strokeStyle=white;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()
 }
@@ -121,14 +188,14 @@ function idBadge(c,x,y,number,r,ready=true){
   text(c,x,y+.4,String(number),redID,Math.round(r*1.94),'center')
 }
 function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments){
-  const w=compact?191:241
+  const w=compact?212:254
   const active=o.paused?'PAUSED':o.mode==='recon'&&o.reconUntil?'RECON · '+Math.ceil(o.reconUntil-time)+' S':
     o.assault&&o.mode==='move'?'ASSAULT':o.mode==='move'&&o.points.length>1?'ROUTE ×'+o.points.length:modes[o.mode].toUpperCase()
   const lbl=o.ready?'STAND BY':o.staged?'WAIT · '+stagedLabel(o.staged).toUpperCase():active+(o.draft.length?' · '+o.draft.length+' PLANNED':'')
   const state=a.rescue!=null||b.rescue!=null?'MEDIC OUT':o.mode==='suppress'?'FIRING · '+Math.max(0,Math.ceil(o.until-time))+' S':
     o.mode==='focus'?'TARGET ONLY':activeRule(o).toUpperCase()
-  rect(c,x,y,w,44,focused?'#0c1919c9':'#0b1513a3')
-  rect(c,x,y,3,44,focused?accent:'#a3b0a96d')
+  rect(c,x,y,w,58,focused?'#0c1919c9':'#0b1513a3')
+  rect(c,x,y,3,58,focused?accent:'#a3b0a96d')
   text(c,x+14,y+13,(direct?(j?'→ ':'← '):'')+'0'+(j+1),focused?accent:light,12,'left',true)
   const cols=compact?57:68
   for(const [ii,u] of [a,b].entries()){
@@ -137,11 +204,12 @@ function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments){
     const call=u.name.toUpperCase()+(u.dead?' ×':!u.hp?' '+secondsLeft(u)+'s':'')
     text(c,xx,y+29,call,u.dead?'#95a19d':u.hp?white:FOE,!u.hp||compact?12:15)
     if(u.hp&&assignments[u.slot])idBadge(c,xx+cols-(compact?17:21),y+28,assignments[u.slot],compact?7:8)
-    rect(c,xx,y+38,cols-12,2,'#acb1aa53');rect(c,xx,y+38,(cols-12)*u.hp/MAX_HP,2,col)
-    if(u.revive>0)rect(c,xx,y+38,(cols-12)*u.revive/REVIVE_TIME,2,mint)
+    text(c,xx,y+43,kitCode(u)+(u.hp?' '+u.charges:''),u.hp&&u.charges?accent:light,11,'left',true)
+    rect(c,xx,y+52,cols-12,2,'#acb1aa53');rect(c,xx,y+52,(cols-12)*u.hp/MAX_HP,2,col)
+    if(u.revive>0)rect(c,xx,y+52,(cols-12)*u.revive/REVIVE_TIME,2,mint)
   }
   text(c,x+w-10,y+13,lbl,o.staged||o.ready?GOLD:focused?white:light,14,'right')
-  text(c,x+w-10,y+30,state,o.preSync!=null?redID:state==='WEAPONS FREE'?GOLD:light,compact?11.5:13,'right')
+  text(c,x+w-10,y+37,state,o.preSync!=null?redID:state==='WEAPONS FREE'?GOLD:light,compact?11.5:13,'right')
 }
 
 // Keep every digit clear of the head and reticle. Offset overlapping tags
@@ -171,10 +239,10 @@ function drawGuardIDs(c,s,side,project,w,h){
     if(danger)tag(c,x,y-28,'STOP GUARD',FOE)
   }
 }
-function syncBanner(c,plan,mx,pad,danger){
+function syncBanner(c,plan,mx,pad,danger,tool){
   const ready=plan.assignments.filter(Boolean),count=new Set(ready).size
-  const button=pad?'RT':'LMB'
-  const text=ready.length?'[ '+button+' ]   ON MY SHOT   /   '+ready.length+' READY   /   '+count+' OF '+plan.targets.length+' COVERED':
+  const action=tool?'STOW EQUIPMENT FOR SYNC SHOT':(pad?'[ RT ]':'[ LMB ]')+'   ON MY SHOT'
+  const text=ready.length?action+'   /   '+ready.length+' READY   /   '+count+' OF '+plan.targets.length+' COVERED':
     'ON MY SHOT   /   NO CLEAR SHOT'
   tag(c,mx,(mx>400?88:53)+(danger?32:0),text,count<plan.targets.length?GOLD:white,mx>400?17:14)
 }
@@ -196,14 +264,15 @@ function padOrders(c,app,mx,h,accent){
   const staged=sim.teams.reduce((n,team)=>n+team.filter(o=>o.staged).length,0)
   const aiming=input.aiming()
   // Show what a hold will do before it commits, without obscuring the sight.
-  const seconds=input.yHeld??input.upHeld??input.clearHold
+  const seconds=input.yHeld??input.upHeld??input.xHeld??input.clearHold
   if(seconds!=null&&seconds>=.08){
     const switching=input.yHeld!=null,optic=input.upHeld!=null
-    const caption=switching?'Y   /   RELEASE TO SWITCH   ·   HOLD TO EXECUTE':
+    const caption=input.xHeld!=null?'X   /   RELEASE TO RELOAD   ·   HOLD FOR KIT':
+      switching?'Y   /   RELEASE TO SWITCH   ·   HOLD TO EXECUTE':
       optic?'↑   /   RELEASE FOR FIRE RULE   ·   HOLD FOR OPTICS':'LS   /   HOLD TO CLEAR IDs'
     tag(c,mx,h-83,caption,white,16)
     rect(c,mx-111,h-67,222,4,dark)
-    const duration=switching||optic ? .5 : .55
+    const duration=input.xHeld!=null?.45:switching||optic ? .5 : .55
     rect(c,mx-111,h-67,222*clamp(seconds/duration,0,1),4,accent)
     return
   }
@@ -324,6 +393,7 @@ export class HUD {
     const scale=clamp(Math.min(W/1330,H/790),.84,1.45),pr=Math.min(1.45,devicePixelRatio)
     const w=W/scale,h=H/scale,mx=w/2,my=h/2,compact=w<1055
     const p=s.players[side],c=this.ctx,col=side?BRAVO:ALPHA
+    const kit=KITS[p.kit],gun=weaponFor(p),tool=input.tool&&p.hp>0&&!p.zoom
     if(canvas.width!==Math.round(W*pr)||canvas.height!==Math.round(H*pr)){canvas.width=Math.round(W*pr);canvas.height=Math.round(H*pr)}
     c.setTransform(scale*pr,0,0,scale*pr,0,0);c.clearRect(0,0,w,h)
     this.advance(dt)
@@ -353,7 +423,7 @@ export class HUD {
       diamond(c,x,y,7,colour);text(c,x,y-21,caption,colour,15,'center',false,true)
     }
     if(!wheel){
-      if(view.aim<.55)drawWaypoints(c,s,project,side,group,w,h)
+      if(view.aim<.55&&!tool)drawWaypoints(c,s,project,side,group,w,h)
       if(distance>3.35)mark(objective,Math.round(distance)+' M',s.saved?ALPHA:GOLD,s.saved?2.35:3.4,true)
       if(s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
       for(const u of s.friendlies){
@@ -361,21 +431,32 @@ export class HUD {
         const a=project(u,u.hp?eye(u)+.5:.87)
         if(!a||a.y<38||a.y>h-38||a.x<4||a.x>w-4)continue
         const d=dist(p,u),accent=u.side===0?ALPHA:BRAVO
-        if(u.hp<=0){tag(c,a.x,a.y,'+  '+secondsLeft(u)+'s  ·  '+Math.round(d)+' M',FOE);continue}
+        if(u.hp<=0){tag(c,a.x,a.y,'+  '+secondsLeft(u)+'s  ·  '+Math.round(d)+' M',FOE,15,w);continue}
         if(view.aim>.5&&Math.hypot(a.x-mx,a.y-my)<92)continue
         c.globalAlpha=u.side!==side||group===0||groupOf(u)===group-1?1:.54
         chevron(c,a.x,a.y,u.role==='leader'?10:7,accent)
         if(u.role==='leader'||d<9||Math.hypot(a.x-mx,a.y-my)<56){
           const call=u.role==='leader'?u.name+' · '+(net?.opponent||'LEAD'):u.name
-          text(c,a.x,a.y-16,call.toUpperCase(),white,14,'center',false,true)
+          const label=call.toUpperCase()+' · '+kitCode(u)
+          c.font=font(14)
+          const margin=c.measureText(label).width*.5+7
+          text(c,clamp(a.x,margin,w-margin),a.y-16,label,white,14,'center',false,true)
         }
         c.globalAlpha=1
       }
       drawGuardIDs(c,s,side,project,w,h)
+      for(const mine of s.mines){
+        if(dist2(p,mine)>20**2)continue
+        const q=project(mine,.44)
+        if(!q||q.y<72||q.y>h-145||Math.abs(q.x-mx)<50&&Math.abs(q.y-my)<50)continue
+        const color=dist2(p,mine)<TOOLS.mine.radius**2?FOE:GOLD
+        diamond(c,q.x,q.y,5,color)
+        if(dist2(p,mine)<8**2)tag(c,q.x,q.y-19,mine.arm?'ARMING':'MINE',color,13,w)
+      }
       for(const [j,ping] of s.pings.entries())if(ping&&ping.id===null)mark(ping,leaders[j].toUpperCase()+' · '+ping.kind.toUpperCase(),ping.kind==='danger'?FOE:j===0?ALPHA:BRAVO,1.65,true)
       if(!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
       if(p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
-      if(p.hp>0&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9){
+      if(p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
         c.globalAlpha=1-view.aim
         const gap=5+view.kick*11+(p.moving>0?3:0)
         for(let i=0;i<4;i++){
@@ -384,7 +465,9 @@ export class HUD {
         }
         dot(c,mx,my,1.4,white);c.globalAlpha=1
       }
+      if(view.scoped)sniperSight(c,w,h,s,p,input)
       if(p.zoom)binoculars(c,w,h,s,p,input,pad)
+      if(tool)toolSight(c,this.app,p,mx,my,h,scale)
       if(this.hit>0&&!p.zoom){
         c.globalAlpha=clamp(this.hit*5,0,1)
         for(const x of [-1,1])for(const y of [-1,1])line(c,mx+x*6,my+y*6,mx+x*12,my+y*12,this.kill?FOE:white,2.5)
@@ -413,8 +496,8 @@ export class HUD {
       const d=clamp(s.danger,0,1)
       for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
       if(settings.fps)text(c,right,78,view.fps+' FPS   '+(view.renderer.software?'CPU  ':'WebGL 2  ')+view.renderer.domElement.width+' × '+view.renderer.domElement.height,white,12,'right',true,true)
-      if(p.hp&&!p.zoom&&s.sync[side].targets.length)syncBanner(c,s.sync[side],mx,pad,s.execution)
-      if(p.hp>0&&!p.zoom&&!p.vault&&!p.melee){
+      if(p.hp&&!p.zoom&&s.sync[side].targets.length)syncBanner(c,s.sync[side],mx,pad,s.execution,tool)
+      if(p.hp>0&&!tool&&!p.zoom&&!p.vault&&!p.melee){
         const interaction=s.nextInteraction(side)
         const command=['busy','needHelp'].includes(interaction?.action)?'':pad?'[A]  ':'[E]  '
         if(treating)reviveBar(c,mx,my+87,treating,'REVIVING '+treating.name.toUpperCase())
@@ -427,8 +510,8 @@ export class HUD {
         else if(s.saved&&s.escort===null)tag(c,mx,my+81,'PRISONER WAITING  /  RETURN TO ESCORT',GOLD,17)
         else if(Math.max(Math.abs(p.x),Math.abs(p.z))>77)tag(c,mx,my+81,'EDGE OF OPERATION AREA',GOLD)
       }
-      if(!input.locked&&!input.unlocked&&!pad)tag(c,mx,my+129,'CLICK TO ENABLE MOUSE LOOK',white,16)
-      if(this.app.waiting)tag(c,mx,my-87,'WAITING FOR SQUAD LEADER',GOLD,20)
+      if(this.app.waiting)tag(c,mx,my-87,'WAITING FOR '+leaders[1-side].toUpperCase(),GOLD,20)
+      else if(!input.locked&&!input.unlocked&&!pad)tag(c,mx,my+129,'CLICK TO ENABLE MOUSE LOOK',white,16)
       if(p.hp===0){
         rect(c,0,0,w,h,'#32121073')
         tag(c,mx,my-39,p.dead?'KILLED IN ACTION':'DOWNED   /   '+secondsLeft(p)+' s',FOE,35)
@@ -439,37 +522,43 @@ export class HUD {
     }
     if(!wheel||w>1220){
       const squad=s.squads[side],orders=s.teams[side]
-      const commands=pad&&!wheel&&!p.zoom&&p.hp>0&&!this.app.waiting
+      const commands=pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting
       const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+groups[group].toUpperCase()
-      text(c,left,h-139,heading,col,18,'left',false,true)
+      text(c,left,h-167,heading,col,18,'left',false,true)
       if(commands){
         const verb=holdOrder(s,side,group)==='follow'?'REGROUP':'HOLD'
-        text(c,left+(compact?191:241),h-139,'↑ FIRE RULE   ↓ '+verb,white,compact?13:14,'right',false,true)
+        text(c,left+(compact?212:254),h-167,'↑ FIRE RULE   ↓ '+verb,white,compact?13:14,'right',false,true)
         const select=settings.cyclePairs?'← →   CYCLE PAIRS':group?'SAME SIDE AGAIN FOR ALL':'← →   SELECT PAIR'
         text(c,left+3,h-15,select,light,13,'left',true,true)
       }
-      for(let j=0;j<2;j++)pairCard(c,left,h-122+j*48,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact,s.time,commands&&!settings.cyclePairs,s.sync[side].assignments)
+      for(let j=0;j<2;j++)pairCard(c,left,h-150+j*62,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact,s.time,commands&&!settings.cyclePairs,s.sync[side].assignments)
       if(net?.connected){
         const other=s.players[1-side]
         const state=other.dead?'KIA':other.hp>0?Math.round(dist(p,other))+' M':'DOWN '+secondsLeft(other)+'s'
-        text(c,left,h-166,leaders[1-side].toUpperCase()+'   ·   '+state+(net.latency?'   '+net.latency+' MS':''),other.hp?side?ALPHA:BRAVO:FOE,14,'left',true,true)
+        text(c,left,h-194,leaders[1-side].toUpperCase()+' · '+kitCode(other)+' · '+state+(net.latency?'   '+net.latency+' MS':''),other.hp?side?ALPHA:BRAVO:FOE,14,'left',true,true)
       }
       this.log.forEach((entry,j)=>{
         c.globalAlpha=clamp(entry.life*2,0,1)
-        text(c,left,h-(net?.connected?196:168)-(this.log.length-1-j)*23,entry.text,white,18,'left',false,true)
+        text(c,left,h-(net?.connected?224:196)-(this.log.length-1-j)*23,entry.text,white,18,'left',false,true)
       })
       c.globalAlpha=1
     }
     if(wheel||p.zoom||p.hp<=0)return
-    const ammo=p.ammo>8?white:FOE
+    const low=p.ammo<=Math.ceil(gun.mag*.25),ammo=low?FOE:white
+    const equipment=TOOLS[kit.tool].name.toUpperCase()
+    const cooldown=p.toolCool>0?'  '+p.toolCool.toFixed(1)+'s':''
+    text(c,right,h-185,ROLES[kit.role].name.toUpperCase()+'  /  '+gun.name.toUpperCase(),white,16,'right',false,true)
+    const shortcut=tool?'':pad?'[ HOLD X ]  ':'[ X ]  '
+    text(c,right,h-162,shortcut+equipment+' ×'+p.charges+cooldown,tool?GOLD:p.charges?col:light,15,'right',false,true)
     text(c,right-58,h-92,String(p.ammo).padStart(2,'0'),ammo,52,'right',false,true)
     text(c,right,h-82,'/ '+p.reserve,light,23,'right',false,true)
     if(p.reload>0){
       text(c,right,h-138,'RELOADING',GOLD,16,'right',false,true)
-      rect(c,right-130,h-125,130,3,'#b0bbb658');rect(c,right-130,h-125,130*(1-p.reload/RELOAD),3,GOLD)
-    }else if(p.ammo<=8)text(c,right,h-134,p.reserve?'RELOAD  ['+(pad?'X':'R')+']':'NO RESERVE',FOE,16,'right',false,true)
+      rect(c,right-130,h-125,130,3,'#b0bbb658');rect(c,right-130,h-125,130*(1-p.reload/gun.reload),3,GOLD)
+    }else if(low&&!tool)text(c,right,h-134,p.reserve?'RELOAD  ['+(pad?'X':'R')+']':'NO RESERVE',FOE,16,'right',false,true)
     text(c,right,h-51,(p.vault?'VAULT':p.melee?'KNIFE':p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND')+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
     for(let j=0;j<10;j++)rect(c,right-141+j*14.4,h-35,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:'#b0bbb658')
+    if(tool)return
     if(pad&&w>680&&!knife&&!p.melee&&!p.vault&&!treating&&!this.app.waiting)padOrders(c,this.app,mx,h,col)
     else if(!pad&&w>835){
       if(input.aiming()){
