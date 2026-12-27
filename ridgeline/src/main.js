@@ -74,7 +74,7 @@ class GhostCommander {
       case 'map':this.mapUI.show();break
       case 'pause':layer.innerHTML=pause(this);break
       case 'debrief':layer.innerHTML=debrief(this);break
-      case 'game':this.view?.budget.resetClock();this.bench.resetInterval();this.input.lock();break
+      case 'game':this.input.keys.clear();this.view?.budget.resetClock();this.bench.resetInterval();this.input.lock();break
     }
   }
   visit(screen){if(screen!==this.screen)this.history.push(this.screen);this.show(screen)}
@@ -108,6 +108,7 @@ class GhostCommander {
   back(){
     if(this.bench.active){this.bench.stop();return}
     if(this.radial?.active){this.radial.back();return}
+    if(this.screen==='game'&&this.input.zoom){this.input.optics(false);return}
     if(this.screen==='online'){this.net.back();return}
     if(this.screen==='editor'){this.editor.back();return}
     if(this.screen==='game'){this.pause();return}
@@ -136,13 +137,29 @@ class GhostCommander {
     this.command('order',this.group,cmd,p||this.target(),queue)
   }
   command(type,...args){
-    if(!this.sim||this.sim.status!=='live')return
+    if(!this.sim||this.sim.status!=='live'||this.waiting)return
     if(this.side===1){this.net?.command(type,args);return}
     if(type==='order')this.sim.order(0,...args)
     if(type==='reload')this.sim.reload(0)
     if(type==='interact')this.sim.interact(0)
+    if(type==='switch')this.sim.switchSoldier(0,...args)
+    if(type==='vault')this.sim.vault(0,...args)
+    if(type==='takedown')this.sim.takedown(0,...args)
+    if(type==='tag')this.sim.tag(0,...args)
   }
-  shotTap(){this.tapFire=true}
+  shotTap(){
+    if(this.input.zoom)this.command('tag',this.input.yaw,this.input.pitch)
+    else this.tapFire=true
+  }
+  checkControl(){
+    const p=this.sim.players[this.side]
+    if(this.input.actor===p.id)return false
+    this.radial.close();this.tapFire=false
+    this.input.heading(p)
+    this.view.kick=0;this.view.walk=0;this.view.aim=0;this.view.crouch=p.crouch?1:0
+    this.hud.hit=0
+    return true
+  }
   start(map,side=0,coop=false,difficulty=this.settings.difficulty){
     this.bench.deployStart()
     try{
@@ -190,22 +207,27 @@ class GhostCommander {
   update(dt,elapsed){
     const sim=this.sim
     if(!sim)return
+    this.checkControl()
     if(this.radial.active)this.radial.frame(dt)
     const active=['game','map'].includes(this.screen)
     if(!active&&(!this.net?.connected||this.screen==='debrief'))return
-    const i=this.input.sample(dt)
+    let i=this.input.sample(dt)
     this.acc+=dt
     const h=1/30
     sim.inputs[this.side]=i
-    const sustainedFire=i.fire
+    let sustainedFire=i.fire
     if(this.acc>=h&&this.tapFire){
-      if(this.screen==='game'&&!this.radial.active&&!this.waiting)i.fire=true
+      if(this.screen==='game'&&!this.radial.active&&!this.waiting&&!i.zoom)i.fire=true
       this.tapFire=false
     }
     while(this.acc>=h){
       if(this.acc<2*h)this.view.remember()
       if(this.net?.connected)this.net.step(h,i)
       else sim.step(h)
+      if(this.checkControl()){
+        i=sim.inputs[this.side]=this.input.sample(0)
+        sustainedFire=false
+      }
       i.fire=sustainedFire
       this.acc-=h
     }

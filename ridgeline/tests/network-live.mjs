@@ -87,7 +87,19 @@ async function direct(){
   await deploy(h,g)
   g.command('order',[1,'hold'])
   await until(()=>h.app.sim.teams[1][0].mode==='hold')
-  console.log('Manual offer, answer, approval, deployment and orders passed.')
+  const host=h.app.sim,guest=g.app.sim
+  g.command('switch',[])
+  await until(()=>host.players[1].name==='Vale')
+  h.sendState()
+  await until(()=>guest.players[1].name==='Vale')
+  const casualty=host.players[1]
+  host.damage(host.guards[0],casualty,0,true)
+  casualty.down=19.97
+  h.step(1/30,neutral());h.step(1/30,neutral())
+  await until(()=>guest.players[1].name==='Knox')
+  assert.equal(guest.units[casualty.id].dead,true)
+  assert.equal(guest.teams[1][0].mode,'hold')
+  console.log('Manual WebRTC approval, deployment, orders, handoffs and death passed.')
 }
 async function broker(){
   const a=client('Oak'),b=client('Ash')

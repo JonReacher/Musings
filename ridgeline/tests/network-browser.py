@@ -147,6 +147,34 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("testGame.sim.teams[1][0].points.length===3 && !testGame.sim.teams[1][0].draft.length")
     print("Invitation, controller code, approval, readiness, launch and shared route planning passed.")
+    # Use the actual keyboard bindings on Bravo. The host must agree about
+    # the new soldier before inputs can affect their position or equipment.
+    def sync_frames():
+        for page in (b, a, b):
+            page.evaluate("advance()")
+            flush(a, b)
+
+    b.keyboard.press("z")
+    flush(a, b)
+    sync_frames()
+    for page in (a, b):
+        assert page.evaluate("testGame.sim.players[1].name==='Vale'")
+    assert b.evaluate("testGame.input.actor===testGame.sim.players[1].id")
+    b.keyboard.press("b")
+    sync_frames()
+    sync_frames()
+    for page in (a, b):
+        assert page.evaluate("testGame.sim.players[1].zoom===3")
+    a.evaluate("""()=>{
+      const s=testGame.sim,casualty=s.players[1]
+      s.damage(s.guards[0],casualty,0,true)
+      casualty.down=19.97
+    }""")
+    sync_frames()
+    for page in (a, b):
+        assert page.evaluate("testGame.sim.players[1].name==='Knox' && testGame.sim.units[6].dead")
+    assert b.evaluate("testGame.input.actor===testGame.sim.players[1].id && !testGame.input.zoom")
+    print("Bravo handoff, binoculars and automatic reassignment after bleed-out passed.")
 
 
 if __name__ == "__main__":

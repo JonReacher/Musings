@@ -3,14 +3,31 @@ import {inflateSync} from 'fflate'
 import compressed from '../assets/alpine-soldier.glb'
 import {decodeUniform,dress,sample,skin} from './rig.js'
 import {height} from './world.js'
+import {Batch} from './mesh.js'
 
 let shared
 export const uniform=()=>shared??=decodeUniform(inflateSync(compressed))
+
+function sheathGeometry(){
+  // Mounted on the outside of the right thigh in the uniform's bind pose.
+  const b=new Batch()
+  b.box(.255,.782,.009,.048,.178,.066,0x31382b,0,0,-.085)
+  b.box(.253,.687,.009,.036,.03,.049,0x202622)
+  for(const y of [.735,.833])b.box(.242,y,.009,.083,.022,.103,0x535743)
+  b.box(.254,.875,.009,.05,.014,.096,0x202425)
+  b.tube(.25,.941,.009,.019,.122,0x3e4435)
+  for(let j=0;j<5;j++)b.tube(.25,.9+.019*j,.009,.02,.006,0x1d231d)
+  b.tube(.25,1.004,.009,.021,.011,0x717366)
+  const g=b.geometry()
+  g.setAttribute('bindPoint',g.attributes.position)
+  return g
+}
 
 // Units share the source vertices, index and three colour schemes. Only
 // visible poses receive a writable buffer, allocated on first use per level.
 export function uniforms(material){
   const rig=uniform(),spark=new T.IcosahedronGeometry(.071)
+  const sheath=sheathGeometry()
   const flare=new T.MeshBasicMaterial({color:0xffb35a})
   const pieces=rig.lods.map((source,i)=>({
     index:new T.BufferAttribute(source.indices,1),
@@ -20,6 +37,8 @@ export function uniforms(material){
   return u=>{
     const root=new T.Group(),muzzle=new T.Mesh(spark,flare)
     root.scale.setScalar(.956);root.add(muzzle);muzzle.visible=false
+    const knife=u.knife?new T.Mesh(sheath,material):null
+    if(knife){knife.matrixAutoUpdate=false;root.add(knife)}
     const makeLevel=level=>{
       const geometry=new T.BufferGeometry()
       const size=rig.lods[level].position.length
@@ -34,7 +53,7 @@ export function uniforms(material){
       return mesh
     }
     const palette=new Float32Array(rig.size)
-    const actor={root,muzzle,rig,palette,from:palette.slice(),upper:palette.slice(),makeLevel,levels:[]}
+    const actor={root,muzzle,knife,rig,palette,from:palette.slice(),upper:palette.slice(),makeLevel,levels:[]}
     resetActor(actor,u.id)
     return actor
   }
@@ -50,7 +69,7 @@ export function resetActor(actor,id){
 const phase=x=>x-Math.floor(x)
 export function animate(actor,u,dt,time,level){
   const {root,muzzle,rig,palette,from,upper}=actor
-  root.position.set(u.x,height(u.x,u.z)+.005,u.z)
+  root.position.set(u.x,height(u.x,u.z)+.005+u.lift,u.z)
   root.rotation.y=-u.yaw
   const live=u.hp>0,speed=u.moving,walking=speed>.14,low=u.crouch
   if(u.flash>0)actor.aimUntil=time+.48
@@ -98,6 +117,14 @@ export function animate(actor,u,dt,time,level){
   const {position,normal}=actor.levels[level].geometry.attributes
   skin(rig.lods[level],palette,position.array,normal.array)
   normal.needsUpdate=position.needsUpdate=true
+  if(actor.knife){
+    actor.knife.visible=level===0&&!u.melee
+    if(actor.knife.visible){
+      const thigh=18*12
+      actor.knife.matrix.set(...palette.subarray(thigh,thigh+12),0,0,0,1)
+      actor.knife.matrixWorldNeedsUpdate=true
+    }
+  }
   muzzle.visible=live&&u.flash>.003
   if(muzzle.visible){
     const [x,y,z]=rig.muzzle,m=palette,b=rig.gun*12

@@ -185,20 +185,23 @@ export class View {
     const started=performance.now()
     this.resize()
     const alive=p.hp>0,motion=this.settings.motion?1:0
-    this.aim=lerp(this.aim,input.aim&&alive&&p.reload<=0?1:0,1-Math.exp(-dt*18))
+    const zoom=alive?p.zoom:0
+    const treating=sim.friendlies.some(u=>u.reviver===p.id)
+    this.aim=lerp(this.aim,input.aim&&alive&&!zoom&&!treating&&!p.melee&&!p.vault&&p.reload<=0?1:0,1-Math.exp(-dt*18))
     this.walk=lerp(this.walk,Math.min(1,p.moving*.28),1-Math.exp(-dt*11))
     this.crouch=lerp(this.crouch,alive?(p.crouch?1:0):1.94,1-Math.exp(-dt*14))
     this.step+=dt*p.moving*2.48
-    const bob=this.walk*(1-this.aim*.82)*motion
+    const bob=this.walk*(1-this.aim*.82)*motion/(zoom||1)
     // Keep the reticle on the firing ray through recoil and stance changes.
     // Recoil and step motion still animate the weapon.
     const previous=this.people[p.id]
-    const interp=input.fire||input.aim||p.flash>0||(previous.prevX-p.x)**2+(previous.prevZ-p.z)**2>.25?1:alpha
+    const interp=zoom||input.fire||input.aim||p.flash>0||(previous.prevX-p.x)**2+(previous.prevZ-p.z)**2>.25?1:alpha
     const px=lerp(previous.prevX,p.x,interp),pz=lerp(previous.prevZ,p.z,interp)
     cam.position.set(px,height(px,pz)+eye(p),pz)
     cam.rotation.set(input.pitch,input.yaw*-1,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
     let fov=lerp(this.settings.fov||67,34,this.aim)
     if(this.w<this.h)fov=Math.min(102,fov+19)
+    if(zoom)fov=360/PI*Math.atan(Math.tan((this.settings.fov||67)*PI/360)/zoom)
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}
     cam.updateMatrixWorld()
     const grassRange=this.renderer.software?28:this.quality==='high'?46:this.quality==='low'?19:32
@@ -213,7 +216,7 @@ export class View {
     // rendering is under pressure, cap model complexity by projected height.
     const scaleByHeight=this.renderer.software&&this.settings.adaptive&&this.budget.factor<.95
     const density=scaleByHeight?Math.min(1,this.canvas.height/540):1
-    const lodScale=Math.min(density,this.quality==='low'?.78:1)*(1+this.aim*.95)
+    const lodScale=Math.min(density,this.quality==='low'?.78:1)*(zoom||1+this.aim*.95)
     const near=((this.renderer.software?6.1:12)*lodScale)**2
     const mid=((this.renderer.software?15:29)*lodScale)**2
     let shadows=0
@@ -225,11 +228,11 @@ export class View {
       const blend=(obj.prevX-u.x)**2+(obj.prevZ-u.z)**2<.25?alpha:1
       const x=lerp(obj.prevX,u.x,blend),z=lerp(obj.prevZ,u.z,blend)
       const y=height(x,z)
-      bounds.center.set(x,y+.83,z)
-      obj.root.visible=u!==p&&range2<112**2&&actorFrustum.intersectsSphere(bounds)
+      bounds.center.set(x,y+.83+u.lift,z)
+      obj.root.visible=u!==p&&range2<(zoom?145:112)**2&&actorFrustum.intersectsSphere(bounds)
       if(obj.root.visible){
         pose(obj,u,dt,this.clock,range2<near?0:range2<mid?1:2)
-        if(blend!==1)obj.root.position.set(x,y+.005,z)
+        if(blend!==1)obj.root.position.set(x,y+.005+u.lift,z)
       }
       // A shadow can still cross the screen after its owner has left it.
       // The bounds include its full length and the slope rotations.
@@ -257,7 +260,7 @@ export class View {
     if(j){this.tracer.attributes.position.needsUpdate=true;this.particles=this.particles.filter(a=>a.ttl>0)}
     this.tracer.setDrawRange(0,2*j)
     positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion)
-    this.gun.visible=alive
+    this.gun.visible=alive&&!zoom&&!treating
     this.kick*=Math.exp(-dt*19)
     this.renderer.info.reset?.()
     this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height)

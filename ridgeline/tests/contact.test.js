@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Mission,neutral,acquire,aimRay,up,eye} from '../src/sim.js'
 import {item,pos,height,diff,dist,bearing,emptyMap,World} from '../src/world.js'
 import {launch,advanceRounds,flight,SPEED} from '../src/ballistics.js'
+import {MAX_HP} from '../src/combat.js'
 import {coverSpot} from '../src/tactics.js'
 
 const dt=1/30
@@ -31,10 +32,10 @@ test('Crate gaps, stacked cover and exposed shoulders use the line through the r
     if(!clear)assert(Math.abs(r.range-3.27)<.01)
     s.random=()=>.5
     s.shoot(0)
-    assert.equal(g.hp,100)
+    assert.equal(g.hp,MAX_HP)
     assert.equal(s.rounds.length,1)
     advanceRounds(s,dt)
-    assert.equal(g.hp,clear?32:100)
+    assert.equal(g.hp,clear?35:MAX_HP)
     assert.equal(s.stats.hits,Number(clear))
     assert.equal(s.events.filter(e=>e.type==='impact').length,1)
   }
@@ -71,7 +72,7 @@ test('Rifle travel, drop, moving targets and swept wall impacts share one physic
     launch(s,p,p.yaw,p.pitch)
     const ticks=Math.ceil(range/SPEED/dt)
     for(let i=0;i<ticks;i++){
-      assert.equal(g.hp,100)
+      assert.equal(g.hp,MAX_HP)
       assert.equal(s.rounds.length,1)
       g.previous=pos(g.x,g.z);g.x+=4*dt
       advanceRounds(s,dt)
@@ -87,18 +88,28 @@ test('Rifle travel, drop, moving targets and swept wall impacts share one physic
   assert.equal(fire(25,0,true),0)
 })
 
-test('A shot resolves the nearest enemy once and cannot injure a friendly or the scout',()=>{
+test('A round hits the nearest soldier once, leaves the scout safe and keeps its original shooter after a switch',()=>{
   const s=field(item('guard',0,-7),item('guard',0,-2))
-  const p=s.players[0]
+  const p=s.players[0],a=s.squads[0][0]
   Object.assign(p,pos(0,6))
-  Object.assign(s.squads[0][0],pos(0,3))
+  Object.assign(a,pos(0,3),{crouch:false})
   Object.assign(s.prisoner,pos(0,1))
   aim(p,s.guards[1],1.13)
-  launch(s,p,p.yaw,p.pitch);advanceRounds(s,dt);advanceRounds(s,dt)
-  assert.deepEqual(s.guards.map(g=>g.hp),[100,32])
-  assert.equal(s.prisoner.hp,100)
-  assert.equal(s.squads[0][0].hp,100)
+  launch(s,p,p.yaw,p.pitch)
+  assert.ok(s.switchSoldier(0,a.id))
+  advanceRounds(s,dt);advanceRounds(s,dt)
+  assert.deepEqual(s.guards.map(g=>g.hp),[MAX_HP,MAX_HP])
+  assert(a.hp<MAX_HP)
+  assert.equal(s.stats.hits,0)
   assert.equal(s.events.filter(e=>e.type==='damage').length,1)
+  Object.assign(a,pos(5,3))
+  assert.ok(s.switchSoldier(0,p.id))
+  launch(s,p,p.yaw,p.pitch)
+  s.switchSoldier(0,s.squads[0][1].id)
+  advanceRounds(s,dt)
+  assert.deepEqual(s.guards.map(g=>g.hp),[MAX_HP,35])
+  assert.equal(s.prisoner.hp,MAX_HP)
+  assert.equal(s.stats.hits,1)
 })
 
 test('An engaged guard must turn, reacquire, and settle after switching targets or losing sight',()=>{
@@ -172,7 +183,7 @@ test('A near miss can move a follower to cover. Hold, Watch and directed moves t
   s.order(0,1,'follow')
   aim(g,pos(4.5,-1.5),1.1)
   launch(s,g,g.yaw,g.pitch);advanceRounds(s,dt)
-  assert(a.stress>0&&a.hp===100)
+  assert(a.stress>0&&a.hp===MAX_HP)
   s.squadAI(0,dt,true)
   assert(a.shelter)
   for(const cmd of ['hold','watch','move','slip','push']){

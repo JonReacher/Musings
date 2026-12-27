@@ -96,7 +96,7 @@ def test_commands(p):
     assert js('g.layout.contact[5]') == 'flankL'
     click('[data-do=wh-default]')
     assert js('g.layout.contact[5]') == 'return'
-    poll([], [0,0,1,0])
+    poll([], [1,0,0,0])
     assert js('g.wheelEditor.slot') == 2
     pad(3)
     assert js('g.wheelEditor.page') == 'formation'
@@ -146,8 +146,8 @@ def test_commands(p):
     assert js('g.screen') == 'game'
     js("g.order('route',{x:-6,z:60})")
     poll([4])
-    poll([4], [0,0,0,1])
-    poll([], [0,0,0,1])
+    poll([4], [0,1,0,0])
+    poll([], [0,1,0,0])
     assert js('!g.radial.active && g.sim.teams[0][0].mode==="move" && !g.sim.teams[0][0].draft.length')
     pad(4)
     pad(15)

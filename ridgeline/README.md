@@ -29,6 +29,16 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 **Lead moving targets.** Rounds travel at 800 m/s and drop under gravity. At 100 m, a guard running across your view at 4 m/s moves half a metre before a round arrives. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
 
+**Surviving contact.** Soldiers have 60 HP and no passive healing. Carbine body hits deal 25 damage within 8 m, falling to 14 at 50 m and beyond. Three close hits or five distant hits put a full-health soldier down. Friendly fire counts. Headshots kill guards instantly and down friendly soldiers, including either player. Difficulty changes enemy perception and accuracy.
+
+**Switching and reviving.** Tap Y or press Z to cycle through your standing soldiers, even while down. You can also press 4–7 for the four current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Health, ammo and position stay with each soldier. The pair keeps its orders.
+
+A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. The squad sends a medic for a downed leader when it can. Use **Coordination → Medic** to send someone to another casualty. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
+
+**Recon and stealth.** Use binoculars to tag visible guards for both squads for 25 seconds. Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall or fence with room to land.
+
+**Protect the scout.** A nearby alerted guard with a clear shot can kill the captive after 12 seconds. Once the scout is free, the warning period drops to 6 seconds. Leaving them waiting in sight of a guard or moving more than 12 m away can also put them at risk. Watch the countdown and the marked guard. Suppression buys time. Break their line of sight, free the captive or stop the guard before time runs out.
+
 ### Controls
 
 | Action | Mouse and keyboard | Xbox |
@@ -36,17 +46,24 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 | Move and look | WASD and mouse | Left and right sticks |
 | Aim and fire | Right and left click | LT and RT |
 | Crouch and sprint | C and Shift | B and press LS |
-| Reload and interact | R and E | X and A |
+| Reload and interact with scout | R and E | X and A |
+| Revive nearby casualty | Hold E for 5 s | Hold A for 5 s |
+| Switch soldier | Z or 4–7 | Tap Y |
+| Vault low wall or fence | Space | A near a wall |
+| Stealth takedown | V | Press RS |
+| Raise or stow binoculars | B | D-pad up to toggle, B to stow |
+| Zoom 3×, 6× or 9× | Scroll or right click | Tap LT |
+| Tag in binoculars | Left click or F | RT or RB |
 | Orders | Q | LB |
 | All four, pair 1 or pair 2 | 1, 2, 3 | D-pad left or right |
 | Hold or follow | H | D-pad down |
-| Change fire rule | T | D-pad up |
+| Change fire rule | T | D-pad up on map or Engagement wheel |
 | Mark | F | RB |
-| Map | Tab | View |
-| Execute staged orders | G | Y |
+| Open or close map | Tab or M | View, B to close |
+| Execute staged orders | G | Hold Y in the field |
 | Pause or field menu | Esc or P | Menu |
 
-Aim first, hold the wheel button, point with the mouse or right stick, then release. A tap keeps the wheel open. Use R or Y to cycle pages. Switch pairs with the scroll wheel or D-pad. Use the Command Wheel menu to assign any order to any slot, swap by dragging, or apply a preset. Each browser stores its own layout.
+Aim first, hold the wheel button, point with the mouse or **left stick**, then release. A tap keeps the wheel open. Confirm with a click or A. Use R or Y to cycle pages and right click or B to go back one level. Switch pairs with the scroll wheel or D-pad. Use the Command Wheel menu to assign any order to any slot, swap by dragging, or apply a preset. Each browser stores its own layout.
 
 ### Plan a route
 

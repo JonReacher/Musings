@@ -1,7 +1,7 @@
 import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
 import {neutral} from './sim.js'
-import {sector} from './orders.js'
+import {OPTICS} from './combat.js'
 import {hints,padStatus} from './menu.js'
 import {readPad} from './gamepad.js'
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyQ','Tab','KeyM','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ControlLeft','ControlRight'])
@@ -9,6 +9,7 @@ export class Controls{
   constructor(app){
     this.app=app;this.keys=new Set();this.yaw=0;this.pitch=0;this.mouseX=0;this.mouseY=0
     this.crouch=false;this.locked=false;this.was=[];this.padIndex=null
+    this.zoom=0;this.reviveId=null
     this.resetPad()
     this.mouseFire=false;this.mouseAim=false;this.drag=null;this.unlocked=false
     window.addEventListener('keydown',e=>this.keyDown(e))
@@ -29,6 +30,7 @@ export class Controls{
     window.addEventListener('contextmenu',e=>{if(['game','map','editor'].includes(app.screen))e.preventDefault()})
     window.addEventListener('wheel',e=>{
       if(app.radial?.active){app.groupBy(Math.sign(e.deltaY));e.preventDefault()}
+      else if(app.screen==='game'&&this.zoom){this.magnify(-Math.sign(e.deltaY));e.preventDefault()}
       else if(app.screen==='map'&&e.target.closest?.('.tm-chart')){app.mapUI.cycle(Math.sign(e.deltaY));e.preventDefault()}
     },{passive:false})
     window.addEventListener('blur',()=>{
@@ -46,10 +48,11 @@ export class Controls{
   }
   resetPad(){
     this.padSprint=false;this.sticks=[0,0,0,0];this.padButtons=[]
-    this.padWait=0;this.padDir=''
+    this.padWait=0;this.padDir='';this.yHeld=null;this.lsActive=false
   }
   reset(){
     this.keys.clear();this.mouseFire=false;this.mouseAim=false;this.drag=null
+    this.zoom=0;this.reviveId=null
     this.mouseX=this.mouseY=0;this.resetPad()
   }
   suspend(){
@@ -75,7 +78,32 @@ export class Controls{
       }
     }else this.updatePadStatus()
   }
-  heading(p){this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch;this.reset()}
+  heading(p){
+    this.actor=p.id;this.yaw=p.yaw;this.pitch=p.pitch;this.crouch=p.crouch
+    this.fireBlocked=!!this.padButtons[7];this.reset()
+  }
+  optics(on){
+    const p=this.app.sim.players[this.app.side]
+    if(on&&(p.hp<=0||p.vault||p.melee))return
+    this.zoom=on?OPTICS[0]:0;this.padSprint=false
+    this.mouseFire=false;this.mouseAim=false;this.app.tapFire=false;this.reviveId=null
+    if(this.padButtons[7])this.fireBlocked=true
+    this.app.sound.tick()
+  }
+  magnify(direction){
+    if(!this.zoom)return
+    const n=OPTICS.indexOf(this.zoom)
+    this.zoom=OPTICS[direction==null?(n+1)%OPTICS.length:clamp(n+direction,0,OPTICS.length-1)]
+    this.app.sound.tick()
+  }
+  interact(vault=false){
+    const app=this.app,action=app.sim.nextInteraction(app.side)
+    if(this.zoom||app.waiting)return
+    if(action?.action==='revive'){
+      this.reviveId=action.u.id;this.padSprint=false
+    }else if(!action&&vault)app.command('vault',this.yaw)
+    else app.command('interact')
+  }
   lock(force=false){
     if(this.locked||this.app.pad||this.unlocked&&!force)return
     if(!force&&navigator.userActivation&&!navigator.userActivation.isActive)return
@@ -141,9 +169,11 @@ export class Controls{
       }
       return
     }
-    if(movement.has(code)||code.startsWith('Key')||code.startsWith('Digit'))e.preventDefault()
+    if(movement.has(code)||code==='Enter'||code.startsWith('Key')||code.startsWith('Digit'))e.preventDefault()
     if(e.repeat)return
-    if(!app.radial?.active||code!=='Space')this.keys.add(code)
+    // Map and wheel shortcuts must not turn into movement or a held shot
+    // when the overlay closes before the corresponding key is released.
+    if(live&&!app.radial?.active||code==='ShiftLeft'||code==='ShiftRight')this.keys.add(code)
     if(/^Digit[123]$/.test(code)){app.setGroup(+code.at(-1)-1);return}
     if(code==='KeyQ'){app.radial.toggle('key');return}
     if(app.radial?.active){
@@ -164,18 +194,25 @@ export class Controls{
       if(code==='Space'||code==='Enter'){e.preventDefault();app.mapUI.issue(e.shiftKey)}
       return
     }
+    if(code==='KeyZ'){app.command('switch');return}
+    if(/^Digit[4-7]$/.test(code)){app.command('switch',app.sim.squads[app.side][+code.at(-1)-4].id);return}
     if(code==='KeyC'||code==='ControlLeft'||code==='ControlRight')this.crouch=!this.crouch
-    if(code==='KeyR')app.command('reload')
-    if(code==='KeyE')app.command('interact')
+    if(code==='KeyB')this.optics(!this.zoom)
+    if(code==='KeyR'&&!this.zoom)app.command('reload')
+    if(code==='KeyE')this.interact()
+    if(code==='Space'&&!this.zoom)app.command('vault',this.yaw)
+    if(code==='KeyV'&&!this.zoom)app.command('takedown',this.yaw)
+    if(code==='Enter')app.shotTap()
     if(code==='KeyH')app.hold()
     if(code==='KeyT')app.order('roe')
     if(code==='KeyG')app.order('go')
-    if(code==='KeyF')app.order('mark')
+    if(code==='KeyF')this.zoom?app.shotTap():app.order('mark')
     if(code==='KeyP')app.pause()
     if(code==='KeyL')this.lock(true)
   }
   keyUp(e){
     this.keys.delete(e.code)
+    if(e.code==='KeyE')this.reviveId=null
     if(e.code==='KeyQ')this.app.radial?.release('key')
   }
   down(e){
@@ -194,9 +231,11 @@ export class Controls{
     e.preventDefault()
     if(e.button===0){
       if(this.unlocked)this.drag={x:e.clientX,y:e.clientY,travel:0}
-      else{this.mouseFire=true;app.shotTap()}
-    }else if(e.button===2)this.mouseAim=true
-    else if(e.button===1)app.order('mark')
+      else{this.mouseFire=!this.zoom;app.shotTap()}
+    }else if(e.button===2){
+      if(this.zoom)this.magnify()
+      else this.mouseAim=true
+    }else if(e.button===1)this.zoom?app.shotTap():app.order('mark')
   }
   up(e){
     if(e.button===0){
@@ -214,7 +253,7 @@ export class Controls{
     if(this.drag){x=e.clientX-this.drag.x;y=e.clientY-this.drag.y;this.drag.x=e.clientX;this.drag.y=e.clientY;this.drag.travel+=Math.abs(x)+Math.abs(y)}
     if(Math.abs(x)>1200||Math.abs(y)>1200)return
     this.mouseX=clamp(this.mouseX+x,-70,70);this.mouseY=clamp(this.mouseY+y,-70,70)
-    const gain=.00218*app.settings.sens*(this.mouseAim?.52:1)
+    const gain=.00218*app.settings.sens*(this.zoom?1/this.zoom:this.mouseAim?.52:1)
     this.look(x*gain,-y*gain)
   }
   look(x,y){
@@ -223,16 +262,24 @@ export class Controls{
   sample(dt){
     const i=neutral(),k=code=>Number(this.keys.has(code))
     const app=this.app,live=app.screen==='game'&&!app.radial?.active&&!app.waiting
-    if(live){
+    const down=app.sim?.players[app.side].hp<=0
+    if(down){
+      this.zoom=0;this.reviveId=null;this.mouseFire=false;this.keys.delete('Enter')
+      app.tapFire=false
+    }
+    if(live&&!down){
       const [x,z,h,v]=this.sticks
       const p=this.padButtons
       i.x=clamp(k('KeyD')-k('KeyA')+x,-1,1)
       i.z=clamp(k('KeyW')-k('KeyS')-z,-1,1)
-      i.fire=!!(this.mouseFire||k('Space')||p[7]&&!this.fireBlocked);i.aim=!!(this.mouseAim||p[6])
+      i.zoom=this.zoom
+      i.fire=!i.zoom&&!!(this.mouseFire||k('Enter')||p[7]&&!this.fireBlocked)
+      i.aim=!i.zoom&&!!(this.mouseAim||p[6]&&!this.aimBlocked)
+      if(this.reviveId!=null&&(k('KeyE')||p[0]))i.revive=this.reviveId
       if(i.z<.1)this.padSprint=false
       else if(p[10])this.padSprint=true
       i.sprint=!!(k('ShiftLeft')||k('ShiftRight')||this.padSprint)
-      const gain=(i.aim?.48:1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
+      const gain=(i.zoom?1/i.zoom:i.aim?.48:1)*dt,turn=n=>n*Math.abs(n)*.76+n*.24
       this.look((turn(h)*2.83*app.settings.pad+(k('ArrowRight')-k('ArrowLeft'))*1.95)*gain,
         (-turn(v)*2.24*app.settings.pad+(k('ArrowUp')-k('ArrowDown'))*1.3)*gain)
     }
@@ -319,9 +366,18 @@ export class Controls{
     // A trigger or stick used in a menu must return to rest before it can
     // fire or turn the player, including the frame that closes the wheel.
     const inField=live&&!app.radial?.active&&!app.waiting
-    this.fireBlocked=b[7]&&(!inField||this.fireBlocked)
+    const canAct=inField&&app.sim?.players[app.side].hp>0
+    this.fireBlocked=b[7]&&(!canAct||this.zoom>0||this.fireBlocked)
+    this.aimBlocked=b[6]&&(!canAct||this.zoom>0||this.aimBlocked)
+    const wasMoving=this.lsActive
+    this.lsActive=Math.hypot(axes[0],axes[1])>.29
     this.lookBlocked=Math.hypot(axes[2],axes[3])>.1&&(!inField||this.lookBlocked)
-    this.padButtons=b;this.sticks=this.lookBlocked?[axes[0],axes[1],0,0]:axes
+    this.moveBlocked=Math.hypot(axes[0],axes[1])>.1&&(!inField||this.moveBlocked)
+    this.padButtons=b
+    this.sticks=[this.moveBlocked?0:axes[0],this.moveBlocked?0:axes[1],
+      this.lookBlocked?0:axes[2],this.lookBlocked?0:axes[3]]
+    if(off(0))this.reviveId=null
+    if(!inField)this.yHeld=null
     if((live||map)&&press(9))app.pause()
     else if(app.radial?.active){
       if(press(1))app.radial.back()
@@ -329,32 +385,45 @@ export class Controls{
       else if(press(14)||press(15))app.groupBy(press(14)?-1:1)
       else if(press(2))app.radial.configure()
       else{
-        if(app.pad)app.radial.stick(axes[2],axes[3])
+        if(app.pad)app.radial.stick(axes[0],axes[1])
         if(press(0)||press(4))app.radial.choose()
         if(off(4))app.radial.release('pad')
       }
     }else if(live||map){
       if(press(8)||map&&press(1))app.toggleMap()
       else if(press(4)){
-        app.radial.toggle('pad')
-        app.radial.stick(axes[2],axes[3])
+        app.radial.toggle('pad',wasMoving)
+        app.radial.stick(axes[0],axes[1])
       }
       else{
         if(press(14)||press(15))app.groupBy(press(14)?-1:1)
-        if(press(5))app.order('mark')
-        if(press(12))app.order('roe')
+        if(press(5))this.zoom?app.shotTap():app.order('mark')
         if(press(13))app.hold()
         if(map){
+          if(press(12))app.order('roe')
           app.mapUI.move(axes,dt)
           if(press(10))app.order('moveRoute')
           if(press(0)||press(2))app.mapUI.issue(press(2))
           if(press(3))app.mapUI.cycle(1)
         }else{
-          if(press(1))this.crouch=!this.crouch
-          if(press(0))app.command('interact')
-          if(press(2))app.command('reload')
-          if(press(3))app.order('go')
-          if(press(7)&&!this.fireBlocked)app.shotTap()
+          if(!canAct){this.zoom=0;this.reviveId=null}
+          else if(press(12))this.optics(!this.zoom)
+          else if(this.zoom){
+            if(press(1))this.optics(false)
+            else if(press(6))this.magnify()
+            else if(press(7))app.shotTap()
+          }else{
+            if(press(1))this.crouch=!this.crouch
+            if(press(0))this.interact(true)
+            if(press(2))app.command('reload')
+            if(press(11))app.command('takedown',this.yaw)
+            if(press(7)&&!this.fireBlocked)app.shotTap()
+          }
+          if(press(3))this.yHeld=0
+          if(this.yHeld!=null){
+            if(off(3)){app.command('switch');this.yHeld=null}
+            else if((this.yHeld+=dt)>=.5){app.order('go');this.yHeld=null}
+          }
         }
       }
     }else if(app.screen==='layout'&&app.wheelEditor.pad?.(axes,b,press,off,dt)){
@@ -366,7 +435,6 @@ export class Controls{
       if(press(1)||press(9)&&app.screen==='pause')app.back()
       else if(press(0))this.pressNav()
       else if(press(3)&&app.screen==='menu')app.action('controls')
-      else if(app.screen==='layout'&&Math.hypot(axes[2],axes[3])>.5)app.wheelEditor.padPick(sector(axes[2],axes[3]))
       else{
         if(axes[3])$('#screen').scrollTop+=axes[3]*dt*800
         const d=b[12]||axes[1]<-.58?'Up':b[13]||axes[1]>.58?'Down':b[14]||axes[0]<-.58?'Left':b[15]||axes[0]>.58?'Right':''

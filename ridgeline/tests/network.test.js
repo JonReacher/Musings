@@ -171,6 +171,110 @@ test('online commands include synchronized execution across both leaders and spl
   }
 })
 
+test('host and guest switch only within their own squad and old inputs cannot move the new leader',t=>{
+  const [h,g]=deploy(t),s=h.app.sim
+  const alpha=s.players[0],bravo=s.players[1],vale=s.squads[1][0]
+  s.order(0,0,'hold');s.order(1,0,'hold')
+  vale.ammo=7;vale.hp=33
+  const start={x:vale.x,z:vale.z}
+  g.command('switch',[alpha.id])
+  assert.equal(s.players[1],bravo)
+  g.step(dt,{...neutral(),x:1,fire:true})
+  g.command('switch',[vale.id])
+  s.switchSoldier(0)
+  ticks(h,g,2,{...neutral(),z:1,fire:true})
+  assert.equal(g.replica.pending.length,0)
+  assert.equal(dist(start,vale),0)
+  for(const n of [h,g]){
+    const {players,squads,stats}=n.app.sim
+    assert.deepEqual(players.map(p=>p.name),['Vega','Vale'])
+    assert.deepEqual(squads.map(a=>a[0].name),['Alpha','Bravo'])
+    assert.equal(players[1].ammo,7);assert.equal(players[1].hp,33)
+    assert.equal(stats.shots,0)
+  }
+  s.damage(alpha,vale,60)
+  vale.down=19.95
+  ticks(h,g,2)
+  for(const n of [h,g]){
+    assert.equal(n.app.sim.players[1].name,'Knox')
+    assert.equal(n.app.sim.units[vale.id].dead,true)
+    assert.equal(n.app.sim.units[vale.id].down,20)
+  }
+  g.destroy()
+  const back=join(t,h)
+  h.accept();back.setReady();h.start()
+  assert.equal(back.app.sim.players[1].name,'Knox')
+  assert.equal(back.app.sim.squads[1][0].name,'Bravo')
+  assert.equal(back.app.sim.units[vale.id].dead,true)
+})
+
+test('Bravo can revive a downed Alpha soldier, but releasing the button restarts the five seconds',t=>{
+  const [h,g]=deploy(t),s=h.app.sim
+  const a=s.squads[0][0],p=s.players[1]
+  s.order(0,0,'hold')
+  Object.assign(a,{x:p.x,z:p.z-1})
+  s.damage(p,a,60)
+  const aid={...neutral(),revive:a.id}
+  ticks(h,g,60,aid)
+  const local=g.app.sim.units[a.id]
+  assert.equal(local.reviver,p.id);assert.equal(local.revive,2)
+  ticks(h,g,2)
+  assert.equal(local.reviver,null);assert.equal(local.revive,0)
+  ticks(h,g,148,aid)
+  assert.equal(local.hp,0);assert.ok(local.revive>4.9)
+  ticks(h,g,2,aid)
+  for(const n of [h,g]){
+    assert.equal(n.app.sim.units[a.id].hp,60)
+    assert.equal(n.app.sim.stats.revives,1)
+  }
+})
+
+test('Bravo sees vault motion, binocular tags and the silent knife result',t=>{
+  const map=emptyMap()
+  map.items.push(item('wall',12,55),item('guard',12,42))
+  const [h,g]=deploy(t,map),s=h.app.sim
+  const p=s.players[1],guard=s.guards[0]
+  g.command('order',[0,'hold'])
+  g.command('vault',[0])
+  ticks(h,g,10)
+  const guest=g.app.sim,peer=guest.players[1]
+  assert.equal(guest.teams[1][1].mode,'hold')
+  assert.ok(p.vault&&peer.vault&&peer.lift>1)
+  ticks(h,g,14)
+  assert.ok(!peer.vault&&!p.vault&&p.z<55)
+  assert.ok(dist(peer,p)<.03)
+  const optics={...neutral(),zoom:9,pitch:Math.atan2(up(guard)-up(p),dist(guard,p))}
+  ticks(h,g,4,optics)
+  g.command('tag',[0,optics.pitch])
+  ticks(h,g,2,optics)
+  assert.equal(peer.zoom,9);assert.ok(guest.guards[0].known>24);assert.ok(guest.guards[0].tagged)
+  Object.assign(p,{x:12,z:43.6})
+  ticks(h,g,2,{...neutral(),crouch:true})
+  g.command('takedown',[0])
+  ticks(h,g,2)
+  assert.ok(peer.melee>0)
+  for(const n of [h,g]){
+    assert.equal(n.app.sim.guards[0].dead,true)
+    assert.equal(n.app.sim.stats.takedowns,1);assert.equal(n.app.sim.stats.shots,0)
+  }
+})
+
+test('both clients receive the threat, prisoner death and final loss',t=>{
+  const map=emptyMap()
+  map.items.push(item('guard',2,-9))
+  const [h,g]=deploy(t,map)
+  h.app.sim.saved=true
+  ticks(h,g,30)
+  const s=g.app.sim
+  assert.equal(s.execution.id,s.guards[0].id);assert.equal(s.execution.remaining,5)
+  h.app.sim.guards[0].stress=.8
+  ticks(h,g,12)
+  assert.ok(s.execution.pinned);assert.equal(s.execution.remaining,5)
+  ticks(h,g,14);assert.equal(s.execution.pinned,false)
+  ticks(h,g,152)
+  assert.equal(s.prisoner.dead,true);assert.equal(s.status,'lost');assert.equal(s.execution,null)
+})
+
 test('the host owns shots, ammo, reloads and casualties while Bravo predicts immediate feedback',t=>{
   const [h,g]=deploy(t)
   g.step(dt,{...neutral(),fire:true})
@@ -311,6 +415,20 @@ test('a burst of delayed movement does not discard a tap or repeat a released tr
   assert.equal(h.app.sim.inputs[1].fire,false)
 })
 
+test('an overflowing queue cannot carry a shot into the soldier selected after the tap',t=>{
+  const [h,g]=deploy(t)
+  g.step(dt,{...neutral(),fire:true})
+  g.command('switch',[])
+  h.sendState()
+  assert.equal(g.app.sim.players[1].name,'Vale')
+  for(let i=0;i<14;i++)g.step(dt,neutral())
+  for(let i=0;i<18;i++)h.step(dt,neutral())
+  for(const n of [h,g]){
+    assert.equal(n.app.sim.stats.shots,0)
+    assert.equal(n.app.sim.players[1].ammo,30)
+  }
+})
+
 test('a custom map cannot bypass editor validation during the transfer',t=>{
   const h=create(t,'host','Birch'),g=join(t,h)
   h.map.items=h.map.items.filter(o=>o.k!=='prisoner')
@@ -335,7 +453,7 @@ test('Guest sees one predicted shot and exactly one later impact and hit from th
   ticks(host,guest,7)
   assert.equal(g.rounds.length,0)
   assert.equal(g.stats.hits,1)
-  assert.equal(g.guards[0].hp,32)
+  assert.equal(g.guards[0].hp,46)
   for(const type of ['shot','impact','damage'])assert.equal(g.events.filter(e=>e.type===type).length,1,type)
   assert.equal(g.events.find(e=>e.type==='damage').by,p.id)
 })
