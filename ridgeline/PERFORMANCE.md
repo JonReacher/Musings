@@ -2,7 +2,23 @@
 
 The built-in v0.6 benchmark runs the same First Light rescue with five carbines on every device. Saved role preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
-## Field character performance
+## Field characters with v0.6 squad setup
+
+The 27 December 2026 follow-up compares **squad setup → squad setup with field characters**. Both builds include the graphics updates in #88 and #89. The test used the packaged game files from `23e1f54` (#90) and `5ad1262` with a 1920 × 1080 viewport. These 12 runs are separate from the 22 runs against the original graphics update below.
+
+| Test | Average FPS | Moving or aiming FPS | Slowest 10 s FPS | Frame p95, ms | Median pixels |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| High · Fast, default adaptive | 49.79 → 50.50 | 47.93 → 48.73 | 46.13 → 48.26 | 28.5 → 29.4 | 1,115,136 → 1,016,064 |
+| High · Fast, fixed 1920 × 1080 | 36.67 → 35.38 | 33.61 → 32.84 | 31.92 → 31.25 | 40.8 → 43.4 | 2,073,600 → 2,073,600 |
+| Balanced, Automatic, adaptive | 56.69 → 56.66 | 54.40 → 54.50 | 54.41 → 54.35 | 25.1 → 25.1 | 400,363 → 379,302 |
+
+With the new characters, default average FPS was 1.4% higher. The mean of the two median pixel counts was 8.9% lower. At fixed 1080p, average FPS was 3.5% lower and the slowest ten-second window across both character runs averaged 30.99 FPS. None of the 12 runs had a one-second stall.
+
+Balanced averaged 56.66 FPS with the new characters and 56.69 FPS on #90. The mean of the two median pixel counts was 5.3% lower with the new characters. Each build recorded one 16.8 ms and one 33.3 ms 95th-percentile frame interval. The table shows the mean of those two readings.
+
+All 12 runs rescued the scout at 31.00 seconds and extracted at 58.57 seconds. Each software setting used two fresh browsers per build, reversing the order on the second pass. These measurements use the same host, Chromium version, WebAssembly SIMD renderer and calculation method as the graphics comparison. To reproduce them, substitute the v0.6 revisions above in the commands below.
+
+## Field characters on the merged graphics update
 
 Each pair shows **graphics update → field characters**. The 27 December 2026 comparison used the packaged `ridgeline/index.html` from `8967f28` (#89, including #88) and `82413e7`. Both ran the built-in 60-second First Light rescue at Scout difficulty in Chromium 156 on the same Linux host with a four-core CPU quota. The viewport was 1920 × 1080 except for the 1920 × 974 laptop test. Both builds used device scale 1, a 67° field of view and head motion.
 
