@@ -43,6 +43,7 @@ class GhostCommander {
     window.addEventListener('pointerdown',()=>this.sound.start(),{once:true})
     window.addEventListener('keydown',()=>this.sound.start(),{once:true})
     document.addEventListener('fullscreenchange',()=>{if(this.screen==='menu')this.show('menu')})
+    document.addEventListener('visibilitychange',()=>this.view?.budget.resetClock())
     window.addEventListener('pagehide',()=>this.net?.destroy())
     this.bench=new Benchmark(this)
     this.show('menu')

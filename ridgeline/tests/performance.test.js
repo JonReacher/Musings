@@ -3,6 +3,32 @@ import assert from 'node:assert/strict'
 import {FrameBudget,emulated,renderScale,pixels} from '../src/performance.js'
 
 const settings={quality:'medium',backend:'auto',adaptive:true}
+test('adaptive WebGL reduces work while a named GPU recovers from startup stalls',()=>{
+  const b=new FrameBudget(true)
+  for(const t of [0,.33,.41])assert.equal(b.sample(t,2,settings,false),false)
+  assert.equal(b.factor,.65)
+  for(let i=0;i<150;i++)assert.equal(b.sample(1/60,2,settings,false),false)
+  assert(b.factor>.65)
+  b.reset()
+  for(const t of [0,.31,.32,.33])assert.equal(b.sample(t,2,settings,false),false)
+  assert.equal(b.sample(.34,2,settings,false),true)
+  b.reset()
+  for(const t of [0,.05,.05,.05,.05])assert.equal(b.sample(t,2,settings,false),false)
+  assert.equal(b.factor,.78)
+  b.reset()
+  for(let i=0;i<10;i++)assert.equal(b.sample(.4,4,{...settings,backend:'gpu',adaptive:false},false),false)
+  assert.equal(b.factor,1)
+})
+test('software adapts to sustained missed frames quickly but ignores one expensive upload',()=>{
+  const b=new FrameBudget()
+  b.sample(0,0,settings,true)
+  b.sample(.17,150,settings,true)
+  for(let i=0;i<7;i++)b.sample(1/60,10,settings,true)
+  assert.equal(b.factor,1)
+  b.resetClock()
+  for(let i=0;i<7;i++)b.sample(1/30,21,settings,true)
+  assert(b.factor<1)
+})
 test('recognizes emulation without blacklisting ordinary integrated GPUs or masked names',()=>{
   for(const name of ['ANGLE, SwiftShader Device (Subzero)','Mesa llvmpipe','lavapipe','softpipe','swrast',
     'Microsoft Basic Render Driver','D3D11 WARP','Software Rasterizer'])assert.ok(emulated(name),name)

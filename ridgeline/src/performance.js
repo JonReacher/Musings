@@ -18,14 +18,14 @@ export function renderScale(width,height,dpr,budget,factor){
 // A steady 20 ms workload can produce a mix of 16.7 and 33.3 ms intervals.
 // Use time over a window, plus draw time on the synchronous CPU path.
 export class FrameBudget {
-  constructor(){this.reset()}
+  constructor(namedGPU=false){this.namedGPU=namedGPU;this.reset()}
   reset(){
     this.factor=1
     this.resetClock()
   }
   resetClock(){
-    this.frames=0;this.time=0;this.work=0;this.fastWindows=0
-    this.stalls=0;this.slow=0;this.overloaded=0;this.warm=true
+    this.frames=0;this.time=0;this.work=0;this.fastWindows=0;this.expensive=0
+    this.stalls=0;this.slow=0;this.late=0;this.overloaded=0;this.warm=true
   }
   sample(seconds,renderMs,settings,software,hasWasm=true){
     if(!settings.adaptive)this.factor=1
@@ -39,20 +39,30 @@ export class FrameBudget {
     if(canSwitch){
       this.stalls=seconds>.25?this.stalls+1:0
       this.slow=seconds>.085?this.slow+1:0
-      if(this.stalls>=2||this.slow>=6)return true
+      this.late=seconds>.038?this.late+1:0
+      // Expensive first uploads can queue several slow presents. Try a
+      // smaller framebuffer before abandoning an otherwise usable GPU.
+      // Keep the short escape for a masked, CPU-emulated WebGL context.
+      if(this.stalls>=(settings.adaptive&&this.namedGPU?4:2)||this.slow>=6)return true
+      if(settings.adaptive&&this.factor>.65&&(this.slow===2||this.late===4)){
+        this.factor=this.slow>=2?.65:Math.max(.65,this.factor-.22)
+        this.frames=this.time=this.work=this.fastWindows=0
+        return false
+      }
     }
     if(!settings.adaptive&&!canSwitch)return false
     this.frames++
     this.time+=Math.min(.12,seconds)
     this.work+=Math.min(100,renderMs)
-    // For a moving view that's already missing 30 Hz, spend no more than a
-    // handful of expensive frames at the old size. An isolated stall can't
-    // trigger this shortcut. Recovery uses the longer, normal windows.
-    const heavy=software&&this.work/this.frames>27&&this.time/this.frames>.034
+    // Downscale early only if both CPU work and presentation are slow.
+    // One expensive upload cannot trigger the shortcut. Recovery still
+    // uses the longer, normal windows.
+    if(software&&renderMs>18)this.expensive++
+    const heavy=this.expensive>=4&&this.work/this.frames>19.5&&this.time/this.frames>.023
     if(this.frames<(heavy?6:8)||(!heavy&&this.time<.6))return false
     const interval=this.time*1000/this.frames
     const cpu=this.work/this.frames
-    this.frames=this.time=this.work=0
+    this.frames=this.time=this.work=this.expensive=0
     const floor=software?(settings.quality==='high'?.625:settings.quality==='low'?.75:2/3):.65
     // Give resolution scaling a chance first. At the floor, recover from
     // prolonged sub-25 FPS even if this driver didn't hit the stall limits.

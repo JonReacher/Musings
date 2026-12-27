@@ -32,7 +32,7 @@ export class View {
     this.scene=new T.Scene();this.hands=new T.Scene()
     this.camera=new T.PerspectiveCamera(67,1,.055,420)
     this.handcam=new T.PerspectiveCamera(53,1,.025,3)
-    this.budget=new FrameBudget();this.drawMs=0
+    this.budget=new FrameBudget(this.renderer.namedGPU);this.drawMs=0
     this.frame=0;this.fps=0;this._frames=0;this.fpstime=0
     this.quality='medium';this.scale=0
     this.sparks=[];this.kick=0;this.aim=0;this.step=0;this.walk=0;this.crouch=0;this.clock=0
@@ -105,6 +105,7 @@ export class View {
     // Keep the mission, animation, timers, camera, inputs and scene meshes.
     // Only renderer resources and the shape of the foot shadows differ.
     const next=softwareCanvas(this.canvas,reason)
+    next.previousDriver=this.renderer.driver
     this.scene.remove(this.shadows)
     this.shadows.geometry.dispose();this.shadows.material.dispose();this.shadows.dispose()
     this.resolve?.dispose();this.resolve=null
@@ -116,6 +117,9 @@ export class View {
     this.renderer=next;this.canvas=next.domElement
     this.createShadows();this.scene.add(this.shadows)
     this.budget.reset();this.drawMs=0
+    // Avoid a second full-resolution spike while the new renderer fills
+    // its texture and mesh caches. Fast frames restore the normal ceiling.
+    if(this.settings.adaptive)this.budget.factor=.85
     this.resize(true)
   }
   clear(){

@@ -2,6 +2,36 @@
 
 Start with **Automatic**, **Balanced** and **Adaptive resolution**. If the machine still struggles, try **Performance**. Press **F3** to see the active renderer, frame rate and internal resolution. The **Run 60 s benchmark** button in Settings measures the same rescue on your computer.
 
+## Testing graphics and performance together
+
+The Balanced ceilings are unchanged from both the original game and the graphics update. WebGL can draw up to 921,600 pixels and software up to 518,400 before rounding to the window aspect ratio. A run can include both. The final resolution alone says little about the time spent at each size.
+
+The benchmark now distinguishes a fallback at startup, one inherited from an earlier deployment, and a switch during warm-up or the timed route. The report includes the original WebGL driver when available. In the saved JSON, `rendererSubmissions` counts the draws and median pixels for each renderer in the whole run and in each ten-second window. The frame interval comes from the preceding animation timestamp, so the first interval on the new renderer can include a wait for the previous one.
+
+- Adaptive WebGL tries fewer pixels after repeated late frames. If the browser identifies a non-emulated adapter, it allows two extra frames to recover from severe upload stalls. A masked driver still has the short escape path. A transfer starts at 85% of the software preset's width and height with adaptation on, then responds to measured work. Fixed resolution, explicit renderer selection and context-loss recovery remain available.
+- Software rendering skips hidden terrain cells and uses conservative 8 × 8 depth tiles to reject scenery behind solid cover. Faces contained in one mip level reuse that choice. The lighting pass bakes slope exposure, stone colour and lantern spill. Nearby boulders interpolate light across each textured face. The optic gets a soft upper reflection while its centre remains clear.
+- WebGL skips invisible soil texture samples and uses point sampling for the existing five pixel-centred filter taps. The anti-aliasing pass, foliage mipmaps and full-resolution HUD remain enabled on Balanced.
+
+### Comparison with the previous builds
+
+Each row is one 60-second run of the packaged game on the same Linux host, using Chromium 156 at 1816 × 890, device scale 1 and Balanced quality. Selecting Software kept the renderer on WebAssembly SIMD for the full route. These runs show the effect of the changes on this host. Laptop thermals, browser scheduling and GPU drivers can change the result.
+
+| Build | Resolution | Average FPS | Slowest 10 s FPS | Frame time p95 | Median CPU | Median pixels |
+|---|---|---:|---:|---:|---:|---:|
+| Main (`6be0079`) | Adaptive | 56.95 | 54.10 | 33.2 ms | 12.6 ms | 331,669 |
+| Graphics (`5beb6d2`) | Adaptive | 57.00 | 53.61 | 16.8 ms | 12.2 ms | 438,944 |
+| This branch | Adaptive | 57.50 | 55.00 | 16.8 ms | 13.1 ms | 462,672 |
+| Graphics (`5beb6d2`) | 1028 × 504 | 54.12 | 51.20 | 33.3 ms | 14.6 ms | 518,112 |
+| This branch | 1028 × 504 | 56.75 | 54.10 | 33.3 ms | 13.6 ms | 518,112 |
+
+At fixed resolution, the median triangle count fell from 98,382 to 85,057. With adaptive resolution the new build drew 5.4% more pixels at the median than the graphics build, with similar frame rates. Small differences can vary between runs.
+
+In a separate Automatic run, `--mask-driver` hid the SwiftShader name to exercise stall recovery. This build switched to WebAssembly 2.45 seconds into warm-up. All 3,472 measured frames used software. It averaged 57.85 FPS with 56.30 FPS in the slowest ten seconds and a median of 458,358 pixels. The graphics build in the same scenario averaged 56.52 FPS with 55.50 FPS in the slowest ten seconds and a median of 410,835 pixels. This scenario exercises the transition on an emulated driver. A switch during the timed route could give a different result.
+
+At a fixed 960 × 540, the mean software flicker score across 14 slow pans was 17.28 on main, 9.79 on the graphics branch and 9.77 here. The three builds used the same poses and turn speed. In WebGL at 1280 × 720, the graphics branch and this branch both scored 4.49. SwiftShader ran the WebGL image checks, so these tests cannot predict hardware GPU frame rates. The test below describes the measure and its limits.
+
+To reproduce the software runs, use `npm run benchmark -- --backend cpu --width 1816 --height 890` in each build. Append `--lock` for the fixed run. Use the same window dimensions and keep the browser in front when testing manually.
+
 ## Graphics refinement
 
 The graphics update keeps the same pixel budgets, adaptive settings and full-resolution HUD. In Balanced and High, the WebGL edge filter uses five samples per pixel, down from up to seven. Performance still skips that pass. Both renderers blend thin cables based on how much of a pixel they cover and use alpha-weighted mipmaps for foliage. Wider metal highlights and 572 fewer triangles on the rifle reduce glints on the sight and rail.

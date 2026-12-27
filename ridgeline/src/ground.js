@@ -1,8 +1,25 @@
 import * as T from 'three'
-import {TAU,height,size} from './world.js'
+import {TAU,height,heightRows,size} from './world.js'
 import {makeTexture} from './mesh.js'
 import {lighting} from './light.js'
 import {direction} from './sun.js'
+
+// The software renderer samples a single light map. Bake the grazing
+// sunrise into it so the two sides of a ridge no longer light identically.
+// Sample at roughly the mesh spacing, then interpolate over the 196 m map.
+let slope
+export function slopeLight(){
+  if(slope)return slope
+  const n=128,step=196/n,row=heightRows(n+3,step,-98-step)
+  const grid=Array.from({length:n+3},(_,i)=>row(-98+(i-1)*step).slice())
+  const light=new Float32Array((n+1)**2)
+  for(let j=1;j<=n+1;j++)for(let i=1;i<=n+1;i++){
+    const dx=grid[j][i+1]-grid[j][i-1],dz=grid[j+1][i]-grid[j-1][i]
+    const incidence=direction.y-(direction.x*dx+direction.z*dz)/(2*step)
+    light[(j-1)*(n+1)+i-1]=Math.min(1,.49+2.35*Math.max(0,incidence))
+  }
+  return slope=light
+}
 
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
 // R = road coverage and rutting. G = low-end sun proxy. B = local contact AO.
@@ -84,8 +101,11 @@ export function groundMask(map,poles=[]){
     }
     const combined=read(road,1.0),pixels=combined.data
     const sun=read(shade,1.45).data,contact=read(ao,1.3).data
-    for(let i=0;i<pixels.length;i+=4){
-      pixels[i+1]=Math.max(39,sun[i]*.84+contact[i]*.16)
+    const slope=slopeLight()
+    for(let y=0,i=0;y<w;y++)for(let x=0;x<w;x++,i+=4){
+      const k=(y>>3)*129+(x>>3),u=((x&7)+.5)/8,v=((y&7)+.5)/8
+      const near=slope[k]*(1-u)+slope[k+1]*u,far=slope[k+129]*(1-u)+slope[k+130]*u
+      pixels[i+1]=Math.max(39,sun[i]*.84*(near+(far-near)*v)+contact[i]*.16)
       pixels[i+2]=contact[i];pixels[i+3]=255
     }
     samples=pixels
@@ -130,8 +150,14 @@ export function makeTerrain(uniforms,grass){
         float meadow=smoothstep(-.25,.36,big.r);
         vec3 field=mix(lawn,other,meadow*.68);
         field*=mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow)*(.97+big.g*.48);
-        vec3 peat=texture(uPhoto,vec3(stretch*.31,8.)).rgb*vec3(1.48,1.54,1.32);
-        vec3 color=mix(field,peat,litter);
+        // Most of the meadow and the entire path hide this material.
+        // Take gradients before branching so distant verges keep their mip.
+        vec2 peatUV=stretch*.31,px=dFdx(peatUV),py=dFdy(peatUV);
+        vec3 color=field;
+        if(litter>0.&&earth<1.){
+          vec3 peat=textureGrad(uPhoto,vec3(peatUV,8.),px,py).rgb*vec3(1.48,1.54,1.32);
+          color=mix(field,peat,litter);
+        }
         // Off trail the grit comes entirely from scatter. Use the trail
         // layer's mean cavity value there, keeping full sampling on High.
         // Take the mip gradients before lanes diverge at trail edges.

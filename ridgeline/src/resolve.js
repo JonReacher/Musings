@@ -3,7 +3,10 @@ import * as T from 'three'
 // One five-sample spatial pass. The four axial neighbours catch one-pixel
 // features (e.g. the sight bezel) even when all four diagonals miss them.
 export function createResolve(){
-  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false})
+  // All four neighbours land on pixel centres. Use point sampling for
+  // those taps, matching the centre texelFetch without blending across edges.
+  const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false,
+    minFilter:T.NearestFilter,magFilter:T.NearestFilter})
   const step=new T.Vector2()
   let transientDepth
   const geometry=new T.BufferGeometry()

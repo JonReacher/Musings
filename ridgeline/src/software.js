@@ -6,6 +6,7 @@ import kernel from './pixels.ts'
 import vectorKernel from './pixels.ts?simd'
 import {clamp,PI} from './world.js'
 import {emulated} from './performance.js'
+import {TerrainIndex} from './visibility.js'
 import {cableRadius} from './cables.js'
 import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
 
@@ -107,7 +108,7 @@ export class Software {
     this.vp=new T.Matrix4()
     this.cache=new WeakMap()
     this.renderLists={dispose:()=>{
-      this.cache=new WeakMap();this.lastCam=''
+      this.cache=new WeakMap();this.lastCam='';this.terrainIndex=null
       // Keep the immutable panorama and photo library over mission restarts.
       this.lastImage[2]=null
       this.mask=this.tuft=this.scrub=null;this.arena=this.arenaStart
@@ -235,6 +236,7 @@ export class Software {
     this.turf=pixels(env.terrain.material.uniforms.ground.value,512)||this.missing
     this.mask=pixels(env.shadows,1024)||this.missing
     this.ambient=!!env.surface
+    this.lantern=env.uniforms.lantern.value
     const raw=env.surface?.userData.ready?env.surface.image.data:null
     if(raw&&this.surface?.buffer!==raw.buffer){
       this.surface=new Uint32Array(raw.buffer,raw.byteOffset,raw.byteLength/4)
@@ -284,7 +286,9 @@ export class Software {
         if(!obj.visible)break
         this.raster(obj,inv,FLAT,0)
       }
-      this.raster(env.terrain,inv,TERRAIN,0)
+      const terrain=this.terrainIndex??=new TerrainIndex(env.terrain.geometry)
+      terrain.update(env.blockers)
+      this.raster(env.terrain,inv,TERRAIN,0,env.terrain.matrixWorld,terrain)
       if(this.tree)this.raster(env.cover.pines,inv,FIR,0)
       if(this.scrub&&env.cover.scrub)this.raster(env.cover.scrub,inv,SCRUB,0)
       if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)this.raster(card,inv,TUFT,0)
@@ -402,9 +406,10 @@ export class Software {
     const n=attrs.position.count,mem=this.fast.memory
     const hasUV=mode===FIR||mode===TUFT||mode===SCRUB
     const start=data.start||this.arena
-    const indices=start+n*(hasUV?20:12),colors=indices+index.count*4
+    const indices=start+n*(hasUV?20:12),colors=indices+index.array.length*4
     const grain=attrs.grain?.array,grainStart=colors+(kind?n*24:data.rgb?.byteLength||0)
-    const end=grainStart+(grain?.byteLength||0)
+    const lighting=grainStart+(grain?.byteLength||0)
+    const end=lighting+(data.stops?.byteLength||0)
     const scratch=Math.max(this.arena,end),need=scratch+n*24+l/3*4
     if(need>mem.buffer.byteLength){
       mem.grow(Math.ceil((need-mem.buffer.byteLength)/65536)+32)
@@ -414,11 +419,12 @@ export class Software {
       if(hasUV)new Float32Array(mem.buffer,start+n*12,n*2).set(attrs.uv.array)
       if(data.rgb)new Int32Array(mem.buffer,colors,l/3).set(data.rgb)
       if(grain)new Float32Array(mem.buffer,grainStart,grain.length).set(grain)
+      if(data.stops)new Uint32Array(mem.buffer,lighting,data.stops.length).set(data.stops)
       if(kind)new Float32Array(mem.buffer,colors,n*3).set(attrs.color.array)
       this.arena=end;data.start=start
     }
     if(data.indexVersion!==index.version){
-      new Uint32Array(mem.buffer,indices,index.count).set(index.array)
+      new Uint32Array(mem.buffer,indices,index.count).set(index.count===index.array.length?index.array:index.array.subarray(0,index.count))
       data.indexVersion=index.version
     }
     if(data.revision!==attrs.position.version){
@@ -435,15 +441,15 @@ export class Software {
       this.matrices[19]=sun.x;this.matrices[23]=sun.y;this.matrices[27]=sun.z
       this.matrices[31]=kind===1?this.sunlight(model.elements[12],model.elements[14]):this.handShade
     }
-    const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0)
+    const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0,data.stops?lighting:0)
     return count?new Int32Array(mem.buffer,scratch+n*24,count):null
   }
-  raster(mesh,inv,mode,kind,model=mesh.matrixWorld){
-    const g=mesh.geometry,attributes=g.attributes,p=attributes.position.array,idx=g.index?.array,colors=attributes.color?.array,normals=attributes.normal?.array
-    const n=p.length/3,l=Math.min(idx?idx.length:n,g.drawRange.count)
+  raster(mesh,inv,mode,kind,model=mesh.matrixWorld,index=mesh.geometry.index){
+    const g=mesh.geometry,attributes=g.attributes,p=attributes.position.array,idx=index?.array,colors=attributes.color?.array,normals=attributes.normal?.array
+    const n=p.length/3,l=Math.min(index?.count??n,g.drawRange.count)
     if(!l)return
     const m=this.mv.multiplyMatrices(inv,model).elements
-    const ct=mode===TERRAIN,texture=mode!==FLAT&&mode!==GLASS
+    const ct=mode===TERRAIN,texture=mode!==FLAT
     const uv=attributes.uv?.array,grain=this.surface&&attributes.grain?.array
     const w=this.w,h=this.h,cx=this.cx,cy=this.cy,f=this.f,near=this.near
     this.info.render.calls++
@@ -461,11 +467,29 @@ export class Software {
           const layer=attributes.grain?.array[i+2]
           if(layer===LAMP)c=mix(c,0xff82cbff,175)
           if(layer===PANE)c=mix(c,0xff62544a,74)
-          // Cache a mean across the smoothed boulder normals. Sampling
-          // one arbitrary corner produces alternating bright facets.
+          // Bake the chapel lantern into the cached colour of nearby trim.
+          // A broad wall must not light up from one corner touching the lamp.
+          if(idx&&layer!==LAMP&&Math.abs(p[i]-this.lantern.x)<3){
+            const a=idx[j+1]*3,b=idx[j+2]*3
+            const x=this.lantern.x-(p[i]+p[a]+p[b])/3
+            const y=this.lantern.y-(p[i+1]+p[a+1]+p[b+1])/3
+            const z=this.lantern.z-(p[i+2]+p[a+2]+p[b+2])/3
+            const d=x*x+y*y+z*z
+            if(d<4){
+              const facing=Math.max(0,x*normals[i]+y*normals[i+1]+z*normals[i+2])
+              c=mix(c,0xff63adff,Math.min(117,57*(.25+facing)*(1-d*.25)/(.32+d)))
+            }
+          }
+          // Keep the face average for distant rocks. For curved faces also
+          // pack three corner brightnesses to shade the close texture.
           if(layer===ROCK&&idx){
-            const b=shade(colors,normals,idx[j+1]*3,model.elements,0,sun)
-            const d=shade(colors,normals,idx[j+2]*3,model.elements,0,sun)
+            const v=idx[j+1]*3,w=idx[j+2]*3
+            const b=shade(colors,normals,v,model.elements,0,.54+.46*this.sunlight(p[v],p[v+2]))
+            const d=shade(colors,normals,w,model.elements,0,.54+.46*this.sunlight(p[w],p[w+2]))
+            if(batched&&(normals[i]!==normals[v]||normals[i+1]!==normals[v+1]||normals[i+2]!==normals[v+2])){
+              data.stops??=new Uint32Array(l/3)
+              data.stops[j/3]=(c>>8&255)|(b&0xff00)|((d&0xff00)<<8)
+            }
             c=mix(mix(b,d,128),c,85)
           }
           // Box faces share a diagonal. Sampling only the first corner of
@@ -482,7 +506,7 @@ export class Software {
       }
       this.cache.set(g,data)
     }
-    const clippedFaces=batched?this.batch(data,mode,kind,attributes,g.index,l,m,model):null
+    const clippedFaces=batched?this.batch(data,mode,kind,attributes,index,l,m,model):null
     if(batched&&!clippedFaces)return
     const {x,y,z,u,v,flag}=data
     if(!batched)for(let i=0,a=0;i<n;i++,a+=3){
@@ -632,7 +656,13 @@ export class Software {
           buf[i]=d>0?mix(color,0xffcadce6,d>>1):light(color,256+d);depth[i]=z
         }
       }else if(mode===GLASS){
-        for(;i<stop;i++,z+=dzdx)if(z>depth[i])buf[i]=mix(buf[i],color,23)
+        for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
+          if(z<=depth[i])continue
+          const x=2*u/z-1,y=2*v/z-1
+          const rim=Math.max(0,x*x+y*y-.38)
+          const band=Math.max(0,1-Math.abs(y-.26*x-.48)*2.7)
+          buf[i]=mix(buf[i],mix(0xff281b0c,0xffa89556,255*v/z),11+Math.min(68,rim*62+band*27))
+        }
       }else if(mode===SHADOW){
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
@@ -659,21 +689,29 @@ export function chooseRenderer(canvas,setting,adaptive=true){
   const forced=setting==='gpu'&&!adaptive
   const options={antialias:false,powerPreference:'high-performance',alpha:false,
     stencil:false,failIfMajorPerformanceCaveat:!forced}
-  let gl,reason='WebGL 2 unavailable'
+  let gl,driver,reason='WebGL 2 unavailable'
   try{
     // Inspect the actual drawing context. A separate probe can select a
     // different graphics adapter or fail when the context limit is reached.
     gl=canvas.getContext('webgl2',options)
     if(gl){
       const info=gl.getExtension('WEBGL_debug_renderer_info')
-      const name=gl.getParameter(info?.UNMASKED_RENDERER_WEBGL||gl.RENDERER)||''
-      if(forced||!emulated(name))return new T.WebGLRenderer({...options,canvas,context:gl})
+      const generic=gl.getParameter(gl.RENDERER)
+      driver=(info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL))||generic||''
+      if(forced||!emulated(driver)){
+        const renderer=new T.WebGLRenderer({...options,canvas,context:gl})
+        renderer.driver=driver
+        renderer.namedGPU=!!driver&&driver!==generic&&!emulated(driver)
+        return renderer
+      }
       reason='Emulated WebGL driver'
     }
   }catch{reason='WebGL initialization failed'}
   if(gl){
     gl.getExtension('WEBGL_lose_context')?.loseContext()
-    return softwareCanvas(canvas,reason)
+    const next=softwareCanvas(canvas,reason)
+    next.previousDriver=driver
+    return next
   }
   const renderer=new Software(canvas)
   renderer.fallbackReason=reason

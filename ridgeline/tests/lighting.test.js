@@ -7,6 +7,16 @@ import {decodeUniform,dress} from '../src/rig.js'
 import {bakeSun,sunUniforms} from '../src/sun.js'
 import {createResolve} from '../src/resolve.js'
 import {cables} from '../src/cables.js'
+import {slopeLight} from '../src/ground.js'
+
+test('hillside light is stable across missions with a floor in deep shade',()=>{
+  const light=slopeLight()
+  assert.equal(light,slopeLight())
+  assert.equal(light.length,129*129)
+  assert(light.every(t=>t>=.49&&t<=1))
+  assert(light.some(t=>t<.55))
+  assert(light.some(t=>t===1))
+})
 
 test('uniform lighting only uses the spare kit channel and keeps team colours intact',async()=>{
   const file=await readFile(new URL('../assets/alpine-soldier.glb',import.meta.url))
@@ -116,6 +126,8 @@ test('the sun atlas includes hidden casters and survives camera motion and resol
 
 test('each resolve reads colour at the current size and discards only the transient depth attachment',()=>{
   const resolve=createResolve(),{target}=resolve
+  assert.equal(target.texture.minFilter,T.NearestFilter)
+  assert.equal(target.texture.magFilter,T.NearestFilter)
   let bound,depthHints=0,draws=0
   const gl={
     FRAMEBUFFER:0x8d40,DEPTH_ATTACHMENT:0x8d00,

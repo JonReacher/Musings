@@ -99,6 +99,14 @@ export class Village extends Batch{
       if(k>=0&&k!==TILE&&k!==SLATE){
         const ao=.64+.36*clamp(y/(k===BARK?1.4:.64),0,1)
         c[j]*=ao;c[j+1]*=ao;c[j+2]*=ao
+        if(rock){
+          // Damp mineral stain at the ground line, warming toward the
+          // exposed crown. Baked in local metres, independent of camera LOD.
+          const damp=clamp(1-y+.16*Math.sin(x*3+z*1.7),0,1)
+          c[j]*=1.06-.20*damp
+          c[j+1]*=1.025-.07*damp
+          c[j+2]*=.985-.14*damp
+        }
       }
     }
   }

@@ -57,6 +57,8 @@ export async function checkBenchmark(html,shots=false){
     assert(r.drawCalls.median>0&&r.triangles.median>0)
     assert(r.sceneMemory.every(m=>m.estimatedTextureMiB>0&&m.geometryBufferMiB>0))
     assert.equal(r.renderer.software,true)
+    assert.equal(r.rendererFallback,null)
+    assert.deepEqual(r.rendererSubmissions,[{api:r.renderer.api,frames:r.frames,medianPixels:960*540}])
     assert.equal(r.preset,'Balanced')
     assert.equal(r.startup.firstDeploySource,'camera')
     if(shots)await p.screenshot({path:'tests/benchmark-preview-results.png'})

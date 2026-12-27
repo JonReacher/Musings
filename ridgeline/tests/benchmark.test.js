@@ -88,6 +88,32 @@ test('median, nearest-rank p95, strictly over 50 ms and actual resolution range'
   assert.equal(stats.internalResolution.final.height,720)
 })
 
+test('a mixed run counts submitted frames and median pixels on each renderer',()=>{
+  const frames=[
+    ['WebGL 2',1280,720],['WebGL 2',960,540],
+    ['CPU · WebAssembly',960,540],['CPU · WebAssembly',640,360],['CPU · WebAssembly',640,360]
+  ].map(([api,width,height])=>({ms:20,api,width,height}))
+  const stats=summarizeFrames(frames)
+  assert.equal(stats.averageFPS,50)
+  assert.deepEqual(stats.rendererSubmissions,[
+    {api:'WebGL 2',frames:2,medianPixels:(1280*720+960*540)/2},
+    {api:'CPU · WebAssembly',frames:3,medianPixels:640*360}
+  ])
+})
+
+test('a renderer switch retains the time of its first CPU draw in the correct phase',()=>{
+  for(const phase of ['warmup','run']){
+    const view={renderer:{},render(){this.renderer={software:true,fallbackReason:'Sustained WebGL stalls'}}}
+    const b=new Benchmark({input:{},view})
+    b.track={tick:0}
+    b.mode=phase;b.elapsed=1.725
+    b.draw(.1,{},true)
+    b.mode='run';b.elapsed=5
+    b.draw(.1,{},true)
+    assert.deepEqual(b.rendererFallback,{phase,second:1.725})
+  }
+})
+
 test('texture accounting includes mipmaps, shadow masks and atlases and deduplicates buffers',()=>{
   const texture=(n,mip=false)=>({isTexture:true,image:{width:n,height:n},generateMipmaps:mip})
   const atlas=texture(1024,true),shadow=texture(512),sky=texture(256),detail=texture(128)

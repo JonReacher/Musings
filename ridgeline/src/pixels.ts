@@ -1,7 +1,7 @@
 // AssemblyScript inner loop. Addresses are offsets into this module's own
 // linear memory. Sky projection, occlusion, texture setup and the final
 // filter run at different times, so they can share the same first page.
-const SCRATCH:i32=8192
+const SCRATCH:i32=7168
 const SKY:i32=65536
 const PINE:i32=SKY+2048*2048*4
 const COVER:i32=PINE+1024*1024*4
@@ -23,6 +23,13 @@ let width:i32=0
 let height:i32=0
 let haze:u32=0
 let ready:bool=false
+// Static scenery is submitted near to far. After the foreground has
+// established coverage, a conservative depth summary can be reused across
+// later meshes because depth only increases within the same pass.
+let staticIndices:i32=0
+let staticCols:i32=0
+@inline function resetTiles():void{staticIndices=staticCols=0}
+
 let terrainDirty:bool=false
 let focal:f32=400
 export function materials(v:bool):void{
@@ -41,12 +48,15 @@ export function materials(v:bool):void{
   mipChain(GRASS,TURF_MIPS,512,0)
 }
 export function init(w:i32,h:i32):i32{
+  resetTiles()
   width=w;height=h;DEPTH=RGB+4*w*h
   let pages:i32=((DEPTH+w*h*4+65535)>>16)-memory.size()
   if(pages>0)memory.grow(pages)
   return RGB
 }
-export function tint(t:u32):void{haze=t}
+// tint marks the start of a fresh world frame, even when the sky colour
+// did not change. Never carry the previous camera's occluders across it.
+export function tint(t:u32):void{haze=t;resetTiles()}
 @inline function average(a:u32,b:u32):u32{
   return (a|b)-(((a^b)&0xfefefefe)>>1)
 }
@@ -55,6 +65,7 @@ export function tint(t:u32):void{haze=t}
 // Two rows of original pixels fit in the sky scratch space (width < 6900).
 // The still cache, inverse depth and full-resolution HUD stay untouched.
 export function resolve():void{
+  resetTiles()
   if(width<3||height<3)return
   const stride=width*4
   let up=SCRATCH,mid=up+stride
@@ -145,6 +156,7 @@ function mipChain(full:i32,tail:i32,side:i32,lighting:u32):void{
 }
 // Convert once at texture upload instead of decoding every sampled pixel.
 export function prepare(id:i32,ao:bool):void{
+  resetTiles()
   if(id==2){
     // Low-frequency colour variation across the valley. Tabulate the
     // waves once using the workspace also used by skybox and resolve.
@@ -200,6 +212,7 @@ export function prepare(id:i32,ao:bool):void{
   }
 }
 export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
+  resetTiles()
   const cx:f32=f32(width)*.5,cy:f32=f32(height)*.5
   // Scratch storage in the first page, above the module's constants.
   // Separate U indices and V scales allow consecutive four-column loads.
@@ -245,10 +258,15 @@ export function backdrop(inclination:f32,scale:f32,yaw:f32):void{
 @inline function densityScale(mode:i32):f32{
   return focal*(mode==9||mode>=11?1.45:1.)
 }
-@inline function surface(mode:i32,color:u32,z:f32,u:f32,v:f32):u32{
-  const density=densityScale(mode)*z
-  const side=density>=144?512:density>=72?256:density>=36?128:64
-  const page=SURFACE+((mode-6)<<20)+(side==512?0:side==256?524288:side==128?655360:688128)
+@inline function mipSize(density:f32):i32{
+  return density>=144?512:density>=72?256:density>=36?128:64
+}
+@inline function mipOffset(side:i32):i32{
+  return side==512?0:side==256?524288:side==128?655360:688128
+}
+@inline function surface(mode:i32,color:u32,z:f32,u:f32,v:f32,fixed:i32=0):u32{
+  const side=fixed?fixed:mipSize(densityScale(mode)*z)
+  const page=SURFACE+((mode-6)<<20)+mipOffset(side)
   const s=f32(side)/z
   const x=rounded(u*s)&(side-1),t=rounded(v*s)&(side-1)
   const light=u32(load<u16>(page+((t*side+x)<<1)))
@@ -384,11 +402,17 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   const fog=bounded4(round4(f32x4.mul(f32x4.sub(d,float4(4)),float4(.97))),176)
   return mix4(col,int4(haze),fog)
 }
-@inline function surface4(q:v128,u:v128,v:v128,mode:i32,color:u32):v128{
-  const p=f32x4.mul(q,float4(densityScale(mode)))
-  const near=f32x4.ge(p,float4(144)),middle=f32x4.ge(p,float4(72)),far=f32x4.ge(p,float4(36))
-  const side=v128.bitselect(int4(512),v128.bitselect(int4(256),v128.bitselect(int4(128),int4(64),far),middle),near)
-  const offset=v128.bitselect(int4(0),v128.bitselect(int4(524288),v128.bitselect(int4(655360),int4(688128),far),middle),near)
+@inline function surface4(q:v128,u:v128,v:v128,mode:i32,color:u32,fixed:i32,pageBase:i32):v128{
+  let side:v128,offset:v128
+  if(fixed){
+    side=int4(fixed)
+    offset=int4(pageBase)
+  }else{
+    const p=f32x4.mul(q,float4(densityScale(mode)))
+    const near=f32x4.ge(p,float4(144)),middle=f32x4.ge(p,float4(72)),far=f32x4.ge(p,float4(36))
+    side=v128.bitselect(int4(512),v128.bitselect(int4(256),v128.bitselect(int4(128),int4(64),far),middle),near)
+    offset=v128.bitselect(int4(0),v128.bitselect(int4(524288),v128.bitselect(int4(655360),int4(688128),far),middle),near)
+  }
   const scale=f32x4.div(f32x4.convert_i32x4_s(side),q)
   const mask=i32x4.sub(side,int4(1))
   const x=v128.and(round4(f32x4.mul(u,scale)),mask),t=v128.and(round4(f32x4.mul(v,scale)),mask)
@@ -424,17 +448,36 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
 class Ground{}
 class Cutout{}
 class Photo{}
+class Boulder{}
 class Overlay{}
+// Curved rocks share the standard material sampler. Only their close faces
+// interpolate baked lighting. Offsets are signed RGB steps about the mean.
+@inline function offsetColor(c:u32,d:i32):u32{
+  const r=min(255,max(0,i32(c&255)+d))
+  const g=min(255,max(0,i32(c>>8&255)+d))
+  const b=min(255,max(0,i32(c>>16&255)+d))
+  return 0xff000000|(b<<16)|(g<<8)|r
+}
+// Lens UV is in [0,1]. Keep the sight line clear and pick up a soft
+// reflection toward the upper edge, without a second image or scene pass.
+@inline function coatedGlass(base:u32,u:f32,v:f32):u32{
+  const x=u*2.-1.,y=v*2.-1.
+  const rim=max<f32>(0.,x*x+y*y-.38)
+  const band=max<f32>(0.,1.-Mathf.abs(y-.26*x-.48)*2.7)
+  const sky=mix(0xff281b0c,0xffa89556,u32(v*255.))
+  return mix(base,sky,11+u32(min<f32>(68.,rim*62.+band*27.)))
+}
 export function triangle(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32):void{
   if(mode==1)return raster<Ground>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   if(mode==2||mode==3||mode==15)return raster<Cutout>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   if(mode>=6)return raster<Photo>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
   raster<Overlay>(mode,color,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv)
 }
-function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32):void{
+function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f32,by:f32,bz:f32,bu:f32,bv:f32, cx:f32,cy:f32,cz:f32,cu:f32,cv:f32,stops:u32=0):void{
   const ground=idof<T>()==idof<Ground>()
   const card=idof<T>()==idof<Cutout>()
-  const photo=idof<T>()==idof<Photo>()
+  const curved=idof<T>()==idof<Boulder>()
+  const photo=idof<T>()==idof<Photo>()||curved
   const overlay=idof<T>()==idof<Overlay>()
   const iy=rounded(ay),jy=rounded(by),ky=rounded(cy)
   const y0=max(0,min(iy,min(jy,ky))),y1=min(height,max(iy,max(jy,ky)))
@@ -445,12 +488,32 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
   const dzdx:f32=((bz-az)*dy2-(cz-az)*dy1)*inv,dzdy:f32=((cz-az)*dx1-(bz-az)*dx2)*inv
   const dudx:f32=((bu-au)*dy2-(cu-au)*dy1)*inv,dudy:f32=((cu-au)*dx1-(bu-au)*dx2)*inv
   const dvdx:f32=((bv-av)*dy2-(cv-av)*dy1)*inv,dvdy:f32=((cv-av)*dx1-(bv-av)*dx2)*inv
-  if(photo&&mode<13&&y1-y0>6&&
+  if(photo&&!curved&&mode<13&&y1-y0>6&&
       columns(color,ax,ay,az,bx,by,cx,cy,y0,y1,dzdx,dzdy,mode,au,av,dudx,dudy,dvdx,dvdy))return
+  let light:f32=0,lx:f32=0,ly:f32=0
+  if(curved){
+    const a=f32(stops&255),b=f32(stops>>8&255),c=f32(stops>>16&255)
+    const mean=(a+b+c)/3.
+    // Fade into the distant flat shade along with the texture.
+    const strength=min<f32>(.86,max<f32>(0.,(az+bz+cz-.1)*9.))
+    light=(a-mean)*strength*az
+    const l1=(b-mean)*strength*bz-light,l2=(c-mean)*strength*cz-light
+    lx=(l1*dy2-l2*dy1)*inv;ly=(l2*dx1-l1*dx2)*inv
+  }
   const sx1:f32=dx1/dy1,sx2:f32=dx2/dy2,sx3:f32=(cx-bx)/(cy-by)
   // Select once per face in projected pixels per metre. The first vertex
   // is shared by both halves of a card, even when looking along the plane.
   let page=0,level=0,tex=0,texSide=0,fog:u32=0
+  // Inverse depth is affine. If both extrema lie in the same mip, the
+  // whole face can share it. Pad the range for floating point drift and
+  // retain per-pixel selection on faces crossing a transition.
+  let fixed=0,pageBase=0
+  if(photo){
+    const d=densityScale(mode)
+    const lo=mipSize(min<f32>(az,min<f32>(bz,cz))*d-.1)
+    const hi=mipSize(max<f32>(az,max<f32>(bz,cz))*d+.1)
+    if(lo==hi){fixed=lo;pageBase=mipOffset(lo)}
+  }
   if(ground){
     const density=focal*(az+bz+cz)/3.
     level=density>180?0:density>90?1:density>45?2:density>22.5?3:density>11?4:5
@@ -499,7 +562,16 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
           pass=v128.and(pass,i32x4.ne(out,int4(0)))
           if(!v128.any_true(pass))continue
           if(fog)out=mix4(out,int4(air),int4(fog))
-        }else out=surface4(zz,uu,vv,mode,color)
+        }else{
+          out=surface4(zz,uu,vv,mode,color,fixed,pageBase)
+          if(curved){
+            const l=light+offset*ly+(f32(i>>2)-f32(y*width)+.5-ax)*lx
+            const d=round4(f32x4.div(span4(l,lx),zz))
+            const add=i32x4.mul(i32x4.max_s(int4(0),d),int4(0x010101))
+            const sub=i32x4.mul(i32x4.max_s(int4(0),i32x4.neg(d)),int4(0x010101))
+            out=i8x16.sub_sat_u(i8x16.add_sat_u(out,add),sub)
+          }
+        }
         v128.store(DEPTH+i,v128.bitselect(zz,prev,pass))
         v128.store(RGB+i,v128.bitselect(out,v128.load(RGB+i),pass))
       }
@@ -533,11 +605,16 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
     }else if(photo){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
-        const lit=surface(mode,color,z,u,v)
+        let lit=surface(mode,color,z,u,v,fixed)
+        if(curved)lit=offsetColor(lit,rounded((light+offset*ly+(f32(i>>2)-f32(y*width)+.5-ax)*lx)/z))
         store<f32>(DEPTH+i,z);store<u32>(RGB+i,lit)
       }
     }else if(overlay&&mode==5){
-      for(;i<stop;i+=4,z+=dzdx)if(z>load<f32>(DEPTH+i))store<u32>(RGB+i,mix(load<u32>(RGB+i),color,23))
+      for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
+        if(z<=load<f32>(DEPTH+i))continue
+        const inv:f32=1./z
+        store<u32>(RGB+i,coatedGlass(load<u32>(RGB+i),u*inv,v*inv))
+      }
     }else if(overlay&&mode==4){
       for(;i<stop;i+=4,z+=dzdx,u+=dudx,v+=dvdx){
         if(z<=load<f32>(DEPTH+i))continue
@@ -574,12 +651,12 @@ export function tuftShade(wx:f32,wz:f32):u32{
   return 0xff000000|(bl<<16)|(g<<8)|r
 }
 
-// Reuse the sky's scratch space while drawing large terrain and fir batches.
-// Each full 16x16 tile records the farthest visible inverse depth. Empty
+// The first page has room for 14,592 tiles, including all of 1280x720.
+// Each full 8x8 tile records the farthest visible inverse depth. Empty
 // pixels hold zero, so even one hole keeps a potentially visible face alive.
 // Nonnegative float depths preserve their order as unsigned integers.
 const TILES:i32=SCRATCH
-const TILE_SHIFT:i32=4
+const TILE_SHIFT:i32=3
 const TILE_SIZE:i32=1<<TILE_SHIFT
 function depthTiles():i32{
   const cols=width>>TILE_SHIFT,rows=height>>TILE_SHIFT
@@ -591,8 +668,7 @@ function depthTiles():i32{
     let d=int4(0x7f800000)
     for(let y=0;y<TILE_SIZE;y++,addr+=stride){
       const row=i32x4.min_u(v128.load(addr),v128.load(addr,16))
-      const next=i32x4.min_u(v128.load(addr,32),v128.load(addr,48))
-      d=i32x4.min_u(d,i32x4.min_u(row,next))
+      d=i32x4.min_u(d,row)
     }
     d=i32x4.min_u(d,i32x4.shuffle(d,d,2,3,0,1))
     d=i32x4.min_u(d,i32x4.shuffle(d,d,1,0,3,2))
@@ -617,7 +693,7 @@ function depthTiles():i32{
   return true
 }
 
-export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,near:f32,f:f32,grain:i32):i32{
+export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,near:f32,f:f32,grain:i32,lighting:i32):i32{
   focal=f
   const uv:i32=start+n*12,indices:i32=uv+((mode==2||mode==3||mode==15)?n*8:0)
   const colors:i32=indices+length*4,clip:i32=scratch+n*24
@@ -679,7 +755,21 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     store<f32>(dest+4,midX+sx*q);store<f32>(dest+8,midY+sy*q);store<f32>(dest+12,q)
   }
   // Small meshes cost less to draw directly than to scan the depth buffer.
-  const cols=ASC_FEATURE_SIMD&&(mode==1||mode==2)&&length>(width*height>>8)?depthTiles():0
+  let cols=0
+  if(ASC_FEATURE_SIMD){
+    if(mode==0&&kind==0){
+      // Amortize at most two depth scans over the village. The first
+      // ~5k faces are usually the closest rocks and trees. Refresh once
+      // more at ~15k faces to include the buildings just behind them.
+      const refresh=staticIndices<3*15000&&staticIndices+length>=3*15000
+      if((!staticCols&&staticIndices>=3*5000)||refresh)staticCols=depthTiles()
+      staticIndices+=length
+      cols=staticCols
+    }else{
+      resetTiles()
+      if((mode==1||mode==2)&&length>(width*height>>8))cols=depthTiles()
+    }
+  }
   let clipped:i32=0
   const reverse=mode==1&&m10>0
   for(let j:i32=0;j<length;j+=3){
@@ -700,6 +790,7 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
     if(mode==0){
       if(rounded(y1)==rounded(y2)&&rounded(y2)==rounded(y3))continue
       if(rounded(x1)==rounded(x2)&&rounded(x2)==rounded(x3))continue
+      if(cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
       shade=kind?surfaceColor(kind,colors+12*vid,colors+12*(n+vid)):load<u32>(colors+(j/3)*4)
       if(kind!=2){
         const d:f32=3./(z1+z2+z3)
@@ -709,7 +800,11 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
           const layer=<i32>load<f32>(va+8)
           if(layer>=0&&layer<7){
             const vb=grain+12*load<i32>(src+4),vc=grain+12*load<i32>(src+8)
-            triangle(6+layer,shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
+            const stops=lighting&&layer==1&&d<30.?load<u32>(lighting+(j/3)*4):0
+            if(stops){
+              raster<Boulder>(7,shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
+                x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+4)*z2,x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3,stops)
+            }else triangle(6+layer,shade,x1,y1,z1,load<f32>(va)*z1,load<f32>(va+4)*z1,
               x2,y2,z2,load<f32>(vb)*z2,load<f32>(vb+4)*z2,x3,y3,z3,load<f32>(vc)*z3,load<f32>(vc+4)*z3)
             continue
           }

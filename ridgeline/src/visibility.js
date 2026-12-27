@@ -13,6 +13,53 @@ export function staticBounds(mesh,padding=0){
 }
 
 const nearFirst=(a,b)=>a.distance-b.distance
+// The software rasterizer otherwise walks the entire terrain grid, even
+// when facing a wall. Copy visible runs of cells in the original scanline
+// order. The WebGL mesh (also used to bake sunlight) stays immutable.
+export class TerrainIndex {
+  constructor(geometry){
+    const {widthSegments:w,heightSegments:h}=geometry.parameters
+    const vertex=new Vector3(),p=geometry.attributes.position
+    this.rows=[]
+    this.source=geometry.index.array
+    this.array=new this.source.constructor(this.source.length)
+    this.count=this.source.length
+    this.version=0
+    const side=12
+    for(let y=0;y<h;y+=side){
+      const bottom=Math.min(h,y+side),cells=[]
+      for(let x=0;x<w;x+=side){
+        const right=Math.min(w,x+side),box=new Box3()
+        for(let j=y;j<=bottom;j++)for(let i=x;i<=right;i++){
+          box.expandByPoint(vertex.fromBufferAttribute(p,j*(w+1)+i))
+        }
+        cells.push({box,start:x*6,end:right*6})
+      }
+      this.rows.push({cells,start:y*w*6,end:bottom*w*6,stride:w*6})
+    }
+  }
+  update(view){
+    let dirty=false
+    for(const row of this.rows)for(const c of row.cells){
+      const visible=view.intersectsBox(c.box)
+      if(visible!==c.visible){dirty=true;c.visible=visible}
+    }
+    if(!dirty)return
+    let n=0
+    for(const {cells,start,end,stride} of this.rows)for(let j=start;j<end;j+=stride){
+      for(let i=0;i<cells.length;i++){
+        if(!cells[i].visible)continue
+        const a=cells[i].start
+        while(cells[i+1]?.visible)i++
+        const b=cells[i].end
+        this.array.set(this.source.subarray(j+a,j+b),n)
+        n+=b-a
+      }
+    }
+    this.count=n
+    this.version++
+  }
+}
 // A nearby pine is a pair of crossing cards. Draw the broader face first
 // so the edge-on needles blend against it instead of trapping bright sky
 // in front of branches. Cache the order while the player looks around.

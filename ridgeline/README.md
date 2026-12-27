@@ -69,6 +69,8 @@ For the demo, leave **Renderer** on **Automatic** and **Adaptive resolution** en
 
 From the main menu, open **Settings**, then **Run 60 s benchmark**. Let the route finish with the tab in front. Choose **Copy results** or **Save JSON**. **Camera views** opens the three fixed inspection angles. Use **Hide UI** and click anywhere to restore the controls. Press **F3** for diagnostics during play.
 
+To compare builds on a laptop, start each one in a fresh tab at the same window size with **Automatic**, **Balanced** and **Adaptive resolution**. Check the slowest ten seconds and the median pixel count alongside average FPS. The report says when WebGL switched to software and names the driver if the browser exposes it. For a comparison that keeps the renderer and pixel count fixed, select **Software** and turn adaptation off in both builds. Restore your usual settings after the test.
+
 In an editor playtest, pause and choose **Save stats** to download performance data for the current map. The report includes recent frame times and approximate camera positions so you can revisit expensive views. It stays on your device.
 
 ## Build and measure

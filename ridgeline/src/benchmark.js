@@ -149,16 +149,27 @@ const size=view=>{
 }
 const dimensions=r=>r.width+' × '+r.height
 const pretty=v=>v==null?'—':Number(v).toLocaleString('en-US',{maximumFractionDigits:2})
+const rendererAPI=r=>r.software?(r.fast?'CPU · WebAssembly':'CPU · JavaScript'):'WebGL 2'
 function rendererDetails(view){
-  const renderer=view.renderer
-  if(renderer.software)return {api:renderer.fast?'CPU · WebAssembly':'CPU · JavaScript',software:true,simd:!!renderer.simd,name:'Ghost Commander software renderer',reason:renderer.fallbackReason||null}
+  const renderer=view.renderer,api=rendererAPI(renderer)
+  if(renderer.software)return {api,software:true,simd:!!renderer.simd,name:'Ghost Commander software renderer',
+    reason:renderer.fallbackReason||null,previousDriver:renderer.previousDriver||null}
   let name='Unavailable',vendor=null
   try{
     const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
-    name=gl.getParameter(ext?.UNMASKED_RENDERER_WEBGL||gl.RENDERER)||name
-    vendor=gl.getParameter(ext?.UNMASKED_VENDOR_WEBGL||gl.VENDOR)||null
+    name=(ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))||gl.getParameter(gl.RENDERER)||name
+    vendor=(ext&&gl.getParameter(ext.UNMASKED_VENDOR_WEBGL))||gl.getParameter(gl.VENDOR)||null
   }catch{}
-  return {api:'WebGL 2',name,vendor,software:emulated(name)||null}
+  return {api,name,vendor,software:emulated(name)||null}
+}
+function rendererLabel({renderer,initialRenderer,rendererFallback}){
+  if(!rendererFallback)return renderer.name
+  const {phase,second}=rendererFallback
+  const transition=phase==='previous'?'Started on CPU after an earlier fallback':
+    phase==='startup'?'Started on CPU':
+    'WebGL 2 → CPU at '+pretty(second)+' s into '+(phase==='warmup'?'warm-up':'the route')
+  const driver=renderer.previousDriver||(initialRenderer.api==='WebGL 2'?initialRenderer.name:null)
+  return transition+' ('+renderer.reason+')'+(driver?' · '+driver:'')
 }
 
 // Count shared attributes and textures only once, including shader uniforms,
@@ -265,7 +276,16 @@ export function summarizeFrames(frames){
   const min=frames.reduce((a,b)=>a.width*a.height<b.width*b.height?a:b)
   const max=frames.reduce((a,b)=>a.width*a.height>b.width*b.height?a:b)
   const span=frames.reduce((sum,f)=>sum+f.ms,0)
+  // Classify the draw that produced these dimensions. Its preceding display
+  // interval may still include time spent waiting on the previous renderer.
+  const paths=new Map()
+  for(const {api,width,height} of frames){
+    if(!api)continue
+    if(!paths.has(api))paths.set(api,[])
+    paths.get(api).push(width*height)
+  }
   return {frames:frames.length,observedSeconds:rounded(span/1000,3),
+    rendererSubmissions:Array.from(paths,([api,pixels])=>({api,frames:pixels.length,medianPixels:distribution(pixels).median})),
     medianFPS:rounded(1000/interval.median),averageFPS:rounded(1000*frames.length/span),
     p95FrameMs:interval.p95,p99FrameMs:rounded(frames.map(f=>f.ms).sort((a,b)=>a-b)[Math.ceil(frames.length*.99)-1],3),
     framesOver34ms:frames.filter(f=>f.ms>34).length,framesOver50ms:frames.filter(f=>f.ms>50).length,frameIntervalMs:interval,
@@ -316,7 +336,7 @@ export class PlaytestProfile {
 
 const frameInfo=view=>{
   const info=view.renderer.info?.render
-  return {...size(view),calls:info?.calls??null,triangles:info?.triangles??null}
+  return {...size(view),api:rendererAPI(view.renderer),calls:info?.calls??null,triangles:info?.triangles??null}
 }
 function navigation(){
   const n=performance.getEntriesByType('navigation')[0]
@@ -496,6 +516,7 @@ export class Benchmark{
     return true
   }
   run(){
+    const previous=this.app.view?.renderer
     if(!this.open('warmup'))return false
     this.elapsed=0;this.frames=[];this.interruptions=0;this.report=null
     this.warmFrames=0;this.measurement=null;this.memory=[];this.viewKey=null
@@ -509,6 +530,8 @@ export class Benchmark{
       </section>`
     this.fill=$('#bench-fill');this.phase=$('#bench-phase');this.timer=$('#bench-time')
     this.initialRenderer=rendererDetails(this.app.view)
+    this.rendererFallback=this.initialRenderer.reason?
+      {phase:previous===this.app.view.renderer?'previous':'startup',second:null}:null
     this.selectPose('overlook')
     return true
   }
@@ -525,6 +548,9 @@ export class Benchmark{
     a.input.yaw=input.yaw;a.input.pitch=input.pitch;a.input.crouch=input.crouch
     const alpha=this.mode==='run'&&this.track.tick?clamp(this.elapsed*30-this.track.tick,0,1):1
     a.view.render(dt,input,0,0,alpha)
+    if(!this.rendererFallback&&a.view.renderer.fallbackReason&&this.mode!=='camera'){
+      this.rendererFallback={phase:this.mode,second:rounded(this.elapsed,3)}
+    }
     if(!clean){
       a.hud.draw(Math.min(.25,dt))
       if(this.mode==='run')a.sound.frame(this.scene.players[0],Math.min(.25,dt))
@@ -592,7 +618,7 @@ export class Benchmark{
       version:'ridgeline-rescue-1',createdUTC:new Date().toISOString(),
       mission:s.map.name,durationSeconds:DURATION,
       browser:navigator.userAgent,requestedBackend:a.settings.backend,initialRenderer:this.initialRenderer,
-      renderer:rendererDetails(a.view),
+      renderer:rendererDetails(a.view),rendererFallback:this.rendererFallback,
       preset:presets[a.settings.quality]||a.settings.quality,adaptive:!!a.settings.adaptive,
       fov:a.settings.fov,headMotion:!!a.settings.motion,
       startup:{...navigation(),...this.startup,currentDeployToDrawMs:this.runDeployMs},
@@ -605,6 +631,7 @@ export class Benchmark{
         this.frames.filter(f=>f.second>i*10&&(i===5||f.second<=(i+1)*10)))})),
       notes:[
         'The route advances in 1,800 fixed simulation steps. Frame intervals use animation timestamps after warm-up.',
+        'Renderer submissions count measured draws only. Fallback seconds are relative to the indicated phase. Previous means the run reused an earlier fallback.',
         'CPU timings include simulation, HUD and rendering submission. GPU execution time is not inferred.',
         'Texture estimates include RGBA8 images, all array layers and generated mip levels, plus the directional shadow atlas (depth + R8). The WebAssembly arena is separate. No total device memory estimate is implied.',
         'Memory changes compare the final sample to the warm scene. Lazy allocation and garbage collection can move these readings.',
@@ -622,9 +649,9 @@ export class Benchmark{
     const slowest=r.windows.filter(w=>w.frames).sort((a,b)=>a.averageFPS-b.averageFPS)[0]
     $('#screen').innerHTML=head('Performance','60 s benchmark')+
       `<section class="bench-report stack enters">
-        <div class="eyebrow">${esc(r.preset)} &nbsp; / &nbsp; ${esc(r.renderer.api)} &nbsp; / &nbsp; ${esc(dimensions(range.final))}</div>
+        <div class="eyebrow">${esc(r.preset)} &nbsp; / &nbsp; ${esc(r.renderer.api)} &nbsp; / &nbsp; ${esc(dimensions(range.final))} final</div>
         <h2>${win?'Rescue complete':'Route complete'}</h2>
-        <p class="muted">${esc(r.mission)} · Scout · ${esc(r.renderer.name)}${r.renderer.reason?' ('+esc(r.renderer.reason)+')':''} · ${r.frames.toLocaleString()} frames after ${r.warmupSeconds} s of warm-up</p>
+        <p class="muted">${esc(r.mission)} · Scout · ${r.frames.toLocaleString()} frames after ${r.warmupSeconds} s of warm-up<br>${esc(rendererLabel(r))}</p>
         <div class="bench-metrics">
           ${metric('Average FPS',pretty(r.averageFPS))}
           ${metric('95th percentile',pretty(r.p95FrameMs)+' ms')}
@@ -637,7 +664,7 @@ export class Benchmark{
           ${metric('Median FPS',pretty(r.medianFPS))}
         </div>
         <p class="muted">${pretty(r.framesOver50ms)} frames over 50 ms. Slowest stretch at ${slowest?.startSecond}–${slowest?.startSecond+10} s.
-        Internal resolution ranged from ${dimensions(range.min)} to ${dimensions(range.max)}.</p>
+        Internal resolution ranged from ${dimensions(range.min)} to ${dimensions(range.max)} with a median of ${pretty(range.medianPixels)} pixels.</p>
         <div class="row wrap">
           ${btn('Copy results','bench-copy','copy','primary')}
           ${btn('Save JSON','bench-download','download')}

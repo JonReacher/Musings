@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {Batch} from '../src/mesh.js'
-import {CardOrder,Occluders,cullEnvironment,staticBounds} from '../src/visibility.js'
+import {CardOrder,Occluders,TerrainIndex,cullEnvironment,staticBounds} from '../src/visibility.js'
 
 function camera(fov=70){
   const cam=new T.PerspectiveCamera(fov,16/9,.055,400)
@@ -18,6 +18,26 @@ function tile(depth){
   return staticBounds(new T.Mesh(g))
 }
 const world=()=>({scenery:[],blockers:new Occluders(),cover:{orders:[],grass:new T.Group()}})
+
+test('terrain visibility preserves complete cells, row order and shared WebGL indices',()=>{
+  const g=new T.PlaneGeometry(29,14,29,14)
+  const index=new TerrainIndex(g),source=g.index.array.slice()
+  const all={intersectsBox:()=>true}
+  index.update(all)
+  assert.deepEqual(index.array,source)
+  const ends={intersectsBox:box=>box.min.x< -10||box.max.x>12}
+  index.update(ends)
+  const expected=source.filter((_,i)=>Math.floor(i/6)%29<12||Math.floor(i/6)%29>=24)
+  assert.deepEqual(index.array.subarray(0,index.count),expected)
+  const revision=index.version
+  index.update(ends)
+  assert.equal(index.version,revision)
+  index.update({intersectsBox:()=>false})
+  assert.equal(index.count,0)
+  index.update(all)
+  assert.deepEqual(index.array,source)
+  assert.deepEqual(g.index.array,source)
+})
 
 test('splitting trim keeps every triangle, normal and winding without unused vertices',()=>{
   function triangles(mask){
