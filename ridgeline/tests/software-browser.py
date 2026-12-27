@@ -104,6 +104,32 @@ def check(browser, source, wasm):
               }
               return true
             }''')
+        else:
+            # Browser downsampling must preserve both gaps and solid leaves
+            # across every JavaScript mip level, including flipped canvases.
+            assert tab.evaluate('''()=>{
+              const r=testGame.view.renderer
+              return [r.tree,r.tuft,r.scrub].every(levels=>
+                levels.length===6&&levels.every((mip,i)=>
+                  mip.length===levels[0].length/(4**i)&&
+                  mip.some(c=>!c)&&mip.some(c=>c>>>24===255)))
+            }''')
+        # The projected sight can cover just a few pixels. Verify its bright
+        # centre survives between pixel centres and on an exact scanline.
+        assert tab.evaluate('''()=>{
+          const v=testGame.view,r=v.renderer,p=v.sim.players[0]
+          v.aim=1;v.kick=0;p.reload=0
+          for(const [w,h] of [[480,270],[766,431],[815,509],[960,540]]){
+            r.setSize(w,h)
+            v.render(0,{aim:true,yaw:p.yaw,pitch:p.pitch})
+            if(r.w!==w||r.h!==h||!v.gun.userData.red.visible)return false
+            for(let y=(h-1)>>1;y<=h>>1;y++)for(let x=(w-1)>>1;x<=w>>1;x++){
+              const c=r.rgb[y*w+x]
+              if((c&255)-(c>>8&255)<100)return false
+            }
+          }
+          return true
+        }''')
         assert not failures, failures
         print("WebAssembly" if wasm else "JavaScript", "passed. Camera, cache, materials, depth, counters and resize.")
     finally:

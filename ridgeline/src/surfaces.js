@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch} from './mesh.js'
-import {BARK,PLANK,TILE,SLATE,FLAT} from './scenery.js'
+import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,GLASS} from './scenery.js'
 import {clamp} from './world.js'
 import photo from '../assets/surfaces.webp'
 import normal from '../assets/relief.webp'
@@ -45,27 +45,51 @@ export class Village extends Batch{
   put(g,...args){
     const first=this.positions.length/3
     super.put(g,...args)
-    this.project(first,g.attributes.uv,args)
+    this.project(first,g,args)
   }
   tri(...args){
     const first=this.positions.length/3
     super.tri(...args)
     this.project(first)
   }
-  project(first,uv,args){
+  project(first,geometry,args){
     const a=this.positions,n=this.normals,c=this.colors
     const k=this.layer,e=this.location.elements,r=1/((this.repeat||1)*(metres[k]||1))
     const baseX=e[12],baseZ=e[14],baseY=e[13]
     const offset=(.38*baseX+.67*baseZ)%1
+    const uv=geometry?.attributes.uv
+    // Projecting each smoothed corner onto its own dominant axis can
+    // stretch a whole rock face into a stripe. The original icosahedron
+    // already has seam-corrected UVs. Wrap a whole number of repeats.
+    const rock=k===ROCK&&geometry?.type==='IcosahedronGeometry'
+    const wraps=rock?Math.max(1,Math.round(Math.PI*(args[3]+args[5])*e[5]*r)):0
     for(let j=first*3;j<a.length;j+=3){
       const x=a[j]-baseX,y=a[j+1]-baseY,z=a[j+2]-baseZ
       const nx=n[j],ny=n[j+1],nz=n[j+2],top=Math.abs(ny)>.755,front=Math.abs(nz)>Math.abs(nx)
       let u=(front?x:z),v=y
       if(top){u=x;v=z}
-      if(k===TILE||k===SLATE){
-        // Orient each pitch independently even on rotated buildings.
+      if(k===GLASS){
+        const t=j/3-first
+        this.grain.push(uv.getX(t),uv.getY(t),k)
+        continue
+      }
+      if(k===LAMP){
+        // Project onto the broad face so the narrow edges of a pane
+        // remain in shade. The lantern has a continuous curved housing.
+        const t=j/3-first,p=geometry.attributes.position
+        if(geometry.type==='CylinderGeometry')this.grain.push(.25,.16+.19*uv.getY(t),k)
+        else this.grain.push(.5+(args[3]>args[5]?p.getX(t):p.getZ(t)),.5+p.getY(t),k)
+        continue
+      }
+      if(rock){
+        const t=j/3-first
+        u=uv.getX(t)*wraps/r
+        v=uv.getY(t)*Math.PI*args[4]*e[5]
+      }else if((k===TILE||k===SLATE)&&top&&args?.[0]){
+        // Only the two pitched faces need the slope correction. It
+        // collapses the flat ridge and diverges on vertical end caps.
         u=x*e[8]+z*e[10]
-        v=-Math.abs(x*e[0]+z*e[2])/(Math.abs(ny)+.00001)
+        v=-Math.sign(args[0])*(x*e[0]+z*e[2])/Math.abs(ny)
       }else if(k===BARK&&uv){
         const t=j/3-first
         u=uv.getX(t)*Math.max(1,6.28*args[3])

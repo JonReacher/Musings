@@ -32,6 +32,30 @@ function compare(){
   assert.deepEqual(vector.depth,scalar.depth)
 }
 
+test('edge resolve reads original neighbours, including odd row tails, and leaves depth alone',()=>{
+  const dark=0xff101010,white=0xffffffff
+  for(const {wasm,rgb,depth} of kernels){
+    rgb.fill(dark)
+    for(let i=0;i<count;i++)depth[i]=i/256
+    const before=depth.slice()
+    const specks=[width*3+3,width*3+width-2]
+    for(const i of specks)rgb[i]=white
+    // A subtle texture fluctuation should survive the edge test.
+    rgb[width*2+8]=0xff141414
+    const expected=rgb.slice()
+    for(const i of specks){
+      expected[i]=0xff888888
+      for(const offset of [-width,width,-1,1]){
+        if((i+offset)%width!==width-1)expected[i+offset]=0xff2e2e2e
+      }
+    }
+    wasm.resolve()
+    assert.deepEqual(rgb,expected)
+    assert.deepEqual(depth,before)
+  }
+  compare()
+})
+
 test('Wasm spans preserve coverage and depth across mip boundaries and odd row ends',()=>{
   for(const mode of [1,2,3,6,7,8,9,10,11,12,15]){
     for(const {wasm,rgb,depth} of kernels){
@@ -180,5 +204,68 @@ test('batched terrain preserves holes in occluders and the partial edge tiles',(
     }finally{
       wasm.init(width,height)
     }
+  }
+})
+
+test('batched cutouts preserve UV coverage across a rejected card, a clipped face and a scalar tail',()=>{
+  for(const mode of [2,3,15]){
+    for(const {wasm,mem,rgb,depth,end} of kernels){
+      const matrix=new Float32Array(mem,4096,16)
+      matrix.fill(0)
+      matrix[0]=matrix[5]=matrix[10]=matrix[15]=1
+      const n=9,uv=end+n*12,indices=uv+n*8,scratch=indices+12*4
+      const positions=new Float32Array(mem,end,n*3)
+      for(let i=0;i<4;i++)positions.set([0,0,-31],i*3)
+      const v=(x,y)=>[(x-width/2)/16,(height/2-y)/16,-1]
+      positions.set([...v(0,0),...v(0,16),...v(1,1),0,0,.125,...v(16,0)],12)
+      new Float32Array(mem,uv,n*2).set([0,1, 0,0, 0,0, 0,0, 1,1],8)
+      new Uint32Array(mem,indices,12).set([0,1,2, 0,2,3, 4,5,8, 4,8,7])
+      rgb.fill(blank);depth.fill(0)
+      assert.equal(wasm.batch(mode,0,end,n,12,scratch,.09,16,0),1)
+      assert.equal(new Int32Array(mem,scratch+24*n,1)[0],9)
+      const coverage=depth.slice(),colors=rgb.slice()
+      rgb.fill(blank);depth.fill(0)
+      const shade=mode===3?wasm.tuftShade(positions[12],positions[14]):0
+      wasm.triangle(mode,shade,0,0,1,0,1,0,16,1,0,0,16,0,1,1,1)
+      assert(coverage.includes(1)&&coverage.includes(0))
+      assert.deepEqual(coverage,depth)
+      assert.deepEqual(rgb,colors)
+    }
+    compare()
+  }
+})
+
+test('minified leaves keep covered colour and preserve holes after repeated downsampling',()=>{
+  for(const {wasm,mem,rgb,depth,end} of kernels){
+    const card=new Uint32Array(mem,tuft,256**2)
+    // A transparent magenta background would tint the opaque green if
+    // uncovered colours leaked into the lower mip levels.
+    for(const spacing of [2,4]){
+      for(let i=0;i<card.length;i++)card[i]=i%spacing?0x00ff00ff:0xff00c800
+      wasm.prepare(4,true)
+      wasm.batch(3,0,end,0,0,end,.09,400,0)
+      rgb.fill(blank);depth.fill(0)
+      const q=1/64
+      wasm.triangle(3,0,0,0,q,0,0,32,0,q,q,0,0,32,q,0,q)
+      if(spacing===2){
+        assert(depth.every(z=>z===q))
+        assert(rgb.every(c=>(c&0xff00ff)===0&&(c>>>8&255)>120&&c>>>24===255))
+      }else{
+        assert(depth.every(z=>z===0))
+        assert(rgb.every(c=>c===blank))
+      }
+    }
+  }
+  compare()
+})
+
+test('late road photographs rebuild the terrain grain without rebaking the source grass',()=>{
+  for(const {wasm,mem} of kernels){
+    const field=new Uint8Array(mem,grass,512**2*4)
+    const loaded=field.slice()
+    wasm.materials(false)
+    assert(field.some((x,i)=>i%4===2&&x!==loaded[i]))
+    wasm.materials(true)
+    assert.deepEqual(field,loaded)
   }
 })

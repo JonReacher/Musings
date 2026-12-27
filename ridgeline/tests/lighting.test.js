@@ -1,8 +1,56 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
 import * as T from 'three'
+import {bakeUniform} from '../bake-uniform.mjs'
+import {decodeUniform,dress} from '../src/rig.js'
 import {bakeSun,sunUniforms} from '../src/sun.js'
 import {createResolve} from '../src/resolve.js'
+import {cables} from '../src/cables.js'
+
+test('uniform lighting only uses the spare kit channel and keeps team colours intact',async()=>{
+  const file=await readFile(new URL('../assets/alpine-soldier.glb',import.meta.url))
+  const source=decodeUniform(file),bytes=bakeUniform(file),baked=decodeUniform(bytes)
+  for(const [level,lod] of baked.lods.entries()){
+    const factors=lod.dyes.filter((v,i)=>i%4===1)
+    assert(factors.every(v=>v>=44&&v<=68))
+    assert(factors.some(v=>v<56)&&factors.some(v=>v>64))
+    for(const team of [0,1,2]){
+      const before=dress(source,level,team),after=dress(baked,level,team)
+      assert(after.some((v,i)=>v<before[i]))
+      for(let i=0;i<factors.length;i++)if(['id','patch2'].includes(baked.channels[lod.dyes[4*i]])){
+        for(let j=3*i;j<3*i+3;j++)assert.equal(after[j],before[j])
+      }
+    }
+    for(let i=1;i<lod.dyes.length;i+=4)lod.dyes[i]=0
+  }
+  assert.deepEqual(bytes,new Uint8Array(file))
+})
+
+test('both renderers use the same sagging cable and follow changes in drawing size',()=>{
+  const {lightDir}=sunUniforms()
+  const a=new T.Vector3(2,5,-11),b=new T.Vector3(12,6,-6)
+  assert.equal(cables([],lightDir),null)
+  assert.equal(cables([[a,a]],lightDir),null)
+  const lines=cables([[a,b]],lightDir)
+  const g=lines.geometry,{position,axis}=g.attributes
+  assert.equal(g.index.count,5*6)
+  const at=i=>new T.Vector3().fromBufferAttribute(position,i)
+  for(let i=0;i<=5;i++){
+    const expected=a.clone().lerp(b,i/5)
+    expected.y-=.52*Math.sin(Math.PI*i/5)
+    assert(at(2*i).distanceTo(expected)<1e-5)
+    assert.deepEqual(at(2*i),at(2*i+1))
+    assert.equal(axis.getW(2*i),-1)
+    assert.equal(axis.getW(2*i+1),1)
+    if(i<5)assert.deepEqual([...g.index.array.slice(i*6,i*6+3)],[2*i,2*i+1,2*i+2])
+  }
+  for(const [w,h] of [[1280,720],[721,405]]){
+    lines.onBeforeRender({getDrawingBufferSize:size=>size.set(w,h)})
+    assert.deepEqual(lines.material.uniforms.viewport.value.toArray(),[w,h])
+  }
+  g.dispose();lines.material.dispose()
+})
 
 test('the sun atlas includes hidden casters and survives camera motion and resolution changes',()=>{
   const scene=new T.Scene(),uniforms=sunUniforms()

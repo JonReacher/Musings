@@ -2,10 +2,11 @@ import * as T from 'three'
 import {TAU,height,size} from './world.js'
 import {makeTexture} from './mesh.js'
 import {lighting} from './light.js'
+import {direction} from './sun.js'
 
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
 // R = road coverage and rutting. G = low-end sun proxy. B = local contact AO.
-export function groundMask(map){
+export function groundMask(map,poles=[]){
   let samples
   const out=makeTexture(1024,1024,(ctx,w)=>{
     const scale=w/196
@@ -66,6 +67,17 @@ export function groundMask(map){
       }
       ao.restore();shade.restore()
     }
+    // Soft contact at the foot of each post. The software map also gets
+    // a narrow shadow along the same bearing as the WebGL sun.
+    ao.fillStyle='rgba(0,0,0,.82)'
+    shade.strokeStyle='rgba(0,0,0,.68)';shade.lineWidth=.205
+    const reach=5.82/direction.y
+    shade.beginPath()
+    for(const line of poles)for(const {x,z} of line){
+      ao.fillRect(x-.35,z-.35,.7,.7)
+      shade.moveTo(x,z);shade.lineTo(x-direction.x*reach,z-direction.z*reach)
+    }
+    shade.stroke()
     const read=(g,k)=>{
       ctx.filter='blur('+k+'px)';ctx.drawImage(g.canvas,0,0)
       return ctx.getImageData(0,0,w,w)
@@ -107,17 +119,18 @@ export function makeTerrain(uniforms,grass){
         vec3 geom=normalize(normalW);
         vec3 scatter=texture2D(grainTex,uv*.037).rgb-.5;
         vec3 big=texture2D(grainTex,uv*.00042).rgb-.5;
-        vec2 trail=uv+scatter.xy*.48+big.xy*.48;
+        vec2 trail=uv+scatter.xy*.35+big.xy*.58;
         vec3 mask=texture2D(shadowTex,trail/196.+.5).rgb;
         float earth=smoothstep(.18,.91,mask.r+scatter.z*.53);
         float thin=smoothstep(.06,.49,mask.r+scatter.x*.18)*(1.-earth);
-        float litter=clamp((1.-mask.b)*1.64+thin*.83+max(0.,big.b-.11)*1.31,0.,1.);
+        float litter=clamp((1.-mask.b)*1.45+thin*.67+max(0.,big.b-.11)*1.15,0.,1.);
         vec2 stretch=mat2(.885,-.465,.465,.885)*uv;
         vec3 lawn=texture2D(ground,uv*.213+big.xy*.13).rgb;
         vec3 other=texture2D(ground,stretch*.105).rgb;
-        vec3 field=mix(lawn,other,smoothstep(-.33,.57,big.r)*.68);
-        field*=vec3(.84,.963,.73)*(.96+big.g*.38);
-        vec3 peat=texture(uPhoto,vec3(stretch*.31,8.)).rgb*vec3(1.43,1.56,1.39);
+        float meadow=smoothstep(-.25,.36,big.r);
+        vec3 field=mix(lawn,other,meadow*.68);
+        field*=mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow)*(.97+big.g*.48);
+        vec3 peat=texture(uPhoto,vec3(stretch*.31,8.)).rgb*vec3(1.48,1.54,1.32);
         vec3 color=mix(field,peat,litter);
         // Off trail the grit comes entirely from scatter. Use the trail
         // layer's mean cavity value there, keeping full sampling on High.
@@ -128,18 +141,23 @@ export function makeTerrain(uniforms,grass){
         if(earth>0.||detailLevel>1.5){
           vec3 st=vec3(trailUV,7.);
           vec3 dirt=textureGrad(uPhoto,st,dx,dy).rgb;
-          dirt=mix(vec3(dot(dirt,vec3(.24,.6,.16))),dirt,.76);
-          dirt*=vec3(1.12,1.07,1.005)*(.84+.26*mask.r+.23*big.r);
+          dirt=mix(vec3(dot(dirt,vec3(.24,.6,.16))),dirt,.86);
+          dirt*=vec3(1.12,1.035,.956)*(.81+.27*mask.r+.26*big.r);
           color=mix(color,dirt,earth);
           bump=textureGrad(relief,st,dx,dy).rgb;
         }
-        float near=1.-smoothstep(10.,39.,d);
-        vec2 grit=mix(scatter.xy*.84,bump.rg*2.-1.,earth);
-        vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.34:.84));
-        float vis=dot(n,lightDir)>0.?sunlight(wp,geom):0.;
+        float near=1.-smoothstep(7.,29.,d);
+        vec2 grit=mix(scatter.xy*.71,bump.rg*2.-1.,earth);
+        vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*near*(detailLevel<.5?.31:.72));
+        float nl=max(dot(n,lightDir),0.);
+        float vis=nl>0.?sunlight(wp,geom):0.;
         float ao=(.36+.64*mask.b)*(.89+.11*bump.b);
         color*=1.-.37*smoothstep(73.,132.,d);
-        vec3 light=shade(linearize(color),n,v,lightDir,vis,ao,mix(.92,.69,earth),.0);
+        // Broad grazing sheen for matte verges and worn paths. Avoid the
+        // narrow metal highlight and microfacet work on every ground pixel.
+        vec3 albedo=linearize(color);
+        float sheen=.007+fifth(max(0.,dot(-v,lightDir)))*mix(.018,.042,earth);
+        vec3 light=(albedo+.006)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         gl_FragColor=vec4(aerial(finish(light),d,v),1.);
       }`})
   mat.name='Meadow, verge and trail'

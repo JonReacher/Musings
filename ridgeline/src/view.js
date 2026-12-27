@@ -202,13 +202,11 @@ export class View {
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}
     cam.updateMatrixWorld()
     const grassRange=this.renderer.software?28:this.quality==='high'?46:this.quality==='low'?19:32
-    if(!this.renderer.software){
-      bakeSun(this.renderer,this.scene,this.env,this.quality)
-      prepareLight(this.env,cam,p,this.clock,dt)
-    }
+    if(!this.renderer.software)bakeSun(this.renderer,this.scene,this.env,this.quality)
+    prepareLight(this.env,cam,p,this.clock,dt)
     const m=this.matrix
     actorFrustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
-    cullEnvironment(this.env,cam,actorFrustum,grassRange,this.canvas.height)
+    cullEnvironment(this.env,cam,actorFrustum,grassRange,this.canvas.height,!this.renderer.software)
     // Keep the close uniform and aiming detail. When adaptive software
     // rendering is under pressure, cap model complexity by projected height.
     const scaleByHeight=this.renderer.software&&this.settings.adaptive&&this.budget.factor<.95

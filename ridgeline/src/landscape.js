@@ -6,6 +6,7 @@ import {Village,materials} from './surfaces.js'
 import {populate,ROCK,PLANK,STEEL} from './scenery.js'
 import {groundMask,makeTerrain} from './ground.js'
 import {sunUniforms} from './sun.js'
+import {cables} from './cables.js'
 import {tufts,scrubMap} from './undergrowth.js'
 import {atmosphere as fog,makeMaterial} from './light.js'
 import skySrc from '../assets/alps.webp'
@@ -17,6 +18,7 @@ export function preload(){
   for(const [name,src] of Object.entries({sky:skySrc,pine:pineSrc,grass:grassSrc})){
     if(files[name])continue
     const tex=files[name]=new T.TextureLoader().load(src)
+    if(name==='sky')tex.wrapS=T.MirroredRepeatWrapping
     if(name==='grass'){tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.anisotropy=2}
   }
 }
@@ -50,22 +52,30 @@ class Scenery extends Village {
 export function environment(scene,sim){
   preload()
   const random=rng(sim.map.seed)
-  const sky=new T.Mesh(new T.SphereGeometry(290,32,16),new T.ShaderMaterial({
+  // Put the panorama on the sphere before interpolation. Its UVs already
+  // encode azimuth and elevation, including the wrap at the back. Below
+  // -22.5 degrees the terrain fills the view even at the map boundary.
+  const sky=new T.Mesh(new T.SphereGeometry(290,64,20,0,TAU,0,PI*.625),new T.ShaderMaterial({
     depthWrite:false,side:T.BackSide,uniforms:{skyMap:{value:files.sky}},
-    vertexShader:`varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
-    fragmentShader:`varying vec3 vDir;uniform sampler2D skyMap;
+    vertexShader:`varying vec2 st;void main(){
+      st=vec2(uv.x*2.+.02,(.5-(1.-uv.y)*.625)*3.361504+.114);
+      gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
+    }`,
+    fragmentShader:`varying vec2 st;uniform sampler2D skyMap;
       void main(){
-        vec3 d=normalize(vDir);
-        float u=1.-abs(fract((atan(d.x,-d.z)/6.283185+.24))*2.-1.);
-        float v=asin(d.y)*1.07+.114;
-        vec3 col=texture2D(skyMap,vec2(u,clamp(v,.002,.999))).rgb;
+        float v=st.y;
+        vec3 col=texture2D(skyMap,vec2(st.x,clamp(v,.002,.999))).rgb;
         col=mix(col,vec3(.52,.61,.65),smoothstep(.86,1.48,v)*.52);
         col=mix(col,vec3(.725,.722,.66),(1.-smoothstep(-.06,.325,v))*.65);
         gl_FragColor=vec4(col,1.);
       }`}))
   sky.renderOrder=6
   scene.add(sky)
-  const shadows=groundMask(sim.map)
+  // A single placement list keeps the cast shadows, posts and spans aligned.
+  const poles=sim.map.roads.slice(0,4).map(line=>line
+    .map(p=>({x:p.x+3.46,z:p.z+.4}))
+    .filter(p=>!sim.world.blocked(p.x,p.z,.28)))
+  const shadows=groundMask(sim.map,poles)
   // These three textures use fixed seeds. Share their CPU-side canvas data
   // across drafts just like the artwork, even when GPU resources are freed.
   const detail=files.grain??=grain()
@@ -87,7 +97,8 @@ export function environment(scene,sim){
     if(Math.max(Math.abs(x),Math.abs(z))<81)continue
     trees.push({x,z,y:height(x,z)-2.3,s:random()*.59+.66,angle:random()*PI})
   }
-  addDetails(sim,random,tile)
+  const wires=cables(addDetails(sim,random,tile,poles),uniform.lightDir)
+  if(wires)scene.add(wires)
   if(lights.length)uniform.lantern.value.copy(lights[0])
   const scenery=[]
   for(const main of tiles.values())for(const batch of [main,main.trim]){
@@ -98,7 +109,7 @@ export function environment(scene,sim){
     scenery.push(mesh)
   }
   const cover=foliage(scene,trees,bushes,sim,uniform,random)
-  return {sky,scenery,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
+  return {sky,scenery,wires,blockers,uniforms:uniform,surface,relief,mobile,material,gun,lights,cover,shadows,terrain,detail}
 }
 function grain(){
   const rand=rng(12)
@@ -114,6 +125,9 @@ function grain(){
 function foliage(scene,trees,bushes,sim,uniforms,random){
   const grassTex=files.tufts??=tufts(),scrubTex=files.scrub??=scrubMap()
   function layer(map,grass){
+    // Average only covered colour in the mip chain. Unassociated alpha
+    // mixes transparent black into the small blades and needles.
+    map.premultiplyAlpha=true
     const p=[],uv=[],color=[],idx=[]
     function quad(x,y,z,w,h,r,l,u=1,v=1,bottom=0,u0=0){
       const a=Math.cos(r)*w*.5,b=Math.sin(r)*w*.5
@@ -135,59 +149,79 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
       idx.push(k,k+1,k+3,k,k+3,k+2,k+2,k+3,k+5,k+2,k+5,k+4)
     }
     function add(parent=scene,shared=null){
+      const brush=map===scrubTex
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(p,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
       g.setAttribute('light',new T.Float32BufferAttribute(color,1));g.setIndex(idx)
-      const m=shared||new T.ShaderMaterial({side:T.DoubleSide,uniforms:{map:{value:map},...uniforms},
-        vertexShader:`attribute float light;varying vec2 vuv;varying float lum;
-        varying vec4 mist;varying float rim;
+      if(brush)g.computeVertexNormals()
+      const m=shared||new T.ShaderMaterial({
+        side:T.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:true,
+        uniforms:{map:{value:map},...uniforms},
+        vertexShader:`attribute float light;varying vec2 vuv;
+        varying vec3 sun;varying vec3 air;varying float rim;
         ${fog}
         uniform float detailLevel;
         uniform float frameClock;
         uniform highp sampler2DShadow sunDepth;
         uniform mat4 sunMatrix;
-        varying float key;
+        ${brush?'varying float facing;':''}
         void main(){
           vec3 wp=position;
-          lum=light;
           vuv=uv;
           ${grass?`
             float reach=detailLevel<.5?19.:detailLevel>1.5?46.:32.;
             float fade=smoothstep(reach*.56,reach,length(wp-cameraPosition));
             if(fade>=1.){
               gl_Position=vec4(0.,0.,3.,1.);
-              key=0.;rim=0.;mist=vec4(0.,0.,0.,1.);return;
+              rim=0.;air=vec3(0.);sun=vec3(0.);return;
             }
             wp.y-=fade*.95;
             wp.x+=sin(frameClock*1.56+wp.z*.86+wp.x*1.93)*.025*(1.-uv.y);
           `:''}
           vec3 st=(sunMatrix*vec4(wp+vec3(0.,.16,0.),1.)).xyz*.5+.5;
-          key=textureLod(sunDepth,st,0.);
+          float key=textureLod(sunDepth,st,0.);
           vec3 ray=wp-cameraPosition;
           float d=max(.01,length(ray));
-          rim=max(dot(ray/d,lightDir),0.);
-          mist=haze(wp.y,d,rim);
+          ${brush?'facing=smoothstep(.045,.27,abs(dot(normal,ray))/d);':''}
+          float forward=max(dot(ray/d,lightDir),0.);
+          vec4 mist=haze(wp.y,d,forward);
+          // Pre-light the cards at their vertices, retaining only the
+          // texture lookup and transmission through leaf edges per pixel.
+          ${grass?`
+            sun=(vec3(.57,.65,.72)+vec3(.75,.52,.29)*key)*(light*mist.w);
+            air=mist.rgb+vec3(.28,.158,.055)*(.11*key*mist.w);
+            rim=forward*forward*key*mist.w;
+          `:`
+            sun=(vec3(.57,.65,.73)+vec3(.46,.34,.19)*key)*(light*mist.w);
+            float exposure=(.24+.76*key)*mist.w;
+            air=mist.rgb+vec3(.016,.028,.033)*mist.w+vec3(.19,.125,.038)*(.17*exposure);
+            rim=forward*forward*exposure;
+          `}
           gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
         }`,
-        fragmentShader:`varying vec2 vuv;varying float lum;uniform sampler2D map;
-        varying float key;varying vec4 mist;varying float rim;
+        fragmentShader:`varying vec2 vuv;uniform sampler2D map;
+        varying vec3 sun;varying vec3 air;varying float rim;
+        ${brush?'varying float facing;':''}
         void main(){
           vec4 tex=texture2D(map,vuv);
-          if(tex.a<${grass?'.316':'.41'})discard;
-          vec3 rgb=tex.rgb*lum;
-          float edge=(1.-tex.a)*rim*rim;
           ${grass?`
-            rgb*=vec3(.46,.55,.63)+vec3(.81,.57,.35)*key;
-            rgb+=vec3(.31,.19,.07)*(edge+.15)*key;
+            float cover=smoothstep(.135,.60,tex.a)*smoothstep(0.,.24,1.-vuv.y);
+            if(cover<.035)discard;
           `:`
-            rgb*=vec3(.57,.65,.73)+vec3(.49,.37,.21)*key;
-            rgb+=vec3(.016,.029,.034)+vec3(.21,.14,.036)*(edge+.21)*(.24+.76*key);
+            if(tex.a<.20)discard;
+            float cover=smoothstep(.077,.605,tex.a);
+            // Hide the narrow vertical slice from an edge-on scrub card.
+            ${brush?'cover*=facing;if(cover<.04)discard;':''}
           `}
-          gl_FragColor=vec4(rgb*mist.w+mist.rgb,1.);
+          vec3 edge=${grass?'vec3(.28,.158,.055)':'vec3(.19,.125,.038)'};
+          vec3 rgb=tex.rgb*(sun/tex.a)+air+edge*((1.-tex.a)*rim);
+          gl_FragColor=vec4(rgb,cover);
         }`})
       const mesh=new T.Mesh(g,m)
-      mesh.renderOrder=grass?4:3;parent.add(mesh)
+      // The solid scene and sky are behind the feathered edges. Keep the
+      // depth test for overlapping plants and draw before traces and markers.
+      mesh.renderOrder=grass?-1:brush?-2:-3;parent.add(mesh)
       return mesh
     }
     return {quad,pine,add}
@@ -225,30 +259,21 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   }
   scene.add(grass)
   const forest=pines.add(),brush=scrub.add()
-  const orders=[new CardOrder(forest,24),new CardOrder(brush,24)]
+  const orders=[new CardOrder(forest,24,true),new CardOrder(brush,24)]
   return {pines:forest,scrub:brush,orders,grass,grassTex,scrubTex}
 }
-function addDetails(sim,r,tile){
-  for(const line of sim.map.roads.slice(0,4)){
+function addDetails(sim,r,tile,poles){
+  const spans=[]
+  for(const line of poles){
     let last=null
-    for(const p of line){
-      const x=p.x+3.46,z=p.z+.4
-      if(sim.world.blocked(x,z,.28))continue
+    for(const {x,z} of line){
       const y=height(x,z),b=tile(x,z).at(0,0,0)
       b.use(PLANK).tube(x,y+2.9,z,.102,5.91,0x54483d,.84,6)
       b.box(x,y+5.6,z,1.39,.1,.11,0x635444)
       b.use(STEEL)
       for(const s of [-.56,.56]){
         b.tube(x+s,y+5.76,z,.051,.23,0xa59675,1,5)
-        if(!last)continue
-        const at=t=>[x+s+(last.x-x)*t,y+5.82+(last.y-y)*t-.52*Math.sin(PI*t),z+(last.z-z)*t]
-        let a=at(0)
-        for(let i=1;i<=5;i++){
-          const next=at(i/5)
-          const wire=tile((a[0]+next[0])*.5,(a[2]+next[2])*.5)
-          wire.at(0,0,0).use(STEEL).rod(...a,...next,.018,0x252927,1,3,true)
-          a=next
-        }
+        if(last)spans.push([{x:x+s,y:y+5.82,z},{x:last.x+s,y:last.y+5.82,z:last.z}])
       }
       last={x,y,z}
     }
@@ -266,4 +291,5 @@ function addDetails(sim,r,tile){
     const s=r()*.14+.028
     tile(x,z).trim.at(0,0,0).use(ROCK).oval(x,y,z,s*1.4,s*.65,s,tint(0x7d745c,r()*.72+.7))
   }
+  return spans
 }

@@ -6,17 +6,20 @@ import kernel from './pixels.ts'
 import vectorKernel from './pixels.ts?simd'
 import {clamp,PI} from './world.js'
 import {emulated} from './performance.js'
+import {cableRadius} from './cables.js'
+import {ROCK,LAMP,GLASS as PANE} from './scenery.js'
 
 const pack=(r,g,b)=>0xff000000|(clamp(b|0,0,255)<<16)|(clamp(g|0,0,255)<<8)|clamp(r|0,0,255)
 const screen=(q,n)=>Math.min(n,Math.max(0,Math.ceil(q-.5)))
 const SUN={x:.3564,y:.1892,z:-.9149}
 const FLAT=0,TERRAIN=1,FIR=2,TUFT=3,SHADOW=4,GLASS=5,SCRUB=15
 const means=[87,157,66,106,105,100,134,109,57]
-const images=new WeakMap()
-function pixels(tex,size,card=false){
+const images=new WeakMap(),sprites=new WeakMap()
+function pixels(tex,size,card=false,shade=0){
+  const cache=shade?sprites:images
   if(!tex?.image?.width)return null
-  if(images.has(tex))return images.get(tex)
-  if(tex.userData?.samples?.length===size*size*4){
+  if(cache.has(tex))return cache.get(tex)
+  if(!shade&&tex.userData?.samples?.length===size*size*4){
     const a=tex.userData.samples,buffer=new Uint32Array(a.buffer,a.byteOffset,size*size)
     images.set(tex,buffer);return buffer
   }
@@ -27,28 +30,43 @@ function pixels(tex,size,card=false){
   // has flipY disabled while a loaded photograph defaults to flipY enabled.
   if(card&&!tex.flipY){ctx.translate(0,size);ctx.scale(1,-1)}
   ctx.drawImage(tex.image,0,0,size,size)
-  const data=ctx.getImageData(0,0,size,size).data
-  const buffer=new Uint32Array(data.buffer)
+  const buffer=new Uint32Array(ctx.getImageData(0,0,size,size).data.buffer)
+  if(shade){
+    // Without WebAssembly, use the browser's premultiplied 2:1 resampling.
+    // Bake the cutout and tint after filtering to keep thin branches.
+    const levels=[buffer]
+    ctx.resetTransform()
+    ctx.globalCompositeOperation='copy'
+    for(let n=size;n>size/32;n>>=1){
+      ctx.drawImage(tmp,0,0,n,n,0,0,n/2,n/2)
+      levels.push(new Uint32Array(ctx.getImageData(0,0,n/2,n/2).data.buffer))
+    }
+    for(const mip of levels){
+      for(let i=0;i<mip.length;i++)mip[i]=(mip[i]>>>24)<109?0:light(mip[i],shade)
+    }
+    sprites.set(tex,levels)
+    return levels
+  }
   images.set(tex,buffer)
   return buffer
 }
 function rgbHex(n){const c=n.getHex();return pack(c>>16,(c>>8)&255,c&255)}
 function mix(a,b,t){
   t=t|0
-  const u=256-t
-  return 0xff000000|((((a&0xff00ff)*u+(b&0xff00ff)*t)>>>8)&0xff00ff)|((((a&0xff00)*u+(b&0xff00)*t)>>>8)&0xff00)
+  const rb=a&0xff00ff,g=a&0xff00
+  return 0xff000000|((((rb<<8)+((b&0xff00ff)-rb)*t)>>>8)&0xff00ff)|((((g<<8)+((b&0xff00)-g)*t)>>>8)&0xff00)
 }
 function light(col,k){
   k=k|0
   return 0xff000000|((((col&0xff00ff)*k)>>>8)&0xff00ff)|((((col&0xff00)*k)>>>8)&0xff00)
 }
-function shade(colors,normals,i,m,kind,illumination=1){
+function shade(colors,normals,i,m,kind,illumination=1,sun=SUN){
   const a=normals[i],b=normals[i+1],c=normals[i+2]
   const nx=m[0]*a+m[4]*b+m[8]*c,ny=m[1]*a+m[5]*b+m[9]*c,nz=m[2]*a+m[6]*b+m[10]*c
-  const l=Math.max(0,kind===2?-.49*nx+.76*ny-.52*nz:SUN.x*nx+SUN.y*ny+SUN.z*nz)
-  const sky=.52+ny*.19+(kind===1?.19:kind===2?.13:0),spot=.85*l*illumination+.075
-  const glint=kind===2?4:0
-  return pack(colors[i]*(sky*.84+spot)*255+glint,colors[i+1]*(sky*.935+spot*.787)*255+glint,colors[i+2]*(sky*1.055+spot*.56)*255+glint)
+  const l=Math.max(0,sun.x*nx+sun.y*ny+sun.z*nz)
+  const sky=(kind===0?.55:kind===1?.74:.68)+ny*.19,spot=.91*l*illumination+.075
+  const glint=kind===2?5+Math.max(0,ny)*(9+18*illumination):0
+  return pack(colors[i]*(sky*.79+spot)*255+glint,colors[i+1]*(sky*.927+spot*.75)*255+glint,colors[i+2]*(sky*1.13+spot*.50)*255+glint)
 }
 // Clip triangles crossing the near plane, including the player's weapon.
 function clip(points,near,cx,cy,f){
@@ -138,6 +156,7 @@ export class Software {
   }
   clearDepth(){this.depth.fill(0)}
   finish(){
+    this.fast?.resolve()
     if(this.fast&&this.copyBytes)this.output.data.set(this.copyBytes)
     this.ctx.putImageData(this.output,0,0)
   }
@@ -222,9 +241,9 @@ export class Software {
       this.lastCam=''
     }
     if(!raw)this.surface=null
-    this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true)
-    this.tuft=pixels(env.cover.grassTex,256,true)
-    this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true)
+    this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true,this.fast?0:205)
+    this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
+    this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true,this.fast?0:192)
     const inv=view.camera.matrixWorldInverse
     this.f=this.cy*view.camera.projectionMatrix.elements[5]
     this.near=.09
@@ -234,7 +253,9 @@ export class Software {
     if(view.beacon.visible)view.beacon.updateMatrixWorld()
     this.copyTextures()
     const sun=Math.max(0,Math.cos(-view.camera.rotation.y-.403))**4
-    this.haze=pack(150+sun*66,164+sun*29,179-sun*10)
+    this.haze=pack(119+sun*88,145+sun*22,182-sun*40)
+    this.handSun=env.uniforms.handSun.value
+    this.handShade=env.uniforms.handShade.value
     this.sun=sun;this.fast?.tint(this.haze)
     const show=(mesh,mode=FLAT,kind=0)=>{
       if(!mesh.visible||!this.frustum.intersectsObject(mesh))return
@@ -268,6 +289,7 @@ export class Software {
       if(this.scrub&&env.cover.scrub)this.raster(env.cover.scrub,inv,SCRUB,0)
       if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)this.raster(card,inv,TUFT,0)
       if(this.sky)this.skybox(view.camera)
+      if(env.wires)this.cables(env.wires.geometry,inv)
       if(!early){
         this.baseColor.set(this.rgb);this.baseDepth.set(this.depth)
         if(this.tree&&this.sky&&this.turf!==this.missing)this.lastCam=key
@@ -291,6 +313,40 @@ export class Software {
     }
     this.finish()
   }
+  // Scan along the major axis of each span and blend the length covered
+  // in the other axis. Like the sky, the result is part of the still cache.
+  cables(geometry,inv){
+    const {w,h,cx,cy,f,near,rgb,depth}=this
+    const p=geometry.attributes.position,indices=geometry.index.array
+    const a=cableA,b=cableB
+    for(let j=0;j<indices.length;j+=6){
+      a.fromBufferAttribute(p,indices[j]).applyMatrix4(inv)
+      b.fromBufferAttribute(p,indices[j+2]).applyMatrix4(inv)
+      if(a.z>=-near&&b.z>=-near)continue
+      if(a.z> -near)a.lerp(b,(-near-a.z)/(b.z-a.z))
+      if(b.z> -near)b.lerp(a,(-near-b.z)/(a.z-b.z))
+      const q=-1/a.z,t=-1/b.z
+      const x=cx+a.x*f*q,y=cy-a.y*f*q,dx=cx+b.x*f*t-x,dy=cy-b.y*f*t-y
+      const steep=Math.abs(dy)>Math.abs(dx)
+      const u=steep?y:x,v=steep?x:y,du=steep?dy:dx,dv=steep?dx:dy
+      const start=screen(Math.min(u,u+du),steep?h:w),end=screen(Math.max(u,u+du),steep?h:w)
+      if(start>=end)continue
+      const slope=dv/du,radius=cableRadius*f*Math.sqrt(1+slope*slope)
+      const color=mix(0xff272725,this.haze,Math.min(158,1.74/(q+t)))
+      for(let k=start;k<end;k++){
+        const d=k+.5-u,center=v+d*slope,z=q+(t-q)*d/du
+        const left=center-radius*z,right=center+radius*z
+        const stop=Math.min(steep?w:h,Math.ceil(right))
+        for(let i=Math.max(0,Math.floor(left));i<stop;i++){
+          const addr=steep?k*w+i:i*w+k
+          if(z<=depth[addr])continue
+          const coverage=Math.min(i+1,right)-Math.max(i,left)
+          rgb[addr]=mix(rgb[addr],color,coverage*256)
+          if(coverage===1)depth[addr]=z
+        }
+      }
+    }
+  }
   weapon(view,pass){
     const inv=view.handcam.matrixWorldInverse
     this.near=.025;this.f=this.cy*view.handcam.projectionMatrix.elements[5]
@@ -305,8 +361,29 @@ export class Software {
     view.gun.traverseVisible(mesh=>{
       if(!mesh.isMesh)return
       if(pass!=='full'&&(pass==='opaque')!==(mesh.material===view.env.gun))return
-      this.raster(mesh,pass==='full'?inv:this.handView,mesh===view.gun.userData.optics?GLASS:FLAT,2)
+      const camera=pass==='full'?inv:this.handView
+      if(mesh===view.gun.userData.red)this.sightDot(mesh,camera)
+      else this.raster(mesh,camera,mesh===view.gun.userData.optics?GLASS:FLAT,2)
     })
+  }
+  // The centre of the emitter always lies on the firing ray. Its triangle
+  // fan can lose the centre row at odd resolutions. Evaluate the same core
+  // and halo as the WebGL emitter over just the few pixels the dot covers.
+  sightDot(mesh,inv){
+    const {w,h,cx,cy,f,depth,rgb}=this
+    const z=-1/this.mv.multiplyMatrices(inv,mesh.matrixWorld).elements[14]
+    const radius=Math.max(2.25,mesh.geometry.parameters.radius*f*z*inv.elements[15])
+    for(let y=Math.max(0,Math.floor(cy-radius));y<Math.min(h,cy+radius);y++){
+      for(let x=Math.max(0,Math.floor(cx-radius));x<Math.min(w,cx+radius);x++){
+        const i=y*w+x
+        if(z<=depth[i])continue
+        const dx=x+.5-cx,dy=y+.5-cy,r=Math.sqrt(dx*dx+dy*dy)/radius
+        if(r>=1)continue
+        const a=1-T.MathUtils.smoothstep(r,.37,.57)
+        const halo=.45*(1-T.MathUtils.smoothstep(r,.17,1))
+        rgb[i]=mix(rgb[i],pack(255,22+71*a,7+20*a),Math.min(1,a+halo)*256)
+      }
+    }
   }
   tracers(view,count){
     for(let j=0;j<count*3;j+=6){
@@ -352,7 +429,11 @@ export class Software {
     this.matrices.set(m)
     if(kind){
       this.matrices.set(model.elements,16)
-      this.matrices[31]=kind===1?this.sunlight(model.elements[12],model.elements[14]):1
+      // Spare components in the affine matrix carry the light direction
+      // in the same space as the normals. The weapon has its own camera.
+      const sun=kind===2?this.handSun:SUN
+      this.matrices[19]=sun.x;this.matrices[23]=sun.y;this.matrices[27]=sun.z
+      this.matrices[31]=kind===1?this.sunlight(model.elements[12],model.elements[14]):this.handShade
     }
     const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0)
     return count?new Int32Array(mem.buffer,scratch+n*24,count):null
@@ -378,8 +459,15 @@ export class Software {
           const sun=this.ambient?.54+.46*this.sunlight(p[i],p[i+2]):1
           let c=shade(colors,normals,i,model.elements,0,sun)
           const layer=attributes.grain?.array[i+2]
-          if(layer===-3)c=mix(c,0xff82cbff,175)
-          if(layer===-2)c=mix(c,0xff62544a,74)
+          if(layer===LAMP)c=mix(c,0xff82cbff,175)
+          if(layer===PANE)c=mix(c,0xff62544a,74)
+          // Cache a mean across the smoothed boulder normals. Sampling
+          // one arbitrary corner produces alternating bright facets.
+          if(layer===ROCK&&idx){
+            const b=shade(colors,normals,idx[j+1]*3,model.elements,0,sun)
+            const d=shade(colors,normals,idx[j+2]*3,model.elements,0,sun)
+            c=mix(mix(b,d,128),c,85)
+          }
           // Box faces share a diagonal. Sampling only the first corner of
           // each triangle would split the wall into two different exposures.
           if(idx&&j>=3&&idx[j]===idx[j-2]&&idx[j+2]===idx[j-1]){
@@ -424,11 +512,14 @@ export class Software {
       return [m[0]*X+m[4]*Y+m[8]*Z+m[12],m[1]*X+m[5]*Y+m[9]*Z+m[13],-(m[2]*X+m[6]*Y+m[10]*Z+m[14]),ct?X:grain?grain[a]:uv?.[i*2]||0,ct?Z:grain?grain[a+1]:uv?.[i*2+1]||0]
     }
     const face=mode===FLAT&&!!colors
-    const illumination=kind===1?this.sunlight(model.elements[12],model.elements[14]):1
+    const illumination=kind===1?this.sunlight(model.elements[12],model.elements[14]):this.handShade
+    const sun=kind===2?this.handSun:SUN
     if(batched){
       for(const j of clippedFaces){
         const clipped=clip([point(idx[j]),point(idx[j+1]),point(idx[j+2])],near,cx,cy,f)
-        const color=data.rgb?data.rgb[j/3]:face?shade(colors,normals,idx[j]*3,model.elements,kind,illumination):0
+        const corner=idx[j]*3
+        const color=mode===TUFT?this.fast.tuftShade(p[corner],p[corner+2])
+          :data.rgb?data.rgb[j/3]:face?shade(colors,normals,corner,model.elements,kind,illumination,sun):0
         const which=grain&&grain[3*idx[j]+2]>=0?6+grain[3*idx[j]+2]:mode
         for(let i=2;i<clipped.length;i++){
           if((face||ct)&&clippedBack(clipped[0],clipped[i-1],clipped[i]))continue
@@ -449,7 +540,7 @@ export class Software {
         if(Math.ceil(y[a]-.5)===Math.ceil(y[b]-.5)&&Math.ceil(y[b]-.5)===Math.ceil(y[c]-.5))continue
         if(Math.ceil(x[a]-.5)===Math.ceil(x[b]-.5)&&Math.ceil(x[b]-.5)===Math.ceil(x[c]-.5))continue
       }
-      let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination):constant
+      let color=face?data.rgb?data.rgb[j/3]:shade(colors,normals,a*3,model.elements,kind,illumination,sun):constant
       if(kind!==2&&mode===FLAT){
         const depth=3/(z[a]+z[b]+z[c]||1)
         color=mix(color,this.haze,Math.min(158,Math.max(0,~~((depth-2)*.87))))
@@ -475,9 +566,15 @@ export class Software {
     const dvdx=((bv-av)*dy2-(cv-av)*dy1)*inv,dvdy=((cv-av)*dx1-(bv-av)*dx2)*inv
     const sx1=dx1/dy1,sx2=dx2/dy2,sx3=(cx-bx)/(cy-by)
     const w=this.w,buf=this.rgb,depth=this.depth
-    const tex=mode===FIR?this.tree:mode===SCRUB?this.scrub:this.tuft,shade=this.haze,mask=this.mask,turf=this.turf
+    const shade=this.haze,mask=this.mask,turf=this.turf
     const foliage=mode===FIR||mode===TUFT||mode===SCRUB
-    const texSide=mode===FIR?1023:mode===SCRUB?511:255
+    let tex,texSide
+    if(foliage){
+      const density=this.f*az*(mode===FIR?2.5:mode===SCRUB?.8:1.14)
+      const level=density>100?0:density>50?1:density>25?2:density>12.5?3:density>6.25?4:5
+      tex=(mode===FIR?this.tree:mode===SCRUB?this.scrub:this.tuft)[level]
+      texSide=((mode===FIR?1024:mode===SCRUB?512:256)>>level)-1
+    }
     const fog=mode===FIR||mode===SCRUB?Math.min(149,~~(3.4/(az+bz+cz+0.001))):0
     for(let y=y0;y<y1;y++){
       const yCtr=y+.5,offset=yCtr-ay
@@ -491,17 +588,20 @@ export class Software {
       const left=screen(Math.min(q1,q2),w),end=screen(Math.max(q1,q2),w)
       if(left>=end)continue
       const dx=left+.5-ax
-      let z=az+offset*dzdy+dx*dzdx,u=au+offset*dudy+dx*dudx,v=av+offset*dvdy+dx*dvdx
+      let z=az+offset*dzdy+dx*dzdx
       const stop=y*w+end
       let i=y*w+left
       if(mode===FLAT){
         for(;i<stop;i++,z+=dzdx)if(z>depth[i]){depth[i]=z;buf[i]=color}
-      }else if(foliage){
+        continue
+      }
+      let u=au+offset*dudy+dx*dudx,v=av+offset*dvdy+dx*dvdx
+      if(foliage){
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue
           const mult=texSide/z,src=tex[((texSide-v*mult)|0)*(texSide+1)+((u*mult)|0)]
-          if((src>>>24)<105)continue
-          depth[i]=z;buf[i]=mix(light(src,mode===FIR?205:mode===SCRUB?192:162),shade,fog)
+          if(!src)continue
+          depth[i]=z;buf[i]=fog?mix(src,shade,fog):src
         }
       }else if(mode===TERRAIN){
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
@@ -543,6 +643,7 @@ export class Software {
     }
   }
 }
+const cableA=new T.Vector3(),cableB=new T.Vector3()
 export function softwareCanvas(canvas,reason){
   // A canvas which has acquired a GL context cannot subsequently provide 2D.
   // Input is attached to the stable game container, not to this canvas.

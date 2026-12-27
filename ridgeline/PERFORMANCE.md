@@ -1,8 +1,78 @@
 # Ghost Commander performance audit
 
-For a demo, use **Automatic**, **Balanced** and **Adaptive resolution**. If the machine still struggles, try **Performance**. Press **F3** to inspect the active renderer, frame rate and internal resolution.
+Start with **Automatic**, **Balanced** and **Adaptive resolution**. If the machine still struggles, try **Performance**. Press **F3** to see the active renderer, frame rate and internal resolution. The **Run 60 s benchmark** button in Settings measures the same rescue on your computer.
 
-## Findings
+## Graphics refinement
+
+The graphics update keeps the same pixel budgets, adaptive settings and full-resolution HUD. In Balanced and High, the WebGL edge filter uses five samples per pixel, down from up to seven. Performance still skips that pass. Both renderers blend thin cables based on how much of a pixel they cover and use alpha-weighted mipmaps for foliage. Wider metal highlights and 572 fewer triangles on the rifle reduce glints on the sight and rail.
+
+WebGL draws foliage groups from back to front. Within 48 metres, it also orders the pines in each visible group and draws the broader face of each tree first. This keeps bright sky from showing through overlapping branches. The order is cached, and the whole canopy still uses one draw call. The software renderer draws opaque foliage near to far to skip hidden pixels.
+
+The build bakes ambient occlusion into a spare byte of each uniform vertex in the packaged model. This brings out folds, seams and equipment in shadow. The game applies that shading once when it prepares each team palette, leaving identification patches unchanged. The original model stays intact.
+
+The software renderer precomputes texture levels and lighting, then chooses detail based on zoom and render size. The sight dot uses pixel coverage to keep its center visible at odd resolutions. WebAssembly filters the finished world image using two rows of existing scratch space. Its SIMD and scalar paths share the same rules. The JavaScript compatibility path uses the browser's canvas to prepare foliage levels and skips the full-frame filter.
+
+The extra foliage and terrain mip levels reserve 467 KiB more in WebAssembly. Building mipmaps for walls and roofs reuses space inside the existing surface textures. The JavaScript fallback uses about 1.75 MiB for its smaller foliage images when WebAssembly is unavailable. The standalone HTML grew by 39,738 bytes (0.8%).
+
+### Slow turns
+
+These measurements compare the same poses against `b4fdd5a` in Chromium 156 at fixed Balanced quality. Each cell shows the original and updated values. Lower values indicate steadier edges.
+
+| View | WebGL 1280 × 720 | WebAssembly 960 × 540 |
+|---|---:|---:|
+| Overlook | 4.77 → 2.90 | 15.31 → 9.25 |
+| Chapel door | 6.34 → 5.87 | 14.82 → 9.50 |
+| Valley | 5.01 → 3.99 | 16.81 → 9.12 |
+| First Light, 5 s | 4.43 → 3.58 | 14.11 → 8.33 |
+| First Light, 10 s | 5.06 → 4.12 | 16.92 → 9.26 |
+| First Light, 15 s | 4.70 → 4.17 | 14.67 → 8.16 |
+| First Light, 20 s | 5.74 → 5.09 | 18.20 → 9.63 |
+| First Light, 25 s | 6.82 → 6.13 | 19.20 → 11.41 |
+| First Light, 30 s | 3.26 → 3.19 | 12.30 → 6.12 |
+| First Light, 35 s | 7.39 → 6.24 | 20.91 → 12.38 |
+| First Light, 40 s | 7.08 → 5.49 | 21.96 → 12.30 |
+| First Light, 45 s | 5.51 → 3.81 | 18.59 → 10.33 |
+| First Light, 50 s | 6.36 → 4.35 | 20.23 → 11.42 |
+| First Light, 55 s | 4.87 → 3.91 | 17.89 → 9.82 |
+
+The camera turns by 0.24 pixels per frame at screen center for eight frames with the simulation clock paused. The test measures the root mean square of the second frame difference in 8-bit luminance, excluding the weapon and image borders. Averaging the percentage reduction in each of the 14 views gives 18.5% less measured flicker in WebGL and 43.4% less in WebAssembly. The measure also responds to changes in contrast, so check the paired PNGs for lost detail.
+
+Build `tests/fixture.html` in a separate checkout of `b4fdd5a` using `npm ci` and `npm run build:qa`. Then run these commands here to save the comparisons under `reports/views/`.
+
+```sh
+npm run build:qa
+python3 tests/compare-views.py /path/to/reference/tests/fixture.html --backend gpu --pan
+python3 tests/compare-views.py /path/to/reference/tests/fixture.html --backend cpu --pan
+```
+
+### First Light rescue
+
+We timed the standalone game against `b4fdd5a` on a CPU-only Linux host in headless Chromium 156 at 1920 × 1080, device scale 1. For each setting we ran the original, the update twice, then the original again. Each trial used a fresh browser and the same 60-second route with movement, combat, rescue and extraction. All eight runs reached extraction without a tab interruption.
+
+Each cell compares the two-run averages. Render time is the median time spent preparing and drawing a frame. Frame p95 is the 95th percentile of frame intervals. Lower times are better.
+
+| Balanced quality | Average FPS | Render time | Frame p95 |
+|---|---:|---:|---:|
+| Automatic, adaptive | 39.8 → 41.2 | 15.00 → 14.35 ms | 50.00 → 49.95 ms |
+| Software, fixed 960 × 540 | 29.5 → 33.4 | 24.38 → 21.80 ms | 66.65 → 50.05 ms |
+
+Automatic selected the WebAssembly SIMD renderer. The two adaptive runs had median pixel counts of 199,325 and 190,896 in the original. The update rendered 230,400 pixels at the median in both runs, 18% more than the average of the two original medians. The slowest ten-second window in the update averaged 27.16 FPS at fixed resolution and 36.08 FPS with adaptation enabled.
+
+Startup varied with machine load. Across the four fresh browser launches for each version, time from deployment to the first draw averaged 1.72 seconds in the original and 1.81 seconds in the update. A separate check with eight fresh tabs per version in one browser gave medians of 1.23 and 1.20 seconds respectively. That check used the fixed Software preset with audio muted.
+
+These are short runs on a shared machine. Results will vary with hardware and load. WebGL image comparisons used SwiftShader. A physical GPU and the target laptop were unavailable for timing.
+
+To repeat one run of each setting, use the following commands in both checkouts. Run them one at a time.
+
+```sh
+npm run build
+npm run benchmark
+npm run benchmark -- --backend cpu --lock
+```
+
+## Earlier performance audit
+
+### Findings
 
 The worst slowdown came from running WebGL on a CPU driver when the browser hid its identity. Forcing WebGL 2 at 720p on this machine averaged 1.66 FPS. Browsers that exposed the driver name already selected software rendering. The results below separate those two cases.
 
@@ -18,7 +88,7 @@ Representative real-time runs during optimization used the original Musings rele
 
 The Balanced run with the driver identified had a 59.88 FPS median and averaged 36.5 FPS in its slowest ten seconds, up from 24.7. A 60 FPS average remains a target. Individual frames can exceed 33.3 ms. Concurrent heavy workloads also caused dips below 30 FPS. Physical GPU performance still needs measurement on the target machine.
 
-## What changed
+### What changed
 
 - **Renderer selection.** Automatic checks for emulation and watches real frame intervals. Repeated severe WebGL stalls or context loss can transfer a running mission to software with the camera, controls and simulation intact. Forcing WebGL 2 with adaptation off bypasses this protection.
 - **Rendering.** Group static geometry spatially, reject obscured scenery and off-camera shadows, order foliage for early depth rejection and reuse light calculations. Software rendering uses vectorized WebAssembly when supported, with scalar WebAssembly and JavaScript fallbacks. It reuses texture data and avoids shading pixels behind the weapon.
@@ -26,7 +96,7 @@ The Balanced run with the driver identified had a 59.88 FPS median and averaged 
 - **Editor.** Coalesce redundant repaints while retaining input events. Reuse contours and a single scene for unchanged playtests. The dense village restarted in 33.7 ms versus 886 ms and redeployed in 17.4 ms versus 1,041 ms. A changed trail invalidates the scene and leaving for the main menu frees it. First deployment still pays for world construction.
 - **Simulation.** Index trails and obstacles, reuse navigation storage and plan initial patrols during setup. In five Node runs on the 640-object co-op scenario, median validation fell from 16.1 to 1.1 ms and 1,800 simulation ticks from 853 to 525 ms. Setup increased from 2.4 to 11.1 ms as work moved out of the first tick. Simulation still advances at 30 Hz with interpolation between ticks.
 
-## Verification
+### Verification
 
 Both editor missions contain 640 objects, 20 guards and 240 trail points. The browser tests check editor input, saving, changing a draft, restarting, co-op, controls, renderer recovery and successful extraction. Pause an editor playtest and select **Save stats** to locate slow sections in your own mission.
 

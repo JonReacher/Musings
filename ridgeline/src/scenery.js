@@ -41,10 +41,16 @@ function outcrop(seed){
   }
   g.computeVertexNormals()
   const normals=g.attributes.normal
-  const smooth=new T.Vector3(),face=new T.Vector3()
+  // Average adjacent faces on the deformed rock, retaining a little of
+  // each facet. Keep the split vertices for the texture seam.
+  const shared=new Map(),corners=[],face=new T.Vector3(),smooth=new T.Vector3()
   for(let j=0;j<v.count;j++){
-    face.fromBufferAttribute(normals,j)
-    smooth.fromBufferAttribute(v,j).normalize().lerp(face,.63).normalize()
+    const key=v.getX(j)+','+v.getY(j)+','+v.getZ(j)
+    if(!shared.has(key))shared.set(key,new T.Vector3())
+    corners.push(shared.get(key).add(face.fromBufferAttribute(normals,j)))
+  }
+  for(let j=0;j<v.count;j++){
+    smooth.copy(corners[j]).normalize().lerp(face.fromBufferAttribute(normals,j),.32).normalize()
     normals.setXYZ(j,smooth.x,smooth.y,smooth.z)
   }
   forms[seed]=g

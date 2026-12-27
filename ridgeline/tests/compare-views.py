@@ -16,6 +16,7 @@ parser.add_argument('--folder',type=Path,default=Path('reports/views'))
 parser.add_argument('--backend',choices=['cpu','gpu'],default='cpu')
 parser.add_argument('--quality',choices=['low','medium','high'],default='medium')
 parser.add_argument('--views',default='overlook,detail,valley,5,10,15,20,25,30,35,40,45,50,55')
+parser.add_argument('--pan',action='store_true',help='also measure flicker over eight subpixel yaw steps')
 parser.add_argument('--max-mae',type=float,help='optional limit per view, in 8-bit RGB units')
 args=parser.parse_args()
 folder=args.folder/(args.backend+'-'+args.quality)
@@ -48,8 +49,9 @@ def capture(browser,fixture,label):
         v.env.cover.pines.material.uniforms.map.value.image?.width&&
         v.env.terrain.material.uniforms.ground.value.image?.width&&
         (v.env.sky||v.scene.children[0]).material.uniforms.skyMap.value.image?.width""",polling=50)
+    motion={}
     for name in views:
-        uri=tab.evaluate("""id=>{
+        result=tab.evaluate("""([id,pan])=>{
           let input
           if(Number.isFinite(+id)){
             if(!b.track.tick)b.selectPose('overlook')
@@ -59,17 +61,40 @@ def capture(browser,fixture,label):
           }
           v.remember()
           v.render(0,input)
-          return v.canvas.toDataURL('image/png').split(',')[1]
-        }""",name)
-        (folder/(label+'-'+name+'.png')).write_bytes(b64decode(uri))
+          const png=v.canvas.toDataURL('image/png').split(',')[1]
+          if(!pan)return {png}
+          // Slow, constant camera motion. Exclude the weapon and borders.
+          // The second frame difference discounts a steady luminance ramp.
+          const {width:w,height:h}=v.canvas
+          const cut=document.createElement('canvas')
+          cut.width=w-16;cut.height=Math.floor(h*437/720)-4
+          const ctx=cut.getContext('2d',{willReadFrequently:true})
+          const n=cut.width*cut.height,step=.24/(v.camera.projectionMatrix.elements[5]*h*.5)
+          const prev=new Float32Array(n),older=new Float32Array(n)
+          let sum=0
+          for(let frame=0;frame<8;frame++){
+            v.render(0,{...input,yaw:input.yaw+frame*step})
+            ctx.drawImage(v.canvas,-8,-4)
+            const rgba=ctx.getImageData(0,0,cut.width,cut.height).data
+            for(let i=0;i<n;i++){
+              const y=rgba[i*4]*.264+rgba[i*4+1]*.659+rgba[i*4+2]*.077
+              if(frame>=2)sum+=(y-2*prev[i]+older[i])**2
+              older[i]=prev[i];prev[i]=y
+            }
+          }
+          return {png,rms:Math.sqrt(sum/(6*n))}
+        }""",[name,args.pan])
+        (folder/(label+'-'+name+'.png')).write_bytes(b64decode(result['png']))
+        if args.pan: motion[name]=round(result['rms'],4)
         assert not errors,errors
     tab.close()
+    return motion
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),headless=True,
                                args=['--enable-unsafe-swiftshader','--disable-dev-shm-usage'])
-    capture(browser,args.reference,'before')
-    capture(browser,args.candidate,'after')
+    before=capture(browser,args.reference,'before')
+    after=capture(browser,args.candidate,'after')
     browser.close()
 
 results={}
@@ -82,6 +107,9 @@ for key in views:
     histogram=ImageChops.lighter(ImageChops.lighter(r,g),b).histogram()
     results[key]={'width':old.width,'height':old.height,'meanAbsoluteRGB':round(sum(ImageStat.Stat(delta).mean)/3,5),
                   'percentPixelsOver24':round(100*sum(histogram[25:])/sum(histogram),4)}
+    if args.pan:
+        results[key].update(beforePanRMS=before[key],afterPanRMS=after[key])
+        print(key,'pan RMS',before[key],'->',after[key])
 (folder/'metrics.json').write_text(json.dumps(results,indent=2)+'\n')
 worst=max(results,key=lambda k:results[k]['meanAbsoluteRGB'])
 print(args.backend,args.quality,len(views),'views. Largest mean RGB difference at',worst,results[worst])

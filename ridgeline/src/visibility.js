@@ -13,12 +13,45 @@ export function staticBounds(mesh,padding=0){
 }
 
 const nearFirst=(a,b)=>a.distance-b.distance
-// Keep one draw per cutout material. Reorder small blocks of cards, never
-// individual triangles. Even the invisible tail remains a complete permutation
-// so the directional shadow bake can always submit the entire forest.
+// A nearby pine is a pair of crossing cards. Draw the broader face first
+// so the edge-on needles blend against it instead of trapping bright sky
+// in front of branches. Cache the order while the player looks around.
+function pineOrder(cell,p,eye,half){
+  if(!cell.trees){
+    const src=cell.indices
+    cell.sorted=src.slice()
+    cell.trees=[]
+    cell.eye=new Vector3(Infinity,Infinity,Infinity)
+    for(let j=0;j<src.length;j+=2*half){
+      const a=src[j],b=src[j+1]
+      const x=(p.getX(a)+p.getX(b))*.5,z=(p.getZ(a)+p.getZ(b))*.5
+      cell.trees.push({x,z,dx:p.getX(a)-x,dz:p.getZ(a)-z,
+        first:src.subarray(j,j+half),second:src.subarray(j+half,j+2*half)})
+    }
+  }
+  if(cell.eye.distanceToSquared(eye)<1)return cell.sorted
+  cell.eye.copy(eye)
+  for(const t of cell.trees){
+    const x=eye.x-t.x,z=eye.z-t.z
+    t.distance=-(x*x+z*z)
+    t.swap=Math.abs(t.dx*x+t.dz*z)>Math.abs(t.dx*z-t.dz*x)
+  }
+  cell.trees.sort(nearFirst)
+  let j=0
+  for(const t of cell.trees){
+    cell.sorted.set(t.swap?t.second:t.first,j)
+    cell.sorted.set(t.swap?t.first:t.second,j+half)
+    j+=2*half
+  }
+  return cell.sorted
+}
+
+// Keep one draw per cutout material. Even the invisible tail remains a
+// complete permutation so the sun bake can always submit the whole forest.
 export class CardOrder {
-  constructor(mesh,indicesPerPlant){
+  constructor(mesh,indicesPerPlant,crossedPines=false){
     this.g=mesh.geometry
+    this.indicesPerCard=crossedPines?indicesPerPlant/2:0
     const {position}=this.g.attributes,source=this.g.index.array
     const buckets=new Map(),p=new Vector3()
     for(let i=0;i<source.length;i+=indicesPerPlant){
@@ -40,21 +73,28 @@ export class CardOrder {
     this.eye=new Vector3(Infinity,Infinity,Infinity)
     this.count=source.length
   }
-  update(eye,frustum){
+  update(eye,frustum,backToFront=false){
     const cells=this.cells
-    let dirty=this.eye.distanceToSquared(eye)>16
+    const paired=backToFront&&this.indicesPerCard>0
+    let dirty=this.backToFront!==backToFront||this.eye.distanceToSquared(eye)>(paired?1:16)
     for(const c of cells){
       const visible=frustum.intersectsBox(c.box)
       if(visible!==c.visible){dirty=true;c.visible=visible}
     }
     if(dirty){
+      this.backToFront=backToFront
       this.eye.copy(eye)
-      for(const c of cells)c.distance=c.visible?c.center.distanceToSquared(eye):Infinity
+      const sign=backToFront?-1:1
+      for(const c of cells)c.distance=c.visible?sign*c.center.distanceToSquared(eye):Infinity
       cells.sort(nearFirst)
       let n=0
       this.count=0
       for(const c of cells){
-        this.g.index.array.set(c.indices,n)
+        // Blended cells have negative sort keys. Beyond 48 metres the
+        // coarser cell order suffices, including the outer belt of trees.
+        const order=paired&&c.visible&&c.distance>-(48*48)
+          ?pineOrder(c,this.g.attributes.position,eye,this.indicesPerCard):c.indices
+        this.g.index.array.set(order,n)
         n+=c.indices.length
         if(c.visible)this.count=n
       }
@@ -106,7 +146,7 @@ export class Occluders {
   }
 }
 
-export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity){
+export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity,blend=false){
   const eye=camera.position,cover=env.cover
   const p=camera.projectionMatrix.elements,m=camera.matrixWorldInverse.elements
   const diagonal=Math.hypot(1,1/p[0],1/p[5])
@@ -126,7 +166,9 @@ export function cullEnvironment(env,camera,frustum,range,viewportHeight=Infinity
     mesh.distance=mesh.visible?mesh.userData.center.distanceToSquared(eye):Infinity
   }
   solids.sort(nearFirst)
-  for(const cards of cover.orders)cards.update(eye,view)
+  // Blend WebGL edges against more distant trees. Software cutouts are
+  // opaque and benefit from rejecting the nearest hidden pixels first.
+  for(const cards of cover.orders)cards.update(eye,view,blend)
   if(cover.grass.visible)for(const tile of cover.grass.children){
     const dx=Math.max(0,Math.abs(tile.userData.x-eye.x)-11)
     const dz=Math.max(0,Math.abs(tile.userData.z-eye.z)-11)
