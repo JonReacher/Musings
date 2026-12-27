@@ -14,7 +14,7 @@ export function sunUniforms(){
 export function bakeSun(renderer,scene,env,quality){
   if(renderer.software)return
   const uniforms=env.uniforms
-  const q=quality==='low'?0:quality==='high'?2:1
+  const q=quality==='low'?0:quality==='high'||quality==='enhanced'?2:1
   const leaves=env.cover.pines.material.uniforms.map.value
   const ready=!!leaves.image?.width
   if(env.atlas&&env.bake===q&&env.cutouts===ready)return
@@ -85,20 +85,21 @@ export function footShadows(uniforms){
   return new T.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,
     vertexShader:`
-      uniform highp sampler2DShadow sunDepth;
       uniform mat4 sunMatrix;
       attribute float direct;
-      varying vec2 d;varying float visibility;
+      varying vec2 d;varying vec3 sunCoord;varying float strength;
       void main(){
         vec4 foot=instanceMatrix*vec4(0.,0.,0.,1.);
-        vec3 uvw=(sunMatrix*(foot+vec4(0.,.31,0.,0.))).xyz*.5+.5;
-        visibility=direct*textureLod(sunDepth,uvw,0.);
+        sunCoord=(sunMatrix*(foot+vec4(0.,.31,0.,0.))).xyz*.5+.5;
+        strength=direct;
         d=position.xz;
         gl_Position=projectionMatrix*viewMatrix*(instanceMatrix*vec4(position,1.));
       }`,
     fragmentShader:`
-      varying vec2 d;varying float visibility;
+      uniform highp sampler2DShadow sunDepth;
+      varying vec2 d;varying vec3 sunCoord;varying float strength;
       void main(){
+        float visibility=strength*textureLod(sunDepth,sunCoord,0.);
         vec2 a=d*vec2(1.27,1.09);
         float contact=1.-smoothstep(.013,.94,dot(a,a));
         float s=clamp(d.y/3.32,0.,1.);

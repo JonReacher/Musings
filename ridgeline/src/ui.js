@@ -17,6 +17,10 @@ export function toast(text,ms=3400){
   timer=setTimeout(()=>t.classList.remove('show'),ms)
 }
 const paths={
+  gpu:'M5 5h14v14H5zM9 9h6v6H9zM8 2v3m4-3v3m4-3v3M8 19v3m4-3v3m4-3v3M2 8h3m-3 4h3m-3 4h3M19 8h3m-3 4h3m-3 4h3',
+  cube:'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',
+  layers:'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
+  history:'M3 10a9 9 0 1 1 1.4 7M3 4v6h6M12 7v6l3 2',
   cross:'M12 2v6m0 8v6M2 12h6m8 0h6 M20 12a8 8 0 1 1-16 0a8 8 0 0 1 16 0 M11.6 12h.8',
   group:'M13 7.3a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 0 1 7.2 0ZM2 20v-2.3c0-2.6 2.1-4.3 4.6-4.3h5.2c2.6 0 4.5 1.7 4.5 4.3V20H2ZM16.2 4.1a3.5 3.5 0 0 1 0 6.5m2 3a4.4 4.4 0 0 1 3.6 4.3V20h-2.3',
   editor:'M10 4 3 2v17l7 2 5-1.5M10 4l6-2 5 2v5M10 4v17M16 2v6M14.5 15.7l6.2-6.2 2.4 2.4-6.2 6.2-3 .6z',

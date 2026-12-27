@@ -1,0 +1,124 @@
+/* Match the field menus. The diagnostic canvas has fixed buffer dimensions,
+   independent of this responsive presentation. */
+#app[data-screen=diagnostics] #bench-diag{display:none!important}
+.top-tools .btn.gpu-launch{background:#081411bf;border-color:#e6eddf45;font-size:1rem}
+.top-tools .gpu-launch .icon{color:var(--warm)}
+@media(max-width:900px){
+ .top-tools .btn.gpu-launch{width:42px;padding:0}
+ .gpu-launch span{display:none}
+}
+@media(max-width:760px){.top-tools .pad-status #pad-state{display:none}}
+#app[data-screen=diagnostics] #backdrop{
+ background:linear-gradient(100deg,#030b0cf7,#051010c4 37%,#0a141332 75%),
+ linear-gradient(0deg,#040d0df7,transparent 45%,#030b0cc4)}
+#app[data-screen=diagnostics] .bar{min-height:clamp(64px,9.4vh,98px)}
+#app[data-screen=diagnostics] .bar-title h1{font-size:clamp(1.4rem,3vw,2.55rem)}
+#app[data-screen=diagnostics] #screen:has(.gpu-run,.gpu-results){background:#071110e8}
+.gpu-intro,.gpu-run,.gpu-results{
+ width:min(calc(100% - var(--margin) * 2),90rem);
+ margin:auto;flex:none;padding:clamp(1.8rem,5vh,4.6rem) 0}
+.gpu-intro,.gpu-run{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(21rem,1fr);gap:6vw;align-items:center}
+.gpu-intro{padding-block:clamp(2.5rem,8vh,6rem) clamp(2.5rem,12vh,9rem)}
+.gpu-kicker{display:flex;align-items:center;gap:.72rem;color:var(--warm)}
+.gpu-callout h2.hero{
+ margin:.22em 0 .23em;font-size:clamp(4rem,min(8.9vw,13.3vh),9.2rem);line-height:1.04;
+ letter-spacing:.01em;text-shadow:0 4px 18px #05070545}
+.gpu-callout .hero span{display:block;color:#ffb35e}
+.gpu-callout>p:not(.gpu-caption){font-size:clamp(1.08rem,1.5vw,1.38rem);line-height:1.45;max-width:26em;color:#e0e6e1}
+.gpu-callout>.row{margin:clamp(1.4rem,4vh,2.5rem) 0 1rem}
+.gpu-callout .btn.primary{padding-inline:1.65rem}
+.gpu-caption,.gpu-plan p{font:400 1rem/1.45 var(--body);color:#bbc8c3;overflow-wrap:anywhere}
+.gpu-callout .gpu-caption{max-width:30rem}
+.gpu-plan{
+ width:min(100%,25.5rem);justify-self:end;align-self:end;
+ padding:clamp(1.1rem,2vw,2rem) clamp(1.35rem,2.4vw,2.25rem);
+ background:linear-gradient(120deg,#0a1818f7,#0b1614dc);border-top:2px solid var(--warm);
+ box-shadow:0 20px 50px #0003}
+.gpu-plan>.eyebrow{margin-bottom:.85rem;color:var(--warm)}
+.gpu-plan>div:not(.eyebrow){
+ display:flex;align-items:center;gap:1.25rem;padding:.95rem 0;
+ color:#c0ceca;border-bottom:1px solid var(--line);line-height:1.4}
+.gpu-plan .icon{width:1.7rem;height:1.7rem;color:var(--sea);flex:none}
+.gpu-plan b{display:block;font:600 1.36rem/1.2 var(--cond);text-transform:uppercase;color:var(--ink);letter-spacing:.035em;margin-bottom:.14rem}
+.gpu-plan p{margin:1.15rem 0 0}
+.gpu-run{
+ width:min(calc(100% - var(--margin)*2),90rem,max(65rem,166vh));padding-block:clamp(1rem,3vh,2.5rem);
+ gap:clamp(1.8rem,4.7vw,5rem);grid-template-columns:minmax(0,1fr) minmax(20rem,29%);align-items:start}
+.gpu-live,.gpu-callout,.gpu-steps{min-width:0}
+.gpu-live h2,.gpu-report-head h2{font:400 clamp(1.85rem,3.3vw,3.75rem)/1.12 var(--wide);text-transform:uppercase;letter-spacing:.03em}
+.gpu-live>.row:first-child{align-items:baseline;flex-wrap:wrap;margin-bottom:1.2rem}
+#gpu-test{display:block;width:100%;height:auto;aspect-ratio:16/9;outline:1px solid var(--line2);background:#0d1b19}
+.gpu-track{width:100%;height:.34rem;background:#27322f;margin:0 0 1.2rem}
+#gpu-progress{height:100%;background:var(--warm);transform:scaleX(0);transform-origin:left center}
+#gpu-reading{color:var(--sea);font-size:.95rem;white-space:pre-wrap}
+#gpu-adapter{font-size:.93rem;margin-top:.95rem;padding-top:.8rem;border-top:1px solid var(--line)}
+.gpu-steps>.row{color:var(--muted);margin:.3rem 0 1.15rem}
+.gpu-steps ol{list-style:none;padding:0;margin:0}
+.gpu-steps li{display:flex;align-items:center;gap:.6rem;line-height:1.1;padding:.77rem 0;border-top:1px solid var(--line);font-weight:600}
+.gpu-steps li>span,.gpu-steps small,.gpu-steps strong{font:400 .87rem/1.32 var(--mono);color:var(--muted)}
+.gpu-steps li>span{color:#8e9c97;margin-right:.35rem}
+.gpu-steps strong{margin-left:auto}
+.gpu-steps .current,.gpu-steps .current>*{color:var(--warm)}
+.gpu-steps .done strong{color:var(--sea)}
+.gpu-results{max-width:76rem;padding-top:clamp(1.5rem,4.2vh,3.4rem)}
+.gpu-report-head{margin-bottom:1.38rem}
+.gpu-summary{margin-bottom:1rem;padding-left:1.15rem;border-left:3px solid var(--warm);overflow-wrap:anywhere}
+.gpu-summary .eyebrow{color:var(--warm)}
+.gpu-summary p{margin:.28rem 0 .18rem;font-size:1.1rem}
+.gpu-summary .gpu-caption{font-size:.96rem}
+.gpu-table-wrap{overflow-x:auto;margin:1.25rem 0 .95rem}
+.gpu-table{width:100%;border-collapse:collapse;font:400 .94rem/1.25 var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.gpu-table th,.gpu-table td{padding:.52rem .85rem;border-bottom:1px solid var(--line);white-space:nowrap}
+.gpu-table tr>:first-child{text-align:left}
+.gpu-table thead{background:#23322f90;color:#c2cecb;text-transform:uppercase;font-size:.82rem;letter-spacing:.07em}
+.gpu-table th{font-weight:400}
+.gpu-table tbody th{font:600 1rem/1.25 var(--body)}
+.gpu-table tbody tr:is(:nth-child(4),:nth-child(9)){border-top:2px solid var(--line2)}
+.gpu-table tbody td:nth-child(3){color:var(--sea)}
+.gpu-table tr.incomplete :is(th,td),.gpu-table tr.incomplete td:nth-child(3){color:var(--warm)}
+.gpu-results textarea{width:100%;height:8rem;font:400 .85rem/1.35 var(--mono)}
+.gpu-recovery{display:grid;grid-template-columns:1fr auto;gap:.24rem 1rem;align-items:center;padding:.9rem 1.1rem;margin-block:1rem;background:#261f14dc;border-left:3px solid var(--warm)}
+.gpu-recovery strong{color:#ffbc6c}
+.gpu-recovery p{margin:0;overflow-wrap:anywhere}
+.gpu-recovery button{grid-column:2;grid-row:1/3}
+.gpu-callout .gpu-recovery{max-width:41rem}
+@media(max-height:800px){
+ .gpu-steps li{padding-block:.64rem}
+ .gpu-table th,.gpu-table td{padding-block:.38rem}
+ .gpu-results{padding-top:1.2rem}.gpu-report-head{margin-bottom:1rem}
+ .gpu-summary{margin-bottom:.6rem}.gpu-table-wrap{margin-top:.7rem}
+}
+@media(max-width:940px){
+ .gpu-intro{gap:2rem;grid-template-columns:minmax(0,1fr) minmax(18rem,.8fr)}
+ .gpu-run{grid-template-columns:minmax(0,1fr) minmax(17.5rem,.65fr);gap:2rem}
+ .gpu-steps li{gap:.4rem}
+ .gpu-table th,.gpu-table td{padding-inline:.5rem}
+ .gpu-recovery{display:block}.gpu-recovery button{margin-top:.65rem}
+}
+@media(max-width:750px){
+ .gpu-intro,.gpu-run{grid-template-columns:1fr;gap:2rem;padding-block:2rem}
+ .gpu-callout h2.hero{font-size:clamp(3.3rem,13vw,5.5rem)}
+ .gpu-plan{width:100%}
+ .gpu-intro .btn.big{font-size:1.2rem;padding-inline:1rem;min-height:50px}
+ .gpu-actions .btn{padding-inline:.65rem;min-height:42px;font-size:1rem;gap:.38rem}
+ .gpu-actions .icon{width:17px}
+ .gpu-steps li{padding:.56rem .25rem}
+ #gpu-reading{font-size:.84rem}
+ .gpu-table-wrap{margin-inline:calc(-1 * var(--margin));padding-inline:.7rem}
+ .gpu-table,.gpu-table thead{font-size:.8rem}
+ .gpu-table th,.gpu-table td{padding-inline:.36rem}
+ .gpu-table tbody th{font-size:.92rem}
+}
+@media(max-height:610px) and (min-width:631px){
+ .gpu-callout h2.hero{font-size:clamp(3.1rem,13vh,4.6rem)}
+ .gpu-intro{padding-block:1rem}
+ .gpu-plan>div:not(.eyebrow){padding-block:.58rem}
+ .gpu-steps li{padding-block:.5rem}
+ .gpu-run{padding-block:1.2rem}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .gpu-run{padding-block:.9rem;gap:1.25rem;grid-template-columns:minmax(0,1fr) minmax(16rem,.7fr)}
+ .gpu-live>.row:first-child,.gpu-track{margin-bottom:.65rem}
+ .gpu-live h2{font-size:1.45rem}
+ #gpu-reading,#gpu-size{font-size:.75rem}
+}

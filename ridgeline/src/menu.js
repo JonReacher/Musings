@@ -6,6 +6,7 @@ import {Chart} from './cartography.js'
 import {practiceMap,practiceName,depotMap,depotName} from './practice.js'
 import {PRESETS} from './view.js'
 import {setupButton,kitDebrief} from './setup.js'
+import {recoveryPanel} from './diagnostics.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
 export const defaults={...defaultGraphics,motion:true,fov:67,volume:72,weaponVolume:100,voice:true,sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
@@ -29,11 +30,22 @@ function distressed(){
   }
   document.documentElement.style.setProperty('--grain','url('+c.toDataURL()+')')
 }
+function graphicsPreview({quality,backend,adaptive}){
+  const engine={gpu:'WebGL 2',cpu:'Software',auto:'Automatic'}[backend]
+  return `<aside class="graphics-preview" aria-label="Graphics preview">
+    <div class="eyebrow">Graphics preview</div>
+    <div class="row between"><h2>${esc(PRESETS[quality])}</h2>
+      <span class="mono">${esc(engine)} · ${adaptive?'Adaptive':'Fixed'}</span></div>
+    <div class="row">${btn('Compare views','bench-valley','eye','slim')}
+      ${btn('60 s benchmark','bench-run','play','slim')}</div>
+  </aside>`
+}
 export function home(app){
   if(!document.documentElement.style.getPropertyValue('--grain'))distressed()
   const sound=app.settings.mute?'mute':'volume'
   const full=document.fullscreenElement
   return `<div class="top-tools"><div class="hint pad-status">${ico('pad')}<span id="pad-state" role="status">${padStatus(app)}</span></div>
+    ${btn('GPU diagnostics','gpu-open','gpu','slim gpu-launch','aria-label="GPU diagnostics" title="GPU diagnostics"')}
     ${iconBtn(sound,'mute',sound==='mute'?'Enable audio':'Mute audio')}${iconBtn(full?'shrink':'full','full',full?'Exit fullscreen':'Fullscreen')}</div>
   <div class="menu-block">
     <div class="title-wrap">
@@ -44,7 +56,8 @@ export function home(app){
       ${items.map(([i,label,id],j)=>`<button class="menu-option ${j===(app.selected||0)?'active':''}" data-do="${id}">${ico(i,26)}<span>${label}</span></button>`).join('')}
     </nav>
   </div>
-  <div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>
+  ${app.graphicsTrial?graphicsPreview(app.settings):
+    `<div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>`}
   <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.6</div></footer>`
 }
 export function hints(pad){
@@ -159,7 +172,8 @@ export function settings(app,controls=false){
         <label class="pref">Render quality<select data-opt="quality">${Object.entries(PRESETS).map(([k,v])=>`<option value="${k}" ${k===s.quality?'selected':''}>${v}</option>`).join('')}</select></label>
         <label class="pref">Renderer<select data-opt="backend"><option value="auto" ${s.backend==='auto'?'selected':''}>Automatic</option><option value="gpu" ${s.backend==='gpu'?'selected':''}>WebGL 2</option><option value="cpu" ${s.backend==='cpu'?'selected':''}>Software</option></select></label>
         ${toggle('adaptive','Adaptive resolution')}
-        <p class="muted small">The default High · Fast preset uses Software with adaptive resolution to keep movement smooth. Turn off adaptation for a fixed resolution up to 1080p. Renderer changes apply on deployment.</p>
+        <p class="muted small">Enhanced uses WebGL 2 for finer materials, lighting and smoother edges up to 1080p. Software uses High · Fast instead. Turn off adaptation for fixed resolution. Renderer changes apply on deployment.</p>
+        ${recoveryPanel(app)}
         ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon sway')+toggle('fps','Show performance')}
         <div class="eyebrow gap">Sound</div>
         ${range('volume','Master volume',0,100,1,'%')+range('weaponVolume','Weapon volume',0,100,1,'%')}
@@ -178,7 +192,7 @@ export function settings(app,controls=false){
         <p class="muted small">Switch between keyboard and controller at any time. If you move or turn with the sticks at rest, raise the dead zone.</p>
         <div class="row wrap">${btn('Fullscreen','full','full','slim')+btn('Reset settings','resetSettings','rotate','slim')}</div>
         ${!app.sim&&!app.net&&!app.playtest?`<div class="eyebrow gap">Graphics test</div>
-        <div class="row wrap">${btn('Run 60 s benchmark','bench-run','play')+btn('Camera views','bench-overlook','eye')}</div>
+        <div class="row wrap">${btn('GPU diagnostics','gpu-open','gpu')+btn('Run 60 s benchmark','bench-run','play')+btn('Camera views','bench-overlook','eye')}</div>
         <p class="muted small">Press F3 in a mission to inspect frame timing and resolution.</p>`:''}
       </section></div>`}
     </div>`
@@ -188,6 +202,11 @@ export function bindPreferences(app){
     const k=elem.dataset.opt
     let value=elem.type==='checkbox'?elem.checked:elem.type==='range'?+elem.value:elem.value
     if(elem.type==='range')elem.parentElement.querySelector('output').textContent=value+({volume:'%',weaponVolume:'%',deadzone:'%',fov:'°'}[k]||'')
+    if(k==='quality'&&value==='enhanced'&&app.settings.backend==='cpu'){
+      app.settings.backend=$('[data-opt=backend]').value='gpu'
+      app.persist('backend')
+      toast('Enhanced uses WebGL 2 on your next deployment.')
+    }
     app.settings[k]=value;app.persist(k)
     if(k==='rumble'){
       app.input.stopRumble()

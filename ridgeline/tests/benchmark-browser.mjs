@@ -29,12 +29,32 @@ export async function checkBenchmark(html,shots=false){
     await click(p,'bench-overlook')
     assert.equal(await p.evaluate('testGame.bench.mode'),'camera')
     await p.waitForTimeout(250)
-    for(const id of ['overlook','detail','valley']){
+    for(const id of ['overlook','detail','valley','sight']){
       await p.evaluate(id=>testGame.bench.camera(id,true),id)
       assert(await p.locator('#world').isVisible())
       assert(!await p.locator('#hud').isVisible())
       if(shots)await p.screenshot({path:'tests/benchmark-preview-'+id+'.png'})
     }
+    // A soldier in the valley sits close to the detail threshold at 1080p.
+    // Visiting a closer view first must not affect the pose or mesh.
+    await p.setViewportSize({width:1920,height:1080})
+    const [direct,viaChapel]=await p.evaluate(()=>{
+      const {view,bench}=testGame
+      view.settings.quality='native'
+      const valley=()=>{
+        bench.camera('valley',true)
+        return view.people.filter(a=>a.root.visible).map(a=>[a.level,a.yaw,...a.palette])
+      }
+      const direct=valley()
+      bench.camera('overlook',true)
+      bench.camera('detail',true)
+      const viaChapel=valley()
+      view.settings.quality='medium'
+      return [direct,viaChapel]
+    })
+    assert(direct.length)
+    assert.deepEqual(viaChapel,direct)
+    await p.setViewportSize({width:960,height:540})
     await p.keyboard.press('Escape')
     assert.equal(await p.evaluate('testGame.screen'),'settings')
     assert.equal(await p.evaluate('testGame.sim'),null)
@@ -67,6 +87,8 @@ export async function checkBenchmark(html,shots=false){
     assert.equal(r.rendererFallback,null)
     assert.deepEqual(r.rendererSubmissions,[{api:r.renderer.api,frames:r.frames,medianPixels:960*540}])
     assert.equal(r.preset,'Balanced')
+    assert.equal(r.requestedPreset,'Balanced')
+    assert(!r.gpuFrameMs)
     assert.equal(r.startup.firstDeploySource,'camera')
     if(shots)await p.screenshot({path:'tests/benchmark-preview-results.png'})
     await click(p,'bench-run')
@@ -76,7 +98,7 @@ export async function checkBenchmark(html,shots=false){
     await p.keyboard.press('Escape')
     assert.equal(await p.evaluate('testGame.screen'),'menu')
     assert.deepEqual(errors,[])
-    console.log('Three cameras, F3, slow-frame simulation, release, extraction, clipboard report, stop and return passed.')
+    console.log('Four cameras, F3, slow-frame simulation, release, extraction, clipboard report, stop and return passed.')
   }catch(e){console.log('Page errors',errors);throw e}
   finally{await browser.close()}
 }

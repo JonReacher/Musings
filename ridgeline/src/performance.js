@@ -4,11 +4,17 @@ export function emulated(name){
   return /swiftshader|llvmpipe|lavapipe|softpipe|swrast|software (?:renderer|rasterizer|adapter)|microsoft basic render|\bwarp\b/i.test(name)
 }
 
-export const PRESETS={low:'Performance',medium:'Balanced',high:'High',native:'High · Fast'}
+export const PRESETS={low:'Performance',medium:'Balanced',high:'High',native:'High · Fast',enhanced:'Enhanced'}
+// Enhanced uses WebGL shaders. If recovery changes backends, keep the
+// software detail budget, worker and HUD in sync without rewriting options.
+export function effectiveQuality(quality,software){
+  if(software&&quality==='enhanced')return 'native'
+  return Object.hasOwn(PRESETS,quality)?quality:'medium'
+}
 // High · Fast retains the same pixel ceiling even after switching renderers.
 // At 1920 × 974 and DPR 1 a locked run draws one pixel per CSS pixel.
 export const pixels={
-  webgl:{low:960*540,medium:1280*720,high:1920*1080,native:1920*1080},
+  webgl:{low:960*540,medium:1280*720,high:1920*1080,native:1920*1080,enhanced:1920*1080},
   software:{low:768*432,medium:960*540,high:1280*720,native:1920*1080}
 }
 
@@ -24,7 +30,7 @@ export function renderScale(width,height,dpr,budget,factor){
 // meshes repeatedly as the camera bobs or the frame budget adjusts.
 export function operatorRanges(height,fov,software,quality,out){
   const pixels=height*.88/Math.tan(fov*Math.PI/360)
-  const budget=quality==='low'?.84:quality==='high'?1.10:1
+  const budget=quality==='low'?.84:quality==='high'||quality==='enhanced'?1.10:1
   out.near=(pixels*budget/(software?246:176))**2
   out.mid=(pixels*budget/(software?59:48))**2
   return out
@@ -47,7 +53,7 @@ export class FrameBudget {
   // 30 FPS, including after Automatic hands a stalled WebGL scene to it.
   // Seed by pixel area so wide and tall windows get the same workload.
   configure(settings,software,hasWasm){
-    const adaptive=!!(software&&settings?.adaptive&&settings.quality==='native')
+    const adaptive=!!(software&&settings?.adaptive&&effectiveQuality(settings.quality,true)==='native')
     const detail=adaptive&&hasWasm,simple=adaptive&&!hasWasm
     if(this.detail!==detail||this.simple!==simple){
       this.detail=detail
@@ -116,9 +122,15 @@ export class FrameBudget {
       return false
     }
     if(this.simple&&reusedScene)return false
-    // Ignore initial compilation and isolated pauses. A fixed WebGL request
-    // is an explicit override for inspection and renderer comparisons.
-    const canSwitch=!software&&(settings.backend==='auto'||settings.adaptive)
+    // Honor fixed WebGL even on slower devices. Only abandon it after
+    // repeated near-freezes or four continuous seconds at 10 FPS or worse.
+    // Cap each interval so that a single long upload cannot trip the guard.
+    if(!software&&!settings.adaptive&&settings.backend==='gpu'){
+      this.stalls=seconds>=.75?this.stalls+1:0
+      this.time=seconds>=.1?this.time+Math.min(seconds,1):0
+      return this.stalls>=3||this.time>=4
+    }
+    const canSwitch=!software
     if(canSwitch){
       this.stalls=seconds>.25?this.stalls+1:0
       this.slow=seconds>.085?this.slow+1:0
@@ -161,7 +173,7 @@ export class FrameBudget {
     // Dip below the normal floor only under sustained pressure, e.g. when
     // a policy disables Wasm. Restore the regular budget once load eases.
     if(software&&this.overloaded>=2&&cpu>25){
-      const budget=pixels.software[settings.quality]||pixels.software.medium
+      const budget=pixels.software[effectiveQuality(settings.quality,true)]
       const minimum=Math.sqrt((hasWasm?480*270:384*216)/budget)
       this.factor=Math.max(minimum,this.factor-(hasWasm?.07:.12))
       this.fastWindows=0

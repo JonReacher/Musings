@@ -25,7 +25,7 @@ with sync_playwright() as playwright:
       g.settings.adaptive=false;g.settings.mute=true;g.input.unlocked=true
       g.bench.camera('valley',true)
     }""")
-    t.wait_for_function("g.view.env.surface.userData.ready&&g.view.env.relief.userData.ready&&g.view.env.cover.pines.material.uniforms.map.value.image?.width>0",polling=100)
+    t.wait_for_function("g.view.env.surface.userData.ready&&g.view.env.relief.userData.ready&&g.view.env.uniforms.fieldAtlas.value.userData.ready&&g.view.env.cover.pines.material.uniforms.map.value.image?.width>0",polling=100)
     t.evaluate("""() => {
       const v=g.view, b=g.bench, gl=v.renderer.getContext()
       const data=new Uint8Array(1920*1080*4)

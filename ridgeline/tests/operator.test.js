@@ -301,6 +301,10 @@ test('near shadows use the nearest actors, reuse depth and restore the renderer 
   render('high')
   assert.equal(released,1)
   assert.equal(actors.filter(a=>a.casting).length,4)
+  const high=env.casters.target
+  render('enhanced')
+  assert.equal(env.casters.target,high)
+  assert.equal(actors.filter(a=>a.casting).length,4)
   renderer.render=()=>{throw Error('failed draw')}
   assert.throws(()=>render('high'),/failed draw/)
   assert.equal(target,screen)

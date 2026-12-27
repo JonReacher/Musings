@@ -183,6 +183,9 @@ export class Controls{
     if(e.metaKey||e.altKey)return
     const app=this.app,code=e.code,live=app.screen==='game'
     if(code==='F3'){e.preventDefault();if(!e.repeat)app.bench.toggle();return}
+    if(code==='KeyC'&&!e.ctrlKey&&app.bench.mode==='camera'){
+      e.preventDefault();if(!e.repeat)app.bench.compare();return
+    }
     this.device(false)
     if(code==='Escape'){
       e.preventDefault()

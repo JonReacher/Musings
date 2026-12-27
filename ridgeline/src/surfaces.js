@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch} from './mesh.js'
-import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,GLASS} from './scenery.js'
+import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,GLASS,STEEL,CARGO,FLAP,TAILGATE,LASHING} from './scenery.js'
 import {clamp} from './world.js'
 import photo from '../assets/surfaces.webp'
 import normal from '../assets/relief.webp'
@@ -43,7 +43,7 @@ export const materials=()=>library??={surface:sheet(photo,512,false),relief:shee
 const metres=[2,2.15,1.84,3.5,2.14,2.8,3.7,2.5,2.7]
 export class Village extends Batch{
   constructor(){super();this.grain=[];this.layer=FLAT}
-  use(layer,scale=1){this.layer=layer;this.repeat=scale;return this}
+  use(surface,scale=1,layer=surface){this.layer=layer;this.repeat=scale;return this}
   put(g,...args){
     const first=this.positions.length/3
     super.put(g,...args)
@@ -70,7 +70,17 @@ export class Village extends Batch{
       const nx=n[j],ny=n[j+1],nz=n[j+2],top=Math.abs(ny)>.755,front=Math.abs(nz)>Math.abs(nx)
       let u=(front?x:z),v=y
       if(top){u=x;v=z}
-      if(k===GLASS){
+      if(k===CARGO||k===FLAP||k===TAILGATE){
+        // Face UVs follow quarter-turn rotations and scaled editor props.
+        // The flap extends behind the gate. Start its hem at the exposed
+        // edge and keep the narrow box returns free of duplicated lamps.
+        const t=j/3-first,rear=geometry.attributes.normal.getZ(t)>.5
+        const face=k===CARGO||rear?k:STEEL
+        const h=k===TAILGATE?uv.getY(t):(y/e[5]-1.375)/(k===FLAP?1.095:1.125)
+        this.grain.push(uv.getX(t),h,face)
+        continue
+      }
+      if(k===GLASS||k===LASHING){
         const t=j/3-first
         this.grain.push(uv.getX(t),uv.getY(t),k)
         continue

@@ -142,8 +142,20 @@ export function useLaptopModels(people){
     actor.root.remove(mesh)
     mesh.geometry.dispose()
     actor.levels[0]=null
-    if(actor.level===0)actor.level=-1
+    // A failed WebGL pass may have already posed this frame. Reuse its
+    // joint transforms so the first software draw still includes the body.
+    if(actor.level===0){
+      const body=actor.levels[0]=actor.makeLevel(0)
+      body.visible=true
+      updateBody(actor,actor.lastTime)
+    }
   }
+}
+function updateBody(actor,time){
+  const body=actor.levels[actor.level],{position,normal}=body.geometry.attributes
+  body.userData.blink?.(time,actor.fall)
+  skin(body.userData.source,actor.palette,position.array,normal.array)
+  normal.needsUpdate=position.needsUpdate=true
 }
 // On a replay the pose buffers are reusable. Force a fresh pose the first
 // time each unit returns to the frustum, including downed or hidden units.
@@ -174,10 +186,7 @@ export function animate(actor,u,dt,time,level,x=u.x,z=u.z){
   solvePose(actor,u,time,level)
   actor.atRest=!live&&actor.fall===1&&actor.dead===1
   actor.elapsed=0
-  const body=actor.levels[level],{position,normal}=body.geometry.attributes
-  body.userData.blink?.(time,actor.fall)
-  skin(body.userData.source,palette,position.array,normal.array)
-  normal.needsUpdate=position.needsUpdate=true
+  updateBody(actor,time)
   if(actor.knife){
     actor.knife.visible=level===0&&!actor.blade.visible
     actor.empty.visible=level===0&&actor.blade.visible

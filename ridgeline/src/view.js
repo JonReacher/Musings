@@ -1,15 +1,18 @@
 import {chooseRenderer,softwareCanvas} from './software.js'
-import {FrameBudget,pixels,PRESETS,renderScale,operatorRanges,operatorLevel} from './performance.js'
+import {graphicsRecovery} from './recovery.js'
+import {FrameBudget,pixels,PRESETS,renderScale,effectiveQuality} from './performance.js'
+import {configureMaterials} from './quality.js'
 import * as T from 'three'
 import {cullEnvironment} from './visibility.js'
 import {environment,preload} from './landscape.js'
-import {bakeSun,prepareLight,footShadows} from './sun.js'
-import {castOperators,createContacts,addContacts} from './actor-shadows.js'
+import {bakeSun,prepareLight} from './sun.js'
+import {createContacts} from './actor-shadows.js'
+import {createShade,createShadows,poseActors,drawActorShadows} from './field-actors.js'
 import {createResolve} from './resolve.js'
 import {weapon,positionWeapon} from './models.js'
-import {resetActor,useLaptopModels,soldierModels,animate} from './infantry.js'
-import {makeTexture,disposeTree} from './mesh.js'
-import {clamp,lerp,dist2,PI,TAU,height} from './world.js'
+import {resetActor,useLaptopModels,soldierModels} from './infantry.js'
+import {disposeTree} from './mesh.js'
+import {clamp,lerp,PI,height} from './world.js'
 import {eye} from './sim.js'
 import {weaponFor} from './kits.js'
 import {FieldEffects} from './field-effects.js'
@@ -23,11 +26,20 @@ export class View {
     this.forced=backend==='gpu'&&!adaptive
     this.renderer=chooseRenderer(canvas,backend,adaptive)
     this.canvas=this.renderer.domElement
-    if(!this.renderer.software&&!this.forced){
-      this.canvas.addEventListener('webglcontextlost',event=>{
-        if(event.target===this.canvas)this.lost=true
-      })
-      this.canvas.addEventListener('webglcontextrestored',()=>{this.lost=false})
+    if(!this.renderer.software){
+      this.onLost=event=>{
+        if(event.target!==this.canvas||!this.canvas.isConnected||this.disposed)return
+        // A quick restoration cannot make the old shadow atlas valid.
+        this.lost=true
+        if(this.sim)graphicsRecovery.fail('WebGL context lost')
+      }
+      this.canvas.addEventListener('webglcontextlost',this.onLost)
+      this.renderer.debug.onShaderError=gl=>{
+        // Abort this pass before Three tries to draw with an unlinked
+        // program. Do not copy shader source or driver logs into storage.
+        graphicsRecovery.fail(gl.isContextLost()?'WebGL context lost':'WebGL shader compilation or link failed')
+        throw new Error(graphicsRecovery.reason)
+      }
     }
     this.renderer.autoClear=false
     this.renderer.info.autoReset=false
@@ -39,11 +51,7 @@ export class View {
     this.frame=0;this.fps=0;this._frames=0;this.fpstime=0
     this.quality='medium';this.scale=0
     this.sparks=[];this.kick=0;this.aim=0;this.step=0;this.walk=0;this.crouch=0;this.clock=0
-    this.shade=makeTexture(64,64,(ctx)=>{
-      const g=ctx.createRadialGradient(32,32,3,32,32,32)
-      g.addColorStop(0,'rgba(0,0,0,0.75)');g.addColorStop(1,'rgba(0,0,0,0)')
-      ctx.fillStyle=g;ctx.fillRect(0,0,64,64)
-    })
+    this.shade=createShade()
     preload()
   }
   load(sim,side,settings){
@@ -59,11 +67,7 @@ export class View {
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
     if(reuse){
       this.effects.reset()
-      for(const u of sim.units){
-        const actor=this.people[u.id]
-        actor.sim=sim
-        resetActor(actor,u.id)
-      }
+      this.resetActors()
       this.env.uniforms.handShade.value=1
       Object.assign(this.gun.userData,{sprint:0,previous:0,followX:0,followY:0})
       this.gun.visible=true
@@ -79,7 +83,19 @@ export class View {
     this.particles.length=0
     this.tracer.setDrawRange(0,0)
     this.drawMs=0;this.fpstime=0;this._frames=0;this.fps=0
+    if(!this.renderer.software){
+      this.checkedPrograms=-1
+      graphicsRecovery.begin()
+      if(this.lost||graphicsRecovery.reason)return this.recoverWebGL()
+    }
     this.resize(!reuse)
+  }
+  resetActors(){
+    for(const u of this.sim.units){
+      const actor=this.people[u.id]
+      actor.sim=this.sim
+      resetActor(actor,u.id)
+    }
   }
   buildScene(sim,side){
     const env=this.env=environment(this.scene,sim)
@@ -88,7 +104,7 @@ export class View {
     // Glass, the sight dot and flash blend over the finished world. Put
     // them on their own hand-camera layer, with no duplicate geometry.
     this.gun.traverse(mesh=>{if(mesh.material?.transparent)mesh.layers.set(1)})
-    this.createShadows()
+    this.shadows=createShadows(this)
     this.matrix=new T.Matrix4()
     for(const p of this.people)this.scene.add(p.root)
     this.contacts=createContacts(this.people.length,this.shade)
@@ -110,34 +126,49 @@ export class View {
     this.effects=new FieldEffects(env.mobile)
     this.scene.add(this.effects.solids,this.effects.cloud)
   }
-  createShadows(){
-    const cpu=this.renderer.software
-    const shadowMaterial=cpu?new T.MeshBasicMaterial({map:this.shade,transparent:true,depthWrite:false,opacity:.8}):footShadows(this.env.uniforms)
-    const shape=new T.PlaneGeometry(1.65,cpu?1.91:4.36);shape.rotateX(-PI/2)
-    if(!cpu){
-      shape.translate(0,0,1.18)
-      shape.setAttribute('direct',new T.InstancedBufferAttribute(new Float32Array(this.people.length),1))
-    }
-    this.shadows=new T.InstancedMesh(shape,shadowMaterial,this.people.length)
-    this.shadows.frustumCulled=false
+  releaseRenderer(){
+    if(this.renderer.software)return
+    graphicsRecovery.end()
+    this.canvas.removeEventListener('webglcontextlost',this.onLost)
+    this.renderer.debug.onShaderError=null
+    // Cleanup on a failing driver is best effort. Detach listeners first
+    // so the intentional loss cannot poison the next launch.
+    try{this.renderer.dispose()}catch{}
+    try{if(!this.lost&&!this.renderer.getContext().isContextLost())this.renderer.forceContextLoss()}catch{}
+  }
+  dispose(){
+    if(this.disposed)return
+    this.disposed=true
+    this.clear()
+    this.releaseRenderer()
+    this.shade.dispose()
+  }
+  recoverWebGL(){
+    try{this.lost||=this.renderer.getContext().isContextLost()}catch{}
+    graphicsRecovery.fail(this.lost?'WebGL context lost':'WebGL rendering failed')
+    this.useSoftware(graphicsRecovery.reason)
   }
   useSoftware(reason){
     // Keep the mission, animation, timers, camera and inputs.
     const next=softwareCanvas(this.canvas,reason)
     next.previousDriver=this.renderer.driver
-    this.scene.remove(this.shadows)
-    this.shadows.geometry.dispose();this.shadows.material.dispose();this.shadows.dispose()
-    this.resolve?.dispose();this.resolve=null
-    this.env.atlas?.dispose();this.env.atlas=null;this.env.shadowBytes=0
-    this.env.casters?.dispose();this.env.casters=null
-    this.env.uniforms.castDepth.value=null
+    const old=this.shadows
+    this.scene.remove(old)
+    try{
+      old.geometry.dispose();old.material.dispose();old.dispose()
+      this.resolve?.dispose();this.env.atlas?.dispose();this.env.casters?.dispose()
+    }catch{}
+    this.resolve=null;this.env.atlas=null;this.env.shadowBytes=0
+    this.env.casters=null;this.env.uniforms.castDepth.value=null
     this.env.uniforms.sunDepth.value=null
-    this.renderer.dispose()
-    if(!this.lost)this.renderer.forceContextLoss()
+    this.releaseRenderer()
     this.lost=false
     this.renderer=next;this.canvas=next.domElement
     useLaptopModels(this.people)
-    this.createShadows();this.scene.add(this.shadows)
+    this.shadows=createShadows(this);this.scene.add(this.shadows)
+    // A failed world pass may already have posed the actors for this frame.
+    this.shadows.count=old.count
+    this.shadows.instanceMatrix.copyArray(old.instanceMatrix.array)
     this.budget.reset();this.drawMs=0
     // Avoid a second full-resolution spike while the new renderer fills
     // its texture and mesh caches. Fast frames restore the normal ceiling.
@@ -146,6 +177,7 @@ export class View {
   }
   clear(){
     if(!this.env)return
+    if(!this.renderer.software)graphicsRecovery.end()
     disposeTree(this.scene);disposeTree(this.hands)
     this.env.atlas?.dispose()
     this.env.casters?.dispose()
@@ -158,7 +190,7 @@ export class View {
   }
   resize(force=false){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight)
-    const k=PRESETS[this.settings?.quality]?this.settings.quality:'medium'
+    const k=effectiveQuality(this.settings?.quality,this.renderer.software)
     if(k!==this.quality)this.budget.reset()
     this.budget.configure(this.settings,this.renderer.software,!!this.renderer.fast)
     const budget=(this.renderer.software?pixels.software:pixels.webgl)[k]
@@ -169,20 +201,18 @@ export class View {
       this.renderer.background=undefined
     }
     this.quality=k;this.scale=scale;this.w=w;this.h=h
-    if(!this.renderer.software&&this.env){
-      const env=this.env,fast=k==='native'
-      // Index a separate shader program, keeping these branches out of
-      // the hot path. A freshly loaded scene may reuse the same quality.
-      for(const mat of [env.terrain.material,env.material,env.mobile,env.gun]){
-        if(Boolean(mat.defines.NATIVE_FAST)===fast)continue
-        if(fast)mat.defines.NATIVE_FAST=1
-        else delete mat.defines.NATIVE_FAST
-        mat.needsUpdate=true
+    if(!this.renderer.software&&this.env)configureMaterials(this.env,k)
+    try{
+      const enhanced=k==='enhanced'
+      if(this.resolve&&(k==='low'||this.resolve.enhanced!==enhanced)){
+        this.resolve.dispose();this.resolve=null
       }
+      if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve(enhanced)
+      this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
+    }catch(error){
+      if(this.renderer.software)throw error
+      return this.recoverWebGL()
     }
-    if(k==='low'&&this.resolve){this.resolve.dispose();this.resolve=null}
-    if(k!=='low'&&!this.renderer.software)this.resolve??=createResolve()
-    this.renderer.setSize(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),false)
     for(const c of [this.camera,this.handcam]){c.aspect=w/h;c.updateProjectionMatrix()}
     if(this.env)this.env.cover.grass.visible=k!=='low'||!this.renderer.software
   }
@@ -215,7 +245,7 @@ export class View {
   }
   render(elapsed,input,swayX=0,swayY=0,alpha=1,parallel=false){
     const dt=Math.min(.2,elapsed)
-    if(!this.sim)return
+    if(!this.sim||this.disposed||document.hidden||!this.canvas.isConnected)return
     this.frame++
     const sim=this.sim,p=sim.players[this.side],cam=this.camera
     this.clock+=dt
@@ -226,8 +256,9 @@ export class View {
       this._frames=0;this.fpstime=0
     }
     const hasWasm=this.renderer.software?!!this.renderer.fast:typeof WebAssembly!=='undefined'
-    if(this.lost&&!this.renderer.software)this.useSoftware('WebGL context lost')
+    if(!this.renderer.software&&(this.lost||graphicsRecovery.reason))this.recoverWebGL()
     else if(this.budget.sample(elapsed,this.drawMs,this.settings,this.renderer.software,hasWasm,this.renderer.reusedScene)){
+      if(this.forced)graphicsRecovery.fail('Sustained WebGL stalls')
       this.useSoftware('Sustained WebGL stalls')
     }
     const started=performance.now()
@@ -268,44 +299,16 @@ export class View {
     if(zoom)fov=360/PI*Math.atan(Math.tan((this.settings.fov||67)*PI/360)/zoom)
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}
     cam.updateMatrixWorld()
-    const grassRange=this.renderer.software?28:this.quality==='high'?46:this.quality==='low'?19:32
-    if(!this.renderer.software)bakeSun(this.renderer,this.scene,this.env,this.quality)
+    if(!this.renderer.software){
+      try{bakeSun(this.renderer,this.scene,this.env,this.quality)}
+      catch{this.recoverWebGL()}
+    }
+    const grassRange=this.renderer.software?28:this.quality==='high'||this.quality==='enhanced'?46:this.quality==='low'?19:32
     prepareLight(this.env,cam,p,this.clock,dt)
     const m=this.matrix
     actorFrustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
     cullEnvironment(this.env,cam,actorFrustum,grassRange,this.canvas.height,!this.renderer.software)
-    let shadows=0
-    this.contacts.count=0
-    const cpu=this.renderer.software
-    operatorRanges(this.canvas.height,cam.fov,cpu,this.quality,this.ranges)
-    const shadowBounds=cpu?shortShadow:longShadow
-    for(const u of sim.units){
-      const obj=this.people[u.id]
-      const range2=dist2(p,u)
-      const blend=(obj.prevX-u.x)**2+(obj.prevZ-u.z)**2<.25?alpha:1
-      const x=lerp(obj.prevX,u.x,blend),z=lerp(obj.prevZ,u.z,blend)
-      const y=height(x,z)
-      bounds.center.set(x,y+.83+u.lift,z)
-      obj.root.visible=u!==p&&range2<=(zoom||this.scoped?145:112)**2&&actorFrustum.intersectsSphere(bounds)
-      if(obj.root.visible){
-        animate(obj,u,dt,this.clock,operatorLevel(range2,obj.level,this.ranges),x,z)
-      }
-      // A shadow can still cross the screen after its owner has left it.
-      // The bounds include its full length and the slope rotations.
-      obj.shadowSlot=-1
-      shadowBounds.center.set(x,y+.065,z)
-      if(!actorFrustum.intersectsSphere(shadowBounds))continue
-      m.makeRotationZ(Math.atan2(height(x+.5,z)-height(x-.5,z),1))
-      m.multiply(tmpRot.makeRotationX(Math.atan2(height(x,z-.5)-height(x,z+.5),1)))
-      if(obj.root.visible&&obj.level===0)addContacts(this.contacts,obj,m.setPosition(x,y,z))
-      if(!cpu)m.multiply(shadowAngle)
-      m.setPosition(x,y+.065,z)
-      obj.shadowSlot=shadows
-      this.shadows.setMatrixAt(shadows++,m)
-    }
-    this.shadows.count=shadows
-    if(this.contacts.count&&!cpu)this.contacts.instanceMatrix.needsUpdate=true
-    if(shadows&&!cpu)this.shadows.instanceMatrix.needsUpdate=true
+    poseActors(this,p,actorFrustum,dt,alpha,zoom||this.scoped)
     this.beacon.visible=sim.saved
     let j=0
     for(const part of this.particles){
@@ -323,22 +326,28 @@ export class View {
     positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion)
     this.gun.visible=alive&&!zoom&&!treating&&!this.scoped
     this.kick*=Math.exp(-dt*19)
-    this.renderer.info.reset?.()
-    if(!cpu){
-      castOperators(this.renderer,this.env,this.people,cam,this.quality)
-      const direct=this.shadows.geometry.attributes.direct
-      direct.array.fill(1,0,shadows)
-      for(const obj of this.people)if(obj.casting&&obj.shadowSlot>=0)direct.array[obj.shadowSlot]=0
-      direct.needsUpdate=true
+    if(!this.renderer.software){
+      try{
+        this.drawWebGL(alive)
+        graphicsRecovery.presented()
+      }catch{
+        this.recoverWebGL()
+        cullEnvironment(this.env,cam,actorFrustum,28,this.canvas.height)
+      }
     }
-    this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height)
-    this.renderer.clear()
     if(this.renderer.software){
+      this.renderer.clear()
       const job=this.renderer.renderScene(this,parallel&&this.quality==='native'&&navigator.hardwareConcurrency>=4)
       if(job)return job.then(()=>{if(this.sim===sim)this.drawMs=performance.now()-started})
-      this.drawMs=performance.now()-started
-      return
     }
+    this.drawMs=performance.now()-started
+  }
+  drawWebGL(alive){
+    const cam=this.camera
+    this.renderer.info.reset()
+    drawActorShadows(this)
+    this.resolve?.start(this.renderer,this.canvas.width,this.canvas.height,cam,alive?this.handcam:null,this.env)
+    this.renderer.clear()
     if(alive){
       // Split depth ranges so the opaque rifle rejects hidden world
       // fragments even when facing a wall. Keep the original FOV of each
@@ -358,10 +367,18 @@ export class View {
       }
     }else this.renderer.render(this.scene,cam)
     this.resolve?.draw(this.renderer)
-    this.drawMs=performance.now()-started
+    // ANGLE can fail when it first compiles a vertex-input variant at
+    // draw time, even after a successful link. Only check new programs.
+    const count=this.renderer.info.programs.length
+    if(this.checkedPrograms!==count){
+      this.checkedPrograms=count
+      const gl=this.renderer.getContext(),error=gl.getError()
+      if(error!==gl.NO_ERROR){
+        graphicsRecovery.fail(error===gl.CONTEXT_LOST_WEBGL?'WebGL context lost':
+          'WebGL drawing error (0x'+error.toString(16)+')')
+        throw Error(graphicsRecovery.reason)
+      }
+    }
   }
 }
-const tmpRot=new T.Matrix4()
-const shadowAngle=new T.Matrix4().makeRotationY(-.371)
-const actorFrustum=new T.Frustum(),bounds=new T.Sphere(new T.Vector3(),1.77)
-const shortShadow=new T.Sphere(new T.Vector3(),1.27),longShadow=new T.Sphere(new T.Vector3(),3.47)
+const actorFrustum=new T.Frustum()

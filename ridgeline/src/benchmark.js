@@ -2,6 +2,7 @@ import {$,btn,esc,head,toast,download} from './ui.js'
 import {neutral,eye,up} from './sim.js'
 import {clearShot} from './combat.js'
 import {emulated,PRESETS as presets} from './performance.js'
+import {GpuTimer} from './diagnostic-timing.js'
 import {pos,point,bearing,diff,dist,clamp,lerp} from './world.js'
 
 const STEP=1/30, DURATION=60, WARM=4
@@ -12,7 +13,8 @@ const mixAngle=(a,b,u)=>a+diff(b,a)*smooth(u)
 const cameras={
   overlook:{label:'Overlook'},
   detail:{label:'Chapel door',x:-4.1,z:-8.95,yaw:-1.105,pitch:-.045},
-  valley:{label:'Valley',x:-6.7,z:49.25,yaw:.085,pitch:-.16}
+  valley:{label:'Valley',x:-6.7,z:49.25,yaw:.085,pitch:-.16},
+  sight:{label:'Rifle sight',x:-6.7,z:49.25,yaw:.015,pitch:-.16,aim:true}
 }
 export const cameraViews=Object.keys(cameras)
 const poseOf=u=>({x:u.x,z:u.z,yaw:u.yaw,pitch:u.pitch,crouch:u.crouch,moving:u.moving})
@@ -32,7 +34,7 @@ export function placeCamera(sim,id,initial){
       })
     }
   }
-  return {...neutral(),yaw:lead.yaw,pitch:lead.pitch}
+  return {...neutral(),yaw:lead.yaw,pitch:lead.pitch,aim:!!cam.aim}
 }
 
 // A route through the unmodified First Light scene, driven through the ordinary
@@ -423,7 +425,7 @@ export class Benchmark{
       if(this.startup.firstDeployToDrawMs==null){
         const stamp=this.deployAt
         Object.assign(this.startup,{firstDeployToDrawMs:rounded(since),firstDeploySource:this.active?(this.mode==='camera'?'camera':'benchmark'):'mission',
-          firstDeployPreset:presets[a.settings.quality]||a.settings.quality})
+          firstDeployPreset:presets[a.view.quality]||a.settings.quality})
         requestAnimationFrame(()=>{this.startup.firstDeployToNextFrameMs=rounded(clock()-stamp)})
       }
     }
@@ -455,7 +457,7 @@ export class Benchmark{
     }
     const mem=this.diagMemory
     this.diag.textContent=[
-      (presets[a.settings.quality]||a.settings.quality)+'   /   '+r.api+(r.simd?' SIMD':'')+(info.parallel?' + worker':'')+'   /   '+dimensions(info),
+      (presets[v.quality]||a.settings.quality)+'   /   '+r.api+(r.simd?' SIMD':'')+(info.parallel?' + worker':'')+'   /   '+dimensions(info),
       'FPS '+pretty(fps)+'    P95 '+pretty(s?.p95)+' ms    CPU '+pretty(cpu?.median)+' ms',
       '15 s FPS   Move/aim '+rate(movingOrAiming)+'   Still '+rate(still),
       'Draw calls '+pretty(info.calls)+'    Triangles '+pretty(info.triangles),
@@ -490,7 +492,7 @@ export class Benchmark{
     const {map}=a.sim
     const report={version:'ridgeline-playtest-1',createdUTC:new Date().toISOString(),
       mission:map.name,objects:map.items.length,guards:a.sim.guards.length,trailNodes:map.roads.reduce((n,p)=>n+p.length,0),
-      renderer:rendererDetails(a.view),preset:presets[a.settings.quality],adaptive:!!a.settings.adaptive,
+      renderer:rendererDetails(a.view),preset:presets[a.view.quality],adaptive:!!a.settings.adaptive,
       viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},...r,
       notes:['Most recent 60 seconds or 3,600 completed frames of active play. Pauses and menus are excluded.',
         'Move/aim includes camera translation, turning, zoom changes and holding the sight up. Still covers the remaining draws.',
@@ -501,6 +503,7 @@ export class Benchmark{
   action(id){
     const op=id.slice(6)
     if(op==='playtest')return this.savePlaytest()
+    if(op==='enhanced'||op==='high')return this.compare(op)
     if(cameraViews.includes(op))return this.camera(op)
     if(op==='run')this.run()
     if(op==='stop')this.stop()
@@ -528,6 +531,7 @@ export class Benchmark{
   stop(){
     if(!this.active)return
     const a=this.app,prev=this.returnTo
+    this.gpuTimer?.dispose();this.gpuTimer=null
     this.mode='idle';this.active=false;this.drawPending=false
     this.track=null;this.initial=null;this.frames=null
     if(this.scene&&a.sim===this.scene){a.sim=null;a.view?.clear()}
@@ -542,8 +546,19 @@ export class Benchmark{
     const a=this.app,v=a.view
     this.viewKey=id
     this.poseInput=placeCamera(this.scene,id,this.initial)
+    // Camera cuts restart motion and detail selection. Carrying the previous
+    // viewing distance across a cut changes which mesh the comparison shows.
+    v.resetActors()
     a.input.heading(this.scene.players[0])
-    v.kick=0;v.walk=0;v.step=0;v.crouch=0;v.aim=0;v.clock=0
+    v.kick=0;v.walk=0;v.step=0;v.crouch=0;v.aim=Number(this.poseInput.aim);v.clock=0
+  }
+  compare(quality){
+    const v=this.app.view
+    if(this.mode!=='camera'||v.renderer.software||!['high','enhanced'].includes(v.quality))return
+    // A reference camera can switch programs without changing the next mission.
+    v.settings={...v.settings,quality:quality||(v.quality==='high'?'enhanced':'high')}
+    this.nextDiag=0
+    this.camera(this.viewKey,this.clean)
   }
   camera(id='overlook',clean=false){
     if(!cameraViews.includes(id))return false
@@ -551,13 +566,20 @@ export class Benchmark{
     this.clean=!!clean
     this.selectPose(id)
     $('#app').dataset.bench=clean?'clean':'camera'
+    this.draw(0,this.poseInput,true)
+    const v=this.app.view,canCompare=!v.renderer.software&&['high','enhanced'].includes(v.quality)
+    const presetsBar=canCompare?`<div class="bench-presets row" role="group" aria-label="Compare presets">
+      ${['high','enhanced'].map(q=>btn(presets[q],'bench-'+q,'','slim '+(q===v.quality?'selected':''),
+        'aria-pressed="'+(q===v.quality)+'" title="Press C to switch presets"')).join('')}
+      <kbd>C</kbd></div>`:''
     $('#screen').innerHTML=clean?'<button class="bench-reveal" aria-label="Show camera controls" data-do="bench-show"></button>':
       `<div class="bench-camera row wrap" aria-label="Reference views">
+        ${presetsBar}
+        ${v.renderer.software&&v.settings.quality==='enhanced'?'<span class="mono">Software · High · Fast</span>':''}
         ${cameraButtons(id)}
         ${btn('Hide UI','bench-clean','eye','slim','title="Click anywhere to restore controls"')}
         ${btn('Back','bench-stop','close','slim')}
       </div>`
-    this.draw(0,this.poseInput,!!clean)
     return true
   }
   run(){
@@ -582,6 +604,8 @@ export class Benchmark{
   }
   begin(){
     this.selectPose('overlook');this.mode='run';this.elapsed=0
+    const r=this.app.view.renderer
+    if(!r.software)this.gpuTimer=new GpuTimer(r.getContext())
     this.lastLabel=-1
     this.memory.push({second:0,...sceneMemory(this.app.view)})
     this.measurement={viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},
@@ -592,7 +616,16 @@ export class Benchmark{
     const a=this.app
     a.input.yaw=input.yaw;a.input.pitch=input.pitch;a.input.crouch=input.crouch
     const alpha=this.mode==='run'&&this.track.tick?clamp(this.elapsed*30-this.track.tick,0,1):1
-    const job=a.view.render(dt,input,0,0,alpha,this.mode!=='camera')
+    // Poll asynchronously and bracket sampled WebGL draws only. Normal
+    // missions, reference views, warm-up and software never start queries.
+    const timer=this.gpuTimer
+    let job
+    if(timer&&!a.view.renderer.software){
+      timer.poll()
+      const started=timer.begin('route')
+      try{job=a.view.render(dt,input,0,0,alpha,true)}
+      finally{if(started)timer.end()}
+    }else job=a.view.render(dt,input,0,0,alpha,this.mode!=='camera')
     if(!this.rendererFallback&&a.view.renderer.fallbackReason&&this.mode!=='camera'){
       this.rendererFallback={phase:this.mode,second:rounded(this.elapsed,3)}
     }
@@ -628,7 +661,7 @@ export class Benchmark{
     this.prev=t
     const dt=ms/1000
     if(this.mode==='camera'){
-      this.draw(0,this.poseInput,this.clean)
+      this.draw(0,this.poseInput,true)
       return true
     }
     this.elapsed+=dt
@@ -677,6 +710,12 @@ export class Benchmark{
   finish(){
     const a=this.app,s=this.scene
     const summary=summarizeFrames(this.frames)
+    if(this.gpuTimer){
+      this.gpuTimer.poll()
+      const gpu=this.gpuTimer.stats('route')
+      summary.gpuFrameMs={...gpu,medianMs:rounded(gpu.medianMs),p95Ms:rounded(gpu.p95Ms)}
+      this.gpuTimer.dispose();this.gpuTimer=null
+    }
     this.memory.push({second:60,...sceneMemory(a.view)})
     const changes={}
     for(const key of ['textureCount','estimatedTextureMiB','geometryCount','geometryBufferMiB','usedJSHeapMiB','wasmHeapMiB','workerHeapMiB']){
@@ -688,7 +727,7 @@ export class Benchmark{
       mission:s.map.name,durationSeconds:DURATION,
       browser:navigator.userAgent,requestedBackend:a.settings.backend,initialRenderer:this.initialRenderer,
       renderer:rendererDetails(a.view),rendererFallback:this.rendererFallback,
-      preset:presets[a.settings.quality]||a.settings.quality,adaptive:!!a.settings.adaptive,
+      requestedPreset:presets[a.settings.quality],preset:presets[a.view.quality]||a.settings.quality,adaptive:!!a.settings.adaptive,
       fov:a.settings.fov,headMotion:!!a.settings.motion,
       startup:{...navigation(),...this.startup,currentDeployToDrawMs:this.runDeployMs},
       ...this.measurement,...summary,
@@ -703,7 +742,7 @@ export class Benchmark{
         'The route advances in 1,800 fixed simulation steps. Frame intervals use animation timestamps after warm-up, sampled at loop entry when a worker is active.',
         'Camera activity uses intervals between completed submissions. Moving or aiming includes walking, turning, zoom changes and holding the sight up.',
         'Renderer submissions count measured draws only. Fallback seconds are relative to the indicated phase. Previous means the run reused an earlier fallback.',
-        'CPU timings include simulation, HUD, rendering submission and any wait for the raster worker. GPU execution time is not inferred.',
+        'CPU timings include simulation, HUD, rendering submission and any wait for the raster worker. GPU times are sparse WebGL timer samples of the 3D draw, excluding warm-up, HUD and Software.',
         'Parallel frames combine two parts of a single software draw. Worker memory is reported separately in workerHeapMiB.',
         'Texture estimates include RGBA8 images, all array layers and generated mip levels, plus the directional shadow atlas (depth + R8). The WebAssembly arena is separate. No total device memory estimate is implied.',
         'Memory changes compare the final sample to the warm scene. Lazy allocation and garbage collection can move these readings.',
@@ -735,6 +774,7 @@ export class Benchmark{
           ${metric('First deploy to draw',pretty(r.startup.firstDeployToDrawMs)+' ms')}
           ${metric('Median FPS',pretty(r.medianFPS))}
         </div>
+        ${r.gpuFrameMs?.samples>=3?`<p class="muted">WebGL draw · <b class="sea">${pretty(r.gpuFrameMs.medianMs)} ms</b> median GPU time · ${pretty(r.gpuFrameMs.p95Ms)} ms P95 &nbsp; / &nbsp; ${r.gpuFrameMs.samples} samples</p>`:''}
         <p class="muted">Moving or aiming · ${pretty(r.cameraActivity.movingOrAiming.averageFPS)} FPS (${pretty(r.cameraActivity.movingOrAiming.frames)} frames) &nbsp; / &nbsp; Still · ${pretty(r.cameraActivity.still.averageFPS)} FPS (${pretty(r.cameraActivity.still.frames)} frames)<br>
         ${pretty(r.framesOver50ms)} frames over 50 ms. Slowest stretch at ${slowest?.startSecond}–${slowest?.startSecond+10} s.
         ${r.framesAtLeast1s?`<br>Gaps of at least 1 s · ${r.framesAtLeast1s}. Longest gap · ${pretty(r.frameIntervalMs.max/1000)} s. CPU time excludes waits between frames.<br>`:''}

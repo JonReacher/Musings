@@ -6,6 +6,7 @@ import kernel from './pixels.ts'
 import vectorKernel from './pixels.ts?simd'
 import {clamp,PI} from './world.js'
 import {emulated} from './performance.js'
+import {graphicsRecovery} from './recovery.js'
 import {TerrainIndex} from './visibility.js'
 import {Background} from './background.js'
 import {plume} from './flash.js'
@@ -903,6 +904,12 @@ export function softwareCanvas(canvas,reason){
 
 export function chooseRenderer(canvas,setting,adaptive=true){
   if(setting==='cpu')return new Software(canvas)
+  graphicsRecovery.begin()
+  if(graphicsRecovery.reason){
+    const renderer=new Software(canvas)
+    renderer.fallbackReason=graphicsRecovery.reason
+    return renderer
+  }
   const forced=setting==='gpu'&&!adaptive
   const options={antialias:false,powerPreference:'high-performance',alpha:false,
     stencil:false,failIfMajorPerformanceCaveat:!forced}
@@ -911,7 +918,8 @@ export function chooseRenderer(canvas,setting,adaptive=true){
     // Inspect the actual drawing context. A separate probe can select a
     // different graphics adapter or fail when the context limit is reached.
     gl=canvas.getContext('webgl2',options)
-    if(gl){
+    if(gl?.isContextLost())reason='WebGL context lost'
+    else if(gl){
       const info=gl.getExtension('WEBGL_debug_renderer_info')
       const generic=gl.getParameter(gl.RENDERER)
       driver=(info&&gl.getParameter(info.UNMASKED_RENDERER_WEBGL))||generic||''
@@ -924,13 +932,11 @@ export function chooseRenderer(canvas,setting,adaptive=true){
       reason='Emulated WebGL driver'
     }
   }catch{reason='WebGL initialization failed'}
-  if(gl){
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-    const next=softwareCanvas(canvas,reason)
-    next.previousDriver=driver
-    return next
-  }
-  const renderer=new Software(canvas)
-  renderer.fallbackReason=reason
-  return renderer
+  // Automatic can legitimately decline a slow or emulated adapter.
+  if(reason==='Emulated WebGL driver'||(setting==='auto'&&reason==='WebGL 2 unavailable'))graphicsRecovery.end()
+  else graphicsRecovery.fail(reason)
+  try{if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext()}catch{}
+  const next=softwareCanvas(canvas,reason)
+  next.previousDriver=driver
+  return next
 }

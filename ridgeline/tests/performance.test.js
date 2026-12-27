@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {FrameBudget,emulated,renderScale,pixels,operatorRanges,operatorLevel} from '../src/performance.js'
+import {FrameBudget,emulated,renderScale,pixels,effectiveQuality,operatorRanges,operatorLevel} from '../src/performance.js'
 
 test('operator detail tracks sight magnification and resolution without flapping between levels',()=>{
   const ranges=operatorRanges(540,67,true,'medium',{})
+  assert.deepEqual(operatorRanges(1080,67,false,'high',{}),operatorRanges(1080,67,false,'enhanced',{}))
   const {near,mid}=ranges
   assert(near>0&&mid>near)
   for(const [boundary,inside] of [[near,0],[mid,1]]){
@@ -21,6 +22,30 @@ test('operator detail tracks sight magnification and resolution without flapping
 })
 
 const settings={quality:'medium',backend:'auto',adaptive:true}
+
+test('Enhanced honours fixed 1080p and selects the High Fast workload only on Software',()=>{
+  const fixed={quality:'enhanced',adaptive:false,backend:'gpu'}
+  const b=new FrameBudget(true)
+  assert.equal(effectiveQuality('enhanced',false),'enhanced')
+  assert.equal(effectiveQuality('enhanced',true),'native')
+  assert.equal(effectiveQuality('high',true),'high')
+  assert.equal(effectiveQuality('toString',false),'medium')
+  for(const software of [false,true]){
+    b.configure(fixed,software,true)
+    const key=effectiveQuality(fixed.quality,software)
+    const area=(software?pixels.software:pixels.webgl)[key]
+    assert.equal(renderScale(1536,864,1.25,area,b.factor),1.25)
+    assert.equal(renderScale(3840,2160,1,area,b.factor),.5)
+  }
+  b.configure({...fixed,adaptive:true},true,true)
+  assert.equal(b.factor,896/1920)
+  assert(b.detail)
+  assert.equal(fixed.quality,'enhanced')
+  const adaptive={...fixed,adaptive:true}
+  b.configure(adaptive,true,false)
+  for(let i=0;i<80;i++)b.sample(.05,45,adaptive,true,false)
+  assert.equal(Math.round(b.factor*1920),384)
+})
 const laptop={quality:'native',backend:'cpu',adaptive:true}
 test('adaptive High · Fast starts at a playable area and sizes for movement, not a cached view',()=>{
   const b=new FrameBudget()

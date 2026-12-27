@@ -162,11 +162,10 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
         uniforms:{map:{value:map},...uniforms},
         vertexShader:`${grass?'attribute vec4 tuft;':'attribute float light;'}
         varying vec2 vuv;
-        varying vec3 sun;varying vec3 air;varying float rim;
+        varying vec3 sunCoord;varying vec4 mist;varying vec2 cardLight;
         ${fog}
         uniform float detailLevel;
         uniform float frameClock;
-        uniform highp sampler2DShadow sunDepth;
         uniform mat4 sunMatrix;
         ${brush?'varying float facing;':''}
         void main(){
@@ -181,38 +180,68 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
             // Allow 20 cm for the terrain grid, hillside slope and sway.
             if(sink>=tuft.z*(1./16384.)+.20){
               gl_Position=vec4(0.,0.,3.,1.);
-              rim=0.;air=vec3(0.);sun=vec3(0.);return;
+              mist=vec4(0.);cardLight=vec2(0.);sunCoord=vec3(0.);return;
             }
             float light=tuft.w*(1./16384.);
             wp.y-=sink;
+            #ifdef ENHANCED
+            // Both cards in a clump bend together, anchored at the roots.
+            float breeze=sin(frameClock*1.43+dot(root,vec2(1.11,.63)));
+            wp.xz+=vec2(.034,.013)*breeze*(1.-uv.y);
+            #else
             wp.x+=sin(frameClock*1.56+wp.z*.86+wp.x*1.93)*.025*(1.-uv.y);
+            #endif
           `:''}
-          vec3 st=(sunMatrix*vec4(wp+vec3(0.,.16,0.),1.)).xyz*.5+.5;
-          float key=textureLod(sunDepth,st,0.);
+          // Keep comparison samplers out of the ANGLE D3D11 vertex program.
+          sunCoord=(sunMatrix*vec4(wp+vec3(0.,.16,0.),1.)).xyz*.5+.5;
           vec3 ray=wp-cameraPosition;
           float d=max(.01,length(ray));
           ${brush?'facing=smoothstep(.045,.27,abs(dot(normal,ray))/d);':''}
           float forward=max(dot(ray/d,lightDir),0.);
-          vec4 mist=haze(wp.y,d,forward);
-          // Pre-light the cards at their vertices, retaining only the
-          // texture lookup and transmission through leaf edges per pixel.
-          ${grass?`
-            sun=(vec3(.57,.65,.72)+vec3(.75,.52,.29)*key)*(light*mist.w);
-            air=mist.rgb+vec3(.28,.158,.055)*(.11*key*mist.w);
-            rim=forward*forward*key*mist.w;
-          `:`
-            sun=(vec3(.57,.65,.73)+vec3(.46,.34,.19)*key)*(light*mist.w);
-            float exposure=(.24+.76*key)*mist.w;
-            air=mist.rgb+vec3(.016,.028,.033)*mist.w+vec3(.19,.125,.038)*(.17*exposure);
-            rim=forward*forward*exposure;
-          `}
+          mist=haze(wp.y,d,forward);
+          cardLight=vec2(light*mist.w,forward*forward);
           gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+          ${!grass&&!brush?`
+          #ifdef ENHANCED
+          // Both crown planes cross the centre of the solid trunk. Bring
+          // the needles forward by one branch in depth only, or the top
+          // of the trunk sticks out in front of every branch. Ease out
+          // near the eye to preserve near-plane clipping.
+          float depth=gl_Position.w;
+          float branch=.62*uv.y*smoothstep(1.,4.,depth);
+          gl_Position.z+=projectionMatrix[3].z*branch/max(.1,depth-branch);
+          #endif
+          `:''}
         }`,
         fragmentShader:`varying vec2 vuv;uniform sampler2D map;
-        varying vec3 sun;varying vec3 air;varying float rim;
+        varying vec3 sunCoord;varying vec4 mist;varying vec2 cardLight;
+        uniform highp sampler2DShadow sunDepth;
+        #ifdef ENHANCED
+          uniform vec2 shadowStep;
+        #endif
         ${brush?'varying float facing;':''}
         void main(){
           vec4 tex=texture2D(map,vuv);
+          #ifdef ENHANCED
+          // Let the premultiplied mip chain carry partial coverage. Move
+          // the discard below the visible knee to avoid popping leaf tips.
+          float tip=${grass||brush?'1.-vuv.y':'vuv.y'};
+          float cover=smoothstep(.08,.70,tex.a);
+          // Fade the thin edge-on card before it can draw a bright line
+          // across the other half of its tuft or crown.
+          vec2 dx=dFdx(vuv),dy=dFdy(vuv);
+          // Projected area divided by squared height measures the width
+          // perpendicular to the stem, even for slanted screen edges.
+          float aspect=abs(dx.x*dy.y-dx.y*dy.x)/max(dx.x*dx.x+dy.x*dy.x,1e-10);
+          ${grass?`
+            cover*=smoothstep(.11,.43,tip)*smoothstep(.15,.78,aspect);
+          `:brush?`
+            cover*=facing*smoothstep(.12,.58,aspect);
+          `:`
+            cover*=smoothstep(.025,.19,aspect);
+          `}
+          if(cover<.018)discard;
+          #else
           ${grass?`
             float cover=smoothstep(.135,.60,tex.a)*smoothstep(0.,.24,1.-vuv.y);
             if(cover<.035)discard;
@@ -222,8 +251,58 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
             // Hide the narrow vertical slice from an edge-on scrub card.
             ${brush?'cover*=facing;if(cover<.04)discard;':''}
           `}
-          vec3 edge=${grass?'vec3(.28,.158,.055)':'vec3(.19,.125,.038)'};
-          vec3 rgb=tex.rgb*(sun/tex.a)+air+edge*((1.-tex.a)*rim);
+          #endif
+          // Reject empty texels before sampling the shadow atlas.
+          #ifdef NO_SUN
+          float key=1.;
+          #elif defined(ENHANCED)
+          // Two bilinear comparisons soften the stationary needles' own
+          // shadow without scheduling a second pass or temporal jitter.
+          vec3 offset=vec3(shadowStep*vec2(.31,.54),0.);
+          float key=.5*(textureLod(sunDepth,sunCoord-offset,0.)+textureLod(sunDepth,sunCoord+offset,0.));
+          #else
+          float key=textureLod(sunDepth,sunCoord,0.);
+          #endif
+          #ifdef ENHANCED
+          vec3 leaf=tex.rgb/tex.a;
+          ${brush?`
+            // A filtered neighbour above the leaf catches the exposed lip.
+            float lip=tex.g-textureGrad(map,vuv-vec2(.001,.003),dx,dy).g;
+            leaf*=mix(vec3(.85,.94,1.06),vec3(1.09,1.06,.82),smoothstep(.2,.51,leaf.g));
+            leaf*=1.+clamp(lip,-.16,.28);
+          `:''}
+          float fringe=1.-tex.a;
+          float forward=cardLight.y;
+          ${grass?`
+            float outer=smoothstep(.13,.8,tip);
+            vec3 fill=vec3(.47,.60,.70)+vec3(.16,.14,.07)*outer;
+            vec3 beam=vec3(.83,.55,.22)*(.48+.85*outer);
+            float thin=(.26+.74*fringe)*outer;
+          `:`
+            // Retain cool interior greens. Let light through gaps in the
+            // crown and warm the outer needles when looking into the sun.
+            float wing=abs(vuv.x-.5)*2.;
+            float outer=clamp(.52*tip+.81*wing+.36*leaf.g,0.,1.);
+            vec3 fill=vec3(.42,.54,.72)+vec3(.21,.16,.08)*outer;
+            vec3 beam=vec3(.82,.54,.23)*(.21+.86*outer);
+            float thin=(.19+.78*fringe)*outer;
+          `}
+          vec3 transmission=vec3(.49,.27,.061)*thin*(.16+.84*forward)*(.21+.79*key);
+          vec3 rgb=leaf*(fill+beam*key)*cardLight.x+transmission*mist.w+mist.rgb;
+          #else
+          ${grass?`
+            vec3 sun=vec3(.57,.65,.72)+vec3(.75,.52,.29)*key;
+            float exposure=key*mist.w;
+            vec3 edge=vec3(.28,.158,.055);
+            vec3 air=mist.rgb+edge*(.11*exposure);
+          `:`
+            vec3 sun=vec3(.57,.65,.73)+vec3(.46,.34,.19)*key;
+            float exposure=(.24+.76*key)*mist.w;
+            vec3 edge=vec3(.19,.125,.038);
+            vec3 air=mist.rgb+vec3(.016,.028,.033)*mist.w+edge*(.17*exposure);
+          `}
+          vec3 rgb=tex.rgb*sun*(cardLight.x/tex.a)+air+edge*((1.-tex.a)*cardLight.y*exposure);
+          #endif
           gl_FragColor=vec4(rgb,cover);
         }`})
       const mesh=new T.Mesh(g,m)

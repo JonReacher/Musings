@@ -39,7 +39,7 @@ export function castOperators(renderer,env,actors,camera,quality){
     env.casters=null
     return
   }
-  const high=quality==='high',limit=high?4:2
+  const high=quality==='high'||quality==='enhanced',limit=high?4:2
   const casters=env.casters??=create()
   const {scene,eye,material,candidates}=casters
   candidates.length=0
