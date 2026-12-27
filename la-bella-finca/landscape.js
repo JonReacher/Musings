@@ -9,11 +9,12 @@ function createLandscape({
 }) {
   const terrain = new Map();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  let view, clock, world, size, water, meadow;
-  const art = {};
+  let view, clock, world, size, water, meadow, shore;
+  let chart=null;
+  const art = {}, mips = {};
   const images = {
     farm: 'map/farm', town: 'map/town', city: 'map/city', landmarks: 'map/landmarks', quarters: 'map/quarters',
-    districts: 'map/districts', promenade: 'map/promenade',
+    districts: 'map/districts', promenade: 'map/promenade', coast: 'map/coast',
     trees: 'map/trees', leaves: 'map/leaves', life: 'map/life', clients: 'scenes/clients',
     meadow: 'map/meadow', water: 'map/water',
   };
@@ -21,6 +22,7 @@ function createLandscape({
     const image = new Image();
     image.onload = () => {
       art[name] = image;
+      chart=null;
       if (name === 'meadow' || name === 'water') {
         // Mirror alternate repetitions so there are no hard seams at tile edges.
         const tile = document.createElement('canvas');
@@ -38,6 +40,20 @@ function createLandscape({
         if (name === 'meadow') meadow = pattern;
         else water = pattern;
         terrain.clear();
+      } else {
+        // Filter once at progressively smaller scales. It keeps roof tiles,
+        // foliage and fine shutters from sparkling as the camera moves.
+        const levels=mips[name]=[];
+        let source=image;
+        while(source.width>=224) {
+          const level=document.createElement('canvas');
+          level.width=level.height=Math.floor(source.width/2);
+          const g=level.getContext('2d');
+          g.imageSmoothingQuality='high';
+          g.drawImage(source,0,0,level.width,level.height);
+          levels.push(level);
+          source=level;
+        }
       }
     };
     image.src = 'art/' + path + '.webp';
@@ -70,6 +86,9 @@ function createLandscape({
     trees: [[72,6,382,411],[455,0,782,415],[844,15,1245,404],
       [0,424,415,810],[437,427,814,817],[817,447,1254,804],
       [10,864,412,1203],[429,870,828,1200],[828,840,1248,1220]],
+    coast: [[56,6,364,412],[427,30,801,395],[841,128,1246,326],
+      [26,425,393,817],[428,485,824,777],[842,508,1245,731],
+      [50,874,373,1209],[433,866,794,1198],[838,838,1220,1230]],
     life: [[18,65,404,354],[428,60,818,345],[840,57,1245,356],
       [20,385,389,797],[410,406,846,779],[854,462,1226,770],
       [15,837,413,1179],[424,805,820,1220],[837,802,1246,1221]],
@@ -81,9 +100,15 @@ function createLandscape({
       [90,832,342,1254],[547,832,711,1254],[916,831,1188,1254]]
   };
   function sprite(sheet, index, x, y, width, height, anchor = .5) {
-    const img = art[sheet];
+    let img = art[sheet];
     if (!img) return;
-    const [l,t,r,b] = frames[sheet][index], s = img.width/1254;
+    const [l,t,r,b] = frames[sheet][index];
+    const needed=1254*view.dpr*cam.z*Math.max(width/(r-l),height/(b-t));
+    for(const level of mips[sheet]){
+      if(level.width<needed) break;
+      img=level;
+    }
+    const s=img.width/1254;
     ctx.drawImage(img,l*s,t*s,(r-l)*s,(b-t)*s,x-width*anchor,y-height,width,height);
   }
   function line(g, x1, y1, x2, y2, color, w) {
@@ -195,15 +220,24 @@ function createLandscape({
   }
 
   function escarpment(g,t) {
-    if(road(t) || t.town || t.city || !t.h) return;
+    if(road(t) || t.town || t.city) return;
     const x=(t.c-t.r)*32, y=groundY(t), random=detail(t);
     for(const i of [1,2]){
       const [dr,dc]=sides[i], next=T(t.r+dr,t.c+dc);
-      if(!next || next.h>=t.h || road(next) || wet(next)) continue;
-      const dh=(t.h-next.h)*ELEV;
+      if(next && (next.h>=t.h || road(next) || wet(next))) continue;
+      const dh=next ? (t.h-next.h)*ELEV : 14+t.h*ELEV;
       const s=i===1 ? 1 : -1;
       // Moss at the top, exposed stones lower down and a fine contact shadow.
       line(g,x,y+dh+15,x+s*32,y+dh,'#23160935',2.4);
+      if(!next) {
+        // Broken strata below the grass line on the seaward bluffs.
+        for(let j=0;j<dh;j+=5) for(let k=3;k<=29;k+=6){
+          const px=x+s*k, py=y+16-k/2+j, w=3+random()*3, h=1+random()*2.4;
+          oval(g,px,py+h,w,h,i===1?'#392e26a3':'#644621a3');
+          oval(g,px,py,w,h,random()>.4?'#926736':'#765631');
+          line(g,px-2,py-h*.55,px,py-h,'#edc27b85',.84);
+        }
+      }
       for(let k=1;k<32;k+=1+random()*2.65){
         const px=x+s*k, py=y+16-k/2;
         const drop=random()*dh*.78;
@@ -218,6 +252,12 @@ function createLandscape({
     }
   }
 
+  // Sample a continuous shoreline in coordinates along each edge. Only
+  // the beach moves. The cliff and the parcels above it stay on the grid.
+  function sand(side,u) {
+    const a=u+side*17;
+    return Math.max(0,15+11*Math.sin(a*.61)+8*Math.cos(a*1.43)+5*Math.sin(3.56*a)+2*Math.sin(6.1*a));
+  }
   function bank(g,t) {
     const x=(t.c-t.r)*32, y=groundY(t), random=detail(t);
     const points = [[x,y-16],[x+32,y],[x,y+16],[x-32,y]];
@@ -238,30 +278,37 @@ function createLandscape({
         return;
       }
       if(coast) {
-        // Continuous bands of beach and foam follow both axes of the island.
-        // Pin their endpoints to the adjacent parcel so the surf reads as one line.
-        const noise=Array.from({length:9},(_,k)=>
-          k===0||k===8?0:Math.sin(k*Math.PI/8)*(2.8*(t.n-.5)+2*(random()-.5)));
+        const noise=Array.from({length:9},(_,k)=>{
+          const u=(i%2?t.r:t.c)+(i<2?k/8:1-k/8);
+          return sand(i,u)+Math.sin(k*Math.PI/8)*(2.8*(t.n-.5)+2*(random()-.5));
+        });
         const start=i===0 ? T(t.r,t.c-1) : T(t.r+1,t.c);
         const end=i===0 ? T(t.r,t.c+1) : T(t.r-1,t.c);
         const level=k=>drop || ELEV*.5*(t.h-((start?.h??t.h)*(1-k/8)+(end?.h??t.h)*k/8));
         const strip=(inner,outer,ink)=>{
-          const edge=(k,s)=>[ax+dx*k+xo*(s+noise[k]),ay+dy*k+level(k)+yo*(s+noise[k])];
+          const edge=(k,s)=>{
+            const d=s+noise[k]*Math.max(0,Math.min(1,s/10));
+            return [ax+dx*k+xo*d,ay+dy*k+level(k)+yo*d];
+          };
           const points=[];
           for(let i=0;i<=8;i++) points.push(...edge(i,outer));
           for(let i=8;i>=0;i--) points.push(...edge(i,inner));
           fill(g,points,ink);
         };
-        strip(5,31,'#5af5d91b');
-        strip(5,24,'#75ead74f');
-        strip(2,17,'#a9fff494');
-        strip(5,14,'#f3ffdec5');
-        strip(-1.5,11,'#c9b277');
-        strip(-1.5,8,'#f1d484');
-        strip(-2.8,4,'#ffdf96');
-        for(let i=0;i<36;i++){
-          const at=random()*8, d=10+noise[Math.round(at)]+random()*11;
-          oval(g,ax+at*dx+xo*d,ay+level(at)+at*dy+yo*d,random()*1.6+.24,random()*.62+.24,'#fffde5ba');
+        strip(7,59,'#5af5d91e');
+        strip(7,40,'#52ebce3b');
+        strip(7,27,'#8defcf56');
+        strip(7,18,'#a9fff494');
+        strip(7,14,'#fffde8ce');
+        strip(-1.5,11,'#d9b477');
+        strip(-1.5,9,'#ebcd88');
+        strip(-1.5,7,'#ffe1a3');
+        strip(-1.5,2,'#b78850');
+        for(let i=0;i<75;i++){
+          const at=random()*8, w=10+noise[Math.round(at)], foam=i%2;
+          const d=foam ? w+random()**2*15 : random()*w;
+          oval(g,ax+at*dx+xo*d,ay+level(at)+at*dy+yo*d,random()*1.4+.18,random()*.58+.12,
+            foam?'#fffde5bf':random()>.65?'#90501d57':'#fffcc68f');
         }
       }
       for (let k=0;k<9;k++){
@@ -379,6 +426,7 @@ function createLandscape({
   function syncGround(){
     if(world !== map[0] || size !== map.length) {
       terrain.clear(); world = map[0]; size = map.length;
+      shore = headlands();
     }
     for (const row of map) for (const t of row) {
       if(t.city) break;
@@ -388,8 +436,8 @@ function createLandscape({
       previous.set(t,{kind:t.t,h:t.h,tilled:!!t.work,owner:t.owned,building:t.b});
       if(!state || !terrain.size) continue;
       const x=(t.c-t.r)*32, y=groundY(t);
-      for(let i=Math.floor((x-72)/CHUNK);i<=Math.floor((x+72)/CHUNK);i++)
-        for(let j=Math.floor((y-60)/CHUNK);j<=Math.floor((y+78)/CHUNK);j++) terrain.delete(key(i,j));
+      for(let i=Math.floor((x-124)/CHUNK);i<=Math.floor((x+124)/CHUNK);i++)
+        for(let j=Math.floor((y-82)/CHUNK);j<=Math.floor((y+103)/CHUNK);j++) terrain.delete(key(i,j));
     }
   }
   function makeChunk(x0,y0,res){
@@ -399,10 +447,10 @@ function createLandscape({
     const g=canvas.getContext('2d');
     g.setTransform(res,0,0,res,2-x0*res,2-y0*res);
     const tiles=[], paths=[];
-    for(let d=Math.max(0, Math.floor((y0-68)/16));d<Math.min(NC+size-1,(y0+CHUNK+66)/16);d++){
+    for(let d=Math.max(0, Math.floor((y0-103)/16));d<Math.min(NC+size-1,(y0+CHUNK+82)/16);d++){
       for(let r=Math.max(0,d-NC+1);r<=Math.min(size-1,d);r++){
         const c=d-r, x=(c-r)*32;
-        if(x<x0-65 || x>x0+CHUNK+65) continue;
+        if(x<x0-124 || x>x0+CHUNK+124) continue;
         const t = map[r][c];
         if(!wet(t)) { tiles.push(t); surface(g,t); }
         if((road(t) && t.t!=='cobble') || t.t==='pier') paths.push(t);
@@ -601,6 +649,86 @@ function createLandscape({
       sprite('promenade',8,x,y+4+Math.sin(clock*1.35)*1.2,64,51);
     }
     if (t.sea && t.c===54 && t.r===NR_FARM+29) vessel(4,x,y,150);
+  }
+  // Low reefs follow the shore. Set pieces sit beyond the buildable land:
+  // the lighthouse marks the eastern end, a landing caps each hill road.
+  function headlands() {
+    const sites=[], random=mulberry32(1924);
+    const add=(i,x,y,w)=>sites.push({i,x,y,w});
+    const place=(i,c,r,w,dy=0)=>{
+      const {x,y}=iso(c,r);
+      add(i,x,y+dy,w);
+    };
+    for (let side=0;side<4;side++) {
+      if(side===2 && map.length>NR_FARM) continue;
+      const [dr,dc]=sides[side];
+      for (let u=1.2;u<NC-1;u+=.7+random()*2.5) {
+        const c=dc===0?u:dc<0?0:NC, r=dr===0?u:dr<0?0:NR_FARM;
+        const t=T(Math.min(NR_FARM-1,Math.floor(r)),Math.min(NC-1,Math.floor(c)));
+        if(wet(t)||road(t)||t.town) continue;
+        const ledge=side===1 || side===2;
+        const {x,y}=iso(c,r);
+        const w=sand(side,u), d=5+w*.18+random()*7;
+        const sx=x+(dc-dr)*d, sy=y+(dc+dr)*d*.5+(ledge?14:-t.h*ELEV);
+        const index=random()<.11?3:random()<.5?2:4;
+        add(index,sx,sy+4,index===3?41:19+random()*28);
+        if(random()<.35) add(4,sx-15,sy+7,12+random()*12);
+        if(w<13 && random()<.63){
+          const k=34+random()*75;
+          add(random()<.65?5:4,x+(dc-dr)*k,y+(dc+dr)*k*.5+6,23+random()*45);
+        }
+      }
+    }
+    place(2,NC+.6,1,82,17);
+    place(3,NC+.1,.05,54,14);
+    place(5,NC+1,-.75,64,28);
+    place(0,NC+.8,-.37,88,19);
+    place(4,NC+.7,.35,28,23);
+    for(const r of [4.5,44.5]) place(8,NC+1.08,r,95,29);
+    place(1,-4.4,20,132);
+    place(5,-3.8,21.5,45);
+    place(3,39,-3,75);
+    place(5,40.7,-2.4,52);
+    place(1,NC+4,32,110);
+    place(4,NC+4.3,33.4,42);
+    place(7,28,-4.4,80);
+    place(6,NC+3.7,12.6,55);
+    place(7,NC+5,46.1,84);
+    place(6,13,map.length+3.1,63);
+    place(5,-2,7,46);
+    if(map.length>NR_FARM) {
+      place(7,-5.7,81,72);
+      place(6,NC+3,66,60);
+      place(5,NC+1.1,70,64);
+      place(1,NC+3.8,84,113);
+      place(5,NC+2,85.1,44);
+    }
+    return sites.sort((a,b)=>a.y-b.y);
+  }
+  function coastDetail({i,x,y,w}) {
+    const [l,t,r,b]=frames.coast[i], h=w*(b-t)/(r-l);
+    const boat=i===6||i===7;
+    const offshore=boat || i===5 || i===1 || i===8;
+    const base=y-h*(boat?.084:i===1?.16:i===8?.1:.125);
+    if(offshore){
+      oval(ctx,x,base,w*.56,w*.12,'#74ead53b');
+      for(let k=0;k<8;k++){
+        const a=k*5.53+x, flicker=Math.sin(clock*1.5+k*.76);
+        oval(ctx,x+Math.cos(a)*w*.5,base+Math.sin(a)*w*.14,w*(.06+flicker*.04),.6,'#edffecaf');
+      }
+      if(cam.z>.51) glint(x+w*.62,base+5,y,w*.068);
+    }
+    shadow(x+w*.053,base,w*1.12,w*(boat?.26:.45));
+    if(boat) y+=Math.sin(clock*1.4+y)*1.6;
+    sprite('coast',i,x,y,w,h);
+    if(i===0){
+      const bx=x-w*.045, by=y-h*.859;
+      const glow=ctx.createRadialGradient(bx,by,0,bx,by,23);
+      glow.addColorStop(0,'#ffffe3'); glow.addColorStop(.32,'#ffc647b0'); glow.addColorStop(1,'#ff9b2000');
+      ctx.globalAlpha=.35+.65*Math.max(0,Math.cos(clock*1.75))**6;
+      oval(ctx,bx,by,23,23,glow);
+      ctx.globalAlpha=1;
+    }
   }
   function vessel(i,x,y,w) {
     const h=w*(i===4?.77:i===3?1.13:.73);
@@ -1121,21 +1249,22 @@ function createLandscape({
     ctx.restore();
   }
 
-  function draw(options,groundOverlays,selection) {
-    view = options;
-    clock = reducedMotion.matches ? 1 : options.time;
-    const {dpr,width,height}=options, z=cam.z;
+  function drawLandscape(groundOverlays) {
+    const {dpr,width,height}=view, z=cam.z;
     ctx.setTransform(dpr*z,0,0,dpr*z,cam.x*dpr,cam.y*dpr);
     drawTerrain();
     hits.length=0;
     labels.length=0;
-    waypoints.length=0;
     drawnCamera={...cam};
     for(let i=0;i<5;i++) {
       const p=iso(i*15+2,map.length+4+(i%3)*2);
       vessel(3,p.x,p.y,58+(i%3)*17);
       const q=iso(-4,9+i*17);
       vessel(i%2?5:3,q.x,q.y,50+(i%2)*5);
+    }
+    for(const site of shore){
+      const x=cam.x+site.x*z, y=cam.y+site.y*z, pad=site.w*z;
+      if(x>-pad && x<width+pad && y>-pad && y<height+pad*1.5) coastDetail(site);
     }
     groundOverlays();
     const left=-cam.x/z-148, right=(width-cam.x)/z+148;
@@ -1148,9 +1277,39 @@ function createLandscape({
         drawObject(map[r][c]);
       }
     }
+  }
+
+  function draw(options,groundOverlays,selection) {
+    view=options;
+    clock=reducedMotion.matches ? 1 : options.time;
+    waypoints.length=0;
+
+    // The chart can cover over 6,000 parcels. Reuse its unlabelled painting
+    // between changes, keeping the weather, hover and clickable pins live.
+    // A new day, camera, view size or asset load forces a fresh painting.
+    const {canvas}=ctx;
+    const overview=options.tool==='inspect' && cam.z<.55;
+    const cacheable=overview && canvas.width*canvas.height<=8500000;
+    const same=cacheable && chart && currentCamera() && size===map.length &&
+      chart.image.width===canvas.width && chart.image.height===canvas.height &&
+      chart.day===options.day && chart.motion===reducedMotion.matches;
+    if(same && options.time-chart.time<.32){
+      ctx.resetTransform();
+      ctx.drawImage(chart.image,0,0);
+      hits.length=chart.hitCount;
+    }else{
+      drawLandscape(groundOverlays);
+      if(cacheable){
+        const image=chart?.image || document.createElement('canvas');
+        if(image.width!==canvas.width) image.width=canvas.width;
+        if(image.height!==canvas.height) image.height=canvas.height;
+        image.getContext('2d').drawImage(canvas,0,0);
+        chart={image,hitCount:hits.length,time:options.time,day:options.day,motion:reducedMotion.matches};
+      }else chart=null;
+    }
     atmosphere();
     selection();
-    if(options.tool==='inspect' && z<.55) regions();
+    if(overview) regions();
     else if(!options.selecting && (options.tool==='inspect'||options.tool==='buy')) markers();
   }
 

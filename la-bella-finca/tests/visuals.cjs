@@ -45,6 +45,12 @@ const harness = String.raw`
     weather(name) { wx=name; },
     refreshOps() { renderOps(false); },
     keeper(present) { staff.keeper=present; renderScene(); },
+    localShops: () => cityB.filter(b => b.lid).map(b => b.lid).concat(TOWN_LID),
+    focusShop(id) {
+      const shop=id===TOWN_LID ? buildings.find(b => b.type==='tienda') : cityB.find(b => b.lid===id);
+      focusPlace(shop.c+shop.w/2, shop.r+shop.h/2, W<500 ? .8 : 1.65);
+    },
+    get shopId() { return scene?.lid; },
     get plan() { return shopOfLid(1).plan; },
     get zoom() { return cam.z; },
     get farm() { return [gameMeta.farm, map.length, city.shops.length, biz.products.length]; },
@@ -243,6 +249,23 @@ test('La Bella Finca renders its local visual assets and interactive scenes', as
     await click('#ops [data-ops-close]');
   });
 
+  await t.test('the thirteen buildings on the island open their own stores', async () => {
+    const shops=await page.evaluate(() => finca.localShops());
+    assert.equal(new Set(shops).size,13);
+    for (const [width,height] of [[390,844],[1440,900]]) {
+      await page.setViewportSize({width,height});
+      await tick();
+      for (const id of shops) {
+        await page.evaluate(id => finca.focusShop(id),id);
+        await tick();
+        await page.mouse.click(width/2,height/2);
+        assert.equal(await page.evaluate(() => finca.shopId),id,'Store '+id+' at width '+width);
+        await page.evaluate(() => finca.closeScene());
+      }
+    }
+    isClean();
+  });
+
   await t.test('all listing fronts and the two stages of the San Rafael shop', async () => {
     const ids = await page.evaluate(() => finca.listings);
     const streets = new Set();
@@ -332,16 +355,35 @@ test('La Bella Finca renders its local visual assets and interactive scenes', as
   await t.test('every local image is requested by the game and decodes successfully', async () => {
     isClean();
     assert.deepEqual([...art,...fonts].filter(file => !loaded.has(file)),[]);
-    const count = await page.evaluate(async files => {
+    const {count,sprites} = await page.evaluate(async files => {
+      // Square WebP sheets (except the two terrain textures) have 3 × 3
+      // cutouts. One blank cell can hide a tool or a character even when
+      // the file decodes successfully.
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=99;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      let sprites=0;
       for (const file of files) {
         const image = new Image();
         image.src=file;
         await image.decode();
         if (!image.naturalWidth || !image.naturalHeight) throw new Error('Empty image: '+file);
+        if (file.endsWith('.webp') && image.naturalWidth===image.naturalHeight &&
+            !['art/map/meadow.webp','art/map/water.webp'].includes(file)) {
+          ctx.clearRect(0,0,99,99);
+          ctx.drawImage(image,0,0,99,99);
+          for (let frame=0; frame<9; frame++) {
+            const {data}=ctx.getImageData(33*(frame%3),33*Math.floor(frame/3),33,33);
+            let solid=0;
+            for (let p=3;p<data.length;p+=4) if (data[p]>100) solid++;
+            if (solid<50) throw new Error('Empty sprite '+frame+' in '+file);
+            sprites++;
+          }
+        }
       }
-      return files.length;
+      return {count:files.length,sprites};
     }, art);
-    t.diagnostic(count+' images and '+fonts.length+' font files verified.');
+    t.diagnostic(count+' images, '+sprites+' sprite cells and '+fonts.length+' font files verified.');
     isClean();
   });
 });

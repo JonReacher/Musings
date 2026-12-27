@@ -352,7 +352,7 @@
 // ================= constants =================
 const N = 32, TW = 64, TH = 32;          // N: the original valley; the farm world is now four of them
 const NC = 64, NR_FARM = 64, NR_CITY = 32; let NR = NR_FARM;   // the city adds two more, south of the farms, once it opens
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c'), ctx = cv.getContext('2d', {alpha:false});
 let W = 0, H = 0, DPR = 1;
 const cam = { x: 0, y: 0, z: 1 };
 const START_CASH = 7500;
@@ -6913,7 +6913,7 @@ function step(now){
   redrawMap = false;
   document.body.classList.toggle('island',cam.z<.55 && tool==='inspect');
   landscape.draw({
-    width:W, height:H, dpr:DPR, time, dt, wx, tool, hover, selecting:!!drag, city, brand:biz.brand
+    width:W, height:H, dpr:DPR, time, dt, day:dayInt, wx, tool, hover, selecting:!!drag, city, brand:biz.brand
   }, drawGroundTools, drawSelection);
   drawFloats(dt);
 }
