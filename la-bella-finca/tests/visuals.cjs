@@ -43,6 +43,7 @@ const harness = String.raw`
     selectedMarket: () => city.wsel,
     lesson(kind) { stopGame(); startGame(kind); renderElder(); },
     weather(name) { wx=name; },
+    refreshOps() { renderOps(false); },
     keeper(present) { staff.keeper=present; renderScene(); },
     get plan() { return shopOfLid(1).plan; },
     get zoom() { return cam.z; },
@@ -74,9 +75,13 @@ async function serve(t) {
 }
 
 test('La Bella Finca renders its local visual assets and interactive scenes', async t => {
-  const { chromium } = require('playwright');
+  const engines = require('playwright');
+  const engine = process.env.FINCA_BROWSER || 'chromium';
   const base = await serve(t);
-  const browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH || undefined });
+  const browser = await engines[engine].launch({
+    timeout:20000,
+    executablePath:engine==='chromium' && process.env.CHROMIUM_PATH || undefined
+  });
   t.after(() => browser.close());
   const page = await browser.newPage({ viewport:{ width:1440, height:900 }, reducedMotion:'reduce' });
   const issues = new Set(), loaded = new Set();
@@ -132,14 +137,37 @@ test('La Bella Finca renders its local visual assets and interactive scenes', as
     await checkSVG();
   });
 
-  await t.test('leaf, pest and humidity lessons', async () => {
+  await t.test('leaf, pest, humidity and fermentation lessons', async () => {
     await page.evaluate(() => finca.openElder());
-    for (const kind of ['leaf','enemy','barn']) {
+    for (const kind of ['leaf','enemy','barn','pilon']) {
       await page.evaluate(kind => finca.lesson(kind),kind);
       assert.ok(await page.locator('#elder svg image').count());
       await checkSVG();
     }
     await page.evaluate(() => finca.closeElder());
+  });
+
+  await t.test('small screens keep the lesson controls live as the thermometer moves', async () => {
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(() => finca.openElder());
+    const list=page.locator('#elder .elist');
+    assert.equal(await list.isVisible(),false);
+    await click('#elder .lesson-picker');
+    assert.equal(await list.isVisible(),true);
+    await click('#elder [data-lesson="1"]');
+    assert.equal(await list.isVisible(),false);
+    await page.evaluate(() => finca.lesson('pilon'));
+    const turn=page.locator('#elder [data-g=turn]');
+    const hand=page.locator('#elder .dial-hand');
+    await turn.focus();
+    await page.waitForFunction(angle => document.querySelector('#elder .dial-hand')
+      .getAttribute('transform')!==angle,await hand.getAttribute('transform'));
+    assert.ok(await turn.evaluate(el => document.activeElement===el));
+    await page.keyboard.press('Enter');
+    assert.match(await page.locator('.pilon-readings').textContent(), /turns 1/);
+    await page.evaluate(() => finca.closeElder());
+    await page.setViewportSize({width:1440,height:900});
+    isClean();
   });
 
   await t.test('world save loads again with the city, shops and inventory', async () => {
@@ -189,6 +217,30 @@ test('La Bella Finca renders its local visual assets and interactive scenes', as
     }
     await page.evaluate(() => finca.weather('Sunny'));
     isClean();
+  });
+
+  await t.test('Operations links, illustrated building sections and ledger', async () => {
+    await click('#opsBtn');
+    const tab = name => click('#ops [data-act=tab][data-x='+name+']');
+    await tab('farm');
+    assert.equal(await page.locator('#ops .panorama svg image').count(),4);
+    for (const key of ['workshop','sales']) {
+      await tab(key);
+      const entry = page.locator('#ops .enter-room');
+      await entry.focus();
+      await page.evaluate(() => finca.refreshOps());
+      assert.ok(await entry.evaluate(el => document.activeElement===el));
+      await entry.click();
+      const room = await page.locator('#scene.show').getAttribute('data-kind');
+      assert.equal(room, key==='sales'?'stand':'workshop');
+      await checkSVG();
+      await page.keyboard.press('Escape');
+    }
+    for (const key of ['market','growth','finance']) {
+      await tab(key);
+      await checkSVG();
+    }
+    await click('#ops [data-ops-close]');
   });
 
   await t.test('all listing fronts and the two stages of the San Rafael shop', async () => {
@@ -253,7 +305,8 @@ test('La Bella Finca renders its local visual assets and interactive scenes', as
     await page.evaluate(() => finca.keeper(false));
     assert.ok(await page.locator('.sceneart image[href$="/closed.webp"]').count());
     await page.evaluate(() => { finca.keeper(true); finca.closeScene(); finca.openBench(); });
-    assert.ok(await page.locator('.bench-art').isVisible());
+    await page.locator('.bench-art').waitFor({state:'visible'});
+    await page.locator('.bench-art').evaluate(image => image.decode());
     await page.evaluate(() => finca.closeBench());
     await click('#brandBtn');
     await page.fill('[data-bi=name]', 'Finca de las Palmas y el Sol');

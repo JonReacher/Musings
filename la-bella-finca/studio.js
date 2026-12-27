@@ -204,10 +204,10 @@ function createStudio({esc, brand, sizes, names, fonts}){
       ${bands}
     </svg>`;
   }
-  function cigarSVG(vit,w,col){
+  function cigarSVG(vit,w,col,uid){
     const V=sizes[vit], k=(w-6)/7.5, L=V.len*k, D=V.ring/64*k*1.22;
     const B=brand(), main=B?.c1||'#872312', accent=B?.c2||'#ebc056';
-    const uid='wrapper'+(++next), pointed=vit==='torpedo';
+    const pointed=vit==='torpedo';
     const path=pointed ? `M0 0H${L-k}Q${L-.36*k} 1 ${L} ${D/2}Q${L-.36*k} ${D-1} ${L-k} ${D}H0Z` :
       `M0 0H${L-D*.5}A${D/2} ${D/2} 0 0 1 ${L-D*.5} ${D}H0Z`;
     return `<svg width="${w}" height="26" viewBox="0 0 ${w} 26" role="img" aria-label="${names[vit].name}">

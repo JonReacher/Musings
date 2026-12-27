@@ -318,16 +318,16 @@ function createScenes({
       <feColorMatrix in="SourceGraphic" values="${matrix} 0 0 0 1 0"/>
       <feComposite in2="${key}Mask" operator="in" result="${key}"/>`;
   }
-  function paintFront(path,bounds,colors){
+  function paintFront(path,bounds,colors,prefix=''){
     const [x,y,r,b]=bounds;
     const shape=typeof bounds==='string' ? `<polygon points="${bounds}"/>` :
       `<rect x="${x}" y="${y}" width="${r-x}" height="${b-y}"/>`;
     return `<defs>
-      <clipPath id="shopFront">${shape}</clipPath>
-      <filter id="paintShop" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <clipPath id="${prefix}shopFront">${shape}</clipPath>
+      <filter id="${prefix}paintShop" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
         ${pigment('wall',colors.wall)}${pigment('trim',colors.trim)}
         <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="wall"/><feMergeNode in="trim"/></feMerge>
-      </filter></defs>`+background(path)+background(path,'filter="url(#paintShop)" clip-path="url(#shopFront)"');
+      </filter></defs>`+background(path)+background(path,`filter="url(#${prefix}paintShop)" clip-path="url(#${prefix}shopFront)"`);
   }
 
   function canopy(x,y,w,C) {
@@ -397,5 +397,48 @@ function createScenes({
     return frame(L.name,g);
   }
 
-  return { shop,workshop,stand,facade,streetName };
+  // Miniatures in Operations and trade routes use the same paint as the street.
+  function thumbnail(L,S,group) {
+    const path=`streets/${streetName(L.id,S)}.webp`;
+    const colors=extColors(L,S && (S.plan||S.fit));
+    return `<svg viewBox="0 0 800 500" aria-hidden="true">
+      ${paintFront(path,streets[L.id][3],colors,group+L.id)}
+    </svg>`;
+  }
+
+  // Each illustrated plate holds three 4:1 strips. The pilón instrument is
+  // painted into the middle scene. Replace its face with the current reading.
+  const strips={
+    barn:['cellars',0], ferm:['cellars',1], ware:['cellars',2],
+    capital:['places',0], market:['places',1], factory:['places',2],
+  };
+  const dialRotation=t=>`rotate(${Math.min(135,Math.max(-135,(t-80)*6-135))})`;
+  function thermometer(temp){
+    const dial=Array.from({length:46},(_,i)=>{
+      const ink=i>=35?'#a43019':i>=25?'#17643c':'#683b20';
+      return `<path d="M0 -41v${i%5?4:10}" stroke="${ink}" stroke-width="${i%5?1.3:2.4}" transform="${dialRotation(i+80)}"/>`;
+    }).join('');
+    return `<g transform="translate(728 468)">
+      <circle r="44" fill="#f6dca4" stroke="#5b331d" stroke-width="2"/>
+      <circle r="34" fill="#fff0c4"/>${dial}
+      <path class="dial-hand" transform="${dialRotation(temp)}" d="M-4 7L0 -39L4 7Z" fill="#ae2418"/>
+      <circle r="5.5" fill="#3b2216"/><circle cx="-1" cy="-1" r="2" fill="#e6ac53"/>
+    </g>`;
+  }
+  function panorama(key,title,temp){
+    let painting;
+    if(strips[key]){
+      const [plate,row]=strips[key];
+      painting=`<svg aria-hidden="true" viewBox="0 ${row*362+3} 1448 356" preserveAspectRatio="xMid${key==='ferm'?'YMin':'YMid'} slice">
+        <image width="1448" height="1086" href="art/scenes/${plate}.webp"/>
+        ${temp!=null?thermometer(temp):''}
+      </svg>`;
+    }else{
+      const path=key==='farm'?'valley':'scenes/'+key;
+      painting=`<img alt="" src="art/${path}.webp">`;
+    }
+    return `<span class="panorama ${key}">${painting}<span>${esc(title)}</span></span>`;
+  }
+
+  return { shop,workshop,stand,facade,thumbnail,panorama,dialRotation };
 }

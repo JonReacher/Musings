@@ -14,7 +14,6 @@
   .cash.flash{color:var(--red);animation:shake .35s}
   .lbl{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.65;display:block}
   .opt{display:flex;align-items:center;gap:7px;padding:6px 10px;text-align:left}
-  .opt span.sw{width:14px;height:14px;border-radius:50%;border:2px solid var(--wood2);flex:none}
   .opt small{display:block;font-size:10px;opacity:.75;max-width:170px}
   #tip{position:fixed;pointer-events:none;display:none;padding:8px 11px;font-size:13px;line-height:1.35;max-width:270px;border-radius:11px;z-index:5}
   #tip b{font-family:Fraunces,serif;font-weight:620;font-size:15px}
@@ -64,8 +63,7 @@
   .fl{display:block;margin:8px 0 3px;font-weight:800}
   .fl small{font-weight:700;opacity:.65;margin-left:4px}
   .fillrow{display:grid;grid-template-columns:1fr 110px 40px;gap:6px;align-items:center;margin-bottom:4px}
-  .stars{color:#c98612;letter-spacing:1px}
-  .stars .dim{color:#e2d3ac}
+  .stars{width:5.85em;height:1.13em;vertical-align:-.16em;flex:none}
   .tabs{display:flex;gap:4px;margin-bottom:6px;position:sticky;top:-10px;background:var(--cream);padding:4px 0;z-index:2}
   .spark{width:100%;height:auto;display:block;margin:4px 0}
   #review{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,94vw);max-height:90vh;overflow:auto;padding:16px 18px;z-index:9;display:none;font-size:13.5px;line-height:1.55}
@@ -736,13 +734,15 @@ function chooseOption(bar){
   refreshUI();
 }
 const sb = $('seedbar');
-Object.entries(VARS).forEach(([k,v]) => {
-  const b = document.createElement('button');
+function addSeed(k){
+  const v=VARS[k], b=document.createElement('button');
   b.className = 'btn opt'; b.dataset.v = k;
-  b.innerHTML = `<span class="seed-art" style="--leaf-x:${{criollo:0,corojo:50,habano:100,broadleaf:100}[k]??0}%;--leaf-y:${k==='broadleaf'?50:0}%;--seed:${v.sw}"></span><span><b>${v.name}</b><small>$${v.cost}/tile · ${v.note}</small></span>`;
+  const [x,y]={criollo:[0,0],corojo:[50,0],habano:[100,0],broadleaf:[100,50],aurelio:[0,100]}[k];
+  b.innerHTML = `<span class="seed-art" style="--leaf-x:${x}%;--leaf-y:${y}%;--seed:${v.sw}"></span><span><b>${v.name}</b><small>${v.cost?fmt(v.cost)+'/tile':'Free'} · ${v.note}</small></span>`;
   b.onclick = () => { variety = k; chooseOption(sb); };
   sb.appendChild(b);
-});
+}
+Object.keys(VARS).forEach(addSeed);
 const bb = $('buildbar');
 BUILDABLE.forEach(k => {
   const v = BTYPES[k], b = document.createElement('button');
@@ -830,7 +830,19 @@ function swapKeep(el, html){
   const top = el.scrollTop, pick = () => el.querySelectorAll('[id], h3, h4, .card');
   let sig = null, off = 0;
   if (top > 0){ const r0 = el.getBoundingClientRect().top; for (const c of pick()){ const r = c.getBoundingClientRect(); if (r.bottom > r0 + 2){ sig = keepSig(c); off = r.top - r0; break; } } }
-  el.innerHTML = html; el.scrollTop = top;
+  // Keep wide financial statements scrollable without pushing the panel's
+  // navigation, labels or close button off a narrow screen.
+  const scroll = new Map([...el.querySelectorAll('.ledger-scroll')].map(box=>
+    [box.querySelector('thead')?.textContent,box.scrollLeft]));
+  el.innerHTML = html;
+  for(const table of el.querySelectorAll('table.fs,table.dtab')){
+    const box=document.createElement('div');
+    box.className='ledger-scroll';
+    table.replaceWith(box);
+    box.appendChild(table);
+    box.scrollLeft=scroll.get(table.querySelector('thead')?.textContent)||0;
+  }
+  el.scrollTop = top;
   if (sig){ const c = [...pick()].find(x => keepSig(x)===sig); if (c) el.scrollTop += (c.getBoundingClientRect().top - el.getBoundingClientRect().top) - off; }
 }
 $('opsBtn').onclick = () => { opsOpen = !opsOpen; opsFocus = 0, opsJump = true; renderOps(true); $('talk').classList.toggle('left', opsOpen); };
@@ -990,7 +1002,7 @@ cv.addEventListener('pointerup', e => {
       if (['house','nbarn'].includes(b.type)) openElder();
       else if (b.type==='factory'){ opsOpen=true; opsTab='farm'; opsFocus='market', opsJump = true; renderOps(true); }
       else if (b.owned && b.built && (b.type==='galera' || b.type==='stand')){ openScene(b.type==='galera'?'workshop':'stand'); }
-      else if (b.owned && !['shack'].includes(b.type)){ opsOpen=true; opsFocus=b.id, opsJump = true; renderOps(true); } } } pan = null; return; }
+      else if (b.owned && !['shack'].includes(b.type)){ opsOpen=true; opsTab='farm'; opsFocus=b.id, opsJump = true; renderOps(true); } } } pan = null; return; }
   if (drag){
     const t = drag.a===drag.b ? drag.a : null;
     if (t && t.b && ['house','nbarn'].includes(Bid(t.b).type)){ drag=null; sel=null; hideTip(); openElder(); return; }
@@ -1251,7 +1263,7 @@ const FIN_LINES = {
 const REV_KEYS = ['rev.stand','rev.beltran','rev.shops','rev.abroad','rev.accounts','rev.export','rev.leaf'];
 const PROD_KEYS = ['prod.farm','prod.workshop','prod.leaf'];
 const OPEX_KEYS = ['opex.people','opex.occupancy','opex.tax','opex.freight','opex.marketing','opex.selling','opex.admin'];
-const CHANNEL_COLORS = { 'rev.stand':'#e08a3a', 'rev.beltran':'#c9a24a', 'rev.shops':'#3a6fc4', 'rev.abroad':'#7a5ac4', 'rev.accounts':'#2f8a7a', 'rev.export':'#c0466a', 'rev.leaf':'#7fae4a' };
+const CHANNEL_COLORS = { 'rev.stand':'#da8140', 'rev.beltran':'#c19c39', 'rev.shops':'#317a83', 'rev.abroad':'#865a84', 'rev.accounts':'#518556', 'rev.export':'#b74754', 'rev.leaf':'#9ca64e' };
 const FX_CCY = { miami:'USD', toronto:'CAD', madrid:'EUR', berlin:'EUR', dubai:'AED', hongkong:'HKD' };
 const FX_VOL = { CAD:0.026, EUR:0.028, AED:0.002, HKD:0.003, USD:0 };
 const FX_NAME = { USD:'US dollar', CAD:'Canadian dollar', EUR:'Euro', AED:'UAE dirham', HKD:'Hong Kong dollar' };
@@ -1803,7 +1815,7 @@ function cashForecast(){
 }
 
 // ---------- charts ----------
-const FC = { rev:'#3a6fc4', cost:'#c0622a', gross:'#2f8a7a', profit:'#2f8a4f', loss:'#c03a2a', cash:'#1f5fa0', grey:'#9a8f80', budget:'#7a5ac4' };
+const FC = { rev:'#26717d', cost:'#ba5f26', gross:'#449079', profit:'#49804e', loss:'#b83324', cash:'#19596b', grey:'#938977', budget:'#945b7b' };
 const fmtK = v => { const a = Math.abs(v); return (v<0?'-':'') + '$' + (a >= 1e6 ? (a/1e6).toFixed(a>=1e7?0:1)+'M' : a >= 1e3 ? (a/1e3).toFixed(a>=1e4?0:1)+'k' : Math.round(a)); };
 const acc$ = v => Math.abs(v) < 0.5 ? '0' : Math.round(v) < 0 ? `<span class="neg">(${fmt(-v).slice(1)})</span>` : fmt(v).slice(1);
 function niceStep(range, n){ const raw = range/Math.max(1,n), e = Math.pow(10, Math.floor(Math.log10(raw||1))), m = raw/e; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*e; }
@@ -2817,6 +2829,22 @@ function doFavor(id){
   refreshUI(); renderElder();
 }
 let elderOpen = false, prevSpeed = 1;
+// On a phone the chapter list folds away to leave space for the lesson
+// and its controls. Desktop keeps the full index next to the open page.
+function lessonPicker(panel,index,lessons){
+  return `<button class="btn lesson-picker" aria-expanded="false" aria-controls="${panel}-lessons">
+    <span>Lessons · ${index+1}/${lessons.length}</span>${esc(lessons[index].title)}</button>
+    <div class="elist" id="${panel}-lessons">`;
+}
+for (const panel of [$('elder'),$('mentor')]){
+  panel.addEventListener('click', e=>{
+    const picker = e.target.closest('.lesson-picker');
+    if (picker) {
+      picker.setAttribute('aria-expanded', picker.getAttribute('aria-expanded')!=='true');
+      picker.scrollIntoView({block:'nearest'});
+    }
+  });
+}
 function openElder(){ if (elderOpen) return; hold('elder'); elderOpen = true; if (!elder.said) elder.said = '“So, you are the one who bought the land up the hill. Come, sit.”'; renderElder(); }
 function closeElder(){ stopGame(); elderOpen = false; $('elder').classList.remove('show'); release('elder'); }
 function renderElder(){
@@ -2828,7 +2856,7 @@ function renderElder(){
   h += `<div class="ehead">${castFace('aurelio','portrait')}<div><h2>Don Aurelio</h2><div class="muted">Grower, 50 years in this valley · ${trustTitle()}</div>
         <div class="row" style="margin-top:6px"><span>Trust</span><span>${elder.trust} / 100</span></div><div class="bar" style="height:9px"><div style="width:${elder.trust}%"></div></div>
         <div class="said">${elder.said}</div></div></div>`;
-  h += `<div class="ebody"><div class="elist">`;
+  h += `<div class="ebody">${lessonPicker('elder',elder.sel,LESSONS)}`;
   LESSONS.forEach((x,i) => { const ok = elder.trust>=x.need;
     h += `<button class="btn lesson${i===elder.sel?' on':''}${ok?'':' locked'}" data-lesson="${i}"><span>${x.title}</span><small>${ok?(elder.done.has(x.id)?'Mastered':elder.read.has(x.id)?'Heard':'New'):'Trust '+x.need}</small></button>`; });
   h += `</div><div class="etext">`;
@@ -2849,7 +2877,7 @@ $('elder').addEventListener('click', e => {
   if (t.dataset.close) return closeElder();
   if (t.dataset.game){ startGame(t.dataset.game); return; }
   if (t.dataset.g){ gameInput(t.dataset.g); return; }
-  if (t.dataset.lesson){ stopGame(); elder.sel = +t.dataset.lesson; renderElder(); }
+  if (t.dataset.lesson){ stopGame(); elder.sel = +t.dataset.lesson; renderElder(); $('elder').scrollTop = 0; }
   if (t.dataset.favor) doFavor(t.dataset.favor);
 });
 // ---------- what each lesson teaches, his challenges, and what you gain ----------
@@ -2921,8 +2949,15 @@ function startGame(kind){
       if (g.temp > 115){ g.scorch++; g.msg = '“It’s burning! Turn it!”'; }
       if (g.scorch >= 4) endGame(false, '“Smell that? Burnt. The whole middle of the pile is cooked. Again.”');
       else if (g.heat >= 300 && g.turns >= 3) endGame(g.early<=1, g.early<=1 ? '“Good. You held the horse.”' : '“It’s done, but you turned it too early, too often. You let the heat go to waste.”');
-      renderElder(); }, 250); }
+      if (g.over) renderElder();
+      else updatePilon(g);
+    }, 250);
+  }
   renderElder();
+  const practice=$('elder').querySelector('.etext');
+  const frame=$('elder').getBoundingClientRect();
+  const card=practice.getBoundingClientRect();
+  if (card.top < frame.top || card.bottom > frame.bottom) practice.scrollIntoView({block:'start'});
 }
 function endGame(win, msg){
   const g = elder.game; g.over = true; g.win = win; g.msg = msg; if (gameTimer){ clearInterval(gameTimer); gameTimer = null; }
@@ -2942,7 +2977,7 @@ function gameInput(v){
     g.msg = good ? '“Good. The leaf is happy.”' : g.hum>80 ? '“Too wet. When the rain comes, close the doors.”' : '“Too dry. On a hot, sunny day, hold the moisture in.”';
     g.day++; if (g.day>=7){ const n = g.log.filter(x=>x.good).length; endGame(n>=6, n>=6 ? `“${n} good days of 7. You can watch my barn any time.”` : `“${n} good days of 7. The leaf noticed.”`); } }
   if (g.kind==='pilon'){ if (g.temp < 104){ g.early++; g.msg = '“Too early. You are letting the heat out before it does its work.”'; } else g.msg = g.temp>115 ? '“Late, but turned.”' : '“Good, right on time.”';
-    g.temp = 85 + Math.random()*2; g.turns++; }
+    g.temp = 85 + Math.random()*2; g.turns++; updatePilon(g); return; }
   renderElder();
 }
 const LEAF_Q = [
@@ -2993,6 +3028,20 @@ function enemySVG(kind){
   }[kind];
   return almanac(i,desc,'bigsvg');
 }
+function pilonReadings(g){
+  return `<div class="said">${g.msg}</div>
+    <div class="row"><span>Temperature</span><span class="${g.temp>115?'bad':''}">${Math.round(g.temp)}°F</span></div>
+    ${gauge(g.temp,80,125,105,114,115,'temp')}
+    <div class="row"><span>Fermentation</span><span>${Math.min(100,Math.round(g.heat/3))}% · turns ${g.turns} · early ${g.early} · burnt ${g.scorch}</span></div>
+    <div class="bar"><div style="width:${Math.min(100,g.heat/3)}%"></div></div>`;
+}
+// Leave the original buttons, scroll position and artwork in place while
+// the thermometer ticks. In particular, don't interrupt a tap or key press.
+function updatePilon(g){
+  const panel=$('elder');
+  panel.querySelector('.dial-hand').setAttribute('transform',scenes.dialRotation(g.temp));
+  panel.querySelector('.pilon-readings').innerHTML=pilonReadings(g);
+}
 function renderGame(){
   const g = elder.game; let h = '';
   const back = `<div class="acts" style="justify-content:flex-start;margin-top:8px">${g.over?`<button class="btn sm" data-g="again">${g.win?'Play again':'Try again'}</button>`:''}<button class="btn sm" data-g="back">Back to the lesson</button></div>`;
@@ -3006,14 +3055,14 @@ function renderGame(){
     if (!g.over) h += `<div class="muted">Round ${g.round+1} of 3</div>${enemySVG(g.rounds[g.round])}<div class="choices">${[['worm','Hornworms'],['mold','Blue mold'],['shank','Black shank'],['drought','Not enough water']].map(([k,n])=>`<button class="btn" data-g="${k}">${n}</button>`).join('')}</div>`;
   }
   if (g.kind==='barn'){
-    h += `<h3>A week in the barn</h3><div class="said">${g.msg}</div><div class="days">`;
+    h += `<h3 class="illustrated">${scenes.panorama('barn','A week in the barn')}</h3><div class="said">${g.msg}</div><div class="days">`;
     g.wxs.forEach((w,i) => { const lg = g.log[i]; h += `<div class="daycard${i===g.day&&!g.over?' now':''}"><span class="mini">${WXICON[w]}</span><small>Day ${i+1}<br>${w}</small>${lg?`<b class="${lg.good?'ok':'bad'}">${Math.round(lg.hum)}%</b>`:''}</div>`; });
     h += `</div><div class="row"><span>Humidity now</span><span>${Math.round(g.hum)}%</span></div>${gauge(g.hum,40,100,65,80,88,'hum')}`;
     if (!g.over) h += `<div class="muted">Day ${g.day+1}: ${g.wxs[g.day].toLowerCase()}. Set the doors:</div><div class="choices"><button class="btn" data-g="open">Open</button><button class="btn" data-g="half">Half</button><button class="btn" data-g="closed">Closed</button></div>`;
   }
   if (g.kind==='pilon'){
-    h += `<h3>Hold the horse</h3><div class="said">${g.msg}</div><div class="row"><span>Temperature</span><span class="${g.temp>115?'bad':''}">${Math.round(g.temp)}°F</span></div>${gauge(g.temp,80,125,105,114,115,'temp')}`;
-    h += `<div class="row"><span>Fermentation</span><span>${Math.min(100,Math.round(g.heat/3))}% · turns ${g.turns} · early ${g.early} · burnt ${g.scorch}</span></div><div class="bar"><div style="width:${Math.min(100,g.heat/3)}%"></div></div>`;
+    h += `<h3 class="illustrated">${scenes.panorama('ferm','Hold the horse',g.temp)}</h3>
+      <div class="pilon-readings">${pilonReadings(g)}</div>`;
     if (!g.over) h += `<div class="choices"><button class="btn" data-g="turn">Turn the pile</button></div><div class="muted">Turn it in the green band, 105–114°F. At least 3 turns. Above 115°F the leaf burns.</div>`;
   }
   return h + back;
@@ -3021,9 +3070,7 @@ function renderGame(){
 
 function unlockSeed(quiet){
   VARS.aurelio = { name:'Don Aurelio’s Criollo', cost:0, base:1.22, kg:42, leaf:'#4a9a40', dark:'#2b6524', sw:'#c9a24a', note:'Heirloom seed, adapted to this valley' };
-  const b = document.createElement('button'); b.className = 'btn opt'; b.dataset.v = 'aurelio';
-  b.innerHTML = `<span class="sw" style="background:${VARS.aurelio.sw}"></span><span><b>${VARS.aurelio.name}</b><small>Free · ${VARS.aurelio.note}</small></span>`;
-  b.onclick = () => { variety = 'aurelio'; refreshUI(); }; $('seedbar').appendChild(b);
+  if (!sb.querySelector('[data-v="aurelio"]')) addSeed('aurelio');
   if (!quiet) toast('Don Aurelio gave you his father’s Criollo seed.');
 }
 const PORTRAIT = `<svg class="portrait" viewBox="0 0 120 120" aria-label="Don Aurelio">
@@ -3499,7 +3546,16 @@ function openBench(){
 let prevSpeedB = 1;
 function closeBench(){ biz.bench = null; $('bench').classList.remove('show'); release('bench'); }
 function benchLots(){ const b = biz.bench, g = id => lots.find(l => l.id===id); return { wrap:g(b.wrap), bind:g(b.bind), fill:b.fill.map(f => ({ lot:g(f.lot), pct:f.pct })).filter(f => f.lot && f.pct>0) }; }
-function stars(x, max=5){ const n = Math.max(0, Math.min(max, Math.round(x*2)/2)); return `<span class="stars">${'★'.repeat(Math.floor(n))}${n%1?'½':''}<span class="dim">${'★'.repeat(max-Math.ceil(n))}</span></span>`; }
+function stars(x, max=5){
+  const n=Math.max(0,Math.min(max,Math.round(x*2)/2));
+  const path='M9 1l2.46 5.02 5.54.8-4 3.91.94 5.51L9 13.64l-4.94 2.6L5 10.73 1 6.82l5.54-.8Z';
+  const half='M9 1v12.64l-4.94 2.6L5 10.73 1 6.82l5.54-.8Z';
+  const icons=Array.from({length:max},(_,i)=>`<g transform="translate(${i*19} 0)">
+    <path d="${path}" stroke="#996224" stroke-linejoin="round" fill="${i+1<=n?'#edb450':'#f9ead0'}"/>
+    ${n===i+.5?`<path d="${half}" fill="#edb450"/>`:''}
+  </g>`);
+  return `<svg role="img" aria-label="${n} out of ${max} stars" class="stars" viewBox="0 0 ${max*19} 18">${icons.join('')}</svg>`;
+}
 function renderBench(){
   const el = $('bench'), b = biz.bench; el.classList.add('show');
   const L = leafLots(), opt = sel2 => L.map(l => `<option value="${l.id}" ${l.id===sel2?'selected':''}>${lotLabel(l)}</option>`).join('');
@@ -3605,13 +3661,15 @@ function blendsHTML(){
   return h;
 }
 // the rolling queue: one line per order, rolled top to bottom
-function queueHTML(){
+// Keep clip paths unique between the workshop and Operations. Stable IDs also
+// let unchanged cards retain their focus and pointer targets across updates.
+function queueHTML(panel='ops'){
   if (!biz.orders.length) return `<div class="muted">Nothing is on order${staff.rollers.length ? ', so the rollers are idle (they still get half wage)' : ''}. Add an order below${biz.products.some(p => p.target)?', or raise a keep-on-hand target':''}.</div>`;
   const R = rollRate(); let t = 0, h = '';
   biz.orders.forEach((o,i) => { const p = prodOf(o.productId); if (!p) return; const V = VITOLAS[p.vit], left = o.qty - o.done, LS = leafSupply(p), perDay = R*V.rate, start = t;
     t += perDay ? left/perDay : 0; const fin = Math.max(1, Math.ceil(t)), B = blendOf(p.blendId);
     const status = o.stalled ? `<b class="bad">Paused: its leaf ran out.</b> It restarts when similar leaf comes in, or cancel it` : !staff.rollers.length ? `<b class="bad">Waiting: you have no rollers.</b>` : start < 1 ? `<b>Rolling now</b> · about ${Math.round(perDay)} a day` : `<b>Next in line</b> · starts in about ${Math.ceil(start)} day${Math.ceil(start)===1?'':'s'}`;
-    h += `<div class="lot"><span class="vthumb">${cigarSVG(p.vit, 92, wrapColOf(B))}</span><div class="grow"><b>${i+1}. ${o.qty.toLocaleString('en-US')} × ${esc(p.name)}</b>${o.auto?' <span class="tg" title="Ordered by itself to keep stock at your target">keep-on-hand</span>':''}`
+    h += `<div class="lot"><span class="vthumb">${cigarSVG(p.vit, 92, wrapColOf(B), panel+'Order'+i)}</span><div class="grow"><b>${i+1}. ${o.qty.toLocaleString('en-US')} × ${esc(p.name)}</b>${o.auto?' <span class="tg" title="Ordered by itself to keep stock at your target">keep-on-hand</span>':''}`
       + `<div class="bar"><div style="width:${o.done/o.qty*100}%"></div></div><span class="muted">${status} · ${o.done.toLocaleString('en-US')} of ${o.qty.toLocaleString('en-US')} rolled</span>`
       + (o.stalled || !staff.rollers.length ? '' : `<br><span class="muted">Finished about ${dateAt(dayInt+fin)} · then ${REST_DAYS} days in the cedar room · <b>on sale about ${dateAt(dayInt+fin+REST_DAYS)}</b></span>`)
       + (LS.n < left ? `<br><span class="bad">Leaf for only ${LS.n.toLocaleString('en-US')} more: Lot ${LS.lot} (the ${LS.role}) runs out first.</span>` : '')
@@ -3619,7 +3677,7 @@ function queueHTML(){
   return h + `<div class="muted" style="margin-top:3px">All your rollers work on the top order until it is done, then move to the next. Cancelling keeps what is already rolled.</div>`;
 }
 // placing an order: pick a blend, a shape and how many
-function orderFormHTML(){
+function orderFormHTML(panel='ops'){
   if (!biz.blends.length) return `<div class="muted">To order cigars you need a blend first: which leaf goes in the wrapper, binder and filler. ${know('blend') ? 'Make one at the blending table.' : 'Don Aurelio will teach you blending (“The blender’s table”).'}</div>`;
   const live = biz.blends.filter(B => !B.retired);
   if (!live.length) return `<div class="muted">All your blends are retired. Bring one back below, or make a new one at the blending table.</div>`;
@@ -3629,7 +3687,7 @@ function orderFormHTML(){
   h += `<div class="muted" style="margin-top:2px">${esc(B.name)}: ${STRENGTH_WORDS(P.strength).toLowerCase()}, ${P.notes.slice(0,3).join(', ')}. Scores ${P.score}/100.</div>`;
   h += `<div class="wsstep">2 · Which shape (vitola)</div><div class="vgrid">`;
   for (const [k,V0] of Object.entries(VITOLAS)){ const I = VIT_INFO[k], ls = leafSupply({ blendId:B.id, vit:k }).n;
-    h += `<button class="vcard${k===wsDraft.v?' on':''}" data-act="wsv" data-x="${k}"><div class="vn">${V0.name}</div>${cigarSVG(k, 118, wrapColOf(B))}<div class="vf">${V0.size} in · ${V0.g} g leaf<br>${R ? `${Math.round(R*V0.rate)}/day with your rollers` : `${V0.rate>1?'faster':V0.rate<1?'slower':'standard speed'} to roll`} · ~${Math.round(vitSeconds(k)*100)}% seconds<br>Leaf for ${ls.toLocaleString('en-US')}</div></button>`; }
+    h += `<button class="vcard${k===wsDraft.v?' on':''}" data-act="wsv" data-x="${k}"><div class="vn">${V0.name}</div>${cigarSVG(k, 118, wrapColOf(B), panel+'Size'+k)}<div class="vf">${V0.size} in · ${V0.g} g leaf<br>${R ? `${Math.round(R*V0.rate)}/day with your rollers` : `${V0.rate>1?'faster':V0.rate<1?'slower':'standard speed'} to roll`} · ~${Math.round(vitSeconds(k)*100)}% seconds<br>Leaf for ${ls.toLocaleString('en-US')}</div></button>`; }
   h += `</div><div class="muted">${VIT_INFO[wsDraft.v].blurb}${V.wrapF>1.05?' The wrapper shows more, so a fine wrapper counts for more.':''}</div>`;
   const q = wsDraft.q, ahead = biz.orders.reduce((a,o) => { const p0 = prodOf(o.productId); return a + (p0 && R ? (o.qty-o.done)/(R*VITOLAS[p0.vit].rate) : 0); }, 0), days = R ? Math.max(1, Math.ceil(ahead + q/(R*V.rate))) : null;
   h += `<div class="wsstep">3 · How many</div><div class="vents" style="flex-wrap:wrap;gap:3px;align-items:center">${[50,100,250,500,1000].map(n => `<button class="btn sm${q===n?' on':''}" data-act="wsq" data-x="${n}">${n.toLocaleString('en-US')}</button>`).join('')}<button class="btn sm" data-act="wsq" data-x="-25">−25</button><b style="min-width:50px;text-align:center">${q.toLocaleString('en-US')}</b><button class="btn sm" data-act="wsq" data-x="+25">+25</button></div>`;
@@ -3666,14 +3724,16 @@ function targetsHTML(){
   return h;
 }
 function workshopTab(){
-  let h = lessonBar('tab:workshop');
+  let h = ready('galera').length ? `<button class="enter-room" data-act="enter" data-x="workshop">${scenes.panorama('workshop','Enter the workshop')}</button>` :
+    `<h3 class="illustrated">${scenes.panorama('workshop','Rolling workshop')}</h3>`;
+  h += lessonBar('tab:workshop');
   if (!ready('galera').length) h += `<div class="card"><b>No rolling workshop yet</b><div class="muted">Build a rolling workshop (a galera) with the Build tool. It seats up to 6 rollers.</div></div>`;
   else { const PL = pipeline(), R = rollRate(), wage = PLwage();
     h += `<div class="kpis">${kpi('Rolling', `${Math.round(PL.made)}/day`, `${staff.rollers.length} roller${staff.rollers.length===1?'':'s'} · can do ${PL.cap}`)}${kpi('On order', PL.pend.toLocaleString('en-US'), `${biz.orders.length} order${biz.orders.length===1?'':'s'} in the queue`)}${kpi('Resting', PL.rest.toLocaleString('en-US'), `${REST_DAYS} days before sale`)}${kpi('For sale', (PL.ready+PL.aged+PL.sec).toLocaleString('en-US'), `sells ${PL.sold.toFixed(1)}/day`)}</div>` + verdicts(PL.out.slice(0,3));
     h += `<div class="lot"><div class="grow"><b>Rollers</b><br><span class="muted">${staff.rollers.length ? `${staff.rollers.map(r => esc(r.name.split(' ')[0])).join(', ')} · about ${Math.round(R)} Robustos a day between them · ${fmt(wage)} a day, half when there’s nothing to roll` : 'Nobody is rolling. Hire rollers to make cigars.'}${staff.lector?' · the lector reads to them':''}</span></div><div class="acts"><button class="btn sm" data-act="wsroom" data-x="rollers">${staff.rollers.length?'Hire or let go':'Hire rollers'}</button></div></div>`; }
   h += `<h4>The rolling queue</h4>` + queueHTML();
   h += `<h4>Order cigars</h4>` + orderFormHTML();
-  h += `<div class="acts" style="justify-content:flex-start;margin:-2px 0 6px"><button class="btn sm" data-act="bench" ${know('blend')?'':'disabled'}>Open the blending table</button>${ready('galera').length?`<button class="btn sm" data-act="enter" data-x="workshop">Go inside the workshop</button>`:''}</div>`;
+  h += `<div class="acts" style="justify-content:flex-start;margin:-2px 0 6px"><button class="btn sm" data-act="bench" ${know('blend')?'':'disabled'}>Open the blending table</button></div>`;
   h += `<h4>Your blends</h4>` + blendsHTML();
   if (biz.products.length){ h += `<h4>The cedar room</h4>` + cedarHTML(); h += `<h4>Keep on hand</h4>` + targetsHTML(); }
   return h;
@@ -3681,7 +3741,7 @@ function workshopTab(){
 function salesTab(){
   let h = lessonBar('tab:sales') + `<div class="card"><b>${biz.brand?esc(biz.brand.name):'Your brand'}</b><div class="muted">${biz.brand?'Your name, mark and colors, on every band and box.':'You haven’t created a brand yet. A good-looking band and box sell cigars, especially to tourists.'}</div><div class="acts" style="justify-content:flex-start;margin-top:5px"><button class="btn sm" data-act="brand">${biz.brand?'Open the brand studio':'Create your brand'}</button></div></div>`;
   if (ready('stand').length){ const D7 = lastDays(7), sold = D7.reduce((s2,r)=>s2+r.sold,0), rev = D7.reduce((s2,r)=>s2+r.rev,0), open = standOpen(dayInt);
-    h += `<div class="card"><b>The roadside stand</b><div class="muted">${WEEKDAYS[weekday(dayInt)]}: ${open?'open today':'closed today'}. Prices, customers and daily sales are inside.</div><div class="acts" style="justify-content:flex-start;margin-top:5px"><button class="btn" data-act="enter" data-x="stand">Go to the stand</button></div></div>`;
+    h += `<button class="enter-room" data-act="enter" data-x="stand">${scenes.panorama(open?'stand':'closed','Visit the roadside stand')}</button><div class="muted">${WEEKDAYS[weekday(dayInt)]} · ${open?'Open today':'Closed today'}. Prices, customers and daily sales are inside.</div>`;
     h += `<div class="kpis">${kpi('Last 7 days', `${sold} sold`, fmt(rev))}${kpi('Visitors', D7.reduce((s2,r)=>s2+r.vis,0), `${pct(D7.reduce((s2,r)=>s2+r.buy,0), D7.reduce((s2,r)=>s2+r.vis,0))} bought`)}${kpi('Keeper', staff.keeper?'Doña Inés':'You', staff.keeper?'open daily':'weekends only')}</div>`;
   } else h += `<h4>Roadside stand</h4><div class="muted">Build a roadside cigar stand (Build tool) on your land, next to a road. Locals, tourists and, in time, aficionados will stop.</div>`;
   if (ready('stand').length) h += `<div class="card"><b>Discount requests</b><div class="muted">${biz.noDiscount ? 'Your policy: no discounts. Customers who want a deal don’t ask, and tourists don’t come asking for boxes.' : 'Now and then tourists and collectors ask for a deal on a box. Some good for word of mouth, some just cost you money.'}</div><div class="vents" style="margin-top:4px"><button class="btn sm${biz.noDiscount?'':' on'}" data-act="nodisc" data-x="0">Hear them out</button><button class="btn sm${biz.noDiscount?' on':''}" data-act="nodisc" data-x="1">No discounts, as a policy</button></div></div>`;
@@ -3689,10 +3749,10 @@ function salesTab(){
   return h;
 }
 function marketTab(){
-  let h = `<h4>Reputation</h4><div class="row"><span>${biz.rep<25?'Unknown':biz.rep<45?'Talked about locally':biz.rep<65?'Well liked':biz.rep<85?'Sought after':'Famous'}</span><b>${Math.round(biz.rep)} / 100</b></div><div class="bar"><div style="width:${biz.rep}%"></div></div>`;
+  let h = `<h3 class="illustrated">${scenes.panorama('market','The market')}</h3><h4>Reputation</h4><div class="row"><span>${biz.rep<25?'Unknown':biz.rep<45?'Talked about locally':biz.rep<65?'Well liked':biz.rep<85?'Sought after':'Famous'}</span><b>${Math.round(biz.rep)} / 100</b></div><div class="bar"><div style="width:${biz.rep}%"></div></div>`;
   const wk = biz.weeks.slice(-26);
   h += `<h4>Cigar sales by week</h4>`;
-  h += wk.length ? sparkBars(wk.map(w=>Math.round(w.revenue+w.wholesale)), wk.map(w=>dateAt(w.day)), '#a0673f') : `<div class="muted">No full weeks yet.</div>`;
+  h += wk.length ? sparkBars(wk.map(w=>Math.round(w.revenue+w.wholesale)), wk.map(w=>dateAt(w.day)), FC.rev) : `<div class="muted">No full weeks yet.</div>`;
   if (wk.length){ const last = wk[wk.length-1]; h += `<div class="row"><span>Last week</span><span>${last.visitors} visitors · ${last.buyers} bought · ${last.sticks} cigars · ${fmt(last.revenue+last.wholesale)}</span></div>`; }
   h += `<h4>What you’ve learned about your customers</h4><div class="muted" style="margin-bottom:4px">Nobody tells you what they want. You find out from who stops, who buys and what they say.</div>`;
   for (const [k,S] of Object.entries(SEGMENTS)){ const SS = biz.seg[k]; if (!SS) continue;
@@ -4236,7 +4296,7 @@ const brandC = (i,d) => biz.brand ? biz.brand['c'+i] : d;
 function nextOpenDay(d){ for (let k=1;k<8;k++) if (standOpen(d+k)) return d+k; return null; }
 
 // ---------- dashboard pieces ----------
-const C_MADE = '#3a6fc4', C_SOLD = '#c0622a';
+const C_MADE = FC.rev, C_SOLD = FC.cost;
 const niceMax = v => { const e = Math.pow(10, Math.floor(Math.log10(v))), m = v/e; return (m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*e; };
 function chart(o){
   // o: { labels, series:[{name,color,vals}], stacked, shade:[bool], marks:[str], h, fv, tip:[str] }
@@ -4322,7 +4382,7 @@ function workshopSide(s){
       h += `<div class="row"><span>Cost to make · shelf price</span><span>${fmt2(c)} · ${fmt2(p.price)} <span class="muted">(seconds ${fmt2(p.price2)})</span></span></div></div>`; }
   }
   if (s.tab==='production'){
-    h += `<h4>The rolling queue</h4>` + queueHTML() + `<h4>Order cigars</h4>` + orderFormHTML() + `<h4>Keep on hand</h4>` + targetsHTML();
+    h += `<h4>The rolling queue</h4>` + queueHTML('room') + `<h4>Order cigars</h4>` + orderFormHTML('room') + `<h4>Keep on hand</h4>` + targetsHTML();
   }
   if (s.tab==='rollers'){
     const cap = 6*ready('galera').length;
@@ -5656,7 +5716,7 @@ function renderMentor(){
   let h = `<button class="btn sm closeX" data-vc="1">Close</button>`;
   h += `<div class="ehead">${castFace('victoria','portrait')}<div><h2>Doña Victoria Arriaga</h2><div class="muted">Founder of Casa Arriaga, forty years in the cigar business · ${respectTitle()}</div>
     <div class="row" style="margin-top:6px"><span>Respect</span><span>${city.respect} / 100</span></div><div class="bar" style="height:9px"><div style="width:${city.respect}%;background:linear-gradient(90deg,#4f7fa8,#c9a24a)"></div></div><div class="said">${city.said || '“Sit.”'}</div></div></div>`;
-  h += `<div class="ebody"><div class="elist">`;
+  h += `<div class="ebody">${lessonPicker('mentor',city.vsel,V_LESSONS)}`;
   V_LESSONS.forEach((x,i) => { const ok = city.respect >= x.need; h += `<button class="btn lesson${i===city.vsel?' on':''}${ok?'':' locked'}" data-vl="${i}"><span>${x.title}</span><small>${ok?(vDone(x.id)?'Done':vKnow(x.id)?'Heard':'New'):'Respect '+x.need}</small></button>`; });
   h += `</div><div class="etext">`;
   if (city.game) h += renderVGame();
@@ -5678,7 +5738,7 @@ function positionPicker(){
 $('mentor').addEventListener('click', e => {
   const t = e.target.closest('[data-vc],[data-vl],[data-vf],[data-vg],[data-vp]'); if (!t || t.disabled) return;
   if (t.dataset.vc) return closeMentor();
-  if (t.dataset.vl){ city.game = null; city.vsel = +t.dataset.vl; return renderMentor(); }
+  if (t.dataset.vl){ city.game = null; city.vsel = +t.dataset.vl; renderMentor(); $('mentor').scrollTop = 0; return; }
   if (t.dataset.vf) return doVFavor(t.dataset.vf);
   if (t.dataset.vg) return vGame(t.dataset.vg, t.dataset.k);
   if (t.dataset.vp){ setPosition(t.dataset.vp); renderMentor(); }
@@ -5979,7 +6039,7 @@ function worldSide(){
   else h += `<div class="acts" style="justify-content:flex-start"><button class="btn sm" data-act="c_market" data-x="${M.k}">Talk to ${M.imp}</button></div>`;
   h += `<h4>A shop of your own</h4><div class="muted">Once your brand is registered here you can lease a shop. Rents abroad are high, staff cost ${Wd.wage}× what they do at home, tax is ${Math.round(Wd.tax*100)}% of sales, and every cigar flies out from the farm each Monday. People pay about ${Wd.wtpK}× what they pay in ${CITY}.</div>`;
   for (const L of LISTINGS.filter(L => regionOf(L)===M.k)){ const S = shopOfLid(L.id);
-    h += `<div class="lot storefront"><button class="street-thumb" data-act="c_look" data-id="${L.id}" aria-label="Visit ${esc(L.name)}"><img alt="" src="art/streets/${scenes.streetName(L.id,S)}.webp"></button><div class="grow"><b>${esc(L.name)}</b><br><span class="muted">${L.m2} m² · ${COND[L.cond].name.toLowerCase()} · ${fmt(L.lease)} a month · ${(city.dd[L.id]&&city.dd[L.id].count?L.traffic:L.claim).toLocaleString('en-US')} people a day</span></div><div class="acts"><button class="btn sm" data-act="c_look" data-id="${L.id}">${S?'Go in':'Look'}</button></div></div>`; }
+    h += `<div class="lot storefront"><button class="street-thumb" data-act="c_look" data-id="${L.id}" aria-label="Visit ${esc(L.name)}">${scenes.thumbnail(L,S,'trade')}</button><div class="grow"><b>${esc(L.name)}</b><br><span class="muted">${L.m2} m² · ${COND[L.cond].name.toLowerCase()} · ${fmt(L.lease)} a month · ${(city.dd[L.id]&&city.dd[L.id].count?L.traffic:L.claim).toLocaleString('en-US')} people a day</span></div><div class="acts"><button class="btn sm" data-act="c_look" data-id="${L.id}">${S?'Go in':'Look'}</button></div></div>`; }
   h += `<h4>Your reach</h4><div class="muted">${esc(knownAs())}. A global name needs ${GLOBAL.markets} markets abroad (a distributor selling or a shop open), a rating of ${GLOBAL.rating}+, and ${fmt(GLOBAL.revenue)} of sales in twelve months. Now: ${presenceAbroad().length} · ${bestRating()?bestRating().score:'no rating'} · ${fmt(trailing12())}.</div>`;
   return h;
 }
@@ -6011,22 +6071,22 @@ function cityScene(){
     art:street ? facadeSVG(shopL(S)) : scenes.shop(S,dayInt) };
 }
 // ---------- the Operations tab: the road to the city, then the business ----------
-function shopRows(){ return city.shops.map(S => { const L = shopL(S), m = S.m; return `<div class="lot"><div class="grow"><b>${esc(L.name)}</b> <span class="muted">· ${R_(S).label}</span><br><span class="muted">${S.built?'open':S.started?'being built':'being planned'} · this month ${fmt(m?monthRev(m):0)} in, ${fmt(m?monthNet(m):0)} profit</span></div><div class="acts"><button class="btn sm" data-act="c_shop" data-id="${S.lid}">Go in</button></div></div>`; }).join(''); }
+function shopRows(){ return city.shops.map(S => { const L = shopL(S), m = S.m; return `<div class="lot storefront"><button class="street-thumb" data-act="c_shop" data-id="${S.lid}" aria-label="Visit ${esc(L.name)}">${scenes.thumbnail(L,S,'ops')}</button><div class="grow"><b>${esc(L.name)}</b> <span class="muted">· ${R_(S).label}</span><br><span class="muted">${S.built?'open':S.started?'being built':'being planned'} · this month ${fmt(m?monthRev(m):0)} in, ${fmt(m?monthNet(m):0)} profit</span></div><div class="acts"><button class="btn sm" data-act="c_shop" data-id="${S.lid}">Go in</button></div></div>`; }).join(''); }
 function cityTab(){
-  let h = '';
+  let h = `<h3 class="illustrated">${scenes.panorama('capital',CITY)}</h3>`;
   if (!city.unlocked){
     const G = cityGoals(), n = G.filter(g => g.ok).length;
     if (city.shops.length) h += `<h4>Your shop in town</h4>${shopRows()}`;
     else h += `<div class="card"><b>A shop in San Rafael</b><div class="muted">Old Señor Ibarra’s shop on Calle Real is for sale: ${fmt(listingOf(TOWN_LID).buy)}. A small, cheap place to learn retail before the city. It’s in town, across from the church.</div><div class="acts" style="justify-content:flex-start;margin-top:4px"><button class="btn sm" data-act="c_look" data-id="${TOWN_LID}">Look at it</button></div></div>`;
     h += `<h4>The road to the city · ${n} of ${G.length}</h4><div class="muted" style="margin-bottom:6px">Two hours down the coast road is ${CITY}, the capital. A shop there could make your name. But a farm with a roadside stand is not yet a business the city takes seriously. This is what it will ask of you.</div>`;
-    for (const g of G) h += `<div class="card"><div class="row"><span class="t" style="opacity:1">${g.ok?'<span class="ok">✔</span>':'○'} ${g.name}</span></div><div class="bar"><div style="width:${g.prog*100}%"></div></div><div class="row"><span class="muted">${g.why}</span></div><div class="muted"><b>${g.show}</b></div></div>`;
+    for (const g of G) h += `<div class="card"><div class="row"><span class="t" style="opacity:1">${g.ok?`<span class="ok vi">${VERDICT_ICON.ok}</span>`:'○'} ${g.name}</span></div><div class="bar"><div style="width:${g.prog*100}%"></div></div><div class="row"><span class="muted">${g.why}</span></div><div class="muted"><b>${g.show}</b></div></div>`;
     h += `<div class="muted">When you have all seven, Don Aurelio will write a letter.</div>`;
     return h; }
   const sub = city.opsSub || 'overview';
   h += `<div class="tabs" style="margin-bottom:6px">${[['overview','Shops'],['brand','Brand'],['growth','Growth']].map(([k,n]) => `<button class="btn xs${sub===k?' on':''}" data-act="c_sub" data-x="${k}">${n}</button>`).join('')}</div>`;
   if (sub==='brand') return h + brandSide();
   if (sub==='growth') return h + recognitionSide() + vipSide() + growthSide();
-  h += `<div class="card"><b>${CITY}</b><div class="muted">${esc(knownAs())}</div><div class="acts" style="justify-content:flex-start;margin-top:5px"><button class="btn sm" data-act="c_city">Go to the city</button><button class="btn sm" data-act="c_mentor">Doña Victoria</button>${city.worldOpen?'<button class="btn sm" data-act="c_world">The world</button>':''}</div></div>`;
+  h += `<div class="card"><div class="muted">${esc(knownAs())}</div><div class="acts" style="justify-content:flex-start;margin-top:5px"><button class="btn sm" data-act="c_city">Go to the city</button><button class="btn sm" data-act="c_mentor">Doña Victoria</button>${city.worldOpen?'<button class="btn sm" data-act="c_world">The world</button>':''}</div></div>`;
   h += city.shops.length ? `<h4>Your shops</h4>${shopRows()}` : `<div class="muted">No shops yet. Walk the city on the map: storefronts for rent or sale have yellow signs.</div>`;
   const F = flagship(); if (F && F.built) h += verdicts(shopVerdicts(F).slice(0,2));
   const acc = city.accounts.filter(a => a.status==='buying').length;
@@ -6283,12 +6343,12 @@ function renderOps(force){
     if (h===lastOps && !force) return; lastOps = h;
     swapKeep(el, h); opsJump = false; return;
   }
-  h += `<h3>Operations</h3><div class="muted">From the field to the factory: hang, cure, ferment, bale, age and sell.</div>`;
+  h += `<h3 class="illustrated">${scenes.panorama('farm','Farm operations')}</h3>`;
   h += `<h4>People</h4>`;
   h += peopleCards();
   h += `<div class="card"><div class="row"><span class="t" style="opacity:1">Don Aurelio</span><span>${trustTitle()}</span></div><div class="bar"><div style="width:${elder.trust}%"></div></div><div class="acts" style="margin-top:5px"><button class="btn sm" data-act="elder">Visit Don Aurelio</button></div></div>`;
   // barns
-  h += `<h4>Curing barns</h4>`;
+  h += `<h4 class="illustrated">${scenes.panorama('barn','Curing barns')}</h4>`;
   const barns = buildings.filter(b => b.type==='barn' && b.owned);
   if (!barns.length) h += `<div class="muted">You have no curing barn. Build one (key 8) or buy the old barn by the road before your crop ripens.</div>`;
   for (const b of barns){
@@ -6307,7 +6367,7 @@ function renderOps(force){
     h += `</div>`;
   }
   // fermentation
-  h += `<h4>Fermentation</h4>`;
+  h += `<h4 class="illustrated">${scenes.panorama('ferm','Fermentation')}</h4>`;
   const ferms = buildings.filter(b => b.type==='ferm' && b.owned);
   if (!ferms.length) h += `<div class="muted">Cured leaf sells cheaply. A fermentation house lets you build pilones and raise the price of your leaf.</div>`;
   for (const f of ferms){
@@ -6332,7 +6392,7 @@ function renderOps(force){
     h += `</div>`;
   }
   // warehouse
-  h += `<h4>Aging warehouse</h4>`;
+  h += `<h4 class="illustrated">${scenes.panorama('ware','Aging warehouse')}</h4>`;
   const wares = buildings.filter(b => b.type==='ware' && b.owned);
   if (!wares.length) h += `<div class="muted">Fermented leaf gains value as it ages in bales. You'll need a warehouse.</div>`;
   for (const w of wares){
@@ -6346,11 +6406,16 @@ function renderOps(force){
     h += `</div>`;
   }
   h += `<h4>Bank of San Rafael</h4><div class="card"><div class="row"><span>You owe</span><span class="${debt?'bad':''}">${fmt(debt)}</span></div><div class="muted">Loans of $1,000 at a time, up to $6,000. Interest is 1% a month, charged every 30 days.</div><div class="acts" style="margin-top:5px;justify-content:flex-start"><button class="btn sm" data-act="borrow" ${debt>=6000?'disabled':''}>Borrow $1,000</button><button class="btn sm" data-act="repay" ${!debt?'disabled':''}>Repay $1,000</button><button class="btn sm" data-act="repayall" ${!debt?'disabled':''}>Repay all</button></div></div>`;
-  h += `<h4 id="op-market">The factory in town</h4><div class="muted">Pays per kg: cured leaf about $8, fermented $13, aged bales $13 to $27 as they age over two years. Fine aged leaf earns a premium on top: up to +60% for A+ leaf aged 15 months, about +30% for A. Ligero earns about a third more and volado about a quarter less. Leaf graded A sells for more; leaf graded D for much less.</div>`;
+  h += `<h4 id="op-market" class="illustrated">${scenes.panorama('factory','Tabacalera San Rafael')}</h4><div class="muted">Pays per kg: cured leaf about $8, fermented $13, aged bales $13 to $27 as they age over two years. Fine aged leaf earns a premium on top: up to +60% for A+ leaf aged 15 months, about +30% for A. Ligero earns about a third more and volado about a quarter less. Leaf graded A sells for more; leaf graded D for much less.</div>`;
   h += `<h4>Controls</h4><div class="muted">Drag across land with a tool to select tiles · Build places with a click · Look: drag to pan, click a building to open it · scroll to zoom out · keys 1–9, O for this panel, Space to pause.</div>`;
   if (h===lastOps && !force) return; lastOps = h;
   swapKeep(el, h);
-  if (opsJump && opsFocus){ const c = document.getElementById('op-'+opsFocus); if (c) c.scrollIntoView({block:'nearest'}); }
+  if (opsJump && opsFocus){
+    const card = document.getElementById('op-'+opsFocus);
+    const heading = card?.previousElementSibling;
+    const target = heading?.classList.contains('illustrated') ? heading : card;
+    target?.scrollIntoView({block:'start'});
+  }
   opsJump = false;
 }
 

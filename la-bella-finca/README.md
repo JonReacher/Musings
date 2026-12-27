@@ -59,4 +59,4 @@ npx --prefix tests playwright install chromium
 node --test tests/visuals.cjs
 ```
 
-Set `CHROMIUM_PATH` to use an existing Chromium executable. The suite runs a temporary local server with a fresh browser profile. It checks the original portraits, decodes the artwork, visits every shop address and interior style, tests the island and world map controls, and reloads a saved game.
+Set `CHROMIUM_PATH` to use an existing Chromium executable. To check another browser, install the corresponding Playwright engine and set `FINCA_BROWSER=firefox` or `FINCA_BROWSER=webkit`. The suite runs a temporary local server with a fresh browser profile. It checks the original portraits, decodes the artwork, visits every shop address and interior style, tests the lessons, Operations and both maps, and reloads a saved game.
