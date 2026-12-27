@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {inflateSync} from 'fflate'
 import compressed from '../assets/alpine-soldier.glb'
-import {decodeUniform,compactMesh,dress,fabric,skin} from './rig.js'
+import {decodeUniform,compactMesh,dress,dressCartel,fabric,skin} from './rig.js'
 import {resetMotion,advanceMotion,solvePose} from './motion.js'
 import {height} from './world.js'
 import {populateIdentity} from './identity.js'
@@ -59,13 +59,15 @@ function wardrobe(rig){
     index:new T.BufferAttribute(source.indices,1),
     bindPoint:new T.BufferAttribute(source.position,3),
     kit:new T.BufferAttribute(source.dyes,4,true),
-    teams:[],
-    outfit(team){
-      if(!this.teams[team]){
+    teams:{},
+    outfit(team,role){
+      const key=role??team
+      if(!this.teams[key]){
         const colors=dress(rig,i,team),grain=fabric(rig,i,team)
-        this.teams[team]={color:new T.BufferAttribute(colors,3),grain:new T.BufferAttribute(grain,3)}
+        if(role)dressCartel(rig,i,role,colors,grain)
+        this.teams[key]={color:new T.BufferAttribute(colors,3),grain:new T.BufferAttribute(grain,3)}
       }
-      return this.teams[team]
+      return this.teams[key]
     }
   }))
 }
@@ -113,7 +115,8 @@ export function uniforms(material,laptop){
       geometry.setIndex(piece.index)
       geometry.setAttribute('bindPoint',piece.bindPoint)
       geometry.setAttribute('kit',piece.kit)
-      const {color,grain}=piece.outfit(u.side)
+      const role=actor.sim?.intel&&u.side===2?(u.lookout?'lookout':u.patrol?'patrol':'guard'):null
+      const {color,grain}=piece.outfit(u.side,role)
       const base=rig.lods[level]
       const face=level<2?populateIdentity(base,u.id,u.side,rig.channels,color.array,level):null
       geometry.setAttribute('color',face&&face.colors!==color.array?new T.BufferAttribute(face.colors,3):color)
@@ -170,7 +173,7 @@ export function animate(actor,u,dt,time,level,x=u.x,z=u.z){
   const live=u.hp>0,clip=actor.clip
   actor.elapsed+=dt
   advanceMotion(actor,u,dt,time,culled,x,z)
-  root.position.set(x,height(x,z)+.005+actor.lift,z)
+  root.position.set(x,(actor.sim?.world?.height??height)(x,z)+.005+actor.lift,z)
   root.rotation.y=-actor.yaw
   if(level!==actor.level){
     if(actor.level>=0)actor.levels[actor.level].visible=false

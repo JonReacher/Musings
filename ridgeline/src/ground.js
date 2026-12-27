@@ -1,24 +1,26 @@
 import * as T from 'three'
-import {TAU,height,heightRows,size} from './world.js'
+import {TAU,alpine,heightRows,size} from './world.js'
 import {makeTexture} from './mesh.js'
 import {lighting} from './light.js'
 import {direction} from './sun.js'
 
 // The software renderer samples a single light map. Bake the grazing
 // sunrise into it so the two sides of a ridge no longer light identically.
-// Sample at roughly the mesh spacing, then interpolate over the 196 m map.
-let slope
-export function slopeLight(){
-  if(slope)return slope
-  const n=128,step=196/n,row=heightRows(n+3,step,-98-step)
-  const grid=Array.from({length:n+3},(_,i)=>row(-98+(i-1)*step).slice())
+// Sample at roughly the mesh spacing, then interpolate over the light map.
+const slopes=new WeakMap()
+export function slopeLight(terrain=alpine){
+  if(slopes.has(terrain))return slopes.get(terrain)
+  const n=128,step=terrain.span/n,origin=-terrain.span/2-step
+  const row=heightRows(n+3,step,origin,terrain.height)
+  const grid=Array.from({length:n+3},(_,i)=>row(origin+i*step).slice())
   const light=new Float32Array((n+1)**2)
   for(let j=1;j<=n+1;j++)for(let i=1;i<=n+1;i++){
     const dx=grid[j][i+1]-grid[j][i-1],dz=grid[j+1][i]-grid[j-1][i]
     const incidence=direction.y-(direction.x*dx+direction.z*dz)/(2*step)
     light[(j-1)*(n+1)+i-1]=Math.min(1,.49+2.35*Math.max(0,incidence))
   }
-  return slope=light
+  slopes.set(terrain,light)
+  return light
 }
 
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
@@ -26,12 +28,12 @@ export function slopeLight(){
 export function groundMask(map,poles=[]){
   let samples
   const out=makeTexture(1024,1024,(ctx,w)=>{
-    const scale=w/196
+    const terrain=map.terrain??alpine,span=terrain.span,scale=w/span
     const make=(white=false)=>{
       const page=document.createElement('canvas');page.width=page.height=w
       const g=page.getContext('2d',{willReadFrequently:true})
       g.fillStyle=white?'white':'black';g.fillRect(0,0,w,w)
-      g.scale(scale,scale);g.translate(98,98);g.lineCap='round';g.lineJoin='round'
+      g.scale(scale,scale);g.translate(span/2,span/2);g.lineCap='round';g.lineJoin='round'
       return g
     }
     const road=make(),shade=make(true),ao=make(true)
@@ -101,7 +103,7 @@ export function groundMask(map,poles=[]){
     }
     const combined=read(road,1.0),pixels=combined.data
     const sun=read(shade,1.45).data,contact=read(ao,1.3).data
-    const slope=slopeLight()
+    const slope=slopeLight(terrain)
     for(let y=0,i=0;y<w;y++)for(let x=0;x<w;x++,i+=4){
       const k=(y>>3)*129+(x>>3),u=((x&7)+.5)/8,v=((y&7)+.5)/8
       const near=slope[k]*(1-u)+slope[k+1]*u,far=slope[k+129]*(1-u)+slope[k+130]*u
@@ -115,14 +117,15 @@ export function groundMask(map,poles=[]){
   return out
 }
 
-export function makeTerrain(uniforms,grass){
-  const geo=new T.PlaneGeometry(216,216,108,108)
+export function makeTerrain(uniforms,grass,terrain=alpine){
+  const edge=terrain.bound+2,n=edge+26
+  const geo=new T.PlaneGeometry(2*n,2*n,n,n)
   geo.rotateX(-Math.PI/2)
   const verts=geo.attributes.position
-  const stretch=t=>Math.abs(t)>82?Math.sign(t)*(82+(Math.abs(t)-82)*4.6):t
+  const stretch=t=>Math.abs(t)>edge?Math.sign(t)*(edge+(Math.abs(t)-edge)*4.6):t
   for(let i=0;i<verts.count;i++){
     const x=stretch(verts.getX(i)),z=stretch(verts.getZ(i))
-    verts.setXYZ(i,x,height(x,z),z)
+    verts.setXYZ(i,x,terrain.height(x,z),z)
   }
   geo.computeVertexNormals()
   const mat=new T.ShaderMaterial({
@@ -149,8 +152,8 @@ export function makeTerrain(uniforms,grass){
         float footprint=max(dot(dx,dx),dot(dy,dy));
         float detail=1.-smoothstep(.001,.024,footprint);
         vec3 patchNoise=texture2D(grainTex,uv*.0031).rgb-.5;
-        vec2 path=(uv+.19*patchNoise.xy+.08*scatter.xy)/196.+.5;
-        vec3 mask=textureGrad(shadowTex,path,dx/196.,dy/196.).rgb;
+        vec2 path=(uv+.19*patchNoise.xy+.08*scatter.xy)/groundSpan+.5;
+        vec3 mask=textureGrad(shadowTex,path,dx/groundSpan,dy/groundSpan).rgb;
         float wear=mask.r+.18*patchNoise.x+.21*scatter.z;
         float tread=smoothstep(.37,.87,wear);
         float roots=1.-smoothstep(.22,.96,mask.b);
@@ -165,7 +168,7 @@ export function makeTerrain(uniforms,grass){
         vec3 straw=texture2D(ground,turn*uv*.122-bend.yx).rgb;
         float dry=smoothstep(-.25,.27,big.r+.38*patchNoise.g-.34*roots);
         vec3 color=mix(field,straw,.19+.57*dry);
-        color*=mix(vec3(.63,.85,.72),vec3(1.04,1.02,.75),dry)*(.98+.51*big.g+.22*patchNoise.b);
+        color*=(groundSpan>200.?mix(vec3(.75,.77,.71),vec3(1.04,1.01,.93),dry):mix(vec3(.63,.85,.72),vec3(1.04,1.02,.75),dry))*(.98+.51*big.g+.22*patchNoise.b);
         vec2 grit=scatter.xy*.48+patchNoise.zx*.12;
         float cavity=1.+scatter.b*.10;
         if(gravel>0.){
@@ -191,7 +194,7 @@ export function makeTerrain(uniforms,grass){
           cavity=mix(cavity,.25+.98*bump.b,tread);
           // The red profile peaks in two wheel ruts. A short difference
           // along the sun gives the opposing lips light and shade.
-          float toward=textureGrad(shadowTex,path+lightDir.xz*.001,dx/196.,dy/196.).r;
+          float toward=textureGrad(shadowTex,path+lightDir.xz*.001,dx/groundSpan,dy/groundSpan).r;
           bank=(toward-mask.r)*.52*verge*sat(5.*tread);
         }
         vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*detail);
@@ -199,13 +202,14 @@ export function makeTerrain(uniforms,grass){
         float vis=nl>0.?sunlight(wp,geom):0.;
         if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.26+.74*mask.b)*cavity;
+        if(groundSpan>200.)color=mix(color,color*vec3(1.34,1.23,1.1),mask.r);
         color*=1.-.37*smoothstep(73.,132.,d);
         vec3 albedo=linearize(color);
         float sheen=.004+fifth(max(0.,dot(-v,lightDir)))*mix(.021,.055,tread);
         vec3 light=(albedo+.004)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         #else
         vec2 trail=uv+scatter.xy*.35+big.xy*.58;
-        vec3 mask=texture2D(shadowTex,trail/196.+.5).rgb;
+        vec3 mask=texture2D(shadowTex,trail/groundSpan+.5).rgb;
         float earth=smoothstep(.18,.91,mask.r+scatter.z*.53);
         float thin=smoothstep(.06,.49,mask.r+scatter.x*.18)*(1.-earth);
         float litter=clamp((1.-mask.b)*1.45+thin*.67+max(0.,big.b-.11)*1.15,0.,1.);
@@ -216,7 +220,7 @@ export function makeTerrain(uniforms,grass){
           vec3 other=texture2D(ground,stretch*.105).rgb;
           color=mix(color,other,meadow*.68);
         #endif
-        color*=mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow)*(.97+big.g*.48);
+        color*=(groundSpan>200.?mix(vec3(.73,.77,.73),vec3(1.04,1.04,.98),meadow):mix(vec3(.72,.90,.72),vec3(1.08,1.00,.737),meadow))*(.97+big.g*.48);
         // Only fetch peat and dirt where visible. Take gradients before
         // branching so distant verges keep their mip at path boundaries.
         vec2 peatUV=stretch*.31,px=dFdx(peatUV),py=dFdy(peatUV);
@@ -247,6 +251,7 @@ export function makeTerrain(uniforms,grass){
         float vis=nl>0.?sunlight(wp,geom):0.;
         if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.36+.64*mask.b)*(.89+.11*bump.b);
+        if(groundSpan>200.)color=mix(color,color*vec3(1.34,1.23,1.1),mask.r);
         color*=1.-.37*smoothstep(73.,132.,d);
         // Broad grazing sheen for matte verges and worn paths. Avoid the
         // narrow metal highlight and microfacet work on every ground pixel.

@@ -100,6 +100,13 @@ def check(browser):
     launch = a.locator('[data-do="net-launch"]')
     assert b.evaluate("testGame.net.stage==='lobby'")
     assert not launch.is_enabled()
+    for choice in ("siesta", "0"):
+        a.select_option("#net-map", choice)
+        flush(a, b)
+        for page in (a, b):
+            assert page.evaluate("!!testGame.net.map.intel") == (choice == "siesta")
+            assert ("Intel" in page.text_content(".legend")) == (choice == "siesta")
+            assert ("Recon point" in page.text_content(".net-tip")) == (choice == "siesta")
     press(b, "net-ready")
     flush(a, b)
     assert launch.is_enabled()
@@ -290,6 +297,84 @@ def check(browser):
         assert page.evaluate("testGame.sim.players[1].name==='Knox' && testGame.sim.units[6].dead")
     assert b.evaluate("testGame.input.actor===testGame.sim.players[1].id && !testGame.input.zoom")
     print("Bravo handoff, binoculars and automatic reassignment after bleed-out passed.")
+    a.close()
+    b.close()
+
+
+def check_village(browser):
+    fixture = Path(__file__).with_name("fixture.html").read_text()
+    a, b = tab(browser, fixture), tab(browser, fixture)
+    errors = []
+    for page in (a, b):
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        press(page, "online")
+    pair(a, b)
+    flush(a, b)
+    press(a, "net-accept")
+    flush(a, b)
+    a.select_option("#net-map", "siesta")
+    flush(a, b)
+    press(b, "net-ready")
+    flush(a, b)
+    press(a, "net-launch")
+    flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("""()=>{
+          window.g=testGame
+          return g.net.streaming&&g.screen==='game'&&g.sim.intel.length===3&&g.sim.guards.length===49
+        }""")
+    # Both commanders interact from their own pages. Advance time on the
+    # authority between snapshots to test simultaneous searches and extraction.
+    a.evaluate("""()=>{
+      const s=g.sim
+      for(const guard of s.guards)guard.hp=0
+      window.deployAt=(side,i)=>{
+        s.order(side,0,'hold')
+        const {x,z}=s.intel[i]
+        Object.assign(s.players[side],{x:x-.9,z:z+.8})
+        Object.assign(s.squads[side][0],{x:x+.9,z:z+.8})
+      }
+      window.syncTicks=n=>{
+        for(let j=0;j<n;j++)s.step(1/30)
+        g.net.flushEvents()
+        g.net.sendState()
+      }
+      deployAt(0,0)
+      deployAt(1,1)
+      syncTicks(1)
+    }""")
+    flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("g.sim.nextInteraction(g.side)?.action==='intel'")
+        page.keyboard.press("e")
+    flush(a, b)
+    a.evaluate("syncTicks(30)")
+    flush(a, b)
+    for page in (a, b):
+        assert page.evaluate("g.sim.intel.map(i=>i.search?.side)") == [0, 1, None]
+        page.keyboard.press("Tab")
+        page.evaluate("advance()")
+        assert "Siesta Village" in page.text_content(".tm-header")
+        page.keyboard.press("Tab")
+    flush(a, b)
+    a.evaluate("syncTicks(60); deployAt(0,2); syncTicks(1)")
+    flush(a, b)
+    assert b.evaluate("g.sim.intel.map(i=>!!i.done)") == [True, True, False]
+    a.keyboard.press("e")
+    a.evaluate("""()=>{
+      syncTicks(91)
+      const {x,z}=g.sim.extract
+      Object.assign(g.sim.players[1],{x,z})
+      syncTicks(46)
+    }""")
+    flush(a, b)
+    for page in (a, b):
+        page.evaluate("advance()")
+        assert page.evaluate("g.sim.saved&&g.sim.status==='won'&&g.screen==='debrief'")
+        assert "radio codes secured" in page.text_content("#screen")
+        page.close()
+    assert not errors, errors
+    print("Siesta co-op briefing, simultaneous keyboard searches and Bravo extraction passed.")
 
 
 if __name__ == "__main__":
@@ -298,5 +383,6 @@ if __name__ == "__main__":
             executable_path=os.environ.get("CHROMIUM", "/usr/bin/chromium"), headless=True)
         try:
             check(browser)
+            check_village(browser)
         finally:
             browser.close()

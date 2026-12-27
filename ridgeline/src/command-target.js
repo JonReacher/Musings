@@ -1,5 +1,6 @@
 import {dist,dist2,pos} from './world.js'
 import {eye,groupOf,lookPoint,up} from './sim.js'
+import {nearCase} from './intel.js'
 import {downed} from './combat.js'
 import {actions,canStage,selectedPairs,unavailable} from './orders.js'
 import {waypoint} from './tactics.js'
@@ -88,13 +89,14 @@ export function quickOrder(sim,side,group,yaw,pitch){
     const g=sim.units[target.id]
     return quickFocus(sim,side,live,g)?result('focus',target):result('watch',target,'Watch guard')
   }
+  const site=nearCase(sim,target,4)??nearCase(sim,p)
   const scout=sim.prisoner
   const assist=sim.map.teamRescue&&!sim.saved&&scout.hp>0&&
     (aimedAt(sim,p,scout,yaw,pitch)||sim.nextInteraction(side)?.action==='needHelp')
-  if(!assist&&target.offMap)return {reason:'Aim at terrain'}
-  const goal=assist?pos(scout.x,scout.z):waypoint(sim.world,target)
+  if(!assist&&!site&&target.offMap)return {reason:'Aim at terrain'}
+  const goal=site?pos(site.x,site.z):assist?pos(scout.x,scout.z):waypoint(sim.world,target)
   if(!goal)return {reason:'Position blocked'}
   const blocked=new Set(live.filter(a=>!sim.world.nav.reachable(a,goal)).map(groupOf))
   if(live.every(a=>blocked.has(groupOf(a))))return {reason:'No route'}
-  return result('move',goal,assist?'Move to scout':'Move here')
+  return result('move',goal,site?'Move to case':assist?'Move to scout':'Move here')
 }

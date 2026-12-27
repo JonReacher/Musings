@@ -141,7 +141,7 @@ export class FieldEffects {
     }
     for(const [i,mine] of sim.mines.entries()){
       const part=this.part(this.mines,i,()=>itemModel('mine',this.material).geometry)
-      const {x,z,arm}=mine,y=height(x,z)
+      const {x,z,arm}=mine,y=(sim.world?.height??height)(x,z)
       part.rotation.x=-PI/2;part.scale.setScalar(1.35)
       part.position.set(x,y+.064,z)
       this.puff(x,y+.19,z,.066,arm?0xffb049:0x8bffcd,arm?.67+.33*Math.sin(time*16):1)

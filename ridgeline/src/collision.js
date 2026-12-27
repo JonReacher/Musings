@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {Batch} from './mesh.js'
 import {populate,BARK,PLANK,GLASS,LAMP,STEEL,FLAT} from './scenery.js'
-import {height,rng} from './world.js'
+import {rng} from './world.js'
 import {VEHICLES} from './kits.js'
 
 // Walking uses broad, padded footprints. Sights and rounds instead intersect
@@ -10,6 +10,9 @@ import {VEHICLES} from './kits.js'
 class Surfaces extends Batch {
   constructor(){
     super()
+    // Capture positions only. Furnished interiors have hundreds of thousands
+    // of vertices, and a ray query never consumes mesh colours or normals.
+    this.normals=this.colors=null
     this.bounds=new T.Box3()
     this.parts=[]
     this.stamp=0
@@ -95,7 +98,10 @@ export function makeSurfaces(map,add){
   })
   for(const obj of objects){
     if(!obj.parts.length)continue
-    obj.colors=obj.normals=null
+    if(obj.indices.length){
+      obj.positions=Float32Array.from(obj.positions)
+      obj.indices=obj.positions.length/3>65535?Uint32Array.from(obj.indices):Uint16Array.from(obj.indices)
+    }
     const {min,max}=obj.bounds
     add(obj,min.x,max.x,min.z,max.z)
   }
@@ -104,32 +110,32 @@ export function makeSurfaces(map,add){
 // The playable ground is a grid of two-metre triangles. Between consecutive
 // grid edges (including diagonals) the ray's clearance is linear. Test each
 // crossing and solve for contact inside the first intersected triangle.
-const samples=new Map()
-function vertex(x,z){
+function vertex(world,x,z){
+  const samples=world.samples??=new Map()
   const key=x+z*4096
   let y=samples.get(key)
-  if(y==null){y=Math.fround(height(x*2,z*2));samples.set(key,y)}
+  if(y==null){y=Math.fround(world.height(x*2,z*2));samples.set(key,y)}
   return y
 }
-function ground(x,z){
+function ground(world,x,z){
   let i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,d=1
   if(u+v>1){i++;j++;u=1-u;v=1-v;d=-1}
-  const y=vertex(i,j)
-  return y+u*(vertex(i+d,j)-y)+v*(vertex(i,j+d)-y)
+  const y=vertex(world,i,j)
+  return y+u*(vertex(world,i+d,j)-y)+v*(vertex(world,i,j+d)-y)
 }
 function edge(x,dx){
   if(!dx)return Infinity
   return ((dx>0?Math.floor(x)+1:Math.ceil(x)-1)-x)/dx
 }
-function groundHit(x,z,y,dx,dz,dy,limit){
+function groundHit(world,x,z,y,dx,dz,dy,limit){
   x*=.5;z*=.5;dx*=.5;dz*=.5
-  let prev=0,h=y-ground(x,z)
+  let prev=0,h=y-ground(world,x,z)
   if(h<=0)return 0
   let tx=edge(x,dx),tz=edge(z,dz),td=edge(x+z,dx+dz)
   const sx=1/Math.abs(dx),sz=1/Math.abs(dz),sd=1/Math.abs(dx+dz)
   while(prev<limit){
     const t=Math.min(tx,tz,td,limit)
-    const next=y+t*dy-ground(x+dx*t,z+dz*t)
+    const next=y+t*dy-ground(world,x+dx*t,z+dz*t)
     if(next<=0)return prev+(t-prev)*h/(h-next)
     if(tx===t)tx+=sx
     if(tz===t)tz+=sz
@@ -146,7 +152,8 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
   invLength2=1/(ray.direction.lengthSq()||1)
   let nearest=2
   if(surface){surface.vehicle=null;surface.material=null}
-  const stamp=++world.seq
+  // A static scene can be reused by a fresh mission with its own world.
+  const stamp=++world.surfaces.seq
   // Visit every crossed cell, including short clips across a cell corner.
   const {cells,cell,width,size}=world.surfaces
   let tx=edge(from.x/size,dx/size),tz=edge(from.z/size,dz/size)
@@ -169,7 +176,7 @@ export function surfaceTrace(world,from,to,y,endY,anyHit,surface){
     if(tz===next)tz+=sz
     t=next
   }
-  const terrain=groundHit(from.x,from.z,y,dx,dz,dy,Math.min(nearest,1))
+  const terrain=groundHit(world,from.x,from.z,y,dx,dz,dy,Math.min(nearest,1))
   if(surface&&terrain<nearest){surface.vehicle=null;surface.material='dirt'}
   return Math.min(nearest,terrain)
 }

@@ -1,4 +1,5 @@
 import forest from '../assets/forest.mp3'
+import siesta from '../assets/siesta-morning.mp3'
 import rifle from '../assets/rifle.mp3'
 import crack from '../assets/crack.mp3'
 import reload from '../assets/reload.mp3'
@@ -47,35 +48,64 @@ export class Sound {
     this.voices=new Set();this.last={}
     this.direct=[];this.filtered=[]
   }
+  resume(){
+    const ctx=this.ctx
+    if(ctx.state==='suspended'&&!ctx.startRendering&&navigator.userActivation?.hasBeenActive!==false)
+      ctx.resume().catch(()=>{})
+  }
   start(){
-    if(this.ctx){
-      if(this.ctx.state==='suspended'&&navigator.userActivation?.hasBeenActive!==false)
-        this.ctx.resume().catch(()=>{})
-      return
-    }
+    if(this.ctx)return this.resume()
     const Audio=window.AudioContext||window.webkitAudioContext
     if(!Audio)return
     try{this.ctx=new Audio({latencyHint:'interactive'})}catch{return}
+    // A fresh context can also start suspended. Use the original user
+    // gesture while it is still active, before the first decode completes.
+    this.resume()
     const ctx=this.ctx
     this.master=ctx.createGain();this.master.connect(ctx.destination)
     this.master.gain.value=0
     this.bus=mixBus(ctx,this.master)
     // Give the radio a little space around consonants while a line plays.
-    // Keep the low end of gunfire intact and the forest at its usual level.
+    // Keep the low end of gunfire intact and ambience at its usual level.
     this.effects=ctx.createGain()
     this.presence=ctx.createBiquadFilter()
     this.presence.type='peaking';this.presence.frequency.value=2150
     this.presence.Q.value=.62;this.presence.gain.value=0
     this.effects.connect(this.presence);this.presence.connect(this.bus)
     this.set()
-    for(const [name,url] of Object.entries({rifle,reload,crack,ordnance,valley,forest,foot,radio})){
+    for(const [name,url] of Object.entries({rifle,reload,crack,ordnance,valley,forest,siesta,foot,radio})){
       const raw=atob(url.split(',')[1]),data=new Uint8Array(raw.length)
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i)
       ctx.decodeAudioData(data.buffer).then(buffer=>{
         this.buffers[name]=buffer
-        if(name==='forest')this.loop=this.play(name,.39,1,0,0,null,true)
+        if(name==='forest'||name==='siesta')this.ambience(this.arid,this.shelter)
       }).catch(()=>{})
     }
+  }
+  // Crossfade on mission changes. Keep the outdoor recording separate from
+  // weapon channels, and let a canvas roof admit more sound than masonry.
+  ambience(arid=false,shelter=0){
+    this.arid=arid
+    const ctx=this.ctx,buffer=this.buffers[arid?'siesta':'forest']
+    if(!ctx||!buffer)return
+    const now=ctx.currentTime
+    if(this.loop?.buffer!==buffer){
+      if(this.loop){
+        this.air.input.gain.setTargetAtTime(0,now,.085)
+        this.loop.stop(now+.58)
+      }
+      const source=this.loop=ctx.createBufferSource(),air=this.air=channel(ctx,this.bus,true,false)
+      source.buffer=buffer;source.loop=true
+      air.input.gain.value=0;air.frequency.value=19000
+      source.connect(air.input)
+      source.onended=()=>{source.disconnect();air.output.disconnect()}
+      source.start()
+      this.shelter=null
+    }
+    if(this.shelter===shelter)return
+    this.shelter=shelter
+    this.air.input.gain.setTargetAtTime(arid?[.52,.34,.19][shelter]:.39,now,.12)
+    this.air.frequency.setTargetAtTime([19000,6700,2400][shelter],now,.11)
   }
   set(){
     const s=this.app.settings
@@ -187,6 +217,10 @@ export class Sound {
   }
   frame(p,dt){
     if(!this.audible)return
+    if(this.arid){
+      const room=this.app.sim.world.roomAt(p.x,p.z)
+      this.ambience(true,!room?0:room.k==='tent'?1:2)
+    }
     // Delayed reports and long decays stay fixed in the world as you turn.
     for(const v of this.voices)if(v.at&&v.pan){
       const pan=Math.sin(bearing(p,v.at)-p.yaw)*v.width

@@ -1,4 +1,5 @@
-import {height,dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
+import {intelCount,searchLabel} from './intel.js'
+import {dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
 import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire} from './sim.js'
 import {KITS,ROLES,TOOLS,weaponFor,kitCode,scopeRadius} from './kits.js'
 import {toolPreview} from './equipment.js'
@@ -86,7 +87,7 @@ function binoculars(c,w,h,s,p,input,pad){
 }
 function sniperSight(c,w,h,s,p,input){
   const x=w/2,y=h/2,r=scopeRadius(w,h)
-  const range=acquire(s,p,input.yaw,input.pitch)?.d??aimRay(s.world,p,input.yaw,input.pitch,145).range
+  const range=acquire(s,p,input.yaw,input.pitch)?.d??aimRay(s.world,p,input.yaw,input.pitch,s.world.sight).range
   c.save()
   c.beginPath();c.rect(0,0,w,h);c.arc(x,y,r,0,TAU);c.fillStyle='#050807';c.fill('evenodd')
   c.beginPath();c.arc(x,y,r,0,TAU);c.clip()
@@ -105,7 +106,7 @@ function sniperSight(c,w,h,s,p,input){
     }
   }
   dot(c,x,y,2.5,ink);dot(c,x,y,1.55,'#ff6f40')
-  tag(c,x,y+r*.59,range>=145?'145+ M':Math.round(range)+' M',mint,15)
+  tag(c,x,y+r*.59,range>=s.world.sight?s.world.sight+'+ M':Math.round(range)+' M',mint,15)
   c.restore()
 }
 function toolSight(c,app,p,mx,my,h,scale){
@@ -410,8 +411,8 @@ export class HUD {
     const wheel=radial?.active
     const treating=s.friendlies.find(u=>u.reviver===p.id)
     const knife=!wheel&&!this.app.waiting&&input.knife()
-    const project=(o,offset)=>{const q=view.project(o.x,height(o.x,o.z)+offset,o.z);return q&&{x:q.x/scale,y:q.y/scale}}
-    const objective=s.objective(),distance=dist(p,objective)
+    const project=(o,offset)=>{const q=view.project(o.x,s.world.height(o.x,o.z)+offset,o.z);return q&&{x:q.x/scale,y:q.y/scale}}
+    const objective=s.objective(side),distance=dist(p,objective)
     const dir=diff(bearing(p,objective),input.yaw)
     const mark=(o,caption,colour,top=2.15,offscreen=false)=>{
       const v=project(o,top),dd=diff(bearing(p,o),input.yaw)
@@ -424,8 +425,9 @@ export class HUD {
     }
     if(!wheel){
       if(view.aim<.55&&!tool)drawWaypoints(c,s,project,side,group,w,h)
-      if(distance>3.35)mark(objective,Math.round(distance)+' M',s.saved?ALPHA:GOLD,s.saved?2.35:3.4,true)
-      if(s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
+      if(distance>3.35)mark(objective,(objective.code?objective.code+'  ·  ':'')+Math.round(distance)+' M',
+        s.saved?ALPHA:GOLD,s.saved?2.35:s.intel&&distance<14?1.73:3.4,true)
+      if(s.prisoner&&s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
       for(const u of s.friendlies){
         if(u===p||u.dead||dist2(p,u)>86**2)continue
         const a=project(u,u.hp?eye(u)+.5:.87)
@@ -454,7 +456,7 @@ export class HUD {
         if(dist2(p,mine)<8**2)tag(c,q.x,q.y-19,mine.arm?'ARMING':'MINE',color,13,w)
       }
       for(const [j,ping] of s.pings.entries())if(ping&&ping.id===null)mark(ping,leaders[j].toUpperCase()+' · '+ping.kind.toUpperCase(),ping.kind==='danger'?FOE:j===0?ALPHA:BRAVO,1.65,true)
-      if(!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
+      if(s.prisoner&&!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
       if(p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
       if(p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
         c.globalAlpha=1-view.aim
@@ -487,11 +489,14 @@ export class HUD {
       tag(c,mx,w>800?88:53,label+'   /   '+Math.ceil(remaining-1e-8)+' s',pinned?GOLD:FOE,21)
     }
     if(!wheel){
-      const objectiveTitle=s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
+      const objectiveTitle=s.intel?
+        (s.saved?'EXTRACT NORTH':objective.code+'  /  '+objective.name.toUpperCase()):s.saved?'ESCORT TO EXTRACTION':s.map.teamRescue?'FREE THE SCOUT':'FREE THE PRISONER'
       diamond(c,left+10,39,7,s.saved?ALPHA:GOLD)
       text(c,left+32,39,objectiveTitle,white,22,'left',false,true)
-      const status=clockText(s.time)+'   /   '+Math.round(distance)+' M'+(s.map.teamRescue&&!s.saved?'   /   2 NEEDED':'')
+      const status=(s.intel?intelCount(s)+'/'+s.intel.length+' INTEL   /   ':'')+clockText(s.time)+'   /   '+Math.round(distance)+' M'+(s.map.teamRescue&&!s.saved?'   /   2 NEEDED':'')
       text(c,left+32,64,status,light,13,'left',true,true)
+      if(objective.search&&distance>3.35)
+        text(c,left+32,84,searchLabel(s,objective).toUpperCase(),GOLD,14,'left',false,true)
       text(c,right,36,obs,tint,20,'right',false,true)
       const d=clamp(s.danger,0,1)
       for(let j=0;j<12;j++)rect(c,right-9*(j+1),56,7,3,d*12>j?tint:'#f8f9de55')
@@ -506,9 +511,9 @@ export class HUD {
         else if(interaction)tag(c,mx,my+81,command+interaction.label.toUpperCase(),GOLD,21)
         else if(s.world.vaultPath(p,input.yaw))tag(c,mx,my+81,(pad?'[A]':'[SPACE]')+'  VAULT',white,18)
         else if(s.progress>0)tag(c,mx,my+81,'EXTRACTING  '+Math.min(100,Math.round(s.progress*66.67))+'%',mint,21)
-        else if(s.saved&&distance<5)tag(c,mx,my+81,'WAIT FOR PRISONER',GOLD,18)
-        else if(s.saved&&s.escort===null)tag(c,mx,my+81,'PRISONER WAITING  /  RETURN TO ESCORT',GOLD,17)
-        else if(Math.max(Math.abs(p.x),Math.abs(p.z))>77)tag(c,mx,my+81,'EDGE OF OPERATION AREA',GOLD)
+        else if(s.prisoner&&s.saved&&distance<5)tag(c,mx,my+81,'WAIT FOR PRISONER',GOLD,18)
+        else if(s.prisoner&&s.saved&&s.escort===null)tag(c,mx,my+81,'PRISONER WAITING  /  RETURN TO ESCORT',GOLD,17)
+        else if(Math.max(Math.abs(p.x),Math.abs(p.z))>s.world.bound-3)tag(c,mx,my+81,'EDGE OF OPERATION AREA',GOLD)
       }
       if(this.app.waiting)tag(c,mx,my-87,'WAITING FOR '+leaders[1-side].toUpperCase(),GOLD,20)
       else if(!input.locked&&!input.unlocked&&!pad)tag(c,mx,my+129,'CLICK TO ENABLE MOUSE LOOK',white,16)

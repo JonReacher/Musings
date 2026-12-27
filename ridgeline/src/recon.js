@@ -1,5 +1,6 @@
 import {dist2,PI,TAU} from './world.js'
 import {eye,focusShot,groupOf,leaders,roes} from './sim.js'
+import {assisting} from './combat.js'
 import {TOOLS} from './kits.js'
 
 export const RECON_SECONDS=6,REPORT_SECONDS=18,RECON_RANGE=60
@@ -9,7 +10,7 @@ const SCAN_INTERVAL=.5,REPLY_SECONDS=5
 // assignment to the same pair starts a new observation, even at the same pin.
 const posts=new WeakMap()
 const pairName=(s,side,k)=>(s.coop?leaders[side]+' ':'Pair ')+(k+1)
-const available=(s,a)=>a.hp>0&&a.rescue==null&&a.attending==null&&s.release?.helper!==a.id
+const available=(s,a)=>a.hp>0&&a.rescue==null&&a.attending==null&&!assisting(s,a)
 
 // Save observations, not the live unit. Losing sight freezes the contact on
 // the map, without granting the squad a target through a wall via g.known.
@@ -18,7 +19,7 @@ function scan(s,side,k,post,arriving=false){
   post.next=s.time+SCAN_INTERVAL
   if(!pair.length)return
   function report(u,kind,id=u.id){
-    const height=kind==='extract'?.55:eye(u)-.1
+    const height=kind==='extract'?.55:kind==='intel'?1:eye(u)-.1
     if(!pair.some(a=>dist2(a,u)<=(a.kit==='recon'?TOOLS.scanner.radius:RECON_RANGE)**2&&
       s.world.visible(a,u,eye(a),height)))return false
     let pin=s.reports.find(r=>r.id===id)
@@ -35,13 +36,15 @@ function scan(s,side,k,post,arriving=false){
   }
   let count=0
   for(const g of s.guards)if(g.hp>0&&report(g,'guard'))count++
-  const scout=!s.saved&&s.prisoner.hp>0&&report(s.prisoner,'scout')
+  const cases=s.intel?.filter(site=>!site.done&&report(site,'intel'))
+  const scout=!s.saved&&s.prisoner?.hp>0&&report(s.prisoner,'scout')
   const extract=report(s.extract,'extract',-1)
   if(!arriving&&(!post.fresh||s.time<post.radio))return
   post.fresh=false
   post.radio=s.time+3
   const found=[]
   if(count)found.push(count+(count===1?' guard':' guards'))
+  if(cases)for(const site of cases)found.push(site.name)
   if(scout)found.push(s.map.teamRescue?'Scout':'Prisoner')
   if(extract)found.push('Extraction')
   if(!arriving&&!found.length)return

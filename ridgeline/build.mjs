@@ -7,7 +7,8 @@ import {deflateRawSync} from 'node:zlib'
 import {replacements} from './tools/equipment.mjs'
 const qa=process.argv.includes('--qa')
 const inspector=process.argv.includes('--inspector')
-const output=inspector?'tests/inspector.html':qa?'tests/fixture.html':'index.html'
+const siesta=process.argv.includes('--siesta')&&!qa&&!inspector
+const output=inspector?'tests/inspector.html':qa?'tests/fixture.html':siesta?'Siesta-Village.html':'index.html'
 const define={__QA__:String(qa),__EQUIPMENT__:JSON.stringify(await replacements())}
 const uniforms={
   name:'uniforms',
@@ -39,6 +40,8 @@ const [markup,css,js]=await Promise.all([
 ])
 const licenses=await Promise.all(['three','fflate','peerjs','@fontsource/anton','@fontsource/ibm-plex-mono','@fontsource/barlow-condensed','@fontsource/barlow','@msgpack/msgpack','eventemitter3','peerjs-js-binarypack','webrtc-adapter'].map(async name=>name+'\n'+await readFile('node_modules/'+name+'/LICENSE'+(name==='webrtc-adapter'?'.md':''),'utf8')))
 licenses.unshift(await readFile('assets/CREDITS.txt','utf8'))
-const out=markup.replace('/*STYLE*/',()=>css.outputFiles[0].text).replace('/*CODE*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')).replace('<!--NOTICES-->',()=>'<!--\n'+licenses.join('\n\n').replaceAll('--','—')+'\n-->')
+const page=siesta?markup.replace('<html lang="en">','<html lang="en" data-mission="siesta">')
+  .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Siesta Village · Ghost Commander</title>'):markup
+const out=page.replace('/*STYLE*/',()=>css.outputFiles[0].text).replace('/*CODE*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')).replace('<!--NOTICES-->',()=>'<!--\n'+licenses.join('\n\n').replaceAll('--','—')+'\n-->')
 await writeFile(output,out)
 console.log('Built standalone '+output+'  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')

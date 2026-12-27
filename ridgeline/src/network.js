@@ -1,13 +1,15 @@
 import {$,btn,head,esc,ico,toast,key} from './ui.js'
-import {BOUND,checkMission,clamp,diff,lerp,PI} from './world.js'
+import {Scenario,checkMission,clamp,diff,lerp,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint} from './sim.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
 import {REPORT_SECONDS} from './recon.js'
+import {SEARCH_SECONDS} from './intel.js'
 import {MAX_HP,BLEED_OUT,REVIVE_TIME,OPTICS,TAG_TIME,VAULT_TIME,KNIFE_TIME} from './combat.js'
 import {KITS,TOOLS,VEHICLES,normalizeSquad,validSquad,weaponFor} from './kits.js'
 import {ARM_SECONDS} from './equipment.js'
 import {depotMap,depotName} from './practice.js'
+import {siestaMap,siestaName} from './siesta.js'
 import {Chart} from './cartography.js'
 import {Relay,hasRelay} from './relay.js'
 
@@ -15,6 +17,8 @@ import {Relay,hasRelay} from './relay.js'
 // The optional hosted relay implements the same ordered message interface.
 const VERSION=6,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
+const SIESTA='siesta-v1'
+const selectedMap=app=>app.choice==='siesta'?app.siesta:app.library[app.choice]
 const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9,MAX_ACTIONS=20
 const shotSteps=u=>Math.ceil(weaponFor(u).cool*30-1e-8)
 const kits=Object.keys(KITS)
@@ -28,7 +32,7 @@ const refusals={
 const pad=(x,n=4)=>String(x).padStart(n,'0')
 const now=()=>performance.now()
 const num=(v,a,b,d=0)=>Number.isFinite(v)?clamp(v,a,b):d
-const eventPoint=(p,limit=500)=>[p?.x,p?.y,p?.z].every(v=>Number.isFinite(v)&&Math.abs(v)<limit)
+const eventPoint=(p,limit)=>[p?.x,p?.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=limit)&&Number.isFinite(p.y)&&Math.abs(p.y)<500
 const oneOf=(v,choices,d)=>typeof v==='string'&&Object.hasOwn(choices,v)?v:d
 const letterCode=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),byte=>ALPHABET[byte&31]).join('')
 export const inviteCode=()=>{let code;do{code=letterCode(8)}while(code[0]==='Z');return code}
@@ -130,15 +134,46 @@ function packUnit(u){
       kits.indexOf(u.kit),u.charges,quant(u.toolCool,1000)]:[]),
     ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed)]:[])]
 }
+// A full set of 72 route stops and 49 sightings must fit in one relay
+// packet. Keep the coordinates exact so live and staged routes still match.
+const packStops=points=>points.map(p=>p.recon?[p.x,p.z,1]:[p.x,p.z])
+function packOrders(o){
+  return {...o,points:packStops(o.points),draft:packStops(o.draft),
+    staged:o.staged?.points?{...o.staged,points:packStops(o.staged.points)}:o.staged}
+}
+function packCase({done,search:t}){
+  return done?1:t?[t.side,t.lead,t.helper,t.pair,quant(t.elapsed),+t.blocked]:0
+}
 export function snapshot(sim,ack){
   return {t:'state',ack,time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
     vehicles:sim.vehicles.map(v=>v.integrity).join(''),
-    teams:sim.teams,pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
+    teams:sim.intel?sim.teams.map(side=>side.map(packOrders)):sim.teams,intel:sim.intel?.map(packCase),
+    pings:sim.pings,stats:sim.stats,saved:sim.saved,escort:sim.escort,progress:quant(sim.progress),release:sim.release,
     sync:sim.sync,reports:sim.reports.map(r=>[r.id,r.x,r.z,r.time,r.side,r.group]),
     execution:sim.execution&&[sim.execution.id,quant(sim.execution.remaining),sim.execution.pinned],
     alert:quant(sim.alertUntil),danger:quant(sim.danger),seen:sim.seen,noise:quant(sim.noise)}
+}
+// The map owns case IDs, names and positions. Only the copy status and
+// participants can change. Check slots from this packet, even on rejoin.
+function validCase(sim,row,units){
+  if(row===0||row===1)return true
+  if(!Array.isArray(row)||row.length!==6)return false
+  const [side,lead,helper,pair,elapsed,blocked]=row
+  if(![0,1].includes(side)||!Number.isInteger(lead)||!Number.isInteger(helper)||
+    sim.units[lead]?.side!==side||!(sim.units[helper]?.side<2)||!Number.isSafeInteger(elapsed)||
+    elapsed<0||elapsed>SEARCH_SECONDS*100||![0,1].includes(blocked))return false
+  if(pair===null)return units[lead][SLOT_INDEX]===-1
+  return [0,1].includes(pair)&&lead!==helper&&sim.units[helper].side===side&&
+    [lead,helper].every(id=>(units[id][SLOT_INDEX]>>1)===pair)
+}
+function readCase(site,row){
+  site.done=row===1
+  site.search=null
+  if(!Array.isArray(row))return
+  const [side,lead,helper,pair,elapsed,blocked]=row
+  site.search={side,lead,helper,pair,elapsed:elapsed/100,blocked:!!blocked}
 }
 // Only the host simulates detonation and damage. Recreate the guest's visual
 // state from the owner's kit, including mines laid before a soldier handoff.
@@ -149,7 +184,7 @@ function readEquipment(sim,rows,mines){
   for(const row of rows.slice(0,remaining.reduce((total,n)=>total+n,0))){
     if(!Array.isArray(row)||row.length!==4||!row.every(Number.isSafeInteger))continue
     const [owner,x,z,value]=row
-    if(!remaining[owner]||Math.abs(x)>BOUND*100||Math.abs(z)>BOUND*100)continue
+    if(!remaining[owner]||Math.abs(x)>sim.world.bound*100||Math.abs(z)>sim.world.bound*100)continue
     const kind=KITS[sim.units[owner].kit].tool
     if(mines){
       if(kind!=='mine'||value<0||value>ARM_SECONDS*100)continue
@@ -168,11 +203,12 @@ function readEquipment(sim,rows,mines){
 function readReports(sim,rows){
   const reports=[]
   if(!Array.isArray(rows))return reports
-  for(const row of rows.slice(0,sim.guards.length+2)){
+  for(const row of rows.slice(0,sim.guards.length+1+(sim.intel?.length??1))){
     if(!Array.isArray(row)||row.length!==6||!row.every(Number.isFinite))continue
     const [id,x,z,time,side,group]=row,u=sim.units[id]
-    const kind=id===-1?'extract':id===sim.prisoner.id&&!sim.saved&&u.hp>0?'scout':u?.role==='guard'&&u.hp>0?'guard':null
-    if(!kind||!sim.players[side]||![1,2].includes(group)||Math.abs(x)>80||Math.abs(z)>80||
+    const kind=id===-1?'extract':sim.intel?.some(site=>site.id===id&&!site.done)?'intel':
+      id===sim.prisoner?.id&&!sim.saved&&u.hp>0?'scout':u?.role==='guard'&&u.hp>0?'guard':null
+    if(!kind||!sim.players[side]||![1,2].includes(group)||Math.abs(x)>sim.world.bound||Math.abs(z)>sim.world.bound||
       time<0||time>sim.time+.005||time<sim.time-REPORT_SECONDS-.005||reports.some(r=>r.id===id))continue
     reports.push({id,kind,x,z,time,side,group})
   }
@@ -194,12 +230,16 @@ function readSync(sim,side,raw){
   })
   return {targets,assignments}
 }
-const readStops=v=>Array.isArray(v)?v.slice(0,MAX_STOPS).map(p=>{
-  const stop=sanitizePoint(p)
+const readStops=(v,world)=>Array.isArray(v)?v.slice(0,MAX_STOPS).map(p=>{
+  if(Array.isArray(p)){
+    if(p.length!==2&&!(p.length===3&&p[2]===1))return null
+    p={x:p[0],z:p[1],recon:p[2]===1}
+  }
+  const stop=sanitizePoint(p,world.bound)
   if(stop&&p.recon===true)stop.recon=true
   return stop
 }).filter(Boolean):[]
-function readOrders(raw){
+function readOrders(raw,world){
   const o=orders()
   if(!raw)return o
   o.mode=oneOf(raw.mode,modes,'hold');o.formation=oneOf(raw.formation,formations,'wedge')
@@ -209,17 +249,17 @@ function readOrders(raw){
   o.reconUntil=o.mode==='recon'?num(raw.reconUntil,0,1e8):0
   o.reconRule=o.mode==='recon'?oneOf(raw.reconRule,roes,null):null
   for(const key of ['sneak','ready','cover','deployed','assault','paused'])o[key]=!!raw[key]
-  o.mark=sanitizePoint(raw.mark);o.until=num(raw.until,0,1e8)
-  o.points=readStops(raw.points);o.draft=readStops(raw.draft)
+  o.mark=sanitizePoint(raw.mark,world.bound);o.until=num(raw.until,0,1e8)
+  o.points=readStops(raw.points,world);o.draft=readStops(raw.draft,world)
   o.completed=Math.floor(num(raw.completed,0,MAX_STOPS))
   if(raw.staged&&canStage(raw.staged.cmd)){
-    o.staged={cmd:raw.staged.cmd,p:sanitizePoint(raw.staged.p)}
+    o.staged={cmd:raw.staged.cmd,p:sanitizePoint(raw.staged.p,world.bound)}
     if(o.staged.cmd==='focus'&&o.staged.p){
       if(Number.isSafeInteger(raw.staged.p.id))o.staged.p.id=raw.staged.p.id
       if(raw.staged.quick===true)o.staged.quick=true
     }
     if(o.staged.cmd==='moveRoute'){
-      o.staged.points=readStops(raw.staged.points)
+      o.staged.points=readStops(raw.staged.points,world)
       o.staged.roe=oneOf(raw.staged.roe,roes,null)
     }
     if(o.staged.cmd==='pauseRoute')o.staged.paused=!!raw.staged.paused
@@ -227,7 +267,7 @@ function readOrders(raw){
   if(Number.isInteger(raw.target))o.target=raw.target
   return o
 }
-// The host is authoritative for movement, ammo, stealth, AI and the prisoner.
+// The host is authoritative for movement, ammo, stealth, AI and objectives.
 // Guests predict only their own input and replay unacknowledged steps on correction.
 export class Replica {
   constructor(sim){
@@ -288,6 +328,8 @@ export class Replica {
       const slots=roster.map(u=>data.units[u.id][SLOT_INDEX])
       if(new Set(slots).size!==5||!slots.every(slot=>Number.isInteger(slot)&&slot>=-1&&slot<4))return false
     }
+    if(sim.intel&&(!Array.isArray(data.intel)||data.intel.length!==sim.intel.length||
+      !sim.intel.every((_,i)=>validCase(sim,data.intel[i],data.units))))return false
     for(const u of sim.friendlies){
       u.slot=data.units[u.id][SLOT_INDEX]
       u.kit=kits[data.units[u.id][KIT_INDEX]]
@@ -301,19 +343,22 @@ export class Replica {
     }
     sim.time=num(data.time,0,1e10)/100;sim.status=data.state
     sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
-    sim.seen=!!data.seen;sim.saved=!!data.saved;sim.escort=[0,1].includes(data.escort)?data.escort:null
-    sim.progress=num(data.progress,0,200)/100
+    sim.seen=!!data.seen
+    if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
+    sim.saved=sim.intel?sim.intel.every(site=>site.done):!!data.saved
+    sim.escort=sim.prisoner&&[0,1].includes(data.escort)?data.escort:null
+    sim.progress=sim.intel&&!sim.saved?0:num(data.progress,0,200)/100
     const r=data.release
-    sim.release=!sim.saved&&sim.map.teamRescue&&r&&[0,1].includes(r.side)&&Number.isSafeInteger(r.helper)&&
+    sim.release=sim.prisoner&&!sim.saved&&sim.map.teamRescue&&r&&[0,1].includes(r.side)&&Number.isSafeInteger(r.helper)&&
       sim.units[r.helper]?.side<2&&sim.players[r.side].id!==r.helper?
       {side:r.side,helper:r.helper,elapsed:num(r.elapsed,0,2)}:null
     const threat=data.execution
-    sim.execution=Array.isArray(threat)&&Number.isInteger(threat[0])&&sim.units[threat[0]]?.role==='guard'?
+    sim.execution=sim.prisoner&&Array.isArray(threat)&&Number.isInteger(threat[0])&&sim.units[threat[0]]?.role==='guard'?
       {id:threat[0],remaining:num(threat[1],0,1200)/100,pinned:threat[2]===true}:null
     for(const key of Object.keys(sim.stats))sim.stats[key]=num(data.stats?.[key],0,1e9)
-    sim.teams=sim.teams.map((side,n)=>side.map((_,j)=>readOrders(data.teams?.[n]?.[j])))
+    sim.teams=sim.teams.map((side,n)=>side.map((_,j)=>readOrders(data.teams?.[n]?.[j],sim.world)))
     sim.pings=[0,1].map(j=>{
-      const ping=data.pings?.[j],loc=sanitizePoint(ping)
+      const ping=data.pings?.[j],loc=sanitizePoint(ping,sim.world.bound)
       if(!loc)return null
       return {...loc,kind:['danger','mark','rally'].includes(ping.kind)?ping.kind:'mark',
         life:num(ping.life,0,12),id:Number.isSafeInteger(ping.id)?ping.id:null}
@@ -321,10 +366,12 @@ export class Replica {
     this.pending=this.pending.filter(item=>item.input.seq>data.ack)
     this.predictedShots=this.predictedShots.filter(seq=>seq>data.ack)
     this.confirmedShots=0
+    const edge=sim.world.bound*100
+    const point=(x,z)=>({x:num(x,-edge,edge)/100,z:num(z,-edge,edge)/100})
     for(const u of sim.units){
       const [x,z,yaw,hp,b,moving,known,alert,flash,hit,target,rescue,pitch,ammo,reserve,reload,cool,hurt,revive,down,
         ,reviver,zoom,melee,lift,,charges,toolCool,sx,sz,ex,ez,peak,elapsed]=data.units[u.id]
-      const next={x:num(x,-8000,8000)/100,z:num(z,-8000,8000)/100,yaw:yaw/1000}
+      const next={...point(x,z),yaw:yaw/1000}
       u.dead=!!(b&16);u.hp=u.dead?0:num(hp,0,MAX_HP)
       u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
       u.moving=num(moving,0,90)/10;u.known=num(known,0,TAG_TIME*10)/10;u.alert=num(alert,0,100)/100
@@ -341,7 +388,6 @@ export class Replica {
         u.revive=num(revive,0,REVIVE_TIME*100)/100;u.down=num(down,0,BLEED_OUT*100)/100
         u.reviver=sim.units[reviver]?.side<2&&reviver!==u.id?reviver:null;u.zoom=OPTICS.includes(zoom)?zoom:0
         u.melee=num(melee,0,KNIFE_TIME*100)/100;u.lift=num(lift,0,250)/100
-        const point=(x,z)=>({x:num(x,-8000,8000)/100,z:num(z,-8000,8000)/100})
         u.vault=elapsed==null?null:{start:point(sx,sz),end:point(ex,ez),lift:num(peak,0,250)/100,elapsed:num(elapsed,0,VAULT_TIME*100)/100}
       }
       if(u!==p){
@@ -464,7 +510,7 @@ export class Online {
     const relayed=!direct&&hasRelay()&&(host?viaSite:code[0]==='Z')
     this.role=host?'host':'guest';this.code=host&&!direct?(relayed?'Z'+letterCode(7):inviteCode()):code
     this.localName=callSign(this.app.settings.callsign,host?'Alpha':'Bravo')
-    this.direct=direct;this.map=host?this.app.library[this.app.choice]:null
+    this.direct=direct;this.map=host?selectedMap(this.app):null
     this.level=oneOf(this.app.settings.difficulty,LEVELS,'regular')
     this.stage=direct?'exchange':'connecting'
     this.ticket=pad(crypto.getRandomValues(new Uint32Array(1))[0]%10000)
@@ -785,7 +831,10 @@ export class Online {
     // A close from Bravo may be in flight under the old revision. The
     // guest republishes their current slot after loading if still editing.
     this.partnerSlot=-1
-    const text=JSON.stringify(this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
+    // The built-in terrain is code. Send a versioned key, never map
+    // objects with special validation privileges or a serialized function.
+    const village=this.map instanceof Scenario&&this.map.name===siestaName
+    const text=JSON.stringify(village?SIESTA:this.map),id=++this.revision,parts=Math.ceil(text.length/CHUNK)
     send(this.partner,{t:'manifest',v:VERSION,id,level:this.level,parts,who:this.localName,
       alpha:this.squads[0],locked:this.suspended?this.squads[1]:null})
     for(let i=0;i<parts;i++)send(this.partner,{t:'chunk',id,i,data:text.slice(i*CHUNK,(i+1)*CHUNK)})
@@ -804,7 +853,10 @@ export class Online {
     t.text+=p.data;t.index++
     if(t.index!==t.parts)return
     this.transit=null
-    try{this.map=checkMission(JSON.parse(t.text))}catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
+    try{
+      const raw=JSON.parse(t.text)
+      this.map=checkMission(raw===SIESTA?siestaMap():raw)
+    }catch{this.fail('The host sent an invalid mission. Ask them to check it in the editor.');return}
     this.opponent=t.who;this.level=t.level;this.revision=t.id
     this.suspended=!!t.locked
     this.squads=[t.alpha,t.locked||this.squads[1]||normalizeSquad(this.app.squad)]
@@ -912,7 +964,9 @@ export class Online {
   receiveEvent(e,ack){
     const sim=this.app.sim
     if(!sim||!e||typeof e.type!=='string')return
+    const {bound,sight}=sim.world
     if(!['shot','impact','pass','damage','reload','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed'].includes(e.type))return
+    if(e.type==='rescue'&&!sim.prisoner)return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
     if(e.type==='tool'||e.type==='blast'){
       const owner=sim.units[e.id]
@@ -920,16 +974,16 @@ export class Online {
       const tool=KITS[owner.kit].tool
       const vehicle=e.type==='blast'&&typeof e.kind==='string'&&Object.hasOwn(VEHICLES,e.kind)
       if(vehicle?!TOOLS[tool].vehicleDamage:e.kind!==tool)return
-      if(e.type==='blast'&&(tool!=='mine'&&!launchesShell(tool)||!eventPoint(e,300)))return
+      if(e.type==='blast'&&(tool!=='mine'&&!launchesShell(tool)||!eventPoint(e,bound)))return
     }
     if(e.type==='msg'&&(typeof e.text!=='string'||e.text.length>240))return
     if(e.type==='order'&&!oneOf(e.cmd,actions,null))return
-    if(e.type==='pass'&&(e.side!==1||e.id!==sim.players[1]?.id||!eventPoint(e,300)))return
-    if(e.type==='armed'&&(KITS[sim.units[e.id]?.kit]?.tool!=='mine'||!eventPoint(e,300)))return
+    if(e.type==='pass'&&(e.side!==1||e.id!==sim.players[1]?.id||!eventPoint(e,bound+3)))return
+    if(e.type==='armed'&&(KITS[sim.units[e.id]?.kit]?.tool!=='mine'||!eventPoint(e,bound)))return
     if(e.type==='impact'&&(!sim.units[e.id]||e.material!=null&&typeof e.material!=='string'||
-      !eventPoint(e.start)||!eventPoint(e.end)))return
+      !eventPoint(e.start,bound)||!eventPoint(e.end,bound+sight)))return
     if(e.type==='shot'){
-      if(!sim.units[e.id]||e.start!=null&&!eventPoint(e.start)||e.yaw!=null&&!Number.isFinite(e.yaw))return
+      if(!sim.units[e.id]||e.start!=null&&!eventPoint(e.start,bound)||e.yaw!=null&&!Number.isFinite(e.yaw))return
       const predicted=this.replica.predictedShots
       if(e.id===sim.players[1].id){
         this.replica.confirmedShots++
@@ -1092,7 +1146,7 @@ export class Online {
         <div class="stack">
           <div class="eyebrow row">${ico('lock',18)} Invite only &nbsp; / &nbsp; Two players</div>
           <h2 class="hero">Private lobby</h2>
-          <p>Lead separate squads of four. Plan your approach together and bring the prisoner home.</p>
+          <p>Lead separate squads of four. Plan your approach together and cover each other on the way out.</p>
         </div>
         <label class="field net-name">Callsign <span>Optional</span>
           <input id="net-name" type="text" maxlength="16" value="${esc(callSign(this.app.settings.callsign,''))}" placeholder="Use squad name" autocomplete="off" spellcheck="false">
@@ -1178,7 +1232,7 @@ export class Online {
         <p class="muted net-status" aria-live="polite">${host?
           full?this.ready?'Both squads are ready. Deploy when you are set.':'Your partner needs to ready up before deployment.':
           this.pending?'Only accept the person you invited.':'Share the code to invite a Bravo commander.':
-          this.ready?'Ready. Your host can now deploy both squads.':'Review the map, then ready up to join the rescue.'}</p>
+          this.ready?'Ready. Your host can now deploy both squads.':'Review the map, then ready up to deploy.'}</p>
         <div class="net-kits">${app.setup.lobby(this)}</div>
         ${controls}`
   }
@@ -1191,8 +1245,13 @@ export class Online {
     </div>`:''
     const issue=this.signallerDown&&host&&!full?`<div class="net-alert row wrap">Lobby service interrupted. ${btn('Reconnect','net-reconnect','radio','slim')}</div>`:''
     const maps=app.library.map((m,i)=>`<option value="${i}" ${!this.depot&&i===app.choice?'selected':''}>${esc(m.name)}${i?'':' · Original'}</option>`).join('')+
+      `<option value="siesta" ${!this.depot&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>`+
       `<option value="kit" ${this.depot?'selected':''}>${depotName} · Kit practice</option>`
     const levels=Object.entries(LEVELS).map(([id,name])=>`<option value="${id}" ${this.level===id?'selected':''}>${name}</option>`).join('')
+    const intel=this.map.intel
+    const tip=intel?
+      `Copy all three cases with a teammate (${key('E','A')}) or send a pair to a final Recon point at a case. Cover them, then extract north.`:
+      (this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.')+' Escort them into the green zone.'
     return `<div class="brief-layout net-lobby">
       <section class="brief-panel">
         <div class="row between"><div class="eyebrow row">${ico('lock',18)} ${this.relay?'Site relay':'Private lobby'}</div><span class="mono">${full?'2 / 2 · Locked':'1 / 2 · Invite only'}</span></div>
@@ -1202,14 +1261,14 @@ export class Online {
         ${host&&!this.suspended?`<div class="formRow">
           <label class="field grow">Mission<select id="net-map">${maps}</select></label>
           <label class="field">Difficulty<select id="net-level">${levels}</select></label>
-        </div>`:`<div class="cap muted">Rescue &nbsp; / &nbsp; ${LEVELS[this.level]}</div>`}
+        </div>`:`<div class="cap muted">${intel?'Intel':'Rescue'} &nbsp; / &nbsp; ${LEVELS[this.level]}</div>`}
         <div class="net-lineup">${this.lobbyLineup()}</div>
         ${host&&full?btn('Remove guest','net-dismiss','close','slim danger net-remove'):''}
       </section>
       <section class="brief-map">
-        <div class="chart-wrap"><canvas id="net-chart" aria-label="Map of the selected rescue mission"></canvas></div>
-        <div class="legend row wrap"><span class="orange">◇ Prisoner</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>
-        <p class="muted net-tip">${this.map.teamRescue?'Bring a teammate to the scout. Press '+key('E','A')+' and stay close for 2 seconds.':'Free the prisoner with '+key('E','A')+'.'} Escort them into the green zone.</p>
+        <div class="chart-wrap"><canvas id="net-chart" aria-label="Map of the selected mission"></canvas></div>
+        <div class="legend row wrap"><span class="orange">◇ ${intel?'Intel A–C':'Prisoner'}</span><span class="sea">◯ Extraction</span><span class="sea">▲ Alpha</span><span class="sky">▲ Bravo</span></div>
+        <p class="muted net-tip">${tip}</p>
       </section>
     </div>`
   }
@@ -1233,6 +1292,7 @@ export class Online {
   render(){
     if(this.app.screen!=='online'||typeof document==='undefined')return
     const app=this.app,screen=$('#screen')
+    app.operation?.(this.stage==='lobby'&&this.map?.intel)
     if(this.stage==='lobby'&&this.editing){app.setup.show(this);return}
     const html=this.stage==='entry'?this.entryView():this.stage==='lobby'?this.lobbyView():this.stage==='exchange'?this.exchangeView():this.waitingView()
     const focus=document.activeElement?.id||'',action=document.activeElement?.dataset.do
@@ -1250,7 +1310,7 @@ export class Online {
     if(map)map.onchange=()=>{
       this.depot=map.value==='kit'
       if(this.depot)this.map=depotMap(app.original)
-      else{app.choice=Number(map.value);this.map=app.library[app.choice]}
+      else{app.choice=map.value==='siesta'?'siesta':Number(map.value);this.map=selectedMap(app)}
       this.offerMap();this.render()
     }
     if(level)level.onchange=()=>{

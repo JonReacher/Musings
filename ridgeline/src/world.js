@@ -31,7 +31,14 @@ export function height(x,z){
 // coordinates. Use sin(a+b) to reuse the column and row factors rather than
 // evaluating every trigonometric term at every pixel. Gameplay uses height()
 // directly to keep its operation order and deterministic collision checks.
-export function heightRows(count,step,origin){
+export function heightRows(count,step,origin,ground=height){
+  if(ground!==height){
+    const row=new Float64Array(count)
+    return z=>{
+      for(let i=0;i<count;i++)row[i]=ground(origin+i*step,z)
+      return row
+    }
+  }
   const columns=Array.from({length:count},(_,i)=>{
     const x=origin+i*step,ax=Math.abs(x)
     return {x,ax,wave:.36*Math.sin(.115*x+.3),lift:6.1*smooth((ax-31)/44),
@@ -65,12 +72,30 @@ export const types={
   fir:['Pine',.62,.62,11],rock:['Boulder',3.5,3.1,2.3],bush:['Thicket',2.9,2.9,1.45],
   road:['Trail',4,4,0]
 }
+// Scenario props aren't exposed to the version 1 editor or JSON importer.
+export const fieldTypes={...types,
+  casa:['Casa',8,6,4.2],posada:['Posada',9,7,6.52],bodega:['Bodega',11,7,5.3],
+  iglesia:['Iglesia',9,14,15],kiosk:['Market stall',3.6,1.15,2.95],
+  fountain:['Fountain',4,4,2.2],tent:['Canvas tent',5,4,2.85],
+  mast:['Radio tower',3.6,3.6,21],kiln:['Chimney',2.8,2.8,13],
+  barrier:['Roadblock',4,.73,1.1],desk:['Intel case',2,1.1,1.3],
+  cactus:['Cardón',.53,.53,5],palm:['Palm',.58,.58,9],adobe:['Adobe wall',7,.63,2.55],sign:['Signpost',.22,.22,2.95]
+}
+// Only trusted, authored scenarios can supply their own relief and objectives.
+// Untrusted maps always take the bounded version 1 validation path.
+export class Scenario {
+  constructor(name,seed,terrain){
+    this.name=name;this.seed=seed;this.terrain=terrain
+    this.items=[];this.roads=[]
+  }
+}
+export const alpine={bound:BOUND,span:196,sight:145,height}
 export const singles=['alpha','bravo','prisoner','extract']
 export const actors=['guard','patrol']
-export const isSolid=k=>!!types[k]?.[3]&&k!=='bush'
+export const isSolid=k=>!!fieldTypes[k]?.[3]&&k!=='bush'
 export const item=(k,x,z,r=0,s=1)=>({k,x,z,r,s})
 export function size(o) {
-  const [,w,d,h]=types[o.k], rot=o.r%2===1, s=o.s||1
+  const [,w,d,h]=fieldTypes[o.k], rot=o.r%2===1, s=o.s||1
   return {w:s*(rot?d:w),d:s*(rot?w:d),h:s*h}
 }
 export function edgeDist(a,b,x,z) {
@@ -184,9 +209,9 @@ export function cleanMap(raw){
   }
   return m
 }
-export function makeShape(o){
+export function makeShape(o,ground=height){
   const {w,d,h}=size(o)
-  return {...o,y:height(o.x,o.z),w,d,h,left:o.x-w*.5,right:o.x+w*.5,top:o.z-d*.5,bottom:o.z+d*.5,_test:0}
+  return {...o,y:ground(o.x,o.z),w,d,h,left:o.x-w*.5,right:o.x+w*.5,top:o.z-d*.5,bottom:o.z+d*.5,_test:0}
 }
 // Slab intersection. Return the segment fraction of first contact, or 2 for clear.
 function hitBox(a,dx,dz,b,pad) {
@@ -198,7 +223,7 @@ function hitBox(a,dx,dz,b,pad) {
   if(t>1||v<0||t>r||l>v)return 2
   return Math.max(l,t,0)
 }
-const CELL=8, C=24
+const CELL=8, C=52 // 384 m plus a two-cell margin on each side
 const cell=x=>clamp(Math.floor(x/CELL)+C/2,0,C-1)
 function addToCells(index,entry,x0,x1,z0,z1,intersects){
   const endX=cell(x1),endZ=cell(z1)
@@ -227,7 +252,27 @@ const safeOffsets=Array.from({length:16},(_,j)=>pos(Math.sin(j*PI/8),Math.cos(j*
 export class World {
   constructor(map){
     this.map=map
-    this.solids=map.items.filter(o=>isSolid(o.k)).map(makeShape)
+    this.terrain=map.terrain??alpine
+    this.bound=this.terrain.bound
+    this.height=this.terrain.height
+    this.sight=this.terrain.sight
+    // Shells and furniture replace the outer footprint, so a room and its
+    // doors are the same navigable space for the player and for A*.
+    this.solids=[]
+    for(const o of map.items)if(isSolid(o.k)){
+      if(!o.plan)this.solids.push(makeShape(o,this.height))
+      else for(const part of o.plan.solids){
+        const {x,z,w,d,h}=part
+        this.solids.push({k:o.k,x,z,w,d,h,y:this.height(x,z),left:x-w/2,right:x+w/2,top:z-d/2,bottom:z+d/2,_test:0})
+      }
+    }
+    if(map.rooms){
+      this.rooms=new Array(C*C)
+      for(const o of map.rooms){
+        const {w,d}=size(o)
+        addToCells(this.rooms,o,o.x-w/2-1,o.x+w/2+1,o.z-d/2-1,o.z+d/2+1)
+      }
+    }
     this.trees=this.solids.filter(o=>o.k==='fir')
     this.bushes=map.items.filter(o=>o.k==='bush')
     this.cells=new Array(C*C)
@@ -241,11 +286,19 @@ export class World {
     this.nav=new Navigation(this)
   }
   blocked(x,z,pad=.36) {
-    if(Math.max(Math.abs(x),Math.abs(z))>BOUND-pad)return true
+    if(Math.max(Math.abs(x),Math.abs(z))>this.bound-pad)return true
     const q=this.cells[cell(x)+cell(z)*C]
     if(!q)return false
     for(let i=0;i<q.length;i++){const s=q[i];if(x>s.left-pad&&x<s.right+pad&&z>s.top-pad&&z<s.bottom+pad)return true}
     return false
+  }
+  roomAt(x,z,pad=0){
+    const rooms=this.rooms?.[cell(x)+cell(z)*C]
+    if(rooms)for(const o of rooms){
+      const {w,d}=size(o)
+      if(Math.abs(x-o.x)<w/2+pad&&Math.abs(z-o.z)<d/2+pad)return o
+    }
+    return null
   }
   brush(a){
     const q=this.brushCells[cell(a.x)+cell(a.z)*C]
@@ -261,14 +314,16 @@ export class World {
     if(q)for(const segment of q)distance=Math.min(distance,edgeDist(segment.a,segment.b,x,z))
     return distance
   }
+  prepareSurfaces(){
+    if(this.surfaces)return
+    const cells=new Array(C*C)
+    makeSurfaces(this.map,(obj,...bounds)=>addToCells(cells,obj,...bounds))
+    this.surfaces={cells,cell,width:C,size:CELL,seq:0}
+  }
   // Shots need the nearest hit. Visibility and path tests may return on any hit.
   trace(a,b,ya=null,yb=null,pad=0,ignoreFence=false,anyHit=false,surface=null) {
     if(ya!==null){
-      if(!this.surfaces){
-        const cells=new Array(C*C)
-        makeSurfaces(this.map,(obj,...bounds)=>addToCells(cells,obj,...bounds))
-        this.surfaces={cells,cell,width:C,size:CELL}
-      }
+      this.prepareSurfaces()
       return surfaceTrace(this,a,b,ya,yb,anyHit,surface)
     }
     const dx=b.x-a.x||1e-8,dz=b.z-a.z||1e-8
@@ -316,7 +371,7 @@ export class World {
       if(Math.abs(along)>(across?s.d:s.w)*.5)continue
       const end=point(a,yaw,center+(half+.68)/Math.abs(dir))
       if(this.blocked(end.x,end.z,.4))continue
-      const climb=s.y+s.h-Math.min(height(a.x,a.z),height(end.x,end.z))
+      const climb=s.y+s.h-Math.min(this.height(a.x,a.z),this.height(end.x,end.z))
       if(climb>1.85)continue
       const dx=end.x-a.x||1e-8,dz=end.z-a.z||1e-8
       if(this.solids.some(other=>other!==s&&hitBox(a,dx,dz,other,.35)<=1))continue
@@ -325,7 +380,7 @@ export class World {
     return null
   }
   visible(a,b,ah=1.55,bh=1.31) {
-    return this.trace(a,b,height(a.x,a.z)+ah,height(b.x,b.z)+bh,0,true,true)>1
+    return this.trace(a,b,this.height(a.x,a.z)+ah,this.height(b.x,b.z)+bh,0,true,true)>1
   }
   move(a,dx,dz,r=.35){
     const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.25)||1
@@ -335,7 +390,7 @@ export class World {
     }
   }
   safe(p,r=.41){
-    const x=clamp(p.x,-79,79),z=clamp(p.z,-79,79)
+    const edge=this.bound-1,x=clamp(p.x,-edge,edge),z=clamp(p.z,-edge,edge)
     if(!this.blocked(x,z,r))return pos(x,z)
     for(let d=.6;d<18;d+=.55)for(const angle of safeOffsets){
       const a=x+angle.x*d,b=z+angle.z*d
@@ -344,30 +399,29 @@ export class World {
     return null
   }
 }
-const cells=GRID*GRID,dirs=[1,-1,GRID,-GRID,GRID+1,GRID-1,-GRID+1,-GRID-1]
-const xyOf=i=>pos(i%GRID-BOUND+.5,Math.floor(i/GRID)-BOUND+.5)
-const idx=p=>clamp(Math.floor(p.x+BOUND),0,GRID-1)+GRID*clamp(Math.floor(p.z+BOUND),0,GRID-1)
 // Rasterise padded boxes into the navigation grid. Test the first/last metre
 // at its actual centre so a cell on a boundary matches World.blocked exactly.
-function gridEdge(value,lower){
-  const i=clamp(Math.floor(value+BOUND),0,GRID)
-  const centre=i-BOUND+.5
-  return i<GRID&&(centre<value||lower&&centre===value)?i+1:i
-}
-function navigationMask(solids){
-  const mask=new Uint8Array(cells)
+function navigationMask(solids,width){
+  const mask=new Uint8Array(width*width),bound=width/2
+  function gridEdge(value,lower){
+    const i=clamp(Math.floor(value+bound),0,width)
+    const centre=i-bound+.5
+    return i<width&&(centre<value||lower&&centre===value)?i+1:i
+  }
   for(const s of solids){
     const x0=gridEdge(s.left-.4,true),x1=gridEdge(s.right+.4,false)
     const z0=gridEdge(s.top-.4,true),z1=gridEdge(s.bottom+.4,false)
-    for(let row=z0*GRID;row<z1*GRID;row+=GRID)mask.fill(1,row+x0,row+x1)
+    for(let row=z0*width;row<z1*width;row+=width)mask.fill(1,row+x0,row+x1)
   }
   return mask
 }
 // Diagonal steps require both cardinal neighbours to be open. A four-way
 // flood fill therefore gives exactly the same reachability as A*, without
 // constructing paths for every guard and objective on every editor change.
-function connectedAreas(mask){
-  const labels=new Uint16Array(cells),queue=new Uint16Array(cells)
+function connectedAreas(mask,width){
+  // A large scenario can exceed 65,535 grid cells.
+  const cells=mask.length,Index=cells>65535?Uint32Array:Uint16Array
+  const labels=new Index(cells),queue=new Index(cells)
   let id=0,n=0
   function visit(u){
     if(mask[u]||labels[u])return
@@ -377,29 +431,29 @@ function connectedAreas(mask){
     if(mask[start]||labels[start])continue
     n=0;id++;visit(start)
     for(let at=0;at<n;at++){
-      const v=queue[at],x=v%GRID
+      const v=queue[at],x=v%width
       if(x>0)visit(v-1)
-      if(x<GRID-1)visit(v+1)
-      if(v>=GRID)visit(v-GRID)
-      if(v<cells-GRID)visit(v+GRID)
+      if(x<width-1)visit(v+1)
+      if(v>=width)visit(v-width)
+      if(v<cells-width)visit(v+width)
     }
   }
   return labels
 }
 // An immutable byte per grid cell stores the eight legal movement directions
 // in dirs order. Diagonals still require both adjacent cardinal steps.
-function directions(mask){
-  const links=new Uint8Array(cells)
+function directions(mask,width){
+  const cells=mask.length,links=new Uint8Array(cells)
   for(let v=0;v<cells;v++){
     if(mask[v])continue
-    const x=v%GRID
-    const east=x<GRID-1&&!mask[v+1],west=x>0&&!mask[v-1]
-    const south=v<cells-GRID&&!mask[v+GRID],north=v>=GRID&&!mask[v-GRID]
+    const x=v%width
+    const east=x<width-1&&!mask[v+1],west=x>0&&!mask[v-1]
+    const south=v<cells-width&&!mask[v+width],north=v>=width&&!mask[v-width]
     let open=(east?1:0)|(west?2:0)|(south?4:0)|(north?8:0)
-    if(south&&east&&!mask[v+GRID+1])open|=16
-    if(south&&west&&!mask[v+GRID-1])open|=32
-    if(north&&east&&!mask[v-GRID+1])open|=64
-    if(north&&west&&!mask[v-GRID-1])open|=128
+    if(south&&east&&!mask[v+width+1])open|=16
+    if(south&&west&&!mask[v+width-1])open|=32
+    if(north&&east&&!mask[v-width+1])open|=64
+    if(north&&west&&!mask[v-width-1])open|=128
     links[v]=open
   }
   return links
@@ -407,41 +461,93 @@ function directions(mask){
 class Navigation {
   constructor(world){
     this.world=world
-    this.mask=navigationMask(world.solids)
+    const w=this.width=world.bound*2
+    this.dirs=[1,-1,w,-w,w+1,w-1,-w+1,-w-1]
+    this.mask=navigationMask(world.solids,w)
     this.run=0
   }
+  xyOf(i){
+    const w=this.width
+    return pos(i%w-w/2+.5,Math.floor(i/w)-w/2+.5)
+  }
   closest(p) {
-    let v=idx(p)
-    if(!this.mask[v]&&this.world.clear(p,xyOf(v),.35))return v
+    const w=this.width,col=clamp(Math.floor(p.x+w/2),0,w-1),v=col+w*clamp(Math.floor(p.z+w/2),0,w-1)
+    if(!this.mask[v]&&this.world.clear(p,this.xyOf(v),.35))return v
     for(let d=1;d<=5;d++)for(let z=-d;z<=d;z++)for(let x=-d;x<=d;x++){
-      let i=v+z*GRID+x
-      if(this.mask[i]===0&&this.world.clear(p,xyOf(i),.35))return i
+      if(col+x<0||col+x>=w)continue
+      const i=v+z*w+x
+      if(this.mask[i]===0&&this.world.clear(p,this.xyOf(i),.35))return i
     }
     return -1
+  }
+  // Some aisles and alleys fit a soldier but have no open metre grid cell.
+  // Only when the grid fails, connect the free corners of that room to
+  // its doors and outside corners. Build once, backwards, for either endpoint.
+  roomLink(p){
+    const world=this.world,room=world.roomAt(p.x,p.z,1)
+    if(!room)return null
+    this.roomLinks??=new Map()
+    let links=this.roomLinks.get(room)
+    if(!links){
+      const {w,d}=size(room),corners=[]
+      links=[]
+      const connect=(x,z)=>{
+        const cell=this.closest(pos(x,z))
+        if(cell>=0)links.push({x,z,cell})
+      }
+      for(const door of room.plan.doors)connect(door.x,door.z)
+      for(const s of world.solids){
+        if(Math.abs(s.x-room.x)>(s.w+w)/2||Math.abs(s.z-room.z)>(s.d+d)/2)continue
+        for(const x of [s.left-.36,s.right+.36])for(const z of [s.top-.36,s.bottom+.36]){
+          const dx=Math.abs(x-room.x)-w/2,dz=Math.abs(z-room.z)-d/2
+          if(dx>1||dz>1||world.blocked(x,z,.355))continue
+          if(dx<0&&dz<0)corners.push(pos(x,z))
+          else connect(x,z)
+        }
+      }
+      for(const next of links)for(let i=corners.length-1;i>=0;i--){
+        const q=corners[i]
+        if(!world.clear(q,next,.354))continue
+        links.push({...q,cell:next.cell,next})
+        corners.splice(i,1)
+      }
+      this.roomLinks.set(room,links)
+    }
+    for(const first of links)if(world.clear(p,first,.35)){
+      const points=[]
+      for(let q=first;q;q=q.next)points.push(pos(q.x,q.z))
+      return {cell:first.cell,points,room}
+    }
+    return null
   }
   endpoints(a,b){
     const goal=this.world.safe(b)
     if(!goal)return null
     if(this.world.clear(a,goal,.355))return {goal}
-    const start=this.closest(a),end=this.closest(goal)
-    if(start<0||end<0)return null
-    this.areas??=connectedAreas(this.mask)
-    return this.areas[start]===this.areas[end]?{start,end,goal}:null
+    let start=this.closest(a),end=this.closest(goal)
+    this.areas??=connectedAreas(this.mask,this.width)
+    if(start>=0&&end>=0&&this.areas[start]===this.areas[end])return {start,end,goal}
+    if(!this.world.rooms)return null
+    const entry=this.roomLink(a),exit=this.roomLink(goal)
+    start=entry?.cell??start;end=exit?.cell??end
+    if(start<0||end<0||this.areas[start]!==this.areas[end])return null
+    return {start,end,goal,entry,exit}
   }
   reachable(a,b){return !!this.endpoints(a,b)}
   path(a,b){
     const endpoints=this.endpoints(a,b)
     if(!endpoints)return []
-    const {start,end,goal}=endpoints
+    const {start,end,goal,entry,exit}=endpoints
     if(start===undefined)return [goal]
     // Allocate the search workspace only for missions that need full paths.
     // Reuse parallel arrays for the frontier to avoid allocating a pair on
     // every relaxation. Keep full-precision scores and the existing tie order.
-    this.search??={links:directions(this.mask),cost:new Float32Array(cells),prev:new Int32Array(cells),
+    const {width,dirs}=this,cells=this.mask.length
+    this.search??={links:directions(this.mask,width),cost:new Float32Array(cells),prev:new Int32Array(cells),
       seen:new Int32Array(cells),done:new Int32Array(cells),nodes:[],scores:[]}
     const {cost,seen,prev,done,nodes,scores,links}=this.search,run=++this.run
     cost[start]=0;seen[start]=run;prev[start]=-1
-    const ex=end%GRID,ez=Math.floor(end/GRID)
+    const ex=end%width,ez=Math.floor(end/width)
     nodes[0]=start;scores[0]=0
     let count=1
     while(count){
@@ -460,11 +566,20 @@ class Navigation {
       }
       if(v===end){
         const route=[goal]
-        for(let u=end;u!==-1;u=prev[u])route.push(xyOf(u))
+        if(exit)route.push(...exit.points)
+        for(let u=end;u!==-1;u=prev[u])route.push(this.xyOf(u))
+        if(entry)route.push(...entry.points.reverse())
         const path=[]
         let from=a
         for(let i=route.length-1;i>=0;){
           let j=i
+          // On a replan inside the destination room, skip the detour back
+          // to its door if we can already reach a later corner of the aisle.
+          if(exit&&this.world.roomAt(from.x,from.z,.5)===exit.room){
+            for(let k=0;k<j&&k<=exit.points.length;k++){
+              if(this.world.clear(from,route[k],.35)){j=k;break}
+            }
+          }
           while(j>0&&this.world.clear(from,route[j-1],.354))j--
           from=route[j];path.push(from);i=j-1
         }
@@ -478,7 +593,7 @@ class Navigation {
         if(done[u]===run)continue
         const g=cost[v]+(k<4?1:1.41421)
         if(seen[u]===run&&cost[u]<=g)continue
-        const dx=Math.abs(ex-u%GRID),dz=Math.abs(ez-Math.floor(u/GRID))
+        const dx=Math.abs(ex-u%width),dz=Math.abs(ez-Math.floor(u/width))
         const f=g+Math.max(dx,dz)+Math.min(dx,dz)*.41421
         prev[u]=v;cost[u]=g;seen[u]=run
         let j=count++
@@ -494,7 +609,7 @@ class Navigation {
   }
 }
 export function checkMission(map){
-  const m=cleanMap(map), w=new World(m)
+  const m=map instanceof Scenario?map:cleanMap(map), w=new World(m)
   // Preserve the editor's marker reference so Locate needn't validate twice.
   function invalid(message,o,end=false){
     const original=map.items[m.items.indexOf(o)]
@@ -506,10 +621,12 @@ export function checkMission(map){
     if(blocked||o.to&&w.blocked(o.to.x,o.to.z,.4))invalid(types[o.k][0]+' is blocked. Move it onto open ground.',o,!blocked)
     if(o.to&&!w.nav.reachable(o,o.to))invalid('A patrol cannot reach its endpoint.',o,true)
   }
-  const prisoner=at(m,'prisoner')
-  for(const k of ['alpha','bravo','extract']){
-    const start=at(m,k)
-    if(!w.nav.reachable(start,prisoner))invalid('No route from '+types[k][0]+' to the prisoner.',start)
+  for(const target of m.intel??[at(m,'prisoner')]){
+    if(w.blocked(target.x,target.z,.4))throw Error('Intel location is blocked.')
+    for(const k of ['alpha','bravo','extract']){
+      const start=at(m,k)
+      if(!w.nav.reachable(start,target))invalid('No route from '+types[k][0]+' to '+(target.name??'the prisoner')+'.',start)
+    }
   }
   return m
 }

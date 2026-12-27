@@ -43,13 +43,16 @@ export class Batch {
   put(g,x,y,z,sx,sy,sz,col,rx=0,ry=0,rz=0,quat=null){
     const start=this.positions.length/3
     const m=this.matrix.multiplyMatrices(this.location,t.compose(a.set(x,y,z),quat||q.setFromEuler(e.set(rx,ry,rz)),b.set(sx,sy,sz)))
-    const nm=this.normal.getNormalMatrix(m)
+    const nm=this.normals&&this.normal.getNormalMatrix(m)
     const p=g.attributes.position,n=g.attributes.normal,idx=g.index
     const r=(col>>16&255)/255,v=(col>>8&255)/255,w=(col&255)/255
     for(let i=0;i<p.count;i++){
       a.fromBufferAttribute(p,i).applyMatrix4(m)
-      b.fromBufferAttribute(n,i).applyNormalMatrix(nm)
-      this.positions.push(a.x,a.y,a.z);this.normals.push(b.x,b.y,b.z);this.colors.push(r,v,w)
+      this.positions.push(a.x,a.y,a.z)
+      if(nm){
+        b.fromBufferAttribute(n,i).applyNormalMatrix(nm)
+        this.normals.push(b.x,b.y,b.z);this.colors.push(r,v,w)
+      }
       if(!idx)this.indices.push(start+i)
     }
     if(idx)for(let i=0;i<idx.count;i++)this.indices.push(start+idx.array[i])
@@ -69,12 +72,13 @@ export class Batch {
     b.set(bx,by,bz).applyMatrix4(this.location)
     c.set(cx,cy,cz).applyMatrix4(this.location)
     this.positions.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
+    this.indices.push(start,start+1,start+2)
+    if(!this.normals)return
     b.sub(a).cross(c.sub(a)).normalize()
     for(let j=0;j<3;j++){
       this.colors.push((col>>16&255)/255,(col>>8&255)/255,(col&255)/255)
       this.normals.push(b.x,b.y,b.z)
     }
-    this.indices.push(start,start+1,start+2)
   }
   geometry(){
     const g=new T.BufferGeometry()

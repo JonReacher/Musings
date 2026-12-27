@@ -183,7 +183,7 @@ export function projectShadow(fast,a,floor,sun,ground,range2){
   const {position,uv}=ground.geometry.attributes
   for(let i=0;i<uv.count;i++){
     node.set(x0-.14+uv.getX(i)*w,0,z1+.16-uv.getY(i)*d).applyMatrix4(floor)
-    position.setXYZ(i,node.x,height(node.x,node.z)+.037,node.z)
+    position.setXYZ(i,node.x,(a.sim?.world?.height??height)(node.x,node.z)+.037,node.z)
   }
   fast.castShadow(n,ids.length,(46+sun*57)*(1-fade),38+101*fade,
     (x0-.14)/radius,(z1+.16)/(1.16*radius),w/(64*radius),d/(128*1.16*radius))

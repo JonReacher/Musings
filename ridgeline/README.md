@@ -1,6 +1,6 @@
 # Ghost Commander
 
-[Play Ghost Commander v0.6](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a first-person alpine rescue. Download `index.html` for offline solo play and mission editing.
+[Play Ghost Commander v0.6](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a first-person rescue in First Light or a three-site intelligence mission in Siesta Village. Download this build’s `index.html` for offline solo play and mission editing.
 
 ## Set up your squad
 
@@ -47,6 +47,28 @@ Try **Motor Pool** with the four roles in one squad. Compare the K12's quick pul
 If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check its title screen for v0.6 before using squad setup. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
 
 Keep the host tab open and active. The game continues while online menus are open. For a dropped guest, request the same code again. PeerJS introduces browsers and WebRTC carries game data. Manual pairing can help when the signaling service is unavailable. Some networks block WebRTC. Only share connection details with trusted people. Peer connections may expose your network address to the other player.
+
+## Siesta Village
+
+Select **Siesta Village · Intel** from Mission in the solo briefing or co-op lobby. Opening `index.html?mission=siesta` takes you straight to the briefing.
+
+Both squads insert behind the south ridge, out of sight of the cartel. The 384 m square map runs from the camps, through the village, to an extraction zone 344 m north of insertion. In the default squad press **6** to take over Sato with the S90 sniper rifle or tap **Y** to cycle soldiers. The south ridge offers shots beyond 200 m. Leave a pair on **Watch sector** and move the other through the wash or up the terrace roads. A synchronized shot can clear a sentry while the second pair moves.
+
+Enter all 35 buildings and nine tents through open doors. The furnished interiors have multiple ways through and windows you can fire through. On the tactical map (**Tab / View**), point at a building and use **Z / RT** to cycle through overview, 3× and 6×. Zoom in to see the rooms, furniture and entrances. House numbers in the route planner match the blue and white tiles beside the front doors. Drag with the right mouse button to pan, or move the controller cursor toward the edge of the view.
+
+Collect all three files in any order.
+
+| Site | File | Approach |
+| --- | --- | --- |
+| A · Hacienda | Ledger | Watch the walled courtyard from the west mesa or slip behind the barrel yard to the side door. |
+| B · Mercado | Manifest | Cover the stalls from the plaza while a second pair circles through the loading alley. |
+| C · Radio Hill | Codes | Cover the armoured gate or climb the west trail to reach the mast behind the generator shed. |
+
+**Search in person.** Bring a teammate inside and press **E / A** once near the case. Stay within reach for three seconds. A sentry watching the case can pause the copy. Break their sightline or suppress them. If one of the two searching soldiers falls or leaves, start the search again.
+
+**Cover a search from outside.** Select a pair on the map. In **Movement**, select **Recon point** and place the final stop on a gold case. Send the route with **R** or **Move route**. Both soldiers must reach the case. Use the other pair to cover an entrance. In co-op, the two squads can search different sites at the same time.
+
+**Extract north.** Cross North Pass and Final Post or take the guarded side trails. Once you have all three files, keep either commander in the green extraction zone for 1.5 seconds.
 
 ## First Light
 
@@ -139,7 +161,7 @@ While aiming, click **LS** on a numbered guard to remove that assignment for the
 
 ## Make a mission
 
-Open **Mission Editor**. Edit the village or start a new map, place the start markers, prisoner and extraction, then add cover, patrols and trails. Playtest and return to the editor through the field menu. Save locally to make a mission available in the solo and host selectors. Export JSON to back up or share it. Maps use a fixed 160 m square landscape and a rescue objective. Buildings provide exterior cover.
+Open **Mission Editor**. Edit the alpine village or start a new map, place the start markers, prisoner and extraction, then add cover, patrols and trails. Playtest and return to the editor through the field menu. Save locally to make a mission available in the solo and host selectors. Export JSON to back up or share it. Custom maps use a fixed 160 m square landscape, a rescue objective and buildings with exterior cover. Siesta Village is a built-in scenario with its own terrain and interiors.
 
 ## Graphics
 
@@ -177,7 +199,11 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
-For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer and a scripted rescue. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/feedback-browser.mjs`.
+Run `npm run build -- --siesta` to generate `Siesta-Village.html`, a self-contained copy that opens on the Siesta briefing. Both editions support the same missions and co-op protocol.
+
+For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer, a scripted rescue and all three Siesta intel searches. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/feedback-browser.mjs`.
+
+For a continuous Siesta combat run, use `node tests/siesta-run.mjs regular --verbose`. Replace `regular` with `scout` or `veteran` to check the other difficulties. The script uses simulated input and precise aim to test long shots, squad orders, copying and extraction.
 
 Use `npm run benchmark -- --quality native --backend cpu --min-fps 30` for a real-time 60-second run with the default High · Fast software settings.
 
