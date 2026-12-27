@@ -5,7 +5,7 @@
   "scripts": {
     "build": "python3 build.py",
     "pretest": "python3 build.py && python3 build.py --bundle-only --test",
-    "test": "node test/budget.cjs && node test/controls.cjs && node test/interface.cjs && node test/field.cjs && node test/compatibility.cjs && node test/routes.cjs",
+    "test": "node test/budget.cjs && node test/controls.cjs && node test/interface.cjs && node test/field.cjs && node test/compatibility.cjs && node test/optics.cjs && node test/routes.cjs",
     "bench": "node test/performance.cjs",
     "bench:renderer": "node test/bench.cjs"
   },

@@ -99,7 +99,7 @@ void console() {
     V horizontal = car.body.x, vertical = car.body.transform(rover_model::screenUp);
     Surface display(origin, horizontal, vertical);
     if (!rangeOpen()) {
-        display.print(0, .014, .003, "WAIT FOR LARK", .046, amber, 2);
+        display.print(0, .014, .003, "PAD INTERLOCK", .046, amber, 2);
         display.print(0, -.053, .003, "PAD CONTROL", .028, steel);
         return;
     }

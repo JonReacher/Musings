@@ -1,5 +1,5 @@
 // Adaptive adjusts lighting separately from Fine's internal resolution governor.
-// The limit is always a ceiling. Frame intervals include the visor, audio
+// The limit is always a ceiling. Frame intervals include the signal pass, audio
 // and compositor. Short hitches from shaders, changing tabs or taking
 // a still should not demote a renderer that otherwise meets its budget.
 const heights = [0, 360, 480, 540, 720, 900, 1080];

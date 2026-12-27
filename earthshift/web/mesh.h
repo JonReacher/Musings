@@ -41,11 +41,14 @@ struct Aperture {
 };
 struct Frustum {
     Aperture camera, through[3];
+    Aperture ports[3];
+    int portCount;
     V origin;
     bool active, insideStation;
 
     void prepare(V eye, V forward, V right, V up, float xScale, float yScale) {
         origin = eye;
+        portCount = 0;
         active = insideStation = true;
         camera.planes[0].set(forward - right * xScale, eye);
         camera.planes[1].set(forward + right * xScale, eye);
@@ -66,6 +69,12 @@ struct Frustum {
     bool visible(Bounds box) const {
         if (camera.excludes(box))
             return false;
+        if (portCount) {
+            for (int i = 0; i < portCount; ++i)
+                if (!ports[i].excludes(box))
+                    return true;
+            return false;
+        }
         if (!insideStation)
             return true;
         for (int i = 0; i < 3; i++) {

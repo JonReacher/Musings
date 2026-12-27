@@ -13,7 +13,7 @@ OUT = ROOT / "build"
 ASSETS = ROOT / "assets"
 WEB_ASSETS = WEB / "assets"
 HOST = (
-    "engine", "quality", "audio", "mission", "map", "visor", "photograph",
+    "engine", "quality", "audio", "mission", "map", "photograph",
     "profiles", "menu", "input", "main",
 )
 HARNESS = ("engine", "mission", "test/driver")
@@ -44,7 +44,7 @@ def text(path):
 def bundle(test):
     assets = {name: data(OUT / f"{name}.wasm") for name in ("game", "mix")}
     assets.update({name: data(ASSETS / f"{name}.jpg") for name in ("mare", "hardware")})
-    assets.update({p.stem: data(p) for p in sorted(WEB_ASSETS.glob("*.mp3"))})
+    assets["approach"] = data(WEB_ASSETS / "approach.mp3")
     assets["worklet"] = text(WEB / "worklet.js")
     payload = json.dumps(assets, separators=(",", ":"))
     script = ['"use strict";', "const embedded=" + payload + ";"]
@@ -54,7 +54,6 @@ def bundle(test):
     css = text(WEB / "style.css")
     for font in ("inter", "dm", "barlow", "ink"):
         css = css.replace(f"@{font}@", data(WEB_ASSETS / f"{font}.woff2"))
-    css = css.replace("@relay@", data(ASSETS / "relay.jpg"))
 
     html = text(WEB / "template.html")
     notices = "\n\n".join(

@@ -6,7 +6,30 @@ struct Checkpoint {
     int channel, room;
     float valve;
     int items[slots];
+    // Revision 2 extends the original 44-byte station record in place.
+    uint8_t charge, spare, collected, layout;
+    uint16_t folds;
+    uint8_t extended, revision;
+    void upgrade() {
+        charge = 4;
+        for (int i = 0; i < 3; ++i)
+            if (links & (1u << i))
+                --charge;
+        spare = collected = extended = layout = 0;
+        folds = (tasks & (1u << CASSETTE)) ? 0xffffu : 0;
+        revision = 2;
+    }
     bool valid() const {
+        if (revision != 2 || charge > 4 || collected > 7 || layout >= 5 || extended > 1 ||
+            (spare && (spare < 2 || spare > 4)) ||
+            bool(tasks & (1u << CASSETTE)) != (!extended && folds == 0xffffu))
+            return false;
+        bool possible = !spare;
+        for (int i = 0; i < 3; ++i)
+            if ((collected & (1u << i)) && spareCharge(i, layout) == spare)
+                possible = true;
+        if (!possible)
+            return false;
         if (channel < 0 || channel >= channelCount || room < 0 || room > 3 || links > 7 ||
             tasks >= (1u << NTASK) || !(valve >= 0 && valve <= 1))
             return false;
@@ -43,11 +66,28 @@ struct Checkpoint {
         channel = g.channel;
         room = here();
         valve = valveSetting();
+        charge = arc.charge;
+        spare = arc.spare;
+        collected = arc.collected;
+        layout = arc.layout;
+        folds = g.filter.mask();
+        // An incomplete closing stroke stays open on recovery. It cannot
+        // grant a sealed filter before the latch has physically seated.
+        extended = g.filter.open || g.filter.travel > 0;
+        revision = 2;
     }
     void resume() {
         if (!valid())
             return;
         newShift();
+        arc.charge = charge;
+        arc.spare = spare;
+        arc.collected = collected;
+        arc.layout = layout;
+        g.filter.open = extended;
+        g.filter.travel = extended;
+        for (int i = 0; i < Cartridge::folds; ++i)
+            g.filter.clean[i] = (folds & (1u << i)) ? 1.f : 0.f;
         for (int i = 0; i < NTASK; i++)
             g.pct[i] = (tasks & (1u << i)) ? 1.f : 0.f;
         for (int i = 0; i < 3; i++) {
@@ -72,6 +112,7 @@ struct Checkpoint {
         g.pos.z = room * 8 + 1.33f;
     }
 } checkpoint;
+static_assert(sizeof(Checkpoint) == 52, "shift file format");
 static_assert(NTASK < 32, "checkpoint bit mask");
 struct Profile {
     unsigned revision;
@@ -79,7 +120,7 @@ struct Profile {
     int graphics, resolution, angle, rumble, fullscreen;
     float sensitivity, level, signal, bob;
     void save(bool full) {
-        revision = 0x45530901;
+        revision = 0x45530902;
         progress = checkpoint;
         graphics = quality;
         resolution = renderLimit;
@@ -92,7 +133,7 @@ struct Profile {
         bob = bobScale;
     }
     bool load() {
-        if (revision != 0x45530901 || graphics < 0 || graphics > 2 || resolution < 0 || resolution > 6 ||
+        if (revision != 0x45530902 || graphics < 0 || graphics > 2 || resolution < 0 || resolution > 6 ||
             angle < 54 || angle > 88 ||
             !(sensitivity >= .25f && sensitivity <= 2.5f && level >= 0 && level <= 1 && signal >= 0 &&
               signal <= 1.5f && bob >= 0 && bob <= 1))

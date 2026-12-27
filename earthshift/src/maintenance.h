@@ -19,7 +19,7 @@ void serviceHardware(int r) {
         }
         fit.dial(0, 0, -.16, .131, .09, steel);
         fit.slab(0, -.544, -.087, .423, .149, .082, ink);
-        fit.sign(0, -.575, -.045, "19 MM", .087, white, 1, 4);
+        fit.sign(0, -.575, -.045, "P2-R", .087, white, 1, 4);
         Rack port(jobs[PLUG].p, X);
         port.slab(0, 0, -.243, 1.13, .423, .183, iron);
         port.dial(0, 0, -.164, .147, .035, black);
@@ -34,7 +34,7 @@ void serviceHardware(int r) {
         radio.vents(-.36, -.277, -.04, .359, .21);
         radio.sign(0, .24, -.064, "CARRIER    /    MHz", .092, porcelain, 1, 4);
         radio.face(0, -.434, -.064, 1.05, .122, ink);
-        radio.sign(0, -.461, -.061, "REF   /   DOCK 01   NET", .071, enamel, 1, 4);
+        radio.sign(0, -.461, -.061, "VHF  /  50 Ohm", .071, enamel, 1, 4);
         for (int j = 0; j < 6; j++) {
             float a = -2.25f + j * .90f;
             radio.face(.187 * sinf(a), .187 * cosf(a), -.061, .021, .028, ink);
@@ -57,7 +57,7 @@ void serviceMotion(int room) {
             if (lift < .45f) {
                 bayB.face(0, .266 + lift, -.036, .627, .225, ink);
                 bayB.sign(0, .282 + lift, -.033, "INTAKE B", .089, porcelain, 2, 4);
-                bayB.sign(0, .191 + lift, -.033, "PH2   /   RELEASE", .05, white, 1, 4);
+                bayB.sign(0, .191 + lift, -.033, "PF-03  /  250 Pa", .05, white, 1, 4);
                 bayB.dial(0, lift, -.04, .092, .024, black);
                 bayB.dial(0, lift, -.017, .063, .018, nickel);
                 float a = g.pct[COVER] * 19;
@@ -67,19 +67,39 @@ void serviceMotion(int room) {
             }
         }
         Rack tray(fixture(CASSETTE), Z);
-        tray.slab(0, 0, -.19, .7, .268, .245, steel);
-        tray.slab(0, 0, -.063, .715, .247, .051, ink);
-        // Pleated filter on the drawer bed, indexed at full extension.
-        V pleat = g.pct[CASSETTE] < .5 ? rgb(0x596471) : enamel;
-        for (int i = -11; i <= 11; i++)
-            tray.slab(.027 * i, .14, -.183, .018, .023, .168, pleat);
-        tray.sign(0, .037, -.035, done(CASSETTE) ? "FRESH / B" : "CHANGE / B", .057,
-                  done(CASSETTE) ? mint : amber, 1, 4);
+        tray.slab(0, -.049, -.237, .692, .137, .397, iron);
+        tray.slab(0, 0, -.059, .715, .243, .047, ink);
+        tray.slab(0, .017, -.033, .677, .174, .017, steel);
+        tray.face(0, .071, -.023, .329, .057, black);
+        tray.sign(0, .057, -.021, "F2   /   H13", .039, porcelain, 1);
         for (int k : signs) {
-            tray.slab(k * .166, 0, -.024, .031, .06, .09, nickel);
-            tray.face(k * .289, 0, -.03, .026, .119, enabled(CASSETTE) ? porcelain : iron, 3);
+            tray.slab(k * .166, 0, -.013, .031, .06, .079, nickel);
+            tray.slab(k * .331, .048, -.248, .031, .135, .369, nickel);
+            tray.slab(k * .357, -.047, -.234, .028, .031, .389, black);
+            tray.dial(k * .279, .003, -.022, .019, .008, black, 0, 6);
         }
-        rod(tray.pt(-.181, 0, 0), tray.pt(.181, 0, 0), .023, steel);
+        rod(tray.pt(-.181, 0, .021), tray.pt(.181, 0, .021), .023, steel);
+        // Pleated fabric in a separate mesh under the granular layer. Each
+        // fold retains its own dust until a nozzle has actually passed over it.
+        if (g.filter.travel > .01f) {
+            V bed = cartridgeBed();
+            tray.slab(0, .061, -.216, .619, .058, .258, black);
+            for (int i = 0; i < Cartridge::folds; ++i) {
+                V q = bed + Z * g.filter.center(i);
+                for (int k : signs) {
+                    V slope = Z * (.5f * Cartridge::pitch * k) - Y * .023f;
+                    plane(q + slope * .5f, X * .243, slope, k < 0 ? stripe : white);
+                }
+            }
+            for (int k : signs)
+                tray.slab(0, .115, -.215 + k * .134f, .635, .026, .022, steel);
+        }
+        Rack delta({-2.23, .746, 11.87}, Z);
+        delta.slab(0, 0, -.018, .54, .179, .059, black);
+        delta.face(0, 0, .015, .481, .133, mint * .048f, 10);
+        char value[26];
+        snprintf(value, sizeof(value), "dP  %03d Pa", pressureDrop());
+        delta.sign(0, -.028, .018, value, .071, pressureDrop() > 110 ? amber : mint, 1, 4);
         Rack fit(jobs[FITTING].p, -Z);
         fit.dial(0, 0, -.08, .066, .081, nickel, 0, 6);
         float a = g.pct[FITTING] * PI * 1.5f;
@@ -93,7 +113,7 @@ void serviceMotion(int room) {
         cable(plug.pt(0, 0, .052), plug.pt(-.51, .38, -.12), .52, .024, ink);
         Rack led(jobs[PLUG].p, X);
         led.face(.318, 0, -.146, .286, .098, ink);
-        led.sign(.318, -.024, -.142, done(PLUG) ? "IN" : "SEAT", .067, done(PLUG) ? mint : amber, 1, 4);
+        led.sign(.318, -.024, -.142, done(PLUG) ? "LINK" : "NC", .067, done(PLUG) ? mint : amber, 1, 4);
     }
     if (room == 2) {
         Rack tune(jobs[TUNE].p, -Z);
@@ -126,7 +146,7 @@ void serviceMotion(int room) {
         V grip = fixture(COMMISSION);
         rod(grip - X * .076, grip, .042, steel);
         rod(grip - Z * .169, grip + Z * .169, .041, done(COMMISSION) ? steel : cobalt);
-        panel.sign(0, -.414, -.055, done(COMMISSION) ? "ENGAGED" : "PULL", .058,
+        panel.sign(0, -.414, -.055, done(COMMISSION) ? "ON" : "OFF", .058,
                    done(COMMISSION) ? mint : porcelain, 1, 4);
     }
 }

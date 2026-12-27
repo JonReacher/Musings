@@ -12,15 +12,29 @@ B occupied[cells], illumination[cells][4];
 int at(int x, int y, int z) {
     return x + w * (y + h * z);
 }
-void mark(V p) {
+int voxel(V p) {
     int x = int(p.x * 8 + 28), y = int(p.y * 8 + 2), z = int(p.z * 8);
-    if (unsigned(x) < w && unsigned(y) < h && unsigned(z) < d)
-        occupied[at(x, y, z)] = 1;
+    return unsigned(x) < w && unsigned(y) < h && unsigned(z) < d ? at(x, y, z) : -1;
+}
+void mark(V p) {
+    int cell = voxel(p);
+    if (cell >= 0)
+        occupied[cell] = 1;
+}
+// The IR transmitter shares the baked occlusion field with the lamps.
+// Sample every half voxel, stopping short of the receiver's own casing.
+bool obstructed(V start, V ray, float distance) {
+    for (float t = .125f; t < distance - .20f; t += .0625f) {
+        int cell = voxel(start + ray * t);
+        if (cell >= 0 && occupied[cell])
+            return true;
+    }
+    return false;
 }
 void capture() {
     for (int i = 0; i < count; i += 3) {
         int m = int(verts[i].uv.z);
-        if (m == 3 || m == 4 || m == 8 || m == 9 || m == 16)
+        if (m == 3 || m == 4 || m == 9 || m == 16)
             continue;
         V o = verts[i].p, a = verts[i + 1].p - o, b = verts[i + 2].p - o;
         V n = a.cross(b);

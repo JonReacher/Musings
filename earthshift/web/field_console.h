@@ -27,7 +27,7 @@ void deckHardware(int i) {
     r.sign(-.167, .462, -.023, "M A R E   /   9 4", .044, cream, 1);
     r.sign(.429, .461, -.023, routeTag(i), .052, white, 2);
     r.slab(0, -.487, -.042, .517, .097, .017, ink);
-    r.sign(0, -.514, -.031, "PLAYBACK", .059, cream, 2, 9, .011f);
+    r.sign(0, -.514, -.031, "RF TEST", .059, cream, 2, 9, .011f);
     for (int side : signs) {
         r.slab(.646 * side, -.02, -.041, .028, 1.282, .072, orange);
         r.dial(side * .441, -.471, -.056, .113, .047, black, 14, 24);
@@ -152,9 +152,15 @@ void recoveryPanel(int i) {
         float wave = sinf(phase + j * .246f) * cosf(.57f * phase - j * .654f);
         rect(.153 + j * .0065f, -.006, .005, .006 + .096 * sq(wave) * (.26 + .74 * received), main);
     }
-    r.sign(.289, -.124, .012, complete ? "TAPE" : "LOCK", .04, mark, 1, 4);
+    bool meter = complete && meterSite == i && clockS - meteredAt < 4.f;
+    r.sign(.289, -.124, .012, meter ? "dBm" : "LOCK", .04, mark, 1, 4);
     if (complete)
-        r.sign(.288, -.192, .012, "PLAY", .054, mint, 2, 4, .005);
+        r.sign(.288, -.192, .012,
+               meter ? (i == 0   ? "-81"
+                        : i == 1 ? "-76"
+                                 : "-84")
+                     : "PLL",
+               .054, mint, 2, 4, .005);
     else {
         rect(.288, -.171, .234, .025, faint);
         if (active == i && alignment > 0)

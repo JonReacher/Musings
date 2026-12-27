@@ -7,8 +7,11 @@
 #include "wheels.h"
 #include "field_console.h"
 #include "arrival.h"
+namespace glazing {
+void interior();
+}
 namespace eva {
-Batch building, lander, fixtures;
+Batch building, lander, fixtures, arrays;
 U shipDepth, fieldDepth, farDepth, carDepth, carFbo;
 U cleanHull, shipFbo;
 U skyProgram, shadowProgram, hullProgram, labelProgram, flareProgram;
@@ -62,64 +65,48 @@ void compileSurface() {
     labelProgram = program(surfaceVS, surfaceFS);
     flareProgram = program(surfaceVS, spriteFS);
 }
-// Compile while the lock closes. Split the one-time geometry uploads and
-// depth passes across its opaque interval. Each stage can be interrupted
-// by a pause, another shift or a save. A direct resume on the Moon can
-// finish the same sequence immediately in render().
-EXPOSE(prepareSurface) bool prepareSurface(bool sealed) {
-    if (carDepth)
-        return true;
-    if (!skyProgram) {
-        compileSurface();
-        return false;
-    }
-    if (!sealed)
-        return false;
+// The surface is visible in the dock before the first airlock cycle.
+// Build a single set of meshes and shadow maps for both sides of the hull.
+void buildSurface() {
+    compileSurface();
     liveGeometry = false;
-    if (!gridReady) {
-        makeTerrain();
-        return false;
-    }
-    if (!building.buf) {
-        lunar_models::base();
-        upload(building, false, true);
-        lunar_models::lander();
-        upload(lander, false, true);
-        gear();
-        upload(fixtures, false, true);
-        return false;
-    }
-    if (!farDepth) {
-        makeBuggy();
-        makeStations();
-        arrival::build();
-        farDepth = shadowMap(1536, site, 164);
-        for (auto &outpost : towers)
-            draw(outpost, true);
-        draw(rubble, true);
-    } else if (!fieldDepth) {
-        fieldDepth = shadowMap(2048, site, 58);
-        // Do not bake self-shadow acne into a changing terrain tessellation.
-        glPolygonOffset(.81f, 2);
-        draw(rubble, true);
-        // A hill can project into the near cascade along the solar axis,
-        // even when its world-space distance from the dock is over 100 m.
-        for (auto &outpost : towers)
-            draw(outpost, true);
-        draw(building, true);
-        draw(fixtures, true);
-    } else {
-        // Keep the static hull in a depth-only template. Reuse its projection
-        // and sampler when the door and passenger cast shadows on the pad.
-        shadowMap(768, {}, 6.4f, &cleanHull);
-        draw(lander, true);
-        shipDepth = shadowMap(768, {}, 6.4f, &shipFbo);
-        carDepth = shadowMap(384, car.p, 3.5f, &carFbo);
-        drawBuggy();
-    }
+    makeTerrain();
+    resetWheels();
+    lunar_models::base();
+    upload(building, false, true);
+    lunar_models::powerField();
+    upload(arrays, false, true);
+    lunar_models::lander();
+    upload(lander, false, true);
+    gear();
+    upload(fixtures, false, true);
+    makeBuggy();
+    makeStations();
+    arrival::build();
+    farDepth = shadowMap(1536, site, 164);
+    for (auto &outpost : towers)
+        draw(outpost, true);
+    draw(rubble, true);
+    fieldDepth = shadowMap(2048, site, 58);
+    // Do not bake self-shadow acne into a changing terrain tessellation.
+    glPolygonOffset(.81f, 2);
+    draw(rubble, true);
+    // A hill can project into the near cascade along the solar axis,
+    // even when its world-space distance from the dock is over 100 m.
+    for (auto &outpost : towers)
+        draw(outpost, true);
+    draw(building, true);
+    draw(arrays, true);
+    draw(fixtures, true);
+    // Keep the static hull in a depth-only template. Reuse its projection
+    // and sampler when the door and passenger cast shadows on the pad.
+    shadowMap(768, {}, 6.4f, &cleanHull);
+    draw(lander, true);
+    shipDepth = shadowMap(768, {}, 6.4f, &shipFbo);
+    carDepth = shadowMap(384, car.p, 3.5f, &carFbo);
+    drawBuggy();
     glDisable(0x8037);
     targets.target(0, 0);
-    return carDepth != 0;
 }
 void landingShadow() {
     static int last = -1;
@@ -174,7 +161,10 @@ void setup(U pass, float plume) {
     viewUniforms();
     sunAxes();
     bind(0, noiseT);
-    bind(1, fontT);
+    if (pass == labelProgram) {
+        bind(1, fontT);
+        glUniform1i(loc("fontT"), 1);
+    }
     bind(2, skyT);
     bind(3, materialT);
     bind(4, fieldDepth);
@@ -182,7 +172,6 @@ void setup(U pass, float plume) {
     bind(8, carDepth);
     bind(9, farDepth);
     glUniform1i(loc("noiseT"), 0);
-    glUniform1i(loc("fontT"), 1);
     glUniform1i(loc("skyT"), 2);
     glUniform1i(loc("materialT"), 3);
     glUniform1i(loc("baseZ"), 4);
@@ -282,9 +271,20 @@ void glows(float plume) {
     }
     seed = old;
 }
+void sky() {
+    glDepthFunc(515);
+    use(skyProgram);
+    viewUniforms();
+    uniform("sun", sun);
+    uni("viewHeight", float(rh));
+    bind(0, noiseT);
+    bind(2, skyT);
+    glUniform1i(loc("noiseT"), 0);
+    glUniform1i(loc("skyT"), 2);
+    screen();
+    glDepthFunc(513);
+}
 void render() {
-    while (!prepareSurface(true)) {
-    }
     vehicleShadow();
     bool onboard = flight >= arrival::firstStep;
     if (done(BEACON)) {
@@ -298,7 +298,7 @@ void render() {
     visibility::view.insideStation = false;
     auto visible = [](V low, V high) { return visibility::view.visible({low, high}); };
     V ship = craft();
-    bool seeBase = visible({-33, -2, -.57}, {33, 15, 33});
+    bool seeBase = visible({-33, -2, -.57}, {33, 15, 40});
     bool seeShip = done(BEACON) && visible(ship - V{4, .1, 4}, ship + V{4, 8, 5.7f});
     bool seeCrew = onboard && visible(ship + V{-1.8f, 0, 1.3f}, ship + V{1.8f, 5.24f, 5.65f});
     bool seeGear = visible({-2, -.5, -42}, {13, 2, 0});
@@ -307,8 +307,10 @@ void render() {
         done(BEACON) ? smooth(flight * .85f) * (1 - smooth((flight - touchdown + .27f) * 1.94f)) : 0;
     selectTiles();
     selectStations();
-    if (seeBase)
+    if (seeBase) {
         filterRoom(building);
+        filterRoom(arrays);
+    }
     if (seeGear)
         filterRoom(fixtures);
     if (seeShip) {
@@ -324,8 +326,10 @@ void render() {
         drawBuggy(false, car.riding);
     drawStations(false);
     // Draw the nearer hard surfaces before the expensive regolith.
-    if (seeBase)
+    if (seeBase) {
         draw(building, true);
+        draw(arrays, true);
+    }
     if (seeGear)
         draw(fixtures, true);
     if (seeShip) {
@@ -359,8 +363,10 @@ void render() {
     if (seeBuggy)
         drawBuggy(true, car.riding);
     drawStations(true);
-    if (seeBase)
+    if (seeBase) {
         draw(building, false, building.solid);
+        draw(arrays, false, arrays.solid);
+    }
     if (seeGear)
         draw(fixtures, false, fixtures.solid);
     if (seeShip) {
@@ -368,17 +374,9 @@ void render() {
         draw(lander, false, lander.solid);
         arrival::drawScene(true, false, seeCrew);
     }
-    glDepthFunc(515);
-    use(skyProgram);
-    viewUniforms();
-    uniform("sun", sun);
-    uni("viewHeight", float(rh));
-    bind(0, noiseT);
-    bind(2, skyT);
-    glUniform1i(loc("noiseT"), 0);
-    glUniform1i(loc("skyT"), 2);
-    screen();
-    glDepthFunc(513);
+    if (seeBase)
+        glazing::interior();
+    sky();
     if (done(BEACON)) {
         glEnable(BLEND);
         glBlendFunc(770, 1);
