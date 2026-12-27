@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readPad,dpadPress,padGroup,padBindings,wheelDirection,pulse} from '../src/gamepad.js'
+import {readPad,dpadPress,padGroup,padBindings,wheelDirection,pulse,advancePulse,stopPulse} from '../src/gamepad.js'
+import {WEAPONS} from '../src/kits.js'
 
 function xbox(axes=[0,0,0,0],down=[]){
   const buttons=Array.from({length:17},(_,i)=>({pressed:down.includes(i),value:0}))
@@ -97,4 +98,70 @@ test('vibration is optional, differentiated and safe on unavailable actuators',a
   pad.vibrationActuator.playEffect=()=>Promise.reject(Error('Unsupported'))
   pulse(pad,'strong',true)
   await Promise.resolve()
+})
+
+test('recoil clears the automatic fire interval and a heavy shot rolls off into the grips',()=>{
+  const events=[],state={}
+  const pad={vibrationActuator:{effects:['dual-rumble','trigger-rumble'],
+    playEffect:(name,options)=>events.push({name,...options}),reset:()=>events.push('reset')}}
+  for(const id of Object.keys(WEAPONS)){
+    pulse(pad,'strong',id,1,state)
+    const e=events.at(-1)
+    assert.equal(e.name,'trigger-rumble')
+    assert(e.duration<1000*WEAPONS[id].cool)
+    assert(e.rightTrigger>0&&e.rightTrigger<=1)
+    assert.equal(e.leftTrigger,0)
+  }
+  assert.equal(new Set(events.map(e=>e.duration)).size,4)
+  pulse(pad,'strong','sniper',1,state)
+  const shot=events.at(-1)
+  pulse(pad,'strong','blast',.32,state)
+  pulse(pad,'strong',false,1,state)
+  assert.equal(events.at(-1),shot)
+  advancePulse(state,state.tail.at+2)
+  const tail=events.at(-1)
+  assert.equal(tail.name,'dual-rumble')
+  assert(tail.strongMagnitude>tail.weakMagnitude&&tail.strongMagnitude<shot.strongMagnitude)
+  assert(tail.duration<shot.duration)
+  pulse(pad,'strong','blast',.8,state,{delay:.042})
+  assert.equal(events.at(-1).startDelay,42)
+  const until=state.until
+  stopPulse(state)
+  advancePulse(state,until-40)
+  assert.equal(events.at(-1),'reset')
+})
+
+test('the grips follow a passing round or a hit on either side of the listener',()=>{
+  const events=[],pad={vibrationActuator:{playEffect:(name,e)=>events.push(e)}}
+  for(const action of ['pass','blast','wound','down']){
+    for(const pan of [-1,1])pulse(pad,'strong',action,1,{},{pan})
+    const [left,right]=events.splice(0)
+    assert(left.strongMagnitude>right.strongMagnitude)
+    assert(right.weakMagnitude>left.weakMagnitude)
+    assert(left.strongMagnitude<=1&&right.weakMagnitude<=1)
+  }
+})
+
+test('unsupported trigger effects fall back once and cannot resurrect a stopped or replaced pulse',async()=>{
+  const calls=[],state={}
+  const pad={vibrationActuator:{effects:['trigger-rumble'],playEffect(name){
+    calls.push(name)
+    if(name==='trigger-rumble')return Promise.reject(Error('Bluetooth'))
+  },reset(){calls.push('reset')}}}
+  pulse(pad,'light','carbine',1,state)
+  await Promise.resolve()
+  assert.deepEqual(calls,['trigger-rumble','dual-rumble'])
+  pulse(pad,'light','rocket',1,state)
+  stopPulse(state)
+  await Promise.resolve()
+  assert.equal(calls.at(-1),'reset')
+  pulse(pad,'strong','carbine',1,state)
+  pulse(pad,'strong','wound',1,state)
+  await Promise.resolve()
+  assert.deepEqual(calls.slice(-3),['reset','trigger-rumble','dual-rumble'])
+  const old={hapticActuators:[{pulse:(...args)=>calls.push(args)}]}
+  pulse(old,'light','carbine')
+  pulse(old,'strong','carbine')
+  assert(calls.at(-1)[0]>calls.at(-2)[0])
+  assert.equal(calls.at(-1)[1],calls.at(-2)[1])
 })

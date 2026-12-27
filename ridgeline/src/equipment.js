@@ -84,7 +84,7 @@ function blast(sim,at,kind,{vehicle,remaining}={}){
     const hit=exposure(sim,at,hull,u,radius)
     if(!hit)continue
     if(u.side<2)sim.message('Friendly fire  /  '+u.name,owner.side)
-    sim.damage(source,u,Math.ceil((hull?120:105)*hit))
+    sim.damage(source,u,Math.ceil((hull?120:105)*hit),false,'blast')
     if(u.side===2&&!u.hp)sim.stats.blastKills++
   }
 }
@@ -98,9 +98,11 @@ export function advanceEquipment(sim,dt){
   }
   for(let i=sim.mines.length-1;i>=0;i--){
     const mine=sim.mines[i]
+    const arming=mine.arm>0
     mine.arm=Math.max(0,mine.arm-dt)
     if(mine.arm>1e-8)continue
     mine.arm=0
+    if(arming)sim.emit('armed',{id:mine.owner,x:mine.x,y:base(mine)+.18,z:mine.z})
     if(!sim.guards.some(g=>g.hp>0&&dist2(mine,g)<1.8**2&&sim.world.visible(mine,g,.18,.72)))continue
     const at={...mine,y:base(mine)+.18}
     if(exposure(sim,at,null,sim.prisoner,TOOLS.mine.radius))continue

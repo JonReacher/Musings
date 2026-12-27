@@ -25,9 +25,17 @@ Connect the controller by USB or Bluetooth. With the game tab active, press **Y*
 
 The quick-order prompt shows the recipient, action and range before you press. When **Silent takedown** appears, **RS** uses your knife instead. Aim at a visible casualty to send a medic. Aim at a guard to focus fire. If either selected pair has **Hold fire** or **On my shot**, or nobody has a shot, the order changes to **Watch guard**. Aim at sky or blocked terrain and the prompt explains why the squad cannot move there. **RB** still marks a target without ordering an attack.
 
-**Settings → Squad orders** lets you swap quick order and mark in the field, restore cycling with the D-pad, require explicit wheel confirmation, disable solo slow time, or adjust vibration. Vibration depends on the controller and browser. See the [controller design notes and playtest checklist](XBOX_COMMANDS.md).
+**Settings → Squad orders** lets you swap quick order and mark in the field, restore cycling with the D-pad, require explicit wheel confirmation or disable solo slow time. See the [controller design notes and playtest checklist](XBOX_COMMANDS.md).
 
 You can switch between controller and keyboard during a mission. If the active pad disconnects, solo play pauses. In co-op the field menu opens and the mission continues. Reconnect and press **Menu** to resume. If controller access is unavailable, open the game directly in a browser that supports the Gamepad API.
+
+## Sound and controller vibration
+
+Use **Settings → Sound → Weapon volume** to balance gunfire, impacts and handling against radio calls and the forest. **Master volume** controls the whole mix. If the browser starts silent with a gamepad, click the game or press a key once to enable audio.
+
+In **Settings → Input → Controller vibration**, select **Off**, **Light** (default) or **Strong**. Changing strength with the controller previews a carbine pulse. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
+
+Try **Motor Pool** with the four roles in one squad. Compare the K12's quick pulses, the M58's belt feed and the S90's bolt between shots. Turn as someone else fires to hear their position. Incoming rounds can crack past either ear before the distant report arrives. Glass, metal, wood, stone and dirt have different impact sounds. A nearby explosion can shake your controller even when a teammate fired the launcher.
 
 ## Play with one partner
 
@@ -163,7 +171,7 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
-For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor and a scripted rescue. Use `npm run benchmark -- --min-fps 30` for a real-time 60-second run of the packaged game.
+For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor and a scripted rescue. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/feedback-browser.mjs`. Use `npm run benchmark -- --min-fps 30` for a real-time 60-second run of the packaged game.
 
 For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. These checks use local connections without a public broker.
 

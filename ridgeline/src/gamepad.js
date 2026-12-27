@@ -69,13 +69,85 @@ export function padBindings(settings){
   return {quick:bumper?5:11,mark:bumper?11:5,quickKey:bumper?'RB':'Press RS',markKey:bumper?'Press RS':'RB'}
 }
 
-// Gamepad vibration is optional, can be denied, and can disappear mid-frame.
-export function pulse(pad,strength,confirm){
-  const motor=pad?.vibrationActuator
-  if(!motor?.playEffect||!['light','strong'].includes(strength))return
-  const scale=strength==='strong'?1:.45
+// Milliseconds, low-frequency motor, high-frequency motor, right trigger,
+// priority, optional time to soften into a low-frequency tail. Leave a
+// gap between automatic shots even at the K12's 15 Hz.
+const pulses={
+  select:[32,0,.34,0,0],confirm:[78,.39,.66,0,1],
+  carbine:[74,.69,.87,.73,3],lmg:[65,.83,.64,.84,3],
+  sniper:[174,1,.84,1,3,68],pdw:[37,.29,.69,.52,3],
+  grenade:[97,.78,.38,.67,3],rocket:[155,.85,.8,.85,3,66],heavyrocket:[212,1,.95,1,3,84],
+  place:[83,.54,.28,0,2],arm:[32,.06,.42,0,1],dry:[28,0,.37,.23,1],
+  remove:[39,.13,.43,0,1],seat:[69,.49,.63,0,2],bolt:[40,.16,.55,0,1],
+  draw:[37,.05,.31,0,1],stab:[96,.7,.43,0,3],
+  pass:[31,.22,.32,0,1],blast:[249,1,.46,0,4,92],
+  wound:[126,.79,.73,0,5,58],down:[254,.97,.55,0,5,100]
+}
+
+// Some browsers expose only a single pulse motor. Others expose triggers
+// but reject them on a particular connection (e.g. over Bluetooth).
+function drive(state,params,trigger=0){
+  const {motor}=state,token=state.token={}
+  const dual=()=>{
+    if(state.token!==token||performance.now()>=state.until)return
+    try{
+      const result=motor.playEffect?motor.playEffect('dual-rumble',params):
+        motor.pulse?.(Math.max(params.strongMagnitude,params.weakMagnitude),params.duration)
+      result?.catch?.(()=>{})
+    }catch{}
+  }
   try{
-    motor.playEffect('dual-rumble',{startDelay:0,duration:confirm?78:32,
-      strongMagnitude:confirm?.39*scale:0,weakMagnitude:(confirm?.66:.34)*scale})?.catch?.(()=>{})
+    if(trigger&&motor.effects?.includes('trigger-rumble')&&motor.playEffect){
+      motor.playEffect('trigger-rumble',{...params,leftTrigger:0,rightTrigger:trigger})
+        ?.then?.(result=>{if(result==='not-supported')dual()},dual)
+    }else dual()
+  }catch{dual()}
+}
+
+export function pulse(pad,strength,action,amount=1,state={},source){
+  if(!pad||pad.connected===false||!['light','strong'].includes(strength))return
+  const name=typeof action==='boolean'?(action?'confirm':'select'):action
+  if(!Object.hasOwn(pulses,name)||!Number.isFinite(amount)||amount<=0)return
+  const [length,low,high,trigger,rank,attack]=pulses[name],now=performance.now()
+  // Distant pressure must yield to the player's own trigger and nearby hits.
+  const blast=name==='blast',weight=Math.min(1,amount)
+  const priority=blast&&weight<.6?2:rank
+  if(state.until>now&&state.priority>priority)return
+  const scale=(strength==='strong'?1:.45)*weight
+  const duration=blast?Math.round(length*(.4+.6*weight)):length
+  try{
+    const motor=pad.vibrationActuator||pad.hapticActuators?.[0]
+    if(!motor)return
+    const startDelay=motor.playEffect?Math.round((source?.delay||0)*1000):0
+    // On Xbox the low and high motors sit in opposite grips. Lean towards
+    // the incoming side without losing the bass of a right-hand explosion.
+    const pan=motor.playEffect?source?.pan||0:0
+    const left=Math.max(0,-pan),right=Math.max(0,pan)
+    const strongMagnitude=scale*(low*(1-.47*right)+(1-low)*.13*left)
+    const weakMagnitude=scale*(high*(1-.56*left)+(1-high)*.23*right)
+    const tail=attack?{at:now+startDelay+attack,strong:strongMagnitude*.44,weak:weakMagnitude*.14}:null
+    Object.assign(state,{motor,tail,priority,until:now+startDelay+duration})
+    drive(state,{startDelay,duration,strongMagnitude,weakMagnitude},trigger*scale)
+  }catch{} // Unsupported or disconnected during the poll.
+}
+
+// Follow the same polling clock as the controller. No pending callbacks
+// survive pause, handoff, a stronger pulse or a disconnected controller.
+export function advancePulse(state,now=performance.now()){
+  const {tail}=state
+  if(!tail||now<tail.at)return
+  state.tail=null;state.priority=1
+  const duration=Math.floor(state.until-now)
+  if(duration>=16)drive(state,{startDelay:0,duration,strongMagnitude:tail.strong,weakMagnitude:tail.weak})
+}
+
+export function stopPulse(state){
+  const {motor,until}=state
+  state.token=state.motor=state.tail=null;state.until=0
+  if(!motor||until<=performance.now())return
+  try{
+    const result=motor.reset?motor.reset():motor.playEffect?
+      motor.playEffect('dual-rumble',{duration:0,startDelay:0,strongMagnitude:0,weakMagnitude:0}):motor.pulse?.(0,0)
+    result?.catch?.(()=>{})
   }catch{}
 }

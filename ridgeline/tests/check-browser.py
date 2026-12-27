@@ -12,6 +12,7 @@ def run(*cmd):
 run('node','build.mjs')
 run('node','build.mjs','--qa')
 run('node','tests/gamepad-browser.mjs')
+run('node','tests/feedback-browser.mjs')
 run('node','tests/sync-browser.mjs')
 run('node','tests/field-browser.mjs')
 run('node','tests/setup-browser.mjs')

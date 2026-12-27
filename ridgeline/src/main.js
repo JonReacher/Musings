@@ -12,6 +12,7 @@ import {applyCommand} from './commands.js'
 import {defaultGraphics,defaults,home,settings,bindPreferences,briefing,drawBrief,pause,debrief} from './menu.js'
 import {targeted,validLayout} from './orders.js'
 import {Sound} from './sound.js'
+import {WeaponFeedback} from './weapon-feedback.js'
 import {preload} from './landscape.js'
 import {Benchmark} from './benchmark.js'
 import {Diagnostics} from './diagnostics.js'
@@ -39,6 +40,7 @@ class GhostCommander {
     this.original=defaultMap();this.choice=0;this.group=0;this.side=0
     this.selected=0;this.pad=false;this.playtest=false;this.history=[]
     this.sound=new Sound(this);this.input=new Controls(this)
+    this.weapons=new WeaponFeedback(this)
     this.hud=new HUD(this,$('#hud'))
     this.last=performance.now();this.acc=0
     this.reloadMaps()
@@ -61,7 +63,9 @@ class GhostCommander {
     window.addEventListener('keydown',()=>this.sound.start(),{once:true})
     document.addEventListener('fullscreenchange',()=>{if(this.screen==='menu')this.show('menu')})
     document.addEventListener('visibilitychange',()=>{this.last=performance.now()})
-    window.addEventListener('pagehide',()=>this.net?.destroy())
+    window.addEventListener('pagehide',()=>{
+      this.input.stopRumble();this.weapons.reset();this.net?.destroy()
+    })
     this.bench=new Benchmark(this)
     this.gpu=new Diagnostics(this)
     this.show('menu')
@@ -89,6 +93,8 @@ class GhostCommander {
     if(this.choice>=this.library.length)this.choice=0
   }
   show(screen){
+    // Let the final report die away naturally under the after-action screen.
+    if(screen!=='game'&&screen!=='map'&&screen!=='debrief')this.weapons.reset()
     this.screen=screen;$('#app').dataset.screen=screen
     const layer=$('#screen');layer.innerHTML='';layer.scrollTop=0
     if(this.radial.active)this.radial.close()
@@ -185,12 +191,17 @@ class GhostCommander {
   shotTap(){
     if(this.input.tool)this.input.useTool()
     else if(this.input.zoom)this.command('tag',this.input.yaw,this.input.pitch)
-    else this.tapFire=true
+    else{
+      // One dry click on a fresh pull, never once per frame while held.
+      this.weapons.dry(this.sim.players[this.side])
+      this.tapFire=true
+    }
   }
   checkControl(){
     const p=this.sim.players[this.side]
     if(this.input.actor===p.id)return false
     this.radial.close();this.tapFire=false
+    this.weapons.reset()
     this.input.heading(p)
     this.view.kick=0;this.view.walk=0;this.view.aim=0;this.view.crouch=p.crouch?1:0
     this.hud.hit=0
@@ -216,6 +227,7 @@ class GhostCommander {
       const sim=new Mission(map,{coop,difficulty,squads})
       v.load(sim,side,this.settings)
       this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
+      this.weapons.reset()
       this.hud.reset();this.input.heading(sim.players[side])
       this.history=[];this.show('game');this.last=performance.now()
     }catch(e){console.error(e);toast(e.message.includes('WebGL')?'WebGL 2 is unavailable. Enable hardware acceleration and reopen the game.':e.message,7500)}
@@ -278,10 +290,12 @@ class GhostCommander {
     const events=sim.events.splice(0)
     for(const e of events){
       this.view.event(e);this.sound.event(e)
+      if(active&&!this.waiting)this.weapons.event(e)
       if(this.pad&&(e.side===this.side||e.side===-1)&&(e.type==='order'||e.type==='ping'))this.input.rumble(true)
       this.hud.event(e)
       if(this.screen==='map'&&e.type==='msg'&&(e.side===-1||e.side===this.side))this.mapUI.feedback(e.text)
     }
+    if(active&&!this.waiting)this.weapons.frame(sim.players[this.side],this.radial.slow?dt*.25:dt)
     if(this.screen==='map')this.mapUI.frame(dt)
     let job
     if(this.screen==='game'){

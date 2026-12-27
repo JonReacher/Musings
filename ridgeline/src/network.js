@@ -28,6 +28,7 @@ const refusals={
 const pad=(x,n=4)=>String(x).padStart(n,'0')
 const now=()=>performance.now()
 const num=(v,a,b,d=0)=>Number.isFinite(v)?clamp(v,a,b):d
+const eventPoint=(p,limit=500)=>[p?.x,p?.y,p?.z].every(v=>Number.isFinite(v)&&Math.abs(v)<limit)
 const oneOf=(v,choices,d)=>typeof v==='string'&&Object.hasOwn(choices,v)?v:d
 const letterCode=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),byte=>ALPHABET[byte&31]).join('')
 export const inviteCode=()=>{let code;do{code=letterCode(8)}while(code[0]==='Z');return code}
@@ -231,7 +232,7 @@ function readOrders(raw){
 export class Replica {
   constructor(sim){
     this.sim=sim;this.seq=0;this.pending=[];this.targets=[];this.age=0;this.shotAt=-Infinity;this.initial=true
-    this.predictedShots=[]
+    this.predictedShots=[];this.confirmedShots=0
     this.correction={x:0,z:0}
   }
   predict(i,dt){
@@ -254,7 +255,10 @@ export class Replica {
       for(const k of ['flash','hit','cool','reload','melee','toolCool'])if(u[k]>0)u[k]=u[k]<=dt+1e-8?0:u[k]-dt
     }
     this.age+=dt
-    if(p.hp>0&&p.ammo>0&&!p.zoom&&!p.melee&&!p.vault&&p.reload<=0&&p.cool<=0&&local.fire&&this.age-this.shotAt+1e-8>=weaponFor(p).cool){
+    // Reserve each audible round until the host supplies a new ammo count.
+    // Shot events can arrive a tick before the corresponding snapshot.
+    const roundsLeft=p.ammo-this.predictedShots.length-this.confirmedShots
+    if(p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&p.reload<=0&&p.cool<=0&&local.fire&&this.age-this.shotAt+1e-8>=weaponFor(p).cool){
       // Recoil and audio happen now. Only server hits, damage and ammo are accepted.
       this.shotAt=this.age
       this.predictedShots.push(local.seq)
@@ -316,6 +320,7 @@ export class Replica {
     })
     this.pending=this.pending.filter(item=>item.input.seq>data.ack)
     this.predictedShots=this.predictedShots.filter(seq=>seq>data.ack)
+    this.confirmedShots=0
     for(const u of sim.units){
       const [x,z,yaw,hp,b,moving,known,alert,flash,hit,target,rescue,pitch,ammo,reserve,reload,cool,hurt,revive,down,
         ,reviver,zoom,melee,lift,,charges,toolCool,sx,sz,ex,ez,peak,elapsed]=data.units[u.id]
@@ -907,7 +912,7 @@ export class Online {
   receiveEvent(e,ack){
     const sim=this.app.sim
     if(!sim||!e||typeof e.type!=='string')return
-    if(!['shot','impact','damage','reload','msg','order','arrive','alarm','rescue','revive','ping','tool','blast'].includes(e.type))return
+    if(!['shot','impact','pass','damage','reload','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed'].includes(e.type))return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
     if(e.type==='tool'||e.type==='blast'){
       const owner=sim.units[e.id]
@@ -915,18 +920,23 @@ export class Online {
       const tool=KITS[owner.kit].tool
       const vehicle=e.type==='blast'&&typeof e.kind==='string'&&Object.hasOwn(VEHICLES,e.kind)
       if(vehicle?!TOOLS[tool].vehicleDamage:e.kind!==tool)return
-      if(e.type==='blast'&&(tool!=='mine'&&!launchesShell(tool)||
-        ![e.x,e.y,e.z].every(v=>Number.isFinite(v)&&Math.abs(v)<300)))return
+      if(e.type==='blast'&&(tool!=='mine'&&!launchesShell(tool)||!eventPoint(e,300)))return
     }
     if(e.type==='msg'&&(typeof e.text!=='string'||e.text.length>240))return
     if(e.type==='order'&&!oneOf(e.cmd,actions,null))return
-    if(e.type==='impact'&&(!sim.units[e.id]||![e.start,e.end].every(p=>[p?.x,p?.y,p?.z].every(Number.isFinite))))return
+    if(e.type==='pass'&&(e.side!==1||e.id!==sim.players[1]?.id||!eventPoint(e,300)))return
+    if(e.type==='armed'&&(KITS[sim.units[e.id]?.kit]?.tool!=='mine'||!eventPoint(e,300)))return
+    if(e.type==='impact'&&(!sim.units[e.id]||e.material!=null&&typeof e.material!=='string'||
+      !eventPoint(e.start)||!eventPoint(e.end)))return
     if(e.type==='shot'){
-      if(!sim.units[e.id])return
+      if(!sim.units[e.id]||e.start!=null&&!eventPoint(e.start)||e.yaw!=null&&!Number.isFinite(e.yaw))return
       const predicted=this.replica.predictedShots
-      if(e.id===sim.players[1].id&&Number.isSafeInteger(ack)&&predicted[0]<=ack){
-        predicted.shift()
-        return
+      if(e.id===sim.players[1].id){
+        this.replica.confirmedShots++
+        if(Number.isSafeInteger(ack)&&predicted[0]<=ack){
+          predicted.shift()
+          return
+        }
       }
     }
     if(sim.events.length<128)sim.events.push(e)
