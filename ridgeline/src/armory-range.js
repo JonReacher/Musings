@@ -32,6 +32,12 @@ const layout=(w,pending)=>`<header>
     <span></span><div><b></b><em></em></div>
     <div class="range-track"><i></i></div>
     <small></small>
+    <dl class="range-flight">
+      <dt>Muzzle</dt><dd>${w.speed} m/s</dd>
+      <dt>Zero</dt><dd>${w.zero} m</dd>
+      <dt>Flight</dt><dd data-flight></dd>
+      <dt>Impact</dt><dd data-impact></dd>
+    </dl>
   </div>
 </div>
 <footer>
@@ -126,6 +132,9 @@ export class ArmoryRange{
     for(const [i,btn] of this.root.querySelectorAll('.range-stations button').entries())
       btn.setAttribute('aria-pressed',String(i===this.sim.station))
     this.el('[data-range=crouch]').setAttribute('aria-pressed',String(this.p.crouch))
+    const {time,height}=this.sim.center,cm=Math.round(height*1000)/10
+    this.el('[data-flight]').textContent=Math.round(time*1000)+' ms'
+    this.el('[data-impact]').textContent=cm===0?'On zero':Math.abs(cm)+' cm '+(cm<0?'low':'high')
     this.aiming=null
     const power=this.el('[data-range=power]')
     if(power)power.lastChild.textContent=' '+(this.low?this.spec.sight.low:this.spec.power)+'×'
@@ -253,7 +262,7 @@ export class ArmoryRange{
     r.finish()
     const c=r.ctx,x=this.w/2,y=this.h/2
     if(ready&&(w.light||w.laser))railLight(c,x,y,this,w,sim.distance)
-    if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance)
+    if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance,Infinity)
     else if(ready&&this.aim>.95&&rig.red.visible)reflex(c,x,y,this.h,w)
     else if(this.aim<.9)crosshair(c,x,y,w,p,this,ready&&w.laser&&sim.distance<54)
     this.status(aim)

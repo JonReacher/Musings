@@ -60,7 +60,7 @@ export function home(app){
   </div>
   ${app.graphicsTrial?graphicsPreview(app.settings):
     `<div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>`}
-  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.7</div></footer>`
+  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.7.1</div></footer>`
 }
 export function hints(pad){
   return `<div class="hint">${pad?key('D-pad'):key('↑')+key('↓')} Navigate</div><div class="hint">${key(pad?'A':'Enter')} Select</div><button class="hint" data-do="controls">${key(pad?'Y':'F1')} Controls</button>`
@@ -175,13 +175,13 @@ export function settings(app,controls=false){
       <p><b>Sync shots.</b> Hold ${key('Right click','LT')} to aim down sights, then press ${key('Z','LS')} on a guard. Each red number pairs a rifle with a guard. Mark up to four. Your next shot releases all clear rifles. Press again to remove an ID.</p>
       <p><b>Plan a route.</b> Open the map with ${key('Tab','View')}. Move the cursor with ${key('Mouse','RS')} and add up to six stops with ${key('X')}. Select <b>Recon point</b> to scan for six seconds or keep watch at the final stop. Scouts report sightings and defend themselves.</p>
       <p>Use ${key('Q','Y')} for <b>Engagement</b>. Set a travel fire rule with ${key('Enter','A')}. Return to <b>Movement</b> and select <b>Move route</b> to start, or stage the route with ${key('V','RB')}. Use ${key('G','Hold Y')} in the field to execute.</p>
-      <p>Use <b>Watch sector</b> to cover a crossing and have Recon tag guards. <b>Suppress</b> pins enemies. Engineers may fire rockets at marked vehicles or grenades at visible guards if allies are clear. Switch to a soldier carrying mines to place one. Only guards trigger mines. All blasts can hurt your squad.</p>
-      <p><b>Assault</b> keeps the pair advancing under fire. Lead moving targets and allow for bullet drop.</p>
+      <p>Use <b>Watch sector</b> to cover a crossing. Switch to Recon to mark guards with the spotting scope. <b>Suppress</b> pins enemies. Engineers may fire rockets at marked vehicles or grenades at visible guards if allies are clear. Switch to a soldier carrying mines to place one. Only guards trigger mines. All blasts can hurt your squad.</p>
+      <p><b>Assault</b> keeps the pair advancing under fire. Lead moving targets. Check your sight zero and bullet drop in Armory → Test fire.</p>
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
       <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your squad starts on <b>Return fire</b>. Use <b>Hold fire</b> for a quiet approach.</p>
       <p>Switch to a standing squadmate with ${key('Z without aim','Tap Y')}. Your previous soldier takes their place in the pair.</p>
-      <p>Soldiers have 60 HP. Friendly fire counts. Headshots kill guards and down friendlies. Hold ${key('E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
-      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. ${app.map?.intel?'Mark sentries before moving a pair across the plaza.':'If the scout is threatened, suppress or stop the marked guard and move to cover.'}</p>
+      <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${key('E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
+      <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. ${app.map?.intel?'Mark sentries before moving a pair across the plaza.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
       <p>Adjust stick sensitivity and the dead zone in Settings.</p>
       <p class="keyboard-key">Click the game to capture the pointer. If blocked, drag to look and tap to fire, or use the arrow keys and Enter. Press L to retry capture.</p>
       </section>

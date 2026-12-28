@@ -319,6 +319,8 @@ try{
     g.start(map)
     g.input.yaw=0;g.input.pitch=-.12
     g.input.optics(true);await tick()
+    const unmarked=labels.some(t=>t.includes('AK-47'))
+    await tick([7])
     const intel=labels.some(t=>t.includes('AK-47'))
     g.input.optics(false);await tick()
     effects.length=heard.length=0
@@ -333,8 +335,9 @@ try{
     const out=heard.map(c=>c[0])
     await tick([],4)
     const seated=heard.map(c=>c[0])
-    return {intel,drawn,knife,blows,out,seated}
+    return {unmarked,intel,drawn,knife,blows,out,seated}
   },encounter)
+  assert(!handling.unmarked)
   assert(handling.intel)
   assert.deepEqual(handling.drawn,['draw','swipe'])
   assert.deepEqual(handling.knife,['draw','swipe','stab','cloth'])

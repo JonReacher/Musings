@@ -2,10 +2,10 @@
 // Headless field test. Only the normal inputs and orders drive the simulation.
 import assert from 'node:assert/strict'
 import {bearing,checkMission,clamp,diff,dist,pos} from '../src/world.js'
-import {focusShot,LEVELS,Mission,neutral,seesGuard,up} from '../src/sim.js'
+import {focusShot,LEVELS,Mission,neutral,seesGuard,eye,up} from '../src/sim.js'
 import {applyCommand} from '../src/commands.js'
 import {clearShot,downed} from '../src/combat.js'
-import {GRAVITY} from '../src/ballistics.js'
+import {aimPitch,trajectoryAt} from '../src/trajectory.js'
 import {weaponFor} from '../src/kits.js'
 import {siestaMap} from '../src/siesta.js'
 
@@ -75,10 +75,13 @@ function cover(g){
       seesGuard(w,p,u)&&s.squads[0].some(a=>a.hp&&!a.cool&&!a.reload&&focusShot(w,a,u)&&clearShot(s,a,u,up(u))))
     for(const mark of marks.slice(0,3))assert(applyCommand(s,0,'identify',[0,null,mark]))
   }
-  const t=dist(p,g)/weaponFor(p).speed
+  const t=trajectoryAt(weaponFor(p),dist(p,g)).time
   const aim=pos(g.x+(g.x-g.previous.x)*t/dt,g.z+(g.z-g.previous.z)*t/dt)
   const delta=diff(bearing(p,aim),p.yaw),yaw=p.yaw+clamp(delta,-5*dt,5*dt)
-  const pitch=Math.atan2(up(g)-up(p)+GRAVITY*t*t/2,dist(p,aim))
+  // The Mk 13 can take an exposed chest. Allow for the sight offset and
+  // hold on the head only when the upper torso is behind cover.
+  const chest=w.visible(p,g,eye(p),eye(g)-.32)&&clearShot(s,p,g,up(g)-.32)
+  const pitch=aimPitch(weaponFor(p),dist(p,aim),up(g)-(chest?.32:0)-up(p))
   tick({yaw,pitch,aim:true,fire:Math.abs(delta)<.01})
 }
 

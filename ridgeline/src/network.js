@@ -16,7 +16,8 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-const VERSION=7,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+// Older hosts also send automatic reveals in the manual mark timer.
+const VERSION=8,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
 const selectedMap=app=>app.choice==='siesta'?app.siesta:app.library[app.choice]

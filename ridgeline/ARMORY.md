@@ -44,11 +44,13 @@ Press **T** while browsing or inspecting a primary or sidearm. On Xbox, press **
 
 The bench holds the aim on the centre of the card. The range uses the mission’s sight picture, fire modes, dispersion, reloads and weapon sounds. Reserve ammunition is unlimited. Changing targets or pressing **New card** clears the paper and repeats the same spread sequence, so you can compare groups after changing one fitting. **On paper** counts shots that hit the card. Each shotgun shell counts once even when several pellets leave marks.
 
+The panel shows muzzle velocity, sight zero, flight time and the expected centre of the group relative to your point of aim. **On zero** means the group centres on the crosshair. A shot can land below the card at longer distances. Try a braced M107A1 at 100 m and 200 m, then compare the M17 at the same stations.
+
 | Range action | Mouse and keyboard | Xbox |
 | --- | --- | --- |
 | Fire | Left click or Space | RT |
 | Aim through the sight | Hold right mouse or toggle with A | Hold LT |
-| Move the target between 8, 25 and 75 m | ← / → or select the distance | D-pad left / right |
+| Move the target between 8, 25, 75, 100 and 200 m | ← / → or select the distance | D-pad left / right |
 | Change optic power | N or scroll | D-pad up |
 | Crouch or brace a bipod | C | Click left stick |
 | Reload | R | X |
@@ -117,10 +119,12 @@ The Armory filters this list for the current platform. Parts in a paired optic s
 
 ### Read the comparison
 
-The names and models draw on modern military equipment. **All stats are game balance values** tuned for Ghost Commander’s 60 HP soldiers. Real-world test figures can differ.
+The [flight model](src/trajectory.js) uses a representative load per calibre and a muzzle velocity for each firearm. It simulates gravity and speed-dependent air resistance in still air. Sights sit 6 cm above the bore on long guns and 2.5 cm on pistols. The game sets a fixed zero for each weapon. Magnification changes the field of view and leaves the zero in place.
+
+The same round can hit harder up close than at a distance. Damage scales with the square root of the remaining energy, tuned for 60 HP. Relative to a chest hit, a head hit does 3× damage, an abdominal hit 0.8× and a leg hit 0.45×. Each pellet gets its own flight and impact. The simulation uses simplified hit volumes. It does not model wound anatomy, wind, armour penetration or ricochets.
 
 - **Green** marks a favorable change and **red** a tradeoff. Check the **vs** label for the comparison target. After equipping, it shows the previous choice.
-- **Close damage** applies through 8 m. **Min damage** applies once the weapon reaches its falloff distance. Shotgun totals assume every pellet hits.
+- **DMG 10 m** and **DMG 100 m** show chest damage at those two distances. The curve continues beyond 100 m. Shotgun totals assume every pellet hits the chest.
 - **Handling** measures aim speed. Higher is faster. Lower **recoil** means less kick. Lower **spread** means a tighter pattern. Moving and braced values multiply spread.
 - **Noise** is the in-game sound radius in metres. **Flash** measures muzzle flash relative to a plain muzzle. Suppressed shots can still attract nearby guards.
 - **Capacity** counts loaded rounds. A larger magazine leaves the reserve unchanged. **Reload** gives seconds for a full reload, except on the M1014 where the display reads **Per shell**.
@@ -163,7 +167,7 @@ Variable sights use two power settings. Scroll up for high power and down for lo
 
 ## Enemy intel
 
-Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, falloff distance, capacity, reload and suppression. The same patrol assignments appear for both players.
+Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, muzzle velocity, capacity, reload and suppression. The same patrol assignments appear for both players.
 
 | Patrol firearm | Role | Recognition cue |
 | --- | --- | --- |
