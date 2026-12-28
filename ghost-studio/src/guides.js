@@ -1,0 +1,158 @@
+// Project editor-only handles onto the live camera. Nothing here is part of
+// the exported geometry. Measurements and hit targets use CSS pixels.
+import {ALPHA,BRAVO,FOE,GOLD} from '../../ridgeline/src/cartography.js'
+import {cursorAt,gridName,objectAt} from '../../ridgeline/src/editor-state.js'
+import {actors,BOUND,dist,fieldTypes,item,pos,singles,size,TAU} from '../../ridgeline/src/world.js'
+import {EXFIL} from '../../ridgeline/src/sim.js'
+
+const colors={alpha:ALPHA,bravo:BRAVO,prisoner:GOLD,extract:ALPHA,guard:FOE,patrol:FOE}
+const names={alpha:'ALPHA',bravo:'BRAVO',prisoner:'PRISONER',extract:'EXTRACT'}
+const ink='#101b1a'
+const loop=[[-1,-1],[1,-1],[1,1],[-1,1]]
+const rim=loop.map(([x,z])=>pos(x*BOUND,z*BOUND))
+
+export function guides(view,ed){
+  const c=view.ctx,{map,sel,tool}=ed,chosen=objectAt(map,sel)
+  const drag=ed.drag?.type==='move'&&ed.drag.moved?ed.drag:null
+  const placing=tool!=='select'&&tool!=='erase'
+  const p=drag?drag.to:ed.cursor&&placing?cursorAt(ed.cursor,ed.snap):ed.cursor
+  const hovered=!ed.drag&&ed.cursor?.picked
+  view.pins=[]
+  const readout=document.getElementById('ed-pos')
+  const report=p?`${gridName(p)}   ${+p.x.toFixed(1)} / ${+p.z.toFixed(1)} m   ↑ ${+view.height(p.x,p.z).toFixed(1)} m`:'160 × 160 m'
+  if(readout.textContent!==report)readout.textContent=report
+  c.save()
+  c.lineJoin='round';c.lineCap='round'
+  function stroke(color,width=1.6,dash=[]){
+    c.setLineDash(dash)
+    c.strokeStyle='#06110e99';c.lineWidth=width+1.8;c.stroke()
+    c.strokeStyle=color;c.lineWidth=width;c.stroke()
+    c.setLineDash([])
+  }
+  function line(points,color,width=1.5,dash=[],fill=null){
+    c.beginPath()
+    let start=true
+    for(const a of points){
+      if(!a){start=true;continue}
+      if(start)c.moveTo(a.x,a.y)
+      else c.lineTo(a.x,a.y)
+      start=false
+    }
+    if(fill&&points.every(Boolean)){c.fillStyle=fill;c.fill()}
+    stroke(color,width,dash)
+  }
+  function path(points,color,width,dash){
+    const samples=[]
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],steps=Math.max(1,Math.ceil(dist(a,b)/2))
+      for(let j=0;j<steps;j++)samples.push(view.project(pos(a.x+(b.x-a.x)*j/steps,a.z+(b.z-a.z)*j/steps)))
+    }
+    samples.push(view.project(points.at(-1)))
+    line(samples,color,width,dash)
+  }
+  function dot(a,color,r=4,fill=ink){
+    if(!a)return
+    c.beginPath();c.arc(a.x,a.y,r,0,TAU)
+    c.fillStyle=fill;c.fill();stroke(color,1.6)
+  }
+  function pin(a,sel,r,required=false){
+    if(a&&sel.index!==-1)view.pins.push({left:a.x-r,right:a.x+r,top:a.y-r,bottom:a.y+r,sel,required})
+  }
+  function ring(o,r,color){
+    const points=Array.from({length:41},(_,i)=>view.project(pos(o.x+r*Math.cos(i*TAU/40),o.z+r*Math.sin(i*TAU/40))))
+    line(points,color,1.5,[],color+'20')
+  }
+  function flag(o,index){
+    const a=view.project(o)
+    if(!a)return
+    const color=colors[o.k],label=names[o.k]
+    const active=sel?.index===index||hovered?.index===index
+    if(o.k==='extract')ring(o,EXFIL,color)
+    c.font='600 13px Condensed';c.textBaseline='middle';c.textAlign='center'
+    const w=Math.ceil(c.measureText(label).width)+15,x=Math.round(a.x-w/2),y=Math.round(a.y-37)
+    line([a,{x:a.x,y:y+19}],color)
+    dot(a,color,3,active?color:ink)
+    c.fillStyle=active?color:'#0b1818ee';c.fillRect(x,y,w,20)
+    c.strokeStyle=color;c.lineWidth=1.25;c.strokeRect(x+.5,y+.5,w-1,19)
+    c.fillStyle=active?ink:color;c.fillText(label,x+w/2,y+10)
+    view.pins.push({left:x,right:x+w,top:y,bottom:y+20,sel:{index},required:true})
+    pin(a,{index},8,true)
+  }
+  function guard(o,index){
+    const a=view.project(o)
+    const active=sel?.index===index||hovered?.index===index
+    const color=active?GOLD:FOE
+    if(o.to){
+      path([o,o.to],color,1.25,[4,5])
+      const end=view.project(o.to)
+      dot(end,color,active?5:3);pin(end,{index,end:true},7)
+    }
+    if(!a)return
+    const dir=o.to?Math.atan2(o.to.x-o.x,o.z-o.to.z):o.r*Math.PI/2
+    const angle=dir+view.pose.yaw
+    c.save();c.translate(a.x,a.y)
+    c.rotate(Math.atan2(Math.sin(angle),Math.cos(angle)*Math.sin(view.pose.tilt)))
+    c.beginPath();c.moveTo(0,-8);c.lineTo(6,6);c.lineTo(0,4);c.lineTo(-6,6);c.closePath()
+    c.fillStyle=color;c.fill()
+    c.strokeStyle=ink;c.lineWidth=1.6;c.stroke();c.restore()
+    pin(a,{index},9)
+  }
+  function footprint(o,color,dash=[]){
+    if(!o?.k)return
+    if(actors.includes(o.k)){
+      guard(o,-1)
+      if(!o.to){
+        const yaw=o.r*TAU/4
+        path([o,pos(o.x+Math.sin(yaw)*6,o.z-Math.cos(yaw)*6)],color,2)
+      }
+      return
+    }
+    if(singles.includes(o.k)||o.k==='road'){
+      if(o.k==='extract')ring(o,EXFIL,color)
+      dot(view.project(o),color,6)
+      return
+    }
+    const {w,d,h}=size(o)
+    const y=view.height(o.x,o.z)
+    const bottom=loop.map(([x,z])=>pos(o.x+x*w/2,o.z+z*d/2))
+    const base=bottom.map(q=>view.project(q,y))
+    const top=bottom.map(q=>view.project(q,y+h))
+    line([...base,base[0]],color,1.7,dash,color+'2a')
+    if(h>0){
+      line([...top,top[0]],color,1.25,dash)
+      for(let j=0;j<4;j++)line([base[j],top[j]],color,1,dash)
+    }
+    dot(view.project(o),color,3)
+  }
+
+  path([...rim,rim[0]],'#ffcf80a8',1.4,[8,7])
+  if(sel?.line!=null){
+    const road=map.roads[sel.line]
+    path(road,GOLD,2.5)
+    if(sel.segment!=null)path(road.slice(sel.segment-1,sel.segment+1),'#ffffff',2.8)
+    for(const [node,q] of road.entries()){
+      const a=view.project(q)
+      dot(a,GOLD,5,node===sel.node?GOLD:ink);pin(a,{line:sel.line,node},8)
+    }
+    if(drag)path([road[sel.node-1],p,road[sel.node+1]].filter(Boolean),'#fff',2,[5,3])
+  }
+  if(view.markers){
+    for(const [i,o] of map.items.entries())if(actors.includes(o.k))guard(o,i)
+    for(const [i,o] of map.items.entries())if(singles.includes(o.k))flag(o,i)
+  }
+  if(hovered&&hovered.index!==sel?.index){
+    const o=objectAt(map,hovered)
+    if(o&&fieldTypes[o.k][3])footprint(o,tool==='erase'?FOE:'#d4f2ee',[4,4])
+  }
+  if(chosen?.k)footprint(chosen,GOLD)
+  if(ed.draft){
+    dot(view.project(ed.draft),GOLD)
+    if(p)path([ed.draft,p],GOLD,1.8,[4,4])
+  }
+  if(drag&&chosen?.to)path([sel.end?chosen:chosen.to,p],GOLD,2,[4,4])
+  if(drag&&chosen?.k&&!sel.end)footprint({...chosen,...p},'#ffffff',[5,4])
+  else if(p&&placing)footprint(item(tool,p.x,p.z,ed.rotation,ed.scale),GOLD,[5,4])
+  if(ed.drag?.points)for(const point of ed.drag.points)dot(view.project(point),ALPHA)
+  if(ed.breakpoint)dot(view.project(ed.breakpoint),FOE,14,'#ef563639')
+  c.restore()
+}

@@ -104,3 +104,49 @@
   .ed-inspector{order:0}
   .ed-library .ed-tools .ed-tool{padding:0 .6rem;gap:.55rem}
 }
+
+/* The map retains its square scale. The lens uses the full centre column. */
+.ed-modes,.ed-modes button{display:flex;align-items:center;justify-content:center}
+.ed-modes button{height:35px;gap:6px;background:#14201ee6;border:1px solid var(--line2);padding:0 12px;font:600 1.02rem var(--cond);text-transform:uppercase;letter-spacing:.04em}
+.ed-modes button+button{margin-left:-1px}
+.ed-modes button:hover{background:#3a4844}
+.ed-modes [aria-pressed=true]{background:#b5d7c926;color:var(--sea);border-color:#79e8bfa1;z-index:1}
+.ed-workspace.ed-3d{width:100%;height:100%;min-height:0;align-self:stretch}
+.ed-3d .chart-wrap{aspect-ratio:auto;min-height:0;flex:1;background:#18201d}
+.ed-perspective,.ed-perspective canvas{position:absolute;inset:0;touch-action:none}
+#ed-overlay{cursor:crosshair;outline:0}
+#ed-overlay[data-mode=select]{cursor:grab}
+#ed-overlay[data-mode=erase]{cursor:cell}
+#ed-overlay[data-hover=move]{cursor:move}
+#ed-overlay.ed-panning{cursor:grabbing}
+.ed-view-controls{position:absolute;right:13px;top:13px;display:grid;gap:6px}
+.ed-view-controls button{background:#0c1818eb;border:1px solid #d0e6e361;display:grid;justify-items:center;place-content:center;min-width:38px;min-height:36px;border-radius:2px;color:var(--ink);padding:4px}
+.ed-view-controls button:hover{background:#101917}
+.ed-view-controls span{font:600 .78rem var(--cond);color:var(--warm)}
+.ed-view-controls [aria-pressed=true]{color:var(--sea)}
+.ed-view-controls [aria-pressed=true] .slash{display:none}
+@media(max-width:1200px),(max-height:735px){
+  .ed-modes button{padding:0 8px}
+  .ed-snap{padding:0 .5rem}
+  .ed-snap svg{display:none}
+}
+@media(max-width:1040px),(max-height:690px){
+  .ed-map-tools{gap:4px}
+  .ed-map-tools .row{gap:3px}
+  .ed-map-tools .iconBtn{width:31px}
+  .ed-modes button{padding:0 7px;font-size:.93rem}
+  .ed-modes button svg{display:none}
+  .ed-zoom{min-width:46px;padding:0 .1rem}
+}
+@media(max-width:896px),(max-height:574px){
+  .ed-workspace.ed-3d{height:calc(var(--ed-map-size) + 78px)}
+}
+@media(max-width:700px){
+  .ed-workspace.ed-3d{height:min(105vw,540px)}
+}
+@media(max-width:405px),(max-height:590px){
+  .ed-map-tools .iconBtn{width:28px}
+  .ed-modes button{padding:0 6px}
+  .ed-snap{padding:0 .21rem;font-size:.69rem}
+}
+.ed-perspective:not([data-ready])::after{content:'Building 3D view…';position:absolute;inset:0;display:grid;place-items:center;background:#111c1b;color:#c2d8cd;font:400 .94rem var(--mono);pointer-events:none}
