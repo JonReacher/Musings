@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {TAU,alpine,heightRows,size} from './world.js'
+import {TAU,alpine,edgeDist,heightRows,size} from './world.js'
 import {makeTexture} from './mesh.js'
 import {lighting} from './light.js'
 import {direction} from './sun.js'
@@ -23,6 +23,29 @@ export function slopeLight(terrain=alpine){
   return light
 }
 
+// Siesta's texels are wider than a tire. Store distance from the road
+// centre and reconstruct the narrow tracks *after* filtering. A maximum
+// combines connecting segments without double-darkening the junction.
+export function bakeRoads(pixels,w,span,roads){
+  const step=span/w,origin=(step-span)/2
+  const lo=v=>Math.max(0,Math.ceil((v-3.4-origin)/step))
+  const hi=v=>Math.min(w-1,Math.floor((v+3.4-origin)/step))
+  for(const line of roads)for(let j=1;j<line.length;j++){
+    const a=line[j-1],b=line[j]
+    const x0=lo(Math.min(a.x,b.x)),x1=hi(Math.max(a.x,b.x))
+    const z0=lo(Math.min(a.z,b.z)),z1=hi(Math.max(a.z,b.z))
+    for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+      // A slight drift in both wheel paths. Use world coordinates so
+      // there is no seam where two roads share a bend or fork.
+      const u=origin+x*step,v=origin+z*step
+      const dx=.105*Math.sin(.47*v+.23*u)+.045*Math.sin(v*1.6-u)
+      const dz=.1*Math.sin(.55*u-.18*v)+.042*Math.sin(u*1.4+v)
+      const d=edgeDist(a,b,u+dx,v+dz),i=(z*w+x)*4
+      pixels[i]=Math.max(pixels[i],255*(1-d/3.2))
+    }
+  }
+}
+
 // Shared light and trail mask. Baked once per generated, edited or loaded map.
 // R = road coverage and rutting. G = low-end sun proxy. B = local contact AO.
 export function groundMask(map,poles=[]){
@@ -37,7 +60,7 @@ export function groundMask(map,poles=[]){
       return g
     }
     const road=make(),shade=make(true),ao=make(true)
-    for(const line of map.roads){
+    if(!terrain.arid)for(const line of map.roads){
       road.beginPath()
       for(const p of line)road.lineTo(p.x,p.z)
       for(const [width,v] of [[6.75,.08],[5.35,.18],[4.78,.32],[4.18,.61],[3.76,.79],[3.33,.94],[2.35,.84],[1.81,.69],[1.03,.54],[.42,.48]]){
@@ -110,6 +133,7 @@ export function groundMask(map,poles=[]){
       return ctx.getImageData(0,0,w,w)
     }
     const combined=read(road,1.0),pixels=combined.data
+    if(terrain.arid)bakeRoads(pixels,w,span,map.roads)
     const sun=read(shade,1.45).data,contact=read(ao,1.3).data
     const slope=slopeLight(terrain)
     for(let y=0,i=0;y<w;y++)for(let x=0;x<w;x++,i+=4){
@@ -145,6 +169,15 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
       }`,
     fragmentShader:lighting+`
       uniform sampler2D ground;
+      // Two shallow, compacted channels 1.7 m apart, with loose earth
+      // on the lips. Fade the small relief as it falls below a pixel.
+      float rut(float profile,float grain){
+        float width=fwidth(profile);
+        float offset=abs(profile-.735);
+        float groove=1.-smoothstep(.008,.088,offset);
+        float lip=1.-smoothstep(.0,.049,abs(offset-.081));
+        return (.18*groove-.048*lip)*(1.+.58*grain)*(1.-smoothstep(.05,.23,width));
+      }
       void main(){
         vec2 uv=wp.xz;
         vec3 ray=cameraPosition-wp;
@@ -162,7 +195,9 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         vec3 patchNoise=texture2D(grainTex,uv*.0031).rgb-.5;
         vec2 path=(uv+.19*patchNoise.xy+.08*scatter.xy)/groundSpan+.5;
         vec3 mask=textureGrad(shadowTex,path,dx/groundSpan,dy/groundSpan).rgb;
-        float wear=mask.r+.18*patchNoise.x+.21*scatter.z;
+        float track=rut(mask.r,patchNoise.y+scatter.z);
+        float road=groundSpan>200.?smoothstep(.21,.54,mask.r):mask.r;
+        float wear=road+.18*patchNoise.x+.21*scatter.z;
         float tread=smoothstep(.37,.87,wear);
         float roots=1.-smoothstep(.22,.96,mask.b);
         float verge=smoothstep(.135,.68,wear);
@@ -200,26 +235,29 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
           color=mix(color,dirt,tread*.81);
           grit=mix(grit,bump.xy*2.-1.,tread);
           cavity=mix(cavity,.25+.98*bump.b,tread);
-          // The red profile peaks in two wheel ruts. A short difference
-          // along the sun gives the opposing lips light and shade.
-          float toward=textureGrad(shadowTex,path+lightDir.xz*.001,dx/groundSpan,dy/groundSpan).r;
-          bank=(toward-mask.r)*.52*verge*sat(5.*tread);
+          // A short difference along the sun lights the opposing banks.
+          float reach=groundSpan>200.?.19/groundSpan:.001;
+          float toward=textureGrad(shadowTex,path+lightDir.xz*reach,dx/groundSpan,dy/groundSpan).r;
+          bank=groundSpan>200.?(mask.r-toward)*clamp((mask.r-.735)*24.,-1.,1.)*1.9*(1.-smoothstep(.04,.14,abs(mask.r-.735)))
+                              :(toward-mask.r)*.52*verge*sat(5.*tread);
         }
         vec3 n=normalize(geom+vec3(grit.x,0.,grit.y)*detail);
         float nl=max(0.,dot(n,lightDir)+bank);
         float vis=nl>0.?sunlight(wp,geom):0.;
         if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.26+.74*mask.b)*cavity;
-        if(groundSpan>200.)color=mix(color,color*vec3(1.34,1.23,1.1),mask.r);
+        if(groundSpan>200.)color*=mix(vec3(1.),vec3(1.55,1.37,1.12)*(1.-track),road);
         color*=1.-.37*smoothstep(73.,132.,d);
         vec3 albedo=linearize(color);
         float sheen=.004+fifth(max(0.,dot(-v,lightDir)))*mix(.021,.055,tread);
         vec3 light=(albedo+.004)*skyIrradiance(n)*ao+(albedo+sheen)*(nl*vis)*sunColor;
         #else
-        vec2 trail=uv+scatter.xy*.35+big.xy*.58;
+        vec2 trail=uv+(groundSpan>200.?scatter.xy*.07+big.xy*.25:scatter.xy*.35+big.xy*.58);
         vec3 mask=texture2D(shadowTex,trail/groundSpan+.5).rgb;
-        float earth=smoothstep(.18,.91,mask.r+scatter.z*.53);
-        float thin=smoothstep(.06,.49,mask.r+scatter.x*.18)*(1.-earth);
+        float track=rut(mask.r,big.x+scatter.z);
+        float road=groundSpan>200.?smoothstep(.21,.54,mask.r):mask.r;
+        float earth=smoothstep(.18,.91,road+scatter.z*.53);
+        float thin=smoothstep(.06,.49,road+scatter.x*.18)*(1.-earth);
         float litter=clamp((1.-mask.b)*1.45+thin*.67+max(0.,big.b-.11)*1.15,0.,1.);
         vec2 stretch=mat2(.885,-.465,.465,.885)*uv;
         vec3 color=texture2D(ground,uv*.213+big.xy*.13).rgb;
@@ -259,7 +297,7 @@ export function makeTerrain(uniforms,grass,terrain=alpine){
         float vis=nl>0.?sunlight(wp,geom):0.;
         if(vis>0.&&d<30.)vis*=castLight(wp,geom);
         float ao=(.36+.64*mask.b)*(.89+.11*bump.b);
-        if(groundSpan>200.)color=mix(color,color*vec3(1.34,1.23,1.1),mask.r);
+        if(groundSpan>200.)color*=mix(vec3(1.),vec3(1.55,1.37,1.12)*(1.-track),road);
         color*=1.-.37*smoothstep(73.,132.,d);
         // Broad grazing sheen for matte verges and worn paths. Avoid the
         // narrow metal highlight and microfacet work on every ground pixel.
