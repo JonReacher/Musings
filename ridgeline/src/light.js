@@ -429,6 +429,18 @@ export function makeMaterial(uniforms,variant='static'){
             // Interpolating an ID can switch the plaster/dye formulas
             // between adjacent pixels on the very same triangle.
             float idx=layer;
+            if(idx==-10.){
+              // Cardón areoles sit on each raised rib. Filter them out
+              // before the rows shrink to a single pixel in the distance.
+              float span=max(fwidth(tile.x),fwidth(tile.y));
+              vec2 p=fract(tile+.5)-.5;
+              float spot=length(p*vec2(1.48,1.));
+              float near=1.-smoothstep(.21,.74,span);
+              float spine=1.-smoothstep(.07,.15+span*.28,spot);
+              c*=1.+near*(texture2D(grainTex,tile*.037).r-.5)*.23;
+              c=mix(c,vec3(.95,.81,.47),spine*near*.81);
+              rough=.68;
+            }else
             #ifdef ENHANCED
             if(idx< -5.5)c=truck(n,rough,metal,glow);
             else
@@ -443,6 +455,19 @@ export function makeMaterial(uniforms,variant='static'){
               c=clamp(c*mix(vec3(1.),clamp(dye/mean,.17,2.05),amt),.014,.974);
               vec3 pbr=texture(relief,st).rgb;
               float strength=(1.-smoothstep(9.,46.,d))*(detailLevel<.5?.53:.91);
+              if(idx==1.&&groundSpan>200.){
+                // Bedding continues across adjacent faces. The broad
+                // mineral wash and iron seams stay at world scale even
+                // where the rock has been stretched to form a cliff.
+                vec2 plane=vec2(wp.x+.63*wp.z,wp.y+.16*wp.z-.08*wp.x);
+                float wash=texture(uPhoto,vec3(plane*vec2(.065,.21),1.)).g-.62;
+                float bed=wp.y+.074*wp.x-.045*wp.z+.68*wash+.15*(lum-.62);
+                float layerTone=sin(bed*3.7+.63*sin(plane.x*.58));
+                float seam=1.-smoothstep(.0,.15+fwidth(bed),abs(fract(bed*1.04+.15*layerTone)-.5));
+                float face=1.-smoothstep(.6,1.,abs(geom.y));
+                c*=1.+wash*.71+face*(layerTone*vec3(.05,.087,.12)-seam*.19);
+                ao*=.91+.09*smoothstep(-.5,.55,geom.y);
+              }
               #ifdef ENHANCED
               // A second mineral scale breaks up repeated wall courses and
               // stays continuous across the UV seams of adjacent boulders.

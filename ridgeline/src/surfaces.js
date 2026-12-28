@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Batch} from './mesh.js'
-import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,GLASS,STEEL,CARGO,FLAP,TAILGATE,LASHING} from './scenery.js'
+import {BARK,ROCK,PLANK,TILE,SLATE,FLAT,LAMP,GLASS,STEEL,CARGO,FLAP,TAILGATE,LASHING,CARDON} from './scenery.js'
 import {clamp} from './world.js'
 import photo from '../assets/surfaces.webp'
 import normal from '../assets/relief.webp'
@@ -59,14 +59,22 @@ export class Village extends Batch{
     const k=this.layer,e=this.location.elements,r=1/((this.repeat||1)*(metres[k]||1))
     const baseX=e[12],baseZ=e[14],baseY=e[13]
     const offset=(.38*baseX+.67*baseZ)%1
-    const uv=geometry?.attributes.uv
+    const uv=geometry?.attributes.uv,shade=geometry?.attributes.shade
     // Projecting each smoothed corner onto its own dominant axis can
-    // stretch a whole rock face into a stripe. The original icosahedron
-    // already has seam-corrected UVs. Wrap a whole number of repeats.
-    const rock=k===ROCK&&geometry?.type==='IcosahedronGeometry'
+    // stretch a whole rock face into a stripe. Both boulders and cliffs
+    // carry their own UVs. Wrap a whole number of repeats.
+    const rock=k===ROCK&&(geometry?.type==='IcosahedronGeometry'||!!shade)
     const wraps=rock?Math.max(1,Math.round(Math.PI*(args[3]+args[5])*e[5]*r)):0
     for(let j=first*3;j<a.length;j+=3){
       const x=a[j]-baseX,y=a[j+1]-baseY,z=a[j+2]-baseZ
+      if(shade){
+        const t=j/3-first,f=shade.getX(t)
+        c[j]*=f;c[j+1]*=f;c[j+2]*=f
+        if(k===CARDON){
+          this.grain.push(uv.getX(t),uv.getY(t)*13,k)
+          continue
+        }
+      }
       const nx=n[j],ny=n[j+1],nz=n[j+2],top=Math.abs(ny)>.755,front=Math.abs(nz)>Math.abs(nx)
       let u=(front?x:z),v=y
       if(top){u=x;v=z}

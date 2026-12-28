@@ -4,12 +4,14 @@ import * as T from 'three'
 import {height,PI,TAU,types} from './world.js'
 import {interior} from './interiors.js'
 import {villageProp} from './village.js'
+import {sandstone} from './desert.js'
 import {tint} from './mesh.js'
 
 export const BARK=0,ROCK=1,PLANK=2,PLASTER=3,STONE=4,TILE=5,SLATE=6
 export const FLAT=-1,GLASS=-2,LAMP=-3,STEEL=-4,BEAM=-5
 // Visual finishes only. Keep STEEL as the surface for impact sounds.
 export const CARGO=-6,FLAP=-7,TAILGATE=-8,LASHING=-9
+export const CARDON=-10
 
 export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
   for(const o of map.items){
@@ -30,7 +32,7 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
       }
     }
     if(k==='bush')bushes.push(o)
-    if(k==='rock')boulder(batch,random,map.terrain?.arid)
+    if(k==='rock')boulder(batch,random,map.terrain)
     if(k==='armor')carrier(batch)
     if(['wall','fence','crate','truck'].includes(k))prop(batch,k,random)
     if(['chapel','cabin','barn','shed'].includes(k))building(batch,k,random,lights)
@@ -65,17 +67,33 @@ function outcrop(seed){
   forms[seed]=g
   return g
 }
-function boulder(b,r,arid){
-  const palette=arid?[0xb07756,0xa57960,0xc68e65,0x996750]:[0x9c9689,0x7e8074,0x7d817e,0xa49c8f]
+function boulder(b,r,terrain){
+  const arid=terrain?.arid
+  const palette=arid?[0xb27550,0xa87458,0xc99469,0x9f6249]:[0x9c9689,0x7e8074,0x7d817e,0xa49c8f]
   const col=palette[Math.floor(r()*4)]
   b.use(ROCK)
-  const seed=Math.floor((Math.abs(b.location.elements[12])+71)%6)
-  b.put(outcrop(seed),0,.49,0,1.88,1.94,1.51,col,.06+r()*.27,r()*2,.13+r()*.26)
-  b.put(outcrop((seed+1)%6),.91,.31,.63,1.03,1.23,.96,tint(col,.88),.15,.31,.63)
-  b.put(outcrop((seed+3)%6),-.78,.17,-.71,.99,1.42,.92,tint(col,.95),.4,.8,.1)
+  const e=b.location.elements,seed=Math.floor((Math.abs(e[12])+71)%6)
+  const rx=.06+r()*.27,ry=r()*2,rz=.13+r()*.26
+  if(arid&&e[5]>4){
+    // Keep the cliff beds nearly horizontal and break the skyline with
+    // offset shoulders. Retain the original cover on the playable tracks.
+    const kind=Math.floor(Math.abs(e[12]*7+e[14]*13))%24
+    b.put(sandstone(kind),0,.43,0,1.84,1.95,1.53,col,rx*.34,ry,rz*.27)
+    b.put(sandstone((kind+7)%24),.91,.08,.63,1.03,1.34,.96,tint(col,.87),-.11,.31,.18)
+    b.put(sandstone((kind+13)%24),-.78,.17,-.71,.99,1.56,.92,tint(col,.96),.13,.8,-.09)
+  }else{
+    b.put(outcrop(seed),0,.49,0,1.88,1.94,1.51,col,rx,ry,rz)
+    b.put(outcrop((seed+1)%6),.91,.31,.63,1.03,1.23,.96,tint(col,.88),.15,.31,.63)
+    b.put(outcrop((seed+3)%6),-.78,.17,-.71,.99,1.42,.92,tint(col,.95),.4,.8,.1)
+  }
   for(let i=0;i<6;i++){
-    const a=r()*Math.PI*2
-    b.oval(Math.sin(a)*1.7,.04,Math.cos(a)*1.64,.15+r()*.35,.14+r()*.4,.22+r()*.39,tint(col,.7+r()*.5))
+    const a=r()*TAU,x=Math.sin(a)*1.7,z=Math.cos(a)*1.64
+    // Extend the foot of each broken stone into the actual slope while
+    // preserving the top edge of cover on the downhill side.
+    const ground=arid?(terrain.height(e[12]+x*e[0]+z*e[8],e[14]+x*e[2]+z*e[10])-e[13])/e[5]:0
+    const w=.15+r()*.35,h=.14+r()*.4
+    const sink=Math.max(0,.04-ground-h*.72)*.5
+    b.oval(x,.04-sink,z,w,h+sink,.22+r()*.39,tint(col,.7+r()*.5))
   }
   b.use(FLAT)
 }

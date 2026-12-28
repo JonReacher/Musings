@@ -281,15 +281,16 @@ export function prepare(id:i32,ao:bool):void{
       // Bake the fixed light and colour once per map, including the cool
       // sky in shadow and warm sunlit verges. Alpha selects the grain.
       const k=load<u32>(i),sun=k>>8&255,ambient=ao?k>>16&255:255
-      const road=u32(min(255,max(0,(i32(k&255)-36)*3/2)))
+      const road=arid?u32(min(255,max(0,(i32(k&255)-52)*3))):u32(min(255,max(0,(i32(k&255)-36)*3/2)))
       const x=((i-COVER)>>2)&1023,y=(i-COVER)>>12
       const wave=load<i32>(SCRATCH+4*(x+y*2))+load<i32>(SCRATCH+4*(1023+x-y))
       const verge=arid?mix(0xff517fa2,0xff76a3bd,128+wave*3):mix(0xff457968,0xff4c8499,128+wave*3)
       const grass=mix(arid?0xff534752:0xff393226,verge,sun)
-      const earth=arid?mix(0xff756a6a,0xff97bcd6,sun):mix(0xff555353,0xff698ba8,sun)
+      const earth=arid?mix(0xff64738f,0xff7eabd0,sun):mix(0xff555353,0xff698ba8,sun)
       const ridge=min(112,max(0,max(abs(x-512),abs(y-512))-(arid?468:393)))
       const color=dim(mix(grass,earth,road),159+ambient*95/255+(wave>>1)-ridge)
-      store<u32>(i,(color&0xffffff)|(road<<24))
+      // Retain Siesta's centreline distance for sub-texel wheel tracks.
+      store<u32>(i,(color&0xffffff)|((arid?k&255:road)<<24))
     }
   }
   if(id==1)mipChain(PINE,FIR_MIPS,1024,198)
@@ -504,12 +505,34 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   // Sign-extend bit 9 to flip every other 512-texel repeat.
   return v128.and(v128.xor(a,i32x4.shr_s(i32x4.shl(a,22),31)),int4(511))
 }
+// Filter the baked colour and the road profile in the same 1/32-cell
+// coordinates. Only road pixels need the four taps. A value of 187 is
+// 0.85 m from the centre, matching the WebGL ruts in ground.js.
+function roadSample(k:u32,x:i32,z:i32):u32{
+  if(!(k>>24))return k
+  const mx=max(0,min(1022,512+((x-16)>>5))),mz=max(0,min(1022,512+((z-16)>>5)))
+  const p=COVER+((mz*1024+mx)<<2)
+  const a=load<u32>(p),b=load<u32>(p+4),c=load<u32>(p+4096),d=load<u32>(p+4100)
+  const u=u32((x-16)&31),v=u32((z-16)&31)
+  const top=(a>>24)*(32-u)+(b>>24)*u,bottom=(c>>24)*(32-u)+(d>>24)*u
+  const profile=(top*(32-v)+bottom*v+512)>>10
+  const color=mix(mix(a,b,u*8),mix(c,d,u*8),v*8)
+  const offset=abs(i32(profile)-187)
+  const rut=max(0,min(44,52-offset*2)),lip=max(0,9-abs(offset-21))
+  return (dim(color,256-rut+lip)&0xffffff)|(min<u32>(255,profile*2)<<24)
+}
 @inline function field4(q:v128,u:v128,v:v128,page:i32,level:i32):v128{
   const d=f32x4.div(float4(1),q), scale=f32x4.mul(float4(grainRate),d)
   const x=round4(f32x4.mul(u,scale)),t=round4(f32x4.mul(v,scale))
   const mx=bounded4(i32x4.add(int4(512),i32x4.shr_s(x,5)),1023)
   const mz=bounded4(i32x4.add(int4(512),i32x4.shr_s(t,5)),1023)
-  const mask=sample4(texel4(COVER,mx,mz,10))
+  let mask=sample4(texel4(COVER,mx,mz,10))
+  if(arid&&v128.any_true(i32x4.shr_u(mask,24))){
+    mask=i32x4.replace_lane(mask,0,roadSample(i32x4.extract_lane(mask,0),i32x4.extract_lane(x,0),i32x4.extract_lane(t,0)))
+    mask=i32x4.replace_lane(mask,1,roadSample(i32x4.extract_lane(mask,1),i32x4.extract_lane(x,1),i32x4.extract_lane(t,1)))
+    mask=i32x4.replace_lane(mask,2,roadSample(i32x4.extract_lane(mask,2),i32x4.extract_lane(x,2),i32x4.extract_lane(t,2)))
+    mask=i32x4.replace_lane(mask,3,roadSample(i32x4.extract_lane(mask,3),i32x4.extract_lane(x,3),i32x4.extract_lane(t,3)))
+  }
   const sx=i32x4.shr_u(mirror4(x),level),sz=i32x4.shr_u(mirror4(t),level)
   const tile=sample4(texel4(page,sx,sz,9-level))
   const grass=v128.and(tile,int4(255)),trail=v128.and(i32x4.shr_u(tile,16),int4(255))
@@ -856,7 +879,8 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
         const d:f32=1./z,scale:f32=grainRate*d
         const x=rounded(u*scale),t=rounded(v*scale)
         const mx=max(0,min(512+(x>>5),1023)),mz=max(0,min(512+(t>>5),1023))
-        const k=load<u32>(COVER+(((mz<<10)+mx)<<2))
+        let k=load<u32>(COVER+(((mz<<10)+mx)<<2))
+        if(arid)k=roadSample(k,x,t)
         const sx=((x^(-((x>>9)&1)))&511)>>level,sz=((t^(-((t>>9)&1)))&511)>>level
         const tile=load<u32>(page+(((sz<<(9-level))+sx)<<2))
         const grass=i32(tile&255),trail=i32(tile>>16&255)

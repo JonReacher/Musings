@@ -60,7 +60,9 @@ Keep the host tab open and active. The game continues while online menus are ope
 
 Select **Siesta Village · Intel** from Mission in the solo briefing or co-op lobby. Opening `index.html?mission=siesta` takes you straight to the briefing.
 
-Both squads insert behind the south ridge, out of sight of the cartel. The 384 m square map runs from the camps, through the village, to an extraction zone 344 m north of insertion. In the default squad press **6** to take over Sato with the Mk 13 Mod 7. You can also tap Xbox **Y** with **LT** released to cycle soldiers. The south ridge offers shots beyond 200 m. Leave a pair on **Watch sector** and move the other through the wash or up the terrace roads. A synchronized shot can clear a sentry while the second pair moves.
+Both squads insert in a sheltered hollow on the south side of the 672 m square map. The extraction zone is 634 m north of insertion. Choose West Camp or East Camp to get through the rocks. Lookouts watch the roads, and patrols cross the tracks behind the tents. The 73 guards include sentries on the farm road, in the east wash and along the exit trails.
+
+Press **6** to take over Sato with the Mk 13 Mod 7 in the default squad. On Xbox, release **LT** and tap **Y** to cycle soldiers. Long shots are possible on the open approaches. The streets sit above the surrounding ground, so move a pair up to the next corner before crossing the plaza. Use **Watch sector** to cover them.
 
 Enter all 35 buildings and nine tents through open doors. The furnished interiors have multiple ways through and windows you can fire through. On the tactical map (**Tab / View**), point at a building and use **Z / RT** to cycle through overview, 3× and 6×. Zoom in to see the rooms, furniture and entrances. House numbers in the route planner match the blue and white tiles beside the front doors. Drag with the right mouse button to pan, or move the controller cursor toward the edge of the view.
 
@@ -68,15 +70,15 @@ Collect all three files in any order.
 
 | Site | File | Approach |
 | --- | --- | --- |
-| A · Hacienda | Ledger | Watch the walled courtyard from the west mesa or slip behind the barrel yard to the side door. |
+| A · Hacienda | Ledger | Follow the agave rows to the loading wall or clear the farm road and approach the side door behind the barrels. |
 | B · Mercado | Manifest | Cover the stalls from the plaza while a second pair circles through the loading alley. |
-| C · Radio Hill | Codes | Cover the armoured gate or climb the west trail to reach the mast behind the generator shed. |
+| C · Radio Hill | Codes | Cover the armoured gate or follow the west trail to the mast behind the generator shed. |
 
 **Search in person.** Bring a teammate inside and press **E / A** once near the case. Stay within reach for three seconds. A sentry watching the case can pause the copy. Break their sightline or suppress them. If one of the two searching soldiers falls or leaves, start the search again.
 
 **Cover a search from outside.** Select a pair on the map. In **Movement**, select **Recon point** and place the final stop on a gold case. Send the route with **R** or **Move route**. Both soldiers must reach the case. Use the other pair to cover an entrance. In co-op, the two squads can search different sites at the same time.
 
-**Extract north.** Cross North Pass and Final Post or take the guarded side trails. Once you have all three files, keep either commander in the green extraction zone for 1.5 seconds.
+**Extract north.** All three trails from Radio Hill lead to North Pass. Beyond the pass, choose West Post or Final Post to reach the landing zone. Once you have all three files, keep either commander in the green extraction zone for 1.5 seconds.
 
 ## First Light
 
@@ -217,7 +219,7 @@ Run `npm run build -- --siesta` to generate `Siesta-Village.html`, a self-contai
 
 For the browser checks, install Python Playwright with `python3 -m pip install playwright` in your Python environment. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. Run `npm run test:browser`. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer a scripted rescue and all three Siesta intel searches. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/armory-browser.mjs` for loadouts and inspection, `node tests/range-browser.mjs` for test fire or `node tests/feedback-browser.mjs` for weapon feedback.
 
-For a continuous Siesta combat run, use `node tests/siesta-run.mjs regular --verbose`. Replace `regular` with `scout` or `veteran` to check the other difficulties. The script uses simulated input and precise aim to test long shots, squad orders, copying and extraction.
+For a continuous Siesta combat run, use `node tests/siesta-run.mjs regular --verbose`. Replace `regular` with `scout` or `veteran` to check the other difficulties. The script uses simulated input and precise aim to test long shots on the approaches, close combat, squad orders, copying and extraction.
 
 Use `npm run benchmark -- --quality native --backend cpu --min-fps 30` for a real-time 60-second run with the default High · Fast software settings.
 

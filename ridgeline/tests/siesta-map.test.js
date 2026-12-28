@@ -12,19 +12,19 @@ test('Siesta map, stick and pointer agree in overview and at both close scales',
   const aim=(u,v,focus,zoom)=>Chart.prototype.fromEvent.call({bound},{
     clientX:box.left+u*box.width,clientY:box.top+v*box.height
   },box,focus,zoom)
-  assert.deepEqual(aim(.25,.875),pos(-96,144))
+  assert.deepEqual(aim(.25,.875),pos(-168,252))
   assert.equal(gridRef(aim(.25,.875),bound),'C8')
   assert.equal(gridRef(aim(0,0),bound),'A1')
   assert.equal(gridRef(aim(1,1),bound),'H8')
-  assert.deepEqual(aim(.75,.25,pos(10,-72),3),pos(42,-104))
-  assert.deepEqual(aim(.75,.25,pos(10,-72),6),pos(26,-88))
-  const corner=stickMove(pos(186,-188),1,-1,.1,bound)
-  assert.deepEqual(corner,pos(191,-191))
-  assert.deepEqual(aim(1,0,pos(160,-160),6),corner)
+  assert.deepEqual(aim(.75,.25,pos(10,-72),3),pos(66,-128))
+  assert.deepEqual(aim(.75,.25,pos(10,-72),6),pos(38,-100))
+  const corner=stickMove(pos(330,-332),1,-1,.1,bound)
+  assert.deepEqual(corner,pos(335,-335))
+  assert.deepEqual(aim(1,0,pos(280,-280),6),corner)
   const ui=new MapUI({sim:{guards:[],players:[pos(0,0)]},side:0,pad:true})
   Object.assign(ui,{zoom:6,focus:pos(0,0),chart:{bound},cursorLabel:{}})
   ui.aim(corner)
-  assert.deepEqual(ui.focus,pos(160,-160))
+  assert.deepEqual(ui.focus,pos(280,-280))
   assert.match(ui.cursorLabel.textContent,/H1/)
   // A mouse click immediately after pressing zoom must hit the same
   // world coordinate as the point that was under the cursor beforehand.

@@ -69,6 +69,14 @@ function light(col,k){
   k=k|0
   return 0xff000000|((((col&0xff00ff)*k)>>>8)&0xff00ff)|((((col&0xff00)*k)>>>8)&0xff00)
 }
+// Match the filtered road profile in the non-Wasm fallback.
+function roadProfile(mask,x,z){
+  const u=clamp(x-.5,0,1022),v=clamp(z-.5,0,1022),i=(v|0)*1024+(u|0)
+  const a=u-(u|0),b=v-(v|0)
+  const top=(mask[i]&255)*(1-a)+(mask[i+1]&255)*a
+  const bottom=(mask[i+1024]&255)*(1-a)+(mask[i+1025]&255)*a
+  return top*(1-b)+bottom*b
+}
 function shade(colors,normals,i,m,kind,illumination=1,sun=SUN,gain=255){
   const a=normals[i],b=normals[i+1],c=normals[i+2]
   const nx=m[0]*a+m[4]*b+m[8]*c,ny=m[1]*a+m[5]*b+m[9]*c,nz=m[2]*a+m[6]*b+m[10]*c
@@ -844,14 +852,20 @@ export class Software {
           const index=((sz>511?1023-sz:sz)<<9)+(sx>511?1023-sx:sx)
           const texel=turf[index]
           const k=mask[(clamp((512+t*this.maskScale)|0,0,1023)<<10)+clamp((512+x*this.maskScale)|0,0,1023)]
-          const brightness=k>>8&255,road=k&255
+          let brightness=110+(k>>8&255)*.45,road=k&255
+          if(this.span>200&&road){
+            const profile=roadProfile(mask,512+x*this.maskScale,512+t*this.maskScale)
+            const offset=Math.abs(profile-187)
+            brightness*=1-clamp((26-offset)*.008,0,.17)
+            road=clamp((profile-52)*3,0,255)
+          }
           let c=texel
           if(d>16)c=mix(c,this.span>200?0xff6897ba:0xff475b59,clamp((d-16)*5,0,212))
           if(road>10){
             const path=this.surface?mix(this.surface[8*262144+index],this.surface[7*262144+index],clamp((road-40)*1.6,0,256)):0xff526a81
             c=mix(c,path,road*.8)
           }
-          c=light(c,Math.min(235,110+brightness*.45)*(this.ambient?.65+.35*(k>>16&255)/255:1))
+          c=light(c,brightness*(this.ambient?.65+.35*(k>>16&255)/255:1))
           buf[i]=mix(c,shade,Math.min(176,Math.max(0,(d-4)*.97)));depth[i]=z
         }
       }else if(mode>=OUTFIT){

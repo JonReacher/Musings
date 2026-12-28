@@ -321,7 +321,7 @@ def check_village(browser):
     for page in (a, b):
         assert page.evaluate("""()=>{
           window.g=testGame
-          return g.net.streaming&&g.screen==='game'&&g.sim.intel.length===3&&g.sim.guards.length===49
+          return g.net.streaming&&g.screen==='game'&&g.sim.intel.length===3&&g.sim.guards.length===73
         }""")
     # Both commanders interact from their own pages. Advance time on the
     # authority between snapshots to test simultaneous searches and extraction.

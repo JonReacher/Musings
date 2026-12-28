@@ -271,6 +271,35 @@ test('late road photographs rebuild the terrain grain without rebaking the sourc
   }
 })
 
+test('Siesta wheel ruts stay distinct across coarse light-map cells and SIMD tails',()=>{
+  for(const {wasm,mem,rgb,depth} of kernels){
+    const mask=new Uint32Array(mem,cover,1024**2),tile=new Uint32Array(mem,grass,512**2)
+    const oldMask=mask.slice(),oldTile=tile.slice()
+    try{
+      wasm.terrainSpan(708)
+      // A straight track with uniform midday lighting and no texture grain.
+      for(let z=510;z<=513;z++)for(let x=508;x<=515;x++){
+        const d=Math.abs(x-511.5)*708/1024
+        mask[z*1024+x]=0xffffff00|Math.round(255*(1-d/3.2))
+      }
+      wasm.prepare(2,true)
+      tile.fill(0x800080)
+      rgb.fill(blank);depth.fill(0)
+      const left=-7.5*7/32
+      wasm.triangle(1,0,0,0,1,left,0,32,0,1,left+7,0,0,32,1,left,0)
+      const luminance=i=>rgb[i]>>8&255
+      for(const track of [3,11]){
+        assert(luminance(track)+16<luminance(7))
+        assert(luminance(track)+16<luminance(track<7?1:13))
+      }
+    }finally{
+      wasm.terrainSpan(196)
+      mask.set(oldMask);tile.set(oldTile)
+    }
+  }
+  compare()
+})
+
 test('single-mip material faces and transitions select the same texels at every depth',()=>{
   for(const {wasm,mem,rgb,depth,end} of kernels){
     const mips=[0,524288,655360,688128].map(offset=>new Uint16Array(mem,surface+offset,1))
