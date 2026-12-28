@@ -1,5 +1,5 @@
-import {bearing,BOUND,clamp,diff,dist,dist2,lerp,point} from './world.js'
-import {base,eye,up,MAX_HP} from './combat.js'
+import {bearing,clamp,diff,dist,dist2,lerp,point} from './world.js'
+import {base,eye,up,MAX_HP,assisting} from './combat.js'
 import {contact,GRAVITY} from './ballistics.js'
 import {KITS,TOOLS,VEHICLES,normalizeSquad,loadout,weaponFor} from './kits.js'
 
@@ -51,7 +51,7 @@ function fly(sim,s,dt,moving){
   // or ground can block the very first centimetre in every direction.
   const f=t<=1?Math.max(0,t-.025/(speed[s.kind]*dt)):1
   s.x=lerp(s.x,next.x,f);s.z=lerp(s.z,next.z,f);s.y=lerp(s.y,next.y,f)
-  if(Math.max(Math.abs(s.x),Math.abs(s.z))>BOUND)return {miss:true}
+  if(Math.max(Math.abs(s.x),Math.abs(s.z))>sim.world.bound)return {miss:true}
   if(t<=1){
     const damage=TOOLS[s.kind].vehicleDamage
     const vehicle=!hit&&damage&&sim.vehicles[surface.vehicle]
@@ -111,10 +111,10 @@ export function advanceEquipment(sim,dt){
     mine.arm=Math.max(0,mine.arm-dt)
     if(mine.arm>1e-8)continue
     mine.arm=0
-    if(arming)sim.emit('armed',{id:mine.owner,x:mine.x,y:base(mine)+.18,z:mine.z})
+    if(arming)sim.emit('armed',{id:mine.owner,x:mine.x,y:sim.world.height(mine.x,mine.z)+.18,z:mine.z})
     if(!sim.guards.some(g=>g.hp>0&&dist2(mine,g)<1.8**2&&sim.world.visible(mine,g,.18,.72)))continue
-    const at={...mine,y:base(mine)+.18}
-    if(exposure(sim,at,null,sim.prisoner,TOOLS.mine.radius))continue
+    const at={...mine,y:sim.world.height(mine.x,mine.z)+.18}
+    if(sim.prisoner&&exposure(sim,at,null,sim.prisoner,TOOLS.mine.radius))continue
     sim.mines.splice(i,1)
     blast(sim,at,'mine')
   }
@@ -131,13 +131,13 @@ function problem(sim,u){
   if(u.toolCool>0)return 'Ready in '+(Math.ceil(u.toolCool*10)/10).toFixed(1)+' s'
   if(u.reload)return 'Reloading'
   if(u.vault||u.zoom||u.melee||u.sprinting||u.cool||u.attending!=null||u.rescue!=null||
-    sim.release?.helper===u.id||sim.friendlies.some(v=>v.reviver===u.id))return 'Soldier busy'
+    assisting(sim,u)||sim.friendlies.some(v=>v.reviver===u.id))return 'Soldier busy'
   return ''
 }
 
 function checkBlast(sim,u,plan,hull=null){
   const {preview:p,kind}=plan
-  if(exposure(sim,p,hull,sim.prisoner,p.radius))p.reason='Scout in blast area'
+  if(sim.prisoner&&exposure(sim,p,hull,sim.prisoner,p.radius))p.reason='Scout in blast area'
   else if(sim.friendlies.some(v=>v.hp>0&&(kind!=='mine'||v!==u)&&exposure(sim,p,hull,v,p.radius)))
     p.warning='Friendly in blast area'
 }
@@ -166,7 +166,7 @@ function planTool(sim,u,yaw,pitch,draw=false){
     else p.label='Tag '+list.length+(list.length===1?' guard':' guards')
   }else if(kind==='mine'){
     p.range=1.4
-    Object.assign(p,point(u,yaw,p.range));p.y=base(p)+.18
+    Object.assign(p,point(u,yaw,p.range));p.y=sim.world.height(p.x,p.z)+.18
     if(!sim.world.clear(u,p,.15)||sim.world.blocked(p.x,p.z,.22))p.reason='Placement blocked'
     else if(sim.mines.some(m=>dist2(m,p)<.75**2))p.reason='Mine already here'
     else checkBlast(sim,u,plan)

@@ -195,6 +195,27 @@ export function fabric(rig,level,side){
   return grain
 }
 
+// Use the existing woven canvas layer for the village sentries' work
+// clothes. The rig, contact shadows, skin, kit and hit silhouette stay put.
+const shirts={
+  lookout:[.84,.325,.21],patrol:[.78,.68,.55],guard:[.44,.41,.39]
+}
+const denim=[.292,.355,.414],khaki=[.56,.466,.341],charcoal=[.233,.224,.222],red=[1.45,.56,.59]
+export function dressCartel(rig,level,role,colors,grain){
+  const {position,dyes}=rig.lods[level]
+  for(let i=0,j=0;i<colors.length;i+=3,j+=4){
+    const fabric=rig.channels[dyes[j]]
+    if(fabric==='id'||fabric==='patch2'){
+      for(let c=0;c<3;c++)colors[i+c]*=red[c]
+    }else if(fabric==='camo'||fabric==='trousers'){
+      const dye=fabric==='trousers'?(role==='guard'?khaki:denim):
+        position[i+1]>1.56?charcoal:shirts[role]
+      for(let c=0;c<3;c++)colors[i+c]*=dye[c]
+      grain[i+2]=5
+    }
+  }
+}
+
 // Rigid kneecaps and elbow panels should wrap the joint as it bends. A
 // weighted average of the skinning matrices would flatten them at full flex.
 const proximal=new Quaternion(),distal=new Quaternion(),jointMatrix=new Matrix4()

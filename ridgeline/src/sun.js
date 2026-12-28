@@ -3,7 +3,7 @@ import * as T from 'three'
 // The visible sun in alps.webp is 21.27° east of north, 10.90° above the horizon.
 export const direction=new T.Vector3(.3564,.1892,-.9149).normalize()
 export function sunUniforms(){
-  return {lightDir:{value:direction},sunMatrix:{value:new T.Matrix4()},sunDepth:{value:null},
+  return {groundSpan:{value:196},lightDir:{value:direction},sunMatrix:{value:new T.Matrix4()},sunDepth:{value:null},
     castMatrix:{value:new T.Matrix4()},castDepth:{value:null},castTexel:{value:new T.Vector3()},
     shadowStep:{value:new T.Vector2()},detailLevel:{value:1},handSun:{value:new T.Vector3()},
     handShade:{value:1},handRight:{value:new T.Matrix3()},frameClock:{value:0}}
@@ -25,8 +25,9 @@ export function bakeSun(renderer,scene,env,quality){
   depthTexture.compareFunction=T.LessEqualCompare
   const atlas=new T.WebGLRenderTarget(w,h,{depthTexture,depthBuffer:true,stencilBuffer:false,
     format:T.RedFormat,type:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter,generateMipmaps:false})
-  const eye=new T.OrthographicCamera(-107,107,45,-45,5,354)
-  eye.position.copy(direction).multiplyScalar(172)
+  const ratio=uniforms.groundSpan.value/196
+  const eye=new T.OrthographicCamera(-107*ratio,107*ratio,45*ratio,-45*ratio,5,354*ratio)
+  eye.position.copy(direction).multiplyScalar(172*ratio)
   eye.position.y+=8
   eye.lookAt(0,8,0);eye.updateMatrixWorld()
   const blockers=new T.Scene()
@@ -72,7 +73,8 @@ export function prepareLight(env,cam,p,clock,dt){
   u.frameClock.value=clock
   u.handRight.value.setFromMatrix4(cam.matrixWorld)
   u.handSun.value.copy(direction).transformDirection(cam.matrixWorldInverse)
-  const ix=Math.floor((p.x/196+.5)*1024),iz=Math.floor((p.z/196+.5)*1024)
+  const span=u.groundSpan.value
+  const ix=Math.floor((p.x/span+.5)*1024),iz=Math.floor((p.z/span+.5)*1024)
   const sunlight=env.shadows.userData.samples?.[(ix+iz*1024)*4+1]??255
   const target=Math.max(.12,sunlight/255)
   u.handShade.value+=(target-u.handShade.value)*(1-Math.exp(-8*dt))

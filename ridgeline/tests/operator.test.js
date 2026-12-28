@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {deflateRawSync,inflateRawSync} from 'node:zlib'
 import * as T from 'three'
 import {packUniform,filterUniform} from '../pack-uniform.mjs'
-import {decodeUniform,compactMesh,dress,fabric,skin} from '../src/rig.js'
+import {decodeUniform,compactMesh,dress,dressCartel,fabric,skin} from '../src/rig.js'
 import {populateIdentity} from '../src/identity.js'
 import {createContacts,addContacts,castOperators,projectShadow} from '../src/actor-shadows.js'
 import {sunUniforms} from '../src/sun.js'
@@ -194,6 +194,25 @@ test('the knife and binoculars use the same meshes and visibility tracks as the 
       const channel=action.channels.find(({target:t})=>t.path==='scale'&&gltf.nodes[t.node].name===prop)
       assert(channel,name+' is missing '+prop)
     }
+  }
+})
+
+test('Siesta clothing uses canvas on every level without changing the alpine uniforms',()=>{
+  for(const [level,lod] of rig.lods.entries()){
+    const base=dress(rig,level,2),original=fabric(rig,level,2)
+    const outfits=new Set()
+    for(const style of ['patrol','guard','lookout']){
+      const colors=base.slice(),grain=original.slice()
+      dressCartel(rig,level,style,colors,grain)
+      const shirt=lod.dyes.findIndex((n,i)=>!(i%4)&&rig.channels[n]==='camo'&&lod.position[i/4*3+1]<1.56)/4
+      assert(shirt>=0)
+      assert.equal(grain[shirt*3+2],5)
+      outfits.add(colors[shirt*3])
+      assert(colors.every(Number.isFinite))
+    }
+    assert.equal(outfits.size,3)
+    assert.deepEqual(base,dress(rig,level,2))
+    assert.deepEqual(original,fabric(rig,level,2))
   }
 })
 

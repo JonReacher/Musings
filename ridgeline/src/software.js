@@ -253,7 +253,7 @@ export class Software {
     return true
   }
   sunlight(x,z){
-    const i=(clamp((512+z*5.22449)|0,0,1023)<<10)+clamp((512+x*5.22449)|0,0,1023)
+    const i=(clamp((512+z*this.maskScale)|0,0,1023)<<10)+clamp((512+x*this.maskScale)|0,0,1023)
     return .22+.78*((this.mask[i]>>>8)&255)/255
   }
   backgroundMeshes(env,draw){
@@ -282,6 +282,9 @@ export class Software {
     this.sky=pixels(env.sky.material.uniforms.skyMap.value,2048)
     this.turf=pixels(env.terrain.material.uniforms.ground.value,512)||this.missing
     this.mask=pixels(env.shadows,1024)||this.missing
+    this.span=env.uniforms.groundSpan.value
+    this.maskScale=1024/this.span
+    this.fast?.terrainSpan(this.span)
     this.ambient=!!env.surface
     this.lantern=env.uniforms.lantern.value
     const raw=env.surface?.userData.ready?env.surface.image.data:null
@@ -303,7 +306,7 @@ export class Software {
     if(view.beacon.visible)view.beacon.updateMatrixWorld()
     this.copyTextures()
     const sun=Math.max(0,Math.cos(-view.camera.rotation.y-.403))**4
-    this.haze=pack(119+sun*88,145+sun*22,182-sun*40)
+    this.haze=this.span>200?pack(181+sun*44,171+sun*13,163-sun*34):pack(119+sun*88,145+sun*22,182-sun*40)
     this.handSun=env.uniforms.handSun.value
     this.handShade=env.uniforms.handShade.value
     this.sun=sun;this.fast?.tint(this.haze)
@@ -840,10 +843,10 @@ export class Software {
           const sx=(x*86.016)&1023,sz=(t*86.016)&1023
           const index=((sz>511?1023-sz:sz)<<9)+(sx>511?1023-sx:sx)
           const texel=turf[index]
-          const k=mask[(clamp((512+t*5.22)|0,0,1023)<<10)+clamp((512+x*5.22)|0,0,1023)]
+          const k=mask[(clamp((512+t*this.maskScale)|0,0,1023)<<10)+clamp((512+x*this.maskScale)|0,0,1023)]
           const brightness=k>>8&255,road=k&255
           let c=texel
-          if(d>16)c=mix(c,0xff475b59,clamp((d-16)*5,0,212))
+          if(d>16)c=mix(c,this.span>200?0xff6897ba:0xff475b59,clamp((d-16)*5,0,212))
           if(road>10){
             const path=this.surface?mix(this.surface[8*262144+index],this.surface[7*262144+index],clamp((road-40)*1.6,0,256)):0xff526a81
             c=mix(c,path,road*.8)

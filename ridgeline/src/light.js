@@ -4,10 +4,16 @@ import * as T from 'three'
 
 export const atmosphere=`
   uniform vec3 lightDir;
+  uniform float groundSpan;
   float sat(float x){return clamp(x,0.,1.);}
   // rgb is the light scattered into a ray and w is transmittance. For
   // foliage this can be interpolated across the card, before its alpha test.
   vec4 haze(float y,float d,float forward){
+    if(groundSpan>200.){
+      float hazeAmount=1.-exp(-max(0.,d-4.)*.0037);
+      float glow=pow(forward,16.);
+      return vec4(mix(vec3(.73,.69,.64),vec3(.99,.76,.54),glow)*hazeAmount+vec3(.12,.069,.033)*glow*smoothstep(1.,60.,d),1.-hazeAmount);
+    }
     float f2=forward*forward;
     float warm=f2*f2*f2*forward;
     float f8=warm*forward,f24=f8*f8*f8;
@@ -414,7 +420,7 @@ export function makeMaterial(uniforms,variant='static'){
           lit*=.87+.13*smoothstep(-.16,.026,wp.y);
           gl_FragColor=vec4(finish(lit),1.);
         `:`
-          vec4 local=texture2D(shadowTex,wp.xz/196.+.5);
+          vec4 local=texture2D(shadowTex,wp.xz/groundSpan+.5);
           float ao=.63+.37*local.b;
           float rough=.83,metal=0.;
           vec3 glow=vec3(0.);

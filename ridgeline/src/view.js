@@ -12,7 +12,7 @@ import {createResolve} from './resolve.js'
 import {weapon,positionWeapon} from './models.js'
 import {resetActor,useLaptopModels,soldierModels} from './infantry.js'
 import {disposeTree} from './mesh.js'
-import {clamp,lerp,PI,height} from './world.js'
+import {clamp,lerp,PI} from './world.js'
 import {eye} from './sim.js'
 import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
@@ -67,6 +67,12 @@ export class View {
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
+    // Prepare the village's detailed sight and bullet geometry during deploy,
+    // before the player crests the ridge. Replays share only static surfaces.
+    if(sim.intel){
+      if(reuse)sim.world.surfaces=this.sim?.world.surfaces
+      sim.world.prepareSurfaces()
+    }
     this.sim=sim;this.side=side;this.settings=settings
     this.recoil=0;this.power=weaponFor(sim.players[side]).power;this.drawn=sim.players[side].drawn
     this.scoped=false;this.observer=-1;this.opticKey=null
@@ -119,7 +125,7 @@ export class View {
     this.beacon=new T.Group()
     const ring=new T.Mesh(new T.RingGeometry(4.68,4.78,54),new T.MeshBasicMaterial({color:0x7ef7cd,side:T.DoubleSide,transparent:true,opacity:.68}))
     ring.rotation.x=-PI/2
-    for(const a of [ring.geometry.attributes.position])for(let i=0;i<a.count;i++)a.setZ(i,height(sim.extract.x+a.getX(i),sim.extract.z-a.getY(i))+.067)
+    for(const a of [ring.geometry.attributes.position])for(let i=0;i<a.count;i++)a.setZ(i,sim.world.height(sim.extract.x+a.getX(i),sim.extract.z-a.getY(i))+.067)
     this.beacon.position.set(sim.extract.x,0,sim.extract.z)
     this.beacon.add(ring)
     this.scene.add(this.beacon)
@@ -307,7 +313,7 @@ export class View {
       this.eyeSpeed=(this.eyeSpeed-rate*speed*dt)*t
       if(Math.abs(this.eyeHeight-base)<.0006){this.eyeHeight=base;this.eyeSpeed=0}
     }
-    cam.position.set(px,height(px,pz)+this.eyeHeight+lift,pz)
+    cam.position.set(px,this.sim.world.height(px,pz)+this.eyeHeight+lift,pz)
     cam.rotation.set(input.pitch,input.yaw*-1,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
     const low=!!(spec.sight.low&&input.lowPower)
     let fov=sightFov(this,spec,p,dt,low,ready,tool,motion)

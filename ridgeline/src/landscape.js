@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {height,rng,TAU,PI} from './world.js'
+import {rng,TAU,PI} from './world.js'
 import {staticBounds,CardOrder,Occluders} from './visibility.js'
 import {tint,makeTexture} from './mesh.js'
 import {Village,materials} from './surfaces.js'
@@ -9,17 +9,22 @@ import {sunUniforms} from './sun.js'
 import {cables} from './cables.js'
 import {tufts,scrubMap,tuftData} from './undergrowth.js'
 import {atmosphere as fog,makeMaterial} from './light.js'
+import {dressVillage} from './village.js'
+import desertSky from '../assets/siesta-sky.webp'
+import desertSoil from '../assets/siesta-soil.webp'
 import skySrc from '../assets/alps.webp'
 import pineSrc from '../assets/fir.webp'
 import grassSrc from '../assets/grass.webp'
 const files={}
-export function preload(){
+export function preload(map){
   materials()
-  for(const [name,src] of Object.entries({sky:skySrc,pine:pineSrc,grass:grassSrc})){
+  const assets={sky:skySrc,pine:pineSrc,grass:grassSrc}
+  if(map?.terrain?.arid)Object.assign(assets,{desertSky,desertSoil})
+  for(const [name,src] of Object.entries(assets)){
     if(files[name])continue
     const tex=files[name]=new T.TextureLoader().load(src)
-    if(name==='sky')tex.wrapS=T.MirroredRepeatWrapping
-    if(name==='grass'){tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.anisotropy=2}
+    if(name==='sky'||name==='desertSky')tex.wrapS=T.MirroredRepeatWrapping
+    if(name==='grass'||name==='desertSoil'){tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping;tex.anisotropy=2}
   }
 }
 
@@ -50,13 +55,14 @@ class Scenery extends Village {
   }
 }
 export function environment(scene,sim){
-  preload()
-  const random=rng(sim.map.seed)
+  preload(sim.map)
+  const random=rng(sim.map.seed),{arid,span,height}=sim.world.terrain
+  const panorama=arid?files.desertSky:files.sky
   // Put the panorama on the sphere before interpolation. Its UVs already
   // encode azimuth and elevation, including the wrap at the back. Below
   // -22.5 degrees the terrain fills the view even at the map boundary.
   const sky=new T.Mesh(new T.SphereGeometry(290,64,20,0,TAU,0,PI*.625),new T.ShaderMaterial({
-    depthWrite:false,side:T.BackSide,uniforms:{skyMap:{value:files.sky}},
+    depthWrite:false,side:T.BackSide,uniforms:{skyMap:{value:panorama}},
     vertexShader:`varying vec2 st;void main(){
       st=vec2(uv.x*2.+.02,(.5-(1.-uv.y)*.625)*3.361504+.114);
       gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
@@ -72,27 +78,29 @@ export function environment(scene,sim){
   sky.renderOrder=6
   scene.add(sky)
   // A single placement list keeps the cast shadows, posts and spans aligned.
-  const poles=sim.map.roads.slice(0,4).map(line=>line
+  const poles=sim.map.roads.slice(0,arid?1:4).map(line=>line
     .map(p=>({x:p.x+3.46,z:p.z+.4}))
-    .filter(p=>!sim.world.blocked(p.x,p.z,.28)))
+    .filter(p=>!sim.world.blocked(p.x,p.z,.28)&&!sim.world.roomAt(p.x,p.z,.39)))
   const shadows=groundMask(sim.map,poles)
   // These three textures use fixed seeds. Share their CPU-side canvas data
   // across drafts just like the artwork, even when GPU resources are freed.
   const detail=files.grain??=grain()
   const {surface,relief}=materials()
-  const uniform={...sunUniforms(),shadowTex:{value:shadows},grainTex:{value:detail},
-    uPhoto:{value:surface},relief:{value:relief},panorama:{value:files.sky},lantern:{value:new T.Vector3(0,-500,0)}}
+  const uniform={...sunUniforms(),groundSpan:{value:span},shadowTex:{value:shadows},grainTex:{value:detail},
+    uPhoto:{value:surface},relief:{value:relief},panorama:{value:panorama},lantern:{value:new T.Vector3(0,-500,0)}}
   const material=makeMaterial(uniform,'static'),mobile=makeMaterial(uniform,'mobile'),gun=makeMaterial(uniform,'gun')
-  const terrain=makeTerrain(uniform,files.grass)
+  const terrain=makeTerrain(uniform,arid?files.desertSoil:files.grass,sim.world.terrain)
   scene.add(terrain)
   const trees=[],bushes=[],tiles=new Map(),lights=[],blockers=new Occluders()
-  function tile(x,z){
-    const id=Math.floor(x/27)+Math.floor(z/27)*16
+  function tile(x,z,kind){
+    // Cull a room's contents independently of the streets and roof above.
+    const id=kind==='interior'?'room '+x+','+z:Math.floor(x/27)+Math.floor(z/27)*32
     if(!tiles.has(id))tiles.set(id,new Scenery(blockers))
     return tiles.get(id)
   }
   populate(sim.map,random,tile,trees,bushes,lights)
-  for(let j=0;j<670;j++){
+  if(arid)dressVillage(sim,tile)
+  else for(let j=0;j<670;j++){
     const x=random()*264-132,z=random()*264-132
     if(Math.max(Math.abs(x),Math.abs(z))<81)continue
     trees.push({x,z,y:height(x,z)-2.3,s:random()*.59+.66,angle:random()*PI})
@@ -123,6 +131,7 @@ function grain(){
   },true)
 }
 function foliage(scene,trees,bushes,sim,uniforms,random){
+  const {height,arid,bound}=sim.world.terrain,columns=Math.ceil(bound/10)
   const grassTex=files.tufts??=tufts(),scrubTex=files.scrub??=scrubMap()
   function layer(map,grass){
     // Average only covered colour in the mip chain. Unassociated alpha
@@ -153,7 +162,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(p,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-      if(grass)g.setAttribute('tuft',new T.BufferAttribute(tuftData(p,color),4))
+      if(grass)g.setAttribute('tuft',new T.BufferAttribute(tuftData(p,color,arid?128:256),4))
       else g.setAttribute('light',new T.Float32BufferAttribute(color,1))
       g.setIndex(idx)
       if(brush)g.computeVertexNormals()
@@ -175,7 +184,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
             float reach=detailLevel<.5?19.:detailLevel>1.5?46.:32.;
             // Collapse a whole tuft together. Moving a single corner to
             // the clip plane stretches a triangle across the viewport.
-            vec2 root=tuft.xy*(1./256.);
+            vec2 root=tuft.xy*(1./${arid?128:256}.);
             float sink=.95*smoothstep(reach*.56,reach,length(root-cameraPosition.xz));
             // Allow 20 cm for the terrain grid, hillside slope and sway.
             if(sink>=tuft.z*(1./16384.)+.20){
@@ -325,14 +334,15 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
     }
   }
   // Keep grass geometry local to the play area. No individually animated meshes.
-  for(let i=0;i<15500;i++){
-    const x=random()*160-80,z=random()*160-80
+  for(let i=0;i<(arid?32000:15500);i++){
+    const x=random()*2*bound-bound,z=random()*2*bound-bound
+    if(arid&&Math.abs(x)<67&&z>-48&&z<31&&random()<.9)continue
     const edge=sim.world.roadDistance(x,z)
-    if(edge<1.63+random()*.41||sim.world.blocked(x,z,.05))continue
+    if(edge<1.63+random()*.41||sim.world.blocked(x,z,.05)||sim.world.roomAt(x,z,.35))continue
     const f=edge<4.6?.92:Math.abs(x)<30&&Math.abs(z)<22?.53:1.
     const s=(.28+random()*.28)*f*(.99+Math.sin(x*.31-z*.23)*.25)
     const r=random()*PI,y=height(x,z)-.05,uva=random()>.56?0:.5
-    const key=Math.floor((x+80)/20)+Math.floor((z+80)/20)*8
+    const key=Math.floor((x+bound)/20)+Math.floor((z+bound)/20)*columns
     if(!meadows.has(key))meadows.set(key,layer(grassTex,true))
     const meadow=meadows.get(key)
     for(let j=0;j<2;j++)meadow.quad(x,y,z,s*1.95,s,r+PI*.5*j,.87+random()*.26,uva+.498,0,1,uva+.002)
@@ -341,7 +351,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   let shared
   for(const [key,tile] of meadows){
     const mesh=staticBounds(tile.add(grass,shared),1)
-    mesh.userData.x=(key%8)*20-70;mesh.userData.z=Math.floor(key/8)*20-70
+    mesh.userData.x=(key%columns)*20-bound+10;mesh.userData.z=Math.floor(key/columns)*20-bound+10
     shared=mesh.material
   }
   scene.add(grass)
@@ -350,7 +360,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   return {pines:forest,scrub:brush,orders,grass,grassTex,scrubTex}
 }
 function addDetails(sim,r,tile,poles){
-  const spans=[]
+  const spans=[],{height,bound}=sim.world
   for(const line of poles){
     let last=null
     for(const {x,z} of line){
@@ -374,7 +384,7 @@ function addDetails(sim,r,tile,poles){
     b.box(x,y+.79,z,.135,.063,.14,0xe9f8b6)
   }
   for(let i=0;i<500;i++){
-    const x=r()*140-70,z=r()*140-70,y=height(x,z)
+    const x=(r()*2-1)*(bound-10),z=(r()*2-1)*(bound-10),y=height(x,z)
     const s=r()*.14+.028
     tile(x,z).trim.at(0,0,0).use(ROCK).oval(x,y,z,s*1.4,s*.65,s,tint(0x7d745c,r()*.72+.7))
   }

@@ -2,6 +2,8 @@
 // rotations of irregular rocks. Foliage and decorative grass stay permeable.
 import * as T from 'three'
 import {height,PI,TAU,types} from './world.js'
+import {interior} from './interiors.js'
+import {villageProp} from './village.js'
 import {tint} from './mesh.js'
 
 export const BARK=0,ROCK=1,PLANK=2,PLASTER=3,STONE=4,TILE=5,SLATE=6
@@ -12,8 +14,12 @@ export const CARGO=-6,FLAP=-7,TAILGATE=-8,LASHING=-9
 export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
   for(const o of map.items){
     const {k,x,z,s}=o
-    const y=height(x,z)
+    const y=(map.terrain?.height??height)(x,z)
     const batch=tile(x,z,k).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
+    if(map.terrain?.arid&&villageProp(batch,o,random)){
+      if(o.plan)interior(tile(x,z,'interior').at(x,y,z,-o.r*PI*.5,s),o)
+      continue
+    }
     if(k==='fir'){
       trees.push({x,y,z,s,angle:random()*PI})
       // The ends are buried in the terrain and the crown.
@@ -24,7 +30,7 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
       }
     }
     if(k==='bush')bushes.push(o)
-    if(k==='rock')boulder(batch,random)
+    if(k==='rock')boulder(batch,random,map.terrain?.arid)
     if(k==='armor')carrier(batch)
     if(['wall','fence','crate','truck'].includes(k))prop(batch,k,random)
     if(['chapel','cabin','barn','shed'].includes(k))building(batch,k,random,lights)
@@ -59,8 +65,9 @@ function outcrop(seed){
   forms[seed]=g
   return g
 }
-function boulder(b,r){
-  const col=[0x9c9689,0x7e8074,0x7d817e,0xa49c8f][Math.floor(r()*4)]
+function boulder(b,r,arid){
+  const palette=arid?[0xb07756,0xa57960,0xc68e65,0x996750]:[0x9c9689,0x7e8074,0x7d817e,0xa49c8f]
+  const col=palette[Math.floor(r()*4)]
   b.use(ROCK)
   const seed=Math.floor((Math.abs(b.location.elements[12])+71)%6)
   b.put(outcrop(seed),0,.49,0,1.88,1.94,1.51,col,.06+r()*.27,r()*2,.13+r()*.26)

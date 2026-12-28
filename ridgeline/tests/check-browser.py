@@ -23,7 +23,7 @@ run('node','tests/range-browser.mjs')
 run('node','tests/squad-browser.mjs')
 for name in ['browser','scene-check','contact-browser','software-browser','fallback-browser','recovery-browser',
              'diagnostic-browser','diagnostic-scene-browser','enhanced-browser','native-browser','laptop-browser',
-             'wheel-browser','editor-browser','editor-performance','playtest-browser','network-browser','weapon-coop-browser']:
+             'wheel-browser','editor-browser','editor-performance','playtest-browser','siesta-browser','network-browser','weapon-coop-browser']:
     run(sys.executable,'tests/'+name+'.py')
 run('node','tests/benchmark-browser.mjs')
 run('node','build.mjs','--inspector')

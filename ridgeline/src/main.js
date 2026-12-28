@@ -1,3 +1,4 @@
+import {siestaMap} from './siesta.js'
 import {Editor} from './editor.js'
 import {Online} from './network.js'
 import {MapUI} from './mapui.js'
@@ -63,8 +64,16 @@ class GhostCommander {
         this.sound.tick()
       }
     })
-    window.addEventListener('pointerdown',()=>this.sound.start(),{once:true})
-    window.addEventListener('keydown',()=>this.sound.start(),{once:true})
+    // Shift and other modifiers can arrive before the browser grants
+    // user activation. Keep listening for the first eligible gesture.
+    const startAudio=()=>{
+      if(navigator.userActivation?.hasBeenActive===false)return
+      this.sound.start()
+      window.removeEventListener('keydown',startAudio)
+      window.removeEventListener('pointerdown',startAudio)
+    }
+    window.addEventListener('pointerdown',startAudio)
+    window.addEventListener('keydown',startAudio)
     document.addEventListener('fullscreenchange',()=>{if(this.screen==='menu')this.show('menu')})
     document.addEventListener('visibilitychange',()=>{this.last=performance.now()})
     window.addEventListener('pagehide',()=>{
@@ -79,6 +88,9 @@ class GhostCommander {
     if(/^#join=/i.test(location.hash))this.visit('online')
     else if(params.has('diagnostics'))this.gpu.open()
     else if(this.graphicsTrial&&params.has('compare'))this.bench.camera('valley')
+    else if((params.get('mission')??document.documentElement.dataset.mission)==='siesta'&&!params.has('practice')){
+      this.choice='siesta';this.visit('brief')
+    }
     else if(params.has('practice')){
       this.practice=params.get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')
@@ -87,7 +99,11 @@ class GhostCommander {
       toast('Software protection active. Open Settings to allow WebGL again.',6500)
     requestAnimationFrame(t=>this.loop(t))
   }
-  get map(){return this.sim?.map||this.playtest&&this.editor?.map||this.practice||this.library[this.choice]||this.original}
+  get siesta(){return this.village??=siestaMap()}
+  get map(){
+    return this.sim?.map||this.playtest&&this.editor?.map||this.practice||
+      (this.choice==='siesta'?this.siesta:this.library[this.choice])||this.original
+  }
   persist(changed){
     if(this.beforeTrial&&changed)delete this.beforeTrial[changed]
     write('options',{...this.settings,...this.beforeTrial});this.sound.set()
@@ -98,16 +114,21 @@ class GhostCommander {
     if(Array.isArray(list))for(const obj of list){try{this.library.push(checkMission(obj))}catch{}}
     if(this.choice>=this.library.length)this.choice=0
   }
+  operation(intel){
+    $('#app').dataset.operation=intel?'siesta':''
+    this.sound.ambience(!!intel,this.sim&&intel?this.sound.shelter:0)
+  }
   show(screen){
     // Let the final report die away naturally under the after-action screen.
     if(screen!=='game'&&screen!=='map'&&screen!=='debrief')this.weapons.reset()
     this.screen=screen;$('#app').dataset.screen=screen
+    this.operation(this.sim?.intel||screen==='brief'&&this.map.intel)
     const layer=$('#screen');layer.innerHTML='';layer.scrollTop=0
     if(this.radial.active)this.radial.close()
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
     switch(screen){
       case 'menu':this.view?.clear();this.history=[];this.playtest=false;this.practice=null;this.side=0;layer.innerHTML=home(this);break
-      case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload();break
+      case 'brief':layer.innerHTML=briefing(this);drawBrief(this);preload(this.map);break
       case 'setup':this.setup.show();break
       case 'settings':case 'controls':layer.innerHTML=settings(this,screen==='controls');bindPreferences(this);break
       case 'diagnostics':this.gpu.show();break
