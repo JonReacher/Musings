@@ -335,19 +335,30 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
     }
   }
   // Keep grass geometry local to the play area. No individually animated meshes.
-  for(let i=0;i<(arid?32000:15500);i++){
-    const x=random()*2*bound-bound,z=random()*2*bound-bound
-    if(field?.edge(x,z)<1)continue
-    if(arid&&Math.abs(x)<67&&z>-48&&z<31&&random()<.9)continue
+  function tuft(x,z,scale){
+    if(field?.edge(x,z)<1)return
+    if(arid&&Math.abs(x)<67&&z>-48&&z<31&&random()<.9)return
     const edge=sim.world.roadDistance(x,z)
-    if(edge<1.63+random()*.41||sim.world.blocked(x,z,.05)||sim.world.roomAt(x,z,.35))continue
+    if(edge<1.63+random()*.41||sim.world.blocked(x,z,.05)||sim.world.roomAt(x,z,.35))return
     const f=edge<4.6?.92:Math.abs(x)<30&&Math.abs(z)<22?.53:1.
-    const s=(.28+random()*.28)*f*(.99+Math.sin(x*.31-z*.23)*.25)
+    const s=(.28+random()*.28)*f*(.99+Math.sin(x*.31-z*.23)*.25)*scale
     const r=random()*PI,y=height(x,z)-.05,uva=random()>.56?0:.5
     const key=Math.floor((x+bound)/20)+Math.floor((z+bound)/20)*columns
     if(!meadows.has(key))meadows.set(key,layer(grassTex,true))
     const meadow=meadows.get(key)
     for(let j=0;j<2;j++)meadow.quad(x,y,z,s*1.95,s,r+PI*.5*j,.87+random()*.26,uva+.498,0,1,uva+.002)
+  }
+  for(let i=0;i<(arid?32000:15500);i++)tuft(random()*2*bound-bound,random()*2*bound-bound,1)
+  // Bunchgrass collects in sheltered pockets around the foot of a rock
+  // or cactus. Reuse the existing short-range grass batches and culling.
+  if(arid)for(const o of sim.map.items){
+    if(o.k!=='rock'&&o.k!=='cactus')continue
+    const radius=(o.k==='rock'?2.06:.69)*o.s
+    for(let j=0;j<3;j++){
+      const a=random()*TAU,d=radius+random()*.95
+      const x=o.x+Math.sin(a)*d,z=o.z+Math.cos(a)*d
+      for(let i=0;i<4;i++)tuft(x+random()-.5,z+random()-.5,1.57-i*.21)
+    }
   }
   const grass=new T.Group()
   let shared
@@ -390,6 +401,19 @@ function addDetails(sim,r,tile,poles){
     if(sim.world.terrain.field?.edge(x,z)<.3)continue
     const s=r()*.14+.028
     tile(x,z).trim.at(0,0,0).use(ROCK).oval(x,y,z,s*1.4,s*.65,s,tint(0x7d745c,r()*.72+.7))
+  }
+  if(sim.world.terrain.arid){
+    const rand=rng(2809)
+    for(const o of sim.map.items){
+      if(o.k!=='rock'&&o.k!=='cactus')continue
+      const radius=(o.k==='rock'?1.91:.52)*o.s
+      for(let i=0;i<6;i++){
+        const a=rand()*TAU,d=radius+rand()*1.48,x=o.x+Math.sin(a)*d,z=o.z+Math.cos(a)*d
+        if(sim.world.terrain.field?.edge(x,z)<.5||sim.world.roadDistance(x,z)<1.8)continue
+        const s=.046+rand()**2*.18
+        tile(x,z).trim.at(x,height(x,z),z,a).use(ROCK).oval(0,0,0,s*1.52,s*.74,s,tint(0xaf7955,.75+rand()*.51))
+      }
+    }
   }
   return spans
 }

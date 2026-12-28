@@ -2,7 +2,8 @@
 // the ballistics mesh, so a glimpse through a gap is a real firing lane.
 import {Matrix4} from 'three'
 import {PI,TAU,rng} from './world.js'
-import {BARK,PLASTER,STONE,TILE,PLANK,STEEL,GLASS,LAMP,ROCK,FLAT} from './scenery.js'
+import {BARK,PLASTER,STONE,TILE,PLANK,STEEL,GLASS,LAMP,ROCK,FLAT,CARDON} from './scenery.js'
+import {blades,cardon} from './desert.js'
 import {tint} from './mesh.js'
 
 const cream=0xffe1ac,iron=0x342f30,cedar=0x754331,clay=0xd2643b
@@ -444,16 +445,27 @@ function desk(b,code){
   }else b.box(-.782,1.035,-.267,.3,.181,.46,code==='A'?0x973725:0x326578,0,-.13)
 }
 function cactus(b,r){
-  const green=[0x548056,0x748343,0x497850,0x697c4d][Math.floor(r()*4)]
+  const green=[0x568556,0x859349,0x548863,0x728745][Math.floor(r()*4)]
   const h=3.8+r()*1.67
-  b.use(PLASTER).tube(0,h*.5-.22,0,.282,h+.44,green,.68,8)
-  b.oval(0,h,0,.19,.2,.19,tint(green,1.14))
+  const stem=(ribs,path,yaw=0)=>b.use(PLASTER,1,CARDON).put(cardon(ribs,path),0,0,0,1,1,1,green,0,yaw)
+  stem(12,[[0,-.45,0,.29,.55],[0,.33,0,.28,.74],[0,1.4,0,.255,.95],
+    [0,h-.55,0,.213,1.08],[0,h,0,.19,1.16],[0,h+.12,0,.154,1.21],
+    [0,h+.184,0,.091,1.26],[0,h+.21,0,0,1.33]])
   for(const s of [-1,1]){
-    const a=1.36+r()*(h*.44),x=s*(.54+r()*.51),y=Math.min(h-.26,a+.82+r()*.97)
-    b.rod(0,a,0,x*.83,a+.14,0,.159,green,.95,6)
-    b.rod(x*.78,a+.1,0,x,a+.42,0,.149,green,.93,6)
-    b.rod(x,a+.35,0,x,y,0,.142,green,.88,6)
-    b.oval(x,y,0,.123,.151,.123,tint(green,1.14))
+    const a=1.36+r()*(h*.44),x=.54+r()*.51,y=Math.min(h-.26,a+.82+r()*.97)
+    const yaw=(s<0?PI:0)+.36*Math.sin(a*9)
+    stem(8,[[.08,a,1.36,.17,.68],[x-.31,a+.05,1.28,.162,.85],
+      [x-.14,a+.14,.85,.155,.95],[x-.035,a+.31,.38,.15,1],
+      [x,a+.5,0,.146,1.05],[x,y,0,.13,1.16],[x,y+.096,0,.102,1.23],
+      [x,y+.14,0,.05,1.3],[x,y+.15,0,0,1.33]],yaw)
+    if(x>.84){
+      const f=b.use(FLAT).fine()
+      for(let i=0;i<3;i++){
+        const t=yaw+i*2.4
+        f.oval(x*Math.cos(yaw)+.084*Math.sin(t),y+.139,-x*Math.sin(yaw)+.084*Math.cos(t),
+          .043,.075,.044,i===1?0xffde95:0xc54b32)
+      }
+    }
   }
 }
 function palm(b,r){
@@ -512,13 +524,8 @@ export function villageProp(b,o,r){
 function agave(b,r){
   b.use(FLAT)
   for(let i=0;i<13;i++){
-    const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),d=.94-i*.05,h=.24+i*.061+r()*.19
-    const x=dx*d,z=dz*d,c=tint(i<7?0x579284:0x76ada2,.7+r()*.4)
-    for(const s of [-1,1]){
-      const u=x*.38+s*dz*.137,v=z*.38-s*dx*.137
-      b.tri(0,-.12,0,u,h*.23,v,x,h,z,c)
-      b.tri(x,h,z,u,h*.23,v,0,-.12,0,tint(c,.79))
-    }
+    const h=.31+i*.061+r()*.19,c=tint(i<7?0x609986:0x82b8ab,.76+r()*.37)
+    b.put(blades[i<4?0:i<8?1:2],0,-.07,0,.136-i*.003,h,.94-i*.05,c,0,i*2.4)
   }
 }
 const papers=[0xf85751,0xffbd2c,0x08a6a5,0xf2518c,0x82bd3e,0xffebbe,0x417ed7]
