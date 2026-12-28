@@ -46,6 +46,7 @@ def check(browser):
     flush(host, guest)
     press(guest, 'net-ready')
     flush(host, guest)
+    host.evaluate('Object.assign(testGame.settings,{windSpeed:12,windDirection:"6"})')
     press(host, 'net-launch')
     flush(host, guest)
     for page in (host, guest):
@@ -79,8 +80,16 @@ def check(browser):
     advance()
     advance([6], 10)
     assert guest.evaluate('g.view.scoped&&g.view.power===4&&drawn.includes("LASER")')
-    advance([6, 12])
-    advance([12])
+    advance([6, 12], 3)
+    advance([6])
+    advance([6, 14])
+    advance([6])
+    for page in (host, guest):
+        assert page.evaluate('bravo().dial.zero===150&&bravo().dial.clicks===-1')
+        assert page.evaluate('g.sim.wind.mph===12&&g.sim.wind.heading===6')
+    assert guest.evaluate('g.group===0&&g.view.power===4')
+    advance([6, 8])
+    advance([8])
     advance()
     assert guest.evaluate('g.view.power===1&&!g.input.zoom')
     for page in (host, guest):

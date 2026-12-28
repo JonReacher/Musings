@@ -1,6 +1,6 @@
 # Ghost Commander
 
-[Play Ghost Commander v0.7.1](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
+[Play Ghost Commander v0.8.0](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
 
 [Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
@@ -17,7 +17,7 @@ Open **Squad & armory** on the title screen or **Squad setup** in a briefing, ed
 
 **Open the Armory** with **W** or Xbox **RT**. Try a Rifleman’s **M4A1 → Presets → Field patrol**. Preview with ↑ ↓, then click the item or press **Enter** or Xbox **A** to equip it. Use **F** or Xbox **X** to inspect the model. Press **N** or **D-pad up** to flip its magnifier. **Q / E** or **LB / RB** moves between Primary, Sidearm, Gear and Enemy intel. In **Presets**, save a favorite with **S** or a left-stick click. See the [weapon roster, attachment guide and presets](ARMORY.md).
 
-**Test fire** a primary or sidearm before you equip it. Press **T** in the Armory or **A** in Xbox inspection. The [range](ARMORY.md#test-fire) has five distances from 8 to 200 m and unlimited reserves. Check the zero, flight time and expected impact beside the target. Use your normal fire and aim inputs, then press **Esc** or **B** to return to the same preview.
+**Test fire** a primary or sidearm in the [Sierra Seca desert range](ARMORY.md#test-fire). Press **T** in the Armory or **A** in Xbox inspection. Choose **Switch range** for the indoor lane at 8 to 200 m. Both ranges have unlimited reserves. Press **Esc** or **B** to return to the same preview.
 
 Changes save immediately when browser storage is available. **Apply to all** copies the role, Engineer specialty, both firearms, attachments and finishes to the other four soldiers. **Undo** reverses the last edit. In co-op, both players see confirmed changes. Browsing and inspecting keep Ready intact.
 
@@ -52,9 +52,19 @@ Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s qu
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
 
-If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.7.1 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
+If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.8.0 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
 
 Keep the host tab open and active. The game continues while online menus are open. For a dropped guest, request the same code again. PeerJS introduces browsers and WebRTC carries game data. Manual pairing can help when the signaling service is unavailable. Some networks block WebRTC. Only share connection details with trusted people. Peer connections may expose your network address to the other player.
+
+## Sierra Seca
+
+Select **Solo mission → Sierra Seca · Desert range** or open `index.html?practice=range`. Choose a squad weapon and press **Enter range**. Paper and steel targets stand every 100 yards from 100 to 1,000. Try the Recon rifle. Press **C** or click **LS** to brace a fitted bipod on the bench.
+
+- **Off the sights**, use ← → to pick a distance. Toggle paper and steel with **F** or Xbox **A**. Use **H** or click **RS** to recenter. Drag with the right mouse button or move the right stick to hold off the aiming point.
+- **While aiming**, use the arrow keys or D-pad. Up and down change the scope zero. Left and right shift impact by 0.1 mil per click. Scope power is **N**, scroll or **LT + View**. Lower the rifle to use the D-pad for squad orders in missions.
+- **Wind** starts calm. Under **Settings → Wind** choose 0–30 mph and the direction the air travels. Scope arrows are relative to your aim. On the range, use **[ ]** for speed and **, .** for direction, or release LT and hold **LB** with the D-pad. Practice changes stay on the range. Both the bullet and the return sound take time to travel. Steel gets quieter with distance.
+
+**Practice together.** Choose **Online co-op → Sierra Seca · 4-player range** or press **P** or Xbox **Menu** at the bench. Each player chooses a local build. One player selects **Host range** and shares the range code privately. Up to three others enter it and press **Join**. With a controller, focus **Range code**, use ← → to change a character and ↑ ↓ to change slots, then press **A** to join. Select **Return to bench** to shoot together. The host controls wind. The roster tracks shots and hits per bench. The room uses direct WebRTC and stays open while the host remains at the range. Mission lobbies still support two leaders.
 
 ## Siesta Village
 
@@ -88,7 +98,7 @@ You start behind rocks above the village. Follow the trail to the right of Alpha
 
 Escort the scout to the green extraction circle. Stay in the circle together for 1.5 seconds. A second leader can take over the escort by interacting with the scout. Custom missions keep their existing one-person release.
 
-**Check the zero.** Rifle sights are zeroed at 100 m, SMGs and PDWs at 50 m, and pistols and the M1014 at 25 m. The round starts below the sight and loses speed in flight. At 200 m the M4A1 group centres about 11 cm low. Try **Armory → Test fire** to compare your builds. Precision scopes show their zero and use milliradian markings at both powers.
+**Check the zero.** Default rifle sights are zeroed at 100 m, SMGs and PDWs at 50 m, and pistols and the M1014 at 25 m. The round starts below the sight and loses speed in flight. At 200 m the M4A1 group centres about 11 cm low. Try **Armory → Test fire** to compare your builds. Precision scopes show their zero and use milliradian markings at both powers.
 
 **Lead moving targets.** An M4A1 round takes about 0.12 seconds to cover 100 m. A guard crossing at 4 m/s moves about half a metre in that time. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
 
@@ -114,7 +124,8 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | Aim | Right click | LT |
 | Fire | Left click or Enter | RT |
 | Swap primary and sidearm | Y | Hold LT and tap Y |
-| Switch variable optic power | N or scroll while aiming | Hold LT and tap D-pad up |
+| Adjust zero / windage in ADS | ↑ ↓ / ← → | LT + D-pad ↑ ↓ / ← → |
+| Switch variable optic power | N or scroll while aiming | Hold LT and tap View |
 | Brace a fitted bipod | Crouch and stop moving | Crouch and stop moving |
 | Crouch and sprint | C and Shift | B and click LS while moving forward without aiming |
 | ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
@@ -221,13 +232,13 @@ From the game folder containing `package.json`, use Node 24 and run `npm ci`, `n
 
 Run `npm run build -- --siesta` to generate `Siesta-Village.html`, a self-contained copy that opens on the Siesta briefing. Both editions support the same missions and co-op protocol.
 
-For the browser checks, install Python Playwright with `python3 -m pip install playwright` in your Python environment. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. Run `npm run test:browser`. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer a scripted rescue and all three Siesta intel searches. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/armory-browser.mjs` for loadouts and inspection, `node tests/range-browser.mjs` for test fire or `node tests/feedback-browser.mjs` for weapon feedback.
+For the browser checks, install Python Playwright with `python3 -m pip install playwright` in your Python environment. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. Run `npm run test:browser`. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer a scripted rescue and all three Siesta intel searches. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/armory-browser.mjs` for loadouts and inspection, `node tests/range-browser.mjs` for test fire, `node tests/range-coop-browser.mjs` for the four-bench UI with a local test transport or `node tests/feedback-browser.mjs` for weapon feedback.
 
 For a continuous Siesta combat run, use `node tests/siesta-run.mjs regular --verbose`. Replace `regular` with `scout` or `veteran` to check the other difficulties. The script uses simulated input and precise aim to test long shots on the approaches, close combat, squad orders, copying and extraction.
 
 Use `npm run benchmark -- --quality native --backend cpu --min-fps 30` for a real-time 60-second run with the default High · Fast software settings.
 
-For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. These checks use local connections without a public broker.
+For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. Run `node tests/range-live.mjs` to exercise four simultaneous shooters using native WebRTC data channels. These checks use local connections without a public broker.
 
 Run `npm run export:equipment` to write 53 assembled models and 147 detached parts to `reports/Ghost-Commander-Equipment.zip`. To [export a custom build](assets/equipment/README.md#export-a-configured-build), start with `npm run export:equipment -- --list`. The equipment guide explains the GLB import format, pivots and moving parts. Run `npm run export:catalog` to render the two illustrated sheets into `reports/`.
 

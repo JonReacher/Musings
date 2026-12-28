@@ -23,21 +23,23 @@ export const GRAVITY=9.81,MAX_FLIGHT=4
 const STEP=1/240
 export const speedOf=v=>Math.hypot(v.x,v.y,v.z)
 
-// Acceleration = gravity - k |v| v. Transition to lower drag below the
+// Drag acts on air-relative velocity. Integrate ground-relative position. Transition to lower drag below the
 // speed of sound. Midpoint integration keeps even light pellets stable.
 // Advance velocity in place, leaving the previous position for swept hits.
 function resistance(w,speed){
   const machBand=Math.min(1,Math.max(0,(speed-295)/75))
   return w.drag*speed*(.52+.48*machBand)
 }
-export function flight(w,pos,v,dt){
+export function flight(w,pos,v,dt,wind){
+  const wx=wind?.x||0,wz=wind?.z||0
   const steps=Math.ceil(dt/STEP),h=dt/steps
   let {x,y,z}=pos
   for(let i=0;i<steps;i++){
-    const half=1-.5*h*resistance(w,speedOf(v))
-    const vx=v.x*half,vy=v.y*half-.5*h*GRAVITY,vz=v.z*half
+    const ax=v.x-wx,az=v.z-wz
+    const half=1-.5*h*resistance(w,Math.hypot(ax,v.y,az))
+    const vx=ax*half,vy=v.y*half-.5*h*GRAVITY,vz=az*half
     const drag=h*resistance(w,Math.hypot(vx,vy,vz))
-    x+=h*vx;y+=h*vy;z+=h*vz
+    x+=h*(vx+wx);y+=h*vy;z+=h*(vz+wz)
     v.x-=drag*vx;v.y-=drag*vy+h*GRAVITY;v.z-=drag*vz
   }
   return {x,y,z}
@@ -45,21 +47,22 @@ export function flight(w,pos,v,dt){
 
 // A paper plane normal to the lane, also used to zero the bore and solve
 // the elevation for a deliberate AI shot. Height is relative to the sight.
-export function trajectoryAt(w,distance,elevation=w.zeroAngle){
+export function trajectoryAt(w,distance,elevation=w.zeroAngle,wind,yaw=0){
   let pos={x:0,y:-w.sightHeight,z:0}
-  const v={x:w.speed*Math.cos(elevation),y:w.speed*Math.sin(elevation),z:0}
+  const speed=w.speed*Math.cos(elevation)
+  const v={x:speed*Math.sin(yaw),y:w.speed*Math.sin(elevation),z:-speed*Math.cos(yaw)}
   for(let i=0;i<MAX_FLIGHT/STEP;i++){
-    const speed=speedOf(v),next=flight(w,pos,v,STEP)
-    if(next.x>=distance){
-      const f=(distance-pos.x)/(next.x-pos.x)
-      return {time:(i+f)*STEP,height:pos.y+(next.y-pos.y)*f,speed:speed+(speedOf(v)-speed)*f}
+    const speed=speedOf(v),next=flight(w,pos,v,STEP,wind)
+    if(-next.z>=distance){
+      const f=(-distance-pos.z)/(next.z-pos.z)
+      return {time:(i+f)*STEP,drift:pos.x+(next.x-pos.x)*f,height:pos.y+(next.y-pos.y)*f,speed:speed+(speedOf(v)-speed)*f}
     }
     pos=next
   }
   return null
 }
 
-function boreAngle(w,distance,rise){
+export function boreAngle(w,distance,rise){
   const height=rise+w.sightHeight
   let angle=Math.atan2(height,distance)
   if(distance<.01)return angle

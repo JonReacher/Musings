@@ -1,3 +1,4 @@
+import {windFor,windLabel,adjustDial,dialFor} from '../src/scope.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ARMORY,configure} from '../src/arsenal.js'
@@ -143,4 +144,62 @@ test('the range and field agree on flight time and impact offset at the extended
       else assert(Math.abs(r.holes[0].y+r.center.height)<.002)
     }
   }
+})
+
+test('wind acts through air drag and accounts for every firing direction',()=>{
+  const gun=ARMORY.m107
+  const calm=trajectoryAt(gun,800)
+  const east=trajectoryAt(gun,800,undefined,windFor(10,2))
+  const west=trajectoryAt(gun,800,undefined,windFor(10,6))
+  const head=trajectoryAt(gun,800,undefined,windFor(10,4))
+  const tail=trajectoryAt(gun,800,undefined,windFor(10,0))
+  assert(Math.abs(east.drift+west.drift)<1e-8&&east.drift>.9)
+  assert(Math.abs(east.drift-4.4704*(east.time-800/(gun.speed*Math.cos(gun.zeroAngle))))<1e-6)
+  assert(head.time>calm.time&&tail.time<calm.time)
+  assert(head.height<calm.height&&tail.height>calm.height)
+  const free=flight({drag:0},{x:0,y:0,z:0},{x:0,y:0,z:-800},.5,windFor(30,2))
+  assert.equal(free.x,0)
+  assert.equal(windLabel(windFor(10,2),Math.PI),'← 10 MPH E')
+  assert.equal(windLabel(windFor(10,2),Math.PI/2),'↑ 10 MPH E')
+})
+
+test('in the field both the dial and weather are captured at discharge',()=>{
+  const {s,p,g}=lane(ARMORY.sniper,300)
+  s.wind=windFor(30,2)
+  p.dial=dialFor(p.primary,300,-17)
+  p.pitch=Math.atan2(up(g)-.4-up(p),300)
+  s.shoot(0)
+  const round=s.rounds[0]
+  assert(round.velocity.x<0)
+  p.dial=dialFor(p.primary,50,20)
+  s.wind=windFor(30,6)
+  assert.equal(round.wind.heading,2)
+  const hit=resolve(s)
+  assert.equal(hit?.id,g.id)
+  assert.equal(hit.head,false)
+  const other=lane(ARMORY.sniper,300)
+  other.s.wind=windFor(30,2)
+  other.p.dial=dialFor(other.p.primary,300)
+  other.p.pitch=p.pitch
+  other.s.shoot(0)
+  assert.equal(resolve(other.s),undefined)
+})
+
+test('dial settings stay per soldier and have no effect on a sidearm or an AI shot',()=>{
+  const {s,p}=lane(ARMORY.m107,250)
+  adjustDial(p,p.primary,15)
+  adjustDial(p,p.primary,12)
+  assert.equal(p.dial.clicks,1)
+  assert.equal(p.dial.zero,150)
+  assert.equal(ARMORY.m107.zero,100)
+  launch(s,p,0,0)
+  assert(Math.abs(Math.atan2(s.rounds[0].velocity.x,-s.rounds[0].velocity.z)-.0001)<1e-9)
+  s.swapWeapon(0)
+  assert(!adjustDial(p,weaponFor(p),12))
+  launch(s,p,0,0)
+  assert.equal(s.rounds[1].velocity.x,0)
+  p.drawn=false;p.role='ally'
+  launch(s,p,0,0)
+  assert.equal(s.rounds[2].velocity.x,0)
+  assert.equal(s.rounds[2].velocity.y,p.primary.speed*Math.sin(p.primary.zeroAngle))
 })

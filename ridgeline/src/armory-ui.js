@@ -531,7 +531,7 @@ export class ArmoryUI {
     }else if(code==='Tab'){
       // The modal can switch between the full rack and an inspection
       // with only camera controls. Cycle through visible actions only.
-      const buttons=$$('#sq-armory button:enabled').filter(b=>b.offsetWidth>0&&!b.closest('[inert]'))
+      const buttons=$$('#sq-armory button:enabled,#sq-armory .range-lobby input').filter(b=>b.offsetWidth>0&&!b.closest('[inert]'))
       const here=document.activeElement
       const next=buttons.includes(here)?cycle(buttons,here,e.shiftKey?-1:1):buttons.at(e.shiftKey?-1:0)
       next?.focus()
@@ -565,7 +565,7 @@ export class ArmoryUI {
     return true
   }
   pad(axes,b,press,dt){
-    if(this.range)return this.range.pad(b,press)
+    if(this.range)return this.range.pad(b,press,axes,dt)
     if(this.inspect&&press(0))return this.testFire()
     if(press(1))return this.back()
     if(press(2))return this.toggleInspect()

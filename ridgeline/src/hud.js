@@ -1,3 +1,4 @@
+import {YARD,windLabel,windageLabel} from './scope.js'
 import {intelCount,searchLabel} from './intel.js'
 import {dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
 import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire} from './sim.js'
@@ -216,12 +217,17 @@ export function scopeSight(c,w,h,gun,view,pad,distance,limit=145){
   c.beginPath();c.arc(0,0,glass-5,1.14*PI,1.69*PI);c.strokeStyle='#bbfaff24';c.lineWidth=1.5;c.stroke()
   if(gun.sight.flip)reflex(c,0,0,h,gun,true)
   else etched(c,gun,r,view.powerBlend,h*.0005/Math.tan(view.camera.fov*PI/360))
-  const yRead=r*(pad&&h<610?-.61:.61),range=distance>=limit?limit+'+ M':Math.round(distance)+' M'
-  const power=(gun.sight.flip?gun.power:view.power)+'×',hint=gun.sight.low?(pad?'LT + ↑':r<240?'N':'N / WHEEL'):''
-  const wide=r>=270,sz=wide?15:14
+  const sim=view.sim,p=view.p??sim?.players[view.side],d=p?.dial
+  const yards=sim?.desert,unit=yards?' YD':' M'
+  const yRead=r*(pad&&h<610?-.61:.61)
+  const range=distance>=limit?limit+'+ M':Math.round(distance/(yards?YARD:1))+unit
+  const power=(gun.sight.flip?gun.power:view.power)+'×',hint=gun.sight.low?(pad?'LT + VIEW':r<240?'N':'N / WHEEL'):''
+  const sz=clamp(r/15,10,15)
   const label=power+'   /   '+range
-  const mil=['mil','grid'].includes(gun.sight.style)
-  text(c,0,-yRead,'ZERO '+gun.zero+' M'+(mil?'  ·  MIL':''),white,sz-1,'center',true,true)
+  const turret='ZERO '+(d?.zero??gun.zero)+unit+'  /  '+windageLabel(d)+' MIL'
+  const dialSize=Math.min(sz-1,r*.089)
+  text(c,0,-yRead,turret,white,dialSize,'center',true,true)
+  if(sim?.wind?.mph)text(c,0,-yRead+Math.sign(yRead)*dialSize*1.55,'WIND '+windLabel(sim.wind,p.yaw),mint,dialSize,'center',true,true)
   c.font=font(sz,true)
   const labelW=c.measureText(label).width+20,keyW=hint?c.measureText(hint).width+15:0,start=-(labelW+keyW)/2
   rect(c,start,yRead-13,labelW,26,'#061411ed')
@@ -782,15 +788,19 @@ export class HUD {
     if(!wheel||w>1220){
       c.save();c.translate(left*(1-corner),h*(1-corner));c.scale(corner,corner)
       const squad=s.squads[side],orders=s.teams[side]
-      const commands=pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting
+      const commands=pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting&&!input.aiming()
       const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+groups[group].toUpperCase()
       text(c,left,h-167,heading,col,18,'left',false,true)
       if(commands){
         const verb=holdOrder(s,side,group)==='follow'?'REGROUP':'HOLD'
-        const up=gun.sight.low&&input.aiming()?'↑ POWER':'↑ FIRE RULE'
+        const up='↑ FIRE RULE'
         text(c,left+(compact?212:254),h-167,up+'   ↓ '+verb,white,compact?13:14,'right',false,true)
         const select=settings.cyclePairs?'← →   CYCLE PAIRS':group?'SAME SIDE AGAIN FOR ALL':'← →   SELECT PAIR'
         text(c,left+3,h-15,select,light,13,'left',true,true)
+      }
+      if(!tool&&!wheel&&input.aiming()&&gun.power>1){
+        const legend=view.scoped?'↑ ↓ ZERO   ← → WINDAGE':(p.dial?.zero??gun.zero)+' M   '+windageLabel(p.dial)+' MIL'
+        text(c,left+3,h-15,legend,light,13,'left',true,true)
       }
       for(let j=0;j<2;j++)pairCard(c,left,h-150+j*62,j,orders[j],squad[2*j],squad[2*j+1],group===0||group===j+1,col,compact,s.time,commands&&!settings.cyclePairs,s.sync[side].assignments)
       if(net?.connected){

@@ -20,6 +20,7 @@ run('node','tests/setup-browser.mjs')
 run('node','tests/armory-browser.mjs')
 run('node','tests/studio-browser.mjs')
 run('node','tests/range-browser.mjs')
+run('node','tests/range-coop-browser.mjs')
 run('node','tests/squad-browser.mjs')
 for name in ['browser','scene-check','contact-browser','software-browser','fallback-browser','recovery-browser',
              'diagnostic-browser','diagnostic-scene-browser','enhanced-browser','native-browser','laptop-browser',

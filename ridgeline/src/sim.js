@@ -1,3 +1,4 @@
+import {dialFor} from './scope.js'
 import {World, BOUND, at, actors, clamp, lerp, pos, round, point, bearing, dist, dist2, diff, rng, PI} from './world.js'
 import {beginSearch,intelInteraction,interruptSearch,objectiveSite,reconArrival,updateIntel} from './intel.js'
 
@@ -828,6 +829,11 @@ export class Mission {
     for(const p of this.players){
       const i=this.inputs[p.side]
       if(p.hp<=0)continue
+      // The host reconstructs the guest's turret angles from bounded
+      // indices. Never accept a launch vector from the peer.
+      if(p.side===1&&i.zero&&!p.drawn&&p.primary.power>1&&
+        (p.dial?.zero!==i.zero||p.dial.clicks!==i.clicks))
+        p.dial=dialFor(p.primary,i.zero,i.clicks)
       movePlayer(this.world,p,i,dt)
       if(shouldFire(p,i))this.shoot(p.side)
       else if(!i.fire&&i.revive!=null&&!p.sprinting)this.treat(p,this.units[i.revive],dt)

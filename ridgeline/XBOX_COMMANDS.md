@@ -27,7 +27,7 @@ Use **LB / RB** to move between **Primary**, **Sidearm**, **Gear** and **Enemy i
 
 **Inspect a weapon.** Move the right stick to rotate, use LT / RT to zoom out or in, and click the right stick to reset. In full inspection the left stick pans. Try **Presets → Field patrol** on a Rifleman or Support primary, then press **X** and **D-pad up** to flip the magnifier. Press **B** once to return to the rack.
 
-**Test fire.** Press **A** while inspecting a primary or sidearm. Hold **LT** to aim and use **RT** to fire. **X** reloads. Use the D-pad left or right for target distance and up for optic power. Click the left stick to crouch and brace a fitted bipod. **Y** gives you a fresh target. Press **B** to return to inspection. The preview leaves your equipped build and co-op readiness intact.
+**Test fire.** Press **A** while inspecting a primary or sidearm. Hold **LT** to aim and use **RT** to fire. **X** reloads. Sierra Seca opens outdoors. Release LT and tap D-pad left or right for distance. Press A for paper or steel. Use RS to aim and click RS to center. Hold LB without LT and tap D-pad up / down for wind speed or left / right for direction. Hold LT to dial zero with up / down or windage with left / right. Use View for power. Menu opens the four-bench range lobby. RB switches between the desert and indoor ranges when playing solo. Click the left stick to crouch and brace a fitted bipod. **Y** gives you a fresh target. Press **B** to return to inspection. The preview leaves your equipped build and co-op readiness intact.
 
 ## Field shortcuts
 
@@ -36,7 +36,8 @@ Use **LB / RB** to move between **Primary**, **Sidearm**, **Gear** and **Enemy i
 | Draw the other firearm | Hold LT and tap Y |
 | Switch soldier | Release LT and tap Y |
 | Execute staged orders | Release LT and hold Y for half a second |
-| Change power on a variable sight | Hold LT and tap D-pad up |
+| Change zero / windage on a scoped weapon | Hold LT and tap D-pad up / down or left / right |
+| Change power on a variable sight | Hold LT and tap View |
 | Change fire rule | Release LT and tap D-pad up |
 | Raise binoculars | Release LT and hold D-pad up for half a second |
 | Brace a fitted bipod | Crouch with B and stop moving |
@@ -95,4 +96,4 @@ Use a standard Xbox pad for these checks. They cover thumb travel, vibration and
 11. **Compare recoil.** Try the four issued primaries on Strong. Compare the HK MP7A2’s quick pulses with the M4A1, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt cycle. Tap X to reload and feel the magazine seat. Pause during the reload and check that vibration stops. Repeat with sound muted and then with vibration off.
 12. **Check both controllers.** In co-op, stand apart and have each player fire into open ground. Only the shooter should feel recoil. Fire a launcher at a safe target closer to one player. That player should feel more of the blast. Try USB and Bluetooth if both are available.
 13. **Inspect and equip.** With both players in the lobby and Bravo ready, open the Armory with RT. Browse the Rifleman’s optics. Preview the EOTech EXPS3 + G33, press X and flip it with D-pad up. Ready should stay intact. Press B and then A to equip it. The partner should see the confirmed change and Ready should clear.
-14. **Check button combinations.** Deploy with that build. Hold LT, tap D-pad up and check the power changes between 1× and 3× while the fire rule stays put. Hold LT, press Y and release LT before Y. The same soldier should draw the pistol. Swap back and check both ammunition counts.
+14. **Check button combinations.** Deploy with that build. Hold LT, tap View and check the power changes between 1× and 3× while the fire rule stays put. Hold LT, press Y and release LT before Y. The same soldier should draw the pistol. Swap back and check both ammunition counts.

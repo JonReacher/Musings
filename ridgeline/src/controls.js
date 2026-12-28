@@ -1,3 +1,4 @@
+import {adjustDial} from './scope.js'
 import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
 import {neutral} from './sim.js'
@@ -136,6 +137,12 @@ export class Controls{
     this.zoom=OPTICS[direction==null?(n+1)%OPTICS.length:clamp(n+direction,0,OPTICS.length-1)]
     this.app.sound.tick()
   }
+  adjustScope(direction){
+    const {sim,side,sound}=this.app,p=sim.players[side]
+    if(this.tool||p.id!==this.actor||!adjustDial(p,weaponFor(p),direction))return false
+    sound.tick()
+    return true
+  }
   setPower(low){
     const app=this.app,p=app.sim.players[app.side],gun=weaponFor(p)
     if(!gun.sight.low||this.tool||this.zoom||p.hp<=0||app.waiting||p.id!==this.actor||p.melee||p.vault)return false
@@ -265,6 +272,11 @@ export class Controls{
       if(code==='Space'||code==='Enter'){e.preventDefault();ui.issue(e.shiftKey?'route':undefined)}
       return
     }
+    if(code.startsWith('Arrow')&&this.aiming()&&this.adjustScope(
+      {ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[code])){
+      this.keys.delete(code)
+      return
+    }
     if(code==='KeyZ'){
       if(this.aiming())this.identify()
       else app.command('switch')
@@ -375,6 +387,12 @@ export class Controls{
       this.look((turn(h)*2.83*app.settings.pad+(k('ArrowRight')-k('ArrowLeft'))*1.95)*gain,
         (-turn(v)*2.24*app.settings.pad+(k('ArrowUp')-k('ArrowDown'))*1.3)*gain)
     }
+    const actor=app.sim.players[app.side]
+    if(app.side===1&&!actor.drawn&&actor.primary.power>1){
+      // Send absolute settings, including the defaults after a rejoin.
+      i.zero=actor.dial?.zero??actor.primary.zero
+      i.clicks=actor.dial?.clicks??0
+    }
     i.crouch=this.crouch;i.yaw=this.yaw;i.pitch=this.pitch
     this.mouseX*=Math.exp(-dt*14);this.mouseY*=Math.exp(-dt*14)
     return i
@@ -480,8 +498,14 @@ export class Controls{
     const app=this.app,b=this.padButtons,{quick,mark}=padBindings(app.settings)
     if(b[6]&&!this.aimBlocked&&!this.zoom&&!this.tool&&app.sim.players[app.side].hp>0){
       if(press(3)){this.swap();return}
-      if(direction===12&&this.setPower()){this.upHeld=null;return}
     }
+    // Capture the entire cross in ADS, even for open sights. Cancel a
+    // previous Up press so lowering the rifle never issues a fire rule.
+    if(this.aiming()){
+      this.upHeld=null
+      if(direction){this.adjustScope(direction);this.clearHold=null}
+      direction=0
+    }else if(direction===14||direction===15)this.selectPair(direction)
     // Tap actions fire on release. Completing a hold consumes the gesture.
     // Changing soldiers remains available while downed.
     if(press(3))this.yHeld=0
@@ -591,7 +615,8 @@ export class Controls{
       if(app.pad)app.radial.pad(axes,press,off,direction,dt)
       else if(off(4))app.radial.release('pad')
     }else if(live||map){
-      if(press(8)||map&&press(1))app.toggleMap()
+      if(press(8)&&live&&this.aiming()&&this.setPower())this.upHeld=null
+      else if(press(8)||map&&press(1))app.toggleMap()
       else if(map){
         if(direction===14||direction===15)this.selectPair(direction)
         app.mapUI.pad(axes,b,press,off,direction,dt,this.mapLeftBlocked,this.mapRightBlocked)
@@ -601,7 +626,6 @@ export class Controls{
         // itself must not be interpreted as a second press to confirm.
         if(app.radial.active)app.radial.pad(axes,i=>i!==4&&press(i),off,direction)
       }else{
-        if(direction===14||direction===15)this.selectPair(direction)
         this.fieldPad(press,direction,dt)
       }
     }else if(app.setup.active){

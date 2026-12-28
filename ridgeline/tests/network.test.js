@@ -83,7 +83,7 @@ function sightLines(){
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4,5,6]){
+  for(const v of [3,4,5,6,7,8]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -844,7 +844,7 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,8)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,9)
   const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
@@ -1652,4 +1652,11 @@ test('Rejoining restores a paused route, a frozen standby plan and a newer draft
   assert(!state().paused)
   assert.deepEqual(state().points,[second])
   assert.deepEqual(state().draft,[second,third])
+})
+
+test('scope input transmits absolute turret values and rejects invalid steps',()=>{
+  const input=[1,0,0,0,0,1,5,-1,0]
+  assert.equal(decodeInput([...input,300,-12]).clicks,-12)
+  for(const invalid of [[0,0],[250,201],[300,-201],[300,.5],[301,0],[1050,0]])
+    assert.equal(decodeInput([...input,...invalid]),null)
 })

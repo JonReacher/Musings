@@ -1,3 +1,5 @@
+import {mesa,landscapeReady} from './mesa.js'
+import {loadout} from './kits.js'
 import {$,$$,ico,btn,head,logo,key,iconBtn,esc,read,write,toast} from './ui.js'
 import {siestaName} from './siesta.js'
 import {intelCount} from './intel.js'
@@ -5,12 +7,12 @@ import {LEVELS} from './sim.js'
 import {padBindings} from './gamepad.js'
 import {rng} from './world.js'
 import {Chart} from './cartography.js'
-import {practiceMap,practiceName,depotMap,depotName} from './practice.js'
+import {desertRange,practiceMap,practiceName,depotMap,depotName} from './practice.js'
 import {PRESETS} from './view.js'
 import {setupButton,kitDebrief} from './setup.js'
 import {recoveryPanel} from './diagnostics.js'
 export const defaultGraphics={quality:'native',backend:'cpu',adaptive:true,fps:true}
-export const defaults={...defaultGraphics,motion:true,fov:67,volume:72,weaponVolume:100,voice:true,sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
+export const defaults={...defaultGraphics,windSpeed:0,windDirection:'2',motion:true,fov:67,volume:72,weaponVolume:100,voice:true,sens:1,pad:1,deadzone:17,invert:false,toggle:false,quickButton:'rs',cyclePairs:false,wheelSlow:true,rumble:'light',mute:false,difficulty:'regular',callsign:''}
 export function padStatus(app){
   if(app.padUnavailable)return 'Controller access unavailable'
   if(app.padConnected)return app.pad?'Xbox controls active':'Controller connected'
@@ -60,7 +62,7 @@ export function home(app){
   </div>
   ${app.graphicsTrial?graphicsPreview(app.settings):
     `<div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>`}
-  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.7.1</div></footer>`
+  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.8.0</div></footer>`
 }
 export function hints(pad){
   return `<div class="hint">${pad?key('D-pad'):key('↑')+key('↓')} Navigate</div><div class="hint">${key(pad?'A':'Enter')} Select</div><button class="hint" data-do="controls">${key(pad?'Y':'F1')} Controls</button>`
@@ -74,19 +76,23 @@ function intelGoals(){
 }
 export function briefing(app){
   const map=app.map
-  const depot=app.practice?.name===depotName
-  return `${head('Mission briefing',app.playtest?'Editor test':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
+  const depot=app.practice?.name===depotName,range=map.range
+  const slot=app.rangeSlot??Math.max(0,app.squad.findIndex(v=>loadout(v).kit.role==='recon'))
+  return `${head('Mission briefing',app.playtest?'Editor test':range?'Range practice':app.practice?'Command practice':'Solo operation',btn('Controls','controls','pad','slim'))}
     <div class="brief-layout enters">
       <div class="brief-panel">
-        <div class="eyebrow row">${ico('sun',18)} ${map.intel?'06:40 &nbsp; / &nbsp; Sonora, Mexico':'05:40 &nbsp; / &nbsp; Karska Pass'}</div>
+        <div class="eyebrow row">${ico('sun',18)} ${range?'16:30 &nbsp; / &nbsp; Sonora, Mexico':map.intel?'06:40 &nbsp; / &nbsp; Sonora, Mexico':'05:40 &nbsp; / &nbsp; Karska Pass'}</div>
         <h2 class="hero">${esc(map.name)}</h2>
-        <p class="brief-desc${app.practice?' practice':''}">${map.intel?
+        <p class="brief-desc${app.practice?' practice':''}">${range?
+          'Paper bullseyes and steel plates stand every 100 yards out to 1,000. Watch the windsocks and listen for the delayed ring of a steel hit.':map.intel?
           'Break through either camp, then push into Siesta. Watch for patrols in the agave field and the east wash.':depot?
           'Set up an Engineer. Try Anti-vehicle on the truck or Anti-armor on the carrier to its right. Equip with '+key('X','Hold X')+' and fire with '+key('Click','RT')+'.':
           app.practice?
           'Four sentries face away. Hold '+key('Right click','LT')+' to aim and press '+key('Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':
           map.teamRescue?'A scout is held east of the chapel. Follow the trail right through the rocks or slip through the trees. Send one pair to watch the road while the other moves in.':'Reach the captive and lead them back to the extraction zone. You can complete the rescue without eliminating every guard.'}</p>
-        <div class="goals">${map.intel?intelGoals():`
+        <div class="goals">${range?`
+          <div class="row">${ico('target')}<div><strong>Choose a target</strong><p>Use ${key('← →','D-pad ← →')} for distance and ${key('F','A')} for paper or steel. Mount a fitted bipod with ${key('C','LS')}.</p></div></div>
+          <div class="row">${ico('flag')}<div><strong>Dial the scope</strong><p>Hold ${key('RMB','LT')}. Use ↑ ↓ for zero and ← → for windage. Adjust wind with ${key('[ ] and , .','LB + D-pad')} while off the sights.</p></div></div>`:map.intel?intelGoals():`
           <div class="row">${ico('target')}<div><strong>${map.teamRescue?'Free the scout together':'Free the prisoner'}</strong><p>${map.teamRescue?'Bring a teammate close. Press '+key('E','A')+' and stay for 2 seconds.':'Get close and press '+key('E','A')+' to free them.'}</p></div></div>
           <div class="row">${ico('flag')}<div><strong>Reach extraction together</strong><p>Stay in the green zone with the prisoner.</p></div></div>`}
         </div>
@@ -94,29 +100,37 @@ export function briefing(app){
         <div class="formRow">
           ${!app.playtest?`<label class="field grow">Mission<select id="maps">${mapOptions(app.library,app.practice?-1:app.choice)}
             <option value="siesta" ${!app.practice&&app.choice==='siesta'?'selected':''}>${siestaName} · Intel</option>
-            <option value="practice" ${app.practice&&!depot?'selected':''}>${practiceName} · Practice</option>
+            <option value="practice" ${app.practice&&!depot&&!range?'selected':''}>${practiceName} · Practice</option>
             <option value="kit" ${depot?'selected':''}>${depotName} · Kit practice</option>
+            <option value="range" ${range?'selected':''}>Sierra Seca · Desert range</option>
           </select></label>`:''}
-          <label class="field">Difficulty<select id="difficulty">${levels(app.settings.difficulty)}</select></label>
+          ${range?`<label class="field">Weapon<select id="range-slot">${app.squad.map((v,i)=>`<option value="${i}" ${i===slot?'selected':''}>${i+1} · ${esc(loadout(v).primary.name)}</option>`).join('')}</select></label>`:
+            `<label class="field">Difficulty<select id="difficulty">${levels(app.settings.difficulty)}</select></label>` }
         </div>
-        ${btn(app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
-        <div class="hint brief-hint">${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(app.settings).quickKey)} Quick order</span></div>
+        ${btn(range?'Enter range':app.playtest?'Playtest':'Deploy squad','deploy','play','primary big wide')}
+        ${range?'':`<div class="hint brief-hint">${key('Q','LB')} Orders &nbsp; ${key('Tab','View')} Map <span>${key('RMB + Z','LT + LS')} ID</span><span class="pad-key">${key(padBindings(app.settings).quickKey)} Quick order</span></div>`}
       </div>
       <div class="brief-map">
-        <div class="chart-wrap"><canvas id="tactical" aria-label="Overview of ${map.intel?'Siesta Village and the three intel sites':'the rescue area'}"></canvas></div>
-        ${legend(map.intel)}
+        ${range?`<div class="chart-wrap"><canvas id="range-preview" width="900" height="900" aria-label="Mountains above the desert range"></canvas></div>
+        <span class="eyebrow">Sierra Seca &nbsp; / &nbsp; 100 – 1,000 yd</span>`:`<div class="chart-wrap"><canvas id="tactical" aria-label="Overview of ${map.intel?'Siesta Village and the three intel sites':'the rescue area'}"></canvas></div>
+        ${legend(map.intel)}`}
       </div>
     </div>`
 }
 export function drawBrief(app){
-  const chart=new Chart($('#tactical'),app.map);chart.draw()
+  if(app.map.range){
+    const c=$('#range-preview').getContext('2d')
+    c.translate(450,450)
+    landscapeReady.then(()=>mesa(c,900,900,700,-.4,.05))
+    $('#range-slot').onchange=e=>app.rangeSlot=+e.target.value
+  }else new Chart($('#tactical'),app.map).draw()
   $('#maps')?.addEventListener('change',e=>{
     const value=e.target.value
-    app.practice=value==='practice'?practiceMap(app.original):value==='kit'?depotMap(app.original):null
+    app.practice=value==='range'?desertRange:value==='practice'?practiceMap(app.original):value==='kit'?depotMap(app.original):null
     if(!app.practice)app.choice=value==='siesta'?value:+value
     app.show('brief')
   })
-  $('#difficulty').onchange=e=>{app.settings.difficulty=e.target.value;app.persist()}
+  if(!app.map.range)$('#difficulty').onchange=e=>{app.settings.difficulty=e.target.value;app.persist()}
 }
 function bindings(settings){
   const {quickKey,markKey}=padBindings(settings)
@@ -124,7 +138,8 @@ function bindings(settings){
   ['Movement','Move','W A S D','Left stick'],['','Look','Mouse','Right stick'],['','Sprint','Hold Shift','Press LS moving forward'],['','Toggle crouch','C / Ctrl','B'],
   ['','Vault low wall or fence','Space','A near wall'],
   ['Combat','Fire','Left click / Enter','RT'],['','Aim down sight','Right click','LT'],['','Reload','R','Tap X'],['','Interact','E','A'],
-  ['','Swap primary and sidearm','Y','LT + Y'],['','Change scope power','N / Scroll while aiming','LT + ↑'],
+  ['','Swap primary and sidearm','Y','LT + Y'],['','Change scope power','N / Scroll while aiming','LT + View'],
+  ['','ADS · Zero / windage','↑ ↓ / ← →','D-pad ↑ ↓ / ← →'],
   ['','Revive for 5 seconds','Hold E','Hold A'],['','Knife takedown','V','Press RS at prompt'],
   ['Equipment','Ready role equipment','X','Hold X'],['','Use or launch','Left click / Enter','RT'],['','Stow equipment','X / Esc','X / B'],
   ['Squad setup','Choose soldier','↑ ↓','D-pad ↑ ↓'],['','Assign role','← →','D-pad ← →'],['','Engineer specialty','E','X'],
@@ -167,7 +182,7 @@ export function settings(app,controls=false){
       <p><b>Copy intel.</b> Enter the room with a teammate, press ${key('E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
       <p><b>Squad setup.</b> Give any role to each of your five soldiers, including yourself. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
-      <p><b>Armory.</b> Select a soldier and press ${key('W','RT')} to fit their primary and sidearm. In the field, swap with ${key('Y','LT + Y')}. Aim and use ${key('N or Scroll','LT + ↑')} to switch power on a variable scope. With a bipod fitted, crouch and stay still to steady the weapon.</p>
+      <p><b>Armory.</b> Select a soldier and press ${key('W','RT')} to fit their primary and sidearm. In the field, swap with ${key('Y','LT + Y')}. Aim and use ${key('N or Scroll','LT + View')} to switch power on a variable scope. In ADS, use up and down to set zero, left and right for windage (0.1 mil per click). Lower the rifle for squad commands. With a bipod fitted, crouch and stay still to steady the weapon.</p>
       <p><b>Role equipment.</b> Press ${key('X','Hold X')} to ready it. Check the target and use ${key('Click','RT')} to activate. Riflemen treat wounds and Support shares ammunition across both squads. Every role can revive.</p>
       <p class="pad-key"><b>Choose a pair.</b> ${s.cyclePairs?'Cycle with D-pad left or right.':'Use D-pad left for Pair 1, right for Pair 2. Press the same side again for all four.'} Down stops the selection or regroups a pair already holding.</p>
       <p class="pad-key"><b>Quick order.</b> ${key(padBindings(s).quickKey)} sends the order shown. Aim at ground to move, a casualty to send a medic or a guard to focus fire. Hold Fire, On My Shot or a blocked shot changes that to Watch.</p>
@@ -195,6 +210,9 @@ export function settings(app,controls=false){
         <p class="muted small">Enhanced uses WebGL 2 for finer materials, lighting and smoother edges up to 1080p. Software uses High · Fast instead. Turn off adaptation for fixed resolution. Renderer changes apply on deployment.</p>
         ${recoveryPanel(app)}
         ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon sway')+toggle('fps','Show performance')}
+        <div class="eyebrow gap">Wind</div>
+        ${range('windSpeed','Wind speed',0,30,1,' mph')+choice('windDirection','Blowing toward',{0:'↑ North',1:'↗ Northeast',2:'→ East',3:'↘ Southeast',4:'↓ South',5:'↙ Southwest',6:'← West',7:'↖ Northwest'})}
+        <p class="muted small">Wind affects bullets outdoors. The host sets co-op weather. Scope arrows show wind relative to your aim.</p>
         <div class="eyebrow gap">Sound</div>
         ${range('volume','Master volume',0,100,1,'%')+range('weaponVolume','Weapon volume',0,100,1,'%')}
         ${toggle('voice','Radio acknowledgments')+toggle('mute','Mute audio')}
@@ -221,7 +239,7 @@ export function bindPreferences(app){
   for(const elem of $$('[data-opt]'))elem.oninput=()=>{
     const k=elem.dataset.opt
     let value=elem.type==='checkbox'?elem.checked:elem.type==='range'?+elem.value:elem.value
-    if(elem.type==='range')elem.parentElement.querySelector('output').textContent=value+({volume:'%',weaponVolume:'%',deadzone:'%',fov:'°'}[k]||'')
+    if(elem.type==='range')elem.parentElement.querySelector('output').textContent=value+({volume:'%',weaponVolume:'%',deadzone:'%',fov:'°',windSpeed:' mph'}[k]||'')
     if(k==='quality'&&value==='enhanced'&&app.settings.backend==='cpu'){
       app.settings.backend=$('[data-opt=backend]').value='gpu'
       app.persist('backend')

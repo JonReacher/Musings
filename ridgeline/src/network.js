@@ -1,3 +1,4 @@
+import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key} from './ui.js'
 import {Scenario,checkMission,clamp,diff,lerp,PI} from './world.js'
 import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
@@ -16,8 +17,9 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-// Older hosts also send automatic reveals in the manual mark timer.
-const VERSION=8,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+// Both peers must agree on the weather and sight input fields.
+const VERSION=9
+export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
 const selectedMap=app=>app.choice==='siesta'?app.siesta:app.library[app.choice]
@@ -39,14 +41,14 @@ const now=()=>performance.now()
 const num=(v,a,b,d=0)=>Number.isFinite(v)?clamp(v,a,b):d
 const eventPoint=(p,limit)=>[p?.x,p?.z].every(v=>Number.isFinite(v)&&Math.abs(v)<=limit)&&Number.isFinite(p.y)&&Math.abs(p.y)<500
 const oneOf=(v,choices,d)=>typeof v==='string'&&Object.hasOwn(choices,v)?v:d
-const letterCode=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),byte=>ALPHABET[byte&31]).join('')
+export const letterCode=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),byte=>ALPHABET[byte&31]).join('')
 export const inviteCode=()=>{let code;do{code=letterCode(8)}while(code[0]==='Z');return code}
 export const cleanCode=value=>{
   const raw=String(value||'').trim().replace(/^.*#join=/i,'').replace(/[\s-]/g,'').toUpperCase()
   return raw.length===8&&[...raw].every(ch=>ALPHABET.includes(ch))?raw:''
 }
-const formatCode=code=>code?code.slice(0,4)+'-'+code.slice(4):''
-const callSign=(raw,otherwise)=>typeof raw==='string'?raw.replace(/[^\p{L}\p{N} _.~-]/gu,'').trim().slice(0,16)||otherwise:otherwise
+export const formatCode=code=>code?code.slice(0,4)+'-'+code.slice(4):''
+export const callSign=(raw,otherwise)=>typeof raw==='string'?raw.replace(/[^\p{L}\p{N} _.~-]/gu,'').trim().slice(0,16)||otherwise:otherwise
 const notice=(str,ms=3200)=>{if(typeof document!=='undefined'&&$('#notice'))toast(str,ms)}
 function send(channel,packet){
   if(!channel?.open)return false
@@ -67,7 +69,7 @@ function channelFor(dc){
   }
   return wrapper
 }
-async function peerLib(){
+export async function peerLib(){
   const library=await import('peerjs')
   return library.Peer?library:library.default
 }
@@ -97,12 +99,13 @@ async function makeExchange(pc,desc){
 
 function inputPacket(i,seq,actor){
   return [seq,Math.round(i.x*1000),Math.round(i.z*1000),Math.round(i.yaw*10000),Math.round(i.pitch*10000),
-    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0),actor,i.revive??-1,i.zoom||0]
+    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0),actor,i.revive??-1,i.zoom||0,...(i.zero?[i.zero,i.clicks]:[])]
 }
 export function decodeInput(data){
-  if(!Array.isArray(data)||![6,9].includes(data.length)||!data.every(Number.isSafeInteger)||data[0]<=0)return null
-  const [seq,x,z,yaw,pitch,b,actor,revive,zoom]=data
-  return {seq,x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
+  if(!Array.isArray(data)||![6,9,11].includes(data.length)||!data.every(Number.isSafeInteger)||data[0]<=0)return null
+  const [seq,x,z,yaw,pitch,b,actor,revive,zoom,zero,clicks]=data
+  if(data.length===11&&(zero<50||zero>1000||zero%50||Math.abs(clicks)>200))return null
+  return {seq,...(zero?{zero,clicks}:{}),x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
     actor,revive:revive>=0&&revive<10?revive:null,zoom:OPTICS.includes(zoom)?zoom:0,
     pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8),tool:!!(b&16)}
 }
@@ -152,7 +155,7 @@ function packCase({done,search:t}){
   return done?1:t?[t.side,t.lead,t.helper,t.pair,quant(t.elapsed),+t.blocked]:0
 }
 export function snapshot(sim,ack){
-  return {t:'state',ack,time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
+  return {t:'state',ack,wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
     vehicles:sim.vehicles.map(v=>v.integrity).join(''),
@@ -370,6 +373,7 @@ export class Replica {
     if(changed||data.ack>=this.swapSeq)this.swapSeq=0
     sim.time=num(data.time,0,1e10)/100;sim.status=data.state
     sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
+    sim.wind=windFor(data.wind?.[0],data.wind?.[1])
     sim.seen=!!data.seen
     if(sim.intel)sim.intel.forEach((site,i)=>readCase(site,data.intel[i]))
     sim.saved=sim.intel?sim.intel.every(site=>site.done):!!data.saved
@@ -1140,6 +1144,10 @@ export class Online {
       app.persist()
     }
     switch(id){
+      case 'net-range':
+        this.back()
+        app.action('range-coop')
+        break
       case 'net-host':this.open(true);break
       case 'net-relay':this.open(true,'',false,true);break
       case 'net-manual':{
@@ -1204,6 +1212,7 @@ export class Online {
           <input id="net-name" type="text" maxlength="16" value="${esc(callSign(this.app.settings.callsign,''))}" placeholder="Use squad name" autocomplete="off" spellcheck="false">
         </label>
       </div>
+      ${btn('Sierra Seca · 4-player range','net-range','target','slim')}
       ${this.lastError?`<div role="alert" class="net-alert row">${ico('alert',21)}<span>${esc(this.lastError)}</span></div>`:''}
       <div class="net-options">
         <section class="pane net-option">

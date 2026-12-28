@@ -183,8 +183,8 @@ test('The Mk 13 Mod 7 supports directed fire and player shots across Siesta Vill
 
 test('a single Barrett chest shot from the south ridge drops a fresh guard across Siesta',()=>{
   const s=new Mission(map,{squads:[[seat(KITS.recon,ARMORY.m107)]]})
-  const g=s.guards.find(g=>g.x===-27&&g.z===-81)
-  const p=Object.assign(s.players[0],{x:-20,z:133,aim:true})
+  const g=s.guards.find(g=>g.x===-96&&g.z===48)
+  const p=Object.assign(s.players[0],{x:-20,z:253,aim:true})
   assert.equal(g.hp,60)
   assert(dist(p,g)>210)
   p.yaw=bearing(p,g)

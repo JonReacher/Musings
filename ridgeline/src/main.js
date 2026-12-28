@@ -1,3 +1,4 @@
+import {windFor} from './scope.js'
 import {siestaMap} from './siesta.js'
 import {Editor} from './editor.js'
 import {Online} from './network.js'
@@ -19,7 +20,7 @@ import {prepareOutfit} from './infantry.js'
 import {Benchmark} from './benchmark.js'
 import {Diagnostics} from './diagnostics.js'
 import {graphicsRecovery} from './recovery.js'
-import {practiceMap,depotMap} from './practice.js'
+import {practiceMap,depotMap,desertRange} from './practice.js'
 import {DEFAULT_SQUAD,validSquad} from './kits.js'
 import {SquadSetup} from './setup.js'
 
@@ -92,7 +93,7 @@ class GhostCommander {
       this.choice='siesta';this.visit('brief')
     }
     else if(params.has('practice')){
-      this.practice=params.get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
+      this.practice=params.get('practice')==='range'?desertRange:params.get('practice')==='kit'?depotMap(this.original):practiceMap(this.original)
       this.visit('brief')
     }
     if(this.screen==='menu'&&graphicsRecovery.reason&&this.settings.backend!=='cpu')
@@ -106,6 +107,7 @@ class GhostCommander {
   }
   persist(changed){
     if(this.beforeTrial&&changed)delete this.beforeTrial[changed]
+    if(this.sim&&!this.side)this.sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
     write('options',{...this.settings,...this.beforeTrial});this.sound.set()
   }
   reloadMaps(){
@@ -122,7 +124,7 @@ class GhostCommander {
     // Let the final report die away naturally under the after-action screen.
     if(screen!=='game'&&screen!=='map'&&screen!=='debrief')this.weapons.reset()
     this.screen=screen;$('#app').dataset.screen=screen
-    this.operation(this.sim?.intel||screen==='brief'&&this.map.intel)
+    this.operation(this.sim?.intel||screen==='brief'&&(this.map.intel||this.map.range))
     const layer=$('#screen');layer.innerHTML='';layer.scrollTop=0
     if(this.radial.active)this.radial.close()
     if(screen!=='game'){this.input.unlock();this.tapFire=false}
@@ -152,8 +154,18 @@ class GhostCommander {
     if(id.startsWith('sq-'))return this.setup.action(id,b)
     switch(id){
       case 'editor':case 'online':case 'layout':case 'setup':this.visit(id);break
-      case 'solo':this.playtest=false;this.visit('brief');break
-      case 'deploy':this.start(this.map);break
+      case 'range-coop':this.playtest=false;this.practice=desertRange;this.rangeParty=true;this.visit('brief');break
+      case 'solo':this.playtest=false;this.rangeParty=false;this.visit('brief');break
+      case 'deploy':{
+        if(!this.map.range){this.start(this.map);break}
+        this.rangeSlot=+$('#range-slot').value
+        this.visit('setup')
+        this.setup.select(this.rangeSlot)
+        this.setup.action('sq-armory')
+        this.setup.armory.testFire()
+        if(this.rangeParty)this.setup.armory.range.lobby.toggle(true)
+        break
+      }
       case 'resume':this.resume();break
       case 'back':this.back();break
       case 'leave':this.leave();break
@@ -253,6 +265,7 @@ class GhostCommander {
       }
       const v=this.view??=new View($('#world'),backend,adaptive)
       const sim=new Mission(map,{coop,difficulty,squads})
+      if(!side)sim.wind=windFor(this.settings.windSpeed,+this.settings.windDirection)
       v.load(sim,side,this.settings)
       this.side=side;this.sim=sim;this.tapFire=false;this.acc=0;this.group=0
       this.weapons.reset()

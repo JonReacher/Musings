@@ -1,8 +1,9 @@
+import {YARD,windFor} from '../src/scope.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ARMORY,configure} from '../src/arsenal.js'
 import {weaponFor} from '../src/kits.js'
-import {RangeSession,stations} from '../src/range-session.js'
+import {RangeSession,stations,plateEcho} from '../src/range-session.js'
 import {sightFov} from '../src/optic.js'
 
 function tick(s,t=1,fire=false,aim=true){
@@ -95,4 +96,109 @@ test('the mission sight projection transitions from 3× to a clear 1× and respe
   assert(!view.scoped&&high<inBetween&&inBetween<look(true))
   assert.equal(view.power,1)
   assert.equal(look(false,false),high)
+})
+
+test('every 100 yard line has distinct paper and steel faces with distance-correct sound',()=>{
+  const events=[],s=new RangeSession(ARMORY.m107,e=>{if(e.type!=='reload')events.push(e)})
+  s.setRange(true)
+  s.random=()=>.5
+  assert.equal(s.targets.length,20)
+  for(let j=0;j<10;j++){
+    if(j)s.dial(12)
+    const range=(j+1)*100*YARD
+    for(const steel of [false,true]){
+      s.select(j,steel)
+      assert.equal(s.distance,range)
+      assert.equal(s.p.dial.zero,(j+1)*100)
+      assert(Math.abs(s.center.height)<.001)
+      const ticks=Math.ceil(s.center.time*30)
+      events.length=0
+      tick(s,1,true)
+      tick(s,ticks-2)
+      assert.equal(s.stats.hits,0)
+      assert.equal(events.length,1)
+      tick(s,1)
+      assert.equal(s.stats.hits,1)
+      assert.equal(s.holes.length,1)
+      assert.equal(events.length,steel?2:1)
+      if(steel){
+        const echo=events[1]
+        assert.equal(echo.type,'steel')
+        assert.equal(echo.delay,range/343)
+        assert(Math.abs((j+1)*echo.gain-.88)<1e-7)
+        if(j)assert(echo.cutoff<plateEcho(j*100*YARD,0).cutoff)
+      }
+      tick(s,150)
+    }
+  }
+})
+
+test('miss, windage and zero correction, free aim and station changes preserve the right group',()=>{
+  const events=[],s=new RangeSession(ARMORY.m107,e=>events.push(e.type))
+  s.setRange(true,windFor(10,2))
+  s.select(9,true)
+  s.random=()=>.5
+  tick(s,1,true);tick(s,90)
+  assert(s.card.last.short)
+  for(let i=0;i<9;i++)s.dial(12)
+  assert(s.center.drift>1.2)
+  tick(s,1,true);tick(s,90)
+  assert(!s.card.last.hit&&s.card.last.x>1.2)
+  assert(!events.includes('steel'))
+  for(let i=0;i<14;i++)s.dial(14)
+  assert(Math.abs(s.center.drift)<.01)
+  tick(s,1,true)
+  s.select(0,false)
+  tick(s,90)
+  assert.equal(s.stats.hits,0)
+  assert.deepEqual(events,['shot','shot','shot','steel'])
+  s.select(9,true)
+  assert.equal(s.stats.hits,1)
+  assert.equal(s.stats.shots,3)
+  s.look(.002,0)
+  tick(s,1,true);tick(s,90)
+  assert.equal(s.stats.hits,1)
+  assert.equal(s.p.dial.clicks,-14)
+  s.newCard()
+  assert.equal(s.holes.length,0)
+  s.setRange(false)
+  assert.equal(s.wind.mph,0)
+  assert.equal(s.p.dial.clicks,0)
+})
+
+test('short-range loads fall out of flight and cannot score underground',()=>{
+  const s=new RangeSession(ARMORY.m17)
+  s.setRange(true,windFor(20,6))
+  s.select(9,true)
+  assert.equal(s.center,null)
+  assert.equal(s.dial(12),false)
+  tick(s,1,true);tick(s,150)
+  assert.equal(s.stats.hits,0)
+  assert.equal(s.rounds.length,0)
+  assert(s.card.last.short)
+})
+
+test('all four benches have separate sightlines to all twenty shared targets',()=>{
+  const origins=new Set(),bearings=new Set()
+  for(let b=0;b<4;b++){
+    const session=new RangeSession(ARMORY.sniper)
+    session.setRange(true)
+    session.moveBench(b)
+    session.p.crouch=true
+    session.random=()=>.5
+    origins.add(session.p.x)
+    bearings.add(session.p.yaw)
+    for(let i=0;i<10;i++){
+      if(i)session.dial(12)
+      for(const steel of [false,true]){
+        session.select(i,steel)
+        tick(session,1,true)
+        tick(session,160)
+        assert.equal(session.card.hits,1,'bench '+b+' at '+session.distance+' m')
+        assert.equal(session.holes.length,1)
+      }
+    }
+  }
+  assert.equal(origins.size,4)
+  assert.equal(bearings.size,4)
 })

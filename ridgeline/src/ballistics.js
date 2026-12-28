@@ -1,6 +1,7 @@
 import {lerp,clamp} from './world.js'
 import {eye,base,up} from './combat.js'
 import {flight,impactDamage,speedOf,MAX_FLIGHT} from './trajectory.js'
+import {CLICK} from './scope.js'
 import {weaponFor} from './kits.js'
 export {eye,base,up}
 export {GRAVITY} from './trajectory.js'
@@ -53,6 +54,9 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,s
 
 export function launch(sim,shooter,yaw,pitch,execution=false){
   const weapon=weaponFor(shooter)
+  const dial=shooter.role==='leader'&&weapon.power>1?shooter.dial:null
+  const elevation=dial?.angle??weapon.zeroAngle
+  yaw+=(dial?.clicks||0)*CLICK
   const start={x:shooter.x,y:up(shooter)-weapon.sightHeight,z:shooter.z}
   // Store the build at discharge. A sidearm swap cannot change damage
   // in flight. Pellets share one shot, one report and one accuracy credit.
@@ -60,10 +64,10 @@ export function launch(sim,shooter,yaw,pitch,execution=false){
   const angle=group?sim.random()*Math.PI*2:0
   for(let i=0;i<(weapon.pellets||1);i++){
     const radius=group?Math.sqrt(i/weapon.pellets)*weapon.pattern:0
-    const a=angle+i*2.4,az=yaw+Math.cos(a)*radius,el=pitch+weapon.zeroAngle+Math.sin(a)*radius
+    const a=angle+i*2.4,az=yaw+Math.cos(a)*radius,el=pitch+elevation+Math.sin(a)*radius
     const speed=weapon.speed*Math.cos(el)
     const velocity={x:Math.sin(az)*speed,y:weapon.speed*Math.sin(el),z:-Math.cos(az)*speed}
-    sim.rounds.push({shooter,weapon,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
+    sim.rounds.push({shooter,weapon,wind:sim.wind,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
   }
   sim.emit('shot',{id:shooter.id,start,yaw})
 }
@@ -114,7 +118,7 @@ export function advanceRounds(sim,dt){
     const opponents=guard?sim.friendlies:sim.guards
     const targets=execution?sim.friendsWithVip:player?sim.combatants:opponents
     shot.age+=dt
-    const speed=speedOf(velocity),next=flight(weapon,pos,velocity,dt),nextSpeed=speedOf(velocity)
+    const speed=speedOf(velocity),next=flight(weapon,pos,velocity,dt,shot.wind),nextSpeed=speedOf(velocity)
     const surface={}
     const {hit,zone,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface)
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
