@@ -1,7 +1,7 @@
 import {$,$$,btn,download,esc,head,ico,iconBtn,key,read,toast,write} from './ui.js'
-import {actors,clamp,dist,emptyMap,fieldTypes,height,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types} from './world.js'
+import {actors,clamp,dist,emptyMap,fieldTypes,item,MAX_GUARDS,MAX_ITEMS,PAINT_SIDE,pos,round,singles,size,types} from './world.js'
 import {Chart,FOE,GOLD} from './cartography.js'
-import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,uniqueName} from './editor-state.js'
+import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from './editor-state.js'
 
 const categories=[
   ['Mission',singles],
@@ -11,7 +11,10 @@ const categories=[
   ['Terrain',['fir','rock','bush','road']]
 ]
 const village=Object.keys(fieldTypes).filter(k=>!Object.hasOwn(types,k))
-const studioCategories=[...categories,['Siesta Village',village]]
+const features={hill:'h',ridge:'r',valley:'v',unpaint:'.'}
+const colors={h:'#f4d456',r:'#ff7853',v:'#52c9ff','.':'#f1f6f4'}
+const radius=scale=>round(8*scale)
+const studioCategories=[['Paint terrain',Object.keys(features)],...categories,['Siesta Village',village]]
 const villageIcon={
   casa:'cabin',posada:'cabin',bodega:'barn',iglesia:'chapel',kiosk:'shed',
   fountain:'rock',tent:'shed',mast:'chapel',kiln:'chapel',barrier:'fence',
@@ -41,6 +44,10 @@ const symbols={
   road:'M2 20c0-6 13-5 13-9s-7-4-7-9m3 18c0-4 10-5 10-9s-9-5-9-9'
 }
 const tips={
+  hill:'Raise a rounded hill. Paint a wider area for a higher crest.',
+  ridge:'Drag a line to raise a high ridge. Paint over other colors to replace them.',
+  valley:'Carve a low valley. Paint a wider area for a deeper floor.',
+  unpaint:'Erase terrain paint to restore the original ground. Objects stay in place.',
   select:'Select an object to inspect it. Drag it to move it.',
   erase:'Remove a prop, enemy or trail. Required mission markers stay on the map.',
   alpha:'The solo player or co-op host starts here with four squadmates.',
@@ -67,12 +74,15 @@ for(const k of village){
   symbols[k]=symbols[villageIcon[k]]
   tips[k]=k==='desk'?'Decorative intel case. The mission remains a rescue.':'Siesta Village · '+fieldTypes[k][0]
 }
-const toolName=k=>k==='select'?'Select':k==='erase'?'Erase':k==='armor'?'Armor':fieldTypes[k][0]
-const glyph=(k,px=20)=>`<svg aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="ed-svg ed-${k}"><path d="${symbols[k]}"/></svg>`
+const toolName=k=>features[k]||k==='select'||k==='erase'||k==='armor'?k[0].toUpperCase()+k.slice(1):fieldTypes[k][0]
+function glyph(k,px=20){
+  const shape=features[k]?`<circle cx="12" cy="12" r="10" fill="${colors[features[k]]}" stroke="#172320"/>`:`<path d="${symbols[k]}"/>`
+  return `<svg aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="ed-svg ed-${k}">${shape}</svg>`
+}
 const toolButton=k=>`<button class="ed-tool" data-do="ed-tool" data-kind="${k}" aria-pressed="false" title="${esc(tips[k])}">${glyph(k)}<span>${toolName(k)}</span></button>`
-const scalable=k=>!!fieldTypes[k]?.[3]
+const scalable=k=>!!features[k]||!!fieldTypes[k]?.[3]
 const rotatable=k=>k==='guard'||scalable(k)&&!brush(k)
-const brush=k=>k==='fir'||k==='bush'
+const brush=k=>!!features[k]||k==='fir'||k==='bush'
 const direction=['North','East','South','West']
 const pixel=n=>(n+80)*6
 const format=n=>Number(n.toFixed(1))
@@ -204,7 +214,7 @@ export class Editor{
   refresh(rebuild=true){
     // Moving a guard or a marker only touches the overlay. Keep the expensive
     // forest layer, and skip pathfinding when only a name or trail changed.
-    const terrain=JSON.stringify([this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
+    const terrain=JSON.stringify([this.map.terrainPaint,this.map.roads,this.map.items.filter(o=>!singles.includes(o.k)&&!actors.includes(o.k))])
     const objects=JSON.stringify(this.map.items)
     this.chart.map=this.map
     if(rebuild&&terrain!==this.lastTerrain)this.chart.rebuild()
@@ -245,10 +255,11 @@ export class Editor{
     const title=toolName(k)
     const rot=o?.r??this.rotation,scale=o?.s??this.scale
     const note=selected?(k==='road'?'Drag a point to move it. Select an end to extend the trail or a segment to add a bend.':k==='patrol'?'Drag the triangle or its destination ring to set this patrol’s route.':tips[k]):tips[k]
-    const titleTag=selected?'Selected':singles.includes(k)?'Move marker':k==='select'||k==='erase'?'Tool':'Place object'
+    const titleTag=selected?'Selected':features[k]?'Paint terrain':singles.includes(k)?'Move marker':k==='select'||k==='erase'?'Tool':'Place object'
     let prompt=''
     if(!selected){
-      if(k==='patrol')prompt=this.draft?'Choose the patrol endpoint.':'Choose the patrol start.'
+      if(features[k])prompt='Drag to paint. Release to update contours.'
+      else if(k==='patrol')prompt=this.draft?'Choose the patrol endpoint.':'Choose the patrol start.'
       else if(k==='road')prompt=this.draft?'Choose the next point.':'Choose the first point.'
       else if(singles.includes(k))prompt='Choose the new location.'
       else if(k!=='select'&&k!=='erase')prompt=this.app.pad?'Press RT on the map to place.':brush(k)?'Click or drag on the map.':'Click the map to place.'
@@ -257,14 +268,15 @@ export class Editor{
     }
     const point=this.sel?.end?o.to:o
     const coord=point?`${this.sel?.end?'End · ':''}${gridName(point)} · ${format(point.x)} / ${format(point.z)} m`:''
-    const details=scalable(k)?size({k,r:rot,s:scale}):null
-    const dimensions=details?`${format(details.w)} × ${format(details.d)} m`:''
+    const details=scalable(k)&&!features[k]?size({k,r:rot,s:scale}):null
+    const dimensions=features[k]?`${radius(scale)} m radius`:details?`${format(details.w)} × ${format(details.d)} m`:''
     let props=''
     if(rotatable(k))props+=`<div class="ed-prop-row">${btn('Rotate','ed-rotate','rotate','slim')}<span class="mono">${k==='guard'?direction[rot]:(rot*90)+'°'}</span></div>`
     if(scalable(k))props+=`<div class="ed-prop-row">
       <div class="row">${iconBtn('minus','ed-smaller','Smaller ([)',scale<=.5?'disabled':'')}
         <span class="mono">${Math.round(scale*100)}%</span>${iconBtn('plus','ed-larger','Larger (])',scale>=2?'disabled':'')}</div>
       <span class="ed-size">${dimensions}</span></div>`
+    if(features[k])props+=btn('Preview terrain','ed-end','map','slim wide')
     if(k==='road'&&this.draft)props+=btn(this.trail!=null?'Finish trail':'Cancel','ed-end','check','slim wide')
     if(k==='patrol'&&this.draft)props+=btn('Cancel','ed-end','close','slim wide')
     if(selected){
@@ -343,11 +355,11 @@ export class Editor{
     const raw=this.cursor,k=this.tool
     const p=raw&&k!=='select'&&k!=='erase'?cursorAt(raw,this.snap):raw
     const dragging=this.drag?.type==='move'&&this.drag.moved
-    const preview=p&&k!=='select'&&k!=='erase'?item(k,p.x,p.z,this.rotation,this.scale):null
+    const preview=p&&!features[k]&&k!=='select'&&k!=='erase'?item(k,p.x,p.z,this.rotation,this.scale):null
     const ghost=preview||dragging&&o?.k&&!sel.end&&o
-    const cursor=dragging?this.drag.to:p&&(preview||this.app.pad)?p:null
+    const cursor=dragging?this.drag.to:p&&(preview||features[k]||this.app.pad)?p:null
     const q=dragging?cursor:p,readout=fieldName('pos')
-    const text=q?`${gridName(q)}   ${format(q.x)} / ${format(q.z)} m   ↑ ${format(height(q.x,q.z))} m`:'160 × 160 m'
+    const text=q?`${gridName(q)}   ${format(q.x)} / ${format(q.z)} m   ↑ ${format(this.chart.terrain.height(q.x,q.z))} m`:'160 × 160 m'
     if(readout.textContent!==text)readout.textContent=text
     if(pointerOnly&&!cursor&&!this.hadCursor)return
     this.hadCursor=!!cursor
@@ -391,7 +403,15 @@ export class Editor{
         c.strokeStyle=GOLD;c.lineWidth=2;c.strokeRect(pixel(cursor.x)-w*3,pixel(cursor.z)-d*3,w*6,d*6)
       }
     }
-    if(this.drag?.type==='brush')for(const q of this.drag.points)circle(q,(k==='fir'?14:9)*this.scale,'#a2c297','#345b48cb')
+    if(features[k]){
+      const paint=this.drag?.cells??this.map.terrainPaint
+      const step=2*this.chart.S
+      if(paint)for(let i=0;i<paint.length;i++)if(paint[i]!=='.'){
+        c.fillStyle=colors[paint[i]]+'88'
+        c.fillRect((i%PAINT_SIDE-.5)*step,(Math.floor(i/PAINT_SIDE)-.5)*step,step,step)
+      }
+      if(cursor)circle(cursor,radius(this.scale)*this.chart.S,colors[features[k]])
+    }else if(this.drag?.type==='brush')for(const q of this.drag.points)circle(q,(k==='fir'?14:9)*this.scale,'#a2c297','#345b48cb')
     if(this.breakpoint)circle(this.breakpoint,24,FOE,'#c648303b')
   }
   at(p){
@@ -433,7 +453,8 @@ export class Editor{
     }else if(k==='erase'){
       const sel=this.at(p)
       if(sel)this.change(m=>remove(m,sel))
-    }else if(brush(k))this.drag={type:'brush',points:[next]}
+    }else if(features[k])this.drag=terrainBrush(this.map,features[k],radius(this.scale),next)
+    else if(brush(k))this.drag={type:'brush',points:[next]}
     else if(k==='patrol'||k==='road'){
       const start=this.draft
       if(!start)this.draft=next
@@ -474,6 +495,7 @@ export class Editor{
       if(d.moved)d.to=cursorAt(pos(d.origin.x+p.x-d.from.x,d.origin.z+p.z-d.from.z),this.snap)
     }
     if(d?.type==='brush'){
+      if(d.cells){d.stroke(cursorAt(p,this.snap));return}
       const q=cursorAt(p,this.snap),spacing=(this.tool==='fir'?3.5:2.4)*this.scale
       if(d.points.length+this.map.items.length<MAX_ITEMS&&d.points.every(o=>dist(o,q)>=spacing))d.points.push(q)
     }
@@ -493,7 +515,10 @@ export class Editor{
       return
     }
     if(d.type==='move'&&d.moved&&this.change(m=>move(m,this.sel,d.to),true))return
-    if(d.type==='brush'&&this.change(m=>{for(const p of d.points)place(m,this.tool,p,0,this.scale)}))return
+    if(d.type==='brush'){
+      const apply=d.apply??(m=>{for(const p of d.points)place(m,this.tool,p,0,this.scale)})
+      if(this.change(apply))return
+    }
     this.draw()
   }
   abortDrag(){

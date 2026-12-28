@@ -1,4 +1,4 @@
-import {actors,at,checkMission,clamp,cleanMap,dist,edgeDist,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,fieldTypes} from './world.js'
+import {actors,at,BOUND,checkMission,clamp,cleanMap,dist,edgeDist,item,MAX_GUARDS,MAX_ITEMS,PAINT_SIDE,pos,round,singles,size,fieldTypes} from './world.js'
 
 // Keep authoring data on the corresponding object through moves, splices and
 // undo. Only editor files and browser storage see it, never the live mission.
@@ -6,7 +6,8 @@ const extra=new WeakMap()
 export function editableMap(raw){
   const map=cleanMap(raw)
   function keep(src,dest){
-    const fields=extra.get(src)??Object.fromEntries(Object.entries(src).filter(([key])=>!Object.hasOwn(dest,key)))
+    // Derived, non-enumerable terrain must not displace an author's "terrain" field.
+    const fields=extra.get(src)??Object.fromEntries(Object.entries(src).filter(([key])=>!dest.propertyIsEnumerable(key)))
     if(Object.keys(fields).length)extra.set(dest,fields)
   }
   keep(raw,map)
@@ -60,6 +61,28 @@ export function gridName(p){
 export function cursorAt(p,snap=true){
   const n=v=>clamp(snap?Math.round(v):round(v),-79,79)
   return pos(n(p.x),n(p.z))
+}
+// Paint the whole segment between pointer samples, even on a fast drag.
+// The fixed-size working copy also previews erasure without touching history.
+export function terrainBrush(map,code,radius,start){
+  const cells=(map.terrainPaint??'.'.repeat(PAINT_SIDE**2)).split('')
+  let from=start
+  const first=n=>Math.max(0,Math.ceil((n+BOUND-radius)/2))
+  const last=n=>Math.min(PAINT_SIDE-1,Math.floor((n+BOUND+radius)/2))
+  function stroke(to){
+    const x0=first(Math.min(from.x,to.x)),x1=last(Math.max(from.x,to.x))
+    const z0=first(Math.min(from.z,to.z)),z1=last(Math.max(from.z,to.z))
+    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+      if(edgeDist(from,to,2*i-BOUND,2*j-BOUND)<=radius)cells[i+j*PAINT_SIDE]=code
+    }
+    from=to
+  }
+  stroke(start)
+  return {type:'brush',cells,stroke,apply(draft){
+    const paint=cells.join('')
+    if(/[^.]/.test(paint))draft.terrainPaint=paint
+    else delete draft.terrainPaint
+  }}
 }
 export function uniqueName(name,maps){
   const existing=new Set(maps.map(m=>m.name.toLowerCase()))

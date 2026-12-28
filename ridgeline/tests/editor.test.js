@@ -1,8 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {MapEdits,addTrail,cursorAt,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,uniqueName} from '../src/editor-state.js'
-import {at,checkMission,clone,defaultMap,emptyMap,fieldTypes,item,MAX_GUARDS,MAX_ITEMS,pos,singles,types} from '../src/world.js'
-import {Mission} from '../src/sim.js'
+import {Raycaster,Vector3} from 'three'
+import {MapEdits,addTrail,cursorAt,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,terrainBrush,uniqueName} from '../src/editor-state.js'
+import {at,checkMission,clone,defaultMap,emptyMap,fieldTypes,height,item,MAX_GUARDS,MAX_ITEMS,pos,singles,types} from '../src/world.js'
+import {Mission,movePlayer} from '../src/sim.js'
+import {base} from '../src/combat.js'
+import {makeTerrain} from '../src/ground.js'
 
 test('editing a mission preserves the original, unique markers, undo and redo',()=>{
   const original=defaultMap(),state=new MapEdits(original)
@@ -129,6 +132,66 @@ test('unknown fields follow edited objects, endpoints and bends without controll
   assert.equal(mission.terrain,undefined)
   assert.equal(mission.intel,undefined)
   assert.equal(mission.items[4].plan,undefined)
+})
+test('terrain strokes replace, erase and undo without consuming props or author metadata',()=>{
+  const raw={...emptyMap(),terrain:{notes:['east']}}
+  const state=new MapEdits(raw)
+  const paint=code=>state.change(terrainBrush(state.map,code,8,pos(0,0)).apply)
+  const lift=()=>state.map.terrain.height(0,0)-height(0,0)
+  assert(!paint('.'))
+  paint('h')
+  const hill=lift()
+  assert(hill>1&&hill<4)
+  assert(!paint('h'))
+  paint('r')
+  assert(lift()>hill)
+  paint('v')
+  assert(lift()<-1)
+  const saved=editorJSON(state.map)
+  assert.deepEqual(JSON.parse(saved).terrain,raw.terrain)
+  assert.equal(editorJSON(importMap(saved)),saved)
+  paint('.')
+  assert.deepEqual(JSON.parse(editorJSON(state.map)),raw)
+  assert.equal(state.map.terrain,undefined)
+  state.undo()
+  assert.equal(editorJSON(state.map),saved)
+  state.redo()
+  assert.equal(state.past.length,4)
+  const mask='r'.repeat(81*81)
+  for(const terrainPaint of [null,{},[mask],mask.slice(1),mask+'.',mask.slice(1)+'X']){
+    assert.throws(()=>checkMission({...raw,terrainPaint}),/terrain paint/)
+  }
+  const full=checkMission({...raw,terrainPaint:mask})
+  assert(Math.abs(full.terrain.height(0,0)-height(0,0)-7)<1e-5)
+  for(const edge of [-80,80])assert(Number.isFinite(full.terrain.height(edge,edge)))
+})
+test('an exported ridge carries props, players and shots on the rendered triangles',()=>{
+  const state=new MapEdits(emptyMap())
+  const ridge=terrainBrush(state.map,'r',8,pos(-16,0))
+  ridge.stroke(pos(16,0))
+  assert.equal(state.map.terrainPaint,undefined)
+  state.change(ridge.apply)
+  const y=state.map.terrain.height(.7,.3)
+  assert(y>5)
+  state.change(m=>{
+    place(m,'alpha',pos(.7,11.3))
+    place(m,'crate',pos(7,0))
+  })
+  const sim=new Mission(checkMission(JSON.parse(editorJSON(state.map))))
+  const {world}=sim,p=sim.players[0],mesh=makeTerrain({},null,world.terrain)
+  assert.equal(world.height(.7,.3),y)
+  assert.equal(world.solids[0].y,world.height(7,0))
+  assert(world.blocked(7,0,.4))
+  assert(!world.visible(pos(0,16),pos(0,-16)))
+  const start=base(p)
+  for(let i=0;i<6;i++){
+    for(let j=0;j<10;j++)movePlayer(world,p,{x:0,z:1,yaw:0,pitch:0},.05)
+    const ray=new Raycaster(new Vector3(p.x,20,p.z),new Vector3(0,-1,0))
+    const ground=ray.intersectObject(mesh)[0].point.y
+    assert(Math.abs(base(p)-ground)<1e-6)
+    assert(Math.abs(world.trace(p,p,ground+1,ground-1)-.5)<1e-6)
+  }
+  assert(p.z<0&&base(p)>start+3)
 })
 test('village props use the existing geometry and local room plans on a rescue map',()=>{
   const raw=emptyMap()

@@ -1,5 +1,5 @@
 import {planInteriors} from './rooms.js'
-import {Scenario,item,pos,round,rng,dist2,roadDist,size} from './world.js'
+import {Scenario,item,pos,round,rng,dist2,roadDist,size,gridHeight} from './world.js'
 
 // North is -Z. Reserve the whole plot, including space at the ends to
 // turn around. The terrain, planting, wild vegetation and map share it.
@@ -69,11 +69,7 @@ function prepareTerrain(rooms){
 }
 function height(x,z){
   if(Math.max(Math.abs(x),Math.abs(z))>half*2)return relief(x,z)
-  x=x*.5+half;z=z*.5+half
-  let i=Math.min(side-2,Math.floor(x)),j=Math.min(side-2,Math.floor(z)),u=x-i,v=z-j,d=1
-  if(u+v>1){i++;j++;u=1-u;v=1-v;d=-1}
-  const k=i+j*side,h=elevations[k]
-  return h+u*(elevations[k+d]-h)+v*(elevations[k+d*side]-h)
+  return gridHeight(elevations,half,x,z)
 }
 const sierra={field,bound:half,span:2*half+36,sight:260,sniperRange:220,height,arid:true}
 export const siestaName='Siesta Village'

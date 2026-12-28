@@ -82,7 +82,7 @@ export const fieldTypes={...types,
   barrier:['Roadblock',4,.73,1.1],desk:['Intel case',2,1.1,1.3],
   cactus:['Cardón',.53,.53,5],palm:['Palm',.58,.58,9],adobe:['Adobe wall',7,.63,2.55],sign:['Signpost',.22,.22,2.95]
 }
-// Only trusted, authored scenarios can supply their own relief and objectives.
+// Only trusted, authored scenarios can supply their own terrain code and objectives.
 // Untrusted maps always take the bounded version 1 validation path.
 export class Scenario {
   constructor(name,seed,terrain){
@@ -91,6 +91,45 @@ export class Scenario {
   }
 }
 export const alpine={bound:BOUND,span:196,sight:145,height}
+
+// Match PlaneGeometry and the projectile sweep on both halves of each 2 m cell.
+export function gridHeight(elevations,half,x,z){
+  const side=2*half+1
+  x=x*.5+half;z=z*.5+half
+  let i=Math.min(side-2,Math.floor(x)),j=Math.min(side-2,Math.floor(z)),u=x-i,v=z-j,d=1
+  if(u+v>1){i++;j++;u=1-u;v=1-v;d=-1}
+  const k=i+j*side,h=elevations[k]
+  return h+u*(elevations[k+d]-h)+v*(elevations[k+d*side]-h)
+}
+
+// One feature per mesh vertex, from the NW corner. Spread each contribution
+// over 12 m, including beyond the playable edge. A solid patch reaches its
+// target offset, while narrow strokes form rounded crests and channels.
+export const PAINT_SIDE=BOUND+1
+const relief={h:4,r:7,v:-5}
+let lastPaint,lastTerrain
+function paintedTerrain(paint){
+  // Share the contour sheet across prop edits without pinning one per undo.
+  if(paint===lastPaint)return lastTerrain
+  const radius=6,half=BOUND/2+radius,side=2*half+1
+  const elevations=new Float32Array(side*side)
+  const kernel=[]
+  let sum=0
+  for(let z=-radius;z<=radius;z++)for(let x=-radius;x<=radius;x++){
+    const weight=smooth(1-(x*x+z*z)/(radius*radius))
+    if(weight){kernel.push([x+z*side,weight]);sum+=weight}
+  }
+  for(let i=0;i<paint.length;i++)if(paint[i]!=='.'){
+    const k=radius+i%PAINT_SIDE+(radius+Math.floor(i/PAINT_SIDE))*side
+    const lift=relief[paint[i]]/sum
+    for(const [offset,weight] of kernel)elevations[k+offset]+=lift*weight
+  }
+  for(let z=-half;z<=half;z++)for(let x=-half;x<=half;x++)
+    elevations[x+half+(z+half)*side]+=height(2*x,2*z)
+  lastPaint=paint
+  return lastTerrain={...alpine,painted:true,height:(x,z)=>
+    Math.max(Math.abs(x),Math.abs(z))>2*half?height(x,z):gridHeight(elevations,half,x,z)}
+}
 export const singles=['alpha','bravo','prisoner','extract']
 export const actors=['guard','patrol']
 export const isSolid=k=>!!fieldTypes[k]?.[3]&&k!=='bush'
@@ -194,6 +233,13 @@ export function cleanMap(raw){
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=79)=>pos(number(o?.x,max),number(o?.z,max))
   const m={version:1,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
+  if(Object.hasOwn(raw,'terrainPaint')){
+    const paint=raw.terrainPaint
+    if(typeof paint!=='string'||paint.length!==PAINT_SIDE**2||/[^.hrv]/.test(paint))throw Error('Invalid terrain paint.')
+    m.terrainPaint=paint
+    // Only the validated mask travels in files and co-op packets.
+    Object.defineProperty(m,'terrain',{get:()=>paintedTerrain(paint)})
+  }
   if(raw.initialRoe==='return')m.initialRoe='return'
   if(raw.teamRescue===true)m.teamRescue=true
   for(const o of raw.items) {

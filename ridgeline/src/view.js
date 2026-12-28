@@ -61,10 +61,10 @@ export class View {
     // Cache exactly one scene for restarts and editor playtests. The editor
     // mutates maps in place. Compare the full geometry inputs, not map names
     // or object identity. A side change also changes the first-person sleeve.
-    const {seed,items,roads}=sim.map
+    const {seed,items,roads,terrainPaint}=sim.map
     // The software renderer appends each new mesh to its geometry cache.
     // Rebuild the scene when the lobby has supplied a different weapon set.
-    const key=JSON.stringify([side,seed,items,roads,sim.units.map(u=>
+    const key=JSON.stringify([side,seed,items,roads,terrainPaint,sim.units.map(u=>
       [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()

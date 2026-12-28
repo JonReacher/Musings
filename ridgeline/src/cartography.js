@@ -58,7 +58,11 @@ function contours(terrain,S){
       }
       const line=(h+.04)%1
       let value=53+h*.72+rand()*7+slope*59
-      if(h>.6&&Math.abs(line)<.05)value+=Math.floor(h)%5?12:24
+      if(terrain.painted){
+        // Valley floors can be below zero. Keep lines legible on steep banks.
+        const level=Math.round(h)
+        if(Math.abs(h-level)<.015+Math.abs(slope)*.14)value+=level%5?19:30
+      }else if(h>.6&&Math.abs(line)<.05)value+=Math.floor(h)%5?12:24
       arr[i]=value*.81;arr[i+1]=value*1.08;arr[i+2]=value*.92;arr[i+3]=255
     }
   }

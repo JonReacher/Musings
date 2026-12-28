@@ -22,6 +22,26 @@ def exercise(browser):
     def click(action):
         tab.locator(f'[data-do="{action}"]').first.click()
 
+    def tool(kind):
+        tab.locator(f'[data-kind="{kind}"]').click()
+
+    def point(x, z):
+        rect = tab.locator('#ed-map').bounding_box()
+        return rect['x'] + (80+x)*rect['width']/160, rect['y'] + (80+z)*rect['height']/160
+
+    def paint():
+        return tab.evaluate("JSON.parse(localStorage.getItem('ridgeline.editorDraft')).terrainPaint")
+
+    def elevation():
+        tab.mouse.move(*point(0, 0))
+        tab.evaluate('new Promise(requestAnimationFrame)')
+        return float(tab.locator('#ed-pos').text_content().split('↑')[1].split()[0])
+
+    def center_pixel():
+        tab.mouse.move(*point(30, 30))
+        tab.evaluate('new Promise(requestAnimationFrame)')
+        return tab.locator('#ed-map').evaluate("c => [...c.getContext('2d').getImageData(480,480,1,1).data]")
+
     def deploy():
         click('deploy')
         tab.wait_for_selector('[data-screen="game"]')
@@ -45,13 +65,47 @@ def exercise(browser):
     })
     tab.wait_for_function("document.querySelector('#ed-name').value === 'Annotated'")
     tab.locator('#ed-name').fill('Studio test')
-    props = tab.locator('.ed-palette section:nth-child(n+4) [data-kind]:not([data-kind=road])')
+    tool('ridge')
+    original = center_pixel()
+    click('ed-in')
+    tab.mouse.move(*point(-24, 0))
+    tab.mouse.down()
+    tab.mouse.move(*point(24, 0), steps=4)
+    tab.mouse.up()
+    ridge = paint()
+    assert len(ridge) == 81**2 and ridge[len(ridge)//2] == 'r'
+    assert elevation() > 5
+    tab.keyboard.press('Control+z')
+    assert paint() is None
+    tab.keyboard.press('Control+Shift+z')
+    assert paint() == ridge
+    tool('valley')
+    tab.mouse.click(*point(0, 0))
+    valley = paint()
+    assert valley[len(valley)//2] == 'v' and elevation() < -1
+    tool('unpaint')
+    tab.mouse.click(*point(0, 0))
+    assert paint()[len(valley)//2] == '.'
+    click('ed-undo')
+    assert paint() == valley
+    click('ed-fit')
+    tool('hill')
+    tab.mouse.click(*point(-9, 48))
+    painted = paint()
+    assert 'h' in painted
+    overlay = center_pixel()
+    assert overlay[2] > overlay[0]
+    tab.get_by_role('button', name='Preview terrain').click()
+    preview = center_pixel()
+    assert preview != overlay and preview != original
+    floor = elevation()
+    assert floor < -1
+    props = tab.locator('.ed-palette section:nth-last-child(-n+4) [data-kind]:not([data-kind=road])')
     assert props.count() == 27
     for i, tool in enumerate(props.all()):
         tool.click()
-        rect = tab.locator('#ed-map').bounding_box()
         x, z = -60 + (i % 7)*20, -60 + (i // 7)*20
-        tab.mouse.click(rect['x'] + (80+x)*rect['width']/160, rect['y'] + (80+z)*rect['height']/160)
+        tab.mouse.click(*point(x, z))
     assert tab.locator('#ed-count').text_content().startswith('31 /')
     assert tab.locator('#ed-check.valid').count() == 1
     click('ed-save')
@@ -59,6 +113,7 @@ def exercise(browser):
     click('ed-new')
     click('ed-open')
     tab.locator('[data-do="ed-load"]', has_text='Studio test').click()
+    assert paint() == painted and elevation() == floor
     click('ed-test')
     deploy()
     tab.wait_for_selector('#ed-map')
@@ -67,6 +122,7 @@ def exercise(browser):
     exported = download.value.path().read_bytes()
     saved = json.loads(exported)
     assert len(saved['items']) == 31
+    assert saved['terrainPaint'] == painted
     assert saved['terrain'] == draft['terrain']
     assert saved['items'][0]['tag'] == 'entrance'
 
@@ -79,6 +135,7 @@ def exercise(browser):
     click('editor')
     tab.locator('#ed-file').set_input_files({'name': 'mission.json', 'mimeType': 'application/json', 'buffer': exported})
     tab.wait_for_function("document.querySelector('#ed-name').value === 'Studio test'")
+    assert paint() == painted and elevation() == floor
     click('ed-save')
     click('back')
     click('solo')
