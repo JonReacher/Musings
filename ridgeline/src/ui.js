@@ -4,7 +4,7 @@ export const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 export function read(key,fallback){
   try{return JSON.parse(localStorage.getItem('ridgeline.'+key))??fallback}catch{return fallback}
 }
-export function write(key,v){try{localStorage.setItem('ridgeline.'+key,JSON.stringify(v));return true}catch{return false}}
+export function write(key,v,replacer){try{localStorage.setItem('ridgeline.'+key,JSON.stringify(v,replacer));return true}catch{return false}}
 export function download(name,text,type='application/json'){
   const url=URL.createObjectURL(new Blob([text],{type}))
   const a=document.createElement('a');a.download=name;a.href=url;a.click()

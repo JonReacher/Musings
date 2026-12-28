@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {MapEdits,addTrail,cursorAt,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,uniqueName} from '../src/editor-state.js'
-import {at,checkMission,clone,defaultMap,emptyMap,item,MAX_GUARDS,MAX_ITEMS,pos,singles} from '../src/world.js'
+import {MapEdits,addTrail,cursorAt,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,uniqueName} from '../src/editor-state.js'
+import {at,checkMission,clone,defaultMap,emptyMap,fieldTypes,item,MAX_GUARDS,MAX_ITEMS,pos,singles,types} from '../src/world.js'
 import {Mission} from '../src/sim.js'
 
 test('editing a mission preserves the original, unique markers, undo and redo',()=>{
@@ -101,6 +101,46 @@ test('copy and exchange a playable mission with both independent squads',()=>{
   assert.deepEqual(sim.guards[1].patrol,pos(15,10))
   for(let i=0;i<90;i++)sim.step(1/30)
   assert.ok(sim.guards[1].x>10)
+})
+test('unknown fields follow edited objects, endpoints and bends without controlling gameplay',()=>{
+  const raw={...emptyMap(),terrain:{notes:['ridge']},intel:[{name:'reserved'}],teamRescue:false}
+  place(raw,'rock',pos(-40,2))
+  place(raw,'patrol',pos(3,4),0,1,pos(6,7))
+  const patrol=raw.items.at(-1)
+  patrol.plan={custom:true}
+  patrol.to.wait=14
+  raw.roads=[[pos(0,2),{x:4,z:2,tag:'west'},pos(9,2)]]
+  const state=new MapEdits(importMap(JSON.stringify(raw)))
+  assert.deepEqual(JSON.parse(editorJSON(state.map)),raw)
+  state.change(m=>{
+    remove(m,{index:4})
+    move(m,{index:4,end:true},pos(10,12))
+    remove(m,{line:0,node:0})
+    move(m,{line:0,node:0},pos(5,2))
+  })
+  state.undo()
+  assert.deepEqual(JSON.parse(editorJSON(state.map)),raw)
+  state.redo()
+  const file=JSON.parse(editorJSON(state.map))
+  assert.deepEqual(file.terrain,raw.terrain)
+  assert.deepEqual(file.items[4],{...patrol,to:{x:10,z:12,wait:14}})
+  assert.deepEqual(file.roads[0][0],{x:5,z:2,tag:'west'})
+  const mission=checkMission(file)
+  assert.equal(mission.terrain,undefined)
+  assert.equal(mission.intel,undefined)
+  assert.equal(mission.items[4].plan,undefined)
+})
+test('village props use the existing geometry and local room plans on a rescue map',()=>{
+  const raw=emptyMap()
+  const props=Object.keys(fieldTypes).filter(k=>!Object.hasOwn(types,k))
+  props.forEach((k,i)=>place(raw,k,pos(-40.5+20*(i%5),-60+20*Math.floor(i/5)),i%4))
+  const map=checkMission(importMap(JSON.stringify(raw)))
+  assert.deepEqual(clone(map),raw)
+  assert.equal(map.rooms.length,5)
+  const sim=new Mission(map)
+  sim.world.prepareSurfaces()
+  for(const o of map.rooms)assert.equal(sim.world.roomAt(o.x,o.z),o)
+  assert.ok(sim.prisoner)
 })
 test('invalid imports and object budgets do not damage the draft',()=>{
   assert.throws(()=>importMap('not JSON'),/valid JSON/)

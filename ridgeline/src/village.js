@@ -308,8 +308,8 @@ function fountain(b){
 }
 // Open-sided puestos have an accessible vendor aisle behind the counter.
 function stall(b,o,r){
-  const kind=Math.abs(o.x+Math.round(o.z))%4
-  const stripe=[0xe34e3a,0x128e83,0xeeb039,0x3376a5][Math.abs(o.x*7+Math.round(o.z))%4]
+  const kind=Math.abs(Math.round(o.x)+Math.round(o.z))%4
+  const stripe=[0xe34e3a,0x128e83,0xeeb039,0x3376a5][Math.abs(Math.round(o.x)*7+Math.round(o.z))%4]
   const light=0xedd098
   b.use(PLANK).solid(0,.356,0,3.4,.976,1.06,0x905337)
   b.box(0,.85,0,3.58,.152,1.154,0xb98248)
@@ -499,9 +499,9 @@ export function villageProp(b,o,r){
     case 'kiosk':stall(b,o,r);break
     case 'tent':tent(b,o);break
     case 'mast':radio(b);break
-    case 'desk':desk(b,o.code);break
+    case 'desk':desk(b,o.code??'A');break
     case 'barrier':checkpoint(b);break
-    case 'sign':sign(b,o.text);break
+    case 'sign':sign(b,o.text??'ALTO');break
     case 'palm':palm(b,r);break
     case 'cactus':cactus(b,r);break
     case 'kiln':

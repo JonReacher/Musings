@@ -18,7 +18,7 @@ export function populate(map,random,tile,trees=[],bushes=[],lights=[]){
     const {k,x,z,s}=o
     const y=(map.terrain?.height??height)(x,z)
     const batch=tile(x,z,k).use(FLAT).at(x,y,z,-o.r*PI*.5,s)
-    if(map.terrain?.arid&&villageProp(batch,o,random)){
+    if(villageProp(batch,o,random)){
       if(o.plan)interior(tile(x,z,'interior').at(x,y,z,-o.r*PI*.5,s),o)
       continue
     }
