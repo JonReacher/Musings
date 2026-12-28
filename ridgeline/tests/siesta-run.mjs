@@ -18,7 +18,7 @@ const p=s.players[0],[hacienda,mercado,radio]=s.intel,w=s.world
 const log=(...args)=>console.log(s.time.toFixed(1)+'s',...args)
 const where=u=>'('+u.x.toFixed(1)+', '+u.z.toFixed(1)+')'
 const summary=()=>s.friendlies.map(u=>u.name+':'+u.hp+where(u)).join(' ')
-const origins=[]
+const origins=[],closeContacts=new Set()
 let longest=0,assisted=0,kills=0
 
 function order(group,cmd,target,kind='order'){
@@ -37,6 +37,11 @@ function tick(input){
     const u=s.units[e.id],a=s.units[e.by],d=dist(u,origins[e.by]??a)
     if(e.down&&u.role==='ally')casualty=true
     if(e.down&&u.role==='guard'){
+      if(d<35){
+        if(u.z>160)closeContacts.add('camp')
+        if(Math.abs(u.x)<32&&Math.abs(u.z)<26)closeContacts.add('plaza')
+        if(u.z< -200)closeContacts.add('exit')
+      }
       if(a===p){longest=Math.max(d,longest);kills++}
       if(a.role==='ally')assisted=Math.max(d,assisted)
     }
@@ -126,13 +131,24 @@ function search(site,pair){
 }
 
 log(s.map.name,LEVELS[difficulty])
-// Crest the west saddle, cover the camps and descend to the farm road.
+// Break through West Camp and sweep the road behind the pass.
 order(0,'silent')
-walk(-24,159)
+walk(-24,297)
+// On Regular and Veteran, engage the lookouts before reaching the firing line.
+walk(-33,278,difficulty==='scout'?55:75)
+overwatch()
+order(0,'free')
+walk(-32,260)
+walk(-45,237)
+overwatch()
+walk(-47,211)
+walk(-48,191)
+walk(-48,173)
+overwatch()
+walk(-46,155)
 walk(-27,147)
 walk(-20,133)
 overwatch()
-order(0,'free')
 walk(-26,104)
 walk(-27,85)
 walk(-19,77)
@@ -191,11 +207,22 @@ walk(8,-101)
 walk(7,-111)
 walk(15,-122)
 overwatch()
-walk(28,-134)
-walk(28,-149)
-walk(18,-163)
+walk(-4,-148)
+walk(-5,-173)
+overwatch()
+walk(8,-197)
+walk(8,-221)
+walk(7,-241)
+overwatch()
+// Cover the western fork before moving past the last checkpoint.
+walk(-12,-261)
+overwatch()
+walk(-18,-284)
+walk(-13,-303)
+walk(2,-313)
 walk(s.extract.x,s.extract.z)
 until('Extract',()=>s.status==='won',()=>tick())
+for(const area of ['camp','plaza','exit'])assert(closeContacts.has(area),'Expected close combat at '+area)
 assert(longest>150&&assisted>150,'Expected both snipers to connect across the valley')
 log('Extracted',summary())
 log('Longest shots',Math.round(longest)+' m leader,',Math.round(assisted)+' m squad')

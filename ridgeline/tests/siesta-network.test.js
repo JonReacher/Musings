@@ -57,7 +57,7 @@ test('Siesta uses one built-in key and a local map, never trusted scenario data 
   const h=client(t),g=join(t,h)
   const chunks=h.partner.sent.filter(p=>p.t==='chunk')
   assert.equal(chunks.length,1)
-  assert.equal(JSON.parse(chunks[0].data),'siesta-v1')
+  assert.equal(JSON.parse(chunks[0].data),'siesta-v2')
   assert.notEqual(h.map,g.map)
   assert.deepEqual(g.map,h.map)
   assert.equal(typeof g.map.terrain.height,'function')
@@ -72,7 +72,7 @@ test('Siesta uses one built-in key and a local map, never trusted scenario data 
   h.offerMap()
   assert(!g.map.intel&&!g.map.terrain)
   assert.match(g.lobbyView(),/Prisoner/)
-  h.map={...h.map,items:[],scenario:'siesta-v1'}
+  h.map={...h.map,items:[],scenario:'siesta-v2'}
   h.offerMap()
   assert.match(g.lastError,/invalid mission/)
   assert(!g.map)

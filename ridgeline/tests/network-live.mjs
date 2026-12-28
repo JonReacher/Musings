@@ -146,7 +146,7 @@ async function village(){
   const [h,g]=await connectDirect(siestaMap())
   const s=h.app.sim,remote=g.app.sim
   assert.equal(remote.map.rooms.length,s.map.rooms.length)
-  assert.equal(remote.world.bound,192)
+  assert.equal(remote.world.bound,s.world.bound)
   for(const guard of s.guards)guard.hp=0
   for(const side of [0,1])s.order(side,0,'hold')
   function position(side,site){

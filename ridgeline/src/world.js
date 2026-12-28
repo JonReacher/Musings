@@ -223,7 +223,7 @@ function hitBox(a,dx,dz,b,pad) {
   if(t>1||v<0||t>r||l>v)return 2
   return Math.max(l,t,0)
 }
-const CELL=8, C=52 // 384 m plus a two-cell margin on each side
+const CELL=8, C=88 // 672 m plus a two-cell margin on each side
 const cell=x=>clamp(Math.floor(x/CELL)+C/2,0,C-1)
 function addToCells(index,entry,x0,x1,z0,z1,intersects){
   const endX=cell(x1),endZ=cell(z1)

@@ -18,7 +18,7 @@ import {Relay,hasRelay} from './relay.js'
 // The optional hosted relay implements the same ordered message interface.
 const VERSION=7,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
-const SIESTA='siesta-v1'
+const SIESTA='siesta-v2'
 const selectedMap=app=>app.choice==='siesta'?app.siesta:app.library[app.choice]
 const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9,MAX_ACTIONS=20
 // Each interval is rounded separately by the host's 30 Hz simulation.
@@ -140,7 +140,7 @@ function packUnit(u){
       encodeBuild(u.primary),encodeBuild(u.sidearm),+u.drawn,u.stowed,u.spare]:u.side===2?[u.ammo,quant(u.reload,1000)]:[]),
     ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed)]:[])]
 }
-// A full set of 72 route stops and 49 sightings must fit in one relay
+// A full set of 72 route stops and all sightings must fit in one relay
 // packet. Keep the coordinates exact so live and staged routes still match.
 const packStops=points=>points.map(p=>p.recon?[p.x,p.z,1]:[p.x,p.z])
 function packOrders(o){

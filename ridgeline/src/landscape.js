@@ -131,7 +131,8 @@ function grain(){
   },true)
 }
 function foliage(scene,trees,bushes,sim,uniforms,random){
-  const {height,arid,bound}=sim.world.terrain,columns=Math.ceil(bound/10)
+  const {height,arid,bound,field}=sim.world.terrain,columns=Math.ceil(bound/10)
+  const precision=arid?64:256
   const grassTex=files.tufts??=tufts(),scrubTex=files.scrub??=scrubMap()
   function layer(map,grass){
     // Average only covered colour in the mip chain. Unassociated alpha
@@ -162,7 +163,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.Float32BufferAttribute(p,3))
       g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-      if(grass)g.setAttribute('tuft',new T.BufferAttribute(tuftData(p,color,arid?128:256),4))
+      if(grass)g.setAttribute('tuft',new T.BufferAttribute(tuftData(p,color,precision),4))
       else g.setAttribute('light',new T.Float32BufferAttribute(color,1))
       g.setIndex(idx)
       if(brush)g.computeVertexNormals()
@@ -184,7 +185,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
             float reach=detailLevel<.5?19.:detailLevel>1.5?46.:32.;
             // Collapse a whole tuft together. Moving a single corner to
             // the clip plane stretches a triangle across the viewport.
-            vec2 root=tuft.xy*(1./${arid?128:256}.);
+            vec2 root=tuft.xy*(1./${precision}.);
             float sink=.95*smoothstep(reach*.56,reach,length(root-cameraPosition.xz));
             // Allow 20 cm for the terrain grid, hillside slope and sway.
             if(sink>=tuft.z*(1./16384.)+.20){
@@ -336,6 +337,7 @@ function foliage(scene,trees,bushes,sim,uniforms,random){
   // Keep grass geometry local to the play area. No individually animated meshes.
   for(let i=0;i<(arid?32000:15500);i++){
     const x=random()*2*bound-bound,z=random()*2*bound-bound
+    if(field?.edge(x,z)<1)continue
     if(arid&&Math.abs(x)<67&&z>-48&&z<31&&random()<.9)continue
     const edge=sim.world.roadDistance(x,z)
     if(edge<1.63+random()*.41||sim.world.blocked(x,z,.05)||sim.world.roomAt(x,z,.35))continue
@@ -385,6 +387,7 @@ function addDetails(sim,r,tile,poles){
   }
   for(let i=0;i<500;i++){
     const x=(r()*2-1)*(bound-10),z=(r()*2-1)*(bound-10),y=height(x,z)
+    if(sim.world.terrain.field?.edge(x,z)<.3)continue
     const s=r()*.14+.028
     tile(x,z).trim.at(0,0,0).use(ROCK).oval(x,y,z,s*1.4,s*.65,s,tint(0x7d745c,r()*.72+.7))
   }

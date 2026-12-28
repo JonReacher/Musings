@@ -81,7 +81,7 @@ export function briefing(app){
         <div class="eyebrow row">${ico('sun',18)} ${map.intel?'06:40 &nbsp; / &nbsp; Sonora, Mexico':'05:40 &nbsp; / &nbsp; Karska Pass'}</div>
         <h2 class="hero">${esc(map.name)}</h2>
         <p class="brief-desc${app.practice?' practice':''}">${map.intel?
-          'Two cartel camps guard the road to Siesta. Use a Recon rifle on the ridge to cover a pair moving into the village.':depot?
+          'Break through either camp, then push into Siesta. Watch for patrols in the agave field and the east wash.':depot?
           'Set up an Engineer. Try Anti-vehicle on the truck or Anti-armor on the carrier to its right. Equip with '+key('X','Hold X')+' and fire with '+key('Click','RT')+'.':
           app.practice?
           'Four sentries face away. Hold '+key('Right click','LT')+' to aim and press '+key('Z','LS')+' on each sentry. Check the red IDs beside your soldiers. Fire once to take the shots together.':

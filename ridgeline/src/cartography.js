@@ -88,6 +88,20 @@ function drySymbol(c,o,x,z,w,d,h,S){
     }else ring(c,x-.23*r,z-.24*r,r*.55,'',0,'#81905e')
     return
   }
+  // The passes are edged with joined outcrops. Shade the rock faces
+  // together so a pass reads as a gap in the cliffs at overview scale.
+  if(k==='rock'&&o.s>4){
+    const a=w*S/2,b=d*S/2
+    c.beginPath()
+    c.moveTo(x-a,z-b*.46);c.lineTo(x-.36*a,z-b);c.lineTo(x+.63*a,z-b)
+    c.lineTo(x+a,z+.24*b);c.lineTo(x+.72*a,z+b);c.lineTo(x-.62*a,z+.85*b)
+    c.lineTo(x-a,z+.45*b);c.closePath()
+    c.fillStyle='#6b6050';c.fill()
+    c.beginPath();c.moveTo(x-a,z-b*.46);c.lineTo(x-.36*a,z-b)
+    c.lineTo(x+.63*a,z-b);c.lineTo(x+.17*a,z+.12*b);c.closePath()
+    c.fillStyle=o.r?'#8e8068':'#ab9877';c.fill()
+    return
+  }
   if(k==='rock'||k==='fountain'||k==='kiln'){
     const r=w*S*.5
     ring(c,x+1,z+1.6,r,'',0,'#18211dbb')
@@ -132,6 +146,7 @@ function landscape({map,X,S,terrain},canvas=mapCanvas()){
   c.drawImage(contours(terrain,S),0,0)
   c.lineJoin='round';c.lineCap='round'
   if(terrain.arid){
+    for(const row of terrain.field.rows)route(c,X,row,'#76ada2',1.2*S)
     for(const r of map.roads)route(c,X,r,'#201e177d',4.1*S)
     for(const r of map.roads)route(c,X,r,'#aa926c',3*S)
     for(const r of map.roads)route(c,X,r,'#e7d4a7a8',1.4*S)
@@ -183,7 +198,7 @@ function landscape({map,X,S,terrain},canvas=mapCanvas()){
 }
 // Bring names out into the open margins so the order cursor can follow
 // every lane. These callouts identify fixed terrain, never patrols.
-function villagePlaces(c,X){
+function villagePlaces(c,X,{west,east},field){
   c.save()
   c.lineJoin='round'
   const ink='#f3ebd2'
@@ -202,6 +217,8 @@ function villagePlaces(c,X){
       c.beginPath()
       for(const i of [-8,0,8]){c.moveTo(i-3,4);c.lineTo(i+3,-4)}
       c.stroke()
+    }else if(kind==='field'){
+      for(const x of [-6,0,6]){c.strokeRect(x-1,-9,2,18);c.fillRect(x-1,-9,2,18)}
     }else{
       c.beginPath();c.moveTo(0,-10);c.lineTo(11,8);c.lineTo(-11,8);c.closePath();c.fill();c.stroke()
       if(kind==='camp'){
@@ -210,15 +227,14 @@ function villagePlaces(c,X){
     }
     c.restore()
   }
-  place(28,-138,89,'FINAL POST','post')
-  place(8,-102,-103,'NORTH PASS','post')
-  place(-4,34,103,'SOUTH GATE','post')
-  place(-34,86,-123,'WEST CAMP','camp')
-  place(39,68,120,'EAST CAMP','camp')
-  place(-102,42,-38,'WEST MESA','high')
-  place(102,7,38,'EAST SPUR','high')
-  place(-20,133,-138,'SOUTH RIDGE','high')
-  place(32,136,115,'EAST CREST','high')
+  place(28,-294,99,'FINAL POST','post')
+  place(-13,-302,-110,'WEST POST','post')
+  place(8,-222,-103,'NORTH PASS','post')
+  place(-4,34,129,'SOUTH GATE','post')
+  place(west.x,west.z,-123,'WEST CAMP','camp')
+  place(east.x,east.z,120,'EAST CAMP','camp')
+  place(field.x,field.z,-91,'AGAVE FIELD','field')
+  place(62,79,101,'EAST WASH','wash')
   c.restore()
 }
 function floorPlans(c,{map,X,S},zoom){
@@ -388,7 +404,7 @@ export class Chart {
     c.drawImage(this.base,0,0,N,N);c.lineCap='round'
     if(zoom>1&&m.rooms)floorPlans(c,this,zoom)
     scaleAndGrid(c,this.S,zoom,arid)
-    if(arid&&zoom===1)villagePlaces(c,this.X)
+    if(arid&&zoom===1)villagePlaces(c,this.X,m.camps,this.terrain.field)
     // Keep individual soldiers, reference marks and contacts legible
     // without covering whole courtyards under a magnified icon.
     const factor=arid?zoom:1,limit=N*factor,S=this.S*factor

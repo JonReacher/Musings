@@ -45,6 +45,14 @@ export function groundMask(map,poles=[]){
         road.lineWidth=width;road.stroke()
       }
     }
+    // A narrow band of turned soil and contact shade below each row.
+    for(const row of terrain.field?.rows??[]){
+      const first=row[0],length=row.at(-1).z-first.z+1.4
+      road.fillStyle='#720000'
+      road.fillRect(first.x-.66,first.z-.7,1.32,length)
+      ao.fillStyle='#0008'
+      ao.fillRect(first.x-.46,first.z-.7,.92,length)
+    }
     for(const o of map.items){
       const {x,z,k,s}=o,{w:a,d:b,h}=size(o)
       if(!h)continue

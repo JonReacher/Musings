@@ -582,7 +582,7 @@ function pennant(b){
   }
 }
 export function dressVillage(sim,tile){
-  const {height}=sim.world,r=rng(429)
+  const {height}=sim.world,{west,east}=sim.map.camps,r=rng(429)
   // Herringbone-coloured limestone, following every triangle in the plaza.
   const stone=tile(7,-2).at(0,0,0).use(STONE)
   for(let x=-1;x<15;x++)for(let z=-9;z<7;z++){
@@ -599,22 +599,23 @@ export function dressVillage(sim,tile){
   ])garland(tile(line[0],line[1]),...line)
   // Fly the same colors at the western camp, east camp, gate, relay
   // and the three pickets north of town. Attach the poles to real cover.
-  for(const [x,z,a] of [[-34.9,95,.21],[31.47,76,-.34],[-13.22,34,0],
-    [-16.82,-57,.21],[16.8,-101,-.2],[31.44,-145,.28],[-16.61,-147,.07]]){
+  for(const [x,z,a] of [[west.x-.9,west.z+9,.21],[east.x-7.53,east.z+8,-.34],[-13.22,34,0],
+    [-16.82,-57,.21],[16.8,-221,-.2],[31.44,-301,.28],[-16.61,-303,.07]]){
     pennant(tile(x,z).at(x,height(x,z),z,a,1.26))
   }
   for(const o of sim.map.rooms){
     if(o.k==='posada'||o.k==='casa'&&o.plan.variant%3===0||o.plan.site==='A')
       flowers(tile(o.x,o.z).at(o.x,height(o.x,o.z),o.z,-o.r*PI*.5),o,r)
   }
-  // Blue agave rows point towards the distillery. Scatter wild rosettes
-  // at the rock shelves and keep all the road surfaces free.
+  // Continuous rows of mature blue agave. Vary the plants, keeping the
+  // wider alleys between rows clear for harvest.
+  const {field}=sim.world.terrain
+  for(const row of field.rows)for(const {x,z} of row)
+    agave(tile(x,z).at(x,height(x,z),z,r()*TAU,.96+.18*r()),r)
   function plant(x,z,size){
-    if(sim.world.blocked(x,z,.37)||sim.world.roomAt(x,z,.74)||sim.world.roadDistance(x,z)<2.48)return
+    if(field.edge(x,z)<1.5||sim.world.blocked(x,z,.37)||sim.world.roomAt(x,z,.74)||sim.world.roadDistance(x,z)<2.48)return
     agave(tile(x,z).at(x,height(x,z),z,r()*PI,size),r)
   }
-  for(let i=0;i<11;i++)for(let j=0;j<12;j++)
-    plant(-83+i*2.96,22+j*2.44+.42*i,.77+.59*r())
   for(const o of sim.map.items){
     if(o.k!=='cactus'&&o.k!=='rock')continue
     const angle=r()*TAU,d=o.k==='cactus'?1.21:2.61*o.s
@@ -622,7 +623,7 @@ export function dressVillage(sim,tile){
   }
   for(let i=0;i<160;i++){
     const x=r()*274-137,z=r()*340-168
-    if(Math.abs(x)<66&&z<36&&z>-82||sim.world.blocked(x,z,.78)||sim.world.roomAt(x,z,1)||sim.world.roadDistance(x,z)<3.06)continue
+    if(field.edge(x,z)<1.5||Math.abs(x)<66&&z<36&&z>-82||sim.world.blocked(x,z,.78)||sim.world.roomAt(x,z,1)||sim.world.roadDistance(x,z)<3.06)continue
     nopal(tile(x,z).at(x,height(x,z),z,r()*TAU,.56+r()*.72),r)
   }
   for(let i=0;i<180;i++){

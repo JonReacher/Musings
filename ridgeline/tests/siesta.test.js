@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {siestaMap} from '../src/siesta.js'
-import {at,bearing,checkMission,dist,pos,size} from '../src/world.js'
+import {at,bearing,checkMission,dist,item,pos,size,World} from '../src/world.js'
 import {acquire,EXFIL,focusShot,Mission,up} from '../src/sim.js'
 import {advanceRounds,GRAVITY} from '../src/ballistics.js'
 import {DEFAULT_SQUAD,weaponFor} from '../src/kits.js'
@@ -14,9 +14,9 @@ function ticks(n,fn){for(let i=0;i<n;i++)fn()}
 
 test('Siesta has two screened insertions, three indoor cases and a northern exit',()=>{
   assert.equal(checkMission(map).name,'Siesta Village')
-  assert(map.terrain.bound>=180)
+  assert(map.terrain.bound>=320)
   for(const start of [alpha,bravo]){
-    assert(dist(start,exit)>330&&start.z>150&&exit.z< -150)
+    assert(dist(start,exit)>600&&start.z>290&&exit.z< -290)
     assert(map.intel.every(site=>dist(start,site)>150))
   }
   assert.deepEqual(map.intel.map(site=>site.name),['Hacienda','Mercado','Radio Hill'])
@@ -50,6 +50,71 @@ test('Siesta has two screened insertions, three indoor cases and a northern exit
     const desk=map.items.find(o=>o.code===site.code)
     assert.equal(w.roomAt(desk.x,desk.z),room)
     assert(s.guards.some(g=>w.roomAt(g.home.x,g.home.z)===room))
+  }
+})
+
+test('Both camps and the outlying tents are at least twice as far from the plaza',()=>{
+  const plaza=at(map,'fountain'),{west,east}=map.camps
+  const doubled=(point,x,z)=>assert(dist(point,plaza)>=2*dist(pos(x,z),plaza),name(point))
+  doubled(west,-34,86)
+  doubled(east,39,68)
+  for(const camp of [west,east]){
+    const near=k=>map.items.filter(o=>o.k===k&&dist(camp,o)<26)
+    assert.equal(near('tent').length,2)
+    assert(near('truck').length&&near('barrier').length&&near('crate').length)
+    assert(near('guard').some(g=>g.lookout))
+    assert(near('patrol').some(g=>dist(g.to,camp)<20))
+  }
+  // The relay tents are inside site C. Check each other tent against
+  // the old footprint, from the south roadblock to the northern posts.
+  const old=[[-39,91],[-41,82],[31,69],[46,61],[11.5,39.5],[16,-107],[19,-143]]
+  const tents=map.rooms.filter(o=>o.k==='tent'&&(o.z>0||o.z< -80))
+  assert.equal(tents.length,old.length)
+  for(const [i,[x,z]] of old.entries())doubled(tents[i],x,z)
+})
+
+test('Either camp can be breached independently and no perimeter path skips the passes',()=>{
+  // Temporarily seal the gaps and flood-fill the full navigation grid.
+  const west=item('adobe',-48,174,0,5),east=item('adobe',52,174,0,5.3)
+  const north=item('adobe',8,-242,0,7)
+  const closed=(...walls)=>new World({...map,items:[...map.items,...walls]}).nav
+  const westOnly=closed(east),eastOnly=closed(west),sealed=closed(west,east,north)
+  for(const site of map.intel){
+    assert(westOnly.reachable(alpha,site)&&eastOnly.reachable(bravo,site))
+    for(const start of [alpha,bravo,exit])assert(!sealed.reachable(start,site))
+  }
+})
+
+test('The old overlooks and distant approaches cannot cover the plaza',()=>{
+  const w=new World(map),targets=[pos(0,0),pos(7,-2),pos(12,-6),pos(-6,-23),pos(-3,-5),pos(6,-5)]
+  const check=p=>{
+    if(w.blocked(p.x,p.z))return
+    for(const q of targets)if(dist(p,q)<=w.sight)
+      assert(!w.visible(p,q,1.62,1.82),JSON.stringify({p,q}))
+  }
+  for(const [x,z] of [[-20,133],[32,136],[-102,42],[102,7],[-45,-122],[72,-133],[-20,-85]])check(pos(x,z))
+  for(let x=-260;x<=260;x+=10)for(let z=-260;z<=260;z+=10){
+    if(Math.max(Math.abs(x),Math.abs(z))<100)continue
+    assert(w.height(x,z)<0)
+    check(pos(x,z))
+  }
+})
+
+test('The agave plot is level across the rows and alleys, with room to harvest',()=>{
+  const w=new World(map),{field}=w.terrain,y=w.height(field.x,field.z)
+  for(let x=-94;x<=-58;x+=2)for(let z=22;z<=58;z+=2){
+    assert.equal(w.height(x,z),y)
+    assert(!w.blocked(x,z)&&w.roadDistance(x,z)>2.5)
+  }
+  assert(field.rows.length>=14)
+  for(const [i,row] of field.rows.entries()){
+    assert(row.length>=25)
+    if(i)assert(row[0].x-field.rows[i-1][0].x>2)
+    for(const [j,p] of row.entries()){
+      assert.equal(p.x,row[0].x)
+      assert(field.edge(p.x,p.z)< -1&&w.height(p.x,p.z)===y)
+      if(j)assert(Math.abs(p.z-row[j-1].z-1.35)<1e-6)
+    }
   }
 })
 
@@ -97,8 +162,8 @@ test('Every Siesta room is furnished and has usable thresholds for sight, moveme
 test('The Mk 13 Mod 7 supports directed fire and player shots across Siesta Village',()=>{
   const s=new Mission(map,{squads:[DEFAULT_SQUAD]}),w=s.world
   const rifle=s.squads[0].find(a=>weaponFor(a).id==='sniper')
-  const g=s.guards.find(g=>g.x===-27&&g.z===-81)
-  Object.assign(rifle,{x:-20,z:133,crouch:false})
+  const g=s.guards.find(g=>g.x===-66&&g.z===66)
+  Object.assign(rifle,{x:-33,z:278,crouch:false})
   assert(!w.blocked(rifle.x,rifle.z))
   assert(focusShot(w,rifle,g))
   assert(s.switchSoldier(0,rifle.id))
