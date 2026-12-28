@@ -12,8 +12,8 @@ const posts=new WeakMap()
 const pairName=(s,side,k)=>(s.coop?leaders[side]+' ':'Pair ')+(k+1)
 const available=(s,a)=>a.hp>0&&a.rescue==null&&a.attending==null&&!assisting(s,a)
 
-// Save observations, not the live unit. Losing sight freezes the contact on
-// the map, without granting the squad a target through a wall via g.known.
+// Keep last sightings for radio counts and objective reports. Guard reports
+// never set g.known or place an enemy marker on either player's map.
 function scan(s,side,k,post,arriving=false){
   const pair=s.squads[side].slice(k*2,k*2+2).filter(a=>available(s,a))
   post.next=s.time+SCAN_INTERVAL

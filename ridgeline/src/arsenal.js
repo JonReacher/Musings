@@ -1,5 +1,5 @@
-// The game is balanced for the short sight lines and 60 HP soldiers in
-// First Light. These are gameplay values, not manufacturer test figures.
+import {ballisticProfile} from './trajectory.js'
+
 // Keep the platform and part IDs stable. Saved builds refer to them by name.
 const dot=['comp','micro','exps','mro','romeo']
 const glass=['acog','elcan','razor','atacr']
@@ -34,7 +34,7 @@ const list=[]
 // All platforms use the same compact balance sheet. Accuracy figures are
 // thousandths of a radian in the game simulation. The host owns every shot.
 function add(role,id,name,caliber,trait,
-  [mag,extra,cool,reload,speed,near,far,falloff,range,spread,ads,aiSpread,kick],
+  [mag,extra,cool,reload,speed,range,spread,ads,aiSpread,kick],
   options,optic,muzzle,under='bare',data={}){
   const compatible={...common,...options}
   if(extra)compatible.feed=[...compatible.feed,'extended']
@@ -42,113 +42,113 @@ function add(role,id,name,caliber,trait,
   for(const s of SLOTS)if(!compatible[s].includes(slots[s]))throw Error('Invalid issue part '+id+'/'+s)
   for(const options of Object.values(compatible))Object.freeze(options)
   Object.freeze(compatible);Object.freeze(slots)
-  list.push(Object.freeze({...presets[role],role,id,name,caliber,trait,mag,extra,cool,reload,speed,near,far,falloff,range,
-    spread:spread/1000,ads:ads/1000,aiSpread:aiSpread/1000,kick,compatible,slots,...data}))
+  list.push(Object.freeze({...presets[role],role,id,name,caliber,trait,mag,extra,cool,reload,range,
+    ...ballisticProfile(caliber,speed,role),spread:spread/1000,ads:ads/1000,aiSpread:aiSpread/1000,kick,compatible,slots,...data}))
 }
 
 // Rifleman
 add('rifleman','carbine','M4A1','5.56 NATO','Quiet all-rounder',
-  [30,40,.128,2.15,800,25,14,50,60,6,1.25,14,1],{},'comp','rc2')
+  [30,40,.128,2.15,865,60,6,1.25,14,1],{},'comp','rc2')
 add('rifleman','mk18','Mk 18 CQBR','5.56 NATO','Fast to shoulder',
-  [30,40,.086,1.94,735,23,12,44,55,5.4,1.54,14.5,1.11],{under:shortGrips},'exps','flash','stub',{handling:1.16,type:'Carbine'})
+  [30,40,.086,1.94,785,55,5.4,1.54,14.5,1.11],{under:shortGrips},'exps','flash','stub',{handling:1.16,type:'Carbine'})
 add('rifleman','hk416','HK416 A5','5.56 NATO','Tight automatic fire',
-  [30,40,.092,2.27,850,24,15,54,65,6.3,1.14,13,.94],{},'micro','flash','angled')
+  [30,40,.092,2.27,850,65,6.3,1.14,13,.94],{},'micro','flash','angled')
 add('rifleman','m16','M16A4','5.56 NATO','Three-round burst',
-  [30,40,.081,2.32,920,26,16,61,76,7.9,.91,12,.92],{},'acog','flash','vertical',{mode:'burst',handling:.92})
+  [30,40,.081,2.32,920,76,7.9,.91,12,.92],{},'acog','flash','vertical',{mode:'burst',handling:.92})
 add('rifleman','scar','Mk 17 SCAR-H','7.62 NATO','Heavy impact',
-  [20,25,.121,2.5,790,32,19,66,80,8.5,1.16,16,1.39],{muzzle:large},'elcan','brake','stop',{type:'Battle rifle',handling:.92})
+  [20,25,.121,2.5,790,80,8.5,1.16,16,1.39],{muzzle:large},'elcan','brake','stop',{type:'Battle rifle',handling:.92})
 add('rifleman','m7','M7','6.8×51','Strong at distance',
-  [20,25,.11,2.48,885,30,20,72,85,7.6,1.05,13.1,1.27],{muzzle:['flash','slx']},'razor','slx','stop',{type:'Battle rifle',handling:.93})
+  [20,25,.11,2.48,885,85,7.6,1.05,13.1,1.27],{muzzle:['flash','slx']},'razor','slx','stop',{type:'Battle rifle',handling:.93})
 add('rifleman','bren','CZ BREN 2','5.56 NATO','Short recovery',
-  [30,40,.103,2.08,815,24,14,51,63,6.5,1.34,14,.85],{},'mro','warcomp')
+  [30,40,.103,2.08,815,63,6.5,1.34,14,.85],{},'mro','warcomp')
 add('rifleman','aug','Steyr AUG A3','5.56 NATO','Compact bullpup',
-  [30,42,.098,2.62,890,25,16,57,72,5.5,1.12,12.6,.96],{under:['bare','vertical'],rail:['bare','peq','scout']},'acog','flash','vertical',{handling:1.09})
+  [30,42,.098,2.62,890,72,5.5,1.12,12.6,.96],{under:['bare','vertical'],rail:['bare','peq','scout']},'acog','flash','vertical',{handling:1.09})
 
 // Support
 add('support','lmg','M249 Para','5.56 NATO','Mobile suppression',
-  [100,0,.096,3.8,825,22,15,62,72,11,2.6,18,1.25],belt,'exps','flash','bipod',{box:200,noise:20})
+  [100,0,.096,3.8,850,72,11,2.6,18,1.25],belt,'exps','flash','bipod',{box:200,noise:20})
 add('support','m240','M240B','7.62 NATO','Wide suppression',
-  [100,0,.112,4.96,850,29,19,75,90,14,2.8,20,1.53],{...belt,muzzle:['flash','rc762']},'mgo','flash','bipod',{box:200,suppression:5.6,type:'General-purpose MG',handling:.67})
+  [100,0,.112,4.96,850,90,14,2.8,20,1.53],{...belt,muzzle:['flash','rc762']},'mgo','flash','bipod',{box:200,suppression:5.6,type:'General-purpose MG',handling:.67})
 add('support','mk46','Mk 46 Mod 1','5.56 NATO','Fast belt feed',
-  [100,0,.078,4.07,805,21,13,58,71,9.4,2.46,17,1.17],belt,'micro','nt4','stub',{box:200,handling:.89})
+  [100,0,.078,4.07,830,71,9.4,2.46,17,1.17],belt,'micro','nt4','stub',{box:200,handling:.89})
 add('support','mk48','Mk 48 Mod 1','7.62 NATO','Compact heavy belt',
-  [100,0,.093,4.46,795,27,17,70,84,12,2.64,19,1.45],{...belt,muzzle:['flash','rc762']},'elcan','flash','bipod',{box:150,suppression:5})
+  [100,0,.093,4.46,795,84,12,2.64,19,1.45],{...belt,muzzle:['flash','rc762']},'elcan','flash','bipod',{box:150,suppression:5})
 add('support','m27','M27 IAR','5.56 NATO','Precision automatic',
-  [30,40,.088,2.36,875,24,16,65,78,6.9,1.18,12.5,.95],{optic:supportSights},'acog','rc2','bipod',{belt:false,type:'Automatic rifle',spares:8,suppression:3.55,handling:.97})
+  [30,40,.088,2.36,875,78,6.9,1.18,12.5,.95],{optic:supportSights},'acog','rc2','bipod',{belt:false,type:'Automatic rifle',spares:8,suppression:3.55,handling:.97})
 add('support','m250','M250','6.8×51','Sustained reach',
-  [50,0,.106,4.13,872,29,21,80,94,10.5,1.86,15.7,1.32],{...belt,muzzle:['flash','slx']},'razor','slx','bipod',{box:100,spares:5,suppression:4.8})
+  [50,0,.106,4.13,872,94,10.5,1.86,15.7,1.32],{...belt,muzzle:['flash','slx']},'razor','slx','bipod',{box:100,spares:5,suppression:4.8})
 add('support','mg5','HK MG5','7.62 NATO','Steady from cover',
-  [50,0,.108,4.61,835,28,20,74,88,13,2.12,17.2,1.42],{...belt,muzzle:['flash','rc762']},'mgo','flash','bipod',{box:120,spares:5,type:'General-purpose MG',suppression:5.25})
+  [50,0,.108,4.61,835,88,13,2.12,17.2,1.42],{...belt,muzzle:['flash','rc762']},'mgo','flash','bipod',{box:120,spares:5,type:'General-purpose MG',suppression:5.25})
 add('support','negev','Negev NG7','7.62 NATO','Long belts',
-  [100,0,.094,4.81,810,26,18,70,86,11.8,2.36,18.4,1.36],{...belt,muzzle:['flash','rc762']},'mro','flash','vertical',{box:125,suppression:4.92})
+  [100,0,.094,4.81,810,86,11.8,2.36,18.4,1.36],{...belt,muzzle:['flash','rc762']},'mro','flash','vertical',{box:125,suppression:4.92})
 
 // Recon
 add('recon','sniper','Mk 13 Mod 7','.300 Win Mag','Long-range precision',
-  [5,10,1.12,2.9,990,54,42,105,115,22,.35,3.5,1.65],{...precisionKit,muzzle:['brake','ultra']},'mk5','ultra','bipod',{noise:32})
+  [5,10,1.12,2.9,885,115,22,.35,3.5,1.65],{...precisionKit,muzzle:['brake','ultra']},'mk5','ultra','bipod',{noise:32})
 add('recon','mk22','Mk 22 MRAD','.338 Norma Mag','High energy',
-  [10,0,1.31,3.24,910,57,46,120,132,23,.29,3.4,1.81],precisionKit,'pmii','brake','bipod',{spares:4})
+  [10,0,1.31,3.24,825,132,23,.29,3.4,1.81],precisionKit,'pmii','brake','bipod',{spares:4})
 add('recon','l115','L115A3','.338 Lapua Mag','Fine control',
-  [5,0,1.26,2.84,940,56,45,121,134,21,.25,3.1,1.74],{...precisionKit,under:['bare','bipod'],rail:['bare','peq']},'pmii','ultra338','bipod')
+  [5,0,1.26,2.84,915,134,21,.25,3.1,1.74],{...precisionKit,under:['bare','bipod'],rail:['bare','peq']},'pmii','ultra338','bipod')
 add('recon','mk12','Mk 12 Mod 1','5.56 NATO','Quick follow-up',
-  [20,30,.203,2.24,912,31,21,86,96,8,.81,8.4,.95],{optic:dmrSights},'razor','rc2','bipod',{...dmr,handling:.96})
+  [20,30,.203,2.24,912,96,8,.81,8.4,.95],{optic:dmrSights},'razor','rc2','bipod',{...dmr,handling:.96})
 add('recon','m110','M110 SASS','7.62 NATO','Rapid precision',
-  [20,25,.314,2.69,850,37,27,95,109,12,.58,6.5,1.26],{optic:dmrSights,muzzle:large},'mk5','rc762','bipod',dmr)
+  [20,25,.314,2.69,850,109,12,.58,6.5,1.26],{optic:dmrSights,muzzle:large},'mk5','rc762','bipod',dmr)
 add('recon','mk20','Mk 20 SSR','7.62 NATO','Stable marksman',
-  [20,25,.367,2.73,872,39,28,101,113,13.2,.5,5.8,1.31],{optic:dmrSights,muzzle:large},'atacr','brake','bipod',dmr)
+  [20,25,.367,2.73,872,113,13.2,.5,5.8,1.31],{optic:dmrSights,muzzle:large},'atacr','brake','bipod',dmr)
 add('recon','ebr','Mk 14 EBR','7.62 NATO','Hard-hitting semi-auto',
-  [20,0,.282,2.92,825,36,26,89,103,10,.74,7.7,1.44],{optic:dmrSights,muzzle:large},'elcan','flash','vertical',dmr)
+  [20,0,.282,2.92,825,103,10,.74,7.7,1.44],{optic:dmrSights,muzzle:large},'elcan','flash','vertical',dmr)
 add('recon','m107','Barrett M107A1','.50 BMG','Anti-materiel',
-  [10,0,.88,3.86,890,65,51,140,144,28,.42,4.2,2.05],{...precisionKit,under:['bare','bipod'],muzzle:['tank','qdl'],rail:['bare','peq','ngal']},'pmii','tank','bipod',
+  [10,0,.88,3.86,855,144,28,.42,4.2,2.05],{...precisionKit,under:['bare','bipod'],muzzle:['tank','qdl'],rail:['bare','peq','ngal']},'pmii','tank','bipod',
   {type:'Anti-materiel rifle',mode:'semi',spares:3,handling:.56,noise:46,suppression:3.45})
 
 // Engineer
 add('engineer','pdw','HK MP7A2','4.6×30','Fastest draw',
-  [40,0,.066,1.75,560,19,9,36,48,5,2,17,.72],{...smg,muzzle:['flash','mp7can']},'exps','flash','stop',{...pdw,noise:10,handling:1.28})
+  [40,0,.066,1.75,720,48,5,2,17,.72],{...smg,muzzle:['flash','mp7can']},'exps','flash','stop',{...pdw,noise:10,handling:1.28})
 add('engineer','mp5','HK MP5A5','9×19','Low recoil',
-  [30,0,.081,2.02,405,21,10,38,47,4.6,1.84,15,.63],smg,'micro','flash')
+  [30,0,.081,2.02,405,47,4.6,1.84,15,.63],smg,'micro','flash')
 add('engineer','sd','HK MP5SD6','9×19','Integrally suppressed',
-  [30,0,.086,2.13,310,20,9,35,41,4.2,1.78,14,.62],{...smg,under:['bare'],rail:['bare'],muzzle:['integral']},'mro','integral','bare')
+  [30,0,.086,2.13,310,41,4.2,1.78,14,.62],{...smg,under:['bare'],rail:['bare'],muzzle:['integral']},'mro','integral','bare')
 add('engineer','ump','HK UMP45','.45 ACP','Heavy close impact',
-  [25,0,.109,1.87,310,27,11,35,42,5.3,2.13,16,1.08],{...smg,muzzle:['flash','tirant']},'comp','flash','vertical')
+  [25,0,.109,1.87,310,42,5.3,2.13,16,1.08],{...smg,muzzle:['flash','tirant']},'comp','flash','vertical')
 add('engineer','p90','FN P90','5.7×28','Top-fed bullpup',
-  [50,0,.072,2.51,590,18,10,41,53,4.5,1.92,16,.69],{...smg,under:['bare'],rail:['bare','peq','scout'],muzzle:['flash','p90can']},'micro','flash','bare',pdw)
+  [50,0,.072,2.51,715,53,4.5,1.92,16,.69],{...smg,under:['bare'],rail:['bare','peq','scout'],muzzle:['flash','p90can']},'micro','flash','bare',pdw)
 add('engineer','apc','B&T APC9K','9×19','Compact handling',
-  [30,0,.076,1.81,370,20,9,34,43,4.1,2.17,16.5,.77],smg,'romeo','qd9','stop')
+  [30,0,.076,1.81,370,43,4.1,2.17,16.5,.77],smg,'romeo','qd9','stop')
 add('engineer','m1014','Benelli M1014','12 gauge','Eight-pellet pattern',
-  [7,0,.345,.59,380,11,2,27,31,54,33,34,1.57],{optic:dot,rail:['bare','scout'],under:['bare'],muzzle:['plain'],feed:['issue']},'comp','plain','bare',
-  {type:'Combat shotgun',mode:'semi',pellets:8,voice:'lmg',handling:.93,noise:29,spares:4,suppression:1.6,aiCool:.62})
+  [7,0,.345,.59,380,31,14,3.6,18,1.57],{optic:dot,rail:['bare','scout'],under:['bare'],muzzle:['plain'],feed:['issue']},'comp','plain','bare',
+  {type:'Combat shotgun',mode:'semi',pellets:8,pattern:.0165,voice:'lmg',handling:.93,noise:29,spares:4,suppression:1.6,aiCool:.62})
 add('engineer','rattler','MCX Rattler','.300 Blackout','Short suppressed carbine',
-  [30,0,.104,2.22,510,25,13,49,60,5.1,1.53,14,1.02],{...smg,muzzle:['flash','slh']},'exps','slh','stop',{type:'Carbine',voice:'carbine',handling:1.07})
+  [30,0,.104,2.22,580,60,5.1,1.53,14,1.02],{...smg,muzzle:['flash','slh']},'exps','slh','stop',{type:'Carbine',voice:'carbine',handling:1.07})
 
 // A separately supplied sidearm stays with each soldier, including when
 // the primary is on its last round or a reload is interrupted.
 add('sidearm','m17','M17','9×19','Service pistol',
-  [17,21,.192,1.42,365,22,9,32,38,7.6,2.8,22,.83],{...hg,muzzle:['plain']},'dpp','plain')
+  [17,21,.192,1.42,365,38,7.6,2.8,22,.83],{...hg,muzzle:['plain']},'dpp','plain')
 add('sidearm','g19','Mk 27 Mod 2','9×19','Compact service pistol',
-  [15,17,.164,1.31,355,20,8,30,37,7.1,3.1,22,.76],hg,'rmr','plain')
+  [15,17,.164,1.31,355,37,7.1,3.1,22,.76],hg,'rmr','plain')
 add('sidearm','m9','Beretta M9A3','9×19','Smooth follow-up',
-  [17,20,.201,1.51,380,23,10,34,42,7.9,2.6,21,.8],{...hg,optic:['iron']},'iron','plain')
+  [17,20,.201,1.51,380,42,7.9,2.6,21,.8],{...hg,optic:['iron']},'iron','plain')
 add('sidearm','mk23','HK Mk 23','.45 ACP','Quiet heavy pistol',
-  [12,0,.243,1.73,285,28,13,38,45,8.8,2.4,19,1.12],{...hg,optic:['iron'],rail:['bare','lam'],muzzle:['plain','kac45']},'iron','kac45')
+  [12,0,.243,1.73,285,45,8.8,2.4,19,1.12],{...hg,optic:['iron'],rail:['bare','lam'],muzzle:['plain','kac45']},'iron','kac45')
 add('sidearm','five','FN Five-seveN','5.7×28','High capacity',
-  [20,0,.149,1.54,610,18,10,42,51,7.2,2.25,18,.61],{...hg,optic:['iron'],muzzle:['plain']},'iron','plain')
+  [20,0,.149,1.54,620,51,7.2,2.25,18,.61],{...hg,optic:['iron'],muzzle:['plain']},'iron','plain')
 add('sidearm','p226','Mk 25 P226','9×19','Accurate service pistol',
-  [15,20,.196,1.49,370,22,10,36,44,7.5,2.37,19,.87],{...hg,optic:['iron']},'iron','plain')
+  [15,20,.196,1.49,370,44,7.5,2.37,19,.87],{...hg,optic:['iron']},'iron','plain')
 
 // Guards never borrow a player's equipment. Map order also determines
 // their weapons on a guest who joined after the start of the mission.
 add('guard','ak47','AK-47','7.62×39','Patrol rifle',
-  [30,0,.1,2.52,715,25,14,50,60,7,1.6,18,1.13],fixed,'iron','plain')
+  [30,0,.1,2.52,715,60,7,1.6,18,1.13],fixed,'iron','plain')
 add('guard','ak74','AK-74M','5.45×39','Service rifle',
-  [30,0,.096,2.43,885,23,14,56,65,6,1.4,17,.96],fixed,'iron','plain')
+  [30,0,.096,2.43,885,65,6,1.4,17,.96],fixed,'iron','plain')
 add('guard','aks','AKS-74U','5.45×39','Compact carbine',
-  [30,0,.09,2.29,735,22,11,41,49,6,1.8,20,.94],fixed,'iron','plain','bare',{type:'Carbine'})
+  [30,0,.09,2.29,735,49,6,1.8,20,.94],fixed,'iron','plain','bare',{type:'Carbine'})
 add('guard','rpk','RPK-74','5.45×39','Patrol support',
-  [45,0,.098,2.86,920,24,16,62,75,8,1.6,19,1.15],{...fixed,under:['bipod']},'iron','plain','bipod',{type:'Light machine gun',voice:'lmg',suppression:3.59,aiCool:.37})
+  [45,0,.098,2.86,920,75,8,1.6,19,1.15],{...fixed,under:['bipod']},'iron','plain','bipod',{type:'Light machine gun',voice:'lmg',suppression:3.59,aiCool:.37})
 add('guard','pkm','PKM','7.62×54R','Belt-fed support',
-  [100,0,.092,4.22,820,27,17,68,83,10,2,21,1.43],{...fixed,under:['bipod']},'iron','plain','bipod',{type:'General-purpose MG',voice:'lmg',belt:true,suppression:4.1,aiCool:.35,spares:2})
+  [100,0,.092,4.22,820,83,10,2,21,1.43],{...fixed,under:['bipod']},'iron','plain','bipod',{type:'General-purpose MG',voice:'lmg',belt:true,suppression:4.1,aiCool:.35,spares:2})
 add('guard','svd','SVD','7.62×54R','Marksman',
-  [10,0,.36,2.79,830,35,23,88,110,11,.94,14,1.39],{...fixed,optic:['pso']},'pso','plain','bare',{...dmr,voice:'sniper'})
+  [10,0,.36,2.79,830,110,11,.94,14,1.39],{...fixed,optic:['pso']},'pso','plain','bare',{...dmr,voice:'sniper'})
 export const PLATFORMS=Object.freeze(Object.fromEntries(list.map(p=>[p.id,p])))
 export const platformsFor=role=>list.filter(w=>w.role===role)
 

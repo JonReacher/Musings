@@ -3,8 +3,10 @@ import test from 'node:test'
 import {siestaMap} from '../src/siesta.js'
 import {at,bearing,checkMission,dist,pos,size} from '../src/world.js'
 import {acquire,EXFIL,focusShot,Mission,up} from '../src/sim.js'
-import {advanceRounds,GRAVITY} from '../src/ballistics.js'
-import {DEFAULT_SQUAD,weaponFor} from '../src/kits.js'
+import {advanceRounds} from '../src/ballistics.js'
+import {aimPitch} from '../src/trajectory.js'
+import {DEFAULT_SQUAD,KITS,seat,weaponFor} from '../src/kits.js'
+import {ARMORY} from '../src/arsenal.js'
 import {intelCount,SEARCH_SECONDS,updateIntel} from '../src/intel.js'
 
 const map=siestaMap(),alpha=at(map,'alpha'),bravo=at(map,'bravo'),exit=at(map,'extract')
@@ -106,13 +108,30 @@ test('The Mk 13 Mod 7 supports directed fire and player shots across Siesta Vill
   assert(d>210)
   Object.assign(p,{yaw:bearing(p,g),pitch:Math.atan2(dy,d),aim:true})
   assert.equal(acquire(s,p)?.hit,g)
-  const flight=d/weaponFor(p).speed
-  p.pitch=Math.atan2(dy+.5*GRAVITY*flight**2,d)
+  p.pitch=aimPitch(weaponFor(p),d,dy)
   s.shoot(0)
   ticks(12,()=>advanceRounds(s,step))
   assert.equal(s.stats.shots,1)
   assert.equal(s.stats.hits,1)
   assert.equal(g.hp,0)
+})
+
+test('a single Barrett chest shot from the south ridge drops a fresh guard across Siesta',()=>{
+  const s=new Mission(map,{squads:[[seat(KITS.recon,ARMORY.m107)]]})
+  const g=s.guards.find(g=>g.x===-27&&g.z===-81)
+  const p=Object.assign(s.players[0],{x:-20,z:133,aim:true})
+  assert.equal(g.hp,60)
+  assert(dist(p,g)>210)
+  p.yaw=bearing(p,g)
+  p.pitch=Math.atan2(up(g)-.4-up(p),dist(p,g))
+  s.shoot(0)
+  ticks(12,()=>advanceRounds(s,step))
+  const damage=s.events.find(e=>e.type==='damage')
+  assert.equal(damage.id,g.id)
+  assert.equal(damage.head,false)
+  assert(g.dead)
+  assert.equal(s.stats.shots,1)
+  assert.equal(s.stats.neutralized,1)
 })
 
 test('Both people must enter, suppressing a guard allows the search to proceed, and only complete intel unlocks extraction',()=>{

@@ -243,7 +243,7 @@ async function handoff(h,g){
   h.sendState()
   await until(()=>guest.players[1].name==='Vale')
   const casualty=host.players[1]
-  host.damage(host.guards[0],casualty,0,true)
+  host.damage(host.guards[0],casualty,60,true)
   casualty.down=19.97
   h.step(1/30,neutral());h.step(1/30,neutral())
   await until(()=>guest.players[1].name==='Knox')

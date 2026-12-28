@@ -18,7 +18,7 @@ export const recognition={
 export const roleText={
   rifleman:`Restore ${MEDICAL_HP} HP to yourself and allies within ${TOOLS.medkit.radius} m. Riflemen treat critical wounds when it’s safe.`,
   support:`Share up to ${AMMO_MAGS} spare magazines within ${TOOLS.ammo.radius} m. Support soldiers refill low reserves automatically.`,
-  recon:`Tag visible guards up to ${TOOLS.scanner.radius} m away for ${SCAN_SECONDS} s. Order Watch sector for a shared scan.`,
+  recon:`Tag visible guards up to ${TOOLS.scanner.radius} m away for ${SCAN_SECONDS} s. Switch to Recon and scan to share tags.`,
   engineer:'One hit disables a truck. Armor takes two. Order Suppress on a vehicle to request a shot.',
   heavy:'One round disables an armored carrier or a truck. Order Suppress on a vehicle for a shot.',
   grenadier:'Fire an arcing explosive round. On Suppress, grenadiers target visible guards clear of friendlies.',
@@ -101,8 +101,8 @@ export function presets(gun){
 }
 
 const stats={
-  near:['Close damage',g=>g.near*(g.pellets||1),85,'','Body damage up to 8 m, all pellets hitting'],
-  far:['Min damage',g=>g.far*(g.pellets||1),55,'','Body damage after falloff, all pellets hitting'],
+  near:['DMG 10 m',g=>g.near*(g.pellets||1),160,'','Chest damage at 10 m, all pellets hitting'],
+  far:['DMG 100 m',g=>g.far*(g.pellets||1),160,'','Chest damage at 100 m, all pellets hitting'],
   mag:['Capacity',g=>g.mag,200,'','Rounds loaded'],
   reserve:['Reserve',g=>g.reserve,400,'','Spare rounds carried'],
   reload:['Reload',g=>g.reload,-6,'s','Seconds to reload, per shell for a shotgun'],
@@ -116,12 +116,12 @@ const stats={
   move:['Moving',g=>g.motionSpread,-2.4,'×','Moving spread multiplier, lower is better'],
   brace:['Braced',g=>g.brace,-1.2,'×','Extra spread multiplier when crouched and still, lower is better'],
   ads:['Aim spread',g=>g.ads*1000,-4,'','Aimed spread in milliradians, lower is better'],
-  falloff:['Falloff',g=>g.falloff,145,'m','Distance where damage reaches its minimum'],
+  speed:['Velocity',g=>g.speed,950,'m/s','Muzzle velocity'],
   suppress:['Suppress',g=>g.suppression,6,'m','Near-miss suppression radius']
 }
 const groups={
   weapon:['near','far','mag','reload','handling','noise'],
-  guard:['near','far','falloff','mag','reload','suppress'],
+  guard:['near','far','speed','mag','reload','suppress'],
   presets:['mag','reload','handling','noise','recoil','hip'],
   optic:['power','fov','handling','ads','recoil','noise'],
   muzzle:['noise','flash','recoil','handling','near','far'],

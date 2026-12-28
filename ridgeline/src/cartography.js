@@ -1,8 +1,7 @@
 import {heightRows,at,fieldTypes,size,PI,TAU,rng,actors,clamp,pos,alpine} from './world.js'
 import {EXFIL,leaders} from './sim.js'
 import {squadRoutes} from './orders.js'
-import {visibleID} from './sync.js'
-import {REPORT_SECONDS} from './recon.js'
+import {guardMarker} from './sync.js'
 import {SEARCH_SECONDS} from './intel.js'
 import {TOOLS,VEHICLES} from './kits.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
@@ -304,33 +303,18 @@ function guard(c,X,g,dir,patrol=false){
   c.beginPath();c.moveTo(0,-10);c.lineTo(8,6);c.lineTo(-8,6);c.closePath();c.fill();c.stroke()
   c.restore()
 }
-// Recon uses the recorded position, never the hidden actor's current
-// position or heading. A hollow symbol means the sighting has gone stale.
 function intel(c,X,sim,side){
-  const seen=new Set()
   for(const g of sim.guards){
-    if(!g.hp)continue
-    const tag=visibleID(sim,side,g)
-    if(!tag&&!g.known)continue
-    seen.add(g.id)
+    const tag=guardMarker(sim,side,g)
+    if(!tag)continue
     if(sim.execution?.id===g.id)ring(c,X(g.x),X(g.z),22,sim.execution.pinned?GOLD:FOE,4)
-    if(!tag){guard(c,X,g,g.yaw);continue}
+    if(!tag.number){guard(c,X,g,g.yaw);continue}
     const x=X(g.x),z=X(g.z)
     c.save()
     c.fillStyle='#22090eee';c.strokeStyle='#ff625c';c.lineWidth=3
     if(!tag.ready)c.setLineDash([5,4])
     c.fillRect(x-12,z-13,24,26);c.strokeRect(x-12,z-13,24,26)
     label(c,x,z+.5,tag.number,'#ff726a','center','600 26px Condensed',false)
-    c.restore()
-  }
-  for(const r of sim.reports){
-    if(r.kind!=='guard'||seen.has(r.id))continue
-    const age=sim.time-r.time
-    c.save();c.translate(X(r.x),X(r.z));c.rotate(PI/4)
-    c.globalAlpha=clamp(1.1-age/REPORT_SECONDS,.45,1)
-    c.fillStyle='#210e10ef';c.strokeStyle=FOE;c.lineWidth=3
-    c.fillRect(-10,-10,20,20);c.strokeRect(-10,-10,20,20)
-    if(age<=1){c.fillStyle=FOE;c.fillRect(-5,-5,10,10)}
     c.restore()
   }
 }

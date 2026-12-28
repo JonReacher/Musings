@@ -1,5 +1,5 @@
 import {PI,rng} from './world.js'
-import {paper} from './range-session.js'
+import {paper,stations} from './range-session.js'
 
 const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
 function gradient(g,...colors){
@@ -36,7 +36,7 @@ function texture(){
 function hall(c,w,h,f,grain){
   const left=-w/2,top=-h/2
   rect(c,left,top,w,h,fill(c,0,top,0,-top,'#080f11','#273436','#0f1618'))
-  for(let i=23;i>=0;i--){
+  for(let i=Math.ceil(stations.at(-1)/4.5);i>=0;i--){
     const depth=1.7+i*4.5,k=f/depth,n=f/(depth+4.5),d=k-n
     if(n>Math.max(w/6.4,h/3))continue
     const front=-1.98*k,back=-1.98*n,lower=1.62*k

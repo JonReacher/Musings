@@ -10,7 +10,7 @@ import {ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
 import {stagedLabel,fieldPins} from './orders.js'
 import {padBindings} from './gamepad.js'
 import {holdOrder} from './commands.js'
-import {liveMask,visibleID} from './sync.js'
+import {liveMask,guardMarker} from './sync.js'
 import {clockText} from './menu.js'
 const white='#f6f5ee',light='#c8d0cb',mint='#97f4c9',dark='rgba(7,16,16,.77)',amber='#ffb75d'
 const font=(size=14,mono=false)=>mono?size+'px Mono':('600 '+size+'px Condensed')
@@ -55,7 +55,8 @@ function binoculars(c,w,h,s,p,input,pad){
   const x=w/2,y=h/2,r=Math.min(w*.309,h*.43),dx=.54*r,a=Math.acos(dx/r)
   const target=acquire(s,p,input.yaw,input.pitch,.12)
   const range=target?.d??aimRay(s.world,p,input.yaw,input.pitch).range
-  const tint=target?amber:'#bef4d6'
+  const marked=target&&guardMarker(s,p.side,target.hit)
+  const tint=marked?amber:'#bef4d6'
   c.save()
   const lens=()=>{
     c.moveTo(x,y-Math.sin(a)*r)
@@ -83,11 +84,11 @@ function binoculars(c,w,h,s,p,input,pad){
   }
   dot(c,x,y,2.3,'#091817');dot(c,x,y,1.35,tint)
   tag(c,x,y+r*.29,p.zoom+'×    /    '+Math.round(range)+' M',tint,18)
-  if(target)tag(c,x,y-r*.36,(target.hit.tagged?'TAGGED':'GUARD')+'  /  '+weaponFor(target.hit).name.toUpperCase(),amber,16)
+  if(marked)tag(c,x,y-r*.36,(target.hit.tagged?'TAGGED':'GUARD')+'  /  '+weaponFor(target.hit).name.toUpperCase(),amber,16)
   c.restore()
   tag(c,x,h-43,pad?'[LT]  ZOOM     [RT]  TAG     [B]  STOW':'[WHEEL]  ZOOM     [CLICK]  TAG     [B]  STOW',mint,16)
 }
-// All reticles share the actual firing ray. Recoil changes eye relief at
+// All reticles share the sight line. Recoil changes eye relief at
 // the edge of the glass, never the placement of the illuminated aiming mark.
 function illuminated(c,width){
   c.lineWidth=width+2;c.strokeStyle='#3a0d00c9';c.stroke()
@@ -100,17 +101,21 @@ function emitter(c,r){
   dot(c,0,0,r,'#ff4827')
   dot(c,0,0,r*.46,'#ffdeb0')
 }
-function etched(c,gun,r,blend){
+function etched(c,gun,r,blend,mil){
   const id=gun.slots.optic,acog=gun.sight.style==='chevron',elcan=id==='elcan'
   const mgo=id==='mgo',razor=id==='razor',atacr=id==='atacr',pmii=id==='pmii'
   const tree=pmii||atacr,precision=tree||id==='mk5'
-  const ink='#050909',step=r*.056*(precision&&gun.sight.low>1?.7+.3*blend:1)
+  // Space precision hashes by the projected angle, keeping labels in
+  // milliradians through zoom changes, render scaling and window resizes.
+  const interval=mil>=12?1:mil>=5?2:mil>=2?5:mil>=1?10:20
+  const ink='#050909',step=precision?mil*interval:r*.056
   const mark=(x,y,u,v)=>{c.moveTo(x*step,y*step);c.lineTo(u*step,v*step)}
   const etch=width=>{
     c.lineWidth=width+1.65;c.strokeStyle='#faffed87';c.stroke()
     c.lineWidth=width;c.strokeStyle=ink;c.stroke()
   }
   const label=(x,y,n)=>{
+    if(precision)n*=interval
     c.font='bold '+font(clamp(r*.036,13,16),true);c.textBaseline='middle';c.textAlign='center'
     c.lineWidth=2.4;c.strokeStyle='#faffefc7';c.fillStyle=ink
     c.strokeText(n,x*step,y*step);c.fillText(n,x*step,y*step)
@@ -210,11 +215,13 @@ export function scopeSight(c,w,h,gun,view,pad,distance,limit=145){
   rect(c,-r,-r,2*r,2*r,rim)
   c.beginPath();c.arc(0,0,glass-5,1.14*PI,1.69*PI);c.strokeStyle='#bbfaff24';c.lineWidth=1.5;c.stroke()
   if(gun.sight.flip)reflex(c,0,0,h,gun,true)
-  else etched(c,gun,r,view.powerBlend)
+  else etched(c,gun,r,view.powerBlend,h*.0005/Math.tan(view.camera.fov*PI/360))
   const yRead=r*(pad&&h<610?-.61:.61),range=distance>=limit?limit+'+ M':Math.round(distance)+' M'
   const power=(gun.sight.flip?gun.power:view.power)+'×',hint=gun.sight.low?(pad?'LT + ↑':r<240?'N':'N / WHEEL'):''
   const wide=r>=270,sz=wide?15:14
   const label=power+'   /   '+range
+  const mil=['mil','grid'].includes(gun.sight.style)
+  text(c,0,-yRead,'ZERO '+gun.zero+' M'+(mil?'  ·  MIL':''),white,sz-1,'center',true,true)
   c.font=font(sz,true)
   const labelW=c.measureText(label).width+20,keyW=hint?c.measureText(hint).width+15:0,start=-(labelW+keyW)/2
   rect(c,start,yRead-13,labelW,26,'#061411ed')
@@ -280,7 +287,7 @@ export function reflex(c,mx,my,h,gun,magnified=false){
 }
 export function crosshair(c,x,y,gun,p,view,laser){
   const spread=(p.aim?gun.ads:gun.spread)*(p.crouch?.64:1)*braced(gun,p)*(p.moving>2?gun.motionSpread:1)
-  const projected=y*Math.tan(spread)/Math.tan(view.camera.fov*PI/360)
+  const projected=y*Math.tan(spread+(gun.pattern||0))/Math.tan(view.camera.fov*PI/360)
   const gap=clamp(2.25+projected,gun.pellets?17:4.5,gun.pellets?48:21)+view.kick*11
   c.save();c.translate(x,y);c.globalAlpha=1-view.aim
   c.beginPath()
@@ -463,12 +470,12 @@ function pairCard(c,x,y,j,o,a,b,focused,accent,compact,time,direct,assignments){
 function drawGuardIDs(c,s,side,project,w,h){
   const used=[]
   for(const u of s.guards){
-    if(!u.hp)continue
-    const id=visibleID(s,side,u),danger=s.execution?.id===u.id
-    if(!id&&!danger&&!(u.known>0))continue
+    const id=guardMarker(s,side,u)
+    if(!id)continue
+    const danger=s.execution?.id===u.id
     const v=project(u,eye(u)+.46)
     if(!v||v.x<0||v.x>w||v.y<0||v.y>h)continue
-    if(!id){
+    if(!id.number){
       c.globalAlpha=clamp(u.known,.25,1);diamond(c,v.x,v.y,5,FOE,false);c.globalAlpha=1
       if(danger)tag(c,v.x,v.y-23,'STOP GUARD',FOE)
       continue
@@ -497,6 +504,7 @@ function idHint(c,mx,y,button,app,guardId){
   const {sim,side,group}=app
   const mask=liveMask(sim,side,group)
   if(!mask)return
+  if(!guardMarker(sim,side,sim.units[guardId]))return
   const target=sim.sync[side].targets.find(t=>t.id===guardId)
   const action=!target?'ID TARGET':(target.mask&mask)===mask?'REMOVE ID '+target.number:'JOIN ID '+target.number
   tag(c,mx,y,'[ '+button+' ]   '+action,redID,18)
@@ -523,12 +531,12 @@ function padOrders(c,app,mx,h,accent){
     return
   }
   const order=input.quick()
-  const identified=order.point?.id!=null&&sim.units[order.point.id]?.role==='guard'
+  const identified=order.point?.id!=null&&guardMarker(sim,side,sim.units[order.point.id])
   const narrow=mx<425
   const y=identified&&view.aim<.5?Math.min(h/2+126,h-89):h-89
   const recipient=groups[group].toUpperCase()
   const action=(order.reason||order.label).toUpperCase()
-  const tint=order.reason?light:order.id==='focus'?FOE:order.id==='help'?GOLD:accent
+  const tint=order.reason?light:order.id==='focus'&&identified?FOE:order.id==='help'?GOLD:accent
   const range=order.reason||narrow?'':order.range+' M'
   c.font=font(13,true)
   const keyW=c.measureText(quickKey.toUpperCase()).width+15

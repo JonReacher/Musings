@@ -240,24 +240,21 @@ export function useTool(sim,side,yaw,pitch){
   return commit(sim,u,planTool(sim,u,yaw??u.yaw,pitch??u.pitch))
 }
 
-// Watch and Suppress may use one appropriate gadget per marker. An order
+// Suppress may use one appropriate gadget per marker. An order
 // to all four shares its marker across pairs, including repeated roles.
 const spent=new WeakSet()
 const wounded=v=>v.hp>0&&v.hp<=25
 const lowAmmo=v=>v.hp>0&&(v.reserve<=weaponFor(v).mag||v.spare<=weaponFor(v,true).mag)
 export function aidTeam(sim,u,o){
   if(!u.charges||u.toolCool||u.cool||u.reload||u.stress||o.preSync!=null||u.shelter)return
-  const scanner=u.kit==='recon'&&o.mode==='watch'&&o.mark&&!spent.has(o.mark)&&Math.abs(diff(u.yaw,bearing(u,o.mark)))<.25
+  // Spotting scopes require an explicit use by the controlling player.
   const medical=u.kit==='rifleman',supply=u.kit==='support'
+  if(!medical&&!supply||u.target!=null||o.mode!=='hold'&&o.mode!=='follow'&&o.mode!=='watch')return
+  if(medical&&sim.alertUntil>sim.time)return
   const urgent=medical?wounded:lowAmmo
-  if(!scanner){
-    if(!medical&&!supply||u.target!=null||o.mode!=='hold'&&o.mode!=='follow'&&o.mode!=='watch')return
-    if(medical&&sim.alertUntil>sim.time)return
-    if(!sim.friendlies.some(urgent))return
-  }
-  const plan=planTool(sim,u,scanner?bearing(u,o.mark):u.yaw,u.pitch)
-  if(plan.preview.reason||!scanner&&!plan.targets.some(urgent))return
-  if(commit(sim,u,plan)&&scanner)spent.add(o.mark)
+  if(!sim.friendlies.some(urgent))return
+  const plan=planTool(sim,u,u.yaw,u.pitch)
+  if(!plan.preview.reason&&plan.targets.some(urgent))commit(sim,u,plan)
 }
 
 export function vehicleAt(sim,m){

@@ -4,7 +4,8 @@ import {beginSearch,intelInteraction,interruptSearch,objectiveSite,reconArrival,
 import {issue} from './commands.js'
 import {createSync,assignedGuard,updateSync,releaseSync} from './sync.js'
 import {beginRecon,updateRecon,reconHeading,reconTarget,recordIncoming,expireReports} from './recon.js'
-import {eye,base,up,launch,contact,advanceRounds,GRAVITY} from './ballistics.js'
+import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
+import {aimPitch} from './trajectory.js'
 import {braced} from './arsenal.js'
 import {BURST_ROUNDS,beginReload,countdown,advanceReload,shouldFire,discharge} from './firing.js'
 import {WEAPONS,weaponFor} from './kits.js'
@@ -362,11 +363,8 @@ export class Mission {
   damage(from,u,amount,head=false,cause='shot'){
     if(u.hp<=0||this.status!=='live')return
     if(from.side===2)recordIncoming(this,from,u)
-    u.hp=head?0:Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
-    if(u.side===2){
-      u.known=Math.max(4.5,u.known)
-      if(u.hp>0)this.alarm(u,from)
-    }
+    u.hp=Math.max(0,u.hp-amount);u.hit=.55;u.hurtAngle=bearing(u,from)
+    if(u.side===2&&u.hp>0)this.alarm(u,from)
     if(u.role!=='leader'){
       u.threat=pos(from.x,from.z);u.stress=1.6
     }
@@ -441,10 +439,7 @@ export class Mission {
       (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)*braced(w,u)
     const error=v?spread:Math.atan2(1.8,d)
     const yaw=bearing(u,mark)+(this.random()*2-1)*error
-    const rise=targetHeight-up(u)
-    const drop=w.role==='recon'&&this.world.terrain.sniperRange&&d>w.range?
-      GRAVITY*(d*d+rise*rise)/(2*w.speed*w.speed):0
-    const pitch=Math.atan2(rise+drop,d)+(this.random()*2-1)*error*.74
+    const pitch=aimPitch(w,d,targetHeight-up(u))+(this.random()*2-1)*error*.74
     u.cool=guard?Math.max(w.cool,(.45+this.random()*.48)*w.aiCool/(.49*this.dials[1])):Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
     // A coordinated volley is a single shot. Otherwise a burst rifle
     // continues only while its target and firing lane stay clear.
@@ -455,7 +450,7 @@ export class Mission {
     u.flash=.085;u.ammo--
     launch(this,u,yaw,pitch)
     if(guard&&v)recordIncoming(this,u,v)
-    if(guard){this.lastFire[0]=this.time;this.lastFire[1]=this.time;u.known=Math.max(u.known,2.6);u.firedUntil=this.time+5}
+    if(guard){this.lastFire[0]=this.time;this.lastFire[1]=this.time;u.firedUntil=this.time+5}
     this.soundAt(u,guard?w.noise:w.noise-1)
     return true
   }
@@ -784,7 +779,6 @@ export class Mission {
     }
     // Suppression buys time. Breaking sight, rescuing the captive or
     // neutralizing this particular guard stops their countdown.
-    guard.known=Math.max(guard.known,1)
     this.execution.pinned=guard.stress>0
     if(this.execution.pinned)return
     if(!guard.ammo){
@@ -796,7 +790,7 @@ export class Mission {
     guard.yaw=bearing(guard,v);guard.flash=.085;guard.ammo--
     // Use a real round. A soldier can intercept it, and cover can stop it.
     guard.cool=.75
-    launch(this,guard,guard.yaw,Math.atan2(up(v)-up(guard),dist(guard,v)),true)
+    launch(this,guard,guard.yaw,aimPitch(weaponFor(guard),dist(guard,v),up(v)-up(guard)),true)
     this.execution=null
   }
   step(dt){

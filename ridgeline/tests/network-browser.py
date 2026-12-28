@@ -289,7 +289,7 @@ def check(browser):
         assert page.evaluate("testGame.sim.players[1].zoom===3")
     a.evaluate("""()=>{
       const s=testGame.sim,casualty=s.players[1]
-      s.damage(s.guards[0],casualty,0,true)
+      s.damage(s.guards[0],casualty,60,true)
       casualty.down=19.97
     }""")
     sync_frames()

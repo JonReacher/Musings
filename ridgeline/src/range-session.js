@@ -1,12 +1,13 @@
-import {rng} from './world.js'
-import {flight} from './ballistics.js'
+import {rng,lerp} from './world.js'
+import {flight,trajectoryAt} from './trajectory.js'
 import {countdown,beginReload,advanceReload,shouldFire,discharge} from './firing.js'
 
-export const stations=[8,25,75]
+export const stations=[8,25,75,100,200]
 export const paper=.72
 // The lane walls and the hard floor supply the early reflections in the
 // existing weapon mixer. There are no terrain, AI or network dependencies.
 const gallery={
+  height:()=>0,
   roadDistance:()=>0,
   trace:(_,q)=>Math.min(3.5/Math.abs(q.x),q.z>0?4/q.z:2)
 }
@@ -19,7 +20,7 @@ export class RangeSession{
     this.gun=gun
     this.onEvent=onEvent
     this.world=gallery
-    const p=this.p={id:0,x:0,z:0,hp:60,side:0,role:'leader',kit:gun.pistol?'rifleman':gun.role,
+    const p=this.p={id:0,x:0,z:0,ground:gallery.height,hp:60,side:0,role:'leader',kit:gun.pistol?'rifleman':gun.role,
       primary:gun.pistol?null:gun,sidearm:gun.pistol?gun:null,drawn:!!gun.pistol,
       yaw:0,pitch:0,moving:0,crouch:false,ammo:gun.mag,reserve:Infinity,burst:0,flash:0,reload:0,cool:0}
     this.units=this.players=[p]
@@ -31,6 +32,7 @@ export class RangeSession{
   newCard(index=this.station){
     this.station=(index+stations.length)%stations.length
     this.distance=stations[this.station]
+    this.center=trajectoryAt(this.gun,this.distance)
     this.rounds.length=this.holes.length=0
     this.stats.shots=this.stats.hits=0
     this.random=rng(710)
@@ -55,11 +57,11 @@ export class RangeSession{
     // takes marks. Eight pellets can leave eight holes but score once.
     let keep=0
     for(const shot of this.rounds){
-      shot.age+=dt
-      const time=-this.distance/shot.velocity.z
-      if(shot.age<time){this.rounds[keep++]=shot;continue}
-      const v=flight(shot.start,shot.velocity,time)
-      const x=v.x-shot.start.x,y=shot.start.y-v.y
+      const {weapon,pos,velocity}=shot
+      const next=flight(weapon,pos,velocity,dt)
+      if(-next.z<this.distance){shot.pos=next;this.rounds[keep++]=shot;continue}
+      const t=(-this.distance-pos.z)/(next.z-pos.z)
+      const x=lerp(pos.x,next.x,t),y=shot.start.y+weapon.sightHeight-lerp(pos.y,next.y,t)
       if(Math.abs(x)>paper||Math.abs(y)>paper)continue
       if(this.holes.length>=120)this.holes.shift()
       this.holes.push({x,y})

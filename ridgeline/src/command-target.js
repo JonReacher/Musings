@@ -13,7 +13,7 @@ export function specialistHint(sim,side,group,id,point){
   if(id!=='watch'&&id!=='suppress')return ''
   const live=liveSoldiers(sim,side,group)
   const has=kit=>live.some(a=>a.kit===kit&&a.charges>0)
-  if(id==='watch')return has('recon')?'Recon can tag visible guards across this 116° sector.':''
+  if(id==='watch')return has('recon')?'Switch to Recon to tag guards with the spotting scope.':''
   const vehicle=point&&vehicleAt(sim,point)
   if(vehicle){
     if(!has('engineer')&&!has('heavy'))return 'No AT rocket in this selection. Suppress for 7 s.'

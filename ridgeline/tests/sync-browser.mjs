@@ -74,8 +74,7 @@ try{
   for(const [i,expected] of layouts.entries()){
     await js('aimAt('+i+')')
     const hip=await js('paint.map(t=>t.text)')
-    assert(hip.some(t=>/\bLT\b/.test(t)&&t.includes('ID TARGET')),'A guard under the reticle should prompt LT')
-    assert(!hip.some(t=>t.includes('PRESS LS')&&t.includes('ID TARGET')))
+    assert(!hip.some(t=>t.includes('ID TARGET')),'Looking at a guard cannot highlight them')
     if(i===0){
       await js('tick([10])')
       assert.deepEqual(await js('[s.players[0].sprinting,plan.targets.length]'),[false,0])
@@ -83,7 +82,7 @@ try{
     }
     await js('tick([6])')
     assert(await js('s.players[0].aim'))
-    assert(await js('paint.some(t=>t.text.includes("PRESS LS")&&t.text.includes("ID TARGET"))'))
+    assert(!await js('paint.some(t=>t.text.includes("ID TARGET"))'))
     await js('tick([6,10]);tick([6])')
     assert(await js('paint.some(t=>t.text.includes("REMOVE ID '+(i+1)+'"))'))
     await js('tick([],undefined,5)')
@@ -153,7 +152,7 @@ try{
   assert.match(await page.locator('.tm-pair').first().innerText(),/Recon · Defend only/i)
   assert(await js('pins.includes("PRISONER · SEEN") && pins.includes("EXTRACT · SEEN")'))
   await js('plotAt(-2.45,12);tick([],undefined,3)')
-  assert(await js('pins.some(t=>t.includes("A1 · GUARD · IN SIGHT"))'))
+  assert(!await js('pins.some(t=>t.includes("· GUARD ·"))'))
   await snapshot('recon-reports')
   await js('tick([7]);tick([7],undefined,3)')
   assert.equal(await js('g.mapUI.zoom'),2)
@@ -174,7 +173,7 @@ try{
   await page.mouse.down({button:'right'})
   await js('tick()')
   assert(await js('!g.pad && s.players[0].aim && g.target().id===s.guards[1].id'))
-  assert(await js('paint.some(t=>t.text.includes("[ Z ]")&&t.text.includes("ID TARGET"))'))
+  assert(!await js('paint.some(t=>t.text.includes("ID TARGET"))'))
   await page.keyboard.press('z')
   await js('tick()')
   assert.deepEqual(await js('[s.players[0].name,plan.assignments]'),['Alpha',[1,1,1,1]])

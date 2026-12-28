@@ -1,6 +1,6 @@
 # Ghost Commander
 
-[Play Ghost Commander v0.7](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
+[Play Ghost Commander v0.7.1](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
 
 [Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
@@ -17,7 +17,7 @@ Open **Squad & armory** on the title screen or **Squad setup** in a briefing, ed
 
 **Open the Armory** with **W** or Xbox **RT**. Try a Rifleman’s **M4A1 → Presets → Field patrol**. Preview with ↑ ↓, then click the item or press **Enter** or Xbox **A** to equip it. Use **F** or Xbox **X** to inspect the model. Press **N** or **D-pad up** to flip its magnifier. **Q / E** or **LB / RB** moves between Primary, Sidearm, Gear and Enemy intel. In **Presets**, save a favorite with **S** or a left-stick click. See the [weapon roster, attachment guide and presets](ARMORY.md).
 
-**Test fire** a primary or sidearm before you equip it. Press **T** in the Armory or **A** in Xbox inspection. The [range](ARMORY.md#test-fire) has three target distances and unlimited reserves. Use your normal fire and aim inputs, then press **Esc** or **B** to return to the same preview.
+**Test fire** a primary or sidearm before you equip it. Press **T** in the Armory or **A** in Xbox inspection. The [range](ARMORY.md#test-fire) has five distances from 8 to 200 m and unlimited reserves. Check the zero, flight time and expected impact beside the target. Use your normal fire and aim inputs, then press **Esc** or **B** to return to the same preview.
 
 Changes save immediately when browser storage is available. **Apply to all** copies the role, Engineer specialty, both firearms, attachments and finishes to the other four soldiers. **Undo** reverses the last edit. In co-op, both players see confirmed changes. Browsing and inspecting keep Ready intact.
 
@@ -52,7 +52,7 @@ Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s qu
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
 
-If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.7 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
+If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.7.1 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
 
 Keep the host tab open and active. The game continues while online menus are open. For a dropped guest, request the same code again. PeerJS introduces browsers and WebRTC carries game data. Manual pairing can help when the signaling service is unavailable. Some networks block WebRTC. Only share connection details with trusted people. Peer connections may expose your network address to the other player.
 
@@ -86,9 +86,11 @@ You start behind rocks above the village. Follow the trail to the right of Alpha
 
 Escort the scout to the green extraction circle. Stay in the circle together for 1.5 seconds. A second leader can take over the escort by interacting with the scout. Custom missions keep their existing one-person release.
 
-**Lead moving targets.** Bullet speed depends on the weapon. In the simulation, M4A1 rounds travel at 800 m/s and drop under gravity. At 100 m, a guard running across your view at 4 m/s moves half a metre before the round arrives. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
+**Check the zero.** Rifle sights are zeroed at 100 m, SMGs and PDWs at 50 m, and pistols and the M1014 at 25 m. The round starts below the sight and loses speed in flight. At 200 m the M4A1 group centres about 11 cm low. Try **Armory → Test fire** to compare your builds. Precision scopes show their zero and use milliradian markings at both powers.
 
-**Surviving contact.** Soldiers have 60 HP and no passive healing. M4A1 body hits deal 25 damage within 8 m, falling to 14 at 50 m and beyond. Three close hits or five distant hits put a full-health soldier down. Friendly fire counts. Headshots kill guards instantly and down friendly soldiers, including either player. Difficulty changes enemy perception and accuracy. All weapon values are gameplay settings. See [how to read the comparison](ARMORY.md#read-the-comparison).
+**Lead moving targets.** An M4A1 round takes about 0.12 seconds to cover 100 m. A guard crossing at 4 m/s moves about half a metre in that time. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
+
+**Surviving contact.** Soldiers have 60 HP and no passive healing. Damage depends on the projectile's energy at impact and the part of the body it hits. An M4A1 chest hit deals 47 damage at 10 m and 42 at 100 m. A single Barrett M107A1 chest hit can drop a full-health soldier across Siesta Village. Patrols and both squads use the same rules. Friendly fire counts. Difficulty changes enemy perception and accuracy. See the [Armory comparison](ARMORY.md#read-the-comparison).
 
 **Switch weapons** with keyboard **Y** or Xbox **LT + Y**. The second weapon row shows the stowed firearm and its ammunition. Each weapon keeps its own loaded rounds and reserve. Swapping interrupts a reload.
 
@@ -96,9 +98,11 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. The squad sends a medic for a downed leader when it can. Use **Coordination → Medic** to send someone to another casualty. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
 
-**Recon and stealth.** Use binoculars to tag visible guards for both squads for 25 seconds. Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall or fence with room to land.
+**Marking guards.** Only a player's actions put enemy markers on the HUD and map. Use **F / RB** to mark a guard for both squads for 14 seconds, binoculars to tag for 25 seconds, or a manually operated Recon scope to scan for 18 seconds. A direct Focus order marks the target for 10 seconds. Numbered sync IDs belong to the leader who assigned them. Fire, injuries and threats to the captive never reveal a guard's position.
 
-**Protect the scout.** A nearby alerted guard with a clear shot can kill the captive after 12 seconds. Once the scout is free, the warning period drops to 6 seconds. Leaving them waiting in sight of a guard or moving more than 12 m away can also put them at risk. Watch the countdown and the marked guard. Suppression buys time. Break their line of sight, free the captive or stop the guard before time runs out.
+**Stealth.** Order **Hold fire**, crouch and approach an unaware guard from behind. Look toward the guard and use the knife when the prompt appears within 2.1 m. To vault, face the broad side of a low stone wall or fence with room to land.
+
+**Protect the scout.** A nearby alerted guard with a clear shot can kill the captive after 12 seconds. Once the scout is free, the warning period drops to 6 seconds. Leaving them waiting in sight of a guard or moving more than 12 m away can also put them at risk. Watch the countdown and look for the attacker. Suppression buys time. Break their line of sight, free the captive or stop the guard before time runs out.
 
 ### Controls
 
@@ -163,7 +167,7 @@ The tactical map stays live. Use **View** to open it and **B** or **View** to cl
 3. **Send or stage.** Select **Movement → Move route** to send the draft now. **RB** stages a copy of its stops and rule. Stage the other pair, then choose **Coordination → Execute** or hold **Y** in the field. Either leader can execute both leaders’ staged orders.
 4. **Revise.** Editing a draft leaves the staged copy intact. **Unstage** keeps the draft. **Clear draft** keeps active and staged orders. Sending the edited route directly replaces that pair's staged route. A pair already on **Stand by** waits for Execute.
 
-**Recon.** Eye-shaped R pins are observation points. At an intermediate pin the pair watches for six seconds and resumes its travel rule. At the final pin it stays on watch. Observers report guards and objectives in sight to both maps. The usual range is 60 m, extending to 100 m for Recon soldiers. Red diamonds turn hollow when sight is lost. Hover over a report to see the pair and age. Reports expire after 18 seconds. Observers fire only on attackers engaging their pair or on a direct command. Hold, Regroup and other immediate orders remain in the field.
+**Recon.** Eye-shaped R pins are observation points. At an intermediate pin the pair watches for six seconds and resumes its travel rule. At the final pin it stays on watch. Observers report a guard count and share objective sightings with both squads. The usual range is 60 m, extending to 100 m for Recon soldiers. Reports expire after 18 seconds. To put guards on the map, mark them yourself. Observers fire only on attackers engaging their pair or on a direct command. Hold, Regroup and other immediate orders remain in the field.
 
 **Mouse and keyboard.** Open with **Tab**, use **1 / 2 / 3** for all / Pair 1 / Pair 2 and **Q** or **Y** for the next menu. Click a wheel item or use arrows and **Enter**. Clicking the map places a stop, or a recon point while that tool is selected. **Shift-click** always adds a waypoint. Right-click marks, **Z** toggles zoom, **Backspace** undoes, **V** stages, **R** starts the route and **G** executes.
 

@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mission,neutral,acquire,aimRay,up,eye} from '../src/sim.js'
 import {item,pos,height,diff,dist,bearing,emptyMap,World} from '../src/world.js'
-import {launch,advanceRounds,flight,SPEED} from '../src/ballistics.js'
+import {launch,advanceRounds} from '../src/ballistics.js'
+import {trajectoryAt} from '../src/trajectory.js'
+import {weaponFor} from '../src/kits.js'
 import {MAX_HP} from '../src/combat.js'
 import {coverSpot} from '../src/tactics.js'
 
@@ -35,7 +37,7 @@ test('Crate gaps, stacked cover and exposed shoulders use the line through the r
     assert.equal(g.hp,MAX_HP)
     assert.equal(s.rounds.length,1)
     advanceRounds(s,dt)
-    assert.equal(g.hp,clear?35:MAX_HP)
+    assert.equal(g.hp,clear?22:MAX_HP)
     assert.equal(s.stats.hits,Number(clear))
     assert.equal(s.events.filter(e=>e.type==='impact').length,1)
   }
@@ -61,8 +63,6 @@ test('Rotated props, wall caps, rail gaps, truck bed, tapered trunks and roof pi
 })
 
 test('Rifle travel, drop, moving targets and swept wall impacts share one physical path',()=>{
-  const start={x:0,y:0,z:0},v={x:0,y:0,z:-SPEED}
-  assert.deepEqual(flight(start,v,.125),{x:0,z:-100,y:-.076640625})
   function fire(range,lead=0,wall=false){
     const obstacles=wall?[item('wall',0,1)]:[]
     const s=field(item('guard',0,-range/2),...obstacles)
@@ -70,7 +70,7 @@ test('Rifle travel, drop, moving targets and swept wall impacts share one physic
     Object.assign(p,pos(0,range/2))
     aim(p,pos(lead,g.z),1.12)
     launch(s,p,p.yaw,p.pitch)
-    const ticks=Math.ceil(range/SPEED/dt)
+    const ticks=Math.ceil(trajectoryAt(weaponFor(p),range).time/dt)
     for(let i=0;i<ticks;i++){
       assert.equal(g.hp,MAX_HP)
       assert.equal(s.rounds.length,1)
@@ -107,7 +107,7 @@ test('A round hits the nearest soldier once, leaves the scout safe and keeps its
   launch(s,p,p.yaw,p.pitch)
   s.switchSoldier(0,s.squads[0][1].id)
   advanceRounds(s,dt)
-  assert.deepEqual(s.guards.map(g=>g.hp),[MAX_HP,35])
+  assert.deepEqual(s.guards.map(g=>g.hp),[MAX_HP,13])
   assert.equal(s.prisoner.hp,MAX_HP)
   assert.equal(s.stats.hits,1)
 })
