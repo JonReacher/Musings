@@ -1,12 +1,16 @@
 import {Editor as MissionEditor} from '../../ridgeline/src/editor.js'
-import {editableMap,gridName,move,objectAt,uniqueName} from '../../ridgeline/src/editor-state.js'
+import {editableMap,editorJSON,gridName,MapEdits,move,objectAt,uniqueName} from '../../ridgeline/src/editor-state.js'
 import {actors,fieldTypes,pos,singles} from '../../ridgeline/src/world.js'
 import {depotMap,practiceMap} from '../../ridgeline/src/practice.js'
 import demo from '../examples/switchback.json'
-import {$,$$,btn,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
+import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
+import {exportMission,protectedLibrary,readMission} from './files.js'
 import {Perspective} from './perspective.js'
 import {duplicate,normalize,toolKeywords} from './editing.js'
 
+function stored(key){
+  try{return localStorage.getItem('ridgeline.'+key)}catch{return null}
+}
 const button=id=>$('[data-do="ed-'+id+'"]')
 const focusCanvas=()=>($('#ed-overlay')||$('#ed-map')).focus({preventScroll:true})
 const magnifier='<svg class="icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>'
@@ -14,6 +18,85 @@ const magnifier='<svg class="icon" aria-hidden="true" width="18" height="18" vie
 // Keep the original mission editor in charge of placement, painting,
 // history, storage, gamepad input and the full briefing/playtest loop.
 export class Editor extends MissionEditor{
+  constructor(app){
+    super(app)
+    this.lastDraft=stored('editorDraft')
+    if(this.lastDraft===null)return
+    try{
+      const onNormalize=()=>{throw Error('The stored draft would change during import.')}
+      readMission(this.lastDraft,{draft:true,onNormalize})
+    }catch(e){
+      // The base editor falls back to First Light and normally autosaves it
+      // immediately. Keep the user's original bytes until explicitly replaced.
+      this.draftWarning='Stored draft protected. '+e.message
+      this.state=new MapEdits({...app.original,teamRescue:false,name:uniqueName(app.original.name,app.library)})
+    }
+  }
+  snapshot(){
+    if(!this.draftWarning&&stored('editorDraft')!==this.lastDraft){
+      this.draftWarning='Another tab changed the draft. Autosave paused.'
+    }
+    if(this.draftWarning){
+      const saved=this.app.library.slice(1).some(m=>m.name===this.map.name&&editorJSON(m)===editorJSON(this.map))
+      const el=$('#ed-persist')
+      el.classList.remove('sea')
+      el.innerHTML=esc(this.draftWarning)+' '+(saved?'Mission saved.':'Save or export this mission.')+
+        (stored('editorDraft')!==null?' <button data-do="ed-backup-draft">Download stored draft</button>':'')
+      return
+    }
+    super.snapshot()
+    this.lastDraft=stored('editorDraft')
+  }
+  libraryProtected(){
+    this.syncLibrary()
+    return protectedLibrary(stored('maps'),this.app.library)
+  }
+  canWrite(){
+    if(!this.libraryProtected())return true
+    this.dialog('Saved missions protected',`
+      <p>Studio cannot safely rewrite every entry in this browser’s mission list. The list is unchanged. Use Export to keep your current mission as a playable JSON file.</p>
+      ${btn('Download original list','ed-backup-library','download','slim wide')}`)
+    return false
+  }
+  save(mode){
+    if(this.canWrite())super.save(mode)
+  }
+  async import(input){
+    const file=input.files?.[0]
+    if(!file)return
+    input.value=''
+    const before=this.map
+    try{
+      if(file.size>512*1024)throw Error('Ghost Commander imports missions up to 512 KiB.')
+      const data=await file.arrayBuffer()
+      if(!input.isConnected||this.map!==before)return
+      let text,normalized=false
+      try{text=new TextDecoder('utf-8',{fatal:true}).decode(data)}
+      catch{throw Error('Save this mission as UTF-8 JSON before importing it.')}
+      const map=readMission(text,{onNormalize:()=>{normalized=true}})
+      if(normalized){
+        this.pendingImport=map
+        this.dialog('Open a compatible copy?',`
+          <p>Commander trims mission names to 32 characters and rounds coordinates and scale to two decimals. This file needs those changes. Keep the original file for its exact values.</p>
+          <div class="row wrap">${btn('Cancel','ed-close')}${btn('Open copy','ed-open-copy','copy','primary')}</div>`)
+      }else this.loadImport(map)
+    }catch(e){toast(e.message,6000)}
+  }
+  loadImport(map){
+    this.replace(map)
+    const custom=editorJSON(map)!==JSON.stringify(map)
+    toast(!this.status.ok?this.status.message:custom?'Imported. Extra fields stay in the file. Only supported mission features run in play.':'Imported. Save to add this map to your missions.',4500)
+  }
+  export(){
+    this.rename()
+    if(!this.ready())return
+    const name=this.map.name.replace(/[^\w.-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'').toLowerCase()||'mission'
+    try{download('ghost-commander-'+name+'.json',exportMission(this.map))}
+    catch(e){
+      this.dialog('Mission too large',`<p>${esc(e.message)}</p><p>Keep a complete backup for editing outside Studio. It will need to be smaller to import.</p>
+        ${btn('Download backup','ed-backup-map','download','slim wide')}`)
+    }
+  }
   reset(){
     super.reset()
     this.savedPose=null
@@ -23,6 +106,7 @@ export class Editor extends MissionEditor{
   show(){
     super.show()
     this.libraryTools()
+    button('new').insertAdjacentHTML('beforebegin',iconBtn('key','ed-help','Controls and play guide (?)'))
     $('.ed-map-tools .row').insertAdjacentHTML('afterend',`
       <div class="ed-modes" role="group" aria-label="Editing view">
         <button data-do="ed-map" aria-label="Overhead map" aria-pressed="true" title="Overhead map (2)">${ico('map',17)} Map</button>
@@ -300,8 +384,28 @@ export class Editor extends MissionEditor{
     this.locate(p,Math.max(2,this.zoom))
     this.cursor=null;this.draw();focusCanvas()
   }
+  help(){
+    this.dialog('Studio controls',`
+      <div class="ed-help">
+        <p>Choose a tool and click the ground to place it. Use <kbd>V</kbd> to select, drag to move, or type an exact X and Z. Press <kbd>Esc</kbd> to cancel. Each drag is one undo step.</p>
+        <dl>
+          <dt>Map · 2</dt><dd>Scroll to zoom. Right-drag to pan. Painting tools switch here.</dd>
+          <dt>3D · 3</dt><dd>Right-drag to orbit. Middle-drag or use WASD to pan. H toggles markers.</dd>
+          <dt>F · 0</dt><dd>Frame selection · reset view</dd>
+          <dt>R · [ ]</dt><dd>Rotate · resize</dd>
+          <dt>/ · X</dt><dd>Search tools · erase</dd>
+          <dt>Ctrl + D</dt><dd>Duplicate selection</dd>
+          <dt>Ctrl + Z</dt><dd>Undo · add Shift to redo</dd>
+          <dt>Ctrl + S</dt><dd>Save to this browser</dd>
+        </dl>
+        <p><b>Try a mission</b> with Open → Switchback → Playtest → Deploy squad. Use Esc → Back to editor to continue editing.</p>
+        <p><b>Play in Ghost Commander</b> with Save, then reload Commander on the same site and choose Solo mission. For a different device, Export here, then use Mission editor → Import → Save in Commander.</p>
+      </div>`)
+  }
   openList(){
     super.openList()
+    if(this.libraryProtected())$('.ed-saves').insertAdjacentHTML('beforebegin',
+      '<p class="orange">Some saved entries could not be safely loaded. The list is read-only. <button data-do="ed-backup-library">Download original list</button></p>')
     const original=this.app.original
     this.templates=[demo,practiceMap(original),depotMap(original)]
     const descriptions=['Studio demo · Rescue below the radio tower','Practice · A short approach through the pines','Practice · A depot with two vehicles']
@@ -314,6 +418,17 @@ export class Editor extends MissionEditor{
   }
   action(id,b){
     switch(id){
+      case 'ed-help':this.help();break
+      case 'ed-open-copy':this.close();this.loadImport(this.pendingImport);this.pendingImport=null;break
+      case 'ed-export':this.export();break
+      case 'ed-confirm-delete':if(this.canWrite())super.action(id,b);break
+      case 'ed-backup-map':download('mission-backup.json',editorJSON(this.map,2));break
+      case 'ed-backup-draft':case 'ed-backup-library':{
+        const k=id==='ed-backup-draft'?'editorDraft':'maps',raw=stored(k)
+        if(raw!==null)download('ghost-commander-'+k+'-backup.json',raw)
+        else toast('That browser copy is no longer available.')
+        break
+      }
       case 'ed-map':this.switchView(false);break
       case 'ed-3d':this.switchView(true);break
       case 'ed-guides':this.view.toggleMarkers();break
@@ -387,6 +502,7 @@ export class Editor extends MissionEditor{
       if(!this.drag&&!e.repeat){
         if(ctrl)this.action('ed-duplicate')
         else if(e.code==='KeyF')this.focusSelection()
+        else if(e.shiftKey)this.help()
         else{$('#ed-search').focus();$('#ed-search').select()}
       }
       return true

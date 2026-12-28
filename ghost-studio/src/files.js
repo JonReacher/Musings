@@ -1,0 +1,87 @@
+import {editableMap,editorJSON} from '../../ridgeline/src/editor-state.js'
+import {fieldTypes} from '../../ridgeline/src/world.js'
+
+const limit=512*1024
+const fits=text=>new Blob([text]).size<=limit
+
+// Compare the significant digits and decimal point, allowing 1.20, 12e-1
+// and 1.2 to round-trip as the same value. Number() already keeps the sign.
+function decimal(text){
+  const [mantissa,power=0]=text.toLowerCase().split('e')
+  const [whole,fraction='']=mantissa.replace('-','').split('.')
+  const digits=(whole+fraction).replace(/^0+/,'')
+  if(!digits)return '0'
+  let end=digits.length
+  while(digits[end-1]==='0')end--
+  return digits.slice(0,end)+'e'+(digits.length-fraction.length+Number(power))
+}
+
+function parse(text,maxDepth=64){
+  let raw
+  try{raw=JSON.parse(text)}catch{throw Error('Choose a valid JSON mission file.')}
+  // JSON.parse accepts duplicate keys, overflowing numbers and rounded IDs.
+  // Check tokens in the validated source, skipping all quoted string values.
+  const stack=[]
+  for(const [token,colon] of text.matchAll(/"(?:[^"\\]|\\.)*"(\s*:)?|-?\d[\d.eE+-]*|[{}[\]]/g)){
+    if(token==='{'||token==='['){
+      if(stack.length>=maxDepth)throw Error('Mission data is nested too deeply to edit safely.')
+      stack.push(token==='{'?new Set():null)
+    }else if(token==='}'||token===']')stack.pop()
+    else if(colon){
+      const key=JSON.parse(token.slice(0,-1)),keys=stack.at(-1)
+      if(keys.has(key))throw Error('Duplicate JSON property. Give each field in an object a unique name.')
+      keys.add(key)
+    }else if(token[0]!=='"'){
+      const n=Number(token)
+      if(!Number.isFinite(n)||Math.abs(n)>Number.MAX_SAFE_INTEGER||
+         token!==String(n)&&decimal(token)!==decimal(String(n)))
+        throw Error('A number would lose precision. Store long IDs or exact values as quoted text.')
+    }
+  }
+  return raw
+}
+
+export function readMission(text,{draft=false,onNormalize}={}){
+  if(typeof text!=='string')throw Error('Choose a valid JSON mission file.')
+  if(!draft&&!fits(text))throw Error('Ghost Commander imports missions up to 512 KiB.')
+  const raw=parse(text.replace(/^\uFEFF/,''))
+  if(raw?.version!==1)throw Error('Only Ghost Commander version 1 mission files are supported.')
+  if(!Array.isArray(raw.items)||!Array.isArray(raw.roads))throw Error('A mission needs items and roads arrays.')
+  if(Object.hasOwn(raw,'name')&&typeof raw.name!=='string')throw Error('Mission name must be text.')
+  if(Object.hasOwn(raw,'seed')&&(!Number.isInteger(raw.seed)||raw.seed<0||raw.seed>4294967295))
+    throw Error('Scenery seed must be an integer between 0 and 4294967295.')
+  for(const [i,o] of raw.items.entries()){
+    if(typeof o?.k!=='string'||o.k==='road'||!Object.hasOwn(fieldTypes,o.k))
+      throw Error('Unsupported mission object at position '+(i+1)+'. Check its kind in the original file.')
+  }
+  const map=editableMap(raw)
+  if(onNormalize&&!preserved(raw,JSON.parse(editorJSON(map))))onNormalize()
+  return map
+}
+
+export function exportMission(map){
+  const pretty=editorJSON(map,2)
+  if(fits(pretty))return pretty
+  const compact=editorJSON(map)
+  if(fits(compact))return compact
+  throw Error('Mission exceeds 512 KiB even without formatting. Reduce its size before exporting to Ghost Commander.')
+}
+
+// Preserve every saved field, including metadata. Property order can change
+// and Commander can add defaults for omitted fields such as the seed.
+function preserved(before,after){
+  if(before===after)return true
+  if(!before||!after||typeof before!=='object'||typeof after!=='object')return false
+  if(Array.isArray(before)!==Array.isArray(after))return false
+  return Object.keys(before).every(k=>Object.hasOwn(after,k)&&preserved(before[k],after[k]))
+}
+
+export function protectedLibrary(rawText,library){
+  if(rawText===null)return false
+  try{
+    const raw=parse(rawText,65) // One extra level for the library array.
+    // reloadMaps() skips invalid entries and keeps First Light in slot zero.
+    if(!Array.isArray(raw)||raw.length!==library.length-1)return true
+    return !preserved(raw,JSON.parse(editorJSON(library.slice(1))))
+  }catch{return true}
+}

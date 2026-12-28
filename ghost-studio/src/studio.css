@@ -150,3 +150,16 @@
   .ed-snap{padding:0 .21rem;font-size:.69rem}
 }
 .ed-perspective:not([data-ready])::after{content:'Building 3D view…';position:absolute;inset:0;display:grid;place-items:center;background:#111c1b;color:#c2d8cd;font:400 .94rem var(--mono);pointer-events:none}
+.ed-help{overflow:auto;display:grid;gap:16px;font-size:1rem}
+.ed-help dl{display:grid;grid-template-columns:auto 1fr;gap:7px 15px;margin:0;border-block:1px solid var(--line);padding:14px 0}
+.ed-help dt{font:400 .87rem/1.6 var(--mono);color:var(--sea)}
+.ed-help dd{margin:0}
+.ed-help b{color:var(--warm)}
+.ed-dialog p button,.ed-persist button{text-decoration:underline;text-underline-offset:3px;color:var(--warm)}
+[data-do=ed-help].iconBtn{border-color:transparent;background:none}
+[data-do=ed-help].iconBtn:hover{background:var(--dull)}
+@media(max-width:700px){
+  #app[data-screen=editor] [data-do=ed-help]{position:absolute;right:0;top:7px;width:34px;height:34px}
+  #app[data-screen=editor] .bar{position:relative}
+  .ed-help{font-size:.92rem}
+}
