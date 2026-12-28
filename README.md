@@ -18,14 +18,14 @@ Things I build for fun. Every project in this repo runs in the browser, with not
 | [La Bella Finca](la-bella-finca/) | A cigar business simulator: grow, cure and roll tobacco, build a brand, then open a flagship shop in the city and take it global | [jonragland.com/la-bella-finca](https://jonragland.com/la-bella-finca/) |
 | [By The Sword](by-the-sword/) | Run a medieval smithy in first person and build a reputation through commissions | [jonragland.com/by-the-sword](https://jonragland.com/by-the-sword/) |
 | [Ghost Commander](ridgeline/) | Lead a mountain rescue solo or with a friend, or build your own mission | [jonragland.com/ridgeline](https://jonragland.com/ridgeline/) |
+| [Ghost Studio](ghost-studio/) | Paint terrain, build and playtest Ghost Commander missions | [jonragland.com/ghost-studio](https://jonragland.com/ghost-studio/) |
 | [Earthshift](earthshift/) | Restore a lunar relay station in first person and explore the Moon by rover | [jonragland.com/earthshift](https://jonragland.com/earthshift/) |
-
-Each project's folder has its own README with more detail.
+| [Browser Game Character](browser-game-character/) | Walk and run a 3D character across Khepri Basin | [jonragland.com/browser-game-character](https://jonragland.com/browser-game-character/) |
 
 ## How the site works
 
-This repo is published with GitHub Pages at [jonragland.com](https://jonragland.com). The `index.html` at the root is the home page that links to each project, and every project folder is served at `jonragland.com/<folder-name>/`.
+On [jonragland.com](https://jonragland.com), **Enter** opens the [app gallery](https://jonragland.com/apps.html). Each project lives at `jonragland.com/<folder-name>/`.
 
 GitHub Pages serves the root of `main`. On each push to `main`, [Publish By The Sword](.github/workflows/pages.yml) tests and rebuilds the game. When the output changes, the workflow commits just the generated files and checks the Pages build. See [publishing and recovery](by-the-sword/README.md#publishing).
 
-To add a project, put its folder in the repo with an `index.html` inside, then copy one of the cards in `apps.html`.
+Add an app in a top-level folder with an `index.html`. The Pages workflow runs `python3 .github/update-apps.py` to list new apps by page title. For a custom screenshot, description and tags, copy a card in `apps.html` above the automatic section. The script skips existing cards and the old `makers-mark` redirect.

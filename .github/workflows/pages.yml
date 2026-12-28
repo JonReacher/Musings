@@ -34,6 +34,11 @@ jobs:
           node gamepad.test.cjs
           bash publish.sh
 
+      - name: List new apps in the Pages gallery
+        run: |
+          python3 .github/update-apps.py
+          git add -- apps.html
+
       - name: Update the checked-in release when files change
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,7 +59,7 @@ jobs:
             fi
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m "Publish By The Sword from ${GITHUB_SHA:0:12}"
+            git commit -m "Publish Musings from ${GITHUB_SHA:0:12}"
             git -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
           fi
 
