@@ -1,5 +1,9 @@
 # Ghost Commander character assets
 
+The GLB carries a display carbine for standalone character viewers. In the game, `src/field-weapons.js` replaces its rigid weapon and magazine with the selected Armory configuration at three detail levels. The loaded weapon follows the wrist, magazine and action bones. A sidearm rides in the holster or the slung primary follows the pack at the two closer levels. Patrols carry their assigned weapons.
+
+Use **Weapon** in the inspector to check the roster with a different firearm. The separate [equipment guide](../../assets/equipment/README.md) describes the editable weapon GLBs and first-person grip markers.
+
 The shipped [GLB](../../assets/alpine-soldier.glb) is the source for both the playable single-file game and external character viewers. The regular Node build reads the checked-in GLB. It does not require Python or fetch any models.
 
 ## Rebuild the GLB

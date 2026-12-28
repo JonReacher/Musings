@@ -14,6 +14,8 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {setTimeout as wait} from 'node:timers/promises'
 import {Online} from '../src/network.js'
+import {KITS,seat} from '../src/kits.js'
+import {configure} from '../src/arsenal.js'
 import {Mission,neutral,movePlayer} from '../src/sim.js'
 import {checkMission,defaultMap,emptyMap,dist,at,item,pos} from '../src/world.js'
 import {siestaMap} from '../src/siesta.js'
@@ -70,6 +72,20 @@ async function deploy(h,g,edit=false){
   h.accept()
   await until(()=>g.stage==='lobby')
   assert.deepEqual(g.map,checkMission(h.map))
+  if(h.direct){
+    // Exercise both peers' full equipment selections over the native
+    // channel. Keep the issued roles for the synchronization exercise.
+    await until(()=>h.squads[1])
+    const alpha=h.squads[0].slice(),bravo=g.squads[1].slice()
+    alpha[0]=seat(KITS.rifleman,configure('carbine',{optic:'g33',rail:'ngal',finish:'woodland'}),
+      configure('m17',{optic:'rmr',rail:'tlr',finish:'ranger'}))
+    bravo[0]=seat(KITS.rifleman,configure('carbine',{optic:'t2pair',rail:'peq',finish:'desert'}),
+      configure('g19',{optic:'acro',rail:'x400',finish:'bronze'}))
+    assert(h.setSquad(alpha))
+    assert(g.setSquad(bravo))
+    await until(()=>g.squads[0][0]===alpha[0]&&h.squads[1][0]===bravo[0])
+    assert.deepEqual(h.squads,g.squads)
+  }
   if(edit){
     await until(()=>h.squads[1])
     const alpha=['support','rifleman','recon','heavy','miner']
@@ -99,7 +115,11 @@ async function deploy(h,g,edit=false){
   h.start()
   await until(()=>h.streaming&&g.streaming)
   assert.equal(h.app.side,0);assert.equal(g.app.side,1)
-  for(const n of [h,g])assert.deepEqual(n.app.sim.rosters.map(team=>team.map(u=>u.kit)),h.squads)
+  for(const n of [h,g]){
+    const seats=n.app.sim.rosters.map(team=>team.map(u=>seat(KITS[u.kit],u.primary,u.sidearm)))
+    assert.deepEqual(seats,h.squads)
+  }
+  if(h.direct)console.log('Both customized primaries and sidearms survived direct deployment.')
 }
 async function direct(){
   // Four uncovered sentries in front of Bravo, facing away from the pair.

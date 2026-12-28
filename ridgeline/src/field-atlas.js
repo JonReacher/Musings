@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {coatingMap} from './weapons/coating.js'
 
 // Unpack the single embedded JPEG into isolated mip chains. Only woodland
 // needs team variants. Face, insignia and woven canvas are shared. Both
@@ -8,9 +9,9 @@ export function fieldAtlas(jpeg){
   if(shared)return shared
   const initial=new Uint8Array([
     92,105,73,255, 80,94,88,255, 129,104,78,255,
-    169,122,92,255, 79,82,59,255, 232,232,232,255
+    169,122,92,255, 79,82,59,255, 232,232,232,255, 118,111,85,255
   ])
-  const tex=shared=new T.DataArrayTexture(initial,1,1,6)
+  const tex=shared=new T.DataArrayTexture(initial,1,1,7)
   tex.name='Ghost Commander · field atlas'
   tex.minFilter=T.LinearMipmapLinearFilter
   tex.magFilter=T.LinearFilter
@@ -24,7 +25,7 @@ export function fieldAtlas(jpeg){
     const canvas=document.createElement('canvas')
     canvas.width=canvas.height=512
     const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
-    const length=512*512*4,data=new Uint8ClampedArray(length*6)
+    const length=512*512*4,data=new Uint8ClampedArray(length*7)
     for(let i=0;i<4;i++){
       ctx.drawImage(image,i%2*512,(i>>1)*512,512,512,0,0,512,512)
       data.set(ctx.getImageData(0,0,512,512).data,(i?i+2:0)*length)
@@ -42,8 +43,9 @@ export function fieldAtlas(jpeg){
       data[k+2]=b*.45+l*.34
       data[k+3]=255
     }
+    data.set(coatingMap(),6*length)
     tex.dispose()
-    tex.image={width:512,height:512,depth:6,data:new Uint8Array(data.buffer)}
+    tex.image={width:512,height:512,depth:7,data:new Uint8Array(data.buffer)}
     tex.userData.ready=true
     tex.needsUpdate=true
   }

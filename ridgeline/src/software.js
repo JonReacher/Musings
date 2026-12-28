@@ -266,6 +266,16 @@ export class Software {
     if(this.scrub&&env.cover.scrub)draw(env.cover.scrub,SCRUB,env.cover.scrub.geometry.index)
     if(this.tuft&&env.cover.grass.visible)for(const card of env.cover.grass.children)if(card.visible)draw(card,TUFT,card.geometry.index)
   }
+  bindCloth(cloth){
+    const field=cloth?.userData.ready?cloth.image.data:null
+    if(field&&this.field?.buffer!==field.buffer){
+      this.field=new Uint32Array(field.buffer,field.byteOffset,field.byteLength/4)
+      if(this.fast){
+        new Uint32Array(this.fast.memory.buffer,this.fast.fieldAddress(),this.field.length).set(this.field)
+        this.fast.prepareField()
+      }
+    }
+  }
   renderScene(view,parallel=false){
     const env=view.env
     this.parallelFrame=false
@@ -283,15 +293,7 @@ export class Software {
       this.lastCam=''
     }
     if(!raw)this.surface=null
-    const cloth=env.uniforms.fieldAtlas?.value
-    const field=cloth?.userData.ready?cloth.image.data:null
-    if(field&&this.field?.buffer!==field.buffer){
-      this.field=new Uint32Array(field.buffer,field.byteOffset,field.byteLength/4)
-      if(this.fast){
-        new Uint32Array(this.fast.memory.buffer,this.fast.fieldAddress(),this.field.length).set(this.field)
-        this.fast.prepareField()
-      }
-    }
+    this.bindCloth(env.uniforms.fieldAtlas?.value)
     this.tree=pixels(env.cover.pines.material.uniforms.map.value,1024,true,this.fast?0:205)
     this.tuft=pixels(env.cover.grassTex,256,true,this.fast?0:162)
     this.scrub=pixels(env.cover.scrubTex||env.cover.scrub?.material.uniforms.map.value,512,true,this.fast?0:192)
@@ -518,6 +520,7 @@ export class Software {
   }
   weapon(view,pass){
     const inv=view.handcam.matrixWorldInverse
+    this.handDetail=view.quality==='high'
     this.near=.025;this.f=this.cy*view.handcam.projectionMatrix.elements[5]
     if(pass!=='overlay')view.hands.updateMatrixWorld()
     if(pass!=='full'){
@@ -533,8 +536,9 @@ export class Software {
       const camera=pass==='full'?inv:this.handView
       if(mesh===view.gun.userData.red)this.sightDot(mesh,camera)
       else if(mesh===view.gun.userData.flare)this.flash(mesh,camera)
-      else this.raster(mesh,camera,mesh===view.gun.userData.optics?GLASS:FLAT,2)
+      else this.raster(mesh,camera,mesh===view.gun.userData.optics||mesh===view.gun.userData.rearLens?GLASS:FLAT,2)
     })
+    if(pass!=='opaque'&&this.handDetail)this.fast?.handFinish(this.f,pass==='overlay')
   }
   flash(mesh,inv){
     const {f,cx,cy,w,h,depth,rgb}=this
@@ -600,7 +604,10 @@ export class Software {
     const indices=start+n*(hasUV?20:12),colors=indices+index.array.length*4
     const grain=attrs.grain?.array,grainStart=colors+(kind?n*24:data.rgb?.byteLength||0)
     const lighting=grainStart+(grain?.byteLength||0)
-    const end=lighting+(data.stops?.byteLength||0)
+    // Field lighting and first-person surface parameters are exclusive.
+    // Keep the buffer layout stable when changing quality mid-mission.
+    const alloy=kind===2&&attrs.surface?.array
+    const end=lighting+(data.stops?.byteLength||alloy?.byteLength||0)
     const scratch=Math.max(this.arena,end),need=scratch+n*24+l/3*4
     if(need>mem.buffer.byteLength){
       mem.grow(Math.ceil((need-mem.buffer.byteLength)/65536)+32)
@@ -611,6 +618,7 @@ export class Software {
       if(data.rgb)new Int32Array(mem.buffer,colors,l/3).set(data.rgb)
       if(grain)new Float32Array(mem.buffer,grainStart,grain.length).set(grain)
       if(data.stops)new Uint32Array(mem.buffer,lighting,data.stops.length).set(data.stops)
+      if(alloy)new Float32Array(mem.buffer,lighting,alloy.length).set(alloy)
       if(kind)new Float32Array(mem.buffer,colors,n*3).set(attrs.color.array)
       this.arena=end;data.start=start
       data.end=end;data.indices=indices
@@ -634,7 +642,7 @@ export class Software {
       this.matrices[19]=sun.x;this.matrices[23]=sun.y;this.matrices[27]=sun.z
       this.matrices[31]=kind===1?this.sunlight(model.elements[12],model.elements[14]):this.handShade
     }
-    const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0,data.stops?lighting:0)
+    const count=this.fast.batch(mode,kind,start,n,l,scratch,this.near,this.f,grain?grainStart:0,data.stops||alloy&&this.handDetail?lighting:0)
     return count?new Int32Array(mem.buffer,scratch+n*24,count):null
   }
   raster(mesh,inv,mode,kind,model=mesh.matrixWorld,index=mesh.geometry.index){

@@ -498,9 +498,9 @@ test('near operators reuse opaque depth but refresh their tiles for each draw',(
 })
 
 test('operator albedo keeps RGB on each mip and respects row splits, depth, and page boundaries',()=>{
-  const swatches=[0xff42ac31,0xff989053,0xff325998,0xff4f76b6,0xff5d793f,0xffdfdfdf]
+  const swatches=[0xff42ac31,0xff989053,0xff325998,0xff4f76b6,0xff5d793f,0xffdfdfdf,0xff556f76]
   for(const {wasm,mem,rgb,depth} of kernels){
-    const atlas=new Uint32Array(mem,wasm.fieldAddress(),6*512**2)
+    const atlas=new Uint32Array(mem,wasm.fieldAddress(),swatches.length*512**2)
     swatches.forEach((v,i)=>atlas.fill(v,i*512**2,(i+1)*512**2))
     wasm.prepareField()
     for(const [layer,texel] of swatches.entries()){
@@ -674,4 +674,53 @@ test('operator spans preserve perspective, light and depth after occluded groups
     }
     compare()
   }
+})
+
+test('weapon relief confines light to the hand depth range in both submission orders',()=>{
+  for(const {wasm,rgb,depth} of kernels){
+    let reference
+    for(const early of [0,1]){
+      rgb.fill(0xff888888)
+      depth.fill(early?.12:0)
+      const i=width*3+7
+      depth[i]=(early?256:1)*2
+      depth[i-1]=depth[i+1]=depth[i]*1.06
+      depth[i-width]=depth[i+width]=depth[i]*1.06
+      const before=depth.slice()
+      wasm.handFinish(125,early)
+      assert((rgb[i]&255)<108)
+      for(let j=0;j<count;j++)if(before[j]<1)assert.equal(rgb[j],0xff888888)
+      assert.deepEqual(depth,before)
+      if(early)assert.deepEqual(rgb,reference)
+      reference=rgb.slice()
+    }
+  }
+  compare()
+})
+
+test('close weapon reflections use the material channels without changing projection',()=>{
+  for(const {wasm,mem,end,rgb,depth} of kernels){
+    const n=3,idx=end+12*n,base=idx+12,surface=base+n*24
+    const matrix=new Float32Array(mem,4096,32)
+    matrix.fill(0)
+    matrix[0]=matrix[5]=matrix[10]=matrix[15]=matrix[16]=matrix[21]=matrix[26]=1
+    matrix[27]=matrix[31]=1
+    new Float32Array(mem,end,n*3).set([-.15,.12,-.5,-.15,-.45,-.5,.45,.12,-.5])
+    new Uint32Array(mem,idx,3).set([0,1,2])
+    new Float32Array(mem,base,n*6).set([
+      .24,.25,.23,.24,.25,.23,.24,.25,.23,
+      0,0,1,0,0,1,0,0,1
+    ])
+    const draw=(rough,metal)=>{
+      new Float32Array(mem,surface,6).set([rough,metal,rough,metal,rough,metal])
+      rgb.fill(blank);depth.fill(0)
+      assert.equal(wasm.batch(0,2,end,n,3,surface+n*8,.025,42,0,surface),0)
+      return rgb[width*3+7]&255
+    }
+    const matte=draw(.9,.01),z=depth.slice()
+    const polished=draw(.2,.96)
+    assert(polished>matte)
+    assert.deepEqual(depth,z)
+  }
+  compare()
 })

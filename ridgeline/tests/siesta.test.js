@@ -94,7 +94,7 @@ test('Every Siesta room is furnished and has usable thresholds for sight, moveme
   }
 })
 
-test('A squad S90 can take a directed long shot and a player can land it using real ballistics',()=>{
+test('The Mk 13 Mod 7 supports directed fire and player shots across Siesta Village',()=>{
   const s=new Mission(map,{squads:[DEFAULT_SQUAD]}),w=s.world
   const rifle=s.squads[0].find(a=>weaponFor(a).id==='sniper')
   const g=s.guards.find(g=>g.x===-27&&g.z===-81)

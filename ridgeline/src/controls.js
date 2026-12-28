@@ -3,6 +3,7 @@ import {clamp,PI} from './world.js'
 import {neutral} from './sim.js'
 import {OPTICS,takedownTarget} from './combat.js'
 import {KITS,TOOLS,weaponFor} from './kits.js'
+import {fovFor,powerFor} from './arsenal.js'
 import {toolPreview} from './equipment.js'
 import {hints,padStatus} from './menu.js'
 import {readPad,dpadPress,padGroup,padBindings,pulse,advancePulse,stopPulse} from './gamepad.js'
@@ -14,6 +15,9 @@ export class Controls{
     this.crouch=false;this.locked=false;this.was=[];this.padIndex=null
     this.vibration={}
     this.zoom=0;this.reviveId=null;this.tool=false
+    // Variable optics keep their setting on the soldier whose gun carries
+    // them. Looking through a scope is a local view choice, like sensitivity.
+    this.lowPower=new WeakSet()
     this.resetPad()
     this.mouseFire=false;this.mouseAim=false;this.drag=null;this.unlocked=false
     window.addEventListener('keydown',e=>this.keyDown(e))
@@ -35,6 +39,7 @@ export class Controls{
     window.addEventListener('wheel',e=>{
       if(app.radial?.active){app.groupBy(Math.sign(e.deltaY));e.preventDefault()}
       else if(app.screen==='game'&&this.zoom){this.magnify(-Math.sign(e.deltaY));e.preventDefault()}
+      else if(app.screen==='game'&&e.deltaY&&this.aiming()&&this.setPower(e.deltaY>0))e.preventDefault()
       else if(app.screen==='map'&&e.target.closest?.('.tm-chart')){app.mapUI.cycle(Math.sign(e.deltaY));e.preventDefault()}
     },{passive:false})
     window.addEventListener('blur',()=>{
@@ -130,6 +135,27 @@ export class Controls{
     const n=OPTICS.indexOf(this.zoom)
     this.zoom=OPTICS[direction==null?(n+1)%OPTICS.length:clamp(n+direction,0,OPTICS.length-1)]
     this.app.sound.tick()
+  }
+  setPower(low){
+    const app=this.app,p=app.sim.players[app.side],gun=weaponFor(p)
+    if(!gun.sight.low||this.tool||this.zoom||p.hp<=0||app.waiting||p.id!==this.actor||p.melee||p.vault)return false
+    const previous=this.lowPower.has(p)
+    low??=!previous
+    if(low===previous)return true
+    if(low)this.lowPower.add(p)
+    else this.lowPower.delete(p)
+    app.weapons.optic(low)
+    if(!this.aiming())app.feedback(gun.sight.name+' · '+powerFor(gun,low)+'×')
+    return true
+  }
+  swap(){
+    const app=this.app,p=app.sim.players[app.side]
+    if(app.waiting||p.hp<=0||p.id!==this.actor||this.zoom||this.tool||p.melee||p.vault||this.reviveId!=null)return
+    // Releasing LT before Y must never turn the draw into a soldier change.
+    this.xHeld=this.yHeld=this.upHeld=this.clearHold=null
+    this.mouseFire=false;this.drag=null;this.keys.delete('Enter');app.tapFire=false
+    if(this.padButtons[7])this.fireBlocked=true
+    app.command('swap')
   }
   interact(vault=false){
     const app=this.app,action=app.sim.nextInteraction(app.side)
@@ -248,6 +274,8 @@ export class Controls{
     if(code==='KeyC'||code==='ControlLeft'||code==='ControlRight')this.crouch=!this.crouch
     if(code==='KeyB')this.optics(!this.zoom)
     if(code==='KeyX')this.setTool(!this.tool)
+    if(code==='KeyY'&&!e.ctrlKey)this.swap()
+    if(code==='KeyN')this.setPower()
     if(code==='KeyR'&&!this.zoom){
       if(this.tool)this.setTool(false)
       app.command('reload')
@@ -316,8 +344,11 @@ export class Controls{
     this.yaw=(this.yaw+x)%(2*PI);this.pitch=clamp(this.pitch+(this.app.settings.invert?-y:y),-1.37,1.29)
   }
   aimGain(standard){
-    const {sim,side}=this.app
-    return this.tool?standard:standard*Math.min(1,weaponFor(sim.players[side]).fov/34)
+    if(this.tool)return standard
+    const {sim,side,view}=this.app,p=sim.players[side],gun=weaponFor(p)
+    const fov=view?.aim>.65&&view.opticOwner===p.id&&view.opticKey===gun.key?
+      view.opticFov:fovFor(gun,this.lowPower.has(p))
+    return standard*Math.min(1,fov/34)
   }
   sample(dt){
     const i=neutral(),k=code=>Number(this.keys.has(code))
@@ -334,6 +365,7 @@ export class Controls{
       i.z=clamp(k('KeyW')-k('KeyS')-z,-1,1)
       i.zoom=this.zoom
       i.tool=this.tool
+      i.lowPower=this.lowPower.has(app.sim.players[app.side])
       i.fire=!i.tool&&!i.zoom&&!!(this.mouseFire||k('Enter')||p[7]&&!this.fireBlocked)
       i.aim=this.aiming()
       if(this.reviveId!=null&&(k('KeyE')||p[0]))i.revive=this.reviveId
@@ -446,6 +478,10 @@ export class Controls{
   }
   fieldPad(press,direction,dt){
     const app=this.app,b=this.padButtons,{quick,mark}=padBindings(app.settings)
+    if(b[6]&&!this.aimBlocked&&!this.zoom&&!this.tool&&app.sim.players[app.side].hp>0){
+      if(press(3)){this.swap();return}
+      if(direction===12&&this.setPower()){this.upHeld=null;return}
+    }
     // Tap actions fire on release. Completing a hold consumes the gesture.
     // Changing soldiers remains available while downed.
     if(press(3))this.yHeld=0

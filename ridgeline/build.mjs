@@ -10,6 +10,13 @@ const inspector=process.argv.includes('--inspector')
 const siesta=process.argv.includes('--siesta')&&!qa&&!inspector
 const output=inspector?'tests/inspector.html':qa?'tests/fixture.html':siesta?'Siesta-Village.html':'index.html'
 const define={__QA__:String(qa),__EQUIPMENT__:JSON.stringify(await replacements())}
+// Embed the one optional studio worker in the offline game. The same
+// rasterizer stays available on the main thread when workers are blocked.
+if(!inspector){
+  const worker=await esbuild.build({entryPoints:['src/studio-worker.js'],bundle:true,format:'iife',
+    platform:'browser',target:'es2020',minify:true,write:false})
+  define.__STUDIO_WORKER__=JSON.stringify(worker.outputFiles[0].text)
+}
 const uniforms={
   name:'uniforms',
   setup(build){

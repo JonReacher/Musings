@@ -2,7 +2,7 @@
 
 Start under cover. Watch a patrol cross the road, plot a route for one pair and have the other cover the crossing. Give the signal, get a teammate to the scout and extract. A quiet rescue should still work.
 
-**[Ghost Commander v0.6](index.html)** includes the five builds below and [squad setup](SQUAD_SETUP.md). Download and open the file in a desktop browser, then deploy into **First Light**. The [controls and route guide](README.md#plan-a-route) cover the new orders. The [original opening trial](playtests/First-Light-Hidden-Approach.json) remains available as an editor example. Use the built-in mission for the two-person rescue.
+**[Ghost Commander v0.7](index.html)** includes the five original builds, [squad setup](SQUAD_SETUP.md) and the [Armory](ARMORY.md). Download and open the file in a desktop browser, then deploy into **First Light**. The [controls and route guide](README.md#plan-a-route) cover the new orders. The [original opening trial](playtests/First-Light-Hidden-Approach.json) remains available as an editor example. Use the built-in mission for the two-person rescue.
 
 ## Playtest checklist
 
@@ -15,6 +15,7 @@ The builds below ship together in one file.
 | 3 · First contact | Fire over the low crate, then let a guard see a second target | The shot clears the low crate. The tall stack stops it. The guard visibly turns and aims before firing. |
 | 4 · Ballistics | Shoot at a crossing patrol at two distances | Farther targets require more lead. Cover catches a round before it can damage someone behind it. |
 | 5 · Rescue | Try alone, then with a quiet pair, then with one pair suppressing | A teammate must help free the scout. Stealth and an aggressive approach can both succeed. |
+| 6 · Armory | Equip a Rifleman with a magnifier and an Engineer with a shotgun. Give them different sidearms. | Each player sees the confirmed builds. The magnifier flips, the shotgun reloads one shell at a time, and switching soldiers preserves both ammunition counts. |
 
 ## 1. Keep the old link and change the opening
 

@@ -1,7 +1,9 @@
 import {View} from '../../src/view.js'
 import {defaultMap,height,clamp,lerp} from '../../src/world.js'
 import {Mission} from '../../src/sim.js'
-import {advanceVault,eye,RELOAD,VAULT_TIME,KNIFE_TIME} from '../../src/combat.js'
+import {advanceVault,eye,VAULT_TIME,KNIFE_TIME} from '../../src/combat.js'
+import {weaponFor,ROLES} from '../../src/kits.js'
+import {ARMORY,configure,platformsFor} from '../../src/arsenal.js'
 import {resetActor} from '../../src/infantry.js'
 import {advanceMotion,solvePose} from '../../src/motion.js'
 import {Vector3} from 'three'
@@ -61,12 +63,44 @@ function status(){
  $('show').hidden=showUI||testing
  dirty=true
 }
+function catalog(){
+ const menu=$('weapon')
+ menu.replaceChildren()
+ menu.disabled=u.side===3
+ if(menu.disabled){menu.add(new Option('Unarmed',''));return}
+ for(const role of u.side===2?['guard']:[...Object.keys(ROLES),'sidearm']){
+  const group=document.createElement('optgroup')
+  group.label=ROLES[role]?.name||(role==='guard'?'Patrol':'Sidearm')
+  for(const w of platformsFor(role))group.appendChild(new Option(w.name,w.id))
+  menu.appendChild(group)
+ }
+ menu.value=weaponFor(u).id
+}
+function issue(id,parts){
+ const w=parts?configure(id,parts):ARMORY[id]
+ if(!w||u.side===3||(u.side===2)!==(w.role==='guard')||w.key===weaponFor(u).key)return
+ // The viewer can replace a build indefinitely within the same scene.
+ // Reset the software vertex arena only when an existing slot changes.
+ const current=weaponFor(u,!!u.drawn!==!!w.pistol)
+ if(v.renderer.software&&w.key!==current.key)v.renderer.renderLists.dispose()
+ u.drawn=!!w.pistol
+ if(u.drawn)u.sidearm=w
+ else{
+  if(u.side<2)u.kit=w.role
+  u.primary=w
+ }
+ $('weapon').value=w.id
+ resetActor(actor,u.id)
+ elapsed=0
+ status()
+}
 function roster(who){
  if(u){Object.assign(u,clean);actor.root.visible=false}
  u=s.units[who]
  actor=v.people[u.id]
  Object.assign(u,home)
  $('unit').value=u.id
+ catalog()
  resetActor(actor,u.id)
  if((u.side===3&&!basic.includes(mode))||(u.side===2&&['optic','medic','rescue'].includes(mode)))mode='ready'
  elapsed=0
@@ -82,18 +116,18 @@ function pose(key){
  elapsed=0
  if(paused){
   resetActor(actor,u.id)
-  elapsed=({reload:RELOAD*.47,vault:VAULT_TIME*.45,knife:KNIFE_TIME*.46,hit:.14})[key]||0
+  elapsed=({reload:weaponFor(u).reload*.47,vault:VAULT_TIME*.45,knife:KNIFE_TIME*.46,hit:.14})[key]||0
   actor.step=.22
  }
  status()
 }
 function apply(t){
- const a=mode
+ const a=mode,w=weaponFor(u)
  Object.assign(u,{crouch:['crouch','low','creep','medic','rescue'].includes(a),aim:['aim','low','fire'].includes(a),
    sprinting:a==='run',moving:a==='walk'?3.95:a==='creep'?2.25:a==='run'?6.4:0,zoom:a==='optic'&&t%4<2.9?3:0,
-   reload:a==='reload'?Math.max(0,RELOAD-t%(RELOAD+.94)):0,melee:a==='knife'?Math.max(0,KNIFE_TIME-t%(KNIFE_TIME+.69)):0,
+   reload:a==='reload'?Math.max(0,w.reload-t%(w.reload+.94)):0,melee:a==='knife'?Math.max(0,KNIFE_TIME-t%(KNIFE_TIME+.69)):0,
    hp:a==='down'?0:70,hit:a==='hit'?Math.max(0,.55-t%1.55):0,hurtAngle:u.yaw+.45,
-   flash:a==='fire'&&t%1.85<.54?Math.max(0,.084-t%1.85%.156):0})
+   flash:a==='fire'&&t%1.85<.54?Math.max(0,.084-t%1.85%Math.max(.105,w.cool)):0})
  u.vault=null
  u.lift=0
  s.release=a==='rescue'?{helper:u.id,side:0,elapsed:t%2}:null
@@ -117,6 +151,7 @@ function render(dt,opts){
  const update=snap||!dt?1:1-Math.exp(-dt*12)
  if(opts){
   if(opts.unit!=null&&ids[opts.unit]!==u)roster(ids[opts.unit].id)
+  if(opts.weapon)issue(opts.weapon,opts.parts)
   if(opts.cut){resetActor(actor,u.id);actor.step=0}
   if(opts.pose)mode=opts.pose
   turn=opts.turn??turn;tilt=opts.tilt??tilt
@@ -231,6 +266,7 @@ function capture(){
  el.onpointerup=el.onlostpointercapture=()=>drag=null
  el.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0012),.78,focus?1.75:2.8);dirty=true},{passive:false})
 }
+$('weapon').onchange=()=>issue($('weapon').value)
 $('unit').onchange=()=>roster(+$('unit').value)
 $('pause').onclick=()=>{paused=!paused;status()}
 $('step').onclick=()=>{if(paused)render(1/60)}

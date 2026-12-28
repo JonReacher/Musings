@@ -148,12 +148,12 @@ test('dressings and ammo packs share help across squads without treating the dea
     assert(applyCommand(s,0,'tool',[0,0]))
     assert.equal(lead.charges,before-1)
     assert.deepEqual([lead.hp,other.hp],medical?[48,60]:[18,53])
-    assert.deepEqual([lead.reserve,other.reserve],medical?[0,0]:[225,18])
-    assert.deepEqual([s.stats.healedHP,s.stats.roundsShared],medical?[37,0]:[0,243])
+    assert.deepEqual([lead.reserve,other.reserve],medical?[0,0]:[300,15])
+    assert.deepEqual([s.stats.healedHP,s.stats.roundsShared],medical?[37,0]:[0,315])
     for(const u of [behind,down,far]){
       assert.equal(u.hp,u===down?0:18);assert.equal(u.reserve,0)
     }
-    assert.equal(other.ammo,6)
+    assert.equal(other.ammo,5)
     assert.equal(other.charges,3)
     assert(!s.useTool(0))
     assert.equal(tools(s).length,1)
@@ -326,7 +326,7 @@ test('an arcing launcher warns before friendly fire, then resolves against a tea
   assert(dist(blasts(s)[0],b)<1)
   assert.equal(a.hp,60)
   assert.equal(b.hp,0)
-  assert.equal(lead.charges,3)
+  assert.equal(lead.charges,KITS.grenadier.charges-1)
   assert.equal(s.stats.shots,0)
 })
 

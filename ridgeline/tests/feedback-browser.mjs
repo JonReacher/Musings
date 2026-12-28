@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {chromium} from 'playwright'
 import {emptyMap,item} from '../src/world.js'
+import {ARMORY,configure} from '../src/arsenal.js'
+import {KITS,seat} from '../src/kits.js'
 
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/usr/bin/chromium'})
 try{
@@ -14,6 +16,15 @@ try{
     window.requestAnimationFrame=()=>0
     localStorage.setItem('ridgeline.options',JSON.stringify({backend:'cpu',quality:'low',volume:100,rumble:'strong'}))
     window.effects=[]
+    const draw=CanvasRenderingContext2D.prototype.fillText
+    window.labels=[];window.widths=[]
+    CanvasRenderingContext2D.prototype.fillText=function(copy,...args){
+      if(this.canvas.id==='hud'){
+        labels.push(String(copy))
+        if(args[2]&&copy)widths.push(args[2]/this.measureText(copy).width)
+      }
+      return draw.call(this,copy,...args)
+    }
     const pad=index=>({index,id:'Xbox',mapping:'standard',connected:true,axes:[0,0,0,0],
       buttons:Array.from({length:17},()=>({pressed:false,value:0})),
       vibrationActuator:{effects:['dual-rumble','trigger-rumble'],
@@ -24,6 +35,7 @@ try{
     window.tick=async(buttons=[],frames=1)=>{
       for(const [i,b] of pads[2].buttons.entries())b.pressed=buttons.includes(i)
       for(let n=0;n<frames;n++){
+        labels.length=widths.length=0
         testGame.input.poll(1/30)
         await testGame.update(1/30,1/30)
       }
@@ -39,7 +51,7 @@ try{
   await page.evaluate(async()=>{
     const s=testGame.sound
     for(let i=0;i<250;i++){
-      if(s.audible&&Object.keys(s.buffers).length===9)return
+      if(s.audible&&Object.keys(s.buffers).length===10)return
       await new Promise(resolve=>setTimeout(resolve,25))
     }
     throw Error('Sound failed to start. '+s.ctx?.state+' / '+Object.keys(s.buffers))
@@ -108,12 +120,16 @@ try{
       effects.length=heard.length=0
       await tick([7],id===3?7:1)
       await tick()
-      return {effects,heard,spent:ammo-p.ammo}
+      const cases=g.view.gun.userData.cases
+      const ejected=cases.slots.filter(s=>s.mesh.visible).map(s=>s.type)
+      return {effects,heard,spent:ammo-p.ammo,ejected,pending:cases.root.visible}
     },id)
     const shots=result.heard.filter(([name])=>name===weapon)
     assert.equal(shots.length,result.spent,weapon)
     assert.equal(shots.length,id===3?4:1,weapon)
     assert(shots.every(([,take],i)=>!i||take!==shots[i-1][1]))
+    assert(result.pending,'The local shot entered the case pool')
+    assert.deepEqual(result.ejected,id===2?[]:Array(result.spent).fill(id===3?'pistol':'rifle'))
     const recoil=result.effects.filter(e=>e.kind==='trigger-rumble')
     assert.equal(recoil.length,shots.length,weapon)
     assert(recoil.every(e=>e.index===2&&e.rightTrigger>0))
@@ -126,9 +142,10 @@ try{
     await tick([],2)
     g.input.stopRumble();effects.length=heard.length=0
     await tick([7],6);await tick()
-    return [heard.filter(c=>c[0]==='dry').length,effects.filter(e=>e.rightTrigger).length]
+    return [heard.filter(c=>c[0]==='dry').length,effects.filter(e=>e.rightTrigger).length,
+      g.view.gun.userData.cases.root.visible]
   })
-  assert.deepEqual(dry,[1,1])
+  assert.deepEqual(dry,[1,1,false])
   const levels=await page.evaluate(async()=>{
     g.sim.players[0].ammo=12
     const result=[]
@@ -142,6 +159,137 @@ try{
     return result
   })
   assert.deepEqual(levels,[[0,1],[0,1],[1,0]])
+  const sidearm=configure('g19',{muzzle:'omega',rail:'x400'})
+  const squad=['scar','m16','m7','mk20','sniper'].map(id=>seat(KITS[ARMORY[id].role],
+    id==='scar'?configure(id,{rail:'mawl'}):ARMORY[id],sidearm))
+  const swap=await page.evaluate(async ({map,squad})=>{
+    g.settings.rumble='strong'
+    g.start(map,0,false,'regular',[squad])
+    await tick()
+    const p=g.sim.players[0],ammo=p.ammo,roe=g.sim.teams[0][0].roe
+    await tick([6],10)
+    const high=[g.view.scoped,g.view.power,g.input.aimGain(1),labels.includes('LASER')]
+    await tick([6,12]);await tick([12]);await tick()
+    const low=[g.view.power,g.input.aimGain(1),roe===g.sim.teams[0][0].roe,g.input.zoom]
+    g.input.stopRumble();effects.length=heard.length=0
+    await tick([6,3]);await tick([3],8);await tick()
+    const drawn=[p===g.sim.players[0],p.drawn,p.stowed===ammo,g.view.gun.userData.id,
+      labels.includes('LIGHT + LASER'),labels.some(t=>t.includes('SWAP')&&t.includes('SCAR')),
+      heard.some(c=>c[0]==='shift')]
+    const pistol=p.ammo
+    await tick([7],9)
+    const fired=[pistol-p.ammo,heard.some(c=>c[0]==='pistolCan'),effects.some(e=>e.rightTrigger>0)]
+    // RT was held at the exchange. It must be released before the primary fires.
+    await tick([6,7,3]);await tick([7],12);await tick()
+    return {high,low,drawn,fired,back:[p.drawn,p.ammo===ammo,g.view.power,g.input.zoom]}
+  },{map:emptyMap(),squad})
+  assert(swap.high[0]&&swap.high[1]===4&&swap.high[2]<1&&swap.high[3])
+  assert.deepEqual(swap.low,[1,1,true,0])
+  assert.deepEqual(swap.drawn,[true,true,true,'g19',true,true,true])
+  assert.deepEqual(swap.fired,[1,true,true])
+  assert.deepEqual(swap.back,[false,true,1,0])
+  await page.keyboard.press('n')
+  await page.evaluate(async()=>{g.input.mouseAim=true;await tick([],10)})
+  assert.equal(await page.evaluate(()=>g.view.power),4)
+  const wheel=await page.evaluate(async()=>{
+    const result=[]
+    for(const deltaY of [100,100,-100]){
+      window.dispatchEvent(new WheelEvent('wheel',{deltaY}))
+      await tick()
+      result.push(g.view.power)
+    }
+    g.input.mouseAim=false
+    return result
+  })
+  assert.deepEqual(wheel,[1,1,4])
+  await page.keyboard.press('y')
+  assert(await page.evaluate(()=>g.sim.players[0].drawn))
+  await page.keyboard.press('x')
+  await page.keyboard.press('y')
+  assert(await page.evaluate(()=>g.input.tool&&g.sim.players[0].drawn))
+  await page.keyboard.press('x')
+  const scopes=await page.evaluate(async()=>{
+    const result=[]
+    for(let id=1;id<=4;id++){
+      g.sim.switchSoldier(0,id);g.checkControl()
+      await tick();await tick([6],9)
+      const v=g.view
+      result.push([v.scoped,v.power,v.gun.userData.id,labels.some(t=>t.startsWith(v.power+'×'))])
+      await tick()
+    }
+    return result
+  })
+  assert.deepEqual(scopes,['m16','m7','mk20','sniper'].map(id=>[true,ARMORY[id].power,id,true]))
+  const spare=squad.slice()
+  spare[0]=seat(KITS.rifleman,configure('scar',{rail:'mawl'}),ARMORY.m17)
+  const cache=await page.evaluate(({map,squad,spare})=>{
+    const original=g.view.env
+    g.start(map,0,false,'regular',[squad])
+    const reused=g.view.env===original
+    g.start(map,0,false,'regular',[spare])
+    return [reused,g.view.env!==original,g.view.gun.userData.key===g.sim.players[0].primary.key]
+  },{map:emptyMap(),squad,spare})
+  assert.deepEqual(cache,[true,true,true])
+  // Compare actual lens markings on a small screen. Sample only the central
+  // patch of the transparent HUD, clear of corners, prompts and range text.
+  const sights=['acog','elcan','mgo','razor','atacr','mk5','pmii','g33','t2pair','exps']
+  const builds=sights.map(optic=>{
+    const id=({mgo:'m240',mk5:'sniper',pmii:'l115'})[optic]||'carbine'
+    return seat(KITS[ARMORY[id].role],configure(id,{optic}))
+  })
+  await page.setViewportSize({width:640,height:360})
+  const lenses=await page.evaluate(async({map,builds})=>{
+    function glass(){
+      const ctx=g.hud.ctx,x=ctx.canvas.width/2,y=ctx.canvas.height/2
+      const pixels=ctx.getImageData(x-71,y-71,142,142).data
+      let red=0,dark=0,center=false
+      for(let j=0;j<pixels.length;j+=4){
+        const r=pixels[j],green=pixels[j+1],a=pixels[j+3]
+        if(a>120&&r-green>64){
+          red++
+          if(Math.abs(j/4%142-71)<3&&Math.abs(Math.floor(j/568)-71)<3)center=true
+        }
+        if(a>170&&r<40)dark++
+      }
+      return {red,dark,center}
+    }
+    const result={}
+    for(let n=0;n<builds.length;n++){
+      if(n%5){g.sim.switchSoldier(0,n%5);g.checkControl()}
+      else g.start(map,0,false,'regular',[builds.slice(n,n+5)])
+      await tick();await tick([6],14)
+      const v=g.view,p=g.sim.players[0],s=p.primary.sight
+      const lens=result[p.primary.slots.optic]={...glass(),scope:v.scoped,width:Math.min(...widths)}
+      if(s.flip){
+        const state=()=>[v.camera.fov,g.input.aimGain(1),v.gun.userData.open]
+        const high=state()
+        await tick([6,12]);await tick([6])
+        const mid=state()
+        await tick([6],5)
+        lens.low=glass()
+        const low=state()
+        lens.smooth=high.every((x,k)=>x<mid[k]&&mid[k]<low[k])
+        lens.open=!v.scoped&&v.power===1&&v.gun.userData.red.visible&&low[2]===1
+        g.settings.motion=false
+        await tick([6,12])
+        lens.snap=v.scoped&&v.power===3&&v.gun.userData.open===0
+        g.settings.motion=true
+      }
+      await tick()
+    }
+    return result
+  },{map:emptyMap(),builds})
+  await page.setViewportSize({width:960,height:600})
+  for(const id of sights){
+    const lens=lenses[id]
+    assert(lens.center&&lens.width>.88,id+' '+JSON.stringify(lens))
+    assert.equal(lens.scope,id!=='exps',id)
+    if(lens.low)assert(lens.smooth&&lens.open&&lens.snap&&lens.low.center,id+' '+JSON.stringify(lens))
+  }
+  assert.equal(new Set(sights.slice(0,7).map(id=>lenses[id].dark)).size,7)
+  assert(lenses.g33.red>lenses.t2pair.red*3)
+  assert.equal(lenses.g33.low.red,lenses.exps.red)
+  assert(lenses.exps.red>lenses.t2pair.low.red*3)
   const ordnance=await page.evaluate(async map=>{
     g.settings.rumble='strong'
     g.start(map,0,false,'regular',[['engineer','heavy','grenadier','miner','rifleman']])
@@ -170,6 +318,9 @@ try{
   const handling=await page.evaluate(async map=>{
     g.start(map)
     g.input.yaw=0;g.input.pitch=-.12
+    g.input.optics(true);await tick()
+    const intel=labels.some(t=>t.includes('AK-47'))
+    g.input.optics(false);await tick()
     effects.length=heard.length=0
     await tick([11]);await tick([],8)
     const drawn=heard.map(c=>c[0])
@@ -182,8 +333,9 @@ try{
     const out=heard.map(c=>c[0])
     await tick([],4)
     const seated=heard.map(c=>c[0])
-    return {drawn,knife,blows,out,seated}
+    return {intel,drawn,knife,blows,out,seated}
   },encounter)
+  assert(handling.intel)
   assert.deepEqual(handling.drawn,['draw','swipe'])
   assert.deepEqual(handling.knife,['draw','swipe','stab','cloth'])
   assert.equal(handling.blows,2)
@@ -216,7 +368,7 @@ try{
     window.AudioContext=function(){return ctx}
     const s=new g.sound.constructor({settings:{...g.settings,weaponVolume:100}})
     try{s.start()}finally{window.AudioContext=Audio}
-    for(let i=0;i<250&&Object.keys(s.buffers).length<9;i++)await new Promise(resolve=>setTimeout(resolve,25))
+    for(let i=0;i<250&&Object.keys(s.buffers).length<10;i++)await new Promise(resolve=>setTimeout(resolve,25))
     s.loop.stop()
     // An offline context is suspended until the graph has been built.
     Object.defineProperty(s,'audible',{value:true})
@@ -235,6 +387,20 @@ try{
   assert(audio.accepted&&audio.voices===48)
   assert(audio.left>.3&&audio.pre<.0001&&audio.right<.0001&&audio.gap<.0001)
   assert(audio.volley>.85&&audio.volley<.95&&audio.end<.0001)
+  const bindings=await page.evaluate(()=>['rs','rb'].map(button=>{
+    g.action('settings')
+    const option=document.querySelector('[data-opt="quickButton"]')
+    option.value=button;option.dispatchEvent(new Event('input'))
+    g.action('controls')
+    const rows=Array.from(document.querySelectorAll('.binding'),row=>Array.from(row.children,el=>el.textContent))
+    const keys=label=>rows.find(row=>row[0]===label).slice(1)
+    return [keys('Swap primary and sidearm'),keys('Change scope power'),keys('Open from Squad setup'),
+      keys('Inspect full screen'),keys('Quick order')[1],keys('Mark guard or location')[1]]
+  }))
+  for(const [j,keys] of bindings.entries()){
+    assert.deepEqual(keys.slice(0,4),[['Y','LT + Y'],['N / Scroll while aiming','LT + ↑'],['W','RT'],['F','X']])
+    assert.deepEqual(keys.slice(4),j?['RB','Press RS']:['Press RS','RB'])
+  }
   assert.deepEqual(errors,[])
-  console.log('Weapon banks, channel reuse, recoil, dry fire, launchers, mine, knife, reload, mute, disconnect, spatial timing and overload mix passed.')
+  console.log('Weapon banks, channel reuse, recoil, swaps, variable scopes, binocular ID, dry fire, launchers, mine, knife, reload, mute, disconnect, spatial timing and overload mix passed.')
 }finally{await browser.close()}

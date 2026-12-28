@@ -3,8 +3,9 @@
 import {Vector3,Quaternion,Matrix4,Euler} from 'three'
 import {height,clamp,lerp,diff,dist,TAU} from './world.js'
 import {weaponFor} from './kits.js'
+import {braceTarget,travel} from './weapons/bipod.js'
 import {eye,assisting,KNIFE_TIME,VAULT_TIME} from './combat.js'
-import {finishJoints} from './rig.js'
+import {finishJoints,gunFrame} from './rig.js'
 
 const unit=x=>clamp(x,0,1)
 const smooth=t=>t*t*(3-2*t)
@@ -18,7 +19,7 @@ export function resetMotion(a,id){
   Object.assign(a,{level:-1,elapsed:0,step:phase(id*.59),clip:'',lastTime:-1,
     feet:{left:contact(),right:contact(),placed:false,changing:false,walking:false},
     x:0,z:0,yaw:0,dx:0,dz:-1,heading:0,pivot:1,pivotTo:0,atRest:false,
-    move:0,speed:0,low:0,raise:0,hipFire:0,pitch:0,aimUntil:0,flash:0,recoil:0,discharge:0,flare:0,
+    brace:0,move:0,speed:0,low:0,raise:0,hipFire:0,pitch:0,aimUntil:0,flash:0,recoil:0,discharge:0,flare:0,bolt:0,
     fall:0,dead:0,work:0,rescue:0,optics:0,landing:0,lift:0,jump:0,unarmed:0,relaxed:0,
     vault:0,climb:0,cross:0,ledge:0,melee:0,reload:0,lunge:0,tuck:0,draw:0,rack:0})
 }
@@ -138,14 +139,16 @@ function crossing(a,u,x,z,dt,cut){
 
 // Advance even when skipping a distant mesh update. In particular, starting
 // aim while running should never restart a step or snap the rifle into place.
-export function advanceMotion(a,u,dt,time,cut,x,z){
+export function advanceMotion(a,u,dt,time,cut,x,z,motion=true){
   const active=u.hp>0,walking=active&&u.moving>.1&&!u.vault
   const tending=helping(a.sim,u)
   const aiming=active&&!tending&&!u.reload&&!u.melee&&!u.zoom&&!u.vault
+  const brace=aiming&&a.rig?.weapon?.slots?.under==='bipod'?braceTarget(a.rig.weapon,u):0
+  a.brace=cut||!motion?brace:approach(a.brace,brace,dt*5)
   if(cut){
     a.yaw=a.heading=a.pivotTo=u.yaw
     a.pivot=1;a.dx=0;a.dz=-1;a.speed=0
-    a.aimUntil=a.recoil=a.flash=a.discharge=a.flare=a.landing=a.vault=a.melee=a.reload=0
+    a.aimUntil=a.recoil=a.flash=a.discharge=a.bolt=a.flare=a.landing=a.vault=a.melee=a.reload=0
   }
   if(u.flash>0){
     a.aimUntil=time+.42
@@ -167,10 +170,12 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
   // still across the chest. Let the bore come forward before showing
   // third-person gas and recoil. An already prepared shot is immediate.
   if(a.flare)a.flare=Math.max(0,a.flare-dt)
+  if(a.bolt)a.bolt=active&&!u.reload&&!u.melee&&!u.zoom&&!u.vault?Math.max(0,a.bolt-dt):0
   if(a.discharge){
     if(!snapAim)a.discharge=0
     else if(Math.max(a.hipFire,a.raise)>=.89){
       a.recoil=1
+      if(a.rig?.weapon?.mode==='bolt')a.bolt=a.rig.weapon.cool
       a.flare=a.discharge
       a.discharge=0
     }
@@ -190,7 +195,11 @@ export function advanceMotion(a,u,dt,time,cut,x,z){
   a.rack=approach(a.rack,+!!u.reload,change*(u.reload?12:4))
   a.draw=approach(a.draw,+!!u.melee,change*(u.melee?12:4))
   a.vault=u.vault?lerp(a.vault,unit(u.vault.elapsed/VAULT_TIME),action):a.tuck?a.vault:0
-  a.reload=u.reload?lerp(a.reload,unit(1-u.reload/weaponFor(u).reload),action):a.rack?a.reload:0
+  if(u.reload){
+    const gun=weaponFor(u),t=unit(1-u.reload/gun.reload)
+    // A tube-fed reload starts a new insertion on each shell.
+    a.reload=gun.pellets&&t+.5<a.reload?t:lerp(a.reload,t,action)
+  }else if(!a.rack)a.reload=0
   a.melee=u.melee?lerp(a.melee,unit(1-u.melee/KNIFE_TIME),action):a.draw?a.melee:0
   a.jump=(ease(0,.4,a.vault)-ease(.57,1,a.vault))*smooth(a.tuck)
   a.landing=u.vault?ease(.76,.99,a.vault):Math.max(0,a.landing-dt*3.6)
@@ -270,9 +279,7 @@ const skeletons=new WeakMap()
 function skeleton(rig){
   if(skeletons.has(rig.bind))return skeletons.get(rig.bind)
   const bind=Array.from({length:rig.size/12},(_,i)=>V().fromArray(rig.bind,i*3))
-  const back=bind[rig.gun].clone().sub(v.fromArray(rig.muzzle)).normalize()
-  const right=V().crossVectors(up,back).normalize()
-  const gun=Q().setFromRotationMatrix(matrix.makeBasis(right,v.crossVectors(back,right),back)).invert()
+  const gun=Q().setFromRotationMatrix(gunFrame(rig)).invert()
   const rigging={bind,gun,length:bind.map((b,i)=>i?b.distanceTo(bind[i-1]):0)}
   skeletons.set(rig.bind,rigging)
   return rigging
@@ -500,6 +507,8 @@ function legs(a,body,low,move,run,work,roll,cycle){
 // this entire frame with aim elevation so the headset clears the stock.
 const cantAngle=.085
 const cheek=angles(Q(),0,0,cantAngle).multiply(angles(q,-.227,-.06,-.461))
+const lowComb=angles(Q(),0,0,cantAngle).multiply(angles(q,-.423,-.097,-.55))
+const freeHead=angles(Q(),-.079,-.042,-.105)
 function torso(a,body,u,low,move,run,aim,work,roll,cycle){
   const breath=sin(cycle),step=TAU*a.step,sway=move*sin(step)
   const stress=u.hit>0&&(u.hp>0)?sin(Math.PI*u.hit/.55)*Math.exp((u.hit-.55)*7):0
@@ -521,7 +530,10 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
   join(body,5,4)
   const glance=(1-aim)*(.147*sin(cycle*.5)+.031*sin(cycle*1.5))
   angles(rotation[5],-.045+.016*breath-.079*low+a.pitch-work*.42,glance,.03*sway)
-  if(aim)rotation[5].slerp(angles(q,a.pitch,0,0).multiply(cheek),aim)
+  if(aim){
+    const sight=a.rig.weapon?.pistol?freeHead:a.rig.fit?lowComb:cheek
+    rotation[5].slerp(angles(q,a.pitch,0,0).multiply(sight),aim)
+  }
   if(roll){
     rotation[4].slerp(angles(q,-.15,-.42,1.1+1.12*dead,'ZXY').premultiply(slope),roll)
     join(body,5,4)
@@ -537,7 +549,20 @@ function torso(a,body,u,low,move,run,aim,work,roll,cycle){
 }
 
 const gunQ=Q(),eyePoint=V(),carbine=V()
+// A long fore-end, an extended pistol stance or an uphill shot can
+// exceed a wrist's reach. Draw the weapon back along the sight line
+// before solving either elbow so the glove never slides off its grip.
+function fitReach(body,shoulder,grip,weight){
+  const span=body.length[shoulder+1]+body.length[shoulder+2]-.002
+  const delta=v.subVectors(position[shoulder],carbine).applyQuaternion(q).sub(grip.position)
+  if(delta.lengthSq()<=span*span)return
+  const d=span*span-delta.x*delta.x-delta.y*delta.y
+  if(d>0&&delta.z>0)delta.set(0,0,delta.z-Math.sqrt(d))
+  else delta.multiplyScalar(1-span/delta.length())
+  carbine.addScaledVector(delta.applyQuaternion(gunQ),weight)
+}
 function rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire){
+  const {fit,weapon}=a.rig
   const handOff=Math.max(work,smooth(a.optics))
   const step=TAU*a.step
   const breath=sin(cycle),sway=move*sin(step)
@@ -556,16 +581,24 @@ function rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire){
   // Carry the rifle above the knee, within the support arm’s reach.
   if(sling){carbine.y+=.094*sling;carbine.z-=.042*sling}
   if(rack){
-    gunQ.slerp(angles(q,.04,.38,-.43),rack)
-    carbine.lerp(v.set(-.09,-.047,-.189).add(position[11]),rack)
+    // Roll the feed toward the support hand, including top-fed and
+    // rear-mounted magazines. Present the pistol close to the chest.
+    const top=fit?.top,back=fit?.behind,pistol=weapon?.pistol
+    gunQ.slerp(angles(q,pistol?.28:.04,back?.17:.38,top?.64:-.43),rack)
+    carbine.lerp(v.set(-.09,-.047,pistol?.056:back?-.29:-.189).add(position[11]),rack)
   }
-  if(handOff){
+  if(handOff&&fit?.holster){
+    // Seat the pistol against the same thigh joint as the retention shell.
+    v.subVectors(fit.holster,body.bind[14]).applyQuaternion(rotation[14]).add(position[14])
+    gunQ.slerp(q.multiplyQuaternions(rotation[14],fit.holsterTurn),handOff)
+    carbine.lerp(v,handOff)
+  }else if(handOff){
     // Gravity draws the muzzle below the strap. Shorten the sling and
     // tip the barrel forward when kneeling beside a casualty.
     const height=ease(.96,1.46,position[11].y)
     angles(q,-.83-.54*height+.037*sway,-.44,1.16)
     v.set(.13,-.039-.146*height,.016).add(position[11])
-    const tip=w.set(0,0,-.929).applyQuaternion(q).add(v)
+    const tip=w.set(0,0,-(fit?.length??.929)).applyQuaternion(q).add(v)
     v.y+=Math.max(0,(.069-tip.dot(floorNormal))/floorNormal.y)
     gunQ.slerp(q,handOff)
     carbine.lerp(v,handOff)
@@ -578,7 +611,7 @@ function rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire){
     // Hip fire keeps the bore forward. Drop the stock in rifle space
     // to clear the cheek even when looking down a steep grade.
     if(hipFire)carbine.add(v.set(0,-.05*hipFire,0).applyQuaternion(q))
-    carbine.lerp(v.set(.0025,-.082,.178).applyQuaternion(q).add(eyePoint),aim)
+    carbine.lerp(v.set(.0025,-(fit?.sight??.082),fit?.relief??.178).applyQuaternion(q).add(eyePoint),aim)
     gunQ.slerp(q,Math.max(aim,hipFire))
   }
   if(a.climb&&a.highWall&&a.cross<.34){
@@ -587,52 +620,111 @@ function rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire){
     gunQ.premultiply(angles(q,.31*check,.14*check,0))
   }
   if(a.recoil){
-    gunQ.multiply(angles(q,.055*a.recoil,0,.012*a.recoil))
-    carbine.z+=.03*a.recoil
+    const impulse=a.recoil*(weapon?.kick??1)
+    if(fit&&weapon.pistol)carbine.add(v.copy(fit.right.center).applyQuaternion(gunQ))
+    gunQ.multiply(angles(q,(weapon?.pistol?.139:.055)*impulse,0,.012*impulse))
+    if(fit&&weapon.pistol)carbine.sub(v.copy(fit.right.center).applyQuaternion(gunQ))
+    carbine.z+=.03*impulse
   }
   if(roll){
     carbine.lerp(v.set(-.381,.132,-.38).applyQuaternion(slope),roll)
     gunQ.slerp(angles(q,-.03,-1.15,-1.25).premultiply(slope),roll)
   }
+  if(fit&&handOff<1&&roll<1){
+    const hold=1-Math.max(handOff,roll)
+    q.copy(gunQ).invert()
+    fitReach(body,11,fit.right,hold*(1-sling))
+    fitReach(body,7,fit.left,hold*(1-rack))
+  }
   if(a.sling){
     const strap=a.sling
-    strap.visible=level<2&&handOff>0&&roll<1
+    const tension=(fit&&level===0?1:handOff)*(1-roll)
+    strap.visible=level<2&&tension>0&&!weapon?.pistol
     if(strap.visible){
-      v.set(.012,-.018,-.047).applyQuaternion(gunQ).add(carbine)
-      w.set(.056,.046,.02).applyQuaternion(rotation[3]).add(position[11])
+      // Single-point webbing runs from the rear of the receiver to
+      // the shoulder, retaining the primary during a knife draw.
+      v.set(.018,-.012,-.091).applyQuaternion(gunQ).add(carbine)
+      w.set(-.01+.062*handOff,.025+.02*handOff,-.102+.12*handOff).applyQuaternion(rotation[3]).add(position[11])
       strap.position.lerpVectors(v,w,.5)
-      strap.scale.set(handOff,w.sub(v).length(),handOff)
+      strap.scale.set(tension,w.sub(v).length(),tension)
       strap.quaternion.setFromUnitVectors(up,w.normalize())
     }
   }
   position[22].copy(carbine)
   rotation[22].multiplyQuaternions(gunQ,body.gun)
   for(let j=9;j<=13;j+=4){
-    join(body,j,22)
-    rotation[j].copy(rotation[22])
+    if(fit){
+      const grip=j===9?fit.left:fit.right
+      position[j].copy(grip.position).applyQuaternion(gunQ).add(carbine)
+      rotation[j].multiplyQuaternions(gunQ,grip.turn).multiply(body.gun)
+    }else{
+      join(body,j,22)
+      rotation[j].copy(rotation[22])
+    }
   }
   join(body,23,22)
   rotation[23].copy(rotation[22])
+}
+
+const actionQ=Q(),actionPoint=V()
+function cycleAction(a,body,u){
+  const {weapon,fit}=a.rig
+  let lift=0,pull=0,reach=0
+  if(a.bolt&&fit?.bolt){
+    // Bring the trigger hand up to the handle. Lift, draw, push, then
+    // lock it closed before the hand returns to the pistol grip.
+    const t=1-a.bolt/weapon.cool
+    reach=ease(.035,.16,t)-ease(.74,.9,t)
+    lift=.96*(ease(.16,.27,t)-ease(.63,.74,t))
+    pull=.078*(ease(.27,.405,t)-ease(.495,.63,t))
+  }else if(weapon.pistol){
+    const locked=u.ammo===0&&(!u.reload||a.reload<.81)
+    pull=.033*(locked?1:ease(.20,.79,a.recoil))
+  }
+  // The action rotates about the bore and slides along its own axis.
+  actionPoint.set(0,0,pull).applyQuaternion(gunQ).add(carbine)
+  angles(actionQ,0,0,lift).premultiply(gunQ)
+  if(reach){
+    v.copy(fit.bolt).add(fit.right.reach).applyQuaternion(actionQ).add(actionPoint)
+    position[13].lerp(v,reach)
+  }
+  actionQ.multiply(body.gun)
+  if(reach)rotation[13].slerp(actionQ,reach)
 }
 
 function hands(a,body,u,move,run,work,roll,cycle,level){
   if(a.blade)a.blade.visible=false
   if(a.binoculars)a.binoculars.visible=false
   if(a.rack){
+    const {fit,weapon}=a.rig
     const t=a.reload,weight=smooth(a.rack)
     const reach=(ease(.035,.19,t)-ease(.8,.95,t))*weight
     const clear=(ease(.22,.36,t)-ease(.67,.78,t))*weight
-    const pocket=(ease(.34,.48,t)-ease(.54,.66,t))*weight
+    const pocket=(weapon?.pellets?1-ease(.22,.63,t):ease(.34,.48,t)-ease(.54,.66,t))*weight
     // Magazine, support glove and wrist move together until the magazine
     // seats. The trigger hand retains the gun for the entire action.
-    v.set(0,-.107-clear*.129,-.35).applyQuaternion(gunQ).add(carbine)
-    v.lerp(w.set(-.128,-.1,-.249).applyQuaternion(rotation[3]).add(position[3]),pocket)
-    position[23].copy(v)
-    // Roll the glove a quarter turn from the horizontal fore-end to
-    // wrap the vertical magazine. Let the fingers arc around the well.
-    w.set(-.1207-.154*(1-reach),-.112,-.0363).applyQuaternion(gunQ).add(v)
-    position[9].lerp(w,reach)
-    rotation[9].slerp(angles(q,Math.PI/2+.07,.469,0).premultiply(gunQ).multiply(body.gun),reach)
+    if(fit){
+      const grip=fit.reload
+      // Move the magazine by the displacement of its grasp point. The
+      // joint pivot in the original GLB need not match this magazine.
+      v.copy(grip.center).applyQuaternion(gunQ).add(carbine)
+      position[23].sub(v)
+      v.add(w.set(0,fit.clear*clear,0).applyQuaternion(gunQ))
+      v.lerp(w.set(-.128,-.1,-.249).applyQuaternion(rotation[3]).add(position[3]),pocket)
+      position[23].add(v)
+      w.copy(grip.reach)
+      q.copy(grip.turn)
+    }else{
+      v.set(0,-.107-clear*.129,-.35).applyQuaternion(gunQ).add(carbine)
+      v.lerp(w.set(-.128,-.1,-.249).applyQuaternion(rotation[3]).add(position[3]),pocket)
+      position[23].copy(v)
+      w.set(-.1207,-.112,-.0363)
+      angles(q,Math.PI/2+.07,.469,0)
+    }
+    // Let the fingers arc around the magazine well.
+    w.x-=.154*(1-reach)
+    position[9].lerp(w.applyQuaternion(gunQ).add(v),reach)
+    rotation[9].slerp(q.premultiply(gunQ).multiply(body.gun),reach)
   }
   if(a.draw){
     const t=a.melee
@@ -703,6 +795,14 @@ function hands(a,body,u,move,run,work,roll,cycle,level){
   }
 }
 
+function writeJoint(palette,i,p,r,origin){
+  const m=matrix.makeRotationFromQuaternion(r).elements,k=i*12
+  v.copy(origin).applyQuaternion(r)
+  palette[k]=m[0];palette[k+1]=m[4];palette[k+2]=m[8];palette[k+3]=p.x-v.x
+  palette[k+4]=m[1];palette[k+5]=m[5];palette[k+6]=m[9];palette[k+7]=p.y-v.y
+  palette[k+8]=m[2];palette[k+9]=m[6];palette[k+10]=m[10];palette[k+11]=p.z-v.z
+}
+
 // Build rigid rotations about the original joint pivots. Blending targets
 // instead of matrices avoids shortening limbs halfway through a stance change.
 export function solvePose(a,u,time,level,flat=false){
@@ -723,14 +823,22 @@ export function solvePose(a,u,time,level,flat=false){
   legs(a,body,low,move,run,work,roll,cycle)
   torso(a,body,u,low,move,run,aim,work,roll,cycle)
   rifle(a,body,low,move,run,aim,work,roll,cycle,level,hipFire)
+  const action=a.rig.action
+  if(action)cycleAction(a,body,u)
   hands(a,body,u,move,run,work,roll,cycle,level)
-  for(let i=0;i<24;i++){
-    const m=matrix.makeRotationFromQuaternion(rotation[i]).elements,k=i*12
-    v.copy(body.bind[i]).applyQuaternion(rotation[i])
-    const p=position[i]
-    palette[k]=m[0];palette[k+1]=m[4];palette[k+2]=m[8];palette[k+3]=p.x-v.x
-    palette[k+4]=m[1];palette[k+5]=m[5];palette[k+6]=m[9];palette[k+7]=p.y-v.y
-    palette[k+8]=m[2];palette[k+9]=m[6];palette[k+10]=m[10];palette[k+11]=p.z-v.z
+  for(let i=0;i<24;i++)writeJoint(palette,i,position[i],rotation[i],body.bind[i])
+  if(action)writeJoint(palette,action,actionPoint,actionQ,body.bind[action])
+  // Each foot turns independently about its own pivot. The receiving
+  // hand, bore and sight retain the gun pose even mid-transition.
+  const hinges=a.rig.fit?.legs
+  if(hinges){
+    const angle=travel*smooth(a.brace)
+    for(let i=0;i<2;i++){
+      const {axis,point,bind}=hinges[i]
+      w.copy(point).applyQuaternion(gunQ).add(carbine)
+      q.setFromAxisAngle(axis,angle).premultiply(gunQ).multiply(body.gun)
+      writeJoint(palette,action+1+i,w,q,bind)
+    }
   }
   finishJoints(a.rig,palette)
 }

@@ -6,9 +6,10 @@ import {deflateRawSync} from 'node:zlib'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {WEAPONS,TOOLS} from '../src/kits.js'
+import {TOOLS} from '../src/kits.js'
+import {ARMORY} from '../src/arsenal.js'
 
-export const ids=[...Object.keys(WEAPONS),...Object.keys(TOOLS),'knife']
+export const ids=[...Object.keys(ARMORY),...Object.keys(TOOLS),'knife','6kh5']
 const gripNames=new Set(['GripLeft','GripRight','GripReload'])
 
 // Convert the marker to the same model frame as the baked mesh. Keep
@@ -80,7 +81,8 @@ export async function convertItem(bytes,id){
     throw Error('Export static triangle meshes without a rig, animations or shape keys.')
   const {scene,parser}=await new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength),'')
   scene.updateMatrixWorld()
-  const body=[],mag=[],grips={}
+  const body=[],grips={}
+  const moving={Magazine:[],Bolt:[],Slide:[],Cylinder:[]}
   scene.traverseVisible(node=>{
     // GLTFLoader appends suffixes to duplicate names. Check the authored
     // name so an ambiguous grip fails the build instead of silently winning.
@@ -93,13 +95,16 @@ export async function convertItem(bytes,id){
     if(!node.isMesh)return
     if(node.isInstancedMesh)throw Error('Apply instances before export.')
     let part=node
-    while(part&&part.name!=='Magazine')part=part.parent
-    const list=part&&Object.hasOwn(WEAPONS,id)?mag:body
-    list.push(geometry(node))
+    while(part&&!Object.hasOwn(moving,part.name))part=part.parent
+    const animated=part?.name==='Cylinder'?id==='grenade':part&&Object.hasOwn(ARMORY,id)
+    const group=animated?moving[part.name]:body
+    group.push(geometry(node))
   })
   if(!body.length)throw Error('The model needs a visible body mesh.')
   // Only data is needed. Excluding random Three.js UUIDs keeps builds stable.
-  return {body:mergeGeometries(body).toJSON().data,mag:mag.length?mergeGeometries(mag).toJSON().data:null,grips}
+  const merge=parts=>parts.length?mergeGeometries(parts).toJSON().data:null
+  return {body:merge(body),mag:merge(moving.Magazine),bolt:merge(moving.Bolt),
+    slide:merge(moving.Slide),cylinder:merge(moving.Cylinder),grips}
 }
 
 export async function replacements(dir='assets/equipment'){

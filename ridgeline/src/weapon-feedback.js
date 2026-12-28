@@ -1,6 +1,7 @@
 import {bearing,clamp,dist,dist2,point} from './world.js'
 import {up,KNIFE_TIME} from './combat.js'
 import {weaponFor} from './kits.js'
+import {braced} from './arsenal.js'
 
 // The direct sound, mechanical action and reflected sound have different
 // perspectives. Never pitch a first-person shot to stand in for another gun.
@@ -9,6 +10,28 @@ const rifles={
   lmg:{level:1.08,action:.81,echo:.21,brass:.071},
   sniper:{level:1.21,action:.92,echo:.27,brass:.088},
   pdw:{level:.86,action:1.23,echo:.105,brass:.044}
+}
+// Base rate, secondary layer and its gain. Combine a close report with a
+// different transient or pressure wave before the outdoor reflections.
+const signatures={
+  carbine:[1,'pdw',.18],mk18:[1.07,'pistol',.32],hk416:[.98,'lmg',.26],m16:[1.02,'kalash',.21],
+  scar:[.91,'heavy',.47],m7:[.94,'heavy',.39],bren:[1.09,'lmg',.23],aug:[1.04,'pdw',.31],
+  lmg:[1,'carbine',.17],m240:[.87,'heavy',.53],mk46:[1.09,'carbine',.32],mk48:[.93,'heavy',.43],
+  m27:[1.07,'carbine',.41],m250:[.95,'heavy',.37],mg5:[.91,'kalash',.32],negev:[.96,'sniper',.26],
+  sniper:[1,'heavy',.34],mk22:[.94,'heavy',.51],l115:[.89,'heavy',.47],mk12:[1.16,'carbine',.58],
+  m110:[1.06,'lmg',.43],mk20:[1.09,'carbine',.4],ebr:[1.04,'kalash',.3],m107:[.82,'sniper',.67],
+  pdw:[1,'pistol',.16],mp5:[.94,'pistol',.32],sd:[.9,'pistolCan',.36],ump:[.82,'pistol',.43],
+  p90:[1.13,'carbine',.21],apc:[1.05,'pistol',.3],m1014:[.98,'heavy',.26],rattler:[.86,'pdw',.31],
+  m17:[1,'pdw',.18],g19:[1.08,'pdw',.21],m9:[.97,'pdw',.24],
+  mk23:[.82,'pdw',.37],five:[1.18,'pdw',.25],p226:[.94,'pdw',.16],
+  ak47:[.88,'lmg',.45],ak74:[1.03,'carbine',.3],aks:[1.14,'pistol',.33],
+  rpk:[.98,'lmg',.41],pkm:[.9,'kalash',.5],svd:[.96,'kalash',.4]
+}
+function actionRate(w){
+  return rifles[w.voice].action*Math.sqrt(signatures[w.id]?.[0]||1)
+}
+function motor(w){
+  return w.pistol?'pistol':w.pellets?'shotgun':w.id==='m107'?'heavy':w.voice
 }
 const launches={rocket:.98,heavyrocket:1.13,grenade:1.06}
 const surfaces={stone:.33,metal:.31,wood:.38,dirt:.3,glass:.29}
@@ -46,6 +69,7 @@ const belt=[
   [.37,'links',.18,-.28],[.47,'cloth',.18,-.24],[.57,'links',.24,-.2],
   [.71,'boxIn',.38,-.1,'seat'],[.823,'lock',.33,.08,'bolt']
 ]
+const shell=[[.2,'shift',.105,-.2],[.71,'shell',.38,-.08,'shell']]
 const knife=[
   [.21,'swipe',.36,.09],[.48,'stab',.62,.03,'stab'],[.736,'cloth',.14,.19]
 ]
@@ -68,9 +92,14 @@ export class WeaponFeedback {
     const pan=kind==='mine'||kind==='medkit'?-.14:.1
     this.sound.cue(on?'shift':'cloth',on?.16:.095,{rate:vary(heavy?.83:1.1),pan})
   }
+  optic(low){
+    this.sound.cue('shift',.064,{rate:vary(1.48),pan:-.12})
+    this.sound.cue('dry',.119,{delay:.039,rate:vary(low?.94:1.26),pan:-.07})
+    this.pulse('select',.6)
+  }
   dry(p){
     if(p?.hp>0&&!p.ammo&&!p.reserve&&!p.cool&&!p.reload&&!p.vault&&!p.melee&&!p.zoom&&!this.app.waiting){
-      this.sound.cue('dry',.28,{rate:vary(rifles[weaponFor(p).id].action),pan:.1,priority:3})
+      this.sound.cue('dry',.28,{rate:vary(actionRate(weaponFor(p))),pan:.1,priority:3})
       this.pulse('dry')
     }
   }
@@ -102,46 +131,72 @@ export class WeaponFeedback {
     this.sound.cue('valley',level,{rate:vary(rate,.052),delay:delay+vary(.052,.27),
       pan:(loc?.pan||0)*.34,width:.34,at:loc?.at,cutoff:loc?.blocked?2300:0,priority:0})
   }
-  shot(p,u,event){
-    const w=weaponFor(u),t=rifles[w.id],local=u===p
-    if(local){
-      this.pulse(w.id)
-      if(w.id==='sniper')this.cycling={actor:p,time:0}
+  report(w,level,loc,local){
+    const [pitch,layer,mix]=signatures[w.id]||[1]
+    const base=w.pistol?w.suppressed?'pistolCan':'pistol':w.pellets?'shotgun':
+      w.id==='m107'?'heavy':w.role==='guard'&&!w.belt&&w.mode==='auto'?'kalash':w.voice
+    const priority=local?4:2,cutoff=loc.cutoff||19000
+    if(w.suppressed){
+      // The can softens the muzzle pressure wave. Keep the nearby action
+      // and the quick gas escape independent from the muffled report.
+      const sub=w.speed<343,full=layer==='heavy',bolt=w.mode==='bolt'
+      const band=limit=>Math.min(cutoff,limit*Math.sqrt(cutoff/19000))
+      this.sound.cue(base,level*(w.pistol?.54:sub?.11:full?.35:.23),{
+        ...loc,priority,rate:vary(pitch,.019),cutoff:band(w.pistol?7900:sub?890:full?1890:1580)})
+      if(!w.pistol)this.sound.cue('baffle',level*(sub?.35:.47),{...loc,priority,
+        rate:vary(pitch*(bolt?.72:full?.87:w.voice==='pdw'?1.09:1)),
+        cutoff:band(sub?3950:8800)})
+    }else{
+      this.sound.cue(base,level,{...loc,priority,rate:vary(pitch,.018)})
+      // At long range combine only the dominant reports and echoes.
+      if(layer&&(local||loc.distance<42&&!loc.blocked))
+        this.sound.cue(layer,level*mix,{...loc,priority:local?2:1,rate:vary(Math.sqrt(pitch),.052),delay:loc.delay+.003})
     }
+  }
+  shot(p,u,event){
+    const w=weaponFor(u),t=rifles[w.voice],local=u===p,bolt=w.mode==='bolt'
+    const rate=actionRate(w),reflection=w.suppressed?(w.speed<343?.1:.23):1
+    const level=t.level*(w.flash>1?1.09:w.pistol?.92:1)
+    if(local){
+      this.pulse(motor(w),Math.min(1,.35+w.kick*.61)*braced(w,p))
+      if(bolt)this.cycling={actor:p,time:0,gun:w}
+    }
+    const previous=this.shots.get(u),shot={gun:w,pellets:0,hits:w.pellets?new Set():null}
+    this.shots.set(u,shot)
     if(!this.sound.weaponsAudible)return
-    const now=this.sound.ctx.currentTime,previous=this.shots.get(u)
-    const rapid=previous&&now-previous.time<.21
+    const now=this.sound.ctx.currentTime
+    const rapid=previous?.time!=null&&previous.gun===w&&now-previous.time<Math.min(.21,w.cool*2)
     // If a slow render delivered two rounds together, don't sum both
     // transients on the same audio sample. The first shot is always immediate.
     const wait=rapid?clamp(previous.time+w.cool-now,0,.15):0
     const index=rapid?previous.index+1:0
-    this.shots.set(u,{time:now+wait,index})
+    shot.time=now+wait;shot.index=index
     if(!local){
       const muzzle=event.start||u,loc=spatial(this.app.sim.world,p,muzzle,true),d=loc.distance
       // A shot aimed towards you has more bite than the same rifle heard
       // from behind the firing line. Use its bearing at discharge.
       const forward=.5+.5*Math.cos(bearing(muzzle,p)-(event.yaw??u.yaw))
-      const level=(.52+.21*forward)*t.level/(1+.066*d)
+      const gain=(.52+.21*forward)*level/(1+(w.suppressed?.124:.066)*d)
       if(!loc.blocked)loc.cutoff*=.67+.33*forward
       loc.delay+=wait
       // At distance the sharp muzzle transient gives way to the reflected field.
       const far=clamp((d-10)/65,0,1)
-      this.sound.cue(w.id,level*(loc.blocked?.37:1)*(1-.32*far),{...loc,rate:vary(),priority:2})
-      if(!rapid)this.echo(level*(loc.blocked?.28:.34+.25*far),t.action**.4,loc.delay,loc)
+      this.report(w,gain*(loc.blocked?.37:1)*(1-.32*far),loc,false)
+      if(!rapid)this.echo(gain*reflection*(loc.blocked?.28:.34+.25*far),rate**.4,loc.delay,loc)
       return
     }
-    this.sound.cue(w.id,t.level*(rapid?.93:1),{delay:wait,rate:vary(1,.018),pan:.025,priority:4})
-    if(w.id!=='sniper')this.sound.cue('cycle',w.id==='lmg'?.2:.135,{delay:wait+.038/t.action,rate:vary(t.action),pan:.17,priority:2})
-    if(w.id==='lmg'&&index%3===0)this.sound.cue('links',.079,{delay:wait+.048,pan:-.26,rate:vary(1.23)})
-    // The casing lands on the right after ejection. Earth damps the ring.
-    if(w.id!=='pdw'||index%2===0){
+    this.report(w,level*(rapid?.93:1),{delay:wait,pan:.025},true)
+    if(!bolt)this.sound.cue('cycle',w.belt?.2:w.pellets?.24:.135,{delay:wait+.038/rate,rate:vary(rate),pan:.17,priority:2})
+    if(w.belt&&index%3===0)this.sound.cue('links',.079,{delay:wait+.048,pan:-.26,rate:vary(1.23)})
+    // Earth damps the ring. The P90 drops cases straight down.
+    if(w.voice!=='pdw'||w.pistol||index%2===0){
       const path=this.app.sim.world.roadDistance(p.x,p.z)<1.9
       const fall=Math.sqrt(2*(p.crouch?.9:1.48)/9.81)
-      this.sound.cue('brass',t.brass*(path?1:.54),{delay:wait+vary(fall,.12)+(w.id==='sniper'?.37:.04),
-        pan:vary(.61,.26),cutoff:path?14700:4400,rate:vary(t.action,.085),priority:0})
+      this.sound.cue('brass',t.brass*(path?1:.54),{delay:wait+vary(fall,.12)+(bolt?.32*w.cool:.04),
+        pan:vary(w.id==='p90'?.09:.61,.26),cutoff:w.pellets?1900:path?14700:4400,rate:vary(rate,.085),priority:0})
     }
-    if(!rapid||index%3===0)this.reflect(p,wait,t.level,t.action**.55)
-    this.echo(t.echo*(rapid?.48:1),w.id==='sniper'?.78:t.action**.52,wait)
+    if(!rapid||index%3===0)this.reflect(p,wait,level*reflection,rate**.55)
+    this.echo(t.echo*reflection*(rapid?.48:1),bolt?.78:rate**.52,wait)
   }
   tool(p,u,kind){
     const local=p===u,loc=local?{delay:0,pan:.05,distance:0}:spatial(this.app.sim.world,p,u,true)
@@ -186,20 +241,44 @@ export class WeaponFeedback {
       const loc=spatial(sim.world,p,e.end)
       if(loc.distance>54)return
       const key=typeof e.material==='string'&&Object.hasOwn(surfaces,e.material)?e.material:'dirt'
-      this.sound.cue(key,surfaces[key]/(1+.14*loc.distance),{...loc,rate:vary(1,.078)})
+      const shot=this.shots.get(u),w=shot?.gun
+      const pellet=w?.pellets?shot.pellets++:0
+      // A spread is one burst of debris. Avoid stacking eight synchronized
+      // impacts and losing all the distinct material transients to clipping.
+      if(pellet>=4)return
+      const force=pellet?.33:w?.pistol?.73:w?.voice==='sniper'?1.21:1
+      this.sound.cue(key,surfaces[key]*force/(1+.14*loc.distance),{...loc,delay:loc.delay+pellet*.008,
+        rate:vary(w?.pistol?1.12:w?.voice==='sniper'?.88:1,.078)})
+    }
+    if(e.type==='swap'&&u===p){
+      this.hand=this.cycling=null
+      this.pulse('swap')
+      this.sound.cue('cloth',.15,{pan:-.14,rate:vary()})
+      this.sound.cue('shift',.21,{delay:.07,pan:.1,rate:vary(p.drawn?1.19:.92)})
     }
     if(e.type==='reload'&&u){
+      const gun=weaponFor(u)
       if(u===p){
         this.cycling=null
         this.hand={actor:p,action:'reload',phase:0}
-        this.sound.cue('cloth',.13,{pan:-.09,rate:vary(rifles[weaponFor(u).id].action)})
+        this.sound.cue('cloth',gun.pellets?.07:.13,{pan:-.09,rate:vary(actionRate(gun))})
       }else if(dist(u,p)<12){
         const loc=spatial(sim.world,p,u,true)
-        this.sound.cue(weaponFor(u).id==='lmg'?'boxOut':'remove',.22/(1+.36*loc.distance),
-          {...loc,delay:loc.delay+weaponFor(u).reload*.26,rate:vary()})
+        this.sound.cue(gun.belt?'boxOut':gun.pellets?'shell':'remove',.22/(1+.36*loc.distance),
+          {...loc,delay:loc.delay+gun.reload*(gun.pellets?.71:.26),rate:vary(actionRate(gun))})
       }
     }
     if(e.type==='damage'&&u){
+      // A single shell may register several hits on one actor in a frame.
+      // Keep one body impact per recipient and still signal a later down.
+      const hits=e.cause==='shot'&&this.shots.get(sim.units[e.by])?.hits
+      if(hits){
+        if(hits.has(u)){
+          if(u===p&&e.down)this.pulse('down')
+          return
+        }
+        hits.add(u)
+      }
       if(e.cause==='knife'){
         if(e.by===p.id){
           this.hand={actor:p,action:'knife',phase:0}
@@ -222,19 +301,19 @@ export class WeaponFeedback {
   }
   frame(p,dt){
     const w=weaponFor(p)
-    if(this.cycling&&(this.cycling.actor!==p||!p.hp||p.reload||p.melee))this.cycling=null
+    if(this.cycling&&(this.cycling.actor!==p||this.cycling.gun!==w||!p.hp||p.reload||p.melee))this.cycling=null
     const action=!p.hp?null:p.melee?'knife':p.reload?'reload':this.cycling?'cycle':null
     if(!action){this.hand=null;return}
     const phase=action==='knife'?1-p.melee/KNIFE_TIME:action==='reload'?1-p.reload/w.reload:
       (this.cycling.time+=dt)/w.cool
-    const steps=action==='knife'?knife:action==='cycle'?cycle:w.id==='lmg'?belt:magazine
-    const rate=action==='knife'?1:rifles[w.id].action
+    const steps=action==='knife'?knife:action==='cycle'?cycle:w.belt?belt:w.pellets?shell:magazine
+    const rate=action==='knife'?1:actionRate(w)*(w.slots.feed==='fast'?1.14:1)
     // A handoff may find a soldier already halfway through the animation.
     // A backwards network correction must never replay a latch or bolt.
     if(this.hand?.actor!==p||this.hand.action!==action)
       this.hand={actor:p,action,phase:action==='cycle'?0:phase}
     const prior=this.hand.phase
-    if(action==='reload'&&w.id==='sniper'&&!p.ammo&&prior<.15&&phase>=.15){
+    if(action==='reload'&&w.mode==='bolt'&&!p.ammo&&prior<.15&&phase>=.15){
       this.sound.cue('rack',.32,{pan:.21,rate:vary(rate),priority:3})
       this.pulse('bolt')
     }
@@ -242,7 +321,7 @@ export class WeaponFeedback {
       this.sound.cue(name,level,{pan,rate:vary(rate),priority:3})
       if(motor)this.pulse(motor,rate>1?.7:rate<1?1:.86)
     }
-    if(action==='reload'&&w.id!=='lmg'&&prior<.85&&phase>=.85){
+    if(action==='reload'&&!w.belt&&prior<.85&&phase>=.85){
       if(!p.ammo){
         this.sound.cue('lock',.33,{pan:.12,rate:vary(rate),priority:3})
         this.pulse('bolt')

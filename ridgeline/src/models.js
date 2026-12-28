@@ -1,9 +1,13 @@
 import * as T from 'three'
 import {PI,TAU,lerp,clamp} from './world.js'
 import {tint} from './mesh.js'
-import {Hardware,sightZ,itemModel} from './weapon-models.js'
+import {Hardware,itemModel} from './weapon-models.js'
+import {braceTarget,setBipod} from './weapons/bipod.js'
+import {flipSight} from './weapons/sights.js'
 import {muzzleFlash} from './flash.js'
-import {KITS,weaponFor} from './kits.js'
+import {Ejections} from './ejections.js'
+import {KITS,TOOLS,weaponFor} from './kits.js'
+import {ARMORY,braced} from './arsenal.js'
 import {KNIFE_TIME} from './combat.js'
 
 const steel=0x525957
@@ -37,7 +41,6 @@ function glass(rectangular=false){
   })
   mat.color=new T.Color(0x568f97)
   const lens=new T.Mesh(rectangular?new T.PlaneGeometry(.07,.053):new T.CircleGeometry(.035,48),mat)
-  lens.position.z=sightZ+.018
   lens.renderOrder=1
   return lens
 }
@@ -59,7 +62,6 @@ function emitter(){
   })
   mat.color=new T.Color(0xff451c)
   const red=new T.Mesh(new T.CircleGeometry(.00129,16),mat)
-  red.position.z=sightZ+.023
   red.renderOrder=2
   return red
 }
@@ -194,9 +196,19 @@ function glove(b,side,showWatch=true){
     [-.039,-.137,-.565,.031,.016],[-.036,-.138,-.595,.037,.017],
     [-.031,-.137,-.628,.033,.015],[-.033,-.134,-.643,.014,.008]
   ],suede,10,[1,0,0])
+  fingers(b,false)
+}
+function fingers(b,loading){
   // Articulated thumb hooked over the bevel, with a rubber tip and
   // a raised knuckle panel. Keep the top edge below the sight line.
-  const thumb=glovePart(b,[
+  const thumb=glovePart(b,loading?[
+    [-.104,-.104,-.52,.015,.018],[-.096,-.093,-.528,.023,.022],
+    [-.085,-.084,-.536,.024,.025],[-.072,-.077,-.544,.022,.024],
+    [-.059,-.072,-.552,.019,.02],[-.046,-.07,-.56,.018,.018],
+    [-.035,-.069,-.568,.016,.016,suede],[-.029,-.068,-.577,.015,.015,suede],
+    [-.025,-.067,-.587,.014,.013,guard],[-.024,-.065,-.597,.012,.012,guard],
+    [-.022,-.064,-.603,.008,.009,welt],[-.02,-.064,-.606,.002,.002,welt]
+  ]:[
     [-.104,-.104,-.52,.015,.018],[-.096,-.093,-.528,.023,.022],
     [-.086,-.08,-.539,.024,.025],[-.077,-.07,-.55,.022,.024],
     [-.066,-.062,-.563,.019,.02],[-.058,-.057,-.578,.018,.018],
@@ -219,13 +231,54 @@ function glove(b,side,showWatch=true){
   ],guard,10,[0,1,0])
   for(let i=0;i<4;i++){
     const z=-.633+i*.024,tip=[-.087,-.081,-.089,-.101][i]
-    glovePart(b,[
+    const pad=[-.077,-.069,-.071,-.082][i]
+    glovePart(b,loading?[
+      [-.045,-.136,z,.011],[-.021,-.134,z,.013],[-.008,-.124,z,.0126],
+      [.003,-.113,z+.001,.012],[.012,-.099,z+.002,.0128,null,suede],
+      [.021,-.091,z+.002,.011,null,guard],[.023,pad-.009,z+.002,.011,null,guard],
+      [.021,pad,z+.003,.009,null,welt],[.018,pad+.006,z+.003,.003,null,welt]
+    ]:[
       [-.045,-.136,z,.011],[-.017,-.14,z,.013],[.003,-.136,z,.0126],
       [.019,-.132,z+.001,.012], [.031,-.125,z+.002,.0128,null,suede],
       [.039,-.118,z+.004,.011,null,guard],[.045,tip-.012,z+.006,.011,null,guard],
       [.046,tip,z+.007,.009,null,welt],[.045,tip+.006,z+.007,.003,null,welt]
     ],canvas)
   }
+}
+
+// The tube-fed reload needs a much narrower grasp than the fore-end.
+// Only the final glove panels change shape, including their seams. Keep
+// the original streams to restore the hand exactly on a cancelled reload.
+function cupShell(state,weight){
+  if((state.curl||0)===weight)return
+  const geometry=state.hand.geometry
+  const {position,normal}=geometry.attributes
+  if(!state.shellPose){
+    const bent=new Hardware()
+    fingers(bent,true)
+    const start=position.array.length-bent.positions.length
+    state.shellPose={start,points:position.array.slice(start),normals:normal.array.slice(start),
+      target:new Float32Array(bent.positions),directions:new Float32Array(bent.normals)}
+  }
+  const {start,points,normals,target,directions}=state.shellPose
+  const p=position.array,n=normal.array
+  if(weight===0||weight===1){
+    p.set(weight?target:points,start)
+    n.set(weight?directions:normals,start)
+  }else{
+    for(let i=0;i<points.length;i++){
+      p[start+i]=lerp(points[i],target[i],weight)
+      n[start+i]=lerp(normals[i],directions[i],weight)
+    }
+    for(let i=start;i<n.length;i+=3)offset.fromArray(n,i).normalize().toArray(n,i)
+  }
+  for(const a of [position,normal]){
+    a.clearUpdateRanges()
+    a.addUpdateRange(start,points.length)
+    a.needsUpdate=true
+  }
+  geometry.boundingBox=geometry.boundingSphere=null
+  state.curl=weight
 }
 
 // The pistol grip and the blade both close in the right palm. Keep the
@@ -261,6 +314,8 @@ function grip(b,side,knife=false){
 // supplies the placement and rotation of that point, never the sleeve.
 const foreEnd=new T.Vector3(0,-.076,-.604),pistolGrip=new T.Vector3(0,-.183,-.223)
 const offset=new T.Vector3(),turn=new T.Quaternion()
+const overhand=new T.Quaternion().setFromEuler(new T.Euler(0,-.86,-.68,'ZYX'))
+const cradle=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),.15)
 function fit(hand,anchor,centre){
   hand.quaternion.fromArray(anchor,3)
   hand.position.fromArray(anchor)
@@ -282,34 +337,67 @@ export function weapon(mat,side=0,id='carbine'){
   const group=new T.Group(),rifle=new T.Group(),gear=new T.Group(),support=new Hardware(),right=new Hardware()
   glove(support,side);grip(right,side)
   const hand=support.mesh(mat),trigger=right.mesh(mat)
-  const round=glass(),panel=glass(true),red=emitter()
+  const round=glass(),rearLens=round.clone(),panel=glass(true),red=emitter()
+  rearLens.scale.setScalar(26/35)
   const flare=muzzleFlash()
   const knife=combatKnife(mat,side)
-  knife.visible=red.visible=flare.visible=round.visible=panel.visible=false
-  rifle.add(gear,hand,trigger,round,panel,red,flare)
-  group.add(rifle,knife)
-  group.userData={rifle,gear,side,low:0,models:new Map(),knife,flare,round,panel,red,hand,trigger,sprint:0,previous:0,followX:0,followY:0}
+  knife.visible=red.visible=flare.visible=round.visible=rearLens.visible=panel.visible=false
+  rifle.add(gear,hand,trigger,round,panel,rearLens,red,flare)
+  const cases=new Ejections(mat)
+  group.add(cases.root,rifle,knife)
+  group.userData={cases,rifle,gear,rearLens,side,low:0,models:new Map(),knife,flare,round,panel,red,hand,trigger,sprint:0,previous:0,followX:0,followY:0}
   equip(group,id)
   return group
 }
-function equip(g,id){
-  const state=g.userData
-  if(id===state.id)return
+function identity(item){
+  return item.key||(Object.hasOwn(ARMORY,item)?ARMORY[item].key:item)
+}
+function equip(g,item){
+  const state=g.userData,key=identity(item)
+  if(key===state.key)return
+  cupShell(state,0)
   if(state.main)state.main.visible=false
   state.round.visible=state.panel.visible=state.red.visible=state.flare.visible=false
-  state.id=id
-  if(!state.models.has(id)){
-    const model=itemModel(id,state.hand.material)
-    state.models.set(id,model)
+  state.id=item.id||item
+  state.key=key
+  if(!state.models.has(key)){
+    // A squad can change between restarts. Release old configurations,
+    // keeping the common gun material shared with the rest of the rig.
+    if(state.models.size>=16){
+      const first=state.models.keys().next().value
+      const model=state.models.get(first)
+      state.gear.remove(model)
+      model.traverse(part=>part.geometry?.dispose())
+      state.models.delete(first)
+    }
+    const model=itemModel(item,state.hand.material,1)
+    state.models.set(key,model)
     state.gear.add(model)
   }
-  state.main=state.models.get(id)
+  state.main=state.models.get(key)
   state.main.visible=true
-  const {handheld,lens,muzzle,grips}=state.main.userData
+  const {handheld,lens,lensD,lensR,lensH,muzzle,muzzleHeight,grips}=state.main.userData
   state.box=state.main.getObjectByName('Magazine')
-  if(muzzle)state.flare.position.set(0,id==='sniper'?-.092:-.085,muzzle)
+  state.slide=state.main.getObjectByName('Slide')
+  state.bolt=state.main.getObjectByName('Bolt')
+  state.cycling=false
+  state.cover=state.main.getObjectByName('Cover')
+  state.belt=state.main.getObjectByName('Belt')
+  state.links=state.main.getObjectByName('Links')
+  state.flip=state.main.getObjectByName('Magnifier')
+  state.rearLens.visible=!!state.flip
+  state.rearLens.quaternion.identity()
+  state.open=state.brace=undefined
+  state.drum=state.main.getObjectByName('Cylinder')
+  if(muzzle)state.flare.position.set(0,muzzleHeight,muzzle)
   state.optics=state[lens]
-  if(state.optics)state.optics.visible=true
+  if(state.optics){
+    state.optics.visible=true
+    state.optics.position.set(0,0,-.001*lensD)
+    state.optics.quaternion.identity()
+    state.optics.scale.set(lensR/35,lensH?lensH/26.5:lensR/35,1)
+    state.red.scale.setScalar(lensD/330)
+  }
   if(handheld&&!state.other){
     // Mirror a bare cuff so only the left wrist carries a watch. Both
     // renderers expect positive winding, including the reflected glove.
@@ -333,12 +421,13 @@ const eyeRay=new T.Vector3(),inverse=new T.Quaternion()
 // Reversing the command mid-draw retraces the arc. Switching soldiers,
 // firing and reduced motion all bypass the visual delay.
 function exchange(group,id,dt,animate){
+  const key=identity(id)
   const state=group.userData
   let down=state.down||0
   if(!animate){
     down=0
     equip(group,id)
-  }else if(state.id!==id){
+  }else if(state.key!==key){
     const stow=(1-down)*.08
     if(dt<stow)down+=dt/.08
     else{
@@ -353,13 +442,14 @@ function exchange(group,id,dt,animate){
     state.red.visible=state.flare.visible=false
   }
   state.down=down
-  return state.id===id
+  return state.key===key
 }
-export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false){
-  const spec=weaponFor(p),id=tool?KITS[p.kit].tool:spec.id
+export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=false,motion=false,lowPower=false){
+  const spec=weaponFor(p),id=tool?KITS[p.kit].tool:spec
   const {previous,owner}=group.userData
   const dt=clamp(time-previous,0,.2)
   const animate=motion&&previous&&owner===p.id&&!p.melee&&kick<.04&&dt>0
+  if(owner!==p.id||time<previous)group.userData.cycling=false
   group.userData.owner=p.id
   group.userData.previous=time
   if(!exchange(group,id,dt,animate))return
@@ -367,6 +457,19 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=fal
   const handheld=main.userData.handheld
   trigger.visible=!handheld
   if(other)other.visible=handheld
+  if(!tool&&spec.slots.under==='bipod'){
+    const target=braceTarget(spec,p)
+    const phase=state.brace=motion&&previous&&owner===p.id&&dt>0&&state.brace!=null?
+      state.brace+clamp(target-state.brace,-dt*5,dt*5):target
+    setBipod(main,smooth(phase,0,1))
+  }
+  if(state.flip){
+    // Swing the glass sideways, keeping the hinge stationary. The open
+    // sight remains functional while switching magnifications.
+    const target=Number(lowPower)
+    const phase=state.open=animate&&state.open!=null?state.open+clamp(target-state.open,-dt*7,dt*7):target
+    flipSight(state.flip,smooth(phase,0,1))
+  }
   const low=p.crouch?1:0
   state.low=previous&&owner===p.id?lerp(state.low,low,1-Math.exp(-dt*11)):low
   knife.visible=p.melee>0
@@ -392,7 +495,20 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=fal
   }
   // The launcher uses the projected impact point on the HUD. Keep the
   // sight housing below that point even with the aim trigger held.
-  if(tool){aim*=.24;kick=0}
+  if(tool){
+    aim*=.24
+    const remaining=p.toolCool||0
+    const grenades=KITS.grenadier.charges
+    const duration=TOOLS[state.id].cool
+    const t=clamp(duration-remaining,0,duration)
+    kick=motion?Math.exp(-t*16)*(state.drum?.89:1.7):0
+    if(state.drum){
+      const index=grenades-(p.charges??grenades)
+      const angle=(index-(motion?1-smooth(t,.08,.27):0))*TAU/6
+      state.drum.rotation.z=angle
+      state.drum.position.set(-.161*Math.sin(angle),-.161*(1-Math.cos(angle)),0)
+    }
+  }
   const hip=1-aim,sprint=state.sprint*hip
   const pace=walk*(hip+.035)*(1-.22*state.low),breath=hip*Math.sin(time*1.93)
   const phase=tool?1:clamp(1-(p.reload||0)/spec.reload,0,1)
@@ -415,28 +531,169 @@ export function positionWeapon(group,aim,kick,walk,t,p,time,swayX,swayY,tool=fal
     .104*hip+.009*step*pace+.35*sprint+.34*reload-.016*draw+mx*.00014+.004*lift,
     -.116*hip-.013*Math.cos(t)*pace-.84*reload-.34*sprint-.092*aim*hip-.003*breath+.008*lift-.3*lower,'YXZ')
   if(p.lift){g.position.y-=p.lift*.056;g.rotation.z-=p.lift*.35}
-  if(box)box.position.set(-.021*draw,-.193*draw+.01*seat,.013*draw)
+  const {shell,top,behind,grips,lensR,lensH}=main.userData
+  if(top){
+    // The P90 feed sits behind the bridge. Extend the arms and roll the
+    // receiver towards the left hand so the cuff stays outside the eye.
+    g.position.z-=.23*reload
+    g.position.y-=.046*reload
+    g.rotation.z+=1.28*reload
+    g.rotation.y-=.13*reload
+  }
+  if(shell){
+    cupShell(state,release)
+    g.position.x+=.043*reload
+    g.position.z-=.12*reload
+    g.rotation.y+=.105*reload
+    g.rotation.z-=.38*reload
+  }
+  if(state.cover){
+    // Brace the stock under the shoulder and let the muzzle dip. Keep
+    // the opening lid to the right of the sight line.
+    const lateral=main.userData.lid.hinge[0]!==0
+    const inspect=smooth(phase,.194,.34)*(1-smooth(phase,.678,.763))
+    g.position.x+=(lateral?.028:.132)*reload
+    g.position.z-=.16*reload
+    g.position.y+=.098*inspect-.112*reload
+    g.rotation.z+=.573*reload+.64*inspect
+    g.rotation.x-=.029*reload
+    g.rotation.y-=.128*reload
+  }
+  const recoil=kick/(spec.kick*braced(spec,p))
+  // A top feed lifts out above the frame. A tube-fed gun receives a single
+  // shell per cycle. Its cartridge is concealed until the hand picks it up.
+  if(box){
+    box.visible=!shell||phase>=.305&&phase<.81
+    if(state.cover)box.position.set(-.059*draw,-.26*draw+.006*seat,.071*draw)
+    else if(top)box.position.set(-.051*draw,.087*draw-.004*seat,.107*draw)
+    else if(shell){
+      const load=1-smooth(phase,.42,.77),pickup=1-smooth(phase,.305,.45)
+      box.position.set(-.051*load,-.124*load+.004*seat-.24*pickup,.092*load)
+    }else box.position.set(-.021*draw,-(spec.pistol?.16:.193)*draw+.01*seat,(behind?-.029:.013)*draw)
+  }
+  // Slides and attached pistol glass cycle as one piece. On an empty gun
+  // the slide stays locked back until the new magazine seats.
+  if(state.slide){
+    const locked=p.ammo===0&&(p.reload<=0||phase<.74)
+    const z=.037*(locked?1:smooth(recoil,.12,.93))
+    state.slide.position.z=z
+    if(optics)optics.position.z=-.001*main.userData.lensD+z
+  }
+  if(state.bolt)cycleBolt(state,p,spec,recoil,phase)
+
   // Rotate around the grasp point rather than the weapon origin. The
   // support glove tracks the magazine through extraction and reseating.
-  const {GripLeft,GripReload}=main.userData.grips
-  if(release&&GripReload){
-    hand.quaternion.fromArray(GripLeft,3).slerp(turn.fromArray(GripReload,3),release)
+  const {GripLeft,GripReload}=grips
+  if(state.cover)feedBelt(state,p,spec,phase)
+  else if(release&&GripReload){
+    hand.quaternion.fromArray(GripLeft,3).slerp(top?overhand:shell?cradle:turn.fromArray(GripReload,3),release)
     hand.rotateZ(-.12*reach)
     hand.position.fromArray(GripLeft).lerp(offset.fromArray(GripReload),release)
     hand.position.sub(offset.copy(foreEnd).applyQuaternion(hand.quaternion))
     if(box)hand.position.addScaledVector(box.position,release)
     hand.position.x-=(.117+Math.abs(GripReload[0]-GripLeft[0])*.51)*reach
-    hand.position.y-=.103*reach
+    hand.position.y+=(top?.031:-.103)*reach
   }else fit(hand,GripLeft,foreEnd)
-  flare.visible=!!main.userData.muzzle&&kick>.57&&!knife.visible
-  if(flare.visible)flare.scale.setScalar(.81+kick*.27)
+  if(state.flip){
+    // The second piece of glass follows both its knuckle and the feed
+    // cover. Keep the reflected sky upright as the circular lens rolls.
+    const {rearLens,flip,cover}=state
+    rearLens.position.set(0,0,-.001*main.userData.magnifierD).applyQuaternion(flip.quaternion).add(flip.position)
+    if(cover){
+      rearLens.position.applyQuaternion(cover.quaternion).add(cover.position)
+      rearLens.quaternion.copy(cover.quaternion)
+    }
+  }
+  flare.visible=!!main.userData.muzzle&&recoil>.55&&!knife.visible
+  if(flare.visible)flare.scale.setScalar(spec.flash*(.8+recoil*.27))
   // A collimated dot follows the camera axis, while the tube and lens are
   // free to move. Let the dot appear only when the eye is inside the bore.
   red.visible=false
-  if(optics&&aim>.77&&!knife.visible&&!state.down){
-    eyeRay.set(0,0,sightZ+.023).applyQuaternion(g.quaternion).add(g.position)
+  if(optics&&aim>.77&&!knife.visible&&!state.down&&!p.reload){
+    eyeRay.set(0,0,optics.position.z+.004).applyQuaternion(g.quaternion).add(g.position)
     eyeRay.x=eyeRay.y=0
     red.position.copy(eyeRay).sub(g.position).applyQuaternion(inverse.copy(g.quaternion).invert())
-    red.visible=red.position.x**2+red.position.y**2<.029**2
+    const x=red.position.x/(lensR*.00084),y=red.position.y/((lensH||lensR)*.00084)
+    red.visible=lensH?Math.max(Math.abs(x),Math.abs(y))<1:x*x+y*y<1
   }
 }
+
+// Positions are authored in the closed bind pose. Preserve the hinge in
+// parent space, including on the side-opening M250 and flip-away optics.
+const hingePin=new T.Vector3(),latch=new T.Vector3(),pouch=new T.Vector3()
+const graspLid=new T.Quaternion().setFromEuler(new T.Euler(.91,.2,.65))
+const fingertips=new T.Vector3(.043,-.025,.009).applyQuaternion(graspLid)
+function rotateAt(part,pivot,axis,radians){
+  part.quaternion.setFromAxisAngle(axis,radians)
+  hingePin.fromArray(pivot)
+  part.position.copy(hingePin).applyQuaternion(part.quaternion).negate().add(hingePin)
+}
+function feedBelt(state,p,spec,phase){
+  const {main,box,cover,links,belt,optics,hand}=state
+  const {lid,grips,lensD}=main.userData
+  const {hinge,link}=lid
+  const opened=smooth(phase,.094,.198)*(1-smooth(phase,.737,.823))
+  const lateral=hinge[0]!==0
+  rotateAt(cover,hinge,lateral?axisZ:axisX,-opened*(lateral?1.89:1.39))
+  if(optics){
+    optics.quaternion.copy(cover.quaternion)
+    optics.position.set(0,0,-.001*lensD).applyQuaternion(cover.quaternion).add(cover.position)
+  }
+  // The lead swings out before extraction and lies flat again after
+  // insertion. A nearly spent belt visibly shortens back to the pouch.
+  const lifted=smooth(phase,.196,.296)*(1-smooth(phase,.65,.735))
+  rotateAt(links,link,axisZ,2.53*lifted)
+  let rounds=p.ammo??spec.mag
+  if(p.reload&&phase>.5)rounds=Math.min(spec.mag,rounds+(p.reserve??spec.reserve))
+  const perRound=links.geometry.index.count/4
+  links.visible=rounds>0
+  belt.visible=rounds>4
+  links.geometry.setDrawRange(0,Math.min(4,rounds)*perRound)
+  belt.geometry.setDrawRange(0,clamp(rounds-4,0,belt.geometry.index.count/perRound)*perRound)
+
+  // Take the latch, follow the rising lid, then cup the box from below.
+  // After the box seats, palm the lid shut before returning to the fore-end.
+  const {GripLeft,GripReload}=grips
+  const close=phase>.5
+  const reach=close?1-smooth(phase,.839,.96):smooth(phase,.01,.091)
+  const hold=close?1-smooth(phase,.685,.78):smooth(phase,.147,.302)
+  // Start on the release catch and slide forward along the left lip so
+  // the forearm can follow the opening cover below the line of sight.
+  latch.fromArray(lid.latch)
+  latch.z=lerp(latch.z,link[2],smooth(opened,0,.405))
+  latch.applyQuaternion(cover.quaternion).add(cover.position).sub(fingertips)
+  pouch.fromArray(GripReload).add(box.position)
+  hand.quaternion.fromArray(GripLeft,3).slerp(graspLid,reach).slerp(turn.fromArray(GripReload,3),hold)
+  hand.position.fromArray(GripLeft).lerp(latch,reach).lerp(pouch,hold)
+  hand.position.x-=.042*Math.sin(reach*PI)+.05*Math.sin(hold*PI)
+  hand.position.sub(offset.copy(foreEnd).applyQuaternion(hand.quaternion))
+}
+
+const actionPin=new T.Vector3()
+function cycleBolt(state,p,spec,recoil,reloadPhase){
+  const {bolt,trigger,main}=state
+  const {grips,muzzleHeight}=main.userData
+  // A draw, tool use or revive can also set cool. Start only on a shot
+  // and keep the bolt to the rear through an empty magazine change.
+  if(p.reload||p.melee||p.vault||p.zoom||p.hp===0)state.cycling=false
+  else if(p.flash>0||recoil>.18)state.cycling=true
+  else if(!p.cool)state.cycling=false
+  const empty=p.reload>0&&p.ammo===0
+  const phase=empty?reloadPhase:state.cycling?1-clamp((p.cool||0)/spec.cool,0,1):1
+  const reach=empty?smooth(phase,.02,.096)*(1-smooth(phase,.87,.96)):smooth(phase,.08,.25)*(1-smooth(phase,.77,.95))
+  const angle=.95*(empty?smooth(phase,.094,.15)*(1-smooth(phase,.8,.85)):smooth(phase,.24,.34)*(1-smooth(phase,.68,.78)))
+  const travel=.106*(empty?smooth(phase,.15,.24)*(1-smooth(phase,.72,.8)):smooth(phase,.34,.49)*(1-smooth(phase,.54,.69)))
+  bolt.rotation.z=angle
+  // Rotate about the centre of the action, below the sight line.
+  bolt.position.set(muzzleHeight*Math.sin(angle),muzzleHeight*(1-Math.cos(angle)),travel)
+  const point=grips.GripRight
+  trigger.quaternion.fromArray(point,3)
+  if(reach&&main.userData.bolt){
+    actionPin.fromArray(main.userData.bolt).applyQuaternion(bolt.quaternion).add(bolt.position)
+    trigger.quaternion.setFromAxisAngle(axisZ,angle*.81)
+    trigger.position.fromArray(point).lerp(actionPin,reach)
+    trigger.position.x+=.034*Math.sin(reach*PI)
+    trigger.position.sub(offset.copy(pistolGrip).applyQuaternion(trigger.quaternion))
+  }else fit(trigger,point,pistolGrip)
+}
+const axisX=new T.Vector3(1,0,0),axisZ=new T.Vector3(0,0,1)

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Online,Replica,snapshot} from '../src/network.js'
 import {Mission,neutral} from '../src/sim.js'
+import {configure} from '../src/arsenal.js'
+import {KITS,seat,weaponFor} from '../src/kits.js'
 import {MAX_STOPS} from '../src/orders.js'
 import {siestaMap,siestaName} from '../src/siesta.js'
 import {emptyMap,pos} from '../src/world.js'
@@ -155,6 +157,26 @@ test('Siesta snapshots keep remote gear and reject malformed case updates before
   assert.deepEqual(copy.players[1].vault,p.vault)
   assert.equal(copy.units[guard.id].x,guard.x)
   assert.deepEqual(copy.reports.map(r=>r.id),[guard.id])
+})
+
+test('a Siesta guest keeps both custom weapons and patrol reloads beyond the alpine bounds',()=>{
+  const primary=configure('mk22',{optic:'pmii',finish:'woodland',muzzle:'ultra338'})
+  const pistol=configure('g19',{optic:'acro',rail:'x400',finish:'fde'})
+  const seatB=seat(KITS.recon,primary,pistol)
+  const s=new Mission(siestaMap(),{coop:true,squads:[[],Array(5).fill(seatB)]})
+  const guest=new Mission(siestaMap(),{coop:true}),replica=new Replica(guest)
+  const p=s.players[1],g=s.guards.find(u=>u.primary.id==='pkm')
+  Object.assign(p,{x:112,z:116,drawn:true,ammo:9,reserve:22,stowed:4,spare:7,
+    vault:{start:pos(112,115),end:pos(112,117),elapsed:.1,lift:1.1}})
+  Object.assign(g,{ammo:0,reload:1.89})
+  assert(replica.accept(snapshot(s,0)))
+  const lead=guest.players[1],guard=guest.units[g.id]
+  assert.deepEqual(lead.vault,p.vault)
+  assert.equal(weaponFor(lead).key,pistol.key)
+  assert.equal(weaponFor(lead,true).key,primary.key)
+  assert.deepEqual([lead.ammo,lead.reserve,lead.stowed,lead.spare],[9,22,4,7])
+  assert.deepEqual([guard.primary.id,guard.ammo,guard.reload],['pkm',0,1.89])
+  assert.deepEqual(guest.guards.map(u=>u.primary.key),s.guards.map(u=>u.primary.key))
 })
 
 test('all Siesta guards, reports, 30 mines and 72 precise route pins fit a single relay packet',()=>{

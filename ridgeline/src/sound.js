@@ -1,6 +1,7 @@
 import forest from '../assets/forest.mp3'
 import siesta from '../assets/siesta-morning.mp3'
 import rifle from '../assets/rifle.mp3'
+import arms from '../assets/arms.mp3'
 import crack from '../assets/crack.mp3'
 import reload from '../assets/reload.mp3'
 import ordnance from '../assets/ordnance.mp3'
@@ -73,7 +74,7 @@ export class Sound {
     this.presence.Q.value=.62;this.presence.gain.value=0
     this.effects.connect(this.presence);this.presence.connect(this.bus)
     this.set()
-    for(const [name,url] of Object.entries({rifle,reload,crack,ordnance,valley,forest,siesta,foot,radio})){
+    for(const [name,url] of Object.entries({rifle,arms,reload,crack,ordnance,valley,forest,siesta,foot,radio})){
       const raw=atob(url.split(',')[1]),data=new Uint8Array(raw.length)
       for(let i=0;i<raw.length;i++)data[i]=raw.charCodeAt(i)
       ctx.decodeAudioData(data.buffer).then(buffer=>{

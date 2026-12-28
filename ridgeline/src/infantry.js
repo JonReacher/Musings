@@ -7,6 +7,8 @@ import {height} from './world.js'
 import {populateIdentity} from './identity.js'
 import {fieldAtlas} from './field-atlas.js'
 import {muzzleFlash} from './flash.js'
+import {weaponFor} from './kits.js'
+import {fieldRigs,fieldBlade} from './field-weapons.js'
 
 let shared
 function unpack(bytes,laptop){
@@ -28,6 +30,9 @@ export async function prepareOutfit(settings){
   unpack(new Uint8Array(raw),settings.backend==='cpu')
   fieldAtlas(shared.atlas)
 }
+
+// The Armory can draw the first-person sleeves without spawning field soldiers.
+export const sleeveAtlas=()=>fieldAtlas((shared||uniform(true)).atlas)
 
 function uniform(laptop){
   if(!shared||shared.laptop&&!laptop){
@@ -52,10 +57,26 @@ function accessory(part){
   return g
 }
 
+function knives(source,guard){
+  const {stowed}=source.props
+  const colors=stowed.colors.slice(),rubber=source.channels.indexOf('rubber')
+  // Carry the issued grip colour and its moulded bands onto the sheath.
+  const grip=guard?[1.29,.86,1.03]:[2.4,1.59,1.17]
+  for(let i=0;i<colors.length;i+=3){
+    if(stowed.position[i+1]<=.835||stowed.dyes[i/3*4]!==rubber)continue
+    for(let j=0;j<3;j++)colors[i+j]*=grip[j]
+  }
+  return {stowed:accessory({...stowed,colors}),blade:accessory(fieldBlade(guard,source.channels.indexOf('gun')))}
+}
+
 const bore=new T.Vector3(0,0,-1),direction=new T.Vector3()
 
-function wardrobe(rig){
-  return rig.lods.map((source,i)=>({
+const wardrobes=new WeakMap()
+function wardrobe(rig,i){
+  let pieces=wardrobes.get(rig)
+  if(!pieces){pieces=[];wardrobes.set(rig,pieces)}
+  const source=rig.lods[i]
+  return pieces[i]??={
     index:new T.BufferAttribute(source.indices,1),
     bindPoint:new T.BufferAttribute(source.position,3),
     kit:new T.BufferAttribute(source.dyes,4,true),
@@ -69,7 +90,58 @@ function wardrobe(rig){
       }
       return this.teams[key]
     }
-  }))
+  }
+}
+
+// Keep one set of posed levels for each of the soldier's two weapons.
+// Returning to a build reuses WebGL buffers and software rasterizer storage.
+function discard(actor,mesh){
+  actor.root.remove(mesh)
+  mesh.geometry.dispose()
+}
+function matches(rig,weapon,stowed){
+  return rig?.weapon.key===weapon.key&&rig.stowed?.key===stowed?.key
+}
+function equip(actor,u){
+  if(actor.scout)return
+  const weapon=weaponFor(u),stowed=u.side<2?weaponFor(u,true):null
+  if(matches(actor.rig,weapon,stowed))return
+  if(actor.level>=0)actor.levels[actor.level].visible=false
+  const slot=weapon.pistol?'pistol':'primary'
+  let set=actor[slot]
+  if(!matches(set?.rig,weapon,stowed)){
+    if(set)for(const mesh of set.levels)if(mesh)discard(actor,mesh)
+    set=actor[slot]={rig:actor.select(weapon,stowed),levels:[]}
+  }
+  actor.rig=set.rig
+  actor.levels=set.levels
+  actor.level=-1
+  actor.flare=actor.discharge=actor.recoil=actor.bolt=actor.reload=actor.rack=actor.brace=0
+}
+
+function makeLevel(level){
+  const {rig,id,side}=this
+  const geometry=new T.BufferGeometry(),piece=wardrobe(rig,level)
+  const size=rig.lods[level].position.length
+  for(const name of ['position','normal'])geometry.setAttribute(name,
+    new T.BufferAttribute(new Float32Array(size),3).setUsage(T.DynamicDrawUsage))
+  geometry.setIndex(piece.index)
+  geometry.setAttribute('bindPoint',piece.bindPoint)
+  geometry.setAttribute('kit',piece.kit)
+  const u=this.sim?.units[id]
+  const role=this.sim?.intel&&side===2?(u?.lookout?'lookout':u?.patrol?'patrol':'guard'):null
+  const {color,grain}=piece.outfit(side,role)
+  const base=rig.lods[level]
+  const face=level<2?populateIdentity(base,id,side,rig.channels,color.array,level):null
+  geometry.setAttribute('color',face&&face.colors!==color.array?new T.BufferAttribute(face.colors,3):color)
+  geometry.setAttribute('grain',grain)
+  geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.88,0),1.84)
+  const mesh=new T.Mesh(geometry,this.material)
+  mesh.visible=false
+  this.root.add(mesh)
+  mesh.userData.blink=face?.blink
+  mesh.userData.source=face&&face.position!==base.position?{...base,position:face.position}:base
+  return mesh
 }
 
 export function soldierModels(sim,material,laptop){
@@ -85,13 +157,14 @@ export function soldierModels(sim,material,laptop){
 // actually uses. Neither outfits nor equipment add per-part draw calls.
 export function uniforms(material,laptop){
   const source=uniform(laptop),spark=muzzleFlash()
-  const gear=Object.fromEntries(Object.entries(source.props).map(([key,part])=>[key,accessory(part)]))
-  const combat=wardrobe(source),rescue=wardrobe(source.scout)
+  const gear=Object.fromEntries(['empty','sling','binoculars'].map(key=>[key,accessory(source.props[key])]))
+  const allied=knives(source,false),patrol=knives(source,true)
+  const select=fieldRigs(source)
   material.uniforms.fieldAtlas={value:fieldAtlas(source.atlas)}
   material.uniforms.skinChannel={value:source.channels.indexOf('skin')/255}
   material.uniforms.eyeChannel={value:source.channels.indexOf('eye')/255}
   return u=>{
-    const scout=u.side===3,rig=scout?source.scout:source,pieces=scout?rescue:combat
+    const {id,side}=u,scout=side===3
     const root=new T.Group(),muzzle=spark.clone()
     root.scale.setScalar(scout?.937:.956)
     root.add(muzzle);muzzle.visible=false
@@ -100,51 +173,39 @@ export function uniforms(material,laptop){
       mesh.visible=false;root.add(mesh)
       return mesh
     }
-    const knife=u.knife?attach(gear.stowed):null
+    const bayonet=side===2?patrol:allied
+    const knife=u.knife?attach(bayonet.stowed):null
     const empty=u.knife?attach(gear.empty):null
-    const blade=u.knife?attach(gear.blade):null
+    const blade=u.knife?attach(bayonet.blade):null
     const binoculars=u.side<2?attach(gear.binoculars):null
-    const sling=u.side<2?attach(gear.sling):null
+    const sling=scout?null:attach(gear.sling)
     if(knife)knife.matrixAutoUpdate=empty.matrixAutoUpdate=false
-    const makeLevel=level=>{
-      const {rig,pieces}=actor
-      const geometry=new T.BufferGeometry(),piece=pieces[level]
-      const size=rig.lods[level].position.length
-      for(const name of ['position','normal'])geometry.setAttribute(name,
-        new T.BufferAttribute(new Float32Array(size),3).setUsage(T.DynamicDrawUsage))
-      geometry.setIndex(piece.index)
-      geometry.setAttribute('bindPoint',piece.bindPoint)
-      geometry.setAttribute('kit',piece.kit)
-      const role=actor.sim?.intel&&u.side===2?(u.lookout?'lookout':u.patrol?'patrol':'guard'):null
-      const {color,grain}=piece.outfit(u.side,role)
-      const base=rig.lods[level]
-      const face=level<2?populateIdentity(base,u.id,u.side,rig.channels,color.array,level):null
-      geometry.setAttribute('color',face&&face.colors!==color.array?new T.BufferAttribute(face.colors,3):color)
-      geometry.setAttribute('grain',grain)
-      geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.88,0),1.84)
-      const mesh=attach(geometry)
-      mesh.userData.blink=face?.blink
-      mesh.userData.source=face&&face.position!==base.position?{...base,position:face.position}:base
-      return mesh
-    }
-    const palette=new Float32Array(rig.size)
-    const actor={root,muzzle,knife,empty,blade,binoculars,sling,rig,pieces,scout,palette,makeLevel,levels:[]}
-    resetActor(actor,u.id)
+    const actor={id,side,material,root,muzzle,knife,empty,blade,binoculars,sling,scout,makeLevel,
+      select,rig:scout?source.scout:null,levels:[]}
+    resetActor(actor,id)
+    equip(actor,u)
+    actor.palette=new Float32Array(actor.rig.size)
     return actor
   }
 }
 // Automatic recovery can happen mid-stride. Exchange only the near mesh,
 // preserving pose history, attachments, team, skeleton and animation time.
 export function useLaptopModels(people){
-  const source=uniform(true),combat=wardrobe(source),rescue=wardrobe(source.scout)
+  const source=uniform(true),select=fieldRigs(source)
   for(const actor of people){
-    actor.rig=actor.scout?source.scout:source
-    actor.pieces=actor.scout?rescue:combat
-    const mesh=actor.levels[0]
-    if(!mesh)continue
-    actor.root.remove(mesh)
-    mesh.geometry.dispose()
-    actor.levels[0]=null
+    actor.select=select
+    for(const set of actor.scout?[actor]:[actor.primary,actor.pistol]){
+      if(!set)continue
+      const old=set.rig
+      set.rig=select(old.weapon,old.stowed)
+      if(old.fit){
+        set.rig.fit=old.fit
+        set.rig.muzzle=old.muzzle
+      }
+      if(old===actor.rig)actor.rig=set.rig
+      if(set.levels[0])discard(actor,set.levels[0])
+      set.levels[0]=null
+    }
     // A failed WebGL pass may have already posed this frame. Reuse its
     // joint transforms so the first software draw still includes the body.
     if(actor.level===0){
@@ -166,13 +227,15 @@ export function resetActor(actor,id){
   if(actor.level>=0)actor.levels[actor.level].visible=false
   actor.muzzle.visible=false
   resetMotion(actor,id)
+  if(actor.sim)equip(actor,actor.sim.units[id])
 }
-export function animate(actor,u,dt,time,level,x=u.x,z=u.z){
+export function animate(actor,u,dt,time,level,x=u.x,z=u.z,motion=true){
+  equip(actor,u)
   const {root,muzzle,rig,palette}=actor
   const culled=actor.lastTime<0||time-actor.lastTime>Math.max(.24,dt*2)
   const live=u.hp>0,clip=actor.clip
   actor.elapsed+=dt
-  advanceMotion(actor,u,dt,time,culled,x,z)
+  advanceMotion(actor,u,dt,time,culled,x,z,motion)
   root.position.set(x,(actor.sim?.world?.height??height)(x,z)+.005+actor.lift,z)
   root.rotation.y=-actor.yaw
   if(level!==actor.level){
@@ -216,7 +279,7 @@ export function animate(actor,u,dt,time,level,x=u.x,z=u.z){
       m[b+8]*a+m[b+9]*c+m[b+10]*d).normalize()
     muzzle.quaternion.setFromUnitVectors(bore,direction)
     muzzle.rotateZ(actor.flare*57+u.id)
-    const flare=Math.min(1,actor.flare*19)
+    const flare=Math.min(1,actor.flare*19)*(rig.weapon?.flash??1)
     muzzle.scale.set(flare,flare,flare*(.92+.16*Math.sin(time*97)))
   }
 }
