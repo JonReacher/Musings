@@ -1,4 +1,4 @@
-import {heightRows,at,fieldTypes,size,PI,TAU,rng,actors,clamp,pos,alpine} from './world.js'
+import {heightRows,at,fieldTypes,types,size,PI,TAU,rng,actors,clamp,pos,alpine} from './world.js'
 import {EXFIL,leaders} from './sim.js'
 import {squadRoutes} from './orders.js'
 import {guardMarker} from './sync.js'
@@ -152,7 +152,9 @@ function landscape({map,X,S,terrain},canvas=mapCanvas()){
   }else for(const r of map.roads){route(c,X,r,'#97886b70',23);route(c,X,r,'#ccb79162',16);route(c,X,r,'#d5c59f81',1.55,[6,6])}
   for(const o of map.items){
     const x=X(o.x),z=X(o.z),{w,d,h}=size(o)
-    if(terrain.arid){
+    if(o.k==='sign'&&!terrain.arid){
+      ring(c,x,z,4*o.s,'#f1f0e9',1,'#ae4535')
+    }else if(terrain.arid||!Object.hasOwn(types,o.k)){
       if(h)drySymbol(c,o,x,z,w,d,h,S)
     }else if(o.k==='fir'||o.k==='bush'){
       const r=(o.k==='fir'?14:9)*o.s

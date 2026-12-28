@@ -1,6 +1,7 @@
 import {windFor} from './scope.js'
 import {siestaMap} from './siesta.js'
 import {Editor} from './editor.js'
+import {editableMap} from './editor-state.js'
 import {Online} from './network.js'
 import {MapUI} from './mapui.js'
 import {Radial,WheelEditor} from './wheel.js'
@@ -82,7 +83,8 @@ class GhostCommander {
     })
     this.bench=new Benchmark(this)
     this.gpu=new Diagnostics(this)
-    this.show('menu')
+    this.studio=document.documentElement.hasAttribute('data-studio')
+    this.show(this.studio?'editor':'menu')
     this.bench.menuReady()
     preload()
     prepareOutfit(this.settings)
@@ -113,7 +115,12 @@ class GhostCommander {
   reloadMaps(){
     this.library=[this.original]
     const list=read('maps',[])
-    if(Array.isArray(list))for(const obj of list){try{this.library.push(checkMission(obj))}catch{}}
+    if(Array.isArray(list))for(const obj of list){
+      try{
+        checkMission(obj)
+        this.library.push(editableMap(obj))
+      }catch{}
+    }
     if(this.choice>=this.library.length)this.choice=0
   }
   operation(intel){

@@ -1,5 +1,6 @@
 import {makeSurfaces,surfaceTrace} from './collision.js'
 import {VEHICLES} from './kits.js'
+import {planInteriors} from './rooms.js'
 
 // Ground coordinates are metres. North is -Z, headings increase clockwise.
 export const BOUND = 80, GRID = 160, PI = Math.PI, TAU = 2*PI
@@ -72,7 +73,7 @@ export const types={
   fir:['Pine',.62,.62,11],rock:['Boulder',3.5,3.1,2.3],bush:['Thicket',2.9,2.9,1.45],
   road:['Trail',4,4,0]
 }
-// Scenario props aren't exposed to the version 1 editor or JSON importer.
+// Studio can place the village kit as ordinary props on the alpine map.
 export const fieldTypes={...types,
   casa:['Casa',8,6,4.2],posada:['Posada',9,7,6.52],bodega:['Bodega',11,7,5.3],
   iglesia:['Iglesia',9,14,15],kiosk:['Market stall',3.6,1.15,2.95],
@@ -196,7 +197,7 @@ export function cleanMap(raw){
   if(raw.initialRoe==='return')m.initialRoe='return'
   if(raw.teamRescue===true)m.teamRescue=true
   for(const o of raw.items) {
-    if(!o||!Object.hasOwn(types,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
+    if(!o||typeof o.k!=='string'||!Object.hasOwn(fieldTypes,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')
     let v={k:o.k,...xy(o),r:o.r,s:round(o.s)}
     if(o.k==='patrol')v.to=xy(o.to)
     m.items.push(v)
@@ -610,7 +611,9 @@ class Navigation {
   }
 }
 export function checkMission(map){
-  const m=map instanceof Scenario?map:cleanMap(map), w=new World(m)
+  const m=map instanceof Scenario?map:cleanMap(map)
+  if(m.version===1)planInteriors(m)
+  const w=new World(m)
   // Preserve the editor's marker reference so Locate needn't validate twice.
   function invalid(message,o,end=false){
     const original=map.items[m.items.indexOf(o)]

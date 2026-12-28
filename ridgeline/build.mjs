@@ -52,3 +52,11 @@ const page=siesta?markup.replace('<html lang="en">','<html lang="en" data-missio
 const out=page.replace('/*STYLE*/',()=>css.outputFiles[0].text).replace('/*CODE*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')).replace('<!--NOTICES-->',()=>'<!--\n'+licenses.join('\n\n').replaceAll('--','—')+'\n-->')
 await writeFile(output,out)
 console.log('Built standalone '+output+'  '+(Buffer.byteLength(out)/1048576).toFixed(2)+' MiB')
+// Ship the exact same editor, controls and offline playtest in both pages.
+if(output==='index.html'){
+  const studio=out.replace('<html lang="en">','<html lang="en" data-studio>')
+    .replace('<title>Ghost Commander · Tactical Co-op</title>','<title>Ghost Studio · Ghost Commander</title>')
+    .replace(/<meta name="description"[^>]*>/,'<meta name="description" content="Create, edit and playtest Ghost Commander missions.">')
+  await writeFile('../ghost-studio/index.html',studio)
+  console.log('Built standalone ../ghost-studio/index.html')
+}

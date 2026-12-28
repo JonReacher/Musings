@@ -1,7 +1,7 @@
 import {$,$$,btn,download,esc,head,ico,iconBtn,key,read,toast,write} from './ui.js'
-import {actors,clamp,clone,dist,emptyMap,height,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types} from './world.js'
+import {actors,clamp,dist,emptyMap,fieldTypes,height,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types} from './world.js'
 import {Chart,FOE,GOLD} from './cartography.js'
-import {MapEdits,addTrail,cursorAt,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,uniqueName} from './editor-state.js'
+import {MapEdits,addTrail,cursorAt,editableMap,editorFields,editorJSON,gridName,hit,importMap,insertBend,mapStatus,move,objectAt,place,remove,uniqueName} from './editor-state.js'
 
 const categories=[
   ['Mission',singles],
@@ -10,6 +10,13 @@ const categories=[
   ['Vehicles',['truck','armor']],
   ['Terrain',['fir','rock','bush','road']]
 ]
+const village=Object.keys(fieldTypes).filter(k=>!Object.hasOwn(types,k))
+const studioCategories=[...categories,['Siesta Village',village]]
+const villageIcon={
+  casa:'cabin',posada:'cabin',bodega:'barn',iglesia:'chapel',kiosk:'shed',
+  fountain:'rock',tent:'shed',mast:'chapel',kiln:'chapel',barrier:'fence',
+  desk:'crate',cactus:'fir',palm:'fir',adobe:'wall',sign:'fence'
+}
 const symbols={
   select:'M4 2 20 12l-7 1 4 7-3 2-4-7-5 5Z',
   erase:'M3 15 14 4l7 7-9 9H8Zm5-5 7 7m-3 3h10',
@@ -56,20 +63,24 @@ const tips={
   bush:'Drag to paint brush. Crouching inside reduces visibility.',
   road:'Draw a trail point by point. Choose Finish trail or tap the last point again to stop.'
 }
-const toolName=k=>k==='select'?'Select':k==='erase'?'Erase':k==='armor'?'Armor':types[k][0]
+for(const k of village){
+  symbols[k]=symbols[villageIcon[k]]
+  tips[k]=k==='desk'?'Decorative intel case. The mission remains a rescue.':'Siesta Village · '+fieldTypes[k][0]
+}
+const toolName=k=>k==='select'?'Select':k==='erase'?'Erase':k==='armor'?'Armor':fieldTypes[k][0]
 const glyph=(k,px=20)=>`<svg aria-hidden="true" width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="ed-svg ed-${k}"><path d="${symbols[k]}"/></svg>`
 const toolButton=k=>`<button class="ed-tool" data-do="ed-tool" data-kind="${k}" aria-pressed="false" title="${esc(tips[k])}">${glyph(k)}<span>${toolName(k)}</span></button>`
-const scalable=k=>['cabin','barn','chapel','shed','wall','fence','crate','truck','armor','fir','rock','bush'].includes(k)
-const rotatable=k=>['guard','cabin','barn','chapel','shed','wall','fence','crate','truck','armor','rock'].includes(k)
+const scalable=k=>!!fieldTypes[k]?.[3]
+const rotatable=k=>k==='guard'||scalable(k)&&!brush(k)
 const brush=k=>k==='fir'||k==='bush'
 const direction=['North','East','South','West']
 const pixel=n=>(n+80)*6
 const format=n=>Number(n.toFixed(1))
 const statusIcon=(valid)=>ico(valid?'check':'alert',19)
-function palette(){
+function palette(studio){
   return `<aside class="ed-palette" aria-label="Map tools">
     <div class="ed-tools">${toolButton('select')}${toolButton('erase')}</div>
-    ${categories.map(([label,items])=>`<section style="--rows:${Math.ceil(items.length/2)}">
+    ${(studio?studioCategories:categories).map(([label,items])=>`<section style="--rows:${Math.ceil(items.length/2)}">
       <div class="cap">${label}${items===actors?'<span id="ed-enemies"></span>':''}</div>
       <div class="ed-tools">${items.map(toolButton).join('')}</div>
     </section>`).join('')}
@@ -107,9 +118,9 @@ export class Editor{
     app.playtest=false;this.drag=null;this.modal=false;this.hadPad=null
     this.padDir='';this.padWait=0;this.cursor=null
     const tools=btn('New','ed-new','plus','slim')+btn('Open','ed-open','map','slim')+btn('Save','ed-save','save','slim')+btn('Playtest','ed-test','play','primary slim')
-    $('#screen').innerHTML=`${head('Mission editor','',tools)}
+    $('#screen').innerHTML=`${head(app.studio?'Ghost Studio':'Mission editor','',tools)}
       <div class="ed-body enters">
-        ${palette()}
+        ${palette(app.studio)}
         <section class="ed-workspace">
           ${mapTools()}
           <div class="chart-wrap"><div class="ed-window"><canvas id="ed-map" tabindex="-1" aria-label="Mission map, 160 m square"></canvas></div></div>
@@ -132,6 +143,7 @@ export class Editor{
       </div>
       <footer class="ed-footer" id="ed-hints"></footer>
       <div id="ed-modal" hidden></div>`
+    if(app.studio)$('#screen .back').remove()
     this.canvas=fieldName('map')
     this.frame=$('.ed-window')
     const chart=this.chart=new Chart(this.canvas,this.map)
@@ -178,7 +190,7 @@ export class Editor{
   back(){
     if(this.modal){this.close();return}
     if(this.drag){this.abortDrag();return}
-    if(this.draft){this.choose('select');return}
+    if(this.draft||this.app.studio){this.choose('select');return}
     this.rename();this.app.show('menu')
   }
   change(fn,retain=false){
@@ -213,8 +225,8 @@ export class Editor{
     this.draw()
   }
   snapshot(){
-    const ok=write('editorDraft',this.map)
-    const stored=this.app.library.some((o,i)=>i>0&&o.name===this.map.name&&JSON.stringify(o)===JSON.stringify(this.map))
+    const ok=write('editorDraft',this.map,editorFields)
+    const stored=this.app.library.some((o,i)=>i>0&&o.name===this.map.name&&editorJSON(o)===editorJSON(this.map))
     const el=fieldName('persist')
     el.classList.toggle('sea',stored)
     el.textContent=stored?'Saved in your mission list':ok?'Local draft · Save to play later':'Temporary draft · Export before closing'
@@ -373,6 +385,8 @@ export class Editor{
         c.fillStyle='#ff8a646b';c.beginPath();c.moveTo(x,y);c.arc(x,y,46,a-.82,a+.82);c.closePath();c.fill()
       }else if(ghost.k==='fir'||ghost.k==='bush'||ghost.k==='extract'){
         circle(cursor,ghost.k==='extract'?29:(ghost.k==='fir'?14:9)*ghost.s,GOLD,'#74aa7955')
+      }else if(ghost.k==='sign'){
+        circle(cursor,4*ghost.s,GOLD)
       }else if(d>=.3&&w>=.3){
         c.strokeStyle=GOLD;c.lineWidth=2;c.strokeRect(pixel(cursor.x)-w*3,pixel(cursor.z)-d*3,w*6,d*6)
       }
@@ -554,7 +568,7 @@ export class Editor{
     // Another tab may have changed a mission. Revalidate the library only
     // if storage differs from our already checked copies.
     try{
-      if(localStorage.getItem('ridgeline.maps')===JSON.stringify(this.app.library.slice(1)))return
+      if(localStorage.getItem('ridgeline.maps')===editorJSON(this.app.library.slice(1)))return
     }catch{}
     this.app.reloadMaps()
   }
@@ -582,15 +596,15 @@ export class Editor{
     }
     const maps=app.library.slice(1)
     const index=maps.findIndex(m=>m.name.toLowerCase()===this.map.name.toLowerCase())
-    if(mode==='ask'&&index>=0&&JSON.stringify(this.map)!==JSON.stringify(maps[index])){
+    if(mode==='ask'&&index>=0&&editorJSON(this.map)!==editorJSON(maps[index])){
       this.dialog('Update saved mission?',`<p>You already have a saved mission named <b>${esc(maps[index].name)}</b>.</p>
         <div class="row wrap">${btn('Save a copy','ed-save-copy','copy')+btn('Update mission','ed-overwrite','save','primary')}</div>`)
       return
     }
-    const saved=clone(this.map)
+    const saved=editableMap(this.map)
     if(index<0)maps.push(saved)
     else maps[index]=saved
-    if(!write('maps',maps)){toast('No browser storage available. Export a JSON file instead.');return}
+    if(!write('maps',maps,editorFields)){toast('No browser storage available. Export a JSON file instead.');return}
     app.library=[app.original,...maps]
     app.choice=app.library.indexOf(saved)
     this.snapshot()
@@ -610,7 +624,7 @@ export class Editor{
       }
       case 'ed-open':this.openList();break
       case 'ed-load':{
-        const m=clone(app.library[slot])
+        const m=editableMap(app.library[slot])
         if(!slot){delete m.teamRescue;m.name=uniqueName(m.name,app.library)}
         this.close();this.replace(m);break
       }
@@ -625,10 +639,10 @@ export class Editor{
       case 'ed-confirm-delete':{
         this.syncLibrary()
         const maps=app.library.slice(1),chosen=app.library[app.choice]
-        const i=maps.findIndex(o=>JSON.stringify(o)===JSON.stringify(this.removing))
+        const i=maps.findIndex(o=>editorJSON(o)===editorJSON(this.removing))
         if(i<0){toast('The saved copy has changed. Open the list again.');this.close();break}
         maps.splice(i,1)
-        if(!write('maps',maps)){toast('Could not update the mission list.');break}
+        if(!write('maps',maps,editorFields)){toast('Could not update the mission list.');break}
         app.library=[app.original,...maps]
         app.choice=Math.max(0,maps.indexOf(chosen)+1)
         this.close();this.openList();this.snapshot();break
@@ -638,7 +652,7 @@ export class Editor{
         this.rename()
         if(this.ready()){
           const name=this.map.name.replace(/[^\w.-]+/g,'-').replace(/^[.-]+|[.-]+$/g,'').toLowerCase()||'mission'
-          download('ghost-commander-'+name+'.json',JSON.stringify(this.map,null,2))
+          download('ghost-commander-'+name+'.json',editorJSON(this.map,2))
         }
         break
       }

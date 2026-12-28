@@ -1,18 +1,38 @@
-import {actors,at,checkMission,clamp,cleanMap,dist,edgeDist,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,types} from './world.js'
+import {actors,at,checkMission,clamp,cleanMap,dist,edgeDist,item,MAX_GUARDS,MAX_ITEMS,pos,round,singles,size,fieldTypes} from './world.js'
+
+// Keep authoring data on the corresponding object through moves, splices and
+// undo. Only editor files and browser storage see it, never the live mission.
+const extra=new WeakMap()
+export function editableMap(raw){
+  const map=cleanMap(raw)
+  function keep(src,dest){
+    const fields=extra.get(src)??Object.fromEntries(Object.entries(src).filter(([key])=>!Object.hasOwn(dest,key)))
+    if(Object.keys(fields).length)extra.set(dest,fields)
+  }
+  keep(raw,map)
+  map.items.forEach((o,i)=>{
+    keep(raw.items[i],o)
+    if(o.to)keep(raw.items[i].to,o.to)
+  })
+  map.roads.forEach((road,i)=>road.forEach((p,j)=>keep(raw.roads[i][j],p)))
+  return map
+}
+export const editorFields=(_,v)=>extra.has(v)?{...extra.get(v),...v}:v
+export const editorJSON=(map,indent)=>JSON.stringify(map,editorFields,indent)
 
 // A complete brush stroke or drag is a single, reversible edit. The live map
 // never sees a partial patrol or an unfinished trail with just one handle.
 export class MapEdits{
   constructor(map){
-    this.map=cleanMap(map)
+    this.map=editableMap(map)
     this.past=[]
     this.future=[]
   }
   change(fn){
-    const draft=cleanMap(this.map)
+    const draft=editableMap(this.map)
     const result=fn(draft)
-    const next=cleanMap(result?.version?result:draft)
-    if(JSON.stringify(next)===JSON.stringify(this.map))return false
+    const next=editableMap(result?.version?result:draft)
+    if(editorJSON(next)===editorJSON(this.map))return false
     this.past.push(this.map)
     if(this.past.length>50)this.past.shift()
     this.future=[]
@@ -100,7 +120,7 @@ export function place(map,kind,p,rotation=0,scale=1,to){
   if(singles.includes(kind)){Object.assign(at(map,kind),pos(p.x,p.z));return}
   if(map.items.length>=MAX_ITEMS)throw Error('Object limit reached. Remove something first.')
   if(actors.includes(kind)&&map.items.filter(o=>actors.includes(o.k)).length>=MAX_GUARDS)throw Error('Up to 20 guards per mission. Remove a guard first.')
-  if(!Object.hasOwn(types,kind)||kind==='road')throw Error('Choose an object to place.')
+  if(!Object.hasOwn(fieldTypes,kind)||kind==='road')throw Error('Choose an object to place.')
   const o=item(kind,p.x,p.z,rotation,scale)
   if(kind==='patrol'){
     if(!to||dist(p,to)<1)throw Error('Place the patrol endpoint at least 1 m from its start.')
@@ -149,5 +169,5 @@ export function insertBend(map,{line,segment},p){
 export function importMap(text){
   let raw
   try{raw=JSON.parse(text)}catch{throw Error('Choose a valid JSON file exported by Ghost Commander.')}
-  return cleanMap(raw)
+  return editableMap(raw)
 }

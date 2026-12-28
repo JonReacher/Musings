@@ -150,10 +150,14 @@ function planRoom(o,site,variant){
   return plan
 }
 export function planInteriors(map){
-  const rooms=map.rooms=map.items.filter(o=>['tent','iglesia','casa','bodega','posada'].includes(o.k))
+  const rooms=map.items.filter(o=>['tent','iglesia','casa','bodega','posada'].includes(o.k))
+  if(!rooms.length)return
+  // Derived geometry must stay out of version 1 files and co-op packets.
+  const enumerable=map.version!==1
+  Object.defineProperty(map,'rooms',{value:rooms,enumerable})
   for(const [i,o] of rooms.entries()){
-    const site=map.intel.find(a=>a.x===o.x&&Math.abs(a.z-o.z)<1.1)?.code
-    o.plan=planRoom(o,site,(i*3+1)%8)
+    const site=map.intel?.find(a=>a.x===o.x&&Math.abs(a.z-o.z)<1.1)?.code
+    Object.defineProperty(o,'plan',{value:planRoom(o,site,(i*3+1)%8),enumerable})
   }
   // Count northward on either side of Calle Real. A co-op callout like
   // "Casa 14" now identifies the same door in the field and on the map.
