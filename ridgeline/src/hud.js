@@ -1,6 +1,8 @@
 import {height,dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
 import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire} from './sim.js'
 import {KITS,ROLES,TOOLS,weaponFor,kitCode,scopeRadius} from './kits.js'
+import {braced} from './arsenal.js'
+import {contact} from './ballistics.js'
 import {toolPreview} from './equipment.js'
 import {MAX_HP,REVIVE_TIME,secondsLeft} from './combat.js'
 import {ALPHA,BRAVO,FOE,GOLD} from './cartography.js'
@@ -80,33 +82,276 @@ function binoculars(c,w,h,s,p,input,pad){
   }
   dot(c,x,y,2.3,'#091817');dot(c,x,y,1.35,tint)
   tag(c,x,y+r*.29,p.zoom+'×    /    '+Math.round(range)+' M',tint,18)
-  if(target)tag(c,x,y-r*.36,target.hit.tagged?'TAGGED':'GUARD IN SIGHT',amber,16)
+  if(target)tag(c,x,y-r*.36,(target.hit.tagged?'TAGGED':'GUARD')+'  /  '+weaponFor(target.hit).name.toUpperCase(),amber,16)
   c.restore()
   tag(c,x,h-43,pad?'[LT]  ZOOM     [RT]  TAG     [B]  STOW':'[WHEEL]  ZOOM     [CLICK]  TAG     [B]  STOW',mint,16)
 }
-function sniperSight(c,w,h,s,p,input){
-  const x=w/2,y=h/2,r=scopeRadius(w,h)
-  const range=acquire(s,p,input.yaw,input.pitch)?.d??aimRay(s.world,p,input.yaw,input.pitch,145).range
-  c.save()
-  c.beginPath();c.rect(0,0,w,h);c.arc(x,y,r,0,TAU);c.fillStyle='#050807';c.fill('evenodd')
-  c.beginPath();c.arc(x,y,r,0,TAU);c.clip()
-  const rim=c.createRadialGradient(x,y,r*.68,x,y,r)
-  rim.addColorStop(0,'#05100a00');rim.addColorStop(.91,'#05110a66');rim.addColorStop(1,'#111c19fa')
-  rect(c,0,0,w,h,rim)
-  const ink='#080d0df1'
-  for(const dir of [-1,1]){
-    line(c,x+dir*r,y,x+dir*r*.42,y,ink,4)
-    line(c,x+dir*r*.42,y,x+dir*5,y,ink,1.25)
-    line(c,x,y+dir*r,x,y+dir*5,ink,1.3)
-    for(let n=1;n<=6;n++){
-      const offset=dir*n*r*.053,len=n%2?3:6
-      line(c,x+offset,y-len,x+offset,y+len,ink,1.4)
-      line(c,x-len,y+offset,x+len,y+offset,ink,1.4)
+// All reticles share the actual firing ray. Recoil changes eye relief at
+// the edge of the glass, never the placement of the illuminated aiming mark.
+function illuminated(c,width){
+  c.lineWidth=width+2;c.strokeStyle='#3a0d00c9';c.stroke()
+  c.shadowBlur=3;c.shadowColor='#ff321a';c.strokeStyle='#ff5534';c.lineWidth=width;c.stroke()
+  c.shadowBlur=0;c.shadowColor='transparent'
+}
+function emitter(c,r){
+  dot(c,0,0,2.1*r,'#ff210437')
+  dot(c,0,0,r+.9,'#4e0b05c9')
+  dot(c,0,0,r,'#ff4827')
+  dot(c,0,0,r*.46,'#ffdeb0')
+}
+function etched(c,gun,r,blend){
+  const id=gun.slots.optic,acog=gun.sight.style==='chevron',elcan=id==='elcan'
+  const mgo=id==='mgo',razor=id==='razor',atacr=id==='atacr',pmii=id==='pmii'
+  const tree=pmii||atacr,precision=tree||id==='mk5'
+  const ink='#050909',step=r*.056*(precision&&gun.sight.low>1?.7+.3*blend:1)
+  const mark=(x,y,u,v)=>{c.moveTo(x*step,y*step);c.lineTo(u*step,v*step)}
+  const etch=width=>{
+    c.lineWidth=width+1.65;c.strokeStyle='#faffed87';c.stroke()
+    c.lineWidth=width;c.strokeStyle=ink;c.stroke()
+  }
+  const label=(x,y,n)=>{
+    c.font='bold '+font(clamp(r*.036,13,16),true);c.textBaseline='middle';c.textAlign='center'
+    c.lineWidth=2.4;c.strokeStyle='#faffefc7';c.fillStyle=ink
+    c.strokeText(n,x*step,y*step);c.fillText(n,x*step,y*step)
+  }
+  const litRing=(radius,from,to,width)=>{
+    c.beginPath();c.arc(0,0,radius*step,from*PI,to*PI);illuminated(c,width)
+  }
+  const post=precision?9:razor?3.8:elcan?6:mgo?7:4
+  const edge=r/step
+  c.beginPath()
+  for(const s of [-1,1]){
+    mark(s*post,0,s*edge,0)
+    if(precision||elcan||s>0)mark(0,s*10,0,s*edge)
+  }
+  etch(clamp(r*(precision?.009:.017),3.2,7))
+  c.beginPath()
+  const gap=razor?2:mgo?1.45:acog?1.15:atacr?1.1:.38
+  for(const s of [-1,1]){
+    mark(s*gap,0,s*post,0)
+    if(precision||elcan||s>0)mark(0,s*gap,0,s*10)
+  }
+  etch(1.35)
+  // Keep the short end of a variable-power combat optic uncluttered.
+  c.globalAlpha=gun.sight.low===1?blend:1
+  c.beginPath()
+  if(precision){
+    for(const s of [-1,1])for(let n=1;n<=16;n++){
+      if(n/2<gap||n%2&&step<12)continue
+      const tick=s*n/2,size=n%2?.13:n%4?.25:.4
+      mark(tick,-size,tick,size);mark(-size,tick,size,tick)
+    }
+    if(tree)for(let n=2;n<=8;n++)for(const s of [-1,1]){
+      if(step<9&&n%2)continue
+      if(pmii&&!(n%2))mark(s*.55,n,s*n,n)
+      for(let j=1;j<n;j++){
+        const size=pmii&&!(n%2)?.23:j%2?.09:.15
+        mark(s*j,n-size,s*j,n+size)
+      }
+    }
+  }else if(elcan){
+    // Specter-style cross with a separate stepped range scale.
+    for(const s of [-1,1])for(let n=1;n<6;n++)mark(s*n,-.26,s*n,.26)
+    for(let n=1;n<=8;n++){
+      const size=n%2?.26:.51
+      mark(-size,n,size,n)
+    }
+    mark(-9,6,-4,6)
+    for(let n=0;n<5;n++)mark(-9+n,3.6+.36*n,-8.24+n,3.6+.36*n)
+  }else if(razor){
+    for(let n=3;n<9;n++)mark(-.36,n,.36,n)
+  }else{
+    // Chevron and machine-gun optics use a tapering ladder. The MGO
+    // carries additional lateral references and a wider center opening.
+    if(mgo)for(const s of [-1,1])for(let n=2;n<7;n++)mark(s*n,-.3,s*n,.3)
+    for(let n=mgo?2:3;n<=8;n++){
+      const y=mgo?n:2+(n-3)*1.28,end=(mgo?2.5:1.7)-n*(mgo?.225:.15)
+      mark(-end,y,end,y)
+      if(mgo)for(const side of [-1,1])mark(side*(end+.5),y,side*(end+.5),y+.24)
     }
   }
-  dot(c,x,y,2.5,ink);dot(c,x,y,1.55,'#ff6f40')
-  tag(c,x,y+r*.59,range>=145?'145+ M':Math.round(range)+' M',mint,15)
+  etch(pmii?1.24:1.55)
+  if(c.globalAlpha>.5){
+    const small=step<9
+    for(let n=small||acog||razor?4:2;n<=8;n+=small?4:2){
+      const x=(tree?n+.78:mgo?3.4:acog?2.1:1.16)+(small?.6:0)
+      label(x,acog?2+(n-3)*1.28:n,n)
+    }
+    if(elcan){label(-8.75,2.7,3);label(-4.6,4,7)}
+    if(pmii&&!small)for(const s of [-1,1])for(const n of [4,8])label(s*n,-1,n)
+  }
+  c.globalAlpha=1
+  if(acog){
+    c.beginPath();mark(-.79,.58,0,.06);mark(0,.06,.79,.58);mark(0,.92,0,1.57)
+    illuminated(c,clamp(step*.2,2.8,4.8))
+    emitter(c,1.21)
+  }else{
+    if(mgo)litRing(.99,.66,2.34,clamp(step*.25,3.4,5))
+    if(razor)litRing(1.52,.78,2.22,clamp(step*.25,3.8,6))
+    if(atacr)for(let i=0;i<4;i++)litRing(.84,.5*i+.07,.5*i+.43,clamp(step*.17,2.5,4))
+    emitter(c,elcan?2.54:precision?1.76:2.1)
+  }
+}
+export function scopeSight(c,w,h,gun,view,pad,distance){
+  const x=w/2,y=h/2,r=scopeRadius(w,h),kick=view.recoil||0
+  const glass=r*(.984-.019*kick)
+  c.save();c.translate(x,y)
+  c.beginPath();c.rect(-x,-y,w,h);c.moveTo(glass,0);c.arc(0,0,glass,0,TAU)
+  c.fillStyle='#030705';c.fill('evenodd')
+  const steel=c.createLinearGradient(0,-r,0,r)
+  for(const [t,col] of [[0,'#4c5853'],[.26,'#17211f'],[.6,'#0a1110'],[1,'#313937']])steel.addColorStop(t,col)
+  for(const [radius,width,color] of [[r+1,3,steel],[r-2,1,'#40565166'],[glass-1,2,steel]]){
+    c.beginPath();c.arc(0,0,radius,0,TAU);c.strokeStyle=color;c.lineWidth=width;c.stroke()
+  }
+  c.beginPath();c.arc(0,0,glass,0,TAU);c.clip()
+  const rim=c.createRadialGradient(0,-kick*r*.065,r*.46,0,0,glass)
+  for(const [t,col] of [[0,'#071f2200'],[.54,'#06182116'],[.84,'#0621204b'],[.96,'#010b0da7'],[1,'#030808fe']])rim.addColorStop(t,col)
+  rect(c,-r,-r,2*r,2*r,rim)
+  c.beginPath();c.arc(0,0,glass-5,1.14*PI,1.69*PI);c.strokeStyle='#bbfaff24';c.lineWidth=1.5;c.stroke()
+  if(gun.sight.flip)reflex(c,0,0,h,gun,true)
+  else etched(c,gun,r,view.powerBlend)
+  const yRead=r*(pad&&h<610?-.61:.61),range=distance>=145?'145+ M':Math.round(distance)+' M'
+  const power=(gun.sight.flip?gun.power:view.power)+'×',hint=gun.sight.low?(pad?'LT + ↑':r<240?'N':'N / WHEEL'):''
+  const wide=r>=270,sz=wide?15:14
+  const label=power+'   /   '+range
+  c.font=font(sz,true)
+  const labelW=c.measureText(label).width+20,keyW=hint?c.measureText(hint).width+15:0,start=-(labelW+keyW)/2
+  rect(c,start,yRead-13,labelW,26,'#061411ed')
+  text(c,start+labelW/2,yRead,label,mint,sz,'center',true)
+  if(hint){
+    rect(c,start+labelW,yRead-13,keyW,26,'#c6dccfed')
+    text(c,start+labelW+keyW/2,yRead,hint,'#0b1612',sz,'center',true)
+  }
   c.restore()
+}
+// Query the same cover, terrain and bodies as the shot. Reuse the result
+// for the range display and let the beam disappear when it hits only sky.
+function sightDistance(s,p,input){
+  const from={x:p.x,z:p.z,y:height(p.x,p.z)+eye(p)}
+  const reach=145*Math.cos(input.pitch)
+  const to={x:p.x+Math.sin(input.yaw)*reach,z:p.z-Math.cos(input.yaw)*reach,y:from.y+Math.sin(input.pitch)*145}
+  return Math.min(1,contact(s.world,from,to,s.units,0,false,p).t)*145
+}
+export function railLight(c,x,y,view,gun,distance){
+  if(distance>=60)return
+  if(gun.light&&distance<23){
+    const reach=clamp(1-distance/23,0,1)
+    const r=y*clamp(.53/Math.tan(view.camera.fov*PI/360),.55,2)
+    const beam=c.createRadialGradient(x,y,0,x,y,r)
+    for(const [t,col] of [[0,'#fffbd6b0'],[.26,'#fffbd670'],[.37,'#fcf7d638'],[.57,'#e9eef31e'],[.94,'#f1f4ff08'],[1,'#f1f4ff00']])beam.addColorStop(t,col)
+    c.globalAlpha=.43*reach
+    rect(c,x-r,y-r,2*r,2*r,beam)
+    c.globalAlpha=1
+  }
+  if(gun.laser&&view.aim<.92){
+    const size=1.7+1.8*clamp(1-distance/20,0,1)
+    c.save()
+    c.globalAlpha=Math.min(1,(60-distance)/16)*(1-view.aim)
+    c.shadowBlur=8;c.shadowColor=gun.laser
+    dot(c,x,y,size*2,gun.laser+'74');dot(c,x,y,size,gun.laser)
+    dot(c,x,y,1.05,'#fffcd6')
+    c.restore()
+  }
+}
+export function reflex(c,mx,my,h,gun,magnified=false){
+  const ring=gun.sight.style==='ring',split=gun.slots.optic==='romeo'
+  c.save();c.translate(mx,my)
+  if(ring){
+    const r=clamp(h*.019,11,22)*(magnified?2.15:1)
+    c.beginPath()
+    if(!split)c.arc(0,0,r,0,TAU)
+    for(let n=0;n<4;n++){
+      c.rotate(PI/2)
+      if(split){
+        c.moveTo(Math.cos(.13)*r,Math.sin(.13)*r)
+        c.arc(0,0,r,.13,PI/2-.13)
+      }else{
+        c.moveTo(r-1.6,0);c.lineTo(r+(magnified?7:4),0)
+      }
+    }
+    illuminated(c,magnified?1.95:1.45)
+    if(split)for(const y of [.42,.7])dot(c,0,r*y,1.04,'#ff5f38')
+  }
+  // The physical dot can shrink below one pixel at a low render scale.
+  // Draw its central light on the full-DPI canvas only while inside the lens.
+  emitter(c,(ring?1.63:2.05)*(magnified?1.38:1))
+  c.restore()
+}
+export function crosshair(c,x,y,gun,p,view,laser){
+  const spread=(p.aim?gun.ads:gun.spread)*(p.crouch?.64:1)*braced(gun,p)*(p.moving>2?gun.motionSpread:1)
+  const projected=y*Math.tan(spread)/Math.tan(view.camera.fov*PI/360)
+  const gap=clamp(2.25+projected,gun.pellets?17:4.5,gun.pellets?48:21)+view.kick*11
+  c.save();c.translate(x,y);c.globalAlpha=1-view.aim
+  c.beginPath()
+  for(let i=0;i<4;i++){
+    c.rotate(PI/2)
+    if(gun.pellets){
+      c.moveTo(gap*Math.cos(.48),-gap*Math.sin(.48))
+      c.arc(0,0,gap,-.48,.48)
+    }else{
+      c.moveTo(gap,0);c.lineTo(gap+8,0)
+    }
+  }
+  c.lineWidth=3;c.strokeStyle='#07100e90';c.stroke()
+  c.lineWidth=1.4;c.strokeStyle=white;c.stroke()
+  if(!laser)dot(c,0,0,1.4,white)
+  c.restore()
+}
+function weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner){
+  const width=compact?218:248,l=right-width,r=right-12,x=l+12
+  // Compensate for the extra scale applied to fit both cards in portrait.
+  const body=corner<.9?16:14
+  const low=p.ammo<=Math.ceil(gun.mag*.25),other=weaponFor(p,true)
+  const ink='#b0bbb658',ammo=low?FOE:white
+  const base=c.createLinearGradient(l,0,right,0)
+  base.addColorStop(0,'#0d1918c7');base.addColorStop(1,'#06110fdb')
+  rect(c,l,h-201,width,134,base)
+  rect(c,l,h-201,3,62,col)
+  const fit=(left,y,str,color,size,space)=>{
+    c.fillStyle=color;c.font=font(size);c.textBaseline='middle';c.textAlign='left'
+    c.fillText(str,left,y,space)
+  }
+  const role=compact?kitCode(p):ROLES[kit.role].name.toUpperCase()
+  const mode=gun.mode.toUpperCase()+' · '+gun.caliber.toUpperCase()
+  const suppressed=gun.suppressed?'SUPPRESSED':''
+  text(c,r,h-186,suppressed,light,body-1,'right')
+  const headerSpace=r-x-c.measureText(suppressed).width-6,header=role+' / '+mode
+  c.font=font(body)
+  fit(x,h-186,c.measureText(header).width>headerSpace?mode:header,col,body,headerSpace)
+  const reserve='/ '+p.reserve
+  text(c,r,h-154,reserve,light,18,'right')
+  const magX=r-c.measureText(reserve).width-5
+  const count=String(p.ammo).padStart(2,'0')
+  text(c,magX,h-161,count,ammo,39,'right')
+  fit(x,h-162,gun.name.toUpperCase(),white,22,magX-x-c.measureText(count).width-9)
+  rect(c,x,h-142,r-x,2,ink)
+  const progress=p.reload?1-p.reload/gun.reload:p.ammo/gun.mag
+  rect(c,x,h-142,(r-x)*clamp(progress,0,1),2,p.reload?GOLD:low?FOE:col)
+  const accessory=braced(gun,p)<1?'BRACED':gun.light&&gun.laser?'LIGHT + LASER':gun.laser?'LASER':gun.light?'LIGHT':''
+  text(c,r,h-129,accessory,mint,body-1,'right')
+  const room=r-x-c.measureText(accessory).width-6
+  const power=gun.power>1?' · '+view.power+'×':''
+  const hint=gun.sight.flip&&!pad&&!view.scoped&&view.aim>.95?' [N]':''
+  const sight=gun.sight.name.toUpperCase()+power+hint
+  c.font=font(body)
+  const status=p.reload?'RELOADING':low&&!tool?p.reserve?'RELOAD  ['+(pad?'X':'R')+']':'NO RESERVE':
+    c.measureText(sight).width>room?sight.slice(sight.indexOf(' ')+1):sight
+  fit(x,h-129,status,p.reload?GOLD:low&&!tool?FOE:light,body,room)
+  rect(c,l,h-117,width,50,'#14282491')
+  const row=(y,key,label,value,color)=>{
+    const keyW=pad?46:23
+    rect(c,x,y-8,keyW,16,'#a6c5b626')
+    text(c,x+keyW/2,y,key,white,corner<.9?15:12,'center',corner>=.9)
+    text(c,r,y,value,color,compact?body:13,'right',!compact)
+    fit(x+keyW+7,y,label,color,body,r-x-keyW-13-c.measureText(value).width)
+  }
+  row(h-104,tool?'—':pad?'LT + Y':'Y',(tool?'':compact?'SWAP ':'SWAP   ')+other.name.toUpperCase(),
+    p.stowed+'/'+p.spare,tool?light:p.stowed||p.spare?white:FOE)
+  row(h-80,tool?pad?'B':'X':pad?'HOLD X':'X',TOOLS[kit.tool].name.toUpperCase(),
+    (p.toolCool>0?p.toolCool.toFixed(1)+'s  ':'')+'×'+p.charges,tool?GOLD:p.charges?col:light)
+  const stance=p.vault?'VAULT':p.melee?'KNIFE':p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND'
+  text(c,right,h-51,stance+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
+  for(let j=0;j<10;j++)rect(c,right-141+j*14.4,h-35,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:ink)
 }
 function toolSight(c,app,p,mx,my,h,scale){
   const {view,sim,input,pad}=app,kit=KITS[p.kit]
@@ -312,8 +557,9 @@ function padOrders(c,app,mx,h,accent){
   const hints=[['LB','Orders']]
   if(armed&&aiming)hints.push(['Hold LS','Clear IDs'])
   else if(!narrow)hints.push(['LT + LS','ID'])
-  if(!narrow&&mx>=565)hints.push([markKey,'Mark'],['Hold ↑','Optics'])
-  hints.push(['View','Map'],staged?['Hold Y','Execute · '+staged]:['Y','Switch'])
+  if(!narrow&&mx>=565&&!aiming)hints.push([markKey,'Mark'],['Hold ↑','Optics'])
+  hints.push(['View','Map'])
+  if(!aiming)hints.push(staged?['Hold Y','Execute · '+staged]:['Y','Switch'])
   if(narrow&&armed&&aiming)hints.shift()
   let left=mx
   for(const [button,desc] of hints){
@@ -423,6 +669,10 @@ export class HUD {
       diamond(c,x,y,7,colour);text(c,x,y-21,caption,colour,15,'center',false,true)
     }
     if(!wheel){
+      const raised=p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&!p.reload&&!p.sprinting
+      const rail=raised&&(gun.light||gun.laser)
+      const range=rail||view.scoped?sightDistance(s,p,input):145
+      if(rail)railLight(c,mx,my,view,gun,range)
       if(view.aim<.55&&!tool)drawWaypoints(c,s,project,side,group,w,h)
       if(distance>3.35)mark(objective,Math.round(distance)+' M',s.saved?ALPHA:GOLD,s.saved?2.35:3.4,true)
       if(s.saved&&dist2(p,s.prisoner)>16)mark(s.prisoner,s.escort==null?'WAITING':'ESCORT',GOLD,2.4,true)
@@ -456,16 +706,10 @@ export class HUD {
       for(const [j,ping] of s.pings.entries())if(ping&&ping.id===null)mark(ping,leaders[j].toUpperCase()+' · '+ping.kind.toUpperCase(),ping.kind==='danger'?FOE:j===0?ALPHA:BRAVO,1.65,true)
       if(!s.saved&&s.time<1.7&&distance<=3.35)mark(s.prisoner,'PRISONER',GOLD)
       if(p.hit>0)arcAlert(c,mx,my,diff(p.hurtAngle,input.yaw),84,clamp(p.hit*3,0,1))
-      if(p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped){
-        c.globalAlpha=1-view.aim
-        const gap=5+view.kick*11+(p.moving>0?3:0)
-        for(let i=0;i<4;i++){
-          const x=Math.cos(i*PI/2),y=Math.sin(i*PI/2)
-          for(const [thick,color] of [[3,'#07100e90'],[1.4,white]])line(c,mx+x*gap,my+y*gap,mx+x*(gap+8),my+y*(gap+8),color,thick)
-        }
-        dot(c,mx,my,1.4,white);c.globalAlpha=1
-      }
-      if(view.scoped)sniperSight(c,w,h,s,p,input)
+      if(p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&view.aim<.9&&!view.scoped)
+        crosshair(c,mx,my,gun,p,view,raised&&gun.laser&&range<54)
+      if(view.scoped)scopeSight(c,w,h,gun,view,pad,range)
+      else if(raised&&view.aim>.95&&view.gun.userData.red?.visible)reflex(c,mx,my,h,gun)
       if(p.zoom)binoculars(c,w,h,s,p,input,pad)
       if(tool)toolSight(c,this.app,p,mx,my,h,scale)
       if(this.hit>0&&!p.zoom){
@@ -520,14 +764,18 @@ export class HUD {
         if(s.squads[side].some(a=>a.hp>0))tag(c,mx,my+70,(pad?'[Y]':'[Z]')+'  SWITCH SOLDIER',mint,19)
       }
     }
+    // Keep both corner readouts separated on narrow portrait displays.
+    const corner=clamp((w-2*left-8)/430,.7,1)
     if(!wheel||w>1220){
+      c.save();c.translate(left*(1-corner),h*(1-corner));c.scale(corner,corner)
       const squad=s.squads[side],orders=s.teams[side]
       const commands=pad&&!wheel&&!tool&&!p.zoom&&p.hp>0&&!this.app.waiting
       const heading=(commands&&compact?'':p.name.toUpperCase()+' / ')+groups[group].toUpperCase()
       text(c,left,h-167,heading,col,18,'left',false,true)
       if(commands){
         const verb=holdOrder(s,side,group)==='follow'?'REGROUP':'HOLD'
-        text(c,left+(compact?212:254),h-167,'↑ FIRE RULE   ↓ '+verb,white,compact?13:14,'right',false,true)
+        const up=gun.sight.low&&input.aiming()?'↑ POWER':'↑ FIRE RULE'
+        text(c,left+(compact?212:254),h-167,up+'   ↓ '+verb,white,compact?13:14,'right',false,true)
         const select=settings.cyclePairs?'← →   CYCLE PAIRS':group?'SAME SIDE AGAIN FOR ALL':'← →   SELECT PAIR'
         text(c,left+3,h-15,select,light,13,'left',true,true)
       }
@@ -541,23 +789,12 @@ export class HUD {
         c.globalAlpha=clamp(entry.life*2,0,1)
         text(c,left,h-(net?.connected?224:196)-(this.log.length-1-j)*23,entry.text,white,18,'left',false,true)
       })
-      c.globalAlpha=1
+      c.restore()
     }
     if(wheel||p.zoom||p.hp<=0)return
-    const low=p.ammo<=Math.ceil(gun.mag*.25),ammo=low?FOE:white
-    const equipment=TOOLS[kit.tool].name.toUpperCase()
-    const cooldown=p.toolCool>0?'  '+p.toolCool.toFixed(1)+'s':''
-    text(c,right,h-185,ROLES[kit.role].name.toUpperCase()+'  /  '+gun.name.toUpperCase(),white,16,'right',false,true)
-    const shortcut=tool?'':pad?'[ HOLD X ]  ':'[ X ]  '
-    text(c,right,h-162,shortcut+equipment+' ×'+p.charges+cooldown,tool?GOLD:p.charges?col:light,15,'right',false,true)
-    text(c,right-58,h-92,String(p.ammo).padStart(2,'0'),ammo,52,'right',false,true)
-    text(c,right,h-82,'/ '+p.reserve,light,23,'right',false,true)
-    if(p.reload>0){
-      text(c,right,h-138,'RELOADING',GOLD,16,'right',false,true)
-      rect(c,right-130,h-125,130,3,'#b0bbb658');rect(c,right-130,h-125,130*(1-p.reload/gun.reload),3,GOLD)
-    }else if(low&&!tool)text(c,right,h-134,p.reserve?'RELOAD  ['+(pad?'X':'R')+']':'NO RESERVE',FOE,16,'right',false,true)
-    text(c,right,h-51,(p.vault?'VAULT':p.melee?'KNIFE':p.crouch?'CROUCH':p.sprinting?'SPRINT':p.moving>.5?'WALK':'STAND')+'  ·  '+Math.round(p.hp)+' HP',p.hp>20?white:FOE,16,'right',false,true)
-    for(let j=0;j<10;j++)rect(c,right-141+j*14.4,h-35,12.5,4,p.hp>j*MAX_HP/10?p.hp>20?col:FOE:'#b0bbb658')
+    c.save();c.translate(right*(1-corner),h*(1-corner));c.scale(corner,corner)
+    weaponPanel(c,right,h,compact,p,kit,gun,tool,pad,col,view,corner)
+    c.restore()
     if(tool)return
     if(pad&&w>680&&!knife&&!p.melee&&!p.vault&&!treating&&!this.app.waiting)padOrders(c,this.app,mx,h,col)
     else if(!pad&&w>835){

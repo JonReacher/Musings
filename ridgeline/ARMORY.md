@@ -1,0 +1,181 @@
+# Ghost Commander armory
+
+[Squad field guide](SQUAD_SETUP.md) · [Field controls](README.md#controls) · [Xbox guide](XBOX_COMMANDS.md#squad-and-armory)
+
+Open **Squad & armory**, select a soldier and press **W** or Xbox **RT**. Each role has eight primaries. All four roles share six sidearms. Every compatible option is available from the start.
+
+## Build a loadout
+
+1. **Choose the firearm.** On **Primary**, open **Weapon**. Hover or use ↑ ↓ to preview a model. Click its row, press **Enter** or press Xbox **A** to equip it before changing slots.
+2. **Try a complete build.** On a Rifleman’s M4A1, choose **Presets → Field patrol**. Open **Inspect & flip** and press **N** or **D-pad up** to swing the G33 magnifier aside. Select **Test fire** to see the sight picture and try a few rounds. Back returns to inspection.
+3. **Fine-tune the build.** Choose a slot, compare its options and equip the one you want. Only slots with alternatives appear. A green check marks the equipped item. **Preview only** leaves the soldier’s saved build intact.
+4. **Choose a sidearm.** Switch to **Sidearm** and repeat. Return to Squad setup to edit another soldier. **Apply to all** copies the role, specialty, both weapons, fittings and finishes to all five soldiers.
+
+**Gear** opens on the selected soldier’s role equipment. Inspect the [seven kits](SQUAD_SETUP.md#seven-kits), the squad’s OKC-3S knife and the patrols’ 6Kh5. The equipment image in Squad setup also opens this tab. Assign gear by changing role or Engineer specialty in Squad setup. **Enemy intel** is a separate read-only collection of six patrol firearms.
+
+## Armory controls
+
+| Action | Mouse and keyboard | Xbox |
+| --- | --- | --- |
+| Open from Squad setup | Armory or W | RT |
+| Change tab | Click a tab or Q / E | LB / RB |
+| Choose weapon, slot or presets | Click a slot or ← → | D-pad or left stick ← → |
+| Browse items | ↑ ↓ or rack arrows, hover on weapons and parts | D-pad or left stick ↑ ↓ |
+| Equip a preview | Click the item, click Equip or press Enter | A |
+| Save the equipped build in Presets | Save equipped or S | Click left stick |
+| Remove a personal build in Presets | Remove or Delete, then confirm | Press View twice |
+| Undo an equipment edit | Ctrl+Z | Y |
+| Open or close full inspection | F | X |
+| Test the current primary or sidearm preview | T | A in full inspection |
+| Rotate | Drag or use arrows in full inspection | Right stick |
+| Pan | Shift-drag or Shift + arrows in full inspection | Left stick in full inspection |
+| Zoom out / in | Scroll or − / + | LT / RT |
+| Reset the camera | Double-click the model or press R | Click right stick |
+| View a selected part alone or on the weapon in full inspection | V or View part | D-pad down |
+| Flip a G33 or 3X-C in full inspection | N or Flip magnifier | D-pad up |
+| Deploy or fold a bipod in full inspection | B or Deploy bipod | Click left stick |
+| Back one screen | Esc | B |
+
+On a touch screen, drag to rotate and use two fingers to pan or pinch to zoom. Inspection changes only your view. In a co-op lobby, browsing leaves Ready intact. Equipping a change sends the new build to your partner and clears Ready. See [saving and co-op](SQUAD_SETUP.md#saving-and-co-op).
+
+## Test fire
+
+Press **T** while browsing or inspecting a primary or sidearm. On Xbox, press **X** to inspect and then **A** to test it. You can try a highlighted build before equipping it. If a fitting is shown on its own, return it to the weapon first.
+
+The bench holds the aim on the centre of the card. The range uses the mission’s sight picture, fire modes, dispersion, reloads and weapon sounds. Reserve ammunition is unlimited. Changing targets or pressing **New card** clears the paper and repeats the same spread sequence, so you can compare groups after changing one fitting. **On paper** counts shots that hit the card. Each shotgun shell counts once even when several pellets leave marks.
+
+| Range action | Mouse and keyboard | Xbox |
+| --- | --- | --- |
+| Fire | Left click or Space | RT |
+| Aim through the sight | Hold right mouse or toggle with A | Hold LT |
+| Move the target between 8, 25 and 75 m | ← / → or select the distance | D-pad left / right |
+| Change optic power | N or scroll | D-pad up |
+| Crouch or brace a bipod | C | Click left stick |
+| Reload | R | X |
+| New card | G | Y |
+| Return to the previous preview | Esc or T | B |
+
+On touch screens, tap **Aim** to toggle the sight and hold **Fire** to shoot. The range never changes mission ammunition, the saved squad or lobby readiness. **Gear** and **Enemy intel** are for inspection only.
+
+## Weapon roster
+
+The first firearm in each row is standard issue. The Engineer’s four specialties share the same primary choices.
+
+| Collection | Standard issue | Other choices |
+| --- | --- | --- |
+| Rifleman | **M4A1** | Mk 18 CQBR, HK416 A5, M16A4, Mk 17 SCAR-H, M7, CZ BREN 2, Steyr AUG A3 |
+| Support | **M249 Para** | M240B, Mk 46 Mod 1, Mk 48 Mod 1, M27 IAR, M250, HK MG5, Negev NG7 |
+| Recon | **Mk 13 Mod 7** | Mk 22 MRAD, L115A3, Mk 12 Mod 1, M110 SASS, Mk 20 SSR, Mk 14 EBR, Barrett M107A1 |
+| Engineer | **HK MP7A2** | HK MP5A5, HK MP5SD6, HK UMP45, FN P90, B&T APC9K, Benelli M1014, MCX Rattler |
+| Sidearm | **M17** | Mk 27 Mod 2, Beretta M9A3, HK Mk 23, FN Five-seveN, Mk 25 P226 |
+
+### How they play
+
+- **Rifleman** starts with a suppressed M4A1. The Mk 18 CQBR comes up faster. The M16A4 fires a three-round burst per press. The Mk 17 SCAR-H trades magazine capacity for higher damage per hit.
+- **Support** gets the widest suppression radius with the M240B. Choose the magazine-fed M27 IAR for quicker reloads and tighter aimed fire, or fit the M249 Para with a 200-round box.
+- **Recon** can choose a bolt-action rifle or a semi-automatic model. The Mk 12 Mod 1 allows quick follow-up shots. The Barrett M107A1 has the highest single-projectile damage and the slowest handling in the collection.
+- **Engineer** can choose a compact firearm or the Benelli M1014. The shotgun fires eight pellets per shell. Reloads add one shell at a time, and firing interrupts the reload once at least one shell is in the tube.
+- **Sidearms** have their own loaded rounds and reserves. The FN Five-seveN carries 20 rounds as issued. The HK Mk 23 comes with a suppressor. A weapon swap interrupts a reload and preserves the ammunition already loaded.
+
+## Attachments and finishes
+
+Compatibility depends on the firearm. For example, the HK MP5SD6 keeps its integral suppressor and the Benelli M1014 keeps its seven-shell tube.
+
+| Slot | Choices in the player catalog | What changes in play |
+| --- | ---: | --- |
+| Optic | 18 | Reticle, field of view, magnification and aim speed. The count includes iron sights and two flip magnifier packages. |
+| Muzzle | 20 | Brakes reduce recoil and increase noise. Suppressors reduce the sound radius and flash. This count includes the standard muzzle and the fixed integral suppressor. |
+| Underbarrel | 6 | A finger stop quickens aim, grips improve control and a bipod steadies a stationary crouch. Includes the standard handguard. |
+| Accessory | 9 | Lasers tighten hip fire. Lights improve handling and illuminate nearby surfaces. Some units combine both. Includes a clear rail. |
+| Magazine or belt box | 4 | Standard capacity, pull tab, extended magazine or larger belt box. A pull tab speeds reloads. Larger loads take longer to reload and slow handling. |
+| Finish | 8 | Factory, Graphite, Flat dark earth, Ranger green, Alpine, Burnt bronze, Woodland and Desert. Finish changes appearance only. |
+
+The counts describe catalog entries across the player roster. A single firearm offers a compatible subset. Optic packages count once, including **EOTech EXPS3 + G33** and **Aimpoint T-2 + 3X-C**. Each switches between 1× and 3× on Rifleman and Support primaries.
+
+<details>
+<summary>Browse the attachment families</summary>
+
+The Armory filters this list for the current platform. Parts in a paired optic share a slot. Use the comparison bars on the actual build to see how a choice affects the weapon in the mission.
+
+| Slot | Choices |
+| --- | --- |
+| Close sights | Aimpoint CompM4 and Micro T-2, EOTech EXPS3, Trijicon MRO, SIG ROMEO4T |
+| Flip magnifiers | EOTech EXPS3 with G33, Aimpoint Micro T-2 with 3X-C |
+| Prism optics | Trijicon ACOG and MGO, ELCAN SpecterDR |
+| Variable optics | Vortex Razor HD, Nightforce ATACR, Leupold Mark 5HD, Schmidt & Bender PM II |
+| Pistol sights | Irons, Trijicon RMR, Aimpoint ACRO P-2, Leupold DeltaPoint Pro |
+| Patrol optics | The SVD carries its own PSO-1 |
+| Open muzzle devices | Flash hider, muzzle brake, SureFire WARCOMP, Barrett brake |
+| Rifle suppressors | SOCOM556-RC2, SOCOM762-RC2, SIG SLX, KAC NT4, TBAC Ultra 9, TBAC 338 Ultra, Barrett QDL |
+| Compact and pistol suppressors | B&T QD, B&T Rotex-II, B&T P90 QD, SIG SLH, AAC Ti-RANT 45, SilencerCo Omega 9K, KAC Mk 23. The MP5SD6 has an integral suppressor. |
+| Fore-end | Arisaka Finger Stop, Magpul AFG-2, BCM Gunfighter, KAC Vertical Grip, folding bipod |
+| Long-gun rail | AN/PEQ-15, L3Harris NGAL, B.E. Meyers MAWL, SureFire Scout Light |
+| Pistol rail | SureFire X300U and X400V, Streamlight TLR-8, Insight LAM |
+| Ammunition | Issued capacity, quick pull tab, extended magazine or larger belt box where compatible |
+
+</details>
+
+### Read the comparison
+
+The names and models draw on modern military equipment. **All stats are game balance values** tuned for Ghost Commander’s 60 HP soldiers. Real-world test figures can differ.
+
+- **Green** marks a favorable change and **red** a tradeoff. Check the **vs** label for the comparison target. After equipping, it shows the previous choice.
+- **Close damage** applies through 8 m. **Min damage** applies once the weapon reaches its falloff distance. Shotgun totals assume every pellet hits.
+- **Handling** measures aim speed. Higher is faster. Lower **recoil** means less kick. Lower **spread** means a tighter pattern. Moving and braced values multiply spread.
+- **Noise** is the in-game sound radius in metres. **Flash** measures muzzle flash relative to a plain muzzle. Suppressed shots can still attract nearby guards.
+- **Capacity** counts loaded rounds. A larger magazine leaves the reserve unchanged. **Reload** gives seconds for a full reload, except on the M1014 where the display reads **Per shell**.
+
+## Presets
+
+### Your saved builds
+
+Equip a favorite configuration, open **Presets** and choose **Save equipped** with **S** or a left-stick click. Each class can keep six primary builds. All four classes share six sidearm builds. A star marks each personal build at the top of the list. Select a saved entry to equip its firearm and all six slots together.
+
+To free a slot, preview the saved entry and choose **Remove**, then **Confirm**. On Xbox, highlight the entry and press **View** twice. **Esc** or Xbox **B** cancels removal. Removing a saved copy leaves the soldier’s loadout intact. A full list keeps all six builds until you remove one.
+
+These lists stay on your device. If browser storage is unavailable, **Session** indicates the list lasts until you close or reload the game. Saving or removing a favorite leaves co-op Ready unchanged.
+
+### Issued presets
+
+Presets replace the selected firearm’s parts and finish. After applying one, you can change individual slots. **Standard issue** restores the firearm’s original parts and finish. **Reset squad** in Squad setup restores all five starting kits.
+
+| Preset | Available on | Starting point |
+| --- | --- | --- |
+| Standard issue | All 38 player firearms | Issued parts and Factory finish |
+| Low signature | 35 suppressor-capable firearms | Suppressor and Graphite finish |
+| Quick response | All 38 | Handling, faster reloads where available and Flat dark earth |
+| Field patrol | All 16 Rifleman and Support primaries | G33 for Rifleman or 3X-C for Support, both with Woodland finish |
+| Overwatch | All 32 primaries | Steady fire, a bipod where available and Ranger green |
+| On the move | All 38 | Mobile handling and Burnt bronze finish |
+
+## In the field
+
+| Action | Mouse and keyboard | Xbox |
+| --- | --- | --- |
+| Swap primary and sidearm | Y | Hold LT and tap Y |
+| Change power on a variable optic | N, or scroll while aiming | Hold LT and tap D-pad up |
+| Brace a fitted bipod | Crouch with C and stop moving | Crouch with B and stop moving |
+| Reload | R | Tap X |
+| Ready role equipment | X | Hold X |
+| Change soldier | Z without aiming or 4–7 | Release LT and tap Y |
+
+Variable sights use two power settings. Scroll up for high power and down for low power. Each soldier remembers their power setting during the mission. A fitted bipod unfolds during a stationary crouch. Look for **BRACED** on the weapon display. Movement folds the legs back into the carry position. The second weapon row shows what you can draw and its ammunition.
+
+## Enemy intel
+
+Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, falloff distance, capacity, reload and suppression. The same patrol assignments appear for both players.
+
+| Patrol firearm | Role | Recognition cue |
+| --- | --- | --- |
+| AK-47 | Patrol rifle | Wooden furniture and curved steel magazine |
+| AK-74M | Service rifle | Dark polymer stock and long muzzle brake |
+| AKS-74U | Compact carbine | Short barrel and triangular folding stock |
+| RPK-74 | Light support | Long barrel, front bipod and extended magazine |
+| PKM | Belt-fed support | Belt box, carrying handle and bipod |
+| SVD | Marksman | Open stock, short magazine and fixed PSO-1 sight |
+
+## How the counts work
+
+The [catalog](src/arsenal.js) contains **44 firearms**. Players can equip 32 primaries and six sidearms. Patrols have six fixed firearms. The seven role items and two knives are separate **Gear** models.
+
+Multiply each player firearm’s compatible choices across its slots, counting a fixed slot once. Sum across firearms to get **49,510 builds before finishes**. Eight finishes bring that to **396,080 single-firearm builds**, including standard issue. The 394,416 primary builds pair with any of 1,664 sidearm builds, giving **656,308,224 primary and sidearm pairs** across the four roles. The six preset names provide 197 compatible shortcuts into those builds.

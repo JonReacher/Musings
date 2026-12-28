@@ -330,7 +330,7 @@ test('a guard needs both ammunition and continuing sight of the scout to finish 
   g.reserve=30
   ticks(s,30)
   assert.equal(s.execution.remaining,6);assert.ok(g.reload>0)
-  ticks(s,192)
+  ticks(s,Math.ceil(g.reload*30)+158)
   assert.ok(s.execution.remaining<1&&s.execution.remaining>0)
   place(s.prisoner,2,-18)
   ticks(s,50);assert.equal(s.execution,null);assert.equal(s.prisoner.hp,60)

@@ -1,17 +1,25 @@
 # Ghost Commander
 
-[Play Ghost Commander v0.6](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a first-person alpine rescue. Download `index.html` for offline solo play and mission editing.
+Lead four soldiers on a first-person alpine rescue. To play the **v0.7 Armory** build, download [index.html](index.html) and open it in a desktop browser. Solo play and mission editing work offline. If you use the [hosted game](https://jonragland.com/ridgeline/), check its version on the title screen.
+
+[Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
 ## Set up your squad
 
-Open **Squad setup** at the title screen, briefing, editor playtest briefing or co-op lobby. Choose your own soldier or any of the four squad members. Every seat can use any role. Five snipers, five identical Engineers or any mix are all valid. **Apply to all** copies the selected kit, including an Engineer’s specialty. **Undo** reverses changes. Edits save immediately on this device when browser storage is available. In co-op, each player can see which soldier their partner is editing and watch the lineup change.
+Open **Squad & armory** on the title screen or **Squad setup** in a briefing, editor playtest or co-op lobby. Choose your lead or any of the four squad members. Every soldier can take any role. Each role offers **eight primary weapons** and all four share **six sidearms**. Every compatible fitting and finish is available immediately.
 
-| Role | Primary | Equipment |
+| Role | Issued primary | Role equipment |
 | --- | --- | --- |
-| Rifleman | A7 Carbine | Treat yourself and nearby allies |
-| Support | M58 Sentinel light machine gun | Share spare magazines with either squad |
-| Recon | S90 Alpine sniper rifle | Tag visible guards for both squads |
-| Engineer | K12 Compact | Choose light AT, heavy AT, a grenade launcher or proximity mines |
+| Rifleman | M4A1 | Field dressings for yourself and nearby allies |
+| Support | M249 Para | Ammo packs for both squads’ primaries and sidearms |
+| Recon | Mk 13 Mod 7 | Spotting scope to tag visible guards for both squads |
+| Engineer | HK MP7A2 | M136 AT4, M3 MAAWS, M32A1 MGL or M86 PDM, depending on specialty |
+
+**Open the Armory** with **W** or Xbox **RT**. Try a Rifleman’s **M4A1 → Presets → Field patrol**. Preview with ↑ ↓, then click the item or press **Enter** or Xbox **A** to equip it. Use **F** or Xbox **X** to inspect the model. Press **N** or **D-pad up** to flip its magnifier. **Q / E** or **LB / RB** moves between Primary, Sidearm, Gear and Enemy intel. In **Presets**, save a favorite with **S** or a left-stick click. See the [weapon roster, attachment guide and presets](ARMORY.md).
+
+**Test fire** a primary or sidearm before you equip it. Press **T** in the Armory or **A** in Xbox inspection. The [range](ARMORY.md#test-fire) has three target distances and unlimited reserves. Use your normal fire and aim inputs, then press **Esc** or **B** to return to the same preview.
+
+Changes save immediately when browser storage is available. **Apply to all** copies the role, Engineer specialty, both firearms, attachments and finishes to the other four soldiers. **Undo** reverses the last edit. In co-op, both players see confirmed changes. Browsing and inspecting keep Ready intact.
 
 **Try the equipment.** Select **Motor Pool · Kit practice** under Mission in solo or co-op. For the solo briefing you can also open `?practice=kit`. Set the lead to **Engineer → Anti-vehicle** and another soldier to **Engineer → Anti-armor**. Alpha starts looking at a parked truck with an armored carrier off to the right. Press **X** on the keyboard or hold **X** on Xbox. Check the impact marker and warning, then click or pull **RT**. Switch to another soldier to try their kit. [Field guide, co-op rules and design sources](SQUAD_SETUP.md).
 
@@ -35,7 +43,7 @@ Use **Settings → Sound → Weapon volume** to balance gunfire, impacts and han
 
 In **Settings → Input → Controller vibration**, select **Off**, **Light** (default) or **Strong**. Changing strength with the controller previews a carbine pulse. Vibration works with audio muted. Support for grip and trigger motors depends on the controller, connection and browser.
 
-Try **Motor Pool** with the four roles in one squad. Compare the K12's quick pulses, the M58's belt feed and the S90's bolt between shots. Turn as someone else fires to hear their position. Incoming rounds can crack past either ear before the distant report arrives. Glass, metal, wood, stone and dirt have different impact sounds. A nearby explosion can shake your controller even when a teammate fired the launcher.
+Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s quick pulses, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt between shots. Turn as someone else fires to hear their position. Incoming rounds can crack past either ear before the distant report arrives. Glass, metal, wood, stone and dirt have different impact sounds. A nearby explosion can shake your controller even when a teammate fired the launcher.
 
 ## Play with one partner
 
@@ -44,7 +52,7 @@ Try **Motor Pool** with the four roles in one squad. Compare the K12's quick pul
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
 
-If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check its title screen for v0.6 before using squad setup. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
+If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.7 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
 
 Keep the host tab open and active. The game continues while online menus are open. For a dropped guest, request the same code again. PeerJS introduces browsers and WebRTC carries game data. Manual pairing can help when the signaling service is unavailable. Some networks block WebRTC. Only share connection details with trusted people. Peer connections may expose your network address to the other player.
 
@@ -56,11 +64,13 @@ You start behind rocks above the village. Follow the trail to the right of Alpha
 
 Escort the scout to the green extraction circle. Stay in the circle together for 1.5 seconds. A second leader can take over the escort by interacting with the scout. Custom missions keep their existing one-person release.
 
-**Lead moving targets.** Bullet speed depends on the weapon. Carbine rounds travel at 800 m/s and drop under gravity. At 100 m, a guard running across your view at 4 m/s moves half a metre before a carbine round arrives. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
+**Lead moving targets.** Bullet speed depends on the weapon. In the simulation, M4A1 rounds travel at 800 m/s and drop under gravity. At 100 m, a guard running across your view at 4 m/s moves half a metre before the round arrives. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
 
-**Surviving contact.** Soldiers have 60 HP and no passive healing. Carbine body hits deal 25 damage within 8 m, falling to 14 at 50 m and beyond. Three close hits or five distant hits put a full-health soldier down. Friendly fire counts. Headshots kill guards instantly and down friendly soldiers, including either player. Difficulty changes enemy perception and accuracy.
+**Surviving contact.** Soldiers have 60 HP and no passive healing. M4A1 body hits deal 25 damage within 8 m, falling to 14 at 50 m and beyond. Three close hits or five distant hits put a full-health soldier down. Friendly fire counts. Headshots kill guards instantly and down friendly soldiers, including either player. Difficulty changes enemy perception and accuracy. All weapon values are gameplay settings. See [how to read the comparison](ARMORY.md#read-the-comparison).
 
-**Switching and reviving.** Tap **Y** or press **Z** without aiming to cycle through your standing soldiers, even while down. You can also press 4–7 for the four current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Role, equipment charges, health, ammo and position stay with each soldier. The pair keeps its orders.
+**Switch weapons** with keyboard **Y** or Xbox **LT + Y**. The second weapon row shows the stowed firearm and its ammunition. Each weapon keeps its own loaded rounds and reserve. Swapping interrupts a reload.
+
+**Switch soldiers** with keyboard **Z** while unaimed or tap Xbox **Y** with **LT** released. This cycles through standing soldiers, even while you’re down. You can also press 4–7 for the four current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Both weapons, equipment charges, health, ammo and position stay with each soldier. The pair keeps its orders.
 
 A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. The squad sends a medic for a downed leader when it can. Use **Coordination → Medic** to send someone to another casualty. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
 
@@ -73,7 +83,11 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | Action | Mouse and keyboard | Xbox |
 |---|---|---|
 | Move and look | WASD and mouse | Left and right sticks |
-| Aim and fire | Right and left click | LT and RT |
+| Aim | Right click | LT |
+| Fire | Left click or Enter | RT |
+| Swap primary and sidearm | Y | Hold LT and tap Y |
+| Switch variable optic power | N or scroll while aiming | Hold LT and tap D-pad up |
+| Brace a fitted bipod | Crouch and stop moving | Crouch and stop moving |
 | Crouch and sprint | C and Shift | B and click LS while moving forward without aiming |
 | ID a guard or remove their number | Hold right click and press Z | Hold LT and click LS on target |
 | Clear selected IDs | Backspace | While aiming with LT, hold LS off target |
@@ -84,21 +98,21 @@ A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A o
 | Stow equipment | X or Esc | X or B |
 | Quick order in the field | — | Press RS |
 | Revive nearby casualty | Hold E for 5 s | Hold A for 5 s |
-| Switch soldier | Z without aiming or 4–7 | Tap Y |
+| Switch soldier | Z without aiming or 4–7 | Release LT and tap Y |
 | Vault low wall or fence | Space | A near a wall |
 | Stealth takedown | V | Press RS at the prompt |
-| Raise or stow binoculars | B | Hold D-pad up, B to stow |
+| Raise or stow binoculars | B | Release LT and hold D-pad up, B to stow |
 | Zoom 3×, 6× or 9× | Scroll or right click | Tap LT |
 | Tag in binoculars | Left click or F | RT or RB |
 | Orders | Q | LB |
 | Pair 1 or Pair 2 | 2 or 3 | D-pad left or right |
 | All four | 1 | Repeat the selected direction |
 | Hold or follow | H | D-pad down |
-| Change fire rule | T | Tap D-pad up in the field |
+| Change fire rule | T | Release LT and tap D-pad up in the field |
 | Mark | F | RB |
 | Map | Tab | View |
 | Stage highlighted order | Choose Stand by first | RB on the wheel |
-| Execute staged orders | G | Hold Y in the field |
+| Execute staged orders | G | Release LT and hold Y in the field |
 | Pause or field menu | Esc or P | Menu |
 
 ### Command wheel
@@ -108,7 +122,7 @@ Aim first. The field wheel saves that target when it opens. Solo time slows to a
 - **Tap and confirm.** Tap **LB**, point with **LS** and confirm with **A** or **LB**. The highlight stays put when you center the stick. You can also step with **D-pad up/down**. **Y** changes pages and **B** goes back or cancels.
 - **Hold and release.** Hold **LB**, point with **LS**, then release **LB**. To enter a category with three dots, flick out and back while holding LB. On the default wheel, flick right and center, then point down and release LB for **Hold fire**.
 - **Change recipients.** Press **D-pad left/right** to change pairs. Repeat the same direction for all four. When opening the wheel mid-stride, center LS first.
-- **Stage an order.** Press **RB** when Stage appears. In the field, hold **Y** for half a second to execute both leaders’ staged orders. A short tap switches soldiers. Use **Coordination → Cancel standby** to discard the selected order.
+- **Stage an order.** Press **RB** when Stage appears. Back in the field, release **LT** and hold **Y** for half a second to execute both leaders’ staged orders. A short tap switches soldiers. Use **Coordination → Cancel standby** to discard the selected order.
 
 On keyboard, hold **Q**, point with the mouse and release, or tap **Q** and click. **R** changes pages and scrolling switches recipients. Open **Command wheel** or press **X** on the Xbox field wheel to reassign slots. Use **LS** to pick a slot, then the D-pad and **A** to choose an order. Saved layouts stay intact.
 
@@ -127,7 +141,7 @@ The tactical map stays live. Use **View** to open it and **B** or **View** to cl
 3. **Send or stage.** Select **Movement → Move route** to send the draft now. **RB** stages a copy of its stops and rule. Stage the other pair, then choose **Coordination → Execute** or hold **Y** in the field. Either leader can execute both leaders’ staged orders.
 4. **Revise.** Editing a draft leaves the staged copy intact. **Unstage** keeps the draft. **Clear draft** keeps active and staged orders. Sending the edited route directly replaces that pair's staged route. A pair already on **Stand by** waits for Execute.
 
-**Recon.** Eye-shaped R pins are observation points. At an intermediate pin the pair watches for six seconds and resumes its travel rule. At the final pin it stays on watch. The pair reports guards and objectives in sight within 60 m to both maps. Red diamonds turn hollow when sight is lost. Hover over a report to see the pair and age. Reports expire after 18 seconds. Observers fire only on attackers engaging their pair or on a direct command. Hold, Regroup and other immediate orders remain in the field.
+**Recon.** Eye-shaped R pins are observation points. At an intermediate pin the pair watches for six seconds and resumes its travel rule. At the final pin it stays on watch. Observers report guards and objectives in sight to both maps. The usual range is 60 m, extending to 100 m for Recon soldiers. Red diamonds turn hollow when sight is lost. Hover over a report to see the pair and age. Reports expire after 18 seconds. Observers fire only on attackers engaging their pair or on a direct command. Hold, Regroup and other immediate orders remain in the field.
 
 **Mouse and keyboard.** Open with **Tab**, use **1 / 2 / 3** for all / Pair 1 / Pair 2 and **Q** or **Y** for the next menu. Click a wheel item or use arrows and **Enter**. Clicking the map places a stop, or a recon point while that tool is selected. **Shift-click** always adds a waypoint. Right-click marks, **Z** toggles zoom, **Backspace** undoes, **V** stages, **R** starts the route and **G** executes.
 
@@ -175,15 +189,15 @@ In an editor playtest, pause and choose **Save stats** to download performance d
 
 ## Build and measure
 
-From `ridgeline/` with Node 24, run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
+From the game folder containing `package.json`, use Node 24 and run `npm ci`, `npm test` and `npm run build`. The generated `index.html` contains the game and its assets. The separate QA build is local only.
 
-For the browser checks, run `npm run test:browser` with Playwright and Chromium installed. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer and a scripted rescue. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/feedback-browser.mjs`.
+For the browser checks, install Python Playwright with `python3 -m pip install playwright` in your Python environment. Set `CHROMIUM` to the browser executable if it is outside `/usr/bin/chromium`. Run `npm run test:browser`. The suite covers mouse and Xbox controls, both renderers, co-op, the editor, the character viewer and a scripted rescue. It also decodes the embedded weapon sounds, renders a stereo mix and checks recoil with simulated controllers. For a focused run, use `npm run build:qa` followed by `node tests/armory-browser.mjs` for loadouts and inspection, `node tests/range-browser.mjs` for test fire or `node tests/feedback-browser.mjs` for weapon feedback.
 
 Use `npm run benchmark -- --quality native --backend cpu --min-fps 30` for a real-time 60-second run with the default High · Fast software settings.
 
 For local WebRTC checks, run `npm run build:qa`, then install the optional native package with `npm install --prefix tests/network-runtime --ignore-scripts @roamhq/wrtc@0.10.0`. Run `node tests/network-live.mjs --direct` for pairing, then `node tests/squad-browser.mjs --native` to connect two independent browser sessions through an ordered WebRTC channel in Node. These checks use local connections without a public broker.
 
-Run `npm run export:equipment` for all 12 editable reference models. [The replacement guide](assets/equipment/README.md) explains the GLB import format, pivots, magazines and separate third-person rig.
+Run `npm run export:equipment` to write 53 assembled models and 147 detached parts to `reports/Ghost-Commander-Equipment.zip`. To [export a custom build](assets/equipment/README.md#export-a-configured-build), start with `npm run export:equipment -- --list`. The equipment guide explains the GLB import format, pivots and moving parts. Run `npm run export:catalog` to render the two illustrated sheets into `reports/`.
 
 See the [performance audit](PERFORMANCE.md) for results, test commands and limits. Artwork and character sources are listed in [the asset credits](assets/CREDITS.txt).
 
@@ -191,7 +205,7 @@ See the [performance audit](PERFORMANCE.md) for results, test commands and limit
 
 To inspect the characters locally, run `npm run build:inspector` and open `tests/inspector.html`. Choose a squad member, guard or scout, then select an action. Drag to rotate and scroll to zoom. The viewer uses the game’s level, light and character controller. Its controls are separate from the playable game.
 
-The [character model](assets/alpine-soldier.glb) includes a woodland operator, an unarmed scout and 17 animation clips. Squadmates carry the rifle diagonally at rest. A player in co-op keeps it facing forward for hip fire. Crouching brings the rifle to the shoulder, plants the forward boot and rolls the trailing foot onto its toe. The support hand stays with the magazine during reloads. Alpha, Bravo and the patrols use separate dyes, shoulder marks and face variations.
+The [character model](assets/alpine-soldier.glb) includes a woodland operator, an unarmed scout and 17 animation clips. In the field, soldiers carry their assigned firearms and attachments. At close range you can see a holstered pistol or a slung primary when the pistol is drawn. Patrols carry the fixed builds in [Enemy intel](ARMORY.md#enemy-intel). Alpha, Bravo and the patrols use separate dyes, shoulder marks and face variations.
 
 In the game, movement follows terrain and travel speed. The GLB includes in-place clips for inspection in a standard glTF viewer. See the [character authoring guide](tools/operator/README.md) for the rebuild steps, scene list, pose capture commands and renderer details.
 

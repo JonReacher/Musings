@@ -15,6 +15,8 @@ import {disposeTree} from './mesh.js'
 import {clamp,lerp,PI,height} from './world.js'
 import {eye} from './sim.js'
 import {weaponFor} from './kits.js'
+import {braced} from './arsenal.js'
+import {sightFov} from './optic.js'
 import {FieldEffects} from './field-effects.js'
 
 const screenVec=new T.Vector3()
@@ -59,17 +61,22 @@ export class View {
     // mutates maps in place. Compare the full geometry inputs, not map names
     // or object identity. A side change also changes the first-person sleeve.
     const {seed,items,roads}=sim.map
-    const key=JSON.stringify([side,seed,items,roads,sim.units.map(u=>u.side)])
+    // The software renderer appends each new mesh to its geometry cache.
+    // Rebuild the scene when the lobby has supplied a different weapon set.
+    const key=JSON.stringify([side,seed,items,roads,sim.units.map(u=>
+      [u.side,u.primary?.key,u.sidearm?.key])])
     const reuse=!!this.env&&this.sceneKey===key
     if(!reuse)this.clear()
     this.sim=sim;this.side=side;this.settings=settings
-    this.scoped=false;this.observer=-1
+    this.recoil=0;this.power=weaponFor(sim.players[side]).power;this.drawn=sim.players[side].drawn
+    this.scoped=false;this.observer=-1;this.opticKey=null
     this.kick=0;this.step=0;this.aim=0;this.walk=0;this.crouch=0;this.clock=0
     if(reuse){
       this.effects.reset()
       this.resetActors()
       this.env.uniforms.handShade.value=1
       Object.assign(this.gun.userData,{sprint:0,previous:0,followX:0,followY:0})
+      this.gun.userData.cases.reset()
       this.gun.visible=true
       positionWeapon(this.gun,0,0,0,0,sim.players[side],0,0,0)
       this.budget.resetClock()
@@ -100,7 +107,7 @@ export class View {
   buildScene(sim,side){
     const env=this.env=environment(this.scene,sim)
     this.people=soldierModels(sim,env.mobile,!!this.renderer.software)
-    this.gun=weapon(env.gun,side,weaponFor(sim.players[side]).id);this.hands.add(this.gun)
+    this.gun=weapon(env.gun,side,weaponFor(sim.players[side]));this.hands.add(this.gun)
     // Glass, the sight dot and flash blend over the finished world. Put
     // them on their own hand-camera layer, with no duplicate geometry.
     this.gun.traverse(mesh=>{if(mesh.material?.transparent)mesh.layers.set(1)})
@@ -219,7 +226,11 @@ export class View {
   event(e){
     if(!this.sim)return
     const local=e.id===this.sim.players[this.side].id
-    if(e.type==='shot'&&local)this.kick=weaponFor(this.sim.players[this.side]).kick
+    if(e.type==='shot'&&local){
+      const p=this.sim.players[this.side],gun=weaponFor(p)
+      this.kick=gun.kick*braced(gun,p)
+      if(this.settings.motion)this.gun.userData.cases.fire(gun,p.id,this.clock)
+    }
     if(e.type==='blast')this.effects.blast(e,this.clock)
     if(e.type!=='impact')return
     const {start,end}=e
@@ -266,7 +277,13 @@ export class View {
     const alive=p.hp>0,motion=this.settings.motion?1:0
     const zoom=alive?p.zoom:0
     const treating=sim.friendlies.some(u=>u.reviver===p.id)
-    this.aim=lerp(this.aim,input.aim&&alive&&!zoom&&!treating&&!p.melee&&!p.vault&&p.reload<=0?1:0,1-Math.exp(-dt*18))
+    const spec=weaponFor(p),tool=input.tool&&!!p.kit
+    const ready=alive&&!zoom&&!treating&&!p.melee&&!p.vault&&p.reload<=0
+    // A swap event may reach Bravo one frame before its snapshot. Lower
+    // the sight when the authoritative weapon changes on this screen.
+    if(this.drawn!==p.drawn){this.aim=this.kick=0;this.drawn=p.drawn}
+    const raise=input.aim&&ready
+    this.aim=lerp(this.aim,raise?1:0,1-Math.exp(-dt*(raise&&!tool?18*spec.handling:18)))
     this.walk=lerp(this.walk,Math.min(1,p.moving*.28),1-Math.exp(-dt*11))
     this.crouch=lerp(this.crouch,alive?(p.crouch?1:0):1.94,1-Math.exp(-dt*14))
     this.step+=dt*p.moving*2.48
@@ -292,10 +309,8 @@ export class View {
     }
     cam.position.set(px,height(px,pz)+this.eyeHeight+lift,pz)
     cam.rotation.set(input.pitch,input.yaw*-1,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
-    const spec=weaponFor(p),tool=input.tool&&!!p.kit
-    this.scoped=spec.id==='sniper'&&this.aim>=.8&&!tool&&!zoom&&alive&&!treating&&!p.melee&&!p.vault&&!p.reload
-    let fov=lerp(this.settings.fov||67,tool?44:spec.fov,this.aim)
-    if(this.w<this.h)fov=Math.min(102,fov+19)
+    const low=!!(spec.sight.low&&input.lowPower)
+    let fov=sightFov(this,spec,p,dt,low,ready,tool,motion)
     if(zoom)fov=360/PI*Math.atan(Math.tan((this.settings.fov||67)*PI/360)/zoom)
     if(Math.abs(cam.fov-fov)>.026){cam.fov=fov;cam.updateProjectionMatrix()}
     cam.updateMatrixWorld()
@@ -323,8 +338,11 @@ export class View {
     if(j){this.tracer.attributes.position.needsUpdate=true;this.particles=this.particles.filter(a=>a.ttl>0)}
     this.tracer.setDrawRange(0,2*j)
     this.effects.update(sim,this.clock)
-    positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion)
+    positionWeapon(this.gun,this.aim,this.kick,this.walk*motion,this.step,p,this.clock,swayX*motion,swayY*motion,tool,motion,low)
     this.gun.visible=alive&&!zoom&&!treating&&!this.scoped
+    const rig=this.gun.userData
+    rig.cases.update(cam,rig,spec,p.id,this.clock,motion&&this.gun.visible&&!p.melee&&!tool)
+    this.recoil=this.kick*motion
     this.kick*=Math.exp(-dt*19)
     if(!this.renderer.software){
       try{

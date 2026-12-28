@@ -150,10 +150,11 @@ export function focusTarget(sim,lead,loc){
 // Resolve intent in the authoritative simulation. A guest can press Down
 // twice or change fire rules before the first state update arrives.
 export const commandTypes=['reload','interact','order','standby','quick','toggleHold','identify','clearSync','planRoe',
-  'switch','vault','takedown','tag','tool']
+  'swap','switch','vault','takedown','tag','tool']
 export function applyCommand(sim,side,type,args){
   const lead=sim.players[side]
   if(!lead||sim.status!=='live'||!Array.isArray(args)||!commandTypes.includes(type))return
+  if(type==='swap')return !args.length&&sim.swapWeapon(side)
   if(type==='reload'){sim.reload(side);return}
   if(type==='tool'){
     const [yaw,pitch]=args

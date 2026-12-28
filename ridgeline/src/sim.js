@@ -4,6 +4,8 @@ import {issue} from './commands.js'
 import {createSync,assignedGuard,updateSync,releaseSync} from './sync.js'
 import {beginRecon,updateRecon,reconHeading,reconTarget,recordIncoming,expireReports} from './recon.js'
 import {eye,base,up,launch,contact,advanceRounds} from './ballistics.js'
+import {braced} from './arsenal.js'
+import {BURST_ROUNDS,beginReload,countdown,advanceReload,shouldFire,discharge} from './firing.js'
 import {WEAPONS,weaponFor} from './kits.js'
 import {issueEquipment,advanceEquipment,aidTeam,supportFire,vehicleTarget,useTool} from './equipment.js'
 import {coverSpot,peekSpot} from './tactics.js'
@@ -19,6 +21,7 @@ export const roes={hold:'Hold fire',return:'Return fire',free:'Weapons free',syn
 export const activeRule=o=>o.mode==='recon'&&o.preSync==null?o.reconRule?roes[o.reconRule]:'Defend only':roes[o.roe]
 export const formations={wedge:'Wedge',line:'Line',column:'Column'}
 export const EXFIL=4.8
+export {BURST_ROUNDS,BURST_RECOVERY} from './firing.js'
 export const cycle=(choices,value)=>choices[(choices.indexOf(value)+1)%choices.length]
 export const neutral=()=>({x:0,z:0,yaw:0,pitch:0,aim:false,sprint:false,fire:false,crouch:false,revive:null,zoom:0})
 export const groupOf=(unit)=>Math.floor(unit.slot/2)
@@ -29,8 +32,7 @@ export const sanitizePoint=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.z)?pos(
 export const VITALS={scout:[.75,.65],regular:[1,1],veteran:[1.22,1.4]}
 
 const turn=(u,yaw,dt,speed=120*PI/180)=>{u.yaw+=clamp(diff(yaw,u.yaw),-speed*dt,speed*dt)}
-const countdown=(value,dt)=>value<=dt+1e-8?0:value-dt
-function lowerRifle(u){u.aim=false;u.aimTarget=null;u.settle=0}
+function lowerRifle(u){u.aim=false;u.aimTarget=null;u.settle=0;u.burst=0}
 
 function unit(id,role,side,slot,p,yaw){
   const name=role==='leader'?leaders[side]:role==='ally'?names[side][slot]:role==='vip'?'Prisoner':'Guard'
@@ -162,7 +164,7 @@ export class Mission {
     p.role='ally';p.slot=slot;next.role='leader';next.slot=-1
     for(const u of [p,next]){
       interruptVault(u)
-      lowerRifle(u);u.zoom=0;u.sprinting=false;u.startLow=false
+      lowerRifle(u);u.zoom=0;u.sprinting=false;u.startLow=false;u.burst=0;u.trigger=false
       u.target=null;u.rescue=null;u.attending=null;u.path=[];u.routeTime=0;u.shelter=null;u.coverAfter=0
       for(const v of this.friendlies)if(v.reviver===u.id)this.stopTreatment(v)
     }
@@ -179,7 +181,7 @@ export class Mission {
     if(!p||p.hp<=0||p.vault||p.melee||p.zoom||this.status!=='live')return false
     const path=this.world.vaultPath(p,yaw??p.yaw)
     if(!path){this.message('Face a low wall or fence with a clear landing',side);return false}
-    p.vault=path;p.aim=false;p.sprinting=false
+    p.vault=path;p.aim=false;p.sprinting=false;p.burst=0
     return true
   }
   takedown(side,yaw){
@@ -187,7 +189,7 @@ export class Mission {
     if(!p||this.status!=='live')return false
     const g=takedownTarget(this,p,yaw)
     if(!g){this.message('Approach an unaware guard from behind',side);return false}
-    p.melee=KNIFE_TIME;p.cool=KNIFE_TIME;p.aim=false
+    p.melee=KNIFE_TIME;p.cool=KNIFE_TIME;p.aim=false;p.burst=0
     this.stats.takedowns++
     this.damage(p,g,MAX_HP,false,'knife')
     this.message('Silent takedown',side)
@@ -281,14 +283,24 @@ export class Mission {
     this.emit('revive',{id:u.id})
     return true
   }
+  swapWeapon(side){
+    const p=this.players[side]
+    if(!p?.hp||p.vault||p.melee||p.zoom||p.attending!=null||this.status!=='live'||
+      this.friendlies.some(v=>v.reviver===p.id))return false
+    return this.drawOther(p)
+  }
+  drawOther(p){
+    const {ammo,reserve}=p
+    p.ammo=p.stowed;p.reserve=p.spare
+    p.stowed=ammo;p.spare=reserve;p.drawn=!p.drawn
+    lowerRifle(p);p.reload=0;p.flash=0;p.trigger=false
+    p.cool=Math.max(p.cool,p.drawn?.22:.33)
+    this.emit('swap',{id:p.id})
+    return true
+  }
   reload(side){this.reloadRifle(this.players[side])}
   useTool(side,yaw,pitch){return useTool(this,side,yaw,pitch)}
-  reloadRifle(p){
-    const w=weaponFor(p)
-    if(!p||p.hp<=0||p.reload>0||p.ammo>=w.mag||p.reserve===0||p.zoom||p.melee||p.vault)return
-    p.reload=w.reload
-    this.emit('reload',{id:p.id})
-  }
+  reloadRifle(p){beginReload(this,p)}
   ping(side,p,kind='mark',tagged=false){
     const loc=sanitizePoint(p),leader=this.players[side]
     if(!loc||!leader||leader.hp<=0)return
@@ -326,7 +338,7 @@ export class Mission {
     this.emit('damage',{id:u.id,by:from.id,down:u.hp===0,head,cause,angle:u.hurtAngle})
     if(u.hp===0){
       interruptVault(u)
-      u.moving=0;u.path=[];u.target=null;u.reload=0;u.sprinting=false;u.flash=0
+      u.moving=0;u.path=[];u.target=null;u.reload=0;u.sprinting=false;u.flash=0;u.burst=0;u.trigger=false
       lowerRifle(u);u.melee=0;u.zoom=0;u.rescue=null;u.attending=null;u.down=0
       u.shelter=null;u.threat=null
       u.dead=u.side>=2
@@ -341,23 +353,19 @@ export class Mission {
     }
   }
   shoot(side){
-    const p=this.players[side]
-    if(!p||p.hp<=0||p.cool>0||p.reload>0||p.vault||p.melee||p.zoom)return
-    if(!p.ammo){this.reload(side);return}
-    const w=weaponFor(p)
-    p.ammo--;p.cool=w.cool;p.flash=.065;p.sprinting=false
-    // Numbered targets have a one-volley trigger. The plain On my shot
-    // rule still opens fire, except while a pair is quietly observing.
-    for(const o of this.teams[side])if(o.roe==='sync'&&o.preSync==null&&
-      (o.mode!=='recon'||o.reconRule==='sync')){
-      o.roe='free'
-      if(o.mode==='recon')o.reconRule='free'
+    const p=this.players[side],first=!p?.burst
+    const w=discharge(this,p)
+    if(!w)return
+    // The trailing rounds of an existing burst cannot authorize a new
+    // numbered volley or an On my shot order issued after the trigger.
+    if(first){
+      for(const o of this.teams[side])if(o.roe==='sync'&&o.preSync==null&&
+        (o.mode!=='recon'||o.reconRule==='sync')){
+        o.roe='free'
+        if(o.mode==='recon')o.reconRule='free'
+      }
+      releaseSync(this,side)
     }
-    this.stats.shots++;this.noise=1
-    const spread=(p.aim?w.ads:w.spread)*(p.crouch?.64:1)*(p.moving>2?2.15:1)
-    const yaw=p.yaw+(this.random()-.5)*spread*2,pitch=p.pitch+(this.random()-.5)*spread*2
-    launch(this,p,yaw,pitch)
-    releaseSync(this,side)
     this.soundAt(p,w.noise)
     if(p.ammo===0&&p.reserve>0)this.reload(side)
   }
@@ -382,7 +390,11 @@ export class Mission {
   fireAI(u,v,pointTarget=null,syncAim=null){
     const guard=u.side===2,w=weaponFor(u)
     if(!guard&&u.cool>0||u.reload>0||u.melee>0||u.hp<=0||u.vault||u.zoom)return false
-    if(!u.ammo){this.reloadRifle(u);return false}
+    if(!u.ammo){
+      if(!guard&&!u.reserve&&(u.stowed||u.spare))this.drawOther(u)
+      else this.reloadRifle(u)
+      return false
+    }
     const mark=pointTarget||v
     const targetHeight=v?up(v)-(syncAim==='head'?0:.32):base(mark)+1.1
     if(!guard&&!clearShot(this,u,mark,targetHeight))return false
@@ -390,17 +402,23 @@ export class Mission {
     // Launch error is angular. Motion, pressure and experience affect the
     // shot, then the same physics as the leader's rifle decides what it hits.
     // Residual sway prevents point-perfect tracking even at close range.
-    const spread=syncAim?Math.min(.0015,w.ads*1.2):(guard?(.018+Math.atan2(.16,d))/this.dials[1]:w.aiSpread)*
-      (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)
+    const spread=syncAim?Math.min(.0015,w.ads*1.2):(guard?(w.aiSpread+Math.atan2(.16,d))/this.dials[1]:w.aiSpread)*
+      (u.moving>.35?1.55:1)*(u.stress>0?2.4:1)*braced(w,u)
     const error=v?spread:Math.atan2(1.8,d)
     const yaw=bearing(u,mark)+(this.random()*2-1)*error
     const pitch=Math.atan2(targetHeight-up(u),d)+(this.random()*2-1)*error*.74
-    u.cool=guard?(.45+this.random()*.48)/this.dials[1]:Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
+    u.cool=guard?Math.max(w.cool,(.45+this.random()*.48)*w.aiCool/(.49*this.dials[1])):Math.max(w.cool,w.aiCool*(1+this.random()*6/7))
+    // A coordinated volley is a single shot. Otherwise a burst rifle
+    // continues only while its target and firing lane stay clear.
+    if(w.mode==='burst'&&!syncAim){
+      u.burst=(u.burst||Math.min(BURST_ROUNDS,u.ammo))-1
+      if(u.burst)u.cool=w.cool
+    }
     u.flash=.085;u.ammo--
     launch(this,u,yaw,pitch)
     if(guard&&v)recordIncoming(this,u,v)
     if(guard){this.lastFire[0]=this.time;this.lastFire[1]=this.time;u.known=Math.max(u.known,2.6);u.firedUntil=this.time+5}
-    this.soundAt(u,guard?24:w.noise-1)
+    this.soundAt(u,guard?w.noise:w.noise-1)
     return true
   }
   steer(u,p,speed,dt,tolerance=.35,facePath=true){
@@ -469,7 +487,7 @@ export class Mission {
     }
     const id=v?.id??-1
     if(u.aimTarget!==id){
-      u.aimTarget=id;u.aim=true
+      u.aimTarget=id;u.aim=true;u.burst=0
       u.settle=u.side===2?(.55+this.random()*.35)/this.dials[1]:
         prepared?.21+this.random()*.14:.37+this.random()*.25
     }
@@ -639,6 +657,7 @@ export class Mission {
         live++
         // Assigned rifles wait without calling fireAI, which normally reloads
         // an empty magazine. Let them prepare while the leader aims.
+        // Never substitute a different weapon in a numbered volley.
         if(o.preSync!=null&&!a.ammo)this.reloadRifle(a)
         // A directed move takes priority. Hold and Watch can duck in place.
         if((o.mode==='follow'||a.shelter)&&this.shelter(a,dt,o.mode==='hold'))continue
@@ -721,7 +740,7 @@ export class Mission {
     this.execution.pinned=guard.stress>0
     if(this.execution.pinned)return
     if(!guard.ammo){
-      if(!guard.reload){guard.reload=RELOAD;this.emit('reload',{id:guard.id})}
+      if(!guard.reload){guard.reload=weaponFor(guard).reload;this.emit('reload',{id:guard.id})}
       return
     }
     this.execution.remaining-=dt
@@ -754,10 +773,7 @@ export class Mission {
       if(u.tagged>0)u.tagged=Math.max(0,u.tagged-dt)
       if(u.routeTime>0)u.routeTime=Math.max(0,u.routeTime-dt)
       if(u.melee>0)u.melee=Math.max(0,u.melee-dt)
-      if(u.reload>0){
-        u.reload=countdown(u.reload,dt)
-        if(!u.reload){const n=Math.min(weaponFor(u).mag-u.ammo,u.reserve);u.ammo+=n;u.reserve-=n}
-      }
+      if(u.reload>0)advanceReload(this,u,dt)
       if(downed(u)){
         u.down+=dt
         if(u.down+1e-8>=BLEED_OUT){
@@ -771,8 +787,9 @@ export class Mission {
       const i=this.inputs[p.side]
       if(p.hp<=0)continue
       movePlayer(this.world,p,i,dt)
-      if(i.fire)this.shoot(p.side)
-      else if(i.revive!=null&&!p.sprinting)this.treat(p,this.units[i.revive],dt)
+      if(shouldFire(p,i))this.shoot(p.side)
+      else if(!i.fire&&i.revive!=null&&!p.sprinting)this.treat(p,this.units[i.revive],dt)
+      p.trigger=i.fire
       if(think&&p.sprinting&&p.moving>0)this.soundAt(p,11)
     }
     for(const p of this.players)this.squadAI(p.side,dt,think)

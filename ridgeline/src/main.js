@@ -156,6 +156,7 @@ class GhostCommander {
     if(this.radial?.active){this.radial.back();return}
     if(this.screen==='game'&&this.input.zoom){this.input.optics(false);return}
     if(this.screen==='game'&&this.input.tool){this.input.setTool(false);return}
+    if(this.setup.active&&this.setup.armory.active)return this.setup.armory.back()
     if(this.screen==='online'){this.net.back();return}
     if(this.screen==='editor'){this.editor.back();return}
     if(this.screen==='game'){this.pause();return}

@@ -1,11 +1,12 @@
 import {$,btn,head,esc,ico,toast,key} from './ui.js'
 import {BOUND,checkMission,clamp,diff,lerp,PI} from './world.js'
-import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint} from './sim.js'
+import {LEVELS,neutral,movePlayer,orders,roes,formations,modes,sanitizePoint,BURST_ROUNDS,BURST_RECOVERY} from './sim.js'
 import {actions,canStage,MAX_STOPS} from './orders.js'
 import {applyCommand,commandTypes} from './commands.js'
 import {REPORT_SECONDS} from './recon.js'
 import {MAX_HP,BLEED_OUT,REVIVE_TIME,OPTICS,TAG_TIME,VAULT_TIME,KNIFE_TIME} from './combat.js'
 import {KITS,TOOLS,VEHICLES,normalizeSquad,validSquad,weaponFor} from './kits.js'
+import {decodeBuild,encodeBuild} from './arsenal.js'
 import {ARM_SECONDS} from './equipment.js'
 import {depotMap,depotName} from './practice.js'
 import {Chart} from './cartography.js'
@@ -13,10 +14,13 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-const VERSION=6,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const VERSION=7,ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const MAX_PACKET=15900,CHUNK=5500,MAP_LIMIT=65000,MAX_QUEUE=9,MAX_ACTIONS=20
-const shotSteps=u=>Math.ceil(weaponFor(u).cool*30-1e-8)
+// Each interval is rounded separately by the host's 30 Hz simulation.
+// A burst has one trigger, several rounds, then a longer recovery.
+const stepsFor=seconds=>Math.ceil(seconds*30-1e-8)
+const shotSteps=gun=>gun.mode==='burst'?(BURST_ROUNDS-1)*stepsFor(gun.cool)+stepsFor(BURST_RECOVERY):stepsFor(gun.cool)
 const kits=Object.keys(KITS)
 const launchesShell=tool=>tool==='grenade'||!!TOOLS[tool].vehicleDamage
 const refusals={
@@ -88,14 +92,14 @@ async function makeExchange(pc,desc){
 
 function inputPacket(i,seq,actor){
   return [seq,Math.round(i.x*1000),Math.round(i.z*1000),Math.round(i.yaw*10000),Math.round(i.pitch*10000),
-    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0),actor,i.revive??-1,i.zoom||0]
+    (i.aim?1:0)|(i.fire?2:0)|(i.crouch?4:0)|(i.sprint?8:0)|(i.tool?16:0),actor,i.revive??-1,i.zoom||0]
 }
 export function decodeInput(data){
   if(!Array.isArray(data)||![6,9].includes(data.length)||!data.every(Number.isSafeInteger)||data[0]<=0)return null
   const [seq,x,z,yaw,pitch,b,actor,revive,zoom]=data
   return {seq,x:clamp(x/1000,-1,1),z:clamp(z/1000,-1,1),yaw:clamp(yaw/10000,-2*PI,2*PI),
     actor,revive:revive>=0&&revive<10?revive:null,zoom:OPTICS.includes(zoom)?zoom:0,
-    pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8)}
+    pitch:clamp(pitch/10000,-1.37,1.29),aim:!!(b&1),fire:!!(b&2),crouch:!!(b&4),sprint:!!(b&8),tool:!!(b&16)}
 }
 // Keep each trigger or tool sample, including the actions that followed it.
 // Shed stale movement first, then samples taken inside a firing interval.
@@ -119,7 +123,8 @@ function trimInputs(queue,limit,shot,steps){
 const quant=(v,s=100)=>Math.round((v||0)*s)
 // Send the same fields for both human and AI soldiers,
 // since either may be controlled at the next authoritative snapshot.
-const BASIC_FIELDS=12,SOLDIER_FIELDS=28,VAULT_FIELDS=6,SLOT_INDEX=20,KIT_INDEX=25
+const BASIC_FIELDS=12,GUARD_FIELDS=14,SOLDIER_FIELDS=33,VAULT_FIELDS=6,SLOT_INDEX=20,KIT_INDEX=25
+const PRIMARY_INDEX=28,SECONDARY_INDEX=29,DRAWN_INDEX=30,STOWED_INDEX=31,SPARE_INDEX=32
 function packUnit(u){
   return [quant(u.x),quant(u.z),quant(u.yaw,1000),u.hp,
     (u.crouch?1:0)|(u.sprinting?2:0)|(u.aim?4:0)|(u.hidden?8:0)|(u.dead?16:0)|(u.tagged?32:0),
@@ -127,7 +132,8 @@ function packUnit(u){
     u.target??-1,u.rescue??-1,
     ...(u.side<2?[quant(u.pitch,1000),u.ammo,u.reserve,quant(u.reload,1000),quant(u.cool,1000),quant(u.hurtAngle,1000),
       quant(u.revive),quant(u.down),u.slot,u.reviver??-1,u.zoom,quant(u.melee),quant(u.lift),
-      kits.indexOf(u.kit),u.charges,quant(u.toolCool,1000)]:[]),
+      kits.indexOf(u.kit),u.charges,quant(u.toolCool,1000),
+      encodeBuild(u.primary),encodeBuild(u.sidearm),+u.drawn,u.stowed,u.spare]:u.side===2?[u.ammo,quant(u.reload,1000)]:[]),
     ...(u.vault?[quant(u.vault.start.x),quant(u.vault.start.z),quant(u.vault.end.x),quant(u.vault.end.z),quant(u.vault.lift),quant(u.vault.elapsed)]:[])]
 }
 export function snapshot(sim,ack){
@@ -232,11 +238,18 @@ function readOrders(raw){
 export class Replica {
   constructor(sim){
     this.sim=sim;this.seq=0;this.pending=[];this.targets=[];this.age=0;this.shotAt=-Infinity;this.initial=true
-    this.predictedShots=[];this.confirmedShots=0
+    this.predictedShots=[];this.confirmedShots=0;this.swapSeq=0
     this.correction={x:0,z:0}
   }
   predict(i,dt){
-    const p=this.sim.players[1],packet=inputPacket(i,++this.seq,p.id)
+    const p=this.sim.players[1],gun=weaponFor(p)
+    // Send a single trigger edge for semi-auto and burst weapons. Otherwise
+    // dropped movement samples could turn a held trigger into repeated taps.
+    // Until a draw is acknowledged either gun may be in hand on the
+    // host. Send fresh presses only and let it supply the shot feedback.
+    const held=this.trigger===p&&i.fire&&(this.swapSeq||['semi','burst'].includes(gun.mode))
+    this.trigger=i.fire?p:null
+    const packet=inputPacket(held?{...i,fire:false}:i,++this.seq,p.id)
     const local=decodeInput(packet)
     this.pending.push({input:local,dt})
     if(this.pending.length>48)this.pending.shift()
@@ -258,7 +271,7 @@ export class Replica {
     // Reserve each audible round until the host supplies a new ammo count.
     // Shot events can arrive a tick before the corresponding snapshot.
     const roundsLeft=p.ammo-this.predictedShots.length-this.confirmedShots
-    if(p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&p.reload<=0&&p.cool<=0&&local.fire&&this.age-this.shotAt+1e-8>=weaponFor(p).cool){
+    if(!this.swapSeq&&p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&(p.reload<=0||gun.pellets)&&p.cool<=0&&local.fire&&!local.tool&&this.age-this.shotAt+1e-8>=shotSteps(gun)/30){
       // Recoil and audio happen now. Only server hits, damage and ammo are accepted.
       this.shotAt=this.age
       this.predictedShots.push(local.seq)
@@ -268,7 +281,7 @@ export class Replica {
     return packet
   }
   accept(data){
-    const sim=this.sim,previous=sim.players[1]
+    const sim=this.sim,previous=sim.players[1],wasDrawn=previous.drawn,builds=[]
     if(!Array.isArray(data.units)||data.units.length!==sim.units.length||!Number.isSafeInteger(data.ack)||!['won','lost','live'].includes(data.state))return false
     // One digit per vehicle in map order. A damaged carrier and an intact
     // truck both send 1, but only a carrier can send 2.
@@ -280,7 +293,10 @@ export class Replica {
       if(sim.units[j].side<2){
         if(vals.length!==SOLDIER_FIELDS&&vals.length!==SOLDIER_FIELDS+VAULT_FIELDS)return false
         if(!Number.isInteger(vals[KIT_INDEX])||!kits[vals[KIT_INDEX]])return false
-      }else if(vals.length!==BASIC_FIELDS)return false
+        const primary=decodeBuild(vals[PRIMARY_INDEX]),sidearm=decodeBuild(vals[SECONDARY_INDEX])
+        if(primary?.role!==KITS[kits[vals[KIT_INDEX]]].role||sidearm?.role!=='sidearm'||![0,1].includes(vals[DRAWN_INDEX]))return false
+        builds[j]={primary,sidearm,drawn:!!vals[DRAWN_INDEX]}
+      }else if(vals.length!==(sim.units[j].side===2?GUARD_FIELDS:BASIC_FIELDS))return false
     }
     // Validate both slot permutations before mutating either squad. A guest
     // may rejoin long after several handoffs, with no intermediate events.
@@ -289,16 +305,26 @@ export class Replica {
       if(new Set(slots).size!==5||!slots.every(slot=>Number.isInteger(slot)&&slot>=-1&&slot<4))return false
     }
     for(const u of sim.friendlies){
+      Object.assign(u,builds[u.id])
       u.slot=data.units[u.id][SLOT_INDEX]
       u.kit=kits[data.units[u.id][KIT_INDEX]]
+      const other=weaponFor(u,true)
+      u.stowed=Math.floor(num(data.units[u.id][STOWED_INDEX],0,other.mag))
+      u.spare=Math.floor(num(data.units[u.id][SPARE_INDEX],0,other.reserve))
       u.role=u.slot===-1?'leader':'ally'
       if(u.slot===-1)sim.players[u.side]=u
       else sim.squads[u.side][u.slot]=u
     }
     const p=sim.players[1],changed=p!==previous
+    // The body keeps its movement history and look direction through a
+    // weapon draw. Only a soldier handoff changes which inputs to replay.
     if(changed){
-      this.pending=[];this.predictedShots=[];this.correction={x:0,z:0};this.shotAt=-Infinity
+      this.trigger=null;this.pending=[];this.correction={x:0,z:0}
     }
+    if(changed||wasDrawn!==p.drawn){
+      this.predictedShots=[];this.shotAt=-Infinity
+    }
+    if(changed||data.ack>=this.swapSeq)this.swapSeq=0
     sim.time=num(data.time,0,1e10)/100;sim.status=data.state
     sim.alertUntil=num(data.alert,0,1e10)/100;sim.danger=num(data.danger,0,100)/100;sim.noise=num(data.noise,0,100)/100
     sim.seen=!!data.seen;sim.saved=!!data.saved;sim.escort=[0,1].includes(data.escort)?data.escort:null
@@ -323,7 +349,7 @@ export class Replica {
     this.confirmedShots=0
     for(const u of sim.units){
       const [x,z,yaw,hp,b,moving,known,alert,flash,hit,target,rescue,pitch,ammo,reserve,reload,cool,hurt,revive,down,
-        ,reviver,zoom,melee,lift,,charges,toolCool,sx,sz,ex,ez,peak,elapsed]=data.units[u.id]
+        ,reviver,zoom,melee,lift,,charges,toolCool]=data.units[u.id]
       const next={x:num(x,-8000,8000)/100,z:num(z,-8000,8000)/100,yaw:yaw/1000}
       u.dead=!!(b&16);u.hp=u.dead?0:num(hp,0,MAX_HP)
       u.crouch=!!(b&1);u.sprinting=!!(b&2);u.aim=!!(b&4);u.hidden=!!(b&8)
@@ -341,8 +367,17 @@ export class Replica {
         u.revive=num(revive,0,REVIVE_TIME*100)/100;u.down=num(down,0,BLEED_OUT*100)/100
         u.reviver=sim.units[reviver]?.side<2&&reviver!==u.id?reviver:null;u.zoom=OPTICS.includes(zoom)?zoom:0
         u.melee=num(melee,0,KNIFE_TIME*100)/100;u.lift=num(lift,0,250)/100
-        const point=(x,z)=>({x:num(x,-8000,8000)/100,z:num(z,-8000,8000)/100})
-        u.vault=elapsed==null?null:{start:point(sx,sz),end:point(ex,ez),lift:num(peak,0,250)/100,elapsed:num(elapsed,0,VAULT_TIME*100)/100}
+        if(data.units[u.id].length>SOLDIER_FIELDS){
+          const [sx,sz,ex,ez,peak,elapsed]=data.units[u.id].slice(SOLDIER_FIELDS)
+          const point=(x,z)=>({x:num(x,-8000,8000)/100,z:num(z,-8000,8000)/100})
+          u.vault={start:point(sx,sz),end:point(ex,ez),lift:num(peak,0,250)/100,elapsed:num(elapsed,0,VAULT_TIME*100)/100}
+        }else u.vault=null
+      }else if(u.side===2){
+        // Guards are issued deterministically in map order. Keep their
+        // magazine and reload pose in sync even for a reconnecting guest.
+        const gun=weaponFor(u)
+        u.ammo=Math.floor(num(data.units[u.id][12],0,gun.mag))
+        u.reload=num(data.units[u.id][13],0,gun.reload*1000)/1000
       }
       if(u!==p){
         if(this.initial||u.hp===0||Math.hypot(next.x-u.x,next.z-u.z)>3.2)Object.assign(u,next)
@@ -711,7 +746,7 @@ export class Online {
         if(data&&data.actor===bravo.id&&data.seq>this.lastSeq){
           this.lastSeq=data.seq;this.queue.push(data)
           const limit=this.relay?18:MAX_QUEUE
-          trimInputs(this.queue,limit,this.remoteShot,shotSteps(bravo))
+          trimInputs(this.queue,limit,this.remoteShot,shotSteps(weaponFor(bravo)))
           this.droppedInput=this.queue.length>limit
           if(this.droppedInput)this.queue.pop() // Hard bound even under sustained overload.
         }
@@ -742,6 +777,10 @@ export class Online {
     const leader=this.app.sim.players[1]
     if(this.remoteActor!==leader){
       this.remoteActor=leader;this.queue=[];this.remoteInput=null;this.remoteShot=null;this.inactive=0;this.droppedInput=false
+    }else if(this.remoteShot&&(this.remoteShot.drawn!==leader.drawn||this.remoteShot.burst&&!leader.burst)){
+      // A new weapon or an interrupted burst has its own cooldown. Keep
+      // movement and orders, but stop filtering taps against the old shot.
+      this.remoteShot=null
     }
     return leader
   }
@@ -901,7 +940,10 @@ export class Online {
       const i=this.replica.pending.at(-1)?.input
       if(i&&i.seq>this.lastSeq&&!this.sendInput(inputPacket(i,i.seq,i.actor)))return
     }
-    send(this.partner,{t:'action',name:type,args,actor:this.app.sim.players[1].id,session:this.session})
+    const sent=send(this.partner,{t:'action',name:type,args,actor:this.app.sim.players[1].id,session:this.session})
+    // Ordered transport guarantees that an acknowledgement for the next
+    // input covers this command, including a rejected or canceled draw.
+    if(sent&&type==='swap')this.replica.swapSeq=this.replica.seq+1
   }
   sendState(){
     const sim=this.app.sim
@@ -912,7 +954,7 @@ export class Online {
   receiveEvent(e,ack){
     const sim=this.app.sim
     if(!sim||!e||typeof e.type!=='string')return
-    if(!['shot','impact','pass','damage','reload','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed'].includes(e.type))return
+    if(!['shot','impact','pass','damage','reload','swap','msg','order','arrive','alarm','rescue','revive','ping','tool','blast','armed'].includes(e.type))return
     if(e.id!=null&&(!Number.isSafeInteger(e.id)||!sim.units[e.id]))return
     if(e.type==='tool'||e.type==='blast'){
       const owner=sim.units[e.id]
@@ -962,13 +1004,13 @@ export class Online {
       const press=input.fire&&!this.triggerHeld
       this.triggerHeld=input.fire
       const shot=this.replica.predictedShots.at(-1)===i[0]
-      if(press||shot||(this.partner.dataChannel?.bufferedAmount||0)<32000)this.sendInput(i)
+      if(press||shot||this.lastSeq<this.replica.swapSeq||(this.partner.dataChannel?.bufferedAmount||0)<32000)this.sendInput(i)
       return
     }
     // Use at most one remote input per fixed step. Bound jitter backlogs and
     // release a stale fire/movement key rather than walking on after a drop.
     const bravo=this.remoteLeader()
-    const steps=shotSteps(bravo)
+    const steps=shotSteps(weaponFor(bravo)),burst=bravo.burst
     trimInputs(this.queue,this.relay?10:3,this.remoteShot,steps)
     const cool=bravo.cool,alive=bravo.hp>0,next=this.queue[0],shot=this.remoteShot
     // A legal second tap can arrive just behind the first when intermediate
@@ -976,7 +1018,7 @@ export class Online {
     // the weapon or turning a tap made during cooldown into a delayed shot.
     // Only the same shot's lockout counts. A later tool can set a fresh one.
     const early=next?.fire&&shot&&next.seq-shot.seq<steps
-    const defer=next?.fire&&shot&&!early&&cool>dt+1e-8&&Math.abs(sim.time+cool-shot.until)<1e-8
+    const defer=next?.fire&&shot&&!early&&(burst||cool>dt+1e-8&&Math.abs(sim.time+cool-shot.until)<1e-8)
     if(next&&!defer){
       this.remoteInput=this.queue.shift()
       this.ack=this.remoteInput.seq;this.inactive=0
@@ -986,11 +1028,20 @@ export class Online {
       if(defer||this.inactive>.19)sim.inputs[1]={...neutral(),yaw:last.yaw,pitch:last.pitch,crouch:last.crouch}
       else if(early||this.inactive>0&&last.fire)sim.inputs[1]={...last,fire:false}
       else sim.inputs[1]=last
+      // Semi-auto packets already represent a single edge. A throttled
+      // movement channel may have omitted the release between legal taps.
+      if(sim.inputs[1].fire&&['semi','burst'].includes(weaponFor(bravo).mode))bravo.trigger=false
     }
     sim.inputs[0]=input
     sim.step(dt)
     if(!alive||!bravo.hp)this.remoteShot=null
-    else if(last&&sim.inputs[1].fire&&bravo.cool>cool)this.remoteShot={seq:last.seq,until:sim.time+bravo.cool}
+    else if(last&&bravo.cool>cool){
+      // Carry the original trigger sequence across automatic follow-up
+      // shots, updating the host deadline through the final recovery.
+      const until=sim.time+bravo.cool
+      if(burst&&shot){shot.until=until;shot.burst=bravo.burst}
+      else if(sim.inputs[1].fire)this.remoteShot={seq:last.seq,until,drawn:bravo.drawn,burst:bravo.burst}
+    }
     if(last?.after&&last.actor===sim.players[1].id){
       for(const p of last.after)applyCommand(sim,1,p.name,p.args)
       last.after=null

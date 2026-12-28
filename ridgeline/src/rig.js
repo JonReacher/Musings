@@ -1,7 +1,7 @@
 // Compact two-influence glTF exported by tools/operator/build.py. The
 // embedded animations work in glTF viewers. In game, motion.js solves the
 // same skeleton against the live terrain, direction, contacts and weapon.
-import {Matrix4,Quaternion} from 'three'
+import {Matrix4,Quaternion,Vector3} from 'three'
 
 const streamTypes={5121:Uint8Array,5123:Uint16Array,5126:Float32Array}
 const counts={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}
@@ -96,6 +96,14 @@ export function decodeUniform(input,{laptop=false,shared=true,filtered=false}={}
   const props=Object.fromEntries(meshes.slice(6).map(m=>[m.name,combine(m)]))
   return {...base,atlas,props,lods:meshes.slice(0,3).map(combine),
     scout:{...base,lods:meshes.slice(3,6).map(combine)}}
+}
+
+// The original barrel defines the orientation of both rigid weapon joints.
+export function gunFrame(rig){
+  const origin=new Vector3().fromArray(rig.bind,rig.gun*3)
+  const back=origin.clone().sub(new Vector3().fromArray(rig.muzzle)).normalize()
+  const right=new Vector3(0,1,0).cross(back).normalize()
+  return new Matrix4().makeBasis(right,new Vector3().crossVectors(back,right),back).setPosition(origin)
 }
 
 export function compactMesh(mesh,ids=mesh.laptopIndices){

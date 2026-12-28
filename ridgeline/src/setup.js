@@ -1,8 +1,10 @@
 import {$,$$,esc,head,ico,key,write} from './ui.js'
 import {leaders,names} from './sim.js'
-import {KITS,ROLES,TOOLS,WEAPONS,DEFAULT_SQUAD,validSquad,kitName} from './kits.js'
-import {MEDICAL_HP,AMMO_MAGS,SCAN_SECONDS,ARM_SECONDS} from './equipment.js'
+import {KITS,ROLES,TOOLS,DEFAULT_SQUAD,validSquad,kitName,loadout,seat} from './kits.js'
+import {roleText} from './armory-details.js'
 import {drawItem} from './armory.js'
+import {ArmoryUI} from './armory-ui.js'
+import {ARMORY,SLOTS,partLabel} from './arsenal.js'
 
 const roles=Object.keys(ROLES)
 const engineers=Object.values(KITS).filter(k=>k.role==='engineer')
@@ -14,26 +16,19 @@ const insignia={
 }
 const badge=role=>`<svg class="sq-badge" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="${insignia[role]}"/></svg>`
 const member=(side,i)=>i===0?leaders[side]:names[side][i-1]
-const roleText={
-  rifleman:`Restore ${MEDICAL_HP} HP to yourself and allies within ${TOOLS.medkit.radius} m. Riflemen treat critical wounds when it’s safe.`,
-  support:`Share up to ${AMMO_MAGS} spare magazines within ${TOOLS.ammo.radius} m. Support soldiers refill low reserves automatically.`,
-  recon:`Tag visible guards up to ${TOOLS.scanner.radius} m away for ${SCAN_SECONDS} s. Order Watch sector for a shared scan.`,
-  engineer:'One hit disables a truck. Armor takes two. Order Suppress on a vehicle to request a shot.',
-  heavy:'One heavy rocket disables an armored carrier or a truck. Order Suppress on a vehicle for a shot.',
-  grenadier:'Fire an arcing explosive round. On Suppress, grenadiers target visible guards clear of friendlies.',
-  miner:`Only guards trigger the mine. It arms in ${ARM_SECONDS} s. Switch to this soldier to place one.`
+function weaponSummary(gun){
+  const fitted=SLOTS.filter(s=>gun.slots[s]!==ARMORY[gun.id].slots[s])
+  return fitted.length?[gun.name,...fitted.map(s=>partLabel(gun,s,gun.slots[s])[0])].join(' · '):''
 }
-const hints={
-  carbine:'Balanced fire',lmg:'Wide suppression',sniper:'Magnified sight',pdw:'Close range'
-}
-const buttons=(list,side)=>list.map((id,i)=>{
-  const kit=KITS[id],title=esc(member(side,i)+' · '+kitName(kit))
-  return `<span data-kit="${id}" title="${title}" aria-label="${title}">${badge(kit.role)}<span>${kit.short||ROLES[kit.role].short}</span></span>`
+const buttons=(list,side)=>list.map((value,i)=>{
+  const {kit,primary,sidearm}=loadout(value)
+  const title=esc([member(side,i),kitName(kit),primary.name,sidearm.name].join(' · '))
+  return `<span data-kit="${kit.id}" title="${title}" aria-label="${title}">${badge(kit.role)}<span>${kit.short||ROLES[kit.role].short}</span></span>`
 }).join('')
 
 export function setupButton(squad){
   return `<button class="sq-open" data-do="setup" aria-label="Squad setup">
-    <strong>Squad setup</strong><span class="sq-icons">${buttons(squad,0)}</span>${ico('right',20)}</button>`
+    <strong>Squad setup <small>&amp; Armory</small></strong><span class="sq-icons">${buttons(squad,0)}</span>${ico('right',20)}</button>`
 }
 export function kitDebrief(sim){
   const used=sim.friendlies.reduce((sum,u)=>sum+KITS[u.kit].charges-u.charges,0)
@@ -70,11 +65,16 @@ function roster(side,remote){
   </section>`
 }
 const same=(a,b)=>a.every((id,i)=>id===b[i])
+const direction=(axes,b)=>b[12]||axes[1]<-.6?'Up':b[13]||axes[1]>.6?'Down':
+  b[14]||axes[0]<-.6?'Left':b[15]||axes[0]>.6?'Right':''
 
 export class SquadSetup {
   constructor(app){
     this.app=app
-    window.addEventListener('resize',()=>{if(this.active)this.draw()})
+    this.armory=new ArmoryUI(this)
+    window.addEventListener('resize',()=>{
+      if(this.active)this.armory.active?this.armory.resize():this.draw()
+    })
   }
   get active(){
     return this.app.screen==='setup'||this.app.screen==='online'&&this.app.net?.editing
@@ -98,7 +98,7 @@ export class SquadSetup {
     this.net=net
     this.side=Number(net?.role==='guest')
     const app=this.app,fromBrief=app.history.at(-1)==='brief'
-    this.slot=0;this.undo=[];this.padWait=0;this.padDir=''
+    this.slot=0;this.undo=[];this.resetNavigation()
     const subtitle=net?net.map.name:fromBrief?app.map.name:'Pre-deployment'
     const extra=`<span class="sq-save mono" role="status"></span>`
     const option=(id,label,icon,shortcut)=>`<button data-do="sq-${id}" class="btn slim">${ico(icon,16)}${label}<span class="pad-key">${key(shortcut)}</span></button>`
@@ -135,7 +135,8 @@ export class SquadSetup {
     for(const el of $$('.sq-other .sq-person')){
       const id=team?.[+el.dataset.slot]
       if(!id){
-        delete el.dataset.kit
+        delete el.dataset.kit;delete el.dataset.loadout
+        el.removeAttribute('title');el.removeAttribute('data-custom')
         el.querySelector('.sq-sign').innerHTML=ico('person')
         el.querySelector('.sq-role').textContent='—'
       }else this.person(el,id,true)
@@ -154,20 +155,27 @@ export class SquadSetup {
   status(){
     const el=$('.sq-save'),n=this.net
     el.textContent=this.localOnly?'Session only':n?.approved?n.ready?'Both ready':'Live updates':'Saved on device'
+    if(this.armory.active)this.armory.status(el.textContent)
   }
-  person(el,id,remote=false){
-    if(el.dataset.kit===id)return
-    const k=KITS[id]
+  person(el,value,remote=false){
+    if(el.dataset.loadout===value)return
+    const {kit:k,primary,sidearm}=loadout(value)
     if(remote&&el.dataset.kit&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       el.animate?.([{backgroundColor:'#92decd61'},{backgroundColor:'transparent'}],{duration:850})
     }
-    el.dataset.kit=id
+    el.dataset.kit=k.id
+    el.dataset.loadout=value
+    el.toggleAttribute('data-custom',value!==k.id)
+    const summary=[kitName(k),primary.name,sidearm.name].join(' · ')
+    el.title=[summary,weaponSummary(primary),weaponSummary(sidearm)].filter(Boolean).join('\n')
     el.querySelector('.sq-sign').innerHTML=badge(k.role)
     el.querySelector('.sq-role').innerHTML=ROLES[k.role].name+(k.specialty?
-      `<span class="sq-long"> · ${k.specialty}</span><span class="sq-short"> ${k.short}</span>`:'')
+      `<span class="sq-long"> · ${k.specialty}</span><span class="sq-short"> ${k.short}</span>`:'')+
+      `<span class="sq-guns">${esc(primary.name)}<span> · ${esc(sidearm.name)}</span></span>`
   }
   paint(){
-    const squad=this.app.squad,kit=KITS[squad[this.slot]],gun=WEAPONS[kit.weapon],tool=TOOLS[kit.tool]
+    const squad=this.app.squad,value=squad[this.slot]
+    const {kit,primary:gun,sidearm}=loadout(value),tool=TOOLS[kit.tool]
     this.status()
     for(const el of $$('.sq-own .sq-person')){
       const i=+el.dataset.slot
@@ -177,31 +185,38 @@ export class SquadSetup {
     $('#sq-for').textContent=' / '+member(this.side,this.slot)
     for(const b of $$('.sq-roles button'))b.setAttribute('aria-pressed',String(b.dataset.role===kit.role))
     $('[data-do="sq-undo"]').disabled=!this.undo.length
-    $('[data-do="sq-all"]').disabled=squad.every(id=>id===kit.id)
+    $('[data-do="sq-all"]').disabled=squad.every(id=>id===value)
     $('[data-do="sq-default"]').disabled=same(squad,DEFAULT_SQUAD)
     const options=kit.specialty?`<div class="sq-special" role="group" aria-label="Engineer equipment">
       ${key('E','X')}${engineers.map(k=>`<button data-do="sq-gear" data-id="${k.id}" aria-pressed="${k===kit}">${k.specialty}</button>`).join('')}
     </div>`:''
     const detail=$('.sq-details')
-    if(detail.dataset.kit===kit.id)return
+    if(detail.dataset.loadout===value)return
     // Only replace equipment that changed. Keep the weapon preview in place
     // when changing the selected soldier to one with the same kit.
     const focus=document.activeElement?.dataset.id
     detail.dataset.kit=kit.id
+    detail.dataset.loadout=value
     detail.innerHTML=`<div class="sq-primary">
-      <div class="sq-weapon-title"><div><span class="mono">${gun.type}</span><h3>${gun.name}</h3></div><span>${hints[gun.id]}</span></div>
-      <canvas data-model="${gun.id}" aria-label="${gun.name}"></canvas>
-      <div class="sq-stats">${[['Magazine',gun.mag],['Reserve',gun.reserve],['Damage',gun.near+' → '+gun.far],['Reload',gun.reload+' s']].map(([label,v])=>`<div><span>${label}</span><b>${v}</b></div>`).join('')}</div>
+      <div class="sq-weapon-title"><div><span class="mono">${gun.type}</span><h3>${esc(gun.name)}</h3></div>
+        <button data-do="sq-armory" class="btn sq-open-armory">${key('W','RT')}<span>Armory<small>Weapons &amp; attachments</small></span>${ico('right',18)}</button></div>
+      <canvas data-do="sq-inspect" data-model="${gun.id}" aria-label="${esc(gun.name)}"></canvas>
+      <div class="sq-stats">${[[gun.belt?'Belt':'Magazine',gun.mag+' / '+gun.reserve],
+        [gun.pellets?'Max damage':'Damage',gun.near*(gun.pellets||1)+' → '+gun.far*(gun.pellets||1)],
+        [gun.pellets?'Per shell':'Reload',gun.reload+' s']].map(([label,v])=>`<div><span>${label}</span><b>${v}</b></div>`).join('')}
+        <button data-do="sq-sidearm" title="Customize sidearm"><span>Sidearm ${ico('right',13)}</span><b>${esc(sidearm.name)}</b></button></div>
     </div>
     ${options}
-    <div class="sq-equipment"><canvas data-model="${kit.tool}" aria-label="${tool.name}"></canvas>
+    <div class="sq-equipment"><button data-do="sq-equipment" title="Inspect field gear" aria-label="Inspect ${tool.name} in Armory">
+      <canvas data-model="${kit.tool}" aria-label="${tool.name}"></canvas>${ico('full',15)}</button>
       <div><h3>${tool.name} <span>×${kit.charges}</span><small>${key('X','Hold X')} Equip</small></h3><p>${roleText[kit.id]}</p></div>
     </div>`
     if(focus&&kit.specialty)$('.sq-special [aria-pressed=true]').focus({preventScroll:true})
-    this.draw()
+    if(!this.armory.active)this.draw()
   }
   draw(){
-    for(const canvas of $$('.sq-details canvas'))drawItem(canvas,canvas.dataset.model)
+    const {primary}=loadout(this.app.squad[this.slot])
+    for(const canvas of $$('.sq-details canvas'))drawItem(canvas,canvas.dataset.model===primary.id?primary:canvas.dataset.model)
   }
   select(slot){
     const next=(slot+5)%5
@@ -222,38 +237,55 @@ export class SquadSetup {
     this.app.squad=squad
     this.localOnly=!write('squad',squad)
     this.paint()
+    return true
   }
-  assign(id){
+  undoChange(){
+    if(!this.undo.length)return false
+    const previous=this.undo.pop()
+    if(this.change(previous,false))return true
+    this.undo.push(previous)
+    return false
+  }
+  assign(id,specialty=false){
     const squad=this.app.squad.slice()
-    if(id==='engineer'&&KITS[squad[this.slot]].role==='engineer')return
-    squad[this.slot]=id;this.change(squad)
+    const {kit,primary,sidearm}=loadout(squad[this.slot])
+    if(!specialty&&id===kit.role)return
+    const next=KITS[id]
+    squad[this.slot]=seat(next,next.role===kit.role?primary:undefined,sidearm)
+    this.change(squad)
   }
   action(id,b){
     const squad=this.app.squad
     if(!this.active)return
+    if(this.armory.active)return this.armory.action(id,b)
     switch(id){
+      case 'sq-armory':case 'sq-inspect':case 'sq-sidearm':case 'sq-equipment':
+        this.armory.open(member(this.side,this.slot),id==='sq-sidearm'?'sidearm':id==='sq-equipment'?'gear':'primary');break
       case 'sq-member':this.select(+b.dataset.slot);break
       case 'sq-role':this.assign(b.dataset.role);break
-      case 'sq-gear':{
-        const next=squad.slice()
-        next[this.slot]=b.dataset.id;this.change(next);break
-      }
+      case 'sq-gear':this.assign(b.dataset.id,true);break
       case 'sq-all':this.change(squad.map(()=>squad[this.slot]));break
       case 'sq-default':this.change(DEFAULT_SQUAD.slice());break
-      case 'sq-undo':if(this.undo.length)this.change(this.undo.pop(),false);break
+      case 'sq-undo':this.undoChange();break
       case 'sq-done':this.app.back();break
     }
   }
   step(dir){
-    const kit=KITS[this.app.squad[this.slot]]
+    const {kit}=loadout(this.app.squad[this.slot])
     const delta=dir==='Up'||dir==='Left'?-1:1
     if(dir==='Up'||dir==='Down')this.select(this.slot+delta)
     else this.assign(roles[(roles.indexOf(kit.role)+delta+roles.length)%roles.length])
     this.app.sound.tick()
   }
   key(e){
+    if(e.code.startsWith('Arrow')){
+      if(e.repeat&&this.awaitArrow){e.preventDefault();return true}
+      this.awaitArrow=false
+    }
+    if(this.armory.active)return this.armory.key(e)
     if(e.code.startsWith('Arrow'))this.step(e.code.slice(5))
     else if(e.code==='KeyE'&&!e.repeat)this.cycleGear()
+    else if(e.code==='KeyW'&&!e.repeat&&!e.ctrlKey)$('[data-do="sq-armory"]').click()
     else if(e.code==='KeyZ'&&e.ctrlKey&&!e.repeat)this.action('sq-undo')
     else return false
     e.preventDefault()
@@ -263,18 +295,34 @@ export class SquadSetup {
     const list=$$('.sq-special button')
     if(list.length)list[(list.findIndex(b=>b.getAttribute('aria-pressed')==='true')+1)%list.length].click()
   }
+  // A stick or arrow held while inspecting a fitting must never change
+  // the soldier's role when the player returns to Squad setup.
+  resetNavigation(){
+    const input=this.app.input
+    this.awaitArrow=true
+    this.awaitNeutral=!!direction(input.previousAxes||[],input.padButtons||[])
+    this.padWait=0;this.padDir=''
+  }
+  navigation(axes,b,dt){
+    const dir=direction(axes,b)
+    if(this.awaitNeutral){this.awaitNeutral=!!dir;return}
+    this.padWait=Math.max(0,this.padWait-dt)
+    if(!dir){this.padDir='';return}
+    if(this.padWait&&this.padDir===dir)return
+    this.padWait=this.padDir===dir?.19:.4
+    this.padDir=dir
+    return dir
+  }
   pad(axes,b,press,dt){
+    if(this.armory.active)return this.armory.pad(axes,b,press,dt)
     if(press(0)||press(1))return this.app.back()
+    if(press(7))return $('[data-do="sq-armory"]').click()
     if(press(2))this.cycleGear()
     if(press(3))$('[data-do="sq-undo"]').click()
     if(press(4))$('[data-do="sq-all"]').click()
     if(press(5))$('[data-do="sq-default"]').click()
-    const dir=b[12]||axes[1]<-.6?'Up':b[13]||axes[1]>.6?'Down':b[14]||axes[0]<-.6?'Left':b[15]||axes[0]>.6?'Right':''
-    this.padWait=Math.max(0,this.padWait-dt)
-    if(dir&&(!this.padWait||this.padDir!==dir)){
-      this.step(dir);this.padWait=this.padDir===dir?.19:.4
-    }
-    this.padDir=dir
+    const dir=this.navigation(axes,b,dt)
+    if(dir)this.step(dir)
     if(axes[3])$('#screen').scrollTop+=axes[3]*dt*800
   }
 }

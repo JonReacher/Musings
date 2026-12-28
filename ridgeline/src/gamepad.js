@@ -71,11 +71,13 @@ export function padBindings(settings){
 
 // Milliseconds, low-frequency motor, high-frequency motor, right trigger,
 // priority, optional time to soften into a low-frequency tail. Leave a
-// gap between automatic shots even at the K12's 15 Hz.
+// gap between automatic shots even at the MP7's 15 Hz.
 const pulses={
   select:[32,0,.34,0,0],confirm:[78,.39,.66,0,1],
   carbine:[74,.69,.87,.73,3],lmg:[65,.83,.64,.84,3],
   sniper:[174,1,.84,1,3,68],pdw:[37,.29,.69,.52,3],
+  pistol:[49,.28,.86,.69,3],shotgun:[146,.96,.91,.95,3,59],
+  heavy:[224,1,.95,1,3,83],swap:[53,.21,.42,0,1],shell:[43,.19,.37,0,2],
   grenade:[97,.78,.38,.67,3],rocket:[155,.85,.8,.85,3,66],heavyrocket:[212,1,.95,1,3,84],
   place:[83,.54,.28,0,2],arm:[32,.06,.42,0,1],dry:[28,0,.37,.23,1],
   remove:[39,.13,.43,0,1],seat:[69,.49,.63,0,2],bolt:[40,.16,.55,0,1],

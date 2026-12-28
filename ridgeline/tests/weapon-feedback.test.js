@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {Mission,up} from '../src/sim.js'
 import {emptyMap,item,pos,height} from '../src/world.js'
 import {weaponFor} from '../src/kits.js'
+import {ARMORY,configure} from '../src/arsenal.js'
 import {KNIFE_TIME} from '../src/combat.js'
 import {advanceRounds,launch} from '../src/ballistics.js'
 import {advanceEquipment,ARM_SECONDS} from '../src/equipment.js'
@@ -161,7 +163,7 @@ test('seating, belt handling and bolt sounds obey phase, corrections, handoffs a
   }
 })
 
-test('the Alpine cycles between rounds, the knife makes contact at full extension, and a dry pull clicks',()=>{
+test('the Mk 13 cycles between rounds, the knife makes contact at full extension, and a dry pull clicks',()=>{
   const {p,feedback,emit,cues,motors,sim}=field()
   p.kit='recon'
   emit('shot')
@@ -179,6 +181,95 @@ test('the Alpine cycles between rounds, the knife makes contact at full extensio
   p.ammo=p.reserve=0;feedback.dry(p)
   p.melee=0;feedback.dry(p)
   assert.deepEqual(motors.map(m=>m[0]),['draw','stab','dry'])
+})
+
+test('every issued platform and muzzle plays valid layers with the matching feed and action',()=>{
+  const bank=JSON.parse(readFileSync(new URL('../assets/weapon-cues.json',import.meta.url)))
+  const {p,sim,feedback,emit,cues,motors}=field(item('guard',0,-9))
+  for(const base of Object.values(ARMORY))for(const muzzle of base.compatible.muzzle){
+    const w=configure(base.id,{muzzle}),enemy=w.role==='guard'
+    const actor=enemy?sim.guards[0]:p
+    actor.drawn=!!w.pistol
+    if(w.pistol)actor.sidearm=w
+    else {actor.kit=w.role;actor.primary=w}
+    assert.equal(weaponFor(actor),w)
+    feedback.reset();cues.length=motors.length=0
+    emit('shot',{id:actor.id})
+    assert(cues.length,w.key)
+    if(enemy){
+      assert.equal(motors.length,0)
+      assert(cues.some(c=>c[0]==='kalash'),w.id)
+    }else{
+      assert.equal(!!feedback.cycling,w.mode==='bolt',w.key)
+      assert.equal(cues.some(c=>c[0]==='links'),!!w.belt,w.key)
+      assert.equal(cues.some(c=>c[0]==='cycle'),w.mode!=='bolt',w.key)
+      assert.equal(cues.some(c=>c[0]==='baffle'),!!w.suppressed&&!w.pistol,w.key)
+      if(w.pistol)assert.equal(cues[0][0],w.suppressed?'pistolCan':'pistol')
+      if(w.pellets)assert.equal(cues[0][0],'shotgun')
+      assert(motors[0][1]>0&&motors[0][1]<=1)
+    }
+    for(const [name,gain,{rate,delay=0}] of cues){
+      assert(bank[name]&&rate>0&&delay>=0&&gain>0,w.key+' / '+name)
+    }
+  }
+})
+
+test('suppression softens the direct crack and the reflected field, a stationary bipod reduces recoil',()=>{
+  const {p,feedback,emit,cues,motors}=field(item('wall',0,-4))
+  const shot=(muzzle,crouch)=>{
+    feedback.reset();cues.length=motors.length=0
+    p.crouch=crouch;p.kit='recon';p.primary=configure('sniper',{muzzle})
+    emit('shot')
+    const gain=name=>cues.find(c=>c[0]===name)?.[1]
+    return {crack:gain('sniper'),echo:gain('valley'),room:gain('report'),recoil:motors[0][1]}
+  }
+  const loud=shot('brake',true),quiet=shot('ultra',true),standing=shot('ultra',false)
+  assert(quiet.crack<loud.crack*.5&&quiet.echo<loud.echo*.5&&quiet.room<loud.room*.5)
+  assert(quiet.recoil<standing.recoil)
+})
+
+test('swapping cancels a bolt cycle and shotgun reloads have a separate insertion per shell',()=>{
+  const {p,feedback,emit,cues,motors,sim}=field()
+  p.kit='recon'
+  emit('shot')
+  assert(feedback.cycling)
+  sim.swapWeapon(0);feedback.event(sim.events.at(-1))
+  feedback.frame(p,.47)
+  assert(!feedback.cycling&&motors.at(-1)[0]==='swap')
+  assert(!cues.some(([n])=>n==='rack'))
+  p.drawn=false;p.kit='engineer';p.primary=ARMORY.m1014
+  cues.length=motors.length=0
+  for(let i=0;i<3;i++){
+    p.ammo=i;emit('reload')
+    p.reload=.23*p.primary.reload
+    feedback.frame(p,.01)
+    feedback.frame(p,.01)
+  }
+  assert.equal(motors.filter(m=>m[0]==='shell').length,3)
+  assert(!cues.some(c=>['boxIn','seat','remove','links'].includes(c[0])))
+  emit('shot')
+  for(let i=0;i<p.primary.pellets;i++)
+    emit('impact',{solid:true,material:'wood',end:{x:0,y:1,z:-5}})
+  const debris=cues.filter(c=>c[0]==='wood')
+  assert.equal(debris.length,4)
+  assert(debris[0][1]>debris[1][1]&&debris[0][2].delay<debris[1][2].delay)
+})
+
+test('a volley of pellets produces one body impact per recipient, even across a swap',()=>{
+  const {p,sim,feedback,cues,emit}=field(item('guard',0,-3))
+  p.kit='engineer';p.primary=ARMORY.m1014
+  launch(sim,p,0,-.26)
+  feedback.event(sim.events.shift())
+  p.drawn=true
+  advanceRounds(sim,1/30)
+  assert(sim.events.filter(e=>e.type==='damage').length>1)
+  for(const e of sim.events)feedback.event(e)
+  assert.equal(cues.filter(c=>c[0]==='vest').length,1)
+  const second={id:sim.squads[0][0].id,by:p.id,cause:'shot'}
+  emit('damage',second);emit('damage',second)
+  assert.equal(cues.filter(c=>c[0]==='vest').length,2)
+  emit('shot');emit('damage',second)
+  assert.equal(cues.filter(c=>c[0]==='vest').length,3)
 })
 
 test('launchers, mine arming and detonations use the local action and actual impact location',()=>{

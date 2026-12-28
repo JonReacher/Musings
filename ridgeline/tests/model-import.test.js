@@ -112,3 +112,15 @@ test('unsupported GLB contents fail at build time with a specific correction',as
     [d=>d.scenes[0].nodes=[1],/body mesh/]
   ])await assert.rejects(convertItem(fixture(edit),'carbine'),reason)
 })
+
+test('moving assemblies keep their own transforms and fold into unrelated equipment',async()=>{
+  for(const [part,id] of [['Slide','g19'],['Bolt','mk22'],['Cylinder','grenade']]){
+    const bytes=fixture(d=>{d.nodes[1].name=part})
+    const assembly=await convertItem(bytes,id)
+    assert.equal(assembly[part.toLowerCase()].attributes.position.array[1],.5)
+    assert.equal(assembly.body.index.array.length,3)
+    const fixed=await convertItem(bytes,'ammo')
+    assert.equal(fixed[part.toLowerCase()],null)
+    assert.equal(fixed.body.index.array.length,6)
+  }
+})

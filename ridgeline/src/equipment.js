@@ -1,7 +1,9 @@
 import {bearing,BOUND,clamp,diff,dist,dist2,lerp,point} from './world.js'
 import {base,eye,up,MAX_HP} from './combat.js'
 import {contact,GRAVITY} from './ballistics.js'
-import {KITS,TOOLS,VEHICLES,normalizeSquad,weaponFor} from './kits.js'
+import {KITS,TOOLS,VEHICLES,normalizeSquad,loadout,weaponFor} from './kits.js'
+
+import {issueGuard} from './arsenal.js'
 
 export const MEDICAL_HP=30,AMMO_MAGS=3,SCAN_SECONDS=18,ARM_SECONDS=1.5
 const speed={rocket:90,heavyrocket:78,grenade:32},step=1/30
@@ -13,11 +15,18 @@ export function issueEquipment(sim,squads){
   for(const [side,roster] of sim.rosters.entries()){
     const choices=normalizeSquad(squads?.[side])
     for(const [i,u] of roster.entries()){
-      u.kit=choices[i]
+      const {kit,primary,sidearm}=loadout(choices[i])
+      u.kit=kit.id
+      u.primary=primary;u.sidearm=sidearm;u.drawn=false
+      u.stowed=sidearm.mag;u.spare=sidearm.reserve
       const weapon=weaponFor(u)
       u.ammo=weapon.mag;u.reserve=weapon.reserve
       u.charges=KITS[u.kit].charges;u.toolCool=0
     }
+  }
+  for(const [i,u] of sim.guards.entries()){
+    const w=u.primary=issueGuard(i)
+    u.ammo=w.mag;u.reserve=w.reserve
   }
   sim.vehicles=sim.world.solids.filter(s=>Object.hasOwn(VEHICLES,s.k))
   for(const vehicle of sim.vehicles)vehicle.integrity=VEHICLES[vehicle.k].integrity
@@ -112,7 +121,7 @@ export function advanceEquipment(sim,dt){
 }
 
 function recipients(sim,u,kind,radius){
-  return sim.friendlies.filter(v=>v.hp>0&&(kind==='medkit'?v.hp<MAX_HP:v.reserve<weaponFor(v).reserve)&&
+  return sim.friendlies.filter(v=>v.hp>0&&(kind==='medkit'?v.hp<MAX_HP:v.reserve<weaponFor(v).reserve||v.spare<weaponFor(v,true).reserve)&&
     dist2(v,u)<=radius**2&&(u===v||sim.world.clear(v,u,.03)&&sim.world.visible(u,v,eye(u),eye(v)-.25)))
 }
 
@@ -202,7 +211,10 @@ function commit(sim,u,{kind,targets,preview:p,shot}){
       }else{
         const w=weaponFor(v)
         const added=Math.min(w.reserve-v.reserve,w.mag*AMMO_MAGS)
-        v.reserve+=added;sim.stats.roundsShared+=added
+        v.reserve+=added
+        const other=weaponFor(v,true)
+        const spare=Math.min(other.reserve-v.spare,other.mag*AMMO_MAGS)
+        v.spare+=spare;sim.stats.roundsShared+=added+spare
       }
     }
     const who=targets.length>2?targets.length+' soldiers':targets.map(v=>v.name).join(', ')
@@ -231,17 +243,20 @@ export function useTool(sim,side,yaw,pitch){
 // Watch and Suppress may use one appropriate gadget per marker. An order
 // to all four shares its marker across pairs, including repeated roles.
 const spent=new WeakSet()
+const wounded=v=>v.hp>0&&v.hp<=25
+const lowAmmo=v=>v.hp>0&&(v.reserve<=weaponFor(v).mag||v.spare<=weaponFor(v,true).mag)
 export function aidTeam(sim,u,o){
   if(!u.charges||u.toolCool||u.cool||u.reload||u.stress||o.preSync!=null||u.shelter)return
   const scanner=u.kit==='recon'&&o.mode==='watch'&&o.mark&&!spent.has(o.mark)&&Math.abs(diff(u.yaw,bearing(u,o.mark)))<.25
   const medical=u.kit==='rifleman',supply=u.kit==='support'
+  const urgent=medical?wounded:lowAmmo
   if(!scanner){
     if(!medical&&!supply||u.target!=null||o.mode!=='hold'&&o.mode!=='follow'&&o.mode!=='watch')return
     if(medical&&sim.alertUntil>sim.time)return
-    if(!sim.friendlies.some(v=>v.hp>0&&(medical?v.hp<=25:v.reserve<=weaponFor(v).mag)))return
+    if(!sim.friendlies.some(urgent))return
   }
   const plan=planTool(sim,u,scanner?bearing(u,o.mark):u.yaw,u.pitch)
-  if(plan.preview.reason||!scanner&&!plan.targets.some(v=>medical?v.hp<=25:v.reserve<=weaponFor(v).mag))return
+  if(plan.preview.reason||!scanner&&!plan.targets.some(urgent))return
   if(commit(sim,u,plan)&&scanner)spent.add(o.mark)
 }
 

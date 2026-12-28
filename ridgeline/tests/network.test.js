@@ -5,7 +5,8 @@ import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot} from '../src/n
 import {Mission,neutral,up} from '../src/sim.js'
 import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,MAX_ITEMS} from '../src/world.js'
 import {MAX_STOPS} from '../src/orders.js'
-import {KITS,weaponFor} from '../src/kits.js'
+import {KITS,weaponFor,seat} from '../src/kits.js'
+import {ARMORY} from '../src/arsenal.js'
 import {toolPreview} from '../src/equipment.js'
 
 // An in-memory, ordered transport exercises the same lobby, map, packet,
@@ -82,7 +83,7 @@ function sightLines(){
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4,5]){
+  for(const v of [3,4,5,6]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -284,7 +285,7 @@ test('a disconnect during an unconfirmed deploy cannot lock a stale squad into t
   }
 })
 
-test('the final K12 round makes one sound even when the acknowledgement precedes the ammo snapshot',t=>{
+test('the final MP7 round makes one sound even when the acknowledgement precedes the ammo snapshot',t=>{
   const [h,g]=deploy(t,emptyMap(),undefined,five('engineer'))
   const p=g.app.sim.players[1],trigger={...neutral(),fire:true,pitch:.3}
   p.ammo=h.app.sim.players[1].ammo=1
@@ -350,6 +351,161 @@ test('every guest primary uses the same cooldown and magazine on both peers, inc
       assert.equal(n.app.sim.players[1].ammo,gun.mag)
       assert.equal(n.app.sim.players[1].reserve,gun.reserve-3)
     }
+  }
+})
+
+test('a fresh guest trigger after a pistol draw is timed against the correct weapon',t=>{
+  const tap={...neutral(),fire:true,pitch:.55}
+  for(const rifle of [ARMORY.m107,ARMORY.mk22]){
+    const [h,g]=deploy(t,emptyMap(),undefined,five(seat(KITS.recon,rifle)))
+    g.command('swap',[]);ticks(h,g,10)
+    ticks(h,g,1,tap)
+    g.command('swap',[]);ticks(h,g,11)
+    assert.equal(h.app.sim.players[1].cool,0)
+    ticks(h,g,1,tap);ticks(h,g,1)
+    for(const {app:{sim}} of [h,g]){
+      const p=sim.players[1]
+      assert.equal(p.ammo,rifle.mag-1)
+      assert.equal(p.stowed,p.sidearm.mag-1)
+      assert.equal(sim.events.filter(e=>e.type==='shot'&&e.id===p.id).length,2)
+    }
+  }
+})
+
+test('a guest weapon draw preserves pending steps and look direction on the same soldier',()=>{
+  const host=new Mission(emptyMap(),{coop:true}),copy=new Mission(emptyMap(),{coop:true})
+  const replica=new Replica(copy),p=copy.players[1]
+  assert(replica.accept(snapshot(host,0)))
+  for(let i=0;i<7;i++)replica.predict({...neutral(),z:1,yaw:.37,pitch:.22},dt)
+  const pose=()=>[p.x,p.z,p.yaw,p.pitch]
+  const before=pose()
+  assert(host.swapWeapon(1))
+  assert(replica.accept(snapshot(host,0)))
+  assert(p.drawn)
+  assert.deepEqual(pose(),before)
+  assert.equal(replica.pending.length,7)
+})
+
+test('an unconfirmed pistol draw cannot turn a held trigger into automatic fire or phantom reports',t=>{
+  const [h,g]=deploy(t),tap={...neutral(),fire:true,pitch:.55}
+  const release=delay(h.partner)
+  g.command('swap',[])
+  ticks(h,g,13,tap) // Press before the pistol is ready, then hold.
+  assert.equal(h.app.sim.stats.shots,0)
+  assert(!g.app.sim.events.some(e=>e.type==='shot'))
+  ticks(h,g,1)
+  ticks(h,g,13,tap) // A fresh press is valid even before the draw is confirmed.
+  assert.equal(h.app.sim.stats.shots,1)
+  release()
+  ticks(h,g,10,tap)
+  for(const {app:{sim}} of [h,g]){
+    const p=sim.players[1]
+    assert(p.drawn)
+    assert.equal(p.ammo,p.sidearm.mag-1)
+    assert.equal(sim.events.filter(e=>e.type==='shot'&&e.id===p.id).length,1)
+  }
+  ticks(h,g,1)
+  g.step(dt,tap)
+  assert(g.app.sim.events.some(e=>e.type==='shot'&&e.predicted))
+})
+
+test('rejected swaps while treating a casualty or downed restore prediction even under throttling',t=>{
+  const [h,g]=deploy(t),sim=h.app.sim,p=sim.players[1],patient=sim.squads[0][0]
+  sim.order(0,0,'hold')
+  Object.assign(patient,{x:p.x,z:p.z-1})
+  sim.damage(p,patient,60)
+  const aid={...neutral(),revive:patient.id}
+  ticks(h,g,4,aid)
+  assert.equal(patient.reviver,p.id)
+  g.partner.dataChannel={bufferedAmount:41000}
+  g.command('swap',[]);ticks(h,g,2,aid)
+  assert.equal(patient.reviver,p.id)
+  assert(!p.drawn&&!g.replica.swapSeq)
+  sim.damage(patient,p,60)
+  h.sendState()
+  g.command('swap',[]);ticks(h,g,2)
+  assert(!p.hp&&!p.drawn&&!g.replica.swapSeq)
+  const medic=sim.squads[1][0]
+  Object.assign(medic,{x:p.x+1,z:p.z})
+  assert(sim.treat(medic,p,5))
+  ticks(h,g,18)
+  g.step(dt,{...neutral(),pitch:.55,fire:true})
+  assert(g.app.sim.events.some(e=>e.type==='shot'&&e.predicted))
+})
+
+test('compressed burst taps respect the entire burst and recovery without losing a legal shot',t=>{
+  const tap={...neutral(),pitch:.55,fire:true}
+  for(const gap of [13,14]){
+    const [h,g]=deploy(t,emptyMap(),undefined,five(seat(KITS.rifleman,ARMORY.m16)))
+    g.partner.dataChannel={bufferedAmount:41000}
+    g.step(dt,tap)
+    for(let j=1;j<gap;j++)g.step(dt,neutral())
+    g.step(dt,tap)
+    const frames=[]
+    for(let j=0;j<26;j++){
+      h.step(dt,neutral())
+      if(h.app.sim.stats.shots>frames.length)frames.push(j)
+    }
+    assert.deepEqual(frames,gap===13?[0,3,6]:[0,3,6,14,17,20])
+    for(const {app:{sim}} of [h,g]){
+      const p=sim.players[1]
+      assert.equal(p.ammo,p.primary.mag-frames.length)
+      assert.equal(sim.events.filter(e=>e.type==='shot'&&e.id===p.id).length,frames.length)
+    }
+  }
+})
+
+test('the trailing rounds of a burst cannot release a newer ID or On my shot order',t=>{
+  const [h,g]=deploy(t,sightLines(),undefined,five(seat(KITS.rifleman,ARMORY.m16)))
+  const {x,z,id}=h.app.sim.guards[0],tap={...neutral(),pitch:.55,fire:true}
+  g.step(dt,tap)
+  g.command('identify',[1,'identify',{id,x,z}])
+  g.command('order',[2,'sync'])
+  ticks(h,g,16)
+  for(const {app:{sim}} of [h,g]){
+    assert.equal(sim.stats.shots,3)
+    assert.deepEqual(sim.sync[1].assignments,[1,1,0,0])
+    assert.equal(sim.teams[1][1].roe,'sync')
+    assert(!sim.events.some(e=>e.type==='shot'&&sim.units[e.id].role==='ally'))
+  }
+  ticks(h,g,1,tap);ticks(h,g,3)
+  for(const {app:{sim}} of [h,g]){
+    assert.equal(sim.sync[1].targets.length,0)
+    assert.equal(sim.teams[1][1].roe,'free')
+    assert.deepEqual(sim.events.filter(e=>e.type==='shot'&&[6,7].includes(e.id)).map(e=>e.id),[6,7])
+  }
+})
+
+test('an ally reacquires the same target after drawing a backup pistol on both peers',t=>{
+  const [h,g]=deploy(t,sightLines()),sim=h.app.sim
+  const a=sim.squads[1][0],target=sim.guards[0]
+  Object.assign(a,{x:target.x,z:target.z+9,yaw:0,ammo:0,reserve:0,aim:true,aimTarget:target.id})
+  sim.engage(a,target,dt)
+  assert(a.drawn&&!a.aim)
+  sim.engage(a,target,dt)
+  assert(a.settle>0)
+  h.sendState()
+  for(const {app:{sim:s}} of [h,g]){
+    const ally=s.units[a.id]
+    assert(ally.drawn&&ally.aim)
+    assert.equal(ally.ammo,ally.sidearm.mag)
+  }
+})
+
+test('a support soldier resupplies an exhausted stowed rifle across squads',t=>{
+  const [h,g]=deploy(t,emptyMap(),['rifleman','support','rifleman','rifleman','rifleman'])
+  const sim=h.app.sim
+  sim.order(0,0,'hold')
+  Object.assign(sim.players[1],{x:0,z:1,ammo:0,reserve:0})
+  Object.assign(sim.squads[0][0],{x:0,z:2})
+  g.command('swap',[]);ticks(h,g,6)
+  for(const {app:{sim:s}} of [h,g]){
+    const p=s.players[1]
+    assert(p.drawn)
+    assert.equal(p.spare,p.primary.mag*3)
+    assert.equal(p.reserve,p.sidearm.reserve)
+    assert.equal(s.stats.roundsShared,p.spare)
+    assert.equal(s.squads[0][0].charges,KITS.support.charges-1)
   }
 })
 
@@ -688,7 +844,7 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,6)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,7)
   const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])

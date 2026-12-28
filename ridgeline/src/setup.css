@@ -1,3 +1,5 @@
+@import './armory-ui.css';
+@import './armory-range.css';
 /* The same insignia identify a slot in the briefing, lobby and equipment rack. */
 .sq-badge{width:1.6em;height:1.6em}
 .sq-results{display:flex;align-items:center;flex-wrap:wrap;gap:7px 20px;padding:12px 15px;border-left:2px solid var(--sea);background:#1b302ce6}
@@ -13,6 +15,7 @@
 .sq-open{justify-content:space-between}
 .sq-open:hover,.sq-open.nav{border-color:var(--sea);background:#294238a3}
 .sq-open strong{font:600 1.2rem var(--cond);letter-spacing:.035em;text-transform:uppercase;flex:none}
+.sq-open small{color:var(--sea);font:inherit}
 .sq-icons{gap:clamp(8px,1.35vw,24px);justify-content:space-between;flex:1;max-width:300px;color:var(--sea)}
 .sq-icons>span{gap:.3em;justify-content:center;font:400 .78rem var(--mono)}
 .sq-icons .sq-badge{width:18px;height:18px}
@@ -35,6 +38,7 @@
 @media(max-width:1110px){
   .sq-open .sq-icons>span>span{display:none}
 }
+@media(max-width:480px){.sq-open small{display:none}}
 @media(max-width:960px){
   .net-kits{gap:9px;flex-wrap:wrap}
   .sq-summary{min-width:205px}
@@ -81,7 +85,34 @@
 .sq-name{display:flex;align-items:center;gap:.7em;text-transform:uppercase;letter-spacing:.025em}
 .sq-name strong{font:600 clamp(1.2rem,1.59vw,1.65rem)/1.12 var(--cond)}
 .sq-name small{font:400 .68rem/1.2 var(--mono);letter-spacing:.065em;color:var(--team)}
+.sq-person[data-custom] .sq-name:after{content:'Custom';font:400 .65rem/1.2 var(--mono);letter-spacing:.065em;color:var(--team);border:1px solid #89bcaa66;padding:.18em .36em}
+.sq-person[data-custom][aria-pressed=true] .sq-name:after{color:var(--warm);border-color:#ecb87c70}
+@media(max-width:1120px){
+  .sq-coop .sq-person[data-custom] .sq-name:after{display:none}
+}
+@media(max-width:780px){
+  .sq-person[data-custom] .sq-name:after{display:none}
+  .sq-person[data-custom]:after{content:'';position:absolute;right:2px;top:2px;border-width:0 6px 6px 0;border-style:solid;border-color:transparent var(--team) transparent transparent}
+}
 .sq-role{grid-row:2;grid-column:2;font-size:clamp(.93rem,1.12vw,1.12rem);line-height:1.32;color:#b8c5c0}
+.sq-guns{display:block;color:#a6b7b3;font:400 clamp(.67rem,.86vw,.83rem)/1.32 var(--mono);margin-top:.24em}
+.sq-person[aria-pressed=true] .sq-guns{color:#f0dfc9}
+.sq-coop .sq-guns span{display:none}
+@media(min-width:641px) and (max-height:760px){
+  .sq-own .sq-guns{display:inline-block;margin-left:.6em}
+  .sq-own .sq-guns:before{content:'·';margin-right:.6em}
+  .sq-guns span,.sq-roster .sq-long{display:none}
+  .sq-roster .sq-short{display:inline}
+  .sq-coop .sq-person{padding-block:4px}
+  .sq-coop .sq-guns{display:block;margin:1px 0 0}
+  .sq-coop .sq-guns:before{display:none}
+}
+@media(max-width:900px){.sq-guns span{display:none}}
+@media(max-width:780px){.sq-coop .sq-guns{display:none}}
+@media(max-width:640px){.sq-guns{display:none}}
+@media(max-width:640px) and (min-height:741px){
+  .sq-roster .sq-guns{display:block;font-size:.55rem}
+}
 .sq-short{display:none}
 .sq-person>.icon{grid-column:3;grid-row:1/3;opacity:0}
 button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
@@ -116,11 +147,18 @@ button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
 .sq-weapon-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sq-weapon-title .mono,.sq-stats span{font:400 clamp(.68rem,.96vw,.84rem)/1.5 var(--mono);color:#c0cfc9;text-transform:uppercase;letter-spacing:.07em}
 .sq-weapon-title h3{font-size:clamp(1.5rem,2.2vw,2.24rem);letter-spacing:.035em;margin-top:3px}
-.sq-weapon-title>span{font-size:clamp(.9rem,1.19vw,1.14rem);color:var(--sea)}
-.sq-primary canvas{display:block;width:94%;height:clamp(145px,23vh,252px);margin:auto;filter:drop-shadow(4px 13px 9px #09120e85)}
-.sq-stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #bbd6ca40;padding-top:9px}
-.sq-stats>div{display:flex;flex-direction:column;padding-left:clamp(9px,1.75vw,35px);border-left:1px solid #bbd6ca40}
-.sq-stats>div:first-child{padding-left:0;border-left:none}
+.sq-weapon-title .sq-open-armory{border-color:var(--warm);background:#70422146;color:var(--warm);min-height:clamp(38px,5.4vh,58px)}
+.sq-open-armory small{display:block;margin-top:.15em;font:400 clamp(.77rem,.97vw,1rem)/1.1 var(--body);letter-spacing:0;text-transform:none;color:#f2dac0}
+.sq-open-armory:hover small{color:inherit}
+.sq-weapon-title .sq-open-armory:hover{background:var(--warm);color:#191814}
+.sq-primary canvas{display:block;width:94%;height:clamp(145px,23vh,252px);margin:auto;cursor:zoom-in;filter:drop-shadow(4px 13px 9px #09120e85)}
+.sq-stats{display:grid;grid-template-columns:1fr 1fr .86fr 1.28fr;border-top:1px solid #bbd6ca40;padding-top:9px}
+.sq-stats>*{display:flex;flex-direction:column;text-align:left;padding-left:clamp(9px,1.75vw,35px);border-left:1px solid #bbd6ca40}
+.sq-stats>*:first-child{padding-left:0;border-left:none}
+.sq-stats button b{color:var(--sea)}
+.sq-stats button>span{display:flex;align-items:center;gap:.5em}
+.sq-stats button svg{color:var(--sea)}
+.sq-stats button:hover b,.sq-stats button:hover span{color:var(--warm)}
 .sq-stats b{font:600 clamp(1.24rem,1.55vw,1.64rem)/1.2 var(--cond)}
 .sq-special{display:flex;align-items:center;gap:7px}
 .sq-special button{font-size:clamp(1rem,1.23vw,1.32rem);flex:1;min-height:clamp(36px,5vh,54px);white-space:nowrap}
@@ -130,7 +168,10 @@ button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
 .sq-equipment h3 small{margin-left:auto;font:400 .75rem var(--mono);white-space:nowrap;color:var(--muted)}
 .sq-equipment kbd{font-size:.7rem}
 .sq-equipment p{font-size:clamp(.94rem,1.14vw,1.08rem);line-height:1.32;color:#c7d2cc;margin-top:4px}
-.sq-equipment canvas{width:21%;height:clamp(58px,9.2vh,103px);display:block;flex:none;filter:drop-shadow(2px 5px 4px #050f0c7f)}
+.sq-equipment button{width:21%;flex:none;position:relative;cursor:zoom-in}
+.sq-equipment button .icon{position:absolute;top:0;right:0;color:var(--sea)}
+.sq-equipment button:hover .icon{color:var(--warm)}
+.sq-equipment canvas{width:95%;height:clamp(58px,9.2vh,103px);display:block;filter:drop-shadow(2px 5px 4px #050f0c7f)}
 .sq-actions{display:flex;gap:clamp(7px,1vw,19px);align-items:center;padding-top:clamp(12px,2.45vh,32px);border-top:1px solid var(--line2)}
 .sq-command{margin-left:auto;display:flex;gap:.52em;align-items:center;color:#c9d2cc}
 .sq-actions .btn.primary{min-width:clamp(135px,14vw,230px);margin-left:14px}
@@ -153,6 +194,7 @@ button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
   .sq-roles button{min-height:49px}
 }
 @media(max-height:690px){
+  .sq-open-armory small{display:none}
   #app #screen:has(#squad-setup) .bar{min-height:53px}
   #squad-setup{--spacing:7px;padding-block:10px;gap:11px}
   .sq-heading{min-height:35px;padding-bottom:6px}
@@ -166,6 +208,10 @@ button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
   .sq-actions .btn.primary{min-height:39px}
 }
 @media(max-width:1130px){
+  .sq-coop .sq-open-armory small{display:none}
+  .sq-weapon-title .sq-open-armory{padding:0 .8rem;gap:.42rem}
+  .sq-coop .sq-stats>*{padding-left:8px}
+  .sq-coop .sq-stats b{font-size:1.02rem}
   .sq-coop .sq-person{column-gap:10px;padding-inline:10px}
   .sq-coop .sq-person>.icon{display:none}
   .sq-coop .sq-role{font-size:.89rem}
@@ -204,6 +250,9 @@ button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
   .sq-coop .sq-special button{font-size:.89rem}
 }
 @media(max-width:780px){
+  .sq-open-armory small{display:none}
+  .sq-open-armory .icon{display:none}
+  .sq-stats b{font-size:1.04rem}
   .sq-coop .sq-other{grid-column:1/-1;display:flex;align-items:stretch;gap:6px}
   .sq-other .sq-person{grid-template-columns:1fr;grid-template-rows:auto auto;padding:8px;flex:1}
   .sq-other .sq-sign,.sq-other .sq-section{display:none}
@@ -221,6 +270,9 @@ button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
   .sq-actions{flex-wrap:wrap}
 }
 @media(max-width:640px){
+  .sq-stats button svg{display:none}
+  .sq-weapon-title .sq-open-armory{font-size:1.02rem;padding:0 9px;min-height:36px}
+  .sq-stats b,.sq-coop .sq-stats b{font-size:.96rem}
   #app #screen:has(#squad-setup) .bar{min-height:55px}
   .sq-save,.sq-long,.sq-equipment h3 small{display:none}.sq-short{display:block}
   #squad-setup{padding-block:12px;gap:10px;--spacing:8px}
@@ -254,4 +306,23 @@ button.sq-person:hover{background-color:#3d534c;border-color:var(--team)}
   .sq-primary{padding:9px 11px;gap:5px}
   .sq-equipment{padding-block:7px}
   .sq-stats{padding-top:6px}
+}
+@media(max-width:365px){
+  .sq-role,.sq-coop .sq-role{font-size:.73rem}
+  .sq-name strong{font-size:.94rem}
+}
+@media(max-width:640px) and (max-height:730px){
+  #app #screen:has(#squad-setup) .bar{min-height:45px;padding-block:3px}
+}
+/* Keep the Armory action and the weapon visible above the fold on
+   short landscape displays. The role equipment remains scrollable. */
+@media(min-width:500px) and (max-width:640px) and (max-height:420px){
+  #squad-setup{padding-block:6px;--spacing:5px}
+  .sq-board,.sq-coop .sq-board{gap:6px}
+  .sq-own .sq-heading{display:none}
+  .sq-person{min-height:44px}
+  #squad-setup .sq-roster .sq-short{display:inline}
+  .sq-heading{min-height:26px;padding-bottom:4px}
+  #squad-setup .sq-roles button{flex-direction:row;min-height:33px;font-size:.92rem}
+  .sq-primary{padding-block:6px}
 }

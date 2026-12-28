@@ -1,6 +1,6 @@
 # Ghost Commander performance audit
 
-The built-in v0.6 benchmark runs the same First Light rescue with five carbines on every device. Saved role preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
+The built-in v0.7 benchmark runs the same First Light rescue with five M4A1s on every device. Saved role and Armory preferences have no effect on this route. To check a custom lineup in a mission, deploy it in the editor playtest and use **Save stats** in the field menu.
 
 ## Enhanced at 1080p
 

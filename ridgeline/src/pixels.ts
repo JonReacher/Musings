@@ -15,20 +15,20 @@ const FIR_MIPS:i32=SCRUB+512*512*4
 const SCRUB_MIPS:i32=FIR_MIPS+32*32*4*CHAIN
 const TUFT_MIPS:i32=SCRUB_MIPS+16*16*4*CHAIN
 const TURF_MIPS:i32=TUFT_MIPS+8*8*4*CHAIN
-// The six field atlas pages follow the scenery mip chains. Keep their
+// The seven field atlas pages follow the scenery mip chains. Keep their
 // mipmaps independent so a receding face never samples the next uniform.
 const FIELD:i32=TURF_MIPS+16*16*4*CHAIN
-const FIELD_MIP:i32=FIELD+6*512*512*4
+const FIELD_MIP:i32=FIELD+7*512*512*4
 const PAGE_MIP:i32=16*16*4*CHAIN
 // A 1080p frame needs 32,400 depth tiles. Keep the table immediately
 // before the framebuffer so the fixed texture upload offsets don't move.
-const TILES:i32=FIELD_MIP+6*PAGE_MIP
+const TILES:i32=FIELD_MIP+7*PAGE_MIP
 const RGB:i32=TILES+128*1024
 let fieldReady:bool=false
 export function fieldAddress():i32{return FIELD}
 export function fieldLimit():i32{return TILES}
 export function prepareField():void{
-  for(let layer=0;layer<6;layer++){
+  for(let layer=0;layer<7;layer++){
     mipChain(FIELD+(layer<<20),FIELD_MIP+layer*PAGE_MIP,512,0,true)
   }
   fieldReady=true
@@ -162,6 +162,51 @@ export function resolve():void{
 }
 @inline function dim(col:u32,k:u32):u32{
   return 0xff000000|((((col&0xff00ff)*k)>>8)&0xff00ff)|((((col&0xff00)*k)>>8)&0xff00)
+}
+// Paired taps in reciprocal depth cancel the slope on a flat receiver.
+// Foreground and field have independent frusta. The scale accounts for
+// the early weapon pass that reserves the near end of the depth buffer.
+@inline function stepRelief(i:i32,z:f32,k:f32,cutoff:f32):f32{
+  const q=load<f32>(DEPTH+i)
+  if(q<=cutoff)return -.32
+  const delta=(q-z)*k
+  return delta/(1+Mathf.abs(delta))
+}
+export function handFinish(f:f32,early:bool):void{
+  const cutoff:f32=early?64:0
+  const radius=min<i32>(14,max<i32>(2,rounded(f*.013)))
+  const stride=width*4,across=radius*4,down=radius*stride
+  const start=radius*stride,end=(height-radius)*stride
+  const spread:f32=.91/f32(radius)
+  for(let row=start;row<end;row+=stride){
+    for(let i=row+across;i<row+stride-across;i+=4){
+      if(ASC_FEATURE_SIMD&&!(i&63)&&i+64<=row+stride-across){
+        // Large portions of most views contain no hand geometry.
+        const c=f32x4.max(v128.load(DEPTH+i),v128.load(DEPTH+i+16))
+        const d=f32x4.max(v128.load(DEPTH+i+32),v128.load(DEPTH+i+48))
+        if(!v128.any_true(f32x4.gt(f32x4.max(c,d),float4(cutoff)))){i+=60;continue}
+      }
+      const z=load<f32>(DEPTH+i)
+      if(z<=cutoff)continue
+      const k=f/z
+      const a=stepRelief(i+4,z,k,cutoff)+stepRelief(i-4,z,k,cutoff)
+      const b=stepRelief(i+stride,z,k,cutoff)+stepRelief(i-stride,z,k,cutoff)
+      const far=k*spread
+      const c=stepRelief(i+across,z,far,cutoff)+stepRelief(i-across,z,far,cutoff)
+      const d=stepRelief(i+down,z,far,cutoff)+stepRelief(i-down,z,far,cutoff)
+      const rim=max<f32>(0,-a)+max<f32>(0,-b)
+      const crease=max<f32>(0,a)+max<f32>(0,b)
+      const cavity=max<f32>(0,c)+max<f32>(0,d)
+      const seed=u32(i)*0x9e3779b9
+      const wear=f32(((seed^(seed>>16))*0x85ebca6b)>>24)*.00392157
+      const m=load<u32>(RGB+i)
+      const shadow=min<f32>(133,crease*50+cavity*40+17*wear)
+      let col=mix(m,0xff0a0906,u32(shadow))
+      const lift=min<f32>(.96,rim)*(18+38*wear)+wear*9
+      col=mix(col,0xffe9e1d9,u32(lift))
+      store<u32>(RGB+i,col)
+    }
+  }
 }
 // Adding 1.5 * 2^23 rounds a bounded float to an integer in the low mantissa
 // bits. Screen coordinates, texel indices and colours are well within 2^22.
@@ -581,7 +626,7 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   const rx=br*ux+cr*vx,gx=bg*ux+cg*vx,bxStep=bb*ux+bl*vx
   const ry=br*uy+cr*vy,gy=bg*uy+cg*vy,byStep=bb*uy+bl*vy
   const sx1=dx1/dy1,sx2=dx2/dy2,sx3=(cx-bx)/(cy-by)
-  const textured=layer>=0&&layer<6&&fieldReady
+  const textured=layer>=0&&layer<7&&fieldReady
   let page:i32=0,size:i32=1
   let swatch:u32=0xffffffff
   if(textured){
@@ -594,7 +639,7 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
     page=levelAddress(FIELD+(layer<<20),FIELD_MIP+layer*PAGE_MIP,512,shift)
   }else if(layer>=0){
     swatch=layer==0?0xff49695c:layer==1?0xff585e50:layer==2?0xff4e6881:
-      layer==3?0xff5c7aa9:layer==4?0xff3b524f:0xffe8e8e8
+      layer==3?0xff5c7aa9:layer==4?0xff3b524f:layer==6?0xff556f76:0xffe8e8e8
   }
   for(let y=y0;y<y1;y++){
     const ys=f32(y)+.5,dy=ys-ay
@@ -877,6 +922,45 @@ export function tuftShade(wx:f32,wz:f32):u32{
   return 0xff000000|(bl<<16)|(g<<8)|r
 }
 
+// On High the close weapon gets a view-dependent highlight and a two-tone
+// environment reflection. Evaluate the roughness and metal channels once
+// per vertex. Textiles keep the lower-frequency lighting of the field rig.
+function handLights(start:i32,base:i32,n:i32,surface:i32,lights:i32,grain:i32):void{
+  for(let i=0;i<n;i++){
+    const rgb=base+i*12,normal=rgb+n*12
+    if(grain&&load<f32>(grain+i*12+8)>=0){
+      store<u32>(lights+4*i,surfaceColor(2,rgb,normal,128))
+      continue
+    }
+    const a=load<f32>(normal),b=load<f32>(normal+4),c=load<f32>(normal+8)
+    const x=matrix(16)*a+matrix(20)*b+matrix(24)*c
+    const y=matrix(17)*a+matrix(21)*b+matrix(25)*c
+    const z=matrix(18)*a+matrix(22)*b+matrix(26)*c
+    const p=start+i*12,u=load<f32>(p),v=load<f32>(p+4),w=load<f32>(p+8)
+    const px=matrix(16)*u+matrix(20)*v+matrix(24)*w+matrix(28)
+    const py=matrix(17)*u+matrix(21)*v+matrix(25)*w+matrix(29)
+    const pz=matrix(18)*u+matrix(22)*v+matrix(26)*w+matrix(30)
+    const k:f32=-1/Mathf.sqrt(px*px+py*py+pz*pz+.000001)
+    const facing=min<f32>(1,max<f32>(0,k*(px*x+py*y+pz*z)))
+    const edge:f32=1-facing
+    const fresnel=edge*edge*edge
+    const sky=min<f32>(1,max<f32>(0,(2*y*facing-py*k)*1.5+.39))
+    const metal=load<f32>(surface+i*8+4),rough=load<f32>(surface+i*8)
+    const sun=max<f32>(0,matrix(19)*x+matrix(23)*y+matrix(27)*z)
+    const wrap:f32=.64+.23*y+.1*sky
+    const beam:f32=(.8*sun+.048)*matrix(31)
+    const spec:f32=(.19+.81*metal)*(1.13-rough)*(.57+.43*matrix(31))
+    const hot=max<f32>(0,2*facing*sun-k*(px*matrix(19)+py*matrix(23)+pz*matrix(27)))
+    const h2=hot*hot,h4=h2*h2,h8=h4*h4
+    const shine=spec*(h8*h8*61+fresnel*18+4)
+    const blue=spec*sky*(17+fresnel*27)
+    const r=min<u32>(255,u32(load<f32>(rgb)*(wrap*.84+beam)*128+shine+blue*.74))
+    const g=min<u32>(255,u32(load<f32>(rgb+4)*(wrap*.95+beam*.8)*128+shine+blue*.91))
+    const d=min<u32>(255,u32(load<f32>(rgb+8)*(wrap*1.1+beam*.56)*128+shine+blue*1.14))
+    store<u32>(lights+4*i,0xff000000|(d<<16)|(g<<8)|r)
+  }
+}
+
 @inline function litChannel4(base:v128,sky:v128,spot:v128,glint:v128,fill:f32,key:f32):v128{
   const lit=f32x4.add(f32x4.mul(sky,float4(fill)),f32x4.mul(spot,float4(key)))
   const value=f32x4.add(f32x4.mul(f32x4.mul(base,lit),float4(128)),glint)
@@ -1047,9 +1131,11 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
   }
   // Field vertices share the existing projection scratch. The SIMD flat
   // projection uses 16 of the 24 bytes per vertex, including scalar tails.
+  const detailed=mode==0&&kind==2&&lighting!=0
   const field=mode==0&&kind!=0&&grain!=0
   const lights=scratch+n*16
-  if(field)fieldLights(kind,colors,n,lights)
+  if(detailed)handLights(start,colors,n,lighting,lights,grain)
+  else if(field)fieldLights(kind,colors,n,lights)
   let clipped:i32=0
   const reverse=mode==1&&m10>0
   for(let j:i32=0;j<length;j+=3){
@@ -1073,6 +1159,12 @@ export function batch(mode:i32,kind:i32,start:i32,n:i32,length:i32,scratch:i32,n
       if(rounded(y1)==rounded(y2)&&rounded(y2)==rounded(y3))continue
       if(rounded(x1)==rounded(x2)&&rounded(x2)==rounded(x3))continue
       if(ASC_FEATURE_SIMD&&cols&&occluded(cols,x1,y1,z1,x2,y2,z2,x3,y3,z3))continue
+      if(detailed&&!field){
+        const ib=load<i32>(src+4),ic=load<i32>(src+8)
+        dressed(-1,load<u32>(lights+vid*4),load<u32>(lights+ib*4),load<u32>(lights+ic*4),
+          x1,y1,z1,0,0,x2,y2,z2,0,0,x3,y3,z3,0,0,area,0)
+        continue
+      }
       if(field){
         const ib=load<i32>(src+4),ic=load<i32>(src+8)
         const va=grain+12*vid,vb=grain+12*ib,vc=grain+12*ic

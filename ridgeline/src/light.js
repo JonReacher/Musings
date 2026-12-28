@@ -379,7 +379,7 @@ export function makeMaterial(uniforms,variant='static'){
           #endif
           if(fabric>=0.){
             c*=texture(fieldAtlas,vec3(clothMap.xy,fabric)).rgb;
-            if(fabric!=4.){
+            if(fabric!=4.&&fabric!=6.){
               rough=max(.78,rough);
               n=normalize(n+wear*.084);
             }

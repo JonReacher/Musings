@@ -1,8 +1,52 @@
 # Xbox squad command design
 
-[Controls and quick start](README.md#play-with-an-xbox-controller) · [Route planning](README.md#plan-a-route)
+[Quick start](README.md#play-with-an-xbox-controller) · [Weapon roster](ARMORY.md#weapon-roster) · [Squad field guide](SQUAD_SETUP.md) · [Route planning](README.md#plan-a-route)
 
-In [Squad setup](SQUAD_SETUP.md), move up or down to choose a soldier and left or right to assign a role. X cycles Engineer specialties, LB applies the kit to all five soldiers, RB resets the squad and Y undoes an edit. A or B returns. In the field, tap X to reload or hold it for 0.45 seconds to ready equipment. RT uses it. B or X stows it. X still adds a waypoint on the map and edits the open wheel.
+## Squad and Armory
+
+Choose **Squad & armory** from the title screen. Use the D-pad or left stick to choose a soldier with up/down and a role with left/right. **X** cycles Engineer specialties. **RT** opens the selected soldier’s Armory.
+
+| Action | Squad setup | Armory |
+| --- | --- | --- |
+| D-pad or left stick ↑ ↓ | Choose soldier | Preview item |
+| D-pad or left stick ← → | Assign role | Choose weapon, fitting slot or presets |
+| LB / RB | Apply to all / Reset squad | Previous / next tab |
+| A | Done | Equip preview |
+| B | Back | Exit inspection or return to setup |
+| X | Cycle Engineer specialty | Open or close full inspection |
+| Y | Undo last squad edit | Undo last Armory edit |
+| RT | Open Armory | Zoom in |
+| A in full inspection | — | Test the primary or sidearm on the range |
+| D-pad down in full inspection | — | Switch between a selected part and its fitted view |
+| D-pad up in full inspection | — | Flip the magnifier |
+| Click the left stick in full inspection | — | Deploy or fold the bipod |
+| Click the left stick in Presets | — | Save the equipped build |
+| Press View twice in Presets | — | Remove the selected personal build |
+
+Use **LB / RB** to move between **Primary**, **Sidearm**, **Gear** and **Enemy intel**. Equip a new firearm with **A** before choosing its attachments. Gear and Enemy intel are read-only. The [seven kits](SQUAD_SETUP.md#seven-kits) determine role equipment. Back in Squad setup, **LB** copies the full loadout to all five soldiers, including both weapons, attachments and finishes.
+
+**Inspect a weapon.** Move the right stick to rotate, use LT / RT to zoom out or in, and click the right stick to reset. In full inspection the left stick pans. Try **Presets → Field patrol** on a Rifleman or Support primary, then press **X** and **D-pad up** to flip the magnifier. Press **B** once to return to the rack.
+
+**Test fire.** Press **A** while inspecting a primary or sidearm. Hold **LT** to aim and use **RT** to fire. **X** reloads. Use the D-pad left or right for target distance and up for optic power. Click the left stick to crouch and brace a fitted bipod. **Y** gives you a fresh target. Press **B** to return to inspection. The preview leaves your equipped build and co-op readiness intact.
+
+## Field shortcuts
+
+| Action | Xbox |
+| --- | --- |
+| Draw the other firearm | Hold LT and tap Y |
+| Switch soldier | Release LT and tap Y |
+| Execute staged orders | Release LT and hold Y for half a second |
+| Change power on a variable sight | Hold LT and tap D-pad up |
+| Change fire rule | Release LT and tap D-pad up |
+| Raise binoculars | Release LT and hold D-pad up for half a second |
+| Brace a fitted bipod | Crouch with B and stop moving |
+| Reload | Tap X |
+| Ready equipment | Hold X for 0.45 seconds |
+| Use or stow equipment | RT to use, B or X to stow |
+
+The weapon display shows both firearms and their separate ammunition. A swap interrupts a reload. A scope power change stays with that soldier during the mission. On the map, **X** adds a waypoint. On the open field wheel, **X** edits the layout.
+
+## Squad commands
 
 The common decision in Ghost Commander is “who should do what at the spot I’m looking at?” The field HUD answers that question before the button press. One click handles a common task, the wheel handles deliberate orders, and the map handles routes and timing. All three use the same pair selection.
 
@@ -21,10 +65,10 @@ The Xbox accessibility guidelines on [input](https://docs.xbox.com/build/game-pr
 
 ## What should feel different
 
-- **One press for a known pair.** Tap D-pad up to change the fire rule or hold for half a second to raise binoculars. A diagonal crossing two D-pad contacts selects a recipient once. Release before changing the fire rule. The old cycle is available in Settings.
+- **One press for a known pair.** With LT released, tap D-pad up to change the fire rule or hold for half a second to raise binoculars. A diagonal crossing two D-pad contacts selects a recipient once. Release before changing the fire rule. Pair cycling is available in Settings.
 - **One click for the visible task.** RS performs a silent takedown while its prompt is visible. Otherwise quick order uses a forgiving targeting cone without changing weapon aim. A protected fire rule or lack of a firing line changes a guard order to Watch. The host rechecks the decision, including when a staged quick order executes. A stale casualty or guard ID cannot silently target a different person.
 - **Time to choose.** Tap LB, step with D-pad up/down and confirm with A. Centering the stick retains the highlight for as long as needed. LS selects the order on every wheel. Use the D-pad to switch pairs without changing the highlighted sector. Separate engage/release thresholds and a small angular margin resist drift along slot boundaries. Center for longer than the brief spring return to cancel a highlighted direct order, or use B to back out.
-- **One standby operation.** On the wheel, RB stages the highlighted eligible order for the selected recipients. A rejected staging gesture cannot execute a live order on LB release. A changed draft, failed path or wounded pair cannot destroy a staged plan. Hold Y in the field for half a second to execute both leaders’ staged orders. A short tap switches soldiers on release. Partial results name the affected pairs.
+- **One standby operation.** On the wheel, RB stages the highlighted eligible order for the selected recipients. A rejected staging gesture cannot execute a live order on LB release. A changed draft, failed path or wounded pair cannot destroy a staged plan. With LT released in the field, hold Y for half a second to execute both leaders’ staged orders. A short tap switches soldiers on release. Partial results name the affected pairs.
 - **Three planning menus.** Y cycles Movement, Engagement and Coordination. The fixed four-way controls keep each page in reach with LS. RS moves the cursor, LT reduces its speed to 16%, RT zooms and pressing RS undoes a stop. Held controls are isolated across views.
 - **Predictable observation.** A routed pair can cross the map under Hold fire, scan at a recon stop and resume traveling. Observations store position, source and timestamp. Losing sight freezes the last report. A global alert cannot authorize an observing pair to shoot.
 - **Numbered shots.** Hold LT to aim down sights and click LS to bind an ID to the selected pair or all four. Clicking LS while moving forward without aiming starts a sprint. The simulation maximizes coverage, spreads spare rifles across targets and favors clear sightlines. Roster order breaks ties. The host checks each shot again at trigger time, including whether a teammate or the scout has crossed the firing lane. A missed ID cannot start a sprint.
@@ -32,7 +76,7 @@ The Xbox accessibility guidelines on [input](https://docs.xbox.com/build/game-pr
 
 ## Verification
 
-Run `npm test` and `npm run test:browser` from this directory. The command tests use the actual simulator, including an occlusion wall, a cooperative rescue and a downed teammate. The browser tests inject Xbox axes and button transitions through the Gamepad API and check the running game. Two connected tabs exchange real game packets over a local ordered queue. Co-op protocol 6 requires the same build on both ends. It carries live squad edits, equipment, vehicle damage, soldier handoffs, health, revive progress, route fire rules, recon reports and numbered assignments. The [direct WebRTC checks](README.md#build-and-measure) exercise guest equipment use, a volley, a switch to a squadmate and a casualty bleeding out.
+Run `npm test` and `npm run test:browser` from this directory. The command tests use the actual simulator, including an occlusion wall, a cooperative rescue and a downed teammate. The browser tests inject Xbox axes and button transitions through the Gamepad API and check the running game. Two connected tabs exchange real game packets over a local ordered queue. Co-op protocol 7 requires matching builds and carries both weapon builds, ammunition and the drawn weapon alongside the squad, mission and order state. The [direct WebRTC checks](README.md#build-and-measure) exercise guest equipment use, a volley, a switch to a squadmate and a casualty bleeding out.
 
 ### Hands-on controller checks
 
@@ -48,5 +92,7 @@ Use a standard Xbox pad for these checks. They cover thumb travel, vibration and
 8. **Follow a recon route.** Plot a waypoint, a recon point and a final recon point. Check the countdown, return to the travel rule and final Defend only state. Tap RT to zoom and inspect a marker, then close the map with RT held. The rifle must remain silent.
 9. **Coordinate a loadout.** Open Squad setup on both machines. Pick an Engineer with the D-pad and cycle specialties with X. Watch the selection move on the other screen. Press LB for five identical kits, Y to undo and RB to reset. Moving between soldiers keeps Ready. Changing a kit clears it.
 10. **Try both launchers.** In Motor Pool, start with an Anti-vehicle Engineer. Assign Anti-armor to a partner in Pair 2. Hold X to raise the launcher, aim at the truck and press RT once. Keep RT held through the switch back to the primary. Check that its ammo count stays full. Order Pair 2 to Suppress the armored carrier and check its status on both maps.
-11. **Compare recoil.** Try all four primary weapons on Strong. The K12 should feel quick and light, the M58 heavier and the S90 should settle after a kick. Listen for the bolt between S90 shots. Tap X to reload and feel the magazine seat. Pause during the reload and check that vibration stops. Repeat with sound muted and then with vibration off.
+11. **Compare recoil.** Try the four issued primaries on Strong. Compare the HK MP7A2’s quick pulses with the M4A1, the M249 Para’s belt feed and the Mk 13 Mod 7’s bolt cycle. Tap X to reload and feel the magazine seat. Pause during the reload and check that vibration stops. Repeat with sound muted and then with vibration off.
 12. **Check both controllers.** In co-op, stand apart and have each player fire into open ground. Only the shooter should feel recoil. Fire a launcher at a safe target closer to one player. That player should feel more of the blast. Try USB and Bluetooth if both are available.
+13. **Inspect and equip.** With both players in the lobby and Bravo ready, open the Armory with RT. Browse the Rifleman’s optics. Preview the EOTech EXPS3 + G33, press X and flip it with D-pad up. Ready should stay intact. Press B and then A to equip it. The partner should see the confirmed change and Ready should clear.
+14. **Check button combinations.** Deploy with that build. Hold LT, tap D-pad up and check the power changes between 1× and 3× while the fire rule stays put. Hold LT, press Y and release LT before Y. The same soldier should draw the pistol. Swap back and check both ammunition counts.

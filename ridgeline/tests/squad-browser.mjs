@@ -182,7 +182,7 @@ try{
   await b.evaluate('advance(3)')
   for(const page of [a,b]){
     assert.deepEqual(await page.evaluate('g.sim.players.map(p=>[p.kit,p.charges,p.ammo])'),
-      [['engineer',1,36],['miner',2,36]])
+      [['engineer',1,40],['miner',2,40]])
     assert.equal(await page.evaluate('g.sim.mines[0].owner'),5)
   }
   // Switch to the heavy specialist. Aim at the actual carrier body, then

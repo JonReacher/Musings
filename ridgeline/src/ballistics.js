@@ -53,11 +53,19 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,s
 }
 
 export function launch(sim,shooter,yaw,pitch,execution=false){
-  const weapon=weaponFor(shooter),speed=weapon.speed*Math.cos(pitch)
+  const weapon=weaponFor(shooter)
   const start={x:shooter.x,y:up(shooter),z:shooter.z}
-  const velocity={x:Math.sin(yaw)*speed,y:weapon.speed*Math.sin(pitch),z:-Math.cos(yaw)*speed}
-  // The soldier may change roles before this round lands.
-  sim.rounds.push({shooter,weapon,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0})
+  // Store the build at discharge. A sidearm swap cannot change damage
+  // in flight. Pellets share one shot, one report and one accuracy credit.
+  const group=weapon.pellets?{hit:false,warned:new Set()}:null
+  const angle=group?sim.random()*Math.PI*2:0
+  for(let i=0;i<(weapon.pellets||1);i++){
+    const radius=group?Math.sqrt(i/weapon.pellets)*.044:0
+    const a=angle+i*2.4,az=yaw+Math.cos(a)*radius,el=pitch+Math.sin(a)*radius
+    const speed=weapon.speed*Math.cos(el)
+    const velocity={x:Math.sin(az)*speed,y:weapon.speed*Math.sin(el),z:-Math.cos(az)*speed}
+    sim.rounds.push({shooter,weapon,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
+  }
   sim.emit('shot',{id:shooter.id,start,yaw})
 }
 
@@ -111,21 +119,27 @@ export function advanceRounds(sim,dt){
     const {hit,head,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface)
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
     suppress(opponents,pos,end,start,weapon.suppression)
-    flyby(sim,shot,pos,end,hit)
-    if(t>1&&shot.age<.32&&Math.max(Math.abs(end.x),Math.abs(end.z))<98){
+    if(!weapon.pellets)flyby(sim,shot,pos,end,hit)
+    if(t>1&&shot.age<Math.max(.32,200/weapon.speed)&&Math.max(Math.abs(end.x),Math.abs(end.z))<98){
       shot.pos=end
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,weapon,player,start,end,guard,t,hit,head,material:surface.material})
+    impacts.push({shooter,weapon,player,group:shot.group,start,end,guard,t,hit,head,material:surface.material})
   }
   sim.rounds.length=keep
-  for(const {shooter,weapon,player,start,end,guard,t,hit,head,material} of impacts){
+  for(const {shooter,weapon,player,group,start,end,guard,t,hit,head,material} of impacts){
     sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material})
     if(hit){
       if(player){
-        if(hit.side===2)sim.stats.hits++
-        else sim.message('Friendly fire  /  '+hit.name,shooter.side)
+        if(hit.side===2){
+          if(!group?.hit)sim.stats.hits++
+          if(group)group.hit=true
+        }
+        else if(!group?.warned.has(hit.id)){
+          group?.warned.add(hit.id)
+          sim.message('Friendly fire  /  '+hit.name,shooter.side)
+        }
       }
       const range=Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z)
       sim.damage(shooter,hit,weaponDamage(weapon,range),head)
