@@ -35,8 +35,7 @@ export function mesa(c,w,h,f,yaw,pitch){
   c.restore()
 }
 
-export function bench(c,w,h,f,session){
-  const {p,bench}=session
+export function bench(c,w,h,f,bench,p){
   if(!wood.naturalWidth)return
   const tilt=Math.tan(p.pitch),y=f*(.084+tilt)
   if(y>h/2)return

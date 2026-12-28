@@ -38,7 +38,7 @@ test('One receipt distinguishes staged, immediate and rejected orders for All fo
 
 test('The first living pair drives fire rules and the radio names the new rule',()=>{
   const s=field(),[a,b]=s.teams[0]
-  a.roe='hold'
+  a.roe='hold';b.roe='return'
   for(const u of s.squads[0].slice(0,2))u.hp=0
   for(const [rule,voice] of [['free','free'],['sync','sync'],['hold','silent'],['return','return']]){
     assert(s.order(0,0,'roe'))

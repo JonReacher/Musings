@@ -200,7 +200,8 @@ export class MapUI{
   show(){
     const app=this.app,{sim,side}=app
     if(this.currentSim!==sim){
-      this.currentSim=sim;this.cursor=lookPoint(sim,sim.players[side],app.input.yaw,app.input.pitch)
+      const {yaw,pitch}=app.input.sight()
+      this.currentSim=sim;this.cursor=lookPoint(sim,sim.players[side],yaw,pitch)
     }
     this.page=0;this.slot=0;this.axis=-1;this.waitCenter=false;this.cancelFlick()
     this.zoom=1;this.focus=pos(0,0);this.pan=null

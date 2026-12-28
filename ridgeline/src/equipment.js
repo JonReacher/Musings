@@ -243,18 +243,34 @@ export function useTool(sim,side,yaw,pitch){
 // Suppress may use one appropriate gadget per marker. An order
 // to all four shares its marker across pairs, including repeated roles.
 const spent=new WeakSet()
-const wounded=v=>v.hp>0&&v.hp<=25
+const wounded=v=>v.hp>0&&v.hp<=MAX_HP-15
 const lowAmmo=v=>v.hp>0&&(v.reserve<=weaponFor(v).mag||v.spare<=weaponFor(v,true).mag)
 export function aidTeam(sim,u,o){
   if(!u.charges||u.toolCool||u.cool||u.reload||u.stress||o.preSync!=null||u.shelter)return
   // Spotting scopes require an explicit use by the controlling player.
   const medical=u.kit==='rifleman',supply=u.kit==='support'
   if(!medical&&!supply||u.target!=null||o.mode!=='hold'&&o.mode!=='follow'&&o.mode!=='watch')return
-  if(medical&&sim.alertUntil>sim.time)return
+  if(o.roe==='sync'||assisting(sim,u))return
   const urgent=medical?wounded:lowAmmo
   if(!sim.friendlies.some(urgent))return
   const plan=planTool(sim,u,u.yaw,u.pitch)
-  if(!plan.preview.reason&&plan.targets.some(urgent))commit(sim,u,plan)
+  if(!plan.preview.reason&&plan.targets.some(urgent)){
+    commit(sim,u,plan)
+    return
+  }
+  // Only followers may break formation for supplies. Keep a short leash
+  // and avoid sending two soldiers with the same kit after one recipient.
+  if(o.mode!=='follow')return
+  const squad=sim.squads[u.side]
+  let best=Infinity,target=null
+  for(const v of sim.rosters[u.side]){
+    if(!urgent(v)||v===u||squad.some(a=>a!==u&&a.kit===u.kit&&a.aid===v.id))continue
+    const d=dist(u,v)
+    if(d>18||dist2(v,sim.players[u.side])>20**2)continue
+    const score=d+(medical?v.hp*.3:0)
+    if(score<best&&sim.world.nav.reachable(u,v)){target=v;best=score}
+  }
+  return target
 }
 
 export function vehicleAt(sim,m){

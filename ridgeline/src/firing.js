@@ -1,5 +1,6 @@
 import {weaponFor} from './kits.js'
 import {braced} from './arsenal.js'
+import {sightAngles,recoil} from './handling.js'
 import {launch} from './ballistics.js'
 
 // Field and Armory share the same trigger, ammunition and projectile rules.
@@ -11,7 +12,7 @@ export function beginReload(sim,p){
   if(!p||p.hp<=0||p.reload>0||p.reserve===0||p.zoom||p.melee||p.vault)return
   const w=weaponFor(p)
   if(p.ammo>=w.mag)return
-  p.burst=0;p.reload=w.reload
+  p.sightTime=0;p.burst=0;p.reload=w.reload
   sim.emit('reload',{id:p.id})
 }
 export function advanceReload(sim,u,dt){
@@ -40,7 +41,8 @@ export function discharge(sim,p){
   if(p.burst&&!--p.burst)p.cool=BURST_RECOVERY
   sim.stats.shots++;sim.noise=1
   const spread=(p.aim?w.ads:w.spread)*(p.crouch?.64:1)*braced(w,p)*(p.moving>2?w.motionSpread:1)
-  const yaw=p.yaw+(sim.random()-.5)*spread*2,pitch=p.pitch+(sim.random()-.5)*spread*2
-  launch(sim,p,yaw,pitch)
+  const {yaw,pitch}=sightAngles(p)
+  launch(sim,p,yaw+(sim.random()-.5)*spread*2,pitch+(sim.random()-.5)*spread*2)
+  recoil(p,w,p.ammo)
   return w
 }

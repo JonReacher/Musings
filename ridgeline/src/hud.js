@@ -1,6 +1,7 @@
 import {YARD,windLabel,windageLabel} from './scope.js'
 import {intelCount,searchLabel} from './intel.js'
 import {dist,dist2,clamp,diff,bearing,PI,TAU} from './world.js'
+import {sightAngles} from './handling.js'
 import {activeRule,leaders,modes,groups,eye,groupOf,aimRay,acquire} from './sim.js'
 import {KITS,ROLES,TOOLS,weaponFor,kitCode,scopeRadius} from './kits.js'
 import {braced} from './arsenal.js'
@@ -686,7 +687,7 @@ export class HUD {
     if(!wheel){
       const raised=p.hp>0&&!tool&&!p.zoom&&!p.melee&&!p.vault&&!treating&&!p.reload&&!p.sprinting
       const rail=raised&&(gun.light||gun.laser)
-      const range=rail||view.scoped?sightDistance(s,p,input):s.world.sight
+      const range=rail||view.scoped?sightDistance(s,p,sightAngles(p,input)):s.world.sight
       if(rail)railLight(c,mx,my,view,gun,range)
       if(view.aim<.55&&!tool)drawWaypoints(c,s,project,side,group,w,h)
       if(distance>3.35)mark(objective,(objective.code?objective.code+'  ·  ':'')+Math.round(distance)+' M',

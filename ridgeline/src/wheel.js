@@ -157,7 +157,8 @@ export class Radial {
     this.active=true;this.source=source
     this.held=true;this.latched=app.settings.toggle||source==='click'
     this.page='main';this.stack=[];this.target={...app.target()}
-    this.casualty=app.screen==='game'?aimedCasualty(app.sim,app.side,app.input.yaw,app.input.pitch,this.target):null
+    const {yaw,pitch}=app.input.sight()
+    this.casualty=app.screen==='game'?aimedCasualty(app.sim,app.side,yaw,pitch,this.target):null
     this.timer=0;this.clearInput()
     // A stride already in progress must never become an order.
     this.waitCentered=source==='pad'&&Math.hypot(prior[0],prior[1])>.2

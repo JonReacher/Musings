@@ -76,6 +76,7 @@ function ticks(host,guest,count,remote=neutral()){
 
 function sightLines(){
   const m=emptyMap()
+  m.initialRoe='return' // Reserve the exposed guards for Bravo's drill.
   Object.assign(at(m,'bravo'),pos(0,12))
   for(const x of [-9,-3,3,9])m.items.push(item('guard',x,-8))
   return m
@@ -83,7 +84,7 @@ function sightLines(){
 
 test('the squad protocol rejects older clients before sharing a map or loadout',t=>{
   const h=create(t,'host','Birch')
-  for(const v of [3,4,5,6,7,8]){
+  for(const v of [3,4,5,6,7,8,9]){
     const previous=new EventEmitter(),packets=[]
     Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
     h.bind(previous)
@@ -667,6 +668,7 @@ test('an armed Bravo mine detonates on the host after a handoff and both squads 
   map.items.push(item('guard',12,10))
   const [h,g]=deploy(t,map,undefined,['miner','recon','support','engineer','grenadier'])
   const s=h.app.sim,miner=s.players[1]
+  for(const p of s.players)s.order(p.side,0,'silent')
   g.command('tool',[0,0])
   g.command('switch',[])
   ticks(h,g,46)
@@ -844,7 +846,7 @@ test('invalid kit IDs fail atomically, while equipment counters and effects are 
 
 test('guest IDs rebalance the selected rifles and fire only on Bravo’s shot',t=>{
   const [h,g]=deploy(t,sightLines()),sim=h.app.sim,remote=g.app.sim
-  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,9)
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').v,10)
   const plans=[[1,1,1,1],[1,1,2,2],[1,1,2,3],[1,2,3,4]]
   for(const [i,{x,z,id}] of sim.guards.entries()){
     g.command('identify',[0,'identify',{x,z,id}])
@@ -1172,7 +1174,7 @@ test('two simultaneous private lobbies have separate maps, actors, orders and re
   }
   for(const n of [h2,g2]){
     assert.equal(n.app.sim.teams[1][0].mode,'follow')
-    assert.equal(n.app.sim.teams[1][0].roe,'return')
+    assert.equal(n.app.sim.teams[1][0].roe,'free')
     assert.equal(n.app.sim.pings[1],null)
   }
 })
@@ -1372,6 +1374,7 @@ test('Bravo sees vault motion, binocular tags and the silent knife result',t=>{
   map.items.push(item('wall',12,55),item('guard',12,42))
   const [h,g]=deploy(t,map),s=h.app.sim
   const p=s.players[1],guard=s.guards[0]
+  for(const u of s.players)s.order(u.side,0,'silent')
   g.command('order',[0,'hold'])
   g.command('vault',[0])
   ticks(h,g,10)
@@ -1446,11 +1449,11 @@ test('guest can free the prisoner and both clients see a victory and clean resta
   }
   g.restart();assert.equal(h.session,oldSession)
   h.restart();assert.equal(g.session,oldSession+1);assert(g.streaming&&h.streaming)
-  g.partner.send(JSON.stringify({t:'action',actor:g.app.sim.players[1].id,session:oldSession,name:'order',args:[0,'free']}))
+  g.partner.send(JSON.stringify({t:'action',actor:g.app.sim.players[1].id,session:oldSession,name:'order',args:[0,'silent']}))
   for(const n of [h,g]){
     assert.equal(n.app.sim.saved,false)
     assert.equal(n.app.sim.status,'live')
-    assert.equal(n.app.sim.teams[1][0].roe,'return')
+    assert.equal(n.app.sim.teams[1][0].roe,'free')
   }
 })
 

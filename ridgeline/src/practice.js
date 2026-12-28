@@ -8,7 +8,7 @@ export function practiceMap(original){
     !(Math.abs(o.x)<=10&&o.z>=-8&&o.z<=29))
   items.push(item('alpha',0,27),item('bravo',17,26),item('prisoner',0,-5),item('extract',-16,30))
   for(const x of [-7.35,-2.45,2.45,7.35])items.push(item('guard',x,12))
-  return {...original,name:practiceName,teamRescue:false,items}
+  return {...original,name:practiceName,teamRescue:false,initialRoe:'return',items}
 }
 
 // Both starts overlook an open depot. The first truck is directly in
@@ -22,7 +22,7 @@ export function depotMap(original){
     item('truck',0,5,1),item('armor',12,0,3),item('barn',-9.7,4),item('crate',-14,9),item('crate',17,8),
     item('crate',-5,-12),item('wall',5,-15),item('guard',4.5,5),item('guard',11,3),
     {...item('patrol',-7,-4),to:{x:-15,z:-4}})
-  return {...original,name:depotName,teamRescue:false,items}
+  return {...original,name:depotName,teamRescue:false,initialRoe:'return',items}
 }
 
 // This practice level uses the Armory's local firing bench.

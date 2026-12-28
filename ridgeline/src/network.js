@@ -1,3 +1,4 @@
+import {advanceSight,recoil} from './handling.js'
 import {windFor} from './scope.js'
 import {$,btn,head,esc,ico,toast,key} from './ui.js'
 import {Scenario,checkMission,clamp,diff,lerp,PI} from './world.js'
@@ -17,8 +18,8 @@ import {Relay,hasRelay} from './relay.js'
 
 // One host, one invited guest. The signalling service only introduces peers.
 // The optional hosted relay implements the same ordered message interface.
-// Both peers must agree on the weather and sight input fields.
-const VERSION=9
+// Both peers must agree on the weather, sight inputs and recoil prediction.
+const VERSION=10
 export const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const ROOM_PREFIX='ridgeline-1-'
 const SIESTA='siesta-v2'
@@ -155,7 +156,11 @@ function packCase({done,search:t}){
   return done?1:t?[t.side,t.lead,t.helper,t.pair,quant(t.elapsed),+t.blocked]:0
 }
 export function snapshot(sim,ack){
-  return {t:'state',ack,wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
+  // Only Bravo predicts a local firing ray. Correct it at the same
+  // acknowledged tick as movement without accepting offsets from the peer.
+  const p=sim.players[1]
+  const sight=p&&[quant(p.sightTime,1000),quant(p.rise,1e6),quant(p.drift,1e6)]
+  return {t:'state',ack,sight,wind:sim.wind&&[sim.wind.mph,sim.wind.heading],time:quant(sim.time),state:sim.status,units:sim.units.map(packUnit),
     mines:sim.mines.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.arm)]),
     shells:sim.shells.map(m=>[m.owner,quant(m.x),quant(m.z),quant(m.y)]),
     vehicles:sim.vehicles.map(v=>v.integrity).join(''),
@@ -253,7 +258,7 @@ function readOrders(raw,world){
   const o=orders()
   if(!raw)return o
   o.mode=oneOf(raw.mode,modes,'hold');o.formation=oneOf(raw.formation,formations,'wedge')
-  o.roe=oneOf(raw.roe,roes,'return');o.spacing=num(raw.spacing,.5,2,1)
+  o.roe=oneOf(raw.roe,roes,o.roe);o.spacing=num(raw.spacing,.5,2,1)
   o.draftRoe=oneOf(raw.draftRoe,roes,null)
   if(o.roe==='sync'&&oneOf(raw.preSync,roes,null))o.preSync=raw.preSync
   o.reconUntil=o.mode==='recon'?num(raw.reconUntil,0,1e8):0
@@ -295,7 +300,8 @@ export class Replica {
     this.trigger=i.fire?p:null
     const packet=inputPacket(held?{...i,fire:false}:i,++this.seq,p.id)
     const local=decodeInput(packet)
-    this.pending.push({input:local,dt})
+    const tick={input:local,dt,drawn:p.drawn}
+    this.pending.push(tick)
     if(this.pending.length>48)this.pending.shift()
     if(p.hp>0){
       movePlayer(this.sim.world,p,local,dt)
@@ -311,12 +317,15 @@ export class Replica {
       }
       for(const k of ['flash','hit','cool','reload','melee','toolCool'])if(u[k]>0)u[k]=u[k]<=dt+1e-8?0:u[k]-dt
     }
+    advanceSight(p,local,dt)
     this.age+=dt
     // Reserve each audible round until the host supplies a new ammo count.
     // Shot events can arrive a tick before the corresponding snapshot.
     const roundsLeft=p.ammo-this.predictedShots.length-this.confirmedShots
     if(!this.swapSeq&&p.hp>0&&roundsLeft>0&&!p.zoom&&!p.melee&&!p.vault&&(p.reload<=0||gun.pellets)&&p.cool<=0&&local.fire&&!local.tool&&this.age-this.shotAt+1e-8>=shotSteps(gun)/30){
       // Recoil and audio happen now. Only server hits, damage and ammo are accepted.
+      tick.ammo=roundsLeft-1
+      recoil(p,gun,tick.ammo)
       this.shotAt=this.age
       this.predictedShots.push(local.seq)
       if(this.predictedShots.length>12)this.predictedShots.shift()
@@ -439,7 +448,14 @@ export class Replica {
         const x=p.x,z=p.z
         p.x=next.x;p.z=next.z
         if(this.initial||changed)p.yaw=next.yaw
-        if(p.hp>0)for(const tick of this.pending)movePlayer(sim.world,p,tick.input,tick.dt)
+        p.sightTime=num(data.sight?.[0],0,1e10)/1000
+        p.rise=num(data.sight?.[1],0,24000)/1e6
+        p.drift=num(data.sight?.[2],-6000,6000)/1e6
+        if(p.hp>0)for(const tick of this.pending){
+          movePlayer(sim.world,p,tick.input,tick.dt)
+          advanceSight(p,tick.input,tick.dt)
+          if(tick.ammo!=null&&tick.drawn===p.drawn)recoil(p,weaponFor(p),tick.ammo)
+        }
         const dx=p.x-x,dz=p.z-z
         if(this.initial||changed||wasVaulting||p.vault||!p.hp||Math.abs(dx)+Math.abs(dz)>1.1){
           this.correction={x:0,z:0}

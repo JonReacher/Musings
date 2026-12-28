@@ -126,6 +126,7 @@ async function direct(){
   const map=emptyMap()
   Object.assign(at(map,'bravo'),pos(0,12))
   for(const x of [-9,-3,3,9])map.items.push(item('guard',x,-8))
+  map.initialRoe='return' // Keep all four sentries available for the sync drill.
   const [h,g]=await connectDirect(map)
   await directOrders(h,g)
   await village()
@@ -228,6 +229,7 @@ async function planAndSync(h,g){
   await until(()=>h.queue.some(i=>i.fire))
   h.step(dt,neutral());h.sendState()
   await until(()=>guest.stats.shots===1)
+  assert(s.players[1].rise>0&&Math.abs(guest.players[1].rise-s.players[1].rise)<1e-6)
   for(const sim of [s,guest]){
     const shots=sim.events.filter(e=>e.type==='shot'&&sim.units[e.id].side===1)
     assert.deepEqual(shots.map(e=>e.id),[sim.players[1].id,...sim.squads[1].map(a=>a.id)])
@@ -267,7 +269,7 @@ async function broker(){
   assert.match(extra.lastError,/two players/);assert.equal(extra.map,null)
   console.log('A third player was denied with no mission transfer.')
   b.command('order',[2,'silent'])
-  d.command('order',[1,'free'])
+  d.command('order',[1,'return'])
   // First Light starts Bravo at z=63 behind cover. Compare both networked
   // paths with local movement from the real spawn, including collisions.
   const forward={...a.app.sim.players[1]},right={...c.app.sim.players[1]}
@@ -282,9 +284,9 @@ async function broker(){
     await wait(18)
   }
   assert.equal(a.app.sim.teams[1][1].roe,'hold')
-  assert.equal(c.app.sim.teams[1][1].roe,'return')
-  assert.equal(a.app.sim.teams[1][0].roe,'return')
-  assert.equal(c.app.sim.teams[1][0].roe,'free')
+  assert.equal(c.app.sim.teams[1][1].roe,'free')
+  assert.equal(a.app.sim.teams[1][0].roe,'free')
+  assert.equal(c.app.sim.teams[1][0].roe,'return')
   assert.equal(a.app.sim.stats.shots,1);assert.equal(c.app.sim.stats.shots,0)
   assert.equal(b.app.sim.stats.shots,1);assert.equal(d.app.sim.stats.shots,0)
   for(const [h,g,expected] of [[a,b,forward],[c,d,right]]){

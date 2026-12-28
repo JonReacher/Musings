@@ -1,3 +1,4 @@
+import {sightAngles} from './handling.js'
 import {adjustDial} from './scope.js'
 import {$,$$,toast} from './ui.js'
 import {clamp,PI} from './world.js'
@@ -474,9 +475,11 @@ export class Controls{
     app.setGroup(padGroup(app.group,direction,app.settings.cyclePairs))
     this.rumble()
   }
+  sight(){return sightAngles(this.app.sim.players[this.app.side],this)}
   quick(){
     const {sim,side,group}=this.app
-    return quickOrder(sim,side,group,this.yaw,this.pitch)
+    const {yaw,pitch}=this.sight()
+    return quickOrder(sim,side,group,yaw,pitch)
   }
   // Use the current input sample so LT and LS can arrive together. Optics
   // and a trigger held through the map never count as rifle aim.

@@ -183,7 +183,7 @@ try{
   await js('hold(4,12);hold(4);hold(4,15);hold()')
   assert(await js('r().sim.wind.mph===1&&r().sim.wind.heading===3'))
   await js('hold(4,13);hold();hold(6);for(let i=0;i<9;i++){hold(6,12);hold(6)}')
-  await wait('r().scoped&&r().p.dial.zero===1000')
+  await wait('r().scoped&&r().p.dial.zero===1000&&r().p.sightTime>=3')
   await js('hold(6,7);hold(6)')
   await wait('r().sim.card.hits===1')
   assert(await js('g.sound.buffers.plate&&[...g.sound.voices].some(v=>v.source.buffer===g.sound.buffers.plate&&v.level<.1)'))

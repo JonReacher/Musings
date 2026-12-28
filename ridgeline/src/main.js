@@ -207,7 +207,8 @@ class GhostCommander {
   groupBy(d){this.setGroup(this.group+d)}
   target(){
     if(this.screen==='map')return this.mapUI.cursor
-    return lookPoint(this.sim,this.sim.players[this.side],this.input.yaw,this.input.pitch)
+    const {yaw,pitch}=this.input.sight()
+    return lookPoint(this.sim,this.sim.players[this.side],yaw,pitch)
   }
   hold(){
     this.command('toggleHold',this.group)

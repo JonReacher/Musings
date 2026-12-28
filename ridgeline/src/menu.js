@@ -62,7 +62,7 @@ export function home(app){
   </div>
   ${app.graphicsTrial?graphicsPreview(app.settings):
     `<div class="flare-label">${ico('pin')}<div><b>Karska Pass</b><div class="mono">05:40 &nbsp; / &nbsp; First light</div></div></div>`}
-  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.8.0</div></footer>`
+  <footer class="menu-footer"><div class="row" id="inputs">${hints(app.pad)}</div><div class="mono build-text">Demo &nbsp; v0.9.0</div></footer>`
 }
 export function hints(pad){
   return `<div class="hint">${pad?key('D-pad'):key('↑')+key('↓')} Navigate</div><div class="hint">${key(pad?'A':'Enter')} Select</div><button class="hint" data-do="controls">${key(pad?'Y':'F1')} Controls</button>`
@@ -182,8 +182,8 @@ export function settings(app,controls=false){
       <p><b>Copy intel.</b> Enter the room with a teammate, press ${key('E','A')} near the case and stay close for 3 seconds. A guard watching the case pauses the copy. Break sight or suppress the guard.</p>
       <p><b>Cover a pair.</b> On the map, select <b>Recon point</b> in Movement. Place the last stop on a gold case and send the pair with <b>Move route</b>. Both soldiers must reach the case.</p>`:''}
       <p><b>Squad setup.</b> Give any role to each of your five soldiers, including yourself. In co-op, both leaders see changes live. Each soldier keeps their kit, health and ammo when you switch.</p>
-      <p><b>Armory.</b> Select a soldier and press ${key('W','RT')} to fit their primary and sidearm. In the field, swap with ${key('Y','LT + Y')}. Aim and use ${key('N or Scroll','LT + View')} to switch power on a variable scope. In ADS, use up and down to set zero, left and right for windage (0.1 mil per click). Lower the rifle for squad commands. With a bipod fitted, crouch and stay still to steady the weapon.</p>
-      <p><b>Role equipment.</b> Press ${key('X','Hold X')} to ready it. Check the target and use ${key('Click','RT')} to activate. Riflemen treat wounds and Support shares ammunition across both squads. Every role can revive.</p>
+      <p><b>Armory.</b> Select a soldier and press ${key('W','RT')} to fit their primary and sidearm. In the field, swap with ${key('Y','LT + Y')}. Aim and use ${key('N or Scroll','LT + View')} to switch power on a variable scope. In ADS, use up and down to set zero, left and right for windage (0.1 mil per click). Lower the rifle for squad commands. Hold aim for three seconds to settle your sights. Crouch and stay still to brace a fitted bipod. Pace follow-up shots to let the muzzle settle.</p>
+      <p><b>Role equipment.</b> Press ${key('X','Hold X')} to ready it. Check the target and use ${key('Click','RT')} to activate. Riflemen treat wounds and Support shares ammunition across both squads. After combat, teammates revive casualties and treat wounds automatically.</p>
       <p class="pad-key"><b>Choose a pair.</b> ${s.cyclePairs?'Cycle with D-pad left or right.':'Use D-pad left for Pair 1, right for Pair 2. Press the same side again for all four.'} Down stops the selection or regroups a pair already holding.</p>
       <p class="pad-key"><b>Quick order.</b> ${key(padBindings(s).quickKey)} sends the order shown. Aim at ground to move, a casualty to send a medic or a guard to focus fire. Hold Fire, On My Shot or a blocked shot changes that to Watch.</p>
       <p><b>Command wheel.</b> Tap ${key('Q','LB')}, point with ${key('Mouse','LS')} and press ${key('Click','A')}. ${s.toggle?'':'Or hold the wheel button and release on an order.'}</p>
@@ -193,7 +193,7 @@ export function settings(app,controls=false){
       <p>Use <b>Watch sector</b> to cover a crossing. Switch to Recon to mark guards with the spotting scope. <b>Suppress</b> pins enemies. Engineers may fire rockets at marked vehicles or grenades at visible guards if allies are clear. Switch to a soldier carrying mines to place one. Only guards trigger mines. All blasts can hurt your squad.</p>
       <p><b>Assault</b> keeps the pair advancing under fire. Lead moving targets. Check your sight zero and bullet drop in Armory → Test fire.</p>
       <p>Under <b>Coordination</b>, select <b>Stand by</b> before an order. Once both leaders are ready, either can use <b>Execute</b> to start all staged orders together.</p>
-      <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Your squad starts on <b>Return fire</b>. Use <b>Hold fire</b> for a quiet approach.</p>
+      <p>Crouch in bushes to hide. Sprinting and nearby shots draw attention. Squads start on <b>Weapons free</b> in missions and <b>Return fire</b> in practice. Use <b>Hold fire</b> for a quiet approach.</p>
       <p>Switch to a standing squadmate with ${key('Z without aim','Tap Y')}. Your previous soldier takes their place in the pair.</p>
       <p>Soldiers have 60 HP. Friendly fire counts. Head hits do triple damage. Chest hits can put either side down in one shot. Hold ${key('E','A')} nearby for 5 seconds to revive within 20 seconds. On death you take over a surviving squadmate.</p>
       <p>Order <b>Hold fire</b> and approach from behind. When Silent takedown appears, press ${key('V','RS')} to use the knife. Use ${key('B','Hold ↑')} for binoculars and ${key('Click','RT')} to tag a guard. ${app.map?.intel?'Mark sentries before moving a pair across the plaza.':'If the scout is threatened, suppress or stop the attacker and move to cover.'}</p>
@@ -209,7 +209,7 @@ export function settings(app,controls=false){
         ${toggle('adaptive','Adaptive resolution')}
         <p class="muted small">Enhanced uses WebGL 2 for finer materials, lighting and smoother edges up to 1080p. Software uses High · Fast instead. Turn off adaptation for fixed resolution. Renderer changes apply on deployment.</p>
         ${recoveryPanel(app)}
-        ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon sway')+toggle('fps','Show performance')}
+        ${range('fov','Field of view',56,85,1,'°')+toggle('motion','Head bob and weapon animation')+toggle('fps','Show performance')}
         <div class="eyebrow gap">Wind</div>
         ${range('windSpeed','Wind speed',0,30,1,' mph')+choice('windDirection','Blowing toward',{0:'↑ North',1:'↗ Northeast',2:'→ East',3:'↘ Southeast',4:'↓ South',5:'↙ Southwest',6:'← West',7:'↖ Northwest'})}
         <p class="muted small">Wind affects bullets outdoors. The host sets co-op weather. Scope arrows show wind relative to your aim.</p>

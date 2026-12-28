@@ -37,7 +37,7 @@ test('Choose travel fire before or after the stops, then send both pairs down th
   assert.deepEqual([a,b].map(routeRule),['hold','sync'])
   assert.deepEqual(squadRoutes([a,b]),[{kind:'draft',points:[first,watch],first:1,pair:0}])
   for(const o of [a,b]){
-    assert.equal(o.roe,'return')
+    assert.equal(o.roe,'free')
     assert.equal(o.mode,'hold')
     assert.deepEqual(o.points,[])
   }
@@ -98,7 +98,7 @@ test('Changing only the travel rule or stop type preserves the staged copy and t
   for(const o of [a,b]){
     assert.deepEqual(o.staged.points,[first,last])
     assert.equal(o.staged.roe,'hold')
-    assert.equal(o.roe,'return')
+    assert.equal(o.roe,'free')
   }
   assert(s.order(1,0,'go'))
   for(const o of [a,b]){
@@ -140,7 +140,7 @@ test('Stand by waits for dispatch while adding stops or changing travel rules fo
   assert(plan(s,2,'free'))
   assert(a.ready&&!a.staged)
   assert(s.order(0,0,'moveRoute'))
-  assert.equal(a.roe,'return')
+  assert.equal(a.roe,'free')
   assert.equal(a.staged.roe,'hold')
   assert.deepEqual(a.points,[])
   assert.equal(b.roe,'free')
@@ -190,7 +190,7 @@ test('Undo keeps the selected travel rule, clear draft and cancel standby affect
   assert(!stage(s,1))
   assert(s.order(0,1,'clearDraft'))
   assert.equal(a.draftRoe,null)
-  assert.equal(routeRule(a),'return')
+  assert.equal(routeRule(a),'free')
   assert(unavailable('clearDraft',[a]))
   assert(s.order(0,2,'clear'))
   assert.equal(b.staged,null)

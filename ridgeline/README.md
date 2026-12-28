@@ -1,6 +1,6 @@
 # Ghost Commander
 
-[Play Ghost Commander v0.8.0](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
+[Play Ghost Commander v0.9.0](https://jonragland.com/ridgeline/) in a desktop browser. Lead four soldiers on a rescue in First Light or a three-site intelligence mission in Siesta Village. For offline solo play and mission editing, download [index.html](index.html).
 
 [Armory and weapon roster](ARMORY.md) · [Squad field guide](SQUAD_SETUP.md) · [Field controls](#controls) · [Xbox guide](XBOX_COMMANDS.md) · [Co-op](#play-with-one-partner)
 
@@ -52,7 +52,7 @@ Try **Motor Pool** with the four roles in one squad. Compare the HK MP7A2’s qu
 3. Compare the four digits with your partner before you approve. The room accepts two players and has no public list.
 4. Choose the mission and difficulty. Set up Alpha and Bravo independently. Both players see each change and the soldier the other player is editing. Changes to either lineup clear Ready. The guest selects **Ready up**, then the host deploys. On a controller, use the sticks immediately. For mouse look, click the game.
 
-If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.8.0 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
+If direct connections are blocked, the [relay-enabled site](https://ridgeline-coop.congenialhoney8.chatgpt.site/) may offer **Host via site relay**. Check both title screens for v0.9.0 before using the Armory together. Both players must use the same build. Relay rooms temporarily store callsigns and game messages. Inactive rooms expire after 45 seconds and are removed on the next room creation.
 
 Keep the host tab open and active. The game continues while online menus are open. For a dropped guest, request the same code again. PeerJS introduces browsers and WebRTC carries game data. Manual pairing can help when the signaling service is unavailable. Some networks block WebRTC. Only share connection details with trusted people. Peer connections may expose your network address to the other player.
 
@@ -98,9 +98,13 @@ You start behind rocks above the village. Follow the trail to the right of Alpha
 
 Escort the scout to the green extraction circle. Stay in the circle together for 1.5 seconds. A second leader can take over the escort by interacting with the scout. Custom missions keep their existing one-person release.
 
+**Settle your aim.** Hold right click or LT. The sights sway as you shoulder the weapon, then settle to a faint breathing motion over three seconds. Moving increases sway. A stationary crouch steadies the sight, especially with a bipod. Each shot kicks the muzzle up and slightly sideways. Leave a moment between shots for it to return, or compensate during a burst. You can practice the same timing at either Armory range.
+
 **Check the zero.** Default rifle sights are zeroed at 100 m, SMGs and PDWs at 50 m, and pistols and the M1014 at 25 m. The round starts below the sight and loses speed in flight. At 200 m the M4A1 group centres about 11 cm low. Try **Armory → Test fire** to compare your builds. Precision scopes show their zero and use milliradian markings at both powers.
 
 **Lead moving targets.** An M4A1 round takes about 0.12 seconds to cover 100 m. A guard crossing at 4 m/s moves about half a metre in that time. Guards have to see you, turn and settle their aim. Breaking sight interrupts them. Both sides can duck behind cover under fire.
+
+**Fire discipline.** Both squads start missions on **Weapons free**. Soldiers engage visible guards within weapon range, prioritize attackers and look for another target if a teammate blocks the shot. **Hold position** keeps a pair in place. Use **Hold fire** for silence, **Return fire** to wait for enemy fire or **On my shot** to coordinate the first volley. Four Pines and Motor Pool start on Return fire so you can set up the drill.
 
 **Surviving contact.** Soldiers have 60 HP and no passive healing. Damage depends on the projectile's energy at impact and the part of the body it hits. An M4A1 chest hit deals 47 damage at 10 m and 42 at 100 m. A single Barrett M107A1 chest hit can drop a full-health soldier across Siesta Village. Patrols and both squads use the same rules. Friendly fire counts. Difficulty changes enemy perception and accuracy. See the [Armory comparison](ARMORY.md#read-the-comparison).
 
@@ -108,7 +112,9 @@ Escort the scout to the green extraction circle. Stay in the circle together for
 
 **Switch soldiers** with keyboard **Z** while unaimed or tap Xbox **Y** with **LT** released. This cycles through standing soldiers, even while you’re down. You can also press 4–7 for the four current squad slots. The previous soldier takes the chosen soldier’s place in the pair. Both weapons, equipment charges, health, ammo and position stay with each soldier. The pair keeps its orders.
 
-A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. The squad sends a medic for a downed leader when it can. Use **Coordination → Medic** to send someone to another casualty. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
+A downed soldier bleeds out after **20 seconds**. Stay within reach and hold A or E for **5 uninterrupted seconds** to complete the bar. Moving out of reach, firing or releasing the button cancels progress. Soldiers can rescue a downed leader under cover. After the fight, followers automatically revive nearby squadmates. Use **Coordination → Medic** to send a specific pair or help the other squad. Cover the medic, who will wait if the approach is under fire. Death is permanent and automatically transfers control to a standing soldier in your squad. The mission ends if nobody on either squad is left standing.
+
+**After contact.** Once the squad has a couple of quiet seconds, Riflemen use field dressings for wounds of 15 HP or more and Support brings ammunition to soldiers running low. Each pair staggers routine reloads. These actions use the soldiers’ own supplies. [Squad setup](SQUAD_SETUP.md#equipment-and-orders) covers treatment range and charges.
 
 **Marking guards.** Only a player's actions put enemy markers on the HUD and map. Use **F / RB** to mark a guard for both squads for 14 seconds, binoculars to tag for 25 seconds, or a manually operated Recon scope to scan for 18 seconds. A direct Focus order marks the target for 10 seconds. Numbered sync IDs belong to the leader who assigned them. Fire, injuries and threats to the captive never reveal a guard's position.
 

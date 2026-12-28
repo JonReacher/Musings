@@ -215,7 +215,7 @@ def check(browser):
     for page in (a, b):
         assert page.evaluate("""()=>{
           const order=testGame.sim.teams[1][1]
-          return order.mode==='hold' && order.roe==='return' && order.draftRoe==='sync'
+          return order.mode==='hold' && order.roe==='free' && order.draftRoe==='sync'
             && order.draft.length===2 && !order.draft[0].recon && order.draft[1].recon
         }""")
     b.evaluate("padTap(3);samplePad([],[1,0,0,0]);padTap(0)")

@@ -83,3 +83,28 @@ export function chooseMedic(sim,patient,candidates){
   }
   return medic
 }
+
+// A manual medic or a player already treating a casualty owns that job.
+// Keep one rescuer per patient and continue the same five-second treatment
+// across ticks. A leader can still be recovered under cover during a fight.
+export function autoRescues(sim,side,clear){
+  const squad=sim.squads[side],lead=sim.players[side]
+  if(!downed(lead)&&(!clear||!squad.some(downed)))return
+  const jobs=[]
+  const patients=sim.rosters[side].filter(downed).sort((a,b)=>b.down-a.down)
+  for(const patient of patients){
+    if(patient!==lead&&!clear||patient.treatedAt===sim.time||
+      sim.friendlies.some(a=>a.hp>0&&a.rescue===patient.id))continue
+    const available=squad.filter(a=>{
+      if(a.hp<=0||jobs[a.slot]||a.rescue!=null)return false
+      if(patient===lead)return true
+      const o=sim.teams[side][a.slot>>1]
+      if(o.preSync!=null||o.roe==='sync'||a.stress||a.shelter)return false
+      return o.mode==='follow'?dist2(a,patient)<=25**2:
+        (o.mode==='hold'||o.mode==='watch')&&canTreat(sim.world,a,patient)
+    })
+    const medic=chooseMedic(sim,patient,available)
+    if(medic)jobs[medic.slot]=patient
+  }
+  return jobs
+}
