@@ -1,5 +1,6 @@
-import {PI,rng} from './world.js'
-import {paper} from './range-session.js'
+import {mesa,bench,landscapeReady} from './mesa.js'
+import {PI,rng,clamp} from './world.js'
+import {paper,stations,plate,yardLines} from './range-session.js'
 
 const rect=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
 function gradient(g,...colors){
@@ -36,7 +37,7 @@ function texture(){
 function hall(c,w,h,f,grain){
   const left=-w/2,top=-h/2
   rect(c,left,top,w,h,fill(c,0,top,0,-top,'#080f11','#273436','#0f1618'))
-  for(let i=23;i>=0;i--){
+  for(let i=Math.ceil(stations.at(-1)/4.5);i>=0;i--){
     const depth=1.7+i*4.5,k=f/depth,n=f/(depth+4.5),d=k-n
     if(n>Math.max(w/6.4,h/3))continue
     const front=-1.98*k,back=-1.98*n,lower=1.62*k
@@ -131,30 +132,109 @@ export function card(c,session,r,mini=false){
   }
   if(r>100){
     c.font='bold .053px monospace';c.fillStyle=ink;c.textAlign='center';c.textBaseline='middle'
-    c.fillText('G C    /    '+session.distance+' M',0,-.91)
-    c.fillText('0'+(session.station+1)+'   +   '+String(session.stats.shots).padStart(3,'0'),0,.915)
+    c.fillText('G C    /    '+(session.desert?yardLines[session.station]+' YD':session.distance+' M'),0,-.91)
+    c.fillText(String(session.station+1).padStart(2,'0')+'   +   '+String(session.stats.shots).padStart(3,'0'),0,.915)
   }
   c.beginPath();c.rect(-1,-1,2,2);c.clip()
   for(const mark of session.holes){
     const x=mark.x/paper,y=mark.y/paper
     const radius=mini?.038:Math.max(.015,1.3/r)
     disc(c,x,y,radius*1.42,'#ede3bf')
-    disc(c,x,y,radius,mini?'#df411e':'#121717')
+    disc(c,x,y,radius,mark.tint|| (mini?'#df411e':'#121717'))
     if(mini)disc(c,x,y,radius*.5,ink)
   }
   c.restore()
+}
+export function steelFace(c,session,r,mini=false){
+  c.save();c.scale(r,r)
+  if(mini)rect(c,-1,-1,2,2,'#192729')
+  disc(c,0,0,1,'#252528')
+  disc(c,0,-.026,.976,fill(c,-1,-1,1,1,'#fff6dc','#ded9bc','#a3a798'))
+  disc(c,0,0,.78,'#bd401b')
+  disc(c,0,0,.7,'#e95f23')
+  disc(c,0,0,.33,'#2a2928')
+  disc(c,0,0,.106,'#fff0ca')
+  for(const x of [-.32,.32])disc(c,x,-.8,.047,'#362e27')
+  for(const mark of session.holes){
+    const x=mark.x/plate,y=mark.y/plate
+    disc(c,x,y,.05,'#fff3bf')
+    disc(c,x,y,.035,mark.tint||'#161811')
+  }
+  c.restore()
+}
+function outdoor(c,w,h,f,session,grain){
+  const {p,wind,targets,card:focus}=session
+  mesa(c,w,h,f,p.yaw,p.pitch)
+  const sp=Math.sin(p.pitch),cp=Math.cos(p.pitch)
+  // Aim the camera and trace rounds against the same angular target faces.
+  for(let i=targets.length-1;i>=0;i--){
+    const t=targets[i],angle=t.bearing-p.yaw,depth=Math.cos(angle)*cp
+    if(depth<=0)continue
+    const k=f/(depth*t.range),x=f*Math.sin(angle)/depth,y=f*sp/cp
+    if(Math.abs(x)>w/2+3*k||Math.abs(y)>h/2+3*k)continue
+    c.save();c.translate(x,y)
+    const steel=t.steel,r=(steel?plate:paper)*k
+    c.fillStyle='#45342a80';c.beginPath();c.ellipse(.63*k,1.62*k,1.25*k,.045*k,0,0,PI*2);c.fill()
+    for(const side of [-1,1]){
+      const dx=side*(steel?.68:.54)*k
+      rect(c,dx,-.8*k,Math.max(.7,.07*k),2.42*k,'#352d24')
+      rect(c,dx,-.8*k,.023*k,2.42*k,'#bba374')
+      if(steel)rect(c,side*.15*k,-.77*k,.027*k,.5*k,'#191b19')
+    }
+    rect(c,-.784*k,-.85*k,1.568*k,.09*k,'#242326')
+    if(steel)steelFace(c,t,r)
+    else{
+      rect(c,-r*1.05,-r*1.05,r*2.1,r*2.1,'#4e3829')
+      card(c,{...t,desert:true,station:t.index,stats:t},r)
+      // A visible windsock on each frame, pointing with the crosswind.
+      const force=wind.mph/30,dx=clamp((wind.x*t.cos+wind.z*t.sin)/6,-1,1)
+      rect(c,-.74*k,-1.87*k,Math.max(.7,.025*k),1.04*k,'#332f29')
+      c.save();c.translate(-.725*k,-1.84*k)
+      c.rotate(Math.atan2(1-force*.95,dx*1.65))
+      c.scale(k*(.53+.47*Math.abs(dx)),k)
+      for(let j=0;j<5;j++)rect(c,.22*j,.018*j-.16,.222,.32-.036*j,j%2?'#f4efca':'#ee491c')
+      c.restore()
+      if(k>11){
+        rect(c,-.65*k,.87*k,1.3*k,.45*k,'#20201f')
+        c.fillStyle='#fff4d7';c.textAlign='center';c.textBaseline='middle'
+        c.font='bold '+.36*k+'px monospace'
+        c.fillText(String(yardLines[t.index]),0,1.1*k)
+      }
+    }
+    // A lane marker above the selected stand, clear of both scoring faces.
+    if(t===focus&&k<35){
+      const a=-k*2-12
+      c.beginPath();c.moveTo(-6,a-7);c.lineTo(6,a-7);c.lineTo(0,a);c.closePath()
+      c.fillStyle='#ffbb5c';c.fill();c.strokeStyle='#4c3520';c.lineWidth=1.4;c.stroke()
+    }
+    c.restore()
+  }
+  bench(c,w,h,f,session)
 }
 export class RangeScene{
   constructor(){
     this.base=document.createElement('canvas')
     this.grain=texture()
+    landscapeReady.then(()=>{this.revision=null})
   }
   draw(renderer,session,fov){
     const {w,h,ctx,baseColor,rgb}=renderer
     // Cache the room independently. Impacts invalidate the paper only.
     const f=Math.round(h*.5/Math.tan(fov*PI/360))
-    if(this.f!==f||this.base.width!==w||this.base.height!==h){
-      this.f=f
+    if(session.desert){
+      if(this.revision!==session.revision||this.f!==f||this.w!==w||this.h!==h||!this.outside){
+        this.outside=true
+        this.revision=session.revision;this.f=f;this.w=w;this.h=h
+        ctx.save();ctx.translate(w/2,h/2)
+        outdoor(ctx,w,h,f,session,this.grain)
+        ctx.restore()
+        baseColor.set(new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer))
+      }
+      rgb.set(baseColor)
+      return
+    }
+    if(this.outside||this.f!==f||this.base.width!==w||this.base.height!==h){
+      this.outside=false;this.f=f
       this.base.width=w;this.base.height=h
       const c=this.base.getContext('2d')
       c.translate(w/2,h/2)

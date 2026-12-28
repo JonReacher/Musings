@@ -169,7 +169,7 @@ try{
     const p=g.sim.players[0],ammo=p.ammo,roe=g.sim.teams[0][0].roe
     await tick([6],10)
     const high=[g.view.scoped,g.view.power,g.input.aimGain(1),labels.includes('LASER')]
-    await tick([6,12]);await tick([12]);await tick()
+    await tick([6,8]);await tick([8]);await tick()
     const low=[g.view.power,g.input.aimGain(1),roe===g.sim.teams[0][0].roe,g.input.zoom]
     g.input.stopRumble();effects.length=heard.length=0
     await tick([6,3]);await tick([3],8);await tick()
@@ -263,7 +263,7 @@ try{
       if(s.flip){
         const state=()=>[v.camera.fov,g.input.aimGain(1),v.gun.userData.open]
         const high=state()
-        await tick([6,12]);await tick([6])
+        await tick([6,8]);await tick([6])
         const mid=state()
         await tick([6],5)
         lens.low=glass()
@@ -271,7 +271,7 @@ try{
         lens.smooth=high.every((x,k)=>x<mid[k]&&mid[k]<low[k])
         lens.open=!v.scoped&&v.power===1&&v.gun.userData.red.visible&&low[2]===1
         g.settings.motion=false
-        await tick([6,12])
+        await tick([6,8])
         lens.snap=v.scoped&&v.power===3&&v.gun.userData.open===0
         g.settings.motion=true
       }
@@ -319,6 +319,8 @@ try{
     g.start(map)
     g.input.yaw=0;g.input.pitch=-.12
     g.input.optics(true);await tick()
+    const unmarked=labels.some(t=>t.includes('AK-47'))
+    await tick([7])
     const intel=labels.some(t=>t.includes('AK-47'))
     g.input.optics(false);await tick()
     effects.length=heard.length=0
@@ -333,8 +335,9 @@ try{
     const out=heard.map(c=>c[0])
     await tick([],4)
     const seated=heard.map(c=>c[0])
-    return {intel,drawn,knife,blows,out,seated}
+    return {unmarked,intel,drawn,knife,blows,out,seated}
   },encounter)
+  assert(!handling.unmarked)
   assert(handling.intel)
   assert.deepEqual(handling.drawn,['draw','swipe'])
   assert.deepEqual(handling.knife,['draw','swipe','stab','cloth'])
@@ -398,7 +401,7 @@ try{
       keys('Inspect full screen'),keys('Quick order')[1],keys('Mark guard or location')[1]]
   }))
   for(const [j,keys] of bindings.entries()){
-    assert.deepEqual(keys.slice(0,4),[['Y','LT + Y'],['N / Scroll while aiming','LT + ↑'],['W','RT'],['F','X']])
+    assert.deepEqual(keys.slice(0,4),[['Y','LT + Y'],['N / Scroll while aiming','LT + View'],['W','RT'],['F','X']])
     assert.deepEqual(keys.slice(4),j?['RB','Press RS']:['Press RS','RB'])
   }
   assert.deepEqual(errors,[])

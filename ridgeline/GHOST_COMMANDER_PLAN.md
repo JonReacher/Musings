@@ -2,7 +2,7 @@
 
 Start under cover. Watch a patrol cross the road, plot a route for one pair and have the other cover the crossing. Give the signal, get a teammate to the scout and extract. A quiet rescue should still work.
 
-**[Ghost Commander v0.7](index.html)** includes the five original builds, [squad setup](SQUAD_SETUP.md) and the [Armory](ARMORY.md). Download and open the file in a desktop browser, then deploy into **First Light**. The [controls and route guide](README.md#plan-a-route) cover the new orders. The [original opening trial](playtests/First-Light-Hidden-Approach.json) remains available as an editor example. Use the built-in mission for the two-person rescue.
+**[Ghost Commander v0.8.0](index.html)** includes the five original builds, [squad setup](SQUAD_SETUP.md) and the [Armory](ARMORY.md). Download and open the file in a desktop browser, then deploy into **First Light**. The [controls and route guide](README.md#plan-a-route) cover the new orders. The [original opening trial](playtests/First-Light-Hidden-Approach.json) remains available as an editor example. Use the built-in mission for the two-person rescue.
 
 ## Playtest checklist
 
@@ -60,9 +60,9 @@ Replace the target-centre visibility check in [`acquire()`](src/sim.js) with the
 
 ## 4. Give every round flight time
 
-Replace instant player damage and AI hit rolls with one host-simulated projectile path. Start with one rifle, 800 m/s muzzle speed and 9.81 m/s² gravity. Apply seeded aim error at launch. At each 30 Hz step, sweep from the previous position to the new one and resolve the nearest contact once. A round moves about 27 m per tick, so checking only the endpoint would skip walls. Retain current damage and friendly-fire rules for tuning.
+Use one host-simulated [flight model](src/trajectory.js) for all 44 firearms. Apply seeded aim error at launch. Integrate drag and gravity at 240 Hz and sweep the segment at each 30 Hz host step. Resolve the nearest contact once. Score damage from the impact speed, projectile mass and hit zone.
 
-Play sound, muzzle flash and recoil immediately. Send the actual impact and damage separately. Guests predict firing feedback only. Check that the guest receives exactly one hit confirmation. For a level shot with no spread or sight adjustment, expect 100 m in 0.125 s with 7.7 cm of drop. A target moving sideways at 4 m/s travels 0.5 m in that time. Test at 25 m and 100 m, including a thin wall and a moving target.
+Play sound, muzzle flash and recoil immediately. Send the actual impact and damage separately. Guests predict firing feedback only. Check that the guest receives exactly one hit confirmation. Compare the 100 m zero and 200 m group on the range with a field shot. Check a crossing target, a thin wall and the [Barrett chest-hit regression](tests/ballistics.test.js).
 
 ## 5. Make the team matter
 

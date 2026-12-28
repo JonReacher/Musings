@@ -202,7 +202,7 @@ export class SquadSetup {
         <button data-do="sq-armory" class="btn sq-open-armory">${key('W','RT')}<span>Armory<small>Weapons &amp; attachments</small></span>${ico('right',18)}</button></div>
       <canvas data-do="sq-inspect" data-model="${gun.id}" aria-label="${esc(gun.name)}"></canvas>
       <div class="sq-stats">${[[gun.belt?'Belt':'Magazine',gun.mag+' / '+gun.reserve],
-        [gun.pellets?'Max damage':'Damage',gun.near*(gun.pellets||1)+' → '+gun.far*(gun.pellets||1)],
+        ['DMG 10 / 100 m',gun.near*(gun.pellets||1)+' → '+gun.far*(gun.pellets||1)],
         [gun.pellets?'Per shell':'Reload',gun.reload+' s']].map(([label,v])=>`<div><span>${label}</span><b>${v}</b></div>`).join('')}
         <button data-do="sq-sidearm" title="Customize sidearm"><span>Sidearm ${ico('right',13)}</span><b>${esc(sidearm.name)}</b></button></div>
     </div>

@@ -68,7 +68,7 @@ test('First Light stays playable with the mixed roster and every single-specialt
 })
 
 test('weapons set magazine, velocity, damage, fire interval and reload for every soldier',()=>{
-  for(const [kit,damage] of Object.entries({rifleman:22,support:21,recon:53,engineer:16})){
+  for(const [kit,damage] of Object.entries({rifleman:47,support:46,recon:92,engineer:27})){
     const s=field(kit,[item('guard',0,-8)]),p=s.players[0],g=s.guards[0],w=weaponFor(p)
     s.random=()=>.5
     aim(p,g);s.shoot(0)
@@ -81,7 +81,7 @@ test('weapons set magazine, velocity, damage, fire interval and reload for every
     assert(s.switchSoldier(0))
     assert(!s.fireAI(p,g),'handing off does not reset the previous soldier’s cooldown')
     advanceRounds(s,dt)
-    assert.equal(g.hp,60-damage)
+    assert.equal(g.hp,Math.max(0,60-damage))
     assert.equal(s.stats.hits,1)
     g.ammo=g.reserve=0
     s.reloadRifle(p)
@@ -391,7 +391,7 @@ test('nearby AI use limited supplies for urgent needs, skip active sync marks an
   assert.deepEqual([a.x,b.x],[-1,1])
 })
 
-test('watch and suppress trigger at most one appropriate specialist tool per order, even with duplicates',()=>{
+test('Watch never auto-tags and Suppress uses one specialist tool even with duplicates',()=>{
   for(const kit of ['recon','engineer','heavy','grenadier']){
     const at=kit==='engineer'||kit==='heavy',scout=kit==='recon'
     const s=field(['rifleman',kit,kit],[item(kit==='heavy'?'armor':at?'truck':'guard',0,-8)])
@@ -407,10 +407,11 @@ test('watch and suppress trigger at most one appropriate specialist tool per ord
     assert.equal(tools(s).length,0)
     assert(s.order(0,1,'go'))
     ticks(s,120)
-    assert.deepEqual(tools(s).map(e=>e.kind),[KITS[kit].tool])
-    assert.equal(a.charges+b.charges,KITS[kit].charges*2-1)
+    assert.deepEqual(tools(s).map(e=>e.kind),scout?[]:[KITS[kit].tool])
+    assert.equal(a.charges+b.charges,KITS[kit].charges*2-(scout?0:1))
     if(scout){
-      assert(target.tagged>0)
+      assert.equal(target.tagged,0)
+      assert.equal(target.known,0)
       assert.equal(s.events.filter(e=>e.type==='shot').length,0)
     }else if(at)assert.equal(target.integrity,0)
     else assert(target.dead)
@@ -449,6 +450,8 @@ test('a second Suppress order can finish armor and the hull shields a guard unti
   const [a,b]=s.squads[0],guard=s.guards[0],v=s.vehicles[0]
   place(a,0,10);place(b,2,10);place(s.players[0],-4,10)
   a.yaw=b.yaw=0
+  // Isolate hull shielding from incoming rifle fire that could down the leader.
+  guard.ammo=guard.reserve=0
   for(const remaining of [1,0]){
     assert(s.order(0,1,'suppress',v))
     ticks(s,220)

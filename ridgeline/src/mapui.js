@@ -91,7 +91,7 @@ function labelHeight(px,cursor,sim,x,w,top,bottom,scale,room){
   for(const o of sim.teams)for(const {points} of squadRoutes(o)){
     for(const p of points)occupied.push([px(p.x),px(p.z)])
   }
-  for(const p of sim.reports)occupied.push([px(p.x),px(p.z)])
+  for(const p of sim.reports)if(p.kind!=='guard')occupied.push([px(p.x),px(p.z)])
   for(const p of sim.friendlies)occupied.push([px(p.x),px(p.z)])
   const offsets=room&&scale<1?[101,-101,136,-136,72,-72]:[43,-43,72,-72,101,-101]
   for(const offset of offsets){
@@ -540,6 +540,7 @@ export class MapUI{
     if(!sim.players[side].hp||!this.pointerInside&&!pad)return
     let report=null,best=4*4
     for(const r of sim.reports){
+      if(r.kind==='guard')continue
       const d=dist2(cursor,r)
       if(d<best){report=r;best=d}
     }
@@ -574,7 +575,7 @@ export class MapUI{
       const age=Math.max(0,Math.floor(sim.time-report.time))
       const kind=report.kind==='scout'&&!sim.map.teamRescue?'prisoner':report.kind
       text=(report.side?'B':'A')+report.group+' · '+kind+' · '+(age?age+'s ago':'In sight')
-      color=report.kind==='guard'?FOE:ALPHA
+      color=ALPHA
     }else if(mine){
       text=leaders[sim.units[mine.owner].side]+' mine · '+(mine.arm?'Arming':'Armed')+' · '+TOOLS.mine.radius+' m blast'
       color=GOLD

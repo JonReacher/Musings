@@ -32,6 +32,13 @@ export function visibleID(sim,side,g){
   return {number:tag.number,ready}
 }
 
+// Both the field and map use only human designations. A radio report,
+// incoming shot or objective warning cannot reveal a guard's position.
+export function guardMarker(sim,side,g){
+  if(!liveGuard(g))return null
+  return visibleID(sim,side,g)??(g.known>0?{number:0}:null)
+}
+
 function sightLine(sim,a,g){
   if(!a.hp||a.rescue!=null||a.attending!=null||assisting(sim,a)||
     a.cool>0||a.reload>0||!a.ammo||a.melee||a.vault||a.zoom)return null

@@ -45,7 +45,7 @@ with sync_playwright() as pw:
               return {hp:guard.hp,marker:g.hud.hit>0,kick:g.view.kick,y:height,
                 pitch:cam.rotation.x,expected:g.input.pitch,drift:cam.position.y-height}
             }""", [x, target, low])
-            assert data["hp"] == (35 if hit else 60) and data["marker"] == hit, data
+            assert data["hp"] == (22 if hit else 60) and data["marker"] == hit, data
             assert data["kick"] > 0 and data["drift"] == 0, data
             assert abs(data["pitch"] - data["expected"]) < 1e-8, data
             if x == .55 and not low:

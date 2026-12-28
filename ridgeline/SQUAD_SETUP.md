@@ -41,7 +41,7 @@ Standard issue includes an M17 sidearm and an OKC-3S knife for every squad membe
 
 Changes take effect immediately. The last lineup stays on this browser and device if local storage is available. If the screen says **Session only**, you can still play. Existing saved roles receive their issued primary and M17. Loadouts belong to the squad, so sharing a mission file leaves the recipient’s lineup intact.
 
-Use matching **v0.7** builds. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
+Use matching **v0.8.0** builds. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
 
 A confirmed mission locks both lineups. A returning guest resumes the existing Bravo soldiers with their current health, weapons and supplies. Restarting the mission restores the deployed loadouts and clears placed mines and vehicle damage. Leaving the mission makes setup available again.
 
@@ -49,17 +49,17 @@ A confirmed mission locks both lineups. A returning guest resumes the existing B
 
 **Ready equipment with X on the keyboard or hold X on Xbox.** Click, press Enter or pull RT to use it once. It stows after a valid use. Press X again to cancel, or use Esc on keyboard or B on Xbox. Tap Xbox X to reload. You can check a target without spending a charge.
 
-**Swap weapons** with keyboard **Y** or Xbox **LT + Y**. Each firearm keeps its own loaded rounds and reserve. Switch power on a variable optic with **N**, the wheel while aiming or Xbox **LT + D-pad up**. For a bipod, crouch and stop moving until **BRACED** appears.
+**Swap weapons** with keyboard **Y** or Xbox **LT + Y**. Each firearm keeps its own loaded rounds and reserve. Switch power on a variable optic with **N**, the wheel while aiming or Xbox **LT + View**. For a bipod, crouch and stop moving until **BRACED** appears.
 
-The issued builds below use game balance values for 60 HP soldiers. Body damage starts falling after 8 m and reaches the minimum at the listed distance. Use the [Armory comparison](ARMORY.md#read-the-comparison) to check a customized build.
+The table shows chest damage against a 60 HP soldier at two distances. Damage changes continuously with projectile speed. Use the [Armory comparison](ARMORY.md#read-the-comparison) to check a customized build.
 
-| Issued firearm | Loaded / reserve | Close damage | Minimum damage | Reload |
-| --- | ---: | ---: | ---: | ---: |
-| M4A1 | 30 / 150 | 25 | 14 at 50 m | 2.15 s |
-| M249 Para | 100 / 300 | 22 | 15 at 62 m | 3.8 s |
-| Mk 13 Mod 7 | 5 / 35 | 54 | 42 at 105 m | 2.9 s |
-| HK MP7A2 | 40 / 160 | 19 | 9 at 36 m | 1.75 s |
-| M17 | 17 / 51 | 22 | 9 at 32 m | 1.42 s |
+| Issued firearm | Loaded / reserve | 10 m | 100 m | Sight zero | Reload |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M4A1 | 30 / 150 | 47 | 42 | 100 m | 2.15 s |
+| M249 Para | 100 / 300 | 46 | 41 | 100 m | 3.8 s |
+| Mk 13 Mod 7 | 5 / 35 | 92 | 87 | 100 m | 2.9 s |
+| HK MP7A2 | 40 / 160 | 28 | 22 | 50 m | 1.75 s |
+| M17 | 17 / 51 | 28 | 24 | 25 m | 1.42 s |
 
 **Switch soldiers** with keyboard **Z** while unaimed or Xbox **Y** with **LT** released. Keys 4–7 switch to a pair member directly. Each soldier keeps both firearms, the weapon in hand, remaining charges and ammunition. The orders stay with the pair. Every role can revive, use binoculars, perform a knife takedown and help rescue the scout.
 
@@ -67,13 +67,13 @@ The issued builds below use game balance values for 60 HP soldiers. Body damage 
 
 - **Rifleman** carries two field dressings. Each restores up to 30 HP to every wounded, standing friendly within 4 m and in reach, including the user. A Rifleman under AI control treats critical wounds at 25 HP or less when safe. Downed soldiers need a five-second revive, which any role can perform.
 - **Support** supplies both weapons of every eligible friendly within 5 m, including the user. Each pack adds up to three magazines per firearm, capped at its full reserve. AI Support helps when either weapon has one spare magazine or less. Ammo packs leave equipment charges unchanged.
-- **Recon** carries three scans. Each scan tags visible guards in a forward sector up to 100 m away for 18 seconds, shared with both squads. Order **Engagement → Watch sector** to request a scan. On a **Recon point**, the Recon soldier’s observation range extends to 100 m. Terrain and buildings still block sight.
+- **Recon** carries three scans. Each scan tags visible guards in a forward sector up to 100 m away for 18 seconds, shared with both squads. Take control of a Recon soldier and use the spotting scope to scan. **Watch sector** leaves all charges available. On a **Recon point**, the Recon soldier’s observation range extends to 100 m. Terrain and buildings still block sight.
 - **Engineer · Anti-vehicle** gets two M136 AT4 shots with a 5 m blast radius. One direct hit disables an unarmored truck or damages a carrier. A second hit disables the carrier.
 - **Engineer · Anti-armor** carries one M3 MAAWS round with a 6 m blast radius. A direct hit disables either vehicle.
 - **Engineer · Grenadier** carries six M32A1 MGL rounds with a 6 m blast radius. The dotted arc previews the flight. A moving target or ally can still enter the path after you fire.
 - **Engineer · Mines** carries three M86 PDM mines. Switch to that soldier to place a mine. It arms in 1.5 seconds. Only a nearby guard can trigger it. The 4 m blast can still injure friendlies. An M and a ring mark the mine and its blast area on both maps.
 
-Select a pair with an Engineer and use **Engagement → Suppress** on a visible vehicle for an anti-vehicle shot, or on a group of guards for grenadier support. Soldiers check distance, aim and nearby allies before committing. If both launchers can fire, they prefer heavy AT for intact armor and light AT for trucks or damaged armor. A single Watch or Suppress marker spends at most one specialist charge, even when sent to several soldiers with the same role. AI never places mines automatically.
+Select a pair with an Engineer and use **Engagement → Suppress** on a visible vehicle for an anti-vehicle shot, or on a group of guards for grenadier support. Soldiers check distance, aim and nearby allies before committing. If both launchers can fire, they prefer heavy AT for intact armor and light AT for trucks or damaged armor. A single Suppress marker spends at most one specialist charge, even when sent to several soldiers with the same role. AI never places mines automatically.
 
 Player explosives can injure either squad. A red warning flags friendlies in the predicted blast area. The game blocks a launch predicted to hit the captive and holds a mine while the captive is exposed. Blast damage respects cover. Loud blasts attract guards and can put a quiet rescue at risk.
 
@@ -89,7 +89,7 @@ Both vehicles are stationary. Only direct AT hits reduce vehicle integrity. Gren
 
 1. Choose **Motor Pool · Kit practice** in Solo mission or as the co-op host. The solo shortcut is `?practice=kit`. Put an anti-vehicle Engineer in Alpha’s lead slot, a Recon in Pair 1 and a grenadier and anti-armor Engineer in Pair 2.
 2. Alpha starts facing the truck. Ready the launcher, look for **Disable truck**, clear any friendly warning and fire. Aim to the right at the armored carrier. Compare **Damage armor** with the light launcher and **Disable armor** with the heavy launcher. Fire and check the tactical map.
-3. Switch to Recon, aim down sights to inspect the depot, then use a scan or order Watch sector. In co-op, compare the shared contacts. Try the grenadier’s arc from cover.
+3. Switch to Recon, aim down sights to inspect the depot, then order Watch sector and check that no guards are tagged. Use a scan to tag them. In co-op, compare the shared contacts. Try the grenadier’s arc from cover.
 4. On a replay, assign a mine carrier and approach the patrol behind the barn. Check the marker on both maps. Rescue the prisoner and return to the green zone, or restart to reset the exercise.
 
 ## Design references

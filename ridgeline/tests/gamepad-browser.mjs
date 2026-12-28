@@ -153,6 +153,11 @@ async function squadChecks(js){
     window.orders=()=>g.sim.stats.commands
     window.north=[0,-1,0,0];window.south=[0,1,0,0];window.west=[-1,0,0,0];window.east=[1,0,0,0]
     i.pitch=-.52;poll();effects.length=0`)
+  // Aim with a red dot. Neither the cross nor a pending fire-rule
+  // release should change orders, recipients or binocular state.
+  assert.deepEqual(await js(`poll([12]);poll([6]);poll()
+    for(const n of [12,13,14,15]){poll([6,n]);poll([n]);poll()}
+    [g.group,orders(),team[0].roe,team[0].mode,i.zoom]`),[0,0,'return','follow',0])
   assert.deepEqual(await js('[push(14),g.group,push(15),g.group,push(15),g.group].filter(Number.isInteger)'),[1,2,0])
   assert.deepEqual(await js(`poll([12,14]);poll([12]);poll();[g.group,team[0].roe,orders()]`),[1,'return',0])
   await js('g.settings.cyclePairs=true;push(15)')

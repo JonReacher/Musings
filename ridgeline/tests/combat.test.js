@@ -5,6 +5,7 @@ import {MAX_HP,rifleDamage,downed,secondsLeft,takedownTarget} from '../src/comba
 import {emptyMap,item,pos,dist,bearing} from '../src/world.js'
 import {launch,advanceRounds} from '../src/ballistics.js'
 import {applyCommand} from '../src/commands.js'
+import {guardMarker} from '../src/sync.js'
 
 function threaten(u,g){
   u.stress=1.6
@@ -32,15 +33,15 @@ function aim(p,u,height=0){
   p.aim=true
 }
 
-test('60 HP, three close body hits and five distant hits, no regeneration on any difficulty',()=>{
+test('60 HP, two M4A1 chest hits at mission ranges and no regeneration on any difficulty',()=>{
   assert.equal(MAX_HP,60)
-  assert.deepEqual([1,8,29,50,120].map(rifleDamage),[25,25,20,14,14])
-  for(const difficulty of ['scout','regular','veteran'])for(const [range,shots] of [[7,3],[70,5]]){
+  assert.deepEqual([1,8,29,50,120].map(rifleDamage),[48,47,46,45,41])
+  for(const difficulty of ['scout','regular','veteran'])for(const range of [7,70]){
     const s=field([item('guard',-9,56-range)],{difficulty})
     const p=s.players[0],g=s.guards[0]
     assert.ok(s.units.every(u=>u.hp===60))
     aim(p,g,-.45)
-    for(let i=0;i<shots;i++){
+    for(let i=0;i<2;i++){
       assert.ok(g.hp>0)
       p.cool=0;s.shoot(0);resolveShot(s)
     }
@@ -353,6 +354,28 @@ test('freeing a threatened captive resets the warning and staying with them prev
   assert.equal(s.execution,null)
 })
 
+test('combat and prisoner threats cannot grant or renew either leader’s guard markers',()=>{
+  const s=field([item('guard',2,-9)],{coop:true}),p=place(s.players[0],2,10),g=s.guards[0]
+  s.saved=true
+  s.prisonerRisk(.1)
+  assert.equal(s.execution.id,g.id)
+  s.damage(p,g,1)
+  assert(s.fireAI(g,p))
+  assert(g.firedUntil>0&&g.phase==='engage')
+  for(const side of [0,1])assert.equal(guardMarker(s,side,g),null)
+  assert(s.order(0,0,'mark',g))
+  for(const side of [0,1])assert(guardMarker(s,side,g))
+  g.known=.2
+  s.damage(p,g,1)
+  s.prisonerRisk(.1)
+  s.fireAI(g,p)
+  assert.equal(g.known,.2)
+  ticks(s,7)
+  for(const side of [0,1])assert.equal(guardMarker(s,side,g),null)
+  assert(s.order(0,0,'focus',g))
+  for(const side of [0,1])assert(guardMarker(s,side,g))
+})
+
 test('binocular tags are independent, visible only and cannot fire live rounds',()=>{
   const s=field([item('guard',-9,35),item('guard',-29,35),item('guard',-9,15),item('cabin',-9,25)])
   const [a,b,c]=s.guards,p=s.players[0]
@@ -456,7 +479,7 @@ test('a vault works across a grid boundary and an interrupted jump resolves onto
     const p=place(s.players[0],-7.95,55)
     assert.ok(s.vault(0,-Math.PI/2))
     ticks(s,frames)
-    s.damage(p,p,0,true)
+    s.damage(p,p,60,true)
     assert.ok(downed(p));assert.equal(p.vault,null);assert.equal(p.lift,0)
     assert.equal(s.world.blocked(p.x,p.z,.35),false)
     assert.equal(p.x<-9.25,frames>10)

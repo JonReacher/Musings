@@ -42,14 +42,27 @@ On a touch screen, drag to rotate and use two fingers to pan or pinch to zoom. I
 
 Press **T** while browsing or inspecting a primary or sidearm. On Xbox, press **X** to inspect and then **A** to test it. You can try a highlighted build before equipping it. If a fitting is shown on its own, return it to the weapon first.
 
-The bench holds the aim on the centre of the card. The range uses the mission’s sight picture, fire modes, dispersion, reloads and weapon sounds. Reserve ammunition is unlimited. Changing targets or pressing **New card** clears the paper and repeats the same spread sequence, so you can compare groups after changing one fitting. **On paper** counts shots that hit the card. Each shotgun shell counts once even when several pellets leave marks.
+**Sierra Seca** opens outdoors. Each of the four benches overlooks paired paper and steel targets at 100-yard intervals. Select a distance and a target to center the sight. Hold the right mouse button and drag or move the right stick for a manual hold. New card resets your group at that target. Other benches keep their marks. A plate hit returns a metallic ring after the flight time plus the sound travel time. Each doubling of distance halves the sound pressure before filtering.
+
+To [practice with friends](README.md#sierra-seca), press **P** or Xbox **Menu** and choose **Host range** or **Join**. Anyone who knows the private range code can enter a free bench. Switch range is available again after you leave the room.
+
+**Switch range** opens the indoor lane. This bench holds the aim on the centre of the card. The range uses the mission’s sight picture, fire modes, dispersion, reloads and weapon sounds. Reserve ammunition is unlimited. Changing targets or pressing **New card** clears the paper and repeats the same spread sequence, so you can compare groups after changing one fitting. **On paper** counts shots that hit the card. Each shotgun shell counts once even when several pellets leave marks.
+
+The indoor panel shows muzzle velocity, sight zero, flight time and the expected centre of the group relative to your point of aim. **On zero** means the group centres on the crosshair. A shot can land below the card at longer distances. Try a braced M107A1 at 100 m and 200 m, then compare the M17 at the same stations.
 
 | Range action | Mouse and keyboard | Xbox |
 | --- | --- | --- |
 | Fire | Left click or Space | RT |
 | Aim through the sight | Hold right mouse or toggle with A | Hold LT |
-| Move the target between 8, 25 and 75 m | ← / → or select the distance | D-pad left / right |
-| Change optic power | N or scroll | D-pad up |
+| Change distance off the sights | ← / → | D-pad left / right |
+| Switch paper and steel outdoors | F | A |
+| Center the sight | H | Click RS |
+| Dial zero while aiming | ↑ / ↓ | LT + D-pad up / down |
+| Dial windage while aiming | ← / → | LT + D-pad left / right |
+| Adjust wind speed / direction | [ ] / , . | Release LT and hold LB + D-pad up / down or left / right |
+| Change optic power | N or scroll | View |
+| Choose bench or open range co-op | P | Menu |
+| Switch range | D | RB |
 | Crouch or brace a bipod | C | Click left stick |
 | Reload | R | X |
 | New card | G | Y |
@@ -117,10 +130,12 @@ The Armory filters this list for the current platform. Parts in a paired optic s
 
 ### Read the comparison
 
-The names and models draw on modern military equipment. **All stats are game balance values** tuned for Ghost Commander’s 60 HP soldiers. Real-world test figures can differ.
+The [flight model](src/trajectory.js) uses a representative load per calibre and a muzzle velocity for each firearm. It simulates gravity and drag relative to the moving air. Settings controls steady outdoor wind. The indoor lane stays calm. Sights sit 6 cm above the bore on long guns and 2.5 cm on pistols. The game solves each zero in still air. Scoped weapons adjust in 100-yard steps outdoors at Sierra Seca and 50 m steps in missions or indoors. Each windage click moves impact 0.1 mil. Zero and windage stay with the soldier during a mission. Magnification changes the field of view and leaves the zero in place.
+
+The same round can hit harder up close than at a distance. Damage scales with the square root of the remaining energy, tuned for 60 HP. Relative to a chest hit, a head hit does 3× damage, an abdominal hit 0.8× and a leg hit 0.45×. Each pellet gets its own flight and impact. The simulation uses simplified hit volumes. It does not model wound anatomy, armour penetration or ricochets.
 
 - **Green** marks a favorable change and **red** a tradeoff. Check the **vs** label for the comparison target. After equipping, it shows the previous choice.
-- **Close damage** applies through 8 m. **Min damage** applies once the weapon reaches its falloff distance. Shotgun totals assume every pellet hits.
+- **DMG 10 m** and **DMG 100 m** show chest damage at those two distances. The curve continues beyond 100 m. Shotgun totals assume every pellet hits the chest.
 - **Handling** measures aim speed. Higher is faster. Lower **recoil** means less kick. Lower **spread** means a tighter pattern. Moving and braced values multiply spread.
 - **Noise** is the in-game sound radius in metres. **Flash** measures muzzle flash relative to a plain muzzle. Suppressed shots can still attract nearby guards.
 - **Capacity** counts loaded rounds. A larger magazine leaves the reserve unchanged. **Reload** gives seconds for a full reload, except on the M1014 where the display reads **Per shell**.
@@ -153,7 +168,8 @@ Presets replace the selected firearm’s parts and finish. After applying one, y
 | Action | Mouse and keyboard | Xbox |
 | --- | --- | --- |
 | Swap primary and sidearm | Y | Hold LT and tap Y |
-| Change power on a variable optic | N, or scroll while aiming | Hold LT and tap D-pad up |
+| Adjust zero / windage while aiming | ↑ ↓ / ← → | LT + D-pad up / down or left / right |
+| Change power on a variable optic | N, or scroll while aiming | Hold LT and tap View |
 | Brace a fitted bipod | Crouch with C and stop moving | Crouch with B and stop moving |
 | Reload | R | Tap X |
 | Ready role equipment | X | Hold X |
@@ -163,7 +179,7 @@ Variable sights use two power settings. Scroll up for high power and down for lo
 
 ## Enemy intel
 
-Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, falloff distance, capacity, reload and suppression. The same patrol assignments appear for both players.
+Patrols carry fixed builds. Open **Enemy intel** to rotate each firearm and compare its damage, muzzle velocity, capacity, reload and suppression. The same patrol assignments appear for both players.
 
 | Patrol firearm | Role | Recognition cue |
 | --- | --- | --- |

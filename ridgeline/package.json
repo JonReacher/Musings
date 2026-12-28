@@ -1,6 +1,6 @@
 {
   "name": "ridgeline",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Two-squad cooperative rescue and intelligence missions",
   "private": true,
   "type": "module",

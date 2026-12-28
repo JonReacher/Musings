@@ -140,7 +140,7 @@ test('Hearing a sprint causes investigation. A silent pair never starts shooting
 })
 
 test('Aimed shots, guard tags and reloads respect line of sight, head height and spare ammo',()=>{
-  const s=field([item('guard',-9,30)])
+  const s=field([item('guard',-9,24)])
   const p=s.players[0],g=s.guards[0]
   const yaw=bearing(p,g),pitch=Math.atan2(up(g)-up(p),dist(g,p))
   const target=lookPoint(s,p,yaw,pitch)

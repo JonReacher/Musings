@@ -190,6 +190,24 @@ export class Sound {
     else source.start(when,offset)
     return source
   }
+  steel({delay,gain,cutoff,pan}){
+    if(!this.weaponsAudible||this.voices.size>=48)return
+    // A hard strike excites several inharmonic bending modes. Render once,
+    // then use the same delayed, filtered effects bus as distant gunfire.
+    if(!this.buffers.plate){
+      const rate=this.ctx.sampleRate
+      const buffer=this.buffers.plate=this.ctx.createBuffer(1,Math.ceil(1.4*rate),rate)
+      const samples=buffer.getChannelData(0)
+      const modes=[[544,.29,5],[831,.24,6],[1383,.18,8],[2121,.16,14],[3445,.09,19],[4782,.08,29]]
+      for(let n=0;n<samples.length;n++){
+        const t=n/rate
+        let v=(Math.random()-.5)*.72*Math.exp(-155*t)
+        for(const [hz,level,decay] of modes)v+=level*Math.sin(2*Math.PI*hz*t)*Math.exp(-decay*t)
+        samples[n]=v*Math.min(1,t*3000)
+      }
+    }
+    return this.play('plate',gain,1,pan,0,1.4,false,{delay,cutoff,priority:3})
+  }
   tick(big=false){
     if(!this.audible)return
     const now=this.ctx.currentTime,osc=this.ctx.createOscillator(),g=this.ctx.createGain()

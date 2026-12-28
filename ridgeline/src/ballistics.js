@@ -1,14 +1,10 @@
 import {lerp,clamp} from './world.js'
-import {eye,base,up,weaponDamage} from './combat.js'
-import {WEAPONS,weaponFor} from './kits.js'
+import {eye,base,up} from './combat.js'
+import {flight,impactDamage,speedOf,MAX_FLIGHT} from './trajectory.js'
+import {CLICK} from './scope.js'
+import {weaponFor} from './kits.js'
 export {eye,base,up}
-
-export const SPEED=WEAPONS.carbine.speed,GRAVITY=9.81
-
-export function flight(start,velocity,seconds){
-  return {x:start.x+velocity.x*seconds,z:start.z+velocity.z*seconds,
-    y:start.y+velocity.y*seconds-.5*GRAVITY*seconds*seconds}
-}
+export {GRAVITY} from './trajectory.js'
 
 // Swept vertical cylinders for the chest and head, in target-relative space.
 // Intersect the horizontal chord with the interval in the body's height band.
@@ -32,7 +28,7 @@ function cylinder(x,z,y,dx,dz,dy,radius,low,high){
 }
 
 export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,surface=null){
-  let t=world.trace(from,to,from.y,to.y,0,false,false,surface),hit=null,head=false
+  let t=world.trace(from,to,from.y,to.y,0,false,false,surface),hit=null,zone=null
   const dx=to.x-from.x,dz=to.z-from.z,dy=to.y-from.y
   for(const u of targets){
     if(u===ignore||u.hp<=0)continue
@@ -47,24 +43,31 @@ export function contact(world,from,to,targets,extra=0,moving=false,ignore=null,s
     if(nearest>=t)continue
     // Bigger selection bounds are only for tagging a visible guard.
     if(extra&&!world.visible(from,u,from.y-world.height(from.x,from.z),top-.1))continue
-    hit=u;t=nearest;head=skull<body
+    hit=u;t=nearest
+    // Classify the entry wound relative to the moving soldier's stance,
+    // including the interpolated ground and lift during a vault.
+    const level=(y+vy*t)/top
+    zone=skull<body?'head':level>=.6?'chest':level>=.42?'abdomen':'legs'
   }
-  return {t,hit,head}
+  return {t,hit,head:zone==='head',zone}
 }
 
 export function launch(sim,shooter,yaw,pitch,execution=false){
   const weapon=weaponFor(shooter)
-  const start={x:shooter.x,y:up(shooter),z:shooter.z}
+  const dial=shooter.role==='leader'&&weapon.power>1?shooter.dial:null
+  const elevation=dial?.angle??weapon.zeroAngle
+  yaw+=(dial?.clicks||0)*CLICK
+  const start={x:shooter.x,y:up(shooter)-weapon.sightHeight,z:shooter.z}
   // Store the build at discharge. A sidearm swap cannot change damage
   // in flight. Pellets share one shot, one report and one accuracy credit.
   const group=weapon.pellets?{hit:false,warned:new Set()}:null
   const angle=group?sim.random()*Math.PI*2:0
   for(let i=0;i<(weapon.pellets||1);i++){
-    const radius=group?Math.sqrt(i/weapon.pellets)*.044:0
-    const a=angle+i*2.4,az=yaw+Math.cos(a)*radius,el=pitch+Math.sin(a)*radius
+    const radius=group?Math.sqrt(i/weapon.pellets)*weapon.pattern:0
+    const a=angle+i*2.4,az=yaw+Math.cos(a)*radius,el=pitch+elevation+Math.sin(a)*radius
     const speed=weapon.speed*Math.cos(el)
     const velocity={x:Math.sin(az)*speed,y:weapon.speed*Math.sin(el),z:-Math.cos(az)*speed}
-    sim.rounds.push({shooter,weapon,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
+    sim.rounds.push({shooter,weapon,wind:sim.wind,player:shooter.role==='leader',execution,start,pos:start,velocity,age:0,passed:0,group})
   }
   sim.emit('shot',{id:shooter.id,start,yaw})
 }
@@ -86,7 +89,7 @@ function suppress(targets,from,to,source,radius){
 
 // Test only the segment the round actually traversed this step. Waiting for
 // the final impact would put a supersonic crack behind the distant report.
-function flyby(sim,shot,a,b,hit){
+function flyby(sim,shot,a,b,hit,speed,nextSpeed){
   const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length2=dx*dx+dy*dy+dz*dz
   if(!length2)return
   for(const p of sim.players){
@@ -95,6 +98,7 @@ function flyby(sim,shot,a,b,hit){
     const ear=up(p),t=((p.x-a.x)*dx+(ear-a.y)*dy+(p.z-a.z)*dz)/length2
     if(t<=0||t>1)continue
     shot.passed|=mask
+    if(lerp(speed,nextSpeed,t)<343)continue
     const x=a.x+dx*t,y=a.y+dy*t,z=a.z+dz*t
     if((x-p.x)**2+(y-ear)**2+(z-p.z)**2>2.7**2)continue
     if((shot.start.x-x)**2+(shot.start.z-z)**2<3**2)continue
@@ -114,21 +118,22 @@ export function advanceRounds(sim,dt){
     const opponents=guard?sim.friendlies:sim.guards
     const targets=execution?sim.friendsWithVip:player?sim.combatants:opponents
     shot.age+=dt
-    const next=flight(start,velocity,shot.age)
+    const speed=speedOf(velocity),next=flight(weapon,pos,velocity,dt,shot.wind),nextSpeed=speedOf(velocity)
     const surface={}
-    const {hit,head,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface)
+    const {hit,zone,t}=contact(sim.world,pos,next,targets,0,true,shooter,surface)
     const end=t>1?next:{x:lerp(pos.x,next.x,t),y:lerp(pos.y,next.y,t),z:lerp(pos.z,next.z,t)}
     suppress(opponents,pos,end,start,weapon.suppression)
-    if(!weapon.pellets)flyby(sim,shot,pos,end,hit)
-    if(t>1&&shot.age<Math.max(.32,Math.max(200,sim.world.sight)/weapon.speed)&&Math.max(Math.abs(end.x),Math.abs(end.z))<sim.world.bound+18){
+    const impactSpeed=lerp(speed,nextSpeed,Math.min(1,t))
+    if(!weapon.pellets)flyby(sim,shot,pos,end,hit,speed,impactSpeed)
+    if(t>1&&shot.age<MAX_FLIGHT&&Math.max(Math.abs(end.x),Math.abs(end.z))<sim.world.bound+18){
       shot.pos=end
       sim.rounds[keep++]=shot
       continue
     }
-    impacts.push({shooter,weapon,player,group:shot.group,start,end,guard,t,hit,head,material:surface.material})
+    impacts.push({shooter,weapon,player,group:shot.group,start,end,guard,t,hit,zone,impactSpeed,material:surface.material})
   }
   sim.rounds.length=keep
-  for(const {shooter,weapon,player,group,start,end,guard,t,hit,head,material} of impacts){
+  for(const {shooter,weapon,player,group,start,end,guard,t,hit,zone,impactSpeed,material} of impacts){
     sim.emit('impact',{id:shooter.id,start,end,hit:!!hit,solid:t<=1&&!hit,material:hit?null:material})
     if(hit){
       if(player){
@@ -141,8 +146,7 @@ export function advanceRounds(sim,dt){
           sim.message('Friendly fire  /  '+hit.name,shooter.side)
         }
       }
-      const range=Math.hypot(end.x-start.x,end.y-start.y,end.z-start.z)
-      sim.damage(shooter,hit,weaponDamage(weapon,range),head)
+      sim.damage(shooter,hit,impactDamage(weapon,impactSpeed,zone),zone==='head')
     }
     if(!guard&&t<=1)sim.soundAt(end,6)
   }

@@ -1,3 +1,6 @@
+import {RangeLobby} from './range-lobby.js'
+import {dpadPress} from './gamepad.js'
+import {compass,arrows,windageLabel,windFor} from './scope.js'
 import {PerspectiveCamera,Scene,MeshBasicMaterial,Vector3} from 'three'
 import {braced} from './arsenal.js'
 import {clamp,lerp} from './world.js'
@@ -8,30 +11,52 @@ import {positionWeapon,weapon} from './models.js'
 import {WeaponFeedback} from './weapon-feedback.js'
 import {scopeSight,reflex,crosshair,railLight} from './hud.js'
 import {sightFov} from './optic.js'
-import {RangeSession,stations} from './range-session.js'
-import {RangeScene,card} from './range-scene.js'
+import {RangeSession,stations,yardLines} from './range-session.js'
+import {RangeScene,card,steelFace} from './range-scene.js'
 import {esc,key,logo} from './ui.js'
 
 const pad2=x=>String(x).padStart(2,'0')
 const action=(name,label,k,p)=>`<button data-range="${name}">${key(k,p)}${label}</button>`
 const layout=(w,pending)=>`<header>
-  <div class="range-title">${logo}<div><span>Test fire · ${pending?'Preview':'Equipped'}</span><h2>${esc(w.name)}</h2></div></div>
-  <div class="range-stations" role="group" aria-label="Target distance">
-    ${key('←','D-pad ←')}${stations.map((n,i)=>`<button data-range="${i}">${n} m</button>`).join('')}${key('→','→')}
+  <div class="range-title">${logo}<div><span>Indoor · ${pending?'Preview':'Equipped'}</span><h2>${esc(w.name)}</h2></div></div>
+  <div class="range-selector">
+    ${action('level','Switch range','D','RB')}
+    <div class="range-stations" role="group" aria-label="Target distance"></div>
   </div>
   ${action('back','Back','Esc','B')}
 </header>
 <div class="range-space">
+  <button class="range-party" data-range="party"></button>
+  <div class="range-line"></div>
   <canvas class="range-scene" aria-label="Fixed aim on a paper target"></canvas>
   <aside class="range-result">
-    <canvas width="330" height="330" aria-label="Latest group on paper"></canvas>
+    <canvas width="330" height="330" aria-label="Latest group on target"></canvas>
     <div><small>On paper</small><strong></strong></div>
+    <output data-findings></output>
     ${action('clear','New card','G','Y')}
   </aside>
   <div class="range-readout">
     <span></span><div><b></b><em></em></div>
     <div class="range-track"><i></i></div>
     <small></small>
+    <dl class="range-flight">
+      <dt>Muzzle</dt><dd>${w.speed} m/s</dd>
+      <dt>Zero</dt><dd data-zero></dd>
+      <dt>Windage</dt><dd data-clicks></dd>
+      <dt>Flight</dt><dd data-flight></dd>
+      <dt class="range-indoor">Impact</dt><dd data-impact></dd>
+    </dl>
+    <section class="range-wind" aria-label="Practice wind">
+      <label>Wind toward <span>${key('[ ]  , .','LB + D-pad')}</span></label>
+      <div><button data-range="wind13" aria-label="Reduce wind">−</button><b data-speed></b><button data-range="wind12" aria-label="Increase wind">+</button></div>
+      <div><button data-range="wind14" aria-label="Rotate wind left">‹</button><b data-direction></b><button data-range="wind15" aria-label="Rotate wind right">›</button></div>
+    </section>
+    ${w.power>1?`<section class="range-turrets" aria-label="Scope turrets">
+      <button data-range="dial14" aria-label="Windage left">←</button>
+      <button data-range="dial15" aria-label="Windage right">→</button>
+      <button data-range="dial12" aria-label="Increase zero">↑</button>
+      <button data-range="dial13" aria-label="Decrease zero">↓</button>
+    </section>`:''}
   </div>
 </div>
 <footer>
@@ -39,9 +64,11 @@ const layout=(w,pending)=>`<header>
   ${action('aim','Aim','RMB','LT')}
   ${action('reload','Reload','R','X')}
   ${action('crouch',w.slots.under==='bipod'?'Brace':'Crouch','C','LS')}
-  ${w.sight.low?action('power','Power','N','D-pad ↑'):''}
-  <span>Fixed aim · Unlimited reserve</span>
-</footer>`
+  ${w.sight.low?action('power','Power','N','View'):''}
+  ${action('center','Center','H','RS')}
+  <span class="range-help"></span>
+</footer>
+<div class="range-lobby" role="dialog" aria-modal="true" aria-label="Sierra Seca firing line" hidden></div>`
 
 // Kept wholly inside the Armory dialog. The field scene, game controls,
 // co-op clock and mission audio listener can all remain untouched.
@@ -82,8 +109,11 @@ export class ArmoryRange{
     this.scene=new RangeScene()
     this.clock=this.aim=this.kick=this.acc=0
     this.blocked=!!(this.app.input.padButtons[7]||this.app.input.padButtons[6])
+    this.indoorLabel=this.el('.range-title span').textContent
     this.bind()
-    this.labels()
+    this.setRange(true)
+    this.lobby=new RangeLobby(this)
+    window.addEventListener('pagehide',()=>this.lobby.room.close(),{signal:this.abort.signal})
     root.focus({preventScroll:true})
     this.last=performance.now()
     const frame=now=>{
@@ -97,9 +127,12 @@ export class ArmoryRange{
     this.frame=requestAnimationFrame(frame)
   }
   close(){
+    if(this.lobby.visible&&this.root.isConnected&&this.owner.setup.active)return this.lobby.toggle(false)
+    this.lobby.room.close()
     cancelAnimationFrame(this.frame)
     this.abort.abort()
     this.feedback.reset()
+    this.app.sound.ambience(false)
     this.renderer.renderLists.dispose()
     disposeTree(this.hands)
     this.root.remove()
@@ -113,29 +146,97 @@ export class ArmoryRange{
     ui.resize()
   }
   event(e){
+    if(e.type==='steel')return this.app.sound.steel(e)
     this.feedback.event(e)
     if(e.type!=='shot')return
+    this.lobby?.room.local({t:'shot',face:2*this.sim.station+Number(this.sim.card.steel)})
     this.kick=this.spec.kick*braced(this.spec,this.p)
     if(this.settings.motion)this.gun.userData.cases.fire(this.spec,this.p.id,this.clock)
   }
-  station(index){
-    this.sim.newCard(index)
+  setRange(desert){
+    const {app,sim,settings:s,root}=this
+    this.feedback.reset()
+    app.sound.ambience(desert)
+    sim.setRange(desert,this.practiceWind??windFor(s.windSpeed,+s.windDirection))
+    root.classList.toggle('range-outdoor',desert)
+    this.el('.range-title span').textContent=desert?'Sierra Seca · Desert range':this.indoorLabel
+    const switcher=this.el('[data-range=level]')
+    switcher.title=desert?'Switch to the indoor lane · 8–200 m':'Switch to Sierra Seca · 100–1,000 yd'
+    switcher.lastChild.textContent=desert?' Switch range':' Go outdoors'
+    this.el('.range-stations').innerHTML=desert?
+      '<button data-range="prev" aria-label="Previous distance">‹</button><b></b><button data-range="next" aria-label="Next distance">›</button>'+action('face','Paper','F','A'):
+      key('←','D-pad ←')+stations.map((n,i)=>`<button data-range="${i}">${n} m</button>`).join('')+key('→','→')
+    this.canvas.setAttribute('aria-label',desert?'Sierra Seca desert range, paper and steel, 100 to 1,000 yards':'Fixed aim on a paper target')
     this.labels()
   }
+  station(index,steel=this.sim.card.steel){
+    if(this.sim.desert)this.sim.select(index,steel)
+    else this.sim.newCard(index)
+    this.labels()
+  }
+  wind(direction){
+    const {sim}=this
+    const room=this.lobby.room
+    if(!sim.desert||room.active&&!room.host)return
+    const {mph,heading}=sim.wind
+    const change=direction===14?-1:direction===15?1:0
+    sim.wind=this.practiceWind=windFor(mph+(direction===12?1:direction===13?-1:0),(heading+change+8)%8)
+    if(room.host){room.wind=sim.wind;room.publish()}
+    sim.revision++
+    sim.predict()
+    this.labels()
+  }
+  adjust(direction){
+    if(this.sim.dial(direction)){
+      this.app.sound.tick()
+      this.labels()
+    }
+  }
   labels(){
-    for(const [i,btn] of this.root.querySelectorAll('.range-stations button').entries())
-      btn.setAttribute('aria-pressed',String(i===this.sim.station))
-    this.el('[data-range=crouch]').setAttribute('aria-pressed',String(this.p.crouch))
+    const {sim,spec:w,p}=this
+    if(sim.desert){
+      this.el('.range-stations b').textContent=yardLines[sim.station]+' yd'
+      const face=this.el('[data-range=face]')
+      face.lastChild.textContent=sim.card.steel?' Steel':' Paper'
+      face.title='Switch to '+(sim.card.steel?'paper':'steel')
+      this.el('[data-speed]').textContent=sim.wind.mph+' mph'
+      this.el('[data-direction]').textContent=arrows[sim.wind.heading]+' '+compass[sim.wind.heading]
+    }else for(const [i,btn] of this.root.querySelectorAll('.range-stations button').entries())
+      btn.setAttribute('aria-pressed',String(i===sim.station))
+    this.el('[data-range=crouch]').setAttribute('aria-pressed',String(p.crouch))
+    this.el('[data-zero]').textContent=p.dial?p.dial.zero+(sim.desert?' yd':' m'):w.zero+' m'
+    this.el('[data-clicks]').textContent=windageLabel(p.dial)+' mil'
+    this.el('[data-flight]').textContent=sim.center?Math.round(sim.center.time*1000)+' ms':'Out of range'
+    const cm=Math.round((sim.center?.height??0)*1000)/10
+    this.el('[data-impact]').textContent=cm===0?'On zero':Math.abs(cm)+' cm '+(cm<0?'low':'high')
+    this.el('.range-result small').textContent=sim.card.steel?'Steel':'On paper'
     this.aiming=null
     const power=this.el('[data-range=power]')
-    if(power)power.lastChild.textContent=' '+(this.low?this.spec.sight.low:this.spec.power)+'×'
+    this.lobby?.announce()
+    if(power)power.lastChild.textContent=' '+(this.low?w.sight.low:w.power)+'×'
   }
   action(id){
     if(id==='back')return this.close()
-    if(id==='clear')return this.station()
+    const {sim}=this
+    if(this.lobby.action(id))return
+    if(this.lobby.visible)return
+    if(id==='level'&&!this.lobby.room.active){
+      this.setRange(!sim.desert)
+      this.lobby.room.seat=0
+      return this.lobby.refresh()
+    }
+    if(id==='clear'){
+      this.lobby.room.local({t:'clear',face:2*sim.station+Number(sim.card.steel)})
+      sim.newCard();this.labels();return
+    }
+    if(id==='center'&&sim.desert)return this.station(sim.station)
+    if(id==='face'&&sim.desert)return this.station(sim.station,!sim.card.steel)
+    if(id==='prev'||id==='next')return this.station(sim.station+(id==='prev'?-1:1))
+    if(id.startsWith('wind'))return this.wind(+id.slice(4))
+    if(id.startsWith('dial'))return this.adjust(+id.slice(4))
     if(id==='reload')return this.sim.reload()
     if(id==='fire'){this.tap=true;return}
-    if(id==='crouch')this.p.crouch=!this.p.crouch
+    if(id==='crouch'){this.p.crouch=!this.p.crouch;sim.revision++}
     else if(id==='power'&&this.spec.sight.low){
       this.low=!this.low
       this.feedback.optic(this.low)
@@ -156,6 +257,7 @@ export class ArmoryRange{
     window.addEventListener('keyup',e=>{if(e.code==='Space')this.space=false},{signal})
     root.oncontextmenu=e=>e.preventDefault()
     root.onwheel=e=>{
+      if(this.lobby.visible)return
       e.preventDefault()
       if(e.deltaY&&this.spec.sight.low&&this.low!==(e.deltaY>0))this.action('power')
     }
@@ -181,6 +283,11 @@ export class ArmoryRange{
       el.onpointerup=el.onpointercancel=el.onlostpointercapture=end
     }
     // A mouse sends no second pointerdown while another button is held.
+    this.canvas.onpointermove=e=>{
+      if(!this.right||!(e.buttons&2))return
+      const gain=.0011*this.settings.sens/Math.max(1,this.power)
+      this.sim.look(e.movementX*gain,e.movementY*gain*(this.settings.invert?1:-1))
+    }
     this.canvas.onmousedown=e=>{
       if(e.button===0)this.tap=this.held=true
       if(e.button===2)this.right=true
@@ -189,29 +296,49 @@ export class ArmoryRange{
   }
   key(e){
     const code=e.code
-    if(!e.repeat){
+    if(this.lobby.visible){
+      if(code==='Enter'||code==='Space'){e.preventDefault();if(!e.repeat)e.target.closest('button')?.click()}
+      if(code==='KeyP'&&!e.repeat)this.lobby.toggle(false)
+      return true
+    }
+    if(this.sim.desert&&code==='KeyP'&&!e.repeat){this.lobby.toggle(true);return true}
+    const dir={ArrowUp:12,ArrowDown:13,ArrowLeft:14,ArrowRight:15}[code]
+    const wind={BracketRight:12,BracketLeft:13,Comma:14,Period:15}[code]
+    if(dir&&(this.right||this.latch||this.app.input.padButtons[6]))this.adjust(dir)
+    else if(wind)this.wind(wind)
+    else if(!e.repeat){
       if(code==='Space')this.space=this.tap=true
-      if(code==='KeyR')this.action('reload')
-      if(code==='KeyG')this.action('clear')
-      if(code==='KeyC')this.action('crouch')
-      if(code==='KeyN')this.action('power')
+      const id={KeyR:'reload',KeyG:'clear',KeyC:'crouch',KeyN:'power',KeyA:'aim',KeyF:'face',KeyD:'level',
+        KeyH:'center',ArrowLeft:'prev',ArrowRight:'next'}[code]
+      if(id)this.action(id)
       if(code==='KeyT')this.close()
-      if(code==='KeyA')this.action('aim')
-      if(code==='ArrowLeft'||code==='ArrowRight')this.station(this.sim.station+(code==='ArrowLeft'?-1:1))
       if(code==='Enter'||code==='NumpadEnter')e.target.closest('button')?.click()
     }
     e.preventDefault()
     return true
   }
-  pad(b,press){
+  pad(b,press,axes,dt){
+    if(this.lobby.visible)return this.lobby.pad(press,this.owner.setup.navigation(axes,b,dt))
+    if(this.sim.desert&&press(9))return this.lobby.toggle(true)
     if(press(1))return this.close()
     if(!b[6]&&!b[7])this.blocked=false
     if(press(7)&&!this.blocked)this.tap=true
     if(press(2))this.action('reload')
     if(press(3))this.action('clear')
     if(press(10))this.action('crouch')
-    if(press(12))this.action('power')
-    if(press(14)||press(15))this.station(this.sim.station+(press(14)?-1:1))
+    if(press(11))this.action('center')
+    if(press(8))this.action('power')
+    if(press(5))this.action('level')
+    if(press(0))this.action('face')
+    const dir=dpadPress(b,this.app.input.was)
+    if(dir){
+      if(b[6]||this.right||this.latch)this.adjust(dir)
+      else if(b[4])this.wind(dir)
+      else if(dir===14||dir===15)this.action(dir===14?'prev':'next')
+    }
+    const gain=dt*this.settings.pad*.85/(this.aim>.5?this.power:1)
+    const turn=n=>n*(.04+.96*n*n)*gain
+    if(axes[2]||axes[3])this.sim.look(turn(axes[2]),turn(axes[3])*(this.settings.invert?1:-1))
   }
   update(dt){
     const {sim,p,settings,spec:w,renderer:r,canvas}=this
@@ -228,7 +355,7 @@ export class ArmoryRange{
       this.handcam.aspect=this.w/this.h
       this.handcam.updateProjectionMatrix()
     }
-    const pad=this.blocked?[]:this.app.input.padButtons
+    const pad=this.blocked||this.lobby.visible?[]:this.app.input.padButtons
     const fire=!!(this.held||this.space||pad[7]),aim=!!(this.latch||this.right||pad[6])
     this.acc+=dt
     const tick=1/30
@@ -253,7 +380,7 @@ export class ArmoryRange{
     r.finish()
     const c=r.ctx,x=this.w/2,y=this.h/2
     if(ready&&(w.light||w.laser))railLight(c,x,y,this,w,sim.distance)
-    if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance)
+    if(this.scoped)scopeSight(c,this.w,this.h,w,this,this.app.pad,sim.distance,Infinity)
     else if(ready&&this.aim>.95&&rig.red.visible)reflex(c,x,y,this.h,w)
     else if(this.aim<.9)crosshair(c,x,y,w,p,this,ready&&w.laser&&sim.distance<54)
     this.status(aim)
@@ -264,20 +391,30 @@ export class ArmoryRange{
     if(this.revision!==sim.revision){
       this.revision=sim.revision
       panel.setTransform(1,0,0,1,165,165)
-      card(panel,sim,165,true)
+      if(sim.card.steel)steelFace(panel,sim,165,true)
+      else card(panel,sim,165,true)
+    }
+    const mark=sim.card.last
+    if(sim.desert){
+      const offset=(n,a,b)=>Math.abs(n)<.005?'0':Math.round(Math.abs(n)*100)+(n<0?a:b)
+      text(result.querySelector('output'),!mark?'Last shot · cm':mark.short?'Fell short':
+        (mark.hit?'':'Miss · ')+offset(mark.x,'L','R')+' '+offset(mark.y,'↑','↓')+' cm')
     }
     result.classList.toggle('hit',sim.hitTime>0)
     text(result.querySelector('strong'),pad2(sim.stats.hits)+' / '+pad2(sim.stats.shots))
     text(readout.querySelector('span'),w.sight.name+' · '+this.power+'×')
     text(readout.querySelector('b'),pad2(p.ammo))
     text(readout.querySelector('em'),'/ '+pad2(w.mag))
-    const state=p.reload?'Reloading':braced(w,p)<1?'Braced':p.crouch?'Crouched':w.mode
+    const state=p.reload?'Reloading':braced(w,p)<1?sim.desert?'Bipod mounted':'Braced':p.crouch?'Crouched':w.mode
     text(readout.querySelector('small'),state+(w.suppressed?' · Suppressed':''))
     const value=p.reload?1-p.reload/w.reload:p.ammo/w.mag
     readout.querySelector('i').style.transform='scaleX('+value+')'
     this.root.classList.toggle('range-scoped',!!this.scoped)
-    if(this.aiming!==aim){
+    if(this.aiming!==aim||this.padHint!==this.app.pad){
+      this.padHint=this.app.pad
       this.aiming=aim
+      text(this.el('.range-help'),aim&&w.power>1?'← → Windage  ·  ↑ ↓ Zero':
+        sim.desert?'← → Distance  ·  '+(this.app.pad?'RS':'RMB drag')+' to aim':'Fixed aim · Unlimited reserve')
       this.el('[data-range=aim]').setAttribute('aria-pressed',String(aim))
     }
   }

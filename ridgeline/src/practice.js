@@ -24,3 +24,6 @@ export function depotMap(original){
     {...item('patrol',-7,-4),to:{x:-15,z:-4}})
   return {...original,name:depotName,teamRescue:false,items}
 }
+
+// This practice level uses the Armory's local firing bench.
+export const desertRange={name:'Sierra Seca',range:true}

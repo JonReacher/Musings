@@ -2,17 +2,18 @@
 // Headless field test. Only the normal inputs and orders drive the simulation.
 import assert from 'node:assert/strict'
 import {bearing,checkMission,clamp,diff,dist,pos} from '../src/world.js'
-import {focusShot,LEVELS,Mission,neutral,seesGuard,up} from '../src/sim.js'
+import {focusShot,LEVELS,Mission,neutral,seesGuard,eye,up} from '../src/sim.js'
 import {applyCommand} from '../src/commands.js'
 import {clearShot,downed} from '../src/combat.js'
-import {GRAVITY} from '../src/ballistics.js'
-import {weaponFor} from '../src/kits.js'
+import {aimPitch,trajectoryAt} from '../src/trajectory.js'
+import {ARMORY} from '../src/arsenal.js'
+import {KITS,seat,weaponFor} from '../src/kits.js'
 import {siestaMap} from '../src/siesta.js'
 
 const args=process.argv.slice(2),verbose=args.includes('--verbose')
 const difficulty=args.find(a=>a!=='--verbose')??'regular',dt=1/30
 assert(Object.hasOwn(LEVELS,difficulty))
-const squads=[['recon','rifleman','support','rifleman','recon']]
+const squads=[[seat(KITS.recon,ARMORY.m110),'rifleman','support','rifleman','recon']]
 const s=new Mission(checkMission(siestaMap()),{difficulty,squads})
 const p=s.players[0],[hacienda,mercado,radio]=s.intel,w=s.world
 const log=(...args)=>console.log(s.time.toFixed(1)+'s',...args)
@@ -75,19 +76,22 @@ function cover(g){
       seesGuard(w,p,u)&&s.squads[0].some(a=>a.hp&&!a.cool&&!a.reload&&focusShot(w,a,u)&&clearShot(s,a,u,up(u))))
     for(const mark of marks.slice(0,3))assert(applyCommand(s,0,'identify',[0,null,mark]))
   }
-  const t=dist(p,g)/weaponFor(p).speed
+  const t=trajectoryAt(weaponFor(p),dist(p,g)).time
   const aim=pos(g.x+(g.x-g.previous.x)*t/dt,g.z+(g.z-g.previous.z)*t/dt)
   const delta=diff(bearing(p,aim),p.yaw),yaw=p.yaw+clamp(delta,-5*dt,5*dt)
-  const pitch=Math.atan2(up(g)-up(p)+GRAVITY*t*t/2,dist(p,aim))
-  tick({yaw,pitch,aim:true,fire:Math.abs(delta)<.01})
+  // The M110 can take an exposed chest. Allow for the sight offset and
+  // hold on the head only when the upper torso is behind cover.
+  const chest=w.visible(p,g,eye(p),eye(g)-.32)&&clearShot(s,p,g,up(g)-.32)
+  const pitch=aimPitch(weaponFor(p),dist(p,aim),up(g)-(chest?.32:0)-up(p))
+  tick({yaw,pitch,aim:true,fire:!p.trigger&&Math.abs(delta)<.01})
 }
 
-function walk(x,z,range=75){
+function walk(x,z,range=75,mode='walk'){
   const path=w.nav.path(p,pos(x,z))
   assert(path.length,'No approach to '+where({x,z}))
   for(const next of path){
     until('Move to '+where(next),()=>dist(p,next)<.01,()=>{
-      const g=!p.cool&&!p.reload&&target(range)
+      const g=!p.cool&&!p.reload&&target(range,mode)
       if(g)cover(g)
       else tick({yaw:bearing(p,next),z:Math.min(1,dist(p,next)/(3.95*dt))})
     })
@@ -95,7 +99,7 @@ function walk(x,z,range=75){
 }
 
 function overwatch(){
-  const limit=s.stats.shots+weaponFor(p).mag
+  const limit=s.stats.shots+Math.min(10,weaponFor(p).mag)
   until('Clear firing lane',()=>s.stats.shots>=limit||!p.cool&&!p.reload&&!target(w.sight,'watch'),()=>{
     const g=target(80,'watch')??target(w.sight,'far')
     if(g)cover(g)
@@ -149,6 +153,8 @@ walk(-46,155)
 walk(-27,147)
 walk(-20,133)
 overwatch()
+walk(-26,119)
+overwatch()
 walk(-26,104)
 walk(-27,85)
 walk(-19,77)
@@ -157,6 +163,7 @@ overwatch()
 // Execute a staged search and watch order from the loading wall.
 walk(-31,60)
 walk(-37,41)
+overwatch()
 walk(-47,21)
 until('Regroup',()=>s.friendlies.every(u=>u.hp&&dist(u,p)<12),()=>tick())
 order(1,'recon',hacienda)
@@ -220,7 +227,9 @@ overwatch()
 walk(-18,-284)
 walk(-13,-303)
 walk(2,-313)
-walk(s.extract.x,s.extract.z)
+walk(8,-319)
+overwatch()
+walk(s.extract.x,s.extract.z,75,'watch')
 until('Extract',()=>s.status==='won',()=>tick())
 for(const area of ['camp','plaza','exit'])assert(closeContacts.has(area),'Expected close combat at '+area)
 assert(longest>150&&assisted>150,'Expected both snipers to connect across the valley')
