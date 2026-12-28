@@ -71,6 +71,7 @@ test('weapons set magazine, velocity, damage, fire interval and reload for every
   for(const [kit,damage] of Object.entries({rifleman:47,support:46,recon:92,engineer:27})){
     const s=field(kit,[item('guard',0,-8)]),p=s.players[0],g=s.guards[0],w=weaponFor(p)
     s.random=()=>.5
+    s.order(0,0,'silent')
     aim(p,g);s.shoot(0)
     const {velocity:v}=s.rounds[0]
     assert(Math.abs(Math.hypot(v.x,v.y,v.z)-w.speed)<1e-8)
@@ -378,6 +379,7 @@ test('nearby AI use limited supplies for urgent needs, skip active sync marks an
   const s=field(DEFAULT_SQUAD,[item('guard',0,-42)])
   const lead=s.players[0],[a,b]=s.squads[0]
   place(a,-1,10);place(b,1,10)
+  s.order(0,0,'silent')
   assert(applyCommand(s,0,'identify',[1,null,s.guards[0]]))
   lead.hp=22;lead.reserve=0
   ticks(s,10)
@@ -498,7 +500,7 @@ test('empty tools leave guard vision, damage and squad fire orders intact for al
     s.random=()=>.5
     guard.heading=guard.yaw=Math.PI
     a.yaw=b.yaw=0
-    assert(s.order(0,1,'silent'))
+    assert(s.order(0,0,'silent'))
     ticks(s,60)
     assert(guard.sighted&&guard.phase==='engage',kit)
     assert(a.hp>0&&a.hp<60,kit)

@@ -2,7 +2,7 @@
 
 Start under cover. Watch a patrol cross the road, plot a route for one pair and have the other cover the crossing. Give the signal, get a teammate to the scout and extract. A quiet rescue should still work.
 
-**[Ghost Commander v0.8.0](index.html)** includes the five original builds, [squad setup](SQUAD_SETUP.md) and the [Armory](ARMORY.md). Download and open the file in a desktop browser, then deploy into **First Light**. The [controls and route guide](README.md#plan-a-route) cover the new orders. The [original opening trial](playtests/First-Light-Hidden-Approach.json) remains available as an editor example. Use the built-in mission for the two-person rescue.
+**[Ghost Commander v0.9.0](index.html)** includes the five original builds, [squad setup](SQUAD_SETUP.md) and the [Armory](ARMORY.md). Download and open the file in a desktop browser, then deploy into **First Light**. The [controls and route guide](README.md#plan-a-route) cover the new orders. The [original opening trial](playtests/First-Light-Hidden-Approach.json) remains available as an editor example. Use the built-in mission for the two-person rescue.
 
 ## Playtest checklist
 

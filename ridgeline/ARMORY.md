@@ -46,7 +46,9 @@ Press **T** while browsing or inspecting a primary or sidearm. On Xbox, press **
 
 To [practice with friends](README.md#sierra-seca), press **P** or Xbox **Menu** and choose **Host range** or **Join**. Anyone who knows the private range code can enter a free bench. Switch range is available again after you leave the room.
 
-**Switch range** opens the indoor lane. This bench holds the aim on the centre of the card. The range uses the mission’s sight picture, fire modes, dispersion, reloads and weapon sounds. Reserve ammunition is unlimited. Changing targets or pressing **New card** clears the paper and repeats the same spread sequence, so you can compare groups after changing one fitting. **On paper** counts shots that hit the card. Each shotgun shell counts once even when several pellets leave marks.
+**Switch range** opens the indoor lane. The indoor bench starts you on the centre of the card. The range uses the mission’s sight picture, fire modes, dispersion, reloads and weapon sounds. Reserve ammunition is unlimited. Changing targets or pressing **New card** clears the paper and repeats the same spread sequence, so you can compare groups after changing one fitting. **On paper** counts shots that hit the card. Each shotgun shell counts once even when several pellets leave marks.
+
+**Try a controlled group.** At either range, hold aim for three seconds to let the initial sway settle. A faint breathing motion remains. Crouching steadies the weapon and deploys a fitted bipod. Fire three spaced shots and compare them with a rapid burst. The muzzle rises and moves slightly sideways after each shot, then returns toward your point of aim. For repeatable comparisons, start with the same magazine count, stance and time on the sights.
 
 The indoor panel shows muzzle velocity, sight zero, flight time and the expected centre of the group relative to your point of aim. **On zero** means the group centres on the crosshair. A shot can land below the card at longer distances. Try a braced M107A1 at 100 m and 200 m, then compare the M17 at the same stations.
 

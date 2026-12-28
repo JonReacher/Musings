@@ -41,7 +41,7 @@ Standard issue includes an M17 sidearm and an OKC-3S knife for every squad membe
 
 Changes take effect immediately. The last lineup stays on this browser and device if local storage is available. If the screen says **Session only**, you can still play. Existing saved roles receive their issued primary and M17. Loadouts belong to the squad, so sharing a mission file leaves the recipient’s lineup intact.
 
-Use matching **v0.8.0** builds. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
+Use matching **v0.9.0** builds. The host controls Alpha and the guest controls Bravo. Both can edit at once. Your partner’s column is read-only. A highlight follows their selection, including in the compact lobby summary. Selecting soldiers, comparing weapons, inspecting gear and flipping a magnifier leave Ready intact. Changing a kit, weapon, fitting, finish, map or difficulty clears Ready. The guest must ready up again.
 
 A confirmed mission locks both lineups. A returning guest resumes the existing Bravo soldiers with their current health, weapons and supplies. Restarting the mission restores the deployed loadouts and clears placed mines and vehicle damage. Leaving the mission makes setup available again.
 
@@ -65,7 +65,11 @@ The table shows chest damage against a 60 HP soldier at two distances. Damage ch
 
 ### Equipment and orders
 
-- **Rifleman** carries two field dressings. Each restores up to 30 HP to every wounded, standing friendly within 4 m and in reach, including the user. A Rifleman under AI control treats critical wounds at 25 HP or less when safe. Downed soldiers need a five-second revive, which any role can perform.
+In missions, both squads start on **Weapons free**. Choose **Hold fire** for a quiet approach. Four Pines and Motor Pool start on **Return fire** to give you time to prepare. Field dressings and ammo packs are available under **Hold fire** too.
+
+After contact, followers can leave formation to revive a squadmate within 25 m or bring supplies within 18 m, then regroup. Soldiers holding a position or watching a sector help within reach. A player already treating a casualty takes priority. Renewed fire interrupts automatic buddy rescues. Use **Coordination → Medic** to direct a rescue, including across squads.
+
+- **Rifleman** carries two field dressings. Each restores up to 30 HP to every wounded, standing friendly within 4 m and in reach, including the user. An AI Rifleman uses a dressing when someone has 45 HP or less and the squad is clear of combat. Everyone in reach can benefit, even with lighter wounds. Downed soldiers need a five-second revive, which any role can perform.
 - **Support** supplies both weapons of every eligible friendly within 5 m, including the user. Each pack adds up to three magazines per firearm, capped at its full reserve. AI Support helps when either weapon has one spare magazine or less. Ammo packs leave equipment charges unchanged.
 - **Recon** carries three scans. Each scan tags visible guards in a forward sector up to 100 m away for 18 seconds, shared with both squads. Take control of a Recon soldier and use the spotting scope to scan. **Watch sector** leaves all charges available. On a **Recon point**, the Recon soldier’s observation range extends to 100 m. Terrain and buildings still block sight.
 - **Engineer · Anti-vehicle** gets two M136 AT4 shots with a 5 m blast radius. One direct hit disables an unarmored truck or damages a carrier. A second hit disables the carrier.

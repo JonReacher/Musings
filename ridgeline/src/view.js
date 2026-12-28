@@ -1,3 +1,4 @@
+import {sightAngles} from './handling.js'
 import {chooseRenderer,softwareCanvas} from './software.js'
 import {graphicsRecovery} from './recovery.js'
 import {FrameBudget,pixels,PRESETS,renderScale,effectiveQuality} from './performance.js'
@@ -294,8 +295,6 @@ export class View {
     this.crouch=lerp(this.crouch,alive?(p.crouch?1:0):1.94,1-Math.exp(-dt*14))
     this.step+=dt*p.moving*2.48
     const bob=this.walk*(1-this.aim*.82)*motion/(zoom||1)
-    // Keep the reticle on the firing ray through recoil and stance changes.
-    // Recoil and step motion still animate the weapon.
     const previous=this.people[p.id]
     const interp=zoom||input.fire||input.aim||p.flash>0||(previous.prevX-p.x)**2+(previous.prevZ-p.z)**2>.25?1:alpha
     const px=lerp(previous.prevX,p.x,interp),pz=lerp(previous.prevZ,p.z,interp)
@@ -314,7 +313,8 @@ export class View {
       if(Math.abs(this.eyeHeight-base)<.0006){this.eyeHeight=base;this.eyeSpeed=0}
     }
     cam.position.set(px,this.sim.world.height(px,pz)+this.eyeHeight+lift,pz)
-    cam.rotation.set(input.pitch,input.yaw*-1,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
+    const {yaw,pitch}=sightAngles(p,input)
+    cam.rotation.set(pitch,-yaw,Math.sin(this.step)*.006*bob-.3*Math.max(0,this.crouch-1),'YXZ')
     const low=!!(spec.sight.low&&input.lowPower)
     let fov=sightFov(this,spec,p,dt,low,ready,tool,motion)
     if(zoom)fov=360/PI*Math.atan(Math.tan((this.settings.fov||67)*PI/360)/zoom)

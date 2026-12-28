@@ -17,6 +17,7 @@ function field({coop=false,objects=[]}={}){
     Object.assign(p,pos(0,7))
     for(const a of s.squads[p.side])Object.assign(a,pos(-3+a.slot*2,5))
     s.order(p.side,0,'hold')
+    s.order(p.side,0,'return') // Keep unassigned rifles quiet for the drill.
   }
   return s
 }

@@ -152,7 +152,7 @@ test('Aimed shots, guard tags and reloads respect line of sight, head height and
   s.order(0,2,'sync')
   s.inputs[0]={...neutral(),aim:true,yaw,pitch,fire:true}
   s.step(step)
-  assert.equal(s.teams[0][0].roe,'return')
+  assert.equal(s.teams[0][0].roe,'free')
   assert.equal(s.teams[0][1].roe,'free')
   assert.equal(p.ammo,29)
   s.inputs[0].fire=false
@@ -231,6 +231,7 @@ test('Watch, focused fire and suppression use the chosen sector and stop when co
   const [front,left]=s.guards,a=s.squads[0][0],o=s.teams[0][0]
   s.order(0,0,'hold')
   s.order(0,1,'free')
+  s.order(0,2,'silent')
   s.order(0,1,'watch',left)
   assert.equal(s.squadTarget(a,o),left)
   s.order(0,1,'focus',front)

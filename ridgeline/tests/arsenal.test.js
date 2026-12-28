@@ -172,6 +172,7 @@ test('triggers distinguish burst, automatic, semi and bolt fire, and cancel a bu
 test('M1014 reloads one shell at a time, accepts interruption and groups pellet accuracy and reports',()=>{
   const s=field(ARMORY.m1014,ARMORY.g19,[item('guard',-9,52)])
   const p=s.players[0],g=s.guards[0]
+  s.order(0,0,'silent')
   p.ammo=2;p.reserve=4
   s.reload(0)
   run(s,18)

@@ -325,7 +325,10 @@ export class Software {
     const rows=worker?Math.round(this.h*worker.share):0
     // Reuse opaque terrain, trees and scenery while only actors move.
     const cam=view.camera
-    const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0,view.scoped?1:0].map((n,i)=>Math.round(n*(i<3?140:1300))).join('/')
+    // Keep cached scenery within a fraction of a pixel of the live
+    // reticle. A fixed angular tolerance hides breathing at high power.
+    const precision=Math.max(1300,this.f*4)
+    const key=[cam.position.x,cam.position.y,cam.position.z,cam.rotation.x,cam.rotation.y,cam.rotation.z,this.f,env.cover.grass.visible?1:0,view.scoped?1:0].map((n,i)=>Math.round(n*(i<3?140:i<6?precision:1300))).join('/')
     // While moving continuously, fill opaque hands and rifle first. Their
     // depth rejects the scenery, grass and actors they cover. A still camera
     // instead caches a complete backdrop, independent of weapon animation.

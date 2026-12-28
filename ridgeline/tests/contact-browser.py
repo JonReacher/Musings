@@ -25,7 +25,7 @@ with sync_playwright() as pw:
           map.roads=[]
           g.start(map)
           g.input.unlocked=true
-          g.sim.order(0,0,'hold')
+          g.sim.order(0,0,'hold');g.sim.order(0,0,'silent')
           g.sim.random=()=>.5
         }""", backend)
         tab.wait_for_function("g.view.env.surface.userData.ready && g.view.env.relief.userData.ready", polling=100)
@@ -34,7 +34,7 @@ with sync_playwright() as pw:
                                     (.23, -.08, False, True), (.55, .55, True, True)):
             data = tab.evaluate("""([x,target,low])=>{
               const p=g.sim.players[0],guard=g.sim.guards[0],cam=g.view.camera
-              Object.assign(p,{x,z:4,cool:0})
+              Object.assign(p,{x,z:4,cool:0,rise:0,drift:0,sightTime:0})
               Object.assign(guard,{x:target,z:-4,hp:60})
               Object.assign(g.input,{yaw:0,pitch:low?-.065:-.115,crouch:low,mouseAim:true})
               g.hud.hit=0
@@ -43,11 +43,14 @@ with sync_playwright() as pw:
               g.shotTap()
               g.update(1/30,1/30)
               return {hp:guard.hp,marker:g.hud.hit>0,kick:g.view.kick,y:height,
-                pitch:cam.rotation.x,expected:g.input.pitch,drift:cam.position.y-height}
+                pitch:cam.rotation.x,yaw:-cam.rotation.y,sight:g.input.sight(),
+                base:g.input.pitch,drift:cam.position.y-height}
             }""", [x, target, low])
             assert data["hp"] == (22 if hit else 60) and data["marker"] == hit, data
             assert data["kick"] > 0 and data["drift"] == 0, data
-            assert abs(data["pitch"] - data["expected"]) < 1e-8, data
+            assert 0 < data["pitch"] - data["base"] < .025, data
+            for axis in ("yaw", "pitch"):
+                assert abs(data[axis] - data["sight"][axis]) < 1e-8, data
             if x == .55 and not low:
                 standing = data["y"]
             if low:

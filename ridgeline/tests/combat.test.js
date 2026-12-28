@@ -153,6 +153,7 @@ test('the automatic medic and an ordered medic both take five seconds at the cas
 test('a medic stays off the numbered firing line through treatment and rejoins on recovery',()=>{
   const s=field([item('guard',-9,18)]),p=s.players[0]
   const [a,b,c]=s.squads[0]
+  s.order(0,2,'silent')
   place(a,-13,54);place(b,-4,54);place(c,-14,54)
   assert(applyCommand(s,0,'identify',[1,null,s.guards[0]]))
   assert.deepEqual(s.sync[0].assignments,[1,1,0,0])
@@ -397,6 +398,7 @@ test('binocular tags are independent, visible only and cannot fire live rounds',
 test('binocular marks and a silent takedown leave the remaining numbered shot armed',()=>{
   const s=field([item('guard',-9,54.5),item('guard',5,32)])
   const [close,far]=s.guards,p=s.players[0],[a,b]=s.squads[0]
+  s.order(0,2,'silent')
   place(a,-13,54);place(b,-4,54)
   assert(applyCommand(s,0,'identify',[1,null,close]))
   assert(applyCommand(s,0,'identify',[1,null,far]))
@@ -419,7 +421,7 @@ test('binocular marks and a silent takedown leave the remaining numbered shot ar
   p.pitch=.5;s.shoot(0);resolveShot(s)
   assert.equal(s.stats.shots,1)
   assert.equal(far.hp,0)
-  assert.equal(s.teams[0][0].roe,'return')
+  assert.equal(s.teams[0][0].roe,'free')
 })
 
 test('crouching behind an unaware guard allows a silent knife takedown, only from the rear',()=>{
@@ -459,6 +461,7 @@ test('vaults cross one low obstacle in an arc and never clip through blocked lan
 test('a trigger pulled during a vault cannot release or consume a numbered shot',()=>{
   const s=field([item('fence',-9,55),item('guard',-16,36)])
   const [a,b]=s.squads[0]
+  s.order(0,2,'silent')
   place(a,-16,53);place(b,-12,53)
   assert(applyCommand(s,0,'identify',[1,null,s.guards[0]]))
   assert(applyCommand(s,0,'vault',[0]))

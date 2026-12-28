@@ -16,7 +16,7 @@ export const recognition={
 }
 
 export const roleText={
-  rifleman:`Restore ${MEDICAL_HP} HP to yourself and allies within ${TOOLS.medkit.radius} m. Riflemen treat critical wounds when it’s safe.`,
+  rifleman:`Restore ${MEDICAL_HP} HP to yourself and allies within ${TOOLS.medkit.radius} m. Riflemen move to treat wounds after combat.`,
   support:`Share up to ${AMMO_MAGS} spare magazines within ${TOOLS.ammo.radius} m. Support soldiers refill low reserves automatically.`,
   recon:`Tag visible guards up to ${TOOLS.scanner.radius} m away for ${SCAN_SECONDS} s. Switch to Recon and scan to share tags.`,
   engineer:'One hit disables a truck. Armor takes two. Order Suppress on a vehicle to request a shot.',

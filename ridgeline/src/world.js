@@ -193,6 +193,7 @@ export function cleanMap(raw){
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=79)=>pos(number(o?.x,max),number(o?.z,max))
   const m={version:1,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
+  if(raw.initialRoe==='return')m.initialRoe='return'
   if(raw.teamRescue===true)m.teamRescue=true
   for(const o of raw.items) {
     if(!o||!Object.hasOwn(types,o.k)||o.k==='road'||!Number.isInteger(o.r)||o.r<0||o.r>3||!Number.isFinite(o.s)||o.s<.5||o.s>2)throw Error('Invalid mission object.')

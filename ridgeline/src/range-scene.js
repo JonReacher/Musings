@@ -1,3 +1,4 @@
+import {sightAngles} from './handling.js'
 import {mesa,bench,landscapeReady} from './mesa.js'
 import {PI,rng,clamp} from './world.js'
 import {paper,stations,plate,yardLines} from './range-session.js'
@@ -162,8 +163,8 @@ export function steelFace(c,session,r,mini=false){
   }
   c.restore()
 }
-function outdoor(c,w,h,f,session,grain){
-  const {p,wind,targets,card:focus}=session
+function outdoor(c,w,h,f,session,p){
+  const {wind,targets,card:focus}=session
   mesa(c,w,h,f,p.yaw,p.pitch)
   const sp=Math.sin(p.pitch),cp=Math.cos(p.pitch)
   // Aim the camera and trace rounds against the same angular target faces.
@@ -209,7 +210,7 @@ function outdoor(c,w,h,f,session,grain){
     }
     c.restore()
   }
-  bench(c,w,h,f,session)
+  bench(c,w,h,f,session.bench,p)
 }
 export class RangeScene{
   constructor(){
@@ -221,31 +222,38 @@ export class RangeScene{
     const {w,h,ctx,baseColor,rgb}=renderer
     // Cache the room independently. Impacts invalidate the paper only.
     const f=Math.round(h*.5/Math.tan(fov*PI/360))
+    const sight=sightAngles(session.p)
+    if(this.yaw!==sight.yaw||this.pitch!==sight.pitch){
+      this.yaw=sight.yaw;this.pitch=sight.pitch;this.revision=null
+    }
     if(session.desert){
       if(this.revision!==session.revision||this.f!==f||this.w!==w||this.h!==h||!this.outside){
         this.outside=true
         this.revision=session.revision;this.f=f;this.w=w;this.h=h
         ctx.save();ctx.translate(w/2,h/2)
-        outdoor(ctx,w,h,f,session,this.grain)
+        outdoor(ctx,w,h,f,session,sight)
         ctx.restore()
         baseColor.set(new Uint32Array(ctx.getImageData(0,0,w,h).data.buffer))
       }
       rgb.set(baseColor)
       return
     }
-    if(this.outside||this.f!==f||this.base.width!==w||this.base.height!==h){
-      this.outside=false;this.f=f
-      this.base.width=w;this.base.height=h
+    // Overscan the cached lane so muzzle rise cannot uncover its edges.
+    const pad=Math.ceil(.03*f)
+    if(this.outside||this.f!==f||this.w!==w||this.h!==h){
+      this.outside=false;this.f=f;this.w=w;this.h=h
+      this.base.width=w+2*pad;this.base.height=h+2*pad
       const c=this.base.getContext('2d')
-      c.translate(w/2,h/2)
-      hall(c,w,h,f,this.grain)
+      c.translate(w/2+pad,h/2+pad)
+      hall(c,this.base.width,this.base.height,f,this.grain)
       this.revision=null
     }
     if(this.revision!==session.revision){
       this.revision=session.revision
       const size=f/session.distance,r=size*paper
-      ctx.drawImage(this.base,0,0)
-      ctx.save();ctx.translate(w/2,h/2)
+      const x=-f*Math.tan(sight.yaw),y=f*Math.tan(sight.pitch)
+      ctx.drawImage(this.base,x-pad,y-pad)
+      ctx.save();ctx.translate(w/2+x,h/2+y)
       for(const s of [-1,1]){
         rect(ctx,s*.27*size,-1.55*size,Math.max(1,.015*size),.84*size,'#141c1c')
         rect(ctx,s*.27*size,-1.55*size,.005*size,.84*size,'#a5b2ae')

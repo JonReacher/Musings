@@ -1,3 +1,4 @@
+import {advanceSight,resetSight} from './handling.js'
 import {rng,lerp,clamp} from './world.js'
 import {flight,trajectoryAt,MAX_FLIGHT} from './trajectory.js'
 import {windFor,dialFor,adjustDial,YARD,CLICK} from './scope.js'
@@ -94,6 +95,7 @@ export class RangeSession{
     this.revision=(this.revision||0)+1
     this.p.yaw=this.card.bearing??this.card.angle
     this.p.pitch=0
+    resetSight(this.p)
     this.predict()
   }
   predict(){
@@ -153,6 +155,7 @@ export class RangeSession{
     this.hitTime=Math.max(0,this.hitTime-dt)
     if(p.reload)advanceReload(this,p,dt)
     p.aim=input.aim
+    advanceSight(p,input,dt)
     if(shouldFire(p,input)){
       const first=this.rounds.length,shot=discharge(this,p)
       for(let i=first;i<this.rounds.length;i++)this.rounds[i].card=this.card

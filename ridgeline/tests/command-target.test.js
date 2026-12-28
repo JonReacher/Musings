@@ -258,6 +258,7 @@ test('staging a split squad freezes one resume decision and one fire rule across
   assert(team.every(o=>stagedLabel(o.staged)==='Resume route'))
   assert(s.order(0,0,'go'))
   assert.deepEqual(team.map(o=>o.paused),[false,false])
+  s.order(0,1,'return')
   s.order(0,2,'silent')
   s.order(0,0,'roe',null,false,'standby')
   assert.deepEqual(team.map(o=>o.staged.cmd),['free','free'])
