@@ -6,6 +6,7 @@ import demo from '../examples/switchback.json'
 import {$,$$,btn,download,esc,ico,iconBtn,key,toast} from '../../ridgeline/src/ui.js'
 import {exportMission,protectedLibrary,readMission} from './files.js'
 import {Perspective} from './perspective.js'
+import {thumbnail} from './thumbnails.js'
 import {duplicate,normalize,toolKeywords} from './editing.js'
 
 function stored(key){
@@ -147,7 +148,7 @@ export class Editor extends MissionEditor{
     }else this.releaseView()
     button('map').setAttribute('aria-pressed',String(!on))
     button('3d').setAttribute('aria-pressed',String(on))
-    for(const b of $$('.ed-library section:first-child button'))b.title=on?'Switch to the map to paint terrain':b.dataset.tip
+    for(const b of $$('.ed-library [data-group=Paint] button'))b.title=on?'Switch to the map to paint terrain':b.dataset.tip
     this.setView();this.inspect();this.draw()
     focusCanvas()
   }
@@ -268,32 +269,61 @@ export class Editor extends MissionEditor{
         <input id="ed-search" type="search" aria-label="Search tools and assets" placeholder="Search assets" autocomplete="off">
         <kbd>/</kbd>
       </div>
+      <div class="ed-categories" role="group" aria-label="Tool categories">
+        ${['All','Assets','Markers','Paint'].map(label=>`<button data-do="ed-filter" data-filter="${label}" aria-pressed="${label==='All'}">${label}</button>`).join('')}
+      </div>
       <div class="ed-library"></div>
       <p id="ed-empty" role="status" hidden>No matches. Try a name or category.</p>`)
     const list=$('.ed-library'),search=$('#ed-search')
-    list.append(...sections)
-    for(const b of sections[0].querySelectorAll('button'))b.dataset.tip=b.title
+    const vehicles=panel.querySelector('[data-kind=truck]').closest('section')
+    vehicles.querySelector('.ed-tools').append(panel.querySelector('[data-kind=crate]'))
+    vehicles.querySelector('.cap').textContent='Vehicles & cargo'
+    const previews=[]
     for(const group of sections){
       const title=group.querySelector('.cap').firstChild.textContent
-      for(const b of group.querySelectorAll('.ed-tool'))b.dataset.keywords=toolKeywords(b.dataset.kind,b.textContent,title)
+      const first=group.querySelector('button').dataset.kind
+      group.dataset.group=!fieldTypes[first]?'Paint':fieldTypes[first][3]?'Assets':'Markers'
+      for(const b of group.querySelectorAll('.ed-tool')){
+        const k=b.dataset.kind
+        b.dataset.keywords=toolKeywords(k,b.textContent,title)
+        if(group.dataset.group==='Paint')b.dataset.tip=b.title
+        if(fieldTypes[k]?.[3])previews.push(b)
+      }
     }
-    search.oninput=()=>{
-      const tokens=normalize(search.value).split(/\s+/)
-      for(const b of $$('.ed-library .ed-tool'))b.hidden=!tokens.every(q=>b.dataset.keywords.includes(q))
-      for(const group of sections)group.hidden=!group.querySelector('button:not([hidden])')
-      $('#ed-empty').hidden=sections.some(group=>!group.hidden)
-      list.scrollTop=0
+    // The first search result, Tab order and visible order should agree.
+    for(const category of ['Assets','Markers','Paint'])list.append(...sections.filter(g=>g.dataset.group===category))
+    // Keep startup responsive. The original glyph stays usable while a
+    // decorative preview is waiting for its frame.
+    const preview=()=>{
+      if(!panel.isConnected)return
+      const start=performance.now()
+      do{
+        const b=previews.shift()
+        b.querySelector('svg').replaceWith(thumbnail(b.dataset.kind))
+      }while(previews.length&&performance.now()-start<6)
+      if(previews.length)requestAnimationFrame(preview)
     }
+    requestAnimationFrame(preview)
+    search.oninput=()=>this.filterTools('All')
     search.onkeydown=e=>{
       if(e.code==='Escape'){
         e.preventDefault();e.stopPropagation()
         search.value='';search.oninput();focusCanvas()
       }else if(e.key==='Enter'){
         e.preventDefault()
-        const b=list.querySelector('button:not([hidden])')
+        const b=list.querySelector('section:not([hidden]) button:not([hidden])')
         if(b){b.click();focusCanvas()}
       }
     }
+  }
+  filterTools(category){
+    const tokens=normalize($('#ed-search').value).split(/\s+/)
+    for(const b of $$('.ed-categories button'))b.setAttribute('aria-pressed',String(b.dataset.filter===category))
+    for(const b of $$('.ed-library .ed-tool'))b.hidden=!tokens.every(q=>b.dataset.keywords.includes(q))
+    const groups=$$('.ed-library section')
+    for(const g of groups)g.hidden=(category!=='All'&&g.dataset.group!==category)||!g.querySelector('button:not([hidden])')
+    $('#ed-empty').hidden=groups.some(g=>!g.hidden)
+    $('.ed-library').scrollTop=0
   }
   inspect(){
     // Keep both position fields mounted during a change so Tab, clicking
@@ -323,6 +353,11 @@ export class Editor extends MissionEditor{
       return
     }
     panel.querySelector('.cap').insertAdjacentHTML('beforeend',iconBtn('close','ed-deselect','Return to Select (V)'))
+    if(fieldTypes[this.kind]?.[3]){
+      const title=panel.querySelector('h2')
+      title.classList.add('ed-asset-name')
+      title.querySelector('svg').replaceWith(thumbnail(this.kind,o?.r??this.rotation))
+    }
     if(o){
       const bound=sel.line!=null?96:79
       panel.querySelector('.mono').outerHTML=`<div class="ed-transform">
@@ -419,6 +454,7 @@ export class Editor extends MissionEditor{
   action(id,b){
     switch(id){
       case 'ed-help':this.help();break
+      case 'ed-filter':$('#ed-search').value='';this.filterTools(b.dataset.filter);break
       case 'ed-open-copy':this.close();this.loadImport(this.pendingImport);this.pendingImport=null;break
       case 'ed-export':this.export();break
       case 'ed-confirm-delete':if(this.canWrite())super.action(id,b);break

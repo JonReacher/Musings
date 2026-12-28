@@ -100,7 +100,7 @@ def exercise(browser):
     assert preview != overlay and preview != original
     floor = elevation()
     assert floor < -1
-    props = tab.locator('.ed-palette section:nth-last-child(-n+4) [data-kind]:not([data-kind=road])')
+    props = tab.locator('.ed-library [data-group=Assets] [data-kind]:not([data-kind=road])')
     assert props.count() == 27
     for i, tool in enumerate(props.all()):
         tool.click()
@@ -108,6 +108,14 @@ def exercise(browser):
         tab.mouse.click(*point(x, z))
     assert tab.locator('#ed-count').text_content().startswith('31 /')
     assert tab.locator('#ed-check.valid').count() == 1
+    click('ed-3d')
+    tab.wait_for_selector('.ed-perspective[data-ready=true]')
+    assert tab.locator('#ed-scene').evaluate('''canvas => {
+        const ctx = canvas.getContext('2d')
+        const row = ctx.getImageData(0, canvas.height/2, canvas.width, 1).data
+        return new Set(row).size > 40
+    }''')
+    click('ed-map')
     click('ed-save')
     tab.reload()
     click('ed-new')

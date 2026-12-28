@@ -35,10 +35,29 @@ def exercise(browser):
         find('#ed-'+field).fill(str(value))
         key('Enter')
 
+    icons = find('.ed-library [data-group=Assets] :is(canvas,img)')
+    tab.wait_for_function("""() => {
+        const icons=document.querySelectorAll('.ed-library [data-group=Assets] :is(canvas,img)')
+        return icons.length===27 && [...icons].every(el=>el.tagName!='IMG'||el.naturalWidth>0)
+    }""")
+    assert icons.evaluate_all("""els=>els.every(el=>{
+        if(el.tagName==='IMG')return el.naturalWidth>0
+        const data=el.getContext('2d').getImageData(0,0,el.width,el.height).data
+        let n=0
+        for(let i=3;i<data.length;i+=4)if(data[i])n++
+        return n>100 && n<el.width*el.height
+    })""")
+    for group, count in [('Markers',6), ('Paint',4), ('Assets',28), ('All',38)]:
+        find(f'[data-filter={group}]').click()
+        assert find('.ed-library button:visible').count()==count, group
     for w, h in [(1920, 1080), (1366, 768), (1280, 720), (1024, 600), (390, 844)]:
         tab.set_viewport_size({'width':w, 'height':h})
         for selector in ['#screen', '.ed-palette', '.ed-inspector', '.ed-map-tools']:
             assert find(selector).evaluate('el => el.scrollWidth <= el.clientWidth + 1'), (w, selector)
+        clipped = find('.ed-library button').evaluate_all("""buttons=>buttons
+           .filter(b=>b.scrollWidth>b.clientWidth+1 || b.scrollHeight>b.clientHeight+1)
+           .map(b=>[b.textContent,b.clientWidth,b.scrollWidth,b.clientHeight,b.scrollHeight])""")
+        assert not clipped, (w, clipped)
         if w > 900:
             assert find('#screen').evaluate('el => el.scrollHeight <= el.clientHeight + 1'), (w, h)
     tab.set_viewport_size({'width':1366, 'height':768})
