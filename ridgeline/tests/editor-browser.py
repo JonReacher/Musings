@@ -26,7 +26,9 @@ def exercise(tab):
     errors = []
     tab.on("pageerror", lambda e: errors.append(str(e)))
     html = FIXTURE.read_text().replace("<head>", "<head><script>" + BOOT + "</script>", 1)
-    tab.set_content(html)
+    # Transfer the full standalone game through Playwright before applying
+    # the shorter interaction deadline to clicks, drags and key presses.
+    tab.set_content(html, timeout=30000)
     tab.add_style_tag(content="*{transition:none!important;animation:none!important}")
     js, key, mouse = tab.evaluate, tab.keyboard.press, tab.mouse
     js("document.fonts.ready")

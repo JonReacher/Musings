@@ -88,7 +88,10 @@ export function fireParticles(renderer,{particles:p,count}){
     renderer.reserve(end+(aperture?.length??0))
     new Float32Array(renderer.fast.memory.buffer,offset,count*12).set(p.subarray(0,count*12))
     if(aperture)new Uint8Array(renderer.fast.memory.buffer,end,aperture.length).set(aperture)
-    renderer.fast.fireParticles(base,offset,count,aperture?end:0,ranges)
+    // Moonlight resolves pane and emitter markers to opaque RGB. The
+    // kernel can then ignore sub-byte glow beyond the visible disk.
+    const opaque=!!renderer.night&&!renderer.vision
+    renderer.fast.fireParticles(base,offset,count,aperture?end:0,ranges,opaque)
     return
   }
   const {w,h,rgb,depth}=renderer
