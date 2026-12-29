@@ -62,6 +62,7 @@ async function run(start,n,record){
     timer?.poll()
     const timed=timer?.begin('route')
     const t=now()
+    if(inputs[i][0].interact)sim.interact(0)
     const job=g.update(tick,tick)
     if(job)await job
     const drawn=now()
@@ -125,6 +126,8 @@ async function warm(){
 function state(){
   const p=view.camera.position
   return {frame,time:sim.time,status:sim.status,stats:{...sim.stats},camera:[p.x,p.y,p.z,...view.camera.rotation.toArray()],
+    ...(sim.operation?{operation:{seed:sim.operation.seed,stage:sim.operation.stage+1,visibility:sim.operation.visibility,
+      bonus:sim.operation.bonus,arrivals:sim.guards.map(u=>!u.waiting)}}:{}),
     actors:sim.units.map(u=>[u.x,u.z,u.yaw,u.hp,u.alert,u.mode,u.ammo,u.dead]),rounds:sim.rounds.length}
 }
 function capture(picture){

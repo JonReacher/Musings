@@ -1,6 +1,7 @@
 import {alpine,clamp,fieldTypes,mapBound,size} from '../../ridgeline/src/world.js'
 import {editorFields,terrainBrush} from '../../ridgeline/src/editor-state.js'
 import {EXFIL} from '../../ridgeline/src/sim.js'
+import {cleanOperations} from '../../ridgeline/src/operation-format.js'
 import {cleanLandform,defaultWallSmoothing,encodePaint,hasLandform,maxGrade,minGrade,paintString} from '../../ridgeline/src/landform.js'
 
 export function terrainSettings(map){
@@ -52,6 +53,9 @@ function checkShrink(map,bound){
   }
   for(const line of map.roads)for(const p of line)if(outside(p,bound))
     throw Error('A trail would leave the map at '+p.x+', '+p.z+' m. Move its points first.')
+  // Include alternate areas and dormant markers. Reject the shrink while
+  // Generate can still show the author which operation needs attention.
+  if(map.version===5)cleanOperations(map,bound)
 }
 
 export function configureTerrain(draft,settings,clear=false){

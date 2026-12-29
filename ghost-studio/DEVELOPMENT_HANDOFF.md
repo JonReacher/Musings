@@ -1,10 +1,35 @@
 # Ghost Studio
 
-[Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Belfry Crossing](examples/belfry-crossing.json) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
+[Standalone Studio](index.html) · [Matching Ghost Commander](../ridgeline/index.html) · [Iron Junction](examples/iron-junction.json) · [Belfry Crossing](examples/belfry-crossing.json) · [Lantern Pass](examples/lantern-pass.json) · [Relay Station](examples/relay-station.json) · [Pine Hollow JSON](examples/pine-hollow.json) · [Rimrock Pass JSON](examples/rimrock-pass.json) · [Switchback JSON](examples/switchback.json)
 
-Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for scenery packs, environment settings, intel missions, generated terrain, missions with more than 640 objects or files over 512 KiB.
+Download the Studio HTML and open it in a desktop browser. It includes the editor, game and assets. Use the matching Commander build for operations, scenery packs, environment settings, intel missions, generated terrain, missions with more than 640 objects or files over 512 KiB.
 
 If your browser blocks local HTML, run `python3 -m http.server 8000 --bind 127.0.0.1` from the folder containing both apps. Open [Studio](http://127.0.0.1:8000/ghost-studio/) and [Commander](http://127.0.0.1:8000/ridgeline/) on that computer. For an offline download, extract the entire ZIP first.
+
+## Play five operations in Iron Junction
+
+Choose **Open**, type **Iron Junction**, press **Enter** and choose **Playtest**. In the briefing, select a scenario, enter a mission seed and press **Enter** to preview it. **Roll** chooses a new seed. Both choices are for this deployment. Set a permanent default in **Operations**.
+
+For a first run, leave **Paper Trail** on **42**. Deploy, face north and walk straight up the street with **W**. Stop at A, press **E** once and stay near the dispatch desk for three seconds. Go through the front door of the warehouse, hold the floor for five seconds and leave by the opposite door. Stay inside the northern pickup zone for two seconds. **Tab** shows the map. Press **Esc** to restart, retry a solo stage, roll a seed or return to the editor. Stage retries restore that moment’s squad, timer, weather, arrivals, damage and ammunition. Leaving the run discards its checkpoint.
+
+| Scenario | Another way to play |
+| --- | --- |
+| Paper Trail | Try seed **0** for a night insertion with a different desk and patrols. Visit the purple bonus marker at the west aid station before the desk to bypass the warehouse fight. |
+| Anchor Watch | Set up inside the warehouse. The second pair arrives for the counterattack. Keep control for 48 seconds, then take either gate. |
+| Cold Iron | Find the marked carrier. Fire a suitable rocket or approach the marker, press **E** and wait six seconds. Detection adds a survival stage before pickup. |
+| Twin Signals | Search the church and secure the factory. Partners can split these tasks. Meet in the warehouse, start the transmitter and hold it. Taking the yard lookout early avoids a later sabotage task. Extract together. |
+| Last Freight | On Veteran, keep a small team alive for 95 seconds or cross town to call for help at the market. |
+| Classic | Escort the prisoner from the warehouse with the original rescue rules. The seed applies only to operations. |
+
+## Make another scenario
+
+1. Open **Operations** on a playable map. Choose a template or duplicate an operation. **Rules** sets its name, short briefing, difficulty, time limit, time of day and fog. Zero seconds leaves the mission untimed. A timed route that would be too short gets a longer budget in the briefing.
+2. Choose **Starts & exit** or a task. Press **Place** in Map or 3D and click a clear centre. Drag outward for a radius of up to 40 m. Radius 0 fixes the point. **Alternate** adds a second area for the seed to choose from. Drag markers to adjust them. Press **Frame** to centre the selected one.
+3. **Forces** sets the loadout, second pair, vehicles, enemy mix and population. **Enemies** adds individual posts or patrols. Set deployment or a stage, delay and trigger. A **2P** post only appears in a two-player match. Incoming guards wait if their approach is occupied, directly exposed at short range or the live cap is full. Each post arrives once.
+4. Choose a stage and add tasks. **All** requires every non-bonus task. **Any** offers alternate ways to advance. A task can unlock after an earlier task. Finish a bonus before the stage ends. Later stages can check detection or any earlier bonus and change the fog. Visibility **−1** keeps current conditions, **0** restores normal haze and **25–500** sets visibility in metres. Fog affects the view only.
+5. A squadmate can secure, hold or defend a point. **Secure** needs the zone clear of guards, **Hold** needs a friendly present and **Defend** accumulates uncontested time. After occupation, ten seconds of exclusive enemy control loses a required defense or resets a bonus or alternate defense. Leaders perform searches and sabotage. For **Disable vehicle**, mark a walkable spot within 12 m of the target. The nearest truck or carrier stays in the field even when other vehicles vary. Vehicles remain stationary.
+6. Compare **Edit areas** with **This seed**. **Co-op** previews Bravo and extra posts. Use **Locate** to fix an invalid marker. Keep both the classic mission and every scenario playable. **Apply** records the operation changes in one step. **Cancel** discards them. Save or export the whole map.
+7. To play with a friend, save in Studio, load the same library in Commander and host **Online co-op**. If the two apps have separate storage, import and save the exported JSON in Commander first. The host selects the scenario, difficulty and seed. Reconfirm readiness after changes. Both players share objectives. All standing leaders must gather for extraction. The host can replay the same seed.
 
 ## Play one town by day and night
 
@@ -139,9 +164,9 @@ Start with **Highlands** or an existing rough hillside. Make a few passes with *
 - Use **Markers** to position both starts, the prisoner, extraction, guards and patrols. Finish open trails and patrols and resolve route warnings. A rescue supports 20 enemies and 46 trails with 240 points in total.
 - Use **Stamp** for more copies with the same scale and rotation. Select a wall, fence or roadblock and use **Extend** to add an aligned span. Check red overlaps and blocked doors, amber slopes over 25° and the five-metre approach arrows in either view.
 - **Save** stores the named mission in this browser. Reload Commander on the same site and use **Solo mission → Mission → Deploy squad**. The shared draft can change in another tab. Keep an exported backup.
-- For separate files, devices or sites, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Studio reads versions 1–4. Editing existing props retains the version. Generating terrain on a version 1 map upgrades it to version 2. A custom environment or intel objective upgrades the working copy to version 3. Applying a pack or placing any of the 37 new assets upgrades older maps to version 4. Undo restores the original. Rename conflicting custom fields in a separate copy before upgrading.
+- For separate files, devices or sites, **Export** in Studio and use **Mission editor → Import → Save → Back → Solo mission** in Commander. Studio reads versions 1–5. Editing existing props retains the version. Generating terrain on a version 1 map upgrades it to version 2. A custom environment or intel objective upgrades the working copy to version 3. Applying a pack or placing any of the 37 new assets upgrades older maps to version 4. Adding the first operation upgrades to version 5. Removing the last leaves version 4. Undo restores the original. Rename conflicting custom fields in a separate copy before upgrading.
 - Both editors export complete JSON. For files over **512 KiB**, confirm **Open file** before import. If browser storage fills, keep the exported file. In either editor, **Playtest → Deploy squad** plays a valid draft directly, even when it is too large to save in the browser.
-- Co-op has a separate transfer allowance of 66,000 UTF-16 code units for version 1 and 165,000 for versions 2–4, counting compact gameplay data. Studio warns if a mission exceeds it. Use fewer objects or manual terrain edits to share online. Keep both players on matching builds.
+- Co-op has a separate transfer allowance of 66,000 UTF-16 code units for version 1 and 165,000 for versions 2–5, counting compact gameplay data. Studio warns if a mission exceeds it. Use fewer objects or manual terrain edits to share online. Keep both players on matching builds.
 
 ## Automatic grounding
 

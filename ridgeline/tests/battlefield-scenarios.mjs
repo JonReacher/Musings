@@ -7,8 +7,17 @@ import {theaterDefaults} from '../src/theater.js'
 
 const read=name=>JSON.parse(readFileSync(new URL('../../ghost-studio/examples/'+name+'.json',import.meta.url)))
 export const cases=['forest','town','fire','battle']
+// Keep the four comparison routes unchanged for earlier builds. These
+// two additional routes require the version 5 reader in both fixtures.
+export const operations=['ledger','blackout']
 
 export function battlefield(id){
+  if(operations.includes(id)){
+    const map=read('iron-junction'),night=id==='blackout'
+    map.deployment={index:1,seed:night?0:42}
+    checkMission(map)
+    return {id,map,night,coop:night}
+  }
   if(!cases.includes(id))throw Error('Unknown battlefield '+id)
   const map=id==='battle'?battle():read(id==='forest'?'timber-line':'belfry-crossing')
   checkMission(map)
@@ -48,6 +57,15 @@ function battle(){
 // At 30 simulation steps per second the 240-frame reference route covers
 // eight seconds. Face the flanks while moving along the same central lane.
 export function command(id,frame,side=0){
+  if(operations.includes(id)){
+    // Move exactly 32 m up South Street. Search for three seconds, then
+    // approach the warehouse in the new mist. Scan both sides while
+    // searching to exercise the worker rather than a cached still view.
+    const moving=!side&&(frame<150||frame>=246)
+    const yaw=side?Math.PI+.64*Math.sin(frame/35):moving?0:.87*Math.sin((frame-150)*Math.PI/48)
+    return {x:0,z:+moving,yaw,pitch:-.065,
+      aim:false,zoom:0,sprint:moving,fire:false,crouch:!!side,revive:null,interact:!side&&frame===150}
+  }
   const t=frame/30,combat=id==='battle'
   const angle=combat?.24:id==='forest'?1.21:.82
   const yaw=(side?-1:1)*angle*Math.sin(t*1.21)

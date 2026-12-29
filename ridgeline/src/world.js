@@ -8,6 +8,8 @@ import {cleanLandform,cleanPaint,generatedTerrain,hasLandform,paintOffsets} from
 import {cleanTheater,coverPlant,isTheaterProp,passable,theaterTypes} from './theater.js'
 import {earthworks,reshapesGround} from './earthworks.js'
 import {cleanEnvironment} from './environment.js'
+import {cleanOperations} from './operation-format.js'
+import {checkOperations,resolveOperation} from './operation-layout.js'
 
 // Ground coordinates are metres. North is -Z, headings increase clockwise.
 export const BOUND = 80, GRID = 160, PI = Math.PI, TAU = 2*PI
@@ -20,9 +22,11 @@ export const bearing=(a,b)=>Math.atan2(b.x-a.x, a.z-b.z)
 export const point=(a,heading,r)=>({x:a.x+Math.sin(heading)*r,z:a.z-Math.cos(heading)*r})
 export const round=n=>Math.round(n*100)/100
 export const pos=(x,z)=>({x,z})
-export function rng(seed){
+export function rng(seed,checkpoint=false){
   let n=seed>>>0
-  return ()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}
+  const draw=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296}
+  if(checkpoint)draw.state=()=>n
+  return draw
 }
 const smooth=u=>u<=0?0:u>=1?1:u*u*(3-2*u)
 export function height(x,z){
@@ -93,7 +97,7 @@ export const fieldTypes={...types,
 }
 // Only trusted, authored scenarios can supply their own terrain code and objectives.
 // Untrusted maps always take the bounded mission validation path.
-export const isMission=map=>map?.version===1||map?.version===2||map?.version===3||map?.version===4
+export const isMission=map=>map?.version===1||map?.version===2||map?.version===3||map?.version===4||map?.version===5
 export const mapBound=m=>hasLandform(m)?m.landform.size/2:BOUND
 export class Scenario {
   constructor(name,seed,terrain){
@@ -242,7 +246,7 @@ export function cleanMap(raw){
   if(!isMission(raw)||!Array.isArray(raw.items)||!Array.isArray(raw.roads)||raw.roads.length>46)throw Error('Choose a Ghost Commander mission file.')
   const m={version:raw.version,name:String(raw.name||'New operation').trim().slice(0,32)||'New operation',seed:raw.seed>>>0,items:[],roads:[]}
   if(hasLandform(raw))m.landform=cleanLandform(raw.landform)
-  if(m.version===4)m.theater=cleanTheater(raw.theater)
+  if(m.version>=4)m.theater=cleanTheater(raw.theater)
   if(m.version>=3){
     m.environment=cleanEnvironment(raw.environment)
     if(Object.hasOwn(raw,'collectIntel')){
@@ -253,6 +257,7 @@ export function cleanMap(raw){
     }
   }
   const bound=mapBound(m)
+  if(m.version===5)Object.assign(m,cleanOperations(raw,bound))
   const number=(n,max)=>{if(!Number.isFinite(n)||Math.abs(n)>max)throw Error('A marker is outside the map.');return round(n)}
   const xy=(o,max=bound-1)=>pos(number(o?.x,max),number(o?.z,max))
   if(Object.hasOwn(raw,'terrainPaint')){
@@ -753,13 +758,33 @@ class Navigation {
   }
 }
 export function checkMission(map){
-  return deploymentWorld(map).map
+  return checkedWorld(map).map
+}
+
+// Only this boundary turns a collection into one playable layout.
+// Never write rolled positions, actors or transient progress into the file.
+export function deploymentWorld(map,selection=map?.deployment,coop=false){
+  const w=checkedWorld(map),m=w.map
+  if(m.version!==5)return w
+  const resolved=resolveOperation(w,selection,coop)
+  delete m.operations
+  delete m.deployment
+  m.version=4
+  if(!resolved)return w
+  const {items,environment,operation,rebuild}=resolved
+  const game=cleanMap({...m,items,environment,collectIntel:false,teamRescue:false})
+  planInteriors(game)
+  Object.defineProperty(game,'operation',{value:operation})
+  if(rebuild)return new World(game)
+  // Same solid order, interiors, ground and sight. Keep the checked grid.
+  w.map=game
+  return w
 }
 
 // Checking markers already builds the walk grid, obstacle cells, room
 // links and connected areas. Deploy that exact validated world once.
 // An editor check still returns only the portable map and retains no grid.
-export function deploymentWorld(map){
+function checkedWorld(map){
   const m=map instanceof Scenario?map:cleanMap(map)
   if(isMission(m))planInteriors(m)
   const w=new World(m)
@@ -805,5 +830,6 @@ export function deploymentWorld(map){
         (desk?'. Move the case or clear a path.':'.'),desk??start)
     }
   }
+  if(m.version===5)checkOperations(w)
   return w
 }

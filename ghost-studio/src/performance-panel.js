@@ -101,7 +101,7 @@ export class PerformancePanel{
     const review=this.review=performanceReview(map,focus)
     const {all,bound,night,overlaps,copies}=review
     const side=bound*2
-    const region=regionNames[map.version===4?map.theater.region:'classic']
+    const region=regionNames[map.version>=4?map.theater.region:'classic']
     this.selected=0
     this.group=0
     const warning=editor.warnAt>0&&all.count>=editor.warnAt

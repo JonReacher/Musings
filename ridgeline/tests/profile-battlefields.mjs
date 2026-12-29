@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto'
 import {once} from 'node:events'
 import {arch,cpus,release,platform} from 'node:os'
 import assert from 'node:assert/strict'
-import {cases,battlefield,command} from './battlefield-scenarios.mjs'
+import {cases,operations,battlefield,command} from './battlefield-scenarios.mjs'
 
 const path=name=>fileURLToPath(new URL(name,import.meta.url))
 const text=(value)=>({type:'string',default:value})
@@ -28,7 +28,8 @@ for(const k of numbers){
 }
 if(opt.frames<12||opt.width*opt.height>1920*1080)throw Error('Use 12 or more frames at up to 1080p')
 if(!backends.every(k=>['worker','cpu','js','gpu'].includes(k)))throw Error('Use worker, cpu, js or gpu')
-if(!scenes.every(k=>cases.includes(k)))throw Error('Use '+cases.join(', '))
+const choices=[...cases,...operations]
+if(!scenes.every(k=>choices.includes(k)))throw Error('Use '+choices.join(', '))
 const pictures=new Set(opt.pictures?opt.pictures.split(',').map(Number):[])
 for(const k of pictures){
   if(!Number.isInteger(k)||k<1||k>opt.frames||k%12&&k!==opt.frames)
@@ -162,6 +163,10 @@ async function measure(browser,scene,backend,name){
   const profile=stop?await stop():null
   const record=await page.evaluate(()=>routeTest.finish())
   assert.deepEqual(errors,[])
+  if(operations.includes(scene.id)){
+    assert.equal(record.final.operation.seed,scene.map.deployment.seed)
+    if(frames>=246)assert.equal(record.final.operation.stage,2,'Missed the ledger or the stage change')
+  }
   const summary=summarize(record.stats)
   if(backend==='worker')assert.ok(summary.worker>.9,'CPU worker was not used')
   const cpu={}

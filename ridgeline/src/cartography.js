@@ -6,6 +6,7 @@ import {SEARCH_SECONDS} from './intel.js'
 import {TOOLS,VEHICLES} from './kits.js'
 import {europeanForm} from './europe-types.js'
 import {streetSurface} from './theater.js'
+import {OPTIONAL,LOCKED,available,currentStage,goalRadius,goalStatus,hasExit,placeLabel,remaining} from './operation-ui.js'
 export const ALPHA='#75edc5',BRAVO='#8acfff',FOE='#ff785d',GOLD='#ffc36f'
 export const CHART_SIZE=960
 const N=CHART_SIZE
@@ -413,6 +414,85 @@ function objective(c,X,p,name,color,hide=false,limit=N){
   c.fillStyle=color;c.fillRect(-5,-5,10,10);c.restore()
   if(!hide)label(c,clamp(x,67,limit-69),z<44?z+32:z-29,name,color,'center','600 20px Condensed')
 }
+export function goalColor(g){
+  if(g.done)return ALPHA
+  if(!available(g))return LOCKED
+  if(g.contested||g.breach>0)return FOE
+  return g.optional?OPTIONAL:GOLD
+}
+function operationPins(c,chart,X,S,sim,side,extract,cursor){
+  const {map}=chart,op=sim?.operation??map.operation,goals=currentStage(op).goals
+  const {e,f}=c.getTransform()
+  const frame={left:12-e,top:12-f,right:N-12-e,bottom:N-12-f}
+  const marks=[],used=[{x:915-e,y:54-f,half:30,high:40},{x:95-e,y:916-f,half:83,high:32}]
+  const reserve=(p,half=16)=>used.push({x:X(p.x),y:X(p.z),half,high:half})
+  const pin=(p,text,color)=>{
+    const x=X(p.x),y=X(p.z)
+    reserve(p)
+    if(x>=-e&&x<=N-e&&y>=-f&&y<=N-f)marks.push({x,y,text,color})
+  }
+  // During deployment show the first stage, never the hidden patrols or
+  // their future positions. A rally for survival is advisory, with no zone.
+  const exit=goals.some(g=>g.kind==='extract')
+  if(hasExit(op)){
+    ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
+    if(!exit)pin(extract,'LZ',ALPHA)
+  }
+  for(const g of goals){
+    const x=X(g.x),z=X(g.z),color=goalColor(g),radius=goalRadius(g)
+    c.save()
+    if(g.optional||!available(g))c.setLineDash([7,5])
+    if(radius&&g.kind!=='extract')ring(c,x,z,radius*S,color,2,color+'19')
+    if(g.kind==='disable'&&!g.done){
+      const vehicles=sim?.vehicles??map.items.filter(v=>v.k==='truck'||v.k==='armor')
+      const target=vehicles[g.vehicle]
+      if(target){
+        route(c,X,[g,target],color,2,[5,5])
+        ring(c,X(target.x),X(target.z),11,color,2)
+        reserve(target)
+      }
+    }
+    if(g.optional||!available(g))c.setLineDash([7,5])
+    objective(c,X,g,'',color,true)
+    c.restore()
+    const status=!available(g)||g.breach>0||g.contested||g.kind==='extract'&&sim?.coop?
+      goalStatus(g,sim,side).toUpperCase():
+      g.elapsed>0?remaining(g.seconds,g.elapsed)+'s':g.kind==='survive'?'RALLY':g.kind.toUpperCase()
+    pin(g,g.code+' · '+status,color)
+  }
+  if(op.support>1&&(!sim||sim.squads[side].some(u=>u.waiting))){
+    const col=side?BRAVO:ALPHA
+    ring(c,X(op.rally.x),X(op.rally.z),9,col,2,'#061814')
+    pin(op.rally,'SUPPORT · '+op.support,col)
+  }
+  if(sim){
+    if(cursor)reserve(cursor,24)
+    for(const p of sim.friendlies)if(!p.waiting)reserve(p,p.role==='leader'?21:11)
+    for(const team of sim.teams)for(const {points} of squadRoutes(team))for(const p of points)reserve(p,18)
+  }else{
+    pin(at(map,'alpha'),'ALPHA',ALPHA)
+    pin(at(map,'bravo'),'BRAVO',BRAVO)
+  }
+  const size=Math.round(clamp(12*N/(chart.canvas.clientWidth||N),25,45))
+  const font='600 '+size+'px Condensed'
+  c.font=font
+  for(const mark of marks){
+    const half=c.measureText(mark.text).width/2+size*.35
+    const box=mark.box=placeLabel(mark.x,mark.y,half,size*.64,used,frame)
+    if(!box)continue
+    c.beginPath();c.moveTo(mark.x,mark.y);c.lineTo(box.x,box.y)
+    c.strokeStyle=mark.color;c.lineWidth=2;c.stroke()
+  }
+  // Paint over all the leader lines, including those crossing another tag.
+  chart.goalLabels=[]
+  for(const {box,text,color} of marks)if(box){
+    const {x,y,half,high}=box
+    c.fillStyle='#081312ee'
+    c.fillRect(x-half,y-high,2*half,2*high)
+    label(c,x,y,text,color,'center',font,false)
+    chart.goalLabels.push(box)
+  }
+}
 function guard(c,X,g,dir,patrol=false){
   const x=X(g.x),z=X(g.z)
   c.save();c.translate(x,z);c.rotate(dir)
@@ -424,6 +504,7 @@ function guard(c,X,g,dir,patrol=false){
 }
 function intel(c,X,sim,side){
   for(const g of sim.guards){
+    if(g.waiting)continue
     const tag=guardMarker(sim,side,g)
     if(!tag)continue
     if(sim.execution?.id===g.id)ring(c,X(g.x),X(g.z),22,sim.execution.pinned?GOLD:FOE,4)
@@ -518,7 +599,7 @@ export class Chart {
     }
     c.save();c.resetTransform();c.drawImage(this.detail,0,0);c.restore()
   }
-  plot(c,sim,edit,side,group,zoom=1){
+  plot(c,sim,edit,side,group,zoom=1,markers=true,cursor=null){
     const m=this.map,arid=this.terrain.arid
     if(sim&&this.wide&&zoom>1)this.closeLandscape(c,zoom)
     else if(!this.viewport)c.drawImage(this.base,0,0,N,N)
@@ -526,9 +607,13 @@ export class Chart {
     if(zoom>1&&m.rooms)floorPlans(c,this,zoom)
     scaleAndGrid(c,this.S,zoom,arid)
     if(arid&&zoom===1)villagePlaces(c,this.X,m.camps,this.terrain.field)
+    // Studio supplies its own pins while editing an operation. Keep the
+    // usual ground, grid and viewport transform for its placement tools.
+    if(edit&&!markers)return
     // Keep individual soldiers, reference marks and contacts legible
     // without covering whole courtyards under a magnified icon.
-    const factor=arid||this.wide?zoom:1,limit=N*factor,S=this.S*factor
+    const operation=sim?.operation??m.operation
+    const factor=arid||this.wide||operation?zoom:1,limit=N*factor,S=this.S*factor
     const X=factor===1?this.X:v=>this.X(v)*factor
     c.save();c.scale(1/factor,1/factor)
     const extract=at(m,'extract'),vip=sim?sim.prisoner:at(m,'prisoner')
@@ -548,11 +633,12 @@ export class Chart {
         label(c,x,z+.4,'M',col,'center','600 17px Condensed',false)
       }
     }
-    ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
+    if(!operation)ring(c,X(extract.x),X(extract.z),EXFIL*S,ALPHA,2.5,'#9dffcd1f')
     const verified=kind=>sim?.reports.some(r=>r.kind===kind)?' · SEEN':''
     const overview=this.wide&&zoom===1
     const prisoner=sim?.saved?'ESCORT':(m.teamRescue?'SCOUT':'PRISONER')+verified('scout')
-    if(m.collectIntel){
+    if(operation)operationPins(c,this,X,S,sim,side,extract,cursor)
+    else if(m.collectIntel){
       // Studio's search points can be anywhere, including a tight cluster
       // on a large field. Give each its own label and a line to the desk.
       const cases=sim?.intel??m.intel,marks=[]
@@ -597,7 +683,7 @@ export class Chart {
       for(const [i,name] of ['alpha','bravo'].entries()){
         const p=at(m,name),col=i===0?ALPHA:BRAVO
         arrow(c,X(p.x),X(p.z),p.heading??0,col,arid?1.88:1.37)
-        if(overview)continue
+        if(overview||operation)continue
         if(arid)label(c,X(p.x)+(i?30:-30),X(p.z),name.toUpperCase(),col,i?'left':'right','600 28px Condensed')
         else if(S<2)label(c,clamp(X(p.x)+(i?65:-65),60,limit-60),X(p.z),name.toUpperCase(),col)
         else label(c,clamp(X(p.x),60,limit-60),X(p.z)>limit-60?X(p.z)-28:X(p.z)+29,name.toUpperCase(),col)
@@ -612,6 +698,7 @@ export class Chart {
         const col=i===0?ALPHA:BRAVO
         for(let j=0;j<2;j++){
           const o=sim.teams[i][j],who=sim.squads[i][2*j]
+          if(who.waiting&&sim.squads[i][2*j+1].waiting)continue
           if(o.mode==='recon'){
             const partner=sim.squads[i][2*j+1],center=who.hp?who:partner
             if(center.hp){
@@ -651,6 +738,7 @@ export class Chart {
           c.restore()
         }
         for(const a of sim.squads[i]){
+          if(a.waiting)continue
           const x=X(a.x),z=X(a.z)
           ring(c,x,z,8,'#081c1b',2,a.hp?col:FOE)
           label(c,x,z+.5,a.dead?'×':a.hp?Math.floor(a.slot/2)+1:'+','#0c1717','center','600 15px Condensed',false)
@@ -664,9 +752,10 @@ export class Chart {
     }
     c.restore()
   }
-  draw({sim=null,edit=false,side=0,group=0,selected=null,cursor=null,draft=null,ghost=null,zoom=1}={}){
+  draw({sim=null,edit=false,side=0,group=0,selected=null,cursor=null,draft=null,ghost=null,zoom=1,markers=true}={}){
     const {ctx:c,viewport}=this,{X,S}=viewport??this
     if(edit)c.resetTransform()
+    if(edit&&this.editMarkers!==markers){this.editMap=null;this.editMarkers=markers}
     // MapEdits replaces the map on commit, undo and redo. Cache the fixed
     // markers, routes and labels only when a preview starts, so keyboard
     // nudges and other single paints don't need a second full canvas copy.
@@ -678,12 +767,12 @@ export class Chart {
           landscape(this,this.editLayer,viewport)
           layer.scale(viewport.zoom,viewport.zoom)
         }
-        this.plot(layer,null,true,0,0,viewport?.zoom??1)
+        this.plot(layer,null,true,0,0,viewport?.zoom??1,markers)
         layer.resetTransform()
         this.editMap=this.map
       }
       c.drawImage(this.editLayer,0,0);c.lineCap='round'
-    }else this.plot(c,sim,edit,side,group,zoom)
+    }else this.plot(c,sim,edit,side,group,zoom,markers,cursor)
     if(viewport)c.translate(-viewport.vx*N,-viewport.vz*N)
     if(selected){
       const {w,d}=size(selected)
@@ -695,7 +784,7 @@ export class Chart {
       if(draft)route(c,X,[draft,cursor],GOLD,3,[8,6])
       if(ghost){const {w,d}=size(ghost);c.fillStyle='#ffcf884d';c.fillRect(x-w*S/2,z-d*S/2,w*S,d*S)}
       c.save();c.translate(x,z)
-      if(this.terrain.arid||this.wide)c.scale(1/zoom,1/zoom)
+      if(this.terrain.arid||this.wide||sim?.operation)c.scale(1/zoom,1/zoom)
       if(cursor.code){
         // Snapped to a case. Keep the site letter or route number clear.
         c.strokeStyle='#ffdb94';c.lineWidth=4

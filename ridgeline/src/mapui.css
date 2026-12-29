@@ -140,3 +140,76 @@
   .tm-heading{min-height:1.4em}
   .tm-heading .tm-zoom{min-height:1.5em}
 }
+
+/* Give the map its full height even when four objectives are active.
+   The rail uses the same codes as the pinned labels and the field HUD. */
+.legend.op-legend{column-gap:1em;row-gap:.36em;font-size:.75rem}
+.tm-operation .tm-heading,.tm-operation .tm-objective{gap:.5em}
+.tm-operation .tm-objective{min-width:0;flex:1;white-space:nowrap}
+.tm-operation .tm-objective strong,.tm-goals small,.tm-goals em{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-operation .tm-objective strong{font-size:1.18em}
+.tm-operation .tm-objective .mono{letter-spacing:.025em;font-size:.87em}
+.tm-operation .tm-grid{font-size:.8em;letter-spacing:0}
+.tm-stage{color:var(--sea);font:400 .92em var(--mono)}
+.tm-rule{padding-inline:.54em;border-inline:1px solid var(--line2);font:600 1em var(--cond);color:var(--ink);text-transform:uppercase}
+.tm-rail{display:flex;flex-direction:column;justify-content:center;gap:var(--gap);min-width:0}
+.tm-locate{display:flex;align-items:center;gap:.4em;color:var(--muted);font:600 1em var(--cond);text-transform:uppercase;letter-spacing:.035em}
+.using-pad .tm-locate{display:none}
+.tm-goals{display:grid;gap:.45em}
+.tm-goals button{
+  position:relative;display:grid;align-items:center;grid-template-columns:1.38em minmax(0,1fr) auto;
+  grid-template-areas:"code title title" "task task task" "range range status";
+  gap:.14em .47em;text-align:left;background:#c0e1d30a;border-bottom:1px solid var(--line);padding:.45em .54em
+}
+.tm-goals button:hover{background:#c0e1d31b}
+.tm-goals b{grid-area:code;font:600 1.17em var(--cond);color:var(--goal);text-align:center;border:1px solid currentColor}
+.tm-goals strong{
+  grid-area:title;font:600 1.1em/1.04 var(--cond);overflow-wrap:anywhere;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+}
+.tm-goals span{grid-area:status;color:var(--goal);font:600 1em/1.12 var(--cond);white-space:nowrap;text-align:right}
+.tm-goals small{grid-area:task;color:#c2cecb;font:500 .89em/1.26 var(--body)}
+.tm-goals em{grid-area:range;color:var(--muted);font:400 .8em/1.15 var(--mono)}
+.tm-goals i{position:absolute;bottom:-1px;left:0;width:100%;height:2px;background:var(--goal);transform-origin:left}
+@media(min-width:601px),(orientation:landscape){
+  .tm-layout:has(.tm-operation){grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:clamp(13px,2.8vw,54px)}
+  .tm-map.tm-operation{
+    display:grid;grid-template-columns:minmax(0,1fr) clamp(145px,15.5vw,255px);
+    grid-template-rows:auto minmax(0,1fr) auto auto auto;
+    grid-template-areas:"head head" "chart rail" "hints hints" "orders orders" "team team"
+  }
+  .tm-operation .tm-heading{grid-area:head}
+  .tm-operation .tm-surface{grid-area:chart}
+  .tm-operation .tm-rail{grid-area:rail;container:tasks/size}
+  .tm-operation .tm-hints{grid-area:hints}
+  .tm-operation .tm-orders{grid-area:orders}
+  .tm-operation .tm-partner{grid-area:team}
+}
+@container tasks (max-height:390px){
+  .tm-goals{gap:.35em}
+  .tm-goals button{row-gap:0;padding:.3em .45em}
+  .tm-goals strong{font-size:1.03em}
+}
+@container tasks (max-height:310px){
+  .tm-locate{display:none}
+  .tm-goals{gap:.24em}
+  .tm-goals button{padding:.21em .34em}
+  .tm-goals strong{white-space:nowrap;text-overflow:ellipsis;display:block}
+}
+@media(max-width:1160px),(max-height:655px){
+  .tm-operation .tm-grid{display:none}
+  .tm-operation .tm-heading,.tm-operation .tm-objective{gap:.36em}
+  .tm-layout:has(.tm-operation){gap:1.95vw}
+}
+@media(max-width:915px),(max-height:550px){
+  .tm-operation .tm-objective strong{font-size:1.06em;letter-spacing:0}
+  .tm-layout:has(.tm-operation){gap:1.55vw}
+}
+@media(max-width:600px) and (orientation:portrait){
+  .tm-rail{display:contents}
+  .tm-locate{display:none}
+  .tm-goals{grid-template-columns:repeat(2,minmax(0,1fr));gap:.2em}
+  .tm-goals button{padding:.18em .34em;row-gap:0}
+  .tm-goals strong{white-space:nowrap;text-overflow:ellipsis;display:block}
+  .tm-layout:has(.tm-operation){min-height:740px}
+}

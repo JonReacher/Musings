@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
 import {Online,Replica,cleanCode,inviteCode,decodeInput,snapshot,transferLimit} from '../src/network.js'
-import {editableMap,environmentDefaults} from '../src/editor-state.js'
+import {Relay} from '../src/relay.js'
+import {configureOperations,editableMap,environmentDefaults} from '../src/editor-state.js'
+import {createOperation,createGoal,createPost,createStage,zone} from '../src/operation-plan.js'
 import {theaterDefaults} from '../src/theater.js'
 import {Mission,neutral,up} from '../src/sim.js'
 import {checkMission,defaultMap,emptyMap,dist,item,at,pos,MAX_GUARDS,LEGACY_ITEMS} from '../src/world.js'
@@ -10,14 +12,15 @@ import {MAX_STOPS} from '../src/orders.js'
 import {KITS,weaponFor,seat} from '../src/kits.js'
 import {ARMORY} from '../src/arsenal.js'
 import {toolPreview} from '../src/equipment.js'
+import {cooperativeMap} from './network-operation.mjs'
 
 // An in-memory, ordered transport exercises the same lobby, map, packet,
 // prediction and simulation code as each remote WebRTC data channel.
 const dt=1/30
 const app=()=>({
   screen:'online',input:{heading(){}},history:[],settings:{},choice:0,
-  start(map,side,coop,difficulty,squads,night){
-    this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty,squads,night});this.screen='game'
+  start(map,side,coop,difficulty,squads,night,selection){
+    this.side=side;this.sim=new Mission(checkMission(map),{coop,difficulty,squads,night,selection});this.screen='game'
   },
   show(name){this.screen=name},
   leave(){this.net.destroy();this.screen='menu';this.sim=null}
@@ -1211,6 +1214,25 @@ test('vehicle integrity fits one live state packet near the version 2 mission tr
   verifyStatePacket(t,checkMission(map))
 })
 
+test('32 objectives plus full rosters, mines, routes and a vehicle-heavy v5 field fit a single state packet',t=>{
+  const map=emptyMap(),op=createOperation(map,'survival')
+  op.cap=20;op.issue='personal'
+  op.posts=Array.from({length:MAX_GUARDS},(_,j)=>createPost(pos(j*4-38,0)))
+  op.stages=Array.from({length:8},()=>({...createStage(map),
+    goals:Array.from({length:4},(_,j)=>({...createGoal(map,'defend'),seconds:300,optional:j>0,at:zone(pos(j*10-15,-18))}))}))
+  configureOperations(map,[op],{index:1,seed:4294967295})
+  map.landform={size:1000,base:'flat',seed:44,relief:100}
+  let available=transferLimit(map)-JSON.stringify(map).length
+  for(let j=0;available>0;j++){
+    const truck=item('truck',56+Math.floor(j/100)*3,7*(j%100)-350)
+    available-=1+JSON.stringify(truck).length
+    if(available>=0)map.items.push(truck)
+  }
+  const checked=checkMission(map),size=JSON.stringify(checked).length
+  assert(size<=transferLimit(map)&&size>transferLimit(map)-100)
+  verifyStatePacket(t,checked)
+})
+
 function verifyStatePacket(t,map){
   const [h,g]=deploy(t,map,five('miner'),five('miner')),sim=h.app.sim,remote=g.app.sim
   sim.vehicles.forEach((v,i)=>v.integrity=i%2)
@@ -1227,9 +1249,16 @@ function verifyStatePacket(t,map){
   sim.sync=sim.players.map((_,side)=>({
     targets:sim.guards.slice(4*side,4*side+4).map((v,j)=>({id:v.id,mask:3,number:j+1})),assignments:[1,2,3,4]
   }))
-  sim.reports=[...sim.guards,sim.prisoner,{id:-1}].map(({id,role})=>({
+  sim.reports=[...sim.guards,sim.prisoner,{id:-1}].filter(Boolean).map(({id,role})=>({
     id,x:-Math.PI,z:Math.E,time:sim.time,side:1,group:2,kind:id===-1?'extract':role==='vip'?'scout':'guard'
   }))
+  if(sim.operation){
+    Object.assign(sim.operation,{stage:7,since:13000.23,bonus:21})
+    sim.operation.stages.forEach((s,i)=>{
+      for(const g of s.goals)Object.assign(g,{elapsed:i===7?299.99:300,breach:i===7?9.99:0,
+        active:i===7,done:i<7,taken:true,contested:i===7})
+    })
+  }
   const before=h.partner.packets.length
   h.sendState()
   assert.equal(h.partner.packets.length,before+1)
@@ -1239,6 +1268,12 @@ function verifyStatePacket(t,map){
   assert.deepEqual(remote.vehicles.map(o=>o.integrity),sim.vehicles.map(o=>o.integrity))
   assert.deepEqual(remote.reports,sim.reports)
   assert.deepEqual(remote.sync,sim.sync)
+  if(sim.operation){
+    assert.deepEqual(remote.operation.stages,sim.operation.stages)
+    assert.equal(remote.operation.since,sim.operation.since)
+    assert.equal(remote.operation.bonus,sim.operation.bonus)
+    assert.equal(h.partner.packets.at(-1).operation.length,39)
+  }
   for(const o of remote.teams.flat()){
     assert.equal(o.reconRule,'return')
     assert.equal(o.reconUntil,sim.time+6)
@@ -1849,4 +1884,315 @@ test('scope input transmits absolute turret values and rejects invalid steps',()
   assert.equal(decodeInput([...input,300,-12]).clicks,-12)
   for(const invalid of [[0,0],[250,201],[300,-201],[300,.5],[301,0],[1050,0]])
     assert.equal(decodeInput([...input,...invalid]),null)
+})
+
+test('operation lobbies keep the whole map and bind a new Ready to the chosen seed and both squads',t=>{
+  const map=cooperativeMap(),original=JSON.stringify(map)
+  const h=create(t,'host','Birch',map),g=join(t,h,'Ash',five('miner'))
+  h.selectTime();h.accept()
+  assert.equal(g.partner.packets.find(p=>p.t==='ask').operations,1)
+  const manifest=h.partner.packets.find(p=>p.t==='manifest')
+  assert.equal(manifest.operations,1)
+  assert.deepEqual(manifest.selection,map.deployment)
+  for(const n of [h,g]){
+    assert.deepEqual(n.selection,{index:2,seed:23})
+    assert.equal(n.preview.operation.name,'Watch <east>')
+    assert.equal(n.map.operations.length,2)
+    assert.equal(n.preview.version,4)
+    assert.equal(n.level,'veteran')
+    assert.equal(n.night,false)
+    assert(!n.map.operations[0].authorNote)
+  }
+  g.setReady()
+  const stale=g.partner.packets.at(-1)
+  assert(h.ready)
+  assert(!g.setOperation({index:1,seed:13}))
+  const first={index:1,seed:0},last={index:1,seed:4294967295}
+  assert(h.setOperation(first))
+  assert(!h.ready&&!g.ready)
+  assert.equal(h.level,'scout')
+  assert(h.night&&g.night)
+  assert.deepEqual(g.preview.operation,h.preview.operation)
+  assert.equal(h.preview.operation.posts.length,1)
+  assert.deepEqual(g.squads[1],five('miner'))
+  const previous=h.preview.operation.stages[0].goals
+  g.setReady();assert(h.ready)
+  assert(h.setOperation(last))
+  assert.notDeepEqual(h.preview.operation.stages[0].goals,previous)
+  assert.deepEqual(g.preview.operation,h.preview.operation)
+  assert(!h.ready&&!g.ready)
+  h.receive(h.partner,stale)
+  h.receive(h.partner,{...stale,id:h.revision,selection:first})
+  assert(!h.ready)
+  for(const invalid of [{index:3,seed:0},{index:1,seed:-1},{index:2,seed:4294967296},{index:true,seed:1}]){
+    assert(!h.setOperation(invalid))
+    assert.deepEqual(h.selection,last)
+  }
+  assert.equal(JSON.stringify(h.map),original)
+  assert.deepEqual(g.map,checkMission(map))
+  h.level='regular';h.offerMap()
+  assert.equal(g.level,'regular')
+  assert(h.setOperation({index:0,seed:12}))
+  assert(!g.preview.operation&&!h.preview.operation)
+  h.night=true;h.offerMap()
+  assert(g.night)
+  h.map=emptyMap();h.selectTime();h.offerMap()
+  assert(!h.selection&&!g.selection&&!g.preview)
+  assert.equal(g.map.version,1)
+})
+
+test('the operation capability is mandatory in both directions, even for a classic v5 deployment',t=>{
+  const map=cooperativeMap()
+  const h=create(t,'host','Birch',map),g=join(t,h)
+  h.selectTime();h.accept()
+  const request=g.partner.packets.find(p=>p.t==='ask')
+  const manifest=h.partner.packets.find(p=>p.t==='manifest')
+  assert.equal(manifest.parts,1)
+  for(const operations of [undefined,false,true,0,2,'1']){
+    const host=create(t,'host','Stag',{...map,deployment:{index:0,seed:17}})
+    const previous=new EventEmitter(),packets=[]
+    Object.assign(previous,{open:true,send:data=>packets.push(JSON.parse(data)),close(){this.open=false}})
+    host.bind(previous)
+    previous.emit('data',JSON.stringify({...request,operations}))
+    host.accept()
+    assert.deepEqual(packets,[{t:'refuse',reason:'version'}])
+  }
+  for(const [extra,raw=map] of [
+    [{operations:undefined,selection:undefined}],[{operations:true}],[{operations:2}],[{theater:false}],
+    [{environment:false}],[{selection:null}],[{selection:{index:3,seed:0}}],[{night:true}],
+    [{selection:{index:1,seed:1.1}}],[{selection:{index:1,seed:-1}}],[{selection:{index:1,seed:2**32}}],
+    [{},emptyMap()],[{},{...map,version:4}]
+  ]){
+    const net=create(t,'guest','Ash')
+    net.manifest({...manifest,...extra})
+    if(net.transit)net.receiveMap({id:manifest.id,i:0,data:JSON.stringify(raw)})
+    assert.equal(net.map,null)
+    assert(!net.transit&&!net.approved)
+    assert.match(net.lastError,/invalid|incompatible/)
+  }
+})
+
+test('v5 keeps the standard transfer budget and rebuilds generated terrain after chunking',t=>{
+  const raw=cooperativeMap()
+  raw.landform={size:192,base:'flat',seed:19,relief:100}
+  while(raw.items.length<1850)raw.items.push(item('bush',-90+raw.items.length%160,82))
+  const map=checkMission(raw),h=create(t,'host','Birch',map),g=join(t,h)
+  h.selectTime();h.accept()
+  const parts=h.partner.packets.filter(p=>p.t==='chunk')
+  assert.equal(transferLimit(map),165000)
+  assert(parts.length>12&&parts.length<=30)
+  assert(parts.every(p=>p.data.length<=5500))
+  assert.deepEqual(g.map,checkMission(map))
+  assert.deepEqual(g.preview.operation,h.preview.operation)
+  assert.equal(g.preview.terrain.bound,96)
+  const oversized=create(t,'host','Birch',{...map,items:[...map.items,...Array(4200).fill(item('bush',15,65))]})
+  join(t,oversized);oversized.accept()
+  assert.match(oversized.lastError,/too large for co-op/)
+})
+
+test('corrupt operation state, illegal reserve transitions and packed armor values are rejected atomically',()=>{
+  const map=cooperativeMap(),options={coop:true,selection:{index:1,seed:195}}
+  const sim=new Mission(map,options),remote=new Mission(map,options),replica=new Replica(remote)
+  const before=snapshot(remote,0)
+  sim.time=1.25
+  sim.vehicles[0].integrity=0
+  sim.players[1].hp=17
+  const packet=snapshot(sim,1)
+  assert.equal(packet.vehicles,'6') // Truck at zero and the carrier still at two.
+  const slot=sim.squads[1][2].id
+  for(const corrupt of [
+    p=>delete p.operation,p=>p.operation.pop(),p=>p.operation.push(0),p=>p.operation[0]++,
+    p=>p.operation[1]++,p=>p.operation[2]=-1,p=>p.operation[2]=3,p=>p.operation[3]=126,
+    p=>p.operation[4]=1,p=>p.operation[5]=4,p=>p.operation[6]=1,p=>p.operation[7]=1.2,
+    p=>p.operation[7]=3,p=>p.operation[7]=3<<4,p=>p.operation[7]=1001<<6,p=>p.operation[7]=201<<16,
+    p=>p.operation[10]=2,p=>p.operation[9]|=16,p=>p.saved=0,p=>p.progress=30001,
+    p=>p.vehicles='66',p=>p.vehicles='?',p=>p.vehicles='2',p=>p.vehicles='9',
+    p=>p.units[slot][3]=1,p=>p.units[slot][4]^=16,p=>p.units[slot][4]|=128,
+    p=>p.units[slot][4]=0,p=>p.units.at(-1)[4]=0,
+    p=>p.units[0][4]|=64,p=>p.units[slot][20]=-1
+  ]){
+    const bad=structuredClone(packet)
+    corrupt(bad)
+    assert(!replica.accept(bad),String(corrupt))
+    assert.deepEqual(snapshot(remote,0),before)
+  }
+  assert(replica.accept(packet))
+  assert.equal(remote.players[1].hp,17)
+  assert.equal(remote.vehicles[0].integrity,0)
+  assert.equal(remote.vehicles[1].integrity,2)
+  const classic=new Mission(emptyMap(),{coop:true})
+  assert(!replica.accept(snapshot(classic,2)))
+  assert(!new Replica(classic).accept({...snapshot(classic,2),operation:packet.operation}))
+})
+
+test('a paused operation keeps its selection, handoff and progress for a new approved Bravo',t=>{
+  const m=cooperativeMap(),h=create(t,'host','Birch',m),g=join(t,h,'Ash',five('miner'))
+  h.accept()
+  const selection={index:1,seed:195}
+  h.setOperation(selection);g.setReady();h.start()
+  const sim=h.app.sim
+  const backup=sim.squads[1][2].id
+  g.command('switch',[backup])
+  assert.notEqual(sim.players[1].id,backup)
+  ticks(h,g,32)
+  const [search,disable]=sim.operation.stages[0].goals
+  for(const [i,goal] of [search,disable].entries())Object.assign(sim.players[i],pos(goal.x,goal.z))
+  h.sendState()
+  sim.interact(0);g.command('interact',[])
+  ticks(h,g,18)
+  const midway=snapshot(sim,0)
+  assert.deepEqual(midway.operation,snapshot(g.app.sim,0).operation)
+  assert.equal(disable.side,1)
+  g.destroy()
+  assert(h.suspended&&!h.streaming)
+  assert(!h.setOperation(m.deployment)&&!h.setSquad(five('recon')))
+  const next=join(t,h,'Alder',five('engineer'))
+  h.accept()
+  assert(next.suspended)
+  assert.deepEqual(next.selection,selection)
+  assert.deepEqual(next.squads[1],five('miner'))
+  assert(!next.setSquad(five('recon')))
+  next.setReady();h.start()
+  assert.equal(h.app.sim,sim)
+  const restored=next.app.sim
+  assert.deepEqual(snapshot(restored,0).operation,midway.operation)
+  assert.equal(restored.operation.stages[0].goals[1].elapsed,.6)
+  ticks(h,next,42)
+  for(const s of [sim,restored]){
+    assert.equal(s.operation.stage,1)
+    assert.equal(s.operation.visibility,72)
+    assert.equal(s.operation.bonus,1)
+    assert(!s.units[backup].waiting&&s.units[backup].hp>0)
+    assert(!s.guards[0].waiting&&s.guards[0].hp>0)
+    assert.equal(s.vehicles[0].integrity,0)
+  }
+  assert(!next.replica.accept(midway))
+  next.command('switch',[backup]);h.sendState()
+  assert.equal(restored.players[1].id,backup)
+  const previous=next.session
+  h.restart()
+  assert(next.streaming&&next.session>previous)
+  next.receive(next.partner,{...snapshot(sim,20),session:previous})
+  for(const n of [h,next]){
+    assert.equal(n.app.sim.operation.stage,0)
+    assert.equal(n.app.sim.operation.bonus,0)
+    assert.equal(n.app.sim.time,0)
+    assert.deepEqual(n.app.sim.map.operation,sim.map.operation)
+  }
+})
+
+test('only the host can end, restart or advance a survival task',t=>{
+  const [h,g]=deploy(t,cooperativeMap())
+  const s=h.app.sim,r=g.app.sim
+  assert.equal(s.operation.index,2)
+  assert(!s.prisoner&&!r.prisoner)
+  assert.equal(s.vehicles.length,0)
+  g.restart()
+  h.receive(h.partner,{...snapshot(r,0),session:h.session,state:'won',progress:30000})
+  assert.equal(s.status,'live')
+  assert.equal(s.time,0)
+  ticks(h,g,180)
+  assert.equal(s.status,'won')
+  assert.equal(r.status,'won')
+  assert.equal(r.operation.reason,'won')
+  assert.equal(r.operation.stages[0].goals[0].elapsed,6)
+  h.restart()
+  for(const unit of h.app.sim.friendlies){unit.hp=0;unit.dead=true}
+  ticks(h,g,2)
+  assert.equal(g.app.sim.status,'lost')
+  assert.equal(g.app.sim.operation.reason,'team')
+})
+
+test('a dropped operation update pauses a live mission, including during manual play',t=>{
+  for(const direct of [true,false]){
+    const [h,g]=deploy(t,cooperativeMap())
+    ticks(h,g,4)
+    const sim=h.app.sim,time=sim.time
+    h.direct=direct
+    h.partner.send=()=>{throw Error('Channel is closing')}
+    h.sendState()
+    assert.equal(h.app.screen,'online')
+    assert.equal(h.stage,'lobby')
+    assert(h.suspended&&!h.connected&&!h.streaming&&!h.partner)
+    assert.equal(h.app.sim,sim)
+    h.step(dt,neutral())
+    assert.equal(sim.time,time)
+    assert(!h.setOperation({index:1,seed:12}))
+  }
+})
+
+test('a delayed operation launch accepts only the same seed, map revision and squad choices',t=>{
+  const m=cooperativeMap(),h=create(t,'host','Birch',m),g=join(t,h)
+  h.accept();g.setReady()
+  let ack
+  const send=g.partner.send
+  g.partner.send=raw=>{
+    const p=JSON.parse(raw)
+    if(p.t==='loaded')ack=p
+    else send(raw)
+  }
+  for(const start of [()=>h.start(),()=>h.restart()]){
+    start()
+    assert(h.connected&&!h.streaming&&ack)
+    for(const stale of [{id:ack.id-1},{selection:{...ack.selection,seed:3}},{a:8},{b:6},{session:ack.session-1}]){
+      h.receive(h.partner,{...ack,...stale})
+      assert(!h.streaming)
+    }
+    h.receive(h.partner,ack)
+    assert(h.streaming&&g.streaming)
+    ack=null
+  }
+})
+
+test('the site relay replaces partially transferred operations and delivers the latest complete state',async t=>{
+  // Only the two remote mailboxes are local. Exercise the actual relay
+  // queues, acknowledgements, packet sizes and ordered channel bindings.
+  const boxes={host:'',guest:''},bytes=[]
+  async function mailbox(url,{body}){
+    const {op,box}=JSON.parse(body)
+    bytes.push(Buffer.byteLength(JSON.stringify(box)))
+    const result={active:true,tag:'ash'}
+    if(op==='host'||op==='guest'){
+      boxes[op]=box
+      result.box=boxes[op==='host'?'guest':'host']
+    }
+    return {ok:true,json:async()=>result}
+  }
+  const m=cooperativeMap()
+  m.operations[0].brief='Approach the café. Cover the east gate.'
+  while(m.items.length<2400)m.items.push(item('bush',-70+m.items.length%130,70))
+  const h=create(t,'host','Birch',checkMission(m)),g=create(t,'guest','Ash')
+  h.selectTime()
+  for(const n of [h,g]){
+    n.peer=null
+    n.relay=new Relay(n,n===h,h.code,mailbox)
+    n.relay.schedule=()=>{} // The test clocks every request explicitly.
+    await n.relay.start()
+  }
+  async function until(done){
+    for(let i=0;i<24&&!done();i++){
+      await g.relay.poll()
+      await h.relay.poll()
+    }
+    assert(done(),'Relay did not reach '+done)
+  }
+  await until(()=>h.pending)
+  h.accept()
+  await until(()=>g.transit&&!g.map)
+  for(const seed of [0,84,4294967295,195])assert(h.setOperation({index:1,seed}))
+  await until(()=>g.revision===h.revision&&h.edits[1]>0)
+  assert.deepEqual(g.selection,{index:1,seed:195})
+  assert.equal(g.preview.operation.brief,m.operations[0].brief)
+  assert.equal(g.revision,h.revision)
+  assert.deepEqual(g.map,h.map)
+  g.setReady()
+  await until(()=>h.ready)
+  h.start()
+  await until(()=>h.streaming&&g.streaming)
+  ticks(h,g,40)
+  assert.equal(h.relay.link.queue.filter(([,msg])=>JSON.parse(msg).t==='state').length,1)
+  await until(()=>g.app.sim.operation.bonus===1)
+  assert.equal(g.app.sim.operation.bonus,1)
+  assert.equal(g.app.sim.time,1.33)
+  assert(Math.max(...bytes)<=104000)
 })
