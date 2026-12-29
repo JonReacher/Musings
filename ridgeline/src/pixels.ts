@@ -662,8 +662,9 @@ function opaque(color:u32,ax:f32,ay:f32,az:f32,bx:f32,by:f32,bz:f32,cx:f32,cy:f3
   return v128.and(v128.xor(a,i32x4.shr_s(i32x4.shl(a,22),31)),int4(511))
 }
 // Filter the baked colour and the road profile in 1/32-cell coordinates.
-// On large fields a single light texel covers up to two metres, so filter
-// the meadow and shadows too. Basic Siesta only filters the roads.
+// On large fields a single light texel covers up to two metres. High
+// filters the meadow and shadows even on small maps, where the nearest
+// wheel tracks can still stretch across dozens of screen pixels.
 function coverSample(k:u32,x:i32,z:i32):u32{
   if(!wideField&&!paint&&!(k>>24))return k
   if(wideField||paint){
@@ -682,11 +683,42 @@ function coverSample(k:u32,x:i32,z:i32):u32{
   if(edge)return (color&0xffffff)|(k&0xff000000)
   // The rock projection flag belongs to the nearest texel. Keep its
   // colour smooth without letting interpolation erase steep cliff faces.
-  if(wideField)return (color&0xffffff)|((k>>24==255?255:min<u32>(254,profile))<<24)
+  if(wideField||!arid)return (color&0xffffff)|((k>>24==255?255:min<u32>(254,profile))<<24)
   // A value of 187 is 0.85 m from the centre, matching the WebGL ruts.
   const offset=abs(i32(profile)-187)
   const rut=max(0,min(44,52-offset*2)),lip=max(0,9-abs(offset-21))
   return (dim(color,256-rut+lip)&0xffffff)|(min<u32>(255,profile*2)<<24)
+}
+// Same filter as coverSample with the four pixel addresses kept in SIMD
+// lanes. A packed colour can be rounded between passes. Road distance
+// needs all ten fractional bits until the last step to preserve the curb.
+@inline function lerp32(a:v128,b:v128,t:v128):v128{
+  return i32x4.add(i32x4.shl(a,5),i32x4.mul(i32x4.sub(b,a),t))
+}
+function cover4(k:v128,x:v128,z:v128):v128{
+  const s=bounded4(i32x4.add(x,int4(16368)),32719),t=bounded4(i32x4.add(z,int4(16368)),32719)
+  const p=texel4(COVER,i32x4.shr_u(s,5),i32x4.shr_u(t,5),10)
+  const a=sample4(p),b=sample4(i32x4.add(p,int4(4)))
+  const c=sample4(i32x4.add(p,int4(4096))),d=sample4(i32x4.add(p,int4(4100)))
+  const u=v128.and(s,int4(31)),v=v128.and(t,int4(31)),w=i32x4.shl(u,3)
+  const rgb=mix4(mix4(a,b,w),mix4(c,d,w),i32x4.shl(v,3))
+  const ax=i32x4.shr_u(a,24),bx=i32x4.shr_u(b,24),cx=i32x4.shr_u(c,24),dx=i32x4.shr_u(d,24)
+  const top=lerp32(ax,bx,u),bottom=lerp32(cx,dx,u)
+  const profile=i32x4.shr_u(i32x4.add(lerp32(top,bottom,v),int4(512)),10)
+  if(wideField||!arid){
+    const nearest=i32x4.shr_u(k,24)
+    let code=v128.bitselect(nearest,i32x4.min_s(profile,int4(254)),i32x4.eq(nearest,int4(255)))
+    if(fieldMode==2){
+      const peak=i32x4.max_s(i32x4.max_s(ax,bx),i32x4.max_s(cx,dx))
+      code=v128.bitselect(nearest,code,i32x4.ge_s(peak,int4(254)))
+    }
+    return v128.or(v128.and(rgb,int4(0xffffff)),i32x4.shl(code,24))
+  }
+  const offset=i32x4.abs(i32x4.sub(profile,int4(187)))
+  const rut=bounded4(i32x4.sub(int4(52),i32x4.shl(offset,1)),44)
+  const lip=i32x4.max_s(int4(0),i32x4.sub(int4(9),i32x4.abs(i32x4.sub(offset,int4(21)))))
+  const shade=dim4(rgb,i32x4.add(i32x4.sub(int4(256),rut),lip))
+  return v128.or(v128.and(shade,int4(0xffffff)),i32x4.shl(i32x4.min_s(int4(255),i32x4.shl(profile,1)),24))
 }
 // Distance profile shared with streetTone() in field-surface.js.
 @inline function pavingTone(profile:u32,tile:u32):i32{
@@ -709,7 +741,8 @@ let eyeY:f32=0,upX:f32=0,upY:f32=0,upOrigin:f32=0
   const mx=bounded4(i32x4.add(int4(512),i32x4.shr_s(x,5)),1023)
   const mz=bounded4(i32x4.add(int4(512),i32x4.shr_s(t,5)),1023)
   let mask=sample4(texel4(COVER,mx,mz,10))
-  if(wideField||arid&&(paint||v128.any_true(i32x4.shr_u(mask,24)))){
+  if(paint)mask=cover4(mask,x,t)
+  else if(wideField||arid&&v128.any_true(i32x4.shr_u(mask,24))){
     mask=i32x4.replace_lane(mask,0,coverSample(i32x4.extract_lane(mask,0),i32x4.extract_lane(x,0),i32x4.extract_lane(t,0)))
     mask=i32x4.replace_lane(mask,1,coverSample(i32x4.extract_lane(mask,1),i32x4.extract_lane(x,1),i32x4.extract_lane(t,1)))
     mask=i32x4.replace_lane(mask,2,coverSample(i32x4.extract_lane(mask,2),i32x4.extract_lane(x,2),i32x4.extract_lane(t,2)))
@@ -717,7 +750,7 @@ let eyeY:f32=0,upX:f32=0,upY:f32=0,upOrigin:f32=0
   }
   // The light mask covers the entire field. Keep the grain itself at
   // alpine scale even when that mask spans two kilometres.
-  if(wideField){
+  if(wideField||paint&&fieldMode==1){
     const close=f32x4.mul(float4(fieldMode==2?80.:167.18368),d)
     x=round4(f32x4.mul(u,close));t=round4(f32x4.mul(v,close))
   }
@@ -1136,8 +1169,8 @@ function raster<T>(mode:i32,color:u32, ax:f32,ay:f32,az:f32,au:f32,av:f32, bx:f3
         let x=rounded(u*scale),t=rounded(v*scale)
         const mx=max(0,min(512+(x>>5),1023)),mz=max(0,min(512+(t>>5),1023))
         let k=load<u32>(COVER+(((mz<<10)+mx)<<2))
-        if(wideField||arid)k=coverSample(k,x,t)
-        if(wideField){
+        if(wideField||arid||paint)k=coverSample(k,x,t)
+        if(wideField||paint&&fieldMode==1){
           const close:f32=(fieldMode==2?80.:167.18368)*d
           x=rounded(u*close);t=rounded(v*close)
         }

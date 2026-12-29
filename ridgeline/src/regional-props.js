@@ -5,6 +5,7 @@ import {regionalFoliage} from './regions.js'
 import {tint} from './mesh.js'
 import {endgrain,fruit,cattail} from './high/regional.js'
 import {clumpMesh} from './high/canopy.js'
+import {plantain,rush} from './high/grove.js'
 const pi=Math.PI,tau=2*pi
 const cone=0x573f2e,iron=0x44473e
 
@@ -87,7 +88,8 @@ function hedge(b,rnd,high,region,ground){
 }
 function grove(b,rnd,high,region,reed,ground){
   const {shade,leaf,tip}=regionalFoliage(region)
-  b.use(FLAT)
+  const far=b.high&&b.distant?.()
+  b.use(b.high&&!reed?BARK:FLAT)
   for(let i=0;i<(reed?(high?52:21):3);i++){
     const x=reed?(rnd()-.5)*3.27:Math.sin(i*2.095)*.9
     const z=reed?(rnd()-.5)*1.95:Math.cos(i*2.095)*.9
@@ -98,13 +100,19 @@ function grove(b,rnd,high,region,reed,ground){
       if(high||i%2)b.oval(x+dx,y+h,z+dz,.043,.181,.043,0x765034)
       b.tri(x-.04,y,z-.066,x+.058,y,z+.06,x+dx*3,y+h*.87,z+dz*3,leaf)
       if(b.high&&i%2===0)cattail(b,x,y,z,h,dx,dz,i)
+      if(far)rush(far,x,y,z,h,dx,dz,i%3?leaf:tip,high||i%2)
       continue
     }
     if(b.high)fruit(b,i,x+dx,y+h,z+dz)
+    if(far)far.use(BARK).rod(x,y-.175,z,x+dx,y+h,z+dz,.19,0x756242,.41,4,true)
     for(let j=0;j<(high?14:8);j++){
-      const ang=j*2.4+i,c=Math.cos(ang),s=Math.sin(ang),reach=1.27+rnd()*.663
-      const hue=[shade,leaf,tip][j%3],tilt=(j%3-.65)*.731
+      const ang=j*2.4+i,reach=1.27+rnd()*.663,hue=[shade,leaf,tip][j%3]
       const u=x+dx,v=z+dz,top=y+h-((j%3===0)?.399:0)
+      if(b.high){
+        plantain(b,far,u,top,v,ang,reach,j,hue)
+        continue
+      }
+      const c=Math.cos(ang),s=Math.sin(ang),tilt=(j%3-.65)*.731
       const back=[u,top,v],mid=[u+c*reach*.61,top+.54+tilt*.57,v+s*reach*.61],end=[u+c*reach,top+.11+tilt,v+s*reach]
       for(const dir of [-1,1]){
         const side=[mid[0]-dir*s*.331,mid[1]-.154,mid[2]+dir*c*.331]
@@ -128,6 +136,7 @@ function grove(b,rnd,high,region,reed,ground){
       }
       if(high)b.rod(...back,...mid,.035,tip,.31,4,true)
     }
+    if(b.high)b.use(BARK)
   }
 }
 function stack(b,rnd,high,hay,snow){

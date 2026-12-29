@@ -972,7 +972,7 @@ export class Software {
           depth[i]=z;buf[i]=fog?mix(src,shade,fog):src
         }
       }else if(mode===TERRAIN){
-        const wide=this.generated&&this.span>260||this.arid&&this.paint
+        const wide=this.generated&&this.span>260||this.paint
         const region=this.regional
         for(;i<stop;i++,z+=dzdx,u+=dudx,v+=dvdx){
           if(z<=depth[i])continue

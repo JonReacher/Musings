@@ -201,7 +201,11 @@ export function frond(b,path,green){
 // Each pinna splits from a continuous arched spine. Index the two halves
 // of each blade together so that even with more splits along the edge
 // the crown carries fewer vertices. The underside has its own normal.
-export function pinnae(b,path,index,green){
+const leaflets=[]
+function fan(index,curve){
+  // The seeded length and azimuth are a scale and a turn of this curve.
+  // Share the indexed geometry across all palms, including Studio tiles.
+  const path=(t,q=0)=>curve(t,q,1,1,0)
   const sections=15,[x,y,w]=region(art.pinna)
   const pos=[],tex=[],indices=[],shade=[]
   const u=(x+4)/1024,v=(y+4)/1024,s=(w-8)/1024
@@ -230,9 +234,13 @@ export function pinnae(b,path,index,green){
   g.setAttribute('shade',new Float32BufferAttribute(shade,1))
   g.setIndex(indices)
   g.computeVertexNormals()
+  return g
+}
+export function pinnae(b,path,index,green,length,angle){
+  const g=leaflets[index]??=fan(index,path)
   const base=index<6?0xfe9d6a:index<12?0x88bc77:0xabdc79
   const hue=tint(base,(green&255)/(index<6?45:index<12?43:49))
-  b.use(PAINT).put(g,0,0,0,1,1,1,hue)
+  b.use(PAINT).put(g,0,0,0,length,1,1,hue,0,-angle)
   b.use(FLAT)
   const d=b.detail().use(FLAT)
   for(let j=0;j<6;j++)d.rod(...path(j/6),...path((j+1)/6),.031,tint(green,1.52),.51,3,true)

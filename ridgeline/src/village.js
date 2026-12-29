@@ -510,12 +510,12 @@ function palm(b,r){
   for(let i=0;i<19;i++){
     const a=i*2.4,dx=Math.cos(a),dz=Math.sin(a),h=i<6?-.81:i<12?.87:2.15
     const length=2.72+r()*.81,green=tint(i<6?0x98702d:i<12?0x57752b:0x749331,.86+r()*.31)
-    const path=(t,q=0)=>{
-      const w=.55*Math.sin(PI*t)*q,l=length*t
-      return [dx*l-w*dz,7.09+h*t+1.34*Math.sin(PI*t)-.71*t*t-Math.abs(w)*.7,dz*l+w*dx]
+    const path=(t,q=0,len=length,c=dx,s=dz)=>{
+      const w=.55*Math.sin(PI*t)*q,l=len*t
+      return [c*l-w*s,7.09+h*t+1.34*Math.sin(PI*t)-.71*t*t-Math.abs(w)*.7,s*l+w*c]
     }
     if(b.high){
-      pinnae(b,path,i,green)
+      pinnae(b,path,i,green,length,a)
       if(far)frond(far,path,green)
       continue
     }

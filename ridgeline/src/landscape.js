@@ -55,7 +55,7 @@ export function preload(map,assetQuality){
 // Keep narrow trim separate from the large surfaces of a tile. The CPU
 // colour cache and the sun bake both see immutable, whole meshes.
 const TRIM=.1
-const distanceCuts={rock:.176,palm:.113,cactus:.124,agave:.124}
+const distanceCuts={rock:.176,palm:.105,cactus:.124,agave:.124,banana:.059,reeds:.046}
 class Scenery extends Village {
   constructor(blockers,high,range,night,blackout){
     super(high)
@@ -153,9 +153,10 @@ export function environment(scene,sim,assetQuality='basic'){
     // Cull a room's contents independently of the streets and roof above.
     const room=kind==='interior'
     const range=high&&distanceCuts[kind]||0
-    // Small street tiles keep a nearby shop from pulling a whole block's
-    // fittings into view. The larger landscape groups stay inexpensive.
-    const step=high&&!range?13.5:27
+    // Split the high-density groves too. A single nearby plant can pull
+    // dozens of crowns into the foreground on a tropical hillside.
+    const grove=kind==='palm'||kind==='banana'||kind==='reeds'
+    const step=high&&(!range||grove)?13.5:27
     const cell=Math.floor(x/step)+Math.floor(z/step)*256
     const id=room?'room '+x+','+z:range?range+'/'+cell:cell
     if(!tiles.has(id)){

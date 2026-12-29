@@ -1076,6 +1076,56 @@ test('High paint stays inside its atlas cell at both label sizes, including the 
   compare()
 })
 
+test('High filters short trails, wheel tracks, street joints and cover edges across SIMD lanes',()=>{
+  const saved=kernels.map(({wasm,mem})=>{
+    const mask=new Uint32Array(mem,cover,1024**2),tile=new Uint32Array(mem,grass,512**2)
+    const oldMask=mask.slice(),oldTile=tile.slice()
+    wasm.preparePaint(wasm.fieldAddress())
+    return {mask,tile,oldMask,oldTile}
+  })
+  function draw(span,arid,mode,x,z,size){
+    for(const {wasm,rgb,depth} of kernels){
+      wasm.terrainSpan(span,arid,!arid,mode)
+      rgb.fill(blank);depth.fill(0)
+      wasm.triangle(1,0,0,0,1,x,z,32,0,1,x+size,z,0,32,1,x,z+size)
+      assert(depth.every(v=>v===1))
+    }
+    compare()
+  }
+  try{
+    for(const [i,{mask,tile}] of saved.entries()){
+      const {wasm}=kernels[i]
+      tile.fill(0x800080)
+      wasm.terrainSpan(128,false,true,1)
+      wasm.prepare(3,true);wasm.materials(true)
+      mask.fill(0x202020)
+      for(let z=511;z<=512;z++)mask[z*1024+512]=0xc0c0c0
+    }
+    // The centre of the road crosses two light texels on a 128 m field.
+    draw(128,false,1,-7.5/128,0,.25)
+    const ramp=scalar.rgb.slice(0,width).map(v=>v&255)
+    assert(ramp.every((v,i)=>!i||v>ramp[i-1]&&v-ramp[i-1]<16),ramp)
+    for(const [i,{mask,tile}] of saved.entries()){
+      for(let p=0;p<mask.length;p++)mask[p]=Math.imul(p,0x6735981)
+      for(let j=0;j<8;j++)mask[(510+j)*1024+512]=((254+(j&1))<<24)|0x5a7181
+      tile.fill(0x699970)
+      const {wasm}=kernels[i]
+      wasm.prepare(3,true);wasm.materials(true)
+    }
+    for(const [span,arid,mode] of [[196,false,0],[708,true,0],[172,false,1],[2036,false,1],[178,false,2]]){
+      for(const p of [-span*.5-.25,-.3125,-.125,0,.75,span*.5-.125])
+        draw(span,arid,mode,p,p,.875)
+    }
+  }finally{
+    for(const [i,{wasm}] of kernels.entries()){
+      const {mask,tile,oldMask,oldTile}=saved[i]
+      mask.set(oldMask);tile.set(oldTile)
+      wasm.preparePaint(0);wasm.terrainSpan(196,false,false,0)
+      wasm.prepare(3,true);wasm.materials(true)
+    }
+  }
+})
+
 test('the High desert horizon blends beyond sight range without disturbing depth',()=>{
   const blue=0xffdda477
   for(const {wasm,mem,rgb,depth} of kernels){

@@ -99,6 +99,7 @@ test('every High asset adds detail on slopes without changing plans, occluders, 
     // Includes all the furniture inside the largest village building.
     assert(high.b.indices.length<3*16000,k)
     validate(high.b,k)
+    if(['palm','banana','reeds'].includes(k))assert(high.b.far,k)
     if(high.b.far){
       validate(high.b.far,k)
       assert(high.b.far.indices.length<high.b.indices.length/2,k)
